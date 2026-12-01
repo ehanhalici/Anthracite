@@ -61,10 +61,7 @@ in
         mark_hidden_lines(hidden, o + 1, e)
 end
 
-fun sweep_one_region
-    {nD1,tD1:nat}
-    {c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <= 16 * FR_RECORDS_MAX}
-(
+fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     regions: !BufN(cr),
     m: int(m),
@@ -91,11 +88,7 @@ in
 end
 
 (* Every record of the table, under 16*r + 16 <= m: the metric is the bytes left. *)
-fun sweep_regions_left
-    {nD1,tD1:nat}
-    {c,cr,m,r:nat | m <= cr; 16 * r <= m; m <= 16 * FR_RECORDS_MAX}
-    .<m-16*r>.
-(
+fun sweep_regions_left{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r <= m; m <= SZ_MAX} .<m-16*r>. (
     d: !DocOf(nD1, tD1),
     regions: !BufN(cr),
     m: int(m),
@@ -116,12 +109,9 @@ fun sweep_table{nD1,tD1:nat}{c,cr:nat}(
     hidden: !BufN(c),
     cover_end: &int >> _
 ): void = let
-    val m = region_table_len(regions)
+    val m = bufn_len(regions)
 in
-    if m >= 0 then
-        sweep_regions_left(d, regions, m, 0, hidden, cover_end)
-    else
-        ()
+    sweep_regions_left(d, regions, m, 0, hidden, cover_end)
 end
 
 implement fold_regions_compute_hidden(d, regions, hidden) = let

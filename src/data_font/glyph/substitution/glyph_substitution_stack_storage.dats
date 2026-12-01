@@ -1,10 +1,12 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* A nesting maximum outside 1..limit leaves a one-frame stack that admits no nesting: glyph_substitution_stack_reserve
    then answers GlyphPassCapacity for every deeper frame. *)
 fun sized{n:pos}(size: int(n), maximum: int): GlyphSubstitutionStack =
     GlyphSubstitutionStack(
-        arrayptr_make_elt<GlyphSubstitutionFrame>(i2sz(size), glyph_substitution_frame_empty()),
+        mem_array_make_elt<GlyphSubstitutionFrame>(i2sz(size), glyph_substitution_frame_empty()),
         size,
         maximum
     )
@@ -48,5 +50,5 @@ end
 implement glyph_substitution_stack_dispose(stack) = let
     val+ ~GlyphSubstitutionStack(rows, n, maximum) = stack
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(n))
 end

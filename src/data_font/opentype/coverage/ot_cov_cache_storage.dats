@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -12,7 +13,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 
 implement ot_cov_cache_make{m}{n}(count) = let
     val rows =
-        arrayptr_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count), ot_coverage_vacant{m}())
+        mem_array_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count), ot_coverage_vacant{m}())
 in
     OtCoverageCache(rows, count, 0)
 end
@@ -45,5 +46,5 @@ end
 implement ot_cov_cache_dispose(cache) = let
     val+ ~OtCoverageCache(rows, count, filled) = cache
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

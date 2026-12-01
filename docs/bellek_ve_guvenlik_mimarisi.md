@@ -2,8 +2,15 @@
 
 [mem.sats](../src/mem.sats) soyut doğrusal `Buf` arayüzünü;
 [mem.dats](../src/mem.dats) kapasitesi statik indeksli `arrayptr` temsilini taşır.
-`Buf` uzunluğu arayüzde dinamik `int` olarak tutulur; bütün çağıranların uzunluk
-ve kapasitesi statik olarak kanıtlanmış gibi yorumlanmamalıdır.
+Her kapasite ve uzunluk bir boyuttur (`Sz`, ≤ 2^30−1 = `SZ_MAX`,
+[foundation/arith.sats](../src/foundation/arith.sats)): `buf_cap`, `buf_len`, `bufn_capacity`,
+`bufn_len`, `buf_index_*` ve `bufn_reserve` sonuçları bunu tipte söyler, çağıran iki uzunluğu
+taşma sınaması olmadan toplar. `mem.dats` kanıtlı aritmetikle derlenir
+(`foundation/arith_strict.hats`). `SZ_MAX`'ı aşan bir istek (ayırma, büyütme, ekleme, tipli
+dizi) `mem.dats`'ta tek yerde (`capacity_refused`) reddedilir:
+`event=mem_capacity status=failed requested=<bayt> limit=1073741823` stderr'e yazılır ve süreç
+bellek tükenmesindeki gibi durur. Parametre tipleri (`bufn_make`, `bufn_reserve`, `buf_extend`,
+`buf_append`) henüz sınır istemez; çağıranlar tiplendikçe sıkılaşır.
 
 ## Birimler ve erişim
 
@@ -44,8 +51,15 @@ döngüsünü ve tahsis öncesi/sonrası sayacı sınar. `airlock_conformance` v
 taşma testleri sınır davranışlarını; negatif tip testleri sahiplik/aşama/alan
 ihlallerini kontrol eder.
 
-`mem_live()` yalnız sayaca kaydedilen tampon kapasitesini ölçer. C çalışma
-zamanı, X11 ve GPU kaynakları kapsam dışındadır. Başlangıç grafik selftest'inde
+`mem_live()` sayaca kaydedilen tampon kapasitesini ve tipli dizileri ölçer. Tipli diziler
+(`arrayptr`) yalnız `mem` yüzünden ayrılır, büyütülür ve bırakılır (`mem_array_make_elt`,
+`mem_array_make_range`, `mem_array_make_list_vt`, `mem_array_ptr_alloc`, `mem_array_grow`,
+`mem_array_free`, `mem_array_ptr_free`; şablonlar [mem_array.hats](../src/mem_array.hats)):
+ayırma `n * sizeof(eleman)` baytı ayıran iş parçacığına yazar, bırakma aynı baytı geri alır.
+Bırakma dizinin kendi statik boyutundaki sayıyı ister; dizi doğrusal olduğundan bırakmayı
+unutan kod derlenmez (`mem_array_leak_type_error`). Sayım `mem_array_contracts` ile sınanır;
+`mem_capacity_abort` `SZ_MAX`'ı aşan isteğin durdurulduğunu gösterir. C çalışma
+zamanı, X11 ve GPU kaynakları ile kutulu ATS kurucuları kapsam dışındadır. Başlangıç grafik selftest'inde
 gözlenen `1530113` bayt, bazı sahipler açıkken alınan tarihsel referanstır.
 Grafik selftest ayrıca platform açıkken renderer öncesi ve renderer kapandıktan
 sonraki sayacı karşılaştırır; `memory_ok=1` izlenen tamponların bu sınırda

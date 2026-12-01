@@ -1,4 +1,6 @@
 #include "data_font/text/span/font_span_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
 fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
@@ -23,7 +25,7 @@ fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
     end
 
 implement font_span_runs_make(n) = let
-    val (pf, gc | p) = array_ptr_alloc<FontSpanSlot>(i2sz(n))
+    val (pf, gc | p) = mem_array_ptr_alloc<FontSpanSlot>(i2sz(n))
     val (initialized | ()) = initialize(array_v_nil(), pf | p, 0, n)
 in
     FontSpanRuns(initialized, gc | p, n)
@@ -60,5 +62,5 @@ implement font_span_runs_dispose(runs) = let
     val+ ~FontSpanRuns(pf, gc | p, n) = runs
     val (uninitialized | ()) = dispose(array_v_nil(), pf | p, 0, n)
 in
-    array_ptr_free(uninitialized, gc | p)
+    mem_array_ptr_free<FontSpanSlot>(uninitialized, gc | p, i2sz(n))
 end

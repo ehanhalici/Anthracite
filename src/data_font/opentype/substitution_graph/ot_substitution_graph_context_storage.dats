@@ -1,7 +1,9 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement ot_substitution_contexts_make(xs, n) = let
-    val (pf, gc | rows) = array_ptr_alloc<OtSubstitutionContext>(i2sz(n))
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtSubstitutionContext>(i2sz(n))
     val () = array_initize_list_vt<OtSubstitutionContext>(!rows, n, xs)
 in
     OtSubstitutionContexts(pf, gc | rows, n, n)
@@ -34,5 +36,5 @@ implement ot_substitution_contexts_dispose(t) = let
     val+ ~OtSubstitutionContexts(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtSubstitutionContext>(!rows, i2sz(n))
 in
-    array_ptr_free(pf, gc | rows)
+    mem_array_ptr_free<OtSubstitutionContext>(pf, gc | rows, i2sz(n))
 end

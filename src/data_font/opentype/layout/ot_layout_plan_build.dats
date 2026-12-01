@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -120,7 +121,7 @@ fun assemble{kind:int}{m,c:nat | 4 * m <= c}(
         end
     | ~PlanEntries(xs) => let
             val n = list_vt_length(xs)
-            val rows = arrayptr_make_list_vt<OtPlanEntry(m)>(n, xs)
+            val rows = mem_array_make_list_vt<OtPlanEntry(m)>(n, xs)
         in
             PlanAccepted(OtStagePlan(rows, owners, n, m))
         end

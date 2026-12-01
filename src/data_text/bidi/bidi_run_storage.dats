@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
@@ -17,11 +18,11 @@ implement bidi_runs_make{n}(capacity) = let
     val zero: CountOf(n) = 0
 in
     BidiRuns(
-        arrayptr_make_intrange(0, capacity),
-        arrayptr_make_elt<PosOf(n)>(i2sz(capacity), none),
-        arrayptr_make_elt<CountOf(n)>(i2sz(capacity), zero),
-        arrayptr_make_elt<CountOf(n)>(i2sz(capacity), zero),
-        arrayptr_make_elt<PosOf(n)>(i2sz(capacity), none),
+        mem_array_make_range(capacity),
+        mem_array_make_elt<PosOf(n)>(i2sz(capacity), none),
+        mem_array_make_elt<CountOf(n)>(i2sz(capacity), zero),
+        mem_array_make_elt<CountOf(n)>(i2sz(capacity), zero),
+        mem_array_make_elt<PosOf(n)>(i2sz(capacity), none),
         alloc(size),
         alloc(size),
         alloc(size),
@@ -32,11 +33,11 @@ end
 
 implement bidi_runs_dispose(runs) = let
     val+ ~BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
-    val () = arrayptr_free(active)
-    val () = arrayptr_free(mapping)
-    val () = arrayptr_free(starts)
-    val () = arrayptr_free(ends)
-    val () = arrayptr_free(links)
+    val () = mem_array_free(active, i2sz(n))
+    val () = mem_array_free(mapping, i2sz(n))
+    val () = mem_array_free(starts, i2sz(n))
+    val () = mem_array_free(ends, i2sz(n))
+    val () = mem_array_free(links, i2sz(n))
     val () = bufn_free(incoming)
     val () = bufn_free(before)
     val () = bufn_free(after)

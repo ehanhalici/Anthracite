@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
@@ -40,7 +41,7 @@ fun make_work{k,s,n:nat | s + n <= k}(
     val [b:int] current = alloc(n)
     val [c:int] levels = alloc(n)
     val none: PosOf(n) = ~1
-    val matching = arrayptr_make_elt<PosOf(n)>(i2sz(n), none)
+    val matching = mem_array_make_elt<PosOf(n)>(i2sz(n), none)
     val () = fill(n, map, text, original, current, 0, start, n)
 in
     BidiWork(original, current, levels, matching, n, start)
@@ -115,7 +116,7 @@ implement bidi_dispose(work) = let
     val () = bufn_free(current)
     val () = bufn_free(levels)
 in
-    arrayptr_free(matching)
+    mem_array_free(matching, i2sz(n))
 end
 
 implement bidi_source_index(work, i) = let

@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
@@ -11,7 +12,7 @@ fun empty(): GlyphExpansion =
     @{node = ~1, view = @{matched = false, span = @{offset = 0, length = 0}, count = 0}}
 
 implement glyph_expansion_make(count) = let
-    val rows = arrayptr_make_elt<GlyphExpansion>(g1int2uint_int_size(count), empty())
+    val rows = mem_array_make_elt<GlyphExpansion>(g1int2uint_int_size(count), empty())
 in
     GlyphExpansionPlan(rows, count, 0, 0, 0)
 end
@@ -43,5 +44,5 @@ end
 implement glyph_expansion_dispose(plan) = let
     val+ ~GlyphExpansionPlan(rows, count, filled, added, matches) = plan
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

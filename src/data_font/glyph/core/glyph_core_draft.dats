@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -33,7 +34,7 @@ end
 
 implement glyph_core_draft_make(source, used) = let
     val+ ~GlyphStorage(n, core, links, positions) = source
-    val scratch = arrayptr_make_elt<GlyphCore>(i2sz(n), glyph_core_empty())
+    val scratch = mem_array_make_elt<GlyphCore>(i2sz(n), glyph_core_empty())
     val () = copy(clipped(used, n), core, scratch, 0)
 in
     GlyphCoreDraft(core, GlyphStorage(n, scratch, links, positions))
@@ -41,7 +42,7 @@ end
 
 implement glyph_core_draft_commit(draft) = let
     val+ ~GlyphCoreDraft(old, scratch) = draft
-    val () = arrayptr_free(old)
+    val () = mem_array_free(old, i2sz(glyph_storage_count(scratch)))
 in
     scratch
 end
@@ -49,7 +50,7 @@ end
 implement glyph_core_draft_rollback(draft) = let
     val+ ~GlyphCoreDraft(old, scratch) = draft
     val+ ~GlyphStorage(n, core, links, positions) = scratch
-    val () = arrayptr_free(core)
+    val () = mem_array_free(core, i2sz(n))
 in
     GlyphStorage(n, old, links, positions)
 end

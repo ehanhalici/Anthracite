@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -9,7 +10,7 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 
 implement ot_position_tables_make(xs, n) = let
-    val (pf, gc | rows) = array_ptr_alloc<OtPositionPayload>(i2sz(n))
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionPayload>(i2sz(n))
     val () = array_initize_list_vt<OtPositionPayload>(!rows, n, xs)
 in
     OtPositionTables(pf, gc | rows, n, n)
@@ -37,7 +38,7 @@ implement ot_position_tables_dispose(t) = let
     val+ ~OtPositionTables(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtPositionPayload>(!rows, i2sz(n))
 in
-    array_ptr_free(pf, gc | rows)
+    mem_array_ptr_free<OtPositionPayload>(pf, gc | rows, i2sz(n))
 end
 
 implement ot_position_tables_action(t, fallback) = let

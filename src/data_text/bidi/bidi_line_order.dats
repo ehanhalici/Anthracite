@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
@@ -145,10 +146,10 @@ fun order_of{w,f:nat | f <= w}(
         else
             ()
 in
-    BidiOrder(output, total, 0)
+    BidiOrder(output, m, total, 0)
 end
 
-implement bidi_line_order(work, finish) = order_of(work, arrayptr_make_intrange(0, finish), finish)
+implement bidi_line_order(work, finish) = order_of(work, mem_array_make_range(finish), finish)
 
 implement bidi_line_whole(work, base) = let
     val n = bidi_count(work)
@@ -161,19 +162,19 @@ fun stored{f,i:nat | i < f}(output: !arrayptr(Ix(f), f), i: int(i)): int =
     arrayptr_get_at_gint<Ix(f)>(output, i)
 
 implement bidi_order_count(order) = let
-    val+ BidiOrder(output, total, offset) = order
+    val+ BidiOrder(output, size, total, offset) = order
 in
     total
 end
 
 implement bidi_order_at{t}{i}(order, i) = let
-    val+ BidiOrder(output, total, offset) = order
+    val+ BidiOrder(output, size, total, offset) = order
 in
     checked_nat("bidi_order_at", iadd(offset, stored(output, i)))
 end
 
 implement bidi_order_opt{t}(order, i) = let
-    val+ BidiOrder(output, total, offset) = order
+    val+ BidiOrder(output, size, total, offset) = order
     val k = airlock_int(i)
 in
     if k < 0 then
@@ -186,14 +187,14 @@ end
 
 (* The stored positions stay line-local; the offset makes them document indices. *)
 implement bidi_order_shift(order, start) = let
-    val+ @BidiOrder(output, total, offset) = order
+    val+ @BidiOrder(output, size, total, offset) = order
     val () = offset := iadd(offset, start)
 in
     fold@(order)
 end
 
 implement bidi_order_dispose(order) = let
-    val+ ~BidiOrder(output, total, offset) = order
+    val+ ~BidiOrder(output, size, total, offset) = order
 in
-    arrayptr_free(output)
+    mem_array_free(output, i2sz(size))
 end

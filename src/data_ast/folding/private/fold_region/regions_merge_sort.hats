@@ -155,15 +155,12 @@ in
     bufn_free(scratch)
 end
 
-(* A table past FR_RECORDS_MAX records is not a fold table: it is left as it
-   is and reported (the build never makes one). *)
+(* A table length is a size (buf_len), so its record count is at most FR_RECORDS_MAX. *)
 fun regions_sort_in_place(regions: &Buf >> _): void = let
     val count = buf_len(regions) / FR_RECORD_BYTES
 in
     if count < 2 then
         ()
-    else if count <= FR_RECORDS_MAX_VALUE then
-        regions_sort_open(regions, count)
     else
-        fold_rejected("fold_table", "too_many_regions", "records", count)
+        regions_sort_open(regions, count)
 end

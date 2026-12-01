@@ -1,4 +1,6 @@
 #include "data_font/text/span/font_span_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement font_span_part_at(layout, index) = let
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
@@ -70,7 +72,7 @@ implement font_span_dispose(layout) = let
     val () = native_text_analysis_dispose(a)
     and () = native_text_items_dispose(items)
     val () = font_span_runs_dispose(runs)
-    and () = arrayptr_free(rows)
+    and () = mem_array_free(rows, i2sz(n))
 in
     bufn_free(order)
 end

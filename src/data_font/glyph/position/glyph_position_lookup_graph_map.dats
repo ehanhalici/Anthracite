@@ -1,4 +1,6 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 primplement glyph_position_lookup_graph_row_fits{r,l,w,o,c}(a, b) = let
     prval a1 = mul_add_const{1}(a)
@@ -22,10 +24,10 @@ fun empty(): GlyphPositionLookupGraphMap = let
     prval pf = mul_make{0,0}()
 in
     GraphMapOf(
-        pf | arrayptr_make_elt<GlyphLinkId>(g1int2uint_int_size(0), 0),
-        arrayptr_make_elt<GraphRank(0)>(g1int2uint_int_size(0), rank_fill(0)),
-        arrayptr_make_elt<GraphCount(0)>(g1int2uint_int_size(0), 0),
-        arrayptr_make_elt<natLte(1)>(g1int2uint_int_size(0), 0),
+        pf | mem_array_make_elt<GlyphLinkId>(g1int2uint_int_size(0), 0),
+        mem_array_make_elt<GraphRank(0)>(g1int2uint_int_size(0), rank_fill(0)),
+        mem_array_make_elt<GraphCount(0)>(g1int2uint_int_size(0), 0),
+        mem_array_make_elt<natLte(1)>(g1int2uint_int_size(0), 0),
         0,
         0
     )
@@ -39,10 +41,10 @@ fun sized{l,w:nat}(lookups: int(l), used: int(w), cells: int): GlyphPositionLook
 in
     if ieq(cells, airlock_int0(product)) then
         GraphMapOf(
-            pf | arrayptr_make_elt<GlyphLinkId>(g1int2uint_int_size(product), 0),
-            arrayptr_make_elt<GraphRank(w)>(g1int2uint_int_size(product), rank_fill(used)),
-            arrayptr_make_elt<GraphCount(w)>(g1int2uint_int_size(lookups), 0),
-            arrayptr_make_elt<natLte(1)>(g1int2uint_int_size(product), 0),
+            pf | mem_array_make_elt<GlyphLinkId>(g1int2uint_int_size(product), 0),
+            mem_array_make_elt<GraphRank(w)>(g1int2uint_int_size(product), rank_fill(used)),
+            mem_array_make_elt<GraphCount(w)>(g1int2uint_int_size(lookups), 0),
+            mem_array_make_elt<natLte(1)>(g1int2uint_int_size(product), 0),
             lookups,
             used
         )
@@ -52,13 +54,18 @@ end
 
 implement glyph_position_lookup_graph_map_make(lookups, used, cells) = sized(lookups, used, cells)
 
+(* The cell count is the product the map was made with (MUL(l, w, c)), recomputed for the
+   release of the three cell arrays. *)
 implement glyph_position_lookup_graph_map_dispose(map) = let
     val+ ~GraphMapOf(pf | nodes, ranks, counts, active, l, w) = map
+    prval () = mul_nat_nat_nat(pf)
+    prval () = mul_elim(pf)
+    val cells = l * w
 in
-    arrayptr_free(nodes);
-    arrayptr_free(ranks);
-    arrayptr_free(counts);
-    arrayptr_free(active)
+    mem_array_free(nodes, i2sz(cells));
+    mem_array_free(ranks, i2sz(cells));
+    mem_array_free(counts, i2sz(l));
+    mem_array_free(active, i2sz(cells))
 end
 
 implement glyph_position_lookup_graph_row_start{k,l,w,c}(pf | k, w) = let

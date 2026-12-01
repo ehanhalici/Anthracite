@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
@@ -94,12 +95,13 @@ fun built{r:nat}{c,t:nat | t <= c}{i:nat | i < r}(
     runs: !BidiRunsOf(r),
     indices: arrayptr(Ix(r), c),
     root: int(i),
-    total: int(t)
+    total: int(t),
+    size: int(c)
 ): BidiSequenceBuilt(r) = let
     val done = append_runs(runs, indices, root, 0, total)
 in
     if not(done.ok) then let
-        val () = arrayptr_free(indices)
+        val () = mem_array_free(indices, i2sz(size))
     in
         SequenceBroken()
     end else let
@@ -107,7 +109,7 @@ in
         val eos = bidi_level_direction(bidi_run_after(runs, done.last))
         val level = bidi_run_level(runs, root)
     in
-        SequenceBuilt(BidiSequence(indices, done.count, sos, eos, level))
+        SequenceBuilt(BidiSequence(indices, size, done.count, sos, eos, level))
     end
 end
 
@@ -119,8 +121,8 @@ in
         SequenceBroken()
     else let
         val total = size.total
-        val indices = arrayptr_make_elt<Ix(n)>(i2sz(total), bidi_run_active(runs, 0))
+        val indices = mem_array_make_elt<Ix(n)>(i2sz(total), bidi_run_active(runs, 0))
     in
-        built(runs, indices, root, total)
+        built(runs, indices, root, total, total)
     end
 end

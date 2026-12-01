@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -58,7 +59,7 @@ end
 implement ot_plan_dispose(plan) = let
     val+ ~OtStagePlan(entries, owners, n, m) = plan
 in
-    arrayptr_free(entries);
+    mem_array_free(entries, i2sz(n));
     bufn_free(owners)
 end
 

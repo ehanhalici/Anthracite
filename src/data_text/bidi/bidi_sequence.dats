@@ -3,36 +3,37 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_sequence.sats"
 
 implement bidi_sequence_count(seq) = let
-    val+ BidiSequence(indices, n, sos, eos, level) = seq
+    val+ BidiSequence(indices, c, n, sos, eos, level) = seq
 in
     n
 end
 
 implement bidi_sequence_index{w,n}{i}(seq, i) = let
-    val+ BidiSequence(indices, cnt, sos, eos, level) = seq
+    val+ BidiSequence(indices, c, cnt, sos, eos, level) = seq
 in
     arrayptr_get_at_gint<Ix(w)>(indices, i)
 end
 
 implement bidi_sequence_sos(seq) = let
-    val+ BidiSequence(indices, n, sos, eos, level) = seq
+    val+ BidiSequence(indices, c, n, sos, eos, level) = seq
 in
     sos
 end
 
 implement bidi_sequence_eos(seq) = let
-    val+ BidiSequence(indices, n, sos, eos, level) = seq
+    val+ BidiSequence(indices, c, n, sos, eos, level) = seq
 in
     eos
 end
 
 implement bidi_sequence_level(seq) = let
-    val+ BidiSequence(indices, n, sos, eos, level) = seq
+    val+ BidiSequence(indices, c, n, sos, eos, level) = seq
 in
     level
 end
@@ -43,9 +44,9 @@ implement bidi_sequence_set(work, seq, i, kind) =
     bidi_set_class_at(work, bidi_sequence_index(seq, i), kind)
 
 implement bidi_sequence_dispose(seq) = let
-    val+ ~BidiSequence(indices, n, sos, eos, level) = seq
+    val+ ~BidiSequence(indices, c, n, sos, eos, level) = seq
 in
-    arrayptr_free(indices)
+    mem_array_free(indices, i2sz(c))
 end
 
 fun fill{w,s:nat}{m,i:nat | i + m <= s} .<m>. (

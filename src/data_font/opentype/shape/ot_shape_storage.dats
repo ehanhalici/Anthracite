@@ -1,4 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement ot_shape_schedule_make(count, font, glyphs) = let
     val n = count
@@ -7,7 +9,7 @@ implement ot_shape_schedule_make(count, font, glyphs) = let
         stage = ShapeVariation(),
         selection = @{kind = GlyphAll(), mask = 0u}
     }
-    val rows = arrayptr_make_elt<OtShapeLookup>(i2sz(n), empty)
+    val rows = mem_array_make_elt<OtShapeLookup>(i2sz(n), empty)
 in
     OtShapeSchedule(rows, n, @{font = font, glyphs = glyphs, count = count})
 end
@@ -48,5 +50,5 @@ end
 implement ot_shape_schedule_dispose(s) = let
     val+ ~OtShapeSchedule(rows, n, info) = s
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(n))
 end

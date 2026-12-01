@@ -121,6 +121,21 @@ add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
   -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_bufn_index_error.cmake")
 set_tests_properties(bufn_index_type_error PROPERTIES LABELS negative)
+# Typed arrays are charged to mem_live like Buf payload (mem_array.hats); a release gives back
+# what was charged, a leaked array is a type error, and more than SZ_MAX bytes stop the process.
+anthracite_contract_test(mem_array_contracts tests/memory/mem_array_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME mem_array_contracts COMMAND mem_array_contracts)
+set_tests_properties(mem_array_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "event=mem_array_contracts errors=0")
+add_test(NAME mem_capacity_abort COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:mem_array_contracts>"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_mem_capacity_abort.cmake")
+set_tests_properties(mem_capacity_abort PROPERTIES LABELS negative)
+add_test(NAME mem_array_leak_type_error COMMAND "${CMAKE_COMMAND}"
+  "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_mem_array_leak_error.cmake")
+set_tests_properties(mem_array_leak_type_error PROPERTIES LABELS negative)
 # Proven arithmetic (foundation/arith_strict.hats): edge values compute right with no C
 # overflow (UBSan stops the test otherwise), and each unproven operation is a type error.
 anthracite_contract_test(arith_contracts tests/memory/arith_contracts.dats

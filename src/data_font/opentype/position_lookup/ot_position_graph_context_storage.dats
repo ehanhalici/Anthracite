@@ -1,7 +1,9 @@
 #include "data_font/opentype/position_lookup/ot_position_graph_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement ot_position_contexts_make(xs, n) = let
-    val (pf, gc | rows) = array_ptr_alloc<OtPositionContext>(i2sz(n))
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionContext>(i2sz(n))
     val () = array_initize_list_vt<OtPositionContext>(!rows, n, xs)
 in
     OtPositionContexts(pf, gc | rows, n, n)
@@ -34,5 +36,5 @@ implement ot_position_contexts_dispose(t) = let
     val+ ~OtPositionContexts(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtPositionContext>(!rows, i2sz(n))
 in
-    array_ptr_free(pf, gc | rows)
+    mem_array_ptr_free<OtPositionContext>(pf, gc | rows, i2sz(n))
 end

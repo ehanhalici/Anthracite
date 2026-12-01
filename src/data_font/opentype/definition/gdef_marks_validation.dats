@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -84,12 +85,12 @@ fun compile_sets{n,o,l,k,m:nat | o + l <= n; 4 + 4 * k <= l; k > 0}(
     case+ bound_set(b, s, 0, count, glyphs, len) of
     | ~SetRejected(e) => GdefMarksRejected(e)
     | ~SetBound(first) => let
-            val output = arrayptr_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count), first)
+            val output = mem_array_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count), first)
         in
             case+ fill(b, s, output, count, 1, glyphs, len) of
             | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output, count, len))
             | ~Some_vt(e) => let
-                    val () = arrayptr_free(output)
+                    val () = mem_array_free(output, i2sz(count))
                 in
                     GdefMarksRejected(e)
                 end

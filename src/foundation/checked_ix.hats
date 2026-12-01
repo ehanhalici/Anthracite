@@ -38,16 +38,18 @@ in
     end
 end
 
-(* ~1 <= x (the failure sentinel ~1 or a natural count). *)
+(* ~1 <= x (the failure sentinel ~1 or a natural count). The sentinel is the proven negation
+   arith_neg(1) (airlock.sats), so this header adds no checked arithmetic to a unit that is
+   not strict (foundation/arith_strict.hats). *)
 fn checked_or_neg1(site: string, x: int): [r:int | r >= ~1] int(r) = let
     val i = airlock_int(x)
 in
-    if i >= ~1 then
+    if i >= arith_neg(1) then
         i
     else let
         val () = println!("event=int_range status=rejected op=", site, " value=", x)
     in
-        ~1
+        arith_neg(1)
     end
 end
 

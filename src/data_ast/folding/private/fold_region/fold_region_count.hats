@@ -1,19 +1,8 @@
 (* A table length is a byte count: buf_len is a natural number by its type. *)
 implement fold_region_count(regions) = buf_len(regions) / FR_RECORD_BYTES
 
-(* The used length of a region table when its records stay within
-   FR_RECORDS_MAX (every record offset then fits an int), else ~1: a table that
-   large is not a fold table. The one size check per table access. *)
-fun region_table_len{c:nat}(
-    regions: !BufN(c)
-): [m:int | m >= ~1; m <= c; m <= 16 * FR_RECORDS_MAX] int(m) = let
-    val m = bufn_len(regions)
-in
-    if m <= 16 * FR_RECORDS_MAX_VALUE then m else ~1
-end
-
 (* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
-fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= 16 * FR_RECORDS_MAX}{f:nat | f < 4}(
+fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= SZ_MAX}{f:nat | f < 4}(
     regions: !BufN(c),
     m: int(m),
     r: int(r),
@@ -24,12 +13,10 @@ fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= 16 * FR_RECORDS_MAX}{f:
    table's logical length proves the four words; a record that is not in the
    table is None (the caller handles the miss). *)
 fun region_row_in{c:nat}(regions: !BufN(c), idx: int): Option_vt(DocRegion) = let
-    val m = region_table_len(regions)
+    val m = bufn_len(regions)
     val [i:int] i = airlock_int(idx)
 in
     if i < 0 then
-        None_vt()
-    else if m < 0 then
         None_vt()
     else if i < m / FR_RECORD_BYTES then
         Some_vt(@{
@@ -104,11 +91,13 @@ fun fold_region_append{o,e:nat | e <= SZ_MAX}(
 
 (* The first record from r whose word f equals v, or ~1; the metric is the bytes
    left, so no index is checked. *)
-fun region_find_at
-    {c,m,r:nat | m <= c; 16 * r <= m; m <= 16 * FR_RECORDS_MAX}
-    {f:nat | f < 4}
-    .<m-16*r>.
-(regions: !BufN(c), m: int(m), r: int(r), f: int(f), v: int): [q:int | q >= ~1] int(q) =
+fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m; m <= SZ_MAX}{f:nat | f < 4} .<m-16*r>. (
+    regions: !BufN(c),
+    m: int(m),
+    r: int(r),
+    f: int(f),
+    v: int
+): [q:int | q >= ~1] int(q) =
     if 16 * r + 16 <= m then (
         if ieq(region_at(regions, m, r, f), v) then
             r
@@ -122,12 +111,9 @@ fun region_find_in{c:nat}{f:nat | f < 4}(
     f: int(f),
     v: int
 ): [q:int | q >= ~1] int(q) = let
-    val m = region_table_len(regions)
+    val m = bufn_len(regions)
 in
-    if m >= 0 then
-        region_find_at(regions, m, 0, f, v)
-    else
-        ~1
+    region_find_at(regions, m, 0, f, v)
 end
 
 fun region_find{f:nat | f < 4}(

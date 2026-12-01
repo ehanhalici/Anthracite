@@ -8,6 +8,9 @@ staload "airlock.sats"
 staload "mem_c.sats"
 staload "os/cstr.sats"
 #include "foundation/checked_ix.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a
+   capacity is a size (<= SZ_MAX), so the offsets built from it need no run-time test. *)
+#include "foundation/arith_strict.hats"
 
 staload "core_runtime/kernel/thread_stats.sats"
 
@@ -17,19 +20,24 @@ macdef mem_note_freed(n) = thread_stats_freed(,(n))
 
 (* The buffer owns an arrayptr: the byte view and the free-proof travel
    together. The arrayptr holds n + 1 bytes for capacity n: the extra byte stays 0, so
-   a full buffer (len = n) still reaches C as a terminated string (BUG-040). Every index check below is
-   discharged by the type checker. *)
+   a full buffer (len = n) still reaches C as a terminated string (BUG-040). The capacity is a
+   size (n <= SZ_MAX: every request is admitted by size_admit below). Every index check below
+   is discharged by the type checker. *)
 datavtype Buf_(int) =
-    | {l:addr}{n:nat} BUF(n) of (arrayptr(byte, l, n + 1), int(n), [m:nat | m <= n] int(m))
+    | {l:addr}{n:nat | n <= SZ_MAX} BUF(n) of (
+          arrayptr(byte, l, n + 1),
+          int(n),
+          [m:nat | m <= n] int(m)
+      )
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
-assume Buf = [n:nat] Buf_(n)
+assume Buf = [n:nat | n <= SZ_MAX] Buf_(n)
 (* 8th approved owner: the indexed view of the same representation. *)
 assume BufN(n) = Buf_(n)
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
-fun word_get_at{l:addr}{n:nat}{i:nat | 4 * i + 4 <= n}(
+fun word_get_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i)
@@ -46,7 +54,7 @@ in
     g0uint2int_uint_int(w)
 end
 
-fun word_put_at{l:addr}{n:nat}{i:nat | 4 * i + 4 <= n}(
+fun word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i),
@@ -60,9 +68,68 @@ fun word_put_at{l:addr}{n:nat}{i:nat | 4 * i + 4 <= n}(
 in
 end
 
+(* ---- size admission: the one place a request past SZ_MAX is refused ---- *)
+
+(* Never built: the type of the value anth_die_box claims on the path that never returns,
+   which states k <= SZ_MAX there. *)
+datavtype SizeAdmitted(int) =
+    | {k:int | k <= SZ_MAX} SIZE_ADMITTED(k)
+
+(* The refusal is logged and the process ends, as when the arena runs out of memory
+   (tools/lint/tcb.toml, memory_exhaustion): a size past SZ_MAX is never allocated. The line
+   goes to stderr, which is not buffered, so it is written before the abort. *)
+fun capacity_refused{k:int}(requested: size_t): SizeAdmitted(k) = let
+    val () =
+        prerrln!("event=mem_capacity status=failed requested=", requested, " limit=", SZ_MAX_VALUE)
+in
+    anth_die_box{SizeAdmitted(k)}()
+end
+
+fun size_refused{k:nat}(k: int(k)): [k <= SZ_MAX] void = let
+    val+ ~SIZE_ADMITTED() = capacity_refused{k}(i2sz(k))
+in
+    ()
+end
+
+fun size_admit{k:nat}(k: int(k)): [k <= SZ_MAX] void =
+    if k <= SZ_MAX_VALUE then () else size_refused(k)
+
+(* A requested capacity: at least 1 (a request below 1 asks for the smallest buffer). *)
+fun admit_capacity(n0: int): [m:pos | m <= SZ_MAX] int(m) =
+    if n0 >= 1 then let
+        val k = airlock_pos(n0)
+        val () = size_admit(k)
+    in
+        k
+    end else
+        1
+
+(* ---- typed arrays (mem_array.hats): charged and refunded in bytes ---- *)
+
+(* n elements of elt bytes; more than SZ_MAX bytes are refused before anything is allocated.
+   The product is unsigned (no overflow test): n is a size_t of an int count and elt a type's
+   size, so it stays far below 2^64. *)
+fun array_bytes(n: size_t, elt: size_t): int = let
+    val bytes = n * elt
+in
+    if bytes > i2sz(SZ_MAX_VALUE) then let
+        val+ ~SIZE_ADMITTED() = capacity_refused{0}(bytes)
+    in
+        0
+    end else
+        g0uint2int_size_int(bytes)
+end
+
+(* Live bytes only: the Buf allocation counters (and the performance budgets on them) stay
+   about Buf payload (thread_stats_charge). *)
+implement mem_array_charge(n, elt) = thread_stats_charge(array_bytes(n, elt))
+
+(* Called right after the arena took the block back (see thread_stats_freed). *)
+implement mem_array_refund(n, elt) = thread_stats_release(array_bytes(n, elt))
+
 (* ---- construction / destruction ---- *)
 
-fun make_pos{n:pos}(n: int(n)): Buf_(n) = let
+fun make_pos{n:pos | n <= SZ_MAX}(n: int(n)): Buf_(n) = let
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
     val _ = c_memset(p, 0, g1int2uint_int_size(n + 1))
     val () = mem_note_alloc(n)
@@ -71,12 +138,32 @@ in
     BUF(A, n, 0)
 end
 
-fun grow_target{a,b:nat | b >= 1}(a: int(a), b: int(b)): [c:pos | a <= c; b <= c] int(c) =
-    if a > b then a else b
+fun grow_target{a,b:nat | b >= 1; a <= SZ_MAX; b <= SZ_MAX}(
+    a: int(a),
+    b: int(b)
+): [c:pos | a <= c; b <= c; c <= SZ_MAX] int(c) = if a > b then a else b
+
+(* The capacity a growth to need asks for: at least double the old one (buf_ensure's
+   policy), at most SZ_MAX, never below need. *)
+fun grow_to{c,k:nat | c <= SZ_MAX; k <= SZ_MAX}(
+    cap: int(c),
+    need: int(k)
+): [m:pos | k <= m; c <= m; m <= SZ_MAX] int(m) = let
+    val twice = 2 * cap
+in
+    if twice > SZ_MAX_VALUE then
+        SZ_MAX_VALUE
+    else if twice > need then
+        twice
+    else if need >= 1 then
+        need
+    else
+        1
+end
 
 fun len_clamp{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= b] int(c) = if a < b then a else b
 
-fun resize_pos{c:nat}{n:pos}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
+fun resize_pos{c:nat}{n:pos | n <= SZ_MAX}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
     val+ ~BUF(A, cap, len) = b
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
     val _ = c_memset(p, 0, g1int2uint_int_size(n + 1))
@@ -91,13 +178,23 @@ in
     b := BUF(A2, n, len2)
 end
 
+(* Every growth past the current capacity: need is admitted (past SZ_MAX the process stops)
+   and the new capacity is at least double the old one (buf_ensure's policy), at most SZ_MAX,
+   never below need. One shared function for bufn_reserve, buf_ensure and buf_resize, so the
+   callers' fast paths (need <= capacity) stay a compare and a return. *)
+fun grow_buffer{c:nat | c <= SZ_MAX}{k:nat}(
+    b: &Buf_(c) >> Buf_(m),
+    cap: int(c),
+    need: int(k)
+): #[m:pos | k <= m; c <= m; m <= SZ_MAX] void = let
+    val () = size_admit(need)
+in
+    resize_pos(b, grow_to(cap, need))
+end
+
 (* ---- public API ---- *)
 
-implement buf_make(n0) =
-    if n0 >= 1 then
-        make_pos(airlock_pos(n0))
-    else
-        make_pos(1)
+implement buf_make(n0) = make_pos(admit_capacity(n0))
 
 implement buf_free(b) = let
     val+ ~BUF(A, cap, len) = b
@@ -203,32 +300,32 @@ implement buf_cstr(b) =
             s
         end
 
+(* An exact capacity (it may shrink): admitted, never grown past n0. *)
 implement buf_resize(b, n0) =
     if n0 >= 1 then
-        resize_pos(b, airlock_pos(n0))
+        resize_pos(b, admit_capacity(n0))
     else
         ()
 
-implement buf_ensure(b, n) = let
-    val cap = buf_cap(b)
-in
-    if cap >= n then
-        ()
-    else let
-        val n2: int = (if cap * 2 > n then cap * 2 else n): int
-    in
-        buf_resize(b, n2)
-    end
-end
+implement buf_ensure(b, n) =
+    case+ b of
+    | @BUF(A, cap, len) => let
+            val c = cap
+            prval () = fold@(b)
+        in
+            if c >= n then
+                ()
+            else
+                grow_buffer(b, c, admit_capacity(n))
+        end
 
 (* Append and push grow the indexed view first (bufn_reserve states the new
    capacity), so the terminator and the pushed byte are proven stores. The
    appended length is a natural number by its type. *)
-fun clone_target{n:nat}(c0: int(n), floor: int): [c:pos | n <= c] int(c) =
-    if floor >= 1 then
-        grow_target(c0, airlock_pos(floor))
-    else
-        grow_target(c0, 1)
+fun clone_target{n:nat | n <= SZ_MAX}(
+    c0: int(n),
+    floor: int
+): [c:pos | n <= c; c <= SZ_MAX] int(c) = grow_target(c0, admit_capacity(floor))
 
 implement buf_clone(src, floor) =
     case+ src of
@@ -267,7 +364,7 @@ implement buf_truncate{k}(b, n) =
             fold@(b)
         end
 
-fun nul_scan{l:addr}{n:nat}{i:nat | i <= n} .<n-i>. (
+fun nul_scan{l:addr}{n:nat | n <= SZ_MAX}{i:nat | i <= n} .<n-i>. (
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i)
@@ -297,7 +394,9 @@ in
     buf_unindex_var(b)
 end
 
+(* Both m and n are sizes (n is admitted first), so m + n + 1 fits an int. *)
 implement buf_append{k}(b, p, n) = let
+    val () = size_admit(n)
     val () = buf_index_var(b)
     val m = bufn_len(b)
     val () = bufn_reserve(b, m + n + 1)
@@ -391,15 +490,21 @@ in
         checked_nat("anth_u32", g0uint2int_uint_int(v))
 end
 
+(* The difference of b > a as an unsigned word is exact (it lies below 2^64), so no signed
+   subtraction can overflow; the quotient is compared before it narrows to an int. *)
+fun elapsed_ms(a: lint, b: lint): ulint =
+    if b > a then
+        (g0int2uint_lint_ulint(b) - g0int2uint_lint_ulint(a)) / 1000000ul
+    else
+        0ul
+
 implement anth_ms(a, b) = let
-    val d0 = b - a
-    val d = if d0 < 0L then 0L else d0 / 1000000L
-    val cap = g0int2int_int_lint(SIGNED_INT_MAX_VALUE)
+    val d = elapsed_ms(a, b)
 in
-    if d > cap then
+    if d > 2147483647ul then
         checked_nat("anth_ms", SIGNED_INT_MAX_VALUE)
     else
-        checked_nat("anth_ms", g0int2int_lint_int(d))
+        checked_nat("anth_ms", g0uint2int_uint_int(g0uint2uint_ulint_uint(d)))
 end
 
 implement anth_i2lint(n) = g0int2int_int_lint(n)
@@ -420,13 +525,23 @@ implement anth_u2i(v) =
 
 (* ---- indexed owner (BufN) ---- *)
 
-implement bufn_make(n) = make_pos(n)
+implement bufn_make(n) = let
+    val () = size_admit(n)
+in
+    make_pos(n)
+end
 
 implement bufn_free(b) = buf_free(buf_index_close(b))
 
 implement buf_index_open(b) = b
 
-implement buf_index_close(b) = b
+(* The match states the capacity bound the hidden Buf carries (the constructor's guard). *)
+implement buf_index_close(b) = let
+    val+ @BUF(A, cap, len) = b
+    prval () = fold@(b)
+in
+    b
+end
 
 implement bufn_capacity(b) =
     case+ b of
@@ -516,11 +631,19 @@ implement bufn_ptr(b) =
 
 implement buf_index_var(b) = ()
 
-implement buf_unindex_var(b) = ()
+implement buf_unindex_var(b) = let
+    val+ @BUF(A, cap, len) = b
+    prval () = fold@(b)
+in
+end
 
 implement buf_index_borrow(b) = ()
 
-implement buf_unindex_borrow(b) = ()
+implement buf_unindex_borrow(b) = let
+    val+ @BUF(A, cap, len) = b
+    prval () = fold@(b)
+in
+end
 
 (* Growth to a proven capacity: the result type says need <= m, so the writes
    that follow are discharged by the type checker. The policy is buf_ensure's
@@ -531,7 +654,7 @@ in
     if need <= cap then
         ()
     else
-        resize_pos(b, grow_target(2 * cap, need))
+        grow_buffer(b, cap, need)
 end
 
 (* ---- total range scans (see mem.sats) ---- *)
@@ -559,7 +682,7 @@ end
 fun is_class(v: int, c1: int, c2: int): bool = if v = c1 then true else v = c2
 
 (* first i in [i, h) whose byte is in {c1,c2} (want) / not in it (not want) *)
-fun scan_fwd{l:addr}{n:nat}{i,h:nat | i <= h; h <= n} .<h-i>. (
+fun scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
     A: !arrayptr(byte, l, n + 1),
     i: int(i),
     h: int(h),
@@ -580,7 +703,7 @@ fun scan_fwd{l:addr}{n:nat}{i,h:nat | i <= h; h <= n} .<h-i>. (
         ~1
 
 (* last i in [lo, i) whose byte matches *)
-fun scan_bwd{l:addr}{n:nat}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
+fun scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
     A: !arrayptr(byte, l, n + 1),
     lo: int(lo),
     i: int(i),
@@ -601,7 +724,7 @@ fun scan_bwd{l:addr}{n:nat}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
     end else
         ~1
 
-fun fwd_in{l:addr}{n:nat}{m:nat | m <= n}{f,t:int}(
+fun fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -622,7 +745,7 @@ in
         ~1
 end
 
-fun bwd_in{l:addr}{n:nat}{m:nat | m <= n}{f,t:int}(
+fun bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -817,7 +940,7 @@ implement buf_append_at(dst, src, st, n) =
 
 fun eq_loop
     {l1,l2:addr}
-    {n1,n2:nat}
+    {n1,n2:nat | n1 <= SZ_MAX; n2 <= SZ_MAX}
     {m1,m2:nat}
     {ao,bo,k:nat | ao + k <= m1; bo + k <= m2; m1 <= n1; m2 <= n2}
     .<k>.
@@ -839,7 +962,7 @@ fun eq_loop
     end else
         true
 
-fun range_eq_in{l1,l2:addr}{n1,n2:nat}{m1,m2:nat | m1 <= n1; m2 <= n2}(
+fun range_eq_in{l1,l2:addr}{n1,n2:nat | n1 <= SZ_MAX; n2 <= SZ_MAX}{m1,m2:nat | m1 <= n1; m2 <= n2}(
     A1: !arrayptr(byte, l1, n1 + 1),
     cap1: int(n1),
     len1: int(m1),
@@ -880,29 +1003,37 @@ implement buf_range_eq(a, ao, b, bo, n) =
                 end
         )
 
-fun lower_ascii(c: int): int =
-    if c >= 65 then
-        (if c <= 90 then c + 32 else c)
-    else
-        c
-
-fun str_loop{l:addr}{n:nat}{m:nat}{o,k:nat | o + k <= m; m <= n} .<k>. (
-    A: !arrayptr(byte, l, n + 1),
-    o: int(o),
-    s: string,
-    j: int,
-    k: int(k),
-    ci: bool
-): bool =
-    if k > 0 then let
-        val x = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(o)))
-        val y = c_str_byte(s, j)
-        val same = (
-            if ci then
-                lower_ascii(x) = lower_ascii(y)
+(* x and y are the same byte up to ASCII case: equal, or one is the other case of the letter x
+   (A..Z is 65..90, a..z is 97..122). Only the buffer byte x has a range, so the case offset is
+   taken from it. *)
+fun same_ascii_ci{x:nat | x < 256}(x: int(x), y: int): bool =
+    if x = y then
+        true
+    else if x >= 65 then (
+        if x <= 90 then
+            y = x + ASCII_CASE_DELTA
+        else if x >= 97 then (
+            if x <= 122 then
+                y = x - ASCII_CASE_DELTA
             else
-                x = y
-        )
+                false
+        ) else
+            false
+    ) else
+        false
+
+fun str_loop
+    {l:addr}
+    {n:nat | n <= SZ_MAX}
+    {m:nat}
+    {o,k:nat | o + k <= m; m <= n}
+    {j:nat | j + k <= SZ_MAX}
+    .<k>.
+(A: !arrayptr(byte, l, n + 1), o: int(o), s: string, j: int(j), k: int(k), ci: bool): bool =
+    if k > 0 then let
+        val x = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(o)))
+        val y = c_str_byte(s, j)
+        val same = (if ci then same_ascii_ci(x, y) else x = y)
     in
         if same then
             str_loop{l}{n}{m}(A, o + 1, s, j + 1, k - 1, ci)
@@ -911,7 +1042,7 @@ fun str_loop{l:addr}{n:nat}{m:nat}{o,k:nat | o + k <= m; m <= n} .<k>. (
     end else
         true
 
-fun has_str_in{l:addr}{n:nat}{m:nat | m <= n}(
+fun has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
@@ -945,7 +1076,12 @@ implement buf_terminate(b) =
             fold@(b)
         end
 
-fun push_str_loop{k:nat} .<k>. (b: &Buf >> _, s: string, j: int, k: int(k)): void =
+fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
+    b: &Buf >> _,
+    s: string,
+    j: int(j),
+    k: int(k)
+): void =
     if k > 0 then let
         val () = buf_push(b, c_str_byte(s, j))
     in
@@ -960,9 +1096,12 @@ in
         val [lo:int] lo = clamp_to(sl, from)
         val [hi:int] hi = clamp_to(sl, to)
     in
-        if lo < hi then
+        if lo < hi then let
+            (* The bytes pushed end at hi: a range past SZ_MAX cannot be held. *)
+            val () = size_admit(hi)
+        in
             push_str_loop(b, s, lo, hi - lo)
-        else
+        end else
             ()
     end else
         ()

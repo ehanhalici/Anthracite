@@ -6,21 +6,23 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement glyph_position_graph_make{n}(n) = let
-    val origins = arrayptr_make_elt<GlyphPositionOrigin>(i2sz(n), @{x = 0LL, y = 0LL})
-    val states = arrayptr_make_elt<GlyphPositionVisit>(i2sz(n), PositionFresh())
-    val path = arrayptr_make_elt<GlyphLink(n)>(i2sz(n), ~1)
+    val origins = mem_array_make_elt<GlyphPositionOrigin>(i2sz(n), @{x = 0LL, y = 0LL})
+    val states = mem_array_make_elt<GlyphPositionVisit>(i2sz(n), PositionFresh())
+    val path = mem_array_make_elt<GlyphLink(n)>(i2sz(n), ~1)
 in
     GlyphPositionGraph(n, origins, states, path)
 end
 
 implement glyph_position_graph_dispose(g) = let
     val+ ~GlyphPositionGraph(n, o, s, p) = g
-    val () = arrayptr_free(o)
-    and () = arrayptr_free(s)
+    val () = mem_array_free(o, i2sz(n))
+    and () = mem_array_free(s, i2sz(n))
 in
-    arrayptr_free(p)
+    mem_array_free(p, i2sz(n))
 end
 
 implement glyph_position_graph_visit(g, node) = let

@@ -343,6 +343,16 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   toplam tarama ilkelleriyle (`buf_peek`, `buf_range_eq`, `buf_find_byte`) yapılır;
   dinamik ofsetli `buf_get`/`buf_set` ailesi yoktur.
   Statik indeksin dışına çıkan erişim derlemede reddedilir (`bufn_index_type_error`).
+  Kapasite ve uzunluk tipte `Sz`'dir (≤ 2^30−1): `bufn_capacity`, `bufn_len`, `buf_cap`,
+  `buf_len` ve `bufn_reserve` bunu döndürür; `SZ_MAX`'ı aşan istek ayrı bir denetim gerektirmez,
+  `mem.dats` onu tek yerde durdurur.
+- **Tipli diziler (`arrayptr`):** yalnız `mem` yüzünden ayrılır, büyütülür, bırakılır
+  (`mem_array_make_elt`, `mem_array_make_range`, `mem_array_make_list_vt`,
+  `mem_array_ptr_alloc`, `mem_array_grow`, `mem_array_free`, `mem_array_ptr_free`; birim
+  `src/mem_array.hats`'ı içe alır) ve `mem_live` sayımına girer. Bırakma, dizinin statik
+  boyutundaki sayıyı ister; sahip kayıt bu sayıyı (`int(n)`) dizinin yanında tutar. Prelude'un
+  `arrayptr_make_*`/`arrayptr_free`/`array_ptr_alloc`/`array_ptr_free` çağrıları doğrudan
+  kullanılmaz.
   `&Buf` tutan kod `buf_index_var(b)` ile değişkeni yerinde `BufN(n)` görünümüne
   çevirir, işini yapar ve `buf_unindex_var(b)` ile geri döner. Örnek:
   `os/vault_path.dats` dizin girdisi adları. Kısıt: ATS çözücüsü doğrusal
@@ -452,8 +462,10 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
 - `selftest_fixture_open`, varsayılan olarak geçici fixture dizinini
   `ANTHRACITE_CONFIG_DIR` olarak ayarlayıp kullanıcının `~/.config/anthracite`
   yapılandırmasını korur.
-- `mem_live` yalnız proje sayacına kaydedilmiş tahsisleri ölçer; X11/GPU/stb
-  tahsislari dışındadır. `live=1530113` başlangıç ortamında gözlenen referanstır.
+- `mem_live` yalnız proje sayacına kaydedilmiş tahsisleri ölçer: `Buf` yükü ve `mem` yüzünden
+  ayrılan tipli diziler (`mem_array_*`, `src/mem_array.hats`); X11/GPU/stb tahsisleri ve kutulu
+  ATS kurucuları dışındadır. `live=1530113` başlangıç ortamında (tipli diziler sayılmadan önce)
+  gözlenen referanstır.
 - Bulunan eski davranış hatalarını [hata listesine](olasi_hatalar.md) kanıt ve
   yeniden üretmeyle yazın. Belgelerde bulunmayan API'ler uygulanmış gibi
   gösterilmez.
@@ -523,7 +535,10 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   `atspre_g0int_*_int32` komutlarına iner; bunun dayandığı "C `int` 32 bittir" varsayımı
   `tools/lint/tcb.toml`'da adıyla (`c_int_is_32_bits`) durur. Büyüklük sınıfı `Sz` ≤ 2^30−1.
   İlk kullanıcı `data_ast/folding`: 512 MiB'tan büyük metin, 2^30−1'den çok satır ya da
-  2^26−1'den çok kayıt katlanmaz (`event=fold_table status=rejected`). Testler:
+  2^26−1'den çok kayıt katlanmaz (`event=fold_table status=rejected`). İkinci kullanıcı
+  `mem.dats` (ve `foundation/checked_ix.hats`'ın nöbetçisi): `Buf` kapasitesi ve uzunluğu tipte
+  `Sz`; `SZ_MAX`'ı aşan ayırma, büyütme, ekleme ya da tipli dizi `mem.dats`'ta tek yerde
+  durdurulur (`event=mem_capacity status=failed`, testi `mem_capacity_abort`). Testler:
   `arith_contracts` (uç değerler, UBSan), `arith_{add,div,mul,plain}_type_error`.
 - **Kanıtlanamayanların listesi:** `tools/lint/tcb.toml` (derleyici ve prelude, C `int`
   genişliği, gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).

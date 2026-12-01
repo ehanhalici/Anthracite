@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -21,7 +22,8 @@ fun empty{m:nat}(image: int(m)): GsubSequenceInfoOf(m) =
     }
 
 implement ot_sequence_tables_make{m}{n}(image, count) = let
-    val rows = arrayptr_make_elt<GsubSequenceInfoOf(m)>(g1int2uint_int_size(count), empty{m}(image))
+    val rows =
+        mem_array_make_elt<GsubSequenceInfoOf(m)>(g1int2uint_int_size(count), empty{m}(image))
 in
     OtSequenceTables(rows, count, 0)
 end
@@ -48,5 +50,5 @@ end
 implement ot_sequence_tables_dispose(t) = let
     val+ ~OtSequenceTables(rows, count, filled) = t
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

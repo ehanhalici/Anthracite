@@ -327,9 +327,9 @@ in
         self
 end
 
-implement thread_stats_freed(n) = let
-    val s = thread_stats_slot()
-    val () = row_add(s, WORD_FREES, 1L)
+(* n bytes back to the owner of the block just freed: its own row, or the remote word of
+   another thread's row. *)
+fun live_release(s: stats_slot, n: int): void = let
     val owner = owner_slot(s)
     val bytes = g0int2int_int_lint(n)
 in
@@ -338,6 +338,17 @@ in
     else
         k_stats_fetch_add(owner, WORD_REMOTE, bytes)
 end
+
+implement thread_stats_freed(n) = let
+    val s = thread_stats_slot()
+    val () = row_add(s, WORD_FREES, 1L)
+in
+    live_release(s, n)
+end
+
+implement thread_stats_charge(n) = row_add(thread_stats_slot(), WORD_LIVE, g0int2int_int_lint(n))
+
+implement thread_stats_release(n) = live_release(thread_stats_slot(), n)
 
 fun row_live(s: stats_slot): lint = k_stats_load(s, WORD_LIVE) - k_stats_load(s, WORD_REMOTE)
 

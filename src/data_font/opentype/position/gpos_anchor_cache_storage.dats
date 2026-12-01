@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -27,7 +28,7 @@ in
 end
 
 implement ot_anchor_cache_make(count) = let
-    val rows = arrayptr_make_elt<OtAnchorSlot>(g1int2uint_int_size(count), ot_anchor_missing())
+    val rows = mem_array_make_elt<OtAnchorSlot>(g1int2uint_int_size(count), ot_anchor_missing())
 in
     OtAnchorCache(rows, count, 0)
 end
@@ -60,5 +61,5 @@ end
 implement ot_anchor_cache_dispose(cache) = let
     val+ ~OtAnchorCache(rows, count, filled) = cache
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

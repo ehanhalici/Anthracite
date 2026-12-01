@@ -6,6 +6,8 @@ staload "airlock.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
 fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
@@ -45,7 +47,7 @@ end
 
 implement visual_paragraphs_make(count) = let
     val n = slot_count(count)
-    val (pf, gc | p) = array_ptr_alloc<VisualParagraphSlot>(i2sz(n))
+    val (pf, gc | p) = mem_array_ptr_alloc<VisualParagraphSlot>(i2sz(n))
     val (ready | ()) = initialize(array_v_nil(), pf | p, 0, n)
 in
     VisualParagraphs(ready, gc | p, n, 0LL)
@@ -88,7 +90,7 @@ implement visual_paragraphs_dispose(paragraphs) = let
     val+ ~VisualParagraphs(pf, gc | p, n, bytes) = paragraphs
     val (uninitialized | ()) = dispose(array_v_nil(), pf | p, 0, n)
 in
-    array_ptr_free(uninitialized, gc | p)
+    mem_array_ptr_free<VisualParagraphSlot>(uninitialized, gc | p, i2sz(n))
 end
 
 fun slot_bytes(slot: !VisualParagraphSlot): llint =

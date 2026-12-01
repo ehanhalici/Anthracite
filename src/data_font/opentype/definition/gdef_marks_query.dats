@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -57,4 +58,4 @@ implement gdef_marks_dispose(sets) =
     case+ sets of
     | ~GdefNoMarks(len) => ()
     | ~GdefEmptyMarks(len) => ()
-    | ~GdefMarkSets(descriptors, count, len) => arrayptr_free(descriptors)
+    | ~GdefMarkSets(descriptors, count, len) => mem_array_free(descriptors, i2sz(count))

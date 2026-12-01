@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -26,7 +27,7 @@ fun empty{m:nat}(image: int(m)): GsubLigatureInfoOf(m) =
     }
 
 implement ot_ligation_tables_make{m}{n}(image, n) = let
-    val rows = arrayptr_make_elt<GsubLigatureInfoOf(m)>(i2sz(n), empty{m}(image))
+    val rows = mem_array_make_elt<GsubLigatureInfoOf(m)>(i2sz(n), empty{m}(image))
 in
     OtLigationTables(rows, n, 0)
 end
@@ -47,5 +48,5 @@ end
 implement ot_ligation_tables_dispose(t) = let
     val+ ~OtLigationTables(rows, n, i) = t
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(n))
 end

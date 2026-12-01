@@ -1,7 +1,9 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement ot_reverse_tables_make(xs, n) = let
-    val (pf, gc | rows) = array_ptr_alloc<OtReverseSlot>(i2sz(n))
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtReverseSlot>(i2sz(n))
     val () = array_initize_list_vt<OtReverseSlot>(!rows, n, xs)
 in
     OtReverseTables(pf, gc | rows, n, n)
@@ -34,7 +36,7 @@ implement ot_reverse_tables_dispose(t) = let
     val+ ~OtReverseTables(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtReverseSlot>(!rows, i2sz(n))
 in
-    array_ptr_free(pf, gc | rows)
+    mem_array_ptr_free<OtReverseSlot>(pf, gc | rows, i2sz(n))
 end
 
 implement ot_reverse_lookup_dispose(t) = let

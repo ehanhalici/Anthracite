@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -51,9 +52,9 @@ end
 
 implement glyph_storage_make{n}(count) = let
     val size = g1int2uint_int_size(count)
-    val core = arrayptr_make_elt<GlyphCore>(size, glyph_core_empty())
-    val links = arrayptr_make_elt<GlyphStoredLinks(n)>(size, glyph_links_empty{n}())
-    val positions = arrayptr_make_elt<GlyphPosition>(size, glyph_position_empty())
+    val core = mem_array_make_elt<GlyphCore>(size, glyph_core_empty())
+    val links = mem_array_make_elt<GlyphStoredLinks(n)>(size, glyph_links_empty{n}())
+    val positions = mem_array_make_elt<GlyphPosition>(size, glyph_position_empty())
 in
     GlyphStorage(count, core, links, positions)
 end
@@ -66,8 +67,8 @@ end
 
 implement glyph_storage_dispose(s) = let
     val+ ~GlyphStorage(count, core, links, positions) = s
-    val () = arrayptr_free(core)
-    and () = arrayptr_free(links)
+    val () = mem_array_free(core, i2sz(count))
+    and () = mem_array_free(links, i2sz(count))
 in
-    arrayptr_free(positions)
+    mem_array_free(positions, i2sz(count))
 end

@@ -6,6 +6,8 @@ staload "airlock.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
 fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
@@ -46,7 +48,7 @@ end
 
 implement visual_plans_make(count, lines) = let
     val n = slot_count(count)
-    val (pf, gc | p) = array_ptr_alloc<VisualPlanSlot>(i2sz(n))
+    val (pf, gc | p) = mem_array_ptr_alloc<VisualPlanSlot>(i2sz(n))
     val (ready | ()) = initialize(array_v_nil(), pf | p, 0, n)
 in
     VisualPlans(ready, gc | p, n, visual_paragraphs_make(lines), 0LL)
@@ -84,7 +86,7 @@ implement visual_plans_dispose(plans) = let
     val () = visual_paragraphs_dispose(paragraphs)
     val (uninitialized | ()) = dispose(array_v_nil(), pf | p, 0, n)
 in
-    array_ptr_free(uninitialized, gc | p)
+    mem_array_ptr_free<VisualPlanSlot>(uninitialized, gc | p, i2sz(n))
 end
 
 fun slot_memory(slot: !VisualPlanSlot): llint =

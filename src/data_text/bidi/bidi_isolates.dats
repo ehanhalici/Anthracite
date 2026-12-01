@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
@@ -48,8 +49,8 @@ fun match_all{w:nat}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
 
 implement bidi_match_isolates(work) = let
     val n = bidi_count(work)
-    val stack = arrayptr_make_intrange(0, n)
+    val stack = mem_array_make_range(n)
     val () = match_all(n, work, stack, 0, 0)
 in
-    arrayptr_free(stack)
+    mem_array_free(stack, i2sz(n))
 end

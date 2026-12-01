@@ -7,6 +7,7 @@
 
 staload "airlock.sats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/folding/fold_region.sats"
 

@@ -1,10 +1,12 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement glyph_position_lookup_graph_stack_make(maximum) = let
     val n = airlock_pos(imin(maximum, 64))
 in
     GlyphPositionLookupGraphStack(
-        arrayptr_make_elt<GlyphPositionLookupGraphFrame>(
+        mem_array_make_elt<GlyphPositionLookupGraphFrame>(
             i2sz(n),
             glyph_position_lookup_graph_empty()
         ),
@@ -42,5 +44,5 @@ end
 implement glyph_position_lookup_graph_stack_dispose(stack) = let
     val+ ~GlyphPositionLookupGraphStack(rows, n, maximum) = stack
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(n))
 end

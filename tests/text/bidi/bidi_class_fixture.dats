@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/utf8/utf8.sats"
@@ -68,7 +69,7 @@ in
             val [b:int] current = alloc(n)
             val [c:int] levels = alloc(n)
             val none: PosOf(k) = ~1
-            val matching = arrayptr_make_elt<PosOf(k)>(i2sz(n), none)
+            val matching = mem_array_make_elt<PosOf(k)>(i2sz(n), none)
             val () = class_values(n, source, start, finish, original, current, 0)
             val values = alloc(4 * n)
             val starts = alloc(4 * n)

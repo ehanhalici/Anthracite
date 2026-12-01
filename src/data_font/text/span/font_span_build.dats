@@ -1,6 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "core_runtime/performance.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 fun order_table{n:nat}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(4 * n)
@@ -35,7 +37,7 @@ in
     if not(ieq(base, 0) orelse ieq(base, 1)) then let
         val () = println!("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
         val () = native_text_items_dispose(items)
-        val () = arrayptr_free(faces)
+        val () = mem_array_free(faces, i2sz(n))
         val () = native_text_analysis_dispose(a)
     in
         FontSpanRejected(SpanParagraph())
@@ -44,7 +46,7 @@ in
             a,
             items,
             font_span_runs_make(n),
-            arrayptr_make_elt<FontSpanPart>(i2sz(n), empty),
+            mem_array_make_elt<FontSpanPart>(i2sz(n), empty),
             order_table(n),
             n,
             0,
@@ -54,13 +56,13 @@ in
     in
         case+ font_span_fill(f, assets, analysis, contexts, layout, faces, options) of
         | ~Some_vt(error) => let
-                val () = arrayptr_free(faces)
+                val () = mem_array_free(faces, i2sz(n))
                 val () = font_span_dispose(layout)
             in
                 FontSpanRejected(error)
             end
         | ~None_vt() => let
-                val () = arrayptr_free(faces)
+                val () = mem_array_free(faces, i2sz(n))
             in
                 (
                     case+ font_span_total(layout) of

@@ -3,11 +3,18 @@
 %}
 
 staload "foundation/int_kinds.sats"
+staload "foundation/arith.sats"
 
 (* Owned byte buffers. The linear Buf is the free-proof; the
    payload is released with mfree_gc exactly once. *)
 
-(* Inside mem.dats the capacity is a static index of the arrayptr; here it is
+(* Every capacity and length is a size (Sz, <= SZ_MAX = 2^30 - 1, foundation/arith.sats): the
+   results below state it, so a caller adds two of them without an overflow test. A request
+   past SZ_MAX (an allocation, a growth, an append) is refused in one place in mem.dats: it
+   logs event=mem_capacity status=failed requested=<bytes> limit=1073741823 and ends the
+   process, as running out of memory does (tools/lint/tcb.toml, memory_exhaustion).
+
+   Inside mem.dats the capacity is a static index of the arrayptr; here it is
    hidden. There is no dynamic-offset accessor: bytes and words are read and
    written through BufN (proven offsets) or the total scan primitives below. *)
 absviewtype Buf = ptr
@@ -22,8 +29,8 @@ typedef Ix(n:int) = [k:nat | k < n] int(k)
 fun mem_live(): [n:nat] int(n)
 fun buf_make(n: int): Buf
 fun buf_free(b: Buf): void
-fun buf_cap(b: !Buf): [n:nat] int(n)
-fun buf_len(b: !Buf): [n:nat] int(n)
+fun buf_cap(b: !Buf): Sz
+fun buf_len(b: !Buf): Sz
 fun seen_buf(b: !Buf): void
 fun seen_int(x: int): void
 fun seen_uint(x: uint): void
@@ -45,10 +52,10 @@ fun buf_extend{k:nat}(b: &Buf >> _, n: int(k)): void
 
 fun bufn_make{n:pos}(n: int(n)): BufN(n)
 fun bufn_free{n:nat}(b: BufN(n)): void
-fun buf_index_open(b: Buf): [n:nat] BufN(n)
+fun buf_index_open(b: Buf): [n:nat | n <= SZ_MAX] BufN(n)
 fun buf_index_close{n:nat}(b: BufN(n)): Buf
-fun bufn_capacity{n:nat}(b: !BufN(n)): int(n)
-fun bufn_len{n:nat}(b: !BufN(n)): [m:nat | m <= n] int(m)
+fun bufn_capacity{n:nat}(b: !BufN(n)): [n <= SZ_MAX] int(n)
+fun bufn_len{n:nat}(b: !BufN(n)): [m:nat | m <= n; m <= SZ_MAX] int(m)
 fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
 (* A byte is 0..255: the value is a static fact for the caller. *)
 fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
@@ -64,15 +71,56 @@ fun bufn_cstr{n:nat}(b: !BufN(n)): string
 fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
 (* Switch a buffer variable to its indexed view in place and back, so code that
    holds &Buf can use proven indices for a scope: no copy, no allocation. *)
-fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat] void
+fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat | n <= SZ_MAX] void
 fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
 (* The same switch on a borrowed owner (a !Buf argument): a function that borrows the
    buffer indexes it for a scope and hands it back as it got it. *)
-fun buf_index_borrow(b: !Buf >> BufN(n)): #[n:nat] void
+fun buf_index_borrow(b: !Buf >> BufN(n)): #[n:nat | n <= SZ_MAX] void
 fun buf_unindex_borrow{n:nat}(b: !BufN(n) >> Buf): void
 (* Grow an indexed owner so that need <= its new capacity m (never below the
-   old one); the length and the bytes are kept. *)
-fun bufn_reserve{n,k:nat}(b: &BufN(n) >> BufN(m), need: int(k)): #[m:nat | k <= m; n <= m] void
+   old one); the length and the bytes are kept. A need past SZ_MAX ends the process. *)
+fun bufn_reserve{n,k:nat}(
+    b: &BufN(n) >> BufN(m),
+    need: int(k)
+): #[m:nat | k <= m; n <= m; m <= SZ_MAX] void
+
+(* ---- typed arrays ----
+   An arrayptr of n elements is charged to mem_live like a Buf payload: n * sizeof(a) bytes to
+   the allocating thread, given back when it is released (whichever thread releases it). Make,
+   grow and release typed arrays only through these; the templates are implemented in
+   src/mem_array.hats, which the unit that uses them includes. A release takes the element
+   count at the array's own static size, so the bytes given back are the bytes charged, and the
+   arrayptr is linear: code that forgets the release does not type-check. The bytes of one
+   array are a size too: more than SZ_MAX ends the process like a Buf request does. *)
+fun{a:t@ype} mem_array_make_elt{n:int}(n: size_t(n), x: a): [l:addr] arrayptr(a, l, n)
+fun{a:vt@ype} mem_array_make_list_vt{n:nat}(
+    n: int(n),
+    xs: list_vt(a, n)
+): [l:addr] arrayptr(a, l, n)
+(* n elements, element i holding i. *)
+fun{} mem_array_make_range{n:nat}(n: int(n)): [l:addr] arrayptr(intBtw(0, n), l, n)
+fun{a:t@ype} mem_array_free{l:addr}{n:int}(A: arrayptr(a, l, n), n: size_t(n)): void
+(* The uninitialized form, for owners that keep the array view and the pointer apart. *)
+fun{a:vt@ype} mem_array_ptr_alloc{n:int}(
+    n: size_t(n)
+): [l:agz] (array_v(a?, l, n), mfree_gc_v(l) | ptr(l))
+fun{a:vt@ype} mem_array_ptr_free{l:addr}{n:int}(
+    pf: array_v(a?, l, n), pfgc: mfree_gc_v(l) | p: ptr(l),
+    n: size_t(n)
+): void
+(* The n elements copied into a new array of m elements, the rest x; the old array is
+   released. *)
+fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m}(
+    A: arrayptr(a, l, n),
+    n: size_t(n),
+    m: size_t(m),
+    x: a
+): [l2:addr] arrayptr(a, l2, m)
+(* The charge and the refund of n elements of elt bytes each, for mem_array.hats only (the
+   charge refuses more than SZ_MAX bytes before anything is allocated). *)
+fun mem_array_charge(n: size_t, elt: size_t): void
+fun mem_array_refund(n: size_t, elt: size_t): void
+
 (* C ABI exit. Byte access goes through BufN, the scan primitives or buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr

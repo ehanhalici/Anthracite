@@ -39,10 +39,23 @@ When using 32-bit word operations on `Buf` in Anthracite:
   as the executables (`cmake/ATSGenerated.cmake` rewrites it for both).
 - Prefer flat temporary records or consumed `Option_vt` results; borrow indexed
   `!option_vt(T,b)` when a result is inspected repeatedly, then dispose it once.
-- `mem_live` tracks buffer payload, not every ATS constructor or GPU allocation.
-  It is the calling thread's own live bytes: a Buf is charged to the thread that
-  allocated it, whichever thread frees it (arena owner tag), so worker caches
-  never appear as main-thread leaks.
+- `mem_live` tracks buffer payload and typed arrays, not every ATS constructor or GPU
+  allocation. It is the calling thread's own live bytes: a Buf or a typed array is
+  charged to the thread that allocated it, whichever thread frees it (arena owner tag),
+  so worker caches never appear as main-thread leaks.
+- Typed arrays (`arrayptr`) are made, grown and released only through the `mem` face:
+  `mem_array_make_elt`, `mem_array_make_range`, `mem_array_make_list_vt`,
+  `mem_array_ptr_alloc`, `mem_array_grow`, `mem_array_free`, `mem_array_ptr_free`
+  (`src/mem.sats`; include `src/mem_array.hats` in the unit that uses them). Never call
+  the prelude's `arrayptr_make_*`, `arrayptr_free`, `array_ptr_alloc` or `array_ptr_free`
+  directly: those bytes would be missing from `mem_live`. A release takes the count at
+  the array's own static size, so an owner record keeps that count (`int(n)` beside the
+  `arrayptr(T, l, n)`).
+- Every Buf capacity and length is a size (`Sz`, at most `SZ_MAX` = 2^30 - 1); the
+  results of `buf_cap`, `buf_len`, `bufn_capacity`, `bufn_len` and `bufn_reserve` state
+  it. A request past `SZ_MAX` (Buf or typed array) is refused in one place in
+  `src/mem.dats` (`event=mem_capacity status=failed`, then the process stops like an
+  out-of-memory arena); do not add a second size check for it.
   Keep LeakSanitizer findings distinct from balanced tracked-buffer tests (BUG-032).
 
 ## 4. Boundary Airlock & Recursion Fuel Discipline

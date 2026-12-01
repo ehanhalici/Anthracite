@@ -6,7 +6,7 @@
 # Print the current counts: c_arith.py --build-dir build --freeze
 
 [checked_calls]
-"src" = 3969
+"src" = 3918
 "src/config" = 56
 "src/core_platform" = 6
 "src/core_render" = 71
@@ -24,7 +24,7 @@
 "src/data_font/glyph/pass" = 63
 "src/data_font/glyph/position" = 177
 "src/data_font/glyph/run" = 52
-"src/data_font/glyph/substitution" = 69
+"src/data_font/glyph/substitution" = 68
 "src/data_font/native/shape" = 10
 "src/data_font/native/text" = 61
 "src/data_font/opentype/context" = 61
@@ -59,7 +59,6 @@
 "src/data_text/unicode" = 98
 "src/data_text/utf8" = 19
 "src/data_text/word_break" = 4
-"src/foundation" = 36
 "src/ingress" = 51
 "src/os" = 23
 "src/search" = 205

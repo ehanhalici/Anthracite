@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -15,7 +16,7 @@ staload "data_font/opentype/position/gpos_pair_sets.sats"
 
 implement gpos_pair_sets_make(count) = let
     val zero: GposPairSet = @{span = @{offset = 0, length = 0}, count = 0, start = 0, floor = 0}
-    val rows = arrayptr_make_elt<GposPairSet>(g1int2uint_int_size(count), zero)
+    val rows = mem_array_make_elt<GposPairSet>(g1int2uint_int_size(count), zero)
 in
     GposPairSets(rows, count, 0)
 end
@@ -48,7 +49,7 @@ end
 implement gpos_pair_sets_dispose(sets) = let
     val+ ~GposPairSets(rows, count, filled) = sets
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end
 
 implement gpos_pair_table_make{n,m}(count) = let
@@ -58,7 +59,7 @@ implement gpos_pair_table_make{n,m}(count) = let
         start = 0,
         floor = 0
     }
-    val rows = arrayptr_make_elt<GposPairSetOf(m)>(g1int2uint_int_size(count), zero)
+    val rows = mem_array_make_elt<GposPairSetOf(m)>(g1int2uint_int_size(count), zero)
 in
     GposPairTable(rows, count)
 end
@@ -78,5 +79,5 @@ end
 implement gpos_pair_table_dispose(table) = let
     val+ ~GposPairTable(rows, count) = table
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

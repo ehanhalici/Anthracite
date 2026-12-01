@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -10,7 +11,7 @@ staload "data_font/glyph/core/glyph_metadata_work.sats"
 
 implement glyph_property_rows_make(count) = let
     val empty: GlyphProperty = @{kind = GlyphUnclassified(), attachment = 0}
-    val rows = arrayptr_make_elt<GlyphProperty>(g1int2uint_int_size(count), empty)
+    val rows = mem_array_make_elt<GlyphProperty>(g1int2uint_int_size(count), empty)
 in
     GlyphPropertyRows(rows, count, 0)
 end
@@ -37,5 +38,5 @@ end
 implement glyph_property_rows_dispose(cache) = let
     val+ ~GlyphPropertyRows(rows, count, filled) = cache
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

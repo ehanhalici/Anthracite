@@ -1,6 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* The cut table covers the scalars 0 .. L-1 (L <= c), written once by the marks.
    Every walk below carries its remaining length, so each read is a proven offset. *)
@@ -78,14 +80,14 @@ fun allocated{L,c,n:nat | L <= c}(
         level = 0,
         script = @{code = SCRIPT_UNKNOWN}
     }
-    val items = NativeTextItems(arrayptr_make_elt<NativeTextItem>(i2sz(n), empty), n)
-    val faces = arrayptr_make_elt<FontSpanCandidate>(i2sz(n), SpanMissingCandidate())
+    val items = NativeTextItems(mem_array_make_elt<NativeTextItem>(i2sz(n), empty), n)
+    val faces = mem_array_make_elt<FontSpanCandidate>(i2sz(n), SpanMissingCandidate())
 in
     if fill(n, a, cuts, items, faces, 0, limit, 0) then
         FontSpanItemsAccepted(items, faces)
     else let
         val () = native_text_items_dispose(items)
-        val () = arrayptr_free(faces)
+        val () = mem_array_free(faces, i2sz(n))
     in
         FontSpanItemsRejected(ItemsAdvance())
     end

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
@@ -21,7 +22,7 @@ fun empty{m:nat}(): GsubSingleInfoOf(m) =
     }
 
 implement ot_single_tables_make{m}{n}(count) = let
-    val rows = arrayptr_make_elt<GsubSingleInfoOf(m)>(g1int2uint_int_size(count), empty{m}())
+    val rows = mem_array_make_elt<GsubSingleInfoOf(m)>(g1int2uint_int_size(count), empty{m}())
 in
     OtSingleTables(rows, count, 0)
 end
@@ -48,5 +49,5 @@ end
 implement ot_single_tables_dispose(tables) = let
     val+ ~OtSingleTables(rows, count, filled) = tables
 in
-    arrayptr_free(rows)
+    mem_array_free(rows, i2sz(count))
 end

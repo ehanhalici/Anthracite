@@ -24,7 +24,7 @@ datavtype FoldStack(int) =
 
 fun stack_make{L:pos}(seed: FoldFrame(L)): FoldStack(L) =
     FoldStackOf(
-        arrayptr_make_elt<FoldFrame(L)>(i2sz(INITIAL_STACK_FRAMES), seed),
+        mem_array_make_elt<FoldFrame(L)>(i2sz(INITIAL_STACK_FRAMES), seed),
         INITIAL_STACK_FRAMES,
         0
     )
@@ -32,7 +32,7 @@ fun stack_make{L:pos}(seed: FoldFrame(L)): FoldStack(L) =
 fun stack_free{L:int}(stk: FoldStack(L)): void = let
     val+ ~FoldStackOf(frames, c, n) = stk
 in
-    arrayptr_free(frames)
+    mem_array_free<FoldFrame(L)>(frames, i2sz(c))
 end
 
 fun stack_count{L:int}(stk: !FoldStack(L)): [n:nat | n <= SZ_MAX] int(n) = let
@@ -41,30 +41,11 @@ in
     n
 end
 
-fun copy_frames{L:int}{c1,c2,n,i:nat | n <= c1; n <= c2; n <= SZ_MAX; i <= n}{l1,l2:addr} .<n-i>. (
-    source: !arrayptr(FoldFrame(L), l1, c1),
-    target: !arrayptr(FoldFrame(L), l2, c2),
-    i: int(i),
-    n: int(n)
-): void =
-    if i < n then let
-        val () = arrayptr_set_at<FoldFrame(L)>(
-            target,
-            i2sz(i),
-            arrayptr_get_at<FoldFrame(L)>(source, i2sz(i))
-        )
-    in
-        copy_frames{L}(source, target, i + 1, n)
-    end else
-        ()
-
 fun stack_grow{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)): void = let
     val+ ~FoldStackOf(frames, c, n) = stk
 in
     if c <= SZ_MAX_VALUE / 2 then let
-        val grown = arrayptr_make_elt<FoldFrame(L)>(i2sz(2 * c), f)
-        val () = copy_frames{L}(frames, grown, 0, n)
-        val () = arrayptr_free(frames)
+        val grown = mem_array_grow<FoldFrame(L)>(frames, i2sz(c), i2sz(2 * c), f)
     in
         stk := FoldStackOf(grown, 2 * c, n + 1)
     end else let

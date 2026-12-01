@@ -3,9 +3,9 @@ staload "data_text/bidi/bidi_types.sats"
 
 (* t visual positions: the order column holds f >= t scalar positions below f, each proven where it is
    written (a typed column), and the offset added to every stored position (line-local to document
-   indices, see bidi_order_shift). *)
+   indices, see bidi_order_shift). The column's size f is kept for its release. *)
 datavtype BidiOrderOf(t:int) =
-    {f:nat | t <= f} BidiOrder(t) of (arrayptr(Ix(f), f), int(t), int)
+    {f:nat | t <= f} BidiOrder(t) of (arrayptr(Ix(f), f), int(f), int(t), int)
 
 vtypedef BidiOrder = [t:nat] BidiOrderOf(t)
 

@@ -3,10 +3,11 @@ staload "data_text/bidi/bidi_types.sats"
 
 (* n active positions of the work (w scalars): the column is typed, every entry
    is a position below w proven where the run sequence is built, so reading
-   slot i < n needs no check. The column holds c >= n entries. *)
+   slot i < n needs no check. The column holds c >= n entries (c is kept for its release). *)
 datavtype BidiSequenceOf(n:int,w:int) =
     {c:nat | n <= c} BidiSequence(n, w) of (
         arrayptr(Ix(w), c),
+        int(c),
         int(n),
         BidiClass,
         BidiClass,

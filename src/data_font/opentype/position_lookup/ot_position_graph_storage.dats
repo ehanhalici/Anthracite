@@ -1,7 +1,9 @@
 #include "data_font/opentype/position_lookup/ot_position_graph_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 implement ot_position_graph_entries_make(xs, n) = let
-    val (pf, gc | rows) = array_ptr_alloc<OtPositionGraphEntry>(i2sz(n))
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionGraphEntry>(i2sz(n))
     val () = array_initize_list_vt<OtPositionGraphEntry>(!rows, n, xs)
 in
     OtPositionGraphEntries(pf, gc | rows, n, n)
@@ -35,7 +37,7 @@ implement ot_position_graph_entries_dispose(t) = let
     val+ ~OtPositionGraphEntries(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtPositionGraphEntry>(!rows, i2sz(n))
 in
-    array_ptr_free(pf, gc | rows)
+    mem_array_ptr_free<OtPositionGraphEntry>(pf, gc | rows, i2sz(n))
 end
 
 implement ot_position_graph_dispose(g) = let

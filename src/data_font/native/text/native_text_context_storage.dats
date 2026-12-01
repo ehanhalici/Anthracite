@@ -1,4 +1,6 @@
 #include "data_font/native/text/native_text_context_internal.hats"
+staload "mem.sats"
+#include "mem_array.hats"
 
 (* One boundary slot per scalar plus the end of text: the slot count is the scalar count + 1. *)
 fun filled{n:pos}(
@@ -26,8 +28,8 @@ fun allocated(
 ): NativeContextRead = let
     val n = airlock_pos(iadd(count, 1))
     val contexts = NativeTextContexts(
-        arrayptr_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
-        arrayptr_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
+        mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
+        mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
         n
     )
 in
@@ -92,6 +94,6 @@ end
 implement native_text_context_dispose(contexts) = let
     val+ ~NativeTextContexts(before, after, n) = contexts
 in
-    arrayptr_free(before);
-    arrayptr_free(after)
+    mem_array_free(before, i2sz(n));
+    mem_array_free(after, i2sz(n))
 end
