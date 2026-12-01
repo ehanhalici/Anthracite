@@ -106,31 +106,37 @@ fun admit_capacity(n0: int): [m:pos | m <= SZ_MAX] int(m) =
 
 (* ---- typed arrays (mem_array.hats): charged and refunded in bytes ---- *)
 
-(* n elements of elt bytes; more than SZ_MAX bytes are refused before anything is allocated.
-   The product is unsigned (no overflow test): n is a size_t of an int count and elt a type's
-   size, so it stays far below 2^64. *)
-fun array_bytes(n: size_t, elt: size_t): int = let
-    val bytes = n * elt
+(* The bytes of a refused request for the log: the exact product, or the largest size_t when
+   the product does not fit one (the request is past every limit either way). elt > 0. *)
+fun requested_bytes(n: size_t, elt: size_t): size_t = let
+    val size_limit = g0uint_lnot_size(i2sz(0))
 in
-    if bytes > i2sz(SZ_MAX_VALUE) then let
-        val+ ~SIZE_ADMITTED() = capacity_refused{0}(bytes)
-    in
-        0
-    end else
-        g0uint2int_size_int(bytes)
+    if n <= size_limit / elt then
+        n * elt
+    else
+        size_limit
+end
+
+(* mem_array_bytes (mem_array.hats) found n elements of elt bytes past SZ_MAX: refused before
+   anything is allocated. *)
+implement mem_array_refused(n, elt) = let
+    val+ ~SIZE_ADMITTED() = capacity_refused{0}(requested_bytes(n, elt))
+in
+    0
 end
 
 (* Live bytes only: the Buf allocation counters (and the performance budgets on them) stay
    about Buf payload (thread_stats_charge). *)
-implement mem_array_charge(n, elt) = thread_stats_charge(array_bytes(n, elt))
+implement mem_array_charge(bytes) = thread_stats_charge(bytes)
 
 (* Called right after the arena took the block back (see thread_stats_freed). *)
-implement mem_array_refund(n, elt) = thread_stats_release(array_bytes(n, elt))
+implement mem_array_refund(bytes) = thread_stats_release(bytes)
 
 (* ---- construction / destruction ---- *)
 
 fun make_pos{n:pos | n <= SZ_MAX}(n: int(n)): Buf_(n) = let
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
+    (* memset returns its destination, p itself: nothing to check *)
     val _ = c_memset(p, 0, g1int2uint_int_size(n + 1))
     val () = mem_note_alloc(n)
     val A = arrayptr_encode(b0ytes2bytes_v(pf), pfgc | p)
@@ -166,8 +172,10 @@ fun len_clamp{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= b] int(c) = if a < b
 fun resize_pos{c:nat}{n:pos | n <= SZ_MAX}(b: &Buf_(c) >> Buf_(n), n: int(n)): void = let
     val+ ~BUF(A, cap, len) = b
     val (pf, pfgc | p) = malloc_gc(i2sz(n + 1))
+    (* memset and memcpy return their destination, p itself: nothing to check *)
     val _ = c_memset(p, 0, g1int2uint_int_size(n + 1))
     val ncopy: int = (if cap < n then cap else n): int
+    (* the same destination p *)
     val _ = c_memcpy(p, arrayptr2ptr(A), g0int2uint_int_size(ncopy))
     val () = arrayptr_free(A)
     val () = mem_note_freed(cap)
@@ -327,23 +335,19 @@ fun clone_target{n:nat | n <= SZ_MAX}(
     floor: int
 ): [c:pos | n <= c; c <= SZ_MAX] int(c) = grow_target(c0, admit_capacity(floor))
 
+(* The whole capacity c0 of src lies inside the copy's capacity (c0 <= target): a proven
+   copy, and the length l0 <= c0 fits the copy too. *)
 implement buf_clone(src, floor) =
     case+ src of
     | @BUF(A, cap, len) => let
             val c0 = cap
             val l0 = len
             prval () = fold@(src)
-            val target = clone_target(c0, floor)
-            val d = make_pos(target)
-            val () = buf_copy_range(d, 0, src, 0, c0)
+            val d = make_pos(clone_target(c0, floor))
+            val () = bufn_copy(d, 0, src, 0, c0)
+            val () = bufn_set_len(d, l0)
         in
-            case+ d of
-            | @BUF(A2, cap2, len2) => let
-                    val () = len2 := l0
-                in
-                    fold@(d);
-                    d
-                end
+            buf_index_close(d)
         end
 
 fun length_cut{n,k:nat}(
@@ -404,6 +408,7 @@ implement buf_append{k}(b, p, n) = let
     val () = bufn_set(b, m + n, 0)
     val () =
         if n > 0 then let
+            (* memcpy returns its destination, already known: nothing to check *)
             val _ = c_memcpy(ptr_add<byte>(bufn_ptr(b), m), p, g0int2uint_int_size(n))
         in
         end else
@@ -425,6 +430,7 @@ end
 implement buf_zero(b) =
     case+ b of
     | @BUF(A, cap, len) => let
+            (* memset returns its destination, the array itself: nothing to check *)
             val _ = c_memset(arrayptr2ptr(A), 0, g0int2uint_int_size(cap))
             val () = len := 0
         in
@@ -479,17 +485,6 @@ implement anth_bit(a, m) =
     else
         0
 
-implement anth_u32(hi, lo) = let
-    val hi16 = g0uint_land(g0int2uint_int_uint(hi), 65535u)
-    val lo16 = g0uint_land(g0int2uint_int_uint(lo), 65535u)
-    val v = g0uint_lor(g0uint_lsl(hi16, 16), lo16)
-in
-    if v > 2147483647u then
-        0
-    else
-        checked_nat("anth_u32", g0uint2int_uint_int(v))
-end
-
 (* The difference of b > a as an unsigned word is exact (it lies below 2^64), so no signed
    subtraction can overflow; the quotient is compared before it narrows to an int. *)
 fun elapsed_ms(a: lint, b: lint): ulint =
@@ -502,18 +497,12 @@ implement anth_ms(a, b) = let
     val d = elapsed_ms(a, b)
 in
     if d > 2147483647ul then
-        checked_nat("anth_ms", SIGNED_INT_MAX_VALUE)
+        SIGNED_INT_MAX_VALUE
     else
         checked_nat("anth_ms", g0uint2int_uint_int(g0uint2uint_ulint_uint(d)))
 end
 
 implement anth_i2lint(n) = g0int2int_int_lint(n)
-
-implement anth_i2sz(n) =
-    if n < 0 then
-        g0int2uint_int_size(0)
-    else
-        g0int2uint_int_size(n)
 
 implement anth_d2f(d) = g0float2float_double_float(d)
 
@@ -657,6 +646,33 @@ in
         grow_buffer(b, cap, need)
 end
 
+(* ---- proven range copies (see mem.sats) ----
+   Both ranges lie inside their allocations by type, so the bytes move with one memmove and no
+   test; k = 0 moves nothing (the offsets are at most the capacity, inside the allocation). *)
+
+fun bytes_move(dst: ptr, src: ptr, k: size_t): void = let
+    (* memmove returns its destination, dst itself: nothing to check *)
+    val _ = c_memmove(dst, src, k)
+in
+end
+
+implement bufn_copy(dst, d_off, src, s_off, k) =
+    bytes_move(
+        ptr_add<byte>(bufn_ptr(dst), d_off),
+        ptr_add<byte>(bufn_ptr(src), s_off),
+        g1int2uint_int_size(k)
+    )
+
+implement bufn_move(b, d_off, s_off, k) = let
+    val p = bufn_ptr(b)
+in
+    bytes_move(ptr_add<byte>(p, d_off), ptr_add<byte>(p, s_off), g1int2uint_int_size(k))
+end
+
+(* src stays where it is while dst grows: the two owners are different buffers. *)
+implement buf_append_range(dst, src, s_off, k) =
+    buf_append(dst, ptr_add<byte>(bufn_ptr(src), s_off), k)
+
 (* ---- total range scans (see mem.sats) ---- *)
 
 (* x clamped into [0, m]; the result never lies below x unless x is past m
@@ -681,96 +697,149 @@ end
 
 fun is_class(v: int, c1: int, c2: int): bool = if v = c1 then true else v = c2
 
-(* first i in [i, h) whose byte is in {c1,c2} (want) / not in it (not want) *)
-fun scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
+(* What a range scan looks for, given by each scan as a local instance of this template: a
+   byte of the class {c1, c2} (find) or a byte outside it (skip). The loops below are
+   specialised per instance, so the choice costs nothing inside them. *)
+extern fun{} scan$hit(v: int, c1: int, c2: int): bool
+
+(* first i in [i, h) whose byte the scan looks for *)
+fun{} scan_fwd{l:addr}{n:nat | n <= SZ_MAX}{i,h:nat | i <= h; h <= n} .<h-i>. (
     A: !arrayptr(byte, l, n + 1),
     i: int(i),
     h: int(h),
     c1: int,
-    c2: int,
-    want: bool
+    c2: int
 ): [r:int | r >= ~1; r < 0 || (i <= r && r < h)] int(r) =
     if i < h then let
         val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(i)))
-        val inn = is_class(v, c1, c2)
-        val hit = (if want then inn else not(inn))
     in
-        if hit then
+        if scan$hit<>(v, c1, c2) then
             i
         else
-            scan_fwd{l}{n}{i + 1,h}(A, i + 1, h, c1, c2, want)
+            scan_fwd<> {l}{n}{i + 1,h}(A, i + 1, h, c1, c2)
     end else
         ~1
 
 (* last i in [lo, i) whose byte matches *)
-fun scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
+fun{} scan_bwd{l:addr}{n:nat | n <= SZ_MAX}{lo,i:nat | lo <= i; i <= n} .<i-lo>. (
     A: !arrayptr(byte, l, n + 1),
     lo: int(lo),
     i: int(i),
     c1: int,
-    c2: int,
-    want: bool
+    c2: int
 ): [r:int | r >= ~1; r < 0 || (lo <= r && r < i)] int(r) =
     if i > lo then let
         val j = i - 1
         val v = byte2int0(arrayptr_get_at(A, g1int2uint_int_size(j)))
-        val inn = is_class(v, c1, c2)
-        val hit = (if want then inn else not(inn))
     in
-        if hit then
+        if scan$hit<>(v, c1, c2) then
             j
         else
-            scan_bwd{l}{n}{lo,i - 1}(A, lo, j, c1, c2, want)
+            scan_bwd<> {l}{n}{lo,i - 1}(A, lo, j, c1, c2)
     end else
         ~1
 
-fun fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fun{} fwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
-    cap: int(n),
     len: int(m),
     from: int(f),
     to: int(t),
     c1: int,
-    c2: int,
-    want: bool
+    c2: int
 ): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
     val [lo:int] lo = clamp_lo(len, from)
     val [hi:int] hi = clamp_hi(len, to)
 in
     if lo <= hi then let
-        val [r:int] r = scan_fwd{l}{n}{lo,hi}(A, lo, hi, c1, c2, want)
+        val [r:int] r = scan_fwd<> {l}{n}{lo,hi}(A, lo, hi, c1, c2)
     in
         if r < 0 then ~1 else r
     end else
         ~1
 end
 
-fun bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+fun{} bwd_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+    A: !arrayptr(byte, l, n + 1),
+    len: int(m),
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+    val [lo:int] lo = clamp_lo(len, from)
+    val [hi:int] hi = clamp_hi(len, to)
+in
+    if lo <= hi then let
+        val [r:int] r = scan_bwd<> {l}{n}{lo,hi}(A, lo, hi, c1, c2)
+    in
+        if r < 0 then ~1 else r
+    end else
+        ~1
+end
+
+(* The scans of the class {c1, c2} (find) and of the bytes outside it (skip); cap states the
+   static capacity n for the template calls. *)
+fun find_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
     from: int(f),
     to: int(t),
     c1: int,
-    c2: int,
-    want: bool
+    c2: int
 ): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
-    val [lo:int] lo = clamp_lo(len, from)
-    val [hi:int] hi = clamp_hi(len, to)
+    implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
 in
-    if lo <= hi then let
-        val [r:int] r = scan_bwd{l}{n}{lo,hi}(A, lo, hi, c1, c2, want)
-    in
-        if r < 0 then ~1 else r
-    end else
-        ~1
+    fwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
+end
+
+fun find_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+    A: !arrayptr(byte, l, n + 1),
+    cap: int(n),
+    len: int(m),
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+    implement scan$hit<>(v, c1, c2) = is_class(v, c1, c2)
+in
+    bwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
+end
+
+fun skip_fwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+    A: !arrayptr(byte, l, n + 1),
+    cap: int(n),
+    len: int(m),
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+    implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
+in
+    fwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
+end
+
+fun skip_bwd{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{f,t:int}(
+    A: !arrayptr(byte, l, n + 1),
+    cap: int(n),
+    len: int(m),
+    from: int(f),
+    to: int(t),
+    c1: int,
+    c2: int
+): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r) = let
+    implement scan$hit<>(v, c1, c2) = not(is_class(v, c1, c2))
+in
+    bwd_in<> {l}{n}{m}{f,t}(A, len, from, to, c1, c2)
 end
 
 implement buf_find_byte(b, from, to, c) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = fwd_in(A, cap, k, from, to, c, c, true)
+            val r = find_fwd(A, cap, k, from, to, c, c)
         in
             fold@(b);
             r
@@ -780,7 +849,7 @@ implement buf_rfind_byte(b, from, to, c) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = bwd_in(A, cap, k, from, to, c, c, true)
+            val r = find_bwd(A, cap, k, from, to, c, c)
         in
             fold@(b);
             r
@@ -790,7 +859,7 @@ implement buf_find_either(b, from, to, c1, c2) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = fwd_in(A, cap, k, from, to, c1, c2, true)
+            val r = find_fwd(A, cap, k, from, to, c1, c2)
         in
             fold@(b);
             r
@@ -800,7 +869,7 @@ implement buf_skip_either(b, from, to, c1, c2) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = fwd_in(A, cap, k, from, to, c1, c2, false)
+            val r = skip_fwd(A, cap, k, from, to, c1, c2)
         in
             fold@(b);
             r
@@ -810,7 +879,7 @@ implement buf_rskip_either(b, from, to, c1, c2) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = bwd_in(A, cap, k, from, to, c1, c2, false)
+            val r = skip_bwd(A, cap, k, from, to, c1, c2)
         in
             fold@(b);
             r
@@ -1022,47 +1091,82 @@ fun same_ascii_ci{x:nat | x < 256}(x: int(x), y: int): bool =
     ) else
         false
 
-fun str_loop
+(* How a string compares with the buffer bytes, given by each comparison as a local instance of
+   this template: exactly, or ASCII letters without case. The loop is specialised per instance,
+   so the choice costs nothing inside it. *)
+extern fun{} str$same{x:nat | x < 256}(x: int(x), y: int): bool
+
+fun{} str_loop
     {l:addr}
     {n:nat | n <= SZ_MAX}
     {m:nat}
     {o,k:nat | o + k <= m; m <= n}
     {j:nat | j + k <= SZ_MAX}
     .<k>.
-(A: !arrayptr(byte, l, n + 1), o: int(o), s: string, j: int(j), k: int(k), ci: bool): bool =
+(A: !arrayptr(byte, l, n + 1), o: int(o), s: string, j: int(j), k: int(k)): bool =
     if k > 0 then let
         val x = byte_nat(arrayptr_get_at(A, g1int2uint_int_size(o)))
         val y = c_str_byte(s, j)
-        val same = (if ci then same_ascii_ci(x, y) else x = y)
     in
-        if same then
-            str_loop{l}{n}{m}(A, o + 1, s, j + 1, k - 1, ci)
+        if str$same<>(x, y) then
+            str_loop<> {l}{n}{m}(A, o + 1, s, j + 1, k - 1)
         else
             false
     end else
         true
 
-fun has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}(
+fun{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}(
     A: !arrayptr(byte, l, n + 1),
-    cap: int(n),
     len: int(m),
     off: int,
-    s: string,
-    ci: bool
+    s: string
 ): bool = let
     val @(ok, @(o, k)) = fit(len, off, c_strlen(s))
 in
     if ok then
-        str_loop{l}{n}{m}(A, o, s, 0, k, ci)
+        str_loop<> {l}{n}{m}(A, o, s, 0, k)
     else
         false
 end
 
+(* The exact and the ASCII-caseless comparison; cap states the static capacity n for the
+   template calls. *)
+fun has_str_exact{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}(
+    A: !arrayptr(byte, l, n + 1),
+    cap: int(n),
+    len: int(m),
+    off: int,
+    s: string
+): bool = let
+    implement str$same<>(x, y) = x = y
+in
+    has_str_in<> {l}{n}{m}(A, len, off, s)
+end
+
+fun has_str_fold{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}(
+    A: !arrayptr(byte, l, n + 1),
+    cap: int(n),
+    len: int(m),
+    off: int,
+    s: string
+): bool = let
+    implement str$same<>(x, y) = same_ascii_ci(x, y)
+in
+    has_str_in<> {l}{n}{m}(A, len, off, s)
+end
+
+(* The public face still takes the case choice as a bool (its callers are not migrated yet);
+   it picks one of the two comparisons here, once. *)
 implement buf_has_str_at(b, off, s, ci) =
     case+ b of
     | @BUF(A, cap, len) => let
             val k = len
-            val r = has_str_in(A, cap, k, off, s, ci)
+            val r = (
+                if ci then
+                    has_str_fold(A, cap, k, off, s)
+                else
+                    has_str_exact(A, cap, k, off, s)
+            ): bool
         in
             fold@(b);
             r

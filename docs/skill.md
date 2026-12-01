@@ -67,7 +67,7 @@ sözleşmesinden okunur.
 | **FFI & Tip Dönüşümü** | `$UNSAFE.cast`, denetlenmeyen `castfn`, `g1ofg0`/`g0ofg1` | `prfn`/`prfun` yapıcı lemmalar ve `airlock_*` kapıları |
 | **Opak Sahipler** | 11. bir `assume` eklemek | Yalnızca 10 onaylı sahip (`ats_purity.toml [assume]`, `cmake/SourceIntegrity.cmake`): `Buf`, `BufN`, `DocOf`, `Font`, `Image`, `Rend`, `Plat`, `App`, `Ingress`, `WorkerIngress` |
 | **Bellek Erişimi** | Ham `ptr` okuması/yazması, algoritmik `buf_ptr` | İndekslenmiş `ptr(l)` + doğrusal görünüm (`view`) veya `Buf` sözleşmesi |
-| **Özyineleme** | Metriksiz `fun` veya yakıtla sonlanan özyineleme | Her özyinelemede gerçek sonlanma metriği (`.<n>.`); boyut sınırı veya iş bütçesi gerekiyorsa adı ve gerekçesi olan bir sabit (`GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) |
+| **Özyineleme** | Metriksiz `fun` veya yakıtla sonlanan özyineleme | Her özyinelemede gerçek sonlanma metriği (`.<n>.`); boyut sınırı veya iş bütçesi gerekiyorsa adı ve gerekçesi olan bir sabit (`GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`); düşmanca girdinin iş bütçesi `foundation/budget.sats` (`Budget(n)`) |
 | **Örüntü Eşleme** | `case-`, `case`, `| _ =>` joker dalı | Tam kapsamlı `case+` (exhaustive pattern matching) |
 | **Algoritmik C** | `.cats`/`.h` içinde döngü veya algoritma, üretimde C JPEG | Saf ATS2; C tarafında yalnız OS/X11/GL sınır adaptörleri |
 | **Kurtarılabilir Hata** | Çizim/yerleşim/analiz reddedildiğinde `anth_die_*` ile core dump almak | `FontSpanRejected` / `NativeAnalysisRejected` için güvenli fallback |
@@ -89,7 +89,13 @@ sözleşmesinden okunur.
   2. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
      parti sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
      metin uzunluğu gibi doğal sayaçlar sıfıra indiğinde `abort()` atmadan
-     normal döner; düşmanca girdiye karşı iş bütçeleri açık bir ret döndürür.
+     normal döner; düşmanca girdiye karşı iş bütçeleri açık bir ret döndürür. İş bütçesinin
+     tek yeri `foundation/budget.sats`'tır: `Budget(n)` kutusuz, kapanışsız tek bir `int`
+     (düz kayıt) ve yürüyüşün sonlanma metriğidir (`.<n>.`). `budget_spend` tipte `n > 0` ister;
+     yürüyüş önce `budget_check` sorar (`BudgetLeft`: `n > 0`, `BudgetExhausted`: `n = 0`) ve
+     tükenmeyi kendi tipli ret sebebine çevirir, eriştiği "o anki değeri" döndürmez. Şablonlardır:
+     birim `staload "foundation/budget.sats"` ve `staload _ = "foundation/budget.dats"` yazar.
+     Testler: `budget_contracts`, `budget_{zero,unchecked}_type_error`.
 - **Kurtarılabilir Metin / Yerleşim Reddi:** `visual_wrap.dats`, `visual_plan.dats`
   ve `font_text_boundaries.dats` gibi arayüz/yerleşim modülleri, geçersiz veya
   parçalı UTF-8 / CR-LF / paragraf ayırıcı girişlerinde süreci sonlandırmak
@@ -155,6 +161,13 @@ sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
 | ATS033 | `int_kind_uses` | `foundation/int_kinds.sats`'taki düz `int` takma adlarının kullanımı |
 | ATS034 | `range_copies` | Aralığı C içinde denetlenen kopyalar: `buf_append_at`/`buf_copy_range`/`buf_move_within`/`buf_copy_to_ptr` |
 | ATS036 | `ignored_signals` | Gerekçesiz `val _ =`/`ignoret`, çalışma zamanı abort/daraltma çağrısı (`nat_ix`, `assert*`, `abort`, `exit`, `*_die`, `*_failed(`…), sabite eşlenen hata kurucusu (`XRejected => 0`); `src/airlock.*` hariç |
+
+**Etki açıklamaları (`:<>`).** Saf çekirdeğin fonksiyonları `:<>` taşır (zorunlu, dizin dizin
+kendi aşamasında; henüz sayan bir lint kuralı yok). Derleyici zorlar: `:<>` bir fonksiyon
+açıklamasız ya da etkili bir fonksiyonu çağırırsa `some disallowed effects may be incurred`
+hatası verir. `src/foundation`'da `arith`, `budget` ve `nat_ix` açıklıdır; `airlock_int` (kimlik,
+denetimsiz) de `:<>`'dir. `checked_ix.hats`'ın daraltıcıları günlük yazdığı için açıklanamaz;
+son kullanıcıları kanıta geçince silinirler.
 
 **ATS035 (tablo büyümesi, yalnız `--staged`):** `ats_purity.toml` ve `ingress.toml`'un
 index kopyası HEAD ile karşılaştırılır; yeni girdi, yeni liste elemanı, büyüyen sayı ya da
@@ -346,11 +359,19 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   Kapasite ve uzunluk tipte `Sz`'dir (≤ 2^30−1): `bufn_capacity`, `bufn_len`, `buf_cap`,
   `buf_len` ve `bufn_reserve` bunu döndürür; `SZ_MAX`'ı aşan istek ayrı bir denetim gerektirmez,
   `mem.dats` onu tek yerde durdurur.
+  Bayt aralığı kopyaları kanıtlıdır: `bufn_copy(dst, d, src, s, k)`, `bufn_move(b, d, s, k)` ve
+  `buf_append_range(dst, src, s, k)` kaynak ve hedef aralığını tipte ister (`d + k <= n`,
+  `s + k <= m`); çalışma zamanı denetimi, ret yolu ve sessiz kırpma yoktur (tek `memmove`,
+  aralıklar çakışabilir). Yeni kod bunları kullanır; aralığı C'de (ya da `buf_append_at`'te
+  çalışma zamanında) denetlenen eski kopyalar tiplenmemiş çağıranlar için kalır (ATS034).
+  Testler: `bufn_copy_contracts`, `bufn_copy_range_type_error`.
 - **Tipli diziler (`arrayptr`):** yalnız `mem` yüzünden ayrılır, büyütülür, bırakılır
   (`mem_array_make_elt`, `mem_array_make_range`, `mem_array_make_list_vt`,
   `mem_array_ptr_alloc`, `mem_array_grow`, `mem_array_free`, `mem_array_ptr_free`; birim
   `src/mem_array.hats`'ı içe alır) ve `mem_live` sayımına girer. Bırakma, dizinin statik
-  boyutundaki sayıyı ister; sahip kayıt bu sayıyı (`int(n)`) dizinin yanında tutar. Prelude'un
+  boyutundaki sayıyı ister; sahip kayıt bu sayıyı (`int(n)`) dizinin yanında tutar. Bayt sayısı
+  taşan çarpım kurulmadan kabul edilir (`n` önce `SZ_MAX / sizeof` ile karşılaştırılır); eleman
+  sayısı tipte henüz sınırsızdır (`n <= SZ_MAX` bugün 42 çağıran birimi bozar). Prelude'un
   `arrayptr_make_*`/`arrayptr_free`/`array_ptr_alloc`/`array_ptr_free` çağrıları doğrudan
   kullanılmaz.
   `&Buf` tutan kod `buf_index_var(b)` ile değişkeni yerinde `BufN(n)` görünümüne

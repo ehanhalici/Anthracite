@@ -23,8 +23,13 @@ Kelime erişiminde negatif indeks ve kelimeden küçük kapasite reddedilir;
 çarpımdan önce `i <= (capacity-WORD32_BYTES)/WORD32_BYTES` kontrolü yapılır.
 ATS ve C ABI sarmalayıcıları aynı taşmasız reddetme politikasını kullanır.
 `word_boundary_contracts` bunu `-fno-wrapv` ve UBSan altında sınar.
-Bayt kopyalarında ofset kapasiteye kadar doğrulandıktan sonra kalan kapasiteyle
-uzunluk karşılaştırılır; taşabilecek `offset+length` hesaplanmaz.
+Kanıtlı aralık kopyaları (`bufn_copy`, `bufn_move`, `buf_append_range`) kaynak ve hedef
+aralığını tipte ister (`o + k <= kapasite`, `BufN(n)` üzerinde): çalışma zamanı aralık
+denetimi, ret yolu ve sessiz kırpma yoktur; baytlar tek `memmove` ile taşınır, aralıklar
+çakışabilir. `buf_clone` bunu kullanır. Eski kopyalar (`buf_append_at`, `buf_copy_range`,
+`buf_move_within`, `buf_copy_to_ptr`) ofsetleri henüz tiplenmemiş çağıranlar için durur
+(ATS034 modül başına sayar, yalnız iner). Onlarda ofset kapasiteye kadar doğrulandıktan sonra
+kalan kapasiteyle uzunluk karşılaştırılır; taşabilecek `offset+length` hesaplanmaz.
 `copy_boundary_contracts` C ABI sınırını UBSan ve aralık matrisiyle sınar.
 
 Mevcut erişim yordamları kapasite dışındaki bazı okumalar için sıfır döndürür,
@@ -41,7 +46,11 @@ sıfırlanmış kayıt için `buf_ensure`, `buf_zero`, `buf_set_len` sırası ku
 (`airlock_nat` silindi: doğal sayı çalışma zamanında daraltılmaz, indeks taşınır ya da
 `Option` döndüren bir ayrıştırıcıdan geçer); indeks denetimi kapısı (`airlock_below`/`airlock_word`/`airlock_span`) yoktur, her indeks tiple kanıtlanır.
 [C sınırı](../src/airlock.cats) çalışma zamanı denetimini yapar. Özyineleme yakıtı
-yoktur; azalan metrik sonlanmayı doğrular;
+yoktur; azalan metrik sonlanmayı doğrular. Dış verinin kendi ölçüsü olmayan yürüyüşleri
+(döngü kurabilen ofset zinciri, sınırsız iç içelik) tek yerden,
+[foundation/budget.sats](../src/foundation/budget.sats) iş bütçesiyle sınırlanır: `Budget(n)`
+kutusuz tek bir `int`'tir ve yürüyüşün sonlanma metriğidir; harcama tipte `n > 0` ister,
+tükenme `BudgetExhausted` olarak tipli döner ve yürüyüş onu kendi ret sebebine çevirir;
 gerçek stack boyutu ve algoritmik sonuç için ayrı değerlendirme gerekir.
 
 ## Doğrulama
@@ -56,6 +65,10 @@ ihlallerini kontrol eder.
 `mem_array_make_range`, `mem_array_make_list_vt`, `mem_array_ptr_alloc`, `mem_array_grow`,
 `mem_array_free`, `mem_array_ptr_free`; şablonlar [mem_array.hats](../src/mem_array.hats)):
 ayırma `n * sizeof(eleman)` baytı ayıran iş parçacığına yazar, bırakma aynı baytı geri alır.
+Bayt sayısı taşan bir çarpım kurulmadan kabul edilir: `n` önce `SZ_MAX / sizeof(eleman)` ile
+karşılaştırılır, alınan çarpım en çok `SZ_MAX`'tır (her `n` ve eleman boyu için işaretsiz
+sarma yok). Eleman sayısının kendisi tipte henüz sınırlı değildir: `n <= SZ_MAX` istemek bugün
+42 çağıran birimi bozar; çağıranlar tiplendikçe sıkılaşır.
 Bırakma dizinin kendi statik boyutundaki sayıyı ister; dizi doğrusal olduğundan bırakmayı
 unutan kod derlenmez (`mem_array_leak_type_error`). Sayım `mem_array_contracts` ile sınanır;
 `mem_capacity_abort` `SZ_MAX`'ı aşan isteğin durdurulduğunu gösterir. C çalışma

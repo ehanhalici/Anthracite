@@ -63,9 +63,9 @@ prfun arith_mul_bound_lemma{A,B:nat}{a,b,c:int | ~A <= a; a <= A; ~B <= b; b <= 
    used only by arith_strict.hats: the guard has no solution, so no call
    type-checks and none ever reaches C (they have no implementation on
    purpose). *)
-fun arith_unproven_add{z:int | z < 0; z > 0}(a: int, b: int): int
-fun arith_unproven_sub{z:int | z < 0; z > 0}(a: int, b: int): int
-fun arith_unproven_mul{z:int | z < 0; z > 0}(a: int, b: int): int
-fun arith_unproven_div{z:int | z < 0; z > 0}(a: int, b: int): int
-fun arith_unproven_mod{z:int | z < 0; z > 0}(a: int, b: int): int
-fun arith_unproven_neg{z:int | z < 0; z > 0}(a: int): int
+fun arith_unproven_add{z:int | z < 0; z > 0}(a: int, b: int):<> int
+fun arith_unproven_sub{z:int | z < 0; z > 0}(a: int, b: int):<> int
+fun arith_unproven_mul{z:int | z < 0; z > 0}(a: int, b: int):<> int
+fun arith_unproven_div{z:int | z < 0; z > 0}(a: int, b: int):<> int
+fun arith_unproven_mod{z:int | z < 0; z > 0}(a: int, b: int):<> int
+fun arith_unproven_neg{z:int | z < 0; z > 0}(a: int):<> int

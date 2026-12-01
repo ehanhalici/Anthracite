@@ -116,6 +116,13 @@ anthracite_contract_test(buf_append_at_contracts tests/memory/buf_append_at_cont
 add_test(NAME buf_append_at_contracts COMMAND buf_append_at_contracts)
 set_tests_properties(buf_append_at_contracts PROPERTIES PASS_REGULAR_EXPRESSION
   "reason=negative_count.*reason=past_capacity.*reason=negative_start.*event=buf_append_at_contracts errors=0")
+# The proven range copies (bufn_copy, bufn_move, buf_append_range) move the typed ranges; a
+# range past a capacity is a type error (bufn_copy_range_type_error, below).
+anthracite_contract_test(bufn_copy_contracts tests/memory/bufn_copy_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME bufn_copy_contracts COMMAND bufn_copy_contracts)
+set_tests_properties(bufn_copy_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "event=bufn_copy_contracts errors=0")
 find_program(ANTHRACITE_BUFN_PATSOPT patsopt REQUIRED)
 add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
@@ -156,6 +163,26 @@ anthracite_arith_type_error(add "S2Ecst\\(ADD_FITS\\)")
 anthracite_arith_type_error(div "S2Ecst\\(DIV_FITS\\)")
 anthracite_arith_type_error(mul "S2Ecst\\(MUL_FITS\\)")
 anthracite_arith_type_error(plain "S2Ecst\\(<\\)[^\n]*S2Eintinf\\(0\\)")
+# The work budget (foundation/budget.sats): a budgeted walk ends at its end mark or in a typed
+# rejection, and spending an empty or unchecked budget is a type error (n > 0).
+anthracite_contract_test(budget_contracts tests/memory/budget_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME budget_contracts COMMAND budget_contracts)
+set_tests_properties(budget_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=budget_contracts errors=0")
+function(anthracite_budget_type_error name expect)
+  add_test(NAME budget_${name}_type_error COMMAND "${CMAKE_COMMAND}"
+    "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+    "-DCASE=budget_reject_${name}" "-DEXPECT=${expect}"
+    -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+  set_tests_properties(budget_${name}_type_error PROPERTIES LABELS negative)
+endfunction()
+anthracite_budget_type_error(zero "S2Ecst\\(>\\); S2EVar\\([0-9]+->S2Eintinf\\(0\\)\\), S2Eintinf\\(0\\)")
+anthracite_budget_type_error(unchecked "S2Ecst\\(>\\); S2EVar\\([0-9]+->S2Evar\\(n")
+add_test(NAME bufn_copy_range_type_error COMMAND "${CMAKE_COMMAND}"
+  "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  "-DCASE=bufn_copy_reject_range" "-DEXPECT=S2Ecst\\(<=\\); S2Eapp\\(S2Ecst\\(\\+\\)"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_arith_error.cmake")
+set_tests_properties(bufn_copy_range_type_error PROPERTIES LABELS negative)
 add_executable(copy_boundary_contracts EXCLUDE_FROM_ALL tests/memory/copy_boundary_contracts.c)
 target_compile_options(copy_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(copy_boundary_contracts PRIVATE -fsanitize=undefined)

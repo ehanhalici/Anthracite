@@ -1,24 +1,42 @@
 (* The typed-array templates of mem.sats: every array they make is charged to mem_live and every
-   release refunds the same bytes (mem_array_charge / mem_array_refund in mem.dats). Include
-   this header in the unit that makes, grows or releases a typed array; the unit staloads
-   mem.sats. *)
+   release refunds the same bytes (mem_array_bytes below; mem_array_charge / mem_array_refund in
+   mem.dats). Include this header in the unit that makes, grows or releases a typed array; the
+   unit staloads mem.sats. *)
 #ifndef ANTHRACITE_MEM_ARRAY_HATS
 #define ANTHRACITE_MEM_ARRAY_HATS
 
+staload "foundation/arith.sats"
+
+(* The bytes of n elements of a, at most SZ_MAX: n is compared with SZ_MAX / sizeof(a) before
+   the product is formed, so the product never wraps; the division is by the instance's
+   constant size and folds at compile time. More is refused (mem_array_refused stops the
+   process before anything is allocated). *)
+fun{a:vt@ype} mem_array_bytes(n: size_t): int = let
+    val elt = sizeof<a>
+in
+    if elt > i2sz(0) then (
+        if n <= i2sz(SZ_MAX_VALUE) / elt then
+            g0uint2int_size_int(n * elt)
+        else
+            mem_array_refused(n, elt)
+    ) else
+        0
+end
+
 implement{a} mem_array_make_elt{n}(n, x) = let
-    val () = mem_array_charge(n, sizeof<a>)
+    val () = mem_array_charge(mem_array_bytes<a>(n))
 in
     arrayptr_make_elt<a>(n, x)
 end
 
 implement{a} mem_array_make_list_vt{n}(n, xs) = let
-    val () = mem_array_charge(i2sz(n), sizeof<a>)
+    val () = mem_array_charge(mem_array_bytes<a>(i2sz(n)))
 in
     arrayptr_make_list_vt<a>(n, xs)
 end
 
 implement{} mem_array_make_range{n}(n) = let
-    val () = mem_array_charge(i2sz(n), sizeof<int>)
+    val () = mem_array_charge(mem_array_bytes<int>(i2sz(n)))
 in
     arrayptr_make_intrange(0, n)
 end
@@ -26,11 +44,11 @@ end
 implement{a} mem_array_free{l}{n}(A, n) = let
     val () = arrayptr_free(A)
 in
-    mem_array_refund(n, sizeof<a>)
+    mem_array_refund(mem_array_bytes<a>(n))
 end
 
 implement{a} mem_array_ptr_alloc{n}(n) = let
-    val () = mem_array_charge(n, sizeof<a>)
+    val () = mem_array_charge(mem_array_bytes<a>(n))
 in
     array_ptr_alloc<a>(n)
 end
@@ -38,7 +56,7 @@ end
 implement{a} mem_array_ptr_free{l}{n}(pf, pfgc | p, n) = let
     val () = array_ptr_free(pf, pfgc | p)
 in
-    mem_array_refund(n, sizeof<a>)
+    mem_array_refund(mem_array_bytes<a>(n))
 end
 
 (* Elements [i, n) of source into the same places of target. *)

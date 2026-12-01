@@ -84,6 +84,34 @@ fun bufn_reserve{n,k:nat}(
     need: int(k)
 ): #[m:nat | k <= m; n <= m; m <= SZ_MAX] void
 
+(* ---- proven range copies ----
+   Each range is stated in the type, o + k <= capacity, for the source and the destination,
+   so a copy never leaves either allocation: no run-time range test, no rejection path, no
+   silent clamp. Bytes past a length are the zeroed or earlier-written bytes of the allocation;
+   the lengths are not changed. The ranges may overlap (memmove). *)
+(* The k bytes at s_off of src to d_off of dst. *)
+fun bufn_copy{n,m:nat}{d,s,k:nat | d + k <= n; s + k <= m}(
+    dst: !BufN(n),
+    d_off: int(d),
+    src: !BufN(m),
+    s_off: int(s),
+    k: int(k)
+): void
+(* The k bytes at s_off to d_off of the same buffer. *)
+fun bufn_move{n:nat}{d,s,k:nat | d + k <= n; s + k <= n}(
+    b: !BufN(n),
+    d_off: int(d),
+    s_off: int(s),
+    k: int(k)
+): void
+(* Append the k bytes at s_off of src to dst (buf_append: dst grows as needed). *)
+fun buf_append_range{m:nat}{s,k:nat | s + k <= m}(
+    dst: &Buf >> _,
+    src: !BufN(m),
+    s_off: int(s),
+    k: int(k)
+): void
+
 (* ---- typed arrays ----
    An arrayptr of n elements is charged to mem_live like a Buf payload: n * sizeof(a) bytes to
    the allocating thread, given back when it is released (whichever thread releases it). Make,
@@ -116,10 +144,15 @@ fun{a:t@ype} mem_array_grow{l:addr}{n,m:nat | n <= m}(
     m: size_t(m),
     x: a
 ): [l2:addr] arrayptr(a, l2, m)
-(* The charge and the refund of n elements of elt bytes each, for mem_array.hats only (the
-   charge refuses more than SZ_MAX bytes before anything is allocated). *)
-fun mem_array_charge(n: size_t, elt: size_t): void
-fun mem_array_refund(n: size_t, elt: size_t): void
+(* For mem_array.hats only. The bytes of an array are admitted there (mem_array_bytes): n is
+   compared with SZ_MAX / sizeof(a) before the product is formed, so the product taken is at
+   most SZ_MAX whatever n and the element size are (no unsigned wrap), and the division is by
+   the instance's constant size (it folds at compile time). The charge and the refund take
+   those admitted bytes; a request past SZ_MAX goes to mem_array_refused, which logs it and
+   stops the process before anything is allocated (it never returns). *)
+fun mem_array_charge(bytes: int): void
+fun mem_array_refund(bytes: int): void
+fun mem_array_refused(n: size_t, elt: size_t): Sz
 
 (* C ABI exit. Byte access goes through BufN, the scan primitives or buf_cstr.
    Call buf_ptr only when a C function needs an address. *)
@@ -130,6 +163,10 @@ fun buf_resize(b: &Buf >> _, n: int): void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)): void
 fun buf_push(b: &Buf >> _, v: int): void
 fun buf_zero(b: !Buf): void
+(* The copies below take an untyped range and test it at run time (buf_append_at in ATS, the
+   rest in mem.cats, which copies nothing for a range that does not fit). They remain for
+   callers whose offsets are not typed yet; new code uses the proven copies above
+   (bufn_copy, bufn_move, buf_append_range). *)
 (* Append the bytes [st, st+n) of src. The range is read only when it lies inside src's
    capacity (0 <= st, 0 <= n, st + n <= capacity; bytes past the length are the zeroed or
    earlier-written bytes of the allocation). Any other range copies nothing, leaves dst as
@@ -154,12 +191,9 @@ fun u_of(n: int): uint
 fun anth_iand(a: int, n: int): StoredWord
 (* 1 when any bit of m is set in a, else 0. *)
 fun anth_bit(a: int, m: int): [r:nat | r <= 1] int(r)
-(* hi and lo as the two 16-bit halves of one word; 0 when the word does not fit a positive int. *)
-fun anth_u32(hi: int, lo: int): [r:nat] int(r)
 (* Milliseconds between two nanosecond stamps: 0 when b is before a, saturating at the largest int. *)
 fun anth_ms(a: lint, b: lint): [r:nat] int(r)
 fun anth_i2lint(n: int): lint
-fun anth_i2sz(n: int): size_t
 fun anth_d2f(d: double): float
 (* The uint as an int; 0 when it does not fit. *)
 fun anth_u2i(v: uint): [r:nat] int(r)

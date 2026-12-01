@@ -293,7 +293,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/source" = 5
 "src/data_text/unicode" = 3
 "src/effect" = 2
-"src/foundation" = 6
+"src/foundation" = 1
 "src/search" = 4
 "src/search/literal" = 8
 "src/search/parallel" = 3
@@ -373,7 +373,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
-"src" = 5
+"src" = 3
 "src/config" = 4
 "src/core_platform" = 3
 "src/data_font/glyph/core" = 1
@@ -466,7 +466,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of).
 [flag_params]
-"src" = 4
+"src" = 1
 "src/config" = 4
 "src/core_runtime" = 4
 "src/core_runtime/kernel" = 4
@@ -625,7 +625,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
-"src" = 1
 "src/config" = 1
 "src/data_ast/document" = 13
 "src/data_font/resources" = 2
@@ -647,7 +646,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors
 # answered with a constant.
 [ignored_signals]
-"src" = 8
+"src" = 3
 "src/config" = 4
 "src/core_platform" = 15
 "src/core_runtime" = 4

@@ -8,18 +8,22 @@
    inside the range (the end the producer's contract names) is returned, never
    silently. airlock_int carries no claim; the tests here establish the bound. *)
 
+(* The one log line of a broken producer: the value x that site read outside its range. *)
+fn int_range_rejected(site: string, x: int): void =
+    println!("event=int_range status=rejected op=", site, " value=", x)
+
 (* 0 <= x <= k; a value below 0 gives 0, above k gives k. *)
 fn checked_upto{k:nat}(site: string, x: int, k: int(k)): [r:nat | r <= k] int(r) = let
     val i = airlock_int(x)
 in
     if i < 0 then let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         0
     end else if i <= k then
         i
     else let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         k
     end
@@ -32,7 +36,7 @@ in
     if i >= 0 then
         i
     else let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         0
     end
@@ -47,7 +51,7 @@ in
     if i >= arith_neg(1) then
         i
     else let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         arith_neg(1)
     end
@@ -63,13 +67,13 @@ fn checked_between{lo,hi:int | lo <= hi}(
     val i = airlock_int(x)
 in
     if i < lo then let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         lo
     end else if i <= hi then
         i
     else let
-        val () = println!("event=int_range status=rejected op=", site, " value=", x)
+        val () = int_range_rejected(site, x)
     in
         hi
     end
