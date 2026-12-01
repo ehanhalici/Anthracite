@@ -96,6 +96,13 @@ set_tests_properties(int_overflow_abort PROPERTIES LABELS negative)
 anthracite_contract_test(bufn_contracts tests/memory/bufn_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME bufn_contracts COMMAND bufn_contracts)
+# buf_append_at reads only inside the source's capacity; the rest is rejected and logged.
+# The test turns the arena off, so an ANTHRACITE_SANITIZERS build sees any read past a block.
+anthracite_contract_test(buf_append_at_contracts tests/memory/buf_append_at_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+add_test(NAME buf_append_at_contracts COMMAND buf_append_at_contracts)
+set_tests_properties(buf_append_at_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "reason=negative_count.*reason=past_capacity.*reason=negative_start.*event=buf_append_at_contracts errors=0")
 find_program(ANTHRACITE_BUFN_PATSOPT patsopt REQUIRED)
 add_test(NAME bufn_index_type_error COMMAND "${CMAKE_COMMAND}"
   "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

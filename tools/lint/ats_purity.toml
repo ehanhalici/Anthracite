@@ -308,7 +308,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
-"src" = 11
+"src" = 10
 "src/config" = 14
 "src/core_render" = 2
 "src/core_runtime" = 2

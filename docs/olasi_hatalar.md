@@ -2,7 +2,7 @@
 
 Bu listede yalnız açık sorunlar tutulur. Çözülen maddeler listeden çıkarılır;
 kanıtları, düzeltmeleri ve test kayıtları Git geçmişinden erişilebilir.
-Son kullanılan kimlik BUG-048'dir; yeni bulgular BUG-049'dan devam eder.
+Son kullanılan kimlik BUG-049'dur; yeni bulgular BUG-050'den devam eder.
 Listeden çıkarılmış numaralar yeniden kullanılmaz.
 
 Bu liste keyfî girdilerde hatasızlık garantisi değildir.
@@ -171,3 +171,40 @@ erişimcilerin (`buf_get`/`buf_set`/`buf_get32`/`buf_set32`/`buf_set_f32`/
   onu tutar, geri alma geri getirir, yineleme yeniden siler; seçimsiz durum) ve
   `caret_follow_contracts` (kesme düzenleme türü); düzeltmeden önce ikisi de
   başarısızdı.
+
+## BUG-049: `buf_append_at` kaynak aralığını denetlemeden kopyalıyordu
+
+- **Kanıt:** `mem.dats` `buf_append_at(dst, src, st, n)` yalnız `n > 0`'a bakıp
+  `mem_ptr_at(buf_ptr(src), cap, st)` (C `anth_ptr_at`: yalnız `0 <= st < cap`)
+  ile `buf_append` → `memcpy` çağırıyordu. `st + n <= cap` hiç sınanmıyordu:
+  `st + n > cap` tahsisin ötesini okuyordu; geçersiz `st` (`< 0` ya da `>= cap`)
+  `memcpy(…, NULL, n)` demekti. `buf_append_at_contracts` düzeltmeden önce
+  Release'te `one_past_capacity` (16 baytlık kaynakta `[12, 17)`: yedek NUL baytı
+  kopyalandı, uzunluk 7) ve `past_capacity` (`[10, 74)`, 33 baytlık tahsiste:
+  uzunluk 66) ile başarısız oluyor, `start_past_capacity` (`st = cap`) ile
+  `SIGSEGV` veriyordu; `ANTHRACITE_SANITIZERS=ON` derlemesinde `past_capacity`
+  `AddressSanitizer: heap-buffer-overflow ... READ of size 64 ... 0 bytes after
+  33-byte region` ile durdu.
+- **Etki:** Bugünkü çağrı yerlerinin (`src/`, `tools/`, `tests/`) hepsinde aralık
+  ya kaynağın uzunluğundan türetiliyor ya da iç bir tablo değişmeziyle (yol
+  kataloğu, sarma/arama iş kayıtları, satır başları) korunuyor; dış girdiden
+  (PNG yığın uzunluğu, inotify adı, vault yolu) gelen aralıklar çağıran tarafta
+  uzunluğa karşı sınanıyor. Gerçek girdiyle tetiklenen bir yol bulunmadı; hata
+  bir sözleşme açığıydı: bir değişmezin bozulması sessiz bellek okumasına
+  dönüşürdü.
+- **Düzeltme:** Aralık `fit` ile kaynağın kapasitesine karşı bir kez ayrıştırılır
+  (`o + k <= cap` statik olgu); işaretçi `arrayptr`'den alınır, `mem_ptr_at`
+  kullanılmaz. Uymayan aralık (`st < 0`, `n < 0`, `n > cap - st`) hiçbir şey
+  kopyalamaz, hedef değişmez ve `event=buf_append_at status=rejected
+  reason=negative_start|negative_count|past_capacity ... fallback=nothing_copied`
+  yazılır; `n = 0` her `st` için sessiz no-op'tur. Sınır uzunluk değil kapasitedir:
+  `tools/script/script_extensions_write.dats` sözcük tablosunu (`word_put` →
+  `bufn_set32`, uzunluk 0) `[0, 16 * count)` aralığıyla kopyalıyor (derlemede
+  `count=3360 length=0 capacity=4096`); uzunluk sınırı bu geçerli çağrıyı
+  reddederdi. Uzunluk ile kapasite arasındaki baytlar başlatılmamış değildir
+  (`make_pos`/`resize_pos` sıfırlar).
+- **Test:** `buf_append_at_contracts` (`tests/memory/buf_append_at_contracts.dats`;
+  arena kapalı, her `Buf` ayrı libc bloğu): geçerli aralıklar (uzunluk içinde,
+  uzunluk ötesi kapasite içinde), boş aralıklar, reddedilenler (negatif sayı,
+  yedek bayta taşan, kapasite ötesi, `st = cap`, negatif başlangıç); hedefin
+  uzunluğu ve baytları ile ret günlükleri sınanır.

@@ -82,6 +82,11 @@ fun buf_resize(b: &Buf >> _, n: int): void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)): void
 fun buf_push(b: &Buf >> _, v: int): void
 fun buf_zero(b: !Buf): void
+(* Append the bytes [st, st+n) of src. The range is read only when it lies inside src's
+   capacity (0 <= st, 0 <= n, st + n <= capacity; bytes past the length are the zeroed or
+   earlier-written bytes of the allocation). Any other range copies nothing, leaves dst as
+   it was and logs event=buf_append_at status=rejected reason=negative_start|negative_count|
+   past_capacity fallback=nothing_copied; n = 0 is a no-op wherever st lies. *)
 fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void
 fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): void
 fun buf_move_within(b: !Buf, dst_off: int, src_off: int, n: int): void

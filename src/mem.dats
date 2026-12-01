@@ -332,18 +332,6 @@ implement buf_zero(b) =
             fold@(b)
         end
 
-implement buf_append_at(dst, src, st, n) = let
-    val k = airlock_int(n)
-in
-    if k > 0 then let
-        val cap = buf_cap(src)
-        val p = mem_ptr_at(buf_ptr(src), cap, st)
-    in
-        buf_append(dst, p, k)
-    end else
-        ()
-end
-
 implement buf_copy_range(dst, dst_off, src, src_off, n) =
     if n > 0 then let
         val dcap = buf_cap(dst)
@@ -783,6 +771,49 @@ in
     ) else
         @(false, @(0, 0))
 end
+
+(* ---- append a source range (see mem.sats buf_append_at) ---- *)
+
+fun append_reject_reason(st: int, n: int): string =
+    if st < 0 then
+        "negative_start"
+    else if n < 0 then
+        "negative_count"
+    else
+        "past_capacity"
+
+(* The range is not read: the destination keeps its bytes and its length. *)
+fun append_rejected(st: int, n: int, cap: int): void =
+    println!(
+        "event=buf_append_at status=rejected reason=",
+        append_reject_reason(st, n),
+        " start=",
+        st,
+        " count=",
+        n,
+        " capacity=",
+        cap,
+        " fallback=nothing_copied"
+    )
+
+(* The range is parsed once against the source's capacity (fit: o + k <= cap), so the copy
+   never leaves the allocation; an empty count is a no-op wherever it starts. *)
+implement buf_append_at(dst, src, st, n) =
+    if n = 0 then
+        ()
+    else
+        case+ src of
+        | @BUF(A, cap, len) => let
+                val c = cap
+                val @(ok, @(o, k)) = fit(c, st, n)
+                val p = ptr_add<byte>(arrayptr2ptr(A), o)
+                prval () = fold@(src)
+            in
+                if ok then
+                    buf_append(dst, p, k)
+                else
+                    append_rejected(st, n, c)
+            end
 
 fun eq_loop
     {l1,l2:addr}
