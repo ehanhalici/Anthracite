@@ -68,7 +68,7 @@ RULES = {
     "ATS033": "use of a plain-int kind name of foundation/int_kinds.sats above the frozen per-module count",
     "ATS034": "buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C) above the frozen per-module count",
     "ATS036": "unjustified val _ = discard, run-time abort/narrowing call or error constructor mapped to a constant above the frozen per-module count",
-    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count)",
+    "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source)",
 }
 
 
@@ -855,13 +855,29 @@ DECL = re.compile(r"(?m)^[ \t]*(fun|fn|fnx|and|implement|implmnt|prfun|prfn)\b\s
 
 
 def declarations(src: Source) -> list:
-    """(kind, name, header after the name, body) of every declaration with a body, cached."""
-    cached = getattr(src, "_decls", None)
+    """(kind, name, header after the name, body) of every declaration with a body, cached.
+    A column-0 `in` / `end` ends the body (ATS027, ATS030 count with this cut)."""
+    return _declarations(src, "_decls", TOP_BOUNDARY)
+
+
+# A column-0 `in` / `end` closes a `local` block, but it is also the `in` / `end` of a top-level
+# `let` (`implement f(x) = let ... in if x then ... end`): ATS029 reads the body past it.
+BODY_BOUNDARY = re.compile(TOP_BOUNDARY.pattern.replace("|in|end|", "|"))
+assert BODY_BOUNDARY.pattern != TOP_BOUNDARY.pattern
+
+
+def whole_declarations(src: Source) -> list:
+    """declarations(src) whose bodies run on over a column-0 `in` / `end` (ATS029)."""
+    return _declarations(src, "_whole_decls", BODY_BOUNDARY)
+
+
+def _declarations(src: Source, attr: str, boundary: re.Pattern) -> list:
+    cached = getattr(src, attr, None)
     if cached is not None:
         return cached
     code = src.code
     heads = [m for m in DECL.finditer(code) if PARAMS.match(code, m.end())]
-    bounds = sorted({m.start() for m in heads} | {m.start() for m in TOP_BOUNDARY.finditer(code)} | {len(code)})
+    bounds = sorted({m.start() for m in heads} | {m.start() for m in boundary.finditer(code)} | {len(code)})
     out = []
     for m in heads:
         nxt = _body_bound(code, m, bounds)
@@ -870,7 +886,7 @@ def declarations(src: Source) -> list:
             out.append((m.group(1), m.group(2), code[m.end():nxt], ""))
         else:
             out.append((m.group(1), m.group(2), code[m.end():end], code[end + 1:nxt]))
-    object.__setattr__(src, "_decls", out)
+    object.__setattr__(src, attr, out)
     return out
 
 
@@ -909,18 +925,112 @@ def _found_records(src: Source, ctx: dict) -> int:
     return fields + len(NOT_FOUND_VALUE.findall(src.code))
 
 
+def _branches_on(name: str, body: str) -> bool:
+    q = re.escape(name)
+    return re.search(r"\bif\s+\(?\s*(?:~\s*|not\s*\(\s*)?" + q + r"\b\s*\)?\s*\)?\s*then\b"
+                     r"|\bcase[+-]?\s+" + q + r"\s+of\b", body) is not None
+
+
 def _flag_params(src: Source, ctx: dict) -> int:
+    """Typed in the definition's own header (fun/fn with a body), or typed in a bodiless
+    declaration (.sats face, extern fun) whose implement names the parameter untyped."""
     n = 0
-    if not BOOL_PARAM.search(src.code):
-        return 0
-    for _, _, header, body in declarations(src):
-        if not body or "bool" not in header:
+    if BOOL_PARAM.search(src.code):
+        for _, _, header, body in whole_declarations(src):
+            if not body or "bool" not in header:
+                continue
+            n += sum(1 for p in set(BOOL_PARAM.findall(header)) if _branches_on(p, body))
+    return n + _declared_flag_params(src, ctx)
+
+
+# ATS029, declared half: the .sats face (or an extern fun) carries the parameter types and the
+# implement only names the parameters, so the bool positions come from the declaration and the
+# branch from the implement's body. Each declared parameter counts once, in the declaring module,
+# however many implements branch on it; an implement that types the parameter itself (`ci: bool`)
+# is counted by its own header above and not here.
+EXTERN_FUN = re.compile(r"(?m)^[ \t]*extern\s+(?:fun|fn|fnx)\b\s*(?:\{[^{}]*\}\s*)*([A-Za-z_][A-Za-z0-9_']*)")
+BOOL_ARG = re.compile(r"([a-z_]\w*)\s*:\s*bool\s*$")
+ARG_NAME = re.compile(r"([A-Za-z_]\w*)\s*(?::(.*))?$", re.S)
+
+
+def _split_top(text: str, sep: str) -> list:
+    parts, depth, last = [], 0, 0
+    for i, ch in enumerate(text):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == sep and depth == 0:
+            parts.append(text[last:i])
+            last = i + 1
+    return parts + [text[last:]]
+
+
+def _dynamic_args(header: str) -> list | None:
+    """The dynamic arguments (after the proofs' `|`) of a header's first parameter group."""
+    m = PARAMS.match(header)
+    if not m:
+        return None
+    depth = 1
+    for i in range(m.end(), len(header)):
+        if header[i] in "([{":
+            depth += 1
+        elif header[i] in ")]}":
+            depth -= 1
+            if depth == 0:
+                dyn = _split_top(header[m.end():i], "|")[-1]
+                return [a.strip() for a in _split_top(dyn, ",")] if dyn.strip() else []
+    return None
+
+
+def _bodiless_declarations(src: Source) -> list:
+    """(name, header) of the declarations whose body lives in an implement: every fun of a
+    .sats face, and extern fun elsewhere."""
+    if src.path.endswith(".sats"):
+        return [(name, header) for kind, name, header, _ in declarations(src) if kind in ("fun", "fn", "fnx")]
+    code = src.code
+    return [(m.group(1), code[m.end():m.end() + 2000]) for m in EXTERN_FUN.finditer(code)]
+
+
+def implement_branches(sources: list) -> dict:
+    """name -> [(path, argument count, positions branched on and not typed bool in the header)]."""
+    out: dict = {}
+    for src in sources:
+        if not src.path.startswith("src/") or src.path.endswith(".sats") or "implement" not in src.code:
             continue
-        for p in set(BOOL_PARAM.findall(header)):
-            q = re.escape(p)
-            if re.search(r"\bif\s+\(?\s*(?:~\s*|not\s*\(\s*)?" + q + r"\b\s*\)?\s*\)?\s*then\b"
-                         r"|\bcase[+-]?\s+" + q + r"\s+of\b", body):
-                n += 1
+        for kind, name, header, body in whole_declarations(src):
+            if kind not in ("implement", "implmnt") or not body:
+                continue
+            args = _dynamic_args(header)
+            if not args:
+                continue
+            hits = set()
+            for i, arg in enumerate(args):
+                m = ARG_NAME.match(arg)
+                if m and not (m.group(2) is not None and BOOL_ARG.match(arg)) and _branches_on(m.group(1), body):
+                    hits.add(i)
+            if hits:
+                out.setdefault(name, []).append((src.path, len(args), hits))
+    return out
+
+
+def _declared_flag_params(src: Source, ctx: dict) -> int:
+    impls = ctx.get("implement_branches") or {}
+    if not impls or "bool" not in src.code:
+        return 0
+    home = src.path.rsplit("/", 1)[0] + "/"
+    n = 0
+    for name, header in _bodiless_declarations(src):
+        if name not in impls or "bool" not in header:
+            continue
+        args = _dynamic_args(header)
+        flags = {i for i, a in enumerate(args or []) if BOOL_ARG.match(a)}
+        # The implement lives in the declaring module (M002: the face's own directory or below).
+        hit = set()
+        for path, arity, positions in impls[name]:
+            if path.startswith(home) and arity == len(args or []):
+                hit |= positions & flags
+        n += len(hit)
     return n
 
 
@@ -949,10 +1059,12 @@ def _ignored_signals(src: Source, ctx: dict) -> int:
     return _justified(src, DISCARD, "(*") + len(ABORT_CALL.findall(src.code)) + len(error_to_constant(src))
 
 
-def dir_context(files: dict) -> dict:
-    """Per-check facts the counters share: the plain-int kind names of int_kinds.sats."""
+def dir_context(files: dict, sources: list) -> dict:
+    """Per-check facts the counters share: the plain-int kind names of int_kinds.sats and the
+    implements' branches on their parameters (ATS029, declared half)."""
     names = INT_KIND.findall(lex(INT_KINDS, files[INT_KINDS]).code) if INT_KINDS in files else []
-    return {"int_kinds": re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b") if names else None}
+    return {"int_kinds": re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b") if names else None,
+            "implement_branches": implement_branches(sources)}
 
 
 DIR_RATCHETS = [
@@ -973,7 +1085,7 @@ DIR_RATCHETS = [
 
 def rule_dir_ratchets(sources: list, cfg: Config, report: Report, files: dict) -> None:
     full_tree = "src/main.dats" in files
-    ctx = dir_context(files)
+    ctx = dir_context(files, sources)
     for r in DIR_RATCHETS:
         counts: dict = {}
         seen = set()
@@ -1133,12 +1245,55 @@ def rule_table_growth(report: Report) -> None:
             continue
         for table, value in new.items():
             if table in head:
-                for g in table_growth(head[table], value, f"[{table}] "):
+                grown = table_growth(head[table], value, f"[{table}] ")
+                refusal = refreeze_refusal(path, table, value) if grown else None
+                if grown and refusal is None:
+                    continue
+                for g in grown:
                     report.add_at(path, 1, "ATS035", f"{g}: exception/ratchet tables only shrink")
+                if refusal:
+                    report.add_at(path, 1, "ATS035", f"[{table}] no re-freeze: {refusal}")
                 continue
             reason = bootstrap_refusal(path, table, value, head_text)
             if reason:
                 report.add_at(path, 1, "ATS035", f"[{table}] new table: {reason}")
+
+
+# Re-freeze: when the counting code of a rule changes, its existing table may move to the new
+# real count, upward too. Accepted only when all of these hold, which is exactly "the rule now
+# counts what it already should have, over the very tree HEAD froze":
+#   1. the table is a ratchet table of this tool (ATS017-ATS022, ATS024-ATS036; never an
+#      exception list, never ingress.toml or c_arith.toml),
+#   2. the staged tools/lint/ats_purity.py differs from HEAD's (the rule code changes here),
+#   3. no staged ATS source differs from HEAD (.sats/.dats/.hats), so no new code can ride
+#      in on the higher number: every extra count is an old site the new rule now sees,
+#   4. the staged table equals the real count of the staged tree, row for row.
+# With 3 and 4 a table whose counter did not change cannot move (its real count is HEAD's
+# table), so the door opens only for the table the changed rule owns, and only to its count.
+def refreeze_refusal(path: str, table: str, value) -> str | None:
+    if path != str(CONFIG.relative_to(ROOT)):
+        return "only the ratchet tables of tools/lint/ats_purity.toml are re-frozen with their rule"
+    known = new_table_counts(table)
+    if known is None or known[0] != "tools/lint/ats_purity.py":
+        return "not a ratchet table of tools/lint/ats_purity.py (exception lists do not grow)"
+    tool, real = known
+    if git_show(f"HEAD:{tool}") == git_show(f":{tool}"):
+        return f"{tool} is unchanged: a table grows only in the commit that changes its rule"
+    changed = staged_ats_changes()
+    if changed:
+        return (f"the commit also changes ATS source ({', '.join(changed[:3])}"
+                f"{' ...' if len(changed) > 3 else ''}): re-freeze in a commit of its own")
+    if value != real:
+        return f"must equal the real staged count; print it with --freeze {table}"
+    return None
+
+
+def staged_ats_changes() -> list:
+    proc = subprocess.run(["git", "diff", "--cached", "--name-only", "HEAD", "--"]
+                          + [f"*{s}" for s in ATS_SUFFIXES], cwd=ROOT, capture_output=True, text=True)
+    if proc.returncode != 0:
+        return ["(git diff failed)"]
+    return proc.stdout.split()
 
 
 def bootstrap_refusal(path: str, table: str, value, head_toml: str) -> str | None:

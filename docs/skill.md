@@ -154,7 +154,7 @@ sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
 | ATS026 | `checked_narrowing` | `checked_nat`/`_upto`/`_between`/`_flag`/`_or_neg1` ve kutu ayıran `nat_ix` |
 | ATS027 | `untyped_local_sentinels` | Düz `int` tipli fonksiyondan dönen ya da düz `int` `var`'da tutulan `~1` nöbetçisi |
 | ATS028 | `found_records` | İndekssiz değerin yanında `found`/`ok` `bool` alanlı kayıt ve "yok" değeri (`@{found=false…}`, `@(false, 0)`) |
-| ATS029 | `flag_params` | Davranış seçen `bool` parametre (`if flag then` / `case+ flag of`) |
+| ATS029 | `flag_params` | Davranış seçen `bool` parametre (`if flag then` / `case+ flag of`): tipi tanımın kendi başlığında ya da `.sats`/`extern fun` bildiriminde, dallanma `implement` gövdesinde (bildirim başına bir kez, bildiren modülde) |
 | ATS030 | `fuel_functions` | Gerçek ölçü yerine yakıt parametresi ya da yakıt metriği |
 | ATS031 | `capacity_branches` | `if` koşulunda `bufn_capacity`/`buf_cap` ve `buf_set_len_checked` |
 | ATS032 | `plain_arith_calls` | İndeks düşüren `iadd`/`isub`/`imul`/`idiv`/`imod` |
@@ -174,7 +174,12 @@ index kopyası HEAD ile karşılaştırılır; yeni girdi, yeni liste elemanı, 
 değişen değer büyümedir (yalnız `reason`/`bound` serbest metni değişebilir). Yeni bir
 sayaç tablosu yalnız kural koduyla aynı commit'te (HEAD'in toml'u ve aracı adı bilmez,
 staged araç bilir) ve staged ağacın gerçek sayımına satır satır eşit doğar; ondan sonra
-yalnız küçülür. Tablo indirmek serbesttir.
+yalnız küçülür. Tablo indirmek serbesttir. Var olan bir sayaç tablosu yalnız kendi kuralının
+kodu düzeltilince yeniden dondurulur (büyüyebilir): `ats_purity.py` HEAD'den farklı, commit'te
+hiçbir ATS kaynağı (`.sats`/`.dats`/`.hats`) değişmiyor ve tablo staged ağacın gerçek sayımına
+satır satır eşit. Ağaç HEAD'inkiyle aynı olduğundan fazlalık yalnız yeni kuralın gördüğü eski
+yerlerdir; kodu değişmeyen kuralın tablosu kıpırdayamaz. İstisna listeleri, `ingress.toml` ve
+`c_arith.toml` bu yolla büyümez.
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 

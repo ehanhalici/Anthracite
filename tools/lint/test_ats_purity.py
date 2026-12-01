@@ -8,6 +8,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -257,6 +258,51 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("fun draw(bold: bool): int = if bold andalso x > 0 then 1 else 2\n", "ATS029"), [])
         self.assertEqual(mods("fun draw{b:bool}(bold: bool(b)): int = if bold then 1 else 2\n", "ATS029"), [])
         self.assertEqual(mods("fun keep(bold: bool): bool = bold\n", "ATS029"), [])
+        # A column-0 `in` of a top-level let does not end the body.
+        self.assertEqual(mods("fun draw(bold: bool): int = let\n  val x = 1\nin\n  if bold then x else 2\nend\n",
+                              "ATS029"), ["src/zz"])
+
+    def flag_count(self, files: dict) -> dict:
+        gate.check(files, CFG, {"ATS029"})
+        return dict(gate.COUNTS["flag_params"])
+
+    def test_flag_params_declared_in_a_face(self):
+        # ATS029, declared half: the .sats types the parameter, the implement branches on it.
+        face = {"src/zz/a.sats": "fun has(b: !Buf, off: int, s: string, ci: bool): bool\n"}
+        branch = "implement has(b, off, s, ci) = let\n  val n = 1\nin\n  if ci then n > 0 else n > 1\nend\n"
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": branch}), {"src/zz": 1})
+        cased = "implement has(b, off, s, ci) = case+ ci of | true => true | false => false\n"
+        self.assertEqual(self.flag_count({**face, "src/zz/private/p.hats": cased}), {"src/zz": 1})
+        # Passing the flag on, or reading it in a compound condition, is not a branch.
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": "implement has(b, off, s, ci) = go(ci)\n"}), {})
+        both = "implement has(b, off, s, ci) = if ci andalso off > 0 then true else false\n"
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": both}), {})
+        # Positions come from the declaration: a bool return, an indexed bool(b), a static {b:bool}
+        # and a commented-out declaration are not flag parameters.
+        for decl in ("fun has(b: !Buf, off: int, s: string, ci: int): bool\n",
+                     "fun has{c:bool}(b: !Buf, off: int, s: string, ci: bool(c)): bool\n",
+                     "(* fun has(b: !Buf, off: int, s: string, ci: bool): bool *)\n"):
+            self.assertEqual(self.flag_count({"src/zz/a.sats": decl, "src/zz/a.dats": branch}), {}, decl)
+        # Proof arguments before `|` do not shift the positions.
+        proof = {"src/zz/a.sats": "fun has(pf: !P | b: !Buf, ci: bool): bool\n",
+                 "src/zz/a.dats": "implement has(pf | b, ci) = if ci then true else false\n"}
+        self.assertEqual(self.flag_count(proof), {"src/zz": 1})
+        # An implement outside the declaring module (another face's namesake) is not matched.
+        self.assertEqual(self.flag_count({**face, "src/yy/a.dats": branch}), {})
+        # A different arity is another function of the same name.
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": "implement has(b, ci) = if ci then 1 else 2\n"}), {})
+
+    def test_flag_params_count_once(self):
+        face = {"src/zz/a.sats": "fun{} pick(on: bool): int\n"}
+        # Two implements (template instances) of one declaration: one count.
+        two = "implement{} pick(on) = if on then 1 else 2\nimplement pick<>(on) = if on then 3 else 4\n"
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": two}), {"src/zz": 1})
+        # An implement that types the parameter itself is counted by its own header only.
+        typed = "implement{} pick(on: bool) = if on then 1 else 2\n"
+        self.assertEqual(self.flag_count({**face, "src/zz/a.dats": typed}), {"src/zz": 1})
+        # extern fun beside its implement is a declaration too.
+        ext = "extern fun pick(on: bool): int\nimplement pick(on) = if ~on then 1 else 2\n"
+        self.assertEqual(self.flag_count({"src/zz/a.dats": ext}), {"src/zz": 1})
 
     def test_fuel_functions(self):
         self.assertEqual(mods("fun walk(i: int, fuel: int): int = if fuel <= 0 then i else walk(i + 1, fuel - 1)\n",
@@ -306,8 +352,9 @@ class Rules(unittest.TestCase):
 
 
 @contextlib.contextmanager
-def temp_index(blobs: dict):
-    """A throw-away copy of the index with blobs staged (the real index is untouched)."""
+def temp_index(blobs: dict, from_head: bool = False):
+    """A throw-away copy of the index with blobs staged (the real index is untouched); from_head
+    starts it from HEAD's tree instead of the real index (staged work does not leak in)."""
     with tempfile.TemporaryDirectory() as tmp:
         index = os.path.join(tmp, "index")
         real = subprocess.check_output(["git", "rev-parse", "--git-path", "index"], cwd=gate.ROOT, text=True).strip()
@@ -316,6 +363,8 @@ def temp_index(blobs: dict):
         old = os.environ.get("GIT_INDEX_FILE")
         os.environ["GIT_INDEX_FILE"] = index
         try:
+            if from_head:
+                subprocess.run(["git", "read-tree", "HEAD"], cwd=gate.ROOT, check=True)
             for path, text in blobs.items():
                 sha = subprocess.run(["git", "hash-object", "-w", "--stdin"], cwd=gate.ROOT, input=text.encode(),
                                      capture_output=True, check=True).stdout.decode().strip()
@@ -329,8 +378,8 @@ def temp_index(blobs: dict):
                 os.environ["GIT_INDEX_FILE"] = old
 
 
-def staged_ats035(blobs: dict) -> str:
-    with temp_index(blobs):
+def staged_ats035(blobs: dict, from_head: bool = False) -> str:
+    with temp_index(blobs, from_head):
         report = gate.Report({"ATS035"})
         gate.rule_table_growth(report)
     return "\n".join(v.render() for v in report.items)
@@ -404,6 +453,57 @@ class TableBootstrap(unittest.TestCase):
 
     def test_new_table_without_its_rule_code_is_refused(self):
         self.assertIn("does not define", self.staged('"src/zz" = 2\n', False))
+
+
+class TableRefreeze(unittest.TestCase):
+    """ATS035: an existing ratchet table moves up only with its rule code, over HEAD's ATS tree,
+    to the real count."""
+
+    TOML = "tools/lint/ats_purity.toml"
+    TOOL = "tools/lint/ats_purity.py"
+    TABLE = "flag_params"
+
+    def head(self, path: str) -> str:
+        return subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)
+
+    def staged(self, row: int, real: int, tool_changes: bool, extra: dict = None) -> str:
+        head = self.head(self.TOML)
+        header = f"[{self.TABLE}]\n"
+        self.assertIn(header, head)
+        blobs = {self.TOML: head.replace(header, f'{header}"src/zz" = {row}\n', 1), **(extra or {})}
+        if tool_changes:
+            blobs[self.TOOL] = self.head(self.TOOL) + "# counts more\n"
+        frozen = dict(tomllib.loads(head)[self.TABLE])
+        before = gate.new_table_counts
+        gate.new_table_counts = lambda t: (self.TOOL, {**frozen, "src/zz": real}) if t == self.TABLE else before(t)
+        try:
+            return staged_ats035(blobs, from_head=True)
+        finally:
+            gate.new_table_counts = before
+
+    def test_rule_change_over_heads_tree_at_the_real_count_is_accepted(self):
+        self.assertEqual(self.staged(2, 2, True), "")
+
+    def test_refreeze_without_rule_change_is_refused(self):
+        self.assertIn("is unchanged", self.staged(2, 2, False))
+
+    def test_refreeze_above_the_real_count_is_refused(self):
+        self.assertIn("must equal the real staged count", self.staged(3, 2, True))
+
+    def test_refreeze_with_ats_source_changes_is_refused(self):
+        src = {"src/zz/new_probe.dats": "val x = 1\n"}
+        self.assertIn("also changes ATS source", self.staged(2, 2, True, src))
+
+    def test_exception_lists_never_refreeze(self):
+        listed = self.head(self.TOML) + '\n[[nonterminating]]\nfile = "src/x.dats"\nname = "spin"\nreason = "r"\n'
+        out = staged_ats035({self.TOML: listed, self.TOOL: self.head(self.TOOL) + "# x\n"}, from_head=True)
+        self.assertIn("not a ratchet table", out)
+
+    def test_other_gate_tables_never_refreeze(self):
+        ingress = "tools/lint/ingress.toml"
+        row = self.head(ingress) + '"src/data/d.dats" = ["src/os/fs.sats"]\n'
+        out = staged_ats035({ingress: row, self.TOOL: self.head(self.TOOL) + "# x\n"}, from_head=True)
+        self.assertIn("ATS035", out)
 
 
 def gate_check(files: dict) -> list:

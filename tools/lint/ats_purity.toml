@@ -466,35 +466,43 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of).
 [flag_params]
-"src" = 1
+"src" = 3
 "src/config" = 4
-"src/core_runtime" = 4
-"src/core_runtime/kernel" = 4
+"src/core_platform" = 3
+"src/core_runtime" = 8
+"src/core_runtime/kernel" = 5
+"src/data_ast/document" = 1
 "src/data_ast/editing" = 1
+"src/data_ast/layout" = 1
 "src/data_ast/parser/block" = 3
 "src/data_ast/parser/inline" = 6
 "src/data_ast/syntax" = 2
 "src/data_font/glyph/core" = 2
 "src/data_font/glyph/position" = 1
 "src/data_font/glyph/run" = 1
+"src/data_font/opentype/layout" = 1
 "src/data_font/raster" = 5
+"src/data_font/resources" = 1
 "src/data_font/sfnt" = 4
-"src/data_font/text" = 2
+"src/data_font/text" = 3
 "src/data_font/text/span" = 3
 "src/data_image" = 2
 "src/data_text/arabic/marks" = 2
+"src/data_text/bidi" = 1
 "src/data_text/grapheme" = 1
 "src/data_text/line_break" = 1
 "src/data_text/unicode" = 1
 "src/ingress" = 1
 "src/search/parallel" = 1
 "src/search/results" = 1
-"src/ui_workspace/application" = 31
+"src/ui_workspace/application" = 38
 "src/ui_workspace/commands" = 6
-"src/ui_workspace/render" = 14
-"src/ui_workspace/tabs" = 3
+"src/ui_workspace/merge" = 1
+"src/ui_workspace/render" = 16
+"src/ui_workspace/tabs" = 7
+"src/ui_workspace/tree" = 1
 "src/ui_workspace/visual" = 6
-"src/ui_workspace/widgets" = 3
+"src/ui_workspace/widgets" = 4
 "src/ui_workspace/workers" = 1
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
