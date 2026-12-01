@@ -5,6 +5,16 @@
 #include <stdlib.h>
 #include <limits.h>
 
+/* c_int_is_32_bits (tools/lint/tcb.toml): proven arithmetic (foundation/arith.sats) bounds its
+   results by I32_MIN..I32_MAX = -2^31..2^31-1 and lowers to the prelude's unchecked int32
+   instructions (airlock.sats), which take and return atstype_int32. The build stops here
+   unless a C int is exactly that type. __extension__ keeps -std=gnu99 -pedantic quiet. */
+__extension__ _Static_assert(sizeof(int) == 4, "c_int_is_32_bits: sizeof(int) == 4");
+__extension__ _Static_assert(INT_MAX == 2147483647, "c_int_is_32_bits: INT_MAX == 2^31-1");
+__extension__ _Static_assert(INT_MIN == -INT_MAX - 1, "c_int_is_32_bits: two's complement INT_MIN");
+__extension__ _Static_assert(sizeof(atstype_int32) == sizeof(int), "c_int_is_32_bits: atstype_int32 is 4 bytes");
+__extension__ _Static_assert(_Generic((atstype_int32)0, int: 1, default: 0), "c_int_is_32_bits: atstype_int32 is int");
+
 /* Runtime half of the airlock: the static claim (pos) is only trusted
    because this check runs first. A violation is a program bug, so fail fast. */
 static inline int anth_airlock_pos(int n)

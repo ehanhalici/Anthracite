@@ -14,7 +14,7 @@ checked_by = "tests, golden fingerprints, tools/lint/ats_ast_check.py (second re
 name = "c_int_is_32_bits"
 what = "A C int is a 32-bit two's-complement int (int32_t). Proven arithmetic (foundation/arith.sats) bounds its results by I32_MIN..I32_MAX and lowers + - * / % ~ to the prelude's unchecked atspre_g0int_*_int32 instructions; ADD_FITS / SUB_FITS also use that every dynamic int value lies in that range."
 where = ["src/airlock.sats (arith_add, arith_sub, arith_mul, arith_neg, arith_ndiv, arith_nmod, arith_div, arith_mod)", "src/foundation/arith.sats"]
-compile_time_check = "none: no _Static_assert on sizeof(int) / INT_MAX exists in a boundary .cats file"
+compile_time_check = "src/airlock.cats: _Static_assert sizeof(int) == 4, INT_MAX == 2147483647, INT_MIN == -INT_MAX - 1, sizeof(atstype_int32) == sizeof(int) and _Generic((atstype_int32)0) selects int; airlock.cats is in every generated C unit (checked_int.cats, _ATS_CCOMP_PRELUDE_USER_), so no unit compiles on a platform where the assumption fails"
 checked_by = "arith_contracts under -fsanitize=undefined; tools/lint/c_bindings.py resolves the bindings and their arity but leaves atstype_int32 unclassified (a note, no width check)"
 
 [[assumption]]
