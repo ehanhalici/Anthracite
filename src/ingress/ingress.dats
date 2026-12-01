@@ -33,14 +33,6 @@ in
     ()
 end
 
-implement ingress_worker_grant(pf | ) = (unit_v() | ())
-
-primplement ingress_worker_return(pf, w) = let
-    prval unit_v() = w
-in
-    ()
-end
-
 (* ---- Files ---------------------------------------------------------------- *)
 
 (* The one reader (os/fs_buf.dats text_file_read_max) under the capability: absent is not a

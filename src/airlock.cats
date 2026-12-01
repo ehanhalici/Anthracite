@@ -5,17 +5,8 @@
 #include <stdlib.h>
 #include <limits.h>
 
-/* Runtime half of the airlock: the static claim (nat) is only trusted
+/* Runtime half of the airlock: the static claim (pos) is only trusted
    because this check runs first. A violation is a program bug, so fail fast. */
-static inline int anth_airlock_nat(int n)
-{
-  if (n < 0) {
-    fprintf(stderr, "event=airlock_nat status=failed value=%d\n", n);
-    abort();
-  }
-  return n;
-}
-
 static inline int anth_airlock_pos(int n)
 {
   if (n < 1) {

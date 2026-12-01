@@ -99,7 +99,6 @@ fun mem_set_byte(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_byte"
 fun mem_i32(p: ptr, n: int, i: int): int = "mac#anth_mem_i32"
 fun mem_set_i32(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_i32"
 fun mem_set_f32(p: ptr, n: int, i: int, v: float): void = "mac#anth_mem_set_f32"
-fun mem_ptr_at(p: ptr, n: int, i: int): ptr = "mac#anth_ptr_at"
 fun ptr_string(p: ptr): string = "mac#anth_ptr_string"
 fun u_zero(): uint
 fun u_of(n: int): uint

@@ -22,8 +22,8 @@ staload "foundation/instant.sats"
 (* Capability to touch the outside world. src/main.dats opens it exactly once (ATS023). *)
 absview Ingress
 
-(* A worker thread's own capability, granted by the shell for one job and returned
-   when the job ends: a view cannot be shared between threads. *)
+(* A worker thread's own capability: a view cannot be shared between threads, so each
+   worker thread opens its own (ingress_worker_open below). *)
 absview WorkerIngress
 
 fun ingress_open(): (Ingress | void)
@@ -34,9 +34,6 @@ prfun ingress_close(pf: Ingress): void
    ATS023) and closed when the thread ends. Jobs answer their requests under it. *)
 fun ingress_worker_open(): (WorkerIngress | void)
 prfun ingress_worker_close(w: WorkerIngress): void
-
-fun ingress_worker_grant(pf: !Ingress | (*none*) ): (WorkerIngress | void)
-prfun ingress_worker_return(pf: !Ingress, w: WorkerIngress): void
 
 (* ---- Files (phase 1) -------------------------------------------------------
 

@@ -49,8 +49,6 @@ typedef WorkerConfig = @{
     search = bool (* vault search on the workers *)
 }
 
-val worker_config_default: WorkerConfig
-
 fun workers_configure(config: WorkerConfig): void
 (* Switch only the parallel wrap / search of the current configuration (main thread). *)
 fun workers_set_wrap(on: bool): void

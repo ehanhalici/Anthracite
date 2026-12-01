@@ -30,8 +30,9 @@ sıfırlanmış kayıt için `buf_ensure`, `buf_zero`, `buf_set_len` sırası ku
 
 ## Airlock ve sonlanma
 
-[airlock.sats](../src/airlock.sats) `airlock_nat`, `airlock_pos`,
-`airlock_i32` imzalarını sunar; indeks denetimi kapısı (`airlock_below`/`airlock_word`/`airlock_span`) yoktur, her indeks tiple kanıtlanır.
+[airlock.sats](../src/airlock.sats) `airlock_pos` ve `airlock_i32` imzalarını sunar
+(`airlock_nat` silindi: doğal sayı çalışma zamanında daraltılmaz, indeks taşınır ya da
+`Option` döndüren bir ayrıştırıcıdan geçer); indeks denetimi kapısı (`airlock_below`/`airlock_word`/`airlock_span`) yoktur, her indeks tiple kanıtlanır.
 [C sınırı](../src/airlock.cats) çalışma zamanı denetimini yapar. Özyineleme yakıtı
 yoktur; azalan metrik sonlanmayı doğrular;
 gerçek stack boyutu ve algoritmik sonuç için ayrı değerlendirme gerekir.

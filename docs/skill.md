@@ -65,7 +65,7 @@ sözleşmesinden okunur.
 | Katman | Yasak (Tabu) | Zorunlu İkame |
 | --- | --- | --- |
 | **FFI & Tip Dönüşümü** | `$UNSAFE.cast`, denetlenmeyen `castfn`, `g1ofg0`/`g0ofg1` | `prfn`/`prfun` yapıcı lemmalar ve `airlock_*` kapıları |
-| **Opak Sahipler** | 9. bir `assume` eklemek | Yalnızca 8 onaylı sahip: `Buf`, `BufN`, `DocOf`, `Font`, `Image`, `Rend`, `Plat`, `App` |
+| **Opak Sahipler** | 11. bir `assume` eklemek | Yalnızca 10 onaylı sahip (`ats_purity.toml [assume]`, `cmake/SourceIntegrity.cmake`): `Buf`, `BufN`, `DocOf`, `Font`, `Image`, `Rend`, `Plat`, `App`, `Ingress`, `WorkerIngress` |
 | **Bellek Erişimi** | Ham `ptr` okuması/yazması, algoritmik `buf_ptr` | İndekslenmiş `ptr(l)` + doğrusal görünüm (`view`) veya `Buf` sözleşmesi |
 | **Özyineleme** | Metriksiz `fun` veya yakıtla sonlanan özyineleme | Her özyinelemede gerçek sonlanma metriği (`.<n>.`); boyut sınırı veya iş bütçesi gerekiyorsa adı ve gerekçesi olan bir sabit (`GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) |
 | **Örüntü Eşleme** | `case-`, `case`, `| _ =>` joker dalı | Tam kapsamlı `case+` (exhaustive pattern matching) |
@@ -75,15 +75,17 @@ sözleşmesinden okunur.
 ### 2.2 Sınır Hava Kilidi ve Çökme Koruması
 
 - ATS üretimi önce `patsopt -tc`, sonra C üretimi üzerinden geçer.
-- Dış tamsayılar `airlock_nat`, `airlock_pos` ve `airlock_i32` kapılarından geçer.
+- Dış tamsayılar `airlock_pos` ve `airlock_i32` kapılarından geçer (`airlock_nat` silindi;
+  ad geri gelirse ATS018 reddeder).
   Çalışma zamanı indeks denetimi kapısı yoktur (`airlock_below`, `airlock_word`,
   `airlock_span`, `bufn_index`, `slot_check` silindi; ATS016 bunları yasaklar):
   her indeks tiple kanıtlanır ya da dış veri bir kez `node_ix`/`text_ix` gibi
   `Option` döndüren bir ayrıştırıcıdan geçer.
-- **Hava Kilidi Ön Koşul Koruması:** `airlock_nat` sözleşme ihlalinde `abort()`
-  çağırarak süreci durdurur. Bu nedenle:
-  1. Dinamik uzunluk farkları (`isub(b, a)`) `airlock_nat` içine doğrudan verilmez;
-     `imax(0, ...)` veya açık `ile(a, b)` koruması ile sarılır.
+- **Hava Kilidi Ön Koşul Koruması:** `airlock_pos` ve `airlock_i32` sözleşme ihlalinde
+  `abort()` çağırarak süreci durdurur. Bu nedenle:
+  1. Doğal sayı gereken bir değer çalışma zamanında daraltılmaz: indeks baştan taşınır
+     ya da dış değer `Option` döndüren bir ayrıştırıcıdan (`nat_ix`, `text_ix`) geçer;
+     dinamik uzunluk farkları (`isub(b, a)`) açık `ile(a, b)` korumasıyla ele alınır.
   2. Özyineleme yakıtı yoktur: her döngü gerçek bir metrikle iner. Olay kuyruğu
      parti sınırı (`EVENT_DRAIN_BATCH_LIMIT = 64`), ikili arama adım sınırı veya
      metin uzunluğu gibi doğal sayaçlar sıfıra indiğinde `abort()` atmadan
@@ -116,12 +118,12 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS010 | Bir döngüdeki (`fun`/`and` grubu) özyinelemede `.<…>.` metriğinin olmaması |
 | ATS011 | Listede olmayan C dosyası; döngüsüz boundary C'de döngü; dondurulmuş legacy C'nin döngü sayısının büyümesi |
 | ATS012 | Payload'lı nonlinear `datatype` (her kurucu GC'siz bir kutu sızdırır); `of ()` nullary sayılır |
-| ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `mem_ptr_at`, `ptr_string` gibi ham C bellek erişimi |
+| ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `ptr_string` gibi ham C bellek erişimi |
 | ATS014 | Kuyruk olmayan özyineleme (yığın büyür) yasak; tek istisna `[[bounded_recursion]]` listesi: derinliği girdiden bağımsız küçük bir statik sabitle sınırlı ağaç özyinelemeleri (dosya, adlar, sınır, gerekçe). Doğrusal yürüyüşler biriktirici, yerinde `&T >> _` + `fold@` ya da sabit arena kullanır. Liste: `ats_purity.py --list-non-tail`. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
 | ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır; erişim başına denetimi yalnızca yeniden adlandıran sarmalayıcılar (`bv_*`, `field_*`) da dinamik ofset sayılır |
 | ATS016 | Çalışma zamanı indeks denetimi kapıları (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`/`slot_check`) silindi; ad geri gelirse kapı reddeder (dondurulmuş sayı her dosyada 0). Dış indeks bir kez `Option` döndüren bir ayrıştırıcıdan geçer, ardından kanıtlı erişim |
-| ATS017 | `airlock_nat(imax(0, …))` sessiz kırpma (dosya bazlı ratchet, hedef 0): değer ya statik indeksle taşınır ya da bir kez ayrıştırılıp görünür şekilde reddedilir |
-| ATS018 | `airlock_nat` (negatifte abort) kullanımı ratchet ile yalnız azalır: indeks baştan taşınır veya dış değer `Option` döndüren ayrıştırıcıdan geçer |
+| ATS017 | `airlock_nat(imax(0, …))` sessiz kırpma (dosya bazlı ratchet; her dosyada 0, `airlock_nat` silindi): değer ya statik indeksle taşınır ya da bir kez ayrıştırılıp görünür şekilde reddedilir |
+| ATS018 | `airlock_nat` (negatifte abort): bildirimi ve C makrosu silindi, dondurulmuş sayı her dosyada 0; ad geri gelirse kapı reddeder. İndeks baştan taşınır veya dış değer `Option` döndüren ayrıştırıcıdan geçer |
 | ATS019 | Gerekçe yorumu olmayan `seen_*` (ratchet): başarı/başarısızlık bildiren sonuç atılamaz; anlamsız değer atılıyorsa aynı ya da önceki satırda neden yazılır |
 | ATS020 | Açık `.sats` yüzünde belgesi `~1` diyen ama dönüş tipi aralıksız `int` olan fonksiyon (ratchet, hedef 0): aralık tipte yazılır (`[r:int \| r >= ~1 …]`) ya da `Option`/datatype döner |
 | ATS021 | Gerekçesiz `imax(0, …)` kırpması (dosya bazlı ratchet, `src/` hedefi 0): değer indeksli taşınır, gizli değişmezse `airlock_int` + test ile görünür ret olur; meşru geometri/pencere sınırıysa aynı ya da önceki satırda `(* clamp: neden *)` gerekçesi taşır |
@@ -129,6 +131,37 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS023 | `ingress_open` (dış dünya yetkisi) yalnızca `src/main.dats` içinde ve tam bir kez açılır; bir worker iş parçacığının kendi yetkisi `ingress_worker_open` yalnızca iş parçacığının girişinde (`src/ui_workspace/workers/worker_context.dats`) bir kez açılır; testler kendi düzeneklerini kurduğu için muaftır |
 
 İstisnalar ve boundary listeleri yalnız `tools/lint/ats_purity.toml` içindedir.
+
+**Modül başına sayaçlar (ATS024–ATS034, ATS036).** Yalnız `src/` sayılır (yorum ve dizeler
+boş); sayı modül başına (`ats_modules.module_of`: dizin, `private/`'ta kesilir) toplanır ve
+`ats_purity.toml`'da bugünkü değerinde dondurulur. Sayı tablonun üstündeyse kapı reddeder;
+altındaysa da tablo indirilene kadar reddeder, yani tablo hep ağaca eşittir ve yalnız iner.
+Sıfıra inen modül tablodan çıkar; desen o modüle bir daha giremez. Tablo dökümü:
+`ats_purity.py --freeze TABLO`. Çekirdek "saf" demek etki bölgesi dışı demektir (kabuk:
+`src` kökü, `core_runtime`, `ui_workspace/application`, `ui_workspace/workers`; yetki
+sahipleri: `ingress`, `os`, `core_platform`, `core_render`).
+
+| Kimlik | Tablo | Sayılan |
+| --- | --- | --- |
+| ATS024 | `pure_effect_calls` | Saf çekirdekte etki çağrısı: `println!`/`print!`/`prerr*`/`fprint*`, `log_*`, `diag_*`, `report_failure*`, `performance_*`, `gl*`, `ingress_reject*` |
+| ATS025 | `airlock_int_calls` | `airlock_int`/`airlock_int0`/`airlock_pos`/`airlock_i32` (tip unutulup çalışma zamanında geri alınıyor); `src/airlock.*` hariç |
+| ATS026 | `checked_narrowing` | `checked_nat`/`_upto`/`_between`/`_flag`/`_or_neg1` ve kutu ayıran `nat_ix` |
+| ATS027 | `untyped_local_sentinels` | Düz `int` tipli fonksiyondan dönen ya da düz `int` `var`'da tutulan `~1` nöbetçisi |
+| ATS028 | `found_records` | İndekssiz değerin yanında `found`/`ok` `bool` alanlı kayıt ve "yok" değeri (`@{found=false…}`, `@(false, 0)`) |
+| ATS029 | `flag_params` | Davranış seçen `bool` parametre (`if flag then` / `case+ flag of`) |
+| ATS030 | `fuel_functions` | Gerçek ölçü yerine yakıt parametresi ya da yakıt metriği |
+| ATS031 | `capacity_branches` | `if` koşulunda `bufn_capacity`/`buf_cap` ve `buf_set_len_checked` |
+| ATS032 | `plain_arith_calls` | İndeks düşüren `iadd`/`isub`/`imul`/`idiv`/`imod` |
+| ATS033 | `int_kind_uses` | `foundation/int_kinds.sats`'taki düz `int` takma adlarının kullanımı |
+| ATS034 | `range_copies` | Aralığı C içinde denetlenen kopyalar: `buf_append_at`/`buf_copy_range`/`buf_move_within`/`buf_copy_to_ptr` |
+| ATS036 | `ignored_signals` | Gerekçesiz `val _ =`/`ignoret`, çalışma zamanı abort/daraltma çağrısı (`nat_ix`, `assert*`, `abort`, `exit`, `*_die`, `*_failed(`…), sabite eşlenen hata kurucusu (`XRejected => 0`); `src/airlock.*` hariç |
+
+**ATS035 (tablo büyümesi, yalnız `--staged`):** `ats_purity.toml` ve `ingress.toml`'un
+index kopyası HEAD ile karşılaştırılır; yeni girdi, yeni liste elemanı, büyüyen sayı ya da
+değişen değer büyümedir (yalnız `reason`/`bound` serbest metni değişebilir). Yeni bir
+sayaç tablosu yalnız kural koduyla aynı commit'te (HEAD'in toml'u ve aracı adı bilmez,
+staged araç bilir) ve staged ağacın gerçek sayımına satır satır eşit doğar; ondan sonra
+yalnız küçülür. Tablo indirmek serbesttir.
 Muafiyet listeleri büyümez: sonlanmayan döngü (`[[nonterminating]]`), sınırlı özyineleme
 (`[[bounded_recursion]]`) ve Ingress (`tools/lint/ingress.toml`) listelerine satır eklenmez.
 
@@ -188,7 +221,11 @@ Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_pa
 `core_platform/x11.sats`, `core_platform/x11_events.sats`; ortam, argüman, saat, cwd,
 kilit ve fontconfig çağrıları `os/fs.sats`/`os/fs_buf.sats`'tadır) içe alan ve henüz
 taşınmamış dosyalar
-`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur). Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
+`tools/lint/ingress.toml` tablosundadır; tablo yalnızca küçülür (artık boştur).
+Duvarın bilinen açıkları (henüz taşınmadı): `os/diag.sats` (günlük yazma) ve
+`os/selftest_fixture.sats` (selftest fixture dizini ve `ANTHRACITE_CONFIG_DIR`) ham yüz
+listesinde değildir; `core_platform/platform.sats`'taki `plat_wait` / `plat_pending`
+(X bağlantısında bekleme ve bekleyen olay sayısı) `Ingress` istemez. Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
 `c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 
@@ -252,10 +289,11 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
 **Paranoyak denetçi** (`tools/lint/ats_paranoid.py`, birim testleri
 `ats_paranoid_rules`): kapının tersine hiçbir şeyi affetmez. Kapının bütün
 kurallarını izin listeleri, sınır dosyaları ve ratchet'ler boşaltılarak çalıştırır
-(PX00). Üstüne kanıtın kapsamadığı her yeri satır satır bildiren PX01–PX43
+(PX00). Üstüne kanıtın kapsamadığı her yeri satır satır bildiren PX01–PX45
 kurallarını ekler: kırpma, çalışma zamanı daraltması, atılan sonuç, sessiz
 varsayılan, düz int, taşma, sıfıra bölme, ham işaretçi, C, atlanan test, denetim
-aracı değişikliği. İzinli ya da gerekçeli yerler de raporlanır; yanlarında
+aracı değişikliği, ingress dışından ham yüz ithali, sıcak modülde değerle geçen
+büyük kayıt. İzinli ya da gerekçeli yerler de raporlanır; yanlarında
 `{izinli}`, `{gerekçeli}`, `{sınır}`, `{listede}`, `{test}` etiketi yazar. Yanlış
 alarm beklenir, ayıklamak insanın işidir.
 
@@ -338,9 +376,12 @@ kökteki `.hats` başlıkları herkese açık ortak başlıklardır.
 | M002 | Kendisini içermeyen bir modülün `.sats`'ında bildirilen fonksiyonu `implement` etmek (bildirim, uygulayan modülün açık yüzüne taşınır) |
 | M003 | Başka bir modülde uygulanan fonksiyonu `extern fun` ile yerel bildirip açık yüzü atlamak |
 | M004 | `tests/<alan>/` altındaki bir testin, alanın sınadığı modül dışında bir modülün özel dosyasını içe alması (`folds`→`data_ast/folding`, `font`→`data_font`, `image`→`data_image`, `search`→`search`, `text`→`data_text`; diğer test alanları yalnız açık yüzü görür) |
+| M005 | Ham dış dünya yüzlerini (`RAW_FACES`) `src/ingress/`, `src/os/`, `src/core_platform/` dışında içe almak (tablo `ingress.toml [raw_face_importers]`, boş) |
+| M006 | Ingress yüzünü (`src/ingress/*.sats`) kabuk dışında içe almak; testler muaf |
+| M007 | Etki yüzlerini (`os/diag.sats`, `core_runtime/performance.sats`, `core_render/gl.sats`) etki bölgesi dışında içe almak: modül başına sayılır, `ingress.toml [effect_face_importers]`'ta dondurulur; üstü de altı da reddedilir (tablo indirilene kadar), `--freeze-effects` döker |
 
-Kapı pre-commit kancasında ve `ats_modules` / `ats_modules_rules` ctest'lerinde
-koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt
+Kapı pre-commit kancasında (`--staged`: index anlık görüntüsü) ve `ats_modules` /
+`ats_modules_rules` ctest'lerinde koşar. Böylece her modül yalnızca açık `.sats` yüzü bilinerek bağımsız bir alt
 ajana verilebilir. Bilinen açık yüz döngüleri: `data_ast/document` ↔
 `data_ast/layout` (belge yerleşim tamponunun sahibi), `ui_workspace/workers` ↔
 `ui_workspace/visual` ve `search/parallel` (genel iş havuzu iki iş tipini taşır).
@@ -378,13 +419,19 @@ kullanılmaz, elle biçimlendirme bunun yerine geçmez. `atsfmt`, `patsopt` içi
 kendi projesinin `nix-shell` ortamını ister:
 
 ```bash
-nix-shell /home/emrehan/kod/probe/ats-format/shell.nix --run "/home/emrehan/kod/probe/ats-format/dist-newstyle/build/x86_64-linux/ghc-9.10.3/ats-format-0.2.0.25/x/atsfmt/build/atsfmt/atsfmt --config width=100 /home/emrehan/kod/kod/anthracite/"
+nix-shell /home/emrehan/kod/kod/atsfmt/shell.nix --run "/home/emrehan/kod/kod/atsfmt/dist-newstyle/build/x86_64-linux/ghc-9.10.3/ats-format-0.2.0.25/x/atsfmt/build/atsfmt/atsfmt --config width=100 /home/emrehan/kod/kod/anthracite/"
 ```
 
 Sıra: biçimlendir, aynı komutu `--check` ile çalıştırıp fark kalmadığını gör,
 sonra derle ve testleri/lint kapılarını çalıştır. Biçimlendirme gerekçe yorumunu
 işaretlediği satırdan ayırabilir; `ats_purity` bunu yakalar, yorum satırın hemen
 üstüne alınır.
+
+Pre-commit kancası staged `.sats`/`.dats`/`.hats` dosyalarının index kopyasını
+`atsfmt --check --config width=100` ile denetler ve biçimsizse commit'i durdurur. İkili
+`$ANTHRACITE_ATSFMT` (ikili ya da sarmalayıcı betik) ya da `PATH`'teki `atsfmt`'tir;
+`atsfmt` önce `patsopt`'a ayrıştırdığı için `patsopt` `PATH`'te ya da `$PATSHOME/bin`'de
+olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commit'i durdurmaz).
 
 ---
 
@@ -403,6 +450,26 @@ işaretlediği satırdan ayırabilir; `ats_purity` bunu yakalar, yorum satırın
 - Bulunan eski davranış hatalarını [hata listesine](olasi_hatalar.md) kanıt ve
   yeniden üretmeyle yazın. Belgelerde bulunmayan API'ler uygulanmış gibi
   gösterilmez.
+- Yazı tipi conformance testleri (`*_font_conformance`, `native_text_shape_conformance`)
+  varsayılan olarak depodaki yüzlerle kaydolur: `ANTHRACITE_OT_LATIN_TTF` =
+  `vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf` (2.37), `ANTHRACITE_OT_ARABIC_TTF` =
+  `vendor/fonts/notonaskh-arabic/NotoNaskhArabic-Regular.ttf` (2.019); `-D` ile değişir.
+  `ANTHRACITE_OT_KERN_TTF` (DejaVu Sans) depoda yok: `gpos_pair_font_conformance` yalnız
+  `-D` verilince kaydolur.
+- Atlanan test (exit 77) `check`'i düşürür: `tools/test/ctest_strict.py` CTest'i JUnit
+  raporuyla koşar, atlananları adı ve `SKIP` satırıyla listeler. Tek istisna: tam koşuda
+  `perf` etiketli bir testin "machine busy" atlaması `check-perf`'e ertelenir; `check-perf`
+  (`ctest -L perf --parallel 1`) her atlamada düşer. Bilerek kabul:
+  `ANTHRACITE_ALLOW_SKIPS=all` ya da `=ad1,ad2` (yine listelenir). Kuralların testi
+  `ctest_strict_rules`.
+- Davranış parmak izi (`golden` etiketi, ekran gerekmez): `shape_golden` (metin kümesi ×
+  vendor yüzleri; glif başına gid, kaynak, küme, ilerleme, ofset, bağ, ligatür bileşeni),
+  `outline_golden` (vendor yüzlerinin bütün glifleri; her 64. glif açık + yüz başına
+  SHA-256), `layout_golden` (`tests/folds` notları 40/160/700 px ve üretilmiş not 160 px,
+  iki kipte satır/düğüm geometrisi; üretilmiş not 24..400 px tarama özeti). Çıktı
+  `tests/support/golden_check.py` ile bayt bayt karşılaştırılır; test golden'ı asla yazmaz.
+  Bilerek değişen davranışta yeniden üretim: `cmake --build build --target golden-update`,
+  sonra farkı gözden geçir.
 
 ---
 

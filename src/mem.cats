@@ -43,11 +43,6 @@ static inline void anth_mem_set_f32(void *p, int n, int i, float v) {
   memcpy((unsigned char *)p + nb, &v, ANTH_WORD_BYTES);
 }
 
-static inline void *anth_ptr_at(void *p, int n, int i) {
-  if (!p || i < 0 || i >= n) return 0;
-  return (unsigned char *)p + i;
-}
-
 static inline char *anth_ptr_string(void *p) {
   return p ? (char *)p : (char *)"";
 }

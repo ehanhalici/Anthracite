@@ -7,7 +7,6 @@
 #include "airlock.cats"
 %}
 
-fun airlock_nat(n: int): [m:nat] int(m) = "mac#anth_airlock_nat"
 fun airlock_pos(n: int): [m:pos] int(m) = "mac#anth_airlock_pos"
 (* Postiats 0.4.2 declares llint -> int but omits its C implementation.
    Only numeric representation crosses here; overflow policy stays in ATS. *)

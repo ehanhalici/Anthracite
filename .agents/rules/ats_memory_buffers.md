@@ -51,11 +51,11 @@ When using 32-bit word operations on `Buf` in Anthracite:
   (e.g. `GLYPH_WORK_BUDGET`, `CAS_RETRY_LIMIT`) and their exhaustion is an explicit
   rejection. Natural loop counts and per-frame batch caps (such as
   `EVENT_DRAIN_BATCH_LIMIT`) terminate normally on `left = 0`.
-- Always guard preconditions before crossing `airlock_*`:
-  - Guard `airlock_nat(x)` with `imax(0, x)` whenever `x` comes from subtraction or
-    unproven dynamic state.
-  - Guard `airlock_below(i, n)` with `0 <= i && i < n` (and `n > 0`).
-  - Guard `airlock_span(lo, hi)` with `lo <= hi`.
+- The aborting airlocks left are `airlock_pos` and `airlock_i32`; guard their
+  preconditions before crossing. `airlock_nat` and the run-time index checks
+  (`airlock_below`, `airlock_word`, `airlock_span`) are gone and the gate rejects
+  their names (ATS016, ATS018): carry the index in the type, or parse an outside
+  value once with an `Option`-returning parser (`nat_ix`, `text_ix`).
 - Recoverable layout/text-shaping rejections (`FontSpanRejected`,
   `NativeAnalysisRejected`) must never call `anth_die_*`; dispose linear inputs
   and degrade safely.

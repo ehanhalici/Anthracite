@@ -1191,15 +1191,6 @@ end
 
 (* The configuration from the shell. Registers in line 0 are written only while no worker
    exists (the pool is not started); the main thread's wrap/search switches any time. *)
-val worker_config_default = @{
-    size_auto = true,
-    size = 0,
-    jitter = false,
-    counters = false,
-    wrap = true,
-    search = false
-}
-
 implement workers_configure(config) = let
     val () =
         if k_pool_state() = 0 then let
