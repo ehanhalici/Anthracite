@@ -73,18 +73,29 @@ datatype SfntErrorKind =
     | SfntCharacterMapError
     | SfntLocationsError
 
+(* What the parse noticed beyond its verdict, as data: the shell prints the log line of each
+   (core_runtime/font_files). *)
+datatype SfntNote =
+      SfntNoteNone
+    | SfntNoteDirectoryHeaderOutsideFile
+    | SfntNoteDirectoryInvalid
+    | SfntNoteTtcTableDataSize
+    | SfntNoteTtcStandaloneOverflow
+
 typedef SfntError = @{
     kind = SfntErrorKind,
-    code = int
+    code = int,
+    note = SfntNote
 }
 
-macdef SfntIo(code) = @{kind = SfntReadError(), code = ,(code)}
-macdef SfntDirectory() = @{kind = SfntDirectoryError(), code = 0}
-macdef SfntContainer() = @{kind = SfntContainerError(), code = 0}
-macdef SfntOutline() = @{kind = SfntOutlineError(), code = 0}
-macdef SfntMetrics() = @{kind = SfntMetricsError(), code = 0}
-macdef SfntCharacterMap() = @{kind = SfntCharacterMapError(), code = 0}
-macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0}
+macdef SfntIo(code) = @{kind = SfntReadError(), code = ,(code), note = SfntNoteNone()}
+macdef SfntDirectory() = @{kind = SfntDirectoryError(), code = 0, note = SfntNoteNone()}
+macdef SfntDirectoryNoted(note) = @{kind = SfntDirectoryError(), code = 0, note = ,(note)}
+macdef SfntContainer() = @{kind = SfntContainerError(), code = 0, note = SfntNoteNone()}
+macdef SfntOutline() = @{kind = SfntOutlineError(), code = 0, note = SfntNoteNone()}
+macdef SfntMetrics() = @{kind = SfntMetricsError(), code = 0, note = SfntNoteNone()}
+macdef SfntCharacterMap() = @{kind = SfntCharacterMapError(), code = 0, note = SfntNoteNone()}
+macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0, note = SfntNoteNone()}
 
 (* The parsed face of an image of n bytes (image = n, the length it was parsed at). Every span lies inside the image; hmtx holds
    the hmetrics long metrics and the glyphs - hmetrics trailing bearings; loca holds
@@ -223,6 +234,10 @@ fun sfnt_parse(b: &Buf): SfntParsed
 fun sfnt_open_buffer(b: Buf): SfntLoaded
 (* The face of a file as the reader delivered it (src/os text_file_read): a reader error is SfntIo. *)
 fun sfnt_open_read(input: TextFileResult): SfntLoaded
+(* The same two, the note of a standalone TTC face that was refused written to note (the face
+   is then opened from the file as it is). *)
+fun sfnt_open_buffer_noted(b: Buf, note: &SfntNote): SfntLoaded
+fun sfnt_open_read_noted(input: TextFileResult, note: &SfntNote): SfntLoaded
 fun sfnt_dispose(face: SfntFace): void
 fun sfnt_info(face: !SfntFace): SfntInfo
 (* The face read under the image of m bytes. A face parsed at another length (never one

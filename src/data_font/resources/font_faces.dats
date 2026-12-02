@@ -33,6 +33,17 @@ in
     font_set_line_gap(f, info.line_gap)
 end
 
+(* The note of a refused face: the directory's own, else the one the TTC unpack left. *)
+fun face_refused(error: SfntError, note: SfntNote): FaceUse =
+    case+ error.note of
+    | SfntNoteNone() => @{used = false, note = note}
+    | SfntNoteDirectoryHeaderOutsideFile() => @{used = false, note = error.note}
+    | SfntNoteDirectoryInvalid() => @{used = false, note = error.note}
+    | SfntNoteTtcTableDataSize() => @{used = false, note = error.note}
+    | SfntNoteTtcStandaloneOverflow() => @{used = false, note = error.note}
+
+fun face_used(note: SfntNote): FaceUse = @{used = true, note = note}
+
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
 
@@ -50,25 +61,28 @@ implement font_face_need(path, primary) =
             )
         ))
 
-fun file_face(file: Option_vt(Answer(nk_file))): SfntLoaded =
+fun file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
     case+ file of
     | ~None_vt() => RejectedSfnt(SfntIo(~1))
     | ~Some_vt(a) => (
             case+ answer_file(a) of
-            | ~FileBytes(b) => sfnt_open_read(TextFile(b))
-            | ~FileMissing() => sfnt_open_read(TextFileError(~1))
-            | ~FileRejected(e) => sfnt_open_read(TextFileError(
-                    case+ e of
-                      IngressTooLarge() => ~2
-                    | IngressIoFailed() => 0
-                    | IngressMissing() => ~1
-                    | IngressBadUtf8() => 0
-                    | IngressOutOfRange() => ~1
-                    | IngressMalformed() => 0
-                ))
+            | ~FileBytes(b) => sfnt_open_read_noted(TextFile(b), note)
+            | ~FileMissing() => sfnt_open_read_noted(TextFileError(~1), note)
+            | ~FileRejected(e) => sfnt_open_read_noted(
+                    TextFileError(
+                        case+ e of
+                          IngressTooLarge() => ~2
+                        | IngressIoFailed() => 0
+                        | IngressMissing() => ~1
+                        | IngressBadUtf8() => 0
+                        | IngressOutOfRange() => ~1
+                        | IngressMalformed() => 0
+                    ),
+                    note
+                )
         )
 
-fun open_face(path: string, file: Option_vt(Answer(nk_file))): SfntLoaded =
+fun open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
     if embedded_font_is_ref(path) then let
         val () = (
             case+ file of
@@ -78,9 +92,9 @@ fun open_face(path: string, file: Option_vt(Answer(nk_file))): SfntLoaded =
     in
         case+ embedded_font_read(path) of
         | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
-        | ~TextFile(image) => sfnt_open_buffer(image)
+        | ~TextFile(image) => sfnt_open_buffer_noted(image, note)
     end else
-        file_face(file)
+        file_face(file, note)
 
 (* A primary face file holds more than FACE_FILE_MIN_BYTES and at most FACE_FILE_MAX_BYTES
    (the read refuses a larger one). *)
@@ -102,9 +116,11 @@ fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool 
                     )
             )
 
-implement font_use_fallback_face(f, path, file) =
-    case+ open_face(path, file) of
-    | ~RejectedSfnt(error) => false
+implement font_use_fallback_face(f, path, file) = let
+    var note = SfntNoteNone()
+in
+    case+ open_face(path, file, note) of
+    | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
             val () = install_fallback(f, b, info)
@@ -113,12 +129,15 @@ implement font_use_fallback_face(f, path, file) =
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            true
+            face_used(note)
         end
+end
 
-implement font_use_symbol_face(f, path, file) =
-    case+ open_face(path, file) of
-    | ~RejectedSfnt(error) => false
+implement font_use_symbol_face(f, path, file) = let
+    var note = SfntNoteNone()
+in
+    case+ open_face(path, file, note) of
+    | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
             val () = install_symbol(f, b, info)
@@ -126,12 +145,15 @@ implement font_use_symbol_face(f, path, file) =
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            true
+            face_used(note)
         end
+end
 
-implement font_use_emoji_face(f, path, file) =
-    case+ open_face(path, file) of
-    | ~RejectedSfnt(error) => false
+implement font_use_emoji_face(f, path, file) = let
+    var note = SfntNoteNone()
+in
+    case+ open_face(path, file, note) of
+    | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
             val () = install_emoji(f, b, info)
@@ -139,8 +161,9 @@ implement font_use_emoji_face(f, path, file) =
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            true
+            face_used(note)
         end
+end
 
 (* The fallback face for a primary face that has none comes from fontconfig, which the
    shell asks (core_runtime/text_engine_startup: workspace_system_fallback). *)
@@ -172,13 +195,16 @@ implement font_use_face(f, path, file) =
             | ~Some_vt(a) => answer_free(a)
         )
     in
-        false
-    end else
-        case+ open_face(path, file) of
-        | ~RejectedSfnt(error) => false
+        @{used = false, note = SfntNoteNone()}
+    end else let
+        var note = SfntNoteNone()
+    in
+        case+ open_face(path, file, note) of
+        | ~RejectedSfnt(error) => face_refused(error, note)
         | ~LoadedSfnt(face) => let
                 val () = font_note_primary_path(f, path)
                 val () = commit_font(f, face)
             in
-                true
+                face_used(note)
             end
+    end

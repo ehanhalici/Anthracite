@@ -118,17 +118,23 @@ in
     cnt := listed
 end
 
+fun face_ref_loads(f: !Font, face_ref: string): bool = let
+    val use = font_use_face(f, face_ref, None_vt())
+in
+    use.used
+end
+
 fun load_embedded_from{n:nat} .<n>. (rem: int(n), f: !Font, index: int): bool =
     if rem = 0 then
         false
-    else if font_use_face(f, embedded_font_ref(index), None_vt()) then
+    else if face_ref_loads(f, embedded_font_ref(index)) then
         true
     else
         load_embedded_from(rem - 1, f, iadd(index, 1))
 
 (* The build-time default face first, then any other embedded face. *)
 fun load_embedded_default(f: !Font): bool =
-    font_use_face(f, embedded_font_default_ref(), None_vt())
+    face_ref_loads(f, embedded_font_default_ref())
         orelse load_embedded_from(embedded_font_count(), f, 0)
 
 (* The embedded faces; the environment's faces come first and fontconfig's system face last,

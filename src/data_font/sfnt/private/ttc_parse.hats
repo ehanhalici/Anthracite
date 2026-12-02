@@ -177,17 +177,22 @@ in
     | ~Some_vt(face) => ttc_plan_at(b, len, face.dir, face.floor)
 end
 
-fun ttc_build_standalone{c:nat}(src: !Buf, plan: TtcPlan, recs: !BufN(c)): Option_vt(Buf) = let
+fun ttc_build_standalone{c:nat}(
+    src: !Buf,
+    plan: TtcPlan,
+    recs: !BufN(c),
+    note: &SfntNote
+): Option_vt(Buf) = let
     val n = plan.count
     val hdr = 12 + 16 * n
     val data_sz = airlock_int(plan.data)
 in
     if data_sz < 0 then let
-        val () = println!("event=sfnt_ttc status=rejected reason=table_data_size")
+        val () = note := SfntNoteTtcTableDataSize()
     in
         None_vt()
     end else if hdr > SIGNED_INT_MAX_VALUE - data_sz then let
-        val () = println!("event=sfnt_ttc status=rejected reason=standalone_size_overflow")
+        val () = note := SfntNoteTtcStandaloneOverflow()
     in
         None_vt()
     end else if 8 * n > bufn_capacity(recs) then
@@ -203,7 +208,7 @@ in
     end
 end
 
-fun ttc_unpack_face0(b: &Buf): Option_vt(Buf) = let
+fun ttc_unpack_face0(b: &Buf, note: &SfntNote): Option_vt(Buf) = let
     val () = buf_index_var(b)
     val plan = ttc_plan(b)
     val () = buf_unindex_var(b)
@@ -211,7 +216,7 @@ in
     case+ plan of
     | ~TtcNone() => None_vt()
     | ~TtcPlanned(p, recs) => let
-            val built = ttc_build_standalone(b, p, recs)
+            val built = ttc_build_standalone(b, p, recs, note)
             val () = bufn_free(recs)
         in
             built

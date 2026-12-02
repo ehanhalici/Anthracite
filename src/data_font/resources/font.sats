@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
+staload "data_font/sfnt/sfnt.sats"
 
 typedef gmet = @{
     ax = int,
@@ -23,10 +24,16 @@ fun font_free(f: Font): void
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
    unreadable is not loaded (false). *)
 fun font_face_need(path: string, primary: bool): Option_vt(Need(nk_file))
-fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
-fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
-fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
-fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): bool
+
+typedef FaceUse = @{
+    used = bool,
+    note = SfntNote
+}
+
+fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
+fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
+fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
+fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
 
 (* Where a default primary face may come from, as the shell read it (ANTHRACITE_FONT,
    ANTHRACITE_PRIMARY_FONT): "" when the variable is not set. *)

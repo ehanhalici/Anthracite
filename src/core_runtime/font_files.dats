@@ -7,6 +7,7 @@ staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/sfnt/sfnt.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/native/text/native_text_assets.sats"
@@ -23,26 +24,47 @@ fun worker_face(w: !WorkerIngress | path: string, primary: bool): Option_vt(Answ
     | ~None_vt() => None_vt()
     | ~Some_vt(n) => Some_vt(ingress_worker_answer(w | n))
 
-implement font_load_file(pf | f, path) = font_use_face(f, path, face(pf | path, true))
+(* The log line of what the face parse noticed (data_font/sfnt returns it as a note). *)
+fun note_face(note: SfntNote): void =
+    case+ note of
+    | SfntNoteNone() => ()
+    | SfntNoteDirectoryHeaderOutsideFile() =>
+        println!("event=sfnt_parse status=rejected reason=directory_header_outside_file")
+    | SfntNoteDirectoryInvalid() =>
+        println!("event=sfnt_parse status=rejected reason=directory_invalid")
+    | SfntNoteTtcTableDataSize() =>
+        println!("event=sfnt_ttc status=rejected reason=table_data_size")
+    | SfntNoteTtcStandaloneOverflow() =>
+        println!("event=sfnt_ttc status=rejected reason=standalone_size_overflow")
+
+fun face_loaded(use: FaceUse): bool = let
+    val () = note_face(use.note)
+in
+    use.used
+end
+
+implement font_load_file(pf | f, path) = face_loaded(font_use_face(f, path, face(pf | path, true)))
 
 implement font_load_fallback_file(pf | f, path) =
-    font_use_fallback_face(f, path, face(pf | path, false))
+    face_loaded(font_use_fallback_face(f, path, face(pf | path, false)))
 
 implement font_load_symbol_file(pf | f, path) =
-    font_use_symbol_face(f, path, face(pf | path, false))
+    face_loaded(font_use_symbol_face(f, path, face(pf | path, false)))
 
-implement font_load_emoji_file(pf | f, path) = font_use_emoji_face(f, path, face(pf | path, false))
+implement font_load_emoji_file(pf | f, path) =
+    face_loaded(font_use_emoji_face(f, path, face(pf | path, false)))
 
-implement font_worker_load_file(w | f, path) = font_use_face(f, path, worker_face(w | path, true))
+implement font_worker_load_file(w | f, path) =
+    face_loaded(font_use_face(f, path, worker_face(w | path, true)))
 
 implement font_worker_load_fallback_file(w | f, path) =
-    font_use_fallback_face(f, path, worker_face(w | path, false))
+    face_loaded(font_use_fallback_face(f, path, worker_face(w | path, false)))
 
 implement font_worker_load_symbol_file(w | f, path) =
-    font_use_symbol_face(f, path, worker_face(w | path, false))
+    face_loaded(font_use_symbol_face(f, path, worker_face(w | path, false)))
 
 implement font_worker_load_emoji_file(w | f, path) =
-    font_use_emoji_face(f, path, worker_face(w | path, false))
+    face_loaded(font_use_emoji_face(f, path, worker_face(w | path, false)))
 
 implement font_load_default(pf | f, sources) =
     if igt(c_strlen(sources.font), 0) andalso font_load_file(pf | f, sources.font) then

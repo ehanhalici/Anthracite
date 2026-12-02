@@ -973,28 +973,20 @@ fun parse_face_at{n,m,d:nat | m <= n}(b: !BufN(n), len: int(m), d: int(d), floor
     in
         if not(sfnt_container_valid(ver)) then
             InvalidSfnt(SfntContainer())
-        else if d + 12 > len then let
-            val () =
-                println!("event=sfnt_parse status=rejected reason=directory_header_outside_file")
-        in
-            InvalidSfnt(SfntDirectory())
-        end else let
+        else if d + 12 > len then
+            InvalidSfnt(SfntDirectoryNoted(SfntNoteDirectoryHeaderOutsideFile()))
+        else let
             val t = sfnt_u16(b, d + 4)
         in
-            if d + 12 + 16 * t > len then let
-                val () = println!("event=sfnt_parse status=rejected reason=directory_invalid")
-            in
-                InvalidSfnt(SfntDirectory())
-            end else let
+            if d + 12 + 16 * t > len then
+                InvalidSfnt(SfntDirectoryNoted(SfntNoteDirectoryInvalid()))
+            else let
                 var dir = dir_empty{m}()
             in
                 if directory_scan(b, len, d, t, floor, dir) then
                     parse_static(b, len, dir, t, outline_kind_of(ver))
-                else let
-                    val () = println!("event=sfnt_parse status=rejected reason=directory_invalid")
-                in
-                    InvalidSfnt(SfntDirectory())
-                end
+                else
+                    InvalidSfnt(SfntDirectoryNoted(SfntNoteDirectoryInvalid()))
             end
         end
     end
@@ -1034,10 +1026,10 @@ in
         end
 end
 
-implement sfnt_open_buffer(b0) = let
+implement sfnt_open_buffer_noted(b0, note) = let
     var b = b0
 in
-    case+ ttc_unpack_face0(b) of
+    case+ ttc_unpack_face0(b, note) of
     | ~Some_vt(standalone) => let
             val () = buf_free(b)
         in
@@ -1046,10 +1038,22 @@ in
     | ~None_vt() => open_parsed(b)
 end
 
-implement sfnt_open_read(input) =
+implement sfnt_open_read_noted(input, note) =
     case+ input of
     | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
-    | ~TextFile(b) => sfnt_open_buffer(b)
+    | ~TextFile(b) => sfnt_open_buffer_noted(b, note)
+
+implement sfnt_open_buffer(b0) = let
+    var note = SfntNoteNone()
+in
+    sfnt_open_buffer_noted(b0, note)
+end
+
+implement sfnt_open_read(input) = let
+    var note = SfntNoteNone()
+in
+    sfnt_open_read_noted(input, note)
+end
 
 implement sfnt_dispose(face) = let
     val+ ~SfntFace(b, info) = face

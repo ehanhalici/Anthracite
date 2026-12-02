@@ -220,8 +220,11 @@ end
 fun optional_face_loads(f: !Font, face_ref: string): bool =
     if ilt(embedded_font_find(face_ref), 0) then
         true
-    else
-        font_use_face(f, face_ref, None_vt())
+    else let
+        val use = font_use_face(f, face_ref, None_vt())
+    in
+        use.used
+    end
 
 implement font_selftest(r) = let
     val f = font_open()
