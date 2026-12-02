@@ -241,27 +241,28 @@ fun sfnt_open_read_noted(input: TextFileResult, note: &SfntNote): SfntLoaded
 fun sfnt_dispose(face: SfntFace): void
 fun sfnt_info(face: !SfntFace): SfntInfo
 (* The face read under the image of m bytes. A face parsed at another length (never one
-   parsed from these bytes) is rejected with a log line and read as the empty face of the
-   image (no glyphs, no tables): lookups then find nothing, never a stray byte. *)
+   parsed from these bytes) is rejected: the answer is the empty face of the image (no glyphs,
+   no tables), so lookups find nothing, never a stray byte. Nothing is printed. *)
 fun sfnt_info_bind{m:nat}(info: SfntInfo, m: int(m)): SfntInfoOf(m)
 fun sfnt_info_empty{m:nat}(m: int(m)): SfntInfoOf(m)
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar.
-   The face is one of the first m bytes (its length) of an owner of capacity n. *)
+   The face is one of the first m bytes (its length) of an owner of capacity n. A glyph word the
+   bytes place outside the subtable (bytes other than the parsed ones) is glyph 0, as data. *)
 fun sfnt_map_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
 (* The direct map of a face: the glyph of each scalar of U+0000..U+024F then U+0600..U+06FF (848 entries of 4 bytes),
    filled once from the face's cmap when it is installed. sfnt_map_direct answers exactly sfnt_map_n: the entry for a
    scalar of those ranges, sfnt_map_n for every other. *)
 fun sfnt_direct_fill_buf(d: !BufN(3392), b: !Buf, info: SfntInfo): void
-fun sfnt_map_direct{n,m:nat | m <= n}(
+fun sfnt_map_direct{n,m,c:nat | m <= n}(
     d: !BufN(3392),
     b: !BufN(n),
     info: SfntInfoOf(m),
-    cp: int
+    cp: int(c)
 ): [g:nat] int(g)
 fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
 (* The glyf bytes of glyph gid of a TrueType face, read from loca under the proven
    entry count; an id outside the face (or a CFF face) has the empty span at glyf. A loca pair
-   that is reversed or leaves the image is rejected with a log line and read as the empty span:
+   that is reversed or leaves the image is rejected and read as the empty span (nothing printed):
    the span is proven inside the image, so every read of the glyph is a proven index. *)
 fun sfnt_glyph_span_n{n,m,g:nat | m <= n}(
     b: !BufN(n),
@@ -280,7 +281,7 @@ typedef SfntWindow = [n,o,l:nat | o + l <= n] @{
 (* The lookups of a face over the image variable that holds it: the image is indexed for
    the lookup and the face bound to it by one comparison (sfnt_info_bind). *)
 fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
-fun sfnt_metrics_in(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics
+fun sfnt_metrics_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): GlyphMetrics
 fun sfnt_glyph_window_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): SfntWindow
 (* The same lookups over a borrowed image: indexed for the lookup, the face bound to it by one
    comparison (a face of other bytes finds nothing), then the proven readers. *)

@@ -11,7 +11,7 @@ typedef TtcFace0(m:int) = [d:nat | d + 12 <= m] @{
 fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)) =
     if len < 16 then
         None_vt()
-    else if ine(sfnt_u32(b, 0), table_tag("ttcf")) then
+    else if ine(sfnt_u32(b, 0), table_tag('t', 't', 'c', 'f')) then
         None_vt()
     else let
         val maj = sfnt_u16(b, 4)

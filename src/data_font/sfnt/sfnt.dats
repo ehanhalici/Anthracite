@@ -4,12 +4,10 @@
 #include "common.hats"
 
 staload "mem.sats"
-staload "os/cstr.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/arith.sats"
-#include "foundation/checked_ix.hats"
 #include "mem_array.hats"
 
 (* ---- proven readers of the indexed image ---- *)
@@ -78,35 +76,41 @@ end
 implement sfnt_contains(span, p, n) =
     ige(p, 0) andalso ige(n, 0) andalso ile(p, span.length) andalso ile(n, isub(span.length, p))
 
-(* Encode the four ASCII bytes in network order without an opaque decimal tag. *)
-fun table_tag(text: string): int =
-    iadd(
-        imul(
-            iadd(
-                imul(iadd(imul(c_str_byte(text, 0), BYTE_RADIX), c_str_byte(text, 1)), BYTE_RADIX),
-                c_str_byte(text, 2)
+(* Encode the four ASCII bytes in network order without an opaque decimal tag. The characters are
+   literals, so the word is a typed constant: the first byte below 128 keeps it a natural. *)
+fun table_tag{a,b,c,d:nat | a < 128; b < 256; c < 256; d < 256}(
+    a: char(a),
+    b: char(b),
+    c: char(c),
+    d: char(d)
+): [t:nat] int(t) =
+    arith_add(
+        arith_mul(
+            arith_add(
+                arith_mul(arith_add(arith_mul(char2int1(a), BYTE_RADIX), char2int1(b)), BYTE_RADIX),
+                char2int1(c)
             ),
             BYTE_RADIX
         ),
-        c_str_byte(text, 3)
+        char2int1(d)
     )
 
-fun table_code_raw(t: SfntTable): int =
+fun table_code_raw(t: SfntTable): [c:nat] int(c) =
     case+ t of
-    | TableHead() => table_tag("head")
-    | TableHhea() => table_tag("hhea")
-    | TableMaxp() => table_tag("maxp")
-    | TableCmap() => table_tag("cmap")
-    | TableLoca() => table_tag("loca")
-    | TableGlyf() => table_tag("glyf")
-    | TableHmtx() => table_tag("hmtx")
-    | TableKern() => table_tag("kern")
-    | TableGsub() => table_tag("GSUB")
-    | TableGpos() => table_tag("GPOS")
-    | TableGdef() => table_tag("GDEF")
-    | TableCff() => table_tag("CFF ")
+    | TableHead() => table_tag('h', 'e', 'a', 'd')
+    | TableHhea() => table_tag('h', 'h', 'e', 'a')
+    | TableMaxp() => table_tag('m', 'a', 'x', 'p')
+    | TableCmap() => table_tag('c', 'm', 'a', 'p')
+    | TableLoca() => table_tag('l', 'o', 'c', 'a')
+    | TableGlyf() => table_tag('g', 'l', 'y', 'f')
+    | TableHmtx() => table_tag('h', 'm', 't', 'x')
+    | TableKern() => table_tag('k', 'e', 'r', 'n')
+    | TableGsub() => table_tag('G', 'S', 'U', 'B')
+    | TableGpos() => table_tag('G', 'P', 'O', 'S')
+    | TableGdef() => table_tag('G', 'D', 'E', 'F')
+    | TableCff() => table_tag('C', 'F', 'F', ' ')
 
-implement sfnt_table_code(t) = checked_nat("sfnt_table_code", table_code_raw(t))
+implement sfnt_table_code(t) = table_code_raw(t)
 
 (* ---- the directory, proven once ---- *)
 
@@ -147,29 +151,29 @@ fun dir_empty{m:nat}(): SfntDirOf(m) =
 (* A record whose tag names a table the reader uses keeps its span; any other tag is
    validated like every record but not kept. *)
 fun dir_capture{m:nat}(dir: &SfntDirOf(m) >> _, tag: int, slot: SfntSlotOf(m)): void =
-    if ieq(tag, table_tag("head")) then
+    if ieq(tag, table_tag('h', 'e', 'a', 'd')) then
         dir.head := slot
-    else if ieq(tag, table_tag("hhea")) then
+    else if ieq(tag, table_tag('h', 'h', 'e', 'a')) then
         dir.hhea := slot
-    else if ieq(tag, table_tag("maxp")) then
+    else if ieq(tag, table_tag('m', 'a', 'x', 'p')) then
         dir.maxp := slot
-    else if ieq(tag, table_tag("cmap")) then
+    else if ieq(tag, table_tag('c', 'm', 'a', 'p')) then
         dir.cmap := slot
-    else if ieq(tag, table_tag("loca")) then
+    else if ieq(tag, table_tag('l', 'o', 'c', 'a')) then
         dir.loca := slot
-    else if ieq(tag, table_tag("glyf")) then
+    else if ieq(tag, table_tag('g', 'l', 'y', 'f')) then
         dir.glyf := slot
-    else if ieq(tag, table_tag("hmtx")) then
+    else if ieq(tag, table_tag('h', 'm', 't', 'x')) then
         dir.hmtx := slot
-    else if ieq(tag, table_tag("kern")) then
+    else if ieq(tag, table_tag('k', 'e', 'r', 'n')) then
         dir.kern := slot
-    else if ieq(tag, table_tag("GSUB")) then
+    else if ieq(tag, table_tag('G', 'S', 'U', 'B')) then
         dir.gsub := slot
-    else if ieq(tag, table_tag("GPOS")) then
+    else if ieq(tag, table_tag('G', 'P', 'O', 'S')) then
         dir.gpos := slot
-    else if ieq(tag, table_tag("GDEF")) then
+    else if ieq(tag, table_tag('G', 'D', 'E', 'F')) then
         dir.gdef := slot
-    else if ieq(tag, table_tag("CFF ")) then
+    else if ieq(tag, table_tag('C', 'F', 'F', ' ')) then
         dir.cff := slot
     else
         ()
@@ -495,10 +499,12 @@ fun directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * 
     end
 
 fun sfnt_container_valid(ver: int): bool =
-    ieq(ver, WORD16_MODULUS) orelse ieq(ver, 1953658213) orelse ieq(ver, table_tag("OTTO"))
+    ieq(ver, WORD16_MODULUS)
+        orelse ieq(ver, 1953658213)
+        orelse ieq(ver, table_tag('O', 'T', 'T', 'O'))
 
 fun outline_kind_of(ver: int): SfntOutlineKind =
-    if ieq(ver, table_tag("OTTO")) then
+    if ieq(ver, table_tag('O', 'T', 'T', 'O')) then
         OutlineCff()
     else
         OutlineTrueType()
@@ -1080,7 +1086,7 @@ fun parse_indexed{n:nat}(b: !BufN(n)): SfntParsed = let
 in
     if len < 12 then
         InvalidSfnt(SfntDirectory())
-    else if ieq(sfnt_u32(b, 0), table_tag("ttcf")) then
+    else if ieq(sfnt_u32(b, 0), table_tag('t', 't', 'c', 'f')) then
         parse_ttc(b, len)
     else if not(sfnt_container_valid(sfnt_u32(b, 0))) then
         InvalidSfnt(SfntContainer())
@@ -1247,20 +1253,20 @@ implement sfnt_info_slot{m}(info, table) =
 
 (* ---- binding a face to the bytes it is read under ---- *)
 
+(* A face parsed at another length is rejected: its answer is the empty face of the image, the
+   data every lookup reads as "nothing" (glyph 0, zero metrics, the empty span). *)
 fun info_bound{n,m:nat}(info: SfntInfoOf(n), m: int(m)): SfntInfoOf(m) =
     if info.image = m then
         info
-    else let
-        val () = println!(
-            "event=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face"
-        )
-    in
+    else
         sfnt_info_empty(m)
-    end
 
 implement sfnt_info_bind{m}(info, m) = info_bound(info, m)
 
 (* ---- proven lookups ---- *)
+
+(* Glyph 0 is the face's missing glyph (.notdef): the answer for a code it does not map. *)
+macdef NOTDEF_GLYPH = 0
 
 fun midpoint{lo,hi:nat | lo < hi}(lo: int(lo), hi: int(hi)): [m:nat | lo <= m; m < hi] int(m) =
     lo + half(hi - lo)
@@ -1275,7 +1281,8 @@ fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
         a + b
 
 (* The glyph of code c in segment i; the glyph word of a range segment is read after one
-   check against the subtable (the parse proved every such word inside it). *)
+   check against the subtable (the parse proved every such word inside it; the per-segment fact
+   is about the bytes, not a fact of the type, so the check stays and a miss maps to no glyph). *)
 fun cmap4_gid_n{n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8 * s <= l; i < s; st <= c}(
     b: !BufN(n),
     o: int(o),
@@ -1297,11 +1304,9 @@ in
     ) else let
         val rel = at + range + 2 * (c - start)
     in
-        if rel + 2 > l then let
-            val () = println!("event=sfnt_map status=rejected reason=glyph_word_outside_cmap")
-        in
-            0
-        end else let
+        if rel + 2 > l then
+            NOTDEF_GLYPH (* a word outside the subtable is no glyph *)
+        else let
             val word = sfnt_u16(b, o + rel)
         in
             if word = 0 then 0 else word16_sum(word, delta)
@@ -1365,16 +1370,10 @@ fun cmap12_search_n{n,o,l,g,lo,hi,k,c:nat | o + l <= n; 16 + 12 * g <= l; lo <= 
         in
             if gid >= 0 then
                 gid
-            else let
-                val () = println!("event=sfnt_map status=rejected reason=negative_glyph_id")
-            in
-                0
-            end
+            else
+                NOTDEF_GLYPH (* a start id beyond the signed domain *)
         end
     end
-
-(* Glyph 0 is the face's missing glyph (.notdef): the answer for a code it does not map. *)
-macdef NOTDEF_GLYPH = 0
 
 fun is_scalar{c:int}(c: int(c)): bool(c >= 0
     && c <= UNICODE_MAX_SCALAR
@@ -1388,8 +1387,12 @@ fun is_scalar{c:int}(c: int(c)): bool(c >= 0
     else
         c >= UNICODE_SURROGATE_LIMIT
 
-implement sfnt_map_n(b, info, cp) = let
-    val c = airlock_int(cp)
+(* The glyph of code c: 0 when c is no scalar or the cmap maps none. *)
+fun map_scalar{n,m:nat | m <= n}{c:int}(
+    b: !BufN(n),
+    info: SfntInfoOf(m),
+    c: int(c)
+): [g:nat] int(g) = let
     val map = info.cmap
 in
     if not(is_scalar(c)) then
@@ -1419,8 +1422,12 @@ in
                 )
 end
 
+(* The face for a code point that is still a plain int: its one index lift. *)
+implement sfnt_map_n(b, info, cp) = map_scalar(b, info, airlock_int(cp))
+
 (* Entry i of the direct map is the scalar i below 592 (U+0000..U+024F), else 1536 + i - 592 (U+0600..U+06FF). *)
-fun direct_scalar(i: int): int = if i < 592 then i else 944 + i
+fun direct_scalar{i:nat | i < 848}(i: int(i)): [c:nat] int(c) =
+    if i < 592 then i else arith_add(944, i)
 
 fun direct_fill{n,m:nat | m <= n}{k,i:nat | i + k == 848} .<k>. (
     k: int(k),
@@ -1432,7 +1439,7 @@ fun direct_fill{n,m:nat | m <= n}{k,i:nat | i + k == 848} .<k>. (
     if k = 0 then
         ()
     else let
-        val () = bufn_set32(d, i, sfnt_map_n(b, info, direct_scalar(i)))
+        val () = bufn_set32(d, i, map_scalar(b, info, direct_scalar(i)))
     in
         direct_fill(k - 1, i + 1, d, b, info)
     end
@@ -1446,32 +1453,29 @@ in
     ()
 end
 
-fun direct_entry{n,m:nat | m <= n}{i:nat | i < 848}(
+(* Entry i as stored (a 32-bit word): a natural is the glyph, a negative word sends the lookup
+   to the cmap. *)
+fun direct_entry{n,m:nat | m <= n}{i:nat | i < 848}{c:int}(
     d: !BufN(3392),
     b: !BufN(n),
     info: SfntInfoOf(m),
     i: int(i),
-    cp: int
+    cp: int(c)
 ): [g:nat] int(g) = let
-    val v = airlock_int(bufn_get32(d, i))
+    val v = bufn_get32(d, i)
 in
-    if v >= 0 then v else sfnt_map_n(b, info, cp)
+    if v >= 0 then v else map_scalar(b, info, cp)
 end
 
-implement sfnt_map_direct(d, b, info, cp) = let
-    val c = airlock_int(cp)
-in
-    if c < 0 then
-        sfnt_map_n(b, info, cp)
-    else if c < 592 then
-        direct_entry(d, b, info, c, cp)
-    else if c < 1536 then
-        sfnt_map_n(b, info, cp)
-    else if c < 1792 then
-        direct_entry(d, b, info, c - 944, cp)
+implement sfnt_map_direct(d, b, info, cp) =
+    if cp < 592 then
+        direct_entry(d, b, info, cp, cp)
+    else if cp < 1536 then
+        map_scalar(b, info, cp)
+    else if cp < 1792 then
+        direct_entry(d, b, info, arith_sub(cp, 944), cp)
     else
-        sfnt_map_n(b, info, cp)
-end
+        map_scalar(b, info, cp)
 
 (* Glyph k below g: its advance is long metric min(k, m-1), its bearing the long metric's
    or the trailing bearing k - m; hmtx holds both by the type of the face. *)
@@ -1487,31 +1491,30 @@ fun metrics_at{n,ho,g,m,k:nat | m <= g; m > 0; ho + 4 * m + 2 * (g - m) <= n; k 
     else
         @{advance = sfnt_u16(b, ho + 4 * (m - 1)), bearing = sfnt_s16(b, ho + 4 * m + 2 * (k - m))}
 
+(* The metrics of glyph id k: an id outside the face has none (zero). *)
+fun metrics_of{n,m,k:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), k: int(k)): GlyphMetrics =
+    if k >= info.glyphs then
+        @{advance = 0, bearing = 0}
+    else
+        metrics_at(b, info.hmtx.offset, info.glyphs, info.hmetrics, k)
+
+(* The face for a glyph id that is still a plain int: its one index lift. *)
 implement sfnt_metrics_n(b, info, gid) = let
     val k = airlock_int(gid)
-    val hm = info.hmtx
 in
     if k < 0 then
         @{advance = 0, bearing = 0}
-    else if k >= info.glyphs then
-        @{advance = 0, bearing = 0}
     else
-        metrics_at(b, hm.offset, info.glyphs, info.hmetrics, k)
+        metrics_of(b, info, k)
 end
 
-fun glyph_span_rejected{m,go:nat | go <= m}(
-    m: int(m),
-    glyf: int(go),
-    reason: string
-): SfntSpanOf(m) = let
-    val () =
-        println!("event=sfnt_glyph_span status=rejected reason=", reason, " fallback=empty_glyph")
-in
+(* A rejected loca pair reads as the empty glyph at the glyf start. *)
+fun glyph_span_empty{m,go:nat | go <= m}(glyf: int(go)): SfntSpanOf(m) =
     @{offset = glyf, length = 0}
-end
 
 (* The loca pair is compared once: the glyph lies after the glyf start and inside the image,
-   else it is rejected (logged) and empty. *)
+   else it is rejected and empty. The parse proved the pairs ordered and inside glyf, but that is
+   a fact of the bytes at each entry, not of the type: the three comparisons stay. *)
 fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1}(
     m: int(m),
     glyf: int(go),
@@ -1519,11 +1522,11 @@ fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1}(
     finish: int(f)
 ): SfntSpanOf(m) =
     if start < 0 then
-        glyph_span_rejected(m, glyf, "loca_entry_unreadable")
+        glyph_span_empty{m,go}(glyf) (* a loca entry beyond the signed domain *)
     else if finish < start then
-        glyph_span_rejected(m, glyf, "loca_reversed")
+        glyph_span_empty{m,go}(glyf) (* a reversed pair *)
     else if finish > m - glyf then
-        glyph_span_rejected(m, glyf, "glyph_outside_image")
+        glyph_span_empty{m,go}(glyf) (* a glyph outside the image *)
     else
         @{offset = glyf + start, length = finish - start}
 
@@ -1586,6 +1589,16 @@ end
 implement sfnt_metrics_in(b, info, gid) = let
     val () = buf_index_var(b)
     val bound = sfnt_info_bind(info, bufn_len(b))
+    val m = metrics_of(b, bound, gid)
+    val () = buf_unindex_var(b)
+in
+    m
+end
+
+(* The same for a glyph id that is still a plain int (sfnt_glyph_metrics). *)
+fun metrics_var(b: &Buf, info: SfntInfo, gid: int): GlyphMetrics = let
+    val () = buf_index_var(b)
+    val bound = sfnt_info_bind(info, bufn_len(b))
     val m = sfnt_metrics_n(b, bound, gid)
     val () = buf_unindex_var(b)
 in
@@ -1633,7 +1646,7 @@ implement sfnt_glyph(face, cp) =
 implement sfnt_glyph_metrics(face, gid) =
     case+ face of
     | @SfntFace(b, info) => let
-            val m = sfnt_metrics_in(b, info, gid)
+            val m = metrics_var(b, info, gid)
         in
             fold@(face);
             m
