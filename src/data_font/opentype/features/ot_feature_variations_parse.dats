@@ -16,7 +16,7 @@ staload "data_font/opentype/features/ot_feature_variations.sats"
 (* The header proven inside the image: the u32 record count is bounded by the span in the
    division form (no overflow), so every record read is a proven index; ~1 is a count that
    does not fit (the caller rejects the table with OtBounds). *)
-fun parse_n{n,o,l:nat | o + l <= n; n <= SZ_MAX; n <= SZ_MAX}(
+fun parse_n{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l)
 ): [c:int | c >= ~1; c < 0 || 8 + 8 * c <= l] int(c) =
@@ -77,7 +77,7 @@ fun validate_lookups{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 4 + 2 * c <= l; i 
             validate_lookups(b, span, count, lookups, i + 1)
     end
 
-fun validate_alt_feature{n,o,l:nat | o + l <= n; n <= SZ_MAX; n <= SZ_MAX}(
+fun validate_alt_feature{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     lookups: int
@@ -93,12 +93,8 @@ fun validate_alt_feature{n,o,l:nat | o + l <= n; n <= SZ_MAX; n <= SZ_MAX}(
             validate_lookups(b, s, count, lookups, 0)
     end
 
-(* Why a record of the table is rejected: the data the chain of validators below passes up; the
-   whole table is then reported with it (None_vt: valid). *)
-viewtypedef OtFault = Option_vt(OtErrorReason)
-
-(* Why a record of the table is rejected: the reason the chain of validators below passes up
-   (None_vt: valid). Every fault of a record is reported as OtBounds of the table. *)
+(* Why a record of the table is rejected: the reason the chain of validators below passes up; the
+   whole table is then reported with it as OtBounds (None_vt: valid). *)
 viewtypedef OtFault = Option_vt(OtErrorReason)
 
 fun validate_subst_records
