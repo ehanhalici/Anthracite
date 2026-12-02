@@ -822,3 +822,25 @@ Release bayraklarına `-falign-functions=64` eklendi (`CMakeLists.txt`).
   örneklemle ölçülemedi. Ölçüm tek makinede (V-Cache çekirdekleri, Xephyr + glamor) yapıldı.
 - **A/B kuralı:** %1–2'lik bir evre farkı görüldüğünde önce sıcak fonksiyonların makine kodu
   karşılaştırılır; yalnız adresler değişmişse fark yerleşimdir, kod değil.
+
+## Yerleşim gürültüsü hizalamayla bitmedi — 2026-12-02
+
+A2 (`data_text`) dönüşümünden sonraki A/B ölçümü (`343fa237` → `978f2b65`) iki evrede küçük,
+üç turda da aynı yönde bir yavaşlama gösterdi: yazarken `visual_prepare` +%2,6…+%3,8, imleç
+hareketinde `visual_prepare` +%4,2…+%5,2. İkiye bölme `181be918`'in Arapça işaret dosyalarını
+gösterdi; ama o kod ölçülen karelerde soğuk (bir koşuda 15 çağrı, `native_text_analyze` 825).
+
+- **Kanıt (40 koşu × 3 tur, sabit çekirdekler, yük < 3):** aynı ikilinin iki kopyası arasında
+  (A/A) P en çok 0,64, fark ±%0,4. Taban ikilinin komutlarına dokunmadan önüne 64 bayt dolgu
+  bağlamak aynı yavaşlamayı üretti (+%3,2 ve +%3,5); değişen kodu 256 bayt dolguyla tabanın
+  adreslerine geri koymak farkı sildi (−%0,2 ve −%0,1). Master'a 64/128/192/256 bayt dolgu:
+  +%2,8…+%4,8 ve +%3,5…+%6,5. Taban, şanslı yerleşime denk gelen aykırı değer.
+- **Sonuç:** `-falign-functions=64` (bir önceki bölüm) yerleşim gürültüsünü bitirmiyor; bu iki
+  evrede tek ikili A/B'si ±%3–5 yerleşim riski taşıyor. Önceki bölümdeki "dolgu etkisi +%0,2"
+  ölçümü yalnız `doc_layout` ilk karesi içindi.
+- **A/B kuralı (güncel):** %5'in altındaki bir evre farkında önce A/A tabanı ölçülür, sonra
+  taban ikiliye 64/128/192/256 bayt dolgu varyantları kontrol olarak eklenir; fark dolgu
+  varyantlarının aralığındaysa koddan değildir. Koddan gelen fark, değişen sıcak fonksiyonun
+  makine kodunda gösterilir.
+- **Denenmedi:** bağlayıcı sıralama dosyası, PGO/BOLT, döngü hizalaması. Mekanizma (i-cache,
+  iTLB, dal tahmini, sayfa sınırı) ölçülmedi; makinede `perf` yok.
