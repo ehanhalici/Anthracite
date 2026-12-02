@@ -15,16 +15,19 @@ in
     glyph_storage_set_core(s, node, glyph_unicode_core(core, kind, ignored))
 end
 
-fun walk{n,m,i:nat | i + m <= n} .<m>. (
+(* The node of the step with left slots still to visit is n - left: a subtraction of naturals, so no
+   index is ever incremented. *)
+fun walk{n,m:nat | m <= n} .<m>. (
     left: int(m),
+    count: int(n),
     category: !PropertyMap(6),
     ignorables: !PropertyMap(8),
-    s: !GlyphStorage(n),
-    node: int(i)
+    s: !GlyphStorage(n)
 ): void =
     if left = 0 then
         ()
     else let
+        val node = count - left
         val links = glyph_storage_links(s, node)
         val () =
             case+ links.life of
@@ -32,8 +35,11 @@ fun walk{n,m,i:nat | i + m <= n} .<m>. (
             | GlyphVacant() => ()
             | GlyphRemoved() => ()
     in
-        walk(left - 1, category, ignorables, s, node + 1)
+        walk(left - 1, count, category, ignorables, s)
     end
 
-implement glyph_unicode_walk(category, ignorables, s, meta) =
-    walk(glyph_storage_count(s), category, ignorables, s, 0)
+implement glyph_unicode_walk(category, ignorables, s, meta) = let
+    val count = glyph_storage_count(s)
+in
+    walk(count, count, category, ignorables, s)
+end

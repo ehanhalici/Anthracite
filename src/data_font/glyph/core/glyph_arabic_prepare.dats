@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"

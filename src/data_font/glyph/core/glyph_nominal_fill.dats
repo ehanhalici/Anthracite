@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
@@ -13,10 +14,12 @@ staload "data_text/grapheme/grapheme.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
 
-fun following{n,k,i:nat | i + k <= n; 1 <= k}(left: int(k), index: int(i)): GlyphLink(n) =
-    if left = 1 then ~1 else index + 1
+fun following{n,c,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX; 1 <= k}(
+    left: int(k),
+    index: int(i)
+): GlyphLink(n) = if left = 1 then ~1 else index + 1
 
-fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c} .<k>. (
+fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX} .<k>. (
     left: int(k),
     dir: !BufN(3392),
     b: !BufN(nb),
@@ -45,7 +48,7 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c} .<k>. 
             mask = mask
         }
         var sc: GlyphCore = glyph_run_seed_core(seed)
-        val () = glyph_run_initial(s, index, sc, index - 1, following{n,k,i}(left, index))
+        val () = glyph_run_initial(s, index, sc, index - 1, following{n,c,k,i}(left, index))
     in
         fill(left - 1, dir, b, info, db, text, s, mask, step.state, current, index + 1)
     end

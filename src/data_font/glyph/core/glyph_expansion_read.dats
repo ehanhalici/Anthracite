@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -24,15 +25,23 @@ fun association(core: &GlyphCore): bool =
     | LigatureMark() => false
     | LigatureForward() => false
 
-fun check(meta: &GlyphRunMeta, core: &GlyphCore, v: GsubSequenceView, added: int): GlyphPassStatus =
-    if not(v.matched) then
+fun check(
+    meta: &GlyphRunMeta,
+    core: &GlyphCore,
+    v: GsubSequenceView,
+    added: int
+): GlyphPassStatus = let
+    val view = v
+in
+    if not(view.matched) then
         GlyphPassApplied()
-    else if igt(v.count, 1) andalso not(association(core)) then
+    else if igt(view.count, 1) andalso not(association(core)) then
         GlyphPassReference()
-    else if not(glyph_storage_capacity(iadd(meta.used, iadd(added, isub(v.count, 1))))) then
+    else if not(glyph_storage_capacity(iadd(meta.used, iadd(added, view.count - 1)))) then
         GlyphPassCapacity()
     else
         GlyphPassApplied()
+end
 
 fun chosen{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -67,9 +76,9 @@ fun read{nb:nat}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (
     plan: GlyphExpansionPlan(c, i),
     node: GlyphLink(n)
 ): GlyphExpansionRead = let
-    val+ GlyphExpansionPlan(rows, count, filled, added, matches) = plan
+    val+ GlyphExpansionPlan(rows, count, rest, added, unmatched) = plan
 in
-    if filled = count then (
+    if rest = 0 then (
         if node < 0 then
             ExpansionAccepted(plan)
         else

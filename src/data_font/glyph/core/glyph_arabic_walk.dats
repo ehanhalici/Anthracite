@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
@@ -35,30 +36,36 @@ in
     @(previous{n}(step.advance, prior, node), step.state)
 end
 
-fun walk{n,m,i:nat | i + m <= n} .<m>. (
+(* The node of the step with left slots still to visit is n - left: a subtraction of naturals, so no
+   index is ever incremented. *)
+fun walk{n,m:nat | m <= n} .<m>. (
     left: int(m),
+    count: int(n),
     map: !PropertyMap(3),
     plan: !ArabicMaskPlan,
     s: !GlyphStorage(n),
     context: ArabicContext,
-    node: int(i),
     prior: GlyphLink(n),
     state: ArabicJoinState
 ): void =
     if left = 0 then
         glyph_arabic_promote(s, prior, arabic_join_end(state, context.after), plan)
     else let
+        val node = count - left
         val links = glyph_storage_links(s, node)
     in
         case+ links.life of
         | GlyphLive() => let
                 val next = joined(map, plan, s, node, prior, state)
             in
-                walk(left - 1, map, plan, s, context, node + 1, next.0, next.1)
+                walk(left - 1, count, map, plan, s, context, next.0, next.1)
             end
-        | GlyphVacant() => walk(left - 1, map, plan, s, context, node + 1, prior, state)
-        | GlyphRemoved() => walk(left - 1, map, plan, s, context, node + 1, prior, state)
+        | GlyphVacant() => walk(left - 1, count, map, plan, s, context, prior, state)
+        | GlyphRemoved() => walk(left - 1, count, map, plan, s, context, prior, state)
     end
 
-implement glyph_arabic_walk(map, plan, context, s, meta) =
-    walk(glyph_storage_count(s), map, plan, s, context, 0, ~1, arabic_join_start(context.before))
+implement glyph_arabic_walk(map, plan, context, s, meta) = let
+    val count = glyph_storage_count(s)
+in
+    walk(count, count, map, plan, s, context, ~1, arabic_join_start(context.before))
+end

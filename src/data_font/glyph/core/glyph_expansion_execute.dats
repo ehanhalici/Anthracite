@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -26,7 +27,7 @@ fun execute{nb:nat}{n:nat}(
     plan: GlyphExpansionPlan(n, n),
     run: GlyphRun(1)
 ): GlyphPassResult(1) = let
-    val+ GlyphExpansionPlan(rows, count, filled, added, matches) = plan
+    val+ GlyphExpansionPlan(rows, count, rest, added, unmatched) = plan
     val+ @GlyphRun(phase, meta, s) = run
     val outcome = glyph_expansion_commit(b, plan, s, meta)
     val () = glyph_expansion_dispose(plan)
@@ -36,7 +37,7 @@ in
             val () = meta := next
             prval () = fold@(run)
         in
-            GlyphPassResult(run, GlyphPassApplied(), count, matches)
+            GlyphPassResult(run, GlyphPassApplied(), count, count - unmatched)
         end
     | ~MetaRejected() => let
             prval () = fold@(run)
@@ -46,7 +47,7 @@ in
 end
 
 implement glyph_expansion_execute(b, plan, run) = let
-    val+ GlyphExpansionPlan(rows, count, filled, added, matches) = plan
+    val+ GlyphExpansionPlan(rows, count, rest, added, unmatched) = plan
     val meta = glyph_run_meta(run)
     val+ ~GlyphRunEdited(reserved, status) = glyph_run_reserve(run, iadd(meta.used, added))
 in

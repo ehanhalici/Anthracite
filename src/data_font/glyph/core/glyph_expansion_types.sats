@@ -7,13 +7,17 @@ typedef GlyphExpansion = @{
     view = GsubSequenceView
 }
 
+(* A plan of n rows, i of them filled. The counters only ever count down from n, so the proof of each
+   step is a subtraction of naturals: n - i rows still to fill, and n - m rows that are not (yet) a
+   match, m of the i filled rows being matches. added is the net growth of the run (a deletion
+   shrinks it). *)
 datavtype GlyphExpansionPlan(int,int) =
-    {n:nat}{i:nat | i <= n}{l:addr} GlyphExpansionPlan(n, i) of (
+    {n:nat}{i:nat | i <= n}{m:nat | m <= i}{l:addr} GlyphExpansionPlan(n, i) of (
         arrayptr(GlyphExpansion, l, n),
         int(n),
-        int(i),
+        int(n - i),
         int,
-        int
+        int(n - m)
     )
 
 datavtype GlyphExpansionRead =

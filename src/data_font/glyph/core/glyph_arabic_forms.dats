@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"

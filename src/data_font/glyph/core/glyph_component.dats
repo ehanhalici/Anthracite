@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
@@ -27,16 +28,20 @@ fun matrix_size(flags: int): [m:int | 0 <= m; m <= 8] int(m) =
     else
         0
 
+(* At most one of the three scale flags (one scale, x and y scales, the 2x2 matrix) may be set. *)
 fun matrix_flags_valid(flags: int): bool = let
-    val count = iadd(
-        iadd(if has(flags, 8) then 1 else 0, if has(flags, 64) then 1 else 0),
-        if has(flags, 128) then 1 else 0
-    )
+    val uniform = has(flags, 8)
+    and xy = has(flags, 64)
+    and full = has(flags, 128)
 in
-    ile(count, 1)
+    not((uniform andalso xy) orelse (uniform andalso full) orelse (xy andalso full))
 end
 
-fun matrix_read{c,q,m:nat | q + m <= c; m <= 8}(b: !BufN(c), q: int(q), m: int(m)): GlyphMatrix =
+fun matrix_read{c,q,m:nat | q + m <= c; q + m <= SZ_MAX; m <= 8}(
+    b: !BufN(c),
+    q: int(q),
+    m: int(m)
+): GlyphMatrix =
     if m = 2 then let
         val s = f214(b, q)
     in
@@ -49,23 +54,31 @@ fun matrix_read{c,q,m:nat | q + m <= c; m <= 8}(b: !BufN(c), q: int(q), m: int(m
         @{xx = 1.0, xy = 0.0, yx = 0.0, yy = 1.0}
 
 (* A word or byte argument is signed when the xy-values flag asks for it. *)
+datatype ArgumentSign =
+      SignedArgument
+    | UnsignedArgument
+
+fun argument_sign_of(flags: int): ArgumentSign =
+    if has(flags, 2) then
+        SignedArgument()
+    else
+        UnsignedArgument()
+
 fun signed_word(
-    signed: bool,
+    sign: ArgumentSign,
     v: [v:nat | v <= 65535] int(v)
 ): [r:int | ~32768 <= r; r <= 65535] int(r) =
-    if signed then
-        (if v >= 32768 then v - 65536 else v)
-    else
-        v
+    case+ sign of
+    | SignedArgument() => if v >= 32768 then v - 65536 else v
+    | UnsignedArgument() => v
 
 fun signed_byte(
-    signed: bool,
+    sign: ArgumentSign,
     v: [v:nat | v <= 255] int(v)
 ): [r:int | ~32768 <= r; r <= 65535] int(r) =
-    if signed then
-        (if v >= 128 then v - 256 else v)
-    else
-        v
+    case+ sign of
+    | SignedArgument() => if v >= 128 then v - 256 else v
+    | UnsignedArgument() => v
 
 fun offset_mode_of(flags: int): ComponentOffset =
     if has(flags, 2048) andalso not(has(flags, 4096)) then
@@ -81,37 +94,38 @@ fun placement_of{a,c:int | ~32768 <= a; a <= 65535; ~32768 <= c; c <= 65535}(
     @{points = not(has(flags, 2)), first = arg1, second = arg2, mode = offset_mode_of(flags)}
 
 (* Both arguments lie in the 2 or 4 bytes after the glyph index and the flags. *)
-fun component_placement{c,at,a:nat | at + 4 + a <= c; 2 <= a; a <= 4}(
+fun component_placement{c,at,a:nat | at + 4 + a <= c; at + 4 + a <= SZ_MAX; 2 <= a; a <= 4}(
     b: !BufN(c),
     at: int(at),
     a: int(a),
     flags: int
 ): ComponentPlacement =
-    if a = 4 then
-        placement_of(
-            flags,
-            signed_word(has(flags, 2), sfnt_u16(b, at + 4)),
-            signed_word(has(flags, 2), sfnt_u16(b, at + 6))
-        )
-    else let
-        val pair = sfnt_u16(b, at + 4)
-        val first = pair / 256
+    if a = 4 then let
+        val sign = argument_sign_of(flags)
     in
         placement_of(
             flags,
-            signed_byte(has(flags, 2), first),
-            signed_byte(has(flags, 2), pair - 256 * first)
+            signed_word(sign, sfnt_u16(b, at + 4)),
+            signed_word(sign, sfnt_u16(b, at + 6))
         )
+    end else let
+        val sign = argument_sign_of(flags)
+        val pair = sfnt_u16(b, at + 4)
+        val first = pair / 256
+    in
+        placement_of(flags, signed_byte(sign, first), signed_byte(sign, pair - 256 * first))
     end
 
 fun component_record
     {c,at,a,m,p,l,g:nat |
         at + 4 + a + m <= c;
+        at + 4 + a + m <= SZ_MAX;
         2 <= a;
         a <= 4;
         m <= 8;
         g <= 65535;
-        p + 4 + a + m <= l
+        p + 4 + a + m <= l;
+        p + 4 + a + m <= SZ_MAX
     }
 (
     b: !BufN(c),

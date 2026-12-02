@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
@@ -19,10 +20,9 @@ in
     if filled = count then
         rows
     else let
-        val property: GlyphProperty = @{
-            kind = gdef_glyph_kind_n(b, c, filled),
-            attachment = gdef_mark_attachment_n(b, c, filled)
-        }
+        val kind = gdef_glyph_kind_n(b, c, filled)
+        val attachment = gdef_mark_attachment_n(b, c, filled)
+        val property: GlyphProperty = @{kind = kind, attachment = attachment}
     in
         read(b, c, glyph_property_rows_append(rows, property))
     end

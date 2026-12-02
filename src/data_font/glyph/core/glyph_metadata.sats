@@ -14,11 +14,11 @@ fun glyph_metadata_parse{nb:nat}(
     glyphs: int
 ): GlyphMetadataRead
 (* The same over the image: the GDEF child is proven inside it (the bound face's slot). *)
-fun glyph_metadata_parse_n{n:nat}(
+fun glyph_metadata_parse_n{n:nat}{g:nat | g <= 65535}(
     b: !BufN(n),
     gdef: OtChildOf(n),
     font: int,
-    glyphs: int
+    glyphs: int(g)
 ): GlyphMetadataRead
 fun glyph_metadata_info(metadata: !GlyphMetadata): GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata): OtGdefCapabilities

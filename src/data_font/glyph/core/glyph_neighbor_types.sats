@@ -14,6 +14,6 @@ datatype GlyphNeighborStatus =
 (* node is the found run node when status is NeighborFound, otherwise ~1 (no node); read status first. *)
 typedef GlyphNeighbor = @{
     status = GlyphNeighborStatus,
-    node = int,
+    node = GlyphLinkId,
     core = GlyphCore
 }

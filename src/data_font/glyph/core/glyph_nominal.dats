@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
@@ -50,12 +51,7 @@ implement glyph_nominal_read_bytes(dir, b, info, db, text, font, mask) = let
     val count = scalar_count(text)
     val length = glyph_nominal_source_extent(text)
 in
-    if length < 0 then let
-        val () = println!("event=glyph_nominal status=rejected reason=negative_scalar_end")
-    in
-        GlyphRunRejected(GlyphNode())
-    end else
-        case+ glyph_run_make(font, info.glyphs, length, count) of
-        | ~GlyphRunRejected(status) => GlyphRunRejected(status)
-        | ~GlyphRunCreated(run) => populate(dir, b, info, db, text, run, mask, count)
+    case+ glyph_run_make(font, info.glyphs, length, count) of
+    | ~GlyphRunRejected(status) => GlyphRunRejected(status)
+    | ~GlyphRunCreated(run) => populate(dir, b, info, db, text, run, mask, count)
 end

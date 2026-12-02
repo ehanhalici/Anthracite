@@ -1,15 +1,19 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
-typedef GlyphProperty = @{
+(* The attachment class is a uint16 (gdef_mark_attachment_n). *)
+typedef GlyphProperty = [a:nat | a <= 65535] @{
     kind = GdefGlyphKind,
-    attachment = int
+    attachment = int(a)
 }
 
-typedef GlyphPropertyView = @{
-    found = bool,
-    property = GlyphProperty
+(* A glyph of the font has a property (found); one outside it has none: the unclassified kind and
+   attachment class 0, which the index b holds (a missing glyph never carries a class). *)
+typedef GlyphPropertyView = [b:bool][a:nat | a <= 65535; b || a == 0] @{
+    found = bool(b),
+    property = @{kind = GdefGlyphKind, attachment = int(a)}
 }
 
 datatype GlyphClassSource =
@@ -25,7 +29,7 @@ typedef GlyphMetadataInfo = @{
 }
 
 datavtype GlyphPropertyRows(int,int) =
-    {n:nat}{i:nat | i <= n}{l:addr} GlyphPropertyRows(n, i) of (
+    {n:nat}{i:nat | i <= n; n <= SZ_MAX}{l:addr} GlyphPropertyRows(n, i) of (
         arrayptr(GlyphProperty, l, n),
         int(n),
         int(i)

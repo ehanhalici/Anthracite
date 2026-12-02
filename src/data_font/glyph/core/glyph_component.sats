@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/sfnt/sfnt.sats"
 
 datatype ComponentOffset =
@@ -62,7 +63,7 @@ datavtype ComponentReadOf(p:int,l:int) =
 (* The component record at p of the glyph bytes o .. o+l inside the image b (n bytes):
    a record that leaves the glyph, mixes the scale flags or names a glyph outside glyphs is
    invalid. Every read is a proven offset. *)
-fun glyph_component_read{c,o,l,p,g:nat | o + l <= c; p <= l}(
+fun glyph_component_read{c,o,l,p,g:nat | o + l <= c; o + l <= SZ_MAX; p <= l}(
     b: !BufN(c),
     o: int(o),
     l: int(l),

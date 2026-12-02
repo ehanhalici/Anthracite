@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
@@ -40,9 +41,11 @@ implement glyph_metadata_property_of(metadata, glyph) = let
     }
 in
     if g >= 0 then (
-        if g < n then
-            @{found = true, property = glyph_property_rows_get(rows, g)}
-        else
+        if g < n then let
+            val property = glyph_property_rows_get(rows, g)
+        in
+            @{found = true, property = property}
+        end else
             missing
     ) else
         missing
@@ -98,7 +101,7 @@ in
     glyph_metadata_dispose_of(inner)
 end
 
-fun clone_rows{n,i:nat | i <= n} .<n-i>. (
+fun clone_rows{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     source: !GlyphPropertyRows(n, n),
     count: int(n),
     copy: GlyphPropertyRows(n, i),

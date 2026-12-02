@@ -20,7 +20,6 @@
 "src/data_ast/syntax" = 31
 "src/data_font/atlas" = 6
 "src/data_font/glyph/context" = 35
-"src/data_font/glyph/core" = 64
 "src/data_font/glyph/pass" = 63
 "src/data_font/glyph/position" = 177
 "src/data_font/glyph/run" = 52
