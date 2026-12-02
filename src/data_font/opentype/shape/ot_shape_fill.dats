@@ -1,15 +1,17 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun rows{nb:nat}{kind:int}{n,m,i,r,q:nat | i + r == n} .<r>. (
+(* The slots start .. start+n of the schedule are indexed: their sum is a size, so every index
+   below adds without a check; a slot outside the schedule is not written. *)
+fun rows{nb:nat}{kind:int}{n,m,i,r,q,s:nat | i + r == n; s + n <= SZ_MAX} .<r>. (
     left: int(r),
     b: !BufN(nb),
     t: !OtLayoutTable(kind, 0),
     p: !OtStagePlan(kind, n, m),
     c: &OtShapeContext(kind),
-    s: !OtShapeSchedule(kind, q),
+    sc: !OtShapeSchedule(kind, q),
     stage: OtShapeStage,
     index: int(i),
-    start: int
+    start: int(s)
 ): bool =
     if left = 0 then
         true
@@ -20,21 +22,29 @@ fun rows{nb:nat}{kind:int}{n,m,i,r,q:nat | i + r == n} .<r>. (
             selection = ot_shape_plan_selection(b, t, p, c, index)
         }
     in
-        if ot_shape_schedule_set(s, iadd(start, index), row) then
-            rows(left - 1, b, t, p, c, s, stage, index + 1, start)
+        if ot_shape_schedule_set(sc, start + index, row) then
+            rows(left - 1, b, t, p, c, sc, stage, index + 1, start)
         else
             false
     end
 
-fun walk{nb:nat}{kind:int}{n,q:nat} .<n>. (
+fun refused{kind:int}(t: !OtLayoutTable(kind, 0)): Option_vt(OtError) = let
+    val info = ot_layout_info(t)
+in
+    Some_vt(ot_error(OtCapacity(), info.span))
+end
+
+(* One stage's rows go to the schedule from the running start; a plan that is over budget, whose
+   rows do not stay a size or do not fit the schedule is a capacity rejection. *)
+fun walk{nb:nat}{kind:int}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<n>. (
     left: int(n),
     b: !BufN(nb),
     t: !OtLayoutTable(kind, 0),
     c: &OtShapeContext(kind),
-    s: !OtShapeSchedule(kind, q),
-    index: int,
-    start: int,
-    remaining: &int >> int
+    sc: !OtShapeSchedule(kind, q),
+    index: int(i),
+    start: int(s),
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): Option_vt(OtError) =
     if left = 0 then
         None_vt()
@@ -44,21 +54,25 @@ fun walk{nb:nat}{kind:int}{n,q:nat} .<n>. (
         case+ ot_shape_plan(b, t, c, stage) of
         | ~PlanRejected(e) => Some_vt(e)
         | ~PlanAccepted(p) => let
-                val next = iadd(start, ot_plan_lookup_count(p))
-                val valid = ot_shape_plan_cost(p, remaining)
-                val placed =
-                    if valid then
-                        rows(ot_plan_lookup_count(p), b, t, p, c, s, stage, 0, start)
-                    else
-                        true
-                val () = ot_plan_dispose(p)
+                val k = ot_plan_lookup_count(p)
+                val charged = ot_shape_plan_cost(p, remaining)
             in
-                if valid andalso placed then
-                    walk(left - 1, b, t, c, s, iadd(index, 1), next, remaining)
-                else let
-                    val info = ot_layout_info(t)
+                if not(charged) then let
+                    val () = ot_plan_dispose(p)
                 in
-                    Some_vt(ot_error(OtCapacity(), info.span))
+                    refused(t)
+                end else if k > SZ_MAX_VALUE - start then let
+                    val () = ot_plan_dispose(p)
+                in
+                    refused(t)
+                end else let
+                    val placed = rows(k, b, t, p, c, sc, stage, 0, start)
+                    val () = ot_plan_dispose(p)
+                in
+                    if placed then
+                        walk(left - 1, b, t, c, sc, index + 1, start + k, remaining)
+                    else
+                        refused(t)
                 end
             end
     end

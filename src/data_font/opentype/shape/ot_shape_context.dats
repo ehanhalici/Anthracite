@@ -1,8 +1,9 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 staload "os/cstr.sats"
 
-(* Byte index i < c holds from the invariant i + left <= c. *)
-fun copy{c,i,n:nat | i + n <= c} .<n>. (
+(* Byte index i < c holds from the invariant i + n <= c; a tag list is at most 64 bytes, so the
+   index stays below 64 and its successor adds without a check. *)
+fun copy{c,i,n:nat | i + n <= c; i + n <= 64} .<n>. (
     left: int(n),
     text: string,
     b: !BufN(c),
@@ -20,7 +21,7 @@ fun copy{c,i,n:nat | i + n <= c} .<n>. (
 fun bytes_store{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(n)
 
-fun feature_set_of{n:nat}(text: string, size: int(n)): OtFeatureSetRead = let
+fun feature_set_of{n:nat | n <= 64}(text: string(n), size: int(n)): OtFeatureSetRead = let
     val b = bytes_store(size)
     val () = copy(size, text, b, 0)
     val () = bufn_set_len(b, size)
@@ -28,44 +29,35 @@ in
     ot_feature_set_parse(buf_index_close(b))
 end
 
-fun feature_set(text: string): OtFeatureSetRead = let
-    val size = airlock_int(c_strlen(text))
-in
-    if size >= 0 then
-        feature_set_of(text, size)
-    else let
-        val () = println!("event=ot_shape_context status=rejected reason=negative_tag_list_size")
-    in
-        FeatureSetRejected(OtBounds())
-    end
-end
+(* The text is a literal of the recipe: its length is the index of its type. *)
+fun feature_set{n:nat | n <= 64}(text: string(n)): OtFeatureSetRead =
+    feature_set_of(text, g1uint2int_size_int(string1_length(text)))
 
-fun contains(tag: OtTag, text: string): bool =
-    case+ feature_set(text) of
-    | ~FeatureSetRejected(e) => false (* an unparsable tag list names no tag *)
-    | ~FeatureSetAccepted(set) => let
-            val result = ot_feature_set_contains(set, tag)
-            val () = ot_feature_set_dispose(set)
-        in
-            result
-        end
-
-fun required_stage{kind:int}{n:nat} .<n>. (
+(* The first stage whose tag list names the required feature; a list that does not parse names
+   no tag, so the search goes on with the next stage. *)
+fun required_stage{kind:int}{n,i:nat | i + n <= 9} .<n>. (
     left: int(n),
     domain: OtLayoutDomain(kind),
     r: OtShapeRequest,
     tag: OtTag,
-    index: int
+    index: int(i)
 ): OtShapeStage =
     if left = 0 then
         ot_shape_stage_of(domain, r.profile, 0)
     else let
         val stage = ot_shape_stage_of(domain, r.profile, index)
     in
-        if contains(tag, ot_shape_stage_tags(r, stage)) then
-            stage
-        else
-            required_stage(left - 1, domain, r, tag, iadd(index, 1))
+        case+ feature_set(ot_shape_stage_tags(r, stage)) of
+        | ~FeatureSetRejected(e) => required_stage(left - 1, domain, r, tag, index + 1)
+        | ~FeatureSetAccepted(set) => let
+                val named = ot_feature_set_contains(set, tag)
+                val () = ot_feature_set_dispose(set)
+            in
+                if named then
+                    stage
+                else
+                    required_stage(left - 1, domain, r, tag, index + 1)
+            end
     end
 
 fun language{nb:nat}(b: !BufN(nb), script: OtChild, request: OtShapeLanguage): OtChild =
@@ -79,8 +71,8 @@ fun required{nb:nat}(b: !BufN(nb), l: OtChild): OtIndex =
         in
             info.required
         end
-    | ChildMissing() => @{found = false, index = 0}
-    | ChildInvalid() => @{found = false, index = 0}
+    | ChildMissing() => OT_INDEX_MISS
+    | ChildInvalid() => OT_INDEX_MISS
 
 implement ot_shape_context(b, t, domain, r, masks) = let
     var info: OtLayoutInfo = ot_layout_info(t)

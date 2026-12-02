@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -14,13 +15,20 @@ typedef OtShapeContext(kind:int) = @{
     requiredStage = OtShapeStage
 }
 
+(* The work budget of a schedule parse, as a number the type bounds: what is left of it is a
+   natural at most the budget, so charging a plan subtracts without a check. The literal is
+   OT_WORK_BUDGET (the initial value is bound to it where the budget is made). *)
+stadef SHAPE_BUDGET = 268435456
+typedef OtShapeBudget = [r:nat | r <= SHAPE_BUDGET] int(r)
+
 datatype OtShapeCountKind =
       ShapeCountReady
     | ShapeCountRejected
 
-typedef OtShapeCount = @{
+(* The number of lookup rows of the schedules of every stage: a size when ready, 0 when rejected. *)
+typedef OtShapeCount = [n:nat | n <= SZ_MAX] @{
     kind = OtShapeCountKind,
-    count = int,
+    count = int(n),
     error = OtError
 }
 
@@ -42,14 +50,14 @@ fun ot_shape_measure{kind:int}{nb:nat}(
     b: !BufN(nb),
     t: !OtLayoutTable(kind, 0),
     c: &OtShapeContext(kind),
-    remaining: &int >> int
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): OtShapeCount
 fun ot_shape_fill{kind:int}{n:nat}{nb:nat}(
     b: !BufN(nb),
     t: !OtLayoutTable(kind, 0),
     c: &OtShapeContext(kind),
     s: !OtShapeSchedule(kind, n),
-    remaining: &int >> int
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): Option_vt(OtError)
 fun ot_shape_schedule_make{kind:int}{n:nat}(
     count: int(n),
@@ -57,14 +65,14 @@ fun ot_shape_schedule_make{kind:int}{n:nat}(
     glyphs: int
 ): OtShapeSchedule(kind, n)
 (* A slot outside the schedule is not written: false. *)
-fun ot_shape_schedule_set{kind:int}{n:nat}(
+fun ot_shape_schedule_set{kind:int}{n,i:nat}(
     s: !OtShapeSchedule(kind, n),
-    index: int,
+    index: int(i),
     row: OtShapeLookup
 ): bool
 fun ot_shape_plan_cost{kind:int}{n,m:nat}(
     plan: !OtStagePlan(kind, n, m),
-    remaining: &int >> int
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): bool
 fun ot_shape_plan_selection{kind:int}{n,m,i:nat | i < n}{nb:nat}(
     b: !BufN(nb),

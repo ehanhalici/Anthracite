@@ -32,7 +32,6 @@
 "src/data_font/opentype/position" = 49
 "src/data_font/opentype/position_lookup" = 16
 "src/data_font/opentype/reverse_lookup" = 2
-"src/data_font/opentype/shape" = 9
 "src/data_font/opentype/substitution" = 104
 "src/data_font/opentype/substitution_graph" = 7
 "src/data_font/opentype/tables" = 39

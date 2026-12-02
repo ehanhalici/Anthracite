@@ -34,16 +34,12 @@ end
 
 implement ot_shape_schedule_set(s, index, row) = let
     val+ OtShapeSchedule(rows, n, info) = s
-    val i = airlock_int(index)
 in
-    if i >= 0 then (
-        if i < n then let
-            val () = arrayptr_set_at<OtShapeLookup>(rows, i, row)
-        in
-            true
-        end else
-            false
-    ) else
+    if index < n then let
+        val () = arrayptr_set_at<OtShapeLookup>(rows, index, row)
+    in
+        true
+    end else
         false
 end
 

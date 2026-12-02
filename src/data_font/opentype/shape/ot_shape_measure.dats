@@ -1,40 +1,60 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun result(t: OtShapeCountKind, count: int, e: OtError): OtShapeCount =
-    @{kind = t, count = count, error = e}
+fun ready{n:nat | n <= SZ_MAX}(count: int(n)): OtShapeCount =
+    @{
+        kind = ShapeCountReady(),
+        count = count,
+        error = ot_error(OtCapacity(), @{offset = 0, length = 0})
+    }
 
-fun walk{nb:nat}{kind:int}{n:nat} .<n>. (
+fun rejected(e: OtError): OtShapeCount = @{kind = ShapeCountRejected(), count = 0, error = e}
+
+(* The rows of all stages fit the work budget in bytes: the limit is a count of rows, an exact
+   quotient (an unsigned division does not overflow). *)
+fun rows_fit{n:nat}(count: int(n)): bool =
+    g0uint_lte_size(i2sz(count), g0uint_div_size(i2sz(OT_WORK_BUDGET), sizeof<OtShapeLookup>))
+
+fun refused{kind:int}(t: !OtLayoutTable(kind, 0)): OtShapeCount = let
+    val info = ot_layout_info(t)
+in
+    rejected(ot_error(OtCapacity(), info.span))
+end
+
+(* The count of the plan's lookups is added to the running total when it stays a size and its
+   rows fit the budget; the plan is released before the total is judged. *)
+fun walk{nb:nat}{kind:int}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>. (
     left: int(n),
     b: !BufN(nb),
     t: !OtLayoutTable(kind, 0),
-    c: &OtShapeContext(kind),
-    index: int,
-    count: int,
-    remaining: &int >> int
+    cx: &OtShapeContext(kind),
+    index: int(i),
+    count: int(c),
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): OtShapeCount =
     if left = 0 then
-        result(ShapeCountReady(), count, ot_error(OtCapacity(), @{offset = 0, length = 0}))
+        ready(count)
     else let
-        val stage = ot_shape_stage_of(c.domain, c.request.profile, index)
+        val stage = ot_shape_stage_of(cx.domain, cx.request.profile, index)
     in
-        case+ ot_shape_plan(b, t, c, stage) of
-        | ~PlanRejected(e) => result(ShapeCountRejected(), 0, e)
+        case+ ot_shape_plan(b, t, cx, stage) of
+        | ~PlanRejected(e) => rejected(e)
         | ~PlanAccepted(p) => let
-                val next = iadd(count, ot_plan_lookup_count(p))
-                val fits =
-                    ot_shape_plan_cost(p, remaining)
-                        andalso ile(
-                            next,
-                            idiv(OT_WORK_BUDGET, g0uint2int_size_int(sizeof<OtShapeLookup>))
-                        )
+                val k = ot_plan_lookup_count(p)
+                val charged = ot_shape_plan_cost(p, remaining)
                 val () = ot_plan_dispose(p)
             in
-                if not(fits) then let
-                    val info = ot_layout_info(t)
+                if not(charged) then
+                    refused(t)
+                else if k > SZ_MAX_VALUE - count then
+                    refused(t)
+                else let
+                    val next = count + k
                 in
-                    result(ShapeCountRejected(), 0, ot_error(OtCapacity(), info.span))
-                end else
-                    walk(left - 1, b, t, c, iadd(index, 1), next, remaining)
+                    if rows_fit(next) then
+                        walk(left - 1, b, t, cx, index + 1, next, remaining)
+                    else
+                        refused(t)
+                end
             end
     end
 

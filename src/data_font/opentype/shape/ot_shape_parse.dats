@@ -5,7 +5,7 @@ fun filled{nb:nat}{kind:int}{n:nat}(
     t: !OtLayoutTable(kind, 0),
     c: &OtShapeContext(kind),
     s: OtShapeSchedule(kind, n),
-    remaining: &int >> int
+    remaining: &OtShapeBudget >> OtShapeBudget
 ): OtShapeRead(kind) =
     case+ ot_shape_fill(b, t, c, s, remaining) of
     | ~None_vt() => ShapeAccepted(s)
@@ -22,24 +22,13 @@ fun measured{nb:nat}{kind:int}(
     font: int,
     glyphs: int
 ): OtShapeRead(kind) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: OtShapeBudget = OT_WORK_BUDGET
     val count = ot_shape_measure(b, t, c, remaining)
 in
     case+ count.kind of
     | ShapeCountRejected() => ShapeRejected(count.error)
-    | ShapeCountReady() => let
-            val n = airlock_int(count.count)
-        in
-            if n >= 0 then
-                filled(b, t, c, ot_shape_schedule_make(n, font, glyphs), remaining)
-            else let
-                val info = ot_layout_info(t)
-                val () =
-                    println!("event=ot_shape_schedule status=rejected reason=negative_lookup_count")
-            in
-                ShapeRejected(ot_error(OtCapacity(), info.span))
-            end
-        end
+    | ShapeCountReady() =>
+        filled(b, t, c, ot_shape_schedule_make(count.count, font, glyphs), remaining)
 end
 
 implement ot_shape_schedule_parse{kind}(b, t, domain, r, masks, font, glyphs) =

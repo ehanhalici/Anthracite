@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun composition(r: OtShapeRequest): string =
+fun composition(r: OtShapeRequest): [n:nat | n <= 64] string(n) =
     case+ r.profile of
     | ShapeCommonHorizontal() => (
             case+ r.direction of
