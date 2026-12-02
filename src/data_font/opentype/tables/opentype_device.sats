@@ -13,3 +13,10 @@ fun ot_device_pixels_n{n:nat}(
     device: OtDeviceInfo,
     ppem: int
 ): [d:int | d >= ~128; d <= 127] int(d)
+(* The same for a ppem that carries its index (the face for typed callers); the plain faces lift
+   theirs at the entry. *)
+fun ot_device_pixels_at{n:nat}{p:int}(
+    b: !BufN(n),
+    device: OtDeviceInfo,
+    ppem: int(p)
+): [d:int | d >= ~128; d <= 127] int(d)

@@ -9,7 +9,7 @@ fun ot_coverage_parse_n{n,o,l:nat | o + l <= n}(
     span: OtSpanAt(o, l),
     glyphs: int
 ): OtCoverageRead
-fun ot_coverage_index_n{n:nat}(b: !BufN(n), coverage: OtCoverageInfo, glyph: int): OtIndex
+fun ot_coverage_index_n{n:nat}(b: !BufN(n), coverage: OtCoverageInfo, glyph: int): OtIndexOf
 fun ot_coverage_slot_n{n:nat}{t:nat}(
     b: !BufN(n),
     coverage: OtCoverageInfoOf(t),
@@ -29,9 +29,16 @@ fun ot_coverage_slot_bound{n,m:nat | m <= n}{t:nat}(
     coverage: OtCoverageBoundOf(m, t),
     glyph: int
 ): OtSlotOf(t)
-(* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes. *)
+(* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes. The
+   glyph carries its index (the face for typed callers). *)
+fun ot_coverage_index_bound_at{n,m:nat | m <= n}{g:int}(
+    b: !BufN(n),
+    coverage: OtCoverageBound(m),
+    glyph: int(g)
+): OtIndexOf
+(* The same for a glyph that carries no index: it is lifted at the entry. *)
 fun ot_coverage_index_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     coverage: OtCoverageBound(m),
     glyph: int
-): OtIndex
+): OtIndexOf

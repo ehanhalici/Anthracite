@@ -4,7 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/checked_ix.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -12,40 +12,69 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/tables/ot_item_variation_types.sats"
 staload "data_font/opentype/tables/ot_item_variation.sats"
 
-fun axis_scalar(start: int, peak: int, finish: int, c: int): int =
-    if ilt(start, ~32768) orelse ilt(peak, ~32768) orelse ilt(finish, ~32768) then
+typedef S16 = [i:int | ~32768 <= i; i <= 32767] int(i)
+
+(* A region outside its list or outside the image is logged and contributes 0, never read. *)
+fun region_missing(): [s:nat | s <= 65536] int(s) = let
+    val () = println!("event=item_var_region status=rejected reason=region_outside_list")
+in
+    0
+end
+
+(* The scalars below are quotients of 64-bit products of 16-bit quantities (the quotient of a
+   row of the axis, the product of two weights), 0..65536 by their arithmetic. llint has no indexed
+   form here, so that fact is not in the type: the quotient is narrowed with airlock_i32 and lifted,
+   the one narrowing of a scalar in this file, and the range tests give the solver the bound (a value
+   outside it cannot occur; it would be logged). *)
+fun fixed16_of(v: llint): [s:nat | s <= 65536] int(s) = let
+    val i = airlock_int(airlock_i32(v))
+in
+    if i < 0 then
+        region_missing()
+    else if i > 65536 then
+        region_missing()
+    else
+        i
+end
+
+(* The axis scalar of a coordinate: start <= peak <= finish bound the tent, outside them 0. *)
+fun tent_rising(start: S16, peak: S16, c: S16): [s:nat | s <= 65536] int(s) =
+    if peak = start then
         0
-    else if igt(start, peak) orelse igt(peak, finish) then
+    else
+        fixed16_of(g0int2int_int_llint(c - start) * 65536LL / g0int2int_int_llint(peak - start))
+
+fun tent_falling(peak: S16, finish: S16, c: S16): [s:nat | s <= 65536] int(s) =
+    if finish = peak then
         0
-    else if ieq(peak, 0) then
+    else
+        fixed16_of(g0int2int_int_llint(finish - c) * 65536LL / g0int2int_int_llint(finish - peak))
+
+fun axis_scalar(start: S16, peak: S16, finish: S16, c: S16): [s:nat | s <= 65536] int(s) =
+    if start > peak then
+        0
+    else if peak > finish then
+        0
+    else if peak = 0 then
         WORD16_MODULUS
-    else if ilt(c, start) orelse igt(c, finish) then
+    else if c < start then
         0
-    else if ieq(c, peak) then
+    else if c > finish then
+        0
+    else if c = peak then
         WORD16_MODULUS
-    else if ilt(c, peak) then (
-        if ieq(peak, start) then
-            0
-        else let
-            val num = g0int2int_int_llint(isub(c, start)) * 65536LL
-            val den = g0int2int_int_llint(isub(peak, start))
-        in
-            airlock_i32(num / den)
-        end
-    ) else (
-        if ieq(finish, peak) then
-            0
-        else let
-            val num = g0int2int_int_llint(isub(finish, c)) * 65536LL
-            val den = g0int2int_int_llint(isub(finish, peak))
-        in
-            airlock_i32(num / den)
-        end
-    )
+    else if c < peak then
+        tent_rising(start, peak, c)
+    else
+        tent_falling(peak, finish, c)
 
 (* The coordinate of an axis: at offset 8 when the buffer is exactly a header plus one word per
    axis, else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. *)
-fun axis_coord{k,a:nat}(coords: !BufN(k), axis: int(a), count: int): int =
+fun axis_coord{k,a,c:nat | a <= 65535; c <= 65535}(
+    coords: !BufN(k),
+    axis: int(a),
+    count: int(c)
+): S16 =
     if axis < count then let
         val len = bufn_len(coords)
         val at0 = 2 * axis
@@ -53,71 +82,78 @@ fun axis_coord{k,a:nat}(coords: !BufN(k), axis: int(a), count: int): int =
     in
         if at8 + 2 <= len then (
             if len = 8 + 2 * count then
-                sfnt_s16(coords, at8)
+                sfnt_s16_at(coords, at8)
             else if at0 + 2 <= len then
-                sfnt_s16(coords, at0)
+                sfnt_s16_at(coords, at0)
             else
                 0
         ) else if at0 + 2 <= len then
-            sfnt_s16(coords, at0)
+            sfnt_s16_at(coords, at0)
         else
             0
     end else
         0
 
+(* The product of two 16.16 weights, rescaled: acc * sc / 65536 of weights in 0..65536. *)
+fun weigh(acc: int, sc: int): [s:nat | s <= 65536] int(s) =
+    fixed16_of(g0int2int_int_llint(acc) * g0int2int_int_llint(sc) / 65536LL)
+
 (* The axes of the region lie inside the span (at + 6*axes <= length): each coordinate is a proven read. *)
-fun region_scalar_axes{n,o,l,at,a,i,k:nat | o + l <= n; at + 6 * a <= l; i <= a} .<a-i>. (
+fun region_scalar_axes
+    {n,o,l,at,a,i,k,c:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        at + 6 * a <= l;
+        i <= a;
+        a <= 65535;
+        c <= 65535
+    }
+    .<a-i>.
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     coords: !BufN(k),
-    axisCount: int,
+    axisCount: int(c),
     at: int(at),
     axes: int(a),
-    acc: int,
+    acc: [x:nat | x <= 65536] int(x),
     i: int(i)
-): int =
+): [r:nat | r <= 65536] int(r) =
     if i >= axes then
         acc
-    else if ieq(acc, 0) then
+    else if acc = 0 then
         0
     else let
-        val start = ot_s16n(b, s, at + 6 * i)
-        val peak = ot_s16n(b, s, at + 6 * i + 2)
-        val finish = ot_s16n(b, s, at + 6 * i + 4)
+        val start = ot_s16_at(b, s, at + 6 * i)
+        val peak = ot_s16_at(b, s, at + 6 * i + 2)
+        val finish = ot_s16_at(b, s, at + 6 * i + 4)
         val c = axis_coord(coords, i, axisCount)
         val sc = axis_scalar(start, peak, finish, c)
-        val prod = g0int2int_int_llint(acc) * g0int2int_int_llint(sc)
-        val nextAcc = airlock_i32(prod / 65536LL)
     in
-        region_scalar_axes(b, s, coords, axisCount, at, axes, nextAcc, i + 1)
+        region_scalar_axes(b, s, coords, axisCount, at, axes, weigh(acc, sc), i + 1)
     end
 
-(* A region outside its list or outside the image is logged and contributes 0, never read. *)
-fun region_missing(): int = let
-    val () = println!("event=item_var_region status=rejected reason=region_outside_list")
-in
-    0
-end
+(* The first byte of a region of the list, in 64-bit arithmetic: the product of the region
+   index and the axis stride is a 32-bit value of two 16-bit counts, which a font may overflow. *)
+fun region_at{a:nat | a <= 65535}(regionIndex: int, axes: int(a)): llint =
+    4LL + g0int2int_int_llint(regionIndex) * g0int2int_int_llint(6 * axes)
 
-fun region_scalar_raw{n,k:nat}(
+fun region_inside{n,o,l,a,c,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535; c <= 65535}(
     b: !BufN(n),
-    regions: OtVariationRegionList,
-    regionIndex: int,
+    s: OtSpanAt(o, l),
     coords: !BufN(k),
-    axisCount: int
-): int =
-    if ilt(regionIndex, 0) orelse ige(regionIndex, regions.regionCount) then
-        0
+    axisCount: int(c),
+    axes: int(a),
+    atL: llint
+): [r:nat | r <= 65536] int(r) =
+    if atL + g0int2int_int_llint(6 * axes) > g0int2int_int_llint(s.length) then
+        region_missing()
     else let
-        val s = ot_span_lift(regions.span)
-        val axes = airlock_int(regions.axisCount)
-        val at = airlock_int(iadd(4, imul(regionIndex, imul(regions.axisCount, 6))))
+        val at = airlock_int(airlock_i32(atL))
     in
-        if not(ot_span_in(bufn_len(b), s)) then
+        if at < 0 then
             region_missing()
-        else if axes < 0 then
-            region_missing()
-        else if at < 0 then
+        else if at > s.length then
             region_missing()
         else if at + 6 * axes > s.length then
             region_missing()
@@ -125,9 +161,32 @@ fun region_scalar_raw{n,k:nat}(
             region_scalar_axes(b, s, coords, axisCount, at, axes, WORD16_MODULUS, 0)
     end
 
+fun region_scalar_in{n,k:nat}(
+    b: !BufN(n),
+    regions: OtVariationRegionList,
+    regionIndex: int,
+    coords: !BufN(k),
+    axisCount: int
+): [r:nat | r <= 65536] int(r) = let
+    val s = ot_span_lift(regions.span)
+    val m = bufn_len(b)
+    val axes = regions.axisCount
+    val count = airlock_int(axisCount)
+in
+    if not(ot_span_in(m, s)) then
+        region_missing()
+    else if count < 0 then
+        region_missing()
+    else if count > 65535 then
+        region_missing()
+    else
+        region_inside(b, s, coords, count, axes, region_at(regionIndex, axes))
+end
+
 implement ot_item_var_region_scalar_n{n,k}(b, regions, regionIndex, coords, axisCount) =
-    checked_upto(
-        "ot_item_var_region_scalar",
-        region_scalar_raw(b, regions, regionIndex, coords, axisCount),
-        65536
-    )
+    if regionIndex < 0 then
+        0
+    else if regionIndex >= regions.regionCount then
+        0
+    else
+        region_scalar_in(b, regions, regionIndex, coords, axisCount)

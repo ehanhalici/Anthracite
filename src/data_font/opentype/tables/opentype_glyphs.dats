@@ -4,11 +4,13 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_glyphs.sats"
 
-fun valid{n,o,l,h,c,i:nat | o + l <= n; h + 2 * c <= l; i <= c} .<c-i>. (
+(* The glyph count is only compared with the words, so it stays the caller's plain number. *)
+fun valid{n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     header: int(h),
@@ -18,19 +20,33 @@ fun valid{n,o,l,h,c,i:nat | o + l <= n; h + 2 * c <= l; i <= c} .<c-i>. (
 ): bool =
     if i >= count then
         true
-    else if ige(ot_u16n(b, s, header + 2 * i), glyphs) then
+    else if ot_u16_at(b, s, header + 2 * i) >= glyphs then
         false
     else
         valid(b, s, header, count, glyphs, i + 1)
 
-implement ot_glyph_array_valid_n(b, s, header, count, glyphs) =
+(* The one gate of a glyph array of a parse that proves its rows: the image index bounds the span. *)
+implement ot_glyph_array_valid_n(b, s, header, count, glyphs) = let
+    val cap = bufn_capacity(b)
+in
     valid(b, s, header, count, glyphs, 0)
+end
 
 (* The public face: a negative count, a header outside the span or rows past it are a caller's
    bug (callers bound the rows first): the array is reported invalid, visibly, never read. *)
-implement ot_glyph_array_valid_in{n,o,l}(b, s, header, count, glyphs) = let
-    val h = airlock_int(header)
-    val c = airlock_int(count)
+fun rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    header: int(h),
+    count: int(c),
+    glyphs: int
+): bool = valid(b, s, header, count, glyphs, 0)
+
+(* The header and count are the caller's plain numbers: lifted at this entry. *)
+implement ot_glyph_array_valid_in{n,o,l}(b, s, header0, count0, glyphs) = let
+    val cap = bufn_capacity(b)
+    val h = airlock_int(header0)
+    val c = airlock_int(count0)
 in
     if h < 0 then
         false
@@ -40,16 +56,17 @@ in
         false
     end else if h > s.length then
         false
-    else if 2 * c > s.length - h then
+    else if c > (s.length - h) / 2 then
         false
     else
-        valid(b, s, h, c, glyphs, 0)
+        rows_in(b, s, h, c, glyphs)
 end
 
 fun valid_bound{n:nat}(b: !BufN(n), s0: OtSpan, header: int, count: int, glyphs: int): bool = let
     val s = ot_span_lift(s0)
+    val m = bufn_len(b)
 in
-    if not(ot_span_in(bufn_len(b), s)) then
+    if not(ot_span_in(m, s)) then
         false
     else
         ot_glyph_array_valid_in(b, s, header, count, glyphs)

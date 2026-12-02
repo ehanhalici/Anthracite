@@ -4,24 +4,37 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 
-fun bit_of(code: int, mask: int): bool = ieq(imod(idiv(code, mask), 2), 1)
-
-implement ot_lookup_flags_of(code) =
-    if ilt(code, 0) orelse igt(code, WORD16_MAX_VALUE) orelse ine(imod(idiv(code, 32), 8), 0) then
+(* A lookup flag word is a uint16 whose bits 5..7 are reserved; the bits below are the flags and the
+   high byte is the mark attachment class. *)
+implement ot_lookup_flags_at(code) =
+    if (code / 32) % 8 != 0 then
         FlagsRejected(OtFormat())
     else
         FlagsAccepted(@{
-            rtl = bit_of(code, 1),
-            ignoreBase = bit_of(code, 2),
-            ignoreLigature = bit_of(code, 4),
-            ignoreMarks = bit_of(code, 8),
-            useMarkSet = bit_of(code, 16),
-            attachment = idiv(code, 256)
+            rtl = code % 2 = 1,
+            ignoreBase = (code / 2) % 2 = 1,
+            ignoreLigature = (code / 4) % 2 = 1,
+            ignoreMarks = (code / 8) % 2 = 1,
+            useMarkSet = (code / 16) % 2 = 1,
+            attachment = code / 256
         })
+
+implement ot_lookup_flags_of(code0) = let
+    val code = airlock_int(code0)
+in
+    if code < 0 then
+        FlagsRejected(OtFormat())
+    else if code > WORD16_MAX_VALUE then
+        FlagsRejected(OtFormat())
+    else
+        ot_lookup_flags_at(code)
+end
 
 fun skips_mark(f: OtLookupFlags, attachment: int, member: bool): bool =
     if f.ignoreMarks then

@@ -4,14 +4,16 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-(* Binary search over the rows [lo, hi): the rows lie inside the span (4 + stride*count <= l),
-   so each probe is a proven read. *)
+(* Binary search over the rows [lo, hi): the rows lie inside the span (h + stride*count <= l) and
+   the span inside the first SZ_MAX bytes, so each probe is a proven read. *)
 fun list_index
-    {n,o,l,h,c:nat | o + l <= n; h + 2 * c <= l}
+    {n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h + 2 * c <= l}
+    {g:int}
     {lo,hi:nat | lo <= hi; hi <= c}
     .<hi-lo>.
 (
@@ -19,26 +21,27 @@ fun list_index
     s: OtSpanAt(o, l),
     head: int(h),
     count: int(c),
-    gid: int,
+    gid: int(g),
     lo: int(lo),
     hi: int(hi)
-): int =
+): OtIndexOf =
     if lo >= hi then
-        ~1
+        OT_INDEX_MISS
     else let
-        val mid = ot_midpoint(lo, hi)
-        val value = ot_u16n(b, s, head + 2 * mid)
+        val mid = ot_midpoint_at(lo, hi)
+        val value = ot_u16_at(b, s, head + 2 * mid)
     in
-        if ilt(gid, value) then
+        if gid < value then
             list_index(b, s, head, count, gid, lo, mid)
-        else if igt(gid, value) then
+        else if gid > value then
             list_index(b, s, head, count, gid, mid + 1, hi)
         else
-            mid
+            @{found = true, index = mid}
     end
 
 fun range_index
-    {n,o,l,h,c:nat | o + l <= n; h + 6 * c <= l}
+    {n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h + 6 * c <= l}
+    {g:int}
     {lo,hi:nat | lo <= hi; hi <= c}
     .<hi-lo>.
 (
@@ -46,115 +49,52 @@ fun range_index
     s: OtSpanAt(o, l),
     head: int(h),
     count: int(c),
-    gid: int,
+    gid: int(g),
     lo: int(lo),
     hi: int(hi)
-): int =
+): OtIndexOf =
     if lo >= hi then
-        ~1
+        OT_INDEX_MISS
     else let
-        val mid = ot_midpoint(lo, hi)
+        val mid = ot_midpoint_at(lo, hi)
         (* The row's words are read here, not through a returned record: this is the hot probe. *)
         val at = head + 6 * mid
-        val first = ot_u16n(b, s, at)
+        val first = ot_u16_at(b, s, at)
     in
-        if ilt(gid, first) then
+        if gid < first then
             range_index(b, s, head, count, gid, lo, mid)
-        else if igt(gid, ot_u16n(b, s, at + 2)) then
+        else if gid > ot_u16_at(b, s, at + 2) then
             range_index(b, s, head, count, gid, mid + 1, hi)
         else
-            iadd(ot_u16n(b, s, at + 4), isub(gid, first))
+            @{found = true, index = ot_u16_at(b, s, at + 4) + (gid - first)}
     end
 
-(* The descriptor is bound to the image once: its span inside the bytes and its rows inside
-   its span. A validated coverage of this image always binds; one that does not is logged
-   and answers a miss, never a read outside its rows. *)
-fun unbound(): int = let
-    val () = println!("event=coverage status=rejected reason=descriptor_outside_image")
-in
-    ~1
-end
+(* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes, and a
+   coverage with no rows (the vacant one, or the encoding that is not stored) is a miss by its
+   empty search range. *)
+implement ot_coverage_index_bound_at{n,m}(b, c, gid) =
+    case+ c.encoding of
+    | OtList() => list_index(b, c.span, c.head, c.list, gid, 0, c.list)
+    | OtRanges() => range_index(b, c.span, c.head, c.ranges, gid, 0, c.ranges)
 
-fun index_of{n:nat}(b: !BufN(n), c: OtCoverageInfo, gid: int): int = let
-    val s = ot_span_lift(c.span)
-    val k = airlock_int(c.count)
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        unbound()
-    else if k < 0 then
-        unbound()
-    else
-        case+ c.encoding of
-        | OtList() =>
-            if 4 + 2 * k <= s.length then
-                list_index(b, s, 4, k, gid, 0, k)
-            else
-                unbound()
-        | OtRanges() =>
-            if 4 + 6 * k <= s.length then
-                range_index(b, s, 4, k, gid, 0, k)
-            else
-                unbound()
-end
-
-fun index_result(index: int): OtIndex =
-    @{found = ige(index, 0), index = if ige(index, 0) then index else 0}
-
-implement ot_coverage_index_n(b, c, gid) = index_result(index_of(b, c, gid))
+(* The face for callers whose glyph carries no index: it is lifted at this entry. *)
+implement ot_coverage_index_bound{n,m}(b, c, glyph) =
+    ot_coverage_index_bound_at{n,m}(b, c, airlock_int(glyph))
 
 (* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
-   is the validated running total. A slot outside it is answered as a miss, never indexed. *)
-fun slot_of{t:nat}(index: int, c: OtCoverageInfoOf(t)): OtSlotOf(t) = let
-    val i = airlock_int(index)
-in
-    if i >= 0 then (
-        if i < c.total then
-            @{found = true, at = i}
+   is the validated running total. A row of a range that a font states past the total is a miss,
+   never an index of a table: the rows are bytes of the image, which the type cannot bound. *)
+fun slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)): OtSlotOf(t) =
+    if r.found then (
+        if r.index < c.total then
+            @{found = true, at = r.index}
         else
-            @{found = false, at = 0}
+            OT_SLOT_MISS
     ) else
-        @{found = false, at = 0}
-end
+        OT_SLOT_MISS
 
-implement ot_coverage_slot_n(b, c, gid) = slot_of(index_of(b, c, gid), c)
-
-(* A bound coverage: the span and rows were proven inside the image when it was bound, so the
-   probes are proven reads with no comparison against the image. *)
-implement ot_coverage_bind{m}{t}(m, c) = let
-    val s = ot_span_lift(c.span)
-    val k = airlock_int(c.count)
-in
-    if not(ot_span_in(m, s)) then
-        None_vt()
-    else if k < 0 then
-        None_vt()
-    else
-        case+ c.encoding of
-        | OtList() =>
-            if 4 + 2 * k <= s.length then
-                Some_vt(@{
-                    span = s,
-                    head = 4,
-                    encoding = OtList(),
-                    list = k,
-                    ranges = 0,
-                    total = c.total
-                })
-            else
-                None_vt()
-        | OtRanges() =>
-            if 4 + 6 * k <= s.length then
-                Some_vt(@{
-                    span = s,
-                    head = 4,
-                    encoding = OtRanges(),
-                    list = 0,
-                    ranges = k,
-                    total = c.total
-                })
-            else
-                None_vt()
-end
+implement ot_coverage_slot_bound{n,m}{t}(b, c, gid) =
+    slot_of_bound{m,t}(ot_coverage_index_bound{n,m}(b, c, gid), c)
 
 implement ot_coverage_vacant{m}() =
     @{
@@ -166,38 +106,92 @@ implement ot_coverage_vacant{m}() =
         total = 0
     }
 
-implement ot_coverage_index_bound{n,m}(b, c, gid) =
-    index_result(
-        case+ c.encoding of
-        | OtList() =>
-            if c.list > 0 then
-                list_index(b, c.span, 4, c.list, gid, 0, c.list)
-            else
-                ~1
-        | OtRanges() =>
-            if c.ranges > 0 then
-                range_index(b, c.span, 4, c.ranges, gid, 0, c.ranges)
-            else
-                ~1
-    )
-
-fun slot_of_bound{m,t:nat}(index: int, c: OtCoverageBoundOf(m, t)): OtSlotOf(t) = let
-    val i = airlock_int(index)
+(* The unbound faces take a stored descriptor whose span is plain numbers: the gate lifts it once
+   and tests it against the image (the count is a uint16 by its type). A descriptor of a validated coverage of this image
+   always passes; one that does not is logged and is a miss, never a read outside its rows. *)
+fun unbound(): OtIndexOf = let
+    val () = println!("event=coverage status=rejected reason=descriptor_outside_image")
 in
-    if i >= 0 then (
-        if i < c.total then
-            @{found = true, at = i}
-        else
-            @{found = false, at = 0}
-    ) else
-        @{found = false, at = 0}
+    OT_INDEX_MISS
 end
 
-implement ot_coverage_slot_bound{n,m}{t}(b, c, gid) = let
-    val r = ot_coverage_index_bound{n,m}(b, c, gid)
+fun index_rows{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535}{g:int}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    encoding: OtEncoding,
+    k: int(k),
+    gid: int(g)
+): OtIndexOf =
+    case+ encoding of
+    | OtList() =>
+        if 4 + 2 * k <= s.length then
+            list_index(b, s, 4, k, gid, 0, k)
+        else
+            unbound()
+    | OtRanges() =>
+        if 4 + 6 * k <= s.length then
+            range_index(b, s, 4, k, gid, 0, k)
+        else
+            unbound()
+
+implement ot_coverage_index_n(b, c, glyph) = let
+    val s = ot_span_lift(c.span)
+    val m = bufn_len(b)
+    val gid = airlock_int(glyph)
 in
-    if r.found then
-        slot_of_bound{m,t}(r.index, c)
+    if ot_span_in(m, s) then
+        index_rows(b, s, c.encoding, c.count, gid)
     else
-        @{found = false, at = 0}
+        unbound()
+end
+
+(* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
+   is the validated running total. A slot outside it is answered as a miss, never indexed. *)
+fun slot_of{t:nat}(r: OtIndexOf, c: OtCoverageInfoOf(t)): OtSlotOf(t) =
+    if r.found then (
+        if r.index < c.total then
+            @{found = true, at = r.index}
+        else
+            OT_SLOT_MISS
+    ) else
+        OT_SLOT_MISS
+
+implement ot_coverage_slot_n(b, c, gid) = slot_of(ot_coverage_index_n(b, c, gid), c)
+
+(* A descriptor bound to the first m bytes: its span inside them (and inside the first SZ_MAX
+   bytes), its count a uint16 (a parse never stores another), its rows inside its span. *)
+fun bind_rows{m,t:nat}{o,l,k:nat | o + l <= m; o + l <= SZ_MAX; k <= 65535}(
+    s: OtSpanAt(o, l),
+    encoding: OtEncoding,
+    k: int(k),
+    total: int(t)
+): Option_vt(OtCoverageBoundOf(m, t)) =
+    case+ encoding of
+    | OtList() =>
+        if 4 + 2 * k <= s.length then
+            Some_vt(@{span = s, head = 4, encoding = OtList(), list = k, ranges = 0, total = total})
+        else
+            None_vt()
+    | OtRanges() =>
+        if 4 + 6 * k <= s.length then
+            Some_vt(@{
+                span = s,
+                head = 4,
+                encoding = OtRanges(),
+                list = 0,
+                ranges = k,
+                total = total
+            })
+        else
+            None_vt()
+
+implement ot_coverage_bind{m}{t}(m, c) = let
+    val s = ot_span_lift(c.span)
+in
+    if m > SZ_MAX_VALUE then
+        None_vt()
+    else if ot_span_in(m, s) then
+        bind_rows{m,t}(s, c.encoding, c.count, c.total)
+    else
+        None_vt()
 end

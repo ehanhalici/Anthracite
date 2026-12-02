@@ -4,37 +4,37 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-(* The rows were proven inside the span by the count test, so every read below is an index
-   the type checker proves. *)
-fun list_valid{n,o,l,c,i:nat | o + l <= n; 4 + 2 * c <= l; i <= c} .<c-i>. (
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    count: int(c),
-    i: int(i),
-    previous: int,
-    glyphs: int
-): bool =
+(* The rows were proven inside the span by the count test, and the span inside the first SZ_MAX
+   bytes by the gate, so every read below is an index the type checker proves. *)
+fun list_valid
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 2 * c <= l; i <= c}
+    {p,g:int}
+    .<c-i>.
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), previous: int(p), glyphs: int(g)): bool =
     if i >= count then
         true
     else let
-        val gid = ot_u16n(b, s, 4 + 2 * i)
+        val gid = ot_u16_at(b, s, 4 + 2 * i)
     in
-        if ile(gid, previous) orelse ige(gid, glyphs) then
+        if gid <= previous then
+            false
+        else if gid >= glyphs then
             false
         else
             list_valid(b, s, count, i + 1, gid, glyphs)
     end
 
-fun parse_list{n,o,l:nat | o + l <= n; 4 <= l}(
+fun parse_list{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: int(g)
 ): OtCoverageRead = let
-    val count = ot_u16n(b, s, 2)
+    val count = ot_u16_at(b, s, 2)
 in
     if 4 + 2 * count > s.length then
         CoverageRejected(ot_error(OtBounds(), s))
@@ -44,25 +44,33 @@ in
         CoverageAccepted(@{span = s, encoding = OtList(), count = count, total = count})
 end
 
-(* The running total of the ranges, ~1 for rows out of order or outside the glyph domain,
-   ~2 for a row whose start index is not the running total. *)
-fun ranges_count{n,o,l,c,i:nat | o + l <= n; 4 + 6 * c <= l; i <= c}{t:nat} .<c-i>. (
+(* The running total of the ranges, ~1 for rows out of order or outside the glyph domain, ~2 for
+   a row whose start index is not the running total. Every glyph a row covers lies after the
+   previous row's last, so the total never passes the last glyph + 1 (the invariant t <= p + 1):
+   it is a count of distinct glyphs of a 16-bit domain. *)
+fun ranges_count
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 6 * c <= l; i <= c}
+    {p,t,g:int | ~1 <= p; p <= 65535; 0 <= t; t <= p + 1}
+    .<c-i>.
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     i: int(i),
-    previous: int,
+    previous: int(p),
     total: int(t),
-    glyphs: int
-): [r:int | r >= ~2] int(r) =
+    glyphs: int(g)
+): [r:int | ~2 <= r; r <= 65536] int(r) =
     if i >= count then
         total
     else let
-        val row = ot_range_n(b, s, i)
+        val row = ot_range_row_at(b, s, 4, i)
         val first = row.first
         and last = row.last
     in
-        if ile(first, previous) orelse ige(last, glyphs) then
+        if first <= previous then
+            ~1
+        else if last >= glyphs then
             ~1
         else if last < first then
             ~1
@@ -72,12 +80,12 @@ fun ranges_count{n,o,l,c,i:nat | o + l <= n; 4 + 6 * c <= l; i <= c}{t:nat} .<c-
             ranges_count(b, s, count, i + 1, last, total + (last - first) + 1, glyphs)
     end
 
-fun parse_ranges{n,o,l:nat | o + l <= n; 4 <= l}(
+fun parse_ranges{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: int(g)
 ): OtCoverageRead = let
-    val count = ot_u16n(b, s, 2)
+    val count = ot_u16_at(b, s, 2)
 in
     if 4 + 6 * count > s.length then
         CoverageRejected(ot_error(OtBounds(), s))
@@ -93,30 +101,37 @@ in
     end
 end
 
-fun parse_encoding{n,o,l:nat | o + l <= n; 4 <= l}(
+fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
+    glyphs: int(g)
 ): OtCoverageRead =
-    case+ ot_encoding_of(ot_u16n(b, s, 0)) of
+    case+ ot_encoding_of(ot_u16_at(b, s, 0)) of
     | ~None_vt() => CoverageRejected(ot_error(OtFormat(), s))
     | ~Some_vt(encoding) =>
         case+ encoding of
         | OtList() => parse_list(b, s, glyphs)
         | OtRanges() => parse_ranges(b, s, glyphs)
 
-implement ot_coverage_parse_n(b, s, glyphs) =
+(* The one gate of a coverage: the span inside the image (and so the first SZ_MAX bytes), the
+   glyph domain a uint16. *)
+implement ot_coverage_parse_n(b, s, glyphs0) = let
+    val cap = bufn_capacity(b)
+    val glyphs = airlock_int(glyphs0)
+in
     if s.length < 4 then
         CoverageRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
         CoverageRejected(ot_error(OtGlyphDomain(), s))
     else
         parse_encoding(b, s, glyphs)
+end
 
 fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): OtCoverageRead = let
     val s = ot_span_lift(s0)
+    val m = bufn_len(b)
 in
-    if ot_span_in(bufn_len(b), s) then
+    if ot_span_in(m, s) then
         ot_coverage_parse_n(b, s, glyphs)
     else
         CoverageRejected(ot_error(OtBounds(), s0))

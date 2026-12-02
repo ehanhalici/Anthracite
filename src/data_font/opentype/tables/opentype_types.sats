@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 
 (* Work budget of the OpenType table validators and ingest passes: units of table rows a
    font may make them visit (rows fixed by the font counts). Every pass charges its rows
@@ -43,6 +44,14 @@ typedef OtChildOf(n:int) = [o,l:nat | o + l <= n] @{
     span = OtSpanAt(o, l)
 }
 
+(* A child span that also lies in the first SZ_MAX bytes: the sums of its offset and its relative
+   reads add without a check. A span of an image whose index the type bounds (BufN from the
+   indexing owners) always does. *)
+typedef OtChildSzOf(n:int) = [o,l:nat | o + l <= n; o + l <= SZ_MAX] @{
+    kind = OtChildKind,
+    span = OtSpanAt(o, l)
+}
+
 datatype OtEncoding =
       OtList
     | OtRanges
@@ -70,11 +79,25 @@ typedef OtRange = @{
 }
 
 (* A uint16 read at an offset the type does not fix: ok=false when it lies outside its span (value 0). *)
-typedef OtWordRead = @{
-    ok = bool,
-    value = natLte(65535)
+typedef OtWordRead = [ok:bool][v:int | (ok && 0 <= v && v <= 65535) || (~ok && v == 0)] @{
+    ok = bool(ok),
+    value = int(v)
 }
 
+(* The three "not there" values of this module's found records, each written once (a macro: the
+   expansion has no operator, so it is the same in a strict and a plain file). *)
+macdef OT_WORD_MISS = @{ok = false, value = 0}
+macdef OT_INDEX_MISS = @{found = false, index = 0}
+macdef OT_SLOT_MISS = @{found = false, at = 0}
+
+(* A found index, or none (index 0): the flag is tied to the index by the type. *)
+typedef OtIndexOf = [f:bool][i:int | (f && i >= 0) || (~f && i == 0)] @{
+    found = bool(f),
+    index = int(i)
+}
+
+(* The plain form, for the records that store an index a parse reads (a field a caller builds from
+   unindexed values); every result of this module is the indexed form above, which is its subtype. *)
 typedef OtIndex = @{
     found = bool,
     index = int
@@ -86,7 +109,7 @@ typedef OtIndex = @{
 typedef OtCoverageInfoOf(t:int) = @{
     span = OtSpan,
     encoding = OtEncoding,
-    count = int,
+    count = natLte(65535),
     total = int(t)
 }
 
@@ -95,10 +118,12 @@ typedef OtCoverageInfo = [t:nat] OtCoverageInfoOf(t)
 (* A coverage bound to the first m bytes of an image: its span inside them and its rows (list: 2 bytes
    each, ranges: 6 bytes each, after the head bytes: 4 for a coverage table) inside its span. Only the count
    of the stored encoding is nonzero; a query of it is a proven read with no run-time check. A coverage
-   with rows has head 4 (a fact of the type), so the query probes with the constant offset. A coverage that
+   with rows has head 4 (a fact of the type); the query probes at the stored head, with no test of whether
+   the encoding has rows (an empty search range is a miss). A coverage that
    is not there (a table the format omits) is the vacant one: empty span, head 0, no rows. *)
 typedef OtCoverageBoundOf(m:int,t:int) = [o,l,h,kl,kr:nat |
     o + l <= m;
+    o + l <= SZ_MAX;
     h + 2 * kl <= l;
     h + 6 * kr <= l;
     (kl == 0 && kr == 0) || h == 4
@@ -122,12 +147,15 @@ typedef OtSlotOf(t:int) = [f:bool][i:int | (f && i >= 0 && i < t) || (~f && i ==
 
 (* A class definition bound to the first m bytes of an image (head: 6 bytes for a list, 4 for ranges): the
    same facts as a bound coverage, no run-time check on a query. The vacant one has no rows. *)
-typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr:nat |
+typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr,f,x:nat |
     o + l <= m;
+    o + l <= SZ_MAX;
     h + 2 * kl <= l;
     h + 6 * kr <= l;
     kl == 0 || h == 6;
-    kr == 0 || h == 4
+    kr == 0 || h == 4;
+    f <= 65535;
+    x <= 65535
 ] @{
     image = int(m),
     span = OtSpanAt(o, l),
@@ -135,16 +163,18 @@ typedef OtClassDefBoundOf(m:int) = [o,l,h,kl,kr:nat |
     encoding = OtEncoding,
     list = int(kl),
     ranges = int(kr),
-    first = int,
-    maximum = int
+    first = int(f),
+    maximum = int(x)
 }
 
+(* The count, first glyph and largest class of a parsed definition are uint16 values (a parse
+   never stores another). *)
 typedef OtClassInfo = @{
     span = OtSpan,
     encoding = OtEncoding,
-    count = int,
-    first = int,
-    maximum = int
+    count = natLte(65535),
+    first = natLte(65535),
+    maximum = natLte(65535)
 }
 
 datavtype OtCoverageRead =
@@ -163,8 +193,8 @@ datatype OtPacking =
 typedef OtDeviceInfo = @{
     span = OtSpan,
     packing = OtPacking,
-    first = int,
-    last = int
+    first = natLte(65535),
+    last = natLte(65535)
 }
 
 datavtype OtDeviceRead =

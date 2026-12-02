@@ -1,11 +1,12 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/tables/ot_item_variation_types.sats"
-staload "foundation/int_kinds.sats"
 
-(* The deltas below are signed sums of 16-bit table deltas weighted by region scalars, rounded: FontUnitDelta (a signed
-   difference whose range follows the font file and cannot be proven; the scalar is a 16.16 weight in 0..65536). *)
+(* The deltas below are signed sums of 16-bit table deltas weighted by region scalars, rounded: an I32 whose
+   range follows the font file (a sum of up to 65535 columns of 16-bit deltas, each weighted by a 16.16
+   scalar in 0..65536, rounds inside 32 bits); the scalar is a 16.16 weight in 0..65536. *)
 
 (* The same over the indexed image: a span proven inside it is parsed with every read proven; a
    stored descriptor (regions, store, data span) is bound to the image once per query. *)
@@ -29,13 +30,13 @@ fun ot_item_var_store_delta_n{n,k:nat}(
     innerIndex: int,
     coords: !BufN(k),
     axisCount: int
-): FontUnitDelta
+): I32
 
-fun ot_item_var_data_delta_n{n,o,l,k:nat | o + l <= n}(
+fun ot_item_var_data_delta_n{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     regions: OtVariationRegionList,
     inner: int,
     coords: !BufN(k),
     axisCount: int
-): FontUnitDelta
+): I32

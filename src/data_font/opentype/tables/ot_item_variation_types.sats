@@ -7,10 +7,11 @@ typedef OtRegionAxisCoords = @{
     endCoord = int
 }
 
+(* The counts of a parsed list are uint16 fields (a parse never stores another). *)
 typedef OtVariationRegionList = @{
     span = OtSpan,
-    axisCount = int,
-    regionCount = int
+    axisCount = natLte(65535),
+    regionCount = natLte(65535)
 }
 
 typedef OtItemVarDataInfo = @{
@@ -23,7 +24,7 @@ typedef OtItemVarDataInfo = @{
 typedef OtItemVarStoreInfo = @{
     span = OtSpan,
     regions = OtVariationRegionList,
-    dataCount = int
+    dataCount = natLte(65535)
 }
 
 datavtype OtItemVarStoreRead =

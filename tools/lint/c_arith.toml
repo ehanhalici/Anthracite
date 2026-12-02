@@ -39,7 +39,7 @@
 "src/data_font/opentype/single_lookup" = 2
 "src/data_font/opentype/substitution" = 104
 "src/data_font/opentype/substitution_graph" = 16
-"src/data_font/opentype/tables" = 170
+"src/data_font/opentype/tables" = 39
 "src/data_font/raster" = 172
 "src/data_font/resources" = 217
 "src/data_font/sfnt" = 2

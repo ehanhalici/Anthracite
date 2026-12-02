@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
@@ -71,3 +72,39 @@ fun ot_u16_row{n,o,l:nat | o + l <= n}(b: !BufN(n), span: OtSpanAt(o, l), at: in
    span is bound to the image and the word to the span by one comparison each; a word outside
    either is ok=false with the value 0, and the parse rejects with its OtError. *)
 fun ot_word16(b: !Buf, span: OtSpan, at: int): OtWordRead
+
+(* ---- the proven twins: the span of the read lies in the first SZ_MAX bytes, so the offset sums
+   add without a check; a stored descriptor that was bound to an image carries that fact in its
+   type. The faces above stay for the callers whose span carries no such bound. ---- *)
+fun ot_u16_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 2 <= l}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    relative: int(r)
+): [v:nat | v <= 65535] int(v)
+fun ot_u32_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 4 <= l}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    relative: int(r)
+): [v:int | v >= ~1; v <= 2147483647] int(v)
+fun ot_s16_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 2 <= l}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    relative: int(r)
+): [v:int | v >= ~32768; v <= 32767] int(v)
+(* A row of ranges after a head of h bytes. *)
+fun ot_range_row_at{n,o,l,h,i:nat | o + l <= n; o + l <= SZ_MAX; h + 6 * i + 6 <= l}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    head: int(h),
+    index: int(i)
+): @{first = natLte(65535), last = natLte(65535), value = natLte(65535)}
+(* ot_child_n for a span that lies in the first SZ_MAX bytes: the child does too. *)
+fun ot_child_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r,f:int}(
+    parent: OtSpanAt(o, l),
+    relative: int(r),
+    floor: int(f)
+): OtChildSzOf(n)
+fun ot_midpoint_at{lo,hi:nat | lo < hi; hi <= SZ_MAX}(
+    lo: int(lo),
+    hi: int(hi)
+): [m:nat | lo <= m; m < hi] int(m)

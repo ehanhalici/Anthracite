@@ -4,71 +4,89 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 staload "data_font/opentype/tables/opentype_packing.sats"
 
-(* The last word of the packed values is proven inside the span (6 + 2*words <= length). *)
-fun padding_valid{n,o,l,w:nat | o + l <= n; 1 <= w; 6 + 2 * w <= l}(
+(* The last word of the packed values is proven inside the span (6 + 2*words <= length): the bits
+   after the last value are zero. *)
+fun padding_valid{n,o,l,v,w:nat | o + l <= n; o + l <= SZ_MAX; 1 <= w; 6 + 2 * w <= l; v <= 65536}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    values: int,
-    read_bits: int,
+    packing: OtPacking,
+    values: int(v),
     words: int(w)
 ): bool = let
-    val unused = ot_mod16(isub(16, ot_mod16(imul(values, read_bits))))
-    val last = ot_u16n(b, s, 6 + 2 * (words - 1))
+    val unused = ot_packing_unused(packing, values)
+    val last = ot_u16_at(b, s, 6 + 2 * (words - 1))
 in
-    ieq(imod(last, ot_power2(unused)), 0)
+    last % ot_power2(unused) = 0
 end
 
-fun packed{n,o,l:nat | o + l <= n}(
+(* The packed words that hold last - first + 1 values lie inside the span. *)
+fun packed_values{n,o,l,f,e:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; f <= e; e <= 65535}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    packing: OtPacking,
+    first: int(f),
+    last: int(e)
+): OtDeviceRead = let
+    val values = last - first + 1
+    val words = ot_packing_words(packing, values)
+in
+    if 6 + 2 * words > s.length then
+        DeviceRejected(ot_error(OtBounds(), s))
+    else if not(padding_valid(b, s, packing, values, words)) then
+        DeviceRejected(ot_error(OtPadding(), s))
+    else
+        DeviceAccepted(@{span = s, packing = packing, first = first, last = last})
+end
+
+fun packed{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     packing: OtPacking
+): OtDeviceRead = let
+    val first = ot_u16_at(b, s, 0)
+    val last = ot_u16_at(b, s, 2)
+in
+    if last < first then
+        DeviceRejected(ot_error(OtBounds(), s))
+    else
+        packed_values(b, s, packing, first, last)
+end
+
+fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
 ): OtDeviceRead =
     if s.length < 6 then
         DeviceRejected(ot_error(OtBounds(), s))
     else let
-        val first = ot_u16n(b, s, 0)
-        val last = ot_u16n(b, s, 2)
-        val values = iadd(isub(last, first), 1)
-        val read_bits = ot_packing_bits(packing)
-        val words = airlock_int(idiv(iadd(imul(values, read_bits), 15), 16))
+        val code = ot_u16_at(b, s, 4)
     in
-        if last < first then
-            DeviceRejected(ot_error(OtBounds(), s))
-        else if words < 1 then
-            DeviceRejected(ot_error(OtBounds(), s))
-        else if 6 + 2 * words > s.length then
-            DeviceRejected(ot_error(OtBounds(), s))
-        else if not(padding_valid(b, s, values, read_bits, words)) then
-            DeviceRejected(ot_error(OtPadding(), s))
-        else
-            DeviceAccepted(@{span = s, packing = packing, first = first, last = last})
-    end
-
-fun parse_encoding{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtDeviceRead =
-    if s.length < 6 then
-        DeviceRejected(ot_error(OtBounds(), s))
-    else let
-        val code = ot_u16n(b, s, 4)
-    in
-        if ieq(code, WORD16_SIGN_BIT) then
-            DeviceVariation(ot_u16n(b, s, 0), ot_u16n(b, s, 2))
+        if code = WORD16_SIGN_BIT then
+            DeviceVariation(ot_u16_at(b, s, 0), ot_u16_at(b, s, 2))
         else
             case+ ot_packing_of(code) of
             | ~None_vt() => DeviceRejected(ot_error(OtFormat(), s))
             | ~Some_vt(packing) => packed(b, s, packing)
     end
 
-implement ot_device_parse_n(b, s) = parse_encoding(b, s)
+(* The one gate of a device table: the span inside the image, and so the first SZ_MAX bytes. *)
+implement ot_device_parse_n(b, s) = let
+    val cap = bufn_capacity(b)
+in
+    parse_encoding(b, s)
+end
 
 fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan): OtDeviceRead = let
     val s = ot_span_lift(s0)
+    val m = bufn_len(b)
 in
-    if ot_span_in(bufn_len(b), s) then
+    if ot_span_in(m, s) then
         ot_device_parse_n(b, s)
     else
         DeviceRejected(ot_error(OtBounds(), s0))

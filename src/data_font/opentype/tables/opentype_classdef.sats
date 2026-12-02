@@ -21,7 +21,14 @@ fun ot_classdef_value_n{n:nat}(
 fun ot_classdef_bind{m:nat}(m: int(m), classes: OtClassInfo): Option_vt(OtClassDefBoundOf(m))
 (* The class definition that is not there: every glyph is in class 0. *)
 fun ot_classdef_vacant{m:nat}(image: int(m)): OtClassDefBoundOf(m)
-(* The class of a glyph of a bound definition: every probe is a proven read of an image of n >= m bytes. *)
+(* The class of a glyph of a bound definition: every probe is a proven read of an image of n >= m bytes.
+   The glyph carries its index (the face for typed callers). *)
+fun ot_classdef_value_bound_at{n,m:nat | m <= n}{g:int}(
+    b: !BufN(n),
+    classes: OtClassDefBoundOf(m),
+    glyph: int(g)
+): [r:int | r >= 0; r <= 65535] int(r)
+(* The same for a glyph that carries no index: it is lifted at the entry. *)
 fun ot_classdef_value_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     classes: OtClassDefBoundOf(m),
