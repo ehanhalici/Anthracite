@@ -49,9 +49,9 @@
 "src/data_font/text/run" = 16
 "src/data_font/text/span" = 87
 "src/data_image" = 364
-"src/data_text/bidi" = 186
+"src/data_text/bidi" = 1
 "src/data_text/line_break" = 1
-"src/data_text/normalization" = 290
+"src/data_text/normalization" = 68
 "src/ingress" = 51
 "src/os" = 23
 "src/search" = 205
