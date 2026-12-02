@@ -14,4 +14,4 @@ datatype ExplicitEvent =
     | EndParagraph
     | OrdinaryCharacter
 
-fun bidi_event_of(kind: BidiClass): ExplicitEvent
+fun bidi_event_of(kind: BidiClass):<> ExplicitEvent

@@ -1,11 +1,13 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_text/bidi/bidi_types.sats"
 
 (* n active positions of the work (w scalars): the column is typed, every entry
    is a position below w proven where the run sequence is built, so reading
-   slot i < n needs no check. The column holds c >= n entries (c is kept for its release). *)
+   slot i < n needs no check. The column holds c >= n entries (c is kept for its release). The
+   positions are distinct active scalars of the runs, so n is a size (n <= SZ_MAX). *)
 datavtype BidiSequenceOf(n:int,w:int) =
-    {c:nat | n <= c} BidiSequence(n, w) of (
+    {c:nat | n <= c; n <= SZ_MAX} BidiSequence(n, w) of (
         arrayptr(Ix(w), c),
         int(c),
         int(n),
@@ -17,7 +19,7 @@ datavtype BidiSequenceOf(n:int,w:int) =
 vtypedef BidiSequence = [n,w:nat] BidiSequenceOf(n, w)
 
 (* Only the active logical indices of one isolating run sequence. *)
-fun bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n, w)): int(n)
+fun bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n, w)): [n <= SZ_MAX] int(n)
 (* The scalar position stored at slot i < n, already a position of the work. *)
 fun bidi_sequence_index{w,n:nat}{i:nat | i < n}(seq: !BidiSequenceOf(n, w), i: int(i)): Ix(w)
 fun bidi_sequence_sos{w,n:nat}(seq: !BidiSequenceOf(n, w)): BidiClass

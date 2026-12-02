@@ -2,47 +2,51 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "data_text/bidi/bidi_column.hats"
 staload "airlock.sats"
-#include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
-#include "data_text/private/buf_slot.hats"
 
-(* active starts as the identity (a position below n each), the run of a scalar
-   and the links as ~1, starts and ends as 0: every entry is typed from birth. *)
+(* active starts as position 0 (the build writes each slot before it is read), the run of a scalar
+   and the links as ~1, starts and ends as 0, the flags false and the levels 0: every entry is typed
+   from birth. *)
 implement bidi_runs_make{n}(capacity) = let
-    val size = 4 * capacity
     val none: PosOf(n) = ~1
     val zero: CountOf(n) = 0
+    val ground: BidiLevel = 0
+    val size = i2sz(capacity)
 in
     BidiRuns(
-        mem_array_make_range(capacity),
-        mem_array_make_elt<PosOf(n)>(i2sz(capacity), none),
-        mem_array_make_elt<CountOf(n)>(i2sz(capacity), zero),
-        mem_array_make_elt<CountOf(n)>(i2sz(capacity), zero),
-        mem_array_make_elt<PosOf(n)>(i2sz(capacity), none),
-        alloc(size),
-        alloc(size),
-        alloc(size),
-        alloc(size),
+        bidi_ix_column(capacity),
+        mem_array_make_elt<PosOf(n)>(size, none),
+        mem_array_make_elt<CountOf(n)>(size, zero),
+        mem_array_make_elt<CountOf(n)>(size, zero),
+        mem_array_make_elt<PosOf(n)>(size, none),
+        mem_array_make_elt<bool>(size, false),
+        mem_array_make_elt<BidiLevel>(size, ground),
+        mem_array_make_elt<BidiLevel>(size, ground),
+        mem_array_make_elt<BidiLevel>(size, ground),
         capacity
     )
 end
 
 implement bidi_runs_dispose(runs) = let
     val+ ~BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
-    val () = mem_array_free(active, i2sz(n))
-    val () = mem_array_free(mapping, i2sz(n))
-    val () = mem_array_free(starts, i2sz(n))
-    val () = mem_array_free(ends, i2sz(n))
-    val () = mem_array_free(links, i2sz(n))
-    val () = bufn_free(incoming)
-    val () = bufn_free(before)
-    val () = bufn_free(after)
+    val size = i2sz(n)
+    val () = mem_array_free(active, size)
+    val () = mem_array_free(mapping, size)
+    val () = mem_array_free(starts, size)
+    val () = mem_array_free(ends, size)
+    val () = mem_array_free(links, size)
+    val () = mem_array_free(incoming, size)
+    val () = mem_array_free(before, size)
+    val () = mem_array_free(after, size)
 in
-    bufn_free(levels)
+    mem_array_free(levels, size)
 end
 
 implement bidi_runs_capacity(runs) = let
@@ -119,47 +123,47 @@ end
 implement bidi_run_before(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    checked_upto("bidi_run_before", bufn_get32(before, i), 255)
+    arrayptr_get_at_gint<BidiLevel>(before, i)
 end
 
 implement bidi_run_set_before(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    bufn_set32(before, i, value)
+    arrayptr_set_at_gint<BidiLevel>(before, i, value)
 end
 
 implement bidi_run_after(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    checked_upto("bidi_run_after", bufn_get32(after, i), 255)
+    arrayptr_get_at_gint<BidiLevel>(after, i)
 end
 
 implement bidi_run_set_after(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    bufn_set32(after, i, value)
+    arrayptr_set_at_gint<BidiLevel>(after, i, value)
 end
 
 implement bidi_run_level(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    checked_upto("bidi_run_level", bufn_get32(levels, i), 255)
+    arrayptr_get_at_gint<BidiLevel>(levels, i)
 end
 
 implement bidi_run_set_level(runs, i, value) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    bufn_set32(levels, i, value)
+    arrayptr_set_at_gint<BidiLevel>(levels, i, value)
 end
 
 implement bidi_run_incoming(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    igt(bufn_get32(incoming, i), 0)
+    arrayptr_get_at_gint<bool>(incoming, i)
 end
 
 implement bidi_run_set_incoming(runs, i) = let
     val+ BidiRuns(active, mapping, starts, ends, links, incoming, before, after, levels, n) = runs
 in
-    bufn_set32(incoming, i, 1)
+    arrayptr_set_at_gint<bool>(incoming, i, true)
 end

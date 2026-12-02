@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -12,12 +14,12 @@ staload "data_text/bidi/bidi_resolution.sats"
 (* I1 and I2: the level rises for L, R, EN and AN only; the remaining
    classes do not exist after the weak and neutral rules, and the rules give
    them no increment. *)
-fun increment(kind: BidiClass, level: int): int =
+fn increment(kind: BidiClass, level: BidiLevel):<> [k:nat | k <= 2] int(k) =
     case+ kind of
-    | BL() => imod(level, 2)
-    | BR() => isub(1, imod(level, 2))
-    | BEN() => isub(2, imod(level, 2))
-    | BAN() => isub(2, imod(level, 2))
+    | BL() => level % 2
+    | BR() => 1 - level % 2
+    | BEN() => 2 - level % 2
+    | BAN() => 2 - level % 2
     | BAL() => 0
     | BES() => 0
     | BET() => 0
@@ -38,7 +40,7 @@ fun increment(kind: BidiClass, level: int): int =
     | BRLI() => 0
     | BPDI() => 0
 
-fun resolve{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -49,10 +51,14 @@ fun resolve{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     else let
         val cp = bidi_sequence_index(seq, i)
         val level = bidi_level_at(work, cp)
-        val next = iadd(level, increment(bidi_current_at(work, cp), level))
+        val next = level + increment(bidi_current_at(work, cp), level)
         val () = bidi_set_level_at(work, cp, next)
     in
         resolve(m - 1, work, seq, i + 1)
     end
 
-implement bidi_implicit_levels(work, seq) = resolve(bidi_sequence_count(seq), work, seq, 0)
+implement bidi_implicit_levels(work, seq) = let
+    val n = bidi_sequence_count(seq)
+in
+    resolve(n, work, seq, 0)
+end

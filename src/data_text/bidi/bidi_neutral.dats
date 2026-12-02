@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -9,7 +11,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 
-fun neutral_end{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
+fun neutral_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
@@ -22,7 +24,7 @@ fun neutral_end{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
         neutral_end(work, seq, i + 1)
 
 (* start is neutral: the group ends strictly after it. *)
-fun resolve_group{s:nat}{w:nat}{i:nat | i < s}(
+fun resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     start: int(i),
@@ -45,7 +47,7 @@ in
     finish
 end
 
-fun resolve{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
+fun resolve{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i),
@@ -60,4 +62,8 @@ fun resolve{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
     end else
         resolve(work, seq, i + 1, bidi_numeric_direction(bidi_sequence_class(work, seq, i)))
 
-implement bidi_resolve_neutrals(work, seq) = resolve(work, seq, 0, bidi_sequence_sos(seq))
+implement bidi_resolve_neutrals(work, seq) = let
+    val n = bidi_sequence_count(seq)
+in
+    resolve(work, seq, 0, bidi_sequence_sos(seq))
+end

@@ -2,13 +2,15 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 
-fun search{c,n:nat | 8 * n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (
+fun search{c,n:nat | 8 * n <= c; c <= SZ_MAX}{low,high:nat | low <= high; high <= n} .<high-low>. (
     rows: !BufN(c),
     count: int(n),
     cp: int,
@@ -32,14 +34,18 @@ fun search{c,n:nat | 8 * n <= c}{low,high:nat | low <= high; high <= n} .<high-l
         end
     end
 
-implement bidi_mirror_codepoint(data, cp, level) =
-    if ieq(imod(level, 2), 0) then
-        checked_nat("bidi_mirror_codepoint", cp)
+(* cp is a plain int on the face (its callers read it untyped), so the result is read once. *)
+fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel): int =
+    if level % 2 = 0 then
+        cp
     else let
         val+ BidiMirrors(rows, count) = data
     in
-        checked_nat("bidi_mirror_codepoint", search(rows, count, cp, 0, count))
+        search(rows, count, cp, 0, count)
     end
+
+implement bidi_mirror_codepoint(data, cp, level) =
+    checked_nat("bidi_mirror_codepoint", mirrored(data, cp, level))
 
 implement bidi_mirrors_dispose(data) = let
     val+ ~BidiMirrors(rows, count) = data

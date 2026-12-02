@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -293,7 +295,7 @@ implement bidi_is_line_space(kind) =
     | BRLI() => true
     | BPDI() => true
 
-implement bidi_level_direction(level) = if ieq(imod(level, 2), 0) then BL() else BR()
+implement bidi_level_direction(level) = if level % 2 = 0 then BL() else BR()
 
 implement bidi_is_paragraph_separator(kind) =
     case+ kind of

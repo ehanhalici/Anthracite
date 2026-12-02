@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -43,7 +45,9 @@ implement bidi_status_pop_embedding(status) =
             | IsolateEntry() => status := StackEntry(level, override, entry, rest)
         )
 
-fun pop_through{d:pos} .<d>. (status: &BidiStackOf(d) >> BidiStackOf(e)): #[e:pos | e <= d] void =
+fun pop_through{d:pos} .<d>. (
+    status: &BidiStackOf(d) >> BidiStackOf(e)
+):<!wrt> #[e:pos | e <= d] void =
     case+ status of
     | ~StackBase(level) => status := StackBase(level)
     | ~StackEntry(level, override, entry, rest) => (
@@ -62,16 +66,8 @@ implement bidi_new_level(status, direction) = let
     val level = bidi_status_level(status)
 in
     case+ direction of
-    | EmbedLeft() =>
-        if ieq(imod(level, 2), 0) then
-            level + 2
-        else
-            level + 1
-    | EmbedRight() =>
-        if ieq(imod(level, 2), 0) then
-            level + 1
-        else
-            level + 2
+    | EmbedLeft() => if level % 2 = 0 then level + 2 else level + 1
+    | EmbedRight() => if level % 2 = 0 then level + 1 else level + 2
 end
 
 implement bidi_override_class(status, original) =
@@ -80,7 +76,7 @@ implement bidi_override_class(status, original) =
     | OverrideLeft() => BL()
     | OverrideRight() => BR()
 
-fun dispose_all{d:pos} .<d>. (status: BidiStackOf(d)): void =
+fun dispose_all{d:pos} .<d>. (status: BidiStackOf(d)):<> void =
     case+ status of
     | ~StackBase(level) => ()
     | ~StackEntry(level, override, entry, rest) => dispose_all(rest)

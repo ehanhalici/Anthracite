@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -13,7 +15,7 @@ staload "data_text/bidi/bidi_document.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 
 (* Paragraph at i < c ends strictly after i: c - i shrinks per scalar. *)
-fun paragraph_end{c,i:nat | i < c} .<c-i>. (
+fun paragraph_end{c,i:nat | i < c; c <= SZ_MAX} .<c-i>. (
     c: int(c),
     map: !PropertyMap(2),
     text: !ScalarTextOf(c),
@@ -25,7 +27,7 @@ fun paragraph_end{c,i:nat | i < c} .<c-i>. (
 in
     if bidi_is_paragraph_separator(kind) then (
         if following < c then (
-            if ieq(cp, 13) andalso ieq(scalar_value_at(text, following), 10) then
+            if cp = 13 andalso scalar_value_at(text, following) = 10 then
                 following + 1
             else
                 following
@@ -39,7 +41,7 @@ end
 
 (* The work covers the scalars start..start+w of a text of k scalars: its position i is the document
    position start + i < k. *)
-fun store_paragraph{k:nat}{s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
+fun store_paragraph{k:nat | k <= SZ_MAX}{s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
     m: int(m),
     document: !BidiDocumentOf(k),
     work: !BidiWorkOf(w),
@@ -56,12 +58,10 @@ fun store_paragraph{k:nat}{s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
         store_paragraph(m - 1, document, work, start, i + 1, finish, base)
     end
 
-typedef Built(i:int,c:int) = [j:int | i < j; j <= c] @{
-    ok = bool,
-    finish = int(j)
-}
+(* The end of the paragraph that starts at i, or ~1 when the paragraph was rejected. *)
+typedef Built(i:int,c:int) = [j:int | j == ~1 || (i < j && j <= c)] int(j)
 
-fun resolved_paragraph{c,i,f:nat | i < f; f <= c}(
+fun resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
     document: !BidiDocumentOf(c),
     text: !ScalarTextOf(c),
     brackets: !BidiBrackets,
@@ -71,17 +71,18 @@ fun resolved_paragraph{c,i,f:nat | i < f; f <= c}(
     finish: int(f)
 ): Built(i, c) = let
     val resolution = bidi_resolve(work, text, brackets, direction)
+    val sound = bidi_links_sound(resolution.links)
     val () =
-        if resolution.ok then
+        if sound then
             store_paragraph(bidi_count(work), document, work, start, 0, finish, resolution.base)
         else
             ()
     val () = bidi_dispose(work)
 in
-    @{ok = resolution.ok, finish = finish}
+    if sound then finish else ~1
 end
 
-fun build_paragraph{c,i:nat | i < c}(
+fun build_paragraph{c,i:nat | i < c; c <= SZ_MAX}(
     document: !BidiDocumentOf(c),
     map: !PropertyMap(2),
     text: !ScalarTextOf(c),
@@ -92,13 +93,18 @@ fun build_paragraph{c,i:nat | i < c}(
 ): Built(i, c) = let
     val finish = paragraph_end(c, map, text, start)
 in
-    case+ bidi_make_range(map, text, start, finish) of
-    | ~WorkRejected() => @{ok = false, finish = finish}
-    | ~WorkMade(work) =>
-        resolved_paragraph(document, text, brackets, direction, work, start, finish)
+    resolved_paragraph(
+        document,
+        text,
+        brackets,
+        direction,
+        bidi_make_span(map, text, start, finish),
+        start,
+        finish
+    )
 end
 
-fun build_all{c,i:nat | i <= c} .<c-i>. (
+fun build_all{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
     document: !BidiDocumentOf(c),
     map: !PropertyMap(2),
     text: !ScalarTextOf(c),
@@ -110,17 +116,17 @@ fun build_all{c,i:nat | i <= c} .<c-i>. (
     if start >= c then
         true
     else let
-        val built = build_paragraph(document, map, text, brackets, direction, c, start)
+        val finish = build_paragraph(document, map, text, brackets, direction, c, start)
     in
-        if built.ok then
-            build_all(document, map, text, brackets, direction, c, built.finish)
-        else
+        if finish < 0 then
             false
+        else
+            build_all(document, map, text, brackets, direction, c, finish)
     end
 
 implement bidi_document_make(map, text, brackets, direction) = let
-    val n = scalar_count(text)
-    val document = bidi_document_blank(n)
+    val document = bidi_document_blank(scalar_count(text))
+    val n = bidi_document_count(document)
 in
     if build_all(document, map, text, brackets, direction, n, 0) then
         DocumentBuilt(document)

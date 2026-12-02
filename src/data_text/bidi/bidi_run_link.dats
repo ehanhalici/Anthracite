@@ -2,28 +2,30 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_runs.sats"
 
-(* Level of the active scalar at position at, or base outside the active range. *)
-fun adjacent_level{n,a:nat | a <= n}(
+(* Level of the active scalar at position at, or base outside the active range (at is a run start
+   minus one or a run end, so ~1 <= at <= n). *)
+fun adjacent_level{n,a:nat | a <= n}{p:int | ~1 <= p; p <= n}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
-    at: int,
+    at: int(p),
     active: int(a),
-    base: int
-): int = let
-    val p = airlock_int(at)
-in
-    if p < 0 then
+    base: BidiBase
+): BidiLevel =
+    if at < 0 then
         base
-    else if p >= active then
+    else if at >= active then
         base
     else
-        bidi_level_at(work, bidi_run_active(runs, p))
-end
+        bidi_level_at(work, bidi_run_active(runs, at))
+
+fn higher(a: BidiLevel, b: BidiLevel):<> BidiLevel = if a > b then a else b
 
 (* Run i spans start..finish of the active scalars; cp is its last scalar,
    the one position read from stored data here. *)
@@ -33,20 +35,20 @@ fun save_boundaries{n,a,i:nat | a <= n; i < n}(
     i: int(i),
     cp: Ix(n),
     active: int(a),
-    base: int
+    base: BidiBase
 ): void = let
     val start = bidi_run_start(runs, i)
     val finish = bidi_run_end(runs, i)
     val level = bidi_run_level(runs, i)
-    val before = adjacent_level(runs, work, isub(start, 1), active, base)
+    val before = adjacent_level(runs, work, start - 1, active, base)
     val after =
         if bidi_class_is_isolate(bidi_original_at(work, cp)) then
             base
         else
             adjacent_level(runs, work, finish, active, base)
-    val () = bidi_run_set_before(runs, i, imax(level, before))
+    val () = bidi_run_set_before(runs, i, higher(level, before))
 in
-    bidi_run_set_after(runs, i, imax(level, after))
+    bidi_run_set_after(runs, i, higher(level, after))
 end
 
 (* The matching PDI of an isolate initiator is a scalar of some run: false when it is in none. *)
@@ -84,7 +86,7 @@ fun link_run{n,a,i:nat | a <= n; i < n}(
     work: !BidiWorkOf(n),
     i: int(i),
     active: int(a),
-    base: int
+    base: BidiBase
 ): bool = let
     val finish = bidi_run_end(runs, i)
 in
@@ -98,13 +100,13 @@ in
     end
 end
 
-fun link_all{n,a:nat | a <= n}{m,i:nat | i + m <= n} .<m>. (
+fun link_all{n,a:nat | a <= n; n <= SZ_MAX}{m,i:nat | i + m <= n} .<m>. (
     m: int(m),
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     i: int(i),
     active: int(a),
-    base: int
+    base: BidiBase
 ): bool =
     if m = 0 then
         true
@@ -113,5 +115,8 @@ fun link_all{n,a:nat | a <= n}{m,i:nat | i + m <= n} .<m>. (
     else
         false
 
-implement bidi_runs_link(runs, work, counts, base) =
+implement bidi_runs_link(runs, work, counts, base) = let
+    val n = bidi_count(work)
+in
     link_all(counts.runs, runs, work, 0, counts.active, base)
+end

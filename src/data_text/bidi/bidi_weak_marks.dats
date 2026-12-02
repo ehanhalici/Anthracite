@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -14,7 +16,7 @@ typedef WeakContext = @{
     strong = BidiClass
 }
 
-fun mark_type(kind: BidiClass, previous: BidiClass): BidiClass =
+fn mark_type(kind: BidiClass, previous: BidiClass):<> BidiClass =
     if not(bidi_is_nsm(kind)) then
         kind
     else if bidi_class_is_isolate(previous) orelse bidi_class_is_pdi(previous) then
@@ -22,13 +24,13 @@ fun mark_type(kind: BidiClass, previous: BidiClass): BidiClass =
     else
         previous
 
-fun number_type(kind: BidiClass, strong: BidiClass): BidiClass =
+fn number_type(kind: BidiClass, strong: BidiClass):<> BidiClass =
     if bidi_is_en(kind) andalso bidi_is_arabic(strong) then
         BAN()
     else
         kind
 
-fun resolve_one{s:nat}{w:nat}{i:nat | i < s}(
+fun resolve_one{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i),
@@ -51,7 +53,7 @@ in
     @{previous = marked, strong = strong}
 end
 
-fun resolve{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -68,6 +70,7 @@ fun resolve{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
 
 implement bidi_weak_marks(work, seq) = let
     val sos = bidi_sequence_sos(seq)
+    val n = bidi_sequence_count(seq)
 in
-    resolve(bidi_sequence_count(seq), work, seq, 0, @{previous = sos, strong = sos})
+    resolve(n, work, seq, 0, @{previous = sos, strong = sos})
 end

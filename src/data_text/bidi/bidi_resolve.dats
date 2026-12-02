@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -34,7 +36,7 @@ in
         false
 end
 
-fun resolve_root{w:nat}{i:nat | i < w}(
+fun resolve_root{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
@@ -53,7 +55,7 @@ fun resolve_root{w:nat}{i:nat | i < w}(
                 ok
             end
 
-fun roots{w:nat}{m,i:nat | i + m <= w} .<m>. (
+fun roots{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     text: !ScalarText,
@@ -69,24 +71,24 @@ fun roots{w:nat}{m,i:nat | i + m <= w} .<m>. (
         false
 
 (* The links are valid: every run is a root candidate. *)
-fun resolve_linked{w:nat}(
+fun resolve_linked{w:nat | w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     runs: !BidiRunsOf(w),
     counts: RunCountsOf(w),
-    base: int
+    base: BidiBase
 ): bool =
     if bidi_runs_link(runs, work, counts, base) then
         roots(counts.runs, work, text, brackets, runs, 0)
     else
         false
 
-fun resolve_runs{w:nat}(
+fun resolve_runs{w:nat | w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
-    base: int
+    base: BidiBase
 ): bool = let
     val runs = bidi_runs_make(bidi_count(work))
     val counts = bidi_runs_build(runs, work)
@@ -97,10 +99,21 @@ in
 end
 
 implement bidi_resolve(work, text, brackets, direction) = let
+    val n = bidi_count(work)
     val () = bidi_match_isolates(work)
     val base = bidi_paragraph_level(work, direction)
     val () = bidi_explicit_levels(work, base)
-    val ok = resolve_runs(work, text, brackets, base)
+    val links = (
+        if resolve_runs(work, text, brackets, base) then
+            LinksSound()
+        else
+            LinksBroken()
+    ): BidiLinks
 in
-    @{ok = ok, base = base}
+    @{links = links, base = base}
 end
+
+implement bidi_links_sound(links) =
+    case+ links of
+    | LinksSound() => true
+    | LinksBroken() => false

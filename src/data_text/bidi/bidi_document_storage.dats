@@ -13,8 +13,13 @@ staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_document.sats"
 #include "data_text/private/buf_slot.hats"
 
-implement bidi_document_blank{n}(count) =
-    BidiDocument(alloc(count), alloc(count), alloc(4 * count), count)
+(* The level column's capacity (at most SZ_MAX bytes) bounds the count in the type. *)
+implement bidi_document_blank{n}(count) = let
+    val levels = alloc(count)
+    val capacity = bufn_capacity(levels) (* its type states n <= SZ_MAX *)
+in
+    BidiDocument(levels, alloc(count), alloc(4 * count), count)
+end
 
 implement bidi_document_count(document) = let
     val+ BidiDocument(levels, bases, ends, n) = document

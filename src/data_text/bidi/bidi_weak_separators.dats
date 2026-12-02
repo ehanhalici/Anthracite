@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -9,7 +11,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_weak.sats"
 
-fun adjacent{s:nat}{w:nat}{i:int}(
+fun adjacent{s:nat | s <= SZ_MAX}{w:nat}{i:int}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
@@ -21,7 +23,7 @@ fun adjacent{s:nat}{w:nat}{i:int}(
     else
         bidi_sequence_class(work, seq, i)
 
-fun separator_type(kind: BidiClass, left: BidiClass, right: BidiClass): BidiClass =
+fn separator_type(kind: BidiClass, left: BidiClass, right: BidiClass):<> BidiClass =
     if not(bidi_is_separator(kind)) then
         kind
     else if bidi_is_en(left) andalso bidi_is_en(right) then
@@ -31,7 +33,7 @@ fun separator_type(kind: BidiClass, left: BidiClass, right: BidiClass): BidiClas
     else
         kind
 
-fun separators{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun separators{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -47,7 +49,7 @@ fun separators{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
         separators(m - 1, work, seq, i + 1)
     end
 
-fun terminator_end{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
+fun terminator_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
@@ -60,7 +62,7 @@ fun terminator_end{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
         terminator_end(work, seq, i + 1)
 
 (* start is a terminator: the group ends strictly after it. *)
-fun resolve_group{s:nat}{w:nat}{i:nat | i < s}(
+fun resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     start: int(i)
@@ -77,7 +79,7 @@ in
     finish
 end
 
-fun terminators{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
+fun terminators{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
@@ -89,7 +91,7 @@ fun terminators{s:nat}{w:nat}{i:nat | i <= s} .<s-i>. (
     else
         terminators(work, seq, i + 1)
 
-fun remaining{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun remaining{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),

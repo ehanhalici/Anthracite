@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
@@ -49,7 +51,7 @@ in
     mem_array_free(indices, i2sz(c))
 end
 
-fun fill{w,s:nat}{m,i:nat | i + m <= s} .<m>. (
+fun fill{w:nat}{s:nat | s <= SZ_MAX}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -64,5 +66,8 @@ fun fill{w,s:nat}{m,i:nat | i + m <= s} .<m>. (
         fill(m - 1, work, seq, i + 1, kind)
     end
 
-implement bidi_sequence_fill(work, seq, start, finish, kind) =
+implement bidi_sequence_fill(work, seq, start, finish, kind) = let
+    val n = bidi_sequence_count(seq)
+in
     fill(finish - start, work, seq, start, kind)
+end

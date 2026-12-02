@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
@@ -34,12 +36,12 @@ implement bidi_bracket_is_close(kind) =
     | CloseBracket() => true
 
 implement bidi_bracket_canonical(cp) =
-    if ieq(cp, 9002) then
+    if cp = 9002 then
         12297
     else
         checked_nat("bidi_bracket_canonical", cp)
 
-fun row_word{c,n:nat | 12 * n <= c}{r:nat | r < n}{f:nat | f < 3}(
+fun row_word{c,n:nat | 12 * n <= c; c <= SZ_MAX}{r:nat | r < n}{f:nat | f < 3}(
     rows: !BufN(c),
     count: int(n),
     r: int(r),
@@ -47,7 +49,7 @@ fun row_word{c,n:nat | 12 * n <= c}{r:nat | r < n}{f:nat | f < 3}(
 ): int = bufn_get32(rows, 3 * r + field)
 
 (* Row of cp by binary search, ~1 when absent. *)
-fun find{c,n:nat | 12 * n <= c}{low,high:nat | low <= high; high <= n} .<high-low>. (
+fun find{c,n:nat | 12 * n <= c; c <= SZ_MAX}{low,high:nat | low <= high; high <= n} .<high-low>. (
     rows: !BufN(c),
     count: int(n),
     cp: int,
@@ -71,28 +73,43 @@ fun find{c,n:nat | 12 * n <= c}{low,high:nat | low <= high; high <= n} .<high-lo
         end
     end
 
-implement bidi_bracket_slot(rows, count, cp) = find(rows, count, cp, 0, count)
-
-implement bidi_bracket_row(rows, count, slot) =
+fun row_info{c,n:nat | 12 * n <= c; c <= SZ_MAX}{i:nat | i < n}(
+    rows: !BufN(c),
+    count: int(n),
+    slot: int(i)
+): BracketInfo =
     @{
         kind = bidi_bracket_kind_of(row_word(rows, count, slot, 2)),
         paired = row_word(rows, count, slot, 1)
     }
 
+(* The raw-rows faces read the capacity once for its size bound; the table faces have it in the type. *)
+implement bidi_bracket_slot(rows, count, cp) = let
+    val capacity = bufn_capacity(rows) (* its type states the capacity is a size *)
+in
+    find(rows, count, cp, 0, count)
+end
+
+implement bidi_bracket_row(rows, count, slot) = let
+    val capacity = bufn_capacity(rows) (* its type states the capacity is a size *)
+in
+    row_info(rows, count, slot)
+end
+
 implement bidi_bracket_index(data, cp) = let
     val+ BidiBrackets(rows, count) = data
 in
-    bidi_bracket_slot(rows, count, cp)
+    find(rows, count, cp, 0, count)
 end
 
 implement bidi_bracket_info(data, cp) = let
     val+ BidiBrackets(rows, count) = data
-    val slot = bidi_bracket_slot(rows, count, cp)
+    val slot = find(rows, count, cp, 0, count)
 in
     if slot < 0 then
         @{kind = NoBracket(), paired = cp}
     else
-        bidi_bracket_row(rows, count, slot)
+        row_info(rows, count, slot)
 end
 
 implement bidi_brackets_dispose(data) = let

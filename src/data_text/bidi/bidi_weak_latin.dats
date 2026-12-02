@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -9,7 +11,7 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_weak.sats"
 
-fun latin{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun latin{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -34,5 +36,8 @@ fun latin{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
         latin(m - 1, work, seq, i + 1, next)
     end
 
-implement bidi_weak_latin(work, seq) =
-    latin(bidi_sequence_count(seq), work, seq, 0, bidi_sequence_sos(seq))
+implement bidi_weak_latin(work, seq) = let
+    val n = bidi_sequence_count(seq)
+in
+    latin(n, work, seq, 0, bidi_sequence_sos(seq))
+end

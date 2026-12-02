@@ -2,54 +2,56 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 #include "data_text/private/buf_slot.hats"
-#include "foundation/nat_ix.hats"
 staload "data_text/unicode/unicode_sort.sats"
 
-fun scalar_valid(cp: int): bool =
-    ige(cp, 0)
-        andalso ilt(cp, 1114112)
-        andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
+fn scalar_valid(cp: int):<> bool =
+    cp >= 0 andalso cp < 1114112 andalso not(cp >= UNICODE_SURROGATE_START andalso cp <= 57343)
 
 (* A row is stored at its count; the capacity covers 8 bytes for every line of
-   the source (a row needs a line, so count <= position <= len): proven writes. *)
-fun row{k,c:nat | 8 * (c + 1) <= k}(
+   the source (a row needs a line, so count <= position <= len): proven writes. A separator at the
+   line end is a malformed row (the mirrored field after it is empty). *)
+fun row{k,c:nat | 8 * (c + 1) <= k; k <= SZ_MAX}{p,f:nat | p <= f; f <= SZ_MAX}(
     source: !Buf,
     output: !BufN(k),
-    start: int,
-    finish: int,
+    start: int(p),
+    finish: int(f),
     count: int(c)
 ): [r:int | ~1 <= r; r <= c + 1] int(r) = let
-    var position: int = start
-    val cp = text_hex(source, position, finish)
-    val first_end = position
-    val separator = text_skip_space(source, position, finish)
-    val () = position := text_skip_space(source, iadd(separator, 1), finish)
-    val paired_start = position
-    val mirror = text_hex(source, position, finish)
-    val valid =
-        scalar_valid(cp)
-            andalso scalar_valid(mirror)
-            andalso igt(first_end, start)
-            andalso igt(position, paired_start)
-            andalso ieq(buf_peek(source, separator), CHAR_SEMICOLON)
+    val @(cp, first_end) = text_hex_span(source, start, finish)
+    val separator = text_skip_span(source, first_end, finish)
 in
-    if not(valid) then
+    if separator >= finish then
         ~1
     else let
-        val () = bufn_set32(output, 2 * count, cp)
-        val () = bufn_set32(output, 2 * count + 1, mirror)
+        val paired_start = text_skip_span(source, separator + 1, finish)
+        val @(mirror, position) = text_hex_span(source, paired_start, finish)
+        val valid =
+            scalar_valid(cp)
+                andalso scalar_valid(mirror)
+                andalso first_end > start
+                andalso position > paired_start
+                andalso buf_peek(source, separator) = CHAR_SEMICOLON
     in
-        count + 1
+        if not(valid) then
+            ~1
+        else let
+            val () = bufn_set32(output, 2 * count, cp)
+            val () = bufn_set32(output, 2 * count + 1, mirror)
+        in
+            count + 1
+        end
     end
 end
 
-fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8 * len <= k}(
+fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8 * len <= k; k <= SZ_MAX}(
     len: int(len),
     source: !Buf,
     output: !BufN(k),
@@ -61,13 +63,13 @@ fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8 * len <= k}(
 in
     if start >= finish then
         count
-    else if ieq(buf_peek(source, start), CHAR_HASH) then
+    else if buf_peek(source, start) = CHAR_HASH then
         count
     else
         row(source, output, start, finish, count)
 end
 
-fun rows{k,len,p,c:nat | p <= len; c <= p; 8 * len <= k} .<len-p>. (
+fun rows{k,len,p,c:nat | p <= len; c <= p; 8 * len <= k; k <= SZ_MAX} .<len-p>. (
     len: int(len),
     source: !Buf,
     output: !BufN(k),
@@ -88,7 +90,7 @@ fun rows{k,len,p,c:nat | p <= len; c <= p; 8 * len <= k} .<len-p>. (
             next
     end
 
-fun unique_rows{k,n,i:nat | 8 * (i + n) <= k} .<n>. (
+fun unique_rows{k,n,i:nat | 8 * (i + n) <= k; k <= SZ_MAX} .<n>. (
     n: int(n),
     output: !BufN(k),
     i: int(i),
@@ -108,23 +110,25 @@ in
     MirrorsRejected(@{failure = MirrorData(), code = 0})
 end
 
-(* Sorted, unique rows become the indexed table (the capacity is compared once after the sort). *)
-fun table{k,n:nat}(rows: BufN(k), count: int(n)): MirrorLoad =
-    if bufn_capacity(rows) >= 8 * count then (
-        if unique_rows(count, rows, 0, ~1) then
-            MirrorsLoaded(BidiMirrors(rows, count))
-        else
-            rejected(rows)
-    ) else
+(* Sorted, unique rows become the indexed table: the rows were counted against the allocation. *)
+fun table{k,n:nat | 8 * n <= k; k <= SZ_MAX}(rows: BufN(k), count: int(n)): MirrorLoad =
+    if unique_rows(count, rows, 0, ~1) then
+        MirrorsLoaded(BidiMirrors(rows, count))
+    else
         rejected(rows)
 
-fun sorted{k,n:nat | 8 * n <= k}(output: BufN(k), count: int(n)): MirrorLoad =
+fun sorted{k,n:nat | 8 * n <= k; k <= SZ_MAX}(output: BufN(k), count: int(n)): MirrorLoad =
     if unicode_rows_sort(output, count, 2, 0) then
         table(output, count)
     else
         rejected(output)
 
-fun parsed{k,len:nat | 8 * len <= k}(len: int(len), source: !Buf, output: BufN(k)): MirrorLoad = let
+fun parsed{k,len:nat | 8 * len <= k; len <= SZ_MAX}(
+    len: int(len),
+    source: !Buf,
+    output: BufN(k)
+): MirrorLoad = let
+    val capacity = bufn_capacity(output) (* its type states the capacity is a size *)
     val [r:int] count = rows(len, source, output, 0, 0)
 in
     if count < 1 then
@@ -133,18 +137,18 @@ in
         sorted(output, count)
 end
 
-implement bidi_mirrors_parse(source) =
-    case+ nat_ix(buf_len(source)) of
-    | ~None_vt() => let
-            val () = println!("event=bidi_mirrors_parse status=rejected reason=negative_length")
-        in
-            MirrorsRejected(@{failure = MirrorData(), code = 0})
-        end
-    | ~Some_vt(len) => let
-            val [k:int] output = alloc(8 * len)
-        in
-            parsed(len, source, output)
-        end
+(* The one length gate of the table: 8 bytes per source byte must stay a size, so a source longer
+   than SZ_MAX / 8 bytes (far above the Unicode table) is rejected as data. *)
+implement bidi_mirrors_parse(source) = let
+    val len = buf_len(source)
+in
+    if len <= SZ_MAX_VALUE / 8 then let
+        val [k:int] output = alloc(8 * len)
+    in
+        parsed(len, source, output)
+    end else
+        MirrorsRejected(@{failure = MirrorData(), code = 0})
+end
 
 implement bidi_mirrors_load(input) =
     case+ input of

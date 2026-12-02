@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -14,7 +16,7 @@ staload "data_text/bidi/bidi_line.sats"
 
 (* The work covers the document positions start..start+w: its position i takes the paragraph level of
    the document position start + i < k. *)
-fun copy_levels{k,s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
+fun copy_levels{k,s,w:nat | s + w <= k; k <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
     m: int(m),
     document: !BidiDocumentOf(k),
     work: !BidiWorkOf(w),
@@ -29,7 +31,7 @@ fun copy_levels{k,s,w:nat | s + w <= k}{m,i:nat | i + m <= w} .<m>. (
         copy_levels(m - 1, document, work, start, i + 1)
     end
 
-fun ordered_line{k,s,f:nat | s <= f; f <= k}(
+fun ordered_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
     document: !BidiDocumentOf(k),
     work: BidiWorkOf(f - s),
     start: int(s)
@@ -42,8 +44,7 @@ fun ordered_line{k,s,f:nat | s <= f; f <= k}(
         else
             bidi_document_base_at(document, start)
     val () = bidi_line_reset(work, n, base)
-    val order = bidi_line_order(work, n)
-    val () = bidi_order_shift(order, start)
+    val order = bidi_line_order_from(work, n, start)
     val () = bidi_dispose(work)
 in
     LineOrdered(order)
@@ -62,26 +63,24 @@ fun in_paragraph{k,s,f:nat | s <= f; f <= k}(
     else
         false
 
-fun made_line{k,s,f:nat | s <= f; f <= k}(
+fun made_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
     document: !BidiDocumentOf(k),
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
     start: int(s),
     finish: int(f)
-): BidiLineOrdered =
-    case+ bidi_make_range(map, text, start, finish) of
-    | ~WorkRejected() => LineRejected()
-    | ~WorkMade(work) => ordered_line{k,s,f}(document, work, start)
+): BidiLineOrdered = ordered_line{k,s,f}(document, bidi_make_span(map, text, start, finish), start)
 
 implement bidi_document_line(document, map, text, start, finish) = let
     val s = airlock_int(start)
     val f = airlock_int(finish)
+    val count = bidi_document_count(document)
 in
     if s < 0 then
         LineRejected()
     else if f < s then
         LineRejected()
-    else if f > bidi_document_count(document) then
+    else if f > count then
         LineRejected()
     else if in_paragraph(document, s, f) then
         made_line(document, map, text, s, f)

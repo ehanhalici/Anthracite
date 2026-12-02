@@ -2,13 +2,16 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "data_text/bidi/bidi_column.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
 (* d open isolates are on the stack at scalar i, so d <= i: every push is a free slot. *)
-fun match_one{w:nat}{i:nat | i < w}{d:nat | d <= i}(
+fun match_one{w:nat | w <= SZ_MAX}{i:nat | i < w}{d:nat | d <= i}(
     work: !BidiWorkOf(w),
     stack: !arrayptr(Ix(w), w),
     depth: int(d),
@@ -32,7 +35,7 @@ in
     end
 end
 
-fun match_all{w:nat}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
+fun match_all{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     stack: !arrayptr(Ix(w), w),
@@ -49,7 +52,7 @@ fun match_all{w:nat}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
 
 implement bidi_match_isolates(work) = let
     val n = bidi_count(work)
-    val stack = mem_array_make_range(n)
+    val stack = bidi_ix_column(n)
     val () = match_all(n, work, stack, 0, 0)
 in
     mem_array_free(stack, i2sz(n))

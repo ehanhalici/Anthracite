@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -6,9 +7,14 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_line.sats"
 
 (* n scalars: the level and base columns hold n bytes, the paragraph-end column
-   4*n bytes, checked once where they are allocated. *)
+   4*n bytes, checked once where they are allocated; n is a size (n <= SZ_MAX). *)
 datavtype BidiDocumentOf(n:int) =
-    {a,b,c:nat | n <= a; n <= b; 4 * n <= c} BidiDocument(n) of (BufN(a), BufN(b), BufN(c), int(n))
+    {a,b,c:nat | n <= a; n <= b; 4 * n <= c; n <= SZ_MAX} BidiDocument(n) of (
+        BufN(a),
+        BufN(b),
+        BufN(c),
+        int(n)
+    )
 
 vtypedef BidiDocument = [n:nat] BidiDocumentOf(n)
 
@@ -44,7 +50,7 @@ fun bidi_document_make{k:nat}(
     brackets: !BidiBrackets,
     direction: ParagraphDirection
 ): BidiDocumentBuilt(k)
-fun bidi_document_count{n:nat}(document: !BidiDocumentOf(n)): int(n)
+fun bidi_document_count{n:nat}(document: !BidiDocumentOf(n)): [n <= SZ_MAX] int(n)
 fun bidi_document_dispose(document: BidiDocument): void
 
 (* Borrow paragraph levels; L1 changes only this line's temporary work buffer.

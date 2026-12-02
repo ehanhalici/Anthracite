@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
@@ -10,7 +12,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_types.sats"
 #include "data_text/private/buf_slot.hats"
 
-fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k}{n,i:nat | i + n <= t} .<n>. (
+fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k; k <= SZ_MAX}{n,i:nat | i + n <= t} .<n>. (
     n: int(n),
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
@@ -30,6 +32,15 @@ fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k}{n,i:nat | i + n <= t} .<n>.
         fill(n - 1, map, text, original, current, i + 1, start, size)
     end
 
+(* The text's value column holds 4 bytes per scalar in a buffer of at most SZ_MAX bytes, so its
+   scalar count is a size: one capacity read gives the bound to the type. *)
+fn text_size{k:nat}(text: !ScalarTextOf(k)): [k <= SZ_MAX] void = let
+    val+ ScalarText(values, starts, ends, count, errors) = text
+    val capacity = bufn_capacity(values) (* its type states 4 * k <= SZ_MAX *)
+in
+    ()
+end
+
 (* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
 fun make_work{k,s,n:nat | s + n <= k}(
     map: !PropertyMap(2),
@@ -37,6 +48,7 @@ fun make_work{k,s,n:nat | s + n <= k}(
     start: int(s),
     n: int(n)
 ): BidiWorkOf(n) = let
+    val () = text_size(text)
     val [a:int] original = alloc(n)
     val [b:int] current = alloc(n)
     val [c:int] levels = alloc(n)
@@ -48,6 +60,8 @@ in
 end
 
 implement bidi_make(map, text) = make_work(map, text, 0, scalar_count(text))
+
+implement bidi_make_span(map, text, start, finish) = make_work(map, text, start, finish - start)
 
 implement bidi_make_range(map, text, start, finish) =
     if start < 0 then

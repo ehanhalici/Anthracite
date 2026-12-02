@@ -2,11 +2,13 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fun next_index{w:nat}{f,i:nat | i < f; f <= w}(
+fun next_index{w:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
     work: !BidiWorkOf(w),
     i: int(i),
     finish: int(f)
@@ -14,7 +16,7 @@ fun next_index{w:nat}{f,i:nat | i < f; f <= w}(
     if not(bidi_class_is_isolate(bidi_original_at(work, i))) then
         i + 1
     else let
-        val matching = airlock_int(bidi_match_at(work, i))
+        val matching = bidi_match_at(work, i)
     in
         if matching < 0 then
             finish
@@ -26,7 +28,7 @@ fun next_index{w:nat}{f,i:nat | i < f; f <= w}(
             matching + 1
     end
 
-fun strong_index{w:nat}{f,i:nat | i <= f; f <= w} .<f-i>. (
+fun strong_index{w:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
     finish: int(f),
     work: !BidiWorkOf(w),
     i: int(i)
@@ -38,7 +40,7 @@ fun strong_index{w:nat}{f,i:nat | i <= f; f <= w} .<f-i>. (
     else
         strong_index(finish, work, next_index(work, i, finish))
 
-fun strong_level{w,f,s:nat | f <= w}(
+fun strong_level{w,f,s:nat | f <= w; w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     start: int(s),
     finish: int(f),
@@ -57,11 +59,18 @@ fun strong_level{w,f,s:nat | f <= w}(
             1
     end
 
-implement bidi_paragraph_level(work, direction) =
+implement bidi_paragraph_level(work, direction) = let
+    val n = bidi_count(work)
+in
     case+ direction of
     | ForceLtr() => 0
     | ForceRtl() => 1
-    | AutoLtr() => strong_level(work, 0, bidi_count(work), 0)
-    | AutoRtl() => strong_level(work, 0, bidi_count(work), 1)
+    | AutoLtr() => strong_level(work, 0, n, 0)
+    | AutoRtl() => strong_level(work, 0, n, 1)
+end
 
-implement bidi_first_strong_level(work, start, finish) = strong_level(work, start, finish, 0)
+implement bidi_first_strong_level(work, start, finish) = let
+    val n = bidi_count(work)
+in
+    strong_level(work, start, finish, 0)
+end

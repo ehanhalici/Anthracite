@@ -1,26 +1,26 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_sequence.sats"
 
-(* Nine columns of n entries (the capacity of the paragraph). The columns that
-   hold positions are typed: active holds positions below n, the run of a
-   scalar and the links hold a run below n or ~1, starts and ends hold 0..n.
-   Each value is proven where it is written, so every read is already a
-   position of the work or of the runs. The four word columns of flags and
-   levels hold 4*n bytes, checked once when the runs are made. *)
+(* Nine columns of n entries (the capacity of the paragraph), each typed: active holds positions below
+   n, the run of a scalar and the links hold a run below n or ~1, starts and ends hold 0..n, the
+   incoming flags are bools and the before / after / run levels are levels below 256. Each value is
+   proven where it is written, so every read is already a value of its range. n is the size of a
+   work, so a size too (n <= SZ_MAX). *)
 typedef CountOf(n:int) = [k:int | 0 <= k; k <= n] int(k)
 
 datavtype BidiRunsOf(n:int) =
-    {c,d,e,f:nat | 4 * n <= c; 4 * n <= d; 4 * n <= e; 4 * n <= f} BidiRuns(n) of (
+    {n <= SZ_MAX} BidiRuns(n) of (
         arrayptr(Ix(n), n),
         arrayptr(PosOf(n), n),
         arrayptr(CountOf(n), n),
         arrayptr(CountOf(n), n),
         arrayptr(PosOf(n), n),
-        BufN(c),
-        BufN(d),
-        BufN(e),
-        BufN(f),
+        arrayptr(bool, n),
+        arrayptr(BidiLevel, n),
+        arrayptr(BidiLevel, n),
+        arrayptr(BidiLevel, n),
         int(n)
     )
 
@@ -32,9 +32,9 @@ typedef RunCountsOf(n:int) = [a,r:nat | r <= a; a <= n] @{
     runs = int(r)
 }
 
-fun bidi_runs_make{n:nat}(capacity: int(n)): BidiRunsOf(n)
+fun bidi_runs_make{n:nat | n <= SZ_MAX}(capacity: int(n)): BidiRunsOf(n)
 fun bidi_runs_dispose(runs: BidiRuns): void
-fun bidi_runs_capacity{n:nat}(runs: !BidiRunsOf(n)): int(n)
+fun bidi_runs_capacity{n:nat}(runs: !BidiRunsOf(n)): [n <= SZ_MAX] int(n)
 fun bidi_runs_build{n:nat}(runs: !BidiRunsOf(n), work: !BidiWorkOf(n)): RunCountsOf(n)
 (* false when the stored columns break an invariant of the build pass (an empty run, an isolate whose
    matching PDI is in no run); the caller reports the paragraph as rejected. *)
@@ -42,7 +42,7 @@ fun bidi_runs_link{n:nat}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     counts: RunCountsOf(n),
-    base: int
+    base: BidiBase
 ): bool
 
 (* The isolating run sequence rooted at run i, following the stored links. *)
@@ -87,10 +87,21 @@ fun bidi_run_set_next{n:nat}{i:nat | i < n}{c:int | ~1 <= c; c < n}(
 ): void
 fun bidi_run_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): bool
 fun bidi_run_set_incoming{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): void
-(* The levels are 32-bit words read through a checked reader: a word above 255 is logged and read as 255. *)
 fun bidi_run_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
-fun bidi_run_set_before{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void
+fun bidi_run_set_before{n:nat}{i:nat | i < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    level: BidiLevel
+): void
 fun bidi_run_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
-fun bidi_run_set_after{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void
+fun bidi_run_set_after{n:nat}{i:nat | i < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    level: BidiLevel
+): void
 fun bidi_run_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i)): BidiLevel
-fun bidi_run_set_level{n:nat}{i:nat | i < n}(runs: !BidiRunsOf(n), i: int(i), level: int): void
+fun bidi_run_set_level{n:nat}{i:nat | i < n}(
+    runs: !BidiRunsOf(n),
+    i: int(i),
+    level: BidiLevel
+): void

@@ -2,7 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+#include "mem_array.hats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/utf8/utf8.sats"
@@ -16,7 +19,7 @@ typedef EnclosedDirections = @{
     right = bool
 }
 
-fun enclosed{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun enclosed{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -35,7 +38,7 @@ fun enclosed{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     end
 
 (* Scans positions i-1 down to 0; the remaining prefix length i is the metric. *)
-fun preceding{s:nat}{w:nat}{i:nat | i <= s} .<i>. (
+fun preceding{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<i>. (
     i: int(i),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w)
@@ -51,7 +54,7 @@ fun preceding{s:nat}{w:nat}{i:nat | i <= s} .<i>. (
             preceding(i - 1, work, seq)
     end
 
-fun pair_direction{s:nat}{w:nat}{o,c:nat | o < c; c < s}(
+fun pair_direction{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     opening: int(o),
@@ -74,7 +77,7 @@ in
         preceding(opening, work, seq)
 end
 
-fun marks{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
+fun marks{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
@@ -95,7 +98,7 @@ fun marks{s:nat}{w:nat}{m,i:nat | i + m <= s} .<m>. (
         end
     end
 
-fun set_bracket{s:nat}{w:nat}{i:nat | i < s}(
+fun set_bracket{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i),
@@ -106,7 +109,7 @@ in
     marks(bidi_sequence_count(seq) - (i + 1), work, seq, i + 1, direction)
 end
 
-fun resolve_pair{s:nat}{w:nat}{o,c:nat | o < c; c < s}(
+fun resolve_pair{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     opening: int(o),
@@ -123,25 +126,23 @@ in
     end
 end
 
-(* The stored closing position is parsed once per pair, against the sequence;
-   false when a stored position is not a later position of the sequence. *)
-fun resolve{s:nat}{w:nat}{c:nat | 4 * s <= c}{m,i:nat | i + m <= s} .<m>. (
+(* A stored closing position is a position of the sequence by its type; false when it is not a
+   later one than its opening (the pairing writes each closing after its opening). *)
+fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     m: int(m),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
-    pairs: !BufN(c),
+    pairs: !arrayptr(PosOf(s), s),
     i: int(i)
 ): bool =
     if m = 0 then
         true
     else let
-        val closing = airlock_int(bufn_get32(pairs, i))
+        val closing = arrayptr_get_at_gint<PosOf(s)>(pairs, i)
     in
         if closing < 0 then
             resolve(m - 1, work, seq, pairs, i + 1)
         else if closing <= i then
-            false
-        else if closing >= bidi_sequence_count(seq) then
             false
         else let
             val () = resolve_pair(work, seq, i, closing)
@@ -151,12 +152,10 @@ fun resolve{s:nat}{w:nat}{c:nat | 4 * s <= c}{m,i:nat | i + m <= s} .<m>. (
     end
 
 implement bidi_resolve_brackets(data, text, work, seq) = let
+    val n = bidi_sequence_count(seq)
     val pairs = bidi_bracket_pairs(data, text, work, seq)
-    val ok = resolve(bidi_sequence_count(seq), work, seq, pairs, 0)
+    val ok = resolve(n, work, seq, pairs, 0)
+    val () = mem_array_free(pairs, i2sz(n))
 in
-    let
-        val () = bufn_free(pairs)
-    in
-        ok
-    end
+    ok
 end

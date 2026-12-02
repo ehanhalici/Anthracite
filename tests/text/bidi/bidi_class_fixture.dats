@@ -66,6 +66,7 @@ in
     in
         if n >= 0 then let
             val [a:int] original = alloc(n)
+            val original_capacity = bufn_capacity(original) (* its type states n <= SZ_MAX *)
             val [b:int] current = alloc(n)
             val [c:int] levels = alloc(n)
             val none: PosOf(k) = ~1

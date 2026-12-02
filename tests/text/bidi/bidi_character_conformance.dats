@@ -48,7 +48,11 @@ fun check_case(
     val base_error: int = if ieq(base, expected) then 0 else 1
     val level_errors = bidi_fixture_check_levels(source, fields.levels, isub(fields.order, 1), work)
     val order_errors = bidi_fixture_check_order(source, fields.order, finish, order)
-    val resolve_error: int = if resolution.ok then 0 else 1
+    val resolve_error: int =
+        if bidi_links_sound(resolution.links) then
+            0
+        else
+            1
     val errors = iadd(
         direction_error,
         iadd(resolve_error, iadd(base_error, iadd(level_errors, order_errors)))
