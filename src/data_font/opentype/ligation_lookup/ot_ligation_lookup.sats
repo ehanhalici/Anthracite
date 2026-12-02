@@ -6,10 +6,10 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 
 (* The lookup bound to the image it is parsed from (m = the image's n): every subtable and coverage was bound
    once, so a query of it is a proven read with no comparison. *)
-fun ot_ligation_lookup_parse_bound{nb:nat}(
+fun ot_ligation_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: int(g)
 ): OtLigationLookupBoundRead(nb)
 fun ot_ligation_lookup_query_bound{nb,c,m:nat | m <= nb}(
     b: !BufN(nb),

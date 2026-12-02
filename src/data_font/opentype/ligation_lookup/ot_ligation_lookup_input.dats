@@ -2,8 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
@@ -23,10 +26,9 @@ fun walk{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
 in
     if index = count then
         @{maximum = maximum, status = LigationInputReady()}
-    else if ile(remaining, 0) then
+    else if not(ot_layout_charge(remaining, 1)) then
         @{maximum = 0, status = LigationInputBudget()}
     else let
-        val () = remaining := isub(remaining, 1)
         val r =
             gsub_ligature_info_input_in{nb,m}(b, ot_ligation_tables_get(t, index), glyph, remaining)
     in

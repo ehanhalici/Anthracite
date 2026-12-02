@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -13,7 +15,7 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_work.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 
-fun multiple{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
+fun multiple{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     b: !BufN(nb),
     t: !OtSequenceTables(m, n, n),
     glyph: int,
@@ -29,7 +31,7 @@ fun multiple{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
     end else
         @{matched = false, span = @{offset = 0, length = 0}, count = 0}
 
-fun alternate{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
+fun alternate{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     b: !BufN(nb),
     t: !OtSequenceTables(m, n, n),
     glyph: int,

@@ -8,10 +8,10 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
    belong to outer traversal, not this scalar, allocation-free candidate query. *)
 (* The lookup bound to the image it is parsed from (m = the image's n): every subtable and coverage was
    bound once, so a query of it is a proven read with no comparison. *)
-fun ot_single_lookup_parse_bound{nb:nat}(
+fun ot_single_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int
+    glyphs: int(g)
 ): OtSingleLookupBoundRead(nb)
 fun ot_single_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),

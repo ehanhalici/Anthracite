@@ -2,8 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -28,13 +31,12 @@ fun query{m,n,i,c,nb:nat | i <= n; m <= nb} .<n-i>. (
 in
     if index = n then
         @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0, rule = 0}}
-    else if ile(remaining, 0) then
+    else if not(ot_layout_charge(remaining, 1)) then
         @{
             status = LigatureBudget(),
             result = @{matched = false, glyph = 0, components = 0, rule = 0}
         }
     else let
-        val () = remaining := isub(remaining, 1)
         val info = ot_ligation_tables_get(t, index)
         val r = gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining)
     in

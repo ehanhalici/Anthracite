@@ -2,79 +2,89 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
+staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 
-(* A negative total marks a rejected table: the counts below are uint16 reads, so only the
-   stored set count can be negative; it is logged and stops the sum instead of counting as zero. *)
-fun rules{nb,n:nat} .<n>. (left: int(n), b: !BufN(nb), s: OtSpan, i: int, total: llint): llint =
+(* The cost of a ligature subtable is charged against the work budget a piece at a time: each piece
+   is a uint16 count plus one, so it is a proven int, and a budget that a piece exceeds answers false
+   at that piece. The sum of all pieces is the cost, but it is never formed (it can pass an int). *)
+fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
+    left: int(n),
+    b: !BufN(nb),
+    s: OtSpan,
+    i: int(i),
+    budget: &int >> _
+): bool =
     if left = 0 then
-        total
+        true
     else let
         val child = gsub_ligature_rule_in(b, s, i)
+        val size = gsub_ligature_rule_size_in(b, child)
     in
-        rules(
-            left - 1,
-            b,
-            s,
-            iadd(i, 1),
-            total + g0int2int_int_llint(gsub_ligature_rule_size_in(b, child) + 1)
-        )
+        if ot_layout_charge(budget, size + 1) then
+            rules(left - 1, b, s, i + 1, budget)
+        else
+            false
     end
 
-fun rejected(): llint = let
-    val () = println!("event=ligation_cost status=rejected reason=negative_count")
-in
-    ~1LL
-end
-
-fun sets{nb,n,m:nat | m <= nb} .<n>. (
+fun sets{nb,n,i,m:nat | m <= nb; i + n <= SZ_MAX} .<n>. (
     left: int(n),
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
-    i: int,
-    total: llint
-): llint =
+    i: int(i),
+    budget: &int >> _
+): bool =
     if left = 0 then
-        total
+        true
     else let
         val child = gsub_ligature_set_in(b, info, i)
         val count = gsub_ligature_set_count_in(b, child)
-        val value = rules(count, b, child.span, 0, total + g0int2int_int_llint(count + 1))
     in
-        sets(left - 1, b, info, iadd(i, 1), value)
+        if ot_layout_charge(budget, count + 1) then
+            if rules(count, b, child.span, 0, budget) then
+                sets(left - 1, b, info, i + 1, budget)
+            else
+                false
+        else
+            false
     end
 
-(* The ligature payload validated the set count; the None case is a defensive visible reject. *)
-fun cost_in{nb,m:nat | m <= nb}(b: !BufN(nb), info: GsubLigatureInfoOf(m)): llint = let
-    val floor =
-        g0int2int_int_llint(iadd(info.count, iadd(info.coverage.list, info.coverage.ranges)))
-            + 1024LL
+(* The subtable's own bytes: its set offsets and its coverage rows, plus a fixed overhead. Every one
+   of them lies inside the image, which is at most SZ_MAX bytes, so their sum fits an int. *)
+fun cost_in{nb,m:nat | m <= nb; nb <= SZ_MAX}(
+    b: !BufN(nb),
+    info: GsubLigatureInfoOf(m),
+    budget: &int >> _
+): bool = let
+    val coverage = info.coverage
+    val floor = info.count + (coverage.list + coverage.ranges) + 1024
 in
-    case+ nat_ix(info.count) of
-    | ~Some_vt(n) => sets(n, b, info, 0, floor)
-    | ~None_vt() => rejected()
+    if ot_layout_charge(budget, floor) then
+        sets(info.count, b, info, 0, budget)
+    else
+        false
 end
 
+(* A cost the remaining budget cannot pay leaves the budget as it was. *)
 implement ot_ligation_charge{nb,m}(b, info, remaining) = let
-    val cost = cost_in(b, info)
+    val capacity = bufn_capacity(b)
+    var left: int = remaining
+    val paid = cost_in(b, info, left)
 in
-    if cost < g0int2int_int_llint(0) then
-        false
-    else if cost > g0int2int_int_llint(remaining) then
-        false
-    else let
-        val () = remaining := isub(remaining, airlock_i32(cost))
+    if paid then let
+        val () = remaining := left
     in
         true
-    end
+    end else
+        false
 end

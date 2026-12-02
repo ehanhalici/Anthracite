@@ -2,9 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -39,7 +40,7 @@ in
     ot_ligation_tables_append(t, info)
 end
 
-fun read{nb:nat}{n,i:nat | i <= n} .<n-i>. (
+fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
@@ -68,16 +69,11 @@ in
             end
 end
 
-(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
+(* The subtable count is a uint16 in the header's type, so a size. *)
 implement ot_ligation_tables_read{nb}(b, h, glyphs, maximum) = let
     var remaining: int = OT_WORK_BUDGET
+    val capacity = bufn_capacity(b)
+    val n = h.count
 in
-    case+ nat_ix(h.count) of
-    | ~Some_vt(n) =>
-        read(b, h, glyphs, ot_ligation_tables_make{nb}(bufn_capacity(b), n), remaining, maximum)
-    | ~None_vt() => let
-            val () = println!("event=ligation_lookup_ingest status=rejected reason=negative_count")
-        in
-            LigationTablesRejected(ot_error(OtBounds(), h.span))
-        end
+    read(b, h, glyphs, ot_ligation_tables_make{nb}(capacity, n), remaining, maximum)
 end

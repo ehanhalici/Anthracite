@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -8,7 +9,10 @@ fun ot_sequence_action_matches{kind:int}(
     domain: GsubSequenceDomain(kind),
     action: OtLookupKind(1)
 ): bool
-fun ot_sequence_tables_make{m:nat}{n:nat}(image: int(m), count: int(n)): OtSequenceTables(m, n, 0)
+fun ot_sequence_tables_make{m:nat}{n:nat | n <= SZ_MAX}(
+    image: int(m),
+    count: int(n)
+): OtSequenceTables(m, n, 0)
 fun ot_sequence_tables_append{m,n,i:nat | i < n}(
     tables: OtSequenceTables(m, n, i),
     info: GsubSequenceInfoOf(m)

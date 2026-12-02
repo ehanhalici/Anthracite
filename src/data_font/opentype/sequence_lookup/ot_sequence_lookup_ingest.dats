@@ -2,9 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -55,7 +56,7 @@ end
 
 implement ot_sequence_tables_read{kind}{nb}(b, h, glyphs, d) = let
     var remaining: int = OT_WORK_BUDGET
-    val charged = ot_layout_charge(remaining, iadd(h.count, 1))
+    val charged = ot_layout_charge(remaining, h.count + 1)
 in
     if not(charged) then
         SequenceTablesRejected(ot_error(OtCapacity(), h.span))

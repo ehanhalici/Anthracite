@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/nat_ix.hats"
@@ -17,7 +19,7 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 
-fun finished{m,n,g:nat}(
+fun finished{m,n,g:nat | n <= SZ_MAX}(
     h: OtLookupInfo(1),
     glyphs: int(g),
     maximum: int,
@@ -32,7 +34,7 @@ fun finished{m,n,g:nat}(
             LigationLookupBoundRejected(ot_error(OtBounds(), h.span))
         end
 
-fun cache{nb:nat}{g:nat}(
+fun cache{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
@@ -44,7 +46,7 @@ in
     | ~LigationTablesAccepted(t) => finished(h, glyphs, maximum, t)
 end
 
-fun checked{nb:nat}{g:nat}(
+fun checked{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
@@ -53,7 +55,7 @@ fun checked{nb:nat}{g:nat}(
     | ~Some_vt(e) => LigationLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
 
-fun selected{nb:nat}{g:nat}(
+fun selected{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
@@ -69,23 +71,29 @@ fun selected{nb:nat}{g:nat}(
     | SubReverse() => LigationLookupBoundRejected(ot_error(OtUnsupported(), h.span))
 
 implement ot_ligation_lookup_parse_bound(b, s, glyphs) =
-    if not(ot_glyph_domain_valid(glyphs)) then
-        LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+    case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
+    | ~LookupHeaderRejected(e) => LigationLookupBoundRejected(e)
+    | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)
+
+(* The glyph domain, a uint16 above zero, as a static fact of the count. *)
+fun domain{nb:nat}{g:nat}(b: !BufN(nb), s: OtSpan, g: int(g)): OtLigationLookupBoundRead(nb) =
+    if g > 0 then
+        if g <= 65535 then
+            ot_ligation_lookup_parse_bound(b, s, g)
+        else
+            LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
     else
-        case+ nat_ix(glyphs) of
-        | ~None_vt() => let
-                val () =
-                    println!("event=ligation_lookup_parse status=rejected reason=negative_glyphs")
-            in
-                LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-            end
-        | ~Some_vt(g) =>
-            case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
-            | ~LookupHeaderRejected(e) => LigationLookupBoundRejected(e)
-            | ~LookupHeaderAccepted(h) => selected(b, h, g)
+        LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+
+(* The one lift of the plain glyph count of this face; the missing fact is a caller (the substitution
+   graph) that keeps the count as a natural number. A negative count is a glyph-domain rejection. *)
+fun lifted{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtLigationLookupBoundRead(nb) =
+    case+ nat_ix(glyphs) of
+    | ~None_vt() => LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+    | ~Some_vt(g) => domain(b, s, g)
 
 implement ot_ligation_lookup_parse(b, s, glyphs) =
-    case+ ot_ligation_lookup_parse_bound(b, s, glyphs) of
+    case+ lifted(b, s, glyphs) of
     | ~LigationLookupBoundRejected(e) => LigationLookupRejected(e)
     | ~LigationLookupBoundAccepted(lookup) =>
         LigationLookupAccepted(OtLigationLookup(bufn_capacity(b), lookup))

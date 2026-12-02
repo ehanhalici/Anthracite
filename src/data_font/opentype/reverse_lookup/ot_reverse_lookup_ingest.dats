@@ -1,10 +1,9 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
-#include "foundation/nat_ix.hats"
 
 fun merged(a: OtContextLimits, b: OtContextLimits): OtContextLimits =
     @{back = imax(a.back, b.back), input = 1, look = imax(a.look, b.look)}
 
-fun read{nb:nat}{n,k:nat} .<n>. (
+fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(1),
@@ -12,7 +11,7 @@ fun read{nb:nat}{n,k:nat} .<n>. (
     xs: list_vt(OtReverseSlot, k),
     count: int(k),
     limits: &OtContextLimits >> OtContextLimits,
-    remaining: llint
+    remaining: size_t
 ): OtReverseTablesRead =
     if left = 0 then
         ReverseTablesAccepted(ot_reverse_tables_make(xs, count))
@@ -24,7 +23,7 @@ fun read{nb:nat}{n,k:nat} .<n>. (
                 ReverseTablesRejected(e)
             end
         | ~ReverseSlotAccepted(slot) => let
-                val cost = ot_reverse_slot_bytes(slot)
+                val cost = ot_reverse_slot_cost(slot)
                 val () = limits := merged(limits, ot_reverse_slot_limits(slot))
             in
                 if cost > remaining then let
@@ -49,5 +48,5 @@ fun read{nb:nat}{n,k:nat} .<n>. (
 implement ot_reverse_tables_read(b, h, glyphs, limits) = let
     val n = h.count
 in
-    read(n, b, h, glyphs, list_vt_nil(), 0, limits, g0int2int_int_llint(OT_WORK_BUDGET))
+    read(n, b, h, glyphs, list_vt_nil(), 0, limits, i2sz(OT_WORK_BUDGET))
 end

@@ -1,10 +1,14 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 
-fun ot_ligation_tables_make{m:nat}{n:nat}(image: int(m), n: int(n)): OtLigationTables(m, n, 0)
+fun ot_ligation_tables_make{m:nat}{n:nat | n <= SZ_MAX}(
+    image: int(m),
+    n: int(n)
+): OtLigationTables(m, n, 0)
 fun ot_ligation_tables_append{m,n,i:nat | i < n}(
     t: OtLigationTables(m, n, i),
     info: GsubLigatureInfoOf(m)

@@ -24,6 +24,11 @@ fun ot_reverse_slot_parse{nb:nat}(
     index: int
 ): OtReverseSlotRead
 fun ot_reverse_slot_limits(slot: !OtReverseSlot): OtContextLimits
+(* The bytes a slot's coverage cache is charged with against the work budget: its slot count (a size)
+   times the row size, plus a fixed overhead, in size_t (the product of a size and a row size does not
+   wrap a 64-bit size_t). *)
+fun ot_reverse_slot_cost(slot: !OtReverseSlot): size_t
+(* The same as a llint, for the substitution graph's byte total. *)
 fun ot_reverse_slot_bytes(slot: !OtReverseSlot): llint
 fun ot_reverse_tables_read{nb:nat}(
     b: !BufN(nb),
