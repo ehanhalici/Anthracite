@@ -7,6 +7,10 @@ staload "data_font/opentype/definition/gdef_types.sats"
 macdef GLYPH_STORAGE_BYTES_LIMIT = 268435456 (* total bytes of one storage's three column sets *)
 macdef GLYPH_COMPONENT_LIMIT = 268435456 (* sum of ligature components a node may accumulate *)
 macdef GLYPH_RUN_OUTPUT_LIMIT = 268435456 (* glyph ids one multiple substitution may emit *)
+
+stadef GLYPH_RUN_OUTPUT_MAX =
+    268435456 (* the same limit as a static, for the proof 4 * count fits an int *)
+
 macdef GLYPH_ALLOCATION_BYTES_LIMIT =
     268435456 (* bytes of auxiliary tables (stacks, windows, arenas, lookup maps) one pass may allocate *)
 (* Work budget, not a recursion metric: the number of lookup/walk steps one lookup may spend on hostile font input
@@ -174,9 +178,9 @@ typedef GlyphSeed = @{
 }
 
 (* owner is -1 exactly when found is false; otherwise the node id of the ligature owner. *)
-typedef GlyphAssociationView = @{
-    found = bool,
-    owner = GlyphLinkId,
+typedef GlyphAssociationView = [b:bool][o:int | (b && o >= 0) || (~b && o == ~1)] @{
+    found = bool(b),
+    owner = int(o),
     component = int,
     components = int
 }

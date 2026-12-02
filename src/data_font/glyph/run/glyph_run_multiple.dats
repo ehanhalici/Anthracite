@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
@@ -34,7 +35,7 @@ in
     GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
 end
 
-fun table{n,c,u:nat}{k:pos | u + k - 1 <= n}(
+fun table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -51,7 +52,7 @@ fun table{n,c,u:nat}{k:pos | u + k - 1 <= n}(
     else
         expand(phase, meta, s, at, node, used, output, count)
 
-fun fitted{n,c,u:nat}{k:pos}(
+fun fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -61,12 +62,13 @@ fun fitted{n,c,u:nat}{k:pos}(
     count: int(k),
     used: int(u)
 ): GlyphRunEdit(1) =
-    if used + count - 1 > glyph_storage_count(s) then
+    if count - 1 > glyph_storage_count(s) - used then
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
     else
         table(phase, meta, s, at, node, output, count, used)
 
-(* The count is parsed once against the glyph-ID table: 1 <= k and 4*k <= capacity, else GlyphDomain. *)
+(* The sequence fits when used + count - 1 <= the storage count, compared as count - 1 <= n - used.
+   The count is parsed once against the glyph-ID table: 1 <= k <= the output limit, else GlyphDomain. *)
 implement glyph_run_multiple(run, node, output, count) = let
     val+ ~GlyphRun(phase, meta, s) = run
     val k = airlock_int(count)

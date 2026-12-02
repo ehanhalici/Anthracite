@@ -22,7 +22,7 @@
 "src/data_font/glyph/context" = 35
 "src/data_font/glyph/pass" = 63
 "src/data_font/glyph/position" = 177
-"src/data_font/glyph/run" = 52
+"src/data_font/glyph/run" = 4
 "src/data_font/glyph/substitution" = 68
 "src/data_font/native/shape" = 10
 "src/data_font/native/text" = 61

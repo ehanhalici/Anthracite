@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
 fun glyph_run_expansion_meta(
@@ -6,6 +7,12 @@ fun glyph_run_expansion_meta(
     node: int,
     last: GlyphLinkId,
     added: Nat
+): GlyphRunMeta
+(* The counters of a run after the row node was appended and linked last. *)
+fun glyph_run_meta_appended(
+    meta: GlyphRunMeta,
+    node: GlyphLinkId,
+    properties: GlyphSourceProperties
 ): GlyphRunMeta
 (* A node is live when it is in range, below meta.used and not vacant/removed; the result carries the proof i < n. *)
 fun glyph_run_live{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, node: int): GlyphNodeRef(n)
@@ -55,7 +62,7 @@ fun glyph_run_selection{n,c,k:nat | 4 * k <= c}(
     nodes: !BufN(c),
     count: int(k)
 ): GlyphEditStatus
-fun glyph_run_merge{n,c:nat}{k:pos | 4 * k <= c}(
+fun glyph_run_merge{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),

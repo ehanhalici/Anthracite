@@ -18,3 +18,18 @@ implement glyph_run_expansion_meta(meta, node, last, added) =
         nextLigature = meta.nextLigature,
         properties = meta.properties
     }
+
+(* The counters of a run that grew by the row node, which is linked last. The sums are not proven: that
+   live <= used < n is an invariant of the run, not a fact of GlyphRunMeta. *)
+implement glyph_run_meta_appended(meta, node, properties) =
+    @{
+        used = meta.used + 1,
+        live = meta.live + 1,
+        head = if ilt(meta.head, 0) then node else meta.head,
+        tail = node,
+        font = meta.font,
+        glyphs = meta.glyphs,
+        sourceLength = meta.sourceLength,
+        nextLigature = meta.nextLigature,
+        properties = properties
+    }

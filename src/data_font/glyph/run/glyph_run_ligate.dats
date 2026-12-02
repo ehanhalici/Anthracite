@@ -4,12 +4,13 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun accepted{n,c:nat}{k:pos | 4 * k <= c}(
+fun accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
@@ -24,16 +25,13 @@ fun accepted{n,c:nat}{k:pos | 4 * k <= c}(
     in
         if not(glyph_run_cluster_merge(s, mm, nodes, count)) then
             GlyphRunEdited(GlyphRun(phase, meta, s), GlyphOrder())
-        else let
-
-        in
+        else
             case+ glyph_run_merge(s, mm, nodes, count, glyph) of
             | ~MetaUpdated(updated) => GlyphRunEdited(GlyphRun(phase, updated, s), GlyphUpdated())
             | ~MetaRejected() => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
-        end
     end
 
-fun edited{n,c,k:nat | 4 * k <= c}(
+fun edited{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
@@ -44,11 +42,7 @@ fun edited{n,c,k:nat | 4 * k <= c}(
     var mm: GlyphRunMeta = meta
 in
     case+ glyph_run_selection(s, mm, nodes, count) of
-    | GlyphUpdated() =>
-        if count >= 1 then
-            accepted(phase, meta, s, nodes, count, glyph)
-        else
-            GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
+    | GlyphUpdated() => accepted(phase, meta, s, nodes, count, glyph)
     | GlyphUnchanged() => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphUnchanged())
     | GlyphCapacity() => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
     | GlyphNode() => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
@@ -71,7 +65,7 @@ fun parsed{n,c:nat}(
     val k = airlock_int(count)
 in
     if k >= 1 then (
-        if 4 * k <= bufn_capacity(nodes) then
+        if k <= bufn_capacity(nodes) / 4 then
             edited(phase, meta, s, nodes, k, glyph)
         else
             GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())

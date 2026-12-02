@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
@@ -20,17 +20,7 @@ fun attach{n:nat}(
     var sc: GlyphCore = glyph_run_seed_core(seed)
     val () = glyph_run_initial(s, node, sc, tail, ~1)
     val () = glyph_run_next(s, tail, node)
-    val next: GlyphRunMeta = @{
-        used = meta.used + 1,
-        live = meta.live + 1,
-        head = if ieq(meta.head, ~1) then node else meta.head,
-        tail = node,
-        font = meta.font,
-        glyphs = meta.glyphs,
-        sourceLength = meta.sourceLength,
-        nextLigature = meta.nextLigature,
-        properties = GlyphSourceRaw()
-    }
+    val next = glyph_run_meta_appended(meta, node, GlyphSourceRaw())
 in
     GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
 end

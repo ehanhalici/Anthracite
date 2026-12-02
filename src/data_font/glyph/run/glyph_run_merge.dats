@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -57,13 +57,13 @@ in
     glyph_storage_set_core(s, node, forward(core, owner, component))
 end
 
-(* The node table was proven live and ordered by glyph_run_selection; an id outside the run is still reported (false). *)
-fun merge{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i + r <= k} .<r>. (
+(* The node table was proven live and ordered by glyph_run_selection; an id outside the run is still reported (false).
+   The entry of the step with remaining entries still to merge is k - remaining (the owner, entry 0, is merged into). *)
+fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
-    index: int(i),
     weights: !BufN(d),
     owner: int,
     summary: MergeSummary
@@ -71,7 +71,7 @@ fun merge{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i + r <= k} .<r>. (
     if remaining = 0 then
         @(true, summary)
     else
-        case+ glyph_storage_node(s, bufn_get32(nodes, index)) of
+        case+ glyph_storage_node(s, bufn_get32(nodes, count - remaining)) of
         | @{found = false, at = _} => @(false, summary)
         | @{found = true, at = node} => let
                 val core = glyph_storage_core(s, node)
@@ -88,14 +88,14 @@ fun merge{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i + r <= k} .<r>. (
                     s,
                     nodes,
                     count,
-                    index + 1,
                     weights,
                     owner,
                     @{
                         start = imin(summary.start, core.sourceStart),
                         limit = imax(summary.limit, core.sourceEnd),
                         cluster = imin(summary.cluster, core.cluster),
-                        components = iadd(summary.components, bufn_get32(weights, index)),
+                        components =
+                            iadd(summary.components, bufn_get32(weights, count - remaining)),
                         tail = tail,
                         ignorable = summary.ignorable andalso core.ignorable
                     }
@@ -189,7 +189,6 @@ fun finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
         s,
         nodes,
         count,
-        1,
         weights,
         owner,
         @{
@@ -216,28 +215,30 @@ implement glyph_run_merge_counted(s, meta, nodes, weights, count, glyph, kind) =
     | @{found = false, at = _} => MetaRejected()
     | @{found = true, at = owner} => finish(s, meta, nodes, weights, count, glyph, kind, owner)
 
-fun weights{n,c,d,k,i,l:nat | 4 * k <= c; 4 * k <= d; i + l <= k} .<l>. (
+(* The entry of the step with left entries still to weigh is k - left. *)
+fun weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
     left: int(l),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     values: !BufN(d),
-    count: int(k),
-    i: int(i)
+    count: int(k)
 ): bool =
     if left = 0 then
         true
-    else
+    else let
+        val i = count - left
+    in
         case+ glyph_storage_node(s, bufn_get32(nodes, i)) of
         | @{found = false, at = _} => false
         | @{found = true, at = node} => let
                 val core = glyph_storage_core(s, node)
                 val () = bufn_set32(values, i, component_weight(core))
             in
-                weights(left - 1, s, nodes, values, count, i + 1)
+                weights(left - 1, s, nodes, values, count)
             end
+    end
 
-fun settled{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
-    ready: bool,
+fun weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
@@ -245,15 +246,14 @@ fun settled{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     count: int(k),
     glyph: int
 ): GlyphMetaOutcome =
-    if ready then
+    if weights(count, s, nodes, values, count) then
         glyph_run_merge_counted(s, meta, nodes, values, count, glyph, MergeLigature())
     else
         MetaRejected()
 
 implement glyph_run_merge(s, meta, nodes, count, glyph) = let
     val values = bufn_make(4 * count)
-    val ready = weights(count, s, nodes, values, count, 0)
-    val updated = settled(ready, s, meta, nodes, values, count, glyph)
+    val updated = weighed(s, meta, nodes, values, count, glyph)
     val () = bufn_free(values)
 in
     updated

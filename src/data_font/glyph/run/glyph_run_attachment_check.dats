@@ -3,13 +3,15 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun chain{n,r:nat} .<r>. (
+(* The hops left are remaining + 1: the walk takes at most meta.used + 1 of them, so it starts at
+   meta.used and ends below zero. *)
+fun chain{n:nat}{r:int | r >= ~1} .<r+1>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -20,7 +22,7 @@ fun chain{n,r:nat} .<r>. (
         AttachmentValid()
     else if ieq(node, cursor) then
         AttachmentCycle()
-    else if remaining = 0 then
+    else if remaining < 0 then
         AttachmentInvalid()
     else
         case+ glyph_run_live(s, meta, cursor) of
@@ -37,9 +39,9 @@ fun walked{n:nat}(
     node: int,
     parent: int
 ): GlyphAttachmentCheck = let
-    val fuel: Nat = meta.used + 1
+    val hops: Nat = meta.used
 in
-    chain(fuel, s, meta, node, parent)
+    chain(hops, s, meta, node, parent)
 end
 
 implement glyph_run_attachment_check(s, meta, node, p) =

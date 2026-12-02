@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
@@ -71,25 +72,28 @@ end
 fun widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)): GlyphStoredLinks(m) =
     @{life = l.life, previous = l.previous, next = l.next}
 
-fun copy{n,m,r,i:nat | i + r <= n; n <= m} .<r>. (
+(* The row of the step with remaining rows still to copy is n - remaining: the rows go in order and
+   the index is a subtraction of naturals. *)
+fun copy{n,m,r:nat | r <= n; n <= m} .<r>. (
     remaining: int(r),
+    count: int(n),
     source: !GlyphStorage(n),
-    target: !GlyphStorage(m),
-    index: int(i)
+    target: !GlyphStorage(m)
 ): void =
     if remaining = 0 then
         ()
     else let
+        val index = count - remaining
         val () = glyph_storage_set_core(target, index, glyph_storage_core(source, index))
         val () =
             glyph_storage_set_links(target, index, widen{n,m}(glyph_storage_links(source, index)))
         val () = glyph_storage_set_position(target, index, glyph_storage_position(source, index))
     in
-        copy(remaining - 1, source, target, index + 1)
+        copy(remaining - 1, count, source, target)
     end
 
 implement glyph_storage_copy{n,m}(source, target) = let
     val count = glyph_storage_count(source)
 in
-    copy(count, source, target, 0)
+    copy(count, count, source, target)
 end
