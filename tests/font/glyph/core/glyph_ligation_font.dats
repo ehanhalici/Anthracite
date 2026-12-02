@@ -225,7 +225,7 @@ fun checked(b: !Buf, info: SfntInfo, h: OtLayoutInfo, s: string): Nat =
         end
 
 fun face(f: !SfntFace, s: string): Nat = let
-    val+ SfntFace(b, info) = f
+    val+ SfntFace(b, info, _) = f
 in
     case+ sfnt_info_table(info, TableGsub()) of
     | ~NoSfntTable() => 1

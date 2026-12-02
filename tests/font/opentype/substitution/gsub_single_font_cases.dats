@@ -126,7 +126,7 @@ fun table(b: !Buf, info: SfntInfo, font: SingleTestFont): Nat =
     | ~HasSfntTable(s) => header(b, s, info.glyphs, font)
 
 fun face(face: !SfntFace, font: SingleTestFont): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     table(b, info, font)
 end

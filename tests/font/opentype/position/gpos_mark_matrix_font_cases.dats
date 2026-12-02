@@ -151,7 +151,7 @@ in
 end
 
 fun face(f: !SfntFace, which: TestFace): Nat = let
-    val+ SfntFace(b, info) = f
+    val+ SfntFace(b, info, _) = f
 in
     case+ sfnt_info_table(info, TableGpos()) of
     | ~NoSfntTable() => 1

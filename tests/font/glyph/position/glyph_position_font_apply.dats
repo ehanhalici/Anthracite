@@ -218,7 +218,7 @@ fun example(
     ppem: int,
     oracle: string
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     var errors: Nat = 0
     val run = nominal_test_arabic_run(face, db, text, joining, errors)
     val p = adjust(
@@ -237,7 +237,7 @@ in
 end
 
 implement position_font_apply(face, db, joining, ppem, oracle) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val m = nominal_test_metadata(b, info)
     val source = nominal_test_bytes("بَب")
     val text = nominal_test_decode(source)

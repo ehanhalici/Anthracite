@@ -191,7 +191,7 @@ in
 end
 
 implement nominal_test_arabic_run(face, db, text, joining, errors) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val m = nominal_test_metadata(b, info)
     and mask = nominal_test_mask()
     val g = graph(b, info, m)

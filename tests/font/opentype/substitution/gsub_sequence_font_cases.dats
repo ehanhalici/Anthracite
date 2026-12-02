@@ -195,7 +195,7 @@ fun gsub(b: !Buf, info: SfntInfo): Nat =
                 reference(b, h, info.glyphs)
 
 fun face(face: !SfntFace): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     gsub(b, info)
 end

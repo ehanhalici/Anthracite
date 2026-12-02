@@ -115,7 +115,7 @@ fun reused(
     mcm: !PropertyMap(9),
     profile: OtShapeProfile
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val kept = native_shape_plans_count(cache)
     val miss = (
         case+ native_shape_plan_take_t(
@@ -166,7 +166,7 @@ fun planned(
     mcm: !PropertyMap(9),
     profile: OtShapeProfile
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     case+ native_shape_plan_parse_t(b, cache, native_test_request(profile), native_test_masks()) of
     | ~NativePlanRejected(e) => 1
@@ -185,7 +185,7 @@ fun cached(
     mcm: !PropertyMap(9),
     profile: OtShapeProfile
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     case+ native_shape_cache_parse_t(b, info, 3) of
     | ~NativeCacheRejected(e) => 1

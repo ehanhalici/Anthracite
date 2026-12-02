@@ -130,8 +130,8 @@ in
     case+ open_face(path, file, note) of
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
-            val+ ~SfntFace(b, info) = face
-            val bind = install_fallback(f, b, info)
+            val+ ~SfntFace(b, info, loca) = face
+            val bind = install_fallback(f, b, info, loca)
             val () = font_note_fallback_path(f, path)
             val () = clear_atlas(f)
             val () = clear_cache(f)
@@ -147,8 +147,8 @@ in
     case+ open_face(path, file, note) of
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
-            val+ ~SfntFace(b, info) = face
-            val bind = install_symbol(f, b, info)
+            val+ ~SfntFace(b, info, loca) = face
+            val bind = install_symbol(f, b, info, loca)
             val () = clear_atlas(f)
             val () = clear_cache(f)
             val () = drop_tex(f)
@@ -163,8 +163,8 @@ in
     case+ open_face(path, file, note) of
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
-            val+ ~SfntFace(b, info) = face
-            val bind = install_emoji(f, b, info)
+            val+ ~SfntFace(b, info, loca) = face
+            val bind = install_emoji(f, b, info, loca)
             val () = clear_atlas(f)
             val () = clear_cache(f)
             val () = drop_tex(f)
@@ -186,10 +186,10 @@ in
 end
 
 fun commit_font(f: !Font, face: SfntFace): SfntBind = let
-    val+ ~SfntFace(b, info) = face
+    val+ ~SfntFace(b, info, loca) = face
     val () = put_file(f, b)
     val () = install_face_metrics(f, info)
-    val bind = install_face_tables(f, info)
+    val bind = install_face_tables(f, info, loca)
     val () = store_ttf_metrics(f)
     val () = fit_px_after_load(f)
 in

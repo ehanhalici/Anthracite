@@ -194,7 +194,7 @@ fun gdef(b: !Buf, info: SfntInfo): OtChild =
     | ~HasSfntTable(s) => @{kind = ChildPresent(), span = s}
 
 fun face(f: !SfntFace, font: SingleTestFont): Nat = let
-    val+ SfntFace(b, info) = f
+    val+ SfntFace(b, info, _) = f
 in
     case+ glyph_metadata_parse_t(b, gdef(b, info), 3, info.glyphs) of
     | ~GlyphMetadataRejected(e) => 1

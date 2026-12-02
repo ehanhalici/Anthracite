@@ -106,11 +106,10 @@ macdef SfntCharacterMap() = @{kind = SfntCharacterMapError(), code = 0, note = S
 macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0, note = SfntNoteNone()}
 
 (* The parsed face of an image of n bytes (image = n, the length it was parsed at). Every span lies inside the image; hmtx holds
-   the hmetrics long metrics and the glyphs - hmetrics trailing bearings; loca holds
-   loca_entries offsets (glyphs + 1 for a TrueType outline, 0 for CFF) of 4 bytes when
-   long_loca, else 2. These are the facts the lookups read under, so they need no check. *)
-typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat;
-    lb:bool |
+   the hmetrics long metrics and the glyphs - hmetrics trailing bearings; loca_entries is
+   glyphs + 1 for a TrueType outline and 0 for CFF (the glyph locations themselves are decoded
+   into SfntLoca). These are the facts the lookups read under, so they need no check. *)
+typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat |
     n <= SZ_MAX;
     g <= 65535;
     m <= g;
@@ -119,7 +118,6 @@ typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat;
     4 * m + 2 * (g - m) <= hl;
     lo + ll <= n;
     (e == 0 || e == g + 1);
-    ((lb && 4 * e <= ll) || (~lb && 2 * e <= ll));
     go + gl <= n;
     co + cl <= n
 ] @{
@@ -131,7 +129,6 @@ typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat;
     line_gap = int,
     glyphs = int(g),
     hmetrics = int(m),
-    long_loca = bool(lb),
     loca_entries = int(e),
     outline = SfntOutlineKind,
     glyf = @{offset = int(go), length = int(gl)},
@@ -185,8 +182,23 @@ typedef SfntCffSubrs = [n,l:nat | l <= n][gp,lp:int] @{
     locals = int(lp)
 }
 
+(* The glyf spans of the glyphs of a face, one per glyph, decoded once from loca when the face is
+   parsed: element k is the span of glyph k proven inside the image of image bytes, so a lookup
+   reads it without a check. glyf is where the glyf table starts (the place of an empty glyph). A
+   face without loca (CFF, or no face) has none. *)
+datavtype SfntLoca =
+      SfntNoLoca
+    | {m,go,c:nat | go <= m}{l:addr} SfntLocaOf of (
+          int(m),
+          int(go),
+          arrayptr(SfntSpanOf(m), l, c),
+          int(c)
+      )
+
+fun sfnt_loca_free(loca: SfntLoca): void
+
 datavtype SfntParsed =
-      ValidSfnt of SfntInfo
+      ValidSfnt of (SfntInfo, SfntLoca)
     | InvalidSfnt of SfntError
 
 typedef SfntMetadata = @{
@@ -197,7 +209,7 @@ typedef SfntMetadata = @{
 fun sfnt_metadata_empty(): SfntMetadata
 
 datavtype SfntFace =
-    SfntFace of (Buf, SfntInfo)
+    SfntFace of (Buf, SfntInfo, SfntLoca)
 
 datavtype SfntLoaded =
       LoadedSfnt of SfntFace
@@ -281,15 +293,6 @@ fun sfnt_map_direct{n,m,c:nat | m <= n}(
     cp: int(c)
 ): [g:nat] int(g)
 fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
-(* The glyf bytes of glyph gid of a TrueType face, read from loca under the proven
-   entry count; an id outside the face (or a CFF face) has the empty span at glyf. A loca pair
-   that is reversed or leaves the image is rejected and read as the empty span (nothing printed):
-   the span is proven inside the image, so every read of the glyph is a proven index. *)
-fun sfnt_glyph_span_n{n,m,g:nat | m <= n}(
-    b: !BufN(n),
-    info: SfntInfoOf(m),
-    gid: int(g)
-): SfntSpanOf(m)
 
 (* A span with the length of the image it was proven in: a reader of the glyph bytes proves
    its offsets against image, and compares that length with the bytes it reads (one comparison). *)
@@ -303,7 +306,11 @@ typedef SfntWindow = [n,o,l:nat | o + l <= n] @{
    the lookup and the face bound to it by one comparison (sfnt_info_bind). *)
 fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): GlyphMetrics
-fun sfnt_glyph_window_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): SfntWindow
+(* The glyf bytes of glyph gid of a TrueType face, read from its decoded locations: the span is
+   proven inside the image, so every read of the glyph is a proven index. An id outside the face
+   has the empty span at glyf; a face without loca, or one of other bytes (its image length is
+   compared with that of b once), the empty span at 0. *)
+fun sfnt_glyph_window_in{g:nat}(b: !Buf, loca: !SfntLoca, gid: int(g)): SfntWindow
 (* The same lookups over a borrowed image: indexed for the lookup, the face bound to it by one
    comparison (a face of other bytes finds nothing), then the proven readers. *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)

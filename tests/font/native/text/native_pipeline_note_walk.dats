@@ -141,7 +141,7 @@ fun shaped(
     item: NativeTextItem,
     stats: PipelineNoteStats
 ): PipelineNoteStats = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val masks: OtShapeMasks = @{initial = 1u, medial = 2u, final = 4u, isolated = 8u, mirror = 16u}
 in
     case+ native_text_item_shape_t(

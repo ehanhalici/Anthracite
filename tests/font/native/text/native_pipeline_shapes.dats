@@ -109,7 +109,7 @@ fun shaped{kA:nat}(
     cache: !NativeShapeCache,
     item: NativeTextItem
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val masks: OtShapeMasks = @{initial = 1u, medial = 2u, final = 4u, isolated = 8u, mirror = 16u}
 in
     case+ native_text_item_shape_t(
@@ -197,7 +197,7 @@ fun cached(
     lc: !NativeShapeCache,
     arabic: !SfntFace
 ): Nat = let
-    val+ SfntFace(b, info) = arabic
+    val+ SfntFace(b, info, _) = arabic
 in
     case+ native_shape_cache_parse_t(b, info, 2) of
     | ~NativeCacheRejected(e) => 1
@@ -217,7 +217,7 @@ in
 end
 
 implement pipeline_shape_cases(assets, latin, arabic) = let
-    val+ SfntFace(b, info) = latin
+    val+ SfntFace(b, info, _) = latin
 in
     case+ native_shape_cache_parse_t(b, info, 1) of
     | ~NativeCacheRejected(e) => 1

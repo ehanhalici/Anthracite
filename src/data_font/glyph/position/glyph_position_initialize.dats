@@ -38,7 +38,7 @@ in
 end
 
 implement glyph_position_initialize(face, run, x, y) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val () = buf_index_borrow(b)
     val r = glyph_position_initialize_bytes(b, info, run, x, y)
     val () = buf_unindex_borrow(b)

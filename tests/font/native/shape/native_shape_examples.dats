@@ -120,7 +120,7 @@ fun shaped(
     text: !NativeShapeText,
     words: string
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     case+ native_shape_run_t(
         b,
@@ -144,7 +144,7 @@ end
 implement native_test_example(face, cache, plan, data, normalization, mcm, source, words) = let
     val bytes = nominal_test_bytes(source)
     val text = nominal_test_decode(bytes)
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val errors = (
         case+ native_shape_text_parse_t(b, info, plan, normalization, mcm, text) of
         | ~NativeTextRejected(e) => 1

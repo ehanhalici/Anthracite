@@ -45,7 +45,7 @@ fun layout(b: !Buf, span: OtSpan, glyphs: int): Nat =
         end
 
 fun face(f: !SfntFace): Nat = let
-    val+ SfntFace(b, info) = f
+    val+ SfntFace(b, info, _) = f
 in
     case+ sfnt_info_table(info, TableGsub()) of
     | ~NoSfntTable() => 1

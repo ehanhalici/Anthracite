@@ -97,7 +97,7 @@ fun cached(
     arabic: !SfntFace,
     path: string
 ): Nat = let
-    val+ SfntFace(b, info) = arabic
+    val+ SfntFace(b, info, _) = arabic
 in
     case+ native_shape_cache_parse_t(b, info, 2) of
     | ~NativeCacheRejected(e) => 1
@@ -110,7 +110,7 @@ in
 end
 
 implement pipeline_note_cases(assets, latin, arabic, path) = let
-    val+ SfntFace(b, info) = latin
+    val+ SfntFace(b, info, _) = latin
 in
     case+ native_shape_cache_parse_t(b, info, 1) of
     | ~NativeCacheRejected(e) => 1

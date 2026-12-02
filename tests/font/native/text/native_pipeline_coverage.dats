@@ -9,8 +9,8 @@ fun selected(
     ignored: !PropertyMap(8),
     source: !ScalarText
 ): NativeClusterFace = let
-    val+ SfntFace(pb, pi) = preferred
-    val+ SfntFace(ab, ai) = alternative
+    val+ SfntFace(pb, pi, _) = preferred
+    val+ SfntFace(ab, ai, _) = alternative
 in
     native_text_cluster_face(pb, pi, ab, ai, ignored, source, 0, scalar_count(source))
 end
@@ -75,8 +75,8 @@ in
         in
             1
         end
-    | ~ValidSfnt(info) => let
-            val face = SfntFace(bytes, info)
+    | ~ValidSfnt(info, loca) => let
+            val face = SfntFace(bytes, info, loca)
             val errors: Nat = cases(preferred, face, ignored)
             val () = sfnt_dispose(face)
         in
@@ -97,8 +97,8 @@ in
         in
             1
         end
-    | ~ValidSfnt(info) => let
-            val face = SfntFace(bytes, info)
+    | ~ValidSfnt(info, loca) => let
+            val face = SfntFace(bytes, info, loca)
             val errors: Nat = alternative(face, ignored)
             val () = sfnt_dispose(face)
         in

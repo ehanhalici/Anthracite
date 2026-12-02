@@ -200,7 +200,7 @@ fun gdef(b: !Buf, info: SfntInfo, font: LayoutTestFont): Nat =
         | ~GdefHeaderAccepted(h) => classes(b, info, h, font)
 
 fun face(face: !SfntFace, font: LayoutTestFont): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     gdef(b, info, font)
 end

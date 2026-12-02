@@ -116,7 +116,7 @@ fun example{sq:nat}(
         @{before = BoundaryNone(), after = BoundaryNone()},
         nominal_test_run(face, db, decoded)
     )
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val+ ~SubStageResult(r, status, applied, matches) =
         glyph_substitution_schedule_apply_t(b, g, s, m, source)
     val expected = ot_fixture_words(words)
@@ -170,7 +170,7 @@ fun graph{sq:nat}(
     t: !OtLayoutTable(1, 0),
     s: OtShapeSchedule(1, sq)
 ): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     case+ ot_substitution_graph_parse_t(b, t, 3, info.glyphs) of
     | ~SubstitutionGraphRejected(e) => let
@@ -187,7 +187,7 @@ in
 end
 
 implement shape_test_font(face, db, joining) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val m = nominal_test_metadata(b, info)
     val t = table(b, info, m)
     val errors: Nat =

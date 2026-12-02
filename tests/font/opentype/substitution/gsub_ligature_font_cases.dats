@@ -151,7 +151,7 @@ fun gsub(b: !Buf, info: SfntInfo, font: LigatureTestFont): Nat =
                 oracle(b, h, info.glyphs, font)
 
 fun face(face: !SfntFace, font: LigatureTestFont): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     gsub(b, info, font)
 end

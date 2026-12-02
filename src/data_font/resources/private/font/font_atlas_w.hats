@@ -133,11 +133,14 @@ implement clear_atlas(f) =
             fold@(f)
         end
 
-(* A face is its bytes, its proven SfntInfo and its CFF context; every count, offset and
-   table of the face is read from the info, so a swap moves the whole face at once. *)
-implement install_face_tables(f, info) =
+(* A face is its bytes, its proven SfntInfo, its glyph locations and its CFF context; every
+   count, offset and table of the face is read from them, so a swap moves the whole face at once. *)
+implement install_face_tables(f, info, loca) =
     case+ f of
     | @FONT(s) => let
+            val old = s.loca
+            val () = s.loca := loca
+            val () = sfnt_loca_free(old)
             val () = s.info := @{present = true, info = info}
             val bind = sfnt_direct_fill_bound(s.dir, s.file, info)
             val () =
@@ -171,6 +174,9 @@ implement swap_fb(f) =
                     val td = s.dir;
                     val () = s.dir := s.fb_dir;
                     val () = s.fb_dir := td
+                    val tl = s.loca;
+                    val () = s.loca := s.fb_loca;
+                    val () = s.fb_loca := tl
                 in
                     fold@(f)
                 end
@@ -194,7 +200,7 @@ in
     @(ctx, b)
 end
 
-implement install_fallback(f, b0, info) = let
+implement install_fallback(f, b0, info, loca) = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in
     case+ f of
@@ -204,6 +210,9 @@ in
             val bind = sfnt_direct_fill_bound(s.fb_dir, b, info)
             val old = s.fb_file;
             val () = s.fb_file := Some_vt(b)
+            val old_loca = s.fb_loca;
+            val () = s.fb_loca := loca
+            val () = sfnt_loca_free(old_loca)
             val () = s.fb_info := @{present = true, info = info}
             val () = s.fb_cff_ctx := cff_ctx
             val () = s.fb_has := On
@@ -242,6 +251,9 @@ implement swap_sy(f) =
                     val td = s.dir;
                     val () = s.dir := s.sy_dir;
                     val () = s.sy_dir := td
+                    val tl = s.loca;
+                    val () = s.loca := s.sy_loca;
+                    val () = s.sy_loca := tl
                 in
                     fold@(f)
                 end
@@ -252,7 +264,7 @@ implement swap_sy(f) =
                 end
         end
 
-implement install_symbol(f, b0, info) = let
+implement install_symbol(f, b0, info, loca) = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in
     case+ f of
@@ -262,6 +274,9 @@ in
             val bind = sfnt_direct_fill_bound(s.sy_dir, b, info)
             val old = s.sy_file;
             val () = s.sy_file := Some_vt(b)
+            val old_loca = s.sy_loca;
+            val () = s.sy_loca := loca
+            val () = sfnt_loca_free(old_loca)
             val () = s.sy_info := @{present = true, info = info}
             val () = s.sy_cff_ctx := cff_ctx
             val () = s.sy_has := On
@@ -300,6 +315,9 @@ implement swap_em(f) =
                     val td = s.dir;
                     val () = s.dir := s.em_dir;
                     val () = s.em_dir := td
+                    val tl = s.loca;
+                    val () = s.loca := s.em_loca;
+                    val () = s.em_loca := tl
                 in
                     fold@(f)
                 end
@@ -310,7 +328,7 @@ implement swap_em(f) =
                 end
         end
 
-implement install_emoji(f, b0, info) = let
+implement install_emoji(f, b0, info, loca) = let
     (* The emoji face keeps its layout tables: its ccmp ligatures fold a skin tone modifier or a
        ZWJ sequence into one glyph. The lookup that deletes glyphs is kept inert
        (ot_multiple_lookup_parse). *)
@@ -323,6 +341,9 @@ in
             val bind = sfnt_direct_fill_bound(s.em_dir, b, info)
             val old = s.em_file;
             val () = s.em_file := Some_vt(b)
+            val old_loca = s.em_loca;
+            val () = s.em_loca := loca
+            val () = sfnt_loca_free(old_loca)
             val () = s.em_info := @{present = true, info = info}
             val () = s.em_cff_ctx := cff_ctx
             val () = s.em_has := On
@@ -372,7 +393,7 @@ implement glyph_location(f, gid) =
     | @FONT(s) => let
             val win =
                 if s.info.present then
-                    sfnt_glyph_window_in(s.file, s.info.info, gid)
+                    sfnt_glyph_window_in(s.file, s.loca, gid)
                 else
                     @{image = 0, offset = 0, length = 0}
         in

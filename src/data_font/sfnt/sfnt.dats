@@ -500,43 +500,137 @@ fun outline_kind_of(ver: int): SfntOutlineKind =
 
 (* ---- glyph locations ---- *)
 
-fun loca_long_check{n,lo,i,r:nat | lo + 4 * (i + r) <= n; n <= SZ_MAX} .<r>. (
+implement sfnt_loca_free(loca) =
+    case+ loca of
+    | ~SfntNoLoca() => ()
+    | ~SfntLocaOf{m,go,c}{l}(image, glyf, spans, count) =>
+        mem_array_free<SfntSpanOf(m)>(spans, i2sz(count))
+
+(* Entry i + 1 of a long loca (4-byte entries), read once: not before the entry ahead of it and
+   inside glyf, it ends glyph i, whose span is written. false: the entry is no location. *)
+fun loca_long_spans
+    {n,m:nat | n <= SZ_MAX; m <= SZ_MAX}
+    {lo,go,gl,g,i,r,p:nat | lo + 4 * (g + 1) <= n; go + gl <= m; i + r == g; p <= gl}
+    {l:addr}
+    .<r>.
+(
     r: int(r),
     b: !BufN(n),
     lo: int(lo),
     i: int(i),
-    previous: int,
-    limit: int
+    previous: int(p),
+    glyf: int(go),
+    limit: int(gl),
+    spans: !arrayptr(SfntSpanOf(m), l, g)
 ): bool =
     if r = 0 then
         true
     else let
-        val at = sfnt_u32_at(b, lo + 4 * i)
+        val at = sfnt_u32_at(b, lo + 4 * i + 4)
     in
-        if ilt(at, previous) orelse igt(at, limit) then
+        if at < previous then
             false
-        else
-            loca_long_check(r - 1, b, lo, i + 1, at, limit)
+        else if at > limit then
+            false
+        else let
+            val () = arrayptr_set_at<SfntSpanOf(m)>(
+                spans,
+                i2sz(i),
+                @{offset = glyf + previous, length = at - previous}
+            )
+        in
+            loca_long_spans{n,m}(r - 1, b, lo, i + 1, at, glyf, limit, spans)
+        end
     end
 
-fun loca_short_check{n,lo,i,r:nat | lo + 2 * (i + r) <= n; n <= SZ_MAX} .<r>. (
+(* The same over a short loca (2-byte entries, the offset divided by 2). *)
+fun loca_short_spans
+    {n,m:nat | n <= SZ_MAX; m <= SZ_MAX}
+    {lo,go,gl,g,i,r,p:nat | lo + 2 * (g + 1) <= n; go + gl <= m; i + r == g; p <= gl}
+    {l:addr}
+    .<r>.
+(
     r: int(r),
     b: !BufN(n),
     lo: int(lo),
     i: int(i),
-    previous: int,
-    limit: int
+    previous: int(p),
+    glyf: int(go),
+    limit: int(gl),
+    spans: !arrayptr(SfntSpanOf(m), l, g)
 ): bool =
     if r = 0 then
         true
     else let
-        val at = sfnt_u16_at(b, lo + 2 * i) * 2
+        val at = sfnt_u16_at(b, lo + 2 * i + 2) * 2
     in
-        if ilt(at, previous) orelse igt(at, limit) then
+        if at < previous then
             false
-        else
-            loca_short_check(r - 1, b, lo, i + 1, at, limit)
+        else if at > limit then
+            false
+        else let
+            val () = arrayptr_set_at<SfntSpanOf(m)>(
+                spans,
+                i2sz(i),
+                @{offset = glyf + previous, length = at - previous}
+            )
+        in
+            loca_short_spans{n,m}(r - 1, b, lo, i + 1, at, glyf, limit, spans)
+        end
     end
+
+(* The glyph spans of a long loca whose first entry is inside glyf; false: not a usable loca. *)
+fun loca_long_decode
+    {n,m,lo,go,gl,g:nat | lo + 4 * (g + 1) <= n; go + gl <= m; n <= SZ_MAX; m <= SZ_MAX}
+(
+    b: !BufN(n),
+    m: int(m),
+    lo: int(lo),
+    glyf: int(go),
+    limit: int(gl),
+    glyphs: int(g),
+    loca: &SfntLoca >> _
+): bool = let
+    val first = sfnt_u32_at(b, lo)
+in
+    if first < 0 then
+        false
+    else if first > limit then
+        false
+    else let
+        val spans = mem_array_make_elt<SfntSpanOf(m)>(i2sz(glyphs), @{offset = glyf, length = 0})
+        val valid = loca_long_spans{n,m}(glyphs, b, lo, 0, first, glyf, limit, spans)
+        val () = sfnt_loca_free(loca)
+        val () = loca := SfntLocaOf(m, glyf, spans, glyphs)
+    in
+        valid
+    end
+end
+
+fun loca_short_decode
+    {n,m,lo,go,gl,g:nat | lo + 2 * (g + 1) <= n; go + gl <= m; n <= SZ_MAX; m <= SZ_MAX}
+(
+    b: !BufN(n),
+    m: int(m),
+    lo: int(lo),
+    glyf: int(go),
+    limit: int(gl),
+    glyphs: int(g),
+    loca: &SfntLoca >> _
+): bool = let
+    val first = sfnt_u16_at(b, lo) * 2
+in
+    if first > limit then
+        false
+    else let
+        val spans = mem_array_make_elt<SfntSpanOf(m)>(i2sz(glyphs), @{offset = glyf, length = 0})
+        val valid = loca_short_spans{n,m}(glyphs, b, lo, 0, first, glyf, limit, spans)
+        val () = sfnt_loca_free(loca)
+        val () = loca := SfntLocaOf(m, glyf, spans, glyphs)
+    in
+        valid
+    end
+end
 
 (* ---- the character map ---- *)
 
@@ -837,33 +931,57 @@ in
     ctx.valid
 end
 
-(* The width of a loca entry, 4 bytes or 2: the head's indexToLocFormat, and long_loca of the face
-   as a bool. A named width, not a flag: each constructor carries the bool it stands for. *)
-datatype LocaWidth(lb:bool) =
-      LocaShort(false)
-    | LocaLong(true)
+(* The width of a loca entry, 4 bytes or 2: the head's indexToLocFormat. *)
+datatype LocaWidth =
+      LocaShort
+    | LocaLong
 
-fun loca_flag{lb:bool}(w: LocaWidth(lb)): bool(lb) =
-    case+ w of
-    | LocaShort() => false
-    | LocaLong() => true
+fun loca_width_of{f:int}(format: int(f)): LocaWidth = if format = 1 then LocaLong() else LocaShort()
 
-fun loca_width_of{f:int}(format: int(f)): [lb:bool] LocaWidth(lb) =
-    if format = 1 then LocaLong() else LocaShort()
+(* The glyph locations of a TrueType outline decoded into loca; false: they are not usable (the caller
+   owns loca either way). *)
+fun loca_decode{n,m,g:nat | m <= n; n <= SZ_MAX; g <= 65535}(
+    b: !BufN(n),
+    len: int(m),
+    dir: SfntDirOf(m),
+    width: LocaWidth,
+    glyphs: int(g),
+    loca: &SfntLoca >> _
+): bool = let
+    val lo = dir.loca
+    val gl = dir.glyf
+    val e = glyphs + 1
+in
+    case+ width of
+    | LocaLong() =>
+        if 4 * e > lo.length then
+            false
+        else
+            loca_long_decode(b, len, lo.offset, gl.offset, gl.length, glyphs, loca)
+    | LocaShort() =>
+        if 2 * e > lo.length then
+            false
+        else
+            loca_short_decode(b, len, lo.offset, gl.offset, gl.length, glyphs, loca)
+end
 
-fun loca_fits{lb:bool}{e,l:nat | e <= 65536}(
-    w: LocaWidth(lb),
-    e: int(e),
-    l: int(l)
-): bool((lb && 4 * e <= l) || (~lb && 2 * e <= l)) =
-    case+ w of
-    | LocaLong() => 4 * e <= l
-    | LocaShort() => 2 * e <= l
+(* The outline of the face is usable: glyph locations (kept in loca), or the CFF table. *)
+fun outline_located{n,m,g:nat | m <= n; n <= SZ_MAX; g <= 65535}(
+    b: !BufN(n),
+    len: int(m),
+    dir: SfntDirOf(m),
+    outline: SfntOutlineKind,
+    width: LocaWidth,
+    glyphs: int(g),
+    loca: &SfntLoca >> _
+): bool =
+    case+ outline of
+    | OutlineTrueType() => loca_decode{n,m,g}(b, len, dir, width, glyphs, loca)
+    | OutlineCff() => cff_outline_valid{n,m}(b, len, dir, glyphs)
 
 (* The character map of the face, and the face from its proven tables. *)
 fun face_info
-    {n,m,g,mm,ho,hl:nat;
-        lb:bool |
+    {n,m,g,mm,ho,hl:nat |
         m <= n;
         g <= 65535;
         mm <= g;
@@ -884,16 +1002,22 @@ fun face_info
     line_gap: int,
     glyphs: int(g),
     hm: int(mm),
-    width: LocaWidth(lb),
+    loca: SfntLoca,
     hmtx: @{offset = int(ho), length = int(hl)}
 ): SfntParsed = let
     val c = dir.cmap
 in
-    if c.length < 4 then
+    if c.length < 4 then let
+        val () = sfnt_loca_free(loca)
+    in
         InvalidSfnt(SfntOutline())
-    else
+    end else
         case+ character_map{n,m,g}(b, cmap_selection{n,m}(b, c.offset, c.length), glyphs) of
-        | ~None_vt() => InvalidSfnt(SfntCharacterMap())
+        | ~None_vt() => let
+                val () = sfnt_loca_free(loca)
+            in
+                InvalidSfnt(SfntCharacterMap())
+            end
         | ~Some_vt(cmap) => let
                 val lo = dir.loca
                 val e = (
@@ -901,49 +1025,43 @@ in
                       OutlineTrueType() => glyphs + 1
                     | OutlineCff() => 0
                 ): [e:nat | e == 0 || e == g + 1] int(e)
+                val gl = (
+                    case+ outline of
+                      OutlineTrueType() => dir.glyf
+                    | OutlineCff() => slot_none{m}()
+                ): SfntSlotOf(m)
+                val cf = (
+                    case+ outline of
+                      OutlineTrueType() => slot_none{m}()
+                    | OutlineCff() => dir.cff
+                ): SfntSlotOf(m)
+                val info: SfntInfoOf(m) = @{
+                    image = len,
+                    tables = t,
+                    units = units,
+                    ascender = ascender,
+                    descender = descender,
+                    line_gap = line_gap,
+                    glyphs = glyphs,
+                    hmetrics = hm,
+                    loca_entries = e,
+                    outline = outline,
+                    glyf = @{offset = gl.offset, length = gl.length},
+                    loca = @{offset = lo.offset, length = lo.length},
+                    cff = @{offset = cf.offset, length = cf.length},
+                    hmtx = hmtx,
+                    cmap = cmap,
+                    head = dir.head,
+                    hhea = dir.hhea,
+                    maxp = dir.maxp,
+                    cmap_table = dir.cmap,
+                    kern = dir.kern,
+                    gsub = dir.gsub,
+                    gpos = dir.gpos,
+                    gdef = dir.gdef
+                }
             in
-                if not(loca_fits(width, e, lo.length)) then
-                    InvalidSfnt(SfntLocations())
-                else let
-                    val gl = (
-                        case+ outline of
-                          OutlineTrueType() => dir.glyf
-                        | OutlineCff() => slot_none{m}()
-                    ): SfntSlotOf(m)
-                    val cf = (
-                        case+ outline of
-                          OutlineTrueType() => slot_none{m}()
-                        | OutlineCff() => dir.cff
-                    ): SfntSlotOf(m)
-                    val info: SfntInfoOf(m) = @{
-                        image = len,
-                        tables = t,
-                        units = units,
-                        ascender = ascender,
-                        descender = descender,
-                        line_gap = line_gap,
-                        glyphs = glyphs,
-                        hmetrics = hm,
-                        long_loca = loca_flag(width),
-                        loca_entries = e,
-                        outline = outline,
-                        glyf = @{offset = gl.offset, length = gl.length},
-                        loca = @{offset = lo.offset, length = lo.length},
-                        cff = @{offset = cf.offset, length = cf.length},
-                        hmtx = hmtx,
-                        cmap = cmap,
-                        head = dir.head,
-                        hhea = dir.hhea,
-                        maxp = dir.maxp,
-                        cmap_table = dir.cmap,
-                        kern = dir.kern,
-                        gsub = dir.gsub,
-                        gpos = dir.gpos,
-                        gdef = dir.gdef
-                    }
-                in
-                    ValidSfnt(info)
-                end
+                ValidSfnt(info, loca)
             end
 end
 
@@ -996,30 +1114,16 @@ in
         else if 4 * count + 2 * (glyphs - count) > hm.length then
             InvalidSfnt(SfntMetrics())
         else let
-            val width = loca_width_of(fmt)
-            val lo = dir.loca
-            val e = glyphs + 1
-            val located = (
-                case+ outline of
-                | OutlineTrueType() => (
-                        case+ width of
-                        | LocaLong() =>
-                            if 4 * e > lo.length then
-                                false
-                            else
-                                loca_long_check(e, b, lo.offset, 0, 0, dir.glyf.length)
-                        | LocaShort() =>
-                            if 2 * e > lo.length then
-                                false
-                            else
-                                loca_short_check(e, b, lo.offset, 0, 0, dir.glyf.length)
-                    )
-                | OutlineCff() => cff_outline_valid{n,m}(b, len, dir, glyphs)
-            ): bool
+            var located_spans: SfntLoca = SfntNoLoca()
+            val located =
+                outline_located(b, len, dir, outline, loca_width_of(fmt), glyphs, located_spans)
+            val loca = located_spans
         in
-            if not(located) then
+            if not(located) then let
+                val () = sfnt_loca_free(loca)
+            in
                 InvalidSfnt(SfntLocations())
-            else
+            end else
                 face_info(
                     b,
                     len,
@@ -1032,7 +1136,7 @@ in
                     sfnt_s16_at(b, a.offset + 8),
                     glyphs,
                     count,
-                    width,
+                    loca,
                     @{offset = hm.offset, length = hm.length}
                 )
         end
@@ -1098,7 +1202,7 @@ fun open_parsed(b0: Buf): SfntLoaded = let
     var b = b0
 in
     case+ sfnt_parse(b) of
-    | ~ValidSfnt(info) => LoadedSfnt(SfntFace(b, info))
+    | ~ValidSfnt(info, loca) => LoadedSfnt(SfntFace(b, info, loca))
     | ~InvalidSfnt(error) => let
             val () = buf_free(b)
         in
@@ -1136,13 +1240,14 @@ in
 end
 
 implement sfnt_dispose(face) = let
-    val+ ~SfntFace(b, info) = face
+    val+ ~SfntFace(b, info, loca) = face
+    val () = sfnt_loca_free(loca)
 in
     buf_free(b)
 end
 
 implement sfnt_info(face) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, loca) = face
 in
     info
 end
@@ -1166,7 +1271,6 @@ in
         line_gap = 0,
         glyphs = 0,
         hmetrics = 0,
-        long_loca = false,
         loca_entries = 0,
         outline = OutlineTrueType(),
         glyf = empty,
@@ -1574,70 +1678,6 @@ in
         metrics_of(b, info, k)
 end
 
-(* A rejected loca pair reads as the empty glyph at the glyf start. *)
-fun glyph_span_empty{m,go:nat | go <= m}(glyf: int(go)): SfntSpanOf(m) =
-    @{offset = glyf, length = 0}
-
-(* The loca pair is compared once: the glyph lies after the glyf start and inside the image,
-   else it is rejected and empty. The parse proved the pairs ordered and inside glyf, but that is
-   a fact of the bytes at each entry, not of the type: the three comparisons stay. *)
-fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1; m <= SZ_MAX}(
-    m: int(m),
-    glyf: int(go),
-    start: int(s),
-    finish: int(f)
-): SfntSpanOf(m) =
-    if start < 0 then
-        glyph_span_empty{m,go}(glyf) (* a loca entry beyond the signed domain *)
-    else if finish < start then
-        glyph_span_empty{m,go}(glyf) (* a reversed pair *)
-    else if finish > m - glyf then
-        glyph_span_empty{m,go}(glyf) (* a glyph outside the image *)
-    else
-        @{offset = glyf + start, length = finish - start}
-
-(* Entry k and k+1 of a long loca (4-byte entries), k below the glyph count (so k + 2 <= loca_entries). *)
-fun glyph_span_long
-    {n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 4 * e <= ll; k + 2 <= e; m <= SZ_MAX}
-(
-    b: !BufN(n),
-    m: int(m),
-    lo: int(lo),
-    ll: int(ll),
-    e: int(e),
-    glyf: int(go),
-    k: int(k)
-): SfntSpanOf(m) =
-    glyph_span_between(m, glyf, sfnt_u32_at(b, lo + 4 * k), sfnt_u32_at(b, lo + 4 * k + 4))
-
-(* The same over a short loca (2-byte entries, the offset divided by 2). *)
-fun glyph_span_short
-    {n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 2 * e <= ll; k + 2 <= e; m <= SZ_MAX}
-(
-    b: !BufN(n),
-    m: int(m),
-    lo: int(lo),
-    ll: int(ll),
-    e: int(e),
-    glyf: int(go),
-    k: int(k)
-): SfntSpanOf(m) =
-    glyph_span_between(m, glyf, sfnt_u16_at(b, lo + 2 * k) * 2, sfnt_u16_at(b, lo + 2 * k + 2) * 2)
-
-implement sfnt_glyph_span_n(b, info, gid) = let
-    val lo = info.loca
-    val gl = info.glyf
-in
-    if gid >= info.glyphs then
-        @{offset = gl.offset, length = 0}
-    else if info.loca_entries = 0 then
-        @{offset = gl.offset, length = 0}
-    else if info.long_loca then
-        glyph_span_long(b, info.image, lo.offset, lo.length, info.loca_entries, gl.offset, gid)
-    else
-        glyph_span_short(b, info.image, lo.offset, lo.length, info.loca_entries, gl.offset, gid)
-end
-
 (* A face reads its own bytes: the bind is the one span check of the lookup. *)
 implement sfnt_map_in(b, info, cp) = let
     val () = buf_index_var(b)
@@ -1667,14 +1707,20 @@ in
     m
 end
 
-implement sfnt_glyph_window_in(b, info, gid) = let
-    val () = buf_index_var(b)
-    val len = bufn_len(b)
-    val bound = sfnt_info_bind(info, len)
-    val span = sfnt_glyph_span_n(b, bound, gid)
-    val () = buf_unindex_var(b)
+implement sfnt_glyph_window_in(b, loca, gid) = let
+    val len = buf_len(b)
 in
-    @{image = len, offset = span.offset, length = span.length}
+    case+ loca of
+    | SfntNoLoca() => @{image = len, offset = 0, length = 0}
+    | SfntLocaOf{m,go,c}{l}(image, glyf, spans, count) =>
+        if image <> len then
+            @{image = len, offset = 0, length = 0}
+        else if gid < count then let
+            val span = arrayptr_get_at<SfntSpanOf(m)>(spans, i2sz(gid))
+        in
+            @{image = image, offset = span.offset, length = span.length}
+        end else
+            @{image = image, offset = glyf, length = 0}
 end
 
 (* The lookups over a borrowed image: indexed for the lookup, the face bound to it by one comparison. *)
@@ -1698,7 +1744,7 @@ end
 
 implement sfnt_glyph(face, cp) =
     case+ face of
-    | @SfntFace(b, info) => let
+    | @SfntFace(b, info, loca) => let
             val g = sfnt_map_in(b, info, cp)
         in
             fold@(face);
@@ -1707,7 +1753,7 @@ implement sfnt_glyph(face, cp) =
 
 implement sfnt_glyph_metrics(face, gid) =
     case+ face of
-    | @SfntFace(b, info) => let
+    | @SfntFace(b, info, loca) => let
             val m = metrics_var(b, info, gid)
         in
             fold@(face);

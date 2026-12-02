@@ -68,15 +68,15 @@ fun file_i16_at{n,p:nat | p + 2 <= n}(
 fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)): [v:int] int(v)
 fun clear_atlas(f: !Font): void
 (* Each install answers how the face was bound to its bytes (SfntBind). *)
-fun install_face_tables(f: !Font, info: SfntInfo): SfntBind
+fun install_face_tables(f: !Font, info: SfntInfo, loca: SfntLoca): SfntBind
 fun swap_fb(f: !Font): void
-fun install_fallback(f: !Font, b: Buf, info: SfntInfo): SfntBind
+fun install_fallback(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
 fun font_has_fb(f: !Font): bool
 fun swap_sy(f: !Font): void
-fun install_symbol(f: !Font, b: Buf, info: SfntInfo): SfntBind
+fun install_symbol(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
 fun font_has_sy(f: !Font): bool
 fun swap_em(f: !Font): void
-fun install_emoji(f: !Font, b: Buf, info: SfntInfo): SfntBind
+fun install_emoji(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
 fun font_has_em(f: !Font): bool
 fun drop_tex(f: !Font): void
 fun cmap_gid(f: !Font, cp: int): Nat

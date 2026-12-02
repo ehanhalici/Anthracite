@@ -35,7 +35,7 @@ in
 end
 
 implement glyph_nominal_read(face, db, text, font, mask) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val dir = bufn_make(3392)
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)

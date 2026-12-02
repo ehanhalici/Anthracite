@@ -82,7 +82,7 @@ in
 end
 
 fun face(f: !SfntFace): Nat = let
-    val+ SfntFace(b, info) = f
+    val+ SfntFace(b, info, _) = f
 in
     case+ sfnt_info_table(info, TableGpos()) of
     | ~NoSfntTable() => 1

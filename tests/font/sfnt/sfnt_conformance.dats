@@ -12,12 +12,17 @@ staload "font/resources/font_fixture.sats"
 fun rejects(b: &Buf): Nat =
     case+ sfnt_parse(b) of
     | ~InvalidSfnt(error) => 0
-    | ~ValidSfnt(info) => 1
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
+        in
+            1
+        end
 
 fun mapping(b: &Buf, supplementary: int): Nat =
     case+ sfnt_parse(b) of
     | ~InvalidSfnt(error) => 1
-    | ~ValidSfnt(info) => let
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
             val m = sfnt_metrics(b, info, 1)
             val tail = sfnt_metrics(b, info, 2)
             val ok =
@@ -89,7 +94,8 @@ in
         in
             1
         end
-    | ~ValidSfnt(info) => let
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
             val low = sfnt_metrics(b, info, ~1)
             val high = sfnt_metrics(b, info, info.glyphs)
             val huge = sfnt_metrics(b, info, SIGNED_INT_MAX_VALUE)
@@ -313,7 +319,8 @@ end
 fun check_cff_ok(b: &Buf): Nat =
     case+ sfnt_parse(b) of
     | ~InvalidSfnt(error) => 1
-    | ~ValidSfnt(info) => let
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
             val is_cff = (
                 case+ info.outline of
                 | OutlineCff() => true
@@ -361,7 +368,11 @@ end
    directory (or the CFF INDEX) before any table is read; the error kind names the stage. *)
 fun reject_code(b: &Buf): int =
     case+ sfnt_parse(b) of
-    | ~ValidSfnt(info) => 0
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
+        in
+            0
+        end
     | ~InvalidSfnt(error) => (
             case+ error.kind of
             | SfntReadError() => 1

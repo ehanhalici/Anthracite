@@ -51,7 +51,7 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c} .<k>. 
     end
 
 implement glyph_nominal_fill(face, db, text, s, mask, count) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val dir = bufn_make(3392)
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)

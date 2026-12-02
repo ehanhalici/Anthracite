@@ -63,7 +63,7 @@ fun walk{nb:nat}{im:nat | im <= nb}{n,k:nat} .<k>. (
             end
 
 implement glyph_position_nominal(face, scale, s, meta, cache) = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
     val () = buf_index_borrow(b)
     val r = glyph_position_nominal_bytes(b, info, scale, s, meta, cache)
     val () = buf_unindex_borrow(b)

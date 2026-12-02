@@ -57,7 +57,7 @@ fun shaped(
     arabic: !SfntFace,
     cache: !NativeShapeCache
 ): Nat = let
-    val+ SfntFace(b, info) = arabic
+    val+ SfntFace(b, info, _) = arabic
     val @(read, item) = native_text_item_read(a, 2, 4)
     val masks: OtShapeMasks = @{initial = 1u, medial = 2u, final = 4u, isolated = 8u, mirror = 16u}
 in

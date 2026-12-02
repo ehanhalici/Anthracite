@@ -86,7 +86,7 @@ fun table(b: !Buf, info: SfntInfo, base: int, mark: int, expected: GdefGlyphKind
         | ~GdefHeaderAccepted(h) => glyphs(b, info, h, base, mark, expected)
 
 fun face(face: !SfntFace, base: int, mark: int, expected: GdefGlyphKind): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     table(b, info, base, mark, expected)
 end

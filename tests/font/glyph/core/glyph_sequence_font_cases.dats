@@ -157,7 +157,7 @@ fun metadata(b: !Buf, info: SfntInfo, h: OtLayoutInfo): Nat =
         end
 
 fun face(face: !SfntFace): Nat = let
-    val+ SfntFace(b, info) = face
+    val+ SfntFace(b, info, _) = face
 in
     case+ sfnt_info_table(info, TableGsub()) of
     | ~NoSfntTable() => 1
