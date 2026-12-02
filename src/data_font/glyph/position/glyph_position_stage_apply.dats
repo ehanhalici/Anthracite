@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
@@ -22,8 +23,7 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
     val+ OtPositionGraphEntries(pf, gc | rows, total, filled) = entries
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, total, capacity)
-    var applied: int = 0
-    and matches: int = 0
+    var matches: int = 0
     and remaining: int = isub(GLYPH_WORK_BUDGET, imul(meta.live, iadd(total, 1)))
     val prepared = glyph_position_lookup_workspace_prepare(b, g, m, s, read, selection, workspace)
     val status =
@@ -39,7 +39,6 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
                 w,
                 workspace,
                 remaining,
-                applied,
                 matches
             )
         else
@@ -50,11 +49,7 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
         else
             ()
     val () = glyph_position_lookup_workspace_dispose(workspace)
-    val live =
-        if glyph_position_ready(status) then
-            applied
-        else
-            0
+    val live = if glyph_position_ready(status) then count else 0
     val done =
         if glyph_position_ready(status) then
             matches

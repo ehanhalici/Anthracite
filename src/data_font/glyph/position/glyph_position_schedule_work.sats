@@ -27,7 +27,6 @@ fun glyph_position_schedule_walk{nb:nat}{n:nat}{sq:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),
     remaining: &int >> int,
-    applied: &int >> int,
     matches: &int >> int
 ): GlyphPositionStatus
 fun glyph_position_schedule_execute{nb:nat}{sq:nat}{gm:nat | gm <= nb}(

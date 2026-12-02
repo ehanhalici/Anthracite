@@ -32,6 +32,5 @@ fun glyph_position_pair_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     flags: OtLookupFlags,
     set: int,
     selection: GlyphSelection,
-    cache: !GlyphPositionCache(n),
-    matches: &int >> _
-): GlyphPositionStatus
+    cache: !GlyphPositionCache(n)
+): GlyphPositionWalk

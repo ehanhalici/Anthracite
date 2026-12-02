@@ -26,6 +26,5 @@ fun glyph_position_stage_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),
     remaining: &int >> int,
-    applied: &int >> int,
     matches: &int >> int
 ): GlyphPositionStatus

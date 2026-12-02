@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun allocated{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),

@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -82,7 +82,13 @@ fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     else
         @{status = PositionReady(), next = next, matched = false}
 
-fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
+(* One step's contribution to the match count: 1 when a pair was applied, else 0. *)
+fun contribution(step: GlyphPairStep): GlyphBit = if step.matched then 1 else 0
+
+(* Every visited node takes at most one from the unmatched count, which starts at live and is never below the hops
+   left; the match count is live - unmatched, so no counter is ever incremented. *)
+fun walk{nb:nat}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
+    live: int(live),
     left: int(k),
     b: !BufN(nb),
     t: !GposPairs,
@@ -94,16 +100,16 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     set: int,
     selection: GlyphSelection,
     cache: !GlyphPositionCache(n),
-    node: int,
-    matches: &int >> _
-): GlyphPositionStatus =
-    if ieq(node, ~1) then
-        PositionReady()
+    node: GlyphLinkId,
+    unmatched: int(u)
+): GlyphPositionWalk =
+    if node < 0 then
+        @{status = PositionReady(), matches = live - unmatched}
     else if left = 0 then
-        PositionReference()
+        @{status = PositionReference(), matches = 0}
     else
         case+ glyph_run_live(s, meta, node) of
-        | @{found = false, at = _} => PositionReference()
+        | @{found = false, at = _} => @{status = PositionReference(), matches = 0}
         | @{found = true, at = at} => let
                 var core: GlyphCore = glyph_storage_core(s, at)
                 val links = glyph_storage_links(s, at)
@@ -123,16 +129,12 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
                     links.next
                 )
                 val @{status = status, next = next, matched = matched} = result
-                val () =
-                    if matched then
-                        matches := iadd(matches, 1)
-                    else
-                        ()
             in
                 if not(glyph_position_ready(status)) then
-                    status
+                    @{status = status, matches = 0}
                 else
                     walk(
+                        live,
                         left - 1,
                         b,
                         t,
@@ -145,12 +147,12 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
                         selection,
                         cache,
                         next,
-                        matches
+                        unmatched - contribution(result)
                     )
             end
 
-implement glyph_position_pair_walk(b, t, m, s, meta, scale, f, set, selection, cache, matches) = let
+implement glyph_position_pair_walk(b, t, m, s, meta, scale, f, set, selection, cache) = let
     val live = meta.live
 in
-    walk(live, b, t, m, s, meta, scale, f, set, selection, cache, meta.head, matches)
+    walk(live, live, b, t, m, s, meta, scale, f, set, selection, cache, meta.head, live)
 end

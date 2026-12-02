@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
@@ -31,20 +31,9 @@ fun execute{nb:nat}{kind:int}{gm:nat | gm <= nb}(
     var read: GlyphRunMeta = meta
     val cache = glyph_position_cache_make(glyph_storage_count(s))
     val () = glyph_position_cache_copy(s, cache)
-    var matches: int = 0
-    val status = glyph_position_mark_matrix_walk(
-        b,
-        t,
-        m,
-        s,
-        read,
-        scale,
-        flags,
-        set,
-        selection,
-        cache,
-        matches
-    )
+    val walked =
+        glyph_position_mark_matrix_walk(b, t, m, s, read, scale, flags, set, selection, cache)
+    val status = walked.status
     val () =
         if glyph_position_ready(status) then
             glyph_position_cache_commit(cache, s)
@@ -58,7 +47,7 @@ fun execute{nb:nat}{kind:int}{gm:nat | gm <= nb}(
             0
     val done =
         if glyph_position_ready(status) then
-            matches
+            walked.matches
         else
             0
     prval () = fold@(run)

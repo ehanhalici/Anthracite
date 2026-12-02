@@ -75,9 +75,8 @@ fun glyph_position_mark_matrix_walk{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     flags: OtLookupFlags,
     set: int,
     selection: GlyphSelection,
-    cache: !GlyphPositionCache(n),
-    matches: &int >> _
-): GlyphPositionStatus
+    cache: !GlyphPositionCache(n)
+): GlyphPositionWalk
 fun glyph_position_mark_ligature_step{nb:nat}{n:nat}(
     b: !BufN(nb),
     t: !GposMarkLigature,
@@ -98,6 +97,5 @@ fun glyph_position_mark_ligature_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     flags: OtLookupFlags,
     set: int,
     selection: GlyphSelection,
-    cache: !GlyphPositionCache(n),
-    matches: &int >> _
-): GlyphPositionStatus
+    cache: !GlyphPositionCache(n)
+): GlyphPositionWalk

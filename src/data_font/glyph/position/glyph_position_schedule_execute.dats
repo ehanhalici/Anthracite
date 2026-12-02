@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
+#include "foundation/arith_strict.hats"
 
 (* The positioned run is updated in place: its boxes are kept, not unboxed and rebuilt. *)
 implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) = let
@@ -9,8 +10,7 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
     val+ OtPositionGraphEntries(pf, gc | rows, total, filled) = entries
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, total, capacity)
-    var applied: int = 0
-    and matches: int = 0
+    var matches: int = 0
     and remaining: int = isub(GLYPH_WORK_BUDGET, imul(meta.live, iadd(total, 1)))
     val prepared = glyph_position_lookup_workspace_prepare(
         b,
@@ -35,7 +35,6 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
                 w,
                 workspace,
                 remaining,
-                applied,
                 matches
             )
         else
@@ -53,7 +52,7 @@ in
         q,
         status,
         if glyph_position_ready(status) then
-            applied
+            ot_shape_schedule_count(schedule)
         else
             0,
         if glyph_position_ready(status) then
