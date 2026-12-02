@@ -1,24 +1,26 @@
 #include "data_text/script/script_items_internal.hats"
 
-implement script_items_charge(remaining, cost) =
-    if ilt(cost, 0) orelse ilt(remaining, cost) then
+implement script_items_charge(remaining, cost) = let
+    val left = remaining
+in
+    if left < cost then
         false
     else let
-        val () = remaining := isub(remaining, cost)
+        val () = remaining := left - cost
     in
         true
     end
+end
 
 implement script_items_wild(set) =
     case+ set.kind of
     | ScriptExplicitSet() => false
-    | ScriptSingleton() =>
-        ieq(set.script.code, SCRIPT_COMMON) orelse ieq(set.script.code, SCRIPT_INHERITED)
+    | ScriptSingleton() => set.script.code = SCRIPT_COMMON orelse set.script.code = SCRIPT_INHERITED
 
 implement script_items_initial(start) =
     @{start = start, count = 0, preferred = @{code = SCRIPT_COMMON}, depth = 0}
 
-fun fill{o,n,i:nat | 4 * (i + n) <= o} .<n>. (
+fun fill{o,n,i:nat | o <= SZ_MAX; 4 * (i + n) <= o} .<n>. (
     left: int(n),
     output: !BufN(o),
     index: int(i),
@@ -46,21 +48,20 @@ in
     n
 end
 
-(* The public contract: an index outside the stored codes reads as zero. *)
-fun code_in{c:nat}(b: !BufN(c), n: int, index: int): ScriptCode = let
-    val i = airlock_int(index)
-in
+(* The public contract: an index outside the stored codes reads as zero. The owner (this module
+   or the native analysis that builds ScriptItems) keeps no tie between n and the capacity, so
+   the word is compared with the capacity once, here. *)
+fun code_in{c:nat | c <= SZ_MAX}{i:int}(b: !BufN(c), n: int, i: int(i)): ScriptCode =
     if i < 0 then
         @{code = 0}
     else if i >= n then
         @{code = 0}
-    else if 4 * i + 4 <= bufn_capacity(b) then
-        @{code = bufn_get32(b, i)}
-    else
+    else if i >= bufn_capacity(b) / 4 then
         @{code = 0}
-end
+    else
+        @{code = bufn_get32(b, i)}
 
-fun code_at(b: &Buf >> _, n: int, index: int): ScriptCode = let
+fun code_at{i:int}(b: &Buf >> _, n: int, index: int(i)): ScriptCode = let
     val () = buf_index_var(b)
     val r = code_in(b, n, index)
     val () = buf_unindex_var(b)
@@ -68,7 +69,7 @@ in
     r
 end
 
-implement script_items_code(items, index) =
+implement script_items_code_at(items, index) =
     case+ items of
     | @ScriptItems(b, n) => let
             val r = code_at(b, n, index)
@@ -76,6 +77,10 @@ implement script_items_code(items, index) =
         in
             r
         end
+
+(* The plain-int face for callers that hold the index unindexed (the native text analysis): the
+   one lift of this module, kept until they hold an indexed one. *)
+implement script_items_code(items, index) = script_items_code_at(items, airlock_int(index))
 
 implement script_items_dispose(items) = let
     val+ ~ScriptItems(b, n) = items

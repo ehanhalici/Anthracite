@@ -1,6 +1,6 @@
 #include "data_text/script/script_internal.hats"
 
-fun search{c,n:nat | 16 + 16 * n <= c}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
+fun search{c,n:nat | c <= SZ_MAX; 16 + 16 * n <= c}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
     b: !BufN(c),
     count: int(n),
     cp: int,
@@ -12,9 +12,9 @@ fun search{c,n:nat | 16 + 16 * n <= c}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. 
     else let
         val middle = low + (high - low) / 2
     in
-        if ilt(cp, ext_row(b, count, middle, 0)) then
+        if cp < ext_row(b, count, middle, 0) then
             search(b, count, cp, low, middle)
-        else if igt(cp, ext_row(b, count, middle, 1)) then
+        else if cp > ext_row(b, count, middle, 1) then
             search(b, count, cp, middle + 1, high)
         else
             middle
@@ -38,17 +38,16 @@ in
         }
 end
 
-fun explicit_at{c,n,m:nat | 16 + 16 * n + 4 * m <= c}(
+(* The set is a caller's record: its span is compared with the m tags once, then the member
+   index with the span, so the tag read is at a proven word. *)
+fun explicit_at{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{o,s,a:int}(
     b: !BufN(c),
     count: int(n),
     total: int(m),
-    set: ScriptSet,
-    index: int
-): ScriptCode = let
-    val offset = airlock_int(set.offset)
-    val size = airlock_int(set.count)
-    val at = airlock_int(index)
-in
+    offset: int(o),
+    size: int(s),
+    at: int(a)
+): ScriptCode =
     if offset < 0 then
         @{code = 0}
     else if size > total - offset then
@@ -59,37 +58,38 @@ in
         @{code = 0}
     else
         @{code = ext_tag(b, count, total, offset + at)}
-end
 
 implement script_set_at(extensions, set, index) = let
     val+ ScriptExtensions(b, count, total) = extensions
 in
-    if ilt(index, 0) orelse ige(index, set.count) then
+    if index < 0 then
+        @{code = 0}
+    else if index >= set.count then
         @{code = 0}
     else
         case+ set.kind of
         | ScriptSingleton() => set.script
-        | ScriptExplicitSet() => explicit_at(b, count, total, set, index)
+        | ScriptExplicitSet() => explicit_at(b, count, total, set.offset, set.count, index)
 end
 
-fun contains{n:nat} .<n>. (
+(* Members index..index+left-1 of the set, index + left the set's count. *)
+fun contains{n,i:nat | i + n <= I32_MAX} .<n>. (
     left: int(n),
     extensions: !ScriptExtensions,
     set: ScriptSet,
     code: ScriptCode,
-    index: int
+    index: int(i)
 ): bool =
     if left = 0 then
         false
     else let
         val candidate = script_set_at(extensions, set, index)
     in
-        ieq(candidate.code, code.code)
-            orelse contains(left - 1, extensions, set, code, iadd(index, 1))
+        candidate.code = code.code orelse contains(left - 1, extensions, set, code, index + 1)
     end
 
 implement script_set_contains(extensions, set, code) = let
-    val n = airlock_int(set.count)
+    val n = set.count
 in
     if n <= 0 then
         false

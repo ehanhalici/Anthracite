@@ -10,5 +10,6 @@ fun script_extensions_load(input: TextFileResult): ScriptExtensionsRead
 fun script_extensions_dispose(extensions: ScriptExtensions): void
 (* Sparse Script_Extensions overrides; all missing entries inherit Script. *)
 fun script_set(extensions: !ScriptExtensions, scripts: !PropertyMap(7), cp: int): ScriptSet
-fun script_set_at(extensions: !ScriptExtensions, set: ScriptSet, index: int): ScriptCode
+(* Member index of the set: an index outside 0..count-1 (or a span outside the table) reads code 0. *)
+fun script_set_at{i:int}(extensions: !ScriptExtensions, set: ScriptSet, index: int(i)): ScriptCode
 fun script_set_contains(extensions: !ScriptExtensions, set: ScriptSet, code: ScriptCode): bool

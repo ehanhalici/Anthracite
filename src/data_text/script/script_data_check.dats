@@ -3,51 +3,68 @@
 fun scalar(s: !PropertyMap(7), e: !ScriptExtensions, cp: int): bool = let
     val set = script_set(e, s, cp)
 in
-    if ieq(set.script.code, SCRIPT_UNKNOWN) then
+    if set.script.code = SCRIPT_UNKNOWN then
         false
     else
         script_code_implicit(set.script) orelse script_set_contains(e, set, set.script)
 end
 
-fun points{n:nat} .<n>. (left: int(n), s: !PropertyMap(7), e: !ScriptExtensions, cp: int): bool =
+(* The scalars cp..cp+left-1 of one row, all below UNICODE_SCALAR_LIMIT. *)
+fun points{n,p:nat | p + n <= 1114112} .<n>. (
+    left: int(n),
+    s: !PropertyMap(7),
+    e: !ScriptExtensions,
+    cp: int(p)
+): bool =
     if left = 0 then
         true
     else
-        scalar(s, e, cp) andalso points(left - 1, s, e, iadd(cp, 1))
+        scalar(s, e, cp) andalso points(left - 1, s, e, cp + 1)
 
-(* A negative run length (last < first) is a rejected row, never a clamped empty run. *)
-fun valid_run(size: int, s: !PropertyMap(7), e: !ScriptExtensions, cp: int): bool = let
-    val n = airlock_int(size)
-in
-    if n < 0 then false else points(n, s, e, cp)
-end
-
-fun rows{c,n:nat | 16 + 16 * n <= c}{i:nat | i <= n} .<n-i>. (
+(* A row is reread from the table: the parse proved 0 <= first <= last < UNICODE_SCALAR_LIMIT
+   and 0 < count <= m, but the stored words carry no range, so a row outside them answers
+   ScriptDataInvalid here (no table that passed the parse has one). *)
+fun rows{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{i:nat | i <= n}{r:nat} .<n-i>. (
     s: !PropertyMap(7),
     e: !ScriptExtensions,
     b: !BufN(c),
     count: int(n),
+    total: int(m),
     index: int(i),
-    remaining: int
+    remaining: int(r)
 ): ScriptDataStatus =
     if index >= count then
         ScriptDataReady()
     else let
         val first = ext_row(b, count, index, 0)
         and last = ext_row(b, count, index, 1)
-        val size = iadd(isub(last, first), 1)
-        and width = iadd(ext_row(b, count, index, 3), 1)
+        and tags = ext_row(b, count, index, 3)
     in
-        if igt(size, idiv(remaining, width)) then
-            ScriptDataCapacity()
-        else if not(valid_run(size, s, e, first)) then
+        if first < 0 then
             ScriptDataInvalid()
-        else
-            rows(s, e, b, count, index + 1, isub(remaining, imul(size, width)))
+        else if last < first then
+            ScriptDataInvalid()
+        else if last >= UNICODE_SCALAR_LIMIT then
+            ScriptDataInvalid()
+        else if tags <= 0 then
+            ScriptDataInvalid()
+        else if tags > total then
+            ScriptDataInvalid()
+        else let
+            val size = last - first + 1
+            val left = script_charged(size, tags + 1, remaining)
+        in
+            if left < 0 then
+                ScriptDataCapacity()
+            else if not(points(size, s, e, first)) then
+                ScriptDataInvalid()
+            else
+                rows(s, e, b, count, total, index + 1, left)
+        end
     end
 
 implement script_data_check(s, e) = let
     val+ ScriptExtensions(b, count, total) = e
 in
-    rows(s, e, b, count, 0, SCRIPT_DATA_WORK_BUDGET)
+    rows(s, e, b, count, total, 0, SCRIPT_DATA_WORK_BUDGET)
 end

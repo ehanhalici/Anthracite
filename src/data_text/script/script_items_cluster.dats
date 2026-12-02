@@ -2,7 +2,7 @@
 
 (* The first boundary mark at or after index; the bounds hold m+1 marks, so
    every probe is a proven byte offset. false: no mark up to the end. *)
-fun scan{m,b,i:nat | m + 1 <= b; i <= m} .<m-i>. (
+fun scan{m,b,i:nat | m <= SZ_MAX; m + 1 <= b; i <= m} .<m-i>. (
     bounds: !BufN(b),
     m: int(m),
     index: int(i)
@@ -14,7 +14,7 @@ fun scan{m,b,i:nat | m + 1 <= b; i <= m} .<m-i>. (
     else
         @(false, index)
 
-fun representative{m,n,i:nat | i + n <= m} .<n>. (
+fun representative{m,n,i:nat | m <= SZ_MAX; i + n <= m} .<n>. (
     left: int(n),
     data: !ScriptData,
     text: !ScalarTextOf(m),
@@ -25,8 +25,7 @@ fun representative{m,n,i:nat | i + n <= m} .<n>. (
         saved
     else let
         val set = script_data_set(data, scalar_value_at(text, index))
-        val ordinary =
-            ieq(set.script.code, SCRIPT_COMMON) orelse ieq(set.script.code, SCRIPT_INHERITED)
+        val ordinary = set.script.code = SCRIPT_COMMON orelse set.script.code = SCRIPT_INHERITED
     in
         if not(ordinary) then
             set
@@ -41,7 +40,7 @@ fun representative{m,n,i:nat | i + n <= m} .<n>. (
         end
     end
 
-fun grouped{m,i,j:nat | i < j; j <= m}(
+fun grouped{m,i,j:nat | m <= SZ_MAX; i < j; j <= m}(
     data: !ScriptData,
     text: !ScalarTextOf(m),
     start: int(i),

@@ -1,7 +1,7 @@
 #include "data_text/script/script_internal.hats"
 
 (* Tags of one row: s words from tag offset o, strictly increasing valid codes. *)
-fun tags{c,n,m:nat | 16 + 16 * n + 4 * m <= c}{o,s:nat | o + s <= m} .<s>. (
+fun tags{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{o,s:nat | o + s <= m} .<s>. (
     left: int(s),
     b: !BufN(c),
     rows: int(n),
@@ -16,30 +16,30 @@ fun tags{c,n,m:nat | 16 + 16 * n + 4 * m <= c}{o,s:nat | o + s <= m} .<s>. (
     in
         script_code_valid(code)
             andalso not(script_code_implicit(@{code = code}))
-            andalso igt(code, previous)
+            andalso code > previous
             andalso tags(left - 1, b, rows, total, at + 1, code)
     end
 
-fun rows{c,n,m:nat | 16 + 16 * n + 4 * m <= c}{i:nat | i <= n}{o:nat | o <= m} .<n-i>. (
-    b: !BufN(c),
-    count: int(n),
-    total: int(m),
-    index: int(i),
-    previous: int,
-    offset: int(o)
-): bool =
+(* Row r: first > the previous last, first <= last < UNICODE_SCALAR_LIMIT, its tags start where
+   the previous row's ended, and a positive tag count that stays inside the m tags. *)
+fun rows
+    {c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}
+    {i:nat | i <= n}
+    {o:nat | o <= m}
+    .<n-i>.
+(b: !BufN(c), count: int(n), total: int(m), index: int(i), previous: int, offset: int(o)): bool =
     if index >= count then
-        ieq(offset, total)
+        offset = total
     else let
         val first = ext_row(b, count, index, 0)
         and last = ext_row(b, count, index, 1)
         and start = ext_row(b, count, index, 2)
-        val size = airlock_int(ext_row(b, count, index, 3))
+        val size = ext_row(b, count, index, 3)
         val ordered =
-            igt(first, previous)
-                andalso ige(last, first)
-                andalso ilt(last, UNICODE_SCALAR_LIMIT)
-                andalso ieq(start, offset)
+            first > previous
+                andalso last >= first
+                andalso last < UNICODE_SCALAR_LIMIT
+                andalso start = offset
     in
         if not(ordered) then
             false

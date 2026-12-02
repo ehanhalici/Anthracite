@@ -5,7 +5,11 @@
    static counts of the workspace; the words read back from the stack are data
    (bracket slots and depths), checked once per popped record and rejected, not
    repaired, when they are out of range. *)
-fun clear{h,n,i:nat | 4 * (i + n) <= h} .<n>. (left: int(n), heads: !BufN(h), index: int(i)): void =
+fun clear{h,n,i:nat | h <= SZ_MAX; 4 * (i + n) <= h} .<n>. (
+    left: int(n),
+    heads: !BufN(h),
+    index: int(i)
+): void =
     if left = 0 then
         ()
     else let
@@ -22,47 +26,53 @@ implement script_items_pair_reset(w, total) =
             fold@(w)
         end
 
+fun kept{i,d:nat | d <= i + 1}(depth: int(d)): ScriptPair(i) =
+    @{opening = ~1, depth = depth, status = ScriptPairKept()}
+
+fun corrupt{i,d:nat | d <= i + 1}(depth: int(d)): ScriptPair(i) =
+    @{opening = ~1, depth = depth, status = ScriptPairCorrupt()}
+
 fun push{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
     w: !ScriptItemsWorkspace(m, n, k),
     slot: int(sl),
     depth: int(d),
     index: int(i)
-): ScriptPair(i) = let
-    val () = (
-        case+ w of
-        | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
-                val at = 3 * depth
-                val previous = bufn_get32(heads, slot)
-                val () = bufn_set32(stack, at, slot)
-                and () = bufn_set32(stack, at + 1, index)
-                val () = bufn_set32(stack, at + 2, previous)
-                and () = bufn_set32(heads, slot, depth)
-            in
-                fold@(w)
-            end
-    )
-in
-    @{opening = ~1, depth = depth + 1, valid = true}
-end
+): ScriptPair(i) =
+    case+ w of
+    | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
+            val at = 3 * depth
+            val previous = bufn_get32(heads, slot)
+            val () = bufn_set32(stack, at, slot)
+            and () = bufn_set32(stack, at + 1, index)
+            val () = bufn_set32(stack, at + 2, previous)
+            and () = bufn_set32(heads, slot, depth)
+            prval () = fold@(w)
+        in
+            kept{i,d + 1}(depth + 1)
+        end
 
-fun pop{s,h,n,m,left:nat}{idx:int | 12 * m <= s; 4 * n <= h; idx < m; left <= idx + 1} .<left>. (
+fun pop
+    {s,h,n,m,left:nat | s <= SZ_MAX; h <= SZ_MAX}
+    {idx:int | 12 * m <= s; 4 * n <= h; idx < m; left <= idx + 1}
+    .<left>.
+(
     left: int(left),
     stack: !BufN(s),
     heads: !BufN(h),
     total: int(n),
     m: int(m),
     index: int(idx)
-): bool =
+): ScriptPairStatus =
     if left = 0 then
-        true
+        ScriptPairKept()
     else let
-        val slot = airlock_int(bufn_get32(stack, 3 * index))
+        val slot = script_word(stack, 3 * index)
         val previous = bufn_get32(stack, 3 * index + 2)
     in
         if slot < 0 then
-            false
+            ScriptPairCorrupt()
         else if slot >= total then
-            false
+            ScriptPairCorrupt()
         else let
             val () = bufn_set32(heads, slot, previous)
         in
@@ -70,28 +80,28 @@ fun pop{s,h,n,m,left:nat}{idx:int | 12 * m <= s; 4 * n <= h; idx < m; left <= id
         end
     end
 
-fun unwind{s,h,n,m,i,d:nat | 12 * m <= s; 4 * n <= h; i < m; d <= i}(
+fun unwind
+    {s,h,n,m,i,d:nat | s <= SZ_MAX; h <= SZ_MAX; 12 * m <= s; 4 * n <= h; i < m; d <= i}
+    {x:int}
+(
     stack: !BufN(s),
     heads: !BufN(h),
     total: int(n),
     m: int(m),
     index: int(i),
-    head: int,
+    matched: int(x),
     depth: int(d)
-): ScriptPair(i) = let
-    val matched = airlock_int(head)
-in
+): ScriptPair(i) =
     if matched < 0 then
-        @{opening = ~1, depth = depth, valid = true}
+        kept{i,d}(depth)
     else if matched >= depth then
-        @{opening = ~1, depth = depth, valid = false}
+        corrupt{i,d}(depth)
     else let
-        val opening = bufn_get32(stack, 3 * matched + 1)
-        val ok = pop(depth - matched, stack, heads, total, m, depth - 1)
+        val opening = script_word(stack, 3 * matched + 1)
+        val status = pop(depth - matched, stack, heads, total, m, depth - 1)
     in
-        @{opening = opening, depth = matched, valid = ok}
+        @{opening = opening, depth = matched, status = status}
     end
-end
 
 fun close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
     w: !ScriptItemsWorkspace(m, n, k),
@@ -103,7 +113,7 @@ fun close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
 ): ScriptPair(i) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
-            val head = bufn_get32(heads, slot)
+            val head = script_word(heads, slot)
             val r = unwind(stack, heads, total, m, index, head, depth)
             prval () = fold@(w)
         in
@@ -121,7 +131,7 @@ fun opened{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     val slot = bidi_bracket_slot(rows, total, bidi_bracket_canonical(paired))
 in
     if slot < 0 then
-        @{opening = ~1, depth = depth, valid = false}
+        corrupt{i,d}(depth)
     else
         push(w, slot, depth, index)
 end
@@ -138,7 +148,7 @@ fun closed{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     val slot = bidi_bracket_slot(rows, total, bidi_bracket_canonical(cp))
 in
     if slot < 0 then
-        @{opening = ~1, depth = depth, valid = false}
+        corrupt{i,d}(depth)
     else
         close(w, total, m, slot, depth, index)
 end
@@ -154,23 +164,23 @@ fun classified{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     index: int(i)
 ): ScriptPair(i) =
     case+ info.kind of
-    | NoBracket() => @{opening = ~1, depth = depth, valid = true}
+    | NoBracket() => kept{i,d}(depth)
     | OpenBracket() => opened(rows, total, w, info.paired, depth, index)
     | CloseBracket() => closed(rows, total, w, m, cp, depth, index)
 
-implement script_items_pair(rows, total, w, m, cp, index, depth) = let
+implement script_items_pair{m,n,k,c,i,d}(rows, total, w, m, cp, index, depth) = let
     val found = bidi_bracket_slot(rows, total, cp)
 in
     if found < 0 then
-        @{opening = ~1, depth = depth, valid = true}
+        kept{i,d}(depth)
     else
         classified(rows, total, w, m, bidi_bracket_row(rows, total, found), cp, depth, index)
 end
 
-fun resolved{m,n,k,s:nat | s <= m}(
+fun resolved{m,n,k,s:nat | s <= m}{x:int}(
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
-    opening: [o:int] int(o),
+    opening: int(x),
     start: int(s)
 ): ScriptSet =
     if opening < 0 then
@@ -187,5 +197,4 @@ fun resolved{m,n,k,s:nat | s <= m}(
             end
     )
 
-implement script_items_pair_set(w, set, pair, start, index) =
-    resolved(w, set, airlock_int(pair.opening), start)
+implement script_items_pair_set(w, set, pair, start, index) = resolved(w, set, pair.opening, start)

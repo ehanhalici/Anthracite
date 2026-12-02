@@ -13,8 +13,8 @@ fun updated{i,j,k:nat | i < j}(
     j: int(j)
 ): @(bool, ScriptItemsState(j, k)) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
-    val @{count = rc, preferred = rp, valid = rv} = result
-    val @{opening = po, depth = pd, valid = pv} = pair
+    val @{count = rc, preferred = rp, status = rv} = result
+    val @{opening = po, depth = pd, status = pv} = pair
 in
     @(true, @{start = s, count = rc, preferred = rp, depth = pd})
 end
@@ -29,17 +29,16 @@ fun reselected{m,n,k,i,j,s:nat | s <= i; i < j; j <= m}(
     chosen: ScriptCode,
     pair: ScriptPair(i),
     j: int(j),
-    remaining: &int >> int
+    remaining: &Nat >> Nat
 ): @(bool, ScriptItemsState(j, k)) = let
     val () = script_items_fill(w, start, index, chosen)
     val fresh = script_items_candidate(data, w, k, set, 0, @{code = SCRIPT_COMMON}, remaining)
-    val @{count = fc, preferred = fp, valid = fv} = fresh
-    val @{opening = po, depth = pd, valid = pv} = pair
+    val @{count = fc, preferred = fp, status = fv} = fresh
+    val @{opening = po, depth = pd, status = pv} = pair
 in
-    if fv then
-        @(true, @{start = index, count = fc, preferred = fp, depth = pd})
-    else
-        failed{j,k}(j)
+    case+ fv of
+    | ScriptCandidateKept() => @(true, @{start = index, count = fc, preferred = fp, depth = pd})
+    | ScriptCandidateOverBudget() => failed{j,k}(j)
 end
 
 fun step{m,n,k,i,j:nat | i < j; j <= m}(
@@ -51,21 +50,22 @@ fun step{m,n,k,i,j:nat | i < j; j <= m}(
     pair: ScriptPair(i),
     index: int(i),
     j: int(j),
-    remaining: &int >> int
+    remaining: &Nat >> Nat
 ): @(bool, ScriptItemsState(j, k)) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
     val chosen = script_items_choice(w, c, p)
     val result = script_items_candidate(data, w, k, set, c, p, remaining)
-    val @{count = rc, preferred = rp, valid = rv} = result
+    val @{count = rc, preferred = rp, status = rv} = result
 in
-    if not(rv) then
-        failed{j,k}(j)
-    else if rc > 0 then
-        updated{i,j,k}(state, result, pair, j)
-    else if c = 0 then
-        updated{i,j,k}(state, result, pair, j)
-    else
-        reselected(data, w, k, set, s, index, chosen, pair, j, remaining)
+    case+ rv of
+    | ScriptCandidateOverBudget() => failed{j,k}(j)
+    | ScriptCandidateKept() =>
+        if rc > 0 then
+            updated{i,j,k}(state, result, pair, j)
+        else if c = 0 then
+            updated{i,j,k}(state, result, pair, j)
+        else
+            reselected(data, w, k, set, s, index, chosen, pair, j, remaining)
 end
 
 fun boundary{m,j:nat | 1 <= j; j <= m}(
@@ -105,7 +105,7 @@ fun closing{m,n,k,j:nat | j <= m; 1 <= j}(
     else
         next
 
-fun walk{m,n,k,c,i:nat | 12 * n <= c; i <= m} .<m-i>. (
+fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
     data: !ScriptData,
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
@@ -116,7 +116,7 @@ fun walk{m,n,k,c,i:nat | 12 * n <= c; i <= m} .<m-i>. (
     k: int(k),
     index: int(i),
     state: ScriptItemsState(i, k),
-    remaining: &int >> int
+    remaining: &Nat >> Nat
 ): ScriptItemsStatus =
     if index >= m then let
         val done = completed{m,n,k,i,i}(w, total, index, state)
@@ -127,36 +127,36 @@ fun walk{m,n,k,c,i:nat | 12 * n <= c; i <= m} .<m-i>. (
     in
         if not(found) then
             ScriptItemsCapacity()
-        else if not(script_items_charge(remaining, iadd(isub(finish, index), 1))) then
+        else if not(script_items_charge(remaining, finish - index + 1)) then
             ScriptItemsCapacity()
         else let
             val @{start = s, count = c0, preferred = p0, depth = d} = state
             val pair = script_items_pair(rows, total, w, m, scalar_value_at(text, index), index, d)
-            val @{opening = po, depth = pd, valid = pv} = pair
+            val @{opening = po, depth = pd, status = pv} = pair
         in
-            if not(pv) then
-                ScriptItemsCapacity()
-            else let
-                val cell = script_items_pair_set(w, set, pair, s, index)
-                val @(ok, next) = step(data, w, k, cell, state, pair, index, finish, remaining)
-            in
-                if not(ok) then
-                    ScriptItemsCapacity()
-                else
-                    walk(
-                        data,
-                        bidi,
-                        text,
-                        rows,
-                        total,
-                        w,
-                        m,
-                        k,
-                        finish,
-                        closing(bidi, text, w, total, finish, next),
-                        remaining
-                    )
-            end
+            case+ pv of
+            | ScriptPairCorrupt() => ScriptItemsCapacity()
+            | ScriptPairKept() => let
+                    val cell = script_items_pair_set(w, set, pair, s, index)
+                    val @(ok, next) = step(data, w, k, cell, state, pair, index, finish, remaining)
+                in
+                    if not(ok) then
+                        ScriptItemsCapacity()
+                    else
+                        walk(
+                            data,
+                            bidi,
+                            text,
+                            rows,
+                            total,
+                            w,
+                            m,
+                            k,
+                            finish,
+                            closing(bidi, text, w, total, finish, next),
+                            remaining
+                        )
+                end
         end
     end
 

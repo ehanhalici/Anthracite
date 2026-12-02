@@ -52,7 +52,6 @@
 "src/data_text/bidi" = 186
 "src/data_text/line_break" = 28
 "src/data_text/normalization" = 290
-"src/data_text/script" = 146
 "src/ingress" = 51
 "src/os" = 23
 "src/search" = 205

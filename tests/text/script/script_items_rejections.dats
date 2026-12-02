@@ -6,11 +6,11 @@ fun quota(
     db: !UnicodeDb,
     bidi: !PropertyMap(2),
     brackets: !BidiBrackets,
-    limit: int
+    limit: Nat
 ): Nat = let
     val b = script_items_test_bytes("a (ب) a")
     val text = script_items_test_decode(b)
-    var remaining: int = limit
+    var remaining: Nat = limit
     val before = mem_live()
     val result = script_items_budget(data, db, bidi, text, brackets, remaining)
     val errors = (

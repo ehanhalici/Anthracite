@@ -23,8 +23,10 @@ fun script_items_budget(
     bidi: !PropertyMap(2),
     text: !ScalarText,
     brackets: !BidiBrackets,
-    remaining: &int >> int
+    remaining: &Nat >> Nat
 ): ScriptItemsRead
+(* The code of scalar index; 0 outside the stored codes. *)
+fun script_items_code_at{i:int}(items: !ScriptItems, index: int(i)): ScriptCode
 fun script_items_code(items: !ScriptItems, index: int): ScriptCode
 fun script_items_count(items: !ScriptItems): [n:nat] int(n)
 fun script_items_dispose(items: ScriptItems): void

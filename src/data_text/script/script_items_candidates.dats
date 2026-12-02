@@ -1,6 +1,6 @@
 #include "data_text/script/script_items_internal.hats"
 
-fun member{c,n,i:nat | 4 * (i + n) <= c} .<n>. (
+fun member{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
     left: int(n),
     b: !BufN(c),
     index: int(i),
@@ -9,9 +9,9 @@ fun member{c,n,i:nat | 4 * (i + n) <= c} .<n>. (
     if left = 0 then
         false
     else
-        ieq(bufn_get32(b, index), code) orelse member{c,n - 1,i + 1}(left - 1, b, index + 1, code)
+        bufn_get32(b, index) = code orelse member{c,n - 1,i + 1}(left - 1, b, index + 1, code)
 
-fun first{c,n:nat | 1 <= n; 4 * n <= c}(
+fun first{c,n:nat | c <= SZ_MAX; 1 <= n; 4 * n <= c}(
     b: !BufN(c),
     count: int(n),
     preferred: ScriptCode
@@ -34,7 +34,7 @@ implement script_items_choice(w, count, preferred) =
             r
         end
 
-fun copy{c,n,i:nat | 4 * (i + n) <= c} .<n>. (
+fun copy{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
     left: int(n),
     data: !ScriptData,
     b: !BufN(c),
@@ -50,7 +50,7 @@ fun copy{c,n,i:nat | 4 * (i + n) <= c} .<n>. (
         copy{c,n - 1,i + 1}(left - 1, data, b, set, index + 1)
     end
 
-fun filter{c,n,i,o:nat | o <= i; 4 * (i + n) <= c} .<n>. (
+fun filter{c,n,i,o:nat | c <= SZ_MAX; o <= i; 4 * (i + n) <= c} .<n>. (
     left: int(n),
     data: !ScriptData,
     b: !BufN(c),
@@ -73,7 +73,7 @@ fun filter{c,n,i,o:nat | o <= i; 4 * (i + n) <= c} .<n>. (
     end
 
 fun rejected{k:nat}(set: ScriptSet): ScriptCandidate(k) =
-    @{count = 0, preferred = set.script, valid = false}
+    @{count = 0, preferred = set.script, status = ScriptCandidateOverBudget()}
 
 fun copied{m,n,k,s:nat | s <= k}(
     data: !ScriptData,
@@ -91,37 +91,42 @@ fun copied{m,n,k,s:nat | s <= k}(
     )
     val preferred = script_items_choice(w, size, set.script)
 in
-    @{count = size, preferred = preferred, valid = true}
+    @{count = size, preferred = preferred, status = ScriptCandidateKept()}
 end
 
 (* The explicit set size is data: one plain check against the static capacity k. *)
-fun sized{m,n,k:nat}(
+fun sized{m,n,k,s:nat}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
-    set: ScriptSet
-): ScriptCandidate(k) = let
-    val size = airlock_int(set.count)
-in
-    if size < 0 then
-        rejected{k}(set)
-    else if size > k then
+    set: ScriptSet,
+    size: int(s)
+): ScriptCandidate(k) =
+    if size > k then
         rejected{k}(set)
     else
         copied(data, w, set, size)
-end
 
+(* A fresh run copies the set: 2 steps per member. A negative count or one whose cost passes any
+   budget is rejected before the cost is formed. *)
 fun started{m,n,k:nat}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
     set: ScriptSet,
-    remaining: &int >> int
-): ScriptCandidate(k) =
-    if not(script_items_charge(remaining, imul(set.count, 2))) then
+    remaining: &Nat >> Nat
+): ScriptCandidate(k) = let
+    val size = set.count
+in
+    if size < 0 then
+        rejected{k}(set)
+    else if size > SZ_MAX_VALUE then
+        rejected{k}(set)
+    else if not(script_items_charge(remaining, 2 * size)) then
         rejected{k}(set)
     else
-        sized(data, w, k, set)
+        sized(data, w, k, set, size)
+end
 
 fun kept_of{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
@@ -147,31 +152,43 @@ fun filtered{m,n,k,c:nat | c <= k}(
     val kept = kept_of(data, w, set, count)
     val chosen = script_items_choice(w, kept, preferred)
 in
-    @{count = kept, preferred = chosen, valid = true}
+    @{count = kept, preferred = chosen, status = ScriptCandidateKept()}
 end
 
+fun over{k,c:nat | c <= k}(count: int(c), preferred: ScriptCode): ScriptCandidate(k) =
+    @{count = count, preferred = preferred, status = ScriptCandidateOverBudget()}
+
+(* Each kept candidate is tested against the set's members: count * (set.count + 2) steps. *)
 fun narrowed{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     preferred: ScriptCode,
     count: int(c),
-    remaining: &int >> int
+    remaining: &Nat >> Nat
 ): ScriptCandidate(k) = let
-    val width = iadd(set.count, 2)
+    val size = set.count
 in
-    if igt(count, idiv(remaining, width)) then
-        @{count = count, preferred = preferred, valid = false}
+    if size < 0 then
+        over{k,c}(count, preferred)
+    else if size > SZ_MAX_VALUE then
+        over{k,c}(count, preferred)
     else let
-        val () = remaining := isub(remaining, imul(count, width))
+        val left = script_charged(count, size + 2, remaining)
     in
-        filtered(data, w, set, preferred, count)
+        if left < 0 then
+            over{k,c}(count, preferred)
+        else let
+            val () = remaining := left
+        in
+            filtered(data, w, set, preferred, count)
+        end
     end
 end
 
 implement script_items_candidate(data, w, k, set, count, preferred, remaining) =
     if script_items_wild(set) then
-        @{count = count, preferred = preferred, valid = true}
+        @{count = count, preferred = preferred, status = ScriptCandidateKept()}
     else if count = 0 then
         started(data, w, k, set, remaining)
     else
