@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -20,7 +22,7 @@ fun child{n,c,i:nat | 4 * i + 4 <= c}(
     floor: int
 ): OtChild = let
     val s = ot_span_lift(s0)
-    val field = airlock_int(bufn_get32(fields, index))
+    val field = bufn_get32(fields, index)
 in
     if not(ot_span_in(bufn_len(b), s)) then
         @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
@@ -44,7 +46,7 @@ fun parse_target{n:nat}(
     | ChildInvalid() => CoverageRejected(ot_error(OtBounds(), s))
     | ChildPresent() => ot_cov_cache_parse_child_in(b, target, glyphs, remaining)
 
-fun fill{n,i,k,c:nat | i <= k; 4 * k <= c} .<k-i>. (
+fun fill{n,i,k,c:nat | i <= k; k <= SZ_MAX; 4 * k <= c} .<k-i>. (
     b: !BufN(n),
     s: OtSpan,
     fields: !BufN(c),
@@ -80,25 +82,39 @@ in
     end
 end
 
-implement ot_cov_cache_read_n{n}(b, s, fields, floor, glyphs) =
+(* The fields the font lists are 4 bytes each (a whole number of them), the span and the floor lie
+   inside the image: otherwise the table is rejected before any coverage is parsed. *)
+fun read_in{n,c:nat}(
+    b: !BufN(n),
+    s: OtSpan,
+    fields: !BufN(c),
+    floor: int,
+    glyphs: int
+): OtCoverageCacheReadOf(n) = let
+    val len = bufn_len(fields)
+in
     if not(ot_span_in(bufn_len(b), ot_span_lift(s)))
-        orelse ine(imod(buf_len(fields), 4), 0)
-        orelse ilt(floor, 0)
-        orelse igt(floor, s.length)
+        orelse len % 4 <> 0
+        orelse floor < 0
+        orelse floor > s.length
     then
         CoverageCacheBoundRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
         CoverageCacheBoundRejected(ot_error(OtGlyphDomain(), s))
     else let
         var remaining: int = OT_WORK_BUDGET
-        val () = buf_index_var(fields)
-        val len = bufn_len(fields)
-        val count = len / 4
-        val read = fill(b, s, fields, floor, glyphs, ot_cov_cache_make{n}(count), remaining)
-        val () = buf_unindex_var(fields)
     in
-        read
+        fill(b, s, fields, floor, glyphs, ot_cov_cache_make{n}(len / 4), remaining)
     end
+end
+
+implement ot_cov_cache_read_n{n}(b, s, fields, floor, glyphs) = let
+    val () = buf_index_var(fields)
+    val read = read_in(b, s, fields, floor, glyphs)
+    val () = buf_unindex_var(fields)
+in
+    read
+end
 
 implement ot_cov_cache_read(b, s, fields, floor, glyphs) = let
     val () = buf_index_borrow(b)

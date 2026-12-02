@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
@@ -25,14 +27,16 @@ fun outside_table(i: int): bool =
 implement gdef_mark_contains_n{nb,m}(b, sets, index, gid) =
     case+ sets of
     | GdefNoMarks(len) => false
-    | GdefEmptyMarks(len) => outside_table(airlock_int(index))
+    | GdefEmptyMarks(len) => outside_table(index)
     | GdefMarkSets(descriptors, count, len) => let
+            (* The one place the caller's plain set index becomes an index: it is compared with 0 and
+               with the count before the read. *)
             val i = airlock_int(index)
         in
             if i < 0 then
-                outside_table(i)
+                outside_table(index)
             else if i >= count then
-                outside_table(i)
+                outside_table(index)
             else let
                 val coverage =
                     arrayptr_get_at<OtCoverageBound(m)>(descriptors, g1int2uint_int_size(i))

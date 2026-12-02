@@ -1,8 +1,9 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun ot_cov_cache_make{m:nat}{n:nat}(count: int(n)): OtCoverageCache(m, n, 0)
+fun ot_cov_cache_make{m:nat}{n:nat | n <= SZ_MAX}(count: int(n)): OtCoverageCache(m, n, 0)
 fun ot_cov_cache_count{m,n,i:nat}(cache: !OtCoverageCache(m, n, i)): int(n)
 fun ot_cov_cache_filled{m,n,i:nat}(cache: !OtCoverageCache(m, n, i)): int(i)
 fun ot_cov_cache_append{m,n,i:nat | i < n}(

@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
@@ -16,7 +18,7 @@ datavtype SetRead(m:int) =
     | SetRejected(m) of OtError
 
 (* The set offsets lie inside the span (4 + 4*count <= length): each is a proven read. *)
-fun coverage{n,o,l,c,i:nat | o + l <= n; 4 + 4 * c <= l; i < c}(
+fun coverage{n,o,l,c,i:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
@@ -33,7 +35,7 @@ end
 
 (* Set i of the table bound to the first len bytes: the coverage is parsed, then its span and rows are
    proven inside the image once. A coverage the parse accepted always binds; one that does not is OtBounds. *)
-fun bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c}(
+fun bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
@@ -51,7 +53,7 @@ fun bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c}(
 
 fun fill
     {n,o,l,m:nat | o + l <= n}
-    {c,i,p:nat | 4 + 4 * c <= l; c > 0; i <= c; c <= p}
+    {c,i,p:nat | 4 + 4 * c <= l; c > 0; c <= 65535; i <= c; c <= p}
     {a:addr}
     .<c-i>.
 (
@@ -75,7 +77,7 @@ fun fill
             end
 
 (* Set 0 seeds the storage (an element is needed to make the array); the rest are written in order. *)
-fun compile_sets{n,o,l,k,m:nat | o + l <= n; 4 + 4 * k <= l; k > 0}(
+fun compile_sets{n,o,l,k,m:nat | o + l <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(k),

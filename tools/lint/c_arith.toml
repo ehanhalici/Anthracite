@@ -28,8 +28,6 @@
 "src/data_font/native/shape" = 10
 "src/data_font/native/text" = 61
 "src/data_font/opentype/context" = 61
-"src/data_font/opentype/coverage" = 3
-"src/data_font/opentype/definition" = 57
 "src/data_font/opentype/features" = 79
 "src/data_font/opentype/layout" = 168
 "src/data_font/opentype/ligation_lookup" = 11
