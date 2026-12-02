@@ -105,16 +105,8 @@ fun table_tag{a,b,c,d:nat | a < 128; b < 256; c < 256; d < 256}(
     c: char(c),
     d: char(d)
 ): [t:nat] int(t) =
-    arith_add(
-        arith_mul(
-            arith_add(
-                arith_mul(arith_add(arith_mul(char2int1(a), BYTE_RADIX), char2int1(b)), BYTE_RADIX),
-                char2int1(c)
-            ),
-            BYTE_RADIX
-        ),
-        char2int1(d)
-    )
+    ((char2int1(a) * BYTE_RADIX + char2int1(b)) * BYTE_RADIX + char2int1(c)) * BYTE_RADIX
+        + char2int1(d)
 
 fun table_code_raw(t: SfntTable): [c:nat] int(c) =
     case+ t of
@@ -231,8 +223,8 @@ fun directory_pass
         true
     else let
         val tag = sfnt_u32_at(b, p)
-        val off = sfnt_u32_at(b, arith_add(p, 8))
-        val length = sfnt_u32_at(b, arith_add(p, 12))
+        val off = sfnt_u32_at(b, p + 8)
+        val length = sfnt_u32_at(b, p + 12)
     in
         if ile(tag, previous) then
             false
@@ -240,13 +232,13 @@ fun directory_pass
             false
         else if ilt(off, floor) then
             false
-        else if arith_nmod(off, 4) <> 0 then
+        else if off % 4 <> 0 then
             false
         else if length < 0 then
             false
-        else if length > arith_sub(len, off) then
+        else if length > len - off then
             false
-        else if not(off >= dir_end orelse arith_add(off, length) <= dir_off) then
+        else if not(off >= dir_end orelse off + length <= dir_off) then
             false
         else let
             val slot: SfntSlotOf(m) = @{present = true, offset = off, length = length}
@@ -254,11 +246,11 @@ fun directory_pass
             val () = arrayptr_set_at<SpanPair>(pairs, i2sz(i), @{off = off, len = length})
         in
             directory_pass(
-                arith_sub(r, 1),
+                r - 1,
                 b,
                 len,
-                arith_add(p, 16),
-                arith_add(i, 1),
+                p + 16,
+                i + 1,
                 count,
                 pairs,
                 tag,
@@ -288,7 +280,7 @@ fun add_within{n,a,b:nat | a <= n; b <= SZ_MAX; n <= SZ_MAX}(
     b: int(b),
     n: int(n)
 ): WithinSum(a, b, n) = let
-    val s = arith_add(a, b)
+    val s = a + b
 in
     if s <= n then s else ~1
 end
@@ -296,13 +288,13 @@ end
 (* Byte `place` (0 the least significant) of an offset, a bucket index. *)
 fun radix_digit{o,p:nat | p < 4}(off: int(o), place: int(p)): [k:nat | k < 256] int(k) =
     if place = 0 then
-        arith_nmod(off, 256)
+        off % 256
     else if place = 1 then
-        arith_nmod(arith_ndiv(off, 256), 256)
+        (off / 256) % 256
     else if place = 2 then
-        arith_nmod(arith_ndiv(off, 65536), 256)
+        (off / 65536) % 256
     else
-        arith_nmod(arith_ndiv(off, 16777216), 256)
+        (off / 16777216) % 256
 
 (* The cursor of bucket k, advanced by one: the slot it was at, below n; ~1 when it would pass n. *)
 fun cursor_take{n,k:nat | k < 256; n <= SZ_MAX}{l:addr}(
@@ -341,7 +333,7 @@ fun radix_count{l1,l2:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX}{d:nat | d < 4} 
         if cursor_take(counts, k, count) < 0 then
             false
         else
-            radix_count(arith_sub(r, 1), pairs, count, counts, arith_add(i, 1), place)
+            radix_count(r - 1, pairs, count, counts, i + 1, place)
     end
 
 (* Counts to start slots: bucket i starts where the buckets before it end. *)
@@ -362,7 +354,7 @@ fun radix_prefix{l:addr}{n,i,r:nat | i + r == 256; n <= SZ_MAX} .<r>. (
         if next < 0 then
             false
         else
-            radix_prefix(arith_sub(r, 1), counts, count, arith_add(i, 1), next)
+            radix_prefix(r - 1, counts, count, i + 1, next)
     end
 
 (* Each pair of the input to the next slot of its bucket; false only when cursor_take refuses. *)
@@ -387,7 +379,7 @@ fun radix_scatter{l1,l2,l3:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX}{d:nat | d 
         else let
             val () = arrayptr_set_at<SpanPair>(output, i2sz(at), pair)
         in
-            radix_scatter(arith_sub(r, 1), input, output, count, counts, arith_add(i, 1), place)
+            radix_scatter(r - 1, input, output, count, counts, i + 1, place)
         end
     end
 
@@ -402,7 +394,7 @@ fun counts_zero{l:addr}{n,i,r:nat | i + r == 256; n <= SZ_MAX} .<r>. (
     else let
         val () = arrayptr_set_at<Cursor(n)>(counts, i2sz(i), 0)
     in
-        counts_zero(arith_sub(r, 1), counts, count, arith_add(i, 1))
+        counts_zero(r - 1, counts, count, i + 1)
     end
 
 (* One stable counting pass on the byte `place` of the offsets, input to output. *)
@@ -454,17 +446,11 @@ fun disjoint_ranges{l:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX} .<r>. (
         val pair = arrayptr_get_at<SpanPair>(sorted, i2sz(i))
     in
         if pair.len = 0 then
-            disjoint_ranges(arith_sub(r, 1), sorted, count, arith_add(i, 1), previous_end)
+            disjoint_ranges(r - 1, sorted, count, i + 1, previous_end)
         else if pair.off < previous_end then
             false
         else
-            disjoint_ranges(
-                arith_sub(r, 1),
-                sorted,
-                count,
-                arith_add(i, 1),
-                arith_add(pair.off, pair.len)
-            )
+            disjoint_ranges(r - 1, sorted, count, i + 1, pair.off + pair.len)
     end
 
 fun sort_disjoint{l1,l2,l3:addr}{t:nat | t <= SZ_MAX}(
@@ -489,20 +475,8 @@ fun directory_scan
         val pairs = mem_array_make_elt<SpanPair>(i2sz(t), none)
         val scratch = mem_array_make_elt<SpanPair>(i2sz(t), none)
         val counts = mem_array_make_elt<Cursor(t)>(i2sz(256), 0)
-        val valid = directory_pass(
-            t,
-            b,
-            len,
-            arith_add(d, 12),
-            0,
-            t,
-            pairs,
-            0,
-            floor,
-            d,
-            arith_add(arith_add(d, 12), arith_mul(16, t)),
-            dir
-        )
+        val valid =
+            directory_pass(t, b, len, d + 12, 0, t, pairs, 0, floor, d, d + 12 + 16 * t, dir)
         val sorted = sort_disjoint(pairs, scratch, counts, t)
         val () = mem_array_free<SpanPair>(pairs, i2sz(t))
         val () = mem_array_free<SpanPair>(scratch, i2sz(t))
@@ -693,7 +667,7 @@ fun cmap4_range_codes
             if word = 0 then
                 0
             else
-                arith_nmod(arith_add(word, delta), WORD16_MODULUS)
+                (word + delta) % WORD16_MODULUS
     in
         if ige(gid, glyphs) then
             false
@@ -709,7 +683,7 @@ fun cmap4_delta_codes{r,c,dl,g:nat | c + r <= 65536; dl <= 65535; g <= 65535} .<
 ): bool =
     if r = 0 then
         true
-    else if arith_nmod(arith_add(cp, delta), WORD16_MODULUS) >= glyphs then
+    else if (cp + delta) % WORD16_MODULUS >= glyphs then
         false
     else
         cmap4_delta_codes(r - 1, cp + 1, delta, glyphs)
@@ -729,7 +703,7 @@ in
         false
     else if range = 0 then
         cmap4_delta_codes(finish - start + 1, start, delta, glyphs)
-    else if arith_nmod(range, 2) <> 0 then
+    else if range % 2 <> 0 then
         false
     else if at + range < 16 + 8 * s then
         false
@@ -783,7 +757,7 @@ fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535; n <= SZ_MAX} .<r>. 
             false
         else if gid >= glyphs then
             false
-        else if arith_sub(finish, start) >= arith_sub(glyphs, gid) then
+        else if finish - start >= glyphs - gid then
             false
         else
             cmap12_groups(r - 1, b, p + 12, finish, glyphs)
@@ -825,7 +799,7 @@ in
             None_vt() (* a count beyond the signed domain *)
         else if ine(sfnt_u16_at(b, o + 2), 0) then
             None_vt()
-        else if g > arith_ndiv(arith_sub(l, 16), 12) then
+        else if g > (l - 16) / 12 then
             None_vt() (* keeps 12*g below the signed limit *)
         else if 16 + 12 * g > l then
             None_vt()
@@ -1489,8 +1463,7 @@ end
 implement sfnt_map_n(b, info, cp) = map_scalar(b, info, airlock_int(cp))
 
 (* Entry i of the direct map is the scalar i below 592 (U+0000..U+024F), else 1536 + i - 592 (U+0600..U+06FF). *)
-fun direct_scalar{i:nat | i < 848}(i: int(i)): [c:nat] int(c) =
-    if i < 592 then i else arith_add(944, i)
+fun direct_scalar{i:nat | i < 848}(i: int(i)): [c:nat] int(c) = if i < 592 then i else 944 + i
 
 fun direct_fill{n,m:nat | m <= n}{k,i:nat | i + k == 848} .<k>. (
     k: int(k),
@@ -1536,7 +1509,7 @@ implement sfnt_map_direct(d, b, info, cp) =
     else if cp < 1536 then
         map_scalar(b, info, cp)
     else if cp < 1792 then
-        direct_entry(d, b, info, arith_sub(cp, 944), cp)
+        direct_entry(d, b, info, cp - 944, cp)
     else
         map_scalar(b, info, cp)
 

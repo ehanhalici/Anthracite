@@ -25,14 +25,14 @@ fun ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)): Option_v
         else if nfonts > 4096 then
             None_vt()
         else let
-            val ends = arith_add(12, arith_mul(4, nfonts))
+            val ends = 12 + 4 * nfonts
             val off = sfnt_u32_at(b, 12)
         in
             if ends > len then
                 None_vt()
             else if off < ends then
                 None_vt()
-            else if off > arith_sub(len, 12) then
+            else if off > len - 12 then
                 None_vt()
             else
                 Some_vt(@{dir = off, floor = ends})
@@ -46,9 +46,9 @@ fun parse_ttc{n,m:nat | m <= n; m <= SZ_MAX; n <= SZ_MAX}(b: !BufN(n), len: int(
 
 (* A table length padded to the 4-byte alignment of the standalone image. *)
 fun ttc_pad4{n:nat | n <= SZ_MAX}(n: int(n)): [p:nat | n <= p; p <= n + 3] int(p) = let
-    val r = arith_nmod(n, 4)
+    val r = n % 4
 in
-    if r = 0 then n else arith_add(n, arith_sub(4, r))
+    if r = 0 then n else n + (4 - r)
 end
 
 (* The size of the standalone image, from the header size a over the records left: the padded
@@ -66,7 +66,7 @@ fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
     if r = 0 then
         a
     else let
-        val length = sfnt_u32_at(b, arith_add(p, 12))
+        val length = sfnt_u32_at(b, p + 12)
         val len = bufn_len(b)
     in
         if length < 0 then
@@ -76,19 +76,19 @@ fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
         else let
             val pad = ttc_pad4(length)
         in
-            if pad > arith_sub(SZ_MAX_VALUE, a) then
+            if pad > SZ_MAX_VALUE - a then
                 ~2
             else
-                ttc_sizes(arith_sub(r, 1), b, arith_add(p, 16), arith_add(a, pad))
+                ttc_sizes(r - 1, b, p + 16, a + pad)
         end
     end
 
 (* The four bytes of a word, most significant first (v < 2^30). *)
 fun ttc_put_be32{s,at:nat | at + 4 <= s; s <= SZ_MAX}(dst: !BufN(s), at: int(at), v: Sz): void = let
-    val () = bufn_set(dst, at, arith_nmod(arith_ndiv(v, 16777216), 256))
-    val () = bufn_set(dst, arith_add(at, 1), arith_nmod(arith_ndiv(v, 65536), 256))
-    val () = bufn_set(dst, arith_add(at, 2), arith_nmod(arith_ndiv(v, 256), 256))
-    val () = bufn_set(dst, arith_add(at, 3), arith_nmod(v, 256))
+    val () = bufn_set(dst, at, (v / 16777216) % 256)
+    val () = bufn_set(dst, at + 1, (v / 65536) % 256)
+    val () = bufn_set(dst, at + 2, (v / 256) % 256)
+    val () = bufn_set(dst, at + 3, v % 256)
 in
 end
 
@@ -102,8 +102,8 @@ fun ttc_copy_tables
     if r = 0 then
         true
     else let
-        val off = sfnt_u32_at(src, arith_add(p, 8))
-        val length = sfnt_u32_at(src, arith_add(p, 12))
+        val off = sfnt_u32_at(src, p + 8)
+        val length = sfnt_u32_at(src, p + 12)
         val len = bufn_len(src)
     in
         if off < 0 then
@@ -112,31 +112,23 @@ fun ttc_copy_tables
             false
         else if length < 0 then
             false
-        else if length > arith_sub(len, off) then
+        else if length > len - off then
             false
         else let
             val pad = ttc_pad4(length)
         in
-            if pad > arith_sub(size, cur) then
+            if pad > size - cur then
                 false
             else let
                 val () = bufn_copy(dst, q, src, p, 16)
-                val () = ttc_put_be32(dst, arith_add(q, 8), cur)
+                val () = ttc_put_be32(dst, q + 8, cur)
                 val () =
                     if length > 0 then
                         bufn_copy(dst, cur, src, off, length)
                     else
                         ()
             in
-                ttc_copy_tables(
-                    arith_sub(r, 1),
-                    src,
-                    arith_add(p, 16),
-                    dst,
-                    arith_add(q, 16),
-                    arith_add(cur, pad),
-                    size
-                )
+                ttc_copy_tables(r - 1, src, p + 16, dst, q + 16, cur + pad, size)
             end
         end
     end
@@ -167,9 +159,9 @@ fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
     if not(sfnt_container_valid(sfnt_u32_at(b, d))) then
         TtcNone()
     else let
-        val t = sfnt_u16_at(b, arith_add(d, 4))
+        val t = sfnt_u16_at(b, d + 4)
     in
-        if arith_add(arith_add(d, 12), arith_mul(16, t)) > len then
+        if d + 12 + 16 * t > len then
             TtcNone()
         else let
             var dir = dir_empty{m}()
@@ -178,7 +170,7 @@ fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
             if not(scanned) then
                 TtcNone()
             else let
-                val size = ttc_sizes(t, b, arith_add(d, 12), arith_add(12, arith_mul(16, t)))
+                val size = ttc_sizes(t, b, d + 12, 12 + 16 * t)
             in
                 if size >= 0 then
                     TtcPlanned(@{dir = d, count = t, size = size})
@@ -207,15 +199,8 @@ fun ttc_build_standalone{n,t:nat | n <= SZ_MAX}(
     val dst = bufn_make(plan.size)
     val () = bufn_copy(dst, 0, src, plan.dir, 12)
     val () = bufn_set_len(dst, plan.size)
-    val copied = ttc_copy_tables(
-        plan.count,
-        src,
-        arith_add(plan.dir, 12),
-        dst,
-        12,
-        arith_add(12, arith_mul(16, plan.count)),
-        plan.size
-    )
+    val copied =
+        ttc_copy_tables(plan.count, src, plan.dir + 12, dst, 12, 12 + 16 * plan.count, plan.size)
 in
     if copied then
         Some_vt(buf_index_close(dst))

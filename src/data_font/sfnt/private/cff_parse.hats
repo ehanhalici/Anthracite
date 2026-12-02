@@ -583,7 +583,7 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>.
         if ilt(first, prev_first) orelse ige(fd, fd_cnt) then
             false
         else
-            cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, arith_add(first, 1), glyphs, fd_cnt)
+            cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, first + 1, glyphs, fd_cnt)
     end
 
 fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c; c <= SZ_MAX} .<r>. (
