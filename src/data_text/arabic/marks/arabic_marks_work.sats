@@ -16,15 +16,20 @@ fun arabic_mark_store{n,i:nat | i < n}(
     unit: ArabicMarkUnit
 ): void
 
-(* The room the reordering of one group works in: a role byte and the three scalar words of every
-   group position below m. Written and read at proven positions only. *)
+(* The room the reordering of a group works in, allocated on the first group of two or more
+   marks and grown only for a longer one: one buffer holding, for each of the m group positions,
+   the three scalar words (positions 3 * i .. 3 * i + 2) and, after the 12 * m words, a role
+   byte, so 13 * m <= n. m is also carried as a value (the capacity test of a longer group). *)
 datavtype ArabicMarkScratchOf(m:int) =
-    | {r,a,b,e:nat | m <= r; 4 * m <= a; 4 * m <= b; 4 * m <= e} ArabicMarkScratch of (
-          BufN(r),
-          BufN(a),
-          BufN(b),
-          BufN(e)
-      )
+    | ArabicMarkNoScratch(0) of ()
+    | {n:nat | 13 * m <= n} ArabicMarkScratch(m) of (int(m), BufN(n))
+
+(* A scratch that holds g positions: the one given when it already does, else a fresh one. *)
+fun arabic_mark_reserve{m,g:nat | g <= ARABIC_MARKS_LIMIT}(
+    scratch: ArabicMarkScratchOf(m),
+    size: int(g)
+): [k:nat | g <= k] ArabicMarkScratchOf(k)
+fun arabic_mark_scratch_free{m:nat}(scratch: ArabicMarkScratchOf(m)): void
 
 (* Reorders the group [start, start + size) of the source in place into the stable order
    below modifiers, above modifiers, shadda, the rest. The scratch holds the group. *)

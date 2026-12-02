@@ -19,16 +19,42 @@ fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
             end_of(count, data, source, index + 1)
     end
 
-fun walk{m,c,i:nat | i <= c; c <= m; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
+(* A scratch of exactly g positions; none for an empty group. *)
+fun fresh{g:nat | g <= ARABIC_MARKS_LIMIT}(size: int(g)): [k:nat | g <= k] ArabicMarkScratchOf(k) =
+    if size > 0 then
+        ArabicMarkScratch(size, alloc(13 * size))
+    else
+        ArabicMarkNoScratch()
+
+implement arabic_mark_reserve(scratch, size) =
+    case+ scratch of
+    | ~ArabicMarkNoScratch() => fresh(size)
+    | ~ArabicMarkScratch(capacity, room) =>
+        if size <= capacity then
+            ArabicMarkScratch(capacity, room)
+        else let
+            val () = bufn_free(room)
+        in
+            fresh(size)
+        end
+
+implement arabic_mark_scratch_free(scratch) =
+    case+ scratch of
+    | ~ArabicMarkNoScratch() => ()
+    | ~ArabicMarkScratch(capacity, room) => bufn_free(room)
+
+(* The scratch is created on the first group of two or more marks (a group of one is in order and
+   needs none) and grows only for a longer group, so a text without such a group allocates nothing. *)
+fun walk{m,c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarTextOf(c),
-    scratch: !ArabicMarkScratchOf(m),
+    scratch: ArabicMarkScratchOf(m),
     index: int(i),
     count: int(c)
-): void =
+): [k:nat] ArabicMarkScratchOf(k) =
     if index >= count then
-        ()
+        scratch
     else let
         val info = normalization_info(data, scalar_value_at(source, index))
     in
@@ -36,24 +62,18 @@ fun walk{m,c,i:nat | i <= c; c <= m; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
             walk(data, mcm, source, scratch, index + 1, count)
         else let
             val finish = end_of(count, data, source, index + 1)
-            val () = arabic_mark_classify(data, mcm, source, scratch, index, finish - index)
+            val size = finish - index
         in
-            walk(data, mcm, source, scratch, finish, count)
+            if size <= 1 then
+                walk(data, mcm, source, scratch, finish, count)
+            else let
+                val room = arabic_mark_reserve(scratch, size)
+                val () = arabic_mark_classify(data, mcm, source, room, index, size)
+            in
+                walk(data, mcm, source, room, finish, count)
+            end
         end
     end
 
-(* A group never exceeds the text, so a scratch of one position per scalar holds any group. *)
-implement arabic_mark_groups{c}(data, mcm, source, count) = let
-    val [r:int] roles = alloc(count)
-    val [a:int] scalars = alloc(4 * count)
-    val [b:int] starts = alloc(4 * count)
-    val [e:int] ends = alloc(4 * count)
-    val scratch: ArabicMarkScratchOf(c) = ArabicMarkScratch(roles, scalars, starts, ends)
-    val () = walk(data, mcm, source, scratch, 0, count)
-    val+ ~ArabicMarkScratch(roles, scalars, starts, ends) = scratch
-    val () = bufn_free(roles)
-    and () = bufn_free(scalars)
-    and () = bufn_free(starts)
-    and () = bufn_free(ends)
-in
-end
+implement arabic_mark_groups{c}(data, mcm, source, count) =
+    arabic_mark_scratch_free(walk(data, mcm, source, ArabicMarkNoScratch(), 0, count))
