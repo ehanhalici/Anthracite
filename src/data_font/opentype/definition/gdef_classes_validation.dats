@@ -17,24 +17,8 @@ staload "data_font/opentype/definition/gdef_header.sats"
 fun empty(): OtClassInfo =
     @{span = @{offset = 0, length = 0}, encoding = OtList(), count = 0, first = 0, maximum = 0}
 
-(* A class definition child, read once: the table when it is there, with the fact that the font defines it
-   (a missing child is the empty table, not defined). An invalid child is rejected here, so everything
-   after this holds a child that is missing or present. *)
-datavtype ClassPart =
-      ClassPartAccepted of (OtClassInfo, bool)
-    | ClassPartRejected of OtError
-
-fun parse_present{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l), glyphs: int): ClassPart =
-    case+ ot_classdef_parse_n(b, s, glyphs) of
-    | ~ClassRejected(e) => ClassPartRejected(e)
-    | ~ClassAccepted(c) => ClassPartAccepted(c, true)
-
-fun parse_child{n:nat}(b: !BufN(n), child: OtChildOf(n), glyphs: int): ClassPart =
-    case+ child.kind of
-    | ChildMissing() => ClassPartAccepted(empty(), false)
-    | ChildPresent() => parse_present(b, child.span, glyphs)
-    | ChildInvalid() => ClassPartRejected(ot_error(OtBounds(), child.span))
-
+(* The mark attachment child, read after the classes: the font defines it when it is present (a missing
+   child is the empty table, not defined). Nothing is boxed beside the parse result itself. *)
 fun with_attachment{n:nat}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
@@ -42,26 +26,53 @@ fun with_attachment{n:nat}(
     c: OtClassInfo,
     defined: bool
 ): GdefClassRead =
-    case+ parse_child(b, h.markAttach, glyphs) of
-    | ~ClassPartRejected(e) => GdefClassRejected(e)
-    | ~ClassPartAccepted(a, attachmentDefined) => GdefClassAccepted(@{
+    case+ h.markAttach.kind of
+    | ChildMissing() => GdefClassAccepted(@{
             classes = c,
-            attachment = a,
+            attachment = empty(),
             defined = defined,
-            attachmentDefined = attachmentDefined
+            attachmentDefined = false
         })
+    | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.markAttach.span))
+    | ChildPresent() => (
+            case+ ot_classdef_parse_n(b, h.markAttach.span, glyphs) of
+            | ~ClassRejected(e) => GdefClassRejected(e)
+            | ~ClassAccepted(a) => GdefClassAccepted(@{
+                    classes = c,
+                    attachment = a,
+                    defined = defined,
+                    attachmentDefined = true
+                })
+        )
+
+(* The classes child: the largest class a glyph may have is 4. *)
+fun with_classes{n:nat}(
+    b: !BufN(n),
+    h: GdefHeaderInfoOf(n),
+    glyphs: int,
+    c: OtClassInfo,
+    defined: bool
+): GdefClassRead =
+    if igt(c.maximum, 4) then
+        GdefClassRejected(ot_error(OtGlyphDomain(), c.span))
+    else
+        with_attachment(b, h, glyphs, c, defined)
+
+fun classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int): GdefClassRead =
+    case+ h.classes.kind of
+    | ChildMissing() => with_classes(b, h, glyphs, empty(), false)
+    | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.classes.span))
+    | ChildPresent() => (
+            case+ ot_classdef_parse_n(b, h.classes.span, glyphs) of
+            | ~ClassRejected(e) => GdefClassRejected(e)
+            | ~ClassAccepted(c) => with_classes(b, h, glyphs, c, true)
+        )
 
 implement gdef_classes_parse_n(b, h, glyphs) =
     if not(ot_glyph_domain_valid(glyphs)) then
         GdefClassRejected(ot_error(OtGlyphDomain(), h.span))
     else
-        case+ parse_child(b, h.classes, glyphs) of
-        | ~ClassPartRejected(e) => GdefClassRejected(e)
-        | ~ClassPartAccepted(c, defined) =>
-            if igt(c.maximum, 4) then
-                GdefClassRejected(ot_error(OtGlyphDomain(), c.span))
-            else
-                with_attachment(b, h, glyphs, c, defined)
+        classes_child(b, h, glyphs)
 
 fun parse_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int): GdefClassRead =
     if not(ot_glyph_domain_valid(glyphs)) then
