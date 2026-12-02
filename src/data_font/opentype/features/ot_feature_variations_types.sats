@@ -36,3 +36,11 @@ typedef OtFeatureVariationsInfo = [n:nat] @{
 datavtype OtFeatureVariationsRead =
     | FeatureVariationsAccepted of OtFeatureVariationsInfo
     | FeatureVariationsRejected of OtError
+
+(* The answer of a condition set over the coordinates: it holds, it does not, or it is not a
+   well-formed set (an offset outside its table). A validated font has no malformed set; the
+   query that meets one skips the record. *)
+datatype OtConditionVerdict =
+      ConditionHolds
+    | ConditionFails
+    | ConditionMalformed

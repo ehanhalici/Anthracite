@@ -2,44 +2,57 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/features/ot_feature_params_kind.sats"
 
 (* Big-endian packed tags: 'size' = 0x73697A65, 'ss' prefix = 0x7373,
-   'cv' prefix = 0x6376. Digits are ASCII 48..57. *)
-fun size_code(): int = 1936292453
+   'cv' prefix = 0x6376. Digits are ASCII 48..57. The tag code is a plain int of the layout
+   face, so it is read as an unsigned word with shifts, masks and comparisons only: a byte is a
+   shift and a mask, a two-digit number is judged from its digits (tens, units) with no
+   arithmetic. A tag whose code is negative has a high half above 32767, which no prefix equals. *)
+fun size_code(): uint = 1936292453u
 
-fun stylistic_prefix(): int = 29555
+fun stylistic_prefix(): uint = 29555u
 
-fun variant_prefix(): int = 25462
+fun variant_prefix(): uint = 25462u
 
-fun byte_at(code: int, place: int): int = imod(idiv(code, place), 256)
+fun byte_at(code: uint, shift: intGte(0)): uint = (code >> shift) land 255u
 
-fun is_digit(v: int): bool = ige(v, 48) andalso ile(v, 57)
+fun is_digit(v: uint): bool = v >= 48u andalso v <= 57u
 
-fun tens_units(code: int): int =
-    iadd(imul(10, isub(byte_at(code, 256), 48)), isub(byte_at(code, 1), 48))
+fun digits_valid(code: uint): bool = is_digit(byte_at(code, 8)) andalso is_digit(byte_at(code, 0))
 
-fun digits_valid(code: int): bool = is_digit(byte_at(code, 256)) andalso is_digit(byte_at(code, 1))
+(* ss01-ss20: the tens digit 0 needs units 1-9, 1 takes any units, 2 takes only 0. *)
+fun stylistic_number(tens: uint, units: uint): bool =
+    if tens = 48u then
+        units != 48u
+    else if tens = 49u then
+        true
+    else
+        tens = 50u andalso units = 48u
 
-fun numbered(code: int, leading: int, lo: int, hi: int): bool =
-    if not(ieq(idiv(code, WORD16_MODULUS), leading)) then
-        false
-    else if not(digits_valid(code)) then
-        false
-    else let
-        val n = tens_units(code)
-    in
-        ige(n, lo) andalso ile(n, hi)
-    end
+(* cv01-cv99: every two-digit number except 00. *)
+fun variant_number(tens: uint, units: uint): bool = tens != 48u orelse units != 48u
+
+(* The prefix half and both digits of the code. *)
+fun two_digits(code: uint, leading: uint): bool = (code >> 16) = leading andalso digits_valid(code)
+
+fun stylistic(code: uint): bool =
+    two_digits(code, stylistic_prefix())
+        andalso stylistic_number(byte_at(code, 8), byte_at(code, 0))
+
+fun variant(code: uint): bool =
+    two_digits(code, variant_prefix()) andalso variant_number(byte_at(code, 8), byte_at(code, 0))
 
 implement ot_params_kind_of(tag) = let
-    val c = tag.code
+    val c = g0int2uint_int_uint(tag.code)
 in
-    if ieq(c, size_code()) then
+    if c = size_code() then
         ParamsKindSize()
-    else if numbered(c, stylistic_prefix(), 1, 20) then
+    else if stylistic(c) then
         ParamsKindStylistic()
-    else if numbered(c, variant_prefix(), 1, 99) then
+    else if variant(c) then
         ParamsKindVariant()
     else
         ParamsKindOpaque()

@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -26,7 +28,7 @@ fun reject(reason: OtErrorReason, s: OtSpan): OtFeatureParamsRead =
 (* 'size': a nonzero subfamily identifier requires a name ID in 256..32767. *)
 fun size_name_valid(name: int): bool = ige(name, 256) andalso ile(name, 32767)
 
-fun size_read{n,o,l:nat | o + l <= n; 10 <= l}(
+fun size_read{n,o,l:nat | o + l <= n; n <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ): OtFeatureParamsRead = let
@@ -50,7 +52,7 @@ in
         }))
 end
 
-fun size{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureParamsRead =
+fun size{n,o,l:nat | o + l <= n; n <= SZ_MAX}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureParamsRead =
     if s.length < 10 then
         reject(OtBounds(), s)
     else
@@ -58,7 +60,10 @@ fun size{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureParam
 
 (* ss01-ss20: the leading version is a minor version; later minor versions
    only append data, so the two defined fields are read for any value. *)
-fun stylistic{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureParamsRead =
+fun stylistic{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtFeatureParamsRead =
     if s.length < 4 then
         reject(OtBounds(), s)
     else
@@ -66,16 +71,16 @@ fun stylistic{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeature
 
 (* uint24 scalar at relative offset: u16(off)*256 + low byte of u16(off+1), both reads
    proven inside the span (off + 3 <= length). *)
-fun scalar_at{n,o,l,r:nat | o + l <= n; r + 3 <= l}(
+fun scalar_at{n,o,l,r:nat | o + l <= n; n <= SZ_MAX; r + 3 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     off: int(r)
-): int = iadd(imul(ot_u16n(b, s, off), 256), imod(ot_u16n(b, s, off + 1), 256))
+): int = ot_u16n(b, s, off) * 256 + ot_u16n(b, s, off + 1) % 256
 
 fun scalar_valid(cp: int): bool =
     ile(cp, UNICODE_MAX_SCALAR) andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
 
-fun chars_valid{n,o,l,c,i:nat | o + l <= n; 14 + 3 * c <= l; i <= c} .<c-i>. (
+fun chars_valid{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 14 + 3 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -90,7 +95,7 @@ fun chars_valid{n,o,l,c,i:nat | o + l <= n; 14 + 3 * c <= l; i <= c} .<c-i>. (
 
 (* cv01-cv99: format 0 header of 14 bytes, then charCount uint24 scalars.
    Without named parameters the first-parameter name ID must be zero. *)
-fun variant_read{n,o,l:nat | o + l <= n; 14 <= l}(
+fun variant_read{n,o,l:nat | o + l <= n; n <= SZ_MAX; 14 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ): OtFeatureParamsRead = let
@@ -118,13 +123,16 @@ in
         }))
 end
 
-fun variant{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureParamsRead =
+fun variant{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtFeatureParamsRead =
     if s.length < 14 then
         reject(OtBounds(), s)
     else
         variant_read(b, s)
 
-fun present{n,o,l:nat | o + l <= n}(
+fun present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     b: !BufN(n),
     tag: OtTag,
     s: OtSpanAt(o, l)
@@ -135,13 +143,28 @@ fun present{n,o,l:nat | o + l <= n}(
     | ParamsKindVariant() => variant(b, s)
     | ParamsKindOpaque() => accept(ParamsOpaque())
 
-implement ot_feature_params_parse_n(b, tag, params) =
+fun parsed{n:nat | n <= SZ_MAX}(
+    b: !BufN(n),
+    tag: OtTag,
+    params: OtChildOf(n)
+): OtFeatureParamsRead =
     case+ params.kind of
     | ChildMissing() => accept(ParamsAbsent())
     | ChildInvalid() => reject(OtBounds(), params.span)
     | ChildPresent() => present(b, tag, params.span)
 
-fun parse_bound{n:nat}(b: !BufN(n), tag: OtTag, params: OtChild): OtFeatureParamsRead =
+(* The capacity of an image is at most SZ_MAX: the offset sums below add without a check. *)
+implement ot_feature_params_parse_n(b, tag, params) = let
+    val cap = bufn_capacity(b)
+in
+    parsed(b, tag, params)
+end
+
+fun parse_bound{n:nat | n <= SZ_MAX}(
+    b: !BufN(n),
+    tag: OtTag,
+    params: OtChild
+): OtFeatureParamsRead =
     case+ params.kind of
     | ChildMissing() => accept(ParamsAbsent())
     | ChildInvalid() => reject(OtBounds(), params.span)

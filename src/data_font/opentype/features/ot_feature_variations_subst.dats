@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -14,7 +16,7 @@ fun missing_child_n{n:nat}(): OtChildOf(n) =
     @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
 (* The records lie inside the span (6 + 6*count <= length): each is a proven read. *)
-fun find_subst{n,o,l,c,m,i:nat | o + l <= n; 6 + 6 * c <= l; i + m == c} .<m>. (
+fun find_subst{n,o,l,c,m,i:nat | o + l <= n; n <= SZ_MAX; 6 + 6 * c <= l; i + m == c} .<m>. (
     m: int(m),
     b: !BufN(n),
     span: OtSpanAt(o, l),
@@ -35,7 +37,11 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; 6 + 6 * c <= l; i + m == c} .<m>. (
             find_subst(m - 1, b, span, count, target, i + 1)
     end
 
-implement ot_feature_table_subst_find_n{n,o,l}(b, substSpan, featureIndex) =
+fun subst_in{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+    b: !BufN(n),
+    substSpan: OtSpanAt(o, l),
+    featureIndex: int
+): OtChildOf(n) =
     if substSpan.length < 6 then
         missing_child_n{n}()
     else if ot_u16n(b, substSpan, 0) != 1 then
@@ -48,3 +54,10 @@ implement ot_feature_table_subst_find_n{n,o,l}(b, substSpan, featureIndex) =
         else
             find_subst(count, b, substSpan, count, featureIndex, 0)
     end
+
+(* The capacity of an image is at most SZ_MAX: the offset sums below add without a check. *)
+implement ot_feature_table_subst_find_n{n,o,l}(b, substSpan, featureIndex) = let
+    val cap = bufn_capacity(b)
+in
+    subst_in(b, substSpan, featureIndex)
+end
