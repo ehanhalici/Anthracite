@@ -38,9 +38,9 @@ fun expected{n,k:nat} .<n>. (
     en: int,
     count: int(k)
 ): int = let
-    val at = text_skip_space(b, p, en)
+    val at = test_text_skip_space(b, p, en)
 in
-    if ige(at, en) orelse text_token_is(b, at, iadd(at, 1), "#") then
+    if ige(at, en) orelse test_text_token_is(b, at, iadd(at, 1), "#") then
         count
     else if left = 0 then
         ~1
@@ -131,7 +131,7 @@ fun row(
     en: int,
     c: ScriptTestCounts
 ): ScriptTestCounts =
-    if ige(p, en) orelse text_token_is(b, p, iadd(p, 1), "#") then
+    if ige(p, en) orelse test_text_token_is(b, p, iadd(p, 1), "#") then
         c
     else let
         val r = script_source_range(b, p, en)
@@ -157,8 +157,8 @@ fun lines{n:nat} .<n>. (
     else if left = 0 then
         @{errors = c.errors + 1, rows = c.rows, points = c.points}
     else let
-        val finish = text_line_end(b, p, en)
-        val start = text_skip_space(b, p, finish)
+        val finish = test_text_line_end(b, p, en)
+        val start = test_text_skip_space(b, p, finish)
         val next = row(s, e, b, tags, start, finish, c)
         val nextp = iadd(finish, 1)
     in

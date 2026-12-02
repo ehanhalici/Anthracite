@@ -37,15 +37,15 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
     else if n = 0 then
         fixture_exhausted_at(count)
     else let
-        var next: int = text_skip_space(input, p, en)
+        var next: int = test_text_skip_space(input, p, en)
     in
         if ige(next, en) then
             count
         else let
-            val cp = text_hex(input, next, en)
+            val cp = test_text_hex(input, next, en)
             val () = bufn_set32(cps, count, cp)
         in
-            parse_cps(n - 1, input, text_skip_space(input, next, en), en, cps, count + 1)
+            parse_cps(n - 1, input, test_text_skip_space(input, next, en), en, cps, count + 1)
         end
     end
 

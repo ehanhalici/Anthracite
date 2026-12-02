@@ -34,12 +34,12 @@ in
 end
 
 fun row(b: !Buf, dense: !BufN(1114112), p: int, en: int): void =
-    if ige(p, en) orelse text_token_is(b, p, (p + 1), "#") then
+    if ige(p, en) orelse test_text_token_is(b, p, (p + 1), "#") then
         ()
     else let
         val r = script_source_range(b, p, en)
     in
-        if text_token_is(b, r.field, en, "Default_Ignorable_Code_Point") then
+        if test_text_token_is(b, r.field, en, "Default_Ignorable_Code_Point") then
             assign_checked((isub(r.last, r.first) + 1), dense, r.first)
         else
             ()
@@ -51,8 +51,8 @@ fun lines{n:nat} .<n>. (left: int(n), b: !Buf, dense: !BufN(1114112), p: int, en
     else if left = 0 then
         ()
     else let
-        val finish = text_line_end(b, p, en)
-        val () = row(b, dense, text_skip_space(b, p, finish), finish)
+        val finish = test_text_line_end(b, p, en)
+        val () = row(b, dense, test_text_skip_space(b, p, finish), finish)
     in
         lines(left - 1, b, dense, (finish + 1), en)
     end

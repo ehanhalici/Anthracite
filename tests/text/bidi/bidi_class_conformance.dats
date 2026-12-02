@@ -30,16 +30,16 @@ typedef TestState = @{
 }
 
 fun line_kind_of(source: !Buf, start: int, finish: int): TestLine =
-    if ige(start, finish) orelse text_token_is(source, start, iadd(start, 1), "#") then
+    if ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#") then
         IgnoredLine()
-    else if not(text_token_is(source, start, iadd(start, 1), "@")) then
+    else if not(test_text_token_is(source, start, iadd(start, 1), "@")) then
         DataLine()
     else let
-        val colon = text_find_byte(source, start, finish, 58)
+        val colon = test_text_find_byte(source, start, finish, 58)
     in
-        if text_token_is(source, start, colon, "@Levels") then
+        if test_text_token_is(source, start, colon, "@Levels") then
             LevelLine()
-        else if text_token_is(source, start, colon, "@Reorder") then
+        else if test_text_token_is(source, start, colon, "@Reorder") then
             OrderLine()
         else
             IgnoredLine()
@@ -94,9 +94,9 @@ fun test_data(
     brackets: !BidiBrackets,
     state: TestState
 ): TestState = let
-    val semicolon = text_find_byte(source, start, finish, 59)
-    var position: int = text_skip_space(source, iadd(semicolon, 1), finish)
-    val bitset = text_hex(source, position, finish)
+    val semicolon = test_text_find_byte(source, start, finish, 59)
+    var position: int = test_text_skip_space(source, iadd(semicolon, 1), finish)
+    val bitset = test_text_hex(source, position, finish)
     val auto =
         if igt(anth_bit(bitset, 1), 0) then
             test_direction(source, start, semicolon, brackets, AutoLtr(), state)
@@ -150,13 +150,13 @@ fun process_line(
     | LevelLine() => update_expected(
             state,
             LevelLine(),
-            iadd(text_find_byte(source, start, finish, 58), 1),
+            iadd(test_text_find_byte(source, start, finish, 58), 1),
             finish
         )
     | OrderLine() => update_expected(
             state,
             OrderLine(),
-            iadd(text_find_byte(source, start, finish, 58), 1),
+            iadd(test_text_find_byte(source, start, finish, 58), 1),
             finish
         )
 
@@ -172,8 +172,8 @@ fun lines{n:nat} .<n>. (
     else if n = 0 then
         state
     else let
-        val finish = text_line_end(source, p, buf_len(source))
-        val start = text_skip_space(source, p, finish)
+        val finish = test_text_line_end(source, p, buf_len(source))
+        val start = test_text_skip_space(source, p, finish)
         val next = process_line(source, start, finish, brackets, state)
     in
         lines(n - 1, source, brackets, iadd(finish, 1), next)

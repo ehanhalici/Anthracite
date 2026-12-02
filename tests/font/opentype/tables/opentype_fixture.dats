@@ -36,14 +36,14 @@ fun words{fuel:nat} .<fuel>. (
     b: !Buf,
     count: int
 ): int =
-    if ige(text_skip_space(source, p, en), en) then
+    if ige(test_text_skip_space(source, p, en), en) then
         count
     else if fuel = 0 then
         fixture_exhausted()
     else let
-        var next: int = text_skip_space(source, p, en)
+        var next: int = test_text_skip_space(source, p, en)
         val start = next
-        val value = text_hex(source, next, en)
+        val value = test_text_hex(source, next, en)
         val () =
             if ile(next, start) orelse ilt(value, 0) orelse igt(value, WORD16_MAX_VALUE) then let
                 val failed = fixture_exhausted()

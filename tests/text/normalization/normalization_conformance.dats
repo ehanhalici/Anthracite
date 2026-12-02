@@ -70,9 +70,9 @@ fun process_line(
     finish: int,
     state: NormalizationTestState
 ): NormalizationTestState =
-    if ige(start, finish) orelse text_token_is(source, start, iadd(start, 1), "#") then
+    if ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#") then
         state
-    else if text_token_is(source, start, iadd(start, 1), "@") then
+    else if test_text_token_is(source, start, iadd(start, 1), "@") then
         @{part = part_of(buf_peek(source, iadd(start, 5))), scores = state.scores}
     else
         test_case(data, source, mask, start, finish, state)
@@ -90,8 +90,8 @@ fun lines{n:nat} .<n>. (
     else if n = 0 then
         state
     else let
-        val finish = text_line_end(source, p, buf_len(source))
-        val start = text_skip_space(source, p, finish)
+        val finish = test_text_line_end(source, p, buf_len(source))
+        val start = test_text_skip_space(source, p, finish)
         val next = process_line(data, source, mask, start, finish, state)
     in
         lines(n - 1, data, source, mask, iadd(finish, 1), next)

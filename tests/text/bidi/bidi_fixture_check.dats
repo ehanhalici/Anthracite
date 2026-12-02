@@ -22,13 +22,13 @@ fun levels{w:nat}{n:nat} .<n>. (
     i: int,
     errors: Nat
 ): Nat =
-    if ige(text_skip_space(source, p, finish), finish) then
+    if ige(test_text_skip_space(source, p, finish), finish) then
         errors + test_miss(ieq(i, bidi_count(work)))
     else if n = 0 then
         errors + 1
     else let
-        var next: int = text_skip_space(source, p, finish)
-        val removed = text_token_is(source, next, (next + 1), "x")
+        var next: int = test_text_skip_space(source, p, finish)
+        val removed = test_text_token_is(source, next, (next + 1), "x")
         val expected =
             if removed then let
                 val () = next := (next + 1)
@@ -68,7 +68,7 @@ fun indices{n:nat} .<n>. (
     i: int,
     errors: Nat
 ): Nat =
-    if ige(text_skip_space(source, p, finish), finish) then
+    if ige(test_text_skip_space(source, p, finish), finish) then
         errors + test_miss(ieq(i, bidi_order_count(order)))
     else if n = 0 then
         errors + 1

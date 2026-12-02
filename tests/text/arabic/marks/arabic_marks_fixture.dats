@@ -21,13 +21,13 @@ fun words{d,n,i:nat} .<n>. (
     output: !BufN(d),
     index: int(i)
 ): int =
-    if ige(text_skip_space(b, p, en), en) then
+    if ige(test_text_skip_space(b, p, en), en) then
         index
     else if left = 0 then
         marks_fixture_failed()
     else if 4 * index + 4 <= bufn_capacity(output) then let
-        var next: int = text_skip_space(b, p, en)
-        val cp = text_hex(b, next, en)
+        var next: int = test_text_skip_space(b, p, en)
+        val cp = test_text_hex(b, next, en)
         val () = bufn_set32(output, index, cp)
     in
         words(left - 1, b, next, en, output, index + 1)

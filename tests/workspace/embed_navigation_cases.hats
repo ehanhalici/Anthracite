@@ -31,7 +31,7 @@ fun nested_link_check(
     val matched =
         buffer_equal_from(path, expected, 0)
             andalso ieq(buf_len(anchor), length)
-            andalso text_token_is(anchor, 0, length, anchor_text)
+            andalso test_text_token_is(anchor, 0, length, anchor_text)
     val extended = tabs_embed_select(
         f,
         r,

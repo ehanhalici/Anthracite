@@ -32,13 +32,13 @@ in
 end
 
 fun count_values{n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, count: int): int =
-    if ige(text_skip_space(source, p, finish), finish) then
+    if ige(test_text_skip_space(source, p, finish), finish) then
         count
     else if n = 0 then
         class_fixture_exhausted()
     else let
-        val start = text_skip_space(source, p, finish)
-        val en = text_find_byte(source, start, finish, 32)
+        val start = test_text_skip_space(source, p, finish)
+        val en = test_text_find_byte(source, start, finish, 32)
     in
         count_values(n - 1, source, en, finish, iadd(count, 1))
     end
@@ -55,8 +55,8 @@ fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
     if n = 0 then
         ()
     else let
-        val start = text_skip_space(source, p, finish)
-        val en = text_find_byte(source, start, finish, 32)
+        val start = test_text_skip_space(source, p, finish)
+        val en = test_text_find_byte(source, start, finish, 32)
         val code = bidi_class_at(source, start, en)
         val () =
             if ilt(code, 0) then let

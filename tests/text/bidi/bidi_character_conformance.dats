@@ -108,9 +108,10 @@ fun lines{n:nat} .<n>. (
     else if n = 0 then
         scores
     else let
-        val finish = text_line_end(source, p, buf_len(source))
-        val start = text_skip_space(source, p, finish)
-        val comment = ige(start, finish) orelse text_token_is(source, start, iadd(start, 1), "#")
+        val finish = test_text_line_end(source, p, buf_len(source))
+        val start = test_text_skip_space(source, p, finish)
+        val comment =
+            ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#")
         val next =
             if comment then
                 scores

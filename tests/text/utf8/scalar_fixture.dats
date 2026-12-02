@@ -28,14 +28,14 @@ fun cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
     values: !BufN(c),
     count: int(k)
 ): [r:nat | r <= n + k] int(r) =
-    if ige(text_skip_space(source, p, finish), finish) then
+    if ige(test_text_skip_space(source, p, finish), finish) then
         count
     else if n = 0 then
         scalar_fixture_exhausted_at(count)
     else let
-        val start = text_skip_space(source, p, finish)
+        val start = test_text_skip_space(source, p, finish)
         var position: int = start
-        val cp = text_hex(source, position, finish)
+        val cp = test_text_hex(source, position, finish)
         val () =
             if ile(position, start) then let
                 val stop = scalar_fixture_exhausted()
@@ -60,8 +60,8 @@ in
 end
 
 implement scalar_fixture_column(source, start, finish, column) = let
-    val first = text_field(source, start, finish, column)
-    val last = text_find_byte(source, first, finish, 59)
+    val first = test_text_field(source, start, finish, column)
+    val last = test_text_find_byte(source, first, finish, 59)
 in
     scalar_fixture_parse(source, first, last)
 end

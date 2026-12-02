@@ -18,7 +18,7 @@ fun row(
     en: int,
     c: ScriptTestCounts
 ): ScriptTestCounts =
-    if ige(p, en) orelse text_token_is(b, p, iadd(p, 1), "#") then
+    if ige(p, en) orelse test_text_token_is(b, p, iadd(p, 1), "#") then
         c
     else let
         val r = script_source_range(b, p, en)
@@ -51,8 +51,8 @@ fun lines{n:nat} .<n>. (
     else if left = 0 then
         @{errors = c.errors + 1, rows = c.rows, points = c.points}
     else let
-        val finish = text_line_end(b, p, en)
-        val next = row(a, s, b, text_skip_space(b, p, finish), finish, c)
+        val finish = test_text_line_end(b, p, en)
+        val next = row(a, s, b, test_text_skip_space(b, p, finish), finish, c)
     in
         lines(left - 1, a, s, b, iadd(finish, 1), en, next)
     end

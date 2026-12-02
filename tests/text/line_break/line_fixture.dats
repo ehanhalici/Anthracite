@@ -19,9 +19,9 @@ in
 end
 
 fun mark{e,k:nat | k < e}(source: !Buf, p: int, expected: !BufN(e), index: int(k)): void = let
-    val breaks = text_token_is(source, p, iadd(p, 2), "÷")
+    val breaks = test_text_token_is(source, p, iadd(p, 2), "÷")
 in
-    if not(breaks orelse text_token_is(source, p, iadd(p, 2), "×")) then let
+    if not(breaks orelse test_text_token_is(source, p, iadd(p, 2), "×")) then let
         val code = fixture_exhausted()
     in
         seen_int(code) (* the call aborts; the code only types the branch *)
@@ -51,15 +51,15 @@ fun parse
     if fuel = 0 then
         fixture_exhausted_at(count)
     else let
-        val p = text_skip_space(source, pos, en)
+        val p = test_text_skip_space(source, pos, en)
         val () = mark(source, p, expected, count)
-        var next: int = text_skip_space(source, iadd(p, 2), en)
+        var next: int = test_text_skip_space(source, iadd(p, 2), en)
         val token_start = next
     in
-        if ige(next, en) orelse text_token_is(source, next, iadd(next, 1), "#") then
+        if ige(next, en) orelse test_text_token_is(source, next, iadd(next, 1), "#") then
             count
         else let
-            val cp = text_hex(source, next, en)
+            val cp = test_text_hex(source, next, en)
             val () = bufn_set32(cps, count, cp)
             val () = bufn_set32(starts, count, token_start)
             val () = bufn_set32(ends, count, next)

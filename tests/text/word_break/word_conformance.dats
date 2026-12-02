@@ -41,19 +41,19 @@ fun parse_sequence
     if fuel = 0 then
         ~1
     else let
-        val p = text_skip_space(source, pos, en)
-        val breaks = text_token_is(source, p, iadd(p, 2), "÷")
-        val valid = breaks orelse text_token_is(source, p, iadd(p, 2), "×")
+        val p = test_text_skip_space(source, pos, en)
+        val breaks = test_text_token_is(source, p, iadd(p, 2), "÷")
+        val valid = breaks orelse test_text_token_is(source, p, iadd(p, 2), "×")
         val () = bufn_set(expected, count, if breaks then 1 else 0)
-        var next: int = text_skip_space(source, iadd(p, 2), en)
+        var next: int = test_text_skip_space(source, iadd(p, 2), en)
         val token_start = next
     in
         if not(valid) then
             ~1
-        else if ige(next, en) orelse text_token_is(source, next, iadd(next, 1), "#") then
+        else if ige(next, en) orelse test_text_token_is(source, next, iadd(next, 1), "#") then
             count
         else let
-            val cp = text_hex(source, next, en)
+            val cp = test_text_hex(source, next, en)
             val () = bufn_set32(cps, count, cp)
             val () = bufn_set32(starts, count, token_start)
             val () = bufn_set32(ends, count, next)
@@ -153,9 +153,9 @@ fun check_lines{fuel:nat} .<fuel>. (
     else if fuel = 0 then
         @{cases = summary.cases, errors = summary.errors + 1}
     else let
-        val finish = text_line_end(source, pos, en)
-        val p = text_skip_space(source, pos, finish)
-        val valid_case = ilt(p, finish) andalso not(text_token_is(source, p, iadd(p, 1), "#"))
+        val finish = test_text_line_end(source, pos, en)
+        val p = test_text_skip_space(source, pos, finish)
+        val valid_case = ilt(p, finish) andalso not(test_text_token_is(source, p, iadd(p, 1), "#"))
         val errors = (
             if valid_case then
                 check_line(map, db, source, p, finish)

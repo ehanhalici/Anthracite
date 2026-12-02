@@ -6,7 +6,8 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 
-(* Untyped readers for test fixtures. The scans of data_text/source take a typed range
+(* Untyped readers for test fixtures, named test_text_* so they never share a name with the typed
+   scans of data_text/source. The scans of data_text/source take a typed range
    [p, endpos] with p a natural at most endpos; fixture parsers walk plain int positions, so these
    adapters (test code only) bring a position into that range once: a position past the end is
    returned unchanged (an empty range), a negative one is logged and returned unchanged (or read
@@ -15,7 +16,7 @@ staload "data_text/source/text_fields.sats"
 fn test_scan_rejected(): void =
     println!("event=text_source status=rejected reason=negative_position")
 
-fn text_find_byte(b: !Buf, p: int, endpos: int, value: int): int = let
+fn test_text_find_byte(b: !Buf, p: int, endpos: int, value: int): int = let
     val [e:int] len = airlock_int(endpos)
     val [s:int] p0 = airlock_int(p)
 in
@@ -29,9 +30,9 @@ in
         p
 end
 
-fn text_line_end(b: !Buf, p: int, endpos: int): int = text_find_byte(b, p, endpos, 10)
+fn test_text_line_end(b: !Buf, p: int, endpos: int): int = test_text_find_byte(b, p, endpos, 10)
 
-fn text_skip_space(b: !Buf, p: int, endpos: int): int = let
+fn test_text_skip_space(b: !Buf, p: int, endpos: int): int = let
     val [e:int] len = airlock_int(endpos)
     val [s:int] p0 = airlock_int(p)
 in
@@ -46,7 +47,7 @@ in
 end
 
 (* The hex value at p (p moves past its digits); 0 for an empty range or a negative p. *)
-fn text_hex(b: !Buf, p: &int >> _, endpos: int): int = let
+fn test_text_hex(b: !Buf, p: &int >> _, endpos: int): int = let
     val [e:int] len = airlock_int(endpos)
     val [s:int] p0 = airlock_int(p)
 in
@@ -65,7 +66,7 @@ end
 
 (* The start of field index, or finish (a negative index names no field, and a start past finish
    has no field after it). *)
-fn text_field(b: !Buf, start: int, finish: int, index: int): int = let
+fn test_text_field(b: !Buf, start: int, finish: int, index: int): int = let
     val [e:int] len = airlock_int(finish)
     val [s:int] p0 = airlock_int(start)
     val [i:int] n = airlock_int(index)
@@ -84,9 +85,9 @@ in
         finish
 end
 
-(* fn, not fun: the body's text_token_is is the typed scan of data_text/source, which this
-   untyped reader shadows for the rest of the test unit. *)
-fn text_token_is(b: !Buf, start: int, endpos: int, token: string): bool = let
+(* The untyped counterpart of text_token_is of data_text/source: the body calls that typed scan
+   by its own name, which this test name no longer shadows. *)
+fn test_text_token_is(b: !Buf, start: int, endpos: int, token: string): bool = let
     val [e:int] len = airlock_int(endpos)
     val [s:int] p0 = airlock_int(start)
 in

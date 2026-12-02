@@ -117,9 +117,9 @@ fun lines{fuel:nat} .<fuel>. (
     else if fuel = 0 then
         @{cases = summary.cases, errors = summary.errors + 1}
     else let
-        val finish = text_line_end(source, pos, en)
-        val p = text_skip_space(source, pos, finish)
-        val valid = ilt(p, finish) andalso not(text_token_is(source, p, iadd(p, 1), "#"))
+        val finish = test_text_line_end(source, pos, en)
+        val p = test_text_skip_space(source, pos, finish)
+        val valid = ilt(p, finish) andalso not(test_text_token_is(source, p, iadd(p, 1), "#"))
         val errors = (
             if valid then
                 check(map, width, category, emoji, source, p, finish, line)

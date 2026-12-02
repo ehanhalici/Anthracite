@@ -58,7 +58,7 @@ fun lines{fuel:nat} .<fuel>. (
     else if fuel = 0 then
         errors + 1
     else let
-        val finish = text_line_end(source, start, limit)
+        val finish = test_text_line_end(source, start, limit)
         val outcome = line(f, r, source, start, finish, index)
     in
         lines(fuel - 1, f, r, source, (finish + 1), limit, (index + 1), errors + outcome)

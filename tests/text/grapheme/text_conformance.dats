@@ -163,14 +163,14 @@ fun check_sequence{fuel:nat} .<fuel>. (
     if fuel = 0 then
         errors + 1
     else let
-        val marker = text_skip_space(source, pos, en)
-        val expected = text_token_is(source, marker, (marker + 2), "÷")
-        var p: int = text_skip_space(source, (marker + 2), en)
+        val marker = test_text_skip_space(source, pos, en)
+        val expected = test_text_token_is(source, marker, (marker + 2), "÷")
+        var p: int = test_text_skip_space(source, (marker + 2), en)
     in
-        if ige(p, en) orelse text_token_is(source, p, (p + 1), "#") then
+        if ige(p, en) orelse test_text_token_is(source, p, (p + 1), "#") then
             errors + test_miss(expected)
         else let
-            val cp = text_hex(source, p, en)
+            val cp = test_text_hex(source, p, en)
             val step = grapheme_step(db, state, cp)
             val mismatch = test_miss(step.boundary = expected)
         in
@@ -179,7 +179,7 @@ fun check_sequence{fuel:nat} .<fuel>. (
     end
 
 fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): Nat =
-    if ige(pos, en) orelse text_token_is(source, pos, (pos + 1), "#") then
+    if ige(pos, en) orelse test_text_token_is(source, pos, (pos + 1), "#") then
         0
     else let
         val errors =
@@ -212,11 +212,12 @@ fun check_lines{fuel:nat} .<fuel>. (
     if ige(pos, en) then
         summary
     else if fuel > 0 then let
-        val finish = text_line_end(source, pos, en)
-        val start = text_skip_space(source, pos, finish)
+        val finish = test_text_line_end(source, pos, en)
+        val start = test_text_skip_space(source, pos, finish)
         val failed = check_line(db, source, start, finish, line)
         val cases =
-            if ilt(start, finish) andalso not(text_token_is(source, start, (start + 1), "#")) then
+            if ilt(start, finish) andalso not(test_text_token_is(source, start, (start + 1), "#"))
+            then
                 1
             else
                 0

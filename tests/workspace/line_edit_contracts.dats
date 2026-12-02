@@ -50,7 +50,7 @@ fun bytes_of(s: string): [n:nat] BufN(n) = buf_index_open(line_with(s))
 fun is_text(b: !Buf, s: string): bool = let
     val n = c_strlen(s)
 in
-    ieq(buf_len(b), n) andalso (ieq(n, 0) orelse text_token_is(b, 0, n, s))
+    ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
 end
 
 (* One key press on the line; typed is what the key typed. *)

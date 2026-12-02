@@ -189,7 +189,8 @@ fun projected{b:bool}(state: !option_vt(VisualRows, b)): Nat =
             val expected = "İŞ Başlık\n"
             val length = c_strlen(expected)
         in
-            test_miss(ieq(buf_len(text), length) andalso text_token_is(text, 0, length, expected))
+            test_miss(ieq(buf_len(text), length)
+                andalso test_text_token_is(text, 0, length, expected))
         end
 
 fun markdown(f: !Font, r: !Rend): Nat = let
@@ -1095,7 +1096,7 @@ fun selection_drag(
     )
     var clipboard: Buf = buf_make(0)
     val copied = cache_copy_embed_selection(cache, clipboard)
-    val content = ieq(buf_len(clipboard), 5) andalso text_token_is(clipboard, 0, 5, "alpha")
+    val content = ieq(buf_len(clipboard), 5) andalso test_text_token_is(clipboard, 0, 5, "alpha")
     val pinned = selected_view_pin(f, r, tabs, root, cache)
     val dragged = cache_embed_selection_dragged(cache)
     val ink = selection_ink(f, r, tabs, root, cache, scratch)
