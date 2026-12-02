@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -11,8 +12,12 @@ staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
 
-(* Word i of 2k words: 4*(i+n) <= c is the proof, with i+n <= 2k. *)
-fun fill{c,n,i:nat | 4 * (i + n) <= c} .<n>. (n: int(n), fields: !BufN(c), index: int(i)): void =
+(* Word i of 2k words (k a uint16): 4*(i+n) <= c is the proof, with i+n <= 2k. *)
+fun fill{c,n,i:nat | 4 * (i + n) <= c; i + n <= 131070} .<n>. (
+    n: int(n),
+    fields: !BufN(c),
+    index: int(i)
+): void =
     if n = 0 then
         ()
     else let
@@ -21,7 +26,7 @@ fun fill{c,n,i:nat | 4 * (i + n) <= c} .<n>. (n: int(n), fields: !BufN(c), index
         fill(n - 1, fields, index + 1)
     end
 
-implement gpos_cursive_fields(k) =
+implement gpos_cursive_fields{n}(k) =
     if k = 0 then
         buf_make(0)
     else let

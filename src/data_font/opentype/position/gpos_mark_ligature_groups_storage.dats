@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -44,7 +45,7 @@ implement gpos_ligature_groups_append(groups, v) = let
     val+ ~GposLigatureGroups(rows, count, filled) = groups
     val () = arrayptr_set_at<GposLigatureGroup>(rows, g1int2uint_int_size(filled), v)
 in
-    GposLigatureGroups(rows, count, filled + 1)
+    GposLigatureGroups(rows, count, count - ((count - filled) - 1))
 end
 
 implement gpos_ligature_groups_get(groups, index) = let

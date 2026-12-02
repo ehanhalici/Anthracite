@@ -28,7 +28,7 @@
 "src/data_font/native/shape" = 10
 "src/data_font/native/text" = 61
 "src/data_font/opentype/layout" = 1
-"src/data_font/opentype/position" = 49
+"src/data_font/opentype/position" = 10
 "src/data_font/opentype/position_lookup" = 16
 "src/data_font/opentype/reverse_lookup" = 2
 "src/data_font/opentype/substitution_graph" = 7

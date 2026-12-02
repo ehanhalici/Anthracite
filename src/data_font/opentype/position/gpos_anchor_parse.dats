@@ -4,31 +4,31 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
-staload "data_font/opentype/position/gpos_value_work.sats"
 
 (* The two coordinates sit at fixed offsets of a span of at least 6 bytes: proven reads. *)
 fun accepted{n,o,l:nat | o + l <= n; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     kind: OtAnchorKind,
-    point: int,
+    point: natLte(65535),
     dx: OtAdjustment,
     dy: OtAdjustment
 ): OtAnchorRead =
     AnchorAccepted(@{
         kind = kind,
-        x = ot_value_signed16(ot_u16n(b, s, 2)),
-        y = ot_value_signed16(ot_u16n(b, s, 4)),
+        x = ot_s16n(b, s, 2),
+        y = ot_s16n(b, s, 4),
         point = point,
         dx = dx,
         dy = dy
     })
 
-fun y_device{n,o,l:nat | o + l <= n; 10 <= l}(
+fun y_device{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     dx: OtAdjustment
@@ -37,7 +37,10 @@ fun y_device{n,o,l:nat | o + l <= n; 10 <= l}(
     | ~AdjustmentRejected(e) => AnchorRejected(e)
     | ~AdjustmentAccepted(dy) => accepted(b, s, AnchorDevices(), 0, dx, dy)
 
-fun devices{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n), s: OtSpanAt(o, l)): OtAnchorRead =
+fun devices{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtAnchorRead =
     if s.length < 10 then
         AnchorRejected(ot_error(OtBounds(), s))
     else
@@ -45,7 +48,10 @@ fun devices{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n), s: OtSpanAt(o, l)): OtA
         | ~AdjustmentRejected(e) => AnchorRejected(e)
         | ~AdjustmentAccepted(dx) => y_device(b, s, dx)
 
-fun format_of{n,o,l:nat | o + l <= n; 6 <= l}(b: !BufN(n), s: OtSpanAt(o, l)): OtAnchorRead = let
+fun format_of{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtAnchorRead = let
     val a = ot_adjustment_absent()
 in
     case+ ot_u16n(b, s, 0) of

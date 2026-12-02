@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -16,7 +17,7 @@ staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 
-implement gpos_mark_matrix_header{n,o,l}(b, s, glyphs) =
-    case+ gpos_mark_header(b, s, glyphs) of
+implement gpos_mark_matrix_header{n,m,o,l}(b, image, s, glyphs) =
+    case+ gpos_mark_header(b, image, s, glyphs) of
     | ~MarkHeaderRejected(e) => MarkMatrixHeaderRejected(e)
     | ~MarkHeaderAccepted(info) => gpos_mark_matrix_validate(info)

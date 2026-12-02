@@ -4,7 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 #include "mem_array.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -33,11 +33,13 @@ in
     filled
 end
 
+(* The next fill count is written as the room that is left less one, which has no upper bound to
+   prove: filled < count, both naturals. *)
 implement gpos_pair_sets_append(sets, v) = let
     val+ ~GposPairSets(rows, count, filled) = sets
     val () = arrayptr_set_at<GposPairSet>(rows, g1int2uint_int_size(filled), v)
 in
-    GposPairSets(rows, count, filled + 1)
+    GposPairSets(rows, count, count - ((count - filled) - 1))
 end
 
 implement gpos_pair_sets_get(sets, index) = let

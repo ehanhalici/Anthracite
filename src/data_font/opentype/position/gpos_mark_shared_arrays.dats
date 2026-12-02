@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -14,51 +15,78 @@ staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_shared_work.sats"
 
+(* Both coverage totals are the counts the arrays name, the mark records fit their array and name a
+   class below the class count, and the rows fit the work budget: the accepted header carries the
+   facts of the arrays in its type. *)
 fun accepted
-    {n,o,l,mo,ml,to,tl,a,g:nat | o + l <= n; mo + ml <= n; to + tl <= n; 12 <= l; 2 <= ml; 2 <= tl}
+    {n,m,o,l,mo,ml,to,tl,a,g:nat |
+        m <= n;
+        o + l <= m;
+        mo + ml <= m;
+        mo + ml <= SZ_MAX;
+        to + tl <= m;
+        to + tl <= SZ_MAX;
+        12 <= l;
+        2 <= ml;
+        2 <= tl
+    }
 (
     b: !BufN(n),
+    image: int(m),
     root: OtSpanAt(o, l),
     marks: OtCoverageInfoOf(a),
     targets: OtCoverageInfoOf(g),
+    classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     target: OtSpanAt(to, tl),
     glyphs: Nat
-): GposMarkHeaderRead = let
-    val m = ot_u16n(b, mark, 0)
-    and t = ot_u16n(b, target, 0)
-    and classes = ot_u16n(b, root, 6)
+): GposMarkHeaderRead(m) = let
+    val markCount = ot_u16_at(b, mark, 0)
+    and targetCount = ot_u16_at(b, target, 0)
 in
-    if ine(m, marks.total) orelse ine(t, targets.total) then
+    if markCount != marks.total then
         MarkHeaderRejected(ot_error(OtCoverageIndex(), root))
-    else if not(ot_rows_fit(mark, 2, m, 4)) then
+    else if targetCount != targets.total then
+        MarkHeaderRejected(ot_error(OtCoverageIndex(), root))
+    else if 2 + 4 * markCount > mark.length then
         MarkHeaderRejected(ot_error(OtBounds(), mark))
-    else if not(gpos_mark_records(b, mark, m, classes)) then
+    else if not(gpos_mark_records(b, mark, markCount, classes)) then
         MarkHeaderRejected(ot_error(OtReference(), mark))
-    else if not(ot_anchor_cache_capacity(m)) then
+    else if not(ot_anchor_cache_capacity(markCount)) then
         MarkHeaderRejected(ot_error(OtCapacity(), mark))
     else
         MarkHeaderAccepted(@{
+            image = image,
             marks = marks,
             targets = targets,
             markArray = mark,
             targetArray = target,
             classes = classes,
-            markCount = m,
-            targetCount = t,
             glyphs = glyphs
         })
 end
 
-fun target{n,o,l,mo,ml,a,g:nat | o + l <= n; mo + ml <= n; 12 <= l; 2 <= ml}(
+fun target
+    {n,m,o,l,mo,ml,a,g:nat |
+        m <= n;
+        o + l <= m;
+        m <= SZ_MAX;
+        mo + ml <= m;
+        mo + ml <= SZ_MAX;
+        12 <= l;
+        2 <= ml
+    }
+(
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
-    m: OtCoverageInfoOf(a),
-    t: OtCoverageInfoOf(g),
+    marks: OtCoverageInfoOf(a),
+    targets: OtCoverageInfoOf(g),
+    classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     glyphs: Nat
-): GposMarkHeaderRead = let
-    val child = ot_child_dyn{n,o,l}(s, ot_u16n(b, s, 10), 12)
+): GposMarkHeaderRead(m) = let
+    val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 10), 12)
 in
     case+ child.kind of
     | ChildMissing() => MarkHeaderRejected(ot_error(OtBounds(), s))
@@ -67,11 +95,11 @@ in
         if child.span.length < 2 then
             MarkHeaderRejected(ot_error(OtBounds(), child.span))
         else
-            accepted(b, s, m, t, mark, child.span, glyphs)
+            accepted(b, image, s, marks, targets, classes, mark, child.span, glyphs)
 end
 
-implement gpos_mark_arrays{n,o,l,a,g}(b, s, m, t, glyphs) = let
-    val child = ot_child_dyn{n,o,l}(s, ot_u16n(b, s, 8), 12)
+implement gpos_mark_arrays{n,m,o,l,a,g}(b, image, s, marks, targets, classes, glyphs) = let
+    val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 8), 12)
 in
     case+ child.kind of
     | ChildMissing() => MarkHeaderRejected(ot_error(OtBounds(), s))
@@ -80,5 +108,5 @@ in
         if child.span.length < 2 then
             MarkHeaderRejected(ot_error(OtBounds(), child.span))
         else
-            target(b, s, m, t, child.span, glyphs)
+            target(b, image, s, marks, targets, classes, child.span, glyphs)
 end

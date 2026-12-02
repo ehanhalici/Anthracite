@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -41,7 +41,8 @@ fun complete{n,m,j:nat | j <= m}(
         reject(info, sets, table, cache)
 
 (* One check per set: its rows [start, start+2*count) must lie in the m rows. The row total of
-   the raw parse makes it true; it is checked here once so that queries index by type. *)
+   the raw parse makes it true; it is checked here once so that queries index by type. The start
+   is tested against the rows first so that the sum is never formed past them. *)
 fun typed{bn,n,m,j,i:nat | j <= m; i < n} .<n-i,0>. (
     index: int(i),
     b: !BufN(bn),
@@ -52,22 +53,21 @@ fun typed{bn,n,m,j,i:nat | j <= m; i < n} .<n-i,0>. (
     set: GposPairSet,
     capacity: int(m)
 ): GposPairRead = let
-    val s = airlock_int(set.start)
-    and c = airlock_int(set.count)
+    val s = set.start
+    and c = set.count
+    and sets_n = gpos_pair_sets_count(sets)
 in
-    if s >= 0 then (
-        if c >= 0 then (
-            if s + 2 * c <= capacity then let
-                val () = gpos_pair_table_put(
-                    table,
-                    index,
-                    @{span = set.span, count = c, start = s, floor = set.floor}
-                )
-            in
-                fill(index + 1, b, info, sets, table, cache, capacity)
-            end else
-                reject(info, sets, table, cache)
-        ) else
+    if s <= capacity then (
+        if 2 * c <= capacity - s then let
+            val () = gpos_pair_table_put(
+                table,
+                index,
+                @{span = set.span, count = c, start = s, floor = set.floor}
+            )
+        in
+            (* the next index is written as the sets that are left less one: index < n *)
+            fill(sets_n - ((sets_n - index) - 1), b, info, sets, table, cache, capacity)
+        end else
             reject(info, sets, table, cache)
     ) else
         reject(info, sets, table, cache)

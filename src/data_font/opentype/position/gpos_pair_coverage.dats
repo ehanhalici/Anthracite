@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -14,8 +14,8 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-implement gpos_pair_coverage{n,o,l}(b, s, floor, glyphs) = let
-    val child = ot_child_dyn{n,o,l}(s, ot_u16n(b, s, 2), floor)
+implement gpos_pair_coverage{n,o,l,f}(b, s, floor, glyphs) = let
+    val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), floor)
 in
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))

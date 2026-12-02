@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 #include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -16,50 +17,42 @@ staload "data_font/opentype/position/gpos_cursive.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_cursive_work.sats"
 
-fun anchors{n,o,l,t:nat | o + l <= n}(
+(* The entry and exit anchor of every covered glyph: the count rows after the head end at the floor,
+   inside the subtable, and the coverage total is the count. *)
+fun anchors{n,o,l,t,c,f:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageBoundOf(n, t),
-    count: int,
-    floor: int,
+    count: int(c),
+    floor: int(f),
     glyphs: Nat
-): GposCursiveRead = let
+): GposCursiveRead =
+    if c.total = count then let
+        var fields: Buf = gpos_cursive_fields(count)
+        val read = ot_anchor_cache_read_at(b, s, fields, floor, AnchorOptional())
+        val () = buf_free(fields)
+    in
+        case+ read of
+        | ~AnchorCacheRejected(e) => CursiveRejected(e)
+        | ~AnchorCacheAccepted(cache) =>
+            if ot_anchor_cache_count(cache) = c.total + c.total then
+                CursiveAccepted(GposCursive(bufn_capacity(b), c, glyphs, cache))
+            else let
+                val () = ot_anchor_cache_dispose(cache)
+            in
+                CursiveRejected(ot_error(OtReference(), s))
+            end
+    end else
+        CursiveRejected(ot_error(OtCoverageIndex(), s))
 
-in
-    case+ nat_ix(count) of
-    | ~None_vt() => let
-            val () = println!("event=gpos_cursive status=rejected reason=negative_count")
-        in
-            CursiveRejected(ot_error(OtBounds(), s))
-        end
-    | ~Some_vt(k) =>
-        if c.total = k then let
-            var fields: Buf = gpos_cursive_fields(k)
-            val read = ot_anchor_cache_read_n(b, s, fields, floor, AnchorOptional())
-            val () = buf_free(fields)
-        in
-            case+ read of
-            | ~AnchorCacheRejected(e) => CursiveRejected(e)
-            | ~AnchorCacheAccepted(cache) =>
-                if ot_anchor_cache_count(cache) = c.total + c.total then
-                    CursiveAccepted(GposCursive(bufn_capacity(b), c, glyphs, cache))
-                else let
-                    val () = ot_anchor_cache_dispose(cache)
-                in
-                    CursiveRejected(ot_error(OtReference(), s))
-                end
-        end else
-            CursiveRejected(ot_error(OtCoverageIndex(), s))
-end
-
-fun coverage{n,o,l:nat | o + l <= n; 6 <= l}(
+fun coverage{n,o,l,c,f:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    count: int,
+    count: int(c),
+    floor: int(f),
     glyphs: Nat
 ): GposCursiveRead = let
-    val floor = iadd(6, imul(count, 4))
-    val child = ot_child_dyn{n,o,l}(s, ot_u16n(b, s, 2), floor)
+    val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), floor)
 in
     case+ child.kind of
     | ChildMissing() => CursiveRejected(ot_error(OtBounds(), s))
@@ -74,27 +67,39 @@ in
             )
 end
 
-implement gpos_cursive_parse_n{n,o,l}(b, s, glyphs) =
+(* The count rows of 4 bytes after the 6-byte head end at the floor, inside the subtable. *)
+fun rows{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    count: int(c),
+    glyphs: Nat
+): GposCursiveRead = let
+    val floor = 6 + 4 * count
+in
+    if floor <= s.length then
+        coverage(b, s, count, floor, glyphs)
+    else
+        CursiveRejected(ot_error(OtBounds(), s))
+end
+
+implement gpos_cursive_parse_n{n,o,l}(b, s, glyphs) = let
+    val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
+in
     if s.length < 6 then
         CursiveRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
         CursiveRejected(ot_error(OtGlyphDomain(), s))
-    else if ine(ot_u16n(b, s, 0), 1) then
+    else if ot_u16_at(b, s, 0) != 1 then
         CursiveRejected(ot_error(OtFormat(), s))
-    else let
-        val count = ot_u16n(b, s, 4)
-    in
-        if not(ot_rows_fit(s, 6, count, 4)) then
-            CursiveRejected(ot_error(OtBounds(), s))
-        else
-            case+ nat_ix(glyphs) of
-            | ~None_vt() => let
-                    val () = println!("event=gpos_cursive status=rejected reason=negative_glyphs")
-                in
-                    CursiveRejected(ot_error(OtGlyphDomain(), s))
-                end
-            | ~Some_vt(g) => coverage(b, s, count, g)
-    end
+    else
+        case+ nat_ix(glyphs) of
+        | ~None_vt() => let
+                val () = println!("event=gpos_cursive status=rejected reason=negative_glyphs")
+            in
+                CursiveRejected(ot_error(OtGlyphDomain(), s))
+            end
+        | ~Some_vt(g) => rows(b, s, ot_u16_at(b, s, 4), g)
+end
 
 fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposCursiveRead = let
     val s = ot_span_lift(s0)

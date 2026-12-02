@@ -4,37 +4,40 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 
+fun resolved(pixels: OtPixels): OtPixelSample =
+    @{kind = PixelResolved(), pixels = pixels, outer = 0, inner = 0}
+
+fun variation(a: OtAdjustment): OtPixelSample =
+    @{kind = PixelVariation(), pixels = 0, outer = a.outer, inner = a.inner}
+
+implement ot_adjustment_sample_at(b, a, ppem) =
+    case+ a.kind of
+    | AdjustmentAbsent() => resolved(0)
+    | AdjustmentDevice() => resolved(ot_device_pixels_at(b, a.device, ppem))
+    | AdjustmentVariation() => variation(a)
+
 implement ot_adjustment_sample_n(b, a, ppem) =
     case+ a.kind of
-    | AdjustmentAbsent() => @{kind = PixelResolved(), pixels = 0, outer = 0, inner = 0}
-    | AdjustmentDevice() => @{
-            kind = PixelResolved(),
-            pixels = ot_device_pixels_n(b, a.device, ppem),
-            outer = 0,
-            inner = 0
-        }
-    | AdjustmentVariation() => @{
-            kind = PixelVariation(),
-            pixels = 0,
-            outer = a.outer,
-            inner = a.inner
-        }
+    | AdjustmentAbsent() => resolved(0)
+    | AdjustmentDevice() => resolved(ot_device_pixels_n(b, a.device, ppem))
+    | AdjustmentVariation() => variation(a)
 
-implement ot_adjustment_sample(b, a, ppem) = let
+implement ot_adjustment_sample{p}(b, a, ppem) = let
     val () = buf_index_borrow(b)
-    val r = ot_adjustment_sample_n(b, a, ppem)
+    val r = ot_adjustment_sample_at(b, a, ppem)
     val () = buf_unindex_borrow(b)
 in
     r
 end
 
-implement ot_value_sample(b, v, ppem) =
+implement ot_value_sample{p}(b, v, ppem) =
     @{
         units = v.units,
         xPlace = ot_adjustment_sample(b, v.xPlace, ppem),

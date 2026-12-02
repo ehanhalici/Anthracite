@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 
@@ -8,8 +9,11 @@ fun gpos_mark_matrix_parse{kind:int}{nb:nat}(
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
 ): GposMarkMatrixRead(kind)
-fun gpos_mark_matrix_parse_n{kind:int}{n,o,l:nat | o + l <= n}(
+(* The subtable lies in the first m bytes of the image (the length the caller bound it to); the
+   tables the parse stores carry that m. *)
+fun gpos_mark_matrix_parse_n{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
+    image: int(m),
     span: OtSpanAt(o, l),
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)

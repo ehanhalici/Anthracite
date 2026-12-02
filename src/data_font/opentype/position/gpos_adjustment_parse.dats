@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -34,14 +35,13 @@ fun child{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtAdjustmentR
             })
         end
 
-implement ot_adjustment_parse_n{n,o,l}(b, parent, offset, floor) =
-    if ilt(floor, 0) orelse igt(floor, parent.length) then
-        AdjustmentRejected(ot_error(OtBounds(), parent))
-    else let
-        val target = ot_child_dyn{n,o,l}(parent, offset, floor)
-    in
-        case+ target.kind of
-        | ChildMissing() => AdjustmentAccepted(ot_adjustment_absent())
-        | ChildInvalid() => AdjustmentRejected(ot_error(OtBounds(), parent))
-        | ChildPresent() => child(b, target.span)
-    end
+(* The floor lies inside the parent (its type); a child at 0 is absent, one outside the parent or
+   below the floor is invalid. *)
+implement ot_adjustment_parse_n{n,o,l,r,f}(b, parent, offset, floor) = let
+    val target = ot_child_at{n,o,l}(parent, offset, floor)
+in
+    case+ target.kind of
+    | ChildMissing() => AdjustmentAccepted(ot_adjustment_absent())
+    | ChildInvalid() => AdjustmentRejected(ot_error(OtBounds(), parent))
+    | ChildPresent() => child(b, target.span)
+end

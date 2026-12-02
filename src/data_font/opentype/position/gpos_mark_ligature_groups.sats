@@ -14,7 +14,7 @@ fun gpos_ligature_groups_get{n,i:nat | i < n}(
     index: int(i)
 ): GposLigatureGroup
 fun gpos_ligature_groups_dispose{n,i:nat}(groups: GposLigatureGroups(n, i)): void
-fun gpos_ligature_groups_read{bn,a,g:nat}(
+fun gpos_ligature_groups_read{bn,m,a,g:nat | m <= bn}(
     b: !BufN(bn),
-    info: &GposMarkInfoOf(a, g)
+    info: GposMarkInfoOf(m, a, g)
 ): GposLigatureGroupsRead(g)

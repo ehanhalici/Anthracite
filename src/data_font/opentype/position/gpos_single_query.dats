@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -29,10 +29,14 @@ fun bound_query{nb,m,t,n:nat | m <= nb}(
             else
                 @{matched = true, value = ot_value_cache_get(cache, 0)}
         end
-    | PositionIndexed() =>
-        case+ ot_coverage_slot_bound{nb,m}{t}(b, info.coverage, glyph) of
-        | @{found = false, at = _} => @{matched = false, value = ot_value_zero()}
-        | @{found = true, at = i} => @{matched = true, value = ot_value_cache_get(cache, i)}
+    | PositionIndexed() => let
+            val slot = ot_coverage_slot_bound{nb,m}{t}(b, info.coverage, glyph)
+        in
+            if slot.found then
+                @{matched = true, value = ot_value_cache_get(cache, slot.at)}
+            else
+                @{matched = false, value = ot_value_zero()}
+        end
 
 fun image_log(): GposSingleView = let
     val () = println!("event=gpos_single status=rejected reason=image_shorter_than_table")

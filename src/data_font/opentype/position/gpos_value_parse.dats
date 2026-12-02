@@ -4,85 +4,111 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_value_work.sats"
 
-fun device{n,o,l:nat | o + l <= n}(
+fun device{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int,
-    field: int,
-    floor: int
-): OtAdjustmentRead = let
-    val w = ot_value_device_offset_n(b, s, at, field)
-in
-    if w.ok then
-        ot_adjustment_parse_n(b, s, w.value, floor)
-    else
-        AdjustmentRejected(ot_error(OtBounds(), s))
-end
+    at: int(a),
+    field: OtFieldOffsetIn(z),
+    floor: int(fl)
+): OtAdjustmentRead =
+    ot_adjustment_parse_n(b, s, ot_value_device_at{n,o,l,a,z}(b, s, at, field), floor)
 
-fun y_advance{n,o,l:nat | o + l <= n}(
+fun y_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int,
-    f: OtValueFormat,
-    floor: int,
+    at: int(a),
+    f: OtValueFormatOf(z),
+    floor: int(fl),
     xp: OtAdjustment,
     yp: OtAdjustment,
     xa: OtAdjustment
 ): OtValueRead =
-    case+ device(b, s, at, f.yad, floor) of
+    case+ device{n,o,l,a,z,fl}(b, s, at, f.yad, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(ya) => ValueAccepted(@{
-            units = ot_value_units_n(b, s, at, f),
+            units = ot_value_units_at(b, s, at, f),
             xPlace = xp,
             yPlace = yp,
             xAdvance = xa,
             yAdvance = ya
         })
 
-fun x_advance{n,o,l:nat | o + l <= n}(
+fun x_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int,
-    f: OtValueFormat,
-    floor: int,
+    at: int(a),
+    f: OtValueFormatOf(z),
+    floor: int(fl),
     xp: OtAdjustment,
     yp: OtAdjustment
 ): OtValueRead =
-    case+ device(b, s, at, f.xad, floor) of
+    case+ device{n,o,l,a,z,fl}(b, s, at, f.xad, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(xa) => y_advance(b, s, at, f, floor, xp, yp, xa)
 
-fun y_place{n,o,l:nat | o + l <= n}(
+fun y_place{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int,
-    f: OtValueFormat,
-    floor: int,
+    at: int(a),
+    f: OtValueFormatOf(z),
+    floor: int(fl),
     xp: OtAdjustment
 ): OtValueRead =
-    case+ device(b, s, at, f.yd, floor) of
+    case+ device{n,o,l,a,z,fl}(b, s, at, f.yd, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(yp) => x_advance(b, s, at, f, floor, xp, yp)
 
-implement ot_value_parse_n(b, s, at, f, floor) =
-    if ilt(at, 0)
-        orelse igt(at, s.length)
-        orelse ilt(f.size, 0)
-        orelse igt(f.size, isub(s.length, at))
-        orelse ilt(floor, iadd(at, f.size))
-        orelse igt(floor, s.length)
-    then
+implement ot_value_parse_at{n,o,l,a,z,fl}(b, s, at, f, floor) =
+    case+ device{n,o,l,a,z,fl}(b, s, at, f.xd, floor) of
+    | ~AdjustmentRejected(e) => ValueRejected(e)
+    | ~AdjustmentAccepted(xp) => y_place(b, s, at, f, floor, xp)
+
+(* The record of the format at the offset, and the floor after its end, inside the parent: the
+   plain face's numbers are tested here against the parent (the offset and the floor lie in it, the
+   record ends at or before the floor), and the parse that follows has no bounds test. *)
+fun parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    at: int(a),
+    f: OtValueFormatOf(z),
+    floor: int(fl)
+): OtValueRead =
+    if f.size <= floor - at then
+        ot_value_parse_at(b, s, at, f, floor)
+    else
+        ValueRejected(ot_error(OtBounds(), s))
+
+(* The caller's offset and floor are any ints (the test-only face's one gate: the lift is
+   airlock_int, the comparisons are the face's own). *)
+fun parse_gated{n,o,l:nat | o + l <= n}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    at0: int,
+    f: OtValueFormat,
+    floor0: int
+): OtValueRead = let
+    val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
+    val at = airlock_int(at0)
+    and floor = airlock_int(floor0)
+in
+    if at < 0 then
+        ValueRejected(ot_error(OtBounds(), s))
+    else if at > s.length then
+        ValueRejected(ot_error(OtBounds(), s))
+    else if floor < 0 then
+        ValueRejected(ot_error(OtBounds(), s))
+    else if floor > s.length then
         ValueRejected(ot_error(OtBounds(), s))
     else
-        case+ device(b, s, at, f.xd, floor) of
-        | ~AdjustmentRejected(e) => ValueRejected(e)
-        | ~AdjustmentAccepted(xp) => y_place(b, s, at, f, floor, xp)
+        parse_in(b, s, at, f, floor)
+end
 
 fun parse_bound{n:nat}(
     b: !BufN(n),
@@ -94,7 +120,7 @@ fun parse_bound{n:nat}(
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then
-        ot_value_parse_n(b, s, at, f, floor)
+        parse_gated(b, s, at, f, floor)
     else
         ValueRejected(ot_error(OtBounds(), s0))
 end

@@ -15,10 +15,12 @@ staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 
+(* A target row is the classes' attachment offsets, 2 bytes each: the stride is a uint16 times 2.
+   The row count is a product of two uint16 the type cannot bound, so its capacity test stays plain. *)
 implement gpos_mark_matrix_validate(info) =
-    if not(ot_rows_fit(info.targetArray, 2, info.targetCount, imul(info.classes, 2))) then
+    if not(ot_rows_fit(info.targetArray, 2, info.targets.total, arith_mul(info.classes, 2))) then
         MarkMatrixHeaderRejected(ot_error(OtBounds(), info.targetArray))
-    else if not(ot_anchor_cache_capacity(imul(info.targetCount, info.classes))) then
+    else if not(ot_anchor_cache_capacity(imul(info.targets.total, info.classes))) then
         MarkMatrixHeaderRejected(ot_error(OtCapacity(), info.targetArray))
     else
         MarkMatrixHeaderAccepted(info)

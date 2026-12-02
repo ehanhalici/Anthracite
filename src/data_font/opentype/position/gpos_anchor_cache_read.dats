@@ -4,33 +4,35 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
+staload "data_font/opentype/position/gpos_value_work.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 
-fun read{n,o,l:nat | o + l <= n}(
+fun read{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     field: int,
-    floor: int,
+    floor: int(f),
     p: OtAnchorPresence
 ): OtAnchorSlotRead = let
     val w = ot_u16_row(b, s, field)
 in
     if w.ok then
-        ot_anchor_slot_parse_n(b, s, w.value, floor, p)
+        ot_anchor_slot_parse_at(b, s, w.value, floor, p)
     else
         AnchorSlotRejected(ot_error(OtBounds(), s))
 end
 
-fun fill{bn,o,l,n,i,c:nat | o + l <= bn; i <= n; 4 * n <= c} .<n-i>. (
+fun fill{bn,o,l,n,i,c,f:nat | o + l <= bn; o + l <= SZ_MAX; i <= n; 4 * n <= c; f <= l} .<n-i>. (
     b: !BufN(bn),
     s: OtSpanAt(o, l),
     fields: !BufN(c),
-    floor: int,
+    floor: int(f),
     p: OtAnchorPresence,
     cache: OtAnchorCache(n, i)
 ): OtAnchorCacheRead = let
@@ -49,11 +51,11 @@ in
         | ~AnchorSlotAccepted(v) => fill(b, s, fields, floor, p, ot_anchor_cache_append(cache, v))
 end
 
-fun build{bn,o,l,c:nat | o + l <= bn}(
+fun build{bn,o,l,c,f:nat | o + l <= bn; o + l <= SZ_MAX; f <= l}(
     b: !BufN(bn),
     s: OtSpanAt(o, l),
     fields: !BufN(c),
-    floor: int,
+    floor: int(f),
     p: OtAnchorPresence
 ): OtAnchorCacheRead = let
     val len = bufn_len(fields)
@@ -65,8 +67,8 @@ in
         fill(b, s, fields, floor, p, ot_anchor_cache_make(count))
 end
 
-implement ot_anchor_cache_read_n{n,o,l}(b, s, fields, floor, p) =
-    if ine(imod(buf_len(fields), 4), 0) orelse ilt(floor, 0) orelse igt(floor, s.length) then
+implement ot_anchor_cache_read_at{n,o,l,f}(b, s, fields, floor, p) =
+    if buf_len(fields) % 4 > 0 then
         AnchorCacheRejected(ot_error(OtBounds(), s))
     else let
         val () = buf_index_var(fields)

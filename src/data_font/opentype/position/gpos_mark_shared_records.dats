@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -14,35 +15,19 @@ staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_shared_work.sats"
 
-fun rows{bn,o,l,n:nat | o + l <= bn} .<n>. (
-    n: int(n),
-    b: !BufN(bn),
+(* The records i .. i+r-1 of the array: each one's class word is inside the array (its type). *)
+fun rows{n,o,l,i,r:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * (i + r) <= l; i + r <= 65535} .<r>. (
+    r: int(r),
+    b: !BufN(n),
     s: OtSpanAt(o, l),
     classes: int,
-    index: int
+    index: int(i)
 ): bool =
-    if n = 0 then
+    if r = 0 then
         true
-    else let
-        val w = ot_u16_row(b, s, iadd(2, imul(index, 4)))
-    in
-        if not(w.ok) then
-            false
-        else if ige(w.value, classes) then
-            false
-        else
-            rows(n - 1, b, s, classes, iadd(index, 1))
-    end
-
-(* Validated by ot_rows_fit at the caller; a negative count is rejected visibly, never clamped. *)
-implement gpos_mark_records{bn,o,l}(b, s, count, classes) = let
-    val n = airlock_int(count)
-in
-    if n >= 0 then
-        rows(n, b, s, classes, 0)
-    else let
-        val () = println!("event=gpos_mark_records status=rejected reason=negative_count")
-    in
+    else if ot_u16_at(b, s, 2 + 4 * index) >= classes then
         false
-    end
-end
+    else
+        rows(r - 1, b, s, classes, index + 1)
+
+implement gpos_mark_records{n,o,l,c}(b, s, count, classes) = rows(count, b, s, classes, 0)

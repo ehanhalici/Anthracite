@@ -26,8 +26,8 @@ datavtype GposLigatureAnchorPartial(n:int) =
     | LigatureAnchorsRejected(n) of OtError
 
 datavtype GposMarkLigature =
-    | {a,g,t:nat} GposMarkLigature of (
-          GposMarkInfoOf(a, g),
+    | {m,a,g,t:nat} GposMarkLigature of (
+          GposMarkInfoOf(m, a, g),
           OtAnchorCache(a, a),
           GposLigatureGroups(g, g),
           OtAnchorCache(t, t)

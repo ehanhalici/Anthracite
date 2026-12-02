@@ -1,10 +1,14 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 
 fun gpos_mark_ligature_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GposMarkLigatureRead
-fun gpos_mark_ligature_parse_n{n,o,l:nat | o + l <= n}(
+(* The subtable lies in the first m bytes of the image (the length the caller bound it to); the
+   tables the parse stores carry that m. *)
+fun gpos_mark_ligature_parse_n{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
+    image: int(m),
     span: OtSpanAt(o, l),
     glyphs: int
 ): GposMarkLigatureRead

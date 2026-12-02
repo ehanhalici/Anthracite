@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -12,11 +13,12 @@ staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_value_cache.sats"
 
-implement ot_value_cache_capacity(count) = let
-    val bytes = g0uint2int_size_int(sizeof<OtValueInfo>)
-in
-    ige(count, 0) andalso ile(count, idiv(OT_WORK_BUDGET, bytes))
-end
+(* The rows fit the work budget in bytes: the limit is a count of rows, an exact quotient (an
+   unsigned division does not overflow). *)
+implement ot_value_cache_capacity(count) =
+    count >= 0
+        andalso g0int2uint_int_size(count)
+            <= g0uint_div_size(g0int2uint_int_size(OT_WORK_BUDGET), sizeof<OtValueInfo>)
 
 implement ot_value_cache_make(count) = let
     val rows = mem_array_make_elt<OtValueInfo>(g1int2uint_int_size(count), ot_value_zero())
@@ -36,14 +38,13 @@ in
     filled
 end
 
+(* The next fill count is written as the room that is left less one, which has no upper bound to
+   prove: filled < count, both naturals. *)
 implement ot_value_cache_append(cache, v) = let
     val+ ~OtValueCache(rows, count, filled) = cache
+    val () = arrayptr_set_at<OtValueInfo>(rows, g1int2uint_int_size(filled), v)
 in
-    let
-        val () = arrayptr_set_at<OtValueInfo>(rows, g1int2uint_int_size(filled), v)
-    in
-        OtValueCache(rows, count, filled + 1)
-    end
+    OtValueCache(rows, count, count - ((count - filled) - 1))
 end
 
 implement ot_value_cache_get(cache, index) = let

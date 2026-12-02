@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -14,23 +15,23 @@ staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_cursive.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun bound_query{nb,m,t,n:nat | m <= nb; n == 2 * t}(
+fun bound_query{nb,m,t,n:nat | m <= nb; n == 2 * t; t <= 65535}(
     b: !BufN(nb),
     c: OtCoverageBoundOf(m, t),
     cache: !OtAnchorCache(n, n),
     glyph: int
-): GposCursiveView =
-    case+ ot_coverage_slot_bound{nb,m}{t}(b, c, glyph) of
-    | @{found = false, at = _} => @{
-            matched = false,
-            entry = ot_anchor_missing(),
-            exit = ot_anchor_missing()
-        }
-    | @{found = true, at = i} => @{
+): GposCursiveView = let
+    val s = ot_coverage_slot_bound{nb,m}{t}(b, c, glyph)
+in
+    if s.found then
+        @{
             matched = true,
-            entry = ot_anchor_cache_get(cache, i + i),
-            exit = ot_anchor_cache_get(cache, i + i + 1)
+            entry = ot_anchor_cache_get(cache, s.at + s.at),
+            exit = ot_anchor_cache_get(cache, s.at + s.at + 1)
         }
+    else
+        @{matched = false, entry = ot_anchor_missing(), exit = ot_anchor_missing()}
+end
 
 fun image_log(): GposCursiveView = let
     val () = println!("event=gpos_cursive status=rejected reason=image_shorter_than_table")
@@ -39,7 +40,7 @@ in
 end
 
 (* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
-fun checked{nb,m,t,n:nat | n == 2 * t}(
+fun checked{nb,m,t,n:nat | n == 2 * t; t <= 65535}(
     b: !BufN(nb),
     m: int(m),
     c: OtCoverageBoundOf(m, t),

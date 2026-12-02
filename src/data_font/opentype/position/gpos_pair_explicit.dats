@@ -3,8 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
-#include "foundation/nat_ix.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -15,52 +14,42 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun ingest{bn,n:nat}(
-    b: !BufN(bn),
-    s: OtSpan,
-    info: GposPairInfoOf(n),
-    cache: GposPairSets(n, n),
-    total: int
-): GposPairRead =
-    case+ nat_ix(total) of
-    | ~Some_vt(m) => gpos_pair_set_ingest(b, info, cache, m)
-    | ~None_vt() => let
-            val () = println!("event=gpos_pair status=rejected reason=negative_value_total")
-            val () = gpos_pair_sets_dispose(cache)
-        in
-            PairRejected(ot_error(OtBounds(), s))
-        end
-
-fun sets{bn,o,l,t:nat | o + l <= bn}(
+(* The coverage total is the set count: each covered glyph has one PairSet. *)
+fun sets
+    {bn,o,l,t,c,x,y:nat |
+        o + l <= bn;
+        o + l <= SZ_MAX;
+        c <= 65535;
+        10 + 2 * c <= l;
+        x <= 16;
+        y <= 16
+    }
+(
     b: !BufN(bn),
     s: OtSpanAt(o, l),
-    c: OtCoverageInfoOf(t),
-    f: GposPairFormat,
+    cov: OtCoverageInfoOf(t),
+    f: GposPairFormatOf(x, y),
     glyphs: Nat,
-    count: int
+    count: int(c)
 ): GposPairRead =
-    case+ nat_ix(count) of
-    | ~None_vt() => let
-            val () = println!("event=gpos_pair status=rejected reason=negative_set_count")
-        in
-            PairRejected(ot_error(OtBounds(), s))
-        end
-    | ~Some_vt(k) =>
-        if c.total = k then (
-            case+ gpos_pair_sets_read(b, s, k, f, glyphs) of
-            | ~PairSetsRejected(e) => PairRejected(e)
-            | ~PairSetsAccepted(cache, total) =>
-                ingest(b, s, gpos_pair_info(s, c, f, glyphs), cache, total)
-        ) else
-            PairRejected(ot_error(OtCoverageIndex(), s))
+    if cov.total = count then (
+        case+ gpos_pair_sets_read(b, s, count, f, glyphs) of
+        | ~PairSetsRejected(e) => PairRejected(e)
+        | ~PairSetsAccepted(cache, total) =>
+            gpos_pair_set_ingest(b, gpos_pair_info(s, cov, f, glyphs), cache, total)
+    ) else
+        PairRejected(ot_error(OtCoverageIndex(), s))
 
-implement gpos_pair_explicit{n,o,l}(b, s, glyphs, f) = let
+(* The offsets of the PairSets (two bytes each after the ten-byte head) end at the floor. *)
+implement gpos_pair_explicit{n,o,l,x,y}(b, s, glyphs, f) = let
+    val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
     val count = ot_u16n(b, s, 8)
+    val floor = 10 + count * 2
 in
-    if not(ot_rows_fit(s, 10, count, 2)) then
+    if floor > s.length then
         PairRejected(ot_error(OtBounds(), s))
     else
-        case+ gpos_pair_coverage(b, s, iadd(10, imul(count, 2)), glyphs) of
+        case+ gpos_pair_coverage(b, s, floor, glyphs) of
         | ~CoverageRejected(e) => PairRejected(e)
         | ~CoverageAccepted(c) => sets(b, s, c, f, glyphs, count)
 end

@@ -3,49 +3,41 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
-staload "data_font/opentype/position/gpos_value_types.sats"
-staload "data_font/opentype/position/gpos_values.sats"
-staload "data_font/opentype/position/gpos_value_cache_types.sats"
-staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun rows{bn,o,l,n:nat | o + l <= bn} .<n>. (
+(* The glyph word of each record, at the running offset of its record (the head word, then the
+   records of stride bytes): a word outside the set is a set that ends early. After the last
+   record the offset is less than one record past the set. *)
+fun rows
+    {bn,o,l,n,a,z:nat}
+    {p:int | o + l <= bn; o + l <= SZ_MAX; a <= SZ_MAX + 40; z <= 34; ~1 <= p; p <= 65535}
+    .<n>.
+(
     n: int(n),
     b: !BufN(bn),
     s: OtSpanAt(o, l),
-    stride: int,
+    stride: int(z),
     glyphs: int,
-    i: int,
-    previous: int
+    at: int(a),
+    previous: int(p)
 ): bool =
     if n = 0 then
         true
+    else if at + 2 > s.length then
+        false
     else let
-        val w = ot_u16_row(b, s, iadd(2, imul(i, stride)))
-        val gid = w.value
+        val gid = ot_u16_at(b, s, at)
     in
-        if not(w.ok) then
-            false
-        else if ile(gid, previous) orelse ige(gid, glyphs) then
+        if gid <= previous orelse gid >= glyphs then
             false
         else
-            rows(n - 1, b, s, stride, glyphs, iadd(i, 1), gid)
+            rows(n - 1, b, s, stride, glyphs, at + stride, gid)
     end
 
-(* Per set: no allocation. The caller checked ot_rows_fit for this count, so a negative count never
-   arrives from a validated table; it is still rejected visibly (false), never clamped. *)
-implement gpos_pair_set_glyphs{bn,o,l}(b, s, count, stride, glyphs) = let
-    val n = airlock_int(count)
-in
-    if n >= 0 then
-        rows(n, b, s, stride, glyphs, 0, ~1)
-    else let
-        val () = println!("event=gpos_pair_set_glyphs status=rejected reason=negative_count")
-    in
-        false
-    end
-end
+(* Per set: no allocation. *)
+implement gpos_pair_set_glyphs{bn,o,l,c,z}(b, s, count, stride, glyphs) =
+    rows(count, b, s, stride, glyphs, 2, ~1)

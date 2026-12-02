@@ -7,16 +7,14 @@ datatype GposMarkMatrixDomain(int) =
       MarkToBase(4)
     | MarkToMark(6)
 
-typedef GposMarkMatrixInfo = GposMarkInfo
-
-datavtype GposMarkMatrixHeader =
-      MarkMatrixHeaderAccepted of GposMarkMatrixInfo
-    | MarkMatrixHeaderRejected of OtError
+datavtype GposMarkMatrixHeader(m:int) =
+    | {a,g:nat} MarkMatrixHeaderAccepted(m) of GposMarkInfoOf(m, a, g)
+    | MarkMatrixHeaderRejected(m) of OtError
 
 datavtype GposMarkMatrix(kind:int) =
-    | {a,g,t:nat} GposMarkMatrix(kind) of (
+    | {m,a,g,t:nat} GposMarkMatrix(kind) of (
           GposMarkMatrixDomain(kind),
-          GposMarkInfoOf(a, g),
+          GposMarkInfoOf(m, a, g),
           OtAnchorCache(a, a),
           OtAnchorCache(t, t)
       )

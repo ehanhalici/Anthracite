@@ -4,47 +4,36 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_value_work.sats"
 
-(* raw is a uint16 word: 32768..65535 wrap to negative. *)
-implement ot_value_signed16(raw) = if raw >= 32768 then raw - 65536 else raw
+(* A format that omits the field (offset below 0) contributes no font units: the value record has no
+   such member. A field it includes lies inside the record (the format's type), which lies inside the
+   parent (the caller's), so its two bytes are a proven read. *)
+fun units{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    at: int(a),
+    field: OtFieldOffsetIn(z)
+): OtS16 =
+    if field < 0 then
+        0
+    else
+        ot_s16_at(b, s, at + field)
 
-(* A value record is bounded by ot_value_parse before its fields are read; a field outside the span
-   (never a validated record) is logged and contributes 0. *)
-fun unreadable(): int = let
-    val () = println!("event=gpos_value status=rejected reason=field_outside_span")
-in
-    0
-end
-
-(* A format that omits the field (offset below 0) contributes no font units: the value record has no such member. *)
-fun omitted(): int = 0
-
-fun units{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l), at: int, field: int): int =
-    if ilt(field, 0) then
-        omitted()
-    else let
-        val w = ot_u16_row(b, s, iadd(at, field))
-    in
-        if w.ok then
-            ot_value_signed16(w.value)
-        else
-            unreadable()
-    end
-
-implement ot_value_units_n(b, s, at, f) =
+implement ot_value_units_at{n,o,l,a,z}(b, s, at, f) =
     @{
-        xPlace = units(b, s, at, f.xp),
-        yPlace = units(b, s, at, f.yp),
-        xAdvance = units(b, s, at, f.xa),
-        yAdvance = units(b, s, at, f.ya)
+        xPlace = units{n,o,l,a,z}(b, s, at, f.xp),
+        yPlace = units{n,o,l,a,z}(b, s, at, f.yp),
+        xAdvance = units{n,o,l,a,z}(b, s, at, f.xa),
+        yAdvance = units{n,o,l,a,z}(b, s, at, f.ya)
     }
 
-implement ot_value_device_offset_n(b, s, at, field) =
-    if ilt(field, 0) then
-        @{ok = true, value = 0}
+implement ot_value_device_at{n,o,l,a,z}(b, s, at, field) =
+    if field < 0 then
+        0
     else
-        ot_u16_row(b, s, iadd(at, field))
+        ot_u16_at(b, s, at + field)

@@ -20,17 +20,29 @@ fun missing(): GposMarkMatrixView =
 
 (* The target row is (target*classes+class): target and class are read from the font at query time,
    so the one run-time check is this row against the target cache; a miss is a visible no-match. *)
-fun target_row{t:nat}(
+fun attached{a,t,i:nat | i < a}(
+    marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
-    row: [i:int] int(i)
-): @{found = bool, slot = OtAnchorSlot} =
-    if row >= 0 then (
-        if row < ot_anchor_cache_count(targets) then
-            @{found = true, slot = ot_anchor_cache_get(targets, row)}
-        else
-            @{found = false, slot = ot_anchor_missing()}
-    ) else
-        @{found = false, slot = ot_anchor_missing()}
+    mark: int(i),
+    class: int,
+    row0: int
+): GposMarkMatrixView = let
+    val row = airlock_int(row0)
+in
+    if row < 0 then
+        missing()
+    else if row >= ot_anchor_cache_count(targets) then
+        missing()
+    else let
+        val c = ot_anchor_cache_get(targets, row)
+        val found =
+            case+ c.kind of
+            | AnchorMissing() => false
+            | AnchorPresent() => true
+    in
+        @{matched = found, mark = ot_anchor_cache_get(marks, mark), target = c, markClass = class}
+    end
+end
 
 fun class_unbound(): GposMarkMatrixView = let
     val () = println!("event=gpos_mark_matrix status=rejected reason=mark_record_outside_image")
@@ -38,50 +50,25 @@ in
     missing()
 end
 
-(* The mark's record lies inside the mark array (validated at the parse); the array is bound to the
-   image once per query, a record outside it is a logged no-match. *)
-fun slots{a,g,t,i:nat | i < a}{nb:nat}(
+(* The mark's record lies inside the mark array (its type), and the array lies in the first m
+   bytes of the image it was parsed from: read with fewer, it is a logged no-match. *)
+fun slots{m,a,g,t,i:nat | i < a}{nb:nat}(
     b: !BufN(nb),
-    info: GposMarkInfoOf(a, g),
+    info: GposMarkInfoOf(m, a, g),
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
     target: int
 ): GposMarkMatrixView = let
-    val ms = ot_span_lift(info.markArray)
+    val array = info.markArray
+    val len = bufn_len(b)
 in
-    if not(ot_span_in(bufn_len(b), ms)) then
-        class_unbound()
-    else let
-        val w = ot_u16_row(b, ms, 2 + 4 * mark)
+    if info.image <= len then let
+        val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, mark)))
     in
-        if not(w.ok) then
-            class_unbound()
-        else let
-            val class = w.value
-        in
-            let
-                val row = target_row(targets, airlock_int(iadd(imul(target, info.classes), class)))
-            in
-                if not(row.found) then
-                    missing()
-                else let
-                    val c = row.slot
-                    val found =
-                        case+ c.kind of
-                        | AnchorMissing() => false
-                        | AnchorPresent() => true
-                in
-                    @{
-                        matched = found,
-                        mark = ot_anchor_cache_get(marks, mark),
-                        target = c,
-                        markClass = class
-                    }
-                end
-            end
-        end
-    end
+        attached(marks, targets, mark, class, iadd(imul(target, info.classes), class))
+    end else
+        class_unbound()
 end
 
 (* The mark coverage (small) is searched first: a glyph that is not a mark (most of a Latin run)
@@ -89,17 +76,17 @@ end
    does not change the answer. *)
 implement gpos_mark_matrix_query_n(b, table, mark, target) = let
     val+ GposMarkMatrix(domain, info, marks, targets) = table
+    val s = ot_coverage_slot_n(b, info.marks, mark)
 in
-    case+ ot_coverage_slot_n(b, info.marks, mark) of
-    | @{found = false, at = _} => missing()
-    | @{found = true, at = i} => let
-            val t = ot_coverage_index_n(b, info.targets, target)
-        in
-            if not(t.found) then
-                missing()
-            else
-                slots(b, info, marks, targets, i, t.index)
-        end
+    if s.found then let
+        val t = ot_coverage_index_n(b, info.targets, target)
+    in
+        if t.found then
+            slots(b, info, marks, targets, s.at, t.index)
+        else
+            missing()
+    end else
+        missing()
 end
 
 implement gpos_mark_matrix_query(b, table, mark, target) = let
