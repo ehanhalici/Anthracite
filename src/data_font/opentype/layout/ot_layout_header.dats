@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -120,18 +121,12 @@ fun records_bind{n:nat}{m:nat | m <= n}(
     r: OtRecordList
 ): Option_vt(OtRecordHeadOf(n)) = let
     val s = ot_span_lift(r.span)
-    val h = airlock_int(r.header)
-    val c = airlock_int(r.count)
+    val h = r.header
+    val c = r.count
 in
     if not(ot_span_in(m, s)) then
         None_vt()
-    else if h < 0 then
-        None_vt()
     else if h > s.length then
-        None_vt()
-    else if c < 0 then
-        None_vt()
-    else if c > 65535 then
         None_vt()
     else
         Some_vt(@{span = s, header = h, count = c})
@@ -152,15 +147,11 @@ fun info_bind{n:nat}{m:nat | m <= n}(
 ): Option_vt(OtLayoutInfoOf(n)) = let
     val s = ot_span_lift(info.span)
     val ls = ot_span_lift(info.lookups)
-    val lc = airlock_int(info.lookupCount)
+    val lc = info.lookupCount
 in
     if not(ot_span_in(m, s)) then
         None_vt()
     else if not(ot_span_in(m, ls)) then
-        None_vt()
-    else if lc < 0 then
-        None_vt()
-    else if lc > 65535 then
         None_vt()
     else
         case+ records_bind{n}{m}(m, info.scripts) of

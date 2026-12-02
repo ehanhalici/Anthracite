@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -45,22 +46,15 @@ end
 
 implement ot_plan_owner(plan, start, at) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
-    val owner = airlock_int(bufn_get32(owners, start + at))
 in
-    if owner >= 0 then
-        owner
-    else let
-        val () = println!("event=ot_plan_owner status=rejected reason=negative_owner")
-    in
-        ~1
-    end
+    arrayptr_get_at<OtPlanOwner>(owners, start + at)
 end
 
 implement ot_plan_dispose(plan) = let
     val+ ~OtStagePlan(entries, owners, n, m) = plan
 in
     mem_array_free(entries, i2sz(n));
-    bufn_free(owners)
+    mem_array_free(owners, i2sz(m))
 end
 
 implement ot_layout_dispose(table) = let

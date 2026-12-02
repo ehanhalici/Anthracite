@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -27,7 +28,7 @@ fun info_at{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtFeatureIn
         @{
             span = s,
             count = count,
-            parameters = ot_optional_child(s, ot_u16n(b, s, 0), iadd(4, imul(count, 2)))
+            parameters = ot_optional_child(s, ot_u16n(b, s, 0), 4 + 2 * count)
         }
     end
 
@@ -48,22 +49,22 @@ in
 end
 
 implement ot_feature_at_in(b, info, index) = let
-    val child = ot_record_child(b, info.features, index)
+    val child = ot_record_child_at(b, info.features, index)
 in
     ot_feature_info(b, child.span)
 end
 
 (* The lookup indices lie inside the span (4 + 2*count <= length): each is a proven read. *)
-fun indices_valid{n,o,l,c,i:nat | o + l <= n; 4 + 2 * c <= l; i <= c} .<c-i>. (
+fun indices_valid{n,o,l,c,i:nat | o + l <= n; c <= 65535; 4 + 2 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     i: int(i),
-    lookups: int
+    lookups: natLte(65535)
 ): bool =
     if i >= count then
         true
-    else if ige(ot_u16n(b, s, 4 + 2 * i), lookups) then
+    else if ot_u16n(b, s, 4 + 2 * i) >= lookups then
         false
     else
         indices_valid(b, s, count, i + 1, lookups)
@@ -81,7 +82,7 @@ fun feature_validate{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     tag: OtTag,
     s: OtSpanAt(o, l),
-    lookups: int,
+    lookups: natLte(65535),
     remaining: &int >> _
 ): Option_vt(OtError) =
     if s.length < 4 then
@@ -102,11 +103,11 @@ fun feature_validate{n,o,l:nat | o + l <= n}(
             feature_params_check(b, tag, parameters)
     end
 
-fun validate{n,o,l,h,c,i:nat | o + l <= n; h + 6 * c <= l; i <= c} .<c-i>. (
+fun validate{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
-    lookups: int,
+    lookups: natLte(65535),
     remaining: &int >> _
 ): Option_vt(OtError) =
     if i >= r.count then

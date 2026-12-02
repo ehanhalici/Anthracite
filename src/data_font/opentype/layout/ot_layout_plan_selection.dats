@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -16,7 +17,10 @@ staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 (* The feature indices of the language system lie inside its span (6 + 2*count <= length): each is
    a proven read and a uint16. It is checked against the feature count (ot_language_validate
    did too); a violation answers false so the selection is rejected. *)
-fun select{nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; 6 + 2 * cnt <= l; i + r == cnt; f <= c} .<r>. (
+fun select
+    {nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; cnt <= 65535; 6 + 2 * cnt <= l; i + r == cnt; f <= c}
+    .<r>.
+(
     r: int(r),
     b: !BufN(nb),
     info: &OtLayoutInfo,
@@ -31,7 +35,7 @@ fun select{nb,o,l,cnt,i,r,f,c:nat | o + l <= nb; 6 + 2 * cnt <= l; i + r == cnt;
         true
     else let
         val raw = ot_u16n(b, ls, 6 + 2 * i)
-        val tag = ot_record_tag(b, info.features, raw)
+        val tag = ot_record_tag_at(b, info.features, raw)
     in
         if ot_feature_set_contains(set, tag) then (
             if raw < features then let
@@ -72,7 +76,7 @@ in
     end
 end
 
-fun selected_flags{nb,f:nat}(
+fun selected_flags{nb,f:nat | f <= 65535}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     language: OtChild,
@@ -102,16 +106,9 @@ fun requested_bound{nb:nat}(
     language: OtChild,
     set: !OtFeatureSet
 ): OtFeatureSelectionRead = let
-    val f = airlock_int(info.features.count)
+    val fr = info.features
 in
-    if f >= 0 then
-        selected_flags(b, info, language, set, f)
-    else let
-        val () =
-            println!("event=ot_plan_selection status=rejected reason=negative_feature_table_count")
-    in
-        SelectionRejected()
-    end
+    selected_flags(b, info, language, set, fr.count)
 end
 
 implement ot_plan_selection_requested(b, info, language, set) =
@@ -128,20 +125,16 @@ fun require{nb,f,c:nat | f <= c}(
     | ChildInvalid() => true
     | ChildPresent() => let
             val l = ot_language_info_in(b, language.span)
+            val required = l.required
         in
-            if l.required.found then let
-                val index = airlock_int(l.required.index)
-            in
-                if index >= 0 then (
-                    if index < f then let
-                        val () = bufn_set(flags, index, 1)
-                    in
-                        true
-                    end else
-                        false
-                ) else
+            if required.found then (
+                if required.index < f then let
+                    val () = bufn_set(flags, required.index, 1)
+                in
+                    true
+                end else
                     false
-            end else
+            ) else
                 true
         end
 
@@ -174,37 +167,56 @@ in
     bufn_free(flags)
 end
 
-(* Feature i < f holds from the invariant i + n = f. ~1: over the work budget. *)
-fun cost{nb,n,f,i,c:nat | i + n == f; f <= c} .<n>. (
+(* The reference work of one feature: its lookup indices and its own record. *)
+fun feature_work{nb,i:nat | i <= 65535}(
+    b: !BufN(nb),
+    info: &OtLayoutInfo,
+    i: int(i)
+): [e:nat | e <= 65536] int(e) = let
+    val feature = ot_feature_at_in(b, info, i)
+    val count = feature.count
+in
+    count + 1
+end
+
+(* Nothing for a feature that was not selected. *)
+fun selected_work{nb,c,i:nat | i < c; i <= 65535}(
+    b: !BufN(nb),
+    info: &OtLayoutInfo,
+    flags: !BufN(c),
+    i: int(i)
+): [e:nat | e <= 65536] int(e) =
+    if bufn_get(flags, i) = 0 then
+        0
+    else
+        feature_work(b, info, i)
+
+(* Feature i < f holds from the invariant i + n = f. The total is kept under the work budget:
+   a feature whose reference work does not fit what is left answers ~1 (over the budget). *)
+fun cost{nb,n,f,i,c,t:nat | i + n == f; f <= c; f <= 65535; t <= OT_WORK_MAX} .<n>. (
     n: int(n),
     b: !BufN(nb),
     info: &OtLayoutInfo,
     flags: !BufN(c),
     all: int(f),
     i: int(i),
-    total: int
-): int =
+    total: int(t)
+): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r) =
     if n = 0 then
         total
     else let
-        val extra =
-            if ieq(bufn_get(flags, i), 0) then
-                0
-            else let
-                val f = ot_feature_at_in(b, info, i)
-            in
-                iadd(f.count, 1)
-            end
+        val extra = selected_work(b, info, flags, i)
+        val budget: int(OT_WORK_MAX) = OT_WORK_BUDGET
+        val room: [q:nat | q <= OT_WORK_MAX] int(q) = budget - total
     in
-        if igt(extra, isub(OT_WORK_BUDGET, total)) then
+        if room < extra then
             ~1
         else
-            cost(n - 1, b, info, flags, all, i + 1, iadd(total, extra))
+            cost(n - 1, b, info, flags, all, i + 1, total + extra)
     end
 
 implement ot_plan_reference_cost(b, info, selected) = let
     val+ OtFeatureSelection(flags, f) = selected
-    val total = airlock_int(cost(f, b, info, flags, f, 0, 0))
 in
-    if total >= 0 then total else ~1
+    cost(f, b, info, flags, f, 0, 0)
 end

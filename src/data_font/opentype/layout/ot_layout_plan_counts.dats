@@ -4,22 +4,56 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 
+(* A running total of owner edges (at most the work budget) or ~1: a feature that names a lookup
+   outside the table, or a count that no longer fits its budget. A total is never negative, so
+   ~1 never equals a valid one; ot_plan_count_edges passes it on and the plan builder rejects the
+   table. *)
+typedef EdgeTotal = [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+
+(* One new owner edge of lookup: the per-lookup count and the total both stay under their
+   budgets (the font's own counts are far below: a lookup has at most one edge per feature). *)
+fun count_edge{c1,c2,lk,k,t:nat | 4 * lk <= c1; 4 * lk <= c2; k < lk; t <= OT_WORK_MAX}(
+    lookups: int(lk),
+    counts: !BufN(c1),
+    seen: !BufN(c2),
+    lookup: int(k),
+    stamp: int,
+    total: int(t)
+): EdgeTotal =
+    if total >= OT_WORK_BUDGET then
+        ~1
+    else let
+        val here = bufn_get32(counts, lookup)
+    in
+        if here >= SZ_MAX_VALUE then
+            ~1
+        else let
+            val () = bufn_set32(counts, lookup, here + 1)
+            val () = bufn_set32(seen, lookup, stamp)
+        in
+            total + 1
+        end
+    end
+
 (* The lookup indices of a feature lie inside its span (4 + 2*count <= length): each is a proven
-   read and a uint16. A feature naming a lookup outside the table answers ~1 (a total is never
-   negative); ot_plan_count_edges passes it on and the plan builder rejects the table. *)
+   read and a uint16. *)
 fun edges
-    {n,o,l,c1,c2,lk,cnt,i,r:nat |
+    {n,o,l,c1,c2,lk,cnt,i,r,t,fe:nat |
         o + l <= n;
+        cnt <= 65535;
         4 + 2 * cnt <= l;
         i + r == cnt;
         4 * lk <= c1;
-        4 * lk <= c2
+        4 * lk <= c2;
+        t <= OT_WORK_MAX;
+        fe <= 65535
     }
     .<r>.
 (
@@ -30,50 +64,41 @@ fun edges
     lookups: int(lk),
     counts: !BufN(c1),
     seen: !BufN(c2),
-    feature: int,
+    feature: int(fe),
     i: int(i),
-    total: int
-): int =
+    total: int(t)
+): EdgeTotal =
     if r = 0 then
         total
     else let
         val lookup = ot_u16n(b, fs, 4 + 2 * i)
     in
         if lookup < lookups then let
-            val stamp = iadd(feature, 1)
-            val fresh = ine(bufn_get32(seen, lookup), stamp)
-            val () =
-                if fresh then
-                    bufn_set32(counts, lookup, iadd(bufn_get32(counts, lookup), 1))
-                else
-                    ()
-            val () = bufn_set32(seen, lookup, stamp)
+            val stamp = feature + 1
+            val seen_here = bufn_get32(seen, lookup)
         in
-            edges(
-                r - 1,
-                b,
-                fs,
-                cnt,
-                lookups,
-                counts,
-                seen,
-                feature,
-                i + 1,
-                iadd(total, if fresh then 1 else 0)
-            )
+            if seen_here != stamp then let
+                val next = count_edge(lookups, counts, seen, lookup, stamp, total)
+            in
+                if next < 0 then
+                    ~1
+                else
+                    edges(r - 1, b, fs, cnt, lookups, counts, seen, feature, i + 1, next)
+            end else
+                edges(r - 1, b, fs, cnt, lookups, counts, seen, feature, i + 1, total)
         end else
             ~1
     end
 
-fun feature_edges{n,c1,c2,lk:nat | 4 * lk <= c1; 4 * lk <= c2}(
+fun feature_edges{n,c1,c2,lk,t,fe:nat | 4 * lk <= c1; 4 * lk <= c2; t <= OT_WORK_MAX; fe <= 65535}(
     b: !BufN(n),
     f: OtFeatureInfo,
     lookups: int(lk),
     counts: !BufN(c1),
     seen: !BufN(c2),
-    feature: int,
-    total: int
-): int = let
+    feature: int(fe),
+    total: int(t)
+): EdgeTotal = let
     val fs = ot_span_lift(f.span)
 in
     if not(ot_span_in(bufn_len(b), fs)) then
@@ -91,7 +116,17 @@ in
 end
 
 (* Feature i < f holds from the invariant i + n = f. *)
-fun features{nb,c1,c2,cs,lk,f,i,n:nat | 4 * lk <= c1; 4 * lk <= c2; i + n == f; f <= cs} .<n>. (
+fun features
+    {nb,c1,c2,cs,lk,f,i,n,t:nat |
+        4 * lk <= c1;
+        4 * lk <= c2;
+        i + n == f;
+        f <= cs;
+        f <= 65535;
+        t <= OT_WORK_MAX
+    }
+    .<n>.
+(
     n: int(n),
     b: !BufN(nb),
     info: &OtLayoutInfo,
@@ -101,18 +136,16 @@ fun features{nb,c1,c2,cs,lk,f,i,n:nat | 4 * lk <= c1; 4 * lk <= c2; i + n == f; 
     counts: !BufN(c1),
     seen: !BufN(c2),
     i: int(i),
-    total: int
-): int =
+    total: int(t)
+): EdgeTotal =
     if n = 0 then
         total
+    else if bufn_get(selected, i) = 0 then
+        features(n - 1, b, info, selected, all, lookups, counts, seen, i + 1, total)
     else let
-        val next =
-            if ieq(bufn_get(selected, i), 0) then
-                total
-            else
-                feature_edges(b, ot_feature_at_in(b, info, i), lookups, counts, seen, i, total)
+        val next = feature_edges(b, ot_feature_at_in(b, info, i), lookups, counts, seen, i, total)
     in
-        if ilt(next, 0) then
+        if next < 0 then
             ~1
         else
             features(n - 1, b, info, selected, all, lookups, counts, seen, i + 1, next)
@@ -120,30 +153,38 @@ fun features{nb,c1,c2,cs,lk,f,i,n:nat | 4 * lk <= c1; 4 * lk <= c2; i + n == f; 
 
 implement ot_plan_count_edges(b, info, selected, lookups, counts, seen) = let
     val+ OtFeatureSelection(flags, f) = selected
-    val total = airlock_int(features(f, b, info, flags, f, lookups, counts, seen, 0, 0))
 in
-    if total >= 0 then total else ~1
+    features(f, b, info, flags, f, lookups, counts, seen, 0, 0)
 end
 
-(* offsets[i] for i <= l, counts[i] for i < l: i + r = l. *)
-fun prefixes{c1,c2,l,i,r:nat | 4 * l <= c1; 4 * (l + 1) <= c2; i + r == l} .<r>. (
+(* offsets[i] for i <= l, counts[i] for i < l: i + r = l. A count below zero or past what is left
+   of the budget answers ~1. *)
+fun prefixes
+    {c1,c2,l,i,r,t:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2; i + r == l; t <= OT_WORK_MAX}
+    .<r>.
+(
     r: int(r),
     counts: !BufN(c1),
     offsets: !BufN(c2),
     all: int(l),
     i: int(i),
-    total: int
-): int = let
+    total: int(t)
+): EdgeTotal = let
     val () = bufn_set32(offsets, i, total)
 in
     if r = 0 then
         total
-    else
-        prefixes(r - 1, counts, offsets, all, i + 1, iadd(total, bufn_get32(counts, i)))
+    else let
+        val here = bufn_get32(counts, i)
+        val budget: int(OT_WORK_MAX) = OT_WORK_BUDGET
+    in
+        if here < 0 then
+            ~1
+        else if here > budget - total then
+            ~1
+        else
+            prefixes(r - 1, counts, offsets, all, i + 1, total + here)
+    end
 end
 
-implement ot_plan_prefix(counts, offsets, n) = let
-    val total = airlock_int(prefixes(n, counts, offsets, n, 0, 0))
-in
-    if total >= 0 then total else ~1
-end
+implement ot_plan_prefix(counts, offsets, n) = prefixes(n, counts, offsets, n, 0, 0)

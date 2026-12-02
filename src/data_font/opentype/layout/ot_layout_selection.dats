@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -15,12 +16,12 @@ implement ot_script_select(b, info, tag) = let
     val found = ot_record_find_in(b, info.scripts, tag)
 in
     if found.found then
-        ot_record_child(b, info.scripts, found.index)
+        ot_record_child_at(b, info.scripts, found.index)
     else let
         val fallback = ot_record_find_in(b, info.scripts, ot_tag_default())
     in
         if fallback.found then
-            ot_record_child(b, info.scripts, fallback.index)
+            ot_record_child_at(b, info.scripts, fallback.index)
         else
             @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
     end
@@ -45,7 +46,7 @@ fun default_bound{n:nat}(b: !BufN(n), script: OtChild): OtChild =
             else if s.length < 4 then
                 default_unbound()
             else
-                ot_optional_child(script.span, ot_u16n(b, s, 0), iadd(4, imul(ot_u16n(b, s, 2), 6)))
+                ot_optional_child(script.span, ot_u16n(b, s, 0), 4 + 6 * ot_u16n(b, s, 2))
         end
 
 implement ot_language_default(b, script) = default_bound(b, script)
@@ -59,7 +60,7 @@ fun named_bound{n:nat}(b: !BufN(n), script: OtChild, tag: OtTag): OtChild =
             val found = ot_record_find_in(b, r, tag)
         in
             if found.found then
-                ot_record_child(b, r, found.index)
+                ot_record_child_at(b, r, found.index)
             else
                 default_bound(b, script)
         end

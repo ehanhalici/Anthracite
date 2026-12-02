@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -14,7 +15,7 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
-fun languages{n,o,l,h,c,i:nat | o + l <= n; h + 6 * c <= l; i <= c} .<c-i>. (
+fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
@@ -31,7 +32,7 @@ fun languages{n,o,l,h,c,i:nat | o + l <= n; h + 6 * c <= l; i <= c} .<c-i>. (
         | ~None_vt() => languages(b, r, i + 1, features, remaining)
     end
 
-fun default_language{n,o,l,h,c:nat | o + l <= n; h + 6 * c <= l; 4 <= h}(
+fun default_language{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 4 <= h}(
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     tag: OtTag,
@@ -75,7 +76,7 @@ fun script{n,o,l:nat | o + l <= n}(
             | ~None_vt() => languages(b, r, 0, features, remaining)
     end
 
-fun scripts{n,o,l,h,c,i:nat | o + l <= n; h + 6 * c <= l; i <= c} .<c-i>. (
+fun scripts{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
@@ -94,6 +95,7 @@ fun scripts{n,o,l,h,c,i:nat | o + l <= n; h + 6 * c <= l; i <= c} .<c-i>. (
 
 implement ot_scripts_work_n(b, info, remaining) = let
     val r = info.scripts
+    val fr = info.features
 in
     if not(ot_layout_charge(remaining, r.count)) then
         Some_vt(ot_error(OtCapacity(), r.span))
@@ -102,7 +104,7 @@ in
     else if not(ot_records_unique_n(b, r)) then
         Some_vt(ot_error(OtOrder(), r.span))
     else
-        scripts(b, r, 0, info.features.count, remaining)
+        scripts(b, r, 0, fr.count, remaining)
 end
 
 (* The stored descriptor is bound to the image once (spans and counts). *)

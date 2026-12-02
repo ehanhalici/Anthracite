@@ -25,14 +25,19 @@ datatype OtLookupKind(int) =
     | PosExtension(2)
 
 (* Four printable ASCII bytes are serialization data, not string-valued modes. *)
+(* The word of a tag read from the font: ~1 for a word with its top bit set (ot_u32n), else >= 0. *)
+typedef OtTagCode = [v:int | ~1 <= v] int(v)
+
 typedef OtTag = @{
     code = int
 }
 
+(* A stored list: the header is 2 (the count word is the list's first) or 4 (a script table), the
+   count a uint16 read from the list. *)
 typedef OtRecordList = @{
     span = OtSpan,
-    header = int,
-    count = int
+    header = natLte(4),
+    count = natLte(65535)
 }
 
 typedef OtLayoutInfo = @{
@@ -40,7 +45,7 @@ typedef OtLayoutInfo = @{
     scripts = OtRecordList,
     features = OtRecordList,
     lookups = OtSpan,
-    lookupCount = int,
+    lookupCount = natLte(65535),
     variations = OtChild
 }
 
@@ -53,8 +58,15 @@ typedef OtRecordsAt(o:int,l:int,h:int,c:int) = @{
     count = int(c)
 }
 
+(* The row of a record list a search found (a uint16), or none (row 0): the flag is tied to the row
+   by the type. *)
+typedef OtRecordIndexOf = [f:bool][i:int | (f && 0 <= i && i <= 65535) || (~f && i == 0)] @{
+    found = bool(f),
+    index = int(i)
+}
+
 typedef OtRecordHeadOf(n:int) =
-    [o,l,h,c:nat | o + l <= n; h <= l; c <= 65535] OtRecordsAt(o, l, h, c)
+    [o,l,h,c:nat | o + l <= n; h <= l; h <= 4; c <= 65535] OtRecordsAt(o, l, h, c)
 
 typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n; lc <= 65535] @{
     span = OtSpanAt(so, sl),
@@ -65,15 +77,16 @@ typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n
     variations = OtChildOf(n)
 }
 
+(* The required feature of a language system: found only when the word is not 0xFFFF. *)
 typedef OtLanguageInfo = @{
     span = OtSpan,
-    count = int,
-    required = OtIndex
+    count = natLte(65535),
+    required = OtIndexOf
 }
 
 typedef OtFeatureInfo = @{
     span = OtSpan,
-    count = int,
+    count = natLte(65535),
     parameters = OtChild
 }
 
@@ -102,7 +115,7 @@ datavtype OtLayoutRead(kind:int) =
 
 (* Sorted four-byte tag words: n of them in a table of c >= 4n bytes. *)
 datavtype OtFeatureSet =
-    {c,n:nat | 4 * n <= c} OtFeatureSet of (BufN(c), int(n))
+    {c,n:nat | 4 * n <= c; n <= 65535} OtFeatureSet of (BufN(c), int(n))
 
 datavtype OtFeatureSetRead =
       FeatureSetAccepted of OtFeatureSet
@@ -120,10 +133,17 @@ typedef OtPlanEntry(m:int) = [k,s,c:nat | s + c <= m] @{
     count = int(c)
 }
 
+(* The feature that owns one slot of the owner table: an index into the feature table (a uint16). *)
+typedef OtPlanOwner = natLte(65535)
+
+(* The work budget (OT_WORK_BUDGET of opentype_types.sats) as a static bound: the owner edges of a
+   plan never exceed the reference work its selection was charged. *)
+stadef OT_WORK_MAX = 268435456
+
 datavtype OtStagePlan(kind:int,n:int,m:int) =
-    {n,m,c:nat | 4 * m <= c}{l:addr} OtStagePlan(kind, n, m) of (
+    {n,m:nat | n <= 65535; m <= OT_WORK_MAX}{l,lo:addr} OtStagePlan(kind, n, m) of (
         arrayptr(OtPlanEntry(m), l, n),
-        BufN(c),
+        arrayptr(OtPlanOwner, lo, m),
         int(n),
         int(m)
     )

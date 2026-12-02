@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
@@ -49,7 +50,7 @@ fun action{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     s: OtSpanAt(o, l),
     a: OtLookupKind(kind)
 ): OtLookupHeaderRead(kind) =
-    case+ ot_lookup_flags_of(ot_u16n(b, s, 2)) of
+    case+ ot_lookup_flags_at(ot_u16n(b, s, 2)) of
     | ~FlagsRejected(reason) => LookupHeaderRejected(ot_error(reason, s))
     | ~FlagsAccepted(f) => flagged(b, s, a, f)
 

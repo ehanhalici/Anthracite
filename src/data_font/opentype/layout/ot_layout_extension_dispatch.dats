@@ -2,14 +2,16 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
 implement ot_lookup_extension_validate(b, s, action, count, floor) =
     case+ action of
-    | SubExtension() => ot_extension_lookup_validate(b, s, OtSubstitution(), count, floor)
-    | PosExtension() => ot_extension_lookup_validate(b, s, OtPositioning(), count, floor)
+    | SubExtension() => ot_extension_lookup_validate_at(b, s, OtSubstitution(), count, floor)
+    | PosExtension() => ot_extension_lookup_validate_at(b, s, OtPositioning(), count, floor)
     | SubSingle() => None_vt()
     | SubMultiple() => None_vt()
     | SubAlternate() => None_vt()

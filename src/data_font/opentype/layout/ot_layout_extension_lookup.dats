@@ -4,13 +4,14 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fun entry{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i < c}{f:int}{kind:int}(
+fun entry{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i < c}{f:int}{kind:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
@@ -26,7 +27,7 @@ in
     | ChildPresent() => ot_extension_parse_n(b, child.span, domain)
 end
 
-fun rest{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i <= c}{f:int}{kind:int} .<c-i>. (
+fun rest{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int}{kind:int} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
@@ -41,7 +42,7 @@ fun rest{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i <= c}{f:int}{kind:int} .<
         case+ entry(b, s, domain, count, i, floor) of
         | ~ExtensionRejected(e) => Some_vt(e)
         | ~ExtensionAccepted(v) =>
-            if ine(ot_lookup_kind_code(v.action), ot_lookup_kind_code(expected)) then
+            if ot_lookup_kind_code(v.action) != ot_lookup_kind_code(expected) then
                 Some_vt(ot_error(OtFormat(), v.span))
             else
                 rest(b, s, domain, expected, count, i + 1, floor)
@@ -55,34 +56,40 @@ implement ot_extension_lookup_validate_n(b, s, domain, count, floor) =
         | ~ExtensionAccepted(v) => rest(b, s, domain, v.action, count, 1, floor)
     )
 
-(* The public face: a negative count, rows outside the span or a floor outside [rows, length]
-   are rejected before any read. *)
+(* The rows must lie inside the span and the floor inside [rows, length]; otherwise the lookup
+   is rejected before any read. *)
 fun validate_bound{n:nat}{kind:int}(
     b: !BufN(n),
     s0: OtSpan,
     domain: OtLayoutDomain(kind),
-    count: int,
-    floor: int
+    count: natLte(65535),
+    floor: Sz
 ): Option_vt(OtError) = let
-    val n = airlock_int(count)
     val s = ot_span_lift(s0)
-    val f = airlock_int(floor)
 in
-    if n < 0 then let
-        val () = println!("event=ot_extension_lookup status=rejected reason=negative_count")
-    in
+    if not(ot_span_in(bufn_len(b), s)) then
         Some_vt(ot_error(OtBounds(), s0))
-    end else if not(ot_span_in(bufn_len(b), s)) then
+    else if 6 + 2 * count > s.length then
         Some_vt(ot_error(OtBounds(), s0))
-    else if 6 + 2 * n > s.length then
+    else if floor < 6 + 2 * count then
         Some_vt(ot_error(OtBounds(), s0))
-    else if f < 6 + 2 * n then
-        Some_vt(ot_error(OtBounds(), s0))
-    else if f > s.length then
+    else if floor > s.length then
         Some_vt(ot_error(OtBounds(), s0))
     else
-        ot_extension_lookup_validate_n(b, s, domain, n, f)
+        ot_extension_lookup_validate_n(b, s, domain, count, floor)
 end
 
-implement ot_extension_lookup_validate(b, s, domain, count, floor) =
+implement ot_extension_lookup_validate_at(b, s, domain, count, floor) =
     validate_bound(b, s, domain, count, floor)
+
+(* The floor of a caller that stores it as a plain number is lifted here and tested as a size. *)
+implement ot_extension_lookup_validate(b, s, domain, count, floor) = let
+    val f = airlock_int(floor)
+in
+    if f < 0 then
+        Some_vt(ot_error(OtBounds(), s))
+    else if f > SZ_MAX_VALUE then
+        Some_vt(ot_error(OtBounds(), s))
+    else
+        validate_bound(b, s, domain, count, f)
+end

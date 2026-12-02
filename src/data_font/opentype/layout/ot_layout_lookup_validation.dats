@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -14,7 +15,7 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
 (* The subtable offsets lie below floor <= length, so each is a proven read. *)
-fun subtables{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i <= c}{f:int} .<c-i>. (
+fun subtables{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -29,17 +30,21 @@ fun subtables{n,o,l,c,i:nat | o + l <= n; 6 + 2 * c <= l; i <= c}{f:int} .<c-i>.
         case+ child.kind of
         | ChildMissing() => false
         | ChildInvalid() => false
-        | ChildPresent() => ige(child.span.length, 2) andalso subtables(b, s, count, i + 1, floor)
+        | ChildPresent() => child.span.length >= 2 andalso subtables(b, s, count, i + 1, floor)
     end
 
-fun checked{kind:int}{n,o,l,c:nat | o + l <= n; 6 + 2 * c <= l}{f:int | 6 + 2 * c <= f; f <= l}(
+fun checked
+    {kind:int}
+    {n,o,l,c:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l}
+    {f:int | 6 + 2 * c <= f; f <= l}
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     action: OtLookupKind(kind),
     f: OtLookupFlags,
     count: int(c),
     floor: int(f),
-    set: int,
+    set: natLte(65535),
     caps: OtGdefCapabilities,
     remaining: &int >> _
 ): Option_vt(OtError) =
@@ -96,11 +101,11 @@ fun lookup{kind:int}{n,o,l:nat | o + l <= n}(
         case+ ot_lookup_kind_of(domain, ot_u16n(b, s, 0)) of
         | ~None_vt() => Some_vt(ot_error(OtFormat(), s))
         | ~Some_vt(action) =>
-            case+ ot_lookup_flags_of(ot_u16n(b, s, 2)) of
+            case+ ot_lookup_flags_at(ot_u16n(b, s, 2)) of
             | ~FlagsRejected(reason) => Some_vt(ot_error(reason, s))
             | ~FlagsAccepted(f) => flagged(b, s, action, f, caps, remaining)
 
-fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; 2 + 2 * c <= l; i <= c} .<c-i>. (
+fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),

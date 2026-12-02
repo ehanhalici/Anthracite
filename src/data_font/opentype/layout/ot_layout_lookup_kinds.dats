@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -70,6 +71,7 @@ end
 fun span_bound{n:nat}(b: !BufN(n), info: OtLayoutInfo, index: int): OtChild = let
     val s = ot_span_lift(info.lookups)
     val i = airlock_int(index)
+    val lc = info.lookupCount
 in
     if not(ot_span_in(bufn_len(b), s)) then
         span_unbound()
@@ -80,41 +82,7 @@ in
     else if 2 + 2 * i + 2 > s.length then
         span_unbound()
     else
-        ot_optional_child(
-            info.lookups,
-            ot_u16n(b, s, 2 + 2 * i),
-            iadd(2, imul(info.lookupCount, 2))
-        )
+        ot_optional_child(info.lookups, ot_u16n(b, s, 2 + 2 * i), 2 + 2 * lc)
 end
 
 implement ot_lookup_span(b, info, index) = span_bound(b, info, index)
-
-fun lookup_unbound(): natLte(65535) = let
-    val () = println!("event=ot_lookup status=rejected reason=lookup_outside_image")
-in
-    0
-end
-
-fun count_bound{n:nat}(
-    b: !BufN(n),
-    s0: OtSpan,
-    useMarkSet: bool
-): @(natLte(65535), natLte(65535)) = let
-    val s = ot_span_lift(s0)
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        @(lookup_unbound(), 0)
-    else if s.length < 6 then
-        @(lookup_unbound(), 0)
-    else let
-        val count = ot_u16n(b, s, 4)
-    in
-        if useMarkSet then (
-            if 6 + 2 * count + 2 > s.length then
-                @(lookup_unbound(), 0)
-            else
-                @(count, ot_u16n(b, s, 6 + 2 * count))
-        ) else
-            @(count, 0)
-    end
-end

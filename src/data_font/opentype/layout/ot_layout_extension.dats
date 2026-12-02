@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -13,12 +14,12 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 fun action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int): Option_vt(OtLookupKind(kind)) =
     case+ domain of
     | OtSubstitution() =>
-        if ieq(raw, 7) then
+        if raw = 7 then
             None_vt()
         else
             ot_lookup_kind_of(domain, raw)
     | OtPositioning() =>
-        if ieq(raw, 9) then
+        if raw = 9 then
             None_vt()
         else
             ot_lookup_kind_of(domain, raw)

@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -13,7 +14,9 @@ fun ot_lookup_header_parse{kind:int}{nb:nat}(
 ): OtLookupHeaderRead(kind)
 (* The first byte past the lookup header and its subtable offsets: the count is a uint16 in the
    descriptor's type, so the floor has no failing case. *)
-fun ot_lookup_header_floor{kind:int}(header: OtLookupInfo(kind)): [r:nat] int(r)
+fun ot_lookup_header_floor{kind:int}(
+    header: OtLookupInfo(kind)
+): [r:int | 6 <= r; r <= 131078] int(r)
 fun ot_lookup_header_parse_n{kind:int}{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpanAt(o, l),

@@ -4,7 +4,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 
 (* One flag byte per feature record: f features in a table of c >= f bytes. *)
 datavtype OtFeatureSelection =
-    {f,c:nat | f <= c} OtFeatureSelection of (BufN(c), int(f))
+    {f,c:nat | f <= c; f <= 65535} OtFeatureSelection of (BufN(c), int(f))
 
 (* A feature index outside the feature table rejects the selection. *)
 datavtype OtFeatureSelectionRead =
@@ -29,31 +29,36 @@ fun ot_plan_reference_cost{nb:nat}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection
-): [r:int | r >= ~1] int(r)
-(* l lookups: counts and seen hold l words, offsets l+1 words, owners m words.
-   The total of owner edges; ~1 means a selected feature names a lookup outside the table
-   (or has a negative lookup count): the plan is rejected. *)
-fun ot_plan_count_edges{c1,c2,l:nat | 4 * l <= c1; 4 * l <= c2}{nb:nat}(
+): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+(* l lookups: counts and seen hold l words, offsets l+1 words, owners m slots.
+   The total of owner edges; ~1 means a selected feature names a lookup outside the table, or a
+   count that does not fit its budget: the plan is rejected. *)
+fun ot_plan_count_edges{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2}{nb:nat}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection,
     lookups: int(l),
     counts: !BufN(c1),
     seen: !BufN(c2)
-): [r:int | r >= ~1] int(r)
-(* The prefix sum of the counts; ~1 if it overflows to a negative value, so it never equals a valid total. *)
-fun ot_plan_prefix{c1,c2,l:nat | 4 * l <= c1; 4 * (l + 1) <= c2}(
+): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+(* The prefix sum of the counts; ~1 if a count does not fit the budget, so it never equals a valid
+   total. *)
+fun ot_plan_prefix{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2}(
     counts: !BufN(c1),
     offsets: !BufN(c2),
     n: int(l)
-): [r:int | r >= ~1] int(r)
-fun ot_plan_fill{c1,c2,c3,l,m:nat | 4 * l <= c1; 4 * l <= c2; 4 * m <= c3}{nb:nat}(
+): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
+fun ot_plan_fill
+    {c1,c2,l,m:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2; m <= OT_WORK_MAX}
+    {lo:addr}
+    {nb:nat}
+(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection,
     lookups: int(l),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !BufN(c3),
+    owners: !arrayptr(OtPlanOwner, lo, m),
     capacity: int(m)
 ): bool

@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -14,7 +15,7 @@ staload "data_font/opentype/layout/ot_layout_plan_work.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 
 (* offsets[i] for i < l into cursors[i]: i + n = l. *)
-fun copy{c1,c2,l,i,n:nat | 4 * (l + 1) <= c1; 4 * l <= c2; i + n == l} .<n>. (
+fun copy{c1,c2,l,i,n:nat | l <= 65535; 4 * (l + 1) <= c1; 4 * l <= c2; i + n == l} .<n>. (
     n: int(n),
     source: !BufN(c1),
     output: !BufN(c2),
@@ -30,18 +31,22 @@ fun copy{c1,c2,l,i,n:nat | 4 * (l + 1) <= c1; 4 * l <= c2; i + n == l} .<n>. (
     end
 
 (* n words; one spare byte keeps an empty table allocated. *)
-fun words_store{n:nat}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
+fun words_store{n:nat | n <= 65536}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(4 * n)
 
-(* The planned lookups in ascending order, each with its owner words start .. start+count of m. *)
+(* The planned lookups in ascending order, each with its owner words start .. start+count of m.
+   There are at most as many as lookups, a uint16. *)
 datavtype OtPlanEntries(m:int) =
-      {k:nat} PlanEntries(m) of list_vt(OtPlanEntry(m), k)
+      {k:nat | k <= 65535} PlanEntries(m) of list_vt(OtPlanEntry(m), k)
     | PlanEntriesBad(m)
 
 (* Walk the lookups downwards so the list comes out ascending. The prefix sums are data
    written by the same traversal as the counts; each present lookup's span is parsed once
    against the owner table size m here, and the entry carries it as a type fact. *)
-fun entries{c1,c2,l,m,i,k:nat | 4 * l <= c1; 4 * (l + 1) <= c2; i <= l} .<i>. (
+fun entries
+    {c1,c2,l,m,i,k:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2; i <= l; k + i <= l}
+    .<i>.
+(
     i: int(i),
     all: int(l),
     counts: !BufN(c1),
@@ -55,67 +60,63 @@ fun entries{c1,c2,l,m,i,k:nat | 4 * l <= c1; 4 * (l + 1) <= c2; i <= l} .<i>. (
         val j = i - 1
         val here = bufn_get32(counts, j)
     in
-        if ile(here, 0) then
+        if here <= 0 then
             entries(j, all, counts, offsets, m, xs)
         else let
-            val start = airlock_int(bufn_get32(offsets, j))
-            val stop = airlock_int(bufn_get32(offsets, j + 1))
+            val start = bufn_get32(offsets, j)
+            val stop = bufn_get32(offsets, j + 1)
         in
-            if start >= 0 then (
-                if start <= stop then (
-                    if stop <= m then
-                        entries(
-                            j,
-                            all,
-                            counts,
-                            offsets,
-                            m,
-                            list_vt_cons(@{lookup = j, start = start, count = stop - start}, xs)
-                        )
-                    else let
-                        val () = list_vt_free(xs)
-                    in
-                        PlanEntriesBad()
-                    end
-                ) else let
-                    val () = list_vt_free(xs)
-                in
-                    PlanEntriesBad()
-                end
-            ) else let
+            if start < 0 then let
                 val () = list_vt_free(xs)
             in
                 PlanEntriesBad()
-            end
+            end else if start > stop then let
+                val () = list_vt_free(xs)
+            in
+                PlanEntriesBad()
+            end else if stop > m then let
+                val () = list_vt_free(xs)
+            in
+                PlanEntriesBad()
+            end else
+                entries(
+                    j,
+                    all,
+                    counts,
+                    offsets,
+                    m,
+                    list_vt_cons(@{lookup = j, start = start, count = stop - start}, xs)
+                )
         end
     end
 
 (* Counts and prefix sums come from the same edge traversal, so they agree; a disagreement
    rejects the table (OtFormat) after releasing the work tables. *)
-fun reject_plan{kind:int}{c1,c2,c4,c5:nat}(
+fun reject_plan{kind:int}{c1,c2,c5,m:nat | m <= OT_WORK_MAX}{lo:addr}(
     info: &OtLayoutInfo,
     counts: BufN(c1),
     offsets: BufN(c2),
-    owners: BufN(c4),
+    owners: arrayptr(OtPlanOwner, lo, m),
+    m: int(m),
     cursors: BufN(c5)
 ): OtPlanRead(kind) = let
     val () = bufn_free(counts)
     and () = bufn_free(offsets)
-    and () = bufn_free(owners)
+    and () = mem_array_free(owners, i2sz(m))
     val () = bufn_free(cursors)
 in
     PlanRejected(ot_error(OtFormat(), info.span))
 end
 
-fun assemble{kind:int}{m,c:nat | 4 * m <= c}(
+fun assemble{kind:int}{m:nat | m <= OT_WORK_MAX}{lo:addr}(
     info: &OtLayoutInfo,
     entries: OtPlanEntries(m),
-    owners: BufN(c),
+    owners: arrayptr(OtPlanOwner, lo, m),
     m: int(m)
 ): OtPlanRead(kind) =
     case+ entries of
     | ~PlanEntriesBad() => let
-            val () = bufn_free(owners)
+            val () = mem_array_free(owners, i2sz(m))
         in
             PlanRejected(ot_error(OtFormat(), info.span))
         end
@@ -126,11 +127,15 @@ fun assemble{kind:int}{m,c:nat | 4 * m <= c}(
             PlanAccepted(OtStagePlan(rows, owners, n, m))
         end
 
-fun filled{kind:int}{l,m,c1,c2,c3:nat | 4 * l <= c1; 4 * (l + 1) <= c2; 4 * m <= c3}(
+fun filled
+    {kind:int}
+    {l,m,c1,c2:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2; m <= OT_WORK_MAX}
+    {lo:addr}
+(
     info: &OtLayoutInfo,
     counts: BufN(c1),
     offsets: BufN(c2),
-    owners: BufN(c3),
+    owners: arrayptr(OtPlanOwner, lo, m),
     l: int(l),
     m: int(m)
 ): OtPlanRead(kind) = let
@@ -141,7 +146,7 @@ in
     assemble(info, rows, owners, m)
 end
 
-fun sized{nb:nat}{kind:int}{l,c1,m:nat | 4 * l <= c1}(
+fun sized{nb:nat}{kind:int}{l,c1,m:nat | l <= 65535; 4 * l <= c1; m <= OT_WORK_MAX}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection,
@@ -149,14 +154,13 @@ fun sized{nb:nat}{kind:int}{l,c1,m:nat | 4 * l <= c1}(
     counts: BufN(c1),
     m: int(m)
 ): OtPlanRead(kind) = let
-    val total = m
     val offsets = words_store(l + 1)
-    val owners = words_store(m)
+    val owners = mem_array_make_elt<OtPlanOwner>(i2sz(m), 0)
     val cursors = words_store(l)
     val checked = ot_plan_prefix(counts, offsets, l)
 in
-    if ine(checked, total) then
-        reject_plan(info, counts, offsets, owners, cursors)
+    if checked != m then
+        reject_plan(info, counts, offsets, owners, m, cursors)
     else let
         val () = copy(l, offsets, cursors, l, 0)
         val seen = words_store(l)
@@ -169,14 +173,14 @@ in
         else let
             val () = bufn_free(counts)
             and () = bufn_free(offsets)
-            and () = bufn_free(owners)
+            and () = mem_array_free(owners, i2sz(m))
         in
             PlanRejected(ot_error(OtFormat(), info.span))
         end
     end
 end
 
-fun build_sized{nb:nat}{kind:int}{l:nat}(
+fun build_sized{nb:nat}{kind:int}{l:nat | l <= 65535}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection,
@@ -200,24 +204,18 @@ fun build{nb:nat}{kind:int}(
     info: &OtLayoutInfo,
     selected: !OtFeatureSelection
 ): OtPlanRead(kind) = let
-    val l = airlock_int(info.lookupCount)
+    val l = info.lookupCount
 in
-    if l >= 0 then
-        build_sized(b, info, selected, l)
-    else let
-        val () = println!("event=ot_plan status=rejected reason=negative_lookup_count")
-    in
-        PlanRejected(ot_error(OtFormat(), info.span))
-    end
+    build_sized(b, info, selected, l)
 end
 
 fun finish{nb:nat}{kind:int}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     selection: OtFeatureSelection,
-    cost: int
+    cost: [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 ): OtPlanRead(kind) =
-    if ilt(cost, 0) then let
+    if cost < 0 then let
         val () = ot_plan_selection_dispose(selection)
     in
         PlanRejected(ot_error(OtCapacity(), info.span))
@@ -255,6 +253,24 @@ fun requested{nb:nat}{kind:int}(
     set: !OtFeatureSet
 ): OtPlanRead(kind) = picked(b, info, ot_plan_selection_requested(b, info, language, set))
 
+(* The language system lies inside the image and inside the table's own span. *)
+fun language_inside{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, span: OtSpan): bool = let
+    val m = bufn_len(b)
+    val sp = ot_span_lift(span)
+    val ip = ot_span_lift(info.span)
+in
+    if not(ot_span_in(m, sp)) then
+        false
+    else if not(ot_span_in(m, ip)) then
+        false
+    else if sp.offset < ip.offset then
+        false
+    else if sp.offset > ip.offset + ip.length then
+        false
+    else
+        sp.length <= (ip.offset + ip.length) - sp.offset
+end
+
 fun validate_language{nb:nat}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
@@ -263,17 +279,13 @@ fun validate_language{nb:nat}(
     case+ language.kind of
     | ChildMissing() => None_vt()
     | ChildInvalid() => Some_vt(ot_error(OtBounds(), language.span))
-    | ChildPresent() => let
-            val span = language.span
+    | ChildPresent() =>
+        if not(language_inside(b, info, language.span)) then
+            Some_vt(ot_error(OtBounds(), language.span))
+        else let
+            val fr = info.features
         in
-            if not(ot_span_valid(b, span))
-                orelse ilt(span.offset, info.span.offset)
-                orelse igt(span.offset, iadd(info.span.offset, info.span.length))
-                orelse igt(span.length, isub(iadd(info.span.offset, info.span.length), span.offset))
-            then
-                Some_vt(ot_error(OtBounds(), span))
-            else
-                ot_language_validate(b, span, info.features.count)
+            ot_language_validate(b, language.span, fr.count)
         end
 
 implement ot_stage_plan(b, table, language, set) = let

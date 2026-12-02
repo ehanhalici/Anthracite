@@ -4,23 +4,29 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "os/cstr.sats"
 staload "data_font/opentype/layout/ot_layout_tags.sats"
 
-fun byte_valid(value: int): bool = ige(value, 32) andalso ile(value, 126)
+fun byte_valid(value: int): bool = value >= 32 andalso value <= 126
 
+(* A tag is four printable ASCII bytes; the top bit of the first byte is clear in a nonnegative word. *)
 implement ot_tag_valid(code) =
-    ige(code, 0)
-        andalso byte_valid(idiv(code, 16777216))
-        andalso byte_valid(imod(idiv(code, WORD16_MODULUS), 256))
-        andalso byte_valid(imod(idiv(code, 256), 256))
-        andalso byte_valid(imod(code, 256))
+    if code < 0 then
+        false
+    else
+        byte_valid(code / 16777216)
+            andalso byte_valid((code / 65536) % 256)
+            andalso byte_valid((code / 256) % 256)
+            andalso byte_valid(code % 256)
 
+(* The bytes of a C string are unindexed numbers (os/cstr.sats): the word of four validated bytes
+   is composed on the checked operations of common.hats until the string reader states their range. *)
 implement ot_tag_of_string(text) =
-    if ine(c_strlen(text), 4) then
+    if c_strlen(text) != 4 then
         None_vt()
     else let
         val a = c_str_byte(text, 0)
@@ -34,26 +40,8 @@ implement ot_tag_of_string(text) =
             Some_vt(@{code = iadd(imul(iadd(imul(iadd(imul(a, 256), b), 256), c), 256), d)})
     end
 
-implement ot_tag_at_n(b, s, p) = @{code = ot_u32n(b, s, p)}
+implement ot_tag_code_n(b, s, p) = ot_u32n(b, s, p)
 
-fun tag_unbound(): OtTag = let
-    val () = println!("event=ot_tag status=rejected reason=outside_image")
-in
-    @{code = 0}
-end
-
-implement ot_tag_at_in(b, s0, p0) = let
-    val s = ot_span_lift(s0)
-    val p = airlock_int(p0)
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        tag_unbound()
-    else if p < 0 then
-        tag_unbound()
-    else if p > s.length - 4 then
-        tag_unbound()
-    else
-        ot_tag_at_n(b, s, p)
-end
+implement ot_tag_at_n(b, s, p) = @{code = ot_tag_code_n(b, s, p)}
 
 implement ot_tag_default() = @{code = 1145457748}
