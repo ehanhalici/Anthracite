@@ -12,13 +12,18 @@ fun modifier_of(ccc: int): ArabicMarkRole =
     | 230 => MarkModifierAbove()
     | _ => MarkOther()
 
-fun role(state: ArabicMarkPrefix, ccc: int, modifier: bool): ArabicMarkRole =
+fun open_role(ccc: int, modifier: ArabicMarkModifier): ArabicMarkRole =
+    case+ modifier of
+    | MarkIsModifier() => modifier_of(ccc)
+    | MarkNotModifier() => MarkOther()
+
+fun role(state: ArabicMarkPrefix, ccc: int, modifier: ArabicMarkModifier): ArabicMarkRole =
     if ieq(ccc, 33) then
         MarkShadda()
     else
         case+ state of
         | MarkPrefixClosed() => MarkOther()
-        | MarkPrefixOpen() => if modifier then modifier_of(ccc) else MarkOther()
+        | MarkPrefixOpen() => open_role(ccc, modifier)
 
 fun retained(role: ArabicMarkRole): ArabicMarkPrefix =
     case+ role of
@@ -40,9 +45,8 @@ implement arabic_mark_role_code(role) =
     | MarkShadda() => 2
     | MarkOther() => 3
 
-implement arabic_mark_role_of(code) =
-    case+ code of
-    | 0 => MarkModifierBelow()
-    | 1 => MarkModifierAbove()
-    | 2 => MarkShadda()
-    | _ => MarkOther()
+implement arabic_mark_modifier_of(mcm, cp) =
+    if ieq(property_value(mcm, cp), 1) then
+        MarkIsModifier()
+    else
+        MarkNotModifier()

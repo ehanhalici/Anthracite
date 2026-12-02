@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -9,7 +11,12 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/grapheme/grapheme.sats"
 
 implement grapheme_initial() =
-    @{previous = GControl(), regional = 0, emoji = EmojiNone(), conjunct = ConjunctNone()}
+    @{
+        previous = GControl(),
+        regional = GraphemeRegionalEven(),
+        emoji = EmojiNone(),
+        conjunct = ConjunctNone()
+    }
 
 fun is_control(k: GraphemeClass): bool =
     case+ k of
@@ -181,6 +188,16 @@ fun is_regional(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
+fun regional_is_odd(parity: GraphemeRegionalParity): bool =
+    case+ parity of
+    | GraphemeRegionalEven() => false
+    | GraphemeRegionalOdd() => true
+
+fun regional_flip(parity: GraphemeRegionalParity): GraphemeRegionalParity =
+    case+ parity of
+    | GraphemeRegionalEven() => GraphemeRegionalOdd()
+    | GraphemeRegionalOdd() => GraphemeRegionalEven()
+
 fun is_emoji_joiner(k: EmojiContext): bool =
     case+ k of
     | EmojiJoiner() => true
@@ -210,7 +227,7 @@ fun boundary(state: GraphemeState, k: GraphemeClass, incb: ConjunctClass, emoji:
         false
     else if emoji andalso is_emoji_joiner(state.emoji) then
         false
-    else if is_regional(k) andalso ieq(imod(state.regional, 2), 1) then
+    else if is_regional(k) andalso regional_is_odd(state.regional) then
         false
     else
         true
@@ -232,14 +249,11 @@ fun emoji_after_base(k: GraphemeClass): EmojiContext =
     | GLV() => EmojiNone()
     | GLVT() => EmojiNone()
 
-fun emoji_next(previous: EmojiContext, k: GraphemeClass, pictographic: bool): EmojiContext =
-    if pictographic then
-        EmojiBase()
-    else
-        case+ previous of
-        | EmojiBase() => emoji_after_base(k)
-        | EmojiJoiner() => EmojiNone()
-        | EmojiNone() => EmojiNone()
+fun emoji_continue(previous: EmojiContext, k: GraphemeClass): EmojiContext =
+    case+ previous of
+    | EmojiBase() => emoji_after_base(k)
+    | EmojiJoiner() => EmojiNone()
+    | EmojiNone() => EmojiNone()
 
 (* Unicode 18 GB9c: Linker Extend* x Consonant; no preceding consonant
    is required. This deliberately differs from the Unicode 17 rule. *)
@@ -255,15 +269,20 @@ implement grapheme_step(db, state, cp) = let
     val incb = unicode_conjunct(db, cp)
     val emoji = unicode_pictographic(db, cp)
     val stop = boundary(state, k, incb, emoji)
+    val emoji_state =
+        if emoji then
+            EmojiBase()
+        else
+            emoji_continue(state.emoji, k)
     val next = @{
         previous = k,
         regional = (
             if is_regional(k) then
-                iadd(state.regional, 1)
+                regional_flip(state.regional)
             else
-                0
+                GraphemeRegionalEven()
         ),
-        emoji = emoji_next(state.emoji, k, emoji),
+        emoji = emoji_state,
         conjunct = conjunct_next(state.conjunct, incb)
     }
 in
@@ -271,7 +290,16 @@ in
 end
 
 (* The result holds n+1 flags (capacity c > n): every write is proven. *)
-fun segment{n,i,c:nat | i <= n; n < c} .<n-i>. (
+(* A scalar count is at most SZ_MAX: the three columns hold 4 * n bytes each and a buffer is a
+   size, so the counter of a walk over the text cannot overflow. *)
+fun text_count{n:nat}(text: !ScalarTextOf(n)): [n <= SZ_MAX] int(n) = let
+    val+ ScalarText(values, starts, ends, count, errors) = text
+    val capacity = bufn_capacity(values)
+in
+    count
+end
+
+fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     db: !UnicodeDb,
     text: !ScalarTextOf(n),
     i: int(i),
@@ -289,7 +317,7 @@ fun segment{n,i,c:nat | i <= n; n < c} .<n-i>. (
     end
 
 implement grapheme_boundaries(db, text) = let
-    val n = scalar_count(text)
+    val n = text_count(text)
     val result = bufn_make(n + 1)
     val () = segment(db, text, 0, n, grapheme_initial(), result)
 in

@@ -11,9 +11,14 @@ datatype ConjunctContext =
       ConjunctNone
     | ConjunctLinked
 
+(* Only the parity of the run of regional indicators matters (GB12/GB13). *)
+datatype GraphemeRegionalParity =
+      GraphemeRegionalEven
+    | GraphemeRegionalOdd
+
 typedef GraphemeState = @{
     previous = GraphemeClass,
-    regional = int,
+    regional = GraphemeRegionalParity,
     emoji = EmojiContext,
     conjunct = ConjunctContext
 }

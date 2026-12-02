@@ -42,8 +42,5 @@ in
         false
 end
 
-implement native_context_next(map, cp, current) = let
-    val read = arabic_boundary_of(arabic_joining(map, cp))
-in
-    if read.found then read.boundary else current
-end
+implement native_context_next(map, cp, current) =
+    arabic_boundary_next(arabic_joining(map, cp), current)

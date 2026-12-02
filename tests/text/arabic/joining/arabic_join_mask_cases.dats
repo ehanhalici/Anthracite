@@ -34,11 +34,14 @@ fun accepted(fields: ArabicMaskFields): Nat =
             if ok then 0 else 1
         end
 
-fun boundary(): Nat = let
-    val read = arabic_boundary_of(JoinTransparent())
-in
-    if read.found then 1 else 0
-end
+(* A transparent scalar keeps the boundary of its neighbour. *)
+fun boundary(): Nat =
+    case+ arabic_boundary_next(JoinTransparent(), BoundaryDual()) of
+    | BoundaryDual() => 0
+    | BoundaryNone() => 1
+    | BoundaryRight() => 1
+    | BoundaryLeft() => 1
+    | BoundaryCausing() => 1
 
 implement arabic_test_masks() =
     boundary()

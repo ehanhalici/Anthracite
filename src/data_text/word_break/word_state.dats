@@ -34,7 +34,7 @@ implement word_kind_of(code) =
     | _ => WOther() (* loader rejects codes above property_domain_max; UCD default *)
 
 implement word_initial() =
-    @{raw = WMissing(), previous = WMissing(), before = WMissing(), regional = 0}
+    @{raw = WMissing(), previous = WMissing(), before = WMissing(), regional = WordRegionalEven()}
 
 fun boundary(db: !UnicodeDb, state: WordState, cp: int, k: WordKind, next: WordKind): bool =
     if word_is_missing(state.raw) then
@@ -52,6 +52,11 @@ fun boundary(db: !UnicodeDb, state: WordState, cp: int, k: WordKind, next: WordK
     else
         not(word_groups_join(state, k) orelse word_bridges_join(state, k, next))
 
+fun word_regional_flip(parity: WordRegionalParity): WordRegionalParity =
+    case+ parity of
+    | WordRegionalEven() => WordRegionalOdd()
+    | WordRegionalOdd() => WordRegionalEven()
+
 fun advance(state: WordState, k: WordKind): WordState =
     if word_is_ignored(k) then
         @{raw = k, previous = state.previous, before = state.before, regional = state.regional}
@@ -61,9 +66,9 @@ fun advance(state: WordState, k: WordKind): WordState =
         before = state.previous,
         regional =
             if word_is_regional(k) then
-                iadd(state.regional, 1)
+                word_regional_flip(state.regional)
             else
-                0
+                WordRegionalEven()
     }
 
 implement word_step(map, db, state, cp, next) = let

@@ -11,6 +11,8 @@ staload "data_text/arabic/marks/arabic_marks_types.sats"
    268435456 work/allocation cap ((268435456 - 16) / 5). A longer text is rejected (NormLength). *)
 macdef ARABIC_MARKS_COUNT_LIMIT = 53687088
 
+stadef ARABIC_MARKS_LIMIT = 53687088
+
 fun arabic_marks_apply(
     data: !NormalizationData,
     mcm: !PropertyMap(9),

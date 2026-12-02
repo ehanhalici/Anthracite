@@ -27,11 +27,16 @@ datatype WordKind =
     | WExtendNum
     | WSpace
 
+(* Only the parity of the run of regional indicators matters (WB15/16). *)
+datatype WordRegionalParity =
+    | WordRegionalEven
+    | WordRegionalOdd
+
 typedef WordState = @{
     raw = WordKind,
     previous = WordKind,
     before = WordKind,
-    regional = int
+    regional = WordRegionalParity
 }
 
 typedef WordStep = @{

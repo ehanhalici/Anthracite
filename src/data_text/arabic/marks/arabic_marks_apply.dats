@@ -1,31 +1,15 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
-#include "data_text/private/buf_slot.hats"
 staload "data_text/normalization/normalization_errors.sats"
 
-fun finished(source: ScalarText, ok: bool, count: int): ArabicMarkResult =
-    if ok then
-        ArabicMarksReady(source)
-    else let
-        val () = scalar_dispose(source)
-    in
-        ArabicMarksRejected(NormInternal(count))
-    end
-
-fun permuted{n:nat}(
+fun permuted{n:nat | n <= ARABIC_MARKS_LIMIT}(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: ScalarTextOf(n),
     count: int(n)
 ): ArabicMarkResult = let
-    val [p:int] permutation = alloc(4 * count)
-    val counts = bufn_make(16)
-    val () = arabic_mark_initialize(permutation, count)
-    val () = arabic_mark_groups(data, mcm, source, permutation, counts, count)
-    val ok = arabic_mark_permute(source, permutation, count)
-    val () = bufn_free(permutation)
-    and () = bufn_free(counts)
+    val () = arabic_mark_groups(data, mcm, source, count)
 in
-    finished(source, ok, count)
+    ArabicMarksReady(source)
 end
 
 fun reordered(
@@ -35,7 +19,7 @@ fun reordered(
 ): ArabicMarkResult = let
     val count = scalar_count(source)
 in
-    if igt(count, ARABIC_MARKS_COUNT_LIMIT) then let
+    if count > ARABIC_MARKS_COUNT_LIMIT then let
         val () = scalar_dispose(source)
     in
         ArabicMarksRejected(@{reason = NormLengthReason(), detail = count})

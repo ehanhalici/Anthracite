@@ -8,6 +8,11 @@ datatype ArabicMarkRole =
     | MarkShadda
     | MarkOther
 
+(* Whether the scalar is one of the modifier combining marks of the property map. *)
+datatype ArabicMarkModifier =
+      MarkIsModifier
+    | MarkNotModifier
+
 datatype ArabicMarkPrefix =
       MarkPrefixOpen
     | MarkPrefixClosed

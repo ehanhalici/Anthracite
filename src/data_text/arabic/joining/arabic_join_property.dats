@@ -19,11 +19,11 @@ implement arabic_joining_of(code) =
 
 implement arabic_joining(map, scalar) = arabic_joining_of(property_value(map, scalar))
 
-implement arabic_boundary_of(joining) =
+implement arabic_boundary_next(joining, current) =
     case+ joining of
-    | JoinNone() => @{found = true, boundary = BoundaryNone()}
-    | JoinRight() => @{found = true, boundary = BoundaryRight()}
-    | JoinLeft() => @{found = true, boundary = BoundaryLeft()}
-    | JoinDual() => @{found = true, boundary = BoundaryDual()}
-    | JoinCausing() => @{found = true, boundary = BoundaryCausing()}
-    | JoinTransparent() => @{found = false, boundary = BoundaryNone()}
+    | JoinNone() => BoundaryNone()
+    | JoinRight() => BoundaryRight()
+    | JoinLeft() => BoundaryLeft()
+    | JoinDual() => BoundaryDual()
+    | JoinCausing() => BoundaryCausing()
+    | JoinTransparent() => current

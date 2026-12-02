@@ -6,6 +6,11 @@ staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 staload "data_text/word_break/word_rules.sats"
 
+fun word_regional_is_odd(parity: WordRegionalParity): bool =
+    case+ parity of
+    | WordRegionalEven() => false
+    | WordRegionalOdd() => true
+
 implement word_groups_join(state, k) = let
     val p = state.previous
 in
@@ -19,7 +24,7 @@ in
         orelse (word_is_hebrew(p) andalso word_is_single(k))
         orelse (word_is_regional(p)
             andalso word_is_regional(k)
-            andalso ieq(imod(state.regional, 2), 1))
+            andalso word_regional_is_odd(state.regional))
 end
 
 implement word_bridges_join(state, k, next) = let
