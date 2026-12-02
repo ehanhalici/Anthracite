@@ -1,17 +1,27 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
 (* A ligature subtable bound to the first m bytes of its image (image = m): its span inside them, the
-   set offset words (after the head bytes) inside the span, the coverage bound to the same image. *)
-typedef GsubLigatureInfoOf(m:int) = [o,l,h,c:nat | o + l <= m; h + 2 * c <= l] @{
+   set offset words (after the head bytes) inside the span, the coverage bound to the same image. The
+   coverage total is the set count (a parse fact), so the slot of a covered glyph is a set: a proven
+   read. The maximum is a rule's component count, a uint16. *)
+typedef GsubLigatureInfoAt(m:int,c:int) = [o,l,h:nat |
+    o + l <= m;
+    o + l <= SZ_MAX;
+    c >= 0;
+    h + 2 * c <= l
+] @{
     image = int(m),
     span = OtSpanAt(o, l),
     head = int(h),
-    coverage = OtCoverageBound(m),
+    coverage = OtCoverageBoundOf(m, c),
     count = int(c),
     glyphs = int,
-    maximum = int
+    maximum = natLte(65535)
 }
+
+typedef GsubLigatureInfoOf(m:int) = [c:nat] GsubLigatureInfoAt(m, c)
 
 typedef GsubLigatureInfo = [m:nat] GsubLigatureInfoOf(m)
 

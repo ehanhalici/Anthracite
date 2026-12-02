@@ -2,8 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -11,17 +13,15 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/opentype/substitution/gsub_single_work.sats"
 
-fun signed16_of(raw: int): int =
-    if ige(raw, WORD16_SIGN_BIT) then
-        isub(raw, WORD16_MODULUS)
-    else
-        raw
+(* The word as a signed 16-bit number: the delta of the type. *)
+fun signed16_of{r:nat | r <= 65535}(raw: int(r)): [d:int | ~32768 <= d; d <= 32767] int(d) =
+    if raw >= 32768 then raw - 65536 else raw
 
 (* The coverage is bound to the image once, here; every later read of it is a proven one. *)
 fun bound{nb,t:nat}(b: !BufN(nb), c: OtCoverageInfoOf(t)): Option_vt(OtCoverageBoundOf(nb, t)) =
     ot_coverage_bind(bufn_capacity(b), c)
 
-fun delta{nb,o,l:nat | o + l <= nb; 6 <= l}(
+fun delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     c: OtCoverageInfo,
@@ -46,7 +46,7 @@ in
             })
 end
 
-fun array{nb,o,l,c0:nat | o + l <= nb; 6 + 2 * c0 <= l}(
+fun array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     c: OtCoverageInfo,
@@ -70,7 +70,7 @@ fun array{nb,o,l,c0:nat | o + l <= nb; 6 + 2 * c0 <= l}(
                 glyphs = glyphs
             })
 
-fun covered_delta{nb,o,l:nat | o + l <= nb; 6 <= l}(
+fun covered_delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     child: OtChildOf(nb),
@@ -85,7 +85,7 @@ fun covered_delta{nb,o,l:nat | o + l <= nb; 6 <= l}(
             | ~CoverageAccepted(c) => delta(b, s, c, glyphs)
         )
 
-fun covered_array{nb,o,l,c0:nat | o + l <= nb; 6 + 2 * c0 <= l}(
+fun covered_array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     child: OtChildOf(nb),
@@ -101,7 +101,7 @@ fun covered_array{nb,o,l,c0:nat | o + l <= nb; 6 + 2 * c0 <= l}(
             | ~CoverageAccepted(c) => array(b, s, c, glyphs, count)
         )
 
-fun format_of{nb,o,l:nat | o + l <= nb; 6 <= l}(
+fun format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int
@@ -124,7 +124,7 @@ fun format_of{nb,o,l:nat | o + l <= nb; 6 <= l}(
         end
     | _ => SingleBoundRejected(ot_error(OtFormat(), s))
 
-fun parse_at{nb,o,l:nat | o + l <= nb}(
+fun parse_at{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int

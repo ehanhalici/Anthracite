@@ -2,8 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -31,13 +34,14 @@ fun view_at{n,o,l:nat | o + l <= n}(
         @{matched = true, span = span, count = count}
     end
 
+(* The slot of the glyph is a set: the coverage total is the set count. *)
 implement gsub_sequences_query_info_in{n,m}(b, info, glyph) = let
-    val index = ot_coverage_index_bound{n,m}(b, info.coverage, glyph)
+    val slot = ot_coverage_slot_bound{n,m}(b, info.coverage, glyph)
 in
-    if not(index.found) then
+    if not(slot.found) then
         @{matched = false, span = @{offset = 0, length = 0}, count = 0}
     else let
-        val child = gsub_sequence_child_in(b, info, index.index)
+        val child = gsub_sequence_child_in(b, info, slot.at)
         val s = ot_span_lift(child.span)
     in
         if ot_span_in(bufn_len(b), s) then
@@ -96,20 +100,24 @@ in
 end
 
 (* The 1-based choice is below or at the count of the opened view; its glyph is choice-1. *)
-implement gsub_alternate_select_info_in{n,m}(b, info, glyph, choice) = let
-    val view = gsub_sequences_query_info_in{n,m}(b, info, glyph)
-    val v = view
-    and c = airlock_int(choice)
-in
-    if not(v.matched) then
+fun picked{nb:nat}{n,c:int}(
+    b: !BufN(nb),
+    view: GsubSequenceViewOf(n),
+    glyph: int,
+    choice: int(c)
+): GsubSingleResult =
+    if not(view.matched) then
         @{matched = false, glyph = glyph}
-    else if c < 1 then
+    else if choice < 1 then
         @{matched = false, glyph = glyph}
-    else if c > v.count then
+    else if choice > view.count then
         @{matched = false, glyph = glyph}
     else
-        @{matched = true, glyph = gsub_sequence_glyph_n(b, v, c - 1)}
-end
+        @{matched = true, glyph = gsub_sequence_glyph_n(b, view, choice - 1)}
+
+(* The one lift of the plain choice (a feature value of the run engine) of the faces below. *)
+implement gsub_alternate_select_info_in{n,m}(b, info, glyph, choice) =
+    picked(b, gsub_sequences_query_info_in{n,m}(b, info, glyph), glyph, airlock_int(choice))
 
 fun selected{n,m:nat}(
     b: !BufN(n),

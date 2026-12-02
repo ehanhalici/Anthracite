@@ -2,9 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
-#include "foundation/nat_ix.hats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -52,13 +53,13 @@ in
         Some_vt(ot_error(OtBounds(), child))
 end
 
-fun rules{nb,n:nat} .<n>. (
+fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     n: int(n),
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     remaining: &int >> _,
-    i: int
+    i: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
         None_vt()
@@ -71,7 +72,7 @@ fun rules{nb,n:nat} .<n>. (
         | ChildPresent() =>
             case+ rule(b, child.span, glyphs, remaining) of
             | ~Some_vt(e) => Some_vt(e)
-            | ~None_vt() => rules(n - 1, b, s, glyphs, remaining, iadd(i, 1))
+            | ~None_vt() => rules(n - 1, b, s, glyphs, remaining, i + 1)
     end
 
 fun set_in{nb,o,l:nat | o + l <= nb}(
@@ -87,7 +88,7 @@ fun set_in{nb,o,l:nat | o + l <= nb}(
     in
         if 2 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))
-        else if not(ot_layout_charge(remaining, iadd(count, 1))) then
+        else if not(ot_layout_charge(remaining, count + 1)) then
             Some_vt(ot_error(OtCapacity(), s))
         else
             rules(count, b, s, glyphs, remaining, 0)
@@ -107,12 +108,12 @@ in
         Some_vt(ot_error(OtBounds(), child))
 end
 
-fun sets{nb,n,m:nat | m <= nb} .<n>. (
+fun sets{nb,n,i,m:nat | m <= nb; i + n <= SZ_MAX} .<n>. (
     n: int(n),
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     remaining: &int >> _,
-    i: int
+    i: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
         None_vt()
@@ -125,21 +126,18 @@ fun sets{nb,n,m:nat | m <= nb} .<n>. (
         | ChildPresent() =>
             case+ set(b, child.span, info.glyphs, remaining) of
             | ~Some_vt(e) => Some_vt(e)
-            | ~None_vt() => sets(n - 1, b, info, remaining, iadd(i, 1))
+            | ~None_vt() => sets(n - 1, b, info, remaining, i + 1)
     end
 
-implement gsub_ligatures_validate_in{n,m}(b, info, remaining) =
+(* The set count is a size of the image (at most SZ_MAX bytes), the one fact the walk needs. *)
+implement gsub_ligatures_validate_in{n,m}(b, info, remaining) = let
+    val capacity = bufn_capacity(b)
+in
     if not(ot_layout_charge(remaining, info.count)) then
         Some_vt(ot_error(OtCapacity(), info.span))
-    else (* Once per table: the Option_vt cost of nat_ix is paid here, not per glyph. *) (
-        case+ nat_ix(info.count) of
-        | ~Some_vt(n) => sets(n, b, info, remaining, 0)
-        | ~None_vt() => let
-                val () = println!("event=ligature_rules status=rejected reason=negative_set_count")
-            in
-                Some_vt(ot_error(OtBounds(), info.span))
-            end
-    )
+    else
+        sets(info.count, b, info, remaining, 0)
+end
 
 (* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
 fun validated{n,m:nat}(

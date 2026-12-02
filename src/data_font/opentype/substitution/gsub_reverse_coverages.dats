@@ -2,8 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
@@ -47,7 +49,7 @@ end
 
 implement gsub_reverse_coverages{back,look}{nb}(font, info) = let
     var fields: Buf = gsub_reverse_fields(info)
-    val floor = iadd(info.output, imul(info.count, 2))
+    val floor = info.output + info.count * 2
     val result = ot_cov_cache_read_n(font, info.span, fields, floor, info.glyphs)
 in
     consume(font, info, fields, result)

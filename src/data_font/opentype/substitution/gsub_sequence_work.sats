@@ -22,11 +22,12 @@ fun gsub_sequences_validate{kind:int}(
     domain: GsubSequenceDomain(kind),
     remaining: &int >> _
 ): Option_vt(OtError)
-(* The same over the indexed image: a bound subtable is read with no comparison against it. *)
-fun gsub_sequence_child_in{n,m:nat | m <= n}(
+(* The same over the indexed image: a bound subtable is read with no comparison against it, and a
+   slot below the count (the slot of a covered glyph: the coverage total is the count) is a proven read. *)
+fun gsub_sequence_child_in{n,m,c,i:nat | m <= n; i < c}(
     b: !BufN(n),
-    info: GsubSequenceInfoOf(m),
-    index: int
+    info: GsubSequenceInfoAt(m, c),
+    index: int(i)
 ): OtChild
 fun gsub_sequences_query_info_in{n,m:nat | m <= n}(
     b: !BufN(n),

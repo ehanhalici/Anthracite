@@ -2,9 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
-#include "foundation/nat_ix.hats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
@@ -19,7 +20,7 @@ datavtype Header(m:int) =
       HeaderBad(m) of OtError
     | {bb,ll:nat} HeaderOk(m) of GsubReverseInfoOf(m, bb, ll)
 
-fun outputs{n,o,l,back,look:nat | o + l <= n; 10 + 2 * (back + look) <= l}(
+fun outputs{n,o,l,back,look:nat | o + l <= n; o + l <= SZ_MAX; 10 + 2 * (back + look) <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -45,7 +46,7 @@ in
         })
 end
 
-fun lookahead{n,o,l,back:nat | o + l <= n; 10 + 2 * back <= l}(
+fun lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; 10 + 2 * back <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -59,7 +60,11 @@ in
         outputs(b, s, glyphs, back, look)
 end
 
-fun header_at{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l), glyphs: int): Header(n) =
+fun header_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    glyphs: int
+): Header(n) =
     if s.length < 6 then
         HeaderBad(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then

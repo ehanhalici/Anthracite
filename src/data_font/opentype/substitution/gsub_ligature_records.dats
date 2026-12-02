@@ -2,8 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -16,37 +18,34 @@ in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
-implement gsub_ligature_set_in{n,m}(b, info, index) = let
-    val i = airlock_int(index)
-in
-    if i < 0 then
-        bad_child()
-    else if i >= info.count then
+(* The offset words lie inside the span (head + 2*count <= length): a slot below the count is a proven read. *)
+implement gsub_ligature_set_at{n,m,c,i}(b, info, index) =
+    ot_optional_child(
+        info.span,
+        ot_u16n(b, info.span, info.head + 2 * index),
+        info.head + info.count * 2
+    )
+
+(* An index from a caller that has not tied it to the count (the cost walk): below the count or invalid. *)
+implement gsub_ligature_set_in{n,m}{i}(b, info, index) =
+    if index >= info.count then
         bad_child()
     else
-        ot_optional_child(
-            info.span,
-            ot_u16n(b, info.span, info.head + 2 * i),
-            iadd(info.head, imul(info.count, 2))
-        )
-end
+        gsub_ligature_set_at(b, info, index)
 
-implement gsub_ligature_rule_in(b, set, index) = let
+implement gsub_ligature_rule_in{n}{i}(b, set, index) = let
     val s = ot_span_lift(set)
-    val i = airlock_int(index)
 in
     if not(ot_span_in(bufn_len(b), s)) then
         bad_child()
     else if s.length < 2 then
         bad_child()
-    else if i < 0 then
+    else if index > 65535 then
         bad_child()
-    else if i > 65535 then
-        bad_child()
-    else if 2 + 2 * i + 2 > s.length then
+    else if 2 + 2 * index + 2 > s.length then
         bad_child()
     else
-        ot_optional_child(set, ot_u16n(b, s, 2 + 2 * i), iadd(2, imul(ot_u16n(b, s, 0), 2)))
+        ot_optional_child(set, ot_u16n(b, s, 2 + 2 * index), 2 + ot_u16n(b, s, 0) * 2)
 end
 
 fun count_unbound(): [r:nat | r <= 65535] int(r) = let

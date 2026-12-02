@@ -2,8 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -18,15 +20,13 @@ fun accepted{kind:int}{n:nat}(
     domain: GsubSequenceDomain(kind),
     remaining: &int >> _
 ): GsubSequenceBoundRead(kind, n) =
-    if ine(info.count, info.coverage.total) then
-        SequencesBoundRejected(ot_error(OtCoverageIndex(), info.span))
-    else
-        case+ gsub_sequences_validate_in{n,n}(b, info, domain, remaining) of
-        | ~Some_vt(e) => SequencesBoundRejected(e)
-        | ~None_vt() => SequencesBoundAccepted(info)
+    case+ gsub_sequences_validate_in{n,n}(b, info, domain, remaining) of
+    | ~Some_vt(e) => SequencesBoundRejected(e)
+    | ~None_vt() => SequencesBoundAccepted(info)
 
-(* The coverage is bound to the image once, here; every later read of it is a proven one. *)
-fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; 6 + 2 * c <= l}(
+(* The coverage is bound to the image once, here; every later read of it is a proven one. The set
+   count and the coverage total are the one number, checked once before the table is bound. *)
+fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageInfoOf(t),
@@ -37,21 +37,25 @@ fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; 6 + 2 * c <= l}(
 ): GsubSequenceBoundRead(kind, n) =
     case+ ot_coverage_bind(bufn_capacity(b), c) of
     | ~None_vt() => SequencesBoundRejected(ot_error(OtBounds(), s))
-    | ~Some_vt(cb) => accepted(
-            b,
-            @{
-                image = bufn_capacity(b),
-                span = s,
-                head = 6,
-                coverage = cb,
-                count = count,
-                glyphs = glyphs
-            },
-            domain,
-            remaining
-        )
+    | ~Some_vt(cb) =>
+        if count != c.total then
+            SequencesBoundRejected(ot_error(OtCoverageIndex(), s))
+        else
+            accepted(
+                b,
+                @{
+                    image = bufn_capacity(b),
+                    span = s,
+                    head = 6,
+                    coverage = cb,
+                    count = count,
+                    glyphs = glyphs
+                },
+                domain,
+                remaining
+            )
 
-fun covered{kind:int}{n,o,l,c:nat | o + l <= n; 6 + 2 * c <= l}(
+fun covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -70,7 +74,7 @@ in
         | ~CoverageAccepted(c) => bind(b, s, c, glyphs, count, domain, remaining)
 end
 
-fun parse_at{kind:int}{n,o,l:nat | o + l <= n}(
+fun parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -88,7 +92,7 @@ fun parse_at{kind:int}{n,o,l:nat | o + l <= n}(
     in
         if 6 + 2 * count > s.length then
             SequencesBoundRejected(ot_error(OtBounds(), s))
-        else if not(ot_layout_charge(remaining, iadd(count, 1))) then
+        else if not(ot_layout_charge(remaining, count + 1)) then
             SequencesBoundRejected(ot_error(OtCapacity(), s))
         else
             covered(b, s, glyphs, count, domain, remaining)
