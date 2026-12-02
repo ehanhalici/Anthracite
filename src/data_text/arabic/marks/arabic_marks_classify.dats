@@ -110,7 +110,7 @@ fun count_roles
         place(size, source, room, start, below, above, shadda, other)
     else let
         val cp = scalar_value_at(source, start + index)
-        val info = normalization_info(data, cp)
+        val info = normalization_info_of(data, cp)
         val step = arabic_mark_step(state, info.ccc, arabic_mark_modifier_of(mcm, cp))
         val () = bufn_set(room, 12 * size + index, arabic_mark_role_code(step.role))
     in

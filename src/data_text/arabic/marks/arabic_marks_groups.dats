@@ -11,7 +11,7 @@ fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     if index >= count then
         index
     else let
-        val info = normalization_info(data, scalar_value_at(source, index))
+        val info = normalization_info_of(data, scalar_value_at(source, index))
     in
         if ieq(info.ccc, 0) then
             index
@@ -56,7 +56,7 @@ fun walk{m,c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     if index >= count then
         scratch
     else let
-        val info = normalization_info(data, scalar_value_at(source, index))
+        val info = normalization_info_of(data, scalar_value_at(source, index))
     in
         if ieq(info.ccc, 0) then
             walk(data, mcm, source, scratch, index + 1, count)

@@ -356,8 +356,6 @@ in
         entry_read(a, r, m, p, row)
 end
 
-implement normalization_entry(data, cp) = normalization_entry_of(data, plain_gate(cp))
-
 implement normalization_info(data, cp) = normalization_info_of(data, plain_gate(cp))
 
 implement normalization_row_at(data, i) = let

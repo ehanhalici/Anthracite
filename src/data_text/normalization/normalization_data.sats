@@ -25,8 +25,7 @@ typedef NormalizationEntry = @{
 }
 
 fun normalization_entry_of{v:int}(data: !NormalizationData, cp: int(v)): NormalizationEntry
-fun normalization_entry(data: !NormalizationData, cp: int): NormalizationEntry
-(* The same for a scalar handed in as a plain int (lifted once by the module's gate). *)
+(* normalization_info_of for a scalar handed in as a plain int (lifted once by the module's gate). *)
 fun normalization_info(data: !NormalizationData, cp: int): NormalizationRow
 (* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)
 fun normalization_row_at(data: !NormalizationData, i: int): @(bool, NormalizationRow)

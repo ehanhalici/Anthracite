@@ -19,7 +19,6 @@ fun normalization_leaf_info_of{v:int}(cp: int(v)):<> NormalizationRow
 
 (* The plain-int faces for callers whose scalar is not yet indexed: each lifts its
    argument once through the module's scalar gate and calls the typed face. *)
-fun normalization_hangul_parts(cp: int): HangulParts
 fun normalization_hangul_syllable(cp: int):<> bool
 fun normalization_hangul_compose(left: int, right: int): [r:int | r >= ~1] int(r)
 fun normalization_leaf_info(cp: int): NormalizationRow

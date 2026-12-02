@@ -52,8 +52,6 @@ implement normalization_hangul_parts_of(cp) =
     ) else
         @{first = cp, second = 0, third = 0, count = 0}
 
-implement normalization_hangul_parts(cp) = normalization_hangul_parts_of(scalar_gate(cp))
-
 (* A leading jamo and a vowel jamo: the LV syllable. *)
 fn leading_vowel{l,r:int}(left: int(l), right: int(r)):<> [c:int | c >= ~1] int(c) =
     if left < HANGUL_LEADING_BASE then

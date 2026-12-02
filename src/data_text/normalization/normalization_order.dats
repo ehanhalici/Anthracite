@@ -24,7 +24,7 @@ fun classes_fill{n,c,i:nat | n <= c; i <= n; n <= NORMALIZATION_TEXT_BOUND} .<n-
         ()
     else let
         val+ ScalarCols(values, starts, ends) = cols
-        val entry = normalization_entry(data, bufn_get32(values, i))
+        val entry = normalization_entry_of(data, bufn_get32(values, i))
         val () = bufn_set(classes, i, entry.ccc)
     in
         classes_fill(n, data, cols, classes, i + 1)

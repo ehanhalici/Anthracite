@@ -59,7 +59,7 @@ fun compose
     else let
         val+ ScalarCols(values, starts, ends) = cols
         val cp = bufn_get32(values, i)
-        val entry = normalization_entry(data, cp)
+        val entry = normalization_entry_of(data, cp)
         val ccc = entry.ccc
     in
         if s >= 0 then (

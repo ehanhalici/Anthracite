@@ -136,8 +136,8 @@ fn expand_one
     output: int(o)
 ): ExpandStep(sw, t) = let
     val cp = bufn_get32(stack, p - 1)
-    val parts = normalization_hangul_parts(cp)
-    val entry = normalization_entry(data, cp)
+    val parts = normalization_hangul_parts_of(cp)
+    val entry = normalization_entry_of(data, cp)
 in
     case+ normalization_expansion_action(entry.kind, scope, parts.count) of
     | EmitScalar() => emit_step{sw}(cp, span, cols, t, p - 1, output)
