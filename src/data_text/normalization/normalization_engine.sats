@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
+staload "data_text/normalization/normalization_bounds.sats"
 
 datavtype NormalizationExpansion =
       ExpandedText of NormalText(0)
@@ -19,7 +20,15 @@ fun normalization_expanded_count(
     data: !NormalizationData,
     text: !ScalarText,
     scope: DecompositionScope
-): [c:int | c >= ~1] int(c)
+): NormCount
+(* The same over the scalars [start, finish) of the text. *)
+fun normalization_expanded_count_of{k,s,f:nat | s <= f; f <= k}(
+    data: !NormalizationData,
+    text: !ScalarTextOf(k),
+    start: int(s),
+    finish: int(f),
+    scope: DecompositionScope
+): NormCount
 fun normalization_decompose(
     data: !NormalizationData,
     text: !ScalarText,
@@ -56,4 +65,4 @@ fun normalization_expanded_count_range(
     start: int,
     finish: int,
     scope: DecompositionScope
-): [c:int | c >= ~1] int(c)
+): NormCount

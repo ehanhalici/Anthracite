@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -10,34 +12,41 @@ staload "data_text/normalization/normalization_engine.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 staload "data_text/normalization/normalization_data.sats"
 
-fun expanded_size(row: NormalizationRow, scope: DecompositionScope): int =
+fn expanded_size(entry: NormalizationEntry, scope: DecompositionScope):<> I32 =
     case+ scope of
-    | CanonicalScope() => row.canonical
-    | CompatibilityScope() => row.compatibility
+    | CanonicalScope() => entry.canonical
+    | CompatibilityScope() => entry.compatibility
 
-fun count{k,n,i:nat | i + n <= k}{t:int | t >= ~1} .<n>. (
-    n: int(n),
+fun count{k,i,f:nat | i <= f; f <= k} .<f-i>. (
     data: !NormalizationData,
     text: !ScalarTextOf(k),
     scope: DecompositionScope,
     i: int(i),
-    total: int(t)
-): [c:int | c >= ~1] int(c) =
-    if n = 0 then
+    finish: int(f),
+    total: NormCount
+): NormCount =
+    if i >= finish then
         total
     else let
-        val row = normalization_info(data, scalar_value_at(text, i))
-        val next = normalization_count_sum(total, expanded_size(row, scope))
+        val entry = normalization_entry_of(data, scalar_value_at(text, i))
+        val next = normalization_count_sum_of(total, expanded_size(entry, scope))
     in
-        count(n - 1, data, text, scope, i + 1, next)
+        count(data, text, scope, normalization_next_index(i, finish), finish, next)
     end
 
+implement normalization_expanded_count_of(data, text, start, finish, scope) =
+    count(data, text, scope, start, finish, 0)
+
 implement normalization_expanded_count(data, text, scope) =
-    normalization_expanded_count_range(data, text, 0, scalar_count(text), scope)
+    normalization_expanded_count_of(data, text, 0, scalar_count(text), scope)
+
+(* The module's one gate for a range handed in as plain ints: lifted once, then the comparisons
+   with 0 and the scalar count are the whole check (airlock_int states nothing). *)
+fn range_gate(x: int):<> [v:int] int(v) = airlock_int(x)
 
 implement normalization_expanded_count_range(data, text, start, finish, scope) = let
-    val s = airlock_int(start)
-    val f = airlock_int(finish)
+    val s = range_gate(start)
+    val f = range_gate(finish)
 in
     if s < 0 then
         ~1
@@ -46,5 +55,5 @@ in
     else if f > scalar_count(text) then
         ~1
     else
-        count(f - s, data, text, scope, s, 0)
+        normalization_expanded_count_of(data, text, s, f, scope)
 end

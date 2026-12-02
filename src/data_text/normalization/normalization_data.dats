@@ -322,6 +322,43 @@ in
         row_read(a, r, m, p, row)
 end
 
+(* A scalar without a table row: a leaf, or a Hangul syllable of two or three jamo. *)
+fn leaf_entry{v:int}(cp: int(v)):<> NormalizationEntry = let
+    val parts = normalization_hangul_parts_of(cp)
+    val n = parts.count
+    val size = if n = 0 then 1 else n
+in
+    @{ccc = 0, kind = NoMapping(), offset = 0, count = 0, canonical = size, compatibility = size}
+end
+
+fn entry_read{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
+    a: !NormWords(l, w),
+    r: int(r),
+    m: int(m),
+    p: int(p),
+    i: int(i)
+): NormalizationEntry =
+    @{
+        ccc = row_field(a, r, m, p, i, 1),
+        kind = normalization_kind_of(row_field(a, r, m, p, i, 2)),
+        offset = row_field(a, r, m, p, i, 3),
+        count = row_field(a, r, m, p, i, 4),
+        canonical = row_field(a, r, m, p, i, 6),
+        compatibility = row_field(a, r, m, p, i, 7)
+    }
+
+implement normalization_entry_of(data, cp) = let
+    val+ NormalizationData(a, _, _, r, m, p, _) = data
+    val row = row_of(a, r, m, p, cp)
+in
+    if row < 0 then
+        leaf_entry(cp)
+    else
+        entry_read(a, r, m, p, row)
+end
+
+implement normalization_entry(data, cp) = normalization_entry_of(data, plain_gate(cp))
+
 implement normalization_info(data, cp) = normalization_info_of(data, plain_gate(cp))
 
 implement normalization_row_at(data, i) = let

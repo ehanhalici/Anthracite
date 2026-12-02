@@ -12,6 +12,20 @@ fun normalization_row_total(data: !NormalizationData): [r:nat | r <= SZ_MAX] int
 fun normalization_pair_total(data: !NormalizationData): [p:nat | p <= SZ_MAX] int(p)
 (* The row of scalar cp: the table's row, or the leaf row when the table has none. *)
 fun normalization_info_of{v:int}(data: !NormalizationData, cp: int(v)): NormalizationRow
+
+(* The fields of scalar cp's row the engine reads, as stored (32-bit words: the range is in the
+   type, so a comparison gives the index a use needs). *)
+typedef NormalizationEntry = @{
+    ccc = I32,
+    kind = DecompositionKind,
+    offset = I32,
+    count = I32,
+    canonical = I32,
+    compatibility = I32
+}
+
+fun normalization_entry_of{v:int}(data: !NormalizationData, cp: int(v)): NormalizationEntry
+fun normalization_entry(data: !NormalizationData, cp: int): NormalizationEntry
 (* The same for a scalar handed in as a plain int (lifted once by the module's gate). *)
 fun normalization_info(data: !NormalizationData, cp: int): NormalizationRow
 (* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)

@@ -4,7 +4,7 @@ typedef HangulParts = @{
     first = int,
     second = int,
     third = int,
-    count = int
+    count = [c:nat | c <= 3] int(c)
 }
 
 (* The typed faces: the scalar carries its index, so the Hangul arithmetic is proven

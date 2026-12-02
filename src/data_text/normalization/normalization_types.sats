@@ -89,12 +89,23 @@ datavtype NormalizationLoad =
 datavtype ScalarCols(n:int) =
     {a,b,c:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c} ScalarCols(n) of (BufN(a), BufN(b), BufN(c))
 
+(* An expanded text has at most NORMALIZATION_TEXT_BOUND scalars (the expansion cap,
+   normalization_bounds.sats), so a walk over it steps without an overflow test. *)
+stadef NORMALIZATION_TEXT_BOUND = 268435456
+
 datavtype NormalText(int) =
-    {phase:int}{n:nat} NormalText(phase) of (ScalarCols(n), int(n), [e:nat] int(e))
+    {phase:int}{n:nat | n <= NORMALIZATION_TEXT_BOUND} NormalText(phase) of (
+        ScalarCols(n),
+        int(n),
+        [e:nat] int(e)
+    )
 
 (* Limit of the per-scalar expansion work (depth * expansion + 1 steps, and the expansion stack)
    a table header may declare: a validation cap that keeps the product inside int. *)
 macdef NORMALIZATION_WORK_LIMIT = 268435456
+
+stadef NORMALIZATION_WORK_BOUND = 268435456
+
 macdef NORMALIZATION_MAGIC = 1096110670
 macdef NORMALIZATION_VERSION = 180000
 macdef NORMALIZATION_HEADER_WORDS = 8

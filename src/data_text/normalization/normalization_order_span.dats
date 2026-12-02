@@ -2,11 +2,13 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_order.sats"
 
-fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t} .<t-i>. (
+fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= NORMALIZATION_TEXT_BOUND} .<t-i>. (
     classes: !BufN(c),
     t: int(t),
     s: int(s),
@@ -19,7 +21,7 @@ fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t} .<t-i>. (
     else let
         val current = bufn_get(classes, i)
     in
-        if ieq(current, 0) then
+        if current = 0 then
             @(i, ordered)
         else
             span_end(classes, t, s, i + 1, current, ordered andalso ile(previous, current))
@@ -28,23 +30,17 @@ fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t} .<t-i>. (
 implement normalization_order_span(classes, t, s) =
     span_end(classes, t, s, s + 1, bufn_get(classes, s), true)
 
-fun maximum{c,t,s,z:nat | t <= c; s <= t; z <= t} .<t-s>. (
+fun needed{c,t,s:nat | t <= c; s <= t; t <= NORMALIZATION_TEXT_BOUND} .<t-s>. (
     classes: !BufN(c),
     t: int(t),
-    s: int(s),
-    size: int(z)
-): [m:nat | m <= t] int(m) =
+    s: int(s)
+): bool =
     if s >= t then
-        size
+        false
     else let
         val @(f, ordered) = normalization_order_span(classes, t, s)
     in
-        if ordered then
-            maximum(classes, t, f, size)
-        else if f - s > size then
-            maximum(classes, t, f, f - s)
-        else
-            maximum(classes, t, f, size)
+        if ordered then needed(classes, t, f) else true
     end
 
-implement normalization_order_maximum(classes, t) = maximum(classes, t, 0, 0)
+implement normalization_order_needed(classes, t) = needed(classes, t, 0)

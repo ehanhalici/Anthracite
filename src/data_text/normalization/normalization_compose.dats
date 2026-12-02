@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
@@ -10,7 +12,7 @@ staload "data_text/normalization/normalization_data.sats"
 
 (* Reads scalar i; the output index o never passes i, and the starter s (or -1)
    is always below o, so every access below is proven. *)
-fun merge{n,i,s:nat | i < n; s < n}(
+fn merge{n,i,s:nat | i < n; s < n}(
     cols: !ScalarCols(n),
     i: int(i),
     s: int(s),
@@ -23,7 +25,7 @@ in
     bufn_set32(ends, s, imax(bufn_get32(ends, s), bufn_get32(ends, i)))
 end
 
-fun append{n,i,o:nat | i < n; o <= i}(
+fn append{n,i,o:nat | i < n; o <= i}(
     cols: !ScalarCols(n),
     i: int(i),
     o: int(o),
@@ -38,7 +40,12 @@ in
     bufn_set32(ends, o, finish)
 end
 
-fun compose{n:nat}{i,o:nat | i <= n; o <= i}{s:int | s < o} .<n-i>. (
+fun compose
+    {n:nat | n <= NORMALIZATION_TEXT_BOUND}
+    {i,o:nat | i <= n; o <= i}
+    {s:int | s < o}
+    .<n-i>.
+(
     data: !NormalizationData,
     cols: !ScalarCols(n),
     n: int(n),
@@ -52,14 +59,14 @@ fun compose{n:nat}{i,o:nat | i <= n; o <= i}{s:int | s < o} .<n-i>. (
     else let
         val+ ScalarCols(values, starts, ends) = cols
         val cp = bufn_get32(values, i)
-        val row = normalization_info(data, cp)
-        val ccc = row.ccc
+        val entry = normalization_entry(data, cp)
+        val ccc = entry.ccc
     in
         if s >= 0 then (
             if ieq(previous, 0) orelse ilt(previous, ccc) then let
                 val combined = normalization_compose_pair(data, bufn_get32(values, s), cp)
             in
-                if ige(combined, 0) then let
+                if combined >= 0 then let
                     val () = merge(cols, i, s, combined)
                 in
                     compose(data, cols, n, i + 1, o, s, previous)
