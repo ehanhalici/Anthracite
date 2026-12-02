@@ -1,7 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
@@ -63,12 +63,11 @@ end
 
 implement glyph_position_graph_node(g, id) = let
     val+ GlyphPositionGraph(n, o, s, p) = g
-    val k = airlock_int(id)
 in
-    if k < 0 then
+    if id < 0 then
         @{found = false, at = 0}
-    else if k < n then
-        @{found = true, at = k}
+    else if id < n then
+        @{found = true, at = id}
     else
         @{found = false, at = 0}
 end

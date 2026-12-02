@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
@@ -13,43 +13,44 @@ staload "data_font/glyph/position/glyph_position_graph_types.sats"
 staload "data_font/glyph/position/glyph_position_graph.sats"
 staload "data_font/glyph/position/glyph_position_graph_work.sats"
 
-(* Each descent step claims one path slot: depth + left <= n keeps every pushed slot below n. *)
-fun descend{n,r,d:nat | d + r <= n} .<r>. (
+(* Each descent step claims the path slot numbered by the steps already taken, start - left. It is below n:
+   at least one step is left and start <= n. *)
+fun descend{n,start,r:nat | r <= start; start <= n} .<r>. (
+    start: int(start),
     left: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     c: !GlyphPositionCache(n),
     g: !GlyphPositionGraph(n),
     mode: GlyphPositionGraphMode,
-    node: GlyphLinkId,
-    depth: int(d)
-): GlyphPositionPathStep =
-    if ieq(node, ~1) then
-        @{status = PositionReady(), node = node, depth = depth}
+    node: GlyphLinkId
+): GlyphPositionPathStep(n) =
+    if node < 0 then
+        @{status = PositionReady(), depth = start - left}
     else
         case+ glyph_run_live(s, meta, node) of
-        | @{found = false, at = _} => @{status = PositionReference(), node = node, depth = depth}
+        | @{found = false, at = _} => @{status = PositionReference(), depth = start - left}
         | @{found = true, at = at} =>
             case+ glyph_position_graph_visit(g, at) of
-            | PositionResolved() => @{status = PositionReady(), node = node, depth = depth}
-            | PositionVisiting() => @{status = PositionReference(), node = node, depth = depth}
+            | PositionResolved() => @{status = PositionReady(), depth = start - left}
+            | PositionVisiting() => @{status = PositionReference(), depth = start - left}
             | PositionFresh() =>
                 if left = 0 then
-                    @{status = PositionReference(), node = node, depth = depth}
+                    @{status = PositionReference(), depth = start - left}
                 else let
-                    val () = glyph_position_graph_push(g, depth, at)
+                    val () = glyph_position_graph_push(g, start - left, at)
                     val () = glyph_position_graph_set_visit(g, at, PositionVisiting())
                     val p = glyph_position_cache_get(c, at)
                 in
                     descend(
+                        start,
                         left - 1,
                         s,
                         meta,
                         c,
                         g,
                         mode,
-                        glyph_position_graph_parent(mode, p),
-                        depth + 1
+                        glyph_position_graph_parent(mode, p)
                     )
                 end
 
@@ -77,7 +78,7 @@ fun settle{n:nat}(
     val p = glyph_position_cache_get(c, node)
     val parent = glyph_position_graph_parent(mode, p)
 in
-    if ieq(parent, ~1) then
+    if parent < 0 then
         finish(g, c, node, glyph_position_graph_change(g, mode, node, p, glyph_position_empty()))
     else
         case+ glyph_position_graph_node(g, parent) of
@@ -113,27 +114,15 @@ fun unwind{n,k:nat | k <= n} .<k>. (
         end
     end
 
-fun unwind_from{n:nat}(
-    depth: GlyphPathDepth,
-    g: !GlyphPositionGraph(n),
-    c: !GlyphPositionCache(n),
-    mode: GlyphPositionGraphMode,
-    count: int(n)
-): GlyphPositionStatus =
-    if depth <= count then
-        unwind(depth, g, c, mode)
-    else
-        PositionReference()
-
 implement glyph_position_graph_chain{n}(s, meta, c, g, mode, node) = let
     val live = meta.live
     and count = glyph_storage_count(s)
 in
     if live <= count then let
-        val path = descend(live, s, meta, c, g, mode, node, 0)
+        val path = descend(live, live, s, meta, c, g, mode, node)
     in
         if glyph_position_ready(path.status) then
-            unwind_from(path.depth, g, c, mode, count)
+            unwind(path.depth, g, c, mode)
         else
             path.status
     end else

@@ -16,13 +16,10 @@ typedef GlyphPositionOrigin = @{
     y = llint
 }
 
-(* depth counts the path slots a descent claimed; it is never negative. *)
-typedef GlyphPathDepth = [d:nat] int(d)
-
-typedef GlyphPositionPathStep = @{
+(* depth counts the path slots a descent claimed: never negative and never above the node count n. *)
+typedef GlyphPositionPathStep(n:int) = [d:nat | d <= n] @{
     status = GlyphPositionStatus,
-    node = GlyphLinkId,
-    depth = GlyphPathDepth
+    depth = int(d)
 }
 
 datavtype GlyphPositionGraph(int) =

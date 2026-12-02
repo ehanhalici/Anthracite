@@ -3,8 +3,11 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_graph_types.sats"
 
 fun glyph_position_graph_make{n:nat}(count: int(n)): GlyphPositionGraph(n)
-(* Range gate for a plain id against the graph's node count. *)
-fun glyph_position_graph_node{n:nat}(graph: !GlyphPositionGraph(n), id: int): GlyphNodeRef(n)
+(* Range gate for a link id (a node id or -1) against the graph's node count: -1 and ids from n up are not found. *)
+fun glyph_position_graph_node{n:nat}(
+    graph: !GlyphPositionGraph(n),
+    id: GlyphLinkId
+): GlyphNodeRef(n)
 fun glyph_position_graph_dispose{n:nat}(graph: GlyphPositionGraph(n)): void
 fun glyph_position_graph_visit{n:nat}(
     graph: !GlyphPositionGraph(n),

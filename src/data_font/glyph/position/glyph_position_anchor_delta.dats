@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
@@ -28,14 +29,13 @@ in
     | PixelResolved() => (
             case+ c.kind of
             | PixelVariation() => @{status = PositionVariation(), value = 0}
-            | PixelResolved() =>
-                glyph_position_coordinate(units, ppem, design, isub(c.pixels, a.pixels))
+            | PixelResolved() => glyph_position_coordinate(units, ppem, design, c.pixels - a.pixels)
         )
 end
 
 implement glyph_position_anchor_delta(b, s, a, c) = let
-    val x = field(b, s.units, s.xPpem, isub(c.x, a.x), a.dx, c.dx)
-    val y = field(b, s.units, s.yPpem, isub(c.y, a.y), a.dy, c.dy)
+    val x = field(b, s.units, s.xPpem, c.x - a.x, a.dx, c.dx)
+    val y = field(b, s.units, s.yPpem, c.y - a.y, a.dy, c.dy)
 in
     @{
         status =

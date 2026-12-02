@@ -24,6 +24,13 @@ typedef GlyphPositionChange = @{
     value = GlyphPosition
 }
 
+(* The result of a walk over the node list: its status and, when the status is ready, the number of nodes the
+   pass matched. A walk that fails reports 0 matches. *)
+typedef GlyphPositionWalk = @{
+    status = GlyphPositionStatus,
+    matches = Nat
+}
+
 datatype GlyphPositionDirection =
       PositionLTR
     | PositionRTL

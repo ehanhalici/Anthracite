@@ -66,6 +66,5 @@ fun glyph_position_cursive_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     set: int,
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    c: !GlyphPositionCache(n),
-    matches: &int >> _
-): GlyphPositionStatus
+    c: !GlyphPositionCache(n)
+): GlyphPositionWalk
