@@ -11,6 +11,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
+#include "foundation/arith_strict.hats"
 
 implement ot_context_missing(domain) =
     @{
@@ -22,15 +23,19 @@ implement ot_context_missing(domain) =
         rule = 0
     }
 
-(* Hot path (per match): the action count is a uint16 in the pattern's type. *)
-implement ot_context_result(domain, p, rule) = let
+(* Hot path (per match): the pattern's counts are uint16 and its action position is bounded by its type;
+   the span's offset is a size, so the action span's offset adds without a check. *)
+implement ot_context_result{kind}{m}(domain, p, rule) = let
     val count = p.actionCount
+    and offset = p.span.offset
+    and at = p.actionsAt
+    and inputCount = p.inputCount
 in
     @{
         domain = domain,
         matched = true,
-        inputCount = p.inputCount,
-        actions = @{offset = iadd(p.span.offset, p.actionsAt), length = imul(p.actionCount, 4)},
+        inputCount = inputCount,
+        actions = @{offset = offset + at, length = 4 * count},
         actionCount = count,
         rule = rule
     }
@@ -42,14 +47,14 @@ in
     ContextActionOutside()
 end
 
-fun found{kind:int}{bn,o,l:nat | o + l <= bn}(
+fun found{kind:int}{bn,o,l,a:nat | o + l <= bn; a <= 262140}(
     b: !BufN(bn),
     sp: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
-    at: int
+    at: int(a)
 ): OtContextActionRead(kind) = let
     val pw = ot_u16_row(b, sp, at)
-    and lw = ot_u16_row(b, sp, iadd(at, 2))
+    and lw = ot_u16_row(b, sp, at + 2)
 in
     if pw.ok andalso lw.ok then
         ContextActionFound(@{domain = domain, position = pw.value, lookup = lw.value})
@@ -64,7 +69,7 @@ implement ot_context_action_n{kind}{bn,n,i}(b, result, index) = let
     val sp = ot_span_lift(result.actions)
 in
     if ot_span_in(bufn_len(b), sp) then
-        found(b, sp, result.domain, imul(index, 4))
+        found(b, sp, result.domain, 4 * index)
     else
         outside()
 end

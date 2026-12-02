@@ -13,6 +13,7 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
+#include "foundation/arith_strict.hats"
 
 fun consume{kind:int}{n:nat}(
     info: &OtContextInfoOf(n),
@@ -45,7 +46,7 @@ in
     consume(info, domain, fields, result)
 end
 
-fun validated{kind:int}{n,o,l:nat | o + l <= n}(
+fun validated{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),

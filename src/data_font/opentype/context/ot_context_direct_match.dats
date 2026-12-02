@@ -12,25 +12,32 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
+#include "foundation/arith_strict.hats"
 
-fun member{nb,m,n,s:nat | s < n; m <= nb}(
+fun member{nb,m,n,s:nat}{g:int | s < n; m <= nb}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
-    glyph: int
+    glyph: int(g)
 ): bool = let
-    val result = ot_coverage_index_bound{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
+    val result = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
 in
     result.found
 end
 
-(* Reads input[s+i], i < n, inside the c bytes: 4*(s+i+n) <= c. *)
+(* Reads input[s+i] for the left slots still to check, inside the c bytes: 4*(s+i+left) <= c. *)
 fun forward
-    {nb,m,fuel,i,s,c,sl:nat}
-    {n:nat | 4 * (s + i + fuel) <= c; sl + i + fuel <= n; m <= nb}
-    .<fuel>.
+    {nb,m,left,i,s,c,sl:nat}
+    {n:nat |
+        4 * (s + i + left) <= c;
+        c <= SZ_MAX;
+        sl + i + left <= n;
+        sl + i + left <= 196605;
+        m <= nb
+    }
+    .<left>.
 (
-    fuel: int(fuel),
+    left: int(left),
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
@@ -38,36 +45,47 @@ fun forward
     slot: int(sl),
     i: int(i)
 ): bool =
-    if fuel = 0 then
+    if left = 0 then
         true
     else if not(member(b, cache, slot + i, bufn_get32(input, start + i))) then
         false
     else
-        forward(fuel - 1, b, cache, input, start, slot, i + 1)
+        forward(left - 1, b, cache, input, start, slot, i + 1)
 
-(* Reads input[s-1-i], i < n, with i+n <= s and 4*s <= c. *)
+(* Reads input[s-1-i] for the left slots still to check, with i+left <= s and 4*s <= c. *)
 fun backtrack
-    {nb,m,fuel,i,s,c:nat}
-    {n:nat | i + fuel <= s; 4 * s <= c; i + fuel <= n; m <= nb}
-    .<fuel>.
+    {nb,m,left,i,s,c:nat}
+    {n:nat | i + left <= s; 4 * s <= c; c <= SZ_MAX; i + left <= n; i + left <= 65535; m <= nb}
+    .<left>.
 (
-    fuel: int(fuel),
+    left: int(left),
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
     start: int(s),
     i: int(i)
 ): bool =
-    if fuel = 0 then
+    if left = 0 then
         true
     else if not(member(b, cache, i, bufn_get32(input, start - 1 - i))) then
         false
     else
-        backtrack(fuel - 1, b, cache, input, start, i + 1)
+        backtrack(left - 1, b, cache, input, start, i + 1)
 
 (* The program's coverage rows must cover the pattern's back+input+look slots: one check per match
    against the cache count, a visible no-match otherwise. *)
-fun matched{nb,m,c,s,back,inp,look:nat}{n:nat | 4 * (s + inp + look) <= c; back <= s; m <= nb}(
+fun matched
+    {nb,m,c,s,back,inp,look:nat}
+    {n:nat |
+        4 * (s + inp + look) <= c;
+        c <= SZ_MAX;
+        back <= s;
+        back <= 65535;
+        inp <= 65535;
+        look <= 65535;
+        m <= nb
+    }
+(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
@@ -83,41 +101,29 @@ fun matched{nb,m,c,s,back,inp,look:nat}{n:nat | 4 * (s + inp + look) <= c; back 
     else
         false
 
-fun fits{nb,m,c,k,s:nat | s < k; 4 * k <= c; m <= nb}{n:nat}(
+fun fits{nb,m,c,k,s,mp:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
     b: !BufN(nb),
-    p: OtContextPattern,
+    p: OtContextPatternOf(mp),
     cache: !OtCoverageCache(m, n, n),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     inputLimit: int
 ): bool = let
-    val back = airlock_int(p.backCount)
-    and inp = airlock_int(p.inputCount)
-    and look = airlock_int(p.lookCount)
+    val back = p.backCount
+    and inp = p.inputCount
+    and look = p.lookCount
 in
-    if ile(p.inputCount, inputLimit) then (
-        if back >= 0 then (
-            if look >= 0 then (
-                if inp >= 0 then (
-                    if back <= start then (
-                        if inp <= count - start then (
-                            if look <= count - start - inp then
-                                matched(b, cache, input, start, back, inp, look)
-                            else
-                                false
-                        ) else
-                            false
-                    ) else
-                        false
-                ) else
-                    false
-            ) else
-                false
-        ) else
-            false
-    ) else
+    if inp > inputLimit then
         false
+    else if back > start then
+        false
+    else if inp > count - start then
+        false
+    else if look > count - start - inp then
+        false
+    else
+        matched(b, cache, input, start, back, inp, look)
 end
 
 implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s}(
@@ -132,8 +138,8 @@ implement ot_context_direct_match{kind}{nb,m}{n}{c,k,s}(
 ) = let
     val p = info.pattern
 in
-    if fits(b, p, cache, input, count, start, inputLimit) then
-        ot_context_result(domain, p, 0)
+    if fits{nb,m,c,k,s,m}{n}(b, p, cache, input, count, start, inputLimit) then
+        ot_context_result{kind}{m}(domain, p, 0)
     else
         ot_context_missing(domain)
 end

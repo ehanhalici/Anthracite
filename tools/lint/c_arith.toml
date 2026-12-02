@@ -27,7 +27,6 @@
 "src/data_font/glyph/substitution" = 68
 "src/data_font/native/shape" = 10
 "src/data_font/native/text" = 61
-"src/data_font/opentype/context" = 61
 "src/data_font/opentype/layout" = 168
 "src/data_font/opentype/position" = 49
 "src/data_font/opentype/position_lookup" = 16

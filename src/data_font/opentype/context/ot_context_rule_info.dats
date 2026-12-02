@@ -8,70 +8,68 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
+staload "data_font/opentype/context/ot_context_header.sats"
+#include "foundation/arith_strict.hats"
 
-(* A pattern whose counts lie outside its span (never a validated one) is logged and read as
-   having no input, which no match can satisfy. *)
-fun unreadable(s: OtSpan): OtContextPattern = let
+(* A rule whose words lie outside its span (never a validated one) is logged and read as the empty
+   pattern, which no match can satisfy. *)
+fun unreadable{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    s: OtSpanAt(o, l)
+): OtContextPatternOf(n) = let
     val () = println!("event=context_rule status=rejected reason=pattern_outside_span")
 in
-    @{
-        span = s,
-        backAt = 0,
-        backCount = 0,
-        inputAt = 0,
-        inputCount = 0,
-        lookAt = 0,
-        lookCount = 0,
-        actionsAt = 0,
-        actionCount = 0
+    ot_context_empty_pattern{n,o,l}(s)
+end
+
+fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtContextPatternOf(n) =
+    if s.length < 4 then
+        unreadable{n,o,l}(s)
+    else let
+        val count = ot_u16_at(b, s, 0)
+        and actions = ot_u16_at(b, s, 2)
+    in
+        if count = 0 then
+            ot_context_empty_pattern{n,o,l}(s)
+        else if 2 + 2 * count > s.length then
+            unreadable{n,o,l}(s)
+        else
+            @{
+                span = s,
+                backAt = 0,
+                backCount = 0,
+                inputAt = 4,
+                inputCount = count,
+                lookAt = 0,
+                lookCount = 0,
+                actionsAt = 2 + 2 * count,
+                actionCount = actions
+            }
+    end
+
+(* The count words of the three runs and of the actions are read in order; each is compared with the
+   span once, and the pattern's facts are those comparisons. *)
+fun look
+    {n,o,l,bc,ic:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        bc <= 65535;
+        ic <= 65535;
+        4 + 2 * bc + 2 * ic <= l
     }
-end
-
-fun plain{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtContextPattern = let
-    val cw = ot_u16_row(b, s, 0)
-    and aw = ot_u16_row(b, s, 2)
-    val count = cw.value
-    val actions = iadd(4, imul(isub(count, 1), 2))
+(b: !BufN(n), s: OtSpanAt(o, l), back: int(bc), inputCount: int(ic)): OtContextPatternOf(n) = let
+    val inputAt = 4 + 2 * back
+    val lookAt = inputAt + 2 * inputCount
+    val lookCount = ot_u16_at(b, s, lookAt - 2)
+    val actionsAt = lookAt + 2 * lookCount + 2
 in
-    if not(cw.ok) then
-        unreadable(s)
-    else if not(aw.ok) then
-        unreadable(s)
-    else
-        @{
-            span = s,
-            backAt = 0,
-            backCount = 0,
-            inputAt = 4,
-            inputCount = count,
-            lookAt = 0,
-            lookCount = 0,
-            actionsAt = actions,
-            actionCount = aw.value
-        }
-end
-
-fun chained{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtContextPattern = let
-    val bw = ot_u16_row(b, s, 0)
-    val back = bw.value
-    val inputAt = iadd(4, imul(back, 2))
-    val iw = ot_u16_row(b, s, isub(inputAt, 2))
-    val inputCount = iw.value
-    val lookAt = iadd(iadd(inputAt, imul(isub(inputCount, 1), 2)), 2)
-    val lw = ot_u16_row(b, s, isub(lookAt, 2))
-    val lookCount = lw.value
-    val actionsAt = iadd(iadd(lookAt, imul(lookCount, 2)), 2)
-    val aw = ot_u16_row(b, s, isub(actionsAt, 2))
-in
-    if not(bw.ok) then
-        unreadable(s)
-    else if not(iw.ok) then
-        unreadable(s)
-    else if not(lw.ok) then
-        unreadable(s)
-    else if not(aw.ok) then
-        unreadable(s)
-    else
+    if actionsAt > s.length then
+        unreadable{n,o,l}(s)
+    else let
+        val actionCount = ot_u16_at(b, s, actionsAt - 2)
+    in
         @{
             span = s,
             backAt = 2,
@@ -81,9 +79,40 @@ in
             lookAt = lookAt,
             lookCount = lookCount,
             actionsAt = actionsAt,
-            actionCount = aw.value
+            actionCount = actionCount
         }
+    end
 end
+
+fun input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 4 + 2 * bc <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    back: int(bc)
+): OtContextPatternOf(n) = let
+    val inputCount = ot_u16_at(b, s, 2 + 2 * back)
+in
+    if inputCount = 0 then
+        ot_context_empty_pattern{n,o,l}(s)
+    else if 4 + 2 * back + 2 * inputCount > s.length then
+        unreadable{n,o,l}(s)
+    else
+        look(b, s, back, inputCount)
+end
+
+fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtContextPatternOf(n) =
+    if s.length < 2 then
+        unreadable{n,o,l}(s)
+    else let
+        val back = ot_u16_at(b, s, 0)
+    in
+        if 4 + 2 * back > s.length then
+            unreadable{n,o,l}(s)
+        else
+            input(b, s, back)
+    end
 
 implement ot_context_rule_info{n,o,l}(b, s, mode) =
     case+ mode of

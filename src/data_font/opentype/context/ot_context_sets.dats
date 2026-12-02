@@ -11,21 +11,34 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
-#include "foundation/nat_ix.hats"
+#include "foundation/arith_strict.hats"
 
-fun rules{n,o,l,m,im:nat | o + l <= n; im <= n}{kind:int} .<m>. (
+(* The i-th of the m rules left of a set of c offset words (i + m = c), each a proven read. *)
+fun rules
+    {n,o,l,m,i,c,im:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        im <= n;
+        c <= 65535;
+        2 + 2 * c <= l;
+        i + m == c
+    }
+    {kind:int}
+    .<m>.
+(
     m: int(m),
     b: !BufN(n),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     set: OtSpanAt(o, l),
+    count: int(c),
     remaining: &int >> _,
-    i: int
+    i: int(i)
 ): Option_vt(OtError) =
     if m = 0 then
         None_vt()
     else let
-        val child = ot_context_rule(b, set, i)
+        val child = ot_context_rule(b, set, count, i)
     in
         case+ child.kind of
         | ChildMissing() => Some_vt(ot_error(OtBounds(), set))
@@ -34,7 +47,7 @@ fun rules{n,o,l,m,im:nat | o + l <= n; im <= n}{kind:int} .<m>. (
             case+ ot_context_rule_parse(b, child.span, info.mode) of
             | ~PatternRejected(e) => Some_vt(e)
             | ~PatternAccepted(p) =>
-                case+ ot_context_rule_validate(
+                case+ ot_context_rule_validate{kind}{n,n}(
                     b,
                     p,
                     info.encoding,
@@ -44,10 +57,10 @@ fun rules{n,o,l,m,im:nat | o + l <= n; im <= n}{kind:int} .<m>. (
                     remaining
                 ) of
                 | ~Some_vt(e) => Some_vt(e)
-                | ~None_vt() => rules(m - 1, b, info, domain, set, remaining, iadd(i, 1))
+                | ~None_vt() => rules(m - 1, b, info, domain, set, count, remaining, i + 1)
     end
 
-fun set{kind:int}{n,o,l,im:nat | o + l <= n; im <= n}(
+fun set{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     b: !BufN(n),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
@@ -57,24 +70,24 @@ fun set{kind:int}{n,o,l,im:nat | o + l <= n; im <= n}(
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
-        if not(ot_rows_fit(s, 2, count, 2)) then
+        if 2 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))
-        else if not(ot_layout_charge(remaining, iadd(count, 1))) then
+        else if not(ot_layout_charge(remaining, count + 1)) then
             Some_vt(ot_error(OtCapacity(), s))
         else
-            rules(count, b, info, domain, s, remaining, 0)
+            rules(count, b, info, domain, s, count, remaining, 0)
     end
 
-fun sets{m,n,o,l,im:nat | o + l <= n; im <= n}{kind:int} .<m>. (
+fun sets{m,i,n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n; i + m <= 65535}{kind:int} .<m>. (
     m: int(m),
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     remaining: &int >> _,
-    i: int
+    i: int(i)
 ): Option_vt(OtError) =
     if m = 0 then
         None_vt()
@@ -82,34 +95,31 @@ fun sets{m,n,o,l,im:nat | o + l <= n; im <= n}{kind:int} .<m>. (
         val child = ot_context_set(b, sp, info, i)
     in
         case+ child.kind of
-        | ChildMissing() => sets(m - 1, b, sp, info, domain, remaining, iadd(i, 1))
+        | ChildMissing() => sets(m - 1, b, sp, info, domain, remaining, i + 1)
         | ChildInvalid() => Some_vt(ot_error(OtBounds(), info.span))
         | ChildPresent() =>
             case+ set(b, info, domain, child.span, remaining) of
             | ~Some_vt(e) => Some_vt(e)
-            | ~None_vt() => sets(m - 1, b, sp, info, domain, remaining, iadd(i, 1))
+            | ~None_vt() => sets(m - 1, b, sp, info, domain, remaining, i + 1)
     end
 
-fun all_sets{kind:int}{n,o,l,im:nat | o + l <= n; im <= n}(
+fun all_sets{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     remaining: &int >> _
-): Option_vt(OtError) =
-    case+ nat_ix(info.setCount) of
-    | ~Some_vt(m) => sets(m, b, sp, info, domain, remaining, 0)
-    | ~None_vt() => let
-            val () = println!("event=context_sets status=rejected reason=negative_set_count")
-        in
-            Some_vt(ot_error(OtBounds(), info.span))
-        end
+): Option_vt(OtError) = let
+    val count = info.setCount
+in
+    sets(count, b, sp, info, domain, remaining, 0)
+end
 
 implement ot_context_validate{kind}{n,o,l,m}(b, sp, info, domain) = let
     var remaining: int = OT_WORK_BUDGET
 in
     case+ info.encoding of
-    | ContextCoverages() => ot_context_rule_validate(
+    | ContextCoverages() => ot_context_rule_validate{kind}{n,m}(
             b,
             info.pattern,
             ContextCoverages(),

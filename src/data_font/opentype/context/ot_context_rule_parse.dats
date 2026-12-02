@@ -8,78 +8,81 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
+#include "foundation/arith_strict.hats"
 
-fun actions{n,o,l:nat | o + l <= n}(
+fun actions{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     mode: OtContextMode
-): OtContextPatternRead = let
+): OtContextPatternRead(n) = let
     val p = ot_context_rule_info(b, s, mode)
 in
-    if not(ot_rows_fit(s, p.actionsAt, p.actionCount, 4)) then
+    if p.actionsAt + 4 * p.actionCount > s.length then
         PatternRejected(ot_error(OtBounds(), s))
     else
         PatternAccepted(p)
 end
 
-fun plain{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtContextPatternRead =
+fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtContextPatternRead(n) =
     if s.length < 4 then
         PatternRejected(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
-        if ieq(count, 0) then
+        if count = 0 then
             PatternRejected(ot_error(OtFormat(), s))
-        else if not(ot_rows_fit(s, 4, isub(count, 1), 2)) then
+        else if 2 + 2 * count > s.length then
             PatternRejected(ot_error(OtBounds(), s))
         else
             actions(b, s, ContextPlain())
     end
 
-fun lookahead{n,o,l:nat | o + l <= n}(
+(* The look count word is at lookAt - 2 and its run starts two bytes further than the walk reads it
+   (the validation stays as strict as the format 2 header it replaced). *)
+fun lookahead{n,o,l,la:nat | o + l <= n; o + l <= SZ_MAX; 2 <= la; la <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int
-): OtContextPatternRead = let
-    val cw = ot_u16_row(b, s, isub(at, 2))
-    val count = cw.value
+    at: int(la)
+): OtContextPatternRead(n) = let
+    val count = ot_u16_at(b, s, at - 2)
 in
-    if not(cw.ok) then
-        PatternRejected(ot_error(OtBounds(), s))
-    else if not(ot_rows_fit(s, iadd(at, 2), count, 2)) then
+    if at + 2 + 2 * count > s.length then
         PatternRejected(ot_error(OtBounds(), s))
     else
         actions(b, s, ContextChained())
 end
 
-fun input{n,o,l:nat | o + l <= n}(
+fun input{n,o,l,at:nat | o + l <= n; o + l <= SZ_MAX; 2 <= at; at <= l; at <= 140000}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    at: int
-): OtContextPatternRead = let
-    val cw = ot_u16_row(b, s, isub(at, 2))
-    val count = cw.value
+    at: int(at)
+): OtContextPatternRead(n) = let
+    val count = ot_u16_at(b, s, at - 2)
 in
-    if not(cw.ok) then
-        PatternRejected(ot_error(OtBounds(), s))
-    else if ieq(count, 0) then
+    if count = 0 then
         PatternRejected(ot_error(OtFormat(), s))
-    else if not(ot_rows_fit(s, iadd(at, 2), isub(count, 1), 2)) then
+    else if at + 2 * count > s.length then
         PatternRejected(ot_error(OtBounds(), s))
     else
-        lookahead(b, s, iadd(iadd(at, imul(isub(count, 1), 2)), 2))
+        lookahead(b, s, at + 2 * count)
 end
 
-fun chained{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtContextPatternRead =
+fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l)
+): OtContextPatternRead(n) =
     if s.length < 2 then
         PatternRejected(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
-        if not(ot_rows_fit(s, 4, count, 2)) then
+        if 4 + 2 * count > s.length then
             PatternRejected(ot_error(OtBounds(), s))
         else
-            input(b, s, iadd(4, imul(count, 2)))
+            input(b, s, 4 + 2 * count)
     end
 
 implement ot_context_rule_parse{n,o,l}(b, s, mode) =

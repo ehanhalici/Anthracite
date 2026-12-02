@@ -12,56 +12,64 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
+#include "foundation/arith_strict.hats"
 
-(* Word slot s .. s+n-1 of a table of c bytes: 4*(s+n) <= c is the proof. *)
-fun fields{c,n,s:nat | 4 * (s + n) <= c} .<n>. (
+(* Word slot s .. s+n-1 of a table of c bytes: 4*(s+n) <= c is the proof; the offsets stored are at,
+   at+2, ..., and the last one plus two is still an int (the pattern keeps them inside its span). *)
+fun fields{c,n,s,a:nat | 4 * (s + n) <= c; c <= SZ_MAX; a + 2 * n <= SZ_MAX + 2} .<n>. (
     n: int(n),
     output: !BufN(c),
     slot: int(s),
-    at: int
+    at: int(a)
 ): void =
     if n = 0 then
         ()
     else let
         val () = bufn_set32(output, slot, at)
     in
-        fields(n - 1, output, slot + 1, iadd(at, 2))
+        fields(n - 1, output, slot + 1, at + 2)
     end
 
-fun direct_table{b,i,l:nat | 0 < b + i + l}(
-    p: OtContextPattern,
+(* The three runs of a pattern, each as its position and its count (the facts of the pattern's type). *)
+fun direct_table
+    {ba,b,ia,i,la,l:nat |
+        0 < b + i + l;
+        b <= 65535;
+        i <= 65535;
+        l <= 65535;
+        ba + 2 * b <= SZ_MAX + 2;
+        ia + 2 * i <= SZ_MAX + 2;
+        la + 2 * l <= SZ_MAX + 2
+    }
+(
+    backAt: int(ba),
     back: int(b),
+    inputAt: int(ia),
     input: int(i),
+    lookAt: int(la),
     look: int(l)
 ): Buf = let
     val output = bufn_make(4 * (back + input + look))
-    val () = fields(back, output, 0, p.backAt)
-    val () = fields(input, output, back, p.inputAt)
-    val () = fields(look, output, back + input, p.lookAt)
+    val () = fields(back, output, 0, backAt)
+    val () = fields(input, output, back, inputAt)
+    val () = fields(look, output, back + input, lookAt)
     val () = bufn_set_len(output, 4 * (back + input + look))
 in
     buf_index_close(output)
 end
 
-fun direct_look{b,i:nat}(p: OtContextPattern, back: int(b), input: int(i)): Buf = let
-    val look = p.lookCount
+fun direct{m:nat}(p: OtContextPatternOf(m)): Buf = let
+    val backAt = p.backAt
+    and back = p.backCount
+    and inputAt = p.inputAt
+    and input = p.inputCount
+    and lookAt = p.lookAt
+    and look = p.lookCount
 in
     if back + input + look = 0 then
         buf_make(0)
     else
-        direct_table(p, back, input, look)
-end
-
-fun direct_input{b:nat}(p: OtContextPattern, back: int(b)): Buf = let
-    val input = p.inputCount
-in
-    direct_look(p, back, input)
-end
-
-fun direct(p: OtContextPattern): Buf = let
-    val back = p.backCount
-in
-    direct_input(p, back)
+        direct_table(backAt, back, inputAt, input, lookAt, look)
 end
 
 fun first(): Buf = let
@@ -72,8 +80,8 @@ in
     buf_index_close(output)
 end
 
-implement ot_context_fields(info) =
+implement ot_context_fields{m}(info) =
     case+ info.encoding of
     | ContextGlyphs() => first()
     | ContextClasses() => first()
-    | ContextCoverages() => direct(info.pattern)
+    | ContextCoverages() => direct{m}(info.pattern)

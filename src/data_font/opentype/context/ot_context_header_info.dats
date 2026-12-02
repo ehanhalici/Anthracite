@@ -9,10 +9,11 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
+#include "foundation/arith_strict.hats"
 
 fun empty_class{m:nat}(image: int(m)): OtClassDefBoundOf(m) = ot_classdef_vacant(image)
 
-implement ot_context_empty_pattern(s) =
+implement ot_context_empty_pattern{m,o,l}(s) =
     @{
         span = s,
         backAt = 0,

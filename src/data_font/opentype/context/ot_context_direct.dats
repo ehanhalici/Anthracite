@@ -8,16 +8,18 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
+#include "foundation/arith_strict.hats"
 
-fun accepted{n,o,l:nat | o + l <= n}(
+(* The pattern's action records are the last words the table needs: its floor is where they end. *)
+fun accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    p: OtContextPattern,
+    p: OtContextPatternOf(n),
     glyphs: int,
     lookups: int,
     mode: OtContextMode
 ): OtContextHeaderRead(n) = let
-    val floor = iadd(p.actionsAt, imul(p.actionCount, 4))
+    val floor = p.actionsAt + 4 * p.actionCount
     val info = ot_context_info(
         bufn_capacity(b),
         s,
@@ -34,7 +36,7 @@ in
     ContextHeaderAccepted(info)
 end
 
-fun plain{n,o,l:nat | o + l <= n}(
+fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -43,13 +45,15 @@ fun plain{n,o,l:nat | o + l <= n}(
     if s.length < 6 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else let
-        val input = ot_u16n(b, s, 2)
-        and count = ot_u16n(b, s, 4)
-        val at = iadd(6, imul(input, 2))
+        val input = ot_u16_at(b, s, 2)
+        and count = ot_u16_at(b, s, 4)
+        val at = 6 + 2 * input
     in
-        if ieq(input, 0) then
+        if input = 0 then
             ContextHeaderRejected(ot_error(OtFormat(), s))
-        else if not(ot_rows_fit(s, 6, input, 2)) orelse not(ot_rows_fit(s, at, count, 4)) then
+        else if at > s.length then
+            ContextHeaderRejected(ot_error(OtBounds(), s))
+        else if at + 4 * count > s.length then
             ContextHeaderRejected(ot_error(OtBounds(), s))
         else
             accepted(
@@ -72,81 +76,108 @@ fun plain{n,o,l:nat | o + l <= n}(
             )
     end
 
-fun actions{n,o,l:nat | o + l <= n}(
+(* The action count word follows the look run: actionsAt = lookAt + 2 * lookCount + 2. *)
+fun actions
+    {n,o,l,bc,ia,ic,la,lc:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        4 + 2 * bc <= l;
+        bc <= 65535;
+        ic <= 65535;
+        lc <= 65535;
+        ia + 2 * ic <= l + 2;
+        la <= 300000;
+        la + 2 * lc <= l
+    }
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    p: OtContextPattern,
-    glyphs: int,
-    lookups: int
-): OtContextHeaderRead(n) =
-    if not(ot_rows_fit(s, p.actionsAt, p.actionCount, 4)) then
-        ContextHeaderRejected(ot_error(OtBounds(), s))
-    else
-        accepted(b, s, p, glyphs, lookups, ContextChained())
-
-fun look{n,o,l:nat | o + l <= n}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    back: natLte(65535),
-    inputAt: int,
-    inputCount: natLte(65535),
+    back: int(bc),
+    inputAt: int(ia),
+    inputCount: int(ic),
+    lookAt: int(la),
+    lookCount: int(lc),
     glyphs: int,
     lookups: int
 ): OtContextHeaderRead(n) = let
-    val lookAt = iadd(iadd(inputAt, imul(inputCount, 2)), 2)
-    val lw = ot_u16_row(b, s, isub(lookAt, 2))
-    val lookCount = lw.value
-    val actionsAt = iadd(iadd(lookAt, imul(lookCount, 2)), 2)
-    val aw = ot_u16_row(b, s, isub(actionsAt, 2))
+    val actionsAt = lookAt + 2 * lookCount + 2
 in
-    if not(lw.ok) then
+    if actionsAt > s.length then
         ContextHeaderRejected(ot_error(OtBounds(), s))
-    else if not(ot_rows_fit(s, iadd(lookAt, 2), lookCount, 2)) then
-        ContextHeaderRejected(ot_error(OtBounds(), s))
-    else if not(aw.ok) then
-        ContextHeaderRejected(ot_error(OtBounds(), s))
-    else
-        actions(
-            b,
-            s,
-            @{
-                span = s,
-                backAt = 4,
-                backCount = back,
-                inputAt = inputAt,
-                inputCount = inputCount,
-                lookAt = lookAt,
-                lookCount = lookCount,
-                actionsAt = actionsAt,
-                actionCount = aw.value
-            },
-            glyphs,
-            lookups
-        )
+    else let
+        val count = ot_u16_at(b, s, actionsAt - 2)
+    in
+        if actionsAt + 4 * count > s.length then
+            ContextHeaderRejected(ot_error(OtBounds(), s))
+        else
+            accepted(
+                b,
+                s,
+                @{
+                    span = s,
+                    backAt = 4,
+                    backCount = back,
+                    inputAt = inputAt,
+                    inputCount = inputCount,
+                    lookAt = lookAt,
+                    lookCount = lookCount,
+                    actionsAt = actionsAt,
+                    actionCount = count
+                },
+                glyphs,
+                lookups,
+                ContextChained()
+            )
+    end
 end
 
-fun input{n,o,l:nat | o + l <= n}(
+fun look
+    {n,o,l,bc,ia,ic:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        4 + 2 * bc <= l;
+        bc <= 65535;
+        ic <= 65535;
+        ia <= 140000;
+        ia + 2 + 2 * ic <= l
+    }
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    back: natLte(65535),
+    back: int(bc),
+    inputAt: int(ia),
+    inputCount: int(ic),
     glyphs: int,
     lookups: int
 ): OtContextHeaderRead(n) = let
-    val at = iadd(6, imul(back, 2))
-    val cw = ot_u16_row(b, s, isub(at, 2))
-    val count = cw.value
+    val lookAt = inputAt + 2 * inputCount + 2
+    val lookCount = ot_u16_at(b, s, lookAt - 2)
 in
-    if not(cw.ok) then
+    if lookAt + 2 * lookCount > s.length then
         ContextHeaderRejected(ot_error(OtBounds(), s))
-    else if ieq(count, 0) then
+    else
+        actions(b, s, back, inputAt, inputCount, lookAt, lookCount, glyphs, lookups)
+end
+
+fun input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 6 + 2 * bc <= l}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    back: int(bc),
+    glyphs: int,
+    lookups: int
+): OtContextHeaderRead(n) = let
+    val at = 6 + 2 * back
+    val count = ot_u16_at(b, s, at - 2)
+in
+    if count = 0 then
         ContextHeaderRejected(ot_error(OtFormat(), s))
-    else if not(ot_rows_fit(s, iadd(at, 2), count, 2)) then
+    else if at + 2 + 2 * count > s.length then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else
         look(b, s, back, at, count, glyphs, lookups)
 end
 
-fun chained{n,o,l:nat | o + l <= n}(
+fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -155,9 +186,9 @@ fun chained{n,o,l:nat | o + l <= n}(
     if s.length < 4 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 2)
+        val count = ot_u16_at(b, s, 2)
     in
-        if not(ot_rows_fit(s, 6, count, 2)) then
+        if 6 + 2 * count > s.length then
             ContextHeaderRejected(ot_error(OtBounds(), s))
         else
             input(b, s, count, glyphs, lookups)

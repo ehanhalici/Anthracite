@@ -9,8 +9,9 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
+#include "foundation/arith_strict.hats"
 
-fun read_class{n,o,l:nat | o + l <= n}(
+fun read_class{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),
@@ -83,7 +84,7 @@ fun with_look{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtCon
 fun bound_class{n:nat}(b: !BufN(n), c: OtClassInfo): Option_vt(OtClassDefBoundOf(n)) =
     ot_classdef_bind(bufn_capacity(b), c)
 
-fun look{n,o,l:nat | o + l <= n}(
+fun look{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n)
@@ -100,7 +101,7 @@ fun look{n,o,l:nat | o + l <= n}(
                 end
         )
 
-fun back{n,o,l:nat | o + l <= n}(
+fun back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n)

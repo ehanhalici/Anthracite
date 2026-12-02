@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -12,7 +13,7 @@ fun ot_context_parse{kind:int}{nb:nat}(
     mode: OtContextMode
 ): OtContextRead(kind)
 (* The same over the indexed image: the parse binds nothing further, every table is a typed child. *)
-fun ot_context_parse_n{kind:int}{n,o,l:nat | o + l <= n}(
+fun ot_context_parse_n{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     glyphs: int,

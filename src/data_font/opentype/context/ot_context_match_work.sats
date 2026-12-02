@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -9,24 +10,29 @@ datatype OtContextAtom =
     | LiteralClass
 
 fun ot_context_missing{kind:int}(domain: OtLayoutDomain(kind)): OtContextMatch(kind)
-fun ot_context_result{kind:int}(
+fun ot_context_result{kind:int}{m:nat}(
     domain: OtLayoutDomain(kind),
-    pattern: OtContextPattern,
+    pattern: OtContextPatternOf(m),
     rule: int
 ): OtContextMatch(kind)
-(* The pattern is parsed once against the proven window (s < k, 4*k <= c): a pattern that does not
-   fit it, or is not inside inputLimit, is a visible no-match (false). *)
-fun ot_context_atoms_match{nb,c,k,s,m:nat | s < k; 4 * k <= c; m <= nb}(
+(* The pattern's runs lie inside its span (its type); against the proven window (s < k, 4*k <= c) a
+   pattern that does not fit it, or is not inside inputLimit, is a no-match (false). *)
+fun ot_context_atoms_match{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
-    p: OtContextPattern,
+    p: OtContextPatternOf(nb),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     inputLimit: int,
     atom: OtContextAtom
 ): bool
-fun ot_context_direct_match{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c}(
+fun ot_context_direct_match
+    {kind:int}
+    {nb,m:nat | m <= nb}
+    {n:pos}
+    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
+(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     domain: OtLayoutDomain(kind),
@@ -38,8 +44,9 @@ fun ot_context_direct_match{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s <
 ): OtContextMatch(kind)
 fun ot_context_sets_match
     {kind:int}
-    {nb,o,l,m:nat | o + l <= nb; m <= nb}
-    {c,k,s:nat | s < k; 4 * k <= c}
+    {nb,o,l,m:nat | o + l <= nb; o + l <= SZ_MAX; m <= nb}
+    {i:int}
+    {c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}
 (
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
@@ -49,6 +56,6 @@ fun ot_context_sets_match
     count: int(k),
     start: int(s),
     inputLimit: int,
-    index: int,
+    index: int(i),
     atom: OtContextAtom
 ): OtContextMatch(kind)
