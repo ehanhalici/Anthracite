@@ -1,4 +1,6 @@
 #include "data_font/opentype/position_lookup/ot_position_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int): OtPositionGraphEntryRead =
     case+ ot_position_lookup_parse(b, h.span, glyphs) of
@@ -42,7 +44,7 @@ fun classify{nb:nat}(
 ): OtPositionGraphEntryRead =
     case+ h.action of
     | PosExtension() =>
-        if ieq(h.count, 0) then
+        if h.count = 0 then
             direct(b, h, glyphs)
         else (
             case+ ot_position_graph_child(b, h, 0) of

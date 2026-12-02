@@ -1,5 +1,6 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
-#include "foundation/nat_ix.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun entry{nb:nat}(
     b: !BufN(nb),
@@ -26,14 +27,15 @@ in
     SubstitutionGraphRejected(error)
 end
 
-fun read{nb:nat}{n,k:nat} .<n>. (
+(* The entries still to read (n) and those read (k) add up to the lookup count (total). *)
+fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     left: int(n),
     b: !BufN(nb),
     info: OtLayoutInfo,
     font: int,
     glyphs: int,
     xs: list_vt(OtSubstitutionGraphEntry, k),
-    count: int(k),
+    total: int(total),
     limits: OtContextLimits,
     remaining: llint
 ): OtSubstitutionGraphRead =
@@ -42,7 +44,7 @@ fun read{nb:nat}{n,k:nat} .<n>. (
             font,
             glyphs,
             limits,
-            ot_substitution_graph_entries_make(xs, count)
+            ot_substitution_graph_entries_make(xs, total)
         ))
     else
         case+ entry(b, info, glyphs, left - 1) of
@@ -66,36 +68,49 @@ fun read{nb:nat}{n,k:nat} .<n>. (
                         font,
                         glyphs,
                         list_vt_cons(e, xs),
-                        count + 1,
+                        total,
                         next,
                         remaining - cost
                     )
             end
 
-implement ot_substitution_graph_parse(b, table, font, glyphs) = let
-    val info = ot_layout_info(table)
-in
-    if ilt(font, 0) orelse not(ot_glyph_domain_valid(glyphs)) then
-        SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
-    else (* Once per table: a negative lookup count is rejected visibly, never read as zero. *) (
-        case+ nat_ix(info.lookupCount) of
-        | ~Some_vt(n) => read(
+(* The stored layout descriptor is bound to this image once (spans inside it, the lookup count a
+   uint16): the count it yields is a natural number the type knows. A descriptor that is not
+   inside the image is rejected visibly. *)
+fun bound{nb:nat}(
+    b: !BufN(nb),
+    info: &OtLayoutInfo,
+    font: int,
+    glyphs: int
+): OtSubstitutionGraphRead =
+    case+ ot_layout_info_bind(b, info) of
+    | ~Some_vt(layout) => let
+            val n = layout.lookupCount
+        in
+            read(
                 n,
                 b,
                 info,
                 font,
                 glyphs,
                 list_vt_nil(),
-                0,
+                n,
                 @{back = 0, input = 1, look = 0},
                 g0int2int_int_llint(OT_WORK_BUDGET)
             )
-        | ~None_vt() => let
-                val () = println!(
-                    "event=substitution_graph status=rejected reason=negative_lookup_count"
-                )
-            in
-                SubstitutionGraphRejected(ot_error(OtBounds(), info.span))
-            end
-    )
+        end
+    | ~None_vt() => let
+            val () =
+                println!("event=substitution_graph status=rejected reason=layout_outside_image")
+        in
+            SubstitutionGraphRejected(ot_error(OtBounds(), info.span))
+        end
+
+implement ot_substitution_graph_parse(b, table, font, glyphs) = let
+    var info: OtLayoutInfo = ot_layout_info(table)
+in
+    if font < 0 orelse not(ot_glyph_domain_valid(glyphs)) then
+        SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+    else
+        bound(b, info, font, glyphs)
 end

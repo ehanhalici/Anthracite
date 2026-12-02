@@ -1,5 +1,6 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
-#include "foundation/nat_ix.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun slot{nb:nat}(
     b: !BufN(nb),
@@ -20,7 +21,8 @@ fun slot{nb:nat}(
                 SubContextSlotAccepted(SubstitutionContext(program, limits))
             end
 
-fun read{nb:nat}{n,k:nat} .<n>. (
+(* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
+fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(1),
@@ -28,10 +30,10 @@ fun read{nb:nat}{n,k:nat} .<n>. (
     lookups: int,
     mode: OtContextMode,
     xs: list_vt(OtSubstitutionContext, k),
-    count: int(k)
+    total: int(total)
 ): OtSubstitutionContextTablesRead =
     if left = 0 then
-        SubContextTablesAccepted(ot_substitution_contexts_make(xs, count))
+        SubContextTablesAccepted(ot_substitution_contexts_make(xs, total))
     else
         case+ slot(b, h, glyphs, lookups, mode, left - 1) of
         | ~SubContextSlotRejected(e) => let
@@ -40,10 +42,10 @@ fun read{nb:nat}{n,k:nat} .<n>. (
                 SubContextTablesRejected(e)
             end
         | ~SubContextSlotAccepted(p) =>
-            read(left - 1, b, h, glyphs, lookups, mode, list_vt_cons(p, xs), count + 1)
+            read(left - 1, b, h, glyphs, lookups, mode, list_vt_cons(p, xs), total)
 
 implement ot_substitution_context_tables(b, h, glyphs, lookups, mode) = let
     val n = h.count
 in
-    read(n, b, h, glyphs, lookups, mode, list_vt_nil(), 0)
+    read(n, b, h, glyphs, lookups, mode, list_vt_nil(), n)
 end

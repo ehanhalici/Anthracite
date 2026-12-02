@@ -1,4 +1,6 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 implement ot_substitution_graph_limits(a, b) =
     @{back = imax(a.back, b.back), input = imax(a.input, b.input), look = imax(a.look, b.look)}
@@ -8,24 +10,35 @@ fun context_limits(slot: !OtSubstitutionContext): OtContextLimits =
     | SubstitutionContextVacant() => @{back = 0, input = 1, look = 0}
     | SubstitutionContext(program, limits) => limits
 
-fun contexts{n,i:nat | i <= n} .<n-i>. (
-    index: int(i),
+(* The slots are folded from the last down (a maximum does not depend on the order). *)
+fun contexts{n,i:nat | i <= n} .<i>. (
+    left: int(i),
     t: !OtSubstitutionContexts(n, n),
     limits: OtContextLimits
 ): OtContextLimits = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
 in
-    if index = n then
+    if left = 0 then
         limits
     else let
+        val at = left - 1
         var loan: OtSubstitutionContext = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
         val next = ot_substitution_graph_limits(limits, context_limits(loan))
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
         val () = ot_substitution_context_dispose(loan)
     in
-        contexts(index + 1, t, next)
+        contexts(at, t, next)
     end
+end
+
+fun contexts_all{n:nat}(
+    t: !OtSubstitutionContexts(n, n),
+    limits: OtContextLimits
+): OtContextLimits = let
+    val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+in
+    contexts(n, t, limits)
 end
 
 implement ot_substitution_graph_entry_limits(entry) =
@@ -44,4 +57,4 @@ implement ot_substitution_graph_entry_limits(entry) =
         in
             limits
         end
-    | SubstitutionGraphContext(h, t) => contexts(0, t, @{back = 0, input = 1, look = 0})
+    | SubstitutionGraphContext(h, t) => contexts_all(t, @{back = 0, input = 1, look = 0})

@@ -1,4 +1,6 @@
 #include "data_font/opentype/position_lookup/ot_position_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 

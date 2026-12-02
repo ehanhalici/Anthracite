@@ -1,6 +1,8 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -73,10 +75,10 @@ implement ot_position_payload_bytes(p) =
 implement ot_position_payload_charge(p, remaining) = let
     val cost = ot_position_payload_bytes(p) + 1024LL
 in
-    if cost > g0int2int_int_llint(remaining) then
+    if cost > remaining then
         false
     else let
-        val () = remaining := remaining - airlock_i32(cost)
+        val () = remaining := remaining - cost
     in
         true
     end

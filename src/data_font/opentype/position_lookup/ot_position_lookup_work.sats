@@ -21,7 +21,9 @@ fun ot_position_payload_action(
     payload: !OtPositionPayload,
     fallback: OtLookupKind(2)
 ): OtLookupKind(2)
-fun ot_position_payload_charge(payload: !OtPositionPayload, remaining: &int >> _): bool
+(* The remaining work budget is a llint: a charge subtracts a cost of the same type, so no
+   narrowing to int is needed. *)
+fun ot_position_payload_charge(payload: !OtPositionPayload, remaining: &llint >> _): bool
 fun ot_position_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),

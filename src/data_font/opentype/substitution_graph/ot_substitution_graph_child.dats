@@ -1,4 +1,6 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun resolved{nb:nat}(b: !BufN(nb), s: OtSpan, a: OtLookupKind(1)): OtExtensionRead(1) =
     case+ a of

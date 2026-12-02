@@ -1,4 +1,6 @@
 #include "data_font/opentype/position_lookup/ot_position_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun slot{nb:nat}(
     b: !BufN(nb),
@@ -19,7 +21,8 @@ fun slot{nb:nat}(
                 ContextSlotAccepted(PositionContext(program, limits))
             end
 
-fun read{nb:nat}{n,k:nat} .<n>. (
+(* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
+fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(2),
@@ -27,10 +30,10 @@ fun read{nb:nat}{n,k:nat} .<n>. (
     lookups: int,
     mode: OtContextMode,
     xs: list_vt(OtPositionContext, k),
-    count: int(k)
+    total: int(total)
 ): OtPositionContextTablesRead =
     if left = 0 then
-        ContextTablesAccepted(ot_position_contexts_make(xs, count))
+        ContextTablesAccepted(ot_position_contexts_make(xs, total))
     else
         case+ slot(b, h, glyphs, lookups, mode, left - 1) of
         | ~ContextSlotRejected(e) => let
@@ -39,14 +42,11 @@ fun read{nb:nat}{n,k:nat} .<n>. (
                 ContextTablesRejected(e)
             end
         | ~ContextSlotAccepted(p) =>
-            read(left - 1, b, h, glyphs, lookups, mode, list_vt_cons(p, xs), count + 1)
+            read(left - 1, b, h, glyphs, lookups, mode, list_vt_cons(p, xs), total)
 
-(* The lookup header validated the subtable count; a negative one is rejected visibly. *)
-implement ot_position_context_tables(b, h, glyphs, lookups, mode) =
-    case+ nat_ix(h.count) of
-    | ~Some_vt(n) => read(n, b, h, glyphs, lookups, mode, list_vt_nil(), 0)
-    | ~None_vt() => let
-            val () = println!("event=position_graph_context status=rejected reason=negative_count")
-        in
-            ContextTablesRejected(ot_error(OtBounds(), h.span))
-        end
+(* The lookup header stores the subtable count as a uint16 in its type: no narrowing here. *)
+implement ot_position_context_tables(b, h, glyphs, lookups, mode) = let
+    val n = h.count
+in
+    read(n, b, h, glyphs, lookups, mode, list_vt_nil(), n)
+end

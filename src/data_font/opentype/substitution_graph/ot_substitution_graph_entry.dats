@@ -1,4 +1,6 @@
 #include "data_font/opentype/substitution_graph/ot_substitution_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun context{nb:nat}(
     b: !BufN(nb),
@@ -36,7 +38,7 @@ fun classify{nb:nat}(
 ): OtSubstitutionGraphEntryRead =
     case+ h.action of
     | SubExtension() =>
-        if ieq(h.count, 0) then
+        if h.count = 0 then
             ot_substitution_direct(b, h, glyphs, h.action)
         else (
             case+ ot_substitution_graph_child(b, h, 0) of
