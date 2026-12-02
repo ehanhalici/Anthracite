@@ -243,6 +243,30 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("fun last(b: !Buf): bool = n = ~1\n", "ATS027"), [])
         self.assertEqual(mods("var at: int(0) = 0\n", "ATS027"), [])
 
+    def test_untyped_local_sentinels_past_column_0_in(self):
+        # A column-0 `in` / `end` of a top-level let does not end the body.
+        past = "fun find(b: !Buf): int = let\n  val n = len(b)\nin\n  if n > 0 then 3 else ~1\nend\n"
+        self.assertEqual(mods(past, "ATS027"), ["src/zz"])
+        nested = ("fun find(b: !Buf): int = let\n  val n = len(b)\nin\n  let\n    val m = n + 1\n  in\n"
+                  "    if m > 1 then m else ~1\n  end\nend\n")
+        self.assertEqual(mods(nested, "ATS027"), ["src/zz"])
+        # Each function counts once; a sibling that returns no sentinel adds nothing.
+        two = past + "\nfun other(b: !Buf): int = let\n  val n = len(b)\nin\n  n\nend\n"
+        self.assertEqual(mods(two, "ATS027"), ["src/zz"])
+        # Commented-out and quoted sentinels past the `in` are not sentinels.
+        commented = "fun find(b: !Buf): int = let\n  val n = 1\nin\n  (* else ~1 *) n\nend\n"
+        self.assertEqual(mods(commented, "ATS027"), [])
+        quoted = 'fun find(b: !Buf): int = let\n  val n = 1\nin\n  (puts("then ~1"); n)\nend\n'
+        self.assertEqual(mods(quoted, "ATS027"), [])
+        # A typed return, or ~1 used as an operand, past the `in` is not counted either.
+        typed = "fun find(b: !Buf): [r:int | r >= ~1] int(r) = let\n  val n = 1\nin\n  if n > 0 then n else ~1\nend\n"
+        self.assertEqual(mods(typed, "ATS027"), [])
+        arith = "fun step(x: int): int = let\n  val n = 1\nin\n  if x > 0 then n else ~1 + n\nend\n"
+        self.assertEqual(mods(arith, "ATS027"), [])
+        # The body still stops at the next top-level declaration.
+        stops = "fun a(x: int): int = let\n  val n = 1\nin\n  n\nend\n\nfun b(x: int): bool = if x > 0 then true else ~1 = x\n"
+        self.assertEqual(mods(stops, "ATS027"), [])
+
     def test_found_records(self):
         self.assertEqual(mods("typedef Hit = @{found = bool, at = int}\n", "ATS028"), ["src/zz"])
         self.assertEqual(mods("val h = @{found = false, at = 0}\n", "ATS028"), ["src/zz"])

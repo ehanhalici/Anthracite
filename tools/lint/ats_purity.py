@@ -856,7 +856,7 @@ DECL = re.compile(r"(?m)^[ \t]*(fun|fn|fnx|and|implement|implmnt|prfun|prfn)\b\s
 
 def declarations(src: Source) -> list:
     """(kind, name, header after the name, body) of every declaration with a body, cached.
-    A column-0 `in` / `end` ends the body (ATS027, ATS030 count with this cut)."""
+    A column-0 `in` / `end` ends the body (ATS030 counts with this cut)."""
     return _declarations(src, "_decls", TOP_BOUNDARY)
 
 
@@ -867,7 +867,7 @@ assert BODY_BOUNDARY.pattern != TOP_BOUNDARY.pattern
 
 
 def whole_declarations(src: Source) -> list:
-    """declarations(src) whose bodies run on over a column-0 `in` / `end` (ATS029)."""
+    """declarations(src) whose bodies run on over a column-0 `in` / `end` (ATS027, ATS029)."""
     return _declarations(src, "_whole_decls", BODY_BOUNDARY)
 
 
@@ -913,7 +913,7 @@ def _untyped_local_sentinels(src: Source, ctx: dict) -> int:
     n = len(SENTINEL_VAR.findall(src.code))
     if "~1" not in src.code:
         return n
-    for kind, _, header, body in declarations(src):
+    for kind, _, header, body in whole_declarations(src):
         if kind not in ("prfun", "prfn") and body and RETURNS_INT.search(header) \
                 and PRODUCES_SENTINEL.search(body):
             n += 1
