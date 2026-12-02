@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -18,19 +18,19 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window.sats"
 
-fun forward{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     o: GlyphWindowSelection,
     node: GlyphNode(n),
-    w: !GlyphContextWindow,
+    glyphs: !BufN(c),
+    nodes: !BufN(c),
     limits: OtContextLimits,
-    back: GlyphWindowRows,
+    back: GlyphWindowRows(c),
     remaining: &int >> _
 ): GlyphWindowSpan = let
-    val+ GlyphContextWindow(glyphs, nodes, maximum, capacity) = w
     val rows = glyph_window_forward(
         b,
         m,
@@ -49,7 +49,7 @@ in
     @{
         status = rows.status,
         start = back.count,
-        count = iadd(back.count, rows.count),
+        count = back.count + rows.count,
         input = imin(limits.input, rows.input)
     }
 end
@@ -71,7 +71,7 @@ in
     if not(glyph_window_status_valid(back.status)) then
         @{status = back.status, start = 0, count = 0, input = 0}
     else
-        forward(b, m, s, meta, o, node, w, limits, back, remaining)
+        forward(b, m, s, meta, o, node, glyphs, nodes, limits, back, remaining)
 end
 
 fun fits(limits: OtContextLimits, maximum: OtContextLimits): bool =

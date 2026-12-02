@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -19,7 +19,14 @@ staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+(* The input run is a prefix of the filled slots: how many slots take part in it, whether the walk may stop here. *)
+typedef GlyphPrefix(k:int) = [p:nat | p <= k + 1] @{
+    status = GlyphWindowStatus,
+    input = int(p)
+}
+
+(* count slots are filled, the first input of them take part in the input run. *)
+fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -27,29 +34,25 @@ fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     o: GlyphWindowSelection,
     first: GlyphNode(n),
     node: GlyphNode(n),
-    count: int,
-    input: int,
+    count: int(k),
+    input: int(p),
     remaining: &int >> _
-): GlyphWindowRows =
-    if ine(input, count) then
-        @{status = WindowReady(), count = count, input = input}
+): GlyphPrefix(k) =
+    if input < count then
+        @{status = WindowReady(), input = input}
     else let
         val core = glyph_storage_core(s, node)
     in
         if not(glyph_pass_selected(o.selection, core.mask)) then
-            @{status = WindowReady(), count = count, input = input}
+            @{status = WindowReady(), input = input}
         else
             case+ glyph_ligature_affinity(b, m, s, meta, o.flags, o.set, first, node, remaining) of
-            | LigatureCompatible() => @{
-                    status = WindowReady(),
-                    count = count,
-                    input = iadd(input, 1)
-                }
-            | LigatureIncompatible() => @{status = WindowReady(), count = count, input = input}
-            | LigatureAffinityCapacity() => @{status = WindowCapacity(), count = 0, input = 0}
+            | LigatureCompatible() => @{status = WindowReady(), input = input + 1}
+            | LigatureIncompatible() => @{status = WindowReady(), input = input}
+            | LigatureAffinityCapacity() => @{status = WindowCapacity(), input = 0}
     end
 
-fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -58,16 +61,24 @@ fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     first: GlyphNode(n),
     node: GlyphNode(n),
     maximum: int,
-    count: int,
-    input: int,
+    count: int(k),
+    input: int(p),
     remaining: &int >> _
-): GlyphWindowRows =
+): GlyphPrefix(k) =
     if ige(count, maximum) then
-        @{status = WindowReady(), count = count, input = input}
+        @{status = WindowReady(), input = input}
     else
         selected_prefix(b, m, s, meta, o, first, node, count, input, remaining)
 
-fun walk{nb:nat}{n,k,c,s,j:nat}{gm:nat | gm <= nb} .<k>. (
+(* at is the first free slot: the slots filled by this walk are at - start of them, the first input of them in
+   the input run (input <= at - start), and 4*at <= c: a slot is written only below capacity / 4, so the
+   slot after it still fits. *)
+fun walk
+    {nb:nat}
+    {n,k,c,s,a,p:nat | c <= SZ_MAX; s <= a; 4 * a <= c; p <= a - s}
+    {gm:nat | gm <= nb}
+    .<k>.
+(
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -81,14 +92,14 @@ fun walk{nb:nat}{n,k,c,s,j:nat}{gm:nat | gm <= nb} .<k>. (
     start: int(s),
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    count: int(j),
-    input: int,
+    at: int(a),
+    input: int(p),
     remaining: &int >> _
-): GlyphWindowRows =
+): GlyphWindowRows(c) =
     if node < 0 then
-        @{status = WindowReady(), count = count, input = input}
-    else if ige(count, maximum) then
-        @{status = WindowReady(), count = count, input = input}
+        @{status = WindowReady(), count = at - start, input = input}
+    else if ige(at - start, maximum) then
+        @{status = WindowReady(), count = at - start, input = input}
     else if left = 0 then
         @{status = WindowReference(), count = 0, input = 0}
     else if ile(remaining, 0) then
@@ -113,19 +124,30 @@ fun walk{nb:nat}{n,k,c,s,j:nat}{gm:nat | gm <= nb} .<k>. (
                 start,
                 glyphs,
                 nodes,
-                count,
+                at,
                 input,
                 remaining
             )
         else let
-            val next =
-                input_prefix(b, m, s, meta, o, first, node, inputMaximum, count, input, remaining)
+            val next = input_prefix(
+                b,
+                m,
+                s,
+                meta,
+                o,
+                first,
+                node,
+                inputMaximum,
+                at - start,
+                input,
+                remaining
+            )
         in
-            if 4 * (start + count) + 4 <= bufn_capacity(glyphs) then let
-                val () = glyph_window_write(s, node, glyphs, nodes, start + count)
+            if at < bufn_capacity(glyphs) / 4 then let
+                val () = glyph_window_write(s, node, glyphs, nodes, at)
             in
                 if not(glyph_window_status_valid(next.status)) then
-                    next
+                    @{status = next.status, count = 0, input = 0}
                 else
                     walk(
                         left - 1,
@@ -141,7 +163,7 @@ fun walk{nb:nat}{n,k,c,s,j:nat}{gm:nat | gm <= nb} .<k>. (
                         start,
                         glyphs,
                         nodes,
-                        count + 1,
+                        at + 1,
                         next.input,
                         remaining
                     )
@@ -165,14 +187,9 @@ implement glyph_window_forward(
     remaining
 ) = let
     val links = glyph_storage_links(s, node)
-    val at = airlock_int(start)
 in
-    if at < 0 then let
-        val () = println!("event=glyph_window_forward status=rejected reason=negative_start")
-    in
-        @{status = WindowReference(), count = 0, input = 0}
-    end else if 4 * at + 4 <= bufn_capacity(glyphs) then let
-        val () = glyph_window_write(s, node, glyphs, nodes, at)
+    if start < bufn_capacity(glyphs) / 4 then let
+        val () = glyph_window_write(s, node, glyphs, nodes, start)
         val live = meta.live
     in
         walk(
@@ -186,10 +203,10 @@ in
             links.next,
             maximum,
             inputMaximum,
-            at,
+            start,
             glyphs,
             nodes,
-            1,
+            start + 1,
             1,
             remaining
         )

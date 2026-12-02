@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -87,7 +87,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
             | LigatureIncompatible() => @{count = count, status = GlyphPassApplied()}
             | LigatureAffinityCapacity() => @{count = count, status = GlyphPassCapacity()}
             | LigatureCompatible() =>
-                if 4 * count + 4 <= bufn_capacity(nodes) then let
+                if count < bufn_capacity(nodes) / 4 then let
                     val () = bufn_set32(glyphs, count, core.glyph)
                     and () = bufn_set32(nodes, count, node)
                 in

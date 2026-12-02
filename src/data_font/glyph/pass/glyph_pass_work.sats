@@ -11,11 +11,10 @@ fun glyph_pass_domain_check{gm:nat}(
     glyphs: int,
     flags: OtLookupFlags,
     markSet: int,
-    count: int
+    count: natLte(65535)
 ): GlyphPassStatus
 fun glyph_pass_selected(selection: GlyphSelection, mask: uint): bool
-(* Live node count the walk reports: meta.live when applied, else 0; ~1 (logged) when an applied walk carries a negative
-   meta.live, which the caller must turn into GlyphPassReference. *)
+(* Live node count the walk reports: meta.live when applied, else 0. *)
 fun glyph_pass_walk_live(w: GlyphPassWalk, meta: &GlyphRunMeta): Nat
 fun glyph_pass_single_walk{nb:nat}{n:nat}(
     b: !BufN(nb),

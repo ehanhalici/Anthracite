@@ -138,5 +138,5 @@ fun glyph_ligature_check{gm:nat}(
     glyphs: int,
     f: OtLookupFlags,
     set: int,
-    count: int
+    count: natLte(65535)
 ): GlyphPassStatus

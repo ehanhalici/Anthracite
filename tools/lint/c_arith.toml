@@ -19,7 +19,7 @@
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 31
 "src/data_font/atlas" = 6
-"src/data_font/glyph/pass" = 63
+"src/data_font/glyph/pass" = 1
 "src/data_font/glyph/position" = 177
 "src/data_font/glyph/run" = 4
 "src/data_font/glyph/substitution" = 68

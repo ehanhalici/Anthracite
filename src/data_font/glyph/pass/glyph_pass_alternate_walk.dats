@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -24,7 +24,7 @@ fun replace{nb:nat}{n:nat}(
     node: GlyphNode(n),
     core: &GlyphCore,
     choice: int
-): int = let
+): GlyphBit = let
     val result = ot_alternate_lookup_query_n(b, t, core.glyph, choice)
 in
     if not(result.matched) then
@@ -36,7 +36,26 @@ in
     end
 end
 
-fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
+fun visit{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !OtSequenceLookup(3),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    h: OtLookupInfo(1),
+    selection: GlyphSelection,
+    choice: int,
+    node: GlyphNode(n),
+    core: &GlyphCore
+): GlyphBit =
+    if glyph_pass_sequence_eligible(b, m, h, selection, core) then
+        replace(b, t, s, node, core, choice)
+    else
+        0
+
+(* Every node visited takes at most one from the unmatched count, which starts at live and is never
+   below the hops left; the match count is live - unmatched, so no counter is ever incremented. *)
+fun walk{nb:nat}{n,live,k,u:nat | k <= u; u <= live}{gm:nat | gm <= nb} .<k>. (
+    live: int(live),
     left: int(k),
     b: !BufN(nb),
     t: !OtSequenceLookup(3),
@@ -47,11 +66,11 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     selection: GlyphSelection,
     choice: int,
     node: GlyphLink(n),
-    matches: int
+    unmatched: int(u)
 ): GlyphPassWalk =
     if left = 0 then (
         if node < 0 then
-            @{status = GlyphPassApplied(), matches = matches}
+            @{status = GlyphPassApplied(), matches = live - unmatched}
         else
             broken()
     ) else
@@ -60,13 +79,10 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
         | @{found = true, at = at} => let
                 var core: GlyphCore = glyph_storage_core(s, at)
                 val links = glyph_storage_links(s, at)
-                val matched =
-                    if glyph_pass_sequence_eligible(b, m, h, selection, core) then
-                        replace(b, t, s, at, core, choice)
-                    else
-                        0
+                val matched = visit(b, t, m, s, h, selection, choice, at, core)
             in
                 walk(
+                    live,
                     left - 1,
                     b,
                     t,
@@ -77,7 +93,7 @@ fun walk{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
                     selection,
                     choice,
                     links.next,
-                    iadd(matches, matched)
+                    unmatched - matched
                 )
             end
 
@@ -95,9 +111,9 @@ fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(
 in
     case+ glyph_storage_link(s, meta.head) of
     | @{at = false, done = true, node = _} =>
-        walk(live, b, t, m, s, meta, h, selection, choice, ~1, 0)
+        walk(live, live, b, t, m, s, meta, h, selection, choice, ~1, live)
     | @{at = true, done = _, node = first} =>
-        walk(live, b, t, m, s, meta, h, selection, choice, first, 0)
+        walk(live, live, b, t, m, s, meta, h, selection, choice, first, live)
     | @{at = false, done = false, node = _} => broken()
 end
 

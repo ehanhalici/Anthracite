@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -53,8 +53,8 @@ in
         val () = println!("event=glyph_window_node status=rejected reason=negative_slot")
     in
         ~1
-    end else if 4 * at + 4 <= bufn_capacity(nodes) then let
-        val id = airlock_int(bufn_get32(nodes, at))
+    end else if at < bufn_capacity(nodes) / 4 then let
+        val id = bufn_get32(nodes, at)
     in
         (* Columns are written only by glyph_window_write with a stored node id (>= 0); the guard is a logged fallback. *)
         if id >= ~1 then

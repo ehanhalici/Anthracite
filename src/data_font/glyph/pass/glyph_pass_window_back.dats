@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -17,7 +17,9 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 
-fun walk{nb:nat}{n,k,c,i:nat}{gm:nat | gm <= nb} .<k>. (
+(* The filled slots fit the columns (4*i <= c); a slot is written only below capacity / 4, so the count after it
+   still does. *)
+fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>. (
     left: int(k),
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -30,7 +32,7 @@ fun walk{nb:nat}{n,k,c,i:nat}{gm:nat | gm <= nb} .<k>. (
     nodes: !BufN(c),
     count: int(i),
     remaining: &int >> _
-): GlyphWindowRows =
+): GlyphWindowRows(c) =
     if node < 0 then
         @{status = WindowReady(), count = count, input = 0}
     else if ige(count, maximum) then
@@ -59,7 +61,7 @@ fun walk{nb:nat}{n,k,c,i:nat}{gm:nat | gm <= nb} .<k>. (
                 count,
                 remaining
             )
-        else if 4 * count + 4 <= bufn_capacity(glyphs) then let
+        else if count < bufn_capacity(glyphs) / 4 then let
             val () = glyph_window_write(s, node, glyphs, nodes, count)
         in
             walk(
@@ -90,9 +92,10 @@ in
     in
         if not(glyph_window_status_valid(result.status)) then
             result
-        else if glyph_window_reverse(glyphs, nodes, result.count) then
+        else let
+            val () = glyph_window_reverse(glyphs, nodes, result.count)
+        in
             result
-        else
-            @{status = WindowCapacity(), count = 0, input = 0}
+        end
     end
 end

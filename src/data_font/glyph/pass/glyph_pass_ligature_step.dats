@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -117,8 +117,8 @@ fun merge{n,c,d:nat}{gm:nat}(
     val failed: GlyphLigatureStep(n) = rejected{n}(next, GlyphPassReference())
 in
     if k >= 1 then (
-        if 4 * k <= bufn_capacity(nodes) then (
-            if 4 * k <= bufn_capacity(weights) then
+        if k <= bufn_capacity(nodes) / 4 then (
+            if k <= bufn_capacity(weights) / 4 then
                 merged(m, s, meta, nodes, weights, k, glyph, next)
             else
                 failed

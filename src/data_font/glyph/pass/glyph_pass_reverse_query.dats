@@ -63,10 +63,12 @@ in
     r
 end
 
-fun query{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
+(* The table row of the step with left rows still to try is k - left. *)
+fun query{nb:nat}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
+    left: int(r),
     b: !BufN(nb),
     rows: !OtReverseTables(k, k),
-    index: int(i),
+    count: int(k),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -74,16 +76,14 @@ fun query{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &int >> int
-): GlyphReverseMatch = let
-    val+ OtReverseTables(pf, gc | address, count, filled) = rows
-in
-    if index = count then
+): GlyphReverseMatch =
+    if left = 0 then
         @{status = GlyphPassApplied(), matched = false, glyph = 0}
     else if ile(remaining, 0) then
         @{status = GlyphPassCapacity(), matched = false, glyph = 0}
     else let
         val () = remaining := isub(remaining, 1)
-        val r = read(b, rows, index, m, s, meta, o, node, w, remaining)
+        val r = read(b, rows, count - left, m, s, meta, o, node, w, remaining)
     in
         case+ r.status of
         | GlyphPassDomain() => r
@@ -93,17 +93,18 @@ in
             if r.matched then
                 r
             else
-                query(b, rows, index + 1, m, s, meta, o, node, w, remaining)
+                query(left - 1, b, rows, count, m, s, meta, o, node, w, remaining)
     end
-end
 
 implement glyph_reverse_query(b, t, m, s, meta, selection, node, w, remaining) = let
     val+ OtReverseLookup(h, glyphs, limits, rows) = t
+    val+ OtReverseTables(pf, gc | address, count, filled) = rows
 in
     query(
+        count,
         b,
         rows,
-        0,
+        count,
         m,
         s,
         meta,

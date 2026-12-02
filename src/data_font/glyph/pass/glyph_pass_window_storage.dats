@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -18,27 +18,44 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window.sats"
 
-implement glyph_window_make(limits) = let
-    val total =
-        g0int2int_int_llint(limits.back)
-            + g0int2int_int_llint(limits.input)
-            + g0int2int_int_llint(limits.look)
+(* The slots of the three runs together may take GLYPH_ALLOCATION_BYTES_LIMIT / 8 of them: each run is compared with
+   what the earlier ones left, so the sum is never formed before it is known to fit. *)
+fun sized{b,i,l:nat | 1 <= i}(
+    limits: OtContextLimits,
+    back: int(b),
+    input: int(i),
+    look: int(l)
+): GlyphWindowRead = let
+    val limit = GLYPH_ALLOCATION_BYTES_LIMIT / 8
 in
-    if ilt(limits.back, 0) orelse ilt(limits.input, 1) orelse ilt(limits.look, 0) then
-        WindowRejected(WindowReference())
-    else if total > g0int2int_int_llint(idiv(GLYPH_ALLOCATION_BYTES_LIMIT, 8)) then
+    if back > limit then
+        WindowRejected(WindowCapacity())
+    else if input > limit - back then
+        WindowRejected(WindowCapacity())
+    else if look > (limit - back) - input then
         WindowRejected(WindowCapacity())
     else let
-        val count = airlock_int(airlock_i32(total))
+        val slots = (back + input) + look
+        val glyphs = bufn_make(4 * slots)
+        and nodes = bufn_make(4 * slots)
     in
-        if count >= 1 then let
-            val glyphs = bufn_make(4 * count)
-            and nodes = bufn_make(4 * count)
-        in
-            WindowAllocated(GlyphContextWindow(glyphs, nodes, limits, count))
-        end else
-            WindowRejected(WindowReference())
+        WindowAllocated(GlyphContextWindow(glyphs, nodes, limits, slots))
     end
+end
+
+implement glyph_window_make(limits) = let
+    val back = airlock_int(limits.back)
+    and input = airlock_int(limits.input)
+    and look = airlock_int(limits.look)
+in
+    if back < 0 then
+        WindowRejected(WindowReference())
+    else if input < 1 then
+        WindowRejected(WindowReference())
+    else if look < 0 then
+        WindowRejected(WindowReference())
+    else
+        sized(limits, back, input, look)
 end
 
 implement glyph_window_dispose(w) = let
@@ -72,7 +89,7 @@ in
 end
 
 (* Two cursors walk towards each other over the k filled slots (4*k <= c). *)
-fun reverse{c:nat}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .<j+1-i>. (
+fun reverse{c:nat | c <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .<j+1-i>. (
     glyphs: !BufN(c),
     nodes: !BufN(c),
     index: int(i),
@@ -86,21 +103,14 @@ fun reverse{c:nat}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .<j+1-i>. (
     end else
         ()
 
-fun flip{c,k:nat | 4 * k <= c}(glyphs: !BufN(c), nodes: !BufN(c), count: int(k)): void =
+fun flip{c,k:nat | c <= SZ_MAX; 4 * k <= c}(
+    glyphs: !BufN(c),
+    nodes: !BufN(c),
+    count: int(k)
+): void =
     if count = 0 then
         ()
     else
         reverse(glyphs, nodes, 0, count - 1)
 
-implement glyph_window_reverse(glyphs, nodes, count) = let
-    val k = airlock_int(count)
-in
-    if k < 0 then
-        false
-    else if 4 * k <= bufn_capacity(glyphs) then let
-        val () = flip(glyphs, nodes, k)
-    in
-        true
-    end else
-        false
-end
+implement glyph_window_reverse(glyphs, nodes, count) = flip(glyphs, nodes, count)

@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
@@ -21,7 +21,7 @@ fun replace{nb:nat}{n:nat}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     core: &GlyphCore
-): int = let
+): GlyphBit = let
     val result = gsub_single_query_n(b, t, core.glyph)
 in
     if not(result.matched) then
@@ -33,7 +33,23 @@ in
     end
 end
 
-fun walk{nb:nat}{n,k:nat} .<k>. (
+fun visit{nb:nat}{n:nat}(
+    b: !BufN(nb),
+    t: !GsubSingle,
+    s: !GlyphStorage(n),
+    selection: GlyphSelection,
+    node: GlyphNode(n),
+    core: &GlyphCore
+): GlyphBit =
+    if glyph_pass_selected(selection, core.mask) then
+        replace(b, t, s, node, core)
+    else
+        0
+
+(* Every node visited takes at most one from the unmatched count, which starts at live and is never
+   below the hops left; the match count is live - unmatched, so no counter is ever incremented. *)
+fun walk{nb:nat}{n,live,k,u:nat | k <= u; u <= live} .<k>. (
+    live: int(live),
     left: int(k),
     b: !BufN(nb),
     t: !GsubSingle,
@@ -41,11 +57,11 @@ fun walk{nb:nat}{n,k:nat} .<k>. (
     meta: &GlyphRunMeta,
     selection: GlyphSelection,
     node: GlyphLink(n),
-    matches: int
+    unmatched: int(u)
 ): GlyphPassWalk =
     if left = 0 then (
         if node < 0 then
-            @{status = GlyphPassApplied(), matches = matches}
+            @{status = GlyphPassApplied(), matches = live - unmatched}
         else
             broken()
     ) else
@@ -54,20 +70,17 @@ fun walk{nb:nat}{n,k:nat} .<k>. (
         | @{found = true, at = at} => let
                 var core: GlyphCore = glyph_storage_core(s, at)
                 val links = glyph_storage_links(s, at)
-                val matched =
-                    if glyph_pass_selected(selection, core.mask) then
-                        replace(b, t, s, at, core)
-                    else
-                        0
+                val matched = visit(b, t, s, selection, at, core)
             in
-                walk(left - 1, b, t, s, meta, selection, links.next, iadd(matches, matched))
+                walk(live, left - 1, b, t, s, meta, selection, links.next, unmatched - matched)
             end
 
 implement glyph_pass_single_walk(b, t, s, meta, selection) = let
     val live = meta.live
 in
     case+ glyph_storage_link(s, meta.head) of
-    | @{at = false, done = true, node = _} => walk(live, b, t, s, meta, selection, ~1, 0)
-    | @{at = true, done = _, node = first} => walk(live, b, t, s, meta, selection, first, 0)
+    | @{at = false, done = true, node = _} => walk(live, live, b, t, s, meta, selection, ~1, live)
+    | @{at = true, done = _, node = first} =>
+        walk(live, live, b, t, s, meta, selection, first, live)
     | @{at = false, done = false, node = _} => broken()
 end

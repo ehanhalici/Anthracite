@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
@@ -25,7 +25,7 @@ in
         orelse not(ot_lookup_dependencies(flags, set, glyph_metadata_capabilities_of(metadata)))
     then
         GlyphPassReference()
-    else if igt(meta.live, idiv(GLYPH_WORK_BUDGET, iadd(count, 1))) then
+    else if igt(meta.live, GLYPH_WORK_BUDGET / (count + 1)) then
         GlyphPassCapacity()
     else
         GlyphPassApplied()

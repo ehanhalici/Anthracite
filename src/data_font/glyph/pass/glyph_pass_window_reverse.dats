@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"

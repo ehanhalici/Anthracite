@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -48,7 +48,8 @@ in
     glyph_storage_set_core(s, node, updated)
 end
 
-fun walk{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i <= k} .<r>. (
+(* The table entry of the step with e entries still to meet is k - e (the owner, entry 0, is bound first). *)
+fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     left: int(r),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -57,11 +58,11 @@ fun walk{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i <= k} .<r>. (
     count: int(k),
     owner: int,
     node: GlyphLink(n),
-    index: int(i),
+    entries: int(e),
     offset: int,
     weight: int
 ): bool =
-    if index = count then
+    if entries = 0 then
         true
     else if left = 0 then
         false
@@ -70,7 +71,7 @@ fun walk{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i <= k} .<r>. (
     else let
         val links = glyph_storage_links(s, node)
     in
-        if ieq(node, bufn_get32(nodes, index)) then
+        if ieq(node, bufn_get32(nodes, count - entries)) then
             walk(
                 left - 1,
                 s,
@@ -80,14 +81,26 @@ fun walk{n,c,d,k,r,i:nat | 4 * k <= c; 4 * k <= d; i <= k} .<r>. (
                 count,
                 owner,
                 links.next,
-                index + 1,
+                entries - 1,
                 iadd(offset, weight),
-                bufn_get32(weights, index)
+                bufn_get32(weights, count - entries)
             )
         else let
             val () = bound(s, meta, node, owner, offset, weight)
         in
-            walk(left - 1, s, meta, nodes, weights, count, owner, links.next, index, offset, weight)
+            walk(
+                left - 1,
+                s,
+                meta,
+                nodes,
+                weights,
+                count,
+                owner,
+                links.next,
+                entries,
+                offset,
+                weight
+            )
         end
     end
 
@@ -101,6 +114,6 @@ in
             val links = glyph_storage_links(s, at)
             val live = meta.live
         in
-            walk(live, s, meta, nodes, weights, count, owner, links.next, 1, 0, weight)
+            walk(live, s, meta, nodes, weights, count, owner, links.next, count - 1, 0, weight)
         end
 end

@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -68,7 +68,13 @@ fun step{nb:nat}{n,j,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
         @{next = links.next, matched = false, status = GlyphPassApplied()}
     end
 
-fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (
+fun matched_bit{n:int}(r: GlyphLigatureStep(n)): GlyphBit = if r.matched then 1 else 0
+
+(* Every node visited takes at most one from the unmatched count, which starts at live and is never below
+   the hops left. The visited nodes are live - left and the matches live - unmatched; they are written
+   once, where the walk reaches the end of the list, so no counter is incremented. *)
+fun walk{nb:nat}{n,j,live,k,u,c,d:nat | k <= u; u <= live}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (
+    live: int(live),
     left: int(k),
     b: !BufN(nb),
     t: !OtLigationTables(tm, j, j),
@@ -83,12 +89,16 @@ fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (
     nodes: !BufN(c),
     weights: !BufN(d),
     remaining: &int >> _,
+    unmatched: int(u),
     visited: &int >> _,
     matches: &int >> _
 ): GlyphPassStatus =
-    if node < 0 then
+    if node < 0 then let
+        val () = visited := live - left
+        and () = matches := live - unmatched
+    in
         GlyphPassApplied()
-    else if left = 0 then
+    end else if left = 0 then
         GlyphPassReference()
     else
         case+ glyph_run_live(s, meta, node) of
@@ -100,11 +110,10 @@ fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (
                 val () = remaining := isub(remaining, 1)
                 val result =
                     step(b, t, m, s, meta, f, set, selection, at, glyphs, nodes, weights, remaining)
-                val () = visited := iadd(visited, 1)
-                and () = matches := iadd(matches, if result.matched then 1 else 0)
             in
                 case+ result.status of
                 | GlyphPassApplied() => walk(
+                        live,
                         left - 1,
                         b,
                         t,
@@ -119,6 +128,7 @@ fun walk{nb:nat}{n,j,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb} .<k>. (
                         nodes,
                         weights,
                         remaining,
+                        unmatched - matched_bit{n}(result),
                         visited,
                         matches
                     )
@@ -148,6 +158,7 @@ in
     case+ glyph_storage_link(s, meta.head) of
     | @{at = false, done = true, node = _} => walk(
             live,
+            live,
             b,
             t,
             m,
@@ -161,10 +172,12 @@ in
             nodes,
             weights,
             remaining,
+            live,
             visited,
             matches
         )
     | @{at = true, done = _, node = first} => walk(
+            live,
             live,
             b,
             t,
@@ -179,6 +192,7 @@ in
             nodes,
             weights,
             remaining,
+            live,
             visited,
             matches
         )

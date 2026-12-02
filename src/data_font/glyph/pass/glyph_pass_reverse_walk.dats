@@ -3,7 +3,7 @@
 fun reverse_invariant(): GlyphReverseCount =
     @{status = GlyphPassReference(), visited = 0, matches = 0}
 
-fun apply{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), r: GlyphReverseMatch): int =
+fun apply{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), r: GlyphReverseMatch): GlyphBit =
     if not(r.matched) then
         0
     else let
@@ -13,7 +13,11 @@ fun apply{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), r: GlyphReverseMatch):
         1
     end
 
-fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
+(* The nodes visited are live - left and the matches live - unmatched: every node visited takes at most one
+   from the unmatched count, which starts at live and is never below the hops left, so no counter is
+   incremented. *)
+fun walk{nb:nat}{n,live,f,u:nat | f <= u; u <= live}{gm:nat | gm <= nb} .<f>. (
+    live: int(live),
     left: int(f),
     b: !BufN(nb),
     t: !OtReverseLookup,
@@ -24,12 +28,11 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     w: !GlyphContextWindow,
     remaining: &int >> int,
     node: GlyphLink(n),
-    visited: int,
-    matches: int
+    unmatched: int(u)
 ): GlyphReverseCount =
     if left = 0 then (
         if node < 0 then
-            @{status = GlyphPassApplied(), visited = visited, matches = matches}
+            @{status = GlyphPassApplied(), visited = live - left, matches = live - unmatched}
         else
             reverse_invariant()
     ) else
@@ -40,13 +43,26 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
                 val r = glyph_reverse_query(b, t, m, s, meta, selection, at, w, remaining)
             in
                 case+ r.status of
-                | GlyphPassDomain() => @{status = r.status, visited = visited, matches = matches}
-                | GlyphPassReference() => @{status = r.status, visited = visited, matches = matches}
-                | GlyphPassCapacity() => @{status = r.status, visited = visited, matches = matches}
+                | GlyphPassDomain() => @{
+                        status = r.status,
+                        visited = live - left,
+                        matches = live - unmatched
+                    }
+                | GlyphPassReference() => @{
+                        status = r.status,
+                        visited = live - left,
+                        matches = live - unmatched
+                    }
+                | GlyphPassCapacity() => @{
+                        status = r.status,
+                        visited = live - left,
+                        matches = live - unmatched
+                    }
                 | GlyphPassApplied() => let
                         val changed = apply(s, at, r)
                     in
                         walk(
+                            live,
                             left - 1,
                             b,
                             t,
@@ -57,8 +73,7 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
                             w,
                             remaining,
                             links.previous,
-                            iadd(visited, 1),
-                            iadd(matches, changed)
+                            unmatched - changed
                         )
                     end
             end
@@ -68,8 +83,8 @@ implement glyph_reverse_walk(b, t, m, s, meta, selection, w, remaining) = let
 in
     case+ glyph_storage_link(s, meta.tail) of
     | @{at = false, done = true, node = _} =>
-        walk(live, b, t, m, s, meta, selection, w, remaining, ~1, 0, 0)
+        walk(live, live, b, t, m, s, meta, selection, w, remaining, ~1, live)
     | @{at = true, done = _, node = last} =>
-        walk(live, b, t, m, s, meta, selection, w, remaining, last, 0, 0)
+        walk(live, live, b, t, m, s, meta, selection, w, remaining, last, live)
     | @{at = false, done = false, node = _} => reverse_invariant()
 end
