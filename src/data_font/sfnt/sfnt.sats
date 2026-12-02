@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
 
@@ -104,6 +105,7 @@ macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0, note = SfntNot
    long_loca, else 2. These are the facts the lookups read under, so they need no check. *)
 typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl:nat;
     lb:bool |
+    n <= SZ_MAX;
     g <= 65535;
     m <= g;
     (m > 0 || g == 0);
@@ -209,6 +211,20 @@ fun sfnt_u32{n,o:nat | o + 4 <= n}(
     b: !BufN(n),
     o: int(o)
 ): [r:int | r >= ~1; r <= 2147483647] int(r)
+(* The same readers for an offset below SZ_MAX, whose sums add without a check: the proven twins of
+   the three above, which stay for the callers that carry no such bound. *)
+fun sfnt_u16_at{n,o:nat | o + 2 <= n; o + 2 <= SZ_MAX}(
+    b: !BufN(n),
+    o: int(o)
+): [r:nat | r <= 65535] int(r)
+fun sfnt_s16_at{n,o:nat | o + 2 <= n; o + 2 <= SZ_MAX}(
+    b: !BufN(n),
+    o: int(o)
+): [r:int | r >= ~32768; r <= 32767] int(r)
+fun sfnt_u32_at{n,o:nat | o + 4 <= n; o + 4 <= SZ_MAX}(
+    b: !BufN(n),
+    o: int(o)
+): [r:int | r >= ~1; r <= 2147483647] int(r)
 
 (* Checked readers for consumers that still hold the image as an unindexed Buf: a read that is
    not inside the file is reported, never read: sfnt_be16 and sfnt_be32 answer ~1 (like the 32-bit
@@ -239,8 +255,8 @@ fun sfnt_info(face: !SfntFace): SfntInfo
 (* The face read under the image of m bytes. A face parsed at another length (never one
    parsed from these bytes) is rejected: the answer is the empty face of the image (no glyphs,
    no tables), so lookups find nothing, never a stray byte. Nothing is printed. *)
-fun sfnt_info_bind{m:nat}(info: SfntInfo, m: int(m)): SfntInfoOf(m)
-fun sfnt_info_empty{m:nat}(m: int(m)): SfntInfoOf(m)
+fun sfnt_info_bind{m:nat | m <= SZ_MAX}(info: SfntInfo, m: int(m)): SfntInfoOf(m)
+fun sfnt_info_empty{m:nat | m <= SZ_MAX}(m: int(m)): SfntInfoOf(m)
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar.
    The face is one of the first m bytes (its length) of an owner of capacity n. A glyph word the
    bytes place outside the subtable (bytes other than the parsed ones) is glyph 0, as data. *)

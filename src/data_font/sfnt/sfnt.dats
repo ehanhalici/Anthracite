@@ -8,17 +8,52 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/arith.sats"
-#include "mem_array.hats"
 
-(* ---- proven readers of the indexed image ---- *)
+(* ---- checked readers of an unindexed image (consumers outside the sfnt module) ---- *)
 
-implement sfnt_u16(b, o) = bufn_get(b, o) * BYTE_RADIX + bufn_get(b, o + 1)
+(* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
+macdef NO_WORD = arith_neg(1)
+
+(* buf_peek answers [~1,255]: ~1 is a read outside the file. *)
+fun join16{h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(
+    hi: int(h),
+    lo: int(l)
+): [r:int | r >= ~1; r <= 65535] int(r) =
+    if hi < 0 then
+        NO_WORD
+    else if lo < 0 then
+        NO_WORD
+    else
+        arith_add(arith_mul(hi, 256), lo)
+
+implement sfnt_be16(b, p) = join16(buf_peek(b, p), buf_peek(b, iadd(p, 1)))
+
+implement sfnt_be32(b, p) = let
+    val hi = sfnt_be16(b, p)
+in
+    if hi < 0 then
+        NO_WORD
+    else if hi > 32767 then
+        NO_WORD
+    else let
+        val lo = sfnt_be16(b, iadd(p, 2))
+    in
+        if lo < 0 then
+            NO_WORD
+        else
+            arith_add(arith_mul(hi, 65536), lo)
+    end
+end
+
+(* The proven readers for a caller that carries no bound on the image: the one offset sum of each
+   (o + 1, o + 2) is the checked add, as before; the values are proven. *)
+implement sfnt_u16(b, o) = arith_add(arith_mul(bufn_get(b, o), BYTE_RADIX), bufn_get(b, o + 1))
 
 implement sfnt_s16(b, o) = let
     val v = sfnt_u16(b, o)
 in
     if v >= WORD16_SIGN_BIT then
-        v - WORD16_MODULUS
+        arith_sub(v, WORD16_MODULUS)
     else
         v
 end
@@ -27,39 +62,39 @@ implement sfnt_u32(b, o) = let
     val hi = sfnt_u16(b, o)
 in
     if hi >= WORD16_SIGN_BIT then
-        ~1
+        NO_WORD
     else
-        hi * WORD16_MODULUS + sfnt_u16(b, o + 2)
+        arith_add(arith_mul(hi, WORD16_MODULUS), sfnt_u16(b, o + 2))
 end
 
-(* ---- checked readers of an unindexed image (consumers outside the sfnt module) ---- *)
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). The readers
+   above are the one part of the file that is not strict: sfnt_be16 and sfnt_be32 take a plain int
+   offset that no proof can bound (their last caller is the conformance fixture), and sfnt_u16,
+   sfnt_s16 and sfnt_u32 serve the callers whose image index carries no SZ_MAX bound; both groups go
+   with those callers. The module's own code reads through the proven twins below. *)
+#include "foundation/arith_strict.hats"
+#include "mem_array.hats"
 
-(* buf_peek answers [~1,255]: ~1 is a read outside the file. *)
-fun join16{h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(
-    hi: int(h),
-    lo: int(l)
-): [r:int | r >= ~1; r <= 65535] int(r) =
-    if hi < 0 then
-        ~1
-    else if lo < 0 then
+(* ---- proven readers of the indexed image ---- *)
+
+implement sfnt_u16_at(b, o) = bufn_get(b, o) * BYTE_RADIX + bufn_get(b, o + 1)
+
+implement sfnt_s16_at(b, o) = let
+    val v = sfnt_u16_at(b, o)
+in
+    if v >= WORD16_SIGN_BIT then
+        v - WORD16_MODULUS
+    else
+        v
+end
+
+implement sfnt_u32_at(b, o) = let
+    val hi = sfnt_u16_at(b, o)
+in
+    if hi >= WORD16_SIGN_BIT then
         ~1
     else
-        hi * 256 + lo
-
-implement sfnt_be16(b, p) = join16(buf_peek(b, p), buf_peek(b, iadd(p, 1)))
-
-implement sfnt_be32(b, p) = let
-    val hi = sfnt_be16(b, p)
-in
-    if hi < 0 then
-        ~1
-    else if hi > 32767 then
-        ~1
-    else let
-        val lo = sfnt_be16(b, iadd(p, 2))
-    in
-        if lo < 0 then ~1 else hi * 65536 + lo
-    end
+        hi * WORD16_MODULUS + sfnt_u16_at(b, o + 2)
 end
 
 (* Encode the four ASCII bytes in network order without an opaque decimal tag. The characters are
@@ -175,7 +210,7 @@ typedef SpanPair = [o,l:nat | o + l <= SZ_MAX] @{
    floor and alignment, the span inside the file and outside the directory. The span is
    proven here, once; its offset and length are kept as pair i for the overlap sort. *)
 fun directory_pass
-    {n,m,p,r,i,t:nat | m <= n; m <= SZ_MAX; p + 16 * r <= m; i + r == t; t <= SZ_MAX}
+    {n,m,p,r,i,t:nat | m <= n; m <= SZ_MAX; p + 16 * r <= m; i + r == t; t <= SZ_MAX; n <= SZ_MAX}
     {la:addr}
     .<r>.
 (
@@ -195,9 +230,9 @@ fun directory_pass
     if r = 0 then
         true
     else let
-        val tag = sfnt_u32(b, p)
-        val off = sfnt_u32(b, arith_add(p, 8))
-        val length = sfnt_u32(b, arith_add(p, 12))
+        val tag = sfnt_u32_at(b, p)
+        val off = sfnt_u32_at(b, arith_add(p, 8))
+        val length = sfnt_u32_at(b, arith_add(p, 12))
     in
         if ile(tag, previous) then
             false
@@ -444,14 +479,9 @@ fun sort_disjoint{l1,l2,l3:addr}{t:nat | t <= SZ_MAX}(
         false
 
 (* The t records at d+12: every span valid (kept in dir) and no two non-empty spans overlap. *)
-fun directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t <= m}(
-    b: !BufN(n),
-    len: int(m),
-    d: int(d),
-    t: int(t),
-    floor: int,
-    dir: &SfntDirOf(m) >> _
-): bool =
+fun directory_scan
+    {n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t <= m; n <= SZ_MAX}
+(b: !BufN(n), len: int(m), d: int(d), t: int(t), floor: int, dir: &SfntDirOf(m) >> _): bool =
     if t = 0 then
         false
     else let
@@ -496,7 +526,7 @@ fun outline_kind_of(ver: int): SfntOutlineKind =
 
 (* ---- glyph locations ---- *)
 
-fun loca_long_check{n,lo,i,r:nat | lo + 4 * (i + r) <= n} .<r>. (
+fun loca_long_check{n,lo,i,r:nat | lo + 4 * (i + r) <= n; n <= SZ_MAX} .<r>. (
     r: int(r),
     b: !BufN(n),
     lo: int(lo),
@@ -507,7 +537,7 @@ fun loca_long_check{n,lo,i,r:nat | lo + 4 * (i + r) <= n} .<r>. (
     if r = 0 then
         true
     else let
-        val at = sfnt_u32(b, lo + 4 * i)
+        val at = sfnt_u32_at(b, lo + 4 * i)
     in
         if ilt(at, previous) orelse igt(at, limit) then
             false
@@ -515,7 +545,7 @@ fun loca_long_check{n,lo,i,r:nat | lo + 4 * (i + r) <= n} .<r>. (
             loca_long_check(r - 1, b, lo, i + 1, at, limit)
     end
 
-fun loca_short_check{n,lo,i,r:nat | lo + 2 * (i + r) <= n} .<r>. (
+fun loca_short_check{n,lo,i,r:nat | lo + 2 * (i + r) <= n; n <= SZ_MAX} .<r>. (
     r: int(r),
     b: !BufN(n),
     lo: int(lo),
@@ -526,7 +556,7 @@ fun loca_short_check{n,lo,i,r:nat | lo + 2 * (i + r) <= n} .<r>. (
     if r = 0 then
         true
     else let
-        val at = sfnt_u16(b, lo + 2 * i) * 2
+        val at = sfnt_u16_at(b, lo + 2 * i) * 2
     in
         if ilt(at, previous) orelse igt(at, limit) then
             false
@@ -562,13 +592,11 @@ typedef CmapCandidate(m:int) = [o,l:nat | o + l <= m] @{
     score = int
 }
 
-fun cmap_candidate_at{n,m:nat | m <= n}{c,cl,p:nat | c + cl <= m; c + 4 <= p; p + 8 <= c + cl}(
-    b: !BufN(n),
-    c: int(c),
-    cl: int(cl),
-    p: int(p)
-): CmapCandidate(m) = let
-    val off = sfnt_u32(b, p + 4)
+fun cmap_candidate_at
+    {n,m:nat | m <= n; n <= SZ_MAX}
+    {c,cl,p:nat | c + cl <= m; c + 4 <= p; p + 8 <= c + cl}
+(b: !BufN(n), c: int(c), cl: int(cl), p: int(p)): CmapCandidate(m) = let
+    val off = sfnt_u32_at(b, p + 4)
     val bad: CmapCandidate(m) = @{offset = c, length = 0, format = 0, score = ~1}
 in
     if off < 0 then
@@ -577,15 +605,15 @@ in
         bad
     else let
         val at = c + off
-        val fmt = sfnt_u16(b, at)
+        val fmt = sfnt_u16_at(b, at)
         val len = (
             if fmt = 12 then (
                 if off <= cl - 16 then
-                    sfnt_u32(b, at + 4)
+                    sfnt_u32_at(b, at + 4)
                 else
-                    sfnt_u16(b, at + 2)
+                    sfnt_u16_at(b, at + 2)
             ) else
-                sfnt_u16(b, at + 2)
+                sfnt_u16_at(b, at + 2)
         ): [r:int | r >= ~1] int(r)
     in
         if len < 0 then
@@ -597,13 +625,13 @@ in
                 offset = at,
                 length = len,
                 format = fmt,
-                score = cmap_encoding_score(sfnt_u16(b, p), sfnt_u16(b, p + 2), fmt)
+                score = cmap_encoding_score(sfnt_u16_at(b, p), sfnt_u16_at(b, p + 2), fmt)
             }
     end
 end
 
 fun cmap_choose
-    {n,m:nat | m <= n}
+    {n,m:nat | m <= n; n <= SZ_MAX}
     {c,cl,p,r:nat | c + cl <= m; c + 4 <= p; p + 8 * r <= c + cl}
     .<r>.
 (
@@ -635,15 +663,15 @@ fun cmap_choose
             )
     end
 
-fun cmap_selection{n,m:nat | m <= n}{c,cl:nat | c + cl <= m; 4 <= cl}(
+fun cmap_selection{n,m:nat | m <= n; n <= SZ_MAX}{c,cl:nat | c + cl <= m; 4 <= cl}(
     b: !BufN(n),
     c: int(c),
     cl: int(cl)
 ): CmapCandidate(m) = let
-    val k = sfnt_u16(b, c + 2)
+    val k = sfnt_u16_at(b, c + 2)
     val none: CmapCandidate(m) = @{offset = c, length = cl, format = 0, score = 0}
 in
-    if ine(sfnt_u16(b, c), 0) then
+    if ine(sfnt_u16_at(b, c), 0) then
         none
     else if 4 + 8 * k > cl then
         none
@@ -654,13 +682,13 @@ end
 (* Format 4 glyph ids: the glyph word of code k of a segment is read at q + 2k, proven
    inside the subtable by the one span check of the segment. *)
 fun cmap4_range_codes
-    {n,o,q,k,r,dl,g:nat | o + q + 2 * (k + r) <= n; dl <= 65535; g <= 65535}
+    {n,o,q,k,r,dl,g:nat | o + q + 2 * (k + r) <= n; dl <= 65535; g <= 65535; n <= SZ_MAX}
     .<r>.
 (r: int(r), b: !BufN(n), o: int(o), q: int(q), k: int(k), delta: int(dl), glyphs: int(g)): bool =
     if r = 0 then
         true
     else let
-        val word = sfnt_u16(b, o + q + 2 * k)
+        val word = sfnt_u16_at(b, o + q + 2 * k)
         val gid =
             if word = 0 then
                 0
@@ -686,20 +714,14 @@ fun cmap4_delta_codes{r,c,dl,g:nat | c + r <= 65536; dl <= 65535; g <= 65535} .<
     else
         cmap4_delta_codes(r - 1, cp + 1, delta, glyphs)
 
-fun cmap4_segment_valid{n,o,l,s,i,g:nat | o + l <= n; 16 + 8 * s <= l; i < s; g <= 65535}(
-    b: !BufN(n),
-    o: int(o),
-    l: int(l),
-    s: int(s),
-    i: int(i),
-    previous: int,
-    glyphs: int(g)
-): bool = let
-    val finish = sfnt_u16(b, o + 14 + 2 * i)
-    val start = sfnt_u16(b, o + 16 + 2 * (s + i))
-    val delta = sfnt_u16(b, o + 16 + 2 * (2 * s + i))
+fun cmap4_segment_valid
+    {n,o,l,s,i,g:nat | o + l <= n; 16 + 8 * s <= l; i < s; g <= 65535; n <= SZ_MAX}
+(b: !BufN(n), o: int(o), l: int(l), s: int(s), i: int(i), previous: int, glyphs: int(g)): bool = let
+    val finish = sfnt_u16_at(b, o + 14 + 2 * i)
+    val start = sfnt_u16_at(b, o + 16 + 2 * (s + i))
+    val delta = sfnt_u16_at(b, o + 16 + 2 * (2 * s + i))
     val at = 16 + 2 * (3 * s + i)
-    val range = sfnt_u16(b, o + at)
+    val range = sfnt_u16_at(b, o + at)
 in
     if not(igt(start, previous)) then
         false
@@ -717,7 +739,10 @@ in
         cmap4_range_codes(finish - start + 1, b, o, at + range, 0, delta, glyphs)
 end
 
-fun cmap4_segments{n,o,l,s,i,r,g:nat | o + l <= n; 16 + 8 * s <= l; i + r == s; g <= 65535} .<r>. (
+fun cmap4_segments
+    {n,o,l,s,i,r,g:nat | o + l <= n; 16 + 8 * s <= l; i + r == s; g <= 65535; n <= SZ_MAX}
+    .<r>.
+(
     r: int(r),
     b: !BufN(n),
     o: int(o),
@@ -732,9 +757,9 @@ fun cmap4_segments{n,o,l,s,i,r,g:nat | o + l <= n; 16 + 8 * s <= l; i + r == s; 
     else if not(cmap4_segment_valid(b, o, l, s, i, previous, glyphs)) then
         false
     else
-        cmap4_segments(r - 1, b, o, l, s, i + 1, sfnt_u16(b, o + 14 + 2 * i), glyphs)
+        cmap4_segments(r - 1, b, o, l, s, i + 1, sfnt_u16_at(b, o + 14 + 2 * i), glyphs)
 
-fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535} .<r>. (
+fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535; n <= SZ_MAX} .<r>. (
     r: int(r),
     b: !BufN(n),
     p: int(p),
@@ -744,9 +769,9 @@ fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535} .<r>. (
     if r = 0 then
         true
     else let
-        val start = sfnt_u32(b, p)
-        val finish = sfnt_u32(b, p + 4)
-        val gid = sfnt_u32(b, p + 8)
+        val start = sfnt_u32_at(b, p)
+        val finish = sfnt_u32_at(b, p + 4)
+        val gid = sfnt_u32_at(b, p + 8)
     in
         if ile(start, previous) then
             false
@@ -765,7 +790,7 @@ fun cmap12_groups{n,p,r,g:nat | p + 12 * r <= n; g <= 65535} .<r>. (
     end
 
 (* The selected subtable validated and typed: None when it is not a usable cmap. *)
-fun character_map{n,m,g:nat | m <= n; g <= 65535}(
+fun character_map{n,m,g:nat | m <= n; g <= 65535; n <= SZ_MAX}(
     b: !BufN(n),
     selected: CmapCandidate(m),
     glyphs: int(g)
@@ -778,7 +803,7 @@ in
     else if l < 16 then
         None_vt()
     else if ieq(selected.format, 4) then let
-        val doubled = sfnt_u16(b, o + 6)
+        val doubled = sfnt_u16_at(b, o + 6)
         val s = half(doubled)
     in
         if s <= 0 then
@@ -787,18 +812,18 @@ in
             None_vt()
         else if 16 + 8 * s > l then
             None_vt()
-        else if ine(sfnt_u16(b, o + 14 + 2 * s), 0) then
+        else if ine(sfnt_u16_at(b, o + 14 + 2 * s), 0) then
             None_vt()
         else if not(cmap4_segments(s, b, o, l, s, 0, ~1, glyphs)) then
             None_vt()
         else
             Some_vt(@{kind = CmapSegmented(), offset = o, length = l, segs = s, groups = 0})
     end else if ieq(selected.format, 12) then let
-        val g = sfnt_u32(b, o + 12)
+        val g = sfnt_u32_at(b, o + 12)
     in
         if g < 0 then
             None_vt() (* a count beyond the signed domain *)
-        else if ine(sfnt_u16(b, o + 2), 0) then
+        else if ine(sfnt_u16_at(b, o + 2), 0) then
             None_vt()
         else if g > arith_ndiv(arith_sub(l, 16), 12) then
             None_vt() (* keeps 12*g below the signed limit *)
@@ -826,7 +851,7 @@ fun outline_tables_present{m:nat}(dir: SfntDirOf(m), outline: SfntOutlineKind): 
     | OutlineCff() => dir.cff.length >= 4
 
 (* The CFF table is parsed against the image; glyphs is the maxp count it must match. *)
-fun cff_outline_valid{n,m:nat | m <= n}(
+fun cff_outline_valid{n,m:nat | m <= n; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     dir: SfntDirOf(m),
@@ -852,7 +877,7 @@ fun loca_flag{lb:bool}(w: LocaWidth(lb)): bool(lb) =
 fun loca_width_of{f:int}(format: int(f)): [lb:bool] LocaWidth(lb) =
     if format = 1 then LocaLong() else LocaShort()
 
-fun loca_fits{lb:bool}{e,l:nat}(
+fun loca_fits{lb:bool}{e,l:nat | e <= 65536}(
     w: LocaWidth(lb),
     e: int(e),
     l: int(l)
@@ -870,7 +895,8 @@ fun face_info
         mm <= g;
         mm > 0;
         ho + hl <= m;
-        4 * mm + 2 * (g - mm) <= hl
+        4 * mm + 2 * (g - mm) <= hl;
+        n <= SZ_MAX
     }
 (
     b: !BufN(n),
@@ -949,7 +975,7 @@ end
 
 (* head, hhea and maxp are read once their lengths are proven; hmtx and loca are proven
    against the counts they hold. *)
-fun parse_static{n,m:nat | m <= n}(
+fun parse_static{n,m:nat | m <= n; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     dir: SfntDirOf(m),
@@ -974,20 +1000,20 @@ in
     else if not(outline_tables_present{m}(dir, outline)) then
         InvalidSfnt(SfntOutline())
     else let
-        val units = sfnt_u16(b, h.offset + 18)
-        val fmt = sfnt_s16(b, h.offset + 50)
-        val glyphs = sfnt_u16(b, x.offset + 4)
-        val count = sfnt_u16(b, a.offset + 34)
+        val units = sfnt_u16_at(b, h.offset + 18)
+        val fmt = sfnt_s16_at(b, h.offset + 50)
+        val glyphs = sfnt_u16_at(b, x.offset + 4)
+        val count = sfnt_u16_at(b, a.offset + 34)
     in
-        if ine(sfnt_u32(b, h.offset + 12), 1594834165) then
+        if ine(sfnt_u32_at(b, h.offset + 12), 1594834165) then
             InvalidSfnt(SfntMetrics())
         else if ilt(units, 16) orelse igt(units, 16384) then
             InvalidSfnt(SfntMetrics())
         else if not(ieq(fmt, 0) orelse ieq(fmt, 1)) then
             InvalidSfnt(SfntMetrics())
-        else if ine(sfnt_s16(b, a.offset + 32), 0) then
+        else if ine(sfnt_s16_at(b, a.offset + 32), 0) then
             InvalidSfnt(SfntMetrics())
-        else if not(maxp_version_ok(sfnt_u32(b, x.offset), outline)) then
+        else if not(maxp_version_ok(sfnt_u32_at(b, x.offset), outline)) then
             InvalidSfnt(SfntMetrics())
         else if count <= 0 then
             InvalidSfnt(SfntMetrics())
@@ -1027,9 +1053,9 @@ in
                     t,
                     outline,
                     units,
-                    sfnt_s16(b, a.offset + 4),
-                    sfnt_s16(b, a.offset + 6),
-                    sfnt_s16(b, a.offset + 8),
+                    sfnt_s16_at(b, a.offset + 4),
+                    sfnt_s16_at(b, a.offset + 6),
+                    sfnt_s16_at(b, a.offset + 8),
                     glyphs,
                     count,
                     width,
@@ -1040,7 +1066,7 @@ in
 end
 
 (* The face whose directory starts at d; table data starts at or past floor. *)
-fun parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX}(
+fun parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX; d <= SZ_MAX; n <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
@@ -1049,14 +1075,14 @@ fun parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX}(
     if d + 4 > len then
         InvalidSfnt(SfntContainer())
     else let
-        val ver = sfnt_u32(b, d)
+        val ver = sfnt_u32_at(b, d)
     in
         if not(sfnt_container_valid(ver)) then
             InvalidSfnt(SfntContainer())
         else if d + 12 > len then
             InvalidSfnt(SfntDirectoryNoted(SfntNoteDirectoryHeaderOutsideFile()))
         else let
-            val t = sfnt_u16(b, d + 4)
+            val t = sfnt_u16_at(b, d + 4)
         in
             if d + 12 + 16 * t > len then
                 InvalidSfnt(SfntDirectoryNoted(SfntNoteDirectoryInvalid()))
@@ -1073,17 +1099,17 @@ fun parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX}(
 
 #include "data_font/sfnt/private/ttc_parse.hats"
 
-fun parse_indexed{n:nat}(b: !BufN(n)): SfntParsed = let
+fun parse_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n)): SfntParsed = let
     val len = bufn_len(b)
 in
     if len < 12 then
         InvalidSfnt(SfntDirectory())
-    else if ieq(sfnt_u32(b, 0), table_tag('t', 't', 'c', 'f')) then
+    else if ieq(sfnt_u32_at(b, 0), table_tag('t', 't', 'c', 'f')) then
         parse_ttc(b, len)
-    else if not(sfnt_container_valid(sfnt_u32(b, 0))) then
+    else if not(sfnt_container_valid(sfnt_u32_at(b, 0))) then
         InvalidSfnt(SfntContainer())
     else
-        parse_face_at(b, len, 0, 12 + 16 * sfnt_u16(b, 4))
+        parse_face_at(b, len, 0, 12 + 16 * sfnt_u16_at(b, 4))
 end
 
 implement sfnt_parse(b) = let
@@ -1266,7 +1292,7 @@ implement sfnt_info_slot{m}(info, table) =
 
 (* A face parsed at another length is rejected: its answer is the empty face of the image, the
    data every lookup reads as "nothing" (glyph 0, zero metrics, the empty span). *)
-fun info_bound{n,m:nat}(info: SfntInfoOf(n), m: int(m)): SfntInfoOf(m) =
+fun info_bound{n,m:nat | m <= SZ_MAX}(info: SfntInfoOf(n), m: int(m)): SfntInfoOf(m) =
     if info.image = m then
         info
     else
@@ -1279,8 +1305,10 @@ implement sfnt_info_bind{m}(info, m) = info_bound(info, m)
 (* Glyph 0 is the face's missing glyph (.notdef): the answer for a code it does not map. *)
 macdef NOTDEF_GLYPH = 0
 
-fun midpoint{lo,hi:nat | lo < hi}(lo: int(lo), hi: int(hi)): [m:nat | lo <= m; m < hi] int(m) =
-    lo + half(hi - lo)
+fun midpoint{lo,hi:nat | lo < hi; hi <= SZ_MAX}(
+    lo: int(lo),
+    hi: int(hi)
+): [m:nat | lo <= m; m < hi] int(m) = lo + half(hi - lo)
 
 fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
     a: int(a),
@@ -1294,7 +1322,9 @@ fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
 (* The glyph of code c in segment i; the glyph word of a range segment is read after one
    check against the subtable (the parse proved every such word inside it; the per-segment fact
    is about the bytes, not a fact of the type, so the check stays and a miss maps to no glyph). *)
-fun cmap4_gid_n{n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8 * s <= l; i < s; st <= c}(
+fun cmap4_gid_n
+    {n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8 * s <= l; i < s; st <= c; c <= 65535; o + l <= SZ_MAX}
+(
     b: !BufN(n),
     o: int(o),
     l: int(l),
@@ -1303,9 +1333,9 @@ fun cmap4_gid_n{n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8 * s <= l; i < s; st <= c
     c: int(c),
     start: int(st)
 ): [g:nat] int(g) = let
-    val delta = sfnt_u16(b, o + 16 + 2 * (2 * s + i))
+    val delta = sfnt_u16_at(b, o + 16 + 2 * (2 * s + i))
     val at = 16 + 2 * (3 * s + i)
-    val range = sfnt_u16(b, o + at)
+    val range = sfnt_u16_at(b, o + at)
 in
     if range = 0 then (
         if c <= WORD16_MAX_VALUE then
@@ -1318,14 +1348,24 @@ in
         if rel + 2 > l then
             NOTDEF_GLYPH (* a word outside the subtable is no glyph *)
         else let
-            val word = sfnt_u16(b, o + rel)
+            val word = sfnt_u16_at(b, o + rel)
         in
             if word = 0 then 0 else word16_sum(word, delta)
         end
     end
 end
 
-fun cmap4_search_n{n,o,l,s,lo,hi,k,c:nat | o + l <= n; 16 + 8 * s <= l; lo <= hi; hi <= s} .<k>. (
+fun cmap4_search_n
+    {n,o,l,s,lo,hi,k,c:nat |
+        o + l <= n;
+        16 + 8 * s <= l;
+        lo <= hi;
+        hi <= s;
+        c <= 65535;
+        o + l <= SZ_MAX
+    }
+    .<k>.
+(
     k: int(k),
     b: !BufN(n),
     o: int(o),
@@ -1341,8 +1381,8 @@ fun cmap4_search_n{n,o,l,s,lo,hi,k,c:nat | o + l <= n; 16 + 8 * s <= l; lo <= hi
         0
     else let
         val mid = midpoint(lo, hi)
-        val endcp = sfnt_u16(b, o + 14 + 2 * mid)
-        val startcp = sfnt_u16(b, o + 16 + 2 * (s + mid))
+        val endcp = sfnt_u16_at(b, o + 14 + 2 * mid)
+        val startcp = sfnt_u16_at(b, o + 16 + 2 * (s + mid))
     in
         if c > endcp then
             cmap4_search_n(k - 1, b, o, l, s, c, mid + 1, hi)
@@ -1352,7 +1392,17 @@ fun cmap4_search_n{n,o,l,s,lo,hi,k,c:nat | o + l <= n; 16 + 8 * s <= l; lo <= hi
             cmap4_gid_n(b, o, l, s, mid, c, startcp)
     end
 
-fun cmap12_search_n{n,o,l,g,lo,hi,k,c:nat | o + l <= n; 16 + 12 * g <= l; lo <= hi; hi <= g} .<k>. (
+fun cmap12_search_n
+    {n,o,l,g,lo,hi,k,c:nat |
+        o + l <= n;
+        16 + 12 * g <= l;
+        lo <= hi;
+        hi <= g;
+        c <= UNICODE_MAX_SCALAR;
+        o + l <= SZ_MAX
+    }
+    .<k>.
+(
     k: int(k),
     b: !BufN(n),
     o: int(o),
@@ -1369,20 +1419,22 @@ fun cmap12_search_n{n,o,l,g,lo,hi,k,c:nat | o + l <= n; 16 + 12 * g <= l; lo <= 
     else let
         val mid = midpoint(lo, hi)
         val at = o + 16 + 12 * mid
-        val start = sfnt_u32(b, at)
-        val finish = sfnt_u32(b, at + 4)
+        val start = sfnt_u32_at(b, at)
+        val finish = sfnt_u32_at(b, at + 4)
     in
         if c < start then
             cmap12_search_n(k - 1, b, o, l, g, c, lo, mid)
         else if c > finish then
             cmap12_search_n(k - 1, b, o, l, g, c, mid + 1, hi)
         else let
-            val gid = sfnt_u32(b, at + 8) + (c - start)
+            val first = sfnt_u32_at(b, at + 8)
         in
-            if gid >= 0 then
-                gid
-            else
+            if first < 0 then
                 NOTDEF_GLYPH (* a start id beyond the signed domain *)
+            else if first > WORD16_MAX_VALUE then
+                NOTDEF_GLYPH (* the parse kept every start id below the glyph count *)
+            else
+                first + (c - start)
         end
     end
 
@@ -1490,17 +1542,22 @@ implement sfnt_map_direct(d, b, info, cp) =
 
 (* Glyph k below g: its advance is long metric min(k, m-1), its bearing the long metric's
    or the trailing bearing k - m; hmtx holds both by the type of the face. *)
-fun metrics_at{n,ho,g,m,k:nat | m <= g; m > 0; ho + 4 * m + 2 * (g - m) <= n; k < g}(
-    b: !BufN(n),
-    ho: int(ho),
-    g: int(g),
-    m: int(m),
-    k: int(k)
-): GlyphMetrics =
+fun metrics_at
+    {n,ho,g,m,k:nat |
+        m <= g;
+        m > 0;
+        ho + 4 * m + 2 * (g - m) <= n;
+        k < g;
+        ho + 4 * m + 2 * (g - m) <= SZ_MAX
+    }
+(b: !BufN(n), ho: int(ho), g: int(g), m: int(m), k: int(k)): GlyphMetrics =
     if k < m then
-        @{advance = sfnt_u16(b, ho + 4 * k), bearing = sfnt_s16(b, ho + 4 * k + 2)}
+        @{advance = sfnt_u16_at(b, ho + 4 * k), bearing = sfnt_s16_at(b, ho + 4 * k + 2)}
     else
-        @{advance = sfnt_u16(b, ho + 4 * (m - 1)), bearing = sfnt_s16(b, ho + 4 * m + 2 * (k - m))}
+        @{
+            advance = sfnt_u16_at(b, ho + 4 * (m - 1)),
+            bearing = sfnt_s16_at(b, ho + 4 * m + 2 * (k - m))
+        }
 
 (* The metrics of glyph id k: an id outside the face has none (zero). *)
 fun metrics_of{n,m,k:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), k: int(k)): GlyphMetrics =
@@ -1526,7 +1583,7 @@ fun glyph_span_empty{m,go:nat | go <= m}(glyf: int(go)): SfntSpanOf(m) =
 (* The loca pair is compared once: the glyph lies after the glyf start and inside the image,
    else it is rejected and empty. The parse proved the pairs ordered and inside glyf, but that is
    a fact of the bytes at each entry, not of the type: the three comparisons stay. *)
-fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1}(
+fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1; m <= SZ_MAX}(
     m: int(m),
     glyf: int(go),
     start: int(s),
@@ -1542,18 +1599,9 @@ fun glyph_span_between{m,go,s,f:int | go <= m; go >= 0; s >= ~1; f >= ~1}(
         @{offset = glyf + start, length = finish - start}
 
 (* Entry k and k+1 of a long loca (4-byte entries), k below the glyph count (so k + 2 <= loca_entries). *)
-fun glyph_span_long{n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 4 * e <= ll; k + 2 <= e}(
-    b: !BufN(n),
-    m: int(m),
-    lo: int(lo),
-    ll: int(ll),
-    e: int(e),
-    glyf: int(go),
-    k: int(k)
-): SfntSpanOf(m) = glyph_span_between(m, glyf, sfnt_u32(b, lo + 4 * k), sfnt_u32(b, lo + 4 * k + 4))
-
-(* The same over a short loca (2-byte entries, the offset divided by 2). *)
-fun glyph_span_short{n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 2 * e <= ll; k + 2 <= e}(
+fun glyph_span_long
+    {n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 4 * e <= ll; k + 2 <= e; m <= SZ_MAX}
+(
     b: !BufN(n),
     m: int(m),
     lo: int(lo),
@@ -1562,7 +1610,21 @@ fun glyph_span_short{n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 2 * e
     glyf: int(go),
     k: int(k)
 ): SfntSpanOf(m) =
-    glyph_span_between(m, glyf, sfnt_u16(b, lo + 2 * k) * 2, sfnt_u16(b, lo + 2 * k + 2) * 2)
+    glyph_span_between(m, glyf, sfnt_u32_at(b, lo + 4 * k), sfnt_u32_at(b, lo + 4 * k + 4))
+
+(* The same over a short loca (2-byte entries, the offset divided by 2). *)
+fun glyph_span_short
+    {n,m,lo,ll,e,k,go:nat | m <= n; lo + ll <= m; go <= m; 2 * e <= ll; k + 2 <= e; m <= SZ_MAX}
+(
+    b: !BufN(n),
+    m: int(m),
+    lo: int(lo),
+    ll: int(ll),
+    e: int(e),
+    glyf: int(go),
+    k: int(k)
+): SfntSpanOf(m) =
+    glyph_span_between(m, glyf, sfnt_u16_at(b, lo + 2 * k) * 2, sfnt_u16_at(b, lo + 2 * k + 2) * 2)
 
 implement sfnt_glyph_span_n(b, info, gid) = let
     val lo = info.loca

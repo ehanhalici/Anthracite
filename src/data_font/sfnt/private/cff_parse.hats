@@ -31,10 +31,12 @@ typedef CffSpanOf(lim:int) = [b:bool][o,l:nat | o + l <= lim; b || (o == 0 && l 
 fun cff_span_none{lim:nat}(lim: int(lim)): CffSpanOf(lim) =
     @{present = false, offset = 0, length = 0}
 
-fun cff_u16{c,p:nat | p + 2 <= c}(b: !BufN(c), p: int(p)): [r:nat | r <= 65535] int(r) =
-    bufn_get(b, p) * 256 + bufn_get(b, p + 1)
+fun cff_u16{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
+    b: !BufN(c),
+    p: int(p)
+): [r:nat | r <= 65535] int(r) = bufn_get(b, p) * 256 + bufn_get(b, p + 1)
 
-fun cff_s16{c,p:nat | p + 2 <= c}(
+fun cff_s16{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
     b: !BufN(c),
     p: int(p)
 ): [r:int | r >= ~32768; r <= 32767] int(r) = let
@@ -44,7 +46,7 @@ in
 end
 
 (* sz * k for an offset size sz of 1 to 4 bytes: a sum of at most four terms, so it stays linear. *)
-fun cff_scaled{s,k:nat | 1 <= s; s <= 4}(
+fun cff_scaled{s,k:nat | 1 <= s; s <= 4; k <= 65536}(
     sz: int(s),
     k: int(k)
 ): [r:nat | k <= r; r <= 4 * k] int(r) =
@@ -57,24 +59,40 @@ fun cff_scaled{s,k:nat | 1 <= s; s <= 4}(
     else
         k + k + k + k
 
-fun cff_off_acc{c,p,r,a:nat | p + r <= c} .<r>. (
-    rem: int(r),
+(* The offset of sz bytes (1 to 3) at p, most significant first: below 2^24. *)
+fun cff_off_short{c,p,sz:nat | p + sz <= c; c <= SZ_MAX; 1 <= sz; sz <= 3}(
     b: !BufN(c),
     p: int(p),
-    acc: int(a)
-): [v:nat] int(v) =
-    if rem = 0 then
-        acc
+    sz: int(sz)
+): [v:nat | v <= 16777215] int(v) =
+    if sz = 1 then
+        bufn_get(b, p)
+    else if sz = 2 then
+        bufn_get(b, p) * 256 + bufn_get(b, p + 1)
     else
-        cff_off_acc(rem - 1, b, p + 1, acc * 256 + bufn_get(b, p))
+        (bufn_get(b, p) * 256 + bufn_get(b, p + 1)) * 256 + bufn_get(b, p + 2)
 
-(* An offset record of sz bytes at p: ~1 when it does not lie inside [0, lim) or has the top bit set. *)
-fun cff_read_off{c,lim,p,sz:nat | lim <= c}(
+(* The offset of 4 bytes at p: ~1 when its top bit is set. *)
+fun cff_off_long{c,p:nat | p + 4 <= c; c <= SZ_MAX}(
+    b: !BufN(c),
+    p: int(p)
+): [v:int | v >= ~1] int(v) = let
+    val top = bufn_get(b, p)
+in
+    if top > 127 then
+        ~1
+    else
+        ((top * 256 + bufn_get(b, p + 1)) * 256 + bufn_get(b, p + 2)) * 256 + bufn_get(b, p + 3)
+end
+
+(* An offset record of sz bytes at p: ~1 when it does not lie inside [0, lim) or has the top bit set;
+   an answer from 0 up says the record lies inside lim (p + sz <= lim). *)
+fun cff_read_off{c,lim,p,sz:nat | lim <= c; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p),
     sz: int(sz)
-): [r:int | r >= ~1] int(r) =
+): [r:int | r >= ~1; (r < 0 || p + sz <= lim)] int(r) =
     if sz < 1 then
         ~1
     else if sz > 4 then
@@ -83,15 +101,12 @@ fun cff_read_off{c,lim,p,sz:nat | lim <= c}(
         ~1
     else if sz > lim - p then
         ~1
-    else if sz = 4 then (
-        if bufn_get(b, p) > 127 then
-            ~1
-        else
-            cff_off_acc(sz, b, p, 0)
-    ) else
-        cff_off_acc(sz, b, p, 0)
+    else if sz = 4 then
+        cff_off_long(b, p)
+    else
+        cff_off_short(b, p, sz)
 
-fun cff_offsets_monotonic{c,lim,n,p,sz,prev,max_rel:nat | lim <= c} .<n>. (
+fun cff_offsets_monotonic{c,lim,n,p,sz,prev,max_rel:nat | lim <= c; c <= SZ_MAX} .<n>. (
     rem: int(n),
     b: !BufN(c),
     lim: int(lim),
@@ -113,7 +128,7 @@ fun cff_offsets_monotonic{c,lim,n,p,sz,prev,max_rel:nat | lim <= c} .<n>. (
             cff_offsets_monotonic(rem - 1, b, lim, p + sz, sz, o, max_rel)
     end
 
-fun cff_index_body{c,lim,k,pos:nat | lim <= c; pos + 3 <= lim; k <= 65535}(
+fun cff_index_body{c,lim,k,pos:nat | lim <= c; pos + 3 <= lim; k <= 65535; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     pos: int(pos),
@@ -158,7 +173,7 @@ in
     end
 end
 
-fun cff_index_read{c,lim:nat}{pos:int | lim <= c}(
+fun cff_index_read{c,lim:nat | c <= SZ_MAX}{pos:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
     pos: int(pos)
@@ -184,7 +199,7 @@ fun cff_index_read{c,lim:nat}{pos:int | lim <= c}(
    (the byte before the first item). Read once per lookup; a malformed or absent INDEX reads as
    the empty one (count 0), so it holds no item. The offset array lies inside lim (arr_bytes was
    compared with the bytes left once), the base is at most lim. *)
-typedef CffHeadOf(lim:int,k:int) = [s,a,bs:nat | 1 <= s; s <= 4; bs <= lim] @{
+typedef CffHeadOf(lim:int,k:int) = [s,a,bs:nat | 1 <= s; s <= 4; a <= lim; bs <= lim] @{
     count = int(k),
     off_size = int(s),
     arr = int(a),
@@ -196,7 +211,7 @@ typedef CffHead(lim:int) = [k:nat | k <= 65535] CffHeadOf(lim, k)
 fun cff_head_none{lim:nat}(lim: int(lim)): CffHead(lim) =
     @{count = 0, off_size = 1, arr = 0, base = 0}
 
-fun cff_index_head{c,lim:nat}{pos:int | lim <= c}(
+fun cff_index_head{c,lim:nat | c <= SZ_MAX}{pos:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
     pos: int(pos)
@@ -228,7 +243,7 @@ fun cff_index_head{c,lim:nat}{pos:int | lim <= c}(
 
 (* Item i of an INDEX whose header was read: i < count is the type of the index, so only the two
    offsets of the item are compared (with each other and with the bytes after the base). *)
-fun cff_index_item{c,lim,k,i:nat | lim <= c; i < k}(
+fun cff_index_item{c,lim,k,i:nat | lim <= c; i < k; k <= 65535; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     h: CffHeadOf(lim, k),
@@ -250,7 +265,7 @@ end
 
 (* Item item of the INDEX at pos, for an index read from outside (a glyph id, a font dict number):
    it is compared with the count once. *)
-fun cff_index_item_at{c,lim:nat}{pos,item:int | lim <= c; item >= 0}(
+fun cff_index_item_at{c,lim:nat | c <= SZ_MAX}{pos,item:int | lim <= c; item >= 0}(
     b: !BufN(c),
     lim: int(lim),
     pos: int(pos),
@@ -264,7 +279,7 @@ in
         cff_span_none(lim)
 end
 
-fun cff_signed32{c,p:nat | p + 4 <= c}(b: !BufN(c), p: int(p)): [v:int] int(v) = let
+fun cff_signed32{c,p:nat | p + 4 <= c; c <= SZ_MAX}(b: !BufN(c), p: int(p)): [v:int] int(v) = let
     val hi = cff_u16(b, p)
     val lo = cff_u16(b, p + 2)
 in
@@ -277,7 +292,7 @@ in
 end
 
 (* Where a real number ends: past the byte holding the terminating nibble, or at the dictionary end. *)
-fun cff_nibbles_end{c,p,r:nat | p + r <= c} .<r>. (
+fun cff_nibbles_end{c,p,r:nat | p + r <= c; c <= SZ_MAX} .<r>. (
     rem: int(r),
     b: !BufN(c),
     p: int(p)
@@ -398,10 +413,10 @@ typedef CffNumOf(p:int,lim:int) = [b:bool][q,v:int | p < q; q <= lim; b || v == 
     value = int(v)
 }
 
-fun cff_num_bad{p,lim:nat | p < lim}(p: int(p), lim: int(lim)): CffNumOf(p, lim) =
+fun cff_num_bad{p,lim:nat | p < lim; lim <= SZ_MAX}(p: int(p), lim: int(lim)): CffNumOf(p, lim) =
     @{valid = false, at = p + 1, value = 0}
 
-fun cff_num_s16{c,lim,p:nat | lim <= c; p + 3 <= lim}(
+fun cff_num_s16{c,lim,p:nat | lim <= c; p + 3 <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p)
@@ -411,7 +426,7 @@ in
     @{valid = true, at = p + 3, value = v}
 end
 
-fun cff_num_s32{c,lim,p:nat | lim <= c; p + 5 <= lim}(
+fun cff_num_s32{c,lim,p:nat | lim <= c; p + 5 <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p)
@@ -421,7 +436,7 @@ in
     @{valid = true, at = p + 5, value = v}
 end
 
-fun cff_num_real{c,lim,p:nat | lim <= c; p < lim}(
+fun cff_num_real{c,lim,p:nat | lim <= c; p < lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p)
@@ -431,7 +446,26 @@ in
     @{valid = true, at = q, value = 0}
 end
 
-fun cff_dict_num{c,lim,p,b0:nat | lim <= c; p < lim}(
+(* The two-byte operand of first byte 247 to 254: 247 to 250 add 108 to the 256-scaled byte, 251 to
+   254 negate it. *)
+fun cff_num_pair{c,lim,p,b0:nat | lim <= c; p < lim; c <= SZ_MAX; 247 <= b0; b0 <= 254}(
+    b: !BufN(c),
+    lim: int(lim),
+    p: int(p),
+    b0: int(b0)
+): CffNumOf(p, lim) =
+    if lim - p < 2 then
+        cff_num_bad(p, lim)
+    else let
+        val low = bufn_get(b, p + 1)
+    in
+        if b0 <= 250 then
+            @{valid = true, at = p + 2, value = (b0 - 247) * 256 + low + 108}
+        else
+            @{valid = true, at = p + 2, value = 0 - ((b0 - 251) * 256 + low) - 108}
+    end
+
+fun cff_dict_num{c,lim,p,b0:nat | lim <= c; p < lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p),
@@ -451,22 +485,11 @@ fun cff_dict_num{c,lim,p,b0:nat | lim <= c; p < lim}(
         cff_num_real(b, lim, p)
     else if b0 >= 32 && b0 <= 246 then
         @{valid = true, at = p + 1, value = b0 - 139}
-    else if b0 >= 247 && b0 <= 250 then (
-        if lim - p < 2 then
+    else if b0 >= 247 then (
+        if b0 <= 254 then
+            cff_num_pair(b, lim, p, b0)
+        else
             cff_num_bad(p, lim)
-        else let
-            val low = bufn_get(b, p + 1)
-        in
-            @{valid = true, at = p + 2, value = (b0 - 247) * 256 + low + 108}
-        end
-    ) else if b0 >= 251 && b0 <= 254 then (
-        if lim - p < 2 then
-            cff_num_bad(p, lim)
-        else let
-            val low = bufn_get(b, p + 1)
-        in
-            @{valid = true, at = p + 2, value = 0 - ((b0 - 251) * 256 + low) - 108}
-        end
     ) else
         cff_num_bad(p, lim)
 
@@ -494,12 +517,12 @@ fun cff_dict_done(d: CffDictState): CffDictVals =
         fdselect = d.fdselect
     }
 
-fun cff_dict_scan{c,lim,k,p:nat | lim <= c; p + k == lim} .<k>. (
+fun cff_dict_scan{c,lim,k,p,n:nat | lim <= c; p + k == lim; c <= SZ_MAX; n <= p} .<k>. (
     left: int(k),
     b: !BufN(c),
     lim: int(lim),
     p: int(p),
-    cnt: [n:nat] int(n),
+    cnt: int(n),
     a: [a:int] int(a),
     v: [v:int] int(v),
     acc: CffDictState
@@ -536,14 +559,14 @@ fun cff_dict_scan{c,lim,k,p:nat | lim <= c; p + k == lim} .<k>. (
         end
     end
 
-fun cff_parse_dict{c,lim,o,l:nat | lim <= c; o + l <= lim}(
+fun cff_parse_dict{c,lim,o,l:nat | lim <= c; o + l <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     off: int(o),
     len: int(l)
 ): CffDictVals = cff_dict_scan(len, b, off + len, off, 0, 0, 0, cff_dict_init())
 
-fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c} .<r>. (
+fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>. (
     rem: int(r),
     b: !BufN(c),
     rp: int(rp),
@@ -563,7 +586,7 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c} .<r>. (
             cff_fdselect_valid_fmt3(rem - 1, b, rp + 3, arith_add(first, 1), glyphs, fd_cnt)
     end
 
-fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c} .<r>. (
+fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c; c <= SZ_MAX} .<r>. (
     rem: int(r),
     b: !BufN(c),
     p: int(p),
@@ -576,7 +599,7 @@ fun cff_fdselect_valid_fmt0{c,p,r:nat | p + r <= c} .<r>. (
     else
         cff_fdselect_valid_fmt0(rem - 1, b, p + 1, fd_cnt)
 
-fun cff_fdselect_valid_fmt3_at{c,lim,p:nat | lim <= c; p + 3 <= lim}(
+fun cff_fdselect_valid_fmt3_at{c,lim,p:nat | lim <= c; p + 3 <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     p: int(p),
@@ -595,7 +618,7 @@ in
         cff_fdselect_valid_fmt3(nr, b, p + 3, 0, glyphs, fd_cnt)
 end
 
-fun cff_fdselect_valid{c,lim:nat}{fds,g:int | lim <= c}(
+fun cff_fdselect_valid{c,lim:nat | c <= SZ_MAX}{fds,g:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
     fds: int(fds),
@@ -629,7 +652,7 @@ fun cff_fdselect_valid{c,lim:nat}{fds,g:int | lim <= c}(
 
 (* The private dictionary of a font dictionary: its subroutine INDEX position (absolute), ~1 when it
    has none and ~2 when the private dictionary or the INDEX is malformed. cff_off lies inside lim. *)
-fun cff_priv_lsubr_at{c,lim:nat}{co,psz,poff:int | lim <= c; co >= 0; co <= lim}(
+fun cff_priv_lsubr_at{c,lim:nat | c <= SZ_MAX}{co,psz,poff:int | lim <= c; co >= 0; co <= lim}(
     b: !BufN(c),
     lim: int(lim),
     cff_off: int(co),
@@ -665,7 +688,7 @@ fun cff_priv_lsubr_at{c,lim:nat}{co,psz,poff:int | lim <= c; co >= 0; co <= lim}
         end
     end
 
-fun cff_fdarray_valid{c,lim,co,n,i:nat | lim <= c; co <= lim} .<n>. (
+fun cff_fdarray_valid{c,lim,co,n,i:nat | lim <= c; co <= lim; c <= SZ_MAX; i + n <= 65535} .<n>. (
     rem: int(n),
     b: !BufN(c),
     lim: int(lim),
@@ -703,14 +726,18 @@ fun cff_ctx_invalid(): SfntCffContext =
         fdselect = ~1
     }
 
-fun cff_next_index{c,lim:nat | lim <= c}(b: !BufN(c), lim: int(lim), prev: CffIndex): CffIndex =
+fun cff_next_index{c,lim:nat | lim <= c; c <= SZ_MAX}(
+    b: !BufN(c),
+    lim: int(lim),
+    prev: CffIndex
+): CffIndex =
     if prev.valid then
         cff_index_read(b, lim, prev.next)
     else
         cff_idx_fail()
 
 (* cff.offset + v for a dictionary offset v: ~1 when v is negative or past the end of the table's image. *)
-fun cff_abs{lim,co,v:int | co >= 0; co <= lim}(
+fun cff_abs{lim,co,v:int | co >= 0; co <= lim; lim <= SZ_MAX}(
     lim: int(lim),
     co: int(co),
     v: int(v)
@@ -722,7 +749,7 @@ fun cff_abs{lim,co,v:int | co >= 0; co <= lim}(
     else
         co + v
 
-fun cff_ctx_fonts{c,lim,co,cl:nat | lim <= c; co + cl <= lim}(
+fun cff_ctx_fonts{c,lim,co,cl:nat | lim <= c; co + cl <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
@@ -779,7 +806,7 @@ in
     end
 end
 
-fun cff_ctx_tables{c,lim,co,cl,hsz:nat | lim <= c; co + cl <= lim; hsz <= lim - co}(
+fun cff_ctx_tables{c,lim,co,cl,hsz:nat | lim <= c; co + cl <= lim; hsz <= lim - co; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
@@ -817,7 +844,7 @@ in
     end
 end
 
-fun cff_ctx_header{c,lim,co,cl:nat | lim <= c; co + cl <= lim}(
+fun cff_ctx_header{c,lim,co,cl:nat | lim <= c; co + cl <= lim; c <= SZ_MAX}(
     b: !BufN(c),
     lim: int(lim),
     cff: @{offset = int(co), length = int(cl)},
@@ -846,7 +873,7 @@ in
 end
 
 (* The context of a table inside the first len bytes of the font blob. *)
-fun cff_build_ctx{c,len,co,cl:nat | len <= c; co + cl <= len}(
+fun cff_build_ctx{c,len,co,cl:nat | len <= c; co + cl <= len; c <= SZ_MAX}(
     b: !BufN(c),
     len: int(len),
     cff: @{offset = int(co), length = int(cl)},
@@ -860,7 +887,7 @@ fun cff_build_ctx{c,len,co,cl:nat | len <= c; co + cl <= len}(
 (* The last glyph of the range is found by halving: the record count of the range is the measure.
    The records lie inside lim (p + 3*nr + 2 <= lim: the last one's next first-glyph word too). *)
 fun cff_fdselect_lookup_fmt3
-    {c,lim,p,nr,lo,hi:nat | lim <= c; p + 3 * nr + 2 <= lim; lo <= hi; hi <= nr}
+    {c,lim,p,nr,lo,hi:nat | lim <= c; p + 3 * nr + 2 <= lim; lo <= hi; hi <= nr; c <= SZ_MAX}
     .<hi-lo>.
 (
     b: !BufN(c),
@@ -886,7 +913,7 @@ fun cff_fdselect_lookup_fmt3
             bufn_get(b, p + 3 * mid + 2)
     end
 
-fun cff_fd_for_gid{c,lim:nat}{fds,g:int | lim <= c; g >= 0}(
+fun cff_fd_for_gid{c,lim:nat | c <= SZ_MAX}{fds,g:int | lim <= c; g >= 0}(
     b: !BufN(c),
     lim: int(lim),
     fds: int(fds),
@@ -919,7 +946,7 @@ fun cff_fd_for_gid{c,lim:nat}{fds,g:int | lim <= c; g >= 0}(
             ~1
     end
 
-fun cff_lsubr_pos_for_gid{c,lim:nat}{g:int | lim <= c; g >= 0}(
+fun cff_lsubr_pos_for_gid{c,lim:nat | c <= SZ_MAX}{g:int | lim <= c; g >= 0}(
     b: !BufN(c),
     lim: int(lim),
     ctx: SfntCffContext,
@@ -964,7 +991,7 @@ typedef CffLimitOf(len:int) = [b:bool][l:nat | l <= len; b || l == 0] @{
 
 fun cff_limit_none{len:nat}(): CffLimitOf(len) = @{valid = false, lim = 0}
 
-fun cff_ctx_limit{len:nat}(len: int(len), ctx: SfntCffContext): CffLimitOf(len) =
+fun cff_ctx_limit{len:nat | len <= SZ_MAX}(len: int(len), ctx: SfntCffContext): CffLimitOf(len) =
     if not(ctx.valid) then
         cff_limit_none{len}()
     else if ctx.cff.offset < 0 then
@@ -987,7 +1014,11 @@ fun cff_slot_of{len,lim:nat | lim <= len}(
 fun cff_slot_none{len:nat}(len: int(len)): SfntWindowSlot =
     @{present = false, image = len, offset = 0, length = 0}
 
-fun cff_glyph_window_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): SfntWindowSlot = let
+fun cff_glyph_window_n{c,g:nat | c <= SZ_MAX}(
+    b: !BufN(c),
+    ctx: SfntCffContext,
+    gid: int(g)
+): SfntWindowSlot = let
     val len = bufn_len(b)
     val e = cff_ctx_limit(len, ctx)
 in
@@ -1011,7 +1042,11 @@ fun cff_subr_bias{k:nat}(count: int(k)): [r:int | r >= 107; r <= 32768] int(r) =
 (* The subroutines of one glyph: the context is bound to the image once (its limit) and, in a CID
    face, the glyph's font dict is found through FDSelect once; the calls then only read INDEX
    headers and items. *)
-fun cff_glyph_subrs_n{c,g:nat}(b: !BufN(c), ctx: SfntCffContext, gid: int(g)): SfntCffSubrs = let
+fun cff_glyph_subrs_n{c,g:nat | c <= SZ_MAX}(
+    b: !BufN(c),
+    ctx: SfntCffContext,
+    gid: int(g)
+): SfntCffSubrs = let
     val len = bufn_len(b)
     val e = cff_ctx_limit(len, ctx)
 in
@@ -1026,26 +1061,26 @@ end
 
 (* The subroutine an operand names in the INDEX at pos: the header is read once, the bias added,
    and the biased index compared with the count once; the item read takes it as i < count. *)
-fun cff_subr_item{c,lim:nat}{pos,i:int | lim <= c}(
+fun cff_subr_item{c,lim:nat | c <= SZ_MAX}{pos,i:int | lim <= c}(
     b: !BufN(c),
     lim: int(lim),
     pos: int(pos),
     operand: int(i)
 ): CffSpanOf(lim) = let
     val h = cff_index_head(b, lim, pos)
-    val bidx = operand + cff_subr_bias(h.count)
+    val bias = cff_subr_bias(h.count)
 in
-    if bidx < 0 then
+    if operand < ~bias then
         cff_span_none(lim)
-    else if bidx >= h.count then
+    else if operand >= h.count - bias then
         cff_span_none(lim)
     else
-        cff_index_item(b, lim, h, bidx)
+        cff_index_item(b, lim, h, operand + bias)
 end
 
 (* The glyph's subroutines are bound to the bytes by one comparison of the image length (subrs
    found over other bytes find nothing). *)
-fun cff_subr_window_n{c,n,l:nat}{pos,i:int | l <= n}(
+fun cff_subr_window_n{c,n,l:nat | c <= SZ_MAX}{pos,i:int | l <= n}(
     b: !BufN(c),
     image: int(n),
     lim: int(l),

@@ -8,15 +8,15 @@ typedef TtcFace0(m:int) = [d:nat | d + 12 <= m] @{
 
 (* Face 0 of a collection of m bytes: its directory offset (room for the 12-byte header
    proven) and the end of the collection header, the floor of its table data. *)
-fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)) =
+fun ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)) =
     if len < 16 then
         None_vt()
-    else if ine(sfnt_u32(b, 0), table_tag('t', 't', 'c', 'f')) then
+    else if ine(sfnt_u32_at(b, 0), table_tag('t', 't', 'c', 'f')) then
         None_vt()
     else let
-        val maj = sfnt_u16(b, 4)
-        val minv = sfnt_u16(b, 6)
-        val nfonts = sfnt_u32(b, 8)
+        val maj = sfnt_u16_at(b, 4)
+        val minv = sfnt_u16_at(b, 6)
+        val nfonts = sfnt_u32_at(b, 8)
     in
         if not(ieq(maj, 1) orelse ieq(maj, 2)) orelse ine(minv, 0) then
             None_vt()
@@ -26,7 +26,7 @@ fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)
             None_vt()
         else let
             val ends = arith_add(12, arith_mul(4, nfonts))
-            val off = sfnt_u32(b, 12)
+            val off = sfnt_u32_at(b, 12)
         in
             if ends > len then
                 None_vt()
@@ -39,7 +39,7 @@ fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)
         end
     end
 
-fun parse_ttc{n,m:nat | m <= n; m <= SZ_MAX}(b: !BufN(n), len: int(m)): SfntParsed =
+fun parse_ttc{n,m:nat | m <= n; m <= SZ_MAX; n <= SZ_MAX}(b: !BufN(n), len: int(m)): SfntParsed =
     case+ ttc_face0(b, len) of
     | ~None_vt() => InvalidSfnt(SfntDirectory())
     | ~Some_vt(face) => parse_face_at(b, len, face.dir, face.floor)
@@ -66,7 +66,7 @@ fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
     if r = 0 then
         a
     else let
-        val length = sfnt_u32(b, arith_add(p, 12))
+        val length = sfnt_u32_at(b, arith_add(p, 12))
         val len = bufn_len(b)
     in
         if length < 0 then
@@ -102,8 +102,8 @@ fun ttc_copy_tables
     if r = 0 then
         true
     else let
-        val off = sfnt_u32(src, arith_add(p, 8))
-        val length = sfnt_u32(src, arith_add(p, 12))
+        val off = sfnt_u32_at(src, arith_add(p, 8))
+        val length = sfnt_u32_at(src, arith_add(p, 12))
         val len = bufn_len(src)
     in
         if off < 0 then
@@ -164,10 +164,10 @@ fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
     d: int(d),
     floor: int
 ): TtcPlanned(n) =
-    if not(sfnt_container_valid(sfnt_u32(b, d))) then
+    if not(sfnt_container_valid(sfnt_u32_at(b, d))) then
         TtcNone()
     else let
-        val t = sfnt_u16(b, arith_add(d, 4))
+        val t = sfnt_u16_at(b, arith_add(d, 4))
     in
         if arith_add(arith_add(d, 12), arith_mul(16, t)) > len then
             TtcNone()
