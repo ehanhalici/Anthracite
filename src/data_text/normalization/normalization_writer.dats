@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
@@ -32,9 +34,9 @@ fun limits{n,i:nat | i <= n} .<n-i>. (
     end
 
 (* The output holds the header (8 words), n rows, m mapping words and p pairs
-   (3 words each): its capacity c covers norm_body(n,m,p) words, fixed when it
-   is allocated, so every write below is proven. *)
-fun header{c,n,m,p:nat | 4 * norm_body(n,m,p) <= c}(
+   (3 words each): its capacity c covers norm_body(n,m,p) words and is a size (the gate in
+   normalization_draft_encode), fixed when it is allocated, so every write below is proven. *)
+fun header{c,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX}(
     output: !BufN(c),
     draft: !NormalizationDraft,
     count: int(n),
@@ -53,7 +55,7 @@ in
     bufn_set32(output, 7, 0)
 end
 
-fun rows{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; i <= n} .<n-i>. (
+fun rows{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; i <= n} .<n-i>. (
     n: int(n),
     m: int(m),
     p: int(p),
@@ -69,7 +71,7 @@ fun rows{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; i <= n} .<n-i>. (
         rows(n, m, p, draft, output, i + 1)
     end
 
-fun mappings{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; i <= m} .<m-i>. (
+fun mappings{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; i <= m} .<m-i>. (
     n: int(n),
     m: int(m),
     p: int(p),
@@ -85,14 +87,10 @@ fun mappings{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; i <= m} .<m-i>. (
         mappings(n, m, p, draft, output, i + 1)
     end
 
-fun copy_pairs{c,pc,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; 12 * p <= pc; i <= 3 * p} .<3*p-i>. (
-    n: int(n),
-    m: int(m),
-    p: int(p),
-    pairs: !BufN(pc),
-    output: !BufN(c),
-    i: int(i)
-): void =
+fun copy_pairs
+    {c,pc,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; 12 * p <= pc; i <= 3 * p}
+    .<3*p-i>.
+(n: int(n), m: int(m), p: int(p), pairs: !BufN(pc), output: !BufN(c), i: int(i)): void =
     if i >= 3 * p then
         ()
     else let
@@ -101,7 +99,7 @@ fun copy_pairs{c,pc,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; 12 * p <= pc; i <= 
         copy_pairs(n, m, p, pairs, output, i + 1)
     end
 
-fun fill{c,pc,n,m,p:nat | 4 * norm_body(n,m,p) <= c; 12 * p <= pc}(
+fun fill{c,pc,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; 12 * p <= pc}(
     n: int(n),
     m: int(m),
     p: int(p),
@@ -116,19 +114,64 @@ in
     copy_pairs(n, m, p, pairs, output, 0)
 end
 
-fun encode_out{pc,n,m,p:nat | 12 * p <= pc}(
+(* The blob is 4 * norm_body(n,m,p) bytes, a size by the gate below. *)
+fn encode_out{pc,n,m,p,b:nat | 12 * p <= pc; b == 4 * norm_body(n,m,p); b <= SZ_MAX}(
+    n: int(n),
+    m: int(m),
+    p: int(p),
+    draft: !NormalizationDraft,
+    pairs: !BufN(pc),
+    size: int(b)
+): Buf = let
+    val output = bufn_make(size)
+    val () = fill(n, m, p, draft, pairs, output)
+    val () = bufn_set_len(output, size)
+in
+    buf_index_close(output)
+end
+
+(* The writer's one size gate: a draft whose blob (32 header bytes, 36 per row, 4 per mapping word,
+   12 per pair) would pass SZ_MAX is refused here, once, before anything is written. Each part is
+   a size by the draft's and the pair table's types, so the sums below fit an int; today's table
+   is far below the limit. *)
+fn encode_sized{pc,n,m,p:nat | 36 * n <= SZ_MAX; 4 * m <= SZ_MAX; 12 * p <= pc; pc <= SZ_MAX}(
     n: int(n),
     m: int(m),
     p: int(p),
     draft: !NormalizationDraft,
     pairs: !BufN(pc)
-): Buf = let
-    val output = bufn_make(4 * (8 + 9 * n + m + 3 * p))
-    val () = fill(n, m, p, draft, pairs, output)
-    val size = 4 * (8 + 9 * n + m + 3 * p)
-    val () = bufn_set_len(output, size)
+): Option_vt(Buf) = let
+    val body = 36 * n + 4 * m
 in
-    buf_index_close(output)
+    if body > SZ_MAX_VALUE - 32 then
+        None_vt()
+    else if 12 * p > SZ_MAX_VALUE - 32 - body then
+        None_vt()
+    else
+        Some_vt(encode_out(n, m, p, draft, pairs, 32 + body + 12 * p))
+end
+
+(* The blob of a valid draft; the pair table is released either way. *)
+fn encode_valid{pc,n,m,p:nat | 36 * n <= SZ_MAX; 4 * m <= SZ_MAX; 12 * p <= pc; pc <= SZ_MAX}(
+    n: int(n),
+    m: int(m),
+    p: int(p),
+    draft: !NormalizationDraft,
+    pairs: BufN(pc)
+): Option_vt(Buf) = let
+    val bytes = encode_sized(n, m, p, draft, pairs)
+    val () = bufn_free(pairs)
+in
+    if normalization_draft_valid(draft) then
+        bytes
+    else
+        case+ bytes of
+        | ~Some_vt(b) => let
+                val () = buf_free(b)
+            in
+                None_vt()
+            end
+        | ~None_vt() => None_vt()
 end
 
 implement normalization_draft_encode(draft) = let
@@ -137,16 +180,5 @@ implement normalization_draft_encode(draft) = let
 in
     case+ normalization_draft_pairs(draft) of
     | ~DraftPairsRejected() => None_vt()
-    | ~DraftPairs(pairs, p) => let
-            val bytes = encode_out(n, m, p, draft, pairs)
-            val () = bufn_free(pairs)
-        in
-            if normalization_draft_valid(draft) then
-                Some_vt(bytes)
-            else let
-                val () = buf_free(bytes)
-            in
-                None_vt()
-            end
-        end
+    | ~DraftPairs(pairs, p) => encode_valid(n, m, p, draft, pairs)
 end

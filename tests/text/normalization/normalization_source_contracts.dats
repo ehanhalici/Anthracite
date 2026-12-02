@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "support/test_errors.hats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -83,7 +84,7 @@ in
         end
 end
 
-fun doubling_rows{c,m:nat}{n,i:nat | 36 * (i + n) <= c; 8 * (i + n) <= m} .<n>. (
+fun doubling_rows{c,m:nat | c <= SZ_MAX}{n,i:nat | 36 * (i + n) <= c; 8 * (i + n) <= m} .<n>. (
     n: int(n),
     rows: !BufN(c),
     maps: !BufN(m),

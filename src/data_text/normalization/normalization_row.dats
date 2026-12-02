@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -75,7 +77,7 @@ in
     bufn_set32(rows, w + 8, if row.excluded then 1 else 0)
 end
 
-fun search{c,n,low,high:nat | 36 * n <= c; low <= high; high <= n} .<high-low>. (
+fun search{c,n,low,high:nat | 36 * n <= c; c <= SZ_MAX; low <= high; high <= n} .<high-low>. (
     rows: !BufN(c),
     n: int(n),
     cp: int,

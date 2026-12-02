@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_graph_values.sats"
@@ -56,13 +58,12 @@ implement normalization_graph_finish(row) =
         kind = row.kind,
         offset = row.offset,
         count = row.count,
-        depth = iadd(
-            row.depth,
+        depth = (
             if normalization_has_mapping(row.kind) then
-                1
+                normalization_count_sum(row.depth, 1)
             else
-                0
-        ),
+                row.depth
+        ): int,
         canonical = row.canonical,
         compatibility = row.compatibility,
         excluded = row.excluded
