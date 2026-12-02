@@ -8,23 +8,24 @@ staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_pairs.sats"
 staload "data_text/normalization/normalization_writer.sats"
+staload "data_text/normalization/normalization_bounds.sats"
 
-fun limits{n:nat} .<n>. (
+fun limits{n,i:nat | i <= n} .<n-i>. (
     n: int(n),
     draft: !NormalizationDraft,
-    i: int,
+    i: int(i),
     max_depth: int,
     max_expansion: int
 ): @(int, int) =
-    if n = 0 then
+    if i >= n then
         @(max_depth, max_expansion)
     else let
         val row = normalization_draft_row(draft, i)
     in
         limits(
-            n - 1,
+            n,
             draft,
-            iadd(i, 1),
+            normalization_next_index(i, n),
             imax(max_depth, row.depth),
             imax(max_expansion, row.compatibility)
         )

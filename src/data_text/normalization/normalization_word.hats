@@ -7,7 +7,7 @@
 #ifndef ANTHRACITE_NORMALIZATION_WORD_HATS
 #define ANTHRACITE_NORMALIZATION_WORD_HATS
 
-fn norm_raw_word{c,i:nat | 4 * i + 4 <= c; 4 * i + 4 <= SZ_MAX}(b: !BufN(c), i: int(i)): I32 = let
+fn norm_raw_word{c,i:nat | 4 * i + 4 <= c; 4 * i <= SZ_MAX}(b: !BufN(c), i: int(i)): I32 = let
     val o = 4 * i
     val b0 = bufn_get(b, o)
     val b1 = bufn_get(b, o + 1)
