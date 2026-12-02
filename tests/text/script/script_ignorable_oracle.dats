@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+#include "support/test_text_scan.hats"
 
 fun assign{n,cp:nat} .<n>. (left: int(n), dense: !BufN(1114112), cp: int(cp)): void =
     if left = 0 then

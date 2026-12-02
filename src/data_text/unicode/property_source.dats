@@ -19,21 +19,21 @@ typedef source_range = @{
     value = SourceValue
 }
 
-(* Every position below lies in a line [p, en] of the file, en <= SZ_MAX. A position just past the
-   line (q + 1, q + 3) is where the scan of a missing field stops: no token fits there. *)
+(* Every position below lies in a line [p, en] of the file, en <= SZ_MAX. A missing field is read
+   at the line end en: every token is at least one byte, so no token fits there. *)
 
-(* The field after the semicolon at or after p (blanks skipped), or the position past the line. *)
+(* The field after the semicolon at or after p (blanks skipped), or the line end. *)
 fn field_after{p,e:nat | p <= e; e <= SZ_MAX}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [f:nat | f <= e + 1] int(f) = let
+): [f:nat | f <= e] int(f) = let
     val semicolon = text_find_span(b, p, en, 59)
 in
     if semicolon + 1 <= en then
         text_skip_span(b, semicolon + 1, en)
     else
-        semicolon + 1
+        en
 end
 
 fn range_with{kind:int}{q,e:nat | q <= e; e <= SZ_MAX}(
@@ -47,7 +47,7 @@ fn range_with{kind:int}{q,e:nat | q <= e; e <= SZ_MAX}(
     @{first = first, last = last, value = property_symbol_of(domain, b, field_after(b, q, en), en)}
 
 (* first[..last] ; value: the range end after "..", the value after the semicolon. A ".." at the
-   end of the line has no range end (0) and no field (the scan stops past the line). *)
+   end of the line has no range end (0) and no field (read at the line end). *)
 fn source_range_of{kind:int}{p,e:nat | p <= e; e <= SZ_MAX}(
     domain: PropertyDomain(kind),
     b: !Buf,
@@ -63,7 +63,7 @@ in
     in
         range_with(domain, b, first, last, r, en)
     end else
-        @{first = first, last = 0, value = property_symbol_of(domain, b, q + 3, en)}
+        @{first = first, last = 0, value = property_symbol_of(domain, b, en, en)}
 end
 
 fun assign_range{n,p,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (

@@ -20,12 +20,6 @@ datavtype NormalizationDraftLoad =
       DraftLoaded of NormalizationDraft
     | DraftRejected of NormalizationError
 
-typedef DraftCounts = @{
-    rows = int,
-    mappings = int,
-    valid = bool
-}
-
 fun normalization_draft_valid(draft: !NormalizationDraft): bool
 fun normalization_draft_count(draft: !NormalizationDraft): [n:nat | 36 * n <= SZ_MAX] int(n)
 fun normalization_draft_mappings(draft: !NormalizationDraft): [m:nat | 4 * m <= SZ_MAX] int(m)

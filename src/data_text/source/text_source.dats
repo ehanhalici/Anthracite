@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
 
@@ -34,25 +33,6 @@ implement text_line_span(b, p, endpos) = find_byte(endpos - p, b, p, endpos, 10)
 
 implement text_find_span(b, p, endpos, value) = find_byte(endpos - p, b, p, endpos, value)
 
-(* A negative start or end enters indexed code once, by the test below: p0 < 0 is rejected visibly, a start past the end is an empty range. *)
-implement text_find_byte(b, p, endpos, value) = let
-    val [e:int] len = airlock_int(endpos)
-    val [s:int] p0 = airlock_int(p)
-in
-    if p0 >= 0 then (
-        if p0 <= len then
-            find_byte(len - p0, b, p0, len, value)
-        else
-            p
-    ) else let
-        val () = println!("event=text_source status=rejected reason=negative_position")
-    in
-        p
-    end
-end
-
-implement text_line_end(b, p, endpos) = text_find_byte(b, p, endpos, 10)
-
 fun skip_blank{n,p:nat} .<n>. (
     n: int(n),
     b: !Buf,
@@ -71,22 +51,6 @@ fun skip_blank{n,p:nat} .<n>. (
     end
 
 implement text_skip_span(b, p, endpos) = skip_blank(endpos - p, b, p, endpos)
-
-implement text_skip_space(b, p, endpos) = let
-    val [e:int] len = airlock_int(endpos)
-    val [s:int] p0 = airlock_int(p)
-in
-    if p0 >= 0 then (
-        if p0 <= len then
-            skip_blank(len - p0, b, p0, len)
-        else
-            p
-    ) else let
-        val () = println!("event=text_source status=rejected reason=negative_position")
-    in
-        p
-    end
-end
 
 (* A byte that is no hex digit gives ~1; every digit is within 0..15. *)
 fn hex_digit{c:int}(c: int(c)):<> [d:int | ~1 <= d; d <= 15] int(d) =
@@ -127,59 +91,29 @@ fun hex_run{n,p,v:nat} .<n>. (
 
 implement text_hex_span(b, p, endpos) = hex_run(endpos - p, b, p, endpos, 0)
 
-implement text_hex(b, p, endpos) = let
-    val [e:int] len = airlock_int(endpos)
-    val [s:int] p0 = airlock_int(p)
-in
-    if p0 >= 0 then (
-        if p0 <= len then let
-            val r = hex_run(len - p0, b, p0, len, 0)
-            val () = p := r.1
-        in
-            r.0
-        end else
-            0
-    ) else let
-        val () = println!("event=text_source status=rejected reason=negative_position")
-    in
-        0
-    end
-end
-
-(* The token byte at walks up to the token's size s = at + n; the next one, at + 1, is
-   s - (n - 1), a difference of naturals. The source position is the caller's plain int. *)
-fun token_matches{n,a:nat} .<n>. (
-    n: int(n),
-    b: !Buf,
-    p: int,
-    token: string,
-    at: int(a),
-    size: int(a + n)
-): bool =
-    if n = 0 then
-        true
-    else if ine(buf_peek(b, p), c_str_byte(token, at)) then
-        false
-    else
-        token_matches(n - 1, b, iadd(p, 1), token, size - (n - 1), size)
-
-fun token_delimiter(c: int): bool =
+fn token_delimiter(c: int): bool =
     ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) orelse ieq(c, 35) orelse ieq(c, 59)
 
-implement text_token_is(b, start, endpos, token) = let
-    val size = c_strlen(token)
-    val [n:int] n = airlock_int(size)
-    val finish = iadd(start, size)
+(* The token byte k = q - start is read only while the bytes before it were not NUL, so the scan
+   never reads past the token's terminator; it stops at the terminator, at endpos or at a
+   mismatch, and the static span endpos - q is the measure. *)
+fun token_from{len,p,q:nat | p <= q; q <= len} .<len-q>. (
+    b: !Buf,
+    start: int(p),
+    q: int(q),
+    endpos: int(len),
+    token: string
+): bool = let
+    val t = c_str_byte(token, q - start)
 in
-    if igt(finish, endpos) then
+    if ieq(t, 0) then
+        q = endpos orelse token_delimiter(buf_peek(b, q))
+    else if q >= endpos then
         false
-    else if ilt(finish, endpos) andalso not(token_delimiter(buf_peek(b, finish))) then
+    else if ine(buf_peek(b, q), t) then
         false
-    else if n >= 0 then
-        token_matches(n, b, start, token, 0, n)
-    else let
-        val () = println!("event=text_source status=rejected reason=negative_token_length")
-    in
-        false
-    end
+    else
+        token_from(b, start, endpos - ((endpos - q) - 1), endpos, token)
 end
+
+implement text_token_is(b, start, endpos, token) = token_from(b, start, start, endpos, token)

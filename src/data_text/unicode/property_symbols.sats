@@ -1,10 +1,15 @@
 staload "mem.sats"
 staload "data_text/unicode/unicode_property.sats"
 
-fun property_symbol_of{kind:int}(
+(* The symbol of the token at p of a line ending at endpos (p <= endpos); ~1 for none. *)
+fun property_symbol_of{kind:int}{e,p:nat | p <= e}(
     domain: PropertyDomain(kind),
     b: !Buf,
-    p: int,
-    endpos: int
+    p: int(p),
+    endpos: int(e)
 ): [r:int | r >= ~1] int(r)
-fun category_symbol_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 29] int(r)
+fun category_symbol_of{e,p:nat | p <= e}(
+    b: !Buf,
+    p: int(p),
+    en: int(e)
+): [r:int | r >= ~1; r <= 29] int(r)

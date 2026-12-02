@@ -2,13 +2,15 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 
-fun known_tag(source: !Buf, start: int, finish: int): bool =
+fn known_tag{p,e:nat | p <= e}(source: !Buf, start: int(p), finish: int(e)): bool =
     text_token_is(source, start, finish, "font")
         orelse text_token_is(source, start, finish, "noBreak")
         orelse text_token_is(source, start, finish, "initial")
@@ -26,15 +28,33 @@ fun known_tag(source: !Buf, start: int, finish: int): bool =
         orelse text_token_is(source, start, finish, "fraction")
         orelse text_token_is(source, start, finish, "compat")
 
-implement normalization_mapping_header(source, start, finish) =
-    if ieq(start, finish) then
-        @{kind = NoMapping(), start = start, valid = true}
-    else if ine(buf_peek(source, start), CHAR_LT) then
-        @{kind = CanonicalMapping(), start = start, valid = true}
-    else let
-        val closing = text_find_byte(source, iadd(start, 1), finish, 62)
-        val valid = ilt(closing, finish) andalso known_tag(source, iadd(start, 1), closing)
-        val mapped = text_skip_space(source, iadd(closing, 1), finish)
+(* "<tag> scalars": the tag lies in (start, closing) and the scalars start after the blanks that
+   follow the '>'. A tag with no '>' before the field end is invalid (its start is unused). The
+   position after start is finish - ((finish - start) - 1), a difference of naturals. *)
+fn compatibility_header{p,e:nat | p < e}(
+    source: !Buf,
+    start: int(p),
+    finish: int(e)
+): NormalizationMappingHeader(e) = let
+    val tag = finish - ((finish - start) - 1)
+    val closing = text_find_span(source, tag, finish, 62)
+in
+    if closing < finish then let
+        val mapped = text_skip_span(source, finish - ((finish - closing) - 1), finish)
     in
-        @{kind = CompatibilityMapping(), start = mapped, valid = valid andalso ilt(mapped, finish)}
-    end
+        @{
+            kind = CompatibilityMapping(),
+            start = mapped,
+            valid = known_tag(source, tag, closing) andalso mapped < finish
+        }
+    end else
+        @{kind = CompatibilityMapping(), start = finish, valid = false}
+end
+
+implement normalization_mapping_header(source, start, finish) =
+    if start = finish then
+        @{kind = NoMapping(), start = start, valid = true}
+    else if buf_peek(source, start) != CHAR_LT then
+        @{kind = CanonicalMapping(), start = start, valid = true}
+    else
+        compatibility_header(source, start, finish)

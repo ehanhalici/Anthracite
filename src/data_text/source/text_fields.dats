@@ -5,72 +5,57 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 
-fun field{n:nat} .<n>. (n: int(n), source: !Buf, start: int, finish: int): int =
+(* Each field skipped moves past its semicolon, so the position after it is at most finish. *)
+fun field{n,len,p:nat | p <= len} .<n>. (
+    n: int(n),
+    source: !Buf,
+    start: int(p),
+    finish: int(len)
+): [q:int | p <= q; q <= len] int(q) =
     if n = 0 then
         start
     else let
-        val separator = text_find_byte(source, start, finish, 59)
+        val separator = text_find_span(source, start, finish, 59)
     in
-        if ige(separator, finish) then
+        if separator >= finish then
             finish
         else
-            field(n - 1, source, iadd(separator, 1), finish)
+            field(n - 1, source, finish - ((finish - separator) - 1), finish)
     end
 
-(* A negative field index is rejected visibly and reads as a missing field (the end). *)
-implement text_field(source, start, finish, index) = let
-    val [i:int] n = airlock_int(index)
-in
-    if n >= 0 then
-        field(n, source, start, finish)
-    else let
-        val () = println!("event=text_fields status=rejected reason=negative_index")
-    in
-        finish
-    end
-end
+implement text_field_span(source, start, finish, index) = field(index, source, start, finish)
 
-(* ~1: overflow past the 31-bit range; any other result is a non-negative number. *)
-fun decimal{n,v:nat} .<n>. (
+(* ~1: overflow past the 31-bit range; any other result is a non-negative number. The digit at p
+   lies in [p, e) with e = p + n; the next position is e - (n - 1). *)
+fun decimal{n,p,v:nat} .<n>. (
     n: int(n),
     source: !Buf,
-    p: &int >> _,
+    p: int(p),
+    e: int(p + n),
     value: int(v)
-): [r:int | ~1 <= r] int(r) =
+): [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
     if n = 0 then
-        value
+        @(value, p)
     else let
         val byte = buf_peek(source, p)
     in
         if byte < 48 then
-            value
+            @(value, p)
         else if byte > 57 then
-            value
+            @(value, p)
         else if value > 214748364 then
-            ~1
+            @(~1, p)
         else if not((value < 214748364) + (byte <= 55)) then
-            ~1 (* the digit would pass 2^31 - 1 *)
-        else let
-            val () = p := iadd(p, 1)
-        in
-            decimal(n - 1, source, p, value * 10 + (byte - 48))
-        end
+            @(~1, p) (* the digit would pass 2^31 - 1 *)
+        else
+            decimal(n - 1, source, e - (n - 1), e, value * 10 + (byte - 48))
     end
 
-(* A finish before the position is an empty range: no digits, so ~1. *)
-implement text_decimal(source, position, finish) = let
-    val start = position
-    val [n:int] len = airlock_int(isub(finish, position))
+implement text_decimal_span(source, start, finish) = let
+    val @(value, q) = decimal(finish - start, source, start, finish, 0)
 in
-    if len < 0 then
-        ~1
-    else let
-        val value = decimal(len, source, position, 0)
-    in
-        if ieq(position, start) then ~1 else value
-    end
+    if q = start then @(~1, q) else @(value, q)
 end

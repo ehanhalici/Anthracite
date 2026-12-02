@@ -14,6 +14,7 @@ staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/common/ui_common.sats"
+#include "support/test_text_scan.hats"
 
 fun valid(b: !Buf): bool =
     case+ text_decode(b, buf_len(b)) of

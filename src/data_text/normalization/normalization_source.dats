@@ -2,102 +2,76 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_errors.sats"
-#include "foundation/nat_ix.hats"
 
-fun source_line(
+fn source_line{p,e:nat | p <= e; e <= SZ_MAX}(
     source: !Buf,
-    rows: &Buf >> _,
-    maps: &Buf >> _,
-    p: int,
-    finish: int,
-    counts: DraftCounts
-): DraftCounts = let
-    val start = text_skip_space(source, p, finish)
-    val comment = ige(start, finish) orelse ieq(buf_peek(source, start), CHAR_HASH)
+    p: int(p),
+    finish: int(e),
+    columns: !DraftColumns
+): bool = let
+    val start = text_skip_span(source, p, finish)
 in
-    if comment then
-        counts
+    if start >= finish then
+        true
+    else if buf_peek(source, start) = CHAR_HASH then
+        true
     else
-        normalization_source_row(source, start, finish, rows, maps, counts)
+        normalization_source_row(source, start, finish, columns)
 end
 
-fun lines{len,p:nat | p <= len} .<len-p>. (
+(* The lines of [p, len) until the first rejected row: the remaining span len - p is the measure. *)
+fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
     len: int(len),
     source: !Buf,
-    rows: &Buf >> _,
-    maps: &Buf >> _,
     p: int(p),
-    counts: DraftCounts
-): DraftCounts =
+    columns: !DraftColumns
+): bool =
     if p >= len then
-        counts
+        true
     else let
         val finish = text_line_span(source, p, len)
-        val updated = source_line(source, rows, maps, p, finish, counts)
     in
-        if not(updated.valid) then
-            updated
+        if not(source_line(source, p, finish, columns)) then
+            false
         else if finish < len then
-            lines(len, source, rows, maps, finish + 1, updated)
+            lines(len, source, finish + 1, columns)
         else
-            updated
+            true
     end
 
-fun rejected{c,d:nat}(rows: BufN(c), maps: BufN(d)): NormalizationDraftLoad = let
+fn rejected{c,d:nat}(rows: BufN(c), maps: BufN(d)): NormalizationDraftLoad = let
     val () = bufn_free(rows)
     val () = bufn_free(maps)
 in
     DraftRejected(NormSource())
 end
 
-(* The columns were grown record by record; their capacities are compared once with the counts. *)
-fun draft_of{c,d,n,m:nat}(
-    rows: BufN(c),
-    maps: BufN(d),
-    n: int(n),
-    m: int(m)
-): NormalizationDraftLoad =
-    if bufn_capacity(rows) >= 36 * n then (
-        if bufn_capacity(maps) >= 4 * m then
+fn columns_rejected(columns: DraftColumns): NormalizationDraftLoad =
+    case+ columns of
+    | ~DraftColumns(rows, maps, n, m) => rejected(rows, maps)
+
+(* A source with no row to keep is no draft. *)
+fn draft_of(columns: DraftColumns): NormalizationDraftLoad =
+    case+ columns of
+    | ~DraftColumns(rows, maps, n, m) =>
+        if n > 0 then
             DraftLoaded(NormalizationDraft(rows, maps, n, m, false))
         else
             rejected(rows, maps)
-    ) else
-        rejected(rows, maps)
-
-(* A negative source length is no source: rejected (valid=false). *)
-fun scan{l:int}(len: int(l), source: !Buf, rows: &Buf >> _, maps: &Buf >> _): DraftCounts =
-    if len >= 0 then
-        lines(len, source, rows, maps, 0, @{rows = 0, mappings = 0, valid = true})
-    else
-        @{rows = 0, mappings = 0, valid = false}
-
-(* The counts come from the line scan; a negative one is rejected, never clamped. *)
-fun sized{c,d:nat}(rows: BufN(c), maps: BufN(d), counts: DraftCounts): NormalizationDraftLoad =
-    case+ nat_ix(counts.rows) of
-    | ~None_vt() => rejected(rows, maps)
-    | ~Some_vt(n) => (
-            case+ nat_ix(counts.mappings) of
-            | ~None_vt() => rejected(rows, maps)
-            | ~Some_vt(m) => draft_of(rows, maps, n, m)
-        )
 
 implement normalization_source(source) = let
-    var rows = buf_make(WORD16_MODULUS)
-    var maps = buf_make(WORD16_MODULUS)
-    val counts = scan(airlock_int(buf_len(source)), source, rows, maps)
-    val ri = buf_index_open(rows)
-    val mi = buf_index_open(maps)
+    val columns = DraftColumns(bufn_make(WORD16_MODULUS), bufn_make(WORD16_MODULUS), 0, 0)
 in
-    if counts.valid andalso igt(counts.rows, 0) then
-        sized(ri, mi, counts)
+    if lines(buf_len(source), source, 0, columns) then
+        draft_of(columns)
     else
-        rejected(ri, mi)
+        columns_rejected(columns)
 end

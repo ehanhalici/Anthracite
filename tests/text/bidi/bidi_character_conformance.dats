@@ -14,6 +14,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "data_text/bidi/bidi_resolution.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
+#include "support/test_text_scan.hats"
 
 typedef Scores = @{
     cases = int,

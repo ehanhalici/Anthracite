@@ -6,6 +6,7 @@ staload "os/cstr.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 staload "data_text/source/text_source.sats"
+#include "support/test_text_scan.hats"
 
 fun drawn(result: FontTextResult, width: int): Nat = let
     val read = font_text_open(result)

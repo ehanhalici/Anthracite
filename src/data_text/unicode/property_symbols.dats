@@ -10,7 +10,7 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/property_symbols.sats"
 staload "data_text/line_break/line_property_symbols.sats"
 
-fun word_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 18] int(r) =
+fun word_of{e,p:nat | p <= e}(b: !Buf, p: int(p), en: int(e)): [r:int | r >= ~1; r <= 18] int(r) =
     if text_token_is(b, p, en, "Other") then
         0
     else if text_token_is(b, p, en, "CR") then
@@ -52,7 +52,11 @@ fun word_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 18] int(r) =
     else
         ~1
 
-fun bidi_controls_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 22] int(r) =
+fun bidi_controls_of{e,p:nat | p <= e}(
+    b: !Buf,
+    p: int(p),
+    en: int(e)
+): [r:int | r >= ~1; r <= 22] int(r) =
     if text_token_is(b, p, en, "LRE") then
         12
     else if text_token_is(b, p, en, "LRO") then
@@ -78,7 +82,7 @@ fun bidi_controls_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 22] int(r
     else
         ~1
 
-fun bidi_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 22] int(r) =
+fun bidi_of{e,p:nat | p <= e}(b: !Buf, p: int(p), en: int(e)): [r:int | r >= ~1; r <= 22] int(r) =
     if text_token_is(b, p, en, "L") orelse text_token_is(b, p, en, "Left_To_Right") then
         0
     else if text_token_is(b, p, en, "R") orelse text_token_is(b, p, en, "Right_To_Left") then
@@ -106,7 +110,7 @@ fun bidi_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 22] int(r) =
     else
         bidi_controls_of(b, p, en)
 
-fun joining_of(b: !Buf, p: int, en: int): [r:int | r >= ~1; r <= 5] int(r) =
+fun joining_of{e,p:nat | p <= e}(b: !Buf, p: int(p), en: int(e)): [r:int | r >= ~1; r <= 5] int(r) =
     if text_token_is(b, p, en, "U") orelse text_token_is(b, p, en, "Non_Joining") then
         0
     else if text_token_is(b, p, en, "R") then

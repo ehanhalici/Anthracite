@@ -7,6 +7,7 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/utf8/utf8.sats"
 staload "text/line_break/line_fixture.sats"
+#include "support/test_text_scan.hats"
 
 fun fixture_exhausted(): int = anth_die_int()
 

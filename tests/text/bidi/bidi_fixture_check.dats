@@ -11,6 +11,7 @@ staload "data_text/source/text_source.sats"
 staload "data_text/bidi/bidi_line.sats"
 staload "text/bidi/bidi_fixture.sats"
 #include "text/bidi/bidi_probe.hats"
+#include "support/test_text_scan.hats"
 
 fun levels{w:nat}{n:nat} .<n>. (
     n: int(n),

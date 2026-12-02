@@ -11,6 +11,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "text/normalization/normalization_fixture.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
+#include "support/test_text_scan.hats"
 
 fun normalization_part_invalid(): NormalizationTestPart = anth_die_box()
 

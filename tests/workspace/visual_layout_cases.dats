@@ -33,6 +33,7 @@ staload "core_render/gl.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
 #include "support/test_frame.hats"
+#include "support/test_text_scan.hats"
 
 (* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
 fun sel_channel{s:nat | s < 32}(shift: int s): int =

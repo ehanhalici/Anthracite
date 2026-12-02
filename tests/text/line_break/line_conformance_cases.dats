@@ -16,6 +16,7 @@ staload "data_text/line_break/line_engine.sats"
 staload "data_text/line_break/line_break_map.sats"
 staload "text/line_break/line_fixture.sats"
 staload "text/line_break/line_conformance.sats"
+#include "support/test_text_scan.hats"
 
 fun allowed(d: LineBreak): int =
     case+ d of

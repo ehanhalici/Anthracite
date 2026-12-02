@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+#include "support/test_text_scan.hats"
 
 fun points{n:nat} .<n>. (left: int(n), s: !PropertyMap(7), cp: int, code: int, errors: Nat): Nat =
     if left = 0 then

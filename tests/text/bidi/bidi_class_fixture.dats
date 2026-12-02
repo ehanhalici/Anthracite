@@ -14,8 +14,22 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 staload "text/bidi/bidi_fixture.sats"
 staload "text/bidi/bidi_class_fixture.sats"
 #include "data_text/private/buf_slot.hats"
+#include "support/test_text_scan.hats"
 
 fun class_fixture_exhausted(): int = anth_die_int()
+
+(* The bidi class of the token [start, en) of a fixture line; ~1 for a range that is no token. *)
+fn bidi_class_at(source: !Buf, start: int, en: int): int = let
+    val [e:int] e0 = airlock_int(en)
+    val [s:int] s0 = airlock_int(start)
+in
+    if s0 < 0 then
+        ~1
+    else if s0 <= e0 then
+        property_symbol_of(BidiProperty(), source, s0, e0)
+    else
+        ~1
+end
 
 fun count_values{n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, count: int): int =
     if ige(text_skip_space(source, p, finish), finish) then
@@ -43,7 +57,7 @@ fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
     else let
         val start = text_skip_space(source, p, finish)
         val en = text_find_byte(source, start, finish, 32)
-        val code = property_symbol_of(BidiProperty(), source, start, en)
+        val code = bidi_class_at(source, start, en)
         val () =
             if ilt(code, 0) then let
                 val stop = class_fixture_exhausted()

@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+#include "support/test_text_scan.hats"
 
 fun store_tag{c,i:nat}(tags: !BufN(c), i: int(i), code: int): void =
     if 4 * i + 4 <= bufn_capacity(tags) then

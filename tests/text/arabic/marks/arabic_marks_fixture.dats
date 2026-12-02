@@ -1,4 +1,5 @@
 #include "text/arabic/marks/arabic_marks_test.hats"
+#include "support/test_text_scan.hats"
 
 fun marks_fixture_failed(): int = anth_die_int()
 

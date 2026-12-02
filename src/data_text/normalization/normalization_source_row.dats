@@ -2,8 +2,9 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/source/text_fields.sats"
 staload "data_text/normalization/normalization_types.sats"
@@ -12,228 +13,164 @@ staload "data_text/normalization/normalization_source.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
 
-(* The grown buffers are viewed indexed for one record: a single check that the
-   record's words lie in the capacity, then the accesses are proven. A record
-   outside the capacity is refused (false) and the draft is rejected. *)
-fun set_word{c:nat}(maps: !BufN(c), at: int, cp: int): bool = let
-    val k = airlock_int(at)
-in
-    if k >= 0 then (
-        if bufn_capacity(maps) >= 4 * k + 4 then let
-            val () = bufn_set32(maps, k, cp)
+(* Append one mapping word: the column grows to hold word m (4 * m + 4 bytes; 4 * m is within the
+   old capacity, so the request fits an int), and the store is proven. *)
+fn append_word(columns: !DraftColumns, cp: int): void =
+    case+ columns of
+    | @DraftColumns(rows, maps, n, m) => let
+            val () = bufn_reserve(maps, 4 * m + 4)
+            val () = bufn_set32(maps, m, cp)
+            val () = m := m + 1
         in
-            true
-        end else
-            false
-    ) else
-        false
-end
+            fold@(columns)
+        end
 
-fun store_word(maps: &Buf >> _, at: int, cp: int): bool = let
-    val () = buf_index_var(maps)
-    val ok = set_word(maps, at, cp)
-    val () = buf_unindex_var(maps)
-in
-    ok
-end
-
-(* A missing previous row yields the maximal scalar so the new row is refused. *)
-fun previous_scalar{c:nat}(rows: !BufN(c), previous: int): int = let
-    val k = airlock_int(previous)
-in
-    if k >= 0 then (
-        if bufn_capacity(rows) >= 36 * k + 36 then
-            bufn_get32(rows, 9 * k)
-        else
-            2147483647
-    ) else
-        2147483647
-end
-
-fun write_row_at{c:nat}(rows: !BufN(c), at: int, row: NormalizationRow): bool = let
-    val k = airlock_int(at)
-in
-    if k >= 0 then (
-        if bufn_capacity(rows) >= 36 * k + 36 then let
-            val () = normalization_row_write(rows, 9 * k, row)
+(* The words appended so far. *)
+fn mapping_total(columns: !DraftColumns): [m:nat] int(m) =
+    case+ columns of
+    | @DraftColumns(rows, maps, n, m) => let
+            val total = m
         in
-            true
-        end else
-            false
-    ) else
-        false
-end
+            fold@(columns);
+            total
+        end
 
-fun previous_cp(rows: &Buf >> _, count: int): int = let
-    val () = buf_index_var(rows)
-    val cp = previous_scalar(rows, isub(count, 1))
-    val () = buf_unindex_var(rows)
-in
-    cp
-end
+(* True iff cp follows the scalar of the last row (any cp follows no row). *)
+fn after_last(columns: !DraftColumns, cp: int): bool =
+    case+ columns of
+    | @DraftColumns(rows, maps, n, m) => let
+            val ordered = (
+                if n = 0 then
+                    true
+                else
+                    cp > bufn_get32(rows, 9 * (n - 1))
+            ): bool
+        in
+            fold@(columns);
+            ordered
+        end
 
-fun put_row(rows: &Buf >> _, at: int, row: NormalizationRow): bool = let
-    val () = buf_index_var(rows)
-    val ok = write_row_at(rows, at, row)
-    val () = buf_unindex_var(rows)
-in
-    ok
-end
+(* Append one row: the column grows to hold row n (36 * n + 36 bytes). *)
+fn append_row(columns: !DraftColumns, row: NormalizationRow): void =
+    case+ columns of
+    | @DraftColumns(rows, maps, n, m) => let
+            val () = bufn_reserve(rows, 36 * n + 36)
+            val () = normalization_row_write(rows, 9 * n, row)
+            val () = n := n + 1
+        in
+            fold@(columns)
+        end
 
-(* Space-separated scalars in [p, len): the remaining span len - p is the measure. *)
+(* Space-separated scalars in [p, len): the remaining span len - p is the measure. False at a
+   value that is no scalar or a field with no hex digit where a scalar belongs. *)
 fun mapping_values{len,p:nat | p <= len} .<len-p>. (
     len: int(len),
     source: !Buf,
     p: int(p),
-    maps: &Buf >> _,
-    count: int
-): int =
+    columns: !DraftColumns
+): bool =
     if p >= len then
-        count
+        true
     else let
-        val parsed = text_hex_span(source, p, len)
-        val cp = parsed.0
-        val next = parsed.1
+        val @(cp, next) = text_hex_span(source, p, len)
     in
         if not(normalization_scalar_valid(cp)) then
-            ~1
+            false
         else if next <= p then
-            ~1
+            false
         else let
-            val () = buf_ensure(maps, imul(iadd(count, 1), 4))
+            val () = append_word(columns, cp)
         in
-            if not(store_word(maps, count, cp)) then
-                ~1
-            else
-                mapping_values(len, source, text_skip_span(source, next, len), maps, iadd(count, 1))
+            mapping_values(len, source, text_skip_span(source, next, len), columns)
         end
     end
 
-fun mapping_values_from(
-    source: !Buf,
-    start: int,
-    finish: int,
-    maps: &Buf >> _,
-    count: int
-): int = let
-    val len = airlock_int(finish)
-    val p = airlock_int(start)
-in
-    if p < 0 then
-        ~1
-    else if p <= len then
-        mapping_values(len, source, p, maps, count)
-    else
-        count
-end
-
-fun store_row(
-    rows: &Buf >> _,
-    row: NormalizationRow,
-    counts: DraftCounts,
-    total: int
-): DraftCounts =
-    if ieq(row.ccc, 0) andalso not(normalization_has_mapping(row.kind)) then
-        @{rows = counts.rows, mappings = total, valid = true}
+(* A row with no combining class and no mapping keeps nothing; any other row must follow the
+   previous one in scalar order and lie outside the Hangul syllables (computed, never stored). *)
+fn store_row(columns: !DraftColumns, row: NormalizationRow): bool =
+    if row.ccc = 0 andalso not(normalization_has_mapping(row.kind)) then
+        true
+    else if not(normalization_scalar_valid(row.cp)) then
+        false
+    else if not(after_last(columns, row.cp)) then
+        false
+    else if normalization_hangul_syllable(row.cp) then
+        false
     else let
-        val previous =
-            if ieq(counts.rows, 0) then
-                ~1
-            else
-                previous_cp(rows, counts.rows)
-        val valid =
-            normalization_scalar_valid(row.cp)
-                andalso igt(row.cp, previous)
-                andalso not(normalization_hangul_syllable(row.cp))
+        val () = append_row(columns, row)
     in
-        if not(valid) then
-            @{rows = counts.rows, mappings = total, valid = false}
-        else let
-            val at = counts.rows
-            val () = buf_ensure(
-                rows,
-                imul(iadd(imul(at, NORMALIZATION_ROW_WORDS), NORMALIZATION_ROW_WORDS), 4)
-            )
-        in
-            if put_row(rows, at, row) then
-                @{rows = iadd(counts.rows, 1), mappings = total, valid = true}
-            else
-                @{rows = counts.rows, mappings = total, valid = false}
-        end
+        true
     end
 
-fun emit_mapping(
+(* A mapped row has at least one scalar; the mapping words are appended before the row is
+   checked, as a rejected row ends the draft anyway. *)
+fn emit_mapping{p,e:nat | p <= e}(
     source: !Buf,
-    rows: &Buf >> _,
-    maps: &Buf >> _,
-    counts: DraftCounts,
+    columns: !DraftColumns,
     cp: int,
     ccc: int,
-    start: int,
-    finish: int
-): DraftCounts = let
+    start: int(p),
+    finish: int(e)
+): bool = let
     val header = normalization_mapping_header(source, start, finish)
-    val total =
-        if header.valid then
-            mapping_values_from(source, header.start, finish, maps, counts.mappings)
-        else
-            ~1
-    val size = isub(total, counts.mappings)
-    val valid =
-        header.valid
-            andalso ige(total, 0)
-            andalso (not(normalization_has_mapping(header.kind)) orelse igt(size, 0))
-    val row = @{
-        cp = cp,
-        ccc = ccc,
-        kind = header.kind,
-        offset = counts.mappings,
-        count = size,
-        depth = 0,
-        canonical = (
-            if normalization_has_mapping(header.kind) then
-                0
-            else
-                1
-        ),
-        compatibility = (
-            if normalization_has_mapping(header.kind) then
-                0
-            else
-                1
-        ),
-        excluded = false
-    }
+    val offset = mapping_total(columns)
 in
-    if not(valid) then
-        @{rows = counts.rows, mappings = counts.mappings, valid = false}
-    else
-        store_row(rows, row, counts, total)
+    if not(header.valid) then
+        false
+    else if not(mapping_values(finish, source, header.start, columns)) then
+        false
+    else let
+        val size = mapping_total(columns) - offset
+        val unmapped = (
+            if normalization_has_mapping(header.kind) then
+                0
+            else
+                1
+        ): int
+    in
+        if normalization_has_mapping(header.kind) andalso size <= 0 then
+            false
+        else
+            store_row(
+                columns,
+                @{
+                    cp = cp,
+                    ccc = ccc,
+                    kind = header.kind,
+                    offset = offset,
+                    count = size,
+                    depth = 0,
+                    canonical = unmapped,
+                    compatibility = unmapped,
+                    excluded = false
+                }
+            )
+    end
 end
 
-implement normalization_source_row(source, start, finish, rows, maps, counts) = let
-    var position: int = start
-    val cp = text_hex(source, position, finish)
+implement normalization_source_row(source, start, finish, columns) = let
+    val @(cp, after_cp) = text_hex_span(source, start, finish)
     val cp_valid =
-        igt(position, start)
-            andalso ieq(buf_peek(source, position), CHAR_SEMICOLON)
-            andalso ige(cp, 0)
-            andalso ilt(cp, 1114112)
-    val ccc_start = text_field(source, start, finish, 3)
-    val ccc_end = text_find_byte(source, ccc_start, finish, 59)
-    val () = position := ccc_start
-    val ccc = text_decimal(source, position, ccc_end)
-    val mapping_start = text_field(source, start, finish, 5)
-    val mapping_end = text_find_byte(source, mapping_start, finish, 59)
-    val valid =
-        cp_valid
-            andalso ige(ccc, 0)
-            andalso ile(ccc, 255)
-            andalso ieq(position, ccc_end)
-            andalso ilt(mapping_end, finish)
+        after_cp > start
+            andalso buf_peek(source, after_cp) = CHAR_SEMICOLON
+            andalso cp >= 0
+            andalso cp < 1114112
+    val ccc_start = text_field_span(source, start, finish, 3)
+    val ccc_end = text_find_span(source, ccc_start, finish, 59)
+    val @(ccc, after_ccc) = text_decimal_span(source, ccc_start, ccc_end)
+    val mapping_start = text_field_span(source, start, finish, 5)
+    val mapping_end = text_find_span(source, mapping_start, finish, 59)
 in
-    if not(valid) then
-        @{rows = counts.rows, mappings = counts.mappings, valid = false}
+    if not(cp_valid) then
+        false
+    else if ccc < 0 then
+        false
+    else if ccc > 255 then
+        false
+    else if after_ccc != ccc_end then
+        false
+    else if mapping_end >= finish then
+        false
     else
-        emit_mapping(source, rows, maps, counts, cp, ccc, mapping_start, mapping_end)
+        emit_mapping(source, columns, cp, ccc, mapping_start, mapping_end)
 end

@@ -14,6 +14,7 @@ staload "core_platform/input.sats"
 staload "data_text/source/text_source.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_menu.sats"
+#include "support/test_text_scan.hats"
 
 macdef CHAR_LOWER_Y = 121
 

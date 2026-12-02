@@ -27,6 +27,7 @@ staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/application/ui.sats"
 staload "core_runtime/text_engine_startup.sats"
+#include "support/test_text_scan.hats"
 
 (* The tree's first row: the vault holds alpha.md, then beta.md made by a case. *)
 macdef ALPHA_ROW = 0
