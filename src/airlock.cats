@@ -15,6 +15,12 @@ __extension__ _Static_assert(INT_MIN == -INT_MAX - 1, "c_int_is_32_bits: two's c
 __extension__ _Static_assert(sizeof(atstype_int32) == sizeof(int), "c_int_is_32_bits: atstype_int32 is 4 bytes");
 __extension__ _Static_assert(_Generic((atstype_int32)0, int: 1, default: 0), "c_int_is_32_bits: atstype_int32 is int");
 
+/* little_endian_host (tools/lint/tcb.toml): bufn_get32 reads a table word with one native load
+   (mem_i32 -> anth_mem_i32) while bufn_set32 and the table writers store it little-endian byte
+   by byte, and the generated .bin tables are little-endian. The build stops here on a host
+   whose byte order differs. */
+__extension__ _Static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__, "little_endian_host: __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__");
+
 /* Runtime half of the airlock: the static claim (pos) is only trusted
    because this check runs first. A violation is a program bug, so fail fast. */
 static inline int anth_airlock_pos(int n)

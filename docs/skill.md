@@ -574,7 +574,7 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   durdurulur (`event=mem_capacity status=failed`, testi `mem_capacity_abort`). Testler:
   `arith_contracts` (uç değerler, UBSan), `arith_{add,div,mul,plain}_type_error`.
 - **Kanıtlanamayanların listesi:** `tools/lint/tcb.toml` (derleyici ve prelude, C `int`
-  genişliği, gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).
+  genişliği, küçük-endian konak (`little_endian_host`: `bufn_get32` yerel yükler, `bufn_set32` ve tablolar küçük-endian), gcc, sınır C, libc/X11/GL, bellek sıralaması, canlılık, bellek tükenmesi).
 - **FFI imzaları:** `mac#` imzalarının C tarafıyla uyumu derleyici tarafından
   denetlenmez; imza eşlemesi ve tip testleriyle korunur.
 - **Çalışma zamanı çekirdeğinin C sınırı (tek adaptör başlığı):** Ayırıcı
