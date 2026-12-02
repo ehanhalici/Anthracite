@@ -39,7 +39,7 @@ fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)
         end
     end
 
-fun parse_ttc{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): SfntParsed =
+fun parse_ttc{n,m:nat | m <= n; m <= SZ_MAX}(b: !BufN(n), len: int(m)): SfntParsed =
     case+ ttc_face0(b, len) of
     | ~None_vt() => InvalidSfnt(SfntDirectory())
     | ~Some_vt(face) => parse_face_at(b, len, face.dir, face.floor)

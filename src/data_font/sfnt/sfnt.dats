@@ -10,6 +10,7 @@ staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/arith.sats"
 #include "foundation/checked_ix.hats"
+#include "mem_array.hats"
 
 (* ---- proven readers of the indexed image ---- *)
 
@@ -173,17 +174,28 @@ fun dir_capture{m:nat}(dir: &SfntDirOf(m) >> _, tag: int, slot: SfntSlotOf(m)): 
     else
         ()
 
+(* A table span as stored for the overlap sort: its offset and length, whose sum is inside the
+   file (directory_pass proved it before writing the pair). *)
+typedef SpanPair = [o,l:nat | o + l <= SZ_MAX] @{
+    off = int(o),
+    len = int(l)
+}
+
 (* Record i of t at p (r = t - i records left, all inside the image): tag order, offset
    floor and alignment, the span inside the file and outside the directory. The span is
-   proven here, once; its offset and length are kept as word pair i for the overlap sort. *)
-fun directory_pass{n,m,p,r,i,t,c:nat | m <= n; p + 16 * r <= m; i + r == t; 8 * t <= c} .<r>. (
+   proven here, once; its offset and length are kept as pair i for the overlap sort. *)
+fun directory_pass
+    {n,m,p,r,i,t:nat | m <= n; m <= SZ_MAX; p + 16 * r <= m; i + r == t; t <= SZ_MAX}
+    {la:addr}
+    .<r>.
+(
     r: int(r),
     b: !BufN(n),
     len: int(m),
     p: int(p),
     i: int(i),
     count: int(t),
-    pairs: !BufN(c),
+    pairs: !arrayptr(SpanPair, la, t),
     previous: int,
     floor: int,
     dir_off: int,
@@ -194,8 +206,8 @@ fun directory_pass{n,m,p,r,i,t,c:nat | m <= n; p + 16 * r <= m; i + r == t; 8 * 
         true
     else let
         val tag = sfnt_u32(b, p)
-        val off = sfnt_u32(b, p + 8)
-        val length = sfnt_u32(b, p + 12)
+        val off = sfnt_u32(b, arith_add(p, 8))
+        val length = sfnt_u32(b, arith_add(p, 12))
     in
         if ile(tag, previous) then
             false
@@ -203,26 +215,25 @@ fun directory_pass{n,m,p,r,i,t,c:nat | m <= n; p + 16 * r <= m; i + r == t; 8 * 
             false
         else if ilt(off, floor) then
             false
-        else if ine(imod(off, 4), 0) then
+        else if arith_nmod(off, 4) <> 0 then
             false
         else if length < 0 then
             false
-        else if length > len - off then
+        else if length > arith_sub(len, off) then
             false
-        else if not(ige(off, dir_end) orelse ile(iadd(off, length), dir_off)) then
+        else if not(off >= dir_end orelse arith_add(off, length) <= dir_off) then
             false
         else let
             val slot: SfntSlotOf(m) = @{present = true, offset = off, length = length}
             val () = dir_capture{m}(dir, tag, slot)
-            val () = bufn_set32(pairs, 2 * i, off)
-            val () = bufn_set32(pairs, 2 * i + 1, length)
+            val () = arrayptr_set_at<SpanPair>(pairs, i2sz(i), @{off = off, len = length})
         in
             directory_pass(
-                r - 1,
+                arith_sub(r, 1),
                 b,
                 len,
-                p + 16,
-                i + 1,
+                arith_add(p, 16),
+                arith_add(i, 1),
                 count,
                 pairs,
                 tag,
@@ -234,127 +245,180 @@ fun directory_pass{n,m,p,r,i,t,c:nat | m <= n; p + 16 * r <= m; i + r == t; 8 * 
         end
     end
 
-(* ---- table overlap: a radix sort of the (offset, length) word pairs by offset ---- *)
+(* ---- table overlap: a radix sort of the (offset, length) pairs by offset ---- *)
 
-(* A stored offset word is a natural number below 2^31 (the pass above wrote it); a bucket
-   outside [0,256) is a pair the pass did not write: it rejects (false). *)
-fun radix_count{c1,c2,n,i,r:nat | i + r == n; 8 * n <= c1; 1024 <= c2} .<r>. (
+(* A cursor of the counting sort over n pairs: a bucket count or a start / next slot, never
+   past n. *)
+typedef Cursor(n:int) = [v:nat | v <= n] int(v)
+
+(* a + b when it is at most n, else ~1. The one place the counting-sort bound is checked: the
+   counts of the 256 buckets add up to the n pairs (each pair is counted once, in the bucket of
+   its digit), so no sum below ever passes n and ~1 is not reached by a sorted input; the type
+   cannot carry the sum of 256 mutable counters, so this test states it. *)
+typedef WithinSum(a:int,b:int,n:int) =
+    [s:int | (s == ~1 && n < a + b) || (s == a + b && s <= n)] int(s)
+
+fun add_within{n,a,b:nat | a <= n; b <= SZ_MAX; n <= SZ_MAX}(
+    a: int(a),
+    b: int(b),
+    n: int(n)
+): WithinSum(a, b, n) = let
+    val s = arith_add(a, b)
+in
+    if s <= n then s else ~1
+end
+
+(* Byte `place` (0 the least significant) of an offset, a bucket index. *)
+fun radix_digit{o,p:nat | p < 4}(off: int(o), place: int(p)): [k:nat | k < 256] int(k) =
+    if place = 0 then
+        arith_nmod(off, 256)
+    else if place = 1 then
+        arith_nmod(arith_ndiv(off, 256), 256)
+    else if place = 2 then
+        arith_nmod(arith_ndiv(off, 65536), 256)
+    else
+        arith_nmod(arith_ndiv(off, 16777216), 256)
+
+(* The cursor of bucket k, advanced by one: the slot it was at, below n; ~1 when it would pass n. *)
+fun cursor_take{n,k:nat | k < 256; n <= SZ_MAX}{l:addr}(
+    counts: !arrayptr(Cursor(n), l, 256),
+    k: int(k),
+    n: int(n)
+): [at:int | ~1 <= at; at < n] int(at) = let
+    val at = arrayptr_get_at<Cursor(n)>(counts, i2sz(k))
+    val s = add_within(at, 1, n)
+in
+    if s < 0 then
+        ~1
+    else let
+        val () = arrayptr_set_at<Cursor(n)>(counts, i2sz(k), s)
+    in
+        at
+    end
+end
+
+(* Each pair of the input counted into the bucket of its digit; false only when cursor_take
+   refuses (never for n pairs, see add_within). *)
+fun radix_count{l1,l2:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX}{d:nat | d < 4} .<r>. (
     r: int(r),
-    pairs: !BufN(c1),
+    pairs: !arrayptr(SpanPair, l1, n),
     count: int(n),
-    counts: !BufN(c2),
+    counts: !arrayptr(Cursor(n), l2, 256),
     i: int(i),
-    divisor: int
+    place: int(d)
 ): bool =
     if r = 0 then
         true
     else let
-        val k = airlock_int(imod(idiv(bufn_get32(pairs, 2 * i), divisor), 256))
+        val pair = arrayptr_get_at<SpanPair>(pairs, i2sz(i))
+        val k = radix_digit(pair.off, place)
     in
-        if k >= 0 then (
-            if k < 256 then let
-                val () = bufn_set32(counts, k, iadd(bufn_get32(counts, k), 1))
-            in
-                radix_count(r - 1, pairs, count, counts, i + 1, divisor)
-            end else
-                false
-        ) else
+        if cursor_take(counts, k, count) < 0 then
             false
+        else
+            radix_count(arith_sub(r, 1), pairs, count, counts, arith_add(i, 1), place)
     end
 
-fun radix_prefix{c:nat | 1024 <= c}{i,r:nat | i + r == 256} .<r>. (
+(* Counts to start slots: bucket i starts where the buckets before it end. *)
+fun radix_prefix{l:addr}{n,i,r:nat | i + r == 256; n <= SZ_MAX} .<r>. (
     r: int(r),
-    counts: !BufN(c),
-    i: int(i),
-    total: int
-): void =
-    if r = 0 then
-        ()
-    else let
-        val count = bufn_get32(counts, i)
-        val () = bufn_set32(counts, i, total)
-    in
-        radix_prefix(r - 1, counts, i + 1, iadd(total, count))
-    end
-
-fun radix_scatter{c1,c2,c3,n,i,r:nat | i + r == n; 8 * n <= c1; 8 * n <= c2; 1024 <= c3} .<r>. (
-    r: int(r),
-    input: !BufN(c1),
-    output: !BufN(c2),
+    counts: !arrayptr(Cursor(n), l, 256),
     count: int(n),
-    counts: !BufN(c3),
     i: int(i),
-    divisor: int
+    total: Cursor(n)
 ): bool =
     if r = 0 then
         true
     else let
-        val off = bufn_get32(input, 2 * i)
-        val k = airlock_int(imod(idiv(off, divisor), 256))
+        val bucket = arrayptr_get_at<Cursor(n)>(counts, i2sz(i))
+        val () = arrayptr_set_at<Cursor(n)>(counts, i2sz(i), total)
+        val next = add_within(total, bucket, count)
     in
-        if k >= 0 then (
-            if k < 256 then let
-                val at = airlock_int(bufn_get32(counts, k))
-            in
-                if at >= 0 then (
-                    if at < count then let
-                        val () = bufn_set32(output, 2 * at, off)
-                        val () = bufn_set32(output, 2 * at + 1, bufn_get32(input, 2 * i + 1))
-                        val () = bufn_set32(counts, k, iadd(at, 1))
-                    in
-                        radix_scatter(r - 1, input, output, count, counts, i + 1, divisor)
-                    end else
-                        false
-                ) else
-                    false
-            end else
-                false
-        ) else
+        if next < 0 then
             false
+        else
+            radix_prefix(arith_sub(r, 1), counts, count, arith_add(i, 1), next)
     end
 
-fun counts_zero{c:nat | 1024 <= c}{i,r:nat | i + r == 256} .<r>. (
+(* Each pair of the input to the next slot of its bucket; false only when cursor_take refuses. *)
+fun radix_scatter{l1,l2,l3:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX}{d:nat | d < 4} .<r>. (
     r: int(r),
-    counts: !BufN(c),
+    input: !arrayptr(SpanPair, l1, n),
+    output: !arrayptr(SpanPair, l2, n),
+    count: int(n),
+    counts: !arrayptr(Cursor(n), l3, 256),
+    i: int(i),
+    place: int(d)
+): bool =
+    if r = 0 then
+        true
+    else let
+        val pair = arrayptr_get_at<SpanPair>(input, i2sz(i))
+        val k = radix_digit(pair.off, place)
+        val at = cursor_take(counts, k, count)
+    in
+        if at < 0 then
+            false
+        else let
+            val () = arrayptr_set_at<SpanPair>(output, i2sz(at), pair)
+        in
+            radix_scatter(arith_sub(r, 1), input, output, count, counts, arith_add(i, 1), place)
+        end
+    end
+
+fun counts_zero{l:addr}{n,i,r:nat | i + r == 256; n <= SZ_MAX} .<r>. (
+    r: int(r),
+    counts: !arrayptr(Cursor(n), l, 256),
+    count: int(n),
     i: int(i)
 ): void =
     if r = 0 then
         ()
     else let
-        val () = bufn_set32(counts, i, 0)
+        val () = arrayptr_set_at<Cursor(n)>(counts, i2sz(i), 0)
     in
-        counts_zero(r - 1, counts, i + 1)
+        counts_zero(arith_sub(r, 1), counts, count, arith_add(i, 1))
     end
 
-fun radix_passes{c1,c2,c3,n,p:nat | 8 * n <= c1; 8 * n <= c2; 1024 <= c3} .<p>. (
-    p: int(p),
-    input: !BufN(c1),
-    output: !BufN(c2),
-    counts: !BufN(c3),
+(* One stable counting pass on the byte `place` of the offsets, input to output. *)
+fun radix_pass{l1,l2,l3:addr}{n:nat | n <= SZ_MAX}{d:nat | d < 4}(
+    input: !arrayptr(SpanPair, l1, n),
+    output: !arrayptr(SpanPair, l2, n),
+    counts: !arrayptr(Cursor(n), l3, 256),
     count: int(n),
-    divisor: int
-): bool =
-    if p = 0 then
-        true
-    else let
-        val () = counts_zero(256, counts, 0)
-    in
-        if radix_count(count, input, count, counts, 0, divisor) then let
-            val () = radix_prefix(256, counts, 0, 0)
-        in
-            if radix_scatter(count, input, output, count, counts, 0, divisor) then let
-                val next = if p = 1 then divisor else imul(divisor, 256)
-            in
-                radix_passes(p - 1, output, input, counts, count, next)
-            end else
-                false
-        end else
+    place: int(d)
+): bool = let
+    val () = counts_zero(256, counts, count, 0)
+in
+    if radix_count(count, input, count, counts, 0, place) then (
+        if radix_prefix(256, counts, count, 0, 0) then
+            radix_scatter(count, input, output, count, counts, 0, place)
+        else
             false
-    end
+    ) else
+        false
+end
 
-fun disjoint_ranges{c,n,i,r:nat | i + r == n; 8 * n <= c} .<r>. (
+(* The four digits of a 32-bit offset, least significant first; the sorted pairs end in pairs
+   (an even number of passes). *)
+fun radix_passes{l1,l2,l3:addr}{n:nat | n <= SZ_MAX}(
+    pairs: !arrayptr(SpanPair, l1, n),
+    scratch: !arrayptr(SpanPair, l2, n),
+    counts: !arrayptr(Cursor(n), l3, 256),
+    count: int(n)
+): bool =
+    if not(radix_pass(pairs, scratch, counts, count, 0)) then
+        false
+    else if not(radix_pass(scratch, pairs, counts, count, 1)) then
+        false
+    else if not(radix_pass(pairs, scratch, counts, count, 2)) then
+        false
+    else
+        radix_pass(scratch, pairs, counts, count, 3)
+
+fun disjoint_ranges{l:addr}{n,i,r:nat | i + r == n; n <= SZ_MAX} .<r>. (
     r: int(r),
-    sorted: !BufN(c),
+    sorted: !arrayptr(SpanPair, l, n),
     count: int(n),
     i: int(i),
     previous_end: int
@@ -362,39 +426,38 @@ fun disjoint_ranges{c,n,i,r:nat | i + r == n; 8 * n <= c} .<r>. (
     if r = 0 then
         true
     else let
-        val off = bufn_get32(sorted, 2 * i)
-        val length = bufn_get32(sorted, 2 * i + 1)
+        val pair = arrayptr_get_at<SpanPair>(sorted, i2sz(i))
     in
-        if ieq(length, 0) then
-            disjoint_ranges(r - 1, sorted, count, i + 1, previous_end)
-        else if ilt(off, previous_end) then
+        if pair.len = 0 then
+            disjoint_ranges(arith_sub(r, 1), sorted, count, arith_add(i, 1), previous_end)
+        else if pair.off < previous_end then
             false
         else
-            disjoint_ranges(r - 1, sorted, count, i + 1, iadd(off, length))
+            disjoint_ranges(
+                arith_sub(r, 1),
+                sorted,
+                count,
+                arith_add(i, 1),
+                arith_add(pair.off, pair.len)
+            )
     end
 
-fun sort_disjoint{c1,c2,c3,t:nat | 8 * t <= c1; 8 * t <= c2; 1024 <= c3}(
+fun sort_disjoint{l1,l2,l3:addr}{t:nat | t <= SZ_MAX}(
     valid: bool,
-    pairs: !BufN(c1),
-    scratch: !BufN(c2),
-    counts: !BufN(c3),
+    pairs: !arrayptr(SpanPair, l1, t),
+    scratch: !arrayptr(SpanPair, l2, t),
+    counts: !arrayptr(Cursor(t), l3, 256),
     t: int(t)
 ): bool =
     if not(valid) then
         false
-    else if radix_passes(4, pairs, scratch, counts, t, 1) then
+    else if radix_passes(pairs, scratch, counts, t) then
         disjoint_ranges(t, pairs, t, 0, 0)
     else
         false
 
-(* n word pairs; one spare byte keeps an empty table allocated. *)
-fun pairs_store{n:nat}(n: int(n)): [c:nat | 8 * n <= c] BufN(c) =
-    if n = 0 then bufn_make(1) else bufn_make(8 * n)
-
-macdef TABLES_DISJOINT_COUNTS_INITIAL_BYTES = 1024
-
 (* The t records at d+12: every span valid (kept in dir) and no two non-empty spans overlap. *)
-fun directory_scan{n,m,d,t:nat | m <= n; d + 12 + 16 * t <= m}(
+fun directory_scan{n,m,d,t:nat | m <= n; m <= SZ_MAX; t <= 65535; d + 12 + 16 * t <= m}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
@@ -405,15 +468,28 @@ fun directory_scan{n,m,d,t:nat | m <= n; d + 12 + 16 * t <= m}(
     if t = 0 then
         false
     else let
-        val pairs = pairs_store(t)
-        val scratch = pairs_store(t)
-        val counts = bufn_make(TABLES_DISJOINT_COUNTS_INITIAL_BYTES)
-        val valid =
-            directory_pass(t, b, len, d + 12, 0, t, pairs, 0, floor, d, d + 12 + 16 * t, dir)
+        val none: SpanPair = @{off = 0, len = 0}
+        val pairs = mem_array_make_elt<SpanPair>(i2sz(t), none)
+        val scratch = mem_array_make_elt<SpanPair>(i2sz(t), none)
+        val counts = mem_array_make_elt<Cursor(t)>(i2sz(256), 0)
+        val valid = directory_pass(
+            t,
+            b,
+            len,
+            arith_add(d, 12),
+            0,
+            t,
+            pairs,
+            0,
+            floor,
+            d,
+            arith_add(arith_add(d, 12), arith_mul(16, t)),
+            dir
+        )
         val disjoint = sort_disjoint(valid, pairs, scratch, counts, t)
-        val () = bufn_free(pairs)
-        val () = bufn_free(scratch)
-        val () = bufn_free(counts)
+        val () = mem_array_free<SpanPair>(pairs, i2sz(t))
+        val () = mem_array_free<SpanPair>(scratch, i2sz(t))
+        val () = mem_array_free<Cursor(t)>(counts, i2sz(256))
     in
         disjoint
     end
@@ -966,7 +1042,12 @@ in
 end
 
 (* The face whose directory starts at d; table data starts at or past floor. *)
-fun parse_face_at{n,m,d:nat | m <= n}(b: !BufN(n), len: int(m), d: int(d), floor: int): SfntParsed =
+fun parse_face_at{n,m,d:nat | m <= n; m <= SZ_MAX}(
+    b: !BufN(n),
+    len: int(m),
+    d: int(d),
+    floor: int
+): SfntParsed =
     if d + 4 > len then
         InvalidSfnt(SfntContainer())
     else let
