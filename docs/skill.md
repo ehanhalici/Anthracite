@@ -372,6 +372,11 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   aralıklar çakışabilir). Yeni kod bunları kullanır; aralığı C'de (ya da `buf_append_at`'te
   çalışma zamanında) denetlenen eski kopyalar tiplenmemiş çağıranlar için kalır (ATS034).
   Testler: `bufn_copy_contracts`, `bufn_copy_range_type_error`.
+- **Metin kaynağı taramaları (`src/data_text/source`):** Satır taramaları yalnız tipli aralık alır:
+  `text_line_span`, `text_find_span`, `text_skip_span`, `text_hex_span`, `text_field_span`,
+  `text_decimal_span` ve `text_token_is` `{p <= endpos}` doğal konum ister ve sonucu aynı aralıkta
+  döndürür; reddedilecek girdi olmadığından modül günlük basmaz. Düz `int` konumlu okuyucular
+  yalnız test fikstürlerindedir (`tests/support/test_text_scan.hats`).
 - **Tipli diziler (`arrayptr`):** yalnız `mem` yüzünden ayrılır, büyütülür, bırakılır
   (`mem_array_make_elt`, `mem_array_make_range`, `mem_array_make_list_vt`,
   `mem_array_ptr_alloc`, `mem_array_grow`, `mem_array_free`, `mem_array_ptr_free`; birim
