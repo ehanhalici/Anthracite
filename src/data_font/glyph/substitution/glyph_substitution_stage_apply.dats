@@ -2,12 +2,14 @@
 
 typedef StageCounts = @{
     status = GlyphPassStatus,
-    applied = int,
+    applied = Nat,
     matches = int
 }
 
-fun walk{nb:nat}{n,c,q,i:nat | 4 * q <= c; i + n <= q}{gm:nat | gm <= nb} .<n>. (
-    left: int(n),
+(* The id of the step with left still to take is count - left: the stage is read in order, and a
+   finished walk has applied every lookup. *)
+fun walk{nb:nat}{l,c,q:nat | 4 * q <= c; l <= q}{gm:nat | gm <= nb} .<l>. (
+    left: int(l),
     b: !BufN(nb),
     g: !OtSubstitutionGraph,
     ids: !BufN(c),
@@ -16,16 +18,22 @@ fun walk{nb:nat}{n,c,q,i:nat | 4 * q <= c; i + n <= q}{gm:nat | gm <= nb} .<n>. 
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    index: int(i),
-    applied: int,
     matches: int,
     remaining: &int >> int
 ): StageCounts =
     if left = 0 then
-        @{status = GlyphPassApplied(), applied = applied, matches = matches}
+        @{status = GlyphPassApplied(), applied = count, matches = matches}
     else let
-        val result =
-            glyph_substitution_walk(b, g, m, run, bufn_get32(ids, index), options, w, remaining)
+        val result = glyph_substitution_walk(
+            b,
+            g,
+            m,
+            run,
+            bufn_get32(ids, count - left),
+            options,
+            w,
+            remaining
+        )
     in
         case+ result.status of
         | GlyphPassApplied() => walk(
@@ -38,8 +46,6 @@ fun walk{nb:nat}{n,c,q,i:nat | 4 * q <= c; i + n <= q}{gm:nat | gm <= nb} .<n>. 
                 m,
                 run,
                 w,
-                index + 1,
-                iadd(applied, 1),
                 iadd(matches, result.matches),
                 remaining
             )
@@ -74,7 +80,7 @@ fun transaction{nb:nat}{gm:nat | gm <= nb}(
     val+ GlyphSubstitutionStage(g, ids, options, count) = stage
     var run: GlyphRun(1) = glyph_run_clone(source)
     and w: GlyphSubstitutionWorkspace = workspace
-    val result = walk(count, b, g, ids, count, options, m, run, w, 0, 0, 0, remaining)
+    val result = walk(count, b, g, ids, count, options, m, run, w, 0, remaining)
     val () = glyph_substitution_workspace_dispose(w)
 in
     finish(source, run, result)

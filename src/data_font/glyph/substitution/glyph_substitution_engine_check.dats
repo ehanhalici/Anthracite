@@ -7,17 +7,19 @@ implement glyph_substitution_ready(status) =
     | GlyphPassReference() => false
     | GlyphPassCapacity() => false
 
-fun headers{n,i:nat | i <= n}{gm:nat} .<n-i>. (
-    index: int(i),
+(* The entry of the step with left still to take is n - left: the rows are read in order. *)
+fun headers{n,l:nat | l <= n}{gm:nat} .<l>. (
+    left: int(l),
     entries: !OtSubstitutionGraphEntries(n, n),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPassStatus = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, n, filled) = entries
 in
-    if index = n then
+    if left = 0 then
         GlyphPassApplied()
     else let
+        val index = n - left
         var entry: OtSubstitutionGraphEntry = SubstitutionGraphVacant()
         val () = array_exch_at<OtSubstitutionGraphEntry>(!rows, i2sz(index), entry)
         val info = glyph_substitution_entry_info(entry)
@@ -31,7 +33,7 @@ in
         val () = ot_substitution_graph_entry_dispose(entry)
     in
         if glyph_substitution_ready(status) then
-            headers(index + 1, entries, m, meta)
+            headers(left - 1, entries, m, meta)
         else
             status
     end
@@ -50,7 +52,7 @@ in
     then
         GlyphPassDomain()
     else
-        headers(0, entries, m, meta)
+        headers(n, entries, m, meta)
 end
 
 implement glyph_substitution_validate(g, m, run, lookup) = let

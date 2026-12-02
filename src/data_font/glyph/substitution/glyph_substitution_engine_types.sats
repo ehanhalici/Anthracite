@@ -45,13 +45,16 @@ datatype GlyphSubstitutionTraversal =
 
 typedef GlyphSubstitutionCounts = @{
     status = GlyphPassStatus,
-    visited = int,
+    visited = Nat,
     matches = int
 }
 
-typedef GlyphSubstitutionCapacity = @{
+(* input is the longest input sequence of the graph, 1 .. 65535, the size of the ligature scratch tables; it is 1
+   when the limits are not valid (status is then a reference fault and nothing is allocated). *)
+typedef GlyphSubstitutionCapacity = [k:pos | k <= 65535] @{
     status = GlyphPassStatus,
     rows = int,
     frames = int,
-    slots = int
+    slots = int,
+    input = int(k)
 }

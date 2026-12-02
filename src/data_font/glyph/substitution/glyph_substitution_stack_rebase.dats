@@ -30,11 +30,14 @@ fun rebase(
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
     remaining: &int >> int
-): GlyphPassStatus =
-    case+ glyph_substitution_stack_get(stack, index) of
-    | @{found = false, frame = _} => GlyphPassReference()
-    | @{found = true, frame = frame} =>
+): GlyphPassStatus = let
+    val frame = glyph_substitution_stack_get(stack, index)
+in
+    if glyph_substitution_frame_present(frame.state) then
         chained(stack, index, frame, arena, run, insertion, remaining)
+    else
+        GlyphPassReference()
+end
 
 fun frames{n:nat} .<n>. (
     left: int(n),

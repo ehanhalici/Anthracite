@@ -6,11 +6,18 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 
 fun glyph_substitution_frame_enter(lookup: int, node: int, generation: int): GlyphSubstitutionFrame
 fun glyph_substitution_frame_empty(): GlyphSubstitutionFrame
+fun glyph_substitution_frame_missing(): GlyphSubstitutionFrame
+(* False for the state of the frame answered for a depth outside the stack. *)
+fun glyph_substitution_frame_present(state: GlyphSubstitutionFrameState): bool
 fun glyph_substitution_frame_nested(
     old: GlyphSubstitutionFrame,
     step: GlyphSubstitutionStep
 ): GlyphSubstitutionFrame
-fun glyph_substitution_frame_action(old: GlyphSubstitutionFrame): GlyphSubstitutionFrame
+(* The frame after its action at index, the cursor's own value: the cursor moves to index + 1. *)
+fun glyph_substitution_frame_action{i:nat | i < 65535}(
+    old: GlyphSubstitutionFrame,
+    index: int(i)
+): GlyphSubstitutionFrame
 fun glyph_substitution_frame_chain(
     old: GlyphSubstitutionFrame,
     chain: GlyphContextChain
@@ -18,17 +25,9 @@ fun glyph_substitution_frame_chain(
 fun glyph_substitution_stack_make(maximum: int): GlyphSubstitutionStack
 fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack): void
 
-(* A depth outside the stack is reported: FrameMissing / false; nothing is read or written then. *)
-(* A flat record (no box; read on every nested lookup step): the frame when found, the empty one otherwise. *)
-typedef GlyphSubstitutionFrameRead = @{
-    found = bool,
-    frame = GlyphSubstitutionFrame
-}
-
-fun glyph_substitution_stack_get(
-    stack: !GlyphSubstitutionStack,
-    index: int
-): GlyphSubstitutionFrameRead
+(* A depth outside the stack is reported: get answers the SubstitutionMissing frame and set false; nothing is
+   read or written then. *)
+fun glyph_substitution_stack_get(stack: !GlyphSubstitutionStack, index: int): GlyphSubstitutionFrame
 fun glyph_substitution_stack_set(
     stack: !GlyphSubstitutionStack,
     index: int,

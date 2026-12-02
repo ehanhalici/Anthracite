@@ -22,11 +22,11 @@ in
     glyph_substitution_edit_status(status)
 end
 
-fun expand{c:nat}(
+fun expand{c,k:pos}(
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
     output: !BufN(c),
-    count: int,
+    count: int(k),
     next: int,
     used: int
 ): GlyphSubstitutionStep = let
@@ -37,38 +37,48 @@ in
         glyph_substitution_edit_status(status),
         next,
         true,
-        @{node = node, first = used, added = isub(count, 1)}
+        @{node = node, first = used, added = count - 1}
     )
 end
 
-(* The word count is parsed once against the ensured table: 1 <= k and 4*k <= capacity; the glyph IDs are then written proven. *)
-fun staged{nb:nat}{c:nat}(
+(* The output table holds the k words of the sequence: 4*k <= c, ensured by reserved; the glyph IDs are written proven. *)
+fun staged{nb:nat}{c,k:pos | 4 * k <= c}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
-    view: GsubSequenceView,
+    view: GsubSequenceViewOf(k),
     output: !BufN(c),
     next: int,
     used: int,
     added: int
 ): GlyphSubstitutionStep = let
-    val v = view
-    val k = v.count
+    val () = outputs(view.count, b, view, output, 0)
+    val status = reserve(run, iadd(used, added))
 in
-    if k >= 1 then (
-        if 4 * k <= bufn_capacity(output) then let
-            val () = outputs(k, b, v, output, 0)
-            val status = reserve(run, iadd(used, added))
-        in
-            case+ status of
-            | GlyphPassApplied() => expand(run, node, output, view.count, next, used)
-            | GlyphPassDomain() => glyph_substitution_fault(status)
-            | GlyphPassReference() => glyph_substitution_fault(status)
-            | GlyphPassCapacity() => glyph_substitution_fault(status)
-        end else
-            glyph_substitution_fault(GlyphPassCapacity())
-    ) else
-        glyph_substitution_fault(GlyphPassReference())
+    case+ status of
+    | GlyphPassApplied() => expand(run, node, output, view.count, next, used)
+    | GlyphPassDomain() => glyph_substitution_fault(status)
+    | GlyphPassReference() => glyph_substitution_fault(status)
+    | GlyphPassCapacity() => glyph_substitution_fault(status)
+end
+
+(* The output buffer is grown once to the 4*k bytes of the sequence, so staged reads and writes it as an indexed table. *)
+fun reserved{nb:nat}{k:pos}(
+    b: !BufN(nb),
+    run: &GlyphRun(1) >> GlyphRun(1),
+    node: int,
+    view: GsubSequenceViewOf(k),
+    output: &Buf >> Buf,
+    next: int,
+    used: int,
+    added: int
+): GlyphSubstitutionStep = let
+    val () = buf_index_var(output)
+    val () = bufn_reserve(output, 4 * view.count)
+    val result = staged(b, run, node, view, output, next, used, added)
+    val () = buf_unindex_var(output)
+in
+    result
 end
 
 fun execute{nb:nat}(
@@ -82,23 +92,23 @@ fun execute{nb:nat}(
 ): GlyphSubstitutionStep = let
     val current = glyph_run_query(run, node)
     and meta = glyph_run_meta(run)
-    val added = isub(view.count, 1)
+    val v = view
 in
-    if ile(view.count, 0) then
+    if v.count < 1 then
         glyph_substitution_fault(GlyphPassReference())
-    else if igt(view.count, remaining)
-        orelse igt(added, isub(maximum, meta.used))
-        orelse not(glyph_storage_capacity(iadd(meta.used, added)))
-    then
-        glyph_substitution_fault(GlyphPassCapacity())
     else let
-        val () = remaining := isub(remaining, view.count)
-        val () = buf_ensure(output, imul(view.count, 4))
-        val () = buf_index_var(output)
-        val result = staged(b, run, node, view, output, current.links.next, meta.used, added)
-        val () = buf_unindex_var(output)
+        val added = v.count - 1
     in
-        result
+        if igt(v.count, remaining)
+            orelse igt(added, isub(maximum, meta.used))
+            orelse not(glyph_storage_capacity(iadd(meta.used, added)))
+        then
+            glyph_substitution_fault(GlyphPassCapacity())
+        else let
+            val () = remaining := isub(remaining, v.count)
+        in
+            reserved(b, run, node, v, output, current.links.next, meta.used, added)
+        end
     end
 end
 

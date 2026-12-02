@@ -1,15 +1,21 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 staload "data_font/opentype/context/ot_context.sats"
 
-fun pushed(
+fun pushed{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
+    index: int(i),
     depth: int,
     lookup: int,
     node: int,
     generation: int
 ): GlyphSubstitutionEvent =
-    if not(glyph_substitution_stack_set(stack, depth, glyph_substitution_frame_action(frame))) then
+    if not(glyph_substitution_stack_set(
+        stack,
+        depth,
+        glyph_substitution_frame_action(frame, index)
+    ))
+    then
         glyph_substitution_event_fault(GlyphPassReference())
     else if glyph_substitution_stack_set(
         stack,
@@ -21,9 +27,10 @@ fun pushed(
     else
         glyph_substitution_event_fault(GlyphPassReference())
 
-fun push(
+fun push{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
+    index: int(i),
     depth: int,
     lookup: int,
     node: int,
@@ -34,7 +41,7 @@ in
     if not(glyph_substitution_ready(status)) then
         glyph_substitution_event_fault(status)
     else
-        pushed(stack, frame, depth, lookup, node, generation)
+        pushed(stack, frame, index, depth, lookup, node, generation)
 end
 
 fun action{nb:nat}{n,i:nat | i < n}(
@@ -54,7 +61,11 @@ in
     | ~ContextActionOutside() => glyph_substitution_event_fault(GlyphPassReference())
     | ~ContextActionFound(lookup) =>
         if ige(lookup.position, frame.chain.count) then (
-            if glyph_substitution_stack_set(stack, depth, glyph_substitution_frame_action(frame))
+            if glyph_substitution_stack_set(
+                stack,
+                depth,
+                glyph_substitution_frame_action(frame, index)
+            )
             then
                 glyph_substitution_event_continue(depth)
             else
@@ -63,7 +74,7 @@ in
             val target = glyph_context_arena_node(arena, frame.chain, lookup.position, remaining)
         in
             if glyph_substitution_ready(target.status) then
-                push(stack, frame, depth, lookup.lookup, target.node, generation)
+                push(stack, frame, index, depth, lookup.lookup, target.node, generation)
             else
                 glyph_substitution_event_fault(target.status)
         end
@@ -95,14 +106,11 @@ fun stepped{nb:nat}(
     remaining: &int >> int
 ): GlyphSubstitutionEvent = let
     val context = frame.context
-    and index = airlock_int(frame.action)
+    and index = frame.action
 in
-    if index >= 0 then (
-        if index < context.actionCount then
-            action(b, frame, context, index, stack, arena, depth, generation, remaining)
-        else
-            advance(run, frame, depth, remaining)
-    ) else
+    if index < context.actionCount then
+        action(b, frame, context, index, stack, arena, depth, generation, remaining)
+    else
         advance(run, frame, depth, remaining)
 end
 
@@ -117,11 +125,12 @@ implement glyph_substitution_actions(b, run, w, depth, generation, remaining) = 
         weights,
         maximum
     ) = w
-    val read = glyph_substitution_stack_get(stack, depth)
+    val frame = glyph_substitution_stack_get(stack, depth)
     val event =
-        case+ read of
-        | @{found = false, frame = _} => glyph_substitution_event_fault(GlyphPassReference())
-        | @{found = true, frame = frame} =>
+        case+ frame.state of
+        | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
+        | SubstitutionEnter() => stepped(b, run, frame, stack, arena, depth, generation, remaining)
+        | SubstitutionActions() =>
             stepped(b, run, frame, stack, arena, depth, generation, remaining)
     prval () = fold@(w)
 in

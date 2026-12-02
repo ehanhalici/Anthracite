@@ -125,7 +125,7 @@ end
 fun loaded(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     depth: int
-): GlyphSubstitutionFrameRead = let
+): GlyphSubstitutionFrame = let
     val+ @GlyphSubstitutionWorkspace(
         window,
         stack,
@@ -152,11 +152,14 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
     depth: int,
     generation: &int >> int,
     remaining: &int >> int
-): GlyphSubstitutionEvent =
-    case+ loaded(w, depth) of
-    | @{found = false, frame = _} => glyph_substitution_event_fault(GlyphPassReference())
-    | @{found = true, frame = frame} =>
-        stepped(b, g, m, run, o, w, frame, depth, generation, remaining)
+): GlyphSubstitutionEvent = let
+    val frame = loaded(w, depth)
+in
+    case+ frame.state of
+    | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
+    | SubstitutionEnter() => stepped(b, g, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionActions() => stepped(b, g, m, run, o, w, frame, depth, generation, remaining)
+end
 
 fun checked{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -187,8 +190,11 @@ in
         glyph_substitution_event_fault(status)
 end
 
-implement glyph_substitution_enter(b, g, m, run, o, w, depth, generation, remaining) =
-    case+ loaded(w, depth) of
-    | @{found = false, frame = _} => glyph_substitution_event_fault(GlyphPassReference())
-    | @{found = true, frame = frame} =>
-        checked(b, g, m, run, o, w, frame, depth, generation, remaining)
+implement glyph_substitution_enter(b, g, m, run, o, w, depth, generation, remaining) = let
+    val frame = loaded(w, depth)
+in
+    case+ frame.state of
+    | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
+    | SubstitutionEnter() => checked(b, g, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionActions() => checked(b, g, m, run, o, w, frame, depth, generation, remaining)
+end

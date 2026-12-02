@@ -22,8 +22,10 @@ fun visit{nb:nat}{gm:nat | gm <= nb}(
     else
         glyph_substitution_nested(b, g, m, run, lookup, node, o, w, generation, remaining)
 
-fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
+(* A node with left still to take: live - left nodes were visited before it. *)
+fun walk{nb:nat}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
     left: int(n),
+    live: int(live),
     b: !BufN(nb),
     g: !OtSubstitutionGraph,
     m: !GlyphMetadataOf(gm),
@@ -35,11 +37,10 @@ fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
     node: int,
     generation: &int >> int,
     remaining: &int >> int,
-    visited: int,
     matches: int
 ): GlyphSubstitutionCounts =
     if ieq(node, ~1) then
-        @{status = GlyphPassApplied(), visited = visited, matches = matches}
+        @{status = GlyphPassApplied(), visited = live - left, matches = matches}
     else if left = 0 then
         invariant()
     else let
@@ -47,7 +48,7 @@ fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
         val event = visit(b, g, m, run, lookup, o, w, node, before, generation, remaining)
     in
         case+ event.kind of
-        | SubFault() => @{status = event.status, visited = visited, matches = matches}
+        | SubFault() => @{status = event.status, visited = live - left, matches = matches}
         | SubContinue() => invariant()
         | SubReturned() => let
                 val next =
@@ -57,6 +58,7 @@ fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
             in
                 walk(
                     left - 1,
+                    live,
                     b,
                     g,
                     m,
@@ -68,7 +70,6 @@ fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
                     next,
                     generation,
                     remaining,
-                    iadd(visited, 1),
                     iadd(matches, if event.matched then 1 else 0)
                 )
             end
@@ -84,5 +85,5 @@ implement glyph_substitution_walk(b, g, m, run, lookup, o, w, remaining) = let
     var generation: int = 0
     val live = meta.live
 in
-    walk(live, b, g, m, run, lookup, o, w, d, first, generation, remaining, 0, 0)
+    walk(live, live, b, g, m, run, lookup, o, w, d, first, generation, remaining, 0)
 end

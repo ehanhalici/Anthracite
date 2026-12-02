@@ -1,19 +1,21 @@
 #include "data_font/glyph/substitution/glyph_substitution_stage_internal.hats"
 
-fun ids_make{n:nat}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
+(* A stage plan holds at most 65535 lookups (the bound of OtStagePlan), so the id table is at most 4 * 65535 bytes. *)
+fun ids_make{n:nat | n <= 65535}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(4 * n)
 
-fun fill{n,i,c,k,m:nat | 4 * k <= c; i + n <= k} .<n>. (
-    left: int(n),
+(* The lookup of the step with left still to take is count - left: the plan is read in order. *)
+fun fill{l,c,k,m:nat | 4 * k <= c; l <= k} .<l>. (
+    left: int(l),
     plan: !OtStagePlan(1, k, m),
     ids: !BufN(c),
-    index: int(i),
     count: int(k),
     total: int
 ): bool =
     if left = 0 then
         true
     else let
+        val index = count - left
         val id = ot_plan_lookup(plan, index)
     in
         if ilt(id, 0) orelse ige(id, total) then
@@ -21,7 +23,7 @@ fun fill{n,i,c,k,m:nat | 4 * k <= c; i + n <= k} .<n>. (
         else let
             val () = bufn_set32(ids, index, id)
         in
-            fill(left - 1, plan, ids, index + 1, count, total)
+            fill(left - 1, plan, ids, count, total)
         end
     end
 
@@ -31,10 +33,10 @@ fun selected{k,m:nat}(
     g: OtSubstitutionGraph,
     options: GlyphSubstitutionOptions
 ): GlyphSubstitutionStageRead = let
-    val count = ot_plan_lookup_count(plan)
+    val+ OtStagePlan(entries, owners, count, spent) = plan
     val ids = ids_make(count)
     val info = ot_layout_info(t)
-    val valid = fill(count, plan, ids, 0, count, info.lookupCount)
+    val valid = fill(count, plan, ids, count, info.lookupCount)
 in
     if valid then
         SubStageAccepted(GlyphSubstitutionStage(g, ids, options, count))

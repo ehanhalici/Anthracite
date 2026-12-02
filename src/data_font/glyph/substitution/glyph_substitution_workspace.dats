@@ -8,7 +8,7 @@ fun make(
     val stack = glyph_substitution_stack_make(c.frames)
     and arena = glyph_context_arena_make(c.slots)
     val output = buf_make(64)
-    val slots = airlock_pos(imax(limits.input, 1))
+    val slots = c.input
     val glyphs = bufn_make(4 * slots)
     and nodes = bufn_make(4 * slots)
     and weights = bufn_make(4 * slots)

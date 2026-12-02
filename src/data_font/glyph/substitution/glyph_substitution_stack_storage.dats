@@ -21,26 +21,40 @@ in
         sized(airlock_pos(imin(maximum, 64)), maximum)
 end
 
-implement glyph_substitution_stack_get(stack, index) = let
-    val+ GlyphSubstitutionStack(rows, n, maximum) = stack
+(* A depth of the stack of n frames: present, with its proven row, or absent. *)
+typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)] @{
+    present = bool(b),
+    at = int(i)
+}
+
+(* The one gate of a plain depth into the rows: negative or past the last frame is absent. *)
+fun slot{n:nat}(n: int(n), index: int): Slot(n) = let
     val k = airlock_int(index)
 in
     if k < 0 then
-        @{found = false, frame = glyph_substitution_frame_empty()}
+        @{present = false, at = 0}
     else if k < n then
-        @{found = true, frame = arrayptr_get_at<GlyphSubstitutionFrame>(rows, i2sz(k))}
+        @{present = true, at = k}
     else
-        @{found = false, frame = glyph_substitution_frame_empty()}
+        @{present = false, at = 0}
+end
+
+implement glyph_substitution_stack_get(stack, index) = let
+    val+ GlyphSubstitutionStack(rows, n, maximum) = stack
+    val row = slot(n, index)
+in
+    if row.present then
+        arrayptr_get_at<GlyphSubstitutionFrame>(rows, i2sz(row.at))
+    else
+        glyph_substitution_frame_missing()
 end
 
 implement glyph_substitution_stack_set(stack, index, value) = let
     val+ GlyphSubstitutionStack(rows, n, maximum) = stack
-    val k = airlock_int(index)
+    val row = slot(n, index)
 in
-    if k < 0 then
-        false
-    else if k < n then let
-        val () = arrayptr_set_at<GlyphSubstitutionFrame>(rows, i2sz(k), value)
+    if row.present then let
+        val () = arrayptr_set_at<GlyphSubstitutionFrame>(rows, i2sz(row.at), value)
     in
         true
     end else

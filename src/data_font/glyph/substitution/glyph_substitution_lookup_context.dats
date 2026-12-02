@@ -109,9 +109,10 @@ fun query{nb:nat}{gm:nat | gm <= nb}(
             else
                 glyph_substitution_unchanged(current.links.next)
 
-(* current is the view of node: the subtables only read the run, so it holds for all of them. *)
-fun tables{nb:nat}{n,i:nat | i <= n}{gm:nat | gm <= nb} .<n-i>. (
-    index: int(i),
+(* current is the view of node: the subtables only read the run, so it holds for all of them.
+   The subtable of the step with left still to take is n - left: they are read in order. *)
+fun tables{nb:nat}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
+    left: int(l),
     b: !BufN(nb),
     t: !OtSubstitutionContexts(n, n),
     m: !GlyphMetadataOf(gm),
@@ -126,12 +127,13 @@ fun tables{nb:nat}{n,i:nat | i <= n}{gm:nat | gm <= nb} .<n-i>. (
 ): GlyphSubstitutionStep = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
 in
-    if index = n then
+    if left = 0 then
         glyph_substitution_unchanged(current.links.next)
     else if ile(remaining, 0) then
         glyph_substitution_fault(GlyphPassCapacity())
     else let
         val () = remaining := isub(remaining, 1)
+        val index = n - left
         var loan: OtSubstitutionContext = SubstitutionContextVacant()
         val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(index), loan)
         val result = query(b, loan, m, run, h, o, node, current, w, arena, remaining)
@@ -146,14 +148,17 @@ in
             if result.matched then
                 result
             else
-                tables(index + 1, b, t, m, run, h, o, node, current, w, arena, remaining)
+                tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
     end
 end
 
 implement glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining) =
     case+ e of
-    | SubstitutionGraphContext(h, t) =>
-        tables(0, b, t, m, run, h, o, node, glyph_run_query(run, node), w, arena, remaining)
+    | SubstitutionGraphContext(h, t) => let
+            val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+        in
+            tables(n, b, t, m, run, h, o, node, glyph_run_query(run, node), w, arena, remaining)
+        end
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphSingle(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphMultiple(h, t) => glyph_substitution_fault(GlyphPassReference())
@@ -166,17 +171,18 @@ fun opens{nb:nat}(b: !BufN(nb), p: !OtSubstitutionContext, glyph: int): bool =
     | SubstitutionContextVacant() => true
     | SubstitutionContext(program, limits) => ot_context_may_start(b, program, glyph)
 
-fun closed{nb:nat}{n,i:nat | i <= n} .<n-i>. (
-    index: int(i),
+fun closed{nb:nat}{n,l:nat | l <= n} .<l>. (
+    left: int(l),
     b: !BufN(nb),
     t: !OtSubstitutionContexts(n, n),
     glyph: int
 ): bool = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
 in
-    if index = n then
+    if left = 0 then
         true
     else let
+        val index = n - left
         var loan: OtSubstitutionContext = SubstitutionContextVacant()
         val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(index), loan)
         val open = opens(b, loan, glyph)
@@ -186,13 +192,17 @@ in
         if open then
             false
         else
-            closed(index + 1, b, t, glyph)
+            closed(left - 1, b, t, glyph)
     end
 end
 
 fun entry_closed{nb:nat}(b: !BufN(nb), e: !OtSubstitutionGraphEntry, glyph: int): bool =
     case+ e of
-    | SubstitutionGraphContext(h, t) => closed(0, b, t, glyph)
+    | SubstitutionGraphContext(h, t) => let
+            val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+        in
+            closed(n, b, t, glyph)
+        end
     | SubstitutionGraphVacant() => false
     | SubstitutionGraphSingle(h, t) => false
     | SubstitutionGraphMultiple(h, t) => false
