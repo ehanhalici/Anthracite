@@ -37,8 +37,17 @@ fun note_face(note: SfntNote): void =
     | SfntNoteTtcStandaloneOverflow() =>
         println!("event=sfnt_ttc status=rejected reason=standalone_size_overflow")
 
+(* The log line of a face whose bytes are not the ones it was parsed from. *)
+fun note_bind(bind: SfntBind): void =
+    case+ bind of
+    | SfntBindAccepted() => ()
+    | SfntBindImageLengthMismatch() => println!(
+            "event=sfnt_info_bind status=rejected reason=image_length_mismatch fallback=empty_face"
+        )
+
 fun face_loaded(use: FaceUse): bool = let
     val () = note_face(use.note)
+    val () = note_bind(use.bind)
 in
     use.used
 end
@@ -72,7 +81,7 @@ implement font_load_default(pf | f, sources) =
     else if igt(c_strlen(sources.primary), 0) andalso font_load_file(pf | f, sources.primary) then
         true
     else
-        font_load_embedded_default(f)
+        face_loaded(font_load_embedded_default(f))
 
 (* An engine already on reads nothing. *)
 implement font_text_start(pf | f, location, trace) =

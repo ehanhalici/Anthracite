@@ -139,7 +139,7 @@ implement install_face_tables(f, info) =
     case+ f of
     | @FONT(s) => let
             val () = s.info := @{present = true, info = info}
-            val () = sfnt_direct_fill_buf(s.dir, s.file, info)
+            val bind = sfnt_direct_fill_bound(s.dir, s.file, info)
             val () =
                 s.cff_ctx := (
                     case+ info.outline of
@@ -147,7 +147,8 @@ implement install_face_tables(f, info) =
                     | OutlineCff() => sfnt_cff_context(s.file, info)
                 )
         in
-            fold@(f)
+            fold@(f);
+            bind
         end
 
 (* The face swaps with the fallback only when a fallback source is installed. *)
@@ -200,15 +201,16 @@ in
     | @FONT(s) => let
             val () = font_native_cache_reset(s.native_fallback)
             val () = s.native_fb_generation := font_native_generation_next(s.native_fb_generation)
-            val () = sfnt_direct_fill_buf(s.fb_dir, b, info)
+            val bind = sfnt_direct_fill_bound(s.fb_dir, b, info)
             val old = s.fb_file;
             val () = s.fb_file := Some_vt(b)
             val () = s.fb_info := @{present = true, info = info}
             val () = s.fb_cff_ctx := cff_ctx
             val () = s.fb_has := On
             val () = fold@(f)
+            val () = release_fallback(old)
         in
-            release_fallback(old)
+            bind
         end
 end
 
@@ -257,15 +259,16 @@ in
     | @FONT(s) => let
             val () = font_native_cache_reset(s.native_symbol)
             val () = s.native_sy_generation := font_native_generation_next(s.native_sy_generation)
-            val () = sfnt_direct_fill_buf(s.sy_dir, b, info)
+            val bind = sfnt_direct_fill_bound(s.sy_dir, b, info)
             val old = s.sy_file;
             val () = s.sy_file := Some_vt(b)
             val () = s.sy_info := @{present = true, info = info}
             val () = s.sy_cff_ctx := cff_ctx
             val () = s.sy_has := On
             val () = fold@(f)
+            val () = release_fallback(old)
         in
-            release_fallback(old)
+            bind
         end
 end
 
@@ -317,15 +320,16 @@ in
     | @FONT(s) => let
             val () = font_native_cache_reset(s.native_emoji)
             val () = s.native_em_generation := font_native_generation_next(s.native_em_generation)
-            val () = sfnt_direct_fill_buf(s.em_dir, b, info)
+            val bind = sfnt_direct_fill_bound(s.em_dir, b, info)
             val old = s.em_file;
             val () = s.em_file := Some_vt(b)
             val () = s.em_info := @{present = true, info = info}
             val () = s.em_cff_ctx := cff_ctx
             val () = s.em_has := On
             val () = fold@(f)
+            val () = release_fallback(old)
         in
-            release_fallback(old)
+            bind
         end
 end
 

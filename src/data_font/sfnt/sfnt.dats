@@ -1489,6 +1489,31 @@ in
     ()
 end
 
+(* The bind of sfnt_info_bind, its answer kept as data: one comparison, as there. *)
+fun direct_fill_bound{n,m,i:nat | m <= n; m <= SZ_MAX}(
+    d: !BufN(3392),
+    b: !BufN(n),
+    info: SfntInfoOf(i),
+    m: int(m)
+): SfntBind =
+    if info.image = m then let
+        val () = direct_fill(848, 0, d, b, info)
+    in
+        SfntBindAccepted()
+    end else let
+        val () = direct_fill(848, 0, d, b, sfnt_info_empty(m))
+    in
+        SfntBindImageLengthMismatch()
+    end
+
+implement sfnt_direct_fill_bound(d, b, info) = let
+    val () = buf_index_borrow(b)
+    val bind = direct_fill_bound(d, b, info, bufn_len(b))
+    val () = buf_unindex_borrow(b)
+in
+    bind
+end
+
 (* Entry i as stored (a 32-bit word): a natural is the glyph, a negative word sends the lookup
    to the cmap. *)
 fun direct_entry{n,m:nat | m <= n}{i:nat | i < 848}{c:int}(

@@ -84,6 +84,12 @@ datatype SfntNote =
     | SfntNoteTtcTableDataSize
     | SfntNoteTtcStandaloneOverflow
 
+(* Whether a face was bound to the bytes it is read under, as data: the shell prints the log line
+   of a mismatch (core_runtime/font_files). *)
+datatype SfntBind =
+      SfntBindAccepted
+    | SfntBindImageLengthMismatch
+
 typedef SfntError = @{
     kind = SfntErrorKind,
     code = int,
@@ -265,6 +271,9 @@ fun sfnt_map_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:
    filled once from the face's cmap when it is installed. sfnt_map_direct answers exactly sfnt_map_n: the entry for a
    scalar of those ranges, sfnt_map_n for every other. *)
 fun sfnt_direct_fill_buf(d: !BufN(3392), b: !Buf, info: SfntInfo): void
+(* The same, and how the face was bound to its bytes (an installed face's pair is formed here: every
+   later lookup of it binds the same two lengths). A mismatched face fills the map of the empty face. *)
+fun sfnt_direct_fill_bound(d: !BufN(3392), b: !Buf, info: SfntInfo): SfntBind
 fun sfnt_map_direct{n,m,c:nat | m <= n}(
     d: !BufN(3392),
     b: !BufN(n),

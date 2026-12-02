@@ -27,7 +27,8 @@ fun font_face_need(path: string, primary: bool): Option_vt(Need(nk_file))
 
 typedef FaceUse = @{
     used = bool,
-    note = SfntNote
+    note = SfntNote,
+    bind = SfntBind
 }
 
 fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
@@ -46,7 +47,7 @@ typedef FontDefaultSources = @{
    any other embedded face. false when none loads (the shell then asks fontconfig). *)
 (* The build's default embedded face, then any other embedded face (the environment's faces
    are the shell's: core_runtime/font_files.sats font_load_default). *)
-fun font_load_embedded_default(f: !Font): bool
+fun font_load_embedded_default(f: !Font): FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font): bool
 fun font_has_ttf(f: !Font): Toggle

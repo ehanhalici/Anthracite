@@ -36,13 +36,21 @@ end
 (* The note of a refused face: the directory's own, else the one the TTC unpack left. *)
 fun face_refused(error: SfntError, note: SfntNote): FaceUse =
     case+ error.note of
-    | SfntNoteNone() => @{used = false, note = note}
-    | SfntNoteDirectoryHeaderOutsideFile() => @{used = false, note = error.note}
-    | SfntNoteDirectoryInvalid() => @{used = false, note = error.note}
-    | SfntNoteTtcTableDataSize() => @{used = false, note = error.note}
-    | SfntNoteTtcStandaloneOverflow() => @{used = false, note = error.note}
+    | SfntNoteNone() => @{used = false, note = note, bind = SfntBindAccepted()}
+    | SfntNoteDirectoryHeaderOutsideFile() => @{
+            used = false,
+            note = error.note,
+            bind = SfntBindAccepted()
+        }
+    | SfntNoteDirectoryInvalid() => @{used = false, note = error.note, bind = SfntBindAccepted()}
+    | SfntNoteTtcTableDataSize() => @{used = false, note = error.note, bind = SfntBindAccepted()}
+    | SfntNoteTtcStandaloneOverflow() => @{
+            used = false,
+            note = error.note,
+            bind = SfntBindAccepted()
+        }
 
-fun face_used(note: SfntNote): FaceUse = @{used = true, note = note}
+fun face_used(note: SfntNote, bind: SfntBind): FaceUse = @{used = true, note = note, bind = bind}
 
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
@@ -123,13 +131,13 @@ in
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
-            val () = install_fallback(f, b, info)
+            val bind = install_fallback(f, b, info)
             val () = font_note_fallback_path(f, path)
             val () = clear_atlas(f)
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            face_used(note)
+            face_used(note, bind)
         end
 end
 
@@ -140,12 +148,12 @@ in
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
-            val () = install_symbol(f, b, info)
+            val bind = install_symbol(f, b, info)
             val () = clear_atlas(f)
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            face_used(note)
+            face_used(note, bind)
         end
 end
 
@@ -156,12 +164,12 @@ in
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info) = face
-            val () = install_emoji(f, b, info)
+            val bind = install_emoji(f, b, info)
             val () = clear_atlas(f)
             val () = clear_cache(f)
             val () = drop_tex(f)
         in
-            face_used(note)
+            face_used(note, bind)
         end
 end
 
@@ -177,14 +185,15 @@ in
     font_set_px(f, px_val)
 end
 
-fun commit_font(f: !Font, face: SfntFace): void = let
+fun commit_font(f: !Font, face: SfntFace): SfntBind = let
     val+ ~SfntFace(b, info) = face
     val () = put_file(f, b)
     val () = install_face_metrics(f, info)
-    val () = install_face_tables(f, info)
+    val bind = install_face_tables(f, info)
     val () = store_ttf_metrics(f)
+    val () = fit_px_after_load(f)
 in
-    fit_px_after_load(f)
+    bind
 end
 
 implement font_use_face(f, path, file) =
@@ -195,7 +204,7 @@ implement font_use_face(f, path, file) =
             | ~Some_vt(a) => answer_free(a)
         )
     in
-        @{used = false, note = SfntNoteNone()}
+        @{used = false, note = SfntNoteNone(), bind = SfntBindAccepted()}
     end else let
         var note = SfntNoteNone()
     in
@@ -203,8 +212,8 @@ implement font_use_face(f, path, file) =
         | ~RejectedSfnt(error) => face_refused(error, note)
         | ~LoadedSfnt(face) => let
                 val () = font_note_primary_path(f, path)
-                val () = commit_font(f, face)
+                val bind = commit_font(f, face)
             in
-                face_used(note)
+                face_used(note, bind)
             end
     end
