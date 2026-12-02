@@ -1,31 +1,36 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 
 (* Reusable, linked matching slots. Slot IDs are arena-local; values are stable
    source-run node IDs. Each active context owns its own logical slot chain. *)
 (* Capacity c bytes holds the u slot rows of two words each: 8*u <= c, so every
-   valid slot id (< u) addresses proven words. *)
+   valid slot id (< u) addresses proven words; c <= SZ_MAX bounds the rows (and so the
+   sums of slot ids) inside an int. *)
 datavtype GlyphContextArena =
-    {c,u:nat | 8 * u <= c} GlyphContextArena of (BufN(c), int(u), int)
+    {c,u:nat | 8 * u <= c; c <= SZ_MAX} GlyphContextArena of (BufN(c), int(u), int)
 
-(* head and tail are slot ids, or ~1 while the chain is empty (count 0). *)
-typedef GlyphContextChain = @{
-    head = int,
-    tail = int,
+(* head and tail are slot ids, or ~1 while the chain is empty (count 0). The ids carry their
+   value in the type; the count stays a plain int: callers state it, and the rebase gate
+   (glyph_context_arena_chain_count) is the one place that proves it a natural. *)
+typedef GlyphContextChain = [h,t:int] @{
+    head = int(h),
+    tail = int(t),
     count = int
 }
 
-(* One slot row: the value and next words of slot id; found is false outside the arena. *)
-typedef GlyphContextRow = @{
-    found = bool,
-    value = int,
-    next = int
+(* One slot row: the value and next words of slot id; outside the arena found is false and
+   both words are ~1. *)
+typedef GlyphContextRow = [b:bool][v,n:int | b || (v == ~1 && n == ~1)] @{
+    found = bool(b),
+    value = int(v),
+    next = int(n)
 }
 
-(* id is the new slot when status is applied, otherwise ~1. *)
-typedef GlyphContextSlot = @{
+(* id is the new slot when status is applied, otherwise ~1; nothing below ~1 exists. *)
+typedef GlyphContextSlot = [i:int | i >= ~1] @{
     status = GlyphPassStatus,
-    id = int
+    id = int(i)
 }
 
 typedef GlyphContextChainRead = @{

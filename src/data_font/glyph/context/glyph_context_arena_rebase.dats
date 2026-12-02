@@ -1,20 +1,21 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
-fun walk{n,k:nat} .<k>. (
+fun walk{n,k,a:nat}{i,p:int} .<k>. (
     left: int(k),
     arena: &GlyphContextArena >> GlyphContextArena,
     chain: GlyphContextChain,
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
-    id: int,
-    previous: int,
+    id: int(i),
+    previous: int(p),
     insertion: GlyphContextInsertion,
+    added: int(a),
     remaining: &int >> int
 ): GlyphContextChainRead =
     if left = 0 then @{
         status =
-            if ieq(id, ~1) andalso ieq(previous, chain.tail) then
+            if id = ~1 andalso ieq(previous, chain.tail) then
                 GlyphPassApplied()
             else
                 GlyphPassReference(),
@@ -38,34 +39,51 @@ fun walk{n,k:nat} .<k>. (
                 previous,
                 next,
                 insertion,
+                added,
                 remaining
             )
         in
             case+ r.status of
-            | GlyphPassApplied() =>
-                walk(left - 1, arena, r.chain, s, meta, next, r.previous, insertion, remaining)
+            | GlyphPassApplied() => walk(
+                    left - 1,
+                    arena,
+                    r.chain,
+                    s,
+                    meta,
+                    next,
+                    r.previous,
+                    insertion,
+                    added,
+                    remaining
+                )
             | GlyphPassDomain() => @{status = r.status, chain = r.chain}
             | GlyphPassReference() => @{status = r.status, chain = r.chain}
             | GlyphPassCapacity() => @{status = r.status, chain = r.chain}
         end
     end
 
-implement glyph_context_arena_rebase(arena, chain, s, meta, insertion, remaining) =
-    if not(glyph_context_arena_chain_valid(arena, chain)) then
-        @{status = GlyphPassReference(), chain = chain}
-    else
-        case+ glyph_context_arena_insertion_valid(s, meta, insertion, remaining) of
-        | GlyphPassApplied() => let
-                val count = airlock_int(chain.count)
-            in
-                if count < 0 then let
-                    val () =
-                        println!("event=glyph_context_rebase status=rejected reason=negative_count")
-                in
-                    @{status = GlyphPassReference(), chain = chain}
-                end else
-                    walk(count, arena, chain, s, meta, chain.head, ~1, insertion, remaining)
-            end
+implement glyph_context_arena_rebase(arena, chain, s, meta, insertion, remaining) = let
+    val counted = glyph_context_arena_chain_count(arena, chain)
+in
+    if counted.valid then let
+        val read = glyph_context_arena_insertion_valid(s, meta, insertion, remaining)
+    in
+        case+ read.status of
+        | GlyphPassApplied() => walk(
+                counted.count,
+                arena,
+                chain,
+                s,
+                meta,
+                chain.head,
+                ~1,
+                insertion,
+                read.added,
+                remaining
+            )
         | GlyphPassDomain() => @{status = GlyphPassDomain(), chain = chain}
         | GlyphPassReference() => @{status = GlyphPassReference(), chain = chain}
         | GlyphPassCapacity() => @{status = GlyphPassCapacity(), chain = chain}
+    end else
+        @{status = GlyphPassReference(), chain = chain}
+end

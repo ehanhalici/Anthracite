@@ -2,10 +2,10 @@
 
 (* Growth is the only place the capacity changes: bufn_reserve states that the new capacity
    holds 8*(u+1) bytes, so the rows written afterwards are proven. *)
-fun grow{c,u:nat | 8 * u <= c}(
+fun grow{c,u:nat | 8 * u <= c; c <= SZ_MAX}(
     rows: BufN(c),
     used: int(u)
-): [c2:nat | 8 * u + 8 <= c2] BufN(c2) = let
+): [c2:nat | 8 * u + 8 <= c2; c2 <= SZ_MAX] BufN(c2) = let
     var grown: BufN(c) = rows
     val () = bufn_reserve(grown, 8 * used + 8)
 in
@@ -41,16 +41,19 @@ end
 
 implement glyph_context_chain_empty() = @{head = ~1, tail = ~1, count = 0}
 
+(* The first slot of a chain is its head and its tail. *)
+fun joined{i:int}(chain: GlyphContextChain, id: int(i)): GlyphContextChain = let
+    val count = iadd(chain.count, 1)
+in
+    if ieq(chain.count, 0) then
+        @{head = id, tail = id, count = count}
+    else
+        @{head = chain.head, tail = id, count = count}
+end
+
 implement glyph_context_chain_push(arena, chain, id) =
     if glyph_context_chain_join(arena, chain.tail, id) then
-        @{
-            status = GlyphPassApplied(),
-            chain = @{
-                head = if ieq(chain.count, 0) then id else chain.head,
-                tail = id,
-                count = iadd(chain.count, 1)
-            }
-        }
+        @{status = GlyphPassApplied(), chain = joined(chain, id)}
     else
         @{status = GlyphPassReference(), chain = chain}
 

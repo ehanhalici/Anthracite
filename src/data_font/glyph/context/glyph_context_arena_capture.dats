@@ -1,18 +1,19 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 
-fun capture{n:nat} .<n>. (
-    left: int(n),
+(* The node of the step with left still to take is count - left: the window is read in order. *)
+fun capture{c,l:nat | l <= c} .<l>. (
+    left: int(l),
+    count: int(c),
     arena: &GlyphContextArena >> GlyphContextArena,
     w: !GlyphContextWindow,
     span: GlyphWindowSpan,
-    index: int,
     chain: GlyphContextChain,
     remaining: &int >> int
 ): GlyphContextChainRead =
     if left = 0 then
         @{status = GlyphPassApplied(), chain = chain}
     else let
-        val node = glyph_window_node(w, span, index)
+        val node = glyph_window_node(w, span, count - left)
         val entry = glyph_context_arena_append(arena, node, remaining)
     in
         case+ entry.status of
@@ -21,7 +22,7 @@ fun capture{n:nat} .<n>. (
             in
                 case+ pushed.status of
                 | GlyphPassApplied() =>
-                    capture(left - 1, arena, w, span, iadd(index, 1), pushed.chain, remaining)
+                    capture(left - 1, count, arena, w, span, pushed.chain, remaining)
                 | GlyphPassDomain() => @{status = pushed.status, chain = chain}
                 | GlyphPassReference() => @{status = pushed.status, chain = chain}
                 | GlyphPassCapacity() => @{status = pushed.status, chain = chain}
@@ -43,13 +44,13 @@ in
     in
         @{status = GlyphPassReference(), chain = glyph_context_chain_empty()}
     end else
-        capture(c, arena, w, span, 0, glyph_context_chain_empty(), remaining)
+        capture(c, c, arena, w, span, glyph_context_chain_empty(), remaining)
 end
 
-fun walk{n:nat} .<n>. (
+fun walk{n:nat}{i:int} .<n>. (
     left: int(n),
     arena: !GlyphContextArena,
-    id: int,
+    id: int(i),
     remaining: &int >> int
 ): GlyphContextNode = let
     val row = glyph_context_arena_row(arena, id)
