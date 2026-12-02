@@ -101,7 +101,7 @@ fun bound{nb:nat}(
         end
     | ~None_vt() => let
             val () =
-                println!("event=substitution_graph status=rejected reason=layout_outside_image")
+                println!("event=substitution_graph status=rejected reason=negative_lookup_count")
         in
             SubstitutionGraphRejected(ot_error(OtBounds(), info.span))
         end

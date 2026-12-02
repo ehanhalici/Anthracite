@@ -95,7 +95,7 @@ fun bound{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, font: int, glyphs: int): Ot
         end
     | ~None_vt() => let
             val () =
-                println!("event=position_graph_parse status=rejected reason=layout_outside_image")
+                println!("event=position_graph_parse status=rejected reason=negative_lookup_count")
         in
             PositionGraphRejected(ot_error(OtBounds(), info.lookups))
         end

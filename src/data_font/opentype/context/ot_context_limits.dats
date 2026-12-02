@@ -60,7 +60,7 @@ fun rules
 
 (* ContextAccepted validated the rule count; a set that does not hold its words adds nothing. *)
 fun outside(limits: OtContextLimits): OtContextLimits = let
-    val () = println!("event=context_limits status=rejected reason=set_outside_span")
+    val () = println!("event=context_limits status=rejected reason=negative_count")
 in
     limits
 end
