@@ -22,7 +22,7 @@ fun decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
     val stored = utf8_store(source, length, values, starts, ends, count)
 in
     if stored then
-        DecodedText(ScalarText(values, starts, ends, count, m.errors))
+        DecodedText(scalar_text_of(values, starts, ends, count, m.errors))
     else let
         val () = bufn_free(values)
         and () = bufn_free(starts)

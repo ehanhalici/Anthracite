@@ -9,6 +9,12 @@ staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
 #include "foundation/checked_ix.hats"
 
+implement scalar_text_of(values, starts, ends, count, errors) = let
+    val size = bufn_capacity(values)
+in
+    ScalarText(values, starts, ends, count, errors)
+end
+
 implement scalar_count(text) = let
     val+ ScalarText(values, starts, ends, count, errors) = text
 in

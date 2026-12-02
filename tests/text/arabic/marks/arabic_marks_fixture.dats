@@ -91,5 +91,5 @@ implement marks_test_source(source) = let
     and ends = column(4 * count)
     val () = spans(count, starts, ends, 0)
 in
-    ScalarText(values, starts, ends, count, 0)
+    scalar_text_of(values, starts, ends, count, 0)
 end

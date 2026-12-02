@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 
 (* Offsets always refer to the original UTF-8 source, never to a normalized
    or visually reordered copy. Invalid sequences retain their source span. *)
@@ -57,10 +58,11 @@ fun utf8_window_advance{a:int | 1 <= a; a <= 4}{l,o:nat | o + a <= l}(
 ):<> Utf8Advance(o, o + a)
 
 (* n scalars in three word columns (value, source start, source end): the capacity
-   of every column holds 4*n bytes, so scalar i < n is a proven offset. The
-   constructors establish that once; ScalarText hides n for code that only passes it around. *)
+   of every column holds 4*n bytes, so scalar i < n is a proven offset, and 4*n is a size
+   (4 * n <= SZ_MAX), so a count derived from n needs no overflow test. scalar_text_of
+   establishes that once; ScalarText hides n for code that only passes it around. *)
 datavtype ScalarTextOf(n:int) =
-    | {a,b,c:nat | 0 <= n; 4 * n <= a; 4 * n <= b; 4 * n <= c} ScalarText of (
+    | {a,b,c:nat | 0 <= n; 4 * n <= a; 4 * n <= b; 4 * n <= c; 4 * n <= SZ_MAX} ScalarText of (
           BufN(a),
           BufN(b),
           BufN(c),
@@ -69,6 +71,16 @@ datavtype ScalarTextOf(n:int) =
       )
 
 vtypedef ScalarText = [n:nat] ScalarTextOf(n)
+
+(* The text of the columns: a column capacity is a size (mem.sats), so 4 * n <= SZ_MAX follows from
+   4 * n <= a; read once here, no test. *)
+fun scalar_text_of{n,a,b,c:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c}(
+    values: BufN(a),
+    starts: BufN(b),
+    ends: BufN(c),
+    count: int(n),
+    errors: [e:nat] int(e)
+): ScalarTextOf(n)
 
 datavtype DecodeResult =
     | DecodedText of ScalarText
@@ -93,7 +105,7 @@ stadef UTF8_DECODE_LIMIT = 268435456
    one length gate) against 0, the logical length and UTF8_DECODE_MAX_BYTES; any other length is
    InvalidTextSpan. *)
 fun text_decode(source: !Buf, length: int): DecodeResult
-fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> int(n)
+fun scalar_count{n:nat}(text: !ScalarTextOf(n)):<> [4 * n <= SZ_MAX] int(n)
 (* The malformed subparts counted while decoding (kept through composition, which can leave fewer scalars). *)
 fun scalar_errors{n:nat}(text: !ScalarTextOf(n)):<> [e:nat] int(e)
 (* The three columns are stored words read back through one checked reader (the columns are word

@@ -77,5 +77,5 @@ implement line_fixture_parse(source, start, en) = let
     val expected = bufn_make(cap)
     val count = parse(cap, source, start, en, cps, starts, ends, expected, 0)
 in
-    LineFixture(ScalarText(cps, starts, ends, count, 0), buf_index_close(expected))
+    LineFixture(scalar_text_of(cps, starts, ends, count, 0), buf_index_close(expected))
 end

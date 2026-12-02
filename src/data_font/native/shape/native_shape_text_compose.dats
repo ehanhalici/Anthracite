@@ -85,5 +85,5 @@ implement native_shape_text_compose(b, info, data, text) = let
     val count = walk(b, bound, data, text, scalar_count(text), 0, 0)
     val+ ~ScalarText(values, starts, ends, old, errors) = text
 in
-    ArabicMarksReady(ScalarText(values, starts, ends, count, errors))
+    ArabicMarksReady(scalar_text_of(values, starts, ends, count, errors))
 end

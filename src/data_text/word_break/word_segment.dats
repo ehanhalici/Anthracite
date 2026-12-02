@@ -12,15 +12,6 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 
-(* A scalar count is at most SZ_MAX: the three columns hold 4 * n bytes each and a buffer is a
-   size, so the counter of a walk over the text cannot overflow. *)
-fun text_count{n:nat}(text: !ScalarTextOf(n)): [n <= SZ_MAX] int(n) = let
-    val+ ScalarText(values, starts, ends, count, errors) = text
-    val capacity = bufn_capacity(values)
-in
-    count
-end
-
 fun next_index{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     map: !PropertyMap(1),
     text: !ScalarTextOf(n),
@@ -79,7 +70,7 @@ fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     end
 
 implement word_boundaries(map, db, text) = let
-    val n = text_count(text)
+    val n = scalar_count(text)
     val output = bufn_make(n + 1)
     val () = segment(map, db, text, 0, n, word_initial(), output)
 in

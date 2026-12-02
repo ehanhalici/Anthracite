@@ -101,7 +101,7 @@ fun check_result{a,b,c,e:nat}{n:int | 4 * n <= a; 4 * n <= b; 4 * n <= c}(
     in
         1
     end else let
-        val text = ScalarText(cps, starts, ends, n, 0)
+        val text = scalar_text_of(cps, starts, ends, n, 0)
         val [a:int] actual = buf_index_open(word_boundaries(map, db, text))
         val errors =
             (let

@@ -32,11 +32,9 @@ fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k; k <= SZ_MAX}{n,i:nat | i + 
         fill(n - 1, map, text, original, current, i + 1, start, size)
     end
 
-(* The text's value column holds 4 bytes per scalar in a buffer of at most SZ_MAX bytes, so its
-   scalar count is a size: one capacity read gives the bound to the type. *)
-fn text_size{k:nat}(text: !ScalarTextOf(k)): [k <= SZ_MAX] void = let
+(* A text's scalar count is a size: its constructor states 4 * k <= SZ_MAX (utf8.sats). *)
+fn text_size{k:nat}(text: !ScalarTextOf(k)):<> [k <= SZ_MAX] void = let
     val+ ScalarText(values, starts, ends, count, errors) = text
-    val capacity = bufn_capacity(values) (* its type states 4 * k <= SZ_MAX *)
 in
     ()
 end

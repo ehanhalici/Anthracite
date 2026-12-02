@@ -190,7 +190,7 @@ fun assembled{n,a,b,c,d,g:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c; 4 * n <= d; 
     source_length: int
 ): NativeAnalysisRead =
     NativeAnalysisAccepted(NativeTextAnalysis(
-        ScalarText(values, starts, ends, count, 0),
+        scalar_text_of(values, starts, ends, count, 0),
         bidi,
         ScriptItems(buf_index_close(codes), count),
         breaks,

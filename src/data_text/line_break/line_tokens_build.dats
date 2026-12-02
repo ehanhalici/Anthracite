@@ -71,18 +71,8 @@ fun build{cap,i,k:nat | 4 * cap <= SZ_MAX; i <= cap; k <= i} .<cap-i>. (
         build(map, width, category, emoji, text, tokens, i + 1, n, next, kind)
     end
 
-(* The value column of a text of k scalars holds 4 * k bytes and is a size: the bound of every
-   token column below. *)
-fn scalar_columns{k:nat}(text: !ScalarTextOf(k)): [4 * k <= SZ_MAX] void = let
-    val+ ScalarText(values, starts, ends, count, errors) = text
-    val bytes = bufn_capacity(values)
-in
-    ()
-end
-
 implement line_tokens_build{k}(map, width, category, emoji, text) = let
-    val () = scalar_columns(text)
-    val n = scalar_count(text)
+    val n = scalar_count(text) (* 4 * n <= SZ_MAX: the bound of every token column below *)
     val tokens = line_tokens_make(n)
     val count = build(map, width, category, emoji, text, tokens, 0, n, 0, LMissing())
 in

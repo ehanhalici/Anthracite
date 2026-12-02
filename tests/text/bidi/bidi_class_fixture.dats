@@ -89,7 +89,7 @@ in
             val values = alloc(4 * n)
             val starts = alloc(4 * n)
             val ends = alloc(4 * n)
-            val text = ScalarText(values, starts, ends, n, 0)
+            val text = scalar_text_of(values, starts, ends, n, 0)
             val work = BidiWork(original, current, levels, matching, n, 0)
         in
             BidiClassFixture(text, work)

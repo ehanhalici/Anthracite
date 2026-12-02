@@ -34,7 +34,7 @@ fun check_form(
 fun check_scalar(data: !NormalizationData, cp: int): Nat = let
     val values = bufn_make(4)
     val () = bufn_set32(values, 0, cp)
-    val input = ScalarText(values, bufn_make(4), bufn_make(4), 1, 0)
+    val input = scalar_text_of(values, bufn_make(4), bufn_make(4), 1, 0)
     val errors: Nat =
         check_form(data, input, cp, NFC())
             + check_form(data, input, cp, NFD())

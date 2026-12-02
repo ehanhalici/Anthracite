@@ -290,15 +290,6 @@ in
 end
 
 (* The result holds n+1 flags (capacity c > n): every write is proven. *)
-(* A scalar count is at most SZ_MAX: the three columns hold 4 * n bytes each and a buffer is a
-   size, so the counter of a walk over the text cannot overflow. *)
-fun text_count{n:nat}(text: !ScalarTextOf(n)): [n <= SZ_MAX] int(n) = let
-    val+ ScalarText(values, starts, ends, count, errors) = text
-    val capacity = bufn_capacity(values)
-in
-    count
-end
-
 fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     db: !UnicodeDb,
     text: !ScalarTextOf(n),
@@ -317,7 +308,7 @@ fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     end
 
 implement grapheme_boundaries(db, text) = let
-    val n = text_count(text)
+    val n = scalar_count(text)
     val result = bufn_make(n + 1)
     val () = segment(db, text, 0, n, grapheme_initial(), result)
 in

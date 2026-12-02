@@ -56,7 +56,7 @@ implement scalar_fixture_parse(source, start, finish) = let
     val ends = bufn_make(4 * cap)
     val count = cps(cap, source, start, finish, values, 0)
 in
-    ScalarText(values, starts, ends, count, 0)
+    scalar_text_of(values, starts, ends, count, 0)
 end
 
 implement scalar_fixture_column(source, start, finish, column) = let

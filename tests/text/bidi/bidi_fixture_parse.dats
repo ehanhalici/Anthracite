@@ -61,7 +61,7 @@ implement bidi_fixture_text(source, start, finish) = let
     val ends = bufn_make(4 * cap)
     val count = parse_cps(cap, source, start, finish, cps, 0)
 in
-    ScalarText(cps, starts, ends, count, 0)
+    scalar_text_of(cps, starts, ends, count, 0)
 end
 
 fun digits{n,v:nat} .<n>. (

@@ -35,7 +35,7 @@ fun source(): ScalarText = let
     and ends = bufn_make(4 * 32771)
     val () = fill(32771, values, starts, ends, 0, count)
 in
-    ScalarText(values, starts, ends, count, 0)
+    scalar_text_of(values, starts, ends, count, 0)
 end
 
 fun check{n:nat} .<n>. (left: int(n), text: !ScalarText, index: int, acc: Nat): Nat =

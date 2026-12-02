@@ -75,7 +75,7 @@ fun text_of{n:pos}(test: Stress, n: int(n)): ScalarText = let
     val ends = bufn_make(4 * n)
     val () = fill(n, test, cps, starts, ends, 0, n)
 in
-    ScalarText(cps, starts, ends, n, 0)
+    scalar_text_of(cps, starts, ends, n, 0)
 end
 
 fun differences{fuel,k:nat}{i:int} .<fuel>. (

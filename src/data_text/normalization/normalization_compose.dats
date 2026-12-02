@@ -101,12 +101,12 @@ implement normalization_compose(data, text) = let
     val actual = compose(data, cols, n, 0, 0, ~1, 0)
     val+ ~ScalarCols(values, starts, ends) = cols
 in
-    ScalarText(values, starts, ends, actual, errors)
+    scalar_text_of(values, starts, ends, actual, errors)
 end
 
 implement normalization_finish(text) = let
     val+ ~NormalText(cols, n, errors) = text
     val+ ~ScalarCols(values, starts, ends) = cols
 in
-    ScalarText(values, starts, ends, n, errors)
+    scalar_text_of(values, starts, ends, n, errors)
 end

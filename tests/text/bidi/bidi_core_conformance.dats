@@ -72,7 +72,7 @@ fun fixture(value: string): ScalarText = let
     val count = parse_cps(cap, input, 0, size, cps, 0)
     val () = buf_free(input)
 in
-    ScalarText(cps, starts, ends, count, 0)
+    scalar_text_of(cps, starts, ends, count, 0)
 end
 
 fun check_pair(map: !PropertyMap(2)): Nat = let
