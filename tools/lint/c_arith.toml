@@ -44,7 +44,7 @@
 "src/data_font/opentype/tables" = 170
 "src/data_font/raster" = 172
 "src/data_font/resources" = 217
-"src/data_font/sfnt" = 472
+"src/data_font/sfnt" = 449
 "src/data_font/text" = 80
 "src/data_font/text/run" = 16
 "src/data_font/text/span" = 87

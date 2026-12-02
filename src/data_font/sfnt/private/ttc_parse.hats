@@ -18,21 +18,21 @@ fun ttc_face0{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)
         val minv = sfnt_u16(b, 6)
         val nfonts = sfnt_u32(b, 8)
     in
-        if not(ieq(maj, 1) orelse ieq(maj, 2))
-            orelse ine(minv, 0)
-            orelse ile(nfonts, 0)
-            orelse igt(nfonts, 4096)
-        then
+        if not(ieq(maj, 1) orelse ieq(maj, 2)) orelse ine(minv, 0) then
+            None_vt()
+        else if nfonts <= 0 then
+            None_vt()
+        else if nfonts > 4096 then
             None_vt()
         else let
-            val ends = 12 + 4 * nfonts
+            val ends = arith_add(12, arith_mul(4, nfonts))
             val off = sfnt_u32(b, 12)
         in
             if ends > len then
                 None_vt()
             else if off < ends then
                 None_vt()
-            else if off > len - 12 then
+            else if off > arith_sub(len, 12) then
                 None_vt()
             else
                 Some_vt(@{dir = off, floor = ends})
@@ -44,115 +44,132 @@ fun parse_ttc{n,m:nat | m <= n}(b: !BufN(n), len: int(m)): SfntParsed =
     | ~None_vt() => InvalidSfnt(SfntDirectory())
     | ~Some_vt(face) => parse_face_at(b, len, face.dir, face.floor)
 
-fun ttc_pad4(n: int): int =
-    if ile(n, 0) then
-        0
-    else
-        imul(idiv(iadd(n, 3), 4), 4)
+(* A table length padded to the 4-byte alignment of the standalone image. *)
+fun ttc_pad4{n:nat | n <= SZ_MAX}(n: int(n)): [p:nat | n <= p; p <= n + 3] int(p) = let
+    val r = arith_nmod(n, 4)
+in
+    if r = 0 then n else arith_add(n, arith_sub(4, r))
+end
 
-(* The (offset, length) word pair of each record, in record order, and the padded data
-   size (~1 when it would leave the signed offset domain). *)
-fun ttc_records{n,p,r,i,t,c:nat | p + 16 * r <= n; i + r == t; 8 * t <= c} .<r>. (
+(* The size of the standalone image, from the header size a over the records left: the padded
+   table lengths added up. ~1: a table length outside the image (the directory scan
+   proved every span, so only a damaged collection reaches it); ~2: the size would pass the
+   product bound SZ_MAX. *)
+typedef TtcSizeFrom(a:int) = [s:int | ~2 <= s; s <= SZ_MAX; s < 0 || a <= s] int(s)
+
+fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
     r: int(r),
     b: !BufN(n),
     p: int(p),
-    i: int(i),
-    count: int(t),
-    recs: !BufN(c),
-    acc: int
-): int =
+    a: int(a)
+): TtcSizeFrom(a) =
     if r = 0 then
-        acc
+        a
     else let
-        val off = sfnt_u32(b, p + 8)
-        val length = sfnt_u32(b, p + 12)
-        val () = bufn_set32(recs, 2 * i, off)
-        val () = bufn_set32(recs, 2 * i + 1, length)
-        val pad = ttc_pad4(length)
+        val length = sfnt_u32(b, arith_add(p, 12))
+        val len = bufn_len(b)
     in
-        if ilt(acc, 0) orelse ilt(pad, 0) orelse igt(pad, isub(SIGNED_INT_MAX_VALUE, acc)) then
+        if length < 0 then
             ~1
-        else
-            ttc_records(r - 1, b, p + 16, i + 1, count, recs, iadd(acc, pad))
+        else if length > len then
+            ~1
+        else let
+            val pad = ttc_pad4(length)
+        in
+            if pad > arith_sub(SZ_MAX_VALUE, a) then
+                ~2
+            else
+                ttc_sizes(arith_sub(r, 1), b, arith_add(p, 16), arith_add(a, pad))
+        end
     end
 
-(* The four bytes are composed in a 4-byte owner (offsets 0..3 proven) and copied in one range. *)
-fun ttc_put_be32(b: !Buf, at: int, v: int): void = let
-    val tmp = bufn_make(4)
-    val () = bufn_set(tmp, 0, anth_iand(idiv(v, 16777216), 255))
-    val () = bufn_set(tmp, 1, anth_iand(idiv(v, 65536), 255))
-    val () = bufn_set(tmp, 2, anth_iand(idiv(v, 256), 255))
-    val () = bufn_set(tmp, 3, anth_iand(v, 255))
-    val () = bufn_set_len(tmp, 4)
-    val word = buf_index_close(tmp)
-    val () = buf_copy_range(b, at, word, 0, 4)
+(* The four bytes of a word, most significant first (v < 2^30). *)
+fun ttc_put_be32{s,at:nat | at + 4 <= s; s <= SZ_MAX}(dst: !BufN(s), at: int(at), v: Sz): void = let
+    val () = bufn_set(dst, at, arith_nmod(arith_ndiv(v, 16777216), 256))
+    val () = bufn_set(dst, arith_add(at, 1), arith_nmod(arith_ndiv(v, 65536), 256))
+    val () = bufn_set(dst, arith_add(at, 2), arith_nmod(arith_ndiv(v, 256), 256))
+    val () = bufn_set(dst, arith_add(at, 3), arith_nmod(v, 256))
 in
-    buf_free(word)
 end
 
-fun ttc_copy_tables{i,r,t,c:nat | i + r == t; 8 * t <= c} .<r>. (
-    r: int(r),
-    src: !Buf,
-    src_rec: int,
-    dst: !Buf,
-    dst_rec: int,
-    cur_off: int,
-    recs: !BufN(c),
-    i: int(i),
-    count: int(t)
-): void =
+(* The tables of the records left, copied to cur, cur + pad ...: each span is proven inside the
+   image and each placement inside the standalone image of size bytes before it is written. A
+   record that does not prove (the scan accepted every span) is refused: false. *)
+fun ttc_copy_tables
+    {n,s,p,q,cur,r:nat | p + 16 * r <= n; q + 16 * r <= s; cur <= s; n <= SZ_MAX; s <= SZ_MAX}
+    .<r>.
+(r: int(r), src: !BufN(n), p: int(p), dst: !BufN(s), q: int(q), cur: int(cur), size: int(s)): bool =
     if r = 0 then
-        ()
+        true
     else let
-        val orig_off = bufn_get32(recs, 2 * i)
-        val orig_len = bufn_get32(recs, 2 * i + 1)
-        val () = buf_copy_range(dst, dst_rec, src, src_rec, 16)
-        val () = ttc_put_be32(dst, iadd(dst_rec, 8), cur_off)
-        val () =
-            if igt(orig_len, 0) then
-                buf_copy_range(dst, cur_off, src, orig_off, orig_len)
-            else
-                ()
-        val next_off = iadd(cur_off, ttc_pad4(orig_len))
+        val off = sfnt_u32(src, arith_add(p, 8))
+        val length = sfnt_u32(src, arith_add(p, 12))
+        val len = bufn_len(src)
     in
-        ttc_copy_tables(
-            r - 1,
-            src,
-            iadd(src_rec, 16),
-            dst,
-            iadd(dst_rec, 16),
-            next_off,
-            recs,
-            i + 1,
-            count
-        )
+        if off < 0 then
+            false
+        else if off > len then
+            false
+        else if length < 0 then
+            false
+        else if length > arith_sub(len, off) then
+            false
+        else let
+            val pad = ttc_pad4(length)
+        in
+            if pad > arith_sub(size, cur) then
+                false
+            else let
+                val () = bufn_copy(dst, q, src, p, 16)
+                val () = ttc_put_be32(dst, arith_add(q, 8), cur)
+                val () =
+                    if length > 0 then
+                        bufn_copy(dst, cur, src, off, length)
+                    else
+                        ()
+            in
+                ttc_copy_tables(
+                    arith_sub(r, 1),
+                    src,
+                    arith_add(p, 16),
+                    dst,
+                    arith_add(q, 16),
+                    arith_add(cur, pad),
+                    size
+                )
+            end
+        end
     end
 
-(* The plan of a standalone face 0: directory offset, table count and data size, the
-   records read into recs. A size that would overflow the signed offset domain rejects
-   the font (logged); checked inputs never reach it. *)
-typedef TtcPlan = @{
-    dir = int,
-    count = [t:nat] int(t),
-    data = int
+(* The plan of a standalone face 0: the directory offset, the table count and the size of the
+   standalone image (header and padded tables, at most SZ_MAX). The size and the count are
+   facts of the type that the copy relies on. *)
+typedef TtcPlanOf(n:int,t:int) = [d,s:nat | d + 12 + 16 * t <= n; 12 + 16 * t <= s; s <= SZ_MAX] @{
+    dir = int(d),
+    count = int(t),
+    size = int(s)
 }
 
-datavtype TtcPlanned =
-      TtcNone
-    | {c:nat} TtcPlanned of (TtcPlan, BufN(c))
+(* A collection whose face 0 does not plan is data: TtcTableDataSize and TtcStandaloneOverflow
+   say why (the shell logs them), TtcNone is a font that is no collection or invalid. *)
+datavtype TtcPlanned(n:int) =
+      TtcNone(n)
+    | TtcTableDataSize(n)
+    | TtcStandaloneOverflow(n)
+    | {t:nat} TtcPlanned(n) of TtcPlanOf(n, t)
 
-fun ttc_plan_at{n,m,d:nat | m <= n; d + 12 <= m}(
+fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
     floor: int
-): TtcPlanned =
+): TtcPlanned(n) =
     if not(sfnt_container_valid(sfnt_u32(b, d))) then
         TtcNone()
     else let
-        val t = sfnt_u16(b, d + 4)
+        val t = sfnt_u16(b, arith_add(d, 4))
     in
-        if d + 12 + 16 * t > len then
+        if arith_add(arith_add(d, 12), arith_mul(16, t)) > len then
             TtcNone()
         else let
             var dir = dir_empty{m}()
@@ -161,15 +178,19 @@ fun ttc_plan_at{n,m,d:nat | m <= n; d + 12 <= m}(
             if not(scanned) then
                 TtcNone()
             else let
-                val recs = pairs_store(t)
-                val data = ttc_records(t, b, d + 12, 0, t, recs, 0)
+                val size = ttc_sizes(t, b, arith_add(d, 12), arith_add(12, arith_mul(16, t)))
             in
-                TtcPlanned(@{dir = d, count = t, data = data}, recs)
+                if size >= 0 then
+                    TtcPlanned(@{dir = d, count = t, size = size})
+                else if size = ~1 then
+                    TtcTableDataSize()
+                else
+                    TtcStandaloneOverflow()
             end
         end
     end
 
-fun ttc_plan{n:nat}(b: !BufN(n)): TtcPlanned = let
+fun ttc_plan{n:nat | n <= SZ_MAX}(b: !BufN(n)): TtcPlanned(n) = let
     val len = bufn_len(b)
 in
     case+ ttc_face0(b, len) of
@@ -177,48 +198,53 @@ in
     | ~Some_vt(face) => ttc_plan_at(b, len, face.dir, face.floor)
 end
 
-fun ttc_build_standalone{c:nat}(
-    src: !Buf,
-    plan: TtcPlan,
-    recs: !BufN(c),
-    note: &SfntNote
+(* The standalone image: the 12-byte header and the t records of face 0 copied from the
+   collection with each offset word replaced by where its table now starts, then the tables. *)
+fun ttc_build_standalone{n,t:nat | n <= SZ_MAX}(
+    src: !BufN(n),
+    plan: TtcPlanOf(n, t)
 ): Option_vt(Buf) = let
-    val n = plan.count
-    val hdr = 12 + 16 * n
-    val data_sz = airlock_int(plan.data)
+    val dst = bufn_make(plan.size)
+    val () = bufn_copy(dst, 0, src, plan.dir, 12)
+    val () = bufn_set_len(dst, plan.size)
+    val copied = ttc_copy_tables(
+        plan.count,
+        src,
+        arith_add(plan.dir, 12),
+        dst,
+        12,
+        arith_add(12, arith_mul(16, plan.count)),
+        plan.size
+    )
 in
-    if data_sz < 0 then let
-        val () = note := SfntNoteTtcTableDataSize()
-    in
-        None_vt()
-    end else if hdr > SIGNED_INT_MAX_VALUE - data_sz then let
-        val () = note := SfntNoteTtcStandaloneOverflow()
-    in
-        None_vt()
-    end else if 8 * n > bufn_capacity(recs) then
-        None_vt()
+    if copied then
+        Some_vt(buf_index_close(dst))
     else let
-        val out_sz = hdr + data_sz
-        var dst = buf_make(out_sz)
-        val () = buf_extend(dst, out_sz)
-        val () = buf_copy_range(dst, 0, src, plan.dir, 12)
-        val () = ttc_copy_tables(n, src, iadd(plan.dir, 12), dst, 12, hdr, recs, 0, n)
+        val () = bufn_free(dst)
     in
-        Some_vt(dst)
+        None_vt()
     end
 end
 
+fun ttc_unpack_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n), note: &SfntNote): Option_vt(Buf) =
+    case+ ttc_plan(b) of
+    | ~TtcNone() => None_vt()
+    | ~TtcTableDataSize() => let
+            val () = note := SfntNoteTtcTableDataSize()
+        in
+            None_vt()
+        end
+    | ~TtcStandaloneOverflow() => let
+            val () = note := SfntNoteTtcStandaloneOverflow()
+        in
+            None_vt()
+        end
+    | ~TtcPlanned(plan) => ttc_build_standalone(b, plan)
+
 fun ttc_unpack_face0(b: &Buf, note: &SfntNote): Option_vt(Buf) = let
     val () = buf_index_var(b)
-    val plan = ttc_plan(b)
+    val built = ttc_unpack_indexed(b, note)
     val () = buf_unindex_var(b)
 in
-    case+ plan of
-    | ~TtcNone() => None_vt()
-    | ~TtcPlanned(p, recs) => let
-            val built = ttc_build_standalone(b, p, recs, note)
-            val () = bufn_free(recs)
-        in
-            built
-        end
+    built
 end

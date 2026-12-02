@@ -8,6 +8,7 @@ staload "os/cstr.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "foundation/arith.sats"
 #include "foundation/checked_ix.hats"
 
 (* ---- proven readers of the indexed image ---- *)
