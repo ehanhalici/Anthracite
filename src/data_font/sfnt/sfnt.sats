@@ -16,9 +16,10 @@ typedef SfntSpanOf(n:int) = [o,l:nat | o + l <= n] @{
     length = int(l)
 }
 
-(* An optional directory table; an absent one is the empty span with present=false. *)
-typedef SfntSlotOf(n:int) = [o,l:nat | o + l <= n] @{
-    present = bool,
+(* An optional directory table: an absent one is the empty span, a fact of the type (a slot whose
+   present is false has offset 0 and length 0), so a length test alone also rejects an absent table. *)
+typedef SfntSlotOf(n:int) = [b:bool][o,l:nat | o + l <= n; b || (o == 0 && l == 0)] @{
+    present = bool(b),
     offset = int(o),
     length = int(l)
 }
@@ -159,9 +160,9 @@ typedef SfntCffContext = [co,cl,cs,gs,ls,fa,fs:int] @{
 }
 
 (* A CFF item of the face's image: the span is proven inside the image of image bytes, so the
-   reads of its bytes are proven indices; present=false is the empty span. *)
-typedef SfntWindowSlot = [n,o,l:nat | o + l <= n] @{
-    present = bool,
+   reads of its bytes are proven indices; an absent item (present false) is the empty span. *)
+typedef SfntWindowSlot = [b:bool][n,o,l:nat | o + l <= n; b || (o == 0 && l == 0)] @{
+    present = bool(b),
     image = int(n),
     offset = int(o),
     length = int(l)
@@ -209,16 +210,11 @@ fun sfnt_u32{n,o:nat | o + 4 <= n}(
     o: int(o)
 ): [r:int | r >= ~1; r <= 2147483647] int(r)
 
-(* Checked readers for consumers that still hold the image as an unindexed Buf (the
-   OpenType tables, glyph components): a read that is not inside the file is reported,
-   never read: sfnt_be16 and sfnt_be32 answer ~1 (like the 32-bit domain rejection) and
-   sfnt_signed16 answers SFNT_ABSENT16, which no 16-bit value equals. *)
-macdef SFNT_ABSENT16 = ~32769
-
+(* Checked readers for consumers that still hold the image as an unindexed Buf: a read that is
+   not inside the file is reported, never read: sfnt_be16 and sfnt_be32 answer ~1 (like the 32-bit
+   domain rejection). *)
 fun sfnt_be16(b: !Buf, offset: int): [r:int | r >= ~1; r <= 65535] int(r)
-fun sfnt_signed16(b: !Buf, offset: int): [r:int | r >= ~32769; r <= 32767] int(r)
 fun sfnt_be32(b: !Buf, offset: int): [r:int | r >= ~1; r <= 2147483647] int(r)
-fun sfnt_contains(span: SfntSpan, offset: int, size: int): bool
 (* The four ASCII bytes of the table tag as a big-endian word. *)
 fun sfnt_table_code(table: SfntTable): [c:nat] int(c)
 (* A directory table of the parsed face: no byte is read, the span was proven at ingestion.
