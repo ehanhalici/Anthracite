@@ -69,19 +69,17 @@ fun axis_scalar(start: S16, peak: S16, finish: S16, c: S16): [s:nat | s <= 65536
         tent_falling(peak, finish, c)
 
 (* The coordinate of an axis: at offset 8 when the buffer is exactly a header plus one word per
-   axis, else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. *)
-fun axis_coord{k,a,c:nat | a <= 65535; c <= 65535}(
-    coords: !BufN(k),
-    axis: int(a),
-    count: int(c)
-): S16 =
+   axis, else at offset 0; a coordinate outside the buffer is 0. Both reads are proven. The count is
+   the caller's, of any sign and size: none above it is never an axis (axis < count), and a count
+   past 1000000000 is not the header-plus-words length of any buffer (a buffer is at most SZ_MAX). *)
+fun axis_coord{k,a:nat | a <= 65535}{c:int}(coords: !BufN(k), axis: int(a), count: int(c)): S16 =
     if axis < count then let
         val len = bufn_len(coords)
         val at0 = 2 * axis
         val at8 = 8 + 2 * axis
     in
         if at8 + 2 <= len then (
-            if len = 8 + 2 * count then
+            if count <= 1000000000 && len = 8 + 2 * count then
                 sfnt_s16_at(coords, at8)
             else if at0 + 2 <= len then
                 sfnt_s16_at(coords, at0)
@@ -100,14 +98,8 @@ fun weigh(acc: int, sc: int): [s:nat | s <= 65536] int(s) =
 
 (* The axes of the region lie inside the span (at + 6*axes <= length): each coordinate is a proven read. *)
 fun region_scalar_axes
-    {n,o,l,at,a,i,k,c:nat |
-        o + l <= n;
-        o + l <= SZ_MAX;
-        at + 6 * a <= l;
-        i <= a;
-        a <= 65535;
-        c <= 65535
-    }
+    {n,o,l,at,a,i,k:nat | o + l <= n; o + l <= SZ_MAX; at + 6 * a <= l; i <= a; a <= 65535}
+    {c:int}
     .<a-i>.
 (
     b: !BufN(n),
@@ -138,7 +130,7 @@ fun region_scalar_axes
 fun region_at{a:nat | a <= 65535}(regionIndex: int, axes: int(a)): llint =
     4LL + g0int2int_int_llint(regionIndex) * g0int2int_int_llint(6 * axes)
 
-fun region_inside{n,o,l,a,c,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535; c <= 65535}(
+fun region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     coords: !BufN(k),
@@ -174,10 +166,6 @@ fun region_scalar_in{n,k:nat}(
     val count = airlock_int(axisCount)
 in
     if not(ot_span_in(m, s)) then
-        region_missing()
-    else if count < 0 then
-        region_missing()
-    else if count > 65535 then
         region_missing()
     else
         region_inside(b, s, coords, count, axes, region_at(regionIndex, axes))
