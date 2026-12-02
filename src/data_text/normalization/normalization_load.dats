@@ -12,23 +12,33 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
 
-fun reject{c:nat}(bytes: BufN(c), error: NormalizationError): NormalizationLoad = let
+fn reject{c:nat}(bytes: BufN(c), error: NormalizationError): NormalizationLoad = let
     val () = bufn_free(bytes)
 in
     NormalizationRejected(error)
 end
 
-fun graph_check(bytes: Buf, header: NormalizationHeader): NormalizationLoad =
+fn rejected(data: NormalizationData, error: NormalizationError): NormalizationLoad = let
+    val () = normalization_dispose(data)
+in
+    NormalizationRejected(error)
+end
+
+(* The opened table: its rows and mapping words (NormRanges), then its graph and pairs (NormGraph). *)
+fn checked(data: NormalizationData): NormalizationLoad =
+    if not(normalization_structure_valid(data)) then
+        rejected(data, NormRanges())
+    else if not(normalization_graph_valid(data)) then
+        rejected(data, NormGraph())
+    else if not(normalization_pairs_valid(data)) then
+        rejected(data, NormGraph())
+    else
+        NormalizationLoaded(data)
+
+fn opened(bytes: Buf, header: NormalizationHeader): NormalizationLoad =
     case+ normalization_data_open(bytes, header) of
     | ~NormalizationRejected(error) => NormalizationRejected(error)
-    | ~NormalizationLoaded(data) =>
-        if normalization_graph_valid(data) andalso normalization_pairs_valid(data) then
-            NormalizationLoaded(data)
-        else let
-            val () = normalization_dispose(data)
-        in
-            NormalizationRejected(NormGraph())
-        end
+    | ~NormalizationLoaded(data) => checked(data)
 
 implement normalization_parse(owned) = let
     val [c:int] bytes = buf_index_open(owned)
@@ -36,10 +46,8 @@ implement normalization_parse(owned) = let
 in
     if not(normalization_header_valid(bytes, header)) then
         reject(bytes, NormHeader())
-    else if not(normalization_structure_valid(bytes, header)) then
-        reject(bytes, NormRanges())
     else
-        graph_check(buf_index_close(bytes), header)
+        opened(buf_index_close(bytes), header)
 end
 
 implement normalization_load(input) =

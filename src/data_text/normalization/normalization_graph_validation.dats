@@ -2,13 +2,28 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
 staload "data_text/normalization/normalization_graph_values.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
+
+(* A child at depth >= the parent's: the row's lengths are marked invalid (~1). *)
+fn too_deep(accumulated: NormalizationRow, depth: int): NormalizationRow =
+    @{
+        cp = accumulated.cp,
+        ccc = accumulated.ccc,
+        kind = accumulated.kind,
+        offset = accumulated.offset,
+        count = accumulated.count,
+        depth = depth,
+        canonical = ~1,
+        compatibility = ~1,
+        excluded = accumulated.excluded
+    }
 
 (* The accumulated row of the children of a mapping span; @(false, _) when a mapping word of the span
    is outside the table (the row is then not valid). *)
@@ -22,34 +37,23 @@ fun children{n:nat} .<n>. (
     if n = 0 then
         @(true, accumulated)
     else let
-        val word = normalization_mapping_at(data, i)
+        val word = normalization_mapping_read(data, i)
     in
-        if not(word.0) then
+        if word < 0 then
             @(false, accumulated)
         else let
-            val child = normalization_info(data, word.1)
-            val valid = ilt(child.depth, depth)
+            val child = normalization_info_of(data, word)
             val next =
-                if valid then
+                if ilt(child.depth, depth) then
                     normalization_graph_accumulate(accumulated, child)
                 else
-                    @{
-                        cp = accumulated.cp,
-                        ccc = accumulated.ccc,
-                        kind = accumulated.kind,
-                        offset = accumulated.offset,
-                        count = accumulated.count,
-                        depth = depth,
-                        canonical = ~1,
-                        compatibility = ~1,
-                        excluded = accumulated.excluded
-                    }
+                    too_deep(accumulated, depth)
         in
             children(n - 1, data, iadd(i, 1), depth, next)
         end
     end
 
-fun final_matches(row: NormalizationRow, value: NormalizationRow): bool = let
+fn final_matches(row: NormalizationRow, value: NormalizationRow): bool = let
     val final = normalization_graph_finish(value)
 in
     ieq(row.depth, final.depth)
@@ -57,33 +61,26 @@ in
         andalso ieq(row.compatibility, final.compatibility)
 end
 
-fun graph_row_valid(data: !NormalizationData, row: NormalizationRow): bool =
+(* The row's stored mapping count, read again as an index (the row record holds it plain). *)
+fn graph_row_valid{n:int}(data: !NormalizationData, row: NormalizationRow, n: int(n)): bool =
     if not(normalization_has_mapping(row.kind)) then
         true
+    else if n < 0 then
+        false
     else let
-        val initial = normalization_graph_initial(row)
-        val n = airlock_int(row.count)
+        val value = children(n, data, row.offset, row.depth, normalization_graph_initial(row))
     in
-        if n < 0 then
-            false
-        else let
-            val value = children(n, data, row.offset, row.depth, initial)
-        in
-            value.0 andalso final_matches(row, value.1)
-        end
+        value.0 andalso final_matches(row, value.1)
     end
 
-fun rows{n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int): bool =
+fun rows{n,i:nat | i + n <= SZ_MAX} .<n>. (n: int(n), data: !NormalizationData, i: int(i)): bool =
     if n = 0 then
         true
     else let
         val row = normalization_row_at(data, i)
+        val count = normalization_row_count(data, i)
     in
-        row.0 andalso graph_row_valid(data, row.1) andalso rows(n - 1, data, iadd(i, 1))
+        row.0 andalso graph_row_valid(data, row.1, count) andalso rows(n - 1, data, i + 1)
     end
 
-implement normalization_graph_valid(data) = let
-    val r = normalization_row_total(data)
-in
-    rows(r, data, 0)
-end
+implement normalization_graph_valid(data) = rows(normalization_row_total(data), data, 0)

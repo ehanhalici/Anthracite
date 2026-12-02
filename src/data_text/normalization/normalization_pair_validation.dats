@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
@@ -9,13 +11,13 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 
 (* Mapping word index holds the scalar expected; false outside the mapping table. *)
-fun mapping_is(data: !NormalizationData, index: int, expected: int): bool = let
-    val word = normalization_mapping_at(data, index)
+fn mapping_is(data: !NormalizationData, index: int, expected: int): bool = let
+    val word = normalization_mapping_read(data, index)
 in
-    word.0 andalso ieq(word.1, expected)
+    word >= 0 andalso ieq(word, expected)
 end
 
-fun pair_valid(data: !NormalizationData, left: int, right: int, cp: int): bool = let
+fn pair_valid(data: !NormalizationData, left: int, right: int, cp: int): bool = let
     val row = normalization_info(data, cp)
     val first = normalization_info(data, left)
 in
@@ -30,10 +32,10 @@ in
         andalso ieq(first.ccc, 0)
 end
 
-fun pairs{n:nat} .<n>. (
+fun pairs{n,i:nat | i + n <= SZ_MAX} .<n>. (
     n: int(n),
     data: !NormalizationData,
-    i: int,
+    i: int(i),
     previous_left: int,
     previous_right: int
 ): bool =
@@ -50,33 +52,40 @@ fun pairs{n:nat} .<n>. (
         pair.0
             andalso increasing
             andalso pair_valid(data, left, right, pair.1.composite)
-            andalso pairs(n - 1, data, iadd(i, 1), left, right)
+            andalso pairs(n - 1, data, i + 1, left, right)
     end
 
 (* A row is a composition pair when canonical, not excluded, two mapping words and the first has class 0;
    false when the first word is outside the mapping table. *)
-fun eligible(data: !NormalizationData, row: NormalizationRow): bool =
+fn eligible(data: !NormalizationData, row: NormalizationRow): bool =
     if not(normalization_is_canonical(row.kind)) orelse row.excluded orelse ine(row.count, 2) then
         false
     else let
-        val word = normalization_mapping_at(data, row.offset)
-        val first = normalization_info(data, word.1)
+        val word = normalization_mapping_read(data, row.offset)
     in
-        word.0 andalso ieq(first.ccc, 0)
+        if word >= 0 then let
+            val first = normalization_info_of(data, word)
+        in
+            ieq(first.ccc, 0)
+        end else
+            false
     end
 
-fun expected_pairs{n:nat} .<n>. (n: int(n), data: !NormalizationData, i: int, total: int): int =
+fun expected_pairs{n,i,t:nat | i + n <= SZ_MAX; t <= i} .<n>. (
+    n: int(n),
+    data: !NormalizationData,
+    i: int(i),
+    total: int(t)
+): [e:nat] int(e) =
     if n = 0 then
         total
     else let
         val row = normalization_row_at(data, i)
-        val count =
-            if row.0 andalso eligible(data, row.1) then
-                1
-            else
-                0
     in
-        expected_pairs(n - 1, data, iadd(i, 1), iadd(total, count))
+        if row.0 andalso eligible(data, row.1) then
+            expected_pairs(n - 1, data, i + 1, total + 1)
+        else
+            expected_pairs(n - 1, data, i + 1, total)
     end
 
 implement normalization_pairs_valid(data) = let
@@ -84,5 +93,5 @@ implement normalization_pairs_valid(data) = let
     val r = normalization_row_total(data)
     val p = normalization_pair_total(data)
 in
-    ieq(h.pairs, expected_pairs(r, data, 0, 0)) andalso pairs(p, data, 0, ~1, ~1)
+    h.pairs = expected_pairs(r, data, 0, 0) andalso pairs(p, data, 0, ~1, ~1)
 end

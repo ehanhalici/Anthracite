@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 #include "foundation/units.hats"
 staload "data_text/utf8/utf8.sats"
 
@@ -31,12 +32,14 @@ typedef NormalizationError = @{
     detail = int
 }
 
+(* The header words as read: each is a 32-bit word, so its range is in the type (I32) and a
+   comparison gives the index the checks need; the header validator states the rest. *)
 typedef NormalizationHeader = @{
-    rows = int,
-    mappings = int,
-    pairs = int,
-    expansion = int,
-    depth = int
+    rows = I32,
+    mappings = I32,
+    pairs = I32,
+    expansion = I32,
+    depth = I32
 }
 
 typedef NormalizationRow = @{
@@ -53,17 +56,21 @@ typedef NormalizationRow = @{
 
 (* Loaded table, in 32-bit words: header (8), r rows (9 words each), m mapping
    words, p pairs (3 words each), then the dense row index of every scalar below
-   UNICODE_DENSE_SCALARS. The capacity c covers all of it, checked once at load,
-   so every lookup reads at a proven word offset. *)
+   UNICODE_DENSE_SCALARS. The words are copied once at load into a typed array of w words
+   (w covers all of it), so every lookup reads at a proven index and the word read carries
+   its 32-bit range in the type. *)
 stadef norm_body(r:int,m:int,p:int):int = 8 + 9 * r + m + 3 * p
 stadef norm_words(r:int,m:int,p:int):int = norm_body(r, m, p) + UNICODE_DENSE_SCALARS
+
+vtypedef NormWords(l:addr,w:int) = arrayptr(I32, l, w)
 
 (* The last field is the composition guard: the smallest second scalar of any composition pair or
    Hangul jamo (min with U+1161), found once at load. A pair whose second scalar is below it cannot
    compose, so the search is skipped (most text: every Latin letter pair). *)
 datavtype NormalizationData =
-    {c,r,m,p:nat | 4 * norm_words(r,m,p) <= c} NormalizationData of (
-        BufN(c),
+    {l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX} NormalizationData of (
+        NormWords(l, w),
+        int(w),
         NormalizationHeader,
         int(r),
         int(m),

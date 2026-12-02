@@ -2,86 +2,105 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
-#include "foundation/nat_ix.hats"
 
 #include "data_text/normalization/normalization_table_words.hats"
 
-fun raw_kind_valid{c,r,m,p:nat | 4 * norm_body(r,m,p) <= c}{i:nat | i < r}(
-    b: !BufN(c),
+fn raw_kind_valid{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
+    a: !NormWords(l, w),
     r: int(r),
     m: int(m),
     p: int(p),
     i: int(i)
-): bool = let
-    val code = row_field(b, r, m, p, i, 2)
-    val excluded = row_field(b, r, m, p, i, 8)
+):<> bool = let
+    val code = row_field(a, r, m, p, i, 2)
+    val excluded = row_field(a, r, m, p, i, 8)
 in
-    ige(code, 0) andalso ile(code, 2) andalso ige(excluded, 0) andalso ile(excluded, 1)
+    code >= 0 andalso code <= 2 andalso excluded >= 0 andalso excluded <= 1
 end
 
-fun row_valid(row: NormalizationRow, h: NormalizationHeader, previous: int, offset: int): bool = let
-    val mapping = normalization_has_mapping(row.kind)
+(* The row's mapping span starts at offset (the end of the previous one; rows checks that it fits
+   the mapping table), and its lengths and depth are inside the header's bounds. *)
+fn row_counts_valid(row: NormalizationRow, h: NormalizationHeader, offset: int): bool =
+    row.offset = offset
+        andalso row.canonical > 0
+        andalso row.canonical <= row.compatibility
+        andalso row.compatibility <= h.expansion
+        andalso row.depth >= 0
+        andalso row.depth <= h.depth
+
+fn row_valid{o:nat}(
+    row: NormalizationRow,
+    h: NormalizationHeader,
+    previous: int,
+    offset: int(o)
+): bool = let
     val leaf =
-        ieq(row.count, 0)
-            andalso ieq(row.depth, 0)
-            andalso ieq(row.canonical, 1)
-            andalso ieq(row.compatibility, 1)
-            andalso igt(row.ccc, 0)
+        row.count = 0
+            andalso row.depth = 0
+            andalso row.canonical = 1
+            andalso row.compatibility = 1
+            andalso row.ccc > 0
 in
     normalization_scalar_valid(row.cp)
-        andalso igt(row.cp, previous)
-        andalso ige(row.ccc, 0)
-        andalso ile(row.ccc, 255)
+        andalso row.cp > previous
+        andalso row.ccc >= 0
+        andalso row.ccc <= 255
         andalso not(normalization_hangul_syllable(row.cp))
-        andalso ieq(row.offset, offset)
-        andalso ige(row.count, 0)
-        andalso ile(row.count, isub(h.mappings, offset))
-        andalso igt(row.canonical, 0)
-        andalso ile(row.canonical, row.compatibility)
-        andalso ile(row.compatibility, h.expansion)
-        andalso ige(row.depth, 0)
-        andalso ile(row.depth, h.depth)
+        andalso row_counts_valid(row, h, offset)
         andalso (
-            if mapping then
-                igt(row.count, 0) andalso igt(row.depth, 0)
+            if normalization_has_mapping(row.kind) then
+                row.count > 0 andalso row.depth > 0
             else
                 leaf
         )
 end
 
-(* Rows ascend by scalar and their mapping spans tile [0, mappings); the
-   result is the end of the last span (~1 on the first bad row). *)
-fun rows{c,r,m,p:nat | 4 * norm_body(r,m,p) <= c}{i:nat | i <= r} .<r-i>. (
-    b: !BufN(c),
+(* Rows ascend by scalar and their mapping spans tile [0, mappings): row i's span starts at
+   offset (the end of the previous one). true when every row is valid and the last span ends at
+   the header's mapping count. *)
+fun rows
+    {l:addr}
+    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
+    {i:nat | i <= r}
+    {o:nat | o <= m}
+    .<r-i>.
+(
+    a: !NormWords(l, w),
     r: int(r),
     m: int(m),
     p: int(p),
     h: NormalizationHeader,
     i: int(i),
     previous: int,
-    offset: int
-): int =
+    offset: int(o)
+): bool =
     if i >= r then
-        offset
-    else if not(raw_kind_valid(b, r, m, p, i)) then
-        ~1
+        offset = h.mappings
+    else if not(raw_kind_valid(a, r, m, p, i)) then
+        false
     else let
-        val row = row_read(b, r, m, p, i)
+        val row = row_read(a, r, m, p, i)
+        val count = row_field(a, r, m, p, i, 4)
     in
         if not(row_valid(row, h, previous, offset)) then
-            ~1
+            false
+        else if count < 0 then
+            false
+        else if count > m - offset then
+            false
         else
-            rows(b, r, m, p, h, i + 1, row.cp, iadd(row.offset, row.count))
+            rows(a, r, m, p, h, i + 1, row.cp, offset + count)
     end
 
-fun mappings{c,r,m,p:nat | 4 * norm_body(r,m,p) <= c}{k:nat | k <= m} .<m-k>. (
-    b: !BufN(c),
+fun mappings{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat | k <= m} .<m-k>. (
+    a: !NormWords(l, w),
     r: int(r),
     m: int(m),
     p: int(p),
@@ -90,24 +109,10 @@ fun mappings{c,r,m,p:nat | 4 * norm_body(r,m,p) <= c}{k:nat | k <= m} .<m-k>. (
     if k >= m then
         true
     else
-        normalization_scalar_valid(mapping_word(b, r, m, p, k)) andalso mappings(b, r, m, p, k + 1)
+        normalization_scalar_valid(mapping_word(a, r, m, p, k)) andalso mappings(a, r, m, p, k + 1)
 
-fun sized{c,r,m,p:nat}(b: !BufN(c), h: NormalizationHeader, r: int(r), m: int(m), p: int(p)): bool =
-    if bufn_capacity(b) >= 4 * (8 + 9 * r + m + 3 * p) then
-        ieq(rows(b, r, m, p, h, 0, ~1, 0), h.mappings) andalso mappings(b, r, m, p, 0)
-    else
-        false
-
-(* A negative header count is not a table: invalid, never clamped to 0. *)
-implement normalization_structure_valid(bytes, h) =
-    case+ nat_ix(h.rows) of
-    | ~None_vt() => false
-    | ~Some_vt(r) => (
-            case+ nat_ix(h.mappings) of
-            | ~None_vt() => false
-            | ~Some_vt(m) => (
-                    case+ nat_ix(h.pairs) of
-                    | ~None_vt() => false
-                    | ~Some_vt(p) => sized(bytes, h, r, m, p)
-                )
-        )
+implement normalization_structure_valid(data) = let
+    val+ NormalizationData(a, _, h, r, m, p, _) = data
+in
+    rows(a, r, m, p, h, 0, ~1, 0) andalso mappings(a, r, m, p, 0)
+end
