@@ -78,11 +78,11 @@ in
     ScalarText(cps, starts, ends, n, 0)
 end
 
-fun differences{fuel,k:nat} .<fuel>. (
+fun differences{fuel,k:nat}{i:int} .<fuel>. (
     fuel: int(fuel),
     test: Stress,
     result: !LineBreakMapOf(k),
-    i: int,
+    i: int(i),
     n: int,
     errors: Nat
 ): Nat =

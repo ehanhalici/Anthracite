@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
@@ -9,14 +11,14 @@ staload "data_text/line_break/line_predicates.sats"
 staload "data_text/line_break/line_groups.sats"
 staload "data_text/line_break/line_rules.sats"
 
-fun prefixed_number(c: LineContext): bool =
+fn prefixed_number(c: LineContext):<> bool =
     line_is_prefix(c.left.kind)
         andalso (line_is_nu(c.right.kind)
             orelse (line_is_op(c.right.kind)
                 andalso (line_is_nu(c.next.kind)
                     orelse (line_is_is(c.next.kind) andalso line_is_nu(c.next2.kind)))))
 
-fun continued_number(c: LineContext): bool =
+fn continued_number(c: LineContext):<> bool =
     (c.state.numeric andalso (line_is_prefix(c.right.kind) orelse line_is_nu(c.right.kind)))
         orelse (line_is_close(c.left.kind)
             andalso c.state.beforeNumeric
@@ -24,7 +26,7 @@ fun continued_number(c: LineContext): bool =
         orelse ((line_is_hy(c.left.kind) orelse line_is_is(c.left.kind))
             andalso line_is_nu(c.right.kind))
 
-fun korean_join(l: LineClass, r: LineClass): bool =
+fn korean_join(l: LineClass, r: LineClass):<> bool =
     (line_is_jl(l)
         andalso (line_is_jl(r) orelse line_is_jv(r) orelse line_is_h2(r) orelse line_is_h3(r)))
         orelse ((line_is_jv(l) orelse line_is_h2(l)) andalso (line_is_jv(r) orelse line_is_jt(r)))

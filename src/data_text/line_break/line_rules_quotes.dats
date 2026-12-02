@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
@@ -10,7 +12,7 @@ staload "data_text/line_break/line_groups.sats"
 staload "data_text/line_break/line_rules.sats"
 
 (* LB19a needs both neighbors of each quote, not paragraph-wide heuristics. *)
-fun east_quotes(c: LineContext): bool =
+fn east_quotes(c: LineContext):<> bool =
     (line_is_qu(c.right.kind) andalso not(c.left.facts.east andalso c.next.facts.east))
         orelse (line_is_qu(c.left.kind) andalso not(c.before.facts.east andalso c.right.facts.east))
 

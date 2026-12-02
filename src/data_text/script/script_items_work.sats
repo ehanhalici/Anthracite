@@ -10,8 +10,8 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 
 (* Take cost steps from the work budget: false (nothing taken) when fewer remain. *)
 fun script_items_charge{c:nat}(remaining: &Nat >> Nat, cost: int(c)): bool
-fun script_items_wild(set: ScriptSet): bool
-fun script_items_initial{i,k:nat}(start: int(i)): ScriptItemsState(i, k)
+fun script_items_wild(set: ScriptSet):<> bool
+fun script_items_initial{i,k:nat}(start: int(i)):<> ScriptItemsState(i, k)
 (* The cluster starting at start ends at the first boundary mark after it; the
    flag is false when the bounds hold no mark up to the end of the text. *)
 fun script_items_cluster{m,n,k,i:nat | m <= SZ_MAX; i < m}(

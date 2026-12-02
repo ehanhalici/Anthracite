@@ -45,11 +45,11 @@ in
     end
 end
 
-fun differences{n,k:nat} .<n>. (
+fun differences{n,k:nat}{i:int} .<n>. (
     n: int(n),
     map: !LineBreakMapOf(k),
     want: string,
-    i: int,
+    i: int(i),
     errors: Nat
 ): Nat =
     if n = 0 then

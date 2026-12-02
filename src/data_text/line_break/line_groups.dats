@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
@@ -65,6 +67,6 @@ implement line_is_final_context(k) =
         orelse line_is_sy(k)
         orelse line_is_zw(k)
 
-implement line_is_brahmic_base(t) = line_is_ak(t.kind) orelse ieq(t.cp, 9676)
+implement line_is_brahmic_base(t) = line_is_ak(t.kind) orelse t.cp = 9676
 
 implement line_is_brahmic(t) = line_is_brahmic_base(t) orelse line_is_as(t.kind)

@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
@@ -9,12 +11,12 @@ staload "data_text/line_break/line_predicates.sats"
 staload "data_text/line_break/line_groups.sats"
 staload "data_text/line_break/line_rules.sats"
 
-fun initial_quote(c: LineContext): bool =
+fn initial_quote(c: LineContext):<> bool =
     line_is_qu(c.anchor.kind)
         andalso c.anchor.facts.initial
         andalso line_is_initial_context(c.beforeAnchor.kind)
 
-fun final_quote(c: LineContext): bool =
+fn final_quote(c: LineContext):<> bool =
     line_is_qu(c.right.kind) andalso c.right.facts.final andalso line_is_final_context(c.next.kind)
 
 (* LB13-LB18, in normative order, including decimal exception LB15c. *)

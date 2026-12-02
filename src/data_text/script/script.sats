@@ -3,8 +3,8 @@ staload "mem.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
 
-fun script_code_valid(code: int): bool
-fun script_code_implicit(code: ScriptCode): bool
+fun script_code_valid(code: int):<> bool
+fun script_code_implicit(code: ScriptCode):<> bool
 fun script_extensions_parse(bytes: Buf): ScriptExtensionsRead
 fun script_extensions_load(input: TextFileResult): ScriptExtensionsRead
 fun script_extensions_dispose(extensions: ScriptExtensions): void
