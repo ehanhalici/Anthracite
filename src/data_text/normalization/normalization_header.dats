@@ -7,7 +7,6 @@
 staload "mem.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_validation.sats"
-#include "data_text/normalization/normalization_word.hats"
 
 #define NORMALIZATION_HEADER_BYTES 32
 
@@ -16,7 +15,7 @@ fn header_word{c,n:nat | n <= c; n <= SZ_MAX; 32 <= n}{i:nat | i < 8}(
     b: !BufN(c),
     n: int(n),
     i: int(i)
-): I32 = norm_raw_word(b, i)
+): I32 = bufn_get32(b, i)
 
 (* A buffer shorter than the header reads as an all-zero (so invalid) header. *)
 implement normalization_header_read(bytes) = let

@@ -9,7 +9,6 @@ staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
-#include "data_text/normalization/normalization_word.hats"
 
 (* The module's one gate for a row or word index handed in as a plain int: lifted once, then the
    comparisons with 0 and the draft's counts are the whole check (airlock_int states nothing). *)
@@ -55,7 +54,7 @@ fn row_word{c,n:nat | 36 * n <= c; c <= SZ_MAX}{f:nat | f < 9}{k:int}(
     if k < 0 then
         ~1
     else if k < n then
-        norm_raw_word(rows, 9 * k + f)
+        bufn_get32(rows, 9 * k + f)
     else
         ~1
 
@@ -69,7 +68,7 @@ fn read_word{d,m:nat | 4 * m <= d; d <= SZ_MAX}{k:int}(
     if k < 0 then
         ~1
     else if k < m then let
-        val v = norm_raw_word(maps, k)
+        val v = bufn_get32(maps, k)
     in
         if v >= 0 then v else ~1
     end else

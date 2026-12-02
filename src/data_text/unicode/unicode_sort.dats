@@ -9,7 +9,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/unicode/unicode_sort.sats"
-#include "data_text/unicode/unicode_word.hats"
 
 (* The table is t words of rows of w words; every loop below is proven against
    the owner capacities (4*t <= n and 4*t <= s) with a word-count measure, so no
@@ -25,7 +24,7 @@ typedef Divisor = [d:int | d == 1 || d == 256 || d == 65536 || d == 16777216] in
 (* The round's key of a row's key word: the signed quotient and remainder of the stored word,
    so a negative word gives a key the caller rejects. *)
 fn key_of{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(rows: !BufN(c), i: int(i), divisor: Divisor): I32 =
-    arith_mod(arith_div(table_word(rows, i), divisor), 256)
+    arith_mod(arith_div(bufn_get32(rows, i), divisor), 256)
 
 (* 256 counters of one word: 1024 bytes, so every key below 256 is a proven slot. *)
 viewtypedef Counters = BufN(1024)
@@ -128,7 +127,7 @@ fun scatter{n,s,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w; o + 
     in
         if key >= 0 then (
             if key < 256 then (
-                if place(source, output, counters, t, o, w, key, table_word(counters, key)) then
+                if place(source, output, counters, t, o, w, key, bufn_get32(counters, key)) then
                     scatter(t, r - w, source, output, counters, o + w, w, column, divisor)
                 else
                     false

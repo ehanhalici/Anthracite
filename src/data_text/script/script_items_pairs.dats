@@ -66,7 +66,7 @@ fun pop
     if left = 0 then
         ScriptPairKept()
     else let
-        val slot = script_word(stack, 3 * index)
+        val slot = bufn_get32(stack, 3 * index)
         val previous = bufn_get32(stack, 3 * index + 2)
     in
         if slot < 0 then
@@ -97,7 +97,7 @@ fun unwind
     else if matched >= depth then
         corrupt{i,d}(depth)
     else let
-        val opening = script_word(stack, 3 * matched + 1)
+        val opening = bufn_get32(stack, 3 * matched + 1)
         val status = pop(depth - matched, stack, heads, total, m, depth - 1)
     in
         @{opening = opening, depth = matched, status = status}
@@ -113,7 +113,7 @@ fun close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
 ): ScriptPair(i) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
-            val head = script_word(heads, slot)
+            val head = bufn_get32(heads, slot)
             val r = unwind(stack, heads, total, m, index, head, depth)
             prval () = fold@(w)
         in

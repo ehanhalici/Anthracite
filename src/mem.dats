@@ -37,23 +37,6 @@ assume BufN(n) = Buf_(n)
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
-fun word_get_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
-    A: !arrayptr(byte, l, n + 1),
-    cap: int(n),
-    i: int(i)
-): int = let
-    val b0 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4 * i))))
-    val b1 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4 * i + 1))))
-    val b2 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4 * i + 2))))
-    val b3 = g0int2uint_int_uint(byte2int0(arrayptr_get_at(A, g1int2uint_int_size(4 * i + 3))))
-    val w = g0uint_lor(
-        g0uint_lor(b0, g0uint_lsl(b1, 8)),
-        g0uint_lor(g0uint_lsl(b2, 16), g0uint_lsl(b3, 24))
-    )
-in
-    g0uint2int_uint_int(w)
-end
-
 fun word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
@@ -578,7 +561,7 @@ implement bufn_set(b, i, v) =
 implement bufn_get32(b, i) =
     case+ b of
     | @BUF(A, cap, len) => let
-            val c = word_get_at(A, cap, i)
+            val c = mem_i32(arrayptr2ptr(A), cap, i)
         in
             fold@(b);
             c

@@ -9,7 +9,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"
-#include "data_text/unicode/unicode_word.hats"
 
 implement property_domain_code(domain) =
     case+ domain of
@@ -108,9 +107,9 @@ fun ranges_load
     if r >= count then
         expected = UNICODE_SCALAR_LIMIT
     else let
-        val first = table_word(raw, 4 + 3 * r)
-        val last = table_word(raw, 5 + 3 * r)
-        val value = table_word(raw, 6 + 3 * r)
+        val first = bufn_get32(raw, 4 + 3 * r)
+        val last = bufn_get32(raw, 5 + 3 * r)
+        val value = bufn_get32(raw, 6 + 3 * r)
     in
         if first != expected then
             false
@@ -220,13 +219,13 @@ fn parsed{kind:int}{c,m:nat | c <= SZ_MAX; m <= c}(
     if length < 16 then
         reject_map(PropertyHeader())
     else let
-        val count = table_word(raw, 3)
+        val count = bufn_get32(raw, 3)
     in
-        if table_word(raw, 0) != PROPERTY_MAGIC then
+        if bufn_get32(raw, 0) != PROPERTY_MAGIC then
             reject_map(PropertyHeader())
-        else if table_word(raw, 1) != PROPERTY_VERSION then
+        else if bufn_get32(raw, 1) != PROPERTY_VERSION then
             reject_map(PropertyHeader())
-        else if table_word(raw, 2) != property_domain_code(domain) then
+        else if bufn_get32(raw, 2) != property_domain_code(domain) then
             reject_map(PropertyHeader())
         else if count <= 0 then
             reject_map(PropertyHeader())

@@ -12,7 +12,6 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
-#include "data_text/normalization/normalization_word.hats"
 #include "data_text/normalization/normalization_table_words.hats"
 
 (* The module's one gate for an int handed in plain (a scalar or an index whose callers do not
@@ -143,7 +142,7 @@ fun words_copy{c,b,i:nat | 4 * b <= c; c <= SZ_MAX; i <= b}{l:addr}{w:nat | b <=
     if i >= b then
         ()
     else let
-        val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(i), norm_raw_word(raw, i))
+        val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(i), bufn_get32(raw, i))
     in
         words_copy(raw, a, b, i + 1)
     end

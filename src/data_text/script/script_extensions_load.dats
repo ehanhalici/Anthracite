@@ -18,14 +18,14 @@ fun sized{c,l:nat | c <= SZ_MAX; 16 <= l; l <= c}(
     b: BufN(c),
     bytes: int(l)
 ): ScriptExtensionsRead = let
-    val count = script_word(b, 2)
-    and total = script_word(b, 3)
+    val count = bufn_get32(b, 2)
+    and total = bufn_get32(b, 3)
 in
     if bytes % 4 != 0 then
         rejected(b, PropertyHeader())
-    else if script_word(b, 0) != SCRIPT_EXTENSIONS_MAGIC then
+    else if bufn_get32(b, 0) != SCRIPT_EXTENSIONS_MAGIC then
         rejected(b, PropertyHeader())
-    else if script_word(b, 1) != PROPERTY_VERSION then
+    else if bufn_get32(b, 1) != PROPERTY_VERSION then
         rejected(b, PropertyHeader())
     else if count < 0 then
         rejected(b, PropertyHeader())

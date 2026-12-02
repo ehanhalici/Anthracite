@@ -6,12 +6,11 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/normalization/normalization_graph.sats"
-#include "data_text/normalization/normalization_word.hats"
 
 (* A stored word of a graph array of k + 1 words (4k + 4 <= SZ_MAX bytes), read with its 32-bit
    range in the type. *)
 fn graph_word{k,i:nat | i <= k; 4 * k <= SZ_MAX}(b: !BufN(4 * k + 4), k: int(k), i: int(i)): I32 =
-    norm_raw_word(b, i)
+    bufn_get32(b, i)
 
 (* A stored handle or count is ~1 or more; any other word is not one (~1). *)
 fn handle_of{w:int}(w: int(w)):<> [h:int | h >= ~1] int(h) = if w >= ~1 then w else ~1
@@ -123,7 +122,7 @@ end
 
 implement norm_graph_add(graph, child, parent) = let
     val+ NormalizationGraph(heads, pending, targets, next, queue, meta, r, e) = graph
-    val k = handle_of(norm_raw_word(meta, 0))
+    val k = handle_of(bufn_get32(meta, 0))
 in
     if child < 0 then
         reject(meta)
@@ -143,7 +142,7 @@ end
 
 implement norm_graph_push(graph, node) = let
     val+ NormalizationGraph(heads, pending, targets, next, queue, meta, r, e) = graph
-    val tail = norm_raw_word(meta, 2)
+    val tail = bufn_get32(meta, 2)
 in
     if tail < 0 then
         reject(meta)
@@ -158,8 +157,8 @@ end
 
 implement norm_graph_pop(graph) = let
     val+ NormalizationGraph(heads, pending, targets, next, queue, meta, r, e) = graph
-    val head = norm_raw_word(meta, 1)
-    val tail = norm_raw_word(meta, 2)
+    val head = bufn_get32(meta, 1)
+    val tail = bufn_get32(meta, 2)
 in
     if head >= tail then
         ~1
@@ -178,12 +177,12 @@ end
 implement norm_graph_valid(graph) = let
     val+ NormalizationGraph(heads, pending, targets, next, queue, meta, r, e) = graph
 in
-    norm_raw_word(meta, 3) = 0
+    bufn_get32(meta, 3) = 0
 end
 
 implement norm_graph_processed(graph) = let
     val+ NormalizationGraph(heads, pending, targets, next, queue, meta, r, e) = graph
-    val popped = norm_raw_word(meta, 1)
+    val popped = bufn_get32(meta, 1)
 in
     if popped >= 0 then popped else ~1
 end

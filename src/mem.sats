@@ -60,9 +60,10 @@ fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
 (* A byte is 0..255: the value is a static fact for the caller. *)
 fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
 fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
-(* The 32-bit word as stored: bytes written by bufn_set32 or by C, so a word with the top bit set reads
-   negative and its meaning belongs to the caller (StoredWord, src/foundation/int_kinds.sats). *)
-fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)): StoredWord
+(* The 32-bit word as stored (bytes written by bufn_set32 or by C): one load through mem_i32, whose
+   C int is a 32-bit int (tools/lint/tcb.toml, c_int_is_32_bits), so the word is an I32 by its type.
+   A word with the top bit set reads negative; what it means belongs to the caller. *)
+fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)): I32
 fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float): void
 (* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
@@ -181,7 +182,8 @@ fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: in
 fun byte_nat(b: byte): [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
 fun mem_byte(p: ptr, n: int, i: int): int = "mac#anth_mem_byte"
 fun mem_set_byte(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_byte"
-fun mem_i32(p: ptr, n: int, i: int): int = "mac#anth_mem_i32"
+(* The word read by a C int: 32 bits (tools/lint/tcb.toml, c_int_is_32_bits), so an I32. *)
+fun mem_i32(p: ptr, n: int, i: int): I32 = "mac#anth_mem_i32"
 fun mem_set_i32(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_i32"
 fun mem_set_f32(p: ptr, n: int, i: int, v: float): void = "mac#anth_mem_set_f32"
 fun ptr_string(p: ptr): string = "mac#anth_ptr_string"

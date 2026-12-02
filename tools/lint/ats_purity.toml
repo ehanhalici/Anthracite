@@ -596,7 +596,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]
-"src" = 2
+"src" = 1
 "src/core_platform" = 4
 "src/data_ast/document" = 16
 "src/data_font/opentype/tables" = 5

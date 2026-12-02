@@ -353,8 +353,10 @@ kaynakları; bunlar regex kapısında kalır. Çıktı:
 Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekçe ister.
 
 - **İndeksli tampon (`BufN(n)`):** Kapasite `n` statik indekstir. `bufn_get`,
-  `bufn_set`, `bufn_get32` ve `bufn_set32` kanıtlı indeks alır; çalışma zamanı
-  denetimi ve hata yolu yoktur. Dinamik bir ofset, sahibin sayısına karşı düz
+  `bufn_set`, `bufn_get32` ve `bufn_set32` kanıtlı indeks alır; hata yolu yoktur.
+  `bufn_get32` sözcüğü tek yüklemeyle `mem_i32` C bağlamasından okur ve `I32` döndürür
+  (C `int` 32 bittir: `tcb.toml`, `c_int_is_32_bits`); bağlamanın C'deki aralık sınaması
+  kanıtlı indeks için ulaşılamaz. Tablo sözcüğünü baytlardan birleştiren okuyucu yazılmaz. Dinamik bir ofset, sahibin sayısına karşı düz
   bir dalla bir kez ayrıştırılır ve kaçırma çağırana açık sonuç olarak döner. Sahip olunan bir `Buf`
   kopyasız olarak `val [n:int] b = buf_index_open(buf)` ile açılır ve
   `buf_index_close` ile geri döner. Bayt ve sözcük erişimi yalnız `BufN` ya da
