@@ -1,7 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
-
-fun pick{n:nat}(keep: bool, at: GlyphNode(n), previous: GlyphLink(n)): GlyphLink(n) =
-    if keep then at else previous
+#include "foundation/arith_strict.hats"
 
 fun walk{n,r:nat}{gm:nat} .<r>. (
     left: int(r),
@@ -27,17 +25,9 @@ fun walk{n,r:nat}{gm:nat} .<r>. (
                 val keep =
                     not(glyph_position_is_mark(m, core))
                         andalso glyph_pass_selected(selection, core.mask)
+                val carried: GlyphLink(n) = if keep then at else previous
             in
-                walk(
-                    left - 1,
-                    m,
-                    s,
-                    meta,
-                    selection,
-                    parents,
-                    links.next,
-                    pick{n}(keep, at, previous)
-                )
+                walk(left - 1, m, s, meta, selection, parents, links.next, carried)
             end
 
 implement glyph_position_lookup_graph_parents(m, s, meta, selection, parents) = let

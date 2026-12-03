@@ -96,6 +96,24 @@ in
         arrayptr_get_at<GlyphLinkId>(nodes, g1int2uint_int_size(o + r + s))
 end
 
+(* A lookup of the l rows of the map: present, with its proven row, or absent. *)
+typedef Row(l:int) = [b:bool][k:int | (b && k >= 0 && k < l) || (~b && k == 0)] @{
+    present = bool(b),
+    at = int(k)
+}
+
+(* The one gate of a plain lookup id into the rows: negative or past the last row is absent. *)
+fun row{l:nat}(l: int(l), lookup: int): Row(l) = let
+    val k = airlock_int(lookup)
+in
+    if k < 0 then
+        @{present = false, at = 0}
+    else if k < l then
+        @{present = true, at = k}
+    else
+        @{present = false, at = 0}
+end
+
 fun looked{l,w,c:nat}{la,lb,ld:addr}(
     pf: MUL(l, w, c) | nodes: !arrayptr(GlyphLinkId, la, c),
     ranks: !arrayptr(GraphRank(w), lb, c),
@@ -106,17 +124,16 @@ fun looked{l,w,c:nat}{la,lb,ld:addr}(
     n: GlyphLinkId,
     sequence: int
 ): GlyphLinkId = let
-    val k = airlock_int(lookup)
+    val r = row(l, lookup)
 in
-    if k < 0 then
-        ~1
-    else if k >= l then
+    if not(r.present) then
         ~1
     else if n < 0 then
         ~1
     else if n >= w then
         ~1
     else let
+        val k = r.at
         val o = glyph_position_lookup_graph_row_start(pf | k, w)
         val rank = arrayptr_get_at<GraphRank(w)>(ranks, g1int2uint_int_size(o + n))
     in
@@ -152,22 +169,23 @@ fun celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
     else
         glyph_position_lookup_graph_row_start(pf | k, w) + n
 
-fun cell{l,w,c:nat}{k:int}(
+fun cell{l,w,c:nat}(
     pf: MUL(l, w, c) | l: int(l),
     w: int(w),
-    k: int(k),
+    lookup: int,
     node: GlyphLinkId
-): [i:int | i >= ~1; i < c] int(i) =
-    if k < 0 then
-        ~1
-    else if k >= l then
+): [i:int | i >= ~1; i < c] int(i) = let
+    val r = row(l, lookup)
+in
+    if not(r.present) then
         ~1
     else
-        celled(pf | w, k, node)
+        celled(pf | w, r.at, node)
+end
 
 implement glyph_position_lookup_graph_map_enter(map, lookup, node) = let
     val+ GraphMapOf(pf | nodes, ranks, counts, active, l, w) = map
-    val i = cell(pf | l, w, airlock_int(lookup), node)
+    val i = cell(pf | l, w, lookup, node)
 in
     if i < 0 then
         false
@@ -182,7 +200,7 @@ end
 
 implement glyph_position_lookup_graph_map_leave(map, lookup, node) = let
     val+ GraphMapOf(pf | nodes, ranks, counts, active, l, w) = map
-    val i = cell(pf | l, w, airlock_int(lookup), node)
+    val i = cell(pf | l, w, lookup, node)
 in
     if i < 0 then
         false

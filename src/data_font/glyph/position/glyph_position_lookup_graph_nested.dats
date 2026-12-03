@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 (* Every step spends one unit of remaining: the budget is the measure. *)
 fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (

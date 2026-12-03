@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun domain(lookups: int, used: int, limits: OtContextLimits): bool =
     ige(lookups, 0)
@@ -26,7 +27,7 @@ fun budget(
         cells * 12LL
             + g0int2int_int_llint(lookups) * 4LL
             + g0int2int_int_llint(meta.used)
-                * g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphPosition>) + 4)
+                * (g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphPosition>)) + 4LL)
             + window * 8LL
     val frameBytes =
         g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphPositionLookupGraphFrame>)) * 2LL

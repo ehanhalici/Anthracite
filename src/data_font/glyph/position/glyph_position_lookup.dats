@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
@@ -31,8 +32,8 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
     var read: GlyphRunMeta = meta
     val c = glyph_position_cache_make(glyph_storage_count(s))
     val () = glyph_position_cache_copy(s, c)
-    var matches: int = 0
-    val status = glyph_position_lookup_walk(b, t, m, s, read, scale, c, selection, d, matches)
+    val walked = glyph_position_lookup_walk(b, t, m, s, read, scale, c, selection, d)
+    val status = walked.status
     val () =
         if glyph_position_ready(status) then
             glyph_position_cache_commit(c, s)
@@ -44,15 +45,10 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
             meta.live
         else
             0
-    val done =
-        if glyph_position_ready(status) then
-            matches
-        else
-            0
     prval () = fold@(run)
     prval () = fold@(p)
 in
-    GlyphPositionResult(p, status, live, done)
+    GlyphPositionResult(p, status, live, walked.matches)
 end
 
 implement glyph_position_lookup(b, t, m, p, selection, d) = let

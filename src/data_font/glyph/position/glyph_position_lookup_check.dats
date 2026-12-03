@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
@@ -41,7 +42,7 @@ in
         status
     else if requires_classes(ot_position_lookup_action(t)) andalso not(info.classes) then
         PositionReference()
-    else if igt(meta.live, idiv(GLYPH_WORK_BUDGET, iadd(h.count, 1))) then
+    else if meta.live > GLYPH_WORK_BUDGET / (h.count + 1) then
         PositionCapacity()
     else
         PositionReady()

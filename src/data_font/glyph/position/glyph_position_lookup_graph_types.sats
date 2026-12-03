@@ -6,9 +6,11 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
+(* GraphMissing is the frame answered for a depth outside the stack: it is never stored. *)
 datatype GlyphPositionLookupGraphState =
       GraphEnter
     | GraphActions
+    | GraphMissing
 
 datatype GlyphPositionLookupGraphStepKind =
       GraphCompleted
@@ -22,11 +24,13 @@ typedef GlyphPositionLookupGraphStep = @{
     context = OtContextMatch(2)
 }
 
+(* action is the cursor into the matched rule's action records: at most their uint16 count, so the cursor
+   after the last record still fits. *)
 typedef GlyphPositionLookupGraphFrame = @{
     state = GlyphPositionLookupGraphState,
     lookup = int,
     node = GlyphLinkId,
-    action = int,
+    action = natLte(65535),
     next = GlyphLinkId,
     matched = bool,
     context = OtContextMatch(2)

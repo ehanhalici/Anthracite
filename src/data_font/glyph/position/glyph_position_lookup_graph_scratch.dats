@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 

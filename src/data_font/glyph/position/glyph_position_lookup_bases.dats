@@ -14,6 +14,7 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "foundation/arith_strict.hats"
 
 implement glyph_position_bases_make(n) =
     GlyphPositionBases(mem_array_make_elt<GlyphLinkId>(i2sz(n), ~1), n)

@@ -20,22 +20,22 @@ fun glyph_position_lookup_graph_frame(
     old: GlyphPositionLookupGraphFrame,
     step: GlyphPositionLookupGraphStep
 ): GlyphPositionLookupGraphFrame
-fun glyph_position_lookup_graph_action(
-    old: GlyphPositionLookupGraphFrame
+fun glyph_position_lookup_graph_missing(): GlyphPositionLookupGraphFrame
+(* False for the state of the frame answered for a depth outside the stack. *)
+fun glyph_position_lookup_graph_frame_present(state: GlyphPositionLookupGraphState): bool
+(* The frame after its action at index, the cursor's own value: the cursor moves to index + 1. *)
+fun glyph_position_lookup_graph_action{i:nat | i < 65535}(
+    old: GlyphPositionLookupGraphFrame,
+    index: int(i)
 ): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_make(maximum: int): GlyphPositionLookupGraphStack
 
-(* A depth outside the stack is reported (FrameMissing / false); nothing is read or written then. *)
-(* A flat record (no box; read on every nested lookup step): the frame when found, the empty one otherwise. *)
-typedef GlyphPositionLookupGraphFrameRead = @{
-    found = bool,
-    frame = GlyphPositionLookupGraphFrame
-}
-
+(* A depth outside the stack is reported: get answers the GraphMissing frame (a flat record, no box; read on every
+   nested lookup step) and set false; nothing is read or written then. *)
 fun glyph_position_lookup_graph_stack_get(
     stack: !GlyphPositionLookupGraphStack,
     index: int
-): GlyphPositionLookupGraphFrameRead
+): GlyphPositionLookupGraphFrame
 fun glyph_position_lookup_graph_stack_set(
     stack: !GlyphPositionLookupGraphStack,
     index: int,
@@ -224,9 +224,8 @@ fun glyph_position_lookup_graph_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    remaining: &int >> _,
-    matches: &int >> _
-): GlyphPositionStatus
+    remaining: &int >> _
+): GlyphPositionWalk
 fun glyph_position_lookup_graph_scratch{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraph,

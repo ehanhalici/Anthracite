@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun matched{n:nat}(
     s: !GlyphStorage(n),
@@ -64,8 +65,9 @@ fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(
                 matched(s, w, span, glyph_window_match(b, program, w, span), links.next)
         end
 
-fun tables{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
-    index: int(i),
+(* The context at index k - left is the next one: left contexts remain of the k. *)
+fun tables{nb:nat}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
+    left: int(f),
     b: !BufN(nb),
     t: !OtPositionContexts(k, k),
     m: !GlyphMetadataOf(gm),
@@ -80,7 +82,7 @@ fun tables{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
     val+ OtPositionContexts(pf, gc | rows, k, filled) = t
     val links = glyph_storage_links(s, node)
 in
-    if index = k then
+    if left = 0 then
         glyph_position_lookup_graph_completed(@{
             status = PositionReady(),
             next = links.next,
@@ -90,6 +92,7 @@ in
         glyph_position_lookup_graph_failed(PositionCapacity(), links.next)
     else let
         val () = remaining := isub(remaining, 1)
+        val index = k - left
         var loan: OtPositionContext = PositionContextVacant()
         val () = array_exch_at<OtPositionContext>(!rows, i2sz(index), loan)
         val result = query(b, loan, m, s, meta, h, selection, node, w, remaining)
@@ -99,7 +102,7 @@ in
         if result.matched orelse not(glyph_position_ready(result.status)) then
             result
         else
-            tables(index + 1, b, t, m, s, meta, h, selection, node, w, remaining)
+            tables(left - 1, b, t, m, s, meta, h, selection, node, w, remaining)
     end
 end
 
@@ -107,4 +110,8 @@ implement glyph_position_lookup_graph_context(b, entry, m, s, meta, selection, n
     case+ entry of
     | PositionGraphVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
     | PositionGraphDirect(t) => glyph_position_lookup_graph_failed(PositionReference(), ~1)
-    | PositionGraphContext(h, t) => tables(0, b, t, m, s, meta, h, selection, node, w, remaining)
+    | PositionGraphContext(h, t) => let
+            val+ OtPositionContexts(pf, gc | rows, k, filled) = t
+        in
+            tables(k, b, t, m, s, meta, h, selection, node, w, remaining)
+        end

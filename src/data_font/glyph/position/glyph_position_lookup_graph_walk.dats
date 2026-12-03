@@ -1,6 +1,14 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
-fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
+(* One node's contribution to the match count: 1 when its lookup applied, else 0. *)
+fun contribution(step: GlyphPairStep): GlyphBit = if step.matched then 1 else 0
+
+(* Every node visited takes at most one from the unmatched count, which starts at live and is never below the
+   hops left; the match count is live - unmatched, so no counter is ever incremented. A walk that fails reports
+   no matches. *)
+fun walk{nb:nat}{n,live,u,f:nat | f <= u; u <= live}{gm:nat | gm <= nb} .<f>. (
+    live: int(live),
     left: int(f),
     b: !BufN(nb),
     g: !OtPositionGraph,
@@ -18,14 +26,14 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
     remaining: &int >> _,
-    matches: &int >> _
-): GlyphPositionStatus =
-    if ieq(node, ~1) then
-        PositionReady()
+    unmatched: int(u)
+): GlyphPositionWalk =
+    if node = ~1 then
+        @{status = PositionReady(), matches = live - unmatched}
     else if left = 0 then
-        PositionReference()
-    else if ilt(node, 0) orelse ige(node, meta.used) then
-        PositionReference()
+        @{status = PositionReference(), matches = 0}
+    else if ige(node, meta.used) then
+        @{status = PositionReference(), matches = 0}
     else let
         val step = glyph_position_lookup_graph_nested(
             b,
@@ -45,16 +53,12 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
             map,
             remaining
         )
-        val () =
-            if step.matched then
-                matches := iadd(matches, 1)
-            else
-                ()
     in
         if not(glyph_position_ready(step.status)) then
-            step.status
+            @{status = step.status, matches = 0}
         else
             walk(
+                live,
                 left - 1,
                 b,
                 g,
@@ -72,7 +76,7 @@ fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
                 stack,
                 map,
                 remaining,
-                matches
+                unmatched - contribution(step)
             )
     end
 
@@ -91,12 +95,12 @@ implement glyph_position_lookup_graph_walk(
     w,
     stack,
     map,
-    remaining,
-    matches
+    remaining
 ) = let
     val live = meta.live
 in
     walk(
+        live,
         live,
         b,
         g,
@@ -114,6 +118,6 @@ in
         stack,
         map,
         remaining,
-        matches
+        live
     )
 end

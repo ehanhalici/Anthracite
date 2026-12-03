@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
@@ -56,7 +57,14 @@ in
         @{status = PositionReady(), next = links.next, matched = false}
 end
 
-fun walk{nb:nat}{n,k,r:nat}{gm:nat | gm <= nb} .<r>. (
+(* One node's contribution to the match count: 1 when a table matched there, else 0. *)
+fun contribution(result: GlyphPairStep): GlyphBit = if result.matched then 1 else 0
+
+(* Every node visited takes at most one from the unmatched count, which starts at live and is never below the
+   hops left; the match count is live - unmatched, so no counter is ever incremented. A walk that fails reports
+   no matches. *)
+fun walk{nb:nat}{n,k,live,u,r:nat | r <= u; u <= live}{gm:nat | gm <= nb} .<r>. (
+    live: int(live),
     left: int(r),
     b: !BufN(nb),
     t: !OtPositionTables(k, k),
@@ -68,31 +76,27 @@ fun walk{nb:nat}{n,k,r:nat}{gm:nat | gm <= nb} .<r>. (
     h: OtLookupInfo(2),
     selection: GlyphSelection,
     d: GlyphPositionDirection,
-    node: int,
+    node: GlyphLinkId,
     bases: !GlyphPositionBases(k),
-    matches: &int >> _
-): GlyphPositionStatus =
-    if ieq(node, ~1) then
-        PositionReady()
+    unmatched: int(u)
+): GlyphPositionWalk =
+    if node = ~1 then
+        @{status = PositionReady(), matches = live - unmatched}
     else if left = 0 then
-        PositionReference()
+        @{status = PositionReference(), matches = 0}
     else
         case+ glyph_run_live(s, meta, node) of
-        | @{found = false, at = _} => PositionReference()
+        | @{found = false, at = _} => @{status = PositionReference(), matches = 0}
         | @{found = true, at = at} => let
                 val result =
                     candidate(b, t, metadata, s, meta, scale, c, h, selection, d, at, bases)
                 val () = glyph_position_lookup_refresh(b, t, metadata, s, at, selection, bases)
-                val () =
-                    if result.matched then
-                        matches := iadd(matches, 1)
-                    else
-                        ()
             in
                 if not(glyph_position_ready(result.status)) then
-                    result.status
+                    @{status = result.status, matches = 0}
                 else
                     walk(
+                        live,
                         left - 1,
                         b,
                         t,
@@ -106,18 +110,18 @@ fun walk{nb:nat}{n,k,r:nat}{gm:nat | gm <= nb} .<r>. (
                         d,
                         result.next,
                         bases,
-                        matches
+                        unmatched - contribution(result)
                     )
             end
 
-implement glyph_position_lookup_walk(b, t, m, s, meta, scale, c, selection, d, matches) = let
+implement glyph_position_lookup_walk(b, t, m, s, meta, scale, c, selection, d) = let
     val+ OtPositionLookup(h, a, glyphs, tables) = t
     val+ OtPositionTables(pf, gc | rows, count, filled) = tables
     val bases = glyph_position_bases_make(count)
     val live = meta.live
-    val status =
-        walk(live, b, tables, m, s, meta, scale, c, h, selection, d, meta.head, bases, matches)
+    val walked =
+        walk(live, live, b, tables, m, s, meta, scale, c, h, selection, d, meta.head, bases, live)
     val () = glyph_position_bases_dispose(bases)
 in
-    status
+    walked
 end

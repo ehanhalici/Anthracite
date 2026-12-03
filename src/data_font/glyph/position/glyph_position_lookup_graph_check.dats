@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 (* Vacant is only the transient placeholder of an array_exch loan; it has no header and is reported as vacant. *)
 typedef GraphHeader = @{
@@ -32,17 +33,19 @@ fun header(entry: !OtPositionGraphEntry): GraphHeader =
             }
         }
 
-fun check{n,i:nat | i <= n}{gm:nat} .<n-i>. (
-    index: int(i),
+(* The entry at index n - left is the next one: left entries remain of the n. *)
+fun check{n,f:nat | f <= n}{gm:nat} .<f>. (
+    left: int(f),
     t: !OtPositionGraphEntries(n, n),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPositionStatus = let
     val+ OtPositionGraphEntries(pf, gc | rows, n, filled) = t
 in
-    if index = n then
+    if left = 0 then
         PositionReady()
     else let
+        val index = n - left
         var loan: OtPositionGraphEntry = PositionGraphVacant()
         val () = array_exch_at<OtPositionGraphEntry>(!rows, i2sz(index), loan)
         val info = header(loan)
@@ -56,7 +59,7 @@ in
         val () = ot_position_graph_entry_dispose(loan)
     in
         if glyph_position_ready(status) then
-            check(index + 1, t, m, meta)
+            check(left - 1, t, m, meta)
         else
             status
     end
@@ -72,8 +75,11 @@ in
         orelse ine(glyphs, info.glyphs)
     then
         PositionDomain()
-    else
-        check(0, entries, m, meta)
+    else let
+        val+ OtPositionGraphEntries(pf, gc | rows, n, filled) = entries
+    in
+        check(n, entries, m, meta)
+    end
 end
 
 implement glyph_position_lookup_graph_check(g, m, meta, lookup) = let

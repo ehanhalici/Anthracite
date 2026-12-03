@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun dispatched(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
@@ -158,6 +159,7 @@ fun routed{nb:nat}{n:nat}{gm:nat | gm <= nb}(
             remaining
         )
     | GraphActions() => glyph_position_lookup_graph_actions(b, stack, map, depth)
+    | GraphMissing() => glyph_position_lookup_graph_event_fault(PositionReference())
 
 implement glyph_position_lookup_graph_transition(
     b,
@@ -175,24 +177,25 @@ implement glyph_position_lookup_graph_transition(
     map,
     depth,
     remaining
-) =
-    case+ glyph_position_lookup_graph_stack_get(stack, depth) of
-    | @{found = false, frame = _} => glyph_position_lookup_graph_event_fault(PositionReference())
-    | @{found = true, frame = frame} => routed(
-            b,
-            g,
-            m,
-            s,
-            meta,
-            scale,
-            c,
-            selection,
-            d,
-            parents,
-            w,
-            stack,
-            map,
-            depth,
-            frame,
-            remaining
-        )
+) = let
+    val frame = glyph_position_lookup_graph_stack_get(stack, depth)
+in
+    routed(
+        b,
+        g,
+        m,
+        s,
+        meta,
+        scale,
+        c,
+        selection,
+        d,
+        parents,
+        w,
+        stack,
+        map,
+        depth,
+        frame,
+        remaining
+    )
+end

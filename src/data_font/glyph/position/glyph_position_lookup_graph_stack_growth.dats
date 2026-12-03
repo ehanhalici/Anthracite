@@ -1,6 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "foundation/arith_strict.hats"
 
 (* The new table is at least as long as the old one, so every old row has a proven slot. *)
 fun atleast{n,w:nat}(wanted: int(w), old: int(n)): [m:nat | m >= n] int(m) =

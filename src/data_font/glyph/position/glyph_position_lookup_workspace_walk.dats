@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace.sats"
 
@@ -18,7 +19,7 @@ implement glyph_position_lookup_workspace_walk(
     matches
 ) = let
     val+ @GlyphPositionLookupWorkspace(c, parents, stack, map) = workspace
-    val status = glyph_position_lookup_graph_walk(
+    val walked = glyph_position_lookup_graph_walk(
         b,
         g,
         m,
@@ -33,10 +34,10 @@ implement glyph_position_lookup_workspace_walk(
         w,
         stack,
         map,
-        remaining,
-        matches
+        remaining
     )
     prval () = fold@(workspace)
+    val () = matches := iadd(matches, walked.matches)
 in
-    status
+    walked.status
 end

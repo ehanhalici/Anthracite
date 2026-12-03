@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),

@@ -144,6 +144,5 @@ fun glyph_position_lookup_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     scale: GlyphScale,
     c: !GlyphPositionCache(n),
     selection: GlyphSelection,
-    d: GlyphPositionDirection,
-    matches: &int >> _
-): GlyphPositionStatus
+    d: GlyphPositionDirection
+): GlyphPositionWalk

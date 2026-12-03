@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun no_context(): OtContextMatch(2) =
     @{
@@ -34,12 +35,32 @@ implement glyph_position_lookup_graph_frame(old, step) =
         context = step.context
     }
 
-implement glyph_position_lookup_graph_action(old) =
+implement glyph_position_lookup_graph_missing() = let
+    val empty = glyph_position_lookup_graph_empty()
+in
+    @{
+        state = GraphMissing(),
+        lookup = empty.lookup,
+        node = empty.node,
+        action = empty.action,
+        next = empty.next,
+        matched = empty.matched,
+        context = empty.context
+    }
+end
+
+implement glyph_position_lookup_graph_frame_present(state) =
+    case+ state of
+    | GraphEnter() => true
+    | GraphActions() => true
+    | GraphMissing() => false
+
+implement glyph_position_lookup_graph_action(old, index) =
     @{
         state = old.state,
         lookup = old.lookup,
         node = old.node,
-        action = iadd(old.action, 1),
+        action = index + 1,
         next = old.next,
         matched = old.matched,
         context = old.context

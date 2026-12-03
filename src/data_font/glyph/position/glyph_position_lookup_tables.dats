@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
@@ -18,8 +19,9 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun walk{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
-    index: int(i),
+(* The table at index count - left is the next one: left tables remain of the count. *)
+fun walk{nb:nat}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
+    left: int(f),
     b: !BufN(nb),
     t: !OtPositionTables(k, k),
     metadata: !GlyphMetadataOf(gm),
@@ -36,11 +38,12 @@ fun walk{nb:nat}{n,k,i:nat | i <= k}{gm:nat | gm <= nb} .<k-i>. (
 ): GlyphPairStep = let
     val+ OtPositionTables(pf, gc | rows, count, filled) = t
 in
-    if index = count then let
+    if left = 0 then let
         val links = glyph_storage_links(s, node)
     in
         @{status = PositionReady(), next = links.next, matched = false}
     end else let
+        val index = count - left
         var loan: OtPositionPayload = PositionPayloadVacant()
         val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
         val result = glyph_position_lookup_payload(
@@ -64,7 +67,7 @@ in
         if result.matched orelse not(glyph_position_ready(result.status)) then
             result
         else
-            walk(index + 1, b, t, metadata, s, meta, scale, c, f, set, selection, d, node, bases)
+            walk(left - 1, b, t, metadata, s, meta, scale, c, f, set, selection, d, node, bases)
     end
 end
 
@@ -82,4 +85,8 @@ implement glyph_position_lookup_tables(
     d,
     node,
     bases
-) = walk(0, b, t, m, s, meta, scale, c, f, set, selection, d, node, bases)
+) = let
+    val+ OtPositionTables(pf, gc | rows, count, filled) = t
+in
+    walk(count, b, t, m, s, meta, scale, c, f, set, selection, d, node, bases)
+end
