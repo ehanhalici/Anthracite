@@ -15,7 +15,7 @@
 "src/data_ast/document" = 2
 "src/data_ast/layout" = 1
 "src/data_ast/parser/block" = 1
-"src/data_font/atlas" = 3
+"src/data_font/atlas" = 1
 "src/data_font/raster" = 5
 "src/data_font/resources" = 8
 "src/data_font/text" = 1

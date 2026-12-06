@@ -6,8 +6,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 
-fun clamp_even(n: int): int
-
 typedef FontAtlasSlot = @{
     x = int,
     y = int,

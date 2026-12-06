@@ -6,8 +6,8 @@
 staload "mem.sats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
-staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph.sats"
@@ -80,7 +80,7 @@ fun raster_fallback(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
 (* Without an outline face there is nothing to draw: an empty half-em cell.
    A code point neither face maps draws the primary face's .notdef (glyph 0). *)
 fun raster_empty(f: !Font, g: &gmet >> _): void =
-    fill_g(g, idiv(font_get_px(f), 2), 0, font_asc(f), 0, 0, 0, 0)
+    fill_g(g, font_get_px(f) / 2, 0, font_asc(f), 0, 0, 0, 0)
 
 fun raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void =
     if is_off(font_has_ttf(f)) then

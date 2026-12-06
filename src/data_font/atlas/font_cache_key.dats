@@ -3,6 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache_types.sats"
@@ -18,7 +20,13 @@ implement font_cache_kind_code(kind) =
     | CacheSymbolGlyph() => 3
     | CacheEmojiGlyph() => 4
 
-implement font_cache_hash(key) = font_mod(iadd(imul(key.value, 17), 3), 1024)
+(* (17 * v + 3) mod 1024 through the Euclidean remainder of v: 17 * r + 3 < 17411 needs no
+   overflow test, and the slot is the remainder of that natural. *)
+implement font_cache_hash(key) = let
+    val r = font_mod(key.value, 1024)
+in
+    (17 * r + 3) % 1024
+end
 
 implement font_cache_matches(f, slot, key) =
     ieq(cache_i(f, slot, 0), 1)

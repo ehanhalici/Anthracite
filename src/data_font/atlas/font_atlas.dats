@@ -5,8 +5,8 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
-staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -18,12 +18,6 @@ staload "data_font/private/font_math.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_atlas.sats"
-
-implement clamp_even(n) = let
-    val c = (if n < 2 then 2 else (if n > 254 then 254 else n)): int
-in
-    isub(c, font_mod(c, 2))
-end
 
 fun reset_atlas(f: !Font, r: !Rend): void = let
     val () = rend_flush(r)

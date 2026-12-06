@@ -18,7 +18,6 @@
 "src/data_ast/parser/inline" = 212
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 31
-"src/data_font/atlas" = 6
 "src/data_font/glyph/pass" = 1
 "src/data_font/glyph/position" = 73
 "src/data_font/glyph/run" = 4
