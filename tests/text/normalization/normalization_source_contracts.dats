@@ -94,7 +94,7 @@ fun doubling_rows{c,m:nat | c <= SZ_MAX}{n,i:nat | 36 * (i + n) <= c; 8 * (i + n
         ()
     else let
         val cp = (256 + i)
-        val at = imul(i, 2)
+        val at = i + i
         val row = @{
             cp = cp,
             ccc = 0,

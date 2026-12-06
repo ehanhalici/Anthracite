@@ -15,10 +15,8 @@ fun normalization_hangul_compose_of{l,r:int}(
     left: int(l),
     right: int(r)
 ):<> [c:int | c >= ~1] int(c)
+(* The row of a scalar the table does not list: a leaf (length 1), or a Hangul syllable of two or three jamo. *)
 fun normalization_leaf_info_of{v:int}(cp: int(v)):<> NormalizationRow
 
-(* The plain-int faces for callers whose scalar is not yet indexed: each lifts its
-   argument once through the module's scalar gate and calls the typed face. *)
+(* True iff the plain scalar is a Hangul syllable (a comparison; nothing is indexed). *)
 fun normalization_hangul_syllable(cp: int):<> bool
-fun normalization_hangul_compose(left: int, right: int): [r:int | r >= ~1] int(r)
-fun normalization_leaf_info(cp: int): NormalizationRow

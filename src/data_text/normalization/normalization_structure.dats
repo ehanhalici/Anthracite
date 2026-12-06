@@ -12,19 +12,6 @@ staload "data_text/normalization/normalization_row.sats"
 
 #include "data_text/normalization/normalization_table_words.hats"
 
-fn raw_kind_valid{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
-    p: int(p),
-    i: int(i)
-):<> bool = let
-    val code = row_field(a, r, m, p, i, 2)
-    val excluded = row_field(a, r, m, p, i, 8)
-in
-    code >= 0 andalso code <= 2 andalso excluded >= 0 andalso excluded <= 1
-end
-
 (* The row's mapping span starts at offset (the end of the previous one; rows checks that it fits
    the mapping table), and its lengths and depth are inside the header's bounds. *)
 fn row_counts_valid(row: NormalizationRow, h: NormalizationHeader, offset: int): bool =
@@ -50,8 +37,6 @@ fn row_valid{o:nat}(
 in
     normalization_scalar_valid(row.cp)
         andalso row.cp > previous
-        andalso row.ccc >= 0
-        andalso row.ccc <= 255
         andalso not(normalization_hangul_syllable(row.cp))
         andalso row_counts_valid(row, h, offset)
         andalso (
@@ -62,17 +47,26 @@ in
         )
 end
 
+(* Row i of the decoded array, stored after every check on it passed. *)
+fn row_put{l:addr}{r:nat}{i:nat | i < r}(
+    rows: !NormRows(l, r),
+    i: int(i),
+    row: NormalizationRow
+): void = arrayptr_set_at<NormalizationRow>(rows, g1int2uint_int_size(i), row)
+
 (* Rows ascend by scalar and their mapping spans tile [0, mappings): row i's span starts at
    offset (the end of the previous one). true when every row is valid and the last span ends at
-   the header's mapping count. *)
+   the header's mapping count. Each row's words are parsed once by the row gate and the row is
+   stored in the decoded array at i. *)
 fun rows
-    {l:addr}
+    {l,lr:addr}
     {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
     {i:nat | i <= r}
     {o:nat | o <= m}
     .<r-i>.
 (
     a: !NormWords(l, w),
+    decoded: !NormRows(lr, r),
     r: int(r),
     m: int(m),
     p: int(p),
@@ -83,20 +77,22 @@ fun rows
 ): bool =
     if i >= r then
         offset = h.mappings
-    else if not(raw_kind_valid(a, r, m, p, i)) then
-        false
     else let
-        val row = row_read(a, r, m, p, i)
-        val count = row_field(a, r, m, p, i, 4)
+        val parsed = row_parsed(a, r, m, p, i)
+        val row = parsed.1
+        val count = row.count
     in
-        if not(row_valid(row, h, previous, offset)) then
+        if not(parsed.0) then
             false
-        else if count < 0 then
+        else if not(row_valid(row, h, previous, offset)) then
             false
         else if count > m - offset then
             false
-        else
-            rows(a, r, m, p, h, i + 1, row.cp, offset + count)
+        else let
+            val () = row_put(decoded, i, row)
+        in
+            rows(a, decoded, r, m, p, h, i + 1, row.cp, offset + count)
+        end
     end
 
 fun mappings{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat | k <= m} .<m-k>. (
@@ -112,7 +108,7 @@ fun mappings{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat | 
         normalization_scalar_valid(mapping_word(a, r, m, p, k)) andalso mappings(a, r, m, p, k + 1)
 
 implement normalization_structure_valid(data) = let
-    val+ NormalizationData(a, _, h, r, m, p, _) = data
+    val+ NormalizationData(a, _, h, r, m, p, _, decoded) = data
 in
-    rows(a, r, m, p, h, 0, ~1, 0) andalso mappings(a, r, m, p, 0)
+    rows(a, decoded, r, m, p, h, 0, ~1, 0) andalso mappings(a, r, m, p, 0)
 end

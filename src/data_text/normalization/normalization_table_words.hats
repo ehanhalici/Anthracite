@@ -29,21 +29,23 @@ fn pair_word
 (a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), k: int(k), f: int(f)):<> I32 =
     table_word(a, 8 + 9 * r + m + 3 * k + f)
 
-fn row_read{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
+(* Row i's nine words, parsed once by the row gate: @(false, _) when a word is outside the range
+   of its field. *)
+fn row_parsed{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
     a: !NormWords(l, w),
     r: int(r),
     m: int(m),
     p: int(p),
     i: int(i)
-): NormalizationRow =
-    @{
-        cp = row_field(a, r, m, p, i, 0),
-        ccc = row_field(a, r, m, p, i, 1),
-        kind = normalization_kind_of(row_field(a, r, m, p, i, 2)),
-        offset = row_field(a, r, m, p, i, 3),
-        count = row_field(a, r, m, p, i, 4),
-        depth = row_field(a, r, m, p, i, 5),
-        canonical = row_field(a, r, m, p, i, 6),
-        compatibility = row_field(a, r, m, p, i, 7),
-        excluded = row_field(a, r, m, p, i, 8) > 0
-    }
+):<> @(bool, NormalizationRow) =
+    normalization_row_words(
+        row_field(a, r, m, p, i, 0),
+        row_field(a, r, m, p, i, 1),
+        row_field(a, r, m, p, i, 2),
+        row_field(a, r, m, p, i, 3),
+        row_field(a, r, m, p, i, 4),
+        row_field(a, r, m, p, i, 5),
+        row_field(a, r, m, p, i, 6),
+        row_field(a, r, m, p, i, 7),
+        row_field(a, r, m, p, i, 8)
+    )

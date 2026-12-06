@@ -23,15 +23,17 @@ datavtype NormalizationDraftLoad =
 fun normalization_draft_valid(draft: !NormalizationDraft): bool
 fun normalization_draft_count(draft: !NormalizationDraft): [n:nat | 36 * n <= SZ_MAX] int(n)
 fun normalization_draft_mappings(draft: !NormalizationDraft): [m:nat | 4 * m <= SZ_MAX] int(m)
-fun normalization_draft_row(draft: !NormalizationDraft, i: int): NormalizationRow
-(* Row i's mapping span as stored: its offset and its word count (32-bit words, so the range is
-   in the type); ~1 when i names no row. A negative value is no span. *)
-fun normalization_draft_offset(draft: !NormalizationDraft, i: int): [w:int | w >= I32_MIN] int(w)
-fun normalization_draft_span(draft: !NormalizationDraft, i: int): [w:int | w >= I32_MIN] int(w)
+(* Row i, read through the row gate; the default row, with the draft marked invalid, when i names
+   no row or the stored words are no row (outside the range of a field). *)
+fun normalization_draft_row{k:int}(draft: !NormalizationDraft, i: int(k)): NormalizationRow
 (* Row index of scalar cp; ~1 when the draft has no row for it. *)
 fun normalization_draft_find(draft: !NormalizationDraft, cp: int): [r:int | r >= ~1] int(r)
 (* The mapping word at i (a scalar value); an index outside the mappings, or a negative stored
    word, reads 0 and sets the invalid flag. *)
-fun normalization_draft_mapping(draft: !NormalizationDraft, i: int): [v:nat] int(v)
-fun normalization_draft_update(draft: !NormalizationDraft, i: int, row: NormalizationRow): void
+fun normalization_draft_mapping{k:int}(draft: !NormalizationDraft, i: int(k)): [v:nat] int(v)
+fun normalization_draft_update{k:int}(
+    draft: !NormalizationDraft,
+    i: int(k),
+    row: NormalizationRow
+): void
 fun normalization_draft_dispose(draft: NormalizationDraft): void

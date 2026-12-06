@@ -14,9 +14,9 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 #include "data_text/normalization/normalization_table_words.hats"
 
-(* The module's one gate for an int handed in plain (a scalar or an index whose callers do not
-   index it yet): lifted here, once. airlock_int states nothing, so every use below still tests
-   the range it needs before indexing. *)
+(* The module's one gate for a scalar handed in plain (normalization_info and
+   normalization_compose_pair: native_shape_text_compose passes plain ints): lifted here, once.
+   airlock_int states nothing; both faces only pass the value to a typed twin that accepts every int. *)
 fn plain_gate(x: int):<> [v:int] int(v) = airlock_int(x)
 
 fn dense_word
@@ -199,7 +199,8 @@ fun second_min{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat 
     else
         second_min(a, r, m, p, k + 1, imin(acc, pair_word(a, r, m, p, k, 1)))
 
-(* The b = norm_body(r,m,p) words of a table whose length holds them, with the dense index. *)
+(* The b = norm_body(r,m,p) words of a table whose length holds them, with the dense index and an
+   array of r default rows (the structure validator decodes the real ones into it). *)
 fun indexed{c,b,r,m,p:nat | 4 * b <= c; c <= SZ_MAX; b == norm_body(r,m,p)}(
     raw: BufN(c),
     header: NormalizationHeader,
@@ -215,8 +216,10 @@ fun indexed{c,b,r,m,p:nat | 4 * b <= c; c <= SZ_MAX; b == norm_body(r,m,p)}(
     val () = dense_clear(a, r, m, p, 0)
     val () = dense_rows(a, r, m, p, 0)
     val guard = second_min(a, r, m, p, 0, HANGUL_V_FIRST)
+    val rows =
+        mem_array_make_elt<NormalizationRow>(g1int2uint_int_size(r), normalization_default_row(0))
 in
-    NormalizationLoaded(NormalizationData(a, w, header, r, m, p, guard))
+    NormalizationLoaded(NormalizationData(a, w, header, r, m, p, guard, rows))
 end
 
 fn too_short{c:nat}(raw: BufN(c)): NormalizationLoad = let
@@ -276,19 +279,19 @@ end
 
 (* ---- lookups ---- *)
 implement normalization_header(data) = let
-    val+ NormalizationData(_, _, header, _, _, _, _) = data
+    val+ NormalizationData(_, _, header, _, _, _, _, _) = data
 in
     header
 end
 
 implement normalization_row_total(data) = let
-    val+ NormalizationData(_, _, _, r, _, _, _) = data
+    val+ NormalizationData(_, _, _, r, _, _, _, _) = data
 in
     r
 end
 
 implement normalization_pair_total(data) = let
-    val+ NormalizationData(_, _, _, _, _, p, _) = data
+    val+ NormalizationData(_, _, _, _, _, p, _, _) = data
 in
     p
 end
@@ -306,19 +309,23 @@ fun dense_match
         true
 
 implement normalization_dense_match(data) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
+    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
 in
     dense_match(a, r, m, p, 0)
 end
 
+(* Row k of the decoded rows (stored by the structure validator). *)
+fn row_get{l:addr}{r:nat}{k:nat | k < r}(rows: !NormRows(l, r), k: int(k)):<> NormalizationRow =
+    arrayptr_get_at<NormalizationRow>(rows, g1int2uint_int_size(k))
+
 implement normalization_info_of(data, cp) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val row = row_of(a, r, m, p, cp)
+    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
+    val k = row_of(a, r, m, p, cp)
 in
-    if row < 0 then
+    if k < 0 then
         normalization_leaf_info_of(cp)
     else
-        row_read(a, r, m, p, row)
+        row_get(rows, k)
 end
 
 (* A scalar without a table row: a leaf, or a Hangul syllable of two or three jamo. *)
@@ -330,68 +337,46 @@ in
     @{ccc = 0, kind = NoMapping(), offset = 0, count = 0, canonical = size, compatibility = size}
 end
 
-fn entry_read{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat | i < r}(
-    a: !NormWords(l, w),
-    r: int(r),
-    m: int(m),
-    p: int(p),
-    i: int(i)
-): NormalizationEntry =
+fn entry_of_row(row: NormalizationRow):<> NormalizationEntry =
     @{
-        ccc = row_field(a, r, m, p, i, 1),
-        kind = normalization_kind_of(row_field(a, r, m, p, i, 2)),
-        offset = row_field(a, r, m, p, i, 3),
-        count = row_field(a, r, m, p, i, 4),
-        canonical = row_field(a, r, m, p, i, 6),
-        compatibility = row_field(a, r, m, p, i, 7)
+        ccc = row.ccc,
+        kind = row.kind,
+        offset = row.offset,
+        count = row.count,
+        canonical = row.canonical,
+        compatibility = row.compatibility
     }
 
 implement normalization_entry_of(data, cp) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val row = row_of(a, r, m, p, cp)
+    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
+    val k = row_of(a, r, m, p, cp)
 in
-    if row < 0 then
+    if k < 0 then
         leaf_entry(cp)
     else
-        entry_read(a, r, m, p, row)
+        entry_of_row(row_get(rows, k))
 end
 
 implement normalization_info(data, cp) = normalization_info_of(data, plain_gate(cp))
 
 implement normalization_row_at(data, i) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val k = plain_gate(i)
+    val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
 in
-    if k < 0 then
+    if i < 0 then
         @(false, normalization_default_row(0))
-    else if k < r then
-        @(true, row_read(a, r, m, p, k))
+    else if i < r then
+        @(true, row_get(rows, i))
     else
         @(false, normalization_default_row(0))
 end
 
-implement normalization_row_count(data, i) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val k = plain_gate(i)
-in
-    if k < 0 then
-        ~1
-    else if k < r then let
-        val count = row_field(a, r, m, p, k, 4)
-    in
-        if count >= 0 then count else ~1
-    end else
-        ~1
-end
-
 implement normalization_mapping_read(data, index) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val k = plain_gate(index)
+    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
 in
-    if k < 0 then
+    if index < 0 then
         ~1
-    else if k < m then let
-        val v = mapping_word(a, r, m, p, k)
+    else if index < m then let
+        val v = mapping_word(a, r, m, p, index)
     in
         if v >= 0 then v else ~1
     end else
@@ -399,18 +384,17 @@ in
 end
 
 implement normalization_pair_at(data, i) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val k = plain_gate(i)
+    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
 in
-    if k < 0 then
+    if i < 0 then
         @(false, @{left = 0, right = 0, composite = 0})
-    else if k < p then
+    else if i < p then
         @(
             true,
             @{
-                left = pair_word(a, r, m, p, k, 0),
-                right = pair_word(a, r, m, p, k, 1),
-                composite = pair_word(a, r, m, p, k, 2)
+                left = pair_word(a, r, m, p, i, 0),
+                right = pair_word(a, r, m, p, i, 1),
+                composite = pair_word(a, r, m, p, i, 2)
             }
         )
     else
@@ -447,28 +431,25 @@ fun push_words
     end
 
 implement normalization_push_mapping{c,sw,q,n}(data, stack, sw, q, n, offset) = let
-    val+ NormalizationData(a, _, _, r, m, p, _) = data
-    val o = plain_gate(offset)
+    val+ NormalizationData(a, _, _, r, m, p, _, _) = data
 in
-    if o < 0 then
+    if offset > m then
         false
-    else if o > m then
-        false
-    else if n <= m - o then let
-        val () = push_words(a, r, m, p, stack, sw, q, n, o, 0)
+    else if n <= m - offset then let
+        val () = push_words(a, r, m, p, stack, sw, q, n, offset, 0)
     in
         true
     end else
         false
 end
 
-implement normalization_compose_pair(data, left, right) = let
-    val+ NormalizationData(a, _, _, r, m, p, guard) = data
+implement normalization_compose_pair_of(data, left, right) = let
+    val+ NormalizationData(a, _, _, r, m, p, guard, _) = data
 in
     if ilt(right, guard) then
         ~1
     else let
-        val hangul = normalization_hangul_compose(left, right)
+        val hangul = normalization_hangul_compose_of(left, right)
     in
         if hangul >= 0 then
             hangul
@@ -477,8 +458,12 @@ in
     end
 end
 
+implement normalization_compose_pair(data, left, right) =
+    normalization_compose_pair_of(data, plain_gate(left), plain_gate(right))
+
 implement normalization_dispose(data) = let
-    val+ ~NormalizationData(a, w, _, _, _, _, _) = data
+    val+ ~NormalizationData(a, w, _, r, _, _, _, rows) = data
+    val () = mem_array_free<NormalizationRow>(rows, g1int2uint_int_size(r))
 in
     mem_array_free<I32>(a, g1int2uint_int_size(w))
 end

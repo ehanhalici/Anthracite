@@ -59,10 +59,3 @@ fun normalization_decompose_range(
     finish: int,
     scope: DecompositionScope
 ): NormalizationExpansion
-fun normalization_expanded_count_range(
-    data: !NormalizationData,
-    text: !ScalarText,
-    start: int,
-    finish: int,
-    scope: DecompositionScope
-): NormCount

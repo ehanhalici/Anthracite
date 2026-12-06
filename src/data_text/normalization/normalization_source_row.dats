@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
+staload "foundation/arith.sats"
 staload "data_text/source/text_fields.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
@@ -26,7 +27,7 @@ fn append_word(columns: !DraftColumns, cp: int): void =
         end
 
 (* The words appended so far. *)
-fn mapping_total(columns: !DraftColumns): [m:nat] int(m) =
+fn mapping_total(columns: !DraftColumns): [m:nat | m <= SZ_MAX] int(m) =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val total = m
@@ -103,12 +104,14 @@ fn store_row(columns: !DraftColumns, row: NormalizationRow): bool =
     end
 
 (* A mapped row has at least one scalar; the mapping words are appended before the row is
-   checked, as a rejected row ends the draft anyway. *)
+   checked, as a rejected row ends the draft anyway. The row is built by the row gate
+   (normalization_row_fields): a value outside the range of its field rejects the row like any
+   other malformed one. *)
 fn emit_mapping{p,e:nat | p <= e}(
     source: !Buf,
     columns: !DraftColumns,
-    cp: int,
-    ccc: int,
+    cp: I32,
+    ccc: NormCcc,
     start: int(p),
     finish: int(e)
 ): bool = let
@@ -126,42 +129,43 @@ in
                 0
             else
                 1
-        ): int
+        ): [u:nat | u <= 1] int(u)
+        val parsed = normalization_row_fields(
+            cp,
+            ccc,
+            header.kind,
+            offset,
+            size,
+            0,
+            unmapped,
+            unmapped,
+            false
+        )
     in
         if normalization_has_mapping(header.kind) andalso size <= 0 then
             false
+        else if not(parsed.0) then
+            false
         else
-            store_row(
-                columns,
-                @{
-                    cp = cp,
-                    ccc = ccc,
-                    kind = header.kind,
-                    offset = offset,
-                    count = size,
-                    depth = 0,
-                    canonical = unmapped,
-                    compatibility = unmapped,
-                    excluded = false
-                }
-            )
+            store_row(columns, parsed.1)
     end
 end
 
 implement normalization_source_row(source, start, finish, columns) = let
     val @(cp, after_cp) = text_hex_span(source, start, finish)
-    val cp_valid =
-        after_cp > start
-            andalso buf_peek(source, after_cp) = CHAR_SEMICOLON
-            andalso cp >= 0
-            andalso cp < 1114112
     val ccc_start = text_field_span(source, start, finish, 3)
     val ccc_end = text_find_span(source, ccc_start, finish, 59)
     val @(ccc, after_ccc) = text_decimal_span(source, ccc_start, ccc_end)
     val mapping_start = text_field_span(source, start, finish, 5)
     val mapping_end = text_find_span(source, mapping_start, finish, 59)
 in
-    if not(cp_valid) then
+    if after_cp <= start then
+        false
+    else if buf_peek(source, after_cp) != CHAR_SEMICOLON then
+        false
+    else if cp < 0 then
+        false
+    else if cp >= 1114112 then
         false
     else if ccc < 0 then
         false

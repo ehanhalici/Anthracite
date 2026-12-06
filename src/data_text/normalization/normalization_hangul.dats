@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_hangul.sats"
 
@@ -20,11 +19,6 @@ staload "data_text/normalization/normalization_hangul.sats"
 #define HANGUL_LEADING_LIMIT 4371
 #define HANGUL_VOWEL_LIMIT 4470
 #define HANGUL_TRAILING_LIMIT 4547
-
-(* The module's one scalar gate: a scalar handed in as a plain int (the faces below whose
-   callers do not index it yet) is lifted here, once; airlock_int states nothing, so every
-   use below still tests the range it needs. *)
-fn scalar_gate(cp: int):<> [v:int] int(v) = airlock_int(cp)
 
 implement normalization_hangul_syllable(cp) =
     cp >= HANGUL_SYLLABLE_BASE andalso cp < HANGUL_SYLLABLE_LIMIT
@@ -91,9 +85,6 @@ in
         syllable_trailing(left, right)
 end
 
-implement normalization_hangul_compose(left, right) =
-    normalization_hangul_compose_of(scalar_gate(left), scalar_gate(right))
-
 implement normalization_leaf_info_of(cp) = let
     val parts = normalization_hangul_parts_of(cp)
     val leaf = parts.count = 0
@@ -111,5 +102,3 @@ in
         excluded = false
     }
 end
-
-implement normalization_leaf_info(cp) = normalization_leaf_info_of(scalar_gate(cp))

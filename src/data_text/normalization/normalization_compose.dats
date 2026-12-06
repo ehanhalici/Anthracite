@@ -64,7 +64,7 @@ fun compose
     in
         if s >= 0 then (
             if ieq(previous, 0) orelse ilt(previous, ccc) then let
-                val combined = normalization_compose_pair(data, bufn_get32(values, s), cp)
+                val combined = normalization_compose_pair_of(data, bufn_get32(values, s), cp)
             in
                 if combined >= 0 then let
                     val () = merge(cols, i, s, combined)

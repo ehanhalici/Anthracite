@@ -48,32 +48,22 @@ fun edges{p,k,f:nat | k <= f} .<f-k>. (
         edges(draft, graph, parent, finish - ((finish - mapped) - 1), finish)
     end
 
-(* false: the row's stored mapping span is not a span (a negative offset or count, or an end past
-   the largest int; not a draft the source parser makes). *)
-fn build_row{i:nat}(draft: !NormalizationDraft, graph: !NormalizationGraph, i: int(i)): bool = let
+(* The row's mapping words [offset, offset + count) are its edges (a word outside the mappings sets
+   the draft's invalid flag); a row with no unfinished child is final and queued. *)
+fun build_row{i:nat}(draft: !NormalizationDraft, graph: !NormalizationGraph, i: int(i)): void = let
     val row = normalization_draft_row(draft, i)
     val () = normalization_draft_update(draft, i, normalization_graph_initial(row))
-    val offset = normalization_draft_offset(draft, i)
-    val count = normalization_draft_span(draft, i)
+    val offset = row.offset
+    val count = row.count
+    val () = edges(draft, graph, i, offset, offset + count)
 in
-    if offset < 0 then
-        false
-    else if count < 0 then
-        false
-    else if count > 2147483647 - offset then
-        false
+    if norm_graph_pending(graph, i) > 0 then
+        ()
     else let
-        val () = edges(draft, graph, i, offset, offset + count)
+        val final = normalization_graph_finish(normalization_draft_row(draft, i))
+        val () = normalization_draft_update(draft, i, final)
     in
-        if norm_graph_pending(graph, i) > 0 then
-            true
-        else let
-            val final = normalization_graph_finish(normalization_draft_row(draft, i))
-            val () = normalization_draft_update(draft, i, final)
-            val () = norm_graph_push(graph, i)
-        in
-            true
-        end
+        norm_graph_push(graph, i)
     end
 end
 
@@ -82,13 +72,14 @@ fun build{n,i:nat | i <= n; 36 * n <= SZ_MAX} .<n-i>. (
     draft: !NormalizationDraft,
     graph: !NormalizationGraph,
     i: int(i)
-): bool =
+): void =
     if i >= n then
-        true
-    else if build_row(draft, graph, i) then
+        ()
+    else let
+        val () = build_row(draft, graph, i)
+    in
         build(n, draft, graph, i + 1)
-    else
-        false
+    end
 
 fn propagate_edge{k:int}(
     draft: !NormalizationDraft,
@@ -173,8 +164,8 @@ fun lengths_valid{n,i:nat | i <= n; 36 * n <= SZ_MAX} .<n-i>. (
 implement normalization_draft_graph(draft) = let
     val n = normalization_draft_count(draft)
     val graph = norm_graph_make(n, normalization_draft_mappings(draft))
-    val built = build(n, draft, graph, 0)
-    val queued = built andalso queue(n + 1, draft, graph)
+    val () = build(n, draft, graph, 0)
+    val queued = queue(n + 1, draft, graph)
     val complete =
         queued
             andalso norm_graph_valid(graph)

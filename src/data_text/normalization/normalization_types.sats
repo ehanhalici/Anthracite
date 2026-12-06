@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 #include "foundation/units.hats"
 staload "data_text/utf8/utf8.sats"
+staload "data_text/normalization/normalization_bounds.sats"
 
 datatype NormalizationForm =
       NFC
@@ -42,15 +43,24 @@ typedef NormalizationHeader = @{
     depth = I32
 }
 
+(* A combining class: 0..255. *)
+typedef NormCcc = [c:nat | c <= 255] int(c)
+
+(* One row of the table. Each field carries the range the loader and the draft reader give it:
+   ccc is a class, offset and count are naturals below SZ_MAX (the mapping span; offset + count
+   fits an int), and depth, canonical and compatibility are NormCount (a length or depth up to the
+   expansion cap, or ~1 for a length that overflowed it or a child too deep). cp is a bare
+   indexed int: the row of a scalar the table does not list is a leaf row for that very value,
+   so no range is claimed (normalization_leaf_info_of takes every int). *)
 typedef NormalizationRow = @{
-    cp = int,
-    ccc = int,
+    cp = [v:int] int(v),
+    ccc = NormCcc,
     kind = DecompositionKind,
-    offset = int,
-    count = int,
-    depth = int,
-    canonical = int,
-    compatibility = int,
+    offset = Sz,
+    count = Sz,
+    depth = NormCount,
+    canonical = NormCount,
+    compatibility = NormCount,
     excluded = bool
 }
 
@@ -58,24 +68,30 @@ typedef NormalizationRow = @{
    words, p pairs (3 words each), then the dense row index of every scalar below
    UNICODE_DENSE_SCALARS. The words are copied once at load into a typed array of w words
    (w covers all of it), so every lookup reads at a proven index and the word read carries
-   its 32-bit range in the type. *)
+   its 32-bit range in the type. The rows are also decoded into a typed array of r rows (NormRows),
+   which the row reads use; the words stay for the binary search and the dense index. *)
 stadef norm_body(r:int,m:int,p:int):int = 8 + 9 * r + m + 3 * p
 stadef norm_words(r:int,m:int,p:int):int = norm_body(r, m, p) + UNICODE_DENSE_SCALARS
 
 vtypedef NormWords(l:addr,w:int) = arrayptr(I32, l, w)
 
-(* The last field is the composition guard: the smallest second scalar of any composition pair or
-   Hangul jamo (min with U+1161), found once at load. A pair whose second scalar is below it cannot
-   compose, so the search is skipped (most text: every Latin letter pair). *)
+(* The r rows of the table, decoded once while the structure validator walks them (a row is
+   stored only after every check on it passed), in the order of the table. *)
+vtypedef NormRows(l:addr,r:int) = arrayptr(NormalizationRow, l, r)
+
+(* The int before the rows is the composition guard: the smallest second scalar of any composition
+   pair or Hangul jamo (min with U+1161), found once at load. A pair whose second scalar is below
+   it cannot compose, so the search is skipped (most text: every Latin letter pair). *)
 datavtype NormalizationData =
-    {l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX} NormalizationData of (
+    {l,lr:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX} NormalizationData of (
         NormWords(l, w),
         int(w),
         NormalizationHeader,
         int(r),
         int(m),
         int(p),
-        int
+        int,
+        NormRows(lr, r)
     )
 
 datavtype NormalizationLoad =

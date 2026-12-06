@@ -5,18 +5,15 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_row.sats"
 
-(* The module's one gate for a row or word index handed in as a plain int: lifted once, then the
-   comparisons with 0 and the draft's counts are the whole check (airlock_int states nothing). *)
-fn index_gate(x: int):<> [v:int] int(v) = airlock_int(x)
-
 (* The capacities cover n rows and m mapping words by construction (the draft type),
    so a row or word whose index is below its count is read and written proven; an
-   index outside the counts sets the invalid flag instead of touching memory. *)
+   index outside the counts sets the invalid flag instead of touching memory. A row is read
+   through the row gate (normalization_row_fields): stored words outside the range of a field are
+   no row, which sets the flag the same way (the writes below store only rows of that type). *)
 fn read_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     rows: !BufN(c),
     n: int(n),
@@ -25,7 +22,7 @@ fn read_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     if k < 0 then
         @(false, normalization_default_row(0))
     else if k < n then
-        @(true, normalization_row_read(rows, 9 * k))
+        normalization_row_read(rows, 9 * k)
     else
         @(false, normalization_default_row(0))
 
@@ -43,20 +40,6 @@ fn write_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
         true
     end else
         false
-
-(* Field f of row k as stored (a 32-bit word: its range is in the type); ~1 when k names no row. *)
-fn row_word{c,n:nat | 36 * n <= c; c <= SZ_MAX}{f:nat | f < 9}{k:int}(
-    rows: !BufN(c),
-    n: int(n),
-    k: int(k),
-    f: int(f)
-): [w:int | w >= ~2147483648] int(w) =
-    if k < 0 then
-        ~1
-    else if k < n then
-        bufn_get32(rows, 9 * k + f)
-    else
-        ~1
 
 (* The mapping word at k (a scalar value, never negative in a draft the parser makes); ~1 when k
    names no word or the stored word is negative. *)
@@ -94,23 +77,11 @@ end
 
 implement normalization_draft_row(draft, i) = let
     val @NormalizationDraft(rows, maps, n, m, bad) = draft
-    val row = read_row(rows, n, index_gate(i))
+    val row = read_row(rows, n, i)
     val () = if not(row.0) then bad := true else ()
     prval () = fold@(draft)
 in
     row.1
-end
-
-implement normalization_draft_offset(draft, i) = let
-    val+ NormalizationDraft(rows, maps, n, m, bad) = draft
-in
-    row_word(rows, n, index_gate(i), 3)
-end
-
-implement normalization_draft_span(draft, i) = let
-    val+ NormalizationDraft(rows, maps, n, m, bad) = draft
-in
-    row_word(rows, n, index_gate(i), 4)
 end
 
 implement normalization_draft_find(draft, cp) = let
@@ -121,7 +92,7 @@ end
 
 implement normalization_draft_mapping(draft, i) = let
     val @NormalizationDraft(rows, maps, n, m, bad) = draft
-    val word = read_word(maps, m, index_gate(i))
+    val word = read_word(maps, m, i)
     val () = if word < 0 then bad := true else ()
     prval () = fold@(draft)
 in
@@ -130,7 +101,7 @@ end
 
 implement normalization_draft_update(draft, i, row) = let
     val @NormalizationDraft(rows, maps, n, m, bad) = draft
-    val stored = write_row(rows, n, index_gate(i), row)
+    val stored = write_row(rows, n, i, row)
     val () = if not(stored) then bad := true else ()
     prval () = fold@(draft)
 in

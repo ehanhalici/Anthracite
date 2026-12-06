@@ -11,15 +11,15 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 
 (* Mapping word index holds the scalar expected; false outside the mapping table. *)
-fn mapping_is(data: !NormalizationData, index: int, expected: int): bool = let
+fn mapping_is{k:int}(data: !NormalizationData, index: int(k), expected: int): bool = let
     val word = normalization_mapping_read(data, index)
 in
     word >= 0 andalso ieq(word, expected)
 end
 
-fn pair_valid(data: !NormalizationData, left: int, right: int, cp: int): bool = let
-    val row = normalization_info(data, cp)
-    val first = normalization_info(data, left)
+fn pair_valid(data: !NormalizationData, left: I32, right: I32, cp: I32): bool = let
+    val row = normalization_info_of(data, cp)
+    val first = normalization_info_of(data, left)
 in
     normalization_scalar_valid(left)
         andalso normalization_scalar_valid(right)
@@ -28,7 +28,7 @@ in
         andalso not(row.excluded)
         andalso ieq(row.count, 2)
         andalso mapping_is(data, row.offset, left)
-        andalso mapping_is(data, iadd(row.offset, 1), right)
+        andalso mapping_is(data, row.offset + 1, right)
         andalso ieq(first.ccc, 0)
 end
 

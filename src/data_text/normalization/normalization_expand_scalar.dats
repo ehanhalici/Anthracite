@@ -81,9 +81,7 @@ fn push_span
 ): ExpandStep(sw, t) = let
     val n = entry.count
 in
-    if n < 0 then
-        @(~1, output)
-    else if n > sw - q then
+    if n > sw - q then
         @(~1, output)
     else if normalization_push_mapping(data, stack, sw, q, n, entry.offset) then
         @(q + n, output)

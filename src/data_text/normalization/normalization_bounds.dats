@@ -5,12 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "data_text/normalization/normalization_bounds.sats"
-
-(* The module's one gate for counts handed in plain: lifted once; the comparisons below are the
-   whole check (airlock_int states nothing). *)
-fn count_gate(x: int):<> [v:int] int(v) = airlock_int(x)
 
 implement normalization_count_sum_of(a, b) =
     if a < 0 then
@@ -23,7 +18,5 @@ implement normalization_count_sum_of(a, b) =
         ~1
     else
         a + b
-
-implement normalization_count_sum(a, b) = normalization_count_sum_of(count_gate(a), count_gate(b))
 
 implement normalization_next_index(i, f) = f - ((f - i) - 1)
