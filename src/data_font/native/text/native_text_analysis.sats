@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -13,12 +14,18 @@ fun native_text_analyze(
     length: int,
     direction: ParagraphDirection
 ): NativeAnalysisRead
-fun native_text_analysis_count{n:nat}(a: !NativeTextAnalysisOf(n)): int(n)
+fun native_text_analysis_count{n:nat}(a: !NativeTextAnalysisOf(n)): [4 * n <= SZ_MAX] int(n)
 fun native_text_analysis_level{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i)
 ): [l:nat | l < 256] int(l)
+(* The resolved script of scalar index; 0 outside the stored codes. *)
 fun native_text_analysis_script(a: !NativeTextAnalysis, index: int): ScriptCode
+(* The same for an index proven below the scalar count: no parse of the index. *)
+fun native_text_analysis_script_at{n,i:nat | i < n}(
+    a: !NativeTextAnalysisOf(n),
+    index: int(i)
+): ScriptCode
 (* Boundary flag before scalar i, for 0 <= i <= n (n is the end of the text, always a boundary). *)
 fun native_text_analysis_grapheme_at{n,i:nat | i <= n}(
     a: !NativeTextAnalysisOf(n),

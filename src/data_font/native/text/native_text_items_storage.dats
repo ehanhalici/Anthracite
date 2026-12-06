@@ -1,10 +1,12 @@
 #include "data_font/native/text/native_text_items_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 
 (* The row count is the measured item count (at most the scalar count of the analysis); the
    rows are allocated for exactly that count, so every row index below it is proven. *)
-fun allocated{n:nat}(a: !NativeTextAnalysis, n: int(n)): NativeItemsRead = let
+fun allocated{k,n:nat}(a: !NativeTextAnalysisOf(k), n: int(n)): NativeItemsRead = let
     val empty: NativeTextItem = @{
         start = 0,
         finish = 0,
@@ -26,14 +28,7 @@ in
     end
 end
 
-implement native_text_items_make(a) = let
-    val measured = native_text_items_measure(a)
-in
-    if measured.valid then
-        allocated(a, measured.count)
-    else
-        NativeItemsRejected(ItemsAdvance())
-end
+implement native_text_items_make(a) = allocated(a, native_text_items_measure(a))
 
 implement native_text_items_count(items) = let
     val+ NativeTextItems(rows, n) = items

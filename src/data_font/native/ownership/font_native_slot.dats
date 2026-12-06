@@ -1,4 +1,6 @@
 #include "data_font/native/ownership/font_native_slot_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun owned(result: NativeItemShapeRead, token: FontNativeToken): FontNativeRead =
     case+ result of

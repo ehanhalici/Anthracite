@@ -1,4 +1,6 @@
 #include "data_font/native/shape/native_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_data.sats"
 staload "data_text/arabic/marks/arabic_marks_types.sats"
@@ -6,7 +8,13 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/arabic/marks/arabic_marks_work.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
 
-fun composition(dir: !SfntCharMap, data: !NormalizationData, left: int, right: int): int = let
+(* The composite of the pair when the face maps it, ~1 when the pair does not compose. *)
+fun composition(
+    dir: !SfntCharMap,
+    data: !NormalizationData,
+    left: int,
+    right: int
+): [r:int | r >= ~1] int(r) = let
     val a = normalization_info(data, left)
     and c = normalization_info(data, right)
 in
@@ -27,7 +35,7 @@ fun united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int): ArabicMarkUnit =
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
    previous one (o stays) or it is appended at o <= i (o+1). Every access is proven. *)
-fun emit{n,i,o:nat | i < n; o <= i}(
+fun emit{n,i,o:nat | i < n; o <= i; 4 * n <= SZ_MAX}(
     dir: !SfntCharMap,
     data: !NormalizationData,
     text: !ScalarTextOf(n),
@@ -56,7 +64,7 @@ in
     end
 end
 
-fun walk{n,i,o:nat | i <= n; o <= i} .<n-i>. (
+fun walk{n,i,o:nat | i <= n; o <= i; 4 * n <= SZ_MAX} .<n-i>. (
     dir: !SfntCharMap,
     data: !NormalizationData,
     text: !ScalarTextOf(n),

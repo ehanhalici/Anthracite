@@ -1,4 +1,6 @@
 #include "data_font/private/native_text_analysis_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun analyzed(
     assets: !NativeTextAssets,

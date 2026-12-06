@@ -1,4 +1,6 @@
 #include "data_font/private/native_text_analysis_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 implement native_text_analysis_count(a) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
@@ -16,6 +18,12 @@ implement native_text_analysis_script(a, index) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
 in
     script_items_code(scripts, index)
+end
+
+implement native_text_analysis_script_at(a, index) = let
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+in
+    script_items_code_at(scripts, index)
 end
 
 implement native_text_analysis_grapheme_at(a, index) = let

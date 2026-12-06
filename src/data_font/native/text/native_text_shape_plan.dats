@@ -1,4 +1,6 @@
 #include "data_font/native/text/native_text_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun requested{nb:nat}(
     dir: !SfntCharMap,

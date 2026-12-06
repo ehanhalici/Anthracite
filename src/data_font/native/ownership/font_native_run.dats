@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/text/run/font_run.sats"

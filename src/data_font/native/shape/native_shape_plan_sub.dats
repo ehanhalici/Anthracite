@@ -1,4 +1,6 @@
 #include "data_font/native/shape/native_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 implement native_shape_sub_plan(b, t, info) =
     case+ t of

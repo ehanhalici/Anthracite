@@ -1,4 +1,6 @@
 #include "data_font/native/shape/native_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/opentype/definition/gdef_types.sats"

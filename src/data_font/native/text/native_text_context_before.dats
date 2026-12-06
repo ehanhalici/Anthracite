@@ -1,4 +1,6 @@
 #include "data_font/native/text/native_text_context_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun before{k,i:nat | i <= k}(
     bidi: !BidiDocumentOf(k),
@@ -13,7 +15,7 @@ fun before{k,i:nat | i <= k}(
         current
 
 (* left scalars remain after index, and index + left < n: every slot written is proven below n. *)
-fun walk{k,m,n,i:nat | i + m < n; i + m <= k} .<m>. (
+fun walk{k,m,n,i:nat | i + m < n; i + m <= k; n <= SZ_MAX} .<m>. (
     left: int(m),
     map: !PropertyMap(3),
     text: !ScalarTextOf(k),
@@ -34,15 +36,9 @@ in
     end
 end
 
-(* The scalar count is parsed once against the slot count (count + 1 slots). *)
+(* The slot count is the scalar count + 1 (k < n), so every slot written is below n. *)
 implement native_context_before(map, text, bidi, contexts) = let
     val+ NativeTextContexts(before, after, n) = contexts
-    val count = scalar_count(text)
 in
-    if count < n then let
-        val () = walk(count, map, text, bidi, contexts, 0, BoundaryNone())
-    in
-        true
-    end else
-        false
+    walk(scalar_count(text), map, text, bidi, contexts, 0, BoundaryNone())
 end

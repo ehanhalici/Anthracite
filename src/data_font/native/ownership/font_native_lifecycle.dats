@@ -1,4 +1,6 @@
 #include "data_font/native/ownership/font_native_slot_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* The generation is an epoch counter compared only for equality with the token a run was shaped under; it
    advances modulo 2^31. A token aliases a current generation only after 2^31 font replacements while that

@@ -1,4 +1,6 @@
 #include "data_font/native/shape/native_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(2, 0), font: int, glyphs: int): NativePosRead =
     case+ ot_position_graph_parse(b, t, font, glyphs) of

@@ -22,8 +22,7 @@
 "src/data_font/glyph/position" = 73
 "src/data_font/glyph/run" = 4
 "src/data_font/glyph/substitution" = 21
-"src/data_font/native/shape" = 10
-"src/data_font/native/text" = 61
+"src/data_font/native/text" = 22
 "src/data_font/opentype/layout" = 1
 "src/data_font/opentype/position" = 10
 "src/data_font/opentype/position_lookup" = 16

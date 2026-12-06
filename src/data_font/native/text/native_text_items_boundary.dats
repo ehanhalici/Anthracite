@@ -1,4 +1,6 @@
 #include "data_font/native/text/native_text_items_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun changed{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
@@ -6,7 +8,7 @@ fun changed{n,i:nat | i < n}(
     level: int,
     script: ScriptCode
 ): bool = let
-    val next = native_text_analysis_script(a, index)
+    val next = native_text_analysis_script_at(a, index)
 in
     ine(native_text_analysis_level(a, index), level) orelse ine(next.code, script.code)
 end
@@ -27,23 +29,38 @@ fun boundary_at{n,i:nat | i < n}(
     ) else
         false
 
-fun finish{n,k,i:nat | i + k <= n} .<k>. (
+(* left scalars remain, so the scalar tested is n - left: the first boundary at or past it, or the end. *)
+fun finish{n,k:nat | k <= n} .<k>. (
     left: int(k),
     a: !NativeTextAnalysisOf(n),
-    index: int(i),
     limit: int(n),
     paragraph: int,
     level: int,
     script: ScriptCode
-): [r:int | i <= r; r <= n] int(r) =
+): [r:int | n - k <= r; r <= n] int(r) =
     if left = 0 then
         limit
-    else if boundary_at(a, index, paragraph, level, script) then
-        index
-    else
-        finish(left - 1, a, index + 1, limit, paragraph, level, script)
+    else let
+        val index = limit - left
+    in
+        if boundary_at(a, index, paragraph, level, script) then
+            index
+        else
+            finish(left - 1, a, limit, paragraph, level, script)
+    end
 
-(* A start below 0 does not advance (the caller reports it); at or past the end the finish is the end. *)
+implement native_text_item_finish_at(a, start) = let
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+    val limit = scalar_count(text)
+    val paragraph = bidi_document_paragraph_end_at(bidi, start)
+    val level = native_text_analysis_level(a, start)
+    val script = native_text_analysis_script_at(a, start)
+in
+    finish(limit - (start + 1), a, limit, paragraph, level, script)
+end
+
+(* The gate of the plain start: a start below 0 does not advance (the caller reports it); at or past the end the
+   finish is the end. *)
 implement native_text_item_finish(a, start) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val limit = scalar_count(text)
@@ -55,11 +72,6 @@ in
         ~1
     end else if s >= limit then
         limit
-    else let
-        val paragraph = bidi_document_paragraph_end_at(bidi, s)
-        val level = native_text_analysis_level(a, s)
-        val script = native_text_analysis_script(a, s)
-    in
-        finish(limit - (s + 1), a, s + 1, limit, paragraph, level, script)
-    end
+    else
+        native_text_item_finish_at(a, s)
 end

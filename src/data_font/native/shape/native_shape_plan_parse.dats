@@ -1,4 +1,6 @@
 #include "data_font/native/shape/native_shape_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun positions{nb:nat}(
     b: !BufN(nb),
@@ -42,8 +44,6 @@ implement native_shape_plan_dispose(plan) = let
 in
     native_shape_pos_plan_dispose(pos)
 end
-
-macdef NATIVE_PLAN_CACHE_ENTRIES = 64
 
 fun profile_eq(a: OtShapeProfile, b: OtShapeProfile): bool =
     case+ a of
@@ -100,7 +100,7 @@ end
 
 (* Removes and returns the first matching plan; the rest keep their order. *)
 fun extract{n:nat} .<n>. (
-    plans: &NativePlans(n) >> [m:nat] NativePlans(m),
+    plans: &NativePlans(n) >> [m:nat | m <= n] NativePlans(m),
     request: OtShapeRequest,
     masks: OtShapeMasks
 ): Option_vt(NativeShapePlan) =
@@ -142,12 +142,18 @@ fun plans_dispose{n:nat} .<n>. (plans: NativePlans(n)): void =
 
 implement native_shape_plans_dispose(plans) = plans_dispose(plans)
 
-fun plans_length{n,a:nat} .<n>. (plans: !NativePlans(n), acc: int(a)): int(a + n) =
+fun plans_length{n,a:nat | a + n <= NATIVE_PLAN_CACHE_ENTRIES} .<n>. (
+    plans: !NativePlans(n),
+    acc: int(a)
+): int(a + n) =
     case+ plans of
     | NativePlansEmpty() => acc
     | NativePlansCons(plan, rest) => plans_length(rest, acc + 1)
 
-fun truncate{n,k:nat} .<n>. (left: int(k), plans: &NativePlans(n) >> [m:nat] NativePlans(m)): void =
+fun truncate{n,k:nat} .<n>. (
+    left: int(k),
+    plans: &NativePlans(n) >> [m:nat | m <= k] NativePlans(m)
+): void =
     case+ plans of
     | NativePlansEmpty() => ()
     | @NativePlansCons(plan, rest) =>

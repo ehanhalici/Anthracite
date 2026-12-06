@@ -1,4 +1,6 @@
 #include "data_font/private/native_text_assets_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 fun load(files: &AssetFiles >> _): NativeTextAssetsRead =
     case+ native_text_shape_assets(files) of
@@ -69,11 +71,16 @@ fun text_result(r: FileRead): TextFileResult =
             | IngressMalformed() => 0
         )
 
-fun files_from{n,a:nat} .<n>. (xs: Answers(nk_file, n), i: int, acc: AssetFilesOf(a)): AssetFiles =
+(* i answers are taken and n remain, i + n = NATIVE_ASSET_FILES: the answer in hand belongs to the kind at position i. *)
+fun files_from{n,a,i:nat | i + n == NATIVE_ASSET_FILES} .<n>. (
+    xs: Answers(nk_file, n),
+    i: int(i),
+    acc: AssetFilesOf(a)
+): AssetFiles =
     case+ xs of
     | ~AnswersNil() => acc
     | ~AnswersCons(a, rest) =>
-        files_from(rest, iadd(i, 1), AssetFilesCons(kind_at(i), text_result(answer_file(a)), acc))
+        files_from(rest, i + 1, AssetFilesCons(kind_at(i), text_result(answer_file(a)), acc))
 
 fun files_free{n:nat} .<n>. (xs: AssetFilesOf(n)): void =
     case+ xs of

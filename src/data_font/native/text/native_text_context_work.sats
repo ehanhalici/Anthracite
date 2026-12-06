@@ -4,19 +4,19 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/bidi/bidi_document.sats"
 staload "data_text/unicode/unicode_property.sats"
 
-(* The two passes fill the slots 0 .. scalar count; false when the slot count is not the scalar count + 1. *)
-fun native_context_before{k:nat}{n:pos}(
+(* The two passes fill the slots 0 .. scalar count: the slot count is the scalar count + 1 (k < n). *)
+fun native_context_before{k:nat}{n:pos | k < n}(
     map: !PropertyMap(3),
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): bool
-fun native_context_after{k:nat}{n:pos}(
+): void
+fun native_context_after{k:nat}{n:pos | k < n}(
     map: !PropertyMap(3),
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): bool
+): void
 fun native_context_set_before{n,i:nat | i < n}(
     contexts: !NativeTextContextsOf(n),
     index: int(i),

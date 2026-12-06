@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
@@ -9,53 +11,54 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_font/native/text/native_text_coverage.sats"
 
-fun covered{nb:nat}{im:nat | im <= nb}{k,n,i:nat | i + n <= k} .<n>. (
+(* The scalars [last - left, last) are covered: left counts down, so the scalar read is last - left. *)
+fun covered{nb:nat}{im:nat | im <= nb}{k,n,f:nat | n <= f; f <= k} .<n>. (
     left: int(n),
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfoOf(im),
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
-    index: int(i)
+    last: int(f)
 ): bool =
     if left = 0 then
         true
     else let
-        val cp = scalar_value_at(source, index)
+        val cp = scalar_value_at(source, last - left)
         val supported =
             ine(property_value(ignorable, cp), 0) orelse igt(sfnt_map_direct(dir, cp), 0)
     in
-        supported andalso covered(left - 1, dir, b, info, ignorable, source, index + 1)
+        supported andalso covered(left - 1, dir, b, info, ignorable, source, last)
     end
 
 (* The cmap of a face is read over an image indexed by the caller, the face bound to it by one comparison. *)
-fun covered_bound{nb:nat}{k,n,i:nat | i + n <= k}(
+fun covered_bound{nb:nat}{k,n,f:nat | n <= f; f <= k}(
     left: int(n),
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
-    index: int(i)
+    last: int(f)
 ): bool = let
     val bound = sfnt_info_bind(info, bufn_len(b))
 in
-    covered(left, dir, b, bound, ignorable, source, index)
+    covered(left, dir, b, bound, ignorable, source, last)
 end
 
 (* The same for a caller that holds two unindexed faces (the candidate selection): one borrow per face. *)
-fun covered_in{k,n,i:nat | i + n <= k}(
+fun covered_in{k,n,f:nat | n <= f; f <= k}(
     left: int(n),
     b: !Buf,
     info: SfntInfo,
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
-    index: int(i)
+    last: int(f)
 ): bool = let
     val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)
-    val r = covered_bound(left, dir, b, info, ignorable, source, index)
+    val r = covered_bound(left, dir, b, info, ignorable, source, last)
     val () = buf_unindex_borrow(b)
     val () = sfnt_charmap_free(dir)
 in
@@ -75,7 +78,7 @@ in
     else if f > scalar_count(source) then
         false
     else
-        covered_bound(f - s, dir, b, info, ignorable, source, s)
+        covered_bound(f - s, dir, b, info, ignorable, source, f)
 end
 
 implement native_text_cluster_face(
@@ -97,9 +100,9 @@ in
         ClusterMissing()
     else if f > scalar_count(source) then
         ClusterMissing()
-    else if covered_in(f - s, preferred, pinfo, ignorable, source, s) then
+    else if covered_in(f - s, preferred, pinfo, ignorable, source, f) then
         ClusterPreferred()
-    else if covered_in(f - s, alternative, ainfo, ignorable, source, s) then
+    else if covered_in(f - s, alternative, ainfo, ignorable, source, f) then
         ClusterAlternative()
     else
         ClusterMissing()

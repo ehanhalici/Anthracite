@@ -4,9 +4,10 @@ datatype AssetRoot =
       GeneratedAssetRoot
     | SourceAssetRoot
 
-typedef AssetPath = @{
+(* The file names are literals of at most 64 bytes: the length is read from the name's type. *)
+typedef AssetPath = [n:nat | n <= 64] @{
     root = AssetRoot,
-    name = string
+    name = string(n)
 }
 
 fun file(kind: NativeAssetKind): AssetPath =
@@ -59,7 +60,8 @@ fun joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s))
         buf_index_close(b)
     end
 
-(* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects. *)
+(* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects.
+   The file names are literals, so only the root's length is read from outside. *)
 fun rejected(): Buf = let
     val () = println!("event=native_asset_path status=rejected reason=negative_length")
     val b = bufn_make(1)
@@ -75,14 +77,11 @@ implement native_asset_path(location, kind) = let
         | GeneratedAssetRoot() => location.generated
         | SourceAssetRoot() => location.source
     val root_size = airlock_int(c_strlen(root))
-    and size = airlock_int(c_strlen(path.name))
+    val size = sz2i(string1_length(path.name))
 in
-    if root_size >= 0 then (
-        if size >= 0 then
-            joined(root, path.name, root_size, size)
-        else
-            rejected()
-    ) else
+    if root_size >= 0 then
+        joined(root, path.name, root_size, size)
+    else
         rejected()
 end
 

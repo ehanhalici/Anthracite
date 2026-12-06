@@ -1,48 +1,48 @@
 #include "data_font/native/text/native_text_context_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 
-(* One boundary slot per scalar plus the end of text: the slot count is the scalar count + 1. *)
-fun filled{n:pos}(
+(* One boundary slot per scalar plus the end of text: the slot count is the scalar count + 1, so
+   both passes fill only slots below it. *)
+fun filled{k:nat}{n:pos | k < n}(
     assets: !NativeTextAssets,
-    a: !NativeTextAnalysis,
+    text: !ScalarTextOf(k),
+    bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): bool = let
+): void = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, br, mirrors) = aux
     val+ NativeTextBase(shape, norm, mcm) = base
     val+ NativeShapeData(db, c, i, j) = shape
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val first = native_context_before(j, text, bidi, contexts)
+    val () = native_context_before(j, text, bidi, contexts)
 in
-    if first then
-        native_context_after(j, text, bidi, contexts)
-    else
-        false
+    native_context_after(j, text, bidi, contexts)
 end
 
-fun allocated(
+fun allocated{k:nat | 4 * k <= SZ_MAX}(
     assets: !NativeTextAssets,
-    a: !NativeTextAnalysis,
-    count: int
+    text: !ScalarTextOf(k),
+    bidi: !BidiDocumentOf(k),
+    count: int(k)
 ): NativeContextRead = let
-    val n = airlock_pos(iadd(count, 1))
+    val n = count + 1
     val contexts = NativeTextContexts(
         mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
         mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
         n
     )
+    val () = filled(assets, text, bidi, contexts)
 in
-    if filled(assets, a, contexts) then
-        NativeContextAccepted(contexts)
-    else let
-        val () = native_text_context_dispose(contexts)
-    in
-        NativeContextRejected(ContextCapacity())
-    end
+    NativeContextAccepted(contexts)
 end
 
-implement native_text_context_make(assets, a) = allocated(assets, a, native_text_analysis_count(a))
+implement native_text_context_make(assets, a) = let
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+in
+    allocated(assets, text, bidi, scalar_count(text))
+end
 
 implement native_context_set_before(contexts, index, value) = let
     val+ NativeTextContexts(before, after, n) = contexts

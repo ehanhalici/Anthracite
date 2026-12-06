@@ -1,30 +1,34 @@
 #include "data_font/native/text/native_text_items_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 typedef SourceEnvelope = @{
     start = int,
     finish = int
 }
 
-fun envelope{c,k,i:nat | i + k <= c} .<k>. (
+(* left scalars remain below last: the scalar folded in is last - left, so the walk covers [last - left, last). *)
+fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
     left: int(k),
     text: !ScalarTextOf(c),
-    index: int(i),
+    last: int(f),
     span: SourceEnvelope
 ): SourceEnvelope =
     if left = 0 then
         span
     else let
+        val index = last - left
         val first = scalar_start_at(text, index)
-        and last = scalar_end_at(text, index)
+        and stop = scalar_end_at(text, index)
         val next: SourceEnvelope = @{
             start = imin(span.start, first),
-            finish = imax(span.finish, last)
+            finish = imax(span.finish, stop)
         }
     in
-        envelope(left - 1, text, index + 1, next)
+        envelope(left - 1, text, last, next)
     end
 
-(* The range must start at a scalar and end inside the text; @(false, _) otherwise (the item is not read). *)
+(* The range starts at a scalar and ends inside the text. *)
 fun item_of{c,s,f:nat | s < c; s <= f; f <= c}(
     a: !NativeTextAnalysisOf(c),
     text: !ScalarTextOf(c),
@@ -34,7 +38,7 @@ fun item_of{c,s,f:nat | s < c; s <= f; f <= c}(
     val span = envelope(
         finish - start,
         text,
-        start,
+        finish,
         @{start = scalar_start_at(text, start), finish = scalar_end_at(text, start)}
     )
 in
@@ -44,10 +48,18 @@ in
         sourceStart = span.start,
         sourceEnd = span.finish,
         level = native_text_analysis_level(a, start),
-        script = native_text_analysis_script(a, start)
+        script = native_text_analysis_script_at(a, start)
     }
 end
 
+implement native_text_item_read_at(a, start, finish) = let
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+in
+    item_of(a, text, start, finish)
+end
+
+(* The gate of the plain range: it must start at a scalar and end inside the text; @(false, _) otherwise (the item
+   is not read). *)
 implement native_text_item_read(a, start, finish) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val s = airlock_int(start)
@@ -71,11 +83,13 @@ in
     else if f > count then
         @(false, none)
     else
-        @(true, item_of(a, text, s, f))
+        @(true, native_text_item_read_at(a, s, f))
 end
 
+(* The item level is a plain int field: an even level reads left to right, and the low bit is the parity of every
+   int (the same answer as the remainder by 2, which is 0 exactly for even levels). *)
 implement native_text_item_direction(item) =
-    if ieq(imod(item.level, 2), 0) then
+    if ieq(anth_iand(item.level, 1), 0) then
         ShapeLTR()
     else
         ShapeRTL()

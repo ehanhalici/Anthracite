@@ -46,12 +46,15 @@ typedef NativePlanInfo = @{
 datavtype NativeShapePlan =
     NativeShapePlan of (NativeSubPlan, NativePosPlan, NativePlanInfo)
 
-(* Most recently used plans of one face; a plan's own info is its key. *)
+(* Most recently used plans of one face; a plan's own info is its key. A cache keeps at most
+   NATIVE_PLAN_CACHE_ENTRIES plans: native_shape_plan_keep drops the oldest past that. *)
+#define NATIVE_PLAN_CACHE_ENTRIES 64
+
 datavtype NativePlans(n:int) =
       NativePlansEmpty(0)
     | {n:nat} NativePlansCons(n + 1) of (NativeShapePlan, NativePlans(n))
 
-vtypedef NativePlanCache = [n:nat] NativePlans(n)
+vtypedef NativePlanCache = [n:nat | n <= NATIVE_PLAN_CACHE_ENTRIES] NativePlans(n)
 
 datavtype NativeShapeCache =
     NativeShapeCache of (
