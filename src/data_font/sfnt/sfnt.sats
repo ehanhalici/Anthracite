@@ -197,6 +197,45 @@ datavtype SfntLoca =
 
 fun sfnt_loca_free(loca: SfntLoca): void
 
+(* The character map of a face decoded into typed rows (once, when its direct map is filled), so a
+   lookup is a search over rows with no byte read and no check. A format-4 segment maps start .. finish
+   by delta, or (base >= 0) through the glyph words base .. base + (finish - start) of the word row,
+   which holds t words; a format-12 group maps start .. finish to first .. first + (finish - start),
+   every one a glyph id below 65536. *)
+typedef SfntCmapSeg(t:int) = [e,st,d:nat | st <= e; e <= 65535; d <= 65535][bs:int |
+    bs == ~1 || (bs >= 0 && bs + (e - st) < t)
+] @{
+    finish = int(e),
+    start = int(st),
+    delta = int(d),
+    base = int(bs)
+}
+
+typedef SfntCmapGroup = [st,e,f:nat | st <= e; e <= 1114111; f + (e - st) <= 65535] @{
+    start = int(st),
+    finish = int(e),
+    first = int(f)
+}
+
+datavtype SfntCmapRows =
+      SfntNoCmap
+    | {s:pos | s <= SZ_MAX}{t:nat | t <= 65536}{ls,lw:addr} SfntCmap4 of (
+          arrayptr(SfntCmapSeg(t), ls, s),
+          int(s),
+          arrayptr(natLte(65535), lw, t),
+          int(t)
+      )
+    | {g:pos | g <= SZ_MAX}{lg:addr} SfntCmap12 of (arrayptr(SfntCmapGroup, lg, g), int(g))
+
+(* The character map of a face as its lookups use it: the glyphs of U+0000..U+024F then U+0600..U+06FF
+   (848 entries of 4 bytes, filled from the rows) and the rows for every other scalar. A new one maps
+   nothing (every glyph 0) until it is filled. *)
+datavtype SfntCharMap =
+    SfntCharMap of (BufN(3392), SfntCmapRows)
+
+fun sfnt_charmap_make(): SfntCharMap
+fun sfnt_charmap_free(map: SfntCharMap): void
+
 datavtype SfntParsed =
       ValidSfnt of (SfntInfo, SfntLoca)
     | InvalidSfnt of SfntError
@@ -275,23 +314,18 @@ fun sfnt_info(face: !SfntFace): SfntInfo
    no tables), so lookups find nothing, never a stray byte. Nothing is printed. *)
 fun sfnt_info_bind{m:nat | m <= SZ_MAX}(info: SfntInfo, m: int(m)): SfntInfoOf(m)
 fun sfnt_info_empty{m:nat | m <= SZ_MAX}(m: int(m)): SfntInfoOf(m)
-(* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar.
-   The face is one of the first m bytes (its length) of an owner of capacity n. A glyph word the
-   bytes place outside the subtable (bytes other than the parsed ones) is glyph 0, as data. *)
-fun sfnt_map_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), cp: int): [g:nat] int(g)
-(* The direct map of a face: the glyph of each scalar of U+0000..U+024F then U+0600..U+06FF (848 entries of 4 bytes),
-   filled once from the face's cmap when it is installed. sfnt_map_direct answers exactly sfnt_map_n: the entry for a
-   scalar of those ranges, sfnt_map_n for every other. *)
-fun sfnt_direct_fill_buf(d: !BufN(3392), b: !Buf, info: SfntInfo): void
+(* The character map of a face filled from its cmap: the subtable is decoded into rows once (the one
+   gate of its bytes; a subtable those bytes do not hold maps nothing), then the direct entries from
+   the rows. *)
+fun sfnt_direct_fill_buf(d: !SfntCharMap, b: !Buf, info: SfntInfo): void
 (* The same, and how the face was bound to its bytes (an installed face's pair is formed here: every
-   later lookup of it binds the same two lengths). A mismatched face fills the map of the empty face. *)
-fun sfnt_direct_fill_bound(d: !BufN(3392), b: !Buf, info: SfntInfo): SfntBind
-fun sfnt_map_direct{n,m,c:nat | m <= n}(
-    d: !BufN(3392),
-    b: !BufN(n),
-    info: SfntInfoOf(m),
-    cp: int(c)
-): [g:nat] int(g)
+   later lookup of it reads the map so filled). A mismatched face fills the map of the empty face. *)
+fun sfnt_direct_fill_bound(d: !SfntCharMap, b: !Buf, info: SfntInfo): SfntBind
+(* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar: the
+   direct entry for a scalar of its ranges, a search over the rows for every other. *)
+fun sfnt_map_direct{c:nat}(d: !SfntCharMap, cp: int(c)): [g:nat] int(g)
+(* The same for a code point that is still a plain int: its one index lift. *)
+fun sfnt_map_n(d: !SfntCharMap, cp: int): [g:nat] int(g)
 fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
 
 (* A span with the length of the image it was proven in: a reader of the glyph bytes proves
@@ -304,7 +338,6 @@ typedef SfntWindow = [n,o,l:nat | o + l <= n] @{
 
 (* The lookups of a face over the image variable that holds it: the image is indexed for
    the lookup and the face bound to it by one comparison (sfnt_info_bind). *)
-fun sfnt_map_in(b: &Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): GlyphMetrics
 (* The glyf bytes of glyph gid of a TrueType face, read from its decoded locations: the span is
    proven inside the image, so every read of the glyph is a proven index. An id outside the face
@@ -313,8 +346,10 @@ fun sfnt_metrics_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)): GlyphMetrics
 fun sfnt_glyph_window_in{g:nat}(b: !Buf, loca: !SfntLoca, gid: int(g)): SfntWindow
 (* The same lookups over a borrowed image: indexed for the lookup, the face bound to it by one
    comparison (a face of other bytes finds nothing), then the proven readers. *)
-fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int): GlyphMetrics
+(* One lookup of a face that keeps no character map (tests, one-off queries): the map is decoded for
+   the lookup and released (sfnt_map_n over an SfntCharMap is the lookup of a kept one). *)
+fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
 fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)
 fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 

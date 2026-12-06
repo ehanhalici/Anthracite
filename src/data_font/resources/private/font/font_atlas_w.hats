@@ -373,14 +373,15 @@ implement drop_tex(f) =
             rend_tex_free(t)
         end
 
-(* The lookups read the installed face's bytes under its proven info: one comparison binds
-   the face to the bytes, the reads themselves carry no check. *)
+(* The glyph of a scalar is read from the installed face's character map, filled from its cmap
+   when the face was installed (sfnt_direct_fill_bound); the other lookups read the installed face's
+   bytes under its proven info. *)
 implement cmap_gid(f, cp) =
     case+ f of
     | @FONT(s) => let
             val gid =
                 if s.info.present then
-                    sfnt_map_in(s.file, s.info.info, cp)
+                    sfnt_map_n(s.dir, cp)
                 else
                     0
         in

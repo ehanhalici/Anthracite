@@ -13,7 +13,7 @@ fun native_text_item_shape_t(
     masks: OtShapeMasks,
     scale: NativeShapeScale
 ): NativeItemShapeRead = let
-    val dir = bufn_make(3392)
+    val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)
     val r = native_text_item_shape(
@@ -30,7 +30,7 @@ fun native_text_item_shape_t(
         scale
     )
     val () = buf_unindex_borrow(b)
-    val () = bufn_free(dir)
+    val () = sfnt_charmap_free(dir)
 in
     r
 end

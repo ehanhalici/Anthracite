@@ -5,7 +5,7 @@ staload "data_font/native/text/native_text_items_types.sats"
 
 (* Ownership-only adapter; Unicode/cmap traversal belongs to coverage.dats. *)
 fun covered_file{n:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !Buf,
     info: SfntMetadata,
     assets: !NativeTextAssets,
@@ -36,7 +36,7 @@ fun covered_file{n:nat}(
     end
 
 fun covered_fallback{n:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: &Option_vt(Buf) >> _,
     info: SfntMetadata,
     assets: !NativeTextAssets,

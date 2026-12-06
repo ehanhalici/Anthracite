@@ -53,10 +53,10 @@ staload "data_font/resources/font_registry.sats"
 datavtype Font_ =
     FONT of @{
         file = Buf,
-        dir = BufN(3392),
-        fb_dir = BufN(3392),
-        sy_dir = BufN(3392),
-        em_dir = BufN(3392),
+        dir = SfntCharMap,
+        fb_dir = SfntCharMap,
+        sy_dir = SfntCharMap,
+        em_dir = SfntCharMap,
         fb_file = Option_vt(Buf),
         sy_file = Option_vt(Buf),
         em_file = Option_vt(Buf),

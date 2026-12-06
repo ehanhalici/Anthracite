@@ -1,7 +1,7 @@
 #include "data_font/native/text/native_text_shape_internal.hats"
 
 fun requested{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,

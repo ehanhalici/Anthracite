@@ -9,7 +9,7 @@ datatype NativeClusterFace =
     | ClusterMissing
 
 fun native_text_range_covered_in{nb,k:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     ignorable: !PropertyMap(8),

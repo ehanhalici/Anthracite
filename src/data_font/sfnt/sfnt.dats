@@ -1397,123 +1397,326 @@ fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
     else
         a + b
 
-(* The glyph of code c in segment i; the glyph word of a range segment is read after one
-   check against the subtable (the parse proved every such word inside it; the per-segment fact
-   is about the bytes, not a fact of the type, so the check stays and a miss maps to no glyph). *)
-fun cmap4_gid_n
-    {n,o,l,s,i,c,st:nat | o + l <= n; 16 + 8 * s <= l; i < s; st <= c; c <= 65535; o + l <= SZ_MAX}
+(* ---- the character map rows: the subtable decoded once per fill, then searched ---- *)
+
+fun cmap_rows_free(rows: SfntCmapRows): void =
+    case+ rows of
+    | ~SfntNoCmap() => ()
+    | ~SfntCmap4{s}{t}{ls,lw}(segs, s, words, t) => let
+            val () = mem_array_free<SfntCmapSeg(t)>(segs, i2sz(s))
+        in
+            mem_array_free<natLte(65535)>(words, i2sz(t))
+        end
+    | ~SfntCmap12{g}{lg}(groups, g) => mem_array_free<SfntCmapGroup>(groups, i2sz(g))
+
+implement sfnt_charmap_make() = SfntCharMap(bufn_make(3392), SfntNoCmap())
+
+implement sfnt_charmap_free(map) = let
+    val+ ~SfntCharMap(entries, rows) = map
+    val () = bufn_free(entries)
+in
+    cmap_rows_free(rows)
+end
+
+(* The words of segments i .. s - 1 of a format-4 subtable counted (the glyph words of its range
+   segments): segments strictly after the previous one and inside 0 .. 65535, range words inside the
+   subtable. The count is at most previous + 1, the codes the segments before cover; ~1: the bytes are
+   no format-4 subtable. *)
+fun cmap4_count
+    {n,o,l,s,i,r:nat | o + l <= n; o + l <= SZ_MAX; 16 + 8 * s <= l; i + r == s}
+    {p,t:int | p >= ~1; p <= 65535; 0 <= t; t <= p + 1}
+    .<r>.
 (
+    r: int(r),
     b: !BufN(n),
     o: int(o),
     l: int(l),
     s: int(s),
     i: int(i),
-    c: int(c),
-    start: int(st)
-): [g:nat] int(g) = let
-    val delta = sfnt_u16_at(b, o + 16 + 2 * (2 * s + i))
-    val at = 16 + 2 * (3 * s + i)
-    val range = sfnt_u16_at(b, o + at)
-in
-    if range = 0 then (
-        if c <= WORD16_MAX_VALUE then
-            word16_sum(c, delta)
-        else
-            0
-    ) else let
-        val rel = at + range + 2 * (c - start)
+    previous: int(p),
+    total: int(t)
+): [w:int | w >= ~1; w <= 65536] int(w) =
+    if r = 0 then
+        total
+    else let
+        val finish = sfnt_u16_at(b, o + 14 + 2 * i)
+        val start = sfnt_u16_at(b, o + 16 + 2 * (s + i))
+        val at = 16 + 2 * (3 * s + i)
+        val range = sfnt_u16_at(b, o + at)
     in
-        if rel + 2 > l then
-            NOTDEF_GLYPH (* a word outside the subtable is no glyph *)
-        else let
-            val word = sfnt_u16_at(b, o + rel)
-        in
-            if word = 0 then 0 else word16_sum(word, delta)
-        end
+        if start <= previous then
+            ~1
+        else if finish < start then
+            ~1
+        else if range = 0 then
+            cmap4_count(r - 1, b, o, l, s, i + 1, finish, total)
+        else if at + range + 2 * (finish - start + 1) > l then
+            ~1
+        else
+            cmap4_count(r - 1, b, o, l, s, i + 1, finish, total + (finish - start + 1))
     end
-end
 
-fun cmap4_search_n
-    {n,o,l,s,lo,hi,k,c:nat |
-        o + l <= n;
-        16 + 8 * s <= l;
-        lo <= hi;
-        hi <= s;
-        c <= 65535;
-        o + l <= SZ_MAX
+(* Glyph words k .. k + r - 1 of a range segment, read from q + 2k of the subtable, into the word
+   row from w + k. *)
+fun cmap4_words
+    {n,o,q,k,r,w,t:nat |
+        o + q + 2 * (k + r) <= n;
+        o + q + 2 * (k + r) <= SZ_MAX;
+        w + k + r <= t;
+        t <= 65536
     }
-    .<k>.
+    {lw:addr}
+    .<r>.
 (
+    r: int(r),
+    b: !BufN(n),
+    o: int(o),
+    q: int(q),
     k: int(k),
+    w: int(w),
+    words: !arrayptr(natLte(65535), lw, t)
+): void =
+    if r = 0 then
+        ()
+    else let
+        val () = arrayptr_set_at<natLte(65535)>(words, i2sz(w + k), sfnt_u16_at(b, o + q + 2 * k))
+    in
+        cmap4_words(r - 1, b, o, q, k + 1, w, words)
+    end
+
+(* Segments i .. s - 1 into their rows, the glyph words of a range segment from w on in the word row
+   of t words, which cmap4_count counted over the same bytes. The words of a range segment are compared
+   once with the room the count left: the two passes read the same bytes, so the comparison only
+   rejects bytes changed between them. false: the bytes are no format-4 subtable. *)
+fun cmap4_fill
+    {n,o,l,s,i,r,w,t:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        16 + 8 * s <= l;
+        i + r == s;
+        w <= t;
+        t <= 65536
+    }
+    {ls,lw:addr}
+    .<r>.
+(
+    r: int(r),
     b: !BufN(n),
     o: int(o),
     l: int(l),
     s: int(s),
-    c: int(c),
-    lo: int(lo),
-    hi: int(hi)
-): [g:nat] int(g) =
-    if lo >= hi then
-        0
-    else if k = 0 then
-        0
+    i: int(i),
+    w: int(w),
+    t: int(t),
+    segs: !arrayptr(SfntCmapSeg(t), ls, s),
+    words: !arrayptr(natLte(65535), lw, t)
+): bool =
+    if r = 0 then
+        true
     else let
-        val mid = midpoint(lo, hi)
-        val endcp = sfnt_u16_at(b, o + 14 + 2 * mid)
-        val startcp = sfnt_u16_at(b, o + 16 + 2 * (s + mid))
+        val finish = sfnt_u16_at(b, o + 14 + 2 * i)
+        val start = sfnt_u16_at(b, o + 16 + 2 * (s + i))
+        val delta = sfnt_u16_at(b, o + 16 + 2 * (2 * s + i))
+        val at = 16 + 2 * (3 * s + i)
+        val range = sfnt_u16_at(b, o + at)
     in
-        if c > endcp then
-            cmap4_search_n(k - 1, b, o, l, s, c, mid + 1, hi)
-        else if c < startcp then
-            cmap4_search_n(k - 1, b, o, l, s, c, lo, mid)
-        else
-            cmap4_gid_n(b, o, l, s, mid, c, startcp)
+        if finish < start then
+            false
+        else if range = 0 then let
+            val row: SfntCmapSeg(t) = @{finish = finish, start = start, delta = delta, base = ~1}
+            val () = arrayptr_set_at<SfntCmapSeg(t)>(segs, i2sz(i), row)
+        in
+            cmap4_fill(r - 1, b, o, l, s, i + 1, w, t, segs, words)
+        end else if at + range + 2 * (finish - start + 1) > l then
+            false
+        else if finish - start + 1 > t - w then
+            false
+        else let
+            val () = cmap4_words(finish - start + 1, b, o, at + range, 0, w, words)
+            val row: SfntCmapSeg(t) = @{finish = finish, start = start, delta = delta, base = w}
+            val () = arrayptr_set_at<SfntCmapSeg(t)>(segs, i2sz(i), row)
+        in
+            cmap4_fill(r - 1, b, o, l, s, i + 1, w + (finish - start + 1), t, segs, words)
+        end
     end
 
-fun cmap12_search_n
-    {n,o,l,g,lo,hi,k,c:nat |
-        o + l <= n;
-        16 + 12 * g <= l;
-        lo <= hi;
-        hi <= g;
-        c <= UNICODE_MAX_SCALAR;
-        o + l <= SZ_MAX
-    }
-    .<k>.
-(
-    k: int(k),
+(* The rows of the s segments with the t glyph words counted for them. *)
+fun cmap4_rows_of{n,o,l,s,t:nat | o + l <= n; o + l <= SZ_MAX; 16 + 8 * s <= l; s >= 1; t <= 65536}(
     b: !BufN(n),
     o: int(o),
     l: int(l),
-    g: int(g),
+    s: int(s),
+    t: int(t)
+): SfntCmapRows = let
+    val empty: SfntCmapSeg(t) = @{finish = 0, start = 0, delta = 0, base = ~1}
+    val segs = mem_array_make_elt<SfntCmapSeg(t)>(i2sz(s), empty)
+    val words = mem_array_make_elt<natLte(65535)>(i2sz(t), 0)
+in
+    if cmap4_fill(s, b, o, l, s, 0, 0, t, segs, words) then
+        SfntCmap4(segs, s, words, t)
+    else let
+        val () = mem_array_free<SfntCmapSeg(t)>(segs, i2sz(s))
+        val () = mem_array_free<natLte(65535)>(words, i2sz(t))
+    in
+        SfntNoCmap()
+    end
+end
+
+fun cmap4_rows{n,o,l,s:nat | o + l <= n; o + l <= SZ_MAX; 16 + 8 * s <= l; s >= 1}(
+    b: !BufN(n),
+    o: int(o),
+    l: int(l),
+    s: int(s)
+): SfntCmapRows = let
+    val t = cmap4_count(s, b, o, l, s, 0, ~1, 0)
+in
+    if t < 0 then
+        SfntNoCmap()
+    else
+        cmap4_rows_of(b, o, l, s, t)
+end
+
+(* Groups i .. g - 1 of a format-12 subtable from p into their rows: a group inside the scalars whose
+   glyph ids stay below 65536. false: the bytes are no format-12 subtable. *)
+fun cmap12_fill
+    {n,p,g,i,r:nat | p + 12 * r <= n; p + 12 * r <= SZ_MAX; i + r == g; g <= SZ_MAX}
+    {lg:addr}
+    .<r>.
+(r: int(r), b: !BufN(n), p: int(p), i: int(i), groups: !arrayptr(SfntCmapGroup, lg, g)): bool =
+    if r = 0 then
+        true
+    else let
+        val start = sfnt_u32_at(b, p)
+        val finish = sfnt_u32_at(b, p + 4)
+        val first = sfnt_u32_at(b, p + 8)
+    in
+        if start < 0 then
+            false
+        else if finish < start then
+            false
+        else if finish > UNICODE_MAX_SCALAR then
+            false
+        else if first < 0 then
+            false
+        else if finish - start > WORD16_MAX_VALUE - first then
+            false
+        else let
+            val row: SfntCmapGroup = @{start = start, finish = finish, first = first}
+            val () = arrayptr_set_at<SfntCmapGroup>(groups, i2sz(i), row)
+        in
+            cmap12_fill(r - 1, b, p + 12, i + 1, groups)
+        end
+    end
+
+fun cmap12_rows{n,o,g:nat | o + 16 + 12 * g <= n; o + 16 + 12 * g <= SZ_MAX; g >= 1}(
+    b: !BufN(n),
+    o: int(o),
+    g: int(g)
+): SfntCmapRows = let
+    val empty: SfntCmapGroup = @{start = 0, finish = 0, first = 0}
+    val groups = mem_array_make_elt<SfntCmapGroup>(i2sz(g), empty)
+in
+    if cmap12_fill(g, b, o + 16, 0, groups) then
+        SfntCmap12(groups, g)
+    else let
+        val () = mem_array_free<SfntCmapGroup>(groups, i2sz(g))
+    in
+        SfntNoCmap()
+    end
+end
+
+(* The rows of the face's cmap over the image it is bound to (the subtable was proven inside it). *)
+fun cmap_rows{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m)): SfntCmapRows = let
+    val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
+    val map = info.cmap
+in
+    case+ map.kind of
+    | CmapSegmented() =>
+        if map.segs = 0 then
+            SfntNoCmap()
+        else
+            cmap4_rows(b, map.offset, map.length, map.segs)
+    | CmapGrouped() =>
+        if map.groups = 0 then
+            SfntNoCmap()
+        else
+            cmap12_rows(b, map.offset, map.groups)
+end
+
+fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
+    a: int(a),
+    b: int(b)
+): [r:nat | r <= 65535] int(r) =
+    if a + b >= WORD16_MODULUS then
+        a + b - WORD16_MODULUS
+    else
+        a + b
+
+(* The glyph of code c of a segment that holds it: by delta, or through its glyph word (0 stays the
+   missing glyph). *)
+fun cmap4_glyph{t,c:nat | t <= 65536}{lw:addr}(
+    row: SfntCmapSeg(t),
+    words: !arrayptr(natLte(65535), lw, t),
+    c: int(c)
+): [g:nat | g <= 65535] int(g) =
+    if c < row.start then
+        0
+    else if c > row.finish then
+        0
+    else if row.base < 0 then
+        word16_sum(c, row.delta)
+    else let
+        val word = arrayptr_get_at<natLte(65535)>(words, i2sz(row.base + (c - row.start)))
+    in
+        if word = 0 then
+            0
+        else
+            word16_sum(word, row.delta)
+    end
+
+fun cmap4_find
+    {s,t,lo,hi,c:nat | lo <= hi; hi <= s; s <= SZ_MAX; t <= 65536; c <= 65535}
+    {ls,lw:addr}
+    .<hi-lo>.
+(
+    segs: !arrayptr(SfntCmapSeg(t), ls, s),
+    words: !arrayptr(natLte(65535), lw, t),
     c: int(c),
     lo: int(lo),
     hi: int(hi)
-): [r:nat] int(r) =
+): [g:nat | g <= 65535] int(g) =
     if lo >= hi then
-        0
-    else if k = 0 then
         0
     else let
         val mid = midpoint(lo, hi)
-        val at = o + 16 + 12 * mid
-        val start = sfnt_u32_at(b, at)
-        val finish = sfnt_u32_at(b, at + 4)
+        val row = arrayptr_get_at<SfntCmapSeg(t)>(segs, i2sz(mid))
     in
-        if c < start then
-            cmap12_search_n(k - 1, b, o, l, g, c, lo, mid)
-        else if c > finish then
-            cmap12_search_n(k - 1, b, o, l, g, c, mid + 1, hi)
-        else let
-            val first = sfnt_u32_at(b, at + 8)
-        in
-            if first < 0 then
-                NOTDEF_GLYPH (* a start id beyond the signed domain *)
-            else if first > WORD16_MAX_VALUE then
-                NOTDEF_GLYPH (* the parse kept every start id below the glyph count *)
-            else
-                first + (c - start)
-        end
+        if c > row.finish then
+            cmap4_find(segs, words, c, mid + 1, hi)
+        else if c < row.start then
+            cmap4_find(segs, words, c, lo, mid)
+        else
+            cmap4_glyph(row, words, c)
+    end
+
+fun cmap12_find{g,lo,hi,c:nat | lo <= hi; hi <= g; g <= SZ_MAX}{lg:addr} .<hi-lo>. (
+    groups: !arrayptr(SfntCmapGroup, lg, g),
+    c: int(c),
+    lo: int(lo),
+    hi: int(hi)
+): [r:nat | r <= 65535] int(r) =
+    if lo >= hi then
+        0
+    else let
+        val mid = midpoint(lo, hi)
+        val row = arrayptr_get_at<SfntCmapGroup>(groups, i2sz(mid))
+    in
+        if c < row.start then
+            cmap12_find(groups, c, lo, mid)
+        else if c > row.finish then
+            cmap12_find(groups, c, mid + 1, hi)
+        else
+            row.first + (c - row.start)
     end
 
 fun is_scalar{c:int}(c: int(c)): bool(c >= 0
@@ -1528,66 +1731,52 @@ fun is_scalar{c:int}(c: int(c)): bool(c >= 0
     else
         c >= UNICODE_SURROGATE_LIMIT
 
-(* The glyph of code c: 0 when c is no scalar or the cmap maps none. *)
-fun map_scalar{n,m:nat | m <= n}{c:int}(
-    b: !BufN(n),
-    info: SfntInfoOf(m),
-    c: int(c)
-): [g:nat] int(g) = let
-    val map = info.cmap
-in
+(* The glyph of code c: 0 when c is no scalar or the rows map none. *)
+fun map_rows{c:int}(rows: !SfntCmapRows, c: int(c)): [g:nat | g <= 65535] int(g) =
     if not(is_scalar(c)) then
         NOTDEF_GLYPH
     else
-        case+ map.kind of
-        | CmapSegmented() =>
+        case+ rows of
+        | SfntNoCmap() => 0
+        | SfntCmap4(segs, s, words, t) =>
             if c > WORD16_MAX_VALUE then
                 0
-            else if map.segs = 0 then
-                0
             else
-                cmap4_search_n(map.segs + 1, b, map.offset, map.length, map.segs, c, 0, map.segs)
-        | CmapGrouped() =>
-            if map.groups = 0 then
-                0
-            else
-                cmap12_search_n(
-                    map.groups + 1,
-                    b,
-                    map.offset,
-                    map.length,
-                    map.groups,
-                    c,
-                    0,
-                    map.groups
-                )
-end
-
-(* The face for a code point that is still a plain int: its one index lift. *)
-implement sfnt_map_n(b, info, cp) = map_scalar(b, info, airlock_int(cp))
+                cmap4_find(segs, words, c, 0, s)
+        | SfntCmap12(groups, g) => cmap12_find(groups, c, 0, g)
 
 (* Entry i of the direct map is the scalar i below 592 (U+0000..U+024F), else 1536 + i - 592 (U+0600..U+06FF). *)
 fun direct_scalar{i:nat | i < 848}(i: int(i)): [c:nat] int(c) = if i < 592 then i else 944 + i
 
-fun direct_fill{n,m:nat | m <= n}{k,i:nat | i + k == 848} .<k>. (
+fun direct_fill{k,i:nat | i + k == 848} .<k>. (
     k: int(k),
     i: int(i),
     d: !BufN(3392),
-    b: !BufN(n),
-    info: SfntInfoOf(m)
+    rows: !SfntCmapRows
 ): void =
     if k = 0 then
         ()
     else let
-        val () = bufn_set32(d, i, map_scalar(b, info, direct_scalar(i)))
+        val () = bufn_set32(d, i, map_rows(rows, direct_scalar(i)))
     in
-        direct_fill(k - 1, i + 1, d, b, info)
+        direct_fill(k - 1, i + 1, d, rows)
     end
+
+(* The map decoded from the face over the image it is bound to, then its direct entries. *)
+fun charmap_fill{n,m:nat | m <= n}(map: !SfntCharMap, b: !BufN(n), info: SfntInfoOf(m)): void = let
+    val+ @SfntCharMap(entries, rows) = map
+    val () = cmap_rows_free(rows)
+    val () = rows := cmap_rows(b, info)
+    val () = direct_fill(848, 0, entries, rows)
+    prval () = fold@(map)
+in
+    ()
+end
 
 implement sfnt_direct_fill_buf(d, b, info) = let
     val () = buf_index_borrow(b)
     val bound = sfnt_info_bind(info, bufn_len(b))
-    val () = direct_fill(848, 0, d, b, bound)
+    val () = charmap_fill(d, b, bound)
     val () = buf_unindex_borrow(b)
 in
     ()
@@ -1595,17 +1784,17 @@ end
 
 (* The bind of sfnt_info_bind, its answer kept as data: one comparison, as there. *)
 fun direct_fill_bound{n,m,i:nat | m <= n; m <= SZ_MAX}(
-    d: !BufN(3392),
+    d: !SfntCharMap,
     b: !BufN(n),
     info: SfntInfoOf(i),
     m: int(m)
 ): SfntBind =
     if info.image = m then let
-        val () = direct_fill(848, 0, d, b, info)
+        val () = charmap_fill(d, b, info)
     in
         SfntBindAccepted()
     end else let
-        val () = direct_fill(848, 0, d, b, sfnt_info_empty(m))
+        val () = charmap_fill(d, b, sfnt_info_empty(m))
     in
         SfntBindImageLengthMismatch()
     end
@@ -1619,28 +1808,42 @@ in
 end
 
 (* Entry i as stored (a 32-bit word): a natural is the glyph, a negative word sends the lookup
-   to the cmap. *)
-fun direct_entry{n,m:nat | m <= n}{i:nat | i < 848}{c:int}(
+   to the rows. *)
+fun direct_entry{i:nat | i < 848}{c:int}(
     d: !BufN(3392),
-    b: !BufN(n),
-    info: SfntInfoOf(m),
+    rows: !SfntCmapRows,
     i: int(i),
     cp: int(c)
 ): [g:nat] int(g) = let
     val v = bufn_get32(d, i)
 in
-    if v >= 0 then v else map_scalar(b, info, cp)
+    if v >= 0 then v else map_rows(rows, cp)
 end
 
-implement sfnt_map_direct(d, b, info, cp) =
+fun charmap_glyph{c:nat}(map: !SfntCharMap, cp: int(c)): [g:nat] int(g) = let
+    val+ SfntCharMap(entries, rows) = map
+in
     if cp < 592 then
-        direct_entry(d, b, info, cp, cp)
+        direct_entry(entries, rows, cp, cp)
     else if cp < 1536 then
-        map_scalar(b, info, cp)
+        map_rows(rows, cp)
     else if cp < 1792 then
-        direct_entry(d, b, info, cp - 944, cp)
+        direct_entry(entries, rows, cp - 944, cp)
     else
-        map_scalar(b, info, cp)
+        map_rows(rows, cp)
+end
+
+implement sfnt_map_direct(d, cp) = charmap_glyph(d, cp)
+
+(* The plain code point's one index lift: a negative one is no scalar. *)
+implement sfnt_map_n(d, cp) = let
+    val c = airlock_int(cp)
+in
+    if c < 0 then
+        NOTDEF_GLYPH
+    else
+        charmap_glyph(d, c)
+end
 
 (* Glyph k below g: its advance is long metric min(k, m-1), its bearing the long metric's
    or the trailing bearing k - m; hmtx holds both by the type of the face. *)
@@ -1678,16 +1881,6 @@ in
         metrics_of(b, info, k)
 end
 
-(* A face reads its own bytes: the bind is the one span check of the lookup. *)
-implement sfnt_map_in(b, info, cp) = let
-    val () = buf_index_var(b)
-    val bound = sfnt_info_bind(info, bufn_len(b))
-    val g = sfnt_map_n(b, bound, cp)
-    val () = buf_unindex_var(b)
-in
-    g
-end
-
 implement sfnt_metrics_in(b, info, gid) = let
     val () = buf_index_var(b)
     val bound = sfnt_info_bind(info, bufn_len(b))
@@ -1723,12 +1916,13 @@ in
             @{image = image, offset = glyf, length = 0}
 end
 
-(* The lookups over a borrowed image: indexed for the lookup, the face bound to it by one comparison. *)
+(* One lookup of a face that keeps no character map (tests, one-off queries): the map is decoded for
+   the lookup and released. *)
 implement sfnt_map(b, info, cp) = let
-    val () = buf_index_borrow(b)
-    val bound = sfnt_info_bind(info, bufn_len(b))
-    val g = sfnt_map_n(b, bound, cp)
-    val () = buf_unindex_borrow(b)
+    val map = sfnt_charmap_make()
+    val () = sfnt_direct_fill_buf(map, b, info)
+    val g = sfnt_map_n(map, cp)
+    val () = sfnt_charmap_free(map)
 in
     g
 end
@@ -1745,7 +1939,7 @@ end
 implement sfnt_glyph(face, cp) =
     case+ face of
     | @SfntFace(b, info, loca) => let
-            val g = sfnt_map_in(b, info, cp)
+            val g = sfnt_map(b, info, cp)
         in
             fold@(face);
             g

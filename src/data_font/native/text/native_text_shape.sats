@@ -13,7 +13,7 @@ staload "data_font/native/text/native_text_shape_types.sats"
    context, then returns a frozen run with original source byte spans.
    Font selection, visual order, wrapping and GPU work remain separate. *)
 fun native_text_item_shape{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,

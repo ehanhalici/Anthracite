@@ -13,7 +13,7 @@ fun glyph_nominal_fill{n,k:nat}(
     count: int(k)
 ): bool
 fun glyph_nominal_fill_bytes{nb:nat}{n,k:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     db: !UnicodeDb,

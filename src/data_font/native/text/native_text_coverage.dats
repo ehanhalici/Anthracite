@@ -11,7 +11,7 @@ staload "data_font/native/text/native_text_coverage.sats"
 
 fun covered{nb:nat}{im:nat | im <= nb}{k,n,i:nat | i + n <= k} .<n>. (
     left: int(n),
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfoOf(im),
     ignorable: !PropertyMap(8),
@@ -23,7 +23,7 @@ fun covered{nb:nat}{im:nat | im <= nb}{k,n,i:nat | i + n <= k} .<n>. (
     else let
         val cp = scalar_value_at(source, index)
         val supported =
-            ine(property_value(ignorable, cp), 0) orelse igt(sfnt_map_direct(dir, b, info, cp), 0)
+            ine(property_value(ignorable, cp), 0) orelse igt(sfnt_map_direct(dir, cp), 0)
     in
         supported andalso covered(left - 1, dir, b, info, ignorable, source, index + 1)
     end
@@ -31,7 +31,7 @@ fun covered{nb:nat}{im:nat | im <= nb}{k,n,i:nat | i + n <= k} .<n>. (
 (* The cmap of a face is read over an image indexed by the caller, the face bound to it by one comparison. *)
 fun covered_bound{nb:nat}{k,n,i:nat | i + n <= k}(
     left: int(n),
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     ignorable: !PropertyMap(8),
@@ -52,12 +52,12 @@ fun covered_in{k,n,i:nat | i + n <= k}(
     source: !ScalarTextOf(k),
     index: int(i)
 ): bool = let
-    val dir = bufn_make(3392)
+    val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)
     val r = covered_bound(left, dir, b, info, ignorable, source, index)
     val () = buf_unindex_borrow(b)
-    val () = bufn_free(dir)
+    val () = sfnt_charmap_free(dir)
 in
     r
 end

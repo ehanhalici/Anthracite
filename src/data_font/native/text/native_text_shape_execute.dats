@@ -1,7 +1,7 @@
 #include "data_font/native/text/native_text_shape_internal.hats"
 
 fun shaped{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,
@@ -16,7 +16,7 @@ fun shaped{nb:nat}(
     | ~NativeShapeAccepted(run) => NativeItemShaped(run)
 
 fun planned{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,
@@ -32,7 +32,7 @@ fun planned{nb:nat}(
     val+ NativeTextBase(data, n, mcm) = base
     val+ NativeTextAnalysis(source, doc, scripts, breaks, graphemes, source_length) = a
 in
-    case+ native_shape_text_parse_range(b, info, plan, n, mcm, source, item.start, item.finish) of
+    case+ native_shape_text_parse_range(dir, plan, n, mcm, source, item.start, item.finish) of
     | ~NativeTextRejected(e) => NativeItemTextError(e)
     | ~NativeTextAccepted(text) => (
             case+ native_text_context_at(contexts, item.start, item.finish) of

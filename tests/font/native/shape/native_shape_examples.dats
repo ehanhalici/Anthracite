@@ -11,12 +11,12 @@ fun native_shape_run_t(
     context: ArabicContext,
     scale: NativeShapeScale
 ): NativeShapeRead = let
-    val dir = bufn_make(3392)
+    val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)
     val r = native_shape_run(dir, b, info, cache, plan, data, text, context, scale)
     val () = buf_unindex_borrow(b)
-    val () = bufn_free(dir)
+    val () = sfnt_charmap_free(dir)
 in
     r
 end
@@ -29,9 +29,10 @@ fun native_shape_text_parse_t(
     mcm: !PropertyMap(9),
     source: !ScalarText
 ): NativeShapeTextRead = let
-    val () = buf_index_borrow(b)
-    val r = native_shape_text_parse(b, info, plan, normalization, mcm, source)
-    val () = buf_unindex_borrow(b)
+    val dir = sfnt_charmap_make()
+    val () = sfnt_direct_fill_buf(dir, b, info)
+    val r = native_shape_text_parse(dir, plan, normalization, mcm, source)
+    val () = sfnt_charmap_free(dir)
 in
     r
 end

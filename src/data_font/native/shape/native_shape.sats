@@ -29,18 +29,16 @@ fun native_shape_plan_take{nb:nat}(
 fun native_shape_plan_keep(cache: !NativeShapeCache, plan: NativeShapePlan): void
 fun native_shape_plans_dispose(plans: NativePlanCache): void
 fun native_shape_plans_count(cache: !NativeShapeCache): [n:nat] int(n)
-fun native_shape_text_parse{nb:nat}(
-    b: !BufN(nb),
-    info: SfntInfo,
+fun native_shape_text_parse(
+    dir: !SfntCharMap,
     plan: !NativeShapePlan,
     normalization: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText
 ): NativeShapeTextRead
 fun native_shape_text_dispose(text: NativeShapeText): void
-fun native_shape_text_parse_range{nb:nat}(
-    b: !BufN(nb),
-    info: SfntInfo,
+fun native_shape_text_parse_range(
+    dir: !SfntCharMap,
     plan: !NativeShapePlan,
     normalization: !NormalizationData,
     mcm: !PropertyMap(9),
@@ -52,7 +50,7 @@ fun native_shape_text_parse_range{nb:nat}(
    This facade does not invent paragraph direction, choose fonts or wrap lines.
    External Arabic context preserves joining across item/font boundaries. *)
 fun native_shape_run{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,

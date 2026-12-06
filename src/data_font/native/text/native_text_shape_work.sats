@@ -8,7 +8,7 @@ staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_shape_types.sats"
 
 fun native_item_shape_planned{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,

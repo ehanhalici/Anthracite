@@ -1,7 +1,7 @@
 #include "data_font/native/shape/native_shape_internal.hats"
 
 fun illegal{nb:nat}(
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     cache: !NativeShapeCache,

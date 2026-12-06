@@ -21,7 +21,7 @@ fun following{n,c,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX; 1 <= k}(
 
 fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX} .<k>. (
     left: int(k),
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfoOf(im),
     db: !UnicodeDb,
@@ -40,7 +40,7 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
         val step = grapheme_step(db, state, cp)
         val current = if step.boundary then start else cluster
         val seed: GlyphSeed = @{
-            glyph = sfnt_map_direct(dir, b, info, cp),
+            glyph = sfnt_map_direct(dir, cp),
             scalar = cp,
             sourceStart = start,
             sourceEnd = scalar_end_at(text, index),
@@ -55,12 +55,12 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
 
 implement glyph_nominal_fill(face, db, text, s, mask, count) = let
     val+ SfntFace(b, info, _) = face
-    val dir = bufn_make(3392)
+    val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)
     val r = glyph_nominal_fill_bytes(dir, b, info, db, text, s, mask, count)
     val () = buf_unindex_borrow(b)
-    val () = bufn_free(dir)
+    val () = sfnt_charmap_free(dir)
 in
     r
 end

@@ -36,7 +36,7 @@ fun font_native_item_covered(
 ): bool
 fun font_native_slot_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !Buf,
     info: SfntInfo,
     assets: !NativeTextAssets,
@@ -50,7 +50,7 @@ fun font_native_slot_shape(
 ): FontNativeRead
 fun font_native_primary_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !Buf,
     info: SfntMetadata,
     assets: !NativeTextAssets,
@@ -64,7 +64,7 @@ fun font_native_primary_shape(
 ): FontNativeRead
 fun font_native_fallback_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: &Option_vt(Buf) >> _,
     info: SfntMetadata,
     assets: !NativeTextAssets,

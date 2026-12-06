@@ -10,7 +10,7 @@ fun owned(result: NativeItemShapeRead, token: FontNativeToken): FontNativeRead =
 
 fun cached{nb:nat}(
     cache: !NativeShapeCache,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     assets: !NativeTextAssets,
@@ -47,7 +47,7 @@ end
 
 fun borrowed{nb:nat}(
     slot: &Option_vt(NativeShapeCache) >> _,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     assets: !NativeTextAssets,
@@ -87,7 +87,7 @@ fun borrowed{nb:nat}(
 
 fun slotted{nb:nat}(
     slot: &Option_vt(NativeShapeCache) >> _,
-    dir: !BufN(3392),
+    dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
     assets: !NativeTextAssets,

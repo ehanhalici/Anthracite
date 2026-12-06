@@ -6,13 +6,7 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/arabic/marks/arabic_marks_work.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
 
-fun composition{nb:nat}{im:nat | im <= nb}(
-    b: !BufN(nb),
-    info: SfntInfoOf(im),
-    data: !NormalizationData,
-    left: int,
-    right: int
-): int = let
+fun composition(dir: !SfntCharMap, data: !NormalizationData, left: int, right: int): int = let
     val a = normalization_info(data, left)
     and c = normalization_info(data, right)
 in
@@ -21,7 +15,7 @@ in
     else let
         val cp = normalization_compose_pair(data, left, right)
     in
-        if ilt(cp, 0) orelse ieq(sfnt_map_n(b, info, cp), 0) then
+        if ilt(cp, 0) orelse ieq(sfnt_map_n(dir, cp), 0) then
             ~1
         else
             cp
@@ -33,9 +27,8 @@ fun united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int): ArabicMarkUnit =
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
    previous one (o stays) or it is appended at o <= i (o+1). Every access is proven. *)
-fun emit{nb:nat}{im:nat | im <= nb}{n,i,o:nat | i < n; o <= i}(
-    b: !BufN(nb),
-    info: SfntInfoOf(im),
+fun emit{n,i,o:nat | i < n; o <= i}(
+    dir: !SfntCharMap,
     data: !NormalizationData,
     text: !ScalarTextOf(n),
     index: int(i),
@@ -49,7 +42,7 @@ in
         1
     end else let
         val previous = arabic_mark_unit(text, output - 1)
-        val cp = composition(b, info, data, previous.scalar, unit.scalar)
+        val cp = composition(dir, data, previous.scalar, unit.scalar)
     in
         if ige(cp, 0) then let
             val () = arabic_mark_store(text, output - 1, united(previous, unit, cp))
@@ -63,9 +56,8 @@ in
     end
 end
 
-fun walk{nb:nat}{im:nat | im <= nb}{n,i,o:nat | i <= n; o <= i} .<n-i>. (
-    b: !BufN(nb),
-    info: SfntInfoOf(im),
+fun walk{n,i,o:nat | i <= n; o <= i} .<n-i>. (
+    dir: !SfntCharMap,
     data: !NormalizationData,
     text: !ScalarTextOf(n),
     count: int(n),
@@ -75,14 +67,13 @@ fun walk{nb:nat}{im:nat | im <= nb}{n,i,o:nat | i <= n; o <= i} .<n-i>. (
     if index >= count then
         output
     else let
-        val next = emit(b, info, data, text, index, output)
+        val next = emit(dir, data, text, index, output)
     in
-        walk(b, info, data, text, count, index + 1, next)
+        walk(dir, data, text, count, index + 1, next)
     end
 
-implement native_shape_text_compose(b, info, data, text) = let
-    val bound = sfnt_info_bind(info, bufn_len(b))
-    val count = walk(b, bound, data, text, scalar_count(text), 0, 0)
+implement native_shape_text_compose(dir, data, text) = let
+    val count = walk(dir, data, text, scalar_count(text), 0, 0)
     val+ ~ScalarText(values, starts, ends, old, errors) = text
 in
     ArabicMarksReady(scalar_text_of(values, starts, ends, count, errors))
