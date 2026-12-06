@@ -31,7 +31,7 @@
 "src/data_font/opentype/substitution_graph" = 7
 "src/data_font/opentype/tables" = 39
 "src/data_font/raster" = 9
-"src/data_font/resources" = 217
+"src/data_font/resources" = 16
 "src/data_font/sfnt" = 2
 "src/data_font/text" = 5
 "src/data_font/text/run" = 13

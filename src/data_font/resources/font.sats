@@ -15,6 +15,10 @@ typedef gmet = @{
     ok = Toggle
 }
 
+(* The listing keeps 16 bytes per face in a Buf (at most SZ_MAX bytes), so a table of more than
+   EMBEDDED_FONTS_MAX faces is not read (the count is 0). *)
+stadef EMBEDDED_FONTS_MAX = 67108863
+
 absviewtype Font = ptr
 
 fun font_open(): Font
@@ -24,6 +28,10 @@ fun font_free(f: Font): void
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or
    unreadable is not loaded (false). *)
 fun font_face_need(path: string, primary: bool): Option_vt(Need(nk_file))
+(* font_face_need with the window fixed: the primary face is read up to FACE_FILE_MAX_BYTES, any
+   other face up to the read limit. The flag version stays for its caller in the shell. *)
+fun font_face_need_primary(path: string): Option_vt(Need(nk_file))
+fun font_face_need_fallback(path: string): Option_vt(Need(nk_file))
 
 typedef FaceUse = @{
     used = bool,
@@ -66,7 +74,12 @@ fun font_atlas_h(f: !Font): [n:nat] int(n)
 (* Lists the embedded faces in name order. paths holds "embedded:<name>" references,
    names the bare face names; meta has four words per face: path offset and bytes,
    name offset and bytes. *)
-fun font_list_embedded(paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _, cnt: &int >> _): void
+fun font_list_embedded(
+    paths: &Buf >> _,
+    names: &Buf >> _,
+    meta: &Buf >> _,
+    cnt: &int >> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
+): void
 (* 1 when every self check passed, 0 otherwise. *)
 fun font_selftest(r: !Rend): [r:int | r >= 0; r <= 1] int(r)
 (* Which face files the Font was loaded from (0 = none yet). Appends copies of

@@ -1,7 +1,11 @@
 fun ztex(): uint = u_zero()
 
 (* The words are cleared one by one: 4*i+4 <= c holds from the invariant i + r = c/4. *)
-fun zero_words{c:nat}{i,r:nat | 4 * (i + r) <= c} .<r>. (b: !BufN(c), i: int(i), r: int(r)): void =
+fun zero_words{c:nat | c <= SZ_MAX}{i,r:nat | 4 * (i + r) <= c} .<r>. (
+    b: !BufN(c),
+    i: int(i),
+    r: int(r)
+): void =
     if r = 0 then
         ()
     else let

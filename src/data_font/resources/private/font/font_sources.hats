@@ -1,13 +1,11 @@
 (* Face source bookkeeping: every successful primary/fallback load records its
    path and takes a new process-wide source id (worker fonts reload on change). *)
-fun append_text{n:nat} .<n>. (left: int(n), b: &Buf >> _, text: string, i: int): void =
-    if left = 0 then
+(* The n bytes of a path, appended in one copy (an empty path appends nothing). *)
+fun append_text{n:nat}(b: &Buf >> _, text: string, n: int(n)): void =
+    if n = 0 then
         ()
-    else let
-        val () = buf_push(b, c_str_byte(text, i))
-    in
-        append_text(left - 1, b, text, iadd(i, 1))
-    end
+    else
+        buf_append(b, c_str_ptr(text), n)
 
 (* The path length is read once; a negative one is rejected visibly and the buffer stays empty. *)
 fun replace_text(b: &Buf >> _, text: string): void = let
@@ -15,7 +13,7 @@ fun replace_text(b: &Buf >> _, text: string): void = let
     val n = airlock_int(c_strlen(text))
 in
     if n >= 0 then
-        append_text(n, b, text, 0)
+        append_text(b, text, n)
     else
         println!("event=font_source_path status=rejected reason=negative_length")
 end
@@ -61,13 +59,28 @@ implement font_source_id(f) =
             id
         end
 
+(* The first k bytes of an indexed path, appended to dst (an empty one appends nothing, as the
+   copy it replaces did). *)
+fun append_first{m,k:nat | k <= m}(dst: &Buf >> _, path: !BufN(m), k: int(k)): void =
+    if k = 0 then
+        ()
+    else
+        buf_append_range(dst, path, 0, k)
+
+(* A recorded path is indexed for the copy; its whole length lies inside its capacity. *)
+fun append_path(dst: &Buf >> _, path: &Buf >> _): void = let
+    val () = buf_index_var(path)
+    val k = bufn_len(path)
+    val () = append_first(dst, path, k)
+in
+    buf_unindex_var(path)
+end
+
 implement font_source_paths(f, primary, fallback) =
     case+ f of
     | @FONT(s) => let
-            val primary_bytes = buf_len(s.primary_path)
-            val fallback_bytes = buf_len(s.fallback_path)
-            val () = buf_append_at(primary, s.primary_path, 0, primary_bytes)
-            val () = buf_append_at(fallback, s.fallback_path, 0, fallback_bytes)
+            val () = append_path(primary, s.primary_path)
+            val () = append_path(fallback, s.fallback_path)
         in
             fold@(f)
         end

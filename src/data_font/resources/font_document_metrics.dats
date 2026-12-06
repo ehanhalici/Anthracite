@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 #include "foundation/checked_ix.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"

@@ -5,22 +5,30 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "os/cstr.sats"
 staload "data_text/source/text_source.sats"
+staload "data_font/resources/font.sats"
 staload "data_font/resources/font_embedded.sats"
 staload "data_font/resources/font_embedded_c.sats"
 
-(* The table size is a build-time constant; the test keeps a negative value from ever being read as a count. *)
+(* The table size is a build-time constant. A count that is negative or past EMBEDDED_FONTS_MAX is
+   rejected visibly (the negative_count line, whichever side it is out on) and read as no faces. *)
+fun count_refused(): int(0) = let
+    val () = println!("event=embedded_font_count status=rejected reason=negative_count")
+in
+    0
+end
+
 implement embedded_font_count() = let
     val n = airlock_int(embedded_total_c())
 in
-    if n >= 0 then
+    if n < 0 then
+        count_refused()
+    else if n > EMBEDDED_FONTS_MAX_VALUE then
+        count_refused()
+    else
         n
-    else let
-        val () = println!("event=embedded_font_count status=rejected reason=negative_count")
-    in
-        0
-    end
 end
 
 implement embedded_font_ref(index) = embedded_ref_at_c(index)
@@ -31,7 +39,7 @@ implement embedded_font_default_ref() = embedded_default_c()
 
 implement embedded_font_is_ref(path) = embedded_has_prefix_c(path)
 
-fun find_from{n,i:nat} .<n>. (
+fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     rem: int(n),
     face_ref: string,
     index: int(i)

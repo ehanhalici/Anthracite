@@ -10,6 +10,7 @@ macdef FACE_FILE_MAX_BYTES = 128000000
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "effect/need.sats"
 staload "core_render/gl.sats"
@@ -55,19 +56,21 @@ fun face_used(note: SfntNote, bind: SfntBind): FaceUse = @{used = true, note = n
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
 
-implement font_face_need(path, primary) =
+fun face_need(path: string, limit: int): Option_vt(Need(nk_file)) =
     if embedded_font_is_ref(path) then
         None_vt()
     else
-        Some_vt(NeedFile(
-            need_path(path),
-            (
-                if primary then
-                    FACE_FILE_MAX_BYTES
-                else
-                    FACE_READ_LIMIT_BYTES
-            )
-        ))
+        Some_vt(NeedFile(need_path(path), limit))
+
+implement font_face_need_primary(path) = face_need(path, FACE_FILE_MAX_BYTES)
+
+implement font_face_need_fallback(path) = face_need(path, FACE_READ_LIMIT_BYTES)
+
+implement font_face_need(path, primary) =
+    if primary then
+        font_face_need_primary(path)
+    else
+        font_face_need_fallback(path)
 
 fun file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
     case+ file of

@@ -217,16 +217,16 @@ implement ensure_tex(f, r) =
             fold@(f)
         end
 
-(* The uploaded rectangle lies inside the 1024 x 1024 atlas; the origin is parsed once
-   against it and a rectangle that leaves the atlas is not uploaded. *)
-fun upload_rect{x,y:int}(
+(* The uploaded rectangle lies inside the 1024 x 1024 atlas; the origin and the size are parsed
+   once against it and a rectangle that leaves the atlas is not uploaded. *)
+fun upload_rect{x,y,w,h:int}(
     a: !BufN(FONT_ATLAS_BYTES),
     r: !Rend,
     tex: uint,
     x: int(x),
     y: int(y),
-    w: int,
-    h: int
+    w: int(w),
+    h: int(h)
 ): void =
     if x < 0 then
         ()
@@ -236,13 +236,13 @@ fun upload_rect{x,y:int}(
         ()
     else if y >= 1024 then
         ()
-    else if ile(w, 0) then
+    else if w <= 0 then
         ()
-    else if ile(h, 0) then
+    else if h <= 0 then
         ()
-    else if igt(iadd(airlock_int0(x), w), 1024) then
+    else if w > 1024 - x then
         ()
-    else if igt(iadd(airlock_int0(y), h), 1024) then
+    else if h > 1024 - y then
         ()
     else let
         val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
@@ -255,7 +255,15 @@ fun upload_rect{x,y:int}(
 implement upload_atlas(f, r, tex, x, y, w, h) =
     case+ f of
     | @FONT(s) => let
-            val () = upload_rect(s.atlas, r, tex, airlock_int(x), airlock_int(y), w, h)
+            val () = upload_rect(
+                s.atlas,
+                r,
+                tex,
+                airlock_int(x),
+                airlock_int(y),
+                airlock_int(w),
+                airlock_int(h)
+            )
         in
             fold@(f)
         end

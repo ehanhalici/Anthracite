@@ -63,7 +63,13 @@ in
         file_image_mismatch()
 end
 
-fun image_u16{c,n,p:nat | p + 2 <= n}(
+(* The big-endian 16-bit word at p of an indexed image. *)
+fun word_at{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
+    b: !BufN(c),
+    p: int(p)
+): [v:nat | v <= 65535] int(v) = bufn_get(b, p) * 256 + bufn_get(b, p + 1)
+
+fun image_u16{c,n,p:nat | p + 2 <= n; c <= SZ_MAX}(
     b: !BufN(c),
     n: int(n),
     p: int(p)
@@ -71,9 +77,31 @@ fun image_u16{c,n,p:nat | p + 2 <= n}(
     val len = bufn_len(b)
 in
     if n = len then
-        bufn_get(b, p) * 256 + bufn_get(b, p + 1)
+        word_at(b, p)
     else
         file_image_mismatch16()
+end
+
+(* The signed 32-bit word of two big-endian halves; the high half is the two's complement
+   one, so a half of 0x8000 or more is negative. *)
+fun i32_of_halves{hi,lo:nat | hi <= 65535; lo <= 65535}(hi: int(hi), lo: int(lo)): I32 =
+    if hi < 32768 then
+        hi * 65536 + lo
+    else
+        (hi - 65536) * 65536 + lo
+
+(* A mismatch reads both halves as 0, each reported like a 16-bit read. *)
+fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(b: !BufN(c), n: int(n), p: int(p)): I32 = let
+    val len = bufn_len(b)
+in
+    if n = len then
+        i32_of_halves(word_at(b, p), word_at(b, p + 2))
+    else let
+        val hi = file_image_mismatch16()
+        val lo = file_image_mismatch16()
+    in
+        i32_of_halves(hi, lo)
+    end
 end
 
 implement file_u8_at(f, n, p) =
@@ -104,17 +132,16 @@ in
     if v >= 32768 then v - 65536 else v
 end
 
-implement font_cff_i32_at(f, n, p) = let
-    val hi = file_u16_at(f, n, p)
-    val lo = file_u16_at(f, n, p + 2)
-in
-    if hi < 32768 then
-        hi * 65536 + lo
-    else if hi = 32768 && lo = 0 then
-        ~2147483647 - 1
-    else
-        (hi - 65536) * 65536 + lo
-end
+implement font_cff_i32_at(f, n, p) =
+    case+ f of
+    | @FONT(s) => let
+            val () = buf_index_var(s.file)
+            val v = image_i32(s.file, n, p)
+            val () = buf_unindex_var(s.file)
+        in
+            fold@(f);
+            v
+        end
 
 fun zero_atlas(b: !BufN(FONT_ATLAS_BYTES)): void = let
     val () = zero_words(b, 0, 262144)

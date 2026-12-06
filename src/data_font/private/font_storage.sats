@@ -5,6 +5,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
+staload "foundation/arith.sats"
 
 fun f_registry(f: !Font): [n:pos] int(n)
 fun font_get_units(f: !Font): int
@@ -84,14 +85,14 @@ fun cmap_gid(f: !Font, cp: int): Nat
 fun glyph_location{g:nat}(f: !Font, gid: int(g)): SfntWindow
 fun hmtx_adv{g:nat}(f: !Font, gid: int(g)): int
 fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int): void
-fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): int
-fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): int
-fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): int
+fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
+fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
+fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): [v:nat | v < 256] int(v)
 fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: int): void
-fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)): int
+fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)): I32
 (* A full edge table drops the edge, as before; the count never exceeds EDGE_CAP. *)
 fun edge_push(f: !Font, x0: int, y0: int, x1: int, y1: int): void
-fun edge_get{e,k:nat | e < EDGE_CAP; k < 4}(f: !Font, e: int(e), k: int(k)): int
+fun edge_get{e,k:nat | e < EDGE_CAP; k < 4}(f: !Font, e: int(e), k: int(k)): I32
 fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int): void
 fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: int): void
 (* The component record at p of the glyph bytes o .. o+l proven inside an image of n bytes (a window of
@@ -105,11 +106,15 @@ fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
 ): ComponentReadOf(p, l)
 fun zero_cov(f: !Font): void
 fun cov_set{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i), v: int): void
-fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)): int
+fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)): [v:nat | v < 256] int(v)
 (* The atlas is always 1024 x 1024 bytes: row-major y*1024 + x. *)
 fun atlas_set{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y), v: int): void
-fun atlas_get{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y)): int
-fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)): int
+fun atlas_get{x,y:nat | x < 1024; y < 1024}(
+    f: !Font,
+    x: int(x),
+    y: int(y)
+): [v:nat | v < 256] int(v)
+fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)): I32
 fun cache_s{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(
     f: !Font,
     slot: int(s),
@@ -128,5 +133,5 @@ fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)): SfntCffSubrs
 fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
 fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
 (* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
-fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)): int
+fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)): I32
 fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: int): void

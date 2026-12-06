@@ -10,6 +10,7 @@ macdef META_RECORD_WORDS = 4
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
@@ -23,18 +24,11 @@ staload "data_text/source/text_source.sats"
 (* Embedded face listing and default selection. *)
 staload "data_font/resources/private/font_catalog.sats"
 
-fun buf_append_str(b: &Buf >> _, s: string): void = let
-    val n = airlock_int(c_strlen(s))
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(s), n)
-    else
-        println!("event=font_catalog_append status=rejected reason=negative_length")
-end
+fun buf_append_str{n:nat}(b: &Buf >> _, s: string(n)): void =
+    buf_append(b, c_str_ptr(s), sz2i(string1_length(s)))
 
-(* Record i of meta: path offset, path bytes, name offset, name bytes. *)
-(* Record i occupies words 4i .. 4i+3: 16*i+16 <= c proves all four offsets. *)
-fun meta_words{c,i:nat | 16 * i + 16 <= c}(
+(* Record i occupies words 4i .. 4i+3 of meta: 16*i+16 <= c proves all four offsets. *)
+fun meta_words{c,i:nat | 16 * i + 16 <= c; c <= SZ_MAX}(
     meta: !BufN(c),
     i: int(i),
     poff: int,
@@ -49,40 +43,29 @@ in
     bufn_set32(meta, 4 * i + 3, nlen)
 end
 
-(* The record is stored when the meta table holds its words; a table that cannot (buf_ensure
-   could not grow it) reports false and the listing stops there. *)
-fun meta_words_checked{c,i:nat}(
-    meta: !BufN(c),
-    i: int(i),
-    poff: int,
-    plen: int,
-    noff: int,
-    nlen: int
-): bool =
-    if bufn_capacity(meta) >= 16 * i + 16 then let
-        val () = meta_words(meta, i, poff, plen, noff, nlen)
-    in
-        true
-    end else
-        false
-
-fun meta_put{i:nat}(
+(* Record i of meta: path offset, path bytes, name offset, name bytes. The table grows to hold
+   16 bytes for each of the i + 1 records first; bufn_reserve states the capacity it reached. *)
+fun meta_put{i:nat | i < EMBEDDED_FONTS_MAX}(
     meta: &Buf >> _,
     i: int(i),
     poff: int,
     plen: int,
     noff: int,
     nlen: int
-): bool = let
-    val () = buf_ensure(meta, imul(iadd(i, 1), META_RECORD_BYTES))
+): void = let
     val () = buf_index_var(meta)
-    val stored = meta_words_checked(meta, i, poff, plen, noff, nlen)
-    val () = buf_unindex_var(meta)
+    val () = bufn_reserve(meta, (i + 1) * META_RECORD_BYTES)
+    val () = meta_words(meta, i, poff, plen, noff, nlen)
 in
-    stored
+    buf_unindex_var(meta)
 end
 
-fun list_one{i:nat}(index: int(i), paths: &Buf >> _, names: &Buf >> _, meta: &Buf >> _): bool = let
+fun list_one{i:nat | i < EMBEDDED_FONTS_MAX}(
+    index: int(i),
+    paths: &Buf >> _,
+    names: &Buf >> _,
+    meta: &Buf >> _
+): void = let
     val face_ref = embedded_font_ref(index)
     val name = embedded_font_name(index)
     val poff = buf_len(paths)
@@ -90,36 +73,42 @@ fun list_one{i:nat}(index: int(i), paths: &Buf >> _, names: &Buf >> _, meta: &Bu
     val () = buf_append_str(paths, face_ref)
     val () = buf_append_str(names, name)
 in
-    meta_put(meta, index, poff, c_strlen(face_ref), noff, c_strlen(name))
+    meta_put(meta, index, poff, sz2i(string1_length(face_ref)), noff, sz2i(string1_length(name)))
 end
 
-(* Returns the number of records listed. *)
-fun list_from{n,i:nat} .<n>. (
+(* The records of the n faces from index on. *)
+fun list_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
     rem: int(n),
     index: int(i),
     paths: &Buf >> _,
     names: &Buf >> _,
     meta: &Buf >> _
-): int =
+): void =
     if rem = 0 then
-        index
-    else if list_one(index, paths, names, meta) then
+        ()
+    else let
+        val () = list_one(index, paths, names, meta)
+    in
         list_from(rem - 1, index + 1, paths, names, meta)
-    else
-        index
+    end
 
 implement font_list_embedded(paths, names, meta, cnt) = let
     val () = buf_clear(paths)
     val () = buf_clear(names)
     val () = buf_clear(meta)
     val total = embedded_font_count()
-    val listed = list_from(total, 0, paths, names, meta)
+    val () = list_from(total, 0, paths, names, meta)
 in
-    cnt := listed
+    cnt := total
 end
 
 (* The first embedded face of index and after that loads, last when none does. *)
-fun load_embedded_from{n:nat} .<n>. (rem: int(n), f: !Font, index: int, last: FaceUse): FaceUse =
+fun load_embedded_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
+    rem: int(n),
+    f: !Font,
+    index: int(i),
+    last: FaceUse
+): FaceUse =
     if rem = 0 then
         last
     else let
@@ -128,7 +117,7 @@ fun load_embedded_from{n:nat} .<n>. (rem: int(n), f: !Font, index: int, last: Fa
         if use.used then
             use
         else
-            load_embedded_from(rem - 1, f, iadd(index, 1), use)
+            load_embedded_from(rem - 1, f, index + 1, use)
     end
 
 (* The build-time default face first, then any other embedded face. *)

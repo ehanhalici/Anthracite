@@ -5,6 +5,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
@@ -22,22 +23,28 @@ staload "data_font/resources/private/font_catalog.sats"
 
 macdef TTC_SAMPLE_REF = "embedded:SGr-Iosevka-Regular"
 
-(* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (checked once by atlas_sum). *)
-fun atlas_cols{k,c,x,w,y:nat | c + k <= w; x + w <= 1024; y < 1024} .<k>. (
+(* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (checked once by atlas_sum).
+   a is the sum of the c cells of this row before the cell c: each cell is a byte, so it is at
+   most 255 * c, and a row of at most 1024 cells sums to at most 261120. *)
+fun atlas_cols{k,c,x,w,y,a:nat | c + k <= w; x + w <= 1024; y < 1024; a <= 255 * c} .<k>. (
     left: int(k),
     f: !Font,
     c: int(c),
     x: int(x),
     w: int(w),
     row: int(y),
-    a: int
-): int =
+    a: int(a)
+): [s:nat | s <= 255 * w] int(s) =
     if left = 0 then
         a
     else
         atlas_cols(left - 1, f, c + 1, x, w, row, a + atlas_get(f, x + c, row))
 
-fun atlas_sum_rows{k,r,x,y,w,h:nat | r + k <= h; x + w <= 1024; y + h <= 1024} .<k>. (
+(* acc is the sum of the r rows before row r: at most 261120 for each of them. *)
+fun atlas_sum_rows
+    {k,r,x,y,w,h,acc:nat | r + k <= h; x + w <= 1024; y + h <= 1024; acc <= 261120 * r}
+    .<k>.
+(
     left: int(k),
     f: !Font,
     x: int(x),
@@ -45,16 +52,17 @@ fun atlas_sum_rows{k,r,x,y,w,h:nat | r + k <= h; x + w <= 1024; y + h <= 1024} .
     w: int(w),
     h: int(h),
     row: int(r),
-    acc: int
-): int =
+    acc: int(acc)
+): [s:nat | s <= 261120 * h] int(s) =
     if left = 0 then
         acc
     else let
-        val acc2 = atlas_cols(w, f, 0, x, w, y + row, acc)
+        val acc2 = atlas_cols(w, f, 0, x, w, y + row, 0)
     in
-        atlas_sum_rows(left - 1, f, x, y, w, h, row + 1, acc2)
+        atlas_sum_rows(left - 1, f, x, y, w, h, row + 1, acc + acc2)
     end
 
+(* The box is parsed once; one that leaves the atlas sums to 0. *)
 fun atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int): int = let
     val x = airlock_int(x0)
     and y = airlock_int(y0)
@@ -69,9 +77,13 @@ in
         0
     else if h <= 0 then
         0
-    else if x + w > 1024 then
+    else if x >= 1024 then
         0
-    else if y + h > 1024 then
+    else if y >= 1024 then
+        0
+    else if w > 1024 - x then
+        0
+    else if h > 1024 - y then
         0
     else
         atlas_sum_rows(h, f, x, y, w, h, 0, 0)
@@ -83,22 +95,23 @@ in
     atlas_sum(f, g.x0, g.y0, g.bw, g.bh)
 end
 
-fun chk_lower(b: int): int =
-    if ige(b, 65) andalso ile(b, 90) then
-        iadd(b, 32)
-    else
-        b
+fun chk_lower{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
+    if b < 65 then b else if b > 90 then b else b + 32
 
 (* Both names lie inside the table (o + l <= cn, compared once per pair by the caller),
-   so every byte read below is proven; k < l1 and k < l2 hold where a byte is read. *)
-fun chk_cmp_ci{cn,o1,l1,o2,l2,k:nat | o1 + l1 <= cn; o2 + l2 <= cn; k <= l1} .<l1-k>. (
+   so every byte read below is proven; k < l1 and k < l2 hold where a byte is read. The
+   answer is the order of the two names ignoring ASCII case: ~1, 0 or 1. *)
+fun chk_cmp_ci
+    {cn,o1,l1,o2,l2,k:nat | o1 + l1 <= cn; o2 + l2 <= cn; k <= l1; cn <= SZ_MAX}
+    .<l1-k>.
+(
     b: !BufN(cn),
     o1: int(o1),
     l1: int(l1),
     o2: int(o2),
     l2: int(l2),
     k: int(k)
-): int =
+): [r:int | ~1 <= r; r <= 1] int(r) =
     if k >= l1 then
         (if k >= l2 then 0 else ~1)
     else if k >= l2 then
@@ -107,26 +120,24 @@ fun chk_cmp_ci{cn,o1,l1,o2,l2,k:nat | o1 + l1 <= cn; o2 + l2 <= cn; k <= l1} .<l
         val c1 = chk_lower(bufn_get(b, o1 + k))
         val c2 = chk_lower(bufn_get(b, o2 + k))
     in
-        if ilt(c1, c2) then
+        if c1 < c2 then
             ~1
-        else if igt(c1, c2) then
+        else if c1 > c2 then
             1
         else
             chk_cmp_ci(b, o1, l1, o2, l2, k + 1)
     end
 
-(* The listing records give the name spans; a span outside the names table is a broken listing. *)
-fun chk_names_ordered{cn:nat}(
+(* The listing records give the name spans, read from the meta table as words; a span outside
+   the names table is a broken listing. A span o + l reaches past the table when o is past it,
+   or l is past what is left after o (o + l itself is never formed). *)
+fun chk_names_ordered{cn:nat | cn <= SZ_MAX}(
     names: !BufN(cn),
-    pno0: int,
-    pnl0: int,
-    no0: int,
-    nl0: int
+    pno: I32,
+    pnl: I32,
+    no: I32,
+    nl: I32
 ): bool = let
-    val pno = airlock_int(pno0)
-    val pnl = airlock_int(pnl0)
-    val no = airlock_int(no0)
-    val nl = airlock_int(nl0)
     val cap = bufn_capacity(names)
 in
     if pno < 0 then
@@ -137,29 +148,30 @@ in
         false
     else if nl < 0 then
         false
-    else if pno + pnl > cap then
+    else if pno > cap then
         false
-    else if no + nl > cap then
+    else if pnl > cap - pno then
+        false
+    else if no > cap then
+        false
+    else if nl > cap - no then
         false
     else
-        ile(chk_cmp_ci(names, pno, pnl, no, nl, 0), 0)
+        chk_cmp_ci(names, pno, pnl, no, nl, 0) <= 0
 end
 
 (* Record i < cnt holds from the invariant i + rem = cnt; 16*cnt <= cm covers its words. *)
-fun chk_entries_m{n,cn,cm,cnt,i:nat | i + n == cnt; 16 * cnt <= cm} .<n>. (
-    rem: int(n),
-    names: !BufN(cn),
-    meta: !BufN(cm),
-    i: int(i),
-    cnt: int(cnt)
-): bool =
+fun chk_entries_m
+    {n,cn,cm,cnt,i:nat | i + n == cnt; 16 * cnt <= cm; cn <= SZ_MAX; cm <= SZ_MAX}
+    .<n>.
+(rem: int(n), names: !BufN(cn), meta: !BufN(cm), i: int(i), cnt: int(cnt)): bool =
     if rem = 0 then
         true
     else let
         val pl = bufn_get32(meta, 4 * i + 1)
         val no = bufn_get32(meta, 4 * i + 2)
         val nl = bufn_get32(meta, 4 * i + 3)
-        val entry_ok = igt(nl, 0) andalso igt(pl, nl)
+        val entry_ok = nl > 0 andalso pl > nl
         val order_ok =
             if i > 0 then let
                 val pno = bufn_get32(meta, 4 * (i - 1) + 2)
@@ -175,21 +187,19 @@ fun chk_entries_m{n,cn,cm,cnt,i:nat | i + n == cnt; 16 * cnt <= cm} .<n>. (
             false
     end
 
-(* The listing (possibly empty) is ordered and the default face, when set, is listed. *)
-fun embedded_records_ok{cn,cm:nat}(names: !BufN(cn), meta: !BufN(cm), c: int): bool = let
-    val cnt = airlock_int(c)
-in
-    if cnt < 0 then let
-        val () = println!("event=font_check_listing status=rejected reason=negative_count")
-    in
-        false
-    end else if bufn_capacity(meta) >= 16 * cnt then
+(* The listing (possibly empty) is ordered and the default face, when set, is listed. The
+   records are checked only when the meta table holds 16 bytes for each: cnt <= cap / 16. *)
+fun embedded_records_ok{cn,cm,c:nat | cn <= SZ_MAX; cm <= SZ_MAX}(
+    names: !BufN(cn),
+    meta: !BufN(cm),
+    cnt: int(c)
+): bool =
+    if cnt <= bufn_capacity(meta) / 16 then
         chk_entries_m(cnt, names, meta, 0, cnt)
     else
         false
-end
 
-fun embedded_entries_ok(names: &Buf >> _, meta: &Buf >> _, c: int): bool = let
+fun embedded_entries_ok{c:nat}(names: &Buf >> _, meta: &Buf >> _, c: int(c)): bool = let
     val () = buf_index_var(names)
     val () = buf_index_var(meta)
     val records = embedded_records_ok(names, meta, c)
