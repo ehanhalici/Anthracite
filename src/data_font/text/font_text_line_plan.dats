@@ -1,4 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"

@@ -3,38 +3,21 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/private/font_native_owner.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 
-(* A byte past the logical length reads as ~1 (buf_peek), so one more than the byte is a non-negative word of 0..256. *)
-fun hash{n:nat} .<n>. (left: int(n), b: !Buf, i: int, h: int): int =
+(* A byte past the logical length reads as ~1 (buf_peek), so one more than the byte is a non-negative word of 0..256.
+   The walk counts left down to 0 and reads the byte at len - left (a subtraction of two naturals), so no
+   running index is incremented. The hash is reduced modulo 8192 at every step: h stays below 8192, and
+   31 * h + 256 is far below the int range. *)
+fun hash{L,n:nat | n <= L} .<n>. (len: int(L), left: int(n), b: !Buf, h: natLt(8192)): natLt(8192) =
     if left = 0 then
         h
     else
-        hash(left - 1, b, iadd(i, 1), imod(iadd(imul(h, 31), iadd(buf_peek(b, i), 1)), 8192))
-
-(* The hash is already reduced modulo 8192; the bucket is parsed once into its static range. *)
-fun bucket_of(h: int): natLt(8192) = let
-    val x = airlock_int(h)
-in
-    if x >= 0 then (if x < 8192 then x else 0) else 0
-end
-
-(* The lookup and the insertion refuse a negative length before they build a key, so the logged branch is a defensive fallback only. *)
-fun hash_of(b: !Buf, n: int): int = let
-    val l = airlock_int(n)
-in
-    if l >= 0 then
-        hash(l, b, 0, 0)
-    else let
-        val () = println!("event=font_text_metric_key status=rejected reason=negative_length")
-    in
-        0
-    end
-end
+        hash(len, left - 1, b, (h * 31 + (buf_peek(b, len - left) + 1)) % 8192)
 
 implement font_text_metric_key(f, b, n, px) = let
     val p = font_native_current(f, GlyphPrimaryFace())
@@ -53,19 +36,19 @@ in
         fallbackGeneration = a.generation,
         symbolGeneration = y.generation,
         emojiGeneration = e.generation,
-        bucket = bucket_of(hash_of(b, n))
+        bucket = hash(n, n, b, 0)
     }
 end
 
 (* Slot w of the table: slot < 4*b and field < 13 give word 13*slot+field < 52*b. *)
-fun word{b:pos}{s,f:nat | s < 4 * b; f < 13}(
+fun word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
     t: !BufN(208 * b),
     nb: int(b),
     slot: int(s),
     field: int(f)
-): int = bufn_get32(t, 13 * slot + field)
+): I32 = bufn_get32(t, 13 * slot + field)
 
-fun bytes{a:pos}{n,o,i:nat | o + i + n <= a} .<n>. (
+fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     left: int(n),
     arena: !BufN(a),
     b: !Buf,
@@ -78,23 +61,23 @@ fun bytes{a:pos}{n,o,i:nat | o + i + n <= a} .<n>. (
         ieq(bufn_get(arena, offset + i), buf_peek(b, i))
             andalso bytes(left - 1, arena, b, offset, i + 1)
 
-(* The stored offset is table data: one range check per record, then the arena bytes are proven. *)
-fun arena_match{b,a:pos}(
+(* The stored offset is table data: it is read once as a word and range-checked against the arena
+   (0 <= offset <= a, then the key length against what is left of the arena); the arena bytes are then proven. *)
+fun arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     t: !BufN(208 * b),
     nb: int(b),
     arena: !BufN(a),
     na: int(a),
     b: !Buf,
-    length: int,
+    length: Sz,
     slot: natLt(4 * b)
 ): bool = let
-    val offset = airlock_int(word(t, nb, slot, 1))
-    val n = airlock_int(length)
+    val offset = word(t, nb, slot, 1)
 in
     if offset >= 0 then (
-        if n >= 0 then (
-            if offset + n <= na then
-                bytes(n, arena, b, offset, 0)
+        if offset <= na then (
+            if length <= na - offset then
+                bytes(length, arena, b, offset, 0)
             else
                 false
         ) else

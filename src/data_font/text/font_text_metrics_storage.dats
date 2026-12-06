@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
 
@@ -44,12 +45,12 @@ in
     bufn_free(table)
 end
 
-fun word{b:pos}{s,f:nat | s < 4 * b; f < 13}(
+fun word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
     t: !BufN(208 * b),
     nb: int(b),
     slot: int(s),
     field: int(f)
-): int = bufn_get32(t, 13 * slot + field)
+): I32 = bufn_get32(t, 13 * slot + field)
 
 (* The matching way, in a flat record: found => at < 4*b, otherwise at = 0. *)
 typedef MetricWay(b:int) = [f:bool][k:int | (f && k >= 0 && k < 4 * b) || (~f && k == 0)] @{
@@ -57,7 +58,7 @@ typedef MetricWay(b:int) = [f:bool][k:int | (f && k >= 0 && k < 4 * b) || (~f &&
     at = int(k)
 }
 
-fun find{b,a:pos}{n,i:nat | i + n <= 4 * b} .<n>. (
+fun find{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}{n,i:nat | i + n <= 4 * b} .<n>. (
     left: int(n),
     table: !BufN(208 * b),
     nb: int(b),
@@ -77,34 +78,44 @@ fun find{b,a:pos}{n,i:nat | i + n <= 4 * b} .<n>. (
 (* The key's bucket (0..8191) reduced to this table's b buckets. *)
 (* The main table has 8192 buckets, so its bucket is the hash itself: no division on that path. *)
 fun bucket_in{h:nat}{b:pos}(h: int(h), nb: int(b)): [r:nat | r < b] int(r) =
-    if h < nb then
-        h
-    else let
-        val (_ | r) = g1int_nmod2(h, nb)
-    in
-        r
-    end
+    if h < nb then h else h % nb
 
-fun base_of{b:pos}(k: FontTextMetricKey, nb: int(b)): [x:nat | x + 4 <= 4 * b] int(x) =
-    4 * bucket_in(k.bucket, nb)
+fun base_of{b:pos | 208 * b <= SZ_MAX}(
+    k: FontTextMetricKey,
+    nb: int(b)
+): [x:nat | x + 4 <= 4 * b] int(x) = 4 * bucket_in(k.bucket, nb)
 
-implement font_text_metrics_lookup(m, f, b, n, px) =
-    if ilt(n, 0) orelse igt(n, buf_len(b)) then
-        @{found = false, value = 0}
-    else let
-        val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
-        val k = font_text_metric_key(f, b, n, px)
-    in
-        case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
-        | @{found = true, at = i} => @{found = true, value = word(table, nb, i, 8)}
-        | @{found = false, at = _} => let
-                val () = trace(on, k)
-            in
-                @{found = false, value = 0}
-            end
-    end
+(* A miss: the flag is false and the value is 0, as the record type states. *)
+fun absent(): FontTextMetricRead = @{found = false, value = 0}
 
-fun record{b:pos}(
+(* The length is parsed once against the source: 0 <= n <= buf_len(b), so it is a size and the key is built from
+   a natural. A length outside that range is a miss (and is not traced: no key exists for it). *)
+implement font_text_metrics_lookup(m, f, b, n0, px) = let
+    val n = airlock_int(n0)
+in
+    if n >= 0 then (
+        if n <= buf_len(b) then let
+            val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
+            val k = font_text_metric_key(f, b, n, px)
+        in
+            case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
+            | @{found = true, at = i} => let
+                    val v = word(table, nb, i, 8)
+                in
+                    @{found = true, value = v}
+                end
+            | @{found = false, at = _} => let
+                    val () = trace(on, k)
+                in
+                    absent()
+                end
+        end else
+            absent()
+    ) else
+        absent()
+end
+
+fun record{b:pos | 208 * b <= SZ_MAX}(
     t: !BufN(208 * b),
     nb: int(b),
     slot: natLt(4 * b),
@@ -128,21 +139,26 @@ in
     bufn_set32(t, 13 * slot, 1)
 end
 
-(* false when a byte lies past the logical length of b (buf_peek reports ~1): nothing is then recorded. *)
-fun copy{a:pos}{n,o,i:nat | o + i + n <= a} .<n>. (
+(* Whether the key bytes were all copied: Stopped when a byte lies past the logical length of b (buf_peek reports ~1),
+   and nothing is then recorded. *)
+datatype Copy =
+      Copied
+    | Stopped
+
+fun copy{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     left: int(n),
     arena: !BufN(a),
     b: !Buf,
     offset: int(o),
     i: int(i)
-): bool =
+): Copy =
     if left = 0 then
-        true
+        Copied()
     else let
         val v = buf_peek(b, i)
     in
         if v < 0 then
-            false
+            Stopped()
         else let
             val () = bufn_set(arena, offset + i, v)
         in
@@ -150,7 +166,7 @@ fun copy{a:pos}{n,o,i:nat | o + i + n <= a} .<n>. (
         end
     end
 
-fun vacant{b:pos}{n,i:nat | i + n <= 4 * b} .<n>. (
+fun vacant{b:pos | 208 * b <= SZ_MAX}{n,i:nat | i + n <= 4 * b} .<n>. (
     left: int(n),
     table: !BufN(208 * b),
     nb: int(b),
@@ -159,33 +175,26 @@ fun vacant{b:pos}{n,i:nat | i + n <= 4 * b} .<n>. (
 ): natLt(4 * b) =
     if left = 0 then
         victim
-    else if ieq(word(table, nb, i, 0), 0) then
+    else if word(table, nb, i, 0) = 0 then
         i
     else
         vacant(left - 1, table, nb, i + 1, victim)
 
-(* The rotating victim is the first way plus cursor mod 4, parsed once into 0..3. *)
-fun victim_of{b:pos}{x:nat | x + 4 <= 4 * b}(
+(* The rotating victim is the first way plus cursor mod 4: the cursor is a natural (it lies inside the arena). *)
+fun victim_of{b:pos | 208 * b <= SZ_MAX}{x:nat | x + 4 <= 4 * b}(
     nb: int(b),
     base: int(x),
-    cursor: int
-): natLt(4 * b) = let
-    val r = airlock_int(imod(cursor, 4))
-in
-    if r >= 0 then
-        (if r < 4 then base + r else base)
-    else
-        base
-end
+    cursor: Nat
+): natLt(4 * b) = base + cursor % 4
 
-fun admission{b,a:pos}(
+fun admission{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     t: !BufN(208 * b),
     arena: !BufN(a),
     na: int(a),
     nb: int(b),
     b: !Buf,
     k: FontTextMetricKey,
-    cursor: int
+    cursor: Nat
 ): natLt(4 * b) = let
     val base = base_of(k, nb)
 in
@@ -194,7 +203,7 @@ in
     | @{found = false, at = _} => vacant(4, t, nb, base, victim_of(nb, base, cursor))
 end
 
-fun zeroed{b:pos}(t: &BufN(208 * b) >> BufN(208 * b), nb: int(b)): void = let
+fun zeroed{b:pos | 208 * b <= SZ_MAX}(t: &BufN(208 * b) >> BufN(208 * b), nb: int(b)): void = let
     var raw: Buf = buf_index_close(t)
     val () = buf_zero(raw)
     val [c:int] reopened = buf_index_open(raw)
@@ -208,19 +217,23 @@ in
     end
 end
 
-(* The write start is parsed once: start + n stays inside the arena, else the table restarts at 0. *)
-fun start_of{a:pos}{n:nat | n <= a}(
-    cursor: int,
+(* The write starts at the cursor while the key still fits what is left of the arena (n <= a - cursor), else at 0. *)
+fun start_of{a:pos | a <= SZ_MAX}{n:nat | n <= a}(
+    cursor: natLte(a),
     n: int(n),
     na: int(a)
-): [s:nat | s + n <= a] int(s) = let
-    val c = airlock_int(cursor)
-in
-    if c >= 0 then
-        (if c + n <= na then c else 0)
-    else
-        0
-end
+): [s:nat | s + n <= a] int(s) = if n <= na - cursor then cursor else 0
+
+(* The cursor after a write: behind the key just copied, or at its start when nothing was recorded. *)
+fun cursor_after{a:pos | a <= SZ_MAX}{n,s:nat | s + n <= a}(
+    done: Copy,
+    start: int(s),
+    n: int(n),
+    na: int(a)
+): natLte(a) =
+    case+ done of
+    | Copied() => start + n
+    | Stopped() => start
 
 (* In place: the owner keeps its box; the table is zeroed when the arena wraps. *)
 fun insert_at(
@@ -236,19 +249,19 @@ fun insert_at(
 in
     if n >= 0 then (
         if n <= na then let
-            val fits = igt(cursor, isub(na, n))
-            val () = if fits then zeroed(table, nb) else ()
+            val () = if cursor > na - n then zeroed(table, nb) else ()
             val start = start_of(cursor, n, na)
             val k = font_text_metric_key(f, b, n, px)
             val copied = copy(n, arena, b, start, 0)
             val () =
-                if copied then let
-                    val target = admission(table, arena, na, nb, b, k, start)
-                    val () = record(table, nb, target, k, start, value)
-                in
-                    cursor := iadd(start, n)
-                end else
-                    cursor := start
+                case+ copied of
+                | Copied() => let
+                        val target = admission(table, arena, na, nb, b, k, start)
+                    in
+                        record(table, nb, target, k, start, value)
+                    end
+                | Stopped() => ()
+            val () = cursor := cursor_after(copied, start, n, na)
             prval () = fold@(m)
         in
             ()

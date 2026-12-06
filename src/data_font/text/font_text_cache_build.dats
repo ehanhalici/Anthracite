@@ -1,11 +1,12 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 
-fun fresh(
+fun fresh{n:nat | n <= SZ_MAX}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     b: !Buf,
-    length: int,
+    length: int(n),
     options: FontSpanOptions
 ): Option_vt(FontSpanFailure) =
     case+ font_span_make(f, assets, b, length, options) of
@@ -14,7 +15,7 @@ fun fresh(
             var key = buf_make(length)
             val () = buf_append_at(key, b, 0, length)
             val old = slot
-            val tail = font_text_cache_retain(old, 127, isub(262144, length))
+            val tail = font_text_cache_retain_sized(old, 127, 262144 - length)
             val () = slot := Some_vt(FontTextCache(key, layout, options.scale.yPpem, tail))
         in
             None_vt()
@@ -57,12 +58,12 @@ in
         end
 end
 
-fun selected(
+fun selected{n:nat | n <= SZ_MAX}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     b: !Buf,
-    length: int,
+    length: int(n),
     options: FontSpanOptions
 ): Option_vt(FontSpanFailure) =
     case+ slot of
@@ -102,10 +103,16 @@ fun head{a:bool}(
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)
 
-implement font_text_cache_prepare(slot, f, assets, b, length, options) =
-    if ilt(length, 0) orelse igt(length, buf_cap(b)) then
+(* The length is parsed once against the buffer: 0 <= length <= its capacity (a size), else the request is refused. *)
+implement font_text_cache_prepare(slot, f, assets, b, length0, options) = let
+    val length = airlock_int(length0)
+in
+    if length < 0 then
+        Some_vt(SpanAnalysis())
+    else if length > buf_cap(b) then
         Some_vt(SpanAnalysis())
     else if head(slot, f, b, length, options.scale.yPpem) then
         None_vt()
     else
         selected(slot, f, assets, b, length, options)
+end

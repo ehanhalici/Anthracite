@@ -1,4 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun resolved{b:bool}(slot: !option_vt(FontTextCache, b)): FontTextResult =
     case+ slot of

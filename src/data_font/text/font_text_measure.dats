@@ -1,30 +1,28 @@
 #include "data_font/private/font_text_internal.hats"
+#include "data_font/text/font_text_pixels.hats"
+#include "foundation/arith_strict.hats"
 staload "core_runtime/performance.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 
-fun pixels(value: int): int = iadd(idiv(value, 64), if ieq(imod(value, 64), 0) then 0 else 1)
-
-fun measured{b:bool}(slot: !option_vt(FontTextCache, b)): FontTextResult =
+(* The width of the prepared layout in pixels; it is recorded in the metrics table as it is answered, so only a ready
+   width is ever recorded (a failed layout answers its error and records nothing). *)
+fun measured{b:bool}(
+    slot: !option_vt(FontTextCache, b),
+    metrics: &FontTextMetrics >> FontTextMetrics,
+    f: !Font,
+    source: !Buf,
+    length: int,
+    px: int
+): FontTextResult =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
-            val+ FontTextCache(key, layout, px, tail) = cache
+            val+ FontTextCache(key, layout, size, tail) = cache
+            val width = pixels(font_span_width(layout))
+            val () = font_text_metrics_insert(metrics, f, source, length, px, width)
         in
-            font_text_valued(pixels(font_span_width(layout)))
+            font_text_valued(width)
         end
-
-fun remember(
-    result: FontTextRead,
-    metrics: &FontTextMetrics >> FontTextMetrics,
-    f: !Font,
-    b: !Buf,
-    n: int,
-    px: int
-): void =
-    case+ result.issue of
-    | FontTextReady() => font_text_metrics_insert(metrics, f, b, n, px, result.value)
-    | FontTextFailed() => ()
-    | FontTextInactive() => ()
 
 fun miss(
     f: !Font,
@@ -34,18 +32,10 @@ fun miss(
     b: !Buf,
     length: int,
     options: FontSpanOptions
-): FontTextResult = let
-    val prepared = font_text_cache_prepare(cache, f, assets, b, length, options)
-    val result = (
-        case+ prepared of
-        | ~Some_vt(error) => font_text_layout_error(error)
-        | ~None_vt() => measured(cache)
-    ): FontTextResult
-    val (seal | read) = result
-    val () = remember(read, metrics, f, b, length, options.scale.yPpem)
-in
-    (seal | read)
-end
+): FontTextResult =
+    case+ font_text_cache_prepare(cache, f, assets, b, length, options) of
+    | ~Some_vt(error) => font_text_layout_error(error)
+    | ~None_vt() => measured(cache, metrics, f, b, length, options.scale.yPpem)
 
 fun width_with(
     f: !Font,

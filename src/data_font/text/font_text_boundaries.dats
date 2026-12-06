@@ -4,6 +4,7 @@ staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/line_break/line_types.sats"
 staload "data_text/bidi/bidi_types.sats"
+staload "foundation/arith.sats"
 
 fun break_code(b: LineBreak): int =
     case+ b of
@@ -18,32 +19,28 @@ in
     flags
 end
 
-(* A scalar start comes from the analysis; it is parsed once against the flag table and an
-   out-of-range one is reported as false (the caller falls back to the no-break table). *)
-fun flag_put{c:nat}(flags: !BufN(c), at: int, code: int): bool = let
-    val s = airlock_int(at)
-in
-    if s >= 0 then (
-        if s < bufn_capacity(flags) then let
-            val () = bufn_set(flags, s, code)
-        in
-            true
-        end else
-            false
-    ) else
+(* A scalar start comes from the analysis (a natural); a start past the flag table is reported as false
+   (the caller falls back to the no-break table). *)
+fun flag_put{c,a:nat}(flags: !BufN(c), at: int(a), code: int): bool =
+    if at < bufn_capacity(flags) then let
+        val () = bufn_set(flags, at, code)
+    in
+        true
+    end else
         false
-end
 
-fun fill{n,m,i,c:nat | i + m <= n} .<m>. (
+(* left counts the scalars still to visit; the scalar at hand is total - left, so no index is incremented. *)
+fun fill{n,m,c:nat | m <= n} .<m>. (
     left: int(m),
     a: !NativeTextAnalysisOf(n),
     flags: !BufN(c),
-    i: int(i)
+    total: int(n)
 ): bool =
     if left = 0 then
         true
     else let
         val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+        val i = arith_sub(total, left)
         val ok =
             if native_text_analysis_grapheme_at(a, i) then
                 flag_put(
@@ -55,7 +52,7 @@ fun fill{n,m,i,c:nat | i + m <= n} .<m>. (
                 true
     in
         if ok then
-            fill(left - 1, a, flags, i + 1)
+            fill(arith_sub(left, 1), a, flags, total)
         else
             false
     end
@@ -65,7 +62,8 @@ fun analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)): BufN(L + 1) 
     | ~NativeAnalysisRejected(e) => fallback_flags(n)
     | ~NativeAnalysisAccepted(a) => let
             val flags = bufn_make(n + 1)
-            val filled = fill(native_text_analysis_count(a), a, flags, 0)
+            val count = native_text_analysis_count(a)
+            val filled = fill(count, a, flags, count)
             val () = bufn_set(flags, n, 5)
             val () = native_text_analysis_dispose(a)
         in
@@ -112,8 +110,8 @@ in
     flags
 end
 
-fun metrics_fallback{L:nat}(length: int(L)): WrapTablesOf(L) =
-    WrapTables(fallback_flags(length), bufn_make(4 * length + 4))
+fun metrics_fallback{L:nat | L <= 536870910}(length: int(L)): WrapTablesOf(L) =
+    WrapTables(fallback_flags(length), bufn_make(arith_add(arith_mul(4, length), 4)))
 
 fun cached_metrics{b:bool}{L:nat | L <= 536870910}(
     state: !option_vt(FontTextCache, b),
@@ -129,7 +127,7 @@ fun cached_metrics{b:bool}{L:nat | L <= 536870910}(
 
 (* The scan starts at i and stays inside the flag table: the byte at the source length is a mandatory break, so a table
    walk that reaches the end of the table without one is a broken analysis. *)
-fun mandatory{m,i,c:nat | i + m <= c} .<m>. (
+fun mandatory{m,i,c:nat | i + m <= c; c <= 536870911} .<m>. (
     left: int(m),
     flags: !BufN(c),
     i: int(i)
@@ -139,33 +137,48 @@ fun mandatory{m,i,c:nat | i + m <= c} .<m>. (
     else if ieq(bufn_get(flags, i), 5) then
         i
     else
-        mandatory(left - 1, flags, i + 1)
+        mandatory(arith_sub(left, 1), flags, arith_add(i, 1))
 
-(* The segment end: the start and the room (source bytes past base) are parsed once; None when either lies outside. *)
-fun segment_end{c:nat}(flags: !BufN(c), room: int, base: int): Option_vt(int) = let
-    val i = airlock_int(iadd(base, 1))
-    val r = airlock_int(room)
+(* The end of the segment that starts at base: a flat record (no box per segment). When the scan starts inside the
+   table, ended is true and at is the position of the first mandatory break past base (at least base + 1); else ended is false. *)
+typedef SegmentEnd(b:int) = [e:bool][j:int | ~e || b + 1 <= j] @{
+    ended = bool(e),
+    at = int(j)
+}
+
+(* room is the number of source bytes past base; the scan covers at most that many flags, and at most what the table still holds. *)
+fun segment_end{c,b,r:nat | c <= 536870911; b + r <= SZ_MAX}(
+    flags: !BufN(c),
+    room: int(r),
+    base: int(b)
+): SegmentEnd(b) = let
+    val i = arith_add(base, 1)
 in
-    if i >= 0 then (
-        if i <= bufn_capacity(flags) then (
-            if r >= 0 then let
-                val avail = bufn_capacity(flags) - i
-            in
-                if r <= avail then
-                    Some_vt(mandatory(r, flags, i))
-                else
-                    Some_vt(mandatory(avail, flags, i))
-            end else
-                None_vt()
-        ) else
-            None_vt()
-    ) else
-        None_vt()
+    if i <= bufn_capacity(flags) then let
+        val avail = arith_sub(bufn_capacity(flags), i)
+    in
+        if room <= avail then let
+            val j = mandatory(room, flags, i)
+        in
+            @{ended = true, at = j}
+        end else let
+            val j = mandatory(avail, flags, i)
+        in
+            @{ended = true, at = j}
+        end
+    end else
+        @{ended = false, at = 0}
 end
 
 (* Segment words 1..count land at base+1..base+count of the whole tables. *)
 fun merge
-    {m,i,b,c,d,e,g:nat | b + i + m <= c; 4 * (b + i + m) <= d; i + m <= e; 4 * (i + m) <= g}
+    {m,i,b,c,d,e,g:nat |
+        b + i + m <= c;
+        4 * (b + i + m) <= d;
+        i + m <= e;
+        4 * (i + m) <= g;
+        c <= 536870911
+    }
     .<m>.
 (
     left: int(m),
@@ -180,56 +193,60 @@ fun merge
     if left = 0 then
         ()
     else let
-        val () = bufn_set(flags, base + i, bufn_get(local_flags, i))
+        val at = arith_add(base, i)
+        val () = bufn_set(flags, at, bufn_get(local_flags, i))
         val sum = g0int2int_int_llint(total) + g0int2int_int_llint(bufn_get32(local_advances, i))
-        val () = bufn_set32(advances, base + i, airlock_i32(sum))
+        val () = bufn_set32(advances, at, airlock_i32(sum))
     in
-        merge(left - 1, flags, advances, local_flags, local_advances, base, total, i + 1)
+        merge(
+            arith_sub(left, 1),
+            flags,
+            advances,
+            local_flags,
+            local_advances,
+            base,
+            total,
+            arith_add(i, 1)
+        )
     end
 
-(* The segment range is parsed once against all four tables; a range that does not fit is a broken segmentation (false). *)
-fun merge_segment{c,d,e,g:nat}(
+(* The segment [base, finish) must lie inside all four tables: the flags (finish < their count), the advances
+   (4 * finish + 4 <= their bytes) and the local tables of its own length; a range that does not fit is a broken
+   segmentation (false). *)
+fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911}(
     flags: !BufN(c),
     advances: !BufN(d),
     local_flags: !BufN(e),
     local_advances: !BufN(g),
-    base: int,
-    finish: int
-): bool = let
-    val b = airlock_int(base)
-    val fin = airlock_int(finish)
-in
-    if b >= 0 then (
-        if b <= fin then (
-            if fin < bufn_capacity(flags) then (
-                if 4 * fin + 4 <= bufn_capacity(advances) then (
-                    if fin - b + 1 <= bufn_capacity(local_flags) then (
-                        if 4 * (fin - b) + 4 <= bufn_capacity(local_advances) then let
-                            val () = merge(
-                                fin - b,
-                                flags,
-                                advances,
-                                local_flags,
-                                local_advances,
-                                b,
-                                bufn_get32(advances, b),
-                                1
-                            )
-                        in
-                            true
-                        end else
-                            false
-                    ) else
-                        false
-                ) else
+    base: int(b),
+    finish: int(j)
+): bool =
+    if finish < bufn_capacity(flags) then (
+        if arith_add(arith_mul(4, finish), 4) <= bufn_capacity(advances) then let
+            val span = arith_sub(finish, base)
+        in
+            if arith_add(span, 1) <= bufn_capacity(local_flags) then (
+                if arith_add(arith_mul(4, span), 4) <= bufn_capacity(local_advances) then let
+                    val () = merge(
+                        span,
+                        flags,
+                        advances,
+                        local_flags,
+                        local_advances,
+                        base,
+                        bufn_get32(advances, base),
+                        1
+                    )
+                in
+                    true
+                end else
                     false
             ) else
                 false
-        ) else
+        end else
             false
     ) else
         false
-end
 
 fun segment_tables{L:nat | L <= 536870910}(
     f: !Font,
@@ -253,12 +270,12 @@ in
     result
 end
 
-fun merged_segment{c,d,L:nat}(
+fun merged_segment{c,d,L,b,j:nat | b < j; c <= 536870911}(
     flags: !BufN(c),
     advances: !BufN(d),
     part: WrapTablesOf(L),
-    base: int,
-    finish: int
+    base: int(b),
+    finish: int(j)
 ): bool = let
     val+ ~WrapTables(lf, la) = part
     val merged = merge_segment(flags, advances, lf, la, base, finish)
@@ -268,41 +285,37 @@ in
     merged
 end
 
-(* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false). *)
-fun segment_step{c,d:nat}(
+(* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false).
+   The segment ends past its start (the scan starts at base + 1), so its length is positive. *)
+fun segment_step{c,d,b,j:nat | b < j; c <= 536870911}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
     flags: !BufN(c),
     advances: !BufN(d),
-    base: int,
-    finish: int,
+    base: int(b),
+    finish: int(j),
     options: FontSpanOptions
 ): bool = let
-    val seg_len = airlock_int(isub(finish, base))
+    val seg_len = arith_sub(finish, base)
 in
-    if seg_len >= 0 then (
-        if seg_len <= 536870910 then
-            merged_segment(
-                flags,
-                advances,
-                segment_tables(f, assets, cache, source, base, seg_len, options),
-                base,
-                finish
-            )
-        else
-            false
-    ) else let
-        val () = println!("event=font_text_wrap_metrics status=rejected reason=inverted_segment")
-    in
+    if seg_len <= 536870910 then
+        merged_segment(
+            flags,
+            advances,
+            segment_tables(f, assets, cache, source, base, seg_len, options),
+            base,
+            finish
+        )
+    else
         false
-    end
 end
 
-(* left is the number of source bytes past base; a segment ends at a mandatory
-   break, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
-fun segments{n,c,d:nat} .<n>. (
+(* left is the number of source bytes past the cursor, which stands at total - left; a segment ends at a mandatory
+   break past the cursor, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
+fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
+    total: int(T),
     left: int(n),
     f: !Font,
     assets: !NativeTextAssets,
@@ -310,50 +323,46 @@ fun segments{n,c,d:nat} .<n>. (
     source: !Buf,
     flags: !BufN(c),
     advances: !BufN(d),
-    base: int,
     options: FontSpanOptions
 ): bool =
     if left = 0 then
         true
-    else
-        case+ segment_end(flags, isub(buf_len(source), base), base) of
-        | ~None_vt() => let
+    else let
+        val base = arith_sub(total, left)
+    in
+        case+ segment_end(flags, left, base) of
+        | @{ended = false, at = _} => let
                 val () = println!(
                     "event=font_text_wrap_metrics status=rejected reason=segment_out_of_range"
                 )
             in
                 false
             end
-        | ~Some_vt(finish) => let
+        | @{ended = true, at = finish} => let
                 val merged =
                     segment_step(f, assets, cache, source, flags, advances, base, finish, options)
-                val next = imax(iadd(base, 1), finish)
-                val step = airlock_pos(isub(next, base))
+                val step = arith_sub(finish, base)
             in
                 if not(merged) then
                     false
                 else if step < left then
-                    segments(left - step, f, assets, cache, source, flags, advances, next, options)
+                    segments(
+                        total,
+                        arith_sub(left, step),
+                        f,
+                        assets,
+                        cache,
+                        source,
+                        flags,
+                        advances,
+                        options
+                    )
                 else
                     true
             end
-
-fun split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d}(
-    ok: bool,
-    flags: BufN(c),
-    advances: BufN(d),
-    length: int(L)
-): WrapTablesOf(L) =
-    if ok then
-        WrapTables(flags, advances)
-    else let
-        val () = bufn_free(flags)
-        val () = bufn_free(advances)
-    in
-        metrics_fallback(length)
     end
 
-fun split_walk{c,d:nat}(
+fun split_walk{c,d:nat | c <= 536870911}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -362,19 +371,32 @@ fun split_walk{c,d:nat}(
     advances: !BufN(d),
     options: FontSpanOptions
 ): bool = let
-    val total = airlock_int(buf_len(source))
+    val total = buf_len(source)
 in
-    if total >= 0 then
-        segments(total, f, assets, cache, source, flags, advances, 0, options)
-    else let
-        val () =
-            println!("event=font_text_wrap_metrics status=rejected reason=negative_source_length")
-    in
-        false
-    end
+    segments(total, total, f, assets, cache, source, flags, advances, options)
 end
 
-fun split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d}(
+(* The walk's outcome as a nullary datatype: the result is built from it, not from a flag parameter. *)
+datatype SplitWalk =
+      SplitWhole
+    | SplitBroken
+
+fun split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910}(
+    walk: SplitWalk,
+    flags: BufN(c),
+    advances: BufN(d),
+    length: int(L)
+): WrapTablesOf(L) =
+    case+ walk of
+    | SplitWhole() => WrapTables(flags, advances)
+    | SplitBroken() => let
+            val () = bufn_free(flags)
+            val () = bufn_free(advances)
+        in
+            metrics_fallback(length)
+        end
+
+fun split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910; c <= 536870911}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -384,12 +406,17 @@ fun split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d}(
     length: int(L),
     options: FontSpanOptions
 ): WrapTablesOf(L) = let
-    val ok = split_walk(f, assets, cache, source, flags, advances, options)
+    val walk = (
+        if split_walk(f, assets, cache, source, flags, advances, options) then
+            SplitWhole()
+        else
+            SplitBroken()
+    ): SplitWalk
 in
-    split_result(ok, flags, advances, length)
+    split_result(walk, flags, advances, length)
 end
 
-fun split_metrics{L:nat}(
+fun split_metrics{L:nat | L <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -403,7 +430,7 @@ fun split_metrics{L:nat}(
         cache,
         source,
         analyzed(assets, source, length),
-        bufn_make(4 * length + 4),
+        bufn_make(arith_add(arith_mul(4, length), 4)),
         length,
         options
     )

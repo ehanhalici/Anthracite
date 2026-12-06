@@ -1,4 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 
 (* In place: unlinks the first matching entry and returns it (alone); the chain keeps the others in order. *)
 fun select{n:nat} .<n>. (

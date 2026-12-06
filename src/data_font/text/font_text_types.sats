@@ -13,6 +13,14 @@ vtypedef FontTextChainAny = [n:nat] FontTextChain(n)
 datavtype FontTextCache =
     {n:nat} FontTextCache of (Buf, FontSpanLayout, int, FontTextChain(n))
 
+(* Keeps the first count entries of the chain that fit the byte budget and releases the rest: the count is a natural
+   and counts down to 0. *)
+fun font_text_cache_retain_sized{c:nat}{k:int}(
+    slot: Option_vt(FontTextCache),
+    count: int(c),
+    bytes: int(k)
+): FontTextChainAny
+
 (* The last field is the session's reusable copy buffer for raw (pointer) text: a draw or width
    request from a C string is copied there instead of into a fresh buffer per call. *)
 datavtype FontTextSession =

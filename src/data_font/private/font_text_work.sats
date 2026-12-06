@@ -43,4 +43,3 @@ fun font_text_chain_unlink{n:nat}(
     length: int,
     px: int
 ): FontTextChainAny
-fun font_text_cache_retain(slot: Option_vt(FontTextCache), count: int, bytes: int): FontTextChainAny

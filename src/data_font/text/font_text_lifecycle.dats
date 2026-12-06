@@ -1,4 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "effect/need.sats"
 
 implement font_text_session_release(state) =
@@ -20,12 +21,17 @@ fun inactive(state: !Option_vt(FontTextSession)): bool =
 
 staload "data_font/resources/font_registry.sats"
 
+(* The width-measure table of a session: the full one of the main session or the small one of a worker session. *)
+datatype MetricsSize =
+      FullMetrics
+    | SmallMetrics
+
 fun enable_session(
     f: !Font,
     location: NativeAssetLocation,
     files: Answers(nk_file, NATIVE_ASSET_FILES),
     trace: bool,
-    compact: bool
+    size: MetricsSize
 ): FontTextEnable = let
     val state = font_text_take(f)
     val off = inactive(state)
@@ -42,10 +48,9 @@ in
                 val primary = font_registry_next()
                 val fallback = font_registry_next()
                 val metrics = (
-                    if compact then
-                        font_text_metrics_make_small(trace)
-                    else
-                        font_text_metrics_make(trace)
+                    case+ size of
+                    | FullMetrics() => font_text_metrics_make(trace)
+                    | SmallMetrics() => font_text_metrics_make_small(trace)
                 ): FontTextMetrics
                 val () = font_text_put(
                     f,
@@ -63,13 +68,14 @@ in
             end
 end
 
-implement font_text_enable(f, location, files) = enable_session(f, location, files, false, false)
+implement font_text_enable(f, location, files) =
+    enable_session(f, location, files, false, FullMetrics())
 
 implement font_text_enable_worker(f, location, files) =
-    enable_session(f, location, files, false, true)
+    enable_session(f, location, files, false, SmallMetrics())
 
 implement font_text_enable_traced(f, location, files, trace) =
-    enable_session(f, location, files, trace, false)
+    enable_session(f, location, files, trace, FullMetrics())
 
 implement font_text_active(f) = let
     val state = font_text_take(f)

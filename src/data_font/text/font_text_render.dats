@@ -1,7 +1,7 @@
 #include "data_font/private/font_text_internal.hats"
+#include "data_font/text/font_text_pixels.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
-
-fun pixels(value: int): int = iadd(idiv(value, 64), if ieq(imod(value, 64), 0) then 0 else 1)
 
 fun raster_status_code(s: FontRunStatus): int =
     case+ s of

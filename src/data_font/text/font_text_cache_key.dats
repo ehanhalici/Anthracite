@@ -1,4 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun ready(s: FontRunStatus): bool =
     case+ s of
