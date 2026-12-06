@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "os/cstr.sats"
 
 fun part_draw{n,r:nat | r < n}(
@@ -26,24 +27,23 @@ fun ordered_draw{n:nat}(
     f: !Font,
     r: !Rend,
     layout: !FontSpanLayoutOf(n),
-    word: int,
+    word: I32,
     x: double,
     y: double,
     color: uint
 ): FontRunStatus = let
     val+ FontSpanLayout(a, items, runs, rows, unused, count, width, direction) = layout
-    val k = airlock_int(word)
 in
-    if k >= 0 then (
-        if k < count then
-            part_draw(f, r, runs, k, font_span_part_at(layout, k), x, y, color)
+    if word >= 0 then (
+        if word < count then
+            part_draw(f, r, runs, word, font_span_part_at(layout, word), x, y, color)
         else
             FontRunGraph()
     ) else
         FontRunGraph()
 end
 
-fun walk{m,n,i,c:nat | 4 * (i + m) <= c} .<m>. (
+fun walk{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_MAX} .<m>. (
     left: int(m),
     f: !Font,
     r: !Rend,

@@ -1,7 +1,8 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_order.sats"
 
-fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c} .<n>. (
+fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     map: !BufN(c),
     index: int(i),
@@ -17,7 +18,7 @@ fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c} .<n>. (
 
 (* A part's scalar range comes from the items: parsed once per part against the scalar count; a range
    past it is a broken partition (false), never written. *)
-fun part_rows{s,c:nat | 4 * s <= c}(
+fun part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
     part: FontSpanPart,
     map: !BufN(c),
     scalars: int(s),
@@ -40,7 +41,7 @@ in
         false
 end
 
-fun rows{n,i,s,c:nat | i <= n; 4 * s <= c} .<n-i>. (
+fun rows{n,i,s,c:nat | i <= n; n <= SZ_MAX; 4 * s <= c; c <= SZ_MAX} .<n-i>. (
     layout: !FontSpanLayoutOf(n),
     map: !BufN(c),
     scalars: int(s),

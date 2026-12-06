@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/span/font_span.sats"
@@ -20,6 +21,10 @@ fun font_span_fill{n:nat}(
     options: FontSpanOptions
 ): Option_vt(FontSpanFailure)
 fun font_span_order{n:nat}(assets: !NativeTextAssets, layout: !FontSpanLayoutOf(n)): bool
+(* A zeroed table of 4*n bytes (one spare byte when n is 0): one 32-bit word per entry. Its capacity is a size. *)
+fun font_span_word_table{n:nat | 4 * n <= SZ_MAX}(
+    n: int(n)
+): [c:nat | 4 * n <= c; c <= SZ_MAX] BufN(c)
 (* Parts are read and written at a row proven below the part count. *)
 fun font_span_set_part_at{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
@@ -28,7 +33,8 @@ fun font_span_set_part_at{n,i:nat | i < n}(
 ): void
 (* The same read at an index from outside the layout: one check (the process stops when out of range). *)
 fun font_span_part_at{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n), index: int(i)): FontSpanPart
-fun font_span_total{n:nat}(layout: !FontSpanLayoutOf(n)): Option_vt(int)
+(* False when a running sum of the part widths (26.6 units) goes above the largest int. *)
+fun font_span_total_fits{n:nat}(layout: !FontSpanLayoutOf(n)): bool
 fun font_span_shape(
     f: !Font,
     assets: !NativeTextAssets,

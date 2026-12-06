@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
 
@@ -14,34 +15,19 @@ fun cut(previous: PartitionPrevious, next: FontSpanCandidate): int =
     else
         font_span_candidate_code(next)
 
-(* left counts the items still to cover; each cluster or item ends strictly past
-   its start, so a step that does not advance is a broken analysis. *)
-(* A cluster start comes from the analysis: parsed once against the cut table; one past it is a broken analysis (false). *)
-fun cut_put{c:nat}(cuts: !BufN(c), at: int, code: int): bool = let
-    val s = airlock_int(at)
-in
-    if s >= 0 then (
-        if s < bufn_capacity(cuts) then let
-            val () = bufn_set(cuts, s, code)
-        in
-            true
-        end else
-            false
-    ) else
-        false
-end
-
-fun clusters{k,c:nat} .<k>. (
-    left: int(k),
+(* The clusters from start to the limit of one item: the walk is over the scalars still to cover (limit - start), and
+   each cluster ends strictly past its start and inside the limit, so the cut written at the start is a byte of the
+   table (start < limit <= n <= c). *)
+fun clusters{n,s,L,c:nat | s <= L; L <= n; n <= c; n <= SZ_MAX} .<L-s>. (
     f: !Font,
     assets: !NativeTextAssets,
-    a: !NativeTextAnalysis,
+    a: !NativeTextAnalysisOf(n),
     cuts: !BufN(c),
-    start: int,
-    limit: int,
+    start: int(s),
+    limit: int(L),
     previous: PartitionPrevious
 ): bool =
-    if left = 0 then
+    if start >= limit then
         true
     else let
         val finish = font_span_cluster_finish(a, start, limit)
@@ -51,71 +37,41 @@ fun clusters{k,c:nat} .<k>. (
             false
         else let
             val face = font_span_candidate(f, assets, a, item)
-            val placed = cut_put(cuts, start, cut(previous, face))
+            val () = bufn_set(cuts, start, cut(previous, face))
         in
-            if not(placed) then
-                false
-            else if ile(finish, start) then
-                false
-            else let
-                val step = airlock_pos(isub(finish, start))
-            in
-                if step < left then
-                    clusters(
-                        left - step,
-                        f,
-                        assets,
-                        a,
-                        cuts,
-                        finish,
-                        limit,
-                        @{started = true, candidate = face}
-                    )
-                else
-                    true
-            end
+            clusters(f, assets, a, cuts, finish, limit, @{started = true, candidate = face})
         end
     end
 
-fun items{k,c:nat} .<k>. (
-    left: int(k),
+(* The items from start to the end of the text (total scalars): each item ends strictly past its start and inside the
+   text. An item the analysis ends before its start is logged and reported as false. *)
+fun items{n,s,c:nat | s <= n; n <= c; n <= SZ_MAX} .<n-s>. (
     f: !Font,
     assets: !NativeTextAssets,
-    a: !NativeTextAnalysis,
+    a: !NativeTextAnalysisOf(n),
     cuts: !BufN(c),
-    start: int
+    start: int(s),
+    total: int(n)
 ): bool =
-    if left = 0 then
+    if start >= total then
         true
     else let
         val finish = native_text_item_finish(a, start)
         val initial: PartitionPrevious = @{started = false, candidate = SpanMissingCandidate()}
-        val width = airlock_int(isub(finish, start))
-        val ok =
-            if width >= 0 then
-                clusters(width, f, assets, a, cuts, start, finish, initial)
-            else let
-                val () = println!(
-                    "event=font_span_partition_mark status=rejected reason=item_ends_before_start"
-                )
-            in
-                false
-            end
     in
-        if ok then (
-            if ile(finish, start) then
-                false
-            else let
-                val step = airlock_pos(isub(finish, start))
-            in
-                if step < left then
-                    items(left - step, f, assets, a, cuts, finish)
-                else
-                    true
-            end
-        ) else
+        if finish < start then let
+            val () = println!(
+                "event=font_span_partition_mark status=rejected reason=item_ends_before_start"
+            )
+        in
+            false
+        end else if finish = start then
+            false
+        else if clusters(f, assets, a, cuts, start, finish, initial) then
+            items(f, assets, a, cuts, finish, total)
+        else
             false
     end
 
 implement font_span_partition_mark(f, assets, a, cuts) =
-    items(native_text_analysis_count(a), f, assets, a, cuts, 0)
+    items(f, assets, a, cuts, 0, native_text_analysis_count(a))

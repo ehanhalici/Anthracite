@@ -1,20 +1,6 @@
 #include "data_font/text/span/font_span_internal.hats"
 staload "data_font/native/text/native_text_items_work.sats"
 
-fun shaped(
-    f: !Font,
-    assets: !NativeTextAssets,
-    a: !NativeTextAnalysis,
-    contexts: !NativeTextContexts,
-    read: bool,
-    item: NativeTextItem,
-    options: FontSpanOptions
-): FontNativeRead =
-    if read then
-        font_span_shape(f, assets, a, contexts, item, options)
-    else
-        FontNativeNoFace()
-
 fun contextual(
     f: !Font,
     assets: !NativeTextAssets,
@@ -29,11 +15,19 @@ fun contextual(
         end
     | ~NativeContextAccepted(contexts) => let
             val @(read, item) = native_text_item_read(a, 0, 1)
-            val result = shaped(f, assets, a, contexts, read, item, options)
-            val () = native_text_context_dispose(contexts)
-            val () = native_text_analysis_dispose(a)
         in
-            result
+            if read then let
+                val result = font_span_shape(f, assets, a, contexts, item, options)
+                val () = native_text_context_dispose(contexts)
+                val () = native_text_analysis_dispose(a)
+            in
+                result
+            end else let
+                val () = native_text_context_dispose(contexts)
+                val () = native_text_analysis_dispose(a)
+            in
+                FontNativeNoFace()
+            end
         end
 
 implement font_span_space_shape(f, assets, options) = let

@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_text/bidi/bidi_line.sats"
 staload "data_font/text/span/private/font_span_order.sats"
 
@@ -6,8 +7,15 @@ staload "data_font/text/span/private/font_span_order.sats"
 fun flag_table{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(n)
 
-fun word_table{n:nat}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
+fun words{n:nat | 4 * n <= SZ_MAX}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(4 * n)
+
+implement font_span_word_table(n) = let
+    val table = words(n)
+    val capacity = bufn_capacity(table)
+in
+    table
+end
 
 fun count_of{n:nat}(layout: !FontSpanLayoutOf(n)): int(n) = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
@@ -15,7 +23,7 @@ in
     n
 end
 
-fun total_put{n:nat}(layout: !FontSpanLayoutOf(n), x: int): void = let
+fun total_put{n:nat}(layout: !FontSpanLayoutOf(n), x: FontSpanWidth): void = let
     val+ @FontSpanLayout(analysis, spans, owners, rows, indices, count, total, dir) = layout
     val () = total := x
     prval () = fold@(layout)
@@ -23,37 +31,51 @@ in
     ()
 end
 
-fun walked{n,s,c,d:nat | 4 * s <= c; n <= d}(
+fun walked{n,s,c,d,t:nat | 4 * s <= c; c <= SZ_MAX; n <= d}(
     layout: !FontSpanLayoutOf(n),
-    visual: !BidiOrder,
+    visual: !BidiOrderOf(t),
     map: !BufN(c),
     seen: !BufN(d),
     scalars: int(s)
-): FontSpanOrderState = let
+): FontSpanOrderStateOf(n) = let
     val mapped = font_span_order_map(layout, map, seen, scalars)
 in
     if mapped then
         font_span_order_walk(layout, visual, map, seen, scalars)
     else
-        @{count = 0, x = 0, ok = false}
+        font_span_order_broken{n}(@{count = 0, x = 0, ok = true})
 end
 
-fun ordered{n,s:nat}(layout: !FontSpanLayoutOf(n), visual: !BidiOrder, scalars: int(s)): bool = let
-    val map = word_table(scalars)
+(* The total advance is parsed once (it is the sum of the part widths): a negative one rejects the layout. *)
+fun total_fits{n:nat}(layout: !FontSpanLayoutOf(n), final: FontSpanOrderStateOf(n)): bool =
+    if final.ok then let
+        val x = airlock_int(final.x)
+    in
+        if x >= 0 then let
+            val () = total_put(layout, x)
+        in
+            true
+        end else let
+            val () = println!("event=font_span_order status=rejected reason=negative_total_width")
+        in
+            false
+        end
+    end else
+        false
+
+fun ordered{n,s,t:nat | 4 * s <= SZ_MAX}(
+    layout: !FontSpanLayoutOf(n),
+    visual: !BidiOrderOf(t),
+    scalars: int(s)
+): bool = let
+    val map = font_span_word_table(scalars)
     val seen = flag_table(count_of(layout))
     val initial = walked(layout, visual, map, seen, scalars)
     val final = font_span_order_tail(layout, seen, initial)
     val () = bufn_free(map)
     and () = bufn_free(seen)
-    val fits = final.ok andalso final.x >= 0
-    val () =
-        if final.ok andalso not(fits) then
-            println!("event=font_span_order status=rejected reason=negative_total_width")
-        else
-            ()
-    val () = if fits then total_put(layout, final.x) else ()
 in
-    fits
+    total_fits(layout, final)
 end
 
 implement font_span_order(assets, layout) = let

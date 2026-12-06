@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
 staload "mem.sats"
@@ -6,7 +7,7 @@ staload "mem.sats"
 
 (* The cut table covers the scalars 0 .. L-1 (L <= c), written once by the marks.
    Every walk below carries its remaining length, so each read is a proven offset. *)
-fun measure{n,i,c,t:nat | i + n <= c} .<n>. (
+fun measure{n,i,c,t:nat | i + n <= c; c <= SZ_MAX; t + n <= SZ_MAX} .<n>. (
     left: int(n),
     cuts: !BufN(c),
     index: int(i),
@@ -19,7 +20,7 @@ fun measure{n,i,c,t:nat | i + n <= c} .<n>. (
     else
         measure(left - 1, cuts, index + 1, total)
 
-fun finish{n,i,c:nat | i + n <= c} .<n>. (
+fun finish{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     cuts: !BufN(c),
     index: int(i)
@@ -33,7 +34,7 @@ fun finish{n,i,c:nat | i + n <= c} .<n>. (
 
 (* Item row r starts at scalar s; the next cut lies in s+1 .. L, so the stop is past the start.
    A start that is not below the limit is a broken partition, reported as false. *)
-fun fill{k,n,r,s,L,c:nat | s <= L; L <= c} .<k>. (
+fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
     left: int(k),
     a: !NativeTextAnalysis,
     cuts: !BufN(c),
@@ -66,7 +67,7 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c} .<k>. (
         end
     end
 
-fun allocated{L,c,n:nat | L <= c}(
+fun allocated{L,c,n:nat | L <= c; c <= SZ_MAX; 4 * L <= SZ_MAX; n <= L}(
     a: !NativeTextAnalysis,
     cuts: !BufN(c),
     limit: int(L),
@@ -93,27 +94,31 @@ in
     end
 end
 
-fun marked_items{L,c:nat | L <= c}(
-    marked: bool,
-    a: !NativeTextAnalysis,
-    cuts: !BufN(c),
-    limit: int(L)
-): FontSpanItemsRead =
-    if marked then
-        allocated(a, cuts, limit, measure(limit, cuts, 0, 0))
-    else
-        FontSpanItemsRejected(ItemsAdvance())
-
-(* A table of at least n bytes (one spare byte for an empty analysis), zeroed by the allocator. *)
-fun cut_table{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
+(* A table of at least n bytes (one spare byte for an empty analysis), zeroed by the allocator; its capacity is a size. *)
+fun zeroed{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(n)
 
+fun cut_table{n:nat | n <= SZ_MAX}(n: int(n)): [c:nat | n <= c; c <= SZ_MAX] BufN(c) = let
+    val table = zeroed(n)
+    val capacity = bufn_capacity(table)
+in
+    table
+end
+
 implement font_span_items_make(f, assets, a) = let
-    val size = native_text_analysis_count(a)
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+    val size = scalar_count(text)
     val cuts = cut_table(size)
     val marked = font_span_partition_mark(f, assets, a, cuts)
-    val result = marked_items(marked, a, cuts, size)
-    val () = bufn_free(cuts)
 in
-    result
+    if marked then let
+        val result = allocated(a, cuts, size, measure(size, cuts, 0, 0))
+        val () = bufn_free(cuts)
+    in
+        result
+    end else let
+        val () = bufn_free(cuts)
+    in
+        FontSpanItemsRejected(ItemsAdvance())
+    end
 end

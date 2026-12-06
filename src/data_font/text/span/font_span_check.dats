@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 
 fun skip(kind: FontSpanPartKind): bool =
     case+ kind of
@@ -7,7 +8,7 @@ fun skip(kind: FontSpanPartKind): bool =
     | SpanLineEndPart() => false
     | SpanSkipPart() => true
 
-fun check{m,n,i:nat | i + m <= n} .<m>. (
+fun check{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     left: int(m),
     f: !Font,
     runs: !FontSpanRunsOf(n),

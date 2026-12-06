@@ -1,13 +1,18 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 
 vtypedef FontSpanSlot = Option_vt(FontNativeRun)
 
-(* n run slots: a slot below n is a proven index. *)
+(* n run slots: a slot below n is a proven index, and n is a size (n <= SZ_MAX), so a walk over the slots adds 1 to an
+   index without overflow. *)
 datavtype FontSpanRunsOf(n:int) =
-    {n:nat}{l:addr} FontSpanRuns(n) of (array_v(FontSpanSlot, l, n), mfree_gc_v(l) | ptr(l), int(n))
+    {n:nat | n <= SZ_MAX}{l:addr} FontSpanRuns(n) of (
+        array_v(FontSpanSlot, l, n), mfree_gc_v(l) | ptr(l),
+        int(n)
+    )
 
 vtypedef FontSpanRuns = [n:nat] FontSpanRunsOf(n)
 
@@ -30,17 +35,23 @@ typedef FontSpanPart = @{
     x = int
 }
 
-(* The visual order table holds the n part indices in 4*n <= c bytes, so every walk over the n parts reads proven words. *)
+(* The total advance of a layout is a natural number (the order step rejects a negative total) and the paragraph
+   direction is 0 (left-to-right) or 1 (right-to-left): both are written once, by an accepted build. *)
+typedef FontSpanWidth = [w:nat] int(w)
+typedef FontSpanDirectionOf = [d:int | d >= 0; d <= 1] int(d)
+
+(* The visual order table holds the n part indices in 4*n <= c bytes and c is a size (c <= SZ_MAX), so every walk over
+   the n parts reads proven words and adds 1 to an index without overflow. *)
 datavtype FontSpanLayoutOf(n:int) =
-    {n,c:nat | 4 * n <= c} FontSpanLayout(n) of (
+    {n,c:nat | 4 * n <= c; c <= SZ_MAX} FontSpanLayout(n) of (
         NativeTextAnalysis,
         NativeTextItemsOf(n),
         FontSpanRunsOf(n),
         arrayptr(FontSpanPart, n),
         BufN(c),
         int(n),
-        int,
-        int
+        FontSpanWidth,
+        FontSpanDirectionOf
     )
 
 vtypedef FontSpanLayout = [n:nat] FontSpanLayoutOf(n)

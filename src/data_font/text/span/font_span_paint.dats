@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/raster/font_position.sats"
@@ -93,25 +94,24 @@ fun ordered_part{n:nat}(
     f: !Font,
     r: !Rend,
     layout: !FontSpanLayoutOf(n),
-    word: int,
+    word: I32,
     paint: TextPaint,
     x: double,
     y: double,
     c: uint
 ): FontRunStatus = let
     val+ FontSpanLayout(a, items, runs, rows, unused, count, w, d) = layout
-    val k = airlock_int(word)
 in
-    if k >= 0 then (
-        if k < count then
-            part(f, r, runs, k, font_span_part_at(layout, k), paint, x, y, c)
+    if word >= 0 then (
+        if word < count then
+            part(f, r, runs, word, font_span_part_at(layout, word), paint, x, y, c)
         else
             FontRunGraph()
     ) else
         FontRunGraph()
 end
 
-fun walk{m,n,i,k:nat | 4 * (i + m) <= k} .<m>. (
+fun walk{m,n,i,k:nat | 4 * (i + m) <= k; k <= SZ_MAX} .<m>. (
     left: int(m),
     f: !Font,
     r: !Rend,

@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 
@@ -29,7 +30,7 @@ fun slot_bytes(slot: !FontSpanSlot): llint =
     | None_vt() => 0LL
     | Some_vt(run) => native_run_bytes(run)
 
-fun runs_bytes{m,n,i:nat | i + m <= n} .<m>. (
+fun runs_bytes{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     left: int(m),
     runs: !FontSpanRunsOf(n),
     i: int(i),

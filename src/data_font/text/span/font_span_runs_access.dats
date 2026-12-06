@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
@@ -85,7 +86,7 @@ in
     result
 end
 
-fun cluster_interior{n,i,c:nat | i + n <= c} .<n>. (
+fun cluster_interior{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     flags: !BufN(c),
     i: int(i)
@@ -98,54 +99,47 @@ fun cluster_interior{n,i,c:nat | i + n <= c} .<n>. (
         cluster_interior(left - 1, flags, i + 1)
     end
 
-(* The cluster interval [a,b] is parsed once against the source length; the advance word at b
-   and the interior flags a+1..b-1 are then proven inside the L+1 offsets. *)
-fun cluster_add{c,d,L,b:nat | L + 1 <= c; 4 * L + 4 <= d; b <= L}(
+(* The cluster [a,b] is inside the source (a < b <= L): the advance word at b and the interior flags a+1..b-1 are
+   proven inside the L+1 offsets. *)
+fun cluster_add{c,d,L,a,b:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d; a < b; b <= L}(
     v: GlyphView,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L),
-    a: int,
+    a: int(a),
     b: int(b)
 ): void = let
     val old = bufn_get32(advances, b)
     (* clamp: a negative glyph advance adds no width to the cluster sum *)
     val sum = g0int2int_int_llint(old) + g0int2int_int_llint(imax(0, v.position.xAdvance))
     val () = bufn_set32(advances, b, airlock_i32(sum))
-    val x = airlock_int(a)
 in
-    if x >= 0 then (
-        if x < b then
-            cluster_interior(b - x - 1, flags, x + 1)
-        else
-            ()
-    ) else
-        ()
+    cluster_interior(b - a - 1, flags, a + 1)
 end
 
-fun cluster_advance{c,d,L:nat | L + 1 <= c; 4 * L + 4 <= d}(
+fun least{L,e:int}(length: int(L), e: int(e)): [m:int | m <= L; m <= e] int(m) =
+    if length < e then length else e
+
+(* The cluster start and end of a glyph are parsed once; the end is cut at the source length. A negative start is
+   logged; an empty or inverted cluster adds nothing. *)
+fun cluster_advance{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
     v: GlyphView,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
 ): void = let
-    val a = v.core.sourceStart
-    val b = airlock_int(imin(length, v.core.sourceEnd))
+    val a = airlock_int(v.core.sourceStart)
+    val b = least(length, airlock_int(v.core.sourceEnd))
 in
-    if ilt(a, 0) then
+    if a < 0 then
         println!("event=font_span_advances status=rejected reason=negative_cluster_start")
-    else if ile(b, a) then
+    else if b <= a then
         ()
-    else if b >= 0 then (
-        if b <= length then
-            cluster_add(v, flags, advances, length, a, b)
-        else
-            ()
-    ) else
-        ()
+    else
+        cluster_add(v, flags, advances, length, a, b)
 end
 
-fun advances_walk{c,d,L,n:nat | L + 1 <= c; 4 * L + 4 <= d} .<n>. (
+fun advances_walk{c,d,L,n:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d} .<n>. (
     left: int(n),
     p: !GlyphPositioned(1),
     node: int,
@@ -162,7 +156,7 @@ fun advances_walk{c,d,L,n:nat | L + 1 <= c; 4 * L + 4 <= d} .<n>. (
         advances_walk(left - 1, p, v.links.next, flags, advances, length)
     end
 
-fun advances_slot{c,d,L:nat | L + 1 <= c; 4 * L + 4 <= d}(
+fun advances_slot{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
     slot: !FontSpanSlot,
     flags: !BufN(c),
     advances: !BufN(d),

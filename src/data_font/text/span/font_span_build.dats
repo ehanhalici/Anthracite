@@ -3,26 +3,21 @@ staload "core_runtime/performance.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+staload "foundation/arith.sats"
 
-fun order_table{n:nat}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
-    if n = 0 then bufn_make(1) else bufn_make(4 * n)
-
-fun allocated{n:nat}(
+(* The layout of the items: its part rows are empty until the fill places them, and its order table is a zeroed word per
+   part. The direction is the paragraph base level, already known to be 0 or 1. *)
+fun laid_out{n:nat | 4 * n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     contexts: !NativeTextContexts,
     items: NativeTextItemsOf(n),
     faces: arrayptr(FontSpanCandidate, n),
-    options: FontSpanOptions
+    options: FontSpanOptions,
+    direction: FontSpanDirectionOf
 ): FontSpanRead = let
     val n = native_text_items_count(items)
-    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val base =
-        if scalar_count(text) = 0 then
-            0
-        else
-            bidi_document_base_at(bidi, 0)
     val empty: FontSpanPart = @{
         kind = SpanTextPart(),
         start = 0,
@@ -33,54 +28,73 @@ fun allocated{n:nat}(
         width = 0,
         x = 0
     }
+    val layout = FontSpanLayout(
+        a,
+        items,
+        font_span_runs_make(n),
+        mem_array_make_elt<FontSpanPart>(i2sz(n), empty),
+        font_span_word_table(n),
+        n,
+        0,
+        direction
+    )
+    val+ FontSpanLayout(analysis, parts, runs, rows, order, count, width, base) = layout
 in
-    if not(ieq(base, 0) orelse ieq(base, 1)) then let
+    case+ font_span_fill(f, assets, analysis, contexts, layout, faces, options) of
+    | ~Some_vt(error) => let
+            val () = mem_array_free(faces, i2sz(n))
+            val () = font_span_dispose(layout)
+        in
+            FontSpanRejected(error)
+        end
+    | ~None_vt() => let
+            val () = mem_array_free(faces, i2sz(n))
+        in
+            if not(font_span_total_fits(layout)) then let
+                val () = font_span_dispose(layout)
+            in
+                FontSpanRejected(SpanOverflow())
+            end else if font_span_order(assets, layout) then
+                FontSpanAccepted(layout)
+            else let
+                val () = font_span_dispose(layout)
+            in
+                FontSpanRejected(SpanItems())
+            end
+        end
+end
+
+fun base_level{n:nat}(text: !ScalarTextOf(n), bidi: !BidiDocumentOf(n)): BidiLevel =
+    if scalar_count(text) = 0 then
+        0
+    else
+        bidi_document_base_at(bidi, 0)
+
+(* The paragraph base direction is read once from the first scalar: 0 or 1 builds the layout, any other level rejects. *)
+fun allocated{n:nat | 4 * n <= SZ_MAX}(
+    f: !Font,
+    assets: !NativeTextAssets,
+    a: NativeTextAnalysis,
+    contexts: !NativeTextContexts,
+    items: NativeTextItemsOf(n),
+    faces: arrayptr(FontSpanCandidate, n),
+    options: FontSpanOptions
+): FontSpanRead = let
+    val n = native_text_items_count(items)
+    val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
+    val base = base_level(text, bidi)
+in
+    if base = 0 then
+        laid_out(f, assets, a, contexts, items, faces, options, base)
+    else if base = 1 then
+        laid_out(f, assets, a, contexts, items, faces, options, base)
+    else let
         val () = println!("event=font_span_make status=rejected reason=base_direction_not_0_or_1")
         val () = native_text_items_dispose(items)
         val () = mem_array_free(faces, i2sz(n))
         val () = native_text_analysis_dispose(a)
     in
         FontSpanRejected(SpanParagraph())
-    end else let
-        val layout = FontSpanLayout(
-            a,
-            items,
-            font_span_runs_make(n),
-            mem_array_make_elt<FontSpanPart>(i2sz(n), empty),
-            order_table(n),
-            n,
-            0,
-            base
-        )
-        val+ FontSpanLayout(analysis, parts, runs, rows, order, count, width, direction) = layout
-    in
-        case+ font_span_fill(f, assets, analysis, contexts, layout, faces, options) of
-        | ~Some_vt(error) => let
-                val () = mem_array_free(faces, i2sz(n))
-                val () = font_span_dispose(layout)
-            in
-                FontSpanRejected(error)
-            end
-        | ~None_vt() => let
-                val () = mem_array_free(faces, i2sz(n))
-            in
-                (
-                    case+ font_span_total(layout) of
-                    | ~None_vt() => let
-                            val () = font_span_dispose(layout)
-                        in
-                            FontSpanRejected(SpanOverflow())
-                        end
-                    | ~Some_vt(total) =>
-                        if font_span_order(assets, layout) then
-                            FontSpanAccepted(layout)
-                        else let
-                            val () = font_span_dispose(layout)
-                        in
-                            FontSpanRejected(SpanItems())
-                        end
-                )
-            end
     end
 end
 

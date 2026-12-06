@@ -1,28 +1,18 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_text/bidi/bidi_line.sats"
 staload "data_font/text/span/private/font_span_order.sats"
 
-fun order_put{n,c:nat | 4 * n <= c}(order: !BufN(c), n: int(n), at: int, value: int): bool = let
-    val k = airlock_int(at)
-in
-    if k >= 0 then (
-        if k < n then let
-            val () = bufn_set32(order, k, value)
-        in
-            true
-        end else
-            false
-    ) else
-        false
-end
+implement font_span_order_broken{n}(state) = @{count = state.count, x = state.x, ok = false}
 
-(* The part is proven below the part count and its seen flag is a byte of the flag table. *)
+(* The part is proven below the part count and its seen flag is a byte of the flag table. A part met twice leaves the
+   state alone. A part that finds the order table full (count = n) breaks the order, and the table stays as it is. *)
 fun append{n,i,d:nat | i < n; n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
     index: int(i),
-    state: FontSpanOrderState
-): FontSpanOrderState =
+    state: FontSpanOrderStateOf(n)
+): FontSpanOrderStateOf(n) =
     if not(state.ok) then
         state
     else if ine(bufn_get(seen, index), 0) then
@@ -30,8 +20,9 @@ fun append{n,i,d:nat | i < n; n <= d}(
     else let
         val row = font_span_part_at(layout, index)
         val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
+        val k = state.count
+        val flag = state.ok
         val () = bufn_set(seen, index, 1)
-        val stored = order_put(order, n, state.count, index)
         val placed: FontSpanPart = @{
             kind = row.kind,
             start = row.start,
@@ -43,107 +34,97 @@ fun append{n,i,d:nat | i < n; n <= d}(
             x = state.x
         }
         val () = font_span_set_part_at(layout, index, placed)
+        val x = iadd(state.x, row.width)
     in
-        @{count = iadd(state.count, 1), x = iadd(state.x, row.width), ok = stored}
+        if k < n then let
+            val () = bufn_set32(order, k, index)
+        in
+            @{count = k + 1, x = x, ok = flag}
+        end else
+            font_span_order_broken{n}(@{count = k, x = x, ok = flag})
     end
 
-fun broken(state: FontSpanOrderState): FontSpanOrderState =
-    @{count = state.count, x = state.x, ok = false}
-
-(* A part named by the map word: parsed once against the part count; out of range is a broken order (ok=false). *)
+(* A part named by the map word: a word of the order table is an I32, parsed once against the part count; out of
+   range is a broken order. *)
 fun placed_row{n,d:nat | n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
-    word: int,
-    state: FontSpanOrderState,
+    word: I32,
+    state: FontSpanOrderStateOf(n),
     total: int(n)
-): FontSpanOrderState = let
-    val r = airlock_int(word)
-in
-    if r >= 0 then (
-        if r < total then
-            append(layout, seen, r, state)
+): FontSpanOrderStateOf(n) =
+    if word >= 0 then (
+        if word < total then
+            append(layout, seen, word, state)
         else
-            broken(state)
+            font_span_order_broken{n}(state)
     ) else
-        broken(state)
-end
+        font_span_order_broken{n}(state)
 
-(* A visual position names a scalar: parsed once against the scalar count. *)
+(* A visual position names a scalar: a natural number, parsed once against the scalar count. *)
 fun mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
     layout: !FontSpanLayoutOf(n),
     map: !BufN(c),
     seen: !BufN(d),
     scalars: int(s),
-    scalar: int,
-    state: FontSpanOrderState,
+    scalar: [k:nat] int(k),
+    state: FontSpanOrderStateOf(n),
     total: int(n)
-): FontSpanOrderState = let
-    val k = airlock_int(scalar)
-in
-    if k >= 0 then (
-        if k < scalars then
-            placed_row(layout, seen, bufn_get32(map, k), state, total)
-        else
-            broken(state)
-    ) else
-        broken(state)
-end
+): FontSpanOrderStateOf(n) =
+    if scalar < scalars then
+        placed_row(layout, seen, bufn_get32(map, scalar), state, total)
+    else
+        font_span_order_broken{n}(state)
 
-fun visual{m,n,s,c,d:nat | 4 * s <= c; n <= d} .<m>. (
+(* The visual positions 0 .. t-1, counted down: the position read is t - left, below t while left is not 0. *)
+fun visual{m,t,n,s,c,d:nat | m <= t; 4 * s <= c; n <= d} .<m>. (
     left: int(m),
     layout: !FontSpanLayoutOf(n),
-    order: !BidiOrder,
+    order: !BidiOrderOf(t),
     map: !BufN(c),
     seen: !BufN(d),
     scalars: int(s),
     total: int(n),
-    index: int,
-    state: FontSpanOrderState
-): FontSpanOrderState =
-    if left = 0 then
-        state
-    else let
-        val @(placed, scalar) = bidi_order_opt(order, index)
-        val next =
-            if placed then
-                mapped(layout, map, seen, scalars, scalar, state, total)
-            else
-                broken(state)
-    in
-        visual(left - 1, layout, order, map, seen, scalars, total, iadd(index, 1), next)
-    end
-
-fun tail{m,n,i,d:nat | i + m <= n; n <= d} .<m>. (
-    left: int(m),
-    layout: !FontSpanLayoutOf(n),
-    seen: !BufN(d),
-    index: int(i),
-    state: FontSpanOrderState
-): FontSpanOrderState =
+    count: int(t),
+    state: FontSpanOrderStateOf(n)
+): FontSpanOrderStateOf(n) =
     if left = 0 then
         state
     else
-        tail(left - 1, layout, seen, index + 1, append(layout, seen, index, state))
+        visual(
+            left - 1,
+            layout,
+            order,
+            map,
+            seen,
+            scalars,
+            total,
+            count,
+            mapped(layout, map, seen, scalars, bidi_order_at(order, count - left), state, total)
+        )
+
+(* The parts in logical order, counted down: the part read is n - left. *)
+fun tail{m,n,d:nat | m <= n; n <= d} .<m>. (
+    left: int(m),
+    layout: !FontSpanLayoutOf(n),
+    seen: !BufN(d),
+    total: int(n),
+    state: FontSpanOrderStateOf(n)
+): FontSpanOrderStateOf(n) =
+    if left = 0 then
+        state
+    else
+        tail(left - 1, layout, seen, total, append(layout, seen, total - left, state))
 
 implement font_span_order_walk(layout, order, map, seen, scalars) = let
     val+ FontSpanLayout(a, items, runs, rows, unused, n, width, direction) = layout
+    val count = bidi_order_count(order)
 in
-    visual(
-        bidi_order_count(order),
-        layout,
-        order,
-        map,
-        seen,
-        scalars,
-        n,
-        0,
-        @{count = 0, x = 0, ok = true}
-    )
+    visual(count, layout, order, map, seen, scalars, n, count, @{count = 0, x = 0, ok = true})
 end
 
 implement font_span_order_tail(layout, seen, state) = let
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
 in
-    tail(n, layout, seen, 0, state)
+    tail(n, layout, seen, n, state)
 end

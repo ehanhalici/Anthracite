@@ -1,9 +1,10 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
-fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(FontSpanSlot, l, i), rest: array_v(
         FontSpanSlot?,
         l + i * sizeof(FontSpanSlot),
@@ -36,7 +37,7 @@ fun released(slot: FontSpanSlot): void =
     | ~None_vt() => ()
     | ~Some_vt(run) => font_native_run_dispose(run)
 
-fun dispose{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(FontSpanSlot?, l, i), rest: array_v(
         FontSpanSlot,
         l + i * sizeof(FontSpanSlot),

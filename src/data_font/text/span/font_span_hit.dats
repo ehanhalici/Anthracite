@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/text/span/font_span_hit.sats"
 staload "data_font/raster/font_position.sats"
@@ -55,23 +56,22 @@ fun part{n,i:nat | i < n}(
 (* The part named by an order word is parsed once against the part count; out of range contributes no hit. *)
 fun ordered_hit{n:nat}(
     layout: !FontSpanLayoutOf(n),
-    word: int,
+    word: I32,
     query: TextQuery,
     best: TextHit
 ): TextHit = let
     val+ FontSpanLayout(a, items, runs, parts, unused, count, width, direction) = layout
-    val k = airlock_int(word)
 in
-    if k >= 0 then (
-        if k < count then
-            part(runs, k, font_span_part_at(layout, k), query, best)
+    if word >= 0 then (
+        if word < count then
+            part(runs, word, font_span_part_at(layout, word), query, best)
         else
             best
     ) else
         best
 end
 
-fun walk{m,n,i,c:nat | 4 * (i + m) <= c} .<m>. (
+fun walk{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_MAX} .<m>. (
     left: int(m),
     layout: !FontSpanLayoutOf(n),
     order: !BufN(c),

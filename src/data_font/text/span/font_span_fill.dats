@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 
@@ -288,7 +289,7 @@ fun pending(error: FontSpanFailure): bool =
     | SpanMissing() => true
     | SpanUnsupported() => true
 
-fun walk{m,n,i:nat | i + m <= n} .<m>. (
+fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     left: int(m),
     f: !Font,
     assets: !NativeTextAssets,
