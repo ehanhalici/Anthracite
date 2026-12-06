@@ -5,6 +5,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
@@ -16,6 +17,7 @@ staload "data_text/source/text_source.sats"
 (* Type 2 CFF CharString VM and path point recording. *)
 staload "data_font/private/font_storage.sats"
 staload "data_font/raster/private/font_outline_cff.sats"
+#include "data_font/raster/private/font_outline_offset.hats"
 
 #define CFF_OUTLINE_MAX_POINTS 3000
 #define CFF_OUTLINE_MAX_ENDS 512
@@ -44,13 +46,13 @@ typedef CffVmOf(n:int,o:int,l:int,pc:int) = [ns:int | ns >= 0] @{
 
 typedef CffVm = [n,o,l,pc:nat | o + l <= n; pc <= l] CffVmOf(n, o, l, pc)
 
-fun fx_of_int(v: int): int =
-    if ile(v, ~32768) then
+fun fx_of_int{v:int}(v: int(v)): int =
+    if v <= ~32768 then
         ~2147483647 - 1
-    else if ige(v, 32767) then
+    else if v >= 32767 then
         2147418112
     else
-        imul(v, WORD16_MODULUS)
+        v * WORD16_MODULUS
 
 fun fx_round(v: int): int =
     if ige(v, 0) then
@@ -91,19 +93,19 @@ fun truncate_points(f: !Font, npts: PointCount, cs: CurStart): void =
     else
         ()
 
-fun close_contour(f: !Font, cur_start: CurStart): CurStart =
+(* The open contour (one that began at cur_start; none when it is negative) is closed; the state
+   that follows always has no open contour. *)
+fun close_contour(f: !Font, cur_start: CurStart): void =
     if cur_start < 0 then
-        ~1
+        ()
     else let
         val npts = font_get_point_count(f)
         val nends = font_get_contour_count(f)
-        val () =
-            if npts - cur_start > 1 then
-                record_end(f, npts, nends)
-            else
-                truncate_points(f, npts, cur_start)
     in
-        ~1
+        if npts - cur_start > 1 then
+            record_end(f, npts, nends)
+        else
+            truncate_points(f, npts, cur_start)
     end
 
 fun vm_with_cursor{n,o,l,p,q:nat | q <= l}(
@@ -137,7 +139,7 @@ fun vm_next{n,o,l,p:nat | p < l}(
     y16: int,
     cs: CurStart,
     hw: bool
-): CffVmOf(n, o, l, p + 1) = vm_with_cursor(v, sp, v.pc + 1, x16, y16, cs, hw)
+): CffVmOf(n, o, l, p + 1) = vm_with_cursor(v, sp, offset_in(v.len, v.pc, 1), x16, y16, cs, hw)
 
 (* The frame is over: the cursor moves to the end of the window. *)
 fun vm_end_frame{n,o,l,p:nat | p <= l}(v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, l) =
@@ -169,7 +171,7 @@ fun cff_moveto{n,o,l,p:nat | p < l}(
     dx16: int,
     dy16: int
 ): CffVmOf(n, o, l, p + 1) = let
-    val _ = close_contour(f, v.cur_start)
+    val () = close_contour(f, v.cur_start)
     val nx = iadd(v.x16, dx16)
     val ny = iadd(v.y16, dy16)
     val cs = font_get_point_count(f)
@@ -202,6 +204,16 @@ in
     @(p3x, p3y)
 end
 
+(* The axis an alternating line or curve starts on; the next segment takes the other one. *)
+datatype CffAxis =
+      CffAlongX
+    | CffAlongY
+
+fun axis_other(axis: CffAxis): CffAxis =
+    case+ axis of
+    | CffAlongX() => CffAlongY()
+    | CffAlongY() => CffAlongX()
+
 fun run_rlineto{n,i,sp:nat | sp <= 48} .<n>. (
     rem: int(n),
     f: !Font,
@@ -212,7 +224,7 @@ fun run_rlineto{n,i,sp:nat | sp <= 48} .<n>. (
 ): @(int, int) =
     if rem = 0 then
         @(x16, y16)
-    else if i + 2 > sp then
+    else if sp - i < 2 then
         @(x16, y16)
     else let
         val nx = iadd(x16, font_cff_stk_get(f, i))
@@ -227,7 +239,7 @@ fun run_alt_lineto{n,i,sp:nat | sp <= 48} .<n>. (
     f: !Font,
     i: int(i),
     sp: int(sp),
-    is_x: bool,
+    axis: CffAxis,
     x16: int,
     y16: int
 ): @(int, int) =
@@ -237,11 +249,17 @@ fun run_alt_lineto{n,i,sp:nat | sp <= 48} .<n>. (
         @(x16, y16)
     else let
         val d = font_cff_stk_get(f, i)
-        val nx = if is_x then iadd(x16, d) else x16
-        val ny = if is_x then y16 else iadd(y16, d)
+        val nx =
+            case+ axis of
+            | CffAlongX() => iadd(x16, d)
+            | CffAlongY() => x16
+        val ny =
+            case+ axis of
+            | CffAlongX() => y16
+            | CffAlongY() => iadd(y16, d)
         val () = push_pt(f, nx, ny, 1)
     in
-        run_alt_lineto(rem - 1, f, i + 1, sp, not(is_x), nx, ny)
+        run_alt_lineto(rem - 1, f, i + 1, sp, axis_other(axis), nx, ny)
     end
 
 fun run_rrcurveto{n,i,lim:nat | lim <= 48} .<n>. (
@@ -254,7 +272,7 @@ fun run_rrcurveto{n,i,lim:nat | lim <= 48} .<n>. (
 ): @(int, int) =
     if rem = 0 then
         @(x16, y16)
-    else if i + 6 > lim then
+    else if lim - i < 6 then
         @(x16, y16)
     else let
         val @(nx, ny) = emit_cubic(
@@ -277,17 +295,15 @@ fun run_vvcurveto{n,i,sp:nat | sp <= 48} .<n>. (
     f: !Font,
     i: int(i),
     sp: int(sp),
-    dx1_first: int,
-    first: bool,
+    dx1: int,
     x16: int,
     y16: int
 ): @(int, int) =
     if rem = 0 then
         @(x16, y16)
-    else if i + 4 > sp then
+    else if sp - i < 4 then
         @(x16, y16)
     else let
-        val dx1 = if first then dx1_first else 0
         val @(nx, ny) = emit_cubic(
             f,
             x16,
@@ -300,7 +316,7 @@ fun run_vvcurveto{n,i,sp:nat | sp <= 48} .<n>. (
             font_cff_stk_get(f, i + 3)
         )
     in
-        run_vvcurveto(rem - 1, f, i + 4, sp, 0, false, nx, ny)
+        run_vvcurveto(rem - 1, f, i + 4, sp, 0, nx, ny)
     end
 
 fun run_hhcurveto{n,i,sp:nat | sp <= 48} .<n>. (
@@ -308,17 +324,15 @@ fun run_hhcurveto{n,i,sp:nat | sp <= 48} .<n>. (
     f: !Font,
     i: int(i),
     sp: int(sp),
-    dy1_first: int,
-    first: bool,
+    dy1: int,
     x16: int,
     y16: int
 ): @(int, int) =
     if rem = 0 then
         @(x16, y16)
-    else if i + 4 > sp then
+    else if sp - i < 4 then
         @(x16, y16)
     else let
-        val dy1 = if first then dy1_first else 0
         val @(nx, ny) = emit_cubic(
             f,
             x16,
@@ -331,12 +345,12 @@ fun run_hhcurveto{n,i,sp:nat | sp <= 48} .<n>. (
             0
         )
     in
-        run_hhcurveto(rem - 1, f, i + 4, sp, 0, false, nx, ny)
+        run_hhcurveto(rem - 1, f, i + 4, sp, 0, nx, ny)
     end
 
 fun emit_alt_cubic(
     f: !Font,
-    vert: bool,
+    axis: CffAxis,
     x16: int,
     y16: int,
     a0: int,
@@ -345,10 +359,9 @@ fun emit_alt_cubic(
     a3: int,
     extra: int
 ): @(int, int) =
-    if vert then
-        emit_cubic(f, x16, y16, 0, a0, a1, a2, a3, extra)
-    else
-        emit_cubic(f, x16, y16, a0, 0, a1, a2, extra, a3)
+    case+ axis of
+    | CffAlongY() => emit_cubic(f, x16, y16, 0, a0, a1, a2, a3, extra)
+    | CffAlongX() => emit_cubic(f, x16, y16, a0, 0, a1, a2, extra, a3)
 
 (* The optional fifth operand of an alternating curve is the last stack value. *)
 fun alt_extra{i,sp:nat | i + 4 <= sp; sp <= 48}(f: !Font, i: int(i), sp: int(sp)): int =
@@ -362,20 +375,20 @@ fun run_alt_curveto{n,i,sp:nat | sp <= 48} .<n>. (
     f: !Font,
     i: int(i),
     sp: int(sp),
-    vert: bool,
+    axis: CffAxis,
     x16: int,
     y16: int
 ): @(int, int) =
     if rem = 0 then
         @(x16, y16)
-    else if i + 4 > sp then
+    else if sp - i < 4 then
         @(x16, y16)
     else let
         val has_extra = (sp - i = 5)
         val extra = alt_extra(f, i, sp)
         val @(nx, ny) = emit_alt_cubic(
             f,
-            vert,
+            axis,
             x16,
             y16,
             font_cff_stk_get(f, i),
@@ -386,9 +399,9 @@ fun run_alt_curveto{n,i,sp:nat | sp <= 48} .<n>. (
         )
     in
         if has_extra then
-            run_alt_curveto(rem - 1, f, i + 5, sp, not(vert), nx, ny)
+            run_alt_curveto(rem - 1, f, i + 5, sp, axis_other(axis), nx, ny)
         else
-            run_alt_curveto(rem - 1, f, i + 4, sp, not(vert), nx, ny)
+            run_alt_curveto(rem - 1, f, i + 4, sp, axis_other(axis), nx, ny)
     end
 
 fun run_rcurveline_at{n,o,l,p,sp:nat | p < l; 2 <= sp; sp <= 48}(
@@ -466,21 +479,14 @@ fun sk{k:nat | k < 64}(f: !Font, k: int(k)): int = font_cff_stk_get(f, k)
 (* The two-byte flex operators: the operator byte and its escape byte both lie in the window. *)
 fun run_flex1{n,o,l,p:nat | p + 2 <= l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, p + 2) =
     if v.sp < 11 then
-        vm_with_cursor(v, 0, v.pc + 2, v.x16, v.y16, v.cur_start, v.have_width)
+        vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), v.x16, v.y16, v.cur_start, v.have_width)
     else let
         val sdx = iadd(iadd(sk(f, 0), sk(f, 2)), iadd(sk(f, 4), iadd(sk(f, 6), sk(f, 8))))
         val sdy = iadd(iadd(sk(f, 1), sk(f, 3)), iadd(sk(f, 5), iadd(sk(f, 7), sk(f, 9))))
         val d6 = sk(f, 10)
-        val dx6 =
-            if igt(abs(sdx), abs(sdy)) then
-                d6
-            else
-                isub(0, sdx)
-        val dy6 =
-            if igt(abs(sdx), abs(sdy)) then
-                isub(0, sdy)
-            else
-                d6
+        val horizontal = igt(abs(sdx), abs(sdy))
+        val dx6 = if horizontal then d6 else isub(0, sdx)
+        val dy6 = if horizontal then isub(0, sdy) else d6
         val @(nx, ny) = run_flex_pair(
             f,
             v.x16,
@@ -499,7 +505,7 @@ fun run_flex1{n,o,l,p:nat | p + 2 <= l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm
             dy6
         )
     in
-        vm_with_cursor(v, 0, v.pc + 2, nx, ny, v.cur_start, v.have_width)
+        vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
     end
 
 fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm =
@@ -518,7 +524,7 @@ fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): 
             done = true
         }
     else let
-        val op2 = file_u8_at(f, v.image, v.off + v.pc + 1)
+        val op2 = file_u8_at(f, v.image, offset_in(v.image, offset_in(v.image, v.off, v.pc), 1))
     in
         if op2 = 35 && v.sp >= 12 then let
             val @(nx, ny) = run_flex_pair(
@@ -539,7 +545,7 @@ fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): 
                 sk(f, 11)
             )
         in
-            vm_with_cursor(v, 0, v.pc + 2, nx, ny, v.cur_start, v.have_width)
+            vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
         end else if op2 = 34 && v.sp >= 7 then let
             val @(nx, ny) = run_flex_pair(
                 f,
@@ -559,7 +565,7 @@ fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): 
                 0
             )
         in
-            vm_with_cursor(v, 0, v.pc + 2, nx, ny, v.cur_start, v.have_width)
+            vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
         end else if op2 = 36 && v.sp >= 9 then let
             val dy6 = isub(0, iadd(sk(f, 1), iadd(sk(f, 3), sk(f, 7))))
             val @(nx, ny) = run_flex_pair(
@@ -580,11 +586,11 @@ fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): 
                 dy6
             )
         in
-            vm_with_cursor(v, 0, v.pc + 2, nx, ny, v.cur_start, v.have_width)
+            vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
         end else if op2 = 37 then
             run_flex1(f, v)
         else
-            vm_with_cursor(v, 0, v.pc + 2, v.x16, v.y16, v.cur_start, v.have_width)
+            vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), v.x16, v.y16, v.cur_start, v.have_width)
     end
 
 (* The cursor after a hint-mask: past the operator and its mask bytes, or the end of the window
@@ -593,17 +599,22 @@ fun pc_after_mask{l,p,m:nat | p < l}(
     l: int(l),
     p: int(p),
     mbytes: int(m)
-): [q:nat | q <= l] int(q) = if mbytes > l - (p + 1) then l else p + 1 + mbytes
+): [q:nat | q <= l] int(q) =
+    if mbytes > (l - p) - 1 then
+        l
+    else
+        offset_in(l, offset_in(l, p, 1), mbytes)
 
 (* A hint mask holds one bit per stem. *)
-fun mask_bytes{s:nat}(is_mask: bool, stems: int(s)): [m:nat] int(m) =
-    if is_mask then (stems + 7) / 8 else 0
+fun mask_bytes{s:nat}(stems: int(s)): [m:nat] int(m) = g1int_add_int(stems, 7) / 8
 
-fun vm_stems{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p), is_mask: bool): CffVm = let
-    val nst = v.nstems + v.sp / 2
-    val mbytes = mask_bytes(is_mask, nst)
-    val npc = pc_after_mask(v.len, v.pc, mbytes)
-in
+(* The stem operators clear the operand stack and count its operand pairs as stems; the cursor
+   is past the operator and, for a hint mask, past its mask bytes (npc). *)
+fun vm_stems_at{n,o,l,p,q:nat | o + l <= n; q <= l}(
+    v: CffVmOf(n, o, l, p),
+    nst: [ns:int | ns >= 0] int(ns),
+    npc: int(q)
+): CffVm =
     @{
         image = v.image,
         off = v.off,
@@ -617,10 +628,24 @@ in
         cur_start = v.cur_start,
         done = false
     }
+
+(* The stems counted so far plus the operand pairs on the stack. The sum has no static bound (a
+   run of stem operators adds at most 24 per executed step, which the VM state does not carry), so
+   it stays a checked addition. *)
+fun stems_after{n,o,l,p:nat}(v: CffVmOf(n, o, l, p)): [ns:int | ns >= 0] int(ns) =
+    g1int_add_int(v.nstems, v.sp / 2)
+
+fun vm_stems{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p)): CffVm =
+    vm_stems_at(v, stems_after(v), offset_in(v.len, v.pc, 1))
+
+fun vm_hintmask{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p)): CffVm = let
+    val nst = stems_after(v)
+in
+    vm_stems_at(v, nst, pc_after_mask(v.len, v.pc, mask_bytes(nst)))
 end
 
 (* With an odd operand count the first operand of vv/hh curves is the extra leading delta. *)
-fun odd_start(sp: CffSp): [i:nat | i <= 1] int(i) = if ieq(imod(sp, 4), 1) then 1 else 0
+fun odd_start(sp: CffSp): [i:nat | i <= 1] int(i) = if sp % 4 = 1 then 1 else 0
 
 fun vm_vvcurve{n,o,l,p:nat | p < l}(
     f: !Font,
@@ -629,7 +654,7 @@ fun vm_vvcurve{n,o,l,p:nat | p < l}(
 ): CffVmOf(n, o, l, p + 1) = let
     val start_i = odd_start(sp)
     val dx1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
-    val @(nx, ny) = run_vvcurveto(sp, f, start_i, sp, dx1, true, v.x16, v.y16)
+    val @(nx, ny) = run_vvcurveto(sp, f, start_i, sp, dx1, v.x16, v.y16)
 in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
@@ -641,7 +666,7 @@ fun vm_hhcurve{n,o,l,p:nat | p < l}(
 ): CffVmOf(n, o, l, p + 1) = let
     val start_i = odd_start(sp)
     val dy1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
-    val @(nx, ny) = run_hhcurveto(sp, f, start_i, sp, dy1, true, v.x16, v.y16)
+    val @(nx, ny) = run_hhcurveto(sp, f, start_i, sp, dy1, v.x16, v.y16)
 in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
@@ -658,11 +683,11 @@ in
     in
         vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
     end else if b0 = 6 then let
-        val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, true, v.x16, v.y16)
+        val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, CffAlongX(), v.x16, v.y16)
     in
         vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
     end else if b0 = 7 then let
-        val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, false, v.x16, v.y16)
+        val @(nx, ny) = run_alt_lineto(sp, f, 0, sp, CffAlongY(), v.x16, v.y16)
     in
         vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
     end else if b0 = 8 then let
@@ -678,7 +703,8 @@ in
     else if b0 = 27 then
         vm_hhcurve(f, v, sp)
     else if b0 = 30 || b0 = 31 then let
-        val @(nx, ny) = run_alt_curveto(sp, f, 0, sp, b0 = 30, v.x16, v.y16)
+        val axis = if b0 = 30 then CffAlongY() else CffAlongX()
+        val @(nx, ny) = run_alt_curveto(sp, f, 0, sp, axis, v.x16, v.y16)
     in
         vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
     end else
@@ -726,15 +752,15 @@ fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
     b0: int(b0)
 ): CffVm =
     if b0 = 1 || b0 = 3 || b0 = 18 || b0 = 23 then
-        vm_stems(v, false)
+        vm_stems(v)
     else if b0 = 19 || b0 = 20 then
-        vm_stems(v, true)
+        vm_hintmask(v)
     else if b0 = 11 then
         vm_end_frame(v)
     else if b0 = 12 then
         run_op2(f, v)
     else if b0 = 14 then let
-        val cs = close_contour(f, v.cur_start)
+        val () = close_contour(f, v.cur_start)
     in
         @{
             image = v.image,
@@ -746,7 +772,7 @@ fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
             have_width = true,
             x16 = v.x16,
             y16 = v.y16,
-            cur_start = cs,
+            cur_start = ~1,
             done = true
         }
     end else if b0 = 21 then
@@ -760,40 +786,51 @@ fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
 
 (* One operand or operator at the cursor (pc < len): the bytes it needs are compared with the
    bytes left in the window once, a truncated one ends the frame. *)
-fun vm_step_byte{n,o,l,p,b0:nat | o + l <= n; p < l}(
+fun vm_step_byte{n,o,l,p,b0:nat | o + l <= n; p < l; b0 < 256}(
     f: !Font,
     v: CffVmOf(n, o, l, p),
     b0: int(b0)
 ): CffVm = let
-    val at = v.off + v.pc
+    val at = offset_in(v.image, v.off, v.pc)
 in
     if b0 = 28 then (
         if v.len - v.pc < 3 then
             vm_end_frame(v)
         else
-            vm_push_op(f, v, fx_of_int(file_i16_at(f, v.image, at + 1)), v.pc + 3)
+            vm_push_op(
+                f,
+                v,
+                fx_of_int(file_i16_at(f, v.image, offset_in(v.image, at, 1))),
+                offset_in(v.len, v.pc, 3)
+            )
     ) else if b0 = 255 then (
         if v.len - v.pc < 5 then
             vm_end_frame(v)
         else
-            vm_push_op(f, v, font_cff_i32_at(f, v.image, at + 1), v.pc + 5)
+            vm_push_op(
+                f,
+                v,
+                font_cff_i32_at(f, v.image, offset_in(v.image, at, 1)),
+                offset_in(v.len, v.pc, 5)
+            )
     ) else if b0 >= 32 && b0 <= 246 then
-        vm_push_op(f, v, fx_of_int(b0 - 139), v.pc + 1)
+        vm_push_op(f, v, fx_of_int(b0 - 139), offset_in(v.len, v.pc, 1))
     else if b0 >= 247 && b0 <= 250 then (
         if v.len - v.pc < 2 then
             vm_end_frame(v)
         else let
-            val num = (b0 - 247) * 256 + file_u8_at(f, v.image, at + 1) + 108
+            val num = (b0 - 247) * 256 + file_u8_at(f, v.image, offset_in(v.image, at, 1)) + 108
         in
-            vm_push_op(f, v, fx_of_int(num), v.pc + 2)
+            vm_push_op(f, v, fx_of_int(num), offset_in(v.len, v.pc, 2))
         end
     ) else if b0 >= 251 && b0 <= 254 then (
         if v.len - v.pc < 2 then
             vm_end_frame(v)
         else let
-            val num = 0 - ((b0 - 251) * 256 + file_u8_at(f, v.image, at + 1)) - 108
+            val num =
+                0 - ((b0 - 251) * 256 + file_u8_at(f, v.image, offset_in(v.image, at, 1))) - 108
         in
-            vm_push_op(f, v, fx_of_int(num), v.pc + 2)
+            vm_push_op(f, v, fx_of_int(num), offset_in(v.len, v.pc, 2))
         end
     ) else
         vm_step_op(f, v, b0)
@@ -809,7 +846,7 @@ fun vm_resume{n,o,l,p:nat | p < l}(
         image = caller.image,
         off = caller.off,
         len = caller.len,
-        pc = caller.pc + 1,
+        pc = offset_in(caller.len, caller.pc, 1),
         sp = callee.sp,
         nstems = callee.nstems,
         have_width = callee.have_width,
@@ -865,7 +902,7 @@ fun cff_run{d,k:nat | d <= 16} .<k,0>. (
     end else if v.pc >= v.len then
         cff_return(budget - 1, depth, callers, f, subrs, v)
     else let
-        val b0 = file_u8_at(f, v.image, v.off + v.pc)
+        val b0 = file_u8_at(f, v.image, offset_in(v.image, v.off, v.pc))
     in
         if b0 = 10 then
             cff_callsubr(budget - 1, depth, callers, f, subrs, v)
@@ -888,7 +925,7 @@ and cff_return{d,k:nat | d <= 16} .<k,1>. (
 ): bool =
     case+ callers of
     | ~CffNoCaller() => let
-            val _ = close_contour(f, v.cur_start)
+            val () = close_contour(f, v.cur_start)
         in
             true
         end

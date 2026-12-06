@@ -5,6 +5,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
@@ -64,7 +65,7 @@ fun align_points{pa,pb,c,fin,par:nat | c <= fin; fin <= POINT_LIMIT}(
 
 (* The placement arguments are 16-bit values: the matching points parent + first and child + second
    are compared with the point counts once, a negative one is no alignment. *)
-fun align_component{par,c:nat}(
+fun align_component{par,c:nat | par <= POINT_LIMIT; c <= POINT_LIMIT}(
     f: !Font,
     placement: ComponentPlacement,
     parent: int(par),

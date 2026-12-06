@@ -42,20 +42,19 @@ implement font_ratio(num, den) =
     else
         font_finite(n_i2d(num) / n_i2d(den))
 
+(* The one place a coordinate leaves the double domain: the clamped value rounded half away from
+   zero. The negative half rounds the magnitude and negates it as a double, so the int conversion
+   sees the same integral value as before and no int negation is left. *)
 implement iround(d) = let
     val c = font_finite(d)
 in
     if c >= 0.0 then
         n_d2i(n_floor(c + 0.5))
     else
-        0 - n_d2i(n_floor((0.0 - c) + 0.5))
+        n_d2i(0.0 - n_floor((0.0 - c) + 0.5))
 end
 
-fun mod_nat{m:pos}{a:nat}(a: int(a), m: int(m)): [r:nat | r < m] int(r) = let
-    val (_ | r) = g1int_nmod2(a, m)
-in
-    r
-end
+fun mod_nat{m:pos}{a:nat}(a: int(a), m: int(m)): [r:nat | r < m] int(r) = arith_nmod(a, m)
 
 implement font_mod(a, m) = let
     val a1 = airlock_int(a)
@@ -65,6 +64,6 @@ in
     else let
         val r = mod_nat(~a1, m)
     in
-        if r = 0 then 0 else m - r
+        if r = 0 then 0 else arith_sub(m, r)
     end
 end

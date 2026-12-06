@@ -10,7 +10,7 @@ staload "data_font/glyph/core/glyph_component.sats"
    every read of its flags, end points and coordinates is a proven offset inside the glyph. A glyph
    that is truncated, asks for more contours than the end table holds or more points than the
    limit is rejected with a log line and adds nothing (the counts stay). *)
-fun decode_simple{n,o,l,c:nat | 10 <= l; o + l <= n; 1 <= c}(
+fun decode_simple{n,o,l,c:nat | 10 <= l; o + l <= n; 1 <= c; c <= 32767}(
     f: !Font,
     n: int(n),
     o: int(o),
