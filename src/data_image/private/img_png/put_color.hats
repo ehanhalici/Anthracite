@@ -384,7 +384,8 @@ typedef PngHdr = [b:bool][w,h,x:nat |
     w <= PNG_SIDE;
     h <= PNG_SIDE;
     x <= 3;
-    b || (w == 0 && h == 0 && x == 0)
+    b || (w == 0 && h == 0 && x == 0);
+    ~b || (w >= 1 && h >= 1)
 ] @{
     usable = bool(b),
     w = int(w),
@@ -407,7 +408,7 @@ fun png_color_bx(kind: int): [x:nat | x <= 4] int(x) =
     else
         4
 
-fun png_hdr_of{w,h:nat | w <= PNG_SIDE; h <= PNG_SIDE}(
+fun png_hdr_of{w,h:pos | w <= PNG_SIDE; h <= PNG_SIDE}(
     w: int(w),
     h: int(h),
     depth: int,
@@ -589,37 +590,32 @@ in
     end
 end
 
-(* The accepted image's size on success; 0 x 0 with the rejection line otherwise (the buffer is then
-   the empty rejection buffer). *)
-fun png_finish{w,h:nat}(
+(* The rejection: the line, and the empty buffer the caller frees. *)
+fun png_rejected(pixels: Buf): Decoded = let
+    val () = println!("event=png_decode status=rejected reason=invalid_stream")
+in
+    DecodedRejected(pixels)
+end
+
+(* The accepted image's size on success; the rejection otherwise (the buffer is then the empty
+   rejection buffer). *)
+fun png_finish{w,h:pos | w <= PNG_SIDE; h <= PNG_SIDE}(
     ok: Toggle,
     pixels: Buf,
     w: int(w),
-    h: int(h),
-    wout: &int,
-    hout: &int
-): Buf =
-    if is_on(ok) then let
-        val () = wout := w
-        val () = hout := h
-    in
-        pixels
-    end else let
-        val () = wout := 0
-        val () = hout := 0
-        val () = println!("event=png_decode status=rejected reason=invalid_stream")
-    in
-        pixels
-    end
+    h: int(h)
+): Decoded =
+    if is_on(ok) then
+        DecodedPixels(w, h, pixels)
+    else
+        png_rejected(pixels)
 
-fun png_decode_stream{w,h,x:nat | w <= PNG_SIDE; h <= PNG_SIDE; x <= 3}(
+fun png_decode_stream{w,h:pos}{x:nat | w <= PNG_SIDE; h <= PNG_SIDE; x <= 3}(
     idat: &Buf,
     w: int(w),
     h: int(h),
-    x: int(x),
-    wout: &int,
-    hout: &int
-): Buf = let
+    x: int(x)
+): Decoded = let
     var inf = buf_make(DECODE_PNG_INF_INITIAL_BYTES)
     val okz = png_inflate_open(idat, inf)
 in
@@ -628,37 +624,53 @@ in
         val pixels = png_pixels(inf, w, h, x, ok)
         val () = buf_free(inf)
     in
-        png_finish(ok, pixels, w, h, wout, hout)
+        png_finish(ok, pixels, w, h)
     end else let
         val () = buf_free(inf)
     in
-        png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
+        png_rejected(buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES))
     end
 end
 
-fun png_decoded(saw: Toggle, hdr: PngHdr, idat: &Buf, wout: &int, hout: &int): Buf = let
+fun png_decoded(saw: Toggle, hdr: PngHdr, idat: &Buf): Decoded = let
     val @{usable = usable, w = w, h = h, bx = x} = hdr
 in
     if is_on(saw) then (
         if usable then
-            png_decode_stream(idat, w, h, x, wout, hout)
+            png_decode_stream(idat, w, h, x)
         else
-            png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
+            png_rejected(buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES))
     ) else
-        png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
+        png_rejected(buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES))
 end
 
-implement decode_png(src, wout, hout) = let
+implement decode_png_sized(src) = let
     var idat = buf_make(DECODE_PNG_IDAT_INITIAL_BYTES)
     var hdr: PngHdr = png_hdr_none()
     val () = buf_index_borrow(src)
     val saw = png_chunks(src, idat, hdr)
     val () = buf_unindex_borrow(src)
-    val dst = png_decoded(toggle_of(saw), hdr, idat, wout, hout)
+    val dst = png_decoded(toggle_of(saw), hdr, idat)
     val () = buf_free(idat)
 in
     dst
 end
+
+(* The size faces of the verdict: 0 x 0 for a rejection. *)
+implement decode_png(src, wout, hout) =
+    case+ decode_png_sized(src) of
+    | ~DecodedPixels(w, h, px) => let
+            val () = wout := w
+            val () = hout := h
+        in
+            px
+        end
+    | ~DecodedRejected(px) => let
+            val () = wout := 0
+            val () = hout := 0
+        in
+            px
+        end
 
 fun png_byte(i: int): int =
     if ieq(i, 0) then

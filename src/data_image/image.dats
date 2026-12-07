@@ -22,6 +22,7 @@ staload "data_image/img_jpg.sats"
 
 macdef IMAGE_RGBA_CHANNELS = 4
 macdef IMAGE_MAX_DIMENSION_PIXELS = 2048
+macdef IMAGE_SIDE_MAX_VALUE = 8192
 macdef IMAGE_SIGNATURE_PREFIX_BYTES = 4
 macdef PNG_SIGNATURE_FIRST = 137
 macdef PNG_SIGNATURE_P = 80
@@ -39,23 +40,72 @@ datatype ImageFormat =
     | FormatJpeg
     | FormatUnknown
 
+(* The pixels the loader holds: none yet, or an image of w x h pixels whose buffer has room for the
+   w * h * 4 RGBA bytes. The size, the product and the capacity are one static fact, so reading a
+   pixel of the image needs no test. *)
+datavtype ImagePix =
+    | PixNone
+    | {w,h,a,m:nat |
+          1 <= w;
+          w <= IMAGE_SIDE_MAX;
+          1 <= h;
+          h <= IMAGE_SIDE_MAX;
+          4 * a <= m;
+          m <= SZ_MAX
+      } PixSome of (MUL(h, w, a) | int(w), int(h), BufN(m))
+
 datavtype Image_ =
-    IMG of @{w = [w:nat] int(w), h = [h:nat] int(h), px = Buf, ok = Toggle}
+    IMG of @{pix = ImagePix}
 
 assume Image = Image_
 
-implement img_open() = IMG(@{w = 0, h = 0, px = buf_make(IMG_OPEN_BUFFER_INITIAL_BYTES), ok = Off})
+fun pix_free(p: ImagePix): void =
+    case+ p of
+    | ~PixNone() => ()
+    | ~PixSome(pf | w, h, b) => bufn_free(b)
+
+fun pix_width(p: !ImagePix): [w:nat | w <= IMAGE_SIDE_MAX] int(w) =
+    case+ p of
+    | PixNone() => 0
+    | @PixSome(pf | w, h, b) => let
+            val v = w
+        in
+            fold@(p);
+            v
+        end
+
+fun pix_height(p: !ImagePix): [h:nat | h <= IMAGE_SIDE_MAX] int(h) =
+    case+ p of
+    | PixNone() => 0
+    | @PixSome(pf | w, h, b) => let
+            val v = h
+        in
+            fold@(p);
+            v
+        end
+
+(* 1 when the image holds pixels. *)
+fun pix_present(p: !ImagePix): [r:nat | r <= 1] int(r) =
+    case+ p of
+    | PixNone() => 0
+    | @PixSome(pf | w, h, b) => let
+            prval () = fold@(p)
+        in
+            1
+        end
+
+implement img_open() = IMG(@{pix = PixNone()})
 
 implement img_free(im) = let
     val+ ~IMG(s) = im
 in
-    buf_free(s.px)
+    pix_free(s.pix)
 end
 
 implement image_width(im) =
     case+ im of
     | @IMG(s) => let
-            val v = s.w
+            val v = pix_width(s.pix)
         in
             fold@(im);
             v
@@ -64,36 +114,40 @@ implement image_width(im) =
 implement image_height(im) =
     case+ im of
     | @IMG(s) => let
-            val v = s.h
+            val v = pix_height(s.pix)
         in
             fold@(im);
             v
         end
 
+(* The texture of the pixels; none while the loader holds no image. *)
+fun pix_upload(p: !ImagePix, r: !Rend): uint =
+    case+ p of
+    | PixNone() => u_zero()
+    | @PixSome(pf | w, h, b) => let
+            val t = rend_tex_rgba(r, w, h, bufn_ptr(b))
+        in
+            fold@(p);
+            t
+        end
+
 implement img_upload(im, r) =
     case+ im of
     | @IMG(s) => let
-            val t =
-                if is_off(s.ok) then
-                    u_zero()
-                else
-                    rend_tex_buf(r, s.w, s.h, s.px)
+            val t = pix_upload(s.pix, r)
         in
             fold@(im);
             t
         end
 
-fun img_store(im: !Image, px: Buf, w: [w:nat] int(w), h: [h:nat] int(h)): void =
+fun img_store(im: !Image, pix: ImagePix): void =
     case+ im of
     | @IMG(s) => let
-            val old = s.px
-            val () = s.px := px
-            val () = s.w := w
-            val () = s.h := h
-            val () = s.ok := On
+            val old = s.pix
+            val () = s.pix := pix
             val () = fold@(im)
-            val () = buf_free(old)
         in
+            pix_free(old)
         end
 
 (* Signature bytes 0..3: the length is tested once, and a length of at least four is a
@@ -129,31 +183,226 @@ in
     fmt
 end
 
-fun img_decode_typed(fmt: ImageFormat, src: !Buf, w: &int >> _, h: &int >> _): Buf =
-    case+ fmt of
-    | FormatPng() => decode_png(src, w, h)
-    | FormatBmp() => decode_bmp(src, w, h)
-    | FormatJpeg() => decode_jpg(src, w, h)
-    | FormatUnknown() => buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES)
+(* The JPEG gate: decode_jpg reports its size in two plain ints (its twin with a typed size comes
+   with the JPEG slice), and this is the one place they are read back as a size. The decoder
+   accepts at most IMAGE_SIDE_MAX pixels per side (JPG_MAX_DIM_PIXELS), so the tests below pass
+   for every success it reports; a zero size is its rejection. *)
+fun img_jpeg_gate(src: !Buf): Decoded = let
+    var w: int = 0
+    var h: int = 0
+    val px = decode_jpg(src, w, h)
+    val [w1:int] w1 = airlock_int(w)
+    val [h1:int] h1 = airlock_int(h)
+in
+    if w1 < 1 then
+        DecodedRejected(px)
+    else if h1 < 1 then
+        DecodedRejected(px)
+    else if w1 > IMAGE_SIDE_MAX_VALUE then
+        DecodedRejected(px)
+    else if h1 > IMAGE_SIDE_MAX_VALUE then
+        DecodedRejected(px)
+    else
+        DecodedPixels(w1, h1, px)
+end
 
-fun img_downscale_if_needed(im: !Image, w: int, h: int, path: string, f: string, l: int): void =
-    if w > IMAGE_MAX_DIMENSION_PIXELS orelse h > IMAGE_MAX_DIMENSION_PIXELS then let
-        val rw =
-            if w >= h then
-                IMAGE_MAX_DIMENSION_PIXELS
-            else
-                imax(1, idiv(imul(w, IMAGE_MAX_DIMENSION_PIXELS), h))
-        val rh =
-            if w >= h then
-                imax(1, idiv(imul(h, IMAGE_MAX_DIMENSION_PIXELS), w))
-            else
-                IMAGE_MAX_DIMENSION_PIXELS
-        val r = img_resize(im, rw, rh)
+fun img_decode_typed(fmt: ImageFormat, src: !Buf): Decoded =
+    case+ fmt of
+    | FormatPng() => decode_png_sized(src)
+    | FormatBmp() => decode_bmp_sized(src)
+    | FormatJpeg() => img_jpeg_gate(src)
+    | FormatUnknown() => DecodedRejected(buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES))
+
+(* ---- resize ----
+   A target pixel (x, y) of a tw x th image reads the source pixel (x * sw / tw, y * sh / th).
+   The quotient of a numerator below the divisor times the scale is below the scale, so every
+   source pixel lies in the w x h the buffer was sized for: no read leaves it. *)
+
+(* q = x * sw / tw with x < tw is below sw: q * tw <= x * sw < tw * sw. *)
+extern prfun scale_lt_lemma{tx,tw,sw,a,q,qy:int | 0 <= tx; tx < tw; 1 <= sw; 0 <= q; qy <= a}(
+    pfa: MUL(tx, sw, a),
+    pfq: MUL(q, tw, qy)
+): [q < sw] void
+
+primplement scale_lt_lemma{tx,tw,sw,a,q,qy}(pfa, pfq) =
+    sif q >= sw then let
+        prval pfu = mul_make{tw - tx,sw}()
+        prval () = mul_pos_pos_pos(pfu)
+        prval pft = mul_distribute2(pfa, pfu)
+        prval pfs = mul_make{sw,tw}()
+        prval () = mul_isfun(mul_commute(pft), pfs)
+        prval pfv = mul_make{q - sw,tw}()
+        prval () = mul_nat_nat_nat(pfv)
+        prval pfqq = mul_distribute2(pfs, pfv)
+        prval () = mul_isfun(pfq, pfqq)
     in
-        if ieq(r, 1) then
+    end else
+        ()
+
+fun scale_lt{tx,tw,sw:int | 0 <= tx; tx < tw; 1 <= sw; tw <= IMAGE_SIDE_MAX; sw <= IMAGE_SIDE_MAX}(
+    tx: int(tx),
+    tw: int(tw),
+    sw: int(sw)
+): [q:nat | q < sw] int(q) = let
+    val [c:int] (pfa | a) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(tx, sw)
+    prval () = mul_nat_nat_nat(pfa)
+    val q = arith_ndiv(a, tw)
+    prval [q1:int,r1:int] pfd = divmod_istot{c,tw}()
+    prval () = divmod_mul_elim(pfd)
+    prval [qy:int] pfq = divmod_elim(pfd)
+    prval () = scale_lt_lemma(pfa, pfq)
+in
+    q
+end
+
+(* A row of the product h * w that starts at rb = y * w, with y < h, ends within it. *)
+extern prfun row_fit{h,w,a,y,rb:int | 0 <= y; y < h; 0 <= w}(
+    pf: MUL(h, w, a),
+    pfy: MUL(y, w, rb)
+): [rb + w <= a] void
+
+primplement row_fit{h,w,a,y,rb}(pf, pfy) = let
+    prval pf1 = mul_add_const{1}(pfy)
+    prval pfv = mul_make{h - (y + 1),w}()
+    prval () = mul_nat_nat_nat(pfv)
+    prval pfs = mul_distribute2(pf1, pfv)
+    prval () = mul_isfun(pf, pfs)
+in
+end
+
+(* The pixels x.. of one target row: the bytes at 4 * (dr + x) are the source bytes at
+   4 * (sr + x * sw / tw). *)
+fun resize_row
+    {m,md,sw,tw,sr,dr:nat |
+        1 <= sw;
+        sw <= IMAGE_SIDE_MAX;
+        1 <= tw;
+        tw <= IMAGE_SIDE_MAX;
+        m <= SZ_MAX;
+        md <= SZ_MAX;
+        4 * (sr + sw) <= m;
+        4 * (dr + tw) <= md
+    }
+    {x:nat | x <= tw}
+    .<tw-x>.
+(
+    src: !BufN(m),
+    dst: !BufN(md),
+    sw: int(sw),
+    sr: int(sr),
+    tw: int(tw),
+    dr: int(dr),
+    x: int(x)
+): void =
+    if x >= tw then
+        ()
+    else let
+        val sx = scale_lt(x, tw, sw)
+        val sp = 4 * (sr + sx)
+        val dp = 4 * (dr + x)
+        val () = bufn_set(dst, dp, bufn_get(src, sp))
+        val () = bufn_set(dst, dp + 1, bufn_get(src, sp + 1))
+        val () = bufn_set(dst, dp + 2, bufn_get(src, sp + 2))
+        val () = bufn_set(dst, dp + 3, bufn_get(src, sp + 3))
+    in
+        resize_row(src, dst, sw, sr, tw, dr, x + 1)
+    end
+
+(* The rows y.. of the target: row y reads the source row y * sh / th. *)
+fun resize_rows
+    {m,md,sw,sh,sa,tw,th,da:nat |
+        1 <= sw;
+        sw <= IMAGE_SIDE_MAX;
+        1 <= sh;
+        sh <= IMAGE_SIDE_MAX;
+        1 <= tw;
+        tw <= IMAGE_SIDE_MAX;
+        1 <= th;
+        th <= IMAGE_SIDE_MAX;
+        4 * sa <= m;
+        4 * da <= md;
+        m <= SZ_MAX;
+        md <= SZ_MAX
+    }
+    {y:nat | y <= th}
+    .<th-y>.
+(
+    pfs: MUL(sh, sw, sa), pfd: MUL(th, tw, da) | src: !BufN(m),
+    dst: !BufN(md),
+    sw: int(sw),
+    sh: int(sh),
+    tw: int(tw),
+    th: int(th),
+    y: int(y)
+): void =
+    if y >= th then
+        ()
+    else let
+        val sy = scale_lt(y, th, sh)
+        val [sr:int] (pfsr | sr) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(sy, sw)
+        prval () = mul_nat_nat_nat(pfsr)
+        prval () = row_fit(pfs, pfsr)
+        val [dr:int] (pfdr | dr) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(y, tw)
+        prval () = mul_nat_nat_nat(pfdr)
+        prval () = row_fit(pfd, pfdr)
+        val () = resize_row(src, dst, sw, sr, tw, dr, 0)
+    in
+        resize_rows(pfs, pfd | src, dst, sw, sh, tw, th, y + 1)
+    end
+
+(* The pixels resampled to tw x th; none stays none. The old buffer is released. *)
+fun pix_resize{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
+    old: ImagePix,
+    tw: int(tw),
+    th: int(th)
+): ImagePix =
+    case+ old of
+    | ~PixNone() => PixNone()
+    | ~PixSome(pfs | sw, sh, src) => let
+            val [da:int] (pfd | area) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(th, tw)
+            prval () = mul_pos_pos_pos(pfd)
+            val bytes = 4 * area
+            val dst = bufn_make(bytes + 16)
+            val () = resize_rows(pfs, pfd | src, dst, sw, sh, tw, th, 0)
+            val () = bufn_set_len(dst, bytes)
+            val () = bufn_free(src)
+        in
+            PixSome(pfd | tw, th, dst)
+        end
+
+fun img_resize_to{tw,th:pos | tw <= IMAGE_SIDE_MAX; th <= IMAGE_SIDE_MAX}(
+    im: !Image,
+    tw: int(tw),
+    th: int(th)
+): void =
+    case+ im of
+    | @IMG(s) => let
+            val old = s.pix
+            val () = s.pix := pix_resize(old, tw, th)
+        in
+            fold@(im)
+        end
+
+(* The side an image above IMAGE_MAX_DIMENSION_PIXELS is scaled down to, the other side keeping
+   the proportion (at least one pixel). The longer side is the one above the limit. *)
+fun img_downscale_if_needed{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
+    im: !Image,
+    w: int(w),
+    h: int(h)
+): void =
+    if w >= h then (
+        if w > IMAGE_MAX_DIMENSION_PIXELS then let
+            val q = scale_lt(IMAGE_MAX_DIMENSION_PIXELS, w, h)
+            val rh = (if q < 1 then 1 else q): [r:pos | r <= IMAGE_SIDE_MAX] int(r)
+        in
+            img_resize_to(im, IMAGE_MAX_DIMENSION_PIXELS, rh)
+        end else
             ()
-        else
-            log_error_at(f, l, "IMAGE", "downscale failed", path)
+    ) else if h > IMAGE_MAX_DIMENSION_PIXELS then let
+        val q = scale_lt(IMAGE_MAX_DIMENSION_PIXELS, h, w)
+        val rw = (if q < 1 then 1 else q): [r:pos | r <= IMAGE_SIDE_MAX] int(r)
+    in
+        img_resize_to(im, rw, IMAGE_MAX_DIMENSION_PIXELS)
     end else
         ()
 
@@ -172,56 +421,82 @@ fun img_bytes(input: TextFileResult): Option_vt(Buf) =
                 Some_vt(b)
         end
 
-fun img_decode_failed(px: Buf, path: string, f: string, l: int): [r:nat | r <= 1] int(r) = let
-    val () = buf_free(px)
-    val () = log_error_at(f, l, "IMAGE", "decode failed", path)
+(* The decoded pixels as the stored kind: the buffer holds w * h * 4 bytes (a decoder that left
+   it shorter is extended, as before) and has room for them, which the type records. *)
+fun img_pix_of{w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX}(
+    w: int(w),
+    h: int(h),
+    px: Buf
+): ImagePix = let
+    val (pf | area) = arith_mul_bounded{IMAGE_SIDE_MAX,IMAGE_SIDE_MAX}(h, w)
+    prval () = mul_pos_pos_pos(pf)
+    val bytes = 4 * area
+    var held: Buf = px
+    val () =
+        if buf_len(held) < bytes then
+            buf_extend(held, bytes)
+        else
+            ()
+    val () = buf_index_var(held)
+    val () = bufn_reserve(held, bytes)
 in
-    0
+    PixSome(pf | w, h, held)
 end
 
-fun img_apply_decoded(
-    im: !Image,
-    px: Buf,
-    w: int,
-    h: int,
-    path: string,
-    f: string,
-    l: int
-): [r:nat | r <= 1] int(r) = let
-    val [w1:int] w1 = airlock_int(w)
-    val [h1:int] h1 = airlock_int(h)
-in
-    if w1 > 0 then (
-        if h1 > 0 then let
-            val [n:int] n = airlock_int(imul(
-                imul(w1, h1),
-                4
-            )) (* the size is tested against 0 before any index use *)
+(* Why a load stored nothing; the text is the one logged for it. *)
+datatype ImageFault =
+    | FaultRead
+    | FaultDecode
+
+datavtype ImageOutcome =
+    | OutcomeStored
+    | OutcomeFailed of ImageFault
+
+fun img_fault_text(why: ImageFault): string =
+    case+ why of
+    | FaultRead() => "file open/read failed"
+    | FaultDecode() => "decode failed"
+
+fun img_apply_decoded(im: !Image, dec: Decoded): ImageOutcome =
+    case+ dec of
+    | ~DecodedRejected(px) => let
+            val () = buf_free(px)
         in
-            if n >= 0 then let
-                var held: Buf = px
-                val () =
-                    if buf_len(held) < n then
-                        buf_extend(held, n)
-                    else
-                        ()
-                val () = img_store(im, held, w1, h1)
-                val () = img_downscale_if_needed(im, w, h, path, f, l)
-                val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
-            in
-                1
-            end else let
-                val () = buf_free(px)
-                val () =
-                    log_error_at(f, l, "IMAGE", "decode failed: pixel byte size overflow", path)
-            in
-                0
-            end
-        end else
-            img_decode_failed(px, path, f, l)
-    ) else
-        img_decode_failed(px, path, f, l)
-end
+            OutcomeFailed(FaultDecode())
+        end
+    | ~DecodedPixels(w, h, px) => let
+            val () = img_store(im, img_pix_of(w, h, px))
+            val () = img_downscale_if_needed(im, w, h)
+        in
+            OutcomeStored()
+        end
+
+(* The load without its log line: what was stored, or why nothing was. *)
+fun img_load_outcome(im: !Image, input: TextFileResult): ImageOutcome =
+    case+ img_bytes(input) of
+    | ~None_vt() => OutcomeFailed(FaultRead())
+    | ~Some_vt(bytes) => let
+            var raw: Buf = bytes
+            val ty = img_detect_type(raw)
+            val dec = img_decode_typed(ty, raw)
+            val () = buf_free(raw)
+        in
+            img_apply_decoded(im, dec)
+        end
+
+(* The one place a load is logged. *)
+fun img_report(outcome: ImageOutcome, path: string, f: string, l: int): [r:nat | r <= 1] int(r) =
+    case+ outcome of
+    | ~OutcomeStored() => let
+            val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
+        in
+            1
+        end
+    | ~OutcomeFailed(why) => let
+            val () = log_error_at(f, l, "IMAGE", img_fault_text(why), path)
+        in
+            0
+        end
 
 fun img_load_impl(
     im: !Image,
@@ -229,158 +504,70 @@ fun img_load_impl(
     input: TextFileResult,
     f: string,
     l: int
-): [r:nat | r <= 1] int(r) =
-    case+ img_bytes(input) of
-    | ~None_vt() => let
-            val () = log_error_at(f, l, "IMAGE", "file open/read failed", path)
-        in
-            0
-        end
-    | ~Some_vt(bytes) => let
-            var raw: Buf = bytes
-            val ty = img_detect_type(raw)
-            var w: int = 0
-            var h: int = 0
-            val px = img_decode_typed(ty, raw, w, h)
-            val () = buf_free(raw)
-        in
-            img_apply_decoded(im, px, w, h, path, f, l)
-        end
+): [r:nat | r <= 1] int(r) = img_report(img_load_outcome(im, input), path, f, l)
 
 implement img_load_at(im, path, input, file, line) = img_load_impl(im, path, input, file, line)
 
 implement img_load(im, path, input) = img_load_impl(im, path, input, SOURCE_FILE, SOURCE_LINE)
 
-fun resize_px_zero(dst: &Buf >> _): void = let
-    val () = buf_push(dst, 0)
-    val () = buf_push(dst, 0)
-    val () = buf_push(dst, 0)
-in
-    buf_push(dst, 0)
-end
-
-(* One span check per pixel record: the 4 bytes at spos. A record outside the
-   source reads as zero bytes, as buf_get_or_zero did. cap - sp is tested, not sp + 4, so the
-   test itself cannot overflow: sp is then below the capacity, a size. *)
-fun resize_px_bn{n:nat}(src: !BufN(n), dst: &Buf >> _, spos: int): void = let
-    val sp = airlock_int(spos)
-in
-    if sp >= 0 then (
-        if bufn_capacity(src) - sp >= 4 then let
-            val () = buf_push(dst, bufn_get(src, sp))
-            val () = buf_push(dst, bufn_get(src, sp + 1))
-            val () = buf_push(dst, bufn_get(src, sp + 2))
-        in
-            buf_push(dst, bufn_get(src, sp + 3))
-        end else
-            resize_px_zero(dst)
-    ) else
-        resize_px_zero(dst)
-end
-
-fun resize_px_copy(src: &Buf >> _, dst: &Buf >> _, spos: int): void = let
-    val () = buf_index_var(src)
-    val () = resize_px_bn(src, dst, spos)
-in
-    buf_unindex_var(src)
-end
-
-(* Counts the pixels left in the row down to zero, so the step is a subtraction of two naturals
-   (no bound on the size needed); the column is tw - left. *)
-fun resize_row_loop{tw,left:nat | left <= tw} .<left>. (
-    src: &Buf >> _,
-    dst: &Buf >> _,
-    sw: int,
-    sh: int,
-    tw: int(tw),
-    th: int,
-    ty: int,
-    left: int(left)
-): void =
-    if left <= 0 then
-        ()
-    else let
-        val tx = tw - left
-        val sx = idiv(imul(tx, sw), tw)
-        val sy = idiv(imul(ty, sh), th)
-        val spos = imul(iadd(imul(sy, sw), sx), 4)
-        val () = resize_px_copy(src, dst, spos)
-    in
-        resize_row_loop(src, dst, sw, sh, tw, th, ty, left - 1)
-    end
-
-(* The rows left down to zero; the row is th - left. *)
-fun resize_rows_loop{tw,th,left:nat | left <= th} .<left>. (
-    src: &Buf >> _,
-    dst: &Buf >> _,
-    sw: int,
-    sh: int,
-    tw: int(tw),
-    th: int(th),
-    left: int(left)
-): void =
-    if left <= 0 then
-        ()
-    else let
-        val () = resize_row_loop(src, dst, sw, sh, tw, th, th - left, tw)
-    in
-        resize_rows_loop(src, dst, sw, sh, tw, th, left - 1)
-    end
-
-fun img_resize_apply{tw,th:nat}(
-    im: !Image,
-    in_w: int,
-    in_h: int,
-    tw: int(tw),
-    th: int(th)
-): [r:nat | r <= 1] int(r) = let
-    val sz = imul(imul(tw, th), 4)
-    var new_px = buf_make(iadd(sz, 16))
-in
+(* 1 when the loader holds an image. *)
+fun img_present(im: !Image): [r:nat | r <= 1] int(r) =
     case+ im of
     | @IMG(s) => let
-            val () = resize_rows_loop(s.px, new_px, in_w, in_h, tw, th, th)
-            val old_px = s.px
-            val () = s.px := new_px
-            val () = s.w := tw
-            val () = s.h := th
-            val () = fold@(im)
-            val () = buf_free(old_px)
+            val r = pix_present(s.pix)
         in
-            1
-        end
-end
-
-(* The gate of the public sizes: a target below one pixel, or an empty image, resizes nothing. *)
-implement img_resize(im, tw, th) =
-    case+ im of
-    | @IMG(s) => let
-            val in_w = s.w
-            val in_h = s.h
-            val () = fold@(im)
-            val w2 = airlock_int(tw)
-            val h2 = airlock_int(th)
-        in
-            if w2 <= 0 then
-                0
-            else if h2 <= 0 then
-                0
-            else if in_w <= 0 then
-                0
-            else if in_h <= 0 then
-                0
-            else
-                img_resize_apply(im, in_w, in_h, w2, h2)
+            fold@(im);
+            r
         end
 
-fun pix(im: !Image, i: int): int =
+(* The gate of the public sizes: a target below one pixel or above IMAGE_SIDE_MAX, or an empty
+   image, resizes nothing. *)
+implement img_resize(im, tw, th) = let
+    val [w2:int] w2 = airlock_int(tw)
+    val [h2:int] h2 = airlock_int(th)
+in
+    if w2 < 1 then
+        0
+    else if h2 < 1 then
+        0
+    else if w2 > IMAGE_SIDE_MAX_VALUE then
+        0
+    else if h2 > IMAGE_SIDE_MAX_VALUE then
+        0
+    else let
+        val r = img_present(im)
+        val () = img_resize_to(im, w2, h2)
+    in
+        r
+    end
+end
+
+(* The byte at i of the stored pixels, or ~1 outside them. *)
+fun pix_byte_of{i:nat}(p: !ImagePix, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
+    case+ p of
+    | PixNone() => ~1
+    | @PixSome(pf | w, h, b) => let
+            val v = (if i < bufn_len(b) then bufn_get(b, i) else ~1): [v:int |
+                ~1 <= v;
+                v < 256
+            ] int(v)
+        in
+            fold@(p);
+            v
+        end
+
+fun pix{i:nat}(im: !Image, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
     case+ im of
     | @IMG(s) => let
-            val v = buf_peek(s.px, i)
+            val v = pix_byte_of(s.pix, i)
         in
             fold@(im);
             v
         end
+
+(* v within 30 of the expected sample t. *)
+fun near{v:int | ~1 <= v; v < 256}{t:nat | t < 256}(v: int(v), t: int(t)): bool =
+    v - t <= 30 andalso t - v <= 30
 
 (* The decoders run on bytes built in memory: a missing file reaches img_load as the reader's error. *)
 fun selftest_png_ok(im: !Image): int = let
@@ -432,9 +619,9 @@ fun selftest_jpg_ok(im: !Image, pok: int, bok: int): int = let
         if ieq(jn, 1)
             andalso ieq(image_width(im), 8)
             andalso ieq(image_height(im), 8)
-            andalso ile(iabs(isub(jr, 40)), 30)
-            andalso ile(iabs(isub(jg, 90)), 30)
-            andalso ile(iabs(isub(jbl, 140)), 30)
+            andalso near(jr, 40)
+            andalso near(jg, 90)
+            andalso near(jbl, 140)
         then
             1
         else

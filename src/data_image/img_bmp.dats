@@ -186,12 +186,10 @@ in
     4 * area
 end
 
-fun bmp_rejected(wout: &int >> _, hout: &int >> _): Buf = let
+fun bmp_rejected(): Decoded = let
     val () = println!("event=bmp_decode status=rejected reason=invalid_header_field")
-    val () = wout := 0
-    val () = hout := 0
 in
-    buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES)
+    DecodedRejected(buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES))
 end
 
 (* An accepted header: every bound the row arithmetic needs is a static fact. *)
@@ -200,16 +198,12 @@ fun bmp_decode_fit{n:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat 
     w: int(w),
     h: int(h),
     off: int(o),
-    order: BmpRowOrder,
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+    order: BmpRowOrder
+): Decoded = let
     var dst = buf_make(bmp_pixel_bytes(w, h))
     val () = bmp_rows(src, dst, w, h, off, bmp_stride(w), order, 0)
-    val () = wout := w
-    val () = hout := h
 in
-    dst
+    DecodedPixels(w, h, dst)
 end
 
 (* Gate, last step: the pixel offset lies within the file (so it is a size), the bit depth is 24
@@ -217,78 +211,81 @@ end
 fun bmp_gate_offset
     {n:nat | n >= BMP_HEADER_PAD_BYTES}
     {w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}
-(
-    src: !BufN(n),
-    w: int(w),
-    h: int(h),
-    order: BmpRowOrder,
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+(src: !BufN(n), w: int(w), h: int(h), order: BmpRowOrder): Decoded = let
     val off = hdr_le32(src, 10)
     val read_bits = hdr_byte(src, 28) + 256 * hdr_byte(src, 29)
 in
     if off < 0 then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else if off > bufn_len(src) then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else if read_bits <> 24 then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else if hdr_le32(src, 30) <> 0 then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else
-        bmp_decode_fit(src, w, h, off, order, wout, hout)
+        bmp_decode_fit(src, w, h, off, order)
 end
 
 (* Gate, second step: the height is a nonzero size within the bound; its sign is the row order.
    The magnitude of a negative height is taken after its bound is known (INT_MIN is rejected). *)
 fun bmp_gate_height{n:nat | n >= BMP_HEADER_PAD_BYTES}{w:pos | w <= BMP_SIDE_MAX}(
     src: !BufN(n),
-    w: int(w),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+    w: int(w)
+): Decoded = let
     val h0 = hdr_le32(src, 22)
 in
     if h0 > 0 then (
         if h0 > BMP_SIDE_MAX_VALUE then
-            bmp_rejected(wout, hout)
+            bmp_rejected()
         else
-            bmp_gate_offset(src, w, h0, BottomUp(), wout, hout)
+            bmp_gate_offset(src, w, h0, BottomUp())
     ) else if h0 < 0 then (
         if h0 < ~8192 then
-            bmp_rejected(wout, hout)
+            bmp_rejected()
         else
-            bmp_gate_offset(src, w, ~h0, TopDown(), wout, hout)
+            bmp_gate_offset(src, w, ~h0, TopDown())
     ) else
-        bmp_rejected(wout, hout)
+        bmp_rejected()
 end
 
 (* Gate, first step: the width is a nonzero size within the bound. *)
-fun decode_bmp_bn{n:nat | n >= BMP_HEADER_PAD_BYTES}(
-    src: !BufN(n),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+fun decode_bmp_bn{n:nat | n >= BMP_HEADER_PAD_BYTES}(src: !BufN(n)): Decoded = let
     val w = hdr_le32(src, 18)
 in
     if w <= 0 then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else if w > BMP_SIDE_MAX_VALUE then
-        bmp_rejected(wout, hout)
+        bmp_rejected()
     else
-        bmp_gate_height(src, w, wout, hout)
+        bmp_gate_height(src, w)
 end
 
-implement decode_bmp(src, wout, hout) = let
+implement decode_bmp_sized(src) = let
     val () = buf_index_borrow(src)
     val cp = bmp_pad_copy(src)
     val () = buf_unindex_borrow(src)
-    val res = decode_bmp_bn(cp, wout, hout)
+    val res = decode_bmp_bn(cp)
     val () = bufn_free(cp)
 in
     res
 end
+
+(* The size faces of the verdict: 0 x 0 for a rejection. *)
+implement decode_bmp(src, wout, hout) =
+    case+ decode_bmp_sized(src) of
+    | ~DecodedPixels(w, h, px) => let
+            val () = wout := w
+            val () = hout := h
+        in
+            px
+        end
+    | ~DecodedRejected(px) => let
+            val () = wout := 0
+            val () = hout := 0
+        in
+            px
+        end
 
 (* The fixture's fields are single bytes: a 32-bit little-endian word with the other bytes zero. *)
 fun push_le32_byte(b: &Buf >> _, v: int): void = let
