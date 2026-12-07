@@ -30,7 +30,12 @@ staload "data_font/raster/private/font_outline_cff.sats"
 typedef CffSp = [s:nat | s <= 48] int(s)
 typedef CurStart = [c:int | ~1 <= c; c <= 3200] int(c)
 
-typedef CffVmOf(n:int,o:int,l:int,pc:int) = [ns:int | ns >= 0] @{
+(* The stem count ns of the state is in its type: a stem operator counts at most 24 operand pairs
+   and an executed step spends one unit of the operation budget, so after k of the budget's steps
+   the count is at most 24 * k and never reaches the end of an int. *)
+stadef CFF_STEM_CAP = 100663296
+
+typedef CffVmOf(n:int,o:int,l:int,pc:int,ns:int) = @{
     image = int(n),
     off = int(o),
     len = int(l),
@@ -44,7 +49,11 @@ typedef CffVmOf(n:int,o:int,l:int,pc:int) = [ns:int | ns >= 0] @{
     done = bool
 }
 
-typedef CffVm = [n,o,l,pc:nat | o + l <= n; pc <= l] CffVmOf(n, o, l, pc)
+typedef CffVm(ns:int) = [n,o,l,pc:nat | o + l <= n; pc <= l] CffVmOf(n, o, l, pc, ns)
+
+(* A step adds the operand pairs of one stem operator (at most 24) to the stem count. *)
+typedef CffVmGrow(ns:int) =
+    [n,o,l,pc,ns2:nat | o + l <= n; pc <= l; ns <= ns2; ns2 <= ns + 24] CffVmOf(n, o, l, pc, ns2)
 
 fun fx_of_int{v:int}(v: int(v)): int =
     if v <= ~32768 then
@@ -108,15 +117,15 @@ fun close_contour(f: !Font, cur_start: CurStart): void =
             truncate_points(f, npts, cur_start)
     end
 
-fun vm_with_cursor{n,o,l,p,q:nat | q <= l}(
-    v: CffVmOf(n, o, l, p),
+fun vm_with_cursor{n,o,l,p,q,ns:nat | q <= l}(
+    v: CffVmOf(n, o, l, p, ns),
     sp: CffSp,
     pc: int(q),
     x16: int,
     y16: int,
     cs: CurStart,
     hw: bool
-): CffVmOf(n, o, l, q) =
+): CffVmOf(n, o, l, q, ns) =
     @{
         image = v.image,
         off = v.off,
@@ -132,17 +141,17 @@ fun vm_with_cursor{n,o,l,p,q:nat | q <= l}(
     }
 
 (* The next byte: an operator or operand read at pc is past once its own bytes are consumed. *)
-fun vm_next{n,o,l,p:nat | p < l}(
-    v: CffVmOf(n, o, l, p),
+fun vm_next{n,o,l,p,ns:nat | p < l}(
+    v: CffVmOf(n, o, l, p, ns),
     sp: CffSp,
     x16: int,
     y16: int,
     cs: CurStart,
     hw: bool
-): CffVmOf(n, o, l, p + 1) = vm_with_cursor(v, sp, offset_in(v.len, v.pc, 1), x16, y16, cs, hw)
+): CffVmOf(n, o, l, p + 1, ns) = vm_with_cursor(v, sp, offset_in(v.len, v.pc, 1), x16, y16, cs, hw)
 
 (* The frame is over: the cursor moves to the end of the window. *)
-fun vm_end_frame{n,o,l,p:nat | p <= l}(v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, l) =
+fun vm_end_frame{n,o,l,p,ns:nat | p <= l}(v: CffVmOf(n, o, l, p, ns)): CffVmOf(n, o, l, l, ns) =
     vm_with_cursor(v, v.sp, v.len, v.x16, v.y16, v.cur_start, v.have_width)
 
 (* A value pushed onto a full operand stack is dropped (the stack keeps its 48 values). *)
@@ -154,23 +163,23 @@ fun push_value(f: !Font, sp: CffSp, fx: int): CffSp =
     end else
         sp
 
-fun vm_push_op{n,o,l,p,q:nat | q <= l}(
+fun vm_push_op{n,o,l,p,q,ns:nat | q <= l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     fx: int,
     npc: int(q)
-): CffVmOf(n, o, l, q) = let
+): CffVmOf(n, o, l, q, ns) = let
     val nsp = push_value(f, v.sp, fx)
 in
     vm_with_cursor(v, nsp, npc, v.x16, v.y16, v.cur_start, v.have_width)
 end
 
-fun cff_moveto{n,o,l,p:nat | p < l}(
+fun cff_moveto{n,o,l,p,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     dx16: int,
     dy16: int
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val () = close_contour(f, v.cur_start)
     val nx = iadd(v.x16, dx16)
     val ny = iadd(v.y16, dy16)
@@ -404,11 +413,11 @@ fun run_alt_curveto{n,i,sp:nat | sp <= 48} .<n>. (
             run_alt_curveto(rem - 1, f, i + 4, sp, axis_other(axis), nx, ny)
     end
 
-fun run_rcurveline_at{n,o,l,p,sp:nat | p < l; 2 <= sp; sp <= 48}(
+fun run_rcurveline_at{n,o,l,p,sp,ns:nat | p < l; 2 <= sp; sp <= 48}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     sp: int(sp)
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val clim = sp - 2
     val @(cx, cy) = run_rrcurveto(sp, f, 0, clim, v.x16, v.y16)
     val @(nx, ny) = run_rlineto(1, f, clim, sp, cx, cy)
@@ -416,10 +425,10 @@ in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
 
-fun run_rcurveline{n,o,l,p:nat | p < l}(
+fun run_rcurveline{n,o,l,p,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p)
-): CffVmOf(n, o, l, p + 1) = let
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 1, ns) = let
     val sp = v.sp
 in
     if sp < 2 then
@@ -428,11 +437,11 @@ in
         run_rcurveline_at(f, v, sp)
 end
 
-fun run_rlinecurve_at{n,o,l,p,sp:nat | p < l; 6 <= sp; sp <= 48}(
+fun run_rlinecurve_at{n,o,l,p,sp,ns:nat | p < l; 6 <= sp; sp <= 48}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     sp: int(sp)
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val llim = sp - 6
     val @(lx, ly) = run_rlineto(sp, f, 0, llim, v.x16, v.y16)
     val @(nx, ny) = run_rrcurveto(1, f, llim, sp, lx, ly)
@@ -440,10 +449,10 @@ in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
 
-fun run_rlinecurve{n,o,l,p:nat | p < l}(
+fun run_rlinecurve{n,o,l,p,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p)
-): CffVmOf(n, o, l, p + 1) = let
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 1, ns) = let
     val sp = v.sp
 in
     if sp < 6 then
@@ -477,7 +486,10 @@ end
 fun sk{k:nat | k < 64}(f: !Font, k: int(k)): int = font_cff_stk_get(f, k)
 
 (* The two-byte flex operators: the operator byte and its escape byte both lie in the window. *)
-fun run_flex1{n,o,l,p:nat | p + 2 <= l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, p + 2) =
+fun run_flex1{n,o,l,p,ns:nat | p + 2 <= l}(
+    f: !Font,
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 2, ns) =
     if v.sp < 11 then
         vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), v.x16, v.y16, v.cur_start, v.have_width)
     else let
@@ -508,7 +520,10 @@ fun run_flex1{n,o,l,p:nat | p + 2 <= l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm
         vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
     end
 
-fun run_op2{n,o,l,p:nat | o + l <= n; p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVm =
+fun run_op2{n,o,l,p,ns:nat | o + l <= n; p < l}(
+    f: !Font,
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmGrow(ns) =
     if v.len - v.pc < 2 then
         @{
             image = v.image,
@@ -606,15 +621,15 @@ fun pc_after_mask{l,p,m:nat | p < l}(
         offset_in(l, offset_in(l, p, 1), mbytes)
 
 (* A hint mask holds one bit per stem. *)
-fun mask_bytes{s:nat}(stems: int(s)): [m:nat] int(m) = g1int_add_int(stems, 7) / 8
+fun mask_bytes{s:nat | s <= CFF_STEM_CAP}(stems: int(s)): [m:nat] int(m) = (stems + 7) / 8
 
 (* The stem operators clear the operand stack and count its operand pairs as stems; the cursor
    is past the operator and, for a hint mask, past its mask bytes (npc). *)
-fun vm_stems_at{n,o,l,p,q:nat | o + l <= n; q <= l}(
-    v: CffVmOf(n, o, l, p),
-    nst: [ns:int | ns >= 0] int(ns),
+fun vm_stems_at{n,o,l,p,q,ns,nst:nat | o + l <= n; q <= l; ns <= nst; nst <= ns + 24}(
+    v: CffVmOf(n, o, l, p, ns),
+    nst: int(nst),
     npc: int(q)
-): CffVm =
+): CffVmGrow(ns) =
     @{
         image = v.image,
         off = v.off,
@@ -629,16 +644,19 @@ fun vm_stems_at{n,o,l,p,q:nat | o + l <= n; q <= l}(
         done = false
     }
 
-(* The stems counted so far plus the operand pairs on the stack. The sum has no static bound (a
-   run of stem operators adds at most 24 per executed step, which the VM state does not carry), so
-   it stays a checked addition. *)
-fun stems_after{n,o,l,p:nat}(v: CffVmOf(n, o, l, p)): [ns:int | ns >= 0] int(ns) =
-    g1int_add_int(v.nstems, v.sp / 2)
+(* The stems counted so far plus the operand pairs on the stack (at most 24): the allowance of
+   the step that counts them. *)
+fun stems_after{n,o,l,p,ns:nat | ns + 24 <= CFF_STEM_CAP}(
+    v: CffVmOf(n, o, l, p, ns)
+): [nst:nat | ns <= nst; nst <= ns + 24] int(nst) = v.nstems + v.sp / 2
 
-fun vm_stems{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p)): CffVm =
-    vm_stems_at(v, stems_after(v), offset_in(v.len, v.pc, 1))
+fun vm_stems{n,o,l,p,ns:nat | o + l <= n; p < l; ns + 24 <= CFF_STEM_CAP}(
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmGrow(ns) = vm_stems_at(v, stems_after(v), offset_in(v.len, v.pc, 1))
 
-fun vm_hintmask{n,o,l,p:nat | o + l <= n; p < l}(v: CffVmOf(n, o, l, p)): CffVm = let
+fun vm_hintmask{n,o,l,p,ns:nat | o + l <= n; p < l; ns + 24 <= CFF_STEM_CAP}(
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmGrow(ns) = let
     val nst = stems_after(v)
 in
     vm_stems_at(v, nst, pc_after_mask(v.len, v.pc, mask_bytes(nst)))
@@ -647,11 +665,11 @@ end
 (* With an odd operand count the first operand of vv/hh curves is the extra leading delta. *)
 fun odd_start(sp: CffSp): [i:nat | i <= 1] int(i) = if sp % 4 = 1 then 1 else 0
 
-fun vm_vvcurve{n,o,l,p:nat | p < l}(
+fun vm_vvcurve{n,o,l,p,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     sp: CffSp
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val start_i = odd_start(sp)
     val dx1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
     val @(nx, ny) = run_vvcurveto(sp, f, start_i, sp, dx1, v.x16, v.y16)
@@ -659,11 +677,11 @@ in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
 
-fun vm_hhcurve{n,o,l,p:nat | p < l}(
+fun vm_hhcurve{n,o,l,p,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     sp: CffSp
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val start_i = odd_start(sp)
     val dy1 = if start_i = 1 then font_cff_stk_get(f, 0) else 0
     val @(nx, ny) = run_hhcurveto(sp, f, start_i, sp, dy1, v.x16, v.y16)
@@ -671,11 +689,11 @@ in
     vm_next(v, 0, nx, ny, v.cur_start, v.have_width)
 end
 
-fun vm_curve_or_line{n,o,l,p,b0:nat | p < l}(
+fun vm_curve_or_line{n,o,l,p,b0,ns:nat | p < l}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     b0: int(b0)
-): CffVmOf(n, o, l, p + 1) = let
+): CffVmOf(n, o, l, p + 1, ns) = let
     val sp = v.sp
 in
     if b0 = 5 then let
@@ -718,7 +736,10 @@ fun arg_base(have_width: bool, sp: CffSp, threshold: int): [b:nat | b <= 1] int(
     else
         0
 
-fun vm_moveto_xy{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, p + 1) =
+fun vm_moveto_xy{n,o,l,p,ns:nat | p < l}(
+    f: !Font,
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 1, ns) =
     if v.sp < 2 then
         vm_next(v, 0, v.x16, v.y16, v.cur_start, true)
     else let
@@ -727,7 +748,10 @@ fun vm_moveto_xy{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf
         cff_moveto(f, v, font_cff_stk_get(f, b), font_cff_stk_get(f, b + 1))
     end
 
-fun vm_moveto_x{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, p + 1) =
+fun vm_moveto_x{n,o,l,p,ns:nat | p < l}(
+    f: !Font,
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 1, ns) =
     if v.sp < 1 then
         vm_next(v, 0, v.x16, v.y16, v.cur_start, true)
     else let
@@ -736,7 +760,10 @@ fun vm_moveto_x{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(
         cff_moveto(f, v, font_cff_stk_get(f, b), 0)
     end
 
-fun vm_moveto_y{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(n, o, l, p + 1) =
+fun vm_moveto_y{n,o,l,p,ns:nat | p < l}(
+    f: !Font,
+    v: CffVmOf(n, o, l, p, ns)
+): CffVmOf(n, o, l, p + 1, ns) =
     if v.sp < 1 then
         vm_next(v, 0, v.x16, v.y16, v.cur_start, true)
     else let
@@ -746,11 +773,11 @@ fun vm_moveto_y{n,o,l,p:nat | p < l}(f: !Font, v: CffVmOf(n, o, l, p)): CffVmOf(
     end
 
 (* The operators other than the subroutine calls, which run a frame of their own (cff_call). *)
-fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
+fun vm_step_op{n,o,l,p,b0,ns:nat | o + l <= n; p < l; ns + 24 <= CFF_STEM_CAP}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     b0: int(b0)
-): CffVm =
+): CffVmGrow(ns) =
     if b0 = 1 || b0 = 3 || b0 = 18 || b0 = 23 then
         vm_stems(v)
     else if b0 = 19 || b0 = 20 then
@@ -786,11 +813,11 @@ fun vm_step_op{n,o,l,p,b0:nat | o + l <= n; p < l}(
 
 (* One operand or operator at the cursor (pc < len): the bytes it needs are compared with the
    bytes left in the window once, a truncated one ends the frame. *)
-fun vm_step_byte{n,o,l,p,b0:nat | o + l <= n; p < l; b0 < 256}(
+fun vm_step_byte{n,o,l,p,b0,ns:nat | o + l <= n; p < l; b0 < 256; ns + 24 <= CFF_STEM_CAP}(
     f: !Font,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     b0: int(b0)
-): CffVm = let
+): CffVmGrow(ns) = let
     val at = offset_in(v.image, v.off, v.pc)
 in
     if b0 = 28 then (
@@ -838,10 +865,10 @@ end
 
 (* The caller continues past its call operator with the callee's operand stack, point and hint
    state: the callee is a different window, the caller's is the one that was proven. *)
-fun vm_resume{n,o,l,p:nat | p < l}(
-    caller: CffVmOf(n, o, l, p),
-    callee: CffVm
-): CffVmOf(n, o, l, p + 1) =
+fun vm_resume{n,o,l,p,ns,ns1:nat | p < l}(
+    caller: CffVmOf(n, o, l, p, ns),
+    callee: CffVm(ns1)
+): CffVmOf(n, o, l, p + 1, ns1) =
     @{
         image = caller.image,
         off = caller.off,
@@ -861,8 +888,8 @@ fun vm_resume{n,o,l,p:nat | p < l}(
    operator. They are freed when the glyph is over, whichever way it ends. *)
 datavtype CffCallers(d:int) =
     | CffNoCaller(0)
-    | {d:nat}{n,o,l,p:nat | o + l <= n; p < l} CffCaller(d + 1) of (
-          CffVmOf(n, o, l, p),
+    | {d:nat}{n,o,l,p,ns:nat | o + l <= n; p < l} CffCaller(d + 1) of (
+          CffVmOf(n, o, l, p, ns),
           CffCallers(d)
       )
 
@@ -877,19 +904,19 @@ fun cff_free{d:nat} .<d>. (callers: CffCallers(d)): void =
 #define CFF_OPERATION_BUDGET 4194304
 
 (* The biased-index operand of a subroutine call: the integer part of the top stack value. *)
-fun call_operand{s:int | 1 <= s; s <= 48}(f: !Font, sp: int(s)): [i:int] int(i) =
-    airlock_int(idiv(font_cff_stk_get(f, sp - 1), WORD16_MODULUS))
+fun call_operand{s:int | 1 <= s; s <= 48}(f: !Font, sp: int(s)): I32 =
+    arith_div(font_cff_stk_get(f, sp - 1), WORD16_MODULUS)
 
 (* The charstring runs as one loop over tail calls; subrs are the glyph's subroutine INDEXes, found
    once for the glyph. True when it ended (endchar or the end of the outermost window), false when
    the budget was spent. *)
-fun cff_run{d,k:nat | d <= 16} .<k,0>. (
+fun cff_run{d,k,ns:nat | d <= 16; ns + 24 * k <= CFF_STEM_CAP} .<k,0>. (
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVm
+    v: CffVm(ns)
 ): bool =
     if v.done then let
         val () = cff_free(callers)
@@ -915,13 +942,13 @@ fun cff_run{d,k:nat | d <= 16} .<k,0>. (
 (* The end of a window: a subroutine returns to its caller (the caller's cursor moves past its call
    operator, the operand stack, point and hint state are the callee's); the end of the outermost
    window ends the glyph, closing the open contour. *)
-and cff_return{d,k:nat | d <= 16} .<k,1>. (
+and cff_return{d,k,ns:nat | d <= 16; ns + 24 * k <= CFF_STEM_CAP} .<k,1>. (
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVm
+    v: CffVm(ns)
 ): bool =
     case+ callers of
     | ~CffNoCaller() => let
@@ -932,13 +959,16 @@ and cff_return{d,k:nat | d <= 16} .<k,1>. (
     | ~CffCaller(saved, rest) => cff_run(budget, depth - 1, rest, f, subrs, vm_resume(saved, v))
 
 (* A call with an empty operand stack or a full call stack is dropped (the stack is cleared). *)
-and cff_call_dropped{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,1>. (
+and cff_call_dropped
+    {d,k,n,o,l,p,ns:nat | d <= 16; o + l <= n; p < l; ns + 24 * k <= CFF_STEM_CAP}
+    .<k,1>.
+(
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVmOf(n, o, l, p)
+    v: CffVmOf(n, o, l, p, ns)
 ): bool =
     cff_run(
         budget,
@@ -950,13 +980,16 @@ and cff_call_dropped{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,1>. (
     )
 
 (* callsubr: the operand names a local subroutine of the glyph (the bias is added by the face). *)
-and cff_callsubr{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,2>. (
+and cff_callsubr
+    {d,k,n,o,l,p,ns:nat | d <= 16; o + l <= n; p < l; ns + 24 * k <= CFF_STEM_CAP}
+    .<k,2>.
+(
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVmOf(n, o, l, p)
+    v: CffVmOf(n, o, l, p, ns)
 ): bool = let
     val sp = v.sp
 in
@@ -978,13 +1011,16 @@ in
 end
 
 (* callgsubr: the operand names a global subroutine of the face. *)
-and cff_callgsubr{d,k,n,o,l,p:nat | d <= 16; o + l <= n; p < l} .<k,2>. (
+and cff_callgsubr
+    {d,k,n,o,l,p,ns:nat | d <= 16; o + l <= n; p < l; ns + 24 * k <= CFF_STEM_CAP}
+    .<k,2>.
+(
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVmOf(n, o, l, p)
+    v: CffVmOf(n, o, l, p, ns)
 ): bool = let
     val sp = v.sp
 in
@@ -1007,13 +1043,16 @@ end
 
 (* The named subroutine window runs below this frame with the operand popped (nsp); a missing
    subroutine drops the operator. *)
-and cff_enter{d,k,n,o,l,p,s:nat | d < 16; o + l <= n; p < l; s < 48} .<k,1>. (
+and cff_enter
+    {d,k,n,o,l,p,ns,s:nat | d < 16; o + l <= n; p < l; s < 48; ns + 24 * k <= CFF_STEM_CAP}
+    .<k,1>.
+(
     budget: int(k),
     depth: int(d),
     callers: CffCallers(d),
     f: !Font,
     subrs: SfntCffSubrs,
-    v: CffVmOf(n, o, l, p),
+    v: CffVmOf(n, o, l, p, ns),
     nsp: int(s),
     win: SfntWindowSlot
 ): bool =
@@ -1039,7 +1078,7 @@ and cff_enter{d,k,n,o,l,p,s:nat | d < 16; o + l <= n; p < l; s < 48} .<k,1>. (
             y16 = v.y16,
             cur_start = v.cur_start,
             done = false
-        }: CffVm
+        }: CffVm(ns)
     in
         cff_run(budget, depth + 1, CffCaller(v, callers), f, subrs, callee)
     end
@@ -1071,7 +1110,7 @@ in
             y16 = 0,
             cur_start = ~1,
             done = false
-        }: CffVm
+        }: CffVm(0)
     in
         if cff_run(CFF_OPERATION_BUDGET, 0, CffNoCaller(), f, font_cff_glyph_subrs(f, gid), v0) then
             ()
