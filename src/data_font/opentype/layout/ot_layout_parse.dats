@@ -21,18 +21,18 @@ fun scripts{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
     remaining: &int >> _
-): OtLayoutRead(kind) =
+): OtLayoutBoundRead(kind, n) =
     case+ ot_scripts_work_n(b, info, remaining) of
-    | ~Some_vt(e) => LayoutRejected(e)
-    | ~None_vt() => LayoutAccepted(OtLayoutStructure(ot_layout_info_of{n}(info)))
+    | ~Some_vt(e) => LayoutBoundRejected(e)
+    | ~None_vt() => LayoutBoundAccepted(OtLayoutStructureOf(info))
 
 fun features{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
     remaining: &int >> _
-): OtLayoutRead(kind) =
+): OtLayoutBoundRead(kind, n) =
     case+ ot_features_work_n(b, info, remaining) of
-    | ~Some_vt(e) => LayoutRejected(e)
+    | ~Some_vt(e) => LayoutBoundRejected(e)
     | ~None_vt() => scripts{kind}{n}(b, info, remaining)
 
 fun structure{kind:int}{n:nat}(
@@ -40,43 +40,27 @@ fun structure{kind:int}{n:nat}(
     info: OtLayoutInfoOf(n),
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities
-): OtLayoutRead(kind) = let
+): OtLayoutBoundRead(kind, n) = let
     var remaining: int = OT_WORK_BUDGET
 in
     case+ ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) of
-    | ~Some_vt(e) => LayoutRejected(e)
+    | ~Some_vt(e) => LayoutBoundRejected(e)
     | ~None_vt() => features{kind}{n}(b, info, remaining)
 end
 
 implement ot_layout_parse_n{kind}{n,o,l}(b, s, domain, caps) =
     case+ ot_layout_header_parse_n(b, s) of
-    | ~HeaderRejectedOf(e) => LayoutRejected(e)
+    | ~HeaderRejectedOf(e) => LayoutBoundRejected(e)
     | ~HeaderAcceptedOf(info) => structure{kind}{n}(b, info, domain, caps)
 
-fun parse_bound{kind:int}{n:nat}(
-    b: !BufN(n),
-    s0: OtSpan,
-    domain: OtLayoutDomain(kind),
-    caps: OtGdefCapabilities
-): OtLayoutRead(kind) = let
-    val s = ot_span_lift(s0)
-in
-    if ot_span_in(bufn_len(b), s) then
-        ot_layout_parse_n(b, s, domain, caps)
-    else
-        LayoutRejected(ot_error(OtBounds(), s0))
-end
-
-implement ot_layout_parse(b, s, domain, caps) = let
-    val () = buf_index_borrow(b)
-    val r = parse_bound(b, s, domain, caps)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-implement ot_layout_info(table) = let
-    val+ OtLayoutStructure(info) = table
+implement ot_layout_table_info(table) = let
+    val+ OtLayoutStructureOf(info) = table
 in
     info
+end
+
+implement ot_layout_dispose_of(table) = let
+    val+ ~OtLayoutStructureOf(info) = table
+in
+    ()
 end

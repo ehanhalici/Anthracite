@@ -2,6 +2,7 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
+staload "font/opentype/layout/ot_layout_holder.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 

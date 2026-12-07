@@ -2,12 +2,17 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(1, 0), font: int, glyphs: int): NativeSubRead(nb) =
-    case+ ot_substitution_graph_parse_bound(b, t, font, glyphs) of
+fun graph{nb:nat}(
+    b: !BufN(nb),
+    t: OtLayoutTableOf(1, nb),
+    font: int,
+    glyphs: int
+): NativeSubRead(nb) =
+    case+ ot_substitution_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~SubstitutionGraphBoundAccepted(g) =>
         NativeSubAccepted(NativeSubTables(t, g, glyph_substitution_slot_open_of(g)))
     | ~SubstitutionGraphBoundRejected(e) => let
-            val () = ot_layout_dispose(t)
+            val () = ot_layout_dispose_of(t)
         in
             NativeSubRejected(e)
         end
@@ -19,7 +24,7 @@ fun layout{n,k:nat}(
     b: !BufN(n),
     info: SfntInfo,
     m: !GlyphMetadataOf(k)
-): Option_vt(OtLayoutRead(1)) = let
+): Option_vt(OtLayoutBoundRead(1, n)) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGsub())
 in
@@ -41,8 +46,8 @@ in
     | ~None_vt() => NativeSubAccepted(NativeSubMissing())
     | ~Some_vt(r) => (
             case+ r of
-            | ~LayoutRejected(e) => NativeSubRejected(e)
-            | ~LayoutAccepted(t) => graph(b, t, font, info.glyphs)
+            | ~LayoutBoundRejected(e) => NativeSubRejected(e)
+            | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
         )
 end
 
@@ -53,5 +58,5 @@ implement native_shape_sub_dispose(t) =
             val () = glyph_substitution_slot_dispose(slot)
             val () = ot_substitution_graph_dispose_of(g)
         in
-            ot_layout_dispose(table)
+            ot_layout_dispose_of(table)
         end

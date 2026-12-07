@@ -1,4 +1,5 @@
 #include "font/glyph/position/glyph_position_context_test.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_position_graph_parse_t(
     b: !Buf,

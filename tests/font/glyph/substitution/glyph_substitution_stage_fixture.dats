@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_stage_test.hats"
+#include "font/glyph/substitution/glyph_substitution_stage_holder.hats"
 
 fun glyph_substitution_stage_parse_t_bound{n,m:nat}{nb:nat}(
     b: !BufN(nb),

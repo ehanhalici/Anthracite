@@ -15,6 +15,7 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun layout_bad_fixture(): int = anth_die_int()
 

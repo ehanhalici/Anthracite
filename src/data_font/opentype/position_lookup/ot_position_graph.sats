@@ -3,20 +3,14 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
 
-(* Parse every lookup within one immutable, validated GPOS topology. Context
-   action references are certified against that topology's full lookup count.
-   Parent font bytes must outlive the resulting graph. *)
-fun ot_position_graph_parse{nb:nat}(
-    b: !BufN(nb),
-    table: !OtLayoutTable(2, 0),
-    font: int,
-    glyphs: int
-): OtPositionGraphRead
 fun ot_position_graph_dispose(graph: OtPositionGraph): void
-(* The same bound to the image it is parsed from (m = the image's nb), carrying no length of its own. *)
-fun ot_position_graph_parse_bound{nb:nat}(
+(* Parse every lookup within one immutable, validated GPOS topology. Context action references are certified
+   against that topology's full lookup count. The table was parsed over the first m bytes of the image and is
+   read with an image of nb >= m bytes: the graph is bound to the image it is parsed from (nb) and carries no
+   length of its own. Parent font bytes must outlive the resulting graph. *)
+fun ot_position_graph_parse_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    table: !OtLayoutTable(2, 0),
+    table: !OtLayoutTableOf(2, m),
     font: int,
     glyphs: int
 ): OtPositionGraphBoundRead(nb)

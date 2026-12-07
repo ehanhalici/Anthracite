@@ -6,7 +6,7 @@ implement native_shape_pos_plan(b, t, info) =
     case+ t of
     | NativePosMissing() => NativePosPlanAccepted(NativePosNoPlan())
     | NativePosTables(table, g) => (
-            case+ ot_shape_schedule_parse(
+            case+ ot_shape_schedule_parse_of(
                 b,
                 table,
                 OtPositioning(),

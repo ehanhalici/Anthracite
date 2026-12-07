@@ -3,6 +3,7 @@ staload "mem.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_substitution_graph_parse_t(
     b: !Buf,

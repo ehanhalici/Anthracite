@@ -1,5 +1,5 @@
 include("${SOURCE_DIR}/cmake/ATSSourceIndex.cmake")
-execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src"
+execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src" -IATS "${SOURCE_DIR}/tests"
   -d "${SOURCE_DIR}/tests/font/opentype/substitution/gsub_single_wrong_descriptor.dats"
   RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)
 if(RESULT EQUAL 0)

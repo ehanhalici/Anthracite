@@ -11,7 +11,7 @@ implement native_shape_sub_plan(b, t, info) =
                 NativeSubPlanRejected(ot_error(OtUnsupported(), @{offset = 0, length = 0}))
         )
     | NativeSubTables(table, g, slot) => (
-            case+ ot_shape_schedule_parse(
+            case+ ot_shape_schedule_parse_of(
                 b,
                 table,
                 OtSubstitution(),

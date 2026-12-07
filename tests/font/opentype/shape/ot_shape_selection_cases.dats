@@ -1,6 +1,7 @@
 #include "font/opentype/shape/ot_shape_test.hats"
 #include "support/test_errors.hats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_shape_schedule_parse_t{kind:int}(
     b: !Buf,

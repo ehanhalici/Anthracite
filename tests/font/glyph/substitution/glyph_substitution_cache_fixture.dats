@@ -1,4 +1,5 @@
 #include "font/glyph/substitution/glyph_substitution_cache_test.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_substitution_graph_parse_t(
     b: !Buf,

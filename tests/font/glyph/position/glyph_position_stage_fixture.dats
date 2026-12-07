@@ -21,6 +21,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
+#include "font/glyph/position/glyph_position_stage_holder.hats"
 
 fun glyph_position_stage_parse_t_bound{n,m:nat}{nb:nat}(
     b: !BufN(nb),

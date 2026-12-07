@@ -14,19 +14,19 @@ fun rejected(e: OtError): OtShapeCount = @{kind = ShapeCountRejected(), count = 
 fun rows_fit{n:nat}(count: int(n)): bool =
     g0uint_lte_size(i2sz(count), g0uint_div_size(i2sz(OT_WORK_BUDGET), sizeof<OtShapeLookup>))
 
-fun refused{kind:int}(t: !OtLayoutTable(kind, 0)): OtShapeCount = let
-    val info = ot_layout_info(t)
+fun refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)): OtShapeCount = let
+    val info = ot_layout_table_info(t)
 in
     rejected(ot_error(OtCapacity(), info.span))
 end
 
 (* The count of the plan's lookups is added to the running total when it stays a size and its
    rows fit the budget; the plan is released before the total is judged. *)
-fun walk{nb:nat}{kind:int}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>. (
+fun walk{kind:int}{nb,m:nat | m <= nb}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
-    cx: &OtShapeContext(kind),
+    t: !OtLayoutTableOf(kind, m),
+    cx: &OtShapeContext(kind, m),
     index: int(i),
     count: int(c),
     remaining: &OtShapeBudget >> OtShapeBudget
@@ -36,7 +36,7 @@ fun walk{nb:nat}{kind:int}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>. (
     else let
         val stage = ot_shape_stage_of(cx.domain, cx.request.profile, index)
     in
-        case+ ot_shape_plan(b, t, cx, stage) of
+        case+ ot_shape_plan{kind}{nb,m}(b, t, cx, stage) of
         | ~PlanRejected(e) => rejected(e)
         | ~PlanAccepted(p) => let
                 val k = ot_plan_lookup_count(p)
@@ -51,12 +51,12 @@ fun walk{nb:nat}{kind:int}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>. (
                     val next = count + k
                 in
                     if rows_fit(next) then
-                        walk(left - 1, b, t, cx, index + 1, next, remaining)
+                        walk{kind}{nb,m}(left - 1, b, t, cx, index + 1, next, remaining)
                     else
                         refused(t)
                 end
             end
     end
 
-implement ot_shape_measure(b, t, c, remaining) =
-    walk(ot_shape_stage_count(c.domain, c.request.profile), b, t, c, 0, 0, remaining)
+implement ot_shape_measure{kind}{nb,m}(b, t, c, remaining) =
+    walk{kind}{nb,m}(ot_shape_stage_count(c.domain, c.request.profile), b, t, c, 0, 0, remaining)

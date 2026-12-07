@@ -6,11 +6,12 @@ staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/layout/ot_layout_plan.sats"
 
-typedef OtShapeContext(kind:int) = @{
+(* The context of a table parsed over the first m bytes of an image: its language system is a child of them. *)
+typedef OtShapeContext(kind:int,m:int) = @{
     domain = OtLayoutDomain(kind),
     request = OtShapeRequest,
     masks = OtShapeMasks,
-    language = OtChild,
+    language = OtChildOf(m),
     required = OtIndex,
     requiredStage = OtShapeStage
 }
@@ -33,29 +34,29 @@ typedef OtShapeCount = [n:nat | n <= SZ_MAX] @{
 }
 
 fun ot_shape_stage_equal(a: OtShapeStage, b: OtShapeStage): bool
-fun ot_shape_context{kind:int}{nb:nat}(
+fun ot_shape_context{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
+    t: !OtLayoutTableOf(kind, m),
     domain: OtLayoutDomain(kind),
     r: OtShapeRequest,
     masks: OtShapeMasks
-): OtShapeContext(kind)
-fun ot_shape_plan{kind:int}{nb:nat}(
+): OtShapeContext(kind, m)
+fun ot_shape_plan{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
-    c: &OtShapeContext(kind),
+    t: !OtLayoutTableOf(kind, m),
+    c: &OtShapeContext(kind, m),
     stage: OtShapeStage
 ): OtPlanRead(kind)
-fun ot_shape_measure{kind:int}{nb:nat}(
+fun ot_shape_measure{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
-    c: &OtShapeContext(kind),
+    t: !OtLayoutTableOf(kind, m),
+    c: &OtShapeContext(kind, m),
     remaining: &OtShapeBudget >> OtShapeBudget
 ): OtShapeCount
-fun ot_shape_fill{kind:int}{n:nat}{nb:nat}(
+fun ot_shape_fill{kind:int}{n:nat}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
-    c: &OtShapeContext(kind),
+    t: !OtLayoutTableOf(kind, m),
+    c: &OtShapeContext(kind, m),
     s: !OtShapeSchedule(kind, n),
     remaining: &OtShapeBudget >> OtShapeBudget
 ): Option_vt(OtError)
@@ -74,10 +75,10 @@ fun ot_shape_plan_cost{kind:int}{n,m:nat}(
     plan: !OtStagePlan(kind, n, m),
     remaining: &OtShapeBudget >> OtShapeBudget
 ): bool
-fun ot_shape_plan_selection{kind:int}{n,m,i:nat | i < n}{nb:nat}(
+fun ot_shape_plan_selection{kind:int}{n,m,i:nat}{nb,im:nat | im <= nb; i < n}(
     b: !BufN(nb),
-    t: !OtLayoutTable(kind, 0),
+    t: !OtLayoutTableOf(kind, im),
     p: !OtStagePlan(kind, n, m),
-    c: &OtShapeContext(kind),
+    c: &OtShapeContext(kind, im),
     index: int(i)
 ): GlyphSelection

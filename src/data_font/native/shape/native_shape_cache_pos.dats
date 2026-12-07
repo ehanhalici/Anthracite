@@ -2,11 +2,16 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(2, 0), font: int, glyphs: int): NativePosRead(nb) =
-    case+ ot_position_graph_parse_bound(b, t, font, glyphs) of
+fun graph{nb:nat}(
+    b: !BufN(nb),
+    t: OtLayoutTableOf(2, nb),
+    font: int,
+    glyphs: int
+): NativePosRead(nb) =
+    case+ ot_position_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~PositionGraphBoundAccepted(g) => NativePosAccepted(NativePosTables(t, g))
     | ~PositionGraphBoundRejected(e) => let
-            val () = ot_layout_dispose(t)
+            val () = ot_layout_dispose_of(t)
         in
             NativePosRejected(e)
         end
@@ -18,7 +23,7 @@ fun layout{n,k:nat}(
     b: !BufN(n),
     info: SfntInfo,
     m: !GlyphMetadataOf(k)
-): Option_vt(OtLayoutRead(2)) = let
+): Option_vt(OtLayoutBoundRead(2, n)) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGpos())
 in
@@ -40,8 +45,8 @@ in
     | ~None_vt() => NativePosAccepted(NativePosMissing())
     | ~Some_vt(r) => (
             case+ r of
-            | ~LayoutRejected(e) => NativePosRejected(e)
-            | ~LayoutAccepted(t) => graph(b, t, font, info.glyphs)
+            | ~LayoutBoundRejected(e) => NativePosRejected(e)
+            | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
         )
 end
 
@@ -51,5 +56,5 @@ implement native_shape_pos_dispose(t) =
     | ~NativePosTables(table, g) => let
             val () = ot_position_graph_dispose_of(g)
         in
-            ot_layout_dispose(table)
+            ot_layout_dispose_of(table)
         end

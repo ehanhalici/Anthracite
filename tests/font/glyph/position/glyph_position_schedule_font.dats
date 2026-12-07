@@ -21,6 +21,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_schedule.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_position_graph_parse_t(
     b: !Buf,

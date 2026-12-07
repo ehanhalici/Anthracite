@@ -14,6 +14,7 @@ staload "data_font/opentype/layout/ot_layout_language.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
 #include "font/opentype/layout/ot_layout_plan_probe.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_language_default_t(b: !Buf, script: OtChild): OtChild = let
     val () = buf_index_borrow(b)

@@ -5,7 +5,7 @@ foreach(MODULE ot_layout_wrong_phase ot_layout_wrong_domain)
   else()
     set(INVALID_INDEX "S2Eintinf\\(2\\)")
   endif()
-  execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src"
+  execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src" -IATS "${SOURCE_DIR}/tests"
     -d "${ANTHRACITE_TEST_${MODULE}}"
     RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)
   if(RESULT EQUAL 0)

@@ -27,6 +27,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/lookup_holder/ot_ligation_lookup_holder.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
     val () = buf_index_borrow(b)

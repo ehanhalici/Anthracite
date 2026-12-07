@@ -11,31 +11,33 @@ datavtype OtFeatureSelectionRead =
       SelectionAccepted of OtFeatureSelection
     | SelectionRejected
 
-fun ot_plan_selection{nb:nat}(
+(* The tables of the plan are the first m bytes of the image the table was parsed from, read with an image
+   of nb >= m bytes: every span the feature list and the language system name is inside it. *)
+fun ot_plan_selection{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    info: &OtLayoutInfo,
-    language: OtChild,
+    features: OtRecordHeadOf(m),
+    language: OtChildOf(m),
     set: !OtFeatureSet
 ): OtFeatureSelectionRead
-fun ot_plan_selection_requested{nb:nat}(
+fun ot_plan_selection_requested{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    info: &OtLayoutInfo,
-    language: OtChild,
+    features: OtRecordHeadOf(m),
+    language: OtChildOf(m),
     set: !OtFeatureSet
 ): OtFeatureSelectionRead
 fun ot_plan_selection_dispose(selected: OtFeatureSelection): void
 (* Reference work of the selected features. ~1 means over OT_WORK_BUDGET: the plan is rejected. *)
-fun ot_plan_reference_cost{nb:nat}(
+fun ot_plan_reference_cost{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    features: OtRecordHeadOf(m),
     selected: !OtFeatureSelection
 ): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 (* l lookups: counts and seen hold l words, offsets l+1 words, owners m slots.
    The total of owner edges; ~1 means a selected feature names a lookup outside the table, or a
    count that does not fit its budget: the plan is rejected. *)
-fun ot_plan_count_edges{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2}{nb:nat}(
+fun ot_plan_count_edges{nb,m:nat | m <= nb}{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2}(
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    features: OtRecordHeadOf(m),
     selected: !OtFeatureSelection,
     lookups: int(l),
     counts: !BufN(c1),
@@ -49,16 +51,16 @@ fun ot_plan_prefix{c1,c2,l:nat | l <= 65535; 4 * l <= c1; 4 * (l + 1) <= c2}(
     n: int(l)
 ): [r:int | ~1 <= r; r <= OT_WORK_MAX] int(r)
 fun ot_plan_fill
-    {c1,c2,l,m:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2; m <= OT_WORK_MAX}
+    {nb,m:nat | m <= nb}
+    {c1,c2,l,mm:nat | l <= 65535; 4 * l <= c1; 4 * l <= c2; mm <= OT_WORK_MAX}
     {lo:addr}
-    {nb:nat}
 (
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    features: OtRecordHeadOf(m),
     selected: !OtFeatureSelection,
     lookups: int(l),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, m),
-    capacity: int(m)
+    owners: !arrayptr(OtPlanOwner, lo, mm),
+    capacity: int(mm)
 ): bool

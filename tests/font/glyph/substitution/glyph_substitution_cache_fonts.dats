@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_substitution_graph_parse_t(
     b: !Buf,

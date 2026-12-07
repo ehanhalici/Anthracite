@@ -23,6 +23,7 @@ staload "data_font/opentype/definition/gdef_header.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun marks_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int): GdefMarksRead =
     case+ gdef_header_bind{n}(b, h) of

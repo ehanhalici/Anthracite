@@ -56,9 +56,3 @@ in
     mem_array_free(entries, i2sz(n));
     mem_array_free(owners, i2sz(m))
 end
-
-implement ot_layout_dispose(table) = let
-    val+ ~OtLayoutStructure(info) = table
-in
-    ()
-end

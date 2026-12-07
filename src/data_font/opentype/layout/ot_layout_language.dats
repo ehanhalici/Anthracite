@@ -18,25 +18,17 @@ fun required_of(word: natLte(65535)): OtIndexOf =
     else
         OT_INDEX_MISS
 
-fun language_at{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtLanguageInfo =
+implement ot_language_info_in{nb,m}{o,l}(b, s) =
     if s.length < 6 then let
         val () = println!("event=ot_language status=rejected reason=langsys_outside_image")
     in
         @{span = s, count = 0, required = OT_INDEX_MISS}
-    end else
-        @{span = s, count = ot_u16n(b, s, 4), required = required_of(ot_u16n(b, s, 2))}
-
-implement ot_language_info_in(b, s0) = let
-    val s = ot_span_lift(s0)
-in
-    if ot_span_in(bufn_len(b), s) then
-        language_at(b, s)
-    else let
-        val () = println!("event=ot_language status=rejected reason=langsys_outside_image")
+    end else let
+        val count = ot_u16n(b, s, 4)
+        val required = required_of(ot_u16n(b, s, 2))
     in
-        @{span = s0, count = 0, required = OT_INDEX_MISS}
+        @{span = s, count = count, required = required}
     end
-end
 
 (* The feature indices lie inside the span (6 + 2*count <= length): each is a proven read. *)
 fun indices_valid{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c} .<c-i>. (
@@ -89,9 +81,3 @@ in
 end
 
 implement ot_language_work(b, s, features, remaining) = work_bound(b, s, features, remaining)
-
-implement ot_language_validate(b, s, features) = let
-    var remaining: int = OT_WORK_BUDGET
-in
-    ot_language_work(b, s, features, remaining)
-end

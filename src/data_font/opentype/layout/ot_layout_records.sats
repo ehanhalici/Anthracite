@@ -37,14 +37,34 @@ fun ot_records_unique_n{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * 
     b: !BufN(n),
     records: OtRecordsAt(o, l, h, c)
 ): bool
-(* A stored list (descriptor kept by the caller) over the indexed image: the list is bound to
-   it once (span inside, rows inside the span); one that does not bind is logged, never read. *)
-fun ot_record_list_in{n:nat}(b: !BufN(n), span: OtSpan, header: natLte(4)): OtRecordList
+(* The list of a span inside the first m bytes of the image, read with an image of nb >= m bytes: a header
+   past the span (a font whose table is shorter than its list head) is a list of no rows, logged. *)
+fun ot_record_list_at{nb,m:nat}{o,l,h:nat | o + l <= m; m <= nb; 2 <= h; h <= 4}(
+    b: !BufN(nb),
+    span: OtSpanAt(o, l),
+    header: int(h)
+): OtRecordListOf(m)
 (* The row of a uint16 index; a row outside the list answers the invalid tag 0 / child. *)
-fun ot_record_tag_at{n:nat}(b: !BufN(n), records: OtRecordList, index: natLte(65535)): OtTag
-fun ot_record_child_at{n:nat}(b: !BufN(n), records: OtRecordList, index: natLte(65535)): OtChild
+fun ot_record_tag_at{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    records: OtRecordListOf(m),
+    index: natLte(65535)
+): OtTag
+fun ot_record_child_at{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    records: OtRecordListOf(m),
+    index: natLte(65535)
+): OtChildOf(m)
 (* The faces for a caller whose index is a plain number: it is lifted at this entry and a
    row outside 0..65535 answers like a row outside the list. *)
-fun ot_record_tag{n:nat}(b: !BufN(n), records: OtRecordList, index: int): OtTag
-fun ot_record_child{n:nat}(b: !BufN(n), records: OtRecordList, index: int): OtChild
-fun ot_record_find_in{n:nat}(b: !BufN(n), records: OtRecordList, tag: OtTag): OtRecordIndexOf
+fun ot_record_tag{nb,m:nat | m <= nb}(b: !BufN(nb), records: OtRecordListOf(m), index: int): OtTag
+fun ot_record_child{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    records: OtRecordListOf(m),
+    index: int
+): OtChildOf(m)
+fun ot_record_find_in{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    records: OtRecordListOf(m),
+    tag: OtTag
+): OtRecordIndexOf

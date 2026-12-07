@@ -22,6 +22,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_mark_matrix.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun gpos_mark_matrix_parse_t{kind:int}(
     b: !Buf,

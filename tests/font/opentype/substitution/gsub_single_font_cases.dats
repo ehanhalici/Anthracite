@@ -22,6 +22,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/tables/opentype_lookup_flags.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)

@@ -21,6 +21,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_single.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
     test_single_parse(b, span, glyphs)

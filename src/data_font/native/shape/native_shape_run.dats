@@ -72,8 +72,11 @@ end
    of the cache is a proven read. *)
 fun cache_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) = m <= bufn_capacity(b)
 
+implement native_shape_image_refused() =
+    println!("event=native_shape status=rejected reason=image_shorter_than_cache")
+
 fun cache_refused(): NativeShapeRead = let
-    val () = println!("event=native_shape status=rejected reason=image_shorter_than_cache")
+    val () = native_shape_image_refused()
 in
     NativeShapeRejected(native_shape_error(NativeShapeFace()))
 end

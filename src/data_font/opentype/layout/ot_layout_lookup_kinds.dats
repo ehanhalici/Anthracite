@@ -60,29 +60,16 @@ implement ot_lookup_kind_code(action) =
     | PosChained() => 8
     | PosExtension() => 9
 
-fun span_unbound(): OtChild = let
+fun span_unbound{m:nat}(): OtChildOf(m) = let
     val () = println!("event=ot_lookup status=rejected reason=lookup_list_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
-(* The lookup list bound to the image once: its span inside it and the offset of the index inside
-   the list; an index outside it (never a validated one) is logged and invalid. *)
-fun span_bound{n:nat}(b: !BufN(n), info: OtLayoutInfo, index: int): OtChild = let
-    val s = ot_span_lift(info.lookups)
-    val i = airlock_int(index)
-    val lc = info.lookupCount
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        span_unbound()
-    else if i < 0 then
-        span_unbound()
-    else if i > 65535 then
-        span_unbound()
-    else if 2 + 2 * i + 2 > s.length then
-        span_unbound()
+(* The lookup list is inside the image by its type and the index is a uint16 by its: the offset of the
+   index inside the list is the one comparison left, the list's length being a number of the font. *)
+implement ot_lookup_span_of{nb,m}{lo,ll,lc,i}(b, lookups, count, index) =
+    if 2 + 2 * index + 2 > lookups.length then
+        span_unbound{m}()
     else
-        ot_optional_child(info.lookups, ot_u16n(b, s, 2 + 2 * i), 2 + 2 * lc)
-end
-
-implement ot_lookup_span(b, info, index) = span_bound(b, info, index)
+        ot_child_n{m,lo,ll}(lookups, ot_u16n(b, lookups, 2 + 2 * index), 2 + 2 * count)

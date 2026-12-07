@@ -2,9 +2,21 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 
-fun ot_language_validate{nb:nat}(b: !BufN(nb), span: OtSpan, features: int): Option_vt(OtError)
-fun ot_script_select{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, tag: OtTag): OtChild
-fun ot_language_default{nb:nat}(b: !BufN(nb), script: OtChild): OtChild
-fun ot_language_named(b: !Buf, script: OtChild, tag: OtTag): OtChild
-(* The same over the indexed image. *)
-fun ot_language_info_in{n:nat}(b: !BufN(n), span: OtSpan): OtLanguageInfo
+(* The script list of a table inside the first m bytes of the image, read with an image of nb >= m bytes:
+   the script found (or the default one) is a child of that image. *)
+fun ot_script_select_of{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    scripts: OtRecordHeadOf(m),
+    tag: OtTag
+): OtChildOf(m)
+fun ot_language_default_of{nb,m:nat | m <= nb}(b: !BufN(nb), script: OtChildOf(m)): OtChildOf(m)
+fun ot_language_named_of{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    script: OtChildOf(m),
+    tag: OtTag
+): OtChildOf(m)
+(* The language system of a span inside the image: its head is a proven read once the length allows. *)
+fun ot_language_info_in{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
+    b: !BufN(nb),
+    span: OtSpanAt(o, l)
+): OtLanguageInfoOf(m)

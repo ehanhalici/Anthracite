@@ -90,20 +90,21 @@ fun edges
             ~1
     end
 
-fun feature_edges{n,c1,c2,lk,t,fe:nat | 4 * lk <= c1; 4 * lk <= c2; t <= OT_WORK_MAX; fe <= 65535}(
+fun feature_edges
+    {n,m:nat}
+    {c1,c2,lk,t,fe:nat | m <= n; 4 * lk <= c1; 4 * lk <= c2; t <= OT_WORK_MAX; fe <= 65535}
+(
     b: !BufN(n),
-    f: OtFeatureInfo,
+    f: OtFeatureInfoOf(m),
     lookups: int(lk),
     counts: !BufN(c1),
     seen: !BufN(c2),
     feature: int(fe),
     total: int(t)
 ): EdgeTotal = let
-    val fs = ot_span_lift(f.span)
+    val fs = f.span
 in
-    if not(ot_span_in(bufn_len(b), fs)) then
-        ~1
-    else if fs.length < 4 then
+    if fs.length < 4 then
         ~1
     else let
         val cnt = ot_u16n(b, fs, 2)
@@ -117,7 +118,9 @@ end
 
 (* Feature i < f holds from the invariant i + n = f. *)
 fun features
-    {nb,c1,c2,cs,lk,f,i,n,t:nat |
+    {nb,m:nat}
+    {c1,c2,cs,lk,f,i,n,t:nat |
+        m <= nb;
         4 * lk <= c1;
         4 * lk <= c2;
         i + n == f;
@@ -129,7 +132,7 @@ fun features
 (
     n: int(n),
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    fr: OtRecordHeadOf(m),
     selected: !BufN(cs),
     all: int(f),
     lookups: int(lk),
@@ -141,20 +144,28 @@ fun features
     if n = 0 then
         total
     else if bufn_get(selected, i) = 0 then
-        features(n - 1, b, info, selected, all, lookups, counts, seen, i + 1, total)
+        features{nb,m}(n - 1, b, fr, selected, all, lookups, counts, seen, i + 1, total)
     else let
-        val next = feature_edges(b, ot_feature_at_in(b, info, i), lookups, counts, seen, i, total)
+        val next = feature_edges{nb,m}(
+            b,
+            ot_feature_at_in{nb,m}(b, fr, i),
+            lookups,
+            counts,
+            seen,
+            i,
+            total
+        )
     in
         if next < 0 then
             ~1
         else
-            features(n - 1, b, info, selected, all, lookups, counts, seen, i + 1, next)
+            features{nb,m}(n - 1, b, fr, selected, all, lookups, counts, seen, i + 1, next)
     end
 
-implement ot_plan_count_edges(b, info, selected, lookups, counts, seen) = let
+implement ot_plan_count_edges{nb,m}{c1,c2,l}(b, fr, selected, lookups, counts, seen) = let
     val+ OtFeatureSelection(flags, f) = selected
 in
-    features(f, b, info, flags, f, lookups, counts, seen, 0, 0)
+    features{nb,m}(f, b, fr, flags, f, lookups, counts, seen, 0, 0)
 end
 
 (* offsets[i] for i <= l, counts[i] for i < l: i + r = l. A count below zero or past what is left

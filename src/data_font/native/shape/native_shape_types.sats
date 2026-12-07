@@ -15,15 +15,15 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 
-(* The graphs of a face cache are bound to the first m bytes of the image the cache was parsed from: one
-   m for the cache (NativeShapeMetadata), no length of their own. *)
+(* The layout tables and the graphs of a face cache are bound to the first m bytes of the image the cache was
+   parsed from: one m for the cache (NativeShapeMetadata), no length of their own. *)
 datavtype NativeSubstitutionOf(m:int) =
       NativeSubMissing(m)
-    | NativeSubTables(m) of (OtLayoutTable(1, 0), OtSubstitutionGraphOf(m), GlyphSubstitutionSlot)
+    | NativeSubTables(m) of (OtLayoutTableOf(1, m), OtSubstitutionGraphOf(m), GlyphSubstitutionSlot)
 
 datavtype NativePositioningOf(m:int) =
       NativePosMissing(m)
-    | NativePosTables(m) of (OtLayoutTable(2, 0), OtPositionGraphOf(m))
+    | NativePosTables(m) of (OtLayoutTableOf(2, m), OtPositionGraphOf(m))
 
 (* The one image length m of a face cache (the image it was parsed from), beside the metadata, whose mark
    sets were read from the first k <= m bytes of that image. The shaping entry compares m with the image it

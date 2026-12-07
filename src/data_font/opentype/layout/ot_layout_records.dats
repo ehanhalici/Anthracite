@@ -17,18 +17,16 @@ in
     0
 end
 
-implement ot_record_list_in(b, s0, header) = let
-    val s = ot_span_lift(s0)
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        @{span = s0, header = header, count = list_unbound()}
-    else if header < 2 then
-        @{span = s0, header = header, count = list_unbound()}
-    else if header > s.length then
-        @{span = s0, header = header, count = list_unbound()}
-    else
-        @{span = s0, header = header, count = ot_u16n(b, s, header - 2)}
-end
+implement ot_record_list_at(b, s, header) =
+    if header > s.length then let
+        val count = list_unbound()
+    in
+        @{span = s, header = header, count = count}
+    end else let
+        val count = ot_u16n(b, s, header - 2)
+    in
+        @{span = s, header = header, count = count}
+    end
 
 fun bad_tag(): OtTag = let
     val () = println!("event=ot_records status=rejected reason=row_outside_image")
@@ -36,44 +34,40 @@ in
     @{code = 0}
 end
 
-(* The list bound to the image: its span inside it and its rows inside its span. *)
-fun record_tag_bound{n:nat}(b: !BufN(n), r: OtRecordList, index: natLte(65535)): OtTag = let
-    val s = ot_span_lift(r.span)
-    val h = r.header
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        bad_tag()
-    else if h + 6 * index + 4 > s.length then
+(* The rows of the list lie inside its span once the row compared. *)
+fun record_tag_bound{nb,o,l,h,i:nat | o + l <= nb; h <= 4; i <= 65535}(
+    b: !BufN(nb),
+    s: OtSpanAt(o, l),
+    h: int(h),
+    index: int(i)
+): OtTag =
+    if h + 6 * index + 4 > s.length then
         bad_tag()
     else
         ot_tag_at_n(b, s, h + 6 * index)
-end
 
-implement ot_record_tag_at(b, r, index) = record_tag_bound(b, r, index)
+implement ot_record_tag_at(b, r, index) = record_tag_bound(b, r.span, r.header, index)
 
-fun child_unbound(): OtChild = let
+fun child_unbound{m:nat}(): OtChildOf(m) = let
     val () = println!("event=ot_records status=rejected reason=row_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
-fun record_child_bound{n:nat}(b: !BufN(n), r: OtRecordList, index: natLte(65535)): OtChild = let
-    val s = ot_span_lift(r.span)
-    val h = r.header
-    val c = r.count
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        child_unbound()
-    else if h + 6 * index + 6 > s.length then
-        child_unbound()
+fun record_child_bound
+    {nb,m:nat}
+    {o,l,h,c,i:nat | o + l <= m; m <= nb; h <= 4; c <= 65535; i <= 65535}
+(b: !BufN(nb), s: OtSpanAt(o, l), h: int(h), c: int(c), index: int(i)): OtChildOf(m) =
+    if h + 6 * index + 6 > s.length then
+        child_unbound{m}()
     else
-        ot_optional_child(r.span, ot_u16n(b, s, h + 6 * index + 4), h + 6 * c)
-end
+        ot_child_n{m,o,l}(s, ot_u16n(b, s, h + 6 * index + 4), h + 6 * c)
 
-implement ot_record_child_at(b, r, index) = record_child_bound(b, r, index)
+implement ot_record_child_at{nb,m}(b, r, index) =
+    record_child_bound{nb,m}(b, r.span, r.header, r.count, index)
 
 (* The plain index is lifted here and tested as a uint16; one outside is a row outside the list. *)
-implement ot_record_tag(b, r, index) = let
+implement ot_record_tag{nb,m}(b, r, index) = let
     val i = airlock_int(index)
 in
     if i < 0 then
@@ -81,18 +75,18 @@ in
     else if i > 65535 then
         bad_tag()
     else
-        ot_record_tag_at(b, r, i)
+        record_tag_bound(b, r.span, r.header, i)
 end
 
-implement ot_record_child(b, r, index) = let
+implement ot_record_child{nb,m}(b, r, index) = let
     val i = airlock_int(index)
 in
     if i < 0 then
-        child_unbound()
+        child_unbound{m}()
     else if i > 65535 then
-        child_unbound()
+        child_unbound{m}()
     else
-        ot_record_child_at(b, r, i)
+        record_child_bound{nb,m}(b, r.span, r.header, r.count, i)
 end
 
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
@@ -120,21 +114,20 @@ in
     OT_INDEX_MISS
 end
 
-(* A list that does not bind (never a validated one) is logged and finds nothing. *)
-fun find_bound{n:nat}(b: !BufN(n), r: OtRecordList, tag: OtTag): OtRecordIndexOf = let
-    val s = ot_span_lift(r.span)
-    val h = r.header
-    val c = r.count
-in
-    if not(ot_span_in(bufn_len(b), s)) then
-        find_unbound()
-    else if h + 6 * c > s.length then
+(* A list whose rows do not fit its span (never a validated one) is logged and finds nothing. *)
+fun find_bound{nb,m:nat}{o,l,h,c:nat | o + l <= m; m <= nb; h <= 4; c <= 65535}(
+    b: !BufN(nb),
+    s: OtSpanAt(o, l),
+    h: int(h),
+    c: int(c),
+    tag: OtTag
+): OtRecordIndexOf =
+    if h + 6 * c > s.length then
         find_unbound()
     else
         find_n(b, @{span = s, header = h, count = c}, tag, 0, c)
-end
 
-implement ot_record_find_in(b, r, tag) = find_bound(b, r, tag)
+implement ot_record_find_in{nb,m}(b, r, tag) = find_bound{nb,m}(b, r.span, r.header, r.count, tag)
 
 (* ---- proven reads of a fitting record list (the parse) ---- *)
 implement ot_record_head_n{n,o,l,h}(b, s, header) = let

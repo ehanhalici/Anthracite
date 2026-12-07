@@ -2,13 +2,13 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun positions{nb:nat}{m:int}(
+fun positions{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativePositioningOf(m),
     sub: NativeSubPlan,
     info: NativePlanInfo
 ): NativeShapePlanRead =
-    case+ native_shape_pos_plan(b, t, info) of
+    case+ native_shape_pos_plan{nb,m}(b, t, info) of
     | ~NativePosPlanRejected(e) => let
             val () = native_shape_sub_plan_dispose(sub)
         in
@@ -16,24 +16,45 @@ fun positions{nb:nat}{m:int}(
         end
     | ~NativePosPlanAccepted(pos) => NativePlanAccepted(NativeShapePlan(sub, pos, info))
 
-fun planned{nb:nat}(
+fun planned{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    cache: !NativeShapeCache,
+    sub: !NativeSubstitutionOf(m),
+    pos: !NativePositioningOf(m),
     info: NativePlanInfo
-): NativeShapePlanRead = let
-    val+ NativeShapeCache(m, sub, pos, face, plans) = cache
-in
-    case+ native_shape_sub_plan(b, sub, info) of
+): NativeShapePlanRead =
+    case+ native_shape_sub_plan{nb,m}(b, sub, info) of
     | ~NativeSubPlanRejected(e) => NativePlanRejected(e)
-    | ~NativeSubPlanAccepted(s) => positions(b, pos, s, info)
+    | ~NativeSubPlanAccepted(s) => positions{nb,m}(b, pos, s, info)
+
+(* The cache was parsed from the first m bytes of its image: a plan is parsed with an image of nb >= m bytes
+   only. The one comparison of a plan parse, after which every span of the layout tables is a proven read. *)
+fun plan_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) = m <= bufn_capacity(b)
+
+fun plan_refused(): NativeShapePlanRead = let
+    val () = native_shape_image_refused()
+in
+    NativePlanRejected(ot_error(OtBounds(), @{offset = 0, length = 0}))
 end
 
+fun parse_checked{nb,m:nat}(
+    b: !BufN(nb),
+    image: int(m),
+    sub: !NativeSubstitutionOf(m),
+    pos: !NativePositioningOf(m),
+    info: NativePlanInfo
+): NativeShapePlanRead =
+    if plan_fits(b, image) then
+        planned{nb,m}(b, sub, pos, info)
+    else
+        plan_refused()
+
 implement native_shape_plan_parse(b, cache, request, masks) = let
-    val+ NativeShapeCache(m, sub, pos, face, plans) = cache
+    val+ NativeShapeCache(meta, sub, pos, face, plans) = cache
+    val+ NativeShapeMetadata(image, md) = meta
     val info: NativePlanInfo = @{face = face, request = request, masks = masks}
 in
     if ot_shape_masks_valid(masks) then
-        planned(b, cache, info)
+        parse_checked(b, image, sub, pos, info)
     else
         NativePlanRejected(ot_error(OtReference(), @{offset = 0, length = 0}))
 end

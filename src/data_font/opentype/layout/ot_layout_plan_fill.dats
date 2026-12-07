@@ -88,23 +88,22 @@ fun edges
     end
 
 fun feature_edges
-    {n,c1,c2,lk,m,fe:nat | 4 * lk <= c1; 4 * lk <= c2; m <= OT_WORK_MAX; fe <= 65535}
+    {n,m:nat}
+    {c1,c2,lk,mm,fe:nat | m <= n; 4 * lk <= c1; 4 * lk <= c2; mm <= OT_WORK_MAX; fe <= 65535}
     {lo:addr}
 (
     b: !BufN(n),
-    f: OtFeatureInfo,
+    f: OtFeatureInfoOf(m),
     lookups: int(lk),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, m),
-    capacity: int(m),
+    owners: !arrayptr(OtPlanOwner, lo, mm),
+    capacity: int(mm),
     feature: int(fe)
 ): bool = let
-    val fs = ot_span_lift(f.span)
+    val fs = f.span
 in
-    if not(ot_span_in(bufn_len(b), fs)) then
-        false
-    else if fs.length < 4 then
+    if fs.length < 4 then
         false
     else let
         val cnt = ot_u16n(b, fs, 2)
@@ -118,10 +117,12 @@ end
 
 (* Feature i < f holds from the invariant i + n = f. *)
 fun features
-    {nb,c1,c2,cs,lk,m,f,i,n:nat |
+    {nb,m:nat}
+    {c1,c2,cs,lk,mm,f,i,n:nat |
+        m <= nb;
         4 * lk <= c1;
         4 * lk <= c2;
-        m <= OT_WORK_MAX;
+        mm <= OT_WORK_MAX;
         i + n == f;
         f <= cs;
         f <= 65535
@@ -131,23 +132,23 @@ fun features
 (
     n: int(n),
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    fr: OtRecordHeadOf(m),
     selected: !BufN(cs),
     all: int(f),
     lookups: int(lk),
     cursors: !BufN(c1),
     seen: !BufN(c2),
-    owners: !arrayptr(OtPlanOwner, lo, m),
-    capacity: int(m),
+    owners: !arrayptr(OtPlanOwner, lo, mm),
+    capacity: int(mm),
     i: int(i)
 ): bool =
     if n = 0 then
         true
     else if bufn_get(selected, i) = 0 then
-        features(n - 1, b, info, selected, all, lookups, cursors, seen, owners, capacity, i + 1)
-    else if feature_edges(
+        features{nb,m}(n - 1, b, fr, selected, all, lookups, cursors, seen, owners, capacity, i + 1)
+    else if feature_edges{nb,m}(
         b,
-        ot_feature_at_in(b, info, i),
+        ot_feature_at_in{nb,m}(b, fr, i),
         lookups,
         cursors,
         seen,
@@ -156,12 +157,21 @@ fun features
         i
     )
     then
-        features(n - 1, b, info, selected, all, lookups, cursors, seen, owners, capacity, i + 1)
+        features{nb,m}(n - 1, b, fr, selected, all, lookups, cursors, seen, owners, capacity, i + 1)
     else
         false
 
-implement ot_plan_fill(b, info, selected, lookups, cursors, seen, owners, capacity) = let
+implement ot_plan_fill{nb,m}{c1,c2,l,mm}{lo}(
+    b,
+    fr,
+    selected,
+    lookups,
+    cursors,
+    seen,
+    owners,
+    capacity
+) = let
     val+ OtFeatureSelection(flags, f) = selected
 in
-    features(f, b, info, flags, f, lookups, cursors, seen, owners, capacity, 0)
+    features{nb,m}(f, b, fr, flags, f, lookups, cursors, seen, owners, capacity, 0)
 end

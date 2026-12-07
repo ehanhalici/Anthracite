@@ -2,19 +2,14 @@ staload "mem.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 
-(* All referenced GSUB lookup IDs are certified against one complete immutable
-   font topology. Context source bytes must outlive this linear cache owner. *)
-fun ot_substitution_graph_parse{nb:nat}(
-    b: !BufN(nb),
-    table: !OtLayoutTable(1, 0),
-    font: int,
-    glyphs: int
-): OtSubstitutionGraphRead
 fun ot_substitution_graph_dispose(graph: OtSubstitutionGraph): void
-(* The same bound to the image it is parsed from (m = the image's nb), carrying no length of its own. *)
-fun ot_substitution_graph_parse_bound{nb:nat}(
+(* All referenced GSUB lookup IDs are certified against one complete immutable font topology. The table was
+   parsed over the first m bytes of the image and is read with an image of nb >= m bytes: the graph is bound
+   to the image it is parsed from (nb) and carries no length of its own. Context source bytes must outlive
+   this linear cache owner. *)
+fun ot_substitution_graph_parse_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    table: !OtLayoutTable(1, 0),
+    table: !OtLayoutTableOf(1, m),
     font: int,
     glyphs: int
 ): OtSubstitutionGraphBoundRead(nb)

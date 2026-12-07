@@ -19,6 +19,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_lookup_header_parse_t{kind:int}(
     b: !Buf,

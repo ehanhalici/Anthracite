@@ -22,6 +22,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_pair.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestPairRead =
     test_pair_parse(b, span, glyphs)

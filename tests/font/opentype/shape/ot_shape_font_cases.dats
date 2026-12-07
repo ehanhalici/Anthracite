@@ -4,6 +4,7 @@ staload "data_font/glyph/core/glyph_arabic.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/utf8/utf8.sats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun ot_shape_schedule_parse_t{kind:int}(
     b: !Buf,

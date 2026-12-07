@@ -77,6 +77,15 @@ typedef OtLayoutInfoOf(n:int) = [so,sl,lo,ll,lc:nat | so + sl <= n; lo + ll <= n
     variations = OtChildOf(n)
 }
 
+(* A record list (a script list: header 2, a script table's language list: header 4) inside the first m bytes
+   of the image. Its rows are inside its span only once a query compared them: the count is read from the
+   font. *)
+typedef OtRecordListOf(m:int) = [o,l,h,c:nat | o + l <= m; h <= 4; c <= 65535] @{
+    span = OtSpanAt(o, l),
+    header = int(h),
+    count = int(c)
+}
+
 (* The required feature of a language system: found only when the word is not 0xFFFF. *)
 typedef OtLanguageInfo = @{
     span = OtSpan,
@@ -88,6 +97,19 @@ typedef OtFeatureInfo = @{
     span = OtSpan,
     count = natLte(65535),
     parameters = OtChild
+}
+
+(* A language system and a feature table of the image's first m bytes: the span is inside them. *)
+typedef OtLanguageInfoOf(m:int) = [o,l:nat | o + l <= m] @{
+    span = OtSpanAt(o, l),
+    count = natLte(65535),
+    required = OtIndexOf
+}
+
+typedef OtFeatureInfoOf(m:int) = [o,l,c:nat | o + l <= m; c <= 65535] @{
+    span = OtSpanAt(o, l),
+    count = int(c),
+    parameters = OtChildOf(m)
 }
 
 typedef OtGdefCapabilities = @{
@@ -104,14 +126,14 @@ typedef OtLookupInfo(kind:int) = @{
     markSet = natLte(65535)
 }
 
-(* Phase 0 validates topology and lookup headers only. It is not an executable
-   shaping table; subtable payloads and FeatureParams need their own readers. *)
-datavtype OtLayoutTable(kind:int,phase:int) =
-    OtLayoutStructure(kind, 0) of OtLayoutInfo
+(* The table parsed over the image of m bytes: every span of it is inside the image and every count is a
+   uint16 read from it, so a query of it over an image of at least m bytes reads with no run-time bind. *)
+datavtype OtLayoutTableOf(kind:int,m:int) =
+    {m:nat} OtLayoutStructureOf(kind, m) of OtLayoutInfoOf(m)
 
-datavtype OtLayoutRead(kind:int) =
-    | LayoutAccepted(kind) of OtLayoutTable(kind, 0)
-    | LayoutRejected(kind) of OtError
+datavtype OtLayoutBoundRead(kind:int,n:int) =
+      LayoutBoundAccepted(kind, n) of OtLayoutTableOf(kind, n)
+    | LayoutBoundRejected(kind, n) of OtError
 
 (* Sorted four-byte tag words: n of them in a table of c >= 4n bytes. *)
 datavtype OtFeatureSet =

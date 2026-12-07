@@ -2,18 +2,19 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun entry{nb:nat}(
+fun entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
     b: !BufN(nb),
-    info: OtLayoutInfo,
+    ls: OtSpanAt(lo, ll),
     glyphs: OtGlyphCount,
-    index: int
+    lc: int(lc),
+    index: int(i)
 ): OtSubstitutionGraphEntryRead(nb) = let
-    val child = ot_lookup_span(b, info, index)
+    val child = ot_lookup_span_of{nb,m}(b, ls, lc, index)
 in
     case+ child.kind of
-    | ChildPresent() => ot_substitution_graph_entry(b, child.span, glyphs, info.lookupCount)
-    | ChildMissing() => SubGraphEntryRejected(ot_error(OtBounds(), info.lookups))
-    | ChildInvalid() => SubGraphEntryRejected(ot_error(OtBounds(), info.lookups))
+    | ChildPresent() => ot_substitution_graph_entry(b, child.span, glyphs, lc)
+    | ChildMissing() => SubGraphEntryRejected(ot_error(OtBounds(), ls))
+    | ChildInvalid() => SubGraphEntryRejected(ot_error(OtBounds(), ls))
 end
 
 fun rejected{nb,n:nat}(
@@ -29,10 +30,14 @@ end
 
 (* The entries still to read (n) and those read (k) add up to the lookup count (total). The graph is
    bound to the image it is parsed from: its length is the one m every entry holds. *)
-fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
+fun read
+    {nb,m:nat}
+    {lo,ll,total,n,k:nat | lo + ll <= m; m <= nb; total <= 65535; n + k == total}
+    .<n>.
+(
     left: int(n),
     b: !BufN(nb),
-    info: OtLayoutInfo,
+    ls: OtSpanAt(lo, ll),
     font: int,
     glyphs: OtGlyphCount,
     xs: list_vt(OtSubstitutionGraphEntryOf(nb), k),
@@ -48,7 +53,7 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
             ot_substitution_graph_entries_make(xs, total)
         ))
     else
-        case+ entry(b, info, glyphs, left - 1) of
+        case+ entry{nb,m}(b, ls, glyphs, total, left - 1) of
         | ~SubGraphEntryRejected(e) => let
                 val () = ot_substitution_graph_list_dispose(xs)
             in
@@ -60,12 +65,12 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
                     ot_substitution_graph_limits(limits, ot_substitution_graph_entry_limits(e))
             in
                 if cost > remaining then
-                    rejected(xs, e, ot_error(OtCapacity(), info.lookups))
+                    rejected(xs, e, ot_error(OtCapacity(), ls))
                 else
-                    read(
+                    read{nb,m}(
                         left - 1,
                         b,
-                        info,
+                        ls,
                         font,
                         glyphs,
                         list_vt_cons(e, xs),
@@ -75,67 +80,40 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
                     )
             end
 
-(* The stored layout descriptor is bound to this image once (spans inside it, the lookup count a
-   uint16): the count it yields is a natural number the type knows. A descriptor that is not
-   inside the image is rejected visibly. *)
-fun bound{nb:nat}(
+(* The stored layout descriptor is bound to the first m bytes of the image by its type (spans inside it,
+   the lookup count a uint16): the count is a natural number the type knows. *)
+fun bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
     b: !BufN(nb),
-    info: &OtLayoutInfo,
+    ls: OtSpanAt(lo, ll),
+    lc: int(lc),
     font: int,
     glyphs: OtGlyphCount
 ): OtSubstitutionGraphBoundRead(nb) =
-    case+ ot_layout_info_bind(b, info) of
-    | ~Some_vt(layout) => let
-            val n = layout.lookupCount
-        in
-            read(
-                n,
-                b,
-                info,
-                font,
-                glyphs,
-                list_vt_nil(),
-                n,
-                @{back = 0, input = 1, look = 0},
-                g0int2int_int_llint(OT_WORK_BUDGET)
-            )
-        end
-    | ~None_vt() => let
-            val () =
-                println!("event=substitution_graph status=rejected reason=negative_lookup_count")
-        in
-            SubstitutionGraphBoundRejected(ot_error(OtBounds(), info.span))
-        end
-
-fun domain_rejected{nb:nat}(info: &OtLayoutInfo): OtSubstitutionGraphBoundRead(nb) =
-    SubstitutionGraphBoundRejected(ot_error(OtGlyphDomain(), info.span))
+    read{nb,m}(
+        lc,
+        b,
+        ls,
+        font,
+        glyphs,
+        list_vt_nil(),
+        lc,
+        @{back = 0, input = 1, look = 0},
+        g0int2int_int_llint(OT_WORK_BUDGET)
+    )
 
 (* The one gate of the plain glyph count of the graph: a count outside 1..65535 is a glyph-domain
    rejection, otherwise every entry is parsed with the count and its range. *)
-implement ot_substitution_graph_parse_bound{nb}(b, table, font, glyphs0) = let
-    var info: OtLayoutInfo = ot_layout_info(table)
+implement ot_substitution_graph_parse_bound{nb,m}(b, table, font, glyphs0) = let
+    val info = ot_layout_table_info(table)
+    val span = info.span
+    val ls = info.lookups
+    val lc = info.lookupCount
     val glyphs = ot_glyph_domain_of(glyphs0)
 in
     if font < 0 then
-        domain_rejected{nb}(info)
+        SubstitutionGraphBoundRejected(ot_error(OtGlyphDomain(), span))
     else if glyphs > 0 then
-        bound(b, info, font, glyphs)
+        bound{nb,m}(b, ls, lc, font, glyphs)
     else
-        domain_rejected{nb}(info)
+        SubstitutionGraphBoundRejected(ot_error(OtGlyphDomain(), span))
 end
-
-(* The graph of the box holds the length of the image it is parsed from. *)
-implement ot_substitution_graph_parse(b, table, font, glyphs) =
-    case+ ot_substitution_graph_parse_bound(b, table, font, glyphs) of
-    | ~SubstitutionGraphBoundRejected(e) => SubstitutionGraphRejected(e)
-    | ~SubstitutionGraphBoundAccepted(g) => let
-            val+ ~OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
-        in
-            SubstitutionGraphAccepted(OtSubstitutionGraph(
-                bufn_capacity(b),
-                font,
-                glyphs,
-                limits,
-                entries
-            ))
-        end

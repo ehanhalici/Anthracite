@@ -26,16 +26,22 @@ fun native_shape_pos_cache{nb,k:nat}(
 ): NativePosRead(nb)
 fun native_shape_sub_dispose{m:nat}(t: NativeSubstitutionOf(m)): void
 fun native_shape_pos_dispose{m:nat}(t: NativePositioningOf(m)): void
-fun native_shape_sub_plan{nb:nat}{m:int}(
+(* The cache was parsed from the first m bytes of its image: a plan is parsed with an image of nb >= m bytes
+   only, the one comparison of a plan parse (native_shape_plan_parse), after which every span of the layout
+   tables is a proven read. *)
+fun native_shape_sub_plan{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativeSubstitutionOf(m),
     info: NativePlanInfo
 ): NativeSubPlanRead
-fun native_shape_pos_plan{nb:nat}{m:int}(
+fun native_shape_pos_plan{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativePositioningOf(m),
     info: NativePlanInfo
 ): NativePosPlanRead
+(* The log of a cache read with an image shorter than the one it was parsed from (shaping call and plan parse
+   share it). *)
+fun native_shape_image_refused(): void
 fun native_shape_sub_plan_dispose(t: NativeSubPlan): void
 fun native_shape_pos_plan_dispose(t: NativePosPlan): void
 fun native_shape_direction(r: OtShapeRequest): GlyphPositionDirection

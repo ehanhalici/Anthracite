@@ -24,6 +24,7 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/position/gpos_test_mark_ligature.hats"
+#include "font/opentype/layout/ot_layout_holder.hats"
 
 fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead =
     test_mark_ligature_parse(b, span, glyphs)
