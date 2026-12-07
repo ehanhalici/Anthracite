@@ -278,8 +278,8 @@ in
         alpha_of(f, 255)
 end
 
-(* The glyph box [x0, x0+w) x [y0, y0+h) was proven inside the 1024 x 1024 atlas by
-   raster_scan_to_atlas, so every atlas coordinate below is proven. *)
+(* The glyph box [x0, x0+w) x [y0, y0+h) lies inside the 1024 x 1024 atlas (the type of
+   raster_scan_to_atlas), so every atlas coordinate below is proven. *)
 fun emit_row_to_atlas
     {n,px:nat}
     {x0,y0,py,w:nat | px + n <= w; x0 + w <= 1024; y0 + py < 1024; w <= 1024}
@@ -319,29 +319,18 @@ fun scan_atlas_rows
         scan_atlas_rows(left - 1, f, x0, y0, bw, bh, py + 1, ne)
     end
 
-(* One check per glyph: a box that leaves the atlas is rejected (nothing is drawn). *)
-implement raster_scan_to_atlas(f, x0, y0, bw, bh) = let
-    val x = airlock_int(x0)
-    and y = airlock_int(y0)
-    and w = airlock_int(bw)
-    and h = airlock_int(bh)
+(* The rounded size is the one value of a box side that enters as a plain int: parsed once into its
+   range, then 2 more than it, held to 2 .. 254 (the clamp of imax(2, imin(254, size + 2))). *)
+implement glyph_box_side(d) = let
+    val size = airlock_int(iround(d))
 in
-    if x < 0 then
-        ()
-    else if y < 0 then
-        ()
-    else if w <= 0 then
-        ()
-    else if h <= 0 then
-        ()
-    else if x >= 1024 then
-        ()
-    else if y >= 1024 then
-        ()
-    else if w > 1024 - x then
-        ()
-    else if h > 1024 - y then
-        ()
+    if size < 0 then
+        2
+    else if size > 252 then
+        254
     else
-        scan_atlas_rows(h, f, x, y, w, h, 0, font_get_edge_count(f))
+        size + 2
 end
+
+implement raster_scan_to_atlas(f, x0, y0, bw, bh) =
+    scan_atlas_rows(bh, f, x0, y0, bw, bh, 0, font_get_edge_count(f))

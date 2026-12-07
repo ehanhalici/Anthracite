@@ -68,9 +68,13 @@ fun font_set_px_val(f: !Font, v: int): void
 fun font_line_h(f: !Font): [n:nat] int(n)
 fun font_asc(f: !Font): [n:nat] int(n)
 fun font_tex(f: !Font): uint
-(* The atlas size in pixels, fixed when the Font is opened. *)
-fun font_atlas_w(f: !Font): [n:nat] int(n)
-fun font_atlas_h(f: !Font): [n:nat] int(n)
+
+(* The atlas is a square of FONT_ATLAS_SIDE pixels, fixed when the Font is opened (no writer of
+   its size exists). *)
+stadef FONT_ATLAS_SIDE = 1024
+
+fun font_atlas_w(f: !Font): int(FONT_ATLAS_SIDE)
+fun font_atlas_h(f: !Font): int(FONT_ATLAS_SIDE)
 (* Lists the embedded faces in name order. paths holds "embedded:<name>" references,
    names the bare face names; meta has four words per face: path offset and bytes,
    name offset and bytes. *)

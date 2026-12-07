@@ -27,23 +27,19 @@ in
     drop_tex(f)
 end
 
-implement reserve(f, r, bw, bh, x, y) = let
+implement reserve{w,h}(f, r, bw, bh) = let
     val slot = font_atlas_plan(f, bw, bh)
     val () = if slot.reset then reset_atlas(f, r) else ()
-    val () = font_set_pen_x(f, iadd(iadd(slot.x, bw), 2))
+    val () = font_set_pen_x(f, slot.x + bw + 2)
     val () = font_set_pen_y(f, slot.y)
     val () = font_set_row_h(f, slot.row)
-    val () = x := slot.x
-    val () = y := slot.y
 in
+    slot
 end
 
-implement upload(f, r, x, y, w, h) =
-    if w <= 0 orelse h <= 0 then
-        ()
-    else let
-        val () = ensure_tex(f, r)
-        val tex = font_tex(f)
-    in
-        upload_atlas(f, r, tex, x, y, w, h)
-    end
+implement upload(f, r, x, y, w, h) = let
+    val () = ensure_tex(f, r)
+    val tex = font_tex(f)
+in
+    upload_atlas(f, r, tex, x, y, w, h)
+end

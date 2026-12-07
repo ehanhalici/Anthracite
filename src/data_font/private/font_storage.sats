@@ -41,18 +41,25 @@ typedef CacheSlot = [s:nat | s < CACHE_SLOTS] int(s)
 fun font_get_point_count(f: !Font): PointCount
 fun font_get_contour_count(f: !Font): ContourCount
 fun font_get_edge_count(f: !Font): EdgeCount
-fun font_get_pen_x(f: !Font): int
-fun font_get_pen_y(f: !Font): int
-fun font_get_row_h(f: !Font): int
+
+(* The atlas pen: the cell the next glyph box goes to and the height of the row it is in. The pen
+   never leaves the atlas (font_atlas_plan proves every box and its 2-pixel margin inside it), and a
+   row is as high as the tallest box of the row, at most 254. *)
+typedef AtlasPen = [n:nat | n <= 1023] int(n)
+typedef AtlasRow = [n:nat | n <= 254] int(n)
+
+fun font_get_pen_x(f: !Font): AtlasPen
+fun font_get_pen_y(f: !Font): AtlasPen
+fun font_get_row_h(f: !Font): AtlasRow
 fun font_set_ascender(f: !Font, v: SfntMetric): void
 fun font_set_descender(f: !Font, v: SfntMetric): void
 fun font_set_line_gap(f: !Font, v: SfntMetric): void
 fun font_set_point_count{n:nat | n <= POINT_LIMIT}(f: !Font, v: int(n)): void
 fun font_set_contour_count{n:nat | n <= CONTOUR_CAP}(f: !Font, v: int(n)): void
 fun font_set_edge_count{n:nat | n <= EDGE_CAP}(f: !Font, v: int(n)): void
-fun font_set_pen_x(f: !Font, v: int): void
-fun font_set_pen_y(f: !Font, v: int): void
-fun font_set_row_h(f: !Font, v: int): void
+fun font_set_pen_x(f: !Font, v: AtlasPen): void
+fun font_set_pen_y(f: !Font, v: AtlasPen): void
+fun font_set_row_h(f: !Font, v: AtlasRow): void
 fun font_set_has_ttf(f: !Font, v: Toggle): void
 (* A negative value is rejected visibly and the stored one stays. *)
 fun font_set_line_h(f: !Font, v: int): void
@@ -124,7 +131,16 @@ fun cache_s{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(
     v: int
 ): void
 fun ensure_tex(f: !Font, r: !Rend): void
-fun upload_atlas(f: !Font, r: !Rend, tex: uint, x: int, y: int, w: int, h: int): void
+(* The rectangle lies inside the atlas: its origin, size and extent are facts of the call. *)
+fun upload_atlas{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
+    f: !Font,
+    r: !Rend,
+    tex: uint,
+    x: int(x),
+    y: int(y),
+    w: int(w),
+    h: int(h)
+): void
 fun font_note_primary_path(f: !Font, path: string): void
 fun font_note_fallback_path(f: !Font, path: string): void
 fun font_outline_is_cff(f: !Font): bool

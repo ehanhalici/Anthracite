@@ -217,9 +217,8 @@ implement ensure_tex(f, r) =
             fold@(f)
         end
 
-(* The uploaded rectangle lies inside the 1024 x 1024 atlas; the origin and the size are parsed
-   once against it and a rectangle that leaves the atlas is not uploaded. *)
-fun upload_rect{x,y,w,h:int}(
+(* The uploaded rectangle lies inside the 1024 x 1024 atlas: the types of its origin and size say so. *)
+fun upload_rect{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     a: !BufN(FONT_ATLAS_BYTES),
     r: !Rend,
     tex: uint,
@@ -227,43 +226,18 @@ fun upload_rect{x,y,w,h:int}(
     y: int(y),
     w: int(w),
     h: int(h)
-): void =
-    if x < 0 then
-        ()
-    else if x >= 1024 then
-        ()
-    else if y < 0 then
-        ()
-    else if y >= 1024 then
-        ()
-    else if w <= 0 then
-        ()
-    else if h <= 0 then
-        ()
-    else if w > 1024 - x then
-        ()
-    else if h > 1024 - y then
-        ()
-    else let
-        val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
-        val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 1024)
-        val () = rend_tex_sub_bufn(r, tex, x, y, w, h, a, y * 1024 + x)
-    in
-        glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
-    end
+): void = let
+    val () = performance_note(PERF_FONT_ATLAS_UPLOADS, 1)
+    val () = glPixelStorei(GL_UNPACK_ROW_LENGTH, 1024)
+    val () = rend_tex_sub_bufn(r, tex, x, y, w, h, a, y * 1024 + x)
+in
+    glPixelStorei(GL_UNPACK_ROW_LENGTH, 0)
+end
 
 implement upload_atlas(f, r, tex, x, y, w, h) =
     case+ f of
     | @FONT(s) => let
-            val () = upload_rect(
-                s.atlas,
-                r,
-                tex,
-                airlock_int(x),
-                airlock_int(y),
-                airlock_int(w),
-                airlock_int(h)
-            )
+            val () = upload_rect(s.atlas, r, tex, x, y, w, h)
         in
             fold@(f)
         end

@@ -39,23 +39,21 @@ fun ttf_glyph_bitmap(
     var maxx: int = minx
     var maxy: int = miny
     val () = bbox(f, npts, minx, miny, maxx, maxy)
-    val bw = imax(2, imin(254, iround(n_i2d(maxx - minx) * sc1) + 2))
-    val bh = imax(2, imin(254, iround(n_i2d(maxy - miny) * sc1) + 2))
+    val bw = glyph_box_side(n_i2d(maxx - minx) * sc1)
+    val bh = glyph_box_side(n_i2d(maxy - miny) * sc1)
     val nends = font_get_contour_count(f)
     val () =
         if font_outline_is_cff(f) then
             cff_contours(f, nends, minx, maxy, sc1 * 16.0)
         else
             contours(f, nends, minx, maxy, sc1 * 16.0)
-    var x0: int = 0
-    var y0: int = 0
-    val () = reserve(f, r, bw, bh, x0, y0)
-    val () = raster_scan_to_atlas(f, x0, y0, bw, bh)
-    val () = upload(f, r, x0, y0, bw, bh)
+    val slot = reserve(f, r, bw, bh)
+    val () = raster_scan_to_atlas(f, slot.x, slot.y, bw, bh)
+    val () = upload(f, r, slot.x, slot.y, bw, bh)
     val top = iround(n_i2d(maxy) * sc1)
     val bx = iround(n_i2d(minx) * sc1)
 in
-    fill_g(g, ax, bx, top, bw, bh, x0, y0)
+    fill_g(g, ax, bx, top, bw, bh, slot.x, slot.y)
 end
 
 fun raster_outline{g:nat}(f: !Font, r: !Rend, gid: int(g), g: &gmet >> _): void = let
