@@ -226,36 +226,45 @@ fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 6
 fun zero_block{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(data: !BufN(nd), db: int(db)): void =
     zero_block_loop(data, db, 0)
 
+(* A dequantized coefficient, the input of the IDCT (JPG_DEQ_MAX), and the 64
+   of one block in natural order. *)
+typedef JpgDeq = [v:int | ~2048 <= v; v <= 2048] int(v)
+
+typedef JpgDeqBlock = @[JpgDeq][64]
+
+fun deq_block_zero(blk: &JpgDeqBlock? >> JpgDeqBlock): void =
+    array_initize_elt<JpgDeq>(blk, i2sz(64), 0)
+
 fun dequantize_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 64} .<64-i>. (
     data: !BufN(nd),
     db: int(db),
     dqt: &JpgQuantTab,
     tb: JpgSel,
+    blk: &JpgDeqBlock,
     i: int(i)
 ): bool =
     if i >= 64 then
         true
     else let
-        val dq = dequant_get(dqt, tb, i)
-        val w = bufn_get32(data, db + i)
-        val s = deq_scale(w, dq)
+        val s = deq_scale(bufn_get32(data, db + i), dequant_get(dqt, tb, i))
     in
         if s.fits then let
-            val () = bufn_set32(data, db + i, s.v)
+            val () = blk.[i] := s.v
         in
-            dequantize_loop(data, db, dqt, tb, i + 1)
+            dequantize_loop(data, db, dqt, tb, blk, i + 1)
         end else
             false
     end
 
 (* The 64 words of the block at word db of data (its fit is checked once by
-   the caller); false when a dequantized value leaves JPG_DEQ_MAX, which
-   rejects the image. *)
+   the caller) dequantized into blk; false when a dequantized value leaves
+   JPG_DEQ_MAX, which rejects the image. *)
 fun dequantize_bn{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
     data: !BufN(nd),
     db: int(db),
     dqt: &JpgQuantTab,
-    tbl: JpgSel
-): bool = dequantize_loop(data, db, dqt, tbl, 0)
+    tbl: JpgSel,
+    blk: &JpgDeqBlock
+): bool = dequantize_loop(data, db, dqt, tbl, blk, 0)
 
 #endif

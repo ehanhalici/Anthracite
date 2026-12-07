@@ -131,12 +131,11 @@ in
     x
 end
 
-fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
+fun decode_block_ac_fast{n:nat}{k:nat | k < 64}(
     e: FastAc,
     dqt: &JpgQuantTab,
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     k: int(k),
     bst: &JpgBits(n) >> _
 ): ScanNext(k) =
@@ -149,26 +148,19 @@ fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:
         val s = deq_scale(e.cf, dequant_get(dqt, tq, zig))
     in
         if s.fits then let
-            val () = bufn_set32(data, dbase + zig, s.v)
+            val () = blk.[zig] := s.v
         in
             k1 + 1
         end else
             ~1
     end
 
-fun decode_block_ac_val
-    {n:jpg_len}
-    {c:nat}
-    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {k1:nat | k1 <= 78}
-    {s:int | 1 <= s; s <= 15}
-(
+fun decode_block_ac_val{n:jpg_len}{c:nat}{k1:nat | k1 <= 78}{s:int | 1 <= s; s <= 15}(
     src: !BufN(c),
     nsrc: int(n),
     dqt: &JpgQuantTab,
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     k1: int(k1),
     s: int(s),
     bst: &JpgBits(n) >> _
@@ -180,20 +172,14 @@ fun decode_block_ac_val
     val sc = deq_scale(diff, dequant_get(dqt, tq, zig))
 in
     if sc.fits then let
-        val () = bufn_set32(data, dbase + zig, sc.v)
+        val () = blk.[zig] := sc.v
     in
         k1 + 1
     end else
         ~1
 end
 
-fun decode_block_ac_slow
-    {n:jpg_len}
-    {c:nat}
-    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {t:nat | t < 8}
-    {k:nat | k < 64}
-(
+fun decode_block_ac_slow{n:jpg_len}{c:nat}{t:nat | t < 8}{k:nat | k < 64}(
     src: !BufN(c),
     nsrc: int(n),
     hf: &HuffFast,
@@ -202,8 +188,7 @@ fun decode_block_ac_slow
     dqt: &JpgQuantTab,
     slot: int(t),
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     k: int(k),
     bst: &JpgBits(n) >> _
 ): ScanNext(k) = let
@@ -218,17 +203,11 @@ in
         if s = 0 then
             (if rs <> 240 then 64 else k + 16)
         else
-            decode_block_ac_val(src, nsrc, dqt, tq, data, dbase, k + run, s, bst)
+            decode_block_ac_val(src, nsrc, dqt, tq, blk, k + run, s, bst)
     end
 end
 
-fun decode_block_ac_step
-    {n:jpg_len}
-    {c:nat}
-    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {a:nat | a < 4}
-    {k:nat | k < 64}
-(
+fun decode_block_ac_step{n:jpg_len}{c:nat}{a:nat | a < 4}{k:nat | k < 64}(
     src: !BufN(c),
     nsrc: int(n),
     hf: &HuffFast,
@@ -238,29 +217,21 @@ fun decode_block_ac_step
     dqt: &JpgQuantTab,
     ha: int(a),
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     k: int(k),
     bst: &JpgBits(n) >> _
 ): ScanNext(k) = let
     val e = fac.[512 * ha + scan_peek9(src,nsrc,bst)]
 in
     if e.s <> 0 then
-        decode_block_ac_fast{n}(e, dqt, tq, data, dbase, k, bst)
+        decode_block_ac_fast{n}(e, dqt, tq, blk, k, bst)
     else
-        decode_block_ac_slow(src, nsrc, hf, hs, hl, dqt, 4 + ha, tq, data, dbase, k, bst)
+        decode_block_ac_slow(src, nsrc, hf, hs, hl, dqt, 4 + ha, tq, blk, k, bst)
 end
 
 (* The coefficient index only moves forward (every step adds at least one),
    so 64 - k is the measure. *)
-fun decode_block_ac_loop
-    {n:jpg_len}
-    {c:nat}
-    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {a:nat | a < 4}
-    {k:nat | k < 64}
-    .<64-k>.
-(
+fun decode_block_ac_loop{n:jpg_len}{c:nat}{a:nat | a < 4}{k:nat | k < 64} .<64-k>. (
     src: !BufN(c),
     nsrc: int(n),
     hf: &HuffFast,
@@ -270,28 +241,21 @@ fun decode_block_ac_loop
     dqt: &JpgQuantTab,
     ha: int(a),
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     k: int(k),
     bst: &JpgBits(n) >> _
 ): bool = let
-    val k2 = decode_block_ac_step(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, k, bst)
+    val k2 = decode_block_ac_step(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, blk, k, bst)
 in
     if k2 < 0 then
         false
     else if k2 >= 64 then
         true
     else
-        decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, k2, bst)
+        decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, blk, k2, bst)
 end
 
-fun decode_block_baseline
-    {gx,gy:jpg_mcu}
-    {gb:jpg_pb}
-    {n:jpg_len}
-    {c:nat}
-    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-(
+fun decode_block_baseline{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader(gx, gy, gb),
@@ -302,8 +266,7 @@ fun decode_block_baseline
     dqt: &JpgQuantTab,
     c_idx: JpgSel,
     tq: JpgSel,
-    data: !BufN(nd),
-    dbase: int(db),
+    blk: &JpgDeqBlock,
     bst: &JpgBits(n) >> _
 ): bool = let
     val hd = jpg_hd(hdr, c_idx)
@@ -329,10 +292,10 @@ in
         in
             if sc.fits then let
                 val () = jpg_pred_set(hdr, c_idx, dc)
-                val () = zero_block(data, dbase)
-                val () = bufn_set32(data, dbase, sc.v)
+                val () = deq_block_zero(blk)
+                val () = blk.[0] := sc.v
             in
-                decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, 1, bst)
+                decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, blk, 1, bst)
             end else
                 false
         end else

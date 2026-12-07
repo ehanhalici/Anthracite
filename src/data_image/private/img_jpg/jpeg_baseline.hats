@@ -30,8 +30,8 @@ fun decode_baseline_single_loop
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     component: JpgSel,
     tq: JpgSel,
     w2: int(8 * pw),
@@ -134,8 +134,8 @@ fun decode_baseline_single_comp{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:n
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _,
     scan: &ScanState >> _
 ): bool = let
@@ -177,8 +177,8 @@ fun decode_one_baseline_scan{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat 
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _
 ): bool = let
     val () = reset_entropy_for_scan{gx,gy}{gb}{n}(hdr, bits)
@@ -251,8 +251,8 @@ fun baseline_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np =
     hl: &HuffLims,
     fac: &FastAcTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     marker: int,
     next_marker: &int >> _
 ): bool =
@@ -313,8 +313,8 @@ fun baseline_scans_loop
     hl: &HuffLims,
     fac: &FastAcTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     marker: int
 ): bool =
     if ieq(marker, JPG_MARK_EOI) then
@@ -374,8 +374,8 @@ fun decode_baseline_all{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np 
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    scratch: !BufN(256),
-    block: !BufN(256),
+    scratch: &JpgColBlock,
+    block: &JpgDeqBlock,
     bits: &JpgBits(n) >> _
 ): bool = let
     val marker = get_marker(src, nsrc, bits)

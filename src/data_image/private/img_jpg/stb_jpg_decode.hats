@@ -83,8 +83,8 @@ fun decode_mcu_subblock
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     c_idx: JpgSel,
     tq: JpgSel,
     w2: int(8 * pw),
@@ -93,14 +93,13 @@ fun decode_mcu_subblock
     by: int(by),
     bst: &JpgBits(n) >> _
 ): bool = let
-    val ok =
-        decode_block_baseline(src, nsrc, hdr, hf, hs, hl, fac, dqt, c_idx, tq, blk_data, 0, bst)
+    val ok = decode_block_baseline(src, nsrc, hdr, hf, hs, hl, fac, dqt, c_idx, tq, blk_data, bst)
 in
     if not(ok) then
         false
     else let
         val o = plane_block_sample{gb,pw,ph,po}(poff, w2, bx, by)
-        val () = stbi_idct_block(planes, o, w2, blk_data, 0, val_b)
+        val () = stbi_idct_block(planes, o, w2, blk_data, val_b)
     in
         true
     end
@@ -156,8 +155,8 @@ fun decode_mcu_comp_y
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     c_idx: JpgSel,
     tq: JpgSel,
     w2: int(8 * pw),
@@ -267,8 +266,8 @@ fun decode_mcu_comp
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     c_idx: JpgSel,
     mx: int(mx),
     my: int(my),
@@ -321,8 +320,8 @@ fun decode_mcu_comps
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     mx: int(mx),
     my: int(my),
     ns: int(ns),
@@ -392,8 +391,8 @@ fun decode_baseline_scan_loop
     fac: &FastAcTab,
     dqt: &JpgQuantTab,
     planes: !BufN(np),
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     mx: int(mx),
     my: int(my),
     mcu_x: int(mcu_x),
@@ -853,7 +852,8 @@ fun finish_prog_comp_block
     coeffs: !BufN(4 * gb),
     planes: !BufN(gb),
     dqt: &JpgQuantTab,
-    val_b: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     pw: int(pw),
     w2: int(8 * pw),
     poff: int(po),
@@ -864,8 +864,8 @@ fun finish_prog_comp_block
     val sbase = plane_block_word{gb,pw,ph,po}(poff, pw, bx, by)
     val dbase = plane_block_sample{gb,pw,ph,po}(poff, w2, bx, by)
 in
-    if dequantize_bn(coeffs, sbase, dqt, tq) then let
-        val () = stbi_idct_block(planes, dbase, w2, coeffs, sbase, val_b)
+    if dequantize_bn(coeffs, sbase, dqt, tq, blk_data) then let
+        val () = stbi_idct_block(planes, dbase, w2, blk_data, val_b)
     in
         true
     end else
@@ -889,7 +889,8 @@ fun finish_prog_blocks_loop
     coeffs: !BufN(4 * gb),
     planes: !BufN(gb),
     dqt: &JpgQuantTab,
-    val_b: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     pw: int(pw),
     w2: int(8 * pw),
     poff: int(po),
@@ -907,6 +908,7 @@ fun finish_prog_blocks_loop
             planes,
             dqt,
             val_b,
+            blk_data,
             pw,
             w2,
             poff,
@@ -916,13 +918,26 @@ fun finish_prog_blocks_loop
             0,
             by + 1
         )
-    else if finish_prog_comp_block{pw,ph,po}(coeffs, planes, dqt, val_b, pw, w2, poff, tq, bx, by)
+    else if finish_prog_comp_block{pw,ph,po}(
+        coeffs,
+        planes,
+        dqt,
+        val_b,
+        blk_data,
+        pw,
+        w2,
+        poff,
+        tq,
+        bx,
+        by
+    )
     then
         finish_prog_blocks_loop{pw,ph,po}(
             coeffs,
             planes,
             dqt,
             val_b,
+            blk_data,
             pw,
             w2,
             poff,
@@ -940,7 +955,8 @@ fun finish_prog_comp{gx,gy:jpg_mcu}{gb:jpg_pb | 4 * gb <= SZ_MAX}{i:nat | i < 4}
     coeffs: !BufN(4 * gb),
     planes: !BufN(gb),
     dqt: &JpgQuantTab,
-    val_b: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     i: int(i)
 ): bool = let
     val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, i)
@@ -950,6 +966,7 @@ in
         planes,
         dqt,
         val_b,
+        blk_data,
         cp.bw,
         cp.w2,
         cp.plane_off,
@@ -973,14 +990,15 @@ fun finish_prog_comps_loop
     coeffs: !BufN(nk),
     planes: !BufN(np),
     dqt: &JpgQuantTab,
-    val_b: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     ncomp: int(k),
     i: int(i)
 ): bool =
     if i >= ncomp then
         true
-    else if finish_prog_comp(hdr, coeffs, planes, dqt, val_b, i) then
-        finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, ncomp, i + 1)
+    else if finish_prog_comp(hdr, coeffs, planes, dqt, val_b, blk_data, i) then
+        finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, blk_data, ncomp, i + 1)
     else
         false
 
@@ -994,8 +1012,9 @@ fun finish_prog_all
     coeffs: !BufN(nk),
     planes: !BufN(np),
     dqt: &JpgQuantTab,
-    val_b: !BufN(256)
-): bool = finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, hdr.ncomp, 0)
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock
+): bool = finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, blk_data, hdr.ncomp, 0)
 
 typedef JpgRow = [r:nat | r < JPG_SIDE_MAX] int(r)
 
@@ -1643,8 +1662,8 @@ fun decode_image_pass{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np ==
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     planes: !BufN(np),
     bst: &JpgBits(n) >> _
 ): bool =
@@ -1657,7 +1676,7 @@ fun decode_image_pass{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np ==
             val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
             val ok =
                 if ok0 then
-                    finish_prog_all(hdr, coeffs, planes, dqt, val_b)
+                    finish_prog_all(hdr, coeffs, planes, dqt, val_b, blk_data)
                 else
                     false
             val () = bufn_free(coeffs)
@@ -1724,8 +1743,8 @@ fun stbi_jpeg_decode_buffers{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    val_b: !BufN(256),
-    blk_data: !BufN(256),
+    val_b: &JpgColBlock,
+    blk_data: &JpgDeqBlock,
     bst: &JpgBits(n) >> _
 ): #[gx2,gy2,gb2:int |
     1 <= gx2;
@@ -1759,11 +1778,12 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(src: !BufN(c), nsrc: int(n)):
     var hl: HuffLims
     var fac: FastAcTab
     val () = huff_tables_init(hf, hs, hl, fac)
-    val val_b = bufn_make(256)
-    val blk_data = bufn_make(256)
+    (* The column words and the dequantized block of the IDCT: 512 bytes. *)
+    var val_b: JpgColBlock
+    val () = col_block_init(val_b)
+    var blk_data: JpgDeqBlock
+    val () = deq_block_zero(blk_data)
     val res = stbi_jpeg_decode_buffers(src, nsrc, hdr, dqt, hf, hs, hl, fac, val_b, blk_data, bst)
-    val () = bufn_free(val_b)
-    val () = bufn_free(blk_data)
 in
     res
 end

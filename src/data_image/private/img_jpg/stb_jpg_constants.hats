@@ -65,22 +65,12 @@ fun ior(a: int, b: int): int =
 
 (* Bit shifts of a signed value by a count proven below 32 (the C shift is
    defined there): the left and logical right shifts act on its two's
-   complement bits, the arithmetic right shift keeps the sign. *)
+   complement bits. *)
 fun shl_int{k:nat | k < 32}(a: int, k: int(k)): int =
     g0uint2int_uint_int(g0uint_lsl_uint(g0int2uint_int_uint(a), k))
 
 fun lsr_int{k:nat | k < 32}(a: int, k: int(k)): int =
     g0uint2int_uint_int(g0uint_lsr_uint(g0int2uint_int_uint(a), k))
-
-fun asr_int{k:nat | k < 32}(a: int, k: int(k)): int = g0int_asr(a, k)
-
-fun clamp255(x: int): int =
-    if ilt(x, 0) then
-        0
-    else if igt(x, 255) then
-        255
-    else
-        x
 
 fun bmask(n: int): int =
     if ieq(n, 0) then

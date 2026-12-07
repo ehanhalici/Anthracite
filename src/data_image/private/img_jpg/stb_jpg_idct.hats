@@ -16,236 +16,234 @@ macdef IDCT_CONST_N0_390 = ~1597
 macdef IDCT_COL_BIAS = 512
 macdef IDCT_ROW_BIAS = 16842752
 
-(* Overflow bound (BUG-047): every coefficient reaching this transform has
-   |d| <= JPG_DEQ_MAX = 2048 (dequantize_bn / the baseline decoders reject
-   anything larger). Each butterfly output is an integer combination of the
-   eight inputs with absolute coefficient sum at most 30610, so a column-pass
-   word is below 30610*2048 + bias = 6.3e7, shifts down to |v| <= 61300, and a
-   row-pass word is below 30610*61300 + 2^24 = 1.89e9 < 2^31 - 1. Every
-   intermediate product (p5, o1..o4, t0..t3) is bounded by the same sum. *)
+(* Overflow bound (BUG-047), now in the types: every coefficient reaching this
+   transform is a JpgDeq, |d| <= JPG_DEQ_MAX = 2048 (dequantize_bn / the
+   baseline decoders reject anything larger). Each of the eight outputs of the
+   one-dimensional transform is an integer combination of its eight inputs
+   with absolute coefficient sum at most 30610 (IdctWord), and so is every
+   intermediate. The column pass, inputs |d| <= 2048 and bias 512, gives words
+   of at most 30610 * 2048 + 512 that shift down to |v| <= 61220 (JpgCol); the
+   row pass, inputs |v| <= 61220 and bias 2^24 + 2^16, gives words of at most
+   30610 * 61220 + 16842752 = 1890786952 < 2^31 - 1. *)
+stadef IDCT_COL_MAX = 61220
 
-typedef IdctEven = @{
-    x0 = int,
-    x1 = int,
-    x2 = int,
-    x3 = int,
-    t2 = int,
-    t3 = int
+typedef JpgCol = [v:int | ~IDCT_COL_MAX <= v; v <= IDCT_COL_MAX] int(v)
+
+(* The column pass output: 64 words, row r at 8 * r. *)
+typedef JpgColBlock = @[JpgCol][64]
+
+fun col_block_init(cols: &JpgColBlock? >> JpgColBlock): void =
+    array_initize_elt<JpgCol>(cols, i2sz(64), 0)
+
+typedef IdctIn(b:int) = [s:int | ~b <= s; s <= b] int(s)
+
+typedef IdctWord(b:int,bias:int) = [w:int | ~30610 * b + bias <= w; w <= 30610 * b + bias] int(w)
+
+(* The eight words of one transform, before the shift: out k and out 7 - k
+   are the even part plus and minus the odd part. *)
+typedef IdctOut(b:int,bias:int) = @{
+    w0 = IdctWord(b, bias),
+    w1 = IdctWord(b, bias),
+    w2 = IdctWord(b, bias),
+    w3 = IdctWord(b, bias),
+    w4 = IdctWord(b, bias),
+    w5 = IdctWord(b, bias),
+    w6 = IdctWord(b, bias),
+    w7 = IdctWord(b, bias)
 }
 
-typedef IdctOdd = @{
-    t0 = int,
-    t1 = int,
-    t2 = int,
-    t3 = int
-}
-
-fun idct_calc_even(s0: int, s2: int, s4: int, s6: int, bias: int): IdctEven = let
-    val p1 = imul(iadd(s2, s6), IDCT_CONST_0_541)
-    val t2 = iadd(p1, imul(s6, IDCT_CONST_N1_847))
-    val t3 = iadd(p1, imul(s2, IDCT_CONST_0_765))
-    val t0 = imul(iadd(s0, s4), 4096)
-    val t1 = imul(isub(s0, s4), 4096)
+(* stb's one-dimensional IDCT of eight inputs of at most b, the bias added to
+   every output. *)
+fun idct_1d{b:nat | b <= IDCT_COL_MAX}{bias:nat | bias <= 16842752}(
+    s0: IdctIn(b),
+    s1: IdctIn(b),
+    s2: IdctIn(b),
+    s3: IdctIn(b),
+    s4: IdctIn(b),
+    s5: IdctIn(b),
+    s6: IdctIn(b),
+    s7: IdctIn(b),
+    bias: int(bias)
+): IdctOut(b, bias) = let
+    (* even part *)
+    val e1 = (s2 + s6) * IDCT_CONST_0_541
+    val e2 = e1 + s6 * IDCT_CONST_N1_847
+    val e3 = e1 + s2 * IDCT_CONST_0_765
+    val e0 = (s0 + s4) * 4096
+    val f1 = (s0 - s4) * 4096
+    val x0 = e0 + e3 + bias
+    val x1 = f1 + e2 + bias
+    val x2 = f1 - e2 + bias
+    val x3 = e0 - e3 + bias
+    (* odd part *)
+    val p3 = s7 + s3
+    val p4 = s5 + s1
+    val p1 = s7 + s1
+    val p2 = s5 + s3
+    val p5 = (p3 + p4) * IDCT_CONST_1_175
+    val o1 = p5 + p1 * IDCT_CONST_N0_899
+    val o2 = p5 + p2 * IDCT_CONST_N2_562
+    val o3 = p3 * IDCT_CONST_N1_961
+    val o4 = p4 * IDCT_CONST_N0_390
+    val t0 = s7 * IDCT_CONST_0_298 + o1 + o3
+    val t1 = s5 * IDCT_CONST_2_053 + o2 + o4
+    val t2 = s3 * IDCT_CONST_3_072 + o2 + o3
+    val t3 = s1 * IDCT_CONST_1_501 + o1 + o4
 in
     @{
-        x0 = iadd(iadd(t0, t3), bias),
-        x1 = iadd(iadd(t1, t2), bias),
-        x2 = iadd(isub(t1, t2), bias),
-        x3 = iadd(isub(t0, t3), bias),
-        t2 = t2,
-        t3 = t3
+        w0 = x0 + t3,
+        w1 = x1 + t2,
+        w2 = x2 + t1,
+        w3 = x3 + t0,
+        w4 = x3 - t0,
+        w5 = x2 - t1,
+        w6 = x1 - t2,
+        w7 = x0 - t3
     }
 end
 
-fun idct_calc_odd(s1: int, s3: int, s5: int, s7: int): IdctOdd = let
-    val p3 = iadd(s7, s3)
-    and p4 = iadd(s5, s1)
-    val p1 = iadd(s7, s1)
-    and p2 = iadd(s5, s3)
-    val p5 = imul(iadd(p3, p4), IDCT_CONST_1_175)
-    val o1 = iadd(p5, imul(p1, IDCT_CONST_N0_899))
-    val o2 = iadd(p5, imul(p2, IDCT_CONST_N2_562))
-    val o3 = imul(p3, IDCT_CONST_N1_961)
-    val o4 = imul(p4, IDCT_CONST_N0_390)
+(* A column word shifted down by 10 bits (stb's arithmetic shift, a floor
+   division): the word is raised by a multiple of 1024 that makes it a natural
+   number, divided, and lowered by the same multiple over 1024. *)
+fun idct_col_shift(w: IdctWord(2048, 512)): JpgCol = (w + 1024 * 61221) / 1024 - 61221
+
+(* A row word shifted down by 17 bits and clamped to a sample: a negative word
+   shifts to a negative value, which clamps to 0. *)
+fun idct_row_sample(w: IdctWord(IDCT_COL_MAX, 16842752)): [v:nat | v < 256] int(v) =
+    if w < 0 then
+        0
+    else let
+        val v = w / 131072
+    in
+        if v > 255 then 255 else v
+    end
+
+(* Column c of the coefficient block into column c of the column words. *)
+fun idct_col_save{c:nat | c < 8}(cols: &JpgColBlock, c: int(c), o: IdctOut(2048, 512)): void = let
+    val () = cols.[c] := idct_col_shift(o.w0)
+    val () = cols.[c + 8] := idct_col_shift(o.w1)
+    val () = cols.[c + 16] := idct_col_shift(o.w2)
+    val () = cols.[c + 24] := idct_col_shift(o.w3)
+    val () = cols.[c + 32] := idct_col_shift(o.w4)
+    val () = cols.[c + 40] := idct_col_shift(o.w5)
+    val () = cols.[c + 48] := idct_col_shift(o.w6)
 in
-    @{
-        t0 = iadd(iadd(imul(s7, IDCT_CONST_0_298), o1), o3),
-        t1 = iadd(iadd(imul(s5, IDCT_CONST_2_053), o2), o4),
-        t2 = iadd(iadd(imul(s3, IDCT_CONST_3_072), o2), o3),
-        t3 = iadd(iadd(imul(s1, IDCT_CONST_1_501), o1), o4)
-    }
+    cols.[c + 56] := idct_col_shift(o.w7)
 end
 
-(* Everything below works on local BufN views (buf_index_var). The value buffer
-   is 64 words and the coefficient block is 64 words at word sbase: the capacity
-   of each is checked once per block in idct_block_bn, which gives the loop
-   counters (c, r < 8) proven word indices. The destination plane is checked
-   once per 8-byte row. *)
-fun idct_col_save{nv:nat | nv >= 256}{c:nat | c < 8}(
-    val_buf: !BufN(nv),
-    c: int(c),
-    ev: IdctEven,
-    od: IdctOdd
-): void = let
-    val () = bufn_set32(val_buf, c, asr_int(iadd(ev.x0, od.t3), 10))
-    val () = bufn_set32(val_buf, c + 56, asr_int(isub(ev.x0, od.t3), 10))
-    val () = bufn_set32(val_buf, c + 8, asr_int(iadd(ev.x1, od.t2), 10))
-    val () = bufn_set32(val_buf, c + 48, asr_int(isub(ev.x1, od.t2), 10))
-    val () = bufn_set32(val_buf, c + 16, asr_int(iadd(ev.x2, od.t1), 10))
-    val () = bufn_set32(val_buf, c + 40, asr_int(isub(ev.x2, od.t1), 10))
-    val () = bufn_set32(val_buf, c + 24, asr_int(iadd(ev.x3, od.t0), 10))
-    val () = bufn_set32(val_buf, c + 32, asr_int(isub(ev.x3, od.t0), 10))
+(* A column whose AC coefficients are all zero: every word is d0 * 4 (what
+   the full transform gives, 4096 * d0 + 512 shifted down by 10). *)
+fun idct_col_shortcut{c:nat | c < 8}(cols: &JpgColBlock, c: int(c), d0: JpgDeq): void = let
+    val term = d0 * 4
+    val () = cols.[c] := term
+    val () = cols.[c + 8] := term
+    val () = cols.[c + 16] := term
+    val () = cols.[c + 24] := term
+    val () = cols.[c + 32] := term
+    val () = cols.[c + 40] := term
+    val () = cols.[c + 48] := term
 in
+    cols.[c + 56] := term
 end
 
-fun idct_col_shortcut{nv:nat | nv >= 256}{c:nat | c < 8}(
-    val_buf: !BufN(nv),
-    c: int(c),
-    d0: int
-): void = let
-    val term = imul(d0, 4)
-    val () = bufn_set32(val_buf, c, term)
-    val () = bufn_set32(val_buf, c + 8, term)
-    val () = bufn_set32(val_buf, c + 16, term)
-    val () = bufn_set32(val_buf, c + 24, term)
-    val () = bufn_set32(val_buf, c + 32, term)
-    val () = bufn_set32(val_buf, c + 40, term)
-    val () = bufn_set32(val_buf, c + 48, term)
-    val () = bufn_set32(val_buf, c + 56, term)
+fun idct_col{c:nat | c < 8}(cols: &JpgColBlock, blk: &JpgDeqBlock, c: int(c)): void = let
+    val d0 = blk.[c]
+    val d1 = blk.[c + 8]
+    val d2 = blk.[c + 16]
+    val d3 = blk.[c + 24]
+    val d4 = blk.[c + 32]
+    val d5 = blk.[c + 40]
+    val d6 = blk.[c + 48]
+    val d7 = blk.[c + 56]
 in
-end
-
-fun idct_col_full{nv:nat | nv >= 256}{c:nat | c < 8}(
-    val_buf: !BufN(nv),
-    c: int(c),
-    d0: int,
-    d1: int,
-    d2: int,
-    d3: int,
-    d4: int,
-    d5: int,
-    d6: int,
-    d7: int
-): void = let
-    val ev = idct_calc_even(d0, d2, d4, d6, IDCT_COL_BIAS)
-    val od = idct_calc_odd(d1, d3, d5, d7)
-in
-    idct_col_save(val_buf, c, ev, od)
-end
-
-fun idct_col{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd; nd <= SZ_MAX}{c:nat | c < 8}(
-    val_buf: !BufN(nv),
-    data: !BufN(nd),
-    sb: int(sb),
-    c: int(c)
-): void = let
-    val d0 = bufn_get32(data, sb + c)
-    val d1 = bufn_get32(data, sb + c + 8)
-    val d2 = bufn_get32(data, sb + c + 16)
-    val d3 = bufn_get32(data, sb + c + 24)
-    val d4 = bufn_get32(data, sb + c + 32)
-    val d5 = bufn_get32(data, sb + c + 40)
-    val d6 = bufn_get32(data, sb + c + 48)
-    val d7 = bufn_get32(data, sb + c + 56)
-in
-    if ieq(d1, 0)
-        andalso ieq(d2, 0)
-        andalso ieq(d3, 0)
-        andalso ieq(d4, 0)
-        andalso ieq(d5, 0)
-        andalso ieq(d6, 0)
-        andalso ieq(d7, 0)
+    if d1 = 0
+        andalso d2 = 0
+        andalso d3 = 0
+        andalso d4 = 0
+        andalso d5 = 0
+        andalso d6 = 0
+        andalso d7 = 0
     then
-        idct_col_shortcut(val_buf, c, d0)
+        idct_col_shortcut(cols, c, d0)
     else
-        idct_col_full(val_buf, c, d0, d1, d2, d3, d4, d5, d6, d7)
+        idct_col_save(cols, c, idct_1d{2048}(d0, d1, d2, d3, d4, d5, d6, d7, IDCT_COL_BIAS))
 end
 
-fun idct_cols{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd; nd <= SZ_MAX}{c:nat | c <= 8} .<8-c>. (
-    val_buf: !BufN(nv),
-    data: !BufN(nd),
-    sb: int(sb),
-    c: int(c)
-): void =
+fun idct_cols{c:nat | c <= 8} .<8-c>. (cols: &JpgColBlock, blk: &JpgDeqBlock, c: int(c)): void =
     if c >= 8 then
         ()
     else let
-        val () = idct_col(val_buf, data, sb, c)
+        val () = idct_col(cols, blk, c)
     in
-        idct_cols(val_buf, data, sb, c + 1)
+        idct_cols(cols, blk, c + 1)
     end
 
 fun idct_row_save{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}(
     dst: !BufN(nd),
     b: int(b),
-    ev: IdctEven,
-    od: IdctOdd
+    o: IdctOut(IDCT_COL_MAX, 16842752)
 ): void = let
-    val () = bufn_set(dst, b, clamp255(asr_int(iadd(ev.x0, od.t3), 17)))
-    val () = bufn_set(dst, b + 7, clamp255(asr_int(isub(ev.x0, od.t3), 17)))
-    val () = bufn_set(dst, b + 1, clamp255(asr_int(iadd(ev.x1, od.t2), 17)))
-    val () = bufn_set(dst, b + 6, clamp255(asr_int(isub(ev.x1, od.t2), 17)))
-    val () = bufn_set(dst, b + 2, clamp255(asr_int(iadd(ev.x2, od.t1), 17)))
-    val () = bufn_set(dst, b + 5, clamp255(asr_int(isub(ev.x2, od.t1), 17)))
-    val () = bufn_set(dst, b + 3, clamp255(asr_int(iadd(ev.x3, od.t0), 17)))
-    val () = bufn_set(dst, b + 4, clamp255(asr_int(isub(ev.x3, od.t0), 17)))
+    val () = bufn_set(dst, b, idct_row_sample(o.w0))
+    val () = bufn_set(dst, b + 1, idct_row_sample(o.w1))
+    val () = bufn_set(dst, b + 2, idct_row_sample(o.w2))
+    val () = bufn_set(dst, b + 3, idct_row_sample(o.w3))
+    val () = bufn_set(dst, b + 4, idct_row_sample(o.w4))
+    val () = bufn_set(dst, b + 5, idct_row_sample(o.w5))
+    val () = bufn_set(dst, b + 6, idct_row_sample(o.w6))
 in
+    bufn_set(dst, b + 7, idct_row_sample(o.w7))
 end
 
-fun idct_row{nd,nv:nat | nv >= 256; nd <= SZ_MAX}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
+fun idct_row{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
     dst: !BufN(nd),
     b: int(b),
-    val_buf: !BufN(nv),
+    cols: &JpgColBlock,
     r: int(r)
 ): void = let
-    val v0 = bufn_get32(val_buf, 8 * r)
-    val v1 = bufn_get32(val_buf, 8 * r + 1)
-    val v2 = bufn_get32(val_buf, 8 * r + 2)
-    val v3 = bufn_get32(val_buf, 8 * r + 3)
-    val v4 = bufn_get32(val_buf, 8 * r + 4)
-    val v5 = bufn_get32(val_buf, 8 * r + 5)
-    val v6 = bufn_get32(val_buf, 8 * r + 6)
-    val v7 = bufn_get32(val_buf, 8 * r + 7)
-    val ev = idct_calc_even(v0, v2, v4, v6, IDCT_ROW_BIAS)
-    val od = idct_calc_odd(v1, v3, v5, v7)
+    val i = 8 * r
+    val v0 = cols.[i]
+    val v1 = cols.[i + 1]
+    val v2 = cols.[i + 2]
+    val v3 = cols.[i + 3]
+    val v4 = cols.[i + 4]
+    val v5 = cols.[i + 5]
+    val v6 = cols.[i + 6]
+    val v7 = cols.[i + 7]
 in
-    idct_row_save(dst, b, ev, od)
+    idct_row_save(dst, b, idct_1d{IDCT_COL_MAX}(v0, v1, v2, v3, v4, v5, v6, v7, IDCT_ROW_BIAS))
 end
 
 (* Rows r..7 of the block: row r starts at db, the rows after it one stride
    apart, the last one ending inside dst. *)
 fun idct_rows
-    {nd,nv:nat | nv >= 256; nd <= SZ_MAX}
+    {nd:nat | nd <= SZ_MAX}
     {s:nat | s <= JPG_PLANE_SIDE_MAX}
     {r:nat | r <= 8}
     {d:nat | d + (7 - r) * s + 8 <= nd}
     .<8-r>.
-(dst: !BufN(nd), db: int(d), out_stride: int(s), val_buf: !BufN(nv), r: int(r)): void =
+(dst: !BufN(nd), db: int(d), out_stride: int(s), cols: &JpgColBlock, r: int(r)): void =
     if r >= 8 then
         ()
     else let
         prval () = mul_nat_nat_nat(mul_make{7 - r,s}())
-        val () = idct_row(dst, db, val_buf, r)
+        val () = idct_row(dst, db, cols, r)
     in
-        idct_rows(dst, db + out_stride, out_stride, val_buf, r + 1)
+        idct_rows(dst, db + out_stride, out_stride, cols, r + 1)
     end
 
-(* The 64 coefficient words at word sb of data into the 8x8 samples at
-   out_off, out_stride apart (the fit of both proven by the caller). *)
-fun stbi_idct_block
-    {np,nd:nat | np <= SZ_MAX; nd <= SZ_MAX}
-    {o,s,sb:nat | o + 7 * s + 8 <= np; s <= JPG_PLANE_SIDE_MAX; 4 * sb + 256 <= nd}
-(
+(* The 64 dequantized coefficients of blk into the 8x8 samples at out_off,
+   out_stride apart (their fit proven by the caller); cols holds the column
+   pass. *)
+fun stbi_idct_block{np:nat | np <= SZ_MAX}{o,s:nat | o + 7 * s + 8 <= np; s <= JPG_PLANE_SIDE_MAX}(
     dst: !BufN(np),
     out_off: int(o),
     out_stride: int(s),
-    data: !BufN(nd),
-    sb: int(sb),
-    val_buf: !BufN(256)
+    blk: &JpgDeqBlock,
+    cols: &JpgColBlock
 ): void = let
-    val () = idct_cols(val_buf, data, sb, 0)
+    val () = idct_cols(cols, blk, 0)
 in
-    idct_rows(dst, out_off, out_stride, val_buf, 0)
+    idct_rows(dst, out_off, out_stride, cols, 0)
 end
 
 #endif

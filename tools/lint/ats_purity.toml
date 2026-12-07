@@ -495,7 +495,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 3
 "src/data_font/text/run" = 3
 "src/data_font/text/span" = 4
-"src/data_image" = 59
 "src/data_text/unicode" = 2
 "src/effect" = 2
 "src/ingress" = 61
