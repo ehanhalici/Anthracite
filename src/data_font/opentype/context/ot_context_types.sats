@@ -68,15 +68,8 @@ typedef OtContextInfoOf(m:int) = [o,l:nat | o + l <= m; o + l <= SZ_MAX] @{
 
 typedef OtContextInfo = [m:nat] OtContextInfoOf(m)
 
-datavtype OtContextProgram(kind:int) =
-    | {m:nat}{n:pos} OtContextProgram(kind) of (
-          OtContextInfoOf(m),
-          OtLayoutDomain(kind),
-          OtCoverageCache(m, n, n)
-      )
-
-(* The same program bound to the first m bytes of the image it was parsed from: a holder of it that knows
-   m <= the image it reads with queries with no comparison. *)
+(* The program bound to the first m bytes of the image it was parsed from (m = the image's n): a holder of
+   it that knows m <= the image it reads with queries with no comparison. *)
 datavtype OtContextProgramOf(kind:int,m:int) =
     | {n:pos} OtContextProgramAt(kind, m) of (
           OtContextInfoOf(m),
@@ -87,10 +80,6 @@ datavtype OtContextProgramOf(kind:int,m:int) =
 datavtype OtContextBoundRead(kind:int,m:int) =
       ContextBoundAccepted(kind, m) of OtContextProgramOf(kind, m)
     | ContextBoundRejected(kind, m) of OtError
-
-datavtype OtContextRead(kind:int) =
-      ContextAccepted(kind) of OtContextProgram(kind)
-    | ContextRejected(kind) of OtError
 
 (* n = number of 4-byte action records of the matched rule at actions (a uint16 count). *)
 typedef OtContextMatchOf(kind:int,n:int) = [0 <= n; n <= 65535] @{

@@ -22,14 +22,14 @@ fun ot_position_context_tables{nb:nat}(
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtPositionContextTablesRead
-fun ot_position_context_dispose(slot: OtPositionContext): void
-fun ot_position_context_list_dispose{n:nat}(xs: list_vt(OtPositionContext, n)): void
-fun ot_position_contexts_make{n:nat}(
-    xs: list_vt(OtPositionContext, n),
+): OtPositionContextTablesRead(nb)
+fun ot_position_context_dispose{m:int}(slot: OtPositionContextOf(m)): void
+fun ot_position_context_list_dispose{m,n:nat}(xs: list_vt(OtPositionContextOf(m), n)): void
+fun ot_position_contexts_make{m,n:nat}(
+    xs: list_vt(OtPositionContextOf(m), n),
     n: int(n)
-): OtPositionContexts(n, n)
-fun ot_position_contexts_dispose{n,i:nat | i <= n}(t: OtPositionContexts(n, i)): void
+): OtPositionContexts(m, n, n)
+fun ot_position_contexts_dispose{m,n,i:nat | i <= n}(t: OtPositionContexts(m, n, i)): void
 fun ot_position_graph_entry_dispose{m:int}(entry: OtPositionGraphEntry(m)): void
 fun ot_position_graph_list_dispose{m,n:nat}(xs: list_vt(OtPositionGraphEntry(m), n)): void
 fun ot_position_graph_entries_make{m,n:nat}(

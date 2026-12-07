@@ -16,12 +16,6 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 #include "foundation/arith_strict.hats"
 
-fun unbound{kind:int}(domain: OtLayoutDomain(kind)): OtContextMatch(kind) = let
-    val () = println!("event=context_match status=rejected reason=program_image_shorter_than_table")
-in
-    ot_context_missing(domain)
-end
-
 fun sets{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
@@ -87,16 +81,6 @@ fun limited{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; 
             ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
     )
 
-(* How much of the window after start is the selected input: the caller's limit, or all of it. *)
-datatype OtInputBound =
-      BoundGiven
-    | BoundRest
-
-fun selected{k,s:nat | s < k}(bound: OtInputBound, given: int, count: int(k), start: int(s)): int =
-    case+ bound of
-    | BoundGiven() => given
-    | BoundRest() => count - start
-
 (* count and start are parsed once against the column: a window that does not fit it is a no-match.
    The caller's counts are plain ints (the frozen faces of the glyph pass hold the window as
    int(n) with 4*n <= c, which they do not pass on): lifted once here, then proven. The program
@@ -109,7 +93,6 @@ fun matched_at{kind:int}{nb,c,m:nat | m <= nb}{n:pos}(
     input: !BufN(c),
     count: int,
     start: int,
-    bound: OtInputBound,
     inputLimit: int
 ): OtContextMatch(kind) = let
     val k = airlock_int(count)
@@ -122,45 +105,10 @@ in
     else if s >= k then
         ot_context_missing(domain)
     else if k <= bufn_capacity(input) / 4 then
-        limited(b, info, domain, cache, input, k, s, selected(bound, inputLimit, k, s))
+        limited(b, info, domain, cache, input, k, s, inputLimit)
     else
         ot_context_missing(domain)
 end
-
-(* A program read with fewer bytes than its image is a logged no-match. *)
-fun matched_in{kind:int}{nb,c,m:nat}{n:pos}(
-    b: !BufN(nb),
-    info: &OtContextInfoOf(m),
-    domain: OtLayoutDomain(kind),
-    cache: !OtCoverageCache(m, n, n),
-    input: !BufN(c),
-    count: int,
-    start: int,
-    bound: OtInputBound,
-    inputLimit: int
-): OtContextMatch(kind) =
-    if info.image <= bufn_capacity(b) then
-        matched_at(b, info, domain, cache, input, count, start, bound, inputLimit)
-    else
-        unbound(domain)
-
-fun bounded{kind:int}{nb,c:nat}(
-    b: !BufN(nb),
-    program: !OtContextProgram(kind),
-    input: !BufN(c),
-    count: int,
-    start: int,
-    bound: OtInputBound,
-    inputLimit: int
-): OtContextMatch(kind) = let
-    val+ OtContextProgram{m0}{n0}(info0, domain, cache) = program
-    var info: OtContextInfoOf(m0) = info0
-in
-    matched_in(b, info, domain, cache, input, count, start, bound, inputLimit)
-end
-
-implement ot_context_match_bounded_n(b, program, input, count, start, inputLimit) =
-    bounded(b, program, input, count, start, BoundGiven(), inputLimit)
 
 fun covered{nb,m:nat | m <= nb}{n,s:nat | s < n}(
     b: !BufN(nb),
@@ -197,28 +145,6 @@ in
             true
 end
 
-(* A program read with fewer bytes than its image takes the matching path, which logs it. *)
-fun started{nb,m:nat}{n:pos}(
-    b: !BufN(nb),
-    info: &OtContextInfoOf(m),
-    cache: !OtCoverageCache(m, n, n),
-    glyph: int
-): bool =
-    if info.image <= bufn_capacity(b) then
-        opens(b, info, cache, glyph)
-    else
-        true
-
-implement ot_context_may_start(b, program, glyph) = let
-    val+ OtContextProgram{m0}{n0}(info0, domain, cache) = program
-    var info: OtContextInfoOf(m0) = info0
-in
-    started(b, info, cache, glyph)
-end
-
-implement ot_context_match_n(b, program, input, count, start) =
-    bounded(b, program, input, count, start, BoundRest(), 0)
-
 implement ot_context_match_bounded_at{kind}{n,m,c}(
     b,
     program,
@@ -230,7 +156,7 @@ implement ot_context_match_bounded_at{kind}{n,m,c}(
     val+ OtContextProgramAt(info0, domain, cache) = program
     var info: OtContextInfoOf(m) = info0
 in
-    matched_at(b, info, domain, cache, input, count, start, BoundGiven(), inputLimit)
+    matched_at(b, info, domain, cache, input, count, start, inputLimit)
 end
 
 implement ot_context_may_start_at{kind}{n,m}(b, program, glyph) = let

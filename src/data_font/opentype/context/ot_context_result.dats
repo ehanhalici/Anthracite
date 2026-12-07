@@ -82,12 +82,6 @@ in
     r
 end
 
-implement ot_context_dispose(program) = let
-    val+ ~OtContextProgram(info, domain, cache) = program
-in
-    ot_cov_cache_dispose(cache)
-end
-
 implement ot_context_dispose_of(program) = let
     val+ ~OtContextProgramAt(info, domain, cache) = program
 in

@@ -9,14 +9,14 @@ fun slot{nb:nat}(
     lookups: int,
     mode: OtContextMode,
     index: int
-): OtPositionContextRead =
+): OtPositionContextRead(nb) =
     case+ ot_position_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => ContextSlotRejected(e)
     | ~ExtensionAccepted(child) =>
-        case+ ot_context_parse(b, child.span, glyphs, lookups, OtPositioning(), mode) of
-        | ~ContextRejected(e) => ContextSlotRejected(e)
-        | ~ContextAccepted(program) => let
-                val limits = ot_context_limits_n(b, program)
+        case+ ot_context_parse_bound(b, child.span, glyphs, lookups, OtPositioning(), mode) of
+        | ~ContextBoundRejected(e) => ContextSlotRejected(e)
+        | ~ContextBoundAccepted(program) => let
+                val limits = ot_context_limits_at(b, program)
             in
                 ContextSlotAccepted(PositionContext(program, limits))
             end
@@ -29,9 +29,9 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
-    xs: list_vt(OtPositionContext, k),
+    xs: list_vt(OtPositionContextOf(nb), k),
     total: int(total)
-): OtPositionContextTablesRead =
+): OtPositionContextTablesRead(nb) =
     if left = 0 then
         ContextTablesAccepted(ot_position_contexts_make(xs, total))
     else

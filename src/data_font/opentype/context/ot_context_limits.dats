@@ -113,13 +113,7 @@ in
     sets(count, b, sp, info, 0, empty)
 end
 
-fun unbound(limits: OtContextLimits): OtContextLimits = let
-    val () = println!("event=context_limits status=rejected reason=program_outside_image")
-in
-    limits
-end
-
-(* The program's stored span is bound to the image once per query. *)
+(* The program's stored span is bound to the image it is parsed from. *)
 fun bound{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
@@ -131,34 +125,10 @@ fun bound{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     | ContextGlyphs() => all_sets(b, sp, info, empty)
     | ContextClasses() => all_sets(b, sp, info, empty)
 
-fun limited{n,im:nat}(b: !BufN(n), info: &OtContextInfoOf(im)): OtContextLimits = let
-    val empty: OtContextLimits = @{back = 0, input = 0, look = 0}
-in
-    if info.image <= bufn_capacity(b) then
-        bound(b, info.span, info, empty)
-    else
-        unbound(empty)
-end
-
-implement ot_context_limits_n(b, p) = let
-    val+ OtContextProgram{m0}{n0}(info0, domain, c) = p
-    var info: OtContextInfoOf(m0) = info0
-in
-    limited(b, info)
-end
-
 implement ot_context_limits_at{kind}{n,m}(b, p) = let
     val+ OtContextProgramAt(info0, domain, c) = p
     var info: OtContextInfoOf(m) = info0
     val empty: OtContextLimits = @{back = 0, input = 0, look = 0}
 in
     bound(b, info.span, info, empty)
-end
-
-implement ot_context_limits(b, p) = let
-    val () = buf_index_borrow(b)
-    val r = ot_context_limits_n(b, p)
-    val () = buf_unindex_borrow(b)
-in
-    r
 end

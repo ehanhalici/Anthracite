@@ -15,6 +15,7 @@ staload "data_font/opentype/context/ot_context.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
+#include "font/opentype/context/ot_context_holder.hats"
 #include "foundation/nat_ix.hats"
 
 fun ot_context_parse_t{kind:int}(

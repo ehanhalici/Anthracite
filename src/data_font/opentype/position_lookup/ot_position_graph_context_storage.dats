@@ -4,9 +4,9 @@
 staload "mem.sats"
 #include "mem_array.hats"
 
-implement ot_position_contexts_make(xs, n) = let
-    val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionContext>(i2sz(n))
-    val () = array_initize_list_vt<OtPositionContext>(!rows, n, xs)
+implement ot_position_contexts_make{m,n}(xs, n) = let
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionContextOf(m)>(i2sz(n))
+    val () = array_initize_list_vt<OtPositionContextOf(m)>(!rows, n, xs)
 in
     OtPositionContexts(pf, gc | rows, n, n)
 end
@@ -14,11 +14,11 @@ end
 implement ot_position_context_dispose(slot) =
     case+ slot of
     | ~PositionContextVacant() => ()
-    | ~PositionContext(program, limits) => ot_context_dispose(program)
+    | ~PositionContext(program, limits) => ot_context_dispose_of(program)
 
-implement ot_position_context_list_dispose(xs) = dispose(xs) where
+implement ot_position_context_list_dispose{m,n}(xs) = dispose(xs) where
 {
-    fun dispose{n:nat} .<n>. (xs: list_vt(OtPositionContext, n)): void =
+    fun dispose{k:nat} .<k>. (xs: list_vt(OtPositionContextOf(m), k)): void =
         case+ xs of
         | ~list_vt_nil() => ()
         | ~list_vt_cons(x, tail) => let
@@ -28,15 +28,15 @@ implement ot_position_context_list_dispose(xs) = dispose(xs) where
             end
 }
 
-implement array_uninitize$clear<OtPositionContext> (i, x) = let
+implement (m: int) array_uninitize$clear<OtPositionContextOf(m)>(i, x) = let
     val owned = x
 in
     ot_position_context_dispose(owned)
 end
 
-implement ot_position_contexts_dispose(t) = let
+implement ot_position_contexts_dispose{m,n,i}(t) = let
     val+ ~OtPositionContexts(pf, gc | rows, n, i) = t
-    val () = array_uninitize<OtPositionContext>(!rows, i2sz(n))
+    val () = array_uninitize<OtPositionContextOf(m)>(!rows, i2sz(n))
 in
-    mem_array_ptr_free<OtPositionContext>(pf, gc | rows, i2sz(n))
+    mem_array_ptr_free<OtPositionContextOf(m)>(pf, gc | rows, i2sz(n))
 end

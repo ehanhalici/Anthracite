@@ -41,14 +41,8 @@ fun glyph_window_gather_limits{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     limits: OtContextLimits,
     remaining: &int >> _
 ): GlyphWindowSpan
-fun glyph_window_match{nb:nat}{kind:int}(
-    b: !BufN(nb),
-    p: !OtContextProgram(kind),
-    w: !GlyphContextWindow,
-    span: GlyphWindowSpan
-): OtContextMatch(kind)
-(* The same over a program bound to the first m bytes of the image the caller reads (m <= nb): the match
-   makes no comparison against the image. *)
+(* The match over a program bound to the first m bytes of the image the caller reads (m <= nb): it makes
+   no comparison against the image. *)
 fun glyph_window_match_at{nb,m:nat | m <= nb}{kind:int}(
     b: !BufN(nb),
     p: !OtContextProgramOf(kind, m),

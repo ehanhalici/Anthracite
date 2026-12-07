@@ -3,11 +3,11 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun context_bytes(slot: !OtPositionContext): llint =
+fun context_bytes{m:int}(slot: !OtPositionContextOf(m)): llint =
     case+ slot of
     | PositionContextVacant() => 0LL
     | PositionContext(p, limits) => let
-            val+ OtContextProgram(info, domain, c) = p
+            val+ OtContextProgramAt(info, domain, c) = p
             val+ OtCoverageCache(rows, n, i) = c
         in
             g0int2int_int_llint(n)
@@ -17,9 +17,9 @@ fun context_bytes(slot: !OtPositionContext): llint =
 
 (* The slots are summed from the last down: the index only ever steps by a subtraction of two
    naturals, which cannot leave an int, and the order of a sum of sizes is immaterial. *)
-fun contexts{n,i:nat | i <= n} .<i>. (
+fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtPositionContexts(n, n),
+    t: !OtPositionContexts(m, n, n),
     total: llint
 ): llint = let
     val+ OtPositionContexts(pf, gc | rows, n, filled) = t
@@ -28,17 +28,17 @@ in
         total
     else let
         val at = left - 1
-        var loan: OtPositionContext = PositionContextVacant()
-        val () = array_exch_at<OtPositionContext>(!rows, i2sz(at), loan)
+        var loan: OtPositionContextOf(m) = PositionContextVacant()
+        val () = array_exch_at<OtPositionContextOf(m)>(!rows, i2sz(at), loan)
         val next = total + context_bytes(loan)
-        val () = array_exch_at<OtPositionContext>(!rows, i2sz(at), loan)
+        val () = array_exch_at<OtPositionContextOf(m)>(!rows, i2sz(at), loan)
         val () = ot_position_context_dispose(loan)
     in
         contexts(at, t, next)
     end
 end
 
-fun contexts_all{n:nat}(t: !OtPositionContexts(n, n), total: llint): llint = let
+fun contexts_all{m,n:nat}(t: !OtPositionContexts(m, n, n), total: llint): llint = let
     val+ OtPositionContexts(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, total)

@@ -21,3 +21,23 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 staload "font/glyph/core/glyph_window_contracts.sats"
+#include "font/opentype/context/ot_context_holder.hats"
+
+(* The program was bound to the first m bytes of its image: the one comparison of a match. A program read
+   with fewer bytes answers a no-match. *)
+fun glyph_window_match{nb:nat}{kind:int}(
+    b: !BufN(nb),
+    p: !OtContextProgram(kind),
+    w: !GlyphContextWindow,
+    span: GlyphWindowSpan
+): OtContextMatch(kind) = let
+    val+ OtContextProgram(m, inner) = p
+in
+    if m <= bufn_capacity(b) then
+        glyph_window_match_at(b, inner, w, span)
+    else let
+        val+ OtContextProgramAt(info, domain, cache) = inner
+    in
+        ot_context_missing(domain)
+    end
+end

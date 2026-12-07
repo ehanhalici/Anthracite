@@ -32,9 +32,9 @@ fun matched{n:nat}(
             end
     end
 
-fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    slot: !OtPositionContext,
+    slot: !OtPositionContextOf(im),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -62,14 +62,14 @@ fun query{nb:nat}{n:nat}{gm:nat | gm <= nb}(
                     links.next
                 )
             else
-                matched(s, w, span, glyph_window_match(b, program, w, span), links.next)
+                matched(s, w, span, glyph_window_match_at(b, program, w, span), links.next)
         end
 
 (* The context at index k - left is the next one: left contexts remain of the k. *)
-fun tables{nb:nat}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
+fun tables{nb,im:nat | im <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    t: !OtPositionContexts(k, k),
+    t: !OtPositionContexts(im, k, k),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -93,10 +93,10 @@ in
     else let
         val () = remaining := isub(remaining, 1)
         val index = k - left
-        var loan: OtPositionContext = PositionContextVacant()
-        val () = array_exch_at<OtPositionContext>(!rows, i2sz(index), loan)
+        var loan: OtPositionContextOf(im) = PositionContextVacant()
+        val () = array_exch_at<OtPositionContextOf(im)>(!rows, i2sz(index), loan)
         val result = query(b, loan, m, s, meta, h, selection, node, w, remaining)
-        val () = array_exch_at<OtPositionContext>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtPositionContextOf(im)>(!rows, i2sz(index), loan)
         val () = ot_position_context_dispose(loan)
     in
         if result.matched orelse not(glyph_position_ready(result.status)) then

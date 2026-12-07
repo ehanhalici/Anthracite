@@ -36,13 +36,6 @@ fun window_count(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int):
     else
         0
 
-implement glyph_window_match(b, p, w, span) = let
-    val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
-    val count = window_count(span, limits, capacity)
-in
-    ot_context_match_bounded_n(b, p, glyphs, count, span.start, span.input)
-end
-
 implement glyph_window_match_at(b, p, w, span) = let
     val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
     val count = window_count(span, limits, capacity)
