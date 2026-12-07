@@ -395,9 +395,18 @@ in
     end
 end
 
+primplement doc_bounds(d) =
+    case+ d of
+    | DOC(s) => let
+            prval () = gap_bounds(s.gap)
+        in
+            nodes_bounds(s.nodes)
+        end
+
 implement doc_node_count(d) =
     case+ d of
     | @DOC(s) => let
+            prval () = nodes_bounds(s.nodes)
             val n = nodes_count(s.nodes)
         in
             fold@(d);
@@ -407,6 +416,7 @@ implement doc_node_count(d) =
 implement doc_text_len(d) =
     case+ d of
     | @DOC(s) => let
+            prval () = gap_bounds(s.gap)
             val t = gap_len(s.gap)
         in
             fold@(d);

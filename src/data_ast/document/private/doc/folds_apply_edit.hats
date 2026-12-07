@@ -73,7 +73,7 @@ fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_F
 fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_ANCHOR)
 
 (* The counts are the logical lengths of their tables (see lines_buf_make). *)
-fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n) =
+fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(n) =
     case+ d of
     | @DOC(s) => let
             val () = buf_index_var(s.lines)
@@ -84,9 +84,10 @@ fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n) =
             l / 4
         end
 
-fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n) =
+fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(n) =
     case+ d of
     | @DOC(s) => let
+            prval () = nodes_bounds(s.nodes)
             val n = nodes_count(s.nodes)
         in
             fold@(d);

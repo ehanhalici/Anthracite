@@ -3,6 +3,7 @@ staload "effect/need.sats"
 staload "flag.sats"
 staload "foundation/int_kinds.sats"
 staload "foundation/instant.sats"
+staload "foundation/arith.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
    function that cannot change them borrows it (d: !Doc, or !DocOf(n, t) when
@@ -12,6 +13,19 @@ staload "foundation/instant.sats"
 absvtype DocOf(n:int,t:int) = ptr
 vtypedef Doc = [n,t:nat] DocOf(n, t)
 vtypedef DocText(t:int) = [n:nat] DocOf(n, t)
+
+(* The product bounds the representation itself proves (no runtime step, no assumption): the
+   text of t bytes lies in one Buf whose capacity is a size (<= SZ_MAX = 2^30 - 1), the node
+   table keeps 64 bytes per node and the line table 4 bytes per line in such a Buf. The text
+   bound is the storage bound, not the 512 MiB product limit: no gate on the way in (load,
+   insert) rejects a text between 512 MiB and SZ_MAX today. *)
+stadef DOC_TEXT_MAX = SZ_MAX
+stadef DOC_NODE_MAX = 16777215
+stadef DOC_LINE_MAX = 268435455
+
+(* Any held document: its text length and node count are within those bounds. A proof, erased:
+   it opens the representation and costs nothing at run time. *)
+prfun doc_bounds{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX; n <= DOC_NODE_MAX] void
 
 macdef AST_NODE_WORDS = 16
 
@@ -347,7 +361,7 @@ fun doc_load_read_checked(d: &Doc >> Doc, path: string, r: NoteRead): bool
 fun doc_save_need{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string, target: WriteTo): Need(nk_write)
 (* Whether the save a doc_save_need asked for was written. *)
 fun doc_saved(a: Answer(nk_write)): bool
-fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
+fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(n)
 (* Line geometry: the start offset of line i (0 for a line outside the table; a
    negative stored word is reported and read as 0), its y and its step (the layout
    table rejects a negative put). doc_line_of is the line holding off (0 before the
@@ -377,10 +391,10 @@ fun doc_get_flash_span{nD1,tD1:nat}(
     out_st: &int >> _,
     out_en: &int >> _
 ): NodeRef
-fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
+fun doc_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(n)
 (* The counts as static indices: the node count n and the text length t. *)
-fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): int(n)
-fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): int(t)
+fun doc_node_count{n,t:nat}(d: !DocOf(n, t)): [n <= DOC_NODE_MAX] int(n)
+fun doc_text_len{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX] int(t)
 (* The byte at p < t, a byte value (no check: p < t is the type). *)
 fun doc_byte_at{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): [v:nat | v < 256] int(v)
 (* The byte at i when 0 <= i < e <= t, else None (no byte of the range [0, e)). *)

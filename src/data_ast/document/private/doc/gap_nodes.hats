@@ -9,10 +9,15 @@
    NodesOf(n): the node table. n nodes of 64 bytes (16 words) lie inside the
    capacity c, so word 16*i + f of node i < n has no check either.
 
+   Both capacities are sizes (m, c <= SZ_MAX: every BufN below comes from bufn_reserve or
+   bufn_capacity, whose results carry that bound), so the text length t <= m and the node
+   count n <= c / 64 are bounded by the storage itself: gap_bounds / nodes_bounds open the
+   constructors and give doc_bounds (doc.sats) with no runtime step.
+
    Both are rebuilt only through constructors, so the facts are theorems of the
    code below, not claims. *)
 datavtype GapOf(int,int) =
-    | {t,lo,hi,m:nat | lo <= hi; lo <= t; t + hi - lo <= m} GAP(t, lo) of (
+    | {t,lo,hi,m:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX} GAP(t, lo) of (
           BufN(m),
           int(lo),
           int(hi),
@@ -22,13 +27,23 @@ datavtype GapOf(int,int) =
 vtypedef GapAt(t:int) = [lo:nat] GapOf(t, lo)
 vtypedef Gap = [t:nat] GapAt(t)
 
+(* The text a gap holds fits its capacity, a size. *)
+prfn gap_bounds{t,lo:nat}(g: !GapOf(t, lo)): [t <= DOC_TEXT_MAX] void =
+    case+ g of
+    | GAP(_, _, _, _) => ()
+
 datavtype NodesOf(int) =
-    | {n,c:nat | 64 * n <= c} NODES(n) of (BufN(c), int(n))
+    | {n,c:nat | 64 * n <= c; c <= SZ_MAX} NODES(n) of (BufN(c), int(n))
+
+(* 64 bytes per node inside a capacity that is a size. *)
+prfn nodes_bounds{n:nat}(g: !NodesOf(n)): [n <= DOC_NODE_MAX] void =
+    case+ g of
+    | NODES(_, _) => ()
 
 (* An owned Buf is reopened with its capacity bounded below by k (the capacity
    itself is not preserved by the C-side copies, only this lower bound is
    needed). *)
-fun bn_reopen{k:nat}(b: Buf, k: int(k)): [m:nat | k <= m] BufN(m) = let
+fun bn_reopen{k:nat}(b: Buf, k: int(k)): [m:nat | k <= m; m <= SZ_MAX] BufN(m) = let
     val bi = buf_index_open(b)
     var bn = bi
     val () = bufn_reserve(bn, k)
@@ -36,7 +51,7 @@ in
     bn
 end
 
-fun bn_back{k:nat}(b: &Buf >> BufN(m), k: int(k)): #[m:nat | k <= m] void = let
+fun bn_back{k:nat}(b: &Buf >> BufN(m), k: int(k)): #[m:nat | k <= m; m <= SZ_MAX] void = let
     val () = buf_index_var(b)
 in
     bufn_reserve(b, k)
@@ -97,9 +112,10 @@ end
 (* ---- the gap ---- *)
 fun gap_make{w:nat}(want: int(w)): GapOf(0, 0) = let
     val b = bufn_make(want + 1)
-    val () = bufn_set_len(b, want + 1)
+    val w = bufn_capacity(b)
+    val () = bufn_set_len(b, w)
 in
-    GAP(b, 0, want + 1, 0)
+    GAP(b, 0, w, 0)
 end
 
 fun gap_free{t:nat}(g: GapAt(t)): void = let
