@@ -228,10 +228,10 @@ datavtype SfntCmapRows =
     | {g:pos | g <= SZ_MAX}{lg:addr} SfntCmap12 of (arrayptr(SfntCmapGroup, lg, g), int(g))
 
 (* The character map of a face as its lookups use it: the glyphs of U+0000..U+024F then U+0600..U+06FF
-   (848 entries of 4 bytes, filled from the rows) and the rows for every other scalar. A new one maps
+   (848 glyph ids, each below 65536, filled from the rows) and the rows for every other scalar. A new one maps
    nothing (every glyph 0) until it is filled. *)
 datavtype SfntCharMap =
-    SfntCharMap of (BufN(3392), SfntCmapRows)
+    {l:addr} SfntCharMap of (arrayptr(natLte(65535), l, 848), SfntCmapRows)
 
 fun sfnt_charmap_make(): SfntCharMap
 fun sfnt_charmap_free(map: SfntCharMap): void
@@ -323,9 +323,9 @@ fun sfnt_direct_fill_buf(d: !SfntCharMap, b: !Buf, info: SfntInfo): void
 fun sfnt_direct_fill_bound(d: !SfntCharMap, b: !Buf, info: SfntInfo): SfntBind
 (* The glyph id of scalar cp, 0 (the missing glyph) when the cmap has none or cp is no scalar: the
    direct entry for a scalar of its ranges, a search over the rows for every other. *)
-fun sfnt_map_direct{c:nat}(d: !SfntCharMap, cp: int(c)): [g:nat] int(g)
+fun sfnt_map_direct{c:nat}(d: !SfntCharMap, cp: int(c)): natLte(65535)
 (* The same for a code point that is still a plain int: its one index lift. *)
-fun sfnt_map_n(d: !SfntCharMap, cp: int): [g:nat] int(g)
+fun sfnt_map_n(d: !SfntCharMap, cp: int): natLte(65535)
 fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: int): GlyphMetrics
 
 (* A span with the length of the image it was proven in: a reader of the glyph bytes proves
@@ -349,8 +349,8 @@ fun sfnt_glyph_window_in{g:nat}(b: !Buf, loca: !SfntLoca, gid: int(g)): SfntWind
 fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int): GlyphMetrics
 (* One lookup of a face that keeps no character map (tests, one-off queries): the map is decoded for
    the lookup and released (sfnt_map_n over an SfntCharMap is the lookup of a kept one). *)
-fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): [g:nat] int(g)
-fun sfnt_glyph(face: !SfntFace, cp: int): [g:nat] int(g)
+fun sfnt_map(b: !Buf, info: SfntInfo, cp: int): natLte(65535)
+fun sfnt_glyph(face: !SfntFace, cp: int): natLte(65535)
 fun sfnt_glyph_metrics(face: !SfntFace, gid: int): GlyphMetrics
 
 fun sfnt_cff_context_empty(): SfntCffContext

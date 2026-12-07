@@ -5,10 +5,10 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 
-typedef GlyphReverseMatch = @{
+typedef GlyphReverseMatch = [b:bool][g:int | ~b || (0 <= g && g <= 65535)] @{
     status = GlyphPassStatus,
-    matched = bool,
-    glyph = int
+    matched = bool(b),
+    glyph = int(g)
 }
 
 typedef GlyphReverseCount = @{

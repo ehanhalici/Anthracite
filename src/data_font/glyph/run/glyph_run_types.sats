@@ -44,8 +44,9 @@ datatype GlyphAttachment =
     | AttachmentMark
     | AttachmentCursive
 
+(* A glyph id is a uint16 (the font's glyph ids never exceed 65535), by every producer of the run. *)
 typedef GlyphCore = @{
-    glyph = int,
+    glyph = natLte(65535),
     scalar = Nat,
     sourceStart = Nat,
     sourceEnd = Nat,
@@ -88,7 +89,7 @@ typedef GlyphRunMeta = @{
     head = GlyphLinkId,
     tail = GlyphLinkId,
     font = int,
-    glyphs = int,
+    glyphs = natLte(65535),
     sourceLength = int,
     nextLigature = int,
     properties = GlyphSourceProperties
@@ -169,7 +170,7 @@ typedef GlyphView = @{
 }
 
 typedef GlyphSeed = @{
-    glyph = int,
+    glyph = natLte(65535),
     scalar = Nat,
     sourceStart = Nat,
     sourceEnd = Nat,

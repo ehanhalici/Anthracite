@@ -31,8 +31,20 @@ fun kind_code(k: GdefGlyphKind): int =
     | GlyphMark() => 3
     | GlyphComponent() => 4
 
+(* A glyph id outside 0..65535 is no glyph of any font: not found, as the property table reports it. *)
+fun property_t(m: !GlyphMetadata, glyph: int): GlyphPropertyView = let
+    val g = airlock_int(glyph)
+in
+    if g < 0 then
+        @{found = false, property = @{kind = GlyphUnclassified(), attachment = 0}}
+    else if g > 65535 then
+        @{found = false, property = @{kind = GlyphUnclassified(), attachment = 0}}
+    else
+        glyph_metadata_property(m, g)
+end
+
 fun expect(m: !GlyphMetadata, glyph: int, kind: int, attachment: int): Nat = let
-    val v = glyph_metadata_property(m, glyph)
+    val v = property_t(m, glyph)
 in
     if v.found
         andalso ieq(kind_code(v.property.kind), kind)
@@ -47,8 +59,8 @@ fun properties(b: !Buf): Nat = let
     val m = lookup_test_metadata(b, 3, 128)
     val info = glyph_metadata_info(m)
     and caps = glyph_metadata_capabilities(m)
-    val outside = glyph_metadata_property(m, 128)
-    and negative = glyph_metadata_property(m, ~1)
+    val outside = property_t(m, 128)
+    and negative = property_t(m, ~1)
     val errors =
         expect(m, 0, 0, 0)
             + expect(m, 10, 1, 0)
@@ -105,7 +117,7 @@ fun maximum(b: !Buf): Nat =
     | ~GlyphMetadataRejected(e) => 1
     | ~GlyphMetadataAccepted(m) => let
             val errors = expect(m, 65534, 0, 0)
-            val outside = glyph_metadata_property(m, WORD16_MAX_VALUE)
+            val outside = property_t(m, WORD16_MAX_VALUE)
             val caps = glyph_metadata_capabilities(m)
             val () = glyph_metadata_dispose(m)
         in

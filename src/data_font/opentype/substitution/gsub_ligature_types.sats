@@ -31,7 +31,7 @@ datavtype GsubLigatureBoundRead(m:int) =
 
 typedef GsubLigatureResult = @{
     matched = bool,
-    glyph = int,
+    glyph = natLte(65535),
     components = int,
     rule = int
 }

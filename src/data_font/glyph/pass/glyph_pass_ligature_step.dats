@@ -38,7 +38,7 @@ fun weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     kind: GlyphLigatureKind,
     next: GlyphLink(n),
     last: GlyphLink(n)
@@ -59,7 +59,7 @@ fun applied{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     next: GlyphLink(n),
     last: GlyphLink(n)
 ): GlyphLigatureStep(n) = let
@@ -79,7 +79,7 @@ fun merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     next: GlyphLink(n)
 ): GlyphLigatureStep(n) =
     case+ glyph_run_selection(s, meta, nodes, count) of
@@ -110,7 +110,7 @@ fun merge{n,c,d:nat}{gm:nat}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int,
-    glyph: int,
+    glyph: natLte(65535),
     next: GlyphLink(n)
 ): GlyphLigatureStep(n) = let
     val k = airlock_int(count)

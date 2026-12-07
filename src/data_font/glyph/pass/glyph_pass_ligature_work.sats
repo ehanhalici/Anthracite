@@ -87,7 +87,7 @@ fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     kind: GlyphLigatureKind
 ): GlyphLigatureMerge
 fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(

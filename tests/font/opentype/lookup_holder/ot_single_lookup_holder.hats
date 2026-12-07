@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
@@ -33,11 +34,17 @@ fun ot_single_lookup_query_n{nb:nat}(
     glyph: int
 ): GsubSingleResult = let
     val+ OtSingleLookup(m, inner) = lookup
+    val g = airlock_int(glyph)
 in
-    if m <= bufn_capacity(b) then
-        ot_single_lookup_query_bound(b, inner, glyph)
-    else
-        @{matched = false, glyph = glyph}
+    if m <= bufn_capacity(b) then (
+        if g < 0 then
+            @{matched = false, glyph = g}
+        else if g > 65535 then
+            @{matched = false, glyph = g}
+        else
+            ot_single_lookup_query_bound(b, inner, g)
+    ) else
+        @{matched = false, glyph = g}
 end
 
 fun ot_single_lookup_query(b: !Buf, lookup: !OtSingleLookup, glyph: int): GsubSingleResult = let

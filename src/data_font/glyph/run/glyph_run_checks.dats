@@ -27,7 +27,7 @@ implement glyph_run_live(s, meta, node) =
         | @{found = false, at = _} => @{found = false, at = 0}
         | @{found = true, at = at} => alive(s, at)
 
-implement glyph_run_glyph(meta, glyph) = ige(glyph, 0) andalso ilt(glyph, meta.glyphs)
+implement glyph_run_glyph(meta, glyph) = ilt(glyph, meta.glyphs)
 
 implement glyph_run_seed(meta, seed) =
     glyph_run_glyph(meta, seed.glyph)

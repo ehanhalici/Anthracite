@@ -13,7 +13,7 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/opentype/substitution/gsub_single_work.sats"
 
-fun output_unbound(glyph: int): int = let
+fun output_unbound(glyph: natLte(65535)): natLte(65535) = let
     val () = println!("event=gsub_single status=rejected reason=glyph_outside_table")
 in
     glyph
@@ -25,24 +25,25 @@ end
 fun array_out{n,m:nat | m <= n}{i:nat}(
     b: !BufN(n),
     info: GsubSingleInfoOf(m),
-    glyph: int,
+    glyph: natLte(65535),
     index: int(i)
-): int =
+): natLte(65535) =
     if index >= info.count then
         output_unbound(glyph)
     else
         ot_u16n(b, info.span, info.head + 2 * index)
 
-(* A glyph ID is 0..65535; a covered one always is, and one that is not is no match. *)
-fun delta_out{m:nat}{g:int}(info: GsubSingleInfoOf(m), glyph: int(g)): GsubSingleResult =
-    if glyph < 0 then
-        @{matched = false, glyph = glyph}
-    else if glyph > 65535 then
-        @{matched = false, glyph = glyph}
-    else
-        @{matched = true, glyph = gsub_delta_add(glyph, info.delta)}
+(* The glyph is a glyph ID (0..65535) by its type, so the delta sum is a proven int. *)
+fun delta_out{m:nat}{g:nat | g <= 65535}(
+    info: GsubSingleInfoOf(m),
+    glyph: int(g)
+): GsubSingleResult = let
+    val sum = gsub_delta_add(glyph, info.delta)
+in
+    @{matched = true, glyph = sum}
+end
 
-fun query_at{n,m:nat | m <= n}{g:int}(
+fun query_at{n,m:nat | m <= n}{g:nat | g <= 65535}(
     b: !BufN(n),
     info: GsubSingleInfoOf(m),
     glyph: int(g)
@@ -52,11 +53,13 @@ in
     if found.found then (
         case+ info.encoding of
         | GsubDelta() => delta_out{m}{g}(info, glyph)
-        | GsubArray() => @{matched = true, glyph = array_out{n,m}(b, info, glyph, found.index)}
+        | GsubArray() => let
+                val out = array_out{n,m}(b, info, glyph, found.index)
+            in
+                @{matched = true, glyph = out}
+            end
     ) else
         @{matched = false, glyph = glyph}
 end
 
-(* The one lift of the plain glyph of the faces below: the callers (the run engine) hold glyph IDs as
-   plain ints. *)
-implement gsub_single_query_bound{n,m}(b, info, glyph) = query_at{n,m}(b, info, airlock_int(glyph))
+implement gsub_single_query_bound{n,m}(b, info, glyph) = query_at{n,m}(b, info, glyph)

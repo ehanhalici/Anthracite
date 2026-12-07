@@ -91,7 +91,7 @@ fun append{n:nat} .<n>. (
         r
     else let
         val seed: GlyphSeed = @{
-            glyph = ot_fixture_read16(b, imul(i, 2)),
+            glyph = ot_fixture_glyph(ot_fixture_read16(b, i * 2)),
             scalar = 1576,
             sourceStart = i * 2,
             sourceEnd = (i + 1) * 2,

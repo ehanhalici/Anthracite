@@ -47,6 +47,17 @@ in
     end
 end
 
+fun glyph_cycle(i: int): natLte(65535) = let
+    val g = airlock_int(imod(i, 16))
+in
+    if g < 0 then
+        10
+    else if g > 15 then
+        10
+    else
+        10 + g
+end
+
 fun append{c,n,i:nat | i + n <= c} .<n>. (
     n: int(n),
     text: !ScalarTextOf(c),
@@ -58,7 +69,7 @@ fun append{c,n,i:nat | i + n <= c} .<n>. (
         run
     else let
         val seed: GlyphSeed = @{
-            glyph = iadd(10, imod(i, 16)),
+            glyph = glyph_cycle(i),
             scalar = scalar_value_at(text, i),
             sourceStart = scalar_start_at(text, i),
             sourceEnd = scalar_end_at(text, i),

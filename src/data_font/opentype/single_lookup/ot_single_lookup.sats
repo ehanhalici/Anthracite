@@ -16,7 +16,7 @@ fun ot_single_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
 fun ot_single_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSingleLookupOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ): GsubSingleResult
 fun ot_single_lookup_header_of{m:nat}(lookup: !OtSingleLookupOf(m)): OtSingleHeader
 (* Glyph-domain size the lookup was validated against; always a natural number. *)

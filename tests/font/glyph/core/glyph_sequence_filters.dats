@@ -95,7 +95,12 @@ fun table(b: !Buf): OtSequenceLookup(2) =
     | ~SequenceLookupRejected(e) => filter_table_failed()
     | ~SequenceLookupAccepted(t) => t
 
-fun seed{n:nat} .<n>. (left: int(n), run: GlyphRun(1), i: int, errors: &Nat >> _): GlyphRun(1) =
+fun seed{n,i:nat | i + n <= 1000} .<n>. (
+    left: int(n),
+    run: GlyphRun(1),
+    i: int(i),
+    errors: &Nat >> _
+): GlyphRun(1) =
     if left = 0 then
         run
     else

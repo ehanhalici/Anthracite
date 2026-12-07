@@ -73,7 +73,7 @@ end
 fun picked{nb:nat}{n,c:int}(
     b: !BufN(nb),
     view: GsubSequenceViewOf(n),
-    glyph: int,
+    glyph: natLte(65535),
     choice: int(c)
 ): GsubSingleResult =
     if not(view.matched) then
@@ -82,8 +82,11 @@ fun picked{nb:nat}{n,c:int}(
         @{matched = false, glyph = glyph}
     else if choice > view.count then
         @{matched = false, glyph = glyph}
-    else
-        @{matched = true, glyph = gsub_sequence_glyph_n(b, view, choice - 1)}
+    else let
+        val picked = gsub_sequence_glyph_n(b, view, choice - 1)
+    in
+        @{matched = true, glyph = picked}
+    end
 
 (* The one lift of the plain choice (a feature value of the run engine) of the faces below. *)
 implement gsub_alternate_select_info_in{n,m}(b, info, glyph, choice) =

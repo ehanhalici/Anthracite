@@ -116,7 +116,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
 
 fun owner_core(
     old: GlyphCore,
-    glyph: int,
+    glyph: natLte(65535),
     owner: Nat,
     summary: MergeSummary,
     kind: GlyphMergeKind
@@ -191,7 +191,7 @@ fun finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     kind: GlyphMergeKind,
     owner: GlyphNode(n)
 ): GlyphMetaOutcome = let
@@ -256,7 +256,7 @@ fun weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     nodes: !BufN(c),
     values: !BufN(d),
     count: int(k),
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphMetaOutcome =
     if weights(count, s, nodes, values, count) then
         glyph_run_merge_counted(s, meta, nodes, values, count, glyph, MergeLigature())

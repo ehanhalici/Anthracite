@@ -102,7 +102,7 @@ fun append{n:nat} .<n>. (
         run
     else let
         val seed: GlyphSeed = @{
-            glyph = ot_fixture_read16(o, (at + imul(i, 2))),
+            glyph = ot_fixture_glyph(ot_fixture_read16(o, (at + i * 2))),
             scalar = 1576,
             sourceStart = i * 2,
             sourceEnd = (i + 1) * 2,
@@ -118,7 +118,7 @@ fun run(glyphs: int, o: !Buf, at: int, count: int, errors: &Nat >> _): GlyphRun(
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, glyphs, imul(count, 2), count) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), imul(count, 2), count) of
         | ~GlyphRunRejected(e) => ligation_font_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, o, at, 0, errors))
     ) else let

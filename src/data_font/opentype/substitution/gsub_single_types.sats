@@ -31,7 +31,8 @@ datavtype GsubSingleBoundRead(m:int) =
     | SingleBoundAccepted(m) of GsubSingleInfoOf(m)
     | SingleBoundRejected(m) of OtError
 
-typedef GsubSingleResult = @{
-    matched = bool,
-    glyph = int
+(* The glyph of a match is a glyph id (below 65536); that of a miss is the glyph asked about, whatever it was. *)
+typedef GsubSingleResult = [b:bool][g:int | ~b || (0 <= g && g <= 65535)] @{
+    matched = bool(b),
+    glyph = int(g)
 }

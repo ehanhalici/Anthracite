@@ -13,5 +13,5 @@ fun gsub_single_parse_bound{nb:nat}(
 fun gsub_single_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSingleInfoOf(m),
-    glyph: int
+    glyph: natLte(65535)
 ): GsubSingleResult

@@ -51,17 +51,25 @@ datatype QueryOracle =
       IdentityRange
     | ReverseArray
 
-fun oracle(glyph: int, kind: QueryOracle): GsubSingleResult =
+fun oracle(glyph: int, kind: QueryOracle): GsubSingleResult = let
+    val g = airlock_int(glyph)
+in
     case+ kind of
-    | IdentityRange() => @{
-            matched = ige(glyph, 0) andalso ilt(glyph, WORD16_MAX_VALUE),
-            glyph = glyph
-        }
-    | ReverseArray() => let
-            val found = ige(glyph, 0) andalso ilt(glyph, 32764)
-        in
-            @{matched = found, glyph = if found then isub(32763, glyph) else glyph}
-        end
+    | IdentityRange() =>
+        if g < 0 then
+            @{matched = false, glyph = g}
+        else if g < WORD16_MAX_VALUE then
+            @{matched = true, glyph = g}
+        else
+            @{matched = false, glyph = g}
+    | ReverseArray() =>
+        if g < 0 then
+            @{matched = false, glyph = g}
+        else if g < 32764 then
+            @{matched = true, glyph = 32763 - g}
+        else
+            @{matched = false, glyph = g}
+end
 
 fun queries{n:nat} .<n>. (
     n: int(n),

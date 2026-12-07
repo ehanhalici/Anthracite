@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
@@ -9,7 +10,7 @@ fun gsub_single_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubSing
     | ~SingleBoundRejected(e) => SingleRejected(e)
     | ~SingleBoundAccepted(info) => SingleAccepted(GsubSingle(bufn_capacity(b), info))
 
-fun gsub_single_image_log(glyph: int): GsubSingleResult = let
+fun gsub_single_image_log{g:int}(glyph: int(g)): GsubSingleResult = let
     val () = println!("event=gsub_single status=rejected reason=image_shorter_than_table")
 in
     @{matched = false, glyph = glyph}
@@ -21,11 +22,19 @@ fun gsub_single_checked{n,m:nat}(
     m: int(m),
     info: GsubSingleInfoOf(m),
     glyph: int
-): GsubSingleResult =
-    if m <= bufn_capacity(b) then
-        gsub_single_query_bound{n,m}(b, info, glyph)
-    else
-        gsub_single_image_log(glyph)
+): GsubSingleResult = let
+    val g = airlock_int(glyph)
+in
+    if m <= bufn_capacity(b) then (
+        if g < 0 then
+            @{matched = false, glyph = g}
+        else if g > 65535 then
+            @{matched = false, glyph = g}
+        else
+            gsub_single_query_bound{n,m}(b, info, g)
+    ) else
+        gsub_single_image_log(g)
+end
 
 (* No match leaves the input glyph unchanged, including out-of-domain queries. A subtable bound to a
    longer image than the one read answers a logged miss: never a read outside it. *)

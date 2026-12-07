@@ -23,7 +23,7 @@ fun ot_multiple_lookup_query_bound{n,m:nat | m <= n}(
 fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     lookup: !OtSequenceLookupOf(3, m),
-    glyph: int,
+    glyph: natLte(65535),
     choice: int
 ): GsubSingleResult
 fun ot_sequence_lookup_header_of{kind:int}{m:nat}(

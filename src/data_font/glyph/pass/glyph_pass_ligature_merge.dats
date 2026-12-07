@@ -17,7 +17,7 @@ fun single{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: int,
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphLigatureMerge =
     case+ glyph_storage_node(s, node) of
     | @{found = false, at = _} => @{status = GlyphPassReference(), meta = meta}
@@ -34,7 +34,7 @@ fun merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int,
+    glyph: natLte(65535),
     kind: GlyphMergeKind
 ): GlyphLigatureMerge =
     if not(glyph_run_cluster_merge(s, meta, nodes, count)) then
@@ -50,7 +50,7 @@ fun compound{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphLigatureMerge =
     if glyph_ligature_bind(s, meta, nodes, weights, count) then
         merged(s, meta, nodes, weights, count, glyph, MergeLigature())

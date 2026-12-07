@@ -104,6 +104,17 @@ in
     if w.ok then w.value else 0 - 1
 end
 
+implement ot_fixture_glyph(value) = let
+    val v = airlock_int(value)
+in
+    if v < 0 then
+        65535
+    else if v > 65535 then
+        65535
+    else
+        v
+end
+
 implement ot_fixture_reject_coverage(b, s, glyphs) =
     case+ ot_coverage_parse(b, s, glyphs) of
     | ~CoverageRejected(e) => 0

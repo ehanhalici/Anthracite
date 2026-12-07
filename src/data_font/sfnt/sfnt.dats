@@ -1409,11 +1409,12 @@ fun cmap_rows_free(rows: SfntCmapRows): void =
         end
     | ~SfntCmap12{g}{lg}(groups, g) => mem_array_free<SfntCmapGroup>(groups, i2sz(g))
 
-implement sfnt_charmap_make() = SfntCharMap(bufn_make(3392), SfntNoCmap())
+implement sfnt_charmap_make() =
+    SfntCharMap(mem_array_make_elt<natLte(65535)>(i2sz(848), 0), SfntNoCmap())
 
 implement sfnt_charmap_free(map) = let
     val+ ~SfntCharMap(entries, rows) = map
-    val () = bufn_free(entries)
+    val () = mem_array_free<natLte(65535)>(entries, i2sz(848))
 in
     cmap_rows_free(rows)
 end
@@ -1748,16 +1749,16 @@ fun map_rows{c:int}(rows: !SfntCmapRows, c: int(c)): [g:nat | g <= 65535] int(g)
 (* Entry i of the direct map is the scalar i below 592 (U+0000..U+024F), else 1536 + i - 592 (U+0600..U+06FF). *)
 fun direct_scalar{i:nat | i < 848}(i: int(i)): [c:nat] int(c) = if i < 592 then i else 944 + i
 
-fun direct_fill{k,i:nat | i + k == 848} .<k>. (
+fun direct_fill{k,i:nat | i + k == 848}{l:addr} .<k>. (
     k: int(k),
     i: int(i),
-    d: !BufN(3392),
+    d: !arrayptr(natLte(65535), l, 848),
     rows: !SfntCmapRows
 ): void =
     if k = 0 then
         ()
     else let
-        val () = bufn_set32(d, i, map_rows(rows, direct_scalar(i)))
+        val () = arrayptr_set_at<natLte(65535)>(d, i2sz(i), map_rows(rows, direct_scalar(i)))
     in
         direct_fill(k - 1, i + 1, d, rows)
     end
@@ -1807,28 +1808,21 @@ in
     bind
 end
 
-(* Entry i as stored (a 32-bit word): a natural is the glyph, a negative word sends the lookup
-   to the rows. *)
-fun direct_entry{i:nat | i < 848}{c:int}(
-    d: !BufN(3392),
-    rows: !SfntCmapRows,
-    i: int(i),
-    cp: int(c)
-): [g:nat] int(g) = let
-    val v = bufn_get32(d, i)
-in
-    if v >= 0 then v else map_rows(rows, cp)
-end
+(* Entry i of the direct map: a glyph id below 65536, filled from the rows (or 0 before it is filled). *)
+fun direct_entry{i:nat | i < 848}{l:addr}(
+    d: !arrayptr(natLte(65535), l, 848),
+    i: int(i)
+): natLte(65535) = arrayptr_get_at<natLte(65535)>(d, i2sz(i))
 
-fun charmap_glyph{c:nat}(map: !SfntCharMap, cp: int(c)): [g:nat] int(g) = let
+fun charmap_glyph{c:nat}(map: !SfntCharMap, cp: int(c)): natLte(65535) = let
     val+ SfntCharMap(entries, rows) = map
 in
     if cp < 592 then
-        direct_entry(entries, rows, cp, cp)
+        direct_entry(entries, cp)
     else if cp < 1536 then
         map_rows(rows, cp)
     else if cp < 1792 then
-        direct_entry(entries, rows, cp - 944, cp)
+        direct_entry(entries, cp - 944)
     else
         map_rows(rows, cp)
 end

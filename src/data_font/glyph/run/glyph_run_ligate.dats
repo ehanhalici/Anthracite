@@ -16,7 +16,7 @@ fun accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphRunEdit(1) =
     if count = 1 then
         glyph_run_single(GlyphRun(phase, meta, s), bufn_get32(nodes, 0), glyph)
@@ -37,7 +37,7 @@ fun edited{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphRunEdit(1) = let
     var mm: GlyphRunMeta = meta
 in
@@ -60,7 +60,7 @@ fun parsed{n,c:nat}(
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int,
-    glyph: int
+    glyph: natLte(65535)
 ): GlyphRunEdit(1) = let
     val k = airlock_int(count)
 in

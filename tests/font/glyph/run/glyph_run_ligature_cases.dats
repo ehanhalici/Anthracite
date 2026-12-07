@@ -10,7 +10,13 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 
-fun ligate(run: GlyphRun(1), a: int, b: int, glyph: int, errors: &Nat >> _): GlyphRun(1) = let
+fun ligate(
+    run: GlyphRun(1),
+    a: int,
+    b: int,
+    glyph: natLte(65535),
+    errors: &Nat >> _
+): GlyphRun(1) = let
     val nodes = run_test_nodes(a, b)
     val run = run_test_take(glyph_run_ligate(run, nodes, 2, glyph), run_test_updated, errors)
     val () = bufn_free(nodes)

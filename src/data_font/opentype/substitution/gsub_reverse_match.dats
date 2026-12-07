@@ -75,11 +75,11 @@ fun lookahead
 (* The replacement glyph of the covered index: the output array lies inside the table's span (validated
    at the parse and typed in the bound subtable); a slot outside it is logged and a miss. The main
    coverage total and the output count are equal by the parse, which the type does not state. *)
-fun output_of{nb,m,bb,ll,i:nat | m <= nb}(
+fun output_of{nb,m,bb,ll,i:nat | m <= nb}{g:int}(
     b: !BufN(nb),
     info: GsubReverseInfoOf(m, bb, ll),
     index: int(i),
-    glyph: int
+    glyph: int(g)
 ): GsubSingleResult = let
     val miss: GsubSingleResult = @{matched = false, glyph = glyph}
 
@@ -91,11 +91,14 @@ fun output_of{nb,m,bb,ll,i:nat | m <= nb}(
 in
     if index >= info.count then
         unbound()
-    else
-        @{matched = true, glyph = ot_u16n(b, info.span, info.output + 2 * index)}
+    else let
+        val output = ot_u16n(b, info.span, info.output + 2 * index)
+    in
+        @{matched = true, glyph = output}
+    end
 end
 
-fun fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fun fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{g:int}(
     bt: !BufN(nb),
     info: GsubReverseInfoOf(m, bb, l),
     cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
@@ -103,7 +106,7 @@ fun fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     count: int(k),
     start: int(s),
     index: int(i),
-    glyph: int
+    glyph: int(g)
 ): GsubSingleResult = let
     val miss: GsubSingleResult = @{matched = false, glyph = glyph}
 in
@@ -113,7 +116,7 @@ in
         miss
     else if backtrack(info.back, bt, cache, input, start, 0) then (
         if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then
-            output_of{nb,m,bb,l,i}(bt, info, index, glyph)
+            output_of{nb,m,bb,l,i}{g}(bt, info, index, glyph)
         else
             miss
     ) else

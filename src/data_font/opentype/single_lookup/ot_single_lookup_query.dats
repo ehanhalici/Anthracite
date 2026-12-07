@@ -16,7 +16,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 fun query{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
     b: !BufN(nb),
     t: !OtSingleTables(m, n, n),
-    glyph: int,
+    glyph: natLte(65535),
     i: int(i)
 ): GsubSingleResult =
     if i < ot_single_tables_count(t) then let
@@ -32,7 +32,7 @@ fun query{m,n,i:nat | i <= n; n <= SZ_MAX}{nb:nat | m <= nb} .<n-i>. (
 implement ot_single_lookup_query_bound{n,m}(b, lookup, glyph) = let
     val+ OtSingleLookupAt(h, glyphs, t) = lookup
 in
-    if ilt(glyph, 0) orelse ige(glyph, glyphs) then
+    if ige(glyph, glyphs) then
         @{matched = false, glyph = glyph}
     else
         query(b, t, glyph, 0)

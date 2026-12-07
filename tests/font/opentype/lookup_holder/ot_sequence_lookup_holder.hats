@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -63,11 +64,17 @@ fun ot_alternate_lookup_query_n{nb:nat}(
     choice: int
 ): GsubSingleResult = let
     val+ OtSequenceLookup(m, inner) = lookup
+    val g = airlock_int(glyph)
 in
-    if m <= bufn_capacity(b) then
-        ot_alternate_lookup_query_bound(b, inner, glyph, choice)
-    else
-        @{matched = false, glyph = glyph}
+    if m <= bufn_capacity(b) then (
+        if g < 0 then
+            @{matched = false, glyph = g}
+        else if g > 65535 then
+            @{matched = false, glyph = g}
+        else
+            ot_alternate_lookup_query_bound(b, inner, g, choice)
+    ) else
+        @{matched = false, glyph = g}
 end
 
 fun ot_alternate_lookup_query(

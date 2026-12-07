@@ -75,7 +75,7 @@ implement seq_test_table(b, d) =
 fun append{n:nat} .<n>. (
     left: int(n),
     run: GlyphRun(0),
-    input: int,
+    input: natLte(65535),
     i: Nat,
     errors: &Nat >> _
 ): GlyphRun(0) =
@@ -99,9 +99,10 @@ implement seq_test_nominal(glyphs, input, count, errors) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, glyphs, imul(count, 2), count) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), imul(count, 2), count) of
         | ~GlyphRunRejected(status) => seq_run_failed()
-        | ~GlyphRunCreated(run) => glyph_run_substitute(append(n, run, input, 0, errors))
+        | ~GlyphRunCreated(run) =>
+            glyph_run_substitute(append(n, run, ot_fixture_glyph(input), 0, errors))
     ) else let
         val () = println!("event=test_fixture status=rejected reason=negative_count")
     in

@@ -22,17 +22,16 @@ fun expand{n,c,u:nat}{k:pos | 4 * k <= c; u + k - 1 <= n}(
 ): GlyphRunEdit(1) = let
     var core: GlyphCore = glyph_storage_core(s, at)
     val links = glyph_storage_links(s, at)
-    val last = glyph_run_insert(s, core, used, at, links.next, output, count)
-    val () = glyph_run_previous(s, links.next, last)
-    val () = glyph_storage_set_core(
-        s,
-        at,
-        glyph_run_multiple_core(core, bufn_get32(output, 0), 0, count)
-    )
-    val added: Nat = count - 1
-    val next = glyph_run_expansion_meta(meta, node, last, added)
+    val done = glyph_run_insert(s, meta, core, used, at, links.next, output, count)
 in
-    GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
+    if done.0 then let
+        val () = glyph_run_previous(s, links.next, done.1)
+        val added: Nat = count - 1
+        val next = glyph_run_expansion_meta(meta, node, done.1, added)
+    in
+        GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
+    end else
+        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
 end
 
 fun table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
@@ -46,8 +45,6 @@ fun table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     used: int(u)
 ): GlyphRunEdit(1) =
     if 4 * count > bufn_capacity(output) then
-        GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
-    else if not(glyph_run_outputs(meta, output, count)) then
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
     else
         expand(phase, meta, s, at, node, used, output, count)

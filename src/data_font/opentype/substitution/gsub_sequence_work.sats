@@ -13,7 +13,7 @@ fun gsub_sequences_parse_work{kind:int}{nb:nat}(
 fun gsub_alternate_select_info_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
-    glyph: int,
+    glyph: natLte(65535),
     choice: int
 ): GsubSingleResult
 fun gsub_sequences_validate{kind:int}(

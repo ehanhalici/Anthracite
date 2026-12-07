@@ -12,12 +12,23 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 
 fun pass_test_failed(): GlyphRun(1) = anth_die_box()
 
+fun glyph_cycle(i: int): natLte(65535) = let
+    val g = airlock_int(imod(i, 16))
+in
+    if g < 0 then
+        10
+    else if g > 15 then
+        10
+    else
+        10 + g
+end
+
 fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _): GlyphRun(0) =
     if n = 0 then
         run
     else let
         val seed: GlyphSeed = @{
-            glyph = iadd(10, imod(i, 16)),
+            glyph = glyph_cycle(i),
             scalar = 1576,
             sourceStart = i * 2,
             sourceEnd = (i + 1) * 2,

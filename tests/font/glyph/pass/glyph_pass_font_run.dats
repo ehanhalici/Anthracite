@@ -5,6 +5,7 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "font/opentype/tables/opentype_fixture.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -71,14 +72,14 @@ end
 fun font_run_failed(): GlyphRun(1) = anth_die_box()
 
 fun nominal(glyphs: int, input: int, errors: &Nat >> _): GlyphRun(1) =
-    case+ glyph_run_make(3, glyphs, 4, 2) of
+    case+ glyph_run_make(3, ot_fixture_glyph(glyphs), 4, 2) of
     | ~GlyphRunRejected(status) => font_run_failed()
     | ~GlyphRunCreated(run) => let
             val first = run_test_take(
                 glyph_run_append(
                     run,
                     @{
-                        glyph = input,
+                        glyph = ot_fixture_glyph(input),
                         scalar = 1576,
                         sourceStart = 0,
                         sourceEnd = 2,
@@ -93,7 +94,7 @@ fun nominal(glyphs: int, input: int, errors: &Nat >> _): GlyphRun(1) =
                 glyph_run_append(
                     first,
                     @{
-                        glyph = input,
+                        glyph = ot_fixture_glyph(input),
                         scalar = 305,
                         sourceStart = 2,
                         sourceEnd = 4,

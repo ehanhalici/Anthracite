@@ -37,12 +37,15 @@ fun glyph_metadata_parse_at{n:nat}{g:nat | 0 < g; g <= 65535}(
 ): GlyphMetadataRead
 fun glyph_metadata_info(metadata: !GlyphMetadata): GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata): OtGdefCapabilities
-fun glyph_metadata_property(metadata: !GlyphMetadata, glyph: int): GlyphPropertyView
+fun glyph_metadata_property(metadata: !GlyphMetadata, glyph: natLte(65535)): GlyphPropertyView
 fun glyph_metadata_dispose(metadata: GlyphMetadata): void
 (* The same queries over metadata whose image length is in its type (the glyph layer's face). *)
 fun glyph_metadata_info_of{m:nat}(metadata: !GlyphMetadataOf(m)): GlyphMetadataInfo
 fun glyph_metadata_capabilities_of{m:nat}(metadata: !GlyphMetadataOf(m)): OtGdefCapabilities
-fun glyph_metadata_property_of{m:nat}(metadata: !GlyphMetadataOf(m), glyph: int): GlyphPropertyView
+fun glyph_metadata_property_of{m:nat}(
+    metadata: !GlyphMetadataOf(m),
+    glyph: natLte(65535)
+): GlyphPropertyView
 fun glyph_metadata_dispose_of{m:nat}(metadata: GlyphMetadataOf(m)): void
 (* Opt-in fallback needs a Unicode-prepared run. Actual GDEF classes, including
    class zero, always take precedence. No Unicode class is cached by glyph ID. *)
@@ -61,7 +64,7 @@ fun glyph_metadata_core_property_of{m:nat}(
    these instead of copying the whole GlyphCore record per query. *)
 fun glyph_metadata_glyph_property_of{m:nat}(
     metadata: !GlyphMetadataOf(m),
-    glyph: int,
+    glyph: natLte(65535),
     kind: GdefGlyphKind
 ): GlyphPropertyView
 fun glyph_metadata_allows_core{nb,m:nat | m <= nb}(
@@ -76,7 +79,7 @@ fun glyph_metadata_allows_glyph{nb,m:nat | m <= nb}(
     metadata: !GlyphMetadataOf(m),
     flags: OtLookupFlags,
     set: int,
-    glyph: int,
+    glyph: natLte(65535),
     kind: GdefGlyphKind
 ): bool
 (* The length of the image the metadata was bound to at parse. A holder that reads with other bytes
