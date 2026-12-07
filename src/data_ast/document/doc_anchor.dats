@@ -109,16 +109,16 @@ fun marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
     ) else
         false
 
-fun line_marker{n,t:nat}(d: !DocOf(n, t), start: int, finish: int): @(int, int) = let
+(* start is a line start (a natural, doc_line_start). *)
+fun line_marker{n,t:nat}{s:nat}(d: !DocOf(n, t), start: int(s), finish: int): @(int, int) = let
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl + 1, finish) of
     | @{found = false, at = _} => @(~1, finish)
     | @{found = true, at = f} => let
-            val [s:int] s = airlock_int(start)
-            val endpos = trim_end(f, d, s, f)
-            val label = label_start(endpos, d, s, endpos)
-            val valid = marker_valid(d, s, label, endpos)
+            val endpos = trim_end(f, d, start, f)
+            val label = label_start(endpos, d, start, endpos)
+            val valid = marker_valid(d, start, label, endpos)
         in
             @(if valid then label - 1 else ~1, endpos)
         end

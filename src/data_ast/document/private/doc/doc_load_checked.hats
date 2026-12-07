@@ -21,7 +21,10 @@ end
 
 (* Climbs parent links; a parent always precedes its child in node order
    (doc_node_add rejects a later parent), so the index i falls each step. *)
-fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (d: !DocOf(n, t), i: int(i)): int =
+fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (
+    d: !DocOf(n, t),
+    i: int(i)
+): [r:int | r >= ~1; r < n] int(r) =
     if is_kind(doc_node_kind_at(d, i), KTask) then
         i
     else let
@@ -129,7 +132,7 @@ fun task_box_find_left{n,t:nat}{p:nat}{k:nat} .<k>. (
     tl: int(t),
     en: int,
     p: int(p)
-): int =
+): [r:int | r >= ~1] int(r) =
     if left = 0 then
         ~1
     else if ige(p, en) then
@@ -142,7 +145,7 @@ fun task_box_find_left{n,t:nat}{p:nat}{k:nat} .<k>. (
     else
         task_box_find_left(left - 1, d, tl, en, p + 1)
 
-fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): int = let
+fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): [r:int | r >= ~1] int(r) = let
     val [p:int] p = airlock_int(st)
 in
     if p >= 0 then
@@ -274,7 +277,7 @@ fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)
-): int =
+): [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_kind(doc_node_kind_at(d, i), KH1) then
@@ -282,7 +285,7 @@ fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     else
         first_heading_left(d, nn, i + 1)
 
-fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int): int = let
+fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int): [r:int | r >= ~1; r < n] int(r) = let
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in

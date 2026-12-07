@@ -146,7 +146,7 @@ fun find_kind_node_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     k: NodeKind,
     i: int(i),
     nn: int(n)
-): int =
+): [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_kind(doc_node_kind_at(d, i), k) then
@@ -154,7 +154,11 @@ fun find_kind_node_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     else
         find_kind_node_left(d, k, i + 1, nn)
 
-fun find_kind_node{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int): int = let
+fun find_kind_node{n,t:nat}(
+    d: !DocOf(n, t),
+    k: NodeKind,
+    i0: int
+): [r:int | r >= ~1; r < n] int(r) = let
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
@@ -172,7 +176,7 @@ fun find_heading_by_hashes_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     hcount: int,
     i: int(i),
     nn: int(n)
-): int =
+): [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_heading(doc_node_kind_at(d, i)) andalso ieq(doc_node_aux_at(d, i), hcount) then
@@ -180,7 +184,11 @@ fun find_heading_by_hashes_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     else
         find_heading_by_hashes_left(d, hcount, i + 1, nn)
 
-fun find_heading_by_hashes{n,t:nat}(d: !DocOf(n, t), hcount: int, i0: int): int = let
+fun find_heading_by_hashes{n,t:nat}(
+    d: !DocOf(n, t),
+    hcount: int,
+    i0: int
+): [r:int | r >= ~1; r < n] int(r) = let
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in

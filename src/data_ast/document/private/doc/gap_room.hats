@@ -6,7 +6,7 @@ fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void =
             if ige(cap, need) then
                 fold@(d)
             else let
-                val want = imax(need, imul(cap, 2))
+                val want = imax(need, arith_mul(cap, 2))
                 val fresh = buf_make(want)
                 val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
                 val old = s.lay
@@ -62,7 +62,7 @@ implement doc_layout_store_line(d, line, y, step) = line_put(d, line, y, step)
 implement doc_line_y(d, i) =
     case+ d of
     | @DOC(s) => let
-            val v = layout_line_y(s.lay, i, idiv(buf_len(s.lines), 4))
+            val v = layout_line_y(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
         in
             fold@(d);
             v
@@ -71,7 +71,7 @@ implement doc_line_y(d, i) =
 implement doc_line_step(d, i) =
     case+ d of
     | @DOC(s) => let
-            val v = layout_line_step(s.lay, i, idiv(buf_len(s.lines), 4))
+            val v = layout_line_step(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
         in
             fold@(d);
             v
@@ -95,54 +95,60 @@ end
 (* Line starts of the physical byte range [from, to) of the gap buffer: each
    newline at physical position r starts a line at logical position
    r + base + 1. buf_find_byte is the total scan (its result is ~1 or an index
-   inside the range), so no byte offset is checked here; left is the range still
-   to scan, every hit consumes at least one position. *)
-fun rebuild_phys_left{k:nat} .<k>. (
-    left: int(k),
+   inside the range), so no byte offset is checked here. Every hit moves from past
+   itself, so the range still to scan is the measure; the line count grows by at most
+   one per byte scanned, so ln + (to - from) bounds every count (at most a size + 1),
+   and r + base + 1 is a logical position (from and base are sizes in magnitude). *)
+fun rebuild_phys_left
+    {f,e,b,ln:int |
+        0 <= f;
+        f <= e;
+        e <= SZ_MAX;
+        ~SZ_MAX <= b;
+        b <= SZ_MAX;
+        0 <= ln;
+        ln + e - f <= SZ_MAX + 1
+    }
+    .<e-f>.
+(
     lines: &Buf >> Buf,
     gap: !Buf,
-    from: int,
-    to: int,
-    base: int,
-    ln: int
-): int =
-    if left = 0 then
+    from: int(f),
+    to: int(e),
+    base: int(b),
+    ln: int(ln)
+): [r:nat | r <= ln + e - f] int(r) = let
+    val r = buf_find_byte(gap, from, to, 10)
+in
+    if r < 0 then
         ln
     else let
-        val [f:int] f = airlock_int(from)
-        val [t:int] t = airlock_int(to)
-        val r = buf_find_byte(gap, f, t, 10)
+        val () = store_line_start(lines, ln, arith_add(arith_add(r, base), 1))
     in
-        if r < 0 then
-            ln
-        else let
-            val () = store_line_start(lines, ln, iadd(iadd(r, base), 1))
-        in
-            rebuild_phys_left(left - 1, lines, gap, iadd(r, 1), to, base, iadd(ln, 1))
-        end
+        rebuild_phys_left(lines, gap, arith_add(r, 1), to, base, arith_add(ln, 1))
     end
+end
 
-(* The bytes before the gap are [0, lo), those after it n - lo (lo <= n, the
-   owner's type). *)
-fun rebuild_scan{lo,t:nat | lo <= t}(
+(* The bytes before the gap are [0, lo), those after it [hi, hi + t - lo) (lo <= hi,
+   lo <= t, t + hi - lo is within the capacity, a size: the owner's type). *)
+fun rebuild_scan{lo,hi,t:nat | lo <= hi; lo <= t; t + hi - lo <= SZ_MAX}(
     lines: &Buf >> Buf,
     gap: !Buf,
     lo: int(lo),
-    hi: int,
-    n: int(t),
-    ln: int
+    hi: int(hi),
+    n: int(t)
 ): int = let
-    val ln1 = rebuild_phys_left(lo, lines, gap, 0, lo, 0, ln)
-    val after = iadd(hi, n - lo)
+    val ln1 = rebuild_phys_left(lines, gap, 0, lo, 0, 1)
+    val after = arith_add(hi, arith_sub(n, lo))
 in
-    rebuild_phys_left(n - lo, lines, gap, hi, after, isub(lo, hi), ln1)
+    rebuild_phys_left(lines, gap, hi, after, arith_sub(lo, hi), ln1)
 end
 
 fun gap_rebuild_scan{t,lo:nat}(lines: &Buf >> _, g: !GapOf(t, lo)): int =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () = buf_unindex_var(b)
-            val ln = rebuild_scan(lines, b, lo, hi, len, 1)
+            val ln = rebuild_scan(lines, b, lo, hi, len)
             val () = bn_back(b, len + hi - lo)
         in
             fold@(g);
@@ -164,37 +170,28 @@ fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
             fold@(d)
         end
 
-fun line_bsearch_left{nD1,tD1:nat}{k,b:nat} .<k>. (
-    left: int(k),
+(* A binary search over the lines [lo, hi] (inside the table, so below DOC_LINE_MAX): mid lies
+   in [lo, hi], and the range shrinks by one at least per step, so its width is the measure. *)
+fun line_bsearch_left{nD1,tD1:nat}{lo,b:nat}{hi:int | hi + 1 >= lo; hi < DOC_LINE_MAX} .<hi+1-lo>. (
     d: !DocOf(nD1, tD1),
     off: int,
-    lo: int,
-    hi: int,
+    lo: int(lo),
+    hi: int(hi),
     best: int(b)
 ): [r:nat] int(r) =
-    if left = 0 then
+    if lo > hi then
         best
-    else (
-        if igt(lo, hi) then
-            best
-        else let
-            val [mid:int] mid = airlock_int(iadd(lo, idiv(isub(hi, lo), 2)))
-            val st = doc_line_start(d, mid)
-        in
-            (* mid lies in [lo, hi] with lo >= 0 (the search starts at line 0 and only
-         moves forward), so a negative mid is not reachable; the walk stops. *)
-            if mid < 0 then let
-                val () = println!("event=line_of status=rejected reason=negative_mid")
-            in
-                best
-            end else if ile(st, off) then
-                line_bsearch_left(left - 1, d, off, iadd(mid, 1), hi, mid)
-            else
-                line_bsearch_left(left - 1, d, off, lo, isub(mid, 1), best)
-        end
-    )
+    else let
+        val mid = arith_add(lo, arith_ndiv(arith_sub(hi, lo), 2))
+        val st = doc_line_start(d, mid)
+    in
+        if ile(st, off) then
+            line_bsearch_left(d, off, arith_add(mid, 1), hi, mid)
+        else
+            line_bsearch_left(d, off, lo, arith_sub(mid, 1), best)
+    end
 
-(* The search range [0, n - 1] holds n lines, which bounds the halvings. *)
+(* The search range [0, n - 1] holds the n lines. *)
 implement doc_line_of(d, off) = let
     val n = d_nlines(d)
 in
@@ -203,25 +200,25 @@ in
     else if ile(off, 0) then
         0
     else
-        line_bsearch_left(n, d, off, 0, n - 1, 0)
+        line_bsearch_left(d, off, 0, arith_sub(n, 1), 0)
 end
 
 (* Lines line + 1 .. n - 1 remain to be passed; the start of `line` is at most off. *)
-fun line_forward{nD1,tD1:nat}{l,k:nat} .<k>. (
-    left: int(k),
+fun line_forward{nD1,tD1:nat}{l,nl:nat | l < nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     d: !DocOf(nD1, tD1),
-    n: int,
+    n: int(nl),
     line: int(l),
     off: int
-): [r:nat] int(r) =
-    if left = 0 then
+): [r:nat] int(r) = let
+    val next = arith_add(line, 1)
+in
+    if next >= n then
         line
-    else if ige(iadd(line, 1), n) then
-        line
-    else if igt(doc_line_start(d, line + 1), off) then
+    else if igt(doc_line_start(d, next), off) then
         line
     else
-        line_forward(left - 1, d, n, line + 1, off)
+        line_forward(d, n, next, off)
+end
 
 implement doc_line_from(d, line, off) = let
     val n = d_nlines(d)
@@ -233,10 +230,12 @@ in
         0
     else if l < 0 then
         doc_line_of(d, off)
-    else if ige(l, n) orelse igt(doc_line_start(d, l), off) then
+    else if l >= n then
+        doc_line_of(d, off)
+    else if igt(doc_line_start(d, l), off) then
         doc_line_of(d, off)
     else
-        line_forward(n, d, n, l, off)
+        line_forward(d, n, l, off)
 end
 
 fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =

@@ -1,11 +1,14 @@
-(* Newlines in [j, en): the bytes read are below en <= t. *)
-fun count_edit_nls_left{n,t:nat}{e:nat | e <= t}{j:nat}{k:nat} .<k>. (
+(* Newlines in [j, en): the bytes read are below en <= t. The count so far is at most the
+   bytes passed (cnt <= j), so one more fits below the text length, a size. *)
+fun count_edit_nls_left{n,t:nat}{e:nat | e <= t}{j,c:nat | c <= j}{k:nat} .<k>. (
     left: int(k),
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
-    cnt: int
-): int =
+    cnt: int(c)
+): [r:nat] int(r) = let
+    prval () = doc_bounds(d)
+in
     if left = 0 then
         cnt
     else (
@@ -13,11 +16,14 @@ fun count_edit_nls_left{n,t:nat}{e:nat | e <= t}{j:nat}{k:nat} .<k>. (
             cnt
         else let
             val b = doc_byte_at(d, j)
-            val nxt_cnt = (if ieq(b, 10) then iadd(cnt, 1) else cnt)
         in
-            count_edit_nls_left(left - 1, d, j + 1, en, nxt_cnt)
+            if b = 10 then
+                count_edit_nls_left(left - 1, d, j + 1, en, arith_add(cnt, 1))
+            else
+                count_edit_nls_left(left - 1, d, j + 1, en, cnt)
         end
     )
+end
 
 fun shift_lines_inplace_left{nD1,tD1:nat}{k:nat} .<k>. (
     left: int(k),
