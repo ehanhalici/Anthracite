@@ -1,4 +1,4 @@
-fun document_scaled(value: int, px: int, units: int): int =
+fun document_scaled(value: int, px: int, units: SfntUnits): int =
     if ilt(value, 0) then let
         val () = println!(
             "event=font_document_metrics status=rejected reason=negative_face_metric value=",
@@ -7,7 +7,7 @@ fun document_scaled(value: int, px: int, units: int): int =
     in
         0
     end else
-        idiv(iadd(imul(value, px), isub(units, 1)), units)
+        idiv(iadd(imul(value, px), units - 1), units)
 
 fun document_face(info: SfntMetadata, px: int): FontDocumentMetrics =
     if not(info.present) then
