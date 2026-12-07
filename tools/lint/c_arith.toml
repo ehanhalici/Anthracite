@@ -15,7 +15,7 @@
 "src/data_ast/document" = 239
 "src/data_ast/layout" = 35
 "src/data_ast/selftest" = 7
-"src/data_ast/syntax" = 31
+"src/data_ast/syntax" = 7
 "src/data_font/glyph/pass" = 1
 "src/data_font/glyph/position" = 70
 "src/data_font/glyph/run" = 4

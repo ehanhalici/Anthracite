@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "airlock.sats"
 staload "data_ast/syntax/ast.sats"
@@ -11,7 +13,9 @@ staload "data_ast/syntax/ast_verify.sats"
 (* The checks below walk the nodes i = 0..n-1 (n the static node count); a
    node link read from a field is parsed with node_ix before it is followed, a
    link outside the table is a violation of the invariant (false). *)
-fun v_i1{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+fun v_i1{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else let
@@ -29,10 +33,12 @@ fun v_i1{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
         else
             false
     end
+end
 
 fun verify_i1{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i1(d, n, 0)
 
 fun v_i2_node{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
     val p = doc_node_parent_at(d, i)
     val sub = doc_node_subend_at(d, i)
     val fc = doc_node_first_child_at(d, i)
@@ -51,13 +57,16 @@ in
     p_ok andalso sub_ok andalso fc_ok andalso sib_ok
 end
 
-fun v_i2{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+fun v_i2{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else if v_i2_node(d, n, i) then
         v_i2(d, n, i + 1)
     else
         false
+end
 
 fun verify_i2{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i2(d, n, 0)
 
@@ -93,7 +102,9 @@ fun v_i3_child_left{n,t:nat}{k:nat} .<k>. (
                 false
         end
 
-fun v_i3{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+fun v_i3{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else let
@@ -108,10 +119,18 @@ fun v_i3{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
     in
         if c_ok then v_i3(d, n, i + 1) else false
     end
+end
 
 fun verify_i3{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i3(d, n, 0)
 
-fun v_i4{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i), len: int): bool =
+fun v_i4{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    len: int
+): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else let
@@ -123,6 +142,7 @@ fun v_i4{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
         else
             false
     end
+end
 
 fun verify_i4{n,t:nat}(d: !DocOf(n, t), n: int(n), len: int): bool = v_i4(d, n, 0, len)
 
@@ -133,31 +153,39 @@ fun v_gap_scan{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool =
+): bool = let
+    prval () = doc_bounds(d)
+in
     if p >= e then
         true
     else if is_gutter_byte(doc_byte_at(d, p)) then
         v_gap_scan(d, p + 1, e)
     else
         false
-
-(* The gap [p0, e0): empty when e0 <= p0, a violation when it leaves the text. *)
-fun v_gap{n,t:nat}(d: !DocOf(n, t), p0: int, e0: int): bool = let
-    val t = doc_text_len(d)
-    val [p:int] p = airlock_int(p0)
-    val [e:int] e = airlock_int(e0)
-in
-    if p < 0 then
-        false
-    else if e <= p then
-        true
-    else if e > t then
-        false
-    else
-        v_gap_scan(d, p, e)
 end
 
-fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+(* The gap [p0, e0): empty when e0 <= p0, a violation when it leaves the text. Each end is
+   parsed against the text once (text_ix over t + 1 positions: 0..t); an end the parse
+   refuses is a negative or a past-the-end value, which the plain comparisons below
+   place. *)
+fun v_gap{n,t:nat}(d: !DocOf(n, t), p0: int, e0: int): bool = let
+    prval () = doc_bounds(d)
+    val t = doc_text_len(d)
+in
+    case+ text_ix(t + 1, p0) of
+    | @{found = false, at = _} =>
+        (* p0 < 0 is a violation; p0 > t: empty, or an end past the text *)
+        if p0 < 0 then false else e0 <= p0
+    | @{found = true, at = p} => (
+            case+ text_ix(t + 1, e0) of
+            | @{found = false, at = _} => e0 <= p
+            | @{found = true, at = e} => if e <= p then true else v_gap_scan(d, p, e)
+        )
+end
+
+fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else let
@@ -170,10 +198,13 @@ fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
     in
         if gap_ok then v_i5(d, n, i + 1) else false
     end
+end
 
 fun verify_i5{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i5(d, n, 0)
 
-fun v_i6{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+fun v_i6{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else let
@@ -185,11 +216,12 @@ fun v_i6{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)
             else (
                 case+ node_ix(n, p) of
                 | @{found = false, at = _} => false
-                | @{found = true, at = pi} => dp = doc_node_depth_at(d, pi) + 1
+                | @{found = true, at = pi} => dp - 1 = doc_node_depth_at(d, pi)
             )
     in
         if dp_ok then v_i6(d, n, i + 1) else false
     end
+end
 
 fun verify_i6{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i6(d, n, 0)
 
@@ -198,13 +230,16 @@ fun v_i7{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     max_dp: int
-): bool =
+): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else if doc_node_depth_at(d, i) <= max_dp then
         v_i7(d, n, i + 1, max_dp)
     else
         false
+end
 
 fun verify_i7{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool =
     if n > MAX_NODES then
@@ -234,13 +269,16 @@ in
         true
 end
 
-fun v_i8{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool =
+fun v_i8{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         true
     else if v_i8_check(d, i) then
         v_i8(d, n, i + 1)
     else
         false
+end
 
 fun verify_i8{n,t:nat}(d: !DocOf(n, t), n: int(n)): bool = v_i8(d, n, 0)
 

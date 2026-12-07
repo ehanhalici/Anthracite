@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
@@ -23,20 +25,26 @@ fun absolute(b: SourceBoundaries, start: int): SourceBoundaries =
         next = iadd(start, b.next)
     }
 
+(* The end of line `line`: the start of the next one, or the end of the text for the last. *)
+fun line_stop{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: Nat): [s:nat] int(s) = let
+    val lines = doc_nlines(d)
+in
+    if line < lines - 1 then
+        doc_line_start(d, line + 1)
+    else
+        doc_text_len(d)
+end
+
 fun line_query{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: Nat,
     at: int,
     scratch: &Buf >> _
 ): Queried = let
     val start = doc_line_start(d, line)
-    val stop =
-        if ilt(iadd(line, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(line, 1))
-        else
-            doc_text_len(d)
-    val n = isub(stop, start)
+    val stop = line_stop(d, line)
+    val n = stop - start
     val () = buf_ensure(scratch, n)
     val copied = doc_slice_buf(d, start, stop, scratch, n)
     val fitted = buf_set_len_checked(scratch, copied)
@@ -58,14 +66,17 @@ fun boundaries{nD1,tD1:nat}(
     val line = doc_line_of(d, at)
     val q = line_query(f, d, line, at, scratch)
 in
-    if q.0 andalso igt(line, 0) andalso ieq(at, doc_line_start(d, line)) then let
-        val prev = line_query(f, d, isub(line, 1), at, scratch)
-    in
-        @(
-            prev.0,
-            @{previous = prev.1.previous, lower = q.1.lower, upper = q.1.upper, next = q.1.next}
-        )
-    end else
+    if q.0 andalso ieq(at, doc_line_start(d, line)) then (
+        if line > 0 then let
+            val prev = line_query(f, d, line - 1, at, scratch)
+        in
+            @(
+                prev.0,
+                @{previous = prev.1.previous, lower = q.1.lower, upper = q.1.upper, next = q.1.next}
+            )
+        end else
+            q
+    ) else
         q
 end
 
@@ -113,14 +124,17 @@ in
         false
 end
 
-fun move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, extend: bool, to: int): bool =
+fun move_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
     if q.0 then let
-        val () = (
-            if extend then
-                doc_set_caret_extend(d, to)
-            else
-                doc_set_caret_move(d, to)
-        )
+        val () = doc_set_caret_move(d, to)
+    in
+        true
+    end else
+        false
+
+fun extend_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), q: Queried, to: int): bool =
+    if q.0 then let
+        val () = doc_set_caret_extend(d, to)
     in
         true
     end else
@@ -134,22 +148,22 @@ in
     | SourceLeft() => let
             val b = boundaries(f, d, imin(c, a), scratch)
         in
-            move_caret(d, b, false, if ine(c, a) then b.1.lower else b.1.previous)
+            move_caret(d, b, if ine(c, a) then b.1.lower else b.1.previous)
         end
     | SourceRight() => let
             val b = boundaries(f, d, imax(c, a), scratch)
         in
-            move_caret(d, b, false, if ine(c, a) then b.1.upper else b.1.next)
+            move_caret(d, b, if ine(c, a) then b.1.upper else b.1.next)
         end
     | SourceSelectLeft() => let
             val b = boundaries(f, d, c, scratch)
         in
-            move_caret(d, b, true, b.1.previous)
+            extend_caret(d, b, b.1.previous)
         end
     | SourceSelectRight() => let
             val b = boundaries(f, d, c, scratch)
         in
-            move_caret(d, b, true, b.1.next)
+            extend_caret(d, b, b.1.next)
         end
     | SourceBackspace() => erase(f, d, EraseBefore(), scratch)
     | SourceDelete() => erase(f, d, EraseAfter(), scratch)

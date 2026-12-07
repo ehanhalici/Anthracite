@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
@@ -193,65 +195,86 @@ implement kind_is_block(k) =
 
 fun dump_char(dst: &Buf >> _, c: int): void = buf_push(dst, c)
 
-fun dump_str_m{rem:nat} .<rem>. (dst: &Buf >> _, s: string, rem: int(rem), i: int): void =
+(* The last rem bytes of s, n its length. *)
+fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
+    dst: &Buf >> _,
+    s: string(n),
+    n: int(n),
+    rem: int(rem)
+): void =
     if rem > 0 then let
-        val () = dump_char(dst, c_str_byte(s, i))
+        val () = dump_char(dst, c_str_byte(s, n - rem))
     in
-        dump_str_m(dst, s, rem - 1, iadd(i, 1))
+        dump_str_m(dst, s, n, rem - 1)
     end else
         ()
 
-fun dump_str(dst: &Buf >> _, s: string): void = let
-    val n = airlock_int(c_strlen(s))
+fun dump_str{n:nat}(dst: &Buf >> _, s: string(n)): void = let
+    val n = sz2i(string1_length(s))
 in
-    (* strlen is never negative; the test narrows the index and the fallback is logged. *)
-    if n >= 0 then
-        dump_str_m(dst, s, n, 0)
-    else
-        println!("event=ast_dump status=rejected reason=negative_string_length")
+    dump_str_m(dst, s, n, n)
 end
 
-(* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). *)
-fun dump_place{k:nat} .<k>. (k: int(k), v: int, place: int): int =
+(* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). The sums and
+   quotients are exact in 64 bits: v is a positive int and place stays at most 10^9. *)
+fun dump_place{k:nat} .<k>. (k: int(k), v: llint, place: llint): llint =
     if k = 0 then
         place
-    else if ige(idiv(v, place), 10) then
-        dump_place(k - 1, v, imul(place, 10))
+    else if v / place >= 10LL then
+        dump_place(k - 1, v, place * 10LL)
     else
         place
 
-fun dump_places{k:nat} .<k>. (k: int(k), dst: &Buf >> _, v: int, place: int): void =
+(* The byte of the character of a decimal digit d (0..9; llint has no narrowing to int). *)
+fun digit_byte(d: llint): int =
+    if d < 5LL then (
+        if d < 2LL then
+            (if d < 1LL then 48 else 49)
+        else if d < 3LL then
+            50
+        else if d < 4LL then
+            51
+        else
+            52
+    ) else if d < 7LL then
+        (if d < 6LL then 53 else 54)
+    else if d < 8LL then
+        55
+    else if d < 9LL then
+        56
+    else
+        57
+
+(* The digit of v at the power of ten place. *)
+fun dump_digit_byte(v: llint, place: llint): int = digit_byte((v / place) % 10LL)
+
+fun dump_places{k:nat} .<k>. (k: int(k), dst: &Buf >> _, v: llint, place: llint): void =
     if k = 0 then
         ()
-    else if ile(place, 0) then
+    else if place <= 0LL then
         ()
     else let
-        val () = dump_char(dst, iadd(48, imod(idiv(v, place), 10)))
+        val () = dump_char(dst, dump_digit_byte(v, place))
     in
-        dump_places(k - 1, dst, v, idiv(place, 10))
+        dump_places(k - 1, dst, v, place / 10LL)
     end
 
-(* Most significant digit first; nothing for 0. *)
-fun dump_digits{v:nat}(dst: &Buf >> _, v: int(v)): void =
-    if v > 0 then
-        dump_places(11, dst, v, dump_place(10, v, 1))
-    else
-        ()
+(* Most significant digit first; v is positive. *)
+fun dump_digits(dst: &Buf >> _, v: llint): void = dump_places(11, dst, v, dump_place(10, v, 1LL))
 
 fun dump_int(dst: &Buf >> _, v: int): void = let
-    val m = airlock_int(v)
+    val m = g0int2int_int_llint(v)
 in
-    if m > 0 then
+    if m > 0LL then
         dump_digits(dst, m)
-    else if m = 0 then
+    else if m = 0LL then
         dump_char(dst, 48)
     else let
         val () = dump_char(dst, 126) (* ~ *)
-        val pm = airlock_int(~m)
     in
-        (* ~m is positive for every negative m except the most negative int. *)
-        if pm > 0 then
-            dump_digits(dst, pm)
+        (* 0 - m is positive for every negative m except the most negative int. *)
+        if m > ~2147483648LL then
+            dump_digits(dst, 0LL - m)
         else
             println!("event=ast_dump status=rejected reason=int_not_negatable")
     end
@@ -269,23 +292,22 @@ end
 
 (* Pre-order over the subtree of root without a stack, through the parent links:
    going down to a first child writes "(", across to a sibling " ", back up ")".
-   descend: i is still to be written; otherwise its subtree is done. A link read
+   dump_down: i is still to be written; dump_up: its subtree is done. A link read
    from a node is parsed with node_ix before it is followed.
    left bounds the steps still allowed: a pre-order walk of a tree of n nodes
    takes at most two steps per node (down to it, back up from it), so
    2n + 2 steps cover every subtree of the document. *)
-fun dump_tree_left{n,t:nat}{k:nat}{i:nat | i < n} .<k>. (
+fun dump_down{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
     left: int(k),
     d: !DocOf(n, t),
     n: int(n),
-    root: int,
+    root: int(r),
     i: int(i),
-    descend: bool,
     dst: &Buf >> _
 ): void =
     if left = 0 then
         ()
-    else if descend then let
+    else let
         val () = dump_label(d, i, dst)
         val fc = doc_node_first_child_at(d, i)
     in
@@ -293,10 +315,22 @@ fun dump_tree_left{n,t:nat}{k:nat}{i:nat | i < n} .<k>. (
         | @{found = true, at = f} => let
                 val () = dump_char(dst, 40)
             in
-                dump_tree_left(left - 1, d, n, root, f, true, dst)
+                dump_down(left - 1, d, n, root, f, dst)
             end
-        | @{found = false, at = _} => dump_tree_left(left - 1, d, n, root, i, false, dst)
-    end else if ieq(i, root) then
+        | @{found = false, at = _} => dump_up(left - 1, d, n, root, i, dst)
+    end
+
+and dump_up{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
+    left: int(k),
+    d: !DocOf(n, t),
+    n: int(n),
+    root: int(r),
+    i: int(i),
+    dst: &Buf >> _
+): void =
+    if left = 0 then
+        ()
+    else if i = root then
         ()
     else let
         val s = doc_node_next_sib_at(d, i)
@@ -305,37 +339,66 @@ fun dump_tree_left{n,t:nat}{k:nat}{i:nat | i < n} .<k>. (
         | @{found = true, at = si} => let
                 val () = dump_char(dst, 32)
             in
-                dump_tree_left(left - 1, d, n, root, si, true, dst)
+                dump_down(left - 1, d, n, root, si, dst)
             end
         | @{found = false, at = _} => let
                 val p = doc_node_parent_at(d, i)
                 val () = dump_char(dst, 41)
             in
                 case+ node_ix(n, p) of
-                | @{found = true, at = pi} => dump_tree_left(left - 1, d, n, root, pi, false, dst)
+                | @{found = true, at = pi} => dump_up(left - 1, d, n, root, pi, dst)
                 | @{found = false, at = _} => ()
             end
     end
 
-fun dump_node{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), n: int(n), i: int(i), dst: &Buf >> _): void =
-    dump_tree_left(2 * n + 2, d, n, i, i, true, dst)
-
-(* Each step visits one node. *)
-fun dump_roots{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun dump_node{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
-    dst: &Buf >> _,
-    is_first: bool
-): void =
+    dst: &Buf >> _
+): void = let
+    prval () = doc_bounds(d)
+in
+    dump_down(2 * n + 2, d, n, i, i, dst)
+end
+
+(* Each step visits one node; the roots after the first are set off by a space. *)
+fun dump_roots_rest{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    dst: &Buf >> _
+): void = let
+    prval () = doc_bounds(d)
+in
     if i >= n then
         ()
     else if doc_node_parent_at(d, i) < 0 then let
-        val () = if not(is_first) then dump_char(dst, 32) else ()
+        val () = dump_char(dst, 32)
         val () = dump_node(d, n, i, dst)
     in
-        dump_roots(d, n, i + 1, dst, false)
+        dump_roots_rest(d, n, i + 1, dst)
     end else
-        dump_roots(d, n, i + 1, dst, is_first)
+        dump_roots_rest(d, n, i + 1, dst)
+end
 
-implement ast_dump(d, dst) = dump_roots(d, doc_node_count(d), 0, dst, true)
+(* Each step visits one node; the first root is written without a space. *)
+fun dump_roots_first{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    dst: &Buf >> _
+): void = let
+    prval () = doc_bounds(d)
+in
+    if i >= n then
+        ()
+    else if doc_node_parent_at(d, i) < 0 then let
+        val () = dump_node(d, n, i, dst)
+    in
+        dump_roots_rest(d, n, i + 1, dst)
+    end else
+        dump_roots_first(d, n, i + 1, dst)
+end
+
+implement ast_dump(d, dst) = dump_roots_first(d, doc_node_count(d), 0, dst)

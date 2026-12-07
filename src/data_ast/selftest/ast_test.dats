@@ -106,7 +106,7 @@ in
         fuzz_insert_tok(d, imod(fuzz_rand(s), 8))
     else if ieq(opk, 2) then (
         if len > 0 then
-            doc_set_caret_move(d, imod(fuzz_rand(s), iadd(len, 1)))
+            doc_set_caret_move(d, imod(fuzz_rand(s), arith_add(len, 1)))
         else
             ()
     ) else if ieq(opk, 3) then
@@ -125,12 +125,12 @@ in
     )
 end
 
-(* left = steps still to run (max_steps - step). *)
-fun fuzz_loop_left{left:nat} .<left>. (
+(* left = steps still to run of total (the step being run is total - left). *)
+fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
+    total: int(total),
     left: int(left),
     d: &Doc >> Doc,
-    s: &int >> _,
-    step: int
+    s: &int >> _
 ): bool =
     if left = 0 then
         true
@@ -139,11 +139,11 @@ fun fuzz_loop_left{left:nat} .<left>. (
         val ok = fuzz_check_eq(d)
     in
         if not(ok) then let
-            val () = println!("ast_fail=fuzz seed=", s, " step=", step)
+            val () = println!("ast_fail=fuzz seed=", s, " step=", arith_sub(total, left))
         in
             false
         end else
-            fuzz_loop_left(left - 1, d, s, iadd(step, 1))
+            fuzz_loop_left(total, left - 1, d, s)
     end
 
 (* A negative step count is rejected visibly (the fuzz run fails), not run as zero steps. *)
@@ -157,15 +157,20 @@ in
     end else let
         var s: int = (if ieq(seed, 0) then 12345 else seed)
         var d: Doc = doc_open()
-        val ok = fuzz_loop_left(n, d, s, 0)
+        val ok = fuzz_loop_left(n, n, d, s)
         val () = doc_free(d)
     in
         ok
     end
 end
 
-(* left = seeds still to try (20 in all). *)
-fun test_fuzz_seeds_left{left:nat} .<left>. (left: int(left), cur_seed: int, steps: int): bool =
+(* left = seeds still to try (20 in all); the seeds grow by 777 each, so cur_seed + 777 * left
+   stays below a million. *)
+fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000} .<left>. (
+    left: int(left),
+    cur_seed: int(seed),
+    steps: int
+): bool =
     if left = 0 then
         true
     else let
@@ -174,7 +179,7 @@ fun test_fuzz_seeds_left{left:nat} .<left>. (left: int(left), cur_seed: int, ste
         if not(ok) then
             false
         else
-            test_fuzz_seeds_left(left - 1, iadd(cur_seed, 777), steps)
+            test_fuzz_seeds_left(left - 1, arith_add(cur_seed, 777), steps)
     end
 
 fun test_atx1(): bool = ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])")
