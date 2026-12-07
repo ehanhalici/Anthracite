@@ -218,8 +218,10 @@ in
                         val b1 = doc_node_add(d, KMark, p1, inner_st, bd, ~1, 0, 0)
                         var ch_sib: NodeRef = b1
                         val () = inl_parse_nested(d, bd, inner_st, c_pos, depth + 1, ch_sib)
+                        (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                         val _ = doc_node_add(d, KMark, c_pos, bd_end, bd, ch_sib, 0, 0)
                         val () = doc_node_close(d, bd, bd_end, inner_st, c_pos)
+                        (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                         val _ = doc_node_add(d, KMark, bd_end, d_end, it, bd, 0, 0)
                         val () = doc_node_close(d, it, d_end, p1, bd_end)
                         val () = last_sib := it

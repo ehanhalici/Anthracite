@@ -110,6 +110,7 @@ in
                     val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
                     var ch_sib: NodeRef = m1
                     val () = inl_parse_nested(d, node, inner_st, c_pos, depth + 1, ch_sib)
+                    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
                     val () = doc_node_close(d, node, d_end, inner_st, c_pos)
                     val () = last_sib := node
@@ -150,6 +151,7 @@ in
                     val m1 = doc_node_add(d, KMark, p, inner_st, node, ~1, 0, 0)
                     var ch_sib: NodeRef = m1
                     val () = inl_parse_nested(d, node, inner_st, c_pos, depth + 1, ch_sib)
+                    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(d, KMark, c_pos, d_end, node, ch_sib, 0, 0)
                     val () = doc_node_close(d, node, d_end, inner_st, c_pos)
                     val () = last_sib := node
@@ -183,6 +185,7 @@ fun link_add_children
     val m2 = doc_node_add(d, KMark, r_b, dest_st, lnk, ch_sib, 0, 0)
     val dst = doc_node_add(d, KLinkDest, dest_st, r_p, lnk, m2, 0, 0)
     val r_end = pos_add(r_p, en, 1)
+    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, r_p, r_end, lnk, dst, 0, 0)
     val () = doc_node_close(d, lnk, r_end, l_st, r_p)
 in
@@ -465,6 +468,7 @@ fun mathb_attach{t,p,c:nat | p + 2 <= c; c <= t}(
         else
             m1
     )
+    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
     val () = doc_node_close(d, m_node, m_end, inner, c_pos)
 in
@@ -516,6 +520,7 @@ fun math_attach{t,p,c:nat | p + 1 <= c; c <= t}(
         else
             m1
     )
+    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, m_end, m_node, raw, 0, 0)
     val () = doc_node_close(d, m_node, m_end, inner, c_pos)
 in

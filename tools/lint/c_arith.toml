@@ -14,7 +14,6 @@
 "src/core_runtime/kernel" = 271
 "src/data_ast/document" = 239
 "src/data_ast/layout" = 128
-"src/data_ast/parser/block" = 168
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 31
 "src/data_font/glyph/pass" = 1

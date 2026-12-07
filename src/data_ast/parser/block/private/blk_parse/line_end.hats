@@ -11,7 +11,7 @@ typedef blk_end(cur:int,t:int) = [q:int | cur < q; q <= t] int(q)
 fun node_ref_of(w: I32): NodeRef = if w >= ~1 then w else ~1
 
 (* The end of the line starting at ls (a CR before the LF is not part of it). *)
-fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t} .<t-p>. (
+fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     d: !DocOf(n, t),
     ls: int(ls),
     p: int(p),
@@ -34,7 +34,7 @@ fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t} .<t-p>. (
 implement line_end(d, ls) = line_end_at(d, ls, ls, doc_text_len(d))
 
 (* The start of the line after the one containing p: past the next LF, or t. *)
-fun line_next_at{n,t,p:nat | p <= t} .<t-p>. (
+fun line_next_at{n,t,p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(t)
@@ -48,7 +48,7 @@ fun line_next_at{n,t,p:nat | p <= t} .<t-p>. (
         p
 
 (* On a position inside the text the next line starts strictly after it. *)
-fun line_next_lt{n,t,p:nat | p < t}(
+fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(t)
@@ -60,7 +60,7 @@ fun line_next_lt{n,t,p:nat | p < t}(
 
 implement line_next(d, ls) = line_next_at(d, ls, doc_text_len(d))
 
-fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
@@ -81,7 +81,7 @@ fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 implement indent_cols(d, p, le, cols) = indent_cols_at(d, p, le, 0, cols)
 
-fun is_blank_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun is_blank_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -167,7 +167,7 @@ in
     idx
 end
 
-fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun run_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
@@ -182,7 +182,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
         p
 
 (* The length c of the run of ch at p inside [p, le): the run ends at p + c <= le. *)
-fun count_char{n,t,p,e:nat | p <= e; e <= t}(
+fun count_char{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e),
@@ -197,7 +197,7 @@ fun is_space_or_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
 
 (* One byte ch / one space or tab at i inside [i, e) is skipped: the position after
    it (i + 1 <= e), else i itself. *)
-fun skip_byte{n,t,i,e:nat | i <= e; e <= t}(
+fun skip_byte{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     i: int(i),
     e: int(e),
@@ -208,7 +208,7 @@ fun skip_byte{n,t,i,e:nat | i <= e; e <= t}(
     else
         i
 
-fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t}(
+fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     i: int(i),
     e: int(e)
@@ -232,7 +232,7 @@ fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
     | @{found = true, at = b} => is_space_or_tab(b)
     | @{found = false, at = _} => false
 
-fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t}(
+fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     ls: int,
@@ -266,7 +266,7 @@ typedef FenceAt(cur:int,t:int) =
 
 (* Scan the lines from cur for a closing fence; each line starts strictly
    after the one before it, so t - cur falls. *)
-fun find_close_fence_at{n,t,cur:nat | cur <= t} .<t-cur>. (
+fun find_close_fence_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
     d: !DocOf(n, t),
     cur: int(cur),
     len: int(t),
@@ -287,7 +287,7 @@ fun find_close_fence_at{n,t,cur:nat | cur <= t} .<t-cur>. (
     end else
         None_vt()
 
-fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -300,13 +300,13 @@ fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     ) else
         p
 
-fun skip_spaces{n,t,p,e:nat | p <= e; e <= t}(
+fun skip_spaces{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
 ): [q:nat | p <= q; q <= e] int(q) = skip_spaces_at(d, p, le)
 
-fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -319,7 +319,7 @@ fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     ) else
         p
 
-fun find_word_end{n,t,p,e:nat | p <= e; e <= t}(
+fun find_word_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
@@ -327,14 +327,14 @@ fun find_word_end{n,t,p,e:nat | p <= e; e <= t}(
 
 (* The opening fence mark, the info word and the lines up to the code node's raw text: the
    last child so far. *)
-fun code_add_head{t,p,fl,le:nat | p + fl <= le; le <= t}(
+fun code_add_head{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     c_node: int,
     p: int(p),
     flen: int(fl),
     le: int(le)
 ): NodeRef = let
-    val m1 = doc_node_add(d, KMark, p, iadd(p, flen), c_node, ~1, 0, FL_LINE_HIDDEN)
+    val m1 = doc_node_add(d, KMark, p, p + flen, c_node, ~1, 0, FL_LINE_HIDDEN)
     val info_st = skip_spaces(d, p + flen, le)
     val info_en = find_word_end(d, info_st, le)
 in
@@ -359,7 +359,16 @@ fun code_add_raw{t:nat}(
 
 (* A fenced code node closed by the fence line [cs, ce): its raw text ends before the line
    break that precedes the fence (cs > 0: the fence line follows the opening line). *)
-fun code_add_closed{t,p,fl,le,nxt,cs,ce:nat | p + fl <= le; le <= t; 0 < nxt; nxt <= cs; cs <= ce}(
+fun code_add_closed
+    {t,p,fl,le,nxt,cs,ce:nat |
+        p + fl <= le;
+        le <= t;
+        0 < nxt;
+        nxt <= cs;
+        cs <= ce;
+        t <= DOC_TEXT_MAX
+    }
+(
     d: &DocText(t) >> DocText(t),
     c_node: int,
     p: int(p),
@@ -370,7 +379,7 @@ fun code_add_closed{t,p,fl,le,nxt,cs,ce:nat | p + fl <= le; le <= t; 0 < nxt; nx
     ce: int(ce)
 ): void = let
     val m_last = code_add_head(d, c_node, p, flen, le)
-    val raw_en = arith_sub(cs, 1)
+    val raw_en = cs - 1
     val m_last2 = code_add_raw(d, c_node, m_last, ln_end, raw_en)
     (* The last child: nothing links after it; a refusal is recorded in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, cs, ce, c_node, m_last2, 0, FL_LINE_HIDDEN)
@@ -379,7 +388,7 @@ in
 end
 
 (* A fenced code node that no fence closes: its raw text runs to the end of the text. *)
-fun code_add_open{t,p,fl,le:nat | p + fl <= le; le <= t}(
+fun code_add_open{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     c_node: int,
     p: int(p),

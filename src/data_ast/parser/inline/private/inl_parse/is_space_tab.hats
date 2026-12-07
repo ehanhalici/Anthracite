@@ -306,6 +306,7 @@ in
                     else
                         m1
                 )
+                (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                 val _ = doc_node_add(d, KMark, c_pos, span_end, cs, raw, 0, 0)
                 val () = doc_node_close(d, cs, span_end, pn, c_pos)
                 val () = last_sib := cs
@@ -424,6 +425,7 @@ fun wiki_attach_end{tD1:nat}(
     c_pos: int,
     w_end: int
 ): void = let
+    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
     val _ = doc_node_add(d, KMark, c_pos, w_end, w_node, last_ch, 0, 0)
     val () = doc_node_close(d, w_node, w_end, inner_st, c_pos)
 in

@@ -5,19 +5,26 @@ staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
 
 (* Every position below is a static index: a line start ls <= t, a range p <= e <= t. *)
-fun line_end{n,t,ls:nat | ls <= t}(
+fun line_end{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     ls: int(ls)
 ): [le:nat | ls <= le; le <= t] int(le)
-fun line_next{n,t,ls:nat | ls <= t}(d: !DocOf(n, t), ls: int(ls)): [q:nat | ls <= q; q <= t] int(q)
+fun line_next{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
+    d: !DocOf(n, t),
+    ls: int(ls)
+): [q:nat | ls <= q; q <= t] int(q)
 (* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns. *)
-fun indent_cols{n,t,p,e:nat | p <= e; e <= t}(
+fun indent_cols{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e),
     cols: &int >> _
 ): [q:nat | p <= q; q <= e] int(q)
-fun is_blank{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): bool
+fun is_blank{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
+    d: !DocOf(n, t),
+    p: int(p),
+    le: int(e)
+): bool
 
 (* Parse from the line containing position from (a natural number: the caller
    parses it once) against the resync table of nres entries. Returns the
@@ -25,7 +32,7 @@ fun is_blank{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e
    a failed parse stopped on); when from lies beyond the text, the parse is
    rejected (PARSE_TEXT_RANGE, logged) and from is returned unchanged.
    matched_old is ~1 when no old node matched. *)
-fun blk_parse_until{t,f,n:nat}(
+fun blk_parse_until{t,f,n:nat | n <= DOC_NODE_MAX}(
     d: &DocText(t) >> DocText(t),
     from: int(f),
     resync: &Buf >> _,
@@ -34,7 +41,7 @@ fun blk_parse_until{t,f,n:nat}(
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
-): [q:nat] int(q)
+): [q:nat | f <= q] int(q)
 
 fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void
 

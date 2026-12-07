@@ -1,29 +1,37 @@
 macdef SAVED_AST_NODE_WORDS = NF_FLAGS + 1
 macdef SAVED_AST_NODE_BYTES = SAVED_AST_NODE_WORDS * WORD32_BYTES
 
-fun bsearch_resync{c,n:nat | 8 * n <= c}(resync: !BufN(c), nres: int(n), target: int): NodeRef =
-    if nres <= 0 then
-        ~1
-    else
-        bsearch_resync_range(resync, nres, target, 0, nres - 1)
+fun bsearch_resync{c,n:pos | 8 * n <= c; c <= SZ_MAX}(
+    resync: !BufN(c),
+    nres: int(n),
+    target: int
+): NodeRef = bsearch_resync_range(resync, nres, target, 0, nres - 1)
 
-fun check_resync_hit{c,n:nat | 8 * n <= c}(
+fun check_resync_hit{c,n:nat | 8 * n <= c; c <= SZ_MAX}(
     resync: !BufN(c),
     nres: int(n),
     cur: int,
     minpos: int,
     delta: int
 ): NodeRef =
-    if nres > 0 andalso ige(cur, minpos) then
-        bsearch_resync(resync, nres, isub(cur, delta))
-    else
+    if nres > 0 then (
+        if ige(cur, minpos) then
+            bsearch_resync(resync, nres, isub(cur, delta))
+        else
+            ~1
+    ) else
         ~1
 
 (* One line per step; the dispatch returns the start of the next line with the
    proof cur < q <= t (blk_end), so t - cur falls and no run-time progress
    check remains. A parse that failed (node limit) ends the loop at the line it
    stopped on; the reason is in doc_parse_status. *)
-fun parse_lines_at{t:nat}{c,n:nat | 8 * n <= c}{cur:nat | cur <= t} .<t-cur>. (
+fun parse_lines_at
+    {t:nat | t <= DOC_TEXT_MAX}
+    {c,n:nat | 8 * n <= c; c <= SZ_MAX}
+    {cur:nat | cur <= t}
+    .<t-cur>.
+(
     d: &DocText(t) >> DocText(t),
     tl: int(t),
     cur: int(cur),
@@ -33,7 +41,7 @@ fun parse_lines_at{t:nat}{c,n:nat | 8 * n <= c}{cur:nat | cur <= t} .<t-cur>. (
     delta: int,
     minpos: int,
     matched_old: &NodeRef >> _
-): [q:nat] int(q) =
+): [q:nat | cur <= q; q <= t] int(q) =
     if cur >= tl then
         cur
     else if ine(doc_parse_status(d), PARSE_OK) then
@@ -62,7 +70,7 @@ fun parse_lines_at{t:nat}{c,n:nat | 8 * n <= c}{cur:nat | cur <= t} .<t-cur>. (
 (* The resync table (nres entries of 8 bytes) is grown to hold them with
    bufn_reserve, which proves 8*count <= capacity; the search then reads proven
    words. The start position is already known to lie in [0, t]. *)
-fun parse_known_from{t,f,n:nat | f <= t}(
+fun parse_known_from{t,f,n:nat | f <= t; n <= DOC_NODE_MAX}(
     d: &DocText(t) >> DocText(t),
     from: int(f),
     resync: &Buf >> _,
@@ -71,7 +79,7 @@ fun parse_known_from{t,f,n:nat | f <= t}(
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
-): [q:nat] int(q) = let
+): [q:nat | f <= q; q <= t] int(q) = let
     val tl = doc_text_len(d)
     val () = buf_index_var(resync)
     val () = bufn_reserve(resync, 8 * nres)
@@ -82,22 +90,20 @@ in
 end
 
 (* The start position comes from outside (an edit offset, a stored node start): it
-   is a natural number (its caller parsed it) and is checked once against the text length; a position outside [0, t] stops the
+   is a natural number (its caller parsed it) and is compared once with the text length; a position past it stops the
    parse with the recorded reason PARSE_TEXT_RANGE (no clamp), and the caller
    gets the position back unchanged. *)
 implement blk_parse_until{t,f,n}(d, from, resync, nres, delta, minpos, stk, matched_old) = let
     val tl = doc_text_len(d)
 in
-    case+ text_ix(tl + 1, from) of
-    | @{found = true, at = p0} =>
-        parse_known_from(d, p0, resync, nres, delta, minpos, stk, matched_old)
-    | @{found = false, at = _} => let
-            val () =
-                println!("event=parse status=failed reason=text_range from=", from, " text=", tl)
-            val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
-        in
-            from
-        end
+    if from <= tl then
+        parse_known_from(d, from, resync, nres, delta, minpos, stk, matched_old)
+    else let
+        val () = println!("event=parse status=failed reason=text_range from=", from, " text=", tl)
+        val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
+    in
+        from
+    end
 end
 
 (* A parse that stopped early keeps the text intact and the nodes built so far;
@@ -123,7 +129,7 @@ in
         (doc_clear_nodes(d); doc_set_span(d, 0))
     else let
         val () = doc_clear_nodes(d)
-        var stk = buf_make(imul(64, 20))
+        var stk = buf_make(64 * 20)
         var res = buf_make(AST_PARSE_ALL_RES_INITIAL_BYTES)
         var matched_old: NodeRef = ~1
         (* A whole parse reads to the end of the text or stops on a reason in doc_parse_status. *)
@@ -174,7 +180,7 @@ fun save_node_flds2{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: 
     )
 
 (* Saves nodes i..n-1: the node count n is the static bound. *)
-fun save_old_nodes_from{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun save_old_nodes_from{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     dst: &Buf >> _,
@@ -192,14 +198,19 @@ fun save_old_nodes_from{n,t:nat}{i:nat | i <= n} .<n-i>. (
 (* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
    16*i. The capacity c holds all t nodes (64*t <= c), proven where the
    saved table is opened (ast_reparse_do, bufn_reserve); every field read is then proven. *)
-fun saved_word{c,t:nat | 64 * t <= c}{i:nat | i < t}{f:nat | f < 16}(
+fun saved_word{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}{f:nat | f < 16}(
     old_b: !BufN(c),
     total: int(t),
     i: int(i),
     field: int(f)
 ): I32 = bufn_get32(old_b, 16 * i + field)
 
-fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}{k:nat | k < nD1}(
+fun set_node_extra1
+    {nD1,tD1:nat}
+    {c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}
+    {i:nat | i < t}
+    {k:nat | k < nD1}
+(
     d: !DocOf(nD1, tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -222,7 +233,12 @@ in
     doc_set_at(d, new_i, NF_FIRST_CHILD, fc)
 end
 
-fun set_node_extra2{nD1,tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}{k:nat | k < nD1}(
+fun set_node_extra2
+    {nD1,tD1:nat}
+    {c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}
+    {i:nat | i < t}
+    {k:nat | k < nD1}
+(
     d: !DocOf(nD1, tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -256,7 +272,7 @@ end
    Copied records already carry complete sibling links: restore the parent's
    saved first-child link rather than letting each copied sibling replace it.
    The parent index comes from saved data: one gate (node_ix) against the saved count. *)
-fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c}(
+fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}(
     d: !DocOf(nD1, tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -279,7 +295,7 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c}(
             | @{found = true, at = k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
         end
 
-fun copy_one_node{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}(
+fun copy_one_node{tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -310,7 +326,7 @@ in
         ()
 end
 
-fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i <= t} .<t-i>. (
+fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i <= t} .<t-i>. (
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -327,13 +343,12 @@ fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i <= t} .<t-i>. (
     end
 
 (* The first n saved nodes, n <= t, are copied as they are. *)
-fun copy_head_nodes{tD1:nat}{c,t,n:nat | 64 * t <= c; n <= t}{i:nat | i <= n} .<n-i>. (
-    d: &DocText(tD1) >> DocText(tD1),
-    old_b: !BufN(c),
-    total: int(t),
-    cur: int(i),
-    n: int(n)
-): void =
+fun copy_head_nodes
+    {tD1:nat}
+    {c,t,n:nat | 64 * t <= c; n <= t; t <= DOC_NODE_MAX}
+    {i:nat | i <= n}
+    .<n-i>.
+(d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int(i), n: int(n)): void =
     if cur >= n then
         ()
     else let
@@ -344,7 +359,7 @@ fun copy_head_nodes{tD1:nat}{c,t,n:nat | 64 * t <= c; n <= t}{i:nat | i <= n} .<
 
 (* left bounds the nodes still to visit (to_i - cur); each step moves at least
    one node forward. A link outside the node table ends the walk. *)
-fun find_last_top_left{n,t:nat}{k:nat} .<k>. (
+fun find_last_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
     left: int(k),
     d: !DocOf(n, t),
     n: int(n),
@@ -361,7 +376,7 @@ fun find_last_top_left{n,t:nat}{k:nat} .<k>. (
         | @{found = false, at = _} => last
         | @{found = true, at = ci} => let
                 val sub = doc_node_subend_at(d, ci)
-                val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
+                val next_i = (if igt(sub, cur) then sub else ci + 1)
             in
                 find_last_top_left(left - 1, d, n, next_i, to_i, ci)
             end

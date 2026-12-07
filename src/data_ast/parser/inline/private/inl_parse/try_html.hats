@@ -191,6 +191,7 @@ in
             else
                 inl_parse_nested(d, node, inner_st, q, depth + 1, ch_sib)
         )
+        (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
         val _ = doc_node_add(d, KMark, q, d_end, node, ch_sib, 0, 0)
         val () = doc_node_close(d, node, d_end, inner_st, q)
         val () = last_sib := node
@@ -275,6 +276,7 @@ in
                         if ige(lnk, 0) then let
                             val m1 = doc_node_add(d, KMark, p, p1, lnk, ~1, 0, 0)
                             val u = doc_node_add(d, KUrl, p1, u_end, lnk, m1, 0, FL_BARE)
+                            (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                             val _ = doc_node_add(d, KMark, u_end, u_next, lnk, u, 0, 0)
                             val () = doc_node_close(d, lnk, u_next, p1, u_end)
                             val () = last_sib := lnk
@@ -331,6 +333,7 @@ fun try_comment{t,p,en:nat | p + 2 <= en; en <= t}(
                         else
                             m1
                     )
+                    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(d, KMark, c, c_end, node, raw, 0, 0)
                     val () = doc_node_close(d, node, c_end, p2, c)
                     val () = last_sib := node
@@ -366,6 +369,7 @@ in
                 if ige(node, 0) then let
                     val m1 = doc_node_add(d, KMark, p, p2, node, ~1, 0, 0)
                     val raw = doc_node_add(d, KRaw, p2, c, node, m1, 0, 0)
+                    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(d, KMark, c, c_next, node, raw, 0, 0)
                     val () = doc_node_close(d, node, c_next, p2, c)
                     val () = last_sib := node
@@ -403,6 +407,7 @@ in
                 val m1 = doc_node_add(d, KMark, p, p2, node, ~1, 0, 0)
                 var ch_sib: NodeRef = m1
                 val () = inl_parse_nested(d, node, p2, c, depth + 1, ch_sib)
+                (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                 val _ = doc_node_add(d, KMark, c, c_next, node, ch_sib, 0, 0)
                 val () = doc_node_close(d, node, c_next, p2, c)
                 val () = last_sib := node

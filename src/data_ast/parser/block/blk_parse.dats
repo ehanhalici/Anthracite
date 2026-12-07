@@ -2,10 +2,16 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef AST_PARSE_ALL_RES_INITIAL_BYTES = 4
 macdef AST_REPARSE_DO_RESYNC_INITIAL_BYTES = 64
+
+(* The deepest block nesting still scanned for more (MAX_BLOCK_DEPTH of ast.sats): a quote or a
+   callout one level deeper is plain text. *)
+stadef BLOCK_DEPTH_MAX = 12
 
 staload "mem.sats"
 staload "core_runtime/performance.sats"

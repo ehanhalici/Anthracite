@@ -1,6 +1,6 @@
 (* A table row node over [ls, le) with the given flags and its cells; the node, or ~1 when the node
    limit stopped it. *)
-fun parse_row_flagged{t,ls,le:nat | ls <= le; le <= t}(
+fun parse_row_flagged{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     prev: NodeRef,
@@ -19,14 +19,14 @@ in
         ~1
 end
 
-fun parse_header_row{t,ls,le:nat | ls <= le; le <= t}(
+fun parse_header_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     ls: int(ls),
     le: int(le)
 ): NodeRef = parse_row_flagged(d, parent, ~1, ls, le, FL_HEADER_ROW)
 
-fun parse_body_row{t,ls,le:nat | ls <= le; le <= t}(
+fun parse_body_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     parent: int,
     prev: NodeRef,
@@ -41,7 +41,7 @@ fun is_delim_char(b: int): bool =
         orelse ieq(b, CHAR_SPACE)
         orelse ieq(b, CHAR_TAB)
 
-fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -54,7 +54,7 @@ fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     ) else
         true
 
-fun has_byte_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun has_byte_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
@@ -70,7 +70,7 @@ fun has_byte_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A delimiter row (GFM): only '-', ':', '|' and blanks, with at least one '-'.
    An empty or blank line is not one: it ends a table, it never starts one. *)
-fun is_table_delim_line{n,t,p,e:nat | p <= e; e <= t}(
+fun is_table_delim_line{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
@@ -78,7 +78,7 @@ fun is_table_delim_line{n,t,p,e:nat | p <= e; e <= t}(
 
 (* The table node over ls1 .. tbl_end with its header row and delimiter row: the
    table node and the delimiter node, or ~1 / ~1 when the node limit stopped it. *)
-fun table_head{t,a1,b1,a2,b2:nat | a1 <= b1; b1 <= t; a2 <= b2; b2 <= t}(
+fun table_head{t,a1,b1,a2,b2:nat | a1 <= b1; b1 <= t; a2 <= b2; b2 <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     ls1: int(a1),
@@ -98,7 +98,9 @@ in
         @(~1, ~1)
 end
 
-fun try_heading{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_heading
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -121,7 +123,9 @@ fun try_heading{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <
     end else
         None_vt()
 
-fun try_fence{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_fence
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -141,7 +145,9 @@ fun try_fence{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= 
     end else
         None_vt()
 
-fun try_quote_callout{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_quote_callout
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -176,7 +182,7 @@ fun is_ul_bullet_byte(b: int): bool =
    blank line or a line without a pipe ends the table). Returns the end of the
    last row and the start of the first line after the table; each step moves
    to a later line, so t - s falls. *)
-fun table_rows{t,s:nat | s <= t} .<t-s>. (
+fun table_rows{t,s:nat | s <= t; t <= DOC_TEXT_MAX} .<t-s>. (
     d: &DocText(t) >> DocText(t),
     t_node: int,
     prev: NodeRef,
@@ -204,7 +210,15 @@ fun table_rows{t,s:nat | s <= t} .<t-s>. (
         @(last_le, st)
 
 fun table_block_end
-    {t,cur,nxt,le,l2:nat | cur < nxt; nxt < t; cur <= le; le <= t; nxt <= l2; l2 <= t}
+    {t,cur,nxt,le,l2:nat |
+        cur < nxt;
+        nxt < t;
+        cur <= le;
+        le <= t;
+        nxt <= l2;
+        l2 <= t;
+        t <= DOC_TEXT_MAX
+    }
 (
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
@@ -226,7 +240,9 @@ in
         nxt
 end
 
-fun try_list_or_table{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_list_or_table
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -261,7 +277,7 @@ fun try_list_or_table{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le
     ) else
         None_vt()
 
-fun try_hr{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_hr{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -282,7 +298,7 @@ in
         None_vt()
 end
 
-fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
+fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -304,13 +320,13 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
                         val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, FL_LINE_HIDDEN)
                         val raw = (
                             if igt(cs, nxt) then
-                                doc_node_add(d, KRaw, nxt, arith_sub(cs, 1), fm, m1, 0, 0)
+                                doc_node_add(d, KRaw, nxt, cs - 1, fm, m1, 0, 0)
                             else
                                 m1
                         )
                         (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                         val _ = doc_node_add(d, KMark, cs, ce, fm, raw, 0, FL_LINE_HIDDEN)
-                        val () = doc_node_close(d, fm, ce, nxt, arith_sub(cs, 1))
+                        val () = doc_node_close(d, fm, ce, nxt, cs - 1)
                     in
                     end else
                         ()
@@ -322,7 +338,7 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
         None_vt()
 
 (* The position of the first "]:" in [p, e), or ~1: the pair needs two bytes. *)
-fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -335,7 +351,7 @@ fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     ) else
         None_vt()
 
-fun find_fndef_colon{n,t,p,e:nat | p <= e; e <= t}(
+fun find_fndef_colon{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
@@ -359,7 +375,9 @@ in
         ()
 end
 
-fun try_fndef_at{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 1 < le; le <= t}(
+fun try_fndef_at
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 1 < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -385,7 +403,9 @@ fun try_fndef_at{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 1 < le;
         end
     | ~None_vt() => None_vt()
 
-fun try_fndef{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_fndef
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -421,7 +441,11 @@ fun trimmed_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A setext underline (at most three columns of indent, then a run of "=" or of
    at least two "-", then blanks): 1 for "=", 2 for "-", else 0. *)
-fun setext_level{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: int(e)): int =
+fun setext_level{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
+    d: !DocOf(n, t),
+    p: int(p),
+    le: int(e)
+): int =
     if p < le then let
         val b = doc_byte_at(d, p)
         val run = count_char(d, p, le, b)
@@ -440,7 +464,9 @@ fun setext_level{n,t,p,e:nat | p <= e; e <= t}(d: !DocOf(n, t), p: int(p), le: i
 
 (* The text line [p, le) followed by an underline line is a heading of level 1 ("=")
    or 2 ("-"): the node spans both lines, the underline is its hidden mark. *)
-fun try_setext{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_setext
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -485,7 +511,7 @@ fun is_id_byte(b: int): bool =
         orelse is_ascii_digit(b)
         orelse ieq(b, CHAR_MINUS)
 
-fun id_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
+fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
@@ -499,7 +525,9 @@ fun id_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
         p
 
 (* A block id alone on its line ("^name"): a paragraph holding only the hidden id. *)
-fun try_block_id{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_block_id
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -538,7 +566,7 @@ fun try_block_id{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le 
         None_vt()
 
 (* Do the two bytes before e inside [p, e) repeat ch? Only when the range holds the two. *)
-fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t}(
+fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
@@ -561,7 +589,7 @@ typedef PairAt(cur:int,t:int) =
     [cs,pr,en:int | cur <= cs; cs < t; cs <= pr; pr + 2 == en; en <= t] @(int(cs), int(pr), int(en))
 
 (* The first line at or after cur whose text ends with the two bytes ch ch. *)
-fun find_pair_line_at{n,t,cur:nat | cur <= t} .<t-cur>. (
+fun find_pair_line_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
     d: !DocOf(n, t),
     cur: int(cur),
     len: int(t),
@@ -581,7 +609,7 @@ fun find_pair_line_at{n,t,cur:nat | cur <= t} .<t-cur>. (
 
 (* One hidden raw node per non-blank line of [from, cs): a block's continuation
    lines each start a node, which is how a read view collapses them. *)
-fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t} .<t-from>. (
+fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t; t <= DOC_TEXT_MAX} .<t-from>. (
     d: &DocText(t) >> DocText(t),
     parent: int,
     prev: NodeRef,
@@ -619,7 +647,9 @@ fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t} .<t-from>. (
 (* "%%" alone on a line opens a comment that ends at the next line ending in "%%";
    "$$" opens a display math block that ends at the next line ending in "$$" when
    the opening line holds no closing pair. Both are one node with a child per line. *)
-fun marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 2 <= le; le <= t}(
+fun marker_block
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 2 <= le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -701,7 +731,9 @@ in
     )
 end
 
-fun try_marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun try_marker_block
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -724,7 +756,9 @@ fun try_marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le;
 
 (* Every line is some block: the paragraph is the last resort, so a dispatch
    never declines and always ends past cur (the type). *)
-fun dispatch_plain_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun dispatch_plain_block
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -758,7 +792,9 @@ fun dispatch_plain_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p <
                 )
         )
 
-fun dispatch_fenced_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun dispatch_fenced_block
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -776,7 +812,9 @@ fun dispatch_fenced_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p 
             | ~None_vt() => dispatch_plain_block(d, stk, cur, le, nxt, len, p, b)
         )
 
-fun dispatch_heading{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun dispatch_heading
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -791,7 +829,9 @@ fun dispatch_heading{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le;
     | ~None_vt() => dispatch_fenced_block(d, stk, cur, le, nxt, len, p, b)
 
 (* b is the byte at p, a position inside the line (the caller read it). *)
-fun dispatch_line{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t}(
+fun dispatch_line
+    {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
+(
     d: &DocText(t) >> DocText(t),
     stk: &Buf >> _,
     cur: int(cur),
@@ -810,7 +850,7 @@ fun dispatch_line{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le
 
 (* Resync table: entry m of n holds (start, old index) at words 2m and 2m+1;
    8n <= c bytes, checked once where the table is opened (blk_parse_until). *)
-fun resync_word{c,n:nat | 8 * n <= c}{m:nat | m < n}{f:nat | f < 2}(
+fun resync_word{c,n:nat | 8 * n <= c; c <= SZ_MAX}{m:nat | m < n}{f:nat | f < 2}(
     resync: !BufN(c),
     count: int(n),
     m: int(m),
@@ -820,7 +860,7 @@ fun resync_word{c,n:nat | 8 * n <= c}{m:nat | m < n}{f:nat | f < 2}(
 (* Binary search over entries lo..hi (static, hi < n); the candidate count
    hi+1-lo strictly shrinks, and mid stays inside the table by construction. *)
 fun bsearch_resync_range
-    {c,n:nat | 8 * n <= c}
+    {c,n:nat | 8 * n <= c; c <= SZ_MAX}
     {lo,hi:int | 0 <= lo; lo <= hi + 1; hi < n}
     .<hi+1-lo>.
 (resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)): NodeRef =
