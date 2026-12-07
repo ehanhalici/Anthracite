@@ -1,407 +1,468 @@
-fun decode_dyn{c:nat}(
-    src: !BufN(c),
-    n: int,
-    st: &BitS >> _,
-    tab: !BufN(16384),
-    dst: &Buf >> _
-): int = let
-    val hlit = iadd(read_bits(src, n, st, 5), 257)
-    val hdist = iadd(read_bits(src, n, st, 5), 1)
-    val hclen = iadd(read_bits(src, n, st, 4), 4)
-    val () = zero_buffer_range(tab, CLN, iadd(CLN, 19))
-    val () = read_cl(src, n, st, tab, hclen, 0)
-    val () = huff_build(tab, CLN, 19, CC, CS)
-    val () = zero_buffer_range(tab, LN, iadd(LN, 320))
-    val ok = read_lens(src, n, st, tab, iadd(hlit, hdist), 0, 0)
-    val () = huff_build(tab, LN, hlit, LC, LS)
-    val () = huff_build(tab, iadd(LN, hlit), hdist, DC, DS)
+(* ---- the code tables of one inflate run ----
+   lens holds the literal/length lengths and then the
+   distance lengths of a block, cll the lengths of the code-length alphabet; the three codes
+   (code-length cl, literal/length li, distance di; counts and symbols of each) are rebuilt for
+   every block. *)
+fun zero_lens_loop{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
+    lens: &(@[Len15][n]),
+    n: int(n),
+    i: int(i)
+): void =
+    if i >= n then
+        ()
+    else let
+        val () = lens.[i] := 0
+    in
+        zero_lens_loop(lens, n, i + 1)
+    end
+
+(* Header fields of a block: 2, 3, 4, 5 and 7 bits with the bound the field's width gives. *)
+prfn exp2_const_2(): EXP2(2, 4) = EXP2ind(EXP2ind(EXP2bas()))
+
+prfn exp2_const_3(): EXP2(3, 8) = EXP2ind(exp2_const_2())
+
+prfn exp2_const_4(): EXP2(4, 16) = EXP2ind(exp2_const_3())
+
+prfn exp2_const_5(): EXP2(5, 32) = EXP2ind(exp2_const_4())
+
+prfn exp2_const_7(): EXP2(7, 128) = EXP2ind(EXP2ind(exp2_const_5()))
+
+fun read2{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 4] int(v) = let
+    val (pf | @(p, v)) = read_bits(src, st, 2)
+    prval () = exp2_isfun(pf, exp2_const_2())
 in
-    if ieq(ok, 0) then
-        0
-    else
-        symloop(src, n, st, tab, dst)
+    v
 end
+
+fun read3{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 8] int(v) = let
+    val (pf | @(p, v)) = read_bits(src, st, 3)
+    prval () = exp2_isfun(pf, exp2_const_3())
+in
+    v
+end
+
+fun read4{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 16] int(v) = let
+    val (pf | @(p, v)) = read_bits(src, st, 4)
+    prval () = exp2_isfun(pf, exp2_const_4())
+in
+    v
+end
+
+fun read5{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 32] int(v) = let
+    val (pf | @(p, v)) = read_bits(src, st, 5)
+    prval () = exp2_isfun(pf, exp2_const_5())
+in
+    v
+end
+
+fun read7{c:nat}(src: !BufN(c), st: &BitSOf(c)): [v:nat | v < 128] int(v) = let
+    val (pf | @(p, v)) = read_bits(src, st, 7)
+    prval () = exp2_isfun(pf, exp2_const_7())
+in
+    v
+end
+
+(* ---- the symbols of a compressed block ----
+   One unit of the output budget is spent per symbol; every symbol appends at least one byte and the
+   loop already stops past PNG_MAX_INFLATE_BYTES output bytes. *)
+macdef PNG_INFLATE_SYMBOLS = 67117057
+
+fun symloop_loop{c:nat}{r:nat} .<r,1>. (
+    rem: int(r),
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf
+): bool =
+    if rem <= 0 then
+        false
+    else if buf_len(dst) > PNG_MAX_INFLATE_BYTES then
+        false
+    else if is_on(st.err) then
+        false
+    else let
+        val s = huff_decode(src, st, lic, lis, 288)
+    in
+        if s < 0 then
+            false
+        else if s = 256 then
+            true
+        else if s < 256 then let
+            val () = buf_push(dst, s)
+        in
+            symloop_loop(rem - 1, src, st, lic, lis, dic, dis, dst)
+        end else
+            sym_copy(rem, src, st, lic, lis, dic, dis, dst, s)
+    end
+
+and sym_copy{c:nat}{r:pos}{s:nat | 257 <= s; s <= 287} .<r,0>. (
+    rem: int(r),
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf,
+    s: int(s)
+): bool = let
+    val ln = length_of(src, st, s)
+    val dc = huff_decode(src, st, dic, dis, 32)
+    val dd = dist_of(src, st, dc)
+in
+    if copy_out(dst, dd, ln) then
+        symloop_loop(rem - 1, src, st, lic, lis, dic, dis, dst)
+    else
+        false
+end
+
+fun symloop{c:nat}(
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf
+): bool = symloop_loop(PNG_INFLATE_SYMBOLS, src, st, lic, lis, dic, dis, dst)
+
+(* ---- fixed block ---- *)
+fun set_fixed_loop{i:nat | i <= 288} .<288-i>. (lens: &(@[Len15][320]), i: int(i)): void =
+    if i >= 288 then
+        ()
+    else let
+        val () = lens.[i] := (
+            if i < 144 then
+                8
+            else if i < 256 then
+                9
+            else if i < 280 then
+                7
+            else
+                8
+        )
+    in
+        set_fixed_loop(lens, i + 1)
+    end
+
+fun set_dist5_loop{i:nat | i <= 32} .<32-i>. (lens: &(@[Len15][320]), i: int(i)): void =
+    if i >= 32 then
+        ()
+    else let
+        val () = lens.[288 + i] := 5
+    in
+        set_dist5_loop(lens, i + 1)
+    end
 
 fun decode_fixed{c:nat}(
     src: !BufN(c),
-    n: int,
-    st: &BitS >> _,
-    tab: !BufN(16384),
-    dst: &Buf >> _
-): int = let
-    val () = set_fixed(tab)
-    val () = set_dist5(tab)
-    val () = huff_build(tab, LN, 288, LC, LS)
-    val () = huff_build(tab, iadd(LN, 288), 32, DC, DS)
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf
+): bool = let
+    val () = set_fixed_loop(lens, 0)
+    val () = set_dist5_loop(lens, 0)
+    val () = huff_build(lens, lic, lis, 288, 0, 288)
+    val () = huff_build(lens, dic, dis, 32, 288, 32)
 in
-    symloop(src, n, st, tab, dst)
+    symloop(src, st, lic, lis, dic, dis, dst)
 end
 
-fun u16{c:nat}(src: !BufN(c), i: int): int =
-    iadd(src_byte(src, i), ishl(src_byte(src, iadd(i, 1)), 8))
+(* ---- dynamic block: the code lengths ---- *)
 
-fun stored_cp_loop{c:nat}{n,i:nat | i <= n} .<n-i>. (
+(* The order the code-length alphabet's lengths are stored in. *)
+fun cl_order{i:nat | i < 19}(i: int(i)): [v:nat | v < 19] int(v) =
+    if i = 0 then
+        16
+    else if i = 1 then
+        17
+    else if i = 2 then
+        18
+    else if i = 3 then
+        0
+    else if i = 4 then
+        8
+    else if i = 5 then
+        7
+    else if i = 6 then
+        9
+    else if i = 7 then
+        6
+    else if i = 8 then
+        10
+    else if i = 9 then
+        5
+    else if i = 10 then
+        11
+    else if i = 11 then
+        4
+    else if i = 12 then
+        12
+    else if i = 13 then
+        3
+    else if i = 14 then
+        13
+    else if i = 15 then
+        2
+    else if i = 16 then
+        14
+    else if i = 17 then
+        1
+    else
+        15
+
+fun read_cl_loop{c:nat}{n,i:nat | i <= n; n <= 19} .<n-i>. (
     src: !BufN(c),
-    dst: &Buf >> _,
-    at: int,
-    ln: int(n),
+    st: &BitSOf(c),
+    cl_lens: &(@[Len15][19]),
+    ncl: int(n),
     i: int(i)
 ): void =
-    if i >= ln then
+    if i >= ncl then
         ()
     else let
-        val () = buf_push(dst, src_byte(src, iadd(at, i)))
+        val v = read3(src, st)
+        val () = cl_lens.[cl_order(i)] := v
     in
-        stored_cp_loop(src, dst, at, ln, i + 1)
+        read_cl_loop(src, st, cl_lens, ncl, i + 1)
     end
 
-fun stored_cp{c:nat}(src: !BufN(c), dst: &Buf >> _, at: int, ln: int, i: int): void = let
-    val nn = nat_of(ln)
-    val ii = nat_of(i)
-in
-    if ii <= nn then
-        stored_cp_loop(src, dst, at, nn, ii)
-    else
+fun fill_lens_loop{nl:nat | nl <= SZ_MAX}{i,rep,k:nat | i + rep <= nl; k <= rep} .<rep-k>. (
+    lens: &(@[Len15][nl]),
+    i: int(i),
+    rep: int(rep),
+    v: Len15,
+    k: int(k)
+): void =
+    if k >= rep then
         ()
+    else let
+        val () = lens.[i + k] := v
+    in
+        fill_lens_loop(lens, i, rep, v, k + 1)
+    end
+
+(* Reads the nlen lengths, from i on: a length 0..15, or a repeat of the previous one or of zeros.
+   The cursor i only moves forward (by one, or by a repeat of at least 3) and stops at nlen, so nlen
+   - i is the measure; the three functions share it. *)
+fun read_lens_loop{c:nat}{nl,i:nat | i <= nl; nl <= 320} .<nl-i,2>. (
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    clc: &CountsOf(19),
+    cls: &SymsOf(19),
+    nlen: int(nl),
+    i: int(i),
+    prev: Len15
+): bool =
+    if i >= nlen then
+        true
+    else if is_on(st.err) then
+        false
+    else let
+        val s = huff_decode(src, st, clc, cls, 19)
+    in
+        if s < 0 then
+            false
+        else if s <= 15 then let
+            val () = lens.[i] := s
+        in
+            read_lens_loop(src, st, lens, clc, cls, nlen, i + 1, s)
+        end else
+            read_lens_code(src, st, lens, clc, cls, nlen, i, prev, s)
+    end
+
+and read_lens_code{c:nat}{nl,i:nat | i <= nl; nl <= 320}{s:nat | 16 <= s; s <= 18} .<nl-i,1>. (
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    clc: &CountsOf(19),
+    cls: &SymsOf(19),
+    nlen: int(nl),
+    i: int(i),
+    prev: Len15,
+    s: int(s)
+): bool =
+    if s = 16 then let
+        val rep = 3 + read2(src, st)
+    in
+        read_rep(src, st, lens, clc, cls, nlen, i, rep, prev)
+    end else if s = 17 then let
+        val rep = 3 + read3(src, st)
+    in
+        read_rep(src, st, lens, clc, cls, nlen, i, rep, 0)
+    end else let
+        val rep = 11 + read7(src, st)
+    in
+        read_rep(src, st, lens, clc, cls, nlen, i, rep, 0)
+    end
+
+and read_rep{c:nat}{nl,i:nat | i <= nl; nl <= 320}{rep:pos | rep <= 138} .<nl-i,0>. (
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    clc: &CountsOf(19),
+    cls: &SymsOf(19),
+    nlen: int(nl),
+    i: int(i),
+    rep: int(rep),
+    v: Len15
+): bool =
+    if i + rep > nlen then
+        false
+    else let
+        val () = fill_lens_loop(lens, i, rep, v, 0)
+    in
+        read_lens_loop(src, st, lens, clc, cls, nlen, i + rep, v)
+    end
+
+(* ---- dynamic block ---- *)
+fun decode_dyn{c:nat}(
+    src: !BufN(c),
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    cll: &(@[Len15][19]),
+    clc: &CountsOf(19),
+    cls: &SymsOf(19),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf
+): bool = let
+    val hlit = 257 + read5(src, st)
+    val hdist = 1 + read5(src, st)
+    val hclen = 4 + read4(src, st)
+    val () = zero_lens_loop(cll, 19, 0)
+    val () = read_cl_loop(src, st, cll, hclen, 0)
+    val () = huff_build(cll, clc, cls, 19, 0, 19)
+in
+    if read_lens_loop(src, st, lens, clc, cls, hlit + hdist, 0, 0) then let
+        val () = huff_build(lens, lic, lis, 288, 0, hlit)
+        val () = huff_build(lens, dic, dis, 32, hlit, hdist)
+    in
+        symloop(src, st, lic, lis, dic, dis, dst)
+    end else
+        false
 end
 
-fun decode_stored{c:nat}(src: !BufN(c), n: int, st: &BitS >> _, dst: &Buf >> _): int = let
-    val () = bitalign(st)
-    val ln = u16(src, st.p)
-    val nlen = u16(src, iadd(st.p, 2))
+(* ---- stored block ----
+   The window is dropped (its whole bytes are lost with it, as they always were), the length and its
+   complement follow at the stream position, then the bytes. *)
+fun decode_stored{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf): bool = let
+    val () = st.acc := 0
+    val () = st.nb := 0
+    val p = st.p
+    val n = st.n
 in
-    if ine(iand(iadd(ln, nlen), WORD16_MAX_VALUE), WORD16_MAX_VALUE) then
-        0
-    else if igt(iadd(st.p, iadd(ln, 4)), n) then
-        0
+    if p + 4 > n then
+        false
     else let
-        val () = stored_cp(src, dst, iadd(st.p, 4), ln, 0)
-        val () = st.p := iadd(st.p, iadd(ln, 4))
+        val ln = bufn_get(src, p) + 256 * bufn_get(src, p + 1)
+        val nlen = bufn_get(src, p + 2) + 256 * bufn_get(src, p + 3)
     in
-        1
+        if ln + nlen <> 65535 then
+            false
+        else if p + 4 + ln > n then
+            false
+        else let
+            val () = buf_append_range(dst, src, p + 4, ln)
+            val () = st.p := p + 4 + ln
+        in
+            true
+        end
     end
 end
 
-datatype DeflateBlock =
-      BlkStored
-    | BlkFixed
-    | BlkDyn
-    | BlkBad
-
-fun block_of(n: int): DeflateBlock =
-    if ieq(n, 0) then
-        BlkStored()
-    else if ieq(n, 1) then
-        BlkFixed()
-    else if ieq(n, 2) then
-        BlkDyn()
-    else
-        BlkBad()
-
-(* Every finished block consumes at least ten input bits, so the number of
-   blocks is below the input length in bytes: that length plus one bounds it. *)
+(* ---- the blocks ----
+   Every finished block consumes at least ten input bits, so the number of blocks is below the input
+   length in bytes: that length plus one bounds it. *)
 fun blocks_loop{c:nat}{r:nat} .<r>. (
     rem: int(r),
     src: !BufN(c),
-    n: int,
-    st: &BitS >> _,
-    tab: !BufN(16384),
-    dst: &Buf >> _
-): int =
-    if rem <= 0 then
-        0
-    else if is_on(st.err) then
-        0
-    else let
-        val fin = read_one_bit(src, n, st)
-        val ty = block_of(read_bits(src, n, st, 2))
-        val ok =
-            case+ ty of
-            | BlkStored() => decode_stored(src, n, st, dst)
-            | BlkFixed() => decode_fixed(src, n, st, tab, dst)
-            | BlkDyn() => decode_dyn(src, n, st, tab, dst)
-            | BlkBad() => 0
-    in
-        if ieq(ok, 0) then
-            0
-        else if ieq(fin, 1) then
-            1
-        else
-            blocks_loop(rem - 1, src, n, st, tab, dst)
-    end
-
-fun blocks{c:nat}(
-    src: !BufN(c),
-    n: int,
-    st: &BitS >> _,
-    tab: !BufN(16384),
-    dst: &Buf >> _
-): int = let
-    val nn = nat_of(n)
-in
-    blocks_loop(nn + 1, src, n, st, tab, dst)
-end
-
-fun inflate{c:nat}(src: !BufN(c), n: int, dst: &Buf >> _): int = let
-    val cmf = src_byte(src, 0)
-    val flg = src_byte(src, 1)
-    val tab = bufn_make(INFLATE_TAB_INITIAL_BYTES)
-    var st: BitS = @{p = 2, nb = 0, acc = 0, err = Off}
-    val () =
-        if iand(flg, 32) <> 0 then
-            st.p := iadd(st.p, 4)
-        else
-            ()
-    val ok =
-        if ine(iand(cmf, 15), 8) then
-            0
-        else
-            blocks(src, n, st, tab, dst)
-    val () = bufn_free(tab)
-in
-    ok
-end
-
-(* A length or dimension of 2^30 or more is capped at 2^30: it exceeds every
-   real chunk and the dimension limit, and keeps the arithmetic in range. *)
-fun be32{c:nat}(src: !BufN(c), i: int): int =
-    if ige(src_byte(src, i), 64) then
-        1073741824
-    else
-        iadd(
-            ishl(src_byte(src, i), 24),
-            iadd(
-                ishl(src_byte(src, iadd(i, 1)), 16),
-                iadd(ishl(src_byte(src, iadd(i, 2)), 8), src_byte(src, iadd(i, 3)))
-            )
-        )
-
-fun four{c:nat}(src: !BufN(c), i: int, a: int, b: int, c: int, d: int): bool =
-    ieq(src_byte(src, i), a)
-        andalso ieq(src_byte(src, iadd(i, 1)), b)
-        andalso ieq(src_byte(src, iadd(i, 2)), c)
-        andalso ieq(src_byte(src, iadd(i, 3)), d)
-
-fun paeth(a: int, b: int, c: int): int = let
-    val p = isub(iadd(a, b), c)
-    val pa = iabs(isub(p, a))
-    val pb = iabs(isub(p, b))
-    val pc = iabs(isub(p, c))
-in
-    if ile(pa, pb) andalso ile(pa, pc) then
-        a
-    else if ile(pb, pc) then
-        b
-    else
-        c
-end
-
-datatype PngFilt =
-      FiltNone
-    | FiltSub
-    | FiltUp
-    | FiltAvg
-    | FiltPaeth
-
-fun filt_of(n: int): PngFilt =
-    if ieq(n, 1) then
-        FiltSub()
-    else if ieq(n, 2) then
-        FiltUp()
-    else if ieq(n, 3) then
-        FiltAvg()
-    else if ieq(n, 4) then
-        FiltPaeth()
-    else
-        FiltNone()
-
-fun pred_of(f: PngFilt, left: int, up: int, ul: int): int =
-    case+ f of
-    | FiltSub() => left
-    | FiltUp() => up
-    | FiltAvg() => idiv(iadd(left, up), 2)
-    | FiltPaeth() => paeth(left, up, ul)
-    | FiltNone() => 0
-
-(* One raw row: ys is its first byte and ys + stride <= nr (checked once per
-   row); yu is the row above (hasup) with yu + stride <= nr. The neighbours
-   are read exactly as out_at did: left of the row start and above the first
-   row read as 0. *)
-fun unfilter_px
-    {ci,nr:nat}
-    {ys,stride,yu:nat | ys + stride <= nr; yu + stride <= nr}
-    {x:nat | x <= stride}
-    .<stride-x>.
-(
-    inf: !BufN(ci),
-    raw: !BufN(nr),
-    base: int,
-    ys: int(ys),
-    yu: int(yu),
-    hasup: bool,
-    stride: int(stride),
-    bpp: int,
-    f: PngFilt,
-    x: int(x)
-): void =
-    if x >= stride then
-        ()
-    else let
-        val v = src_byte(inf, iadd(base, x))
-        val xb = airlock_int(isub(x, bpp))
-        val left =
-            if xb >= 0 then
-                (if xb < stride then bufn_get(raw, ys + xb) else 0)
-            else
-                0
-        val up = if hasup then bufn_get(raw, yu + x) else 0
-        val ul =
-            if hasup then (
-                if xb >= 0 then
-                    (if xb < stride then bufn_get(raw, yu + xb) else 0)
-                else
-                    0
-            ) else
-                0
-        val pred = pred_of(f, left, up, ul)
-        val () = bufn_set(raw, ys + x, iand(iadd(v, pred), 255))
-    in
-        unfilter_px(inf, raw, base, ys, yu, hasup, stride, bpp, f, x + 1)
-    end
-
-fun unfilter_row_up{ci,nr:nat}{ys,s:nat | ys + s <= nr}(
-    inf: !BufN(ci),
-    raw: !BufN(nr),
-    base: int,
-    ys: int(ys),
-    s: int(s),
-    bpp: int,
-    y: int,
-    f: PngFilt
+    st: &BitSOf(c),
+    lens: &(@[Len15][320]),
+    cll: &(@[Len15][19]),
+    clc: &CountsOf(19),
+    cls: &SymsOf(19),
+    lic: &CountsOf(288),
+    lis: &SymsOf(288),
+    dic: &CountsOf(32),
+    dis: &SymsOf(32),
+    dst: &Buf
 ): bool =
-    if y >= 1 then let
-        val yu = airlock_int(imul(isub(y, 1), s))
-    in
-        if yu >= 0 then (
-            if yu + s <= bufn_capacity(raw) then let
-                val () = unfilter_px(inf, raw, base, ys, yu, true, s, bpp, f, 0)
-            in
-                true
-            end else
+    if rem <= 0 then
+        false
+    else if is_on(st.err) then
+        false
+    else let
+        val fin = read_one_bit(src, st)
+        val ty = read2(src, st)
+        val ok: bool =
+            if ty = 0 then
+                decode_stored(src, st, dst)
+            else if ty = 1 then
+                decode_fixed(src, st, lens, lic, lis, dic, dis, dst)
+            else if ty = 2 then
+                decode_dyn(src, st, lens, cll, clc, cls, lic, lis, dic, dis, dst)
+            else
                 false
+    in
+        if ok then (
+            if fin = 1 then
+                true
+            else
+                blocks_loop(rem - 1, src, st, lens, cll, clc, cls, lic, lis, dic, dis, dst)
         ) else
             false
-    end else let
-        val () = unfilter_px(inf, raw, base, ys, 0, false, s, bpp, f, 0)
-    in
-        true
     end
 
-(* False when the row does not fit the raw buffer: the image is rejected. *)
-fun unfilter_row{ci,nr:nat}(
-    inf: !BufN(ci),
-    raw: !BufN(nr),
-    base: int,
-    stride: int,
-    bpp: int,
-    y: int,
-    f: int
+(* The tables live on the stack for the whole stream: about 24 KB. *)
+fun blocks{c:nat}(src: !BufN(c), st: &BitSOf(c), dst: &Buf): bool = let
+    var lens: @[Len15][320]
+    var cll: @[Len15][19]
+    var clc: @[CountOf(19)][16]
+    var cls: @[SymOf(19)][304]
+    var lic: @[CountOf(288)][16]
+    var lis: @[SymOf(288)][4608]
+    var dic: @[CountOf(32)][16]
+    var dis: @[SymOf(32)][512]
+    val () = array_initize_elt<Len15>(lens, i2sz(320), 0)
+    val () = array_initize_elt<Len15>(cll, i2sz(19), 0)
+    val () = huff_init(clc, cls, 19)
+    val () = huff_init(lic, lis, 288)
+    val () = huff_init(dic, dis, 32)
+    val rem = st.n + 1
+in
+    blocks_loop(rem, src, st, lens, cll, clc, cls, lic, lis, dic, dis, dst)
+end
+
+(* The zlib stream of n >= 3 bytes: the deflate method, an optional dictionary id skipped, then the
+   blocks. The checksum is not read. *)
+fun inflate{c:nat}{m:nat | 3 <= m; m <= c; m <= SZ_MAX}(
+    src: !BufN(c),
+    n: int(m),
+    dst: &Buf
 ): bool = let
-    val s = airlock_int(stride)
-    val ys = airlock_int(imul(y, stride))
+    val cmf = bufn_get(src, 0)
+    val flg = bufn_get(src, 1)
+    var st: BitSOf(c) = @{
+        p = (if (flg / 32) % 2 = 1 then 6 else 2),
+        n = n,
+        nb = 0,
+        acc = 0,
+        err = Off
+    }
 in
-    if s < 0 then
-        false
-    else if ys < 0 then
-        false
-    else if ys + s > bufn_capacity(raw) then
+    if cmf % 16 <> 8 then
         false
     else
-        unfilter_row_up(inf, raw, base, ys, s, bpp, y, filt_of(f))
+        blocks(src, st, dst)
 end
-
-fun unfilter_rows_loop{ci,nr:nat}{h,y:nat | y <= h} .<h-y>. (
-    inf: !BufN(ci),
-    raw: !BufN(nr),
-    stride: int,
-    bpp: int,
-    h: int(h),
-    y: int(y),
-    p: int
-): int =
-    if y >= h then
-        1
-    else if ige(p, bufn_len(inf)) then
-        0
-    else let
-        val f = src_byte(inf, p)
-    in
-        if unfilter_row(inf, raw, iadd(p, 1), stride, bpp, y, f) then
-            unfilter_rows_loop(inf, raw, stride, bpp, h, y + 1, iadd(p, iadd(stride, 1)))
-        else
-            0
-    end
-
-fun unfilter_rows{ci:nat}{nr:nat}(
-    inf: !BufN(ci),
-    raw: !BufN(nr),
-    stride: int,
-    bpp: int,
-    h: int,
-    y: int,
-    p: int
-): int = let
-    val hh = nat_of(h)
-    val yy = nat_of(y)
-in
-    if yy <= hh then
-        unfilter_rows_loop(inf, raw, stride, bpp, hh, yy, p)
-    else
-        1
-end
-
-fun unfilter{ci:nat}{nr:nat}(inf: !BufN(ci), w: int, h: int, bpp: int, raw: !BufN(nr)): int =
-    unfilter_rows(inf, raw, imul(w, bpp), bpp, h, 0, 0)
-
-fun append_rgba_pixel(dst: &Buf >> _, r: int, g: int, b: int, a: int): void = let
-    val () = buf_push(dst, r)
-    val () = buf_push(dst, g)
-    val () = buf_push(dst, b)
-in
-    buf_push(dst, a)
-end
-
-datatype PngColor =
-      ColGray
-    | ColRgb
-    | ColGrayA
-    | ColRgba
-    | ColOther
-
-fun color_of(n: int): PngColor =
-    if ieq(n, 0) then
-        ColGray()
-    else if ieq(n, 2) then
-        ColRgb()
-    else if ieq(n, 4) then
-        ColGrayA()
-    else if ieq(n, 6) then
-        ColRgba()
-    else
-        ColOther()
-
-fun color_bpp(k: PngColor): int =
-    case+ k of
-    | ColGray() => 1
-    | ColRgb() => 3
-    | ColGrayA() => 2
-    | ColRgba() => 4
-    | ColOther() => 0
-
-fun color_stride(k: PngColor, w: int): int =
-    case+ k of
-    | ColGray() => w
-    | ColGrayA() => imul(w, 2)
-    | ColRgb() => imul(w, 3)
-    | ColRgba() => imul(w, 4)
-    | ColOther() => imul(w, 4)

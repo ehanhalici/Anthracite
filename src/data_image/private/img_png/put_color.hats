@@ -1,513 +1,663 @@
-(* Pixel records of one raw row: k bytes per pixel, row span checked once per
-   row in expand_row, so the pixel reads below are proven. *)
-fun expand_px1{nr:nat}{b,w:nat | b + w <= nr}{x:nat | x <= w} .<w-x>. (
-    dst: &Buf >> _,
-    raw: !BufN(nr),
+(* ---- raw rows ----
+   A raw image of h rows of s bytes holds r * s bytes for the r rows left; taking a row is proven
+   (rem >= s) and leaves the product of the rows after it. *)
+prfn row_take{r,s,rem:nat | 1 <= r}(pf: MUL(r, s, rem)): [s <= rem] MUL(r - 1, s, rem - s) = let
+    prval pf1 = mul_add_const{~1}(pf)
+    prval () = mul_nat_nat_nat(pf1)
+in
+    pf1
+end
+
+(* ---- the filters of a scanline ---- *)
+datatype PngFilt =
+      FiltNone
+    | FiltSub
+    | FiltUp
+    | FiltAvg
+    | FiltPaeth
+
+fun filt_of(n: int): PngFilt =
+    if n = 1 then
+        FiltSub()
+    else if n = 2 then
+        FiltUp()
+    else if n = 3 then
+        FiltAvg()
+    else if n = 4 then
+        FiltPaeth()
+    else
+        FiltNone()
+
+(* |x - y| of two small values. *)
+fun abs_diff{x,y:int | ~1024 <= x; x <= 1024; ~1024 <= y; y <= 1024}(
+    x: int(x),
+    y: int(y)
+): [d:nat | d <= 2048] int(d) = if x >= y then x - y else y - x
+
+fun paeth{a,b,c:nat | a < 256; b < 256; c < 256}(
+    a: int(a),
     b: int(b),
-    w: int(w),
+    c: int(c)
+): [r:nat | r < 256] int(r) = let
+    val p = a + b - c
+    val pa = abs_diff(p, a)
+    val pb = abs_diff(p, b)
+    val pc = abs_diff(p, c)
+in
+    if pa <= pb andalso pa <= pc then
+        a
+    else if pb <= pc then
+        b
+    else
+        c
+end
+
+fun pred_of{l,u,k:nat | l < 256; u < 256; k < 256}(
+    f: PngFilt,
+    left: int(l),
+    up: int(u),
+    ul: int(k)
+): [r:nat | r < 256] int(r) =
+    case+ f of
+    | FiltSub() => left
+    | FiltUp() => up
+    | FiltAvg() => (left + up) / 2
+    | FiltPaeth() => paeth(left, up, ul)
+    | FiltNone() => 0
+
+(* The byte bpp to the left in the row at pos, or 0 left of the row start. *)
+fun left_byte{nc:nat | nc <= SZ_MAX}{pos,x,bpp:nat | pos + x < nc}(
+    raw: !BufN(nc),
+    pos: int(pos),
+    x: int(x),
+    bpp: int(bpp)
+): [v:nat | v < 256] int(v) =
+    if x >= bpp then
+        bufn_get(raw, pos + x - bpp)
+    else
+        0
+
+(* One raw row ys .. ys + s of the first image row: the row above reads as 0. *)
+fun unfilter_px_first
+    {ci,nc:nat | ci <= SZ_MAX; nc <= SZ_MAX}
+    {ys,s,base,bpp:nat | ys + s <= nc; base + s <= ci}
+    {x:nat | x <= s}
+    .<s-x>.
+(
+    inf: !BufN(ci),
+    raw: !BufN(nc),
+    base: int(base),
+    ys: int(ys),
+    s: int(s),
+    bpp: int(bpp),
+    f: PngFilt,
     x: int(x)
 ): void =
-    if x >= w then
+    if x >= s then
         ()
     else let
-        val g = bufn_get(raw, b + x)
-        val () = append_rgba_pixel(dst, g, g, g, 255)
+        val v = bufn_get(inf, base + x)
+        val left = left_byte(raw, ys, x, bpp)
+        val pred = pred_of(f, left, 0, 0)
+        val () = bufn_set(raw, ys + x, (v + pred) % 256)
     in
-        expand_px1(dst, raw, b, w, x + 1)
+        unfilter_px_first(inf, raw, base, ys, s, bpp, f, x + 1)
     end
 
-fun expand_px2{nr:nat}{b,w:nat | b + 2 * w <= nr}{x:nat | x <= w} .<w-x>. (
-    dst: &Buf >> _,
-    raw: !BufN(nr),
-    b: int(b),
-    w: int(w),
+(* One raw row of a later image row: yu is the start of the row above. *)
+fun unfilter_px_up
+    {ci,nc:nat | ci <= SZ_MAX; nc <= SZ_MAX}
+    {yu,ys,s,base,bpp:nat | yu + s <= nc; ys + s <= nc; base + s <= ci}
+    {x:nat | x <= s}
+    .<s-x>.
+(
+    inf: !BufN(ci),
+    raw: !BufN(nc),
+    base: int(base),
+    ys: int(ys),
+    yu: int(yu),
+    s: int(s),
+    bpp: int(bpp),
+    f: PngFilt,
     x: int(x)
 ): void =
-    if x >= w then
+    if x >= s then
         ()
     else let
-        val g = bufn_get(raw, b + 2 * x)
-        val a = bufn_get(raw, b + 2 * x + 1)
-        val () = append_rgba_pixel(dst, g, g, g, a)
+        val v = bufn_get(inf, base + x)
+        val left = left_byte(raw, ys, x, bpp)
+        val up = bufn_get(raw, yu + x)
+        val ul = left_byte(raw, yu, x, bpp)
+        val pred = pred_of(f, left, up, ul)
+        val () = bufn_set(raw, ys + x, (v + pred) % 256)
     in
-        expand_px2(dst, raw, b, w, x + 1)
+        unfilter_px_up(inf, raw, base, ys, yu, s, bpp, f, x + 1)
     end
 
-fun expand_px3{nr:nat}{b,w:nat | b + 3 * w <= nr}{x:nat | x <= w} .<w-x>. (
-    dst: &Buf >> _,
-    raw: !BufN(nr),
-    b: int(b),
-    w: int(w),
-    x: int(x)
-): void =
-    if x >= w then
-        ()
-    else let
-        val r = bufn_get(raw, b + 3 * x)
-        val g = bufn_get(raw, b + 3 * x + 1)
-        val bl = bufn_get(raw, b + 3 * x + 2)
-        val () = append_rgba_pixel(dst, r, g, bl, 255)
-    in
-        expand_px3(dst, raw, b, w, x + 1)
-    end
-
-fun expand_px4{nr:nat}{b,w:nat | b + 4 * w <= nr}{x:nat | x <= w} .<w-x>. (
-    dst: &Buf >> _,
-    raw: !BufN(nr),
-    b: int(b),
-    w: int(w),
-    x: int(x)
-): void =
-    if x >= w then
-        ()
-    else let
-        val r = bufn_get(raw, b + 4 * x)
-        val g = bufn_get(raw, b + 4 * x + 1)
-        val bl = bufn_get(raw, b + 4 * x + 2)
-        val a = bufn_get(raw, b + 4 * x + 3)
-        val () = append_rgba_pixel(dst, r, g, bl, a)
-    in
-        expand_px4(dst, raw, b, w, x + 1)
-    end
-
-(* The raw buffer holds w * bpp * h bytes (png_raw_init) for validated
-   dimensions, so every row span fits; if one did not, the row is not written
-   and false rejects the image. *)
-fun expand_row{nr:nat}{w:nat}(
-    dst: &Buf >> _,
-    raw: !BufN(nr),
-    y: int,
-    w: int(w),
-    kind: PngColor
+(* The rows after the first. The cursor p is the filter byte of the next row in the inflated stream;
+   the rem raw bytes and the r rows left are inside the capacities (rows read only inside the
+   inflated buffer, whose bytes past its length are 0, as before). A row that starts past the
+   inflated length rejects the image. *)
+fun unfilter_rest
+    {ci,nc:nat | ci <= SZ_MAX; nc <= SZ_MAX}
+    {r,rem,s,bpp,p,yu:nat | yu + s + rem <= nc; p + rem + r <= ci}
+    .<r>.
+(
+    pf: MUL(r, s, rem) | inf: !BufN(ci),
+    raw: !BufN(nc),
+    r: int(r),
+    rem: int(rem),
+    s: int(s),
+    bpp: int(bpp),
+    p: int(p),
+    yu: int(yu)
 ): bool =
-    case+ kind of
-    | ColGray() => let
-            val b = airlock_int(imul(y, w))
-        in
-            if b >= 0 then (
-                if b + w <= bufn_capacity(raw) then let
-                    val () = expand_px1(dst, raw, b, w, 0)
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
-        end
-    | ColGrayA() => let
-            val b = airlock_int(imul(y, imul(w, 2)))
-        in
-            if b >= 0 then (
-                if b + 2 * w <= bufn_capacity(raw) then let
-                    val () = expand_px2(dst, raw, b, w, 0)
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
-        end
-    | ColRgb() => let
-            val b = airlock_int(imul(y, imul(w, 3)))
-        in
-            if b >= 0 then (
-                if b + 3 * w <= bufn_capacity(raw) then let
-                    val () = expand_px3(dst, raw, b, w, 0)
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
-        end
-    | ColRgba() => let
-            val b = airlock_int(imul(y, imul(w, 4)))
-        in
-            if b >= 0 then (
-                if b + 4 * w <= bufn_capacity(raw) then let
-                    val () = expand_px4(dst, raw, b, w, 0)
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
-        end
-    | ColOther() => let
-            val b = airlock_int(imul(y, imul(w, 4)))
-        in
-            if b >= 0 then (
-                if b + 4 * w <= bufn_capacity(raw) then let
-                    val () = expand_px4(dst, raw, b, w, 0)
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
-        end
+    if r <= 0 then
+        true
+    else if p >= bufn_len(inf) then
+        false
+    else let
+        prval pf1 = row_take(pf)
+        val f = bufn_get(inf, p)
+        val () = unfilter_px_up(inf, raw, p + 1, yu + s, yu, s, bpp, filt_of(f), 0)
+    in
+        unfilter_rest(pf1 | inf, raw, r - 1, rem - s, s, bpp, p + s + 1, yu + s)
+    end
 
-fun expand_rows{nr:nat}{w,h:nat}{y:nat | y <= h} .<h-y>. (
-    dst: &Buf >> _,
-    raw: !BufN(nr),
+(* All rows: the first, then the rest. nr = h * s raw bytes; the inflated buffer holds nr + h. *)
+fun unfilter_rows{ci,nc:nat | ci <= SZ_MAX; nc <= SZ_MAX}{h,s,nr,bpp:nat | nr <= nc; nr + h <= ci}(
+    pf: MUL(h, s, nr) | inf: !BufN(ci),
+    raw: !BufN(nc),
+    h: int(h),
+    nr: int(nr),
+    s: int(s),
+    bpp: int(bpp)
+): bool =
+    if h <= 0 then
+        true
+    else if 0 >= bufn_len(inf) then
+        false
+    else let
+        prval pf1 = row_take(pf)
+        val f = bufn_get(inf, 0)
+        val () = unfilter_px_first(inf, raw, 1, 0, s, bpp, filt_of(f), 0)
+    in
+        unfilter_rest(pf1 | inf, raw, h - 1, nr - s, s, bpp, s + 1, 0)
+    end
+
+(* ---- pixels ----
+   Every pixel of a raw row is written as four bytes red, green, blue, alpha. *)
+fun put_rgba{nd:nat | nd <= SZ_MAX}{o:nat | o + 4 <= nd}(
+    dst: !BufN(nd),
+    o: int(o),
+    r: int,
+    g: int,
+    b: int,
+    a: int
+): void = let
+    val () = bufn_set(dst, o, r)
+    val () = bufn_set(dst, o + 1, g)
+    val () = bufn_set(dst, o + 2, b)
+in
+    bufn_set(dst, o + 3, a)
+end
+
+fun expand_px1
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {rb,o,w:nat | rb + w <= nc; o + 4 * w <= nd}
+    {x:nat | x <= w}
+    .<w-x>.
+(raw: !BufN(nc), dst: !BufN(nd), rb: int(rb), o: int(o), w: int(w), x: int(x)): void =
+    if x >= w then
+        ()
+    else let
+        val g = bufn_get(raw, rb + x)
+        val () = put_rgba(dst, o + 4 * x, g, g, g, 255)
+    in
+        expand_px1(raw, dst, rb, o, w, x + 1)
+    end
+
+fun expand_px2
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {rb,o,w:nat | rb + 2 * w <= nc; o + 4 * w <= nd}
+    {x:nat | x <= w}
+    .<w-x>.
+(raw: !BufN(nc), dst: !BufN(nd), rb: int(rb), o: int(o), w: int(w), x: int(x)): void =
+    if x >= w then
+        ()
+    else let
+        val g = bufn_get(raw, rb + 2 * x)
+        val a = bufn_get(raw, rb + 2 * x + 1)
+        val () = put_rgba(dst, o + 4 * x, g, g, g, a)
+    in
+        expand_px2(raw, dst, rb, o, w, x + 1)
+    end
+
+fun expand_px3
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {rb,o,w:nat | rb + 3 * w <= nc; o + 4 * w <= nd}
+    {x:nat | x <= w}
+    .<w-x>.
+(raw: !BufN(nc), dst: !BufN(nd), rb: int(rb), o: int(o), w: int(w), x: int(x)): void =
+    if x >= w then
+        ()
+    else let
+        val r = bufn_get(raw, rb + 3 * x)
+        val g = bufn_get(raw, rb + 3 * x + 1)
+        val bl = bufn_get(raw, rb + 3 * x + 2)
+        val () = put_rgba(dst, o + 4 * x, r, g, bl, 255)
+    in
+        expand_px3(raw, dst, rb, o, w, x + 1)
+    end
+
+fun expand_px4
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {rb,o,w:nat | rb + 4 * w <= nc; o + 4 * w <= nd}
+    {x:nat | x <= w}
+    .<w-x>.
+(raw: !BufN(nc), dst: !BufN(nd), rb: int(rb), o: int(o), w: int(w), x: int(x)): void =
+    if x >= w then
+        ()
+    else let
+        val r = bufn_get(raw, rb + 4 * x)
+        val g = bufn_get(raw, rb + 4 * x + 1)
+        val bl = bufn_get(raw, rb + 4 * x + 2)
+        val a = bufn_get(raw, rb + 4 * x + 3)
+        val () = put_rgba(dst, o + 4 * x, r, g, bl, a)
+    in
+        expand_px4(raw, dst, rb, o, w, x + 1)
+    end
+
+(* One raw row of s = bpp * w bytes at rb, its w pixels at o. *)
+fun expand_row
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {rb,o,w,s,bpp:nat | 1 <= bpp; bpp <= 4; rb + s <= nc; o + 4 * w <= nd}
+(
+    pfb: MUL(bpp, w, s) | raw: !BufN(nc),
+    dst: !BufN(nd),
+    rb: int(rb),
+    o: int(o),
+    w: int(w),
+    bpp: int(bpp)
+): void =
+    if bpp = 1 then let
+        prval () = mul_isfun(pfb, mul_make{1,w}())
+    in
+        expand_px1(raw, dst, rb, o, w, 0)
+    end else if bpp = 2 then let
+        prval () = mul_isfun(pfb, mul_make{2,w}())
+    in
+        expand_px2(raw, dst, rb, o, w, 0)
+    end else if bpp = 3 then let
+        prval () = mul_isfun(pfb, mul_make{3,w}())
+    in
+        expand_px3(raw, dst, rb, o, w, 0)
+    end else let
+        prval () = mul_isfun(pfb, mul_make{4,w}())
+    in
+        expand_px4(raw, dst, rb, o, w, 0)
+    end
+
+fun expand_rows
+    {nc,nd:nat | nc <= SZ_MAX; nd <= SZ_MAX}
+    {r,rem,remPx,w,s,bpp,rb,o:nat | 1 <= bpp; bpp <= 4; rb + rem <= nc; o + 4 * remPx <= nd}
+    .<r>.
+(
+    pfs: MUL(r, s, rem), pfp: MUL(r, w, remPx), pfb: MUL(bpp, w, s) | raw: !BufN(nc),
+    dst: !BufN(nd),
+    r: int(r),
+    rem: int(rem),
+    remPx: int(remPx),
+    w: int(w),
+    s: int(s),
+    bpp: int(bpp),
+    rb: int(rb),
+    o: int(o)
+): void =
+    if r <= 0 then
+        ()
+    else let
+        prval pfs1 = row_take(pfs)
+        prval pfp1 = row_take(pfp)
+        val () = expand_row(pfb | raw, dst, rb, o, w, bpp)
+    in
+        expand_rows(
+            pfs1, pfp1, pfb | raw,
+            dst,
+            r - 1,
+            rem - s,
+            remPx - w,
+            w,
+            s,
+            bpp,
+            rb + s,
+            o + 4 * w
+        )
+    end
+
+(* ---- the chunks ---- *)
+
+(* A length or dimension of 2^30 or more is capped at 2^30: it exceeds every real chunk and the
+   dimension limit, and keeps the arithmetic in range. *)
+fun be32{c:nat | c <= SZ_MAX}{p:nat | p + 4 <= c}(
+    src: !BufN(c),
+    p: int(p)
+): [v:nat | v <= 1073741824] int(v) = let
+    val b0 = bufn_get(src, p)
+in
+    if b0 >= 64 then
+        1073741824
+    else
+        16777216 * b0
+            + 65536 * bufn_get(src, p + 1)
+            + 256 * bufn_get(src, p + 2)
+            + bufn_get(src, p + 3)
+end
+
+(* The header fields are read where a short chunk ends the file: a byte outside the buffer reads as
+   0. *)
+fun hdr_byte{c:nat}{i:nat}(src: !BufN(c), i: int(i)): [v:nat | v < 256] int(v) =
+    if i < bufn_capacity(src) then
+        bufn_get(src, i)
+    else
+        0
+
+fun hdr_be32{c:nat}{i:nat | i <= 2000000000}(
+    src: !BufN(c),
+    i: int(i)
+): [v:nat | v <= 1073741824] int(v) = let
+    val b0 = hdr_byte(src, i)
+in
+    if b0 >= 64 then
+        1073741824
+    else
+        16777216 * b0
+            + 65536 * hdr_byte(src, i + 1)
+            + 256 * hdr_byte(src, i + 2)
+            + hdr_byte(src, i + 3)
+end
+
+(* The one parse of the image header, the last IHDR of the stream: an image this decoder takes (both
+   sides 1..PNG_SIDE, at most PNG_PIXELS pixels, 8 bits per sample, not interlaced, grey, grey with
+   alpha, colour or colour with alpha) with its bytes per pixel less one, or none (all fields 0). *)
+typedef PngHdr = [b:bool][w,h,x:nat |
+    w <= PNG_SIDE;
+    h <= PNG_SIDE;
+    x <= 3;
+    b || (w == 0 && h == 0 && x == 0)
+] @{
+    usable = bool(b),
+    w = int(w),
+    h = int(h),
+    bx = int(x)
+}
+
+fun png_hdr_none(): PngHdr = @{usable = false, w = 0, h = 0, bx = 0}
+
+(* Bytes per pixel less one of a colour type; 4 when the decoder takes none. *)
+fun png_color_bx(kind: int): [x:nat | x <= 4] int(x) =
+    if kind = 0 then
+        0
+    else if kind = 4 then
+        1
+    else if kind = 2 then
+        2
+    else if kind = 6 then
+        3
+    else
+        4
+
+fun png_hdr_of{w,h:nat | w <= PNG_SIDE; h <= PNG_SIDE}(
     w: int(w),
     h: int(h),
-    kind: PngColor,
-    y: int(y)
-): bool =
-    if y >= h then
-        true
-    else if expand_row(dst, raw, y, w, kind) then
-        expand_rows(dst, raw, w, h, kind, y + 1)
-    else
-        false
-
-fun expand_bn{nr:nat}(raw: !BufN(nr), dst: &Buf >> _, w: int, h: int, kind: PngColor): bool = let
-    val ww = airlock_int(w)
-    val hh = airlock_int(h)
+    depth: int,
+    kind: int,
+    inter: int
+): PngHdr = let
+    val (pf | px) = arith_mul_bounded{PNG_SIDE,PNG_SIDE}(w, h)
+    val x = png_color_bx(kind)
 in
-    if ww <= 0 then
-        true
-    else if hh <= 0 then
-        true
+    if px > PNG_MAX_PIXELS then
+        png_hdr_none()
+    else if depth <> 8 then
+        png_hdr_none()
+    else if inter = 1 then
+        png_hdr_none()
+    else if x > 3 then
+        png_hdr_none()
     else
-        expand_rows(dst, raw, ww, hh, kind, 0)
+        @{usable = true, w = w, h = h, bx = x}
 end
 
-fun expand(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, y: int, x: int): bool = let
-    val () = buf_index_var(raw)
-    val ok = expand_bn(raw, dst, w, h, color_of(kind))
-    val () = buf_unindex_var(raw)
+fun png_ihdr{c:nat}{data:nat | data <= SZ_MAX}(src: !BufN(c), data: int(data)): PngHdr = let
+    val w = hdr_be32(src, data)
+    val h = hdr_be32(src, data + 4)
+    val depth = hdr_byte(src, data + 8)
+    val kind = hdr_byte(src, data + 9)
+    val inter = hdr_byte(src, data + 12)
 in
-    ok
-end
-
-fun seal(b: &Buf >> _): int = 0
-
-fun inflate_or{c:nat}(src: !BufN(c), n: int, dst: &Buf >> _, go: Toggle): int =
-    if is_on(go) then
-        inflate(src, n, dst)
-    else let
-        val () = seen_int(bufn_len(src)) (* the skipped stage reads nothing; the length only consumes the borrow *)
-    in
-        seal(dst)
-    end
-
-fun unfilter_or{ci,nr:nat}(
-    inf: !BufN(ci),
-    w: int,
-    h: int,
-    bpp: int,
-    raw: !BufN(nr),
-    go: Toggle
-): int =
-    if is_on(go) then
-        unfilter(inf, w, h, bpp, raw)
-    else let
-        val () = seen_int(bufn_len(inf)) (* the skipped stage reads nothing; the length only consumes the borrow *)
-    in
-        0
-    end
-
-fun expand_or(raw: &Buf >> _, dst: &Buf >> _, w: int, h: int, kind: int, go: Toggle): int =
-    if is_on(go) then (
-        if expand(raw, dst, w, h, kind, 0, 0) then
-            1
-        else
-            0
-    ) else let
-        val () = seen_buf(raw) (* the skipped stage reads nothing; touching the buffer only consumes the borrow *)
-    in
-        seal(dst)
-    end
-
-fun png_copy(orig: !Buf, idat: &Buf >> _, data: int, ln: int): void =
-    buf_append_at(idat, orig, data, ln)
-
-fun png_ihdr{c:nat}(
-    src: !BufN(c),
-    data: int,
-    w: &int >> _,
-    h: &int >> _,
-    kind: &int >> _,
-    depth: &int >> _,
-    inter: &int >> _
-): void = let
-    val () = w := be32(src, data)
-    val () = h := be32(src, iadd(data, 4))
-    val () = depth := src_byte(src, iadd(data, 8))
-    val () = kind := src_byte(src, iadd(data, 9))
-    val () = inter := src_byte(src, iadd(data, 12))
-in
+    if w < 1 then
+        png_hdr_none()
+    else if w > PNG_MAX_SIDE then
+        png_hdr_none()
+    else if h < 1 then
+        png_hdr_none()
+    else if h > PNG_MAX_SIDE then
+        png_hdr_none()
+    else
+        png_hdr_of(w, h, depth, kind, inter)
 end
 
 datatype PngTag =
-      TagBad
-    | TagIhdr
+      TagIhdr
     | TagIdat
     | TagIend
     | TagOther
 
-fun tag_code(t: PngTag): int =
-    case+ t of
-    | TagBad() => 0
-    | TagIhdr() => 1
-    | TagIdat() => 2
-    | TagIend() => 3
-    | TagOther() => 4
+fun four{c:nat | c <= SZ_MAX}{i:nat | i + 4 <= c}(
+    src: !BufN(c),
+    i: int(i),
+    a: int,
+    b: int,
+    c0: int,
+    d: int
+): bool =
+    bufn_get(src, i) = a
+        andalso bufn_get(src, i + 1) = b
+        andalso bufn_get(src, i + 2) = c0
+        andalso bufn_get(src, i + 3) = d
 
-fun is_tag(a: PngTag, b: PngTag): bool = tag_code(a) = tag_code(b)
-
-fun png_tag{c:nat}(src: !BufN(c), p: int, ln: int, data: int, nxt: int): PngTag =
-    if ilt(nxt, data) orelse igt(nxt, bufn_len(src)) then
-        TagBad()
-    else if four(src, iadd(p, 4), 73, 72, 68, 82) then
+fun png_tag{c:nat | c <= SZ_MAX}{p:nat | p + 8 <= c}(src: !BufN(c), p: int(p)): PngTag =
+    if four(src, p + 4, 73, 72, 68, 82) then
         TagIhdr()
-    else if four(src, iadd(p, 4), 73, 68, 65, 84) then
+    else if four(src, p + 4, 73, 68, 65, 84) then
         TagIdat()
-    else if four(src, iadd(p, 4), 73, 69, 78, 68) then
+    else if four(src, p + 4, 73, 69, 78, 68) then
         TagIend()
     else
         TagOther()
 
-(* A chunk spans at least 12 bytes, so the cursor strictly advances; it stays
-   within the buffer capacity c, and c - p is the measure. *)
-fun png_chunks_loop{c:nat}{p:nat | p <= c} .<c-p>. (
+fun tag_ends(t: PngTag): bool =
+    case+ t of
+    | TagIend() => true
+    | TagIhdr() => false
+    | TagIdat() => false
+    | TagOther() => false
+
+(* A chunk spans at least 12 bytes, so the cursor strictly advances; it stays within the buffer
+   capacity c, and c - p is the measure. The chunk is inside the stream when its data and the four
+   bytes after it fit before the stream length; a chunk that does not fit ends the walk unread. *)
+fun png_chunks_loop{c:nat | c <= SZ_MAX}{p:nat | p <= c} .<c-p>. (
     src: !BufN(c),
-    orig: !Buf,
-    idat: &Buf >> _,
+    idat: &Buf,
     p: int(p),
-    w: &int >> _,
-    h: &int >> _,
-    kind: &int >> _,
-    depth: &int >> _,
-    inter: &int >> _
-): int =
-    if ige(iadd(p, 8), bufn_len(src)) then
-        0
+    hdr: &PngHdr
+): bool = let
+    val len = bufn_len(src)
+in
+    if p + 8 >= len then
+        false
     else let
         val ln = be32(src, p)
-        val data = iadd(p, 8)
-        val nxt = iadd(data, iadd(ln, 4))
-        val tag = png_tag(src, p, ln, data, nxt)
-        val () =
-            if is_tag(tag, TagIhdr) then
-                png_ihdr(src, data, w, h, kind, depth, inter)
-            else
-                ()
-        val () =
-            if is_tag(tag, TagIdat) then
-                png_copy(orig, idat, data, ln)
-            else
-                ()
+        val data = p + 8
     in
-        if is_tag(tag, TagBad) then
-            0
-        else if is_tag(tag, TagIend) then
-            1
+        if ln + 4 > len - data then
+            false
         else let
-            val nx = airlock_int(nxt)
+            val tag = png_tag(src, p)
+            val () =
+                case+ tag of
+                | TagIhdr() => hdr := png_ihdr(src, data)
+                | TagIdat() => buf_append_range(idat, src, data, ln)
+                | TagIend() => ()
+                | TagOther() => ()
         in
-            if nx > p then (
-                if nx <= bufn_capacity(src) then
-                    png_chunks_loop(src, orig, idat, nx, w, h, kind, depth, inter)
-                else
-                    0
-            ) else
-                0
+            if tag_ends(tag) then
+                true
+            else
+                png_chunks_loop(src, idat, data + (ln + 4), hdr)
         end
     end
+end
 
-fun png_chunks{c:nat}(
-    src: !BufN(c),
-    orig: !Buf,
-    idat: &Buf >> _,
-    p: int,
-    w: &int >> _,
-    h: &int >> _,
-    kind: &int >> _,
-    depth: &int >> _,
-    inter: &int >> _
-): bool = let
-    val pp = airlock_int(p)
-in
-    if pp < 0 then
+(* The chunks after the 8-byte signature: true when the walk reached IEND. *)
+fun png_chunks{c:nat | c <= SZ_MAX}(src: !BufN(c), idat: &Buf, hdr: &PngHdr): bool =
+    if 8 <= bufn_capacity(src) then
+        png_chunks_loop(src, idat, 8, hdr)
+    else
         false
-    else if pp > bufn_capacity(src) then
-        false
-    else
-        ieq(png_chunks_loop(src, orig, idat, pp, w, h, kind, depth, inter), 1)
-end
 
-fun png_bpp(kind: int): int = color_bpp(color_of(kind))
+(* ---- the pixels of the inflated stream ---- *)
 
-fun png_fit(w: int, h: int): bool =
-    igt(w, 0)
-        andalso igt(h, 0)
-        andalso ile(w, PNG_MAX_SIDE)
-        andalso ile(h, PNG_MAX_SIDE)
-        andalso ile(imul(w, h), PNG_MAX_PIXELS)
+(* The stream must be longer than its two header bytes. *)
+fun inflate_stream{c:nat}{m:nat | m <= c; m <= SZ_MAX}(src: !BufN(c), n: int(m), dst: &Buf): bool =
+    if n > 2 then inflate(src, n, dst) else false
 
-fun png_inflate{c:nat}(idat: !BufN(c), saw: Toggle, inf: &Buf >> _): bool = let
-    val nlen = bufn_len(idat)
-    val goz = is_on(saw) andalso igt(nlen, 2)
+(* The zlib stream of the IDAT chunks, inflated. *)
+fun png_inflate_open(idat: &Buf, inf: &Buf): bool = let
+    val () = buf_index_var(idat)
+    val n = bufn_len(idat)
+    val ok = inflate_stream(idat, n, inf)
+    val () = buf_unindex_var(idat)
 in
-    ieq(inflate_or(idat, nlen, inf, toggle_of(goz)), 1)
+    ok
 end
 
-(* Every whole word of the raw buffer is cleared. *)
-fun zero_raw_loop{nr:nat}{i:nat | i <= nr} .<nr-i>. (raw: !BufN(nr), i: int(i)): void =
-    if 4 * i + 4 > bufn_capacity(raw) then
-        ()
-    else let
-        val () = bufn_set32(raw, i, 0)
-    in
-        zero_raw_loop(raw, i + 1)
-    end
-
-(* The byte size is read as a natural number once; a negative size is a
-   recorded rejection and the buffer keeps its length. *)
-fun extend_checked(b: &Buf >> _, size: int): void = let
-    val [n:int] n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_extend(b, n)
-    else
-        println!("event=png_decode status=rejected reason=negative_raw_size")
-end
-
-fun png_raw_fit(w: int, h: int, kind: int): Buf = let
-    val bpp = png_bpp(kind)
-    var raw = buf_make(imax(16, imul(imul(w, bpp), h)))
-    val () = extend_checked(raw, imul(imul(w, imax(bpp, 1)), h))
-    val () = buf_index_var(raw)
-    val () = zero_raw_loop(raw, 0)
-    val () = buf_unindex_var(raw)
-in
-    raw
-end
-
-(* Dimensions outside the accepted range get a minimal buffer: the products
-   above are only formed for validated dimensions. *)
-fun png_raw_init(w: int, h: int, kind: int): Buf =
-    if png_fit(w, h) then
-        png_raw_fit(w, h, kind)
-    else
-        buf_make(16)
-
-fun png_unfilter{ci:nat}(
-    inf: !BufN(ci),
-    raw: &Buf >> _,
-    w: int,
-    h: int,
-    kind: int,
-    depth: int,
-    inter: Toggle,
-    okz: Toggle
-): bool = let
-    val bpp = png_bpp(kind)
-    val fit = png_fit(w, h)
-    val gou = is_on(okz) andalso fit andalso ieq(depth, 8) andalso is_off(inter) andalso igt(bpp, 0)
-    val () = buf_index_var(raw)
-    val ok = unfilter_or(inf, w, h, bpp, raw, toggle_of(gou))
-    val () = buf_unindex_var(raw)
-in
-    ieq(ok, 1)
-end
-
-fun png_expand_size(w: int, h: int): int =
-    if png_fit(w, h) then
-        imax(16, imul(imul(w, h), 4))
-    else
-        16
-
-fun png_expand_buf(
-    raw: &Buf >> _,
-    w: int,
-    h: int,
-    kind: int,
-    oku: Toggle,
-    okx: &int >> _
+(* The scanlines of the inflated stream (h rows of s = bpp * w bytes, each after a filter byte)
+   unfiltered into a raw image, then expanded to w x h RGBA pixels; false and an empty buffer when a
+   row is missing from the stream. *)
+fun png_pixels{w,h,x:nat | w <= PNG_SIDE; h <= PNG_SIDE; x <= 3}(
+    inf: &Buf,
+    w: int(w),
+    h: int(h),
+    x: int(x),
+    ok: &Toggle
 ): Buf = let
-    var dst = buf_make(png_expand_size(w, h))
-    val () = okx := expand_or(raw, dst, w, h, kind, oku)
+    val bpp = x + 1
+    val (pfa | s) = arith_mul_bounded{4,PNG_SIDE}(bpp, w)
+    prval () = mul_nat_nat_nat(pfa)
+    val (pfb | nr) = arith_mul_bounded{PNG_SIDE,PNG_STRIDE}(h, s)
+    prval () = mul_nat_nat_nat(pfb)
+    var raw = buf_make(if nr < 16 then 16 else nr)
+    val () = buf_index_var(raw)
+    val () = bufn_reserve(raw, nr)
+    val () = buf_index_var(inf)
+    val () = bufn_reserve(inf, nr + h)
+    val oku = unfilter_rows(pfb | inf, raw, h, nr, s, bpp)
+    val () = buf_unindex_var(inf)
 in
-    dst
-end
-
-fun png_store_dims(oku: Toggle, w: int, h: int, wout: &int >> _, hout: &int >> _): void = let
-    val wo = if is_on(oku) then w else 0
-    val ho = if is_on(oku) then h else 0
-    val () = wout := wo
-    val () = hout := ho
-in
-end
-
-fun png_result(dst: Buf, oku: Toggle): Buf =
-    if is_on(oku) then
+    if oku then let
+        val (pfp | px) = arith_mul_bounded{PNG_SIDE,PNG_SIDE}(h, w)
+        prval () = mul_nat_nat_nat(pfp)
+        var dst = buf_make(if 4 * px < 16 then 16 else 4 * px)
+        val () = buf_index_var(dst)
+        val () = bufn_reserve(dst, 4 * px)
+        val () = expand_rows(pfb, pfp, pfa | raw, dst, h, nr, px, w, s, bpp, 0, 0)
+        val () = bufn_set_len(dst, 4 * px)
+        val () = buf_unindex_var(dst)
+        val () = buf_unindex_var(raw)
+        val () = buf_free(raw)
+        val () = ok := On
+    in
         dst
-    else let
-        val () = println!("event=png_decode status=rejected reason=invalid_stream")
-        val () = buf_free(dst)
+    end else let
+        val () = buf_unindex_var(raw)
+        val () = buf_free(raw)
+        val () = ok := Off
     in
         buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES)
     end
-
-(* The decoder reads owned copies of the borrowed input and of the inflated
-   stream; a byte outside [0, capacity) reads as 0. *)
-fun png_copy_in(src: !Buf): Buf = buf_clone(src, 1)
-
-fun png_inflate_open(idat: &Buf >> _, saw: Toggle, inf: &Buf >> _): bool = let
-    val () = buf_index_var(idat)
-    val okz = png_inflate(idat, saw, inf)
-    val () = buf_unindex_var(idat)
-in
-    okz
 end
 
-fun png_unfilter_open(
-    inf: &Buf >> _,
-    raw: &Buf >> _,
-    w: int,
-    h: int,
-    kind: int,
-    depth: int,
-    inter: Toggle,
-    okz: Toggle
-): bool = let
-    val () = buf_index_var(inf)
-    val oku = png_unfilter(inf, raw, w, h, kind, depth, inter, okz)
-    val () = buf_unindex_var(inf)
+(* The accepted image's size on success; 0 x 0 with the rejection line otherwise (the buffer is then
+   the empty rejection buffer). *)
+fun png_finish{w,h:nat}(
+    ok: Toggle,
+    pixels: Buf,
+    w: int(w),
+    h: int(h),
+    wout: &int,
+    hout: &int
+): Buf =
+    if is_on(ok) then let
+        val () = wout := w
+        val () = hout := h
+    in
+        pixels
+    end else let
+        val () = wout := 0
+        val () = hout := 0
+        val () = println!("event=png_decode status=rejected reason=invalid_stream")
+    in
+        pixels
+    end
+
+fun png_decode_stream{w,h,x:nat | w <= PNG_SIDE; h <= PNG_SIDE; x <= 3}(
+    idat: &Buf,
+    w: int(w),
+    h: int(h),
+    x: int(x),
+    wout: &int,
+    hout: &int
+): Buf = let
+    var inf = buf_make(DECODE_PNG_INF_INITIAL_BYTES)
+    val okz = png_inflate_open(idat, inf)
 in
-    oku
+    if okz then let
+        var ok: Toggle = Off
+        val pixels = png_pixels(inf, w, h, x, ok)
+        val () = buf_free(inf)
+    in
+        png_finish(ok, pixels, w, h, wout, hout)
+    end else let
+        val () = buf_free(inf)
+    in
+        png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
+    end
+end
+
+fun png_decoded(saw: Toggle, hdr: PngHdr, idat: &Buf, wout: &int, hout: &int): Buf = let
+    val @{usable = usable, w = w, h = h, bx = x} = hdr
+in
+    if is_on(saw) then (
+        if usable then
+            png_decode_stream(idat, w, h, x, wout, hout)
+        else
+            png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
+    ) else
+        png_finish(Off, buf_make(PNG_RESULT_BUFFER_INITIAL_BYTES), w, h, wout, hout)
 end
 
 implement decode_png(src, wout, hout) = let
-    var w: int = 0
-    var h: int = 0
-    var kind: int = ~1
-    var depth: int = 0
-    var inter: int = 0
     var idat = buf_make(DECODE_PNG_IDAT_INITIAL_BYTES)
-    var cp: Buf = png_copy_in(src)
-    val () = buf_index_var(cp)
-    val saw = png_chunks(cp, src, idat, 8, w, h, kind, depth, inter)
-    val () = buf_unindex_var(cp)
-    val () = buf_free(cp)
-    var inf = buf_make(DECODE_PNG_INF_INITIAL_BYTES)
-    val okz = png_inflate_open(idat, toggle_of(saw), inf)
-    var raw = png_raw_init(w, h, kind)
-    val oku =
-        png_unfilter_open(inf, raw, w, h, kind, depth, toggle_of(ieq(inter, 1)), toggle_of(okz))
-    var okx: int = 0
-    var dst = png_expand_buf(raw, w, h, kind, toggle_of(oku), okx)
-    val oke = oku andalso ieq(okx, 1)
-    val () = png_store_dims(toggle_of(oke), w, h, wout, hout)
+    var hdr: PngHdr = png_hdr_none()
+    val () = buf_index_borrow(src)
+    val saw = png_chunks(src, idat, hdr)
+    val () = buf_unindex_borrow(src)
+    val dst = png_decoded(toggle_of(saw), hdr, idat, wout, hout)
     val () = buf_free(idat)
-    val () = buf_free(inf)
-    val () = buf_free(raw)
 in
-    png_result(dst, toggle_of(oke))
+    dst
 end
 
 fun png_byte(i: int): int =
