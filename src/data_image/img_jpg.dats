@@ -2,11 +2,13 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 (* JPEG algorithms translated from stb_image v2.29 by Sean Barrett and
    contributors. Original copyright and MIT/public-domain notices: vendor/stb. *)
 
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "core_render/render.sats"

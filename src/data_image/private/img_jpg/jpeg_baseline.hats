@@ -5,14 +5,15 @@
    component has sampling factors greater than one in the frame header.
    Rows are visited in order: the row counter leads the measure. *)
 fun decode_baseline_single_loop
+    {n:jpg_len}
     {c:nat}
     {np:nat}
-    {width,height,x,y:nat | x <= width; y <= height}
+    {width,height,x,y:nat | x <= width; y <= height; width <= JPG_MCU_MAX; height <= JPG_MCU_MAX}
     .<height-y,width-x>.
 (
     src: !BufN(c),
-    nsrc: int,
-    meta: !BufN(512),
+    nsrc: int(n),
+    hdr: &JpgHeader,
     hdc: !BufN(21056),
     hac: !BufN(21056),
     fab: !BufN(8192),
@@ -20,12 +21,15 @@ fun decode_baseline_single_loop
     planes: !BufN(np),
     scratch: !BufN(256),
     block: !BufN(256),
-    component: int,
+    component: JpgSel,
+    tq: JpgSel,
+    w2: JpgPlaneSide,
+    poff: JpgPlaneOff,
     x: int(x),
     y: int(y),
     width: int(width),
     height: int(height),
-    bits: &JpgBits >> _,
+    bits: &JpgBits(n) >> _,
     scan: &ScanState >> _
 ): bool =
     if y >= height then
@@ -34,7 +38,7 @@ fun decode_baseline_single_loop
         decode_baseline_single_loop(
             src,
             nsrc,
-            meta,
+            hdr,
             hdc,
             hac,
             fab,
@@ -43,6 +47,9 @@ fun decode_baseline_single_loop
             scratch,
             block,
             component,
+            tq,
+            w2,
+            poff,
             0,
             y + 1,
             width,
@@ -54,7 +61,7 @@ fun decode_baseline_single_loop
         val ok = decode_mcu_subblock(
             src,
             nsrc,
-            meta,
+            hdr,
             hdc,
             hac,
             fab,
@@ -63,13 +70,16 @@ fun decode_baseline_single_loop
             scratch,
             block,
             component,
-            imul(x, JPG_BLOCK_SIDE_PIXELS),
-            imul(y, JPG_BLOCK_SIDE_PIXELS),
+            tq,
+            w2,
+            poff,
+            JPG_BLOCK_SIDE_PIXELS * x,
+            JPG_BLOCK_SIDE_PIXELS * y,
             bits
         )
         val restart_ok: bool =
             if ok then
-                check_restart(src, nsrc, meta, bits, scan, scan_has_more(x, y, width, height))
+                check_restart(src, nsrc, hdr, bits, scan, scan_has_more(x, y, width, height))
             else
                 false
     in
@@ -77,7 +87,7 @@ fun decode_baseline_single_loop
             decode_baseline_single_loop(
                 src,
                 nsrc,
-                meta,
+                hdr,
                 hdc,
                 hac,
                 fab,
@@ -86,6 +96,9 @@ fun decode_baseline_single_loop
                 scratch,
                 block,
                 component,
+                tq,
+                w2,
+                poff,
                 x + 1,
                 y,
                 width,
@@ -97,10 +110,10 @@ fun decode_baseline_single_loop
             false
     end
 
-fun decode_baseline_single_comp{c:nat}{np:nat}(
+fun decode_baseline_single_comp{n:jpg_len}{c:nat}{np:nat}(
     src: !BufN(c),
-    nsrc: int,
-    meta: !BufN(512),
+    nsrc: int(n),
+    hdr: &JpgHeader,
     hdc: !BufN(21056),
     hac: !BufN(21056),
     fab: !BufN(8192),
@@ -108,23 +121,16 @@ fun decode_baseline_single_comp{c:nat}{np:nat}(
     planes: !BufN(np),
     scratch: !BufN(256),
     block: !BufN(256),
-    bits: &JpgBits >> _,
+    bits: &JpgBits(n) >> _,
     scan: &ScanState >> _
 ): bool = let
-    val component = order_get(meta, 0)
-    val width = nat_of(idiv(
-        iadd(comp_get(meta, component, COMP_X), JPG_BLOCK_SIDE_PIXELS - 1),
-        JPG_BLOCK_SIDE_PIXELS
-    ))
-    val height = nat_of(idiv(
-        iadd(comp_get(meta, component, COMP_Y), JPG_BLOCK_SIDE_PIXELS - 1),
-        JPG_BLOCK_SIDE_PIXELS
-    ))
+    val component = jpg_order(hdr, 0)
+    val cp = jpg_comp(hdr, component)
 in
     decode_baseline_single_loop(
         src,
         nsrc,
-        meta,
+        hdr,
         hdc,
         hac,
         fab,
@@ -133,19 +139,22 @@ in
         scratch,
         block,
         component,
+        cp.tq,
+        cp.w2,
+        cp.plane_off,
         0,
         0,
-        width,
-        height,
+        side_blocks(cp.x),
+        side_blocks(cp.y),
         bits,
         scan
     )
 end
 
-fun decode_one_baseline_scan{c:nat}{np:nat}(
+fun decode_one_baseline_scan{n:jpg_len}{c:nat}{np:nat}(
     src: !BufN(c),
-    nsrc: int,
-    meta: !BufN(512),
+    nsrc: int(n),
+    hdr: &JpgHeader,
     hdc: !BufN(21056),
     hac: !BufN(21056),
     fab: !BufN(8192),
@@ -153,17 +162,17 @@ fun decode_one_baseline_scan{c:nat}{np:nat}(
     planes: !BufN(np),
     scratch: !BufN(256),
     block: !BufN(256),
-    bits: &JpgBits >> _
+    bits: &JpgBits(n) >> _
 ): bool = let
-    val () = reset_entropy_for_scan(meta, bits)
-    val count = bufn_get32(meta, META_SCAN_N)
-    var scan: ScanState = scan_state_init(bufn_get32(meta, META_RESTART_INTERVAL))
+    val () = reset_entropy_for_scan{n}(hdr, bits)
+    val count = hdr.scan_n
+    var scan: ScanState = scan_state_init(hdr.restart)
 in
-    if ieq(count, 1) then
+    if count = 1 then
         decode_baseline_single_comp(
             src,
             nsrc,
-            meta,
+            hdr,
             hdc,
             hac,
             fab,
@@ -174,14 +183,11 @@ in
             bits,
             scan
         )
-    else let
-        val width = nat_of(bufn_get32(meta, META_MCU_X))
-        val height = nat_of(bufn_get32(meta, META_MCU_Y))
-    in
+    else
         decode_baseline_scan_loop(
             src,
             nsrc,
-            meta,
+            hdr,
             hdc,
             hac,
             fab,
@@ -191,38 +197,35 @@ in
             block,
             0,
             0,
-            width,
-            height,
+            hdr.mcu_x,
+            hdr.mcu_y,
             count,
             bits,
             scan
         )
-    end
 end
 
-fun mark_baseline_loop{n,i:nat | i <= n} .<n-i>. (
-    meta: !BufN(512),
+(* The components of a decoded baseline scan are marked in a bit set (bit c
+   for component c). *)
+fun mark_baseline_loop{k,i:nat | i <= k; k <= 4} .<k-i>. (
+    hdr: &JpgHeader,
     index: int(i),
-    count: int(n)
+    count: int(k)
 ): void =
     if index >= count then
         ()
     else let
-        val component_bit = ishl(1, order_get(meta, index))
-        val decoded = bufn_get32(meta, META_DECODED_COMPONENTS)
-        val () = bufn_set32(meta, META_DECODED_COMPONENTS, ior(decoded, component_bit))
+        val component_bit = ishl(1, jpg_order(hdr, index))
+        val () = hdr.decoded := ior(hdr.decoded, component_bit)
     in
-        mark_baseline_loop(meta, index + 1, count)
+        mark_baseline_loop(hdr, index + 1, count)
     end
 
-fun mark_baseline_components(meta: !BufN(512), count: int): void =
-    mark_baseline_loop(meta, 0, nat_of(count))
-
-fun baseline_scan_step{c:nat}{np:nat}(
+fun baseline_scan_step{n:jpg_len}{c:nat}{np:nat}(
     src: !BufN(c),
-    nsrc: int,
-    bits: &JpgBits >> _,
-    meta: !BufN(512),
+    nsrc: int(n),
+    bits: &JpgBits(n) >> _,
+    hdr: &JpgHeader,
     dqt: !BufN(1024),
     hdc: !BufN(21056),
     hac: !BufN(21056),
@@ -234,13 +237,13 @@ fun baseline_scan_step{c:nat}{np:nat}(
     next_marker: &int >> _
 ): bool =
     if ieq(marker, JPG_MARK_SOS) then let
-        val header_ok = parse_sos(src, nsrc, bits, meta)
+        val header_ok = parse_sos(src, nsrc, bits, hdr)
         val ok =
             if header_ok then
                 decode_one_baseline_scan(
                     src,
                     nsrc,
-                    meta,
+                    hdr,
                     hdc,
                     hac,
                     fab,
@@ -254,14 +257,14 @@ fun baseline_scan_step{c:nat}{np:nat}(
                 false
         val () =
             if ok then
-                mark_baseline_components(meta, bufn_get32(meta, META_SCAN_N))
+                mark_baseline_loop(hdr, 0, hdr.scan_n)
             else
                 ()
         val () = next_marker := get_marker_after_scan(src, nsrc, bits)
     in
         ok
     end else let
-        val ok = process_marker(src, nsrc, bits, meta, dqt, hdc, hac, fab, marker)
+        val ok = process_marker(src, nsrc, bits, hdr, dqt, hdc, hac, fab, marker)
         val () = next_marker := get_marker(src, nsrc, bits)
     in
         ok
@@ -269,12 +272,12 @@ fun baseline_scan_step{c:nat}{np:nat}(
 
 (* Every iteration consumes a marker segment or a scan, so the stream
    position strictly advances; nsrc - p is the measure. *)
-fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
+fun baseline_scans_loop{n:jpg_len}{c:nat}{np:nat}{p:nat | p <= n} .<n-p>. (
     src: !BufN(c),
     nsrc: int(n),
     p: int(p),
-    bits: &JpgBits >> _,
-    meta: !BufN(512),
+    bits: &JpgBits(n) >> _,
+    hdr: &JpgHeader,
     dqt: !BufN(1024),
     hdc: !BufN(21056),
     hac: !BufN(21056),
@@ -285,7 +288,7 @@ fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
     marker: int
 ): bool =
     if ieq(marker, JPG_MARK_EOI) then
-        ieq(bufn_get32(meta, META_DECODED_COMPONENTS), bmask(bufn_get32(meta, META_NCOMP)))
+        ieq(hdr.decoded, bmask(hdr.ncomp))
     else if ieq(marker, JPG_MARK_NONE) then
         false
     else let
@@ -294,7 +297,7 @@ fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
             src,
             nsrc,
             bits,
-            meta,
+            hdr,
             dqt,
             hdc,
             hac,
@@ -305,13 +308,11 @@ fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
             marker,
             next_marker
         )
-        val np2 = airlock_int(bits.src_pos)
+        val np2 = bits.src_pos
     in
         if not(ok) then
             false
         else if np2 <= p then
-            false
-        else if np2 > nsrc then
             false
         else
             baseline_scans_loop(
@@ -319,7 +320,7 @@ fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
                 nsrc,
                 np2,
                 bits,
-                meta,
+                hdr,
                 dqt,
                 hdc,
                 hac,
@@ -331,10 +332,10 @@ fun baseline_scans_loop{c:nat}{np:nat}{n,p:nat | p <= n} .<n-p>. (
             )
     end
 
-fun decode_baseline_all{c:nat}{np:nat}(
+fun decode_baseline_all{n:jpg_len}{c:nat}{np:nat}(
     src: !BufN(c),
-    nsrc: int,
-    meta: !BufN(512),
+    nsrc: int(n),
+    hdr: &JpgHeader,
     hdc: !BufN(21056),
     hac: !BufN(21056),
     fab: !BufN(8192),
@@ -342,30 +343,25 @@ fun decode_baseline_all{c:nat}{np:nat}(
     planes: !BufN(np),
     scratch: !BufN(256),
     block: !BufN(256),
-    bits: &JpgBits >> _
+    bits: &JpgBits(n) >> _
 ): bool = let
     val marker = get_marker(src, nsrc, bits)
-    val n = nat_of(nsrc)
-    val p = nat_of(bits.src_pos)
 in
-    if p <= n then
-        baseline_scans_loop(
-            src,
-            n,
-            p,
-            bits,
-            meta,
-            dqt,
-            hdc,
-            hac,
-            fab,
-            planes,
-            scratch,
-            block,
-            marker
-        )
-    else
-        false
+    baseline_scans_loop(
+        src,
+        nsrc,
+        bits.src_pos,
+        bits,
+        hdr,
+        dqt,
+        hdc,
+        hac,
+        fab,
+        planes,
+        scratch,
+        block,
+        marker
+    )
 end
 
 #endif

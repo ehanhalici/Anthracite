@@ -133,7 +133,7 @@ in
     idct_col_save(val_buf, c, ev, od)
 end
 
-fun idct_col{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd}{c:nat | c < 8}(
+fun idct_col{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd; nd <= SZ_MAX}{c:nat | c < 8}(
     val_buf: !BufN(nv),
     data: !BufN(nd),
     sb: int(sb),
@@ -161,7 +161,7 @@ in
         idct_col_full(val_buf, c, d0, d1, d2, d3, d4, d5, d6, d7)
 end
 
-fun idct_cols{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd}{c:nat | c <= 8} .<8-c>. (
+fun idct_cols{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd; nd <= SZ_MAX}{c:nat | c <= 8} .<8-c>. (
     val_buf: !BufN(nv),
     data: !BufN(nd),
     sb: int(sb),
@@ -175,7 +175,7 @@ fun idct_cols{nv,nd,sb:nat | nv >= 256; 4 * sb + 256 <= nd}{c:nat | c <= 8} .<8-
         idct_cols(val_buf, data, sb, c + 1)
     end
 
-fun idct_row_save{nd:nat}{b:nat | b + 8 <= nd}(
+fun idct_row_save{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}(
     dst: !BufN(nd),
     b: int(b),
     ev: IdctEven,
@@ -192,7 +192,7 @@ fun idct_row_save{nd:nat}{b:nat | b + 8 <= nd}(
 in
 end
 
-fun idct_row{nd,nv:nat | nv >= 256}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
+fun idct_row{nd,nv:nat | nv >= 256; nd <= SZ_MAX}{b:nat | b + 8 <= nd}{r:nat | r < 8}(
     dst: !BufN(nd),
     b: int(b),
     val_buf: !BufN(nv),
@@ -212,55 +212,42 @@ in
     idct_row_save(dst, b, ev, od)
 end
 
-(* One check per destination row: the 8 bytes at out_off + r * out_stride.
-   False when a row does not fit its plane. *)
-fun idct_rows{nd,nv:nat | nv >= 256}{r:nat | r <= 8} .<8-r>. (
-    dst: !BufN(nd),
-    out_off: int,
-    out_stride: int,
-    val_buf: !BufN(nv),
-    r: int(r)
-): bool =
+(* One check per destination row: the 8 bytes at db, the row start (the
+   block's first byte plus r strides). False when a row does not fit its
+   plane. *)
+fun idct_rows
+    {nd,nv:nat | nv >= 256}
+    {s:nat | s <= JPG_PLANE_SIDE_MAX}
+    {r:nat | r <= 8}
+    {d:nat | d <= JPG_BLOCK_OFF_MAX + JPG_PLANE_SIDE_MAX * r}
+    .<8-r>.
+(dst: !BufN(nd), db: int(d), out_stride: int(s), val_buf: !BufN(nv), r: int(r)): bool =
     if r >= 8 then
         true
-    else let
-        val db = airlock_int(iadd(out_off, imul(r, out_stride)))
+    else if db + 8 <= bufn_capacity(dst) then let
+        val () = idct_row(dst, db, val_buf, r)
     in
-        if db >= 0 then (
-            if db + 8 <= bufn_capacity(dst) then let
-                val () = idct_row(dst, db, val_buf, r)
-            in
-                idct_rows(dst, out_off, out_stride, val_buf, r + 1)
-            end else
-                false
-        ) else
-            false
-    end
-
-(* One check per block: the value buffer holds 64 words and the coefficient
-   block is the 64 words at word sbase. False rejects the image. *)
-fun stbi_idct_block{np,nd,nv:nat}(
-    dst: !BufN(np),
-    out_off: int,
-    out_stride: int,
-    data: !BufN(nd),
-    sbase: int,
-    val_buf: !BufN(nv)
-): bool = let
-    val sb = airlock_int(sbase)
-in
-    if bufn_capacity(val_buf) >= 256 then (
-        if sb >= 0 then (
-            if 4 * sb + 256 <= bufn_capacity(data) then let
-                val () = idct_cols(val_buf, data, sb, 0)
-            in
-                idct_rows(dst, out_off, out_stride, val_buf, 0)
-            end else
-                false
-        ) else
-            false
-    ) else
+        idct_rows(dst, db + out_stride, out_stride, val_buf, r + 1)
+    end else
         false
+
+(* The 64 coefficient words at word sb of data (their fit proven by the
+   caller) into the 8x8 samples at out_off, out_stride apart. False rejects the
+   image. *)
+fun stbi_idct_block
+    {np,nd:nat | nd <= SZ_MAX}
+    {o,s,sb:nat | o <= JPG_BLOCK_OFF_MAX; s <= JPG_PLANE_SIDE_MAX; 4 * sb + 256 <= nd}
+(
+    dst: !BufN(np),
+    out_off: int(o),
+    out_stride: int(s),
+    data: !BufN(nd),
+    sb: int(sb),
+    val_buf: !BufN(256)
+): bool = let
+    val () = idct_cols(val_buf, data, sb, 0)
+in
+    idct_rows(dst, out_off, out_stride, val_buf, 0)
 end
 
 #endif

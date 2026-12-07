@@ -182,22 +182,59 @@ fun jbias(n: int): int =
     else
         0
 
-(* The decoder reads an owned copy of the input; a byte outside [0, capacity)
-   reads as 0 (a truncated file fails its own validation). *)
-fun src_byte{c:nat}(src: !BufN(c), p: int): int = let
-    val q = airlock_int(p)
-in
-    if q >= 0 then (
-        if q < bufn_capacity(src) then
-            bufn_get(src, q)
-        else
-            0
-    ) else
-        0
-end
+(* Every read position of the input is a natural below this: a stream position
+   (at most the input length, an Sz) plus a marker length or a fixed header
+   offset (each at most 2^16). *)
+stadef JPG_READ_MAX = SZ_MAX + 262144
 
-fun be16_at{c:nat}(b: !BufN(c), p: int): int =
-    iadd(ishl(src_byte(b, p), 8), src_byte(b, iadd(p, 1)))
+(* The input length: an Sz (the decoder's copy of the input is a Buf). *)
+sortdef jpg_len = {n:nat | n <= SZ_MAX}
+
+typedef JpgByte = [v:nat | v < 256] int(v)
+typedef JpgWord16 = [v:nat | v < 65536] int(v)
+
+(* The frame header (SOF) and scan header (SOS) gates below turn the header
+   fields into typed facts once; the decoder reads them from JpgHeader with no
+   re-check. Bounds of an accepted frame: *)
+stadef JPG_SIDE_MAX = 8192
+(* MCUs per row or column: ceil(8192 / 8). *)
+stadef JPG_MCU_MAX = 1024
+(* A component plane is whole MCUs: mcu count * factor * 8 samples per side, at
+   most 8208 (8192 rounded up to 24-sample MCUs). *)
+stadef JPG_PLANE_SIDE_MAX = 8208
+(* One plane: 8208 * 8208 bytes; four planes: JPG_PLANES_MAX. *)
+stadef JPG_PLANE_MAX = 67371264
+stadef JPG_PLANES_MAX = 269485056
+(* The first sample column or row of a block inside its plane: below
+   4096 blocks of 8. *)
+stadef JPG_PIXEL_MAX = 32760
+(* The first byte of a block's samples in the planes buffer. *)
+stadef JPG_BLOCK_OFF_MAX = JPG_PLANES_MAX + JPG_PIXEL_MAX * JPG_PLANE_SIDE_MAX + JPG_PIXEL_MAX
+(* A block column or row inside a component (bx = mcu * factor + x). *)
+stadef JPG_BLOCK_MAX = 4095
+
+typedef JpgSide = [v:int | 1 <= v; v <= JPG_SIDE_MAX] int(v)
+typedef JpgFactor = [v:int | 1 <= v; v <= 4] int(v)
+typedef JpgSel = [v:nat | v < 4] int(v)
+typedef JpgCount = [v:int | 1 <= v; v <= 4] int(v)
+typedef JpgNibble = [v:nat | v < 16] int(v)
+typedef JpgMcuCount = [v:int | 1 <= v; v <= JPG_MCU_MAX] int(v)
+typedef JpgPlaneSide = [v:int | 8 <= v; v <= JPG_PLANE_SIDE_MAX] int(v)
+typedef JpgPlaneOff = [v:nat | v <= JPG_PLANES_MAX] int(v)
+(* The first byte of a sample row inside the planes buffer. *)
+stadef JPG_ROW_OFF_MAX = JPG_PLANES_MAX + JPG_SIDE_MAX * JPG_PLANE_SIDE_MAX
+typedef JpgRowOff = [v:nat | v <= JPG_ROW_OFF_MAX] int(v)
+
+(* The decoder reads an owned copy of the input; a byte at or past its capacity
+   reads as 0 (a truncated file fails its own validation). *)
+fun src_byte{c:nat}{p:nat}(src: !BufN(c), p: int(p)): JpgByte =
+    if p < bufn_capacity(src) then
+        bufn_get(src, p)
+    else
+        0
+
+fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 =
+    256 * src_byte(b, p) + src_byte(b, p + 1)
 
 (* Defense only: every marker length, dimension and count is a non-negative byte
    read checked against the file (SOF, SOS, DHT, DQT, DRI, APPn), so no negative

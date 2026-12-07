@@ -8,26 +8,24 @@ datatype JpegColorSpace =
     | JpegCMYK of ()
     | JpegYCCK of ()
 
-fun jpeg_has_rgb_ids(meta: !BufN(512)): bool =
-    ieq(comp_get(meta, 0, COMP_ID), char2int0('R'))
-        andalso ieq(comp_get(meta, 1, COMP_ID), char2int0('G'))
-        andalso ieq(comp_get(meta, 2, COMP_ID), char2int0('B'))
+fun jpeg_has_rgb_ids(hdr: &JpgHeader): bool =
+    hdr.c0.id = char2int0('R') andalso hdr.c1.id = char2int0('G') andalso hdr.c2.id = char2int0('B')
 
-fun jpeg_color_space(meta: !BufN(512)): JpegColorSpace = let
-    val count = bufn_get32(meta, META_NCOMP)
-    val adobe = bufn_get32(meta, META_APP14)
-    val jfif = bufn_get32(meta, META_JFIF)
+fun jpeg_color_space(hdr: &JpgHeader): JpegColorSpace = let
+    val count = hdr.ncomp
+    val adobe = hdr.app14
+    val jfif = hdr.jfif
 in
-    if ieq(count, 1) then
+    if count = 1 then
         JpegGray()
-    else if ieq(count, JPG_MAX_COMPONENTS) then (
+    else if count = JPG_MAX_COMPONENTS then (
         if ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) then
             JpegCMYK()
         else if ieq(adobe, JPG_ADOBE_YCCK) then
             JpegYCCK()
         else
             JpegYCbCr()
-    ) else if jpeg_has_rgb_ids(meta) orelse (ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) andalso ieq(jfif, 0))
+    ) else if jpeg_has_rgb_ids(hdr) orelse (ieq(adobe, JPG_ADOBE_CMYK_OR_RGB) andalso ieq(jfif, 0))
     then
         JpegRGB()
     else
@@ -36,7 +34,7 @@ end
 
 (* One output pixel is the 4 bytes at o, proven by the row check in
    jpeg_render_row_bn. *)
-fun jpeg_write_rgb{no:nat}{o:nat | o + 4 <= no}(
+fun jpeg_write_rgb{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
     red: int,
@@ -51,7 +49,7 @@ in
     ()
 end
 
-fun jpeg_ycck_pixel{no:nat}{o:nat | o + 4 <= no}(
+fun jpeg_ycck_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
     y: int,
@@ -70,7 +68,7 @@ in
     )
 end
 
-fun jpeg_color_pixel{no:nat}{o:nat | o + 4 <= no}(
+fun jpeg_color_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
     p0: int,
@@ -91,7 +89,7 @@ fun jpeg_color_pixel{no:nat}{o:nat | o + 4 <= no}(
     | JpegYCCK() => jpeg_ycck_pixel(out, o, p0, p1, p2, p3)
 
 fun jpeg_render_columns
-    {no,n0,n1,n2,n3:nat}
+    {no,n0,n1,n2,n3:nat | no <= SZ_MAX}
     {o,w:nat | o + 4 * w <= no; w <= n0; w <= n1; w <= n2; w <= n3}
     {x:nat | x <= w}
     .<w-x>.
@@ -122,42 +120,29 @@ fun jpeg_render_columns
         jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, x + 1)
     end
 
-(* One row: width pixels at byte offset, from four line buffers of at least
-   width bytes. Checked once per row; the line buffers are allocated width + 4
-   bytes and the output holds width * height * 4 bytes. False when a span does
-   not fit, which rejects the image. *)
-fun jpeg_render_row_bn{no,n0,n1,n2,n3:nat}(
+(* One row: width pixels at byte offset, from four line buffers of width + 4
+   bytes. The output span is checked once per row (the output holds width *
+   height * 4 bytes). False when it does not fit, which rejects the image. *)
+fun jpeg_render_row_bn
+    {no:nat}
+    {w:int | 1 <= w; w <= JPG_SIDE_MAX}
+    {o:nat | o <= 4 * JPG_SIDE_MAX * JPG_SIDE_MAX}
+(
     out: !BufN(no),
-    offset: int,
-    plane0: !BufN(n0),
-    plane1: !BufN(n1),
-    plane2: !BufN(n2),
-    plane3: !BufN(n3),
-    width: int,
+    o: int(o),
+    plane0: !BufN(w + 4),
+    plane1: !BufN(w + 4),
+    plane2: !BufN(w + 4),
+    plane3: !BufN(w + 4),
+    w: int(w),
     color: JpegColorSpace
-): bool = let
-    val o = airlock_int(offset)
-    val w = airlock_int(width)
-in
-    if o < 0 then
-        false
-    else if w < 0 then
-        false
-    else if o + 4 * w > bufn_capacity(out) then
-        false
-    else if w > bufn_capacity(plane0) then
-        false
-    else if w > bufn_capacity(plane1) then
-        false
-    else if w > bufn_capacity(plane2) then
-        false
-    else if w > bufn_capacity(plane3) then
+): bool =
+    if o + 4 * w > bufn_capacity(out) then
         false
     else let
         val () = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
     in
         true
     end
-end
 
 #endif

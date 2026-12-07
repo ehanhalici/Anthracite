@@ -182,7 +182,7 @@ fun deq_in_range(c: int, dq: int): bool =
 
 (* A coefficient block is 64 words at word db; the caller proves
    4*db + 256 <= nd once per block, then the loop counters are proven. *)
-fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd}{i:nat | i <= 64} .<64-i>. (
+fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 64} .<64-i>. (
     data: !BufN(nd),
     db: int(db),
     i: int(i)
@@ -195,12 +195,12 @@ fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd}{i:nat | i <= 64} .<64-i>. (
         zero_block_loop(data, db, i + 1)
     end
 
-fun zero_block{nd,db:nat | 4 * db + 256 <= nd}(data: !BufN(nd), db: int(db)): void =
+fun zero_block{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(data: !BufN(nd), db: int(db)): void =
     zero_block_loop(data, db, 0)
 
 (* The quantization table owner is 4 tables of 64 words; tbl is masked to 0..3. *)
 fun dequantize_loop
-    {nd,nq,db,tb:nat | 4 * db + 256 <= nd; tb <= 3; 1024 <= nq}
+    {nd,nq,db,tb:nat | 4 * db + 256 <= nd; nd <= SZ_MAX; tb <= 3; 1024 <= nq}
     {i:nat | i <= 64}
     .<64-i>.
 (data: !BufN(nd), db: int(db), dqt: !BufN(nq), tb: int(tb), i: int(i)): bool =
@@ -218,19 +218,14 @@ fun dequantize_loop
             false
     end
 
-(* One check per block: the 64 words at word dbase of data; false when the
-   block does not fit, which rejects the image. *)
-fun dequantize_bn{nd:nat}(data: !BufN(nd), dbase: int, dqt: !BufN(1024), tbl: int): bool = let
-    val db = airlock_int(dbase)
-    val tb = mask3(tbl)
-in
-    if db >= 0 then (
-        if 4 * db + 256 <= bufn_capacity(data) then
-            dequantize_loop(data, db, dqt, tb, 0)
-        else
-            false
-    ) else
-        false
-end
+(* The 64 words of the block at word db of data (its fit is checked once by
+   the caller); false when a dequantized value leaves JPG_DEQ_MAX, which
+   rejects the image. *)
+fun dequantize_bn{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+    data: !BufN(nd),
+    db: int(db),
+    dqt: !BufN(1024),
+    tbl: JpgSel
+): bool = dequantize_loop(data, db, dqt, tbl, 0)
 
 #endif

@@ -11,12 +11,14 @@ macdef HUFF_OFF_DELTA = 1299
 macdef HUFF_BUF_WORDS = 5264 (* 4 tables * 1316 *)
 macdef FAST_AC_BUF_WORDS = 2048 (* 4 tables * 512 *)
 
-typedef JpgBits = @{
+(* The bit reader over an input of n bytes: the stream position never passes the
+   end of the input. *)
+typedef JpgBits(n:int) = @{
     code_buf = int,
     code_bits = int,
     marker = int,
     nomore = int,
-    src_pos = int
+    src_pos = [p:nat | p <= n] int(p)
 }
 
 (* Four tables of 1316 words in one owner. Every table-relative index the
@@ -95,43 +97,37 @@ in
     bufn_set32(fab, 512 * t3 + c9, v)
 end
 
-fun bitstream_init(p0: int): JpgBits =
+fun bitstream_init{n,p:nat | p <= n}(p0: int(p)): JpgBits(n) =
     @{code_buf = 0, code_bits = 0, marker = JPG_MARK_NONE, nomore = 0, src_pos = p0}
 
-typedef MarkerRead = @{
-    pos = int,
+typedef MarkerRead(lo:int,n:int) = @{
+    pos = [p:nat | lo <= p; p <= n] int(p),
     mark = int
 }
 
 (* Scan forward over 0xFF fill bytes: the cursor strictly increases towards
    nsrc, so nsrc - pos is the measure. *)
-fun skip_ff_loop{c:nat}{n,p:nat | p <= n} .<n-p>. (
+fun skip_ff_bytes{c:nat}{n:jpg_len}{p:nat | p <= n} .<n-p>. (
     src: !BufN(c),
     nsrc: int(n),
     pos: int(p)
-): MarkerRead =
+): MarkerRead(p, n) =
     if pos >= nsrc then
         @{pos = pos, mark = JPG_MARK_NONE}
     else let
         val c = src_byte(src, pos)
     in
-        if ieq(c, 255) then
-            skip_ff_loop(src, nsrc, pos + 1)
+        if c = 255 then
+            skip_ff_bytes(src, nsrc, pos + 1)
         else
             @{pos = pos + 1, mark = c}
     end
 
-fun skip_ff_bytes{c:nat}(src: !BufN(c), nsrc: int, pos: int): MarkerRead = let
-    val nn = nat_of(nsrc)
-    val pp = nat_of(pos)
-in
-    if pp <= nn then
-        skip_ff_loop(src, nn, pp)
-    else
-        @{pos = pos, mark = JPG_MARK_NONE}
-end
-
-fun grow_buffer_escaped{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void = let
+fun grow_buffer_escaped{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+): void = let
     val res = skip_ff_bytes(src, nsrc, bst.src_pos)
     val () = bst.src_pos := res.pos
 in
@@ -148,14 +144,20 @@ in
     end
 end
 
-fun grow_buffer_byte{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void =
+fun grow_buffer_byte{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+): void = let
+    val pos = bst.src_pos
+in
     if bst.nomore <> 0 then
         ()
-    else if ige(bst.src_pos, nsrc) then
+    else if pos >= nsrc then
         bst.nomore := 1
     else let
-        val b0 = src_byte(src, bst.src_pos)
-        val () = bst.src_pos := iadd(bst.src_pos, 1)
+        val b0 = src_byte(src, pos)
+        val () = bst.src_pos := pos + 1
     in
         if ine(b0, 255) then let
             val () = bst.code_buf := ior(bst.code_buf, ishl(b0, isub(24, bst.code_bits)))
@@ -165,14 +167,15 @@ fun grow_buffer_byte{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void 
         end else
             grow_buffer_escaped(src, nsrc, bst)
     end
+end
 
 (* Each byte read adds 8 bits or ends the stream, so from 0..24 held bits at
    most four reads fill the window. *)
-fun grow_buffer_loop{c:nat}{k:nat} .<k>. (
+fun grow_buffer_loop{n:jpg_len}{c:nat}{k:nat} .<k>. (
     k: int(k),
     src: !BufN(c),
-    nsrc: int,
-    bst: &JpgBits >> _
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
 ): void =
     if k <= 0 then
         ()
@@ -183,47 +186,57 @@ fun grow_buffer_loop{c:nat}{k:nat} .<k>. (
     end else
         ()
 
-fun grow_buffer{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): void =
+fun grow_buffer{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): void =
     grow_buffer_loop(4, src, nsrc, bst)
 
-fun extend_receive{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, n: int): int = let
+fun extend_receive{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    nb: int
+): int = let
     val () =
-        if bst.code_bits < n then
+        if bst.code_bits < nb then
             grow_buffer(src, nsrc, bst)
         else
             ()
 in
-    if bst.code_bits < n then
+    if bst.code_bits < nb then
         0
     else let
         val sgn = iand(ishr(bst.code_buf, 31), 1)
-        val k = iand(ishr(bst.code_buf, isub(32, n)), bmask(n))
-        val () = bst.code_buf := ishl(bst.code_buf, n)
-        val () = bst.code_bits := isub(bst.code_bits, n)
+        val k = iand(ishr(bst.code_buf, isub(32, nb)), bmask(nb))
+        val () = bst.code_buf := ishl(bst.code_buf, nb)
+        val () = bst.code_bits := isub(bst.code_bits, nb)
     in
-        if ieq(sgn, 1) then k else iadd(k, jbias(n))
+        if ieq(sgn, 1) then k else iadd(k, jbias(nb))
     end
 end
 
-fun get_bits{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _, n: int): int = let
+fun get_bits{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    nb: int
+): int = let
     val () =
-        if bst.code_bits < n then
+        if bst.code_bits < nb then
             grow_buffer(src, nsrc, bst)
         else
             ()
 in
-    if bst.code_bits < n then
+    if bst.code_bits < nb then
         0
     else let
-        val k = iand(ishr(bst.code_buf, isub(32, n)), bmask(n))
-        val () = bst.code_buf := ishl(bst.code_buf, n)
-        val () = bst.code_bits := isub(bst.code_bits, n)
+        val k = iand(ishr(bst.code_buf, isub(32, nb)), bmask(nb))
+        val () = bst.code_buf := ishl(bst.code_buf, nb)
+        val () = bst.code_bits := isub(bst.code_bits, nb)
     in
         k
     end
 end
 
-fun get_bit{c:nat}(src: !BufN(c), nsrc: int, bst: &JpgBits >> _): int = let
+fun get_bit{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): int = let
     val () =
         if bst.code_bits < 1 then
             grow_buffer(src, nsrc, bst)
@@ -250,7 +263,7 @@ fun huff_slow_step{k:nat | k <= 17} .<17-k>. (hb: !BufN(21056), t: int, temp: in
     else
         huff_slow_step(hb, t, temp, k + 1)
 
-fun huff_decode_slow(hb: !BufN(21056), t: int, bst: &JpgBits >> _): int = let
+fun huff_decode_slow{n:nat}(hb: !BufN(21056), t: int, bst: &JpgBits(n) >> _): int = let
     val temp = iand(ishr(bst.code_buf, 16), 65535)
     val k = huff_slow_step(hb, t, temp, 10)
 in
@@ -270,12 +283,12 @@ in
     end
 end
 
-fun huff_decode{c:nat}(
+fun huff_decode{n:jpg_len}{c:nat}(
     src: !BufN(c),
-    nsrc: int,
+    nsrc: int(n),
     hb: !BufN(21056),
     t: int,
-    bst: &JpgBits >> _
+    bst: &JpgBits(n) >> _
 ): int = let
     val () =
         if bst.code_bits < 16 then
@@ -297,33 +310,40 @@ in
             huff_val_get(hb, t, k)
         end
     end else
-        huff_decode_slow(hb, t, bst)
+        huff_decode_slow{n}(hb, t, bst)
 end
 
-fun fill_size_loop{c:nat} .<c>. (hb: !BufN(21056), t: int, sz: int, count: int(c), k: int): int =
+fun fill_size_loop{c,k:nat | k + c <= 4080} .<c>. (
+    hb: !BufN(21056),
+    t: int,
+    sz: int,
+    count: int(c),
+    k: int(k)
+): int(k + c) =
     if count <= 0 then
         k
     else let
         val () = huff_size_set(hb, t, k, sz)
     in
-        fill_size_loop(hb, t, sz, count - 1, iadd(k, 1))
+        fill_size_loop(hb, t, sz, count - 1, k + 1)
     end
 
-fun build_huff_sizes{c:nat}{i:nat | i <= 16} .<16-i>. (
+(* The 16 code counts are bytes, so at most 16 * 255 sizes are listed. *)
+fun build_huff_sizes{c:nat}{s,i,k:nat | i <= 16; s + 16 <= JPG_READ_MAX; k <= 255 * i} .<16-i>. (
     hb: !BufN(21056),
     t: int,
     src: !BufN(c),
-    soff: int,
+    soff: int(s),
     i: int(i),
-    k: int
-): int =
+    k: int(k)
+): [r:nat | r <= 4080] int(r) =
     if i >= 16 then let
         val () = huff_size_set(hb, t, k, 0)
     in
         k
     end else let
-        val cnt = src_byte(src, iadd(soff, i))
-        val k2 = fill_size_loop(hb, t, iadd(i, 1), nat_of(cnt), k)
+        val cnt = src_byte(src, soff + i)
+        val k2 = fill_size_loop(hb, t, i + 1, cnt, k)
     in
         build_huff_sizes(hb, t, src, soff, i + 1, k2)
     end
@@ -379,20 +399,21 @@ fun build_huff_codes_loop{j:nat | j <= 17} .<17-j>. (
 
 fun build_huff_codes(hb: !BufN(21056), t: int): void = build_huff_codes_loop(hb, t, 1, 0, 0)
 
-fun fill_fast_entries{n,j:nat | j <= n} .<n-j>. (
+(* The count entries from base on get sym; they are distinct, so the order
+   of the writes (from the last one down) does not matter. *)
+fun fill_fast_entries{n:nat} .<n>. (
     hb: !BufN(21056),
     t: int,
     sym: int,
     base: int,
-    count: int(n),
-    j: int(j)
+    count: int(n)
 ): void =
-    if j >= count then
+    if count <= 0 then
         ()
     else let
-        val () = huff_fast_set(hb, t, iadd(base, j), sym)
+        val () = huff_fast_set(hb, t, iadd(base, count - 1), sym)
     in
-        fill_fast_entries(hb, t, sym, base, count, j + 1)
+        fill_fast_entries(hb, t, sym, base, count - 1)
     end
 
 fun init_fast_table{i:nat | i <= 512} .<512-i>. (hb: !BufN(21056), t: int, i: int(i)): void =
@@ -411,12 +432,12 @@ in
         val c = ishl(huff_code_get(hb, t, i), isub(9, s))
         val m = ishl(1, isub(9, s))
     in
-        fill_fast_entries(hb, t, i, c, nat_of(m), 0)
+        fill_fast_entries(hb, t, i, c, nat_of(m))
     end else
         ()
 end
 
-fun build_fast_huff{n,i:nat | i <= n} .<n-i>. (
+fun build_fast_huff{n,i:nat | i <= n; n <= 256} .<n-i>. (
     hb: !BufN(21056),
     t: int,
     nsymbols: int(n),
@@ -432,15 +453,20 @@ fun build_fast_huff{n,i:nat | i <= n} .<n-i>. (
 
 (* A table holds at most 256 codes; more is a corrupt DHT and the table is
    refused (-1) before any size beyond the table is stored. *)
-fun build_huffman_table{c:nat}(hb: !BufN(21056), t: int, src: !BufN(c), soff: int): int = let
+fun build_huffman_table{c:nat}{s:nat | s + 16 <= JPG_READ_MAX}(
+    hb: !BufN(21056),
+    t: int,
+    src: !BufN(c),
+    soff: int(s)
+): [k:int | ~1 <= k; k <= 256] int(k) = let
     val nsymbols = build_huff_sizes(hb, t, src, soff, 0, 0)
 in
-    if igt(nsymbols, JPG_HUFF_SYMBOLS) then
+    if nsymbols > JPG_HUFF_SYMBOLS then
         ~1
     else let
         val () = build_huff_codes(hb, t)
         val () = init_fast_table(hb, t, 0)
-        val () = build_fast_huff(hb, t, nat_of(nsymbols), 0)
+        val () = build_fast_huff(hb, t, nsymbols, 0)
     in
         nsymbols
     end
