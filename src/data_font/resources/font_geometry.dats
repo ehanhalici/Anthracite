@@ -389,9 +389,9 @@ fun cubic_subdiv{d:nat} .<d>. (
         and y123 = (y12 + y23) * 0.5
         val xm = (x012 + x123) * 0.5
         and ym = (y012 + y123) * 0.5
-        val () = cubic_subdiv(depth - 1, f, x0, y0, x01, y01, x012, y012, xm, ym)
+        val () = cubic_subdiv(arith_sub(depth, 1), f, x0, y0, x01, y01, x012, y012, xm, ym)
     in
-        cubic_subdiv(depth - 1, f, xm, ym, x123, y123, x23, y23, x3, y3)
+        cubic_subdiv(arith_sub(depth, 1), f, xm, ym, x123, y123, x23, y23, x3, y3)
     end
 
 fun cff_emit_cubic{i:nat | i + 3 < POINT_CAP}(
