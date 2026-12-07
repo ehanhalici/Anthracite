@@ -7,29 +7,23 @@ fun contextual(
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     options: FontSpanOptions
-): FontNativeRead =
-    case+ native_text_context_make(assets, a) of
-    | ~NativeContextRejected(error) => let
-            val () = native_text_analysis_dispose(a)
-        in
-            FontNativeNoFace()
-        end
-    | ~NativeContextAccepted(contexts) => let
-            val @(read, item) = native_text_item_read(a, 0, 1)
-        in
-            if read then let
-                val result = font_span_shape(f, assets, a, contexts, item, options)
-                val () = native_text_context_dispose(contexts)
-                val () = native_text_analysis_dispose(a)
-            in
-                result
-            end else let
-                val () = native_text_context_dispose(contexts)
-                val () = native_text_analysis_dispose(a)
-            in
-                FontNativeNoFace()
-            end
-        end
+): FontNativeRead = let
+    val contexts = native_text_context_make(assets, a)
+    val @(read, item) = native_text_item_read(a, 0, 1)
+in
+    if read then let
+        val result = font_span_shape(f, assets, a, contexts, item, options)
+        val () = native_text_context_dispose(contexts)
+        val () = native_text_analysis_dispose(a)
+    in
+        result
+    end else let
+        val () = native_text_context_dispose(contexts)
+        val () = native_text_analysis_dispose(a)
+    in
+        FontNativeNoFace()
+    end
+end
 
 implement font_span_space_shape(f, assets, options) = let
     val raw = bufn_make(1)

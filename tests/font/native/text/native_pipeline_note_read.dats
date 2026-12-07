@@ -54,16 +54,9 @@ fun analyzed(
     arabic: !SfntFace,
     ac: !NativeShapeCache
 ): Nat = let
-    val errors = (
-        case+ native_text_context_make(assets, a) of
-        | ~NativeContextRejected(e) => 1
-        | ~NativeContextAccepted(contexts) => let
-                val result: Nat = itemized(assets, a, contexts, latin, lc, arabic, ac)
-                val () = native_text_context_dispose(contexts)
-            in
-                result
-            end
-    ): Nat
+    val contexts = native_text_context_make(assets, a)
+    val errors: Nat = itemized(assets, a, contexts, latin, lc, arabic, ac)
+    val () = native_text_context_dispose(contexts)
     val () = native_text_analysis_dispose(a)
 in
     errors

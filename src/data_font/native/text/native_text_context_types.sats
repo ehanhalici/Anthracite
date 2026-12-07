@@ -12,10 +12,3 @@ datavtype NativeTextContextsOf(n:int) =
     )
 
 vtypedef NativeTextContexts = [n:pos] NativeTextContextsOf(n)
-
-datatype NativeContextFailure =
-    ContextCapacity
-
-datavtype NativeContextRead =
-      NativeContextAccepted of NativeTextContexts
-    | NativeContextRejected of NativeContextFailure

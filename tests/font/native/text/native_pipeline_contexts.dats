@@ -37,19 +37,14 @@ fun examined(
     before: BoundaryExpected,
     after: BoundaryExpected
 ): Nat = let
-    val errors: Nat =
-        case+ native_text_context_make(assets, a) of
-        | ~NativeContextRejected(e) => 1
-        | ~NativeContextAccepted(contexts) => let
-                val ok = (
-                    case+ native_text_context_at(contexts, start, finish) of
-                    | ~None_vt() => false
-                    | ~Some_vt(c) => matches(c.before, before) andalso matches(c.after, after)
-                ): bool
-                val () = native_text_context_dispose(contexts)
-            in
-                if ok then 0 else 1
-            end
+    val contexts = native_text_context_make(assets, a)
+    val ok = (
+        case+ native_text_context_at(contexts, start, finish) of
+        | ~None_vt() => false
+        | ~Some_vt(c) => matches(c.before, before) andalso matches(c.after, after)
+    ): bool
+    val () = native_text_context_dispose(contexts)
+    val errors: Nat = if ok then 0 else 1
     val () = native_text_analysis_dispose(a)
 in
     errors

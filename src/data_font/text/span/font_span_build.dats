@@ -119,19 +119,13 @@ fun contextual(
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     options: FontSpanOptions
-): FontSpanRead =
-    case+ native_text_context_make(assets, a) of
-    | ~NativeContextRejected(e) => let
-            val () = native_text_analysis_dispose(a)
-        in
-            FontSpanRejected(SpanContext())
-        end
-    | ~NativeContextAccepted(contexts) => let
-            val result = itemized(f, assets, a, contexts, options)
-            val () = native_text_context_dispose(contexts)
-        in
-            result
-        end
+): FontSpanRead = let
+    val contexts = native_text_context_make(assets, a)
+    val result = itemized(f, assets, a, contexts, options)
+    val () = native_text_context_dispose(contexts)
+in
+    result
+end
 
 fun paragraph(
     f: !Font,

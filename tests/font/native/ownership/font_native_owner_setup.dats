@@ -40,16 +40,9 @@ fun itemized{k:nat}{c:pos}(
     | ~NativeItemsAccepted(items) => itemized_cases(r, assets, a, contexts, items)
 
 fun analyzed{k:nat}(r: !Rend, assets: !NativeTextAssets, a: NativeTextAnalysisOf(k)): Nat = let
-    val errors = (
-        case+ native_text_context_make(assets, a) of
-        | ~NativeContextRejected(e) => 1
-        | ~NativeContextAccepted(contexts) => let
-                val result: Nat = itemized(r, assets, a, contexts)
-                val () = native_text_context_dispose(contexts)
-            in
-                result
-            end
-    ): Nat
+    val contexts = native_text_context_make(assets, a)
+    val errors: Nat = itemized(r, assets, a, contexts)
+    val () = native_text_context_dispose(contexts)
     val () = native_text_analysis_dispose(a)
 in
     errors

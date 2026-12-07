@@ -26,7 +26,7 @@ fun allocated{k:nat | 4 * k <= SZ_MAX}(
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     count: int(k)
-): NativeContextRead = let
+): NativeTextContexts = let
     val n = count + 1
     val contexts = NativeTextContexts(
         mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
@@ -35,7 +35,7 @@ fun allocated{k:nat | 4 * k <= SZ_MAX}(
     )
     val () = filled(assets, text, bidi, contexts)
 in
-    NativeContextAccepted(contexts)
+    contexts
 end
 
 implement native_text_context_make(assets, a) = let
