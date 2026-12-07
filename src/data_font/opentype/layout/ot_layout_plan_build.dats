@@ -37,7 +37,7 @@ fun words_store{n:nat | n <= 65536}(n: int(n)): [c:nat | 4 * n <= c] BufN(c) =
 (* The planned lookups in ascending order, each with its owner words start .. start+count of m.
    There are at most as many as lookups, a uint16. *)
 datavtype OtPlanEntries(m:int) =
-      {k:nat | k <= 65535} PlanEntries(m) of list_vt(OtPlanEntry(m), k)
+      {k:nat | k <= 65535} PlanEntries(m) of (int(k), list_vt(OtPlanEntry(m), k))
     | PlanEntriesBad(m)
 
 (* Walk the lookups downwards so the list comes out ascending. The prefix sums are data
@@ -52,16 +52,17 @@ fun entries
     counts: !BufN(c1),
     offsets: !BufN(c2),
     m: int(m),
+    n: int(k),
     xs: list_vt(OtPlanEntry(m), k)
 ): OtPlanEntries(m) =
     if i <= 0 then
-        PlanEntries(xs)
+        PlanEntries(n, xs)
     else let
         val j = i - 1
         val here = bufn_get32(counts, j)
     in
         if here <= 0 then
-            entries(j, all, counts, offsets, m, xs)
+            entries(j, all, counts, offsets, m, n, xs)
         else let
             val start = bufn_get32(offsets, j)
             val stop = bufn_get32(offsets, j + 1)
@@ -85,6 +86,7 @@ fun entries
                     counts,
                     offsets,
                     m,
+                    n + 1,
                     list_vt_cons(@{lookup = j, start = start, count = stop - start}, xs)
                 )
         end
@@ -120,8 +122,7 @@ fun assemble{kind:int}{m:nat | m <= OT_WORK_MAX}{lo:addr}(
         in
             PlanRejected(ot_error(OtFormat(), span))
         end
-    | ~PlanEntries(xs) => let
-            val n = list_vt_length(xs)
+    | ~PlanEntries(n, xs) => let
             val rows = mem_array_make_list_vt<OtPlanEntry(m)>(n, xs)
         in
             PlanAccepted(OtStagePlan(rows, owners, n, m))
@@ -139,7 +140,7 @@ fun filled
     l: int(l),
     m: int(m)
 ): OtPlanRead(kind) = let
-    val rows = entries(l, l, counts, offsets, m, list_vt_nil())
+    val rows = entries(l, l, counts, offsets, m, 0, list_vt_nil())
     val () = bufn_free(counts)
     and () = bufn_free(offsets)
 in

@@ -31,18 +31,6 @@ fun ot_s16n{n,o,l,r:nat | o + l <= n; r + 2 <= l}(
     span: OtSpanAt(o, l),
     relative: int(r)
 ): [v:int | v >= ~32768; v <= 32767] int(v)
-fun ot_range_n{n,o,l,i:nat | o + l <= n; 4 + 6 * i + 6 <= l}(
-    b: !BufN(n),
-    span: OtSpanAt(o, l),
-    index: int(i)
-): @{first = natLte(65535), last = natLte(65535), value = natLte(65535)}
-(* A row of ranges after a head of h bytes (a bound descriptor stores its head). *)
-fun ot_range_at_n{n,o,l,h,i:nat | o + l <= n; h + 6 * i + 6 <= l}(
-    b: !BufN(n),
-    span: OtSpanAt(o, l),
-    head: int(h),
-    index: int(i)
-): @{first = natLte(65535), last = natLte(65535), value = natLte(65535)}
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 fun ot_span_in{m:nat}{o,l:int}(
     m: int(m),
@@ -66,7 +54,6 @@ fun ot_child_dyn{n,o,l:nat | o + l <= n}(
     relative: int,
     floor: int
 ): OtChildOf(n)
-fun ot_midpoint{lo,hi:nat | lo < hi}(lo: int(lo), hi: int(hi)): [m:nat | lo <= m; m < hi] int(m)
 (* A word at an offset that is not a static fact of the span (a row of a stride the font fixes, a
    field of a record the caller walks): one comparison against the span, and the caller rejects
    with its OtError when ok is false (the word is then 0, never a sentinel read). *)

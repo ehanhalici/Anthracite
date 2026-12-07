@@ -55,14 +55,9 @@ fun ot_record_child_at{nb,m:nat | m <= nb}(
     records: OtRecordListOf(m),
     index: natLte(65535)
 ): OtChildOf(m)
-(* The faces for a caller whose index is a plain number: it is lifted at this entry and a
+(* The face for a caller whose index is a plain number: it is lifted at this entry and a
    row outside 0..65535 answers like a row outside the list. *)
 fun ot_record_tag{nb,m:nat | m <= nb}(b: !BufN(nb), records: OtRecordListOf(m), index: int): OtTag
-fun ot_record_child{nb,m:nat | m <= nb}(
-    b: !BufN(nb),
-    records: OtRecordListOf(m),
-    index: int
-): OtChildOf(m)
 fun ot_record_find_in{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     records: OtRecordListOf(m),

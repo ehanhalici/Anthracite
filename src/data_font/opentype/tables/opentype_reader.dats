@@ -28,18 +28,6 @@ implement ot_u32n(b, s, relative) = sfnt_u32(b, s.offset + relative)
 
 implement ot_s16n(b, s, relative) = sfnt_s16(b, s.offset + relative)
 
-implement ot_range_n(b, s, index) = let
-    val at = 4 + 6 * index
-in
-    @{first = ot_u16n(b, s, at), last = ot_u16n(b, s, at + 2), value = ot_u16n(b, s, at + 4)}
-end
-
-implement ot_range_at_n(b, s, head, index) = let
-    val at = head + 6 * index
-in
-    @{first = ot_u16n(b, s, at), last = ot_u16n(b, s, at + 2), value = ot_u16n(b, s, at + 4)}
-end
-
 implement ot_child_n(parent, relative, floor) =
     if relative = 0 then
         @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
@@ -54,8 +42,6 @@ implement ot_child_n(parent, relative, floor) =
             kind = ChildPresent(),
             span = @{offset = parent.offset + relative, length = parent.length - relative}
         }
-
-implement ot_midpoint(lo, hi) = lo + half(hi - lo)
 
 (* count rows of stride bytes after header bytes fit in the span. The numbers are a caller's that
    holds no bound (a field of a record it walks): the comparisons order the operations, so the

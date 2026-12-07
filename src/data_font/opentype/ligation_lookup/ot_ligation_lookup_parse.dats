@@ -6,7 +6,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -22,24 +21,17 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 fun finished{m,n,g:nat | n <= SZ_MAX}(
     h: OtLookupInfo(1),
     glyphs: int(g),
-    maximum: int,
+    maximum: Sz,
     t: OtLigationTables(m, n, n)
 ): OtLigationLookupBoundRead(m) =
-    case+ nat_ix(maximum) of
-    | ~Some_vt(m) => LigationLookupBoundAccepted(OtLigationLookupAt(h, glyphs, m, t))
-    | ~None_vt() => let
-            val () = println!("event=ligation_lookup_parse status=rejected reason=negative_maximum")
-            val () = ot_ligation_tables_dispose(t)
-        in
-            LigationLookupBoundRejected(ot_error(OtBounds(), h.span))
-        end
+    LigationLookupBoundAccepted(OtLigationLookupAt(h, glyphs, maximum, t))
 
 fun cache{nb:nat}{g:nat | g <= 65535}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int(g)
 ): OtLigationLookupBoundRead(nb) = let
-    var maximum: int = 0
+    var maximum: Sz = 0
 in
     case+ ot_ligation_tables_read(b, h, glyphs, maximum) of
     | ~LigationTablesRejected(e) => LigationLookupBoundRejected(e)

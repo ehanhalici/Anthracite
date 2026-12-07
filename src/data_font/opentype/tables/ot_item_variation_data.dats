@@ -5,6 +5,9 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+(* Every + - * / % and unary ~ on an int below proves that its result fits (arith_strict); the llint
+   operations are the prelude's. *)
+#include "foundation/arith_strict.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -39,9 +42,6 @@ in
     else
         i
 end
-
-(* ---- strict from here: every + - * / % on an int below proves that its result fits ---- *)
-#include "foundation/arith_strict.hats"
 
 (* The row of an item: the product of the item index and the row stride is a 64-bit value of
    two 16-bit quantities, compared with the data's length before it becomes a 32-bit offset. The

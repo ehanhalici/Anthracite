@@ -22,7 +22,7 @@ fun ot_ligation_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
-    maximum: &int >> _
+    maximum: &Sz >> Sz
 ): OtLigationTablesRead(nb)
 fun ot_ligation_payload{nb:nat}(
     b: !BufN(nb),

@@ -94,7 +94,7 @@ fun find{c,n,lo,hi:nat | 4 * n <= c; n <= 65535; lo <= hi; hi <= n} .<hi-lo>. (
     if lo >= hi then
         false
     else let
-        val mid = ot_midpoint(lo, hi)
+        val mid = ot_midpoint_at(lo, hi)
         val value = bufn_get32(b, mid)
     in
         if code < value then

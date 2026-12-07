@@ -33,9 +33,14 @@ end
 fun append{m,n,i:nat | i < n}(
     info: GsubLigatureInfoOf(m),
     t: OtLigationTables(m, n, i),
-    maximum: &int >> _
+    maximum: &Sz >> Sz
 ): OtLigationTables(m, n, i + 1) = let
-    val () = maximum := imax(maximum, info.maximum)
+    val larger: Sz =
+        if info.maximum > maximum then
+            info.maximum
+        else
+            maximum
+    val () = maximum := larger
 in
     ot_ligation_tables_append(t, info)
 end
@@ -46,7 +51,7 @@ fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     glyphs: int,
     t: OtLigationTables(nb, n, i),
     remaining: &int >> _,
-    maximum: &int >> _
+    maximum: &Sz >> Sz
 ): OtLigationTablesRead(nb) = let
     val+ OtLigationTables(rows, count, filled) = t
 in

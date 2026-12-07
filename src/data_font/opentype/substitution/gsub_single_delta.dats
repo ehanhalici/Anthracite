@@ -59,7 +59,7 @@ fun ranges
     if r = 0 then
         true
     else let
-        val row = ot_range_at_n(b, s, head, i)
+        val row = ot_range_row_at(b, s, head, i)
         val first = gsub_delta_add(row.first, delta)
         val width = (row.last - row.first) + 1
     in

@@ -78,17 +78,6 @@ in
         record_tag_bound(b, r.span, r.header, i)
 end
 
-implement ot_record_child{nb,m}(b, r, index) = let
-    val i = airlock_int(index)
-in
-    if i < 0 then
-        child_unbound{m}()
-    else if i > 65535 then
-        child_unbound{m}()
-    else
-        record_child_bound{nb,m}(b, r.span, r.header, r.count, i)
-end
-
 (* Binary search over the rows [lo, hi) of a list whose rows lie inside its span. *)
 fun find_n
     {n,o,l,h,c,lo,hi:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; lo <= hi; hi <= c}
@@ -97,7 +86,7 @@ fun find_n
     if lo >= hi then
         OT_INDEX_MISS
     else let
-        val mid = ot_midpoint(lo, hi)
+        val mid = ot_midpoint_at(lo, hi)
         val value = ot_record_tag_n(b, r, mid)
     in
         if tag.code < value.code then
