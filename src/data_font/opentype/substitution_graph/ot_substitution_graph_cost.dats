@@ -3,11 +3,11 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun context_bytes(slot: !OtSubstitutionContext): llint =
+fun context_bytes{m:nat}(slot: !OtSubstitutionContextOf(m)): llint =
     case+ slot of
     | SubstitutionContextVacant() => 0LL
     | SubstitutionContext(p, limits) => let
-            val+ OtContextProgram(info, domain, c) = p
+            val+ OtContextProgramAt(info, domain, c) = p
             val+ OtCoverageCache(rows, n, i) = c
         in
             g0int2int_int_llint(n)
@@ -17,9 +17,9 @@ fun context_bytes(slot: !OtSubstitutionContext): llint =
 
 (* The slots are summed from the last down: the index only ever steps by a subtraction of two
    naturals, which cannot leave an int, and the order of a sum of sizes is immaterial. *)
-fun contexts{n,i:nat | i <= n} .<i>. (
+fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtSubstitutionContexts(n, n),
+    t: !OtSubstitutionContexts(m, n, n),
     total: llint
 ): llint = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
@@ -28,17 +28,17 @@ in
         total
     else let
         val at = left - 1
-        var loan: OtSubstitutionContext = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
+        var loan: OtSubstitutionContextOf(m) = SubstitutionContextVacant()
+        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
         val next = total + context_bytes(loan)
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
+        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
         val () = ot_substitution_context_dispose(loan)
     in
         contexts(at, t, next)
     end
 end
 
-fun contexts_all{n:nat}(t: !OtSubstitutionContexts(n, n), total: llint): llint = let
+fun contexts_all{m,n:nat}(t: !OtSubstitutionContexts(m, n, n), total: llint): llint = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, total)
@@ -78,8 +78,7 @@ implement ot_substitution_graph_entry_bytes(entry) =
     | SubstitutionGraphAlternate(h, t) => descriptors(h.count)
     | SubstitutionGraphLigature(h, t) => descriptors(h.count)
     | SubstitutionGraphReverse(h, t) => let
-            val+ OtReverseLookup(lm, inner) = t
-            val+ OtReverseLookupAt(info, glyphs, limits, rows) = inner
+            val+ OtReverseLookupAt(info, glyphs, limits, rows) = t
         in
             reverse_all(rows, 1024LL)
         end

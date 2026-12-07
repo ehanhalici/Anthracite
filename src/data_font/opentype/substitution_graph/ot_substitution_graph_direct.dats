@@ -2,30 +2,50 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun single{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_single_lookup_parse(b, h.span, glyphs) of
-    | ~SingleLookupRejected(e) => SubGraphEntryRejected(e)
-    | ~SingleLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphSingle(h, t))
+fun single{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+): OtSubstitutionGraphEntryRead(nb) =
+    case+ ot_single_lookup_parse_bound(b, h.span, glyphs) of
+    | ~SingleLookupBoundRejected(e) => SubGraphEntryRejected(e)
+    | ~SingleLookupBoundAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphSingle(h, t))
 
-fun multiple{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_multiple_lookup_parse(b, h.span, glyphs) of
-    | ~SequenceLookupRejected(e) => SubGraphEntryRejected(e)
-    | ~SequenceLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphMultiple(h, t))
+fun multiple{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+): OtSubstitutionGraphEntryRead(nb) =
+    case+ ot_multiple_lookup_parse_bound(b, h.span, glyphs) of
+    | ~SequenceLookupBoundRejected(e) => SubGraphEntryRejected(e)
+    | ~SequenceLookupBoundAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphMultiple(h, t))
 
-fun alternate{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_sequence_lookup_parse(b, h.span, glyphs, GsubAlternate()) of
-    | ~SequenceLookupRejected(e) => SubGraphEntryRejected(e)
-    | ~SequenceLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphAlternate(h, t))
+fun alternate{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+): OtSubstitutionGraphEntryRead(nb) =
+    case+ ot_sequence_lookup_parse_bound(b, h.span, glyphs, GsubAlternate()) of
+    | ~SequenceLookupBoundRejected(e) => SubGraphEntryRejected(e)
+    | ~SequenceLookupBoundAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphAlternate(h, t))
 
-fun ligature{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_ligation_lookup_parse(b, h.span, glyphs) of
-    | ~LigationLookupRejected(e) => SubGraphEntryRejected(e)
-    | ~LigationLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphLigature(h, t))
+fun ligature{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+): OtSubstitutionGraphEntryRead(nb) =
+    case+ ot_ligation_lookup_parse_bound(b, h.span, glyphs) of
+    | ~LigationLookupBoundRejected(e) => SubGraphEntryRejected(e)
+    | ~LigationLookupBoundAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphLigature(h, t))
 
-fun reverse{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtSubstitutionGraphEntryRead =
-    case+ ot_reverse_lookup_parse(b, h.span, glyphs) of
-    | ~ReverseLookupRejected(e) => SubGraphEntryRejected(e)
-    | ~ReverseLookupAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphReverse(h, t))
+fun reverse{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: OtGlyphCount
+): OtSubstitutionGraphEntryRead(nb) =
+    case+ ot_reverse_lookup_parse_bound(b, h.span, glyphs) of
+    | ~ReverseLookupBoundRejected(e) => SubGraphEntryRejected(e)
+    | ~ReverseLookupBoundAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphReverse(h, t))
 
 implement ot_substitution_direct(b, h, glyphs, a) =
     case+ a of

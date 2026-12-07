@@ -17,15 +17,15 @@ staload "data_font/glyph/pass/glyph_pass_sequence_work.sats"
 (* A list that does not end at -1 within meta.live hops, or a node outside the run, is rejected as GlyphPassReference. *)
 fun broken(): GlyphPassWalk = @{status = GlyphPassReference(), matches = 0}
 
-fun replace{nb:nat}{n:nat}(
+fun replace{nb,lm:nat | lm <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(3),
+    t: !OtSequenceLookupOf(3, lm),
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     core: &GlyphCore,
     choice: int
 ): GlyphBit = let
-    val result = ot_alternate_lookup_query_n(b, t, core.glyph, choice)
+    val result = ot_alternate_lookup_query_bound(b, t, core.glyph, choice)
 in
     if not(result.matched) then
         0
@@ -36,9 +36,9 @@ in
     end
 end
 
-fun visit{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun visit{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(3),
+    t: !OtSequenceLookupOf(3, lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     h: OtLookupInfo(1),
@@ -54,11 +54,11 @@ fun visit{nb:nat}{n:nat}{gm:nat | gm <= nb}(
 
 (* Every node visited takes at most one from the unmatched count, which starts at live and is never
    below the hops left; the match count is live - unmatched, so no counter is ever incremented. *)
-fun walk{nb:nat}{n,live,k,u:nat | k <= u; u <= live}{gm:nat | gm <= nb} .<k>. (
+fun walk{nb,lm:nat | lm <= nb}{n,live,k,u:nat | k <= u; u <= live}{gm:nat | gm <= nb} .<k>. (
     live: int(live),
     left: int(k),
     b: !BufN(nb),
-    t: !OtSequenceLookup(3),
+    t: !OtSequenceLookupOf(3, lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -97,16 +97,16 @@ fun walk{nb:nat}{n,live,k,u:nat | k <= u; u <= live}{gm:nat | gm <= nb} .<k>. (
                 )
             end
 
-fun entry{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun entry{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(3),
+    t: !OtSequenceLookupOf(3, lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     selection: GlyphSelection,
     choice: int
 ): GlyphPassWalk = let
-    val h = ot_sequence_lookup_header(t)
+    val h = ot_sequence_lookup_header_of(t)
     val live = meta.live
 in
     case+ glyph_storage_link(s, meta.head) of

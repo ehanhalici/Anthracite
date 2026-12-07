@@ -2,10 +2,10 @@
 
 (* Every step spends at least one unit of remaining, so the budget is the measure:
    left starts at it and reaching zero is the same capacity fault. *)
-fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
+fun walk{nb,im,en:nat | im <= nb}{n:nat}{gm:nat | gm <= nb} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -20,12 +20,14 @@ fun walk{nb:nat}{n:nat}{gm:nat | gm <= nb} .<n>. (
         glyph_substitution_event_fault(GlyphPassCapacity())
     else let
         val () = remaining := isub(remaining, 1)
-        val event = glyph_substitution_transition(b, g, m, run, o, w, depth, generation, remaining)
+        val event =
+            glyph_substitution_transition(b, entries, m, run, o, w, depth, generation, remaining)
     in
         case+ event.kind of
         | SubReturned() => event
         | SubFault() => event
-        | SubContinue() => walk(left - 1, b, g, m, run, o, w, event.depth, generation, remaining)
+        | SubContinue() =>
+            walk(left - 1, b, entries, m, run, o, w, event.depth, generation, remaining)
     end
 
 fun prepare(
@@ -55,7 +57,7 @@ in
     ok
 end
 
-implement glyph_substitution_nested(b, g, m, run, lookup, node, o, w, generation, remaining) =
+implement glyph_substitution_nested(b, entries, m, run, lookup, node, o, w, generation, remaining) =
     if prepare(w, lookup, node, generation) then let
         val left = airlock_int(remaining)
     in
@@ -63,6 +65,6 @@ implement glyph_substitution_nested(b, g, m, run, lookup, node, o, w, generation
         if left <= 0 then
             glyph_substitution_event_fault(GlyphPassCapacity())
         else
-            walk(left, b, g, m, run, o, w, 0, generation, remaining)
+            walk(left, b, entries, m, run, o, w, 0, generation, remaining)
     end else
         glyph_substitution_event_fault(GlyphPassReference())

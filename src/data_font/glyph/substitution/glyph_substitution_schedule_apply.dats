@@ -15,9 +15,9 @@ fun finish(
         SubStageResult(source, result.status, 0, 0)
     end
 
-fun transaction{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
+fun transaction{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     source: GlyphRun(1),
@@ -25,31 +25,38 @@ fun transaction{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
     remaining: &int >> int
 ): GlyphSubstitutionStageResult = let
     var run: GlyphRun(1) = glyph_run_clone(source)
-    val result = glyph_substitution_schedule_walk(b, g, s, m, run, w, remaining)
+    val result = glyph_substitution_schedule_walk(b, entries, s, m, run, w, remaining)
 in
     finish(source, run, result)
 end
 
-fun allocated{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
+fun allocated{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     remaining: &int >> int
 ): GlyphSubstitutionStageResult = let
-    val+ OtSubstitutionGraph(font, glyphs, limits, entries) = g
     val capacity = glyph_substitution_capacity(run, limits)
 in
     case+ glyph_substitution_workspace_make(limits, capacity) of
     | ~SubWorkspaceRejected(e) => SubStageResult(run, e, 0, 0)
     | ~SubWorkspaceAccepted(w0) => let
             var w: GlyphSubstitutionWorkspace = w0
-            val r = transaction(b, g, s, m, run, w, remaining)
+            val r = transaction(b, entries, s, m, run, w, remaining)
             val () = glyph_substitution_workspace_dispose(w)
         in
             r
         end
+end
+
+(* The one logged miss of a graph applied with an image shorter than the one it is bound to: nothing is applied. *)
+fun missed(run: GlyphRun(1)): GlyphSubstitutionStageResult = let
+    val () = glyph_substitution_graph_refused()
+in
+    SubStageResult(run, GlyphPassApplied(), 0, 0)
 end
 
 fun ensure(
@@ -77,9 +84,9 @@ fun ensure(
                 end
         )
 
-fun reused{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
+fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
@@ -89,7 +96,7 @@ fun reused{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
     case+ slot of
     | @SubSlotReady(w) => let
             val () = glyph_substitution_workspace_reset(w)
-            val r = transaction(b, g, s, m, run, w, remaining)
+            val r = transaction(b, entries, s, m, run, w, remaining)
             prval () = fold@(slot)
         in
             r
@@ -100,16 +107,16 @@ fun reused{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
             SubStageResult(run, GlyphPassReference(), 0, 0)
         end
 
-fun slotted{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
+fun slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
     remaining: &int >> int
 ): GlyphSubstitutionStageResult = let
-    val+ OtSubstitutionGraph(font, glyphs, limits, entries) = g
     val capacity = glyph_substitution_capacity(run, limits)
 in
     if not(glyph_substitution_ready(capacity.status)) then
@@ -118,14 +125,14 @@ in
         val status = ensure(limits, capacity, slot)
     in
         if glyph_substitution_ready(status) then
-            reused(b, g, s, m, run, slot, remaining)
+            reused(b, entries, s, m, run, slot, remaining)
         else
             SubStageResult(run, status, 0, 0)
     end
 end
 
 implement glyph_substitution_slot_open(g) = let
-    val+ OtSubstitutionGraph(font, glyphs, limits, entries) = g
+    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
     val capacity = glyph_substitution_capacity_for(limits)
 in
     if not(glyph_substitution_ready(capacity.status)) then
@@ -142,9 +149,43 @@ implement glyph_substitution_slot_dispose(slot) =
     | ~SubSlotEmpty() => ()
     | ~SubSlotReady(w) => glyph_substitution_workspace_dispose(w)
 
+(* The graph is bound to the first image bytes of its image: applied with fewer, the whole schedule is one
+   logged miss. This is the one comparison of the application. *)
+fun slot_bound{nb,im,en:nat}{sq:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    image: int(im),
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
+    s: !OtShapeSchedule(1, sq),
+    m: !GlyphMetadataOf(gm),
+    run: GlyphRun(1),
+    slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
+    remaining: &int >> int
+): GlyphSubstitutionStageResult =
+    if ot_substitution_graph_image_fits(b, image) then
+        slotted(b, limits, entries, s, m, run, slot, remaining)
+    else
+        missed(run)
+
+fun allocated_bound{nb,im,en:nat}{sq:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    image: int(im),
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
+    s: !OtShapeSchedule(1, sq),
+    m: !GlyphMetadataOf(gm),
+    run: GlyphRun(1),
+    remaining: &int >> int
+): GlyphSubstitutionStageResult =
+    if ot_substitution_graph_image_fits(b, image) then
+        allocated(b, limits, entries, s, m, run, remaining)
+    else
+        missed(run)
+
 implement glyph_substitution_schedule_slot(b, g, s, m, run, slot) = let
     var remaining: int = GLYPH_WORK_BUDGET
-    val status = glyph_substitution_schedule_check(g, s, m, run)
+    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
     val info = ot_shape_schedule_info(s)
 in
     if not(glyph_substitution_ready(status)) then
@@ -152,11 +193,12 @@ in
     else if ieq(info.count, 0) then
         SubStageResult(run, GlyphPassApplied(), 0, 0)
     else
-        slotted(b, g, s, m, run, slot, remaining)
+        slot_bound(b, image, limits, entries, s, m, run, slot, remaining)
 end
 
 implement glyph_substitution_schedule_budget(b, g, s, m, run, remaining) = let
-    val status = glyph_substitution_schedule_check(g, s, m, run)
+    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
     val info = ot_shape_schedule_info(s)
 in
     if not(glyph_substitution_ready(status)) then
@@ -164,7 +206,7 @@ in
     else if ieq(info.count, 0) then
         SubStageResult(run, GlyphPassApplied(), 0, 0)
     else
-        allocated(b, g, s, m, run, remaining)
+        allocated_bound(b, image, limits, entries, s, m, run, remaining)
 end
 
 implement glyph_substitution_schedule_apply(b, g, s, m, run) = let

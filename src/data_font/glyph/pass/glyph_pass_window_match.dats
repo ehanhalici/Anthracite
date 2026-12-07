@@ -29,15 +29,25 @@ implement glyph_window_span_valid(span, limits, capacity) =
         andalso ile(span.input, limits.input)
         andalso ile(span.input, isub(span.count, span.start))
 
+(* A span that is not valid for the window has no input: the match answers a no-match. *)
+fun window_count(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int): int =
+    if glyph_window_span_valid(span, limits, capacity) then
+        span.count
+    else
+        0
+
 implement glyph_window_match(b, p, w, span) = let
     val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
-    val count =
-        if glyph_window_span_valid(span, limits, capacity) then
-            span.count
-        else
-            0
+    val count = window_count(span, limits, capacity)
 in
     ot_context_match_bounded_n(b, p, glyphs, count, span.start, span.input)
+end
+
+implement glyph_window_match_at(b, p, w, span) = let
+    val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
+    val count = window_count(span, limits, capacity)
+in
+    ot_context_match_bounded_at(b, p, glyphs, count, span.start, span.input)
 end
 
 implement glyph_window_node(w, span, sequence) = let

@@ -26,12 +26,3 @@ datavtype OtSequenceLookupOf(kind:int,m:int) =
 datavtype OtSequenceLookupBoundRead(kind:int,m:int) =
       SequenceLookupBoundAccepted(kind, m) of OtSequenceLookupOf(kind, m)
     | SequenceLookupBoundRejected(kind, m) of OtError
-
-(* The lookup of the box: it holds the image length m it was bound to, compared once per query with the
-   image it is read with. *)
-datavtype OtSequenceLookup(kind:int) =
-    {m:nat} OtSequenceLookup(kind) of (int(m), OtSequenceLookupOf(kind, m))
-
-datavtype OtSequenceLookupRead(kind:int) =
-      SequenceLookupAccepted(kind) of OtSequenceLookup(kind)
-    | SequenceLookupRejected(kind) of OtError

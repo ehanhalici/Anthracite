@@ -29,43 +29,17 @@ fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
 fun ot_sequence_lookup_header_of{kind:int}{m:nat}(
     lookup: !OtSequenceLookupOf(kind, m)
 ): OtLookupInfo(1)
-fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)): void
-fun ot_sequence_lookup_parse{kind:int}{nb:nat}(
-    b: !BufN(nb),
-    span: OtSpan,
-    glyphs: int,
-    domain: GsubSequenceDomain(kind)
-): OtSequenceLookupRead(kind)
-(* A Multiple lookup of a substitution graph. One that only deletes glyphs (an empty sequence,
-   which reads cleanly under GsubDeletion) is kept with no subtables: the run engine has no
-   deletion, so it substitutes nothing and the face's other lookups still run. Any other fault
-   rejects it, as ot_sequence_lookup_parse does. *)
-fun ot_multiple_lookup_parse{nb:nat}(
-    b: !BufN(nb),
-    span: OtSpan,
-    glyphs: int
-): OtSequenceLookupRead(2)
-fun ot_multiple_lookup_query(b: !Buf, lookup: !OtSequenceLookup(2), glyph: int): GsubSequenceView
-fun ot_multiple_lookup_query_n{nb:nat}(
-    b: !BufN(nb),
-    lookup: !OtSequenceLookup(2),
-    glyph: int
-): GsubSequenceView
-(* Stop on actual selection, not merely Coverage: a prior short or empty set
-   can decline this choice, allowing a later subtable to apply it. *)
-fun ot_alternate_lookup_query(
-    b: !Buf,
-    lookup: !OtSequenceLookup(3),
-    glyph: int,
-    choice: int
-): GsubSingleResult
-fun ot_alternate_lookup_query_n{nb:nat}(
-    b: !BufN(nb),
-    lookup: !OtSequenceLookup(3),
-    glyph: int,
-    choice: int
-): GsubSingleResult
-fun ot_sequence_lookup_header{kind:int}(lookup: !OtSequenceLookup(kind)): OtLookupInfo(1)
 (* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_sequence_lookup_glyphs{kind:int}(lookup: !OtSequenceLookup(kind)): [n:nat] int(n)
-fun ot_sequence_lookup_dispose{kind:int}(lookup: OtSequenceLookup(kind)): void
+fun ot_sequence_lookup_glyphs_of{kind:int}{m:nat}(
+    lookup: !OtSequenceLookupOf(kind, m)
+): [n:nat] int(n)
+fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)): void
+(* A Multiple lookup of a substitution graph, bound to the image it is parsed from (m = the image's n).
+   One that only deletes glyphs (an empty sequence, which reads cleanly under GsubDeletion) is kept with
+   no subtables: the run engine has no deletion, so it substitutes nothing and the face's other lookups
+   still run. Any other fault rejects it, as ot_sequence_lookup_parse_bound does. *)
+fun ot_multiple_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int(g)
+): OtSequenceLookupBoundRead(2, nb)

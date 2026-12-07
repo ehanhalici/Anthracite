@@ -6,9 +6,9 @@ fun present(kind: GlyphViewKind): bool =
     | GlyphPresent() => true
     | GlyphMissing() => false
 
-fun dispatch{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+fun dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    e: !OtSubstitutionGraphEntry,
+    e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -35,9 +35,9 @@ fun dispatch{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
     | SubstitutionGraphContext(h, t) =>
         glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
 
-fun selected{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+fun selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    e: !OtSubstitutionGraphEntry,
+    e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -92,9 +92,9 @@ in
     end
 end
 
-implement glyph_substitution_step(
+implement glyph_substitution_step{nb,im,n}{c,d}{gm}(
     b,
-    g,
+    entries,
     m,
     run,
     o,
@@ -109,7 +109,6 @@ implement glyph_substitution_step(
     maximum,
     remaining
 ) = let
-    val+ OtSubstitutionGraph(font, glyphCount, limits, entries) = g
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
     val current = glyph_run_query(run, node)
     val l = airlock_int(lookup)
@@ -121,8 +120,8 @@ in
     else if not(present(current.kind)) then
         glyph_substitution_fault(GlyphPassReference())
     else let
-        var loan: OtSubstitutionGraphEntry = SubstitutionGraphVacant()
-        val () = array_exch_at<OtSubstitutionGraphEntry>(!rows, i2sz(l), loan)
+        var loan: OtSubstitutionGraphEntryOf(im) = SubstitutionGraphVacant()
+        val () = array_exch_at<OtSubstitutionGraphEntryOf(im)>(!rows, i2sz(l), loan)
         val result = selected(
             b,
             loan,
@@ -139,7 +138,7 @@ in
             maximum,
             remaining
         )
-        val () = array_exch_at<OtSubstitutionGraphEntry>(!rows, i2sz(l), loan)
+        val () = array_exch_at<OtSubstitutionGraphEntryOf(im)>(!rows, i2sz(l), loan)
         val () = ot_substitution_graph_entry_dispose(loan)
     in
         result

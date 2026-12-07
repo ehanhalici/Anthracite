@@ -13,38 +13,40 @@ fun ot_substitution_graph_child{nb:nat}(
 fun ot_substitution_graph_entry{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     lookups: int
-): OtSubstitutionGraphEntryRead
+): OtSubstitutionGraphEntryRead(nb)
 fun ot_substitution_direct{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    glyphs: int,
+    glyphs: OtGlyphCount,
     a: OtLookupKind(1)
-): OtSubstitutionGraphEntryRead
+): OtSubstitutionGraphEntryRead(nb)
 fun ot_substitution_context_tables{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtSubstitutionContextTablesRead
-fun ot_substitution_context_dispose(slot: OtSubstitutionContext): void
-fun ot_substitution_context_list_dispose{n:nat}(xs: list_vt(OtSubstitutionContext, n)): void
-fun ot_substitution_contexts_make{n:nat}(
-    xs: list_vt(OtSubstitutionContext, n),
+): OtSubstitutionContextTablesRead(nb)
+fun ot_substitution_context_dispose{m:int}(slot: OtSubstitutionContextOf(m)): void
+fun ot_substitution_context_list_dispose{m,n:nat}(xs: list_vt(OtSubstitutionContextOf(m), n)): void
+fun ot_substitution_contexts_make{m,n:nat}(
+    xs: list_vt(OtSubstitutionContextOf(m), n),
     n: int(n)
-): OtSubstitutionContexts(n, n)
-fun ot_substitution_contexts_dispose{n,i:nat | i <= n}(t: OtSubstitutionContexts(n, i)): void
-fun ot_substitution_graph_entry_dispose(entry: OtSubstitutionGraphEntry): void
-fun ot_substitution_graph_list_dispose{n:nat}(xs: list_vt(OtSubstitutionGraphEntry, n)): void
-fun ot_substitution_graph_entries_make{n:nat}(
-    xs: list_vt(OtSubstitutionGraphEntry, n),
+): OtSubstitutionContexts(m, n, n)
+fun ot_substitution_contexts_dispose{m,n,i:nat | i <= n}(t: OtSubstitutionContexts(m, n, i)): void
+fun ot_substitution_graph_entry_dispose{m:int}(entry: OtSubstitutionGraphEntryOf(m)): void
+fun ot_substitution_graph_list_dispose{m,n:nat}(xs: list_vt(OtSubstitutionGraphEntryOf(m), n)): void
+fun ot_substitution_graph_entries_make{m,n:nat}(
+    xs: list_vt(OtSubstitutionGraphEntryOf(m), n),
     n: int(n)
-): OtSubstitutionGraphEntries(n, n)
-fun ot_substitution_graph_entries_dispose{n,i:nat | i <= n}(
-    t: OtSubstitutionGraphEntries(n, i)
+): OtSubstitutionGraphEntries(m, n, n)
+fun ot_substitution_graph_entries_dispose{m,n,i:nat | i <= n}(
+    t: OtSubstitutionGraphEntries(m, n, i)
 ): void
-fun ot_substitution_graph_entry_limits(entry: !OtSubstitutionGraphEntry): OtContextLimits
-fun ot_substitution_graph_entry_bytes(entry: !OtSubstitutionGraphEntry): llint
+fun ot_substitution_graph_entry_limits{m:nat}(
+    entry: !OtSubstitutionGraphEntryOf(m)
+): OtContextLimits
+fun ot_substitution_graph_entry_bytes{m:nat}(entry: !OtSubstitutionGraphEntryOf(m)): llint
 fun ot_substitution_graph_limits(first: OtContextLimits, second: OtContextLimits): OtContextLimits

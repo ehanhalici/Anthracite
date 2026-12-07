@@ -13,10 +13,12 @@ staload "data_font/glyph/pass/glyph_pass_lookup.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_lookup_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
+#include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
 fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
     val () = buf_index_borrow(b)

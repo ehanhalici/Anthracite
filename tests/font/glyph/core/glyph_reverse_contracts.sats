@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_reverse_lookup_holder.sats"
 
 fun reverse_pass_parse(b: !Buf): OtReverseLookup
 fun reverse_pass_ready(s: GlyphPassStatus): bool

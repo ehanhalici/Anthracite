@@ -114,33 +114,3 @@ in
         remaining
     )
 end
-
-fun image_log(): GlyphReverseMatch = let
-    val () = gsub_reverse_image_refused()
-in
-    @{status = GlyphPassApplied(), matched = false, glyph = 0}
-end
-
-(* The lookup was bound to the first lm bytes of its image: read with fewer, it is a logged miss. *)
-fun checked{nb,lm:nat}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    lm: int(lm),
-    t: !OtReverseLookupOf(lm),
-    m: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    selection: GlyphSelection,
-    node: GlyphNode(n),
-    w: !GlyphContextWindow,
-    remaining: &int >> int
-): GlyphReverseMatch =
-    if gsub_reverse_image_fits(b, lm) then
-        glyph_reverse_query_bound{nb,lm}(b, t, m, s, meta, selection, node, w, remaining)
-    else
-        image_log()
-
-implement glyph_reverse_query(b, t, m, s, meta, selection, node, w, remaining) = let
-    val+ OtReverseLookup(lm, inner) = t
-in
-    checked(b, lm, inner, m, s, meta, selection, node, w, remaining)
-end

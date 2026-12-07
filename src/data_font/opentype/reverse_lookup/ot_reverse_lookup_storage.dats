@@ -44,9 +44,3 @@ implement ot_reverse_lookup_dispose_of(t) = let
 in
     ot_reverse_slots_dispose(slots)
 end
-
-implement ot_reverse_lookup_dispose(t) = let
-    val+ ~OtReverseLookup(m, inner) = t
-in
-    ot_reverse_lookup_dispose_of(inner)
-end

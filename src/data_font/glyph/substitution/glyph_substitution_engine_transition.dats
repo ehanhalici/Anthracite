@@ -1,8 +1,8 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-fun dispatch{nb:nat}{gm:nat | gm <= nb}(
+fun dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -14,7 +14,7 @@ fun dispatch{nb:nat}{gm:nat | gm <= nb}(
 ): GlyphSubstitutionEvent =
     case+ frame.state of
     | SubstitutionEnter() =>
-        glyph_substitution_enter(b, g, m, run, o, w, depth, generation, remaining)
+        glyph_substitution_enter(b, entries, m, run, o, w, depth, generation, remaining)
     | SubstitutionActions() => glyph_substitution_actions(b, run, w, depth, generation, remaining)
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
 
@@ -38,8 +38,18 @@ in
     read
 end
 
-implement glyph_substitution_transition(b, g, m, run, o, w, depth, generation, remaining) = let
+implement glyph_substitution_transition(
+    b,
+    entries,
+    m,
+    run,
+    o,
+    w,
+    depth,
+    generation,
+    remaining
+) = let
     val frame = loaded(w, depth)
 in
-    dispatch(b, g, m, run, o, w, frame, depth, generation, remaining)
+    dispatch(b, entries, m, run, o, w, frame, depth, generation, remaining)
 end

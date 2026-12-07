@@ -5,9 +5,9 @@
 fun entry{nb:nat}(
     b: !BufN(nb),
     info: OtLayoutInfo,
-    glyphs: int,
+    glyphs: OtGlyphCount,
     index: int
-): OtSubstitutionGraphEntryRead = let
+): OtSubstitutionGraphEntryRead(nb) = let
     val child = ot_lookup_span(b, info, index)
 in
     case+ child.kind of
@@ -16,9 +16,9 @@ in
     | ChildInvalid() => SubGraphEntryRejected(ot_error(OtBounds(), info.lookups))
 end
 
-fun rejected{n:nat}(
-    xs: list_vt(OtSubstitutionGraphEntry, n),
-    e: OtSubstitutionGraphEntry,
+fun rejected{nb,n:nat}(
+    xs: list_vt(OtSubstitutionGraphEntryOf(nb), n),
+    e: OtSubstitutionGraphEntryOf(nb),
     error: OtError
 ): OtSubstitutionGraphRead = let
     val () = ot_substitution_graph_entry_dispose(e)
@@ -27,20 +27,22 @@ in
     SubstitutionGraphRejected(error)
 end
 
-(* The entries still to read (n) and those read (k) add up to the lookup count (total). *)
+(* The entries still to read (n) and those read (k) add up to the lookup count (total). The graph is
+   bound to the image it is parsed from: its length is the one m every entry holds. *)
 fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     left: int(n),
     b: !BufN(nb),
     info: OtLayoutInfo,
     font: int,
-    glyphs: int,
-    xs: list_vt(OtSubstitutionGraphEntry, k),
+    glyphs: OtGlyphCount,
+    xs: list_vt(OtSubstitutionGraphEntryOf(nb), k),
     total: int(total),
     limits: OtContextLimits,
     remaining: llint
 ): OtSubstitutionGraphRead =
     if left = 0 then
         SubstitutionGraphAccepted(OtSubstitutionGraph(
+            bufn_capacity(b),
             font,
             glyphs,
             limits,
@@ -81,7 +83,7 @@ fun bound{nb:nat}(
     b: !BufN(nb),
     info: &OtLayoutInfo,
     font: int,
-    glyphs: int
+    glyphs: OtGlyphCount
 ): OtSubstitutionGraphRead =
     case+ ot_layout_info_bind(b, info) of
     | ~Some_vt(layout) => let
@@ -106,11 +108,19 @@ fun bound{nb:nat}(
             SubstitutionGraphRejected(ot_error(OtBounds(), info.span))
         end
 
-implement ot_substitution_graph_parse(b, table, font, glyphs) = let
+fun domain_rejected(info: &OtLayoutInfo): OtSubstitutionGraphRead =
+    SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+
+(* The one gate of the plain glyph count of the graph: a count outside 1..65535 is a glyph-domain
+   rejection, otherwise every entry is parsed with the count and its range. *)
+implement ot_substitution_graph_parse(b, table, font, glyphs0) = let
     var info: OtLayoutInfo = ot_layout_info(table)
+    val glyphs = ot_glyph_domain_of(glyphs0)
 in
-    if font < 0 orelse not(ot_glyph_domain_valid(glyphs)) then
-        SubstitutionGraphRejected(ot_error(OtGlyphDomain(), info.span))
-    else
+    if font < 0 then
+        domain_rejected(info)
+    else if glyphs > 0 then
         bound(b, info, font, glyphs)
+    else
+        domain_rejected(info)
 end

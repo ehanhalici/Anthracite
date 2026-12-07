@@ -12,9 +12,9 @@ staload "data_font/glyph/pass/glyph_pass_sequence.sats"
 staload "data_font/glyph/core/glyph_expansion_types.sats"
 staload "data_font/glyph/core/glyph_expansion_work.sats"
 
-fun prepare{nb:nat}{gm:nat | gm <= nb}(
+fun prepare{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(2),
+    t: !OtSequenceLookupOf(2, lm),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection
@@ -27,7 +27,7 @@ in
     | ~ExpansionAccepted(plan) => glyph_expansion_execute(b, plan, GlyphRun(phase, meta, s))
 end
 
-implement glyph_pass_multiple(b, t, m, run, selection) = let
+implement glyph_pass_multiple_at(b, t, m, run, selection) = let
     val+ GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
     val status = glyph_pass_sequence_check(t, m, meta)

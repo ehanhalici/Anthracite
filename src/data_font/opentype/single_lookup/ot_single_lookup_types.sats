@@ -39,12 +39,3 @@ datavtype OtSingleLookupOf(m:int) =
 datavtype OtSingleLookupBoundRead(m:int) =
       SingleLookupBoundAccepted(m) of OtSingleLookupOf(m)
     | SingleLookupBoundRejected(m) of OtError
-
-(* The lookup of the box: it holds the image length m it was bound to, compared once per query with the
-   image it is read with (a holder that carries m in its type reads with no comparison). *)
-datavtype OtSingleLookup =
-    {m:nat} OtSingleLookup of (int(m), OtSingleLookupOf(m))
-
-datavtype OtSingleLookupRead =
-      SingleLookupAccepted of OtSingleLookup
-    | SingleLookupRejected of OtError

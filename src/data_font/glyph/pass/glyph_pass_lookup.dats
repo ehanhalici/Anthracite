@@ -12,7 +12,7 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup_work.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup.sats"
 
-implement glyph_pass_lookup(b, t, m, run, selection) = let
+implement glyph_pass_lookup_at(b, t, m, run, selection) = let
     val+ @GlyphRun(phase, meta, s) = run
     val status = glyph_pass_lookup_check(t, m, meta)
 in

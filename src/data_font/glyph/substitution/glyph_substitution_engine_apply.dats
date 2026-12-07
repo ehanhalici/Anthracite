@@ -15,9 +15,9 @@ fun finish(
         GlyphPassResult(source, result.status, 0, 0)
     end
 
-fun transaction{nb:nat}{gm:nat | gm <= nb}(
+fun transaction{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     source: GlyphRun(1),
     lookup: int,
@@ -27,34 +27,56 @@ fun transaction{nb:nat}{gm:nat | gm <= nb}(
 ): GlyphPassResult(1) = let
     var run: GlyphRun(1) = glyph_run_clone(source)
     var w: GlyphSubstitutionWorkspace = workspace
-    val result = glyph_substitution_walk(b, g, m, run, lookup, o, w, remaining)
+    val result = glyph_substitution_walk(b, entries, m, run, lookup, o, w, remaining)
     val () = glyph_substitution_workspace_dispose(w)
 in
     finish(source, run, result)
 end
 
-fun apply{nb:nat}{gm:nat | gm <= nb}(
+fun apply{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     lookup: int,
     o: GlyphSubstitutionOptions,
     remaining: &int >> int
 ): GlyphPassResult(1) = let
-    val+ OtSubstitutionGraph(font, glyphs, limits, entries) = g
     val capacity = glyph_substitution_capacity(run, limits)
 in
     case+ glyph_substitution_workspace_make(limits, capacity) of
     | ~SubWorkspaceRejected(e) => GlyphPassResult(run, e, 0, 0)
-    | ~SubWorkspaceAccepted(w) => transaction(b, g, m, run, lookup, o, w, remaining)
+    | ~SubWorkspaceAccepted(w) => transaction(b, entries, m, run, lookup, o, w, remaining)
 end
 
+(* The graph is bound to the first image bytes of its image: applied with fewer, the whole application is
+   one logged miss. This is the one comparison of the application. *)
+fun bound{nb,im,en:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    image: int(im),
+    limits: OtContextLimits,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
+    m: !GlyphMetadataOf(gm),
+    run: GlyphRun(1),
+    lookup: int,
+    o: GlyphSubstitutionOptions,
+    remaining: &int >> int
+): GlyphPassResult(1) =
+    if ot_substitution_graph_image_fits(b, image) then
+        apply(b, limits, entries, m, run, lookup, o, remaining)
+    else let
+        val () = glyph_substitution_graph_refused()
+    in
+        GlyphPassResult(run, GlyphPassApplied(), 0, 0)
+    end
+
 implement glyph_substitution_lookup_budget(b, g, m, run, lookup, o, remaining) = let
-    val status = glyph_substitution_validate(g, m, run, lookup)
+    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val status = glyph_substitution_validate(font, glyphs, entries, m, run, lookup)
 in
     if glyph_substitution_ready(status) then
-        apply(b, g, m, run, lookup, o, remaining)
+        bound(b, image, limits, entries, m, run, lookup, o, remaining)
     else
         GlyphPassResult(run, status, 0, 0)
 end

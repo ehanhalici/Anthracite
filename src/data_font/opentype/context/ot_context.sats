@@ -21,6 +21,15 @@ fun ot_context_parse_n{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     domain: OtLayoutDomain(kind),
     mode: OtContextMode
 ): OtContextRead(kind)
+(* The program bound to the image it is parsed from (m = the image's n), for a holder that compares m once. *)
+fun ot_context_parse_bound{kind:int}{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int,
+    lookups: int,
+    domain: OtLayoutDomain(kind),
+    mode: OtContextMode
+): OtContextBoundRead(kind, nb)
 (* Logical uint32 glyph IDs in the same font domain, with context flags already
    applied by the caller. The current glyph is not filtered out. *)
 fun ot_context_match_n{kind:int}{n,c:nat}(
@@ -49,6 +58,26 @@ fun ot_context_may_start{kind:int}{n:nat}(
     program: !OtContextProgram(kind),
     glyph: int
 ): bool
+(* The same over a program bound to the first m bytes of the image: m <= n is the caller's fact, so no
+   comparison is made. *)
+fun ot_context_match_bounded_at{kind:int}{n,m,c:nat | m <= n}(
+    b: !BufN(n),
+    program: !OtContextProgramOf(kind, m),
+    input: !BufN(c),
+    count: int,
+    start: int,
+    inputLimit: int
+): OtContextMatch(kind)
+fun ot_context_may_start_at{kind:int}{n,m:nat | m <= n}(
+    b: !BufN(n),
+    program: !OtContextProgramOf(kind, m),
+    glyph: int
+): bool
+fun ot_context_limits_at{kind:int}{n,m:nat | m <= n}(
+    b: !BufN(n),
+    program: !OtContextProgramOf(kind, m)
+): OtContextLimits
+fun ot_context_dispose_of{kind:int}{m:nat}(program: OtContextProgramOf(kind, m)): void
 (* Query once at ingestion to size a reusable context window. *)
 fun ot_context_limits{kind:int}(b: !Buf, program: !OtContextProgram(kind)): OtContextLimits
 fun ot_context_limits_n{kind:int}{n:nat}(

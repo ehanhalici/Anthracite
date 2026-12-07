@@ -18,8 +18,7 @@ fun ids{q,l:nat | l <= q} .<l>. (
             ids(left - 1, s, count, total)
     end
 
-implement glyph_substitution_schedule_check(g, s, m, run) = let
-    val+ OtSubstitutionGraph(font, glyphs, limits, entries) = g
+implement glyph_substitution_schedule_check(font, glyphs, entries, s, m, run) = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, total, loaded) = entries
     val info = ot_shape_schedule_info(s)
     val count = ot_shape_schedule_count(s)
@@ -29,5 +28,5 @@ in
     else if not(ids(count, s, count, total)) then
         GlyphPassReference()
     else
-        glyph_substitution_validate_graph(g, m, run)
+        glyph_substitution_validate_graph(font, glyphs, entries, m, run)
 end

@@ -60,20 +60,9 @@ end
 implement glyph_substitution_ligature(b, e, m, run, o, node, glyphs, nodes, weights, remaining) =
     case+ e of
     | SubstitutionGraphLigature(h, t) => let
-            val+ OtLigationLookup(image, inner) = t
+            val+ OtLigationLookupAt(info, count, maximum, tables) = t
         in
-            (* The lookup was bound to the first image bytes of its image: read with fewer, it is a visible fault. *)
-            if image <= bufn_capacity(b) then let
-                val+ OtLigationLookupAt(info, count, maximum, tables) = inner
-            in
-                apply(b, info, tables, m, run, o, node, glyphs, nodes, weights, remaining)
-            end else let
-                val () = println!(
-                    "event=glyph_substitution status=rejected reason=ligation_image_shorter_than_lookup"
-                )
-            in
-                glyph_substitution_fault(GlyphPassReference())
-            end
+            apply(b, info, tables, m, run, o, node, glyphs, nodes, weights, remaining)
         end
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphSingle(h, t) => glyph_substitution_fault(GlyphPassReference())

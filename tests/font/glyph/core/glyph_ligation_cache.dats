@@ -15,11 +15,13 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_ligation_lookup_holder.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/core/glyph_ligation_contracts.sats"
+#include "font/opentype/lookup_holder/ot_ligation_lookup_holder.hats"
 
 fun ot_ligation_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtLigationLookupRead = let
     val () = buf_index_borrow(b)

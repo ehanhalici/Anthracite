@@ -68,64 +68,14 @@ in
     ot_ligation_tables_dispose(rows)
 end
 
-fun glyphs_of{m:nat}(t: !OtLigationLookupOf(m)): [n:nat] int(n) = let
+implement ot_ligation_lookup_glyphs_of(t) = let
     val+ OtLigationLookupAt(h, glyphs, maximum, rows) = t
 in
     glyphs
 end
 
-fun maximum_of{m:nat}(t: !OtLigationLookupOf(m)): [n:nat] int(n) = let
+implement ot_ligation_lookup_maximum_of(t) = let
     val+ OtLigationLookupAt(h, glyphs, maximum, rows) = t
 in
     maximum
-end
-
-fun image_log(): GsubLigatureMatch = let
-    val () = println!("event=ligation_lookup status=rejected reason=image_shorter_than_lookup")
-in
-    @{status = LigatureMiss(), result = @{matched = false, glyph = 0, components = 0, rule = 0}}
-end
-
-fun checked{nb,c,m:nat}(
-    b: !BufN(nb),
-    m: int(m),
-    t: !OtLigationLookupOf(m),
-    input: !BufN(c),
-    count: int,
-    start: int,
-    remaining: &int >> _
-): GsubLigatureMatch =
-    if m <= bufn_capacity(b) then
-        ot_ligation_lookup_query_bound{nb,c,m}(b, t, input, count, start, remaining)
-    else
-        image_log()
-
-implement ot_ligation_lookup_query{nb,c}(b, t, input, count, start, remaining) = let
-    val+ OtLigationLookup(m, inner) = t
-in
-    checked(b, m, inner, input, count, start, remaining)
-end
-
-implement ot_ligation_lookup_info(t) = let
-    val+ OtLigationLookup(m, inner) = t
-in
-    ot_ligation_lookup_info_of(inner)
-end
-
-implement ot_ligation_lookup_glyphs(t) = let
-    val+ OtLigationLookup(m, inner) = t
-in
-    glyphs_of(inner)
-end
-
-implement ot_ligation_lookup_maximum(t) = let
-    val+ OtLigationLookup(m, inner) = t
-in
-    maximum_of(inner)
-end
-
-implement ot_ligation_lookup_dispose(t) = let
-    val+ ~OtLigationLookup(m, inner) = t
-in
-    ot_ligation_lookup_dispose_of(inner)
 end

@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
+staload "font/opentype/lookup_holder/ot_reverse_lookup_holder.sats"
 
 fun glyph_pass_reverse_t_bound{nb:nat}(
     b: !BufN(nb),

@@ -5,15 +5,15 @@
 implement ot_substitution_graph_limits(a, b) =
     @{back = imax(a.back, b.back), input = imax(a.input, b.input), look = imax(a.look, b.look)}
 
-fun context_limits(slot: !OtSubstitutionContext): OtContextLimits =
+fun context_limits{m:nat}(slot: !OtSubstitutionContextOf(m)): OtContextLimits =
     case+ slot of
     | SubstitutionContextVacant() => @{back = 0, input = 1, look = 0}
     | SubstitutionContext(program, limits) => limits
 
 (* The slots are folded from the last down (a maximum does not depend on the order). *)
-fun contexts{n,i:nat | i <= n} .<i>. (
+fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtSubstitutionContexts(n, n),
+    t: !OtSubstitutionContexts(m, n, n),
     limits: OtContextLimits
 ): OtContextLimits = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
@@ -22,18 +22,18 @@ in
         limits
     else let
         val at = left - 1
-        var loan: OtSubstitutionContext = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
+        var loan: OtSubstitutionContextOf(m) = SubstitutionContextVacant()
+        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
         val next = ot_substitution_graph_limits(limits, context_limits(loan))
-        val () = array_exch_at<OtSubstitutionContext>(!rows, i2sz(at), loan)
+        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
         val () = ot_substitution_context_dispose(loan)
     in
         contexts(at, t, next)
     end
 end
 
-fun contexts_all{n:nat}(
-    t: !OtSubstitutionContexts(n, n),
+fun contexts_all{m,n:nat}(
+    t: !OtSubstitutionContexts(m, n, n),
     limits: OtContextLimits
 ): OtContextLimits = let
     val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
@@ -49,12 +49,11 @@ implement ot_substitution_graph_entry_limits(entry) =
     | SubstitutionGraphAlternate(h, t) => @{back = 0, input = 1, look = 0}
     | SubstitutionGraphLigature(h, t) => @{
             back = 0,
-            input = imax(1, ot_ligation_lookup_maximum(t)),
+            input = imax(1, ot_ligation_lookup_maximum_of(t)),
             look = 0
         }
     | SubstitutionGraphReverse(h, t) => let
-            val+ OtReverseLookup(lm, inner) = t
-            val+ OtReverseLookupAt(info, glyphs, limits, rows) = inner
+            val+ OtReverseLookupAt(info, glyphs, limits, rows) = t
         in
             limits
         end

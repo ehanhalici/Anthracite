@@ -10,5 +10,3 @@ fun ot_reverse_lookup_parse_bound{nb:nat}(
     glyphs: int
 ): OtReverseLookupBoundRead(nb)
 fun ot_reverse_lookup_dispose_of{m:nat}(lookup: OtReverseLookupOf(m)): void
-fun ot_reverse_lookup_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): OtReverseLookupRead
-fun ot_reverse_lookup_dispose(lookup: OtReverseLookup): void

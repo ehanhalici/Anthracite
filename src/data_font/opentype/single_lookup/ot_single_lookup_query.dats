@@ -50,57 +50,8 @@ in
     ot_single_tables_dispose(t)
 end
 
-fun glyphs_of{m:nat}(lookup: !OtSingleLookupOf(m)): [n:nat] int(n) = let
+implement ot_single_lookup_glyphs_of(lookup) = let
     val+ OtSingleLookupAt(h, glyphs, t) = lookup
 in
     glyphs
-end
-
-fun image_log(glyph: int): GsubSingleResult = let
-    val () = println!("event=single_lookup status=rejected reason=image_shorter_than_lookup")
-in
-    @{matched = false, glyph = glyph}
-end
-
-fun checked{n,m:nat}(
-    b: !BufN(n),
-    m: int(m),
-    lookup: !OtSingleLookupOf(m),
-    glyph: int
-): GsubSingleResult =
-    if m <= bufn_capacity(b) then
-        ot_single_lookup_query_bound{n,m}(b, lookup, glyph)
-    else
-        image_log(glyph)
-
-implement ot_single_lookup_query_n{nb}(b, lookup, glyph) = let
-    val+ OtSingleLookup(m, inner) = lookup
-in
-    checked(b, m, inner, glyph)
-end
-
-implement ot_single_lookup_query(b, lookup, glyph) = let
-    val () = buf_index_borrow(b)
-    val r = ot_single_lookup_query_n(b, lookup, glyph)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-implement ot_single_lookup_header(lookup) = let
-    val+ OtSingleLookup(m, inner) = lookup
-in
-    ot_single_lookup_header_of(inner)
-end
-
-implement ot_single_lookup_glyphs(lookup) = let
-    val+ OtSingleLookup(m, inner) = lookup
-in
-    glyphs_of(inner)
-end
-
-implement ot_single_lookup_dispose(lookup) = let
-    val+ ~OtSingleLookup(m, inner) = lookup
-in
-    ot_single_lookup_dispose_of(inner)
 end

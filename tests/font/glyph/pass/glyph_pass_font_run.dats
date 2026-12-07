@@ -16,7 +16,9 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup.sats"
+#include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
 fun glyph_pass_lookup_t_bound{nb:nat}(
     b: !BufN(nb),

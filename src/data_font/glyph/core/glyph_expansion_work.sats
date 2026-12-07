@@ -23,9 +23,9 @@ fun glyph_expansion_replace{nb:nat}{n:nat}(
     b: !BufN(nb),
     view: GsubSequenceView
 ): GlyphMetaOutcome
-fun glyph_expansion_read{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_expansion_read{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(2),
+    t: !OtSequenceLookupOf(2, lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

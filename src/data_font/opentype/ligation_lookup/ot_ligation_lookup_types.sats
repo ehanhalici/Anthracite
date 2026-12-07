@@ -27,12 +27,3 @@ datavtype OtLigationLookupOf(m:int) =
 datavtype OtLigationLookupBoundRead(m:int) =
       LigationLookupBoundAccepted(m) of OtLigationLookupOf(m)
     | LigationLookupBoundRejected(m) of OtError
-
-(* The lookup of the box: it holds the image length m it was bound to, compared once per query with the
-   image it is read with. *)
-datavtype OtLigationLookup =
-    {m:nat} OtLigationLookup of (int(m), OtLigationLookupOf(m))
-
-datavtype OtLigationLookupRead =
-      LigationLookupAccepted of OtLigationLookup
-    | LigationLookupRejected of OtError

@@ -8,10 +8,12 @@ staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 #include "foundation/nat_ix.hats"
+#include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
 fun ot_single_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtSingleLookupRead = let
     val () = buf_index_borrow(b)

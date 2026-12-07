@@ -1,8 +1,8 @@
 #include "data_font/glyph/pass/glyph_pass_reverse_internal.hats"
 
-fun checked{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun checked{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtReverseLookup,
+    t: !OtReverseLookupOf(lm),
     m: !GlyphMetadataOf(gm),
     s: GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -15,11 +15,10 @@ fun checked{nb:nat}{n:nat}{gm:nat | gm <= nb}(
         GlyphPassResult(GlyphRun(RunSubstitution(), meta, s), glyph_reverse_window_status(e), 0, 0)
     | ~WindowAllocated(w) => glyph_reverse_execute(b, t, m, s, meta, selection, w, remaining)
 
-implement glyph_pass_reverse_budget(b, t, m, run, selection, remaining) = let
+implement glyph_pass_reverse_budget_at(b, t, m, run, selection, remaining) = let
     val+ ~GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
-    val+ OtReverseLookup(lm, inner) = t
-    val+ OtReverseLookupAt(h, glyphs, limits, rows) = inner
+    val+ OtReverseLookupAt(h, glyphs, limits, rows) = t
     val status = glyph_pass_domain_check(meta, m, glyphs, h.flags, h.markSet, h.count)
 in
     case+ status of
@@ -29,8 +28,8 @@ in
     | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase, meta, s), status, 0, 0)
 end
 
-implement glyph_pass_reverse(b, t, m, run, selection) = let
+implement glyph_pass_reverse_at(b, t, m, run, selection) = let
     var remaining: int = GLYPH_WORK_BUDGET
 in
-    glyph_pass_reverse_budget(b, t, m, run, selection, remaining)
+    glyph_pass_reverse_budget_at(b, t, m, run, selection, remaining)
 end

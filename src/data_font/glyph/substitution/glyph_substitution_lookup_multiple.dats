@@ -116,7 +116,7 @@ implement glyph_substitution_multiple(b, e, run, node, output, maximum, remainin
     case+ e of
     | SubstitutionGraphMultiple(h, t) => let
             val current = glyph_run_query(run, node)
-            val view = ot_multiple_lookup_query_n(b, t, current.core.glyph)
+            val view = ot_multiple_lookup_query_bound(b, t, current.core.glyph)
         in
             if view.matched then
                 execute(b, run, node, view, output, maximum, remaining)

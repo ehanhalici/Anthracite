@@ -40,20 +40,3 @@ implement ot_single_lookup_parse_bound(b, s, glyphs) =
     case+ ot_single_header_parse(b, s) of
     | ~SingleHeaderRejected(e) => SingleLookupBoundRejected(e)
     | ~SingleHeaderAccepted(h) => checked(b, h, glyphs)
-
-(* The one gate of the plain glyph count of this face: a count outside 1..65535 (a negative one
-   included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
-fun gated{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtSingleLookupBoundRead(nb) = let
-    val g = ot_glyph_domain_of(glyphs)
-in
-    if g > 0 then
-        ot_single_lookup_parse_bound(b, s, g)
-    else
-        SingleLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-end
-
-implement ot_single_lookup_parse(b, s, glyphs) =
-    case+ gated(b, s, glyphs) of
-    | ~SingleLookupBoundRejected(e) => SingleLookupRejected(e)
-    | ~SingleLookupBoundAccepted(lookup) =>
-        SingleLookupAccepted(OtSingleLookup(bufn_capacity(b), lookup))

@@ -75,6 +75,19 @@ datavtype OtContextProgram(kind:int) =
           OtCoverageCache(m, n, n)
       )
 
+(* The same program bound to the first m bytes of the image it was parsed from: a holder of it that knows
+   m <= the image it reads with queries with no comparison. *)
+datavtype OtContextProgramOf(kind:int,m:int) =
+    | {n:pos} OtContextProgramAt(kind, m) of (
+          OtContextInfoOf(m),
+          OtLayoutDomain(kind),
+          OtCoverageCache(m, n, n)
+      )
+
+datavtype OtContextBoundRead(kind:int,m:int) =
+      ContextBoundAccepted(kind, m) of OtContextProgramOf(kind, m)
+    | ContextBoundRejected(kind, m) of OtError
+
 datavtype OtContextRead(kind:int) =
       ContextAccepted(kind) of OtContextProgram(kind)
     | ContextRejected(kind) of OtError

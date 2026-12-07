@@ -9,16 +9,16 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
    Newly produced nodes are not revisited by the same lookup. Expanding a
    previously associated node currently rejects with GlyphPassReference;
    multiplication/ligature-affinity semantics must not be guessed. *)
-fun glyph_pass_multiple{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_pass_multiple_at{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    lookup: !OtSequenceLookup(2),
+    lookup: !OtSequenceLookupOf(2, lm),
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1)
-fun glyph_pass_alternate{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_pass_alternate_at{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    lookup: !OtSequenceLookup(3),
+    lookup: !OtSequenceLookupOf(3, lm),
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection,

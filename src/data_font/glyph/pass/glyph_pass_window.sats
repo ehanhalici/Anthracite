@@ -47,5 +47,13 @@ fun glyph_window_match{nb:nat}{kind:int}(
     w: !GlyphContextWindow,
     span: GlyphWindowSpan
 ): OtContextMatch(kind)
+(* The same over a program bound to the first m bytes of the image the caller reads (m <= nb): the match
+   makes no comparison against the image. *)
+fun glyph_window_match_at{nb,m:nat | m <= nb}{kind:int}(
+    b: !BufN(nb),
+    p: !OtContextProgramOf(kind, m),
+    w: !GlyphContextWindow,
+    span: GlyphWindowSpan
+): OtContextMatch(kind)
 (* Node id of input slot `sequence` of a span, or ~1 when the slot is absent or rejected (logged). *)
 fun glyph_window_node(w: !GlyphContextWindow, span: GlyphWindowSpan, sequence: int): GlyphLinkId

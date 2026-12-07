@@ -35,9 +35,12 @@ implement glyph_substitution_scalar(b, e, run, options, node) = let
 in
     case+ e of
     | SubstitutionGraphSingle(h, t) =>
-        replace(run, node, ot_single_lookup_query_n(b, t, view.core.glyph))
-    | SubstitutionGraphAlternate(h, t) =>
-        replace(run, node, ot_alternate_lookup_query_n(b, t, view.core.glyph, options.alternate))
+        replace(run, node, ot_single_lookup_query_bound(b, t, view.core.glyph))
+    | SubstitutionGraphAlternate(h, t) => replace(
+            run,
+            node,
+            ot_alternate_lookup_query_bound(b, t, view.core.glyph, options.alternate)
+        )
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphMultiple(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphLigature(h, t) => glyph_substitution_fault(GlyphPassReference())

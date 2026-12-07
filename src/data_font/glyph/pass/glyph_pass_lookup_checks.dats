@@ -17,12 +17,12 @@ staload "data_font/glyph/pass/glyph_pass_lookup_work.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 
 implement glyph_pass_lookup_check(lookup, metadata, meta) = let
-    val header = ot_single_lookup_header(lookup)
+    val header = ot_single_lookup_header_of(lookup)
 in
     glyph_pass_domain_check(
         meta,
         metadata,
-        ot_single_lookup_glyphs(lookup),
+        ot_single_lookup_glyphs_of(lookup),
         header.flags,
         header.markSet,
         header.count

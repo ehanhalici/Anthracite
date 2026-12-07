@@ -4,6 +4,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
 
 fun seq_test_fixture(): Buf
 fun seq_test_metadata(b: !Buf, font: int, glyphs: int): GlyphMetadata

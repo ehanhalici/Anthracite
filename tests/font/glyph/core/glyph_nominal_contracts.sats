@@ -6,6 +6,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 
 fun nominal_test_table(b: !Buf, info: SfntInfo, index: int): OtSequenceLookup(2)

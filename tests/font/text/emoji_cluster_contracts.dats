@@ -3,7 +3,7 @@
    ligatures into one glyph, as wide as the bare base. Without its layout tables the modifier
    would stay a second glyph (a full-width colour swatch drawn as a box). The lookup that
    deletes glyphs (a Multiple lookup with empty sequences) is kept inert, so the rest of the
-   face's GSUB still loads (ot_multiple_lookup_parse).
+   face's GSUB still loads (ot_multiple_lookup_parse_bound).
    Arguments: generated asset directory, Unicode source directory, primary face, emoji face. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"

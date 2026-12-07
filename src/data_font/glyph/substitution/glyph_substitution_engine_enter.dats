@@ -64,9 +64,9 @@ fun result(
                     glyph_substitution_event_fault(status)
             end
 
-fun stepped{nb:nat}{gm:nat | gm <= nb}(
+fun stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -90,7 +90,7 @@ fun stepped{nb:nat}{gm:nat | gm <= nb}(
     val view = glyph_run_query(run, frame.node)
     val step = glyph_substitution_step(
         b,
-        g,
+        entries,
         m,
         run,
         o,
@@ -142,9 +142,9 @@ in
     read
 end
 
-fun execute{nb:nat}{gm:nat | gm <= nb}(
+fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -157,13 +157,14 @@ fun execute{nb:nat}{gm:nat | gm <= nb}(
 in
     case+ frame.state of
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
-    | SubstitutionEnter() => stepped(b, g, m, run, o, w, frame, depth, generation, remaining)
-    | SubstitutionActions() => stepped(b, g, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionEnter() => stepped(b, entries, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionActions() =>
+        stepped(b, entries, m, run, o, w, frame, depth, generation, remaining)
 end
 
-fun checked{nb:nat}{gm:nat | gm <= nb}(
+fun checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
@@ -185,16 +186,17 @@ fun checked{nb:nat}{gm:nat | gm <= nb}(
     )
 in
     if glyph_substitution_ready(status) then
-        execute(b, g, m, run, o, w, depth, generation, remaining)
+        execute(b, entries, m, run, o, w, depth, generation, remaining)
     else
         glyph_substitution_event_fault(status)
 end
 
-implement glyph_substitution_enter(b, g, m, run, o, w, depth, generation, remaining) = let
+implement glyph_substitution_enter(b, entries, m, run, o, w, depth, generation, remaining) = let
     val frame = loaded(w, depth)
 in
     case+ frame.state of
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
-    | SubstitutionEnter() => checked(b, g, m, run, o, w, frame, depth, generation, remaining)
-    | SubstitutionActions() => checked(b, g, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionEnter() => checked(b, entries, m, run, o, w, frame, depth, generation, remaining)
+    | SubstitutionActions() =>
+        checked(b, entries, m, run, o, w, frame, depth, generation, remaining)
 end

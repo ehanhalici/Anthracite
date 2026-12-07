@@ -17,6 +17,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_ligation_lookup_holder.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 staload "data_font/glyph/pass/glyph_pass_ligation.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
@@ -25,6 +26,7 @@ staload "font/glyph/core/glyph_ligation_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+#include "font/opentype/lookup_holder/ot_ligation_lookup_holder.hats"
 
 fun glyph_metadata_parse_t(b: !Buf, gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
     val () = buf_index_borrow(b)

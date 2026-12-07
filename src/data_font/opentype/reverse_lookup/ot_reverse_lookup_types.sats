@@ -32,12 +32,3 @@ datavtype OtReverseLookupOf(m:int) =
 datavtype OtReverseLookupBoundRead(m:int) =
       ReverseLookupBoundAccepted(m) of OtReverseLookupOf(m)
     | ReverseLookupBoundRejected(m) of OtError
-
-(* The lookup of the box: it holds the image length m it was bound to, compared once per query with the
-   image it is read with (a holder that carries m in its type reads with no comparison). *)
-datavtype OtReverseLookup =
-    {m:nat} OtReverseLookup of (int(m), OtReverseLookupOf(m))
-
-datavtype OtReverseLookupRead =
-      ReverseLookupAccepted of OtReverseLookup
-    | ReverseLookupRejected of OtError

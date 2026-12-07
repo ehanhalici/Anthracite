@@ -147,6 +147,14 @@ in
     limited(b, info)
 end
 
+implement ot_context_limits_at{kind}{n,m}(b, p) = let
+    val+ OtContextProgramAt(info0, domain, c) = p
+    var info: OtContextInfoOf(m) = info0
+    val empty: OtContextLimits = @{back = 0, input = 0, look = 0}
+in
+    bound(b, info.span, info, empty)
+end
+
 implement ot_context_limits(b, p) = let
     val () = buf_index_borrow(b)
     val r = ot_context_limits_n(b, p)

@@ -74,20 +74,3 @@ implement ot_ligation_lookup_parse_bound(b, s, glyphs) =
     case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
     | ~LookupHeaderRejected(e) => LigationLookupBoundRejected(e)
     | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)
-
-(* The one gate of the plain glyph count of this face: a count outside 1..65535 (a negative one
-   included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
-fun gated{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtLigationLookupBoundRead(nb) = let
-    val g = ot_glyph_domain_of(glyphs)
-in
-    if g > 0 then
-        ot_ligation_lookup_parse_bound(b, s, g)
-    else
-        LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-end
-
-implement ot_ligation_lookup_parse(b, s, glyphs) =
-    case+ gated(b, s, glyphs) of
-    | ~LigationLookupBoundRejected(e) => LigationLookupRejected(e)
-    | ~LigationLookupBoundAccepted(lookup) =>
-        LigationLookupAccepted(OtLigationLookup(bufn_capacity(b), lookup))

@@ -19,15 +19,6 @@ fun ot_single_lookup_query_bound{n,m:nat | m <= n}(
     glyph: int
 ): GsubSingleResult
 fun ot_single_lookup_header_of{m:nat}(lookup: !OtSingleLookupOf(m)): OtSingleHeader
-fun ot_single_lookup_dispose_of{m:nat}(lookup: OtSingleLookupOf(m)): void
-fun ot_single_lookup_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): OtSingleLookupRead
-fun ot_single_lookup_query(b: !Buf, lookup: !OtSingleLookup, glyph: int): GsubSingleResult
-fun ot_single_lookup_query_n{nb:nat}(
-    b: !BufN(nb),
-    lookup: !OtSingleLookup,
-    glyph: int
-): GsubSingleResult
-fun ot_single_lookup_header(lookup: !OtSingleLookup): OtSingleHeader
 (* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_single_lookup_glyphs(lookup: !OtSingleLookup): [n:nat] int(n)
-fun ot_single_lookup_dispose(lookup: OtSingleLookup): void
+fun ot_single_lookup_glyphs_of{m:nat}(lookup: !OtSingleLookupOf(m)): [n:nat] int(n)
+fun ot_single_lookup_dispose_of{m:nat}(lookup: OtSingleLookupOf(m)): void

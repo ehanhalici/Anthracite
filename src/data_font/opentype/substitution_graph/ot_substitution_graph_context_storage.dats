@@ -4,9 +4,9 @@
 staload "mem.sats"
 #include "mem_array.hats"
 
-implement ot_substitution_contexts_make(xs, n) = let
-    val (pf, gc | rows) = mem_array_ptr_alloc<OtSubstitutionContext>(i2sz(n))
-    val () = array_initize_list_vt<OtSubstitutionContext>(!rows, n, xs)
+implement ot_substitution_contexts_make{m,n}(xs, n) = let
+    val (pf, gc | rows) = mem_array_ptr_alloc<OtSubstitutionContextOf(m)>(i2sz(n))
+    val () = array_initize_list_vt<OtSubstitutionContextOf(m)>(!rows, n, xs)
 in
     OtSubstitutionContexts(pf, gc | rows, n, n)
 end
@@ -14,11 +14,11 @@ end
 implement ot_substitution_context_dispose(slot) =
     case+ slot of
     | ~SubstitutionContextVacant() => ()
-    | ~SubstitutionContext(program, limits) => ot_context_dispose(program)
+    | ~SubstitutionContext(program, limits) => ot_context_dispose_of(program)
 
-implement ot_substitution_context_list_dispose(xs) = dispose(xs) where
+implement ot_substitution_context_list_dispose{m,n}(xs) = dispose(xs) where
 {
-    fun dispose{n:nat} .<n>. (xs: list_vt(OtSubstitutionContext, n)): void =
+    fun dispose{k:nat} .<k>. (xs: list_vt(OtSubstitutionContextOf(m), k)): void =
         case+ xs of
         | ~list_vt_nil() => ()
         | ~list_vt_cons(x, tail) => let
@@ -28,15 +28,15 @@ implement ot_substitution_context_list_dispose(xs) = dispose(xs) where
             end
 }
 
-implement array_uninitize$clear<OtSubstitutionContext> (i, x) = let
+implement (m: int) array_uninitize$clear<OtSubstitutionContextOf(m)>(i, x) = let
     val owned = x
 in
     ot_substitution_context_dispose(owned)
 end
 
-implement ot_substitution_contexts_dispose(t) = let
+implement ot_substitution_contexts_dispose{m,n,i}(t) = let
     val+ ~OtSubstitutionContexts(pf, gc | rows, n, i) = t
-    val () = array_uninitize<OtSubstitutionContext>(!rows, i2sz(n))
+    val () = array_uninitize<OtSubstitutionContextOf(m)>(!rows, i2sz(n))
 in
-    mem_array_ptr_free<OtSubstitutionContext>(pf, gc | rows, i2sz(n))
+    mem_array_ptr_free<OtSubstitutionContextOf(m)>(pf, gc | rows, i2sz(n))
 end

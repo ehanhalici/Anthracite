@@ -9,14 +9,14 @@ fun slot{nb:nat}(
     lookups: int,
     mode: OtContextMode,
     index: int
-): OtSubstitutionContextRead =
+): OtSubstitutionContextRead(nb) =
     case+ ot_substitution_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => SubContextSlotRejected(e)
     | ~ExtensionAccepted(child) =>
-        case+ ot_context_parse(b, child.span, glyphs, lookups, OtSubstitution(), mode) of
-        | ~ContextRejected(e) => SubContextSlotRejected(e)
-        | ~ContextAccepted(program) => let
-                val limits = ot_context_limits_n(b, program)
+        case+ ot_context_parse_bound(b, child.span, glyphs, lookups, OtSubstitution(), mode) of
+        | ~ContextBoundRejected(e) => SubContextSlotRejected(e)
+        | ~ContextBoundAccepted(program) => let
+                val limits = ot_context_limits_at(b, program)
             in
                 SubContextSlotAccepted(SubstitutionContext(program, limits))
             end
@@ -29,9 +29,9 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
-    xs: list_vt(OtSubstitutionContext, k),
+    xs: list_vt(OtSubstitutionContextOf(nb), k),
     total: int(total)
-): OtSubstitutionContextTablesRead =
+): OtSubstitutionContextTablesRead(nb) =
     if left = 0 then
         SubContextTablesAccepted(ot_substitution_contexts_make(xs, total))
     else

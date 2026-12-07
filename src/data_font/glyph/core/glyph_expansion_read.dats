@@ -43,16 +43,16 @@ in
         GlyphPassApplied()
 end
 
-fun chosen{nb:nat}{gm:nat | gm <= nb}(
+fun chosen{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookup(2),
+    t: !OtSequenceLookupOf(2, lm),
     m: !GlyphMetadataOf(gm),
     h: OtLookupInfo(1),
     selection: GlyphSelection,
     core: &GlyphCore
 ): GsubSequenceView =
     if glyph_pass_sequence_eligible(b, m, h, selection, core) then
-        ot_multiple_lookup_query_n(b, t, core.glyph)
+        ot_multiple_lookup_query_bound(b, t, core.glyph)
     else
         @{matched = false, span = @{offset = 0, length = 0}, count = 0}
 
@@ -65,9 +65,9 @@ in
     ExpansionRejected(status)
 end
 
-fun read{nb:nat}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (
+fun read{nb,lm:nat | lm <= nb}{n,i,c:nat | i <= c}{gm:nat | gm <= nb} .<c-i>. (
     b: !BufN(nb),
-    t: !OtSequenceLookup(2),
+    t: !OtSequenceLookupOf(2, lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -115,7 +115,7 @@ implement glyph_expansion_read(b, t, m, s, meta0, selection) = let
 in
     let
         val plan = glyph_expansion_make(live)
-        and h = ot_sequence_lookup_header(t)
+        and h = ot_sequence_lookup_header_of(t)
     in
         case+ glyph_storage_link(s, meta.head) of
         | @{at = false, done = true, node = _} => read(b, t, m, s, meta, h, selection, plan, ~1)

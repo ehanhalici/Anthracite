@@ -6,15 +6,17 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 
-fun glyph_substitution_schedule_check{sq:nat}{gm:nat}(
-    g: !OtSubstitutionGraph,
+fun glyph_substitution_schedule_check{im,en,sq:nat}{gm:nat}(
+    font: int,
+    glyphs: int,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1)
 ): GlyphPassStatus
-fun glyph_substitution_schedule_walk{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_schedule_walk{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),

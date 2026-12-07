@@ -4,9 +4,9 @@ fun invariant(): GlyphSubstitutionCounts =
     @{status = GlyphPassReference(), visited = 0, matches = 0}
 
 (* A chain-context lookup no subtable of which opens at the glyph leaves it unchanged: no frame. *)
-fun visit{nb:nat}{gm:nat | gm <= nb}(
+fun visit{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     lookup: int,
@@ -17,17 +17,17 @@ fun visit{nb:nat}{gm:nat | gm <= nb}(
     generation: &int >> int,
     remaining: &int >> int
 ): GlyphSubstitutionEvent =
-    if glyph_substitution_context_closed(b, g, lookup, before) then
+    if glyph_substitution_context_closed(b, entries, lookup, before) then
         glyph_substitution_event_done(0, before.links.next, false)
     else
-        glyph_substitution_nested(b, g, m, run, lookup, node, o, w, generation, remaining)
+        glyph_substitution_nested(b, entries, m, run, lookup, node, o, w, generation, remaining)
 
 (* A node with left still to take: live - left nodes were visited before it. *)
-fun walk{nb:nat}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
+fun walk{nb,im,en:nat | im <= nb}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
     left: int(n),
     live: int(live),
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     lookup: int,
@@ -45,7 +45,7 @@ fun walk{nb:nat}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
         invariant()
     else let
         val before = glyph_run_query(run, node)
-        val event = visit(b, g, m, run, lookup, o, w, node, before, generation, remaining)
+        val event = visit(b, entries, m, run, lookup, o, w, node, before, generation, remaining)
     in
         case+ event.kind of
         | SubFault() => @{status = event.status, visited = live - left, matches = matches}
@@ -60,7 +60,7 @@ fun walk{nb:nat}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
                     left - 1,
                     live,
                     b,
-                    g,
+                    entries,
                     m,
                     run,
                     lookup,
@@ -75,9 +75,9 @@ fun walk{nb:nat}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n>. (
             end
     end
 
-implement glyph_substitution_walk(b, g, m, run, lookup, o, w, remaining) = let
+implement glyph_substitution_walk(b, entries, m, run, lookup, o, w, remaining) = let
     val meta = glyph_run_meta(run)
-    val d = glyph_substitution_traversal(g, lookup)
+    val d = glyph_substitution_traversal(entries, lookup)
     val first =
         case+ d of
         | SubForward() => meta.head
@@ -85,5 +85,5 @@ implement glyph_substitution_walk(b, g, m, run, lookup, o, w, remaining) = let
     var generation: int = 0
     val live = meta.live
 in
-    walk(live, live, b, g, m, run, lookup, o, w, d, first, generation, remaining, 0)
+    walk(live, live, b, entries, m, run, lookup, o, w, d, first, generation, remaining, 0)
 end

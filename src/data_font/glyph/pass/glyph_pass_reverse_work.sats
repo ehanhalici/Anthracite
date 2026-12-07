@@ -30,20 +30,9 @@ fun glyph_reverse_query_bound{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     remaining: &int >> int
 ): GlyphReverseMatch
-fun glyph_reverse_query{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_reverse_walk{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtReverseLookup,
-    m: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    selection: GlyphSelection,
-    node: GlyphNode(n),
-    w: !GlyphContextWindow,
-    remaining: &int >> int
-): GlyphReverseMatch
-fun glyph_reverse_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    t: !OtReverseLookup,
+    t: !OtReverseLookupOf(lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -51,9 +40,9 @@ fun glyph_reverse_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     remaining: &int >> int
 ): GlyphReverseCount
-fun glyph_reverse_execute{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_reverse_execute{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtReverseLookup,
+    t: !OtReverseLookupOf(lm),
     m: !GlyphMetadataOf(gm),
     s: GlyphStorage(n),
     meta: &GlyphRunMeta,

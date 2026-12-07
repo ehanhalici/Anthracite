@@ -358,7 +358,7 @@ implement swap_em(f) =
 implement install_emoji(f, b0, info, loca) = let
     (* The emoji face keeps its layout tables: its ccmp ligatures fold a skin tone modifier or a
        ZWJ sequence into one glyph. The lookup that deletes glyphs is kept inert
-       (ot_multiple_lookup_parse). *)
+       (ot_multiple_lookup_parse_bound). *)
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
 in
     case+ f of

@@ -59,31 +59,9 @@ implement ot_sequence_lookup_parse_bound(b, s, glyphs, d) =
     | ~LookupHeaderRejected(e) => SequenceLookupBoundRejected(e)
     | ~LookupHeaderAccepted(h) => checked(b, h, glyphs, d)
 
-(* The one gate of the plain glyph count of the faces below: a count outside 1..65535 (a negative
-   one included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
-fun gated{kind:int}{nb:nat}(
-    b: !BufN(nb),
-    s: OtSpan,
-    glyphs: int,
-    d: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb) = let
-    val g = ot_glyph_domain_of(glyphs)
-in
-    if g > 0 then
-        ot_sequence_lookup_parse_bound(b, s, g, d)
-    else
-        SequenceLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-end
-
-implement ot_sequence_lookup_parse(b, s, glyphs, d) =
-    case+ gated(b, s, glyphs, d) of
-    | ~SequenceLookupBoundRejected(e) => SequenceLookupRejected(e)
-    | ~SequenceLookupBoundAccepted(lookup) =>
-        SequenceLookupAccepted(OtSequenceLookup(bufn_capacity(b), lookup))
-
 (* The deleting lookup's header with no subtables and an empty table array: no glyph matches it,
    so it never reaches the run engine. It keeps the image length of the lookup it replaces. *)
-fun inert{m:nat}(image: int(m), lookup: OtSequenceLookupOf(0, m)): OtSequenceLookup(2) = let
+fun inert_at{m:nat}(image: int(m), lookup: OtSequenceLookupOf(0, m)): OtSequenceLookupOf(2, m) = let
     val+ ~OtSequenceLookupAt(h, glyphs, tables) = lookup
     val () = ot_sequence_tables_dispose(tables)
     val bare: OtLookupInfo(1) = @{
@@ -97,21 +75,21 @@ fun inert{m:nat}(image: int(m), lookup: OtSequenceLookupOf(0, m)): OtSequenceLoo
         "event=gsub_multiple status=inert reason=deleting_sequence fallback=lookup_without_subtables"
     )
 in
-    OtSequenceLookup(image, OtSequenceLookupAt(bare, glyphs, ot_sequence_tables_make{m}(image, 0)))
+    OtSequenceLookupAt(bare, glyphs, ot_sequence_tables_make{m}(image, 0))
 end
 
-(* The Multiple read was rejected with e: the lookup is kept inert only when it reads cleanly with
-   empty sequences allowed; otherwise e stands. *)
-fun deleting{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int, e: OtError): OtSequenceLookupRead(2) =
-    case+ ot_sequence_lookup_parse(b, s, glyphs, GsubDeletion()) of
-    | ~SequenceLookupRejected(other) => SequenceLookupRejected(e)
-    | ~SequenceLookupAccepted(boxed) => let
-            val+ ~OtSequenceLookup(image, lookup) = boxed
-        in
-            SequenceLookupAccepted(inert(image, lookup))
-        end
+fun deleting_bound{nb:nat}{g:pos | g <= 65535}(
+    b: !BufN(nb),
+    s: OtSpan,
+    glyphs: int(g),
+    e: OtError
+): OtSequenceLookupBoundRead(2, nb) =
+    case+ ot_sequence_lookup_parse_bound(b, s, glyphs, GsubDeletion()) of
+    | ~SequenceLookupBoundRejected(other) => SequenceLookupBoundRejected(e)
+    | ~SequenceLookupBoundAccepted(lookup) =>
+        SequenceLookupBoundAccepted(inert_at(bufn_capacity(b), lookup))
 
-implement ot_multiple_lookup_parse(b, s, glyphs) =
-    case+ ot_sequence_lookup_parse(b, s, glyphs, GsubMultiple()) of
-    | ~SequenceLookupRejected(e) => deleting(b, s, glyphs, e)
-    | ~SequenceLookupAccepted(t) => SequenceLookupAccepted(t)
+implement ot_multiple_lookup_parse_bound(b, s, glyphs) =
+    case+ ot_sequence_lookup_parse_bound(b, s, glyphs, GsubMultiple()) of
+    | ~SequenceLookupBoundRejected(e) => deleting_bound(b, s, glyphs, e)
+    | ~SequenceLookupBoundAccepted(t) => SequenceLookupBoundAccepted(t)

@@ -32,9 +32,3 @@ implement ot_reverse_lookup_parse_bound(b, s, glyphs) =
         case+ ot_lookup_header_parse(b, s, OtSubstitution()) of
         | ~LookupHeaderRejected(e) => ReverseLookupBoundRejected(e)
         | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)
-
-implement ot_reverse_lookup_parse(b, s, glyphs) =
-    case+ ot_reverse_lookup_parse_bound(b, s, glyphs) of
-    | ~ReverseLookupBoundRejected(e) => ReverseLookupRejected(e)
-    | ~ReverseLookupBoundAccepted(lookup) =>
-        ReverseLookupAccepted(OtReverseLookup(bufn_capacity(b), lookup))

@@ -17,11 +17,13 @@ staload "data_font/glyph/pass/glyph_pass_sequence.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
+staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
+#include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
 
 fun glyph_pass_multiple_t_bound{nb:nat}(
     b: !BufN(nb),

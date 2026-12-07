@@ -23,26 +23,28 @@ typedef GlyphSubstitutionEntryInfo = @{
     header = OtLookupInfo(1)
 }
 
-fun glyph_substitution_entry_info(entry: !OtSubstitutionGraphEntry): GlyphSubstitutionEntryInfo
-fun glyph_substitution_scalar{nb:nat}(
+fun glyph_substitution_entry_info{m:nat}(
+    entry: !OtSubstitutionGraphEntryOf(m)
+): GlyphSubstitutionEntryInfo
+fun glyph_substitution_scalar{nb,im:nat | im <= nb}(
     b: !BufN(nb),
-    entry: !OtSubstitutionGraphEntry,
+    entry: !OtSubstitutionGraphEntryOf(im),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
     node: int
 ): GlyphSubstitutionStep
-fun glyph_substitution_multiple{nb:nat}(
+fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
     b: !BufN(nb),
-    entry: !OtSubstitutionGraphEntry,
+    entry: !OtSubstitutionGraphEntryOf(im),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
     output: &Buf >> Buf,
     maximum: int,
     remaining: &int >> int
 ): GlyphSubstitutionStep
-fun glyph_substitution_ligature{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_ligature{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    entry: !OtSubstitutionGraphEntry,
+    entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
@@ -52,9 +54,9 @@ fun glyph_substitution_ligature{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
     weights: !BufN(d),
     remaining: &int >> int
 ): GlyphSubstitutionStep
-fun glyph_substitution_reverse{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_reverse{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    entry: !OtSubstitutionGraphEntry,
+    entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
@@ -62,9 +64,9 @@ fun glyph_substitution_reverse{nb:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     remaining: &int >> int
 ): GlyphSubstitutionStep
-fun glyph_substitution_context{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    entry: !OtSubstitutionGraphEntry,
+    entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
@@ -76,15 +78,15 @@ fun glyph_substitution_context{nb:nat}{gm:nat | gm <= nb}(
 (* True when lookup is a chain-context lookup none of whose subtables can open at the present glyph
    of current (ot_context_may_start): glyph_substitution_step there answers "unchanged", whatever the
    lookup flags, so a walk may pass the glyph without entering a frame. False in every other case. *)
-fun glyph_substitution_context_closed{nb:nat}(
+fun glyph_substitution_context_closed{nb,im,n:nat | im <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, n, n),
     lookup: int,
     current: GlyphView
 ): bool
-fun glyph_substitution_step{nb:nat}{c,d:nat}{gm:nat | gm <= nb}(
+fun glyph_substitution_step{nb,im,n:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtSubstitutionGraph,
+    entries: !OtSubstitutionGraphEntries(im, n, n),
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
