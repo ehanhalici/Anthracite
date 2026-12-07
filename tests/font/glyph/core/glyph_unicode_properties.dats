@@ -8,7 +8,7 @@ fun glyph_metadata_allows_core_t_bound{nb:nat}(
     set: int,
     core: GlyphCore
 ): bool = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
     var core_: GlyphCore = core
 in

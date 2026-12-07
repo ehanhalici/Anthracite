@@ -12,7 +12,7 @@ fun glyph_window_gather_limits_t_bound{n:nat}{nb:nat}(
     limits: OtContextLimits,
     remaining: &int >> _
 ): GlyphWindowSpan = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
     var meta2: GlyphRunMeta = meta
 in

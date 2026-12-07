@@ -4,6 +4,13 @@ staload "data_font/opentype/definition/gdef_types.sats"
 
 (* The mark sets of the image: each set's coverage is bound to the image length once, here. *)
 fun gdef_marks_parse_n{n:nat}(b: !BufN(n), header: GdefHeaderInfoOf(n), glyphs: int): GdefMarksRead
+(* The same bound at the capacity n of the image: the sets carry k <= n in the type, so the one who reads
+   them with the same image compares nothing. *)
+fun gdef_marks_parse_bound{n:nat}(
+    b: !BufN(n),
+    header: GdefHeaderInfoOf(n),
+    glyphs: int
+): GdefMarksBoundRead(n)
 (* A set index outside the table (negative or past the count) answers false, logged; the coverage of a
    set the table holds is a proven read of an image of nb >= m bytes. *)
 fun gdef_mark_contains_n{nb,m:nat | m <= nb}(

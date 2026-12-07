@@ -41,7 +41,7 @@ fun glyph_position_mark_matrix_t_at{kind:int}{nb:nat}{m:nat | m <= nb}(
     set: int,
     selection: GlyphSelection
 ): GlyphPositionResult = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then
@@ -99,7 +99,7 @@ fun glyph_position_mark_ligature_t_at{nb:nat}{m:nat | m <= nb}(
     set: int,
     selection: GlyphSelection
 ): GlyphPositionResult = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

@@ -59,7 +59,7 @@ fun glyph_position_schedule_apply_t_bound{sq:nat}{nb:nat}(
     p: GlyphPositioned(0),
     direction: GlyphPositionDirection
 ): GlyphPositionStageResult = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
 in
     if glyph_metadata_image(inner_) = len_ then

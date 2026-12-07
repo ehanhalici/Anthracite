@@ -7,7 +7,7 @@ fun glyph_substitution_stage_parse_t_bound{n,m:nat}{nb:nat}(
     metadata: !GlyphMetadata,
     options: GlyphSubstitutionOptions
 ): GlyphSubstitutionStageRead = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

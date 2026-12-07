@@ -34,7 +34,7 @@ fun glyph_position_lookup_t_bound{nb:nat}(
     selection: GlyphSelection,
     direction: GlyphPositionDirection
 ): GlyphPositionResult = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

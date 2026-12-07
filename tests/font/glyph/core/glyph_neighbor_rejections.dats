@@ -26,7 +26,7 @@ fun glyph_neighbor_t_bound{phase:int}{nb:nat}(
     node: int,
     travel: GlyphTravel
 ): GlyphNeighbor = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

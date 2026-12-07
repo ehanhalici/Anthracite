@@ -73,3 +73,9 @@ vtypedef GdefMarkSets = [m:nat] GdefMarkSetsOf(m)
 datavtype GdefMarksRead =
       GdefMarksAccepted of GdefMarkSets
     | GdefMarksRejected of OtError
+
+(* The same read while the image has n bytes: the sets are bound to the first k <= n bytes of it, so the
+   caller needs no comparison to read them with the image. *)
+datavtype GdefMarksBoundRead(n:int) =
+      {k:nat | k <= n} GdefMarksBoundAccepted(n) of GdefMarkSetsOf(k)
+    | GdefMarksBoundRejected(n) of OtError

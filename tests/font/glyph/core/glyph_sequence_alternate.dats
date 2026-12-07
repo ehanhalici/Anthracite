@@ -33,7 +33,7 @@ fun glyph_pass_alternate_t_bound{nb:nat}(
     selection: GlyphSelection,
     choice: int
 ): GlyphPassResult(1) = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

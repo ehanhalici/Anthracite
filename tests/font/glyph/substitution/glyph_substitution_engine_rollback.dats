@@ -10,7 +10,7 @@ fun glyph_substitution_lookup_budget_t_bound{nb:nat}(
     options: GlyphSubstitutionOptions,
     remaining: &int >> int
 ): GlyphPassResult(1) = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
 in
     if glyph_metadata_image(inner_) = len_ then

@@ -8,7 +8,7 @@ fun glyph_pass_reverse_t_bound{nb:nat}(
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
 in
     if glyph_metadata_image(inner_) = len_ then
@@ -44,7 +44,7 @@ fun glyph_pass_reverse_budget_t_bound{nb:nat}(
     selection: GlyphSelection,
     remaining: &int >> int
 ): GlyphPassResult(1) = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
 in
     if glyph_metadata_image(inner_) = len_ then

@@ -15,26 +15,6 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 
-(* The sets are bound to the image they were read from, which the parser (a frozen face) does not state
-   in the type: the length they carry is compared with the image once here. *)
-fun sized_fits{n,k:nat}(b: !BufN(n), k: int(k)): bool(k <= n) = k <= bufn_capacity(b)
-
-fun sized{n,k,g:nat | g <= 65535}(
-    b: !BufN(n),
-    c: GdefClassMetadata,
-    sets: GdefMarkSetsOf(k),
-    font: int,
-    glyphs: int(g),
-    span: OtSpan
-): GlyphMetadataBoundRead(n) =
-    if sized_fits(b, gdef_mark_image(sets)) then
-        GlyphMetadataBoundAccepted(glyph_metadata_build(b, c, sets, font, glyphs))
-    else let
-        val () = gdef_marks_dispose(sets)
-    in
-        GlyphMetadataBoundRejected(ot_error(OtBounds(), span))
-    end
-
 fun marks{n,g:nat | g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
@@ -42,9 +22,10 @@ fun marks{n,g:nat | g <= 65535}(
     font: int,
     glyphs: int(g)
 ): GlyphMetadataBoundRead(n) =
-    case+ gdef_marks_parse_n(b, h, glyphs) of
-    | ~GdefMarksRejected(e) => GlyphMetadataBoundRejected(e)
-    | ~GdefMarksAccepted(sets) => sized(b, c, sets, font, glyphs, h.span)
+    case+ gdef_marks_parse_bound(b, h, glyphs) of
+    | ~GdefMarksBoundRejected(e) => GlyphMetadataBoundRejected(e)
+    | ~GdefMarksBoundAccepted(sets) =>
+        GlyphMetadataBoundAccepted(glyph_metadata_build(b, c, sets, font, glyphs))
 
 fun classes{n,g:nat | g <= 65535}(
     b: !BufN(n),
@@ -78,7 +59,7 @@ fun accepted{n,g:nat | g <= 65535}(
     | ChildMissing() => GlyphMetadataBoundAccepted(glyph_metadata_build(
             b,
             glyph_metadata_empty_classes(),
-            GdefNoMarks(bufn_len(b)),
+            GdefNoMarks(bufn_capacity(b)),
             font,
             glyphs
         ))

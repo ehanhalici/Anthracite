@@ -29,7 +29,7 @@ fun glyph_position_stage_parse_t_bound{n,m:nat}{nb:nat}(
     metadata: !GlyphMetadata,
     selection: GlyphSelection
 ): GlyphPositionStageRead = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then

@@ -77,56 +77,69 @@ fun fill
             end
 
 (* Set 0 seeds the storage (an element is needed to make the array); the rest are written in order. *)
-fun compile_sets{n,o,l,k,m:nat | o + l <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
+fun compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(k),
     glyphs: int,
     len: int(m)
-): GdefMarksRead =
+): GdefMarksBoundRead(n) =
     case+ bound_set(b, s, 0, count, glyphs, len) of
-    | ~SetRejected(e) => GdefMarksRejected(e)
+    | ~SetRejected(e) => GdefMarksBoundRejected(e)
     | ~SetBound(first) => let
             val output = mem_array_make_elt<OtCoverageBound(m)>(g1int2uint_int_size(count), first)
         in
             case+ fill(b, s, output, count, 1, glyphs, len) of
-            | ~None_vt() => GdefMarksAccepted(GdefMarkSets(output, count, len))
+            | ~None_vt() => GdefMarksBoundAccepted(GdefMarkSets(output, count, len))
             | ~Some_vt(e) => let
                     val () = mem_array_free(output, i2sz(count))
                 in
-                    GdefMarksRejected(e)
+                    GdefMarksBoundRejected(e)
                 end
         end
 
-fun parse_present{n,o,l:nat | o + l <= n}(
+fun parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    glyphs: int
-): GdefMarksRead =
+    glyphs: int,
+    len: int(m)
+): GdefMarksBoundRead(n) =
     if s.length < 4 then
-        GdefMarksRejected(ot_error(OtBounds(), s))
+        GdefMarksBoundRejected(ot_error(OtBounds(), s))
     else if ot_u16n(b, s, 0) != 1 then
-        GdefMarksRejected(ot_error(OtFormat(), s))
+        GdefMarksBoundRejected(ot_error(OtFormat(), s))
     else let
         val count = ot_u16n(b, s, 2)
-        val len = bufn_len(b)
     in
         if 4 + 4 * count > s.length then
-            GdefMarksRejected(ot_error(OtBounds(), s))
+            GdefMarksBoundRejected(ot_error(OtBounds(), s))
         else if count = 0 then
-            GdefMarksAccepted(GdefEmptyMarks(len))
+            GdefMarksBoundAccepted(GdefEmptyMarks(len))
         else
             compile_sets(b, s, count, glyphs, len)
     end
 
-implement gdef_marks_parse_n(b, h, glyphs) =
+(* The sets bound to the first len <= n bytes of the image; both public faces read through it. *)
+fun marks_to{n,m:nat | m <= n}(
+    b: !BufN(n),
+    h: GdefHeaderInfoOf(n),
+    glyphs: int,
+    len: int(m)
+): GdefMarksBoundRead(n) =
     if not(ot_glyph_domain_valid(glyphs)) then
-        GdefMarksRejected(ot_error(OtGlyphDomain(), h.span))
+        GdefMarksBoundRejected(ot_error(OtGlyphDomain(), h.span))
     else let
         val sets = h.markSets
     in
         case+ sets.kind of
-        | ChildMissing() => GdefMarksAccepted(GdefNoMarks(bufn_len(b)))
-        | ChildInvalid() => GdefMarksRejected(ot_error(OtBounds(), h.span))
-        | ChildPresent() => parse_present(b, sets.span, glyphs)
+        | ChildMissing() => GdefMarksBoundAccepted(GdefNoMarks(len))
+        | ChildInvalid() => GdefMarksBoundRejected(ot_error(OtBounds(), h.span))
+        | ChildPresent() => parse_present(b, sets.span, glyphs, len)
     end
+
+implement gdef_marks_parse_bound(b, h, glyphs) = marks_to(b, h, glyphs, bufn_capacity(b))
+
+implement gdef_marks_parse_n(b, h, glyphs) =
+    case+ marks_to(b, h, glyphs, bufn_len(b)) of
+    | ~GdefMarksBoundRejected(e) => GdefMarksRejected(e)
+    | ~GdefMarksBoundAccepted(sets) => GdefMarksAccepted(sets)

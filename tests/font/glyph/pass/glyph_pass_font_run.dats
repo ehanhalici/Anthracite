@@ -27,7 +27,7 @@ fun glyph_pass_lookup_t_bound{nb:nat}(
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
-    val len_ = bufn_len(b)
+    val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = metadata
 in
     if glyph_metadata_image(inner_) = len_ then
