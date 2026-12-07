@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"

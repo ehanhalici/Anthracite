@@ -64,3 +64,5 @@ fun font_span_tab_place{n,i:nat | i < n}(
     pen: llint
 ): Option_vt(FontSpanFailure)
 fun font_span_line_end_place{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n), index: int(i)): void
+(* A bidi level is odd (right-to-left) when its low bit is set: the same for every int, negative ones included. *)
+fun font_span_level_odd(level: int): bool

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "core_render/render.sats"

@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/resources/font_registry.sats"
 

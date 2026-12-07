@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 
 implement font_span_line_end_place(layout, index) = let
     val part = font_span_part_at(layout, index)

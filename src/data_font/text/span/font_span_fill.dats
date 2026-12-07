@@ -185,13 +185,13 @@ fun line_end{n,i:nat | i < n}(
         end
 
 fun notdef_face(level: int): FontGlyphFace =
-    if ine(imod(level, 2), 0) then
+    if font_span_level_odd(level) then
         GlyphFallbackFace()
     else
         GlyphPrimaryFace()
 
 fun notdef_font(level: int, options: FontSpanOptions): int =
-    if ine(imod(level, 2), 0) then
+    if font_span_level_odd(level) then
         options.fallback
     else
         options.primary

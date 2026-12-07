@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/native/text/native_text_items_work.sats"
 
 fun contextual(

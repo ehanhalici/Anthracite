@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 
 fun primary(c: FontSpanCandidate): bool =
@@ -139,7 +140,9 @@ fun common(
     else
         symbol_or_missing(f, assets, a, item)
 
-fun is_rtl(level: int): bool = ine(imod(level, 2), 0)
+implement font_span_level_odd(level) = g0uint_land(g0int2uint_int_uint(level), 1u) <> 0u
+
+fun is_rtl(level: int): bool = font_span_level_odd(level)
 
 fun symbol_policy(
     f: !Font,

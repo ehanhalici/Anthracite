@@ -1,4 +1,5 @@
 #include "data_font/text/span/font_span_internal.hats"
+#include "foundation/arith_strict.hats"
 
 (* A tab stop is four times the width of a space and must fit an int: the largest width is 2147483647 / 4. *)
 macdef TAB_WIDTH_MAX = 536870911
