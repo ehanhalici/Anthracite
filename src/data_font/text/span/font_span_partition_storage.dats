@@ -107,16 +107,9 @@ implement font_span_items_make(f, assets, a) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val size = scalar_count(text)
     val cuts = cut_table(size)
-    val marked = font_span_partition_mark(f, assets, a, cuts)
+    val () = font_span_partition_mark(f, assets, a, cuts)
+    val result = allocated(a, cuts, size, measure(size, cuts, 0, 0))
+    val () = bufn_free(cuts)
 in
-    if marked then let
-        val result = allocated(a, cuts, size, measure(size, cuts, 0, 0))
-        val () = bufn_free(cuts)
-    in
-        result
-    end else let
-        val () = bufn_free(cuts)
-    in
-        FontSpanItemsRejected(ItemsAdvance())
-    end
+    result
 end

@@ -26,9 +26,9 @@ fun clusters{n,s,L,c:nat | s <= L; L <= n; n <= c; n <= SZ_MAX} .<L-s>. (
     start: int(s),
     limit: int(L),
     previous: PartitionPrevious
-): bool =
+): void =
     if start >= limit then
-        true
+        ()
     else let
         val finish = font_span_cluster_finish(a, start, limit)
         val item = native_text_item_read_at(a, start, finish)
@@ -47,17 +47,15 @@ fun items{n,s,c:nat | s <= n; n <= c; n <= SZ_MAX} .<n-s>. (
     cuts: !BufN(c),
     start: int(s),
     total: int(n)
-): bool =
+): void =
     if start >= total then
-        true
+        ()
     else let
         val finish = native_text_item_finish_at(a, start)
         val initial: PartitionPrevious = @{started = false, candidate = SpanMissingCandidate()}
+        val () = clusters(f, assets, a, cuts, start, finish, initial)
     in
-        if clusters(f, assets, a, cuts, start, finish, initial) then
-            items(f, assets, a, cuts, finish, total)
-        else
-            false
+        items(f, assets, a, cuts, finish, total)
     end
 
 implement font_span_partition_mark(f, assets, a, cuts) =

@@ -32,13 +32,14 @@ fun font_span_cluster_finish{n,s,L:nat | s < L; L <= n; n <= SZ_MAX}(
     start: int(s),
     limit: int(L)
 ): [f:int | s < f; f <= L] int(f)
-(* The cut table holds one byte per scalar (n <= c). *)
+(* The cut table holds one byte per scalar (n <= c); every item and cluster ends past its start, so the
+   walk always completes. *)
 fun font_span_partition_mark{n,c:nat | n <= c; n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysisOf(n),
     cuts: !BufN(c)
-): bool
+): void
 
 (* The items with, row for row, the face candidate their partition computed; an item is a run of scalars, so the count n
    is at most the scalar count and 4*n <= SZ_MAX. *)
