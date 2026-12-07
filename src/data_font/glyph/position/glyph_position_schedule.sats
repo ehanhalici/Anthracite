@@ -15,3 +15,13 @@ fun glyph_position_schedule_apply{nb:nat}{sq:nat}{gm:nat | gm <= nb}(
     p: GlyphPositioned(0),
     direction: GlyphPositionDirection
 ): GlyphPositionStageResult
+(* The same over a graph bound to the first gp bytes of its image (gp <= nb is the caller's fact): no
+   comparison is made. *)
+fun glyph_position_schedule_apply_bound{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    g: !OtPositionGraphOf(gp),
+    s: !OtShapeSchedule(2, sq),
+    m: !GlyphMetadataOf(gm),
+    p: GlyphPositioned(0),
+    direction: GlyphPositionDirection
+): GlyphPositionStageResult

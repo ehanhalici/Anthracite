@@ -49,6 +49,12 @@ datavtype GlyphMetadataOf(int) =
 datavtype GlyphMetadata =
     {m:nat} GlyphMetadataBox of GlyphMetadataOf(m)
 
+(* The parse bound to the image it reads (the image's n = m): no holder box. The mark sets are bound to
+   the first k <= m bytes (the length of the image they were read from). *)
+datavtype GlyphMetadataBoundRead(m:int) =
+      {k:nat | k <= m} GlyphMetadataBoundAccepted(m) of GlyphMetadataOf(k)
+    | GlyphMetadataBoundRejected(m) of OtError
+
 datavtype GlyphMetadataRead =
       GlyphMetadataAccepted of GlyphMetadata
     | GlyphMetadataRejected of OtError

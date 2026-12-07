@@ -43,6 +43,12 @@ in
     mem_array_ptr_free<OtPositionGraphEntry(m)>(pf, gc | rows, i2sz(n))
 end
 
+implement ot_position_graph_dispose_of(g) = let
+    val+ ~OtPositionGraphAt(font, glyphs, limits, entries) = g
+in
+    ot_position_graph_entries_dispose(entries)
+end
+
 implement ot_position_graph_dispose(g) = let
     val+ ~OtPositionGraph(m, inner) = g
     val+ ~OtPositionGraphAt(font, glyphs, limits, entries) = inner

@@ -2,10 +2,10 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(2, 0), font: int, glyphs: int): NativePosRead =
-    case+ ot_position_graph_parse(b, t, font, glyphs) of
-    | ~PositionGraphAccepted(g) => NativePosAccepted(NativePosTables(t, g))
-    | ~PositionGraphRejected(e) => let
+fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(2, 0), font: int, glyphs: int): NativePosRead(nb) =
+    case+ ot_position_graph_parse_bound(b, t, font, glyphs) of
+    | ~PositionGraphBoundAccepted(g) => NativePosAccepted(NativePosTables(t, g))
+    | ~PositionGraphBoundRejected(e) => let
             val () = ot_layout_dispose(t)
         in
             NativePosRejected(e)
@@ -14,7 +14,11 @@ fun graph{nb:nat}(b: !BufN(nb), t: OtLayoutTable(2, 0), font: int, glyphs: int):
 (* The table root is the bound face's directory slot, proven inside the image at ingestion:
    the layout is parsed over the indexed bytes with no span check. A hidden directory or an
    absent table is the missing layout. *)
-fun layout{n:nat}(b: !BufN(n), info: SfntInfo, m: !GlyphMetadata): Option_vt(OtLayoutRead(2)) = let
+fun layout{n,k:nat}(
+    b: !BufN(n),
+    info: SfntInfo,
+    m: !GlyphMetadataOf(k)
+): Option_vt(OtLayoutRead(2)) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGpos())
 in
@@ -23,7 +27,7 @@ in
             b,
             @{offset = slot.offset, length = slot.length},
             OtPositioning(),
-            glyph_metadata_capabilities(m)
+            glyph_metadata_capabilities_of(m)
         ))
     else
         None_vt()
@@ -45,7 +49,7 @@ implement native_shape_pos_dispose(t) =
     case+ t of
     | ~NativePosMissing() => ()
     | ~NativePosTables(table, g) => let
-            val () = ot_position_graph_dispose(g)
+            val () = ot_position_graph_dispose_of(g)
         in
             ot_layout_dispose(table)
         end

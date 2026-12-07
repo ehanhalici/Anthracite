@@ -46,6 +46,12 @@ in
     mem_array_ptr_free<OtSubstitutionGraphEntryOf(m)>(pf, gc | rows, i2sz(n))
 end
 
+implement ot_substitution_graph_dispose_of(g) = let
+    val+ ~OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
+in
+    ot_substitution_graph_entries_dispose(entries)
+end
+
 implement ot_substitution_graph_dispose(g) = let
     val+ ~OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
 in

@@ -14,8 +14,8 @@ fun mark(kind: GdefGlyphKind): bool =
     | GlyphComponent() => false
     | GlyphUnclassified() => false
 
-fun cleared(m: !GlyphMetadata, core: &GlyphCore, p: GlyphPosition): GlyphPosition = let
-    val property = glyph_metadata_core_property(m, core)
+fun cleared{k:nat}(m: !GlyphMetadataOf(k), core: &GlyphCore, p: GlyphPosition): GlyphPosition = let
+    val property = glyph_metadata_core_property_of(m, core)
 in
     if core.ignorable then
         @{
@@ -43,11 +43,11 @@ in
         p
 end
 
-fun walk{n,k:nat} .<k>. (
+fun walk{n,k,g:nat} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    m: !GlyphMetadata,
+    m: !GlyphMetadataOf(g),
     node: GlyphLink(n)
 ): bool =
     if left = 0 then
@@ -64,10 +64,10 @@ fun walk{n,k:nat} .<k>. (
                 walk(left - 1, s, meta, m, links.next)
             end
 
-fun walk_live{n:nat}(
+fun walk_live{n,g:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    m: !GlyphMetadata,
+    m: !GlyphMetadataOf(g),
     node: GlyphLink(n)
 ): bool = let
     val live = meta.live
@@ -75,14 +75,13 @@ in
     walk(live, s, meta, m, node)
 end
 
-fun started{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, m: !GlyphMetadata): bool =
+fun started{n,g:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, m: !GlyphMetadataOf(g)): bool =
     case+ glyph_storage_link(s, meta.head) of
     | @{at = false, done = true, node = _} => walk_live(s, meta, m, ~1)
     | @{at = true, done = _, node = first} => walk_live(s, meta, m, first)
     | @{at = false, done = false, node = _} => false
 
-implement native_shape_clear_advances(cache, p) = let
-    val+ NativeShapeCache(m, sub, pos, face, plans) = cache
+implement native_shape_clear_advances(m, p) = let
     var q: GlyphPositioned(0) = p
     val+ @PositionAccumulating(run, scale) = q
     val+ @GlyphRun(phase, meta, s) = run

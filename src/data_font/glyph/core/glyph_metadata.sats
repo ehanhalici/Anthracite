@@ -20,6 +20,14 @@ fun glyph_metadata_parse_n{n:nat}{g:nat | g <= 65535}(
     font: int,
     glyphs: int(g)
 ): GlyphMetadataRead
+(* The same bound to the image: the metadata of the result carries in its type the length k <= n of the image
+   its mark sets were read from. *)
+fun glyph_metadata_parse_of{n:nat}{g:nat | g <= 65535}(
+    b: !BufN(n),
+    gdef: OtChildOf(n),
+    font: int,
+    glyphs: int(g)
+): GlyphMetadataBoundRead(n)
 (* The twin of the face above for a count already proven above zero: no zero check. *)
 fun glyph_metadata_parse_at{n:nat}{g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),

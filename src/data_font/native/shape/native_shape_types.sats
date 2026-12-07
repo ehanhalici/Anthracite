@@ -15,13 +15,21 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 
-datavtype NativeSubstitution =
-      NativeSubMissing
-    | NativeSubTables of (OtLayoutTable(1, 0), OtSubstitutionGraph, GlyphSubstitutionSlot)
+(* The graphs of a face cache are bound to the first m bytes of the image the cache was parsed from: one
+   m for the cache (NativeShapeMetadata), no length of their own. *)
+datavtype NativeSubstitutionOf(m:int) =
+      NativeSubMissing(m)
+    | NativeSubTables(m) of (OtLayoutTable(1, 0), OtSubstitutionGraphOf(m), GlyphSubstitutionSlot)
 
-datavtype NativePositioning =
-      NativePosMissing
-    | NativePosTables of (OtLayoutTable(2, 0), OtPositionGraph)
+datavtype NativePositioningOf(m:int) =
+      NativePosMissing(m)
+    | NativePosTables(m) of (OtLayoutTable(2, 0), OtPositionGraphOf(m))
+
+(* The one image length m of a face cache (the image it was parsed from), beside the metadata, whose mark
+   sets were read from the first k <= m bytes of that image. The shaping entry compares m with the image it
+   reads once per call. *)
+datavtype NativeShapeMetadata(m:int) =
+    {k:nat | k <= m} NativeShapeMetadata(m) of (int(m), GlyphMetadataOf(k))
 
 typedef NativeFaceIdentity = @{
     font = int,
@@ -57,10 +65,10 @@ datavtype NativePlans(n:int) =
 vtypedef NativePlanCache = [n:nat | n <= NATIVE_PLAN_CACHE_ENTRIES] NativePlans(n)
 
 datavtype NativeShapeCache =
-    NativeShapeCache of (
-        GlyphMetadata,
-        NativeSubstitution,
-        NativePositioning,
+    {m:nat} NativeShapeCache of (
+        NativeShapeMetadata(m),
+        NativeSubstitutionOf(m),
+        NativePositioningOf(m),
         NativeFaceIdentity,
         NativePlanCache
     )
@@ -80,13 +88,13 @@ datavtype NativeShapeTextRead =
       NativeTextAccepted of NativeShapeText
     | NativeTextRejected of NormalizationError
 
-datavtype NativeSubRead =
-      NativeSubAccepted of NativeSubstitution
-    | NativeSubRejected of OtError
+datavtype NativeSubRead(m:int) =
+      NativeSubAccepted(m) of NativeSubstitutionOf(m)
+    | NativeSubRejected(m) of OtError
 
-datavtype NativePosRead =
-      NativePosAccepted of NativePositioning
-    | NativePosRejected of OtError
+datavtype NativePosRead(m:int) =
+      NativePosAccepted(m) of NativePositioningOf(m)
+    | NativePosRejected(m) of OtError
 
 datavtype NativeSubPlanRead =
       NativeSubPlanAccepted of NativeSubPlan

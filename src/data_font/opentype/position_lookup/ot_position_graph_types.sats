@@ -53,6 +53,10 @@ datavtype OtPositionGraphOf(m:int) =
 datavtype OtPositionGraph =
     {m:nat} OtPositionGraph of (int(m), OtPositionGraphOf(m))
 
+datavtype OtPositionGraphBoundRead(m:int) =
+      PositionGraphBoundAccepted(m) of OtPositionGraphOf(m)
+    | PositionGraphBoundRejected(m) of OtError
+
 datavtype OtPositionGraphRead =
       PositionGraphAccepted of OtPositionGraph
     | PositionGraphRejected of OtError

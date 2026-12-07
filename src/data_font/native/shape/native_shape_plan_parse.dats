@@ -2,9 +2,9 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun positions{nb:nat}(
+fun positions{nb:nat}{m:int}(
     b: !BufN(nb),
-    t: !NativePositioning,
+    t: !NativePositioningOf(m),
     sub: NativeSubPlan,
     info: NativePlanInfo
 ): NativeShapePlanRead =

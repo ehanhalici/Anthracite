@@ -18,31 +18,32 @@ in
     | ~PositionUnfinished(p, status) => rejected(p, status)
 end
 
-fun frozen(
-    cache: !NativeShapeCache,
+fun frozen{k:nat}(
+    md: !GlyphMetadataOf(k),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
 ): NativeShapeRead =
-    case+ native_shape_clear_advances(cache, p) of
+    case+ native_shape_clear_advances(md, p) of
     | ~NativeShapeClearDone(cleared) => finished(plan, cleared)
     | ~NativeShapeClearBroken(broken) => rejected(broken, PositionReference())
 
-fun positioned{nb:nat}(
+fun positioned{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
 ): NativeShapeRead = let
     val+ ~PositionStageResult(p, status, applied, matches) =
-        native_shape_position(b, cache, plan, p)
+        native_shape_position(b, md, pos, plan, p)
 in
     if glyph_position_ready(status) then
-        frozen(cache, plan, p)
+        frozen(md, plan, p)
     else
         rejected(p, status)
 end
 
-implement native_shape_positioned(b, info, cache, plan, run, scale) =
+implement native_shape_positioned(b, info, md, pos, plan, run, scale) =
     case+ glyph_position_initialize_bytes(
         b,
         info,
@@ -50,7 +51,7 @@ implement native_shape_positioned(b, info, cache, plan, run, scale) =
         scale.xPpem,
         scale.yPpem
     ) of
-    | ~PositionInitialized(p) => positioned(b, cache, plan, p)
+    | ~PositionInitialized(p) => positioned(b, md, pos, plan, p)
     | ~PositionRejected(run, status) => let
             val () = glyph_run_dispose(run)
             var e: NativeShapeError = native_shape_error(NativeShapePositioning())

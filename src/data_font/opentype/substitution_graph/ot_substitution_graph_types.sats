@@ -53,6 +53,21 @@ datavtype OtSubstitutionGraphEntries(int,int,int) =
         int(i)
     )
 
+(* The graph bound to the first m bytes of its image, with no length of its own: a holder that carries m
+   once (the native shape cache) compares it once per shaping call, after which every lookup and context
+   program of the graph is a proven read. *)
+datavtype OtSubstitutionGraphOf(m:int) =
+    {n:nat} OtSubstitutionGraphAt(m) of (
+        int,
+        int,
+        OtContextLimits,
+        OtSubstitutionGraphEntries(m, n, n)
+    )
+
+datavtype OtSubstitutionGraphBoundRead(m:int) =
+      SubstitutionGraphBoundAccepted(m) of OtSubstitutionGraphOf(m)
+    | SubstitutionGraphBoundRejected(m) of OtError
+
 (* The graph holds the image length m it was bound to (every lookup and context program in it is bound
    to the first m bytes of that image): a graph application compares m with the image it reads with
    once, then every query in it reads with no comparison. *)

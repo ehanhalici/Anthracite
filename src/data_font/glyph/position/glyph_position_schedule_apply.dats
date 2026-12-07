@@ -65,6 +65,8 @@ in
         checked(b, g, s, m, p, d)
 end
 
+implement glyph_position_schedule_apply_bound(b, g, s, m, p, d) = bound(b, g, s, m, p, d)
+
 (* The graph was bound to the first gp bytes of its image: the one comparison of the graph application,
    after which every lookup of it is read with no comparison. *)
 implement glyph_position_schedule_apply(b, g, s, m, p, d) = let

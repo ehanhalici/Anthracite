@@ -12,28 +12,28 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 
-fun native_shape_sub_cache{nb:nat}(
+fun native_shape_sub_cache{nb,k:nat}(
     b: !BufN(nb),
     info: SfntInfo,
-    m: !GlyphMetadata,
+    m: !GlyphMetadataOf(k),
     font: int
-): NativeSubRead
-fun native_shape_pos_cache{nb:nat}(
+): NativeSubRead(nb)
+fun native_shape_pos_cache{nb,k:nat}(
     b: !BufN(nb),
     info: SfntInfo,
-    m: !GlyphMetadata,
+    m: !GlyphMetadataOf(k),
     font: int
-): NativePosRead
-fun native_shape_sub_dispose(t: NativeSubstitution): void
-fun native_shape_pos_dispose(t: NativePositioning): void
-fun native_shape_sub_plan{nb:nat}(
+): NativePosRead(nb)
+fun native_shape_sub_dispose{m:nat}(t: NativeSubstitutionOf(m)): void
+fun native_shape_pos_dispose{m:nat}(t: NativePositioningOf(m)): void
+fun native_shape_sub_plan{nb:nat}{m:int}(
     b: !BufN(nb),
-    t: !NativeSubstitution,
+    t: !NativeSubstitutionOf(m),
     info: NativePlanInfo
 ): NativeSubPlanRead
-fun native_shape_pos_plan{nb:nat}(
+fun native_shape_pos_plan{nb:nat}{m:int}(
     b: !BufN(nb),
-    t: !NativePositioning,
+    t: !NativePositioningOf(m),
     info: NativePlanInfo
 ): NativePosPlanRead
 fun native_shape_sub_plan_dispose(t: NativeSubPlan): void
@@ -46,22 +46,27 @@ fun native_shape_prepare(
     context: ArabicContext,
     run: GlyphRun(0)
 ): GlyphRun(1)
-fun native_shape_substitute{nb:nat}(
+(* The cache was parsed from the first m bytes of its image (its metadata from the first k <= m): the
+   caller proved m <= nb, so the stages below make no comparison. *)
+fun native_shape_substitute{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    sub: &NativeSubstitutionOf(m) >> NativeSubstitutionOf(m),
     plan: !NativeShapePlan,
     run: GlyphRun(1)
 ): GlyphSubstitutionStageResult
-fun native_shape_position{nb:nat}(
+fun native_shape_position{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
 ): GlyphPositionStageResult
-fun native_shape_positioned{nb:nat}(
+fun native_shape_positioned{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     run: GlyphRun(1),
     scale: NativeShapeScale
@@ -71,5 +76,8 @@ datavtype NativeShapeCleared =
       NativeShapeClearDone of GlyphPositioned(0)
     | NativeShapeClearBroken of GlyphPositioned(0)
 
-fun native_shape_clear_advances(cache: !NativeShapeCache, p: GlyphPositioned(0)): NativeShapeCleared
+fun native_shape_clear_advances{k:nat}(
+    md: !GlyphMetadataOf(k),
+    p: GlyphPositioned(0)
+): NativeShapeCleared
 fun native_shape_profile_equal(a: OtShapeProfile, b: OtShapeProfile): bool

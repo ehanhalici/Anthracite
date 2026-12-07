@@ -20,11 +20,11 @@ fun rejected{nb:nat}{n:nat}(
     xs: list_vt(OtPositionGraphEntry(nb), n),
     e: OtPositionGraphEntry(nb),
     error: OtError
-): OtPositionGraphRead = let
+): OtPositionGraphBoundRead(nb) = let
     val () = ot_position_graph_entry_dispose(e)
     and () = ot_position_graph_list_dispose(xs)
 in
-    PositionGraphRejected(error)
+    PositionGraphBoundRejected(error)
 end
 
 (* The entries still to read (n) and those read (k) add up to the lookup count (total). *)
@@ -38,18 +38,20 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     total: int(total),
     limits: OtContextLimits,
     remaining: llint
-): OtPositionGraphRead =
+): OtPositionGraphBoundRead(nb) =
     if left = 0 then
-        PositionGraphAccepted(OtPositionGraph(
-            bufn_capacity(b),
-            OtPositionGraphAt(font, glyphs, limits, ot_position_graph_entries_make(xs, total))
+        PositionGraphBoundAccepted(OtPositionGraphAt(
+            font,
+            glyphs,
+            limits,
+            ot_position_graph_entries_make(xs, total)
         ))
     else
         case+ entry(b, info, glyphs, left - 1) of
         | ~GraphEntryRejected(e) => let
                 val () = ot_position_graph_list_dispose(xs)
             in
-                PositionGraphRejected(e)
+                PositionGraphBoundRejected(e)
             end
         | ~GraphEntryAccepted(e) => let
                 val cost = ot_position_graph_entry_bytes(e)
@@ -74,7 +76,12 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
 (* The stored layout descriptor is bound to this image once (spans inside it, the lookup count a
    uint16): the count it yields is a natural number the type knows. A descriptor that is not
    inside the image is rejected visibly. *)
-fun bound{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, font: int, glyphs: int): OtPositionGraphRead =
+fun bound{nb:nat}(
+    b: !BufN(nb),
+    info: &OtLayoutInfo,
+    font: int,
+    glyphs: int
+): OtPositionGraphBoundRead(nb) =
     case+ ot_layout_info_bind(b, info) of
     | ~Some_vt(layout) => let
             val n = layout.lookupCount
@@ -95,14 +102,20 @@ fun bound{nb:nat}(b: !BufN(nb), info: &OtLayoutInfo, font: int, glyphs: int): Ot
             val () =
                 println!("event=position_graph_parse status=rejected reason=negative_lookup_count")
         in
-            PositionGraphRejected(ot_error(OtBounds(), info.lookups))
+            PositionGraphBoundRejected(ot_error(OtBounds(), info.lookups))
         end
 
-implement ot_position_graph_parse(b, table, font, glyphs) = let
+implement ot_position_graph_parse_bound{nb}(b, table, font, glyphs) = let
     var info: OtLayoutInfo = ot_layout_info(table)
 in
     if font < 0 orelse not(ot_glyph_domain_valid(glyphs)) then
-        PositionGraphRejected(ot_error(OtGlyphDomain(), info.span))
+        PositionGraphBoundRejected(ot_error(OtGlyphDomain(), info.span))
     else
         bound(b, info, font, glyphs)
 end
+
+(* The graph of the box holds the length of the image it is parsed from. *)
+implement ot_position_graph_parse(b, table, font, glyphs) =
+    case+ ot_position_graph_parse_bound(b, table, font, glyphs) of
+    | ~PositionGraphBoundRejected(e) => PositionGraphRejected(e)
+    | ~PositionGraphBoundAccepted(g) => PositionGraphAccepted(OtPositionGraph(bufn_capacity(b), g))

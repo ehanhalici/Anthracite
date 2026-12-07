@@ -2,16 +2,18 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun substitutions{nb:nat}(
+fun substitutions{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    sub: &NativeSubstitutionOf(m) >> NativeSubstitutionOf(m),
+    pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     run: GlyphRun(1),
     scale: NativeShapeScale
 ): NativeShapeRead = let
     val+ ~SubStageResult(run, status, applied, matches) =
-        native_shape_substitute(b, cache, plan, run)
+        native_shape_substitute(b, md, sub, plan, run)
     val ready =
         case+ status of
         | GlyphPassApplied() => true
@@ -20,7 +22,7 @@ fun substitutions{nb:nat}(
         | GlyphPassCapacity() => false
 in
     if ready then
-        native_shape_positioned(b, info, cache, plan, run, scale)
+        native_shape_positioned(b, info, md, pos, plan, run, scale)
     else let
         val () = glyph_run_dispose(run)
         var e: NativeShapeError = native_shape_error(NativeShapeSubstitution())
@@ -30,11 +32,13 @@ in
     end
 end
 
-fun nominal{nb:nat}(
+fun nominal{nb,m,k:nat | k <= m; m <= nb}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
-    cache: !NativeShapeCache,
+    md: !GlyphMetadataOf(k),
+    sub: &NativeSubstitutionOf(m) >> NativeSubstitutionOf(m),
+    pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     data: !NativeShapeData,
     text: !ScalarText,
@@ -42,7 +46,7 @@ fun nominal{nb:nat}(
     scale: NativeShapeScale
 ): NativeShapeRead = let
     val+ NativeShapeData(db, category, ignored, joining) = data
-    val+ NativeShapePlan(sub, pos, p) = plan
+    val+ NativeShapePlan(selected, positions, p) = plan
 in
     case+ glyph_nominal_read_bytes(dir, b, info, db, text, p.face.font, 0u) of
     | ~GlyphRunRejected(status) => let
@@ -51,12 +55,52 @@ in
         in
             NativeShapeRejected(e)
         end
-    | ~GlyphRunCreated(run) =>
-        substitutions(b, info, cache, plan, native_shape_prepare(data, plan, context, run), scale)
+    | ~GlyphRunCreated(run) => substitutions(
+            b,
+            info,
+            md,
+            sub,
+            pos,
+            plan,
+            native_shape_prepare(data, plan, context, run),
+            scale
+        )
+end
+
+(* The cache was parsed from the first m bytes of its image: shaping reads it with an image of nb bytes only
+   when m <= nb. The one comparison of a shaping call, after which every metadata, lookup and context program
+   of the cache is a proven read. *)
+fun cache_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) = m <= bufn_capacity(b)
+
+fun cache_refused(): NativeShapeRead = let
+    val () = println!("event=native_shape status=rejected reason=image_shorter_than_cache")
+in
+    NativeShapeRejected(native_shape_error(NativeShapeFace()))
+end
+
+fun cached{nb,m:nat}(
+    dir: !SfntCharMap,
+    b: !BufN(nb),
+    info: SfntInfo,
+    meta: !NativeShapeMetadata(m),
+    sub: &NativeSubstitutionOf(m) >> NativeSubstitutionOf(m),
+    pos: !NativePositioningOf(m),
+    plan: !NativeShapePlan,
+    data: !NativeShapeData,
+    text: !ScalarText,
+    context: ArabicContext,
+    scale: NativeShapeScale
+): NativeShapeRead = let
+    val+ NativeShapeMetadata(image, md) = meta
+in
+    if cache_fits(b, image) then
+        nominal(dir, b, info, md, sub, pos, plan, data, text, context, scale)
+    else
+        cache_refused()
 end
 
 implement native_shape_run(dir, b, info, cache, plan, data, text, context, scale) = let
-    val+ NativeShapeCache(m, sub, pos, face, plans) = cache
+    val+ @NativeShapeCache(meta, sub, pos, face, plans) = cache
     val+ NativeShapePlan(selected, positions, p) = plan
     val+ NativeShapeText(source, profile) = text
     val valid =
@@ -67,8 +111,14 @@ implement native_shape_run(dir, b, info, cache, plan, data, text, context, scale
             andalso ieq(info.units, face.units)
             andalso native_shape_profile_equal(profile, p.request.profile)
 in
-    if valid then
-        nominal(dir, b, info, cache, plan, data, source, context, scale)
-    else
+    if valid then let
+        val r = cached(dir, b, info, meta, sub, pos, plan, data, source, context, scale)
+        prval () = fold@(cache)
+    in
+        r
+    end else let
+        prval () = fold@(cache)
+    in
         NativeShapeRejected(native_shape_error(NativeShapeFace()))
+    end
 end

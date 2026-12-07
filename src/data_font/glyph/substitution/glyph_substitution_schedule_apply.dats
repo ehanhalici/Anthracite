@@ -131,8 +131,7 @@ in
     end
 end
 
-implement glyph_substitution_slot_open(g) = let
-    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+fun slot_made(limits: OtContextLimits): GlyphSubstitutionSlot = let
     val capacity = glyph_substitution_capacity_for(limits)
 in
     if not(glyph_substitution_ready(capacity.status)) then
@@ -142,6 +141,18 @@ in
         | ~SubWorkspaceRejected(e) => SubSlotEmpty()
         | ~SubWorkspaceAccepted(w) => SubSlotReady(w)
     )
+end
+
+implement glyph_substitution_slot_open(g) = let
+    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+in
+    slot_made(limits)
+end
+
+implement glyph_substitution_slot_open_of(g) = let
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
+in
+    slot_made(limits)
 end
 
 implement glyph_substitution_slot_dispose(slot) =
@@ -194,6 +205,21 @@ in
         SubStageResult(run, GlyphPassApplied(), 0, 0)
     else
         slot_bound(b, image, limits, entries, s, m, run, slot, remaining)
+end
+
+(* The graph was bound to the first im bytes of its image and the caller proved im <= nb: no comparison. *)
+implement glyph_substitution_schedule_slot_bound(b, g, s, m, run, slot) = let
+    var remaining: int = GLYPH_WORK_BUDGET
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
+    val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
+    val info = ot_shape_schedule_info(s)
+in
+    if not(glyph_substitution_ready(status)) then
+        SubStageResult(run, status, 0, 0)
+    else if ieq(info.count, 0) then
+        SubStageResult(run, GlyphPassApplied(), 0, 0)
+    else
+        slotted(b, limits, entries, s, m, run, slot, remaining)
 end
 
 implement glyph_substitution_schedule_budget(b, g, s, m, run, remaining) = let
