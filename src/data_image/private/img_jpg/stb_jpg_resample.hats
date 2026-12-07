@@ -10,11 +10,18 @@ fun div4(x: int): int = ishr(x, 2)
 
 fun div16(x: int): int = ishr(x, 4)
 
-fun blinn_8x8(x: int, y: int): int = let
-    val t = iadd(imul(x, y), 128)
+(* x and y are samples (0..255): their product is a natural below 65026, so t + t / 256 fits an
+   int by type. *)
+fun blinn_8x8(x: JpgByte, y: JpgByte): int = let
+    val (pf | xy) = arith_mul_bounded{255,255}(x, y)
+    prval () = arith_mul_nat_bound{255,255}(pf)
+    val t = xy + 128
 in
-    ishr(iadd(t, ishr(t, 8)), 8)
+    ishr(t + t / 256, 8)
 end
+
+(* A tap sum of the 3:1 filters: 3 * near + far, at most 3 * 255 + 255. *)
+typedef JpgTap = [t:nat | t <= 1020] int(t)
 
 (* Row resampling works on local BufN views. Sources are the component plane
    (read at near/far row offsets taken from the frame header) and the line
@@ -48,7 +55,7 @@ fun rs_v2
     else let
         val n = bufn_get(src, no + i)
         val f = bufn_get(src, fo + i)
-        val () = bufn_set(dst, i, div4(iadd(iadd(imul(3, n), f), 2)))
+        val () = bufn_set(dst, i, div4(3 * n + f + 2))
     in
         rs_v2(dst, src, no, fo, w, i + 1)
     end
@@ -65,9 +72,9 @@ fun rs_h2_mid
         val in_cur = bufn_get(src, so + i)
         val in_prv = bufn_get(src, so + i - 1)
         val in_nxt = bufn_get(src, so + i + 1)
-        val n = iadd(imul(3, in_cur), 2)
-        val () = bufn_set(dst, 2 * i, div4(iadd(n, in_prv)))
-        val () = bufn_set(dst, 2 * i + 1, div4(iadd(n, in_nxt)))
+        val n = 3 * in_cur + 2
+        val () = bufn_set(dst, 2 * i, div4(n + in_prv))
+        val () = bufn_set(dst, 2 * i + 1, div4(n + in_nxt))
     in
         rs_h2_mid(dst, src, so, w, i + 1)
     end
@@ -82,11 +89,11 @@ fun rs_h2{nd,ns:nat | nd <= SZ_MAX; ns <= SZ_MAX}{so,w:nat | w >= 1; so + w <= n
         val v0 = bufn_get(src, so)
         val v1 = bufn_get(src, so + 1)
         val () = bufn_set(dst, 0, v0)
-        val () = bufn_set(dst, 1, div4(iadd(iadd(imul(v0, 3), v1), 2)))
+        val () = bufn_set(dst, 1, div4(3 * v0 + v1 + 2))
         val () = rs_h2_mid(dst, src, so, w, 1)
         val vn2 = bufn_get(src, so + w - 2)
         val vn1 = bufn_get(src, so + w - 1)
-        val () = bufn_set(dst, 2 * w - 2, div4(iadd(iadd(imul(vn2, 3), vn1), 2)))
+        val () = bufn_set(dst, 2 * w - 2, div4(3 * vn2 + vn1 + 2))
     in
         bufn_set(dst, 2 * w - 1, vn1)
     end else let
@@ -101,15 +108,23 @@ fun rs_hv2_mid
     {no,fo,w:nat | w >= 2; no + w <= nn; fo + w <= nn; 2 * w <= nd}
     {i:int | 1 <= i; i <= w}
     .<w-i>.
-(dst: !BufN(nd), src: !BufN(nn), no: int(no), fo: int(fo), w: int(w), t_prev: int, i: int(i)): int =
+(
+    dst: !BufN(nd),
+    src: !BufN(nn),
+    no: int(no),
+    fo: int(fo),
+    w: int(w),
+    t_prev: JpgTap,
+    i: int(i)
+): JpgTap =
     if i >= w then
         t_prev
     else let
         val n = bufn_get(src, no + i)
         val f = bufn_get(src, fo + i)
-        val t_cur = iadd(imul(3, n), f)
-        val () = bufn_set(dst, 2 * i - 1, div16(iadd(iadd(imul(3, t_prev), t_cur), 8)))
-        val () = bufn_set(dst, 2 * i, div16(iadd(iadd(imul(3, t_cur), t_prev), 8)))
+        val t_cur = 3 * n + f
+        val () = bufn_set(dst, 2 * i - 1, div16(3 * t_prev + t_cur + 8))
+        val () = bufn_set(dst, 2 * i, div16(3 * t_cur + t_prev + 8))
     in
         rs_hv2_mid(dst, src, no, fo, w, t_cur, i + 1)
     end
@@ -121,15 +136,15 @@ fun rs_hv2
     if w >= 2 then let
         val n0 = bufn_get(src, no)
         val f0 = bufn_get(src, fo)
-        val t1 = iadd(imul(3, n0), f0)
-        val () = bufn_set(dst, 0, div4(iadd(t1, 2)))
+        val t1 = 3 * n0 + f0
+        val () = bufn_set(dst, 0, div4(t1 + 2))
         val t_last = rs_hv2_mid(dst, src, no, fo, w, t1, 1)
     in
-        bufn_set(dst, 2 * w - 1, div4(iadd(t_last, 2)))
+        bufn_set(dst, 2 * w - 1, div4(t_last + 2))
     end else let
         val n = bufn_get(src, no)
         val f = bufn_get(src, fo)
-        val v = div4(iadd(iadd(imul(3, n), f), 2))
+        val v = div4(3 * n + f + 2)
         val () = bufn_set(dst, 0, v)
     in
         bufn_set(dst, 1, v)
@@ -290,27 +305,39 @@ in
                 2
 end
 
-(* Gather: the w bytes at off of src into a zeroed scratch row; bytes outside
-   src stay 0. The only place a source offset is tested per byte; reached only
-   by rows that leave their plane. *)
+(* Gather: the m bytes at off of src into the zeroed scratch row at tb; the
+   bytes past them stay 0. The caller proves that the m source bytes exist. *)
 fun gather_loop
     {nt,ns:nat}
-    {tb,w:nat | tb + w <= nt; nt <= SZ_MAX}
-    {o:nat | o <= JPG_ROW_OFF_MAX; w <= JPG_SIDE_MAX}
-    {i:nat | i <= w}
-    .<w-i>.
-(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), w: int(w), i: int(i)): void =
-    if i >= w then
+    {tb,m:nat | tb + m <= nt; nt <= SZ_MAX}
+    {o:nat | o <= JPG_ROW_OFF_MAX; o + m <= ns; m <= JPG_SIDE_MAX}
+    {i:nat | i <= m}
+    .<m-i>.
+(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), m: int(m), i: int(i)): void =
+    if i >= m then
         ()
     else let
-        val p = off + i
-        val () =
-            if p < bufn_capacity(src) then
-                bufn_set(tmp, tb + i, bufn_get(src, p))
-            else
-                ()
+        val () = bufn_set(tmp, tb + i, bufn_get(src, off + i))
     in
-        gather_loop(tmp, tb, src, off, w, i + 1)
+        gather_loop(tmp, tb, src, off, m, i + 1)
+    end
+
+(* The w bytes at off of src, those past its end read as 0: the row is copied up
+   to the end of src once, not tested byte by byte. *)
+fun gather_row
+    {nt,ns:nat}
+    {tb,w:nat | tb + w <= nt; nt <= SZ_MAX; w <= JPG_SIDE_MAX}
+    {o:nat | o <= JPG_ROW_OFF_MAX}
+(tmp: !BufN(nt), tb: int(tb), src: !BufN(ns), off: int(o), w: int(w), ns: int(ns)): void =
+    if off >= ns then
+        ()
+    else let
+        val room = ns - off
+    in
+        if room >= w then
+            gather_loop(tmp, tb, src, off, w, 0)
+        else
+            gather_loop(tmp, tb, src, off, room, 0)
     end
 
 fun resample_gather
@@ -326,8 +353,9 @@ fun resample_gather
     kind: ResampleKind
 ): bool = let
     val tmp = bufn_make(2 * ww + 1)
-    val () = gather_loop(tmp, 0, src, noff, ww, 0)
-    val () = gather_loop(tmp, ww, src, foff, ww, 0)
+    val cap = bufn_capacity(src)
+    val () = gather_row(tmp, 0, src, noff, ww, cap)
+    val () = gather_row(tmp, ww, src, foff, ww, cap)
     val st = resample_run(dst, tmp, 0, ww, ww, kind)
     val () = bufn_free(tmp)
 in
@@ -355,22 +383,45 @@ in
 end
 
 typedef Rgb = @{
-    r = int,
-    g = int,
-    b = int
+    r = JpgByte,
+    g = JpgByte,
+    b = JpgByte
 }
 
-(* YCbCr to clamped RGB; the caller stores the three channels. *)
-fun ycbcr_rgb(y_val: int, cb_val: int, cr_val: int): Rgb = let
-    val y_fixed = iadd(ishl(y_val, 20), ishl(1, 19))
-    val cr = isub(cr_val, 128)
-    val cb = isub(cb_val, 128)
-    val r = ashr(iadd(y_fixed, imul(cr, YCBCR_R_CR)), 20)
-    val g_cb = iand(imul(cb, YCBCR_G_CB), ishl(~1, 16))
-    val g = ashr(iadd(y_fixed, iadd(imul(cr, YCBCR_G_CR), g_cb)), 20)
-    val b = ashr(iadd(y_fixed, imul(cb, YCBCR_B_CB)), 20)
+(* The 20-bit fixed-point value s as a sample: s >> 20 saturated to 0..255. A negative s
+   shifts to a negative sample, and s >= 2^28 to one above 255; in between the shift is the
+   division of a natural. *)
+fun clamp_fixed20{s:int}(s: int(s)): JpgByte =
+    if s < 0 then
+        0
+    else if s >= 268435456 then
+        255
+    else
+        s / 1048576
+
+(* The green term cb * G_CB with its low 16 bits cleared (the stb_image fixed-point
+   rounding). |cb * G_CB| is below 2^26, so biased by 2^26 it is a natural whose
+   remainder by 65536 is its low 16 bits. *)
+fun ycbcr_green_cb{c:int | ~128 <= c; c <= 127}(
+    cb: int(c)
+): [g:int | ~46000000 <= g; g <= 46300000] int(g) = let
+    val u = cb * YCBCR_G_CB
+    val low = (u + 67108864) % 65536
 in
-    @{r = clamp255(r), g = clamp255(g), b = clamp255(b)}
+    u - low
+end
+
+(* YCbCr to clamped RGB; the caller stores the three channels. *)
+fun ycbcr_rgb(y_val: JpgByte, cb_val: JpgByte, cr_val: JpgByte): Rgb = let
+    val y_fixed = y_val * 1048576 + 524288
+    val cr = cr_val - 128
+    val cb = cb_val - 128
+    val r = y_fixed + cr * YCBCR_R_CR
+    val g_cb = ycbcr_green_cb(cb)
+    val g = y_fixed + (cr * YCBCR_G_CR + g_cb)
+    val b = y_fixed + cb * YCBCR_B_CB
+in
+    @{r = clamp_fixed20(r), g = clamp_fixed20(g), b = clamp_fixed20(b)}
 end
 
 #endif

@@ -151,7 +151,7 @@ fun dezigzag(k: int): [z:nat | z < 64] int(z) =
     else
         63
 
-fun dequant_get(dqt: !BufN(1024), tbl: int, idx: int): int = let
+fun dequant_get(dqt: !BufN(1024), tbl: int, idx: int): I32 = let
     val t = mask3(tbl)
     val i = mask6(idx)
 in
@@ -166,7 +166,7 @@ in
 end
 
 (* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient. *)
-fun coef_in_range(c: int): bool = ile(c, JPG_COEF_MAX) andalso ige(c, isub(0, JPG_COEF_MAX))
+fun coef_in_range(c: int): bool = ile(c, JPG_COEF_MAX) andalso ige(c, ~JPG_COEF_MAX)
 
 (* True when |c * dq| <= JPG_DEQ_MAX, decided without forming the product
    (c * dq can exceed int for c up to 2^31 and dq up to 65535): for dq > 0,
@@ -178,6 +178,38 @@ fun deq_in_range(c: int, dq: int): bool =
         val lim = idiv(JPG_DEQ_MAX, dq)
     in
         ile(c, lim) andalso ige(c, isub(0, lim))
+    end
+
+(* The product c * dq of a coefficient and its quantizer when |c * dq| <= JPG_DEQ_MAX = 2048
+   (the product itself is the proof it fits: fits is false and v is 0 otherwise). Like
+   deq_in_range, decided without forming the product for a large c: dq > 0 puts the bound at
+   |c| <= q with q = 2048 / dq, and q * dq <= 2048 (the division fact) is what lets the
+   product be formed typed. dq < 0 is rejected, dq = 0 gives product 0. *)
+typedef DeqScaled = [b:bool][p:int | ~b || (~2048 <= p && p <= 2048)] @{
+    fits = bool(b),
+    v = int(p)
+}
+
+fun deq_scale{c,dq:int}(c: int(c), dq: int(dq)): DeqScaled =
+    if dq <= 0 then
+        @{fits = (dq = 0), v = 0}
+    else let
+        val lim = arith_ndiv(2048, dq)
+        prval [q:int,r:int] pdm = divmod_istot{2048,dq}()
+        prval () = divmod_mul_elim(pdm)
+        prval pq = divmod_elim(pdm)
+        prval pm = mul_make{q,dq}()
+        prval () = mul_isfun(pm, pq)
+    in
+        if c <= lim then (
+            if c >= ~lim then let
+                val (pf | p) = arith_mul_bounded{q,dq}(c, dq)
+            in
+                @{fits = true, v = p}
+            end else
+                @{fits = false, v = 0}
+        ) else
+            @{fits = false, v = 0}
     end
 
 (* A coefficient block is 64 words at word db; the caller proves
@@ -209,9 +241,10 @@ fun dequantize_loop
     else let
         val dq = bufn_get32(dqt, 64 * tb + i)
         val w = bufn_get32(data, db + i)
+        val s = deq_scale(w, dq)
     in
-        if deq_in_range(w, dq) then let
-            val () = bufn_set32(data, db + i, imul(w, dq))
+        if s.fits then let
+            val () = bufn_set32(data, db + i, s.v)
         in
             dequantize_loop(data, db, dqt, tb, i + 1)
         end else

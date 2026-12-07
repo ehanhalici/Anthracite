@@ -52,29 +52,29 @@ end
 fun jpeg_ycck_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
-    y: int,
-    cb: int,
-    cr: int,
-    black: int
+    y: JpgByte,
+    cb: JpgByte,
+    cr: JpgByte,
+    black: JpgByte
 ): void = let
     val c = ycbcr_rgb(y, cb, cr)
 in
     jpeg_write_rgb(
         out,
         o,
-        blinn_8x8(isub(255, c.r), black),
-        blinn_8x8(isub(255, c.g), black),
-        blinn_8x8(isub(255, c.b), black)
+        blinn_8x8(255 - c.r, black),
+        blinn_8x8(255 - c.g, black),
+        blinn_8x8(255 - c.b, black)
     )
 end
 
 fun jpeg_color_pixel{no:nat | no <= SZ_MAX}{o:nat | o + 4 <= no}(
     out: !BufN(no),
     o: int(o),
-    p0: int,
-    p1: int,
-    p2: int,
-    p3: int,
+    p0: JpgByte,
+    p1: JpgByte,
+    p2: JpgByte,
+    p3: JpgByte,
     color: JpegColorSpace
 ): void =
     case+ color of
