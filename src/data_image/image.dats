@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef IMG_OPEN_BUFFER_INITIAL_BYTES = 4
@@ -18,14 +19,10 @@ staload "data_image/img_common.sats"
 staload "data_image/img_png.sats"
 staload "data_image/img_bmp.sats"
 staload "data_image/img_jpg.sats"
-#include "foundation/nat_ix.hats"
 
 macdef IMAGE_RGBA_CHANNELS = 4
 macdef IMAGE_MAX_DIMENSION_PIXELS = 2048
-macdef IMAGE_FORMAT_UNKNOWN = 0
-macdef IMAGE_FORMAT_PNG = 1
-macdef IMAGE_FORMAT_BMP = 2
-macdef IMAGE_FORMAT_JPEG = 3
+macdef IMAGE_SIGNATURE_PREFIX_BYTES = 4
 macdef PNG_SIGNATURE_FIRST = 137
 macdef PNG_SIGNATURE_P = 80
 macdef PNG_SIGNATURE_N = 78
@@ -34,6 +31,13 @@ macdef BMP_SIGNATURE_B = 66
 macdef BMP_SIGNATURE_M = 77
 macdef JPEG_MARKER_PREFIX = 255
 macdef JPEG_MARKER_START = 216
+
+(* The format the signature names. *)
+datatype ImageFormat =
+    | FormatPng
+    | FormatBmp
+    | FormatJpeg
+    | FormatUnknown
 
 datavtype Image_ =
     IMG of @{w = [w:nat] int(w), h = [h:nat] int(h), px = Buf, ok = Toggle}
@@ -92,51 +96,45 @@ fun img_store(im: !Image, px: Buf, w: [w:nat] int(w), h: [h:nat] int(h)): void =
         in
         end
 
-(* Signature bytes 0..3: the capacity is checked once, then the four reads are
-   proven. len >= 4 implies capacity >= 4; a smaller buffer is unknown. *)
-fun img_detect_bn{n:nat}(src: !BufN(n)): int =
-    if bufn_capacity(src) < 4 then
-        IMAGE_FORMAT_UNKNOWN
+(* Signature bytes 0..3: the length is tested once, and a length of at least four is a
+   capacity of at least four, so the four reads are proven. A shorter file is unknown. *)
+fun img_detect_bn{n:nat}(src: !BufN(n)): ImageFormat =
+    if bufn_len(src) < IMAGE_SIGNATURE_PREFIX_BYTES then
+        FormatUnknown()
     else let
         val b0 = bufn_get(src, 0)
         val b1 = bufn_get(src, 1)
         val b2 = bufn_get(src, 2)
         val b3 = bufn_get(src, 3)
     in
-        if ieq(b0, PNG_SIGNATURE_FIRST)
-            andalso ieq(b1, PNG_SIGNATURE_P)
-            andalso ieq(b2, PNG_SIGNATURE_N)
-            andalso ieq(b3, PNG_SIGNATURE_G)
+        if b0 = PNG_SIGNATURE_FIRST
+            andalso b1 = PNG_SIGNATURE_P
+            andalso b2 = PNG_SIGNATURE_N
+            andalso b3 = PNG_SIGNATURE_G
         then
-            IMAGE_FORMAT_PNG
-        else if ieq(b0, BMP_SIGNATURE_B) andalso ieq(b1, BMP_SIGNATURE_M) then
-            IMAGE_FORMAT_BMP
-        else if ieq(b0, JPEG_MARKER_PREFIX) andalso ieq(b1, JPEG_MARKER_START) then
-            IMAGE_FORMAT_JPEG
+            FormatPng()
+        else if b0 = BMP_SIGNATURE_B andalso b1 = BMP_SIGNATURE_M then
+            FormatBmp()
+        else if b0 = JPEG_MARKER_PREFIX andalso b1 = JPEG_MARKER_START then
+            FormatJpeg()
         else
-            IMAGE_FORMAT_UNKNOWN
+            FormatUnknown()
     end
 
-fun img_detect_type(src: &Buf >> _): int =
-    if buf_len(src) < WORD32_BYTES then
-        IMAGE_FORMAT_UNKNOWN
-    else let
-        val () = buf_index_var(src)
-        val ty = img_detect_bn(src)
-        val () = buf_unindex_var(src)
-    in
-        ty
-    end
+fun img_detect_type(src: &Buf >> _): ImageFormat = let
+    val () = buf_index_var(src)
+    val fmt = img_detect_bn(src)
+    val () = buf_unindex_var(src)
+in
+    fmt
+end
 
-fun img_decode_typed(ty: int, src: !Buf, w: &int >> _, h: &int >> _): Buf =
-    if ieq(ty, IMAGE_FORMAT_PNG) then
-        decode_png(src, w, h)
-    else if ieq(ty, IMAGE_FORMAT_BMP) then
-        decode_bmp(src, w, h)
-    else if ieq(ty, IMAGE_FORMAT_JPEG) then
-        decode_jpg(src, w, h)
-    else
-        buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES)
+fun img_decode_typed(fmt: ImageFormat, src: !Buf, w: &int >> _, h: &int >> _): Buf =
+    case+ fmt of
+    | FormatPng() => decode_png(src, w, h)
+    | FormatBmp() => decode_bmp(src, w, h)
+    | FormatJpeg() => decode_jpg(src, w, h)
+    | FormatUnknown() => buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES)
 
 fun img_downscale_if_needed(im: !Image, w: int, h: int, path: string, f: string, l: int): void =
     if w > IMAGE_MAX_DIMENSION_PIXELS orelse h > IMAGE_MAX_DIMENSION_PIXELS then let
@@ -262,12 +260,13 @@ in
 end
 
 (* One span check per pixel record: the 4 bytes at spos. A record outside the
-   source reads as zero bytes, as buf_get_or_zero did. *)
+   source reads as zero bytes, as buf_get_or_zero did. cap - sp is tested, not sp + 4, so the
+   test itself cannot overflow: sp is then below the capacity, a size. *)
 fun resize_px_bn{n:nat}(src: !BufN(n), dst: &Buf >> _, spos: int): void = let
     val sp = airlock_int(spos)
 in
     if sp >= 0 then (
-        if sp + 4 <= bufn_capacity(src) then let
+        if bufn_capacity(src) - sp >= 4 then let
             val () = buf_push(dst, bufn_get(src, sp))
             val () = buf_push(dst, bufn_get(src, sp + 1))
             val () = buf_push(dst, bufn_get(src, sp + 2))
@@ -286,7 +285,9 @@ in
     buf_unindex_var(src)
 end
 
-fun resize_row_loop{tw,tx:nat | tx <= tw} .<tw-tx>. (
+(* Counts the pixels left in the row down to zero, so the step is a subtraction of two naturals
+   (no bound on the size needed); the column is tw - left. *)
+fun resize_row_loop{tw,left:nat | left <= tw} .<left>. (
     src: &Buf >> _,
     dst: &Buf >> _,
     sw: int,
@@ -294,34 +295,36 @@ fun resize_row_loop{tw,tx:nat | tx <= tw} .<tw-tx>. (
     tw: int(tw),
     th: int,
     ty: int,
-    tx: int(tx)
+    left: int(left)
 ): void =
-    if tx >= tw then
+    if left <= 0 then
         ()
     else let
+        val tx = tw - left
         val sx = idiv(imul(tx, sw), tw)
         val sy = idiv(imul(ty, sh), th)
         val spos = imul(iadd(imul(sy, sw), sx), 4)
         val () = resize_px_copy(src, dst, spos)
     in
-        resize_row_loop(src, dst, sw, sh, tw, th, ty, tx + 1)
+        resize_row_loop(src, dst, sw, sh, tw, th, ty, left - 1)
     end
 
-fun resize_rows_loop{tw,th,ty:nat | ty <= th} .<th-ty>. (
+(* The rows left down to zero; the row is th - left. *)
+fun resize_rows_loop{tw,th,left:nat | left <= th} .<left>. (
     src: &Buf >> _,
     dst: &Buf >> _,
     sw: int,
     sh: int,
     tw: int(tw),
     th: int(th),
-    ty: int(ty)
+    left: int(left)
 ): void =
-    if ty >= th then
+    if left <= 0 then
         ()
     else let
-        val () = resize_row_loop(src, dst, sw, sh, tw, th, ty, 0)
+        val () = resize_row_loop(src, dst, sw, sh, tw, th, th - left, tw)
     in
-        resize_rows_loop(src, dst, sw, sh, tw, th, ty + 1)
+        resize_rows_loop(src, dst, sw, sh, tw, th, left - 1)
     end
 
 fun img_resize_apply{tw,th:nat}(
@@ -336,7 +339,7 @@ fun img_resize_apply{tw,th:nat}(
 in
     case+ im of
     | @IMG(s) => let
-            val () = resize_rows_loop(s.px, new_px, in_w, in_h, tw, th, 0)
+            val () = resize_rows_loop(s.px, new_px, in_w, in_h, tw, th, th)
             val old_px = s.px
             val () = s.px := new_px
             val () = s.w := tw
@@ -348,34 +351,26 @@ in
         end
 end
 
+(* The gate of the public sizes: a target below one pixel, or an empty image, resizes nothing. *)
 implement img_resize(im, tw, th) =
     case+ im of
     | @IMG(s) => let
             val in_w = s.w
             val in_h = s.h
-            val invalid = ile(tw, 0) orelse ile(th, 0) orelse ile(in_w, 0) orelse ile(in_h, 0)
             val () = fold@(im)
+            val w2 = airlock_int(tw)
+            val h2 = airlock_int(th)
         in
-            if invalid then
+            if w2 <= 0 then
+                0
+            else if h2 <= 0 then
+                0
+            else if in_w <= 0 then
+                0
+            else if in_h <= 0 then
                 0
             else
-                case+ (nat_ix(tw), nat_ix(th)) of
-                | (~Some_vt(w2), ~Some_vt(h2)) => img_resize_apply(im, in_w, in_h, w2, h2)
-                | (~Some_vt(_), ~None_vt()) => let
-                        val () = println!("event=image_resize status=rejected reason=negative_size")
-                    in
-                        0
-                    end
-                | (~None_vt(), ~Some_vt(_)) => let
-                        val () = println!("event=image_resize status=rejected reason=negative_size")
-                    in
-                        0
-                    end
-                | (~None_vt(), ~None_vt()) => let
-                        val () = println!("event=image_resize status=rejected reason=negative_size")
-                    in
-                        0
-                    end
+                img_resize_apply(im, in_w, in_h, w2, h2)
         end
 
 fun pix(im: !Image, i: int): int =
