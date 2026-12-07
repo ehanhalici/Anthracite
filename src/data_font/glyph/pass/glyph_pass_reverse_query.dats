@@ -8,9 +8,9 @@ implement glyph_reverse_window_status(s) =
     | WindowReference() => GlyphPassReference()
     | WindowCapacity() => GlyphPassCapacity()
 
-fun slot_match{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun slot_match{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    slot: !OtReverseSlot,
+    slot: !OtReverseSlotOf(lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -20,8 +20,8 @@ fun slot_match{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     remaining: &int >> int
 ): GlyphReverseMatch =
     case+ slot of
-    | ReverseSlotVacant() => @{status = GlyphPassReference(), matched = false, glyph = 0}
-    | ReverseSlot(t) => let
+    | ReverseSlotVacantAt() => @{status = GlyphPassReference(), matched = false, glyph = 0}
+    | ReverseSlotAt(t) => let
             val span = glyph_window_gather_limits(
                 b,
                 m,
@@ -30,10 +30,10 @@ fun slot_match{nb:nat}{n:nat}{gm:nat | gm <= nb}(
                 o,
                 node,
                 w,
-                ot_reverse_slot_limits(slot),
+                ot_reverse_slot_of_limits(slot),
                 remaining
             )
-            val r = glyph_window_reverse_match(b, t, w, span)
+            val r = glyph_window_reverse_match{nb,lm}(b, t, w, span)
         in
             @{
                 status = glyph_reverse_window_status(span.status),
@@ -42,9 +42,9 @@ fun slot_match{nb:nat}{n:nat}{gm:nat | gm <= nb}(
             }
         end
 
-fun read{nb:nat}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
+fun read{nb,lm:nat | lm <= nb}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    rows: !OtReverseTables(k, k),
+    rows: !OtReverseSlots(lm, k),
     index: int(i),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -54,20 +54,20 @@ fun read{nb:nat}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     remaining: &int >> int
 ): GlyphReverseMatch = let
-    var slot: OtReverseSlot = ReverseSlotVacant()
-    val () = ot_reverse_tables_exchange(rows, index, slot)
-    val r = slot_match(b, slot, m, s, meta, o, node, w, remaining)
-    val () = ot_reverse_tables_exchange(rows, index, slot)
-    val () = ot_reverse_slot_dispose(slot)
+    var slot: OtReverseSlotOf(lm) = ReverseSlotVacantAt()
+    val () = ot_reverse_slots_exchange(rows, index, slot)
+    val r = slot_match{nb,lm}(b, slot, m, s, meta, o, node, w, remaining)
+    val () = ot_reverse_slots_exchange(rows, index, slot)
+    val () = ot_reverse_slot_of_dispose(slot)
 in
     r
 end
 
 (* The table row of the step with left rows still to try is k - left. *)
-fun query{nb:nat}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
+fun query{nb,lm:nat | lm <= nb}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
     left: int(r),
     b: !BufN(nb),
-    rows: !OtReverseTables(k, k),
+    rows: !OtReverseSlots(lm, k),
     count: int(k),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -83,7 +83,7 @@ fun query{nb:nat}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
         @{status = GlyphPassCapacity(), matched = false, glyph = 0}
     else let
         val () = remaining := isub(remaining, 1)
-        val r = read(b, rows, count - left, m, s, meta, o, node, w, remaining)
+        val r = read{nb,lm}(b, rows, count - left, m, s, meta, o, node, w, remaining)
     in
         case+ r.status of
         | GlyphPassDomain() => r
@@ -96,11 +96,11 @@ fun query{nb:nat}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
                 query(left - 1, b, rows, count, m, s, meta, o, node, w, remaining)
     end
 
-implement glyph_reverse_query(b, t, m, s, meta, selection, node, w, remaining) = let
-    val+ OtReverseLookup(h, glyphs, limits, rows) = t
-    val+ OtReverseTables(pf, gc | address, count, filled) = rows
+implement glyph_reverse_query_bound{nb,lm}(b, t, m, s, meta, selection, node, w, remaining) = let
+    val+ OtReverseLookupAt(h, glyphs, limits, rows) = t
+    val+ OtReverseSlots(pf, gc | address, count) = rows
 in
-    query(
+    query{nb,lm}(
         count,
         b,
         rows,
@@ -113,4 +113,34 @@ in
         w,
         remaining
     )
+end
+
+fun image_log(): GlyphReverseMatch = let
+    val () = gsub_reverse_image_refused()
+in
+    @{status = GlyphPassApplied(), matched = false, glyph = 0}
+end
+
+(* The lookup was bound to the first lm bytes of its image: read with fewer, it is a logged miss. *)
+fun checked{nb,lm:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    lm: int(lm),
+    t: !OtReverseLookupOf(lm),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    selection: GlyphSelection,
+    node: GlyphNode(n),
+    w: !GlyphContextWindow,
+    remaining: &int >> int
+): GlyphReverseMatch =
+    if gsub_reverse_image_fits(b, lm) then
+        glyph_reverse_query_bound{nb,lm}(b, t, m, s, meta, selection, node, w, remaining)
+    else
+        image_log()
+
+implement glyph_reverse_query(b, t, m, s, meta, selection, node, w, remaining) = let
+    val+ OtReverseLookup(lm, inner) = t
+in
+    checked(b, lm, inner, m, s, meta, selection, node, w, remaining)
 end

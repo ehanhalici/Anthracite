@@ -6,9 +6,9 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 
-fun glyph_window_reverse_match{nb:nat}(
+fun glyph_window_reverse_match{nb,m:nat | m <= nb}(
     b: !BufN(nb),
-    t: !GsubReverse,
+    t: !GsubReverseOf(m),
     w: !GlyphContextWindow,
     span: GlyphWindowSpan
 ): GsubSingleResult

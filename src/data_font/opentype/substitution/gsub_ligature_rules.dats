@@ -108,17 +108,17 @@ in
         Some_vt(ot_error(OtBounds(), child))
 end
 
-fun sets{nb,n,i,m:nat | m <= nb; i + n <= SZ_MAX} .<n>. (
+fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     n: int(n),
     b: !BufN(nb),
-    info: GsubLigatureInfoOf(m),
+    info: GsubLigatureInfoAt(m, c),
     remaining: &int >> _,
     i: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
         None_vt()
     else let
-        val child = gsub_ligature_set_in(b, info, i)
+        val child = gsub_ligature_set_at(b, info, i)
     in
         case+ child.kind of
         | ChildMissing() => Some_vt(ot_error(OtBounds(), info.span))

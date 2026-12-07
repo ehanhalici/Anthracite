@@ -33,17 +33,17 @@ fun rules{nb,n,i,m:nat | i + n <= 65535; m <= 65535} .<n>. (
         rules(left - 1, b, s, i + 1, grown(maximum, gsub_ligature_rule_size_in(b, child)))
     end
 
-fun sets{nb,n,i,im,m:nat | im <= nb; i + n <= SZ_MAX; m <= 65535} .<n>. (
+fun sets{nb,n,i,im,c,m:nat | im <= nb; i + n == c; m <= 65535} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    info: GsubLigatureInfoOf(im),
+    info: GsubLigatureInfoAt(im, c),
     i: int(i),
     maximum: int(m)
 ): [r:nat | r <= 65535] int(r) =
     if left = 0 then
         maximum
     else let
-        val child = gsub_ligature_set_in(b, info, i)
+        val child = gsub_ligature_set_at(b, info, i)
         val count = gsub_ligature_set_count_in(b, child)
     in
         sets(left - 1, b, info, i + 1, rules(count, b, child.span, 0, maximum))

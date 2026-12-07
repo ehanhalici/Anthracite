@@ -37,17 +37,17 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
             false
     end
 
-fun sets{nb,n,i,m:nat | m <= nb; i + n <= SZ_MAX} .<n>. (
+fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     left: int(n),
     b: !BufN(nb),
-    info: GsubLigatureInfoOf(m),
+    info: GsubLigatureInfoAt(m, c),
     i: int(i),
     budget: &int >> _
 ): bool =
     if left = 0 then
         true
     else let
-        val child = gsub_ligature_set_in(b, info, i)
+        val child = gsub_ligature_set_at(b, info, i)
         val count = gsub_ligature_set_count_in(b, child)
     in
         if ot_layout_charge(budget, count + 1) then

@@ -44,29 +44,26 @@ in
     contexts(n, t, total)
 end
 
-fun reverse{n,i:nat | i <= n} .<i>. (
+fun reverse{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtReverseTables(n, n),
+    t: !OtReverseSlots(m, n),
     total: llint
-): llint = let
-    val+ OtReverseTables(pf, gc | rows, n, filled) = t
-in
+): llint =
     if left = 0 then
         total
     else let
         val at = left - 1
-        var loan: OtReverseSlot = ReverseSlotVacant()
-        val () = ot_reverse_tables_exchange(t, at, loan)
-        val next = total + ot_reverse_slot_bytes(loan)
-        val () = ot_reverse_tables_exchange(t, at, loan)
-        val () = ot_reverse_slot_dispose(loan)
+        var loan: OtReverseSlotOf(m) = ReverseSlotVacantAt()
+        val () = ot_reverse_slots_exchange(t, at, loan)
+        val next = total + ot_reverse_slot_of_bytes(loan)
+        val () = ot_reverse_slots_exchange(t, at, loan)
+        val () = ot_reverse_slot_of_dispose(loan)
     in
         reverse(at, t, next)
     end
-end
 
-fun reverse_all{n:nat}(t: !OtReverseTables(n, n), total: llint): llint = let
-    val+ OtReverseTables(pf, gc | rows, n, filled) = t
+fun reverse_all{m,n:nat}(t: !OtReverseSlots(m, n), total: llint): llint = let
+    val+ OtReverseSlots(pf, gc | rows, n) = t
 in
     reverse(n, t, total)
 end
@@ -81,7 +78,8 @@ implement ot_substitution_graph_entry_bytes(entry) =
     | SubstitutionGraphAlternate(h, t) => descriptors(h.count)
     | SubstitutionGraphLigature(h, t) => descriptors(h.count)
     | SubstitutionGraphReverse(h, t) => let
-            val+ OtReverseLookup(info, glyphs, limits, rows) = t
+            val+ OtReverseLookup(lm, inner) = t
+            val+ OtReverseLookupAt(info, glyphs, limits, rows) = inner
         in
             reverse_all(rows, 1024LL)
         end

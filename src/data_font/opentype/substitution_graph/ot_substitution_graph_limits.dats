@@ -53,7 +53,8 @@ implement ot_substitution_graph_entry_limits(entry) =
             look = 0
         }
     | SubstitutionGraphReverse(h, t) => let
-            val+ OtReverseLookup(info, glyphs, limits, rows) = t
+            val+ OtReverseLookup(lm, inner) = t
+            val+ OtReverseLookupAt(info, glyphs, limits, rows) = inner
         in
             limits
         end

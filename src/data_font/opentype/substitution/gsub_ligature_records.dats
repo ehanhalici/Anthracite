@@ -26,13 +26,6 @@ implement gsub_ligature_set_at{n,m,c,i}(b, info, index) =
         info.head + info.count * 2
     )
 
-(* An index from a caller that has not tied it to the count (the cost walk): below the count or invalid. *)
-implement gsub_ligature_set_in{n,m}{i}(b, info, index) =
-    if index >= info.count then
-        bad_child()
-    else
-        gsub_ligature_set_at(b, info, index)
-
 implement gsub_ligature_rule_in{n}{i}(b, set, index) = let
     val s = ot_span_lift(set)
 in

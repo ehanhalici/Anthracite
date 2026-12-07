@@ -19,5 +19,5 @@ implement glyph_window_reverse_match(b, t, w, span) = let
         else
             0
 in
-    gsub_reverse_match_n(b, t, glyphs, count, span.start)
+    gsub_reverse_match_bound(b, t, glyphs, count, span.start)
 end

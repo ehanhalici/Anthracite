@@ -18,6 +18,18 @@ typedef GlyphReverseCount = @{
 }
 
 fun glyph_reverse_window_status(status: GlyphWindowStatus): GlyphPassStatus
+(* The query of a lookup bound to the first lm bytes of the image: every subtable is read with no comparison. *)
+fun glyph_reverse_query_bound{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !OtReverseLookupOf(lm),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    selection: GlyphSelection,
+    node: GlyphNode(n),
+    w: !GlyphContextWindow,
+    remaining: &int >> int
+): GlyphReverseMatch
 fun glyph_reverse_query{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !OtReverseLookup,

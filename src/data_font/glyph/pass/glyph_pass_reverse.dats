@@ -18,7 +18,8 @@ fun checked{nb:nat}{n:nat}{gm:nat | gm <= nb}(
 implement glyph_pass_reverse_budget(b, t, m, run, selection, remaining) = let
     val+ ~GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
-    val+ OtReverseLookup(h, glyphs, limits, rows) = t
+    val+ OtReverseLookup(lm, inner) = t
+    val+ OtReverseLookupAt(h, glyphs, limits, rows) = inner
     val status = glyph_pass_domain_check(meta, m, glyphs, h.flags, h.markSet, h.count)
 in
     case+ status of

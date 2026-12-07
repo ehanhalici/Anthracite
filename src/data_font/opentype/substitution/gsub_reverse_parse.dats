@@ -35,15 +35,7 @@ in
     else if not(ot_glyph_array_valid_n(b, s, at, count, glyphs)) then
         HeaderBad(ot_error(OtGlyphDomain(), s))
     else
-        HeaderOk(@{
-            image = bufn_capacity(b),
-            span = s,
-            back = back,
-            look = look,
-            output = at,
-            count = count,
-            glyphs = glyphs
-        })
+        HeaderOk(@{span = s, back = back, look = look, output = at, count = count, glyphs = glyphs})
 end
 
 fun lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; 10 + 2 * back <= l}(
@@ -91,7 +83,12 @@ in
         HeaderBad(ot_error(OtBounds(), s0))
 end
 
-implement gsub_reverse_parse(b, s, glyphs) =
+implement gsub_reverse_parse_bound(b, s, glyphs) =
     case+ header_bound(b, s, glyphs) of
-    | ~HeaderBad(e) => ReverseRejected(e)
+    | ~HeaderBad(e) => ReverseBoundRejected(e)
     | ~HeaderOk(info) => gsub_reverse_coverages(b, info)
+
+implement gsub_reverse_parse(b, s, glyphs) =
+    case+ gsub_reverse_parse_bound(b, s, glyphs) of
+    | ~ReverseBoundRejected(e) => ReverseRejected(e)
+    | ~ReverseBoundAccepted(t) => ReverseAccepted(GsubReverse(bufn_capacity(b), t))

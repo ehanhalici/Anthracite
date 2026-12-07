@@ -113,7 +113,7 @@ in
         miss
     else if backtrack(info.back, bt, cache, input, start, 0) then (
         if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then
-            output_of(bt, info, index, glyph)
+            output_of{nb,m,bb,l,i}(bt, info, index, glyph)
         else
             miss
     ) else
@@ -152,30 +152,41 @@ in
         miss
 end
 
+implement gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start) = let
+    val+ GsubReverseAt(info, cache) = table
+in
+    matched(b, info, cache, input, airlock_int(count), airlock_int(start))
+end
+
+implement gsub_reverse_image_fits(b, m) = m <= bufn_capacity(b)
+
+implement gsub_reverse_image_refused() =
+    println!("event=reverse_match status=rejected reason=image_shorter_than_table")
+
 fun image_log(): GsubSingleResult = let
-    val () = println!("event=reverse_match status=rejected reason=image_shorter_than_table")
+    val () = gsub_reverse_image_refused()
 in
     @{matched = false, glyph = 0}
 end
 
 (* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
-fun checked{nb,m,c,bb,l:nat}(
+fun checked{nb,m,c:nat}(
     b: !BufN(nb),
-    info: GsubReverseInfoOf(m, bb, l),
-    cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
+    m: int(m),
+    table: !GsubReverseOf(m),
     input: !BufN(c),
     count: int,
     start: int
 ): GsubSingleResult =
-    if info.image <= bufn_capacity(b) then
-        matched{nb,m,c,bb,l}(b, info, cache, input, airlock_int(count), airlock_int(start))
+    if gsub_reverse_image_fits(b, m) then
+        gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start)
     else
         image_log()
 
 implement gsub_reverse_match_n(b, table, input, count, start) = let
-    val+ GsubReverse(info, cache) = table
+    val+ GsubReverse(m, inner) = table
 in
-    checked(b, info, cache, input, count, start)
+    checked(b, m, inner, input, count, start)
 end
 
 implement gsub_reverse_match(b, table, input, count, start) = let
@@ -186,8 +197,14 @@ in
     r
 end
 
-implement gsub_reverse_dispose(table) = let
-    val+ ~GsubReverse(info, cache) = table
+implement gsub_reverse_dispose_of(table) = let
+    val+ ~GsubReverseAt(info, cache) = table
 in
     ot_cov_cache_dispose(cache)
+end
+
+implement gsub_reverse_dispose(table) = let
+    val+ ~GsubReverse(m, inner) = table
+in
+    gsub_reverse_dispose_of(inner)
 end
