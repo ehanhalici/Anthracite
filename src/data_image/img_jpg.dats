@@ -30,11 +30,27 @@ staload "data_image/img_jpg.sats"
    capacity; bytes outside it read as 0. *)
 fun jpg_copy_in(src: !Buf): Buf = buf_clone(src, 1)
 
-implement decode_jpg(src, wout, hout) = let
+implement decode_jpg_sized(src) = let
     val nsrc = buf_len(src)
     val [c:int] cp = buf_index_open(jpg_copy_in(src))
-    val res = stbi_jpeg_decode_entry(cp, nsrc, wout, hout)
+    val res = stbi_jpeg_decode_entry(cp, nsrc)
     val () = bufn_free(cp)
 in
     res
 end
+
+(* The size faces of the verdict: 0 x 0 for a rejection. *)
+implement decode_jpg(src, wout, hout) =
+    case+ decode_jpg_sized(src) of
+    | ~DecodedPixels(w, h, px) => let
+            val () = wout := w
+            val () = hout := h
+        in
+            px
+        end
+    | ~DecodedRejected(px) => let
+            val () = wout := 0
+            val () = hout := 0
+        in
+            px
+        end

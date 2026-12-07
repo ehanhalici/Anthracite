@@ -1671,20 +1671,13 @@ fun decode_image_pass{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np ==
     end else
         decode_baseline_all(src, nsrc, hdr, hf, hs, hl, fac, dqt, planes, val_b, blk_data, bst)
 
-fun jpg_rejected(wout: &int >> _, hout: &int >> _): Buf = let
-    val () = wout := 0
-    and () = hout := 0
-in
-    buf_make(4)
-end
+fun jpg_rejected(): Decoded = DecodedRejected(buf_make(4))
 
 (* The decoded planes as width * height RGBA pixels. *)
 fun render_output{gx,gy:jpg_mcu}{gb:jpg_pb}{np:nat | np == gb}(
     hdr: &JpgHeader(gx, gy, gb),
-    planes: !BufN(np),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+    planes: !BufN(np)
+): Decoded = let
     val w = hdr.width
     val h = hdr.height
     val (pf | wh) = arith_mul_bounded{JPG_SIDE_MAX,JPG_SIDE_MAX}(w, h)
@@ -1696,36 +1689,31 @@ fun render_output{gx,gy:jpg_mcu}{gb:jpg_pb}{np:nat | np == gb}(
     val rendered = render_rgba_output(mul_commute(pf) | hdr, planes, out_buf, w, h)
     val () = bufn_set_len(out_buf, size_bytes)
 in
-    if rendered then let
-        val () = wout := w
-        val () = hout := h
-    in
-        buf_index_close(out_buf)
-    end else let
+    if rendered then
+        DecodedPixels(w, h, buf_index_close(out_buf))
+    else let
         val () = bufn_free(out_buf)
     in
-        jpg_rejected(wout, hout)
+        jpg_rejected()
     end
 end
 
 (* The image from the decoded planes; the planes are released. *)
 fun render_and_release{gx,gy:jpg_mcu}{gb:jpg_pb}{np:nat | np == gb}(
     hdr: &JpgHeader(gx, gy, gb),
-    planes: BufN(np),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
-    val res = render_output(hdr, planes, wout, hout)
+    planes: BufN(np)
+): Decoded = let
+    val res = render_output(hdr, planes)
     val () = bufn_free(planes)
 in
     res
 end
 
 (* A scan failed: the planes are released and the image is rejected. *)
-fun reject_and_release{np:nat}(planes: BufN(np), wout: &int >> _, hout: &int >> _): Buf = let
+fun reject_and_release{np:nat}(planes: BufN(np)): Decoded = let
     val () = bufn_free(planes)
 in
-    jpg_rejected(wout, hout)
+    jpg_rejected()
 end
 
 fun stbi_jpeg_decode_buffers{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
@@ -1739,9 +1727,7 @@ fun stbi_jpeg_decode_buffers{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     fac: &FastAcTab,
     val_b: !BufN(256),
     blk_data: !BufN(256),
-    bst: &JpgBits(n) >> _,
-    wout: &int >> _,
-    hout: &int >> _
+    bst: &JpgBits(n) >> _
 ): #[gx2,gy2,gb2:int |
     1 <= gx2;
     gx2 <= JPG_MCU_MAX;
@@ -1749,25 +1735,20 @@ fun stbi_jpeg_decode_buffers{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     gy2 <= JPG_MCU_MAX;
     64 <= gb2;
     gb2 <= JPG_PLANES_MAX
-] Buf =
+] Decoded =
     if find_sof(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac) then let
         val planes = bufn_make(hdr.plane_bytes)
         val ok =
             decode_image_pass(src, nsrc, hdr, dqt, hf, hs, hl, fac, val_b, blk_data, planes, bst)
     in
         if ok then
-            render_and_release(hdr, planes, wout, hout)
+            render_and_release(hdr, planes)
         else
-            reject_and_release(planes, wout, hout)
+            reject_and_release(planes)
     end else
-        jpg_rejected(wout, hout)
+        jpg_rejected()
 
-fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
-    src: !BufN(c),
-    nsrc: int(n),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf = let
+fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(src: !BufN(c), nsrc: int(n)): Decoded = let
     var bst: JpgBits(n) = bitstream_init{n,2}(2)
     var hdr: JpgHeaderAny = jpg_header_init()
     (* The quantization and Huffman tables live on the stack for the whole
@@ -1781,39 +1762,20 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
     val () = huff_tables_init(hf, hs, hl, fac)
     val val_b = bufn_make(256)
     val blk_data = bufn_make(256)
-    val res = stbi_jpeg_decode_buffers(
-        src,
-        nsrc,
-        hdr,
-        dqt,
-        hf,
-        hs,
-        hl,
-        fac,
-        val_b,
-        blk_data,
-        bst,
-        wout,
-        hout
-    )
+    val res = stbi_jpeg_decode_buffers(src, nsrc, hdr, dqt, hf, hs, hl, fac, val_b, blk_data, bst)
     val () = bufn_free(val_b)
     val () = bufn_free(blk_data)
 in
     res
 end
 
-fun stbi_jpeg_decode_entry{n:jpg_len}{c:nat}(
-    src: !BufN(c),
-    nsrc: int(n),
-    wout: &int >> _,
-    hout: &int >> _
-): Buf =
+fun stbi_jpeg_decode_entry{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n)): Decoded =
     if nsrc > 3 then (
         if ieq(src_byte(src, 0), 255) andalso ieq(src_byte(src, 1), 216) then
-            alloc_and_decode_jpg(src, nsrc, wout, hout)
+            alloc_and_decode_jpg(src, nsrc)
         else
-            jpg_rejected(wout, hout)
+            jpg_rejected()
     ) else
-        jpg_rejected(wout, hout)
+        jpg_rejected()
 
 #endif

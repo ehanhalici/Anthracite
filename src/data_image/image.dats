@@ -183,34 +183,12 @@ in
     fmt
 end
 
-(* The JPEG gate: decode_jpg reports its size in two plain ints (its twin with a typed size comes
-   with the JPEG slice), and this is the one place they are read back as a size. The decoder
-   accepts at most IMAGE_SIDE_MAX pixels per side (JPG_MAX_DIM_PIXELS), so the tests below pass
-   for every success it reports; a zero size is its rejection. *)
-fun img_jpeg_gate(src: !Buf): Decoded = let
-    var w: int = 0
-    var h: int = 0
-    val px = decode_jpg(src, w, h)
-    val [w1:int] w1 = airlock_int(w)
-    val [h1:int] h1 = airlock_int(h)
-in
-    if w1 < 1 then
-        DecodedRejected(px)
-    else if h1 < 1 then
-        DecodedRejected(px)
-    else if w1 > IMAGE_SIDE_MAX_VALUE then
-        DecodedRejected(px)
-    else if h1 > IMAGE_SIDE_MAX_VALUE then
-        DecodedRejected(px)
-    else
-        DecodedPixels(w1, h1, px)
-end
-
+(* Every decoder hands over its verdict with the accepted size as a static fact. *)
 fun img_decode_typed(fmt: ImageFormat, src: !Buf): Decoded =
     case+ fmt of
     | FormatPng() => decode_png_sized(src)
     | FormatBmp() => decode_bmp_sized(src)
-    | FormatJpeg() => img_jpeg_gate(src)
+    | FormatJpeg() => decode_jpg_sized(src)
     | FormatUnknown() => DecodedRejected(buf_make(IMG_DECODE_TYPED_BUFFER_INITIAL_BYTES))
 
 (* ---- resize ----
