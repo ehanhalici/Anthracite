@@ -4,7 +4,6 @@
 #include "common.hats"
 staload "mem.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -136,19 +135,16 @@ implement gpos_single_parse_n{n,o,l}(b, s, glyphs) = let
 in
     if s.length < 6 then
         PositionSingleRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        PositionSingleRejected(ot_error(OtGlyphDomain(), s))
-    else
-        case+ nat_ix(glyphs) of
-        | ~None_vt() => let
-                val () = println!("event=gpos_single status=rejected reason=negative_glyphs")
-            in
-                PositionSingleRejected(ot_error(OtGlyphDomain(), s))
-            end
-        | ~Some_vt(g) =>
+    else let
+        val g = ot_glyph_domain_of(glyphs)
+    in
+        if g > 0 then
             case+ ot_value_format_word(ot_u16_at(b, s, 4)) of
             | ~ValueFormatRejected() => PositionSingleRejected(ot_error(OtFormat(), s))
             | ~ValueFormatAccepted(f) => format_of(b, s, g, f)
+        else
+            PositionSingleRejected(ot_error(OtGlyphDomain(), s))
+    end
 end
 
 fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposSingleRead = let

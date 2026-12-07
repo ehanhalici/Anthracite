@@ -64,12 +64,19 @@ fun accepted{n,g:nat | g <= 65535}(
             glyphs
         )))
 
-(* The glyph count is a uint16 by its type; zero or a count past it is rejected, as is a negative font. *)
-implement glyph_metadata_parse_n(b, gdef, font, glyphs) =
-    if ilt(font, 0) orelse not(ot_glyph_domain_valid(glyphs)) then
+(* The glyph count is a uint16 and above zero by the type of this face; a negative font is rejected. *)
+implement glyph_metadata_parse_at(b, gdef, font, glyphs) =
+    if ilt(font, 0) then
         GlyphMetadataRejected(ot_error(OtGlyphDomain(), gdef.span))
     else
         accepted(b, gdef, font, glyphs)
+
+(* The glyph count is a uint16 by its type; zero is rejected, as is a negative font. *)
+implement glyph_metadata_parse_n(b, gdef, font, glyphs) =
+    if glyphs < 1 then
+        GlyphMetadataRejected(ot_error(OtGlyphDomain(), gdef.span))
+    else
+        glyph_metadata_parse_at(b, gdef, font, glyphs)
 
 (* The public face: the child is bound to the image once; one outside it is rejected (OtBounds). The
    glyph count of a plain int enters the typed face here, once, inside the uint16 domain. *)
@@ -79,11 +86,9 @@ fun domain_rejected(gdef: OtChild): GlyphMetadataRead =
 fun parse_bound{n:nat}(b: !BufN(n), gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
     val s = ot_span_lift(gdef.span)
     val empty: OtChildOf(n) = @{kind = gdef.kind, span = @{offset = 0, length = 0}}
-    val g = airlock_int(glyphs)
+    val g = ot_glyph_domain_of(glyphs)
 in
     if g < 1 then
-        domain_rejected(gdef)
-    else if g > WORD16_MAX_VALUE then
         domain_rejected(gdef)
     else if ilt(font, 0) then
         domain_rejected(gdef)
@@ -91,10 +96,10 @@ in
         case+ gdef.kind of
         | ChildPresent() =>
             if ot_span_in(bufn_len(b), s) then
-                glyph_metadata_parse_n(b, @{kind = gdef.kind, span = s}, font, g)
+                glyph_metadata_parse_at(b, @{kind = gdef.kind, span = s}, font, g)
             else
                 GlyphMetadataRejected(ot_error(OtBounds(), gdef.span))
-        | ChildMissing() => glyph_metadata_parse_n(b, empty, font, g)
+        | ChildMissing() => glyph_metadata_parse_at(b, empty, font, g)
         | ChildInvalid() => GlyphMetadataRejected(ot_error(OtBounds(), gdef.span))
 end
 

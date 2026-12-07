@@ -5,7 +5,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -42,25 +41,19 @@ implement ot_single_lookup_parse_bound(b, s, glyphs) =
     | ~SingleHeaderRejected(e) => SingleLookupBoundRejected(e)
     | ~SingleHeaderAccepted(h) => checked(b, h, glyphs)
 
-(* The glyph domain, a uint16 above zero, as a static fact of the count. *)
-fun domain{nb:nat}{g:nat}(b: !BufN(nb), s: OtSpan, g: int(g)): OtSingleLookupBoundRead(nb) =
+(* The one gate of the plain glyph count of this face: a count outside 1..65535 (a negative one
+   included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
+fun gated{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtSingleLookupBoundRead(nb) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
     if g > 0 then
-        if g <= 65535 then
-            ot_single_lookup_parse_bound(b, s, g)
-        else
-            SingleLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+        ot_single_lookup_parse_bound(b, s, g)
     else
         SingleLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-
-(* The one lift of the plain glyph count of this face; the missing fact is a caller (the substitution
-   graph) that keeps the count as a natural number. A negative count is a glyph-domain rejection. *)
-fun lifted{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtSingleLookupBoundRead(nb) =
-    case+ nat_ix(glyphs) of
-    | ~None_vt() => SingleLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    | ~Some_vt(g) => domain(b, s, g)
+end
 
 implement ot_single_lookup_parse(b, s, glyphs) =
-    case+ lifted(b, s, glyphs) of
+    case+ gated(b, s, glyphs) of
     | ~SingleLookupBoundRejected(e) => SingleLookupRejected(e)
     | ~SingleLookupBoundAccepted(lookup) =>
         SingleLookupAccepted(OtSingleLookup(bufn_capacity(b), lookup))

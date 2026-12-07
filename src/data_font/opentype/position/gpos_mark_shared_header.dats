@@ -5,7 +5,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -59,15 +58,13 @@ end
 implement gpos_mark_header{n,m,o,l}(b, image, s, glyphs) =
     if s.length < 12 then
         MarkHeaderRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        MarkHeaderRejected(ot_error(OtGlyphDomain(), s))
-    else if ot_u16_at(b, s, 0) != 1 then
-        MarkHeaderRejected(ot_error(OtFormat(), s))
-    else
-        case+ nat_ix(glyphs) of
-        | ~None_vt() => let
-                val () = println!("event=gpos_mark_header status=rejected reason=negative_glyphs")
-            in
-                MarkHeaderRejected(ot_error(OtGlyphDomain(), s))
-            end
-        | ~Some_vt(g) => classes_of(b, image, s, g)
+    else let
+        val g = ot_glyph_domain_of(glyphs)
+    in
+        if g < 1 then
+            MarkHeaderRejected(ot_error(OtGlyphDomain(), s))
+        else if ot_u16_at(b, s, 0) != 1 then
+            MarkHeaderRejected(ot_error(OtFormat(), s))
+        else
+            classes_of(b, image, s, g)
+    end

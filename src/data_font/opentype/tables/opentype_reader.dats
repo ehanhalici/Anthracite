@@ -85,6 +85,12 @@ end
 
 implement ot_glyph_domain_valid(glyphs) = igt(glyphs, 0) andalso ile(glyphs, WORD16_MAX_VALUE)
 
+implement ot_glyph_domain_of(glyphs) = let
+    val g = airlock_int(glyphs)
+in
+    if g > 0 then (if g <= 65535 then g else 0) else 0
+end
+
 implement ot_encoding_of(code) =
     case+ code of
     | 1 => Some_vt(OtList())

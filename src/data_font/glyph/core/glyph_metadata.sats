@@ -20,6 +20,13 @@ fun glyph_metadata_parse_n{n:nat}{g:nat | g <= 65535}(
     font: int,
     glyphs: int(g)
 ): GlyphMetadataRead
+(* The twin of the face above for a count already proven above zero: no zero check. *)
+fun glyph_metadata_parse_at{n:nat}{g:nat | 0 < g; g <= 65535}(
+    b: !BufN(n),
+    gdef: OtChildOf(n),
+    font: int,
+    glyphs: int(g)
+): GlyphMetadataRead
 fun glyph_metadata_info(metadata: !GlyphMetadata): GlyphMetadataInfo
 fun glyph_metadata_capabilities(metadata: !GlyphMetadata): OtGdefCapabilities
 fun glyph_metadata_property(metadata: !GlyphMetadata, glyph: int): GlyphPropertyView

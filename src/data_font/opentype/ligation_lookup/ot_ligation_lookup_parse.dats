@@ -75,25 +75,19 @@ implement ot_ligation_lookup_parse_bound(b, s, glyphs) =
     | ~LookupHeaderRejected(e) => LigationLookupBoundRejected(e)
     | ~LookupHeaderAccepted(h) => selected(b, h, glyphs)
 
-(* The glyph domain, a uint16 above zero, as a static fact of the count. *)
-fun domain{nb:nat}{g:nat}(b: !BufN(nb), s: OtSpan, g: int(g)): OtLigationLookupBoundRead(nb) =
+(* The one gate of the plain glyph count of this face: a count outside 1..65535 (a negative one
+   included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
+fun gated{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtLigationLookupBoundRead(nb) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
     if g > 0 then
-        if g <= 65535 then
-            ot_ligation_lookup_parse_bound(b, s, g)
-        else
-            LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+        ot_ligation_lookup_parse_bound(b, s, g)
     else
         LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-
-(* The one lift of the plain glyph count of this face; the missing fact is a caller (the substitution
-   graph) that keeps the count as a natural number. A negative count is a glyph-domain rejection. *)
-fun lifted{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtLigationLookupBoundRead(nb) =
-    case+ nat_ix(glyphs) of
-    | ~None_vt() => LigationLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    | ~Some_vt(g) => domain(b, s, g)
+end
 
 implement ot_ligation_lookup_parse(b, s, glyphs) =
-    case+ lifted(b, s, glyphs) of
+    case+ gated(b, s, glyphs) of
     | ~LigationLookupBoundRejected(e) => LigationLookupRejected(e)
     | ~LigationLookupBoundAccepted(lookup) =>
         LigationLookupAccepted(OtLigationLookup(bufn_capacity(b), lookup))

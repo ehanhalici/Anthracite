@@ -5,7 +5,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -45,18 +44,13 @@ fun checked{nb:nat}{g:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int(g)): Ot
     | PosMarkMark() => extensions(b, h, glyphs)
     | PosExtension() => extensions(b, h, glyphs)
 
-implement ot_position_lookup_parse(b, s, glyphs) =
-    if not(ot_glyph_domain_valid(glyphs)) then
+implement ot_position_lookup_parse(b, s, glyphs) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g < 1 then
         PositionLookupRejected(ot_error(OtGlyphDomain(), s))
     else
-        case+ nat_ix(glyphs) of
-        | ~None_vt() => let
-                val () =
-                    println!("event=position_lookup_parse status=rejected reason=negative_glyphs")
-            in
-                PositionLookupRejected(ot_error(OtGlyphDomain(), s))
-            end
-        | ~Some_vt(g) =>
-            case+ ot_lookup_header_parse(b, s, OtPositioning()) of
-            | ~LookupHeaderRejected(e) => PositionLookupRejected(e)
-            | ~LookupHeaderAccepted(h) => checked(b, h, g)
+        case+ ot_lookup_header_parse(b, s, OtPositioning()) of
+        | ~LookupHeaderRejected(e) => PositionLookupRejected(e)
+        | ~LookupHeaderAccepted(h) => checked(b, h, g)
+end

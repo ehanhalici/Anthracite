@@ -5,7 +5,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -87,18 +86,16 @@ implement gpos_cursive_parse_n{n,o,l}(b, s, glyphs) = let
 in
     if s.length < 6 then
         CursiveRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
-        CursiveRejected(ot_error(OtGlyphDomain(), s))
-    else if ot_u16_at(b, s, 0) != 1 then
-        CursiveRejected(ot_error(OtFormat(), s))
-    else
-        case+ nat_ix(glyphs) of
-        | ~None_vt() => let
-                val () = println!("event=gpos_cursive status=rejected reason=negative_glyphs")
-            in
-                CursiveRejected(ot_error(OtGlyphDomain(), s))
-            end
-        | ~Some_vt(g) => rows(b, s, ot_u16_at(b, s, 4), g)
+    else let
+        val g = ot_glyph_domain_of(glyphs)
+    in
+        if g < 1 then
+            CursiveRejected(ot_error(OtGlyphDomain(), s))
+        else if ot_u16_at(b, s, 0) != 1 then
+            CursiveRejected(ot_error(OtFormat(), s))
+        else
+            rows(b, s, ot_u16_at(b, s, 4), g)
+    end
 end
 
 fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposCursiveRead = let

@@ -134,11 +134,11 @@ fun parse_encoding{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 4 <= l}{g:int}(
    the glyph domain a uint16. *)
 implement ot_classdef_parse_n(b, s, glyphs0) = let
     val cap = bufn_capacity(b)
-    val glyphs = airlock_int(glyphs0)
+    val glyphs = ot_glyph_domain_of(glyphs0)
 in
     if s.length < 4 then
         ClassRejected(ot_error(OtBounds(), s))
-    else if not(ot_glyph_domain_valid(glyphs)) then
+    else if glyphs < 1 then
         ClassRejected(ot_error(OtGlyphDomain(), s))
     else
         parse_encoding(b, s, glyphs)

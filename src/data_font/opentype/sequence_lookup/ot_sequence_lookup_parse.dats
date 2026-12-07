@@ -5,7 +5,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -60,36 +59,24 @@ implement ot_sequence_lookup_parse_bound(b, s, glyphs, d) =
     | ~LookupHeaderRejected(e) => SequenceLookupBoundRejected(e)
     | ~LookupHeaderAccepted(h) => checked(b, h, glyphs, d)
 
-(* The glyph domain, a uint16 above zero, as a static fact of the count. *)
-fun domain{kind:int}{nb:nat}{g:nat}(
-    b: !BufN(nb),
-    s: OtSpan,
-    g: int(g),
-    d: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb) =
-    if g > 0 then
-        if g <= 65535 then
-            ot_sequence_lookup_parse_bound(b, s, g, d)
-        else
-            SequenceLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    else
-        SequenceLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-
-(* The one lift of the plain glyph count of the faces below; the missing fact is a caller (the
-   substitution graph) that keeps the count as a natural number. A negative count is a glyph-domain
-   rejection. *)
-fun lifted{kind:int}{nb:nat}(
+(* The one gate of the plain glyph count of the faces below: a count outside 1..65535 (a negative
+   one included) is a glyph-domain rejection, otherwise the typed face takes it with its range. *)
+fun gated{kind:int}{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     d: GsubSequenceDomain(kind)
-): OtSequenceLookupBoundRead(kind, nb) =
-    case+ nat_ix(glyphs) of
-    | ~None_vt() => SequenceLookupBoundRejected(ot_error(OtGlyphDomain(), s))
-    | ~Some_vt(g) => domain(b, s, g, d)
+): OtSequenceLookupBoundRead(kind, nb) = let
+    val g = ot_glyph_domain_of(glyphs)
+in
+    if g > 0 then
+        ot_sequence_lookup_parse_bound(b, s, g, d)
+    else
+        SequenceLookupBoundRejected(ot_error(OtGlyphDomain(), s))
+end
 
 implement ot_sequence_lookup_parse(b, s, glyphs, d) =
-    case+ lifted(b, s, glyphs, d) of
+    case+ gated(b, s, glyphs, d) of
     | ~SequenceLookupBoundRejected(e) => SequenceLookupRejected(e)
     | ~SequenceLookupBoundAccepted(lookup) =>
         SequenceLookupAccepted(OtSequenceLookup(bufn_capacity(b), lookup))
