@@ -2,6 +2,7 @@
 #include "share/atspre_staload.hats"
 
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 
 macdef FR_PLAIN = 0
@@ -17,15 +18,18 @@ macdef FR_ENTRY_WORDS = 4
 macdef FR_ENTRY_BYTES = FR_ENTRY_WORDS * BYTES_PER_WORD
 
 (* The number of records built. *)
-fun fold_region_build{nD1,tD1:nat}(d: !DocOf(nD1, tD1), regions: &Buf >> _): [n:nat] int(n)
+fun fold_region_build{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    regions: &Buf >> _
+): [n:nat | n <= SZ_MAX] int(n)
 (* The number of records of the table (a negative table length is rejected visibly and reads as empty). *)
-fun fold_region_count(regions: !Buf): [n:nat] int(n)
+fun fold_region_count(regions: !Buf): [n:nat | n <= SZ_MAX] int(n)
 (* The record idx (parsed once against the table's length), or None when the
    table holds no such record: the caller owns the miss. fold_region_of_line
    and fold_region_find_by_offset return ~1 when no record matches (callers test it). *)
 fun fold_region_row(regions: &Buf >> _, idx: int): Option_vt(DocRegion)
-fun fold_region_of_line(regions: &Buf >> _, line: int): [r:int | r >= ~1] int(r)
-fun fold_region_find_by_offset(regions: &Buf >> _, off: int): [r:int | r >= ~1] int(r)
+fun fold_region_of_line(regions: &Buf >> _, line: int): [r:int | r >= ~1; r < SZ_MAX] int(r)
+fun fold_region_find_by_offset(regions: &Buf >> _, off: int): [r:int | r >= ~1; r < SZ_MAX] int(r)
 
 fun fold_regions_compute_hidden{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

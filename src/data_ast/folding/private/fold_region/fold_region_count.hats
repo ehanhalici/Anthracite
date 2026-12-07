@@ -14,19 +14,15 @@ fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= SZ_MAX}{f:nat | f < 4}(
    table is None (the caller handles the miss). *)
 fun region_row_in{c:nat}(regions: !BufN(c), idx: int): Option_vt(DocRegion) = let
     val m = bufn_len(regions)
-    val [i:int] i = airlock_int(idx)
 in
-    if i < 0 then
-        None_vt()
-    else if i < m / FR_RECORD_BYTES then
-        Some_vt(@{
+    case+ node_ix(m / FR_RECORD_BYTES, idx) of
+    | @{found = false, at = _} => None_vt()
+    | @{found = true, at = i} => Some_vt(@{
             owner = region_at(regions, m, i, 0),
             fend = region_at(regions, m, i, 1),
             offset = region_at(regions, m, i, 2),
             kind = region_at(regions, m, i, 3)
         })
-    else
-        None_vt()
 end
 
 implement fold_region_row(regions, idx) = let
@@ -97,7 +93,7 @@ fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m; m <= SZ_MAX}{f:nat | f < 4} 
     r: int(r),
     f: int(f),
     v: int
-): [q:int | q >= ~1] int(q) =
+): [q:int | q >= ~1; q < SZ_MAX] int(q) =
     if 16 * r + 16 <= m then (
         if ieq(region_at(regions, m, r, f), v) then
             r
@@ -110,7 +106,7 @@ fun region_find_in{c:nat}{f:nat | f < 4}(
     regions: !BufN(c),
     f: int(f),
     v: int
-): [q:int | q >= ~1] int(q) = let
+): [q:int | q >= ~1; q < SZ_MAX] int(q) = let
     val m = bufn_len(regions)
 in
     region_find_at(regions, m, 0, f, v)
@@ -120,7 +116,7 @@ fun region_find{f:nat | f < 4}(
     regions: &Buf >> _,
     f: int(f),
     v: int
-): [q:int | q >= ~1] int(q) = let
+): [q:int | q >= ~1; q < SZ_MAX] int(q) = let
     val () = buf_index_var(regions)
     val r = region_find_in(regions, f, v)
     val () = buf_unindex_var(regions)

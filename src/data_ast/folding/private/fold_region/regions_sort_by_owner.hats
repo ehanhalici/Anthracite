@@ -47,18 +47,42 @@ in
     end
 end
 
-(* Lines (owner, fend) of a folded region: a stored word is a plain int, so it
-   is lifted once here (a table with typed words removes this). *)
-fun sweep_mark{c:nat}(hidden: !BufN(c), owner: int, fend: int): bool = let
-    val [o:int] o = airlock_int(owner)
-    val [e:int] e = airlock_int(fend)
-in
-    if o >= e then
-        true
-    else if e > SZ_MAX_VALUE then
-        false
+(* The furthest end of the folded regions so far: a line count, or ~1 before the first. *)
+typedef CoverEnd = [c:int | c >= ~1] int(c)
+
+(* Mark the lines after owner up to e (e within the hidden table). The owner is a stored word:
+   a record is written only with 0 <= owner < fend, so the one gate parses it against e. *)
+fun sweep_mark_to{c,e:nat | e <= c; e <= SZ_MAX}(
+    hidden: !BufN(c),
+    owner: int,
+    e: int(e),
+    cover: CoverEnd
+): CoverEnd =
+    if ige(owner, e) then
+        max(cover, e)
     else
-        mark_hidden_lines(hidden, o + 1, e)
+        case+ node_ix(e, owner) of
+        | @{found = true, at = o} => let
+                val () = mark_lines(hidden, o + 1, e)
+            in
+                max(cover, e)
+            end
+        | @{found = false, at = _} =>
+            if ieq(owner, ~1) then let
+                val () = mark_lines(hidden, 0, e)
+            in
+                max(cover, e)
+            end else
+                cover
+
+(* The furthest end after the record (owner, fend): the end is parsed once against the table
+   (a record ending past it marks nothing and leaves the cover as it was). *)
+fun sweep_mark{c:nat}(hidden: !BufN(c), owner: int, fend: int, cover: CoverEnd): CoverEnd = let
+    val cap = bufn_capacity(hidden)
+in
+    case+ text_ix(cap + 1, fend) of
+    | @{found = true, at = e} => sweep_mark_to(hidden, owner, e, cover)
+    | @{found = false, at = _} => cover
 end
 
 fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <= SZ_MAX}(
@@ -67,23 +91,18 @@ fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <=
     m: int(m),
     r: int(r),
     hidden: !BufN(c),
-    cover_end: &int >> _
+    cover_end: &CoverEnd >> CoverEnd
 ): void = let
     val owner = region_at(regions, m, r, 0)
     val fend = region_at(regions, m, r, 1)
     val off = region_at(regions, m, r, 2)
+    val cover = cover_end
 in
-    if ilt(owner, cover_end) then
+    if ilt(owner, cover) then
         ()
-    else if fold_has(d, off) then let
-        val marked = sweep_mark(hidden, owner, fend)
-        val () =
-            if marked then
-                cover_end := imax(cover_end, fend)
-            else
-                ()
-    in
-    end else
+    else if fold_has(d, off) then
+        cover_end := sweep_mark(hidden, owner, fend, cover)
+    else
         ()
 end
 
@@ -94,7 +113,7 @@ fun sweep_regions_left{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r <= m; m <= SZ
     m: int(m),
     r: int(r),
     hidden: !BufN(c),
-    cover_end: &int >> _
+    cover_end: &CoverEnd >> CoverEnd
 ): void =
     if 16 * r + 16 <= m then let
         val () = sweep_one_region(d, regions, m, r, hidden, cover_end)
@@ -107,7 +126,7 @@ fun sweep_table{nD1,tD1:nat}{c,cr:nat}(
     d: !DocOf(nD1, tD1),
     regions: !BufN(cr),
     hidden: !BufN(c),
-    cover_end: &int >> _
+    cover_end: &CoverEnd >> CoverEnd
 ): void = let
     val m = bufn_len(regions)
 in
@@ -119,7 +138,7 @@ implement fold_regions_compute_hidden(d, regions, hidden) = let
     val () = buf_ensure(hidden, nlines)
     val () = buf_zero(hidden)
     val () = buf_extend(hidden, nlines)
-    var cover_end: int = ~1
+    var cover_end: CoverEnd = ~1
     val () = buf_index_var(hidden)
     val () = buf_index_var(regions)
     val () = sweep_table(d, regions, hidden, cover_end)
