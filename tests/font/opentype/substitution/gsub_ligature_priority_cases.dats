@@ -15,6 +15,7 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_ligature_contracts.sats"
+#include "font/opentype/substitution/gsub_ligatures_holder.hats"
 
 fun gsub_ligatures_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubLigaturesRead = let
     val () = buf_index_borrow(b)

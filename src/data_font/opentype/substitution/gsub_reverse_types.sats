@@ -31,12 +31,3 @@ datavtype GsubReverseOf(m:int) =
 datavtype GsubReverseBoundRead(m:int) =
       ReverseBoundAccepted(m) of GsubReverseOf(m)
     | ReverseBoundRejected(m) of OtError
-
-(* The box holds the image length m it was bound to, compared once per query with the image it is read
-   with (a holder that carries m in its type reads with no comparison). *)
-datavtype GsubReverse =
-    | {m:nat} GsubReverse of (int(m), GsubReverseOf(m))
-
-datavtype GsubReverseRead =
-      ReverseAccepted of GsubReverse
-    | ReverseRejected of OtError

@@ -29,13 +29,6 @@ datavtype GsubLigatureBoundRead(m:int) =
       LigaturesBoundAccepted(m) of GsubLigatureInfoOf(m)
     | LigaturesBoundRejected(m) of OtError
 
-datavtype GsubLigatures =
-    {m:nat} GsubLigatures of GsubLigatureInfoOf(m)
-
-datavtype GsubLigaturesRead =
-      LigaturesAccepted of GsubLigatures
-    | LigaturesRejected of OtError
-
 typedef GsubLigatureResult = @{
     matched = bool,
     glyph = int,

@@ -1,0 +1,77 @@
+staload "mem.sats"
+staload "airlock.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/substitution/gsub_ligature_types.sats"
+staload "data_font/opentype/substitution/gsub_ligatures.sats"
+staload "data_font/opentype/substitution/gsub_ligature_work.sats"
+staload "data_font/opentype/substitution/gsub_ligature_info.sats"
+staload "font/opentype/substitution/gsub_ligatures_holder.sats"
+
+fun gsub_ligatures_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubLigaturesRead =
+    case+ gsub_ligatures_parse_bound(b, span, glyphs) of
+    | ~LigaturesBoundRejected(e) => LigaturesRejected(e)
+    | ~LigaturesBoundAccepted(info) => LigaturesAccepted(GsubLigatures(info))
+
+fun gsub_ligatures_missing(): GsubLigatureResult =
+    @{matched = false, glyph = 0, components = 0, rule = 0}
+
+fun gsub_ligatures_image_log(): GsubLigatureMatch = let
+    val () = println!("event=ligature_match status=rejected reason=image_shorter_than_table")
+in
+    @{status = LigatureMiss(), result = gsub_ligatures_missing()}
+end
+
+(* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
+fun gsub_ligatures_queried{nb,c,m:nat}(
+    b: !BufN(nb),
+    info: GsubLigatureInfoOf(m),
+    input: !BufN(c),
+    count: int,
+    start: int,
+    remaining: &int >> _
+): GsubLigatureMatch =
+    if info.image <= bufn_capacity(b) then
+        gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining)
+    else
+        gsub_ligatures_image_log()
+
+fun gsub_ligatures_query{c:nat}(
+    b: !Buf,
+    table: !GsubLigatures,
+    input: !BufN(c),
+    count: int,
+    start: int,
+    remaining: &int >> _
+): GsubLigatureMatch = let
+    val+ GsubLigatures(info) = table
+    val () = buf_index_borrow(b)
+    val r = gsub_ligatures_queried(b, info, input, count, start, remaining)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+(* Input is logical-order uint32 glyph IDs, with contextual lookup flags already
+   applied by the caller. The current/first input glyph is never filtered out.
+   Rule order is font preference order; the first complete match wins. *)
+fun gsub_ligatures_match{c:nat}(
+    b: !Buf,
+    table: !GsubLigatures,
+    input: !BufN(c),
+    count: int,
+    start: int
+): GsubLigatureResult = let
+    var remaining: int = OT_LIGATURE_MATCH_BUDGET
+    val query = gsub_ligatures_query(b, table, input, count, start, remaining)
+in
+    case+ query.status of
+    | LigatureHit() => query.result
+    | LigatureMiss() => query.result
+    | LigatureBudget() => gsub_ligatures_missing()
+end
+
+fun gsub_ligatures_dispose(table: GsubLigatures): void = let
+    val+ ~GsubLigatures(info) = table
+in
+    ()
+end

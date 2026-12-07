@@ -19,6 +19,7 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_sequence_contracts.sats"
+#include "font/opentype/substitution/gsub_sequences_holder.hats"
 
 fun gsub_sequences_parse_t{kind:int}(
     b: !Buf,

@@ -158,53 +158,8 @@ in
     matched(b, info, cache, input, airlock_int(count), airlock_int(start))
 end
 
-implement gsub_reverse_image_fits(b, m) = m <= bufn_capacity(b)
-
-implement gsub_reverse_image_refused() =
-    println!("event=reverse_match status=rejected reason=image_shorter_than_table")
-
-fun image_log(): GsubSingleResult = let
-    val () = gsub_reverse_image_refused()
-in
-    @{matched = false, glyph = 0}
-end
-
-(* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
-fun checked{nb,m,c:nat}(
-    b: !BufN(nb),
-    m: int(m),
-    table: !GsubReverseOf(m),
-    input: !BufN(c),
-    count: int,
-    start: int
-): GsubSingleResult =
-    if gsub_reverse_image_fits(b, m) then
-        gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start)
-    else
-        image_log()
-
-implement gsub_reverse_match_n(b, table, input, count, start) = let
-    val+ GsubReverse(m, inner) = table
-in
-    checked(b, m, inner, input, count, start)
-end
-
-implement gsub_reverse_match(b, table, input, count, start) = let
-    val () = buf_index_borrow(b)
-    val r = gsub_reverse_match_n(b, table, input, count, start)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 implement gsub_reverse_dispose_of(table) = let
     val+ ~GsubReverseAt(info, cache) = table
 in
     ot_cov_cache_dispose(cache)
-end
-
-implement gsub_reverse_dispose(table) = let
-    val+ ~GsubReverse(m, inner) = table
-in
-    gsub_reverse_dispose_of(inner)
 end

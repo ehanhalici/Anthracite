@@ -14,6 +14,7 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
+#include "font/opentype/substitution/gsub_single_holder.hats"
 
 fun gsub_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubSingleRead = let
     val () = buf_index_borrow(b)

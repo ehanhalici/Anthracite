@@ -17,6 +17,7 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/substitution/gsub_reverse_contracts.sats"
+#include "font/opentype/substitution/gsub_reverse_holder.hats"
 
 fun gsub_reverse_parse_t(b: !Buf, span: OtSpan, glyphs: int): GsubReverseRead = let
     val () = buf_index_borrow(b)

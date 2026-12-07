@@ -24,6 +24,7 @@ staload "font/glyph/run/glyph_run_contracts.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
 staload "font/glyph/core/glyph_sequence_contracts.sats"
 #include "font/opentype/lookup_holder/ot_sequence_lookup_holder.hats"
+#include "font/opentype/substitution/gsub_sequences_holder.hats"
 
 fun ot_sequence_lookup_parse_t{kind:int}(
     b: !Buf,

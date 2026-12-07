@@ -106,58 +106,6 @@ implement ot_coverage_vacant{m}() =
         total = 0
     }
 
-(* The unbound faces take a stored descriptor whose span is plain numbers: the gate lifts it once
-   and tests it against the image (the count is a uint16 by its type). A descriptor of a validated coverage of this image
-   always passes; one that does not is logged and is a miss, never a read outside its rows. *)
-fun unbound(): OtIndexOf = let
-    val () = println!("event=coverage status=rejected reason=descriptor_outside_image")
-in
-    OT_INDEX_MISS
-end
-
-fun index_rows{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535}{g:int}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    encoding: OtEncoding,
-    k: int(k),
-    gid: int(g)
-): OtIndexOf =
-    case+ encoding of
-    | OtList() =>
-        if 4 + 2 * k <= s.length then
-            list_index(b, s, 4, k, gid, 0, k)
-        else
-            unbound()
-    | OtRanges() =>
-        if 4 + 6 * k <= s.length then
-            range_index(b, s, 4, k, gid, 0, k)
-        else
-            unbound()
-
-implement ot_coverage_index_n(b, c, glyph) = let
-    val s = ot_span_lift(c.span)
-    val m = bufn_len(b)
-    val gid = airlock_int(glyph)
-in
-    if ot_span_in(m, s) then
-        index_rows(b, s, c.encoding, c.count, gid)
-    else
-        unbound()
-end
-
-(* The slot is below the total by the parse: a list slot is a probe below the count, a range slot
-   is the validated running total. A slot outside it is answered as a miss, never indexed. *)
-fun slot_of{t:nat}(r: OtIndexOf, c: OtCoverageInfoOf(t)): OtSlotOf(t) =
-    if r.found then (
-        if r.index < c.total then
-            @{found = true, at = r.index}
-        else
-            OT_SLOT_MISS
-    ) else
-        OT_SLOT_MISS
-
-implement ot_coverage_slot_n(b, c, gid) = slot_of(ot_coverage_index_n(b, c, gid), c)
-
 (* A descriptor bound to the first m bytes: its span inside them (and inside the first SZ_MAX
    bytes), its count a uint16 (a parse never stores another), its rows inside its span. *)
 fun bind_rows{m,t:nat}{o,l,k:nat | o + l <= m; o + l <= SZ_MAX; k <= 65535}(

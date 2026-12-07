@@ -148,7 +148,3 @@ end
 implement gsub_single_parse_bound(b, s, glyphs) = parse_in(b, s, glyphs)
 
 (* The box carries the image length the subtable was bound to. *)
-implement gsub_single_parse(b, s, glyphs) =
-    case+ parse_in(b, s, glyphs) of
-    | ~SingleBoundRejected(e) => SingleRejected(e)
-    | ~SingleBoundAccepted(info) => SingleAccepted(GsubSingle(bufn_capacity(b), info))

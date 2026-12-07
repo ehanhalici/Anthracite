@@ -31,16 +31,6 @@ datavtype GsubSingleBoundRead(m:int) =
     | SingleBoundAccepted(m) of GsubSingleInfoOf(m)
     | SingleBoundRejected(m) of OtError
 
-(* A payload-validated single-substitution capability, not a complete GSUB table.
-   Its owner must retain the same immutable parent font buffer while querying. The box holds the image
-   length m it was bound to: a holder that reads with other bytes compares it with theirs once per query. *)
-datavtype GsubSingle =
-    {m:nat} GsubSingle of (int(m), GsubSingleInfoOf(m))
-
-datavtype GsubSingleRead =
-      SingleAccepted of GsubSingle
-    | SingleRejected of OtError
-
 typedef GsubSingleResult = @{
     matched = bool,
     glyph = int

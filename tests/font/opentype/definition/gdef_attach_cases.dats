@@ -13,6 +13,7 @@ staload "data_font/opentype/definition/gdef_attach.sats"
 staload "data_font/opentype/position/gpos_value_work.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/definition/gdef_contracts.sats"
+#include "font/opentype/definition/gdef_attach_holder.hats"
 
 fun gdef_attach_parse_t(b: !Buf, header: GdefHeaderInfo, glyphs: int): GdefAttachRead = let
     val () = buf_index_borrow(b)

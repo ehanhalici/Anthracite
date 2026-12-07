@@ -1,0 +1,54 @@
+staload "mem.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/substitution/gsub_single_types.sats"
+staload "data_font/opentype/substitution/gsub_single.sats"
+staload "font/opentype/substitution/gsub_single_holder.sats"
+
+fun gsub_single_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubSingleRead =
+    case+ gsub_single_parse_bound(b, span, glyphs) of
+    | ~SingleBoundRejected(e) => SingleRejected(e)
+    | ~SingleBoundAccepted(info) => SingleAccepted(GsubSingle(bufn_capacity(b), info))
+
+fun gsub_single_image_log(glyph: int): GsubSingleResult = let
+    val () = println!("event=gsub_single status=rejected reason=image_shorter_than_table")
+in
+    @{matched = false, glyph = glyph}
+end
+
+(* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
+fun gsub_single_checked{n,m:nat}(
+    b: !BufN(n),
+    m: int(m),
+    info: GsubSingleInfoOf(m),
+    glyph: int
+): GsubSingleResult =
+    if m <= bufn_capacity(b) then
+        gsub_single_query_bound{n,m}(b, info, glyph)
+    else
+        gsub_single_image_log(glyph)
+
+(* No match leaves the input glyph unchanged, including out-of-domain queries. A subtable bound to a
+   longer image than the one read answers a logged miss: never a read outside it. *)
+fun gsub_single_query_n{nb:nat}(
+    b: !BufN(nb),
+    table: !GsubSingle,
+    glyph: int
+): GsubSingleResult = let
+    val+ GsubSingle(m, info) = table
+in
+    gsub_single_checked(b, m, info, glyph)
+end
+
+fun gsub_single_query(b: !Buf, table: !GsubSingle, glyph: int): GsubSingleResult = let
+    val () = buf_index_borrow(b)
+    val r = gsub_single_query_n(b, table, glyph)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun gsub_single_dispose(table: GsubSingle): void = let
+    val+ ~GsubSingle(m, info) = table
+in
+    ()
+end

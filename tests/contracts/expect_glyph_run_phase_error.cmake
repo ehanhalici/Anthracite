@@ -1,6 +1,6 @@
 include("${SOURCE_DIR}/cmake/ATSSourceIndex.cmake")
 foreach(SOURCE glyph_run_wrong_phase glyph_pass_wrong_phase)
-  execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src"
+  execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src" -IATS "${SOURCE_DIR}/tests"
     -d "${ANTHRACITE_TEST_${SOURCE}}"
     RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)
   if(RESULT EQUAL 0)

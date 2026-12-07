@@ -12,7 +12,6 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
-staload "data_font/glyph/pass/glyph_pass_ligature.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
@@ -30,42 +29,4 @@ in
     | GlyphPassDomain() => status
     | GlyphPassReference() => status
     | GlyphPassCapacity() => status
-end
-
-implement glyph_pass_ligature(b, t, m, run, f, set, selection) = let
-    val+ ~GlyphRun(phase, meta0, s) = run
-    var meta: GlyphRunMeta = meta0
-    val+ GsubLigatures(info) = t
-in
-    if info.image <= bufn_capacity(b) then let
-        val status = glyph_ligature_check(m, meta, info.glyphs, f, set, 1)
-    in
-        case+ status of
-        | GlyphPassApplied() => let
-                val tables = ot_ligation_tables_append(ot_ligation_tables_make(info.image, 1), info)
-                val result = glyph_ligature_apply(
-                    b,
-                    tables,
-                    info.maximum,
-                    m,
-                    phase,
-                    meta,
-                    s,
-                    f,
-                    set,
-                    selection
-                )
-                val () = ot_ligation_tables_dispose(tables)
-            in
-                result
-            end
-        | GlyphPassDomain() => GlyphPassResult(GlyphRun(phase, meta, s), status, 0, 0)
-        | GlyphPassReference() => GlyphPassResult(GlyphRun(phase, meta, s), status, 0, 0)
-        | GlyphPassCapacity() => GlyphPassResult(GlyphRun(phase, meta, s), status, 0, 0)
-    end else let
-        val () =
-            println!("event=glyph_pass status=rejected reason=ligature_image_shorter_than_table")
-    in
-        GlyphPassResult(GlyphRun(phase, meta, s), GlyphPassReference(), 0, 0)
-    end
 end

@@ -1,0 +1,66 @@
+staload "mem.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/substitution/gsub_single_types.sats"
+staload "data_font/opentype/substitution/gsub_reverse_types.sats"
+staload "data_font/opentype/substitution/gsub_reverse.sats"
+staload "font/opentype/substitution/gsub_reverse_holder.sats"
+
+fun gsub_reverse_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubReverseRead =
+    case+ gsub_reverse_parse_bound(b, span, glyphs) of
+    | ~ReverseBoundRejected(e) => ReverseRejected(e)
+    | ~ReverseBoundAccepted(t) => ReverseAccepted(GsubReverse(bufn_capacity(b), t))
+
+(* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
+fun gsub_reverse_image_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) =
+    m <= bufn_capacity(b)
+
+fun gsub_reverse_image_log(): GsubSingleResult = let
+    val () = println!("event=reverse_match status=rejected reason=image_shorter_than_table")
+in
+    @{matched = false, glyph = 0}
+end
+
+fun gsub_reverse_match_held{nb,m,c:nat}(
+    b: !BufN(nb),
+    m: int(m),
+    table: !GsubReverseOf(m),
+    input: !BufN(c),
+    count: int,
+    start: int
+): GsubSingleResult =
+    if gsub_reverse_image_fits(b, m) then
+        gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start)
+    else
+        gsub_reverse_image_log()
+
+fun gsub_reverse_match_n{nb,c:nat}(
+    b: !BufN(nb),
+    table: !GsubReverse,
+    input: !BufN(c),
+    count: int,
+    start: int
+): GsubSingleResult = let
+    val+ GsubReverse(m, inner) = table
+in
+    gsub_reverse_match_held(b, m, inner, input, count, start)
+end
+
+fun gsub_reverse_match{c:nat}(
+    b: !Buf,
+    table: !GsubReverse,
+    input: !BufN(c),
+    count: int,
+    start: int
+): GsubSingleResult = let
+    val () = buf_index_borrow(b)
+    val r = gsub_reverse_match_n(b, table, input, count, start)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun gsub_reverse_dispose(table: GsubReverse): void = let
+    val+ ~GsubReverse(m, inner) = table
+in
+    gsub_reverse_dispose_of(inner)
+end

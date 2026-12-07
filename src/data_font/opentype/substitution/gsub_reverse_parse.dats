@@ -87,8 +87,3 @@ implement gsub_reverse_parse_bound(b, s, glyphs) =
     case+ header_bound(b, s, glyphs) of
     | ~HeaderBad(e) => ReverseBoundRejected(e)
     | ~HeaderOk(info) => gsub_reverse_coverages(b, info)
-
-implement gsub_reverse_parse(b, s, glyphs) =
-    case+ gsub_reverse_parse_bound(b, s, glyphs) of
-    | ~ReverseBoundRejected(e) => ReverseRejected(e)
-    | ~ReverseBoundAccepted(t) => ReverseAccepted(GsubReverse(bufn_capacity(b), t))

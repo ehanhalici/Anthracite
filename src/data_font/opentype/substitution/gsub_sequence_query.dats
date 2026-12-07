@@ -51,28 +51,6 @@ in
     end
 end
 
-fun image_log(): GsubSequenceView = let
-    val () = println!("event=sequence_query status=rejected reason=image_shorter_than_table")
-in
-    @{matched = false, span = @{offset = 0, length = 0}, count = 0}
-end
-
-(* The subtable was bound to the first m bytes of its image: read with fewer, it is a logged miss. *)
-fun viewed{n,m:nat}(b: !BufN(n), info: GsubSequenceInfoOf(m), glyph: int): GsubSequenceView =
-    if info.image <= bufn_capacity(b) then
-        gsub_sequences_query_info_in{n,m}(b, info, glyph)
-    else
-        image_log()
-
-implement gsub_sequences_query(b, table, glyph) = let
-    val+ GsubSequences(info) = table
-    val () = buf_index_borrow(b)
-    val r = viewed(b, info, glyph)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun glyph_unbound(): [r:nat | r <= 65535] int(r) = let
     val () = println!("event=sequence_glyph status=rejected reason=glyph_outside_image")
 in
@@ -89,14 +67,6 @@ in
         glyph_unbound()
     else
         ot_u16n(b, s, 2 + 2 * index)
-end
-
-implement gsub_sequence_glyph(b, view, index) = let
-    val () = buf_index_borrow(b)
-    val r = gsub_sequence_glyph_n(b, view, index)
-    val () = buf_unindex_borrow(b)
-in
-    r
 end
 
 (* The 1-based choice is below or at the count of the opened view; its glyph is choice-1. *)
@@ -118,32 +88,3 @@ fun picked{nb:nat}{n,c:int}(
 (* The one lift of the plain choice (a feature value of the run engine) of the faces below. *)
 implement gsub_alternate_select_info_in{n,m}(b, info, glyph, choice) =
     picked(b, gsub_sequences_query_info_in{n,m}(b, info, glyph), glyph, airlock_int(choice))
-
-fun selected{n,m:nat}(
-    b: !BufN(n),
-    info: GsubSequenceInfoOf(m),
-    glyph: int,
-    choice: int
-): GsubSingleResult =
-    if info.image <= bufn_capacity(b) then
-        gsub_alternate_select_info_in{n,m}(b, info, glyph, choice)
-    else let
-        val v = image_log()
-    in
-        @{matched = false, glyph = glyph}
-    end
-
-implement gsub_alternate_select(b, table, glyph, choice) = let
-    val+ GsubSequences(info) = table
-    val () = buf_index_borrow(b)
-    val r = selected(b, info, glyph, choice)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-implement gsub_sequences_dispose(table) = let
-    val+ ~GsubSequences(info) = table
-in
-    ()
-end

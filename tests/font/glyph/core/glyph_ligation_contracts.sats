@@ -3,6 +3,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
+staload "font/opentype/substitution/gsub_ligatures_holder.sats"
 
 fun ligation_test_metadata_bytes(): Buf
 fun ligation_test_flags(code: int): OtLookupFlags

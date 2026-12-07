@@ -12,6 +12,7 @@ staload "data_font/opentype/features/ot_feature_params.sats"
 staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/layout/ot_layout_contracts.sats"
+#include "font/opentype/layout/ot_feature_variations_holder.hats"
 
 (* Expected outcomes follow OpenType 1.9.1 field layouts; the rejection
    reasons are compared by code, not by string or by a magic integer. *)

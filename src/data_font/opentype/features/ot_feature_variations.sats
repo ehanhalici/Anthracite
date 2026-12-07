@@ -34,12 +34,3 @@ fun ot_feature_table_subst_find_n{n,o,l:nat | o + l <= n}(
     substSpan: OtSpanAt(o, l),
     featureIndex: int
 ): OtChildOf(n)
-
-(* The first record whose condition set holds over the coordinates; a stored descriptor is
-   bound to the image once per query. *)
-fun ot_feature_variations_active_subst{n,k:nat}(
-    b: !BufN(n),
-    vinfo: OtFeatureVariationsInfo,
-    coords: !BufN(k),
-    axisCount: int
-): OtChild

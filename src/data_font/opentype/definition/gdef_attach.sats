@@ -18,13 +18,6 @@ fun gdef_attach_point_at{nb,m:nat | m <= nb}(
     attach: !GdefAttachListOf(m),
     glyph: int
 ): GdefAttachPointOf(m)
-(* The same for a list whose image the caller does not hold: read with an image shorter than the one the
-   list was bound to, every glyph is a miss (the vacant descriptor). Prefer gdef_attach_point_at. *)
-fun gdef_attach_point{n,m:nat}(
-    b: !BufN(n),
-    attach: !GdefAttachListOf(m),
-    glyph: int
-): GdefAttachPoint
 fun gdef_attach_dispose{m:nat}(attach: GdefAttachListOf(m)): void
 (* The same for the LigCaretList: descriptors and coverage bound once, a coverage with more glyphs than
    descriptors rejected. *)
@@ -38,13 +31,6 @@ fun gdef_carets_ligature_at{nb,m:nat | m <= nb}(
     carets: !GdefLigCaretsOf(m),
     glyph: int
 ): GdefLigGlyphOf(m)
-(* The same for carets whose image the caller does not hold: a shorter image answers the vacant ligature
-   glyph. Prefer gdef_carets_ligature_at. *)
-fun gdef_carets_ligature{n,m:nat}(
-    b: !BufN(n),
-    carets: !GdefLigCaretsOf(m),
-    glyph: int
-): GdefLigGlyph
 (* The caret of a ligature glyph at an index the caller holds as a number of its own: CaretInvalid
    outside 0..carets-1. *)
 fun gdef_caret_value_at{nb,m:nat | m <= nb}{i:int}(
@@ -52,14 +38,5 @@ fun gdef_caret_value_at{nb,m:nat | m <= nb}{i:int}(
     carets: !GdefLigCaretsOf(m),
     lig: GdefLigGlyphOf(m),
     index: int(i)
-): GdefCaretValue
-(* The same for a descriptor and an index the caller holds as plain numbers: the descriptor is checked
-   against the image once per call (outside it is logged and answers CaretInvalid). Prefer
-   gdef_caret_value_at. *)
-fun gdef_caret_value{n,m:nat}(
-    b: !BufN(n),
-    carets: !GdefLigCaretsOf(m),
-    lig: GdefLigGlyph,
-    index: int
 ): GdefCaretValue
 fun gdef_carets_dispose{m:nat}(carets: GdefLigCaretsOf(m)): void

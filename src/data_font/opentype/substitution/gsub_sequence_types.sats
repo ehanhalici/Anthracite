@@ -37,13 +37,6 @@ datavtype GsubSequenceBoundRead(kind:int,m:int) =
     | SequencesBoundAccepted(kind, m) of GsubSequenceInfoOf(m)
     | SequencesBoundRejected(kind, m) of OtError
 
-datavtype GsubSequences(kind:int) =
-    {m:nat} GsubSequences(kind) of GsubSequenceInfoOf(m)
-
-datavtype GsubSequencesRead(kind:int) =
-    | SequencesAccepted(kind) of GsubSequences(kind)
-    | SequencesRejected(kind) of OtError
-
 (* A flat borrowed view; only matched views contain a sequence. Read its glyphs
    only with 0 <= index < count. Alternate sets may contain zero choices. The count is a uint16. *)
 typedef GsubSequenceViewOf(n:int) = [n <= 65535] @{

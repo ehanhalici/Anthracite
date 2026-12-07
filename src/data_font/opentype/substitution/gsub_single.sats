@@ -15,9 +15,3 @@ fun gsub_single_query_bound{n,m:nat | m <= n}(
     info: GsubSingleInfoOf(m),
     glyph: int
 ): GsubSingleResult
-fun gsub_single_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): GsubSingleRead
-(* No match leaves the input glyph unchanged, including out-of-domain queries. A subtable bound to a
-   longer image than the one read answers a logged miss: never a read outside it. *)
-fun gsub_single_query(b: !Buf, table: !GsubSingle, glyph: int): GsubSingleResult
-fun gsub_single_query_n{nb:nat}(b: !BufN(nb), table: !GsubSingle, glyph: int): GsubSingleResult
-fun gsub_single_dispose(table: GsubSingle): void

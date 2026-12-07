@@ -1,22 +1,21 @@
-#define ATS_DYNLOADFLAG 0
-#include "share/atspre_define.hats"
-#include "share/atspre_staload.hats"
-#include "common.hats"
-(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
-#include "foundation/arith_strict.hats"
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
-staload "data_font/opentype/layout/ot_layout_features.sats"
 staload "data_font/opentype/features/ot_feature_variations_types.sats"
 staload "data_font/opentype/features/ot_feature_variations.sats"
 
-fun missing_child(): OtChild = @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
+(* Test holder of the unbound active-substitution query: the stored descriptor is bound to the image once per
+   query (a validated one always binds, one that does not is logged and has no active substitution). *)
+fun fvar_missing_child(): OtChild = @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
 (* The records lie inside the span (8 + 8*count <= length): each is a proven read. *)
-fun find_active{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 8 + 8 * c <= l; i + m == c} .<m>. (
+fun fvar_find_active
+    {n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 8 + 8 * c <= l; i + m == c}
+    .<m>.
+(
     m: int(m),
     b: !BufN(n),
     span: OtSpanAt(o, l),
@@ -26,7 +25,7 @@ fun find_active{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 8 + 8 * c <= l; i +
     i: int(i)
 ): OtChild =
     if m = 0 then
-        missing_child()
+        fvar_missing_child()
     else let
         val csetOff = ot_u32n(b, span, 8 + 8 * i)
         val substOff = ot_u32n(b, span, 8 + 8 * i + 4)
@@ -38,18 +37,18 @@ fun find_active{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 8 + 8 * c <= l; i +
             in
                 @{kind = c.kind, span = c.span}
             end
-        | ConditionFails() => find_active(m - 1, b, span, count, coords, axisCount, i + 1)
-        | ConditionMalformed() => find_active(m - 1, b, span, count, coords, axisCount, i + 1)
+        | ConditionFails() => fvar_find_active(m - 1, b, span, count, coords, axisCount, i + 1)
+        | ConditionMalformed() => fvar_find_active(m - 1, b, span, count, coords, axisCount, i + 1)
     end
 
-fun unbound(): OtChild = let
+fun fvar_unbound(): OtChild = let
     val () = println!("event=feature_variations status=rejected reason=descriptor_outside_image")
 in
-    missing_child()
+    fvar_missing_child()
 end
 
 (* The records of a bound descriptor: its count fits the span in the division form. *)
-fun active_in{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}{c:nat}(
+fun fvar_active_in{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}{c:nat}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -57,20 +56,25 @@ fun active_in{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}{c:nat}(
     axisCount: int
 ): OtChild =
     if s.length < 8 then
-        unbound()
+        fvar_unbound()
     else if count > (s.length - 8) / 8 then
-        unbound()
+        fvar_unbound()
     else
-        find_active(count, b, s, count, coords, axisCount, 0)
+        fvar_find_active(count, b, s, count, coords, axisCount, 0)
 
 (* The descriptor is bound to the image once per query; a validated one always binds, one that
    does not is logged and has no active substitution. *)
-implement ot_feature_variations_active_subst{n,k}(b, vinfo, coords, axisCount) = let
+fun ot_feature_variations_active_subst{n,k:nat}(
+    b: !BufN(n),
+    vinfo: OtFeatureVariationsInfo,
+    coords: !BufN(k),
+    axisCount: int
+): OtChild = let
     val cap = bufn_capacity(b)
     val s = ot_span_lift(vinfo.span)
 in
     if not(ot_span_in(bufn_len(b), s)) then
-        unbound()
+        fvar_unbound()
     else
-        active_in(b, s, vinfo.count, coords, axisCount)
+        fvar_active_in(b, s, vinfo.count, coords, axisCount)
 end

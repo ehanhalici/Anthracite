@@ -8,7 +8,6 @@ staload "airlock.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/glyph/pass/glyph_pass_single.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_single.sats"
 staload "font/glyph/run/glyph_run_contracts.sats"
@@ -19,6 +18,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "data_font/glyph/pass/glyph_pass_lookup.sats"
 #include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
+#include "font/glyph/pass/glyph_pass_single_holder.hats"
 
 fun glyph_pass_lookup_t_bound{nb:nat}(
     b: !BufN(nb),

@@ -10,6 +10,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/tables/opentype_contracts.sats"
+#include "font/opentype/tables/ot_coverage_holder.hats"
 
 datatype Stress =
       CoverageList

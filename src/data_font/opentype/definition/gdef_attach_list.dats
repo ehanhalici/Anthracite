@@ -195,22 +195,6 @@ implement gdef_attach_point_at{nb,m}(b, attach, glyph) =
                 vacant{m}()
         end
 
-(* The list was bound to image bytes: an image shorter than that cannot be read through its descriptors. *)
-fun point_checked{n,m:nat}(
-    b: !BufN(n),
-    attach: !GdefAttachListOf(m),
-    glyph: int
-): GdefAttachPointOf(m) = let
-    val image = gdef_attach_image(attach)
-in
-    if image <= bufn_len(b) then
-        gdef_attach_point_at{n,m}(b, attach, glyph)
-    else
-        vacant{m}()
-end
-
-implement gdef_attach_point{n,m}(b, attach, glyph) = point_checked(b, attach, glyph)
-
 implement gdef_attach_dispose(attach) =
     case+ attach of
     | ~GdefAttachNone(image) => ()

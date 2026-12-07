@@ -24,6 +24,7 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
+#include "font/opentype/substitution/gsub_sequences_holder.hats"
 
 fun gsub_sequences_parse_t{kind:int}(
     b: !Buf,

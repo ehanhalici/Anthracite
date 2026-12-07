@@ -108,8 +108,3 @@ in
 end
 
 implement gsub_ligatures_parse_bound(b, s, glyphs) = parse_in(b, s, glyphs)
-
-implement gsub_ligatures_parse(b, s, glyphs) =
-    case+ parse_in(b, s, glyphs) of
-    | ~LigaturesBoundRejected(e) => LigaturesRejected(e)
-    | ~LigaturesBoundAccepted(info) => LigaturesAccepted(GsubLigatures(info))

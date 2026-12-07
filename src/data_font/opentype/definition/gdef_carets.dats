@@ -279,57 +279,6 @@ in
         caret_in(b, image, s, k, index)
 end
 
-(* The carets were bound to image bytes: an image shorter than that cannot be read through them. *)
-fun ligature_checked{n,m:nat}(
-    b: !BufN(n),
-    carets: !GdefLigCaretsOf(m),
-    glyph: int
-): GdefLigGlyphOf(m) = let
-    val image = gdef_carets_image(carets)
-in
-    if image <= bufn_len(b) then
-        gdef_carets_ligature_at{n,m}(b, carets, glyph)
-    else
-        vacant{m}()
-end
-
-implement gdef_carets_ligature{n,m}(b, carets, glyph) = ligature_checked(b, carets, glyph)
-
-fun caret_unbound(): GdefCaretValue = let
-    val () = println!("event=gdef_carets status=rejected reason=descriptor_outside_image")
-in
-    empty_caret()
-end
-
-(* A plain index and a descriptor of unknown image: the descriptor is bound to this image once, here. *)
-fun caret_bound{n,o,l,k:nat | o + l <= SZ_MAX; k == 0 || 2 + 2 * k <= l}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    k: int(k),
-    index: int
-): GdefCaretValue = let
-    val len = bufn_len(b)
-in
-    if ot_span_in(len, s) then let
-        (* The one place the caller's plain caret index becomes an index. *)
-        val i = airlock_int(index)
-    in
-        if i < 0 then
-            empty_caret()
-        else if i >= k then
-            empty_caret()
-        else
-            caret_in(b, len, s, k, i)
-    end else
-        caret_unbound()
-end
-
-implement gdef_caret_value{n,m}(b, carets, lig, index) = let
-    val @{span = s, carets = k} = lig
-in
-    caret_bound(b, s, k, index)
-end
-
 implement gdef_carets_dispose(carets) =
     case+ carets of
     | ~GdefCaretsNone(image) => ()

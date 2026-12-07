@@ -121,8 +121,3 @@ implement gsub_sequences_parse_bound(b, s, glyphs, domain) = let
 in
     gsub_sequences_parse_work(b, s, glyphs, domain, remaining)
 end
-
-implement gsub_sequences_parse(b, s, glyphs, domain) =
-    case+ gsub_sequences_parse_bound(b, s, glyphs, domain) of
-    | ~SequencesBoundRejected(e) => SequencesRejected(e)
-    | ~SequencesBoundAccepted(info) => SequencesAccepted(GsubSequences(info))
