@@ -36,7 +36,7 @@ in
     ot_position_payload_dispose(owned)
 end
 
-implement ot_position_tables_dispose{m,n,i}(t) = let
+implement ot_position_tables_dispose{m}{n,i}(t) = let
     val+ ~OtPositionTables(pf, gc | rows, n, i) = t
     val () = array_uninitize<OtPositionPayloadOf(m)>(!rows, i2sz(n))
 in

@@ -3,8 +3,4 @@
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_work.sats"
 
-implement glyph_position_stage_check(stage, m, meta) = let
-    val+ GlyphPositionStage(g, ids, selection, count) = stage
-in
-    glyph_position_lookup_graph_validate(g, m, meta)
-end
+implement glyph_position_stage_check(g, m, meta) = glyph_position_lookup_graph_validate(g, m, meta)

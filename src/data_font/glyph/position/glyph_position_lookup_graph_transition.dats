@@ -29,9 +29,9 @@ fun dispatched(
             else
                 glyph_position_lookup_graph_event_fault(PositionReference())
 
-fun guarded{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun guarded{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -74,9 +74,9 @@ in
     end
 end
 
-fun entered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -92,7 +92,7 @@ fun entered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     frame: GlyphPositionLookupGraphFrame,
     remaining: &int >> _
 ): GlyphPositionLookupGraphEvent = let
-    val+ OtPositionGraph(font, glyphs, limits, t) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, t) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = t
 in
     if ilt(frame.lookup, 0) orelse ige(frame.lookup, count) then
@@ -121,9 +121,9 @@ in
             )
 end
 
-fun routed{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun routed{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

@@ -18,4 +18,4 @@ fun ot_position_lookup_action(lookup: !OtPositionLookup): OtLookupKind(2)
 (* Glyph-domain size the lookup was validated against; always a natural number. *)
 fun ot_position_lookup_glyphs(lookup: !OtPositionLookup): [n:nat] int(n)
 fun ot_position_lookup_dispose(lookup: OtPositionLookup): void
-fun ot_position_lookup_dispose_of{m:nat}(lookup: OtPositionLookupOf(m)): void
+fun ot_position_lookup_dispose_of{m:int}(lookup: OtPositionLookupOf(m)): void

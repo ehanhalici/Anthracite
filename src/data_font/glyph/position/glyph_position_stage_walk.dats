@@ -7,10 +7,10 @@ staload "data_font/glyph/position/glyph_position_stage_work.sats"
 
 (* Reads the lookup id word count - left, which is below the count while a lookup is left to walk. A walk that
    returns ready has visited every lookup. *)
-fun walk{nb:nat}{n,f,c,q:nat | 4 * q <= c; f <= q}{gm:nat | gm <= nb} .<f>. (
+fun walk{nb:nat}{gp:nat | gp <= nb}{n,f,c,q:nat | 4 * q <= c; f <= q}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     ids: !BufN(c),
     count: int(q),
     selection: GlyphSelection,
@@ -67,7 +67,10 @@ fun walk{nb:nat}{n,f,c,q:nat | 4 * q <= c; f <= q}{gm:nat | gm <= nb} .<f>. (
 
 implement glyph_position_stage_walk(
     b,
-    stage,
+    g,
+    ids,
+    count,
+    selection,
     m,
     s,
     meta,
@@ -77,8 +80,4 @@ implement glyph_position_stage_walk(
     workspace,
     remaining,
     matches
-) = let
-    val+ GlyphPositionStage(g, ids, selection, count) = stage
-in
-    walk(count, b, g, ids, count, selection, m, s, meta, scale, d, w, workspace, remaining, matches)
-end
+) = walk(count, b, g, ids, count, selection, m, s, meta, scale, d, w, workspace, remaining, matches)

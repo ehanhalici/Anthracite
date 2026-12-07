@@ -7,7 +7,7 @@ fun entry{nb:nat}(
     info: OtLayoutInfo,
     glyphs: int,
     index: int
-): OtPositionGraphEntryRead = let
+): OtPositionGraphEntryRead(nb) = let
     val child = ot_lookup_span(b, info, index)
 in
     case+ child.kind of
@@ -16,9 +16,9 @@ in
     | ChildInvalid() => GraphEntryRejected(ot_error(OtBounds(), info.lookups))
 end
 
-fun rejected{n:nat}(
-    xs: list_vt(OtPositionGraphEntry, n),
-    e: OtPositionGraphEntry,
+fun rejected{nb:nat}{n:nat}(
+    xs: list_vt(OtPositionGraphEntry(nb), n),
+    e: OtPositionGraphEntry(nb),
     error: OtError
 ): OtPositionGraphRead = let
     val () = ot_position_graph_entry_dispose(e)
@@ -34,17 +34,15 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     info: OtLayoutInfo,
     font: int,
     glyphs: int,
-    xs: list_vt(OtPositionGraphEntry, k),
+    xs: list_vt(OtPositionGraphEntry(nb), k),
     total: int(total),
     limits: OtContextLimits,
     remaining: llint
 ): OtPositionGraphRead =
     if left = 0 then
         PositionGraphAccepted(OtPositionGraph(
-            font,
-            glyphs,
-            limits,
-            ot_position_graph_entries_make(xs, total)
+            bufn_capacity(b),
+            OtPositionGraphAt(font, glyphs, limits, ot_position_graph_entries_make(xs, total))
         ))
     else
         case+ entry(b, info, glyphs, left - 1) of

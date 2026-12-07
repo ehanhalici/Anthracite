@@ -2,10 +2,10 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int): OtPositionGraphEntryRead =
-    case+ ot_position_lookup_parse(b, h.span, glyphs) of
-    | ~PositionLookupRejected(e) => GraphEntryRejected(e)
-    | ~PositionLookupAccepted(t) => GraphEntryAccepted(PositionGraphDirect(t))
+fun direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int): OtPositionGraphEntryRead(nb) =
+    case+ ot_position_lookup_parse_bound(b, h.span, glyphs) of
+    | ~PositionLookupBoundRejected(e) => GraphEntryRejected(e)
+    | ~PositionLookupBoundAccepted(t) => GraphEntryAccepted(PositionGraphDirect(t))
 
 fun context{nb:nat}(
     b: !BufN(nb),
@@ -13,7 +13,7 @@ fun context{nb:nat}(
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtPositionGraphEntryRead =
+): OtPositionGraphEntryRead(nb) =
     case+ ot_position_context_tables(b, h, glyphs, lookups, mode) of
     | ~ContextTablesRejected(e) => GraphEntryRejected(e)
     | ~ContextTablesAccepted(t) => GraphEntryAccepted(PositionGraphContext(h, t))
@@ -24,7 +24,7 @@ fun action{nb:nat}(
     glyphs: int,
     lookups: int,
     a: OtLookupKind(2)
-): OtPositionGraphEntryRead =
+): OtPositionGraphEntryRead(nb) =
     case+ a of
     | PosContext() => context(b, h, glyphs, lookups, ContextPlain())
     | PosChained() => context(b, h, glyphs, lookups, ContextChained())
@@ -41,7 +41,7 @@ fun classify{nb:nat}(
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int
-): OtPositionGraphEntryRead =
+): OtPositionGraphEntryRead(nb) =
     case+ h.action of
     | PosExtension() =>
         if h.count = 0 then
@@ -65,7 +65,7 @@ fun checked{nb:nat}(
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int
-): OtPositionGraphEntryRead =
+): OtPositionGraphEntryRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => GraphEntryRejected(e)
     | ~None_vt() => classify(b, h, glyphs, lookups)

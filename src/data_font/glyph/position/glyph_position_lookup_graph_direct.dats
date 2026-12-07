@@ -1,6 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
-staload "data_font/opentype/position/gpos_image_bind.sats"
 
 fun payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -81,6 +80,7 @@ in
     end
 end
 
+(* The lookup was bound to the first lm bytes of the image the graph was bound to: no comparison here. *)
 fun direct_at{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !OtPositionLookupOf(lm),
@@ -108,31 +108,6 @@ in
     end
 end
 
-(* The lookup was bound to the first lm bytes of its image: the one comparison of the lookup query. *)
-fun checked{nb:nat}{lm:nat}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    lm: int(lm),
-    t: !OtPositionLookupOf(lm),
-    m: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    scale: GlyphScale,
-    c: !GlyphPositionCache(n),
-    selection: GlyphSelection,
-    d: GlyphPositionDirection,
-    node: GlyphNode(n),
-    parents: !GlyphPositionParents(n),
-    remaining: &int >> _
-): GlyphPairStep =
-    if gpos_image_fits(b, lm) then
-        direct_at(b, t, m, s, meta, scale, c, selection, d, node, parents, remaining)
-    else let
-        val () = gpos_image_refused()
-        val links = glyph_storage_links(s, node)
-    in
-        @{status = PositionReference(), next = links.next, matched = false}
-    end
-
 implement glyph_position_lookup_graph_direct(
     b,
     t,
@@ -146,8 +121,4 @@ implement glyph_position_lookup_graph_direct(
     node,
     parents,
     remaining
-) = let
-    val+ OtPositionLookup(lm, inner) = t
-in
-    checked(b, lm, inner, m, s, meta, scale, c, selection, d, node, parents, remaining)
-end
+) = direct_at(b, t, m, s, meta, scale, c, selection, d, node, parents, remaining)

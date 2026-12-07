@@ -6,11 +6,10 @@ typedef GraphHeader = @{
     header = OtLookupInfo(2)
 }
 
-fun header(entry: !OtPositionGraphEntry): GraphHeader =
+fun header{gp:nat}(entry: !OtPositionGraphEntry(gp)): GraphHeader =
     case+ entry of
     | PositionGraphDirect(t) => let
-            val+ OtPositionLookup(m, inner) = t
-            val+ OtPositionLookupAt(h, a, glyphs, tables) = inner
+            val+ OtPositionLookupAt(h, a, glyphs, tables) = t
         in
             @{vacant = false, header = h}
         end
@@ -139,10 +138,17 @@ in
 end
 
 (* Row index of the lookup: its row [index*w, index*w+w) lies inside the cells because index < l. *)
-fun tables{nb:nat}{n,k,i,l,w,c:nat | i <= k; k <= l}{la,lb,ld:addr}{gm:nat | gm <= nb} .<k-i>. (
+fun tables
+    {nb:nat}
+    {gp:nat | gp <= nb}
+    {n,k,i,l,w,c:nat | i <= k; k <= l}
+    {la,lb,ld:addr}
+    {gm:nat | gm <= nb}
+    .<k-i>.
+(
     pf: MUL(l, w, c) | index: int(i),
     b: !BufN(nb),
-    t: !OtPositionGraphEntries(k, k),
+    t: !OtPositionGraphEntries(gp, k, k),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -156,11 +162,11 @@ in
     if index = k then
         PositionReady()
     else let
-        var loan: OtPositionGraphEntry = PositionGraphVacant()
-        val () = array_exch_at<OtPositionGraphEntry>(!rows, i2sz(index), loan)
+        var loan: OtPositionGraphEntry(gp) = PositionGraphVacant()
+        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val info = header(loan)
         val h = info.header
-        val () = array_exch_at<OtPositionGraphEntry>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val () = ot_position_graph_entry_dispose(loan)
         var rank: GraphCount(w) = 0
         val o = glyph_position_lookup_graph_row_start(pf | index, wd)
@@ -178,10 +184,10 @@ in
     end
 end
 
-fun built{nb:nat}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
+fun built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
     pf: MUL(l, w, c) | k: int(k),
     b: !BufN(nb),
-    t: !OtPositionGraphEntries(k, k),
+    t: !OtPositionGraphEntries(gp, k, k),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -197,7 +203,7 @@ fun built{nb:nat}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
         PositionReference()
 
 implement glyph_position_lookup_graph_map_build(b, g, m, s, meta, map) = let
-    val+ OtPositionGraph(font, glyphs, limits, t) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, t) = g
     val+ OtPositionGraphEntries(pfe, gc | rows, k, filled) = t
     val+ GraphMapOf(pf | nodes, ranks, counts, active, l, w) = map
 in

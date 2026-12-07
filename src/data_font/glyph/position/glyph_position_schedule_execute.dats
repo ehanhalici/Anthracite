@@ -6,7 +6,7 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
     var q: GlyphPositioned(0) = p
     val+ @PositionAccumulating(run, scale) = q
     val+ @GlyphRun(phase, meta, s) = run
-    val+ OtPositionGraph(font, glyphs, limits, entries) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, total, filled) = entries
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, total, capacity)

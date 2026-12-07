@@ -3,11 +3,11 @@
 
 (* Reads the schedule row count - left, which is below the count while a row is left to walk. A walk that returns
    ready has visited every row. *)
-fun walk{nb:nat}{n,q,f:nat | f <= q}{gm:nat | gm <= nb} .<f>. (
+fun walk{nb:nat}{gp:nat | gp <= nb}{n,q,f:nat | f <= q}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     count: int(q),
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     schedule: !OtShapeSchedule(2, q),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),

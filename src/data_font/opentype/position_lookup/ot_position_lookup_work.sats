@@ -37,7 +37,7 @@ fun ot_position_tables_make{m,n:nat}(
     count: int(n)
 ): OtPositionTables(m, n, n)
 fun ot_position_payload_list_dispose{m,n:nat}(rows: list_vt(OtPositionPayloadOf(m), n)): void
-fun ot_position_tables_dispose{m,n,i:nat | i <= n}(tables: OtPositionTables(m, n, i)): void
+fun ot_position_tables_dispose{m:int}{n,i:nat | i <= n}(tables: OtPositionTables(m, n, i)): void
 fun ot_position_tables_action{m,n:nat}(
     tables: !OtPositionTables(m, n, n),
     fallback: OtLookupKind(2)

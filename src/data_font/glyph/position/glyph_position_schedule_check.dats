@@ -25,7 +25,7 @@ fun rows{q,n:nat | n <= q} .<n>. (
     end
 
 implement glyph_position_schedule_check(g, s, m, meta) = let
-    val+ OtPositionGraph(font, glyphs, limits, entries) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | data, total, loaded) = entries
     val info = ot_shape_schedule_info(s)
     val count = ot_shape_schedule_count(s)

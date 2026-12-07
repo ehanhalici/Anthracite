@@ -15,18 +15,18 @@ fun glyph_position_lookup_workspace_make{n,w,l:nat}(
     capacity: GlyphPositionLookupGraphCapacity
 ): GlyphPositionLookupWorkspace(n)
 fun glyph_position_lookup_workspace_dispose{n:nat}(workspace: GlyphPositionLookupWorkspace(n)): void
-fun glyph_position_lookup_workspace_prepare{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_workspace_prepare{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     selection: GlyphSelection,
     workspace: !GlyphPositionLookupWorkspace(n)
 ): GlyphPositionStatus
-fun glyph_position_lookup_workspace_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_workspace_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

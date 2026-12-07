@@ -2,10 +2,10 @@
 #include "foundation/arith_strict.hats"
 
 (* Every step spends one unit of remaining: the budget is the measure. *)
-fun walk{nb:nat}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
+fun walk{nb:nat}{gp:nat | gp <= nb}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

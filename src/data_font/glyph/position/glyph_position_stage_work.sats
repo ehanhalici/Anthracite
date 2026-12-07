@@ -10,14 +10,17 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_lookup_workspace_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 
-fun glyph_position_stage_check{gm:nat}(
-    stage: !GlyphPositionStage,
+fun glyph_position_stage_check{gp:nat}{gm:nat}(
+    graph: !OtPositionGraphOf(gp),
     metadata: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPositionStatus
-fun glyph_position_stage_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_stage_walk{nb:nat}{gp:nat | gp <= nb}{n,c,q:nat | 4 * q <= c}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    stage: !GlyphPositionStage,
+    graph: !OtPositionGraphOf(gp),
+    ids: !BufN(c),
+    count: int(q),
+    selection: GlyphSelection,
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

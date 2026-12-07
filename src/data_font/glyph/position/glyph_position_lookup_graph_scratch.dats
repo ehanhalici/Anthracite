@@ -17,7 +17,7 @@ implement glyph_position_lookup_graph_scratch(
     capacity,
     matches
 ) = let
-    val+ OtPositionGraph(font, glyphs, limits, entries) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = entries
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, count, capacity)

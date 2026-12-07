@@ -75,8 +75,7 @@ implement ot_position_graph_entry_bytes(entry) =
     case+ entry of
     | PositionGraphVacant() => 0LL
     | PositionGraphDirect(t) => let
-            val+ OtPositionLookup(m, inner) = t
-            val+ OtPositionLookupAt(h, a, glyphs, tables) = inner
+            val+ OtPositionLookupAt(h, a, glyphs, tables) = t
         in
             direct_all(tables, 1024LL)
         end

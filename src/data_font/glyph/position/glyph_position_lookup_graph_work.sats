@@ -57,9 +57,9 @@ fun glyph_position_lookup_graph_map_make{l,w:nat}(
     cells: int
 ): GlyphPositionLookupGraphMap
 fun glyph_position_lookup_graph_map_dispose(map: GlyphPositionLookupGraphMap): void
-fun glyph_position_lookup_graph_map_build{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_map_build{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -83,14 +83,14 @@ fun glyph_position_lookup_graph_map_leave(
     lookup: int,
     node: GlyphLinkId
 ): bool
-fun glyph_position_lookup_graph_check{gm:nat}(
-    graph: !OtPositionGraph,
+fun glyph_position_lookup_graph_check{gp:nat}{gm:nat}(
+    graph: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta,
     lookup: int
 ): GlyphPositionStatus
-fun glyph_position_lookup_graph_validate{gm:nat}(
-    graph: !OtPositionGraph,
+fun glyph_position_lookup_graph_validate{gp:nat}{gm:nat}(
+    graph: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPositionStatus
@@ -111,9 +111,9 @@ fun glyph_position_lookup_graph_parent{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | 
     parents: !GlyphPositionParents(n),
     remaining: &int >> _
 ): GlyphMarkParent
-fun glyph_position_lookup_graph_direct{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_direct{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtPositionLookup,
+    t: !OtPositionLookupOf(lm),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -125,9 +125,9 @@ fun glyph_position_lookup_graph_direct{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     parents: !GlyphPositionParents(n),
     remaining: &int >> _
 ): GlyphPairStep
-fun glyph_position_lookup_graph_context{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_context{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    entry: !OtPositionGraphEntry,
+    entry: !OtPositionGraphEntry(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -136,9 +136,9 @@ fun glyph_position_lookup_graph_context{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     remaining: &int >> _
 ): GlyphPositionLookupGraphStep
-fun glyph_position_lookup_graph_step{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_step{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -174,9 +174,9 @@ fun glyph_position_lookup_graph_actions{nb:nat}(
     map: !GlyphPositionLookupGraphMap,
     depth: int
 ): GlyphPositionLookupGraphEvent
-fun glyph_position_lookup_graph_transition{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_transition{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -191,9 +191,9 @@ fun glyph_position_lookup_graph_transition{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     depth: int,
     remaining: &int >> _
 ): GlyphPositionLookupGraphEvent
-fun glyph_position_lookup_graph_nested{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_nested{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -209,9 +209,9 @@ fun glyph_position_lookup_graph_nested{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     map: !GlyphPositionLookupGraphMap,
     remaining: &int >> _
 ): GlyphPairStep
-fun glyph_position_lookup_graph_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -226,9 +226,9 @@ fun glyph_position_lookup_graph_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     map: !GlyphPositionLookupGraphMap,
     remaining: &int >> _
 ): GlyphPositionWalk
-fun glyph_position_lookup_graph_scratch{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_scratch{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

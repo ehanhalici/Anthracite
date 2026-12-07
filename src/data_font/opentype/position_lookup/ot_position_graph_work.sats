@@ -15,7 +15,7 @@ fun ot_position_graph_entry{nb:nat}(
     span: OtSpan,
     glyphs: int,
     lookups: int
-): OtPositionGraphEntryRead
+): OtPositionGraphEntryRead(nb)
 fun ot_position_context_tables{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
@@ -30,13 +30,13 @@ fun ot_position_contexts_make{n:nat}(
     n: int(n)
 ): OtPositionContexts(n, n)
 fun ot_position_contexts_dispose{n,i:nat | i <= n}(t: OtPositionContexts(n, i)): void
-fun ot_position_graph_entry_dispose(entry: OtPositionGraphEntry): void
-fun ot_position_graph_list_dispose{n:nat}(xs: list_vt(OtPositionGraphEntry, n)): void
-fun ot_position_graph_entries_make{n:nat}(
-    xs: list_vt(OtPositionGraphEntry, n),
+fun ot_position_graph_entry_dispose{m:int}(entry: OtPositionGraphEntry(m)): void
+fun ot_position_graph_list_dispose{m,n:nat}(xs: list_vt(OtPositionGraphEntry(m), n)): void
+fun ot_position_graph_entries_make{m,n:nat}(
+    xs: list_vt(OtPositionGraphEntry(m), n),
     n: int(n)
-): OtPositionGraphEntries(n, n)
-fun ot_position_graph_entries_dispose{n,i:nat | i <= n}(t: OtPositionGraphEntries(n, i)): void
-fun ot_position_graph_entry_limits(entry: !OtPositionGraphEntry): OtContextLimits
-fun ot_position_graph_entry_bytes(entry: !OtPositionGraphEntry): llint
+): OtPositionGraphEntries(m, n, n)
+fun ot_position_graph_entries_dispose{m,n,i:nat | i <= n}(t: OtPositionGraphEntries(m, n, i)): void
+fun ot_position_graph_entry_limits{m:int}(entry: !OtPositionGraphEntry(m)): OtContextLimits
+fun ot_position_graph_entry_bytes{m:nat}(entry: !OtPositionGraphEntry(m)): llint
 fun ot_position_graph_limits(first: OtContextLimits, second: OtContextLimits): OtContextLimits

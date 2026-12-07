@@ -7,11 +7,10 @@ typedef GraphHeader = @{
     header = OtLookupInfo(2)
 }
 
-fun header(entry: !OtPositionGraphEntry): GraphHeader =
+fun header{gp:nat}(entry: !OtPositionGraphEntry(gp)): GraphHeader =
     case+ entry of
     | PositionGraphDirect(t) => let
-            val+ OtPositionLookup(m, inner) = t
-            val+ OtPositionLookupAt(h, a, glyphs, tables) = inner
+            val+ OtPositionLookupAt(h, a, glyphs, tables) = t
         in
             @{vacant = false, header = h}
         end
@@ -35,9 +34,9 @@ fun header(entry: !OtPositionGraphEntry): GraphHeader =
         }
 
 (* The entry at index n - left is the next one: left entries remain of the n. *)
-fun check{n,f:nat | f <= n}{gm:nat} .<f>. (
+fun check{gp:nat}{n,f:nat | f <= n}{gm:nat} .<f>. (
     left: int(f),
-    t: !OtPositionGraphEntries(n, n),
+    t: !OtPositionGraphEntries(gp, n, n),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPositionStatus = let
@@ -47,8 +46,8 @@ in
         PositionReady()
     else let
         val index = n - left
-        var loan: OtPositionGraphEntry = PositionGraphVacant()
-        val () = array_exch_at<OtPositionGraphEntry>(!rows, i2sz(index), loan)
+        var loan: OtPositionGraphEntry(gp) = PositionGraphVacant()
+        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val info = header(loan)
         val h = info.header
         val status =
@@ -56,7 +55,7 @@ in
                 PositionReference()
             else
                 glyph_position_filter_check(m, meta, meta.glyphs, h.flags, h.markSet)
-        val () = array_exch_at<OtPositionGraphEntry>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
         val () = ot_position_graph_entry_dispose(loan)
     in
         if glyph_position_ready(status) then
@@ -67,7 +66,7 @@ in
 end
 
 implement glyph_position_lookup_graph_validate(g, m, meta) = let
-    val+ OtPositionGraph(font, glyphs, limits, entries) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val info = glyph_metadata_info_of(m)
 in
     if ine(font, meta.font)
@@ -84,7 +83,7 @@ in
 end
 
 implement glyph_position_lookup_graph_check(g, m, meta, lookup) = let
-    val+ OtPositionGraph(font, glyphs, limits, entries) = g
+    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, n, filled) = entries
 in
     if ilt(lookup, 0) orelse ige(lookup, n) then
