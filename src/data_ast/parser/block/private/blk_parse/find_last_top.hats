@@ -1,13 +1,15 @@
 (* The range [from_i, to_i) holds to_i - from_i nodes at most; an empty or inverted
    range has no node to visit and gives default_val. *)
-fun find_last_top{n,t:nat}(d: !DocOf(n, t), from_i: int, to_i: int, default_val: int): int = let
-    val span = airlock_int(isub(to_i, from_i))
-in
-    if span > 0 then
-        find_last_top_left(span, d, doc_node_count(d), from_i, to_i, default_val)
+fun find_last_top{n,t,f,e:nat}(
+    d: !DocOf(n, t),
+    from_i: int(f),
+    to_i: int(e),
+    default_val: NodeRef
+): NodeRef =
+    if to_i > from_i then
+        find_last_top_left(arith_sub(to_i, from_i), d, doc_node_count(d), from_i, to_i, default_val)
     else
         default_val
-end
 
 (* left bounds the nodes still to visit (nnodes - cur); each step moves at
    least one node forward. *)
@@ -17,9 +19,9 @@ fun find_top_left{n,t:nat}{k:nat} .<k>. (
     n: int(n),
     off: int,
     cur: int,
-    prev: int,
-    p_top: &int >> _,
-    c_top: &int >> _
+    prev: NodeRef,
+    p_top: &NodeRef >> _,
+    c_top: &NodeRef >> _
 ): void =
     if left = 0 then
         (p_top := prev; c_top := ~1)
@@ -33,15 +35,20 @@ fun find_top_left{n,t:nat}{k:nat} .<k>. (
                 val next_cur = (if igt(sub, cur) then sub else iadd(cur, 1))
             in
                 if ige(off, st) andalso ile(off, en) then
-                    (p_top := prev; c_top := cur)
+                    (p_top := prev; c_top := ci)
                 else if ilt(off, st) then
-                    (p_top := prev; c_top := cur)
+                    (p_top := prev; c_top := ci)
                 else
-                    find_top_left(left - 1, d, n, off, next_cur, cur, p_top, c_top)
+                    find_top_left(left - 1, d, n, off, next_cur, ci, p_top, c_top)
             end
     )
 
-fun find_top{n,t:nat}(d: !DocOf(n, t), off: int, p_top: &int >> _, c_top: &int >> _): void = let
+fun find_top{n,t:nat}(
+    d: !DocOf(n, t),
+    off: int,
+    p_top: &NodeRef >> _,
+    c_top: &NodeRef >> _
+): void = let
     val n = doc_node_count(d)
 in
     find_top_left(n, d, n, off, 0, ~1, p_top, c_top)
@@ -85,61 +92,54 @@ end
 
 (* Link node i (a negative or out-of-table index: no node, nothing to link) to
    its next sibling. *)
-fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: int, sib: int): void =
-    if ige(i, 0) then (
-        case+ node_ix(doc_node_count(d), i) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = k} => doc_set_at(d, k, NF_NEXT_SIB, sib)
-    ) else
-        ()
+fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: NodeRef, sib: int): void =
+    case+ node_ix(doc_node_count(d), i) of
+    | @{found = false, at = _} => ()
+    | @{found = true, at = k} => doc_set_at(d, k, NF_NEXT_SIB, sib)
 
-fun splice_head_link{n,t:nat}(
+fun splice_head_link{n,t,h:nat}(
     d: !DocOf(n, t),
-    p_top: int,
-    head_end: int,
+    p_top: NodeRef,
+    head_end: int(h),
     first_new_top: int
 ): void =
-    if igt(head_end, 0) then
+    if head_end > 0 then
         set_next_sib(d, p_top, first_new_top)
     else
         ()
 
-fun reparse_splice{tD1:nat}{c,t:nat | 64 * t <= c}(
+(* matched_old is ~1 (no old node matched) or an old node index: one gate against the saved
+   node count proves it below total, so the tail copy reads proven nodes; any other value
+   copies no tail. *)
+fun reparse_splice{tD1:nat}{c,t,h:nat | 64 * t <= c}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
-    p_top: int,
-    head_end: int,
+    p_top: NodeRef,
+    head_end: int(h),
     delta: int,
-    matched_old: int
+    matched_old: NodeRef
 ): void = let
     val first_new_top = head_end
     val new_end = doc_nnodes(d)
     val last_new_top = find_last_top(d, head_end, new_end, ~1)
-
-    (* matched_old is ~1 (no old node matched) or an old node index read once here:
-     the tests narrow it to 0 <= mo < total, so the tail copy reads proven nodes;
-     any other value copies no tail. *)
-    val mo = airlock_int(matched_old)
 in
-    if mo < 0 then
-        splice_head_link(d, p_top, head_end, first_new_top)
-    else if mo >= total then
-        splice_head_link(d, p_top, head_end, first_new_top)
-    else let
-        val new_tail_idx = doc_nnodes(d)
-        val idxdelta = isub(new_tail_idx, mo)
-        val () = copy_tail_nodes(d, old_b, total, mo, delta, idxdelta)
-        val () = set_next_sib(d, last_new_top, new_tail_idx)
-        val () = splice_head_link(d, p_top, head_end, first_new_top)
-    in
-    end
+    case+ node_ix(total, matched_old) of
+    | @{found = false, at = _} => splice_head_link(d, p_top, head_end, first_new_top)
+    | @{found = true, at = mo} => let
+            val new_tail_idx = doc_nnodes(d)
+            val idxdelta = isub(new_tail_idx, mo)
+            val () = copy_tail_nodes(d, old_b, total, mo, delta, idxdelta)
+            val () = set_next_sib(d, last_new_top, new_tail_idx)
+            val () = splice_head_link(d, p_top, head_end, first_new_top)
+        in
+        end
 end
 
 (* Re-parse from P0 against the saved old nodes (total t, capacity c proven). *)
-(* p0 is a line start or a stored node start; the test narrows it to a natural
-   number. A negative one is rejected visibly (PARSE_TEXT_RANGE), parses nothing
-   and leaves the span 0, like a start beyond the text. *)
+(* p0 is a line start or a stored node start; one gate narrows it to a position in [0, t]. A
+   negative one or one beyond the text is rejected visibly (PARSE_TEXT_RANGE), parses nothing
+   and leaves the span 0. *)
 fun parse_span_from{tD1,n:nat}(
     d: &DocText(tD1) >> DocText(tD1),
     p0: int,
@@ -148,28 +148,25 @@ fun parse_span_from{tD1,n:nat}(
     delta: int,
     minpos: int,
     stk: &Buf >> _,
-    matched_old: &int >> _
+    matched_old: &NodeRef >> _
 ): int = let
-    val p0n = airlock_int(p0)
+    val tl = doc_text_len(d)
 in
-    if p0n >= 0 then let
-        val q = blk_parse_until(d, p0n, resync, nres, delta, minpos, stk, matched_old)
-    in
-        isub(q, p0n)
-    end else let
-        val () = println!(
-            "event=parse status=failed reason=text_range from=",
-            p0,
-            " text=",
-            doc_text_len(d)
-        )
-        val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
-    in
-        0
-    end
+    case+ text_ix(tl + 1, p0) of
+    | @{found = true, at = p0n} => let
+            val q = parse_known_from(d, p0n, resync, nres, delta, minpos, stk, matched_old)
+        in
+            isub(q, p0n)
+        end
+    | @{found = false, at = _} => let
+            val () = println!("event=parse status=failed reason=text_range from=", p0, " text=", tl)
+            val () = doc_parse_reject(d, PARSE_TEXT_RANGE)
+        in
+            0
+        end
 end
 
-fun reparse_saved_body{tD1:nat}{c,t,n:nat | 64 * t <= c}(
+fun reparse_saved_body{tD1:nat}{c,t,n,h:nat | 64 * t <= c; h <= t}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -178,13 +175,13 @@ fun reparse_saved_body{tD1:nat}{c,t,n:nat | 64 * t <= c}(
     at: int,
     newlen: int,
     delta: int,
-    p_top: int,
-    head_end: int,
+    p_top: NodeRef,
+    head_end: int(h),
     p0: int
 ): void = let
     val () = copy_head_nodes(d, old_b, total, 0, head_end)
     var stk = buf_make(imul(64, 20))
-    var matched_old: int = ~1
+    var matched_old: NodeRef = ~1
     val span = parse_span_from(d, p0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
     val () = reparse_splice(d, old_b, total, p_top, head_end, delta, matched_old)
     val () = doc_set_span(d, span)
@@ -194,20 +191,21 @@ in
     buf_free(stk)
 end
 
-fun ast_reparse_do{tD1:nat}(
-    d: &DocText(tD1) >> DocText(tD1),
+(* The node c_top = k < n is the top-level node the edit falls in: the first k saved nodes are
+   copied as they are, the rest is parsed again. *)
+fun ast_reparse_do{tD1,n,k:nat | k < n}(
+    d: &DocOf(n, tD1) >> DocText(tD1),
     at: int,
     oldlen: int,
     newlen: int,
     delta: int,
-    p_top: int,
-    c_top: int,
+    p_top: NodeRef,
+    c_top: int(k),
     c_st: int
 ): void = let
     val at_line = doc_line_of(d, at)
     val at_ls = doc_line_start(d, at_line)
     val P0 = imin(at_ls, c_st)
-    val head_end = c_top
     var resync = buf_make(AST_REPARSE_DO_RESYNC_INITIAL_BYTES)
     val nres = collect_res(d, resync, iadd(at, oldlen))
     val total = doc_node_count(d)
@@ -218,8 +216,7 @@ fun ast_reparse_do{tD1:nat}(
     (* The saved-node table holds total nodes of 16 words: bufn_reserve proves
      64 * total <= capacity, then every saved field read is proven. *)
     val () = bufn_reserve(old_b, 64 * total)
-    val () =
-        reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, head_end, P0)
+    val () = reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, c_top, P0)
     val () = buf_unindex_var(old_b)
     val () = buf_free(old_b)
     val () = buf_free(resync)
@@ -230,12 +227,12 @@ end
    edit in the line after a block can change that block: the parse starts one
    top-level node earlier. p_top/c_top are the node before and the node at the
    edit; they move back by one node when there is one. *)
-fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &int >> _, c_top: &int >> _): void =
+fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &NodeRef >> _, c_top: &NodeRef >> _): void =
     case+ node_ix(doc_node_count(d), p_top) of
     | @{found = false, at = _} => ()
     | @{found = true, at = pk} => let
-            var pp: int = ~1
-            var cc: int = ~1
+            var pp: NodeRef = ~1
+            var cc: NodeRef = ~1
             val () = find_top(d, doc_node_start_at(d, pk), pp, cc)
         in
             if ige(cc, 0) then
@@ -256,8 +253,8 @@ implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
             if ile(old_total, 0) then
                 ast_parse_all(d)
             else let
-                var p_top: int = ~1
-                var c_top: int = ~1
+                var p_top: NodeRef = ~1
+                var c_top: NodeRef = ~1
                 val () = find_top(d, at, p_top, c_top)
                 val () =
                     if ige(c_top, 0) then
@@ -265,26 +262,13 @@ implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
                     else
                         ()
             in
-                if ilt(c_top, 0) then
-                    ast_parse_all(d)
-                else (
-                    case+ node_ix(doc_node_count(d), c_top) of
-                    | @{found = false, at = _} => ast_parse_all(d)
-                    | @{found = true, at = ck} => let
-                            val c_st = doc_node_start_at(d, ck)
-                        in
-                            ast_reparse_do(
-                                d,
-                                at,
-                                oldlen,
-                                newlen,
-                                isub(newlen, oldlen),
-                                p_top,
-                                c_top,
-                                c_st
-                            )
-                        end
-                )
+                case+ node_ix(doc_node_count(d), c_top) of
+                | @{found = false, at = _} => ast_parse_all(d)
+                | @{found = true, at = ck} => let
+                        val c_st = doc_node_start_at(d, ck)
+                    in
+                        ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), p_top, ck, c_st)
+                    end
             end
         end
 in

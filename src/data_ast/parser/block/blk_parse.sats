@@ -33,7 +33,7 @@ fun blk_parse_until{t,f,n:nat}(
     delta: int,
     minpos: int,
     stk: &Buf >> _,
-    matched_old: &int >> _
+    matched_old: &NodeRef >> _
 ): [q:nat] int(q)
 
 fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void

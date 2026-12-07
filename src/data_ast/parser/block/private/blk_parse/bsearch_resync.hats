@@ -1,7 +1,7 @@
 macdef SAVED_AST_NODE_WORDS = NF_FLAGS + 1
 macdef SAVED_AST_NODE_BYTES = SAVED_AST_NODE_WORDS * WORD32_BYTES
 
-fun bsearch_resync{c,n:nat | 8 * n <= c}(resync: !BufN(c), nres: int(n), target: int): int =
+fun bsearch_resync{c,n:nat | 8 * n <= c}(resync: !BufN(c), nres: int(n), target: int): NodeRef =
     if nres <= 0 then
         ~1
     else
@@ -13,7 +13,7 @@ fun check_resync_hit{c,n:nat | 8 * n <= c}(
     cur: int,
     minpos: int,
     delta: int
-): int =
+): NodeRef =
     if nres > 0 andalso ige(cur, minpos) then
         bsearch_resync(resync, nres, isub(cur, delta))
     else
@@ -32,7 +32,7 @@ fun parse_lines_at{t:nat}{c,n:nat | 8 * n <= c}{cur:nat | cur <= t} .<t-cur>. (
     nres: int(n),
     delta: int,
     minpos: int,
-    matched_old: &int >> _
+    matched_old: &NodeRef >> _
 ): [q:nat] int(q) =
     if cur >= tl then
         cur
@@ -59,28 +59,38 @@ fun parse_lines_at{t:nat}{c,n:nat | 8 * n <= c}{cur:nat | cur <= t} .<t-cur>. (
             parse_lines_at(d, tl, nxt, stk, resync, nres, delta, minpos, matched_old)
     end
 
+(* The resync table (nres entries of 8 bytes) is grown to hold them with
+   bufn_reserve, which proves 8*count <= capacity; the search then reads proven
+   words. The start position is already known to lie in [0, t]. *)
+fun parse_known_from{t,f,n:nat | f <= t}(
+    d: &DocText(t) >> DocText(t),
+    from: int(f),
+    resync: &Buf >> _,
+    nres: int(n),
+    delta: int,
+    minpos: int,
+    stk: &Buf >> _,
+    matched_old: &NodeRef >> _
+): [q:nat] int(q) = let
+    val tl = doc_text_len(d)
+    val () = buf_index_var(resync)
+    val () = bufn_reserve(resync, 8 * nres)
+    val r = parse_lines_at(d, tl, from, stk, resync, nres, delta, minpos, matched_old)
+    val () = buf_unindex_var(resync)
+in
+    r
+end
+
 (* The start position comes from outside (an edit offset, a stored node start): it
    is a natural number (its caller parsed it) and is checked once against the text length; a position outside [0, t] stops the
    parse with the recorded reason PARSE_TEXT_RANGE (no clamp), and the caller
    gets the position back unchanged. *)
-(* The resync table (nres entries of 8 bytes) is grown to hold them with
-   bufn_reserve, which proves 8*count <= capacity; the search then reads proven
-   words. *)
-fun parse_with_resync{tD1,f:nat}{c,n:nat | 8 * n <= c}(
-    d: &DocText(tD1) >> DocText(tD1),
-    from: int(f),
-    resync: !BufN(c),
-    count: int(n),
-    delta: int,
-    minpos: int,
-    stk: &Buf >> _,
-    matched_old: &int >> _
-): [q:nat] int(q) = let
+implement blk_parse_until{t,f,n}(d, from, resync, nres, delta, minpos, stk, matched_old) = let
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl + 1, from) of
     | @{found = true, at = p0} =>
-        parse_lines_at(d, tl, p0, stk, resync, count, delta, minpos, matched_old)
+        parse_known_from(d, p0, resync, nres, delta, minpos, stk, matched_old)
     | @{found = false, at = _} => let
             val () =
                 println!("event=parse status=failed reason=text_range from=", from, " text=", tl)
@@ -88,15 +98,6 @@ in
         in
             from
         end
-end
-
-implement blk_parse_until{t,f,n}(d, from, resync, nres, delta, minpos, stk, matched_old) = let
-    val () = buf_index_var(resync)
-    val () = bufn_reserve(resync, 8 * nres)
-    val r = parse_with_resync(d, from, resync, nres, delta, minpos, stk, matched_old)
-    val () = buf_unindex_var(resync)
-in
-    r
 end
 
 (* A parse that stopped early keeps the text intact and the nodes built so far;
@@ -124,7 +125,8 @@ in
         val () = doc_clear_nodes(d)
         var stk = buf_make(imul(64, 20))
         var res = buf_make(AST_PARSE_ALL_RES_INITIAL_BYTES)
-        var matched_old: int = ~1
+        var matched_old: NodeRef = ~1
+        (* A whole parse reads to the end of the text or stops on a reason in doc_parse_status. *)
         val _ = blk_parse_until(d, 0, res, 0, 0, 0, stk, matched_old)
         val () = buf_free(res)
         val () = buf_free(stk)
@@ -195,7 +197,7 @@ fun saved_word{c,t:nat | 64 * t <= c}{i:nat | i < t}{f:nat | f < 16}(
     total: int(t),
     i: int(i),
     field: int(f)
-): int = bufn_get32(old_b, 16 * i + field)
+): I32 = bufn_get32(old_b, 16 * i + field)
 
 fun set_node_extra1{nD1,tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
@@ -253,22 +255,17 @@ end
 (* doc_node_add links a node with prev_sib=-1 as its parent's first child.
    Copied records already carry complete sibling links: restore the parent's
    saved first-child link rather than letting each copied sibling replace it.
-   The parent index comes from saved data: one guard, then proven. *)
+   The parent index comes from saved data: one gate (node_ix) against the saved count. *)
 fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c}(
     d: !DocOf(nD1, tD1),
     old_b: !BufN(c),
     total: int(t),
-    parent: int,
+    parent: NodeRef,
     idxdelta: int
 ): void =
-    if ige(parent, 0) then let
-        val i = airlock_int(parent)
-    in
-        if i < 0 then
-            ()
-        else if i >= total then
-            ()
-        else let
+    case+ node_ix(total, parent) of
+    | @{found = false, at = _} => ()
+    | @{found = true, at = i} => let
             val first = saved_word(old_b, total, i, NF_FIRST_CHILD)
             val shifted =
                 if ige(first, 0) then
@@ -281,8 +278,6 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c}(
             | @{found = false, at = _} => ()
             | @{found = true, at = k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
         end
-    end else
-        ()
 
 fun copy_one_node{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}(
     d: &DocText(tD1) >> DocText(tD1),
@@ -296,7 +291,7 @@ fun copy_one_node{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i < t}(
     val k = kind_of(k_code)
     val st = iadd(saved_word(old_b, total, i, NF_START), delta)
     val en = iadd(saved_word(old_b, total, i, NF_END), delta)
-    val par0 = saved_word(old_b, total, i, NF_PARENT)
+    val par0 = node_ref_of(saved_word(old_b, total, i, NF_PARENT))
     val par = (if ige(par0, 0) then iadd(par0, idxdelta) else ~1)
     val aux = saved_word(old_b, total, i, NF_AUX)
     val flg = saved_word(old_b, total, i, NF_FLAGS)
@@ -331,16 +326,15 @@ fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i <= t} .<t-i>. (
         copy_tail_nodes(d, old_b, total, cur + 1, delta, idxdelta)
     end
 
-fun copy_head_nodes{tD1:nat}{c,t:nat | 64 * t <= c}{i:nat | i <= t} .<t-i>. (
+(* The first n saved nodes, n <= t, are copied as they are. *)
+fun copy_head_nodes{tD1:nat}{c,t,n:nat | 64 * t <= c; n <= t}{i:nat | i <= n} .<n-i>. (
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
     cur: int(i),
-    n: int
+    n: int(n)
 ): void =
-    if ige(cur, n) then
-        ()
-    else if cur >= total then
+    if cur >= n then
         ()
     else let
         val () = copy_one_node(d, old_b, total, cur, 0, 0)
@@ -356,8 +350,8 @@ fun find_last_top_left{n,t:nat}{k:nat} .<k>. (
     n: int(n),
     cur: int,
     to_i: int,
-    last: int
-): int =
+    last: NodeRef
+): NodeRef =
     if left = 0 then
         last
     else if ige(cur, to_i) then
@@ -369,6 +363,6 @@ fun find_last_top_left{n,t:nat}{k:nat} .<k>. (
                 val sub = doc_node_subend_at(d, ci)
                 val next_i = (if igt(sub, cur) then sub else iadd(cur, 1))
             in
-                find_last_top_left(left - 1, d, n, next_i, to_i, cur)
+                find_last_top_left(left - 1, d, n, next_i, to_i, ci)
             end
     )

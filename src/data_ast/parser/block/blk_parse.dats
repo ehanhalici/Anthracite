@@ -10,6 +10,7 @@ macdef AST_REPARSE_DO_RESYNC_INITIAL_BYTES = 64
 staload "mem.sats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "flag.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/document/doc.sats"

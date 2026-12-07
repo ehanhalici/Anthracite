@@ -1,13 +1,14 @@
-fun parse_table_row{t,ls,le:nat | ls <= le; le <= t}(
+(* A table row node over [ls, le) with the given flags and its cells; the node, or ~1 when the node
+   limit stopped it. *)
+fun parse_row_flagged{t,ls,le:nat | ls <= le; le <= t}(
     d: &DocText(t) >> DocText(t),
     parent: int,
-    prev: int,
+    prev: NodeRef,
     ls: int(ls),
     le: int(le),
-    is_header: bool
-): int = let
-    val flg = (if is_header then FL_HEADER_ROW else 0)
-    val r_node = doc_node_add(d, KTableRow, ls, le, parent, prev, 0, flg)
+    flags: int
+): NodeRef = let
+    val r_node = doc_node_add(d, KTableRow, ls, le, parent, prev, 0, flags)
 in
     if ige(r_node, 0) then let
         val () = parse_table_cells(d, r_node, ls, le, ~1, 0)
@@ -17,6 +18,21 @@ in
     end else
         ~1
 end
+
+fun parse_header_row{t,ls,le:nat | ls <= le; le <= t}(
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    ls: int(ls),
+    le: int(le)
+): NodeRef = parse_row_flagged(d, parent, ~1, ls, le, FL_HEADER_ROW)
+
+fun parse_body_row{t,ls,le:nat | ls <= le; le <= t}(
+    d: &DocText(t) >> DocText(t),
+    parent: int,
+    prev: NodeRef,
+    ls: int(ls),
+    le: int(le)
+): NodeRef = parse_row_flagged(d, parent, prev, ls, le, 0)
 
 fun is_delim_char(b: int): bool =
     ieq(b, CHAR_MINUS)
@@ -70,11 +86,11 @@ fun table_head{t,a1,b1,a2,b2:nat | a1 <= b1; b1 <= t; a2 <= b2; b2 <= t}(
     ls2: int(a2),
     le2: int(b2),
     tbl_end: int
-): @(int, int) = let
+): @(NodeRef, NodeRef) = let
     val t_node = add_child_node(d, stk, KTable, ls1, tbl_end, 0, 0)
 in
     if ige(t_node, 0) then let
-        val r1 = parse_table_row(d, t_node, ~1, ls1, le1, true)
+        val r1 = parse_header_row(d, t_node, ls1, le1)
         val d1 = parse_table_delim(d, t_node, r1, ls2, le2)
     in
         @(t_node, d1)
@@ -163,7 +179,7 @@ fun is_ul_bullet_byte(b: int): bool =
 fun table_rows{t,s:nat | s <= t} .<t-s>. (
     d: &DocText(t) >> DocText(t),
     t_node: int,
-    prev: int,
+    prev: NodeRef,
     st: int(s),
     len: int(t),
     last_le: int
@@ -174,7 +190,7 @@ fun table_rows{t,s:nat | s <= t} .<t-s>. (
         if le > st then (
             if has_byte_at(d, st, le, CHAR_PIPE) then let
                 val next = line_next_lt(d, st, len)
-                val r = parse_table_row(d, t_node, prev, st, le, false)
+                val r = parse_body_row(d, t_node, prev, st, le)
             in
                 if ige(r, 0) then
                     table_rows(d, t_node, r, next, len, le)
@@ -279,24 +295,22 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
         andalso is_byte_in(d, 0, le, CHAR_MINUS)
         andalso is_byte_in(d, 1, le, CHAR_MINUS)
         andalso is_byte_in(d, 2, le, CHAR_MINUS)
-    then let
-        var c_st: int = ~1
-        var c_en: int = ~1
-    in
-        case+ find_close_fence_at(d, nxt, len, 45, 3, c_st, c_en) of
-        | ~Some_vt(cs) => let
-                val fm = add_child_node(d, stk, KFm, 0, c_en, 0, 0)
+    then (
+        case+ find_close_fence_at(d, nxt, len, 45, 3) of
+        | ~Some_vt(@(cs, ce)) => let
+                val fm = add_child_node(d, stk, KFm, 0, ce, 0, 0)
                 val () =
                     if ige(fm, 0) then let
                         val m1 = doc_node_add(d, KMark, 0, 3, fm, ~1, 0, FL_LINE_HIDDEN)
                         val raw = (
-                            if igt(c_st, nxt) then
-                                doc_node_add(d, KRaw, nxt, isub(c_st, 1), fm, m1, 0, 0)
+                            if igt(cs, nxt) then
+                                doc_node_add(d, KRaw, nxt, arith_sub(cs, 1), fm, m1, 0, 0)
                             else
                                 m1
                         )
-                        val _ = doc_node_add(d, KMark, c_st, c_en, fm, raw, 0, FL_LINE_HIDDEN)
-                        val () = doc_node_close(d, fm, c_en, nxt, isub(c_st, 1))
+                        (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
+                        val _ = doc_node_add(d, KMark, cs, ce, fm, raw, 0, FL_LINE_HIDDEN)
+                        val () = doc_node_close(d, fm, ce, nxt, arith_sub(cs, 1))
                     in
                     end else
                         ()
@@ -304,7 +318,7 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t}(
                 Some_vt(line_next_lt(d, cs, len))
             end
         | ~None_vt() => None_vt()
-    end else
+    ) else
         None_vt()
 
 (* The position of the first "]:" in [p, e), or ~1: the pair needs two bytes. *)
@@ -332,12 +346,12 @@ fun parse_footnote_body{t,s,f:nat | s <= f; f <= t}(
     parent: int,
     start: int(s),
     finish: int(f),
-    previous: int
+    previous: NodeRef
 ): void = let
     val paragraph = doc_node_add(d, KPara, start, finish, parent, previous, 0, 0)
 in
     if ige(paragraph, 0) then let
-        var sibling: int = ~1
+        var sibling: NodeRef = ~1
         val () = inl_parse_depth(d, paragraph, start, finish, 0, sibling)
         val () = doc_node_close(d, paragraph, finish, start, finish)
     in
@@ -450,8 +464,9 @@ fun try_setext{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <=
             val h = add_child_node(d, stk, heading_kind(level), cur, l2_le, level, FL_SETEXT)
             val () =
                 if ige(h, 0) then let
-                    var sib: int = ~1
+                    var sib: NodeRef = ~1
                     val () = inl_parse_depth(d, h, p, le, 0, sib)
+                    (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(d, KMark, p2, l2_le, h, sib, 0, FL_LINE_HIDDEN)
                 in
                     doc_node_close(d, h, l2_le, p, le)
@@ -500,6 +515,7 @@ fun try_block_id{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le 
             val para = add_child_node(d, stk, KPara, cur, q, 0, 0)
             val () =
                 if ige(para, 0) then let
+                    (* The only child: nothing links after it; a refusal is in doc_parse_status. *)
                     val _ = doc_node_add(
                         d,
                         KBlockId,
@@ -521,38 +537,45 @@ fun try_block_id{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le 
     end else
         None_vt()
 
-(* Do the two bytes before e inside [p, e) repeat ch? *)
+(* Do the two bytes before e inside [p, e) repeat ch? Only when the range holds the two. *)
 fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
     ch: int
-): bool =
-    if e >= p + 2 then
-        (ieq(doc_byte_at(d, e - 2), ch) andalso ieq(doc_byte_at(d, e - 1), ch))
-    else
+): [b:bool | ~b || p + 2 <= e] bool(b) =
+    if e >= p + 2 then (
+        if ieq(doc_byte_at(d, e - 2), ch) then (
+            if ieq(doc_byte_at(d, e - 1), ch) then
+                true
+            else
+                false
+        ) else
+            false
+    ) else
         false
 
-(* The first line at or after cur whose text ends with the two bytes ch ch: its
-   start cs (cur <= cs < t), the position of the pair in c_pair and the end of its
-   text in c_end. *)
+(* The line found: its start cs, the position pr of the closing pair and the end en of its text,
+   cur <= cs < t, cs <= pr, pr + 2 = en <= t. *)
+typedef PairAt(cur:int,t:int) =
+    [cs,pr,en:int | cur <= cs; cs < t; cs <= pr; pr + 2 == en; en <= t] @(int(cs), int(pr), int(en))
+
+(* The first line at or after cur whose text ends with the two bytes ch ch. *)
 fun find_pair_line_at{n,t,cur:nat | cur <= t} .<t-cur>. (
     d: !DocOf(n, t),
     cur: int(cur),
     len: int(t),
-    ch: int,
-    c_pair: &int >> _,
-    c_end: &int >> _
-): Option_vt([cs:int | cur <= cs; cs < t] int(cs)) =
+    ch: int
+): Option_vt(PairAt(cur, t)) =
     if cur < len then let
         val le = line_end_at(d, cur, cur, len)
         val nxt = line_next_lt(d, cur, len)
         val te = trimmed_end_at(d, cur, le)
     in
         if ends_with_pair(d, cur, te, ch) then
-            (c_pair := te - 2; c_end := te; Some_vt(cur))
+            Some_vt(@(cur, te - 2, te))
         else
-            find_pair_line_at(d, nxt, len, ch, c_pair, c_end)
+            find_pair_line_at(d, nxt, len, ch)
     end else
         None_vt()
 
@@ -561,12 +584,12 @@ fun find_pair_line_at{n,t,cur:nat | cur <= t} .<t-cur>. (
 fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t} .<t-from>. (
     d: &DocText(t) >> DocText(t),
     parent: int,
-    prev: int,
+    prev: NodeRef,
     from: int(from),
     cs: int(cs),
     len: int(t),
     flags: int
-): int =
+): NodeRef =
     if from < len then (
         if from < cs then let
             val le = line_end_at(d, from, from, len)
@@ -606,8 +629,6 @@ fun marker_block{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p + 2 <= le
     p: int(p),
     ch: int
 ): Option_vt(blk_end(cur, t)) = let
-    var c_pair: int = ~1
-    var c_end: int = ~1
     val is_comment = ieq(ch, CHAR_PERCENT)
     val open_end = trimmed_end_at(d, p + 2, le)
     val alone = ieq(open_end, p + 2)
@@ -618,9 +639,9 @@ in
     then
         None_vt()
     else (
-        case+ find_pair_line_at(d, nxt, len, ch, c_pair, c_end) of
+        case+ find_pair_line_at(d, nxt, len, ch) of
         | ~None_vt() => None_vt()
-        | ~Some_vt(cs) => let
+        | ~Some_vt(@(cs, c_pair, c_end)) => let
                 val hide = (
                     if is_comment then
                         FL_LINE_HIDDEN + FL_READ_HIDDEN
@@ -668,6 +689,7 @@ in
                             else
                                 mid
                         )
+                        (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
                         val _ = doc_node_add(d, KMark, c_pair, c_end, node, pre, 0, hide)
                     in
                         doc_node_close(d, node, c_end, p + 2, c_pair)
@@ -793,7 +815,7 @@ fun resync_word{c,n:nat | 8 * n <= c}{m:nat | m < n}{f:nat | f < 2}(
     count: int(n),
     m: int(m),
     field: int(f)
-): int = bufn_get32(resync, 2 * m + field)
+): I32 = bufn_get32(resync, 2 * m + field)
 
 (* Binary search over entries lo..hi (static, hi < n); the candidate count
    hi+1-lo strictly shrinks, and mid stays inside the table by construction. *)
@@ -801,7 +823,7 @@ fun bsearch_resync_range
     {c,n:nat | 8 * n <= c}
     {lo,hi:int | 0 <= lo; lo <= hi + 1; hi < n}
     .<hi+1-lo>.
-(resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)): int =
+(resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)): NodeRef =
     if lo > hi then
         ~1
     else let
@@ -809,7 +831,7 @@ fun bsearch_resync_range
         val st = resync_word(resync, nres, mid, 0)
     in
         if ieq(st, target) then
-            resync_word(resync, nres, mid, 1)
+            node_ref_of(resync_word(resync, nres, mid, 1))
         else if ilt(st, target) then
             bsearch_resync_range(resync, nres, target, mid + 1, hi)
         else
