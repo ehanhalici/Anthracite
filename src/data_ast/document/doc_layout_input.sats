@@ -15,20 +15,6 @@ fun doc_layout_line_hidden{nD1,tD1:nat}(
     stop: int,
     node_count: int
 ): [h:nat | h <= 1] int(h)
-(* Pixel heights: the largest stored node height of the range (0 for none); a node count outside the table is logged and gives 0. *)
-fun doc_layout_widget_height{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    start: int,
-    stop: int,
-    node_count: int
-): [h:nat] int(h)
-fun doc_layout_heading_padding{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    start: int,
-    stop: int,
-    node_count: int,
-    line_height: int
-): [h:nat] int(h)
 fun doc_layout_store_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, y: int, step: int): void
 fun doc_layout_store_node_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, y: int): void
 (* The height of node i < n (a proven index). *)

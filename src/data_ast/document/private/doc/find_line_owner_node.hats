@@ -83,18 +83,20 @@ fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n
             node_put_at(d, k, 4, coll)
         end
 
-fun stamp_regions_with_fuel{n,t:nat}{remaining:nat} .<remaining>. (
-    remaining: int(remaining),
+(* The region rows [nr - k, nr) are left: k, the rows left, is the measure, and the row index
+   nr - k is a natural below nr. *)
+fun stamp_regions{n,t:nat}{k,nr:nat | k <= nr} .<k>. (
     d: !DocOf(n, t),
-    r: int,
+    k: int(k),
+    nreg: int(nr),
     nn: int(n),
     cursor: &int >> _,
     lcur: &int >> _,
     last_line: int,
     last_node: int
 ): void =
-    if remaining > 0 then (
-        case+ doc_region_row(d, r) of
+    if k > 0 then (
+        case+ doc_region_row(d, arith_sub(nreg, k)) of
         | ~Some_vt(row) => let
                 val owner = row.owner
                 val node =
@@ -104,7 +106,7 @@ fun stamp_regions_with_fuel{n,t:nat}{remaining:nat} .<remaining>. (
                         find_line_owner_node(d, owner, cursor, lcur, nn, ~1, 0)
                 val () = stamp_one_region_node(d, row.offset, node, nn)
             in
-                stamp_regions_with_fuel(remaining - 1, d, iadd(r, 1), nn, cursor, lcur, owner, node)
+                stamp_regions(d, arith_sub(k, 1), nreg, nn, cursor, lcur, owner, node)
             end
         | ~None_vt() => ()
     ) else
@@ -149,12 +151,7 @@ implement doc_compute_foldability(d) = let
     var cursor: int = 0
     var lcur: int = 0
     val () = clear_flags_left(d, nn, 0)
-    val [nr:int] nr = airlock_int(nreg)
-    val () =
-        if nr >= 0 then
-            stamp_regions_with_fuel(nr, d, 0, nn, cursor, lcur, ~1, ~1)
-        else
-            println!("event=fold_regions status=rejected reason=negative_count count=", nreg)
+    val () = stamp_regions(d, nreg, nreg, nn, cursor, lcur, ~1, ~1)
     val () = sync_nodes_hidden_left(d, 0, nn, 0)
 in
     d_fold_stamp(d)
@@ -282,104 +279,3 @@ implement doc_layout_line_hidden(d, start, stop, node_count) = let
 in
     doc_is_line_hidden(d, line)
 end
-
-(* The first node_count nodes are scanned; a count above the node table stops
-   the scan before it starts (nothing is read outside the table). *)
-fun widget_h_left{n,t:nat}{m:nat | m <= n}{i:nat | i <= m} .<m-i>. (
-    d: !DocOf(n, t),
-    st: int,
-    en: int,
-    i: int(i),
-    m: int(m),
-    acc: int
-): int =
-    if i >= m then
-        acc
-    else let
-        val k = doc_node_kind_at(d, i)
-        val ns = doc_node_start_at(d, i)
-        val h = doc_node_height_at(d, i)
-        val is_widget = is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)
-        val wh =
-            if is_kind(k, KMathb) andalso ieq(h, 0) then
-                24
-            else
-                h
-        val use =
-            if is_off(doc_node_hidden_at(d, i))
-                andalso ige(ns, st)
-                andalso ilt(ns, en)
-                andalso is_widget
-                andalso igt(wh, acc)
-            then
-                wh
-            else
-                acc
-    in
-        widget_h_left(d, st, en, i + 1, m, use)
-    end
-
-fun widget_h{n,t:nat}(d: !DocOf(n, t), st: int, en: int, count: int, acc: int): int = let
-    val nn = doc_node_count(d)
-    val [m:int] m = airlock_int(count)
-in
-    if m >= 0 then (
-        if m <= nn then
-            widget_h_left(d, st, en, 0, m, acc)
-        else let
-            val () = println!(
-                "event=widget_height status=rejected reason=node_count_outside_table count=",
-                count,
-                " nodes=",
-                nn
-            )
-        in
-            acc
-        end
-    ) else let
-        val () =
-            println!("event=widget_height status=rejected reason=negative_node_count count=", count)
-    in
-        acc
-    end
-end
-
-implement doc_layout_widget_height(d, start, stop, node_count) =
-    stored_nat("widget_height", widget_h(d, start, stop, node_count, 0))
-
-fun line_heading_extra(k: NodeKind, lh: int): int =
-    if is_kind(k, KH1) then
-        iadd(idiv(imul(lh, 3), 4), 24)
-    else if is_kind(k, KH2) then
-        iadd(idiv(lh, 2), 18)
-    else if is_kind(k, KH3) then
-        iadd(idiv(lh, 4), 14)
-    else if is_kind(k, KH4) then
-        12
-    else if is_kind(k, KH5) then
-        8
-    else
-        0
-
-fun line_heading_pad_left{n,t:nat}{m:nat | m <= n}{i:nat | i <= m} .<m-i>. (
-    d: !DocOf(n, t),
-    st: int,
-    en: int,
-    i: int(i),
-    m: int(m),
-    lh: int,
-    acc: int
-): int =
-    if i >= m then
-        acc
-    else let
-        val k = doc_node_kind_at(d, i)
-        val ns = doc_node_start_at(d, i)
-        val ex =
-            if ige(ns, st) andalso ilt(ns, en) then
-                line_heading_extra(k, lh)
-            else
-                0
-    in
-        line_heading_pad_left(d, st, en, i + 1, m, lh, imax(acc, ex))
-    end

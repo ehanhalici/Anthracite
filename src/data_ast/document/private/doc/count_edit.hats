@@ -1,157 +1,173 @@
-(* Newlines in [j, en): the bytes read are below en <= t. The count so far is at most the
-   bytes passed (cnt <= j), so one more fits below the text length, a size. *)
-fun count_edit_nls_left{n,t:nat}{e:nat | e <= t}{j,c:nat | c <= j}{k:nat} .<k>. (
-    left: int(k),
+(* Newlines in [j, en), j < en: the bytes read are below en <= t, and the bytes left (en - j) are
+   the measure. The count so far is at most the bytes passed (cnt <= j), so one more fits below
+   the text length, a size. *)
+fun count_edit_nls_in{n,t:nat}{e:nat | e <= t}{j,c:nat | c <= j; j < e} .<e-j>. (
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     cnt: int(c)
 ): [r:nat] int(r) = let
     prval () = doc_bounds(d)
+    val b = doc_byte_at(d, j)
+    val j1 = arith_add(j, 1)
 in
-    if left = 0 then
-        cnt
-    else (
-        if j >= en then
+    if b = 10 then (
+        if j1 < en then
+            count_edit_nls_in(d, j1, en, arith_add(cnt, 1))
+        else
+            arith_add(cnt, 1)
+    ) else (
+        if j1 < en then
+            count_edit_nls_in(d, j1, en, cnt)
+        else
             cnt
-        else let
-            val b = doc_byte_at(d, j)
-        in
-            if b = 10 then
-                count_edit_nls_left(left - 1, d, j + 1, en, arith_add(cnt, 1))
-            else
-                count_edit_nls_left(left - 1, d, j + 1, en, cnt)
-        end
     )
 end
 
-fun shift_lines_inplace_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+fun count_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
+    d: !DocOf(n, t),
+    j: int(j),
+    en: int(e)
+): [r:nat] int(r) =
+    if j < en then
+        count_edit_nls_in(d, j, en, 0)
+    else
+        0
+
+(* The line walks below run over the line table [cur, n) of n <= DOC_LINE_MAX lines: the lines
+   left (n - cur) are the measure, and cur + 1 <= n fits. *)
+fun shift_lines_inplace{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
-    cur: int,
-    n: int,
+    cur: int(c),
+    n: int(nl),
     delta: int
 ): void =
-    if left = 0 then
+    if cur >= n then
         ()
-    else (
-        if ige(cur, n) then
-            ()
-        else let
-            val st = doc_line_start(d, cur)
-            val () = d_line_set(d, cur, iadd(st, delta))
-        in
-            shift_lines_inplace_left(left - 1, d, iadd(cur, 1), n, delta)
-        end
-    )
+    else let
+        val st = doc_line_start(d, cur)
+        val () = d_line_set(d, cur, iadd(st, delta))
+    in
+        shift_lines_inplace(d, arith_add(cur, 1), n, delta)
+    end
 
-fun copy_keep_lines_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
     dst: &Buf >> _,
-    cur: int,
-    n: int
+    cur: int(c),
+    n: int(nl)
 ): void =
-    if left = 0 then
+    if cur >= n then
         ()
-    else (
-        if ige(cur, n) then
-            ()
-        else let
-            val st = doc_line_start(d, cur)
-            val () = word_store(dst, cur, st)
-        in
-            copy_keep_lines_left(left - 1, d, dst, iadd(cur, 1), n)
-        end
-    )
+    else let
+        val st = doc_line_start(d, cur)
+        val () = word_store(dst, cur, st)
+    in
+        copy_keep_lines(d, dst, arith_add(cur, 1), n)
+    end
 
-fun scan_add_edit_nls_left{n,t:nat}{e:nat | e <= t}{j:nat}{k:nat} .<k>. (
-    left: int(k),
+(* Every newline at j in [j, en), j < en, starts a line at j + 1: its word goes to cur_idx. *)
+fun scan_add_edit_nls_in{n,t:nat}{e:nat | e <= t}{j:nat | j < e} .<e-j>. (
+    d: !DocOf(n, t),
+    j: int(j),
+    en: int(e),
+    dst: &Buf >> _,
+    cur_idx: int
+): int = let
+    prval () = doc_bounds(d)
+    val b = doc_byte_at(d, j)
+    val j1 = arith_add(j, 1)
+in
+    if b = 10 then let
+        val () = word_store(dst, cur_idx, j1)
+    in
+        if j1 < en then
+            scan_add_edit_nls_in(d, j1, en, dst, iadd(cur_idx, 1))
+        else
+            iadd(cur_idx, 1)
+    end else (
+        if j1 < en then
+            scan_add_edit_nls_in(d, j1, en, dst, cur_idx)
+        else
+            cur_idx
+    )
+end
+
+fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     dst: &Buf >> _,
     cur_idx: int
 ): int =
-    if left = 0 then
+    if j < en then
+        scan_add_edit_nls_in(d, j, en, dst, cur_idx)
+    else
         cur_idx
-    else (
-        if j >= en then
-            cur_idx
-        else let
-            val b = doc_byte_at(d, j)
-        in
-            if ieq(b, 10) then let
-                val () = word_store(dst, cur_idx, iadd(j, 1))
-            in
-                scan_add_edit_nls_left(left - 1, d, j + 1, en, dst, iadd(cur_idx, 1))
-            end else
-                scan_add_edit_nls_left(left - 1, d, j + 1, en, dst, cur_idx)
-        end
-    )
 
-fun copy_tail_shifted_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+fun copy_tail_shifted{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
-    cur: int,
-    n: int,
+    cur: int(c),
+    n: int(nl),
     dst: &Buf >> _,
     cur_idx: int,
     delta: int
 ): void =
-    if left = 0 then
+    if cur >= n then
         ()
-    else (
-        if ige(cur, n) then
-            ()
-        else let
-            val st = doc_line_start(d, cur)
-            val () = word_store(dst, cur_idx, iadd(st, delta))
-        in
-            copy_tail_shifted_left(left - 1, d, iadd(cur, 1), n, dst, iadd(cur_idx, 1), delta)
-        end
-    )
+    else let
+        val st = doc_line_start(d, cur)
+        val () = word_store(dst, cur_idx, iadd(st, delta))
+    in
+        copy_tail_shifted(d, arith_add(cur, 1), n, dst, iadd(cur_idx, 1), delta)
+    end
 
-fun lines_apply_splice{n,t:nat}{e:nat | e <= t}{a:nat}(
+(* The lines [keep, tail) are replaced: keep <= tail <= old_n. *)
+fun lines_apply_splice
+    {n,t:nat}
+    {e:nat | e <= t}
+    {a:nat}
+    {k,l,nl:nat | k <= l; l <= nl; nl <= DOC_LINE_MAX}
+(
     d: !DocOf(n, t),
-    keep: int,
-    tail: int,
-    old_n: int,
+    keep: int(k),
+    tail: int(l),
+    old_n: int(nl),
     added: int,
     delta: int,
     at: int(a),
     en: int(e)
 ): void = let
-    val deleted = isub(tail, keep)
+    val deleted = arith_sub(tail, keep)
     val new_n = isub(iadd(old_n, added), deleted)
     var new_b = buf_make(imax(4096, imul(iadd(new_n, 4), 4)))
-    val () = copy_keep_lines_left(walk_left(0, keep), d, new_b, 0, keep)
-    val after_nl = scan_add_edit_nls_left(walk_left(at, en), d, at, en, new_b, keep)
-    val () = copy_tail_shifted_left(walk_left(tail, old_n), d, tail, old_n, new_b, after_nl, delta)
+    val () = copy_keep_lines(d, new_b, 0, keep)
+    val after_nl = scan_add_edit_nls(d, at, en, new_b, keep)
+    val () = copy_tail_shifted(d, tail, old_n, new_b, after_nl, delta)
     val () = d_lines_replace(d, new_b)
 in
     d_set_nlines(d, new_n)
 end
 
-fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}(
+fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}{nl:pos | nl <= DOC_LINE_MAX}(
     d: !DocOf(n, t),
-    old_n: int,
+    old_n: int(nl),
     at: int(a),
     oldlen: int,
     newlen: int,
     en: int(e)
 ): void = let
     val delta = isub(newlen, oldlen)
-    val l0 = doc_line_of(d, at)
-    val keep = find_keep_lines_left(walk_left(l0, old_n), d, at, l0, old_n)
+    val l0 = line_of_n(d, old_n, at)
+    val keep = find_keep_lines(d, at, l0, old_n)
     val max_del = iadd(at, oldlen)
-    val tail = find_tail_line_left(walk_left(keep, old_n), d, max_del, keep, old_n)
-    val added = count_edit_nls_left(walk_left(at, en), d, at, en, 0)
-    val deleted = isub(tail, keep)
+    val tail = find_tail_line(d, max_del, keep, old_n)
+    val added = count_edit_nls(d, at, en)
+    val deleted = arith_sub(tail, keep)
 in
-    if ieq(deleted, 0) andalso ieq(added, 0) then (
+    if deleted = 0 andalso added = 0 then (
         if ine(delta, 0) then
-            shift_lines_inplace_left(walk_left(tail, old_n), d, tail, old_n, delta)
+            shift_lines_inplace(d, tail, old_n, delta)
         else
             ()
     ) else
@@ -163,7 +179,7 @@ end
 implement lines_apply_edit(d, at, oldlen, newlen) = let
     val old_n = d_nlines(d)
 in
-    if ile(old_n, 0) then
+    if old_n <= 0 then
         rebuild_lines(d)
     else let
         val t1 = doc_text_len(d) + 1

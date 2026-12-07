@@ -12,7 +12,7 @@
 "src/core_render" = 71
 "src/core_runtime" = 21
 "src/core_runtime/kernel" = 271
-"src/data_ast/document" = 312
+"src/data_ast/document" = 279
 "src/data_ast/layout" = 128
 "src/data_ast/parser/block" = 168
 "src/data_ast/selftest" = 7

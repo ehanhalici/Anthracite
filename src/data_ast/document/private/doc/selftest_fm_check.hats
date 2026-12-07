@@ -86,7 +86,7 @@ in
 end
 
 fun selftest_fill_d3(d3: &Doc >> Doc): void = let
-    val () = fill_paras(d3, 0)
+    val () = fill_paras(d3, 100)
     val mid = idiv(doc_text_len(d3), 2)
     val () = doc_set_caret_move(d3, mid)
     val () = put_str(d3, "Z")

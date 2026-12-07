@@ -1,33 +1,3 @@
-fun line_heading_pad{n,t:nat}(d: !DocOf(n, t), st: int, en: int, count: int, lh: int): int = let
-    val nn = doc_node_count(d)
-    val [m:int] m = airlock_int(count)
-in
-    if m >= 0 then (
-        if m <= nn then
-            line_heading_pad_left(d, st, en, 0, m, lh, 0)
-        else let
-            val () = println!(
-                "event=heading_padding status=rejected reason=node_count_outside_table count=",
-                count,
-                " nodes=",
-                nn
-            )
-        in
-            0
-        end
-    ) else let
-        val () = println!(
-            "event=heading_padding status=rejected reason=negative_node_count count=",
-            count
-        )
-    in
-        0
-    end
-end
-
-implement doc_layout_heading_padding(d, start, stop, node_count, line_height) =
-    stored_nat("heading_padding", line_heading_pad(d, start, stop, node_count, line_height))
-
 fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
     val curlen = d_len(d)
     val delta = isub(curlen, oldlen)
@@ -100,19 +70,20 @@ in
     reparse(d, a, old)
 end
 
+(* The bytes [a0, b0) clipped to the text: a start past the end or an end before 0 leaves an
+   empty range, which removes nothing; both ends are parsed once into positions <= t. *)
 fun remove_between(d: &Doc >> Doc, a0: int, b0: int): void = let
     val len = doc_text_len(d)
-    val [a:int] a = airlock_int(if a0 < 0 then 0 else a0)
-    val [e:int] e = airlock_int(if b0 > len then len else b0)
+    prval () = doc_bounds(d)
+    val t1 = arith_add(len, 1)
 in
-    if a < 0 then
-        ()
-    else if a >= e then
-        ()
-    else if e > len then
-        ()
-    else
-        remove_cut(d, a, e)
+    case+ text_ix(t1, if a0 < 0 then 0 else a0) of
+    | @{found = false, at = _} => ()
+    | @{found = true, at = a} => (
+            case+ text_ix(t1, if b0 > len then len else b0) of
+            | @{found = false, at = _} => ()
+            | @{found = true, at = e} => if a < e then remove_cut(d, a, e) else ()
+        )
 end
 
 fun doc_gap_copy_to_ptr{nD1,tD1:nat}(

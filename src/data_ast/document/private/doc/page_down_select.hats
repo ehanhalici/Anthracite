@@ -1,25 +1,17 @@
-fun page_down_select_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    k: int,
-    nlines: int
-): void =
-    if left = 0 then
+(* nlines caret motions: the motions left are the measure. *)
+fun page_down_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+    if k > 0 then let
+        val () = doc_down_select(d)
+    in
+        page_down_select_n(d, arith_sub(k, 1))
+    end else
         ()
-    else (
-        if k < nlines then let
-            val () = doc_down_select(d)
-        in
-            page_down_select_left(left - 1, d, iadd(k, 1), nlines)
-        end else
-            ()
-    )
 
 implement doc_page_down_select(d, nlines) = let
     val lines = airlock_int(nlines)
 in
     if lines >= 0 then
-        page_down_select_left(lines, d, 0, nlines)
+        page_down_select_n(d, lines)
     else
         println!("event=page_down_select status=rejected reason=negative_lines lines=", nlines)
 end

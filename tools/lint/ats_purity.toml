@@ -255,7 +255,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
 [pure_effect_calls]
 "src/config" = 6
-"src/data_ast/document" = 49
+"src/data_ast/document" = 44
 "src/data_ast/folding" = 1
 "src/data_ast/layout" = 22
 "src/data_ast/parser/block" = 8
@@ -302,7 +302,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 2
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 37
-"src/data_ast/document" = 48
+"src/data_ast/document" = 36
 "src/data_ast/folding" = 3
 "src/data_ast/layout" = 38
 "src/data_ast/selftest" = 2
@@ -388,7 +388,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
-"src/data_ast/document" = 17
+"src/data_ast/document" = 16
 "src/data_ast/layout" = 6
 "src/data_font/glyph/context" = 1
 "src/data_font/glyph/position" = 2
@@ -468,7 +468,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config" = 23
 "src/core_render" = 2
 "src/core_runtime" = 3
-"src/data_ast/document" = 151
+"src/data_ast/document" = 130
 "src/data_ast/editing" = 9
 "src/data_ast/layout" = 89
 "src/data_ast/parser/block" = 32

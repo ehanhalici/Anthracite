@@ -47,9 +47,10 @@ typedef TextIxRead(t:int) = [b:bool][k:int | (b && k >= 0 && k < t) || (~b && k 
     at = int(k)
 }
 
-typedef DocByteRead = @{
-    found = bool,
-    at = [v:nat | v < 256] int(v)
+(* found => the byte value; not found => 0. *)
+typedef DocByteRead = [b:bool][v:nat | v < 256; b || v == 0] @{
+    found = bool(b),
+    at = int(v)
 }
 
 fun node_ix{n:nat}(n: int(n), i: int): NodeIxRead(n)

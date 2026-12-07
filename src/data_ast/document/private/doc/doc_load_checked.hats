@@ -103,12 +103,7 @@ fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
         | ~Some_vt(row) => let
                 val target_coll = (if fold_has(d, row.offset) then 0 else 1): int
                 val nreg = doc_region_count(d)
-                val [nr:int] nr = airlock_int(nreg)
-                val () =
-                    if nr >= 0 then
-                        deep_toggle_one(d, 0, nr, row.owner, row.fend, target_coll)
-                    else
-                        ()
+                val () = deep_toggle_one(d, 0, nreg, row.owner, row.fend, target_coll)
                 val () = d_bump_ver(d)
             in
                 doc_compute_foldability(d)
@@ -125,33 +120,40 @@ in
         toggle_region_subtree(d, doc_line_region(d, doc_line_of(d, doc_node_start_at(d, k))))
 end
 
-(* The box "[x]" in [p, en): both brackets are bytes below the text length t. *)
-fun task_box_find_left{n,t:nat}{p:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The box "[x]" in [p, en): both brackets are bytes below the text length t, so p + 2 < t is the
+   walk's condition and t - p its measure. *)
+fun task_box_find_in{n,t:nat}{p:nat | p + 2 < t} .<t-p>. (
     d: !DocOf(n, t),
     tl: int(t),
     en: int,
     p: int(p)
-): [r:int | r >= ~1] int(r) =
-    if left = 0 then
-        ~1
-    else if ige(p, en) then
-        ~1
-    else if p + 2 >= tl then
-        ~1
-    else if ieq(doc_byte_at(d, p), CHAR_LBRACKET) andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET)
-    then
-        p + 1
-    else
-        task_box_find_left(left - 1, d, tl, en, p + 1)
-
-fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): [r:int | r >= ~1] int(r) = let
-    val [p:int] p = airlock_int(st)
+): [r:int | r >= ~1] int(r) = let
+    prval () = doc_bounds(d)
 in
-    if p >= 0 then
-        task_box_find_left(walk_left(st, en), d, doc_text_len(d), en, p)
-    else
+    if ige(p, en) then
         ~1
+    else if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
+        andalso ieq(doc_byte_at(d, arith_add(p, 2)), CHAR_RBRACKET)
+    then
+        arith_add(p, 1)
+    else if arith_add(p, 3) >= tl then
+        ~1
+    else
+        task_box_find_in(d, tl, en, arith_add(p, 1))
+end
+
+(* A start outside the text has no box. *)
+fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): [r:int | r >= ~1] int(r) = let
+    prval () = doc_bounds(d)
+    val tl = doc_text_len(d)
+in
+    case+ text_ix(tl, st) of
+    | @{found = false, at = _} => ~1
+    | @{found = true, at = p} =>
+        if arith_add(p, 2) >= tl then
+            ~1
+        else
+            task_box_find_in(d, tl, en, p)
 end
 
 fun task_next_state(cur: int): int = task_mark_byte(task_next_mark(task_mark_of(cur)))
@@ -258,20 +260,14 @@ end
 
 fun put_str(d: &Doc >> Doc, s: string): void = doc_insert(d, c_str_ptr(s), c_strlen(s))
 
-fun fill_paras_left{k:nat} .<k>. (left: int(k), d: &Doc >> Doc, i: int): void =
-    if left = 0 then
+(* k paragraphs: the paragraphs left are the measure. *)
+fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)): void =
+    if k > 0 then let
+        val () = put_str(d, "paragraf\n\n")
+    in
+        fill_paras(d, arith_sub(k, 1))
+    end else
         ()
-    else (
-        if ige(i, 100) then
-            ()
-        else let
-            val () = put_str(d, "paragraf\n\n")
-        in
-            fill_paras_left(left - 1, d, iadd(i, 1))
-        end
-    )
-
-fun fill_paras(d: &Doc >> Doc, i: int): void = fill_paras_left(walk_left(i, 100), d, i)
 
 fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),

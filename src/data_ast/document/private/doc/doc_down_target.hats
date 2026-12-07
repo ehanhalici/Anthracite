@@ -95,102 +95,99 @@ fun class_before_isnt{n,t:nat}(d: !DocOf(n, t), e: int, cls: CharClass): bool =
     | ~Some_vt(c) => not(is_class(c, cls))
     | ~None_vt() => false
 
-fun blank_back_left{n,t:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(n, t), i: int): int =
-    if left = 0 then
-        i
-    else (
-        if i > 0 andalso class_before_is(d, i, ClassBlank) then
-            blank_back_left(left - 1, d, prev_pos(d, i))
-        else
-            i
-    )
+(* The class of the byte at p < t / right before 0 < e <= t: the byte exists by the type. *)
+fun class_of_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): CharClass =
+    doc_char_class(doc_byte_at(d, p))
 
-fun class_back_left{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The walks below move a position i <= t by character boundaries: back toward 0 (i is the
+   measure, utf8_prev moves back at least one byte) or forward toward t (t - i is the measure,
+   utf8_next moves forward at least one byte below t). *)
+fun blank_back{n,t:nat}{i:nat | i <= t} .<i>. (
     d: !DocOf(n, t),
-    i: int,
-    cls: CharClass
-): int =
-    if left = 0 then
-        i
-    else (
-        if i > 0 andalso class_before_is(d, i, cls) then
-            class_back_left(left - 1, d, prev_pos(d, i), cls)
+    i: int(i)
+): [r:nat | r <= i] int(r) =
+    if i > 0 then (
+        if is_class(class_of_byte(d, arith_sub(i, 1)), ClassBlank) then
+            blank_back(d, utf8_prev(d, i))
         else
             i
-    )
+    ) else
+        i
 
-fun word_left_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int = let
-    val [c0:int] c0 = airlock_int(cur)
-in
+fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
+    d: !DocOf(n, t),
+    i: int(i),
+    cls: CharClass
+): [r:nat | r <= i] int(r) =
+    if i > 0 then (
+        if is_class(class_of_byte(d, arith_sub(i, 1)), cls) then
+            class_back(d, utf8_prev(d, i), cls)
+        else
+            i
+    ) else
+        i
+
+fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): int =
     if c0 <= 0 then
         0
     else let
-        val i = blank_back_left(c0, d, c0)
-        val [i1:int] i1 = airlock_int(i)
+        val i = blank_back(d, c0)
     in
-        (* each step moves back at least one byte, so i bytes bound the steps *)
-        if i1 > 0 then (
-            case+ class_before(d, i1) of
-            | ~Some_vt(c) => class_back_left(i1, d, i1, c)
-            | ~None_vt() => i1
-        ) else
-            i1
+        if i > 0 then
+            class_back(d, i, class_of_byte(d, arith_sub(i, 1)))
+        else
+            i
     end
-end
 
-fun skip_class_run_left{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+(* A caret outside the text does not move (a negative one goes to 0). *)
+fun word_left_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int =
+    case+ text_ix(doc_text_len(d) + 1, cur) of
+    | @{found = true, at = c0} => word_left_at(d, c0)
+    | @{found = false, at = _} => if cur <= 0 then 0 else cur
+
+fun skip_class_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
-    i: int,
-    len: int,
+    i: int(i),
+    len: int(t),
     cls: CharClass
-): int =
-    if left = 0 then
-        i
-    else (
-        if ilt(i, len) andalso class_at_is(d, i, cls) then
-            skip_class_run_left(left - 1, d, next_pos(d, i), len, cls)
+): [r:nat | i <= r; r <= t] int(r) =
+    if i < len then (
+        if is_class(class_of_byte(d, i), cls) then
+            skip_class_run(d, utf8_next(d, i), len, cls)
         else
             i
-    )
+    ) else
+        i
 
-fun skip_class_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int, cls: CharClass): int =
-    skip_class_run_left(walk_left(i, len), d, i, len, cls)
-
-fun skip_blank_run_left{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
-    i: int,
-    len: int
-): int =
-    if left = 0 then
-        i
-    else (
-        if ilt(i, len) andalso class_at_is(d, i, ClassBlank) andalso not(byte_is(d, i, CHAR_LF))
-        then
-            skip_blank_run_left(left - 1, d, next_pos(d, i), len)
+    i: int(i),
+    len: int(t)
+): [r:nat | i <= r; r <= t] int(r) =
+    if i < len then let
+        val b = doc_byte_at(d, i)
+    in
+        if is_class(doc_char_class(b), ClassBlank) andalso b <> CHAR_LF then
+            skip_blank_run(d, utf8_next(d, i), len)
         else
             i
-    )
+    end else
+        i
 
-fun skip_blank_run{n,t:nat}(d: !DocOf(n, t), i: int, len: int): int =
-    skip_blank_run_left(walk_left(i, len), d, i, len)
-
+(* A caret at or past the end goes to the end; a negative one too (it has no class). *)
 fun word_right_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int = let
     val len = d_len(d)
 in
-    if cur >= len then
-        len
-    else (
-        case+ class_at(d, cur) of
-        | ~None_vt() => len
-        | ~Some_vt(cls) =>
+    case+ text_ix(len, cur) of
+    | @{found = false, at = _} => len
+    | @{found = true, at = p} => let
+            val cls = class_of_byte(d, p)
+        in
             if is_class(cls, ClassBlank) then
-                skip_class_run(d, cur, len, ClassBlank)
+                skip_class_run(d, p, len, ClassBlank)
             else
-                skip_blank_run(d, skip_class_run(d, cur, len, cls), len)
-    )
+                skip_blank_run(d, skip_class_run(d, p, len, cls), len)
+        end
 end
 
 implement doc_word_left_move(d) = let
@@ -380,80 +377,56 @@ implement doc_doc_end_move(d) = doc_set_caret_move(d, d_len(d))
 
 implement doc_doc_end_select(d) = doc_set_caret_extend(d, d_len(d))
 
-fun page_up_move_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    k: int,
-    nlines: int
-): void =
-    if left = 0 then
+(* nlines caret motions: the motions left are the measure. *)
+fun page_up_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+    if k > 0 then let
+        val () = doc_up_move(d)
+    in
+        page_up_move_n(d, arith_sub(k, 1))
+    end else
         ()
-    else (
-        if k < nlines then let
-            val () = doc_up_move(d)
-        in
-            page_up_move_left(left - 1, d, iadd(k, 1), nlines)
-        end else
-            ()
-    )
 
 implement doc_page_up_move(d, nlines) = let
     val lines = airlock_int(nlines)
 in
     if lines >= 0 then
-        page_up_move_left(lines, d, 0, nlines)
+        page_up_move_n(d, lines)
     else
         println!("event=page_up_move status=rejected reason=negative_lines lines=", nlines)
 end
 
-fun page_up_select_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    k: int,
-    nlines: int
-): void =
-    if left = 0 then
+(* nlines caret motions: the motions left are the measure. *)
+fun page_up_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+    if k > 0 then let
+        val () = doc_up_select(d)
+    in
+        page_up_select_n(d, arith_sub(k, 1))
+    end else
         ()
-    else (
-        if k < nlines then let
-            val () = doc_up_select(d)
-        in
-            page_up_select_left(left - 1, d, iadd(k, 1), nlines)
-        end else
-            ()
-    )
 
 implement doc_page_up_select(d, nlines) = let
     val lines = airlock_int(nlines)
 in
     if lines >= 0 then
-        page_up_select_left(lines, d, 0, nlines)
+        page_up_select_n(d, lines)
     else
         println!("event=page_up_select status=rejected reason=negative_lines lines=", nlines)
 end
 
-fun page_down_move_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    k: int,
-    nlines: int
-): void =
-    if left = 0 then
+(* nlines caret motions: the motions left are the measure. *)
+fun page_down_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+    if k > 0 then let
+        val () = doc_down_move(d)
+    in
+        page_down_move_n(d, arith_sub(k, 1))
+    end else
         ()
-    else (
-        if k < nlines then let
-            val () = doc_down_move(d)
-        in
-            page_down_move_left(left - 1, d, iadd(k, 1), nlines)
-        end else
-            ()
-    )
 
 implement doc_page_down_move(d, nlines) = let
     val lines = airlock_int(nlines)
 in
     if lines >= 0 then
-        page_down_move_left(lines, d, 0, nlines)
+        page_down_move_n(d, lines)
     else
         println!("event=page_down_move status=rejected reason=negative_lines lines=", nlines)
 end

@@ -202,13 +202,14 @@ implement doc_forget(d) = ()
 
 implement doc_byte_in(d, i, e) = let
     val t = doc_text_len(d)
-    val [e1:int] e1 = airlock_int(e)
 in
     case+ text_ix(t, i) of
     | @{found = true, at = k} =>
-        if k < e1 then
-            @{found = true, at = doc_byte_at(d, k)}
-        else
+        if ilt(k, e) then let
+            val v = doc_byte_at(d, k)
+        in
+            @{found = true, at = v}
+        end else
             @{found = false, at = 0}
     | @{found = false, at = _} => @{found = false, at = 0}
 end

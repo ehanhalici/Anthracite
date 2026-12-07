@@ -171,14 +171,20 @@ fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
         end
 
 (* A binary search over the lines [lo, hi] (inside the table, so below DOC_LINE_MAX): mid lies
-   in [lo, hi], and the range shrinks by one at least per step, so its width is the measure. *)
-fun line_bsearch_left{nD1,tD1:nat}{lo,b:nat}{hi:int | hi + 1 >= lo; hi < DOC_LINE_MAX} .<hi+1-lo>. (
+   in [lo, hi], and the range shrinks by one at least per step, so its width is the measure. The
+   best line so far is 0 or below lo, so the answer is 0 or at most hi. *)
+fun line_bsearch_left
+    {nD1,tD1:nat}
+    {lo,b:nat | b == 0 || b < lo}
+    {hi:int | hi + 1 >= lo; hi < DOC_LINE_MAX}
+    .<hi+1-lo>.
+(
     d: !DocOf(nD1, tD1),
     off: int,
     lo: int(lo),
     hi: int(hi),
     best: int(b)
-): [r:nat] int(r) =
+): [r:nat | r == 0 || r <= hi] int(r) =
     if lo > hi then
         best
     else let
@@ -191,17 +197,21 @@ fun line_bsearch_left{nD1,tD1:nat}{lo,b:nat}{hi:int | hi + 1 >= lo; hi < DOC_LIN
             line_bsearch_left(d, off, lo, arith_sub(mid, 1), best)
     end
 
-(* The search range [0, n - 1] holds the n lines. *)
-implement doc_line_of(d, off) = let
-    val n = d_nlines(d)
-in
+(* The line of n lines holding off: the search range [0, n - 1] holds them, so the answer is a
+   line of the table (0 when it has none). *)
+fun line_of_n{nD1,tD1:nat}{nl:nat | nl <= DOC_LINE_MAX}(
+    d: !DocOf(nD1, tD1),
+    n: int(nl),
+    off: int
+): [l:nat | l == 0 || l < nl] int(l) =
     if n <= 1 then
         0
     else if ile(off, 0) then
         0
     else
         line_bsearch_left(d, off, 0, arith_sub(n, 1), 0)
-end
+
+implement doc_line_of(d, off) = line_of_n(d, d_nlines(d), off)
 
 (* Lines line + 1 .. n - 1 remain to be passed; the start of `line` is at most off. *)
 fun line_forward{nD1,tD1:nat}{l,nl:nat | l < nl; nl <= DOC_LINE_MAX} .<nl-l>. (
@@ -255,46 +265,30 @@ fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
             fold@(d)
         end
 
-fun find_keep_lines_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The first line in [cur, n) that starts after at, or n: the lines left are the measure. *)
+fun find_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
     at: int,
-    cur: int,
-    n: int
-): int =
-    if left = 0 then
+    cur: int(c),
+    n: int(nl)
+): [r:nat | r <= nl] int(r) =
+    if cur >= n then
         n
-    else (
-        if ige(cur, n) then
-            n
-        else let
-            val st = doc_line_start(d, cur)
-        in
-            if ile(st, at) then
-                find_keep_lines_left(left - 1, d, at, iadd(cur, 1), n)
-            else
-                cur
-        end
-    )
+    else if ile(doc_line_start(d, cur), at) then
+        find_keep_lines(d, at, arith_add(cur, 1), n)
+    else
+        cur
 
-fun find_tail_line_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The first line in [cur, n) that starts after max_del, or n: at least cur. *)
+fun find_tail_line{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
     d: !DocOf(nD1, tD1),
     max_del: int,
-    cur: int,
-    n: int
-): int =
-    if left = 0 then
+    cur: int(c),
+    n: int(nl)
+): [r:nat | c <= r; r <= nl] int(r) =
+    if cur >= n then
         n
-    else (
-        if ige(cur, n) then
-            n
-        else let
-            val st = doc_line_start(d, cur)
-        in
-            if ile(st, max_del) then
-                find_tail_line_left(left - 1, d, max_del, iadd(cur, 1), n)
-            else
-                cur
-        end
-    )
+    else if ile(doc_line_start(d, cur), max_del) then
+        find_tail_line(d, max_del, arith_add(cur, 1), n)
+    else
+        cur
