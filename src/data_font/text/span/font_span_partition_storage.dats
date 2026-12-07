@@ -36,7 +36,7 @@ fun finish{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
    A start that is not below the limit is a broken partition, reported as false. *)
 fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
     left: int(k),
-    a: !NativeTextAnalysis,
+    a: !NativeTextAnalysisOf(L),
     cuts: !BufN(c),
     items: !NativeTextItemsOf(n),
     faces: !arrayptr(FontSpanCandidate, n),
@@ -52,12 +52,10 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
         false
     else let
         val stop = finish(limit - start - 1, cuts, start + 1)
-        val @(read, item) = native_text_item_read(a, start, stop)
+        val item = native_text_item_read_at(a, start, stop)
         val @(known, face) = font_span_candidate_of_code(bufn_get(cuts, start))
     in
-        if not(read) then
-            false
-        else if not(known) then
+        if not(known) then
             false
         else let
             val () = native_text_items_set(items, row, item)
@@ -68,7 +66,7 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
     end
 
 fun allocated{L,c,n:nat | L <= c; c <= SZ_MAX; 4 * L <= SZ_MAX; n <= L}(
-    a: !NativeTextAnalysis,
+    a: !NativeTextAnalysisOf(L),
     cuts: !BufN(c),
     limit: int(L),
     n: int(n)

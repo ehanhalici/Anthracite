@@ -3,7 +3,7 @@
 staload "data_font/text/span/private/font_span_partition.sats"
 staload "data_font/native/text/native_text_items_work.sats"
 
-(* Every analysis cluster/item must end strictly past its start; a step that does not advance is reported as false. *)
+(* Every analysis cluster/item ends strictly past its start: the typed finishes prove it. *)
 typedef PartitionPrevious = @{
     started = bool,
     candidate = FontSpanCandidate
@@ -31,20 +31,15 @@ fun clusters{n,s,L,c:nat | s <= L; L <= n; n <= c; n <= SZ_MAX} .<L-s>. (
         true
     else let
         val finish = font_span_cluster_finish(a, start, limit)
-        val @(read, item) = native_text_item_read(a, start, finish)
+        val item = native_text_item_read_at(a, start, finish)
+        val face = font_span_candidate(f, assets, a, item)
+        val () = bufn_set(cuts, start, cut(previous, face))
     in
-        if not(read) then
-            false
-        else let
-            val face = font_span_candidate(f, assets, a, item)
-            val () = bufn_set(cuts, start, cut(previous, face))
-        in
-            clusters(f, assets, a, cuts, finish, limit, @{started = true, candidate = face})
-        end
+        clusters(f, assets, a, cuts, finish, limit, @{started = true, candidate = face})
     end
 
 (* The items from start to the end of the text (total scalars): each item ends strictly past its start and inside the
-   text. An item the analysis ends before its start is logged and reported as false. *)
+   text (the typed finish proves it), so the walk always completes. *)
 fun items{n,s,c:nat | s <= n; n <= c; n <= SZ_MAX} .<n-s>. (
     f: !Font,
     assets: !NativeTextAssets,
@@ -56,18 +51,10 @@ fun items{n,s,c:nat | s <= n; n <= c; n <= SZ_MAX} .<n-s>. (
     if start >= total then
         true
     else let
-        val finish = native_text_item_finish(a, start)
+        val finish = native_text_item_finish_at(a, start)
         val initial: PartitionPrevious = @{started = false, candidate = SpanMissingCandidate()}
     in
-        if finish < start then let
-            val () = println!(
-                "event=font_span_partition_mark status=rejected reason=item_ends_before_start"
-            )
-        in
-            false
-        end else if finish = start then
-            false
-        else if clusters(f, assets, a, cuts, start, finish, initial) then
+        if clusters(f, assets, a, cuts, start, finish, initial) then
             items(f, assets, a, cuts, finish, total)
         else
             false
