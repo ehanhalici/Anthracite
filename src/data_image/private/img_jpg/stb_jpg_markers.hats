@@ -382,62 +382,66 @@ in
     end
 end
 
-fun read_huff_values{c:nat}{q,k,i:nat | i <= k; k <= 256; q + k - i <= JPG_READ_MAX} .<k-i>. (
+fun read_huff_values
+    {c:nat}
+    {t:nat | t < 8}
+    {q,k,i:nat | i <= k; k <= 256; q + k - i <= JPG_READ_MAX}
+    .<k-i>.
+(
     src: !BufN(c),
     p: int(q),
-    hb: !BufN(21056),
-    t: int,
+    hs: &HuffSyms,
+    slot: int(t),
     nsymbols: int(k),
     i: int(i)
 ): int(q + k - i) =
     if i >= nsymbols then
         p
     else let
-        val v = src_byte(src, p)
-        val () = huff_val_set(hb, t, i, v)
+        val () = huff_sym_put(hs, slot, i, src_byte(src, p))
     in
-        read_huff_values(src, p + 1, hb, t, nsymbols, i + 1)
+        read_huff_values(src, p + 1, hs, slot, nsymbols, i + 1)
     end
 
 (* The cursor past one table: its 16 code counts and its values; ~1 when the
-   table is refused (more than 256 codes). *)
-fun parse_dht_one{c:nat}{q:nat | q + 16 + 256 <= JPG_READ_MAX}(
+   table is refused (more than 256 codes). A DC table th goes to slot th, an
+   AC table to slot 4 + th (with its fast AC table). *)
+fun parse_dht_one{c:nat}{q:nat | q + 16 + 256 <= JPG_READ_MAX}{tc:nat | tc <= 1}(
     src: !BufN(c),
     p1: int(q),
-    tc: int,
-    th: int,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192)
-): [r:int | r == ~1 || (q + 16 <= r && r <= q + 16 + 256)] int(r) =
-    if tc = 0 then let
-        val nsymbols = build_huffman_table(hdc, th, src, p1)
+    tc: int(tc),
+    th: JpgSel,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab
+): [r:int | r == ~1 || (q + 16 <= r && r <= q + 16 + 256)] int(r) = let
+    val slot = 4 * tc + th
+    val nsymbols = build_huffman_table(hf, hs, hl, slot, src, p1)
+in
+    if nsymbols < 0 then
+        ~1
+    else let
+        val p3 = read_huff_values(src, p1 + 16, hs, slot, nsymbols, 0)
+        val () =
+            if tc = 1 then
+                build_fast_ac(fac, hf, hs, th)
+            else
+                ()
     in
-        if nsymbols < 0 then
-            ~1
-        else
-            read_huff_values(src, p1 + 16, hdc, th, nsymbols, 0)
-    end else let
-        val nsymbols = build_huffman_table(hac, th, src, p1)
-    in
-        if nsymbols < 0 then
-            ~1
-        else let
-            val p3 = read_huff_values(src, p1 + 16, hac, th, nsymbols, 0)
-            val () = build_fast_ac(fab, hac, th)
-        in
-            p3
-        end
+        p3
     end
+end
 
 (* Each table consumes at least 17 bytes: the cursor strictly advances. *)
 fun parse_dht_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     src: !BufN(c),
     p: int(p),
     end_p: int(n),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192)
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab
 ): bool =
     if p >= end_p then
         true
@@ -451,14 +455,14 @@ fun parse_dht_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
         else if th > 3 then
             false
         else let
-            val p3 = parse_dht_one(src, p + 1, tc, th, hdc, hac, fab)
+            val p3 = parse_dht_one(src, p + 1, tc, th, hf, hs, hl, fac)
         in
             if p3 < 0 then
                 false
             else if p3 >= end_p then
                 true
             else
-                parse_dht_loop(src, p3, end_p, hdc, hac, fab)
+                parse_dht_loop(src, p3, end_p, hf, hs, hl, fac)
         end
     end
 
@@ -466,9 +470,10 @@ fun parse_dht{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192)
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab
 ): bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
@@ -479,7 +484,7 @@ in
     else if end_p > nsrc then
         false
     else let
-        val ok = parse_dht_loop(src, pos + WORD16_BYTES, end_p, hdc, hac, fab)
+        val ok = parse_dht_loop(src, pos + WORD16_BYTES, end_p, hf, hs, hl, fac)
         val () = bst.src_pos := end_p
     in
         ok
@@ -827,7 +832,7 @@ fun sos_init_scan{n:nat}{c:nat}{q:nat | q + 2 <= JPG_READ_MAX}{e:nat | e <= n}(
     val () = hdr.succ_high := aa / 16
     val () = hdr.succ_low := aa % 16
     val () = bst.src_pos := seg_end
-    val () = bst.code_buf := 0
+    val () = bst.code_buf := 0u
     val () = bst.code_bits := 0
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE

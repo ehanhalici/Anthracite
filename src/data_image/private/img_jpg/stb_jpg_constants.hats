@@ -64,9 +64,6 @@ fun iand(a: int, b: int): int = anth_iand(a, b)
 fun ior(a: int, b: int): int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
-fun ixor(a: int, b: int): int =
-    g0uint2int_uint_int(g0uint_lxor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
-
 fun ishl(a: int, n: int): int = let
     val k = airlock_int(n)
 in
@@ -95,7 +92,7 @@ in
     if k < 0 then
         a
     else if k >= 31 then
-        (if ilt(a, 0) then ~1 else 0)
+        g0int_asr(a, 31)
     else
         g0int_asr(a, k)
 end
@@ -143,42 +140,6 @@ fun bmask(n: int): int =
         32767
     else if ieq(n, 16) then
         65535
-    else
-        0
-
-fun jbias(n: int): int =
-    if ieq(n, 0) then
-        0
-    else if ieq(n, 1) then
-        ~1
-    else if ieq(n, 2) then
-        ~3
-    else if ieq(n, 3) then
-        ~7
-    else if ieq(n, 4) then
-        ~15
-    else if ieq(n, 5) then
-        ~31
-    else if ieq(n, 6) then
-        ~63
-    else if ieq(n, 7) then
-        ~127
-    else if ieq(n, 8) then
-        ~255
-    else if ieq(n, 9) then
-        ~511
-    else if ieq(n, 10) then
-        ~1023
-    else if ieq(n, 11) then
-        ~2047
-    else if ieq(n, 12) then
-        ~4095
-    else if ieq(n, 13) then
-        ~8191
-    else if ieq(n, 14) then
-        ~16383
-    else if ieq(n, 15) then
-        ~32767
     else
         0
 
@@ -235,22 +196,6 @@ fun src_byte{c:nat}{p:nat}(src: !BufN(c), p: int(p)): JpgByte =
 
 fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 =
     256 * src_byte(b, p) + src_byte(b, p + 1)
-
-(* Defense only: every marker length, dimension and count is a non-negative byte
-   read checked against the file (SOF, SOS, DHT, DQT, DRI, APPn), so no negative
-   bound reaches here. If one did, it is recorded and the loop runs zero times;
-   loop counters are naturals, so every loop below is decreasing. *)
-fun nat_of(x: int): [m:nat] int(m) = let
-    val i = airlock_int(x)
-in
-    if i >= 0 then
-        i
-    else let
-        val () = println!("event=jpg_decode status=rejected reason=negative_bound")
-    in
-        0
-    end
-end
 
 (* Masked indices: the result is proven below its bound. *)
 fun mask3(x: int): [k:nat | k < 4] int(k) = let

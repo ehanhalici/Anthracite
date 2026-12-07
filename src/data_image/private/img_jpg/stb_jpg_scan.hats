@@ -1,30 +1,30 @@
 #ifndef ANTHRACITE_STB_JPG_SCAN_HATS
 #define ANTHRACITE_STB_JPG_SCAN_HATS
 
+(* todo counts the MCUs left before the next restart marker (the largest int
+   when the scan has no restart interval). *)
 typedef ScanState = @{
-    todo = int,
+    todo = [t:nat | t <= I32_MAX] int(t),
     eob_run = int
 }
 
-typedef ScanRes = @{
-    ok = bool,
-    k = int
-}
+(* The coefficient index of a block after one step from k: past k (at most
+   79: a run of 15 from 63, plus one), or ~1 when the block is corrupt. *)
+typedef ScanNext(k:int) = [r:int | r == ~1 || (k < r && r <= 79)] int(r)
 
-typedef AdvanceRes = @{
-    k = int,
-    done = bool
-}
+(* A refinement walk from k: the index after the coefficient it placed (past
+   k, at most 64), or ~1 when it ran off the band. *)
+typedef RefineNext(k:int) = [r:int | r == ~1 || (k < r && r <= 64)] int(r)
 
-fun scan_state_init(ri: int): ScanState =
-    @{todo = (if igt(ri, 0) then ri else 2147483647), eob_run = 0}
+fun scan_state_init(ri: JpgWord16): ScanState =
+    @{todo = (if ri > 0 then ri else 2147483647), eob_run = 0}
 
 fun is_restart_marker(m: int): bool = ige(m, JPG_MARK_RST0) andalso ile(m, JPG_MARK_RST7)
 
 fun scan_reset{n:nat}(hdr: &JpgHeader, bst: &JpgBits(n) >> _, sst: &ScanState >> _): void = let
     val ri = hdr.restart
     val () = jpg_preds_reset(hdr)
-    val () = bst.code_buf := 0
+    val () = bst.code_buf := 0u
     val () = bst.code_bits := 0
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE
@@ -35,89 +35,136 @@ in
     ()
 end
 
-(* Restart markers separate MCUs, never follow the final MCU of a scan. *)
+(* Whether MCUs follow the current one in the scan: restart markers separate
+   MCUs, never follow the final MCU of a scan. *)
+datatype ScanRest =
+    | ScanEnds
+    | ScanGoesOn
+
 fun scan_has_more{x,y:nat | x <= JPG_SIDE_MAX; y <= JPG_SIDE_MAX}(
     x: int(x),
     y: int(y),
     width: int,
     height: int
-): bool = x + 1 < width orelse y + 1 < height
+): ScanRest =
+    if x + 1 < width then
+        ScanGoesOn()
+    else if y + 1 < height then
+        ScanGoesOn()
+    else
+        ScanEnds()
 
+(* One MCU done: while MCUs are left before the next restart the count goes
+   down; at the restart (unless the scan has ended) the marker must follow. *)
 fun check_restart{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _,
-    has_more: bool
+    rest: ScanRest
 ): bool = let
-    val next_todo = isub(sst.todo, 1)
-    val () = sst.todo := next_todo
+    val todo = sst.todo
 in
-    if not(has_more) orelse igt(next_todo, 0) then
-        true
-    else let
-        val () =
-            if bst.code_bits < 24 then
-                grow_buffer(src, nsrc, bst)
-            else
-                ()
+    if todo > 1 then let
+        val () = sst.todo := todo - 1
     in
-        if is_restart_marker(bst.marker) then let
-            val () = scan_reset{n}(hdr, bst, sst)
-        in
-            true
-        end else
-            false
+        true
+    end else let
+        val () = sst.todo := 0
+    in
+        case+ rest of
+        | ScanEnds() => true
+        | ScanGoesOn() => let
+                val () =
+                    if bst.code_bits < 24 then
+                        grow_buffer(src, nsrc, bst)
+                    else
+                        ()
+            in
+                if is_restart_marker(bst.marker) then let
+                    val () = scan_reset{n}(hdr, bst, sst)
+                in
+                    true
+                end else
+                    false
+            end
     end
 end
 
-fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
-    fab: !BufN(8192),
+(* The lookahead index of the window, filled to at least 16 bits first. *)
+fun scan_peek9{n:jpg_len}{c:nat}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _
+): [k:nat | k < 512] int(k) = let
+    val () =
+        if bst.code_bits < 16 then
+            grow_buffer(src, nsrc, bst)
+        else
+            ()
+in
+    huff_peek9(bst.code_buf)
+end
+
+(* A short AC code with its value, from the fast AC table: consumed as one. *)
+fun fast_ac_take{n:nat}(e: FastAc, bst: &JpgBits(n) >> _): bool = let
+    val s = e.s
+    val cb = bst.code_bits
+in
+    if s > cb then
+        false
+    else let
+        val () = bst.code_buf := ushl(bst.code_buf, s)
+        val () = bst.code_bits := cb - s
+    in
+        true
+    end
+end
+
+fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
+    e: FastAc,
     dqt: !BufN(1024),
-    ha: int,
     tq: int,
-    c: int,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _
-): ScanRes = let
-    val r = fast_ac_get(fab, ha, c)
-    val run = iand(ishr(r, 4), 15)
-    val s = iand(r, 15)
-in
-    if igt(s, bst.code_bits) then
-        @{ok = false, k = k}
+): ScanNext(k) =
+    if not(fast_ac_take{n}(e, bst)) then
+        ~1
     else let
-        val () = bst.code_buf := ishl(bst.code_buf, s)
-        val () = bst.code_bits := isub(bst.code_bits, s)
-        val k1 = iadd(k, run)
+        val k1 = k + e.run
         val zig = dezigzag(k1)
         val dq = dequant_get(dqt, tq, zig)
-        val cf = ashr(r, 8)
+        val cf = e.cf
     in
         (* cf is in -128..127 by construction; the product is bounded for the IDCT *)
         if deq_in_range(cf, dq) then let
             val () = bufn_set32(data, dbase + zig, imul(cf, dq))
         in
-            @{ok = true, k = iadd(k1, 1)}
+            k1 + 1
         end else
-            @{ok = false, k = k}
+            ~1
     end
-end
 
-fun decode_block_ac_val{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_ac_val
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {k1:nat | k1 <= 78}
+    {s:int | 1 <= s; s <= 15}
+(
     src: !BufN(c),
     nsrc: int(n),
     dqt: !BufN(1024),
     tq: int,
     data: !BufN(nd),
     dbase: int(db),
-    k1: int,
-    s: int,
+    k1: int(k1),
+    s: int(s),
     bst: &JpgBits(n) >> _
-): ScanRes = let
+): ScanNext(k1) = let
     val zig = dezigzag(k1)
     val diff = extend_receive(src, nsrc, bst, s)
     val dq = dequant_get(dqt, tq, zig)
@@ -127,66 +174,73 @@ in
     if deq_in_range(diff, dq) then let
         val () = bufn_set32(data, dbase + zig, imul(diff, dq))
     in
-        @{ok = true, k = iadd(k1, 1)}
+        k1 + 1
     end else
-        @{ok = false, k = k1}
+        ~1
 end
 
-fun decode_block_ac_slow{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_ac_slow
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {t:nat | t < 8}
+    {k:nat | k < 64}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
     dqt: !BufN(1024),
-    ha: int,
+    slot: int(t),
     tq: int,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _
-): ScanRes = let
-    val rs = huff_decode(src, nsrc, hac, ha, bst)
+): ScanNext(k) = let
+    val rs = huff_decode(src, nsrc, hf, hs, hl, slot, bst)
 in
-    if ilt(rs, 0) then
-        @{ok = false, k = k}
+    if rs < 0 then
+        ~1
     else let
-        val s = iand(rs, 15)
-        val run = iand(ishr(rs, 4), 15)
+        val s = rs % 16
+        val run = rs / 16
     in
-        if ieq(s, 0) then (
-            if ine(rs, 240) then
-                @{ok = true, k = 64}
-            else
-                @{ok = true, k = iadd(k, 16)}
-        ) else
-            decode_block_ac_val(src, nsrc, dqt, tq, data, dbase, iadd(k, run), s, bst)
+        if s = 0 then
+            (if rs <> 240 then 64 else k + 16)
+        else
+            decode_block_ac_val(src, nsrc, dqt, tq, data, dbase, k + run, s, bst)
     end
 end
 
-fun decode_block_ac_step{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_ac_step
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {a:nat | a < 4}
+    {k:nat | k < 64}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
-    ha: int,
+    ha: int(a),
     tq: int,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _
-): ScanRes = let
-    val () =
-        if bst.code_bits < 16 then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val c = iand(ishr(bst.code_buf, 23), 511)
-    val r = fast_ac_get(fab, ha, c)
+): ScanNext(k) = let
+    val e = fac.[512 * ha + scan_peek9(src,nsrc,bst)]
 in
-    if ine(r, 0) then
-        decode_block_ac_fast{n}(fab, dqt, ha, tq, c, data, dbase, k, bst)
+    if e.s <> 0 then
+        decode_block_ac_fast{n}(e, dqt, tq, data, dbase, k, bst)
     else
-        decode_block_ac_slow(src, nsrc, hac, dqt, ha, tq, data, dbase, k, bst)
+        decode_block_ac_slow(src, nsrc, hf, hs, hl, dqt, 4 + ha, tq, data, dbase, k, bst)
 end
 
 (* The coefficient index only moves forward (every step adds at least one),
@@ -195,47 +249,42 @@ fun decode_block_ac_loop
     {n:jpg_len}
     {c:nat}
     {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {k:nat | k <= 64}
+    {a:nat | a < 4}
+    {k:nat | k < 64}
     .<64-k>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
-    ha: int,
+    ha: int(a),
     tq: int,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
     bst: &JpgBits(n) >> _
-): bool =
-    if k >= 64 then
+): bool = let
+    val k2 = decode_block_ac_step(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, k, bst)
+in
+    if k2 < 0 then
+        false
+    else if k2 >= 64 then
         true
-    else let
-        val res = decode_block_ac_step(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, k, bst)
-    in
-        if not(res.ok) then
-            false
-        else let
-            val k2 = airlock_int(res.k)
-        in
-            if k2 <= k then
-                false
-            else if k2 >= 64 then
-                true
-            else
-                decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, k2, bst)
-        end
-    end
+    else
+        decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, k2, bst)
+end
 
 fun decode_block_baseline{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     c_idx: JpgSel,
     tq: JpgSel,
@@ -245,13 +294,15 @@ fun decode_block_baseline{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
 ): bool = let
     val hd = jpg_hd(hdr, c_idx)
     val ha = jpg_ha(hdr, c_idx)
-    val t = huff_decode(src, nsrc, hdc, hd, bst)
+    val t = huff_decode(src, nsrc, hf, hs, hl, hd, bst)
 in
-    if ilt(t, 0) orelse igt(t, 15) then
+    if t < 0 then
+        false
+    else if t > 15 then
         false
     else let
         val diff =
-            if igt(t, 0) then
+            if t > 0 then
                 extend_receive(src, nsrc, bst, t)
             else
                 0
@@ -265,7 +316,7 @@ in
             val () = zero_block(data, dbase)
             val () = bufn_set32(data, dbase, imul(dc, dq0))
         in
-            decode_block_ac_loop(src, nsrc, hac, fab, dqt, ha, tq, data, dbase, 1, bst)
+            decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, 1, bst)
         end else
             false
     end
@@ -275,22 +326,26 @@ fun decode_prog_dc_first{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
     c_idx: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
-    sl: int,
+    sl: JpgNibble,
     bst: &JpgBits(n) >> _
 ): bool = let
     val () = zero_block(data, dbase)
     val hd = jpg_hd(hdr, c_idx)
-    val t = huff_decode(src, nsrc, hdc, hd, bst)
+    val t = huff_decode(src, nsrc, hf, hs, hl, hd, bst)
 in
-    if ilt(t, 0) orelse igt(t, 15) then
+    if t < 0 then
+        false
+    else if t > 15 then
         false
     else let
         val diff =
-            if igt(t, 0) then
+            if t > 0 then
                 extend_receive(src, nsrc, bst, t)
             else
                 0
@@ -299,7 +354,7 @@ in
         val dc = iadd(jpg_pred(hdr, c_idx), diff)
     in
         if coef_in_range(dc) then let
-            val sh = ishl(dc, sl)
+            val sh = shl_int(dc, sl)
         in
             if coef_in_range(sh) then let
                 val () = jpg_pred_set(hdr, c_idx, dc)
@@ -318,7 +373,7 @@ fun decode_prog_dc_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
     nsrc: int(n),
     data: !BufN(nd),
     dbase: int(db),
-    sl: int,
+    sl: JpgNibble,
     bst: &JpgBits(n) >> _
 ): bool = let
     val b = get_bit(src, nsrc, bst)
@@ -327,8 +382,8 @@ fun decode_prog_dc_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
      overflow however many refinement scans repeat); the dequantization at the
      end of the image then rejects it. *)
     val () =
-        if ieq(b, 1) andalso coef_in_range(cur) then
-            bufn_set32(data, dbase, iadd(cur, ishl(1, sl)))
+        if b = 1 andalso coef_in_range(cur) then
+            bufn_set32(data, dbase, iadd(cur, shl_int(1, sl)))
         else
             ()
 in
@@ -339,7 +394,9 @@ fun decode_block_prog_dc{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
     c_idx: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
@@ -349,181 +406,185 @@ fun decode_block_prog_dc{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     val sl = hdr.succ_low
 in
     if sh = 0 then
-        decode_prog_dc_first(src, nsrc, hdr, hdc, c_idx, data, dbase, sl, bst)
+        decode_prog_dc_first(src, nsrc, hdr, hf, hs, hl, c_idx, data, dbase, sl, bst)
     else
         decode_prog_dc_refine(src, nsrc, data, dbase, sl, bst)
 end
 
-fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
-    fab: !BufN(8192),
-    ha: int,
-    sl: int,
-    c: int,
+fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
+    e: FastAc,
+    sl: JpgNibble,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _
-): ScanRes = let
-    val r = fast_ac_get(fab, ha, c)
-    val run = iand(ishr(r, 4), 15)
-    val s = iand(r, 15)
-in
-    if igt(s, bst.code_bits) then
-        @{ok = false, k = k}
+): ScanNext(k) =
+    if not(fast_ac_take{n}(e, bst)) then
+        ~1
     else let
-        val () = bst.code_buf := ishl(bst.code_buf, s)
-        val () = bst.code_bits := isub(bst.code_bits, s)
-        val k1 = iadd(k, run)
+        val k1 = k + e.run
         val zig = dezigzag(k1)
-        (* ashr(r, 8) is in -128..127 and sl <= 13: the shift cannot wrap *)
-        val v = ishl(ashr(r, 8), sl)
+        (* the coefficient is in -128..127 and sl <= 13: the shift cannot wrap *)
+        val v = shl_int(e.cf, sl)
     in
         if coef_in_range(v) then let
             val () = bufn_set32(data, dbase + zig, v)
         in
-            @{ok = true, k = iadd(k1, 1)}
+            k1 + 1
         end else
-            @{ok = false, k = k}
+            ~1
     end
-end
 
-fun prog_ac_first_eob{n:jpg_len}{c:nat}(
+(* An end-of-band run of 2^run + (run more bits) blocks, this one included. *)
+fun prog_ac_first_eob{n:jpg_len}{c:nat}{r:nat | r < 15}(
     src: !BufN(c),
     nsrc: int(n),
-    run: int,
+    run: int(r),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): ScanRes = let
-    val eob0 = ishl(1, run)
+): void = let
+    val eob0 = shl_int(1, run)
     val eob =
-        if igt(run, 0) then
+        if run > 0 then
             iadd(eob0, get_bits(src, nsrc, bst, run))
         else
             eob0
-    val () = sst.eob_run := isub(eob, 1)
 in
-    @{ok = true, k = 64}
+    sst.eob_run := isub(eob, 1)
 end
 
-fun prog_ac_first_val{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun prog_ac_first_val
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {k1:nat | k1 <= 78}
+    {s:int | 1 <= s; s <= 15}
+(
     src: !BufN(c),
     nsrc: int(n),
-    sl: int,
+    sl: JpgNibble,
     data: !BufN(nd),
     dbase: int(db),
-    k1: int,
-    s: int,
+    k1: int(k1),
+    s: int(s),
     bst: &JpgBits(n) >> _
-): ScanRes = let
+): ScanNext(k1) = let
     val zig = dezigzag(k1)
     val diff = extend_receive(src, nsrc, bst, s)
     (* |diff| <= 32767 and sl <= 13: the shift stays below 2^28 *)
-    val v = ishl(diff, sl)
+    val v = shl_int(diff, sl)
 in
     if coef_in_range(v) then let
         val () = bufn_set32(data, dbase + zig, v)
     in
-        @{ok = true, k = iadd(k1, 1)}
+        k1 + 1
     end else
-        @{ok = false, k = k1}
+        ~1
 end
 
-fun prog_ac_first_slow{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun prog_ac_first_slow
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {t:nat | t < 8}
+    {k:nat | k < 64}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    ha: int,
-    sl: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    slot: int(t),
+    sl: JpgNibble,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): ScanRes = let
-    val rs = huff_decode(src, nsrc, hac, ha, bst)
+): ScanNext(k) = let
+    val rs = huff_decode(src, nsrc, hf, hs, hl, slot, bst)
 in
-    if ilt(rs, 0) then
-        @{ok = false, k = k}
+    if rs < 0 then
+        ~1
     else let
-        val s = iand(rs, 15)
-        val run = iand(ishr(rs, 4), 15)
+        val s = rs % 16
+        val run = rs / 16
     in
-        if ieq(s, 0) then (
-            if ilt(run, 15) then
-                prog_ac_first_eob(src, nsrc, run, bst, sst)
-            else
-                @{ok = true, k = iadd(k, 16)}
+        if s = 0 then (
+            if run < 15 then let
+                val () = prog_ac_first_eob(src, nsrc, run, bst, sst)
+            in
+                64
+            end else
+                k + 16
         ) else
-            prog_ac_first_val(src, nsrc, sl, data, dbase, iadd(k, run), s, bst)
+            prog_ac_first_val(src, nsrc, sl, data, dbase, k + run, s, bst)
     end
 end
 
-fun prog_ac_first_step{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun prog_ac_first_step
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {a:nat | a < 4}
+    {k:nat | k < 64}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
-    ha: int,
-    sl: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
+    ha: int(a),
+    sl: JpgNibble,
     data: !BufN(nd),
     dbase: int(db),
-    k: int,
+    k: int(k),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): ScanRes = let
-    val () =
-        if bst.code_bits < 16 then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val c = iand(ishr(bst.code_buf, 23), 511)
-    val r = fast_ac_get(fab, ha, c)
+): ScanNext(k) = let
+    val e = fac.[512 * ha + scan_peek9(src,nsrc,bst)]
 in
-    if ine(r, 0) then
-        prog_ac_first_fast{n}(fab, ha, sl, c, data, dbase, k, bst)
+    if e.s <> 0 then
+        prog_ac_first_fast{n}(e, sl, data, dbase, k, bst)
     else
-        prog_ac_first_slow(src, nsrc, hac, ha, sl, data, dbase, k, bst, sst)
+        prog_ac_first_slow(src, nsrc, hf, hs, hl, 4 + ha, sl, data, dbase, k, bst, sst)
 end
 
 fun prog_ac_first_loop
     {n:jpg_len}
     {c:nat}
     {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {k:nat | k <= 64}
+    {a:nat | a < 4}
+    {k:nat | k < 64}
     .<64-k>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
-    ha: int,
-    sl: int,
-    se: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
+    ha: int(a),
+    sl: JpgNibble,
+    se: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
 ): bool =
-    if igt(k, se) then
-        true
-    else if k >= 64 then
+    if k > se then
         true
     else let
-        val res = prog_ac_first_step(src, nsrc, hac, fab, ha, sl, data, dbase, k, bst, sst)
+        val k2 = prog_ac_first_step(src, nsrc, hf, hs, hl, fac, ha, sl, data, dbase, k, bst, sst)
     in
-        if not(res.ok) then
+        if k2 < 0 then
             false
-        else let
-            val k2 = airlock_int(res.k)
-        in
-            if k2 <= k then
-                false
-            else if k2 >= 64 then
-                true
-            else
-                prog_ac_first_loop(src, nsrc, hac, fab, ha, sl, se, data, dbase, k2, bst, sst)
-        end
+        else if k2 >= 64 then
+            true
+        else
+            prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, sl, se, data, dbase, k2, bst, sst)
     end
 
 fun refine_coeff{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{z:nat | z < 64}(
@@ -537,14 +598,14 @@ fun refine_coeff{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
 ): void = let
     val p = bufn_get32(data, dbase + zig)
 in
-    if ine(p, 0) then let
+    if p <> 0 then let
         val b = get_bit(src, nsrc, bst)
     in
         (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
        further (repeated refinement scans could otherwise walk it to INT_MAX);
        the end-of-image dequantization rejects it. bit <= 2^13. *)
-        if ieq(b, 1) andalso ieq(iand(p, bit), 0) andalso coef_in_range(p) then let
-            val next_p = if igt(p, 0) then iadd(p, bit) else isub(p, bit)
+        if b = 1 andalso ieq(iand(p, bit), 0) andalso coef_in_range(p) then let
+            val next_p = if p > 0 then iadd(p, bit) else isub(p, bit)
             val () = bufn_set32(data, dbase + zig, next_p)
         in
             ()
@@ -568,9 +629,9 @@ fun refine_eob_loop
     dbase: int(db),
     bit: int,
     k: int(k),
-    se: int
+    se: JpgByte
 ): void =
-    if igt(k, se) then
+    if k > se then
         ()
     else if k >= 64 then
         ()
@@ -587,22 +648,22 @@ fun refine_block_eob{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_
     data: !BufN(nd),
     dbase: int(db),
     bit: int,
-    k: int,
-    se: int
-): void = let
-    val kk = nat_of(k)
-in
-    if kk <= 64 then
-        refine_eob_loop(src, nsrc, bst, data, dbase, bit, kk, se)
+    k: JpgByte,
+    se: JpgByte
+): void =
+    if k <= 64 then
+        refine_eob_loop(src, nsrc, bst, data, dbase, bit, k, se)
     else
         ()
-end
 
+(* Walks from k to the zero coefficient after r more zeros (refining the
+   nonzero ones on the way) and stores s there; ~1 when the band ends first. *)
 fun refine_advance_loop
     {n:jpg_len}
     {c:nat}
     {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {k:nat | k <= 64}
+    {k0,k:nat | k0 <= k; k <= 64}
+    {r:nat | r <= 64}
     .<64-k>.
 (
     src: !BufN(c),
@@ -612,86 +673,85 @@ fun refine_advance_loop
     dbase: int(db),
     bit: int,
     s: int,
-    r: int,
+    r: int(r),
     k: int(k),
-    se: int
-): AdvanceRes =
-    if igt(k, se) then
-        @{k = k, done = true}
+    se: JpgByte
+): RefineNext(k0) =
+    if k > se then
+        ~1
     else if k >= 64 then
-        @{k = k, done = true}
+        ~1
     else let
         val zig = dezigzag(k)
         val p = bufn_get32(data, dbase + zig)
     in
-        if ine(p, 0) then let
+        if p <> 0 then let
             val () = refine_coeff(src, nsrc, bst, data, dbase, zig, bit)
         in
-            refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, r, k + 1, se)
-        end else if ieq(r, 0) then let
+            refine_advance_loop{n}{c}{nd,db}{k0,k + 1}(
+                src,
+                nsrc,
+                bst,
+                data,
+                dbase,
+                bit,
+                s,
+                r,
+                k + 1,
+                se
+            )
+        end else if r = 0 then let
             val () = bufn_set32(data, dbase + zig, s)
         in
-            @{k = k + 1, done = false}
+            k + 1
         end else
-            refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, isub(r, 1), k + 1, se)
+            refine_advance_loop{n}{c}{nd,db}{k0,k + 1}(
+                src,
+                nsrc,
+                bst,
+                data,
+                dbase,
+                bit,
+                s,
+                r - 1,
+                k + 1,
+                se
+            )
     end
 
-fun refine_advance_run{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
-    src: !BufN(c),
-    nsrc: int(n),
-    bst: &JpgBits(n) >> _,
-    data: !BufN(nd),
-    dbase: int(db),
-    bit: int,
-    s: int,
-    r: int,
-    k: int,
-    se: int
-): AdvanceRes = let
-    val kk = nat_of(k)
-in
-    if kk <= 64 then
-        refine_advance_loop(src, nsrc, bst, data, dbase, bit, s, r, kk, se)
-    else
-        @{k = k, done = true}
-end
-
-typedef RefineStepRes = @{
-    k = int,
-    ok = bool,
-    done = bool
-}
-
-fun prog_ac_refine_zero{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+(* The zeros a refinement code of size 0 skips: an end-of-band run (r0 < 15,
+   its length read into eob_run) walks off the band, so 64; r0 = 15 is a run
+   of 16 zeros, so 15 to pass before the next zero. *)
+fun refine_zero_run{n:jpg_len}{c:nat}{r0:nat | r0 < 16}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _,
-    data: !BufN(nd),
-    dbase: int(db),
-    bit: int,
-    se: int,
-    k: int,
-    r0: int
-): RefineStepRes =
-    if ilt(r0, 15) then let
-        val eob0 = isub(ishl(1, r0), 1)
+    r0: int(r0)
+): [r:nat | r <= 64] int(r) =
+    if r0 < 15 then let
+        val eob0 = isub(shl_int(1, r0), 1)
         val eob =
-            if igt(r0, 0) then
+            if r0 > 0 then
                 iadd(eob0, get_bits(src, nsrc, bst, r0))
             else
                 eob0
         val () = sst.eob_run := eob
-        val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, 0, 64, k, se)
     in
-        @{k = adv.k, ok = true, done = true}
-    end else let
-        val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, 0, 15, k, se)
-    in
-        @{k = adv.k, ok = true, done = adv.done}
-    end
+        64
+    end else
+        15
 
-fun prog_ac_refine_step{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+(* A refinement code of size 0 from k < 64: the next index, 64 when the block
+   is done (with r = 64 the walk runs off the band: there are not 64 zeros
+   left to pass). *)
+fun prog_ac_refine_zero
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {k:nat | k < 64}
+    {r0:nat | r0 < 16}
+(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
@@ -699,23 +759,47 @@ fun prog_ac_refine_step{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= 
     data: !BufN(nd),
     dbase: int(db),
     bit: int,
-    se: int,
-    k: int,
-    rs: int
-): RefineStepRes = let
-    val s0 = iand(rs, 15)
-    val r0 = iand(ishr(rs, 4), 15)
+    se: JpgByte,
+    k: int(k),
+    r0: int(r0)
+): RefineNext(k) = let
+    val r = refine_zero_run(src, nsrc, bst, sst, r0)
+    val adv = refine_advance_loop{n}{c}{nd,db}{k,k}(src, nsrc, bst, data, dbase, bit, 0, r, k, se)
 in
-    if ieq(s0, 0) then
+    if adv < 0 then 64 else adv
+end
+
+fun prog_ac_refine_step
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {k:nat | k < 64}
+(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    sst: &ScanState >> _,
+    data: !BufN(nd),
+    dbase: int(db),
+    bit: int,
+    se: JpgByte,
+    k: int(k),
+    rs: JpgByte
+): RefineNext(k) = let
+    val s0 = rs % 16
+    val r0 = rs / 16
+in
+    if s0 = 0 then
         prog_ac_refine_zero(src, nsrc, bst, sst, data, dbase, bit, se, k, r0)
-    else if ine(s0, 1) then
-        @{k = k, ok = false, done = true}
+    else if s0 <> 1 then
+        ~1
     else let
         val b = get_bit(src, nsrc, bst)
-        val s = if ieq(b, 1) then bit else isub(0, bit)
-        val adv = refine_advance_run(src, nsrc, bst, data, dbase, bit, s, r0, k, se)
+        val s = if b = 1 then bit else isub(0, bit)
+        val adv =
+            refine_advance_loop{n}{c}{nd,db}{k,k}(src, nsrc, bst, data, dbase, bit, s, r0, k, se)
     in
-        @{k = adv.k, ok = true, done = adv.done}
+        if adv < 0 then 64 else adv
     end
 end
 
@@ -723,59 +807,59 @@ fun prog_ac_refine_loop
     {n:jpg_len}
     {c:nat}
     {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
-    {k:nat | k <= 64}
+    {t:nat | t < 8}
+    {k:nat | k < 64}
     .<64-k>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    ha: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    slot: int(t),
     bit: int,
-    se: int,
+    se: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
 ): bool =
-    if igt(k, se) then
-        true
-    else if k >= 64 then
+    if k > se then
         true
     else let
-        val rs = huff_decode(src, nsrc, hac, ha, bst)
+        val rs = huff_decode(src, nsrc, hf, hs, hl, slot, bst)
     in
-        if ilt(rs, 0) then
+        if rs < 0 then
             false
         else let
-            val res = prog_ac_refine_step(src, nsrc, bst, sst, data, dbase, bit, se, k, rs)
+            val k2 = prog_ac_refine_step(src, nsrc, bst, sst, data, dbase, bit, se, k, rs)
         in
-            if not(res.ok) then
+            if k2 < 0 then
                 false
-            else if res.done then
+            else if k2 >= 64 then
                 true
-            else let
-                val k2 = airlock_int(res.k)
-            in
-                if k2 <= k then
-                    false
-                else if k2 >= 64 then
-                    true
-                else
-                    prog_ac_refine_loop(src, nsrc, hac, ha, bit, se, data, dbase, k2, bst, sst)
-            end
+            else
+                prog_ac_refine_loop(src, nsrc, hf, hs, hl, slot, bit, se, data, dbase, k2, bst, sst)
         end
     end
 
-fun decode_prog_ac_first{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_prog_ac_first
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {a:nat | a < 4}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
-    ha: int,
-    sl: int,
-    se: int,
-    ss: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
+    ha: int(a),
+    sl: JpgNibble,
+    se: JpgByte,
+    ss: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     bst: &JpgBits(n) >> _,
@@ -785,50 +869,57 @@ fun decode_prog_ac_first{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
         val () = sst.eob_run := isub(sst.eob_run, 1)
     in
         true
-    end else let
-        val kk = nat_of(ss)
-    in
-        if kk <= 64 then
-            prog_ac_first_loop(src, nsrc, hac, fab, ha, sl, se, data, dbase, kk, bst, sst)
-        else
-            true
-    end
-
-fun decode_prog_ac_refine_run{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
-    src: !BufN(c),
-    nsrc: int(n),
-    hac: !BufN(21056),
-    ha: int,
-    bit: int,
-    se: int,
-    ss: int,
-    data: !BufN(nd),
-    dbase: int(db),
-    bst: &JpgBits(n) >> _,
-    sst: &ScanState >> _
-): bool = let
-    val kk = nat_of(ss)
-in
-    if kk <= 64 then
-        prog_ac_refine_loop(src, nsrc, hac, ha, bit, se, data, dbase, kk, bst, sst)
+    end else if ss < 64 then
+        prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, sl, se, data, dbase, ss, bst, sst)
     else
         true
-end
 
-fun decode_prog_ac_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_prog_ac_refine_run
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {t:nat | t < 8}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hac: !BufN(21056),
-    ha: int,
-    sl: int,
-    se: int,
-    ss: int,
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    slot: int(t),
+    bit: int,
+    se: JpgByte,
+    ss: JpgByte,
+    data: !BufN(nd),
+    dbase: int(db),
+    bst: &JpgBits(n) >> _,
+    sst: &ScanState >> _
+): bool =
+    if ss < 64 then
+        prog_ac_refine_loop(src, nsrc, hf, hs, hl, slot, bit, se, data, dbase, ss, bst, sst)
+    else
+        true
+
+fun decode_prog_ac_refine
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+    {t:nat | t < 8}
+(
+    src: !BufN(c),
+    nsrc: int(n),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    slot: int(t),
+    sl: JpgNibble,
+    se: JpgByte,
+    ss: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
 ): bool = let
-    val bit = ishl(1, sl)
+    val bit = shl_int(1, sl)
 in
     if igt(sst.eob_run, 0) then let
         val () = sst.eob_run := isub(sst.eob_run, 1)
@@ -836,15 +927,17 @@ in
     in
         true
     end else
-        decode_prog_ac_refine_run(src, nsrc, hac, ha, bit, se, ss, data, dbase, bst, sst)
+        decode_prog_ac_refine_run(src, nsrc, hf, hs, hl, slot, bit, se, ss, data, dbase, bst, sst)
 end
 
 fun decode_block_prog_ac{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     c_idx: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
@@ -858,9 +951,9 @@ fun decode_block_prog_ac{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     val ha = jpg_ha(hdr, c_idx)
 in
     if sh = 0 then
-        decode_prog_ac_first(src, nsrc, hac, fab, ha, sl, se, ss, data, dbase, bst, sst)
+        decode_prog_ac_first(src, nsrc, hf, hs, hl, fac, ha, sl, se, ss, data, dbase, bst, sst)
     else
-        decode_prog_ac_refine(src, nsrc, hac, ha, sl, se, ss, data, dbase, bst, sst)
+        decode_prog_ac_refine(src, nsrc, hf, hs, hl, 4 + ha, sl, se, ss, data, dbase, bst, sst)
 end
 
 #endif

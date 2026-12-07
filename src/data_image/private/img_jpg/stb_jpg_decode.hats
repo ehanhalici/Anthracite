@@ -12,9 +12,10 @@ fun decode_mcu_subblock
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     planes: !BufN(np),
     val_b: !BufN(256),
@@ -27,7 +28,8 @@ fun decode_mcu_subblock
     py: int(py),
     bst: &JpgBits(n) >> _
 ): bool = let
-    val ok = decode_block_baseline(src, nsrc, hdr, hdc, hac, fab, dqt, c_idx, tq, blk_data, 0, bst)
+    val ok =
+        decode_block_baseline(src, nsrc, hdr, hf, hs, hl, fac, dqt, c_idx, tq, blk_data, 0, bst)
 in
     if not(ok) then
         false
@@ -65,9 +67,10 @@ fun decode_mcu_comp_y
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     planes: !BufN(np),
     val_b: !BufN(256),
@@ -91,9 +94,10 @@ fun decode_mcu_comp_y
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             dqt,
             planes,
             val_b,
@@ -117,9 +121,10 @@ fun decode_mcu_comp_y
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             dqt,
             planes,
             val_b,
@@ -140,9 +145,10 @@ fun decode_mcu_comp_y
                 src,
                 nsrc,
                 hdr,
-                hdc,
-                hac,
-                fab,
+                hf,
+                hs,
+                hl,
+                fac,
                 dqt,
                 planes,
                 val_b,
@@ -165,9 +171,10 @@ fun decode_mcu_comp{n:jpg_len}{c:nat}{np:nat}{mx,my:nat | mx < JPG_MCU_MAX; my <
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     planes: !BufN(np),
     val_b: !BufN(256),
@@ -183,9 +190,10 @@ in
         src,
         nsrc,
         hdr,
-        hdc,
-        hac,
-        fab,
+        hf,
+        hs,
+        hl,
+        fac,
         dqt,
         planes,
         val_b,
@@ -215,9 +223,10 @@ fun decode_mcu_comps
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     planes: !BufN(np),
     val_b: !BufN(256),
@@ -236,9 +245,10 @@ fun decode_mcu_comps
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             dqt,
             planes,
             val_b,
@@ -256,9 +266,10 @@ fun decode_mcu_comps
                 src,
                 nsrc,
                 hdr,
-                hdc,
-                hac,
-                fab,
+                hf,
+                hs,
+                hl,
+                fac,
                 dqt,
                 planes,
                 val_b,
@@ -281,9 +292,10 @@ fun decode_baseline_scan_loop
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     dqt: !BufN(1024),
     planes: !BufN(np),
     val_b: !BufN(256),
@@ -303,9 +315,10 @@ fun decode_baseline_scan_loop
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             dqt,
             planes,
             val_b,
@@ -323,9 +336,10 @@ fun decode_baseline_scan_loop
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             dqt,
             planes,
             val_b,
@@ -350,9 +364,10 @@ fun decode_baseline_scan_loop
                     src,
                     nsrc,
                     hdr,
-                    hdc,
-                    hac,
-                    fab,
+                    hf,
+                    hs,
+                    hl,
+                    fac,
                     dqt,
                     planes,
                     val_b,
@@ -372,9 +387,10 @@ fun decode_prog_block_in{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nd),
     c_idx: JpgSel,
     dbase: int(db),
@@ -382,9 +398,9 @@ fun decode_prog_block_in{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     sst: &ScanState >> _
 ): bool =
     if hdr.spec_start = 0 then
-        decode_block_prog_dc(src, nsrc, hdr, hdc, c_idx, coeffs, dbase, bst)
+        decode_block_prog_dc(src, nsrc, hdr, hf, hs, hl, c_idx, coeffs, dbase, bst)
     else
-        decode_block_prog_ac(src, nsrc, hdr, hac, fab, c_idx, coeffs, dbase, bst, sst)
+        decode_block_prog_ac(src, nsrc, hdr, hf, hs, hl, fac, c_idx, coeffs, dbase, bst, sst)
 
 (* The coefficient word of block (bx, by) of a component: its blocks start at
    word coff (the plane offset), cw = w2 / 8 blocks per row, 64 words each. *)
@@ -413,9 +429,10 @@ fun decode_prog_block_at
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
     w2: JpgPlaneSide,
@@ -428,7 +445,7 @@ fun decode_prog_block_at
     val dbase = coeff_block_word(coff, w2, bx, by)
 in
     if dbase + 64 <= bufn_capacity(coeffs) / 4 then
-        decode_prog_block_in(src, nsrc, hdr, hdc, hac, fab, coeffs, c_idx, dbase, bst, sst)
+        decode_prog_block_in(src, nsrc, hdr, hf, hs, hl, fac, coeffs, c_idx, dbase, bst, sst)
     else
         false
 end
@@ -444,9 +461,10 @@ fun decode_prog_mcu_comp
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
     w2: JpgPlaneSide,
@@ -467,9 +485,10 @@ fun decode_prog_mcu_comp
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             c_idx,
             w2,
@@ -490,9 +509,10 @@ fun decode_prog_mcu_comp
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             c_idx,
             w2,
@@ -510,9 +530,10 @@ fun decode_prog_mcu_comp
                 src,
                 nsrc,
                 hdr,
-                hdc,
-                hac,
-                fab,
+                hf,
+                hs,
+                hl,
+                fac,
                 coeffs,
                 c_idx,
                 w2,
@@ -532,9 +553,10 @@ fun decode_prog_mcu_one{n:jpg_len}{c:nat}{nk:nat}{mx,my:nat | mx < JPG_MCU_MAX; 
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
     mx: int(mx),
@@ -548,9 +570,10 @@ in
         src,
         nsrc,
         hdr,
-        hdc,
-        hac,
-        fab,
+        hf,
+        hs,
+        hl,
+        fac,
         coeffs,
         c_idx,
         cp.w2,
@@ -577,9 +600,10 @@ fun decode_prog_mcu_comps
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     mx: int(mx),
     my: int(my),
@@ -592,7 +616,8 @@ fun decode_prog_mcu_comps
         true
     else let
         val c_idx = jpg_order(hdr, k)
-        val ok = decode_prog_mcu_one(src, nsrc, hdr, hdc, hac, fab, coeffs, c_idx, mx, my, bst, sst)
+        val ok =
+            decode_prog_mcu_one(src, nsrc, hdr, hf, hs, hl, fac, coeffs, c_idx, mx, my, bst, sst)
     in
         if not(ok) then
             false
@@ -601,9 +626,10 @@ fun decode_prog_mcu_comps
                 src,
                 nsrc,
                 hdr,
-                hdc,
-                hac,
-                fab,
+                hf,
+                hs,
+                hl,
+                fac,
                 coeffs,
                 mx,
                 my,
@@ -624,9 +650,10 @@ fun decode_prog_scan_loop
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     mx: int(mx),
     my: int(my),
@@ -643,9 +670,10 @@ fun decode_prog_scan_loop
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             0,
             my + 1,
@@ -657,7 +685,7 @@ fun decode_prog_scan_loop
         )
     else let
         val ok =
-            decode_prog_mcu_comps(src, nsrc, hdr, hdc, hac, fab, coeffs, mx, my, ns, 0, bst, sst)
+            decode_prog_mcu_comps(src, nsrc, hdr, hf, hs, hl, fac, coeffs, mx, my, ns, 0, bst, sst)
     in
         if not(ok) then
             false
@@ -672,9 +700,10 @@ fun decode_prog_scan_loop
                     src,
                     nsrc,
                     hdr,
-                    hdc,
-                    hac,
-                    fab,
+                    hf,
+                    hs,
+                    hl,
+                    fac,
                     coeffs,
                     mx + 1,
                     my,
@@ -927,15 +956,16 @@ fun process_marker{n:jpg_len}{c:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     m: int
 ): bool =
     if ieq(m, JPG_MARK_DQT) then
         parse_dqt(src, nsrc, bst, dqt)
     else if ieq(m, JPG_MARK_DHT) then
-        parse_dht(src, nsrc, bst, hdc, hac, fab)
+        parse_dht(src, nsrc, bst, hf, hs, hl, fac)
     else if ieq(m, JPG_MARK_DRI) then
         parse_dri(src, nsrc, bst, hdr)
     else if ieq(m, JPG_MARK_APP0) orelse ieq(m, JPG_MARK_APP14) then
@@ -952,9 +982,10 @@ fun find_sof_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192)
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab
 ): bool = let
     val m = get_marker(src, nsrc, bst)
 in
@@ -965,7 +996,7 @@ in
     else if ieq(m, JPG_MARK_EOI) orelse ieq(m, JPG_MARK_NONE) then
         false
     else let
-        val ok = process_marker(src, nsrc, bst, hdr, dqt, hdc, hac, fab, m)
+        val ok = process_marker(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, m)
     in
         if not(ok) then
             false
@@ -975,7 +1006,7 @@ in
             if np <= p then
                 false
             else
-                find_sof_loop(src, nsrc, np, bst, hdr, dqt, hdc, hac, fab)
+                find_sof_loop(src, nsrc, np, bst, hdr, dqt, hf, hs, hl, fac)
         end
     end
 end
@@ -986,10 +1017,11 @@ fun find_sof{n:jpg_len}{c:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192)
-): bool = find_sof_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hdc, hac, fab)
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab
+): bool = find_sof_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hf, hs, hl, fac)
 
 (* Entropy-coded junk after a scan: the cursor strictly advances towards
    nsrc. The stream position is written back on every exit. *)
@@ -1034,9 +1066,10 @@ fun decode_prog_single_loop
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
     w2: JpgPlaneSide,
@@ -1055,9 +1088,10 @@ fun decode_prog_single_loop
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             c_idx,
             w2,
@@ -1074,9 +1108,10 @@ fun decode_prog_single_loop
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             c_idx,
             w2,
@@ -1099,9 +1134,10 @@ fun decode_prog_single_loop
                     src,
                     nsrc,
                     hdr,
-                    hdc,
-                    hac,
-                    fab,
+                    hf,
+                    hs,
+                    hl,
+                    fac,
                     coeffs,
                     c_idx,
                     w2,
@@ -1117,7 +1153,7 @@ fun decode_prog_single_loop
     end
 
 fun reset_entropy_for_scan{n:nat}(hdr: &JpgHeader, bst: &JpgBits(n) >> _): void = let
-    val () = bst.code_buf := 0
+    val () = bst.code_buf := 0u
     val () = bst.code_bits := 0
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE
@@ -1129,9 +1165,10 @@ fun decode_prog_single_comp{n:jpg_len}{c:nat}{nk:nat}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
@@ -1143,9 +1180,10 @@ in
         src,
         nsrc,
         hdr,
-        hdc,
-        hac,
-        fab,
+        hf,
+        hs,
+        hl,
+        fac,
         coeffs,
         c_idx,
         cp.w2,
@@ -1163,9 +1201,10 @@ fun decode_one_prog_scan{n:jpg_len}{c:nat}{nk:nat}(
     src: !BufN(c),
     nsrc: int(n),
     hdr: &JpgHeader,
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     bst: &JpgBits(n) >> _
 ): bool = let
@@ -1174,15 +1213,16 @@ fun decode_one_prog_scan{n:jpg_len}{c:nat}{nk:nat}(
     var sst: ScanState = scan_state_init(hdr.restart)
 in
     if ns = 1 then
-        decode_prog_single_comp(src, nsrc, hdr, hdc, hac, fab, coeffs, bst, sst)
+        decode_prog_single_comp(src, nsrc, hdr, hf, hs, hl, fac, coeffs, bst, sst)
     else
         decode_prog_scan_loop(
             src,
             nsrc,
             hdr,
-            hdc,
-            hac,
-            fab,
+            hf,
+            hs,
+            hl,
+            fac,
             coeffs,
             0,
             0,
@@ -1218,9 +1258,10 @@ fun prog_scan_step{n:jpg_len}{c:nat}{nk:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     m: int,
     m_next: &int >> _
@@ -1231,13 +1272,13 @@ fun prog_scan_step{n:jpg_len}{c:nat}{nk:nat}(
         if not(ok_sos) then
             false
         else let
-            val ok = decode_one_prog_scan(src, nsrc, hdr, hdc, hac, fab, coeffs, bst)
+            val ok = decode_one_prog_scan(src, nsrc, hdr, hf, hs, hl, fac, coeffs, bst)
             val () = m_next := get_marker_after_scan(src, nsrc, bst)
         in
             ok
         end
     end else let
-        val ok = process_marker(src, nsrc, bst, hdr, dqt, hdc, hac, fab, m)
+        val ok = process_marker(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, m)
         val () = m_next := get_marker(src, nsrc, bst)
     in
         ok
@@ -1252,9 +1293,10 @@ fun prog_scans_loop{n:jpg_len}{c:nat}{nk:nat}{p:nat | p <= n} .<n-p>. (
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     m: int
 ): bool =
@@ -1262,7 +1304,7 @@ fun prog_scans_loop{n:jpg_len}{c:nat}{nk:nat}{p:nat | p <= n} .<n-p>. (
         true
     else let
         var m_next: int = JPG_MARK_NONE
-        val ok = prog_scan_step(src, nsrc, bst, hdr, dqt, hdc, hac, fab, coeffs, m, m_next)
+        val ok = prog_scan_step(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m, m_next)
         val np = bst.src_pos
     in
         if not(ok) then
@@ -1270,7 +1312,7 @@ fun prog_scans_loop{n:jpg_len}{c:nat}{nk:nat}{p:nat | p <= n} .<n-p>. (
         else if np <= p then
             false
         else
-            prog_scans_loop(src, nsrc, np, bst, hdr, dqt, hdc, hac, fab, coeffs, m_next)
+            prog_scans_loop(src, nsrc, np, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m_next)
     end
 
 fun prog_scans{n:jpg_len}{c:nat}{nk:nat}(
@@ -1279,12 +1321,13 @@ fun prog_scans{n:jpg_len}{c:nat}{nk:nat}(
     bst: &JpgBits(n) >> _,
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     coeffs: !BufN(nk),
     m: int
-): bool = prog_scans_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hdc, hac, fab, coeffs, m)
+): bool = prog_scans_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
 
 #include "data_image/private/img_jpg/jpeg_baseline.hats"
 
@@ -1327,9 +1370,10 @@ fun decode_image_pass{n:jpg_len}{c,np:nat}(
     nsrc: int(n),
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     val_b: !BufN(256),
     blk_data: !BufN(256),
     planes: !BufN(np),
@@ -1338,7 +1382,7 @@ fun decode_image_pass{n:jpg_len}{c,np:nat}(
     if hdr.progressive <> 0 then let
         val [nk:int] coeffs = buf_index_open(buf_make(4 * hdr.plane_bytes))
         val m = get_marker(src, nsrc, bst)
-        val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hdc, hac, fab, coeffs, m)
+        val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
         val ok =
             if ok0 then
                 finish_prog_all(hdr, coeffs, planes, dqt, val_b)
@@ -1348,7 +1392,7 @@ fun decode_image_pass{n:jpg_len}{c,np:nat}(
     in
         ok
     end else
-        decode_baseline_all(src, nsrc, hdr, hdc, hac, fab, dqt, planes, val_b, blk_data, bst)
+        decode_baseline_all(src, nsrc, hdr, hf, hs, hl, fac, dqt, planes, val_b, blk_data, bst)
 
 fun jpg_rejected(wout: &int >> _, hout: &int >> _): Buf = let
     val () = wout := 0
@@ -1368,18 +1412,14 @@ fun render_output{np:nat}(
     val h = hdr.height
     val (pf | wh) = arith_mul_bounded{JPG_SIDE_MAX,JPG_SIDE_MAX}(w, h)
     prval () = arith_mul_nat_bound{JPG_SIDE_MAX,JPG_SIDE_MAX}(pf)
+    (* w >= 1: (w - 1) * h is a natural, so w * h >= h >= 1 *)
+    prval () = mul_nat_nat_nat(mul_add_const{~1}(pf))
     val size_bytes = JPG_COLOR_CHANNELS * wh
-    val [no:int] out_buf = buf_index_open(buf_make(size_bytes))
+    val out_buf = bufn_make(size_bytes)
     val rendered = render_rgba_output(hdr, planes, out_buf)
-    val sized =
-        if size_bytes <= bufn_capacity(out_buf) then let
-            val () = bufn_set_len(out_buf, size_bytes)
-        in
-            true
-        end else
-            false
+    val () = bufn_set_len(out_buf, size_bytes)
 in
-    if rendered andalso sized then let
+    if rendered then let
         val () = wout := w
         val () = hout := h
     in
@@ -1416,18 +1456,20 @@ fun stbi_jpeg_decode_buffers{n:jpg_len}{c:nat}(
     nsrc: int(n),
     hdr: &JpgHeader,
     dqt: !BufN(1024),
-    hdc: !BufN(21056),
-    hac: !BufN(21056),
-    fab: !BufN(8192),
+    hf: &HuffFast,
+    hs: &HuffSyms,
+    hl: &HuffLims,
+    fac: &FastAcTab,
     val_b: !BufN(256),
     blk_data: !BufN(256),
     bst: &JpgBits(n) >> _,
     wout: &int >> _,
     hout: &int >> _
 ): Buf =
-    if find_sof(src, nsrc, bst, hdr, dqt, hdc, hac, fab) then let
+    if find_sof(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac) then let
         val [np:int] planes = buf_index_open(buf_make(hdr.plane_bytes))
-        val ok = decode_image_pass(src, nsrc, hdr, dqt, hdc, hac, fab, val_b, blk_data, planes, bst)
+        val ok =
+            decode_image_pass(src, nsrc, hdr, dqt, hf, hs, hl, fac, val_b, blk_data, planes, bst)
     in
         if ok then
             render_and_release(hdr, planes, wout, hout)
@@ -1445,9 +1487,12 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
     var bst: JpgBits(n) = bitstream_init{n,2}(2)
     var hdr: JpgHeader = jpg_header_init()
     val dqt = bufn_make(1024)
-    val hdc = bufn_make(21056)
-    val hac = bufn_make(21056)
-    val fab = bufn_make(8192)
+    (* The Huffman tables live on the stack for the whole image: about 58 KB. *)
+    var hf: HuffFast
+    var hs: HuffSyms
+    var hl: HuffLims
+    var fac: FastAcTab
+    val () = huff_tables_init(hf, hs, hl, fac)
     val val_b = bufn_make(256)
     val blk_data = bufn_make(256)
     val res = stbi_jpeg_decode_buffers(
@@ -1455,9 +1500,10 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
         nsrc,
         hdr,
         dqt,
-        hdc,
-        hac,
-        fab,
+        hf,
+        hs,
+        hl,
+        fac,
         val_b,
         blk_data,
         bst,
@@ -1465,9 +1511,6 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
         hout
     )
     val () = bufn_free(dqt)
-    val () = bufn_free(hdc)
-    val () = bufn_free(hac)
-    val () = bufn_free(fab)
     val () = bufn_free(val_b)
     val () = bufn_free(blk_data)
 in
