@@ -22,9 +22,9 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
 (* Vacant is the transient placeholder of an array_exch loan and carries no payload: it is never a base candidate. *)
-fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun accepted{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    p: !OtPositionPayload,
+    p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     core: &GlyphCore,
@@ -34,21 +34,21 @@ fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     | PositionPayloadVacant() => false
     | PositionPayloadBase(t) =>
         glyph_position_mark_base_accept(m, s, core, previous)
-            orelse gpos_mark_matrix_target_n(b, t, core.glyph)
+            orelse gpos_mark_matrix_target_bound(b, t, core.glyph)
     | PositionPayloadLigature(t) =>
         not(core.multiplied)
             orelse ieq(core.component, 0)
-            orelse igt(gpos_mark_ligature_components_n(b, t, core.glyph), 0)
+            orelse igt(gpos_mark_ligature_components_bound(b, t, core.glyph), 0)
     | PositionPayloadSingle(t) => false
     | PositionPayloadPair(t) => false
     | PositionPayloadCursive(t) => false
     | PositionPayloadMark(t) => false
 
 (* The table at index count - left is the next one: left tables remain of the count. *)
-fun walk{nb:nat}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     node: GlyphNode(n),
@@ -62,10 +62,10 @@ in
         ()
     else let
         val index = count - left
-        var loan: OtPositionPayload = PositionPayloadVacant()
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        var loan: OtPositionPayloadOf(m) = PositionPayloadVacant()
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
         val keep = accepted(b, loan, m, s, core, previous)
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
         val () = ot_position_payload_dispose(loan)
         val () =
             if keep then

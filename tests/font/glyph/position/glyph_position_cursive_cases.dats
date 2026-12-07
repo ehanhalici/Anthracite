@@ -16,18 +16,14 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_cursive.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+#include "font/opentype/position/gpos_test_cursive.hats"
 
-fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposCursiveRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_cursive_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestCursiveRead =
+    test_cursive_parse(b, span, glyphs)
 
-fun glyph_position_cursive_t_bound{nb:nat}(
+fun glyph_position_cursive_t_at{nb:nat}{m:nat | m <= nb}(
     b: !BufN(nb),
-    table: !GposCursive,
+    table: !GposCursiveOf(m),
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -49,9 +45,37 @@ in
     end
 end
 
+fun glyph_position_cursive_t_bound{nb:nat}(
+    b: !BufN(nb),
+    table: !TestCursive,
+    metadata: !GlyphMetadata,
+    positioned: GlyphPositioned(0),
+    flags: OtLookupFlags,
+    set: int,
+    selection: GlyphSelection,
+    direction: GlyphPositionDirection
+): GlyphPositionResult = let
+    val+ TestCursive(m, inner) = table
+in
+    (* The table was bound to the first m bytes of its image: the one comparison of the query. *)
+    if m <= bufn_capacity(b) then
+        glyph_position_cursive_t_at(
+            b,
+            inner,
+            metadata,
+            positioned,
+            flags,
+            set,
+            selection,
+            direction
+        )
+    else
+        GlyphPositionResult(positioned, PositionReference(), 0, 0)
+end
+
 fun glyph_position_cursive_t(
     b: !Buf,
-    table: !GposCursive,
+    table: !TestCursive,
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -79,12 +103,12 @@ datatype CursiveTestRoot =
       FirstRoot
     | LastRoot
 
-fun cursive_position_test_failed(): GposCursive = anth_die_box()
+fun cursive_position_test_failed(): TestCursive = anth_die_box()
 
-fun table(b: !Buf): GposCursive =
+fun table(b: !Buf): TestCursive =
     case+ gpos_cursive_parse_t(b, position_test_span(b), 128) of
-    | ~CursiveRejected(e) => cursive_position_test_failed()
-    | ~CursiveAccepted(t) => t
+    | ~TestCursiveRejected(e) => cursive_position_test_failed()
+    | ~TestCursiveAccepted(t) => t
 
 fun flags(root: CursiveTestRoot): OtLookupFlags =
     @{
@@ -157,7 +181,7 @@ fun check(
                 + position_test_values(p, 1, xc, 0, xoc, yc)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_cursive_dispose(t)
+    and () = test_cursive_dispose(t)
     and () = buf_free(b)
 in
     errors
@@ -212,7 +236,7 @@ fun reverse(): Nat = let
                 + position_test_values(p, 4, 0, 0, 0, 160)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_cursive_dispose(t)
+    and () = test_cursive_dispose(t)
     and () = buf_free(b)
 in
     errors

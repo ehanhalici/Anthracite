@@ -15,14 +15,10 @@ staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_cursive.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_cursive_contracts.sats"
+#include "font/opentype/position/gpos_test_cursive.hats"
 
-fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposCursiveRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_cursive_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestCursiveRead =
+    test_cursive_parse(b, span, glyphs)
 
 fun fixture(): Buf = let
     val b = buf_make(65552)
@@ -38,11 +34,11 @@ in
     b
 end
 
-fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !GposCursive, i: int, acc: Nat): Nat =
+fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestCursive, i: int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let
-        val r = gpos_cursive_query(b, t, i)
+        val r = test_cursive_query(b, t, i)
         val entry =
             case+ r.entry.kind of
             | AnchorMissing() => true
@@ -59,10 +55,10 @@ implement gpos_cursive_test_stress() = let
     val b = fixture()
     val errors = (
         case+ gpos_cursive_parse_t(b, ot_fixture_span(b), 16382) of
-        | ~CursiveRejected(e) => 1
-        | ~CursiveAccepted(t) => let
+        | ~TestCursiveRejected(e) => 1
+        | ~TestCursiveAccepted(t) => let
                 val errors: Nat = queries(16382, b, t, 0, 0)
-                val () = gpos_cursive_dispose(t)
+                val () = test_cursive_dispose(t)
             in
                 errors
             end

@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_value_cache_types.sats"
@@ -37,43 +38,58 @@ datavtype GposPairSetRead(n:int) =
     | PairSetsAccepted(n) of (GposPairSets(n, n), Nat)
     | PairSetsRejected(n) of OtError
 
-(* A checked set owns the value rows [start, start+2*count) of a cache of m rows: validated once
-   per set at ingest, so every row index of a found pair is below m by type. *)
-typedef GposPairSetOf(m:int) = [s,c:nat | s + 2 * c <= m; c <= 65535] @{
-    span = OtSpan,
+(* A checked set lies in the first m bytes of the image it was parsed from and owns the value rows
+   [start, start+2*count) of a cache of r rows: both validated once per set at ingest, so the search of
+   a set is a proven read of any image of at least m bytes and every row index of a found pair is below
+   r by type. *)
+typedef GposPairSetOf(m:int,r:int) = [o,l,s,c:nat |
+    o + l <= m;
+    o + l <= SZ_MAX;
+    s + 2 * c <= r;
+    c <= 65535
+] @{
+    span = OtSpanAt(o, l),
     count = int(c),
     start = int(s),
     floor = Nat
 }
 
-datavtype GposPairTable(n:int,m:int) =
-    | {n,m:nat}{l:addr} GposPairTable(n, m) of (arrayptr(GposPairSetOf(m), l, n), int(n))
+datavtype GposPairTable(m:int,n:int,r:int) =
+    | {m,n,r:nat}{l:addr} GposPairTable(m, n, r) of (arrayptr(GposPairSetOf(m, r), l, n), int(n))
 
 datavtype GposPairPartial(n:int) =
     | {i:nat | i <= n} PairValuesPartial(n) of OtValueCache(n, i)
     | PairValuesRejected(n) of OtError
 
-typedef GposPairInfoOf(t:int) = @{
+(* The coverage and both class definitions are bound to the first m bytes of the image the subtable
+   was parsed from: a query of them is a proven read of any image of at least m bytes. A table of explicit
+   pairs has no class definition: its two are the vacant ones. *)
+typedef GposPairInfoOf(m:int,t:int) = @{
     span = OtSpan,
-    coverage = OtCoverageInfoOf(t),
+    coverage = OtCoverageBoundOf(m, t),
     formats = GposPairFormat,
-    firstClass = OtClassInfo,
-    secondClass = OtClassInfo,
+    firstClass = OtClassDefBoundOf(m),
+    secondClass = OtClassDefBoundOf(m),
     firstCount = natLte(65535),
     secondCount = natLte(65535),
     glyphs = Nat
 }
 
-typedef GposPairInfo = [t:nat] GposPairInfoOf(t)
+typedef GposPairInfo(m:int) = [t:nat] GposPairInfoOf(m, t)
 
-datavtype GposPairs =
-    | {n,m:nat} PairGlyphs of (GposPairInfoOf(n), GposPairTable(n, m), OtValueCache(m, m))
-    | {n:nat} PairClasses of (GposPairInfo, OtValueCache(n, n))
-    | PairNoOpClasses of GposPairInfo
+(* The subtable bound to the first m bytes of its image. *)
+datavtype GposPairsOf(m:int) =
+    | {n,r:nat} PairGlyphsAt(m) of (
+          GposPairInfoOf(m, n),
+          GposPairTable(m, n, r),
+          OtValueCache(r, r)
+      )
+    | {n:nat} PairClassesAt(m) of (GposPairInfo(m), OtValueCache(n, n))
+    | PairNoOpClassesAt(m) of GposPairInfo(m)
 
-datavtype GposPairRead =
-      PairAccepted of GposPairs
-    | PairRejected of OtError
+datavtype GposPairBoundRead(m:int) =
+      PairBoundAccepted(m) of GposPairsOf(m)
+    | PairBoundRejected(m) of OtError
 
 typedef GposPairView = @{
     matched = bool,

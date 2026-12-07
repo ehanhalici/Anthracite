@@ -14,73 +14,80 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun reject{n,m,j:nat | j <= m}(
-    info: GposPairInfoOf(n),
+fun reject{im,n,m,j:nat | j <= m}(
+    info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(n, m),
+    table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j)
-): GposPairRead = let
+): GposPairBoundRead(im) = let
     val () = gpos_pair_sets_dispose(sets)
     and () = gpos_pair_table_dispose(table)
     and () = ot_value_cache_dispose(cache)
 in
-    PairRejected(ot_error(OtReference(), info.span))
+    PairBoundRejected(ot_error(OtReference(), info.span))
 end
 
-fun complete{n,m,j:nat | j <= m}(
-    info: GposPairInfoOf(n),
+fun complete{im,n,m,j:nat | j <= m}(
+    info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(n, m),
+    table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j)
-): GposPairRead =
+): GposPairBoundRead(im) =
     if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then let
         val () = gpos_pair_sets_dispose(sets)
     in
-        PairAccepted(PairGlyphs(info, table, cache))
+        PairBoundAccepted(PairGlyphsAt(info, table, cache))
     end else
         reject(info, sets, table, cache)
 
 (* One check per set: its rows [start, start+2*count) must lie in the m rows. The row total of
    the raw parse makes it true; it is checked here once so that queries index by type. The start
-   is tested against the rows first so that the sum is never formed past them. *)
-fun typed{bn,n,m,j,i:nat | j <= m; i < n} .<n-i,0>. (
+   is tested against the rows first so that the sum is never formed past them. The set's span is bound
+   to the image here too (once per set, at parse): the search of a set at query time reads it with no
+   comparison. *)
+fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; i < n} .<n-i,0>. (
     index: int(i),
     b: !BufN(bn),
-    info: GposPairInfoOf(n),
+    image: int(im),
+    info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(n, m),
+    table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j),
     set: GposPairSet,
     capacity: int(m)
-): GposPairRead = let
+): GposPairBoundRead(im) = let
     val s = set.start
     and c = set.count
     and sets_n = gpos_pair_sets_count(sets)
+    val sp = ot_span_lift(set.span)
 in
-    if s <= capacity then (
+    if not(ot_span_in(image, sp)) then
+        reject(info, sets, table, cache)
+    else if s <= capacity then (
         if 2 * c <= capacity - s then let
             val () = gpos_pair_table_put(
                 table,
                 index,
-                @{span = set.span, count = c, start = s, floor = set.floor}
+                @{span = sp, count = c, start = s, floor = set.floor}
             )
         in
             (* the next index is written as the sets that are left less one: index < n *)
-            fill(sets_n - ((sets_n - index) - 1), b, info, sets, table, cache, capacity)
+            fill(sets_n - ((sets_n - index) - 1), b, image, info, sets, table, cache, capacity)
         end else
             reject(info, sets, table, cache)
     ) else
         reject(info, sets, table, cache)
 end
-and fill{bn,n,m,j,i:nat | i <= n; j <= m} .<n-i,1>. (
+and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m} .<n-i,1>. (
     index: int(i),
     b: !BufN(bn),
-    info: GposPairInfoOf(n),
+    image: int(im),
+    info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
-    table: GposPairTable(n, m),
+    table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j),
     capacity: int(m)
-): GposPairRead =
+): GposPairBoundRead(im) =
     if index = gpos_pair_sets_count(sets) then
         complete(info, sets, table, cache)
     else let
@@ -91,18 +98,19 @@ and fill{bn,n,m,j,i:nat | i <= n; j <= m} .<n-i,1>. (
                 val () = gpos_pair_sets_dispose(sets)
                 and () = gpos_pair_table_dispose(table)
             in
-                PairRejected(e)
+                PairBoundRejected(e)
             end
-        | ~PairValuesPartial(next) => typed(index, b, info, sets, table, next, set, capacity)
+        | ~PairValuesPartial(next) => typed(index, b, image, info, sets, table, next, set, capacity)
     end
 
-implement gpos_pair_set_ingest{bn,n,m}(b, info, sets, count) =
+implement gpos_pair_set_ingest{bn,im,n,m}(b, image, info, sets, count) =
     fill(
         0,
         b,
+        image,
         info,
         sets,
-        gpos_pair_table_make{n,m}(gpos_pair_sets_count(sets)),
+        gpos_pair_table_make{im,n,m}(gpos_pair_sets_count(sets)),
         ot_value_cache_make(count),
         count
     )

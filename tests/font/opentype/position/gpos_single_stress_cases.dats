@@ -14,14 +14,10 @@ staload "font/opentype/position/gpos_value_contracts.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
 staload "font/opentype/position/gpos_single_contracts.sats"
+#include "font/opentype/position/gpos_test_single.hats"
 
-fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposSingleRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_single_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
+    test_single_parse(b, span, glyphs)
 
 fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
@@ -32,11 +28,11 @@ fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
         rows(n - 1, b, (i + 1))
     end
 
-fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !GposSingle, i: int, acc: Nat): Nat =
+fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestSingle, i: int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let
-        val r = gpos_single_query(b, t, i)
+        val r = test_single_query(b, t, i)
         val expected =
             if ilt(i, WORD16_SIGN_BIT) then
                 i
@@ -74,10 +70,10 @@ fun indexed(): Nat = let
     val b = fixture()
     val errors = (
         case+ gpos_single_parse_t(b, ot_fixture_span(b), 32763) of
-        | ~PositionSingleRejected(e) => 1
-        | ~PositionSingleAccepted(t) => let
+        | ~TestSingleRejected(e) => 1
+        | ~TestSingleAccepted(t) => let
                 val errors: Nat = queries(32763, b, t, 0, 0)
-                val () = gpos_single_dispose(t)
+                val () = test_single_dispose(t)
             in
                 errors
             end
@@ -87,11 +83,11 @@ in
     errors
 end
 
-fun zero_queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !GposSingle, i: int, acc: Nat): Nat =
+fun zero_queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestSingle, i: int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let
-        val r = gpos_single_query(b, t, i)
+        val r = test_single_query(b, t, i)
     in
         zero_queries(
             n - 1,
@@ -106,10 +102,10 @@ fun empty_values(): Nat = let
     val b = ot_fixture_words("0002 0008 0000 FFFF 0002 0001 0000 FFFE 0000")
     val errors = (
         case+ gpos_single_parse_t(b, ot_fixture_span(b), WORD16_MAX_VALUE) of
-        | ~PositionSingleRejected(e) => 1
-        | ~PositionSingleAccepted(t) => let
+        | ~TestSingleRejected(e) => 1
+        | ~TestSingleAccepted(t) => let
                 val errors: Nat = zero_queries(WORD16_MAX_VALUE, b, t, 0, 0)
-                val () = gpos_single_dispose(t)
+                val () = test_single_dispose(t)
             in
                 errors
             end

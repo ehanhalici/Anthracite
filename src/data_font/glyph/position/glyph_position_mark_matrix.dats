@@ -17,9 +17,9 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_mark.sats"
 
-fun execute{nb:nat}{kind:int}{gm:nat | gm <= nb}(
+fun execute{nb:nat}{m:nat | m <= nb}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     m: !GlyphMetadataOf(gm),
     p: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -59,7 +59,7 @@ end
 implement glyph_position_mark_matrix(b, t, m, p, flags, set, selection) = let
     val+ PositionAccumulating(run, scale) = p
     var meta: GlyphRunMeta = glyph_run_meta(run)
-    val status = glyph_position_mark_check(m, meta, gpos_mark_matrix_glyphs(t), flags, set)
+    val status = glyph_position_mark_check(m, meta, gpos_mark_matrix_glyphs_of(t), flags, set)
 in
     if glyph_position_ready(status) then
         execute(b, t, m, p, flags, set, selection)

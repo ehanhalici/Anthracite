@@ -44,75 +44,51 @@ in
     end
 end
 
-fun class_unbound(): GposMarkMatrixView = let
-    val () = println!("event=gpos_mark_matrix status=rejected reason=mark_record_outside_image")
+(* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
+   of the image the table was bound to: a proven read of any image of at least m bytes. *)
+implement gpos_mark_matrix_query_bound{kind}{nb,m}(b, table, mark, target) = let
+    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
 in
-    missing()
-end
-
-(* The mark's record lies inside the mark array (its type), and the array lies in the first m
-   bytes of the image it was parsed from: read with fewer, it is a logged no-match. *)
-fun slots{m,a,g,t,i:nat | i < a}{nb:nat}(
-    b: !BufN(nb),
-    info: GposMarkInfoOf(m, a, g),
-    marks: !OtAnchorCache(a, a),
-    targets: !OtAnchorCache(t, t),
-    mark: int(i),
-    target: int
-): GposMarkMatrixView = let
-    val array = info.markArray
-    val len = bufn_len(b)
-in
-    if info.image <= len then let
-        val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, mark)))
+    let
+        val s = ot_coverage_slot_bound{nb,m}(b, info.marks, mark)
     in
-        attached(marks, targets, mark, class, iadd(imul(target, info.classes), class))
-    end else
-        class_unbound()
-end
-
-(* The mark coverage (small) is searched first: a glyph that is not a mark (most of a Latin run)
-   leaves before the base coverage (every base glyph) is searched. Both must match, so the order
-   does not change the answer. *)
-implement gpos_mark_matrix_query_n(b, table, mark, target) = let
-    val+ GposMarkMatrix(domain, info, marks, targets) = table
-    val s = ot_coverage_slot_n(b, info.marks, mark)
-in
-    if s.found then let
-        val t = ot_coverage_index_n(b, info.targets, target)
-    in
-        if t.found then
-            slots(b, info, marks, targets, s.at, t.index)
-        else
+        if s.found then let
+            val t = ot_coverage_index_bound{nb,m}(b, info.targets, target)
+        in
+            if t.found then let
+                val array = info.markArray
+                val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, s.at)))
+            in
+                attached(marks, targets, s.at, class, iadd(imul(t.index, info.classes), class))
+            end else
+                missing()
+        end else
             missing()
-    end else
-        missing()
+    end
 end
 
-implement gpos_mark_matrix_query(b, table, mark, target) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_matrix_query_n(b, table, mark, target)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-implement gpos_mark_matrix_dispose(table) = let
-    val+ ~GposMarkMatrix(domain, info, marks, targets) = table
+implement gpos_mark_matrix_dispose_of(table) = let
+    val+ ~GposMarkMatrixAt(domain, info, marks, targets) = table
     val () = ot_anchor_cache_dispose(marks)
 in
     ot_anchor_cache_dispose(targets)
 end
 
-implement gpos_mark_matrix_glyphs(table) = let
-    val+ GposMarkMatrix(domain, info, marks, targets) = table
+implement gpos_mark_matrix_glyphs_of(table) = let
+    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
 in
     info.glyphs
 end
 
-implement gpos_mark_matrix_target_n(b, table, glyph) = let
-    val+ GposMarkMatrix(domain, info, marks, targets) = table
-    val index = ot_coverage_index_n(b, info.targets, glyph)
+implement gpos_mark_matrix_target_bound{kind}{nb,m}(b, table, glyph) = let
+    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
+    val index = ot_coverage_index_bound{nb,m}(b, info.targets, glyph)
 in
     index.found
+end
+
+implement gpos_mark_matrix_domain_of(table) = let
+    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
+in
+    domain
 end

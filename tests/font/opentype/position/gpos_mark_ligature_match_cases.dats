@@ -17,14 +17,10 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_ligature_contracts.sats"
+#include "font/opentype/position/gpos_test_mark_ligature.hats"
 
-fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposMarkLigatureRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_ligature_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead =
+    test_mark_ligature_parse(b, span, glyphs)
 
 implement mark_ligature_fixture() =
     ot_fixture_words(
@@ -33,14 +29,14 @@ implement mark_ligature_fixture() =
 
 fun sample(
     b: !Buf,
-    t: !GposMarkLigature,
+    t: !TestMarkLigature,
     mark: int,
     target: int,
     component: int,
     x: int,
     y: int
 ): Nat = let
-    val r = gpos_mark_ligature_query(b, t, mark, target, component)
+    val r = test_mark_ligature_query(b, t, mark, target, component)
 in
     if r.matched andalso ieq(r.target.anchor.x, x) andalso ieq(r.target.anchor.y, y) then
         0
@@ -48,16 +44,16 @@ in
         1
 end
 
-fun missing(b: !Buf, t: !GposMarkLigature, mark: int, target: int, component: int): Nat = let
-    val r = gpos_mark_ligature_query(b, t, mark, target, component)
+fun missing(b: !Buf, t: !TestMarkLigature, mark: int, target: int, component: int): Nat = let
+    val r = test_mark_ligature_query(b, t, mark, target, component)
 in
     if r.matched then 1 else 0
 end
 
 fun parsed(b: !Buf): Nat =
     case+ gpos_mark_ligature_parse_t(b, ot_fixture_span(b), 10) of
-    | ~MarkLigatureRejected(e) => 1
-    | ~MarkLigatureAccepted(t) => let
+    | ~TestMarkLigatureRejected(e) => 1
+    | ~TestMarkLigatureAccepted(t) => let
             val errors: Nat =
                 sample(b, t, 7, 5, 0, 100, 200)
                     + sample(b, t, 8, 5, 0, 300, 400)
@@ -70,7 +66,7 @@ fun parsed(b: !Buf): Nat =
                     + missing(b, t, 7, 6, 1)
                     + missing(b, t, 9, 5, 0)
                     + missing(b, t, 7, 4, 0)
-            val () = gpos_mark_ligature_dispose(t)
+            val () = test_mark_ligature_dispose(t)
         in
             errors
         end

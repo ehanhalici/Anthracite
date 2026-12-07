@@ -15,25 +15,20 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
+#include "font/opentype/position/gpos_test_mark_matrix.hats"
 
 fun gpos_mark_matrix_parse_t{kind:int}(
     b: !Buf,
     span: OtSpan,
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixRead(kind) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_matrix_parse(b, span, glyphs, domain)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+): TestMarkMatrixRead(kind) = test_mark_matrix_parse(b, span, glyphs, domain)
 
 fun reject(b: !Buf, s: OtSpan, glyphs: int): Nat =
     case+ gpos_mark_matrix_parse_t(b, s, glyphs, MarkToBase()) of
-    | ~MarkMatrixRejected(e) => 0
-    | ~MarkMatrixAccepted(t) => let
-            val () = gpos_mark_matrix_dispose(t)
+    | ~TestMarkMatrixRejected(e) => 0
+    | ~TestMarkMatrixAccepted(t) => let
+            val () = test_mark_matrix_dispose(t)
         in
             1
         end

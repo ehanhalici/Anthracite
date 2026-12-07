@@ -13,6 +13,7 @@ staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
+staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_mark_shared_work.sats"
 
 (* Both coverage totals are the counts the arrays name, the mark records fit their array and name a
@@ -34,8 +35,8 @@ fun accepted
     b: !BufN(n),
     image: int(m),
     root: OtSpanAt(o, l),
-    marks: OtCoverageInfoOf(a),
-    targets: OtCoverageInfoOf(g),
+    marks: OtCoverageBoundOf(m, a),
+    targets: OtCoverageBoundOf(m, g),
     classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     target: OtSpanAt(to, tl),
@@ -56,7 +57,6 @@ in
         MarkHeaderRejected(ot_error(OtCapacity(), mark))
     else
         MarkHeaderAccepted(@{
-            image = image,
             marks = marks,
             targets = targets,
             markArray = mark,
@@ -80,8 +80,8 @@ fun target
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
-    marks: OtCoverageInfoOf(a),
-    targets: OtCoverageInfoOf(g),
+    marks: OtCoverageBoundOf(m, a),
+    targets: OtCoverageBoundOf(m, g),
     classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     glyphs: Nat
@@ -98,7 +98,17 @@ in
             accepted(b, image, s, marks, targets, classes, mark, child.span, glyphs)
 end
 
-implement gpos_mark_arrays{n,m,o,l,a,g}(b, image, s, marks, targets, classes, glyphs) = let
+(* Both coverages are parsed from spans inside the image: they are bound to its first m bytes once,
+   here, so that no query of them compares again. *)
+fun bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
+    b: !BufN(n),
+    image: int(m),
+    s: OtSpanAt(o, l),
+    marks: OtCoverageBoundOf(m, a),
+    targets: OtCoverageBoundOf(m, g),
+    classes: GposClasses,
+    glyphs: Nat
+): GposMarkHeaderRead(m) = let
     val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 8), 12)
 in
     case+ child.kind of
@@ -110,3 +120,11 @@ in
         else
             target(b, image, s, marks, targets, classes, child.span, glyphs)
 end
+
+implement gpos_mark_arrays{n,m,o,l,a,g}(b, image, s, marks, targets, classes, glyphs) =
+    case+ ot_coverage_bind(image, marks) of
+    | ~None_vt() => MarkHeaderRejected(ot_error(OtBounds(), s))
+    | ~Some_vt(mb) =>
+        case+ ot_coverage_bind(image, targets) of
+        | ~None_vt() => MarkHeaderRejected(ot_error(OtBounds(), s))
+        | ~Some_vt(tb) => bound(b, image, s, mb, tb, classes, glyphs)

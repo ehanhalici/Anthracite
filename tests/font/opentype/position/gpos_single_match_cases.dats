@@ -14,25 +14,21 @@ staload "font/opentype/position/gpos_value_contracts.sats"
 staload "data_font/opentype/position/gpos_single_types.sats"
 staload "data_font/opentype/position/gpos_single.sats"
 staload "font/opentype/position/gpos_single_contracts.sats"
+#include "font/opentype/position/gpos_test_single.hats"
 
-fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposSingleRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_single_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
+    test_single_parse(b, span, glyphs)
 
 fun check(b: !Buf, glyph: int, xp: int, xa: int, matched: bool): Nat =
     case+ gpos_single_parse_t(b, ot_fixture_span(b), 10) of
-    | ~PositionSingleRejected(e) => 1
-    | ~PositionSingleAccepted(t) => let
-            val r = gpos_single_query(b, t, glyph)
+    | ~TestSingleRejected(e) => 1
+    | ~TestSingleAccepted(t) => let
+            val r = test_single_query(b, t, glyph)
             val ok =
                 (r.matched = matched)
                     andalso ieq(r.value.units.xPlace, xp)
                     andalso ieq(r.value.units.xAdvance, xa)
-            val () = gpos_single_dispose(t)
+            val () = test_single_dispose(t)
         in
             if ok then 0 else 1
         end
@@ -65,11 +61,11 @@ fun device(): Nat = let
     val b = ot_fixture_words("0001 0008 0010 000E 0001 0001 0005 0005 0006 0001 B000")
     val errors: Nat =
         case+ gpos_single_parse_t(b, ot_fixture_span(b), 10) of
-        | ~PositionSingleRejected(e) => 1
-        | ~PositionSingleAccepted(t) => let
-                val r = gpos_single_query(b, t, 5)
+        | ~TestSingleRejected(e) => 1
+        | ~TestSingleAccepted(t) => let
+                val r = test_single_query(b, t, 5)
                 val sample = ot_value_sample(b, r.value, 5)
-                val () = gpos_single_dispose(t)
+                val () = test_single_dispose(t)
             in
                 if r.matched andalso ieq(sample.xPlace.pixels, ~2) then
                     0

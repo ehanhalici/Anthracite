@@ -10,7 +10,8 @@ typedef GraphHeader = @{
 fun header(entry: !OtPositionGraphEntry): GraphHeader =
     case+ entry of
     | PositionGraphDirect(t) => let
-            val+ OtPositionLookup(h, a, glyphs, tables) = t
+            val+ OtPositionLookup(m, inner) = t
+            val+ OtPositionLookupAt(h, a, glyphs, tables) = inner
         in
             @{vacant = false, header = h}
         end

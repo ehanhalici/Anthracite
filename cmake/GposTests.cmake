@@ -1,6 +1,7 @@
 file(GLOB_RECURSE GPOS_VALUE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/gpos_value_*.dats"
   "${CMAKE_SOURCE_DIR}/src/data_font/gpos_adjustment_*.dats"
-  "${CMAKE_SOURCE_DIR}/src/data_font/gpos_anchor_*.dats")
+  "${CMAKE_SOURCE_DIR}/src/data_font/gpos_anchor_*.dats"
+  "${CMAKE_SOURCE_DIR}/src/data_font/gpos_image_*.dats")
 set(GPOS_VALUE_C_SOURCES "")
 foreach(SOURCE ${GPOS_VALUE_SOURCES})
   get_filename_component(MODULE "${SOURCE}" NAME_WE)

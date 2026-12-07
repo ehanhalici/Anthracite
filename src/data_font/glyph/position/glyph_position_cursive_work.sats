@@ -43,9 +43,9 @@ fun glyph_position_cursive_connect{n:nat}(
     second: GlyphNode(n),
     delta: GlyphAnchorOffset
 ): GlyphPositionStatus
-fun glyph_position_cursive_step{nb:nat}{n:nat}(
+fun glyph_position_cursive_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposCursive,
+    t: !GposCursiveOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     scale: GlyphScale,
@@ -55,9 +55,9 @@ fun glyph_position_cursive_step{nb:nat}{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n)
 ): GlyphCursiveStep
-fun glyph_position_cursive_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_cursive_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposCursive,
+    t: !GposCursiveOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

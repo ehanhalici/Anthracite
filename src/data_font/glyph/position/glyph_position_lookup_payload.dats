@@ -18,9 +18,9 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun mark{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
+fun mark{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

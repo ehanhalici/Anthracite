@@ -41,7 +41,7 @@ end
 
 implement glyph_position_pair_apply(b, t, s, scale, cache, first, second, core) = let
     val second_core = glyph_storage_core(s, second)
-    val query = gpos_pair_query_n(b, t, core.glyph, second_core.glyph)
+    val query = gpos_pair_query_bound(b, t, core.glyph, second_core.glyph)
     val first_links = glyph_storage_links(s, first)
     and second_links = glyph_storage_links(s, second)
     val next =

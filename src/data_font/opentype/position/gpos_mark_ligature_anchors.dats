@@ -22,15 +22,15 @@ fun complete{m,a,g,t,i:nat | i <= t}(
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     cache: OtAnchorCache(t, i)
-): GposMarkLigatureRead =
+): GposMarkLigatureBoundRead(m) =
     if ot_anchor_cache_filled(cache) = ot_anchor_cache_count(cache) then
-        MarkLigatureAccepted(GposMarkLigature(info, marks, groups, cache))
+        MarkLigatureBoundAccepted(GposMarkLigatureAt(info, marks, groups, cache))
     else let
         val () = ot_anchor_cache_dispose(marks)
         and () = ot_anchor_cache_dispose(cache)
         val () = gpos_ligature_groups_dispose(groups)
     in
-        MarkLigatureRejected(ot_error(OtReference(), info.targetArray))
+        MarkLigatureBoundRejected(ot_error(OtReference(), info.targetArray))
     end
 
 (* The groups are the targets' (at most a uint16): the next index is below the count. *)
@@ -41,7 +41,7 @@ fun fill{bn,m,a,g,i:nat | m <= bn; g <= 65535; i <= g}{t,j:nat | j <= t} .<g-i>.
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     cache: OtAnchorCache(t, j)
-): GposMarkLigatureRead =
+): GposMarkLigatureBoundRead(m) =
     if index = gpos_ligature_groups_count(groups) then
         complete(info, marks, groups, cache)
     else let
@@ -52,7 +52,7 @@ fun fill{bn,m,a,g,i:nat | m <= bn; g <= 65535; i <= g}{t,j:nat | j <= t} .<g-i>.
                 val () = ot_anchor_cache_dispose(marks)
                 val () = gpos_ligature_groups_dispose(groups)
             in
-                MarkLigatureRejected(e)
+                MarkLigatureBoundRejected(e)
             end
         | ~LigatureAnchorsPartial(next) => fill(index + 1, b, info, marks, groups, next)
     end

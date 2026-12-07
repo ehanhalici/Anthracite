@@ -80,9 +80,9 @@ fun parent{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
             | NeighborReference() => @{status = PositionReference(), node = ~1}
         end
 
-fun candidate{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
+fun candidate{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -106,9 +106,9 @@ fun candidate{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     end else
         @{status = PositionReady(), matched = false}
 
-fun next_base{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
+fun next_base{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     selection: GlyphSelection,
@@ -122,7 +122,7 @@ fun next_base{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     else if not(glyph_pass_selected(selection, core.mask)) then
         base
     else if glyph_position_mark_base_accept(metadata, s, core, previous)
-        orelse gpos_mark_matrix_target_n(b, t, core.glyph)
+        orelse gpos_mark_matrix_target_bound(b, t, core.glyph)
     then
         node
     else
@@ -132,11 +132,19 @@ fun contribution(step: GlyphMarkStep): GlyphBit = if step.matched then 1 else 0
 
 (* Every visited node takes at most one from the unmatched count, which starts at live and is never below the hops
    left; the match count is live - unmatched, so no counter is ever incremented. *)
-fun walk{nb:nat}{n,live:nat}{kind:int}{k,u:nat | k <= u; u <= live}{gm:nat | gm <= nb} .<k>. (
+fun walk
+    {nb:nat}
+    {m:nat | m <= nb}
+    {n,live:nat}
+    {kind:int}
+    {k,u:nat | k <= u; u <= live}
+    {gm:nat | gm <= nb}
+    .<k>.
+(
     live: int(live),
     left: int(k),
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -202,7 +210,7 @@ fun walk{nb:nat}{n,live:nat}{kind:int}{k,u:nat | k <= u; u <= live}{gm:nat | gm 
             end
 
 implement glyph_position_mark_matrix_walk(b, t, m, s, meta, scale, f, set, selection, c) = let
-    val+ GposMarkMatrix(domain, info, a, d) = t
+    val domain = gpos_mark_matrix_domain_of(t)
     val live = meta.live
 in
     case+ glyph_storage_link(s, meta.head) of

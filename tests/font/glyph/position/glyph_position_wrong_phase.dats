@@ -8,9 +8,9 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_single.sats"
 
-fun illegal{nb:nat}{gm:nat | gm <= nb}(
+fun illegal{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposSingle,
+    t: !GposSingleOf(m),
     m: !GlyphMetadataOf(gm),
     p: GlyphPositioned(1),
     f: OtLookupFlags

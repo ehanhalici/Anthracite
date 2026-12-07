@@ -12,9 +12,9 @@ typedef GlyphPairStep = @{
     matched = bool
 }
 
-fun glyph_position_pair_apply{nb:nat}{n:nat}(
+fun glyph_position_pair_apply{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     s: !GlyphStorage(n),
     scale: GlyphScale,
     cache: !GlyphPositionCache(n),
@@ -22,9 +22,9 @@ fun glyph_position_pair_apply{nb:nat}{n:nat}(
     second: GlyphNode(n),
     core: &GlyphCore
 ): GlyphPairStep
-fun glyph_position_pair_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_pair_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

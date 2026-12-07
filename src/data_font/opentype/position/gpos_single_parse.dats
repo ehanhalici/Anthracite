@@ -28,11 +28,11 @@ fun values{t,k,bn,o,l,a,fl,z:nat | o + l <= bn; o + l <= SZ_MAX; a <= fl; fl <= 
     floor: int(fl),
     encoding: GposSingleEncoding(t, k),
     glyphs: Nat
-): GposSingleRead =
+): GposSingleBoundRead(bn) =
     case+ ot_value_cache_read_at(b, s, at, cached, f, floor) of
-    | ~ValueCacheRejected(e) => PositionSingleRejected(e)
-    | ~ValueCacheAccepted(cache) => PositionSingleAccepted(GposSingle(
-            @{image = bufn_capacity(b), coverage = c, encoding = encoding, glyphs = glyphs},
+    | ~ValueCacheRejected(e) => PositionSingleBoundRejected(e)
+    | ~ValueCacheAccepted(cache) => PositionSingleBoundAccepted(GposSingleAt(
+            @{coverage = c, encoding = encoding, glyphs = glyphs},
             cache
         ))
 
@@ -46,14 +46,14 @@ fun indexed{t,k,bn,o,l,a,fl,z:nat | o + l <= bn; o + l <= SZ_MAX; a <= fl; fl <=
     count: int(k),
     floor: int(fl),
     glyphs: Nat
-): GposSingleRead =
+): GposSingleBoundRead(bn) =
     if c.total = count then (
         if f.size = 0 then
             values(b, s, c, f, at, 1, floor, PositionUniform(), glyphs)
         else
             values(b, s, c, f, at, count, floor, PositionIndexed(), glyphs)
     ) else
-        PositionSingleRejected(ot_error(OtCoverageIndex(), s))
+        PositionSingleBoundRejected(ot_error(OtCoverageIndex(), s))
 
 fun covered{t,k,bn,o,l,a,fl,z:nat | o + l <= bn; o + l <= SZ_MAX; a <= fl; fl <= l}(
     b: !BufN(bn),
@@ -65,7 +65,7 @@ fun covered{t,k,bn,o,l,a,fl,z:nat | o + l <= bn; o + l <= SZ_MAX; a <= fl; fl <=
     floor: int(fl),
     encoding: SingleKind,
     glyphs: Nat
-): GposSingleRead =
+): GposSingleBoundRead(bn) =
     case+ encoding of
     | KindUniform() => values(b, s, c, f, at, 1, floor, PositionUniform(), glyphs)
     | KindIndexed() => indexed(b, s, c, f, at, count, floor, glyphs)
@@ -80,9 +80,9 @@ fun bind{t,k,bn,o,l,a,fl,z:nat | o + l <= bn; o + l <= SZ_MAX; a <= fl; fl <= l}
     floor: int(fl),
     encoding: SingleKind,
     glyphs: Nat
-): GposSingleRead =
+): GposSingleBoundRead(bn) =
     case+ ot_coverage_bind(bufn_capacity(b), c0) of
-    | ~None_vt() => PositionSingleRejected(ot_error(OtBounds(), s))
+    | ~None_vt() => PositionSingleBoundRejected(ot_error(OtBounds(), s))
     | ~Some_vt(c) => covered(b, s, c, f, at, count, floor, encoding, glyphs)
 
 (* The count rows of the format after the head end at the floor: the row total is the product of
@@ -95,22 +95,22 @@ fun coverage{n,o,l,a,c,z:nat | o + l <= n; o + l <= SZ_MAX; 6 <= a; a <= l; c <=
     at: int(a),
     count: int(c),
     encoding: SingleKind
-): GposSingleRead = let
+): GposSingleBoundRead(n) = let
     val (pf | rows) = arith_mul_bounded{65535,16}(count, f.size)
     prval () = mul_nat_nat_nat(pf)
     val floor = at + rows
 in
     if floor > s.length then
-        PositionSingleRejected(ot_error(OtBounds(), s))
+        PositionSingleBoundRejected(ot_error(OtBounds(), s))
     else let
         val target = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), floor)
     in
         case+ target.kind of
-        | ChildMissing() => PositionSingleRejected(ot_error(OtBounds(), s))
-        | ChildInvalid() => PositionSingleRejected(ot_error(OtBounds(), s))
+        | ChildMissing() => PositionSingleBoundRejected(ot_error(OtBounds(), s))
+        | ChildInvalid() => PositionSingleBoundRejected(ot_error(OtBounds(), s))
         | ChildPresent() =>
             case+ ot_coverage_parse_n(b, target.span, glyphs) of
-            | ~CoverageRejected(e) => PositionSingleRejected(e)
+            | ~CoverageRejected(e) => PositionSingleBoundRejected(e)
             | ~CoverageAccepted(c0) => bind(b, s, c0, f, at, count, floor, encoding, glyphs)
     end
 end
@@ -120,40 +120,42 @@ fun format_of{n,o,l,z:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; z <= 16}(
     s: OtSpanAt(o, l),
     glyphs: Nat,
     f: OtValueFormatOf(z)
-): GposSingleRead =
+): GposSingleBoundRead(n) =
     case+ ot_u16_at(b, s, 0) of
     | 1 => coverage(b, s, glyphs, f, 6, 1, KindUniform())
     | 2 =>
         if s.length < 8 then
-            PositionSingleRejected(ot_error(OtBounds(), s))
+            PositionSingleBoundRejected(ot_error(OtBounds(), s))
         else
             coverage(b, s, glyphs, f, 8, ot_u16_at(b, s, 6), KindIndexed())
-    | _ => PositionSingleRejected(ot_error(OtFormat(), s))
+    | _ => PositionSingleBoundRejected(ot_error(OtFormat(), s))
 
-implement gpos_single_parse_n{n,o,l}(b, s, glyphs) = let
+fun parse_at{n,o,l:nat | o + l <= n}(
+    b: !BufN(n),
+    s: OtSpanAt(o, l),
+    glyphs: int
+): GposSingleBoundRead(n) = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
 in
     if s.length < 6 then
-        PositionSingleRejected(ot_error(OtBounds(), s))
+        PositionSingleBoundRejected(ot_error(OtBounds(), s))
     else let
         val g = ot_glyph_domain_of(glyphs)
     in
         if g > 0 then
             case+ ot_value_format_word(ot_u16_at(b, s, 4)) of
-            | ~ValueFormatRejected() => PositionSingleRejected(ot_error(OtFormat(), s))
+            | ~ValueFormatRejected() => PositionSingleBoundRejected(ot_error(OtFormat(), s))
             | ~ValueFormatAccepted(f) => format_of(b, s, g, f)
         else
-            PositionSingleRejected(ot_error(OtGlyphDomain(), s))
+            PositionSingleBoundRejected(ot_error(OtGlyphDomain(), s))
     end
 end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposSingleRead = let
+implement gpos_single_parse_bound{nb}(b, s0, glyphs) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then
-        gpos_single_parse_n(b, s, glyphs)
+        parse_at(b, s, glyphs)
     else
-        PositionSingleRejected(ot_error(OtBounds(), s0))
+        PositionSingleBoundRejected(ot_error(OtBounds(), s0))
 end
-
-implement gpos_single_parse(b, s, glyphs) = parse_bound(b, s, glyphs)

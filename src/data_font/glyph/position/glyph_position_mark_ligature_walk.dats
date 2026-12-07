@@ -19,9 +19,9 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun candidate{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkLigature,
+    t: !GposMarkLigatureOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -39,9 +39,9 @@ fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     else
         @{status = PositionReady(), matched = false}
 
-fun next_base{nb:nat}{gm:nat | gm <= nb}(
+fun next_base{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkLigature,
+    t: !GposMarkLigatureOf(m),
     metadata: !GlyphMetadataOf(gm),
     selection: GlyphSelection,
     node: GlyphLinkId,
@@ -54,7 +54,7 @@ fun next_base{nb:nat}{gm:nat | gm <= nb}(
         base
     else if not(core.multiplied)
         orelse ieq(core.component, 0)
-        orelse igt(gpos_mark_ligature_components_n(b, t, core.glyph), 0)
+        orelse igt(gpos_mark_ligature_components_bound(b, t, core.glyph), 0)
     then
         node
     else
@@ -64,11 +64,11 @@ fun contribution(step: GlyphMarkStep): GlyphBit = if step.matched then 1 else 0
 
 (* Every visited node takes at most one from the unmatched count, which starts at live and is never below the hops
    left; the match count is live - unmatched, so no counter is ever incremented. *)
-fun walk{nb:nat}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
     live: int(live),
     left: int(k),
     b: !BufN(nb),
-    t: !GposMarkLigature,
+    t: !GposMarkLigatureOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

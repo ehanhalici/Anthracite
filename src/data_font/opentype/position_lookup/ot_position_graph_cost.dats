@@ -44,9 +44,9 @@ in
     contexts(n, t, total)
 end
 
-fun direct{n,i:nat | i <= n} .<i>. (
+fun direct{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtPositionTables(n, n),
+    t: !OtPositionTables(m, n, n),
     total: llint
 ): llint = let
     val+ OtPositionTables(pf, gc | rows, n, filled) = t
@@ -55,17 +55,17 @@ in
         total
     else let
         val at = left - 1
-        var loan: OtPositionPayload = PositionPayloadVacant()
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(at), loan)
+        var loan: OtPositionPayloadOf(m) = PositionPayloadVacant()
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(at), loan)
         val next = total + ot_position_payload_bytes(loan) + 1024LL
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(at), loan)
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(at), loan)
         val () = ot_position_payload_dispose(loan)
     in
         direct(at, t, next)
     end
 end
 
-fun direct_all{n:nat}(t: !OtPositionTables(n, n), total: llint): llint = let
+fun direct_all{m,n:nat}(t: !OtPositionTables(m, n, n), total: llint): llint = let
     val+ OtPositionTables(pf, gc | rows, n, filled) = t
 in
     direct(n, t, total)
@@ -75,7 +75,8 @@ implement ot_position_graph_entry_bytes(entry) =
     case+ entry of
     | PositionGraphVacant() => 0LL
     | PositionGraphDirect(t) => let
-            val+ OtPositionLookup(h, a, glyphs, tables) = t
+            val+ OtPositionLookup(m, inner) = t
+            val+ OtPositionLookupAt(h, a, glyphs, tables) = inner
         in
             direct_all(tables, 1024LL)
         end

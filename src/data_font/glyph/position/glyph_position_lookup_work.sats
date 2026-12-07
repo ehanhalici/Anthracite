@@ -19,18 +19,18 @@ fun glyph_position_lookup_check{gm:nat}(
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
 ): GlyphPositionStatus
-fun glyph_position_lookup_single{nb:nat}{n:nat}(
+fun glyph_position_lookup_single{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposSingle,
+    t: !GposSingleOf(m),
     scale: GlyphScale,
     c: !GlyphPositionCache(n),
     node: GlyphNode(n),
     core: &GlyphCore,
     next: GlyphLinkId
 ): GlyphPairStep
-fun glyph_position_lookup_pair{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_pair{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -43,9 +43,9 @@ fun glyph_position_lookup_pair{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     core: &GlyphCore,
     next: GlyphLinkId
 ): GlyphPairStep
-fun glyph_position_lookup_cursive{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_cursive{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposCursive,
+    t: !GposCursiveOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -68,9 +68,9 @@ fun glyph_position_lookup_mark{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     selection: GlyphSelection,
     node: GlyphNode(n)
 ): GlyphMarkParent
-fun glyph_position_lookup_payload{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    p: !OtPositionPayload,
+    p: !OtPositionPayloadOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -111,9 +111,9 @@ fun glyph_position_parents_set{n:nat}(
     parent: GlyphLink(n)
 ): void
 fun glyph_position_parents_dispose{n:nat}(parents: GlyphPositionParents(n)): void
-fun glyph_position_lookup_tables{nb:nat}{n,k:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_tables{nb:nat}{m:nat | m <= nb}{n,k:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -126,9 +126,9 @@ fun glyph_position_lookup_tables{nb:nat}{n,k:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     bases: !GlyphPositionBases(k)
 ): GlyphPairStep
-fun glyph_position_lookup_refresh{nb:nat}{n,k:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_refresh{nb:nat}{m:nat | m <= nb}{n,k:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     node: GlyphNode(n),

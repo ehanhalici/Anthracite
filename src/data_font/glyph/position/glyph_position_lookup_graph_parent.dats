@@ -3,9 +3,9 @@
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "data_font/opentype/position/gpos_mark_ligature.sats"
 
-fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun accepted{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    p: !OtPositionPayload,
+    p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     core: &GlyphCore,
@@ -14,21 +14,21 @@ fun accepted{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     case+ p of
     | PositionPayloadBase(t) =>
         glyph_position_mark_base_accept(m, s, core, previous)
-            orelse gpos_mark_matrix_target_n(b, t, core.glyph)
+            orelse gpos_mark_matrix_target_bound(b, t, core.glyph)
     | PositionPayloadLigature(t) =>
         not(core.multiplied)
             orelse ieq(core.component, 0)
-            orelse igt(gpos_mark_ligature_components_n(b, t, core.glyph), 0)
+            orelse igt(gpos_mark_ligature_components_bound(b, t, core.glyph), 0)
     | PositionPayloadVacant() => false
     | PositionPayloadSingle(t) => false
     | PositionPayloadPair(t) => false
     | PositionPayloadCursive(t) => false
     | PositionPayloadMark(t) => false
 
-fun walk{nb:nat}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
     left: int(r),
     b: !BufN(nb),
-    p: !OtPositionPayload,
+    p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -67,7 +67,7 @@ fun walk{nb:nat}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
                     )
             end
 
-fun required(p: !OtPositionPayload): bool =
+fun required{m:nat}(p: !OtPositionPayloadOf(m)): bool =
     case+ p of
     | PositionPayloadBase(t) => true
     | PositionPayloadLigature(t) => true

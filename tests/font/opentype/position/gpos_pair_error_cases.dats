@@ -15,20 +15,16 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
+#include "font/opentype/position/gpos_test_pair.hats"
 
-fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposPairRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_pair_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestPairRead =
+    test_pair_parse(b, span, glyphs)
 
 fun reject(b: !Buf, s: OtSpan, glyphs: int): Nat =
     case+ gpos_pair_parse_t(b, s, glyphs) of
-    | ~PairRejected(e) => 0
-    | ~PairAccepted(t) => let
-            val () = gpos_pair_dispose(t)
+    | ~TestPairRejected(e) => 0
+    | ~TestPairAccepted(t) => let
+            val () = test_pair_dispose(t)
         in
             1
         end

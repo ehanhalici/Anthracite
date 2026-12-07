@@ -33,4 +33,4 @@ fun gpos_ligature_anchors{bn,m,a,g,t:nat | m <= bn}(
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     count: int(t)
-): GposMarkLigatureRead
+): GposMarkLigatureBoundRead(m)

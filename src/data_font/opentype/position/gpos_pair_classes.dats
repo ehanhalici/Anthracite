@@ -12,6 +12,7 @@ staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
+staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
 (* n rows of y bytes fit in x bytes when n is at most the quotient: the product is below x. *)
@@ -61,7 +62,8 @@ in
 end
 
 fun second
-    {n,o,l,t,x,y,q,fl:nat |
+    {n,m,o,l,t,x,y,q,fl:nat |
+        m <= n;
         o + l <= n;
         o + l <= SZ_MAX;
         16 <= l;
@@ -73,44 +75,52 @@ fun second
     }
 (
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
-    c: OtCoverageInfoOf(t),
+    c: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
     glyphs: Nat,
     floor: int(fl),
     cells: int(q),
     first: OtClassInfo
-): GposPairRead =
+): GposPairBoundRead(m) =
     case+ class_at(b, s, 10, floor, glyphs) of
-    | ~ClassRejected(e) => PairRejected(e)
+    | ~ClassRejected(e) => PairBoundRejected(e)
     | ~ClassAccepted(next) => let
             val n = ot_u16n(b, s, 12)
             and m = ot_u16n(b, s, 14)
         in
             if first.maximum >= n orelse next.maximum >= m then
-                PairRejected(ot_error(OtReference(), s))
+                PairBoundRejected(ot_error(OtReference(), s))
             else
-                gpos_pair_matrix(
-                    b,
-                    s,
-                    @{
-                        span = s,
-                        coverage = c,
-                        formats = f,
-                        firstClass = first,
-                        secondClass = next,
-                        firstCount = n,
-                        secondCount = m,
-                        glyphs = glyphs
-                    },
-                    f,
-                    cells,
-                    floor
-                )
+                (* The class definitions are bound to the image once, here. *)
+                case+ ot_classdef_bind(image, first) of
+                | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
+                | ~Some_vt(fb) =>
+                    case+ ot_classdef_bind(image, next) of
+                    | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
+                    | ~Some_vt(nb2) => gpos_pair_matrix(
+                            b,
+                            s,
+                            @{
+                                span = s,
+                                coverage = c,
+                                formats = f,
+                                firstClass = fb,
+                                secondClass = nb2,
+                                firstCount = n,
+                                secondCount = m,
+                                glyphs = glyphs
+                            },
+                            f,
+                            cells,
+                            floor
+                        )
         end
 
 fun first
-    {n,o,l,t,x,y,q,fl:nat |
+    {n,m,o,l,t,x,y,q,fl:nat |
+        m <= n;
         o + l <= n;
         o + l <= SZ_MAX;
         16 <= l;
@@ -122,19 +132,21 @@ fun first
     }
 (
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
-    c: OtCoverageInfoOf(t),
+    c: OtCoverageBoundOf(m, t),
     f: GposPairFormatOf(x, y),
     glyphs: Nat,
     floor: int(fl),
     cells: int(q)
-): GposPairRead =
+): GposPairBoundRead(m) =
     case+ class_at(b, s, 8, floor, glyphs) of
-    | ~ClassRejected(e) => PairRejected(e)
-    | ~ClassAccepted(one) => second(b, s, c, f, glyphs, floor, cells, one)
+    | ~ClassRejected(e) => PairBoundRejected(e)
+    | ~ClassAccepted(one) => second(b, image, s, c, f, glyphs, floor, cells, one)
 
 fun covered
-    {n,o,l,x,y,q,fl:nat |
+    {n,m,o,l,x,y,q,fl:nat |
+        m <= n;
         o + l <= n;
         o + l <= SZ_MAX;
         16 <= l;
@@ -146,20 +158,26 @@ fun covered
     }
 (
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
     f: GposPairFormatOf(x, y),
     glyphs: Nat,
     floor: int(fl),
     cells: int(q)
-): GposPairRead =
+): GposPairBoundRead(m) =
     case+ gpos_pair_coverage(b, s, floor, glyphs) of
-    | ~CoverageRejected(e) => PairRejected(e)
-    | ~CoverageAccepted(c) => first(b, s, c, f, glyphs, floor, cells)
+    | ~CoverageRejected(e) => PairBoundRejected(e)
+    | ~CoverageAccepted(c0) => (
+            case+ ot_coverage_bind(image, c0) of
+            | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
+            | ~Some_vt(c) => first(b, image, s, c, f, glyphs, floor, cells)
+        )
 
 (* A record has bytes: the class1 rows of class2 records end at 16 + class1 * row, which the table
    must hold; the cells are class1 * class2 and no more than those bytes. *)
 fun rows
-    {n,o,l,x,y,a,c:nat |
+    {n,m,o,l,x,y,a,c:nat |
+        m <= n;
         o + l <= n;
         o + l <= SZ_MAX;
         16 <= l;
@@ -173,17 +191,18 @@ fun rows
     }
 (
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
     f: GposPairFormatOf(x, y),
     glyphs: Nat,
     class1: int(a),
     class2: int(c)
-): GposPairRead = let
+): GposPairBoundRead(m) = let
     val [r:int] (pfr | row) = arith_mul_bounded{65535,32}(class2, f.stride)
     prval () = mul_pos_pos_pos(pfr)
 in
     if class1 > (s.length - 16) / row then
-        PairRejected(ot_error(OtBounds(), s))
+        PairBoundRejected(ot_error(OtBounds(), s))
     else let
         prval pfp = mul_make{a,r}()
         prval () = rows_bound{l - 16,r,a}(pfp)
@@ -195,23 +214,23 @@ in
         val cells = class1 * class2
         val floor = 16 + class1 * row
     in
-        covered(b, s, f, glyphs, floor, cells)
+        covered(b, image, s, f, glyphs, floor, cells)
     end
 end
 
-implement gpos_pair_classes{n,o,l,x,y}(b, s, glyphs, f) =
+implement gpos_pair_classes{n,m,o,l,x,y}(b, image, s, glyphs, f) =
     if s.length < 16 then
-        PairRejected(ot_error(OtBounds(), s))
+        PairBoundRejected(ot_error(OtBounds(), s))
     else let
         val class1 = ot_u16n(b, s, 12)
         and class2 = ot_u16n(b, s, 14)
     in
         if class1 = 0 then
-            PairRejected(ot_error(OtFormat(), s))
+            PairBoundRejected(ot_error(OtFormat(), s))
         else if class2 = 0 then
-            PairRejected(ot_error(OtFormat(), s))
+            PairBoundRejected(ot_error(OtFormat(), s))
         else if f.stride = 0 then
-            covered(b, s, f, glyphs, 16, 0)
+            covered(b, image, s, f, glyphs, 16, 0)
         else
-            rows(b, s, f, glyphs, class1, class2)
+            rows(b, image, s, f, glyphs, class1, class2)
     end

@@ -28,42 +28,42 @@ fun anchors{n:nat}(c: !OtAnchorCache(n, n)): llint =
     g0int2int_int_llint(ot_anchor_cache_count(c))
         * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtAnchorSlot>))
 
-fun pairs(t: !GposPairs): llint =
+fun pairs_of{m:nat}(t: !GposPairsOf(m)): llint =
     case+ t of
-    | PairGlyphs(info, sets, c) => let
+    | PairGlyphsAt(info, sets, c) => let
             val+ GposPairTable(rows, n) = sets
         in
             values(c)
                 + g0int2int_int_llint(n)
                     * g0int2int_int_llint(g0uint2int_size_int(sizeof<GposPairSet>))
         end
-    | PairClasses(info, c) => values(c)
-    | PairNoOpClasses(info) => 0LL
+    | PairClassesAt(info, c) => values(c)
+    | PairNoOpClassesAt(info) => 0LL
 
-fun matrix{kind:int}(t: !GposMarkMatrix(kind)): llint = let
-    val+ GposMarkMatrix(d, info, a, c) = t
+fun matrix{kind:int}{m:nat}(t: !GposMarkMatrixOf(kind, m)): llint = let
+    val+ GposMarkMatrixAt(d, info, a, c) = t
 in
     anchors(a) + anchors(c)
 end
 
-implement ot_position_payload_bytes(p) =
+implement ot_position_payload_bytes{m}(p) =
     case+ p of
     | PositionPayloadVacant() => 0LL
     | PositionPayloadSingle(t) => let
-            val+ GposSingle(info, c) = t
+            val+ GposSingleAt(info, c) = t
         in
             values(c)
         end
-    | PositionPayloadPair(t) => pairs(t)
+    | PositionPayloadPair(t) => pairs_of(t)
     | PositionPayloadCursive(t) => let
-            val+ GposCursive(image, cov, glyphs, c) = t
+            val+ GposCursiveAt(cov, glyphs, c) = t
         in
             anchors(c)
         end
     | PositionPayloadBase(t) => matrix(t)
     | PositionPayloadMark(t) => matrix(t)
     | PositionPayloadLigature(t) => let
-            val+ GposMarkLigature(info, a, groups, c) = t
+            val+ GposMarkLigatureAt(info, a, groups, c) = t
             val+ GposLigatureGroups(rows, n, i) = groups
         in
             anchors(a)
@@ -72,7 +72,7 @@ implement ot_position_payload_bytes(p) =
                     * g0int2int_int_llint(g0uint2int_size_int(sizeof<GposLigatureGroup>))
         end
 
-implement ot_position_payload_charge(p, remaining) = let
+implement ot_position_payload_charge{m}(p, remaining) = let
     val cost = ot_position_payload_bytes(p) + 1024LL
 in
     if cost > remaining then

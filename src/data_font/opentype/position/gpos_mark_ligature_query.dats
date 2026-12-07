@@ -59,85 +59,56 @@ in
     end
 end
 
-fun class_unbound(): GposMarkLigatureView = let
-    val () = println!("event=gpos_mark_ligature status=rejected reason=mark_record_outside_image")
-in
-    missing()
-end
-
-(* The mark's record lies inside the mark array (its type), and the array lies in the first m
-   bytes of the image it was parsed from: read with fewer, it is a logged no-match. *)
-fun slots{m,a,g,t,i,j:nat | i < a; j < g}{nb:nat}(
-    b: !BufN(nb),
-    info: GposMarkInfoOf(m, a, g),
-    marks: !OtAnchorCache(a, a),
-    groups: !GposLigatureGroups(g, g),
-    targets: !OtAnchorCache(t, t),
-    mark: int(i),
-    target: int(j),
-    component: int
-): GposMarkLigatureView = let
-    val group = gpos_ligature_groups_get(groups, target)
-    val array = info.markArray
-    val len = bufn_len(b)
-in
-    if ilt(component, 0) orelse ige(component, group.components) then
-        missing()
-    else if info.image <= len then let
-        val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, mark)))
-    in
-        attached(
-            marks,
-            targets,
-            mark,
-            class,
-            group.components,
-            iadd(group.start, iadd(imul(component, info.classes), class))
-        )
-    end else
-        class_unbound()
-end
-
-implement gpos_mark_ligature_query_n(b, table, mark, target, component) = let
-    val+ GposMarkLigature(info, marks, groups, targets) = table
-    val s = ot_coverage_slot_n(b, info.marks, mark)
+(* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
+   of the image the table was bound to: a proven read of any image of at least m bytes. *)
+implement gpos_mark_ligature_query_bound{nb,m}(b, table, mark, target, component) = let
+    val+ GposMarkLigatureAt(info, marks, groups, targets) = table
+    val s = ot_coverage_slot_bound{nb,m}(b, info.marks, mark)
 in
     if s.found then let
-        val t = ot_coverage_slot_n(b, info.targets, target)
+        val t = ot_coverage_slot_bound{nb,m}(b, info.targets, target)
     in
-        if t.found then
-            slots(b, info, marks, groups, targets, s.at, t.at, component)
-        else
+        if t.found then let
+            val group = gpos_ligature_groups_get(groups, t.at)
+        in
+            if ilt(component, 0) orelse ige(component, group.components) then
+                missing()
+            else let
+                val array = info.markArray
+                val class = ot_u16_at(b, array, arith_add(2, arith_mul(4, s.at)))
+            in
+                attached(
+                    marks,
+                    targets,
+                    s.at,
+                    class,
+                    group.components,
+                    iadd(group.start, iadd(imul(component, info.classes), class))
+                )
+            end
+        end else
             missing()
     end else
         missing()
 end
 
-implement gpos_mark_ligature_query(b, table, mark, target, component) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_ligature_query_n(b, table, mark, target, component)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-implement gpos_mark_ligature_dispose(table) = let
-    val+ ~GposMarkLigature(info, marks, groups, targets) = table
+implement gpos_mark_ligature_dispose_of(table) = let
+    val+ ~GposMarkLigatureAt(info, marks, groups, targets) = table
     val () = ot_anchor_cache_dispose(marks)
     and () = ot_anchor_cache_dispose(targets)
 in
     gpos_ligature_groups_dispose(groups)
 end
 
-implement gpos_mark_ligature_glyphs(table) = let
-    val+ GposMarkLigature(info, marks, groups, targets) = table
+implement gpos_mark_ligature_glyphs_of(table) = let
+    val+ GposMarkLigatureAt(info, marks, groups, targets) = table
 in
     info.glyphs
 end
 
-implement gpos_mark_ligature_components_n(b, table, target) = let
-    val+ GposMarkLigature(info, marks, groups, targets) = table
-    val j = ot_coverage_slot_n(b, info.targets, target)
+implement gpos_mark_ligature_components_bound{nb,m}(b, table, target) = let
+    val+ GposMarkLigatureAt(info, marks, groups, targets) = table
+    val j = ot_coverage_slot_bound{nb,m}(b, info.targets, target)
 in
     if j.found then let
         val g = gpos_ligature_groups_get(groups, j.at)

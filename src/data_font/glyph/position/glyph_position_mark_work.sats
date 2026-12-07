@@ -54,9 +54,9 @@ fun glyph_position_mark_base_accept{n:nat}{gm:nat}(
     core: &GlyphCore,
     previous: GlyphLink(n)
 ): bool
-fun glyph_position_mark_matrix_step{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
+fun glyph_position_mark_matrix_step{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -65,9 +65,9 @@ fun glyph_position_mark_matrix_step{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     parent: GlyphLinkId
 ): GlyphMarkStep
-fun glyph_position_mark_matrix_walk{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
+fun glyph_position_mark_matrix_walk{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -77,9 +77,9 @@ fun glyph_position_mark_matrix_walk{nb:nat}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     selection: GlyphSelection,
     cache: !GlyphPositionCache(n)
 ): GlyphPositionWalk
-fun glyph_position_mark_ligature_step{nb:nat}{n:nat}(
+fun glyph_position_mark_ligature_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposMarkLigature,
+    t: !GposMarkLigatureOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     scale: GlyphScale,
@@ -87,9 +87,9 @@ fun glyph_position_mark_ligature_step{nb:nat}{n:nat}(
     node: GlyphNode(n),
     parent: GlyphLinkId
 ): GlyphMarkStep
-fun glyph_position_mark_ligature_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_mark_ligature_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposMarkLigature,
+    t: !GposMarkLigatureOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

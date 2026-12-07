@@ -11,17 +11,19 @@ datavtype GposMarkMatrixHeader(m:int) =
     | {a,g:nat} MarkMatrixHeaderAccepted(m) of GposMarkInfoOf(m, a, g)
     | MarkMatrixHeaderRejected(m) of OtError
 
-datavtype GposMarkMatrix(kind:int) =
-    | {m,a,g,t:nat} GposMarkMatrix(kind) of (
+(* The table bound to the first m bytes of its image: its spans and both coverages lie in them, so its
+   query is a proven read of any image of at least m bytes, with no comparison. *)
+datavtype GposMarkMatrixOf(kind:int,m:int) =
+    | {a,g,t:nat} GposMarkMatrixAt(kind, m) of (
           GposMarkMatrixDomain(kind),
           GposMarkInfoOf(m, a, g),
           OtAnchorCache(a, a),
           OtAnchorCache(t, t)
       )
 
-datavtype GposMarkMatrixRead(kind:int) =
-    | MarkMatrixAccepted(kind) of GposMarkMatrix(kind)
-    | MarkMatrixRejected(kind) of OtError
+datavtype GposMarkMatrixBoundRead(kind:int,m:int) =
+    | MarkMatrixBoundAccepted(kind, m) of GposMarkMatrixOf(kind, m)
+    | MarkMatrixBoundRejected(kind, m) of OtError
 
 typedef GposMarkMatrixView = @{
     matched = bool,

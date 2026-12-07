@@ -16,18 +16,14 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_pair.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+#include "font/opentype/position/gpos_test_pair.hats"
 
-fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposPairRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_pair_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestPairRead =
+    test_pair_parse(b, span, glyphs)
 
-fun glyph_position_pair_t_bound{nb:nat}(
+fun glyph_position_pair_t_at{nb:nat}{m:nat | m <= nb}(
     b: !BufN(nb),
-    table: !GposPairs,
+    table: !GposPairsOf(m),
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -48,9 +44,27 @@ in
     end
 end
 
+fun glyph_position_pair_t_bound{nb:nat}(
+    b: !BufN(nb),
+    table: !TestPair,
+    metadata: !GlyphMetadata,
+    positioned: GlyphPositioned(0),
+    flags: OtLookupFlags,
+    set: int,
+    selection: GlyphSelection
+): GlyphPositionResult = let
+    val+ TestPair(m, inner) = table
+in
+    (* The table was bound to the first m bytes of its image: the one comparison of the query. *)
+    if m <= bufn_capacity(b) then
+        glyph_position_pair_t_at(b, inner, metadata, positioned, flags, set, selection)
+    else
+        GlyphPositionResult(positioned, PositionReference(), 0, 0)
+end
+
 fun glyph_position_pair_t(
     b: !Buf,
-    table: !GposPairs,
+    table: !TestPair,
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -64,12 +78,12 @@ in
     r
 end
 
-fun pair_position_test_failed(): GposPairs = anth_die_box()
+fun pair_position_test_failed(): TestPair = anth_die_box()
 
-fun table(b: !Buf): GposPairs =
+fun table(b: !Buf): TestPair =
     case+ gpos_pair_parse_t(b, position_test_span(b), 128) of
-    | ~PairRejected(e) => pair_position_test_failed()
-    | ~PairAccepted(t) => t
+    | ~TestPairRejected(e) => pair_position_test_failed()
+    | ~TestPairAccepted(t) => t
 
 fun ignore_marks(): OtLookupFlags =
     @{
@@ -104,7 +118,7 @@ fun basic(): Nat = let
                 + position_test_values(p, 2, 0, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_pair_dispose(t)
+    and () = test_pair_dispose(t)
     and () = buf_free(b)
 in
     errors
@@ -137,7 +151,7 @@ fun blocked(): Nat = let
     val () = errors := errors + position_test_values(p, 0, 1024, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_pair_dispose(t)
+    and () = test_pair_dispose(t)
     and () = buf_free(b)
 in
     errors

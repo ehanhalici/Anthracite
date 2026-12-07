@@ -5,9 +5,9 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 
-fun glyph_position_pair{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_position_pair{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    table: !GposPairs,
+    table: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,

@@ -20,14 +20,10 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+#include "font/opentype/position/gpos_test_single.hats"
 
-fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposSingleRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_single_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
+    test_single_parse(b, span, glyphs)
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)
@@ -37,8 +33,8 @@ in
     r
 end
 
-fun sample(b: !Buf, t: !GposSingle, gid: int): Nat = let
-    val r = gpos_single_query(b, t, gid)
+fun sample(b: !Buf, t: !TestSingle, gid: int): Nat = let
+    val r = test_single_query(b, t, gid)
 in
     if r.matched
         andalso ieq(r.value.units.xAdvance, ~1233)
@@ -53,10 +49,10 @@ end
 
 fun payload(b: !Buf, s: OtSpan, glyphs: int, a: int, c: int, d: int): Nat =
     case+ gpos_single_parse_t(b, s, glyphs) of
-    | ~PositionSingleRejected(e) => 1
-    | ~PositionSingleAccepted(t) => let
+    | ~TestSingleRejected(e) => 1
+    | ~TestSingleAccepted(t) => let
             val errors: Nat = sample(b, t, a) + sample(b, t, c) + sample(b, t, d)
-            val () = gpos_single_dispose(t)
+            val () = test_single_dispose(t)
         in
             errors
         end

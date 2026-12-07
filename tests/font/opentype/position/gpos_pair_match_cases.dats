@@ -15,25 +15,13 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
+#include "font/opentype/position/gpos_test_pair.hats"
 
-fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposPairRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_pair_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestPairRead =
+    test_pair_parse(b, span, glyphs)
 
-fun expected(
-    b: !Buf,
-    t: !GposPairs,
-    first: int,
-    second: int,
-    a: int,
-    c: int,
-    found: bool
-): Nat = let
-    val r = gpos_pair_query(b, t, first, second)
+fun expected(b: !Buf, t: !TestPair, first: int, second: int, a: int, c: int, found: bool): Nat = let
+    val r = test_pair_query(b, t, first, second)
     val progress =
         case+ r.progress of
         | PairContinueSecond() => not(found)
@@ -47,7 +35,7 @@ in
     if ok then 0 else 1
 end
 
-fun checks(b: !Buf, t: !GposPairs, which: PairFixture): Nat =
+fun checks(b: !Buf, t: !TestPair, which: PairFixture): Nat =
     case+ which of
     | GlyphPairs() =>
         expected(b, t, 5, 6, ~10, 2, true)
@@ -61,7 +49,7 @@ fun checks(b: !Buf, t: !GposPairs, which: PairFixture): Nat =
             + expected(b, t, 5, 4, ~10, 10, true)
             + expected(b, t, 4, 6, 0, 0, false)
     | ZeroPairs() => let
-            val r = gpos_pair_query(b, t, 5, 6)
+            val r = test_pair_query(b, t, 5, 6)
         in
             if r.matched
                 andalso ieq(r.first.units.xAdvance, 0)
@@ -76,7 +64,7 @@ fun checks(b: !Buf, t: !GposPairs, which: PairFixture): Nat =
                 1
         end
     | DevicePairs() => let
-            val r = gpos_pair_query(b, t, 5, 6)
+            val r = test_pair_query(b, t, 5, 6)
             val a = ot_value_sample(b, r.first, 5)
             and c = ot_value_sample(b, r.second, 5)
         in
@@ -86,7 +74,7 @@ fun checks(b: !Buf, t: !GposPairs, which: PairFixture): Nat =
                 1
         end
     | AbsentSecond() => let
-            val r = gpos_pair_query(b, t, 5, 6)
+            val r = test_pair_query(b, t, 5, 6)
         in
             if r.matched
                 andalso ieq(r.first.units.xAdvance, ~10)
@@ -105,12 +93,12 @@ fun check(which: PairFixture): Nat = let
     val b = gpos_pair_fixture(which)
     val errors = (
         case+ gpos_pair_parse_t(b, ot_fixture_span(b), 10) of
-        | ~PairRejected(e) => 1
-        | ~PairAccepted(t) => let
+        | ~TestPairRejected(e) => 1
+        | ~TestPairAccepted(t) => let
                 val errors: Nat = checks(b, t, which)
-                val missing = gpos_pair_query(b, t, 5, 10)
-                and negative = gpos_pair_query(b, t, 5, ~1)
-                val () = gpos_pair_dispose(t)
+                val missing = test_pair_query(b, t, 5, 10)
+                and negative = test_pair_query(b, t, 5, ~1)
+                val () = test_pair_dispose(t)
             in
                 (errors + test_miss(~(missing.matched orelse negative.matched)))
             end

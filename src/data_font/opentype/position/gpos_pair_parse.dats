@@ -14,41 +14,42 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun format_of{n,o,l,x,y:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l; x <= 16; y <= 16}(
+fun format_of{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16; y <= 16}(
     b: !BufN(n),
+    image: int(m),
     s: OtSpanAt(o, l),
     glyphs: Nat,
     f: GposPairFormatOf(x, y)
-): GposPairRead =
+): GposPairBoundRead(m) =
     case+ ot_u16n(b, s, 0) of
-    | 1 => gpos_pair_explicit(b, s, glyphs, f)
-    | 2 => gpos_pair_classes(b, s, glyphs, f)
-    | _ => PairRejected(ot_error(OtFormat(), s))
+    | 1 => gpos_pair_explicit(b, image, s, glyphs, f)
+    | 2 => gpos_pair_classes(b, image, s, glyphs, f)
+    | _ => PairBoundRejected(ot_error(OtFormat(), s))
 
-implement gpos_pair_parse_n{n,o,l}(b, s, glyphs) = let
-    val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
-in
+fun parse_at{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
+    b: !BufN(n),
+    image: int(m),
+    s: OtSpanAt(o, l),
+    glyphs: int
+): GposPairBoundRead(m) =
     if s.length < 10 then
-        PairRejected(ot_error(OtBounds(), s))
+        PairBoundRejected(ot_error(OtBounds(), s))
     else let
         val g = ot_glyph_domain_of(glyphs)
     in
         if g > 0 then
             case+ gpos_pair_formats(b, s) of
-            | ~PairFormatRejected(e) => PairRejected(e)
-            | ~PairFormatAccepted(f) => format_of(b, s, g, f)
+            | ~PairFormatRejected(e) => PairBoundRejected(e)
+            | ~PairFormatAccepted(f) => format_of(b, image, s, g, f)
         else
-            PairRejected(ot_error(OtGlyphDomain(), s))
+            PairBoundRejected(ot_error(OtGlyphDomain(), s))
     end
-end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposPairRead = let
+implement gpos_pair_parse_bound{nb}(b, s0, glyphs) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then
-        gpos_pair_parse_n(b, s, glyphs)
+        parse_at(b, bufn_capacity(b), s, glyphs)
     else
-        PairRejected(ot_error(OtBounds(), s0))
+        PairBoundRejected(ot_error(OtBounds(), s0))
 end
-
-implement gpos_pair_parse(b, s, glyphs) = parse_bound(b, s, glyphs)

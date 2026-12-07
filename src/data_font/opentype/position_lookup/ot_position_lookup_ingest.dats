@@ -18,7 +18,7 @@ fun payload{nb:nat}(
     h: OtLookupInfo(2),
     glyphs: int,
     i: int
-): OtPositionPayloadRead = let
+): OtPositionPayloadRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
     case+ child.kind of
@@ -34,10 +34,10 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
-    xs: list_vt(OtPositionPayload, k),
+    xs: list_vt(OtPositionPayloadOf(nb), k),
     total: int(total),
     remaining: &llint >> _
-): OtPositionTablesRead =
+): OtPositionTablesRead(nb) =
     if left = 0 then
         PositionTablesAccepted(ot_position_tables_make(xs, total))
     else

@@ -101,9 +101,9 @@ fun glyph_position_lookup_graph_parents{n:nat}{gm:nat}(
     selection: GlyphSelection,
     parents: !GlyphPositionParents(n)
 ): GlyphPositionStatus
-fun glyph_position_lookup_graph_parent{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_lookup_graph_parent{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    p: !OtPositionPayload,
+    p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

@@ -21,19 +21,14 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+#include "font/opentype/position/gpos_test_mark_matrix.hats"
 
 fun gpos_mark_matrix_parse_t{kind:int}(
     b: !Buf,
     span: OtSpan,
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixRead(kind) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_matrix_parse(b, span, glyphs, domain)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+): TestMarkMatrixRead(kind) = test_mark_matrix_parse(b, span, glyphs, domain)
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)
@@ -53,8 +48,8 @@ fun signed16(raw: int): int =
     else
         raw
 
-fun sample{kind:int}(b: !Buf, t: !GposMarkMatrix(kind), oracle: !Buf, at: int): Nat = let
-    val r = gpos_mark_matrix_query(
+fun sample{kind:int}(b: !Buf, t: !TestMarkMatrix(kind), oracle: !Buf, at: int): Nat = let
+    val r = test_mark_matrix_query(
         b,
         t,
         ot_fixture_read16(oracle, (at + 4)),
@@ -80,10 +75,10 @@ fun payload{kind:int}(
     at: int
 ): Nat =
     case+ gpos_mark_matrix_parse_t(b, s, glyphs, domain) of
-    | ~MarkMatrixRejected(e) => 1
-    | ~MarkMatrixAccepted(t) => let
+    | ~TestMarkMatrixRejected(e) => 1
+    | ~TestMarkMatrixAccepted(t) => let
             val errors: Nat = sample(b, t, oracle, at)
-            val () = gpos_mark_matrix_dispose(t)
+            val () = test_mark_matrix_dispose(t)
         in
             errors
         end

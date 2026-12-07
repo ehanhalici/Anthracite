@@ -19,10 +19,11 @@ staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
+staload "data_font/opentype/position/gpos_image_bind.sats"
 
-fun candidate{nb:nat}{n,k:nat}{gm:nat | gm <= nb}(
+fun candidate{nb:nat}{m:nat | m <= nb}{n,k:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -63,11 +64,11 @@ fun contribution(result: GlyphPairStep): GlyphBit = if result.matched then 1 els
 (* Every node visited takes at most one from the unmatched count, which starts at live and is never below the
    hops left; the match count is live - unmatched, so no counter is ever incremented. A walk that fails reports
    no matches. *)
-fun walk{nb:nat}{n,k,live,u,r:nat | r <= u; u <= live}{gm:nat | gm <= nb} .<r>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,k,live,u,r:nat | r <= u; u <= live}{gm:nat | gm <= nb} .<r>. (
     live: int(live),
     left: int(r),
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -114,14 +115,52 @@ fun walk{nb:nat}{n,k,live,u,r:nat | r <= u; u <= live}{gm:nat | gm <= nb} .<r>. 
                     )
             end
 
-implement glyph_position_lookup_walk(b, t, m, s, meta, scale, c, selection, d) = let
-    val+ OtPositionLookup(h, a, glyphs, tables) = t
+fun walked{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    t: !OtPositionLookupOf(lm),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    c: !GlyphPositionCache(n),
+    selection: GlyphSelection,
+    d: GlyphPositionDirection
+): GlyphPositionWalk = let
+    val+ OtPositionLookupAt(h, a, glyphs, tables) = t
     val+ OtPositionTables(pf, gc | rows, count, filled) = tables
     val bases = glyph_position_bases_make(count)
     val live = meta.live
-    val walked =
+    val result =
         walk(live, live, b, tables, m, s, meta, scale, c, h, selection, d, meta.head, bases, live)
     val () = glyph_position_bases_dispose(bases)
 in
-    walked
+    result
+end
+
+(* The lookup was bound to the first lm bytes of its image: the one comparison of the lookup query,
+   after which every subtable and coverage is read with no comparison. *)
+fun checked{nb:nat}{lm:nat}{n:nat}{gm:nat | gm <= nb}(
+    b: !BufN(nb),
+    lm: int(lm),
+    t: !OtPositionLookupOf(lm),
+    m: !GlyphMetadataOf(gm),
+    s: !GlyphStorage(n),
+    meta: &GlyphRunMeta,
+    scale: GlyphScale,
+    c: !GlyphPositionCache(n),
+    selection: GlyphSelection,
+    d: GlyphPositionDirection
+): GlyphPositionWalk =
+    if gpos_image_fits(b, lm) then
+        walked(b, t, m, s, meta, scale, c, selection, d)
+    else let
+        val () = gpos_image_refused()
+    in
+        @{status = PositionReference(), matches = 0}
+    end
+
+implement glyph_position_lookup_walk(b, t, m, s, meta, scale, c, selection, d) = let
+    val+ OtPositionLookup(lm, inner) = t
+in
+    checked(b, lm, inner, m, s, meta, scale, c, selection, d)
 end

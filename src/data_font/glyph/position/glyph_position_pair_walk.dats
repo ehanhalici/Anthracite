@@ -19,9 +19,9 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_filter.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 
-fun paired{nb:nat}{n:nat}(
+fun paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     s: !GlyphStorage(n),
     scale: GlyphScale,
     cache: !GlyphPositionCache(n),
@@ -33,9 +33,9 @@ fun paired{nb:nat}{n:nat}(
     | @{found = false, at = _} => @{status = PositionReference(), next = ~1, matched = false}
     | @{found = true, at = at} => glyph_position_pair_apply(b, t, s, scale, cache, node, at, core)
 
-fun chosen{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun chosen{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -62,9 +62,9 @@ in
     | NeighborNode() => @{status = PositionReference(), next = ~1, matched = false}
 end
 
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun candidate{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -87,11 +87,11 @@ fun contribution(step: GlyphPairStep): GlyphBit = if step.matched then 1 else 0
 
 (* Every visited node takes at most one from the unmatched count, which starts at live and is never below the hops
    left; the match count is live - unmatched, so no counter is ever incremented. *)
-fun walk{nb:nat}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
     live: int(live),
     left: int(k),
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

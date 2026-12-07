@@ -18,9 +18,9 @@ staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 staload "data_font/glyph/position/glyph_position_cursive.sats"
 
-fun execute{nb:nat}{gm:nat | gm <= nb}(
+fun execute{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposCursive,
+    t: !GposCursiveOf(m),
     m: !GlyphMetadataOf(gm),
     p: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -61,7 +61,7 @@ end
 implement glyph_position_cursive(b, t, m, p, flags, set, selection, d) = let
     val+ PositionAccumulating(run, scale) = p
     var meta: GlyphRunMeta = glyph_run_meta(run)
-    val status = glyph_position_filter_check(m, meta, gpos_cursive_glyphs(t), flags, set)
+    val status = glyph_position_filter_check(m, meta, gpos_cursive_glyphs_of(t), flags, set)
 in
     if glyph_position_ready(status) then
         execute(b, t, m, p, flags, set, selection, d)

@@ -15,19 +15,14 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_matrix_contracts.sats"
+#include "font/opentype/position/gpos_test_mark_matrix.hats"
 
 fun gpos_mark_matrix_parse_t{kind:int}(
     b: !Buf,
     span: OtSpan,
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixRead(kind) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_matrix_parse(b, span, glyphs, domain)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+): TestMarkMatrixRead(kind) = test_mark_matrix_parse(b, span, glyphs, domain)
 
 implement mark_matrix_fixture() =
     ot_fixture_words(
@@ -36,14 +31,14 @@ implement mark_matrix_fixture() =
 
 fun sample{kind:int}(
     b: !Buf,
-    t: !GposMarkMatrix(kind),
+    t: !TestMarkMatrix(kind),
     mark: int,
     target: int,
     class: int,
     x: int,
     y: int
 ): Nat = let
-    val r = gpos_mark_matrix_query(b, t, mark, target)
+    val r = test_mark_matrix_query(b, t, mark, target)
 in
     if r.matched
         andalso ieq(r.markClass, class)
@@ -55,8 +50,8 @@ in
         1
 end
 
-fun missing{kind:int}(b: !Buf, t: !GposMarkMatrix(kind), mark: int, target: int): Nat = let
-    val r = gpos_mark_matrix_query(b, t, mark, target)
+fun missing{kind:int}(b: !Buf, t: !TestMarkMatrix(kind), mark: int, target: int): Nat = let
+    val r = test_mark_matrix_query(b, t, mark, target)
 in
     if r.matched then 1 else 0
 end
@@ -65,8 +60,8 @@ fun check{kind:int}(domain: GposMarkMatrixDomain(kind)): Nat = let
     val b = mark_matrix_fixture()
     val errors = (
         case+ gpos_mark_matrix_parse_t(b, ot_fixture_span(b), 10, domain) of
-        | ~MarkMatrixRejected(e) => 1
-        | ~MarkMatrixAccepted(t) => let
+        | ~TestMarkMatrixRejected(e) => 1
+        | ~TestMarkMatrixAccepted(t) => let
                 val errors: Nat =
                     sample(b, t, 7, 5, 0, 100, 200)
                         + sample(b, t, 8, 5, 1, 300, 400)
@@ -74,7 +69,7 @@ fun check{kind:int}(domain: GposMarkMatrixDomain(kind)): Nat = let
                         + missing(b, t, 7, 6)
                         + missing(b, t, 9, 5)
                         + missing(b, t, 7, 4)
-                val () = gpos_mark_matrix_dispose(t)
+                val () = test_mark_matrix_dispose(t)
             in
                 errors
             end

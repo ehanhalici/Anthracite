@@ -1,0 +1,69 @@
+(* Test holder of a bound mark-attachment table (see gpos_test_single.hats). *)
+staload "mem.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/position/gpos_value_types.sats"
+staload "data_font/opentype/position/gpos_values.sats"
+staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
+staload "data_font/opentype/position/gpos_anchor_cache.sats"
+staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
+staload "data_font/opentype/position/gpos_mark_matrix.sats"
+
+datavtype TestMarkMatrix(kind:int) =
+    | {m:nat} TestMarkMatrix(kind) of (int(m), GposMarkMatrixOf(kind, m))
+
+datavtype TestMarkMatrixRead(kind:int) =
+      TestMarkMatrixAccepted(kind) of TestMarkMatrix(kind)
+    | TestMarkMatrixRejected(kind) of OtError
+
+fun test_mark_matrix_wrap{kind:int}{nb:nat}(
+    b: !BufN(nb),
+    r: GposMarkMatrixBoundRead(kind, nb)
+): TestMarkMatrixRead(kind) =
+    case+ r of
+    | ~MarkMatrixBoundRejected(e) => TestMarkMatrixRejected(e)
+    | ~MarkMatrixBoundAccepted(t) => TestMarkMatrixAccepted(TestMarkMatrix(bufn_capacity(b), t))
+
+fun test_mark_matrix_parse{kind:int}(
+    b: !Buf,
+    span: OtSpan,
+    glyphs: int,
+    domain: GposMarkMatrixDomain(kind)
+): TestMarkMatrixRead(kind) = let
+    val () = buf_index_borrow(b)
+    val r = test_mark_matrix_wrap(b, gpos_mark_matrix_parse_bound(b, span, glyphs, domain))
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_mark_matrix_query_bound{kind:int}{nb,m:nat}(
+    b: !BufN(nb),
+    m: int(m),
+    t: !GposMarkMatrixOf(kind, m),
+    mark: int,
+    target: int
+): GposMarkMatrixView =
+    if m <= bufn_capacity(b) then
+        gpos_mark_matrix_query_bound(b, t, mark, target)
+    else
+        @{matched = false, mark = ot_anchor_missing(), target = ot_anchor_missing(), markClass = 0}
+
+fun test_mark_matrix_query{kind:int}(
+    b: !Buf,
+    t: !TestMarkMatrix(kind),
+    mark: int,
+    target: int
+): GposMarkMatrixView = let
+    val () = buf_index_borrow(b)
+    val+ TestMarkMatrix(m, inner) = t
+    val r = test_mark_matrix_query_bound(b, m, inner, mark, target)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_mark_matrix_dispose{kind:int}(t: TestMarkMatrix(kind)): void = let
+    val+ ~TestMarkMatrix(m, inner) = t
+in
+    gpos_mark_matrix_dispose_of(inner)
+end

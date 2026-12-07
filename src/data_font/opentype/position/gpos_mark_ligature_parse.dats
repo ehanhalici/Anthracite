@@ -24,14 +24,14 @@ fun marks{bn,m,a,g:nat | m <= bn}(
     info: GposMarkInfoOf(m, a, g),
     groups: GposLigatureGroups(g, g),
     count: int
-): GposMarkLigatureRead = let
+): GposMarkLigatureBoundRead(m) = let
     val array = info.markArray
 in
     case+ gpos_mark_anchors{bn,m,a}(b, array, info.marks.total) of
     | ~AnchorCacheRejected(e) => let
             val () = gpos_ligature_groups_dispose(groups)
         in
-            MarkLigatureRejected(e)
+            MarkLigatureBoundRejected(e)
         end
     | ~AnchorCacheAccepted(cache) =>
         (* One check at parse: the mark rows are exactly the mark coverage's glyphs. *)
@@ -45,37 +45,39 @@ in
                     val () = ot_anchor_cache_dispose(cache)
                     and () = gpos_ligature_groups_dispose(groups)
                 in
-                    MarkLigatureRejected(ot_error(OtBounds(), info.targetArray))
+                    MarkLigatureBoundRejected(ot_error(OtBounds(), info.targetArray))
                 end
         ) else let
             val () = ot_anchor_cache_dispose(cache)
             and () = gpos_ligature_groups_dispose(groups)
         in
-            MarkLigatureRejected(ot_error(OtReference(), array))
+            MarkLigatureBoundRejected(ot_error(OtReference(), array))
         end
 end
 
 fun groups{bn,m,a,g:nat | m <= bn}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g)
-): GposMarkLigatureRead =
-    case+ gpos_ligature_groups_read(b, info) of
-    | ~LigatureGroupsRejected(e) => MarkLigatureRejected(e)
+): GposMarkLigatureBoundRead(m) =
+    case+ gpos_ligature_groups_read{bn,m,a,g}(b, info) of
+    | ~LigatureGroupsRejected(e) => MarkLigatureBoundRejected(e)
     | ~LigatureGroupsAccepted(cache, count) => marks(b, info, cache, count)
 
-implement gpos_mark_ligature_parse_n{n,m,o,l}(b, image, s, glyphs) =
+fun parse_at{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+    b: !BufN(n),
+    image: int(m),
+    s: OtSpanAt(o, l),
+    glyphs: int
+): GposMarkLigatureBoundRead(m) =
     case+ gpos_mark_header(b, image, s, glyphs) of
-    | ~MarkHeaderRejected(e) => MarkLigatureRejected(e)
+    | ~MarkHeaderRejected(e) => MarkLigatureBoundRejected(e)
     | ~MarkHeaderAccepted(info) => groups(b, info)
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GposMarkLigatureRead = let
+implement gpos_mark_ligature_parse_bound{nb}(b, s0, glyphs) = let
     val s = ot_span_lift(s0)
-    val image = bufn_len(b)
 in
-    if ot_span_in(image, s) then
-        gpos_mark_ligature_parse_n(b, image, s, glyphs)
+    if ot_span_in(bufn_len(b), s) then
+        parse_at(b, bufn_capacity(b), s, glyphs)
     else
-        MarkLigatureRejected(ot_error(OtBounds(), s0))
+        MarkLigatureBoundRejected(ot_error(OtBounds(), s0))
 end
-
-implement gpos_mark_ligature_parse(b, s, glyphs) = parse_bound(b, s, glyphs)

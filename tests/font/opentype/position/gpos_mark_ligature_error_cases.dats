@@ -17,20 +17,16 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_mark_ligature_contracts.sats"
+#include "font/opentype/position/gpos_test_mark_ligature.hats"
 
-fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposMarkLigatureRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_ligature_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead =
+    test_mark_ligature_parse(b, span, glyphs)
 
 fun reject(b: !Buf, s: OtSpan, glyphs: int): Nat =
     case+ gpos_mark_ligature_parse_t(b, s, glyphs) of
-    | ~MarkLigatureRejected(e) => 0
-    | ~MarkLigatureAccepted(t) => let
-            val () = gpos_mark_ligature_dispose(t)
+    | ~TestMarkLigatureRejected(e) => 0
+    | ~TestMarkLigatureAccepted(t) => let
+            val () = test_mark_ligature_dispose(t)
         in
             1
         end
@@ -86,10 +82,10 @@ fun empty_component(): Nat = let
     val () = ot_fixture_put16(b, 56, 0)
     val errors: Nat =
         case+ gpos_mark_ligature_parse_t(b, ot_fixture_span(b), 10) of
-        | ~MarkLigatureRejected(e) => 1
-        | ~MarkLigatureAccepted(t) => let
-                val r = gpos_mark_ligature_query(b, t, 7, 5, 0)
-                val () = gpos_mark_ligature_dispose(t)
+        | ~TestMarkLigatureRejected(e) => 1
+        | ~TestMarkLigatureAccepted(t) => let
+                val r = test_mark_ligature_query(b, t, 7, 5, 0)
+                val () = test_mark_ligature_dispose(t)
             in
                 if r.matched then 1 else 0
             end

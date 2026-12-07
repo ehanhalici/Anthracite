@@ -6,9 +6,9 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 
-fun glyph_position_single_walk{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun glyph_position_single_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    table: !GposSingle,
+    table: !GposSingleOf(m),
     metadata: !GlyphMetadataOf(gm),
     storage: !GlyphStorage(n),
     meta: &GlyphRunMeta,

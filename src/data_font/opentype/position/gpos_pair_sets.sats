@@ -21,14 +21,14 @@ fun gpos_pair_sets_read
     formats: GposPairFormatOf(x, y),
     glyphs: int
 ): GposPairSetRead(n)
-fun gpos_pair_table_make{n,m:nat}(count: int(n)): GposPairTable(n, m)
-fun gpos_pair_table_put{n,m,i:nat | i < n}(
-    table: !GposPairTable(n, m),
+fun gpos_pair_table_make{m,n,r:nat}(count: int(n)): GposPairTable(m, n, r)
+fun gpos_pair_table_put{m,n,r,i:nat | i < n}(
+    table: !GposPairTable(m, n, r),
     index: int(i),
-    value: GposPairSetOf(m)
+    value: GposPairSetOf(m, r)
 ): void
-fun gpos_pair_table_get{n,m,i:nat | i < n}(
-    table: !GposPairTable(n, m),
+fun gpos_pair_table_get{m,n,r,i:nat | i < n}(
+    table: !GposPairTable(m, n, r),
     index: int(i)
-): GposPairSetOf(m)
-fun gpos_pair_table_dispose{n,m:nat}(table: GposPairTable(n, m)): void
+): GposPairSetOf(m, r)
+fun gpos_pair_table_dispose{m:int}{n,r:nat}(table: GposPairTable(m, n, r)): void

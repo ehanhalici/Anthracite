@@ -11,9 +11,9 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun illegal{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun illegal{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtPositionTables(2, 1),
+    t: !OtPositionTables(m, 2, 1),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

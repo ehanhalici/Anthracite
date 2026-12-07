@@ -7,9 +7,9 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 
 (* Lookup RightToLeft chooses the cross-axis attachment root; paragraph
    direction separately chooses horizontal advance adjustments. *)
-fun glyph_position_cursive{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_position_cursive{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    table: !GposCursive,
+    table: !GposCursiveOf(m),
     metadata: !GlyphMetadataOf(gm),
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,

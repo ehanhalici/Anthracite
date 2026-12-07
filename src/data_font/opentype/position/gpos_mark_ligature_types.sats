@@ -25,17 +25,19 @@ datavtype GposLigatureAnchorPartial(n:int) =
     | {i:nat | i <= n} LigatureAnchorsPartial(n) of OtAnchorCache(n, i)
     | LigatureAnchorsRejected(n) of OtError
 
-datavtype GposMarkLigature =
-    | {m,a,g,t:nat} GposMarkLigature of (
+(* The table bound to the first m bytes of its image: its spans and both coverages lie in them, so its
+   query is a proven read of any image of at least m bytes, with no comparison. *)
+datavtype GposMarkLigatureOf(m:int) =
+    | {a,g,t:nat} GposMarkLigatureAt(m) of (
           GposMarkInfoOf(m, a, g),
           OtAnchorCache(a, a),
           GposLigatureGroups(g, g),
           OtAnchorCache(t, t)
       )
 
-datavtype GposMarkLigatureRead =
-      MarkLigatureAccepted of GposMarkLigature
-    | MarkLigatureRejected of OtError
+datavtype GposMarkLigatureBoundRead(m:int) =
+    | MarkLigatureBoundAccepted(m) of GposMarkLigatureOf(m)
+    | MarkLigatureBoundRejected(m) of OtError
 
 typedef GposMarkLigatureView = @{
     matched = bool,

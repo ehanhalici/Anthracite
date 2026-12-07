@@ -18,7 +18,7 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
 implement glyph_position_lookup_single(b, t, scale, c, node, core, next) = let
-    val query = gpos_single_query_n(b, t, core.glyph)
+    val query = gpos_single_query_bound(b, t, core.glyph)
 in
     if not(query.matched) then
         @{status = PositionReady(), next = next, matched = false}

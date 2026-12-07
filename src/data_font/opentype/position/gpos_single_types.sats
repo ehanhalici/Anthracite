@@ -11,18 +11,17 @@ datatype GposSingleEncoding(t:int,n:int) =
 
 (* The subtable bound to the first m bytes of its image (image = m): its coverage is bound to the same image. *)
 typedef GposSingleInfoOf(m:int,t:int,n:int) = @{
-    image = int(m),
     coverage = OtCoverageBoundOf(m, t),
     encoding = GposSingleEncoding(t, n),
     glyphs = Nat
 }
 
-datavtype GposSingle =
-    {m,t,n:nat} GposSingle of (GposSingleInfoOf(m, t, n), OtValueCache(n, n))
+datavtype GposSingleOf(m:int) =
+    {t,n:nat} GposSingleAt(m) of (GposSingleInfoOf(m, t, n), OtValueCache(n, n))
 
-datavtype GposSingleRead =
-      PositionSingleAccepted of GposSingle
-    | PositionSingleRejected of OtError
+datavtype GposSingleBoundRead(m:int) =
+      PositionSingleBoundAccepted(m) of GposSingleOf(m)
+    | PositionSingleBoundRejected(m) of OtError
 
 typedef GposSingleView = @{
     matched = bool,

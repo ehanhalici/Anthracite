@@ -13,13 +13,13 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun reject_bounds{c,i:nat | i <= c}{o,l:int}(
+fun reject_bounds{m,c,i:nat | i <= c}{o,l:int}(
     sp: OtSpanAt(o, l),
     cache: OtValueCache(c, i)
-): GposPairRead = let
+): GposPairBoundRead(m) = let
     val () = ot_value_cache_dispose(cache)
 in
-    PairRejected(ot_error(OtBounds(), sp))
+    PairBoundRejected(ot_error(OtBounds(), sp))
 end
 
 (* The records follow each other from byte 16: the offset of a value is the end of the one before
@@ -28,7 +28,8 @@ end
    before cell k: the cache is full exactly after the last cell, and the room for both values of a
    cell is a fact of the types. One cell is one step of the one self-recursion (a loop). *)
 fun cells
-    {bn,o,l,x,y,a,fl,q,k:nat |
+    {bn,m,o,l,x,y,a,fl,q,k:nat |
+        m <= bn;
         o + l <= bn;
         o + l <= SZ_MAX;
         a <= fl;
@@ -41,15 +42,15 @@ fun cells
 (
     b: !BufN(bn),
     sp: OtSpanAt(o, l),
-    info: GposPairInfo,
+    info: GposPairInfo(m),
     f1: OtValueFormatOf(x),
     f2: OtValueFormatOf(y),
     at: int(a),
     floor: int(fl),
     cache: OtValueCache(2 * q, 2 * k)
-): GposPairRead =
+): GposPairBoundRead(m) =
     if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then
-        PairAccepted(PairClasses(info, cache))
+        PairBoundAccepted(PairClassesAt(info, cache))
     else if f1.size > floor - at then
         reject_bounds(sp, cache)
     else
@@ -57,7 +58,7 @@ fun cells
         | ~ValueRejected(e) => let
                 val () = ot_value_cache_dispose(cache)
             in
-                PairRejected(e)
+                PairBoundRejected(e)
             end
         | ~ValueAccepted(v) => let
                 val next = at + f1.size
@@ -70,9 +71,9 @@ fun cells
                     | ~ValueRejected(e) => let
                             val () = ot_value_cache_dispose(cache2)
                         in
-                            PairRejected(e)
+                            PairBoundRejected(e)
                         end
-                    | ~ValueAccepted(w) => cells{bn,o,l,x,y,a + x + y,fl,q,k + 1}(
+                    | ~ValueAccepted(w) => cells{bn,m,o,l,x,y,a + x + y,fl,q,k + 1}(
                             b,
                             sp,
                             info,
@@ -86,16 +87,16 @@ fun cells
 
 (* A format of no bytes has no cache: every cell reads as zero values. The cells are two values
    each; the work budget limits the cache. *)
-implement gpos_pair_matrix{bn,o,l,x,y,q,fl}(b, s, info, f, cells_count, floor) =
+implement gpos_pair_matrix{bn,m,o,l,x,y,q,fl}(b, s, info, f, cells_count, floor) =
     if f.stride = 0 then
-        PairAccepted(PairNoOpClasses(info))
+        PairBoundAccepted(PairNoOpClassesAt(info))
     else let
         val count = 2 * cells_count
     in
         if not(ot_value_cache_capacity(count)) then
-            PairRejected(ot_error(OtCapacity(), info.span))
+            PairBoundRejected(ot_error(OtCapacity(), info.span))
         else
-            cells{bn,o,l,x,y,16,fl,q,0}(
+            cells{bn,m,o,l,x,y,16,fl,q,0}(
                 b,
                 s,
                 info,

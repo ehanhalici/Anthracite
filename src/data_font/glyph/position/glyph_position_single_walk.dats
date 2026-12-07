@@ -23,15 +23,15 @@ typedef SingleApplied = @{
     written = GlyphBit
 }
 
-fun apply{nb:nat}{n:nat}(
+fun apply{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposSingle,
+    t: !GposSingleOf(m),
     scale: GlyphScale,
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n),
     core: &GlyphCore
 ): SingleApplied = let
-    val query = gpos_single_query_n(b, t, core.glyph)
+    val query = gpos_single_query_bound(b, t, core.glyph)
 in
     if not(query.matched) then
         @{status = PositionReady(), written = 0}
@@ -48,9 +48,9 @@ in
     end
 end
 
-fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fun candidate{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !GposSingle,
+    t: !GposSingleOf(m),
     metadata: !GlyphMetadataOf(gm),
     scale: GlyphScale,
     flags: OtLookupFlags,
@@ -67,11 +67,11 @@ fun candidate{nb:nat}{n:nat}{gm:nat | gm <= nb}(
 
 (* Every visited node takes at most one from the unmatched count, which starts at live and is never below the hops
    left; the match count is live - unmatched, so no counter is ever incremented. *)
-fun walk{nb:nat}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,live,k,u,gm:nat | k <= u; u <= live; gm <= nb} .<k>. (
     live: int(live),
     left: int(k),
     b: !BufN(nb),
-    t: !GposSingle,
+    t: !GposSingleOf(m),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,

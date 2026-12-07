@@ -15,14 +15,10 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_pair_contracts.sats"
+#include "font/opentype/position/gpos_test_pair.hats"
 
-fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposPairRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_pair_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_pair_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestPairRead =
+    test_pair_parse(b, span, glyphs)
 
 fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
@@ -41,11 +37,11 @@ in
     b
 end
 
-fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !GposPairs, i: int, acc: Nat): Nat =
+fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestPair, i: int, acc: Nat): Nat =
     if n = 0 then
         acc
     else let
-        val r = gpos_pair_query(b, t, 0, i)
+        val r = test_pair_query(b, t, 0, i)
         val ok =
             r.matched andalso ieq(r.first.units.xAdvance, 0) andalso ieq(r.second.units.xAdvance, 0)
     in
@@ -56,10 +52,10 @@ implement gpos_pair_test_stress() = let
     val b = fixture()
     val errors = (
         case+ gpos_pair_parse_t(b, ot_fixture_span(b), WORD16_MAX_VALUE) of
-        | ~PairRejected(e) => 1
-        | ~PairAccepted(t) => let
+        | ~TestPairRejected(e) => 1
+        | ~TestPairAccepted(t) => let
                 val errors: Nat = queries(WORD16_MAX_VALUE, b, t, 0, 0)
-                val () = gpos_pair_dispose(t)
+                val () = test_pair_dispose(t)
             in
                 errors
             end

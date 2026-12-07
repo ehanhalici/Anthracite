@@ -1,0 +1,73 @@
+(* Test holder of a bound mark-to-ligature table (see gpos_test_single.hats). *)
+staload "mem.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/position/gpos_value_types.sats"
+staload "data_font/opentype/position/gpos_values.sats"
+staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
+staload "data_font/opentype/position/gpos_anchor_cache.sats"
+staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
+staload "data_font/opentype/position/gpos_mark_ligature.sats"
+
+datavtype TestMarkLigature =
+    {m:nat} TestMarkLigature of (int(m), GposMarkLigatureOf(m))
+
+datavtype TestMarkLigatureRead =
+      TestMarkLigatureAccepted of TestMarkLigature
+    | TestMarkLigatureRejected of OtError
+
+fun test_mark_ligature_wrap{nb:nat}(
+    b: !BufN(nb),
+    r: GposMarkLigatureBoundRead(nb)
+): TestMarkLigatureRead =
+    case+ r of
+    | ~MarkLigatureBoundRejected(e) => TestMarkLigatureRejected(e)
+    | ~MarkLigatureBoundAccepted(t) =>
+        TestMarkLigatureAccepted(TestMarkLigature(bufn_capacity(b), t))
+
+fun test_mark_ligature_parse(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead = let
+    val () = buf_index_borrow(b)
+    val r = test_mark_ligature_wrap(b, gpos_mark_ligature_parse_bound(b, span, glyphs))
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_mark_ligature_query_bound{nb,m:nat}(
+    b: !BufN(nb),
+    m: int(m),
+    t: !GposMarkLigatureOf(m),
+    mark: int,
+    target: int,
+    component: int
+): GposMarkLigatureView =
+    if m <= bufn_capacity(b) then
+        gpos_mark_ligature_query_bound(b, t, mark, target, component)
+    else
+        @{
+            matched = false,
+            mark = ot_anchor_missing(),
+            target = ot_anchor_missing(),
+            markClass = 0,
+            components = 0
+        }
+
+fun test_mark_ligature_query(
+    b: !Buf,
+    t: !TestMarkLigature,
+    mark: int,
+    target: int,
+    component: int
+): GposMarkLigatureView = let
+    val () = buf_index_borrow(b)
+    val+ TestMarkLigature(m, inner) = t
+    val r = test_mark_ligature_query_bound(b, m, inner, mark, target, component)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_mark_ligature_dispose(t: TestMarkLigature): void = let
+    val+ ~TestMarkLigature(m, inner) = t
+in
+    gpos_mark_ligature_dispose_of(inner)
+end

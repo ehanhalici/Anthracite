@@ -20,10 +20,10 @@ staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
 (* The table at index count - left is the next one: left tables remain of the count. *)
-fun walk{nb:nat}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
+fun walk{nb:nat}{m:nat | m <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    t: !OtPositionTables(k, k),
+    t: !OtPositionTables(m, k, k),
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -44,8 +44,8 @@ in
         @{status = PositionReady(), next = links.next, matched = false}
     end else let
         val index = count - left
-        var loan: OtPositionPayload = PositionPayloadVacant()
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        var loan: OtPositionPayloadOf(m) = PositionPayloadVacant()
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
         val result = glyph_position_lookup_payload(
             b,
             loan,
@@ -61,7 +61,7 @@ in
             node,
             glyph_position_bases_get(bases, index)
         )
-        val () = array_exch_at<OtPositionPayload>(!rows, i2sz(index), loan)
+        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
         val () = ot_position_payload_dispose(loan)
     in
         if result.matched orelse not(glyph_position_ready(result.status)) then

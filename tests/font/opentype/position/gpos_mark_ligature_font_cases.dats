@@ -23,14 +23,10 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
+#include "font/opentype/position/gpos_test_mark_ligature.hats"
 
-fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposMarkLigatureRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_mark_ligature_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_mark_ligature_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestMarkLigatureRead =
+    test_mark_ligature_parse(b, span, glyphs)
 
 fun ot_lookup_span_t(b: !Buf, info: OtLayoutInfo, index: int): OtChild = let
     val () = buf_index_borrow(b)
@@ -50,8 +46,8 @@ fun signed16(raw: int): int =
     else
         raw
 
-fun sample(b: !Buf, t: !GposMarkLigature, oracle: !Buf, at: int): Nat = let
-    val r = gpos_mark_ligature_query(
+fun sample(b: !Buf, t: !TestMarkLigature, oracle: !Buf, at: int): Nat = let
+    val r = test_mark_ligature_query(
         b,
         t,
         ot_fixture_read16(oracle, (at + 2)),
@@ -72,10 +68,10 @@ end
 
 fun payload(b: !Buf, s: OtSpan, glyphs: int, oracle: !Buf, at: int): Nat =
     case+ gpos_mark_ligature_parse_t(b, s, glyphs) of
-    | ~MarkLigatureRejected(e) => 1
-    | ~MarkLigatureAccepted(t) => let
+    | ~TestMarkLigatureRejected(e) => 1
+    | ~TestMarkLigatureAccepted(t) => let
             val errors: Nat = sample(b, t, oracle, at)
-            val () = gpos_mark_ligature_dispose(t)
+            val () = test_mark_ligature_dispose(t)
         in
             errors
         end

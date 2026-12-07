@@ -15,11 +15,11 @@ typedef GposTargetArrayOf(m:int,g:int) =
     [o,l:nat | o + l <= m; o + l <= SZ_MAX; g <= 65535; 2 <= l] OtSpanAt(o, l)
 
 (* m = the bytes of the image the table was parsed from, a = glyph count of the mark coverage = rows
-   of the mark anchor cache; g = glyph count of the target coverage = base/ligature rows. *)
+   of the mark anchor cache; g = glyph count of the target coverage = base/ligature rows. Both coverages are
+   bound to the same first m bytes, so a query of them is a proven read of any image of at least m bytes. *)
 typedef GposMarkInfoOf(m:int,a:int,g:int) = @{
-    image = int(m),
-    marks = OtCoverageInfoOf(a),
-    targets = OtCoverageInfoOf(g),
+    marks = OtCoverageBoundOf(m, a),
+    targets = OtCoverageBoundOf(m, g),
     markArray = GposMarkArrayOf(m, a),
     targetArray = GposTargetArrayOf(m, g),
     classes = GposClasses,

@@ -17,40 +17,38 @@ staload "data_font/opentype/position/gpos_pair_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 
-fun explicit_in{n,m,nb:nat}(
+(* The search of the set is a proven read: the set was bound to the first m bytes of the image once, at parse. *)
+fun explicit_in{nb,m,n,r:nat | m <= nb}(
     b: !BufN(nb),
-    info: GposPairInfoOf(n),
-    sets: !GposPairTable(n, m),
-    cache: !OtValueCache(m, m),
+    info: GposPairInfoOf(m, n),
+    sets: !GposPairTable(m, n, r),
+    cache: !OtValueCache(r, r),
     first: int,
     second: int
 ): GposPairView = let
-    val found = ot_coverage_slot_n(b, info.coverage, first)
+    val found = ot_coverage_slot_bound{nb,m}{n}(b, info.coverage, first)
 in
     if found.found then let
         val set = gpos_pair_table_get(sets, found.at)
-        val ss = ot_span_lift(set.span)
-        val image = bufn_len(b)
+        val sp = set.span
+        val r = gpos_pair_search(set.count, b, sp, info.formats.stride, second, 0, set.count)
     in
-        if not(ot_span_in(image, ss)) then let
-            val () = println!("event=gpos_pair_query status=rejected reason=set_outside_image")
-        in
+        if r < 0 then
             gpos_pair_missing()
-        end else let
-            val r = gpos_pair_search(set.count, b, ss, info.formats.stride, second, 0, set.count)
-        in
-            if r < 0 then
-                gpos_pair_missing()
-            else
-                gpos_pair_view(cache, set.start + 2 * r, info.formats.progress)
-        end
+        else
+            gpos_pair_view(cache, set.start + 2 * r, info.formats.progress)
     end else
         gpos_pair_missing()
 end
 
-fun class_index{nb:nat}(b: !BufN(nb), info: GposPairInfo, first: int, second: int): int = let
-    val a = ot_classdef_value_n(b, info.firstClass, first)
-    and c = ot_classdef_value_n(b, info.secondClass, second)
+fun class_index{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    info: GposPairInfo(m),
+    first: int,
+    second: int
+): int = let
+    val a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
+    and c = ot_classdef_value_bound{nb,m}(b, info.secondClass, second)
 in
     imul(iadd(imul(a, info.secondCount), c), 2)
 end
@@ -70,23 +68,28 @@ fun classes{n:nat}(
     ) else
         gpos_pair_missing()
 
-fun query{nb:nat}(b: !BufN(nb), table: !GposPairs, first: int, second: int): GposPairView =
+fun query{nb,m:nat | m <= nb}(
+    b: !BufN(nb),
+    table: !GposPairsOf(m),
+    first: int,
+    second: int
+): GposPairView =
     case+ table of
-    | PairGlyphs(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)
-    | PairClasses(info, cache) => let
-            val c = ot_coverage_index_n(b, info.coverage, first)
+    | PairGlyphsAt(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)
+    | PairClassesAt(info, cache) => let
+            val c = ot_coverage_index_bound{nb,m}(b, info.coverage, first)
         in
             if not(c.found) then
                 gpos_pair_missing()
             else
                 classes(
                     cache,
-                    airlock_int(class_index(b, info, first, second)),
+                    airlock_int(class_index{nb,m}(b, info, first, second)),
                     info.formats.progress
                 )
         end
-    | PairNoOpClasses(info) => let
-            val c = ot_coverage_index_n(b, info.coverage, first)
+    | PairNoOpClassesAt(info) => let
+            val c = ot_coverage_index_bound{nb,m}(b, info.coverage, first)
         in
             if not(c.found) then
                 gpos_pair_missing()
@@ -99,25 +102,17 @@ fun query{nb:nat}(b: !BufN(nb), table: !GposPairs, first: int, second: int): Gpo
                 }
         end
 
-implement gpos_pair_glyphs(table) =
+implement gpos_pair_glyphs_of(table) =
     case+ table of
-    | PairGlyphs(info, sets, cache) => info.glyphs
-    | PairClasses(info, cache) => info.glyphs
-    | PairNoOpClasses(info) => info.glyphs
+    | PairGlyphsAt(info, sets, cache) => info.glyphs
+    | PairClassesAt(info, cache) => info.glyphs
+    | PairNoOpClassesAt(info) => info.glyphs
 
-implement gpos_pair_query_n(b, table, first, second) = let
-    val glyphs = gpos_pair_glyphs(table)
+implement gpos_pair_query_bound{nb,m}(b, table, first, second) = let
+    val glyphs = gpos_pair_glyphs_of(table)
 in
     if ilt(first, 0) orelse ige(first, glyphs) orelse ilt(second, 0) orelse ige(second, glyphs) then
         gpos_pair_missing()
     else
-        query(b, table, first, second)
-end
-
-implement gpos_pair_query(b, table, first, second) = let
-    val () = buf_index_borrow(b)
-    val r = gpos_pair_query_n(b, table, first, second)
-    val () = buf_unindex_borrow(b)
-in
-    r
+        query{nb,m}(b, table, first, second)
 end

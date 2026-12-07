@@ -8,18 +8,18 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 
 (* A single parsed subtable. Whole-lookup first-match priority is a separate
    scheduler responsibility. Missing GDEF classes are explicitly rejected. *)
-fun glyph_position_mark_matrix{nb:nat}{kind:int}{gm:nat | gm <= nb}(
+fun glyph_position_mark_matrix{nb:nat}{m:nat | m <= nb}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    table: !GposMarkMatrix(kind),
+    table: !GposMarkMatrixOf(kind, m),
     metadata: !GlyphMetadataOf(gm),
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
     set: int,
     selection: GlyphSelection
 ): GlyphPositionResult
-fun glyph_position_mark_ligature{nb:nat}{gm:nat | gm <= nb}(
+fun glyph_position_mark_ligature{nb:nat}{m:nat | m <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    table: !GposMarkLigature,
+    table: !GposMarkLigatureOf(m),
     metadata: !GlyphMetadataOf(gm),
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,

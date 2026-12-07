@@ -16,18 +16,14 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_single.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
+#include "font/opentype/position/gpos_test_single.hats"
 
-fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): GposSingleRead = let
-    val () = buf_index_borrow(b)
-    val r = gpos_single_parse(b, span, glyphs)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
+fun gpos_single_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestSingleRead =
+    test_single_parse(b, span, glyphs)
 
-fun glyph_position_single_t_bound{nb:nat}(
+fun glyph_position_single_t_at{nb:nat}{m:nat | m <= nb}(
     b: !BufN(nb),
-    table: !GposSingle,
+    table: !GposSingleOf(m),
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -48,9 +44,27 @@ in
     end
 end
 
+fun glyph_position_single_t_bound{nb:nat}(
+    b: !BufN(nb),
+    table: !TestSingle,
+    metadata: !GlyphMetadata,
+    positioned: GlyphPositioned(0),
+    flags: OtLookupFlags,
+    set: int,
+    selection: GlyphSelection
+): GlyphPositionResult = let
+    val+ TestSingle(m, inner) = table
+in
+    (* The table was bound to the first m bytes of its image: the one comparison of the query. *)
+    if m <= bufn_capacity(b) then
+        glyph_position_single_t_at(b, inner, metadata, positioned, flags, set, selection)
+    else
+        GlyphPositionResult(positioned, PositionReference(), 0, 0)
+end
+
 fun glyph_position_single_t(
     b: !Buf,
-    table: !GposSingle,
+    table: !TestSingle,
     metadata: !GlyphMetadata,
     positioned: GlyphPositioned(0),
     flags: OtLookupFlags,
@@ -64,12 +78,12 @@ in
     r
 end
 
-fun single_position_test_failed(): GposSingle = anth_die_box()
+fun single_position_test_failed(): TestSingle = anth_die_box()
 
-fun table(b: !Buf): GposSingle =
+fun table(b: !Buf): TestSingle =
     case+ gpos_single_parse_t(b, position_test_span(b), 128) of
-    | ~PositionSingleRejected(e) => single_position_test_failed()
-    | ~PositionSingleAccepted(t) => t
+    | ~TestSingleRejected(e) => single_position_test_failed()
+    | ~TestSingleAccepted(t) => t
 
 fun basic(): Nat = let
     val b = position_test_fixture("0001 000A 0005 FFFF 0002 0001 0002 0005 0006", TestBaseClasses())
@@ -91,7 +105,7 @@ fun basic(): Nat = let
                 + position_test_values(p, 2, 0, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_single_dispose(t)
+    and () = test_single_dispose(t)
     and () = buf_free(b)
 in
     errors
@@ -135,7 +149,7 @@ fun atomic(): Nat = let
                 + position_test_values(p, 1, SIGNED_INT_MAX_VALUE, 0, 0, 0)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = gpos_single_dispose(t)
+    and () = test_single_dispose(t)
     and () = buf_free(b)
 in
     errors

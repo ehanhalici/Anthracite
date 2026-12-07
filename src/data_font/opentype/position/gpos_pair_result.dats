@@ -31,11 +31,11 @@ implement gpos_pair_view(cache, index, progress) =
         progress = progress
     }
 
-implement gpos_pair_dispose(table) =
+implement gpos_pair_dispose_of(table) =
     case+ table of
-    | ~PairNoOpClasses(info) => ()
-    | ~PairClasses(info, cache) => ot_value_cache_dispose(cache)
-    | ~PairGlyphs(info, sets, cache) => let
+    | ~PairNoOpClassesAt(info) => ()
+    | ~PairClassesAt(info, cache) => ot_value_cache_dispose(cache)
+    | ~PairGlyphsAt(info, sets, cache) => let
             val () = gpos_pair_table_dispose(sets)
         in
             ot_value_cache_dispose(cache)

@@ -30,9 +30,9 @@ fun neighbor_status(status: GlyphNeighborStatus): GlyphPositionStatus =
     | NeighborReference() => PositionReference()
     | NeighborNode() => PositionReference()
 
-fun paired{nb:nat}{n:nat}(
+fun paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposPairs,
+    t: !GposPairsOf(m),
     s: !GlyphStorage(n),
     scale: GlyphScale,
     c: !GlyphPositionCache(n),
@@ -44,9 +44,9 @@ fun paired{nb:nat}{n:nat}(
     | @{found = false, at = _} => @{status = PositionReference(), next = ~1, matched = false}
     | @{found = true, at = at} => glyph_position_pair_apply(b, t, s, scale, c, node, at, core)
 
-fun linked{nb:nat}{n:nat}(
+fun linked{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
-    t: !GposCursive,
+    t: !GposCursiveOf(m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     scale: GlyphScale,

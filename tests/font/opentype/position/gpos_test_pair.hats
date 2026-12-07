@@ -1,0 +1,59 @@
+(* Test holder of a bound pair-positioning subtable (see gpos_test_single.hats). *)
+staload "mem.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/position/gpos_value_types.sats"
+staload "data_font/opentype/position/gpos_values.sats"
+staload "data_font/opentype/position/gpos_pair_types.sats"
+staload "data_font/opentype/position/gpos_pairs.sats"
+
+datavtype TestPair =
+    {m:nat} TestPair of (int(m), GposPairsOf(m))
+
+datavtype TestPairRead =
+      TestPairAccepted of TestPair
+    | TestPairRejected of OtError
+
+fun test_pair_wrap{nb:nat}(b: !BufN(nb), r: GposPairBoundRead(nb)): TestPairRead =
+    case+ r of
+    | ~PairBoundRejected(e) => TestPairRejected(e)
+    | ~PairBoundAccepted(t) => TestPairAccepted(TestPair(bufn_capacity(b), t))
+
+fun test_pair_parse(b: !Buf, span: OtSpan, glyphs: int): TestPairRead = let
+    val () = buf_index_borrow(b)
+    val r = test_pair_wrap(b, gpos_pair_parse_bound(b, span, glyphs))
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_pair_query_bound{nb,m:nat}(
+    b: !BufN(nb),
+    m: int(m),
+    t: !GposPairsOf(m),
+    first: int,
+    second: int
+): GposPairView =
+    if m <= bufn_capacity(b) then
+        gpos_pair_query_bound(b, t, first, second)
+    else
+        @{
+            matched = false,
+            first = ot_value_zero(),
+            second = ot_value_zero(),
+            progress = PairContinueSecond()
+        }
+
+fun test_pair_query(b: !Buf, t: !TestPair, first: int, second: int): GposPairView = let
+    val () = buf_index_borrow(b)
+    val+ TestPair(m, inner) = t
+    val r = test_pair_query_bound(b, m, inner, first, second)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
+fun test_pair_dispose(t: TestPair): void = let
+    val+ ~TestPair(m, inner) = t
+in
+    gpos_pair_dispose_of(inner)
+end

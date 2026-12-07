@@ -18,9 +18,9 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 
-fun based{nb:nat}{n:nat}{kind:int}(
+fun based{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}(
     b: !BufN(nb),
-    t: !GposMarkMatrix(kind),
+    t: !GposMarkMatrixOf(kind, m),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     scale: GlyphScale,
@@ -30,7 +30,7 @@ fun based{nb:nat}{n:nat}{kind:int}(
 ): GlyphMarkStep = let
     val core = glyph_storage_core(s, node)
     and base = glyph_storage_core(s, parent)
-    val query = gpos_mark_matrix_query_n(b, t, core.glyph, base.glyph)
+    val query = gpos_mark_matrix_query_bound(b, t, core.glyph, base.glyph)
 in
     if not(query.matched) then
         @{status = PositionReady(), matched = false}

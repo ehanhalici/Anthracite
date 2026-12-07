@@ -61,7 +61,7 @@ end
 implement glyph_position_cursive_step(b, t, s, meta, scale, c, f, d, first, second) = let
     val a = glyph_storage_core(s, first)
     and e = glyph_storage_core(s, second)
-    val query = gpos_cursive_pair_n(b, t, a.glyph, e.glyph)
+    val query = gpos_cursive_pair_bound(b, t, a.glyph, e.glyph)
 in
     if not(query.matched) then
         @{status = PositionReady(), matched = false}
