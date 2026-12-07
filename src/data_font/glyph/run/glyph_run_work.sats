@@ -22,7 +22,7 @@ fun glyph_run_seed_core(seed: GlyphSeed): GlyphCore
 fun glyph_run_new_glyph(core: &GlyphCore, glyph: int): GlyphCore
 fun glyph_run_multiple_core(core: &GlyphCore, glyph: int, index: int, count: int): GlyphCore
 fun glyph_run_new_mask(core: &GlyphCore, mask: uint): GlyphCore
-fun glyph_run_new_cluster(core: &GlyphCore, cluster: int): GlyphCore
+fun glyph_run_new_cluster(core: &GlyphCore, cluster: Nat): GlyphCore
 (* Called only after ordered-node selection has proved the complete interval. *)
 fun glyph_run_cluster_merge{n,c:nat}{k:pos | 4 * k <= c}(
     storage: !GlyphStorage(n),

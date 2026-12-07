@@ -42,7 +42,7 @@ in
     | GlyphOverflow() => failure(r)
 end
 
-fun seed(face: !SfntFace, cp: int, start: int, limit: int): GlyphSeed =
+fun seed(face: !SfntFace, cp: Nat, start: Nat, limit: Nat): GlyphSeed =
     @{
         glyph = sfnt_glyph(face, cp),
         scalar = cp,
@@ -52,15 +52,16 @@ fun seed(face: !SfntFace, cp: int, start: int, limit: int): GlyphSeed =
         mask = 0u
     }
 
-fun created(face: !SfntFace, a: int, c: int): GlyphRun(0) = let
+fun created(face: !SfntFace, a: Nat, c: Nat): GlyphRun(0) = let
     val info = sfnt_info(face)
-    val step: int = if ilt(a, 128) then 1 else 2
+    val step: Nat = if ilt(a, 128) then 1 else 2
+    val limit: Nat = if ilt(a, 128) then 2 else 4
 in
-    case+ glyph_run_make(3, info.glyphs, imul(step, 2), 2) of
+    case+ glyph_run_make(3, info.glyphs, limit, 2) of
     | ~GlyphRunRejected(e) => render_fixture_run_failed()
     | ~GlyphRunCreated(r) => take(glyph_run_append(
             take(glyph_run_append(r, seed(face, a, 0, step))),
-            seed(face, c, step, imul(step, 2))
+            seed(face, c, step, limit)
         ))
 end
 

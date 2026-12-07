@@ -29,7 +29,7 @@ implement reverse_pass_table() =
         "0008 0000 0001 0008 0001 000E 0000 0001 0014 0001 000B 0001 0001 000A 0001 0001 000B"
     )
 
-fun append{n:nat} .<n>. (left: int(n), run: GlyphRun(0), i: int, errors: &Nat >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _): GlyphRun(0) =
     if left = 0 then
         run
     else let
@@ -37,13 +37,13 @@ fun append{n:nat} .<n>. (left: int(n), run: GlyphRun(0), i: int, errors: &Nat >>
             glyph = if left = 1 then 11 else 10,
             scalar = 97,
             sourceStart = i,
-            sourceEnd = iadd(i, 1),
+            sourceEnd = i + 1,
             cluster = i,
             mask = 1u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
-        append(left - 1, next, iadd(i, 1), errors)
+        append(left - 1, next, i + 1, errors)
     end
 
 implement reverse_pass_run(count, errors) = let

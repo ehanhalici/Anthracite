@@ -15,8 +15,8 @@ fun minimum{n,k:nat} .<k>. (
     s: !GlyphStorage(n),
     node: GlyphLink(n),
     last: int,
-    value: int
-): @(bool, int) =
+    value: Nat
+): @(bool, Nat) =
     if left = 0 then
         @(false, value)
     else if node < 0 then
@@ -24,7 +24,11 @@ fun minimum{n,k:nat} .<k>. (
     else let
         val core = glyph_storage_core(s, node)
         and links = glyph_storage_links(s, node)
-        val next = imin(value, core.cluster)
+        val next: Nat =
+            if value < core.cluster then
+                value
+            else
+                core.cluster
     in
         if ieq(node, last) then
             @(true, next)
@@ -37,7 +41,7 @@ fun assign{n,k:nat} .<k>. (
     s: !GlyphStorage(n),
     node: GlyphLink(n),
     last: int,
-    value: int
+    value: Nat
 ): bool =
     if left = 0 then
         false

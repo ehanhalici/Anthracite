@@ -18,7 +18,7 @@ fun bound{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: GlyphNode(n),
-    owner: int,
+    owner: Nat,
     offset: int,
     weight: int
 ): void = let
@@ -56,7 +56,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k),
-    owner: int,
+    owner: Nat,
     node: GlyphLink(n),
     entries: int(e),
     offset: int,
@@ -105,15 +105,15 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     end
 
 implement glyph_ligature_bind(s, meta, nodes, weights, count) = let
-    val owner = bufn_get32(nodes, 0)
+    val first = bufn_get32(nodes, 0)
     and weight = bufn_get32(weights, 0)
 in
-    case+ glyph_storage_node(s, owner) of
+    case+ glyph_storage_node(s, first) of
     | @{found = false, at = _} => false
     | @{found = true, at = at} => let
             val links = glyph_storage_links(s, at)
             val live = meta.live
         in
-            walk(live, s, meta, nodes, weights, count, owner, links.next, count - 1, 0, weight)
+            walk(live, s, meta, nodes, weights, count, at, links.next, count - 1, 0, weight)
         end
 end

@@ -31,13 +31,10 @@ implement glyph_run_glyph(meta, glyph) = ige(glyph, 0) andalso ilt(glyph, meta.g
 
 implement glyph_run_seed(meta, seed) =
     glyph_run_glyph(meta, seed.glyph)
-        andalso ige(seed.scalar, 0)
         andalso ile(seed.scalar, UNICODE_MAX_SCALAR)
         andalso (ilt(seed.scalar, UNICODE_SURROGATE_START) orelse igt(seed.scalar, 57343))
-        andalso ige(seed.sourceStart, 0)
         andalso ige(seed.sourceEnd, seed.sourceStart)
         andalso ile(seed.sourceEnd, meta.sourceLength)
-        andalso ige(seed.cluster, 0)
 
 implement glyph_run_seed_core(seed) =
     @{

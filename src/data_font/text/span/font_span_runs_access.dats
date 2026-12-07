@@ -120,20 +120,18 @@ end
 fun least{L,e:int}(length: int(L), e: int(e)): [m:int | m <= L; m <= e] int(m) =
     if length < e then length else e
 
-(* The cluster start and end of a glyph are parsed once; the end is cut at the source length. A negative start is
-   logged; an empty or inverted cluster adds nothing. *)
+(* The cluster start and end of a glyph are natural by the type of the glyph record; the end is cut at the source
+   length, and an empty or inverted cluster adds nothing. *)
 fun cluster_advance{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
     v: GlyphView,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
 ): void = let
-    val a = airlock_int(v.core.sourceStart)
-    val b = least(length, airlock_int(v.core.sourceEnd))
+    val a = v.core.sourceStart
+    val b = least(length, v.core.sourceEnd)
 in
-    if a < 0 then
-        println!("event=font_span_advances status=rejected reason=negative_cluster_start")
-    else if b <= a then
+    if b <= a then
         ()
     else
         cluster_add(v, flags, advances, length, a, b)

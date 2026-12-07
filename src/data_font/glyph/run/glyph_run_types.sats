@@ -46,13 +46,13 @@ datatype GlyphAttachment =
 
 typedef GlyphCore = @{
     glyph = int,
-    scalar = int,
-    sourceStart = int,
-    sourceEnd = int,
-    cluster = int,
+    scalar = Nat,
+    sourceStart = Nat,
+    sourceEnd = Nat,
+    cluster = Nat,
     mask = uint,
     association = GlyphAssociation,
-    ligature = int,
+    ligature = Nat,
     component = int,
     components = int,
     multiplied = bool,
@@ -170,10 +170,10 @@ typedef GlyphView = @{
 
 typedef GlyphSeed = @{
     glyph = int,
-    scalar = int,
-    sourceStart = int,
-    sourceEnd = int,
-    cluster = int,
+    scalar = Nat,
+    sourceStart = Nat,
+    sourceEnd = Nat,
+    cluster = Nat,
     mask = uint
 }
 

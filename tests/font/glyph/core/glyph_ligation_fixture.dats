@@ -123,7 +123,7 @@ fun append{n:nat} .<n>. (
     left: int(n),
     run: GlyphRun(0),
     b: !Buf,
-    i: int,
+    i: Nat,
     errors: &Nat >> _
 ): GlyphRun(0) =
     if left = 0 then
@@ -132,14 +132,14 @@ fun append{n:nat} .<n>. (
         val seed: GlyphSeed = @{
             glyph = ot_fixture_read16(b, imul(i, 2)),
             scalar = 1576,
-            sourceStart = imul(i, 2),
-            sourceEnd = imul(iadd(i, 1), 2),
+            sourceStart = i * 2,
+            sourceEnd = (i + 1) * 2,
             cluster = i,
             mask = 1u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
-        append(left - 1, next, b, iadd(i, 1), errors)
+        append(left - 1, next, b, i + 1, errors)
     end
 
 fun run(b: !Buf, count: int, errors: &Nat >> _): GlyphRun(1) = let

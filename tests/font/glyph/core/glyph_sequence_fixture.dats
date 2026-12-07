@@ -76,7 +76,7 @@ fun append{n:nat} .<n>. (
     left: int(n),
     run: GlyphRun(0),
     input: int,
-    i: int,
+    i: Nat,
     errors: &Nat >> _
 ): GlyphRun(0) =
     if left = 0 then
@@ -85,8 +85,8 @@ fun append{n:nat} .<n>. (
         val seed: GlyphSeed = @{
             glyph = input,
             scalar = if ieq(imod(i, 2), 0) then 1576 else 305,
-            sourceStart = imul(i, 2),
-            sourceEnd = imul((i + 1), 2),
+            sourceStart = i * 2,
+            sourceEnd = (i + 1) * 2,
             cluster = i,
             mask = if ieq(imod(i, 2), 0) then 1u else 2u
         }

@@ -58,21 +58,21 @@ in
     run
 end
 
-fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), index: int, errors: &Nat >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), index: Nat, errors: &Nat >> _): GlyphRun(0) =
     if n = 0 then
         run
     else let
         val seed: GlyphSeed = @{
             glyph = iadd(10, imod(index, 16)),
             scalar = 1576,
-            sourceStart = imul(index, 2),
-            sourceEnd = imul(iadd(index, 1), 2),
+            sourceStart = index * 2,
+            sourceEnd = (index + 1) * 2,
             cluster = index,
             mask = 3u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
-        append(n - 1, next, iadd(index, 1), errors)
+        append(n - 1, next, index + 1, errors)
     end
 
 implement run_test_nominal(capacity, count, errors) = let

@@ -58,7 +58,7 @@ end
 
 fun failed_nominal(): GlyphRun(0) = anth_die_box()
 
-fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: int, errors: &Nat >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _): GlyphRun(0) =
     if n = 0 then
         run
     else let
@@ -68,8 +68,8 @@ fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: int, errors: &Nat >> _)
                 @{
                     glyph = if ieq(i, 32767) then 11 else 12,
                     scalar = 1614,
-                    sourceStart = imul(i, 2),
-                    sourceEnd = imul((i + 1), 2),
+                    sourceStart = i * 2,
+                    sourceEnd = (i + 1) * 2,
                     cluster = i,
                     mask = 1u
                 }

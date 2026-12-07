@@ -29,7 +29,7 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
     s: !GlyphStorage(n),
     mask: uint,
     state: GraphemeState,
-    cluster: int,
+    cluster: Nat,
     index: int(i)
 ): void =
     if left = 0 then

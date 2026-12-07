@@ -8,8 +8,8 @@ staload "core_render/render.sats"
 
 fun run_render_test_run(
     face: !SfntFace,
-    a: int,
-    c: int,
+    a: Nat,
+    c: Nat,
     d: GlyphPositionDirection
 ): GlyphPositioned(1)
 fun run_render_test_reference(

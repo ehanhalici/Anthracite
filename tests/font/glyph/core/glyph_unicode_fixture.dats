@@ -10,7 +10,7 @@ end
 
 fun unicode_glyph_test_failed(): GlyphMetadata = anth_die_box()
 
-fun scalar_of(index: int): int =
+fun scalar_of(index: int): Nat =
     case+ index of
     | 0 => 97
     | 1 => 768
@@ -22,21 +22,21 @@ fun scalar_of(index: int): int =
     | 7 => 1614
     | _ => 0
 
-fun append{n:nat} .<n>. (left: int(n), r: GlyphRun(0), index: int, errors: &Nat >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (left: int(n), r: GlyphRun(0), index: Nat, errors: &Nat >> _): GlyphRun(0) =
     if left = 0 then
         r
     else let
         val seed: GlyphSeed = @{
             glyph = 0,
             scalar = scalar_of(index),
-            sourceStart = imul(index, 4),
-            sourceEnd = imul(iadd(index, 1), 4),
+            sourceStart = index * 4,
+            sourceEnd = (index + 1) * 4,
             cluster = index,
             mask = 1u
         }
         val next = run_test_take(glyph_run_append(r, seed), run_test_updated, errors)
     in
-        append(left - 1, next, iadd(index, 1), errors)
+        append(left - 1, next, index + 1, errors)
     end
 
 implement unicode_glyph_test_run(category, ignored, errors) =

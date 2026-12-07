@@ -12,21 +12,21 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 
 fun pass_test_failed(): GlyphRun(1) = anth_die_box()
 
-fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: int, errors: &Nat >> _): GlyphRun(0) =
+fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _): GlyphRun(0) =
     if n = 0 then
         run
     else let
         val seed: GlyphSeed = @{
             glyph = iadd(10, imod(i, 16)),
             scalar = 1576,
-            sourceStart = imul(i, 2),
-            sourceEnd = imul(iadd(i, 1), 2),
+            sourceStart = i * 2,
+            sourceEnd = (i + 1) * 2,
             cluster = i,
             mask = if ieq(imod(i, 2), 0) then 1u else 2u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
-        append(n - 1, next, iadd(i, 1), errors)
+        append(n - 1, next, i + 1, errors)
     end
 
 implement pass_test_run(count) =

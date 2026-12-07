@@ -57,8 +57,8 @@ fun shape(
     face: !SfntFace,
     slot: FontGlyphFace,
     d: GlyphPositionDirection,
-    a: int,
-    c: int
+    a: Nat,
+    c: Nat
 ): Nat = let
     val p = run_render_test_run(face, a, c, d)
     var errors: Nat = 0
@@ -86,8 +86,8 @@ fun loaded(
     path: string,
     slot: FontGlyphFace,
     d: GlyphPositionDirection,
-    a: int,
-    c: int
+    a: Nat,
+    c: Nat
 ): Nat =
     case+ sfnt_open_read(text_file_read(path)) of
     | ~RejectedSfnt(e) => 1
@@ -104,8 +104,8 @@ fun font(
     r: !Rend,
     slot: FontGlyphFace,
     d: GlyphPositionDirection,
-    a: int,
-    c: int
+    a: Nat,
+    c: Nat
 ): Nat = let
     val f = font_open()
     val installed = font_use_file(f, primary)

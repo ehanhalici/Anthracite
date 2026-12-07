@@ -11,9 +11,9 @@ staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
 typedef MergeSummary = @{
-    start = int,
-    limit = int,
-    cluster = int,
+    start = Nat,
+    limit = Nat,
+    cluster = Nat,
     components = int,
     tail = GlyphLinkId,
     ignorable = bool
@@ -26,7 +26,7 @@ fun component_weight(core: GlyphCore): int =
     | LigatureOwner() => core.components
     | LigatureForward() => 1
 
-fun forward(core: GlyphCore, owner: int, component: int): GlyphCore =
+fun forward(core: GlyphCore, owner: Nat, component: int): GlyphCore =
     @{
         glyph = core.glyph,
         scalar = core.scalar,
@@ -43,7 +43,7 @@ fun forward(core: GlyphCore, owner: int, component: int): GlyphCore =
         ignorable = core.ignorable
     }
 
-fun remove{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), owner: int, component: int): void = let
+fun remove{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), owner: Nat, component: int): void = let
     val links = glyph_storage_links(s, node)
     and core = glyph_storage_core(s, node)
     val () = glyph_run_next(s, links.previous, links.next)
@@ -65,7 +65,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
     nodes: !BufN(c),
     count: int(k),
     weights: !BufN(d),
-    owner: int,
+    owner: Nat,
     summary: MergeSummary
 ): @(bool, MergeSummary) =
     if remaining = 0 then
@@ -91,9 +91,21 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
                     weights,
                     owner,
                     @{
-                        start = imin(summary.start, core.sourceStart),
-                        limit = imax(summary.limit, core.sourceEnd),
-                        cluster = imin(summary.cluster, core.cluster),
+                        start =
+                            if summary.start < core.sourceStart then
+                                summary.start
+                            else
+                                core.sourceStart,
+                        limit =
+                            if summary.limit > core.sourceEnd then
+                                summary.limit
+                            else
+                                core.sourceEnd,
+                        cluster =
+                            if summary.cluster < core.cluster then
+                                summary.cluster
+                            else
+                                core.cluster,
                         components =
                             iadd(summary.components, bufn_get32(weights, count - remaining)),
                         tail = tail,
@@ -105,7 +117,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
 fun owner_core(
     old: GlyphCore,
     glyph: int,
-    owner: int,
+    owner: Nat,
     summary: MergeSummary,
     kind: GlyphMergeKind
 ): GlyphCore = let
