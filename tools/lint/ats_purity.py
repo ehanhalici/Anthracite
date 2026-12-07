@@ -784,9 +784,10 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
 # ATS036: the signal of ats_paranoid PX13 / PX17 / PX18 that carries no tag there.
 # A result thrown away with `val _ =` (no reason comment on the line or the one above).
 DISCARD = re.compile(r"\bval\s+_\s*[=:]|\bignoret\b")
-# A run-time abort or narrowing in place of a proof (PX13; also used by ats_paranoid).
+# A run-time abort or narrowing in place of a proof (PX13; also used by ats_paranoid). A `*_failed` name is not an
+# abort: in this code base it names a function that reports or builds a failure result and returns.
 ABORT_CALL = re.compile(r"\b(?<!fun )(?<!fn )(?:airlock_nat|nat_ix|assertloc|assert_errmsg\w*|assert\w*|abort|exit|"
-                        r"exit_errmsg\w*|\w+_die|anth_die\w*|\w+_(?:failed|abort|panic|fatal|crash|unreachable))\s*\(")
+                        r"exit_errmsg\w*|\w+_die|anth_die\w*|\w+_(?:abort|panic|fatal|crash|unreachable))\s*\(")
 # The narrow part of PX18: an error-named constructor answered with a constant.
 CONSTANT_ARM = re.compile(r"\b([A-Z]\w*)\s*(?:\([^()]*\))?\s*=>\s*(?:~?\d+[uUlL]*|true|false|\(\)|~1)\s*"
                           r"(?=$|\||\n|end\b|\))")
@@ -897,7 +898,9 @@ SENTINEL_VAR = re.compile(r"\bvar\s+\w+\s*:\s*int\s*=\s*~1\b")
 # ATS028: a found/ok flag beside an unindexed value, and its "not found" value.
 RECORD_TYPEDEF = re.compile(r"\b(?:typedef|vtypedef|viewtypedef)\s+\w+[^=\n]*=\s*@\{[^{}]*\}")
 FLAG_FIELD = re.compile(r"\b(?:found|ok)\s*=\s*bool\b(?!\s*\()")
-NOT_FOUND_VALUE = re.compile(r"@\{[^{}]*?\b(?:found|ok)\s*=\s*false\b|@\(\s*false\s*,\s*(?:0|~1)\s*\)")
+# The "not found" value is counted where it is produced; a `case` arm that matches it (`@{found = false, ...} =>`)
+# is a consumer, whose record type is already counted by FLAG_FIELD when its flag is not indexed.
+NOT_FOUND_VALUE = re.compile(r"@\{[^{}]*?\b(?:found|ok)\s*=\s*false\b[^{}]*\}(?!\s*=>)|@\(\s*false\s*,\s*(?:0|~1)\s*\)(?!\s*=>)")
 # ATS029: a bool parameter that selects behaviour.
 BOOL_PARAM = re.compile(r"\b([a-z_]\w*)\s*:\s*bool\b(?!\s*\()")
 # ATS030: fuel instead of a real measure.
