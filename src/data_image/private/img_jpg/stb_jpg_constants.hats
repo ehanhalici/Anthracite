@@ -196,6 +196,9 @@ typedef JpgFactor = [v:int | 1 <= v; v <= 4] int(v)
 typedef JpgSel = [v:nat | v < 4] int(v)
 typedef JpgCount = [v:int | 1 <= v; v <= 4] int(v)
 typedef JpgNibble = [v:nat | v < 16] int(v)
+(* A value of at most 15 bits with its sign: a coefficient read from the
+   stream, or a DC predictor. *)
+typedef JpgDiff = [v:int | ~32767 <= v; v <= 32767] int(v)
 (* The bit a successive-approximation scan refines: 2^succ_low. *)
 typedef JpgSuccBit = [v:int | 1 <= v; v <= 32768] int(v)
 typedef JpgPlaneSide = [v:int | 8 <= v; v <= JPG_PLANE_SIDE_MAX] int(v)
@@ -214,16 +217,3 @@ fun src_byte{c:nat}{p:nat}(src: !BufN(c), p: int(p)): JpgByte =
 
 fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 =
     256 * src_byte(b, p) + src_byte(b, p + 1)
-
-(* Masked indices: the result is proven below its bound. *)
-fun mask8(x: int): [k:nat | k < 256] int(k) = let
-    val m = airlock_int(iand(x, 255))
-in
-    if m >= 0 then (if m < 256 then m else 0) else 0
-end
-
-fun mask9(x: int): [k:nat | k < 512] int(k) = let
-    val m = airlock_int(iand(x, 511))
-in
-    if m >= 0 then (if m < 512 then m else 0) else 0
-end

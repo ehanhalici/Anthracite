@@ -78,10 +78,10 @@ typedef JpgHeader(mx:int,my:int,pb:int) = @{
     ha1 = JpgSel,
     ha2 = JpgSel,
     ha3 = JpgSel,
-    pred0 = int,
-    pred1 = int,
-    pred2 = int,
-    pred3 = int,
+    pred0 = JpgDiff,
+    pred1 = JpgDiff,
+    pred2 = JpgDiff,
+    pred3 = JpgDiff,
     scan_n = JpgCount,
     spec_start = JpgByte,
     spec_end = JpgByte,
@@ -264,7 +264,10 @@ fun jpg_tables_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
         hdr.ha3 := ha
     end
 
-fun jpg_pred{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(hdr: &JpgHeader(gx, gy, gb), i: int(i)): int =
+fun jpg_pred{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
+    hdr: &JpgHeader(gx, gy, gb),
+    i: int(i)
+): JpgDiff =
     if i = 0 then
         hdr.pred0
     else if i = 1 then
@@ -277,7 +280,7 @@ fun jpg_pred{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(hdr: &JpgHeader(gx, gy, gb
 fun jpg_pred_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i),
-    v: int
+    v: JpgDiff
 ): void =
     if i = 0 then
         hdr.pred0 := v
@@ -1100,8 +1103,7 @@ fun sos_init_scan
     val () = hdr.succ_low := aa % 16
     val () = hdr.succ_bit := succ_bit_of(aa % 16)
     val () = bst.src_pos := seg_end
-    val () = bst.code_buf := 0u
-    val () = bst.code_bits := 0
+    val () = bits_clear{n}(bst)
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE
 in

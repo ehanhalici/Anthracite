@@ -165,10 +165,8 @@ fun dequant_get{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i)): Jp
 fun dequant_set{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i), v: JpgWord16): void =
     dqt.[64 * tbl + idx] := v
 
-(* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient. *)
-fun coef_in_range(c: int): bool = ile(c, JPG_COEF_MAX) andalso ige(c, ~JPG_COEF_MAX)
-
-(* The same test of an indexed value, tied to it. *)
+(* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient
+   (tied to the value). *)
 stadef JPG_COEF_BOUND = 32767
 
 fun coef_fits{c:int}(c: int(c)): bool(~JPG_COEF_BOUND <= c && c <= JPG_COEF_BOUND) =
@@ -177,25 +175,12 @@ fun coef_fits{c:int}(c: int(c)): bool(~JPG_COEF_BOUND <= c && c <= JPG_COEF_BOUN
     else
         false
 
-(* True when |c * dq| <= JPG_DEQ_MAX, decided without forming the product
-   (c * dq can exceed int for c up to 2^31 and dq up to 65535): for dq > 0,
-   |c * dq| <= M iff |c| <= floor(M / dq). dq = 0 gives product 0. *)
-fun deq_in_range{dq:nat}(c: int, dq: int(dq)): bool =
-    if dq <= 0 then
-        true
-    else let
-        val lim = arith_ndiv(2048, dq)
-        prval pdm = divmod_istot{2048,dq}()
-        prval () = divmod_mul_elim(pdm)
-    in
-        ile(c, lim) andalso ige(c, ~lim)
-    end
-
 (* The product c * dq of a coefficient and its quantizer when |c * dq| <= JPG_DEQ_MAX = 2048
-   (the product itself is the proof it fits: fits is false and v is 0 otherwise). Like
-   deq_in_range, decided without forming the product for a large c: dq > 0 puts the bound at
-   |c| <= q with q = 2048 / dq, and q * dq <= 2048 (the division fact) is what lets the
-   product be formed typed. dq < 0 is rejected, dq = 0 gives product 0. *)
+   (the product itself is the proof it fits: fits is false and v is 0 otherwise). Decided
+   without forming the product for a large c (c * dq can exceed int for c up to 2^31 and dq
+   up to 65535): dq > 0 puts the bound at |c| <= q with q = 2048 / dq, and q * dq <= 2048
+   (the division fact) is what lets the product be formed typed. dq < 0 is rejected,
+   dq = 0 gives product 0. *)
 typedef DeqScaled = [b:bool][p:int | ~b || (~2048 <= p && p <= 2048)] @{
     fits = bool(b),
     v = int(p)

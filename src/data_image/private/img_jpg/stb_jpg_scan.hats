@@ -5,7 +5,7 @@
    when the scan has no restart interval). *)
 typedef ScanState = @{
     todo = [t:nat | t <= I32_MAX] int(t),
-    eob_run = int
+    eob_run = [e:nat | e <= 32767] int(e)
 }
 
 (* The coefficient index of a block after one step from k: past k (at most
@@ -28,8 +28,7 @@ fun scan_reset{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
 ): void = let
     val ri = hdr.restart
     val () = jpg_preds_reset(hdr)
-    val () = bst.code_buf := 0u
-    val () = bst.code_bits := 0
+    val () = bits_clear{n}(bst)
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE
     val ri_val = if ri > 0 then ri else 2147483647
@@ -80,11 +79,7 @@ in
         case+ rest of
         | ScanEnds() => true
         | ScanGoesOn() => let
-                val () =
-                    if bst.code_bits < 24 then
-                        grow_buffer(src, nsrc, bst)
-                    else
-                        ()
+                val () = bits_restart_fill(src, nsrc, bst)
             in
                 if is_restart_marker(bst.marker) then let
                     val () = scan_reset{gx,gy}{gb}{n}(hdr, bst, sst)
@@ -102,28 +97,38 @@ fun scan_peek9{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _
 ): [k:nat | k < 512] int(k) = let
-    val () =
-        if bst.code_bits < 16 then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
+    val () = bits_need(src, nsrc, bst, 16)
 in
-    huff_peek9(bst.code_buf)
+    huff_peek9(bst.win)
 end
 
 (* A short AC code with its value, from the fast AC table: consumed as one. *)
 fun fast_ac_take{n:nat}(e: FastAc, bst: &JpgBits(n) >> _): bool = let
     val s = e.s
-    val cb = bst.code_bits
+    val (pfg, pfm | w) = bst.win
 in
-    if s > cb then
+    if s > w.k then
         false
     else let
-        val () = bst.code_buf := ushl(bst.code_buf, s)
-        val () = bst.code_bits := cb - s
+        val (pfp | p) = jpg_pow2(s)
+        val (pfg2, pfm2 | r) = win_take(pfg, pfm, pfp | w.k, w.l, w.g, p)
+        val () = bst.win := win_make(pfg2, pfm2 | w.k - s, r.1, r.2)
     in
         true
     end
+end
+
+(* The coefficient of nb <= 15 bits that follows a code. *)
+fun receive_diff{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 15}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    nb: int(nb)
+): JpgDiff = let
+    val (pfp | x) = extend_receive(src, nsrc, bst, nb)
+    prval () = exp2_is_mono(pfp, jpg_exp2_15())
+in
+    x
 end
 
 fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
@@ -169,13 +174,13 @@ fun decode_block_ac_val
     bst: &JpgBits(n) >> _
 ): ScanNext(k1) = let
     val zig = dezigzag(k1)
-    val diff = extend_receive(src, nsrc, bst, s)
-    val dq = dequant_get(dqt, tq, zig)
+    val diff = receive_diff(src, nsrc, bst, s)
+    (* the dequantized value must stay within JPG_DEQ_MAX so the IDCT cannot
+     overflow *)
+    val sc = deq_scale(diff, dequant_get(dqt, tq, zig))
 in
-    (* |diff| <= 2^15 - 1 (at most 15 bits); the dequantized value must stay
-     within JPG_DEQ_MAX so the IDCT cannot overflow *)
-    if deq_in_range(diff, dq) then let
-        val () = bufn_set32(data, dbase + zig, imul(diff, dq))
+    if sc.fits then let
+        val () = bufn_set32(data, dbase + zig, sc.v)
     in
         k1 + 1
     end else
@@ -310,22 +315,26 @@ in
     else if t > 15 then
         false
     else let
-        val diff =
+        val diff = (
             if t > 0 then
-                extend_receive(src, nsrc, bst, t)
+                receive_diff(src, nsrc, bst, t)
             else
                 0
-        (* the predictor is kept within +-JPG_COEF_MAX, diff within +-32767, so the
-       sum is below 65534 in magnitude and cannot overflow *)
-        val dc = iadd(jpg_pred(hdr, c_idx), diff)
-        val dq0 = dequant_get(dqt, tq, 0)
+        ): JpgDiff
+        (* the predictor is kept within +-JPG_COEF_MAX, diff within +-32767 *)
+        val dc = jpg_pred(hdr, c_idx) + diff
     in
-        if coef_in_range(dc) andalso deq_in_range(dc, dq0) then let
-            val () = jpg_pred_set(hdr, c_idx, dc)
-            val () = zero_block(data, dbase)
-            val () = bufn_set32(data, dbase, imul(dc, dq0))
+        if coef_fits(dc) then let
+            val sc = deq_scale(dc, dequant_get(dqt, tq, 0))
         in
-            decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, 1, bst)
+            if sc.fits then let
+                val () = jpg_pred_set(hdr, c_idx, dc)
+                val () = zero_block(data, dbase)
+                val () = bufn_set32(data, dbase, sc.v)
+            in
+                decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, 1, bst)
+            end else
+                false
         end else
             false
     end
@@ -347,7 +356,7 @@ fun decode_prog_dc_first
     c_idx: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     bst: &JpgBits(n) >> _
 ): bool = let
     val () = zero_block(data, dbase)
@@ -359,19 +368,20 @@ in
     else if t > 15 then
         false
     else let
-        val diff =
+        val diff = (
             if t > 0 then
-                extend_receive(src, nsrc, bst, t)
+                receive_diff(src, nsrc, bst, t)
             else
                 0
-        (* predictor and diff are within +-32767: the sum cannot overflow. sl <= 13,
-       so a guarded dc shifted left stays below 2^28 and never wraps. *)
-        val dc = iadd(jpg_pred(hdr, c_idx), diff)
+        ): JpgDiff
+        (* predictor and diff are within +-32767; a guarded dc times 2^succ_low
+       stays below 2^30 *)
+        val dc = jpg_pred(hdr, c_idx) + diff
     in
-        if coef_in_range(dc) then let
-            val sh = shl_int(dc, sl)
+        if coef_fits(dc) then let
+            val (_ | sh) = arith_mul_bounded{32767,32768}(dc, bit)
         in
-            if coef_in_range(sh) then let
+            if coef_fits(sh) then let
                 val () = jpg_pred_set(hdr, c_idx, dc)
                 val () = bufn_set32(data, dbase, sh)
             in
@@ -427,17 +437,16 @@ fun decode_block_prog_dc
     bst: &JpgBits(n) >> _
 ): bool = let
     val sh = hdr.succ_high
-    val sl = hdr.succ_low
 in
     if sh = 0 then
-        decode_prog_dc_first(src, nsrc, hdr, hf, hs, hl, c_idx, data, dbase, sl, bst)
+        decode_prog_dc_first(src, nsrc, hdr, hf, hs, hl, c_idx, data, dbase, hdr.succ_bit, bst)
     else
         decode_prog_dc_refine(src, nsrc, data, dbase, hdr.succ_bit, bst)
 end
 
 fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
     e: FastAc,
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -448,10 +457,10 @@ fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:na
     else let
         val k1 = k + e.run
         val zig = dezigzag(k1)
-        (* the coefficient is in -128..127 and sl <= 13: the shift cannot wrap *)
-        val v = shl_int(e.cf, sl)
+        (* the coefficient is in -128..127, times 2^succ_low *)
+        val (_ | v) = arith_mul_bounded{128,32768}(e.cf, bit)
     in
-        if coef_in_range(v) then let
+        if coef_fits(v) then let
             val () = bufn_set32(data, dbase + zig, v)
         in
             k1 + 1
@@ -460,22 +469,33 @@ fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:na
     end
 
 (* An end-of-band run of 2^run + (run more bits) blocks, this one included. *)
+(* 2^run plus the run bits that follow, minus one: below 2^15. *)
+fun eob_run_read{n:jpg_len}{c:nat}{r:nat | r < 15}(
+    src: !BufN(c),
+    nsrc: int(n),
+    run: int(r),
+    bst: &JpgBits(n) >> _
+): [e:nat | e <= 32767] int(e) = let
+    val (pfp | p) = jpg_pow2(run)
+    prval () = exp2_ispos(pfp)
+    prval () = exp2_is_mono(pfp, jpg_exp2_14())
+in
+    if run > 0 then let
+        val (pfq | b) = get_bits(src, nsrc, bst, run)
+        prval () = exp2_isfun(pfq, pfp)
+    in
+        p + b - 1
+    end else
+        p - 1
+end
+
 fun prog_ac_first_eob{n:jpg_len}{c:nat}{r:nat | r < 15}(
     src: !BufN(c),
     nsrc: int(n),
     run: int(r),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): void = let
-    val eob0 = shl_int(1, run)
-    val eob =
-        if run > 0 then
-            iadd(eob0, get_bits(src, nsrc, bst, run))
-        else
-            eob0
-in
-    sst.eob_run := isub(eob, 1)
-end
+): void = sst.eob_run := eob_run_read(src, nsrc, run, bst)
 
 fun prog_ac_first_val
     {n:jpg_len}
@@ -486,7 +506,7 @@ fun prog_ac_first_val
 (
     src: !BufN(c),
     nsrc: int(n),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     data: !BufN(nd),
     dbase: int(db),
     k1: int(k1),
@@ -494,11 +514,11 @@ fun prog_ac_first_val
     bst: &JpgBits(n) >> _
 ): ScanNext(k1) = let
     val zig = dezigzag(k1)
-    val diff = extend_receive(src, nsrc, bst, s)
-    (* |diff| <= 32767 and sl <= 13: the shift stays below 2^28 *)
-    val v = shl_int(diff, sl)
+    val diff = receive_diff(src, nsrc, bst, s)
+    (* |diff| <= 32767 times 2^succ_low: below 2^30 *)
+    val (_ | v) = arith_mul_bounded{32767,32768}(diff, bit)
 in
-    if coef_in_range(v) then let
+    if coef_fits(v) then let
         val () = bufn_set32(data, dbase + zig, v)
     in
         k1 + 1
@@ -519,7 +539,7 @@ fun prog_ac_first_slow
     hs: &HuffSyms,
     hl: &HuffLims,
     slot: int(t),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -542,7 +562,7 @@ in
             end else
                 k + 16
         ) else
-            prog_ac_first_val(src, nsrc, sl, data, dbase, k + run, s, bst)
+            prog_ac_first_val(src, nsrc, bit, data, dbase, k + run, s, bst)
     end
 end
 
@@ -560,7 +580,7 @@ fun prog_ac_first_step
     hl: &HuffLims,
     fac: &FastAcTab,
     ha: int(a),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -570,9 +590,9 @@ fun prog_ac_first_step
     val e = fac.[512 * ha + scan_peek9(src,nsrc,bst)]
 in
     if e.s <> 0 then
-        prog_ac_first_fast{n}(e, sl, data, dbase, k, bst)
+        prog_ac_first_fast{n}(e, bit, data, dbase, k, bst)
     else
-        prog_ac_first_slow(src, nsrc, hf, hs, hl, 4 + ha, sl, data, dbase, k, bst, sst)
+        prog_ac_first_slow(src, nsrc, hf, hs, hl, 4 + ha, bit, data, dbase, k, bst, sst)
 end
 
 fun prog_ac_first_loop
@@ -590,7 +610,7 @@ fun prog_ac_first_loop
     hl: &HuffLims,
     fac: &FastAcTab,
     ha: int(a),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     se: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
@@ -601,14 +621,14 @@ fun prog_ac_first_loop
     if k > se then
         true
     else let
-        val k2 = prog_ac_first_step(src, nsrc, hf, hs, hl, fac, ha, sl, data, dbase, k, bst, sst)
+        val k2 = prog_ac_first_step(src, nsrc, hf, hs, hl, fac, ha, bit, data, dbase, k, bst, sst)
     in
         if k2 < 0 then
             false
         else if k2 >= 64 then
             true
         else
-            prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, sl, se, data, dbase, k2, bst, sst)
+            prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, bit, se, data, dbase, k2, bst, sst)
     end
 
 fun refine_coeff{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{z:nat | z < 64}(
@@ -757,13 +777,7 @@ fun refine_zero_run{n:jpg_len}{c:nat}{r0:nat | r0 < 16}(
     r0: int(r0)
 ): [r:nat | r <= 64] int(r) =
     if r0 < 15 then let
-        val eob0 = isub(shl_int(1, r0), 1)
-        val eob =
-            if r0 > 0 then
-                iadd(eob0, get_bits(src, nsrc, bst, r0))
-            else
-                eob0
-        val () = sst.eob_run := eob
+        val () = sst.eob_run := eob_run_read(src, nsrc, r0, bst)
     in
         64
     end else
@@ -884,22 +898,25 @@ fun decode_prog_ac_first
     hl: &HuffLims,
     fac: &FastAcTab,
     ha: int(a),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     se: JpgByte,
     ss: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): bool =
-    if igt(sst.eob_run, 0) then let
-        val () = sst.eob_run := isub(sst.eob_run, 1)
+): bool = let
+    val eob = sst.eob_run
+in
+    if eob > 0 then let
+        val () = sst.eob_run := eob - 1
     in
         true
     end else if ss < 64 then
-        prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, sl, se, data, dbase, ss, bst, sst)
+        prog_ac_first_loop(src, nsrc, hf, hs, hl, fac, ha, bit, se, data, dbase, ss, bst, sst)
     else
         true
+end
 
 fun decode_prog_ac_refine_run
     {n:jpg_len}
@@ -945,14 +962,17 @@ fun decode_prog_ac_refine
     dbase: int(db),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): bool =
-    if igt(sst.eob_run, 0) then let
-        val () = sst.eob_run := isub(sst.eob_run, 1)
+): bool = let
+    val eob = sst.eob_run
+in
+    if eob > 0 then let
+        val () = sst.eob_run := eob - 1
         val () = refine_block_eob(src, nsrc, bst, data, dbase, bit, ss, se)
     in
         true
     end else
         decode_prog_ac_refine_run(src, nsrc, hf, hs, hl, slot, bit, se, ss, data, dbase, bst, sst)
+end
 
 fun decode_block_prog_ac
     {gx,gy:jpg_mcu}
@@ -977,11 +997,25 @@ fun decode_block_prog_ac
     val ss = hdr.spec_start
     val se = hdr.spec_end
     val sh = hdr.succ_high
-    val sl = hdr.succ_low
     val ha = jpg_ha(hdr, c_idx)
 in
     if sh = 0 then
-        decode_prog_ac_first(src, nsrc, hf, hs, hl, fac, ha, sl, se, ss, data, dbase, bst, sst)
+        decode_prog_ac_first(
+            src,
+            nsrc,
+            hf,
+            hs,
+            hl,
+            fac,
+            ha,
+            hdr.succ_bit,
+            se,
+            ss,
+            data,
+            dbase,
+            bst,
+            sst
+        )
     else
         decode_prog_ac_refine(
             src,

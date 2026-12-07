@@ -3,8 +3,9 @@
 
 (* The Huffman tables live in four typed arrays with eight slots each: the DC
    tables 0..3 in slots 0..3, the AC tables 0..3 in slots 4..7. Per slot:
-   - fast: 512 lookahead entries, the symbol index of the code that the next
-     9 bits start with, or 255 for a longer (or no) code;
+   - fast: 512 lookahead entries: for the code of len <= 9 bits that the
+     next 9 bits start with, 256 * len plus its symbol index; JPG_FAST_NONE
+     for a longer (or no) code;
    - syms: 257 symbol entries, the code length (0 ends the list) and the
      symbol value;
    - lims: 18 entries for the codes longer than 9 bits, per length j the
@@ -14,7 +15,10 @@
    s bits in all (0: no entry), the zero run and the coefficient. Slots that
    no DHT defined read as zeros: a code of length 0 with symbol 0. *)
 typedef HuffSlot = [t:nat | t < 8] int(t)
-typedef FastEnt = [k:nat | k < 256] int(k)
+
+macdef JPG_FAST_NONE = 2560
+
+typedef FastEnt = [v:nat | v <= 2560] int(v)
 typedef HuffLen = [l:nat | l <= 16] int(l)
 
 typedef HuffSym = @{
@@ -22,15 +26,19 @@ typedef HuffSym = @{
     sym = JpgByte
 }
 
+(* delta = k - (first code of length j): k <= 256 symbols, the first code
+   at most the code space 2^15 * 256 used before it. *)
+typedef HuffDelta = [d:int | ~8388608 <= d; d <= 256] int(d)
+
 typedef HuffLim = @{
     maxcode = I32,
-    delta = I32
+    delta = HuffDelta
 }
 
 typedef JpgCoef8 = [v:int | ~128 <= v; v <= 127] int(v)
 
 typedef FastAc = @{
-    s = JpgNibble,
+    s = [s:nat | s <= 9] int(s),
     run = JpgNibble,
     cf = JpgCoef8
 }
@@ -53,29 +61,242 @@ in
     array_initize_elt<FastAc>(fac, i2sz(2048), @{s = 0, run = 0, cf = 0})
 end
 
-(* The 32-bit code buffer is an unsigned bit window: shifts by a count below
-   32 (the C shift is defined there). *)
-fun ushl{k:nat | k < 32}(u: uint, k: int(k)): uint = g0uint_lsl_uint(u, k)
+(* ---- powers of two ----
+   The bit window below reads n bits by multiplying with 2^n: the value 2^n
+   comes with the prelude's EXP2 proof, which the window's bounds rest on. *)
+prfn exp2_add8{n,p:nat}(pf: EXP2(n, p)): EXP2(n + 8, 256 * p) =
+    EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(pf))))))))
 
-fun ushr{k:nat | k < 32}(u: uint, k: int(k)): uint = g0uint_lsr_uint(u, k)
+prfn jpg_exp2_8(): EXP2(8, 256) = exp2_add8(EXP2bas())
 
-fun ubyte(b: JpgByte): uint = g0int2uint_int_uint(b)
+prfn jpg_exp2_14(): EXP2(14, 16384) =
+    EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(jpg_exp2_8()))))))
 
-fun uint_bits(u: uint): int = g0uint2int_uint_int(u)
+prfn jpg_exp2_15(): EXP2(15, 32768) = EXP2ind(jpg_exp2_14())
+
+prfn jpg_exp2_16(): EXP2(16, 65536) = exp2_add8(jpg_exp2_8())
+
+prfn jpg_exp2_24(): EXP2(24, 16777216) = exp2_add8(jpg_exp2_16())
+
+(* 2^(a + b) = 2^a * 2^b. *)
+propdef EXP2_MUL(a:int,b:int,x:int,y:int) = (EXP2(a + b, x * y), MUL(x, y, x * y))
+
+prfn exp2_mul{a,b:nat}{x,y:int}(pa: EXP2(a, x), pb: EXP2(b, y)): EXP2_MUL(a, b, x, y) = let
+    prval pm = mul_make{x,y}()
+in
+    sif a <= b then
+        (exp2_muladd(pa, pb, pm), pm)
+    else
+        (exp2_muladd(pb, pa, mul_commute(pm)), pm)
+end
+
+(* 2^(a + b) over 2^a: the factor 2^b. *)
+propdef EXP2_DIV(b:int,x:int,s:int) = [y:int] (EXP2(b, y), MUL(x, y, s))
+
+prfn exp2_split{a,b:nat}{s,x:int}(ps: EXP2(a + b, s), pa: EXP2(a, x)): EXP2_DIV(b, x, s) = let
+    prval [y:int] pb = exp2_istot{b}()
+    prval (pe, pm) = exp2_mul(pa, pb)
+    prval () = exp2_isfun(pe, ps)
+in
+    (pb, pm)
+end
+
+(* x <= t gives x * p <= t * p for p >= 0. *)
+prfn mul_le_const{t:int}{x,p,y:int | x <= t; p >= 0}(pf: MUL(x, p, y)): [y <= t * p] void = let
+    prval pd = mul_make{t - x,p}()
+    prval () = mul_nat_nat_nat(pd)
+    prval () = mul_isfun(mul_distribute2(pf, pd), mul_make{t,p}())
+in
+end
+
+(* A multiple of g below r * g is at most (r - 1) * g. *)
+prfn mul_lt{w,r,g,z,b:int | g > 0; z < b}(p: MUL(w, g, z), q: MUL(r, g, b)): [z + g <= b] void = let
+    prval pe = mul_distribute2(mul_distribute2(p, mul_negate(q)), mul_make{1,g}())
+in
+    sif w - r + 1 <= 0 then let
+        prval () = mul_isfun(pe, mul_make{w - r + 1,g}())
+        prval () = mul_lte_gte_lte{w - r + 1,g}()
+    in
+    end else
+        mul_pos_pos_pos(pe)
+end
+
+(* 256 * (t * p) = (256 * t) * p. *)
+prfn mul_scale256{t,p,x:int}(pfx: MUL(t, p, x)): MUL(256 * t, p, 256 * x) = let
+    prval pm = mul_make{256 * t,p}()
+    prval () = mul_is_associative(mul_make{256,t}(), pfx, pm, mul_make{256,x}())
+in
+    pm
+end
+
+(* With q * p = s: (v * q) * p = v * s. *)
+prfn mul_assoc_const{v,q,p,s:int}(pfs: MUL(q, p, s)): MUL(v * q, p, v * s) = let
+    prval pm = mul_make{v * q,p}()
+    prval () = mul_is_associative(mul_make{v,q}(), pfs, pm, mul_make{v,s}())
+in
+    pm
+end
+
+fun jpg_pow2{n:nat | n <= 15}(n: int(n)): [p:int] (EXP2(n, p) | int(p)) =
+    if n = 0 then
+        (EXP2bas() | 1)
+    else if n = 1 then
+        (EXP2ind(EXP2bas()) | 2)
+    else if n = 2 then
+        (EXP2ind(EXP2ind(EXP2bas())) | 4)
+    else if n = 3 then
+        (EXP2ind(EXP2ind(EXP2ind(EXP2bas()))) | 8)
+    else if n = 4 then
+        (EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas())))) | 16)
+    else if n = 5 then
+        (EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas()))))) | 32)
+    else if n = 6 then
+        (EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas())))))) | 64)
+    else if n = 7 then
+        (EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas()))))))) | 128)
+    else if n = 8 then
+        (exp2_add8(EXP2bas()) | 256)
+    else if n = 9 then
+        (exp2_add8(EXP2ind(EXP2bas())) | 512)
+    else if n = 10 then
+        (exp2_add8(EXP2ind(EXP2ind(EXP2bas()))) | 1024)
+    else if n = 11 then
+        (exp2_add8(EXP2ind(EXP2ind(EXP2ind(EXP2bas())))) | 2048)
+    else if n = 12 then
+        (exp2_add8(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas()))))) | 4096)
+    else if n = 13 then
+        (exp2_add8(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas())))))) | 8192)
+    else if n = 14 then
+        (exp2_add8(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas()))))))) | 16384)
+    else
+        (
+            exp2_add8(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2ind(EXP2bas())))))))) |
+            32768
+        )
+
+(* ---- the bit window ----
+   MSB first: the k bits held (k <= 24) are the top bits of a 24-bit window l,
+   the bits below them zero. g = 2^(24 - k) is the weight of the lowest bit
+   held: l = h * g for the value h of the bits held, and l + g <= 2^24 says
+   h < 2^k. A byte goes in right below the bits held while k <= 16. *)
+typedef JpgWin =
+    [k,g,h,l:int | 0 <= k; k <= 24; 0 <= l; l + g <= 16777216] (
+        EXP2(24 - k, g), MUL(h, g, l) | @{k = int(k), g = int(g), l = int(l)}
+    )
+
+fun win_empty(): JpgWin = (jpg_exp2_24(), mul_make{0,16777216}() | @{k = 0, g = 16777216, l = 0})
+
+fun win_make{k:nat | k <= 24}{g,h,l:int | 0 <= l; l + g <= 16777216}(
+    pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | k: int(k),
+    g: int(g),
+    l: int(l)
+): JpgWin = (pfg, pfm | @{k = k, g = g, l = l})
+
+fun win_bits(w: JpgWin): [k:nat | k <= 24] int(k) = let
+    val (_, _ | r) = w
+in
+    r.k
+end
+
+(* The top 16 bits of the window (a / 256), and a / 65536. *)
+fun win_hi16{a:nat | a < 16777216}(
+    a: int(a)
+): [t:int | 0 <= t; 256 * t <= a; a < 256 * t + 256] int(t) = a / 256
+
+fun win_div65536{a:nat}(a: int(a)): [q:int | 0 <= q; 65536 * q <= a; a < 65536 * q + 65536] int(q) =
+    a / 65536
+
+(* The value of n <= 15 bits of a window holding k >= n bits, and the window
+   after them. Reading n bits: with l = 256 * t + lo, x = t * 2^n = 65536 * v + m and
+   y = lo * 2^n, the window times 2^n is 2^24 * v + (256 * m + y): v is the
+   value of the n bits and 256 * m + y the window after them. m is a multiple
+   of 2^n below 2^16 and y <= 255 * 2^n, so 256 * m + y < 2^24, and it is
+   (h - v * 2^(k - n)) * 2^(24 - k + n): the bits left, zero below. *)
+fun win_take
+    {k:nat | k <= 24}
+    {g,h,l:int | 0 <= l; l + g <= 16777216}
+    {n:nat | n <= k; n <= 15}
+    {p:int}
+(
+    pfg: EXP2(24 - k, g), pfm: MUL(h, g, l), pfp: EXP2(n, p) | k: int(k),
+    l: int(l),
+    g: int(g),
+    p: int(p)
+): [v,g2,h2,l2:int | 0 <= v; v < p; 0 <= l2; l2 + g2 <= 16777216] (
+    EXP2(24 - k + n, g2), MUL(h2, g2, l2) | @(int(v), int(g2), int(l2))
+) = let
+    prval () = exp2_ispos(pfp)
+    prval () = exp2_ispos(pfg)
+    prval () = exp2_is_mono(pfp, jpg_exp2_15())
+    val [t:int] t = win_hi16(l)
+    val [x:int] (pfx | x) = arith_mul_bounded{65535,32768}(t, p)
+    prval () = mul_nat_nat_nat(pfx)
+    val [v:int] v = win_div65536(x)
+    val [y:int] (pfy | y) = arith_mul_bounded{255,32768}(l - 256 * t, p)
+    prval () = mul_nat_nat_nat(pfy)
+    prval (pfg2, pfgp) = exp2_mul(pfg, pfp)
+    prval () = exp2_ispos(pfg2)
+    (* l * 2^n = 256 * x + y = h * g2 *)
+    prval pfl = mul_distribute2(mul_scale256(pfx), pfy)
+    prval phg = mul_make{h,g * p}()
+    prval () = mul_is_associative(pfm, pfgp, pfl, phg)
+    (* 2^24 = g2 * 2^(k - n) *)
+    prval [d:int] (_, pfd) = exp2_split{24 - k + n,k - n}(jpg_exp2_24(), pfg2)
+    prval pfv = mul_assoc_const{v,d,g * p,16777216}(mul_commute(pfd))
+    prval pfh2 = mul_distribute2(phg, mul_negate(pfv))
+    (* m = (t - v * 2^(16 - n)) * 2^n, a multiple of 2^n below 2^16 *)
+    prval [q:int] (_, pfq) = exp2_split{n,16 - n}(jpg_exp2_16(), pfp)
+    prval pfvq = mul_assoc_const{v,q,p,65536}(mul_commute(pfq))
+    prval () = mul_lt(mul_distribute2(pfx, mul_negate(pfvq)), mul_commute(pfq))
+    prval () = mul_le_const{255}(pfy)
+    prval () = mul_lt(pfh2, mul_commute(pfd))
+    (* v < 2^n: l * 2^n <= (2^24 - 1) * 2^n *)
+    prval () = mul_le_const{16777215}(pfl)
+    prval () = exp2_is_mono(pfg2, jpg_exp2_24())
+    prval () = exp2_ispos(pfg2)
+in
+    (pfg2, pfh2 | @(v, g * p, 256 * (x - 65536 * v) + y))
+end
+
+(* One byte b into a window of k <= 16 bits, right below them: with
+   g = 256 * u the window becomes l + b * u, h becomes 256 * h + b, and
+   l + (b + 1) * u <= l + g keeps it below 2^24. *)
+fun win_put{k:nat | k <= 16}{g,h,l:int | 0 <= l; l + g <= 16777216}(
+    pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | k: int(k),
+    g: int(g),
+    l: int(l),
+    b: JpgByte
+): JpgWin = let
+    prval [u:int] (pfu, pmu) = exp2_split{8,16 - k}(pfg, jpg_exp2_8())
+    prval () = mul_isfun(pmu, mul_make{256,u}())
+    prval () = exp2_is_mono(pfu, jpg_exp2_16())
+    prval () = exp2_ispos(pfu)
+    val u = g / 256
+    val [bu:int] (pfb | bu) = arith_mul_bounded{255,65536}(b, u)
+    prval () = mul_le_const{255}(pfb)
+    prval () = mul_nat_nat_nat(pfb)
+    prval ph = mul_make{256 * h,u}()
+    prval () = mul_is_associative(mul_make{h,256}(), pmu, ph, pfm)
+in
+    (pfu, mul_distribute2(ph, pfb) | @{k = k + 8, g = u, l = l + bu})
+end
 
 (* The bit reader over an input of n bytes: the stream position never passes the
-   end of the input. code_bits bits are held, left-aligned in code_buf (the
-   bits below them are zero). *)
+   end of the input. It reads the stream as stb's 32-bit buffer does (refilled
+   past 24 bits when fewer bits are held than a read needs): the bits past the
+   window's 24 are one byte, held aside (pend bits, 0 or 8) until there is room
+   for it, so the stream bytes read, and the marker found, are stb's. *)
 typedef JpgBits(n:int) = @{
-    code_buf = uint,
-    code_bits = [b:nat | b <= 32] int(b),
+    win = JpgWin,
+    pend = [p:int | p == 0 || p == 8] int(p),
+    pend_byte = JpgByte,
     marker = int,
     nomore = int,
     src_pos = [p:nat | p <= n] int(p)
 }
 
 fun bitstream_init{n,p:nat | p <= n}(p0: int(p)): JpgBits(n) =
-    @{code_buf = 0u, code_bits = 0, marker = JPG_MARK_NONE, nomore = 0, src_pos = p0}
+    @{win = win_empty(), pend = 0, pend_byte = 0, marker = JPG_MARK_NONE, nomore = 0, src_pos = p0}
 
 typedef MarkerRead(lo:int,n:int) = @{
     pos = [p:nat | lo <= p; p <= n] int(p),
@@ -100,113 +321,168 @@ fun skip_ff_bytes{c:nat}{n:jpg_len}{p:nat | p <= n} .<n-p>. (
             @{pos = pos + 1, mark = c}
     end
 
-(* One byte into a window of cb <= 24 bits: it lands right below them. *)
-fun grow_buffer_put{n:nat}{b:nat | b <= 24}(
-    bst: &JpgBits(n) >> _,
-    cb: int(b),
-    v: JpgByte
-): void = let
-    val () = bst.code_buf := g0uint_lor_uint(bst.code_buf, ushl(ubyte(v), 24 - cb))
-in
-    bst.code_bits := cb + 8
-end
-
-fun grow_buffer_escaped{n:jpg_len}{c:nat}{b:nat | b <= 24}(
+(* The next byte of the entropy-coded data (0xFF 0x00 is a data 0xFF), or ~1
+   when the data has ended: at a marker (kept in marker) or at the end of the
+   input, and from then on. *)
+fun stream_byte{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
-    bst: &JpgBits(n) >> _,
-    cb: int(b)
-): void = let
-    val res = skip_ff_bytes(src, nsrc, bst.src_pos)
-    val () = bst.src_pos := res.pos
-in
-    if res.mark <> 0 then let
-        val () = bst.marker := res.mark
-        and () = bst.nomore := 1
-    in
-        ()
-    end else
-        grow_buffer_put{n}(bst, cb, 255)
-end
-
-fun grow_buffer_byte{n:jpg_len}{c:nat}{b:nat | b <= 24}(
-    src: !BufN(c),
-    nsrc: int(n),
-    bst: &JpgBits(n) >> _,
-    cb: int(b)
-): void = let
+    bst: &JpgBits(n) >> _
+): [b:int | ~1 <= b; b < 256] int(b) = let
     val pos = bst.src_pos
 in
     if bst.nomore <> 0 then
-        ()
-    else if pos >= nsrc then
-        bst.nomore := 1
-    else let
+        ~1
+    else if pos >= nsrc then let
+        val () = bst.nomore := 1
+    in
+        ~1
+    end else let
         val b0 = src_byte(src, pos)
         val () = bst.src_pos := pos + 1
     in
         if b0 <> 255 then
-            grow_buffer_put{n}(bst, cb, b0)
-        else
-            grow_buffer_escaped(src, nsrc, bst, cb)
+            b0
+        else let
+            val res = skip_ff_bytes(src, nsrc, pos + 1)
+            val () = bst.src_pos := res.pos
+        in
+            if res.mark <> 0 then let
+                val () = bst.marker := res.mark
+                and () = bst.nomore := 1
+            in
+                ~1
+            end else
+                255
+        end
     end
 end
 
-(* Each byte read adds 8 bits or ends the stream, so from 0..24 held bits at
-   most four reads fill the window. *)
-fun grow_buffer_loop{n:jpg_len}{c:nat}{k:nat} .<k>. (
-    k: int(k),
+(* Fills the buffer past 24 bits: the byte held aside goes into the window
+   first, then stream bytes go in (the last one aside when the window holds more
+   than 16 bits). At most one move and four reads. *)
+fun grow_buffer_loop{n:jpg_len}{c:nat}{r:nat} .<r>. (
+    r: int(r),
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _
 ): void =
-    if k <= 0 then
+    if r <= 0 then
         ()
     else let
-        val cb = bst.code_bits
+        val (pfg, pfm | w) = bst.win
+        val pk = bst.pend
     in
-        if cb > 24 then
+        if w.k + pk > 24 then
             ()
-        else if bst.nomore <> 0 then
-            ()
-        else let
-            val () = grow_buffer_byte(src, nsrc, bst, cb)
+        else if pk > 0 then let
+            val () = bst.win := win_put(pfg, pfm | w.k, w.g, w.l, bst.pend_byte)
+            val () = bst.pend := 0
         in
-            grow_buffer_loop(k - 1, src, nsrc, bst)
+            grow_buffer_loop(r - 1, src, nsrc, bst)
+        end else let
+            val b = stream_byte(src, nsrc, bst)
+        in
+            if b < 0 then
+                ()
+            else if w.k <= 16 then let
+                val () = bst.win := win_put(pfg, pfm | w.k, w.g, w.l, b)
+            in
+                grow_buffer_loop(r - 1, src, nsrc, bst)
+            end else let
+                val () = bst.pend_byte := b
+                val () = bst.pend := 8
+            in
+                ()
+            end
         end
     end
 
 fun grow_buffer{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): void =
-    grow_buffer_loop(4, src, nsrc, bst)
+    grow_buffer_loop(5, src, nsrc, bst)
+
+(* A read of nb bits when the window holds fewer: stb refills when the bits
+   it holds (the window and the byte aside) are fewer than nb; otherwise the
+   byte aside is what the window lacks. *)
+fun bits_refill
+    {n:jpg_len}
+    {c:nat}
+    {k:nat}
+    {g,h,l:int | 0 <= l; l + g <= 16777216}
+    {nb:int | k < nb; nb <= 16}
+(
+    pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    k: int(k),
+    g: int(g),
+    l: int(l),
+    nb: int(nb)
+): void =
+    if k + bst.pend < nb then
+        grow_buffer(src, nsrc, bst)
+    else let
+        val () = bst.win := win_put(pfg, pfm | k, g, l, bst.pend_byte)
+    in
+        bst.pend := 0
+    end
+
+(* At least nb bits in the window, unless the data ends first. *)
+fun bits_need{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 16}(
+    src: !BufN(c),
+    nsrc: int(n),
+    bst: &JpgBits(n) >> _,
+    nb: int(nb)
+): void = let
+    val (pfg, pfm | w) = bst.win
+in
+    if w.k < nb then
+        bits_refill(pfg, pfm | src, nsrc, bst, w.k, w.g, w.l, nb)
+    else
+        ()
+end
+
+(* An empty buffer, for a new scan or after a restart marker. *)
+fun bits_clear{n:nat}(bst: &JpgBits(n) >> _): void = let
+    val () = bst.win := win_empty()
+in
+    bst.pend := 0
+end
+
+(* At a restart stb refills when it holds fewer than 24 bits (a marker must
+   follow). *)
+fun bits_restart_fill{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(n) >> _): void =
+    if win_bits(bst.win) + bst.pend < 24 then
+        grow_buffer(src, nsrc, bst)
+    else
+        ()
 
 (* The next nb bits as a signed value (the JPEG extend rule): the top bit set
-   gives the bits as they are, clear gives bits - (2^nb - 1), formed in the
-   unsigned window. 0 when the stream ends first. *)
+   gives the bits v as they are, clear gives v - (2^nb - 1). 0 when the stream
+   ends first. *)
 fun extend_receive{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 15}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     nb: int(nb)
-): int = let
-    val () =
-        if bst.code_bits < nb then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val cb = bst.code_bits
+): [p,x:int | 1 - p <= x; x <= p - 1] (EXP2(nb, p) | int(x)) = let
+    val () = bits_need(src, nsrc, bst, nb)
+    val (pfg, pfm | w) = bst.win
 in
-    if cb < nb then
-        0
-    else let
-        val u = bst.code_buf
-        val k = ushr(u, 32 - nb)
-        val () = bst.code_buf := ushl(u, nb)
-        val () = bst.code_bits := cb - nb
+    if w.k < nb then let
+        prval pfp = exp2_istot{nb}()
+        prval () = exp2_ispos(pfp)
     in
-        if u >= 2147483648u then
-            uint_bits(k)
-        else
-            uint_bits(k + ushl(4294967295u, nb) + 1u)
+        (pfp | 0)
+    end else let
+        val (pfp | p) = jpg_pow2(nb)
+        prval () = exp2_ispos(pfp)
+        val half = p / 2
+        val (pfg2, pfm2 | r) = win_take(pfg, pfm, pfp | w.k, w.l, w.g, p)
+        val () = bst.win := win_make(pfg2, pfm2 | w.k - nb, r.1, r.2)
+        val v = r.0
+    in
+        if v >= half then (pfp | v) else (pfp | v - p + 1)
     end
 end
 
@@ -215,22 +491,21 @@ fun get_bits{n:jpg_len}{c:nat}{nb:int | 1 <= nb; nb <= 14}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
     nb: int(nb)
-): int = let
-    val () =
-        if bst.code_bits < nb then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val cb = bst.code_bits
+): [p,v:int | 0 <= v; v < p] (EXP2(nb, p) | int(v)) = let
+    val () = bits_need(src, nsrc, bst, nb)
+    val (pfg, pfm | w) = bst.win
 in
-    if cb < nb then
-        0
-    else let
-        val u = bst.code_buf
-        val () = bst.code_buf := ushl(u, nb)
-        val () = bst.code_bits := cb - nb
+    if w.k < nb then let
+        prval pfp = exp2_istot{nb}()
+        prval () = exp2_ispos(pfp)
     in
-        uint_bits(ushr(u, 32 - nb))
+        (pfp | 0)
+    end else let
+        val (pfp | p) = jpg_pow2(nb)
+        val (pfg2, pfm2 | r) = win_take(pfg, pfm, pfp | w.k, w.l, w.g, p)
+        val () = bst.win := win_make(pfg2, pfm2 | w.k - nb, r.1, r.2)
+    in
+        (pfp | r.0)
     end
 end
 
@@ -239,21 +514,16 @@ fun get_bit{n:jpg_len}{c:nat}(
     nsrc: int(n),
     bst: &JpgBits(n) >> _
 ): [b:nat | b <= 1] int(b) = let
-    val () =
-        if bst.code_bits < 1 then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val cb = bst.code_bits
+    val () = bits_need(src, nsrc, bst, 1)
+    val (pfg, pfm | w) = bst.win
 in
-    if cb < 1 then
+    if w.k < 1 then
         0
     else let
-        val u = bst.code_buf
-        val () = bst.code_buf := ushl(u, 1)
-        val () = bst.code_bits := cb - 1
+        val (pfg2, pfm2 | r) = win_take(pfg, pfm, EXP2ind(EXP2bas()) | w.k, w.l, w.g, 2)
+        val () = bst.win := win_make(pfg2, pfm2 | w.k - 1, r.1, r.2)
     in
-        if u >= 2147483648u then 1 else 0
+        r.0
     end
 end
 
@@ -275,36 +545,50 @@ fun huff_slow_step{t:nat | t < 8}{k:int | 10 <= k; k <= 17} .<17-k>. (
     else
         huff_slow_step(hl, slot, temp, k + 1)
 
-fun huff_decode_slow{n:nat}{t:nat | t < 8}(
-    hs: &HuffSyms,
+(* A code of j = 10..16 bits: its top 8 bits and the j - 8 after them give
+   the code; the window moves past it only when the table holds it. *)
+fun huff_decode_slow{n:nat}{t:nat | t < 8}{k:nat | k <= 24}{g,h,l:int | 0 <= l; l + g <= 16777216}(
+    pfg: EXP2(24 - k, g), pfm: MUL(h, g, l) | hs: &HuffSyms,
     hl: &HuffLims,
     slot: int(t),
-    bst: &JpgBits(n) >> _
+    bst: &JpgBits(n) >> _,
+    k: int(k),
+    g: int(g),
+    l: int(l)
 ): HuffRead = let
-    val u = bst.code_buf
-    val cb = bst.code_bits
-    val k = huff_slow_step(hl, slot, uint_bits(ushr(u, 16)), 10)
+    val j = huff_slow_step(hl, slot, l / 256, 10)
 in
-    if k = 17 then
+    if j = 17 then
         ~1
-    else if k > cb then
+    else if j > k then
         ~1
     else let
-        val c = iadd(uint_bits(ushr(u, 32 - k)), (hl.[18 * slot + k]).delta)
+        val (pfa, pma | ra) = win_take(pfg, pfm, jpg_exp2_8() | k, l, g, 256)
+        val (pfp | p) = jpg_pow2(j - 8)
+        prval () = exp2_is_mono(pfp, jpg_exp2_8())
+        val (pfb, pmb | rb) = win_take(pfa, pma, pfp | k - 8, ra.2, ra.1, p)
+        val (_ | hi) = arith_mul_bounded{255,256}(ra.0, p)
+        val c = hi + rb.0 + (hl.[18 * slot + j]).delta
     in
-        if c < 0 orelse c >= 256 then
+        if c < 0 then
+            ~1
+        else if c >= 256 then
             ~1
         else let
-            val () = bst.code_bits := cb - k
-            val () = bst.code_buf := ushl(u, k)
+            val () = bst.win := win_make(pfb, pmb | k - j, rb.1, rb.2)
         in
-            (hs.[257 * slot + mask8(c)]).sym
+            (hs.[257 * slot + c]).sym
         end
     end
 end
 
 (* The 9 bits at the top of the window: the lookahead index. *)
-fun huff_peek9(u: uint): [k:nat | k < 512] int(k) = mask9(uint_bits(ushr(u, 23)))
+fun huff_peek9(w: JpgWin): [i:nat | i < 512] int(i) = let
+    val (pfg, _ | r) = w
+    prval () = exp2_ispos(pfg)
+in
+    r.l / 32768
+end
 
 fun huff_decode{n:jpg_len}{c:nat}{t:nat | t < 8}(
     src: !BufN(c),
@@ -315,29 +599,26 @@ fun huff_decode{n:jpg_len}{c:nat}{t:nat | t < 8}(
     slot: int(t),
     bst: &JpgBits(n) >> _
 ): HuffRead = let
-    val () =
-        if bst.code_bits < 16 then
-            grow_buffer(src, nsrc, bst)
-        else
-            ()
-    val u = bst.code_buf
-    val k = hf.[512 * slot + huff_peek9(u)]
+    val () = bits_need(src, nsrc, bst, 16)
+    val (pfg, pfm | w) = bst.win
+    prval () = exp2_ispos(pfg)
+    val f = hf.[512 * slot + w.l / 32768]
 in
-    if k < 255 then let
-        val e = hs.[257 * slot + k]
-        val s = e.size
-        val cb = bst.code_bits
+    if f < JPG_FAST_NONE then let
+        val s = f / 256
+        val e = hs.[257 * slot + f % 256]
     in
-        if s > cb then
+        if s > w.k then
             ~1
         else let
-            val () = bst.code_buf := ushl(u, s)
-            val () = bst.code_bits := cb - s
+            val (pfp | p) = jpg_pow2(s)
+            val (pfg2, pfm2 | r) = win_take(pfg, pfm, pfp | w.k, w.l, w.g, p)
+            val () = bst.win := win_make(pfg2, pfm2 | w.k - s, r.1, r.2)
         in
             e.sym
         end
     end else
-        huff_decode_slow{n}(hs, hl, slot, bst)
+        huff_decode_slow{n}(pfg, pfm | hs, hl, slot, bst, w.k, w.g, w.l)
 end
 
 (* ---- building a table from a DHT segment ---- *)
@@ -512,7 +793,7 @@ fun init_fast_table{t:nat | t < 8}{i:nat | i <= 512} .<512-i>. (
     if i >= 512 then
         ()
     else let
-        val () = hf.[512 * slot + i] := 255
+        val () = hf.[512 * slot + i] := JPG_FAST_NONE
     in
         init_fast_table(hf, slot, i + 1)
     end
@@ -541,7 +822,7 @@ fun build_codes_len
     else if (hs.[257 * slot + k]).size = j then let
         val () =
             if j <= 9 then
-                fill_fast_entries(hf, slot, k, s / 128, u / 128, 0)
+                fill_fast_entries(hf, slot, 256 * j + k, s / 128, u / 128, 0)
             else
                 ()
     in
@@ -651,8 +932,8 @@ fun fast_ac_one{a:nat | a < 4}{i:nat | i < 512}(
     val fast = hf.[512 * slot + i]
     val () = fac.[512 * a + i] := @{s = 0, run = 0, cf = 0}
 in
-    if fast < 255 then let
-        val e = hs.[257 * slot + fast]
+    if fast < JPG_FAST_NONE then let
+        val e = hs.[257 * slot + fast % 256]
         val rs = e.sym
         val run = rs / 16
         val magbits = rs % 16

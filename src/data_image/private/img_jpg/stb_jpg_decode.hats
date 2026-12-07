@@ -1394,8 +1394,7 @@ fun reset_entropy_for_scan{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
     hdr: &JpgHeader(gx, gy, gb),
     bst: &JpgBits(n) >> _
 ): void = let
-    val () = bst.code_buf := 0u
-    val () = bst.code_bits := 0
+    val () = bits_clear{n}(bst)
     val () = bst.nomore := 0
     val () = bst.marker := JPG_MARK_NONE
 in
