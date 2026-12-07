@@ -21,7 +21,11 @@ fun scan_state_init(ri: JpgWord16): ScanState =
 
 fun is_restart_marker(m: int): bool = ige(m, JPG_MARK_RST0) andalso ile(m, JPG_MARK_RST7)
 
-fun scan_reset{n:nat}(hdr: &JpgHeader, bst: &JpgBits(n) >> _, sst: &ScanState >> _): void = let
+fun scan_reset{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
+    hdr: &JpgHeader(gx, gy, gb),
+    bst: &JpgBits(n) >> _,
+    sst: &ScanState >> _
+): void = let
     val ri = hdr.restart
     val () = jpg_preds_reset(hdr)
     val () = bst.code_buf := 0u
@@ -56,10 +60,10 @@ fun scan_has_more{x,y:nat | x <= JPG_SIDE_MAX; y <= JPG_SIDE_MAX}(
 
 (* One MCU done: while MCUs are left before the next restart the count goes
    down; at the restart (unless the scan has ended) the marker must follow. *)
-fun check_restart{n:jpg_len}{c:nat}(
+fun check_restart{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _,
     rest: ScanRest
@@ -83,7 +87,7 @@ in
                         ()
             in
                 if is_restart_marker(bst.marker) then let
-                    val () = scan_reset{n}(hdr, bst, sst)
+                    val () = scan_reset{gx,gy}{gb}{n}(hdr, bst, sst)
                 in
                     true
                 end else
@@ -124,8 +128,8 @@ end
 
 fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
     e: FastAc,
-    dqt: !BufN(1024),
-    tq: int,
+    dqt: &JpgQuantTab,
+    tq: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -136,12 +140,11 @@ fun decode_block_ac_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:
     else let
         val k1 = k + e.run
         val zig = dezigzag(k1)
-        val dq = dequant_get(dqt, tq, zig)
-        val cf = e.cf
-    in
         (* cf is in -128..127 by construction; the product is bounded for the IDCT *)
-        if deq_in_range(cf, dq) then let
-            val () = bufn_set32(data, dbase + zig, imul(cf, dq))
+        val s = deq_scale(e.cf, dequant_get(dqt, tq, zig))
+    in
+        if s.fits then let
+            val () = bufn_set32(data, dbase + zig, s.v)
         in
             k1 + 1
         end else
@@ -157,8 +160,8 @@ fun decode_block_ac_val
 (
     src: !BufN(c),
     nsrc: int(n),
-    dqt: !BufN(1024),
-    tq: int,
+    dqt: &JpgQuantTab,
+    tq: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
     k1: int(k1),
@@ -191,9 +194,9 @@ fun decode_block_ac_slow
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     slot: int(t),
-    tq: int,
+    tq: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -227,9 +230,9 @@ fun decode_block_ac_step
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     ha: int(a),
-    tq: int,
+    tq: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -259,9 +262,9 @@ fun decode_block_ac_loop
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     ha: int(a),
-    tq: int,
+    tq: JpgSel,
     data: !BufN(nd),
     dbase: int(db),
     k: int(k),
@@ -277,15 +280,21 @@ in
         decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, data, dbase, k2, bst)
 end
 
-fun decode_block_baseline{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_baseline
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     c_idx: JpgSel,
     tq: JpgSel,
     data: !BufN(nd),
@@ -322,10 +331,16 @@ in
     end
 end
 
-fun decode_prog_dc_first{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_prog_dc_first
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -373,7 +388,7 @@ fun decode_prog_dc_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
     nsrc: int(n),
     data: !BufN(nd),
     dbase: int(db),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     bst: &JpgBits(n) >> _
 ): bool = let
     val b = get_bit(src, nsrc, bst)
@@ -382,18 +397,27 @@ fun decode_prog_dc_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
      overflow however many refinement scans repeat); the dequantization at the
      end of the image then rejects it. *)
     val () =
-        if b = 1 andalso coef_in_range(cur) then
-            bufn_set32(data, dbase, iadd(cur, shl_int(1, sl)))
-        else
+        if b = 1 then (
+            if coef_fits(cur) then
+                bufn_set32(data, dbase, cur + bit)
+            else
+                ()
+        ) else
             ()
 in
     true
 end
 
-fun decode_block_prog_dc{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_prog_dc
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -408,7 +432,7 @@ in
     if sh = 0 then
         decode_prog_dc_first(src, nsrc, hdr, hf, hs, hl, c_idx, data, dbase, sl, bst)
     else
-        decode_prog_dc_refine(src, nsrc, data, dbase, sl, bst)
+        decode_prog_dc_refine(src, nsrc, data, dbase, hdr.succ_bit, bst)
 end
 
 fun prog_ac_first_fast{n:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{k:nat | k < 64}(
@@ -594,7 +618,7 @@ fun refine_coeff{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
     data: !BufN(nd),
     dbase: int(db),
     zig: int(z),
-    bit: int
+    bit: JpgSuccBit
 ): void = let
     val p = bufn_get32(data, dbase + zig)
 in
@@ -604,12 +628,15 @@ in
         (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
        further (repeated refinement scans could otherwise walk it to INT_MAX);
        the end-of-image dequantization rejects it. bit <= 2^13. *)
-        if b = 1 andalso ieq(iand(p, bit), 0) andalso coef_in_range(p) then let
-            val next_p = if p > 0 then iadd(p, bit) else isub(p, bit)
-            val () = bufn_set32(data, dbase + zig, next_p)
-        in
-            ()
-        end else
+        if b = 1 andalso ieq(iand(p, bit), 0) then (
+            if coef_fits(p) then (
+                if p > 0 then
+                    bufn_set32(data, dbase + zig, p + bit)
+                else
+                    bufn_set32(data, dbase + zig, p - bit)
+            ) else
+                ()
+        ) else
             ()
     end else
         ()
@@ -627,7 +654,7 @@ fun refine_eob_loop
     bst: &JpgBits(n) >> _,
     data: !BufN(nd),
     dbase: int(db),
-    bit: int,
+    bit: JpgSuccBit,
     k: int(k),
     se: JpgByte
 ): void =
@@ -647,7 +674,7 @@ fun refine_block_eob{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_
     bst: &JpgBits(n) >> _,
     data: !BufN(nd),
     dbase: int(db),
-    bit: int,
+    bit: JpgSuccBit,
     k: JpgByte,
     se: JpgByte
 ): void =
@@ -671,7 +698,7 @@ fun refine_advance_loop
     bst: &JpgBits(n) >> _,
     data: !BufN(nd),
     dbase: int(db),
-    bit: int,
+    bit: JpgSuccBit,
     s: int,
     r: int(r),
     k: int(k),
@@ -758,7 +785,7 @@ fun prog_ac_refine_zero
     sst: &ScanState >> _,
     data: !BufN(nd),
     dbase: int(db),
-    bit: int,
+    bit: JpgSuccBit,
     se: JpgByte,
     k: int(k),
     r0: int(r0)
@@ -781,7 +808,7 @@ fun prog_ac_refine_step
     sst: &ScanState >> _,
     data: !BufN(nd),
     dbase: int(db),
-    bit: int,
+    bit: JpgSuccBit,
     se: JpgByte,
     k: int(k),
     rs: JpgByte
@@ -795,7 +822,7 @@ in
         ~1
     else let
         val b = get_bit(src, nsrc, bst)
-        val s = if b = 1 then bit else isub(0, bit)
+        val s = (if b = 1 then bit else ~bit): int
         val adv =
             refine_advance_loop{n}{c}{nd,db}{k,k}(src, nsrc, bst, data, dbase, bit, s, r0, k, se)
     in
@@ -817,7 +844,7 @@ fun prog_ac_refine_loop
     hs: &HuffSyms,
     hl: &HuffLims,
     slot: int(t),
-    bit: int,
+    bit: JpgSuccBit,
     se: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
@@ -886,7 +913,7 @@ fun decode_prog_ac_refine_run
     hs: &HuffSyms,
     hl: &HuffLims,
     slot: int(t),
-    bit: int,
+    bit: JpgSuccBit,
     se: JpgByte,
     ss: JpgByte,
     data: !BufN(nd),
@@ -911,16 +938,14 @@ fun decode_prog_ac_refine
     hs: &HuffSyms,
     hl: &HuffLims,
     slot: int(t),
-    sl: JpgNibble,
+    bit: JpgSuccBit,
     se: JpgByte,
     ss: JpgByte,
     data: !BufN(nd),
     dbase: int(db),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
-): bool = let
-    val bit = shl_int(1, sl)
-in
+): bool =
     if igt(sst.eob_run, 0) then let
         val () = sst.eob_run := isub(sst.eob_run, 1)
         val () = refine_block_eob(src, nsrc, bst, data, dbase, bit, ss, se)
@@ -928,12 +953,17 @@ in
         true
     end else
         decode_prog_ac_refine_run(src, nsrc, hf, hs, hl, slot, bit, se, ss, data, dbase, bst, sst)
-end
 
-fun decode_block_prog_ac{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_block_prog_ac
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -953,7 +983,21 @@ in
     if sh = 0 then
         decode_prog_ac_first(src, nsrc, hf, hs, hl, fac, ha, sl, se, ss, data, dbase, bst, sst)
     else
-        decode_prog_ac_refine(src, nsrc, hf, hs, hl, 4 + ha, sl, se, ss, data, dbase, bst, sst)
+        decode_prog_ac_refine(
+            src,
+            nsrc,
+            hf,
+            hs,
+            hl,
+            4 + ha,
+            hdr.succ_bit,
+            se,
+            ss,
+            data,
+            dbase,
+            bst,
+            sst
+        )
 end
 
 #endif

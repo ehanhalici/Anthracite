@@ -1,31 +1,96 @@
 #ifndef ANTHRACITE_STB_JPG_DECODE_HATS
 #define ANTHRACITE_STB_JPG_DECODE_HATS
 
+(* The 8x8 blocks that cover a side of a samples: ceil(a / 8). *)
+fun side_blocks{a:int | 1 <= a; a <= JPG_SIDE_MAX}(
+    a: int(a)
+): [b:int | 1 <= b; b <= JPG_MCU_MAX; a <= 8 * b; 8 * b <= a + 7] int(b) = (a + 7) / 8
+
+(* The first coefficient word of block (bx, by) of a plane (the coefficient
+   buffer is laid out as the planes, one word per sample): po + 64 * (by * pw
+   + bx). Its 64 words end inside the plane. *)
+fun plane_block_word
+    {pb,pw,ph,po:int |
+        pb <= JPG_PLANES_MAX;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= pb
+    }
+    {bx,by:nat | bx < pw; by < ph}
+(po: int(po), pw: int(pw), bx: int(bx), by: int(by)): [d:nat | d + 64 <= pb] int(d) = let
+    val (pf | rows) = arith_mul_bounded{JPG_PLANE_BLOCKS,JPG_PLANE_BLOCKS}(by, pw)
+    prval () = mul_elim(pf)
+    prval () = mul_nat_nat_nat(pf)
+    prval () = mul_nat_nat_nat(mul_make{ph - by - 1,pw}())
+in
+    po + 64 * (bx + rows)
+end
+
+(* The first sample of block (bx, by) of a plane of stride w2 = 8 * pw: po +
+   8 * by * w2 + 8 * bx. Its 8 rows of 8 samples end inside the plane. *)
+fun plane_block_sample
+    {pb,pw,ph,po:int |
+        pb <= JPG_PLANES_MAX;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= pb
+    }
+    {bx,by:nat | bx < pw; by < ph}
+(
+    po: int(po),
+    w2: int(8 * pw),
+    bx: int(bx),
+    by: int(by)
+): [o:nat | o + 7 * (8 * pw) + 8 <= pb] int(o) = let
+    val (pf | row) = arith_mul_bounded{JPG_PLANE_SIDE_MAX,JPG_PLANE_SIDE_MAX}(8 * by, w2)
+    prval () = mul_elim(pf)
+    prval () = mul_nat_nat_nat(pf)
+    prval () = mul_nat_nat_nat(mul_make{ph - by - 1,pw}())
+in
+    po + row + 8 * bx
+end
+
 (* One block of an MCU: its coefficients into blk_data, then its 8x8 samples
-   into the component's plane (stride w2, at byte poff) at column px, row py. *)
+   into block (bx, by) of the component's plane (stride w2, at byte poff). *)
 fun decode_mcu_subblock
+    {pw,ph,po:int}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb |
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
     {n:jpg_len}
     {c:nat}
-    {np:nat}
-    {px,py:nat | px <= JPG_PIXEL_MAX; py <= JPG_PIXEL_MAX}
+    {np:nat | np == gb}
+    {bx,by:nat | bx < pw; by < ph}
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     planes: !BufN(np),
     val_b: !BufN(256),
     blk_data: !BufN(256),
     c_idx: JpgSel,
     tq: JpgSel,
-    w2: JpgPlaneSide,
-    poff: JpgPlaneOff,
-    px: int(px),
-    py: int(py),
+    w2: int(8 * pw),
+    poff: int(po),
+    bx: int(bx),
+    by: int(by),
     bst: &JpgBits(n) >> _
 ): bool = let
     val ok =
@@ -34,22 +99,24 @@ in
     if not(ok) then
         false
     else let
-        val (pf | row) = arith_mul_bounded{JPG_PIXEL_MAX,JPG_PLANE_SIDE_MAX}(py, w2)
-        prval () = arith_mul_nat_bound{JPG_PIXEL_MAX,JPG_PLANE_SIDE_MAX}(pf)
+        val o = plane_block_sample{gb,pw,ph,po}(poff, w2, bx, by)
+        val () = stbi_idct_block(planes, o, w2, blk_data, 0, val_b)
     in
-        stbi_idct_block(planes, poff + row + px, w2, blk_data, 0, val_b)
+        true
     end
 end
 
 (* The block column (or row) of block x of MCU m in a component with factor f:
-   m * f + x, below 4096. *)
-fun mcu_block{m,f,x:nat | m < JPG_MCU_MAX; f <= 4; x < f}(
+   m * f + x, inside the g * f blocks of the g MCUs. *)
+fun mcu_block{g:int}{m,f,x:nat | m < g; g <= JPG_MCU_MAX; f <= 4; x < f}(
     m: int(m),
     f: int(f),
     x: int(x)
-): [b:nat | b <= JPG_BLOCK_MAX] int(b) = let
+): [b:nat | b < g * f] int(b) = let
     val (pf | mf) = arith_mul_bounded{JPG_MCU_MAX - 1,4}(m, f)
-    prval () = arith_mul_nat_bound{JPG_MCU_MAX - 1,4}(pf)
+    prval () = mul_elim(pf)
+    prval () = mul_nat_nat_nat(pf)
+    prval () = mul_nat_nat_nat(mul_make{g - m - 1,f}())
 in
     mf + x
 end
@@ -57,28 +124,44 @@ end
 (* A component of an MCU is ch x cv blocks, visited row by row: the row
    counter is the leading measure and the column counter the second one. *)
 fun decode_mcu_comp_y
+    {pw,ph,po:int}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {np:nat}
-    {ch,cv,y,x:nat | y <= cv; x <= ch; ch <= 4; cv <= 4}
-    {mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}
+    {np:nat | np == gb}
+    {ch,cv,y,x:nat |
+        y <= cv;
+        x <= ch;
+        ch <= 4;
+        cv <= 4;
+        pw == gx * ch;
+        ph == gy * cv;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
+    {mx,my:nat | mx < gx; my < gy}
     .<cv-y,ch-x>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     planes: !BufN(np),
     val_b: !BufN(256),
     blk_data: !BufN(256),
     c_idx: JpgSel,
     tq: JpgSel,
-    w2: JpgPlaneSide,
-    poff: JpgPlaneOff,
+    w2: int(8 * pw),
+    poff: int(po),
     mx: int(mx),
     my: int(my),
     ch: int(ch),
@@ -90,7 +173,7 @@ fun decode_mcu_comp_y
     if y >= cv then
         true
     else if x >= ch then
-        decode_mcu_comp_y(
+        decode_mcu_comp_y{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -115,9 +198,9 @@ fun decode_mcu_comp_y
             bst
         )
     else let
-        val px = 8 * mcu_block(mx, ch, x)
-        val py = 8 * mcu_block(my, cv, y)
-        val ok = decode_mcu_subblock(
+        val bx = mcu_block{gx}(mx, ch, x)
+        val by = mcu_block{gy}(my, cv, y)
+        val ok = decode_mcu_subblock{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -133,15 +216,15 @@ fun decode_mcu_comp_y
             tq,
             w2,
             poff,
-            px,
-            py,
+            bx,
+            by,
             bst
         )
     in
         if not(ok) then
             false
         else
-            decode_mcu_comp_y(
+            decode_mcu_comp_y{pw,ph,po}(
                 src,
                 nsrc,
                 hdr,
@@ -167,15 +250,22 @@ fun decode_mcu_comp_y
             )
     end
 
-fun decode_mcu_comp{n:jpg_len}{c:nat}{np:nat}{mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}(
+fun decode_mcu_comp
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {np:nat | np == gb}
+    {mx,my:nat | mx < gx; my < gy}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     planes: !BufN(np),
     val_b: !BufN(256),
     blk_data: !BufN(256),
@@ -184,9 +274,9 @@ fun decode_mcu_comp{n:jpg_len}{c:nat}{np:nat}{mx,my:nat | mx < JPG_MCU_MAX; my <
     my: int(my),
     bst: &JpgBits(n) >> _
 ): bool = let
-    val cp = jpg_comp(hdr, c_idx)
+    val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, c_idx)
 in
-    decode_mcu_comp_y(
+    decode_mcu_comp_y{pw,ph,po}(
         src,
         nsrc,
         hdr,
@@ -213,21 +303,23 @@ in
 end
 
 fun decode_mcu_comps
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {np:nat}
-    {mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}
+    {np:nat | np == gb}
+    {mx,my:nat | mx < gx; my < gy}
     {ns,k:nat | k <= ns; ns <= 4}
     .<ns-k>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     planes: !BufN(np),
     val_b: !BufN(256),
     blk_data: !BufN(256),
@@ -283,20 +375,22 @@ fun decode_mcu_comps
     end
 
 fun decode_baseline_scan_loop
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {np:nat}
-    {mcu_x,mcu_y,mx,my:nat | mx <= mcu_x; my <= mcu_y; mcu_x <= JPG_MCU_MAX; mcu_y <= JPG_MCU_MAX}
+    {np:nat | np == gb}
+    {mcu_x,mcu_y,mx,my:nat | mx <= mcu_x; my <= mcu_y; mcu_x == gx; mcu_y == gy}
     .<mcu_y-my,mcu_x-mx>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     planes: !BufN(np),
     val_b: !BufN(256),
     blk_data: !BufN(256),
@@ -383,10 +477,16 @@ fun decode_baseline_scan_loop
         end
     end
 
-fun decode_prog_block_in{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
+fun decode_prog_block_in
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -402,73 +502,80 @@ fun decode_prog_block_in{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <=
     else
         decode_block_prog_ac(src, nsrc, hdr, hf, hs, hl, fac, c_idx, coeffs, dbase, bst, sst)
 
-(* The coefficient word of block (bx, by) of a component: its blocks start at
-   word coff (the plane offset), cw = w2 / 8 blocks per row, 64 words each. *)
-fun coeff_block_word{bx,by:nat | bx <= JPG_BLOCK_MAX; by <= JPG_BLOCK_MAX}(
-    coff: JpgPlaneOff,
-    w2: JpgPlaneSide,
-    bx: int(bx),
-    by: int(by)
-): [d:nat | d <= JPG_PLANES_MAX + 64 * (JPG_BLOCK_MAX + JPG_BLOCK_MAX * 1026)] int(d) = let
-    val cw = w2 / 8
-    val (pf | rows) = arith_mul_bounded{JPG_BLOCK_MAX,1026}(by, cw)
-    prval () = arith_mul_nat_bound{JPG_BLOCK_MAX,1026}(pf)
-in
-    coff + 64 * (bx + rows)
-end
-
-(* False when the block does not fit the coefficient buffer: the image is
-   rejected. 4 * dbase + 256 <= capacity, compared without forming the
-   product. *)
+(* Block (bx, by) of a component whose plane is pw blocks wide at word coff
+   of the coefficient buffer (one word per plane byte). *)
 fun decode_prog_block_at
+    {pw,ph,po:int}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb |
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
     {n:jpg_len}
     {c:nat}
-    {nk:nat}
-    {bx,by:nat | bx <= JPG_BLOCK_MAX; by <= JPG_BLOCK_MAX}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {bx,by:nat | bx < pw; by < ph}
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
-    w2: JpgPlaneSide,
-    coff: JpgPlaneOff,
+    pw: int(pw),
+    coff: int(po),
     bx: int(bx),
     by: int(by),
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
 ): bool = let
-    val dbase = coeff_block_word(coff, w2, bx, by)
+    val dbase = plane_block_word{gb,pw,ph,po}(coff, pw, bx, by)
 in
-    if dbase + 64 <= bufn_capacity(coeffs) / 4 then
-        decode_prog_block_in(src, nsrc, hdr, hf, hs, hl, fac, coeffs, c_idx, dbase, bst, sst)
-    else
-        false
+    decode_prog_block_in(src, nsrc, hdr, hf, hs, hl, fac, coeffs, c_idx, dbase, bst, sst)
 end
 
 fun decode_prog_mcu_comp
+    {pw,ph,po:int}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {nk:nat}
-    {ch,cv,y,x:nat | y <= cv; x <= ch; ch <= 4; cv <= 4}
-    {mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {ch,cv,y,x:nat |
+        y <= cv;
+        x <= ch;
+        ch <= 4;
+        cv <= 4;
+        pw == gx * ch;
+        ph == gy * cv;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
+    {mx,my:nat | mx < gx; my < gy}
     .<cv-y,ch-x>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
-    w2: JpgPlaneSide,
-    coff: JpgPlaneOff,
+    pw: int(pw),
+    coff: int(po),
     mx: int(mx),
     my: int(my),
     ch: int(ch),
@@ -481,7 +588,7 @@ fun decode_prog_mcu_comp
     if y >= cv then
         true
     else if x >= ch then
-        decode_prog_mcu_comp(
+        decode_prog_mcu_comp{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -491,7 +598,7 @@ fun decode_prog_mcu_comp
             fac,
             coeffs,
             c_idx,
-            w2,
+            pw,
             coff,
             mx,
             my,
@@ -503,9 +610,9 @@ fun decode_prog_mcu_comp
             sst
         )
     else let
-        val bx = mcu_block(mx, ch, x)
-        val by = mcu_block(my, cv, y)
-        val ok = decode_prog_block_at(
+        val bx = mcu_block{gx}(mx, ch, x)
+        val by = mcu_block{gy}(my, cv, y)
+        val ok = decode_prog_block_at{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -515,7 +622,7 @@ fun decode_prog_mcu_comp
             fac,
             coeffs,
             c_idx,
-            w2,
+            pw,
             coff,
             bx,
             by,
@@ -526,7 +633,7 @@ fun decode_prog_mcu_comp
         if not(ok) then
             false
         else
-            decode_prog_mcu_comp(
+            decode_prog_mcu_comp{pw,ph,po}(
                 src,
                 nsrc,
                 hdr,
@@ -536,7 +643,7 @@ fun decode_prog_mcu_comp
                 fac,
                 coeffs,
                 c_idx,
-                w2,
+                pw,
                 coff,
                 mx,
                 my,
@@ -549,10 +656,17 @@ fun decode_prog_mcu_comp
             )
     end
 
-fun decode_prog_mcu_one{n:jpg_len}{c:nat}{nk:nat}{mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}(
+fun decode_prog_mcu_one
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {mx,my:nat | mx < gx; my < gy}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -564,9 +678,9 @@ fun decode_prog_mcu_one{n:jpg_len}{c:nat}{nk:nat}{mx,my:nat | mx < JPG_MCU_MAX; 
     bst: &JpgBits(n) >> _,
     sst: &ScanState >> _
 ): bool = let
-    val cp = jpg_comp(hdr, c_idx)
+    val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, c_idx)
 in
-    decode_prog_mcu_comp(
+    decode_prog_mcu_comp{pw,ph,po}(
         src,
         nsrc,
         hdr,
@@ -576,7 +690,7 @@ in
         fac,
         coeffs,
         c_idx,
-        cp.w2,
+        cp.bw,
         cp.plane_off,
         mx,
         my,
@@ -590,16 +704,18 @@ in
 end
 
 fun decode_prog_mcu_comps
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {nk:nat}
-    {mx,my:nat | mx < JPG_MCU_MAX; my < JPG_MCU_MAX}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {mx,my:nat | mx < gx; my < gy}
     {ns,k:nat | k <= ns; ns <= 4}
     .<ns-k>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -641,15 +757,17 @@ fun decode_prog_mcu_comps
     end
 
 fun decode_prog_scan_loop
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
     {n:jpg_len}
     {c:nat}
-    {nk:nat}
-    {mcu_x,mcu_y,mx,my:nat | mx <= mcu_x; my <= mcu_y; mcu_x <= JPG_MCU_MAX; mcu_y <= JPG_MCU_MAX}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {mcu_x,mcu_y,mx,my:nat | mx <= mcu_x; my <= mcu_y; mcu_x == gx; mcu_y == gy}
     .<mcu_y-my,mcu_x-mx>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -716,45 +834,65 @@ fun decode_prog_scan_loop
         end
     end
 
-(* The end of a progressive image: block (bx, by) of a component dequantized
-   and transformed into its plane. One capacity check covers both. *)
-fun finish_prog_comp_block{np,nk:nat}{bx,by:nat | bx < JPG_MCU_MAX; by < JPG_MCU_MAX}(
-    coeffs: !BufN(nk),
-    planes: !BufN(np),
-    dqt: !BufN(1024),
+(* The end of a progressive image: block (bx, by) of a component (its plane
+   pw blocks wide, stride w2 = 8 * pw) dequantized and transformed into its
+   plane. *)
+fun finish_prog_comp_block
+    {pw,ph,po:int}
+    {gb:jpg_pb |
+        4 * gb <= SZ_MAX;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
+    {bx,by:nat | bx < pw; by < ph}
+(
+    coeffs: !BufN(4 * gb),
+    planes: !BufN(gb),
+    dqt: &JpgQuantTab,
     val_b: !BufN(256),
-    w2: JpgPlaneSide,
-    poff: JpgPlaneOff,
+    pw: int(pw),
+    w2: int(8 * pw),
+    poff: int(po),
     tq: JpgSel,
     bx: int(bx),
     by: int(by)
 ): bool = let
-    val sbase = coeff_block_word(poff, w2, bx, by)
-    val (pf | row) = arith_mul_bounded{JPG_PIXEL_MAX,JPG_PLANE_SIDE_MAX}(8 * by, w2)
-    prval () = arith_mul_nat_bound{JPG_PIXEL_MAX,JPG_PLANE_SIDE_MAX}(pf)
-    val dbase = poff + row + 8 * bx
+    val sbase = plane_block_word{gb,pw,ph,po}(poff, pw, bx, by)
+    val dbase = plane_block_sample{gb,pw,ph,po}(poff, w2, bx, by)
 in
-    if sbase + 64 <= bufn_capacity(coeffs) / 4 then (
-        if dequantize_bn(coeffs, sbase, dqt, tq) then
-            stbi_idct_block(planes, dbase, w2, coeffs, sbase, val_b)
-        else
-            false
-    ) else
+    if dequantize_bn(coeffs, sbase, dqt, tq) then let
+        val () = stbi_idct_block(planes, dbase, w2, coeffs, sbase, val_b)
+    in
+        true
+    end else
         false
 end
 
 fun finish_prog_blocks_loop
-    {np:nat}
-    {nk:nat}
-    {cw,ch,bx,by:nat | bx <= cw; by <= ch; cw <= JPG_MCU_MAX; ch <= JPG_MCU_MAX}
+    {pw,ph,po:int}
+    {gb:jpg_pb |
+        4 * gb <= SZ_MAX;
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
+    {cw,ch,bx,by:nat | bx <= cw; by <= ch; cw <= pw; ch <= ph}
     .<ch-by,cw-bx>.
 (
-    coeffs: !BufN(nk),
-    planes: !BufN(np),
-    dqt: !BufN(1024),
+    coeffs: !BufN(4 * gb),
+    planes: !BufN(gb),
+    dqt: &JpgQuantTab,
     val_b: !BufN(256),
-    w2: JpgPlaneSide,
-    poff: JpgPlaneOff,
+    pw: int(pw),
+    w2: int(8 * pw),
+    poff: int(po),
     tq: JpgSel,
     cw: int(cw),
     ch: int(ch),
@@ -764,29 +902,55 @@ fun finish_prog_blocks_loop
     if by >= ch then
         true
     else if bx >= cw then
-        finish_prog_blocks_loop(coeffs, planes, dqt, val_b, w2, poff, tq, cw, ch, 0, by + 1)
-    else if finish_prog_comp_block(coeffs, planes, dqt, val_b, w2, poff, tq, bx, by) then
-        finish_prog_blocks_loop(coeffs, planes, dqt, val_b, w2, poff, tq, cw, ch, bx + 1, by)
+        finish_prog_blocks_loop{pw,ph,po}(
+            coeffs,
+            planes,
+            dqt,
+            val_b,
+            pw,
+            w2,
+            poff,
+            tq,
+            cw,
+            ch,
+            0,
+            by + 1
+        )
+    else if finish_prog_comp_block{pw,ph,po}(coeffs, planes, dqt, val_b, pw, w2, poff, tq, bx, by)
+    then
+        finish_prog_blocks_loop{pw,ph,po}(
+            coeffs,
+            planes,
+            dqt,
+            val_b,
+            pw,
+            w2,
+            poff,
+            tq,
+            cw,
+            ch,
+            bx + 1,
+            by
+        )
     else
         false
 
-(* The 8x8 blocks that cover a side of a samples. *)
-fun side_blocks{a:int | 1 <= a; a <= JPG_SIDE_MAX}(
-    a: int(a)
-): [b:int | 1 <= b; b <= JPG_MCU_MAX] int(b) = (a + 7) / 8
-
-fun finish_prog_comp{np:nat}{nk:nat}(
-    coeffs: !BufN(nk),
-    planes: !BufN(np),
-    dqt: !BufN(1024),
+fun finish_prog_comp{gx,gy:jpg_mcu}{gb:jpg_pb | 4 * gb <= SZ_MAX}{i:nat | i < 4}(
+    hdr: &JpgHeader(gx, gy, gb),
+    coeffs: !BufN(4 * gb),
+    planes: !BufN(gb),
+    dqt: &JpgQuantTab,
     val_b: !BufN(256),
-    cp: JpgComp
-): bool =
-    finish_prog_blocks_loop(
+    i: int(i)
+): bool = let
+    val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, i)
+in
+    finish_prog_blocks_loop{pw,ph,po}(
         coeffs,
         planes,
         dqt,
         val_b,
+        cp.bw,
         cp.w2,
         cp.plane_off,
         cp.tq,
@@ -795,28 +959,41 @@ fun finish_prog_comp{np:nat}{nk:nat}(
         0,
         0
     )
+end
 
-fun finish_prog_comps_loop{np:nat}{nk:nat}{k,i:nat | i <= k; k <= 4} .<k-i>. (
-    hdr: &JpgHeader,
+fun finish_prog_comps_loop
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {np:nat | np == gb}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {k,i:nat | i <= k; k <= 4}
+    .<k-i>.
+(
+    hdr: &JpgHeader(gx, gy, gb),
     coeffs: !BufN(nk),
     planes: !BufN(np),
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     val_b: !BufN(256),
     ncomp: int(k),
     i: int(i)
 ): bool =
     if i >= ncomp then
         true
-    else if finish_prog_comp(coeffs, planes, dqt, val_b, jpg_comp(hdr, i)) then
+    else if finish_prog_comp(hdr, coeffs, planes, dqt, val_b, i) then
         finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, ncomp, i + 1)
     else
         false
 
-fun finish_prog_all{np:nat}{nk:nat}(
-    hdr: &JpgHeader,
+fun finish_prog_all
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {np:nat | np == gb}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+(
+    hdr: &JpgHeader(gx, gy, gb),
     coeffs: !BufN(nk),
     planes: !BufN(np),
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     val_b: !BufN(256)
 ): bool = finish_prog_comps_loop(hdr, coeffs, planes, dqt, val_b, hdr.ncomp, 0)
 
@@ -867,10 +1044,10 @@ in
     poff + o
 end
 
-fun resample_comp_line{np,nl:nat}{j:nat | j < JPG_SIDE_MAX}(
+fun resample_comp_line{gx,gy:jpg_mcu}{gb:jpg_pb}{np,nl:nat}{j:nat | j < JPG_SIDE_MAX}(
     planes: !BufN(np),
     lbuf: !BufN(nl),
-    cp: JpgComp,
+    cp: JpgComp(gx, gy, gb),
     j: int(j),
     w: JpgSide
 ): bool = let
@@ -885,10 +1062,20 @@ in
     resample_row_bn(lbuf, planes, noff, foff, ceil_by_factor(w, hs), hs, vs)
 end
 
-fun render_scanline{np:nat}{no:nat}{w:int | 1 <= w; w <= JPG_SIDE_MAX}{j:nat | j < JPG_SIDE_MAX}(
-    hdr: &JpgHeader,
+(* Row j of the image into the output at byte o (the row fits the output). *)
+fun render_scanline
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {np:nat | np == gb}
+    {no:nat | no <= SZ_MAX}
+    {w:int | 1 <= w; w <= JPG_SIDE_MAX}
+    {j:nat | j < JPG_SIDE_MAX}
+    {o:nat | o + 4 * w <= no}
+(
+    hdr: &JpgHeader(gx, gy, gb),
     planes: !BufN(np),
     out_buf: !BufN(no),
+    o: int(o),
     lb0: !BufN(w + 4),
     lb1: !BufN(w + 4),
     lb2: !BufN(w + 4),
@@ -898,41 +1085,47 @@ fun render_scanline{np:nat}{no:nat}{w:int | 1 <= w; w <= JPG_SIDE_MAX}{j:nat | j
     color: JpegColorSpace,
     j: int(j)
 ): bool = let
-    val ok0 = resample_comp_line(planes, lb0, hdr.c0, j, w)
+    val ok0 = resample_comp_line{gx,gy}{gb}(planes, lb0, hdr.c0, j, w)
     val ok1 =
         if ncomp >= 3 then
-            resample_comp_line(planes, lb1, hdr.c1, j, w)
+            resample_comp_line{gx,gy}{gb}(planes, lb1, hdr.c1, j, w)
         else
             true
     val ok2 =
         if ncomp >= 3 then
-            resample_comp_line(planes, lb2, hdr.c2, j, w)
+            resample_comp_line{gx,gy}{gb}(planes, lb2, hdr.c2, j, w)
         else
             true
     val ok3 =
         if ncomp = JPG_MAX_COMPONENTS then
-            resample_comp_line(planes, lb3, hdr.c3, j, w)
+            resample_comp_line{gx,gy}{gb}(planes, lb3, hdr.c3, j, w)
         else
             true
-    val (pf | jw) = arith_mul_bounded{JPG_SIDE_MAX,JPG_SIDE_MAX}(j, w)
-    prval () = arith_mul_nat_bound{JPG_SIDE_MAX,JPG_SIDE_MAX}(pf)
 in
-    if ok0 andalso ok1 andalso ok2 andalso ok3 then
-        jpeg_render_row_bn(out_buf, JPG_COLOR_CHANNELS * jw, lb0, lb1, lb2, lb3, w, color)
-    else
+    if ok0 andalso ok1 andalso ok2 andalso ok3 then let
+        val () = jpeg_render_row_bn(out_buf, o, lb0, lb1, lb2, lb3, w, color)
+    in
+        true
+    end else
         false
 end
 
+(* Rows j.. of the image; the output from byte o holds the rest: (h - j) * w
+   pixels of 4 bytes. *)
 fun render_scanlines_loop
-    {np:nat}
-    {no:nat}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {np:nat | np == gb}
+    {no:nat | no <= SZ_MAX}
     {w:int | 1 <= w; w <= JPG_SIDE_MAX}
     {h,j:nat | j <= h; h <= JPG_SIDE_MAX}
+    {o,rw:nat | o + 4 * rw <= no}
     .<h-j>.
 (
-    hdr: &JpgHeader,
+    pfr: MUL(h - j, w, rw) | hdr: &JpgHeader(gx, gy, gb),
     planes: !BufN(np),
     out_buf: !BufN(no),
+    o: int(o),
     lb0: !BufN(w + 4),
     lb1: !BufN(w + 4),
     lb2: !BufN(w + 4),
@@ -945,17 +1138,38 @@ fun render_scanlines_loop
 ): bool =
     if j >= h then
         true
-    else if render_scanline(hdr, planes, out_buf, lb0, lb1, lb2, lb3, w, ncomp, color, j) then
-        render_scanlines_loop(hdr, planes, out_buf, lb0, lb1, lb2, lb3, w, h, ncomp, color, j + 1)
-    else
-        false
+    else let
+        (* (h - j - 1) * w = rw - w is a natural: the row fits, and the rest
+           after it *)
+        prval pfn = mul_add_const{~1}(pfr)
+        prval () = mul_nat_nat_nat(pfn)
+    in
+        if render_scanline(hdr, planes, out_buf, o, lb0, lb1, lb2, lb3, w, ncomp, color, j) then
+            render_scanlines_loop(
+                pfn | hdr,
+                planes,
+                out_buf,
+                o + 4 * w,
+                lb0,
+                lb1,
+                lb2,
+                lb3,
+                w,
+                h,
+                ncomp,
+                color,
+                j + 1
+            )
+        else
+            false
+    end
 
-fun process_marker{n:jpg_len}{c:nat}(
+fun process_marker{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -975,18 +1189,25 @@ fun process_marker{n:jpg_len}{c:nat}(
 
 (* Every iteration reads a marker and a segment, so the cursor strictly
    advances; nsrc - p is the measure. *)
-fun find_sof_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
+fun find_sof_loop{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
     src: !BufN(c),
     nsrc: int(n),
     p: int(p),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab
-): bool = let
+): #[gx2,gy2,gb2:int |
+    1 <= gx2;
+    gx2 <= JPG_MCU_MAX;
+    1 <= gy2;
+    gy2 <= JPG_MCU_MAX;
+    64 <= gb2;
+    gb2 <= JPG_PLANES_MAX
+] bool = let
     val m = get_marker(src, nsrc, bst)
 in
     if ieq(m, JPG_MARK_SOF0) orelse ieq(m, JPG_MARK_SOF1) then
@@ -1011,17 +1232,24 @@ in
     end
 end
 
-fun find_sof{n:jpg_len}{c:nat}(
+fun find_sof{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab
-): bool = find_sof_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hf, hs, hl, fac)
+): #[gx2,gy2,gb2:int |
+    1 <= gx2;
+    gx2 <= JPG_MCU_MAX;
+    1 <= gy2;
+    gy2 <= JPG_MCU_MAX;
+    64 <= gb2;
+    gb2 <= JPG_PLANES_MAX
+] bool = find_sof_loop(src, nsrc, bst.src_pos, bst, hdr, dqt, hf, hs, hl, fac)
 
 (* Entropy-coded junk after a scan: the cursor strictly advances towards
    nsrc. The stream position is written back on every exit. *)
@@ -1057,23 +1285,33 @@ fun skip_jpeg_junk{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n), bst: &JpgBits(
     skip_jpeg_junk_loop(src, nsrc, bst.src_pos, bst)
 
 fun decode_prog_single_loop
+    {pw,ph,po:int}
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb |
+        1 <= pw;
+        pw <= JPG_PLANE_BLOCKS;
+        1 <= ph;
+        ph <= JPG_PLANE_BLOCKS;
+        0 <= po;
+        po + 64 * pw * ph <= gb
+    }
     {n:jpg_len}
     {c:nat}
-    {nk:nat}
-    {bw,bh,bx,by:nat | bx <= bw; by <= bh; bw <= JPG_MCU_MAX; bh <= JPG_MCU_MAX}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {bw,bh,bx,by:nat | bx <= bw; by <= bh; bw <= pw; bh <= ph}
     .<bh-by,bw-bx>.
 (
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
     fac: &FastAcTab,
     coeffs: !BufN(nk),
     c_idx: JpgSel,
-    w2: JpgPlaneSide,
-    coff: JpgPlaneOff,
+    pw: int(pw),
+    coff: int(po),
     bx: int(bx),
     by: int(by),
     bw: int(bw),
@@ -1084,7 +1322,7 @@ fun decode_prog_single_loop
     if by >= bh then
         true
     else if bx >= bw then
-        decode_prog_single_loop(
+        decode_prog_single_loop{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -1094,7 +1332,7 @@ fun decode_prog_single_loop
             fac,
             coeffs,
             c_idx,
-            w2,
+            pw,
             coff,
             0,
             by + 1,
@@ -1104,7 +1342,7 @@ fun decode_prog_single_loop
             sst
         )
     else let
-        val ok = decode_prog_block_at(
+        val ok = decode_prog_block_at{pw,ph,po}(
             src,
             nsrc,
             hdr,
@@ -1114,7 +1352,7 @@ fun decode_prog_single_loop
             fac,
             coeffs,
             c_idx,
-            w2,
+            pw,
             coff,
             bx,
             by,
@@ -1130,7 +1368,7 @@ fun decode_prog_single_loop
             if not(rst_ok) then
                 false
             else
-                decode_prog_single_loop(
+                decode_prog_single_loop{pw,ph,po}(
                     src,
                     nsrc,
                     hdr,
@@ -1140,7 +1378,7 @@ fun decode_prog_single_loop
                     fac,
                     coeffs,
                     c_idx,
-                    w2,
+                    pw,
                     coff,
                     bx + 1,
                     by,
@@ -1152,7 +1390,10 @@ fun decode_prog_single_loop
         end
     end
 
-fun reset_entropy_for_scan{n:nat}(hdr: &JpgHeader, bst: &JpgBits(n) >> _): void = let
+fun reset_entropy_for_scan{gx,gy:jpg_mcu}{gb:jpg_pb}{n:nat}(
+    hdr: &JpgHeader(gx, gy, gb),
+    bst: &JpgBits(n) >> _
+): void = let
     val () = bst.code_buf := 0u
     val () = bst.code_bits := 0
     val () = bst.nomore := 0
@@ -1161,10 +1402,16 @@ in
     jpg_preds_reset(hdr)
 end
 
-fun decode_prog_single_comp{n:jpg_len}{c:nat}{nk:nat}(
+fun decode_prog_single_comp
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1174,9 +1421,9 @@ fun decode_prog_single_comp{n:jpg_len}{c:nat}{nk:nat}(
     sst: &ScanState >> _
 ): bool = let
     val c_idx = jpg_order(hdr, 0)
-    val cp = jpg_comp(hdr, c_idx)
+    val [h:int][v:int][pw:int][ph:int][po:int][x:int][y:int] cp = jpg_comp(hdr, c_idx)
 in
-    decode_prog_single_loop(
+    decode_prog_single_loop{pw,ph,po}(
         src,
         nsrc,
         hdr,
@@ -1186,7 +1433,7 @@ in
         fac,
         coeffs,
         c_idx,
-        cp.w2,
+        cp.bw,
         cp.plane_off,
         0,
         0,
@@ -1197,10 +1444,16 @@ in
     )
 end
 
-fun decode_one_prog_scan{n:jpg_len}{c:nat}{nk:nat}(
+fun decode_one_prog_scan
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
+    hdr: &JpgHeader(gx, gy, gb),
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1208,7 +1461,7 @@ fun decode_one_prog_scan{n:jpg_len}{c:nat}{nk:nat}(
     coeffs: !BufN(nk),
     bst: &JpgBits(n) >> _
 ): bool = let
-    val () = reset_entropy_for_scan{n}(hdr, bst)
+    val () = reset_entropy_for_scan{gx,gy}{gb}{n}(hdr, bst)
     val ns = hdr.scan_n
     var sst: ScanState = scan_state_init(hdr.restart)
 in
@@ -1252,12 +1505,12 @@ in
         m0
 end
 
-fun prog_scan_step{n:jpg_len}{c:nat}{nk:nat}(
+fun prog_scan_step{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{nk:nat | nk == 4 * gb; nk <= SZ_MAX}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1286,13 +1539,21 @@ fun prog_scan_step{n:jpg_len}{c:nat}{nk:nat}(
 
 (* Every iteration consumes a marker segment or a scan, so the stream
    position strictly advances; nsrc - p is the measure. *)
-fun prog_scans_loop{n:jpg_len}{c:nat}{nk:nat}{p:nat | p <= n} .<n-p>. (
+fun prog_scans_loop
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {n:jpg_len}
+    {c:nat}
+    {nk:nat | nk == 4 * gb; nk <= SZ_MAX}
+    {p:nat | p <= n}
+    .<n-p>.
+(
     src: !BufN(c),
     nsrc: int(n),
     p: int(p),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1315,12 +1576,12 @@ fun prog_scans_loop{n:jpg_len}{c:nat}{nk:nat}{p:nat | p <= n} .<n-p>. (
             prog_scans_loop(src, nsrc, np, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m_next)
     end
 
-fun prog_scans{n:jpg_len}{c:nat}{nk:nat}(
+fun prog_scans{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{nk:nat | nk == 4 * gb; nk <= SZ_MAX}(
     src: !BufN(c),
     nsrc: int(n),
     bst: &JpgBits(n) >> _,
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1332,27 +1593,36 @@ fun prog_scans{n:jpg_len}{c:nat}{nk:nat}(
 #include "data_image/private/img_jpg/jpeg_baseline.hats"
 
 (* Four line buffers of width + 4 bytes (a resampled row of ceil(width / f)
-   samples times f fits), then every row of the image. *)
-fun render_rgba_output{np,no:nat}(
-    hdr: &JpgHeader,
+   samples times f fits), then every row of the image: the output holds w * h
+   pixels of 4 bytes. *)
+fun render_rgba_output
+    {gx,gy:jpg_mcu}
+    {gb:jpg_pb}
+    {np:nat | np == gb}
+    {w,h:int | 1 <= w; w <= JPG_SIDE_MAX; 1 <= h; h <= JPG_SIDE_MAX}
+    {wh:nat | 4 * wh <= SZ_MAX}
+(
+    pf: MUL(h, w, wh) | hdr: &JpgHeader(gx, gy, gb),
     planes: !BufN(np),
-    out_buf: !BufN(no)
+    out_buf: !BufN(4 * wh),
+    w: int(w),
+    h: int(h)
 ): bool = let
-    val w = hdr.width
     val lb0 = bufn_make(w + JPG_MAX_SAMPLE_FACTOR)
     val lb1 = bufn_make(w + JPG_MAX_SAMPLE_FACTOR)
     val lb2 = bufn_make(w + JPG_MAX_SAMPLE_FACTOR)
     val lb3 = bufn_make(w + JPG_MAX_SAMPLE_FACTOR)
     val ok = render_scanlines_loop(
-        hdr,
+        pf | hdr,
         planes,
         out_buf,
+        0,
         lb0,
         lb1,
         lb2,
         lb3,
         w,
-        hdr.height,
+        h,
         hdr.ncomp,
         jpeg_color_space(hdr),
         0
@@ -1365,11 +1635,11 @@ in
     ok
 end
 
-fun decode_image_pass{n:jpg_len}{c,np:nat}(
+fun decode_image_pass{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}{np:nat | np == gb}(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1380,17 +1650,24 @@ fun decode_image_pass{n:jpg_len}{c,np:nat}(
     bst: &JpgBits(n) >> _
 ): bool =
     if hdr.progressive <> 0 then let
-        val [nk:int] coeffs = buf_index_open(buf_make(4 * hdr.plane_bytes))
-        val m = get_marker(src, nsrc, bst)
-        val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
-        val ok =
-            if ok0 then
-                finish_prog_all(hdr, coeffs, planes, dqt, val_b)
-            else
-                false
-        val () = bufn_free(coeffs)
+        val nk = 4 * hdr.plane_bytes
     in
-        ok
+        if nk <= SZ_MAX_VALUE then let
+            val coeffs = bufn_make(nk)
+            val m = get_marker(src, nsrc, bst)
+            val ok0 = prog_scans(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac, coeffs, m)
+            val ok =
+                if ok0 then
+                    finish_prog_all(hdr, coeffs, planes, dqt, val_b)
+                else
+                    false
+            val () = bufn_free(coeffs)
+        in
+            ok
+        end else
+            (* A coefficient buffer past SZ_MAX (a progressive four-component image near the side
+               limit) is not allocated: the image is rejected (it used to end the process). *)
+            false
     end else
         decode_baseline_all(src, nsrc, hdr, hf, hs, hl, fac, dqt, planes, val_b, blk_data, bst)
 
@@ -1402,8 +1679,8 @@ in
 end
 
 (* The decoded planes as width * height RGBA pixels. *)
-fun render_output{np:nat}(
-    hdr: &JpgHeader,
+fun render_output{gx,gy:jpg_mcu}{gb:jpg_pb}{np:nat | np == gb}(
+    hdr: &JpgHeader(gx, gy, gb),
     planes: !BufN(np),
     wout: &int >> _,
     hout: &int >> _
@@ -1416,7 +1693,7 @@ fun render_output{np:nat}(
     prval () = mul_nat_nat_nat(mul_add_const{~1}(pf))
     val size_bytes = JPG_COLOR_CHANNELS * wh
     val out_buf = bufn_make(size_bytes)
-    val rendered = render_rgba_output(hdr, planes, out_buf)
+    val rendered = render_rgba_output(mul_commute(pf) | hdr, planes, out_buf, w, h)
     val () = bufn_set_len(out_buf, size_bytes)
 in
     if rendered then let
@@ -1432,8 +1709,8 @@ in
 end
 
 (* The image from the decoded planes; the planes are released. *)
-fun render_and_release{np:nat}(
-    hdr: &JpgHeader,
+fun render_and_release{gx,gy:jpg_mcu}{gb:jpg_pb}{np:nat | np == gb}(
+    hdr: &JpgHeader(gx, gy, gb),
     planes: BufN(np),
     wout: &int >> _,
     hout: &int >> _
@@ -1451,11 +1728,11 @@ in
     jpg_rejected(wout, hout)
 end
 
-fun stbi_jpeg_decode_buffers{n:jpg_len}{c:nat}(
+fun stbi_jpeg_decode_buffers{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
     src: !BufN(c),
     nsrc: int(n),
-    hdr: &JpgHeader,
-    dqt: !BufN(1024),
+    hdr: &JpgHeader(gx, gy, gb) >> JpgHeader(gx2, gy2, gb2),
+    dqt: &JpgQuantTab,
     hf: &HuffFast,
     hs: &HuffSyms,
     hl: &HuffLims,
@@ -1465,9 +1742,16 @@ fun stbi_jpeg_decode_buffers{n:jpg_len}{c:nat}(
     bst: &JpgBits(n) >> _,
     wout: &int >> _,
     hout: &int >> _
-): Buf =
+): #[gx2,gy2,gb2:int |
+    1 <= gx2;
+    gx2 <= JPG_MCU_MAX;
+    1 <= gy2;
+    gy2 <= JPG_MCU_MAX;
+    64 <= gb2;
+    gb2 <= JPG_PLANES_MAX
+] Buf =
     if find_sof(src, nsrc, bst, hdr, dqt, hf, hs, hl, fac) then let
-        val [np:int] planes = buf_index_open(buf_make(hdr.plane_bytes))
+        val planes = bufn_make(hdr.plane_bytes)
         val ok =
             decode_image_pass(src, nsrc, hdr, dqt, hf, hs, hl, fac, val_b, blk_data, planes, bst)
     in
@@ -1485,9 +1769,11 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
     hout: &int >> _
 ): Buf = let
     var bst: JpgBits(n) = bitstream_init{n,2}(2)
-    var hdr: JpgHeader = jpg_header_init()
-    val dqt = bufn_make(1024)
-    (* The Huffman tables live on the stack for the whole image: about 58 KB. *)
+    var hdr: JpgHeaderAny = jpg_header_init()
+    (* The quantization and Huffman tables live on the stack for the whole
+       image: about 59 KB. *)
+    var dqt: JpgQuantTab
+    val () = quant_tab_init(dqt)
     var hf: HuffFast
     var hs: HuffSyms
     var hl: HuffLims
@@ -1510,7 +1796,6 @@ fun alloc_and_decode_jpg{n:jpg_len | n > 3}{c:nat}(
         wout,
         hout
     )
-    val () = bufn_free(dqt)
     val () = bufn_free(val_b)
     val () = bufn_free(blk_data)
 in

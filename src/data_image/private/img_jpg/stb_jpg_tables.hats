@@ -151,33 +151,44 @@ fun dezigzag(k: int): [z:nat | z < 64] int(z) =
     else
         63
 
-fun dequant_get(dqt: !BufN(1024), tbl: int, idx: int): I32 = let
-    val t = mask3(tbl)
-    val i = mask6(idx)
-in
-    bufn_get32(dqt, 64 * t + i)
-end
+(* The quantization tables: four tables of 64 entries (table t at 64 * t),
+   each entry one or two bytes of a DQT segment; a table no DQT defined reads
+   as zeros. *)
+typedef JpgQuantTab = @[JpgWord16][256]
 
-fun dequant_set(dqt: !BufN(1024), tbl: int, idx: int, v: int): void = let
-    val t = mask3(tbl)
-    val i = mask6(idx)
-in
-    bufn_set32(dqt, 64 * t + i, v)
-end
+fun quant_tab_init(dqt: &JpgQuantTab? >> JpgQuantTab): void =
+    array_initize_elt<JpgWord16>(dqt, i2sz(256), 0)
+
+fun dequant_get{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i)): JpgWord16 =
+    dqt.[64 * tbl + idx]
+
+fun dequant_set{i:nat | i < 64}(dqt: &JpgQuantTab, tbl: JpgSel, idx: int(i), v: JpgWord16): void =
+    dqt.[64 * tbl + idx] := v
 
 (* True when |c| <= JPG_COEF_MAX: the value can be a 16-bit JPEG coefficient. *)
 fun coef_in_range(c: int): bool = ile(c, JPG_COEF_MAX) andalso ige(c, ~JPG_COEF_MAX)
 
+(* The same test of an indexed value, tied to it. *)
+stadef JPG_COEF_BOUND = 32767
+
+fun coef_fits{c:int}(c: int(c)): bool(~JPG_COEF_BOUND <= c && c <= JPG_COEF_BOUND) =
+    if c <= JPG_COEF_MAX then
+        c >= ~JPG_COEF_MAX
+    else
+        false
+
 (* True when |c * dq| <= JPG_DEQ_MAX, decided without forming the product
    (c * dq can exceed int for c up to 2^31 and dq up to 65535): for dq > 0,
    |c * dq| <= M iff |c| <= floor(M / dq). dq = 0 gives product 0. *)
-fun deq_in_range(c: int, dq: int): bool =
-    if ile(dq, 0) then
-        ieq(dq, 0)
+fun deq_in_range{dq:nat}(c: int, dq: int(dq)): bool =
+    if dq <= 0 then
+        true
     else let
-        val lim = idiv(JPG_DEQ_MAX, dq)
+        val lim = arith_ndiv(2048, dq)
+        prval pdm = divmod_istot{2048,dq}()
+        prval () = divmod_mul_elim(pdm)
     in
-        ile(c, lim) andalso ige(c, isub(0, lim))
+        ile(c, lim) andalso ige(c, ~lim)
     end
 
 (* The product c * dq of a coefficient and its quantizer when |c * dq| <= JPG_DEQ_MAX = 2048
@@ -230,16 +241,17 @@ fun zero_block_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 6
 fun zero_block{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(data: !BufN(nd), db: int(db)): void =
     zero_block_loop(data, db, 0)
 
-(* The quantization table owner is 4 tables of 64 words; tbl is masked to 0..3. *)
-fun dequantize_loop
-    {nd,nq,db,tb:nat | 4 * db + 256 <= nd; nd <= SZ_MAX; tb <= 3; 1024 <= nq}
-    {i:nat | i <= 64}
-    .<64-i>.
-(data: !BufN(nd), db: int(db), dqt: !BufN(nq), tb: int(tb), i: int(i)): bool =
+fun dequantize_loop{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}{i:nat | i <= 64} .<64-i>. (
+    data: !BufN(nd),
+    db: int(db),
+    dqt: &JpgQuantTab,
+    tb: JpgSel,
+    i: int(i)
+): bool =
     if i >= 64 then
         true
     else let
-        val dq = bufn_get32(dqt, 64 * tb + i)
+        val dq = dequant_get(dqt, tb, i)
         val w = bufn_get32(data, db + i)
         val s = deq_scale(w, dq)
     in
@@ -257,7 +269,7 @@ fun dequantize_loop
 fun dequantize_bn{nd,db:nat | 4 * db + 256 <= nd; nd <= SZ_MAX}(
     data: !BufN(nd),
     db: int(db),
-    dqt: !BufN(1024),
+    dqt: &JpgQuantTab,
     tbl: JpgSel
 ): bool = dequantize_loop(data, db, dqt, tbl, 0)
 

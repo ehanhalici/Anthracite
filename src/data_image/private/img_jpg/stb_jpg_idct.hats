@@ -87,14 +87,14 @@ fun idct_col_save{nv:nat | nv >= 256}{c:nat | c < 8}(
     ev: IdctEven,
     od: IdctOdd
 ): void = let
-    val () = bufn_set32(val_buf, c, ashr(iadd(ev.x0, od.t3), 10))
-    val () = bufn_set32(val_buf, c + 56, ashr(isub(ev.x0, od.t3), 10))
-    val () = bufn_set32(val_buf, c + 8, ashr(iadd(ev.x1, od.t2), 10))
-    val () = bufn_set32(val_buf, c + 48, ashr(isub(ev.x1, od.t2), 10))
-    val () = bufn_set32(val_buf, c + 16, ashr(iadd(ev.x2, od.t1), 10))
-    val () = bufn_set32(val_buf, c + 40, ashr(isub(ev.x2, od.t1), 10))
-    val () = bufn_set32(val_buf, c + 24, ashr(iadd(ev.x3, od.t0), 10))
-    val () = bufn_set32(val_buf, c + 32, ashr(isub(ev.x3, od.t0), 10))
+    val () = bufn_set32(val_buf, c, asr_int(iadd(ev.x0, od.t3), 10))
+    val () = bufn_set32(val_buf, c + 56, asr_int(isub(ev.x0, od.t3), 10))
+    val () = bufn_set32(val_buf, c + 8, asr_int(iadd(ev.x1, od.t2), 10))
+    val () = bufn_set32(val_buf, c + 48, asr_int(isub(ev.x1, od.t2), 10))
+    val () = bufn_set32(val_buf, c + 16, asr_int(iadd(ev.x2, od.t1), 10))
+    val () = bufn_set32(val_buf, c + 40, asr_int(isub(ev.x2, od.t1), 10))
+    val () = bufn_set32(val_buf, c + 24, asr_int(iadd(ev.x3, od.t0), 10))
+    val () = bufn_set32(val_buf, c + 32, asr_int(isub(ev.x3, od.t0), 10))
 in
 end
 
@@ -181,14 +181,14 @@ fun idct_row_save{nd:nat | nd <= SZ_MAX}{b:nat | b + 8 <= nd}(
     ev: IdctEven,
     od: IdctOdd
 ): void = let
-    val () = bufn_set(dst, b, clamp255(ashr(iadd(ev.x0, od.t3), 17)))
-    val () = bufn_set(dst, b + 7, clamp255(ashr(isub(ev.x0, od.t3), 17)))
-    val () = bufn_set(dst, b + 1, clamp255(ashr(iadd(ev.x1, od.t2), 17)))
-    val () = bufn_set(dst, b + 6, clamp255(ashr(isub(ev.x1, od.t2), 17)))
-    val () = bufn_set(dst, b + 2, clamp255(ashr(iadd(ev.x2, od.t1), 17)))
-    val () = bufn_set(dst, b + 5, clamp255(ashr(isub(ev.x2, od.t1), 17)))
-    val () = bufn_set(dst, b + 3, clamp255(ashr(iadd(ev.x3, od.t0), 17)))
-    val () = bufn_set(dst, b + 4, clamp255(ashr(isub(ev.x3, od.t0), 17)))
+    val () = bufn_set(dst, b, clamp255(asr_int(iadd(ev.x0, od.t3), 17)))
+    val () = bufn_set(dst, b + 7, clamp255(asr_int(isub(ev.x0, od.t3), 17)))
+    val () = bufn_set(dst, b + 1, clamp255(asr_int(iadd(ev.x1, od.t2), 17)))
+    val () = bufn_set(dst, b + 6, clamp255(asr_int(isub(ev.x1, od.t2), 17)))
+    val () = bufn_set(dst, b + 2, clamp255(asr_int(iadd(ev.x2, od.t1), 17)))
+    val () = bufn_set(dst, b + 5, clamp255(asr_int(isub(ev.x2, od.t1), 17)))
+    val () = bufn_set(dst, b + 3, clamp255(asr_int(iadd(ev.x3, od.t0), 17)))
+    val () = bufn_set(dst, b + 4, clamp255(asr_int(isub(ev.x3, od.t0), 17)))
 in
 end
 
@@ -212,31 +212,29 @@ in
     idct_row_save(dst, b, ev, od)
 end
 
-(* One check per destination row: the 8 bytes at db, the row start (the
-   block's first byte plus r strides). False when a row does not fit its
-   plane. *)
+(* Rows r..7 of the block: row r starts at db, the rows after it one stride
+   apart, the last one ending inside dst. *)
 fun idct_rows
-    {nd,nv:nat | nv >= 256}
+    {nd,nv:nat | nv >= 256; nd <= SZ_MAX}
     {s:nat | s <= JPG_PLANE_SIDE_MAX}
     {r:nat | r <= 8}
-    {d:nat | d <= JPG_BLOCK_OFF_MAX + JPG_PLANE_SIDE_MAX * r}
+    {d:nat | d + (7 - r) * s + 8 <= nd}
     .<8-r>.
-(dst: !BufN(nd), db: int(d), out_stride: int(s), val_buf: !BufN(nv), r: int(r)): bool =
+(dst: !BufN(nd), db: int(d), out_stride: int(s), val_buf: !BufN(nv), r: int(r)): void =
     if r >= 8 then
-        true
-    else if db + 8 <= bufn_capacity(dst) then let
+        ()
+    else let
+        prval () = mul_nat_nat_nat(mul_make{7 - r,s}())
         val () = idct_row(dst, db, val_buf, r)
     in
         idct_rows(dst, db + out_stride, out_stride, val_buf, r + 1)
-    end else
-        false
+    end
 
-(* The 64 coefficient words at word sb of data (their fit proven by the
-   caller) into the 8x8 samples at out_off, out_stride apart. False rejects the
-   image. *)
+(* The 64 coefficient words at word sb of data into the 8x8 samples at
+   out_off, out_stride apart (the fit of both proven by the caller). *)
 fun stbi_idct_block
-    {np,nd:nat | nd <= SZ_MAX}
-    {o,s,sb:nat | o <= JPG_BLOCK_OFF_MAX; s <= JPG_PLANE_SIDE_MAX; 4 * sb + 256 <= nd}
+    {np,nd:nat | np <= SZ_MAX; nd <= SZ_MAX}
+    {o,s,sb:nat | o + 7 * s + 8 <= np; s <= JPG_PLANE_SIDE_MAX; 4 * sb + 256 <= nd}
 (
     dst: !BufN(np),
     out_off: int(o),
@@ -244,7 +242,7 @@ fun stbi_idct_block
     data: !BufN(nd),
     sb: int(sb),
     val_buf: !BufN(256)
-): bool = let
+): void = let
     val () = idct_cols(val_buf, data, sb, 0)
 in
     idct_rows(dst, out_off, out_stride, val_buf, 0)

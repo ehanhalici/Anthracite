@@ -27,7 +27,6 @@ macdef JPG_FAST_BITS_MASK = 511
 macdef JPG_HUFF_SYMBOLS = 256
 macdef JPG_HUFF_MAX_SIZES = 17
 macdef JPG_DCT_BLOCK_SIZE = 64
-macdef JPG_BLOCK_SIDE_PIXELS = 8
 macdef JPG_MAX_COMPONENTS = 4
 macdef JPG_MAX_TABLES = 4
 macdef JPG_MAX_DIM_PIXELS = 8192
@@ -64,38 +63,16 @@ fun iand(a: int, b: int): int = anth_iand(a, b)
 fun ior(a: int, b: int): int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
-fun ishl(a: int, n: int): int = let
-    val k = airlock_int(n)
-in
-    if k < 0 then
-        0
-    else if k >= 32 then
-        0
-    else
-        g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(a), k))
-end
+(* Bit shifts of a signed value by a count proven below 32 (the C shift is
+   defined there): the left and logical right shifts act on its two's
+   complement bits, the arithmetic right shift keeps the sign. *)
+fun shl_int{k:nat | k < 32}(a: int, k: int(k)): int =
+    g0uint2int_uint_int(g0uint_lsl_uint(g0int2uint_int_uint(a), k))
 
-fun ishr(a: int, n: int): int = let
-    val k = airlock_int(n)
-in
-    if k < 0 then
-        0
-    else if k >= 32 then
-        0
-    else
-        g0uint2int_uint_int(g0uint_lsr(g0int2uint_int_uint(a), k))
-end
+fun lsr_int{k:nat | k < 32}(a: int, k: int(k)): int =
+    g0uint2int_uint_int(g0uint_lsr_uint(g0int2uint_int_uint(a), k))
 
-fun ashr(a: int, n: int): int = let
-    val k = airlock_int(n)
-in
-    if k < 0 then
-        a
-    else if k >= 31 then
-        g0int_asr(a, 31)
-    else
-        g0int_asr(a, k)
-end
+fun asr_int{k:nat | k < 32}(a: int, k: int(k)): int = g0int_asr(a, k)
 
 fun clamp255(x: int): int =
     if ilt(x, 0) then
@@ -166,20 +143,61 @@ stadef JPG_PLANE_SIDE_MAX = 8208
 (* One plane: 8208 * 8208 bytes; four planes: JPG_PLANES_MAX. *)
 stadef JPG_PLANE_MAX = 67371264
 stadef JPG_PLANES_MAX = 269485056
-(* The first sample column or row of a block inside its plane: below
-   4096 blocks of 8. *)
-stadef JPG_PIXEL_MAX = 32760
-(* The first byte of a block's samples in the planes buffer. *)
-stadef JPG_BLOCK_OFF_MAX = JPG_PLANES_MAX + JPG_PIXEL_MAX * JPG_PLANE_SIDE_MAX + JPG_PIXEL_MAX
-(* A block column or row inside a component (bx = mcu * factor + x). *)
-stadef JPG_BLOCK_MAX = 4095
+(* Blocks along a side of a plane: JPG_PLANE_SIDE_MAX / 8. *)
+stadef JPG_PLANE_BLOCKS = 1026
+
+(* The frame indices of the decoder state (JpgHeader): mx and my are the MCU
+   counts along the sides, pb the bytes of the component planes. The state
+   before the frame header reads as one MCU and one 8x8 plane. *)
+sortdef jpg_mcu = {k:int | 1 <= k; k <= JPG_MCU_MAX}
+sortdef jpg_pb = {p:int | 64 <= p; p <= JPG_PLANES_MAX}
+
+(* k MCUs of 8 * m samples cover a side of a samples. *)
+stadef MCU_COVERS(m:int,k:int,a:int) =
+    (m == 1 && a <= 8 * k)
+        || (m == 2 && a <= 16 * k)
+        || (m == 3 && a <= 24 * k)
+        || (m == 4 && a <= 32 * k)
+
+(* s = m / f for a factor f that divides the frame maximum m. *)
+stadef FACTOR_RATIO(m:int,f:int,s:int) =
+    (f == 1 && s == m)
+        || (f == 2 && m == 2 && s == 1)
+        || (f == 2 && m == 4 && s == 2)
+        || (f == 3 && m == 3 && s == 1)
+        || (f == 4 && m == 4 && s == 1)
+
+(* x = ceil(a / f) for a factor f in 1..4. *)
+stadef CEIL_BY(a:int,f:int,x:int) =
+    (f == 1 && x == a)
+        || (f == 2 && a <= 2 * x && 2 * x <= a + 1)
+        || (f == 3 && a <= 3 * x && 3 * x <= a + 2)
+        || (f == 4 && a <= 4 * x && 4 * x <= a + 3)
+
+(* The product of k and a factor f in 1..4, as a multiple of k. *)
+stadef MUL_SMALL(k:int,f:int) =
+    (f == 1 && k * f == k)
+        || (f == 2 && k * f == 2 * k)
+        || (f == 3 && k * f == 3 * k)
+        || (f == 4 && k * f == 4 * k)
+
+prfn mul_small{k,f:int | 1 <= f; f <= 4}(): [MUL_SMALL(k,f)] void =
+    sif f == 1 then
+        mul_isfun(mul_make{k,f}(), mul_make{k,1}())
+    else sif f == 2 then
+        mul_isfun(mul_make{k,f}(), mul_make{k,2}())
+    else sif f == 3 then
+        mul_isfun(mul_make{k,f}(), mul_make{k,3}())
+    else
+        mul_isfun(mul_make{k,f}(), mul_make{k,4}())
 
 typedef JpgSide = [v:int | 1 <= v; v <= JPG_SIDE_MAX] int(v)
 typedef JpgFactor = [v:int | 1 <= v; v <= 4] int(v)
 typedef JpgSel = [v:nat | v < 4] int(v)
 typedef JpgCount = [v:int | 1 <= v; v <= 4] int(v)
 typedef JpgNibble = [v:nat | v < 16] int(v)
-typedef JpgMcuCount = [v:int | 1 <= v; v <= JPG_MCU_MAX] int(v)
+(* The bit a successive-approximation scan refines: 2^succ_low. *)
+typedef JpgSuccBit = [v:int | 1 <= v; v <= 32768] int(v)
 typedef JpgPlaneSide = [v:int | 8 <= v; v <= JPG_PLANE_SIDE_MAX] int(v)
 typedef JpgPlaneOff = [v:nat | v <= JPG_PLANES_MAX] int(v)
 (* The first byte of a sample row inside the planes buffer. *)
@@ -198,18 +216,6 @@ fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 
     256 * src_byte(b, p) + src_byte(b, p + 1)
 
 (* Masked indices: the result is proven below its bound. *)
-fun mask3(x: int): [k:nat | k < 4] int(k) = let
-    val m = airlock_int(iand(x, 3))
-in
-    if m >= 0 then (if m < 4 then m else 0) else 0
-end
-
-fun mask6(x: int): [k:nat | k < 64] int(k) = let
-    val m = airlock_int(iand(x, 63))
-in
-    if m >= 0 then (if m < 64 then m else 0) else 0
-end
-
 fun mask8(x: int): [k:nat | k < 256] int(k) = let
     val m = airlock_int(iand(x, 255))
 in

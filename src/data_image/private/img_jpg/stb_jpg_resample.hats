@@ -6,9 +6,9 @@ macdef YCBCR_G_CR = ~748800
 macdef YCBCR_G_CB = ~360960
 macdef YCBCR_B_CB = 1858048
 
-fun div4(x: int): int = ishr(x, 2)
+fun div4(x: int): int = lsr_int(x, 2)
 
-fun div16(x: int): int = ishr(x, 4)
+fun div16(x: int): int = lsr_int(x, 4)
 
 (* x and y are samples (0..255): their product is a natural below 65026, so t + t / 256 fits an
    int by type. *)
@@ -17,7 +17,7 @@ fun blinn_8x8(x: JpgByte, y: JpgByte): int = let
     prval () = arith_mul_nat_bound{255,255}(pf)
     val t = xy + 128
 in
-    ishr(t + t / 256, 8)
+    lsr_int(t + t / 256, 8)
 end
 
 (* A tap sum of the 3:1 filters: 3 * near + far, at most 3 * 255 + 255. *)

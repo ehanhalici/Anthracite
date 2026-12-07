@@ -8,10 +8,10 @@ datatype JpegColorSpace =
     | JpegCMYK of ()
     | JpegYCCK of ()
 
-fun jpeg_has_rgb_ids(hdr: &JpgHeader): bool =
+fun jpeg_has_rgb_ids{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): bool =
     hdr.c0.id = char2int0('R') andalso hdr.c1.id = char2int0('G') andalso hdr.c2.id = char2int0('B')
 
-fun jpeg_color_space(hdr: &JpgHeader): JpegColorSpace = let
+fun jpeg_color_space{gx,gy:jpg_mcu}{gb:jpg_pb}(hdr: &JpgHeader(gx, gy, gb)): JpegColorSpace = let
     val count = hdr.ncomp
     val adobe = hdr.app14
     val jfif = hdr.jfif
@@ -120,13 +120,12 @@ fun jpeg_render_columns
         jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, x + 1)
     end
 
-(* One row: width pixels at byte offset, from four line buffers of width + 4
-   bytes. The output span is checked once per row (the output holds width *
-   height * 4 bytes). False when it does not fit, which rejects the image. *)
+(* One row: width pixels at byte offset o, from four line buffers of width + 4
+   bytes; the caller proves that the row fits the output. *)
 fun jpeg_render_row_bn
-    {no:nat}
+    {no:nat | no <= SZ_MAX}
     {w:int | 1 <= w; w <= JPG_SIDE_MAX}
-    {o:nat | o <= 4 * JPG_SIDE_MAX * JPG_SIDE_MAX}
+    {o:nat | o + 4 * w <= no}
 (
     out: !BufN(no),
     o: int(o),
@@ -136,13 +135,6 @@ fun jpeg_render_row_bn
     plane3: !BufN(w + 4),
     w: int(w),
     color: JpegColorSpace
-): bool =
-    if o + 4 * w > bufn_capacity(out) then
-        false
-    else let
-        val () = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
-    in
-        true
-    end
+): void = jpeg_render_columns(out, o, plane0, plane1, plane2, plane3, w, color, 0)
 
 #endif

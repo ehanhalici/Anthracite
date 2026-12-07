@@ -63,10 +63,6 @@ fun ubyte(b: JpgByte): uint = g0int2uint_int_uint(b)
 
 fun uint_bits(u: uint): int = g0uint2int_uint_int(u)
 
-(* A bit shift of a signed value (its two's complement bits). *)
-fun shl_int{k:nat | k < 32}(a: int, k: int(k)): int =
-    g0uint2int_uint_int(g0uint_lsl_uint(g0int2uint_int_uint(a), k))
-
 (* The bit reader over an input of n bytes: the stream position never passes the
    end of the input. code_bits bits are held, left-aligned in code_buf (the
    bits below them are zero). *)
