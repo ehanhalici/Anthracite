@@ -149,7 +149,7 @@ fun parse_span_from{tD1,n:nat | n <= DOC_NODE_MAX}(
     p0: int,
     resync: &Buf >> _,
     nres: int(n),
-    delta: int,
+    delta: EditDelta,
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
@@ -173,15 +173,16 @@ end
 fun reparse_saved_body
     {tD1:nat | tD1 <= DOC_TEXT_MAX}
     {c,t,n,h:nat | 64 * t <= c; h <= t; t <= DOC_NODE_MAX; n <= DOC_NODE_MAX}
+    {a,w:nat | a + w <= tD1}
 (
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
     resync: &Buf >> _,
     nres: int(n),
-    at: int,
-    newlen: int,
-    delta: int,
+    at: int(a),
+    newlen: int(w),
+    delta: EditDelta,
     p_top: NodeRef,
     head_end: int(h),
     p0: int
@@ -189,7 +190,7 @@ fun reparse_saved_body
     val () = copy_head_nodes(d, old_b, total, 0, head_end)
     var stk = buf_make(64 * 20)
     var matched_old: NodeRef = ~1
-    val span = parse_span_from(d, p0, resync, nres, delta, iadd(at, newlen), stk, matched_old)
+    val span = parse_span_from(d, p0, resync, nres, delta, at + newlen, stk, matched_old)
     val () = reparse_splice(d, old_b, total, p_top, head_end, delta, matched_old)
     val () = doc_set_span(d, span)
     val () = doc_set_span_from(d, p0)
@@ -200,12 +201,12 @@ end
 
 (* The node c_top = k < n is the top-level node the edit falls in: the first k saved nodes are
    copied as they are, the rest is parsed again. *)
-fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}(
+fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}{a,o,w:nat | a + w <= tD1; o <= SZ_MAX}(
     d: &DocOf(n, tD1) >> DocText(tD1),
-    at: int,
-    oldlen: int,
-    newlen: int,
-    delta: int,
+    at: int(a),
+    oldlen: int(o),
+    newlen: int(w),
+    delta: EditDelta,
     p_top: NodeRef,
     c_top: int(k),
     c_st: int
@@ -214,7 +215,7 @@ fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}(
     val at_ls = doc_line_start(d, at_line)
     val P0 = imin(at_ls, c_st)
     var resync = buf_make(AST_REPARSE_DO_RESYNC_INITIAL_BYTES)
-    val nres = collect_res(d, resync, iadd(at, oldlen))
+    val nres = collect_res(d, resync, at + oldlen)
     val total = doc_node_count(d)
     var old_b = buf_make(total * SAVED_AST_NODE_BYTES)
     val () = save_old_nodes_from(d, total, old_b, 0)
@@ -248,6 +249,57 @@ fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &NodeRef >> _, c_top: &NodeRe
                 ()
         end
 
+(* The incremental reparse of a parsed Markdown document after the edit (at, oldlen, newlen) whose
+   new bytes [at, at + newlen) lie in the text and whose removed byte count is a size. *)
+fun reparse_edit{t:nat | t <= DOC_TEXT_MAX}{a,o,w:nat | a + w <= t; o <= SZ_MAX}(
+    d: &DocText(t) >> DocText(t),
+    at: int(a),
+    oldlen: int(o),
+    newlen: int(w)
+): void = let
+    var p_top: NodeRef = ~1
+    var c_top: NodeRef = ~1
+    val () = find_top(d, at, p_top, c_top)
+    val () =
+        if ige(c_top, 0) then
+            step_back_top(d, p_top, c_top)
+        else
+            ()
+in
+    case+ node_ix(doc_node_count(d), c_top) of
+    | @{found = false, at = _} => ast_parse_all(d)
+    | @{found = true, at = ck} => let
+            val c_st = doc_node_start_at(d, ck)
+        in
+            ast_reparse_do(d, at, oldlen, newlen, newlen - oldlen, p_top, ck, c_st)
+        end
+end
+
+(* The edit is parsed once against the text: the new bytes must lie in it and the removed byte
+   count must be a size (at most SZ_MAX, the largest text). Any other edit (only an absurd caller
+   sends one) is parsed in full: the whole parse is right for any edit, only incrementality is
+   lost, so the document's nodes are the same. *)
+fun reparse_checked{t:nat | t <= DOC_TEXT_MAX}(
+    d: &DocText(t) >> DocText(t),
+    at: int,
+    oldlen: int,
+    newlen: int
+): void = let
+    val tl = doc_text_len(d)
+in
+    case+ text_ix(tl + 1, at) of
+    | @{found = false, at = _} => ast_parse_all(d)
+    | @{found = true, at = a} => (
+            case+ text_ix(tl - a + 1, newlen) of
+            | @{found = false, at = _} => ast_parse_all(d)
+            | @{found = true, at = w} => (
+                    case+ text_ix(SZ_MAX_VALUE + 1, oldlen) of
+                    | @{found = false, at = _} => ast_parse_all(d)
+                    | @{found = true, at = o} => reparse_edit(d, a, o, w)
+                )
+        )
+end
+
 implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
     prval () = doc_bounds(d)
     val t0 = performance_mark(clock)
@@ -260,24 +312,8 @@ implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
         in
             if ile(old_total, 0) then
                 ast_parse_all(d)
-            else let
-                var p_top: NodeRef = ~1
-                var c_top: NodeRef = ~1
-                val () = find_top(d, at, p_top, c_top)
-                val () =
-                    if ige(c_top, 0) then
-                        step_back_top(d, p_top, c_top)
-                    else
-                        ()
-            in
-                case+ node_ix(doc_node_count(d), c_top) of
-                | @{found = false, at = _} => ast_parse_all(d)
-                | @{found = true, at = ck} => let
-                        val c_st = doc_node_start_at(d, ck)
-                    in
-                        ast_reparse_do(d, at, oldlen, newlen, isub(newlen, oldlen), p_top, ck, c_st)
-                    end
-            end
+            else
+                reparse_checked(d, at, oldlen, newlen)
         end
 in
     performance_mark_end(clock, PERF_PHASE_AST_REPARSE, t0)

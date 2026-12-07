@@ -7,16 +7,18 @@ fun bsearch_resync{c,n:pos | 8 * n <= c; c <= SZ_MAX}(
     target: int
 ): NodeRef = bsearch_resync_range(resync, nres, target, 0, nres - 1)
 
-fun check_resync_hit{c,n:nat | 8 * n <= c; c <= SZ_MAX}(
+(* The old position of cur is cur - delta: cur is a text position and delta an edit's length
+   change, both within a size, so the difference fits. *)
+fun check_resync_hit{c,n:nat | 8 * n <= c; c <= SZ_MAX}{cu:nat | cu <= DOC_TEXT_MAX}(
     resync: !BufN(c),
     nres: int(n),
-    cur: int,
+    cur: int(cu),
     minpos: int,
-    delta: int
+    delta: EditDelta
 ): NodeRef =
     if nres > 0 then (
         if ige(cur, minpos) then
-            bsearch_resync(resync, nres, isub(cur, delta))
+            bsearch_resync(resync, nres, cur - delta)
         else
             ~1
     ) else
@@ -38,7 +40,7 @@ fun parse_lines_at
     stk: &Buf >> _,
     resync: !BufN(c),
     nres: int(n),
-    delta: int,
+    delta: EditDelta,
     minpos: int,
     matched_old: &NodeRef >> _
 ): [q:nat | cur <= q; q <= t] int(q) =
@@ -75,7 +77,7 @@ fun parse_known_from{t,f,n:nat | f <= t; n <= DOC_NODE_MAX}(
     from: int(f),
     resync: &Buf >> _,
     nres: int(n),
-    delta: int,
+    delta: EditDelta,
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _

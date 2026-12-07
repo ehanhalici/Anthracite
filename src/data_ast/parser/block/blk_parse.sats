@@ -4,6 +4,9 @@ staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
 
+(* The length change of an edit: new bytes minus removed bytes, both at most a text length. *)
+typedef EditDelta = [dl:int | ~DOC_TEXT_MAX <= dl; dl <= DOC_TEXT_MAX] int(dl)
+
 (* Every position below is a static index: a line start ls <= t, a range p <= e <= t. *)
 fun line_end{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
@@ -13,7 +16,8 @@ fun line_next{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     ls: int(ls)
 ): [q:nat | ls <= q; q <= t] int(q)
-(* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns. *)
+(* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns, capped at
+   4 (callers only ask whether it is at most 3). *)
 fun indent_cols{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
@@ -37,7 +41,7 @@ fun blk_parse_until{t,f,n:nat | n <= DOC_NODE_MAX}(
     from: int(f),
     resync: &Buf >> _,
     nres: int(n),
-    delta: int,
+    delta: EditDelta,
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _

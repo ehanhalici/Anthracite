@@ -60,20 +60,32 @@ fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
 
 implement line_next(d, ls) = line_next_at(d, ls, doc_text_len(d))
 
-fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
+(* The column count saturates at INDENT_COLS_CAP: a space adds one column, a tab moves to the next
+   multiple of 4, which is at least 4 from any column. Callers only ask whether the indent is at
+   most 3 columns, so every count from 4 on answers the same. *)
+macdef INDENT_COLS_CAP = 4
+
+(* One space more: one column more, up to the cap. *)
+fun space_col{c:nat | c <= 4}(c: int(c)): [d:nat | d <= 4] int(d) =
+    if c < INDENT_COLS_CAP then
+        c + 1
+    else
+        INDENT_COLS_CAP
+
+fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}{c:nat | c <= 4} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
-    c: int,
+    c: int(c),
     cols: &int >> _
 ): [q:nat | p <= q; q <= e] int(q) =
     if p < e then let
         val b = doc_byte_at(d, p)
     in
         if ieq(b, CHAR_SPACE) then
-            indent_cols_at(d, p + 1, e, iadd(c, 1), cols)
+            indent_cols_at(d, p + 1, e, space_col(c), cols)
         else if ieq(b, CHAR_TAB) then
-            indent_cols_at(d, p + 1, e, imul(iadd(idiv(c, 4), 1), 4), cols)
+            indent_cols_at(d, p + 1, e, INDENT_COLS_CAP, cols)
         else
             (cols := c; p)
     end else

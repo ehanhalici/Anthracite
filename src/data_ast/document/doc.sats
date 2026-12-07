@@ -17,8 +17,7 @@ vtypedef DocText(t:int) = [n:nat] DocOf(n, t)
 (* The product bounds the representation itself proves (no runtime step, no assumption): the
    text of t bytes lies in one Buf whose capacity is a size (<= SZ_MAX = 2^30 - 1), the node
    table keeps 64 bytes per node and the line table 4 bytes per line in such a Buf. The text
-   bound is the storage bound, not the 512 MiB product limit: no gate on the way in (load,
-   insert) rejects a text between 512 MiB and SZ_MAX today. *)
+   bound is the storage bound and the product limit (2^30 - 1 bytes). *)
 stadef DOC_TEXT_MAX = SZ_MAX
 stadef DOC_NODE_MAX = 16777215
 stadef DOC_LINE_MAX = 268435455
@@ -420,14 +419,6 @@ fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
     i: int(i),
     f: int(f),
     v: int
-): void
-fun doc_push_node{n,t:nat}(
-    d: &DocOf(n, t) >> DocText(t),
-    kind: NodeKind,
-    st: int,
-    en: int,
-    depth: int,
-    aux: int
 ): void
 fun doc_is_foldable{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
 (* The foldable node that starts on the line, or ~1 when there is none. *)

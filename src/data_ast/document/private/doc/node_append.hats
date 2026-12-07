@@ -40,13 +40,6 @@ in
     node_put_at(d, i, 10, aux)
 end
 
-implement doc_push_node(d, kind, st, en, depth, aux) = let
-    val n = doc_node_count(d)
-    val () = node_push(d)
-in
-    node_init(d, n, kind, st, en, depth, aux)
-end
-
 fun node_link{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),

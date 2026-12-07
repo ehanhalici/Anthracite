@@ -20,24 +20,3 @@ fun mark_lines{c,l,f:nat | l <= f; f <= c; f <= SZ_MAX}(
     l: int(l),
     f: int(f)
 ): void = mark_up(hidden, l, f)
-
-(* Mark the lines of [line, finish). The two ends come from the table (data):
-   plain branches prove 0 <= line and finish <= the capacity (a size by type), so
-   the stores are proven; true when the range was marked (an empty range is
-   marked), false when it does not fit the table and nothing was written. *)
-fun mark_hidden_lines{c:nat}{l,f:int}(hidden: !BufN(c), l: int(l), f: int(f)): bool = let
-    val cap = bufn_capacity(hidden)
-in
-    if l < f then (
-        if l >= 0 then (
-            if f <= cap then let
-                val () = mark_lines(hidden, l, f)
-            in
-                true
-            end else
-                false
-        ) else
-            false
-    ) else
-        true
-end

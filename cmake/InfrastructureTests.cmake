@@ -83,9 +83,6 @@ add_test(NAME selftest_fixture_contracts COMMAND selftest_fixture_contracts)
 anthracite_contract_test(skip_whitespace_contracts tests/search/skip_whitespace_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME skip_whitespace_contracts COMMAND skip_whitespace_contracts)
-anthracite_contract_test(mark_hidden_lines_contracts tests/folds/mark_hidden_lines_contracts.dats
-  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
-add_test(NAME mark_hidden_lines_contracts COMMAND mark_hidden_lines_contracts)
 
 anthracite_contract_test(core_contracts tests/memory/core_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c"

@@ -279,7 +279,7 @@ in
 end
 
 (* Per-line delimiter flags: a BufN holding one byte per line (its logical length
-   is the line count). A range of lines is marked through mark_hidden_lines,
+   is the line count). A range of lines is marked through mark_lines,
    which keeps it inside the table, so no line index is checked per access. *)
 
 fun check_node_delimited(k: NodeKind): bool =
