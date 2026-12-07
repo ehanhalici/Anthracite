@@ -101,16 +101,10 @@ fun doc_gap_copy_to_ptr{nD1,tD1:nat}(
             fold@(d)
         end
 
-fun doc_gap_copy_to_buf{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    src_off: int,
-    dst: !Buf,
-    dst_off: int,
-    n: int
-): void =
+fun doc_text_out{n,t:nat}{m:nat | t <= m}(d: !DocOf(n, t), dst: !BufN(m)): void =
     case+ d of
     | @DOC(s) => let
-            val () = gap_copy_out(s.gap, dst, dst_off, src_off, n)
+            val () = gap_text_out(s.gap, dst)
         in
             fold@(d)
         end
@@ -154,32 +148,18 @@ end
 
 implement doc_slice_buf(d, a, b, dst, cap) = doc_slice(d, a, b, buf_ptr(dst), cap)
 
-(* The NUL terminator at byte n of the n+1 bytes just resized: the capacity is
-   restated as a static index (a no-op after the resize). *)
-fun text_terminate{c,k:nat}(dst: &BufN(c) >> BufN(c2), k: int(k)): #[c2:nat] void = let
-    val () = bufn_reserve(dst, k + 1)
-in
-    bufn_set(dst, k, 0)
-end
-
+(* The text and its NUL terminator at byte n of the n+1 bytes just resized: the capacity is
+   restated as a static index (a no-op after the resize), so both copies and the terminator
+   are proven. *)
 implement doc_text(d, dst) = let
     val n = doc_text_len(d)
-    val () = buf_resize(dst, iadd(n, 1))
-    val lo = d_lo(d)
-    val hi = d_hi(d)
-    val () =
-        if igt(lo, 0) then
-            doc_gap_copy_to_buf(d, 0, dst, 0, lo)
-        else
-            ()
-    val tail = isub(n, lo)
-    val () =
-        if igt(tail, 0) then
-            doc_gap_copy_to_buf(d, hi, dst, lo, tail)
-        else
-            ()
+    prval () = doc_bounds(d)
+    val n1 = arith_add(n, 1)
+    val () = buf_resize(dst, n1)
     val () = buf_index_var(dst)
-    val () = text_terminate(dst, n)
+    val () = bufn_reserve(dst, n1)
+    val () = doc_text_out(d, dst)
+    val () = bufn_set(dst, n, 0)
     val () = buf_unindex_var(dst)
 in
     buf_extend(dst, n)

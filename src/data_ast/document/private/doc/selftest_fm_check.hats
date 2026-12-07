@@ -311,19 +311,15 @@ fun text_covers_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun text_covers{n,t:nat}(d: !DocOf(n, t), p: int): int =
     text_covers_left(d, 0, doc_node_count(d), p)
 
-fun span_covered_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    p: int,
-    n: int
+(* Every byte position p in [p, t) is inside a text node: the bytes left (t - p) are the measure. *)
+fun span_covered_from{n,t:nat}{p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
+    d: !DocOf(n, t),
+    p: int(p),
+    tl: int(t)
 ): int =
-    if left = 0 then
+    if p >= tl then
         1
-    else (
-        if ige(p, n) then
-            1
-        else if ieq(text_covers(d, p), 0) then
-            0
-        else
-            span_covered_left(left - 1, d, iadd(p, 1), n)
-    )
+    else if ieq(text_covers(d, p), 0) then
+        0
+    else
+        span_covered_from(d, arith_add(p, 1), tl)

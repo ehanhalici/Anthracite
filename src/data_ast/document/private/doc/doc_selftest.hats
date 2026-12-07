@@ -85,23 +85,18 @@ in
     println!("L", line, ": st=", st, " step=", step, " fold=", is_f, " end=", fend)
 end
 
-fun dump_lines_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The lines [line, n) of n <= DOC_LINE_MAX: the lines left are the measure. *)
+fun dump_lines_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     d: !DocOf(nD1, tD1),
-    line: int,
-    n: int
+    line: int(l),
+    n: int(nl)
 ): void =
-    if left = 0 then
+    if line < n then let
+        val () = dump_one_line(d, line)
+    in
+        dump_lines_from(d, arith_add(line, 1), n)
+    end else
         ()
-    else (
-        if ige(line, n) then
-            ()
-        else let
-            val () = dump_one_line(d, line)
-        in
-            dump_lines_left(left - 1, d, iadd(line, 1), n)
-        end
-    )
 
 fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
     case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
@@ -109,12 +104,14 @@ fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
     | @{found = true, at = ni} => let
             val () = println!("--- TEST TOGGLE LINE ", line, " ---")
             val () = doc_toggle(d, ni)
+            (* Stamps the line steps and folds the dump prints; the height is unused. *)
             val _ = doc_layout(d, 18)
             val () =
                 println!("After fold: L", line, " coll=", toggle_int(doc_node_collapsed_at(d, ni)))
             val () = dump_one_line(d, line)
             val () = dump_one_line(d, iadd(line, 1))
             val () = doc_toggle(d, ni)
+            (* Stamps the line steps and folds the dump prints; the height is unused. *)
             val _ = doc_layout(d, 18)
             val () = println!(
                 "After unfold: L",
@@ -127,23 +124,17 @@ fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
         in
         end
 
-fun test_toggles_left{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
+fun test_toggles_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     d: !DocOf(nD1, tD1),
-    line: int,
-    n: int
+    line: int(l),
+    n: int(nl)
 ): void =
-    if left = 0 then
+    if line < n then let
+        val () = test_toggle_one(d, line)
+    in
+        test_toggles_from(d, arith_add(line, 1), n)
+    end else
         ()
-    else (
-        if ige(line, n) then
-            ()
-        else let
-            val () = test_toggle_one(d, line)
-        in
-            test_toggles_left(left - 1, d, iadd(line, 1), n)
-        end
-    )
 
 fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)): void = let
     val nn = doc_node_count(d)
@@ -156,6 +147,7 @@ in
             | @{found = true, at = n10} => let
                     val () = println!("=== TEST HIERARCHY (H1 and H2) ===")
                     val () = doc_toggle(d, n10)
+                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
                     val _ = doc_layout(d, 18)
                     val () = println!(
                         "Step 1 (H2 folded): L10 coll=",
@@ -164,6 +156,7 @@ in
                         doc_line_step(d, 11)
                     )
                     val () = doc_toggle(d, n8)
+                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
                     val _ = doc_layout(d, 18)
                     val () = println!(
                         "Step 2 (H1 folded): L8 coll=",
@@ -174,6 +167,7 @@ in
                         doc_line_step(d, 10)
                     )
                     val () = doc_toggle(d, n8)
+                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
                     val _ = doc_layout(d, 18)
                     val () = println!(
                         "Step 3 (H1 unfolded): L8 coll=",
@@ -186,6 +180,7 @@ in
                         doc_line_step(d, 11)
                     )
                     val () = doc_toggle(d, n10)
+                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
                     val _ = doc_layout(d, 18)
                     val () = println!(
                         "Step 4 (H2 unfolded): L10 coll=",
@@ -199,12 +194,13 @@ in
 end
 
 fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let
+    (* Stamps the line steps and folds the dump prints; the height is unused. *)
     val _ = doc_layout(d, 18)
     val nlines = doc_nlines(d)
     val nnodes = d_nnodes(d)
     val () = println!("=== FOLD DUMP: ", path, " lines=", nlines, " nodes=", nnodes, " ===")
-    val () = dump_lines_left(nlines, d, 0, nlines)
-    val () = test_toggles_left(nlines, d, 0, nlines)
+    val () = dump_lines_from(d, 0, nlines)
+    val () = test_toggles_from(d, 0, nlines)
 in
     test_hierarchy(d)
 end

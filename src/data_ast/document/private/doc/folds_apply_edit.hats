@@ -226,10 +226,6 @@ implement doc_byte_at(d, p) =
 fun copy_bytes_forward(src: !Buf, so: int, dst: !Buf, dst0: int, n: int): void =
     buf_copy_range(dst, dst0, src, so, n)
 
-fun move_bytes_forward(b: !Buf, so: int, dst0: int, n: int): void = buf_move_within(b, dst0, so, n)
-
-fun move_bytes_backward(b: !Buf, so: int, dst0: int, n: int): void = buf_move_within(b, dst0, so, n)
-
 (* Move the gap to the logical position at (a position past the end is the end
    of the text; a negative one moves nothing and is reported). The text length
    is kept, so the owner keeps its type. *)

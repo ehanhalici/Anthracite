@@ -166,32 +166,23 @@ fun gap_byte{t,lo,p:nat | p < t}(g: !GapOf(t, lo), p: int(p)): [v:nat | v < 256]
         end
 
 (* Slide the gap to logical position at <= t: bytes cross the gap, t is kept. *)
-fun gap_slide_back{t,m,lo,hi,a:nat | a < lo; lo <= hi; lo <= t; t + hi - lo <= m; a <= t}(
-    b: BufN(m),
-    lo: int(lo),
-    hi: int(hi),
-    len: int(t),
-    at: int(a)
-): GapOf(t, a) = let
-    val bb = buf_index_close(b)
-    val () = buf_move_within(bb, hi - (lo - at), at, lo - at)
-    val b2 = bn_reopen(bb, len + (hi - (lo - at)) - at)
+fun gap_slide_back
+    {t,m,lo,hi,a:nat | a < lo; lo <= hi; lo <= t; t + hi - lo <= m; a <= t; m <= SZ_MAX}
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)): GapOf(t, a) = let
+    val k = arith_sub(lo, at)
+    val hi2 = arith_sub(hi, k)
+    val () = bufn_move(b, hi2, at, k)
 in
-    GAP(b2, at, hi - (lo - at), len)
+    GAP(b, at, hi2, len)
 end
 
-fun gap_slide_fwd{t,m,lo,hi,a:nat | lo < a; lo <= hi; lo <= t; t + hi - lo <= m; a <= t}(
-    b: BufN(m),
-    lo: int(lo),
-    hi: int(hi),
-    len: int(t),
-    at: int(a)
-): GapOf(t, a) = let
-    val bb = buf_index_close(b)
-    val () = buf_move_within(bb, lo, hi, at - lo)
-    val b2 = bn_reopen(bb, len + (hi + (at - lo)) - at)
+fun gap_slide_fwd
+    {t,m,lo,hi,a:nat | lo < a; lo <= hi; lo <= t; t + hi - lo <= m; a <= t; m <= SZ_MAX}
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)): GapOf(t, a) = let
+    val k = arith_sub(at, lo)
+    val () = bufn_move(b, lo, hi, k)
 in
-    GAP(b2, at, hi + (at - lo), len)
+    GAP(b, at, arith_add(hi, k), len)
 end
 
 fun gap_move_to{t,a:nat | a <= t}(g: &GapAt(t) >> GapOf(t, a), at: int(a)): void = let
@@ -220,13 +211,12 @@ fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
     val w = max_ge(cap + cap, len + n + 64)
     val nb = bufn_make(w)
     val () = bufn_set_len(nb, w)
-    val bo = buf_index_close(b)
+    val tail = arith_sub(len, lo)
+    val () = bufn_copy(nb, 0, b, 0, lo)
+    val () = bufn_copy(nb, arith_sub(w, tail), b, hi, tail)
+    val () = bufn_free(b)
     val bn = buf_index_close(nb)
-    val tail = len - lo
-    val () = buf_copy_range(bn, 0, bo, 0, lo)
     val () = buf_copy_range(bn, lo, src, 0, n)
-    val () = buf_copy_range(bn, w - tail, bo, hi, tail)
-    val () = buf_free(bo)
     val nb2 = bn_reopen(bn, w)
 in
     GAP(nb2, lo + n, w - tail, len + n)
@@ -272,12 +262,13 @@ in
     g := GAP(b, lo, hi + (e - lo), tl - (e - lo))
 end
 
-fun gap_copy_out{t,lo:nat}(g: !GapOf(t, lo), dst: !Buf, dst_off: int, src_off: int, n: int): void =
+(* The t bytes of the text in order at dst[0, t): the bytes before the gap, [0, lo), then those
+   after it, [hi, hi + t - lo); both lie inside the gap's capacity and dst holds t bytes. *)
+fun gap_text_out{t,lo:nat}{m:nat | t <= m}(g: !GapOf(t, lo), dst: !BufN(m)): void =
     case+ g of
     | @GAP(b, lo, hi, len) => let
-            val () = buf_unindex_var(b)
-            val () = buf_copy_range(dst, dst_off, b, src_off, n)
-            val () = bn_back(b, len + hi - lo)
+            val () = bufn_copy(dst, 0, b, 0, lo)
+            val () = bufn_copy(dst, lo, b, hi, arith_sub(len, lo))
         in
             fold@(g)
         end

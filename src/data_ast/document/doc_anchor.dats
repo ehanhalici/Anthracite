@@ -45,41 +45,43 @@ fun id_byte(byte: int): bool =
         orelse ieq(byte, CHAR_MINUS)
 
 (* Scan back from finish <= t while the byte before it is whitespace / an id
-   byte: every byte read is below finish, so below t. Each step consumes one of
-   the left steps; finish <= start leaves finish unchanged. *)
-fun trim_end{n,t:nat}{f:nat | f <= t}{k:nat} .<k>. (
-    left: int(k),
+   byte: every byte read is below finish, so below t, and finish itself is the measure;
+   finish <= start leaves finish unchanged. *)
+fun trim_end{n,t:nat}{f:nat | f <= t} .<f>. (
     d: !DocOf(n, t),
     start: int,
     finish: int(f)
 ): [r:nat | r <= f] int(r) =
     if finish <= start then
         finish
-    else if left = 0 then
-        finish
     else if finish = 0 then
         finish
-    else if whitespace(doc_byte_at(d, finish - 1)) then
-        trim_end(left - 1, d, start, finish - 1)
-    else
-        finish
+    else let
+        val f1 = arith_sub(finish, 1)
+    in
+        if whitespace(doc_byte_at(d, f1)) then
+            trim_end(d, start, f1)
+        else
+            finish
+    end
 
-fun label_start{n,t:nat}{f:nat | f <= t}{k:nat} .<k>. (
-    left: int(k),
+fun label_start{n,t:nat}{f:nat | f <= t} .<f>. (
     d: !DocOf(n, t),
     start: int,
     finish: int(f)
 ): [r:nat | r <= f] int(r) =
     if finish <= start then
         finish
-    else if left = 0 then
-        finish
     else if finish = 0 then
         finish
-    else if id_byte(doc_byte_at(d, finish - 1)) then
-        label_start(left - 1, d, start, finish - 1)
-    else
-        finish
+    else let
+        val f1 = arith_sub(finish, 1)
+    in
+        if id_byte(doc_byte_at(d, f1)) then
+            label_start(d, start, f1)
+        else
+            finish
+    end
 
 (* A caret at the label start that is the line start or follows whitespace. *)
 fun marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
@@ -116,8 +118,8 @@ in
     case+ text_ix(tl + 1, finish) of
     | @{found = false, at = _} => @(~1, finish)
     | @{found = true, at = f} => let
-            val endpos = trim_end(f, d, start, f)
-            val label = label_start(endpos, d, start, endpos)
+            val endpos = trim_end(d, start, f)
+            val label = label_start(d, start, endpos)
             val valid = marker_valid(d, start, label, endpos)
         in
             @(if valid then label - 1 else ~1, endpos)
@@ -163,33 +165,30 @@ in
     l
 end
 
-fun stack_trim{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+(* Pop the owners that end at or before point: length is the stack length in bytes, and every pop
+   shortens it by one word, so it is the measure. *)
+fun stack_trim{n,t:nat}{l:nat} .<l>. (
     d: !DocOf(n, t),
     nn: int(n),
     stack: &Buf >> _,
-    point: int
+    point: int,
+    length: int(l)
 ): void =
-    if left = 0 then
+    if length < 4 then
         ()
     else let
-        val length = stack_len(stack)
+        val node = stack_top_open(stack)
     in
-        if length < 4 then
-            ()
-        else let
-            val node = stack_top_open(stack)
-        in
-            case+ node_ix(nn, node) of
-            | @{found = false, at = _} => ()
-            | @{found = true, at = i} =>
-                if ile(doc_node_end_at(d, i), point) then let
-                    val () = buf_truncate(stack, length - 4)
-                in
-                    stack_trim(left - 1, d, nn, stack, point)
-                end else
-                    ()
-        end
+        case+ node_ix(nn, node) of
+        | @{found = false, at = _} => ()
+        | @{found = true, at = i} =>
+            if ile(doc_node_end_at(d, i), point) then let
+                val rest = arith_sub(length, 4)
+                val () = buf_truncate(stack, rest)
+            in
+                stack_trim(d, nn, stack, point, rest)
+            end else
+                ()
     end
 
 fun stack_push(stack: &Buf >> _, node: int): void = let
@@ -224,46 +223,40 @@ fun paragraph_extend{n,t:nat}{i:nat | i < n}(
         }
     end
 
-(* left = nodes not yet visited (nnodes - cursor); each step consumes one. *)
-fun owner_advance{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The node cursor c < n walks the table: the nodes not yet visited (n - c) are the measure. The
+   result is the first node not consumed (n when every node was). *)
+fun owner_advance{n,t:nat}{c:nat | c < n} .<n-c>. (
     d: !DocOf(n, t),
     nn: int(n),
     stack: &Buf >> _,
-    cursor: &int >> _,
+    c: int(c),
     point: int,
     run: &ParagraphRun >> _
-): void =
-    if left = 0 then
-        ()
-    else (
-        case+ node_ix(nn, cursor) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = node} =>
-            if igt(doc_node_start_at(d, node), point) then
+): [r:nat | r <= n] int(r) = let
+    prval () = doc_bounds(d)
+    val st = doc_node_start_at(d, c)
+in
+    if igt(st, point) then
+        c
+    else let
+        val length = stack_len(stack)
+        val () = stack_trim(d, nn, stack, st, length)
+        val () =
+            if igt(block_rank(doc_node_kind_at(d, c)), 0) then
+                stack_push(stack, c)
+            else
                 ()
-            else let
-                val () = cursor := iadd(cursor, 1)
-                val () = stack_trim(
-                    stack_len(stack) / WORD32_BYTES,
-                    d,
-                    nn,
-                    stack,
-                    doc_node_start_at(d, node)
-                )
-                val () =
-                    if igt(block_rank(doc_node_kind_at(d, node)), 0) then
-                        stack_push(stack, node)
-                    else
-                        ()
-                val () = paragraph_extend(d, node, run)
-            in
-                owner_advance(left - 1, d, nn, stack, cursor, point, run)
-            end
-    )
+        val () = paragraph_extend(d, c, run)
+        val c1 = arith_add(c, 1)
+    in
+        if c1 < nn then
+            owner_advance(d, nn, stack, c1, point, run)
+        else
+            c1
+    end
+end
 
-(* The nodes not yet visited are nn - cursor; a cursor at or past the table has
-   none left. *)
+(* A cursor outside the table has no node left to visit. *)
 fun owner_advance_from{n,t:nat}(
     d: !DocOf(n, t),
     nn: int(n),
@@ -271,14 +264,10 @@ fun owner_advance_from{n,t:nat}(
     cursor: &int >> _,
     point: int,
     run: &ParagraphRun >> _
-): void = let
-    val left = airlock_int(isub(nn, cursor))
-in
-    if left > 0 then
-        owner_advance(left, d, nn, stack, cursor, point, run)
-    else
-        ()
-end
+): void =
+    case+ node_ix(nn, cursor) of
+    | @{found = false, at = _} => ()
+    | @{found = true, at = c} => cursor := owner_advance(d, nn, stack, c, point, run)
 
 (* Walk the n stack words: word i < n is proven (4*n <= c is checked once in
    owner_choose_open). A stored node that is not in the table is ~2 (no owner). *)
@@ -352,14 +341,15 @@ in
             case+ text_ix(tl + 1, start) of
             | @{found = false, at = _} => reject
             | @{found = true, at = s} => let
-                    val content = trim_end(m, d, start, m)
+                    val content = trim_end(d, start, m)
                     val point =
                         if igt(content, start) then
                             marker
                         else
-                            isub(trim_end(s, d, 0, s), 1)
+                            isub(trim_end(d, 0, s), 1)
                     val () = owner_advance_from(d, nn, stack, cursor, point, run)
-                    val () = stack_trim(stack_len(stack) / WORD32_BYTES, d, nn, stack, point)
+                    val length = stack_len(stack)
+                    val () = stack_trim(d, nn, stack, point, length)
                     val node = owner_choose_open(d, nn, stack, marker)
                     val fallback =
                         if ige(point, 0) then
@@ -418,22 +408,24 @@ in
     buf_unindex_var(index)
 end
 
-fun block_entries{nD1,tD1:nat}{n:nat} .<n>. (
-    left: int(n),
+(* The lines [line, n) of n <= DOC_LINE_MAX: the lines left are the measure. *)
+fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     d: !DocOf(nD1, tD1),
     index: &Buf >> _,
     stack: &Buf >> _,
     cursor: &int >> _,
-    line: int,
+    line: int(l),
+    n: int(nl),
     run: &ParagraphRun >> _
 ): void =
-    if left = 0 then
+    if line >= n then
         ()
     else let
+        val next = arith_add(line, 1)
         val start = doc_line_start(d, line)
         val finish =
-            if ilt(iadd(line, 1), doc_nlines(d)) then
-                doc_line_start(d, iadd(line, 1))
+            if next < n then
+                doc_line_start(d, next)
             else
                 doc_text_len(d)
         val (marker, labelFinish) = line_marker(d, start, finish)
@@ -456,7 +448,7 @@ fun block_entries{nD1,tD1:nat}{n:nat} .<n>. (
             end else
                 ()
     in
-        block_entries(left - 1, d, index, stack, cursor, iadd(line, 1), run)
+        block_entries(d, index, stack, cursor, next, n, run)
     end
 
 fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
@@ -488,7 +480,7 @@ fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
                             @{
                                 kind = ANCHOR_HEADING,
                                 labelStart = start,
-                                labelFinish = trim_end(finish, d, start, finish),
+                                labelFinish = trim_end(d, start, finish),
                                 target = target
                             }
                         )
@@ -507,7 +499,7 @@ fun index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: &Buf >> _): void =
         var stack = buf_make(0)
         var cursor: int = 0
         var run: ParagraphRun = @{parent = ~2, start = 0, finish = 0, line = ~2}
-        val () = block_entries(doc_nlines(d), d, index, stack, cursor, 0, run)
+        val () = block_entries(d, index, stack, cursor, 0, doc_nlines(d), run)
         val () = buf_free(stack)
     in
         heading_entries(d, doc_node_count(d), doc_text_len(d), index, 0)
@@ -549,10 +541,10 @@ fun label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m}(
 in
     case+ text_ix(tl + 1, finish) of
     | @{found = false, at = _} => false
-    | @{found = true, at = f} => let
-            val [s:int] s = airlock_int(start)
-        in
-            if s >= 0 then (
+    | @{found = true, at = f} => (
+            case+ text_ix(tl + 1, start) of
+            | @{found = false, at = _} => false
+            | @{found = true, at = s} =>
                 if s <= f then (let
                     val l = f - s
                 in
@@ -562,9 +554,7 @@ in
                         false
                 end) else
                     false
-            ) else
-                false
-        end
+        )
 end
 
 fun index_find
@@ -625,11 +615,22 @@ in
     target
 end
 
+(* Append every byte of src (its whole length, inside its capacity); an empty src appends nothing. *)
+fun append_whole{c:nat}(dst: &Buf >> _, src: !BufN(c)): void = let
+    val n = bufn_len(src)
+in
+    if n > 0 then
+        buf_append_range(dst, src, 0, n)
+    else
+        ()
+end
+
 (* The borrowed anchor text is read through an owned copy that is indexed once. *)
 fun anchor_copy(anchor: !Buf): Buf = let
-    val n = buf_len(anchor)
-    var c: Buf = buf_make(iadd(n, 1))
-    val () = buf_append_at(c, anchor, 0, n)
+    val () = buf_index_borrow(anchor)
+    var c: Buf = buf_make(arith_add(bufn_len(anchor), 1))
+    val () = append_whole(c, anchor)
+    val () = buf_unindex_borrow(anchor)
 in
     c
 end

@@ -190,31 +190,39 @@ implement doc_parse_reject(d, reason) =
             fold@(d)
         end
 
-fun doc_find_child_left{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
+(* The sibling chain from c: doc_node_add links a node only after its previous sibling, so a
+   next sibling lies after its node and the nodes left (n - c) are the measure; a link that does
+   not move forward ends the chain. *)
+fun doc_find_child_at{n,t:nat}{c:nat | c < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
-    c: int,
+    c: int(c),
     kind: NodeKind
 ): [r:int | r >= ~1; r < n] int(r) =
-    if left = 0 then
-        ~1
-    else (
-        case+ node_ix(n, c) of
-        | @{found = false, at = _} => ~1
-        | @{found = true, at = ci} =>
-            if is_kind(doc_node_kind_at(d, ci), kind) then
-                ci
+    if is_kind(doc_node_kind_at(d, c), kind) then
+        c
+    else let
+        val next = doc_node_next_sib_at(d, c)
+    in
+        if next > c then (
+            if next < n then
+                doc_find_child_at(d, n, next, kind)
             else
-                doc_find_child_left(left - 1, d, n, doc_node_next_sib_at(d, ci), kind)
-    )
+                ~1
+        ) else
+            ~1
+    end
 
 implement doc_find_child(d, i, kind) = let
     val n = doc_node_count(d)
 in
     case+ node_ix(n, i) of
     | @{found = false, at = _} => ~1
-    | @{found = true, at = k} => doc_find_child_left(n, d, n, doc_node_first_child_at(d, k), kind)
+    | @{found = true, at = k} => (
+            case+ node_ix(n, doc_node_first_child_at(d, k)) of
+            | @{found = false, at = _} => ~1
+            | @{found = true, at = c} => doc_find_child_at(d, n, c, kind)
+        )
 end
 
 implement doc_ver(d) = d_ver(d)
@@ -318,48 +326,49 @@ in
     )
 end
 
-(* Newlines in [p, en): the bytes read are below en <= t. A range outside the
-   text counts nothing (the scan stops before it). *)
-fun count_nl_left{n,t:nat}{e:nat | e <= t}{p:nat}{k:nat} .<k>. (
-    left: int(k),
+(* Newlines in [p, en), p < en, added to lines: the bytes read are below en <= t, and the bytes
+   left (en - p) are the measure. lines is at most p + 1 (one plus the bytes passed), so one more
+   fits below the text length, a size. *)
+fun count_nl_in{n,t:nat}{e:nat | e <= t}{p,c:nat | p < e; c <= p + 1} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     en: int(e),
-    lines: int
-): int =
-    if left = 0 then
-        lines
-    else (
-        if p >= en then
-            lines
-        else
-            count_nl_left(
-                left - 1,
-                d,
-                p + 1,
-                en,
-                (
-                    if ieq(doc_byte_at(d, p), CHAR_LF) then
-                        iadd(lines, 1)
-                    else
-                        lines
-                )
-            )
-    )
-
-fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int, lines: int): int = let
-    val tl = doc_text_len(d)
+    lines: int(c)
+): [r:nat | r <= e + 1] int(r) = let
+    prval () = doc_bounds(d)
+    val p1 = arith_add(p, 1)
 in
-    case+ text_ix(tl + 1, en) of
-    | @{found = false, at = _} => lines
-    | @{found = true, at = e} => let
-            val [q:int] q = airlock_int(p)
-        in
-            if q >= 0 then
-                count_nl_left(e, d, q, e, lines)
-            else
-                lines
-        end
+    if doc_byte_at(d, p) = CHAR_LF then (
+        if p1 < en then
+            count_nl_in(d, p1, en, arith_add(lines, 1))
+        else
+            arith_add(lines, 1)
+    ) else (
+        if p1 < en then
+            count_nl_in(d, p1, en, lines)
+        else
+            lines
+    )
+end
+
+(* The lines of the range [p, en): one plus its newlines. A range outside the text counts
+   nothing (both ends are parsed once into positions <= t). *)
+fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int): [r:pos] int(r) = let
+    val tl = doc_text_len(d)
+    prval () = doc_bounds(d)
+    val t1 = arith_add(tl, 1)
+in
+    case+ text_ix(t1, en) of
+    | @{found = false, at = _} => 1
+    | @{found = true, at = e} => (
+            case+ text_ix(t1, p) of
+            | @{found = false, at = _} => 1
+            | @{found = true, at = q} =>
+                if q < e then
+                    arith_add(count_nl_in(d, q, e, 0), 1)
+                else
+                    1
+        )
 end
 
 implement doc_is_foldable(d, i) = let

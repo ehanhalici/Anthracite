@@ -1,5 +1,8 @@
-fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-    span_covered_left(doc_text_len(d), d, 0, doc_text_len(d))
+fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+    prval () = doc_bounds(d)
+in
+    span_covered_from(d, 0, doc_text_len(d))
+end
 
 fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
     (
@@ -215,16 +218,20 @@ fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(int) =
 fun selftest_check_head_preserve(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n### H3\nText 3\n# Next\nEnd\n")
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h2 = find_heading_by_hashes(d, 2, 0)
     val () = doc_toggle(d, h2)
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h2_c1 = node_collapsed_is(d, h2, On)
     val h1 = find_heading_by_hashes(d, 1, 0)
     val () = doc_toggle(d, h1)
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h2_c2 = node_collapsed_is(d, h2, On)
     val () = doc_toggle(d, h1)
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h2_c3 = node_collapsed_is(d, h2, On)
     val ok = h2_c1 andalso h2_c2 andalso h2_c3
@@ -236,6 +243,7 @@ end
 fun selftest_check_list_leaf(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "- Parent\n  - Child\n- Sibling Leaf\n")
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val p_i = find_kind_node(d, KLi, 0)
     val c_i = (
@@ -282,6 +290,7 @@ end
 fun selftest_check_delimited(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "```rust\nfn main() {}\n```\n")
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val code_i = find_kind_node(d, KCode, 0)
     val fold_ok = (
@@ -295,6 +304,7 @@ fun selftest_check_delimited(): int = let
             doc_toggle(d, code_i)
         else
             ()
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val st = (
         case+ node_start_of(d, code_i) of
@@ -317,14 +327,17 @@ end
 fun selftest_check_deep_toggle(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n")
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h1 = find_heading_by_hashes(d, 1, 0)
     val h2 = find_heading_by_hashes(d, 2, 0)
     val () = doc_toggle_deep(d, h1)
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val c1_on = node_collapsed_is(d, h1, On)
     val c2_on = node_collapsed_is(d, h2, On)
     val () = doc_toggle_deep(d, h1)
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val c1_off = node_collapsed_is(d, h1, Off)
     val c2_off = node_collapsed_is(d, h2, Off)
@@ -342,6 +355,7 @@ end
 fun selftest_check_edit_shift(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
+    (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val h_target = find_heading_by_hashes(d, 2, 0)
     val off_before = (

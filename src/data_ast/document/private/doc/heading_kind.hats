@@ -209,39 +209,28 @@ fun flag_style(fl: int): int =
         lor_int(flag_style_bit(fl, FL_SUB, STYLE_SUB), flag_style_bit(fl, FL_SUP, STYLE_SUP))
     )
 
-fun ast_style_left{n,t:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(n, t),
-    nn: int(n),
-    cur: int,
-    acc: int
-): int =
-    if left = 0 then
-        acc
-    else (
-        if cur < 0 then
-            acc
-        else (
-            case+ node_ix(nn, cur) of
-            | @{found = false, at = _} => acc
-            | @{found = true, at = c} => let
-                    val k = doc_node_kind_at(d, c)
-                    val fl = doc_node_flags_at(d, c)
-                    val bit = lor_int(style_bit(k), flag_style(fl))
-                    val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
-                    val header_bit = (
-                        if is_kind(k, KTableRow) andalso iand(fl, FL_HEADER_ROW) != 0 then
-                            STYLE_BOLD
-                        else
-                            0
-                    )
-                    val p = doc_node_parent_at(d, c)
-                    val n_acc = lor_int(acc, lor_int(bit, lor_int(err_bit, header_bit)))
-                in
-                    ast_style_left(left - 1, d, nn, p, n_acc)
-                end
-        )
+(* The style bits of node c and its ancestors, or'ed into acc: doc_node_add links a node only to an
+   earlier parent, so the parent index falls each step and c is the measure; a link that does not
+   move back ends the climb. *)
+fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (d: !DocOf(n, t), c: int(c), acc: int): int = let
+    val k = doc_node_kind_at(d, c)
+    val fl = doc_node_flags_at(d, c)
+    val bit = lor_int(style_bit(k), flag_style(fl))
+    val err_bit = (if iand(fl, FL_ERROR) != 0 then STYLE_ERROR else 0)
+    val header_bit = (
+        if is_kind(k, KTableRow) andalso iand(fl, FL_HEADER_ROW) != 0 then
+            STYLE_BOLD
+        else
+            0
     )
+    val p = doc_node_parent_at(d, c)
+    val n_acc = lor_int(acc, lor_int(bit, lor_int(err_bit, header_bit)))
+in
+    if p >= 0 then
+        (if p < c then ast_style_up(d, p, n_acc) else n_acc)
+    else
+        n_acc
+end
 
 (* A node outside the table has no style bits. *)
 implement ast_style(d, i) = let
@@ -259,8 +248,12 @@ in
             )
             val init =
                 lor_int(init_err, lor_int(flag_style(self_fl), style_bit(doc_node_kind_at(d, k))))
+            val p = doc_node_parent_at(d, k)
         in
-            ast_style_left(nn + 1, d, nn, doc_node_parent_at(d, k), init)
+            if p >= 0 then
+                (if p < k then ast_style_up(d, p, init) else init)
+            else
+                init
         end
 end
 

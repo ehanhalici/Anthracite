@@ -161,7 +161,7 @@ fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = doc_compute_foldability
 
 fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: int): int = let
     val k = doc_node_kind_at(d, i)
-    val lines = count_nl(d, doc_node_start_at(d, i), doc_node_end_at(d, i), 1)
+    val lines = count_nl(d, doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
     if is_on(doc_node_hidden_at(d, i)) then
         0
