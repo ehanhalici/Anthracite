@@ -15,7 +15,7 @@ fun document_face(info: SfntMetadata, px: int): FontDocumentMetrics =
     else let
         val face = info.info
         val a = document_scaled(face.ascender, px, face.units)
-        val d = document_scaled(isub(0, face.descender), px, face.units)
+        val d = document_scaled(~face.descender, px, face.units)
         val gap = document_scaled(face.line_gap, px, face.units)
     in
         @{ascent = a, descent = d, height = iadd(iadd(a, d), gap)}

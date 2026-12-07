@@ -8,10 +8,12 @@ staload "data_font/glyph/core/glyph_component.sats"
 staload "foundation/arith.sats"
 
 fun f_registry(f: !Font): [n:pos] int(n)
-fun font_get_units(f: !Font): int
-fun font_get_ascender(f: !Font): int
-fun font_get_descender(f: !Font): int
-fun font_get_line_gap(f: !Font): int
+(* The metrics of the installed face are the facts of its SfntInfo: units per em 0 .. 16384 (0 for none),
+   the hhea words ascender, descender and line gap as int16. *)
+fun font_get_units(f: !Font): SfntUnits
+fun font_get_ascender(f: !Font): SfntMetric
+fun font_get_descender(f: !Font): SfntMetric
+fun font_get_line_gap(f: !Font): SfntMetric
 fun font_get_glyph_count(f: !Font): int
 fun font_get_fallback_glyph_count(f: !Font): int
 fun font_get_fallback_units(f: !Font): int
@@ -42,9 +44,9 @@ fun font_get_edge_count(f: !Font): EdgeCount
 fun font_get_pen_x(f: !Font): int
 fun font_get_pen_y(f: !Font): int
 fun font_get_row_h(f: !Font): int
-fun font_set_ascender(f: !Font, v: int): void
-fun font_set_descender(f: !Font, v: int): void
-fun font_set_line_gap(f: !Font, v: int): void
+fun font_set_ascender(f: !Font, v: SfntMetric): void
+fun font_set_descender(f: !Font, v: SfntMetric): void
+fun font_set_line_gap(f: !Font, v: SfntMetric): void
 fun font_set_point_count{n:nat | n <= POINT_LIMIT}(f: !Font, v: int(n)): void
 fun font_set_contour_count{n:nat | n <= CONTOUR_CAP}(f: !Font, v: int(n)): void
 fun font_set_edge_count{n:nat | n <= EDGE_CAP}(f: !Font, v: int(n)): void

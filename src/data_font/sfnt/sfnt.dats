@@ -996,10 +996,10 @@ fun face_info
     dir: SfntDirOf(m),
     t: int,
     outline: SfntOutlineKind,
-    units: int,
-    ascender: int,
-    descender: int,
-    line_gap: int,
+    units: SfntUnits,
+    ascender: SfntMetric,
+    descender: SfntMetric,
+    line_gap: SfntMetric,
     glyphs: int(g),
     hm: int(mm),
     loca: SfntLoca,
@@ -1099,7 +1099,9 @@ in
     in
         if ine(sfnt_u32_at(b, h.offset + 12), 1594834165) then
             InvalidSfnt(SfntMetrics())
-        else if ilt(units, 16) orelse igt(units, 16384) then
+        else if units < 16 then
+            InvalidSfnt(SfntMetrics())
+        else if units > 16384 then
             InvalidSfnt(SfntMetrics())
         else if not(ieq(fmt, 0) orelse ieq(fmt, 1)) then
             InvalidSfnt(SfntMetrics())

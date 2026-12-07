@@ -20,15 +20,21 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_metrics.sats"
 
-fun ttf_line_height(px: int, units: int, asc: int, desc: int, lgap: int): int = let
+fun ttf_line_height(
+    px: int,
+    units: SfntUnits,
+    asc: SfntMetric,
+    desc: SfntMetric,
+    lgap: SfntMetric
+): int = let
     val den: int = if igt(units, 0) then units else 1
-    val numer: int = imul(iadd(isub(asc, desc), lgap), px)
+    val numer: int = imul(asc - desc + lgap, px)
     val lh0: int = idiv(numer, den)
 in
     if ilt(lh0, 12) then 12 else lh0
 end
 
-fun ttf_ascent_px(px: int, units: int, asc: int): int = let
+fun ttf_ascent_px(px: int, units: SfntUnits, asc: SfntMetric): int = let
     val den: int = if igt(units, 0) then units else 1
     val ap: int = idiv(imul(asc, px), den)
 in
@@ -58,7 +64,7 @@ fun scaled_line_h(f: !Font, px: int): int = let
     val desc = font_get_descender(f)
     val lgap = font_get_line_gap(f)
     val den = if igt(units, 0) then units else 1
-    val span = iadd(isub(asc, desc), lgap)
+    val span = asc - desc + lgap
     val numer: int = imul(span, px)
     val lh0 =
         if igt(units, 0) then
