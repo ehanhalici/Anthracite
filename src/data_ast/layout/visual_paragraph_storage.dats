@@ -2,15 +2,19 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "data_ast/layout/layout_gate.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
-fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualParagraphSlot, l, i), rest: array_v(
         VisualParagraphSlot?,
         l + i * sizeof(VisualParagraphSlot),
@@ -31,15 +35,26 @@ fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
         initialize(done, tail | ptr_add<VisualParagraphSlot>(p, 1), i + 1, n)
     end
 
-(* A negative slot count is rejected visibly: the table is made with no slots. *)
-fun slot_count(count: int): [n:nat] int(n) = let
-    val [c:int] c = airlock_int(count)
+(* A negative slot count is rejected visibly: the table is made with no slots. A table has a
+   slot per line, so a count past the line bound is no line count either (rejected the same). *)
+fun slot_count(count: int): [n:nat | n <= SZ_MAX] int(n) = let
+    val c = index_below(VISUAL_LINE_COUNT_BOUND, count)
 in
     if c >= 0 then
         c
     else let
-        val () =
-            println!("event=visual_paragraphs_make status=rejected reason=negative_count value=", c)
+        val reason = (
+            if ilt(count, 0) then
+                "negative_count"
+            else
+                "beyond_lines"
+        ): string
+        val () = println!(
+            "event=visual_paragraphs_make status=rejected reason=",
+            reason,
+            " value=",
+            count
+        )
     in
         0
     end
@@ -64,7 +79,7 @@ fun release(slot: VisualParagraphSlot): void =
     | ~None_vt() => ()
     | ~Some_vt(paragraph) => visual_paragraph_dispose(paragraph)
 
-fun dispose{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualParagraphSlot?, l, i), rest: array_v(
         VisualParagraphSlot,
         l + i * sizeof(VisualParagraphSlot),
@@ -117,17 +132,14 @@ fun take_at{l:addr}{n:nat}(
     line: int,
     bytes: &llint >> _
 ): (array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) = let
-    val s = airlock_int(line)
+    val s = index_below(n, line)
 in
-    if s >= 0 then (
-        if s < n then let
-            val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
-            val r = take_slot(!cell, bytes)
-        in
-            (restore(at) | r)
-        end else
-            (pf | None_vt())
-    ) else
+    if s >= 0 then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
+        val r = take_slot(!cell, bytes)
+    in
+        (restore(at) | r)
+    end else
         (pf | None_vt())
 end
 
@@ -161,20 +173,14 @@ fun put_at{l:addr}{n:nat}(
     paragraph: VisualParagraph,
     bytes: &llint >> _
 ): (array_v(VisualParagraphSlot, l, n) | void) = let
-    val s = airlock_int(line)
+    val s = index_below(n, line)
 in
-    if s >= 0 then (
-        if s < n then let
-            val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
-            val () = put_slot(!cell, paragraph, bytes)
-        in
-            (restore(at) | ())
-        end else let
-            val () = visual_paragraph_dispose(paragraph)
-        in
-            (pf | ())
-        end
-    ) else let
+    if s >= 0 then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(s))
+        val () = put_slot(!cell, paragraph, bytes)
+    in
+        (restore(at) | ())
+    end else let
         val () = visual_paragraph_dispose(paragraph)
     in
         (pf | ())

@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 
@@ -14,10 +15,24 @@ macdef VISUAL_ROW_ASCENT = 7
 macdef VISUAL_ROW_TOP = 8
 (* 36 bytes per row: 36 * VISUAL_ROW_MAX_COUNT stays below 2^31 (int32 byte offsets). *)
 macdef VISUAL_ROW_MAX_COUNT = 59652323
+
+stadef VISUAL_ROW_MAX_S = 59652323
+
+(* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
+macdef VISUAL_LINE_COUNT_BOUND = 268435456
 (* Row plans kept per document (row index mod entries, tagged by row): large,
    since RAM is cheap and a kept plan saves reshaping the row on every revisit;
    bounded by VISUAL_ROW_PLAN_BUDGET_BYTES of plan memory. *)
 macdef VISUAL_ROW_PLAN_CACHE_ENTRIES = 4096
+
+stadef VISUAL_ROW_PLAN_SLOTS = 4096
+
+(* A row index is below this bound (the row table never holds VISUAL_ROW_MAX_COUNT + 1 rows):
+   a caller's row index is parsed once against it, and 36 * row stays below 2^31. *)
+macdef VISUAL_ROW_INDEX_BOUND = 59652324
+
+stadef VISUAL_ROW_INDEX_BOUND_S = 59652324
+
 macdef VISUAL_ROW_PLAN_BUDGET_BYTES = 67108864LL
 (* A line that has not been shaped yet holds one placeholder row covering the
    whole line with this width. Layout estimates its height (doc_visual_line_rows
@@ -74,14 +89,14 @@ datavtype VisualParagraph =
 vtypedef VisualParagraphSlot = Option_vt(VisualParagraph)
 
 datavtype VisualParagraphs =
-    {n:nat}{l:addr} VisualParagraphs of (
+    {n:nat | n <= SZ_MAX}{l:addr} VisualParagraphs of (
         array_v(VisualParagraphSlot, l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         llint
     )
 
 datavtype VisualPlans =
-    {n:nat}{l:addr} VisualPlans of (
+    {n:nat | n <= SZ_MAX}{l:addr} VisualPlans of (
         array_v(VisualPlanSlot, l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         VisualParagraphs,

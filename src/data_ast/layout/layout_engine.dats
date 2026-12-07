@@ -10,6 +10,8 @@ staload "flag.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/layout_engine.sats"
+staload "data_ast/layout/layout_inline.sats"
+#include "data_ast/layout/layout_gate.hats"
 staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/document/doc_layout_input.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -93,109 +95,6 @@ fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int):
     case+ node_ix(n, cur) of
     | @{found = false, at = _} => n
     | @{found = true, at = c} => advance_node_cursor_at(d, n, c, st)
-
-(* Inline embeds. A widget (image or embed) is inline when its line holds non-whitespace
-   source outside the widget span [ns, ne) once the leading blockquote marks, indentation,
-   list markers (-, *, + or 1. / 1)) and task boxes ([ ], [x]) are stripped: such a widget
-   is stamped below the text rows of its line and the line step counts those rows. *)
-fun inl_byte{n,t:nat}(d: !DocOf(n, t), p: int, en: int): int =
-    case+ doc_byte_in(d, p, en) of
-    | @{found = false, at = _} => ~1
-    | @{found = true, at = v} => v
-
-fun inl_is_digit(c: int): bool = ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE)
-
-fun inl_skip_digits{n,t:nat}{k:nat} .<k>. (fuel: int(k), d: !DocOf(n, t), p: int, en: int): int =
-    if fuel = 0 then
-        p
-    else if inl_is_digit(inl_byte(d, p, en)) then
-        inl_skip_digits(fuel - 1, d, iadd(p, 1), en)
-    else
-        p
-
-(* The offset after the leading prefix marks, never past ns. *)
-fun inl_prefix_end{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
-    d: !DocOf(n, t),
-    p: int,
-    ns: int,
-    en: int
-): int =
-    if fuel = 0 then
-        p
-    else if ige(p, ns) then
-        p
-    else let
-        val c = inl_byte(d, p, en)
-        val c1 = inl_byte(d, iadd(p, 1), en)
-    in
-        if ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_GT) then
-            inl_prefix_end(fuel - 1, d, iadd(p, 1), ns, en)
-        else if (ieq(c, CHAR_MINUS) orelse ieq(c, CHAR_STAR) orelse ieq(c, CHAR_PLUS))
-            andalso ieq(c1, CHAR_SPACE)
-        then
-            inl_prefix_end(fuel - 1, d, iadd(p, 2), ns, en)
-        else if ieq(c, CHAR_LBRACKET)
-            andalso ieq(inl_byte(d, iadd(p, 2), en), CHAR_RBRACKET)
-            andalso (ieq(c1, CHAR_SPACE)
-                orelse ieq(c1, CHAR_LOWER_X)
-                orelse ieq(c1, iadd(CHAR_UPPER_A, 23)))
-            andalso ieq(inl_byte(d, iadd(p, 3), en), CHAR_SPACE)
-        then
-            inl_prefix_end(fuel - 1, d, iadd(p, 4), ns, en)
-        else if inl_is_digit(c) then let
-            val q = inl_skip_digits(fuel - 1, d, p, en)
-            val m = inl_byte(d, q, en)
-        in
-            if (ieq(m, CHAR_DOT) orelse ieq(m, CHAR_RPAREN))
-                andalso ieq(inl_byte(d, iadd(q, 1), en), CHAR_SPACE)
-            then
-                inl_prefix_end(fuel - 1, d, iadd(q, 2), ns, en)
-            else
-                p
-        end else
-            p
-    end
-
-(* Is there non-whitespace source in [p, en) outside [ns, ne)? *)
-fun inl_has_text{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
-    d: !DocOf(n, t),
-    p: int,
-    ns: int,
-    ne: int,
-    en: int
-): bool =
-    if fuel = 0 then
-        false
-    else if ige(p, en) then
-        false
-    else if ige(p, ns) andalso ilt(p, ne) then
-        inl_has_text(fuel - 1, d, ne, ns, ne, en)
-    else let
-        val c = inl_byte(d, p, en)
-    in
-        if ieq(c, CHAR_SPACE)
-            orelse ieq(c, CHAR_TAB)
-            orelse ieq(c, CHAR_LF)
-            orelse ieq(c, CHAR_CR)
-            orelse ilt(c, 0)
-        then
-            inl_has_text(fuel - 1, d, iadd(p, 1), ns, ne, en)
-        else
-            true
-    end
-
-fun embed_is_inline{n,t:nat}(d: !DocOf(n, t), st: int, en: int, ns: int, ne: int): bool = let
-    val [k:int] k = airlock_int(isub(en, st))
-in
-    if k >= 0 then let
-        val p0 = inl_prefix_end(k, d, st, ns, en)
-    in
-        inl_has_text(k + 1, d, p0, ns, ne, en)
-    end else
-        false
-end
 
 fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: int): int =
     if ilt(iadd(line, 1), doc_nlines(d)) then
@@ -575,37 +474,38 @@ end
    document version unchanged: node visibility and widget heights are as the
    last full layout left them, so only those line steps, the y of every later
    line, and nodes reaching past the first changed line need recomputing. *)
-fun restep{nD1,tD1:nat}{n:nat} .<n>. (
-    fuel: int(n),
+fun restep{nD1,tD1:nat}{l,e:int | l <= e + 1} .<e+1-l>. (
     d: !DocOf(nD1, tD1),
     lh: int,
     is_read: int,
     wc: int,
-    line: int,
-    last: int,
+    line: int(l),
+    last: int(e),
     cur: &int >> _
 ): void =
-    if fuel = 0 then
-        ()
-    else if igt(line, last) then
+    if line > last then
         ()
     else let
         val step = line_calc_step(d, line, doc_node_count(d), lh, is_read, wc, cur)
         val () = doc_layout_store_line(d, line, doc_line_y(d, line), step)
     in
-        restep(fuel - 1, d, lh, is_read, wc, iadd(line, 1), last, cur)
+        restep(d, lh, is_read, wc, line + 1, last, cur)
     end
 
-fun reflow{nD1,tD1:nat}{n:nat} .<n>. (fuel: int(n), d: !DocOf(nD1, tD1), line: int, y: int): int =
-    if ige(line, doc_nlines(d)) then
-        y
-    else if fuel = 0 then
+(* Lines [line, nlines) remain: each step stores one, the measure is the lines left. *)
+fun reflow{nD1,tD1:nat}{n,l:nat | l <= n} .<n-l>. (
+    nlines: int(n),
+    d: !DocOf(nD1, tD1),
+    line: int(l),
+    y: int
+): int =
+    if line >= nlines then
         y
     else let
         val step = doc_line_step(d, line)
         val () = doc_layout_store_line(d, line, y, step)
     in
-        reflow(fuel - 1, d, iadd(line, 1), iadd(y, step))
+        reflow(nlines, d, line + 1, iadd(y, step))
     end
 
 (* Nodes reaching past offset `from` are stamped again; line is the line cursor of
@@ -630,6 +530,19 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     end else
         restamp(d, n, lh, is_read, wc, i + 1, from, line)
 
+(* The last line of a dirty range cut to the lines of the document: the last line itself when it
+   is one, the final line when it lies past them, and ~1 (before every line) when it is negative. *)
+fun clamp_last{n:nat}(nlines: int(n), last: int): [b:int | ~1 <= b; b < n] int(b) = let
+    val g = index_below(nlines, last)
+in
+    if g >= 0 then
+        g
+    else if ilt(last, 0) then
+        ~1
+    else
+        nlines - 1
+end
+
 (* first is a line of the document (the caller rejects a dirty range outside it before
    calling); last is clamped to the final line, since the rows of trailing lines may
    have changed after the range was marked. *)
@@ -643,12 +556,11 @@ fun doc_layout_update{nD1,tD1:nat}{n:nat}{a:nat | a < n}(
     last: int
 ): int = let
     val wc = doc_wrap_cols(colw)
-    val [l:int] l = airlock_int(last)
-    val [b:int] b = ((if l < nlines - 1 then l else nlines - 1): [b:int] int(b))
+    val [b:int] b = clamp_last(nlines, last)
     var cur: int = 0
     val () = (
         if b >= a then
-            restep(b - a + 1, d, lh, is_read, wc, a, b, cur)
+            restep(d, lh, is_read, wc, a, b, cur)
         else
             ()
     )
@@ -657,21 +569,10 @@ fun doc_layout_update{nD1,tD1:nat}{n:nat}{a:nat | a < n}(
             iadd(doc_line_y(d, isub(a, 1)), doc_line_step(d, isub(a, 1)))
         else
             0
-    val height = reflow(nlines - a + 1, d, a, start_y)
+    val height = reflow(nlines, d, a, start_y)
     val () = restamp(d, doc_node_count(d), lh, is_read, wc, 0, doc_line_start(d, a), a)
 in
     height
-end
-
-implement doc_wrap_cols(colw) = let
-    val [c:int] c = airlock_int(idiv(isub(colw, 16), 9))
-in
-    if c <= 25 then
-        25
-    else if c >= 120 then
-        120
-    else
-        c
 end
 
 (* A document height is a pixel extent: a negative sum cannot be laid out, so it is
@@ -721,16 +622,16 @@ fun layout_cached{nD1,tD1:nat}(
     wrap: int
 ): [n:nat] int(n) = let
     val @(first, last) = doc_layout_dirty_rows(d)
-    val [f:int] f = airlock_int(first)
 in
-    if f < 0 then
+    if ilt(first, 0) then
         layout_height("cache", doc_layout_cache_height(d))
     else if is_off(doc_is_md(d)) orelse ieq(doc_nnodes(d), 0) then
         layout_height("cache", doc_layout_cache_height(d))
     else let
         val nlines = doc_nlines(d)
+        val f = index_below(nlines, first)
     in
-        if f < nlines then let
+        if f >= 0 then let
             val () = performance_note(PERF_LAYOUT_UPDATES, 1)
             val height =
                 layout_height("update", doc_layout_update(d, lh, is_read, colw, nlines, f, last))
@@ -742,7 +643,7 @@ in
             (* A dirty range starting past the last line cannot be re-laid out in place. *)
             val () = println!(
                 "event=doc_layout_update status=rejected reason=dirty_range_past_end first=",
-                f,
+                first,
                 " lines=",
                 nlines
             )
@@ -762,14 +663,15 @@ fun restep_lines{nD1,tD1:nat}(
     first: int,
     last: int
 ): void = let
-    val stop = imin(last, isub(doc_nlines(d), 1))
-    val [k:int] k = airlock_int(iadd(isub(stop, first), 1))
+    val nlines = doc_nlines(d)
+    val f = index_below(nlines, first)
+    val stop = clamp_last(nlines, last)
     var cur: int = 0
 in
-    if ilt(first, 0) then
+    if f < 0 then
         ()
-    else if k > 0 then
-        restep(k, d, lh, is_read, wc, first, stop, cur)
+    else if f <= stop then
+        restep(d, lh, is_read, wc, f, stop, cur)
     else
         ()
 end
@@ -781,10 +683,11 @@ fun reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int = let
             iadd(doc_line_y(d, isub(line, 1)), doc_line_step(d, isub(line, 1)))
         else
             0
-    val [k:int] k = airlock_int(iadd(isub(doc_nlines(d), line), 1))
+    val nlines = doc_nlines(d)
+    val l = index_below(nlines, line)
 in
-    if k >= 0 then
-        reflow(k, d, line, start_y)
+    if l >= 0 then
+        reflow(nlines, d, l, start_y)
     else
         start_y
 end

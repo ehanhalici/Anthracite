@@ -2,15 +2,19 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+#include "data_ast/layout/layout_gate.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
-fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualPlanSlot, l, i), rest: array_v(
         VisualPlanSlot?,
         l + i * sizeof(VisualPlanSlot),
@@ -33,16 +37,17 @@ fun initialize{l:addr}{i,n:nat | i <= n} .<n-i>. (
 
 (* The cache holds at most VISUAL_ROW_PLAN_CACHE_ENTRIES slots; a negative count is
    rejected visibly: the table is made with no slots. *)
-fun slot_count(count: int): [n:nat] int(n) = let
-    val [c:int] c = airlock_int(count)
+fun slot_count(count: int): [n:nat | n <= VISUAL_ROW_PLAN_SLOTS] int(n) = let
+    val c = index_below(VISUAL_ROW_PLAN_CACHE_ENTRIES, count)
 in
-    if c < 0 then let
-        val () = println!("event=visual_plans_make status=rejected reason=negative_count value=", c)
+    if c >= 0 then
+        c
+    else if ilt(count, 0) then let
+        val () =
+            println!("event=visual_plans_make status=rejected reason=negative_count value=", count)
     in
         0
-    end else if c < VISUAL_ROW_PLAN_CACHE_ENTRIES then
-        c
-    else
+    end else
         VISUAL_ROW_PLAN_CACHE_ENTRIES
 end
 
@@ -59,7 +64,7 @@ fun release(slot: VisualPlanSlot): void =
     | ~VisualPlanEmpty() => ()
     | ~VisualPlanOwned(row, layout, bytes) => font_span_dispose(layout)
 
-fun dispose{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualPlanSlot?, l, i), rest: array_v(
         VisualPlanSlot,
         l + i * sizeof(VisualPlanSlot),
@@ -128,7 +133,7 @@ fun take_at{l:addr}{n:nat}(
     row: int,
     bytes: &llint >> _
 ): (array_v(VisualPlanSlot, l, n) | Option_vt(FontSpanLayout)) = let
-    val r = airlock_int(row)
+    val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
     if r >= 0 then (
         if n > 0 then let
@@ -170,16 +175,11 @@ fun put_at{l:addr}{n:nat}(
     n: int(n),
     row: int,
     layout: FontSpanLayout,
-    over: bool,
     bytes: &llint >> _
 ): (array_v(VisualPlanSlot, l, n) | void) = let
-    val r = airlock_int(row)
+    val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
-    if over then let
-        val () = font_span_dispose(layout)
-    in
-        (pf | ())
-    end else if r >= 0 then (
+    if r >= 0 then (
         if n > 0 then let
             val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
             val () = put_slot(!cell, row, layout, bytes)
@@ -200,11 +200,19 @@ end
 implement visual_plans_put(plans, row, layout) = let
     val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
     val over = bytes + font_span_memory_bytes(layout) > VISUAL_ROW_PLAN_BUDGET_BYTES
-    val (back | ()) = put_at(pf | p, n, row, layout, over, bytes)
-    prval () = pf := back
-    prval () = fold@(plans)
 in
-    ()
+    if over then let
+        val () = font_span_dispose(layout)
+        prval () = fold@(plans)
+    in
+        ()
+    end else let
+        val (back | ()) = put_at(pf | p, n, row, layout, bytes)
+        prval () = pf := back
+        prval () = fold@(plans)
+    in
+        ()
+    end
 end
 
 implement visual_plans_bytes(plans) = let
@@ -236,7 +244,7 @@ in
         ()
 end
 
-fun forget{l:addr}{i,n:nat | i <= n} .<n-i>. (
+fun forget{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     done: array_v(VisualPlanSlot, l, i), rest: array_v(
         VisualPlanSlot,
         l + i * sizeof(VisualPlanSlot),
@@ -277,10 +285,18 @@ in
     ()
 end
 
-fun slot_row(slot: !VisualPlanSlot): @(bool, int) =
+(* The slot holds the plan of this very row. *)
+fun slot_holds(slot: !VisualPlanSlot, row: int): bool =
     case+ slot of
-    | VisualPlanEmpty() => @(false, 0)
-    | VisualPlanOwned(saved, layout, charge) => @(true, saved)
+    | VisualPlanEmpty() => false
+    | VisualPlanOwned(saved, layout, charge) => ieq(saved, row)
+
+(* The row index of the plan a slot holds, parsed once against the row bound: ~1 for an empty
+   slot (and for a stored row outside the bound, which no slot is written with). *)
+fun slot_index(slot: !VisualPlanSlot): [r:int | ~1 <= r; r < VISUAL_ROW_INDEX_BOUND_S] int(r) =
+    case+ slot of
+    | VisualPlanEmpty() => NO_INDEX
+    | VisualPlanOwned(saved, layout, charge) => index_below(VISUAL_ROW_INDEX_BOUND, saved)
 
 implement visual_plan_slot_release(slot) = release(slot)
 
@@ -288,9 +304,8 @@ fun lend_slot(slot: &VisualPlanSlot >> _, row: int, bytes: &llint >> _): VisualP
     val () = bytes := bytes - slot_memory(slot)
     val old = slot
     val () = slot := VisualPlanEmpty()
-    val @(owned, saved) = slot_row(old)
 in
-    if owned andalso ieq(saved, row) then
+    if slot_holds(old, row) then
         old
     else let
         val () = release(old)
@@ -305,7 +320,7 @@ fun lend_at{l:addr}{n:nat}(
     row: int,
     bytes: &llint >> _
 ): (array_v(VisualPlanSlot, l, n) | VisualPlanSlot) = let
-    val r = airlock_int(row)
+    val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
     if r >= 0 then (
         if n > 0 then let
@@ -358,17 +373,11 @@ fun return_at{l:addr}{n:nat}(
     n: int(n),
     back: VisualPlanSlot,
     charge: llint,
-    over: bool,
     bytes: &llint >> _
 ): (array_v(VisualPlanSlot, l, n) | void) = let
-    val @(owned, row) = slot_row(back)
-    val r = airlock_int(row)
+    val r = slot_index(back)
 in
-    if over orelse not(owned) then let
-        val () = release(back)
-    in
-        (pf | ())
-    end else if r >= 0 then (
+    if r >= 0 then (
         if n > 0 then let
             val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
             val () = return_slot(!cell, back, charge, bytes)
@@ -390,9 +399,17 @@ implement visual_plans_return(plans, slot) = let
     val charge = recharge(slot)
     val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
     val over = bytes + charge > VISUAL_ROW_PLAN_BUDGET_BYTES
-    val (back | ()) = return_at(pf | p, n, slot, charge, over, bytes)
-    prval () = pf := back
-    prval () = fold@(plans)
 in
-    ()
+    if over then let
+        val () = release(slot)
+        prval () = fold@(plans)
+    in
+        ()
+    end else let
+        val (back | ()) = return_at(pf | p, n, slot, charge, bytes)
+        prval () = pf := back
+        prval () = fold@(plans)
+    in
+        ()
+    end
 end
