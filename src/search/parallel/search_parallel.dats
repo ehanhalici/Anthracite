@@ -535,15 +535,6 @@ in
     end
 end
 
-(* The catalog's file count: its records are 32 bytes each inside its store, whose capacity is
-   a size (bufn_capacity states the bound: a read, no test). *)
-fun catalog_count{n:nat}(files: !IxFilesOf(n)): [32 * n <= SZ_MAX] int(n) = let
-    val+ IxFiles(store, count) = files
-    val capacity = bufn_capacity(store)
-in
-    count
-end
-
 (* left files remain from i on, i + left <= n: every id is a catalog record. *)
 fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     left: int(k),
@@ -577,7 +568,7 @@ fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
 implement search_parallel_available() = search_parallel_enabled()
 
 fun begin_in{n:nat}(files: !IxFilesOf(n)): void = let
-    val count = catalog_count(files)
+    val count = ix_file_count(files)
     (* the new generation: chunk_job reads it again with search_generation() *)
     val _ = search_begin(count)
     val total = total_bytes(count, files, 0, 0)
@@ -649,7 +640,7 @@ fun chunk_job{nf:nat}(
 ): Option_vt(SearchJob) = let
     val [f:int] first = airlock_int(search_first(chunk))
     val [l:int] last = airlock_int(search_first(iadd(chunk, 1)))
-    val count = catalog_count(files)
+    val count = ix_file_count(files)
 in
     if first < 0 then
         None_vt()
