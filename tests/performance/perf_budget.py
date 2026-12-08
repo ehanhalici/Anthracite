@@ -34,12 +34,12 @@ DOCUMENT_BUDGETS = [
     ("first", "counter.layout_updates", "max", 2),       # 1 today: incremental after band shaping
     ("first", "counter.wrap_lines", "max", 16),          # 13 today (was all 1296 lines)
     ("first", "counter.shape_calls", "max", 48),         # 40 today (was 824)
-    ("first", "counter.alloc_calls", "max", 2_600),      # 2,338 today (85,049 before in-place layout buffer writes; was 173,073)
+    ("first", "counter.alloc_calls", "max", 3_700),      # 3,373 today, typed arrays counted (1,780 Buf only; 85,049 before in-place layout buffer writes; was 173,073)
     ("first", "counter.gl_flush_calls", "max", 85),      # 70 today, solid quads joining text batches (was 91); atlas uploads flush
     # heap_allocs: every ATS allocation through the arena hooks (boxes, arrays, buffers), not only Buf;
     # shape_heap_allocs: the part made inside shaping calls. Region/monad work (2026-11-25) lowers these.
-    ("first", "counter.heap_allocs", "max", 16_000),           # 15,029 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
-    ("first", "counter.shape_heap_allocs", "max", 10_500),     # 9,988 today (per-face substitution workspace; 10,890 before), 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
+    ("first", "counter.heap_allocs", "max", 15_700),           # 14,238 today (15,868 before per-face substitution workspace) (182,577 before in-place layout buffer writes; 992,060 before flat index results)
+    ("first", "counter.shape_heap_allocs", "max", 10_300),     # 9,328 today (per-face substitution workspace; 10,890 before), 41 shape calls (was 377,449; 25,797 before in-place context arena reset)
     ("background", "counter.wrap_builds", "max", 0),     # no rebuild while draining
     ("background", "counter.layout_builds", "max", 0),   # incremental only
     ("background", "counter.layout_updates", "max", 1),
@@ -47,15 +47,15 @@ DOCUMENT_BUDGETS = [
     ("warm_idle", "counter.shape_calls", "max", 0),
     ("warm_idle", "counter.wrap_builds", "max", 0),
     ("warm_idle", "counter.layout_builds", "max", 0),
-    ("warm_idle", "counter.alloc_calls", "max", 32),     # 12 today
+    ("warm_idle", "counter.alloc_calls", "max", 4),      # 0 today (12 before the A-stage work)
     ("warm_idle", "counter.heap_allocs", "max", 0),            # 0 today: an idle frame allocates nothing (was 18,687; 425 before in-place plan/text caches)
     ("warm_idle", "counter.gl_flush_calls", "max", 6),   # 2 today (29 when each task box and strike line ended the text batch)
     ("warm_scroll_wheel", "counter.wrap_builds", "max", 0),
     ("warm_scroll_wheel", "counter.layout_builds", "max", 0),
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today
     ("warm_scroll_wheel", "counter.shape_calls", "p95", 6),      # 4 today
-    ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 222 today with the shape-plan cache (was 465)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 700),     # 641 today (per-face substitution workspace; 730 before), 644 of it shaping (was 51,108)
+    ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 229 today, typed arrays counted (222 Buf only) with the shape-plan cache (was 465)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 680),     # 615 today (per-face substitution workspace; 730 before), 644 of it shaping (was 51,108)
 ]
 # links.md: an inline link on many single letters between embeds, so underlines alternate
 # with text all down the page. Solid quads must stay in the text batch.
@@ -98,7 +98,7 @@ CARET_BUDGETS = [
     ("type_idle", "counter.shape_calls", "max", 0),
 ]
 SEARCH_BUDGETS = [
-    ("search", "counter.alloc_calls", "max", 1_200),     # 1,079 today for 50 notes
+    ("search", "counter.alloc_calls", "max", 1_160),     # 1,052 today for 50 notes
     ("search", "counter.heap_allocs", "max", 3_000),     # 2,866 today for 50 notes
     ("search", "counter.document_loads", "max", 0),
     ("search", "counter.ast_parses", "max", 0),

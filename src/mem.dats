@@ -108,9 +108,9 @@ in
     0
 end
 
-(* Live bytes only: the Buf allocation counters (and the performance budgets on them) stay
-   about Buf payload (thread_stats_charge). *)
-implement mem_array_charge(bytes) = thread_stats_charge(bytes)
+(* A typed array is an allocation like a Buf payload: it is counted (alloc_calls, alloc_bytes,
+   the performance budgets on them) and charged to the live bytes (thread_stats_alloc). *)
+implement mem_array_charge(bytes) = thread_stats_alloc(bytes)
 
 (* Called right after the arena took the block back (see thread_stats_freed). *)
 implement mem_array_refund(bytes) = thread_stats_release(bytes)
