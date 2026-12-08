@@ -274,6 +274,39 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("typedef Hit(b:bool) = @{found = bool(b), at = int}\n", "ATS028"), [])
         self.assertEqual(mods("val h = @{found = true, at = 3}\nval p = @(true, 0)\n", "ATS028"), [])
 
+    def test_found_records_count_only_untyped_values(self):
+        # The "not found" value counts only when its record type has a plain-bool flag.
+        indexed = "typedef HitOf(n:int) = [b:bool][i:int | (b && i < n) || (~b && i == 0)] @{found = bool(b), at = int(i)}\n"
+        self.assertEqual(found_count({"src/zz/a.dats": indexed + "fun miss(): HitOf(3) = @{found = false, at = 0}\n"}), 0)
+        face = {"src/zz/t.sats": indexed + "fun miss(): HitOf(3)\n",
+                "src/zz/a.dats": "implement miss() = if true then @{found = false, at = 0} else @{found = false, at = 0}\n"}
+        self.assertEqual(found_count(face), 0)
+        inline = "fun miss(): @{found = bool, at = int} = @{found = false, at = 0}\n"
+        self.assertEqual(found_count({"src/zz/a.dats": inline}), 1)
+        plain = "typedef Hit = @{found = bool, at = int}\nfun miss(): Hit = @{found = false, at = 0}\n"
+        self.assertEqual(found_count({"src/zz/a.dats": plain}), 2)
+        # A macro has no result type: its fields decide. A plain-bool record with the same fields counts it.
+        self.assertEqual(found_count({"src/zz/a.dats": indexed + "macdef MISS = @{found = false, at = 0}\n"}), 0)
+        self.assertEqual(found_count({"src/zz/a.dats": plain + "macdef MISS = @{found = false, at = 0}\n"}), 3)
+        # The fields of a plain record elsewhere do not count a value whose own type is indexed.
+        mixed = {"src/zz/t.sats": "typedef Hit = @{found = bool, at = int}\n",
+                 "src/zz/a.dats": indexed + "fun miss(): HitOf(3) = @{found = false, at = 0}\n"}
+        self.assertEqual(found_count(mixed), 1)
+
+    def test_prelude_arrays(self):
+        # ATS037: typed array storage goes through mem_array_*; element access stays free.
+        self.assertIn("ATS037", one("val A = arrayptr_make_elt<int>(n, 0)\n", "ATS037"))
+        self.assertIn("ATS037", one("val () = arrayptr_free(A)\n", "ATS037"))
+        self.assertIn("ATS037", one("val A = arrayptr_make_intrange(0, n)\n", "ATS037", path="tests/x/t.dats"))
+        self.assertIn("ATS037", one("val p = arrayptr_encode(pf | p)\n", "ATS037", path="src/x/s.hats"))
+        access = ("val x = arrayptr_get_at<int>(A, i)\nval () = arrayptr_set_at<int>(A, i, x)\n"
+                  "val y = arrayptr_get_at_gint(A, i)\nval () = arrayptr_set_at_gint(A, i, y)\n")
+        self.assertEqual(one(access, "ATS037"), [])
+        self.assertEqual(one("fun f{l:addr}(A: !arrayptr(int, l, 3)): void\n", "ATS037"), [])
+        self.assertEqual(one("val A = arrayptr_make_elt<int>(n, 0)\n", "ATS037", path="src/mem_array.hats"), [])
+        self.assertEqual(one("val () = arrayptr_free(A)\n", "ATS037", path="src/mem.dats"), [])
+        self.assertEqual(one("(* arrayptr_free(A) *)\nval s = \"arrayptr_free(A)\"\n", "ATS037"), [])
+
     def test_flag_params(self):
         self.assertEqual(mods("fun draw(b: !Buf, bold: bool): int = if bold then 1 else 2\n", "ATS029"), ["src/zz"])
         self.assertEqual(mods("fun draw(bold: bool): int = if ~bold then 1 else 2\n", "ATS029"), ["src/zz"])
@@ -446,6 +479,12 @@ class TableGrowth(unittest.TestCase):
 def mods(text: str, rule: str, path: str = "src/zz/a.dats") -> list:
     """Modules a per-module ratchet reports for one file alone (no frozen row for src/zz)."""
     return sorted({v.path for v in gate.check({path: text}, CFG, {rule})})
+
+
+def found_count(files: dict) -> int:
+    """ATS028's count for module src/zz over the given files."""
+    gate.check(files, CFG, {"ATS028"})
+    return gate.COUNTS["found_records"].get("src/zz", 0)
 
 
 class TableBootstrap(unittest.TestCase):

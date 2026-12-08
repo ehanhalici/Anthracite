@@ -60,7 +60,7 @@ RULES = {
     "ATS025": "airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time) above the frozen per-module count",
     "ATS026": "checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing) above the frozen per-module count",
     "ATS027": "~1 sentinel from a function typed plain int, or in a plain int var, above the frozen per-module count",
-    "ATS028": "found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value) above the frozen per-module count",
+    "ATS028": "found/ok bool record beside an unindexed value (and the @{found=false} / @(false, 0) value of such an untyped record) above the frozen per-module count",
     "ATS029": "bool flag parameter that selects behaviour (if flag / case+ flag of) above the frozen per-module count",
     "ATS030": "fuel parameter or fuel metric instead of a real measure above the frozen per-module count",
     "ATS031": "run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked above the frozen per-module count",
@@ -68,6 +68,7 @@ RULES = {
     "ATS033": "use of a plain-int kind name of foundation/int_kinds.sats above the frozen per-module count",
     "ATS034": "buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C) above the frozen per-module count",
     "ATS036": "unjustified val _ = discard, run-time abort/narrowing call or error constructor mapped to a constant above the frozen per-module count",
+    "ATS037": "prelude arrayptr_* storage call (make/free/encode/copy...) outside src/mem_array.hats and the Buf owner src/mem.dats (typed arrays go through mem_array_*)",
     "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source)",
 }
 
@@ -645,6 +646,22 @@ def rule_raw_memory(src: Source, cfg: Config, report: Report) -> None:
     scan(src, report, "ATS013", RAW_MEMORY.pattern, "{m}: unchecked C memory access (use Buf accessors)")
 
 
+# ATS037 -------------------------------------------------------------------
+# A typed array is made and freed through mem_array_* (src/mem_array.hats), which counts it in
+# mem_live. Element reads and writes on an array already made (arrayptr_get_at / set_at /
+# exch_at) are typed accesses, not storage, and stay free. src/mem.dats owns the Buf bytes and
+# builds them with the prelude itself.
+PRELUDE_ARRAY = re.compile(r"(?<!fun )(?<!fn )(?<!implement )\barrayptr_(?!(?:get|set|exch)_at(?:_gint|_guint)?\b)\w+\s*[<({]")
+ARRAY_OWNERS = ("src/mem_array.hats", "src/mem.dats")
+
+
+def rule_prelude_arrays(src: Source, cfg: Config, report: Report) -> None:
+    if src.path in ARRAY_OWNERS or not src.path.startswith(("src/", "tests/")):
+        return
+    scan(src, report, "ATS037", PRELUDE_ARRAY.pattern,
+         "{m}: prelude array storage outside src/mem_array.hats (use mem_array_*)")
+
+
 # ATS015 -------------------------------------------------------------------
 
 # Renamed per-access wrappers (bv_get, field_set32, ...) are the same dynamic
@@ -923,9 +940,103 @@ def _untyped_local_sentinels(src: Source, ctx: dict) -> int:
     return n
 
 
+RECORD_TYPE = re.compile(r"@\{[^{}]*\}")
+RECORD_FIELD = re.compile(r"(?:^|[{,])\s*([a-z_]\w*)\s*=")
+FOUND_TYPEDEF = re.compile(r"\b(?:typedef|vtypedef|viewtypedef)\s+(\w+)[^=\n]*=\s*(?:\[[^\]]*\]\s*)*(@\{[^{}]*\})")
+FLAG_ANY = re.compile(r"\b(?:found|ok)\s*=\s*bool\b")
+VALUE_OWNER = re.compile(r"(?m)^[ \t]*(?:(fun|fn|fnx|and|implement|implmnt)\b\s*(?:\{[^{}]*\}\s*)*"
+                         r"([A-Za-z_][A-Za-z0-9_']*)|macdef\b)")
+
+
+def _record_shape(record: str) -> frozenset:
+    """The field names of a record type or value `@{a = ..., b = ...}`."""
+    return frozenset(RECORD_FIELD.findall(record[record.index("{") + 1:record.rindex("}")]))
+
+
+def _return_type(header: str) -> str | None:
+    """The annotated result type of a declaration header: what follows the `:` after its
+    parameter list (`(...): T`, `(...):<> T`)."""
+    depth = 0
+    for k, ch in enumerate(header):
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == ":" and depth == 0 and header[:k].rstrip().endswith(")"):
+            m = re.match(r":(?:<[^>]*>)?\s*(\S.*)$", header[k:], re.S)
+            return m.group(1).strip() if m else None
+    return None
+
+
+def found_record_types(sources: list) -> dict:
+    """What the counter knows of found/ok records in src/: `named` maps a record typedef to True
+    when its flag is a plain bool (untyped) and False when the flag is indexed (`bool(b)`);
+    `shapes` / `indexed_shapes` hold the field-name sets of the plain-bool / indexed record
+    types, named or written in place; `results` maps a declared function to its annotated
+    result type (for `implement`)."""
+    named, shapes, indexed_shapes, results = {}, set(), set(), {}
+    for src in sources:
+        if not src.path.startswith("src/"):
+            continue
+        for m in FOUND_TYPEDEF.finditer(src.code):
+            if FLAG_ANY.search(m.group(2)):
+                named[m.group(1)] = FLAG_FIELD.search(m.group(2)) is not None
+        for m in RECORD_TYPE.finditer(src.code):
+            if FLAG_FIELD.search(m.group(0)):
+                shapes.add(_record_shape(m.group(0)))
+            elif FLAG_ANY.search(m.group(0)):
+                indexed_shapes.add(_record_shape(m.group(0)))
+        for m in DECL.finditer(src.code):
+            if m.group(1) in ("fun", "fn", "fnx", "and"):
+                end = _header_end(src.code, m.end(), min(len(src.code), m.end() + 2000))
+                stop = end if end >= 0 else src.code.find("\n", m.end())
+                result = _return_type(src.code[m.end():stop])
+                if result:
+                    results.setdefault(m.group(2), result)
+    return {"named": named, "shapes": shapes, "indexed_shapes": indexed_shapes, "results": results}
+
+
+def _plain_type(result: str, known: dict) -> bool | None:
+    """True: an untyped found/ok record; False: indexed or no found record; None: unknown."""
+    if "@{" in result:
+        record = RECORD_TYPE.search(result)
+        return record is not None and FLAG_FIELD.search(record.group(0)) is not None
+    name = re.match(r"[A-Za-z_]\w*", result)
+    if name and name.group(0) in known["named"]:
+        return known["named"][name.group(0)]
+    return None
+
+
+def _untyped_value(src: Source, at: int, value: str, known: dict) -> bool:
+    """A "not found" record value belongs to an untyped record: decided by the result type of
+    the declaration that produces it (its own header, or the declared face of an `implement`);
+    where that says nothing (a macdef, an unannotated local), by its fields: counted unless
+    only an indexed record type has them."""
+    owner = None
+    for m in VALUE_OWNER.finditer(src.code, 0, at):
+        owner = m
+    if owner is not None and owner.group(1):
+        end = _header_end(src.code, owner.end(), at)
+        if end >= 0:
+            result = _return_type(src.code[owner.end():end])
+            if result is None and owner.group(1) in ("implement", "implmnt"):
+                result = known["results"].get(owner.group(2))
+            plain = _plain_type(result, known) if result else None
+            if plain is not None:
+                return plain
+    shape = _record_shape(value)
+    return shape in known["shapes"] or shape not in known["indexed_shapes"]
+
+
 def _found_records(src: Source, ctx: dict) -> int:
+    """Untyped found/ok record typedefs, and the "not found" values of untyped records: a tuple
+    `@(false, 0)`, or a record value whose type has a plain-bool flag. A "not found" record of
+    an indexed type (GlyphNodeRef, OtIndexOf, NodeIxRead) is the typed pattern: not counted."""
     fields = sum(len(FLAG_FIELD.findall(m.group(0))) for m in RECORD_TYPEDEF.finditer(src.code))
-    return fields + len(NOT_FOUND_VALUE.findall(src.code))
+    known = ctx.get("found_record_types") or found_record_types([src])
+    values = sum(1 for m in NOT_FOUND_VALUE.finditer(src.code)
+                 if m.group(0).startswith("@(") or _untyped_value(src, m.start(), m.group(0), known))
+    return fields + values
 
 
 def _branches_on(name: str, body: str) -> bool:
@@ -1067,7 +1178,8 @@ def dir_context(files: dict, sources: list) -> dict:
     implements' branches on their parameters (ATS029, declared half)."""
     names = INT_KIND.findall(lex(INT_KINDS, files[INT_KINDS]).code) if INT_KINDS in files else []
     return {"int_kinds": re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\b") if names else None,
-            "implement_branches": implement_branches(sources)}
+            "implement_branches": implement_branches(sources),
+            "found_record_types": found_record_types(sources)}
 
 
 DIR_RATCHETS = [
@@ -1377,6 +1489,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
         rule_metrics(src, cfg, report, metric_names)
         rule_payload_datatypes(src, cfg, report)
         rule_raw_memory(src, cfg, report)
+        rule_prelude_arrays(src, cfg, report)
         rule_dynamic_offsets(src, cfg, report)
         rule_runtime_checks(src, cfg, report)
         rule_ratchets(src, cfg, report)

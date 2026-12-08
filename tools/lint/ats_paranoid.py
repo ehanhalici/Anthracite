@@ -97,7 +97,7 @@ RULES: dict = {
     "PX12": ("ORTA", "kuyruk olmayan özyineleme (yığın büyür)",
              "Her çağrı yığına çerçeve ekler; derinlik girdiye bağlıysa yığın taşar. "
              "[[bounded_recursion]] listesindeki derinlik sınırı yalnızca iddiadır ({listede})."),
-    "PX13": ("YÜKSEK", "çalışma zamanı çöküşü / daraltma (airlock_nat, nat_ix, assert, abort, exit, *_die, *_failed())",
+    "PX13": ("YÜKSEK", "çalışma zamanı çöküşü / daraltma (airlock_nat, nat_ix, assert, abort, exit, *_die)",
              "Bir değişmez kanıtlanmak yerine çalışma zamanında denetleniyor ve tutmazsa program "
              "duruyor (ya da sonuç atılıyor). Bu bir ispat değil, bir sigortadır. Düzeltme: "
              "indeksi tipte taşı ya da hatayı görünür bir sonuç olarak döndür."),
