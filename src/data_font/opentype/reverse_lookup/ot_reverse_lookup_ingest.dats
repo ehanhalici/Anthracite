@@ -3,7 +3,7 @@
 fun merged(a: OtContextLimits, b: OtContextLimits): OtContextLimits =
     @{back = imax(a.back, b.back), input = 1, look = imax(a.look, b.look)}
 
-fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
+fun read{nb:nat}{n,k:nat | k + n <= 65535}{r:nat | r <= OT_WORK_MAX} .<n>. (
     left: int(n),
     b: !BufN(nb),
     h: OtLookupInfo(1),
@@ -11,7 +11,7 @@ fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
     xs: list_vt(OtReverseSlotOf(nb), k),
     count: int(k),
     limits: &OtContextLimits >> OtContextLimits,
-    remaining: size_t
+    remaining: int(r)
 ): OtReverseSlotsRead(nb) =
     if left = 0 then
         ReverseSlotsAccepted(ot_reverse_slots_make(xs, count))
@@ -23,10 +23,10 @@ fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
                 ReverseSlotsRejected(e)
             end
         | ~ReverseSlotBoundAccepted(slot) => let
-                val cost = ot_reverse_slot_of_cost(slot)
+                val left_after = ot_reverse_slot_of_charge(slot, remaining)
                 val () = limits := merged(limits, ot_reverse_slot_of_limits(slot))
             in
-                if cost > remaining then let
+                if left_after < 0 then let
                     val () = ot_reverse_slot_of_dispose(slot)
                     and () = ot_reverse_slot_of_list_dispose(xs)
                 in
@@ -40,7 +40,7 @@ fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
                         list_vt_cons(slot, xs),
                         count + 1,
                         limits,
-                        remaining - cost
+                        left_after
                     )
             end
 
@@ -48,5 +48,5 @@ fun read{nb:nat}{n,k:nat | k + n <= 65535} .<n>. (
 implement ot_reverse_slots_read(b, h, glyphs, limits) = let
     val n = h.count
 in
-    read(n, b, h, glyphs, list_vt_nil(), 0, limits, i2sz(OT_WORK_BUDGET))
+    read(n, b, h, glyphs, list_vt_nil(), 0, limits, OT_WORK_BUDGET)
 end

@@ -6,7 +6,7 @@ in
     @{back = info.back, input = 1, look = info.look}
 end
 
-fun table_rows{m:nat}(t: !GsubReverseOf(m)): [n:nat] int(n) = let
+fun table_rows{m:nat}(t: !GsubReverseOf(m)): Sz = let
     val+ GsubReverseAt(info, c) = t
     val+ OtCoverageCache(rows, n, i) = c
 in
@@ -18,13 +18,32 @@ implement ot_reverse_slot_of_limits(slot) =
     | ReverseSlotVacantAt() => @{back = 0, input = 1, look = 0}
     | ReverseSlotAt(t) => table_limits(t)
 
-implement ot_reverse_slot_of_cost(slot) =
+(* The rows fit the budget that is left once the overhead is paid: the count is compared with the
+   exact quotient of what remains by the row size, so the product that is subtracted is at most what
+   remains and no product beyond an int is ever formed. *)
+fun charge{n:nat}{r:nat | r <= OT_WORK_MAX}(
+    n: int(n),
+    remaining: int(r)
+): [q:int | q == ~1 || (0 <= q && q <= r)] int(q) = let
+    val overhead: int(OT_SLOT_OVERHEAD) = 1024
+    val row: int(OT_COVERAGE_ROW_BYTES) = 24
+in
+    if remaining < overhead then
+        ~1
+    else let
+        val room = remaining - overhead
+    in
+        if n > room / row then ~1 else room - n * row
+    end
+end
+
+implement ot_reverse_slot_of_charge(slot, remaining) =
     case+ slot of
-    | ReverseSlotVacantAt() => i2sz(0)
-    | ReverseSlotAt(t) => i2sz(table_rows(t)) * sizeof<OtCoverageInfo> +i2sz(1024)
+    | ReverseSlotVacantAt() => remaining
+    | ReverseSlotAt(t) => charge(table_rows(t), remaining)
 
 (* The llint form for the substitution graph's byte total, which sums llint: the llint product stays the
-   checked operation it was, until that caller takes the size_t cost. *)
+   checked operation it was, until that caller takes a proven total. *)
 implement ot_reverse_slot_of_bytes(slot) =
     case+ slot of
     | ReverseSlotVacantAt() => 0LL

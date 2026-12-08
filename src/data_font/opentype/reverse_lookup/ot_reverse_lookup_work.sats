@@ -25,10 +25,19 @@ fun ot_reverse_slot_parse_bound{nb:nat}(
     index: int
 ): OtReverseSlotBoundRead(nb)
 fun ot_reverse_slot_of_limits{m:nat}(slot: !OtReverseSlotOf(m)): OtContextLimits
-(* The bytes a slot's coverage cache is charged with against the work budget: its slot count (a size)
-   times the row size, plus a fixed overhead, in size_t (the product of a size and a row size does not
-   wrap a 64-bit size_t). *)
-fun ot_reverse_slot_of_cost{m:nat}(slot: !OtReverseSlotOf(m)): size_t
+
+(* What a slot's coverage cache is charged against the work budget, in bytes: one coverage row costs
+   OT_COVERAGE_ROW_BYTES (the size of the flat row descriptor, a unit of the charge) and the cache a
+   fixed overhead. The charge is taken from the budget that is left, never formed on its own: the slot
+   count (a size) times the row size does not fit an int. The result is the budget left after the
+   charge, or ~1 when the charge exceeds it (the vacant slot is charged nothing). *)
+stadef OT_COVERAGE_ROW_BYTES = 24
+stadef OT_SLOT_OVERHEAD = 1024
+
+fun ot_reverse_slot_of_charge{m:nat}{r:nat | r <= OT_WORK_MAX}(
+    slot: !OtReverseSlotOf(m),
+    remaining: int(r)
+): [q:int | q == ~1 || (0 <= q && q <= r)] int(q)
 (* The same as a llint, for the substitution graph's byte total. *)
 fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)): llint
 fun ot_reverse_slots_read{nb:nat}(
