@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "effect/need.sats"
 staload "search/literal/literal_work.sats"
 
@@ -19,16 +20,27 @@ macdef LITERAL_RANGE_FINISH = 1
 macdef LITERAL_SOURCE_LIMIT_BYTES = 16777216
 macdef LITERAL_QUERY_LIMIT_BYTES = 4096
 macdef LITERAL_MATCH_LIMIT = 4096
+(* A folded scalar takes at most 4 bytes, so a query within LITERAL_QUERY_LIMIT_BYTES folds to
+   at most 4 times as many bytes. *)
+macdef LITERAL_FOLDED_QUERY_LIMIT_BYTES = 16384
+
+stadef LITERAL_FOLDED_QUERY_LIMIT = 16384
 
 (* The case table, the folded query (m bytes inside its capacity q) and the
    KMP failure words (4*m bytes inside f): all bounds are checked once when the
    pattern is built. *)
 datavtype LiteralPattern =
-    {q,m,f:nat | m <= q; 4 * m <= f} LiteralPattern of (LiteralTable, BufN(q), int(m), BufN(f))
+    {q,m,f:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX} LiteralPattern of (
+        LiteralTable,
+        BufN(q),
+        int(m),
+        BufN(f)
+    )
 
 (* A pattern is compiled from the query and the case map the shell read: the request for
    the map (at most SEARCH_CASE_LIMIT_BYTES), none for a query above LITERAL_QUERY_LIMIT_BYTES
-   (no pattern). A map that is missing, too large or not a case map gives no pattern. *)
+   (no pattern); a query whose fold passes LITERAL_FOLDED_QUERY_LIMIT_BYTES gives no pattern
+   either (never the case for a query the request accepted). A map that is missing, too large or not a case map gives no pattern. *)
 fun literal_pattern_need(query: !Buf, case_map_path: string): Option_vt(Need(nk_file))
 fun literal_pattern_from(query: !Buf, map: Answer(nk_file)): Option_vt(LiteralPattern)
 fun literal_pattern_free(pattern: LiteralPattern): void

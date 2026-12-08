@@ -2,8 +2,9 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 #include "foundation/utf8_encoding.hats"
-#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/utf8/utf8.sats"
@@ -13,8 +14,8 @@ staload "search/literal/literal_work.sats"
 
 macdef UTF8_TWO_BYTE_SCALAR_LIMIT = 2048
 macdef UTF8_THREE_BYTE_SCALAR_LIMIT = WORD16_MODULUS
-macdef UTF8_TWO_CONTINUATION_DIVISOR = UTF8_CONTINUATION_RADIX * UTF8_CONTINUATION_RADIX
-macdef UTF8_THREE_CONTINUATION_DIVISOR = UTF8_TWO_CONTINUATION_DIVISOR * UTF8_CONTINUATION_RADIX
+macdef UTF8_TWO_CONTINUATION_DIVISOR = 4096
+macdef UTF8_THREE_CONTINUATION_DIVISOR = 262144
 
 #include "search/private/ix_words/ix_push32.hats"
 
@@ -32,100 +33,52 @@ in
     ix_push32(ends, finish)
 end
 
-fun encoded_size(cp: int): [n:int | 1 <= n; n <= 4] int(n) =
-    if ilt(cp, ASCII_LIMIT) then
-        1
-    else if ilt(cp, UTF8_TWO_BYTE_SCALAR_LIMIT) then
-        2
-    else if ilt(cp, UTF8_THREE_BYTE_SCALAR_LIMIT) then
-        3
-    else
-        4
+(* The continuation bytes of a scalar: 0x80 plus six bits, from the low group up (the place
+   values are 1, 64 and 4096). *)
+fun continuation_low{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+    UTF8_CONTINUATION_BASE + cp % UTF8_CONTINUATION_RADIX
 
-fun continuation{n:nat} .<n>. (
-    left: int(n),
+fun continuation_mid{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+    UTF8_CONTINUATION_BASE + (cp / UTF8_CONTINUATION_RADIX) % UTF8_CONTINUATION_RADIX
+
+fun continuation_high{c:nat}(cp: int(c)): [b:int | 128 <= b; b <= 191] int(b) =
+    UTF8_CONTINUATION_BASE + (cp / UTF8_TWO_CONTINUATION_DIVISOR) % UTF8_CONTINUATION_RADIX
+
+(* The UTF-8 bytes of a scalar, each carrying the source span [start, finish). The lead byte is
+   the class base plus the high part of the scalar; one to three continuation bytes follow. *)
+fun append_scalar{c:nat | c <= I32_MAX}(
     text: &Buf >> _,
     starts: &Buf >> _,
     ends: &Buf >> _,
-    cp: int,
-    divisor: int,
+    cp: int(c),
     start: int,
     finish: int
 ): void =
-    if left = 0 then
-        ()
-    else let
-        val byte = iadd(UTF8_CONTINUATION_BASE, imod(idiv(cp, divisor), UTF8_CONTINUATION_RADIX))
-        val () = append_byte(text, starts, ends, byte, start, finish)
+    if cp < ASCII_LIMIT then
+        append_byte(text, starts, ends, cp, start, finish)
+    else if cp < UTF8_TWO_BYTE_SCALAR_LIMIT then let
+        val lead = UTF8_TWO_BYTE_BASE + cp / UTF8_CONTINUATION_RADIX
+        val () = append_byte(text, starts, ends, lead, start, finish)
     in
-        continuation(
-            left - 1,
-            text,
-            starts,
-            ends,
-            cp,
-            idiv(divisor, UTF8_CONTINUATION_RADIX),
-            start,
-            finish
-        )
+        append_byte(text, starts, ends, continuation_low(cp), start, finish)
+    end else if cp < UTF8_THREE_BYTE_SCALAR_LIMIT then let
+        val lead = UTF8_THREE_BYTE_BASE + cp / UTF8_TWO_CONTINUATION_DIVISOR
+        val () = append_byte(text, starts, ends, lead, start, finish)
+        val () = append_byte(text, starts, ends, continuation_mid(cp), start, finish)
+    in
+        append_byte(text, starts, ends, continuation_low(cp), start, finish)
+    end else let
+        val lead = UTF8_FOUR_BYTE_BASE + cp / UTF8_THREE_CONTINUATION_DIVISOR
+        val () = append_byte(text, starts, ends, lead, start, finish)
+        val () = append_byte(text, starts, ends, continuation_high(cp), start, finish)
+        val () = append_byte(text, starts, ends, continuation_mid(cp), start, finish)
+    in
+        append_byte(text, starts, ends, continuation_low(cp), start, finish)
     end
 
-fun append_scalar(
-    text: &Buf >> _,
-    starts: &Buf >> _,
-    ends: &Buf >> _,
-    cp: int,
-    start: int,
-    finish: int
-): void = let
-    val size = encoded_size(cp)
-    val divisor =
-        if ieq(size, 1) then
-            1
-        else if ieq(size, 2) then
-            UTF8_CONTINUATION_RADIX
-        else if ieq(size, 3) then
-            UTF8_TWO_CONTINUATION_DIVISOR
-        else
-            UTF8_THREE_CONTINUATION_DIVISOR
-    val base =
-        if ieq(size, 1) then
-            0
-        else if ieq(size, 2) then
-            UTF8_TWO_BYTE_BASE
-        else if ieq(size, 3) then
-            UTF8_THREE_BYTE_BASE
-        else
-            UTF8_FOUR_BYTE_BASE
-    val () = append_byte(text, starts, ends, iadd(base, idiv(cp, divisor)), start, finish)
-in
-    continuation(
-        size - 1,
-        text,
-        starts,
-        ends,
-        cp,
-        idiv(divisor, UTF8_CONTINUATION_RADIX),
-        start,
-        finish
-    )
-end
-
-(* The decoder yields a non-negative scalar (U+FFFD for bad bytes); a negative
-   one cannot come from it and is logged, then read as U+FFFD. *)
-fun scalar_nat(cp: int): [c:nat] int(c) = let
-    val v = airlock_int(cp)
-in
-    if v >= 0 then
-        v
-    else let
-        val () = println!("event=literal_fold status=rejected reason=negative_scalar value=", v)
-    in
-        UNICODE_REPLACEMENT_SCALAR
-    end
-end
-
-fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; p <= l} .<l-p>. (
+(* The decoder yields a scalar below 2^21 (Utf8Value), so the case table is asked for a
+   natural number. *)
+fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; p <= l} .<l-p>. (
     table: !BufN(t),
     count: int(e),
     source: !Buf,
@@ -143,7 +96,7 @@ fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; p <= l} .<l-p>. (
             text,
             starts,
             ends,
-            literal_case_lookup(table, count, scalar_nat(unit.cp)),
+            literal_case_lookup(table, count, unit.cp),
             p,
             unit.next
         )
@@ -152,6 +105,4 @@ fun fold{t,e,l,p:nat | 4 * (3 + 2 * e) <= t; p <= l} .<l-p>. (
     end
 
 implement literal_fold(table, count, source, text, starts, ends) =
-    case+ nat_ix(buf_len(source)) of
-    | ~Some_vt(length) => fold(table, count, source, 0, length, text, starts, ends)
-    | ~None_vt() => println!("event=literal_fold status=rejected reason=negative_length")
+    fold(table, count, source, 0, buf_len(source), text, starts, ends)

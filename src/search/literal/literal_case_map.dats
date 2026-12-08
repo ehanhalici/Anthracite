@@ -2,26 +2,31 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 
+(* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
+macdef NO_SCALAR = arith_neg(1)
+
 fun scalar_valid(cp: int): bool =
-    ige(cp, 0)
-        andalso ile(cp, UNICODE_MAX_SCALAR)
-        andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ilt(cp, UNICODE_SURROGATE_LIMIT))
+    cp >= 0
+        andalso cp <= UNICODE_MAX_SCALAR
+        andalso not(cp >= UNICODE_SURROGATE_START andalso cp < UNICODE_SURROGATE_LIMIT)
 
 (* Entry i < e occupies words 3+2i and 4+2i; 4*(3+2e) <= t proves both. The
    entries were checked at load (scalar_valid), so a negative word never gets
    here; the logged fallback keeps the lookup total and returns the scalar. *)
-fun folded_word{t,e,i,c:nat | 4 * (3 + 2 * e) <= t; i < e}(
+fun folded_word{t,e,i,c:nat | c <= I32_MAX; 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i < e}(
     table: !BufN(t),
     count: int(e),
     i: int(i),
     cp: int(c)
-): [r:nat] int(r) = let
-    val w = airlock_int(bufn_get32(table, 4 + 2 * i))
+): [r:nat | r <= I32_MAX] int(r) = let
+    val w = bufn_get32(table, 4 + 2 * i)
 in
     if w >= 0 then
         w
@@ -33,41 +38,35 @@ in
     end
 end
 
-fun search{t,e,n,c:nat | 4 * (3 + 2 * e) <= t} .<n>. (
-    fuel: int(n),
+(* Binary search over the entries [low, high): the width high - low is the measure; the
+   middle lies inside it, so the entry read is proven and the width shrinks on both sides. *)
+fun search
+    {t,e,c,lo,hi:nat | c <= I32_MAX; 4 * (3 + 2 * e) <= t; t <= SZ_MAX; lo <= hi; hi <= e}
+    .<hi-lo>.
+(
     table: !BufN(t),
     count: int(e),
     cp: int(c),
-    low: natLte(e),
-    high: natLte(e)
-): [r:nat] int(r) =
+    low: int(lo),
+    high: int(hi)
+): [r:nat | r <= I32_MAX] int(r) =
     if low >= high then
         cp
-    else if fuel = 0 then
-        cp
     else let
-        val middle = airlock_int(iadd(low, idiv(isub(high, low), 2)))
+        val middle = low + (high - low) / 2
+        val value = bufn_get32(table, 3 + 2 * middle)
     in
-        if middle < 0 then
-            cp
-        else if middle >= count then
-            cp
-        else let
-            val value = bufn_get32(table, 3 + 2 * middle)
-        in
-            if ieq(value, cp) then
-                folded_word(table, count, middle, cp)
-            else if ilt(cp, value) then
-                search(fuel - 1, table, count, cp, low, middle)
-            else
-                search(fuel - 1, table, count, cp, middle + 1, high)
-        end
+        if value = cp then
+            folded_word(table, count, middle, cp)
+        else if cp < value then
+            search(table, count, cp, low, middle)
+        else
+            search(table, count, cp, middle + 1, high)
     end
 
-implement literal_case_lookup(table, count, cp) =
-    search(SEARCH_CASE_LOOKUP_BITS, table, count, cp, 0, count)
+implement literal_case_lookup(table, count, cp) = search(table, count, cp, 0, count)
 
-fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; i <= e} .<e-i>. (
+fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i <= e} .<e-i>. (
     table: !BufN(t),
     count: int(e),
     i: int(i),
@@ -78,36 +77,24 @@ fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; i <= e} .<e-i>. (
     else let
         val cp = bufn_get32(table, 3 + 2 * i)
         val folded = bufn_get32(table, 4 + 2 * i)
-        val c = airlock_int(cp)
-        val f = airlock_int(folded)
     in
-        if c < 0 then
+        if cp < 0 then
             false
-        else if f < 0 then
+        else if folded < 0 then
             false
         else
-            igt(cp, previous)
+            cp > previous
                 andalso scalar_valid(cp)
                 andalso scalar_valid(folded)
-                andalso ieq(literal_case_lookup(table, count, f), folded)
+                andalso literal_case_lookup(table, count, folded) = folded
                 andalso entries(table, count, i + 1, cp)
     end
 
-fun table_sound{t,e:nat | 4 * (3 + 2 * e) <= t}(
-    table: !BufN(t),
-    count: int(e),
-    bytes: int
-): bool = let
-    val header = imul(SEARCH_CASE_HEADER_WORDS, WORD32_BYTES)
-    val record = imul(SEARCH_CASE_ENTRY_WORDS, WORD32_BYTES)
-in
-    ige(bytes, header)
-        andalso ieq(bufn_get32(table, SEARCH_CASE_HEADER_MAGIC), SEARCH_CASE_MAGIC)
-        andalso ieq(bufn_get32(table, SEARCH_CASE_HEADER_VERSION), SEARCH_CASE_VERSION)
-        andalso ieq(imod(isub(bytes, header), record), 0)
-        andalso ieq(count, idiv(isub(bytes, header), record))
-        andalso entries(table, count, 0, ~1)
-end
+(* The header words and the entries of a table whose length covers exactly its count. *)
+fun table_sound{t,e:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX}(table: !BufN(t), count: int(e)): bool =
+    bufn_get32(table, SEARCH_CASE_HEADER_MAGIC) = SEARCH_CASE_MAGIC
+        andalso bufn_get32(table, SEARCH_CASE_HEADER_VERSION) = SEARCH_CASE_VERSION
+        andalso entries(table, count, 0, NO_SCALAR)
 
 fun table_reject{t:nat}(table: BufN(t)): Option_vt(LiteralTable) = let
     val () = println!("event=literal_case_open status=rejected reason=invalid_table")
@@ -116,27 +103,32 @@ in
     None_vt()
 end
 
-(* The header words are read once the capacity covers them; the count is the
-   only untrusted size and is checked against the capacity before any entry. *)
-fun table_loaded{t:nat}(table: BufN(t), bytes: int): Option_vt(LiteralTable) =
-    if bufn_capacity(table) >= 12 then let
-        val count = airlock_int(bufn_get32(table, SEARCH_CASE_HEADER_COUNT))
-    in
-        if count >= 0 then (
-            if 12 + 8 * count <= bufn_capacity(table) then (
-                if table_sound(table, count, bytes) then
-                    Some_vt(LiteralTable(table, count))
-                else
-                    table_reject(table)
-            ) else
-                table_reject(table)
-        ) else
-            table_reject(table)
-    end else
+(* The length of the bytes holds the header, the remaining bytes are whole entries, and the
+   count word names exactly them: 12 + 8 * count is the length, which lies inside the
+   capacity (bufn_len), so no entry read leaves the table. *)
+fun table_counted{t,m:nat | m <= t; t <= SZ_MAX}(
+    table: BufN(t),
+    bytes: int(m)
+): Option_vt(LiteralTable) =
+    if bytes < SEARCH_CASE_HEADER_WORDS * WORD32_BYTES then
         table_reject(table)
+    else let
+        val body = bytes - SEARCH_CASE_HEADER_WORDS * WORD32_BYTES
+        val count = body / (SEARCH_CASE_ENTRY_WORDS * WORD32_BYTES)
+    in
+        if body % (SEARCH_CASE_ENTRY_WORDS * WORD32_BYTES) != 0 then
+            table_reject(table)
+        else if bufn_get32(table, SEARCH_CASE_HEADER_COUNT) != count then
+            table_reject(table)
+        else if table_sound(table, count) then
+            Some_vt(LiteralTable(table, count))
+        else
+            table_reject(table)
+    end
 
 implement literal_case_open(raw) = let
-    val bytes = buf_len(raw)
+    val table = buf_index_open(raw)
+    val bytes = bufn_len(table)
 in
-    table_loaded(buf_index_open(raw), bytes)
+    table_counted(table, bytes)
 end
