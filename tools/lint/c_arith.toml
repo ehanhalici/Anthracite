@@ -36,9 +36,8 @@
 "src/data_text/line_break" = 1
 "src/ingress" = 51
 "src/os" = 23
-"src/search" = 205
+"src/search" = 202
 "src/search/literal" = 45
-"src/search/parallel" = 84
 "src/search/results" = 60
 "src/ui_workspace/application" = 300
 "src/ui_workspace/commands" = 69

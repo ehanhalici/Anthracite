@@ -11,6 +11,7 @@
    catalog order and applies SEARCH_RESULT_LIMIT exactly as the sequential
    search does. Files open in tabs are searched from their buffer on the main
    thread instead. *)
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
@@ -29,28 +30,36 @@ typedef SearchStamp = @{
 }
 
 (* Query, case-map path, concatenated paths, n file records (SEARCH_JOB_FILE_WORDS = 3
-   words, 12 bytes each, inside the capacity c: checked where the job is made), n. *)
+   words, 12 bytes each, inside the capacity c: checked where the job is made), n. The
+   files are a range of the catalog (32 bytes a record inside a size), so the job's
+   done table (20 bytes a file) is a size too. *)
 datavtype SearchJobOf(n:int) =
-    {c:nat | 12 * n <= c} SearchJob(n) of (SearchStamp, Buf, Buf, Buf, BufN(c), int(n))
+    {c:nat | 12 * n <= c; c <= SZ_MAX; 20 * n <= SZ_MAX} SearchJob(n) of (
+        SearchStamp,
+        Buf,
+        Buf,
+        Buf,
+        BufN(c),
+        int(n)
+    )
 
 vtypedef SearchJob = [n:nat] SearchJobOf(n)
 
 (* Text, then the metadata (SEARCH_RESULT_WORDS = 4 words, 16 bytes per row) and the
    jumps (SEARCH_JUMP_WORDS = 3 words, 12 bytes per row) of r rows (row indices and
    text offsets relative to this result), then n file records (SEARCH_DONE_WORDS = 5
-   words, 20 bytes each), n and r. The capacities hold the rows and records,
+   words, 20 bytes each), n and r. The capacities (sizes) hold the rows and records,
    checked once where the worker seals its result; a record's row range is
    validated against r once, when the main thread merges the record. *)
 datavtype SearchResultOf(n:int,r:int) =
-    {cd,cm,cj:nat | 20 * n <= cd; 16 * r <= cm; 12 * r <= cj} SearchResult(n, r) of (
-        SearchStamp,
-        Buf,
-        BufN(cm),
-        BufN(cj),
-        BufN(cd),
-        int(n),
-        int(r)
-    )
+    {cd,cm,cj:nat |
+        20 * n <= cd;
+        16 * r <= cm;
+        12 * r <= cj;
+        cd <= SZ_MAX;
+        cm <= SZ_MAX;
+        cj <= SZ_MAX
+    } SearchResult(n, r) of (SearchStamp, Buf, BufN(cm), BufN(cj), BufN(cd), int(n), int(r))
 
 vtypedef SearchResult = [n,r:nat] SearchResultOf(n, r)
 
@@ -82,7 +91,8 @@ fun search_job_pattern(
    and the file is matched. The worker shell (ui_workspace/workers) fulfils the requests under
    its thread's capability. The index of SearchRun(r) is the files left. *)
 datavtype SearchRun(int) =
-    | {n,c,cd,i:nat | 12 * n <= c; 20 * n <= cd; i <= n} SearchRunOf(n - i) of (
+    | {n,c,cd,i:nat | 12 * n <= c; 20 * n <= cd; i <= n; c <= SZ_MAX; cd <= SZ_MAX} SearchRunOf(n
+          - i) of (
           SearchStamp,
           Buf,
           Buf,
