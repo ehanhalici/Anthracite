@@ -5,9 +5,9 @@ staload "data_ast/document/doc.sats"
 staload "search/ix_store.sats"
 staload "effect/need.sats"
 
-fun ix_extract_doc{nD1,tD1:nat}(
+fun ix_extract_doc{nD1,tD1,fi:nat}(
     d: !DocOf(nD1, tD1),
-    fid: int,
+    fid: int(fi),
     ixs: &Buf >> _,
     ixp: &Buf >> _,
     ixb: &Buf >> _

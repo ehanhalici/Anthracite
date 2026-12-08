@@ -2,16 +2,17 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "search/ix_store.sats"
 
 macdef BLOOM_HASH_FIRST_MULTIPLIER = 31
 macdef BLOOM_HASH_SECOND_PREFIX_MULTIPLIER = 17
 macdef BLOOM_HASH_SECOND_SUFFIX_MULTIPLIER = 37
-
-fun iand(a: int, n: int): int = anth_iand(a, n)
 
 #include "search/private/ix_words/ix_push32.hats"
 
@@ -63,7 +64,7 @@ end
 
 (* The table grows through bufn_reserve, whose result capacity is a static
    index, so the eight stores of the new record are proven. *)
-fun file_put{c,n:nat | 32 * n + 32 <= c}(
+fun file_put{c,n:nat | 32 * n + 32 <= c; c <= SZ_MAX}(
     b: !BufN(c),
     n: int(n),
     poff: int,
@@ -97,22 +98,10 @@ in
     n
 end
 
-(* A byte length is never negative, so the count is never negative; the logged
-   fallback answers "no symbols" if it ever were. *)
-implement ix_sym_count(ixs) = let
-    val n = airlock_int(idiv(buf_len(ixs), IX_SYM_BYTES))
-in
-    if n >= 0 then
-        n
-    else let
-        val () = println!("event=ix_store status=rejected reason=negative_symbol_count value=", n)
-    in
-        0
-    end
-end
+(* A byte length is a size, so the count is a natural number below SZ_MAX / 32. *)
+implement ix_sym_count(ixs) = buf_len(ixs) / IX_SYM_BYTES
 
 implement ix_sym_add(ixs, fid, kind, st, en, line, toff, tlen, aux) = let
-    val sid = ix_sym_count(ixs)
     val () = ix_push32(ixs, fid)
     val () = ix_push32(ixs, kind)
     val () = ix_push32(ixs, st)
@@ -120,109 +109,77 @@ implement ix_sym_add(ixs, fid, kind, st, en, line, toff, tlen, aux) = let
     val () = ix_push32(ixs, line)
     val () = ix_push32(ixs, toff)
     val () = ix_push32(ixs, tlen)
-    val () = ix_push32(ixs, aux)
 in
-    sid
+    ix_push32(ixs, aux)
 end
 
-fun hash1_trigram(b0: int, b1: int, b2: int): int = let
-    val h =
-        iadd(imul(iadd(imul(b0, BLOOM_HASH_FIRST_MULTIPLIER), b1), BLOOM_HASH_FIRST_MULTIPLIER), b2)
-    val m = imod(h, BLOOM_BITS_PER_FILE)
-in
-    if ilt(m, 0) then
-        iadd(m, BLOOM_BITS_PER_FILE)
-    else
-        m
-end
+(* The two filter bits of a trigram: polynomial hashes of its three bytes, below
+   BLOOM_BITS_PER_FILE. Bytes are below 256, so each sum is a natural number far below the int
+   range and its remainder needs no sign repair. *)
+fun hash1_trigram(b0: TrigramByte, b1: TrigramByte, b2: TrigramByte): natLt(2048) =
+    ((b0 * BLOOM_HASH_FIRST_MULTIPLIER + b1) * BLOOM_HASH_FIRST_MULTIPLIER
+        + b2) % BLOOM_BITS_PER_FILE
 
-fun hash2_trigram(b0: int, b1: int, b2: int): int = let
-    val h = iadd(
-        imul(
-            iadd(imul(b0, BLOOM_HASH_SECOND_PREFIX_MULTIPLIER), b1),
-            BLOOM_HASH_SECOND_SUFFIX_MULTIPLIER
-        ),
-        b2
-    )
-    val m = imod(h, BLOOM_BITS_PER_FILE)
-in
-    if ilt(m, 0) then
-        iadd(m, BLOOM_BITS_PER_FILE)
-    else
-        m
-end
+fun hash2_trigram(b0: TrigramByte, b1: TrigramByte, b2: TrigramByte): natLt(2048) =
+    ((b0 * BLOOM_HASH_SECOND_PREFIX_MULTIPLIER + b1) * BLOOM_HASH_SECOND_SUFFIX_MULTIPLIER
+        + b2) % BLOOM_BITS_PER_FILE
 
 (* The mask of bit number bit within its byte: 1 shifted by bit mod 8. *)
-fun byte_bit_mask{b:nat}(bit: int(b)): int = let
-    val (_ | shift) = nmod2_g1int_int1<intknd>(bit, BYTE_BITS)
+fun byte_bit_mask{b:nat}(bit: int(b)): uint = g0uint_lsl(g0int2uint_int_uint(1), bit % BYTE_BITS)
+
+(* The filter of file f is the 256 bytes at 256 * f; bit b < 2048 lives in its byte b / 8.
+   The filter holds them when f < len / 256 (256 * f + 256 <= len): that one comparison
+   against the filter's length proves every byte of the file's filter. A file the filter holds
+   no (logical) bytes for is a visible miss, not a stray access. *)
+fun bloom_put_bit{c,f:nat | 256 * f + 256 <= c; c <= SZ_MAX}{b:nat | b < 2048}(
+    ixb: !BufN(c),
+    f: int(f),
+    b: int(b)
+): void = let
+    val off = 256 * f + b / BYTE_BITS
+    val cur = bufn_get(ixb, off)
+    val nxt = g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(cur), byte_bit_mask(b)))
 in
-    g0uint2int_uint_int(g0uint_lsl(g0int2uint_int_uint(1), shift))
+    bufn_set(ixb, off, nxt)
 end
 
-(* The filter of file fid is the 256 bytes at 256*fid; bit b < 2048 lives in its
-   byte b / 8. Plain branches against the capacity prove the byte, so a file the
-   filter holds no (logical) bytes for is a visible miss (false), not a stray access. *)
-fun bloom_set_bit_in{c:nat}(ixb: !BufN(c), fid: int, bit_idx: int): bool = let
-    val [f:int] f = airlock_int(fid)
-    val [b:int] b = airlock_int(bit_idx)
+fun bloom_has_bit{c,f:nat | 256 * f + 256 <= c; c <= SZ_MAX}{b:nat | b < 2048}(
+    ixb: !BufN(c),
+    f: int(f),
+    b: int(b)
+): bool = let
+    val cur = bufn_get(ixb, 256 * f + b / BYTE_BITS)
 in
-    if f >= 0 then (
-        if b >= 0 then (
-            if b < 2048 then (
-                if 256 * f + 256 <= bufn_len(ixb) then let
-                    val off = 256 * f + b / 8
-                    val cur = bufn_get(ixb, off)
-                    val bit_val = byte_bit_mask(b)
-                    val nxt = g0uint2int_uint_int(g0uint_lor(
-                        g0int2uint_int_uint(cur),
-                        g0int2uint_int_uint(bit_val)
-                    ))
-                in
-                    bufn_set(ixb, off, nxt);
-                    true
-                end else
-                    false
-            ) else
-                false
-        ) else
-            false
-    ) else
-        false
+    g0uint_land(g0int2uint_int_uint(cur), byte_bit_mask(b)) != g0int2uint_int_uint(0)
 end
 
-(* true when the bit is set, or when the filter has no byte for the file. *)
-fun bloom_test_bit_in{c:nat}(ixb: !BufN(c), fid: int, bit_idx: int): bool = let
-    val [f:int] f = airlock_int(fid)
-    val [b:int] b = airlock_int(bit_idx)
-in
-    if f >= 0 then (
-        if b >= 0 then (
-            if b < 2048 then (
-                if 256 * f + 256 <= bufn_len(ixb) then let
-                    val cur = bufn_get(ixb, 256 * f + b / 8)
-                    val bit_val = byte_bit_mask(b)
-                in
-                    iand(cur, bit_val) != 0
-                end else
-                    true
-            ) else
-                true
-        ) else
-            true
-    ) else
+(* true when both bits were stored; false when the filter has no bytes for the file. *)
+fun bloom_set_two{c,f:nat | c <= SZ_MAX}(
+    ixb: !BufN(c),
+    f: int(f),
+    h1: natLt(2048),
+    h2: natLt(2048)
+): bool =
+    if f < bufn_len(ixb) / BLOOM_BYTES_PER_FILE then (
+        bloom_put_bit(ixb, f, h1);
+        bloom_put_bit(ixb, f, h2);
         true
-end
-
-fun bloom_test_two{c:nat}(ixb: !BufN(c), fid: int, h1: int, h2: int): bool =
-    bloom_test_bit_in(ixb, fid, h1) andalso bloom_test_bit_in(ixb, fid, h2)
-
-fun bloom_set_two{c:nat}(ixb: !BufN(c), fid: int, h1: int, h2: int): bool =
-    if bloom_set_bit_in(ixb, fid, h1) then
-        bloom_set_bit_in(ixb, fid, h2)
-    else
+    ) else
         false
 
-implement ix_bloom_set_trigram(ixb, fid, b0, b1, b2) = let
+(* true when both bits are set, or when the filter has no bytes for the file. *)
+fun bloom_test_two{c,f:nat | c <= SZ_MAX}(
+    ixb: !BufN(c),
+    f: int(f),
+    h1: natLt(2048),
+    h2: natLt(2048)
+): bool =
+    if f < bufn_len(ixb) / BLOOM_BYTES_PER_FILE then
+        bloom_has_bit(ixb, f, h1) andalso bloom_has_bit(ixb, f, h2)
+    else
+        true
+
+implement ix_bloom_set_bytes(ixb, fid, b0, b1, b2) = let
     val h1 = hash1_trigram(b0, b1, b2)
     val h2 = hash2_trigram(b0, b1, b2)
     val () = buf_index_var(ixb)
@@ -232,7 +189,7 @@ in
     stored
 end
 
-implement ix_bloom_test_trigram(ixb, fid, b0, b1, b2) = let
+implement ix_bloom_test_bytes(ixb, fid, b0, b1, b2) = let
     val h1 = hash1_trigram(b0, b1, b2)
     val h2 = hash2_trigram(b0, b1, b2)
     val () = buf_index_var(ixb)
@@ -240,6 +197,54 @@ implement ix_bloom_test_trigram(ixb, fid, b0, b1, b2) = let
     val () = buf_unindex_var(ixb)
 in
     may
+end
+
+(* The gate of the plain-int faces: a component of a trigram read as a byte, or the typed
+   sentinel ~1 when it is none (outside 0..255). *)
+fn trigram_byte(x: int): [r:int | ~1 <= r; r < 256] int(r) = let
+    val [v:int] v = airlock_int(x)
+in
+    if v >= 0 then (if v < 256 then v else ~1) else ~1
+end
+
+implement ix_bloom_set_trigram(ixb, fid, b0, b1, b2) = let
+    val c0 = trigram_byte(b0)
+    val c1 = trigram_byte(b1)
+    val c2 = trigram_byte(b2)
+in
+    if fid >= 0 then (
+        if c0 >= 0 then (
+            if c1 >= 0 then (
+                if c2 >= 0 then
+                    ix_bloom_set_bytes(ixb, fid, c0, c1, c2)
+                else
+                    false
+            ) else
+                false
+        ) else
+            false
+    ) else
+        false
+end
+
+implement ix_bloom_test_trigram(ixb, fid, b0, b1, b2) = let
+    val c0 = trigram_byte(b0)
+    val c1 = trigram_byte(b1)
+    val c2 = trigram_byte(b2)
+in
+    if fid >= 0 then (
+        if c0 >= 0 then (
+            if c1 >= 0 then (
+                if c2 >= 0 then
+                    ix_bloom_test_bytes(ixb, fid, c0, c1, c2)
+                else
+                    true
+            ) else
+                true
+        ) else
+            true
+    ) else
+        true
 end
 
 (* left = target - cur bytes remain; each step appends one. *)
@@ -252,10 +257,10 @@ fun zero_pad_left{k:nat} .<k>. (left: int(k), b: &Buf >> _): void =
         zero_pad_left(left - 1, b)
     end
 
+(* The filter grows with zero bytes to 256 bytes per file (at most SZ_MAX by the bound on nfiles). *)
 implement ix_bloom_ensure(ixb, nfiles) = let
-    val target = imul(nfiles, BLOOM_BYTES_PER_FILE)
-    val cur = buf_len(ixb)
-    val missing = airlock_int(isub(target, cur))
+    val target = BLOOM_BYTES_PER_FILE * nfiles
+    val missing = target - buf_len(ixb)
 in
     if missing > 0 then
         zero_pad_left(missing, ixb)

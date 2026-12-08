@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef IX_QUERY_PARSE_OMAP_INITIAL_BYTES = 64
@@ -9,6 +11,7 @@ macdef IX_QUERY_PARSE_OMAP_INITIAL_BYTES = 64
 staload "mem.sats"
 staload "os/cstr.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "search/ix_fold.sats"
 staload "search/ix_query.sats"
 
@@ -42,7 +45,7 @@ implement qop_of(code) =
 
 #include "search/private/ix_query/skip_whitespace.hats"
 
-fun scan_quote{c,n,p:nat | p <= n; n <= c} .<n-p>. (
+fun scan_quote{c,n,p:nat | p <= n; n <= c; c <= SZ_MAX} .<n-p>. (
     q: !BufN(c),
     n: int(n),
     p: int(p)
@@ -55,7 +58,7 @@ fun scan_quote{c,n,p:nat | p <= n; n <= c} .<n-p>. (
     ) else
         p
 
-fun scan_word{c,n,p:nat | p <= n; n <= c} .<n-p>. (
+fun scan_word{c,n,p:nat | p <= n; n <= c; c <= SZ_MAX} .<n-p>. (
     q: !BufN(c),
     n: int(n),
     p: int(p)
@@ -68,7 +71,7 @@ fun scan_word{c,n,p:nat | p <= n; n <= c} .<n-p>. (
     ) else
         p
 
-fun matches_ascii_tail{c,p,s,i:nat | p + s <= c; i <= s} .<s-i>. (
+fun matches_ascii_tail{c,p,s,i:nat | p + s <= c; i <= s; c <= SZ_MAX} .<s-i>. (
     q: !BufN(c),
     p: int(p),
     s: int(s),
@@ -81,31 +84,9 @@ fun matches_ascii_tail{c,p,s,i:nat | p + s <= c; i <= s} .<s-i>. (
     else
         true
 
-(* position and the text length are lifted once; the guards prove position +
-   size <= limit <= capacity before any byte is read. *)
-fun matches_ascii{c:nat}(q: !BufN(c), position: int, limit: int, text: string): bool = let
-    val p = airlock_int(position)
-    val l = airlock_int(limit)
-    val s = airlock_int(c_strlen(text))
-in
-    if p >= 0 then (
-        if s >= 0 then (
-            if p + s <= l then (
-                if l <= bufn_capacity(q) then
-                    matches_ascii_tail(q, p, s, 0, text)
-                else
-                    false
-            ) else
-                false
-        ) else
-            false
-    ) else
-        false
-end
-
 (* The prefix text (s bytes) is read only when p + s <= n; the result is the
    position after the prefix, or p itself when it does not match. *)
-fun prefix_end{c,p,n,s:nat | p <= n; n <= c}(
+fun prefix_end{c,p,n,s:nat | p <= n; n <= c; c <= SZ_MAX; s <= 8}(
     q: !BufN(c),
     p: int(p),
     n: int(n),
@@ -120,7 +101,7 @@ fun prefix_end{c,p,n,s:nat | p <= n; n <= c}(
     ) else
         p
 
-fun detect_file_task_code{c,p,n:nat | p <= n; n <= c}(
+fun detect_file_task_code{c,p,n:nat | p <= n; n <= c; c <= SZ_MAX}(
     q: !BufN(c),
     p: int(p),
     n: int(n)
@@ -142,7 +123,7 @@ in
     end
 end
 
-fun detect_query_operator{c,p,n:nat | p <= n; n <= c}(
+fun detect_query_operator{c,p,n:nat | p <= n; n <= c; c <= SZ_MAX}(
     q: !BufN(c),
     p: int(p),
     n: int(n)
@@ -167,20 +148,34 @@ in
     end
 end
 
-fun task_status_code{c:nat}(pool: !BufN(c), offset: int, size: int): int =
-    if ieq(size, c_strlen("todo")) andalso matches_ascii(pool, offset, iadd(offset, size), "todo")
-    then
-        1
-    else if ieq(size, c_strlen("done"))
-        andalso matches_ascii(pool, offset, iadd(offset, size), "done")
-    then
-        2
-    else
+(* The task status word of a task: term: 1 for todo, 2 for done, 0 for any other text. The
+   term's folded text is the last size bytes of the pool, from offset on (offset + size is the
+   pool's length): a four-byte term is read when those four bytes are inside the pool. *)
+fun task_status_code{c,o:nat | c <= SZ_MAX; o <= SZ_MAX}{s:int}(
+    pool: !BufN(c),
+    offset: int(o),
+    size: int(s)
+): int =
+    if size = 4 then (
+        if offset + 4 <= bufn_len(pool) then (
+            if matches_ascii_tail(pool, offset, 4, 0, "todo") then
+                1
+            else if matches_ascii_tail(pool, offset, 4, 0, "done") then
+                2
+            else
+                0
+        ) else
+            0
+    ) else
         0
 
 (* The pool is the term text being built: it is viewed through its capacity
    only for this read. *)
-fun pool_task_status(pool: &Buf >> _, offset: int, size: int): int = let
+fun pool_task_status{o:nat | o <= SZ_MAX}{s:int}(
+    pool: &Buf >> _,
+    offset: int(o),
+    size: int(s)
+): int = let
     val () = buf_index_var(pool)
     val code = task_status_code(pool, offset, size)
     val () = buf_unindex_var(pool)
@@ -198,7 +193,7 @@ fun is_qop_task(qop: QOp): bool =
     | QFile() => false
     | QCode() => false
 
-fun append_query_term{c,s,f:nat | f <= c}(
+fun append_query_term{c,s,f:nat | f <= c; c <= SZ_MAX}(
     q: !BufN(c),
     start: int(s),
     finish: int(f),
@@ -210,7 +205,7 @@ fun append_query_term{c,s,f:nat | f <= c}(
     if start < finish then let
         val offset = buf_len(pool)
         val () = fold_range_bufn(q, start, finish, pool, omap)
-        val size = isub(buf_len(pool), offset)
+        val size = buf_len(pool) - offset
         val auxiliary =
             if is_qop_task(operator) then
                 pool_task_status(pool, offset, size)
@@ -224,7 +219,7 @@ fun append_query_term{c,s,f:nat | f <= c}(
     end else
         ()
 
-fun parse_quoted_term{c,n,p:nat | p < n; n <= c}(
+fun parse_quoted_term{c,n,p:nat | p < n; n <= c; c <= SZ_MAX}(
     q: !BufN(c),
     p: int(p),
     n: int(n),
@@ -241,7 +236,7 @@ end
 
 (* An operator prefix never reaches past n (matches_ascii), and the word after
    it starts at a non-blank byte or an operator, so the term consumes a byte. *)
-fun parse_unquoted_term{c,n,p:nat | p < n; n <= c}(
+fun parse_unquoted_term{c,n,p:nat | p < n; n <= c; c <= SZ_MAX}(
     q: !BufN(c),
     p: int(p),
     n: int(n),
@@ -256,7 +251,7 @@ in
     if finish > p then finish else p + 1
 end
 
-fun parse_term{c,n,p:nat | p < n; n <= c}(
+fun parse_term{c,n,p:nat | p < n; n <= c; c <= SZ_MAX}(
     q: !BufN(c),
     p: int(p),
     n: int(n),
@@ -271,7 +266,7 @@ fun parse_term{c,n,p:nat | p < n; n <= c}(
 
 (* left bounds the bytes still to parse (n - p); every term consumes at least
    one byte. *)
-fun parse_loop_left{c,n,p,k,t:nat | p <= n; n <= c; t <= 8} .<k>. (
+fun parse_loop_left{c,n,p,k,t:nat | p <= n; n <= c; t <= 8; c <= SZ_MAX} .<k>. (
     left: int(k),
     q: !BufN(c),
     p: int(p),
@@ -301,7 +296,7 @@ fun parse_loop_left{c,n,p,k,t:nat | p <= n; n <= c; t <= 8} .<k>. (
         end
     end
 
-fun parse_checked{c:nat}(
+fun parse_checked{c:nat | c <= SZ_MAX}(
     q: !BufN(c),
     pool: &Buf >> _,
     terms: &Buf >> _,
@@ -312,7 +307,11 @@ in
     parse_loop_left(n, q, 0, n, 0, pool, terms, omap)
 end
 
-fun parse_open{c:nat}(q: !BufN(c), pool: &Buf >> _, terms: &Buf >> _): [r:nat | r <= 8] int(r) = let
+fun parse_open{c:nat | c <= SZ_MAX}(
+    q: !BufN(c),
+    pool: &Buf >> _,
+    terms: &Buf >> _
+): [r:nat | r <= 8] int(r) = let
     var omap = buf_make(IX_QUERY_PARSE_OMAP_INITIAL_BYTES)
     val cnt = parse_checked(q, pool, terms, omap)
     val () = buf_free(omap)
@@ -320,18 +319,14 @@ in
     cnt
 end
 
-(* The query is parsed from an owned copy indexed by its capacity: the length
-   is checked once against it, every byte read after that is proven. *)
+(* The query is read in place through its capacity: it holds bufn_len bytes inside it, so every
+   byte read is proven. *)
 implement ix_query_parse(q, pool, terms) = let
-    val n = buf_len(q)
     val () = buf_clear(pool)
     val () = buf_clear(terms)
-    var copy = buf_make(n)
-    val () = buf_append_at(copy, q, 0, n)
-    val () = buf_index_var(copy)
-    val cnt = parse_open(copy, pool, terms)
-    val () = buf_unindex_var(copy)
-    val () = buf_free(copy)
+    val () = buf_index_borrow(q)
+    val cnt = parse_open(q, pool, terms)
+    val () = buf_unindex_borrow(q)
 in
     cnt
 end

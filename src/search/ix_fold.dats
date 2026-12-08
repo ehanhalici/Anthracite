@@ -2,57 +2,79 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "search/ix_fold.sats"
 
-fun iand(a: int, n: int): int = anth_iand(a, n)
-
 #include "search/private/ix_words/ix_push32.hats"
 
-fun decode_utf8_2(b0: int, b1: int): int = iadd(imul(iand(b0, 31), 64), iand(b1, 63))
+(* A lead byte 0xC0..0xDF and a continuation byte 0x80..0xBF: their payload bits (the low five
+   and the low six) make a code point below 2048. *)
+fun decode_utf8_2{b0,b1:int | 192 <= b0; b0 <= 223; 128 <= b1; b1 <= 191}(
+    b0: int(b0),
+    b1: int(b1)
+): natLt(2048) = (b0 - 192) * 64 + (b1 - 128)
 
-fun fold_cp_2(cp: int): int =
-    if ieq(cp, 0x0130) orelse ieq(cp, 0x0131) then
+(* The small letter of a two-byte capital; every other code point is kept. The ranges, in
+   increasing order (decimal): U+0130/0131 (304/305) fold to i; U+00C0..00DE (192..222) without
+   U+00D7 (215) + 32; even U+0100..012E (256..302), U+0132..0136 (306..310) and U+014A..0176
+   (330..374, which holds U+015E..0160) + 1; odd U+0139..0147 (313..327) + 1; U+0391..03A9
+   (913..937) + 32; U+0400..040F (1024..1039) + 80; U+0410..042F (1040..1071) + 32. Each
+   shifted code point stays below 2048. *)
+fun fold_cp_2(cp: natLt(2048)): natLt(2048) =
+    if cp = 304 orelse cp = 305 then
         105
-    else if ige(cp, 0x00C0) andalso ile(cp, 0x00DE) andalso ine(cp, 0x00D7) then
-        iadd(cp, 32)
-    else if ige(cp, 0x0100) andalso ile(cp, 0x012E) andalso ieq(iand(cp, 1), 0) then
-        iadd(cp, 1)
-    else if ige(cp, 0x0132) andalso ile(cp, 0x0136) andalso ieq(iand(cp, 1), 0) then
-        iadd(cp, 1)
-    else if ige(cp, 0x0139) andalso ile(cp, 0x0147) andalso ieq(iand(cp, 1), 1) then
-        iadd(cp, 1)
-    else if ige(cp, 0x014A) andalso ile(cp, 0x0176) andalso ieq(iand(cp, 1), 0) then
-        iadd(cp, 1)
-    else if ige(cp, 0x015E) andalso ile(cp, 0x0160) andalso ieq(iand(cp, 1), 0) then
-        iadd(cp, 1)
-    else if ige(cp, 0x0391) andalso ile(cp, 0x03A9) then
-        iadd(cp, 32)
-    else if ige(cp, 0x0410) andalso ile(cp, 0x042F) then
-        iadd(cp, 32)
-    else if ige(cp, 0x0400) andalso ile(cp, 0x040F) then
-        iadd(cp, 80)
+    else if cp < 192 then
+        cp
+    else if cp <= 222 then
+        (if cp = 215 then cp else cp + 32)
+    else if cp < 256 then
+        cp
+    else if cp <= 302 then
+        (if cp % 2 = 0 then cp + 1 else cp)
+    else if cp < 306 then
+        cp
+    else if cp <= 310 then
+        (if cp % 2 = 0 then cp + 1 else cp)
+    else if cp < 313 then
+        cp
+    else if cp <= 327 then
+        (if cp % 2 = 1 then cp + 1 else cp)
+    else if cp < 330 then
+        cp
+    else if cp <= 374 then
+        (if cp % 2 = 0 then cp + 1 else cp)
+    else if cp < 913 then
+        cp
+    else if cp <= 937 then
+        cp + 32
+    else if cp < 1024 then
+        cp
+    else if cp <= 1039 then
+        cp + 80
+    else if cp <= 1071 then
+        cp + 32
     else
         cp
 
-fun push_cp(dst: &Buf >> _, omap: &Buf >> _, orig: int, cp: int): void =
-    if ilt(cp, 128) then let
+(* A code point below 128 is one byte, any other (below 2048) two. *)
+fun push_cp(dst: &Buf >> _, omap: &Buf >> _, orig: int, cp: natLt(2048)): void =
+    if cp < 128 then let
         val () = buf_push(dst, cp)
         val () = ix_push32(omap, orig)
     in
-    end else if ilt(cp, 2048) then let
-        val b0 = iadd(192, idiv(cp, 64))
-        val b1 = iadd(128, iand(cp, 63))
-        val () = buf_push(dst, b0)
+    end else let
+        val () = buf_push(dst, 192 + cp / 64)
         val () = ix_push32(omap, orig)
-        val () = buf_push(dst, b1)
+        val () = buf_push(dst, 128 + cp % 64)
         val () = ix_push32(omap, orig)
     in
-    end else
-        ()
+    end
 
 fun push_raw(dst: &Buf >> _, omap: &Buf >> _, orig: int, b: int): void = let
     val () = buf_push(dst, b)
@@ -60,40 +82,41 @@ fun push_raw(dst: &Buf >> _, omap: &Buf >> _, orig: int, b: int): void = let
 in
 end
 
-(* The source range is folded from an owned copy indexed by its capacity c: the
-   copy holds en bytes (en <= c, checked once), so every read below is proven
-   in range. base is the offset of the copy inside the original source; the
-   offset map keeps original positions. *)
-fun step_copy{c,p,en:nat | p < en; en <= c}(
+(* The bytes [p, en) of an owner indexed by its capacity c (en <= c): every read below is
+   proven in range, and the offset map keeps the positions in the owner. *)
+fun step_copy{c,p,en:nat | p < en; en <= c; c <= SZ_MAX}(
     src: !BufN(c),
-    base: int,
     p: int(p),
     en: int(en),
     dst: &Buf >> _,
     omap: &Buf >> _
 ): [q:int | p < q; q <= en] int(q) = let
     val b0 = bufn_get(src, p)
-    val orig = iadd(base, p)
 in
-    if ige(b0, 65) andalso ile(b0, 90) then let
-        val () = push_cp(dst, omap, orig, iadd(b0, 32))
+    if b0 >= 65 andalso b0 <= 90 then let
+        val () = push_cp(dst, omap, p, b0 + 32)
     in
         p + 1
-    end else if ige(b0, 192) andalso ile(b0, 223) then (
-        if p + 1 < en then let
-            val b1 = bufn_get(src, p + 1)
-        in
-            if ige(b1, 128) andalso ile(b1, 191) then let
-                val cp = decode_utf8_2(b0, b1)
-                val () = push_cp(dst, omap, orig, fold_cp_2(cp))
+    end else if b0 >= 192 then (
+        if b0 <= 223 then (
+            if p + 1 < en then let
+                val b1 = bufn_get(src, p + 1)
             in
-                p + 2
+                if b1 >= 128 then (
+                    if b1 <= 191 then let
+                        val () = push_cp(dst, omap, p, fold_cp_2(decode_utf8_2(b0, b1)))
+                    in
+                        p + 2
+                    end else
+                        (push_raw(dst, omap, p, b0); p + 1)
+                ) else
+                    (push_raw(dst, omap, p, b0); p + 1)
             end else
-                (push_raw(dst, omap, orig, b0); p + 1)
-        end else
-            (push_raw(dst, omap, orig, b0); p + 1)
+                (push_raw(dst, omap, p, b0); p + 1)
+        ) else
+            (push_raw(dst, omap, p, b0); p + 1)
     ) else
-        (push_raw(dst, omap, orig, b0); p + 1)
+        (push_raw(dst, omap, p, b0); p + 1)
 end
 
 fun step_doc{n,t:nat}{p,en:nat | p < en; en <= t}(
@@ -103,42 +126,47 @@ fun step_doc{n,t:nat}{p,en:nat | p < en; en <= t}(
     dst: &Buf >> _,
     omap: &Buf >> _
 ): [q:nat | p < q; q <= en] int(q) = let
+    prval () = doc_bounds(d)
     val b0 = doc_byte_at(d, p)
 in
-    if ige(b0, 65) andalso ile(b0, 90) then let
-        val () = push_cp(dst, omap, p, iadd(b0, 32))
+    if b0 >= 65 andalso b0 <= 90 then let
+        val () = push_cp(dst, omap, p, b0 + 32)
     in
         p + 1
-    end else if ige(b0, 192) andalso ile(b0, 223) then (
-        if p + 1 < en then let
-            val b1 = doc_byte_at(d, p + 1)
-        in
-            if ige(b1, 128) andalso ile(b1, 191) then let
-                val cp = decode_utf8_2(b0, b1)
-                val () = push_cp(dst, omap, p, fold_cp_2(cp))
+    end else if b0 >= 192 then (
+        if b0 <= 223 then (
+            if p + 1 < en then let
+                val b1 = doc_byte_at(d, p + 1)
             in
-                p + 2
+                if b1 >= 128 then (
+                    if b1 <= 191 then let
+                        val () = push_cp(dst, omap, p, fold_cp_2(decode_utf8_2(b0, b1)))
+                    in
+                        p + 2
+                    end else
+                        (push_raw(dst, omap, p, b0); p + 1)
+                ) else
+                    (push_raw(dst, omap, p, b0); p + 1)
             end else
                 (push_raw(dst, omap, p, b0); p + 1)
-        end else
+        ) else
             (push_raw(dst, omap, p, b0); p + 1)
     ) else
         (push_raw(dst, omap, p, b0); p + 1)
 end
 
-(* left bounds the bytes still to fold (en - p); every step consumes at least one. *)
-fun fold_loop_copy{c,p,en:nat | p <= en; en <= c} .<en-p>. (
+(* Every step consumes at least one of the bytes [p, en). *)
+fun fold_loop_copy{c,p,en:nat | p <= en; en <= c; c <= SZ_MAX} .<en-p>. (
     src: !BufN(c),
-    base: int,
     p: int(p),
     en: int(en),
     dst: &Buf >> _,
     omap: &Buf >> _
 ): void =
     if p < en then let
-        val nxt = step_copy(src, base, p, en, dst, omap)
+        val nxt = step_copy(src, p, en, dst, omap)
     in
-        fold_loop_copy(src, base, nxt, en, dst, omap)
+        fold_loop_copy(src, nxt, en, dst, omap)
     end else
         ()
 
@@ -157,67 +185,36 @@ fun fold_loop_doc{n,t:nat}{p,en:nat | p <= en; en <= t} .<en-p>. (
     end else
         ()
 
-(* The owned copy holds bufn_len bytes inside its capacity (proven by the type). *)
-fun fold_whole_copy{c:nat}(src: !BufN(c), base: int, dst: &Buf >> _, omap: &Buf >> _): void =
-    fold_loop_copy(src, base, 0, bufn_len(src), dst, omap)
-
-implement fold_range_buf(src, st, en, dst, omap) = let
-    val span = isub(en, st)
+(* The source is read in place through its capacity: it holds bufn_len bytes inside it. *)
+implement fold_whole_buf(src, dst, omap) = let
+    val () = buf_index_borrow(src)
+    val () = fold_loop_copy(src, 0, bufn_len(src), dst, omap)
 in
-    if igt(span, 0) then let
-        val dneed = iadd(buf_len(dst), imul(span, 2))
-        val oneed = iadd(buf_len(omap), imul(span, 8))
-        val () = buf_ensure(dst, dneed)
-        val () = buf_ensure(omap, oneed)
-        var copy = buf_make(span)
-        val () = buf_append_at(copy, src, st, span)
-        val () = buf_index_var(copy)
-        val () = fold_whole_copy(copy, st, dst, omap)
-        val () = buf_unindex_var(copy)
-    in
-        buf_free(copy)
-    end else
-        ()
+    buf_unindex_borrow(src)
 end
 
-implement fold_range_doc(d, st, en, dst, omap) = let
-    val span = isub(en, st)
-    val () =
-        if igt(span, 0) then let
-            val dneed = iadd(buf_len(dst), imul(span, 2))
-            val oneed = iadd(buf_len(omap), imul(span, 8))
-            val () = buf_ensure(dst, dneed)
-            val () = buf_ensure(omap, oneed)
-        in
-        end else
-            ()
+implement fold_range_bufn(src, st, en, dst, omap) = fold_loop_copy(src, st, en, dst, omap)
+
+(* The two ends are parsed by the document's gate (text_ix over the t + 1 positions 0..t). *)
+implement doc_span(d, st, en) = let
     val t = doc_text_len(d)
-    val [s:int] s = airlock_int(st)
-    val [e:int] e = airlock_int(en)
+    val rs = text_ix(t + 1, st)
 in
-    if s < 0 then
-        ()
-    else if e > t then (
-        if s >= t then
-            ()
-        else
-            fold_loop_doc(d, s, t, dst, omap)
-    ) else if s >= e then
-        ()
-    else
-        fold_loop_doc(d, s, e, dst, omap)
+    if rs.found then let
+        val s = rs.at
+    in
+        if en > t then
+            @(s, t)
+        else let
+            val re = text_ix(t + 1, en)
+        in
+            if re.found then
+                (if s < re.at then @(s, re.at) else @(s, s))
+            else
+                @(s, s)
+        end
+    end else
+        @(0, 0)
 end
 
-implement fold_range_bufn(src, st, en, dst, omap) = let
-    val span = isub(en, st)
-in
-    if igt(span, 0) then let
-        val dneed = iadd(buf_len(dst), imul(span, 2))
-        val oneed = iadd(buf_len(omap), imul(span, 8))
-        val () = buf_ensure(dst, dneed)
-        val () = buf_ensure(omap, oneed)
-    in
-        fold_loop_copy(src, 0, st, en, dst, omap)
-    end else
-        ()
-end
+implement fold_span_doc(d, st, en, dst, omap) = fold_loop_doc(d, st, en, dst, omap)

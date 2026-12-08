@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef TEST_TURKISH_FOLD_BUFFER_INITIAL_BYTES = 16
@@ -23,6 +25,7 @@ macdef TEST_SEARCH_MATCH_BUFFER_INITIAL_BYTES = 16
 macdef TEST_SEARCH_MATCH_VAULT_INITIAL_BYTES = 4
 
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
@@ -44,12 +47,10 @@ fun test_turkish_fold(): bool = let
     val () = buffer_append_string(b2, "ıstanbul")
     var f1 = buf_make(TEST_TURKISH_FOLD_BUFFER_INITIAL_BYTES)
     var o1 = buf_make(TEST_TURKISH_FOLD_BUFFER_INITIAL_BYTES)
-    val l1 = buf_len(b1)
-    val () = fold_range_buf(b1, 0, l1, f1, o1)
+    val () = fold_whole_buf(b1, f1, o1)
     var f2 = buf_make(TEST_TURKISH_FOLD_BUFFER_INITIAL_BYTES)
     var o2 = buf_make(TEST_TURKISH_FOLD_BUFFER_INITIAL_BYTES)
-    val l2 = buf_len(b2)
-    val () = fold_range_buf(b2, 0, l2, f2, o2)
+    val () = fold_whole_buf(b2, f2, o2)
     val eq = buffer_equal_from(f1, f2, 0)
     val () = buf_free(b1);
     val () = buf_free(b2)
@@ -61,12 +62,15 @@ in
     eq
 end
 
-(* Operators of the first two terms: words 0 and 4 (the terms hold 4 words each). *)
-fun first_two_ops{c:nat}(terms: !BufN(c)): bool =
-    if bufn_capacity(terms) >= 20 then
-        ieq(bufn_get32(terms, 0), 1) andalso ieq(bufn_get32(terms, 4), 2)
-    else
-        false
+(* Operators of the first two terms: words 0 and 4 (the terms hold 4 words each; two terms
+   fill 32 bytes, so reserving the 20 bytes read grows nothing when the parse found them). *)
+fun first_two_ops{c:nat}(terms: &BufN(c) >> BufN(m)): #[m:nat] bool = let
+    val () = bufn_reserve(terms, 20)
+    val op0 = bufn_get32(terms, 0)
+    val op1 = bufn_get32(terms, 4)
+in
+    ieq(op0, 1) andalso ieq(op1, 2)
+end
 
 fun test_query_parse(): bool = let
     var q = buf_make(TEST_QUERY_PARSE_BUFFER_INITIAL_BYTES)
@@ -99,7 +103,7 @@ in
 end
 
 (* 1 collapsed, 0 open, ~1 when the node i is not in the document. *)
-fun collapsed_state{n,t:nat}(d: !DocOf(n, t), i: int): int =
+fun collapsed_state{n,t:nat}(d: !DocOf(n, t), i: int): [r:int | ~1 <= r; r <= 1] int(r) =
     case+ node_ix(doc_node_count(d), i) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = k} =>

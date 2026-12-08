@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef IX_EXTRACT_DOC_FBUF_INITIAL_BYTES = 256
@@ -10,6 +12,7 @@ macdef HANDLE_DIR_CHILD_NAME_INITIAL_BYTES = 256
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
@@ -21,43 +24,18 @@ staload "ui_workspace/common/ui_common.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
-(* The path's last three bytes are read under one capacity guard. *)
-fun md_suffix{c:nat}(b: !BufN(c), length: int): bool = let
-    val n = airlock_int(length)
-in
-    if n >= 3 then (
-        if n <= bufn_capacity(b) then
-            ieq(bufn_get(b, n - 3), CHAR_DOT)
-                andalso ieq(bufn_get(b, n - 2), 109)
-                andalso ieq(bufn_get(b, n - 1), 100)
-        else
-            false
-    ) else
-        false
-end
-
-fun ends_with_md(b: &Buf >> _): bool = let
-    val n = buf_len(b)
-    val () = buf_index_var(b)
-    val r = md_suffix(b, n)
-    val () = buf_unindex_var(b)
-in
-    r
-end
-
 (* The folded text holds f bytes inside its capacity c (checked once per leaf);
    every trigram at p has p + 3 <= f, so its three bytes are in range. *)
-fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (
+fun feed_trigrams{c,f,p,fi:nat | f <= c; p <= f; c <= SZ_MAX} .<f-p>. (
     ixb: &Buf >> _,
-    fid: int,
+    fid: int(fi),
     fbuf: !BufN(c),
     f: int(f),
     p: int(p)
 ): void =
     if p + 3 <= f then let
-        (* A false result means the filter holds no bytes for this file: the file is
-       then never excluded by the filter, so no trigram is lost. *)
-        val _ = ix_bloom_set_trigram(
+        (* false: the filter holds no bytes for this file, which it then never excludes *)
+        val _ = ix_bloom_set_bytes(
             ixb,
             fid,
             bufn_get(fbuf, p),
@@ -69,28 +47,50 @@ fun feed_trigrams{c,f,p:nat | f <= c; p <= f} .<f-p>. (
     end else
         ()
 
-fun feed_checked{c:nat}(ixb: &Buf >> _, fid: int, fbuf: !BufN(c)): void =
+fun feed_checked{c,fi:nat | c <= SZ_MAX}(ixb: &Buf >> _, fid: int(fi), fbuf: !BufN(c)): void =
     feed_trigrams(ixb, fid, fbuf, bufn_len(fbuf), 0)
 
-fun feed_bloom_leaf{nD1,tD1:nat}(
+(* The leaf's range is read through the document's gate; a part shorter than a trigram feeds
+   nothing (its fold is never longer than the part). *)
+fun feed_bloom_leaf{nD1,tD1,fi:nat}(
     d: !DocOf(nD1, tD1),
-    fid: int,
+    fid: int(fi),
     ixb: &Buf >> _,
     cs: int,
     ce: int,
     fbuf: &Buf >> _,
     omap: &Buf >> _
-): void =
-    if ige(isub(ce, cs), 3) then let
+): void = let
+    val @(s, e) = doc_span(d, cs, ce)
+in
+    if e - s >= 3 then let
         val () = buf_clear(fbuf)
         val () = buf_clear(omap)
-        val () = fold_range_doc(d, cs, ce, fbuf, omap)
+        val () = fold_span_doc(d, s, e, fbuf, omap)
         val () = buf_index_var(fbuf)
         val () = feed_checked(ixb, fid, fbuf)
         val () = buf_unindex_var(fbuf)
     in
     end else
         ()
+end
+
+(* The folded text of the part [cs, ce) of the document is appended to the pool; the result is
+   its offset and length there. *)
+fun fold_into_pool{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    cs: int,
+    ce: int,
+    ixp: &Buf >> _,
+    omap: &Buf >> _
+): @(Sz, int) = let
+    val toff = buf_len(ixp)
+    val () = buf_clear(omap)
+    val @(s, e) = doc_span(d, cs, ce)
+    val () = fold_span_doc(d, s, e, ixp, omap)
+in
+    @(toff, buf_len(ixp) - toff)
+end
 
 fun extract_heading{nD1,tD1:nat}{i:nat | i < nD1}(
     d: !DocOf(nD1, tD1),
@@ -113,13 +113,11 @@ fun extract_heading{nD1,tD1:nat}{i:nat | i < nD1}(
             ce0
         else
             doc_node_end_at(d, i)
-    val toff = buf_len(ixp)
-    val () = buf_clear(omap)
-    val () = fold_range_doc(d, cs, ce, ixp, omap)
-    val tlen = isub(buf_len(ixp), toff)
+    val @(toff, tlen) = fold_into_pool(d, cs, ce, ixp, omap)
     val line = doc_line_of(d, cs)
     val aux = doc_node_aux_at(d, i)
-    val _ = ix_sym_add(
+in
+    ix_sym_add(
         ixs,
         fid,
         kind_code(k),
@@ -130,7 +128,6 @@ fun extract_heading{nD1,tD1:nat}{i:nat | i < nD1}(
         tlen,
         aux
     )
-in
 end
 
 fun extract_child_sym{nD1,tD1:nat}{i:nat | i < nD1}(
@@ -151,12 +148,10 @@ in
     | @{found = true, at = c} => let
             val cs = doc_node_start_at(d, c)
             val ce = doc_node_end_at(d, c)
-            val toff = buf_len(ixp)
-            val () = buf_clear(omap)
-            val () = fold_range_doc(d, cs, ce, ixp, omap)
-            val tlen = isub(buf_len(ixp), toff)
+            val @(toff, tlen) = fold_into_pool(d, cs, ce, ixp, omap)
             val line = doc_line_of(d, cs)
-            val _ = ix_sym_add(
+        in
+            ix_sym_add(
                 ixs,
                 fid,
                 kind_code(k),
@@ -167,7 +162,6 @@ in
                 tlen,
                 aux
             )
-        in
         end
 end
 
@@ -183,13 +177,10 @@ fun extract_sym_leaf{nD1,tD1:nat}{i:nat | i < nD1}(
 ): void = let
     val cs = doc_node_start_at(d, i)
     val ce = doc_node_end_at(d, i)
-    val toff = buf_len(ixp)
-    val () = buf_clear(omap)
-    val () = fold_range_doc(d, cs, ce, ixp, omap)
-    val tlen = isub(buf_len(ixp), toff)
+    val @(toff, tlen) = fold_into_pool(d, cs, ce, ixp, omap)
     val line = doc_line_of(d, cs)
-    val _ = ix_sym_add(ixs, fid, kind_code(k), cs, ce, line, toff, tlen, aux)
 in
+    ix_sym_add(ixs, fid, kind_code(k), cs, ce, line, toff, tlen, aux)
 end
 
 fun extract_one_sym{nD1,tD1:nat}{i:nat | i < nD1}(
@@ -228,9 +219,9 @@ fun is_searchable_leaf(k: NodeKind, flags: int): bool =
     else
         true
 
-fun extract_node{nD1,tD1:nat}{i:nat | i < nD1}(
+fun extract_node{nD1,tD1,fi:nat}{i:nat | i < nD1}(
     d: !DocOf(nD1, tD1),
-    fid: int,
+    fid: int(fi),
     i: int(i),
     ixs: &Buf >> _,
     ixp: &Buf >> _,
@@ -250,10 +241,10 @@ in
 end
 
 (* Each step extracts one of the n nodes. *)
-fun extract_loop{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
+fun extract_loop{nD1,tD1,fi:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
     n: int(nD1),
-    fid: int,
+    fid: int(fi),
     i: int(i),
     ixs: &Buf >> _,
     ixp: &Buf >> _,
@@ -264,6 +255,7 @@ fun extract_loop{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     if i >= n then
         ()
     else let
+        prval () = doc_bounds(d)
         val () = extract_node(d, fid, i, ixs, ixp, ixb, fbuf, omap)
     in
         extract_loop(d, n, fid, i + 1, ixs, ixp, ixb, fbuf, omap)
@@ -283,61 +275,52 @@ end
    (0 = empty). Replaces a scan of every known file per directory entry, which
    made cataloging a 5000-note vault quadratic in the number of files.
    The table, the path pool and the probed path are viewed through their
-   capacities for one lookup; each stored range is checked once per record. *)
+   capacities for one lookup; each stored range is read by its gate (path_range). *)
 macdef PATH_HASH_MODULUS = 16777213
 macdef PATH_HASH_MULTIPLIER = 31
 macdef PATH_TABLE_MIN_SLOTS = 1024
+macdef PATH_HASH_SEED = 7
 
-fun hash_bytes{c,i,e:nat | e <= c; i <= e} .<e-i>. (
+(* The hash stays below the modulus, so h * 31 plus a byte fits an int. *)
+fun hash_bytes{c,i,e:nat | e <= c; i <= e; c <= SZ_MAX} .<e-i>. (
     b: !BufN(c),
     i: int(i),
     e: int(e),
-    h: int
-): int =
+    h: natLt(16777213)
+): natLt(16777213) =
     if i >= e then
         h
     else
-        hash_bytes(
-            b,
-            i + 1,
-            e,
-            imod(iadd(imul(h, PATH_HASH_MULTIPLIER), bufn_get(b, i)), PATH_HASH_MODULUS)
-        )
+        hash_bytes(b, i + 1, e, (h * PATH_HASH_MULTIPLIER + bufn_get(b, i)) % PATH_HASH_MODULUS)
 
-(* The probed path hashes from byte 0; the hash is a non-negative value (bytes
-   are unsigned). The test is the proof; the logged fallback (slot hash 0) is
-   never reached by a hash of bytes, and the slot only places the probe. *)
-fun hash_whole{c:nat}(b: !BufN(c)): [h:nat] int(h) = let
-    val h = airlock_int(hash_bytes(b, 0, bufn_len(b), 7))
-in
-    if h >= 0 then
-        h
-    else let
-        val () = println!("event=ix_build status=rejected reason=negative_path_hash value=", h)
-    in
-        0
-    end
-end
+(* The probed path hashes from byte 0. *)
+fun hash_whole{c:nat | c <= SZ_MAX}(b: !BufN(c)): natLt(16777213) =
+    hash_bytes(b, 0, bufn_len(b), PATH_HASH_SEED)
 
-(* A stored path range [at, at + length) is checked once against the pool; a
-   range outside it is rejected with ~1 (the record is not indexable). *)
-fun range_hash{c:nat}(b: !BufN(c), at: int, length: int): int = let
-    val a = airlock_int(at)
-    val l = airlock_int(length)
+(* The gate of a stored path range: record i's offset and length words read against the
+   pool. The range [o, o + l) inside the pool, or the typed sentinel ~1 (a record whose range
+   is outside the pool is not indexable). *)
+fun path_range{n,c:nat | c <= SZ_MAX}{i:nat | i < n}(
+    ixf: !IxFilesOf(n),
+    ixp: !BufN(c),
+    fid: int(i)
+): [o,l:int | (0 <= o && 0 <= l && o + l <= c) || (o == ~1 && l == 0)] @(int(o), int(l)) = let
+    val o = ix_file_get(ixf, fid, IX_F_PATHOFF)
+    val l = ix_file_get(ixf, fid, IX_F_PATHLEN)
 in
-    if a >= 0 then (
+    if o >= 0 then (
         if l >= 0 then (
-            if a + l <= bufn_capacity(b) then
-                hash_bytes(b, a, a + l, 7)
+            if l <= bufn_capacity(ixp) - o then
+                @(o, l)
             else
-                ~1
+                @(~1, 0)
         ) else
-            ~1
+            @(~1, 0)
     ) else
-        ~1
+        @(~1, 0)
 end
 
-fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l} .<l-i>. (
+fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l; c <= SZ_MAX} .<l-i>. (
     ixp: !BufN(c),
     o: int(o),
     p: !BufN(pc),
@@ -351,87 +334,75 @@ fun path_match{c,pc,o,l,i:nat | o + l <= c; l <= pc; i <= l} .<l-i>. (
     else
         path_match(ixp, o, p, l, i + 1)
 
-(* The stored entry is a record id read from the table: parsed once, a record the
-   catalog does not hold is not a match. *)
-fun same_path_at{n,c,pc:nat}{i:nat | i < n}(
+(* Record i holds the probed path: its stored range has the path's length and the same bytes. *)
+fun same_path_at{n,c,pc:nat | c <= SZ_MAX; pc <= SZ_MAX}{i:nat | i < n}(
     ixf: !IxFilesOf(n),
     ixp: !BufN(c),
     fid: int(i),
     path: !BufN(pc)
 ): bool = let
-    val poff = ix_file_get(ixf, fid, IX_F_PATHOFF)
-    val plen = ix_file_get(ixf, fid, IX_F_PATHLEN)
-    val o = airlock_int(poff)
-    val l = airlock_int(plen)
+    val @(o, l) = path_range(ixf, ixp, fid)
 in
-    if ieq(plen, bufn_len(path)) then (
-        if o >= 0 then (
-            if l >= 0 then (
-                if o + l <= bufn_capacity(ixp) then (
-                    if l <= bufn_capacity(path) then
-                        path_match(ixp, o, path, l, 0)
-                    else
-                        false
-                ) else
-                    false
-            ) else
-                false
-        ) else
+    if o >= 0 then (
+        if l = bufn_len(path) then
+            path_match(ixp, o, path, l, 0)
+        else
             false
     ) else
         false
 end
 
-fun same_path{n,c,pc:nat}(ixf: !IxFilesOf(n), ixp: !BufN(c), fid: int, path: !BufN(pc)): bool =
-    case+ ix_file_ix(ixf, fid) of
-    | ~Some_vt(i) => same_path_at(ixf, ixp, i, path)
-    | ~None_vt() => false
-
 (* A slot of a table of capacity tc is a word index k with 4k + 4 <= tc. The
    table has tc / 4 slots; the successor wraps to slot 0 past the last one. *)
-fun next_slot{tc,k:nat | 4 * k + 4 <= tc}(
+fun next_slot{tc,k:nat | 4 * k + 4 <= tc; tc <= SZ_MAX}(
     tc: int(tc),
     k: int(k)
 ): [j:nat | 4 * j + 4 <= tc] int(j) = if 4 * (k + 1) + 4 <= tc then k + 1 else 0
 
-fun probe{nf,n,tc,c,pc,k:nat | 4 * k + 4 <= tc} .<n>. (
+(* The stored entry is a record id + 1 read from the table: an entry naming no record of the
+   catalog (outside 1..nf) is not a match. The result is the record or the typed sentinel ~1. *)
+fun probe{nf,n,tc,c,pc,k:nat | 4 * k + 4 <= tc; tc <= SZ_MAX; c <= SZ_MAX; pc <= SZ_MAX} .<n>. (
     left: int(n),
     table: !BufN(tc),
     ixf: !IxFilesOf(nf),
     ixp: !BufN(c),
     path: !BufN(pc),
     slot: int(k)
-): int =
+): [r:int | ~1 <= r; r < nf] int(r) =
     if left = 0 then
         ~1
     else let
         val entry = bufn_get32(table, slot)
     in
-        if ieq(entry, 0) then
+        if entry = 0 then
             ~1
-        else if same_path(ixf, ixp, isub(entry, 1), path) then
-            isub(entry, 1)
-        else
+        else if entry > 0 then (
+            if entry <= ix_file_count(ixf) then (
+                if same_path_at(ixf, ixp, entry - 1, path) then
+                    entry - 1
+                else
+                    probe(left - 1, table, ixf, ixp, path, next_slot(bufn_capacity(table), slot))
+            ) else
+                probe(left - 1, table, ixf, ixp, path, next_slot(bufn_capacity(table), slot))
+        ) else
             probe(left - 1, table, ixf, ixp, path, next_slot(bufn_capacity(table), slot))
     end
 
-fun table_find{nf,tc,c,pc:nat}(
+fun table_find{nf,tc,c,pc:nat | tc <= SZ_MAX; c <= SZ_MAX; pc <= SZ_MAX}(
     table: !BufN(tc),
     ixf: !IxFilesOf(nf),
     ixp: !BufN(c),
     path: !BufN(pc)
-): int = let
+): [r:int | ~1 <= r; r < nf] int(r) = let
     val slots = bufn_capacity(table) / WORD32_BYTES
 in
-    if slots > 0 then let
-        val (_ | start) = nmod2_g1int_int1<intknd>(hash_whole(path), slots)
-    in
-        probe(slots, table, ixf, ixp, path, start)
-    end else
+    if slots > 0 then
+        probe(slots, table, ixf, ixp, path, hash_whole(path) % slots)
+    else
         ~1
 end
 
-fun free_slot{n,tc,k:nat | 4 * k + 4 <= tc} .<n>. (
+fun free_slot{n,tc,k:nat | 4 * k + 4 <= tc; tc <= SZ_MAX} .<n>. (
     left: int(n),
     table: !BufN(tc),
     slot: int(k)
@@ -443,38 +414,32 @@ fun free_slot{n,tc,k:nat | 4 * k + 4 <= tc} .<n>. (
     else
         free_slot(left - 1, table, next_slot(bufn_capacity(table), slot))
 
-fun put_hashed{tc,h:nat}(table: !BufN(tc), h: int(h), v: int): void = let
+fun put_hashed{tc,h:nat | tc <= SZ_MAX}(table: !BufN(tc), h: int(h), v: int): void = let
     val slots = bufn_capacity(table) / WORD32_BYTES
 in
-    if slots > 0 then let
-        val (_ | start) = nmod2_g1int_int1<intknd>(h, slots)
-    in
-        bufn_set32(table, free_slot(slots, table, start), v)
-    end else
+    if slots > 0 then
+        bufn_set32(table, free_slot(slots, table, h % slots), v)
+    else
         ()
 end
 
 (* A stored record whose path range is outside the pool is not indexed. *)
-fun table_put{n,tc,c:nat}{i:nat | i < n}(
+fun table_put{n,tc,c:nat | tc <= SZ_MAX; c <= SZ_MAX; 32 * n <= SZ_MAX}{i:nat | i < n}(
     table: !BufN(tc),
     ixf: !IxFilesOf(n),
     ixp: !BufN(c),
     fid: int(i)
 ): void = let
-    val h = airlock_int(range_hash(
-        ixp,
-        ix_file_get(ixf, fid, IX_F_PATHOFF),
-        ix_file_get(ixf, fid, IX_F_PATHLEN)
-    ))
+    val @(o, l) = path_range(ixf, ixp, fid)
 in
-    if h >= 0 then
-        put_hashed(table, h, iadd(fid, 1))
+    if o >= 0 then
+        put_hashed(table, hash_bytes(ixp, o, o + l, PATH_HASH_SEED), fid + 1)
     else
         ()
 end
 
 (* left records remain from fid on, fid + left <= n: every id is below n. *)
-fun table_fill{n,k,tc,c,i:nat | i + k <= n} .<k>. (
+fun table_fill{n,k,tc,c,i:nat | i + k <= n; tc <= SZ_MAX; c <= SZ_MAX; 32 * n <= SZ_MAX} .<k>. (
     left: int(k),
     table: !BufN(tc),
     ixf: !IxFilesOf(n),
@@ -494,7 +459,7 @@ fun table_find_open{nf:nat}(
     ixf: !IxFilesOf(nf),
     ixp: &Buf >> _,
     path: &Buf >> _
-): int = let
+): [r:int | ~1 <= r; r < nf] int(r) = let
     val () = buf_index_var(table)
     val () = buf_index_var(ixp)
     val () = buf_index_var(path)
@@ -506,10 +471,14 @@ in
     found
 end
 
-fun table_put_path(table: &Buf >> _, path: &Buf >> _, fid: int): void = let
+fun table_put_path{fi:nat | fi < SZ_MAX}(
+    table: &Buf >> _,
+    path: &Buf >> _,
+    fid: int(fi)
+): void = let
     val () = buf_index_var(table)
     val () = buf_index_var(path)
-    val () = put_hashed(table, hash_whole(path), iadd(fid, 1))
+    val () = put_hashed(table, hash_whole(path), fid + 1)
     val () = buf_unindex_var(path)
 in
     buf_unindex_var(table)
@@ -524,19 +493,25 @@ in
     buf_unindex_var(table)
 end
 
-(* At most half full: rebuilt at twice the size when it would pass that. *)
+(* The slot count doubles from PATH_TABLE_MIN_SLOTS until it reaches need; it stays below
+   2 * need + PATH_TABLE_MIN_SLOTS. *)
+fun table_slots{n,s,k:nat | s <= 2 * k + 1024; k <= 67108864} .<n>. (
+    left: int(n),
+    slots: int(s),
+    need: int(k)
+): [r:nat | r <= 2 * k + 1024] int(r) =
+    if left = 0 then
+        slots
+    else if slots >= need then
+        slots
+    else
+        table_slots(left - 1, 2 * slots, need)
+
+(* At most half full: rebuilt at twice the size when it would pass that. The catalog's
+   records fit a size (32 bytes each), so the need and the table bytes fit one too. *)
 fun table_make{n:nat}(ixf: !IxFilesOf(n), ixp: &Buf >> _): Buf = let
     val files = ix_file_count(ixf)
-
-    fun size{n,s:nat} .<n>. (left: int(n), slots: int(s), need: int): [r:nat] int(r) =
-        if left = 0 then
-            slots
-        else if slots >= need then
-            slots
-        else
-            size(left - 1, 2 * slots, need)
-
-    val slots = size(32, PATH_TABLE_MIN_SLOTS, 2 * (files + 1))
+    val slots = table_slots(32, PATH_TABLE_MIN_SLOTS, 2 * (files + 1))
     val bytes = WORD32_BYTES * slots
     var table: Buf = buf_make(bytes)
     val () = buf_zero(table)
@@ -547,7 +522,7 @@ in
 end
 
 fun table_reserve{n:nat}(table: &Buf >> _, ixf: !IxFilesOf(n), ixp: &Buf >> _): void =
-    if ilt(imul(iadd(ix_file_count(ixf), 1), 2), idiv(buf_len(table), WORD32_BYTES)) then
+    if (ix_file_count(ixf) + 1) * 2 < buf_len(table) / WORD32_BYTES then
         ()
     else let
         val () = buf_free(table)
@@ -556,25 +531,37 @@ fun table_reserve{n:nat}(table: &Buf >> _, ixf: !IxFilesOf(n), ixp: &Buf >> _): 
         ()
     end
 
-(* A known file: its stored size and mtime are compared and refreshed. false when
-   the table entry names no record of the catalog (the file is then added as new). *)
-fun refresh_known{n:nat}(ixf: !IxFilesOf(n), existing: int, sz: int, mt: int): bool =
-    case+ ix_file_ix(ixf, existing) of
-    | ~Some_vt(i) => let
-            val prev_sz = ix_file_get(ixf, i, IX_F_SIZE)
-            val prev_mt = ix_file_get(ixf, i, IX_F_MTIME)
-            val changed = ine(prev_sz, sz) orelse ine(prev_mt, mt)
-            val () =
-                if changed then
-                    ix_file_set(ixf, i, IX_F_STATE, 1)
-                else
-                    ()
-            val () = ix_file_set(ixf, i, IX_F_SIZE, sz)
-            val () = ix_file_set(ixf, i, IX_F_MTIME, mt)
-        in
-            true
-        end
-    | ~None_vt() => false
+(* A known file: its stored size and mtime are compared and refreshed. *)
+fun refresh_known{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), i: int(i), sz: int, mt: int): void = let
+    val prev_sz = ix_file_get(ixf, i, IX_F_SIZE)
+    val prev_mt = ix_file_get(ixf, i, IX_F_MTIME)
+    val changed = ine(prev_sz, sz) orelse ine(prev_mt, mt)
+    val () =
+        if changed then
+            ix_file_set(ixf, i, IX_F_STATE, 1)
+        else
+            ()
+    val () = ix_file_set(ixf, i, IX_F_SIZE, sz)
+in
+    ix_file_set(ixf, i, IX_F_MTIME, mt)
+end
+
+(* true when the table names a record of the catalog with this path (then refreshed). *)
+fun refresh_if_known{n:nat}(
+    ixf: !IxFilesOf(n),
+    ixp: &Buf >> _,
+    table: &Buf >> _,
+    path: &Buf >> _,
+    sz: int,
+    mt: int
+): bool = let
+    val existing = table_find_open(table, ixf, ixp, path)
+in
+    if existing >= 0 then
+        (refresh_known(ixf, existing, sz, mt); true)
+    else
+        false
+end
 
 fun register_file(
     ixf: &IxFiles >> _,
@@ -583,22 +570,18 @@ fun register_file(
     path: &Buf >> _,
     sz: int,
     mt: int
-): int = let
-    val existing = table_find_open(table, ixf, ixp, path)
-in
-    if ige(existing, 0) andalso refresh_known(ixf, existing, sz, mt) then
-        existing
+): void =
+    if refresh_if_known(ixf, ixp, table, path, sz, mt) then
+        ()
     else let
         val poff = buf_len(ixp)
         val plen = buf_len(path)
         val () = buffer_append_range(ixp, path, 0, plen)
         val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
         val () = table_reserve(table, ixf, ixp)
-        val () = table_put_path(table, path, fid)
     in
-        fid
+        table_put_path(table, path, fid)
     end
-end
 
 (* A note's size and mtime as the walk registers them (os anth_size_mtime): -1 and -1 for a
    file that is gone, size -1 above 2 GiB. *)
@@ -616,22 +599,20 @@ fun stamp_mtime(st: !Option_vt(FileStamp)): int =
     | Some_vt(x) => g0int2int_lint_int(x.seconds)
     | None_vt() => ~1
 
-fun first_is_dot{c:nat}(name: !BufN(c)): bool =
-    if bufn_capacity(name) >= 1 then
-        ieq(bufn_get(name, 0), CHAR_DOT)
-    else
-        false
-
-fun is_dot_or_empty(name: &Buf >> _): bool =
-    if ieq(buf_len(name), 0) then
+(* An empty name, or one whose first byte (inside its length) is a dot. *)
+fun empty_or_dot{c:nat}(name: !BufN(c)): bool =
+    if bufn_len(name) = 0 then
         true
-    else let
-        val () = buf_index_var(name)
-        val r = first_is_dot(name)
-        val () = buf_unindex_var(name)
-    in
-        r
-    end
+    else
+        ieq(bufn_get(name, 0), CHAR_DOT)
+
+fun is_dot_or_empty(name: &Buf >> _): bool = let
+    val () = buf_index_var(name)
+    val r = empty_or_dot(name)
+    val () = buf_unindex_var(name)
+in
+    r
+end
 
 fun frames_free{s,m:nat} .<s>. (fs: IxFrames(s, m)): void =
     case+ fs of
@@ -766,7 +747,7 @@ fun advance{s,m:nat} .<s,m>. (
                                         )
                                         var tb = table
                                         var path = child
-                                        val _ = register_file(ixf, ixp, tb, path, sz, mt)
+                                        val () = register_file(ixf, ixp, tb, path, sz, mt)
                                         val () = buf_free(path)
                                     in
                                         advance(
