@@ -82,4 +82,8 @@ in
         end
 end
 
-implement reverse_test_cache() = filled() + unfinished() + invalid_fields()
+(* The work budget charges a reverse slot 24 bytes per coverage row (OT_COVERAGE_ROW_BYTES in
+   ot_reverse_lookup_work.sats), the size of the row descriptor: the unit follows the layout. *)
+fun row_unit(): Nat = if sizeof<OtCoverageInfo> = i2sz(24) then 0 else 1
+
+implement reverse_test_cache() = filled() + unfinished() + invalid_fields() + row_unit()
