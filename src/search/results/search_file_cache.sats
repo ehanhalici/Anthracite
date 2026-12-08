@@ -4,6 +4,7 @@
    fixed list of SEARCH_FILE_CACHE_BUCKETS chains. Cleanup is delayed: nothing
    is released until the budget is passed, then the whole cache is dropped. *)
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "effect/need.sats"
 
 (* The bucket count is an index: it is the termination metric of the bucket
@@ -17,7 +18,7 @@ staload "effect/need.sats"
    (m <= n, proven when the entry is made): comparing it reads no unchecked byte. *)
 datavtype FileEntries(int) =
     | FileEntriesNil(0)
-    | {c,n,m:nat | m <= n} FileEntriesCons(c + 1) of (
+    | {c,n,m:nat | m <= n; n <= SZ_MAX} FileEntriesCons(c + 1) of (
           BufN(n),
           int(m),
           SourceStamp,

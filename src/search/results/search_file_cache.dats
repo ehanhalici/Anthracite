@@ -2,8 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "search/results/search_file_cache.sats"
@@ -12,6 +15,9 @@ macdef SEARCH_FILE_CACHE_BUCKETS = 128
 macdef SEARCH_FILE_CACHE_BUDGET_BYTES = 67108864
 macdef PATH_HASH_MULTIPLIER = 31
 macdef PATH_HASH_MODULUS = 16777213
+
+(* The proven negation of the literal: a plain ~1 compiles to a checked operation. *)
+macdef NO_BUCKET = arith_neg(1)
 
 (* All buckets start empty, so building from the back is the same list. *)
 fun buckets_make{n,m:nat} .<n>. (left: int(n), built: FileBuckets(m)): FileBuckets(n + m) =
@@ -65,10 +71,22 @@ fun hash_text{n:nat} .<n>. (left: int(n), text: string, i: int, h: int): int =
             imod(iadd(imul(h, PATH_HASH_MULTIPLIER), c_str_byte(text, i)), PATH_HASH_MODULUS)
         )
 
-fun bucket_of{n:nat}(path: string, length: int(n)): int =
-    imod(hash_text(length, path, 0, 7), SEARCH_FILE_CACHE_BUCKETS)
+(* The one gate of the bucket list: the hash taken modulo the bucket count, parsed against it.
+   The result is the bucket itself when 0 <= k < 128 and the typed sentinel ~1 otherwise (the
+   remainder of a negative hash), so the walks below hold a proven bucket. *)
+fun bucket_ix{n:nat}(path: string, length: int(n)): [k:int | ~1 <= k; k < 128] int(k) = let
+    val [j:int] j = airlock_int(imod(hash_text(length, path, 0, 7), SEARCH_FILE_CACHE_BUCKETS))
+in
+    if j >= 0 then (
+        if j < SEARCH_FILE_CACHE_BUCKETS then
+            j
+        else
+            NO_BUCKET
+    ) else
+        NO_BUCKET
+end
 
-fun same_text{n,m,i:nat | m <= n; i <= m} .<m-i>. (
+fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
     b: !BufN(n),
     m: int(m),
     text: string,
@@ -79,13 +97,15 @@ fun same_text{n,m,i:nat | m <= n; i <= m} .<m-i>. (
     else
         true
 
-fun is_path{n,m:nat | m <= n}(b: !BufN(n), m: int(m), path: string): bool =
+fun is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string): bool =
     ieq(m, c_strlen(path)) andalso same_text(b, m, path, 0)
 
 fun copy_of(b: !Buf): Buf = let
-    val n = buf_len(b)
+    val () = buf_index_borrow(b)
+    val n = bufn_len(b)
     var c = buf_make(imax(1, n))
-    val () = buf_append_at(c, b, 0, n)
+    val () = buf_append_range(c, b, 0, n)
+    val () = buf_unindex_borrow(b)
 in
     c
 end
@@ -158,9 +178,9 @@ in
     r
 end
 
-fun bucket_take{n:nat} .<n>. (
+fun bucket_take{n,j:nat} .<n>. (
     b: &FileBuckets(n) >> _,
-    k: int,
+    k: int(j),
     path: string,
     now: SourceStamp,
     bytes: &int >> _
@@ -169,10 +189,10 @@ fun bucket_take{n:nat} .<n>. (
     | FileBucketsNil() => None_vt()
     | @FileBucketsCons(e, rest) => let
             val r = (
-                if ieq(k, 0) then
+                if k = 0 then
                     chain_take(e, path, now, bytes)
                 else
-                    bucket_take(rest, isub(k, 1), path, now, bytes)
+                    bucket_take(rest, k - 1, path, now, bytes)
             ): Option_vt(Buf)
             prval () = fold@(b)
         in
@@ -192,15 +212,15 @@ in
         end
 end
 
-fun bucket_put{n:nat} .<n>. (b: &FileBuckets(n) >> _, k: int, entry: FileChain): void =
+fun bucket_put{n,j:nat} .<n>. (b: &FileBuckets(n) >> _, k: int(j), entry: FileChain): void =
     case+ b of
     | FileBucketsNil() => chain_free(entry)
     | @FileBucketsCons(e, rest) => let
             val () = (
-                if ieq(k, 0) then
+                if k = 0 then
                     chain_push(e, entry)
                 else
-                    bucket_put(rest, isub(k, 1), entry)
+                    bucket_put(rest, k - 1, entry)
             ): void
             prval () = fold@(b)
         in
@@ -208,7 +228,7 @@ fun bucket_put{n:nat} .<n>. (b: &FileBuckets(n) >> _, k: int, entry: FileChain):
         end
 
 (* The path owner holds its path in bufn_len bytes, inside its capacity. *)
-fun entry_of{n:nat}(path: BufN(n), now: SourceStamp, data: Buf): FileChain = let
+fun entry_of{n:nat | n <= SZ_MAX}(path: BufN(n), now: SourceStamp, data: Buf): FileChain = let
     val m = bufn_len(path)
 in
     FileChain(FileEntriesCons(path, m, now, data, FileEntriesNil()))
@@ -235,8 +255,14 @@ fun keep{n:nat}(
             bytes := 0
         end else
             ()
-    val () =
-        bucket_put(buckets, bucket_of(path, length), entry_make(path, length, now, copy_of(data)))
+    val k = bucket_ix(path, length)
+    val entry = entry_make(path, length, now, copy_of(data))
+    val () = (
+        if k >= 0 then
+            bucket_put(buckets, k, entry)
+        else
+            chain_free(entry)
+    )
     val () = bytes := iadd(bytes, buf_len(data))
     prval () = fold@(cache)
 in
@@ -250,7 +276,13 @@ fun cached{n:nat}(
     now: SourceStamp
 ): Option_vt(Buf) = let
     val+ @FileCache(buckets, bytes) = cache
-    val r = bucket_take(buckets, bucket_of(path, length), path, now, bytes)
+    val k = bucket_ix(path, length)
+    val r = (
+        if k >= 0 then
+            bucket_take(buckets, k, path, now, bytes)
+        else
+            None_vt()
+    ): Option_vt(Buf)
     prval () = fold@(cache)
 in
     r
