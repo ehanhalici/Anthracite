@@ -73,9 +73,9 @@ in
     output
 end
 
-fun accepted(extensions: ScriptExtensions, expected: int, path: string): bool = let
-    val+ ~ScriptExtensions(bn, count, total) = extensions
-    val out = buf_index_close(bn)
+(* The bytes the reader's gate accepted, written when the tag count the rows add up to is the
+   header's. *)
+fun accepted(out: Buf, expected: int, total: int, path: string): bool = let
     val written =
         if ieq(expected, total) then
             fs_write_buf(path, out, buf_len(out))
@@ -94,11 +94,19 @@ fun write_sorted{c,t:nat}(
     path: string
 ): bool = let
     val expected = rows_offsets(rows, count)
-    val b = assembled(rows, tags, count, total)
+    val b = buf_index_open(assembled(rows, tags, count, total))
 in
-    case+ script_extensions_parse(b) of
-    | ~ScriptExtensionsRejected(e) => false
-    | ~ScriptExtensionsAccepted(extensions) => accepted(extensions, expected, path)
+    case+ script_extensions_of(b) of
+    | ~ScriptExtensionsRejected(e) => let
+            val () = bufn_free(b)
+        in
+            false
+        end
+    | ~ScriptExtensionsAccepted(extensions) => let
+            val () = script_extensions_dispose(extensions)
+        in
+            accepted(buf_index_close(b), expected, total, path)
+        end
 end
 
 (* The tag pairs are ordered by their second word, then stably by their first. *)

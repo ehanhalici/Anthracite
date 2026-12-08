@@ -1,56 +1,58 @@
 #include "data_text/script/script_internal.hats"
 staload "data_text/source/text_source.sats"
 
-fun rejected{c:nat}(b: BufN(c), failure: PropertyFailure): ScriptExtensionsRead = let
-    val () = bufn_free(b)
-in
+fn rejected(failure: PropertyFailure):<> ScriptExtensionsRead =
     ScriptExtensionsRejected(@{failure = failure, code = 0})
-end
 
-(* The most rows and tags a table of at most SZ_MAX bytes holds: (SZ_MAX - 16) / 16 and
-   (SZ_MAX - 16) / 4. A header word above them names a table longer than any buffer. *)
+(* The most rows and tags a table of at most SZ_MAX bytes holds (SCRIPT_EXTENSIONS_ROWS_MAX and
+   SCRIPT_EXTENSIONS_TAGS_MAX): a header word above them names a table longer than any buffer. *)
 macdef SCRIPT_EXTENSIONS_MAX_ROWS = 67108862
 macdef SCRIPT_EXTENSIONS_MAX_TAGS = 268435451
 
 (* The header fixes n rows and m tags; the length is exactly the header, the rows and the tags,
    so the capacity covers every row and tag word (the length is at most the capacity). *)
-fun sized{c,l:nat | c <= SZ_MAX; 16 <= l; l <= c}(
-    b: BufN(c),
+fn sized{c,l:nat | c <= SZ_MAX; 16 <= l; l <= c}(
+    b: !BufN(c),
     bytes: int(l)
 ): ScriptExtensionsRead = let
     val count = bufn_get32(b, 2)
     and total = bufn_get32(b, 3)
 in
     if bytes % 4 != 0 then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if bufn_get32(b, 0) != SCRIPT_EXTENSIONS_MAGIC then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if bufn_get32(b, 1) != PROPERTY_VERSION then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if count < 0 then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if total < 0 then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if count > SCRIPT_EXTENSIONS_MAX_ROWS then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if total > SCRIPT_EXTENSIONS_MAX_TAGS then
-        rejected(b, PropertyHeader())
+        rejected(PropertyHeader())
     else if 16 + 16 * count + 4 * total != bytes then
-        rejected(b, PropertyHeader())
-    else if script_extensions_valid(b, count, total) then
-        ScriptExtensionsAccepted(ScriptExtensions(b, count, total))
+        rejected(PropertyHeader())
     else
-        rejected(b, PropertyRanges())
+        script_extensions_read(b, count, total)
+end
+
+implement script_extensions_of(b) = let
+    val bytes = bufn_len(b)
+in
+    if bytes < 16 then
+        rejected(PropertyHeader())
+    else
+        sized(b, bytes)
 end
 
 implement script_extensions_parse(b) = let
     val t = buf_index_open(b)
-    val bytes = bufn_len(t)
+    val result = script_extensions_of(t)
+    val () = bufn_free(t)
 in
-    if bytes < 16 then
-        rejected(t, PropertyHeader())
-    else
-        sized(t, bytes)
+    result
 end
 
 implement script_extensions_load(input) =
@@ -59,7 +61,7 @@ implement script_extensions_load(input) =
     | ~TextFile(b) => script_extensions_parse(b)
 
 implement script_extensions_dispose(extensions) = let
-    val+ ~ScriptExtensions(b, count, total) = extensions
+    val+ ~ScriptExtensions(rows, tags, count, total) = extensions
 in
-    bufn_free(b)
+    script_extensions_release(rows, tags, count, total)
 end

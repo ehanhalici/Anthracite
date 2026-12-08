@@ -11,21 +11,18 @@ staload "data_text/script/script_types.sats"
 staload "data_text/script/script.sats"
 staload "data_text/script/script_work.sats"
 
-(* Word readers of the Script_Extensions table: row r field f (word 4+4r+f)
-   and tag k (word 4+4n+k), both proven in range by the capacity index. *)
-fn ext_row{c,n:nat | c <= SZ_MAX; 16 + 16 * n <= c}{r:nat | r < n}{f:nat | f < 4}(
-    b: !BufN(c),
-    count: int(n),
-    r: int(r),
-    f: int(f)
-): I32 = bufn_get32(b, 4 + 4 * r + f)
+vtypedef ScriptExtensionRows(l:addr,n:int,m:int) = arrayptr(ScriptExtensionRow(m), l, n)
+vtypedef ScriptTags(l:addr,m:int) = arrayptr(ScriptTag, l, m)
 
-fn ext_tag{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{k:nat | k < m}(
-    b: !BufN(c),
-    rows: int(n),
-    total: int(m),
-    k: int(k)
-): I32 = bufn_get32(b, 4 + 4 * rows + k)
+(* Row r and tag k of the typed Script_Extensions table: the index is proven in range, the
+   element's ranges come from its type. *)
+fn ext_row{n,m:nat}{r:nat | r < n}{l:addr}(
+    rows: !ScriptExtensionRows(l, n, m),
+    r: int(r)
+):<> ScriptExtensionRow(m) = arrayptr_get_at<ScriptExtensionRow(m)>(rows, g1int2uint_int_size(r))
+
+fn ext_tag{m:nat}{k:nat | k < m}{l:addr}(tags: !ScriptTags(l, m), k: int(k)):<> ScriptTag =
+    arrayptr_get_at<ScriptTag>(tags, g1int2uint_int_size(k))
 
 (* left items of width work steps each, taken from a budget of remaining steps: the steps left,
    or ~1 when they cost more than remains (left * width > remaining). The product is never

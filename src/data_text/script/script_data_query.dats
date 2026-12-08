@@ -20,7 +20,7 @@ end
 
 implement script_data_capacity(data) = let
     val+ ScriptData(s, e) = data
-    val+ ScriptExtensions(b, count, total) = e
+    val+ ScriptExtensions(rows, tags, count, total) = e
 in
     if total < 1 then 1 else total
 end

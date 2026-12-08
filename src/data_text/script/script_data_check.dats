@@ -21,50 +21,40 @@ fun points{n,p:nat | p + n <= 1114112} .<n>. (
     else
         scalar(s, e, cp) andalso points(left - 1, s, e, cp + 1)
 
-(* A row is reread from the table: the parse proved 0 <= first <= last < UNICODE_SCALAR_LIMIT
-   and 0 < count <= m, but the stored words carry no range, so a row outside them answers
-   ScriptDataInvalid here (no table that passed the parse has one). *)
-fun rows{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{i:nat | i <= n}{r:nat} .<n-i>. (
+(* Row r of the typed table: its scalars first..last and its tag count come from the element
+   type (0 <= first <= last < UNICODE_SCALAR_LIMIT, 0 < size), so the row is only charged and
+   walked. *)
+fun rows
+    {n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX; m <= SCRIPT_EXTENSIONS_TAGS_MAX}
+    {i:nat | i <= n}
+    {r:nat}
+    {l:addr}
+    .<n-i>.
+(
     s: !PropertyMap(7),
     e: !ScriptExtensions,
-    b: !BufN(c),
+    table: !ScriptExtensionRows(l, n, m),
     count: int(n),
-    total: int(m),
     index: int(i),
     remaining: int(r)
 ): ScriptDataStatus =
     if index >= count then
         ScriptDataReady()
     else let
-        val first = ext_row(b, count, index, 0)
-        and last = ext_row(b, count, index, 1)
-        and tags = ext_row(b, count, index, 3)
+        val row = ext_row{n,m}(table, index)
+        val size = row.last - row.first + 1
+        val left = script_charged(size, row.size + 1, remaining)
     in
-        if first < 0 then
+        if left < 0 then
+            ScriptDataCapacity()
+        else if not(points(size, s, e, row.first)) then
             ScriptDataInvalid()
-        else if last < first then
-            ScriptDataInvalid()
-        else if last >= UNICODE_SCALAR_LIMIT then
-            ScriptDataInvalid()
-        else if tags <= 0 then
-            ScriptDataInvalid()
-        else if tags > total then
-            ScriptDataInvalid()
-        else let
-            val size = last - first + 1
-            val left = script_charged(size, tags + 1, remaining)
-        in
-            if left < 0 then
-                ScriptDataCapacity()
-            else if not(points(size, s, e, first)) then
-                ScriptDataInvalid()
-            else
-                rows(s, e, b, count, total, index + 1, left)
-        end
+        else
+            rows{n,m}(s, e, table, count, index + 1, left)
     end
 
 implement script_data_check(s, e) = let
-    val+ ScriptExtensions(b, count, total) = e
+    val+ ScriptExtensions{n,m}(table, tags, count, total) = e
 in
-    rows(s, e, b, count, total, 0, SCRIPT_DATA_WORK_BUDGET)
+    rows{n,m}(s, e, table, count, 0, SCRIPT_DATA_WORK_BUDGET)
 end

@@ -21,12 +21,35 @@ typedef ScriptSet = @{
     count = I32
 }
 
-(* Header (4 words), n rows of 4 words (first, last, start, size), then m tag
-   words; the capacity index c covers all of it, so every row and tag read is
-   at a proven word offset. *)
+(* The most rows and tags a table of at most SZ_MAX bytes holds: (SZ_MAX - 16) / 16 and
+   (SZ_MAX - 16) / 4 (the file is a 4-word header, n rows of 4 words, then m tag words). *)
+stadef SCRIPT_EXTENSIONS_ROWS_MAX = 67108862
+stadef SCRIPT_EXTENSIONS_TAGS_MAX = 268435451
+
+(* One row of a table of m tags: its scalars first..last (below UNICODE_SCALAR_LIMIT) and its
+   tags start..start+size-1, a non-empty span inside the m tags. *)
+typedef ScriptExtensionRow(m:int) = [f,l,o,s:nat | f <= l; l < 1114112; 0 < s; o + s <= m] @{
+    first = int(f),
+    last = int(l),
+    start = int(o),
+    size = int(s)
+}
+
+(* A tag of the table: a valid explicit ISO 15924 code, so a positive word. *)
+typedef ScriptTag = [t:pos] int(t)
+
+(* The Script_Extensions table, parsed once at the gate (script_extensions_parse and
+   script_extensions_of): n rows and m tags in typed arrays, so a reader takes every range back
+   from the element types with no check. The gate also checks what no type carries: the rows
+   are sorted and disjoint, their spans follow one another from tag 0 to tag m, and the tags of
+   a row strictly increase; a lookup relies on that order for its answer, never for a bound. *)
 datavtype ScriptExtensions =
-    {c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c} ScriptExtensions of (
-        BufN(c),
+    {n,m:nat |
+        n <= SCRIPT_EXTENSIONS_ROWS_MAX;
+        m <= SCRIPT_EXTENSIONS_TAGS_MAX
+    }{lr,lt:addr} ScriptExtensions of (
+        arrayptr(ScriptExtensionRow(m), lr, n),
+        arrayptr(ScriptTag, lt, m),
         int(n),
         int(m)
     )
