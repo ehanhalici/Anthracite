@@ -140,7 +140,7 @@ def ats_bindings(files: dict, cfg: gate.Config) -> list[dict]:
             name = decl.group(1)
             found.append({"path": src.path, "line": src.position(offset)[0], "ats": name,
                           "c": m.group(2) or name, "params": split_params(decl.group(3)),
-                          "result": decl.group(4)})
+                          "result": re.sub(r"^<[^>]*>\s*", "", decl.group(4))})
     return found
 
 
