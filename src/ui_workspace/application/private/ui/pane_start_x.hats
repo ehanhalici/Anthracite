@@ -9,28 +9,30 @@ in
 end
 
 (* Panes of tabs [i, min(len, n)) read through the indexed view: i < n is proven. *)
-fun pane_count_in{n,l:nat | l <= n}{i:nat | i <= l} .<l-i>. (
+fun pane_count_in{n,l:nat | l <= n; l <= SZ_MAX}{i,a:nat | i <= l; a <= i} .<l-i>. (
     tp: !BufN(n),
     l: int(l),
     i: int(i),
     pane: int,
-    acc: int
-): int =
+    acc: int(a)
+): [c:nat | c <= l] int(c) =
     if i >= l then
         acc
     else
         pane_count_in(
             tp,
             l,
-            i + 1,
+            arith_add(i, 1),
             pane,
-            if ieq(bufn_get(tp, i), pane) then
-                iadd(acc, 1)
-            else
-                acc
+            (
+                if ieq(bufn_get(tp, i), pane) then
+                    arith_add(acc, 1)
+                else
+                    acc
+            ): [c:nat | c <= i + 1] int(c)
         )
 
-fun tab_pane_count(tp: &Buf >> _, pane: int): int = let
+fun tab_pane_count(tp: &Buf >> _, pane: int): [c:nat] int(c) = let
     val () = buf_index_var(tp)
     val l = bufn_len(tp)
     val r = pane_count_in(tp, l, 0, pane, 0)
@@ -39,19 +41,25 @@ in
     r
 end
 
-fun pane_last_in{n,l:nat | l <= n}{i:nat | i <= l} .<l-i>. (
+fun pane_last_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     tp: !BufN(n),
     l: int(l),
     i: int(i),
     pane: int,
-    best: int
-): int =
+    best: [b:int | ~1 <= b; b < l] int(b)
+): [r:int | ~1 <= r; r < l] int(r) =
     if i >= l then
         best
     else
-        pane_last_in(tp, l, i + 1, pane, if ieq(bufn_get(tp, i), pane) then i else best)
+        pane_last_in(
+            tp,
+            l,
+            arith_add(i, 1),
+            pane,
+            (if ieq(bufn_get(tp, i), pane) then i else best): [b:int | ~1 <= b; b < l] int(b)
+        )
 
-fun tab_pane_find_last(tp: &Buf >> _, pane: int): int = let
+fun tab_pane_find_last(tp: &Buf >> _, pane: int): [r:int | ~1 <= r] int(r) = let
     val () = buf_index_var(tp)
     val l = bufn_len(tp)
     val r = pane_last_in(tp, l, 0, pane, ~1)
@@ -386,32 +394,34 @@ in
     save_app_session(pf | s)
 end
 
-fun apply_tab_drop(
-    pf: !Ingress | s: &App_record >> _,
-    tab: int,
-    count: int,
-    to_right: bool,
-    to_left: bool
-): void =
+(* Where a dragged tab was let go: on the right half, on the left pane (split only), or
+   elsewhere. *)
+datatype TabDrop =
+    | DropRight
+    | DropLeft
+    | DropElsewhere
+
+fun apply_tab_drop(pf: !Ingress | s: &App_record >> _, tab: int, count: int, drop: TabDrop): void =
     if ige(tab, 0) andalso ilt(tab, count) then let
         val pane = tab_pane_at(s.tab_pane, tab)
     in
-        if not(is_on(s.split)) then (
-            if to_right then (
+        case+ drop of
+        | DropRight() =>
+            if not(is_on(s.split)) then (
                 if ieq(count, 1) then
                     split_pane_single(pf | s)
                 else
                     split_pane_multi(pf | s, tab)
-            ) else
-                save_app_session(pf | s)
-        ) else (
-            if ieq(pane, 0) andalso to_right then
+            ) else if ieq(pane, 0) then
                 on_up_move_to_right(pf | s, tab)
-            else if ieq(pane, 1) andalso to_left then
+            else
+                save_app_session(pf | s)
+        | DropLeft() =>
+            if is_on(s.split) andalso ieq(pane, 1) then
                 on_up_move_to_left(pf | s, tab)
             else
                 save_app_session(pf | s)
-        )
+        | DropElsewhere() => save_app_session(pf | s)
     end else
         ()
 
@@ -429,7 +439,19 @@ fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: int, x: int, y: int): 
             ige(drop_x, mid) andalso ige(drop_y, s.tb_h)
     val to_l = is_on(s.split) andalso ige(drop_x, sidew) andalso ilt(drop_x, mid)
 in
-    apply_tab_drop(pf | s, ti, n, to_r, to_l)
+    apply_tab_drop(
+        pf | s,
+        ti,
+        n,
+        (
+            if to_r then
+                DropRight
+            else if to_l then
+                DropLeft
+            else
+                DropElsewhere
+        ): TabDrop
+    )
 end
 
 fun report_move_failure(rn: int, src: !Buf): void =
@@ -601,7 +623,7 @@ fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: int, y: int): void = let
             andalso ilt(dx, 5)
             andalso ilt(dy, 5)
             andalso not(cache_embed_selection_dragged(s.cache))
-    val use_new = is_on(s.click_ctrl)
+    val use_new = s.click_ctrl
     val can_nav =
         is_view_read(s.viewmode) orelse not(is_on(s.click_was_raw)) orelse is_kind(s.hitk, KEmbed)
     val () = s.click_was_raw := Off
@@ -618,7 +640,7 @@ in
         var target_act: int = ~1
         val ts0 = s.tabs
         val () = s.tabs := TNil()
-        val ts2 = app_wiki_go(pf | s, ts0, idx, true, use_new, target_act)
+        val ts2 = app_wiki_go(pf | s, ts0, idx, use_new, target_act)
         val () = cache_clear_embed_selection(s.cache)
         val ph = s.tabs
         val () = s.tabs := ts2

@@ -2,7 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "foundation/budget.sats"
+staload _ = "foundation/budget.dats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"
 staload "effect/need.sats"
@@ -36,9 +39,10 @@ in
     r
 end
 
-(* The walk asks one listing per directory and one batch of stamps per directory with notes;
-   the fuel only bounds the loop for the checker (a cut is logged and marks the catalog cut). *)
-macdef IX_WALK_FUEL = 16777216
+(* The walk asks one listing per directory and one batch of stamps per directory with notes.
+   IxWalkStep carries no count of the directories left (ix_build.sats), so the walk spends a
+   work budget of requests; an exhausted budget is logged and marks the catalog cut. *)
+macdef IX_WALK_BUDGET = 16777216
 
 fun walk_cut(trunc: &int >> _): void = let
     val () = println!("event=ix_walk status=rejected reason=too_many_requests fallback=catalog_cut")
@@ -46,8 +50,8 @@ in
     trunc := 1
 end
 
-fun walk_run{f:nat} .<f>. (
-    pf: !Ingress | fuel: int(f),
+fun walk_run{b:nat} .<b>. (
+    pf: !Ingress | budget: Budget(b),
     step: IxWalkStep,
     ixf: &IxFiles >> _,
     ixp: &Buf >> _,
@@ -55,37 +59,41 @@ fun walk_run{f:nat} .<f>. (
 ): void =
     case+ step of
     | ~IxWalkDone() => ()
-    | ~IxWalkDir(n, w) =>
-        if fuel = 0 then let
-            val () = need_free(n)
-            val () = ix_walk_free(w)
-        in
-            walk_cut(trunc)
-        end else
-            walk_run(
-                pf | fuel - 1,
-                ix_walk_resume(w, ingress_answer(pf | n), ixf, ixp, trunc),
-                ixf,
-                ixp,
-                trunc
-            )
-    | ~IxWalkStamps(ns, w) =>
-        if fuel = 0 then let
-            val () = needs_free(ns)
-            val () = ix_walk_free(w)
-        in
-            walk_cut(trunc)
-        end else
-            walk_run(
-                pf | fuel - 1,
-                ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, trunc),
-                ixf,
-                ixp,
-                trunc
-            )
+    | ~IxWalkDir(n, w) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(n)
+                    val () = ix_walk_free(w)
+                in
+                    walk_cut(trunc)
+                end
+            | BudgetLeft() => walk_run(
+                    pf | budget_spend(budget),
+                    ix_walk_resume(w, ingress_answer(pf | n), ixf, ixp, trunc),
+                    ixf,
+                    ixp,
+                    trunc
+                )
+        )
+    | ~IxWalkStamps(ns, w) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = needs_free(ns)
+                    val () = ix_walk_free(w)
+                in
+                    walk_cut(trunc)
+                end
+            | BudgetLeft() => walk_run(
+                    pf | budget_spend(budget),
+                    ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, trunc),
+                    ixf,
+                    ixp,
+                    trunc
+                )
+        )
 
 implement app_ix_walk_vault(pf | vault, ixf, ixp, trunc) =
-    walk_run(pf | IX_WALK_FUEL, ix_walk_start(vault, ixf, ixp), ixf, ixp, trunc)
+    walk_run(pf | budget_make(IX_WALK_BUDGET), ix_walk_start(vault, ixf, ixp), ixf, ixp, trunc)
 
 implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata, jumps, rows) =
     case+ search_tab_text(path, tabs) of
@@ -104,12 +112,13 @@ implement app_search_append_file(pf | path, tabs, pattern, file, text, metadata,
             r
         end
 
-(* Each resumption of the merge passes one file of a result; the fuel bounds the loop for the
-   checker (a cut ends the step as cut short, logged). *)
-macdef MERGE_FUEL = 1048576
+(* Each resumption of the merge passes one file of a result. SearchStep carries no count of
+   the files left (search_parallel.sats), so the merge spends a work budget; an exhausted
+   budget ends the step as cut short, logged. *)
+macdef MERGE_BUDGET = 1048576
 
-fun step_run{f:nat} .<f>. (
-    pf: !Ingress | fuel: int(f),
+fun step_run{b:nat} .<b>. (
+    pf: !Ingress | budget: Budget(b),
     step: SearchStep,
     files: !IxFiles,
     paths: !Buf,
@@ -122,23 +131,33 @@ fun step_run{f:nat} .<f>. (
 ): SearchMerged =
     case+ step of
     | ~SearchStepDone(merged) => merged
-    | ~SearchStepRead(n, cursor, planned) =>
-        if fuel = 0 then let
-            val () = need_free(n)
-            val () = search_merge_cursor_free(cursor)
-            val () = search_parallel_cancel()
-            val () = println!(
-                "event=search_parallel status=rejected reason=too_many_requests fallback=search_cut"
-            )
-        in
-            @{files = 0, matched = 0, truncated = true, done = true}
-        end else
-            step_run(
-                pf | fuel - 1,
-                search_parallel_resume(
-                    cursor,
-                    ingress_answer(pf | n),
-                    planned,
+    | ~SearchStepRead(n, cursor, planned) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(n)
+                    val () = search_merge_cursor_free(cursor)
+                    val () = search_parallel_cancel()
+                    val () = println!(
+                        "event=search_parallel status=rejected reason=too_many_requests fallback=search_cut"
+                    )
+                in
+                    @{files = 0, matched = 0, truncated = true, done = true}
+                end
+            | BudgetLeft() => step_run(
+                    pf | budget_spend(budget),
+                    search_parallel_resume(
+                        cursor,
+                        ingress_answer(pf | n),
+                        planned,
+                        files,
+                        paths,
+                        tabs,
+                        pattern,
+                        hits,
+                        meta,
+                        jumps,
+                        rows
+                    ),
                     files,
                     paths,
                     tabs,
@@ -147,16 +166,8 @@ fun step_run{f:nat} .<f>. (
                     meta,
                     jumps,
                     rows
-                ),
-                files,
-                paths,
-                tabs,
-                pattern,
-                hits,
-                meta,
-                jumps,
-                rows
-            )
+                )
+        )
 
 implement app_search_parallel_step(
     pf | files,
@@ -171,7 +182,7 @@ implement app_search_parallel_step(
     rows
 ) =
     step_run(
-        pf | MERGE_FUEL,
+        pf | budget_make(MERGE_BUDGET),
         search_parallel_step(files, paths, query, map, tabs, pattern, hits, meta, jumps, rows),
         files,
         paths,
@@ -185,7 +196,7 @@ implement app_search_parallel_step(
 
 (* ---- The whole search, waiting for the workers (was ui_search refresh_search) ---- *)
 
-fun refresh_files{n,k,i:nat | i + k <= n} .<k>. (
+fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     pf: !Ingress | left: int(k),
     files: !IxFilesOf(n),
     paths: !Buf,
@@ -204,8 +215,9 @@ fun refresh_files{n,k,i:nat | i + k <= n} .<k>. (
     else let
         val off = ix_file_get(files, file, IX_F_PATHOFF)
         val length = ix_file_get(files, file, IX_F_PATHLEN)
+        (* the catalog row's length is a plain I32 word (ix_store.sats): no bound proves + 1 *)
         var path = buf_make(iadd(length, 1))
-        val () = buffer_append_range(path, paths, off, iadd(off, length))
+        val () = buffer_append_sized(path, paths, off, length)
         val result = app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
     in
         refresh_files(pf | left - 1, files, paths, pattern, tabs, file + 1, hits, meta, jumps, rows)
@@ -363,8 +375,10 @@ end
 
 (* ---- The indexed search ---- *)
 
-fun match_run{f:nat} .<f>. (
-    pf: !Ingress | fuel: int(f),
+(* Every request is a distinct catalog file, so the catalog size bounds the loop; IxMatch does
+   not carry the files left (ix_match.sats), so the loop spends a budget of that many steps. *)
+fun match_run{b:nat} .<b>. (
+    pf: !Ingress | budget: Budget(b),
     step: IxMatch,
     tabs: !Tabs,
     ixf: !IxFiles,
@@ -379,54 +393,56 @@ fun match_run{f:nat} .<f>. (
 ): void =
     case+ step of
     | ~IxMatchDone(run) => ix_match_free(run)
-    | ~IxMatchAsk(n, run) =>
-        if fuel = 0 then let
-            val () = need_free(n)
-            val () = ix_match_free(run)
-        in
-            is_partial := 1
-        end else let
-            val run2 = ix_match_answer(
-                run,
-                ingress_answer(pf | n),
-                ixf,
-                ixp,
-                hits,
-                hmeta,
-                hjump,
-                hn,
-                nfiles_hit
-            )
-        in
-            match_run(
-                pf | fuel - 1,
-                ix_match_next(
-                    run2,
-                    tabs,
-                    ixf,
-                    ixp,
-                    ixb,
-                    hits,
-                    hmeta,
-                    hjump,
-                    hn,
-                    nfiles_hit,
-                    is_partial
-                ),
-                tabs,
-                ixf,
-                ixp,
-                ixb,
-                hits,
-                hmeta,
-                hjump,
-                hn,
-                nfiles_hit,
-                is_partial
-            )
-        end
+    | ~IxMatchAsk(n, run) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(n)
+                    val () = ix_match_free(run)
+                in
+                    is_partial := 1
+                end
+            | BudgetLeft() => let
+                    val run2 = ix_match_answer(
+                        run,
+                        ingress_answer(pf | n),
+                        ixf,
+                        ixp,
+                        hits,
+                        hmeta,
+                        hjump,
+                        hn,
+                        nfiles_hit
+                    )
+                in
+                    match_run(
+                        pf | budget_spend(budget),
+                        ix_match_next(
+                            run2,
+                            tabs,
+                            ixf,
+                            ixp,
+                            ixb,
+                            hits,
+                            hmeta,
+                            hjump,
+                            hn,
+                            nfiles_hit,
+                            is_partial
+                        ),
+                        tabs,
+                        ixf,
+                        ixp,
+                        ixb,
+                        hits,
+                        hmeta,
+                        hjump,
+                        hn,
+                        nfiles_hit,
+                        is_partial
+                    )
+                end
+        )
 
-(* Every request is a distinct catalog file, so the catalog size bounds the loop. *)
 implement app_ix_match_search(
     pf | q,
     tabs,
@@ -440,7 +456,7 @@ implement app_ix_match_search(
     nfiles_hit,
     is_partial
 ) = let
-    val fuel = ix_file_count(ixf)
+    val steps = ix_file_count(ixf)
     val step = ix_match_next(
         ix_match_start(q),
         tabs,
@@ -455,7 +471,20 @@ implement app_ix_match_search(
         is_partial
     )
 in
-    match_run(pf | fuel, step, tabs, ixf, ixp, ixb, hits, hmeta, hjump, hn, nfiles_hit, is_partial)
+    match_run(
+        pf | budget_make(steps),
+        step,
+        tabs,
+        ixf,
+        ixp,
+        ixb,
+        hits,
+        hmeta,
+        hjump,
+        hn,
+        nfiles_hit,
+        is_partial
+    )
 end
 
 fun search_match_check(pf: !Ingress | root: string): bool = let

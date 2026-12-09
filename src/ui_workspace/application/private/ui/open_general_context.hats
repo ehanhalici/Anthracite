@@ -97,7 +97,7 @@ fun transform_down_tabs(
     val mode_bx = topbar_mode_btn_x(w, s.modew)
     val () = handle_down_tab_bar_selection(pf | s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
     val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
-    val ts2 = handle_down_sidebar_click(pf | s, f, ts1, hit.mods.ctrl, hit)
+    val ts2 = handle_down_sidebar_click(pf | s, f, ts1, hit)
     val () = explorer_header_down(s, f, r, hit)
     val ts3 = handle_editor_click(pf | s, f, r, ts2, w, hit, idx, Off, Off)
     val () = handle_down_context_menu_open(s, f, r, hit)

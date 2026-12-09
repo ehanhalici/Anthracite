@@ -223,26 +223,39 @@ in
     strip_md_ext(dst)
 end
 
-fun crumb_leading_offset(rel: !Buf, n: int): int =
-    if igt(n, 0) andalso buf_byte_is(rel, 0, CHAR_SLASH) then
+fun crumb_leading_offset{n:nat}(rel: !Buf, n: int(n)): [l:nat | l <= n] int(l) =
+    if n = 0 then
+        0
+    else if buf_byte_is(rel, 0, CHAR_SLASH) then
         1
     else
         0
 
-fun next_slash(b: !Buf, i: int, n: int): int = let
-    val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_SLASH)
+(* The end of the segment of b[i, n) that starts at i: its first slash, or n. *)
+fun next_slash{i,n:nat | i <= n}(
+    b: !Buf,
+    i: int(i),
+    n: int(n)
+): [e:int | i <= e; e <= n] int(e) = let
+    val r = buf_find_byte(b, i, n, CHAR_SLASH)
 in
-    if ige(r, 0) then r else n
+    if r >= 0 then r else n
 end
 
-fun crumb_seg_width(f: !Font, r: !Rend, rel: !Buf, i: int, sl: int): int = let
-    val slen = isub(sl, i)
+fun crumb_seg_width{i,e:nat | i <= e}(
+    f: !Font,
+    r: !Rend,
+    rel: !Buf,
+    i: int(i),
+    sl: int(e)
+): int = let
+    val slen = arith_sub(sl, i)
 in
-    if ile(slen, 0) then
+    if slen = 0 then
         0
     else let
         var seg = buf_make(imax(4, slen))
-        val () = buffer_append_range(seg, rel, i, sl)
+        val () = buffer_append_range_of(seg, rel, i, sl)
         val w = font_width_buf(f, r, seg, slen)
         val () = buf_free(seg)
     in
@@ -250,22 +263,14 @@ in
     end
 end
 
-(* Segment walks: left = bytes of rel[i, n) still unvisited; each step moves i past a slash,
-   and the step is taken only when the remaining span shrinks. *)
-fun seg_left(n: int, i: int): [k:nat] int(k) = let
-    val [d:int] d = airlock_int(isub(n, i))
-in
-    (* i at or past n is the empty range: no bytes left. *)
-    if d >= 0 then d else 0
-end
-
-fun draw_crumb_segs_m{k:nat} .<k>. (
-    left: int(k),
+(* Segment walks over rel[i, n): each step moves i past the slash that ends its segment, so
+   the bytes left (n - i) are the measure; the last segment (no slash after it) ends the walk. *)
+fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     f: !Font,
     r: !Rend,
     rel: !Buf,
-    i: int,
-    n: int,
+    i: int(i),
+    n: int(n),
     cur_x: int,
     ty: int,
     tb_h: int,
@@ -273,13 +278,13 @@ fun draw_crumb_segs_m{k:nat} .<k>. (
     hx: int,
     hy: int
 ): void =
-    if left = 0 then
+    if i >= n then
         ()
     else let
         val sl = next_slash(rel, i, n)
-        val slen = isub(sl, i)
+        val slen = arith_sub(sl, i)
         val sw = crumb_seg_width(f, r, rel, i, sl)
-        val is_last = ige(sl, n)
+        val is_last = sl >= n
         val hov =
             ige(hy, tb_h)
                 andalso ilt(hy, doc_top)
@@ -293,7 +298,7 @@ fun draw_crumb_segs_m{k:nat} .<k>. (
             else
                 col_muted()
         val adv =
-            if igt(slen, 0) then
+            if slen > 0 then
                 font_draw_at(f, r, cur_x, ty, rel, i, slen, col)
             else
                 0
@@ -303,20 +308,15 @@ fun draw_crumb_segs_m{k:nat} .<k>. (
             else
                 ()
         val sep_x = iadd(cur_x, adv)
-        val sep_adv =
-            if not(is_last) then
-                font_draw(f, r, sep_x, ty, c_str_ptr(" / "), 3, col_muted())
-            else
-                0
-        val next_left = seg_left(n, iadd(sl, 1))
     in
-        if next_left < left then
+        if sl < n then let
+            val sep_adv = font_draw(f, r, sep_x, ty, c_str_ptr(" / "), 3, col_muted())
+        in
             draw_crumb_segs_m(
-                next_left,
                 f,
                 r,
                 rel,
-                iadd(sl, 1),
+                arith_add(sl, 1),
                 n,
                 iadd(sep_x, sep_adv),
                 ty,
@@ -325,7 +325,7 @@ fun draw_crumb_segs_m{k:nat} .<k>. (
                 hx,
                 hy
             )
-        else
+        end else
             ()
     end
 
@@ -424,20 +424,7 @@ fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: int, pw: int, rel: !B
         if igt(rlen, 0) then let
             val lead = crumb_leading_offset(rel, rlen)
         in
-            draw_crumb_segs_m(
-                seg_left(rlen, lead),
-                f,
-                r,
-                rel,
-                lead,
-                rlen,
-                start0,
-                ty,
-                hy,
-                doc_top,
-                s.hoverx,
-                s.hovery
-            )
+            draw_crumb_segs_m(f, r, rel, lead, rlen, start0, ty, hy, doc_top, s.hoverx, s.hovery)
         end else
             ()
 in
@@ -500,7 +487,7 @@ fun doc_content_top_y{l:nat}{c:pos}(doc_top: int, doc_lh: int(l), rows: int(c)):
 fun doc_title_slice{s,e:nat | s <= e}(t: !Buf, st: int(s), en: int(e), tmp: &Buf >> _): void = let
     val () = buf_clear(tmp)
 in
-    buf_append_at(tmp, t, st, en - st)
+    buffer_append_range_of(tmp, t, st, en)
 end
 
 fun doc_title_fits{s,e:nat | s <= e}(
@@ -819,42 +806,42 @@ in
         ()
 end
 
-fun open_dirs_add_chain_m{k:nat} .<k>. (
-    left: int(k),
+(* Every directory of the chain rel[0, e) for each segment end e (the segment walk above). *)
+fun open_dirs_add_chain_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     open_dirs: &Buf >> _,
     vault: !Buf,
     rel: !Buf,
-    i: int,
-    n: int
+    i: int(i),
+    n: int(n)
 ): void =
-    if left = 0 then
+    if i >= n then
         ()
     else let
         val sl = next_slash(rel, i, n)
         var full = buf_make(256)
         val () = buffer_append_all(full, vault)
         val () = push_slash_if_needed(full, vault)
-        val () = buffer_append_range(full, rel, 0, sl)
+        val () = buffer_append_range_of(full, rel, 0, sl)
         val () = open_dirs_add_line(open_dirs, full)
         val () = buf_free(full)
-        val next_left = seg_left(n, iadd(sl, 1))
     in
-        if next_left < left then
-            open_dirs_add_chain_m(next_left, open_dirs, vault, rel, iadd(sl, 1), n)
+        if sl < n then
+            open_dirs_add_chain_m(open_dirs, vault, rel, arith_add(sl, 1), n)
         else
             ()
     end
 
-(* left = visible tree rows still to test (visible count - vi); a row past the end has no source. *)
-fun tree_view_index_of_source_m{k:nat} .<k>. (
-    left: int(k),
+(* The visible row vi = k - left of the k visible rows; left counts the rows still to test. *)
+fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
+    left: int(left),
+    k: int(k),
     s: &App_record,
-    wanted_src: int,
-    vi: int
-): int =
+    wanted_src: int
+): [r:int | ~1 <= r; r < k] int(r) =
     if left = 0 then
         ~1
     else let
+        val vi = arith_sub(k, left)
         val src = tree_source_for_view(s, vi)
     in
         if ilt(src, 0) then
@@ -862,14 +849,14 @@ fun tree_view_index_of_source_m{k:nat} .<k>. (
         else if ieq(src, wanted_src) then
             vi
         else
-            tree_view_index_of_source_m(left - 1, s, wanted_src, iadd(vi, 1))
+            tree_view_index_of_source_m(left - 1, k, s, wanted_src)
     end
 
-fun tree_view_index_of_source(s: &App_record, wanted_src: int): int = let
-    val [k:int] k = airlock_int(tree_visible_count(s))
+fun tree_view_index_of_source(s: &App_record, wanted_src: int): [r:int | ~1 <= r] int(r) = let
+    val k = app_nat_gate(tree_visible_count(s))
 in
     (* tree_visible_count is never negative (it rejects that case visibly), so this is a total test. *)
-    if k >= 0 then tree_view_index_of_source_m(k, s, wanted_src, 0) else ~1
+    if k >= 0 then tree_view_index_of_source_m(k, k, s, wanted_src) else ~1
 end
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
@@ -896,14 +883,7 @@ fun app_reveal_in_tree(pf: !Ingress | s: &App_record >> _, dirs: !Buf, rel_prefi
             ()
     val () = s.side := SideFiles
     val () = s.qfocus := Off
-    val () = open_dirs_add_chain_m(
-        seg_left(buf_len(dirs), 0),
-        s.open_dirs,
-        s.vault,
-        dirs,
-        0,
-        buf_len(dirs)
-    )
+    val () = open_dirs_add_chain_m(s.open_dirs, s.vault, dirs, 0, buf_len(dirs))
     val () = s.tn := 0
     val () = s.treedirty := On
     val () = ensure_tree_fresh(pf | s)
@@ -928,51 +908,42 @@ end
 (* The open page: its parent directories are opened and its own row flashes. *)
 fun app_reveal_file_in_tree(pf: !Ingress | s: &App_record >> _, rel_file: !Buf): void = let
     val n = buf_len(rel_file)
-    val sl = buf_rfind_byte(rel_file, 0, airlock_int(n), CHAR_SLASH)
-    var dirs = buf_make(256)
-    (* clamp: a file in the vault root has no slash (sl = ~1) and so no parent directories *)
-    val () = buffer_append_range(dirs, rel_file, 0, imax(0, sl))
+    val sl = buf_rfind_byte(rel_file, 0, n, CHAR_SLASH)
+    var dirs: Buf = buf_make(256)
+    (* a file in the vault root has no slash (sl = ~1) and so no parent directories *)
+    val () =
+        if sl > 0 then
+            buffer_append_range_of(dirs, rel_file, 0, sl)
+        else
+            ()
     val () = app_reveal_in_tree(pf | s, dirs, rel_file)
 in
     buf_free(dirs)
 end
 
-fun crumb_hit_end_m{k:nat} .<k>. (
-    left: int(k),
+(* The end of the segment under click_x (the segment walk of draw_crumb_segs_m), ~1 when none. *)
+fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     f: !Font,
     r: !Rend,
     rel: !Buf,
-    i: int,
-    n: int,
+    i: int(i),
+    n: int(n),
     cur_x: int,
     click_x: int
-): int =
-    if left = 0 then
+): [e:int | ~1 <= e; e <= n] int(e) =
+    if i >= n then
         ~1
     else let
         val sl = next_slash(rel, i, n)
         val sw = crumb_seg_width(f, r, rel, i, sl)
-        val sep_w =
-            if ilt(sl, n) then
-                font_width(f, r, c_str_ptr(" / "), 3)
-            else
-                0
-        val next_left = seg_left(n, iadd(sl, 1))
     in
         if ige(click_x, cur_x) andalso ilt(click_x, iadd(cur_x, sw)) then
             sl
-        else if next_left < left then
-            crumb_hit_end_m(
-                next_left,
-                f,
-                r,
-                rel,
-                iadd(sl, 1),
-                n,
-                iadd(cur_x, iadd(sw, sep_w)),
-                click_x
-            )
-        else
+        else if sl < n then let
+            val sep_w = font_width(f, r, c_str_ptr(" / "), 3)
+        in
+            crumb_hit_end_m(f, r, rel, arith_add(sl, 1), n, iadd(cur_x, iadd(sw, sep_w)), click_x)
+        end else
             ~1
     end
 
@@ -1002,24 +973,22 @@ in
     end
 end
 
-fun nav_open_if_ok(
+(* The history step's note np opened in tab idx at its scroll and caret (nothing for an
+   empty path). *)
+fun nav_open(
     pf: !Ingress | notice: &Buf >> _,
     ts: Tabs,
     idx: int,
-    ok: bool,
     np: Buf,
     nsc: int,
     nc: int
 ): Tabs =
-    if ok then (
-        if igt(buf_len(np), 0) then let
-            val ts2 = app_open_note_at(pf | notice, ts, idx, np)
-            val ts3 = tabs_set_scroll(ts2, idx, nsc)
-        in
-            tabs_set_caret(ts3, idx, nc)
-        end else
-            (buf_free(np); ts)
-    ) else
+    if igt(buf_len(np), 0) then let
+        val ts2 = app_open_note_at(pf | notice, ts, idx, np)
+        val ts3 = tabs_set_scroll(ts2, idx, nsc)
+    in
+        tabs_set_caret(ts3, idx, nc)
+    end else
         (buf_free(np); ts)
 
 fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: int): Tabs = let
@@ -1038,7 +1007,10 @@ fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: 
     val ok = run_nav_step(s, idx, dir, cp, csc, cc, np, nsc, nc)
     val () = buf_free(cp)
 in
-    nav_open_if_ok(pf | s.notice, ts, idx, ok, np, nsc, nc)
+    if ok then
+        nav_open(pf | s.notice, ts, idx, np, nsc, nc)
+    else
+        (buf_free(np); ts)
 end
 
 fun app_nav_step(pf: !Ingress | s: &App_record >> _, pane: int, dir: int): void = let
@@ -1052,12 +1024,12 @@ in
     save_app_session(pf | s)
 end
 
-fun reveal_seg_if(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end: int): void = let
+fun reveal_seg_if{e:nat}(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end: int(e)): void = let
     val lead = crumb_leading_offset(rel, hit_end)
 in
-    if igt(hit_end, lead) then let
+    if hit_end > lead then let
         var seg = buf_make(256)
-        val () = buffer_append_range(seg, rel, lead, hit_end)
+        val () = buffer_append_range_of(seg, rel, lead, hit_end)
         val () = app_reveal_rel_in_tree(pf | s, seg)
     in
         buf_free(seg)
@@ -1081,11 +1053,14 @@ fun click_crumb_rel(
 in
     if igt(rlen, 0) andalso ige(click_x, start0) andalso ilt(click_x, max_right) then let
         val lead = crumb_leading_offset(rel, rlen)
-        val hit_end = crumb_hit_end_m(seg_left(rlen, lead), f, r, rel, lead, rlen, start0, click_x)
+        val hit_end = crumb_hit_end_m(f, r, rel, lead, rlen, start0, click_x)
     in
-        if ige(hit_end, 0) andalso ilt(hit_end, rlen) then
+        (* hit_end is ~1 (no segment) or a segment end, at most rlen (the last one) *)
+        if hit_end < 0 then
+            ()
+        else if hit_end < rlen then
             reveal_seg_if(pf | s, rel, hit_end)
-        else if ieq(hit_end, rlen) andalso igt(buf_len(rel_file), 0) then
+        else if igt(buf_len(rel_file), 0) then
             app_reveal_file_in_tree(pf | s, rel_file)
         else
             ()

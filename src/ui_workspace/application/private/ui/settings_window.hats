@@ -424,30 +424,52 @@ fun opt_unit(o: Opt): string =
     | OptJitter() => ""
     | OptCounters() => ""
 
-(* The amount one "-" or "+" press changes a value of o (the autosave pause grows faster
-   the longer it is). *)
-fun opt_step(o: Opt, v: int, up: bool): int =
+(* The step of a "+" press: the autosave pause grows faster the longer it is. *)
+fun opt_step_up(o: Opt, v: int): int =
     case+ o of
     | OptAutosave() =>
-        if up then (
-            if ilt(v, 10) then
-                1
-            else if ilt(v, 60) then
-                5
-            else if ilt(v, 300) then
-                30
-            else
-                60
-        ) else (
-            if ile(v, 10) then
-                1
-            else if ile(v, 60) then
-                5
-            else if ile(v, 300) then
-                30
-            else
-                60
-        )
+        if ilt(v, 10) then
+            1
+        else if ilt(v, 60) then
+            5
+        else if ilt(v, 300) then
+            30
+        else
+            60
+    | OptClosedMb() => 16
+    | OptTreeRow() => 2
+    | OptTreeIndent() => 2
+    | OptTipMs() => 100
+    | OptDoubleClick() => 50
+    | OptMergeScale() => 25
+    | OptWheelPx() => 8
+    | OptAutosaveOn() => 1
+    | OptWorkers() => 1
+    | OptSearch() => 1
+    | OptWrap() => 1
+    | OptTabCache() => 1
+    | OptClosedMax() => 1
+    | OptMergeContext() => 1
+    | OptIndent() => 1
+    | OptPageLines() => 1
+    | OptWheelRows() => 1
+    | OptTraceFrames() => 1
+    | OptTraceMetrics() => 1
+    | OptJitter() => 1
+    | OptCounters() => 1
+
+(* The step of a "-" press (the autosave pause shrinks the same way, its bounds included). *)
+fun opt_step_down(o: Opt, v: int): int =
+    case+ o of
+    | OptAutosave() =>
+        if ile(v, 10) then
+            1
+        else if ile(v, 60) then
+            5
+        else if ile(v, 300) then
+            30
+        else
+            60
     | OptClosedMb() => 16
     | OptTreeRow() => 2
     | OptTreeIndent() => 2
@@ -560,7 +582,7 @@ fun height_from{k:nat} .<k>. (
     end
 
 fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): int = let
-    val n = airlock_int(settings_count(s))
+    val n = app_nat_gate(settings_count(s))
 in
     if n >= 0 then
         iadd(height_from(n, f, r, g, s, 0, 0), 12)
@@ -609,7 +631,7 @@ fun draw_slider_item(
     y: int,
     title: string,
     px: int,
-    active: bool
+    active: Toggle
 ): void = let
     val tw = settings_slider_w(g)
     var b: Buf = buf_make(16)
@@ -672,7 +694,11 @@ fun draw_slider_item(
             rend_rrect(r, g.cx, sy, fill_w, SETTINGS_SLIDER_TRACK_H, 5, col_accent())
         else
             ()
-    val kc = if active then col_white() else col_heading()
+    val kc =
+        if is_on(active) then
+            col_white()
+        else
+            col_heading()
 in
     rend_rrect_ex(
         r,
@@ -771,7 +797,7 @@ fun draw_switch_item(
     g: SettingsGeo,
     y: int,
     title: string,
-    on: bool,
+    on: Toggle,
     hint: string,
     hx: int,
     hy: int
@@ -798,9 +824,9 @@ fun draw_switch_item(
         by,
         g.switch_w,
         g.btn_h,
-        (if on then "Açık" else "Kapalı"): string,
+        (if is_on(on) then "Açık" else "Kapalı"): string,
         toggle_of(settings_hover(hx, hy, bx, by, g.switch_w, g.btn_h)),
-        toggle_of(on)
+        on
     )
 in
     settings_text(f, r, hint, g.cx, iadd(by, iadd(g.btn_h, 9)), g.cw, g.lh, col_muted())
@@ -856,7 +882,17 @@ fun draw_choice_item(
     val v: int = opt_get(s.run, o)
 in
     if opt_is_switch(o) then
-        draw_switch_item(f, r, g, y, opt_label(o), ine(v, 0), it.text, s.hoverx, s.hovery)
+        draw_switch_item(
+            f,
+            r,
+            g,
+            y,
+            opt_label(o),
+            toggle_of(ine(v, 0)),
+            it.text,
+            s.hoverx,
+            s.hovery
+        )
     else if ieq(v, 0) andalso ieq(opt_max(o), 32) then
         draw_word_item(f, r, g, y, opt_label(o), "Otomatik", it.text, s.hoverx, s.hovery)
     else
@@ -911,7 +947,7 @@ fun draw_sort_item(
 ): void = let
     val chosen = ieq(tree_sort_code(s.tree_sort), code)
     val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
-    val [c:int] c = airlock_int(code)
+    val [c:int] c = app_nat_gate(code)
     val label = (
         if c >= 0 then
             menu_var_label(MenuVarSort(), c)
@@ -1006,29 +1042,20 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
             g,
             y,
             "Okuma modu",
-            is_view_read(s.viewmode),
+            toggle_of(is_view_read(s.viewmode)),
             it.text,
             s.hoverx,
             s.hovery
         )
-    | ItemSplit() => draw_switch_item(
-            f,
-            r,
-            g,
-            y,
-            "Bölünmüş görünüm",
-            is_on(s.split),
-            it.text,
-            s.hoverx,
-            s.hovery
-        )
+    | ItemSplit() =>
+        draw_switch_item(f, r, g, y, "Bölünmüş görünüm", s.split, it.text, s.hoverx, s.hovery)
     | ItemSidebar() => draw_switch_item(
             f,
             r,
             g,
             y,
             "Yan panel",
-            not(is_side_none(s.side)),
+            toggle_of(not(is_side_none(s.side))),
             it.text,
             s.hoverx,
             s.hovery
@@ -1052,7 +1079,7 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
             y,
             "Editör yazı boyutu",
             s.fontpx,
-            is_drag_editor_font_slider(s.drag)
+            toggle_of(is_drag_editor_font_slider(s.drag))
         )
     | ItemDocSize() => draw_slider_item(
             f,
@@ -1061,7 +1088,7 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
             y,
             "Dosya içeriği boyutu",
             s.doc_fontpx,
-            is_drag_doc_font_slider(s.drag)
+            toggle_of(is_drag_doc_font_slider(s.drag))
         )
     | ItemFontRow() => draw_font_item(f, r, g, y, s, it.n)
     | ItemChoice() => draw_choice_item(f, r, g, y, s, it)
@@ -1176,7 +1203,7 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
     val () = rend_clip_push(r, isub(g.cx, 9), g.cy, iadd(g.cw, 18), g.ch)
-    val n = airlock_int(settings_count(s))
+    val n = app_nat_gate(settings_count(s))
     val () =
         if n >= 0 then
             draw_items_from(n, f, r, g, s, 0, isub(g.cy, s.settings_scroll))

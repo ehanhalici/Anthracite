@@ -277,19 +277,20 @@ end
 fun name_tip_text_room(w: int): int =
     imax(40, isub(imin(NAME_TIP_MAX_W, isub(w, imul(NAME_TIP_MARGIN, 2))), imul(NAME_TIP_PAD_X, 2)))
 
-(* The box under the row, or above it when the window ends first; kept inside the window. *)
+(* The box under the row, or above it when the window ends first; kept inside the window.
+   bytes is the length of text: each line takes at least one byte, so it bounds the lines. *)
 fun name_tip_box{k:nat}(
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
     seg: &Buf >> _,
     tip: NameTip,
-    fuel: int(k),
+    bytes: int(k),
     w: int,
     h: int
 ): void = let
     val room = name_tip_text_room(w)
-    val @(lines, widest) = name_tip_measure(fuel, f, r, text, 0, room, seg, 0, 0)
+    val @(lines, widest) = name_tip_measure(bytes, f, r, text, 0, room, seg, 0, 0)
     val bw = iadd(widest, imul(NAME_TIP_PAD_X, 2))
     val bh = iadd(imul(lines, font_line_h(f)), imul(NAME_TIP_PAD_Y, 2))
     val px =
@@ -319,7 +320,7 @@ fun name_tip_box{k:nat}(
     )
 in
     name_tip_paint(
-        fuel,
+        bytes,
         f,
         r,
         text,
@@ -332,13 +333,9 @@ in
 end
 
 fun name_tip_show(f: !Font, r: !Rend, text: &Buf >> _, tip: NameTip, w: int, h: int): void = let
-    val n = airlock_int(buf_len(text))
+    val n = buf_len(text)
     var seg: Buf = buf_make(64)
-    val () =
-        if n >= 0 then
-            name_tip_box(f, r, text, seg, tip, n, w, h)
-        else
-            ()
+    val () = name_tip_box(f, r, text, seg, tip, n, w, h)
 in
     buf_free(seg)
 end

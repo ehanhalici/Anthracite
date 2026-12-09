@@ -337,7 +337,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/literal" = 1
 "src/search/parallel" = 6
 "src/search/results" = 5
-"src/ui_workspace/application" = 36
+"src/ui_workspace/application" = 9
 "src/ui_workspace/commands" = 3
 "src/ui_workspace/common" = 10
 "src/ui_workspace/merge" = 1
@@ -374,7 +374,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 4
 "src/os" = 1
 "src/search" = 2
-"src/ui_workspace/application" = 16
+"src/ui_workspace/application" = 11
 "src/ui_workspace/common" = 1
 "src/ui_workspace/render" = 16
 
@@ -400,7 +400,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/resources" = 1
 "src/data_font/text" = 1
 "src/ingress" = 1
-"src/ui_workspace/application" = 26
+"src/ui_workspace/application" = 4
 "src/ui_workspace/render" = 16
 "src/ui_workspace/visual" = 1
 
@@ -408,7 +408,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [fuel_functions]
 "src/core_runtime/kernel" = 1
 "src/ingress" = 2
-"src/ui_workspace/application" = 6
 "src/ui_workspace/render" = 7
 "src/ui_workspace/visual" = 1
 
@@ -467,7 +466,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 5
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 1051
+"src/ui_workspace/application" = 1037
 "src/ui_workspace/commands" = 47
 "src/ui_workspace/common" = 6
 "src/ui_workspace/render" = 673
@@ -492,7 +491,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 11
 "src/os" = 2
 "src/search/parallel" = 4
-"src/ui_workspace/application" = 1
 "src/ui_workspace/render" = 2
 "src/ui_workspace/visual" = 9
 

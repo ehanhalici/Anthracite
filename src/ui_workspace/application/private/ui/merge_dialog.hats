@@ -237,8 +237,8 @@ fun merge_span_rows{k:nat} .<k>. (
         )
 
 fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): int = let
-    val n1 = airlock_int(isub(col.first.hi, col.first.lo))
-    val n2 = airlock_int(isub(col.second.hi, col.second.lo))
+    val n1 = app_nat_gate(isub(col.first.hi, col.first.lo))
+    val n2 = app_nat_gate(isub(col.second.hi, col.second.lo))
     val a = (
         if n1 > 0 then
             merge_span_rows(n1, f, r, m, col.first, col.first.lo, w, 0)
@@ -330,13 +330,8 @@ fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
     | @MergeShown(_, m, scroll, rows, width, total) => let
             val () =
                 if ine(width, g.col_w) then let
-                    val n = airlock_int(merge_chunks(m))
-                    val () = total := (
-                        if n >= 0 then
-                            merge_layout_from(n, f, r, g, m, rows, 0, 0)
-                        else
-                            0
-                    )
+                    val n = merge_chunks(m)
+                    val () = total := merge_layout_from(n, f, r, g, m, rows, 0, 0)
                 in
                     width := g.col_w
                 end else
@@ -450,7 +445,7 @@ fun merge_draw_column(
     color: uint
 ): void = let
     val tx = iadd(x, MERGE_LINE_PAD)
-    val n1 = airlock_int(isub(col.first.hi, col.first.lo))
+    val n1 = app_nat_gate(isub(col.first.hi, col.first.lo))
     val y1 = (
         if n1 > 0 then
             merge_draw_span(n1, f, r, g, m, col.first, col.first.lo, tx, y, color)
@@ -463,7 +458,7 @@ fun merge_draw_column(
         else
             y1
     ): int
-    val n2 = airlock_int(isub(col.second.hi, col.second.lo))
+    val n2 = app_nat_gate(isub(col.second.hi, col.second.lo))
 in
     if n2 > 0 then
         (* why: the second span ends the column; its lower edge is not needed *)
@@ -483,9 +478,9 @@ fun merge_draw_button(
     y: int,
     w: int,
     h: int,
-    active: bool,
-    hover: bool
-): void = ui_button(f, r, x, y, w, h, label, toggle_of(hover), toggle_of(active))
+    active: Toggle,
+    hover: Toggle
+): void = ui_button(f, r, x, y, w, h, label, hover, active)
 
 (* A choice button: its one character keeps almost no padding, so it fits the square. *)
 fun merge_draw_choice_button(
@@ -495,18 +490,18 @@ fun merge_draw_choice_button(
     x: int,
     y: int,
     size: int,
-    active: bool,
-    hover: bool
+    active: Toggle,
+    hover: Toggle
 ): void = let
     val bg =
-        if active then
+        if is_on(active) then
             col_accent()
-        else if hover then
+        else if is_on(hover) then
             col_surface_hi()
         else
             col_surface()
     val edge =
-        if active orelse hover then
+        if is_on(active) orelse is_on(hover) then
             col_accent_hi()
         else
             col_line()
@@ -523,7 +518,10 @@ in
         2,
         On,
         label,
-        if active then col_white() else col_heading()
+        if is_on(active) then
+            col_white()
+        else
+            col_heading()
     )
 end
 
@@ -605,8 +603,8 @@ fun merge_draw_choice(
             tx,
             y,
             g.choice,
-            merge_is_taken(m, c, side),
-            merge_hover(hx, hy, tx, y, g.choice, g.choice)
+            toggle_of(merge_is_taken(m, c, side)),
+            toggle_of(merge_hover(hx, hy, tx, y, g.choice, g.choice))
         )
     in
         merge_draw_choice_button(
@@ -616,8 +614,8 @@ fun merge_draw_choice(
             rx,
             y,
             g.choice,
-            merge_is_rejected(m, c, side),
-            merge_hover(hx, hy, rx, y, g.choice, g.choice)
+            toggle_of(merge_is_rejected(m, c, side)),
+            toggle_of(merge_hover(hx, hy, rx, y, g.choice, g.choice))
         )
     end
 
@@ -816,8 +814,8 @@ fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: int, hx: int, hy
         g.foot_y,
         g.later_w,
         g.btn_h,
-        false,
-        merge_hover(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h)
+        Off,
+        toggle_of(merge_hover(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h))
     )
     val ready = ile(pending, 0)
 in
@@ -830,8 +828,8 @@ in
             g.foot_y,
             g.ok_w,
             g.btn_h,
-            true,
-            merge_hover(hx, hy, g.ok_x, g.foot_y, g.ok_w, g.btn_h)
+            On,
+            toggle_of(merge_hover(hx, hy, g.ok_x, g.foot_y, g.ok_w, g.btn_h))
         )
     else let
         val () = rend_rrect_ex(
@@ -884,17 +882,20 @@ in
                 iadd(g.my, MERGE_HEADER_Y),
                 g.apply_w,
                 g.btn_h,
-                false,
-                merge_hover(hx, hy, g.apply_x, iadd(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h)
+                Off,
+                toggle_of(merge_hover(
+                    hx,
+                    hy,
+                    g.apply_x,
+                    iadd(g.my, MERGE_HEADER_Y),
+                    g.apply_w,
+                    g.btn_h
+                ))
             )
             val () = ui_divider(r, g.mx, isub(g.body_y, 6), g.dw, Horizontal)
             val () = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
-            val n = airlock_int(merge_chunks(m))
-            val () =
-                if n >= 0 then
-                    merge_draw_chunks(n, f, r, g, m, rows, 0, scroll, hx, hy)
-                else
-                    ()
+            val n = merge_chunks(m)
+            val () = merge_draw_chunks(n, f, r, g, m, rows, 0, scroll, hx, hy)
             val () = rend_clip_pop(r)
             val () =
                 if igt(total, g.body_h) then

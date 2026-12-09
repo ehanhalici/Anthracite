@@ -65,6 +65,7 @@ macdef MOVE_DRAGGED_FILE_FINAL_INITIAL_BYTES = 8
 staload "mem.sats"
 staload "foundation/instant.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "flag.sats"
 staload "os/cstr.sats"
 staload "os/selftest_fixture.sats"

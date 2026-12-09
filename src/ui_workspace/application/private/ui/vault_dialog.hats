@@ -264,7 +264,7 @@ fun vault_row_top_loop{n:nat} .<n>. (
     end
 
 fun vault_row_top(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): int = let
-    val [k:int] k = airlock_int(vi)
+    val [k:int] k = app_nat_gate(vi)
 in
     if k >= 0 then
         vault_row_top_loop(k, f, r, s, g, 0, g.rows_y)
@@ -280,21 +280,17 @@ end
 fun vault_section_label(f: !Font, r: !Rend, x: int, y: int, text: string): void =
     draw_s(f, r, x, y, text, col_muted())
 
-fun vault_row_background(
-    r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
-    is_current: bool,
-    is_hover: bool
-): void =
-    if is_current then
-        rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_accent_soft())
-    else if is_hover then
-        rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_surface())
-    else
-        ()
+(* A vault row: the open vault, one under the pointer, or another. *)
+datatype VaultRowState =
+    | VaultRowCurrent
+    | VaultRowHover
+    | VaultRowPlain
+
+fun vault_row_background(r: !Rend, x: int, y: int, w: int, h: int, state: VaultRowState): void =
+    case+ state of
+    | VaultRowCurrent() => rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_accent_soft())
+    | VaultRowHover() => rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_surface())
+    | VaultRowPlain() => ()
 
 fun draw_vault_path_lines{n:nat} .<n>. (
     left: int(n),
@@ -351,7 +347,7 @@ fun draw_vault_row_texts(
     w: int,
     name: !Buf,
     path: !Buf,
-    is_current: bool
+    current: Toggle
 ): void = let
     val tx = iadd(x, VAULT_DIALOG_TEXT_INSET)
     val ty = iadd(y, VAULT_DIALOG_ROW_PADDING)
@@ -365,7 +361,7 @@ fun draw_vault_row_texts(
         icon_y,
         VAULT_DIALOG_ICON_SIZE,
         (
-            if is_current then
+            if is_on(current) then
                 col_accent_hi()
             else
                 col_muted()
@@ -382,7 +378,7 @@ fun draw_vault_row_texts(
         0,
         Off,
         name,
-        (if is_current then col_white() else col_text())
+        (if is_on(current) then col_white() else col_text())
     )
     val () = draw_vault_path_lines(
         VAULT_DIALOG_MAX_PATH_LINES,
@@ -397,7 +393,7 @@ fun draw_vault_row_texts(
         g.lh
     )
 in
-    if is_current then
+    if is_on(current) then
         ui_draw_icon(
             f,
             r,
@@ -421,8 +417,16 @@ fun draw_vault_row(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): vo
     val h = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     val is_current = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.vault)), 0)
     val is_hover = vault_in_rect(s.hoverx, s.hovery, x, y, w, h)
-    val () = vault_row_background(r, x, y, w, h, is_current, is_hover)
-    val () = draw_vault_row_texts(f, r, g, x, y, w, nbuf, pbuf, is_current)
+    val state = (
+        if is_current then
+            VaultRowCurrent
+        else if is_hover then
+            VaultRowHover
+        else
+            VaultRowPlain
+    ): VaultRowState
+    val () = vault_row_background(r, x, y, w, h, state)
+    val () = draw_vault_row_texts(f, r, g, x, y, w, nbuf, pbuf, toggle_of(is_current))
     val () = buf_free(nbuf)
 in
     buf_free(pbuf)
@@ -480,7 +484,7 @@ in
             col_muted()
         )
     else let
-        val [k:int] k = airlock_int(g.rows)
+        val [k:int] k = app_nat_gate(g.rows)
         val () =
             if k >= 0 then
                 draw_vault_rows(k, f, r, s, g, 0)

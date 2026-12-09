@@ -111,7 +111,11 @@ end
 fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
-    val () = copy_fallback_if(ts, idx, s.hiti, s.clip, fallback)
+    val () =
+        if fallback then
+            copy_fallback_node_walk(ts, idx, s.hiti, s.clip)
+        else
+            ()
     val () = (plat_own(p, false); plat_own(p, true))
 in
     ts

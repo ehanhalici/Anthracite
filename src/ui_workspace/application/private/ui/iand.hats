@@ -213,20 +213,20 @@ typedef DownHit = @{
 }
 
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
-fun pane_first_in{n,l:nat | l <= n}{i:nat | i <= l} .<l-i>. (
+fun pane_first_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     b: !BufN(n),
     pane: int,
     i: int(i),
     l: int(l)
-): int =
+): [r:int | ~1 <= r; r < l] int(r) =
     if i >= l then
         ~1
     else if bufn_get(b, i) = pane then
         i
     else
-        pane_first_in(b, pane, i + 1, l)
+        pane_first_in(b, pane, arith_add(i, 1), l)
 
-fun tab_pane_find_first(b: &Buf >> _, pane: int): int = let
+fun tab_pane_find_first(b: &Buf >> _, pane: int): [r:int | ~1 <= r] int(r) = let
     val () = buf_index_var(b)
     val l = bufn_len(b)
     val r = pane_first_in(b, pane, 0, l)
@@ -242,7 +242,7 @@ fun tab_pane_has(b: &Buf >> _, pane: int): bool = ige(tab_pane_find_first(b, pan
    bufn_len, a static bound by the capacity, so the read is proven. *)
 fun tab_pane_at_in{c:nat}(b: !BufN(c), i: int): int = let
     val [l:int] l = bufn_len(b)
-    val [k:int] k = airlock_int(i)
+    val [k:int] k = tab_ix(i)
 in
     if k >= 0 then
         (if k < l then bufn_get(b, k) else 0)
@@ -261,7 +261,7 @@ end
 (* Stores the pane of tab i; a tab outside [0, len) has no entry. *)
 fun tab_pane_put_in{c:nat}(b: !BufN(c), i: int, v: int): void = let
     val [l:int] l = bufn_len(b)
-    val [k:int] k = airlock_int(i)
+    val [k:int] k = tab_ix(i)
 in
     if k >= 0 then
         (if k < l then bufn_set(b, k, v) else ())
@@ -287,8 +287,8 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
     end
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void = let
-    val [l:int] l = airlock_int(buf_len(tab_pane))
-    val [m:int] m = airlock_int(n)
+    val [l:int] l = buf_len(tab_pane)
+    val [m:int] m = app_nat_gate(n)
 in
     if l < m then
         tab_pane_grow(m - l, tab_pane)
@@ -319,7 +319,7 @@ fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m} .<k>. (
 
 fun tab_pane_fill_in{m:nat}(b: !BufN(m), n0: int, v: int): void = let
     val len = bufn_len(b)
-    val n = airlock_int(n0)
+    val n = app_nat_gate(n0)
 in
     if n <= 0 then
         ()
@@ -337,7 +337,7 @@ in
 end
 
 fun tab_pane_set_in{m:nat}(b: !BufN(m), i0: int, v: int): void = let
-    val i = airlock_int(i0)
+    val i = tab_ix(i0)
     val len = bufn_len(b)
 in
     if i >= 0 then
@@ -394,15 +394,17 @@ fun save_session_impl(
     else
         ()
 
-fun collect_open_dirs_m{rem:nat} .<rem>. (
+(* Row i = k - rem of the k rows; rem counts the rows left. *)
+fun collect_open_dirs_m{k,rem:nat | rem <= k} .<rem>. (
     tree: !Buf,
     meta: &Buf >> _,
     topen: !Buf,
     open_dirs: &Buf >> Buf,
-    i: int,
+    k: int(k),
     rem: int(rem)
 ): void =
     if rem > 0 then let
+        val i = arith_sub(k, rem)
         val is_dir = is_dir_mark(meta_dir(meta, i), DirYes)
         val is_open = buf_byte_is(topen, i, 1)
         val () =
@@ -410,19 +412,14 @@ fun collect_open_dirs_m{rem:nat} .<rem>. (
                 case+ tree_meta_row(meta, i) of
                 | ~Some_vt(row) =>
                     (
-                        buffer_append_range(
-                            open_dirs,
-                            tree,
-                            row.text_off,
-                            iadd(row.text_off, row.text_len)
-                        );
+                        buffer_append_sized(open_dirs, tree, row.text_off, row.text_len);
                         buf_push(open_dirs, CHAR_LF)
                     )
                 | ~None_vt() => ()
             ) else
                 ()
     in
-        collect_open_dirs_m(tree, meta, topen, open_dirs, iadd(i, 1), rem - 1)
+        collect_open_dirs_m(tree, meta, topen, open_dirs, k, rem - 1)
     end else
         buffer_preserve(open_dirs)
 
@@ -434,10 +431,10 @@ fun collect_open_dirs(
     open_dirs: &Buf >> Buf
 ): void = let
     val () = buffer_clear(open_dirs)
-    val [k:int] k = airlock_int(n)
+    val [k:int] k = app_nat_gate(n)
 in
     if k > 0 then
-        collect_open_dirs_m(tree, meta, topen, open_dirs, 0, k)
+        collect_open_dirs_m(tree, meta, topen, open_dirs, k, k)
     else
         buffer_preserve(open_dirs)
 end
@@ -561,7 +558,7 @@ fun restore_existing(
 fun restore_tabs{n:nat} .<n>. (
     pf: !Ingress | xs: SessionTabs(n),
     ts: Tabs,
-    split: bool,
+    split: Toggle,
     tab_pane: &Buf >> Buf
 ): Tabs =
     case+ xs of
@@ -573,7 +570,11 @@ fun restore_tabs{n:nat} .<n>. (
                         pf | ts,
                         path,
                         sc,
-                        (if split then tab_pane_code(pane) else 0),
+                        (
+                            case+ split of
+                            | On() => tab_pane_code(pane)
+                            | Off() => 0
+                        ): int,
                         tab_pane
                     )
                 else let
@@ -604,8 +605,10 @@ fun restore_session(
             val old_dirs = open_dirs
             val () = open_dirs := od
             val () = buf_free(old_dirs)
-            val tabs =
-                tabs_fallback(ingress_clock(pf | ), restore_tabs(pf | saved, TNil(), sp, tab_pane))
+            val tabs = tabs_fallback(
+                ingress_clock(pf | ),
+                restore_tabs(pf | saved, TNil(), toggle_of(sp), tab_pane)
+            )
             val () =
                 if ieq(buf_len(tab_pane), 0) then
                     buf_push(tab_pane, 0)

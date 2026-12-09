@@ -1,7 +1,7 @@
-fun down_menu_clip(
+fun down_menu_clip{n:nat}(
     pf: !Ingress | s: &App_record >> _,
     p: !Plat,
-    ts0: !Tabs,
+    ts0: !TabList(n),
     idx: int,
     cut: Toggle,
     copy: Toggle,
@@ -11,7 +11,11 @@ fun down_menu_clip(
 ): void = let
     val () = copy_if(ts0, idx, s.clip, toggle_of(is_on(cut) orelse is_on(copy)))
     val fallback = is_on(copy) andalso ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
-    val () = copy_fallback_if(ts0, idx, s.hiti, s.clip, fallback)
+    val () =
+        if fallback then
+            copy_fallback_node_walk(ts0, idx, s.hiti, s.clip)
+        else
+            ()
     val () = clip_image(pf | ts0, idx, s.hiti, s.vault, s.clip, imgcopy)
     val own = is_on(cut) orelse is_on(copy) orelse is_on(imgcopy)
     val () = if own then plat_own(p, false) else ()
@@ -43,22 +47,18 @@ fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (
 
 (* The shifted range [i, len) lies inside the table: bufn_len is bounded by the
    capacity (a static index). *)
-fun tab_pane_shift_span{c:nat}(b: !BufN(c), i: int): void = let
+fun tab_pane_shift_span{c,a:nat}(b: !BufN(c), a: int(a)): void = let
     val [l:int] l = bufn_len(b)
-    val [a:int] a = airlock_int(i)
 in
-    if a >= 0 then (
-        if a < l - 1 then
-            tab_pane_shift_down(b, a, l - 1 - a)
-        else
-            ()
-    ) else
+    if a < l - 1 then
+        tab_pane_shift_down(b, a, l - 1 - a)
+    else
         ()
 end
 
 fun tab_pane_del_at(b: &Buf >> _, ti: int): void = let
-    val [n:int] n = airlock_int(buf_len(b))
-    val [t:int] t = airlock_int(ti)
+    val n = buf_len(b)
+    val t = tab_ix(ti)
 in
     if t < 0 then
         ()
@@ -183,16 +183,16 @@ in
         ()
 end
 
-fun push_replaced_history(
+(* target: the replaced tab, ~1 when a new tab was opened (nothing replaced). *)
+fun push_replaced_history{k:int | ~1 <= k}(
     s: &App_record >> _,
     ts: !Tabs,
-    target: int,
-    has_prev: bool,
+    target: int(k),
     old_p: !Buf,
     old_sc: int,
     old_c: int
 ): void =
-    if has_prev then let
+    if target >= 0 then let
         var new_p = buf_make(256)
         val () = tabs_get_path(ts, target, new_p)
         val () = push_replaced_step(s, target, old_p, old_sc, old_c, new_p)
@@ -211,16 +211,15 @@ fun preview_focus_pane(s: &App_record >> _, act: int): void = let
 in
 end
 
-fun capture_old_preview(
+fun capture_old_preview{k:int | ~1 <= k}(
     s: &App_record >> _,
     ts: !Tabs,
-    target: int,
-    has_prev: bool,
+    target: int(k),
     old_p: &Buf >> Buf,
     old_sc: &int >> _,
     old_c: &int >> _
 ): void =
-    if has_prev then let
+    if target >= 0 then let
         val () = app_sync_tab_hists(s, ts)
         val () = tabs_get_path(ts, target, old_p)
         val () = old_sc := tabs_get_scroll(ts, target)
@@ -255,17 +254,17 @@ end
 
 fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): Tabs = let
     val n = tabs_len(ts)
-    val target0 = pane_of(s.focus, s.active, s.righti)
-    val has_prev = ige(target0, 0) andalso ilt(target0, n)
-    val target = if has_prev then target0 else ~1
-    var old_p = buf_make(256)
+    val t = tab_ix(pane_of(s.focus, s.active, s.righti))
+    (* the tab replaced: the focused one when it is a tab, else ~1 (a new tab) *)
+    val target = (if t < n then t else ~1): [k:int | ~1 <= k] int(k)
+    var old_p: Buf = buf_make(256)
     var old_sc: int = 0;
     var old_c: int = 0
-    val () = capture_old_preview(s, ts, target, has_prev, old_p, old_sc, old_c)
+    val () = capture_old_preview(s, ts, target, old_p, old_sc, old_c)
     val res = app_open_note_at(pf | s.notice, ts, target, path)
     val res_len = tabs_len(res)
-    val act = if has_prev then target else isub(res_len, 1)
-    val () = push_replaced_history(s, res, target, has_prev, old_p, old_sc, old_c)
+    val act = if target >= 0 then target else isub(res_len, 1)
+    val () = push_replaced_history(s, res, target, old_p, old_sc, old_c)
     val () = buf_free(old_p)
     val () = finish_tree_open_session(pf | s, res, act)
 in
@@ -315,16 +314,12 @@ in
     res
 end
 
-fun tree_open_file(
-    pf: !Ingress | s: &App_record >> _,
-    ts: Tabs,
-    row: int,
-    is_ctrl: bool
-): Tabs = let
+(* A file row clicked: with ctrl in a new tab, else in the tab it is open in or the active one. *)
+fun tree_open_file(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, mods: Mods): Tabs = let
     var cur = buf_make(TREE_OPEN_FILE_CUR_INITIAL_BYTES)
     val () = row_path(s.tree, s.tmeta, row, cur)
 in
-    if is_ctrl then
+    if mods.ctrl then
         tree_open_new_tab(pf | s, ts, cur)
     else let
         val existing = tabs_find_path(ts, cur)
@@ -341,7 +336,7 @@ end
 fun handle_tree_click(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    is_ctrl: bool,
+    mods: Mods,
     x: int,
     y: int
 ): Tabs = let
@@ -359,7 +354,7 @@ fun handle_tree_click(
             ()
 in
     if is_file then
-        tree_open_file(pf | s, ts, row, is_ctrl)
+        tree_open_file(pf | s, ts, row, mods)
     else
         ts
 end
@@ -422,7 +417,7 @@ end
 fun handle_files_click(
     pf: !Ingress | s: &App_record >> _,
     ts: Tabs,
-    is_ctrl: bool,
+    mods: Mods,
     x: int,
     y: int
 ): Tabs = let
@@ -440,14 +435,13 @@ in
         begin_tree_scroll_drag(s, y, s.last_h);
         ts
     ) else
-        handle_tree_click(pf | s, ts, is_ctrl, x, y)
+        handle_tree_click(pf | s, ts, mods, x, y)
 end
 
 fun handle_down_sidebar_click(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     ts: Tabs,
-    is_ctrl: bool,
     hit: DownHit
 ): Tabs =
     case+ hit.zone of
@@ -456,7 +450,7 @@ fun handle_down_sidebar_click(
             | SideNone() => ts
             | SideFiles() => (
                     if is_btn(hit.button, BtnLeft) then
-                        handle_files_click(pf | s, ts, is_ctrl, hit.x, hit.y)
+                        handle_files_click(pf | s, ts, hit.mods, hit.x, hit.y)
                     else
                         ts
                 )

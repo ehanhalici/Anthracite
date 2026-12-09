@@ -129,9 +129,12 @@ fun press_step(pf: !Ingress | s: &App_record >> _, o: Opt, step: int): void =
         ()
     else let
         val v: int = opt_get(s.run, o)
-        val up = igt(step, 0)
-        val amount = opt_step(o, v, up)
-        val next = (if up then iadd(v, amount) else isub(v, amount)): int
+        val next = (
+            if igt(step, 0) then
+                iadd(v, opt_step_up(o, v))
+            else
+                isub(v, opt_step_down(o, v))
+        ): int
         (* clamp: a step past an end of the range stops there *)
         val bounded = imax(opt_min(o), imin(opt_limit(o), next))
     in

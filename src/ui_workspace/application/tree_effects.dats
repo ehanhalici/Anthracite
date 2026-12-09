@@ -2,7 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "foundation/budget.sats"
+staload _ = "foundation/budget.dats"
 staload "effect/need.sats"
 staload "flag.sats"
 staload "ingress/ingress.sats"
@@ -11,11 +14,13 @@ staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
 
 (* Every listing the walk asks for adds a row first (its directory's), so a listing beyond
-   MAX_TREE_ITEMS + 1 cannot be asked; the fuel only bounds the loop for the checker. *)
-macdef TREE_SCAN_FUEL = 4002
+   MAX_TREE_ITEMS + 1 cannot be asked. TreeScan carries no count of the rows left
+   (ui_tree.sats), so the walk spends a work budget of that many listings; an exhausted
+   budget cuts the listing (logged). *)
+macdef TREE_SCAN_BUDGET = 4002
 
-fun scan_run{f:nat} .<f>. (
-    pf: !Ingress | fuel: int(f),
+fun scan_run{b:nat} .<b>. (
+    pf: !Ingress | budget: Budget(b),
     step: TreeScan,
     meta: &Buf >> _,
     text: &Buf >> _,
@@ -23,26 +28,34 @@ fun scan_run{f:nat} .<f>. (
 ): void =
     case+ step of
     | ~TreeScanDone() => ()
-    | ~TreeScanAsk(need, w) =>
-        if fuel = 0 then let
-            val () = need_free(need)
-            val () = tree_walk_free(w)
-            val () = println!(
-                "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
-            )
-        in
-            ()
-        end else
-            scan_run(
-                pf | fuel - 1,
-                tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
-                meta,
-                text,
-                n
-            )
+    | ~TreeScanAsk(need, w) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(need)
+                    val () = tree_walk_free(w)
+                    val () = println!(
+                        "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
+                    )
+                in
+                    ()
+                end
+            | BudgetLeft() => scan_run(
+                    pf | budget_spend(budget),
+                    tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
+                    meta,
+                    text,
+                    n
+                )
+        )
 
 implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
-    scan_run(pf | TREE_SCAN_FUEL, tree_scan_start(path, depth, n, sort), meta, text, n)
+    scan_run(
+        pf | budget_make(TREE_SCAN_BUDGET),
+        tree_scan_start(path, depth, n, sort),
+        meta,
+        text,
+        n
+    )
 
 fun op_run(pf: !Ingress | t: TreeOp): bool =
     case+ t of
@@ -79,11 +92,12 @@ in
     if done then () else ()
 end
 
-(* At most 1000 candidates are probed (tree_dup_plan); the fuel bounds the loop for the checker. *)
-macdef DUP_FUEL = 1001
+(* At most 1000 candidates are probed (tree_dup_plan). DupStep does not carry the probes
+   left (ui_tree.sats), so the loop spends a work budget of that many steps. *)
+macdef DUP_BUDGET = 1001
 
-fun dup_run{f:nat} .<f>. (
-    pf: !Ingress | fuel: int(f),
+fun dup_run{b:nat} .<b>. (
+    pf: !Ingress | budget: Budget(b),
     src: !Buf,
     step: DupStep,
     out_path: &Buf >> Buf
@@ -91,28 +105,30 @@ fun dup_run{f:nat} .<f>. (
     case+ step of
     | ~DupNone() => false
     | ~DupCopy(need) => answer_done(ingress_answer(pf | need))
-    | ~DupAsk(need, k) =>
-        if fuel = 0 then let
-            val () = need_free(need)
-            val+ ~DupProbeOf(rem, dir, stem, ext, idx, is_dir) = k
-            val () = buf_free(dir)
-            val () = buf_free(stem)
-            val () = buf_free(ext)
-            val () = println!(
-                "event=tree_duplicate status=rejected reason=too_many_probes fallback=not_copied"
-            )
-        in
-            false
-        end else
-            dup_run(
-                pf | fuel - 1,
-                src,
-                tree_dup_probe(src, k, ingress_answer(pf | need), out_path),
-                out_path
-            )
+    | ~DupAsk(need, k) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(need)
+                    val+ ~DupProbeOf(rem, dir, stem, ext, idx, is_dir) = k
+                    val () = buf_free(dir)
+                    val () = buf_free(stem)
+                    val () = buf_free(ext)
+                    val () = println!(
+                        "event=tree_duplicate status=rejected reason=too_many_probes fallback=not_copied"
+                    )
+                in
+                    false
+                end
+            | BudgetLeft() => dup_run(
+                    pf | budget_spend(budget),
+                    src,
+                    tree_dup_probe(src, k, ingress_answer(pf | need), out_path),
+                    out_path
+                )
+        )
 
 implement app_do_duplicate(pf | src, is_dir, out_path) =
-    dup_run(pf | DUP_FUEL, src, tree_dup_plan(src, is_dir, out_path), out_path)
+    dup_run(pf | budget_make(DUP_BUDGET), src, tree_dup_plan(src, is_dir, out_path), out_path)
 
 implement app_do_delete_in_vault(pf | vault, target, is_dir) =
     case+ tree_delete_in_vault_plan(vault, target) of

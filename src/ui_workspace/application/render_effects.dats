@@ -281,7 +281,7 @@ end
 implement render_resolve(pf | vault, rel, dst) = let
     val resolved =
         answer_resolved(ingress_answer(pf | NeedResolve(need_path_of(vault), need_path_of(rel))))
-    val () = buffer_append_range(dst, resolved, 0, buf_len(resolved))
+    val () = buffer_append_all(dst, resolved)
 in
     buf_free(resolved)
 end
