@@ -356,7 +356,7 @@ fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: int, y:
     val on_bar =
         search_overflows(s)
             andalso ige(y, s.search_layout.resultsTop)
-            andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
+            andalso ige(x, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
     if on_bar then
         (begin_search_scroll_drag(s, y); ts)
@@ -390,7 +390,8 @@ fun handle_files_click(
 ): Tabs = let
     val top_y = tree_top_y_of(s)
     val need_sb = tree_overflows(s, s.last_h)
-    val on_sb = need_sb andalso ige(y, top_y) andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
+    val on_sb =
+        need_sb andalso ige(y, top_y) andalso ige(x, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
     (* The header (its buttons: explorer_header_press) leaves the selected row alone. *)
     if ilt(y, top_y) then (

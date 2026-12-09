@@ -4,13 +4,13 @@ fun menu_hover_update(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxSumPos
 ): void =
     if is_menu_none(s.menu) then
         ()
     else let
-        val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+        val mw = menu_width_shown(s)
         val in_sub =
             not(is_sub_none(s.menu_sub))
                 andalso ige(
@@ -283,7 +283,7 @@ in
         keep_open := false;
         execute_context_action(pf | s, fx, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
     ) else let
-        val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+        val mw = menu_width_shown(s)
         val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
     in
         if ige(hit_r, 0) then let

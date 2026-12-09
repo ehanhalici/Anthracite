@@ -345,7 +345,7 @@ fun chk_var_rows_m{n,j:nat} .<n>. (
     fnt: !Font,
     r: !Rend,
     mv: MenuVariant,
-    mw: int,
+    mw: PxSumNat,
     i: int(j)
 ): bool =
     if rem = 0 then
@@ -382,7 +382,7 @@ fun chk_sub_rows_m{n,j:nat} .<n>. (
     fnt: !Font,
     r: !Rend,
     sub: SubmenuL1,
-    sw: int,
+    sw: PxSumNat,
     i: int(j)
 ): bool =
     if rem = 0 then
@@ -405,17 +405,17 @@ fun chk_sub_vp_one(
     fnt: !Font,
     r: !Rend,
     sub: SubmenuL1,
-    mx: int,
-    my: int,
-    w: int,
-    h: int
+    mx: Px,
+    my: PxSum,
+    w: PxPos,
+    h: PxSumPos
 ): bool = let
     val mw = menu_var_measure_width(fnt, r, MenuVarEditText)
     val sw_meas = menu_sub_measure_width(fnt, r, sub)
     val sh = menu_sub_height(sub)
-    var sx: int = 0;
-    var sy: int = 0;
-    var sw: int = 0
+    var sx: Px = 0;
+    var sy: PxSum = 0;
+    var sw: PxSumNat = 0
     val () = menu_sub_pos(MenuVarEditText, sub, mx, my, mw, sw_meas, w, h, sx, sy, sw)
     val w_ok =
         if ile(sw_meas, isub(w, 8)) then

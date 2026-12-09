@@ -625,7 +625,7 @@ fun draw_search_header_row(
         else
             true
     val g = s.search_layout
-    val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
+    val hdr_h = imin(g.rowHeight, arith_add(font_line_h(f), 10))
     val hdr_y = iadd(y, idiv(isub(g.rowHeight, hdr_h), 2))
     val is_sel = ieq(row, s.selected_search_row)
     val () = ui_cell(
@@ -1174,9 +1174,9 @@ fun draw_side_frame(r: !Rend, s: &App_record, h: int): void = let
         is_drag_split(s.drag) orelse (not(is_drag_file(s.drag)) andalso side_divider_hovered(s))
 in
     if active_div then
-        rend_rect(r, isub(s.sidew, 3), s.tb_h, 3, body_h, col_accent())
+        rend_rect(r, arith_sub(s.sidew, 3), s.tb_h, 3, body_h, col_accent())
     else
-        ui_divider(r, isub(s.sidew, 1), s.tb_h, body_h, Vertical)
+        ui_divider(r, arith_sub(s.sidew, 1), s.tb_h, body_h, Vertical)
 end
 
 fun side_title(sd: Sidebar): string =

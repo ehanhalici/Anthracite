@@ -36,7 +36,7 @@ fun name_tip_over_list(s: &App_record): bool =
         andalso ige(s.hovery, 0)
         andalso ilt(s.hovery, s.last_h)
         andalso not(sidebar_bar_at(s, s.hovery)
-            andalso ige(s.hoverx, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)))
+            andalso ige(s.hoverx, arith_sub(s.sidew, UI_SCROLLBAR_HIT_WIDTH)))
 
 fun tree_name_tip_row(
     f: !Font,
@@ -47,7 +47,7 @@ fun tree_name_tip_row(
     text: &Buf >> _
 ): NameTip = let
     val () = tree_row_label(s.tree, row.text_off, row.text_len, row.dir, text)
-    val room = ui_cell_label_room(isub(s.sidew, 12), row.depth, 0)
+    val room = ui_cell_label_room(arith_sub(s.sidew, 12), row.depth, 0)
     val n = buf_len(text)
 in
     if ile(font_width_buf(f, r, text, n), room) then
@@ -88,7 +88,7 @@ fun search_name_tip_row(
     text: &Buf >> _
 ): NameTip = let
     val g = s.search_layout
-    val hdr_h = imin(g.rowHeight, iadd(font_line_h(f), 10))
+    val hdr_h = imin(g.rowHeight, arith_add(font_line_h(f), 10))
     val top = iadd(row_y, idiv(isub(g.rowHeight, hdr_h), 2))
     val () = search_header_label(s, hit.text_off, hit.length, text)
     var count: Buf = buf_make(16)

@@ -174,9 +174,9 @@ fun down_hit(s: &App_record, b: Pointer): DownHit = let
     val y = b.y
     val sidew = if not(is_side_none(s.side)) then s.sidew else 0
     val button = b.btn
-    val item = idiv(isub(y, s.menuy), UI_MENU_ITEM_HEIGHT)
-    val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
-    val inside = ige(x, s.menux) andalso ilt(x, iadd(s.menux, mw)) andalso ige(y, s.menuy)
+    val item = arith_div(arith_sub(y, s.menuy), UI_MENU_ITEM_HEIGHT)
+    val mw = menu_width_shown(s)
+    val inside = x >= s.menux andalso x < arith_add(s.menux, mw) andalso y >= s.menuy
 in
     @{
         x = x,

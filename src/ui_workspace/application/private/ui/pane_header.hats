@@ -172,21 +172,22 @@ in
     end
 end
 
-fun nav_arrow_sz(hdr_h: int): int =
-    imin(
-        imax(UI_BREADCRUMB_ARROW_SIZE_PIXELS, isub(hdr_h, 10)),
-        imax(UI_BREADCRUMB_ARROW_SIZE_PIXELS, idiv(hdr_h, 2))
+fun nav_arrow_sz(hdr_h: ChromeHdrH): PxNat =
+    min(
+        max(UI_BREADCRUMB_ARROW_SIZE_PIXELS, arith_sub(hdr_h, 10)),
+        max(UI_BREADCRUMB_ARROW_SIZE_PIXELS, arith_ndiv(hdr_h, 2))
     )
 
-fun nav_btn_w(hdr_h: int): int = imax(UI_BREADCRUMB_BTN_WIDTH, iadd(nav_arrow_sz(hdr_h), 14))
+fun nav_btn_w(hdr_h: ChromeHdrH): PxSumNat =
+    max(UI_BREADCRUMB_BTN_WIDTH, arith_add(nav_arrow_sz(hdr_h), 14))
 
 fun nav_btn_x_back(ox: int): int = iadd(ox, 8)
 
-fun nav_btn_x_fwd(ox: int, hdr_h: int): int =
-    iadd(ox, iadd(8, iadd(nav_btn_w(hdr_h), UI_BREADCRUMB_BTN_GAP)))
+fun nav_btn_x_fwd(ox: int, hdr_h: ChromeHdrH): int =
+    iadd(ox, arith_add(8, arith_add(nav_btn_w(hdr_h), UI_BREADCRUMB_BTN_GAP)))
 
-fun crumb_start_x(ox: int, hdr_h: int): int =
-    iadd(nav_btn_x_fwd(ox, hdr_h), iadd(nav_btn_w(hdr_h), 10))
+fun crumb_start_x(ox: int, hdr_h: ChromeHdrH): int =
+    iadd(nav_btn_x_fwd(ox, hdr_h), arith_add(nav_btn_w(hdr_h), 10))
 
 fun vault_trimmed_len(vault: !Buf): int = let
     val n = buf_len(vault)
@@ -334,8 +335,8 @@ fun draw_pane_nav_buttons(f: !Font, r: !Rend, s: &App_record, ox: int, tab_idx: 
     val asz = nav_arrow_sz(s.hdr_h)
     val bx = nav_btn_x_back(ox)
     val fx = nav_btn_x_fwd(ox, s.hdr_h)
-    val by = iadd(s.tb_h, 3)
-    val bh = isub(s.hdr_h, 6)
+    val by = arith_add(s.tb_h, 3)
+    val bh = arith_sub(s.hdr_h, 6)
     val can_b = tab_hist_can_back(s.tab_hists, tab_idx)
     val can_f = tab_hist_can_forward(s.tab_hists, tab_idx)
     val hb =
@@ -379,14 +380,15 @@ in
     ui_draw_icon(f, r, UI_ICON_RIGHT_ARROW, iadd(fx, ax_off), ay, asz, cf)
 end
 
-fun split_btn_w(hdr_h: int): int = imax(20, isub(hdr_h, 6))
+fun split_btn_w(hdr_h: ChromeHdrH): PxSumNat = max(20, arith_sub(hdr_h, 6))
 
-fun split_btn_x(ox: int, pw: int, hdr_h: int): int = isub(iadd(ox, pw), iadd(split_btn_w(hdr_h), 6))
+fun split_btn_x(ox: int, pw: int, hdr_h: ChromeHdrH): int =
+    isub(iadd(ox, pw), arith_add(split_btn_w(hdr_h), 6))
 
 fun draw_pane_split_button(r: !Rend, s: &App_record, ox: int, pw: int): void = let
     val bw = split_btn_w(s.hdr_h)
     val bx = split_btn_x(ox, pw, s.hdr_h)
-    val by = iadd(s.tb_h, 3)
+    val by = arith_add(s.tb_h, 3)
     val hov =
         ige(s.hoverx, bx)
             andalso ilt(s.hoverx, iadd(bx, bw))

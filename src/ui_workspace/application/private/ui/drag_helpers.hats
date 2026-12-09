@@ -188,7 +188,7 @@ in
     if igt(tlen, 0) then let
         val tw = font_width_buf(f, r, tbuf, tlen)
         val pw = imax(80, iadd(tw, 20))
-        val ph = iadd(font_line_h(f), 10)
+        val ph = arith_add(font_line_h(f), 10)
         val px = imax(8, imin(isub(w, iadd(pw, 8)), bx))
         val py = iadd(th, 4)
         val () = ui_draw_shadow(r, px, py, pw, ph, 6)
@@ -294,15 +294,15 @@ in
         val ry = iadd(top_y, imul(vr, row_h))
     in
         if ige(ry, top_y) andalso ilt(ry, h) then
-            ui_draw_border(r, 6, ry, isub(s.sidew, 12), row_h, 2, col_accent())
+            ui_draw_border(r, 6, ry, arith_sub(s.sidew, 12), row_h, 2, col_accent())
         else
             ()
     end else if not(valid) andalso ige(s.hovery, s.tb_h) then
         ui_draw_border(
             r,
             4,
-            iadd(s.tb_h, 2),
-            isub(s.sidew, 8),
+            arith_add(s.tb_h, 2),
+            arith_sub(s.sidew, 8),
             isub(isub(h, s.tb_h), 4),
             1,
             col_accent()

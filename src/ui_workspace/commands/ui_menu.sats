@@ -155,33 +155,34 @@ fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): PxSumNat
 (* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
 fun menu_hit_root(
     mv: MenuVariant,
-    mx: int,
-    my: int,
-    mw: int,
+    mx: Px,
+    my: PxSum,
+    mw: PxSumNat,
     x: int,
     y: int
 ): [r:int | r >= ~1; r <= 9] int(r)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
 fun menu_hit_sub(
     sub: SubmenuL1,
-    sx: int,
-    sy: int,
-    sw: int,
+    sx: Px,
+    sy: PxSum,
+    sw: PxSumNat,
     x: int,
     y: int
 ): [r:int | r >= ~1; r <= 8] int(r)
+(* The submenu beside the root menu, kept inside a window of w by h like the root menu. *)
 fun menu_sub_pos(
     mv: MenuVariant,
     sub: SubmenuL1,
-    mx: int,
-    my: int,
-    mw: int,
-    sub_w: int,
-    w: int,
-    h: int,
-    sx: &int >> _,
-    sy: &int >> _,
-    sw: &int >> _
+    mx: Px,
+    my: PxSum,
+    mw: PxSumNat,
+    sub_w: PxSumNat,
+    w: PxPos,
+    h: PxSumPos,
+    sx: &Px >> Px,
+    sy: &PxSum >> PxSum,
+    sw: &PxSumNat >> PxSumNat
 ): void
 (* A root menu of width mw kept inside a window of w by h (h a page height, see last_h): x at most
    PX_MAX, y at most the height. *)
@@ -202,12 +203,12 @@ fun draw_menu_v2(
     r: !Rend,
     mv: MenuVariant,
     sub: SubmenuL1,
-    mx: int,
-    my: int,
-    mw: int,
-    sx: int,
-    sy: int,
-    sw: int,
+    mx: Px,
+    my: PxSum,
+    mw: PxSumNat,
+    sx: Px,
+    sy: PxSum,
+    sw: PxSumNat,
     hx: int,
     hy: int,
     checked: int

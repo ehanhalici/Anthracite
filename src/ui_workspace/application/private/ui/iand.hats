@@ -190,9 +190,9 @@ vtypedef App_record = @{
     settings_drag_px = int,
     menu_var = MenuVariant,
     menu_sub = SubmenuL1,
-    menu_sub_x = int,
-    menu_sub_y = int,
-    menu_sub_w = int,
+    menu_sub_x = Px,
+    menu_sub_y = PxSum,
+    menu_sub_w = PxSumNat,
     menu_tree_idx = int,
     paste_plain = Toggle,
     (* the selection of the line editor that takes the keys (prompt, vault path or search
@@ -678,6 +678,9 @@ end
 (* Below the top bar and the pane header: a sum of two bars. *)
 fun doc_top_y_of(s: &App_record): [y:int | y >= 72; y <= 2 * PX_MAX + 22] int(y) =
     arith_add(s.tb_h, s.hdr_h)
+
+(* The open menu's width: the measured one, or the default before the first measure. *)
+fun menu_width_shown(s: &App_record): PxSumNat = if s.menuw > 0 then s.menuw else UI_MENU_WIDTH
 
 fun tree_top_y_of(s: &App_record): [y:int | y >= 80; y <= 2 * PX_MAX + 30] int(y) =
     arith_add(doc_top_y_of(s), 8)

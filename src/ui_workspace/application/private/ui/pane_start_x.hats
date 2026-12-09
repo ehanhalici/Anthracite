@@ -342,8 +342,8 @@ fun motion_changes(s: &App_record, m: Spot): bool = let
         is_on(s.split)
             andalso (ine(if ige(s.hoverx, mid) then 1 else 0, if ige(nx, mid) then 1 else 0))
     val near_sb =
-        ige(s.hoverx, isub(s.last_w, 20))
-            orelse ige(nx, isub(s.last_w, 20))
+        ige(s.hoverx, arith_sub(s.last_w, 20))
+            orelse ige(nx, arith_sub(s.last_w, 20))
             orelse (igt(sidew, 0)
                 andalso (ige(iabs(isub(s.hoverx, sidew)), 0)
                     andalso ile(iabs(isub(s.hoverx, sidew)), 20)

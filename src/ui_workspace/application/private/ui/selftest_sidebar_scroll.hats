@@ -153,13 +153,13 @@ end
 (* With a scroll bar the resize handle starts at the sidebar's edge; without one it also
    takes the pixels inside the edge. Row 0 is the folder big, closed on entry. *)
 fun selftest_scroll_handle(pf: !Ingress | s: &App_record >> _): bool = let
-    val y = iadd(tree_top_y_of(s), 10)
-    val inside = isub(s.sidew, 4)
+    val y = arith_add(tree_top_y_of(s), 10)
+    val inside = arith_sub(s.sidew, 4)
     val () = s.last_h := selftest_page(s, 5)
     val fitting = side_split_hit(s, BtnLeft, inside, y)
     val () = tree_toggle_source(pf | s, 0)
     val barred = not(side_split_hit(s, BtnLeft, inside, y))
-    val outside = side_split_hit(s, BtnLeft, iadd(s.sidew, 3), y)
+    val outside = side_split_hit(s, BtnLeft, arith_add(s.sidew, 3), y)
     val () = println!(
         "event=sidebar_scroll_handle fitting=",
         fitting,
@@ -211,7 +211,7 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
     val x = arith_sub(s.sidew, 4)
     val handle =
         not(side_split_hit(s, BtnLeft, x, iadd(g.resultsTop, 10)))
-            andalso side_split_hit(s, BtnLeft, x, iadd(s.tb_h, 2))
+            andalso side_split_hit(s, BtnLeft, x, arith_add(s.tb_h, 2))
     val () = selftest_search_press(pf | s, x, 599)
     val ended =
         ieq(s.hscroll, isub(search_visible_count(s.hmeta, s.ixq), g.rows))
@@ -236,7 +236,8 @@ end
 (* Without results there is no bar, and the handle takes both sides of the edge again. *)
 fun selftest_scroll_results_none(pf: !Ingress | s: &App_record >> _): bool = let
     val finished = selftest_search_query(pf | s, SEARCH_SCOPE_DOCUMENT, "absent")
-    val free = side_split_hit(s, BtnLeft, isub(s.sidew, 4), iadd(s.search_layout.resultsTop, 10))
+    val free =
+        side_split_hit(s, BtnLeft, arith_sub(s.sidew, 4), iadd(s.search_layout.resultsTop, 10))
     val () = println!("event=sidebar_scroll_results_none finished=", finished, " free=", free)
 in
     finished andalso free

@@ -31,7 +31,7 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.fontpx)
-            val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
+            val mw = menu_width_shown(s)
             val checked = (
                 case+ s.menu_var of
                 | MenuVarSort() => tree_sort_code(s.tree_sort)
@@ -171,7 +171,7 @@ fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: int): void = let
     val () = draw_topbar_side_buttons(f, r, s)
     val () =
         if not(is_side_none(s.side)) andalso ige(s.sidew, 124) then
-            ui_divider(r, isub(s.sidew, 1), 0, th, Vertical)
+            ui_divider(r, arith_sub(s.sidew, 1), 0, th, Vertical)
         else
             ui_divider(r, 118, 8, isub(th, 16), Vertical)
 in
@@ -201,7 +201,7 @@ fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: int): void = let
     val icon = if is_edit then UI_ICON_EDIT else UI_ICON_EYE
     val bx = topbar_mode_btn_x(w, s.modew)
     val by = 6
-    val bh = imax(20, isub(s.tb_h, 12))
+    val bh = imax(20, arith_sub(s.tb_h, 12))
     val hover = bar_hovered(s, bx, s.modew)
     val bg =
         if hover then

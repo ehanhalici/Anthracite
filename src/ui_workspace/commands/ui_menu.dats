@@ -3,9 +3,10 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/utf8_encoding.hats"
-(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). A pixel value
-   is a plain int with no static range, so a sum of pixels stays a checked call (iadd, isub); a row
-   is at most 10 (the menu tables), which proves the row offsets. *)
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). A row is at
+   most 10 (the menu tables), which proves the row offsets; a menu's place and width are screen
+   coordinates (Px, PxSum), which prove the sums of pixels. The old draw_menu takes plain ints, so
+   its row sums stay checked calls (iadd). *)
 #include "foundation/arith_strict.hats"
 
 staload "mem.sats"
@@ -21,6 +22,7 @@ staload "data_font/text/font_text_draw.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/commands/ui_menu.sats"
+staload "foundation/pixel.sats"
 
 staload "ui_workspace/widgets/ui_widgets.sats"
 
@@ -259,16 +261,16 @@ end
 fun hit_root_m{rem,i:nat | rem + i <= 10} .<rem>. (
     rem: int(rem),
     mv: MenuVariant,
-    my: int,
+    my: PxSum,
     i: int(i),
     y: int
 ): [r:int | r >= ~1; r < i + rem] int(r) =
     if rem = 0 then
         ~1
     else let
-        val ry = iadd(my, var_row_at(mv, i))
+        val ry = my + var_row_at(mv, i)
     in
-        if ige(y, ry) andalso ilt(y, iadd(ry, UI_MENU_ITEM_HEIGHT)) then
+        if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
             i
         else
             hit_root_m(rem - 1, mv, my, i + 1, y)
@@ -277,16 +279,16 @@ fun hit_root_m{rem,i:nat | rem + i <= 10} .<rem>. (
 fun hit_sub_m{rem,i:nat | rem + i <= 10} .<rem>. (
     rem: int(rem),
     sub: SubmenuL1,
-    sy: int,
+    sy: PxSum,
     i: int(i),
     y: int
 ): [r:int | r >= ~1; r < i + rem] int(r) =
     if rem = 0 then
         ~1
     else let
-        val ry = iadd(sy, sub_row_at(sub, i))
+        val ry = sy + sub_row_at(sub, i)
     in
-        if ige(y, ry) andalso ilt(y, iadd(ry, UI_MENU_ITEM_HEIGHT)) then
+        if ige(y, ry) andalso ilt(y, ry + UI_MENU_ITEM_HEIGHT) then
             i
         else
             hit_sub_m(rem - 1, sub, sy, i + 1, y)
@@ -295,7 +297,7 @@ fun hit_sub_m{rem,i:nat | rem + i <= 10} .<rem>. (
 implement menu_hit_root(mv, mx, my, mw, x, y) = let
     val n = menu_var_count(mv)
 in
-    if n <= 0 orelse ilt(x, mx) orelse ige(x, iadd(mx, mw)) then
+    if n <= 0 orelse ilt(x, mx) orelse ige(x, mx + mw) then
         ~1
     else
         hit_root_m(n, mv, my, 0, y)
@@ -304,7 +306,7 @@ end
 implement menu_hit_sub(sub, sx, sy, sw, x, y) = let
     val n = menu_sub_count(sub)
 in
-    if n <= 0 orelse ilt(x, sx) orelse ige(x, iadd(sx, sw)) then
+    if n <= 0 orelse ilt(x, sx) orelse ige(x, sx + sw) then
         ~1
     else
         hit_sub_m(n, sub, sy, 0, y)
@@ -312,13 +314,18 @@ end
 
 (* The submenu's left edge before the screen clamp: beside the root menu when it fits, else
    on the root menu's left. *)
-fun sub_left_raw(mx: int, mw: int, sw_val: int, w: int): int = let
-    val right_x = isub(iadd(mx, mw), 4)
+fun sub_left_raw(
+    mx: Px,
+    mw: PxSumNat,
+    sw_val: PxSumNat,
+    w: PxPos
+): [x:int | ~PX_MAX - 4 <= x; x <= PX_MAX + 4] int(x) = let
+    val right_x = mx + mw - 4
 in
-    if ile(iadd(right_x, sw_val), isub(w, 4)) then
+    if right_x + sw_val <= w - 4 then
         right_x
     else
-        imax(4, iadd(isub(mx, sw_val), 4))
+        max(4, mx - sw_val + 4)
 end
 
 (* How far below the root menu's top the row that opens the submenu starts. *)
@@ -333,15 +340,15 @@ fun sub_top_offset{r:int | ~1 <= r; r <= 4}(
 
 implement menu_sub_pos(mv, sub, mx, my, mw, sub_w, w, h, sx, sy, sw) = let
     val r_idx = menu_var_row_for_sub(mv, sub)
-    val sw_val = imin(imax(40, isub(w, 8)), imax(UI_MENU_SUB_MIN_WIDTH, sub_w))
+    val sw_val = min(max(40, w - 8), max(UI_MENU_SUB_MIN_WIDTH, sub_w))
     val sh = menu_sub_height(sub)
     val sx_raw = sub_left_raw(mx, mw, sw_val, w)
-    val max_sx = imax(4, isub(w, iadd(sw_val, 4)))
-    val sy_raw = iadd(my, sub_top_offset(mv, r_idx))
-    val max_sy = imax(4, isub(h, iadd(sh, 4)))
+    val max_sx = max(4, w - (sw_val + 4))
+    val sy_raw = my + sub_top_offset(mv, r_idx)
+    val max_sy = max(4, h - (sh + 4))
 in
-    sx := imax(4, imin(max_sx, sx_raw));
-    sy := imax(4, imin(max_sy, sy_raw));
+    sx := max(4, min(max_sx, sx_raw));
+    sy := max(4, min(max_sy, sy_raw));
     sw := sw_val
 end
 
@@ -356,12 +363,15 @@ end
 
 implement menu_fit_width(w, measured) = min(max(40, w - 8), measured)
 
+(* A row's top: a menu's top (PxSum) plus a row offset of the menu tables (<= 366). *)
+typedef RowY = [y:int | ~PX_SUM_MAX <= y; y <= PX_SUM_MAX + 366] int(y)
+
 fun draw_menu_row(
     f: !Font,
     r: !Rend,
-    px: int,
-    iy: int,
-    pw: int,
+    px: Px,
+    iy: RowY,
+    pw: PxSumNat,
     label: string,
     has_sep: Toggle,
     is_hov: Toggle,
@@ -370,7 +380,7 @@ fun draw_menu_row(
 ): void = let
     val () =
         if is_on(has_sep) then
-            ui_divider(r, iadd(px, 10), isub(iy, 5), imax(1, isub(pw, 20)), Horizontal)
+            ui_divider(r, px + 10, iy - 5, max(1, pw - 20), Horizontal)
         else
             ()
     val pill_col =
@@ -380,15 +390,7 @@ fun draw_menu_row(
             col_accent_soft()
     val () =
         if is_on(is_hov) then
-            rend_rrect(
-                r,
-                iadd(px, 6),
-                iadd(iy, 2),
-                imax(1, isub(pw, 12)),
-                UI_MENU_ITEM_HEIGHT - 4,
-                6,
-                pill_col
-            )
+            rend_rrect(r, px + 6, iy + 2, max(1, pw - 12), UI_MENU_ITEM_HEIGHT - 4, 6, pill_col)
         else
             ()
     val tc =
@@ -422,8 +424,8 @@ in
             f,
             r,
             UI_ICON_CHEVRON_RIGHT,
-            isub(iadd(px, pw), 20),
-            iadd(iy, (UI_MENU_ITEM_HEIGHT - 8) / 2),
+            px + pw - 20,
+            iy + (UI_MENU_ITEM_HEIGHT - 8) / 2,
             8,
             if is_on(is_hov) then col_white() else col_muted()
         )
@@ -440,14 +442,14 @@ fun var_is_danger(mv: MenuVariant, i: int): Toggle =
     | MenuVarTreeEmpty() => Off
     | MenuVarSort() => Off
 
-fun draw_row_mark(f: !Font, r: !Rend, px: int, iy: int, pw: int, marked: Toggle): void =
+fun draw_row_mark(f: !Font, r: !Rend, px: Px, iy: RowY, pw: PxSumNat, marked: Toggle): void =
     if is_on(marked) then
         ui_draw_icon(
             f,
             r,
             UI_ICON_TICK,
-            isub(iadd(px, pw), 28),
-            iadd(iy, (UI_MENU_ITEM_HEIGHT - 14) / 2),
+            px + pw - 28,
+            iy + (UI_MENU_ITEM_HEIGHT - 14) / 2,
             14,
             col_text()
         )
@@ -460,9 +462,9 @@ fun draw_root_rows_m{n,i:nat | n + i <= 10} .<n>. (
     r: !Rend,
     mv: MenuVariant,
     sub: SubmenuL1,
-    mx: int,
-    my: int,
-    mw: int,
+    mx: Px,
+    my: PxSum,
+    mw: PxSumNat,
     idx: int(i),
     hit_i: int,
     checked: int
@@ -472,7 +474,7 @@ fun draw_root_rows_m{n,i:nat | n + i <= 10} .<n>. (
     else let
         val row_sub = menu_var_submenu(mv, idx)
         val sub_open = not(is_sub_none(sub)) andalso sub_menu_eq(row_sub, sub)
-        val iy = iadd(my, var_row_at(mv, idx))
+        val iy = my + var_row_at(mv, idx)
         val () = draw_menu_row(
             f,
             r,
@@ -495,16 +497,16 @@ fun draw_sub_rows_m{n,i:nat | n + i <= 10} .<n>. (
     f: !Font,
     r: !Rend,
     sub: SubmenuL1,
-    sx: int,
-    sy: int,
-    sw: int,
+    sx: Px,
+    sy: PxSum,
+    sw: PxSumNat,
     idx: int(i),
     hit_i: int
 ): void =
     if left = 0 then
         ()
     else let
-        val iy = iadd(sy, sub_row_at(sub, idx))
+        val iy = sy + sub_row_at(sub, idx)
         val () = draw_menu_row(
             f,
             r,
