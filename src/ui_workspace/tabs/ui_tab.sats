@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
@@ -118,6 +119,14 @@ fun tabs_drop_kept_saved(
     kept: &ClosedDocs >> _,
     stamp: Option_vt(Answer(nk_stamp))
 ): Tabs
+
+(* A tab number, position or byte offset a caller holds, parsed once: itself when it is not
+   negative, ~1 (it names nothing) otherwise. Every walk below counts a parsed number down. *)
+fun tab_ix(x: int): [k:int | ~1 <= k] int(k)
+
+(* The bytes of p after the prefix pfx (a whole path segment: the prefix is p itself or is followed
+   by a slash), ~1 when pfx is not a prefix of p. *)
+fun tab_path_tail(p: !Buf, pfx: !Buf): [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 
 fun tabs_free(ts: Tabs): void
 fun tabs_len(ts: !Tabs): [n:nat] int(n)

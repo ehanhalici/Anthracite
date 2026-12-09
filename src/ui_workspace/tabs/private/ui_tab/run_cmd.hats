@@ -63,16 +63,23 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun tabs_get_scroll_m{n:nat} .<n>. (ts: !TabList(n), idx: int): int =
+fun tabs_get_scroll_m{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): int =
     case+ ts of
     | TNil() => 0
     | TCons(_, _, _, sc, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             sc
         else
-            tabs_get_scroll_m(rest, isub(idx, 1))
+            tabs_get_scroll_m(rest, idx - 1)
 
-implement tabs_get_scroll(ts, idx) = checked_nat("tabs_get_scroll", tabs_get_scroll_m(ts, idx))
+implement tabs_get_scroll(ts, idx) = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        checked_nat("tabs_get_scroll", tabs_get_scroll_m(ts, i))
+    else
+        0
+end
 
 implement tabs_set_scroll(ts, idx, sc) = let
     implement tab_at$work<>(doc, path, title, scroll) =
@@ -91,58 +98,76 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun tabs_sync_cursor_focus_m{n:nat} .<n>. (
+(* until: the tabs still to pass before the active one (0: this is it, ~1: it is behind us or
+   there is none). *)
+fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (
     ts: !TabList(n),
     focused: bool,
-    active_idx: int,
-    i: int
+    until: int(u)
 ): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) => let
-            val () = doc_set_cursor_active(doc, focused andalso ieq(i, active_idx))
+            val () = doc_set_cursor_active(doc, focused andalso until = 0)
         in
-            tabs_sync_cursor_focus_m(rest, focused, active_idx, iadd(i, 1))
+            if until >= 0 then
+                tabs_sync_cursor_focus_m(rest, focused, until - 1)
+            else
+                tabs_sync_cursor_focus_m(rest, focused, until)
         end
 
 implement tabs_sync_cursor_focus(ts, focused, active_idx) =
-    tabs_sync_cursor_focus_m(ts, focused, active_idx, 0)
+    tabs_sync_cursor_focus_m(ts, focused, tab_ix(active_idx))
 
 datatype TabTextField =
       TabFieldPath
     | TabFieldTitle
 
-fun tabs_get_buf_m{n:nat} .<n>. (
+fun tabs_get_buf_m{n,i:nat} .<n>. (
     ts: !TabList(n),
-    idx: int,
+    idx: int(i),
     field: TabTextField,
     dst: &Buf >> _
 ): void =
     case+ ts of
     | TNil() => buffer_clear(dst)
     | TCons(_, path, title, _, rest) =>
-        if ieq(idx, 0) then (
+        if idx = 0 then (
             buffer_clear(dst);
             case+ field of
             | TabFieldPath() => buffer_append_all(dst, path)
             | TabFieldTitle() => buffer_append_all(dst, title)
         ) else
-            tabs_get_buf_m(rest, isub(idx, 1), field, dst)
+            tabs_get_buf_m(rest, idx - 1, field, dst)
 
-implement tabs_get_path(ts, idx, dst) = tabs_get_buf_m(ts, idx, TabFieldPath(), dst)
+(* A negative idx names no tab: dst is cleared. *)
+fun tabs_get_buf(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _): void = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        tabs_get_buf_m(ts, i, field, dst)
+    else
+        buffer_clear(dst)
+end
 
-implement tabs_get_title(ts, idx, dst) = tabs_get_buf_m(ts, idx, TabFieldTitle(), dst)
+implement tabs_get_path(ts, idx, dst) = tabs_get_buf(ts, idx, TabFieldPath(), dst)
 
-fun path_has_prefix(p: !Buf, pfx: !Buf): bool = let
+implement tabs_get_title(ts, idx, dst) = tabs_get_buf(ts, idx, TabFieldTitle(), dst)
+
+implement tab_path_tail(p, pfx) = let
     val plen = buf_len(p)
     val xlen = buf_len(pfx)
 in
-    if ilt(plen, xlen) orelse ile(xlen, 0) then
-        false
-    else if ieq(plen, xlen) then
-        buf_range_eq(p, 0, pfx, 0, xlen)
+    if plen < xlen then
+        ~1
+    else if xlen <= 0 then
+        ~1
+    else if plen = xlen then
+        (if buf_range_eq(p, 0, pfx, 0, xlen) then 0 else ~1)
+    else if buf_byte_is(p, xlen, CHAR_SLASH) andalso buf_range_eq(p, 0, pfx, 0, xlen) then
+        plen - xlen
     else
-        buf_byte_is(p, xlen, CHAR_SLASH) andalso buf_range_eq(p, 0, pfx, 0, xlen)
+        ~1
 end
 
 fun append_suffix_opt(np: &Buf >> _, path: !Buf, olen: int, plen: int): void =
@@ -151,11 +176,13 @@ fun append_suffix_opt(np: &Buf >> _, path: !Buf, olen: int, plen: int): void =
     else
         ()
 
-fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf): void =
-    if path_has_prefix(path, old_p) then let
+fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf): void = let
+    val tail = tab_path_tail(path, old_p)
+in
+    if tail >= 0 then let
         val plen = buf_len(path)
         val olen = buf_len(old_p)
-        var np = buf_make(iadd(buf_len(new_p), isub(plen, olen)))
+        var np = buf_make(buf_len(new_p) + tail)
         val () = buffer_append_all(np, new_p)
         val () = append_suffix_opt(np, path, olen, plen)
         val () = buffer_clear(path)
@@ -166,6 +193,7 @@ fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf
         base_name_no_md(path, title)
     end else
         ()
+end
 
 fun tabs_rename_at{n:nat} .<n>. (ts: !TabList(n), old_p: !Buf, new_p: !Buf): void =
     case+ ts of
@@ -186,7 +214,7 @@ end
 
 fun resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int): Buf =
     if ieq(idx, 0) andalso ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
-        var nb = buf_make(iadd(buf_len(vault), iadd(buf_len(title), 8)))
+        var nb = buf_make(iadd(buf_len(vault) + buf_len(title), 8))
         val () = child_path(vault, title, nb)
         val need_md = not(ends(nb, ".md"))
         val () = buffer_append_string_if(nb, toggle_of(need_md), ".md")
@@ -204,76 +232,119 @@ fun resolve_one_path(path: Buf, title: !Buf, vault: !Buf): Buf =
 fun untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1)): bool =
     ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
 
+datatype FlushScope =
+    | FlushAll
+    | FlushDirty
+
+fun flush_dirty_plan(path: !Buf): TabSave =
+    if ile(buf_len(path), 0) then
+        TabSaveNothing(false)
+    else
+        case+ image_by_name(path) of
+        | ~Some_vt(image) =>
+            if image then
+                TabSaveNothing(true)
+            else
+                TabSaveCheck(NeedNoteState(need_path_of(path), false))
+        | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
+
 fun flush_cell{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: &Buf >> _,
     title: !Buf,
     vault: !Buf,
-    all: bool
+    scope: FlushScope
 ): TabSave =
     if untitled_blank(path, doc) then
         TabSaveNothing(false)
     else let
         val () = path := resolve_one_path(path, title, vault)
     in
-        if all then
-            save_plan_cell(doc, path)
-        else if ile(buf_len(path), 0) then
-            TabSaveNothing(false)
-        else
-            case+ image_by_name(path) of
-            | ~Some_vt(image) =>
-                if image then
-                    TabSaveNothing(true)
-                else
-                    TabSaveCheck(NeedNoteState(need_path_of(path), false))
-            | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
+        case+ scope of
+        | FlushAll() => save_plan_cell(doc, path)
+        | FlushDirty() => flush_dirty_plan(path)
     end
 
-fun flush_plan_at{n:nat} .<n>. (ts: !TabList(n), idx: int, vault: !Buf, all: bool): TabSave =
+fun flush_plan_at{n,i:nat} .<n>. (
+    ts: !TabList(n),
+    idx: int(i),
+    vault: !Buf,
+    scope: FlushScope
+): TabSave =
     case+ ts of
     | TNil() => TabSaveNothing(false)
     | @TCons(doc, path, title, _, rest) =>
-        if ieq(idx, 0) then let
-            val r = flush_cell(doc, path, title, vault, all)
+        if idx = 0 then let
+            val r = flush_cell(doc, path, title, vault, scope)
             prval () = fold@(ts)
         in
             r
         end else let
-            val r = flush_plan_at(rest, isub(idx, 1), vault, all)
+            val r = flush_plan_at(rest, idx - 1, vault, scope)
             prval () = fold@(ts)
         in
             r
         end
 
-implement tabs_flush_plan(ts, idx, vault, all) = flush_plan_at(ts, idx, vault, all)
+fun flush_scope_plan(ts: !Tabs, idx: int, vault: !Buf, scope: FlushScope): TabSave = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        flush_plan_at(ts, i, vault, scope)
+    else
+        TabSaveNothing(false)
+end
+
+implement tabs_flush_plan(ts, idx, vault, all) =
+    case+ toggle_of(all) of
+    | On() => flush_scope_plan(ts, idx, vault, FlushAll())
+    | Off() => flush_scope_plan(ts, idx, vault, FlushDirty())
 
 (* A note is flushed on exit when its file is missing or it has an unsaved copy. *)
 fun flush_checked_cell{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    all: bool,
+    scope: FlushScope,
     s: NoteState
 ): TabSave =
     if image_by_state(path, s) then
         TabSaveNothing(true)
-    else if all then
-        save_write(doc, path)
-    else if not(s.exists) orelse s.shadow then
-        save_write(doc, path)
     else
-        TabSaveNothing(false)
+        case+ scope of
+        | FlushAll() => save_write(doc, path)
+        | FlushDirty() =>
+            if not(s.exists) orelse s.shadow then
+                save_write(doc, path)
+            else
+                TabSaveNothing(false)
 
-fun flush_checked_at{n:nat} .<n>. (ts: !TabList(n), idx: int, all: bool, s: NoteState): TabSave =
+fun flush_checked_at{n,i:nat} .<n>. (
+    ts: !TabList(n),
+    idx: int(i),
+    scope: FlushScope,
+    s: NoteState
+): TabSave =
     case+ ts of
     | TNil() => TabSaveNothing(false)
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then
-            flush_checked_cell(doc, path, all, s)
+        if idx = 0 then
+            flush_checked_cell(doc, path, scope, s)
         else
-            flush_checked_at(rest, isub(idx, 1), all, s)
+            flush_checked_at(rest, idx - 1, scope, s)
 
-implement tabs_flush_checked(ts, idx, all, a) = flush_checked_at(ts, idx, all, answer_note_state(a))
+fun flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState): TabSave = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        flush_checked_at(ts, i, scope, s)
+    else
+        TabSaveNothing(false)
+end
+
+implement tabs_flush_checked(ts, idx, all, a) =
+    case+ toggle_of(all) of
+    | On() => flush_scope_checked(ts, idx, FlushAll(), answer_note_state(a))
+    | Off() => flush_scope_checked(ts, idx, FlushDirty(), answer_note_state(a))
 
 fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
     val a = doc_anchor(doc)
@@ -292,16 +363,20 @@ in
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)
-fun tabs_copy_impl{n:nat} .<n>. (ts: !TabList(n), idx: int, dst: &Buf >> _): void =
+fun tabs_copy_impl{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), dst: &Buf >> _): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             copy_here(doc, dst)
         else
-            tabs_copy_impl(rest, isub(idx, 1), dst)
+            tabs_copy_impl(rest, idx - 1, dst)
 
-implement tabs_copy(ts, idx, dst) = tabs_copy_impl(ts, idx, dst)
+implement tabs_copy(ts, idx, dst) = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then tabs_copy_impl(ts, i, dst) else ()
+end
 
 (* Var olan ama okunamayan dosya acilmaz: bos belge kaydedilip dosya ezilmesin. *)
 fun open_loaded(ts: Tabs, doc: Doc, path: Buf): Tabs = let
@@ -318,16 +393,20 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun md_digit_prefix_m{nD1,tD1:nat}{rem:nat} .<rem>. (
+(* The digits of a numbered item from i (cnt of them so far, rem steps left): its prefix length
+   (digits, the dot and the blank), 0 when it is not one. *)
+fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
     d: !DocOf(nD1, tD1),
-    i: int,
-    n: int,
-    cnt: int,
+    i: int(i),
+    n: int(n),
+    cnt: int(c),
     rem: int(rem)
-): int =
+): [r:nat | r <= 10] int(r) =
     if rem = 0 then
         0
-    else if ige(i, n) orelse igt(cnt, 5) then
+    else if i >= n then
+        0
+    else if cnt > 5 then
         0
     else (
         case+ text_ix(doc_text_len(d), i) of
@@ -336,28 +415,28 @@ fun md_digit_prefix_m{nD1,tD1:nat}{rem:nat} .<rem>. (
                 val c = doc_byte_at(d, p)
             in
                 if ige(c, 48) andalso ile(c, 57) then
-                    md_digit_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
-                else if igt(cnt, 0)
-                    andalso ieq(c, 46)
-                    andalso ilt(iadd(i, 1), n)
-                    andalso byte_is(d, iadd(i, 1), 32)
+                    md_digit_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
+                else if cnt > 0 andalso ieq(c, 46) andalso i + 1 < n andalso byte_is(d, i + 1, 32)
                 then
-                    iadd(cnt, 2)
+                    cnt + 2
                 else
                     0
             end
     )
 
-fun md_hash_prefix_m{nD1,tD1:nat}{rem:nat} .<rem>. (
+(* The hashes of a heading from i: its prefix length (hashes and the blank), 0 when it is not one. *)
+fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
     d: !DocOf(nD1, tD1),
-    i: int,
-    n: int,
-    cnt: int,
+    i: int(i),
+    n: int(n),
+    cnt: int(c),
     rem: int(rem)
-): int =
+): [r:nat | r <= 10] int(r) =
     if rem = 0 then
         0
-    else if ige(i, n) orelse igt(cnt, 6) then
+    else if i >= n then
+        0
+    else if cnt > 6 then
         0
     else (
         case+ text_ix(doc_text_len(d), i) of
@@ -366,16 +445,20 @@ fun md_hash_prefix_m{nD1,tD1:nat}{rem:nat} .<rem>. (
                 val c = doc_byte_at(d, p)
             in
                 if ieq(c, 35) then
-                    md_hash_prefix_m(d, iadd(i, 1), n, iadd(cnt, 1), rem - 1)
-                else if igt(cnt, 0) andalso ieq(c, 32) then
-                    iadd(cnt, 1)
+                    md_hash_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
+                else if cnt > 0 andalso ieq(c, 32) then
+                    cnt + 1
                 else
                     0
             end
     )
 
-fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
-    if ilt(ls, 0) orelse ige(ls, n) then
+fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
+    d: !DocOf(nD1, tD1),
+    ls: int(ls),
+    n: int(n)
+): [r:nat | r <= 10] int(r) =
+    if ls >= n then
         0
     else (
         case+ text_ix(doc_text_len(d), ls) of
@@ -386,16 +469,16 @@ fun md_line_prefix_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, n: int): int =
                 if ieq(b0, 35) then
                     md_hash_prefix_m(d, ls, n, 0, 8)
                 else if ieq(b0, 45)
-                    andalso ilt(iadd(ls, 5), n)
-                    andalso byte_is(d, iadd(ls, 1), 32)
-                    andalso byte_is(d, iadd(ls, 2), 91)
-                    andalso byte_is(d, iadd(ls, 4), 93)
-                    andalso byte_is(d, iadd(ls, 5), 32)
+                    andalso p0 + 5 < n
+                    andalso byte_is(d, p0 + 1, 32)
+                    andalso byte_is(d, p0 + 2, 91)
+                    andalso byte_is(d, p0 + 4, 93)
+                    andalso byte_is(d, p0 + 5, 32)
                 then
                     6
                 else if (ieq(b0, 45) orelse ieq(b0, 42) orelse ieq(b0, 62))
-                    andalso ilt(iadd(ls, 1), n)
-                    andalso byte_is(d, iadd(ls, 1), 32)
+                    andalso p0 + 1 < n
+                    andalso byte_is(d, p0 + 1, 32)
                 then
                     2
                 else if ige(b0, 48) andalso ile(b0, 57) then
@@ -411,10 +494,11 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
     val ls = doc_line_start(d, line)
     val n = doc_text_len(d)
     val old_len = md_line_prefix_len(d, ls, n)
+    val body = iadd(ls, old_len)
     val () = doc_set_caret_move(d, ls)
     val () =
         if igt(old_len, 0) then
-            doc_delete_range(d, ls, imin(n, iadd(ls, old_len)))
+            doc_delete_range(d, ls, imin(n, body))
         else
             ()
     val () =
@@ -423,8 +507,8 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
         else
             ()
     val after =
-        if ige(c, iadd(ls, old_len)) then
-            iadd(ls, iadd(plen, isub(c, iadd(ls, old_len))))
+        if ige(c, body) then
+            iadd(ls, iadd(plen, isub(c, body)))
         else
             iadd(ls, plen)
     val dl = doc_text_len(d)
@@ -444,7 +528,13 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun tab_path_matches_target(path: !Buf, target: !Buf, is_dir: bool): bool = let
+(* What a discarded target is: a file (only the tab of that very path goes) or a directory (the
+   tabs below it go too). *)
+datatype DiscardTarget =
+    | DiscardFile
+    | DiscardTree
+
+fun tab_path_matches_target(path: !Buf, target: !Buf, kind: DiscardTarget): bool = let
     val plen = buf_len(path)
     val tlen = buf_len(target)
 in
@@ -452,22 +542,23 @@ in
         false
     else if ieq(plen, tlen) then
         buffer_equal_from(path, target, 0)
-    else if not(is_dir) then
-        false
     else
-        buf_byte_is(path, tlen, 47) andalso buf_range_eq(path, 0, target, 0, tlen)
+        case+ kind of
+        | DiscardFile() => false
+        | DiscardTree() =>
+            buf_byte_is(path, tlen, 47) andalso buf_range_eq(path, 0, target, 0, tlen)
 end
 
 (* In place: matching cells are unlinked and freed, the others kept. *)
 fun tabs_discard_at{n:nat} .<n>. (
     ts: &TabList(n) >> [m:nat] TabList(m),
     target: !Buf,
-    is_dir: bool
+    kind: DiscardTarget
 ): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
-        if tab_path_matches_target(path, target, is_dir) then let
+        if tab_path_matches_target(path, target, kind) then let
             prval () = fold@(ts)
         in
             case+ ts of
@@ -477,19 +568,24 @@ fun tabs_discard_at{n:nat} .<n>. (
                     val () = buf_free(title2)
                     val () = ts := tail
                 in
-                    tabs_discard_at(ts, target, is_dir)
+                    tabs_discard_at(ts, target, kind)
                 end
             | ~TNil() => ts := TNil()
         end else let
-            val () = tabs_discard_at(rest, target, is_dir)
+            val () = tabs_discard_at(rest, target, kind)
             prval () = fold@(ts)
         in
             ()
         end
 
-implement tabs_discard_matching(ts, target, is_dir) = let
+fun discard_matching(ts: Tabs, target: !Buf, kind: DiscardTarget): Tabs = let
     var cells = ts
-    val () = tabs_discard_at(cells, target, is_dir)
+    val () = tabs_discard_at(cells, target, kind)
 in
     cells
 end
+
+implement tabs_discard_matching(ts, target, is_dir) =
+    case+ toggle_of(is_dir) of
+    | On() => discard_matching(ts, target, DiscardTree())
+    | Off() => discard_matching(ts, target, DiscardFile())

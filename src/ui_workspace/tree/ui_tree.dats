@@ -289,10 +289,9 @@ implement tree_create_dir_op(dir, name) =
     end
 
 implement tree_create_op(dir, name, isdir) =
-    if isdir then
-        tree_create_dir_op(dir, name)
-    else
-        tree_create_note_op(dir, name)
+    case+ toggle_of(isdir) of
+    | On() => tree_create_dir_op(dir, name)
+    | Off() => tree_create_note_op(dir, name)
 
 implement tree_create_taken(path, a) = let
     val r = answer_stat(a)

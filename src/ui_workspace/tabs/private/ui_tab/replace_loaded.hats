@@ -13,10 +13,9 @@ fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): Tabs =
         open_loaded(ts, doc, path)
 
 fun note_plan(path: !Buf, use_kept: bool): [s:nat | s <= 1] TabOpen(s) =
-    if use_kept then
-        TabOpenKept(NeedStamp(need_path_of(path)))
-    else
-        TabOpenNote(NeedNote(need_path_of(path)))
+    case+ toggle_of(use_kept) of
+    | On() => TabOpenKept(NeedStamp(need_path_of(path)))
+    | Off() => TabOpenNote(NeedNote(need_path_of(path)))
 
 implement tab_open_plan(path, use_kept) =
     case+ image_by_name(path) of
@@ -70,11 +69,11 @@ in
 end
 
 (* In place: unlinks cell i and returns it as a one-element list (TNil() past the end). *)
-fun tabs_detach_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): Tabs =
+fun tabs_detach_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int(i)): Tabs =
     case+ ts of
     | TNil() => TNil()
     | @TCons(_, _, _, _, rest) =>
-        if ieq(i, 0) then let
+        if i = 0 then let
             val tail = rest
             val () = rest := TNil()
             prval () = fold@(ts)
@@ -83,17 +82,22 @@ fun tabs_detach_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int):
         in
             one
         end else let
-            val one = tabs_detach_at(rest, isub(i, 1))
+            val one = tabs_detach_at(rest, i - 1)
             prval () = fold@(ts)
         in
             one
         end
 
 implement tabs_detach(ts, i) = let
-    var cells = ts
-    val one = tabs_detach_at(cells, i)
+    val k = tab_ix(i)
 in
-    PAIR(one, cells)
+    if k >= 0 then let
+        var cells = ts
+        val one = tabs_detach_at(cells, k)
+    in
+        PAIR(one, cells)
+    end else
+        PAIR(TNil(), ts)
 end
 
 implement tabs_link(one, ts) =
@@ -106,12 +110,12 @@ implement tabs_link(one, ts) =
         end
 
 (* In place: links one in front of position i (at the end past it), as tabs_link. *)
-fun tabs_insert_at{n,k:nat} .<n>. (
+fun tabs_insert_at{n,k,i:nat} .<n>. (
     ts: &TabList(n) >> [m:nat] TabList(m),
-    i: int,
+    i: int(i),
     one: TabList(k)
 ): void =
-    if ieq(i, 0) then let
+    if i = 0 then let
         val cells = ts
     in
         ts := tabs_link(one, cells)
@@ -119,17 +123,41 @@ fun tabs_insert_at{n,k:nat} .<n>. (
         case+ ts of
         | ~TNil() => ts := one
         | @TCons(_, _, _, _, rest) => let
-                val () = tabs_insert_at(rest, isub(i, 1), one)
+                val () = tabs_insert_at(rest, i - 1, one)
                 prval () = fold@(ts)
             in
                 ()
             end
 
-implement tabs_insert(ts, i, one) = let
+(* In place: one goes after the last cell. *)
+fun tabs_insert_end{n,k:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), one: TabList(k)): void =
+    case+ ts of
+    | ~TNil() => ts := one
+    | @TCons(_, _, _, _, rest) => let
+            val () = tabs_insert_end(rest, one)
+            prval () = fold@(ts)
+        in
+            ()
+        end
+
+fun tabs_insert_last(ts: Tabs, one: Tabs): Tabs = let
     var cells = ts
-    val () = tabs_insert_at(cells, i, one)
+    val () = tabs_insert_end(cells, one)
 in
     cells
+end
+
+(* A negative i names no place before a tab: one goes at the end. *)
+implement tabs_insert(ts, i, one) = let
+    val k = tab_ix(i)
+in
+    if k >= 0 then let
+        var cells = ts
+        val () = tabs_insert_at(cells, k, one)
+    in
+        cells
+    end else
+        tabs_insert_last(ts, one)
 end
 
 implement tabs_move(ts, from_i, to_i) =
@@ -149,7 +177,7 @@ implement tabs_move(ts, from_i, to_i) =
 fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
     var d2: Doc = doc_open()
     val () = doc_set_clock(d2, doc_clock(d))
-    var text = buf_make(iadd(doc_text_len(d), 16))
+    var text = buf_make(doc_text_len(d) + 16)
     val () = doc_text(d, text)
     val () = doc_insert(d2, buf_ptr(text), buf_len(text))
     val () = buf_free(text)
@@ -161,7 +189,7 @@ end
 
 fun clone_buf(src: !Buf): Buf = let
     val len = buf_len(src)
-    var dst = buf_make(iadd(len, 16))
+    var dst = buf_make(len + 16)
     val () = buffer_append_range(dst, src, 0, len)
     val res = dst
 in
@@ -169,27 +197,32 @@ in
 end
 
 (* A copy of tab idx is appended after the last tab. *)
-fun tabs_clone_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: int): void =
+fun tabs_clone_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: int(i)): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
-        if ieq(idx, 0) then let
+        if idx = 0 then let
             val () = tabs_append_at(rest, clone_doc(doc), clone_buf(path), clone_buf(title), sc)
             prval () = fold@(ts)
         in
             ()
         end else let
-            val () = tabs_clone_at(rest, isub(idx, 1))
+            val () = tabs_clone_at(rest, idx - 1)
             prval () = fold@(ts)
         in
             ()
         end
 
 implement tabs_clone_tab(ts, idx) = let
-    var cells = ts
-    val () = tabs_clone_at(cells, idx)
+    val i = tab_ix(idx)
 in
-    cells
+    if i >= 0 then let
+        var cells = ts
+        val () = tabs_clone_at(cells, i)
+    in
+        cells
+    end else
+        ts
 end
 
 implement tabs_toggle(ts, idx, ni) = let
@@ -219,22 +252,26 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun doc_jump_at{nD1,tD1:nat}(
+(* The jump to line target (of nl lines), col bytes into it, with a match of mlen bytes after
+   it. *)
+fun doc_jump_at{nD1,tD1:nat}{t,n:nat | t < n; n <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
-    target: int,
+    target: int(t),
+    nl: int(n),
     col: int,
     mlen: int,
     now: Instant
 ): void = let
     val ls = doc_line_start(d, target)
-    val finish =
-        if ilt(iadd(target, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(target, 1))
+    val finish = (
+        if target + 1 < nl then
+            doc_line_start(d, target + 1)
         else
             doc_text_len(d)
-    val room = isub(finish, ls)
+    ): [s:nat] int(s)
+    val room = finish - ls
 in
-    if ilt(room, 0) then
+    if room < 0 then
         println!("event=tab_jump status=rejected reason=line_end_before_start line=", target)
     else let
         val caret = iadd(ls, imin(room, col))
@@ -247,6 +284,16 @@ in
     end
 end
 
+fun jump_rejected_negative(line: int, col: int, mlen: int): void =
+    println!(
+        "event=tab_jump status=rejected reason=negative_argument line=",
+        line,
+        " col=",
+        col,
+        " mlen=",
+        mlen
+    )
+
 fun doc_jump_loc{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: int,
@@ -255,18 +302,16 @@ fun doc_jump_loc{nD1,tD1:nat}(
     now: Instant
 ): void = let
     val nl = doc_nlines(d)
+    val l = tab_ix(line)
 in
-    if ilt(line, 0) orelse ilt(col, 0) orelse ilt(mlen, 0) then
-        println!(
-            "event=tab_jump status=rejected reason=negative_argument line=",
-            line,
-            " col=",
-            col,
-            " mlen=",
-            mlen
-        )
-    else if ieq(nl, 0) then
+    if l < 0 then
+        jump_rejected_negative(line, col, mlen)
+    else if ilt(col, 0) orelse ilt(mlen, 0) then
+        jump_rejected_negative(line, col, mlen)
+    else if nl = 0 then
         println!("event=tab_jump status=rejected reason=document_without_lines")
+    else if l < nl then
+        doc_jump_at(d, l, nl, col, mlen, now)
     else
-        doc_jump_at(d, imin(line, isub(nl, 1)), col, mlen, now)
+        doc_jump_at(d, nl - 1, nl, col, mlen, now)
 end

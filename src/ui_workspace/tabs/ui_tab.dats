@@ -18,6 +18,20 @@ staload "search/ix_match.sats"
 
 #include "common.hats"
 #include "foundation/checked_ix.hats"
+staload "foundation/arith.sats"
+
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a tab
+   number is parsed once (tab_ix) and every walk counts it down; a length counted up is in
+   ui_tab_count.dats, where the list has no static bound. *)
+#include "foundation/arith_strict.hats"
+
+(* The parse of a tab number or byte offset a caller holds: the one place a plain int becomes
+   a proven one; a negative int names nothing (~1). *)
+implement tab_ix(x) = let
+    val k = airlock_int(x)
+in
+    if k >= 0 then k else ~1
+end
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef OPEN_LOADED_TITLE_INITIAL_BYTES = 8

@@ -14,17 +14,6 @@ fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
 
 implement tabs_free(ts) = tabs_free_walk(ts)
 
-fun tabs_len_walk{n,a:nat} .<n>. (ts: !TabList(n), acc: int(a)): int(n + a) =
-    case+ ts of
-    | TNil() => acc
-    | TCons(doc, _p, _t, _s, rest) => let
-            val () = doc_touch(doc)
-        in
-            tabs_len_walk(rest, acc + 1)
-        end
-
-implement tabs_len(ts) = tabs_len_walk(ts, 0)
-
 (* The save of one tab: nothing for an untitled tab or an image (an image tab holds no
    text: writing it would destroy the image), else the physical write of its text. *)
 fun save_write{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
@@ -41,43 +30,54 @@ fun save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
             save_write(doc, path)
     | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
 
-fun save_plan_at{n:nat} .<n>. (ts: !TabList(n), idx: int): TabSave =
+fun save_plan_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): TabSave =
     case+ ts of
     | TNil() => TabSaveNothing(false)
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             save_plan_cell(doc, path)
         else
-            save_plan_at(rest, isub(idx, 1))
+            save_plan_at(rest, idx - 1)
 
-implement tabs_save_plan(ts, idx) =
-    if idx < 0 then
-        TabSaveNothing(false)
+implement tabs_save_plan(ts, idx) = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        save_plan_at(ts, i)
     else
-        save_plan_at(ts, idx)
+        TabSaveNothing(false)
+end
 
-fun save_checked_at{n:nat} .<n>. (ts: !TabList(n), idx: int, s: NoteState): TabSave =
+fun save_checked_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), s: NoteState): TabSave =
     case+ ts of
     | TNil() => TabSaveNothing(false)
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then (
+        if idx = 0 then (
             if image_by_state(path, s) then
                 TabSaveNothing(true)
             else
                 save_write(doc, path)
         ) else
-            save_checked_at(rest, isub(idx, 1), s)
+            save_checked_at(rest, idx - 1, s)
 
-implement tabs_save_checked(ts, idx, a) = save_checked_at(ts, idx, answer_note_state(a))
+implement tabs_save_checked(ts, idx, a) = let
+    val s = answer_note_state(a)
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        save_checked_at(ts, i, s)
+    else
+        TabSaveNothing(false)
+end
 
-fun report_save_at{n:nat} .<n>. (ts: !TabList(n), idx: int): void =
+fun report_save_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             report_failure("doc_save", buffer_c_string(path))
         else
-            report_save_at(rest, isub(idx, 1))
+            report_save_at(rest, idx - 1)
 
 implement tabs_save_done(ts, idx, a) = let
     val ok = answer_written(a)
@@ -85,7 +85,8 @@ in
     if ok then
         true
     else let
-        val () = report_save_at(ts, idx)
+        val i = tab_ix(idx)
+        val () = if i >= 0 then report_save_at(ts, i) else ()
     in
         false
     end
@@ -101,18 +102,18 @@ in
 end
 
 (* In place: the cell at i is replaced by the rest. *)
-fun tabs_drop_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): void =
+fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int(i)): void =
     case+ ts of
     | TNil() => ()
     | @TCons(_, _, _, _, rest) =>
-        if ieq(i, 0) then let
+        if i = 0 then let
             prval () = fold@(ts)
         in
             case+ ts of
             | ~TCons(doc, path, title, sc, tail) => ts := drop_head(doc, path, title, sc, tail)
             | ~TNil() => ts := TNil()
         end else let
-            val () = tabs_drop_at(rest, isub(i, 1))
+            val () = tabs_drop_at(rest, i - 1)
             prval () = fold@(ts)
         in
             ()
@@ -120,19 +121,24 @@ fun tabs_drop_at{n:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int): v
 
 (* A negative index names no tab: it is rejected visibly and nothing is dropped. Kayit
    basarisiz olursa sekme korunur: veri kaybi olmaz. *)
-implement tabs_drop_saved(ts, i, saved) =
-    if i < 0 then let
+implement tabs_drop_saved(ts, i, saved) = let
+    val k = tab_ix(i)
+in
+    if k < 0 then let
         val () = println!("event=tabs_drop status=rejected reason=negative_index index=", i)
     in
         ts
-    end else if not(saved) then
-        ts
-    else let
-        var cells = ts
-        val () = tabs_drop_at(cells, i)
-    in
-        cells
-    end
+    end else (
+        case+ toggle_of(saved) of
+        | Off() => ts
+        | On() => let
+                var cells = ts
+                val () = tabs_drop_at(cells, k)
+            in
+                cells
+            end
+    )
+end
 
 fun tabs_append_at{n:nat} .<n>. (
     ts: &TabList(n) >> TabList(n + 1),
@@ -162,9 +168,9 @@ implement tabs_append(ts, doc, path, title, sc) = tabs_append_impl(ts, doc, path
 implement tabs_add(ts, doc, path, title) = tabs_append_impl(ts, doc, path, title, 0)
 
 (* Tab idx gets the new document (scroll 0); past the end it is appended. *)
-fun tabs_replace_at{n:nat} .<n>. (
+fun tabs_replace_at{n,i:nat} .<n>. (
     ts: &TabList(n) >> [m:nat] TabList(m),
-    idx: int,
+    idx: int(i),
     doc: Doc,
     path: Buf,
     title: Buf
@@ -172,7 +178,7 @@ fun tabs_replace_at{n:nat} .<n>. (
     case+ ts of
     | ~TNil() => ts := TCons(doc, path, title, 0, TNil())
     | @TCons(d, p, t, sc, rest) =>
-        if ieq(idx, 0) then let
+        if idx = 0 then let
             val () = doc_free(d)
             val () = buf_free(p)
             val () = buf_free(t)
@@ -184,17 +190,22 @@ fun tabs_replace_at{n:nat} .<n>. (
         in
             ()
         end else let
-            val () = tabs_replace_at(rest, isub(idx, 1), doc, path, title)
+            val () = tabs_replace_at(rest, idx - 1, doc, path, title)
             prval () = fold@(ts)
         in
             ()
         end
 
 implement tabs_replace(ts, idx, doc, path, title) = let
-    var cells = ts
-    val () = tabs_replace_at(cells, idx, doc, path, title)
+    val i = tab_ix(idx)
 in
-    cells
+    if i >= 0 then let
+        var cells = ts
+        val () = tabs_replace_at(cells, i, doc, path, title)
+    in
+        cells
+    end else
+        tabs_add(ts, doc, path, title)
 end
 
 macdef PAGE_STEP_LINES = 15
@@ -235,14 +246,15 @@ fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
 
 fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
     val c = doc_caret(d)
+    val cx = tab_ix(c)
     val len = doc_text_len(d)
 in
     if len <= 0 then
         false
     else let
         val b0 = if c < len then ar_byte_at(d, c) else false
-        val b1 = if c > 0 then ar_byte_at(d, isub(c, 1)) else false
-        val b2 = if c > 1 then ar_byte_at(d, isub(c, 2)) else false
+        val b1 = if cx > 0 then ar_byte_at(d, cx - 1) else false
+        val b2 = if cx > 1 then ar_byte_at(d, cx - 2) else false
     in
         b0 orelse b1 orelse b2
     end
@@ -342,14 +354,15 @@ fun doc_kill_line(d: &Doc >> Doc): void = let
     val c = doc_caret(d)
     val line = doc_line_of(d, c)
     val n = doc_nlines(d)
-    val line_end =
-        if ilt(iadd(line, 1), n) then
-            doc_line_start(d, iadd(line, 1))
+    val line_end = (
+        if line < n - 1 then
+            doc_line_start(d, line + 1)
         else
             doc_text_len(d)
+    ): [s:nat] int(s)
     val text_end =
-        if igt(line_end, c) andalso byte_is(d, isub(line_end, 1), CHAR_LF) then
-            isub(line_end, 1)
+        if igt(line_end, c) andalso byte_is(d, line_end - 1, CHAR_LF) then
+            line_end - 1
         else
             line_end
     val stop = if igt(text_end, c) then text_end else line_end

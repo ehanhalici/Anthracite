@@ -12,7 +12,10 @@ fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_same(a, b)
 
 (* A store made with closed_docs_make(false) keeps nothing (the shell read
    ANTHRACITE_TAB_CACHE=0 once, when the application opened). *)
-implement closed_docs_make(keep) = if keep then ClosedNone() else ClosedOff()
+implement closed_docs_make(keep) =
+    case+ toggle_of(keep) of
+    | On() => ClosedNone()
+    | Off() => ClosedOff()
 
 fun closed_off(kept: !ClosedDocs): bool =
     case+ kept of
@@ -35,7 +38,11 @@ fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)): void =
 
 implement closed_docs_free(kept) = closed_docs_free_walk(kept)
 
-fun closed_count{n,a:nat} .<n>. (left: int(n), kept: !ClosedDocs, acc: int(a)): [c:nat] int(c) =
+fun closed_count{n,a:nat | n + a <= 33} .<n>. (
+    left: int(n),
+    kept: !ClosedDocs,
+    acc: int(a)
+): [c:nat] int(c) =
     if left = 0 then
         acc
     else
@@ -53,10 +60,10 @@ in
 end
 
 (* Keeps the first entries while both limits hold; frees the rest (in place). *)
-fun closed_trim_at{n:nat} .<n>. (
+fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
     left: int(n),
     kept: &ClosedDocs >> _,
-    count: int,
+    count: int(c),
     used: int,
     max_count: int,
     max_bytes: int
@@ -67,23 +74,19 @@ fun closed_trim_at{n:nat} .<n>. (
         case+ kept of
         | ClosedNone() => ()
         | ClosedOff() => ()
-        | @ClosedKept(path, stamp, bytes, doc, rest) =>
-            if ige(count, max_count) orelse igt(iadd(used, bytes), max_bytes) then let
-                prval () = fold@(kept)
+        | @ClosedKept(path, stamp, bytes, doc, rest) => let
+                val total = iadd(used, bytes)
             in
-                kept := closed_drop_all(kept)
-            end else let
-                val () = closed_trim_at(
-                    left - 1,
-                    rest,
-                    iadd(count, 1),
-                    iadd(used, bytes),
-                    max_count,
-                    max_bytes
-                )
-                prval () = fold@(kept)
-            in
-                ()
+                if ige(count, max_count) orelse igt(total, max_bytes) then let
+                    prval () = fold@(kept)
+                in
+                    kept := closed_drop_all(kept)
+                end else let
+                    val () = closed_trim_at(left - 1, rest, count + 1, total, max_count, max_bytes)
+                    prval () = fold@(kept)
+                in
+                    ()
+                end
             end
 
 (* Removes the entry for `path`; returns its document when the file is unchanged. *)
@@ -138,10 +141,14 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(F
     case+ stamp of
     | ~None_vt() => doc_free(doc)
     | ~Some_vt(stamp) => let
-            val bytes = imul(
-                imin(doc_text_len(doc), CLOSED_DOC_TEXT_LIMIT_BYTES),
-                CLOSED_DOC_BYTES_PER_TEXT_BYTE
-            )
+            val text_len = doc_text_len(doc)
+            val capped = (
+                if text_len < CLOSED_DOC_TEXT_LIMIT_BYTES then
+                    text_len
+                else
+                    CLOSED_DOC_TEXT_LIMIT_BYTES
+            ): [c:nat | c <= 16777216] int(c)
+            val bytes = capped * CLOSED_DOC_BYTES_PER_TEXT_BYTE
             val stale = closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, stamp)
             val () =
                 case+ stale of
@@ -191,16 +198,16 @@ in
     rest
 end
 
-fun drop_kept_at{n:nat} .<n>. (
+fun drop_kept_at{n,i:nat} .<n>. (
     ts: &TabList(n) >> [m:nat] TabList(m),
-    i: int,
+    i: int(i),
     kept: &ClosedDocs >> _,
     stamp: Option_vt(FileStamp)
 ): void =
     case+ ts of
     | TNil() => stamp_drop(stamp)
     | @TCons(_, _, _, _, rest) =>
-        if ieq(i, 0) then let
+        if i = 0 then let
             prval () = fold@(ts)
         in
             case+ ts of
@@ -212,44 +219,57 @@ fun drop_kept_at{n:nat} .<n>. (
                     stamp_drop(stamp)
                 end
         end else let
-            val () = drop_kept_at(rest, isub(i, 1), kept, stamp)
+            val () = drop_kept_at(rest, i - 1, kept, stamp)
             prval () = fold@(ts)
         in
             ()
         end
 
-fun keep_path_at{n:nat} .<n>. (ts: !TabList(n), i: int): Option_vt(Need(nk_stamp)) =
+fun keep_path_at{n,i:nat} .<n>. (ts: !TabList(n), i: int(i)): Option_vt(Need(nk_stamp)) =
     case+ ts of
     | TNil() => None_vt()
     | TCons(_, path, _, _, rest) =>
-        if ieq(i, 0) then
+        if i = 0 then
             Some_vt(NeedStamp(need_path_of(path)))
         else
-            keep_path_at(rest, isub(i, 1))
+            keep_path_at(rest, i - 1)
 
 implement tabs_keep_plan(ts, i, saved, image, kept) = let
     val off = closed_off(kept)
 in
     if not(saved) orelse image orelse off then
         None_vt()
-    else
-        keep_path_at(ts, i)
+    else let
+        val k = tab_ix(i)
+    in
+        if k >= 0 then keep_path_at(ts, k) else None_vt()
+    end
 end
 
 implement tabs_drop_kept_saved(ts, i, saved, kept, stamp) =
-    if not(saved) then let
-        val () =
-            case+ stamp of
-              ~None_vt() => ()
-            | ~Some_vt(a) => answer_free(a)
-    in
-        ts
-    end else let
-        var cells = ts
-        val () = drop_kept_at(cells, i, kept, stamp_of(stamp))
-    in
-        cells
-    end
+    case+ toggle_of(saved) of
+    | Off() => let
+            val () =
+                case+ stamp of
+                  ~None_vt() => ()
+                | ~Some_vt(a) => answer_free(a)
+        in
+            ts
+        end
+    | On() => let
+            val k = tab_ix(i)
+        in
+            if k >= 0 then let
+                var cells = ts
+                val () = drop_kept_at(cells, k, kept, stamp_of(stamp))
+            in
+                cells
+            end else let
+                val () = stamp_drop(stamp_of(stamp))
+            in
+                ts
+            end
+        end
 
 implement tabs_open_kept_stamped(ts, path, kept, a) =
     case+ answer_stamp(a) of
