@@ -50,6 +50,56 @@ fun app_paste{c:nat}(pf: !Ingress | a: !App, b: BufN(c)): void
    row is selected and the rename field opens with the row's name, caret after it. *)
 fun app_tree_rename_begin(pf: !Ingress | a: !App, row: int): void
 
+(* ---- The pointer: the state transition without the platform -------------------------
+
+   app_event hands a button press to app_press, a release to app_release, a wheel notch to
+   app_wheel and a motion to app_motion; none of them takes the X platform (Plat) or the
+   renderer (Rend). What needs the renderer's measures (text widths through font_width, the
+   visual rows of a note, a dialog's geometry) is the rest the entry names: app_event runs it
+   with the renderer right after, in the order the press or the motion had it, and carries out
+   what that rest asks of the platform (a context menu's Cut, Copy or Paste owns the selection
+   or asks for the clipboard). Tests drive the same entries with no display. *)
+
+(* Where a press goes on with the renderer. PressDone: nothing is left (the sidebar's divider,
+   a press on the rename field's own row). PressDialog: the merge, settings or vault window is
+   open; its geometry is measured, so the whole press is left. PressMenu: a press while a context
+   menu is open (a submenu is placed at its measured width). PressTabs: the top bar or the
+   editor; the top bar's buttons are done, the tab bar's and the editor's hit tests measure
+   text. PressSidebar: the sidebar's own part is done (a tree row, a search result, a scroll bar,
+   the explorer's new note / folder button); the document top it refreshes is measured, and a
+   right press opens the tree's menu at its measured width. PressSidebarSort: as PressSidebar,
+   and the explorer's sort button opens its menu at its measured width. For every rest but
+   PressDone the line editor's selection is ended by the rest, as the press's last step. *)
+datatype PressRest =
+    | PressDone
+    | PressDialog
+    | PressMenu
+    | PressTabs
+    | PressSidebar
+    | PressSidebarSort
+
+(* Where a motion goes on with the renderer. MotionDone: nothing is left. MotionMenu: a context
+   menu is open: its hover (a submenu placed at its measured width), then the rest of the motion
+   is left. MotionDrag: the hover is done; the drag measures (a tab moved along the tab bar,
+   a selection dragged in the editor, a slider or the scroll bar of the settings window). *)
+datatype MotionRest =
+    | MotionDone
+    | MotionMenu
+    | MotionDrag
+
+(* A button press (EvButton Pressed) at the window size w, h. *)
+fun app_press(pf: !Ingress | a: !App, f: !Font, b: Pointer, w: int, h: int): PressRest
+(* A button release (EvButton Released): the drag it ends is dropped (a tab, a file, the
+   divider, a scroll bar), the pressed point forgotten. *)
+fun app_release(pf: !Ingress | a: !App, b: Pointer, w: int): void
+(* A wheel notch (EvWheel) at the window height h: the merge or settings window, the search
+   results, the file tree or the note under the pointer scrolls; Ctrl over the note changes its
+   font size, as the key map says. *)
+fun app_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void
+(* A pointer motion (EvMotion) at the window width w: the hover point, the pane under it, and
+   the drag a press began (a tab or a file leaving its place, the divider, a scroll bar). *)
+fun app_motion(pf: !Ingress | a: !App, m: Spot, w: int): MotionRest
+
 (* A text of the application state, for checks: the prompt field (rename, new file / folder,
    vault path), the search query, the clip buffer, or the edited note's text (the tab that
    takes the keys; empty when the tab has no path). *)
@@ -61,6 +111,22 @@ datatype AppText =
 
 (* Replaces out with the text. *)
 fun app_text(a: !App, which: AppText, out: &Buf >> Buf): void
+
+(* A view of the application state, for checks: the tab the left pane shows, the selected row
+   of the file tree (~1 none), the tree's first shown row, the sidebar's width (0 when no
+   sidebar shows) and the note font size, in pixels; and where the tree draws: the top of its
+   first row and the row height, in pixels. *)
+typedef AppView = @{
+    active_tab = int,
+    tree_selection = int,
+    tree_scroll = int,
+    sidebar_width = int,
+    doc_font_px = int,
+    tree_top = int,
+    tree_row_height = int
+}
+
+fun app_view(a: !App): AppView
 (* A motion that changes what is drawn (hover zones, drags); false for any other event. *)
 fun app_motion_changes(a: !App, ev: !Event): bool
 (* 1 when every application selftest passed, 0 otherwise. *)

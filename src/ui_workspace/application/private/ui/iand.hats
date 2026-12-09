@@ -37,6 +37,37 @@ fun merge_slot_free(slot: MergeSlot): void =
             buf_free(rows)
         end
 
+datatype DownZone =
+      DownMenu
+    | DownResize
+    | DownTopbar
+    | DownSidebar
+    | DownEditor
+
+(* Where a press landed, read when it is taken (open_general_context.hats, down_hit): the zone
+   and, for a press on the open menu, whether it is inside the menu and on which row. *)
+typedef DownHit = @{
+    x = int,
+    y = int,
+    sidew = int,
+    button = Btn,
+    mods = Mods,
+    zone = DownZone,
+    inside = Toggle,
+    item = int
+}
+
+(* What a press asks of the platform, carried out by app_event after the press: own_selection,
+   this program now owns CLIPBOARD and PRIMARY (a context menu's Cut, Copy or Copy image filled
+   the clip buffer, which answers other clients); request_paste, ask for the CLIPBOARD text (the
+   menu's Paste or Paste as plain text), which arrives as EvPaste and goes to app_paste. *)
+typedef MouseEffects = @{
+    own_selection = Toggle,
+    request_paste = Toggle
+}
+
+fun mouse_effects_none(): MouseEffects = @{own_selection = Off, request_paste = Off}
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -181,6 +212,9 @@ vtypedef App_record = @{
     (* the unsaved copies, which this program alone writes *)
     copies = Watcher,
     merge = MergeSlot,
+    (* where the last press landed: app_press reads it once, its rest (app_press_rest) goes on
+       from it with the renderer *)
+    press_hit = DownHit,
     notice = Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
 }
 
@@ -193,24 +227,6 @@ assume App = App_
 extern fun search_job_clear(s: &App_record >> _): void
 
 fun merge_is_open(s: &App_record): bool = merge_slot_open(s.merge)
-
-datatype DownZone =
-      DownMenu
-    | DownResize
-    | DownTopbar
-    | DownSidebar
-    | DownEditor
-
-typedef DownHit = @{
-    x = int,
-    y = int,
-    sidew = int,
-    button = Btn,
-    mods = Mods,
-    zone = DownZone,
-    inside = Toggle,
-    item = int
-}
 
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
 fun pane_first_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (

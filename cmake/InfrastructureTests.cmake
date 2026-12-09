@@ -69,6 +69,15 @@ target_link_libraries(key_event_contracts PRIVATE anthracite_host native_text_en
 add_test(NAME key_event_contracts COMMAND key_event_contracts)
 set_tests_properties(key_event_contracts PROPERTIES
   ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
+# The application's pointer path (ui.sats app_press / app_release / app_wheel / app_motion) with
+# no display: a tree row press opens its note, the wheel scrolls the tree and sizes the note, the
+# divider drags; presses whose hit tests measure text are left to the renderer. No X.
+anthracite_contract_test(mouse_event_contracts tests/workspace/mouse_event_contracts.dats)
+target_link_libraries(mouse_event_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME mouse_event_contracts COMMAND mouse_event_contracts)
+set_tests_properties(mouse_event_contracts PROPERTIES
+  ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
 
 anthracite_contract_test(selftest_memory_contracts tests/runtime/selftest_memory_contracts.dats)
 target_link_libraries(selftest_memory_contracts PRIVATE anthracite_host native_text_engine

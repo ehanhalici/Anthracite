@@ -1,11 +1,4 @@
-fun on_up_drop(
-    pf: !Ingress | s: &App_record >> _,
-    f: !Font,
-    r: !Rend,
-    w: int,
-    x: int,
-    y: int
-): void =
+fun on_up_drop(pf: !Ingress | s: &App_record >> _, w: int, x: int, y: int): void =
     case+ s.drag of
     | DragNone() => ()
     | DragSplit() => save_app_session(pf | s)
@@ -36,12 +29,12 @@ fun on_up_clamp_active(s: &App_record >> _): void = let
 in
 end
 
-fun on_up(pf: !Ingress | a: !App, f: !Font, r: !Rend, b: Pointer, w: int): void =
+implement app_release(pf | a, b, w) =
     case+ a of
     | @APP(s) => let
             val x = b.x
             val y = b.y
-            val () = on_up_drop(pf | s, f, r, w, x, y)
+            val () = on_up_drop(pf | s, w, x, y)
             val () = s.drag := DragNone
             val () = s.tree_drag_pending := Off
             val () = s.dragi := ~1
@@ -102,7 +95,7 @@ in
         scroll_document(s, delta)
 end
 
-fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
+implement app_wheel(pf | a, b, h) =
     case+ a of
     | @APP(s) => let
             val upward = is_btn(b.btn, BtnWheelUp)
@@ -284,6 +277,23 @@ implement app_text(a, which, out) =
             fold@(a)
         end
 
+implement app_view(a) =
+    case+ a of
+    | @APP(s) => let
+            val v = @{
+                active_tab = s.active,
+                tree_selection = s.sel,
+                tree_scroll = s.treescroll,
+                sidebar_width = (if is_side_none(s.side) then 0 else s.sidew): int,
+                doc_font_px = s.doc_fontpx,
+                tree_top = tree_top_y_of(s),
+                tree_row_height = tree_row_h(s)
+            }: AppView
+            prval () = fold@(a)
+        in
+            v
+        end
+
 fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
     case+ a of
     | @APP(s) => let
@@ -332,19 +342,20 @@ fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects
             end
     )
 
-(* The X selection requests of the key: own CLIPBOARD then PRIMARY, or ask for CLIPBOARD. *)
-fun app_key_selection(p: !Plat, fx: KeyEffects): void = let
+(* The X selection requests of a key or a press: own CLIPBOARD then PRIMARY, or ask for
+   CLIPBOARD. *)
+fun app_selection_apply(p: !Plat, own: Toggle, paste: Toggle): void = let
     val () =
-        if is_on(fx.own_selection) then
+        if is_on(own) then
             (plat_own(p, false); plat_own(p, true))
         else
             ()
 in
-    if is_on(fx.request_paste) then
-        plat_paste(p, false)
-    else
-        ()
+    if is_on(paste) then plat_paste(p, false) else ()
 end
+
+fun app_key_selection(p: !Plat, fx: KeyEffects): void =
+    app_selection_apply(p, fx.own_selection, fx.request_paste)
 
 (* The shell's half of a key: what needs the renderer, then what needs the platform. *)
 fun app_key_effects_apply(
@@ -385,15 +396,22 @@ in
     app_key_effects_apply(pf | a, p, f, r, fx)
 end
 
-(* After a press a line editor's selection has ended and its caret is at the end: the click may
-   have moved the focus to another field (placing the caret with the pointer is not supported). *)
-fun line_selection_after_press(a: !App): void =
-    case+ a of
-    | @APP(s) => let
-            val () = line_selection_reset(s)
-        in
-            fold@(a)
-        end
+(* The shell's half of a press: app_press, what it left with the renderer, then what that asks
+   of the platform. *)
+fun on_press(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    b: Pointer,
+    w: int,
+    h: int
+): void = let
+    val rest = app_press(pf | a, f, b, w, h)
+    val fx = app_press_rest(pf | a, f, r, b, w, h, rest)
+in
+    app_selection_apply(p, fx.own_selection, fx.request_paste)
+end
 
 fun on_button(
     pf: !Ingress | a: !App,
@@ -406,8 +424,15 @@ fun on_button(
     h: int
 ): void =
     case+ press of
-    | Pressed() => (on_down(pf | a, p, f, r, b, w, h); line_selection_after_press(a))
-    | Released() => on_up(pf | a, f, r, b, w)
+    | Pressed() => on_press(pf | a, p, f, r, b, w, h)
+    | Released() => app_release(pf | a, b, w)
+
+(* The shell's half of a motion: app_motion, then what it left with the renderer. *)
+fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: int): void = let
+    val rest = app_motion(pf | a, m, w)
+in
+    app_motion_rest(pf | a, f, r, m, w, rest)
+end
 
 fun is_press(ev: !Event): bool =
     case+ ev of
@@ -458,7 +483,7 @@ implement app_event(pf | a, p, f, r, ev, w, h) = let
         | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
         | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
         | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
-        | ~EvWheel(b) => on_wheel(pf | a, b, h)
+        | ~EvWheel(b) => app_wheel(pf | a, b, h)
         | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
         | ~EvPaste(b) => app_paste(pf | a, b)
         | ~EvNone() => ()

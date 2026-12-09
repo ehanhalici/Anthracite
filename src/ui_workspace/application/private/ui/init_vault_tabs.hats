@@ -346,6 +346,17 @@ in
         watch = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
         copies = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
         merge = MergeClosed(),
+        (* no press yet: app_press sets it before its rest reads it *)
+        press_hit = @{
+            x = 0,
+            y = 0,
+            sidew = 0,
+            button = BtnLeft,
+            mods = @{ctrl = false, shift = false, alt = false},
+            zone = DownEditor,
+            inside = Off,
+            item = 0
+        },
         notice = buf_make(0)
     }
 end

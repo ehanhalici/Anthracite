@@ -1,36 +1,3 @@
-fun down_menu_clip{n:nat}(
-    pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
-    ts0: !TabList(n),
-    idx: int,
-    cut: Toggle,
-    copy: Toggle,
-    imgcopy: Toggle,
-    paste: Toggle,
-    imgrev: Toggle
-): void = let
-    val () = copy_if(ts0, idx, s.clip, toggle_of(is_on(cut) orelse is_on(copy)))
-    val fallback = is_on(copy) andalso ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
-    val () =
-        if fallback then
-            copy_fallback_node_walk(ts0, idx, s.hiti, s.clip)
-        else
-            ()
-    val () = clip_image(pf | ts0, idx, s.hiti, s.vault, s.clip, imgcopy)
-    val own = is_on(cut) orelse is_on(copy) orelse is_on(imgcopy)
-    val () = if own then plat_own(p, false) else ()
-    val () = if own then plat_own(p, true) else ()
-    val () =
-        if is_on(paste) then let
-            val () = s.paste := On
-        in
-            plat_paste(p, false)
-        end else
-            ()
-    val () = if is_on(imgrev) then s.side := SideFiles else ()
-in
-end
-
 (* b[i] := b[i + 1] for `left` positions; i + left + 1 <= c proves both accesses. *)
 fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (
     b: !BufN(c),
@@ -425,7 +392,7 @@ fun handle_files_click(
     val need_sb = tree_overflows(s, s.last_h)
     val on_sb = need_sb andalso ige(y, top_y) andalso ige(x, isub(s.sidew, UI_SCROLLBAR_HIT_WIDTH))
 in
-    (* The header (its buttons: explorer_header_down) leaves the selected row alone. *)
+    (* The header (its buttons: explorer_header_press) leaves the selected row alone. *)
     if ilt(y, top_y) then (
         s.editor_focused := Off;
         down_select_nothing(s);

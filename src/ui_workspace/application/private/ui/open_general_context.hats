@@ -58,56 +58,25 @@ in
     app_fsm_step(s, ActOpenMenu(MenuFileTree))
 end
 
-fun explorer_button_down(s: &App_record >> _, f: !Font, r: !Rend, button: ExplorerButton): void =
-    case+ button of
-    | ExplorerNone() => ()
-    | ExplorerNewNote() => begin_explorer_prompt(s, PromptNewFile)
-    | ExplorerNewDir() => begin_explorer_prompt(s, PromptNewFolder)
-    | ExplorerSort() => open_sort_menu(s, f, r)
-
-(* A left press on one of the file explorer's header buttons. *)
-fun explorer_header_down(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): void =
+(* A left press on the file explorer's header: a new note or folder button opens its prompt
+   here; the sort button's menu is placed at its measured width, so it is left to the renderer
+   (PressSidebarSort). Any other press leaves the sidebar's measured rest alone. *)
+fun explorer_header_press(s: &App_record >> _, hit: DownHit): PressRest =
     if not(is_btn(hit.button, BtnLeft)) then
-        ()
+        PressSidebar
     else
-        case+ hit.zone of
-        | DownSidebar() => let
-                val button = explorer_button_at(s, hit.x, hit.y)
-            in
-                explorer_button_down(s, f, r, button)
-            end
-        | DownMenu() => ()
-        | DownResize() => ()
-        | DownTopbar() => ()
-        | DownEditor() => ()
+        case+ explorer_button_at(s, hit.x, hit.y) of
+        | ExplorerNone() => PressSidebar
+        | ExplorerNewNote() => (begin_explorer_prompt(s, PromptNewFile); PressSidebar)
+        | ExplorerNewDir() => (begin_explorer_prompt(s, PromptNewFolder); PressSidebar)
+        | ExplorerSort() => PressSidebarSort
 
-fun transform_down_tabs(
-    pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
-    f: !Font,
-    r: !Rend,
-    w: int,
-    hit: DownHit,
-    ts0: Tabs,
-    idx: int
-): Tabs = let
-    var ti: int = ~1
-    var close: bool = false
-    val tx0 = topbar_tabs_x0(s)
-    val mode_bx = topbar_mode_btn_x(w, s.modew)
-    val () = handle_down_tab_bar_selection(pf | s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
-    val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
-    val ts2 = handle_down_sidebar_click(pf | s, f, ts1, hit)
-    val () = explorer_header_down(s, f, r, hit)
-    val ts3 = handle_editor_click(pf | s, f, r, ts2, w, hit, idx, Off, Off)
-    val () = handle_down_context_menu_open(s, f, r, hit)
-in
-    ts3
-end
-
+(* A press on the top bar or in the editor, with the renderer: the tab bar's hit test, a tab's
+   close button, the editor's click (its hit tests measure the note's rows and title) and the
+   editor's context menu; then the session is saved. The sidebar's and the explorer's steps of
+   a press do nothing outside the sidebar, so they are not taken here. *)
 fun on_down_tabs(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
     f: !Font,
     r: !Rend,
     w: int,
@@ -116,9 +85,61 @@ fun on_down_tabs(
     val ts0 = s.tabs
     val () = s.tabs := TNil()
     val idx = pane_of(s.focus, s.active, s.righti)
-    val ts3 = transform_down_tabs(pf | s, p, f, r, w, hit, ts0, idx)
+    var ti: int = ~1
+    var close: bool = false
+    val tx0 = topbar_tabs_x0(s)
+    val mode_bx = topbar_mode_btn_x(w, s.modew)
+    val () = handle_down_tab_bar_selection(pf | s, ts0, f, r, hit, tx0, mode_bx, w, ti, close)
+    val ts1 = close_clicked_tab_step(pf | s, ts0, ti, toggle_of(close))
+    val ts2 = handle_editor_click(pf | s, f, r, ts1, w, hit, idx, Off, Off)
+    val () = handle_down_context_menu_open(s, f, r, hit)
     val ph = s.tabs
-    val () = s.tabs := ts3
+    val () = s.tabs := ts2
+    val () = tabs_free(ph)
+in
+    save_app_session(pf | s)
+end
+
+(* A press in the sidebar without the renderer: a tree row, a search result, a scroll bar, the
+   explorer's buttons. The tab bar's step finds no tab outside the top bar, so no tab closes and
+   it is not taken. What follows needs the renderer (press_sidebar_measured). *)
+fun press_sidebar(pf: !Ingress | s: &App_record >> _, f: !Font, hit: DownHit): PressRest = let
+    val ts0 = s.tabs
+    val () = s.tabs := TNil()
+    val ts1 = handle_down_sidebar_click(pf | s, f, ts0, hit)
+    val rest = explorer_header_press(s, hit)
+    val ph = s.tabs
+    val () = s.tabs := ts1
+    val () = tabs_free(ph)
+in
+    rest
+end
+
+(* The rest of a press in the sidebar, in the order of the press: the sort menu (sort), the
+   editor's step, which outside the editor only measures the document's top again and forgets
+   the last click, and the tree's context menu after a right press; then the session is saved.
+   The tab index reaches only the editor's image delete and clear steps, both Off from a press,
+   so it is taken again here. *)
+fun press_sidebar_measured(
+    pf: !Ingress | s: &App_record >> _,
+    f: !Font,
+    r: !Rend,
+    w: int,
+    hit: DownHit,
+    sort: Toggle
+): void = let
+    val ts0 = s.tabs
+    val () = s.tabs := TNil()
+    val idx = pane_of(s.focus, s.active, s.righti)
+    val () =
+        if is_on(sort) then
+            open_sort_menu(s, f, r)
+        else
+            ()
+    val ts1 = handle_editor_click(pf | s, f, r, ts0, w, hit, idx, Off, Off)
+    val () = handle_down_context_menu_open(s, f, r, hit)
+    val ph = s.tabs
+    val () = s.tabs := ts1
     val () = tabs_free(ph)
 in
     save_app_session(pf | s)
@@ -169,9 +190,11 @@ in
     }
 end
 
+(* A press while a context menu is open, with the renderer (a submenu is placed at its measured
+   width): the menu's action, then the menu closes unless a submenu opened. *)
 fun dispatch_menu_down(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &MouseEffects >> _,
     f: !Font,
     r: !Rend,
     hit: DownHit
@@ -180,7 +203,7 @@ fun dispatch_menu_down(
     val () = s.tabs := TNil()
     val idx = pane_of(s.focus, s.active, s.righti)
     var keep_open: bool = false
-    val ts1 = handle_menu_click_v2(pf | s, p, f, r, ts0, idx, hit.x, hit.y, keep_open)
+    val ts1 = handle_menu_click_v2(pf | s, fx, f, r, ts0, idx, hit.x, hit.y, keep_open)
     val ph = s.tabs
     val () = s.tabs := ts1
     val () = tabs_free(ph)
@@ -197,36 +220,15 @@ in
     save_app_session(pf | s)
 end
 
-fun dispatch_topbar_down(
-    pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
-    f: !Font,
-    r: !Rend,
-    w: int,
-    hit: DownHit
-): void = let
-    val () = handle_topbar_action(pf | s, w, hit.x)
-in
-    on_down_tabs(pf | s, p, f, r, w, hit)
-end
-
-fun dispatch_down_hit(
-    pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
-    f: !Font,
-    r: !Rend,
-    w: int,
-    hit: DownHit
-): void = let
-    val () = font_set_px(f, s.fontpx)
-in
+(* The zone's part of a press that needs no renderer; the rest names what does. The top bar's
+   buttons come before its tab bar, as before. *)
+fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: int, hit: DownHit): PressRest =
     case+ hit.zone of
-    | DownResize() => begin_side_split(s, hit.x, hit.y)
-    | DownMenu() => dispatch_menu_down(pf | s, p, f, r, hit)
-    | DownTopbar() => dispatch_topbar_down(pf | s, p, f, r, w, hit)
-    | DownSidebar() => on_down_tabs(pf | s, p, f, r, w, hit)
-    | DownEditor() => on_down_tabs(pf | s, p, f, r, w, hit)
-end
+    | DownResize() => (begin_side_split(s, hit.x, hit.y); PressDone)
+    | DownMenu() => PressMenu
+    | DownTopbar() => (handle_topbar_action(pf | s, w, hit.x); PressTabs)
+    | DownSidebar() => press_sidebar(pf | s, f, hit)
+    | DownEditor() => PressTabs
 
 fun click_on_rename_row(s: &App_record, x: int, y: int): bool =
     is_prompt_rename(s.prompt)
@@ -236,18 +238,24 @@ fun click_on_rename_row(s: &App_record, x: int, y: int): bool =
         andalso ige(s.sel, 0)
         andalso ieq(tree_source_at_y(s, y), s.sel)
 
-fun on_down_panes(
+(* A press with no dialog open: the window size is kept, an embed's selection ends, the hit is
+   read (press_hit); a left press on the rename field's own row leaves the field as it is, any
+   other press closes the rename field and the name tip before its zone takes it. *)
+fun press_panes(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
     f: !Font,
-    r: !Rend,
     b: Pointer,
-    w: int
-): void = let
+    w: int,
+    h: int
+): PressRest = let
+    val () = s.last_w := w
+    val () = s.last_h := h
+    val () = cache_clear_embed_selection(s.cache)
     val hit = down_hit(s, b)
+    val () = s.press_hit := hit
 in
     if click_on_rename_row(s, hit.x, hit.y) andalso is_btn(hit.button, BtnLeft) then
-        ()
+        PressDone
     else let
         val () =
             if is_prompt_rename(s.prompt) then
@@ -257,51 +265,114 @@ in
         val () = name_tip_dismiss(s)
         val () = s.downx := hit.x
         val () = s.downy := hit.y
+        val () = font_set_px(f, s.fontpx)
     in
-        dispatch_down_hit(pf | s, p, f, r, w, hit)
+        press_zone(pf | s, f, w, hit)
     end
 end
 
-fun on_down(
-    pf: !Ingress | a: !App,
-    p: !Plat,
+(* The merge, settings and vault windows measure their geometry: a press on one is all rest. *)
+fun press_dialog_open(s: &App_record): bool =
+    merge_is_open(s) orelse is_on(s.settings_open) orelse is_on(s.vault_select)
+
+(* After a press the line editor's selection has ended and its caret is at the end: the click
+   may have moved the focus to another field (placing the caret with the pointer is not
+   supported). It is the press's last step: app_press takes it when nothing is left, the rest
+   (app_press_rest) otherwise. *)
+fun press_is_done(rest: PressRest): bool =
+    case+ rest of
+    | PressDone() => true
+    | PressDialog() => false
+    | PressMenu() => false
+    | PressTabs() => false
+    | PressSidebar() => false
+    | PressSidebarSort() => false
+
+implement app_press(pf | a, f, b, w, h) =
+    case+ a of
+    | @APP(s) => let
+            val rest =
+                if press_dialog_open(s) then
+                    PressDialog
+                else
+                    press_panes(pf | s, f, b, w, h)
+            val () =
+                if press_is_done(rest) then
+                    line_selection_reset(s)
+                else
+                    ()
+        in
+            fold@(a);
+            rest
+        end
+
+(* The open dialog's press: app_press left it because the merge, settings or vault window is
+   open, so the last arm is the vault window. *)
+fun press_dialog_measured(
+    pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
     b: Pointer,
     w: int,
     h: int
 ): void =
+    if merge_is_open(s) then (
+        if is_btn(b.btn, BtnLeft) then
+            merge_press(pf | s, f, r, b.x, b.y, w, h)
+        else
+            ()
+    ) else if is_on(s.settings_open) then let
+        val () = s.last_w := w
+        val () = s.last_h := h
+    in
+        if is_btn(b.btn, BtnLeft) then
+            settings_press(pf | s, f, r, b.x, b.y, w, h)
+        else
+            ()
+    end else
+        handle_vault_select_click(pf | s, f, r, b.x, b.y, w, h)
+
+fun press_rest_step(
+    pf: !Ingress | s: &App_record >> _,
+    fx: &MouseEffects >> _,
+    f: !Font,
+    r: !Rend,
+    b: Pointer,
+    w: int,
+    h: int,
+    rest: PressRest
+): void =
+    case+ rest of
+    | PressDone() => ()
+    | PressDialog() => press_dialog_measured(pf | s, f, r, b, w, h)
+    | PressMenu() => dispatch_menu_down(pf | s, fx, f, r, s.press_hit)
+    | PressTabs() => on_down_tabs(pf | s, f, r, w, s.press_hit)
+    | PressSidebar() => press_sidebar_measured(pf | s, f, r, w, s.press_hit, Off)
+    | PressSidebarSort() => press_sidebar_measured(pf | s, f, r, w, s.press_hit, On)
+
+(* What app_press left, with the renderer, then the line editor's selection when anything was
+   left; what it asks of the platform comes back for app_event. *)
+fun app_press_rest(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    b: Pointer,
+    w: int,
+    h: int,
+    rest: PressRest
+): MouseEffects =
     case+ a of
-    | @APP(s) =>
-        if merge_is_open(s) then let
+    | @APP(s) => let
+            var fx: MouseEffects = mouse_effects_none()
+            val () = press_rest_step(pf | s, fx, f, r, b, w, h, rest)
             val () =
-                if is_btn(b.btn, BtnLeft) then
-                    merge_press(pf | s, f, r, b.x, b.y, w, h)
-                else
+                if press_is_done(rest) then
                     ()
-        in
-            fold@(a)
-        end else if is_on(s.settings_open) then let
-            val () = s.last_w := w
-            val () = s.last_h := h
-            val () =
-                if is_btn(b.btn, BtnLeft) then
-                    settings_press(pf | s, f, r, b.x, b.y, w, h)
                 else
-                    ()
+                    line_selection_reset(s)
         in
-            fold@(a)
-        end else if is_on(s.vault_select) then let
-            val () = handle_vault_select_click(pf | s, f, r, b.x, b.y, w, h)
-        in
-            fold@(a)
-        end else let
-            val () = s.last_w := w
-            val () = s.last_h := h
-            val () = cache_clear_embed_selection(s.cache)
-            val () = on_down_panes(pf | s, p, f, r, b, w)
-        in
-            fold@(a)
+            fold@(a);
+            fx
         end
 
 fun resize_side(s: &App_record >> _, x: int, w: int): void = let

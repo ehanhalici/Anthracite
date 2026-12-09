@@ -258,7 +258,26 @@ fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
     end else
         ()
 
-fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: int): void =
+(* The drag's part of a motion that needs no renderer; MotionDrag leaves the drags that measure
+   (motion_drag takes them with the renderer). *)
+fun motion_drag_plain(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: int): MotionRest =
+    case+ s.drag of
+    | DragNone() => (motion_tab_drag(s, x, y); MotionDone)
+    | DragTab() => MotionDrag
+    | DragFile() => MotionDone
+    | DragSplit() => (resize_side(s, x, w); MotionDone)
+    | DragEditor() => MotionDrag
+    | DragDocScroll() => (motion_doc_scroll(s, y); MotionDone)
+    | DragTreeScroll() => (motion_tree_scroll(s, y); MotionDone)
+    | DragSearchScroll() => (motion_search_scroll(s, y); MotionDone)
+    | DragEditorPan() => (motion_editor_pan(s, y); MotionDone)
+    | DragEditorFontSlider() => MotionDrag
+    | DragDocFontSlider() => MotionDrag
+    | DragSettingsScroll() => MotionDrag
+
+(* The hover point first; an open context menu's hover places a submenu at its measured width,
+   so with a menu open the whole motion after the hover point is left (MotionMenu). *)
+implement app_motion(pf | a, m, w) =
     case+ a of
     | @APP(s) => let
             val x = m.x
@@ -266,12 +285,51 @@ fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: int): void
             val () = s.last_w := w
             val () = s.hoverx := x
             val () = s.hovery := y
-            val () = menu_hover_update(s, f, r, x, y, w, s.last_h)
-            val () = hover_focus_pane(s, x, y, w)
-            val () = motion_drag(pf | s, f, r, x, y, w)
+            val rest =
+                if not(is_menu_none(s.menu)) then
+                    MotionMenu
+                else let
+                    val () = hover_focus_pane(s, x, y, w)
+                in
+                    motion_drag_plain(pf | s, x, y, w)
+                end
         in
-            fold@(a)
+            fold@(a);
+            rest
         end
+
+(* What app_motion left, with the renderer: with no menu open, menu_hover_update does nothing,
+   so the menu's hover is taken only when one is. *)
+fun app_motion_rest(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    m: Spot,
+    w: int,
+    rest: MotionRest
+): void =
+    case+ rest of
+    | MotionDone() => ()
+    | MotionMenu() => (
+            case+ a of
+            | @APP(s) => let
+                    val x = m.x
+                    val y = m.y
+                    val () = menu_hover_update(s, f, r, x, y, w, s.last_h)
+                    val () = hover_focus_pane(s, x, y, w)
+                    val () = motion_drag(pf | s, f, r, x, y, w)
+                in
+                    fold@(a)
+                end
+        )
+    | MotionDrag() => (
+            case+ a of
+            | @APP(s) => let
+                    val () = motion_drag(pf | s, f, r, m.x, m.y, w)
+                in
+                    fold@(a)
+                end
+        )
 
 fun motion_changes(s: &App_record, m: Spot): bool = let
     val sidew = if is_side_none(s.side) then 0 else s.sidew

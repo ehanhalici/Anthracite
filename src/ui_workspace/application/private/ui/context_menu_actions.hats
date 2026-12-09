@@ -99,16 +99,21 @@ fun exec_insert_edit(pf: !Ingress | ts: Tabs, idx: int, e: InsertEdit): Tabs =
     | InsertCallout() => md_insert(pf | ts, idx, "\n> [!note] Başlık\n> ")
     | InsertHr() => md_insert(pf | ts, idx, "\n---\n")
 
-fun exec_cut(pf: !Ingress | s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
+fun exec_cut(
+    pf: !Ingress | s: &App_record >> _,
+    fx: &MouseEffects >> _,
+    ts: Tabs,
+    idx: int
+): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
-    val () = (plat_own(p, false); plat_own(p, true))
+    val () = fx.own_selection := On
     val ts2 = tabs_cmd(ts, idx, CMD_CUT)
     val () = app_tabs_sync(pf | ts2, idx)
 in
     ts2
 end
 
-fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
+fun exec_copy(s: &App_record >> _, fx: &MouseEffects >> _, ts: Tabs, idx: int): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
     val () =
@@ -116,31 +121,26 @@ fun exec_copy(s: &App_record >> _, p: !Plat, ts: Tabs, idx: int): Tabs = let
             copy_fallback_node_walk(ts, idx, s.hiti, s.clip)
         else
             ()
-    val () = (plat_own(p, false); plat_own(p, true))
+    val () = fx.own_selection := On
 in
     ts
 end
 
 fun exec_clip_action(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &MouseEffects >> _,
     ts: Tabs,
     idx: int,
     act: ClipAction
 ): Tabs =
     case+ act of
-    | ClipCut() => exec_cut(pf | s, p, ts, idx)
-    | ClipCopy() => exec_copy(s, p, ts, idx)
-    | ClipPaste() => (s.paste_plain := Off; s.paste := On; plat_paste(p, false); ts)
-    | ClipPastePlain() => (s.paste_plain := On; s.paste := On; plat_paste(p, false); ts)
+    | ClipCut() => exec_cut(pf | s, fx, ts, idx)
+    | ClipCopy() => exec_copy(s, fx, ts, idx)
+    | ClipPaste() => (s.paste_plain := Off; s.paste := On; fx.request_paste := On; ts)
+    | ClipPastePlain() => (s.paste_plain := On; s.paste := On; fx.request_paste := On; ts)
     | ClipSelectAll() => tabs_cmd(ts, idx, CMD_SELECT_ALL)
     | ClipImgCopy() =>
-        (
-            clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On);
-            plat_own(p, false);
-            plat_own(p, true);
-            ts
-        )
+        (clip_image(pf | ts, idx, s.hiti, s.vault, s.clip, On); fx.own_selection := On; ts)
     | ClipImgReveal() => (s.side := SideFiles; ts)
     | ClipImgRemove() => del_go(ts, idx, s.hiti, On)
 
@@ -249,7 +249,7 @@ fun exec_tree_action(pf: !Ingress | s: &App_record >> _, ts0: Tabs, act: TreeAct
 
 fun execute_context_action(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &MouseEffects >> _,
     ts0: Tabs,
     idx: int,
     act: ContextAction
@@ -259,13 +259,13 @@ fun execute_context_action(
     | ~CtxWrap(e) => exec_wrap_edit(pf | ts0, idx, e)
     | ~CtxPrefix(e) => exec_prefix_edit(pf | ts0, idx, e)
     | ~CtxInsert(e) => exec_insert_edit(pf | ts0, idx, e)
-    | ~CtxClip(c) => exec_clip_action(pf | s, p, ts0, idx, c)
+    | ~CtxClip(c) => exec_clip_action(pf | s, fx, ts0, idx, c)
     | ~CtxTree(t) => exec_tree_action(pf | s, ts0, t)
     | ~CtxSort(k) => (apply_tree_sort(s, k); ts0)
 
 fun handle_menu_click_v2(
     pf: !Ingress | s: &App_record >> _,
-    p: !Plat,
+    fx: &MouseEffects >> _,
     f: !Font,
     r: !Rend,
     ts0: Tabs,
@@ -282,7 +282,7 @@ fun handle_menu_click_v2(
 in
     if ige(hit_s, 0) then (
         keep_open := false;
-        execute_context_action(pf | s, p, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
+        execute_context_action(pf | s, fx, ts0, idx, menu_sub_action(s.menu_sub, hit_s))
     ) else let
         val mw = if igt(s.menuw, 0) then s.menuw else UI_MENU_WIDTH
         val hit_r = menu_hit_root(s.menu_var, s.menux, s.menuy, mw, x, y)
@@ -312,7 +312,7 @@ in
                 ts0
             end else (
                 keep_open := false;
-                execute_context_action(pf | s, p, ts0, idx, menu_var_action(s.menu_var, hit_r))
+                execute_context_action(pf | s, fx, ts0, idx, menu_var_action(s.menu_var, hit_r))
             )
         end else
             (keep_open := false; ts0)
