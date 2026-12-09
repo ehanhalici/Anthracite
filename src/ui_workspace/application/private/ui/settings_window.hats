@@ -32,28 +32,76 @@ macdef SETTINGS_SIDEW_STEP = 20
 macdef SETTINGS_FIT_COLS = 36
 macdef SETTINGS_FIT_ROWS = 15
 
+(* Screen coordinates from the window size (w PxPos, h PxSumPos) and the line height (PxNat). The
+   left column is SETTINGS_TABS rows of 1.5 line heights, so the window's height, and every place
+   in it, is at most SETTINGS_PX_MAX; a button is 12 line heights wide. *)
+stadef SETTINGS_PX_MAX = 12 * PX_MAX + 64
+typedef SettingsPx = [v:int | ~SETTINGS_PX_MAX <= v; v <= SETTINGS_PX_MAX] int(v)
+typedef SettingsPxNat = [v:nat | v <= SETTINGS_PX_MAX] int(v)
+
 typedef SettingsGeo = @{
-    mx = int,
-    my = int,
-    dw = int,
-    dh = int,
-    lh = int,
-    btn_h = int,
-    row_h = int,
-    nav_w = int,
-    cx = int,
-    cy = int,
-    cw = int,
-    ch = int,
-    close_x = int,
-    close_y = int,
-    value_w = int,
-    switch_w = int,
-    button_w = int
+    mx = SettingsPx,
+    my = SettingsPx,
+    dw = SettingsPxNat,
+    dh = SettingsPxNat,
+    lh = PxPos,
+    btn_h = SettingsPxNat,
+    row_h = SettingsPxNat,
+    nav_w = SettingsPxNat,
+    cx = SettingsPx,
+    cy = SettingsPx,
+    cw = SettingsPx,
+    ch = SettingsPx,
+    close_x = SettingsPx,
+    close_y = SettingsPx,
+    value_w = PxSumNat,
+    switch_w = PxSumNat,
+    button_w = SettingsPxNat
 }
 
-fun settings_room(size: int, least: int): int =
-    imax(least, isub(size, arith_mul(SETTINGS_MARGIN, 2)))
+fun settings_room{s,l:nat | s <= PX_SUM_MAX; l <= 360}(
+    size: int(s),
+    least: int(l)
+): [v:int | l <= v; v <= s + 360] int(v) =
+    max(least, arith_sub(size, arith_mul(SETTINGS_MARGIN, 2)))
+
+(* Half of d, truncated toward 0 as C divides: the window is centred in the room. *)
+fun settings_half{d:int | ~SETTINGS_PX_MAX <= d; d <= PX_SUM_MAX}(
+    d: int(d)
+): [q:int | ~(6 * PX_MAX + 32) <= q; q <= 4 * PX_MAX] int(q) =
+    if d >= 0 then
+        arith_ndiv(d, 2)
+    else
+        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
+
+(* The window's height of the ratio for the room's width: SETTINGS_MAX_H at most. *)
+fun settings_tall{w,h:nat | w <= PX_MAX + 360}(
+    room_w: int(w),
+    room_h: int(h)
+): [t:nat | t <= 1020] int(t) =
+    min(
+        SETTINGS_MAX_H,
+        min(room_h, arith_ndiv(arith_mul(room_w, SETTINGS_RATIO_H), SETTINGS_RATIO_W))
+    )
+
+(* Taller when the left column does not fit, as far as the room allows. *)
+fun settings_dh{t,h,c:nat | t <= 1020; c <= SETTINGS_PX_MAX}(
+    tall: int(t),
+    room_h: int(h),
+    column: int(c)
+): SettingsPxNat = max(tall, min(room_h, column))
+
+fun settings_dw{w:nat | w <= PX_MAX + 360}(
+    room_w: int(w),
+    dh: SettingsPxNat
+): [v:nat | v <= PX_MAX + 360] int(v) =
+    min(room_w, arith_ndiv(arith_mul(dh, SETTINGS_RATIO_W), SETTINGS_RATIO_H))
+
+fun settings_nav_w{d:nat | d <= PX_MAX + 360}(
+    dw: int(d),
+    labels: SettingsPxNat
+): [v:nat | v <= PX_MAX] int(v) =
+    min(arith_ndiv(arith_mul(dw, 2), 5), max(arith_ndiv(dw, 6), labels))
 
 (* The window's text size in a (w, h) application window. *)
 fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): int = let
@@ -94,37 +142,36 @@ fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS-k>. (
     f: !Font,
     r: !Rend,
     i: int(k),
-    widest: int
-): int =
+    widest: PxNat
+): PxNat =
     if i >= SETTINGS_TABS then
         widest
     else let
         val label = settings_tab_label(i)
         val w = font_width(f, r, c_str_ptr(label), c_strlen(label))
     in
-        settings_widest_tab(f, r, i + 1, imax(widest, w))
+        settings_widest_tab(f, r, i + 1, max(widest, w))
     end
 
 (* The largest window of the ratio that fits (w, h) with the margins, SETTINGS_MAX_H tall
    at most; where that is too low for the left column it grows taller. The font must be
    set to settings_font_px. *)
 fun settings_geo(f: !Font, r: !Rend, w: PxPos, h: PxSumPos): SettingsGeo = let
-    val lh = imax(14, font_line_h(f))
-    val btn_h = iadd(lh, idiv(lh, 2))
+    val lh = max(14, font_line_h(f))
+    val btn_h = arith_add(lh, arith_ndiv(lh, 2))
     val row_h = btn_h
     val room_w = settings_room(w, 360)
     val room_h = settings_room(h, 160)
-    val head_h = iadd(btn_h, SETTINGS_PAD)
-    val tall =
-        imin(SETTINGS_MAX_H, imin(room_h, idiv(imul(room_w, SETTINGS_RATIO_H), SETTINGS_RATIO_W)))
-    val column = iadd(head_h, iadd(imul(row_h, SETTINGS_TABS), 20))
-    val dh = imax(tall, imin(room_h, column))
-    val dw = imin(room_w, idiv(imul(dh, SETTINGS_RATIO_W), SETTINGS_RATIO_H))
-    val mx = idiv(isub(w, dw), 2)
-    val my = idiv(isub(h, dh), 2)
-    val labels = iadd(settings_widest_tab(f, r, 0, 0), imul(lh, 3))
-    val nav_w = imin(idiv(imul(dw, 2), 5), imax(idiv(dw, 6), labels))
-    val cy = iadd(my, head_h)
+    val head_h = arith_add(btn_h, SETTINGS_PAD)
+    val tall = settings_tall(room_w, room_h)
+    val column = arith_add(head_h, arith_add(arith_mul(row_h, SETTINGS_TABS), 20))
+    val dh = settings_dh(tall, room_h, column)
+    val dw = settings_dw(room_w, dh)
+    val mx = settings_half(arith_sub(w, dw))
+    val my = settings_half(arith_sub(h, dh))
+    val labels = arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(lh, 3))
+    val nav_w = settings_nav_w(dw, labels)
+    val cy = arith_add(my, head_h)
 in
     @{
         mx = mx,
@@ -135,15 +182,15 @@ in
         btn_h = btn_h,
         row_h = row_h,
         nav_w = nav_w,
-        cx = iadd(mx, iadd(nav_w, SETTINGS_PAD)),
+        cx = arith_add(mx, arith_add(nav_w, SETTINGS_PAD)),
         cy = cy,
-        cw = isub(dw, iadd(nav_w, arith_mul(SETTINGS_PAD, 2))),
-        ch = imax(lh, isub(iadd(my, dh), iadd(cy, 10))),
-        close_x = isub(iadd(mx, dw), iadd(btn_h, 12)),
-        close_y = iadd(my, 10),
-        value_w = imul(lh, 5),
-        switch_w = imul(lh, 5),
-        button_w = imul(lh, 12)
+        cw = arith_sub(dw, arith_add(nav_w, arith_mul(SETTINGS_PAD, 2))),
+        ch = max(lh, arith_sub(arith_add(my, dh), arith_add(cy, 10))),
+        close_x = arith_sub(arith_add(mx, dw), arith_add(btn_h, 12)),
+        close_y = arith_add(my, 10),
+        value_w = arith_mul(lh, 5),
+        switch_w = arith_mul(lh, 5),
+        button_w = arith_mul(lh, 12)
     }
 end
 

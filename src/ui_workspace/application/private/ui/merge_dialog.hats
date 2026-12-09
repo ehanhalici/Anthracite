@@ -19,29 +19,32 @@ macdef MERGE_BAR_W = 21
 macdef MERGE_ROW_WORDS = 2
 macdef MERGE_WRAP_FUEL = 4096
 
+(* Screen coordinates from the window size (PxPos), the line height (PxNat) and the label widths
+   (PxNat): a size is at most a few of them (PxNat, PxSumNat), a place a sum of them that a
+   difference can take below 0 (PxSum). *)
 typedef MergeGeo = @{
-    mx = int,
-    my = int,
-    dw = int,
-    dh = int,
-    lh = int,
-    col_w = int,
-    x_ours = int,
-    x_mid = int,
-    x_theirs = int,
-    head_y = int,
-    body_y = int,
-    body_h = int,
-    foot_y = int,
-    apply_x = int,
-    apply_w = int,
-    later_x = int,
-    later_w = int,
-    ok_x = int,
-    ok_w = int,
-    btn_h = int,
-    choice = int,
-    gutter = int,
+    mx = PxNat,
+    my = PxNat,
+    dw = PxPos,
+    dh = PxPos,
+    lh = PxPos,
+    col_w = PxPos,
+    x_ours = PxNat,
+    x_mid = PxSum,
+    x_theirs = PxSum,
+    head_y = PxSum,
+    body_y = PxSum,
+    body_h = PxSum,
+    foot_y = PxSum,
+    apply_x = PxSum,
+    apply_w = PxNat,
+    later_x = PxSum,
+    later_w = PxSumNat,
+    ok_x = PxSum,
+    ok_w = PxSumNat,
+    btn_h = PxSumNat,
+    choice = PxPos,
+    gutter = PxSumNat,
     context = int (* unchanged lines kept on each side of a change *)
 }
 
@@ -56,31 +59,35 @@ in
     imin(chosen, imax(UI_FONT_PX_MIN, fits))
 end
 
+(* A third of the room left beside the gutters, at least 60: below 180 the third is below 60. *)
+fun merge_col_w{n:int | n <= PX_MAX}(room: int(n)): PxPos =
+    if room < 180 then 60 else arith_ndiv(room, 3)
+
 fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: int): MergeGeo = let
-    val lh = imax(18, font_line_h(f))
+    val lh = max(18, font_line_h(f))
     val mx = MERGE_MARGIN
     val my = MERGE_MARGIN
-    val dw = imax(320, arith_sub(w, arith_mul(MERGE_MARGIN, 2)))
-    val dh = imax(240, arith_sub(h, arith_mul(MERGE_MARGIN, 2)))
-    val choice = imax(MERGE_BUTTON_MIN, lh)
-    val gutter = iadd(imul(choice, 2), arith_mul(MERGE_BUTTON_GAP, 2))
-    val col_w = imax(60, idiv(isub(isub(dw, arith_mul(MERGE_PAD, 2)), imul(gutter, 2)), 3))
+    val dw = max(320, arith_sub(w, arith_mul(MERGE_MARGIN, 2)))
+    val dh = max(240, arith_sub(h, arith_mul(MERGE_MARGIN, 2)))
+    val choice = max(MERGE_BUTTON_MIN, lh)
+    val gutter = arith_add(arith_mul(choice, 2), arith_mul(MERGE_BUTTON_GAP, 2))
+    val col_w = merge_col_w(arith_sub(arith_sub(dw, arith_mul(MERGE_PAD, 2)), arith_mul(gutter, 2)))
     val x_ours = arith_add(mx, MERGE_PAD)
-    val x_mid = iadd(iadd(x_ours, col_w), gutter)
-    val btn_h = iadd(lh, 18)
-    val head_y = iadd(my, iadd(btn_h, arith_mul(MERGE_PAD, 1)))
-    val body_y = iadd(head_y, iadd(lh, 15))
-    val foot_y = isub(iadd(my, dh), iadd(btn_h, MERGE_PAD))
-    val right = isub(iadd(mx, dw), MERGE_PAD)
+    val x_mid = arith_add(arith_add(x_ours, col_w), gutter)
+    val btn_h = arith_add(lh, 18)
+    val head_y = arith_add(my, arith_add(btn_h, arith_mul(MERGE_PAD, 1)))
+    val body_y = arith_add(head_y, arith_add(lh, 15))
+    val foot_y = arith_sub(arith_add(my, dh), arith_add(btn_h, MERGE_PAD))
+    val right = arith_sub(arith_add(mx, dw), MERGE_PAD)
     val label = "Çakışmayanları uygula"
     val apply_w =
-        imin(arith_add(font_width(f, r, c_str_ptr(label), c_strlen(label)), 48), idiv(dw, 2))
+        min(arith_add(font_width(f, r, c_str_ptr(label), c_strlen(label)), 48), quotient(dw, 2))
     (* the footer's buttons take their labels' widths *)
     val later = "Sonra"
     val accept = "Onayla"
     val later_w = arith_add(font_width(f, r, c_str_ptr(later), c_strlen(later)), 48)
     val ok_w = arith_add(font_width(f, r, c_str_ptr(accept), c_strlen(accept)), 48)
-    val ok_x = isub(right, ok_w)
+    val ok_x = arith_sub(right, ok_w)
 in
     @{
         mx = mx,
@@ -91,14 +98,14 @@ in
         col_w = col_w,
         x_ours = x_ours,
         x_mid = x_mid,
-        x_theirs = iadd(iadd(x_mid, col_w), gutter),
+        x_theirs = arith_add(arith_add(x_mid, col_w), gutter),
         head_y = head_y,
         body_y = body_y,
-        body_h = imax(lh, isub(isub(foot_y, 12), body_y)),
+        body_h = max(lh, arith_sub(arith_sub(foot_y, 12), body_y)),
         foot_y = foot_y,
-        apply_x = isub(right, apply_w),
+        apply_x = arith_sub(right, apply_w),
         apply_w = apply_w,
-        later_x = isub(ok_x, iadd(later_w, 15)),
+        later_x = arith_sub(ok_x, arith_add(later_w, 15)),
         later_w = later_w,
         ok_x = ok_x,
         ok_w = ok_w,

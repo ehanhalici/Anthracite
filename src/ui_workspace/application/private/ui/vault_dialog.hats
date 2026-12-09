@@ -28,27 +28,36 @@ macdef VAULT_DIALOG_WIDTH_PERCENT = 55
 macdef VAULT_DIALOG_MAX_HEIGHT_PERCENT = 70
 
 (* rows: görünen kasa sayısı; overflow: sığmayan kasa sayısı. *)
+(* Screen coordinates from the window size (PxPos) and the line height (PxNat). A row is at most
+   VAULT_DIALOG_MAX_PATH_LINES path lines under its name (vault_path_lines_loop's fuel), so at most
+   VAULT_ROW_MAX tall with its gap, and at most VAULT_DIALOG_MAX_ROWS rows are shown (vault_fit_rows'
+   fuel): the window is at most VAULT_PX_MAX tall. *)
+stadef VAULT_ROW_MAX = 4 * PX_MAX + 26
+stadef VAULT_PX_MAX = 40 * PX_MAX
+typedef VaultPx = [v:int | ~VAULT_PX_MAX <= v; v <= VAULT_PX_MAX] int(v)
+typedef VaultRows = [r:nat | r <= 8] int(r)
+
 typedef VaultGeo = @{
-    lh = int,
-    mx = int,
-    my = int,
-    dw = int,
-    dh = int,
-    rows = int,
+    lh = PxNat,
+    mx = PxNat,
+    my = VaultPx,
+    dw = Px,
+    dh = VaultPx,
+    rows = VaultRows,
     overflow = int,
-    list_x = int,
-    list_w = int,
-    rows_y = int,
-    divider_y = int,
-    label_y = int,
-    input_y = int,
-    input_w = int,
-    hint_y = int
+    list_x = PxNat,
+    list_w = Px,
+    rows_y = PxSumNat,
+    divider_y = VaultPx,
+    label_y = VaultPx,
+    input_y = VaultPx,
+    input_w = Px,
+    hint_y = VaultPx
 }
 
 typedef VaultFit = @{
-    rows = int,
-    used = int
+    rows = VaultRows,
+    used = [u:nat | u <= 8 * VAULT_ROW_MAX] int(u)
 }
 
 fun vault_in_rect(x: int, y: int, rx: int, ry: int, rw: int, rh: int): bool =
@@ -69,7 +78,7 @@ end
 
 (* ---- Yol kırma ---- *)
 
-fun vault_path_lines_loop{n:nat} .<n>. (
+fun vault_path_lines_loop{n,a:nat | a + n <= 3} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
@@ -77,8 +86,8 @@ fun vault_path_lines_loop{n:nat} .<n>. (
     plen: int,
     off: int,
     text_w: int,
-    acc: int
-): int =
+    acc: int(a)
+): [v:nat | v <= a + n] int(v) =
     if left = 0 then
         acc
     else if ige(off, plen) then
@@ -98,14 +107,20 @@ fun vault_path_lines_loop{n:nat} .<n>. (
             plen,
             iadd(off, imax(1, fit)),
             text_w,
-            iadd(acc, 1)
+            arith_add(acc, 1)
         )
     end
 
 fun vault_path_text_width(list_w: int): int =
     imax(40, isub(list_w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET)))
 
-fun vault_row_lines(f: !Font, r: !Rend, s: &App_record, list_w: int, vi: int): int = let
+fun vault_row_lines(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    list_w: int,
+    vi: int
+): [k:int | 1 <= k; k <= 3] int(k) = let
     var nbuf = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
     var pbuf = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
     val () = vault_row_fill(s, vi, nbuf, pbuf)
@@ -123,24 +138,31 @@ fun vault_row_lines(f: !Font, r: !Rend, s: &App_record, list_w: int, vi: int): i
     val () = buf_free(nbuf)
     val () = buf_free(pbuf)
 in
-    imax(1, lines)
+    max(1, lines)
 end
 
-fun vault_row_height(lh: int, lines: int): int =
-    iadd(arith_mul(VAULT_DIALOG_ROW_PADDING, 2), imul(lh, iadd(1, lines)))
+fun vault_row_height{l,k:int | 0 <= l; l <= PX_MAX; 1 <= k; k <= 3}(
+    lh: int(l),
+    lines: int(k)
+): [v:nat | v <= 4 * PX_MAX + 20] int(v) = let
+    val (pf | body) = arith_mul_bounded{PX_MAX,4}(lh, arith_add(1, lines))
+    prval () = arith_mul_nat_bound{PX_MAX,4}(pf)
+in
+    arith_add(arith_mul(VAULT_DIALOG_ROW_PADDING, 2), body)
+end
 
 (* ---- Geometri ---- *)
 
 (* Görünen satırlar toplam yüksekliği avail'i aşana kadar eklenir. *)
-fun vault_fit_rows{n:nat} .<n>. (
+fun vault_fit_rows{n,v,u:nat | n <= 8; v + n <= 8; u <= (8 - n) * VAULT_ROW_MAX} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
     list_w: int,
-    lh: int,
-    vi: int,
-    used: int,
+    lh: PxNat,
+    vi: int(v),
+    used: int(u),
     avail: int
 ): VaultFit =
     if left = 0 then
@@ -148,13 +170,25 @@ fun vault_fit_rows{n:nat} .<n>. (
     else if ige(vi, s.vcnt) then
         @{rows = vi, used = used}
     else let
-        val hgt =
-            iadd(vault_row_height(lh, vault_row_lines(f, r, s, list_w, vi)), VAULT_DIALOG_ROW_GAP)
+        val hgt = arith_add(
+            vault_row_height(lh, vault_row_lines(f, r, s, list_w, vi)),
+            VAULT_DIALOG_ROW_GAP
+        )
     in
-        if igt(iadd(used, hgt), avail) andalso igt(vi, 0) then
+        if igt(arith_add(used, hgt), avail) andalso igt(vi, 0) then
             @{rows = vi, used = used}
         else
-            vault_fit_rows(left - 1, f, r, s, list_w, lh, iadd(vi, 1), iadd(used, hgt), avail)
+            vault_fit_rows(
+                left - 1,
+                f,
+                r,
+                s,
+                list_w,
+                lh,
+                arith_add(vi, 1),
+                arith_add(used, hgt),
+                avail
+            )
     end
 
 fun vault_fit_visible(
@@ -162,23 +196,41 @@ fun vault_fit_visible(
     r: !Rend,
     s: &App_record,
     list_w: int,
-    lh: int,
+    lh: PxNat,
     avail: int
 ): VaultFit =
     if igt(s.vcnt, 0) then
         vault_fit_rows(VAULT_DIALOG_MAX_ROWS, f, r, s, list_w, lh, 0, 0, avail)
     else
-        @{rows = 0, used = iadd(lh, arith_mul(VAULT_DIALOG_ROW_PADDING, 2))}
+        @{rows = 0, used = arith_add(lh, arith_mul(VAULT_DIALOG_ROW_PADDING, 2))}
+
+(* Half of d, truncated toward 0 as C divides: the window is centred in the room. *)
+fun vault_half{d:int | ~VAULT_PX_MAX <= d; d <= PX_MAX}(
+    d: int(d)
+): [q:int | d - 1 <= 2 * q; 2 * q <= d + 1] int(q) =
+    if d >= 0 then
+        arith_ndiv(d, 2)
+    else
+        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
+
+fun vault_dw{w:int | 0 < w; w <= PX_MAX}(w: int(w)): [v:int | ~47 <= v; v <= w - 48] int(v) =
+    min(
+        arith_sub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        max(VAULT_DIALOG_MIN_WIDTH, arith_ndiv(arith_mul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
+    )
+
+fun vault_max_h(h: PxPos): [v:int | ~47 <= v; v <= PX_MAX] int(v) =
+    min(
+        arith_sub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        arith_ndiv(arith_mul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
+    )
 
 fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo = let
     val lh = font_line_h(f)
     val pad = VAULT_DIALOG_PADDING
     val gap = VAULT_DIALOG_SECTION_GAP
-    val dw = imin(
-        arith_sub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
-        imax(VAULT_DIALOG_MIN_WIDTH, arith_ndiv(arith_mul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
-    )
-    val list_w = isub(dw, imul(pad, 2))
+    val dw = vault_dw(w)
+    val list_w = arith_sub(dw, arith_mul(pad, 2))
     val input_h = arith_add(lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
     val rows_y = arith_add(
         arith_add(pad, arith_mul(lh, 2)),
@@ -188,11 +240,8 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo 
         arith_add(arith_mul(gap, 2), arith_add(lh, VAULT_DIALOG_LINE_GAP)),
         arith_add(arith_add(input_h, VAULT_DIALOG_HINT_GAP), arith_add(lh, pad))
     )
-    val max_h = imin(
-        arith_sub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
-        arith_ndiv(arith_mul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
-    )
-    val avail = imax(vault_row_height(lh, 1), isub(isub(max_h, rows_y), below))
+    val max_h = vault_max_h(h)
+    val avail = max(vault_row_height(lh, 1), arith_sub(arith_sub(max_h, rows_y), below))
     val fit = vault_fit_visible(f, r, s, list_w, lh, avail)
     val rows = fit.rows
     (* the shown rows never exceed the stored vault count (vault_fit_rows stops at it) *)
@@ -207,16 +256,16 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo 
             )
         else
             ()
-    val list_end = iadd(rows_y, fit.used)
-    val label_y = iadd(list_end, gap)
-    val input_y = iadd(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))
-    val hint_y = iadd(iadd(input_y, input_h), VAULT_DIALOG_HINT_GAP)
-    val dh = iadd(iadd(hint_y, lh), pad)
+    val list_end = arith_add(rows_y, fit.used)
+    val label_y = arith_add(list_end, gap)
+    val input_y = arith_add(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))
+    val hint_y = arith_add(arith_add(input_y, input_h), VAULT_DIALOG_HINT_GAP)
+    val dh = arith_add(arith_add(hint_y, lh), pad)
 in
     @{
         lh = lh,
-        mx = idiv(isub(w, dw), 2),
-        my = idiv(isub(h, dh), 2),
+        mx = arith_ndiv(arith_sub(w, dw), 2),
+        my = vault_half(arith_sub(h, dh)),
         dw = dw,
         dh = dh,
         rows = rows,
@@ -224,10 +273,10 @@ in
         list_x = pad,
         list_w = list_w,
         rows_y = rows_y,
-        divider_y = isub(label_y, idiv(gap, 2)),
+        divider_y = arith_sub(label_y, arith_ndiv(gap, 2)),
         label_y = label_y,
         input_y = input_y,
-        input_w = isub(list_w, arith_add(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)),
+        input_w = arith_sub(list_w, arith_add(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)),
         hint_y = hint_y
     }
 end
@@ -487,12 +536,7 @@ in
             col_muted()
         )
     else let
-        val [k:int] k = app_nat_gate(g.rows)
-        val () =
-            if k >= 0 then
-                draw_vault_rows(k, f, r, s, g, 0)
-            else
-                println!("event=draw_vault_rows status=rejected reason=negative_row_count")
+        val () = draw_vault_rows(g.rows, f, r, s, g, 0)
     in
         draw_vault_overflow(f, r, g)
     end

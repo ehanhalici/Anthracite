@@ -36,7 +36,7 @@
 "src/data_text/line_break" = 1
 "src/ingress" = 50
 "src/os" = 23
-"src/ui_workspace/application" = 269
+"src/ui_workspace/application" = 268
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 7

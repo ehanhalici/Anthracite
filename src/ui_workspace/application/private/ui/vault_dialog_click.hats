@@ -42,15 +42,9 @@ fun vault_row_at(
     y: int
 ): [k:int | ~1 <= k] int(k) =
     if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then let
-        val k = app_nat_gate(g.rows)
+        val k = g.rows
     in
-        if k >= 0 then
-            vault_row_at_loop(k, k, f, r, s, g, iadd(g.my, g.rows_y), y)
-        else let
-            val () = println!("event=vault_row_at status=rejected reason=negative_row_count")
-        in
-            ~1
-        end
+        vault_row_at_loop(k, k, f, r, s, g, iadd(g.my, g.rows_y), y)
     end else
         ~1
 
