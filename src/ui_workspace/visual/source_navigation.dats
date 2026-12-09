@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
@@ -39,32 +39,38 @@ fun command(f: !Font, d: &Doc >> Doc, cmd: Cmd, scratch: &Buf >> _): Cmd =
         end else
             cmd
 
-(* In place: runs cmd on tab idx (unchanged past the end). *)
-fun walk{n:nat} .<n>. (
+(* In place: runs cmd on tab k, counted down along the list (unchanged past the end). *)
+fun walk{n,k:nat} .<n>. (
     f: !Font,
     ts: &TabList(n) >> TabList(n),
-    idx: int,
+    k: int(k),
     cmd: Cmd,
     scratch: &Buf >> _
 ): Cmd =
     case+ ts of
     | TNil() => cmd
     | @TCons(d, path, title, scroll, rest) =>
-        if ieq(idx, 0) then let
+        if k = 0 then let
             val result = command(f, d, cmd, scratch)
             prval () = fold@(ts)
         in
             result
         end else let
-            val result = walk(f, rest, isub(idx, 1), cmd, scratch)
+            val result = walk(f, rest, k - 1, cmd, scratch)
             prval () = fold@(ts)
         in
             result
         end
 
+(* A negative idx names no tab: the command passes through, as past the end. *)
 implement tabs_source_edit(f, ts, idx, cmd, scratch) = let
-    var cells = ts
-    val result = walk(f, cells, idx, cmd, scratch)
+    val k = tab_ix(idx)
 in
-    (cells, result)
+    if k >= 0 then let
+        var cells = ts
+        val result = walk(f, cells, k, cmd, scratch)
+    in
+        (cells, result)
+    end else
+        (ts, cmd)
 end

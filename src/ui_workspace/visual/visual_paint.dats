@@ -125,28 +125,6 @@ in
     end
 end
 
-fun row_width{nD1,tD1:nat}(
-    skip: bool,
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    rows: !VisualRows,
-    i: int,
-    range: TextRange,
-    paint: TextPaint,
-    rule: VisualRule,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    c: uint,
-    scratch: &Buf >> _
-): [w:nat] int(w) =
-    if skip then
-        0
-    else
-        row_paint(f, r, d, rows, i, range, paint, rule, colx, oy, scroll, lh, c, scratch)
-
 fun wider{a,b:nat}(a: int(a), b: int(b)): [r:nat] int(r) = if ige(a, b) then a else b
 
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
@@ -188,25 +166,31 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
             if ige(row.start, range.finish) orelse igt(y, iadd(oy, ph)) then
                 widest
             else let
-                val width = row_width(
-                    ile(doc_line_step(d, row.line), 0)
+                (* a hidden line (no height) or a row outside the view paints nothing *)
+                val width = (
+                    if ile(doc_line_step(d, row.line), 0)
                         orelse ilt(iadd(y, row.height), oy)
-                        orelse igt(y, iadd(oy, ph)),
-                    f,
-                    r,
-                    d,
-                    rows,
-                    i,
-                    range,
-                    paint,
-                    rule,
-                    colx,
-                    oy,
-                    scroll,
-                    lh,
-                    c,
-                    scratch
-                )
+                        orelse igt(y, iadd(oy, ph))
+                    then
+                        0
+                    else
+                        row_paint(
+                            f,
+                            r,
+                            d,
+                            rows,
+                            i,
+                            range,
+                            paint,
+                            rule,
+                            colx,
+                            oy,
+                            scroll,
+                            lh,
+                            c,
+                            scratch
+                        )
+                ): [w:nat] int(w)
             in
                 walk(
                     left - 1,
@@ -405,9 +389,8 @@ in
     performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
 end
 
-(* A rule of the given thickness across [a, b), placed in every row it crosses; nothing when on is false. *)
+(* A rule of the given thickness across [a, b), placed in every row it crosses. *)
 fun leaf_rule{nD1,tD1:nat}(
-    on: bool,
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -422,108 +405,71 @@ fun leaf_rule{nD1,tD1:nat}(
     thickness: int,
     c: uint,
     scratch: &Buf >> _
-): void =
-    if on then let
-        val t0 = performance_mark(rend_clock(r))
-        val state = doc_visual_take(d)
-        val () =
-            case+ state of
-            | None_vt() => ()
-            | Some_vt(rows) =>
-                (* the painted width is not needed: a rule only draws *)
-                seen_int(paint_rule(
-                    f,
-                    r,
-                    d,
-                    rows,
-                    a,
-                    b,
-                    PaintSelection(@{start = a, finish = b}, thickness),
-                    rule,
-                    colx,
-                    oy,
-                    scroll,
-                    lh,
-                    ph,
-                    c,
-                    scratch
-                ))
-        val () = doc_visual_put(d, state)
-    in
-        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
-    end
-    (* no rule for this style: nothing to draw *)
+): void = let
+    val t0 = performance_mark(rend_clock(r))
+    val state = doc_visual_take(d)
+    val () =
+        case+ state of
+        | None_vt() => ()
+        | Some_vt(rows) =>
+            (* the painted width is not needed: a rule only draws *)
+            seen_int(paint_rule(
+                f,
+                r,
+                d,
+                rows,
+                a,
+                b,
+                PaintSelection(@{start = a, finish = b}, thickness),
+                rule,
+                colx,
+                oy,
+                scroll,
+                lh,
+                ph,
+                c,
+                scratch
+            ))
+    val () = doc_visual_put(d, state)
+in
+    performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
+end
+
+(* Each style bit that draws a rule: no rule for a style without the bit. *)
+implement visual_leaf_rules(f, r, d, a, b, colx, oy, scroll, lh, ph, style, scratch) = let
+    val () =
+        if ine(anth_iand(style, STYLE_LINK), 0) then
+            leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 1, col_link(), scratch)
+        else
+            ()
+    val () =
+        if ine(anth_iand(style, STYLE_UNDER), 0) then
+            leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 1, col_text(), scratch)
+        else
+            ()
+    val () =
+        if ine(anth_iand(style, STYLE_STRIKE), 0) then
+            leaf_rule(
+                f,
+                r,
+                d,
+                a,
+                b,
+                colx,
+                oy,
+                scroll,
+                lh,
+                ph,
+                RuleMiddle(),
+                1,
+                col_muted(),
+                scratch
+            )
+        else
+            ()
+in
+    if ine(anth_iand(style, STYLE_ERROR), 0) then
+        leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 2, col_danger(), scratch)
     else
         ()
-
-implement visual_leaf_rules(f, r, d, a, b, colx, oy, scroll, lh, ph, style, scratch) = let
-    val () = leaf_rule(
-        ine(anth_iand(style, STYLE_LINK), 0),
-        f,
-        r,
-        d,
-        a,
-        b,
-        colx,
-        oy,
-        scroll,
-        lh,
-        ph,
-        RuleUnder(),
-        1,
-        col_link(),
-        scratch
-    )
-    val () = leaf_rule(
-        ine(anth_iand(style, STYLE_UNDER), 0),
-        f,
-        r,
-        d,
-        a,
-        b,
-        colx,
-        oy,
-        scroll,
-        lh,
-        ph,
-        RuleUnder(),
-        1,
-        col_text(),
-        scratch
-    )
-    val () = leaf_rule(
-        ine(anth_iand(style, STYLE_STRIKE), 0),
-        f,
-        r,
-        d,
-        a,
-        b,
-        colx,
-        oy,
-        scroll,
-        lh,
-        ph,
-        RuleMiddle(),
-        1,
-        col_muted(),
-        scratch
-    )
-in
-    leaf_rule(
-        ine(anth_iand(style, STYLE_ERROR), 0),
-        f,
-        r,
-        d,
-        a,
-        b,
-        colx,
-        oy,
-        scroll,
-        lh,
-        ph,
-        RuleUnder(),
-        2,
-        col_danger(),
-        scratch
-    )
 end

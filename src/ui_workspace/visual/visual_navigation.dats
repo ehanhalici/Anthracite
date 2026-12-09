@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -73,7 +73,7 @@ in
      between can still land on a placeholder row, which maps to row 0 of its line. *)
             val caret_line = doc_line_of(d, doc_caret(d))
             val near: VisualLineRange = @{
-                first = isub(caret_line, NAVIGATION_WRAP_LINES),
+                first = caret_line - NAVIGATION_WRAP_LINES,
                 last = iadd(caret_line, NAVIGATION_WRAP_LINES)
             }
             (* lines shaped: the move only needs the rows to exist, not how many were shaped *)
@@ -135,33 +135,39 @@ fun command{nD1,tD1:nat}(
                 CMD_NONE()
             end
 
-(* In place: runs cmd on tab idx (unchanged past the end). *)
-fun walk{n:nat} .<n>. (
+(* In place: runs cmd on tab k, counted down along the list (unchanged past the end). *)
+fun walk{n,k:nat} .<n>. (
     f: !Font,
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
-    idx: int,
+    k: int(k),
     cmd: Cmd,
     scratch: &Buf >> _
 ): Cmd =
     case+ ts of
     | TNil() => cmd
     | @TCons(d, path, title, scroll, rest) =>
-        if ieq(idx, 0) then let
+        if k = 0 then let
             val result = command(f, r, d, cmd, scratch)
             prval () = fold@(ts)
         in
             result
         end else let
-            val result = walk(f, r, rest, isub(idx, 1), cmd, scratch)
+            val result = walk(f, r, rest, k - 1, cmd, scratch)
             prval () = fold@(ts)
         in
             result
         end
 
+(* A negative idx names no tab: the command passes through, as past the end. *)
 implement tabs_visual_vertical(f, r, ts, idx, cmd, scratch) = let
-    var cells = ts
-    val result = walk(f, r, cells, idx, cmd, scratch)
+    val k = tab_ix(idx)
 in
-    (cells, result)
+    if k >= 0 then let
+        var cells = ts
+        val result = walk(f, r, cells, k, cmd, scratch)
+    in
+        (cells, result)
+    end else
+        (ts, cmd)
 end

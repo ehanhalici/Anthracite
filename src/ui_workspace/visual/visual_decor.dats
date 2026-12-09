@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"

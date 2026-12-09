@@ -383,75 +383,83 @@ in
     ige(line, key.rawStart) andalso ile(line, key.rawFinish)
 end
 
+(* A node link inside the table of n nodes: the link, or ~1 for no node or a link past the table. *)
+fun node_in{n:nat}(n: int(n), link: NodeRef): [r:int | ~1 <= r; r < n] int(r) =
+    if link < n then link else ~1
+
+(* The next sibling of node c, ~1 at the end of the chain. doc_node_add links a node only after
+   its previous sibling, so a next sibling lies after its node: the nodes left (n - c) measure
+   every walk along a chain, and a link that does not move forward ends the chain, as a link
+   past the table does. *)
+fun sibling_after{n,t:nat}{c:nat | c < n}(
+    d: !DocOf(n, t),
+    n: int(n),
+    c: int(c)
+): [r:int | r == ~1 || (c < r && r < n)] int(r) = let
+    val s = doc_node_next_sib_at(d, c)
+in
+    if s > c then (if s < n then s else ~1) else ~1
+end
+
 (* One cell: its width counts toward the column. Rows on a raw line are left out. *)
-fun cell_width_row{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
+fun cell_width_row{n,t:nat}{c:nat | c < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     mask: &Buf >> _,
     widths: !BufN(256),
-    c: int
-): void =
-    if fuel = 0 then
-        ()
-    else (
-        case+ node_ix(n, c) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = ci} => let
-                val () = (
-                    if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
-                        var a: int = 0
-                        var b: int = 0
-                        val () = cell_content(
-                            d,
-                            mask,
-                            doc_node_start_at(d, ci),
-                            doc_node_end_at(d, ci),
-                            a,
-                            b
-                        )
-                        val w = shown_cps_dyn(d, mask, a, b)
-                        val col = doc_node_aux_at(d, ci)
-                    in
-                        if igt(w, widths_get(widths, col)) then
-                            widths_set(widths, col, w)
-                        else
-                            ()
-                    end else
-                        ()
-                )
-            in
-                cell_width_row(fuel - 1, d, n, mask, widths, doc_node_next_sib_at(d, ci))
-            end
+    ci: int(c)
+): void = let
+    val () = (
+        if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+            var a: int = 0
+            var b: int = 0
+            val () = cell_content(d, mask, doc_node_start_at(d, ci), doc_node_end_at(d, ci), a, b)
+            val w = shown_cps_dyn(d, mask, a, b)
+            val col = doc_node_aux_at(d, ci)
+        in
+            if igt(w, widths_get(widths, col)) then
+                widths_set(widths, col, w)
+            else
+                ()
+        end else
+            ()
     )
+    val next = sibling_after(d, n, ci)
+in
+    if next >= 0 then
+        cell_width_row(d, n, mask, widths, next)
+    else
+        ()
+end
 
-fun table_widths{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
+fun table_widths{n,t:nat}{r:nat | r < n} .<n-r>. (
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
     widths: !BufN(256),
-    row: int
-): void =
-    if fuel = 0 then
-        ()
-    else (
-        case+ node_ix(n, row) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = ri} => let
-                val () = (
-                    if is_kind(doc_node_kind_at(d, ri), KTableRow)
-                        andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
-                    then
-                        cell_width_row(n, d, n, mask, widths, doc_node_first_child_at(d, ri))
-                    else
-                        ()
-                )
-            in
-                table_widths(fuel - 1, d, n, key, mask, widths, doc_node_next_sib_at(d, ri))
-            end
+    ri: int(r)
+): void = let
+    val () = (
+        if is_kind(doc_node_kind_at(d, ri), KTableRow)
+            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
+        then let
+            val first = node_in(n, doc_node_first_child_at(d, ri))
+        in
+            if first >= 0 then
+                cell_width_row(d, n, mask, widths, first)
+            else
+                ()
+        end else
+            ()
     )
+    val next = sibling_after(d, n, ri)
+in
+    if next >= 0 then
+        table_widths(d, n, key, mask, widths, next)
+    else
+        ()
+end
 
 (* The space before the content and the space after it: one blank gap each side
    plus the alignment share of the column's slack. *)
@@ -466,117 +474,103 @@ fun cell_gaps(gap: int, align: int, left: &int >> _, right: &int >> _): void =
 
 fun cap_pad(n: int): int = imin(n, PAD_MAX)
 
-fun pad_cells{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
+(* The alignment of column col from the delimiter row node, or for a table without one (~1)
+   what reading the row [~1, ~1) gave: both of its ends rejected visibly, left alignment. *)
+fun column_align{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r), col: int): int =
+    if delim >= 0 then
+        delim_align(d, doc_node_start_at(d, delim), doc_node_end_at(d, delim), col)
+    else let
+        val () = reject_position("plain_first", ~1)
+        val () = reject_position("delim_align", ~1)
+    in
+        0
+    end
+
+fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     mask: &Buf >> _,
     pad: &Buf >> _,
     widths: !BufN(256),
-    dst: int,
-    den: int,
-    c: int
-): void =
-    if fuel = 0 then
-        ()
-    else (
-        case+ node_ix(n, c) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = ci} => let
-                val () = (
-                    if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
-                        val cs = doc_node_start_at(d, ci)
-                        val ce = doc_node_end_at(d, ci)
-                        val col = doc_node_aux_at(d, ci)
-                        val cw = widths_get(widths, col)
-                    in
-                        if igt(cw, 0) then let
-                            var a: int = 0
-                            var b: int = 0
-                            val () = cell_content(d, mask, cs, ce, a, b)
-                            val w = shown_cps_dyn(d, mask, a, b)
-                            val align = delim_align(d, dst, den, col)
-                            var left: int = 1
-                            var right: int = 1
-                            val () = cell_gaps(isub(cw, w), align, left, right)
-                            val () =
-                                if ilt(cs, a) then
-                                    mask_fill(mask, cs, a, 0)
-                                else
-                                    ()
-                            val () =
-                                if ilt(b, ce) then
-                                    mask_fill(mask, b, ce, 0)
-                                else
-                                    ()
-                        in
-                            if ilt(a, b) then (
-                                pad_set(pad, a, cap_pad(left));
-                                pad_set(pad, ce, cap_pad(right))
-                            ) else
-                                pad_set(pad, ce, cap_pad(iadd(iadd(left, right), w)))
-                        end else
-                            ()
-                    end else
+    delim: int(r),
+    ci: int(c)
+): void = let
+    val () = (
+        if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+            val cs = doc_node_start_at(d, ci)
+            val ce = doc_node_end_at(d, ci)
+            val col = doc_node_aux_at(d, ci)
+            val cw = widths_get(widths, col)
+        in
+            if igt(cw, 0) then let
+                var a: int = 0
+                var b: int = 0
+                val () = cell_content(d, mask, cs, ce, a, b)
+                val w = shown_cps_dyn(d, mask, a, b)
+                val align = column_align(d, delim, col)
+                var left: int = 1
+                var right: int = 1
+                val () = cell_gaps(isub(cw, w), align, left, right)
+                val () =
+                    if ilt(cs, a) then
+                        mask_fill(mask, cs, a, 0)
+                    else
                         ()
-                )
+                val () =
+                    if ilt(b, ce) then
+                        mask_fill(mask, b, ce, 0)
+                    else
+                        ()
             in
-                pad_cells(fuel - 1, d, n, mask, pad, widths, dst, den, doc_node_next_sib_at(d, ci))
-            end
+                if ilt(a, b) then (
+                    pad_set(pad, a, cap_pad(left));
+                    pad_set(pad, ce, cap_pad(right))
+                ) else
+                    pad_set(pad, ce, cap_pad(iadd(iadd(left, right), w)))
+            end else
+                ()
+        end else
+            ()
     )
+    val next = sibling_after(d, n, ci)
+in
+    if next >= 0 then
+        pad_cells(d, n, mask, pad, widths, delim, next)
+    else
+        ()
+end
 
 (* A row: each cell's content gets its gap and alignment pad. *)
-fun pad_rows{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
+fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
     pad: &Buf >> _,
     widths: !BufN(256),
-    dst: int,
-    den: int,
-    row: int
-): void =
-    if fuel = 0 then
-        ()
-    else (
-        case+ node_ix(n, row) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = ri} => let
-                val () = (
-                    if is_kind(doc_node_kind_at(d, ri), KTableRow)
-                        andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
-                    then
-                        pad_cells(
-                            n,
-                            d,
-                            n,
-                            mask,
-                            pad,
-                            widths,
-                            dst,
-                            den,
-                            doc_node_first_child_at(d, ri)
-                        )
-                    else
-                        ()
-                )
-            in
-                pad_rows(
-                    fuel - 1,
-                    d,
-                    n,
-                    key,
-                    mask,
-                    pad,
-                    widths,
-                    dst,
-                    den,
-                    doc_node_next_sib_at(d, ri)
-                )
-            end
+    delim: int(r),
+    ri: int(c)
+): void = let
+    val () = (
+        if is_kind(doc_node_kind_at(d, ri), KTableRow)
+            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
+        then let
+            val first = node_in(n, doc_node_first_child_at(d, ri))
+        in
+            if first >= 0 then
+                pad_cells(d, n, mask, pad, widths, delim, first)
+            else
+                ()
+        end else
+            ()
     )
+    val next = sibling_after(d, n, ri)
+in
+    if next >= 0 then
+        pad_rows(d, n, key, mask, pad, widths, delim, next)
+    else
+        ()
+end
 
 (* The delimiter row draws as a rule: its pipes are vertical rules and each
    segment end carries dashes as wide as its column. *)
@@ -636,27 +630,19 @@ fun pad_delim{n,t:nat}(
             reject_position("pad_delim", p)
     end
 
-(* The delimiter row among the children of a table: its start and end. *)
-fun find_delim{n,t:nat}{k:nat} .<k>. (
-    fuel: int(k),
+(* The delimiter row among the children of a table, from child c on; ~1 when there is none. *)
+fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
-    c: int,
-    st: &int >> _,
-    en: &int >> _
-): void =
-    if fuel = 0 then
-        ()
-    else (
-        case+ node_ix(n, c) of
-        | @{found = false, at = _} => ()
-        | @{found = true, at = ci} =>
-            if is_kind(doc_node_kind_at(d, ci), KTableDelim) then (
-                st := doc_node_start_at(d, ci);
-                en := doc_node_end_at(d, ci)
-            ) else
-                find_delim(fuel - 1, d, n, doc_node_next_sib_at(d, ci), st, en)
-    )
+    ci: int(c)
+): [r:int | ~1 <= r; r < n] int(r) =
+    if is_kind(doc_node_kind_at(d, ci), KTableDelim) then
+        ci
+    else let
+        val next = sibling_after(d, n, ci)
+    in
+        if next >= 0 then find_delim(d, n, next) else ~1
+    end
 
 fun pad_table{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
@@ -668,16 +654,26 @@ fun pad_table{n,t:nat}{i:nat | i < n}(
 ): void = let
     val widths = bufn_make(256)
     val () = widths_zero(widths, 0)
-    var dst: int = ~1
-    var den: int = ~1
-    val first = doc_node_first_child_at(d, i)
-    val () = find_delim(n, d, n, first, dst, den)
-    val () = table_widths(n, d, n, key, mask, widths, first)
-    val () = pad_rows(n, d, n, key, mask, pad, widths, dst, den, first)
+    val first = node_in(n, doc_node_first_child_at(d, i))
     val () =
-        if ige(dst, 0) then
-            pad_delim(d, key, mask, pad, widths, dst, den)
-        else
+        if first >= 0 then let
+            val delim = find_delim(d, n, first)
+            val () = table_widths(d, n, key, mask, widths, first)
+            val () = pad_rows(d, n, key, mask, pad, widths, delim, first)
+        in
+            if delim >= 0 then
+                pad_delim(
+                    d,
+                    key,
+                    mask,
+                    pad,
+                    widths,
+                    doc_node_start_at(d, delim),
+                    doc_node_end_at(d, delim)
+                )
+            else
+                ()
+        end else
             ()
 in
     bufn_free(widths)
@@ -805,19 +801,15 @@ fun apply_callout_prefix_mask{n,t:nat}(
 ): void =
     if is_kind(p_k, KCallout) andalso ige(st, 0) then let
         val ls = doc_line_start(d, line)
-    in
-        if ige(ls, 0) andalso igt(st, ls) then let
+    in (* a line start is a natural number (doc_line_start) *)
+        if igt(st, ls) then let
             val () = mask_fill(mask, ls, st, 0)
-            val [a:int] a = airlock_int(ls)
             val [b:int] b = airlock_int(st)
         in
-            if a >= 0 then (
-                if a <= b then
-                    indent_markers(d, mask, a, b, 0)
-                else
-                    ()
-            ) else
-                reject_position("callout_prefix", a)
+            if ls <= b then
+                indent_markers(d, mask, ls, b, 0)
+            else
+                ()
         end else
             ()
     end else
@@ -1003,22 +995,34 @@ in
     at + 3
 end
 
-(* A digit as its superscript (sub false) or subscript glyph at text[a, a + 3); any
-   other byte is copied. The result is the end of what was written. *)
-fun emit_script{c,a:nat | a + 3 <= c}(
+(* A digit as its subscript glyph at text[a, a + 3); any other byte is copied. The result is
+   the end of what was written. *)
+fun emit_sub{c,a:nat | a + 3 <= c}(
     text: !BufN(c),
     at: int(a),
-    b: int,
-    sub: bool
+    b: int
+): [r:nat | a < r; r <= a + 3] int(r) =
+    if b >= 48 andalso b <= 57 then let
+        val () = bufn_set(text, at, 226)
+        val () = bufn_set(text, at + 1, 130)
+        val () = bufn_set(text, at + 2, 128 + (b - 48))
+    in
+        at + 3
+    end else let
+        val () = bufn_set(text, at, b)
+    in
+        at + 1
+    end
+
+(* A digit as its superscript glyph at text[a, a + 3) (one, two and three are two bytes); any other byte is
+   copied. The result is the end of what was written. *)
+fun emit_sup{c,a:nat | a + 3 <= c}(
+    text: !BufN(c),
+    at: int(a),
+    b: int
 ): [r:nat | a < r; r <= a + 3] int(r) =
     if b >= 48 andalso b <= 57 then (
-        if sub then let
-            val () = bufn_set(text, at, 226)
-            val () = bufn_set(text, at + 1, 130)
-            val () = bufn_set(text, at + 2, 128 + (b - 48))
-        in
-            at + 3
-        end else if b >= 52 orelse b = 48 then let
+        if b >= 52 orelse b = 48 then let
             val () = bufn_set(text, at, 226)
             val () = bufn_set(text, at + 1, 129)
             val () = bufn_set(text, at + 2, 176 + (b - 48))
@@ -1119,9 +1123,9 @@ in
     if ieq(m, MASK_BULLET) then
         emit_bullet(text, at)
     else if ieq(m, MASK_SUP) then
-        emit_script(text, at, byte, false)
+        emit_sup(text, at, byte)
     else if ieq(m, MASK_SUB) then
-        emit_script(text, at, byte, true)
+        emit_sub(text, at, byte)
     else if ieq(m, MASK_RULE) then
         emit_rule(text, at)
     else if ieq(m, MASK_INDENT) then

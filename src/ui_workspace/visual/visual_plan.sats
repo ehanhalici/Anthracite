@@ -5,7 +5,7 @@ staload "data_font/resources/font_hit.sats"
 staload "data_font/resources/font_paint.sats"
 staload "core_render/render.sats"
 
-(* The painted width in pixels (0 when nothing was painted). A negative span width is rejected visibly and counts as 0. *)
+(* The painted width in pixels, rounded up (0 when nothing was painted). *)
 fun visual_plan_paint(
     f: !Font,
     r: !Rend,

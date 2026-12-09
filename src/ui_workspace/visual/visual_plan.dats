@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -92,6 +92,18 @@ fun base_x(layout: !FontSpanLayout, row: VisualRow, width: int, colx: int): int 
     else
         colx
 
+(* The whole pixels covering a width in shaping units: 0 for 0, else ceil(units / 64), that is
+   q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written units - ((units - q) - 1),
+   which needs no upper bound on units. *)
+fun pixels_of{w:nat}(units: int(w)): [p:nat] int(p) =
+    if units = 0 then
+        0
+    else let
+        val q = (units - 1) / SHAPE_UNITS_PER_PIXEL
+    in
+        units - ((units - q) - 1)
+    end
+
 fun painted(
     f: !Font,
     r: !Rend,
@@ -108,25 +120,8 @@ fun painted(
     val baseline = if paint.selection then y else iadd(y, row.ascent)
     val status = font_span_paint(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
     val units = font_span_width(layout)
-    val pixels = iadd(
-        idiv(units, SHAPE_UNITS_PER_PIXEL),
-        if ieq(imod(units, SHAPE_UNITS_PER_PIXEL), 0) then
-            0
-        else
-            1
-    )
-    val px = airlock_int(pixels)
 in
-    if not(ready(status)) then
-        0
-    else if px >= 0 then
-        px
-    else let
-        val () =
-            println!("event=visual_plan_paint status=rejected reason=negative_width width=", px)
-    in
-        0
-    end
+    if ready(status) then pixels_of(units) else 0
 end
 
 implement visual_plan_paint(f, r, rows, index, paint, colx, y, color, scratch) = let

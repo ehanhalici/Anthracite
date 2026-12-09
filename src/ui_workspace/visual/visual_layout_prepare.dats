@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -64,7 +65,6 @@ staload "foundation/instant.sats"
 (* Viewport overscan above and below, in viewport heights / 2. *)
 macdef BAND_OVERSCAN_HALVES = 1
 macdef BAND_SETTLE_FUEL = 4
-macdef LINE_SEARCH_FUEL = 40
 macdef next_build() = visual_next_build()
 
 (* Copies every field (record updates through `var` miscompile in patsopt). *)
@@ -333,9 +333,10 @@ fun refresh_stored{nD1,tD1:nat}(
     val line = doc_line_of(d, doc_caret(d))
     val near = @{
         (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
-        first = imax(0, isub(line, REFRESH_CARET_LINES)),
+        first = imax(0, line - REFRESH_CARET_LINES),
         last = imin(doc_nlines(d), iadd(line, REFRESH_CARET_LINES))
     }: VisualLineRange
+    (* lines shaped: refresh only needs the rows rebuilt; doc_visual_active below is its answer *)
     val _ = visual_layout_wrap_range(f, r, d, width, mode, near)
 in
     doc_visual_active(d)
@@ -355,30 +356,28 @@ implement visual_layout_refresh(f, r, d) =
             false
     end
 
-fun line_search{nD1,tD1:nat}{n:nat} .<n>. (
-    fuel: int(n),
+(* Binary search over the lines [lo, hi): hi - lo halves each step and is the measure; hi is a
+   line count, below DOC_LINE_MAX + 1. A y above the first line (a view scrolled above the top)
+   finds line 0: the line before lo = 0 is not taken. *)
+fun line_search{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>. (
     d: !DocOf(nD1, tD1),
     y: int,
-    lo: int,
-    hi: int
-): int =
-    if fuel = 0 then
-        (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
-        imax(0, isub(lo, 1))
-    else if ige(lo, hi) then
-        (* clamp: a y above the first line (a view scrolled above the top) finds line 0, the line before lo = 0 would be ~1 *)
-        imax(0, isub(lo, 1))
+    lo: int(lo),
+    hi: int(hi)
+): [r:nat] int(r) =
+    if lo >= hi then
+        (if lo >= 1 then lo - 1 else 0)
     else let
-        val mid = iadd(lo, idiv(isub(hi, lo), 2))
+        val mid = lo + (hi - lo) / 2
     in
         if ile(doc_line_y(d, mid), y) then
-            line_search(fuel - 1, d, y, iadd(mid, 1), hi)
+            line_search(d, y, mid + 1, hi)
         else
-            line_search(fuel - 1, d, y, lo, mid)
+            line_search(d, y, lo, mid)
     end
 
-fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): int =
-    line_search(LINE_SEARCH_FUEL, d, y, 0, doc_nlines(d))
+fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): [r:nat] int(r) =
+    line_search(d, y, 0, doc_nlines(d))
 
 fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): int =
     iadd(

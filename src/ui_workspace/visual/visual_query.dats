@@ -2,7 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-staload "airlock.sats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -14,38 +14,29 @@ staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 
-(* Binary searches below take 32 halving steps (enough for any int range); the step counter is natural,
-   so running it out returns the best bound found, as an exhausted range does. *)
-macdef SEARCH_STEPS = 32
-
 (* The bound before lo: lo - 1, and 0 when lo is the first position (an empty prefix has no position before it). *)
-fun bound_before(lo: int): [r:nat] int(r) = let
-    val l = airlock_int(lo)
-in
-    if l >= 1 then l - 1 else 0
-end
+fun bound_before{l:nat}(lo: int(l)): [r:nat] int(r) = if lo >= 1 then lo - 1 else 0
 
-fun source{n:nat} .<n>. (
-    fuel: int(n),
+(* The binary searches below halve [lo, hi) each step: hi - lo is the measure. Their upper ends
+   are a text length + 1 or a line count, so every bound stays below SZ_MAX + 1. *)
+fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     rows: !VisualRows,
     value: int,
-    lo: int,
-    hi: int
+    lo: int(lo),
+    hi: int(hi)
 ): [r:nat] int(r) =
-    if fuel = 0 then
-        bound_before(lo)
-    else if ige(lo, hi) then
+    if lo >= hi then
         bound_before(lo)
     else let
-        val mid = iadd(lo, idiv(isub(hi, lo), 2))
+        val mid = lo + (hi - lo) / 2
         val @(ok, at) = visual_rows_offset(rows, mid)
     in
         if not(ok) then
             bound_before(lo)
         else if ile(at, value) then
-            source(fuel - 1, rows, value, iadd(mid, 1), hi)
+            source(rows, value, mid + 1, hi)
         else
-            source(fuel - 1, rows, value, lo, mid)
+            source(rows, value, lo, mid)
     end
 
 fun caret{nD1,tD1:nat}(
@@ -147,24 +138,21 @@ in
     result
 end
 
-fun line{nD1,tD1:nat}{n:nat} .<n>. (
-    fuel: int(n),
+fun line{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     d: !DocOf(nD1, tD1),
     y: int,
-    lo: int,
-    hi: int
+    lo: int(lo),
+    hi: int(hi)
 ): [r:nat] int(r) =
-    if fuel = 0 then
-        bound_before(lo)
-    else if ige(lo, hi) then
+    if lo >= hi then
         bound_before(lo)
     else let
-        val mid = iadd(lo, idiv(isub(hi, lo), 2))
+        val mid = lo + (hi - lo) / 2
     in
         if ile(doc_line_y(d, mid), y) then
-            line(fuel - 1, d, y, iadd(mid, 1), hi)
+            line(d, y, mid + 1, hi)
         else
-            line(fuel - 1, d, y, lo, mid)
+            line(d, y, lo, mid)
     end
 
 fun click{nD1,tD1:nat}(
@@ -179,7 +167,7 @@ fun click{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): [r:nat] int(r) = let
     val yy = iadd(isub(y, oy), scroll)
-    val li = line(SEARCH_STEPS, d, yy, 0, doc_nlines(d))
+    val li = line(d, yy, 0, doc_nlines(d))
     val @(ok_first, base_i) = visual_rows_first(rows, li)
     val @(ok_row0, row0) = visual_rows_at(rows, base_i)
     (* clamp: a click above the first row of its line (y above the document top) lands on the first row *)
@@ -195,7 +183,7 @@ in
         val () = font_set_px_val(f, row.px)
         val hit = visual_plan_query(f, rows, index, colx, QueryClick(x), scratch)
     in
-        source(SEARCH_STEPS, rows, iadd(row.start, hit.value), 0, iadd(doc_text_len(d), 1))
+        source(rows, iadd(row.start, hit.value), 0, doc_text_len(d) + 1)
     end
 end
 
