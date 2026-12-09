@@ -285,10 +285,10 @@ end
 implement ui_pane_draw_header(f, r, x, y, w, title, has_close) = let
     val bar_h = PANE_HEADER_HEIGHT
     val () = rend_rect(r, x, y, w, bar_h, col_bar())
-    val () = rend_rect(r, x, iadd(y, isub(bar_h, 1)), w, 1, col_line())
+    val () = rend_rect(r, x, iadd(y, bar_h - 1), w, 1, col_line())
     val pr = if is_on(has_close) then 26 else 10
     val () = ui_draw_fitted_text(f, r, x, y, w, bar_h, 10, pr, Off, title, col_heading())
-    val ty = iadd(y, idiv(isub(bar_h, font_line_h(f)), 2))
+    val ty = iadd(y, arith_div(bar_h - font_line_h(f), 2))
     val () =
         if is_on(has_close) then let
             val () = draw_s(f, r, isub(iadd(x, w), 18), ty, "x", col_muted())
@@ -411,6 +411,12 @@ in
     ui_draw_icon(f, r, icon, ix, iy, isz, icol)
 end
 
+(* What one half of the segmented pair shows: the active half wins over a hovered one. *)
+datatype SegState =
+      SegActive
+    | SegHover
+    | SegIdle
+
 fun draw_seg_half(
     f: !Font,
     r: !Rend,
@@ -419,23 +425,18 @@ fun draw_seg_half(
     sw: int,
     sh: int,
     lbl: string,
-    is_act: bool,
-    is_hov: bool
+    state: SegState
 ): void = let
     val () =
-        if is_act then
-            rend_rrect(r, sx, sy, sw, sh, 5, col_surface_hi())
-        else if is_hov then
-            rend_rrect(r, sx, sy, sw, sh, 5, col_tab_hover())
-        else
-            ()
+        case+ state of
+        | SegActive() => rend_rrect(r, sx, sy, sw, sh, 5, col_surface_hi())
+        | SegHover() => rend_rrect(r, sx, sy, sw, sh, 5, col_tab_hover())
+        | SegIdle() => ()
     val tc =
-        if is_act then
-            col_heading()
-        else if is_hov then
-            col_text()
-        else
-            col_muted()
+        case+ state of
+        | SegActive() => col_heading()
+        | SegHover() => col_text()
+        | SegIdle() => col_muted()
 in
     ui_draw_fitted_text(f, r, sx, sy, sw, sh, 6, 6, On, lbl, tc)
 end
@@ -447,10 +448,24 @@ implement ui_segmented_pair(f, r, x, y, w, h, left_lbl, right_lbl, right_active,
     val lx = iadd(x, 3)
     val rx = iadd(lx, hw)
     val sy = iadd(y, 3)
-    val ra = is_on(right_active)
-    val () = draw_seg_half(f, r, lx, sy, hw, sh, left_lbl, not(ra), ieq(hover_idx, 0))
+    val left_state =
+        if is_on(right_active) then (
+            if ieq(hover_idx, 0) then
+                SegHover()
+            else
+                SegIdle()
+        ) else
+            SegActive()
+    val right_state =
+        if is_on(right_active) then
+            SegActive()
+        else if ieq(hover_idx, 1) then
+            SegHover()
+        else
+            SegIdle()
+    val () = draw_seg_half(f, r, lx, sy, hw, sh, left_lbl, left_state)
 in
-    draw_seg_half(f, r, rx, sy, imax(1, isub(isub(w, 6), hw)), sh, right_lbl, ra, ieq(hover_idx, 1))
+    draw_seg_half(f, r, rx, sy, imax(1, isub(isub(w, 6), hw)), sh, right_lbl, right_state)
 end
 
 fun fit_step{c:nat}{i:nat | i < c}(src: !BufN(c), i: int(i)): [k:int | 1 <= k; k <= 4] int(k) = let

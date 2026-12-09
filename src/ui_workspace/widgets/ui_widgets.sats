@@ -214,6 +214,14 @@ fun ui_inner_span{bw,pl,pr:nat}(
     pr: int(pr)
 ): [off,cw:nat | off + cw <= bw] (SPAN_FITS(bw, off, cw) | int(off), int(cw))
 
+(* The offset of a tw wide text in a cw wide span: its middle when centered, else the start. *)
+fun ui_align_in_span_of{cw,tw:nat | tw <= cw}(
+    cw: int(cw),
+    tw: int(tw),
+    centered: Toggle
+): [dx:nat | dx + tw <= cw] int(dx)
+
+(* ui_align_in_span_of for a bool; callers outside this directory still pass one. *)
 fun ui_align_in_span{cw,tw:nat | tw <= cw}(
     cw: int(cw),
     tw: int(tw),
