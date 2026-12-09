@@ -633,7 +633,7 @@ fun draw_search_header_row(
         r,
         SEARCH_LEFT_PIXELS,
         hdr_y,
-        isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        arith_sub(s.sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         hdr_h,
         0,
         On,
@@ -765,7 +765,7 @@ fun draw_search_match_row(
     val g = s.search_layout
     val cx = iadd(SEARCH_LEFT_PIXELS, 4)
     val cy = iadd(y, 2)
-    val cw = imax(48, isub(s.sidew, iadd(imul(2, SEARCH_LEFT_PIXELS), 8)))
+    val cw = imax(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
     val ch = imax(16, isub(g.rowHeight, 4))
     val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
     val text_lh = imin(imax(1, font_line_h(f)), idiv(imax(12, isub(ch, 8)), 3))
@@ -812,7 +812,7 @@ fun draw_search_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void 
         r,
         SEARCH_LEFT_PIXELS,
         y,
-        isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        arith_sub(s.sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         s.search_layout.rowHeight
     )
     val () =

@@ -226,7 +226,7 @@ end
 
 implement arrow_pos_x(f, r, colx) = let
     val aw = font_arrow_w(f, r)
-    val pad = imax(4, idiv(font_line_h(f), 4))
+    val pad = imax(4, arith_ndiv(font_line_h(f), 4))
 in
     isub(colx, iadd(aw, pad))
 end

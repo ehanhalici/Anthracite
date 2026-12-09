@@ -420,7 +420,7 @@ fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: int, pw: int, rel: !B
     val start0 = crumb_start_x(ox, s.hdr_h)
     val max_right = isub(split_btn_x(ox, pw, s.hdr_h), 6)
     (* clamp: a header shorter than the font line starts the text at the header top *)
-    val ty = iadd(hy, imax(0, idiv(isub(s.hdr_h, font_line_h(f)), 2)))
+    val ty = arith_add(hy, arith_ndiv(max(0, arith_sub(s.hdr_h, font_line_h(f))), 2))
     val () = rend_clip_push(r, start0, hy, imax(1, isub(max_right, start0)), s.hdr_h)
     val () =
         if igt(rlen, 0) then let

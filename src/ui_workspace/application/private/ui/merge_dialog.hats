@@ -73,12 +73,13 @@ fun merge_geo(f: !Font, r: !Rend, w: int, h: int, context: int): MergeGeo = let
     val foot_y = isub(iadd(my, dh), iadd(btn_h, MERGE_PAD))
     val right = isub(iadd(mx, dw), MERGE_PAD)
     val label = "Çakışmayanları uygula"
-    val apply_w = imin(iadd(font_width(f, r, c_str_ptr(label), c_strlen(label)), 48), idiv(dw, 2))
+    val apply_w =
+        imin(arith_add(font_width(f, r, c_str_ptr(label), c_strlen(label)), 48), idiv(dw, 2))
     (* the footer's buttons take their labels' widths *)
     val later = "Sonra"
     val accept = "Onayla"
-    val later_w = iadd(font_width(f, r, c_str_ptr(later), c_strlen(later)), 48)
-    val ok_w = iadd(font_width(f, r, c_str_ptr(accept), c_strlen(accept)), 48)
+    val later_w = arith_add(font_width(f, r, c_str_ptr(later), c_strlen(later)), 48)
+    val ok_w = arith_add(font_width(f, r, c_str_ptr(accept), c_strlen(accept)), 48)
     val ok_x = isub(right, ok_w)
 in
     @{
@@ -738,7 +739,8 @@ fun merge_draw_header(
     brief: string,
     col: uint
 ): void = let
-    val needed = iadd(font_width(f, r, c_str_ptr(full), c_strlen(full)), imul(MERGE_LINE_PAD, 2))
+    val needed =
+        arith_add(font_width(f, r, c_str_ptr(full), c_strlen(full)), arith_mul(MERGE_LINE_PAD, 2))
     val label = (if ile(needed, g.col_w) then full else brief): string
 in
     ui_draw_fitted_text(f, r, x, g.head_y, g.col_w, g.lh, MERGE_LINE_PAD, 0, Off, label, col)

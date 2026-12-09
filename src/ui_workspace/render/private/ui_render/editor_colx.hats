@@ -3,7 +3,7 @@ staload "data_font/atlas/font_glyph.sats"
 
 fun editor_min_left(f: !Font, r: !Rend, ox: int): int = let
     val aw = font_arrow_w(f, r)
-    val pad = imax(4, idiv(font_line_h(f), 4))
+    val pad = imax(4, arith_ndiv(font_line_h(f), 4))
     val gap = imax(6, idiv(aw, 2))
     val min_gw = iadd(imul(aw, 5), iadd(gap, iadd(aw, pad)))
     val gw = imax(UI_GUTTER_WIDTH, min_gw)
@@ -18,7 +18,7 @@ fun measure_80ch_w(f: !Font, r: !Rend): int = let
         if igt(gm.ax, 0) then
             gm.ax
         else
-            imax(7, idiv(font_line_h(f), 2))
+            imax(7, arith_ndiv(font_line_h(f), 2))
 in
     imax(320, imul(ch_w, 80))
 end

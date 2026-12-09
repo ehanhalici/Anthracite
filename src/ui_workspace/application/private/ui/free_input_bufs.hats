@@ -396,8 +396,8 @@ fun sidebar_bar_at(s: &App_record, y: int): bool =
 fun side_grab_hit(s: &App_record, x: int, y: int): bool =
     not(is_side_none(s.side))
         andalso ige(y, s.tb_h)
-        andalso ige(x, isub(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
-        andalso ilt(x, iadd(s.sidew, idiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
+        andalso ige(x, arith_sub(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
+        andalso ilt(x, arith_add(s.sidew, arith_ndiv(UI_SIDEBAR_GRAB_WIDTH, 2)))
         andalso (ige(x, s.sidew) orelse not(sidebar_bar_at(s, y)))
 
 fun side_divider_hovered(s: &App_record): bool = side_grab_hit(s, s.hoverx, s.hovery)

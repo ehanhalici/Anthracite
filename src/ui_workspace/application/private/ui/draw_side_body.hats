@@ -64,21 +64,21 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
             fold@(a)
         end
 
-fun label_px(f: !Font, r: !Rend, text: string): int =
+fun label_px(f: !Font, r: !Rend, text: string): PxNat =
     font_width(f, r, c_str_ptr(text), c_strlen(text))
 
 fun wider(a: int, b: int): int = if igt(a, b) then a else b
 
-fun icon_slot(f: !Font, r: !Rend, text: string): int = iadd(label_px(f, r, text), 44)
+fun icon_slot(f: !Font, r: !Rend, text: string): int = arith_add(label_px(f, r, text), 44)
 
-fun side_btn_width(f: !Font, r: !Rend): int = UI_TOPBAR_ICON_SZ
+fun side_btn_width(f: !Font, r: !Rend): PxNat = UI_TOPBAR_ICON_SZ
 
-fun mode_slot(f: !Font, r: !Rend, text: string): int = iadd(label_px(f, r, text), 38)
+fun mode_slot(f: !Font, r: !Rend, text: string): PxSumNat = arith_add(label_px(f, r, text), 38)
 
-fun mode_btn_width(f: !Font, r: !Rend): int =
-    wider(mode_slot(f, r, "Düzenle"), mode_slot(f, r, "Okuma"))
+fun mode_btn_width(f: !Font, r: !Rend): PxSumNat =
+    max(mode_slot(f, r, "Düzenle"), mode_slot(f, r, "Okuma"))
 
-fun menu_slot(f: !Font, r: !Rend, text: string): int = iadd(label_px(f, r, text), 36)
+fun menu_slot(f: !Font, r: !Rend, text: string): int = arith_add(label_px(f, r, text), 36)
 
 fun menu_w_pair(f: !Font, r: !Rend, a: string, b: string): int =
     wider(menu_slot(f, r, a), menu_slot(f, r, b))
@@ -117,7 +117,7 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
 fun topbar_btn_x(idx: int): int =
     iadd(UI_TOPBAR_LEFT_PAD, imul(idx, iadd(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
 
-fun topbar_mode_btn_x(w: int, modew: int): int = isub(w, iadd(modew, 10))
+fun topbar_mode_btn_x(w: int, modew: PxSumNat): int = isub(w, arith_add(modew, 10))
 
 fun bar_hovered(s: &App_record, x: int, bw: int): bool =
     ige(s.hoverx, x)
@@ -127,7 +127,7 @@ fun bar_hovered(s: &App_record, x: int, bw: int): bool =
 
 fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
     val bw = s.btnw
-    val iy = idiv(isub(s.tb_h, bw), 2)
+    val iy = arith_div(arith_sub(s.tb_h, bw), 2)
     val x1 = topbar_btn_x(0)
     val x2 = topbar_btn_x(1)
     val x3 = topbar_btn_x(2)

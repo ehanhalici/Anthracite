@@ -95,7 +95,7 @@ fun search_name_tip_row(
     val () = buffer_append_integer(count, hit.match_length)
     val digits = buf_len(count)
     val room = ui_cell_label_room(
-        isub(s.sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        arith_sub(s.sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         0,
         font_width_buf(f, r, count, digits)
     )

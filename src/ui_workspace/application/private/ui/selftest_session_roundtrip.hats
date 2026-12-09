@@ -515,8 +515,11 @@ fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
     val m1 = "Düzenle"
     val m2 = "Okuma"
     val mode_ok =
-        ile(iadd(28, iadd(font_width(fnt, r, c_str_ptr(m1), c_strlen(m1)), 8)), mw)
-            andalso ile(iadd(28, iadd(font_width(fnt, r, c_str_ptr(m2), c_strlen(m2)), 8)), mw)
+        ile(arith_add(28, arith_add(font_width(fnt, r, c_str_ptr(m1), c_strlen(m1)), 8)), mw)
+            andalso ile(
+                arith_add(28, arith_add(font_width(fnt, r, c_str_ptr(m2), c_strlen(m2)), 8)),
+                mw
+            )
     val fit_ok =
         chk_fit_str_all_w(fnt, r, "Madde işaretli liste")
             andalso chk_fit_str_all_w(fnt, r, "[x] İşaretli liste")
