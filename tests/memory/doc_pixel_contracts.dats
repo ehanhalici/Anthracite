@@ -1,0 +1,63 @@
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "common.hats"
+#include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
+staload "os/fs.sats"
+staload "foundation/pixel.sats"
+
+(* The proven 64-bit operations of foundation/doc_pixel_ops.hats at the edges of the document
+   coordinate class DocPx (DOC_PX_MAX = 2^59, docpx_rows at most 2^57) and of the signed 64-bit range. Every operand is
+   built from k = argc = 1, a run-time value, so nothing is folded at compile time; the build adds
+   -fsanitize=undefined, so an operation that overflowed in C would stop the test. *)
+
+typedef Errors(n:int) = [e:nat | e <= n] int(e)
+
+fun expect(name: string, got: llint, want: llint): Errors(1) =
+    if got = want then
+        0
+    else let
+        val () = println!(
+            "event=doc_pixel_contract status=failed case=",
+            name,
+            " got=",
+            got,
+            " want=",
+            want
+        )
+    in
+        1
+    end
+
+(* 2^30 rows of 2^27 pixels: the largest document height, 2^57. *)
+fun heights{k:int | k == 1}(k: int(k)): Errors(4) = let
+    val rows = 1073741823 + k
+    val lh = 134217727 + k
+    val top = docpx_rows(rows, lh)
+in
+    expect("max_rows_times_max_line", top, 144115188075855872LL)
+        + expect("sum_past_int32", docpx_rows(65535 + k, 32768 + k), 2147549184LL)
+        + expect("sixty_three_maxima", top * llint_of_int(63), 9079256848778919936LL)
+        + expect("difference", top - (top + llint_of_int(k)), ~1LL)
+end
+
+(* The two words a 64-bit coordinate is kept in: the quotient and remainder by 2^30. *)
+fun words{k:int | k == 1}(k: int(k)): Errors(2) = let
+    val top = llint_of_int(1073741823 + k) * llint_of_int(134217728)
+    val unit = llint_of_int(1073741823 + k)
+in
+    expect("high_word", top / unit, 134217728LL)
+        + expect("low_word", (top + llint_of_int(1073741822 + k)) % unit, 1073741823LL)
+end
+
+implement main0() = let
+    val k = airlock_int(c_argc())
+in
+    if k = 1 then let
+        val errors = heights(k) + words(k)
+    in
+        println!("event=doc_pixel_contracts errors=", errors)
+    end else
+        println!("event=doc_pixel_contracts status=failed reason=argc value=", k)
+end

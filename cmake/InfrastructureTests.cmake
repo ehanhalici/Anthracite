@@ -163,6 +163,14 @@ target_compile_options(arith_contracts PRIVATE -fno-wrapv -fsanitize=undefined -
 target_link_options(arith_contracts PRIVATE -fsanitize=undefined)
 add_test(NAME arith_contracts COMMAND arith_contracts)
 set_tests_properties(arith_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=arith_contracts errors=0")
+# Document coordinates (foundation/doc_pixel.sats): the 64-bit proven operations at the edges of
+# DocPx and of llint, with no C overflow (UBSan stops the test otherwise).
+anthracite_contract_test(doc_pixel_contracts tests/memory/doc_pixel_contracts.dats
+  "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+target_compile_options(doc_pixel_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
+target_link_options(doc_pixel_contracts PRIVATE -fsanitize=undefined)
+add_test(NAME doc_pixel_contracts COMMAND doc_pixel_contracts)
+set_tests_properties(doc_pixel_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=doc_pixel_contracts errors=0")
 function(anthracite_arith_type_error name expect)
   add_test(NAME arith_${name}_type_error COMMAND "${CMAKE_COMMAND}"
     "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"

@@ -8,6 +8,7 @@
 %}
 
 staload "foundation/arith.sats"
+staload "foundation/doc_pixel.sats"
 
 fun airlock_pos(n: int): [m:pos] int(m) = "mac#anth_airlock_pos"
 (* Postiats 0.4.2 declares llint -> int but omits its C implementation.
@@ -63,3 +64,30 @@ fun arith_nmod{a,b:int | a >= 0; b > 0}(
    MIN / -1 is excluded by the type; no silent 0 for a zero divisor. *)
 fun arith_div{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspre_g0int_div_int32"
 fun arith_mod{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspre_g0int_mod_int32"
+
+(* Proven 64-bit arithmetic for document coordinates (foundation/doc_pixel.sats): the type is the
+   no-overflow proof, so each operation is the prelude's unchecked int64 instruction (no
+   checked_int.cats routing, no new C). An llint is a C long long and atstype_int64 is int64_t: the
+   lowering trusts that both are the same 64-bit two's-complement range (tools/lint/tcb.toml,
+   c_long_long_is_64_bits), so an llint passes to and from these instructions unchanged. The
+   widening of an int is the prelude's own g1int2int_int_llint (doc_pixel.dats). *)
+fun llint_add{a,b:int | ADD64_FITS(a,b)}(
+    a: llint(a),
+    b: llint(b)
+):<> llint(a + b) = "mac#atspre_g0int_add_int64"
+fun llint_sub{a,b:int | SUB64_FITS(a,b)}(
+    a: llint(a),
+    b: llint(b)
+):<> llint(a - b) = "mac#atspre_g0int_sub_int64"
+fun llint_mul{a,b:int | MUL64_FITS(a,b)}(
+    a: llint(a),
+    b: llint(b)
+):<> llint(a * b) = "mac#atspre_g0int_mul_int64"
+fun llint_ndiv{a,b:int | a >= 0; b > 0}(
+    a: llint(a),
+    b: llint(b)
+):<> llint(ndiv(a, b)) = "mac#atspre_g0int_div_int64"
+fun llint_nmod{a,b:int | a >= 0; b > 0}(
+    a: llint(a),
+    b: llint(b)
+):<> [r:nat | r < b] llint(r) = "mac#atspre_g0int_nmod_int64"
