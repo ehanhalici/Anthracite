@@ -12,6 +12,7 @@ staload "core_platform/platform.sats"
 staload "core_platform/x11_events.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+staload "foundation/pixel.sats"
 
 (* ---- Text filter ----------------------------------------------------------- *)
 
@@ -103,9 +104,15 @@ implement ingress_resize_of(w0, h0) = let
     val h = airlock_int(h0)
 in
     if w > 0 then (
-        if h > 0 then
-            EvResize(w, h)
-        else
+        if w <= PX_MAX_VALUE then (
+            if h > 0 then (
+                if h <= PX_MAX_VALUE then
+                    EvResize(w, h)
+                else
+                    dropped("x11.resize", IngressOutOfRange())
+            ) else
+                dropped("x11.resize", IngressOutOfRange())
+        ) else
             dropped("x11.resize", IngressOutOfRange())
     ) else
         dropped("x11.resize", IngressOutOfRange())

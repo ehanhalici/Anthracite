@@ -18,6 +18,7 @@ staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
 staload "core_platform/platform.sats"
 staload "foundation/instant.sats"
+staload "foundation/pixel.sats"
 
 (* Capability to touch the outside world. src/main.dats opens it exactly once (ATS023). *)
 absview Ingress
@@ -102,7 +103,8 @@ datavtype Event =
     | EvNone of ()
     | EvClose of ()
     | EvExpose of ()
-    | EvResize of ([w:pos] int(w), [h:pos] int(h))
+    (* The window size, parsed once by the resize gate: 1..PX_MAX on each side. *)
+    | EvResize of (PxPos, PxPos)
     (* A key press that typed no text (or only its own control code). *)
     | EvKey of (KeyPress)
     (* A key press that typed text: its bytes after the text filter, at least one. *)

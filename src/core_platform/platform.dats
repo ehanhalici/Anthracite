@@ -7,6 +7,7 @@ staload "core_platform/input.sats"
 staload "core_platform/x11.sats"
 staload "os/fs.sats"
 staload "core_platform/platform.sats"
+staload "foundation/pixel.sats"
 staload "core_platform/x11_events.sats"
 staload "airlock.sats"
 staload "mem.sats"
@@ -47,8 +48,8 @@ datavtype Plat_ =
         list = ptr,
         im = ptr,
         ic = ptr,
-        w = [w:pos] int(w),
-        h = [h:pos] int(h),
+        w = PxPos,
+        h = PxPos,
         fd = int,
         running = Toggle,
         wm = ulint,
