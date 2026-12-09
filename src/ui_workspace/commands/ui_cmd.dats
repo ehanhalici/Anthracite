@@ -1,9 +1,11 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
-#include "common.hats"
 
 staload "ui_workspace/commands/ui_cmd.sats"
+
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 implement cmd_code(k) =
     case+ k of
@@ -70,146 +72,146 @@ implement cmd_code(k) =
     | CMD_SPLIT_TOGGLE() => 66
 
 fun cmd_of_code_a(n: int): Cmd =
-    if ieq(n, 1) then
+    if n = 1 then
         CMD_CARET_LEFT
-    else if ieq(n, 2) then
+    else if n = 2 then
         CMD_CARET_RIGHT
-    else if ieq(n, 3) then
+    else if n = 3 then
         CMD_CARET_UP
-    else if ieq(n, 4) then
+    else if n = 4 then
         CMD_CARET_DOWN
-    else if ieq(n, 5) then
+    else if n = 5 then
         CMD_CARET_LINE_START
-    else if ieq(n, 6) then
+    else if n = 6 then
         CMD_CARET_LINE_END
-    else if ieq(n, 7) then
+    else if n = 7 then
         CMD_BACKSPACE
-    else if ieq(n, 8) then
+    else if n = 8 then
         CMD_DELETE
-    else if ieq(n, 9) then
+    else if n = 9 then
         CMD_SELECT_ALL
-    else if ieq(n, 10) then
+    else if n = 10 then
         CMD_DELETE_SELECTION
-    else if ieq(n, 11) then
+    else if n = 11 then
         CMD_COLLAPSE_SELECTION
-    else if ieq(n, 12) then
+    else if n = 12 then
         CMD_COPY
-    else if ieq(n, 13) then
+    else if n = 13 then
         CMD_PASTE
-    else if ieq(n, 14) then
+    else if n = 14 then
         CMD_CUT
-    else if ieq(n, 15) then
+    else if n = 15 then
         CMD_SAVE
-    else if ieq(n, 16) then
+    else if n = 16 then
         CMD_UNDO
-    else if ieq(n, 17) then
+    else if n = 17 then
         CMD_REDO
-    else if ieq(n, 18) then
+    else if n = 18 then
         CMD_WRAP_BOLD
-    else if ieq(n, 19) then
+    else if n = 19 then
         CMD_WRAP_ITALIC
     else
         CMD_NONE
 
 fun cmd_of_code_b(n: int): Cmd =
-    if ieq(n, 20) then
+    if n = 20 then
         CMD_WRAP_WIKILINK
-    else if ieq(n, 21) then
+    else if n = 21 then
         CMD_SELECT_LEFT
-    else if ieq(n, 22) then
+    else if n = 22 then
         CMD_SELECT_RIGHT
-    else if ieq(n, 23) then
+    else if n = 23 then
         CMD_SELECT_UP
-    else if ieq(n, 24) then
+    else if n = 24 then
         CMD_SELECT_DOWN
-    else if ieq(n, 25) then
+    else if n = 25 then
         CMD_SELECT_LINE_START
-    else if ieq(n, 26) then
+    else if n = 26 then
         CMD_SELECT_LINE_END
-    else if ieq(n, 28) then
+    else if n = 28 then
         CMD_INDENT
-    else if ieq(n, 30) then
+    else if n = 30 then
         CMD_NEWLINE
-    else if ieq(n, 31) then
+    else if n = 31 then
         CMD_TEXT_INPUT
-    else if ieq(n, 35) then
+    else if n = 35 then
         CMD_OPEN_SEARCH
-    else if ieq(n, 36) then
+    else if n = 36 then
         CMD_CLOSE_TAB
-    else if ieq(n, 37) then
+    else if n = 37 then
         CMD_NEW_TAB
-    else if ieq(n, 38) then
+    else if n = 38 then
         CMD_NEW_FILE
-    else if ieq(n, 39) then
+    else if n = 39 then
         CMD_NEW_FOLDER
-    else if ieq(n, 40) then
+    else if n = 40 then
         CMD_TOGGLE_VIEW
-    else if ieq(n, 41) then
+    else if n = 41 then
         CMD_ESCAPE
     else
         CMD_NONE
 
 fun cmd_of_code_c(n: int): Cmd =
-    if ieq(n, 43) then
+    if n = 43 then
         CMD_WORD_LEFT
-    else if ieq(n, 44) then
+    else if n = 44 then
         CMD_WORD_RIGHT
-    else if ieq(n, 45) then
+    else if n = 45 then
         CMD_SELECT_WORD_LEFT
-    else if ieq(n, 46) then
+    else if n = 46 then
         CMD_SELECT_WORD_RIGHT
-    else if ieq(n, 47) then
+    else if n = 47 then
         CMD_DELETE_WORD_LEFT
-    else if ieq(n, 48) then
+    else if n = 48 then
         CMD_DELETE_WORD_RIGHT
-    else if ieq(n, 49) then
+    else if n = 49 then
         CMD_DOC_START
-    else if ieq(n, 50) then
+    else if n = 50 then
         CMD_DOC_END
-    else if ieq(n, 51) then
+    else if n = 51 then
         CMD_SELECT_DOC_START
-    else if ieq(n, 52) then
+    else if n = 52 then
         CMD_SELECT_DOC_END
-    else if ieq(n, 53) then
+    else if n = 53 then
         CMD_PAGE_UP
-    else if ieq(n, 54) then
+    else if n = 54 then
         CMD_PAGE_DOWN
-    else if ieq(n, 55) then
+    else if n = 55 then
         CMD_SELECT_PAGE_UP
-    else if ieq(n, 56) then
+    else if n = 56 then
         CMD_SELECT_PAGE_DOWN
-    else if ieq(n, 57) then
+    else if n = 57 then
         CMD_NEXT_TAB
-    else if ieq(n, 58) then
+    else if n = 58 then
         CMD_PREV_TAB
-    else if ieq(n, 59) then
+    else if n = 59 then
         CMD_NAV_BACK
-    else if ieq(n, 60) then
+    else if n = 60 then
         CMD_NAV_FORWARD
-    else if ieq(n, 61) then
+    else if n = 61 then
         CMD_OPEN_DOC_SEARCH
-    else if ieq(n, 62) then
+    else if n = 62 then
         CMD_KILL_LINE
-    else if ieq(n, 63) then
+    else if n = 63 then
         CMD_RELOAD_KEYBINDINGS
-    else if ieq(n, 64) then
+    else if n = 64 then
         CMD_DOC_FONT_INCREASE
-    else if ieq(n, 65) then
+    else if n = 65 then
         CMD_DOC_FONT_DECREASE
-    else if ieq(n, 66) then
+    else if n = 66 then
         CMD_SPLIT_TOGGLE
     else
         CMD_NONE
 
 implement cmd_of_code(n) =
-    if ilt(n, 20) then
+    if n < 20 then
         cmd_of_code_a(n)
-    else if ilt(n, 42) then
+    else if n < 42 then
         cmd_of_code_b(n)
     else
         cmd_of_code_c(n)
 
-implement is_cmd(a, b) = ieq(cmd_code(a), cmd_code(b))
+implement is_cmd(a, b) = cmd_code(a) = cmd_code(b)
 
 (* Whether a command, run on a document (tabs_cmd), moves its caret or edits text at it: the
    view then follows the caret. Select all and collapse keep the view where it is; paste, text
@@ -302,43 +304,43 @@ fun letter_code(k: Letter): int =
     | LZ() => 122
 
 implement letter_of(n) =
-    if ieq(n, 97) then
+    if n = 97 then
         LA
-    else if ieq(n, 98) then
+    else if n = 98 then
         LB
-    else if ieq(n, 99) then
+    else if n = 99 then
         LC
-    else if ieq(n, 101) then
+    else if n = 101 then
         LE
-    else if ieq(n, 102) then
+    else if n = 102 then
         LF
-    else if ieq(n, 105) then
+    else if n = 105 then
         LI
-    else if ieq(n, 107) then
+    else if n = 107 then
         LK
-    else if ieq(n, 110) then
+    else if n = 110 then
         LN
-    else if ieq(n, 111) then
+    else if n = 111 then
         LO
-    else if ieq(n, 112) then
+    else if n = 112 then
         LP
-    else if ieq(n, 115) then
+    else if n = 115 then
         LS
-    else if ieq(n, 83) then
+    else if n = 83 then
         LSup
-    else if ieq(n, 116) then
+    else if n = 116 then
         LT
-    else if ieq(n, 118) then
+    else if n = 118 then
         LV
-    else if ieq(n, 119) then
+    else if n = 119 then
         LW
-    else if ieq(n, 120) then
+    else if n = 120 then
         LX
-    else if ieq(n, 121) then
+    else if n = 121 then
         LY
-    else if ieq(n, 122) then
+    else if n = 122 then
         LZ
     else
         LNone
 
-implement is_letter(a, b) = ieq(letter_code(a), letter_code(b))
+implement is_letter(a, b) = letter_code(a) = letter_code(b)

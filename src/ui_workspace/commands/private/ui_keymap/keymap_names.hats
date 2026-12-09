@@ -1,11 +1,17 @@
-fun km_lower_byte(c: int): int =
-    if ige(c, CHAR_UPPER_A) andalso ile(c, CHAR_UPPER_Z) then
-        iadd(c, 32)
+(* The lower-case form of a byte: an ASCII capital moves 32 up. *)
+fun km_lower_byte{c:nat | c <= 255}(c: int(c)): [r:nat | r <= 255] int(r) =
+    if c >= CHAR_UPPER_A then
+        (if c <= CHAR_UPPER_Z then c + 32 else c)
     else
         c
 
-fun km_slice_eq(b: !Buf, st: int, en: int, s: string): bool =
-    ieq(isub(en, st), c_strlen(s)) andalso buf_has_str_at(b, st, s, true)
+(* Whether the bytes [st, en) are the text s, capitals and small letters alike. *)
+fun km_slice_eq{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+    b: !Buf,
+    st: int(lo),
+    en: int(hi),
+    s: string
+): bool = (en - st) = c_strlen(s) andalso buf_has_str_at(b, st, s, true)
 
 implement keymap_cmd_name(cmd) =
     case+ cmd of
@@ -71,7 +77,7 @@ implement keymap_cmd_name(cmd) =
     | CMD_DOC_FONT_DECREASE() => "doc_font_decrease"
     | CMD_SPLIT_TOGGLE() => "split_toggle"
 
-fun km_cmd_match_a(b: !Buf, st: int, en: int): Cmd =
+fun km_cmd_match_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
     if km_slice_eq(b, st, en, "caret_left") then
         CMD_CARET_LEFT
     else if km_slice_eq(b, st, en, "caret_right") then
@@ -109,7 +115,7 @@ fun km_cmd_match_a(b: !Buf, st: int, en: int): Cmd =
     else
         CMD_NONE
 
-fun km_cmd_match_b(b: !Buf, st: int, en: int): Cmd =
+fun km_cmd_match_b{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
     if km_slice_eq(b, st, en, "wrap_bold") then
         CMD_WRAP_BOLD
     else if km_slice_eq(b, st, en, "wrap_italic") then
@@ -147,7 +153,7 @@ fun km_cmd_match_b(b: !Buf, st: int, en: int): Cmd =
     else
         CMD_NONE
 
-fun km_cmd_match_c(b: !Buf, st: int, en: int): Cmd =
+fun km_cmd_match_c{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
     if km_slice_eq(b, st, en, "toggle_view") then
         CMD_TOGGLE_VIEW
     else if km_slice_eq(b, st, en, "escape") then
@@ -183,7 +189,7 @@ fun km_cmd_match_c(b: !Buf, st: int, en: int): Cmd =
     else
         CMD_NONE
 
-fun km_cmd_match_d(b: !Buf, st: int, en: int): Cmd =
+fun km_cmd_match_d{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
     if km_slice_eq(b, st, en, "next_tab") then
         CMD_NEXT_TAB
     else if km_slice_eq(b, st, en, "prev_tab") then
@@ -205,7 +211,11 @@ fun km_cmd_match_d(b: !Buf, st: int, en: int): Cmd =
     else
         CMD_NONE
 
-implement keymap_cmd_by_name(b, st, en) = let
+fun km_cmd_by_range{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+    b: !Buf,
+    st: int(lo),
+    en: int(hi)
+): Cmd = let
     val ca = km_cmd_match_a(b, st, en)
 in
     if not(is_cmd(ca, CMD_NONE)) then
@@ -224,4 +234,20 @@ in
                 km_cmd_match_d(b, st, en)
         end
     end
+end
+
+(* The range a caller names is parsed once: a range with a negative end, or a start past the
+   end, names no command. *)
+implement keymap_cmd_by_name(b, st, en) = let
+    val e = km_nat(en)
+in
+    if e >= 0 then let
+        val s = km_start(e, st)
+    in
+        if s >= 0 then
+            km_cmd_by_range(b, s, e)
+        else
+            CMD_NONE
+    end else
+        CMD_NONE
 end

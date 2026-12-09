@@ -13,7 +13,36 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/commands/ui_menu.sats"
 
-fun anth_ior(a: int, b: int): int = isub(iadd(a, b), anth_iand(a, b))
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
+
+(* The numbers a caller names are parsed once, here: a negative one, or one past the largest
+   buffer (SZ_MAX), names nothing (~1). *)
+fn km_nat(x: int): [k:int | ~1 <= k; k <= SZ_MAX] int(k) = let
+    val [k:int] k = airlock_int(x)
+in
+    if k >= 0 then
+        (if k <= SZ_MAX_VALUE then k else ~1)
+    else
+        ~1
+end
+
+(* A start that lies in [0, e], or ~1. *)
+fn km_start{e:nat}(e: int(e), x: int): [k:int | ~1 <= k; k <= e] int(k) = let
+    val [k:int] k = airlock_int(x)
+in
+    if k >= 0 then (if k <= e then k else ~1) else ~1
+end
+
+(* A key code the keymap can hold, or ~1. *)
+fn km_key(x: int): [k:int | ~1 <= k; k <= KEYMAP_KEY_MAX] int(k) = let
+    val [k:int] k = airlock_int(x)
+in
+    if k >= 0 then
+        (if k <= KEYMAP_KEY_MAX then k else ~1)
+    else
+        ~1
+end
 
 implement keymap_seq(m1, k1, m2, k2) = @{m1 = m1, k1 = k1, m2 = m2, k2 = k2}
 
@@ -25,13 +54,6 @@ fun km_free{n:nat} .<n>. (km: KeymapOf(n)): void =
     | ~KmCons(seq, cmd, rest) => km_free(rest)
 
 implement keymap_free(km) = km_free(km)
-
-fun km_count{n,a:nat} .<n>. (km: !KeymapOf(n), acc: int(a)): int(n + a) =
-    case+ km of
-    | KmNil() => acc
-    | KmCons(seq, cmd, rest) => km_count(rest, acc + 1)
-
-implement keymap_count(km) = km_count(km, 0)
 
 fun km_is(e: KmSeq, m1: int, k1: int, m2: int, k2: int): bool =
     ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso ieq(e.m2, m2) andalso ieq(e.k2, k2)
@@ -188,7 +210,7 @@ fun km_resolve_first(
         CMD_NONE
     end else let
         val matched = km_lookup_cmd(km, mods, key, 0, 0)
-        val no_ca = ieq(anth_iand(mods, iadd(KEYMOD_CTRL, KEYMOD_ALT)), 0)
+        val no_ca = ieq(anth_iand(mods, KEYMOD_CTRL + KEYMOD_ALT), 0)
     in
         if not(is_cmd(matched, CMD_NONE)) then
             matched
@@ -240,17 +262,23 @@ fun km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _): void =
         ()
 
 (* Entry idx counted from the first; an index outside the table formats nothing. *)
-fun km_format_nth{n:nat} .<n>. (km: !KeymapOf(n), idx: int, dst: &Buf >> _): void =
+fun km_format_nth{n:nat}{i:int | ~1 <= i} .<n>. (
+    km: !KeymapOf(n),
+    idx: int(i),
+    dst: &Buf >> _
+): void =
     case+ km of
     | KmNil() => ()
     | KmCons(e, cmd, rest) =>
-        if ieq(idx, 0) then
+        if idx < 0 then
+            ()
+        else if idx = 0 then
             km_format_seq(e, cmd, dst)
         else
-            km_format_nth(rest, isub(idx, 1), dst)
+            km_format_nth(rest, idx - 1, dst)
 
 implement keymap_format_entry(km, idx, dst) = let
     val () = buffer_clear(dst)
 in
-    km_format_nth(km, idx, dst)
+    km_format_nth(km, km_nat(idx), dst)
 end
