@@ -654,37 +654,3 @@ fun tab_pane_match(filter: int, tab_pane: !Buf, i: int): bool =
         buf_byte_is(tab_pane, i, filter)
     else
         ieq(0, filter)
-
-fun count_pane_tabs{n:nat} .<n>. (
-    ts: !TabList(n),
-    i: int,
-    filter: int,
-    tab_pane: !Buf,
-    acc: int
-): int =
-    case+ ts of
-    | TNil() => acc
-    | TCons(_, _, _, _, rest) => let
-            val next_acc =
-                if tab_pane_match(filter, tab_pane, i) then
-                    iadd(acc, 1)
-                else
-                    acc
-        in
-            count_pane_tabs(rest, iadd(i, 1), filter, tab_pane, next_acc)
-        end
-
-implement tab_box_width_for_bar(avail_w, pane_tabs) =
-    if ile(avail_w, 0) orelse ile(pane_tabs, 0) then
-        UI_TAB_FIXED_WIDTH
-    else let
-        val w = airlock_int(imin(UI_TAB_FIXED_WIDTH, imax(44, idiv(avail_w, pane_tabs))))
-    in
-        if w >= 0 then
-            w
-        else let
-            val () = println!("event=tab_box_width status=rejected reason=negative_width width=", w)
-        in
-            UI_TAB_FIXED_WIDTH
-        end
-    end

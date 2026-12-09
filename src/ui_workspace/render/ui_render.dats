@@ -21,8 +21,6 @@ macdef DRAW_NODE_EMBED_ANCHOR_INITIAL_BYTES = 8
 macdef CONVERT_CMD_CBUF_INITIAL_BYTES = 32
 macdef DRAW_NODE_MATHB_BUFFER_INITIAL_BYTES = 64
 macdef DRAW_LEAF_MATH_INLINE_BUFFER_INITIAL_BYTES = 32
-macdef DRAW_TABROW_EMPTY_B_INITIAL_BYTES = 0
-macdef TAB_HIT_TEST_EMPTY_B_INITIAL_BYTES = 0
 
 staload "mem.sats"
 staload "foundation/instant.sats"
@@ -46,6 +44,7 @@ staload "data_image/image.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
+staload "ui_workspace/tabs/ui_tab_strip.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "ui_workspace/widgets/ui_widgets.sats"

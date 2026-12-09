@@ -4,7 +4,8 @@
    user does: a press on the rename field's own row, a press on another row that opens its
    note, the wheel over the tree and Ctrl with the wheel over the note, a drag of the sidebar's
    divider; then the presses whose hit tests measure text (the tab bar, the editor, the tree's
-   context menu) are left to the renderer with the state untouched.
+   context menu) are left to the renderer with the state untouched; last, with sixteen tabs open,
+   the wheel and the back arrow scroll the tab strip.
 
    Each step is checked twice: the state it leaves (app_text, app_view) and the rest it
    names. Expected numbers come from the fixture's default settings and the tree's geometry
@@ -118,6 +119,7 @@ datatype Number =
     | DocFontPx
     | TreeTop
     | TreeRowHeight
+    | TabFirst
 
 fun number_of(a: !App, which: Number): int = let
     val v = app_view(a)
@@ -130,6 +132,7 @@ in
     | DocFontPx() => v.doc_font_px
     | TreeTop() => v.tree_top
     | TreeRowHeight() => v.tree_row_height
+    | TabFirst() => v.tab_first
 end
 
 fun number_matches(got: int, n: int, name: string): bool = let
@@ -284,13 +287,59 @@ in
     bar + same + editor + note + menu + sel
 end
 
+(* Ctrl+T, left times: as many new empty tabs. *)
+fun new_tabs{n:nat} .<n>. (pf: !Ingress | a: !App, f: !Font, left: int(n)): void =
+    if left = 0 then
+        ()
+    else let
+        val k = KeyPressOf(116, Some_vt(116), ctrl_mods())
+        val text = buf_index_open(buf_make(1))
+        (* a new tab asks nothing of the shell *)
+        val _ = app_key(pf | a, f, k, text)
+        val () = bufn_free(text)
+        val () = key_press_free(k)
+    in
+        new_tabs(pf | a, f, left - 1)
+    end
+
+(* Sixteen tabs overflow the tab strip (it starts at the sidebar's edge and ends before the mode
+   button): the wheel over it scrolls it one tab a notch, never before the first tab, and a press on
+   its back arrow (the strip's first 20 pixels) one tab back; a wheel left of the strip leaves it. *)
+fun tab_strip_scroll(pf: !Ingress | a: !App, f: !Font): int = let
+    val () = new_tabs(pf | a, f, 15)
+    val start = number_is(a, TabFirst, 0, "strip_starts_at_first_tab")
+    val x0 = number_of(a, SidebarWidth)
+    val over = iadd(x0, 100)
+    val () = app_wheel(pf | a, pointer(BtnWheelDown, over, 4), WIN_H)
+    val one = number_is(a, TabFirst, 1, "strip_wheel_down_one_tab")
+    val () = app_wheel(pf | a, pointer(BtnWheelDown, over, 4), WIN_H)
+    val two = number_is(a, TabFirst, 2, "strip_wheel_down_again")
+    val () = app_wheel(pf | a, pointer(BtnWheelUp, over, 4), WIN_H)
+    val back = number_is(a, TabFirst, 1, "strip_wheel_up_one_tab")
+    val arrow_x = iadd(x0, 5)
+    val arrow =
+        press(pf | a, f, pointer(BtnLeft, arrow_x, 4), PressTabs, "strip_arrow_press_tabs_rest")
+    val () = app_release(pf | a, pointer(BtnLeft, arrow_x, 4), WIN_W)
+    val arrowed = number_is(a, TabFirst, 0, "strip_back_arrow_one_tab")
+    val again = press(pf | a, f, pointer(BtnLeft, arrow_x, 4), PressTabs, "strip_arrow_press_again")
+    val () = app_release(pf | a, pointer(BtnLeft, arrow_x, 4), WIN_W)
+    val stays = number_is(a, TabFirst, 0, "strip_back_arrow_stops_at_first")
+    val () = app_wheel(pf | a, pointer(BtnWheelUp, over, 4), WIN_H)
+    val top = number_is(a, TabFirst, 0, "strip_wheel_up_stops_at_first")
+    val () = app_wheel(pf | a, pointer(BtnWheelDown, 50, 4), WIN_H)
+    val outside = number_is(a, TabFirst, 0, "strip_wheel_left_of_strip_leaves_it")
+in
+    start + one + two + back + arrow + arrowed + again + stays + top + outside
+end
+
 fun cases(pf: !Ingress | a: !App, f: !Font): int = let
     val click = tree_row_click(pf | a, f)
     val wheel = wheel_scroll(pf | a)
     val drag = divider_drag(pf | a, f)
     val measured = measured_presses(pf | a, f)
+    val strip = tab_strip_scroll(pf | a, f)
 in
-    click + wheel + drag + measured
+    click + wheel + drag + measured + strip
 end
 
 (* ---- The vault and the application ------------------------------------------------ *)

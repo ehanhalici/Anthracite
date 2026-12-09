@@ -78,6 +78,12 @@ target_link_libraries(mouse_event_contracts PRIVATE anthracite_host native_text_
 add_test(NAME mouse_event_contracts COMMAND mouse_event_contracts)
 set_tests_properties(mouse_event_contracts PROPERTIES
   ENVIRONMENT_MODIFICATION "ANTHRACITE_CONFIG_DIR=unset:;DISPLAY=unset:")
+# The tab strip of a pane (ui_tab_strip.sats): tab widths, overflow, the scroll kept in range by
+# the wheel and the arrows, the shown tab brought into view, the hit test of a scrolled strip. Pure.
+anthracite_contract_test(tab_strip_contracts tests/workspace/tab_strip_contracts.dats)
+target_link_libraries(tab_strip_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME tab_strip_contracts COMMAND tab_strip_contracts)
 
 anthracite_contract_test(selftest_memory_contracts tests/runtime/selftest_memory_contracts.dats)
 target_link_libraries(selftest_memory_contracts PRIVATE anthracite_host native_text_engine

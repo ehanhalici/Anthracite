@@ -1,14 +1,19 @@
 staload "data_font/text/font_text_draw.sats"
 
-(* In place: draws the tab frames of the pane, left to right. *)
-fun draw_tabrow_pane_walk{n:nat} .<n>. (
+(* The tab strip is walked from its run (tab_strip_run): the pane tabs left of the view are
+   skipped without drawing, the tabs in view are drawn left to right from left - shift, and the
+   walk stops at the first tab that starts at or past the view's right edge. x stays below
+   right + TAB_W_MAX, a sum of screen coordinates. *)
+fun draw_tab_run_walk{n:nat}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
     f: !Font,
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
-    x: int,
-    box_w: int,
-    active: int,
     i: int,
+    skip: intGte(0),
+    x: PxSum,
+    right: int(rt),
+    box_w: TabBoxW,
+    active: int,
     filter: int,
     tab_pane: !Buf,
     hx: int,
@@ -17,53 +22,102 @@ fun draw_tabrow_pane_walk{n:nat} .<n>. (
 ): void =
     case+ ts of
     | TNil() => ()
-    | @TCons(doc, path, title, sc, rest) => let
-            val match = tab_pane_match(filter, tab_pane, i)
-            val next_x = (if match then iadd(x, box_w) else x)
-            val tb_h = chrome_topbar_h(font_line_h(f))
-            val look = tab_look(i, active, x, box_w, tb_h, hx, hy)
-            val () =
-                if match then
-                    draw_tab_frame_hover(f, r, title, x, box_w, tb_h, hx, hy, look, edge)
-                else
-                    ()
-            val () = touch_doc(doc)
-            val () = (* the tab scroll field is not used while drawing frames *) seen_int(sc)
-            val nxt_edge = if match then tab_edge_after(look) else edge
-            val () = draw_tabrow_pane_walk(
+    | @TCons(_, _, title, _, rest) =>
+        if not(tab_pane_match(filter, tab_pane, i)) then let
+            val () = draw_tab_run_walk(
                 f,
                 r,
                 rest,
-                next_x,
+                iadd(i, 1),
+                skip,
+                x,
+                right,
                 box_w,
                 active,
-                iadd(i, 1),
                 filter,
                 tab_pane,
                 hx,
                 hy,
-                nxt_edge
+                edge
+            )
+            prval () = fold@(ts)
+        in
+            ()
+        end else if skip > 0 then let
+            val () = draw_tab_run_walk(
+                f,
+                r,
+                rest,
+                iadd(i, 1),
+                skip - 1,
+                x,
+                right,
+                box_w,
+                active,
+                filter,
+                tab_pane,
+                hx,
+                hy,
+                edge
+            )
+            prval () = fold@(ts)
+        in
+            ()
+        end else if x >= right then let
+            prval () = fold@(ts)
+        in
+            ()
+        end else let
+            val tb_h = chrome_topbar_h(font_line_h(f))
+            val look = tab_look(i, active, x, box_w, tb_h, hx, hy)
+            val () = draw_tab_frame_hover(f, r, title, x, box_w, tb_h, hx, hy, look, edge)
+            val () = draw_tab_run_walk(
+                f,
+                r,
+                rest,
+                iadd(i, 1),
+                0,
+                x + box_w,
+                right,
+                box_w,
+                active,
+                filter,
+                tab_pane,
+                hx,
+                hy,
+                tab_edge_after(look)
             )
             prval () = fold@(ts)
         in
             ()
         end
 
-implement draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pane, hx, hy) = let
-    val n = count_pane_tabs(ts, i, filter, tab_pane, 0)
-    val box_w = tab_box_width_for_bar(avail_w, n)
+(* A pointer outside the view is over no tab (a tab partly left of the view lies under the
+   back arrow there). *)
+fun run_hover_x(run: TabRun, hx: Px): Px =
+    if hx < run.left then
+        ~1
+    else if hx >= run.right then
+        ~1
+    else
+        hx
+
+implement draw_tabrow_run(f, r, ts, run, active, filter, tab_pane, hx, hy) = let
+    val left = run.left
     var cells = ts
-    val () = draw_tabrow_pane_walk(
+    val () = draw_tab_run_walk(
         f,
         r,
         cells,
-        x,
-        box_w,
+        0,
+        run.skip,
+        left - run.shift,
+        run.right,
+        run.w,
         active,
-        i,
         filter,
         tab_pane,
-        hx,
+        run_hover_x(run, hx),
         hy,
         TabEdgeBare()
     )
@@ -71,245 +125,86 @@ in
     cells
 end
 
-implement draw_tabrow_pane_w(f, r, ts, x, avail_w, active, i, filter, tab_pane) =
-    draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pane, ~1, ~1)
-
-implement draw_tabrow_pane(f, r, ts, x, active, i, filter, tab_pane) =
-    draw_tabrow_pane_w(f, r, ts, x, 0, active, i, filter, tab_pane)
-
-implement draw_tabrow(f, r, ts, x, active, i) = let
-    var empty_b = buf_make(DRAW_TABROW_EMPTY_B_INITIAL_BYTES)
-    val res = draw_tabrow_pane(f, r, ts, x, active, i, ~1, empty_b)
-    val () = buf_free(empty_b)
-in
-    res
-end
-
-fun tab_hit_step(
-    tab_w: int,
-    x: int,
-    click_x: int,
+(* The index of the pane tab at walk place `at` after the skip pane tabs left of the view; ~1
+   when the list ends before it. *)
+fun tab_run_index_walk{n:nat} .<n>. (
+    ts: !TabList(n),
     i: int,
-    out_ti: &int >> _,
-    out_close: &bool >> _
-): int = let
-    val close_w =
-        if ige(tab_w, 44) then
-            24
+    skip: intGte(0),
+    at: intGte(0),
+    filter: int,
+    tab_pane: !Buf
+): [r:int | r >= ~1] int(r) =
+    case+ ts of
+    | TNil() => ~1
+    | TCons(_, _, _, _, rest) =>
+        if not(tab_pane_match(filter, tab_pane, i)) then
+            tab_run_index_walk(rest, iadd(i, 1), skip, at, filter, tab_pane)
+        else if skip > 0 then
+            tab_run_index_walk(rest, iadd(i, 1), skip - 1, at, filter, tab_pane)
+        else if at > 0 then
+            tab_run_index_walk(rest, iadd(i, 1), 0, at - 1, filter, tab_pane)
         else
-            imin(16, idiv(tab_w, 2))
-    val close_x = isub(iadd(x, tab_w), close_w)
-in
-    if ige(click_x, x) andalso ilt(click_x, iadd(x, tab_w)) then (
-        out_ti := i;
-        out_close := ige(click_x, close_x);
-        tab_w
-    ) else
-        tab_w
-end
+            tab_ix(i)
 
-fun tab_hit_test_pane_walk{n:nat} .<n>. (
-    f: !Font,
-    r: !Rend,
-    ts: !TabList(n),
-    x: int,
-    box_w: int,
-    click_x: int,
-    i: int,
+(* The tab under x: its index, ~1 when x is outside the view or past the last tab. *)
+fun tab_run_index(
+    ts: !Tabs,
+    run: TabRun,
+    hit: TabHit,
     filter: int,
-    tab_pane: !Buf,
-    out_ti: &int >> _,
-    out_close: &bool >> _
-): void =
-    case+ ts of
-    | TNil() => ()
-    | TCons(_, _, title, _, rest) =>
-        if tab_pane_match(filter, tab_pane, i) then let
-            val tab_w = tab_hit_step(box_w, x, click_x, i, out_ti, out_close)
-        in
-            if ige(out_ti, 0) then
-                ()
-            else
-                tab_hit_test_pane_walk(
-                    f,
-                    r,
-                    rest,
-                    iadd(x, tab_w),
-                    box_w,
-                    click_x,
-                    iadd(i, 1),
-                    filter,
-                    tab_pane,
-                    out_ti,
-                    out_close
-                )
-        end else
-            tab_hit_test_pane_walk(
-                f,
-                r,
-                rest,
-                x,
-                box_w,
-                click_x,
-                iadd(i, 1),
-                filter,
-                tab_pane,
-                out_ti,
-                out_close
-            )
-
-implement tab_hit_test_pane_w(
-    f,
-    r,
-    ts,
-    start_x,
-    avail_w,
-    click_x,
-    filter,
-    tab_pane,
-    out_ti,
-    out_close
-) = let
-    val n = count_pane_tabs(ts, 0, filter, tab_pane, 0)
-    val box_w = tab_box_width_for_bar(avail_w, n)
+    tab_pane: !Buf
+): [r:int | r >= ~1] int(r) = let
+    val at = hit.at
 in
-    tab_hit_test_pane_walk(
-        f,
-        r,
-        ts,
-        start_x,
-        box_w,
-        click_x,
-        0,
-        filter,
-        tab_pane,
-        out_ti,
-        out_close
-    )
-end
-
-implement tab_hit_test_pane(f, r, ts, start_x, click_x, filter, tab_pane, out_ti, out_close) =
-    tab_hit_test_pane_w(f, r, ts, start_x, 0, click_x, filter, tab_pane, out_ti, out_close)
-
-implement tab_hit_test(f, r, ts, start_x, click_x, out_ti, out_close) = let
-    var empty_b = buf_make(TAB_HIT_TEST_EMPTY_B_INITIAL_BYTES)
-    val () = tab_hit_test_pane(f, r, ts, start_x, click_x, ~1, empty_b, out_ti, out_close)
-    val () = buf_free(empty_b)
-in
-end
-
-implement tab_find_at_x_w(f, r, ts, start_x, avail_w, hover_x, filter, tab_pane) = let
-    var ti: int = ~1
-    var close: bool = false
-    val () = tab_hit_test_pane_w(f, r, ts, start_x, avail_w, hover_x, filter, tab_pane, ti, close)
-    val found = airlock_int(ti)
-in
-    if found >= ~1 then
-        found
-    else let
-        val () = println!("event=tab_find status=rejected reason=index_below_none index=", ti)
-    in
+    if at >= 0 then
+        tab_run_index_walk(ts, 0, run.skip, at, filter, tab_pane)
+    else
         ~1
-    end
 end
 
-implement tab_find_at_x(f, r, ts, start_x, hover_x, filter, tab_pane) =
-    tab_find_at_x_w(f, r, ts, start_x, 0, hover_x, filter, tab_pane)
-
-fun tab_hover_info_m{n:nat} .<n>. (
-    f: !Font,
-    r: !Rend,
-    ts: !TabList(n),
-    x: int,
-    box_w: int,
-    hover_x: int,
-    i: int,
-    filter: int,
-    tab_pane: !Buf,
-    out_ti: &int >> _,
-    out_bx: &int >> _,
-    out_over: &bool >> _
-): void =
-    case+ ts of
-    | TNil() => ()
-    | TCons(_, _, title, _, rest) =>
-        if tab_pane_match(filter, tab_pane, i) then (
-            if ige(hover_x, x) andalso ilt(hover_x, iadd(x, box_w)) then let
-                val tlen = buf_len(title)
-                val tw =
-                    if igt(tlen, 0) then
-                        font_width_buf(f, r, title, tlen)
-                    else
-                        0
-                val close_pad = if ige(box_w, 44) then 30 else 18
-                val () = (out_ti := i; out_bx := x)
-            in
-                out_over := igt(tw, isub(box_w, close_pad))
-            end else
-                tab_hover_info_m(
-                    f,
-                    r,
-                    rest,
-                    iadd(x, box_w),
-                    box_w,
-                    hover_x,
-                    iadd(i, 1),
-                    filter,
-                    tab_pane,
-                    out_ti,
-                    out_bx,
-                    out_over
-                )
-        ) else
-            tab_hover_info_m(
-                f,
-                r,
-                rest,
-                x,
-                box_w,
-                hover_x,
-                iadd(i, 1),
-                filter,
-                tab_pane,
-                out_ti,
-                out_bx,
-                out_over
-            )
-
-implement tab_hover_info_w(
-    f,
-    r,
-    ts,
-    start_x,
-    avail_w,
-    hover_x,
-    filter,
-    tab_pane,
-    out_ti,
-    out_bx,
-    out_over
-) = let
-    val n = count_pane_tabs(ts, 0, filter, tab_pane, 0)
-    val box_w = tab_box_width_for_bar(avail_w, n)
+implement tab_hit_run(ts, run, x, filter, tab_pane, out_ti, out_close) = let
+    val hit = tab_run_hit(run, x)
+    val ti = tab_run_index(ts, run, hit, filter, tab_pane)
 in
-    tab_hover_info_m(
-        f,
-        r,
-        ts,
-        start_x,
-        box_w,
-        hover_x,
-        0,
-        filter,
-        tab_pane,
-        out_ti,
-        out_bx,
-        out_over
-    )
+    if ti >= 0 then
+        (out_ti := ti; out_close := hit.close)
+    else
+        ()
 end
 
-implement tab_hover_info(f, r, ts, start_x, hover_x, filter, tab_pane, out_ti, out_bx, out_over) =
-    tab_hover_info_w(f, r, ts, start_x, 0, hover_x, filter, tab_pane, out_ti, out_bx, out_over)
+implement tab_find_at_run(ts, run, x, filter, tab_pane) =
+    tab_run_index(ts, run, tab_run_hit(run, x), filter, tab_pane)
+
+(* The title of tab k (an index into the list) measured; 0 past the list (no title). *)
+fun tab_title_width_walk{n:nat} .<n>. (f: !Font, r: !Rend, ts: !TabList(n), k: intGte(0)): int =
+    case+ ts of
+    | TNil() => 0
+    | TCons(_, _, title, _, rest) =>
+        if k > 0 then
+            tab_title_width_walk(f, r, rest, k - 1)
+        else let
+            val tlen = buf_len(title)
+        in
+            if tlen > 0 then
+                font_width_buf(f, r, title, tlen)
+            else
+                0
+        end
+
+(* The close button takes the last 30 pixels of a hovered tab's title room. *)
+implement tab_hover_run(f, r, ts, run, x, filter, tab_pane, out_ti, out_bx, out_over) = let
+    val hit = tab_run_hit(run, x)
+    val ti = tab_run_index(ts, run, hit, filter, tab_pane)
+in
+    if ti >= 0 then let
+        val tw = tab_title_width_walk(f, r, ts, ti)
+        val () = (out_ti := ti; out_bx := hit.x)
+    in
+        out_over := tw > run.w - 30
+    end else
+        ()
+end
 
 fun seal_cs(c: &Cache >> _, scratch: &Buf >> _): void = let
     val saved = c

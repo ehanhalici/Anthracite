@@ -155,6 +155,9 @@ vtypedef App_record = @{
     tree_flash_row = int,
     tree_flash_until_ns = lint,
     tab_pane = Buf,
+    (* the tab strips' scroll: the left (or only) pane's and the right pane's *)
+    strip_l = TabStripMemo,
+    strip_r = TabStripMemo,
     open_dirs = Buf,
     selected_search_row = int,
     flash_until_ns = lint,
@@ -716,9 +719,9 @@ in
     closed_docs_trim(s.closed, count, bytes)
 end
 
-fun topbar_tabs_x0(s: &App_record): int =
+fun topbar_tabs_x0(s: &App_record): [x:int | 124 <= x; x <= PX_MAX] int(x) =
     if not(is_side_none(s.side)) then
-        imax(124, s.sidew)
+        max(124, s.sidew)
     else
         124
 

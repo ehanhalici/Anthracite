@@ -286,6 +286,12 @@ macdef UI_TOPBAR_HEIGHT = 40
 macdef UI_PANE_HEADER_HEIGHT = 32
 macdef UI_DOC_TOP_Y = 72
 macdef UI_TAB_FIXED_WIDTH = 200
+(* The narrowest a tab gets before the tab strip scrolls: twice 44, the width below which the
+   close button used to lose its full 24 pixels. Ten such tabs fill the strip of a 1280 pixel
+   window beside the default sidebar (1280 - 280 - a 96 pixel mode button - 16 = 888). *)
+macdef UI_TAB_MIN_WIDTH = 88
+(* The scroll arrows at the two ends of a strip that overflows. *)
+macdef UI_TAB_ARROW_WIDTH = 20
 macdef UI_TOPBAR_BTN_WIDTH = 96
 macdef UI_TOPBAR_ICON_SZ = 32
 macdef UI_TOPBAR_ICON_GAP = 4

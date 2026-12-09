@@ -222,11 +222,12 @@ end
 
 (* The zone's part of a press that needs no renderer; the rest names what does. The top bar's
    buttons come before its tab bar, as before. *)
-fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: int, hit: DownHit): PressRest =
+fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: DownHit): PressRest =
     case+ hit.zone of
     | DownResize() => (begin_side_split(s, hit.x, hit.y); PressDone)
     | DownMenu() => PressMenu
-    | DownTopbar() => (handle_topbar_action(pf | s, w, hit.x); PressTabs)
+    | DownTopbar() =>
+        (handle_topbar_action(pf | s, w, hit.x); press_strip_arrows(s, w, hit); PressTabs)
     | DownSidebar() => press_sidebar(pf | s, f, hit)
     | DownEditor() => PressTabs
 

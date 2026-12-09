@@ -227,8 +227,12 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
     var ti: int = ~1;
     var bx: int = 0;
     var ov: bool = false
-    val () = tab_hover_info(fnt, r, dummy, 80, 120, 0, tp, ti, bx, ov)
-    val d2 = draw_tabrow_pane(fnt, r, dummy, 80, 0, 0, 0, tp)
+    (* one tab at x 80 in a strip one full tab wide *)
+    val st = @{x = 80, avail = UI_TAB_FIXED_WIDTH, count = 1}: TabStrip
+    val run = tab_strip_run(st, tab_scroll_none())
+    val () = tab_hover_run(fnt, r, dummy, run, 120, 0, tp, ti, bx, ov)
+    (* the pointer at x 0 is left of the strip: no tab is hovered *)
+    val d2 = draw_tabrow_run(fnt, r, dummy, run, 0, 0, tp, 0, 0)
     val () = ui_scroll_bar(
         r,
         780,
@@ -462,11 +466,12 @@ fun chk_fit_str_all_w(fnt: !Font, r: !Rend, s: string): bool =
         andalso chk_fit_one(fnt, r, s, 120)
         andalso chk_fit_one(fnt, r, s, 200)
 
-fun chk_tabs_width_m{n:nat} .<n>. (rem: int(n), fnt: !Font, r: !Rend, nt: int): bool =
+(* 21 - rem tabs in a bar 800 wide, for rem from 20 down. *)
+fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend): bool =
     if rem = 0 then
         true
     else let
-        val tw = tab_box_width_for_bar(800, nt)
+        val tw = tab_box_w(800, arith_sub(21, rem))
         val text_w = arith_sub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
         val tlen = c_strlen(title)
@@ -487,7 +492,7 @@ fun chk_tabs_width_m{n:nat} .<n>. (rem: int(n), fnt: !Font, r: !Rend, nt: int): 
         val sep_ok = ile(iadd(8, text_w), isub(tw, 22))
     in
         if fit_ok andalso sep_ok then
-            chk_tabs_width_m(rem - 1, fnt, r, iadd(nt, 1))
+            chk_tabs_width_m(rem - 1, fnt, r)
         else
             false
     end
@@ -527,7 +532,7 @@ fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
             andalso chk_fit_str_all_w(fnt, r, "Düz metin olarak yapıştır")
             andalso chk_fit_str_all_w(fnt, r, "Kasayı Değiştir")
             andalso chk_fit_str_all_w(fnt, r, "Çok Uzun Türkçe Sekme Başlığı Örneği")
-    val tab_ok = chk_tabs_width_m(20, fnt, r, 1)
+    val tab_ok = chk_tabs_width_m(20, fnt, r)
     val span_ok =
         chk_span_proof_one(0, 8, 8)
             andalso chk_span_proof_one(10, 8, 8)

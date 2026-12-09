@@ -101,9 +101,9 @@ fun app_press(pf: !Ingress | a: !App, f: !Font, b: Pointer, w: PxPos, h: PxPos):
 (* A button release (EvButton Released): the drag it ends is dropped (a tab, a file, the
    divider, a scroll bar), the pressed point forgotten. *)
 fun app_release(pf: !Ingress | a: !App, b: Pointer, w: PxPos): void
-(* A wheel notch (EvWheel) at the window height h: the merge or settings window, the search
-   results, the file tree or the note under the pointer scrolls; Ctrl over the note changes its
-   font size, as the key map says. *)
+(* A wheel notch (EvWheel) at the window height h: the merge or settings window, a tab strip that
+   overflows (one tab per notch), the search results, the file tree or the note under the pointer
+   scrolls; Ctrl over the note changes its font size, as the key map says. *)
 fun app_wheel(pf: !Ingress | a: !App, b: Pointer, h: PxPos): void
 (* A pointer motion (EvMotion) at the window width w: the hover point, the pane under it, and
    the drag a press began (a tab or a file leaving its place, the divider, a scroll bar). *)
@@ -123,8 +123,9 @@ fun app_text(a: !App, which: AppText, out: &Buf >> Buf): void
 
 (* A view of the application state, for checks: the tab the left pane shows, the selected row
    of the file tree (~1 none), the tree's first shown row, the sidebar's width (0 when no
-   sidebar shows) and the note font size, in pixels; and where the tree draws: the top of its
-   first row and the row height, in pixels. *)
+   sidebar shows) and the note font size, in pixels; where the tree draws: the top of its
+   first row and the row height, in pixels; and the scroll of the left (or only) tab strip: the
+   first tab in view and the pixels of it scrolled past. *)
 typedef AppView = @{
     active_tab = int,
     tree_selection = int,
@@ -132,7 +133,9 @@ typedef AppView = @{
     sidebar_width = int,
     doc_font_px = int,
     tree_top = int,
-    tree_row_height = int
+    tree_row_height = int,
+    tab_first = int,
+    tab_shift = int
 }
 
 fun app_view(a: !App): AppView

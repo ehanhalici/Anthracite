@@ -1,13 +1,3 @@
-fun pane_start_x(s: &App_record, w: PxPos, pane: int): int = let
-    val sidew = side_open_w(s)
-    val mid = pane_mid(sidew, w)
-in
-    if is_on(s.split) andalso ieq(pane, 1) then
-        arith_add(mid, 4)
-    else
-        topbar_tabs_x0(s)
-end
-
 (* Panes of tabs [i, min(len, n)) read through the indexed view: i < n is proven. *)
 fun pane_count_in{n,l:nat | l <= n; l <= SZ_MAX}{i,a:nat | i <= l; a <= i} .<l-i>. (
     tp: !BufN(n),
@@ -110,7 +100,7 @@ fun motion_tab_reorder(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
+    x: Px,
     y: int,
     w: PxPos
 ): void =
@@ -132,20 +122,16 @@ fun motion_tab_reorder(
                 ()
         val p = tab_pane_at(s.tab_pane, s.dragi)
         val flt = if is_on(s.split) then p else ~1
-        val sx = pane_start_x(s, w, p)
-        val bx_btn = topbar_mode_btn_x(w, s.modew)
-        val avail_w =
-            if is_on(s.split) andalso ieq(p, 1) then
-                imax(40, isub(isub(bx_btn, 6), sx))
-            else if is_on(s.split) then
-                imax(40, isub(isub(mid, 4), sx))
-            else
-                imax(60, isub(isub(bx_btn, 6), sx))
-        val hit_t = tab_find_at_x_w(f, r, s.tabs, sx, avail_w, x, flt, s.tab_pane)
+        val total = tabs_len(s.tabs)
+        val @(st, _) = pane_strip(s, w, mid, p, total)
+        val run = tab_strip_run(st, (strip_memo(s, p)).scroll)
+        val hit_t = tab_find_at_run(s.tabs, run, x, flt, s.tab_pane)
+        (* past the last tab (or on the forward arrow) the tab goes last; on the back arrow it
+           stays *)
         val tgt =
             if ige(hit_t, 0) then
                 hit_t
-            else if ige(x, sx) then
+            else if ige(x, run.left) then
                 tab_pane_find_last(s.tab_pane, p)
             else
                 ~1

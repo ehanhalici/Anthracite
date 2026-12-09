@@ -299,6 +299,8 @@ in
         tree_flash_row = ~1,
         tree_flash_until_ns = 0L,
         tab_pane = tab_pane,
+        strip_l = tab_strip_memo_none(),
+        strip_r = tab_strip_memo_none(),
         open_dirs = open_dirs,
         selected_search_row = ~1,
         flash_until_ns = 0L,

@@ -209,32 +209,16 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
         andalso ige(s.hovery, 0)
         andalso ilt(s.hovery, s.tb_h)
     then let
-        val sidew = side_open_w(s)
-        val mid = pane_mid(sidew, w)
-        val is_r = is_on(s.split) andalso ige(s.hoverx, mid)
-        val sx =
-            if is_r then
-                arith_add(mid, 4)
-            else
-                topbar_tabs_x0(s)
-        val bx_btn = topbar_mode_btn_x(w, s.modew)
-        val avail_w =
-            if is_r then
-                imax(40, isub(isub(bx_btn, 6), sx))
-            else if is_on(s.split) then
-                imax(40, isub(isub(mid, 4), sx))
-            else
-                imax(60, isub(isub(bx_btn, 6), sx))
-        val flt =
-            if is_on(s.split) then
-                (if is_r then 1 else 0)
-            else
-                ~1
+        val mid = pane_mid(side_open_w(s), w)
+        val pane = strip_pane_at(s, mid, s.hoverx)
+        val flt = (if is_on(s.split) then pane else ~1): int
+        val total = tabs_len(s.tabs)
+        val @(st, _) = pane_strip(s, w, mid, pane, total)
+        val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
         var ti: int = ~1;
         var bx: int = 0;
         var over: bool = false
-        val () =
-            tab_hover_info_w(f, r, s.tabs, sx, avail_w, s.hoverx, flt, s.tab_pane, ti, bx, over)
+        val () = tab_hover_run(f, r, s.tabs, run, s.hoverx, flt, s.tab_pane, ti, bx, over)
     in
         if ige(ti, 0) andalso over then let
             var tbuf = buf_make(128)

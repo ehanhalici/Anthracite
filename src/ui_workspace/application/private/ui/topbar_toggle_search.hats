@@ -484,24 +484,18 @@ fun handle_down_tab_bar_selection{n:nat}(
     close: &bool >> _
 ): void = let
     val onbar = is_zone_topbar(hit.zone)
-    val sidew = side_open_w(s)
-    val mid = pane_mid(sidew, w)
-    val is_r = is_on(s.split) andalso ige(hit.x, mid)
-    val pane = (if is_r then 1 else 0)
-    val sx = (if is_r then arith_add(mid, 4) else tab_x0)
-    val avail_w =
-        if is_r then
-            imax(40, isub(isub(bx, 6), sx))
-        else if is_on(s.split) then
-            imax(40, isub(isub(mid, 4), sx))
-        else
-            imax(60, isub(isub(bx, 6), sx))
+    val mid = pane_mid(side_open_w(s), w)
+    val pane = strip_pane_at(s, mid, hit.x)
     val filter = (if is_on(s.split) then pane else ~1)
     val ntabs = tabs_len(ts)
+    (* the arrows of a strip that overflows were taken by the press (press_strip_arrows) *)
     val () =
-        if onbar andalso ige(hit.x, tab_x0) andalso ilt(hit.x, bx) then
-            tab_hit_test_pane_w(f, r, ts, sx, avail_w, hit.x, filter, s.tab_pane, ti, close)
-        else
+        if onbar andalso ige(hit.x, tab_x0) andalso ilt(hit.x, bx) then let
+            val @(st, _) = pane_strip(s, w, mid, pane, ntabs)
+            val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
+        in
+            tab_hit_run(ts, run, hit.x, filter, s.tab_pane, ti, close)
+        end else
             ()
     val on_tab = onbar andalso ige(ti, 0) andalso ilt(ti, ntabs)
     (* Orta tuş sekmeyi kapatma düğmesine basılmış gibi kapatır. *)

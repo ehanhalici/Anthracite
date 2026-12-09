@@ -121,6 +121,8 @@ implement app_wheel(pf | a, b, h) =
                         else
                             SETTINGS_SCROLL_STEP
                     )
+                else if wheel_strip(s, b, if upward then TabStepBack else TabStepForward) then
+                    ()
                 else if in_side andalso is_side_search(s.side) then
                     scroll_search(s, rows)
                 else if in_side andalso is_side_files(s.side) then
@@ -287,7 +289,9 @@ implement app_view(a) =
                 sidebar_width = (if is_side_none(s.side) then 0 else s.sidew): int,
                 doc_font_px = s.doc_fontpx,
                 tree_top = tree_top_y_of(s),
-                tree_row_height = tree_row_h(s)
+                tree_row_height = tree_row_h(s),
+                tab_first = s.strip_l.scroll.first,
+                tab_shift = s.strip_l.scroll.shift
             }: AppView
             prval () = fold@(a)
         in

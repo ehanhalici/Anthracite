@@ -9,6 +9,7 @@ staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
+staload "ui_workspace/tabs/ui_tab_strip.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "data_ast/document/doc_geometry.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -218,114 +219,47 @@ fun draw_doc{nD1,tD1:nat}(
     scratch: &Buf >> _,
     viewmode: ViewMode
 ): void
-fun draw_tabrow(f: !Font, r: !Rend, ts: Tabs, x: int, active: int, i: int): Tabs
-fun draw_tabrow_pane(
+(* The tabs of one pane's strip in view, from its run (tab_strip_run): active is the shown tab,
+   filter the pane (~1: every tab), hx, hy the pointer. Tabs left of the view are skipped, the walk
+   ends at the view's right edge. *)
+fun draw_tabrow_run(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    x: int,
+    run: TabRun,
     active: int,
-    i: int,
-    filter: int,
-    tab_pane: !Buf
-): Tabs
-fun draw_tabrow_pane_w(
-    f: !Font,
-    r: !Rend,
-    ts: Tabs,
-    x: int,
-    avail_w: int,
-    active: int,
-    i: int,
-    filter: int,
-    tab_pane: !Buf
-): Tabs
-fun draw_tabrow_pane_hover(
-    f: !Font,
-    r: !Rend,
-    ts: Tabs,
-    x: int,
-    avail_w: int,
-    active: int,
-    i: int,
     filter: int,
     tab_pane: !Buf,
-    hx: int,
+    hx: Px,
     hy: int
 ): Tabs
-fun tab_box_width_for_bar(avail_w: int, pane_tabs: int): [w:nat] int(w)
-fun tab_hit_test(
-    f: !Font,
-    r: !Rend,
+(* The tab under x and whether x is on its close button; both are left as they are when no tab
+   is there (x outside the view or past the last tab). *)
+fun tab_hit_run(
     ts: !Tabs,
-    start_x: int,
-    click_x: int,
-    out_ti: &int >> _,
-    out_close: &bool >> _
-): void
-fun tab_hit_test_pane(
-    f: !Font,
-    r: !Rend,
-    ts: !Tabs,
-    start_x: int,
-    click_x: int,
+    run: TabRun,
+    x: Px,
     filter: int,
     tab_pane: !Buf,
     out_ti: &int >> _,
     out_close: &bool >> _
 ): void
-fun tab_hit_test_pane_w(
-    f: !Font,
-    r: !Rend,
+(* The tab index under x, or the one value below zero when no tab is there. *)
+fun tab_find_at_run(
     ts: !Tabs,
-    start_x: int,
-    avail_w: int,
-    click_x: int,
-    filter: int,
-    tab_pane: !Buf,
-    out_ti: &int >> _,
-    out_close: &bool >> _
-): void
-(* The tab index under hover_x, or the one value below zero when no tab is there. *)
-fun tab_find_at_x(
-    f: !Font,
-    r: !Rend,
-    ts: !Tabs,
-    start_x: int,
-    hover_x: int,
+    run: TabRun,
+    x: Px,
     filter: int,
     tab_pane: !Buf
 ): [r:int | r >= ~1] int(r)
-(* The tab index under hover_x in a bar avail_w wide, or the one value below zero when no tab is there. *)
-fun tab_find_at_x_w(
+(* The tab under x, its left edge and whether its title is wider than the room beside the close
+   button; left as they are when no tab is there. *)
+fun tab_hover_run(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
-    start_x: int,
-    avail_w: int,
-    hover_x: int,
-    filter: int,
-    tab_pane: !Buf
-): [r:int | r >= ~1] int(r)
-fun tab_hover_info(
-    f: !Font,
-    r: !Rend,
-    ts: !Tabs,
-    start_x: int,
-    hover_x: int,
-    filter: int,
-    tab_pane: !Buf,
-    out_ti: &int >> _,
-    out_bx: &int >> _,
-    out_over: &bool >> _
-): void
-fun tab_hover_info_w(
-    f: !Font,
-    r: !Rend,
-    ts: !Tabs,
-    start_x: int,
-    avail_w: int,
-    hover_x: int,
+    run: TabRun,
+    x: Px,
     filter: int,
     tab_pane: !Buf,
     out_ti: &int >> _,

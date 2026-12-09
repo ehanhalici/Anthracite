@@ -214,77 +214,91 @@ fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int, now: Ins
     else
         ts
 
-fun draw_split_tabs(
+(* An arrow of a strip that overflows: live when a step that way moves the strip, lit under the
+   pointer. *)
+fun draw_strip_arrow(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    x: TabRight,
+    icon: int,
+    live: Toggle
+): void = let
+    val th = s.tb_h
+    val hover =
+        is_on(live)
+            andalso s.hoverx >= x
+            andalso s.hoverx < arith_add(x, UI_TAB_ARROW_WIDTH)
+            andalso s.hovery >= 0
+            andalso s.hovery < th
+    val () =
+        if hover then
+            rend_rrect(r, arith_add(x, 2), 6, 16, arith_sub(th, 12), 4, col_tab_hover())
+        else
+            ()
+    val col =
+        if is_off(live) then
+            col_line()
+        else if hover then
+            col_heading()
+        else
+            col_muted()
+in
+    ui_draw_icon(f, r, icon, arith_add(x, 6), arith_ndiv(arith_sub(th, 8), 2), 8, col)
+end
+
+(* One pane's strip: the tabs in view, clipped to the view, then its arrows when it overflows. *)
+fun draw_pane_strip(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    th: int,
-    tab_x0: int,
-    mid: int,
-    bx: int,
+    s: &App_record,
+    st: TabStrip,
+    m: TabStripMemo,
     act: int,
-    righti: int,
-    tab_pane: !Buf,
-    hx: int,
-    hy: int
+    filter: int
 ): Tabs = let
-    val left_w = imax(40, isub(isub(mid, 4), tab_x0))
-    val () = rend_clip_push(r, tab_x0, 0, left_w, th)
-    val ts_l = draw_tabrow_pane_hover(f, r, ts, tab_x0, left_w, act, 0, 0, tab_pane, hx, hy)
-    val () = rend_clip_pop(r)
-    val right_x0 = iadd(mid, 4)
-    val right_w = imax(40, isub(isub(bx, 6), right_x0))
-    val () = rend_clip_push(r, right_x0, 0, right_w, th)
-    val ts_r = draw_tabrow_pane_hover(f, r, ts_l, right_x0, right_w, righti, 0, 1, tab_pane, hx, hy)
+    val run = tab_strip_run(st, m.scroll)
+    val left = run.left
+    val () = rend_clip_push(r, left, 0, arith_sub(run.right, left), s.tb_h)
+    val ts_out = draw_tabrow_run(f, r, ts, run, act, filter, s.tab_pane, s.hoverx, s.hovery)
     val () = rend_clip_pop(r)
 in
-    ts_r
+    if tab_strip_overflows(st) then let
+        val sx = st.x
+        val back = toggle_of(tab_scroll_can(st, m.scroll, TabStepBack))
+        val fwd = toggle_of(tab_scroll_can(st, m.scroll, TabStepForward))
+        val () = draw_strip_arrow(f, r, s, sx, UI_ICON_LEFT_ARROW, back)
+        val () = draw_strip_arrow(
+            f,
+            r,
+            s,
+            arith_sub(arith_add(sx, st.avail), UI_TAB_ARROW_WIDTH),
+            UI_ICON_RIGHT_ARROW,
+            fwd
+        )
+    in
+        ts_out
+    end else
+        ts_out
 end
 
+(* The tab bar: each pane's strip when split (the left pane's tabs, then the right one's), else
+   one strip of every tab. *)
 fun choose_tabrow(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    tab_x0: int,
-    mid: int,
-    bx: int,
-    s: &App_record
+    s: &App_record,
+    st_l: TabStrip,
+    st_r: TabStrip
 ): Tabs =
-    if is_on(s.split) then
-        draw_split_tabs(
-            f,
-            r,
-            ts,
-            s.tb_h,
-            tab_x0,
-            mid,
-            bx,
-            s.active,
-            s.righti,
-            s.tab_pane,
-            s.hoverx,
-            s.hovery
-        )
-    else let
-        val avail_w = imax(60, isub(isub(bx, 6), tab_x0))
-        val () = rend_clip_push(r, tab_x0, 0, avail_w, s.tb_h)
-        val ts_out = draw_tabrow_pane_hover(
-            f,
-            r,
-            ts,
-            tab_x0,
-            avail_w,
-            pane_of(s.focus, s.active, s.righti),
-            0,
-            ~1,
-            s.tab_pane,
-            s.hoverx,
-            s.hovery
-        )
-        val () = rend_clip_pop(r)
+    if is_on(s.split) then let
+        val ts_l = draw_pane_strip(f, r, ts, s, st_l, s.strip_l, s.active, 0)
     in
-        ts_out
-    end
+        draw_pane_strip(f, r, ts_l, s, st_r, s.strip_r, s.righti, 1)
+    end else
+        draw_pane_strip(f, r, ts, s, st_l, s.strip_l, pane_of(s.focus, s.active, s.righti), ~1)
 
 fun draw_pane_scroll_hover(s: &App_record, ox: int, pw: int): bool =
     ige(s.hoverx, isub(iadd(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
@@ -452,8 +466,9 @@ fun draw_editor_panes(
     val ts = consume_editor_jump(s, ts0)
     val mid = arith_add(ox, half)
     val right_w = max(1, arith_sub(w, mid))
-    val () = sync_tab_pane(s.tab_pane, tabs_len(ts), s.split, s.righti)
-    val () = validate_panes_len(s, tabs_len(ts))
+    val total = tabs_len(ts)
+    val () = sync_tab_pane(s.tab_pane, total, s.split, s.righti)
+    val () = validate_panes_len(s, total)
     val () = app_sync_tab_hists(s, ts)
     val c_idx =
         if is_on(s.editor_focused) then (
@@ -464,7 +479,8 @@ fun draw_editor_panes(
         ) else
             ~1
     val () = tabs_sync_cursor_focus(ts, is_on(s.editor_focused), c_idx)
-    val ts2 = choose_tabrow(f, r, ts, topbar_tabs_x0(s), mid, topbar_mode_btn_x(w, s.modew), s)
+    val @(st_l, st_r) = tab_strips_settle(s, w, mid, total)
+    val ts2 = choose_tabrow(f, r, ts, s, st_l, st_r)
     val ts3 = draw_editor_left_pane(f, r, s, ts2, ox, half, h)
     val ts4 = draw_editor_right_pane(f, r, s, ts3, mid, right_w, h)
     val ph = s.tabs;
