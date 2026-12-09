@@ -60,7 +60,6 @@ end
 
 staload "airlock.sats"
 staload "mem.sats"
-staload "foundation/instant.sats"
 
 (* Viewport overscan above and below, in viewport heights / 2. *)
 macdef BAND_OVERSCAN_HALVES = 1
@@ -213,7 +212,7 @@ fun wrap_stored{nD1,tD1:nat}(
     width: int,
     mode: ViewMode,
     range: VisualLineRange,
-    budget: !WrapBudget
+    budget: WrapBudget
 ): [n:nat] int(n) = let
     var state = doc_visual_take(d)
 in
@@ -246,7 +245,7 @@ fun wrap_range_within{nD1,tD1:nat}(
     width: int,
     mode: ViewMode,
     range: VisualLineRange,
-    budget: !WrapBudget
+    budget: WrapBudget
 ): [n:nat] int(n) =
     if not(font_text_active(f)) orelse not(stored_matches(f, d, width, mode)) then
         0
@@ -265,21 +264,10 @@ fun wrap_unbounded{nD1,tD1:nat}(
     width: int,
     mode: ViewMode,
     range: VisualLineRange
-): [n:nat] int(n) = let
-    val budget = WrapUnbounded()
-    val wrapped = wrap_stored(f, r, d, width, mode, range, budget)
-    val () = wrap_budget_free(budget)
-in
-    wrapped
-end
+): [n:nat] int(n) = wrap_stored(f, r, d, width, mode, range, doc_nlines(d))
 
-implement visual_layout_wrap_range(f, r, d, width, mode, range) = let
-    val budget = WrapUnbounded()
-    val wrapped = wrap_range_within(f, r, d, width, mode, range, budget)
-    val () = wrap_budget_free(budget)
-in
-    wrapped
-end
+implement visual_layout_wrap_range(f, r, d, width, mode, range) =
+    wrap_range_within(f, r, d, width, mode, range, doc_nlines(d))
 
 implement visual_layout_prepare(f, r, d, width, mode) =
     if not(font_text_active(f)) then
@@ -444,13 +432,13 @@ in
 end
 
 (* Worker threads shape off-screen lines; this frame only splices what they
-   finished and queues more. Without workers the main thread shapes within
-   budget_ns: below the band first, then above. *)
+   finished and queues more. Without workers the main thread shapes at most
+   quota lines: below the band first, then above. *)
 fun background_parallel{nD1,tD1:nat}(
     f: !Font,
+    r: !Rend,
     d: !DocOf(nD1, tD1),
-    band: VisualLineRange,
-    clock: Clock
+    band: VisualLineRange
 ): void = let
     val state = doc_visual_take(d)
 in
@@ -458,9 +446,9 @@ in
     | ~None_vt() => doc_visual_put(d, None_vt())
     | ~Some_vt(rows0) => let
             var rows = rows0
-            val t0 = performance_mark(clock)
+            val t0 = performance_mark(rend_clock(r))
             val wrapped = visual_wrap_parallel_step(f, d, rows, band)
-            val () = performance_mark_end(clock, PERF_PHASE_VISUAL_PREPARE, t0)
+            val () = performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
             val () = doc_visual_put(d, Some_vt(rows))
         in
             if igt(wrapped.count, 0) then
@@ -477,11 +465,8 @@ fun background_budget{nD1,tD1:nat}(
     width: int,
     mode: ViewMode,
     band: VisualLineRange,
-    clock: Clock,
-    budget_ns: lint
+    quota: WrapBudget
 ): void = let
-    val deadline = clock() + budget_ns
-    val budget = WrapUntil(clock, deadline)
     val below = wrap_range_within(
         f,
         r,
@@ -489,10 +474,10 @@ fun background_budget{nD1,tD1:nat}(
         width,
         mode,
         @{first = iadd(band.last, 1), last = doc_nlines(d)},
-        budget
+        quota
     )
     val above =
-        if clock() < deadline then
+        if below < quota then
             wrap_range_within(
                 f,
                 r,
@@ -500,19 +485,18 @@ fun background_budget{nD1,tD1:nat}(
                 width,
                 mode,
                 @{first = 0, last = isub(band.first, 1)},
-                budget
+                quota - below
             )
         else
             0
-    val () = wrap_budget_free(budget)
 in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *)
     seen_int(iadd(below, above))
 end
 
-implement visual_layout_background(f, r, d, width, mode, view, clock, budget_ns) =
+implement visual_layout_background(f, r, d, width, mode, view, quota) =
     if ile(visual_layout_pending(d), 0) orelse not(stored_matches(f, d, width, mode)) then
         ()
     else if visual_wrap_parallel_available() then
-        background_parallel(f, d, view_band(d, view), clock)
+        background_parallel(f, r, d, view_band(d, view))
     else
-        background_budget(f, r, d, width, mode, view_band(d, view), clock, budget_ns)
+        background_budget(f, r, d, width, mode, view_band(d, view), quota)

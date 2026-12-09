@@ -38,6 +38,7 @@ macdef WIDTH_PIXELS = 850
 macdef VIEW_PIXELS = 776
 macdef DRAIN_STEPS = 50000
 macdef DRAIN_PAUSE_MICROSECONDS = 100
+macdef BACKGROUND_QUOTA = 8
 
 fun same_row(a: VisualRow, b: VisualRow): bool =
     ieq(a.start, b.start)
@@ -148,8 +149,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     else if left = 0 then
         1
     else let
-        val () =
-            visual_layout_background(f, r, d, WIDTH_PIXELS, ViewRead, view, test_clock(), 1000000L)
+        val () = visual_layout_background(f, r, d, WIDTH_PIXELS, ViewRead, view, BACKGROUND_QUOTA)
         val _ = doc_layout_mode(d, lh, 1, WIDTH_PIXELS)
         val _ = pause_microseconds(DRAIN_PAUSE_MICROSECONDS)
     in

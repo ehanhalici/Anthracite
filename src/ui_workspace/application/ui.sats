@@ -12,7 +12,7 @@ absviewtype App = ptr
 
 fun app_open(pf: !Ingress | vault: string): App
 fun app_free(pf: !Ingress | a: App): void
-(* The frame's time and its work budgets' clock are read through ingress (pf). *)
+(* The frame's time is read through ingress (pf); its background work is a quota per draw pass. *)
 fun app_draw(pf: !Ingress | a: !App, f: !Font, r: !Rend, w: int, h: int): void
 fun app_work_pending(pf: !Ingress | a: !App): bool
 (* Milliseconds the loop may sleep: 0 when a repaint is due, ~1 when no deadline is armed (wait for input). *)

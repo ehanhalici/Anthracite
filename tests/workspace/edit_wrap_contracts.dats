@@ -75,7 +75,7 @@ macdef QUERY_ODDS = 4
 macdef CHECKPOINT_STEPS = 10
 macdef DRAIN_STEPS = 50000
 macdef DRAIN_PAUSE_MICROSECONDS = 200
-macdef BACKGROUND_BUDGET_NS = 1000000L
+macdef BACKGROUND_QUOTA = 8
 macdef CARET_MOVES = 12
 (* Pixel comparison of one row: painted at (20, 20) into a 640 x 480 frame, read back as
    IMAGE_WIDTH x IMAGE_HEIGHT RGBA from the same corner. *)
@@ -538,16 +538,7 @@ fun background{nD1,tD1:nat}(
 ): void = let
     val view = view_of(d)
 in
-    visual_layout_background(
-        f,
-        r,
-        d,
-        width,
-        mode_of(read),
-        view,
-        test_clock(),
-        BACKGROUND_BUDGET_NS
-    )
+    visual_layout_background(f, r, d, width, mode_of(read), view, BACKGROUND_QUOTA)
 end
 
 fun frame{nD1,tD1:nat}(

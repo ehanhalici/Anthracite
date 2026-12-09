@@ -1,15 +1,15 @@
-macdef EMBED_BACKGROUND_BUDGET_NS = 4000000L
-(* CPU time per frame for shaping off-screen lines of a deferred document. *)
-macdef VISUAL_WRAP_BACKGROUND_BUDGET_NS = 6000000L
+(* Background embed work a draw pass may do, in grants of work_allow (loading an embed and
+   laying it out take one each); the rest waits for the next frame, which follows at once while
+   work is pending. *)
+macdef EMBED_BACKGROUND_QUOTA = 8
+(* Off-screen lines of a deferred document a draw pass may shape when no worker thread shapes
+   them (the first one always); the rest wait for the next frame. *)
+macdef VISUAL_WRAP_BACKGROUND_QUOTA = 64
 (* Below this size a full wrap costs less than a frame (~2 ms/KB in Release on the
    fixture), so small documents are shaped synchronously and finish in one frame. *)
 macdef VISUAL_DEFER_MIN_BYTES = 4096
 macdef EMBED_ESTIMATED_LINES = 4
 macdef EMBED_FRAME_PADDING_PIXELS = 8
-
-(* A cache without a begun frame has no time source: its clock stays at 0, so no work
-   budget runs out on it (no budgeted work is scheduled without a frame: the scope is inactive). *)
-fun clock_stopped(): Instant = 0L
 
 fun work_scope_empty(): EmbedWorkScope =
     @{
@@ -85,14 +85,13 @@ in
 end
 
 (* A frame that finds its work node at the head refreshes it in place (no node per frame). *)
-implement cache_work_begin(cache, now, clock) = let
+implement cache_work_begin(cache, now) = let
     val state: EmbedWorkState = @{
         enabled = true,
-        deadline = 0L,
+        quota = EMBED_BACKGROUND_QUOTA,
         pending = false,
         scope = work_scope_empty(),
-        now = now,
-        clock = clock
+        now = now
     }
 in
     case+ cache of
@@ -115,14 +114,8 @@ end
 
 fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
     case+ cache of
-    | CNil() => @{
-            enabled = false,
-            deadline = 0L,
-            pending = false,
-            scope = work_scope_empty(),
-            now = 0L,
-            clock = clock_stopped
-        }
+    (* without a begun pass no background work is scheduled (the scope is inactive) *)
+    | CNil() => @{enabled = false, quota = 0, pending = false, scope = work_scope_empty(), now = 0L}
     | CWork(state, pins, rest) => state
     | CCons(p, t, w, h, rest) => work_state(rest)
     | CEmbed(p, s, d, w, h, rest) => work_state(rest)
@@ -174,26 +167,21 @@ in
     state.now
 end
 
-fun work_clock(cache: !Cache): Clock = let
-    val state = work_state(cache)
-in
-    state.clock
-end
-
+(* A background embed spends one unit of the pass's quota; with none left it waits for the
+   next frame (pending). *)
 fun work_allow(cache: !Cache): bool = let
     var state: EmbedWorkState = work_state(cache)
 in
     if not(state.scope.active) orelse state.scope.foreground then
         true
     else let
-        val now = state.clock()
+        val left = state.quota
+        val allowed: bool = left > 0
         val () =
-            if state.deadline = 0L then
-                state.deadline := now + EMBED_BACKGROUND_BUDGET_NS
+            if left > 0 then
+                state.quota := arith_sub(left, 1)
             else
-                ()
-        val allowed: bool = now < state.deadline
-        val () = if allowed then () else state.pending := true
+                state.pending := true
         val () = work_update(cache, state)
     in
         allowed

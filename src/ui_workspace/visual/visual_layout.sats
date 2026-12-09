@@ -1,5 +1,4 @@
 staload "mem.sats"
-staload "foundation/instant.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
@@ -50,14 +49,11 @@ typedef VisualWrapped = @{
     last = int
 }
 
-(* How long a wrap may shape: without a limit, or until deadline on the clock the shell
-   handed down (a frame's background budget; foundation/instant.sats). At least one line is
-   shaped either way. *)
-datavtype WrapBudget =
-      WrapUnbounded of ()
-    | WrapUntil of (Clock, lint)
-
-fun wrap_budget_free(b: WrapBudget): void
+(* How many lines one splice may shape: its first chosen line always, then while fewer than
+   this many were shaped. A frame's background share is a small quota (the shell's frame loop
+   carries the rest to the next frame); the document's line count is no limit at all (a splice
+   shapes at most one line per line of the document). *)
+typedef WrapBudget = [q:nat] int(q)
 
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
 typedef VisualViewport = @{
@@ -106,8 +102,10 @@ fun visual_layout_prepare_band{nD1,tD1:nat}(
     lh: int,
     view: VisualViewport
 ): [h:nat] int(h)
-(* Shapes pending lines below, then above the viewport band within budget_ns, measured on
-   clock (the shell's time source: the core does not read the clock itself). *)
+(* One background step: shapes at most quota pending lines (the first one always) below, then
+   above the viewport band; with worker threads it splices what they finished and queues more
+   instead. Lines still pending afterwards (visual_layout_pending > 0) are the next step's work:
+   the step reads no clock, the shell's frame loop decides when it runs again. *)
 fun visual_layout_background{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -115,8 +113,7 @@ fun visual_layout_background{nD1,tD1:nat}(
     width: int,
     mode: ViewMode,
     view: VisualViewport,
-    clock: Clock,
-    budget_ns: lint
+    quota: WrapBudget
 ): void
 (* Lines still holding a placeholder row; 0 when no rows are stored. *)
 fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
@@ -159,7 +156,7 @@ fun visual_wrap_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     range: VisualLineRange,
-    budget: !WrapBudget
+    budget: WrapBudget
 ): VisualWrapped
 fun visual_wrap_line_input{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

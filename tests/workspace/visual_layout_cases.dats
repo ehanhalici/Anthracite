@@ -1623,7 +1623,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     else if left = 0 then
         1
     else let
-        val () = visual_layout_background(f, r, d, width, ViewRead, view, test_clock(), 1L)
+        val () = visual_layout_background(f, r, d, width, ViewRead, view, 1)
         val _ = doc_layout_mode(d, lh, 1, width)
         val _ = pause_microseconds(200)
     in

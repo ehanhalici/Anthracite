@@ -1145,16 +1145,9 @@ in
     rows := VisualRows(t, m, l, data, iadd(n, count), k, plans)
 end
 
-implement wrap_budget_free(b) =
-    case+ b of
-      ~WrapUnbounded() => ()
-    | ~WrapUntil(_, _) => ()
-
-(* The first line is always shaped; the next ones while the shell's clock is before the deadline. *)
-fun within_budget(budget: !WrapBudget, wrapped: int): bool =
-    case+ budget of
-    | WrapUnbounded() => true
-    | WrapUntil(clock, deadline) => ieq(wrapped, 0) orelse clock() < deadline
+(* The first line is always shaped; the next ones while fewer than the budget were shaped. *)
+fun within_budget(budget: WrapBudget, wrapped: int): bool =
+    ieq(wrapped, 0) orelse ilt(wrapped, budget)
 
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
@@ -1201,7 +1194,7 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
     old_slots: !VisualPlans,
     old_n: int,
     range: VisualLineRange,
-    budget: !WrapBudget,
+    budget: WrapBudget,
     cur: &int >> _,
     scratch: &Buf >> _,
     count: int(c),

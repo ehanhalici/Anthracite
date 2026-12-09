@@ -225,7 +225,7 @@ fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void 
     val () =
         case+ a of
         | @APP(s) => let
-                val () = cache_work_begin(s.cache, s.now, ingress_clock(pf | ))
+                val () = cache_work_begin(s.cache, s.now)
             in
                 fold@(a)
             end

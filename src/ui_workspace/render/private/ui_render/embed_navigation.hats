@@ -335,7 +335,7 @@ in
                 cache
             )
         end else let
-            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
+            val (child, loaded) = obtain_embed_doc(r, cache, cpath, buf_cstr(cpath), cstamp, clevel)
         in
             if loaded then let
                 val nested = embed_child_box(f, r, cur, node, box, probe.scroll)
@@ -436,7 +436,7 @@ in
         in
             link_hit_record(doc, path, node, cache)
         end else let
-            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
+            val (child, loaded) = obtain_embed_doc(r, cache, cpath, buf_cstr(cpath), cstamp, clevel)
         in
             if loaded then let
                 val nested = embed_child_box(f, r, doc, node, box, probe.scroll)

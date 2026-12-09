@@ -203,7 +203,7 @@ fun measure_loaded_embed(
     colw: int,
     stamp: EmbedSourceStamp
 ): int = let
-    val (child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, level)
+    val (child, loaded) = obtain_embed_doc(r, c, shown, buf_cstr(shown), stamp, level)
 in
     if loaded then let
         val height = prepare_embedded_view(

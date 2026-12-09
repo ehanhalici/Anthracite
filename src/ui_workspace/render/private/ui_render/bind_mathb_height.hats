@@ -555,8 +555,7 @@ implement prepare_document_layout(f, d, cache, r, vault, lh, width, mode) =
             width,
             mode,
             scope_viewport(cache),
-            work_clock(cache),
-            VISUAL_WRAP_BACKGROUND_BUDGET_NS
+            VISUAL_WRAP_BACKGROUND_QUOTA
         )
         val height = prepare_document_layout_now(f, d, cache, r, vault, lh, width, mode)
         val () =

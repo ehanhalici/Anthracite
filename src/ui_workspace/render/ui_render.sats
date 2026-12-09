@@ -59,15 +59,15 @@ typedef EmbedWorkScope = @{
     band = EmbedWorkBand
 }
 
-(* now: the time of the frame being drawn; clock: the shell's time source for the frame's
-   embed and background shaping budgets (cache_work_begin). *)
+(* now: the time of the frame being drawn; quota: the background embeds the draw pass may
+   still load or lay out (cache_work_begin grants a pass its share; work left over sets
+   pending, and the shell draws the next frame at once). No clock is read for it. *)
 typedef EmbedWorkState = @{
     enabled = bool,
-    deadline = lint,
+    quota = [q:nat] int(q),
     pending = bool,
     scope = EmbedWorkScope,
-    now = Instant,
-    clock = Clock
+    now = Instant
 }
 
 datavtype EmbedPins(int) =
@@ -130,9 +130,9 @@ datavtype CacheList(n:int) =
 
 vtypedef Cache = [n:nat] CacheList(n)
 
-(* A frame begins: now is its time, clock the time source of its work budgets, both read by
-   the shell through ingress. *)
-fun cache_work_begin(cache: &Cache >> _, now: Instant, clock: Clock): void
+(* A draw pass begins: now is its frame's time (read by the shell through ingress); the pass
+   gets a fresh background work quota (one step of the frame's embed and shaping work). *)
+fun cache_work_begin(cache: &Cache >> _, now: Instant): void
 (* The time of the frame begun last (0 before any frame). *)
 fun cache_frame_now(cache: !Cache): Instant
 fun cache_work_pending(cache: !Cache): bool

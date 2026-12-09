@@ -236,7 +236,7 @@ in
     if not(stamp.exists) orelse igt(level, MAX_EMBED_DEPTH) then
         false
     else let
-        val (child, loaded) = obtain_embed_doc(cache, path, buf_cstr(path), stamp, level)
+        val (child, loaded) = obtain_embed_doc(r, cache, path, buf_cstr(path), stamp, level)
         val selected =
             if loaded then
                 select_child(

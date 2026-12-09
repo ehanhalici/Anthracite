@@ -289,7 +289,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
         else if not(mt.exists) then
             draw_missing_embed(f, r, x, y)
         else let
-            val @(child, is_loaded) = obtain_embed_doc(c, shown, p_str, mt, level)
+            val @(child, is_loaded) = obtain_embed_doc(r, c, shown, p_str, mt, level)
         in
             if is_loaded then let
                 val () = draw_embedded_doc(
