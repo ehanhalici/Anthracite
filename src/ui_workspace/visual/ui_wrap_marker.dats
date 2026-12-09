@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "core_render/render.sats"
 staload "ui_workspace/visual/ui_wrap_marker.sats"
 

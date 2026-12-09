@@ -292,7 +292,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/search" = 4
 "src/ui_workspace/tabs" = 10
 "src/ui_workspace/tree" = 4
-"src/ui_workspace/visual" = 40
+"src/ui_workspace/visual" = 34
 "src/ui_workspace/widgets" = 7
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
@@ -345,7 +345,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/search" = 6
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/tree" = 1
-"src/ui_workspace/visual" = 31
+"src/ui_workspace/visual" = 20
 "src/ui_workspace/widgets" = 7
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
@@ -378,7 +378,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/common" = 1
 "src/ui_workspace/merge" = 1
 "src/ui_workspace/render" = 16
-"src/ui_workspace/visual" = 1
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
@@ -388,7 +387,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/bidi" = 1
 "src/ingress" = 2
 "src/ui_workspace/render" = 3
-"src/ui_workspace/visual" = 5
+"src/ui_workspace/visual" = 3
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of), typed in the
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
@@ -406,7 +405,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/commands" = 6
 "src/ui_workspace/merge" = 1
 "src/ui_workspace/render" = 16
-"src/ui_workspace/visual" = 3
+"src/ui_workspace/visual" = 1
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
@@ -478,7 +477,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 673
 "src/ui_workspace/search" = 25
 "src/ui_workspace/tabs" = 15
-"src/ui_workspace/visual" = 211
+"src/ui_workspace/visual" = 174
 "src/ui_workspace/widgets" = 291
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
@@ -500,7 +499,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/application" = 2
 "src/ui_workspace/merge" = 1
 "src/ui_workspace/render" = 2
-"src/ui_workspace/visual" = 12
+"src/ui_workspace/visual" = 9
 
 # ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors
 # answered with a constant.

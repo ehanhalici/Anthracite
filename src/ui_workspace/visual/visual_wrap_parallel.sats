@@ -7,6 +7,7 @@
    Results are stamped with the document identity and VisualRows build; a
    result for any other build is disposed, so edits and rebuilds are safe. *)
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
@@ -28,9 +29,9 @@ typedef WrapStamp = @{
 (* Line records (WRAP_JOB_LINE_WORDS each), the concatenated line text, the
    record count n, and the main Font's primary and fallback face paths. The
    record table holds the n records in 36 * n <= c bytes (WRAP_JOB_LINE_WORDS = 9),
-   so a worker reads every record word proven. *)
+   c <= SZ_MAX (an indexed Buf), so a worker reads every record word proven. *)
 datavtype WrapJob =
-    {n,c:nat | 36 * n <= c} WrapJob of (WrapStamp, BufN(c), Buf, int(n), Buf, Buf)
+    {n,c:nat | 36 * n <= c; c <= SZ_MAX} WrapJob of (WrapStamp, BufN(c), Buf, int(n), Buf, Buf)
 
 datavtype WrapParagraphList(n:int) =
       WrapParagraphsNil(0)
@@ -40,9 +41,9 @@ vtypedef WrapParagraphs = [n:nat] WrapParagraphList(n)
 
 (* Rows (relative offsets), per-line records (WRAP_RESULT_LINE_WORDS each),
    paragraphs in reverse record order, record count n, status code. The record
-   table holds the n records in 16 * n <= c bytes (WRAP_RESULT_LINE_WORDS = 4). *)
+   table holds the n records in 16 * n <= c <= SZ_MAX bytes (WRAP_RESULT_LINE_WORDS = 4). *)
 datavtype WrapResult =
-    {n,c:nat | 16 * n <= c} WrapResult of (
+    {n,c:nat | 16 * n <= c; c <= SZ_MAX} WrapResult of (
         WrapStamp,
         Buf,
         BufN(c),
