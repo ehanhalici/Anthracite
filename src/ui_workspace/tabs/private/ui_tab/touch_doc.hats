@@ -129,7 +129,7 @@ in
     in
         ts
     end else (
-        case+ toggle_of(saved) of
+        case+ saved of
         | Off() => ts
         | On() => let
                 var cells = ts

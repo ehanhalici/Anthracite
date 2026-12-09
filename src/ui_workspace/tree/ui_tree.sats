@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "flag.sats"
 staload "effect/need.sats"
 staload "ui_workspace/common/ui_common.sats"
 
@@ -60,7 +61,7 @@ datavtype TreeOp =
 fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
 
 (* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
-fun tree_create_op(dir: !Buf, name: !Buf, isdir: bool): TreeOp
+fun tree_create_op(dir: !Buf, name: !Buf, isdir: Toggle): TreeOp
 fun tree_create_note_op(dir: !Buf, name: !Buf): TreeOp
 fun tree_create_dir_op(dir: !Buf, name: !Buf): TreeOp
 (* Creating never replaces what is already there: when the stat of the target finds

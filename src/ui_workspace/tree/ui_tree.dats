@@ -289,7 +289,7 @@ implement tree_create_dir_op(dir, name) =
     end
 
 implement tree_create_op(dir, name, isdir) =
-    case+ toggle_of(isdir) of
+    case+ isdir of
     | On() => tree_create_dir_op(dir, name)
     | Off() => tree_create_note_op(dir, name)
 

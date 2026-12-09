@@ -296,7 +296,7 @@ in
 end
 
 implement tabs_flush_plan(ts, idx, vault, all) =
-    case+ toggle_of(all) of
+    case+ all of
     | On() => flush_scope_plan(ts, idx, vault, FlushAll())
     | Off() => flush_scope_plan(ts, idx, vault, FlushDirty())
 
@@ -342,7 +342,7 @@ in
 end
 
 implement tabs_flush_checked(ts, idx, all, a) =
-    case+ toggle_of(all) of
+    case+ all of
     | On() => flush_scope_checked(ts, idx, FlushAll(), answer_note_state(a))
     | Off() => flush_scope_checked(ts, idx, FlushDirty(), answer_note_state(a))
 
@@ -586,6 +586,6 @@ in
 end
 
 implement tabs_discard_matching(ts, target, is_dir) =
-    case+ toggle_of(is_dir) of
+    case+ is_dir of
     | On() => discard_matching(ts, target, DiscardTree())
     | Off() => discard_matching(ts, target, DiscardFile())

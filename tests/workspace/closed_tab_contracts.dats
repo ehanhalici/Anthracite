@@ -10,6 +10,7 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "mem.sats"
+staload "flag.sats"
 staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -37,7 +38,7 @@ fun open_run{s:nat} .<s>. (
                 ts,
                 ~1,
                 path,
-                closed_docs_on(kept),
+                toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
             | ~TabOpenedDone(ts2) => ts2
@@ -51,7 +52,7 @@ fun open_run{s:nat} .<s>. (
     | ~TabOpenNote(n) => tabs_open_note(ingress_clock(pf | ), ts, ~1, path, ingress_answer(pf | n))
 
 fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
-    val step = tab_open_plan(path, closed_docs_on(kept))
+    val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
 in
     open_run(pf | ts, path, step, kept)
 end
@@ -79,7 +80,7 @@ fun tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _): Tab
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
 in
-    tabs_drop_kept_saved(ts, i, saved, kept, stamp)
+    tabs_drop_kept_saved(ts, i, toggle_of(saved), kept, stamp)
 end
 
 (* mtime has one-second resolution in the stamp used by some file systems. *)
@@ -154,7 +155,7 @@ implement main0() = let
     val reloaded = ieq(loads3, 1) andalso igt(len3, len2)
     (* ANTHRACITE_TAB_CACHE=0 reaches the store as closed_docs_make(false) (read once by the shell). *)
     val () = closed_docs_free(kept)
-    val () = kept := closed_docs_make(false)
+    val () = kept := closed_docs_make(Off)
     val @(a, ida, la) = cycle(pf | path, kept)
     val @(b, idb, lb) = cycle(pf | path, kept)
     val disabled = ieq(a, 1) andalso ieq(b, 1) andalso ieq(closed_docs_count(kept), 0)

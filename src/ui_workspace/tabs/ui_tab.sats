@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "flag.sats"
 staload "foundation/arith.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
@@ -28,7 +29,7 @@ datavtype ClosedDocList(n:int) =
 
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 
-fun closed_docs_make(keep: bool): ClosedDocs
+fun closed_docs_make(keep: Toggle): ClosedDocs
 fun closed_docs_free(kept: ClosedDocs): void
 (* Drops the oldest entries past count documents or bytes (estimated) of them. *)
 fun closed_docs_trim(kept: &ClosedDocs >> _, count: int, bytes: int): void
@@ -60,7 +61,7 @@ datavtype TabOpened(int) =
 
 (* use_kept: look for a kept document first (closed_docs_on of the store, false for an
    open that never reuses one). *)
-fun tab_open_plan(path: !Buf, use_kept: bool): [s:nat | s <= 2] TabOpen(s)
+fun tab_open_plan(path: !Buf, use_kept: Toggle): [s:nat | s <= 2] TabOpen(s)
 (* An image opens as a tab without text when its file is there (else nothing opens); a note
    goes on to its next request. *)
 fun tabs_open_checked(
@@ -68,7 +69,7 @@ fun tabs_open_checked(
     ts: Tabs,
     idx: int,
     path: Buf,
-    use_kept: bool,
+    use_kept: Toggle,
     a: Answer(nk_state)
 ): TabOpened(2)
 (* The kept document when its file is unchanged (appended), else the note is asked for. *)
@@ -98,11 +99,11 @@ fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool
    (an untitled tab becomes vault/title.md); all: every tab is written (an explicit save),
    else only one whose file is missing or has an unsaved copy (on exit), and an untitled
    tab without text is never written. *)
-fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: bool): TabSave
-fun tabs_flush_checked(ts: !Tabs, idx: int, all: bool, a: Answer(nk_state)): TabSave
+fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: Toggle): TabSave
+fun tabs_flush_checked(ts: !Tabs, idx: int, all: Toggle, a: Answer(nk_state)): TabSave
 
 (* Closing tab i after its save: a tab whose save failed stays open (no data is lost). *)
-fun tabs_drop_saved(ts: Tabs, i: int, saved: bool): Tabs
+fun tabs_drop_saved(ts: Tabs, i: int, saved: Toggle): Tabs
 (* Closing tab i into the store: the stamp of its saved file is asked first (none for an
    image, a failed save or a store that keeps nothing); the document is kept under it. *)
 fun tabs_keep_plan(
@@ -115,7 +116,7 @@ fun tabs_keep_plan(
 fun tabs_drop_kept_saved(
     ts: Tabs,
     i: int,
-    saved: bool,
+    saved: Toggle,
     kept: &ClosedDocs >> _,
     stamp: Option_vt(Answer(nk_stamp))
 ): Tabs
@@ -177,4 +178,4 @@ fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): [r:nat 
 fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int): void
 fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int): Tabs
 fun tabs_set_line_prefix(ts: Tabs, idx: int, pre: string, plen: int): Tabs
-fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: bool): Tabs
+fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: Toggle): Tabs

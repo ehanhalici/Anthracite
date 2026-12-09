@@ -405,11 +405,11 @@ implement app_open(pf | vault) = let
         f_vsel,
         km,
         (* ANTHRACITE_TAB_CACHE=0 keeps no closed document: read once, here. *)
-        closed_docs_make(ingress_env_switch(
+        closed_docs_make(toggle_of(ingress_env_switch(
             pf | "ANTHRACITE_TAB_CACHE",
             opt_on(run, OptTabCache),
             "tab_cache_on"
-        )),
+        ))),
         ingress_now(pf | )
     )
     var app = APP(r)

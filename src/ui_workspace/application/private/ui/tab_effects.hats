@@ -26,7 +26,7 @@ fun app_tab_open_run{s:nat} .<s>. (
                 ts,
                 idx,
                 path,
-                closed_docs_on(kept),
+                toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
             | ~TabOpenedDone(ts2) => ts2
@@ -47,7 +47,7 @@ fun app_tabs_open_at_kept(
     path: Buf,
     kept: &ClosedDocs >> _
 ): Tabs = let
-    val step = tab_open_plan(path, closed_docs_on(kept))
+    val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
 in
     app_tab_open_run(pf | ts, idx, path, step, kept)
 end
@@ -57,7 +57,7 @@ fun app_tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> 
 
 (* An open that reuses no kept document. *)
 fun app_tabs_open_at(pf: !Ingress | ts: Tabs, idx: int, path: Buf): Tabs = let
-    var none = closed_docs_make(false)
+    var none = closed_docs_make(Off)
     val r = app_tabs_open_at_kept(pf | ts, idx, path, none)
     val () = closed_docs_free(none)
 in
@@ -330,7 +330,7 @@ fun app_tab_save_run(
             val a = ingress_answer(pf | n)
             val next = (
                 if flush then
-                    tabs_flush_checked(ts, idx, all, a)
+                    tabs_flush_checked(ts, idx, toggle_of(all), a)
                 else
                     tabs_save_checked(ts, idx, a)
             ): TabSave
@@ -737,7 +737,7 @@ end
 fun app_tabs_drop(pf: !Ingress | ts: Tabs, i: int): Tabs = let
     val r = app_tab_save(pf | ts, i)
 in
-    tabs_drop_saved(ts, i, r.saved)
+    tabs_drop_saved(ts, i, toggle_of(r.saved))
 end
 
 fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _): Tabs = let
@@ -748,7 +748,7 @@ fun app_tabs_drop_kept(pf: !Ingress | ts: Tabs, i: int, kept: &ClosedDocs >> _):
         | ~Some_vt(n) => Some_vt(ingress_answer(pf | n))
     ): Option_vt(Answer(nk_stamp))
 in
-    tabs_drop_kept_saved(ts, i, r.saved, kept, stamp)
+    tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp)
 end
 
 fun app_tabs_flush_from{n,i:nat | i <= n} .<n-i>. (
@@ -761,7 +761,8 @@ fun app_tabs_flush_from{n,i:nat | i <= n} .<n-i>. (
     if i >= n then
         ()
     else let
-        val r = app_tab_save_run(pf | ts, i, tabs_flush_plan(ts, i, vault, all), all, true)
+        val r =
+            app_tab_save_run(pf | ts, i, tabs_flush_plan(ts, i, vault, toggle_of(all)), all, true)
     in
         if r.saved then
             app_tabs_flush_from(pf | ts, n, i + 1, vault, all)

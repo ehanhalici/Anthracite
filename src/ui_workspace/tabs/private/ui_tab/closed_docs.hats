@@ -13,7 +13,7 @@ fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_same(a, b)
 (* A store made with closed_docs_make(false) keeps nothing (the shell read
    ANTHRACITE_TAB_CACHE=0 once, when the application opened). *)
 implement closed_docs_make(keep) =
-    case+ toggle_of(keep) of
+    case+ keep of
     | On() => ClosedNone()
     | Off() => ClosedOff()
 
@@ -247,7 +247,7 @@ in
 end
 
 implement tabs_drop_kept_saved(ts, i, saved, kept, stamp) =
-    case+ toggle_of(saved) of
+    case+ saved of
     | Off() => let
             val () =
                 case+ stamp of

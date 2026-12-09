@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "mem.sats"
 staload "effect/need.sats"
+staload "flag.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
@@ -51,7 +52,7 @@ fun op_run(pf: !Ingress | t: TreeOp): bool =
 implement app_do_create(pf | dir, name, isdir, out_path) = let
     val () = buffer_clear(out_path)
 in
-    case+ tree_create_op(dir, name, isdir) of
+    case+ tree_create_op(dir, name, toggle_of(isdir)) of
     | ~TreeOpNone() => false
     | ~TreeOpAsk(need, path, event) => let
             val () = buffer_append_all(out_path, path)

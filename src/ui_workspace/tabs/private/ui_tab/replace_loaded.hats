@@ -12,8 +12,8 @@ fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): Tabs =
     else
         open_loaded(ts, doc, path)
 
-fun note_plan(path: !Buf, use_kept: bool): [s:nat | s <= 1] TabOpen(s) =
-    case+ toggle_of(use_kept) of
+fun note_plan(path: !Buf, use_kept: Toggle): [s:nat | s <= 1] TabOpen(s) =
+    case+ use_kept of
     | On() => TabOpenKept(NeedStamp(need_path_of(path)))
     | Off() => TabOpenNote(NeedNote(need_path_of(path)))
 

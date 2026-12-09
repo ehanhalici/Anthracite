@@ -38,7 +38,7 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
     | OptTabCache() => let
             (* The store of closed tabs starts again, empty: what it held is released. *)
             val old = s.closed
-            val () = s.closed := closed_docs_make(opt_on(s.run, OptTabCache))
+            val () = s.closed := closed_docs_make(toggle_of(opt_on(s.run, OptTabCache)))
         in
             closed_docs_free(old)
         end
