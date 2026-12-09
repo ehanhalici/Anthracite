@@ -205,16 +205,16 @@ in
         ()
 end
 
-fun draw_gutter_num(
+fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
-    line: int,
+    line: int(l),
     colx: int,
     yy: int,
     scratch: &Buf >> _
 ): void = let
     val () = buffer_clear(scratch)
-    val () = buffer_append_integer(scratch, iadd(line, 1))
+    val () = buffer_append_integer(scratch, line + 1)
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
     val num_end = gutter_num_end_x(f, r, colx)
@@ -224,11 +224,11 @@ in
     seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, col_gutter()))
 end
 
-fun draw_gutter_line{nD1,tD1:nat}(
+fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: int(l),
     colx: int,
     oy: int,
     scroll: int,

@@ -14,16 +14,16 @@ end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
 
-fun clicked_source_row{nD1,tD1:nat}(
+fun clicked_source_row{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: int(l),
     docy: int,
     lh: int
 ): @(int, int) = let
     val start = doc_line_start(d, line)
     val finish =
-        if ilt(iadd(line, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(line, 1))
+        if line + 1 < doc_nlines(d) then
+            doc_line_start(d, line + 1)
         else
             doc_text_len(d)
     val width = doc_get_wrap(d)

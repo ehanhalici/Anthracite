@@ -84,11 +84,19 @@ in
             val cs0 = doc_node_start_at(d, x)
             val ce = doc_node_end_at(d, x)
             val cs = (
-                if ilt(cs0, ce) andalso doc_byte_is(d, cs0, CHAR_HASH) then
-                    iadd(cs0, 1)
-                else
+                if ilt(cs0, ce) then (
+                    case+ text_ix(doc_text_len(d), cs0) of
+                    | @{found = true, at = q} =>
+                        if doc_byte_at(d, q) = CHAR_HASH then let
+                            prval () = doc_bounds(d)
+                        in
+                            q + 1
+                        end else
+                            cs0
+                    | @{found = false, at = _} => cs0
+                ) else
                     cs0
-            )
+            ): int
         in
             doc_buf_push_range(d, cs, ce, dst)
         end
@@ -191,7 +199,7 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): int =
+): [q:int | p <= q; q <= e] int(q) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -246,9 +254,10 @@ in
         | @{found = false, at = _} => @(0, 0)
         | @{found = true, at = q2} => let
                 val c = doc_byte_at(d, q2)
+                prval () = doc_bounds(d)
             in
                 if ieq(c, 120) orelse ieq(c, 88) then let
-                    val p3 = skip_spaces(d, iadd(p2, 1), en)
+                    val p3 = skip_spaces(d, q2 + 1, en)
                     val @(p4, h) = parse_digits(d, p3, en)
                     val p5 = skip_spaces(d, p4, en)
                 in
@@ -273,9 +282,10 @@ in
         | @{found = false, at = _} => @(0, 0)
         | @{found = true, at = q0} => let
                 val c0 = doc_byte_at(d, q0)
+                prval () = doc_bounds(d)
             in
                 if ieq(c0, 120) orelse ieq(c0, 88) then let
-                    val p1 = skip_spaces(d, iadd(p0, 1), en)
+                    val p1 = skip_spaces(d, q0 + 1, en)
                     val @(p2, h) = parse_digits(d, p1, en)
                     val p3 = skip_spaces(d, p2, en)
                 in

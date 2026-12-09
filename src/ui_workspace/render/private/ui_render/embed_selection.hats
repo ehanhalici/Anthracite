@@ -231,11 +231,14 @@ fun select_path{nD1,tD1:nat}(
     extend: Toggle
 ): bool = let
     val stamp = memo_stamp(cache, path)
-    val level = iadd(doc_embed_level(parent), 1)
+    val outer = doc_embed_level(parent)
 in
-    if not(stamp.exists) orelse igt(level, MAX_EMBED_DEPTH) then
+    if not(stamp.exists) then
+        false
+    else if outer >= MAX_EMBED_DEPTH then
         false
     else let
+        val level = outer + 1
         val (child, loaded) = obtain_embed_doc(cache, path, buf_cstr(path), stamp, level)
         val selected =
             if loaded then

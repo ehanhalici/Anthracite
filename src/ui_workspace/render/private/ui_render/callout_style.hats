@@ -2,16 +2,18 @@
    type name (the first three letters, lowercased), the indent of a nested
    container from how many quotes and callouts hold it. *)
 
-fun lower_byte(b: int): int =
-    if ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z) then
-        iadd(b, 32)
+fun lower_byte{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
+    if b >= CHAR_UPPER_A then
+        (if b <= CHAR_UPPER_Z then b + 32 else b)
     else
         b
 
-fun k3(a: int, b: int, c: int): int = iadd(imul(a, 65536), iadd(imul(b, 256), c))
+(* Three bytes packed as a * 65536 + b * 256 + c (below 2^24). *)
+fun k3{a,b,c:nat | a < 256; b < 256; c < 256}(a: int(a), b: int(b), c: int(c)): int =
+    a * 65536 + (b * 256 + c)
 
 (* The byte at p of [p, e), lowercased; 0 outside it. *)
-fun type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int): int = (
+fun type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int): [r:nat | r < 256] int(r) = (
     case+ doc_byte_in(d, p, e) of
     | @{found = true, at = b} => lower_byte(b)
     | @{found = false, at = _} => 0
@@ -34,21 +36,27 @@ in
                     case+ node_ix(nn, info) of
                     | @{found = false, at = _} => 0
                     | @{found = true, at = ii} => let
-                            val st = doc_node_start_at(d, ii)
                             val en = doc_node_end_at(d, ii)
                         in
-                            k3(
-                                type_byte(d, st, en),
-                                type_byte(d, iadd(st, 1), en),
-                                type_byte(d, iadd(st, 2), en)
-                            )
+                            (* a start outside the text has no type name *)
+                            case+ text_ix(doc_text_len(d), doc_node_start_at(d, ii)) of
+                            | @{found = false, at = _} => 0
+                            | @{found = true, at = st} => let
+                                    prval () = doc_bounds(d)
+                                in
+                                    k3(
+                                        type_byte(d, st, en),
+                                        type_byte(d, st + 1, en),
+                                        type_byte(d, st + 2, en)
+                                    )
+                                end
                         end
                 end
         end
 end
 
 (* Obsidian's palette, packed as red * 65536 + green * 256 + blue. *)
-fun callout_rgb(key: int): int =
+fun callout_rgb(key: int): [v:nat | v < 16777216] int(v) =
     if ieq(key, k3(CHAR_LOWER_N, CHAR_LOWER_O, CHAR_LOWER_T))
         orelse ieq(key, k3(CHAR_LOWER_I, CHAR_LOWER_N, CHAR_LOWER_F))
         orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_O, CHAR_LOWER_D))
@@ -93,8 +101,8 @@ fun callout_rgb(key: int): int =
     else
         0x086DDD
 
-fun rgb_alpha(rgb: int, a: int): uint =
-    col_rgba(idiv(rgb, 65536), imod(idiv(rgb, 256), 256), imod(rgb, 256), a)
+fun rgb_alpha{v:nat}(rgb: int(v), a: int): uint =
+    col_rgba(rgb / 65536, (rgb / 256) % 256, rgb % 256, a)
 
 fun callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 255)

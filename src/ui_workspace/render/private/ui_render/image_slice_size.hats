@@ -5,31 +5,54 @@ in
     parse_image_size_str(d, parse_st, en)
 end
 
-fun trim_brackets{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): int =
-    if ige(isub(en, st), 2)
-        andalso doc_byte_is(d, isub(en, 1), CHAR_RBRACKET)
-        andalso doc_byte_is(d, isub(en, 2), CHAR_RBRACKET)
-    then
-        isub(en, 2)
-    else if igt(en, st)
-        andalso (doc_byte_is(d, isub(en, 1), CHAR_RBRACKET)
-            orelse doc_byte_is(d, isub(en, 1), CHAR_RPAREN))
-    then
-        isub(en, 1)
-    else
+(* The end of [st, en) of the text before a closing "]" or ")". *)
+fun trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e)
+): [t:int | s <= t; t <= e] int(t) =
+    if en > st then let
+        val b = doc_byte_at(d, en - 1)
+    in
+        if b = CHAR_RBRACKET orelse b = CHAR_RPAREN then
+            en - 1
+        else
+            en
+    end else
         en
 
+(* The end of [st, en) of the text before its closing "]]", "]" or ")". *)
+fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e)
+): [t:int | s <= t; t <= e] int(t) =
+    if en - st >= 2 then (
+        if doc_byte_at(d, en - 1) = CHAR_RBRACKET andalso doc_byte_at(d, en - 2) = CHAR_RBRACKET
+        then
+            en - 2
+        else
+            trim_one_bracket(d, st, en)
+    ) else
+        trim_one_bracket(d, st, en)
+
+(* A node span that is not one of the text (span_in) has no size. *)
 fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
 ): @(int, int) = let
-    val nst = doc_node_start_at(d, i)
-    val nen = trim_brackets(d, nst, doc_node_end_at(d, i))
-    val pipe = find_last_pipe(d, nst, nen)
+    val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
-    if pipe >= 0 then
-        image_slice_size(d, pipe + 1, nen)
-    else
+    if span.start >= 0 then let
+        val nst = span.start
+        val nen = trim_brackets(d, nst, span.finish)
+        val pipe = find_last_pipe(d, nst, nen)
+    in
+        if pipe >= 0 then
+            image_slice_size(d, pipe + 1, nen)
+        else
+            @(0, 0)
+    end else
         @(0, 0)
 end
 
@@ -333,21 +356,23 @@ in
         ()
 end
 
-(* The folders of memo_media_sub in order, from index, the first that holds the file wins
+#define MEDIA_FOLDER_COUNT 3
+
+(* The folders of memo_media_sub in order (the one tried is MEDIA_FOLDER_COUNT - left), the first
+   that holds the file wins
    (shown becomes it); false while one asked of them is unanswered. *)
-fun try_media_folders{n:nat} .<n>. (
+fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
     left: int(n),
     c: &Cache >> _,
     vault: !Buf,
     rel: !Buf,
-    shown: &Buf >> Buf,
-    index: int
+    shown: &Buf >> Buf
 ): bool =
     if left = 0 then
         true
     else let
         var found = buf_make(0)
-        val hit = memo_media(c, vault, index, rel, found)
+        val hit = memo_media(c, vault, MEDIA_FOLDER_COUNT - left, rel, found)
     in
         case+ hit of
         | MemoUnknown() => let
@@ -357,8 +382,7 @@ fun try_media_folders{n:nat} .<n>. (
             end
         | MemoYes() => let
                 val () = buffer_clear(shown)
-                val length = buf_len(found)
-                val () = buf_append_at(shown, found, 0, length)
+                val () = buffer_append_all(shown, found)
                 val () = buf_free(found)
             in
                 true
@@ -366,7 +390,7 @@ fun try_media_folders{n:nat} .<n>. (
         | MemoNo() => let
                 val () = buf_free(found)
             in
-                try_media_folders(left - 1, c, vault, rel, shown, iadd(index, 1))
+                try_media_folders(left - 1, c, vault, rel, shown)
             end
     end
 
@@ -408,7 +432,7 @@ in
                     in
                         true
                     end
-                | MemoNo() => try_media_folders(3, c, vault, rel, shown, 0)
+                | MemoNo() => try_media_folders(MEDIA_FOLDER_COUNT, c, vault, rel, shown)
             ) else
                 true
     end

@@ -511,62 +511,73 @@ fun draw_nodes_impl{nD1,tD1:nat}(
     viewmode: ViewMode,
     hovy: int
 ): void = let
-    val si = airlock_int(i)
     val sn = doc_node_count(d)
+    (* the first node drawn is parsed once against the node table (span_in) *)
+    val from = span_in(sn, i, sn)
 in
-    if si >= 0 then (
-        if si <= sn then
-            draw_nodes_m(
-                f,
-                r,
-                d,
-                ox,
-                oy,
-                pw,
-                ph,
-                scroll,
-                lh,
-                vault,
-                c,
-                scratch,
-                si,
-                sn,
-                py,
-                pa,
-                pen_x,
-                pen_line,
-                viewmode,
-                hovy
-            )
-        else
-            ()
-    ) else
+    if from.start >= 0 then
+        draw_nodes_m(
+            f,
+            r,
+            d,
+            ox,
+            oy,
+            pw,
+            ph,
+            scroll,
+            lh,
+            vault,
+            c,
+            scratch,
+            from.start,
+            sn,
+            py,
+            pa,
+            pen_x,
+            pen_line,
+            viewmode,
+            hovy
+        )
+    else
         ()
 end
 
-implement line_quote_prefix(d, ls, le) = let
-    val p = skip_spaces(d, ls, le)
+(* The width of the "> " prefix of the line [s, e) of the text: past the leading spaces, a ">"
+   and the one space after it. *)
+fun quote_prefix_in{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    s: int(s),
+    e: int(e)
+): [w:nat] int(w) = let
+    prval () = doc_bounds(d)
+    val [p:int] p = skip_spaces_m(d, s, e)
 in
-    if ilt(p, le) andalso doc_byte_is(d, p, CHAR_GT) then let
-        val next_p = (
-            if ilt(iadd(p, 1), le) andalso doc_byte_is(d, iadd(p, 1), CHAR_SPACE) then
-                iadd(p, 2)
-            else
-                iadd(p, 1)
-        )
-        val quoted = airlock_int(isub(next_p, ls))
-    in
-        if quoted >= 0 then
-            quoted
-        else let
-            val () = println!(
-                "event=quote_prefix status=rejected reason=negative_length length=",
-                quoted
-            )
+    if p < e then (
+        if doc_byte_at(d, p) = CHAR_GT then let
+            val next_p = (
+                if p + 1 < e then (
+                    if doc_byte_at(d, p + 1) = CHAR_SPACE then
+                        p + 2
+                    else
+                        p + 1
+                ) else
+                    p + 1
+            ): [n:int | p < n; n <= e] int(n)
         in
+            next_p - s
+        end else
             0
-        end
-    end else
+    ) else
+        0
+end
+
+(* A span that is not one of the text (span_in) has no prefix. *)
+implement line_quote_prefix(d, ls, le) = let
+    val span = span_in(doc_text_len(d), ls, le)
+in
+    if span.start >= 0 then
+        quote_prefix_in(d, span.start, span.finish)
+    else
         0
 end
 
