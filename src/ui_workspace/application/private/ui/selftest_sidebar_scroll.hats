@@ -81,8 +81,8 @@ in
 end
 
 (* A window height whose tree area holds exactly n rows. *)
-fun selftest_page(s: &App_record, n: int): int =
-    iadd(tree_top_y_of(s), imul(n, SCROLL_TEST_ROW_PIXELS))
+fun selftest_page{n:nat | n <= 20}(s: &App_record, n: int(n)): PxSumPos =
+    arith_add(tree_top_y_of(s), arith_mul(n, SCROLL_TEST_ROW_PIXELS))
 
 fun selftest_reveal(pf: !Ingress | s: &App_record >> _, rel: string): void = let
     var b = buf_make(32)
@@ -92,7 +92,12 @@ in
     buf_free(b)
 end
 
-fun selftest_draw_tree(f: !Font, r: !Rend, s: &App_record >> _, rows: int): void = let
+fun selftest_draw_tree{n:nat | n <= 20}(
+    f: !Font,
+    r: !Rend,
+    s: &App_record >> _,
+    rows: int(n)
+): void = let
     val h = selftest_page(s, rows)
     val () = s.last_h := h
 in
@@ -203,7 +208,7 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
     val () = draw_sidebar_search(f, r, s, s.sidew, 600)
     val g = s.search_layout
     val over = igt(search_visible_count(s.hmeta, s.ixq), g.rows) andalso igt(g.rows, 0)
-    val x = isub(s.sidew, 4)
+    val x = arith_sub(s.sidew, 4)
     val handle =
         not(side_split_hit(s, BtnLeft, x, iadd(g.resultsTop, 10)))
             andalso side_split_hit(s, BtnLeft, x, iadd(s.tb_h, 2))

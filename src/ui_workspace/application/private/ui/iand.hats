@@ -47,9 +47,9 @@ datatype DownZone =
 (* Where a press landed, read when it is taken (open_general_context.hats, down_hit): the zone
    and, for a press on the open menu, whether it is inside the menu and on which row. *)
 typedef DownHit = @{
-    x = int,
-    y = int,
-    sidew = int,
+    x = Px,
+    y = Px,
+    sidew = PxNat,
     button = Btn,
     mods = Mods,
     zone = DownZone,
@@ -82,8 +82,8 @@ vtypedef App_record = @{
     doc_fontpx = int,
     clip = Buf,
     menu = MenuKind,
-    menux = int,
-    menuy = int,
+    menux = Px,
+    menuy = PxSum,
     drag = DragKind,
     dragi = int,
     prompt = PromptKind,
@@ -141,12 +141,12 @@ vtypedef App_record = @{
     vcnt = int,
     hoverx = int,
     hovery = int,
-    sidew = int,
+    sidew = PxPos,
     btnw = int,
     modew = int,
-    menuw = int,
-    tb_h = int,
-    hdr_h = int,
+    menuw = PxSumNat,
+    tb_h = ChromeTopH,
+    hdr_h = ChromeHdrH,
     editor_focused = Toggle,
     cursor_pane = int,
     click_was_raw = Toggle,
@@ -175,8 +175,9 @@ vtypedef App_record = @{
     pan_start_y = int,
     pan_start_scroll = int,
     tree_drag_pending = Toggle,
-    last_w = int,
-    last_h = int,
+    (* the window size of the last frame or event; a self-test sets a page height (a sum) *)
+    last_w = PxPos,
+    last_h = PxSumPos,
     last_click_ns = lint,
     last_click_x = int,
     last_click_y = int,
@@ -674,9 +675,12 @@ in
     restore_session(pf | s, tab_pane, open_dirs)
 end
 
-fun doc_top_y_of(s: &App_record): int = iadd(s.tb_h, s.hdr_h)
+(* Below the top bar and the pane header: a sum of two bars. *)
+fun doc_top_y_of(s: &App_record): [y:int | y >= 72; y <= 2 * PX_MAX + 22] int(y) =
+    arith_add(s.tb_h, s.hdr_h)
 
-fun tree_top_y_of(s: &App_record): int = iadd(doc_top_y_of(s), 8)
+fun tree_top_y_of(s: &App_record): [y:int | y >= 80; y <= 2 * PX_MAX + 30] int(y) =
+    arith_add(doc_top_y_of(s), 8)
 
 fun tree_row_h(s: &App_record): int = imax(s.run.tree_row, iadd(s.fontpx, 14))
 

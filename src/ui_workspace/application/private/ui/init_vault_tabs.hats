@@ -205,7 +205,7 @@ fun app_record_make(
     act_idx: int,
     right_idx: int,
     side_open: bool,
-    sidew: int,
+    sidew: PxPos,
     f_vsel: int,
     km: Keymap,
     closed: ClosedDocs,

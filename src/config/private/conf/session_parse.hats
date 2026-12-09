@@ -127,9 +127,12 @@ end
 fun sidew_value(v: int, rj: &ConfRejectList >> ConfRejectList, kind: string): SideW = let
     val w = airlock_int(v)
 in
-    if w >= SIDE_MIN then
-        w
-    else
+    if w >= SIDE_MIN then (
+        if w <= PX_MAX_VALUE then
+            w
+        else
+            rejected_sidew(rj, kind, ConfOutOfRange(), "session_fallback_sidew")
+    ) else
         rejected_sidew(rj, kind, ConfOutOfRange(), "session_fallback_sidew")
 end
 

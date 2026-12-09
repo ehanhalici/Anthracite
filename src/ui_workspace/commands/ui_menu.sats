@@ -183,7 +183,18 @@ fun menu_sub_pos(
     sy: &int >> _,
     sw: &int >> _
 ): void
-fun menu_clamp_root(mv: MenuVariant, mx: &int >> _, my: &int >> _, mw: int, w: int, h: int): void
+(* A root menu of width mw kept inside a window of w by h (h a page height, see last_h): x at most
+   PX_MAX, y at most the height. *)
+fun menu_clamp_root(
+    mv: MenuVariant,
+    mx: &Px >> Px,
+    my: &PxSum >> PxSum,
+    mw: PxSumNat,
+    w: PxPos,
+    h: PxSumPos
+): void
+(* A root menu's width in a window of width w: the measured width, at most w - 8 (and 40). *)
+fun menu_fit_width(w: PxPos, measured: PxSumNat): PxSumNat
 fun menu_compute_width(f: !Font, r: !Rend): PxSumNat
 (* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
 fun draw_menu_v2(

@@ -347,12 +347,14 @@ end
 
 implement menu_clamp_root(mv, mx, my, mw, w, h) = let
     val mh = menu_var_height(mv)
-    val max_x = imax(4, isub(w, iadd(mw, 4)))
-    val max_y = imax(4, isub(h, iadd(mh, 4)))
+    val max_x = max(4, w - (mw + 4))
+    val max_y = max(4, h - (mh + 4))
 in
-    mx := imax(4, imin(max_x, mx));
-    my := imax(4, imin(max_y, my))
+    mx := max(4, min(max_x, mx));
+    my := max(4, min(max_y, my))
 end
+
+implement menu_fit_width(w, measured) = min(max(40, w - 8), measured)
 
 fun draw_menu_row(
     f: !Font,

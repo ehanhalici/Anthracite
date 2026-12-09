@@ -10,6 +10,7 @@
    - config.json: the preferences shared by every vault (prefs_parse);
    - keybindings.json: changes to the default keymap (conf_keybindings_apply). *)
 staload "mem.sats"
+staload "foundation/pixel.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
@@ -19,12 +20,13 @@ staload "ui_workspace/commands/ui_keymap.sats"
 (* ---- Typed values of a session -------------------------------------------
 
    The bounds are those of the settings sliders and of the sidebar drag
-   (UI_FONT_PX_MIN, UI_FONT_PX_MAX, UI_SIDEBAR_MIN_WIDTH in ui_common.sats). *)
+   (UI_FONT_PX_MIN, UI_FONT_PX_MAX, UI_SIDEBAR_MIN_WIDTH in ui_common.sats); a sidebar width is
+   a screen coordinate (Px), at most PX_MAX. *)
 #define FONT_MIN 12
 #define FONT_MAX 80
 #define SIDE_MIN 160
 typedef FontPx = [p:int | FONT_MIN <= p; p <= FONT_MAX] int(p)
-typedef SideW = [w:int | w >= SIDE_MIN] int(w)
+typedef SideW = [w:int | w >= SIDE_MIN; w <= PX_MAX] int(w)
 typedef TabScroll = [s:nat] int(s)
 
 datatype TabPane =

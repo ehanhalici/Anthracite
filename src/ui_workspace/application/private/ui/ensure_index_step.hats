@@ -91,7 +91,7 @@ fun draw_tab_drag_overlay(
     end else
         ()
 
-fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () = ensure_index_step(pf | s)
@@ -100,12 +100,9 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void
             val () = ensure_chrome(f, r, s)
             val () =
                 if not(is_side_none(s.side)) then let
-                    val max_sw = imax(UI_SIDEBAR_MIN_WIDTH, isub(w, 260))
+                    val max_sw = max(UI_SIDEBAR_MIN_WIDTH, arith_sub(w, 260))
                 in
-                    if igt(s.sidew, max_sw) then
-                        s.sidew := max_sw
-                    else
-                        ()
+                    if s.sidew > max_sw then s.sidew := max_sw else ()
                 end else
                     ()
             val sidew = if not(is_side_none(s.side)) then s.sidew else 0
@@ -221,7 +218,7 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
         end
 
 (* One drawing of the frame: its panes, sidebar and overlays. *)
-fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
+fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void = let
     val t_panes = performance_mark()
     val () = draw_panes(pf | f, r, a, w, h)
     val () = performance_mark_end(PERF_PHASE_DRAW_PANES, t_panes)
@@ -270,7 +267,7 @@ fun work_pass_end(pf: !Ingress | a: !App, quota: WorkQuota, start: Tick): void =
 
 (* One drawing of the frame as the cache's work begins: the shell times it to size the next
    pass's background work (the core reads no clock). *)
-fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
+fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void = let
     val start = ingress_tick(pf | )
     val quota = work_pass_begin(a)
     val () = draw_pass_body(pf | f, r, a, w, h)
@@ -307,8 +304,8 @@ fun settle_passes{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     a: !App,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): void =
     if app_settle(pf | a) then (
         if left = 0 then

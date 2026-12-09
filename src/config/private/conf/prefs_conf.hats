@@ -236,9 +236,12 @@ fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opti
     | ~IntAt(v) => let
             val w = airlock_int(v)
         in
-            if w >= SIDE_MIN then
-                Some_vt(w)
-            else
+            if w >= SIDE_MIN then (
+                if w <= PX_MAX_VALUE then
+                    Some_vt(w)
+                else
+                    prefs_sidew_rejected(rj, ConfOutOfRange())
+            ) else
                 prefs_sidew_rejected(rj, ConfOutOfRange())
         end
     | ~IntBad(why) => (

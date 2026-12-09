@@ -222,9 +222,9 @@ fun motion_drag(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
+    x: Px,
     y: int,
-    w: int
+    w: PxPos
 ): void =
     case+ s.drag of
     | DragNone() => motion_tab_drag(s, x, y)
@@ -260,7 +260,7 @@ fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
 
 (* The drag's part of a motion that needs no renderer; MotionDrag leaves the drags that measure
    (motion_drag takes them with the renderer). *)
-fun motion_drag_plain(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: int): MotionRest =
+fun motion_drag_plain(pf: !Ingress | s: &App_record >> _, x: Px, y: int, w: PxPos): MotionRest =
     case+ s.drag of
     | DragNone() => (motion_tab_drag(s, x, y); MotionDone)
     | DragTab() => MotionDrag
@@ -305,7 +305,7 @@ fun app_motion_rest(
     f: !Font,
     r: !Rend,
     m: Spot,
-    w: int,
+    w: PxPos,
     rest: MotionRest
 ): void =
     case+ rest of

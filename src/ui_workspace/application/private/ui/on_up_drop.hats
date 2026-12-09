@@ -428,7 +428,7 @@ fun on_button(
     | Released() => app_release(pf | a, b, w)
 
 (* The shell's half of a motion: app_motion, then what it left with the renderer. *)
-fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: int): void = let
+fun on_motion(pf: !Ingress | a: !App, f: !Font, r: !Rend, m: Spot, w: PxPos): void = let
     val rest = app_motion(pf | a, m, w)
 in
     app_motion_rest(pf | a, f, r, m, w, rest)

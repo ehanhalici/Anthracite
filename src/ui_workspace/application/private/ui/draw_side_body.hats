@@ -98,7 +98,7 @@ fun menu_w_tree(f: !Font, r: !Rend): int =
         menu_w_pair(f, r, "Yeniden Adlandır", "Sil")
     )
 
-fun menu_width(f: !Font, r: !Rend): int = menu_compute_width(f, r)
+fun menu_width(f: !Font, r: !Rend): PxSumNat = menu_compute_width(f, r)
 
 fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
     if igt(s.btnw, 0) then

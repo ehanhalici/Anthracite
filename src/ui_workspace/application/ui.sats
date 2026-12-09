@@ -100,14 +100,14 @@ datatype MotionRest =
 fun app_press(pf: !Ingress | a: !App, f: !Font, b: Pointer, w: PxPos, h: PxPos): PressRest
 (* A button release (EvButton Released): the drag it ends is dropped (a tab, a file, the
    divider, a scroll bar), the pressed point forgotten. *)
-fun app_release(pf: !Ingress | a: !App, b: Pointer, w: int): void
+fun app_release(pf: !Ingress | a: !App, b: Pointer, w: PxPos): void
 (* A wheel notch (EvWheel) at the window height h: the merge or settings window, the search
    results, the file tree or the note under the pointer scrolls; Ctrl over the note changes its
    font size, as the key map says. *)
-fun app_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void
+fun app_wheel(pf: !Ingress | a: !App, b: Pointer, h: PxPos): void
 (* A pointer motion (EvMotion) at the window width w: the hover point, the pane under it, and
    the drag a press began (a tab or a file leaving its place, the divider, a scroll bar). *)
-fun app_motion(pf: !Ingress | a: !App, m: Spot, w: int): MotionRest
+fun app_motion(pf: !Ingress | a: !App, m: Spot, w: PxPos): MotionRest
 
 (* A text of the application state, for checks: the prompt field (rename, new file / folder,
    vault path), the search query, the clip buffer, or the edited note's text (the tab that

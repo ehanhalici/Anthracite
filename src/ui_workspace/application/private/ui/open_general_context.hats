@@ -12,10 +12,10 @@ fun open_general_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit):
             MenuVarEditText
     ): MenuVariant
     val () = font_set_px(f, s.fontpx)
-    val mw = imin(imax(40, isub(s.last_w, 8)), menu_var_measure_width(f, r, mv))
+    val mw = menu_fit_width(s.last_w, menu_var_measure_width(f, r, mv))
     val () = s.menuw := mw
-    var mx = s.menux
-    var my = s.menuy
+    var mx: Px = s.menux
+    var my: PxSum = s.menuy
     val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h)
     val () = (s.menux := mx; s.menuy := my)
     val () = s.menu := m
@@ -45,9 +45,9 @@ end
 
 fun open_sort_menu(s: &App_record >> _, f: !Font, r: !Rend): void = let
     val () = font_set_px(f, s.fontpx)
-    val mw = imin(imax(40, isub(s.last_w, 8)), menu_var_measure_width(f, r, MenuVarSort))
-    var mx = explorer_button_x(s, 2)
-    var my = isub(doc_top_y_of(s), 2)
+    val mw = menu_fit_width(s.last_w, menu_var_measure_width(f, r, MenuVarSort))
+    var mx: Px = explorer_button_x(s, 2)
+    var my: PxSum = arith_sub(doc_top_y_of(s), 2)
     val () = menu_clamp_root(MenuVarSort, mx, my, mw, s.last_w, s.last_h)
     val () = (s.menux := mx; s.menuy := my; s.menuw := mw)
     val () = s.menu := MenuFileTree
@@ -245,8 +245,8 @@ fun press_panes(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     b: Pointer,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): PressRest = let
     val () = s.last_w := w
     val () = s.last_h := h
@@ -313,8 +313,8 @@ fun press_dialog_measured(
     f: !Font,
     r: !Rend,
     b: Pointer,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): void =
     if merge_is_open(s) then (
         if is_btn(b.btn, BtnLeft) then
@@ -338,8 +338,8 @@ fun press_rest_step(
     f: !Font,
     r: !Rend,
     b: Pointer,
-    w: int,
-    h: int,
+    w: PxPos,
+    h: PxPos,
     rest: PressRest
 ): void =
     case+ rest of
@@ -357,8 +357,8 @@ fun app_press_rest(
     f: !Font,
     r: !Rend,
     b: Pointer,
-    w: int,
-    h: int,
+    w: PxPos,
+    h: PxPos,
     rest: PressRest
 ): MouseEffects =
     case+ a of
@@ -375,10 +375,10 @@ fun app_press_rest(
             fx
         end
 
-fun resize_side(s: &App_record >> _, x: int, w: int): void = let
-    val max_width = imax(UI_SIDEBAR_MIN_WIDTH, imin(idiv(w, 2), isub(w, 260)))
+fun resize_side(s: &App_record >> _, x: Px, w: PxPos): void = let
+    val max_width = max(UI_SIDEBAR_MIN_WIDTH, min(arith_ndiv(w, 2), arith_sub(w, 260)))
 in
-    s.sidew := imax(UI_SIDEBAR_MIN_WIDTH, imin(max_width, x))
+    s.sidew := max(UI_SIDEBAR_MIN_WIDTH, min(max_width, x))
 end
 
 (* b[cur] := b[cur - 1] for `left` positions, downward; left <= cur and cur < c prove both accesses. *)

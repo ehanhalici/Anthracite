@@ -446,10 +446,10 @@ fun open_tree_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): vo
                 MenuVarTreeEmpty
         ): MenuVariant
         val () = font_set_px(f, s.fontpx)
-        val mw = imin(imax(40, isub(s.last_w, 8)), menu_var_measure_width(f, r, mv))
+        val mw = menu_fit_width(s.last_w, menu_var_measure_width(f, r, mv))
         val () = s.menuw := mw
-        var mx = hit.x
-        var my = hit.y
+        var mx: Px = hit.x
+        var my: PxSum = hit.y
         val () = menu_clamp_root(mv, mx, my, mw, s.last_w, s.last_h)
         val () = s.menux := mx
         val () = s.menuy := my

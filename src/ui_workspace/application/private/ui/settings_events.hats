@@ -183,13 +183,16 @@ in
     save_app_session(pf | s)
 end
 
-fun press_sidebar_width(pf: !Ingress | s: &App_record >> _, step: int): void =
-    if ieq(step, 0) then
+fun press_sidebar_width{d:int | ~1 <= d; d <= 1}(
+    pf: !Ingress | s: &App_record >> _,
+    step: int(d)
+): void =
+    if step = 0 then
         ()
     else let
-        val widest = imax(UI_SIDEBAR_MIN_WIDTH, idiv(s.last_w, 2))
-        val next = iadd(s.sidew, imul(step, SETTINGS_SIDEW_STEP))
-        val () = s.sidew := imax(UI_SIDEBAR_MIN_WIDTH, imin(widest, next))
+        val widest = max(UI_SIDEBAR_MIN_WIDTH, arith_ndiv(s.last_w, 2))
+        val next = arith_add(s.sidew, arith_mul(step, SETTINGS_SIDEW_STEP))
+        val () = s.sidew := max(UI_SIDEBAR_MIN_WIDTH, min(widest, next))
     in
         save_app_session(pf | s)
     end

@@ -12,17 +12,19 @@ macdef EXPLORER_BTN_SIZE = 28
 macdef EXPLORER_BTN_GAP = 4
 macdef EXPLORER_BTN_PAD_R = 8
 
-(* The left edge of button i (0 new note, 1 new folder, 2 sort). *)
-fun explorer_button_x(s: &App_record, i: int): int = let
-    val step = iadd(EXPLORER_BTN_SIZE, EXPLORER_BTN_GAP)
-    val right = isub(isub(s.sidew, EXPLORER_BTN_PAD_R), EXPLORER_BTN_SIZE)
+(* The left edge of button i (0 new note, 1 new folder, 2 sort): the sidebar's width less the right
+   pad, the button and the (2 - i) buttons and gaps after it. *)
+fun explorer_button_x{i:nat | i <= 2}(s: &App_record, i: int(i)): Px = let
+    val right = arith_sub(s.sidew, arith_add(EXPLORER_BTN_PAD_R, EXPLORER_BTN_SIZE))
 in
-    isub(right, imul(isub(2, i), step))
+    arith_sub(right, arith_mul(arith_sub(2, i), arith_add(EXPLORER_BTN_SIZE, EXPLORER_BTN_GAP)))
 end
 
-fun explorer_button_y(s: &App_record): int = iadd(s.tb_h, idiv(isub(s.hdr_h, EXPLORER_BTN_SIZE), 2))
+(* The buttons are centred in the pane header, below the top bar (hdr_h >= 32 > the button). *)
+fun explorer_button_y(s: &App_record): PxSum =
+    arith_add(s.tb_h, arith_ndiv(arith_sub(s.hdr_h, EXPLORER_BTN_SIZE), 2))
 
-fun explorer_button_has(s: &App_record, i: int, x: int, y: int): bool = let
+fun explorer_button_has{i:nat | i <= 2}(s: &App_record, i: int(i), x: int, y: int): bool = let
     val bx = explorer_button_x(s, i)
     val by = explorer_button_y(s)
 in
@@ -60,7 +62,7 @@ fun draw_explorer_button(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    i: int,
+    i: natLte(2),
     icon: int,
     active: bool
 ): void =

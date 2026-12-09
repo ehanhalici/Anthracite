@@ -22,3 +22,4 @@ stadef PX_SUM_MAX = 134217728
 
 typedef PxSum = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX] int(v)
 typedef PxSumNat = [v:nat | v <= PX_SUM_MAX] int(v)
+typedef PxSumPos = [v:pos | v <= PX_SUM_MAX] int(v)

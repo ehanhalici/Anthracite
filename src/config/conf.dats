@@ -13,6 +13,7 @@ staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "config/conf.sats"
+staload "foundation/pixel.sats"
 
 macdef BUF_SZ_PATH = 256
 macdef BUF_SZ_NAME = 64
