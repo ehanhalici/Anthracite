@@ -30,7 +30,7 @@ fun ttf_glyph_bitmap(
     f: !Font,
     r: !Rend,
     sc1: double,
-    ax: int,
+    ax: GlyphAdvance,
     npts: PointCount,
     g: &gmet >> _
 ): void = let
@@ -62,9 +62,8 @@ fun raster_outline{g:nat}(f: !Font, r: !Rend, gid: int(g), g: &gmet >> _): void 
             load_cff_outline(f, gid)
         else
             load_ttf_outline(f, gid)
-    val adv = hmtx_adv(f, gid)
+    val ax = glyph_advance_px(f, hmtx_adv(f, gid))
     val sc1 = scale_of(f)
-    val ax = iround(n_i2d(adv) * sc1)
     val npts = font_get_point_count(f)
 in
     if npts <= 0 then

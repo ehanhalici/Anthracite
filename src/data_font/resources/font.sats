@@ -5,8 +5,14 @@ staload "core_render/render.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/pixel.sats"
 
+(* A glyph's advance in pixels: the face's advance (a uint16 in font units) times the size (at most
+   FONT_PX_MAX = 96) over the units per em, rounded half up, so at most 65535 * 96 = 6291360; the bound
+   below 2^24 is what the glyph cache stores it in (three bytes). A screen coordinate (PxNat). *)
+stadef GLYPH_ADVANCE_MAX = 16777215
+typedef GlyphAdvance = [v:nat | v <= GLYPH_ADVANCE_MAX] int(v)
+
 typedef gmet = @{
-    ax = int,
+    ax = GlyphAdvance,
     bx = int,
     top = int,
     bw = int,

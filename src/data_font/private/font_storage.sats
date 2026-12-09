@@ -92,7 +92,7 @@ fun drop_tex(f: !Font): void
 fun cmap_gid(f: !Font, cp: int): Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
 fun glyph_location{g:nat}(f: !Font, gid: int(g)): SfntWindow
-fun hmtx_adv{g:nat}(f: !Font, gid: int(g)): int
+fun hmtx_adv{g:nat}(f: !Font, gid: int(g)): SfntAdvance
 fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int): void
 fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
 fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
@@ -124,6 +124,12 @@ fun atlas_get{x,y:nat | x < 1024; y < 1024}(
     y: int(y)
 ): [v:nat | v < 256] int(v)
 fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)): I32
+(* The advance of a cached glyph (field 2 of its slot): cache_set_advance writes it as a word below 2^24, so on
+   the little-endian host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0.
+   cache_advance reads those three bytes: the value is below 2^24 by the type of a byte, with no run-time test.
+   No other field shares the word (field k is word 12 * slot + k). *)
+fun cache_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s)): GlyphAdvance
+fun cache_set_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s), v: GlyphAdvance): void
 fun cache_s{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(
     f: !Font,
     slot: int(s),

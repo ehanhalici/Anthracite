@@ -270,8 +270,11 @@ datavtype SfntLoaded =
       LoadedSfnt of SfntFace
     | RejectedSfnt of SfntError
 
+(* A glyph's advance width in font units: the hmtx uint16 word (0 for an id outside the face). *)
+typedef SfntAdvance = [a:nat | a <= 65535] int(a)
+
 typedef GlyphMetrics = @{
-    advance = int,
+    advance = SfntAdvance,
     bearing = int
 }
 

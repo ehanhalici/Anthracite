@@ -219,21 +219,24 @@ end
 implement font_arrow_w(f, r) = let
     var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
     val () = font_glyph(f, r, 118, gm)
-    val advance = airlock_int(gm.ax)
+    val advance = gm.ax
 in
     if advance > 0 then advance else 8
 end
 
-implement arrow_pos_x(f, r, colx) = let
-    val aw = font_arrow_w(f, r)
-    val pad = imax(4, arith_ndiv(font_line_h(f), 4))
-in
-    isub(colx, iadd(aw, pad))
-end
+(* The larger of a floor and a natural: at least both, at most their sum. *)
+fun at_least{a,b:nat}(lo: int(a), v: int(b)): [m:int | a <= m; b <= m; m <= a + b] int(m) =
+    if lo > v then lo else v
+
+(* The arrow's width and its pad left of the column: a sum of two metrics of the font. *)
+fun arrow_reach(f: !Font, r: !Rend): PxSumPos =
+    font_arrow_w(f, r) + at_least(4, quotient(font_line_h(f), 4))
+
+implement arrow_pos_x(f, r, colx) = isub(colx, arrow_reach(f, r))
 
 implement gutter_num_end_x(f, r, colx) = let
     val arr_x = arrow_pos_x(f, r, colx)
-    val gap = imax(6, arith_ndiv(font_arrow_w(f, r), 2))
+    val gap = at_least(6, quotient(font_arrow_w(f, r), 2))
 in
     isub(arr_x, gap)
 end

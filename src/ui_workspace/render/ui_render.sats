@@ -366,7 +366,8 @@ fun caret_xy{nD1,tD1:nat}(
     cy: &int >> _
 ): void
 fun line_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, le: int): [w:nat] int(w)
-fun font_arrow_w(f: !Font, r: !Rend): [w:nat] int(w)
+(* The advance of the fold arrow's glyph, 8 when the face has none: a glyph advance, a screen coordinate. *)
+fun font_arrow_w(f: !Font, r: !Rend): PxPos
 (* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
 fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX

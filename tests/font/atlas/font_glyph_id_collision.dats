@@ -13,7 +13,7 @@ staload "font/atlas/font_glyph_id_contracts.sats"
 staload "data_font/private/font_cache_types.sats"
 staload "data_font/private/font_cache.sats"
 
-fun fill{n:nat} .<n>. (left: int(n), f: !Font, i: int): void =
+fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void =
     if left = 0 then
         ()
     else let

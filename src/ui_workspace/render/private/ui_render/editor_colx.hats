@@ -1,26 +1,48 @@
 staload "data_font/text/font_text_draw.sats"
 staload "data_font/atlas/font_glyph.sats"
 
-fun editor_min_left(f: !Font, r: !Rend, ox: int): int = let
-    val aw = font_arrow_w(f, r)
-    val pad = imax(4, arith_ndiv(font_line_h(f), 4))
-    val gap = imax(6, arith_ndiv(aw, 2))
-    val min_gw = iadd(imul(aw, 5), iadd(gap, iadd(aw, pad)))
-    val gw = imax(UI_GUTTER_WIDTH, min_gw)
+(* Twice the half of a natural is at most the natural: x = 2q + r with r >= 0 (prelude DIVMOD). *)
+prfn half_le{x:nat}(): [2 * ndiv(x,2) <= x] void = let
+    prval [q:int,r:int] pdm = divmod_istot{x,2}()
+    prval () = divmod_mul_elim(pdm)
 in
-    iadd(ox, iadd(gw, 16))
 end
 
-fun measure_80ch_w(f: !Font, r: !Rend): int = let
+(* The editor gutter right of the pane's left edge, up to the column's minimum left: the wider of
+   the fixed gutter and room for five arrow widths, the gap (half an arrow, at least 6), the arrow
+   and its pad, plus 16. A sum of screen coordinates from the font's metrics (an arrow advance and a
+   line height, each at most PX_MAX). *)
+fun editor_gutter_w(f: !Font, r: !Rend): PxSumPos = let
+    val [a:int] aw = font_arrow_w(f, r)
+    val pad = at_least(4, quotient(font_line_h(f), 4))
+    prval () = half_le{a}()
+    val gap = at_least(6, arith_ndiv(aw, 2))
+    val min_gw = aw * 5 + (gap + (aw + pad))
+    val gw = at_least(UI_GUTTER_WIDTH, min_gw)
+in
+    gw + 16
+end
+
+fun editor_min_left(f: !Font, r: !Rend, ox: int): int = iadd(ox, editor_gutter_w(f, r))
+
+(* The width of a zero: its glyph advance (below 2^24), or half the line height, at least 7, when
+   the face has none. *)
+fun zero_w(f: !Font, advance: GlyphAdvance): PxPos =
+    if advance > 0 then
+        advance
+    else let
+        val [l:int] lh = font_line_h(f)
+        prval () = half_le{l}()
+    in
+        at_least(7, arith_ndiv(lh, 2))
+    end
+
+(* Eighty zero widths, at least 320. *)
+fun measure_80ch_w(f: !Font, r: !Rend): [w:int | 320 <= w; w <= 80 * PX_MAX + 320] int(w) = let
     var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
     val () = font_glyph(f, r, 48, gm)
-    val ch_w =
-        if igt(gm.ax, 0) then
-            gm.ax
-        else
-            imax(7, arith_ndiv(font_line_h(f), 2))
 in
-    imax(320, imul(ch_w, 80))
+    at_least(320, zero_w(f, gm.ax) * 80)
 end
 
 implement editor_colw(f, r, ox, pw) = let

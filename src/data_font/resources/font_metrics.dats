@@ -142,6 +142,16 @@ in
     end
 end
 
+(* The advance (<= 65535 font units) times the size (<= FONT_PX_MAX) is at most 6291360; twice that plus a
+   divisor of at most 16384 is 12599104, and the quotient is no larger: below 2^24. *)
+implement glyph_advance_px(f, adv) = let
+    val den = divisor(font_get_units(f))
+    val (pf | product) = arith_mul_bounded{65535,FONT_PX_MAX}(adv, font_get_px(f))
+    prval () = arith_mul_nat_bound{65535,FONT_PX_MAX}(pf)
+in
+    quotient(2 * product + den, 2 * den)
+end
+
 implement scale_of(f) = let
     val units = font_get_units(f)
     val px = font_get_px(f)

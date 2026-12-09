@@ -14,7 +14,7 @@ staload "data_font/atlas/private/font_cache_work.sats"
 implement font_cache_read(f, slot, g) =
     fill_g(
         g,
-        cache_i(f, slot, 2),
+        cache_advance(f, slot),
         cache_i(f, slot, 3),
         cache_i(f, slot, 4),
         cache_i(f, slot, 5),
@@ -26,7 +26,7 @@ implement font_cache_read(f, slot, g) =
 implement font_cache_write(f, slot, key, g) = let
     val () = cache_s(f, slot, 0, 1)
     and () = cache_s(f, slot, 1, key.value)
-    val () = cache_s(f, slot, 2, g.ax)
+    val () = cache_set_advance(f, slot, g.ax)
     and () = cache_s(f, slot, 3, g.bx)
     and () = cache_s(f, slot, 4, g.top)
     val () = cache_s(f, slot, 5, g.bw)
