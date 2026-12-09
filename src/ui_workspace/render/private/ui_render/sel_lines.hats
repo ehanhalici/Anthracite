@@ -7,7 +7,7 @@ fun draw_selection{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _
 ): void =
     if visual_layout_refresh(f, r, d) then
@@ -22,7 +22,7 @@ fun draw_caret{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _
 ): void = let
     var cx: int = 0
@@ -109,7 +109,7 @@ fun draw_flash_line{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     ox: int,
     colx: int,
     pw: int,
@@ -147,7 +147,7 @@ fun draw_doc_content{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -276,7 +276,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _
 ): void = let
     val n = doc_nlines(d)
@@ -301,7 +301,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -383,7 +383,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh0: int,
+    lh0: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -393,9 +393,9 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     hovy: int,
     out_h: &int >> _
 ): int = let
-    val lh =
+    val lh: PxSumNat =
         if font_text_active(f) then
-            font_document_line_height(f, lh0)
+            font_document_line_px(f, lh0)
         else
             lh0
     val colx = editor_colx(f, r, ox, pw)
@@ -478,7 +478,7 @@ fun draw_document_scrolled{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh0: int,
+    lh0: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,

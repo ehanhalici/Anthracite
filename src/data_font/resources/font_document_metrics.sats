@@ -14,4 +14,4 @@ fun font_document_metrics(f: !Font): FontDocumentMetrics
    reads as the face height. *)
 fun font_document_line_height(f: !Font, minimum: int): [h:nat] int(h)
 (* The same for a minimum that is a screen coordinate (font_line_h): a sum of screen coordinates. *)
-fun font_document_line_px(f: !Font, minimum: PxNat): PxSumNat
+fun font_document_line_px(f: !Font, minimum: PxSumNat): PxSumNat

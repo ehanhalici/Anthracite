@@ -13,6 +13,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
@@ -253,7 +254,7 @@ fun laid_out(f: !Font, path: string, width: int, mode: ViewMode): void = let
     val () = doc_visual_put(d, Some_vt(rows))
     val wrap = doc_get_wrap(d)
     val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(d, lh, is_read(mode), width)
     val () = println!("layout height=", height, " line_height=", lh)
     val () = stored_dump(d)
@@ -297,7 +298,7 @@ fun swept(f: !Font, path: string, width: int): void = let
     val () = doc_visual_put(d, Some_vt(rows))
     val wrap = doc_get_wrap(d)
     val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(d, lh, 1, width)
     val () = println!(
         "sweep width=",

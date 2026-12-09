@@ -18,6 +18,7 @@
 #include "share/atspre_staload.hats"
 #include "support/test_errors.hats"
 #include "common.hats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
@@ -189,7 +190,7 @@ fun is_read(mode: ViewMode): int =
     | ViewRead() => 1
     | ViewEdit() => 0
 
-fun layout_full{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int, mode: ViewMode): void = let
+fun layout_full{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat, mode: ViewMode): void = let
     val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
     val height = doc_layout_mode(d, lh, is_read(mode), WIDTH_PIXELS)
 in (* height: compared through the node bottoms *)
@@ -200,7 +201,7 @@ end
    line took rows, then the next frame's layout under the same key. *)
 fun background_apply{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     mode: ViewMode,
     shaped: &VisualShaped >> _
 ): int = let
@@ -229,7 +230,7 @@ in
         end
 end
 
-fun index_errors{n,t:nat}(d: !DocOf(n, t), lh: int, mode: ViewMode, applied: int): Nat = let
+fun index_errors{n,t:nat}(d: !DocOf(n, t), lh: PxSumNat, mode: ViewMode, applied: int): Nat = let
     val kept = doc_visual_node_bottom(d, 0)
     val now = bottoms(d)
     val () = layout_full(d, lh, mode)
@@ -273,7 +274,7 @@ fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = l
     val () = visual_shaped_dispose(first)
     val pending = visual_rows_pending(rows)
     val () = doc_visual_put(d, Some_vt(rows))
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val () = layout_full(d, lh, mode)
     val built = doc_visual_node_bottom(d, 0)
     val applied = background_apply(d, lh, mode, again)

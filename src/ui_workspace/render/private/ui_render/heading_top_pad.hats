@@ -125,7 +125,7 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     ph: int,
     scratch: &Buf >> _
 ): void
@@ -141,7 +141,7 @@ fun draw_embed_contents{nD1,tD1:nat}(
     height: int,
     viewport_y: int,
     viewport_h: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -199,7 +199,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     viewport_y: int,
     viewport_w: int,
     viewport_h: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -272,7 +272,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
     vy: int,
     vw: int,
     vh: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -378,7 +378,7 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colx: int,
     y: int,
     h: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,

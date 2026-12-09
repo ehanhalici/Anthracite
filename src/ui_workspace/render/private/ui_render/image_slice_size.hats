@@ -165,7 +165,11 @@ fun embedded_target{nD1,tD1:nat}(
     | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
     | EmbedAnchored() => doc_resolve_anchor(d, anchor)
 
-fun embedded_target_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1), target: AnchorTarget, lh: int): int =
+fun embedded_target_height{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    target: AnchorTarget,
+    lh: PxSumNat
+): int =
     if not(target.found) then
         lh
     else let
@@ -179,7 +183,7 @@ fun embedded_content_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
     anchor: !Buf,
-    lh: int,
+    lh: PxSumNat,
     full_height: int
 ): int = let
     val target = embedded_target(d, scope, anchor)
@@ -194,7 +198,7 @@ fun prepare_embedded_view{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     path: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     scope: EmbedScope,
     anchor: !Buf
@@ -233,7 +237,7 @@ fun measure_loaded_embed(
     anchor: !Buf,
     scope: EmbedScope,
     level: int,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     stamp: EmbedSourceStamp
 ): int = let
@@ -284,7 +288,7 @@ fun measure_embedded_height(
     anchor: !Buf,
     scope: EmbedScope,
     level: int,
-    lh: int,
+    lh: PxSumNat,
     colw: int
 ): int =
     if igt(level, MAX_EMBED_DEPTH) then
@@ -311,7 +315,7 @@ fun embedded_height{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     shown: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int
 ): int = let
     var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
@@ -332,7 +336,7 @@ fun resolve_embed_height{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     shown: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int
 ): int = let
 
@@ -348,7 +352,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     r: !Rend,
     vault: !Buf,
     shown: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int
 ): void = let
     val width = isub(colw, embed_box_indent(f, r, d, i))

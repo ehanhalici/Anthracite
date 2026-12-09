@@ -1,11 +1,12 @@
 staload "data_ast/document/doc.sats"
+staload "foundation/pixel.sats"
 
-fun doc_layout_ast_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line_height: int): void
+fun doc_layout_ast_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line_height: PxSumNat): void
 (* doc_layout_ast_prepare for the nodes that start on lines [first, last] only: after text edits
    that kept every other line (doc_layout_edited), the other nodes keep what it stored. *)
 fun doc_layout_ast_prepare_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line_height: int,
+    line_height: PxSumNat,
     first: int,
     last: int
 ): void

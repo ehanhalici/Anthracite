@@ -5,7 +5,7 @@ staload "data_font/atlas/font_glyph.sats"
 fun line_at_y_fast{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     docy: int,
-    lh: int
+    lh: PxSumNat
 ): [r:nat | r < DOC_LINE_MAX] int(r) = let
     val n = doc_nlines(d)
     val () = (* unused parameter: rows carry their own heights *) seen_int(lh)
@@ -198,7 +198,7 @@ fun draw_plain_doc{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _
 ): void = let
     val nlines = doc_nlines(d)

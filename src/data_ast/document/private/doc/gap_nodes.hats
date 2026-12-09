@@ -65,18 +65,16 @@ fun clamp_le{t,a:nat}(top: int(t), a: int(a)): [r:nat | r <= t; r <= a; r == a |
 (* A stored word read back as a natural number / as a node index or ~1 (none). The
    code that writes these words never stores anything below the range; if one ever
    does, it is reported and read as 0 / as none, never passed on as a valid value. *)
+fun stored_rejected(reason: string, what: string, v: int): void =
+    println!("event=stored_value status=rejected reason=", reason, " field=", what, " value=", v)
+
 fun stored_nat(what: string, v: int): [n:nat] int(n) = let
     val k = airlock_int(v)
 in
     if k >= 0 then
         k
     else let
-        val () = println!(
-            "event=stored_value status=rejected reason=negative field=",
-            what,
-            " value=",
-            v
-        )
+        val () = stored_rejected("negative", what, v)
     in
         0
     end
@@ -88,12 +86,7 @@ in
     if k >= ~1 then
         k
     else let
-        val () = println!(
-            "event=stored_value status=rejected reason=below_none field=",
-            what,
-            " value=",
-            v
-        )
+        val () = stored_rejected("below_none", what, v)
     in
         ~1
     end

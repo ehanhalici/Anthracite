@@ -2,7 +2,7 @@ fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
-    lh: int
+    lh: PxSumNat
 ): bool =
     if i >= n then
         true
@@ -30,7 +30,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, 640, 480)
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0, font_line_h(f), root, cache, scratch, mode)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val version = doc_layout_version(d)
     val height = doc_layout_cache_height(d)
     val correct = math_heights(d, doc_node_count(d), 0, lh)

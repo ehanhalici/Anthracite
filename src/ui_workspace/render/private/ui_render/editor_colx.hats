@@ -129,7 +129,7 @@ fun draw_view_slice{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     ph: int,
     c: uint,
     scratch: &Buf >> _,

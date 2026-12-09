@@ -33,7 +33,7 @@ fun edge_top(edge: FollowEdge, top: int, ph: int, row: VisualRowSpan): int =
     | EdgeBottom() => imin(row.y, isub(iadd(row.y, row.height), ph))
 
 (* The scroll range of the drawn document, as draw_document_scrolled_ex clamps it. *)
-fun follow_clamp(top: int, height: int, lh: int): int = let
+fun follow_clamp(top: int, height: int, lh: PxSumNat): int = let
     (* clamp: a document shorter than one line has no scroll range *)
     val most = imax(0, isub(height, lh))
 in
@@ -66,7 +66,7 @@ fun follow_settled{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     c: &Cache >> _,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode,
     ph: int,
@@ -97,7 +97,7 @@ fun follow_row{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     c: &Cache >> _,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode,
     ph: int,
@@ -130,7 +130,7 @@ fun follow_view{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     c: &Cache >> _,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode,
     ph: int,

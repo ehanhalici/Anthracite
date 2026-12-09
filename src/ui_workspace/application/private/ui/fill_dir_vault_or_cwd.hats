@@ -68,7 +68,7 @@ fun click_go(
     ox: int,
     oy: int,
     pw: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,

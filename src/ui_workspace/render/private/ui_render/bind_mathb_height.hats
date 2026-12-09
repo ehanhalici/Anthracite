@@ -5,7 +5,7 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(k),
-    lh: int
+    lh: PxSumNat
 ): void = let
     val @(st, en) = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, st, en, 1)
@@ -28,7 +28,7 @@ fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     shown: !Buf
 ): void =
@@ -55,7 +55,7 @@ fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int
 ): void =
     if not(media_in_view(d, i)) then
@@ -161,7 +161,7 @@ fun bind_media_node{nD1,tD1:nat}(
     cc: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     node: int
 ): void = let
@@ -187,7 +187,7 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     cc: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     index: !BufN(c),
     i: int(i),
@@ -209,7 +209,7 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     cc: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     left: int(l),
     w: int(w)
@@ -239,7 +239,7 @@ fun bind_media_all{nD1,tD1:nat}{c:nat}(
     cc: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     index: !BufN(c)
 ): void = let
@@ -257,7 +257,7 @@ fun bind_media_rebuilt{nD1,tD1:nat}(
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int
 ): void = let
     var index = doc_media_take(d)
@@ -276,7 +276,7 @@ fun bind_media{nD1,tD1:nat}(
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     i: int
 ): void =
@@ -313,7 +313,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     c: !Cache,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     viewmode: ViewMode
 ): [h:nat] int(h) =
@@ -326,7 +326,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
         doc_layout_clocked(d, lh, is_read, colw)
     end
 
-fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: int): void =
+fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat): void =
     case+ node_ix(doc_node_count(d), node) of
     | @{found = false, at = _} => ()
     | @{found = true, at = nx} => let
@@ -355,7 +355,7 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     index: !BufN(c),
     i: int(i),
     w: int(w),
-    lh: int
+    lh: PxSumNat
 ): void =
     if i >= w then
         ()
@@ -370,7 +370,7 @@ fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     d: !DocOf(nD1, tD1),
     left: int(l),
     w: int(w),
-    lh: int
+    lh: PxSumNat
 ): void =
     if left = 0 then
         ()
@@ -385,7 +385,11 @@ fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
         seed_media_read(d, left - 1, w, lh)
     end
 
-fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1), index: !BufN(c), lh: int): void = let
+fun seed_media_all{nD1,tD1:nat}{c:nat}(
+    d: !DocOf(nD1, tD1),
+    index: !BufN(c),
+    lh: PxSumNat
+): void = let
     val w = bufn_len(index) / 4
 in
     if w >= 1 then
@@ -394,7 +398,7 @@ in
         ()
 end
 
-fun seed_media_rebuilt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): void = let
+fun seed_media_rebuilt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): void = let
     var index = doc_media_take(d)
     val () = media_index_prepare(d, index)
     val () = buf_index_var(index)
@@ -404,7 +408,7 @@ in
     doc_media_put(d, index)
 end
 
-fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): void =
+fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): void =
     if media_current(d) then let
         val w = doc_media_words(d)
     in
@@ -430,7 +434,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): @([h:nat] int(h), bool) =
@@ -454,7 +458,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): @([h:nat] int(h), bool) =
@@ -504,7 +508,7 @@ fun prepare_scheduled{nD3,tD3:nat}(
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): [h:nat] int(h) = let
@@ -532,7 +536,7 @@ fun prepare_document_layout_now{nD4,tD4:nat}(
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): [h:nat] int(h) = let

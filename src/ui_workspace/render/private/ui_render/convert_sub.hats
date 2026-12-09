@@ -175,7 +175,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     colx: int,
     y: int,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     pen_x: &int >> _,
     pen_line: &int >> _
@@ -211,7 +211,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
-fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: int, style: int): void =
+fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: PxSumNat, style: int): void =
     if igt(tw, 0) then let
         val () =
             if iand(style, STYLE_HIGH) != 0 then
@@ -252,7 +252,7 @@ fun draw_math_text{nD1,tD1:nat}(
     yy: int,
     oy: int,
     ph: int,
-    lh: int
+    lh: PxSumNat
 ): void =
     if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then
         ()
@@ -267,7 +267,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}(
     oy: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     st: int,
     en: int,
@@ -452,7 +452,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     oy: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     st: int,
     en: int,
@@ -492,7 +492,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     oy: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     st: int,
     en: int,
@@ -515,7 +515,7 @@ fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
     oy: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     st: int,
     en: int,
@@ -556,7 +556,7 @@ fun draw_leaf_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     oy: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     st: int,
     en: int,
@@ -714,7 +714,7 @@ fun draw_task_box{nD1,tD1:nat}(
     status: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     colx: int,
     scratch: &Buf >> _
 ): void = let

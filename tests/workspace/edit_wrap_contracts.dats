@@ -35,6 +35,7 @@
 #include "share/atspre_staload.hats"
 #include "support/test_errors.hats"
 #include "common.hats"
+staload "foundation/pixel.sats"
 staload "airlock.sats"
 staload "mem.sats"
 staload "flag.sats"
@@ -549,7 +550,7 @@ fun frame{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int
+    lh: PxSumNat
 ): void = let
     val () = background(f, r, d, width, read)
     val view = view_of(d)
@@ -564,7 +565,7 @@ fun background_step{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int
+    lh: PxSumNat
 ): void = let
     val () = frame(f, r, d, width, read, lh)
     val _ = doc_layout_mode(d, lh, read_flag(read), width)
@@ -580,7 +581,7 @@ fun partial{nD1,tD1:nat}{k:nat} .<k>. (
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int
+    lh: PxSumNat
 ): void =
     if left = 0 then
         ()
@@ -597,7 +598,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int
+    lh: PxSumNat
 ): Nat =
     if ile(visual_layout_pending(d), 0) then
         0
@@ -906,7 +907,7 @@ fun checkpoint{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> Buf,
     a: !Buf,
     b: !Buf
@@ -1129,7 +1130,7 @@ fun layout_fresh_errors{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     read: bool,
-    lh: int
+    lh: PxSumNat
 ): Nat = let
     val misses = cursor_misses(d, doc_node_count(d), 0, 0, 0)
     val () =
@@ -1187,7 +1188,7 @@ fun step(
     seed: &int >> _,
     width: &int >> _,
     read: &bool >> _,
-    lh: int,
+    lh: PxSumNat,
     index: int,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -1250,7 +1251,7 @@ fun steps{n:nat} .<n>. (
     seed: &int >> _,
     width: &int >> _,
     read: &bool >> _,
-    lh: int,
+    lh: PxSumNat,
     index: int,
     scratch: &Buf >> Buf,
     a: !Buf,
@@ -1289,7 +1290,7 @@ fun steps_checked(
     seed: &int >> _,
     width: &int >> _,
     read: &bool >> _,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> Buf,
     a: !Buf,
     b: !Buf,
@@ -1311,7 +1312,7 @@ in
 end
 
 fun run(f: !Font, r: !Rend, path: string, start: int, count: int, edited: &int >> _): Nat = let
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     var d: Doc = doc_open()
     val loaded = doc_load(d, path)
     val () = doc_set_cursor_active(d, true)

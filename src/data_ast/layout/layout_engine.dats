@@ -4,6 +4,7 @@
 #include "common.hats"
 
 staload "airlock.sats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "core_runtime/performance.sats"
 staload "flag.sats"
@@ -12,6 +13,7 @@ staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/layout_inline.sats"
 #include "data_ast/layout/layout_gate.hats"
+#include "foundation/quotient.hats"
 staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/document/doc_layout_input.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -20,56 +22,77 @@ macdef MATH_BLOCK_PADDING_PIXELS = 12
 (* The row of a list item's marker, which its embed is placed below. *)
 macdef LIST_MARKER_ROWS = 1
 
-implement doc_math_block_height(lh) = let
-    val [l:int] l = airlock_int(lh)
-in
-    if l >= 0 then
-        l + MATH_BLOCK_PADDING_PIXELS
-    else let
-        val () = println!(
-            "event=math_block_height status=rejected reason=negative_line_height value=",
-            l
-        )
-    in
-        MATH_BLOCK_PADDING_PIXELS
-    end
-end
+implement doc_math_block_height(lh) = arith_add(lh, MATH_BLOCK_PADDING_PIXELS)
 
-fun line_source_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, wc: int): int = let
-    val nlines = doc_nlines(d)
-    val st = doc_line_start(d, line)
-    val en =
-        if iadd(line, 1) < nlines then
-            doc_line_start(d, iadd(line, 1))
-        else
-            doc_text_len(d)
-    val raw_len = isub(en, st)
-    val ends_lf =
-        if igt(raw_len, 0) then (
-            case+ text_ix(doc_text_len(d), isub(en, 1)) of
-            | @{found = true, at = p} => ieq(doc_byte_at(d, p), CHAR_LF)
-            | @{found = false, at = _} => false
+(* The rows of a line holding the bytes [st, en) of the text: its visual rows when shaped, else its
+   code points (without the closing newline) wrapped at wc columns, else 1. A row holds at least one
+   byte and an empty line is one row, so they are at most en - st + 1. *)
+fun line_rows_in{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    line: int,
+    st: int(s),
+    en: int(e),
+    wc: WrapCols
+): [r:pos | r <= e - s + 1] int(r) = let
+    prval () = doc_bounds(d)
+    val [l:int] le = (
+        if st < en then (
+            if doc_byte_at(d, arith_sub(en, 1)) = CHAR_LF then
+                arith_sub(en, 1)
+            else
+                en
         ) else
-            false
-    val llen = (if ends_lf then isub(raw_len, 1) else raw_len): int
-    val cols = doc_codepoints(d, st, iadd(st, llen))
-    val actual = doc_visual_line_rows(d, line)
+            en
+    ): [l:nat | s <= l; l <= e] int(l)
+    val cols = doc_codepoints_span(d, st, le)
+    val actual = doc_visual_line_rows_upto(d, line, arith_add(arith_sub(en, st), 1))
 in
-    if igt(actual, 0) then
+    if actual > 0 then
         actual
-    else if wc > 0 andalso igt(cols, wc) then
-        idiv(iadd(cols, isub(wc, 1)), wc)
+    else if cols > wc then
+        (* the rows of cols columns wrapped at wc: (cols - 1) / wc + 1, at most cols *)
+        arith_add(quotient(arith_sub(cols, 1), wc), 1)
     else
         1
 end
 
-fun line_heading_extra(k: NodeKind, lh: int): int =
+(* A stored line start that does not open a span of the text (it lies past the next line's start
+   or past the text) has no bytes to wrap: the line is one row. *)
+fun line_source_rows{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line: int,
+    wc: WrapCols
+): [r:pos] int(r) = let
+    val t = doc_text_len(d)
+    val [s:int] st = doc_line_start(d, line)
+    val [e:int] en = (
+        if iadd(line, 1) < doc_nlines(d) then
+            doc_line_start(d, iadd(line, 1))
+        else
+            t
+    ): [e:nat] int(e)
+in
+    if lte_g1int_int(st, en) then (
+        if lte_g1int_int(en, t) then
+            line_rows_in(d, line, st, en, wc)
+        else
+            1
+    ) else
+        1
+end
+
+(* The extra height of a heading line in the read view: a fraction of the line height (at most 3 / 4
+   of it, written with the quotient, so at most 3 * lh) and a constant pad. *)
+fun line_heading_extra{h:nat | h <= PX_SUM_MAX}(
+    k: NodeKind,
+    lh: int(h)
+): [x:nat | x <= 3 * h + 24] int(x) =
     if is_kind(k, KH1) then
-        iadd(idiv(imul(lh, 3), 4), 24)
+        arith_add(quotient(arith_mul(lh, 3), 4), 24)
     else if is_kind(k, KH2) then
-        iadd(idiv(lh, 2), 18)
+        arith_add(quotient(lh, 2), 18)
     else if is_kind(k, KH3) then
-        iadd(idiv(lh, 4), 14)
+        arith_add(quotient(lh, 4), 14)
     else if is_kind(k, KH4) then
         12
     else if is_kind(k, KH5) then
@@ -164,7 +187,7 @@ fun line_scan_extras_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
     i: int(i),
     st: int,
     en: int,
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     acc_w: int,
     acc_h: int
@@ -207,7 +230,7 @@ fun line_scan_extras{n,t:nat}(
     i: int,
     st: int,
     en: int,
-    lh: int,
+    lh: PxSumNat,
     is_read: int
 ): @(int, int) =
     case+ node_ix(n, i) of
@@ -241,9 +264,9 @@ fun line_calc_step{n,t:nat}(
     d: !DocOf(n, t),
     line: int,
     nn: int(n),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     cur: &int >> _
 ): int = let
     val hid = doc_is_line_hidden(d, line)
@@ -292,11 +315,11 @@ end
 fun assign_lines_left{n,t:nat}{k:nat} .<k>. (
     left: int(k),
     d: !DocOf(n, t),
-    lh: int,
+    lh: PxSumNat,
     line: int,
     y: int,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     cur: &int >> _
 ): int =
     if left = 0 then
@@ -311,11 +334,11 @@ fun assign_lines_left{n,t:nat}{k:nat} .<k>. (
 (* Lines [line, nlines) remain; a line past the end leaves nothing to lay out. *)
 fun assign_lines_from{nD1,tD1:nat}{l:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     line: int(l),
     y: int,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     cur: &int >> _
 ): int = let
     val nlines = doc_nlines(d)
@@ -362,9 +385,9 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(
 (* line: the line of the node start; k: its kind. *)
 fun stamp_y{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     i: int(i),
     k: NodeKind,
     line: int
@@ -389,9 +412,9 @@ end
 (* Node i, whose start lies on `line`: its y and its height. *)
 fun stamp_node{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     i: int(i),
     line: int
 ): void = let
@@ -406,9 +429,9 @@ end
 fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     i: int(i),
     line: int
 ): void =
@@ -422,16 +445,16 @@ fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     end
 
 (* left = nlines - i lines remain; each step fills one. *)
-fun plain_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: int, wc: int): int =
+fun plain_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, lh: PxSumNat, wc: WrapCols): int =
     imul(line_source_rows(d, i, wc), lh)
 
 fun fill_liney_left{nD1,tD1:nat}{k:nat} .<k>. (
     left: int(k),
     d: !DocOf(nD1, tD1),
     i: int,
-    lh: int,
+    lh: PxSumNat,
     y: int,
-    wc: int
+    wc: WrapCols
 ): int =
     if left = 0 then
         y
@@ -444,14 +467,14 @@ fun fill_liney_left{nD1,tD1:nat}{k:nat} .<k>. (
 
 fun fill_plain_lines{nD1,tD1:nat}{n:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     nlines: int(n),
-    wc: int
+    wc: WrapCols
 ): int = fill_liney_left(nlines, d, 0, lh, 0, wc)
 
 fun doc_layout_calc{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     n: int,
     is_read: int,
     colw: int
@@ -476,9 +499,9 @@ end
    line, and nodes reaching past the first changed line need recomputing. *)
 fun restep{nD1,tD1:nat}{l,e:int | l <= e + 1} .<e+1-l>. (
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     line: int(l),
     last: int(e),
     cur: &int >> _
@@ -513,9 +536,9 @@ fun reflow{nD1,tD1:nat}{n,l:nat | l <= n} .<n-l>. (
 fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     i: int(i),
     from: int,
     line: int
@@ -548,7 +571,7 @@ end
    have changed after the range was marked. *)
 fun doc_layout_update{nD1,tD1:nat}{n:nat}{a:nat | a < n}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int,
     nlines: int(n),
@@ -596,7 +619,7 @@ end
 
 fun layout_rebuild{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int,
     version: int,
@@ -614,7 +637,7 @@ end
 (* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
 fun layout_cached{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int,
     version: int,
@@ -657,9 +680,9 @@ end
    last is clamped to the final line, an empty range does nothing. *)
 fun restep_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
-    wc: int,
+    wc: WrapCols,
     first: int,
     last: int
 ): void = let
@@ -698,7 +721,7 @@ end
    re-stamped, as doc_layout_update does. *)
 fun layout_edited{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int,
     version: int,
@@ -741,7 +764,7 @@ fun edits_apply{nD1,tD1:nat}(
 
 fun layout_changed{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int,
     version: int,
@@ -757,7 +780,7 @@ in
 end
 
 implement doc_layout_mode(d, line_height, is_read, colw) = let
-    val lh = if ilt(line_height, 8) then 8 else line_height
+    val lh: PxSumNat = if line_height < 8 then 8 else line_height
     val version = doc_layout_version(d)
     val wrap = doc_wrap_cols(colw)
     val key = iadd(lh, imul(wrap, 1000))

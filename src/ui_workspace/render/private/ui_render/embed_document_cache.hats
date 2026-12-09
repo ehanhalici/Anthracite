@@ -46,7 +46,7 @@ fun save_embed_cache(
     mtime: EmbedSourceStamp,
     child: Doc,
     width: int,
-    height: int
+    height: PxSumNat
 ): void = let
     val () = cache_view_store(c, shown, mtime, child)
     val () = cache_view_end_at(c, shown)

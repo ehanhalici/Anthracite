@@ -159,7 +159,7 @@ end
 
 fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = doc_compute_foldability(d)
 
-fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: int): int = let
+fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: PxSumNat): int = let
     val k = doc_node_kind_at(d, i)
     val lines = count_nl(d, doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
@@ -186,7 +186,7 @@ end
 fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
-    lh: int,
+    lh: PxSumNat,
     line: int
 ): void = let
     val hid = doc_is_line_hidden(d, line)
@@ -208,7 +208,7 @@ fun apply_nodes_vis_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
-    lh: int,
+    lh: PxSumNat,
     line: int
 ): void =
     if i >= nn then
@@ -236,7 +236,7 @@ fun apply_nodes_vis_in{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
-    lh: int,
+    lh: PxSumNat,
     from: int,
     upto: int,
     line: int

@@ -17,7 +17,7 @@ fun test_prepare{nD1,tD1:nat}(
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): [h:nat] int(h) = let
@@ -38,7 +38,7 @@ fun test_draw_walk{nD1,tD1:nat}{n:nat} .<n>. (
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -81,7 +81,7 @@ fun test_draw_doc{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,

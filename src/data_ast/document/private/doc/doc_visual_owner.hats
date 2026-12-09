@@ -163,6 +163,18 @@ implement doc_visual_line_rows(d, line) =
             count
         end
 
+implement doc_visual_line_rows_upto(d, line, most) = let
+    val count = doc_visual_line_rows(d, line)
+in
+    if count <= most then
+        count
+    else let
+        val () = stored_rejected("beyond_line_bytes", "visual_row_count", count)
+    in
+        0
+    end
+end
+
 implement doc_media_take(d) =
     case+ d of
     | @DOC(s) => let

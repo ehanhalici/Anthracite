@@ -286,7 +286,7 @@ fun cache_put_embed_trimmed(
     mt: EmbedSourceStamp,
     doc: Doc,
     cw: int,
-    lh: int
+    lh: PxSumNat
 ): Cache = let
     val n = count_embeds(c, 0)
 in
@@ -310,7 +310,7 @@ fun cache_put_embed(
     stamp: EmbedSourceStamp,
     doc: Doc,
     width: int,
-    height: int
+    height: PxSumNat
 ): Cache = let
     var cache: Cache = c0
     val () =

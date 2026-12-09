@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -410,7 +411,7 @@ fun layout_height{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     mode: ViewMode,
-    lh: int,
+    lh: PxSumNat,
     width: int
 ): [h:nat] int(h) = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
 
@@ -423,7 +424,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     d: !DocOf(nD1, tD1),
     width: int,
     mode: ViewMode,
-    lh: int,
+    lh: PxSumNat,
     view: VisualViewport
 ): [h:nat] int(h) = let
     val height = layout_height(r, d, mode, lh, width)

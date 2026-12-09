@@ -18,7 +18,7 @@ fun clicked_source_row{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     line: int(l),
     docy: int,
-    lh: int
+    lh: PxSumNat
 ): @(int, int) = let
     val start = doc_line_start(d, line)
     val finish =
@@ -57,7 +57,7 @@ fun click_doc{nD1,tD1:nat}(
     pw: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
@@ -114,7 +114,7 @@ fun click_if{nD1,tD1:nat}(
     oy: int,
     pw: int,
     sc: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
@@ -143,7 +143,7 @@ fun tabs_click_impl_walk{n:nat} .<n>. (
     ox: int,
     oy: int,
     pw: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
@@ -236,7 +236,7 @@ fun point_was_raw_m{i:nat} .<i>. (
     idx: int(i),
     y: int,
     oy: int,
-    lh: int,
+    lh: PxSumNat,
     viewmode: ViewMode
 ): bool =
     case+ ts of

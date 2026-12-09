@@ -1,22 +1,26 @@
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
+staload "foundation/pixel.sats"
 
-(* line_height + padding; a negative line height is rejected visibly and the padding alone is returned. *)
-fun doc_math_block_height(line_height: int): [h:int | h >= 12] int(h)
+(* line_height + padding. *)
+fun doc_math_block_height{l:nat | l <= PX_SUM_MAX}(line_height: int(l)): int(l + 12)
 (* Heights are pixel extents: a negative sum is rejected visibly and read as 0. *)
-fun doc_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): [h:nat] int(h)
+fun doc_layout{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): [h:nat] int(h)
 fun doc_layout_mode{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int
 ): [h:nat] int(h)
 (* doc_layout_mode, timed as the doc_layout phase. *)
 fun doc_layout_clocked{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     is_read: int,
     colw: int
 ): [h:nat] int(h)
+
 (* Wrap columns, kept between 25 and 120 for any column width. *)
-fun doc_wrap_cols(colw: int): [w:int | 25 <= w; w <= 120] int(w)
+typedef WrapCols = [w:int | 25 <= w; w <= 120] int(w)
+
+fun doc_wrap_cols(colw: int): WrapCols

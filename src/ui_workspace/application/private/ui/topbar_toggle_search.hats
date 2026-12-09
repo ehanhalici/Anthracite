@@ -320,7 +320,7 @@ fun begin_editor_body_click(
     idx2: int,
     pane: int,
     doc_oy: int,
-    doc_lh: int,
+    doc_lh: PxSumNat,
     hit_y: int,
     is_ctrl: bool
 ): void = let

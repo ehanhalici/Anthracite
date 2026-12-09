@@ -138,7 +138,7 @@ typedef EmbedHitBox = @{
     y = int,
     width = int,
     scroll = int,
-    lh = int
+    lh = PxSumNat
 }
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
@@ -279,7 +279,7 @@ fun select_document{nD1,tD1:nat}(
     ox: int,
     width: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -341,7 +341,7 @@ fun select_tab{n:nat} .<n>. (
     y: int,
     ox: int,
     width: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -380,7 +380,7 @@ implement tabs_embed_select(f, r, tabs, index, x, y, ox, width, lh, vault, cache
         ox,
         width,
         if font_text_active(f) then
-            font_document_line_height(f, lh)
+            font_document_line_px(f, lh)
         else
             lh,
         vault,

@@ -1,3 +1,4 @@
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -99,7 +100,7 @@ fun visual_layout_prepare_band{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     mode: ViewMode,
-    lh: int,
+    lh: PxSumNat,
     view: VisualViewport
 ): [h:nat] int(h)
 (* One background step: shapes at most quota pending lines (the first one always) below, then

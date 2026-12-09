@@ -10,6 +10,7 @@
 #include "share/atspre_staload.hats"
 #include "support/test_errors.hats"
 #include "common.hats"
+staload "foundation/pixel.sats"
 staload "airlock.sats"
 staload "mem.sats"
 staload "os/fs.sats"
@@ -142,7 +143,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     r: !Rend,
     d: !DocOf(nD1, tD1),
     view: VisualViewport,
-    lh: int
+    lh: PxSumNat
 ): Nat =
     if ile(visual_layout_pending(d), 0) then
         0
@@ -156,7 +157,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
         drain(left - 1, f, r, d, view, lh)
     end
 
-fun shaped(f: !Font, r: !Rend, path: string, lh: int, parallel: string): Doc = let
+fun shaped(f: !Font, r: !Rend, path: string, lh: PxSumNat, parallel: string): Doc = let
     val () = workers_set_wrap(c_strcmp(parallel, "0") <> 0)
     var d: Doc = doc_open()
     val _ = doc_load(d, path)
@@ -189,7 +190,11 @@ in
     if n >= 0 then same_nodes(n, a, b, 0, 0) else 1
 end
 
-fun compare_docs{nD1,tD1,nD2,tD2:nat}(a: !DocOf(nD1, tD1), b: !DocOf(nD2, tD2), lh: int): Nat = let
+fun compare_docs{nD1,tD1,nD2,tD2:nat}(
+    a: !DocOf(nD1, tD1),
+    b: !DocOf(nD2, tD2),
+    lh: PxSumNat
+): Nat = let
     val ra = doc_visual_take(a)
     val rb = doc_visual_take(b)
     val rows = compare_rows(ra, rb)
@@ -217,7 +222,7 @@ fun runs{nD1,tD1:nat}{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     path: string,
-    lh: int,
+    lh: PxSumNat,
     reference: !DocOf(nD1, tD1),
     i: int,
     acc: Nat
@@ -241,7 +246,7 @@ fun runs_checked{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     path: string,
-    lh: int,
+    lh: PxSumNat,
     reference: !DocOf(nD1, tD1)
 ): Nat = let
     val n = airlock_int(count)
@@ -256,7 +261,7 @@ in
 end
 
 fun checked(f: !Font, r: !Rend): Nat = let
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val started = mono_ns()
     val reference = shaped(f, r, c_argv(1), lh, "0")
     val sequential = mono_ns() - started

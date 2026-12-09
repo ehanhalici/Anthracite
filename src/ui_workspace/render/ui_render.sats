@@ -135,7 +135,7 @@ fun memo_media_sub(index: int): string
 datavtype CacheList(n:int) =
     | CNil(0) of ()
     | {n:nat} CCons(n + 1) of (Buf, uint, int, int, CacheList(n))
-    | {n:nat} CEmbed(n + 1) of (Buf, EmbedSourceStamp, Doc, int, int, CacheList(n))
+    | {n:nat} CEmbed(n + 1) of (Buf, EmbedSourceStamp, Doc, int, PxSumNat, CacheList(n))
     | {n:nat} CSelection(n + 1) of (EmbeddedSelection, Buf, CacheList(n))
     | {n:nat} CView(n + 1) of (Buf, EmbedSourceStamp, EmbedViewState, CacheList(n))
     | {n:nat} CWork(n + 1) of (EmbedWorkState, EmbedPinsAll, CacheList(n))
@@ -196,7 +196,7 @@ fun tabs_embed_select(
     y: int,
     ox: int,
     width: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -213,7 +213,7 @@ fun draw_doc{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -328,7 +328,7 @@ fun tabs_click(
     ox: int,
     pw: int,
     scroll_hint: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
@@ -345,14 +345,14 @@ fun tabs_click_oy(
     ox: int,
     oy: int,
     pw: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
     hiti: &int >> _,
     i: int
 ): Tabs
-fun tabs_point_was_raw(ts: !Tabs, idx: int, y: int, oy: int, lh: int, viewmode: ViewMode): bool
+fun tabs_point_was_raw(ts: !Tabs, idx: int, y: int, oy: int, lh: PxSumNat, viewmode: ViewMode): bool
 fun caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -360,7 +360,7 @@ fun caret_xy{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     scratch: &Buf >> _,
     cx: &int >> _,
     cy: &int >> _
@@ -388,7 +388,7 @@ fun prepare_document_layout{nD1,tD1:nat}(
     c: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     colw: int,
     viewmode: ViewMode
 ): [h:nat] int(h)
@@ -403,7 +403,7 @@ fun draw_nodes{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scroll: int,
-    lh: int,
+    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,

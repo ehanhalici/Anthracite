@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -304,7 +305,7 @@ fun prepare_walk{nD1,tD1:nat}{n:nat} .<n>. (
     cache: &Cache >> _,
     r: !Rend,
     vault: !Buf,
-    lh: int,
+    lh: PxSumNat,
     width: int,
     mode: ViewMode
 ): [h:nat] int(h) = let

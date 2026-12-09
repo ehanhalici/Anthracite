@@ -1,3 +1,4 @@
+staload "foundation/pixel.sats"
 staload "os/fs.sats"
 staload "os/fs_buf.sats"
 staload "os/cstr.sats"
@@ -133,7 +134,13 @@ fun pixel{c,n,i:nat} .<n>. (
         pixel(left - 1, image, i + 1, height, found, acc + error)
     end
 
-fun selection{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), lh: int, endpos: int): Nat = let
+fun selection{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    lh: PxSumNat,
+    endpos: int
+): Nat = let
     val () = doc_set_caret_move(d, 0)
     val () = doc_set_caret_extend(d, endpos)
     val () = rend_begin(r, 640, 480)
@@ -151,7 +158,7 @@ in
     (errors + test_miss(igt(found, 0)))
 end
 
-fun caret{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: int): Nat = let
+fun caret{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): Nat = let
     var scratch = buf_make(256)
     val () = doc_set_caret_move(d, 0)
     val click = visual_click_source(f, d, 20, 20, 20, 20, 0, lh, scratch)
@@ -165,7 +172,7 @@ fun font_scope{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    lh: int,
+    lh: PxSumNat,
     endpos: int
 ): Nat = let
     var scratch = buf_make(256)
@@ -215,7 +222,7 @@ fun hard_lines(f: !Font, r: !Rend): Nat = let
     val () = doc_insert_buf(d, b, buf_len(b))
     val () = buf_free(b)
     val () = visual_layout_prepare(f, r, d, 600, ViewEdit)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val h = doc_layout_mode(d, lh, 0, 680)
     val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(doc_line_step(d, 0), imul(3, lh))
     val () = doc_free(d)
@@ -325,7 +332,7 @@ fun navigation(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_move(d, 0)
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
     var scratch = buf_make(256)
-    val height = doc_layout_mode(d, font_document_line_height(f, font_line_h(f)), 0, 170)
+    val height = doc_layout_mode(d, font_document_line_px(f, font_line_h(f)), 0, 170)
     val ts = TCons(d, buf_make(1), buf_make(1), 0, TNil())
     val (down, left) = tabs_visual_vertical(f, r, ts, 0, CMD_SELECT_DOWN(), scratch)
     val moved = igt(tabs_caret(down, 0), 0) andalso is_cmd(left, CMD_NONE())
@@ -341,7 +348,7 @@ fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val b = bytes("İŞİİ İŞİİ İŞİİ İŞİİ\n\nبِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ\n")
     val () = doc_insert_buf(d, b, buf_len(b))
     val () = buf_free(b)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
     val h = doc_layout_mode(d, lh, 0, 170)
     val count = doc_visual_line_rows(d, 0)
@@ -380,7 +387,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
     val () = doc_insert_buf(d, b, buf_len(b))
     val () = buf_free(b)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
     val h_orig = doc_layout_mode(d, lh, 0, 280)
     val n0 = (
@@ -1521,7 +1528,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = doc_set_cursor_active(d, true)
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val h_tot = doc_layout_mode(d, lh, 0, 800)
     val state = doc_visual_take(d)
     val ok_live =
@@ -1697,7 +1704,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     d: !DocOf(nD1, tD1),
     width: int,
     view: VisualViewport,
-    lh: int
+    lh: PxSumNat
 ): Nat =
     if ile(visual_layout_pending(d), 0) then
         0
@@ -1815,7 +1822,7 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     var deferred: Doc = doc_open()
     val () = deferred_text(deferred, lines)
     val () = doc_set_caret_move(deferred, 0)
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, full, width, ViewRead)
     val _ = doc_layout_mode(full, lh, 1, width)
     val view: VisualViewport = @{anchorLine = ~1, offset = 0, height = imul(lh, 6)}

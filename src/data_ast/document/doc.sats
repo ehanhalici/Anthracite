@@ -282,12 +282,17 @@ fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: bool): void
 fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int): @(int, int)
 fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int, line: int): bool
 fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): NodeKind
-fun doc_heading_scale_of(k: NodeKind): @(int, int)
-fun doc_heading_top_pad_of(k: NodeKind): [p:nat] int(p)
-fun doc_heading_bottom_pad_of(k: NodeKind): [p:nat] int(p)
+
+(* The line height scale of a heading, num / den: at most 2 (H1: 7 / 4). *)
+typedef HeadingScale = [n,d:pos | n <= 2 * d] @(int(n), int(d))
+
+fun doc_heading_scale_of(k: NodeKind): HeadingScale
+(* Heading pads are pixel constants: a top pad at most 14, a bottom pad at most 10. *)
+fun doc_heading_top_pad_of(k: NodeKind): [p:nat | p <= 14] int(p)
+fun doc_heading_bottom_pad_of(k: NodeKind): [p:nat | p <= 10] int(p)
 (* The pad above a heading of kind k on this line: its own top pad, and for every line but the
-   first also the gap that separates it from the section before. *)
-fun doc_heading_line_top_pad(line: int, k: NodeKind): [p:nat] int(p)
+   first also the gap that separates it from the section before (24). *)
+fun doc_heading_line_top_pad(line: int, k: NodeKind): [p:nat | p <= 38] int(p)
 (* Does a list item holding node i open on the node's own line? *)
 fun doc_node_on_list_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
 fun doc_node_in_quote{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool
@@ -468,7 +473,17 @@ fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, new
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)
-fun doc_codepoints{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): [c:nat] int(c)
+fun doc_codepoints{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    st: int,
+    en: int
+): [c:nat | c <= DOC_TEXT_MAX] int(c)
+(* The code points of [st, en) of the text: at most its bytes. *)
+fun doc_codepoints_span{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e)
+): [c:nat | c <= e - s] int(c)
 (* The offset k code points after st, stopping at en or the end of the text; st
    itself when k <= 0. ByteOffset: it echoes a caller's arbitrary start, which can be negative. *)
 fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): ByteOffset

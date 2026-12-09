@@ -63,16 +63,19 @@ in
         p
 end
 
-fun count{n,t:nat}{l,p,c:nat | p <= l; l <= t; c <= p} .<l-p>. (
+(* From a start s: the steps taken c are at most the bytes walked p - s, so the count is at most
+   the bytes l - s of the walk. *)
+fun count{n,t:nat}{s,l,p,c:nat | s <= p; p <= l; l <= t; c <= p - s} .<l-p>. (
     d: !DocOf(n, t),
+    from: int(s),
     l: int(l),
     p: int(p),
     total: int(c)
-): [r:nat] int(r) = let
+): [r:nat | r <= l - s] int(r) = let
     prval () = doc_bounds(d)
 in
     if p < l then
-        count(d, l, next(d, p, l), total + 1)
+        count(d, from, l, next(d, p, l), total + 1)
     else
         total
 end
@@ -88,9 +91,13 @@ fun advance_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t), l: int(l), start: int, 
         | @{found = false, at = _} => start
     )
 
-fun count_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t), l: int(l), start: int): [r:nat] int(r) =
+fun count_to{n,t:nat}{l:nat | l <= t}(
+    d: !DocOf(n, t),
+    l: int(l),
+    start: int
+): [r:nat | r <= l] int(r) =
     case+ text_ix(l, start) of
-    | @{found = true, at = p} => count(d, l, p, 0)
+    | @{found = true, at = p} => count(d, p, l, p, 0)
     | @{found = false, at = _} => 0
 
 (* The limit is parsed once against [0, t]: a limit inside is used, one past the text is the
@@ -108,9 +115,16 @@ in
 end
 
 implement doc_codepoints(d, start, limit) = let
+    prval () = doc_bounds(d)
     val t = doc_text_len(d)
 in
     case+ text_ix(t + 1, limit) of
     | @{found = true, at = l} => count_to(d, l, start)
     | @{found = false, at = _} => if ilt(limit, 0) then 0 else count_to(d, t, start)
+end
+
+implement doc_codepoints_span(d, st, en) = let
+    prval () = doc_bounds(d)
+in
+    if st < en then count(d, st, en, st, 0) else 0
 end
