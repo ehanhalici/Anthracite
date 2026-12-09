@@ -345,10 +345,10 @@ fun settings_press(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int
+    x: Px,
+    y: Px,
+    w: PxPos,
+    h: PxSumPos
 ): void = let
     val () = font_set_px(f, settings_font_px(s, w, h))
     val g = settings_geo(f, r, w, h)
@@ -373,8 +373,8 @@ fun settings_drag(
     s: &App_record >> _,
     x: int,
     y: int,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxSumPos
 ): void = let
     val () = font_set_px(f, settings_font_px(s, w, h))
     val g = settings_geo(f, r, w, h)

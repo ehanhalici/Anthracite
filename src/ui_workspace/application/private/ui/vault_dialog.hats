@@ -170,13 +170,13 @@ fun vault_fit_visible(
     else
         @{rows = 0, used = iadd(lh, arith_mul(VAULT_DIALOG_ROW_PADDING, 2))}
 
-fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = let
+fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo = let
     val lh = font_line_h(f)
     val pad = VAULT_DIALOG_PADDING
     val gap = VAULT_DIALOG_SECTION_GAP
     val dw = imin(
-        isub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
-        imax(VAULT_DIALOG_MIN_WIDTH, idiv(imul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
+        arith_sub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        imax(VAULT_DIALOG_MIN_WIDTH, arith_ndiv(arith_mul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
     )
     val list_w = isub(dw, imul(pad, 2))
     val input_h = arith_add(lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
@@ -189,8 +189,8 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = le
         arith_add(arith_add(input_h, VAULT_DIALOG_HINT_GAP), arith_add(lh, pad))
     )
     val max_h = imin(
-        isub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
-        idiv(imul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
+        arith_sub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        arith_ndiv(arith_mul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
     )
     val avail = imax(vault_row_height(lh, 1), isub(isub(max_h, rows_y), below))
     val fit = vault_fit_visible(f, r, s, list_w, lh, avail)
@@ -605,7 +605,7 @@ in
     draw_vault_hint(f, r, s, g)
 end
 
-fun draw_vault_select(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_vault_select(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () =

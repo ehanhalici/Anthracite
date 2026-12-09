@@ -338,7 +338,7 @@ in
     )
 end
 
-fun name_tip_show(f: !Font, r: !Rend, text: &Buf >> _, tip: NameTip, w: int, h: int): void = let
+fun name_tip_show(f: !Font, r: !Rend, text: &Buf >> _, tip: NameTip, w: PxPos, h: PxPos): void = let
     val n = buf_len(text)
     var seg: Buf = buf_make(64)
     val () = name_tip_box(f, r, text, seg, tip, n, w, h)
@@ -348,7 +348,7 @@ end
 
 (* With the pointer on the list: finds the cut row under it, keeps its wait and draws its
    box once the wait is over. *)
-fun name_tip_frame(f: !Font, r: !Rend, s: &App_record >> _, w: int, h: int): void = let
+fun name_tip_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void = let
     val () = font_set_px(f, s.fontpx)
     var text: Buf = buf_make(0)
     val tip = name_tip_find(f, r, s, text)
@@ -363,7 +363,7 @@ in
 end
 
 (* Away from the list (most frames) nothing is measured or allocated. *)
-fun draw_name_tip(f: !Font, r: !Rend, s: &App_record >> _, w: int, h: int): void =
+fun draw_name_tip(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void =
     if name_tip_over_list(s) then
         name_tip_frame(f, r, s, w, h)
     else

@@ -151,7 +151,7 @@ typedef OverlaySnap = @{
     settings = bool
 }
 
-fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: int, h: int): void = let
+fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
     val menu_open = not(is_menu_none(ov.menu))
     val mh = if menu_open then menu_var_height(ov.mv) else 0
     val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso igt(menu_sub_count(ov.sub), 0)
@@ -207,7 +207,7 @@ fun app_overlay_state(a: !App): OverlaySnap =
             result
         end
 
-fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () = draw_file_drag_overlay(f, r, s, w, h)

@@ -56,12 +56,12 @@ in
     imin(chosen, imax(UI_FONT_PX_MIN, fits))
 end
 
-fun merge_geo(f: !Font, r: !Rend, w: int, h: int, context: int): MergeGeo = let
+fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: int): MergeGeo = let
     val lh = imax(18, font_line_h(f))
     val mx = MERGE_MARGIN
     val my = MERGE_MARGIN
-    val dw = imax(320, isub(w, arith_mul(MERGE_MARGIN, 2)))
-    val dh = imax(240, isub(h, arith_mul(MERGE_MARGIN, 2)))
+    val dw = imax(320, arith_sub(w, arith_mul(MERGE_MARGIN, 2)))
+    val dh = imax(240, arith_sub(h, arith_mul(MERGE_MARGIN, 2)))
     val choice = imax(MERGE_BUTTON_MIN, lh)
     val gutter = iadd(imul(choice, 2), arith_mul(MERGE_BUTTON_GAP, 2))
     val col_w = imax(60, idiv(isub(isub(dw, arith_mul(MERGE_PAD, 2)), imul(gutter, 2)), 3))
@@ -923,7 +923,7 @@ in
         end
 end
 
-fun draw_merge_window(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_merge_window(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () =

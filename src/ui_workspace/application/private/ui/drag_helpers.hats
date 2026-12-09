@@ -311,12 +311,12 @@ in
         ()
 end
 
-fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: int, h: int): void =
+fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): void =
     if is_drag_file(s.drag) then let
         val sidew = if not(is_side_none(s.side)) then s.sidew else 0
         val mid = iadd(sidew, idiv(isub(w, sidew), 2))
         val th = s.tb_h
-        val eh = isub(h, th)
+        val eh = arith_sub(h, th)
     in
         if ilt(s.hoverx, sidew) then
             draw_file_drag_sidebar_target(f, r, s, h)

@@ -6,7 +6,7 @@
 #define FIT_FONTS 5
 macdef FIT_MERGE_SCALE_MAX = 300
 
-fun fit_width(i: int): int =
+fun fit_width(i: int): PxPos =
     if ieq(i, 0) then
         800
     else if ieq(i, 1) then
@@ -24,7 +24,7 @@ fun fit_width(i: int): int =
     else
         3840
 
-fun fit_height(i: int): int =
+fun fit_height(i: int): PxPos =
     if ieq(i, 0) then
         600
     else if ieq(i, 1) then
@@ -57,7 +57,7 @@ fun fit_font(i: int): int =
 fun fit_text(f: !Font, r: !Rend, text: string): int =
     font_width(f, r, c_str_ptr(text), c_strlen(text))
 
-fun fit_check(ok: bool, what: string, w: int, h: int, px: int): bool = let
+fun fit_check(ok: bool, what: string, w: PxPos, h: PxPos, px: int): bool = let
     val () =
         if ok then
             ()
@@ -76,10 +76,10 @@ in
     ok
 end
 
-fun fit_inside(x: int, y: int, dw: int, dh: int, w: int, h: int): bool =
+fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
     ige(x, 0) andalso ige(y, 0) andalso ile(iadd(x, dw), w) andalso ile(iadd(y, dh), h)
 
-fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: int, h: int, px: int): bool = let
+fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: int): bool = let
     val right = iadd(g.mx, g.dw)
     val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "settings_window", w, h, px)
     val rows = fit_check(
@@ -111,7 +111,7 @@ in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
 end
 
-fun fit_settings(f: !Font, r: !Rend, s: &App_record >> _, w: int, h: int, font: int): bool = let
+fun fit_settings(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos, font: int): bool = let
     val () = s.fontpx := font
     val px = settings_font_px(s, w, h)
     val () = font_set_px(f, px)
@@ -120,7 +120,7 @@ in
     fit_settings_geo(f, r, g, w, h, font)
 end
 
-fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: int, h: int, px: int): bool = let
+fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int): bool = let
     val right = iadd(g.mx, g.dw)
     val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "merge_window", w, h, px)
     val columns = fit_check(ile(iadd(g.x_theirs, g.col_w), right), "merge_columns", w, h, px)
@@ -173,8 +173,8 @@ fun fit_merge(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    w: int,
-    h: int,
+    w: PxPos,
+    h: PxPos,
     font: int,
     scale: int
 ): bool = let

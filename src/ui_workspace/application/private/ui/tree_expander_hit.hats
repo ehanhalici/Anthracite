@@ -859,10 +859,10 @@ fun search_status_text(state: int, hn: int, qlen: int, scope: int): string =
         "Arama tamamlandı"
 
 (* A bar beside the results only when they do not all fit, as the file tree's. *)
-fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: int, sidew: int, h: int): void = let
+fun draw_search_scroll_bar(r: !Rend, s: &App_record, total: int, sidew: PxPos, h: PxPos): void = let
     val g = s.search_layout
     val hover =
-        ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH))
+        ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
             andalso ilt(s.hoverx, sidew)
             andalso ige(s.hovery, g.resultsTop)
     val dragged = is_drag_search_scroll(s.drag)
@@ -870,10 +870,10 @@ in
     if igt(g.rows, 0) andalso igt(total, g.rows) then
         ui_scroll_bar(
             r,
-            isub(sidew, 8),
+            arith_sub(sidew, 8),
             g.resultsTop,
             8,
-            isub(h, g.resultsTop),
+            arith_sub(h, g.resultsTop),
             Vertical,
             total,
             g.rows,
@@ -1099,7 +1099,14 @@ in
     end
 end
 
-fun draw_tree_row(f: !Font, r: !Rend, s: &App_record, source: int, viewrow: int, sidew: int): void =
+fun draw_tree_row(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    source: int,
+    viewrow: int,
+    sidew: PxPos
+): void =
     case+ tree_meta_row(s.tmeta, source) of
     | ~Some_vt(row) => draw_tree_row_at(f, r, s, source, viewrow, sidew, row)
     | ~None_vt() => ()
@@ -1111,7 +1118,7 @@ fun file_rows_with_fuel{n:nat} .<n>. (
     r: !Rend,
     s: &App_record,
     viewrow: int,
-    sidew: int
+    sidew: PxPos
 ): void =
     if left = 0 then
         ()
@@ -1125,10 +1132,10 @@ fun file_rows_with_fuel{n:nat} .<n>. (
             ()
     end
 
-fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): void = let
+fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSumPos): void = let
     val top_y = tree_top_y_of(s)
     (* clamp: a window shorter than the tree top leaves no height for rows *)
-    val visible_h = imax(0, isub(h, top_y))
+    val visible_h = imax(0, arith_sub(h, top_y))
     val () = tree_clamp_scroll(s, h)
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)
@@ -1140,7 +1147,7 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): 
         else
             println!("event=draw_sidebar_files status=rejected reason=negative_row_count")
     val shover =
-        ige(s.hoverx, isub(sidew, UI_SCROLLBAR_HIT_WIDTH))
+        ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
             andalso ilt(s.hoverx, sidew)
             andalso ige(s.hovery, top_y)
     val sdrag = is_drag_tree_scroll(s.drag)
@@ -1148,7 +1155,7 @@ in
     if igt(total, rows) then
         ui_scroll_bar(
             r,
-            isub(sidew, 8),
+            arith_sub(sidew, 8),
             top_y,
             8,
             visible_h,

@@ -357,10 +357,10 @@ fun merge_press(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int
+    x: Px,
+    y: Px,
+    w: PxPos,
+    h: PxPos
 ): void = let
     val () = font_set_px(f, merge_font_px(s, w))
     val g = merge_geo(f, r, w, h, s.run.merge_context)

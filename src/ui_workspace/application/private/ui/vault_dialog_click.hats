@@ -85,10 +85,10 @@ fun handle_vault_select_click(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int
+    x: Px,
+    y: Px,
+    w: PxPos,
+    h: PxPos
 ): void = let
     val () = font_set_px(f, s.fontpx)
     val g = vault_geo(f, r, s, w, h)

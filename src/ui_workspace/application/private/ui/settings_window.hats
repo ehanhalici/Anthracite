@@ -56,7 +56,7 @@ fun settings_room(size: int, least: int): int =
     imax(least, isub(size, arith_mul(SETTINGS_MARGIN, 2)))
 
 (* The window's text size in a (w, h) application window. *)
-fun settings_font_px(s: &App_record, w: int, h: int): int = let
+fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): int = let
     val chosen = (
         if is_drag_editor_font_slider(s.drag) then
             s.settings_drag_px
@@ -108,7 +108,7 @@ fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS-k>. (
 (* The largest window of the ratio that fits (w, h) with the margins, SETTINGS_MAX_H tall
    at most; where that is too low for the left column it grows taller. The font must be
    set to settings_font_px. *)
-fun settings_geo(f: !Font, r: !Rend, w: int, h: int): SettingsGeo = let
+fun settings_geo(f: !Font, r: !Rend, w: PxPos, h: PxSumPos): SettingsGeo = let
     val lh = imax(14, font_line_h(f))
     val btn_h = iadd(lh, idiv(lh, 2))
     val row_h = btn_h
@@ -1230,7 +1230,7 @@ in
         ()
 end
 
-fun draw_settings_window(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun draw_settings_window(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () =

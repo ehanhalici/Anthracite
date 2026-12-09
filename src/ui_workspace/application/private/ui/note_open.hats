@@ -72,20 +72,20 @@ fun app_notice_clear(a: !App): void =
             fold@(a)
         end
 
-fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
+fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
             val () =
                 if igt(buf_len(s.notice), 0) then let
-                    val bw = imin(NOTICE_MAX_W, isub(w, arith_mul(NOTICE_X, 2)))
-                    val y = isub(h, arith_add(NOTICE_H, NOTICE_X))
+                    val bw = imin(NOTICE_MAX_W, arith_sub(w, arith_mul(NOTICE_X, 2)))
+                    val y = arith_sub(h, arith_add(NOTICE_H, NOTICE_X))
                     val () = ui_pane_begin(r, NOTICE_X, y, bw, NOTICE_H, col_danger_soft())
                 in
                     draw_s(
                         f,
                         r,
                         arith_add(NOTICE_X, 10),
-                        iadd(y, 7),
+                        arith_add(y, 7),
                         buffer_c_string(s.notice),
                         col_text()
                     )
