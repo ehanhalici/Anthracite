@@ -91,7 +91,7 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
     end
 
 fun topbar_btn_x(idx: int): int =
-    iadd(UI_TOPBAR_LEFT_PAD, imul(idx, iadd(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
+    iadd(UI_TOPBAR_LEFT_PAD, imul(idx, arith_add(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
 
 fun topbar_mode_btn_x(w: int, modew: PxSumNat): int = isub(w, arith_add(modew, 10))
 

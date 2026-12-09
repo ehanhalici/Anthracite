@@ -139,8 +139,9 @@ vtypedef App_record = @{
     vnames = Buf,
     vmeta = Buf,
     vcnt = int,
-    hoverx = int,
-    hovery = int,
+    hoverx = Px,
+    (* the pointer row: a motion writes a Px, a self-test a tree row below the document top *)
+    hovery = PxSum,
     sidew = PxPos,
     btnw = PxNat,
     modew = PxSumNat,

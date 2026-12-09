@@ -52,7 +52,8 @@ typedef SettingsGeo = @{
     button_w = int
 }
 
-fun settings_room(size: int, least: int): int = imax(least, isub(size, imul(SETTINGS_MARGIN, 2)))
+fun settings_room(size: int, least: int): int =
+    imax(least, isub(size, arith_mul(SETTINGS_MARGIN, 2)))
 
 (* The window's text size in a (w, h) application window. *)
 fun settings_font_px(s: &App_record, w: int, h: int): int = let
@@ -136,7 +137,7 @@ in
         nav_w = nav_w,
         cx = iadd(mx, iadd(nav_w, SETTINGS_PAD)),
         cy = cy,
-        cw = isub(dw, iadd(nav_w, imul(SETTINGS_PAD, 2))),
+        cw = isub(dw, iadd(nav_w, arith_mul(SETTINGS_PAD, 2))),
         ch = imax(lh, isub(iadd(my, dh), iadd(cy, 10))),
         close_x = isub(iadd(mx, dw), iadd(btn_h, 12)),
         close_y = iadd(my, 10),
@@ -354,7 +355,7 @@ fun shortcuts_item(i: int): SetItem =
 
 fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
-    | SetGeneral() => iadd(GENERAL_FIXED, 6)
+    | SetGeneral() => arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
     | SetEditor() => 7
     | SetSaving() => 7
@@ -617,7 +618,7 @@ fun settings_slider_px(x: int, g: SettingsGeo): int = let
     val tw = settings_slider_w(g)
     (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
     val rel = imax(0, imin(tw, isub(x, g.cx)))
-    val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+    val span = arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
 in
     iadd(UI_FONT_PX_MIN, idiv(iadd(imul(rel, span), idiv(tw, 2)), tw))
 end
@@ -664,7 +665,7 @@ fun draw_slider_item(
     val () = buf_free(b)
     val sy = slider_track_y(g, y)
     val clamped = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, px))
-    val span = isub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+    val span = arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
     val fill_w = idiv(imul(isub(clamped, UI_FONT_PX_MIN), tw), span)
     val knob_x = imax(
         g.cx,

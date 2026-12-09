@@ -77,14 +77,14 @@ fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
     | @APP(s) => let
             val () =
                 if igt(buf_len(s.notice), 0) then let
-                    val bw = imin(NOTICE_MAX_W, isub(w, imul(NOTICE_X, 2)))
-                    val y = isub(h, iadd(NOTICE_H, NOTICE_X))
+                    val bw = imin(NOTICE_MAX_W, isub(w, arith_mul(NOTICE_X, 2)))
+                    val y = isub(h, arith_add(NOTICE_H, NOTICE_X))
                     val () = ui_pane_begin(r, NOTICE_X, y, bw, NOTICE_H, col_danger_soft())
                 in
                     draw_s(
                         f,
                         r,
-                        iadd(NOTICE_X, 10),
+                        arith_add(NOTICE_X, 10),
                         iadd(y, 7),
                         buffer_c_string(s.notice),
                         col_text()

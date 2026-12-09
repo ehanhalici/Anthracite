@@ -127,7 +127,7 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: int, h: int, px: int): boo
     val room =
         fit_check(ige(g.col_w, fit_text(f, r, "0123456789ab")), "merge_column_text", w, h, px)
     val heads = fit_check(
-        ige(g.col_w, iadd(fit_text(f, r, "Dışarıdaki"), imul(MERGE_LINE_PAD, 2))),
+        ige(g.col_w, iadd(fit_text(f, r, "Dışarıdaki"), arith_mul(MERGE_LINE_PAD, 2))),
         "merge_heading",
         w,
         h,
@@ -141,7 +141,10 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: int, h: int, px: int): boo
         px
     )
     val status = fit_check(
-        ige(isub(g.later_x, iadd(g.mx, imul(MERGE_PAD, 2))), fit_text(f, r, "3 karar bekliyor")),
+        ige(
+            isub(g.later_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
+            fit_text(f, r, "3 karar bekliyor")
+        ),
         "merge_status",
         w,
         h,

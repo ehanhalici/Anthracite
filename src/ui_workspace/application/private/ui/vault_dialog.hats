@@ -103,7 +103,7 @@ fun vault_path_lines_loop{n:nat} .<n>. (
     end
 
 fun vault_path_text_width(list_w: int): int =
-    imax(40, isub(list_w, iadd(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET)))
+    imax(40, isub(list_w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET)))
 
 fun vault_row_lines(f: !Font, r: !Rend, s: &App_record, list_w: int, vi: int): int = let
     var nbuf = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
@@ -127,7 +127,7 @@ in
 end
 
 fun vault_row_height(lh: int, lines: int): int =
-    iadd(imul(VAULT_DIALOG_ROW_PADDING, 2), imul(lh, iadd(1, lines)))
+    iadd(arith_mul(VAULT_DIALOG_ROW_PADDING, 2), imul(lh, iadd(1, lines)))
 
 (* ---- Geometri ---- *)
 
@@ -168,25 +168,25 @@ fun vault_fit_visible(
     if igt(s.vcnt, 0) then
         vault_fit_rows(VAULT_DIALOG_MAX_ROWS, f, r, s, list_w, lh, 0, 0, avail)
     else
-        @{rows = 0, used = iadd(lh, imul(VAULT_DIALOG_ROW_PADDING, 2))}
+        @{rows = 0, used = iadd(lh, arith_mul(VAULT_DIALOG_ROW_PADDING, 2))}
 
 fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = let
     val lh = font_line_h(f)
     val pad = VAULT_DIALOG_PADDING
     val gap = VAULT_DIALOG_SECTION_GAP
     val dw = imin(
-        isub(w, imul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        isub(w, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
         imax(VAULT_DIALOG_MIN_WIDTH, idiv(imul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
     )
     val list_w = isub(dw, imul(pad, 2))
-    val input_h = iadd(lh, imul(VAULT_DIALOG_INPUT_PADDING, 2))
+    val input_h = iadd(lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
     val rows_y = iadd(iadd(pad, imul(lh, 2)), iadd(imul(gap, 2), iadd(lh, VAULT_DIALOG_LINE_GAP)))
     val below = iadd(
         iadd(imul(gap, 2), iadd(lh, VAULT_DIALOG_LINE_GAP)),
         iadd(iadd(input_h, VAULT_DIALOG_HINT_GAP), iadd(lh, pad))
     )
     val max_h = imin(
-        isub(h, imul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
+        isub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
         idiv(imul(h, VAULT_DIALOG_MAX_HEIGHT_PERCENT), 100)
     )
     val avail = imax(vault_row_height(lh, 1), isub(isub(max_h, rows_y), below))
@@ -224,22 +224,22 @@ in
         divider_y = isub(label_y, idiv(gap, 2)),
         label_y = label_y,
         input_y = input_y,
-        input_w = isub(list_w, iadd(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)),
+        input_w = isub(list_w, arith_add(VAULT_DIALOG_BUTTON_WIDTH, VAULT_DIALOG_FIELD_GAP)),
         hint_y = hint_y
     }
 end
 
-fun vault_input_h(g: VaultGeo): int = iadd(g.lh, imul(VAULT_DIALOG_INPUT_PADDING, 2))
+fun vault_input_h(g: VaultGeo): int = iadd(g.lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
 
 fun vault_row_x(g: VaultGeo): int = iadd(g.mx, isub(g.list_x, VAULT_DIALOG_ROW_GAP))
 
-fun vault_row_w(g: VaultGeo): int = iadd(g.list_w, imul(VAULT_DIALOG_ROW_GAP, 2))
+fun vault_row_w(g: VaultGeo): int = iadd(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
 
 fun vault_button_x(g: VaultGeo): int =
-    isub(iadd(g.mx, g.dw), iadd(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
+    isub(iadd(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
 
 fun vault_close_x(g: VaultGeo): int =
-    isub(iadd(g.mx, g.dw), iadd(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
+    isub(iadd(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
 
 fun vault_close_y(g: VaultGeo): int =
     iadd(g.my, isub(VAULT_DIALOG_PADDING, idiv(isub(VAULT_DIALOG_CLOSE_SIZE, g.lh), 2)))
@@ -351,7 +351,7 @@ fun draw_vault_row_texts(
 ): void = let
     val tx = iadd(x, VAULT_DIALOG_TEXT_INSET)
     val ty = iadd(y, VAULT_DIALOG_ROW_PADDING)
-    val tw = isub(w, iadd(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET))
+    val tw = isub(w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET))
     val icon_y = iadd(ty, idiv(isub(g.lh, VAULT_DIALOG_ICON_SIZE), 2))
     val () = ui_draw_icon(
         f,
@@ -587,7 +587,7 @@ fun draw_vault_card(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
         r,
         lx,
         iadd(g.my, iadd(VAULT_DIALOG_PADDING, iadd(g.lh, VAULT_DIALOG_LINE_GAP))),
-        isub(g.dw, imul(VAULT_DIALOG_PADDING, 2)),
+        isub(g.dw, arith_mul(VAULT_DIALOG_PADDING, 2)),
         g.lh,
         0,
         0,

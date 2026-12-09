@@ -51,7 +51,7 @@ macdef MERGE_FIT_COLS = 40
 
 fun merge_font_px(s: &App_record, w: int): int = let
     val chosen = idiv(imul(s.doc_fontpx, s.run.merge_scale), 100)
-    val fits = idiv(isub(w, imul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
+    val fits = idiv(isub(w, arith_mul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
 in
     imin(chosen, imax(UI_FONT_PX_MIN, fits))
 end
@@ -60,15 +60,15 @@ fun merge_geo(f: !Font, r: !Rend, w: int, h: int, context: int): MergeGeo = let
     val lh = imax(18, font_line_h(f))
     val mx = MERGE_MARGIN
     val my = MERGE_MARGIN
-    val dw = imax(320, isub(w, imul(MERGE_MARGIN, 2)))
-    val dh = imax(240, isub(h, imul(MERGE_MARGIN, 2)))
+    val dw = imax(320, isub(w, arith_mul(MERGE_MARGIN, 2)))
+    val dh = imax(240, isub(h, arith_mul(MERGE_MARGIN, 2)))
     val choice = imax(MERGE_BUTTON_MIN, lh)
-    val gutter = iadd(imul(choice, 2), imul(MERGE_BUTTON_GAP, 2))
-    val col_w = imax(60, idiv(isub(isub(dw, imul(MERGE_PAD, 2)), imul(gutter, 2)), 3))
+    val gutter = iadd(imul(choice, 2), arith_mul(MERGE_BUTTON_GAP, 2))
+    val col_w = imax(60, idiv(isub(isub(dw, arith_mul(MERGE_PAD, 2)), imul(gutter, 2)), 3))
     val x_ours = iadd(mx, MERGE_PAD)
     val x_mid = iadd(iadd(x_ours, col_w), gutter)
     val btn_h = iadd(lh, 18)
-    val head_y = iadd(my, iadd(btn_h, imul(MERGE_PAD, 1)))
+    val head_y = iadd(my, iadd(btn_h, arith_mul(MERGE_PAD, 1)))
     val body_y = iadd(head_y, iadd(lh, 15))
     val foot_y = isub(iadd(my, dh), iadd(btn_h, MERGE_PAD))
     val right = isub(iadd(mx, dw), MERGE_PAD)
@@ -257,7 +257,7 @@ in
     iadd(iadd(a, b), marker)
 end
 
-fun merge_text_w(g: MergeGeo): int = imax(20, isub(g.col_w, imul(MERGE_LINE_PAD, 2)))
+fun merge_text_w(g: MergeGeo): int = imax(20, isub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
 
 fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int): int = let
     val k = merge_chunk(m, c)
@@ -276,7 +276,7 @@ fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int):
         | ChunkConflict() => true
     ): bool
 in
-    iadd(if change then imax(text_h, g.choice) else text_h, imul(MERGE_BLOCK_PAD, 2))
+    iadd(if change then imax(text_h, g.choice) else text_h, arith_mul(MERGE_BLOCK_PAD, 2))
 end
 
 (* The y (from the top of the body) and height of every chunk, then the total. *)
@@ -757,7 +757,7 @@ fun merge_draw_titles(f: !Font, r: !Rend, g: MergeGeo, path: !Buf): void = let
         r,
         iadd(g.mx, MERGE_PAD),
         iadd(g.my, MERGE_HEADER_Y),
-        isub(g.apply_x, iadd(g.mx, imul(MERGE_PAD, 2))),
+        isub(g.apply_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
         g.btn_h,
         0,
         0,
@@ -799,7 +799,7 @@ fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: int, hx: int, hy
         r,
         iadd(g.mx, MERGE_PAD),
         g.foot_y,
-        isub(g.later_x, iadd(g.mx, imul(MERGE_PAD, 2))),
+        isub(g.later_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
         g.btn_h,
         0,
         0,

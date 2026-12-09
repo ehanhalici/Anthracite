@@ -326,11 +326,11 @@ in
         ts
 end
 
-fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, x: int): Tabs =
+fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, x: Px): Tabs =
     if ilt(row, 0) orelse ige(row, s.hn) then
         ts
     else if search_row_is_header(s.hmeta, row) then (
-        if ilt(x, iadd(SEARCH_LEFT_PIXELS, 20)) then let
+        if ilt(x, arith_add(SEARCH_LEFT_PIXELS, 20)) then let
             val toggled = search_toggle_group(s.hmeta, s.ixq, row)
             val () =
                 if toggled then
@@ -350,7 +350,9 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, 
         open_hit(pf | s, ts, row, On)
     end
 
-fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: int, y: int): Tabs = let
+(* x is the pointer column (DownHit); y stays int: the self-tests click rows of the search geometry
+   (SearchPx), which is no screen coordinate bound. *)
+fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: int): Tabs = let
     val () = s.editor_focused := Off
     val scope = search_scope_hit(s.search_layout, x, y)
     val on_bar =
@@ -370,7 +372,7 @@ in
     in
         ts
     end else if ige(y, s.search_layout.queryTop)
-        andalso ilt(y, iadd(s.search_layout.queryTop, s.search_layout.queryHeight))
+        andalso ilt(y, arith_add(s.search_layout.queryTop, s.search_layout.queryHeight))
     then
         (s.qfocus := On; ts)
     else let

@@ -467,7 +467,7 @@ fun chk_tabs_width_m{n:nat} .<n>. (rem: int(n), fnt: !Font, r: !Rend, nt: int): 
         true
     else let
         val tw = tab_box_width_for_bar(800, nt)
-        val text_w = isub(tw, iadd(8, 26))
+        val text_w = isub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
         val tlen = c_strlen(title)
         val ell_w = font_width(fnt, r, c_str_ptr("…"), 3)

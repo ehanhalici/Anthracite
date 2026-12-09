@@ -41,16 +41,18 @@ in
 end
 
 (* The pointer on tree row `row` at time now; true when a box is shown after the frame. *)
-fun selftest_tip_frame(
+fun selftest_tip_frame{row:nat | row <= 1}(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    x: int,
-    row: int,
+    x: Px,
+    row: int(row),
     now: Instant
 ): bool = let
     val () = s.hoverx := x
-    val () = s.hovery := iadd(tree_top_y_of(s), iadd(imul(row, SCROLL_TEST_ROW_PIXELS), 16))
+    val () =
+        s.hovery :=
+            arith_add(tree_top_y_of(s), arith_add(arith_mul(row, SCROLL_TEST_ROW_PIXELS), 16))
     val () = s.now := now
     val () = draw_name_tip(f, r, s, 800, 600)
     val key = s.tip_key

@@ -763,7 +763,7 @@ fun draw_search_match_row(
     val match = imin(length, hit.match_at)
     val count = imin(isub(length, match), hit.match_length)
     val g = s.search_layout
-    val cx = iadd(SEARCH_LEFT_PIXELS, 4)
+    val cx = arith_add(SEARCH_LEFT_PIXELS, 4)
     val cy = iadd(y, 2)
     val cw = imax(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
     val ch = imax(16, isub(g.rowHeight, 4))
@@ -919,7 +919,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         r,
         SEARCH_LEFT_PIXELS,
         g.buttonTop,
-        isub(sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        isub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         g.buttonHeight,
         "Kasa",
         "Belge",
@@ -937,7 +937,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         r,
         SEARCH_LEFT_PIXELS,
         g.queryTop,
-        isub(sidew, imul(2, SEARCH_LEFT_PIXELS)),
+        isub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         g.queryHeight,
         s.query,
         qcaret,

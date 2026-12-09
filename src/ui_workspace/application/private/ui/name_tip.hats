@@ -109,7 +109,7 @@ in
     else
         @{
             key = iadd(imul(source, 2), 1),
-            x = iadd(SEARCH_LEFT_PIXELS, 24),
+            x = arith_add(SEARCH_LEFT_PIXELS, 24),
             top = top,
             bottom = iadd(top, hdr_h)
         }
@@ -275,7 +275,13 @@ in
 end
 
 fun name_tip_text_room(w: int): int =
-    imax(40, isub(imin(NAME_TIP_MAX_W, isub(w, imul(NAME_TIP_MARGIN, 2))), imul(NAME_TIP_PAD_X, 2)))
+    imax(
+        40,
+        isub(
+            imin(NAME_TIP_MAX_W, isub(w, arith_mul(NAME_TIP_MARGIN, 2))),
+            arith_mul(NAME_TIP_PAD_X, 2)
+        )
+    )
 
 (* The box under the row, or above it when the window ends first; kept inside the window.
    bytes is the length of text: each line takes at least one byte, so it bounds the lines. *)
@@ -291,8 +297,8 @@ fun name_tip_box{k:nat}(
 ): void = let
     val room = name_tip_text_room(w)
     val @(lines, widest) = name_tip_measure(bytes, f, r, text, 0, room, seg, 0, 0)
-    val bw = iadd(widest, imul(NAME_TIP_PAD_X, 2))
-    val bh = iadd(imul(lines, font_line_h(f)), imul(NAME_TIP_PAD_Y, 2))
+    val bw = iadd(widest, arith_mul(NAME_TIP_PAD_X, 2))
+    val bh = iadd(imul(lines, font_line_h(f)), arith_mul(NAME_TIP_PAD_Y, 2))
     val px =
         imax(NAME_TIP_MARGIN, imin(isub(tip.x, NAME_TIP_PAD_X), isub(w, iadd(bw, NAME_TIP_MARGIN))))
     val below = iadd(tip.bottom, 4)

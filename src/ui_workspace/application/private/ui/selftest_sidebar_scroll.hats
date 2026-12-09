@@ -191,7 +191,7 @@ in
 end
 
 (* A press on the search panel, as the sidebar routes it. *)
-fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: int, y: int): void = let
+fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: Px, y: int): void = let
     val old = s.tabs
     val () = s.tabs := TNil()
     val next = handle_search_click(pf | s, old, x, y)
@@ -210,7 +210,7 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
     val over = igt(search_visible_count(s.hmeta, s.ixq), g.rows) andalso igt(g.rows, 0)
     val x = arith_sub(s.sidew, 4)
     val handle =
-        not(side_split_hit(s, BtnLeft, x, iadd(g.resultsTop, 10)))
+        not(side_split_hit(s, BtnLeft, x, arith_add(g.resultsTop, 10)))
             andalso side_split_hit(s, BtnLeft, x, arith_add(s.tb_h, 2))
     val () = selftest_search_press(pf | s, x, 599)
     val ended =
@@ -237,7 +237,7 @@ end
 fun selftest_scroll_results_none(pf: !Ingress | s: &App_record >> _): bool = let
     val finished = selftest_search_query(pf | s, SEARCH_SCOPE_DOCUMENT, "absent")
     val free =
-        side_split_hit(s, BtnLeft, arith_sub(s.sidew, 4), iadd(s.search_layout.resultsTop, 10))
+        side_split_hit(s, BtnLeft, arith_sub(s.sidew, 4), arith_add(s.search_layout.resultsTop, 10))
     val () = println!("event=sidebar_scroll_results_none finished=", finished, " free=", free)
 in
     finished andalso free
