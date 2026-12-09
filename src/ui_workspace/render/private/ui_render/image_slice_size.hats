@@ -1,4 +1,9 @@
-fun image_slice_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): @(int, int) = let
+(* A block (image, embed, math) whose height or requested size is past its bound: what is drawn
+   instead, logged once each time the bound height of node changes. *)
+fun block_height_rejected(what: string, reason: string, node: int, height: int): void =
+    println!("event=", what, " status=rejected reason=", reason, " node=", node, " height=", height)
+
+fun image_slice_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): ImageRequest = let
     val pipe = find_last_pipe(d, st, en)
     val parse_st = if pipe >= 0 then pipe + 1 else st
 in
@@ -40,7 +45,7 @@ fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
 fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): @(int, int) = let
+): ImageRequest = let
     val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
     if span.start >= 0 then let
@@ -51,15 +56,15 @@ in
         if pipe >= 0 then
             image_slice_size(d, pipe + 1, nen)
         else
-            @(0, 0)
+            image_request_none()
     end else
-        @(0, 0)
+        image_request_none()
 end
 
 fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): @(int, int) = let
+): ImageRequest = let
     val nn = doc_node_count(d)
     val ka = doc_find_child(d, i, KWikiAlias)
 in
@@ -102,11 +107,17 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     iw: int,
     ih: int
 ): void = let
-    val @(req_w, req_h) = image_requested_size(d, i)
-    val dw = calc_image_dw(iw, req_w, colw)
-    val dh = calc_image_dh(ih, iw, req_h, dw)
+    val req = image_requested_size(d, i)
+    val dw = calc_image_dw(iw, req.w, colw)
+    val dh = calc_image_dh(ih, iw, req.h, dw)
     val old_h = doc_node_height_at(d, i)
-    val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
+    val changed = ine(old_h, dh)
+    val () = if changed then doc_bump_ver(d) else ()
+    val () =
+        if changed andalso req.over > 0 then
+            block_height_rejected("image_size", "requested_over_px_max", i, dh)
+        else
+            ()
 in
     doc_set_at(d, i, NF_HEIGHT, dh);
     doc_set_at(d, i, NF_AUX, dh)

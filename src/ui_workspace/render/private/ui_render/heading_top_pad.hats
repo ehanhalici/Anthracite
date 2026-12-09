@@ -93,10 +93,10 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     var full = buf_make(DRAW_NODE_IMAGE_FULL_INITIAL_BYTES)
     var shown: Buf = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
     val ready = resolve_media_path(d, i, vault, c, rel, full, shown)
-    val @(req_w, req_h) = image_requested_size(d, i)
+    val req = image_requested_size(d, i)
     val () =
         if ready then
-            draw_image_quad(f, r, c, shown, colw, colx, y, h, req_w, req_h)
+            draw_image_quad(f, r, c, shown, colw, colx, y, h, req.w, req.h)
         else
             ()
     val () = buf_free(rel)

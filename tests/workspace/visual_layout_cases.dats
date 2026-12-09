@@ -33,6 +33,7 @@ staload "font/resources/font_gl_airlock.sats"
 staload "core_render/gl.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
+staload "data_image/img_png.sats"
 #include "support/test_frame.hats"
 #include "support/test_text_scan.hats"
 
@@ -1383,6 +1384,85 @@ in
     test_miss(listed andalso alone andalso box_row andalso embed_row andalso gap)
 end
 
+(* The heights of the image nodes in order, into a, b and c (the first three). *)
+fun image_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    seen: int,
+    a: &int >> _,
+    b: &int >> _,
+    c: &int >> _
+): int =
+    if i >= n then
+        seen
+    else if is_kind(doc_node_kind_at(d, i), KImage) then let
+        val h = doc_node_height_at(d, i)
+        val () =
+            if ieq(seen, 0) then
+                a := h
+            else if ieq(seen, 1) then
+                b := h
+            else if ieq(seen, 2) then
+                c := h
+            else
+                ()
+    in
+        image_heights(d, n, i + 1, iadd(seen, 1), a, b, c)
+    end else
+        image_heights(d, n, i + 1, seen, a, b, c)
+
+fun image_heights_all{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    a: &int >> _,
+    b: &int >> _,
+    c: &int >> _
+): int = image_heights(d, doc_node_count(d), 0, 0, a, b, c)
+
+(* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
+   that side (as with no height asked), a side within it is used as before. *)
+fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
+    val path = selftest_fixture_path(buf_cstr(root), "big.png")
+    val png = make_png()
+    val length = buf_len(png)
+    val written = fs_write_buf(buf_cstr(path), png, length)
+    val () = buf_free(png)
+    val source = bytes("![a|100x99999999](big.png)\n\n![b|100](big.png)\n\n![c|100x50](big.png)\n")
+    val text_length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, text_length)
+    val () = buf_free(source)
+    var cache: Cache = CNil()
+    val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+    var rejected: int = ~1
+    var natural: int = ~2
+    var asked: int = ~3
+    val count = image_heights_all(d, rejected, natural, asked)
+    val () = cache_free(cache)
+    val () = doc_free(d)
+    val removed = fs_unlink(buf_cstr(path))
+    val () = buf_free(path)
+    val ok =
+        ieq(written, 1)
+            andalso ieq(count, 3)
+            andalso ieq(rejected, natural)
+            andalso igt(natural, 0)
+            andalso ieq(asked, 50)
+            andalso ieq(removed, 0)
+    val () = println!(
+        "event=image_request_reject rejected=",
+        rejected,
+        " natural=",
+        natural,
+        " asked=",
+        asked,
+        " ok=",
+        ok
+    )
+in
+    test_miss(ok)
+end
+
 fun embedded_documents(f: !Font, r: !Rend): Nat = let
     var root = buf_make(512)
     val created = selftest_fixture_open(root)
@@ -1401,6 +1481,7 @@ in
                 + scheduler_fixture(f, r, root)
                 + inline_embed_case(f, r, root)
                 + task_embed_case(f, r, root)
+                + image_request_case(f, r, root)
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
         val () = buf_free(path)

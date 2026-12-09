@@ -126,6 +126,10 @@ end
 fun math_is_binary_op(b: int): bool =
     ieq(b, 43) orelse ieq(b, 45) orelse ieq(b, 61) orelse ieq(b, 60) orelse ieq(b, 62)
 
+(* A math slice longer than its buffer: the slice is drawn empty. *)
+fun math_buf_length_failed(): void =
+    println!("event=buf_length status=failed reason=length_outside_capacity")
+
 fun matom_doc{nD1,tD1:nat}{l:int}(
     f: !Font,
     r: !Rend,
@@ -140,7 +144,7 @@ fun matom_doc{nD1,tD1:nat}{l:int}(
     val fitted = buf_set_len_checked(tb, n)
     val res =
         if not(fitted) then let
-            val () = println!("event=buf_length status=failed reason=length_outside_capacity")
+            val () = math_buf_length_failed()
         in
             mbox_make(0, 0, 0)
         end else let
@@ -178,7 +182,7 @@ fun mraw_doc{nD1,tD1:nat}{l:int}(
     val fitted = buf_set_len_checked(tb, n)
     val res =
         if not(fitted) then let
-            val () = println!("event=buf_length status=failed reason=length_outside_capacity")
+            val () = math_buf_length_failed()
         in
             mbox_make(0, 0, 0)
         end else
@@ -616,7 +620,7 @@ fun mdelim_named{nD1,tD1:nat}{l:int}(
     val fitted = buf_set_len_checked(cb, clen)
     val res =
         if not(fitted) then let
-            val () = println!("event=buf_length status=failed reason=length_outside_capacity")
+            val () = math_buf_length_failed()
         in
             mitem_zero(ce)
         end else let
@@ -843,7 +847,7 @@ and mnamed{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,28,0>. (
     val fitted = buf_set_len_checked(cb, clen)
     val res =
         if not(fitted) then let
-            val () = println!("event=buf_length status=failed reason=length_outside_capacity")
+            val () = math_buf_length_failed()
         in
             mitem_zero(ce)
         end else let
