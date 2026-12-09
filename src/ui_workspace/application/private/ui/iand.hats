@@ -502,26 +502,18 @@ in
         ()
 end
 
-fun doc_open_clocked(pf: !Ingress | (*none*) ): Doc = let
-    var d: Doc = doc_open()
-    val () = doc_set_clock(d, ingress_clock(pf | ))
-in
-    d
-end
-
-fun make_empty_tabs(clock: Clock): Tabs = let
+fun make_empty_tabs(): Tabs = let
     var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
     val () = buffer_append_string(title, "Isimsiz")
     var path = buf_make(MAKE_EMPTY_TABS_PATH_INITIAL_BYTES)
-    var doc: Doc = doc_open()
-    val () = doc_set_clock(doc, clock)
+    val doc: Doc = doc_open()
 in
     tabs_add(TNil(), doc, path, title)
 end
 
-fun tabs_fallback(clock: Clock, ts: Tabs): Tabs =
+fun tabs_fallback(ts: Tabs): Tabs =
     case+ ts of
-    | ~TNil() => make_empty_tabs(clock)
+    | ~TNil() => make_empty_tabs()
     | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
 
 (* A session ready for the application: its tabs opened (at least one), the font path,
@@ -550,11 +542,11 @@ fun restore_existing(
     if app_is_image(pf | path) then let
         val () = buf_push(tab_pane, pane)
     in
-        open_tab_with(ts, doc_open_clocked(pf | ), path, sc)
+        open_tab_with(ts, doc_open(), path, sc)
     end else
         case+ ingress_read_note(pf | buffer_c_string(path)) of
         | ~NoteRead(note) => let
-                var d: Doc = doc_open_clocked(pf | )
+                var d: Doc = doc_open()
                 val () = doc_load_note(d, buffer_c_string(path), note)
                 val () = buf_push(tab_pane, pane)
             in
@@ -563,7 +555,7 @@ fun restore_existing(
         | ~NoteMissing() => let
                 val () = buf_push(tab_pane, pane)
             in
-                open_tab_with(ts, doc_open_clocked(pf | ), path, sc)
+                open_tab_with(ts, doc_open(), path, sc)
             end
         | ~NoteRejected(e) => let
                 val () = ingress_reject("note", e, "session_tab_skipped")
@@ -624,10 +616,7 @@ fun restore_session(
             val old_dirs = open_dirs
             val () = open_dirs := od
             val () = buf_free(old_dirs)
-            val tabs = tabs_fallback(
-                ingress_clock(pf | ),
-                restore_tabs(pf | saved, TNil(), toggle_of(sp), tab_pane)
-            )
+            val tabs = tabs_fallback(restore_tabs(pf | saved, TNil(), toggle_of(sp), tab_pane))
             val () =
                 if ieq(buf_len(tab_pane), 0) then
                     buf_push(tab_pane, 0)

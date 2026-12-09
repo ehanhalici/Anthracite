@@ -22,7 +22,6 @@ fun app_tab_open_run{s:nat} .<s>. (
     case+ step of
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
-                ingress_clock(pf | ),
                 ts,
                 idx,
                 path,
@@ -37,7 +36,7 @@ fun app_tab_open_run{s:nat} .<s>. (
             | ~TabOpenedDone(ts2) => ts2
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_open_note(ingress_clock(pf | ), ts, idx, path, ingress_answer(pf | n))
+    | ~TabOpenNote(n) => tabs_open_note(ts, idx, path, ingress_answer(pf | n))
 
 (* Opens path in a tab at idx (replacing tab idx, appended past the end); a store that keeps
    closed documents lends one when its file is unchanged. *)

@@ -222,18 +222,18 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
 
 (* One drawing of the frame: its panes, sidebar and overlays. *)
 fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
-    val t_panes = performance_mark(rend_clock(r))
+    val t_panes = performance_mark()
     val () = draw_panes(pf | f, r, a, w, h)
-    val () = performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_PANES, t_panes)
+    val () = performance_mark_end(PERF_PHASE_DRAW_PANES, t_panes)
     val ov = app_overlay_state(a)
-    val t_side = performance_mark(rend_clock(r))
+    val t_side = performance_mark()
     val () =
         if not(is_side_none(ov.side)) then
             draw_side(pf | f, r, a, h)
         else
             ()
-    val () = performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_SIDEBAR, t_side)
-    val t_over = performance_mark(rend_clock(r))
+    val () = performance_mark_end(PERF_PHASE_DRAW_SIDEBAR, t_side)
+    val t_over = performance_mark()
     val () = draw_app_hover_overlays(f, r, a, w, h)
     val () = draw_overlay_blur(r, ov, w, h)
     val () = ui_draw_prompt(f, r, a)
@@ -243,7 +243,7 @@ fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): 
     val () = draw_merge_window(f, r, a, w, h)
     val () = ui_draw_notice(f, r, a, w, h)
 in
-    performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_OVERLAYS, t_over)
+    performance_mark_end(PERF_PHASE_DRAW_OVERLAYS, t_over)
 end
 
 (* The pass's share of the background work, sized from the passes timed so far. *)
@@ -347,7 +347,7 @@ in
 end
 
 implement app_draw(pf | a, f, r, w, h) = let
-    val t_draw = performance_mark(rend_clock(r))
+    val t_draw = performance_mark()
     val () =
         case+ a of
         | @APP(s) => let
@@ -385,7 +385,7 @@ implement app_draw(pf | a, f, r, w, h) = let
     val () = draw_pass(pf | f, r, a, w, h)
     val () = settle_passes(pf | FRAME_SETTLE_PASSES, f, r, a, w, h)
 in
-    performance_mark_end(rend_clock(r), PERF_PHASE_APP_DRAW, t_draw)
+    performance_mark_end(PERF_PHASE_APP_DRAW, t_draw)
 end
 
 implement app_trace_frames(a) =

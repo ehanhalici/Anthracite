@@ -49,10 +49,4 @@ fun blk_parse_until{t,f,n:nat | n <= DOC_NODE_MAX}(
 
 fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void
 
-fun ast_reparse_v2{t:nat}(
-    clock: Clock,
-    d: &DocText(t) >> DocText(t),
-    at: int,
-    oldlen: int,
-    newlen: int
-): void
+fun ast_reparse_v2{t:nat}(d: &DocText(t) >> DocText(t), at: int, oldlen: int, newlen: int): void

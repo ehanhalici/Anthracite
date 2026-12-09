@@ -223,16 +223,13 @@ ayırma arenayı varsayılanlarla açardı. Boş/bozuk: `env.<ad>` reddi + adlı
 `main.dats`'ı bağlamayan test/araç yürütücülerinde bu değişkenler etkisizdir (arena
 varsayılanlarla açılır); gerekiyorsa aynı yolu çağırır (`arena_config_contracts`).
 Saat `ingress_now` ile `Instant` (nat ns, `foundation/instant.sats`) olarak okunur;
-çekirdek saati okumaz: olayın/karenin `Instant`'ını alır, zaman bütçeli döngüleri
-(arka plan sarma, embed işi) ise kabuğun verdiği `Clock` zaman kaynağıyla ölçer. Profil
-evre sayaçları da böyledir: `main.dats` `rend_set_clock(r, ingress_clock(pf | ))` ile `Rend`'e
-saati verir; render, font ve layout evreleri `performance_mark(clock)` / `performance_mark_end`
-ile `Rend`'in saatiyle ölçer (profil kapalıyken saat çağrılmaz; `Rend`'in saati yoksa 0 okunur,
-evre ölçülmez). `AST_REPARSE` evresi belgenin saatiyle ölçülür: `Doc` bir `Clock` alanı taşır
-(`doc_set_clock`/`doc_clock`; `doc_open()` saatsiz, 0 okur), kabuk üretimdeki her belge
-oluşturma yerinde `ingress_clock` ile verir (embed alt belgeleri `work_clock`, klon kaynağın
-saatini alır); `ast_reparse_v2` saati parametre alır. Ham saat okuyan `performance_now_ns`
-ve `performance_phase_end` kalktı. Tek
+çekirdek saati okumaz: olayın/karenin `Instant`'ını alır. Kare bekletmemesi gereken işler
+(arka plan sarma, embed işi) zaman bütçesi değil iş kotası (`WorkQuota`: satır, izin) alır;
+kotayı kabuk her çizim geçişinde `ingress_tick` ile ölçtüğü süreden öğrendiği birim
+maliyete göre verir (`application/work_rate`), çekirdek harcadığını geri söyler. Profil
+evre sayaçları (`performance_mark()` / `performance_mark_end(evre, t0)`, `PerfMark`) saati
+perf katmanının içinde okur (profil kapalıyken ya da ana iş parçacığı dışında okumaz, 0);
+çekirdekteki evre noktaları (render, font, layout, `AST_REPARSE`) saat taşımaz. Tek
 örnek kilidi `InstanceLock` (sahip pid'i `Option_vt(Nat)`), fontconfig `FontPathRead`
 döner.
 Ham yüzleri (`os/fs.sats`, `os/fs_buf.sats`, `os/file_stamp.sats`, `os/vault_path.sats`,

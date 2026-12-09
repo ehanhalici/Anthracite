@@ -106,9 +106,9 @@ implement font_glyph(f, r, cp, g) =
     if cache_get(f, cp, g) = 1 then
         ()
     else let
-        val t0 = performance_mark(rend_clock(r))
+        val t0 = performance_mark()
         val () = raster(f, r, cp, g)
         val () = cache_put(f, cp, g)
     in
-        performance_mark_end(rend_clock(r), PERF_PHASE_FONT_GLYPH, t0)
+        performance_mark_end(PERF_PHASE_FONT_GLYPH, t0)
     end

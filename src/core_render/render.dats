@@ -42,8 +42,7 @@ datavtype Rend_ =
         vw = int,
         vh = int,
         blur_w = int,
-        blur_h = int,
-        clock = Clock
+        blur_h = int
     }
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)

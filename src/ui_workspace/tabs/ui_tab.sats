@@ -65,7 +65,6 @@ fun tab_open_plan(path: !Buf, use_kept: Toggle): [s:nat | s <= 2] TabOpen(s)
 (* An image opens as a tab without text when its file is there (else nothing opens); a note
    goes on to its next request. *)
 fun tabs_open_checked(
-    clock: Clock,
     ts: Tabs,
     idx: int,
     path: Buf,
@@ -81,7 +80,7 @@ fun tabs_open_kept_stamped(
 ): TabOpened(1)
 (* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
    an empty document for the new file. *)
-fun tabs_open_note(clock: Clock, ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
+fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
 
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)

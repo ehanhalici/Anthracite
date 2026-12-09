@@ -285,7 +285,7 @@ fun paint{nD1,tD1:nat}(
     paint_rule(f, r, d, rows, a, b, operation, RuleNone(), colx, oy, scroll, lh, ph, c, scratch)
 
 implement visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch) = let
-    val t0 = performance_mark(rend_clock(r))
+    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val width =
         case+ state of
@@ -307,13 +307,13 @@ implement visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch)
                 scratch
             )
     val () = doc_visual_put(d, state)
-    val () = performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
+    val () = performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 in
     width
 end
 
 implement visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch) = let
-    val t0 = performance_mark(rend_clock(r))
+    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val a = imin(doc_caret(d), doc_anchor(d))
     val b = imax(doc_caret(d), doc_anchor(d))
@@ -342,7 +342,7 @@ implement visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch) = let
             end
     val () = doc_visual_put(d, state)
 in
-    performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
+    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 end
 
 implement visual_draw_band(
@@ -361,7 +361,7 @@ implement visual_draw_band(
     c,
     scratch
 ) = let
-    val t0 = performance_mark(rend_clock(r))
+    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =
         case+ state of
@@ -386,7 +386,7 @@ implement visual_draw_band(
             ))
     val () = doc_visual_put(d, state)
 in
-    performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
+    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 end
 
 (* A rule of the given thickness across [a, b), placed in every row it crosses. *)
@@ -406,7 +406,7 @@ fun leaf_rule{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ): void = let
-    val t0 = performance_mark(rend_clock(r))
+    val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =
         case+ state of
@@ -432,7 +432,7 @@ fun leaf_rule{nD1,tD1:nat}(
             ))
     val () = doc_visual_put(d, state)
 in
-    performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PAINT, t0)
+    performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 end
 
 (* Each style bit that draws a rule: no rule for a style without the bit. *)

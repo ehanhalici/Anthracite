@@ -255,10 +255,6 @@ fun doc_base_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf): bool
 fun doc_text_equals{n,t:nat}(d: !DocOf(n, t), b: !Buf): bool
 (* Everything is on disk: no unwritten edit, no base, no conflict. *)
 fun doc_mark_saved{n,t:nat}(d: !DocOf(n, t)): void
-(* The time source the shell gave this document for timing its reparses; a document the
-   shell has not given one (tests, tools) reads 0 and its reparses are not timed. *)
-fun doc_set_clock{n,t:nat}(d: !DocOf(n, t), clock: Clock): void
-fun doc_clock{n,t:nat}(d: !DocOf(n, t)): Clock
 (* Comparison-only token; never dereference it. Text edits invalidate it. *)
 fun doc_identity{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ptr
 fun doc_request_jump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): void

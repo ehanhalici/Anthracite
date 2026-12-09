@@ -321,7 +321,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
         val () = visual_layout_prepare(f, r, d, colw, viewmode)
         val is_read = (if is_view_read(viewmode) then 1 else 0)
     in
-        doc_layout_clocked(rend_clock(r), d, lh, is_read, colw)
+        doc_layout_clocked(d, lh, is_read, colw)
     end
 
 fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: int): void =

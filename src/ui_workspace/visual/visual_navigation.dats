@@ -78,13 +78,8 @@ in
             }
             (* lines shaped: the move only needs the rows to exist, not how many were shaped *)
             val () = seen_int(visual_layout_wrap_range(f, r, d, k.width, mode, near))
-            val height = doc_layout_clocked(
-                rend_clock(r),
-                d,
-                lh,
-                if is_view_read(mode) then 1 else 0,
-                iadd(k.width, 80)
-            )
+            val height =
+                doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, iadd(k.width, 80))
         in
             true
         end

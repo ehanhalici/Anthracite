@@ -11,9 +11,8 @@ fun doc_layout_mode{nD1,tD1:nat}(
     is_read: int,
     colw: int
 ): [h:nat] int(h)
-(* doc_layout_mode, timed as the doc_layout phase on the time source the shell handed down. *)
+(* doc_layout_mode, timed as the doc_layout phase. *)
 fun doc_layout_clocked{nD1,tD1:nat}(
-    clock: Clock,
     d: !DocOf(nD1, tD1),
     lh: int,
     is_read: int,

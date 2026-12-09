@@ -63,6 +63,7 @@ extern fun k_tls_stats_slot(): int = "mac#anth_k_tls_stats_slot"
 extern fun k_tls_stats_set_slot(v: int): void = "mac#anth_k_tls_stats_set_slot"
 extern fun k_tls_is_main(): int = "mac#anth_k_tls_is_main"
 extern fun k_tls_set_is_main(v: int): void = "mac#anth_k_tls_set_is_main"
+extern fun k_clock_ns(): lint = "mac#anth_k_clock_ns"
 
 fun to_ull(x: lint): ullint =
     if x > 0L then
@@ -249,13 +250,13 @@ in
         ()
 end
 
-implement performance_mark(clock) =
+implement performance_mark() =
     if perf_on() then
-        (if thread_is_main() then (clock() + 0L) else 0L)
+        (if thread_is_main() then k_clock_ns() else 0L)
     else
         0L
 
-implement performance_mark_end(clock, phase, t0) = let
+implement performance_mark_end(phase, t0) = let
     val p = airlock_int(phase)
 in
     if perf_on() then
@@ -264,7 +265,7 @@ in
                 if p < PERF_PHASE_COUNT then
                     if p < PHASE_SLOTS then
                         if thread_is_main() then
-                            phase_record(p, t0, (clock() + 0L))
+                            phase_record(p, t0, k_clock_ns())
                         else
                             ()
                     else

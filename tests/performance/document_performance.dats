@@ -625,24 +625,6 @@ in
     sample(f, r, p, d, vault, cache, scratch, ViewEdit, scenario, TYPE_IDLE_SAMPLE_INDEX, scroll)
 end
 
-(* The benchmark's own time source (it has no Ingress): the monotonic clock as an Instant. *)
-fun bench_clock(): Instant = let
-    val t = mono_ns()
-    val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
-    val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
-in
-    if seconds >= 0 then
-        if nanoseconds >= 0 then let
-            val whole: [w:nat] lint(w) =
-                g1int2int_int_lint(seconds) * g1int2int_int_lint(1000000000)
-        in
-            whole + g1int2int_int_lint(nanoseconds)
-        end else
-            0L
-    else
-        0L
-end
-
 fun benchmark(
     f: !Font,
     r: !Rend,
@@ -653,7 +635,6 @@ fun benchmark(
     scenario: int
 ): bool = let
     var d: Doc = doc_open()
-    val () = doc_set_clock(d, bench_clock)
     var vault: Buf = buf_make(c_strlen(root))
     val () = buffer_append_string(vault, root)
     var cache: Cache = CNil()
@@ -693,7 +674,6 @@ in
         exit(1)
     end else let
         val r = rend_open()
-        val () = rend_set_clock(r, bench_clock)
         (* Optional arguments 5 and 6 (the parallelism audit, kural 10): worker count (< 0 automatic) and
      parallel wrap 0/1. Without them the pool is configured as before (automatic, parallel). *)
         val () =

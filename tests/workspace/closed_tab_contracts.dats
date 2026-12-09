@@ -34,7 +34,6 @@ fun open_run{s:nat} .<s>. (
     case+ step of
     | ~TabOpenCheck(n) => (
             case+ tabs_open_checked(
-                ingress_clock(pf | ),
                 ts,
                 ~1,
                 path,
@@ -49,7 +48,7 @@ fun open_run{s:nat} .<s>. (
             | ~TabOpenedDone(ts2) => ts2
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_open_note(ingress_clock(pf | ), ts, ~1, path, ingress_answer(pf | n))
+    | ~TabOpenNote(n) => tabs_open_note(ts, ~1, path, ingress_answer(pf | n))
 
 fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
     val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))

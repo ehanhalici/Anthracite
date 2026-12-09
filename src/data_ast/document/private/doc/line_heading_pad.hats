@@ -8,7 +8,7 @@ fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
     val hidden0 = edit_hidden_copy(d)
     val () = lines_apply_edit(d, at, del_bytes, ins_bytes)
     val () = folds_apply_edit(d, at, del_bytes, ins_bytes)
-    val () = ast_reparse_v2(doc_clock(d), d, at, del_bytes, ins_bytes)
+    val () = ast_reparse_v2(d, at, del_bytes, ins_bytes)
     val () = fold_apply(d)
 in
     edit_note(d, lines0, nodes0, hidden0)

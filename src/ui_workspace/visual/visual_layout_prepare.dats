@@ -250,10 +250,10 @@ fun wrap_range_within{nD1,tD1:nat}(
     if not(font_text_active(f)) orelse not(stored_matches(f, d, width, mode)) then
         0
     else let
-        val t0 = performance_mark(rend_clock(r))
+        val t0 = performance_mark()
         val wrapped = wrap_stored(f, r, d, width, mode, range, budget)
     in
-        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0);
+        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0);
         wrapped
     end
 
@@ -273,7 +273,7 @@ implement visual_layout_prepare(f, r, d, width, mode) =
     if not(font_text_active(f)) then
         ()
     else let
-        val t0 = performance_mark(rend_clock(r))
+        val t0 = performance_mark()
         val () =
             if stored_matches(f, d, width, mode)
             then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *)
@@ -281,17 +281,17 @@ implement visual_layout_prepare(f, r, d, width, mode) =
             else
                 fresh(f, r, d, width, mode, true)
     in
-        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
+        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
     end
 
 implement visual_layout_prepare_deferred(f, r, d, width, mode) =
     if not(font_text_active(f)) orelse stored_matches(f, d, width, mode) then
         ()
     else let
-        val t0 = performance_mark(rend_clock(r))
+        val t0 = performance_mark()
         val () = fresh(f, r, d, width, mode, false)
     in
-        performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
+        performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
     end
 
 (* Lines shaped around the caret by visual_layout_refresh (each side). *)
@@ -393,8 +393,7 @@ fun layout_height{nD1,tD1:nat}(
     mode: ViewMode,
     lh: int,
     width: int
-): [h:nat] int(h) =
-    doc_layout_clocked(rend_clock(r), d, lh, if is_view_read(mode) then 1 else 0, width)
+): [h:nat] int(h) = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
 
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
@@ -446,9 +445,9 @@ in
     | ~None_vt() => doc_visual_put(d, None_vt())
     | ~Some_vt(rows0) => let
             var rows = rows0
-            val t0 = performance_mark(rend_clock(r))
+            val t0 = performance_mark()
             val wrapped = visual_wrap_parallel_step(f, d, rows, band)
-            val () = performance_mark_end(rend_clock(r), PERF_PHASE_VISUAL_PREPARE, t0)
+            val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
             val () = doc_visual_put(d, Some_vt(rows))
         in
             if igt(wrapped.count, 0) then

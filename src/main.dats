@@ -37,7 +37,6 @@ fun run_display(
 ): void = let
     val before = mem_live()
     val r = rend_open()
-    val () = rend_set_clock(r, ingress_clock(pf | ))
     val selftest = (
         case+ mode of
           SessionSelfTest() => true

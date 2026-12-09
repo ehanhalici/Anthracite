@@ -127,8 +127,7 @@ datavtype Doc_(int,int) =
         parse_generation = int,
         parse_status = int,
         regions = Buf,
-        hidden = Buf,
-        clock = Clock
+        hidden = Buf
         (* the note on disk (doc_disk.hats) *)
         ,
         adopted = bool,
@@ -154,8 +153,6 @@ assume DocOf(n:int,t:int) = Doc_(n, t)
 
 #include "data_ast/document/private/doc/doc_visual_owner.hats"
 #include "data_ast/document/private/doc/doc_visual_index_impl.hats"
-
-fun doc_no_clock(): Instant = 0L
 
 implement doc_open() =
     DOC(@{
@@ -198,29 +195,11 @@ implement doc_open() =
         parse_status = 0,
         regions = buf_make(64 * 16),
         hidden = buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES),
-        clock = doc_no_clock,
         adopted = false,
         unsaved_at = 0L,
         conflict = DocInSync,
         base = buf_make(0)
     })
-
-implement doc_set_clock(d, clock) =
-    case+ d of
-    | @DOC(s) => let
-            val () = s.clock := clock
-        in
-            fold@(d)
-        end
-
-implement doc_clock(d) =
-    case+ d of
-    | @DOC(s) => let
-            val c = s.clock
-        in
-            fold@(d);
-            c
-        end
 
 implement doc_set_flash_span(d, line, start, finish, until) =
     case+ d of

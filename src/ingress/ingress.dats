@@ -381,8 +381,6 @@ implement ingress_tick(pf | ) = tick_of(mono_ns())
 
 implement ingress_now(pf | ) = clock_read()
 
-implement ingress_clock(pf | ) = clock_read
-
 (* /proc/self/status reports 0 when it has no VmRSS line; a negative count is no size: it is
    rejected and read as 0 (fallback rss_zero). *)
 implement ingress_rss_kb(pf | ) = let

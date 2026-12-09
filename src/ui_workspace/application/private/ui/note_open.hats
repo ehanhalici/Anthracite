@@ -51,10 +51,8 @@ fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: int, path:
                     in
                         ts
                     end
-                | ~NoteRead(note) =>
-                    tabs_open_note(ingress_clock(pf | ), ts, idx, path, AnswerNote(NoteRead(note)))
-                | ~NoteMissing() =>
-                    tabs_open_note(ingress_clock(pf | ), ts, idx, path, AnswerNote(NoteMissing()))
+                | ~NoteRead(note) => tabs_open_note(ts, idx, path, AnswerNote(NoteRead(note)))
+                | ~NoteMissing() => tabs_open_note(ts, idx, path, AnswerNote(NoteMissing()))
             )
 
 fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =

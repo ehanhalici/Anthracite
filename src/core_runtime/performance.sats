@@ -4,8 +4,6 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
-staload "foundation/instant.sats"
-
 (* Optional telemetry, implemented in ATS2 by core_runtime/kernel/thread_stats.dats.
    No ownership or algorithmic decisions depend on it. *)
 fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
@@ -14,10 +12,14 @@ fun performance_note(key: int, amount: int): void = "ext#anth_performance_note"
 fun performance_value(key: int): ullint = "ext#anth_performance_value"
 (* The calling thread's own count of a counter (its row only; no other thread writes it). *)
 fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"
-(* A phase start/end measured on the time source the shell handed down (foundation/instant.sats):
-   the caller is core code that must not read the clock. Off: no call to the clock, 0. *)
-fun performance_mark(clock: Clock): lint
-fun performance_mark_end(clock: Clock, phase: int, t0: lint): void
+
+(* A phase start and end. The perf layer reads the monotonic clock itself (main thread
+   only, profiling on); the caller passes only the phase and the mark, so core code that
+   times a phase reads no clock and decides nothing on it. Off: no clock read, mark 0. *)
+typedef PerfMark = lint
+
+fun performance_mark(): PerfMark
+fun performance_mark_end(phase: int, t0: PerfMark): void
 fun performance_phase_total(phase: int): ullint = "ext#anth_perf_phase_total"
 fun performance_phase_count(phase: int): ullint = "ext#anth_perf_phase_count"
 fun performance_phase_max(phase: int): ullint = "ext#anth_perf_phase_max"

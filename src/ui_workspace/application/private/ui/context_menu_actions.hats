@@ -210,8 +210,7 @@ in
         val () = row_path(s.tree, s.tmeta, row, cur)
         val is_d = is_dir_mark(meta_dir(s.tmeta, row), DirYes)
         val () = app_save_unsaved(pf | ts0)
-        val ts1 =
-            tab_keep_one(ingress_clock(pf | ), tabs_discard_matching(ts0, cur, toggle_of(is_d)), On)
+        val ts1 = tab_keep_one(tabs_discard_matching(ts0, cur, toggle_of(is_d)), On)
         val n = tabs_len(ts1)
         val () =
             if ilt(s.active, 0) orelse ige(s.active, n) then

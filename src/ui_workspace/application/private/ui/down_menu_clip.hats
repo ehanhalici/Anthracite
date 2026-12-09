@@ -70,7 +70,7 @@ fun close_clicked_tab_step(
             app_name_untitled(pf | ts0, ti, s.vault, false)
         else
             ()
-    val ts2 = tab_keep_one(ingress_clock(pf | ), drop_if(pf | ts0, ti, close, s.closed), close)
+    val ts2 = tab_keep_one(drop_if(pf | ts0, ti, close, s.closed), close)
     val () =
         if is_on(close) then
             down_menu_close(pf | s, ts2, ti)

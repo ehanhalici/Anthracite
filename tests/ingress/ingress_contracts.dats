@@ -1081,23 +1081,27 @@ in
     (valid + zero + most + unset) + (empty + unit + sign) + (over + huge)
 end
 
-(* The clock never runs backwards: ingress_now and the Clock handed to core loops agree. *)
-fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: Instant, clock: Clock): bool =
+(* The tick as nanoseconds, to compare with ingress_now. *)
+fun tick_ns(t: Tick): lint =
+    g0int2int_int_lint(t.seconds) * 1000000000L + g0int2int_int_lint(t.nanos)
+
+(* The clock never runs backwards: ingress_now and the Tick the shell times passes with agree. *)
+fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: lint): bool =
     if left = 0 then
         true
     else let
         val now = ingress_now(pf | )
-        val read = clock()
+        val read = tick_ns(ingress_tick(pf | ))
     in
         if now >= last andalso read >= now then
-            clock_steps(pf | left - 1, read, clock)
+            clock_steps(pf | left - 1, read)
         else
             false
     end
 
 fun clock_cases(pf: !Ingress | ): Nat = let
     val first = ingress_now(pf | )
-    val steady = clock_steps(pf | 1000, first, ingress_clock(pf | ))
+    val steady = clock_steps(pf | 1000, first)
     val () = ingress_pause(pf | 2000)
     val later = ingress_now(pf | )
 in

@@ -9,10 +9,6 @@ datatype Shade =
     | ShadeAlpha
     | ShadeRgba
 
-(* The time source of the shell for phase timing (foundation/instant.sats); a new Rend has
-   none (it reads 0, so no phase is measured). *)
-fun rend_set_clock(r: !Rend, clock: Clock): void
-fun rend_clock(r: !Rend): Clock
 fun rend_open(): Rend
 fun rend_close(r: Rend): void
 fun rend_begin(r: !Rend, w: int, h: int): void

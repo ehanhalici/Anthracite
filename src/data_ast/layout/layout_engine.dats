@@ -770,10 +770,10 @@ in
     result
 end
 
-implement doc_layout_clocked(clock, d, line_height, is_read, colw) = let
-    val t0 = performance_mark(clock)
+implement doc_layout_clocked(d, line_height, is_read, colw) = let
+    val t0 = performance_mark()
     val result = doc_layout_mode(d, line_height, is_read, colw)
-    val () = performance_mark_end(clock, PERF_PHASE_DOC_LAYOUT, t0)
+    val () = performance_mark_end(PERF_PHASE_DOC_LAYOUT, t0)
 in
     result
 end

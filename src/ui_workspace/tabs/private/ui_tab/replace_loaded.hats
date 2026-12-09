@@ -26,20 +26,13 @@ implement tab_open_plan(path, use_kept) =
             note_plan(path, use_kept)
     | ~None_vt() => TabOpenCheck(NeedNoteState(need_path_of(path), true))
 
-fun blank_doc(clock: Clock): Doc = let
-    var d: Doc = doc_open()
-    val () = doc_set_clock(d, clock)
-in
-    d
-end
-
 (* An image tab holds no text: it opens when its file is there. *)
-implement tabs_open_checked(clock, ts, idx, path, use_kept, a) = let
+implement tabs_open_checked(ts, idx, path, use_kept, a) = let
     val s = answer_note_state(a)
 in
     if image_by_state(path, s) then (
         if s.exists then
-            TabOpenedDone(open_doc_at(ts, idx, blank_doc(clock), path))
+            TabOpenedDone(open_doc_at(ts, idx, doc_open(), path))
         else let
             val () = buf_free(path)
         in
@@ -52,9 +45,8 @@ in
     end
 end
 
-implement tabs_open_note(clock, ts, idx, path, a) = let
+implement tabs_open_note(ts, idx, path, a) = let
     var doc: Doc = doc_open()
-    val () = doc_set_clock(doc, clock)
     val ok = doc_load_read_checked(doc, buffer_c_string(path), answer_note(a))
     val dd = doc
 in
@@ -176,7 +168,6 @@ implement tabs_move(ts, from_i, to_i) =
 
 fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
     var d2: Doc = doc_open()
-    val () = doc_set_clock(d2, doc_clock(d))
     var text = buf_make(doc_text_len(d) + 16)
     val () = doc_text(d, text)
     val () = doc_insert(d2, buf_ptr(text), buf_len(text))

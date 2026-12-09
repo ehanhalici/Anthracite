@@ -147,7 +147,7 @@ fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs
     if is_cmd(cmd, CMD_CLOSE_TAB) then
         close_active_tab(pf | ts, idx, kept)
     else if is_cmd(cmd, CMD_NEW_TAB) then
-        new_empty_tab(ingress_clock(pf | ), ts)
+        new_empty_tab(ts)
     else
         ts
 

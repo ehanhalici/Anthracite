@@ -300,9 +300,9 @@ in
         )
 end
 
-implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
+implement ast_reparse_v2(d, at, oldlen, newlen) = let
     prval () = doc_bounds(d)
-    val t0 = performance_mark(clock)
+    val t0 = performance_mark()
     val is_md = doc_is_md(d)
     val () =
         if is_off(is_md) then
@@ -316,5 +316,5 @@ implement ast_reparse_v2(clock, d, at, oldlen, newlen) = let
                 reparse_checked(d, at, oldlen, newlen)
         end
 in
-    performance_mark_end(clock, PERF_PHASE_AST_REPARSE, t0)
+    performance_mark_end(PERF_PHASE_AST_REPARSE, t0)
 end
