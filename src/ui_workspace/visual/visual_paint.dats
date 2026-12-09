@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "mem.sats"
 staload "core_runtime/performance.sats"
@@ -22,7 +23,8 @@ staload "data_ast/syntax/ast.sats"
 (* Where a rule sits in each visual row it crosses. Rows of a heading are taller than the body
    line, so the place follows the row's own baseline: an underline lies the body's distance
    below it (on a body row exactly where the body line puts it, 2 pixels above the line end),
-   a strike line crosses the row's middle. Glyph paints carry no rule. *)
+   a strike line crosses the row's middle. Glyph paints carry no rule. Row fields and key metrics
+   are plain ints of the row table (visual_rows.sats): their sums stay the checked ones. *)
 (* Nullary constructors only: the rule is an unboxed word (a non-linear Some box would be allocated per call and never freed). *)
 datatype VisualRule =
       RuleNone
@@ -32,15 +34,15 @@ datatype VisualRule =
 fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): int =
     case+ rule of
     | RuleNone() => 0
-    | RuleUnder() => row.ascent + body.height - 2 - body.ascent
+    | RuleUnder() => g0int_sub(g0int_sub(g0int_add(row.ascent, body.height), 2), body.ascent)
     | RuleMiddle() => half(row.height)
 
 (* A rule on a row at least half again the body size (a large heading) is one pixel thicker. *)
 fun thicker(height: int, row: VisualRow, body: VisualKey): int =
-    if row.px < body.px + half(body.px) then
+    if row.px < g0int_add(body.px, half(body.px)) then
         height
     else
-        height + 1
+        g0int_add(height, 1)
 
 fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey): int =
     case+ rule of
@@ -85,7 +87,7 @@ in
             iadd(oy, iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))),
             scroll
         )
-        val y = y + rule_offset(rule, row, body)
+        val y = g0int_add(y, rule_offset(rule, row, body))
     in
         if ilt(a, b) then
             visual_plan_paint(f, r, rows, i, operation, colx, y, c, scratch)

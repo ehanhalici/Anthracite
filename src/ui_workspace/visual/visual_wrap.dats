@@ -253,8 +253,8 @@ end
 
 (* Whether the byte just before the end position `stop` is v (false when that
    position is not in the text). *)
-fun byte_before_is{n,t:nat}(d: !DocOf(n, t), stop: int, v: int): bool =
-    case+ text_ix(doc_text_len(d), isub(stop, 1)) of
+fun byte_before_is{n,t:nat}{s:nat}(d: !DocOf(n, t), stop: int(s), v: int): bool =
+    case+ text_ix(doc_text_len(d), stop - 1) of
     | @{found = false, at = _} => false
     | @{found = true, at = p} => ieq(doc_byte_at(d, p), v)
 
@@ -332,8 +332,9 @@ fun progress{L,s,r:nat | s < L; r <= L; L < SZ_MAX}(
 ): [x:nat | s + 1 <= x; x <= L] int(x) = if r > s then r else s + 1
 
 (* Rows of one paragraph of L bytes at base: s is the start of the next row; a row always
-   ends past s, so L - s shrinks. False: the row table filled up (rows already stored stay). *)
-fun line_rows{L,s:nat | s <= L; L < SZ_MAX} .<L-s>. (
+   ends past s, so L - s shrinks, and the rows before it (ordinal) are at most s. False: the row
+   table filled up (rows already stored stay). *)
+fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
     f: !Font,
     rows: &VisualRows >> VisualRows,
     analysis: !NativeTextAnalysis,
@@ -342,7 +343,7 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX} .<L-s>. (
     s: int(s),
     e: int(L),
     line: int,
-    ordinal: int,
+    ordinal: int(o),
     target_w: int,
     rs: RowStyle
 ): bool =
@@ -359,7 +360,7 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX} .<L-s>. (
         val stored = append_known(rows, iadd(base, s), iadd(base, next_s), line, ordinal, width, rs)
     in
         if stored then
-            line_rows(f, rows, analysis, t, base, next_s, e, line, iadd(ordinal, 1), target_w, rs)
+            line_rows(f, rows, analysis, t, base, next_s, e, line, ordinal + 1, target_w, rs)
         else
             false
     end
@@ -557,21 +558,31 @@ end
 
 implement visual_wrap_line_input(d, rows, line, cur) = let
     val st = doc_line_start(d, line)
-    val raw =
+    val raw = (
         if ilt(iadd(line, 1), doc_nlines(d)) then
             doc_line_start(d, iadd(line, 1))
         else
             doc_text_len(d)
-    val en0 =
-        if igt(raw, st) andalso byte_before_is(d, raw, CHAR_LF) then
-            isub(raw, 1)
-        else
+    ): [s:nat] int(s)
+    (* A line feed, then a carriage return, before the end belongs to the line break. *)
+    val en0 = (
+        if raw > st then (
+            if byte_before_is(d, raw, CHAR_LF) then
+                raw - 1
+            else
+                raw
+        ) else
             raw
-    val en =
-        if igt(en0, st) andalso byte_before_is(d, en0, CHAR_CR) then
-            isub(en0, 1)
-        else
+    ): [s:nat] int(s)
+    val en = (
+        if en0 > st then (
+            if byte_before_is(d, en0, CHAR_CR) then
+                en0 - 1
+            else
+                en0
+        ) else
             en0
+    ): [s:nat] int(s)
     val @(ok_a, a0) = visual_rows_offset(rows, st)
     val @(ok_b, b0) = visual_rows_offset(rows, en)
     (* A source position outside the projection map is reported as mapped=false; a, b are then 0. *)
@@ -595,9 +606,11 @@ in
     }
 end
 
-(* Appends the rows of one source line. exact=false records a placeholder row
+(* Appends the rows of one source line. RowsDeferred records a placeholder row
    instead of shaping (VISUAL_ROW_PENDING_WIDTH). Returns (1 for a placeholder, else 0, and
    whether every row was stored: false when the row table is full or the line lies outside the projection map). *)
+typedef Placeholders = [x:nat | x <= 1] int(x)
+
 fun line_target(input: VisualLineInput): int =
     if input.shaped then
         input.target
@@ -617,25 +630,44 @@ fun one_input(
     rows: &VisualRows >> VisualRows,
     input: VisualLineInput,
     scratch: &Buf >> _,
-    exact: bool
-): @(int, bool) =
+    fill: RowsFill
+): @(Placeholders, bool) =
     if not(input.mapped) then
         @(0, false)
     else if not(input.shaped) then
         @(0, append_known(rows, input.a, input.b, input.line, 0, 0, input.style))
-    else if not(exact) then let
-        val stored =
-            append_known(rows, input.a, input.b, input.line, 0, ROW_PENDING_WIDTH, input.style)
-    in
-        @(if stored then 1 else 0, stored)
-    end else let
-        val () = performance_note(PERF_WRAP_LINES, 1)
-        val line = input.line
-        val stored =
-            wrap_projected_line(f, rows, line, input.a, input.b, input.target, input.style, scratch)
-    in
-        @(0, stored)
-    end
+    else (
+        case+ fill of
+        | RowsDeferred() => let
+                val stored = append_known(
+                    rows,
+                    input.a,
+                    input.b,
+                    input.line,
+                    0,
+                    ROW_PENDING_WIDTH,
+                    input.style
+                )
+            in
+                @((if stored then 1 else 0): Placeholders, stored)
+            end
+        | RowsExact() => let
+                val () = performance_note(PERF_WRAP_LINES, 1)
+                val line = input.line
+                val stored = wrap_projected_line(
+                    f,
+                    rows,
+                    line,
+                    input.a,
+                    input.b,
+                    input.target,
+                    input.style,
+                    scratch
+                )
+            in
+                @(0, stored)
+            end
+    )
 
 fun one{nD1,tD1:nat}(
     f: !Font,
@@ -645,12 +677,12 @@ fun one{nD1,tD1:nat}(
     line: int,
     cur: &int >> _,
     scratch: &Buf >> _,
-    exact: bool
-): @(int, bool) = let
+    fill: RowsFill
+): @(Placeholders, bool) = let
     val input = visual_wrap_line_input(d, rows, line, cur)
     val () = open_line(rows, input)
 in
-    one_input(f, rows, input, scratch, exact)
+    one_input(f, rows, input, scratch, fill)
 end
 
 fun close_lines(rows: !VisualRows, line: int): void = visual_rows_close_line(rows, line)
@@ -717,8 +749,9 @@ fun close_rest{N,l:nat | l <= N} .<l>. (left: int(l), nlines: int(N), rows: !Vis
         close_rest(left - 1, nlines, rows)
     end
 
-(* The lines nlines - left .. nlines - 1 are left to fill. *)
-fun lines{nD1,tD1:nat}{N,l:nat | l <= N} .<l>. (
+(* The lines nlines - left .. nlines - 1 are left to fill; the pending placeholders are at most
+   one per line visited. *)
+fun lines{nD1,tD1:nat}{N,l:nat | l <= N; N <= DOC_LINE_MAX}{p:nat | p + l <= N} .<l>. (
     left: int(l),
     nlines: int(N),
     f: !Font,
@@ -727,23 +760,23 @@ fun lines{nD1,tD1:nat}{N,l:nat | l <= N} .<l>. (
     rows: &VisualRows >> VisualRows,
     cur: &int >> _,
     scratch: &Buf >> _,
-    exact: bool,
-    pending: int
-): int =
+    fill: RowsFill,
+    pending: int(p)
+): [q:nat | q <= N] int(q) =
     if left = 0 then let
         val () = close_lines(rows, nlines)
     in
         pending
     end else let
-        val p = one(f, r, d, rows, nlines - left, cur, scratch, exact)
+        val p = one(f, r, d, rows, nlines - left, cur, scratch, fill)
     in
         if p.1 then
-            lines(left - 1, nlines, f, r, d, rows, cur, scratch, exact, iadd(pending, p.0))
+            lines(left - 1, nlines, f, r, d, rows, cur, scratch, fill, pending + p.0)
         else let
             val () = rows_full()
             val () = close_rest(left - 1, nlines, rows)
         in
-            iadd(pending, p.0)
+            pending + p.0
         end
     end
 
@@ -752,21 +785,21 @@ fun fill{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
-    exact: bool
+    fill: RowsFill
 ): void = let
     val () = performance_note(PERF_WRAP_BUILDS, 1)
     var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
     var cur: int = 0
     val nlines = doc_nlines(d)
-    val pending = lines(nlines, nlines, f, r, d, rows, cur, scratch, exact, 0)
+    val pending = lines(nlines, nlines, f, r, d, rows, cur, scratch, fill, 0)
     val () = visual_rows_set_pending(rows, pending)
 in
     buf_free(scratch)
 end
 
-implement visual_wrap_fill(f, r, d, rows) = fill(f, r, d, rows, true)
+implement visual_wrap_fill(f, r, d, rows) = fill(f, r, d, rows, RowsExact())
 
-implement visual_wrap_build(f, r, d, rows, exact) = fill(f, r, d, rows, exact)
+implement visual_wrap_build(f, r, d, rows, rows_fill) = fill(f, r, d, rows, rows_fill)
 
 (* ---- carrying a previous build's rows across a rebuild (visual_wrap_carry) ---- *)
 (* Old line j: its rows [first, first + count), projected span [a, b) and first row; found = false
@@ -992,7 +1025,7 @@ fun carry_shaped(
     rows: &VisualRows >> VisualRows,
     input: VisualLineInput,
     m: LineMatch
-): @(int, bool) =
+): @(Placeholders, bool) =
     if m.equal then let
         val delta = isub(input.a, m.old.a)
         val stored = carry_rows(m.old.count, old, rows, m.old.first, delta, input.line)
@@ -1003,7 +1036,7 @@ fun carry_shaped(
         val pending = ROW_PENDING_WIDTH
         val stored = append_known(rows, input.a, input.b, input.line, 0, pending, input.style)
     in
-        @(if stored then 1 else 0, stored)
+        @((if stored then 1 else 0): Placeholders, stored)
     end
 
 fun row_total(rows: !VisualRows): int = let
@@ -1034,7 +1067,7 @@ fun carry_line{nD1,tD1:nat}(
     line: int,
     shift: int,
     cur: &int >> _
-): @(int, bool) = let
+): @(Placeholders, bool) = let
     val input = visual_wrap_line_input(d, rows, line, cur)
     val first = row_total(rows)
     val () = open_line(rows, input)
@@ -1046,7 +1079,7 @@ fun carry_line{nD1,tD1:nat}(
             @(0, append_known(rows, input.a, input.b, line, 0, 0, input.style))
         else
             carry_shaped(old, rows, input, m)
-    ): @(int, bool)
+    ): @(Placeholders, bool)
     val () =
         if r.1 then
             carry_line_plans(old, rows, m, first)
@@ -1056,8 +1089,9 @@ in
     r
 end
 
-(* The lines nlines - left .. nlines - 1 are left to carry. *)
-fun carry_lines{nD1,tD1:nat}{N,l:nat | l <= N} .<l>. (
+(* The lines nlines - left .. nlines - 1 are left to carry; the pending placeholders are at most
+   one per line visited. *)
+fun carry_lines{nD1,tD1:nat}{N,l:nat | l <= N; N <= DOC_LINE_MAX}{p:nat | p + l <= N} .<l>. (
     left: int(l),
     nlines: int(N),
     d: !DocOf(nD1, tD1),
@@ -1065,15 +1099,15 @@ fun carry_lines{nD1,tD1:nat}{N,l:nat | l <= N} .<l>. (
     old: !VisualRows,
     shift: int,
     cur: &int >> _,
-    pending: int
-): int =
+    pending: int(p)
+): [q:nat | q <= N] int(q) =
     if left = 0 then let
         val () = close_lines(rows, nlines)
     in
         pending
     end else let
         val c = carry_line(d, rows, old, nlines - left, shift, cur)
-        val next = iadd(pending, c.0)
+        val next = pending + c.0
     in
         if c.1 then
             carry_lines(left - 1, nlines, d, rows, old, shift, cur, next)
@@ -1172,7 +1206,7 @@ fun shape_line{nD1,tD1:nat}(
     cur: &int >> _,
     scratch: &Buf >> _
 ): bool = let
-    val p = one(f, r, d, rows, line, cur, scratch, true)
+    val p = one(f, r, d, rows, line, cur, scratch, RowsExact())
     (* p.0 counts placeholder rows, which an exact shaping never leaves *)
     val () = seen_int(p.0)
 in
@@ -1270,13 +1304,17 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
     end
 
 (* A line outside the tables stops the scan: it reports the event and answers "no pending line". *)
-fun has_pending_in{n:nat} .<n>. (left: int(n), rows: !VisualRows, line: int): bool =
+fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
+    left: int(n),
+    rows: !VisualRows,
+    line: int(l)
+): bool =
     if left = 0 then
         false
     else (
         case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
-        | LineSettled() => has_pending_in(left - 1, rows, iadd(line, 1))
+        | LineSettled() => has_pending_in(left - 1, rows, line + 1)
         | LineOutsideTable() => let
                 val () = println!(
                     "event=visual_pending status=failed reason=line_outside_table line=",
@@ -1287,33 +1325,37 @@ fun has_pending_in{n:nat} .<n>. (left: int(n), rows: !VisualRows, line: int): bo
             end
     )
 
-(* A span of 0 or fewer lines has none pending. *)
-fun span_pending{s:int}(span: int(s), rows: !VisualRows, first: int): bool =
-    if span >= 0 then
-        has_pending_in(span, rows, first)
-    else
-        false
+(* The lesser of two lines. *)
+fun line_min{a,b:int}(a: int(a), b: int(b)): [m:int | m <= a; m <= b] int(m) =
+    if a < b then a else b
 
-(* The table is rebuilt only when a line of the range is pending (span_pending); the first such
+(* The range's ends are parsed once: a negative first line is rejected, a negative last line
+   leaves the range empty. *)
+(* The table is rebuilt only when a line of the range is pending (has_pending_in); the first such
    line is then always chosen (full is false and within_budget passes at count 0, even when its
    shaping does not fit the table), so a rebuild returns count > 0 and the caller marks it. *)
 implement visual_wrap_lines(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
-    val first = range.first
-    val last = imin(nlines - 1, range.last)
+    val first = nat_gate(range.first)
+    val last = line_min(nlines - 1, nat_gate(range.last))
     val nothing = no_lines()
-    val negative = ilt(first, 0)
+    val negative = first < 0
     val () =
         if negative then
-            println!("event=visual_wrap_lines status=rejected reason=negative_first first=", first)
+            println!(
+                "event=visual_wrap_lines status=rejected reason=negative_first first=",
+                range.first
+            )
         else
             ()
 in
-    if negative
-        orelse ile(visual_rows_pending(rows), 0)
-        orelse igt(first, last)
-        orelse not(span_pending(nat_gate(iadd(isub(last, first), 1)), rows, first))
-    then
+    if negative then
+        nothing
+    else if ile(visual_rows_pending(rows), 0) then
+        nothing
+    else if first > last then
+        nothing
+    else if not(has_pending_in(last - first + 1, rows, first)) then
         nothing
     else let
         val before = visual_rows_pending(rows)
@@ -1462,10 +1504,10 @@ fun shaped_clear{c,n,l:nat | 8 * (l + n) <= c; c <= SZ_MAX} .<n>. (
         shaped_clear(left - 1, index, line + 1)
     end
 
-(* Two words per line, at least one word. The line count of the face (visual_shaped_make) has no
-   static bound, so the product stays the checked one. *)
-fun index_bytes{n:nat}(n: int(n)): [b:nat | 8 * n <= b] int(b) =
-    if n > 0 then g1int_mul(8, n) else 4
+(* Two words per line, at least one word. A document has at most DOC_LINE_MAX lines, so the
+   index of 8 * DOC_LINE_MAX bytes fits an int. *)
+fun index_bytes{n:nat | n <= DOC_LINE_MAX}(n: int(n)): [b:nat | 8 * n <= b] int(b) =
+    if n > 0 then 8 * n else 4
 
 implement visual_shaped_make(lines) = let
     val bytes = index_bytes(lines)

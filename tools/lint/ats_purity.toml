@@ -345,7 +345,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/search" = 6
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/tree" = 1
-"src/ui_workspace/visual" = 20
+"src/ui_workspace/visual" = 6
 "src/ui_workspace/widgets" = 7
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
@@ -401,7 +401,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 1
 "src/ingress" = 1
 "src/ui_workspace/application" = 4
-"src/ui_workspace/visual" = 1
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
@@ -470,7 +469,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 482
 "src/ui_workspace/search" = 25
 "src/ui_workspace/tabs" = 15
-"src/ui_workspace/visual" = 173
+"src/ui_workspace/visual" = 137
 "src/ui_workspace/widgets" = 291
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.

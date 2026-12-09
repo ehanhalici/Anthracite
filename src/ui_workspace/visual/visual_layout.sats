@@ -131,13 +131,20 @@ fun visual_wrap_fill{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows
 ): void
-(* exact=false: placeholder rows only (visual_layout_prepare_deferred). *)
+
+(* How a build fills a shaped line: its rows shaped now (RowsExact), or one placeholder row
+   (VISUAL_ROW_PENDING_WIDTH) that a later step shapes (RowsDeferred,
+   visual_layout_prepare_deferred). *)
+datatype RowsFill =
+      RowsExact
+    | RowsDeferred
+
 fun visual_wrap_build{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
-    exact: bool
+    fill: RowsFill
 ): void
 (* Rows of a new build that reuse a previous build of the same document under the same width,
    faces and projection (visual_layout_prepare_deferred): a shaped line whose wrap target,
@@ -178,7 +185,8 @@ fun visual_wrap_segment(
     out: &Buf >> _,
     complete: &bool >> _
 ): Option_vt(VisualParagraph)
-fun visual_shaped_make{n:nat}(lines: int(n)): VisualShaped
+(* lines: the document's line count (doc_nlines). *)
+fun visual_shaped_make{n:nat | n <= DOC_LINE_MAX}(lines: int(n)): VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped): void
 fun visual_shaped_count(shaped: !VisualShaped): [n:nat] int(n)
 (* Records rows (relative to `a`) and the paragraph of `line`. *)

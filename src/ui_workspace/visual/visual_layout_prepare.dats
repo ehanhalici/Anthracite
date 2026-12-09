@@ -100,11 +100,13 @@ fun built_key{nD1,tD1:nat}(
 
 (* A deferred rebuild may reuse the previous rows when they were built under the same width,
    faces and projection (the version and the caret lines may differ). *)
-fun carries(rows: !VisualRows, old: !VisualRows, exact: bool): bool = let
+fun carries(rows: !VisualRows, old: !VisualRows, fill: RowsFill): bool = let
     val+ VisualRows(t, m, l, data, n, key, plans) = rows
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, previous, old_plans) = old
 in
-    not(exact) andalso visual_key_carry_matches(previous, key)
+    case+ fill of
+    | RowsExact() => false
+    | RowsDeferred() => visual_key_carry_matches(previous, key)
 end
 
 (* Lines with unchanged inputs keep their rows (visual_wrap_carry); without usable previous
@@ -115,12 +117,12 @@ fun rebuilt{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     old: Option_vt(VisualRows),
-    exact: bool
+    fill: RowsFill
 ): bool =
     case+ old of
-    | ~None_vt() => (visual_wrap_build(f, r, d, rows, exact); false)
+    | ~None_vt() => (visual_wrap_build(f, r, d, rows, fill); false)
     | ~Some_vt(previous) =>
-        if carries(rows, previous, exact) then let
+        if carries(rows, previous, fill) then let
             val () = visual_wrap_carry(d, rows, previous)
         in
             visual_rows_dispose(previous);
@@ -128,7 +130,7 @@ fun rebuilt{nD1,tD1:nat}(
         end else let
             val () = visual_rows_dispose(previous)
         in
-            visual_wrap_build(f, r, d, rows, exact);
+            visual_wrap_build(f, r, d, rows, fill);
             false
         end
 
@@ -151,11 +153,11 @@ fun fresh{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     mode: ViewMode,
-    exact: bool
+    fill: RowsFill
 ): void = let
     val build = next_build()
     var rows = visual_projection_make(d, built_key(f, d, width, mode, build))
-    val carried = rebuilt(f, r, d, rows, doc_visual_take(d), exact)
+    val carried = rebuilt(f, r, d, rows, doc_visual_take(d), fill)
     val+ ~VisualRows(t, m, l, data, n, old, plans) = rows
     val () = doc_visual_put(
         d,
@@ -279,7 +281,7 @@ implement visual_layout_prepare(f, r, d, width, mode) =
             then (* lines shaped: prepare shapes the whole document, the count only matters to the budgeted callers *)
                 seen_int(wrap_unbounded(f, r, d, width, mode, @{first = 0, last = doc_nlines(d)}))
             else
-                fresh(f, r, d, width, mode, true)
+                fresh(f, r, d, width, mode, RowsExact())
     in
         performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
     end
@@ -289,7 +291,7 @@ implement visual_layout_prepare_deferred(f, r, d, width, mode) =
         ()
     else let
         val t0 = performance_mark()
-        val () = fresh(f, r, d, width, mode, false)
+        val () = fresh(f, r, d, width, mode, RowsDeferred())
     in
         performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
     end
@@ -319,10 +321,16 @@ fun refresh_stored{nD1,tD1:nat}(
 ): bool = let
     val () = visual_layout_prepare_deferred(f, r, d, width, mode)
     val line = doc_line_of(d, doc_caret(d))
+    val nlines = doc_nlines(d)
     val near = @{
         (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
         first = imax(0, line - REFRESH_CARET_LINES),
-        last = imin(doc_nlines(d), iadd(line, REFRESH_CARET_LINES))
+        (* one within 64 lines of its end has a window clipped to the line count *)
+        last =
+            if line < nlines - REFRESH_CARET_LINES then
+                line + REFRESH_CARET_LINES
+            else
+                nlines
     }: VisualLineRange
     (* lines shaped: refresh only needs the rows rebuilt; doc_visual_active below is its answer *)
     val _ = visual_layout_wrap_range(f, r, d, width, mode, near)
@@ -344,6 +352,17 @@ implement visual_layout_refresh(f, r, d) =
             false
     end
 
+(* A line line_at finds: below the line count, so below DOC_LINE_MAX. *)
+typedef BandLine = [l:nat | l < DOC_LINE_MAX] int(l)
+
+(* The lines of the viewport band (line_at of its top and bottom). *)
+typedef Band = @{
+    first = BandLine,
+    last = BandLine
+}
+
+fun band_range(band: Band): VisualLineRange = @{first = band.first, last = band.last}
+
 (* Binary search over the lines [lo, hi): hi - lo halves each step and is the measure; hi is a
    line count, below DOC_LINE_MAX + 1. A y above the first line (a view scrolled above the top)
    finds line 0: the line before lo = 0 is not taken. *)
@@ -352,7 +371,7 @@ fun line_search{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>.
     y: int,
     lo: int(lo),
     hi: int(hi)
-): [r:nat] int(r) =
+): BandLine =
     if lo >= hi then
         (if lo >= 1 then lo - 1 else 0)
     else let
@@ -364,7 +383,7 @@ fun line_search{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>.
             line_search(d, y, lo, mid)
     end
 
-fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): [r:nat] int(r) =
+fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): BandLine =
     line_search(d, y, 0, doc_nlines(d))
 
 fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): int =
@@ -376,7 +395,7 @@ fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): int =
         view.offset
     )
 
-fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): VisualLineRange = let
+fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): Band = let
     val top = view_top(d, view)
     val margin = imul(idiv(view.height, 2), BAND_OVERSCAN_HALVES)
 in
@@ -408,7 +427,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     view: VisualViewport
 ): [h:nat] int(h) = let
     val height = layout_height(r, d, mode, lh, width)
-    val wrapped = visual_layout_wrap_range(f, r, d, width, mode, view_band(d, view))
+    val wrapped = visual_layout_wrap_range(f, r, d, width, mode, band_range(view_band(d, view)))
 in
     if ieq(wrapped, 0) then
         height
@@ -464,20 +483,12 @@ fun background_above{nD1,tD1:nat}{q,b:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     mode: ViewMode,
-    band: VisualLineRange,
+    band: Band,
     quota: int(q),
     below: int(b)
 ): [n:nat | n <= DOC_LINE_MAX] int(n) =
     if below < quota then
-        wrap_range_within(
-            f,
-            r,
-            d,
-            width,
-            mode,
-            @{first = 0, last = isub(band.first, 1)},
-            quota - below
-        )
+        wrap_range_within(f, r, d, width, mode, @{first = 0, last = band.first - 1}, quota - below)
     else
         0
 
@@ -487,7 +498,7 @@ fun background_budget{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     width: int,
     mode: ViewMode,
-    band: VisualLineRange,
+    band: Band,
     quota: WrapBudget
 ): [n:nat | n <= DOC_LINE_MAX + DOC_LINE_MAX] int(n) = let
     val below = wrap_range_within(
@@ -496,7 +507,7 @@ fun background_budget{nD1,tD1:nat}(
         d,
         width,
         mode,
-        @{first = iadd(band.last, 1), last = doc_nlines(d)},
+        @{first = band.last + 1, last = doc_nlines(d)},
         quota
     )
     val above = background_above(f, r, d, width, mode, band, quota, below)
@@ -509,7 +520,7 @@ implement visual_layout_background(f, r, d, width, mode, view, quota) =
         0
     else if visual_wrap_parallel_available() then let
         (* the workers shaped what this step splices: no line of the quota is spent here *)
-        val () = background_parallel(f, r, d, view_band(d, view))
+        val () = background_parallel(f, r, d, band_range(view_band(d, view)))
     in
         0
     end else
