@@ -24,16 +24,21 @@ datavtype TreeFrames(int,int) =
           TreeFrames(s, m2)
       )
 
-(* The walk so far, and the directory (its depth and path) whose listing was asked for. *)
+(* The rows already in the tables: at most MAX_TREE_ITEMS (ui_common.sats; ui_tree.dats proves
+   the two agree where it compares with it). *)
+typedef TreeRows = [r:nat | r <= 4000] int(r)
+
+(* The walk so far, the directory (its depth and path) whose listing was asked for, and the number
+   of rows there are (the walk is the only writer of the row count while it runs). *)
 datavtype TreeWalk =
-    {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort)
+    {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort, TreeRows)
 
 datavtype TreeScan =
     | TreeScanDone of ()
     | TreeScanAsk of (Need(nk_stamped), TreeWalk)
 
 (* The listing of path at depth; n rows are already there (nothing is listed past the limit
-   or outside depths 0..6). *)
+   or outside depths 0..6; a negative n is rejected, logged, and lists nothing). *)
 fun tree_scan_start(path: !Buf, depth: int, n: int, sort: TreeSort): TreeScan
 fun tree_scan_resume(
     w: TreeWalk,
@@ -56,6 +61,8 @@ fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
 
 (* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
 fun tree_create_op(dir: !Buf, name: !Buf, isdir: bool): TreeOp
+fun tree_create_note_op(dir: !Buf, name: !Buf): TreeOp
+fun tree_create_dir_op(dir: !Buf, name: !Buf): TreeOp
 (* Creating never replaces what is already there: when the stat of the target finds
    something, the change is dropped (logged) and the caller opens what exists. *)
 fun tree_create_taken(path: !Buf, a: Answer(nk_stat)): bool
@@ -86,7 +93,7 @@ fun tree_delete_gone(a: Answer(nk_stat)): bool
 (* Duplicating src as "<stem> <k><ext>" beside it, k the first of 1..1000 whose path is free:
    each candidate's stat is asked in turn, then the copy (a directory with its tree). *)
 datavtype DupProbe =
-    DupProbeOf of ([r:nat] int(r), Buf, Buf, Buf, int, bool)
+    {r,i:nat | r + i == 1000} DupProbeOf of (int(r), Buf, Buf, Buf, int(i), bool)
 
 datavtype DupStep =
     | DupNone of ()

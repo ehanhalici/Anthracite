@@ -344,7 +344,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 70
 "src/ui_workspace/search" = 6
 "src/ui_workspace/tabs" = 1
-"src/ui_workspace/tree" = 12
+"src/ui_workspace/tree" = 1
 "src/ui_workspace/visual" = 34
 "src/ui_workspace/widgets" = 7
 
@@ -378,7 +378,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/common" = 1
 "src/ui_workspace/merge" = 1
 "src/ui_workspace/render" = 16
-"src/ui_workspace/tree" = 3
 "src/ui_workspace/visual" = 3
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
@@ -481,7 +480,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 673
 "src/ui_workspace/search" = 25
 "src/ui_workspace/tabs" = 88
-"src/ui_workspace/tree" = 24
 "src/ui_workspace/visual" = 233
 "src/ui_workspace/widgets" = 291
 

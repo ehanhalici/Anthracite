@@ -18,71 +18,47 @@ staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/tree/ui_tree_order.sats"
+staload "foundation/arith.sats"
 
-(* Row n of the meta table (4 words): the table is grown to hold it first, so the
-   four stores are proven. A negative row index is rejected visibly: nothing is stored. *)
-fun tree_row_store(
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a row
+   count is at most MAX_TREE_ITEMS, a depth at most 6, a length a size. *)
+#include "foundation/arith_strict.hats"
+
+(* Row k of the meta table (4 words): the table is grown to hold it first, so the four stores
+   are proven. *)
+fun tree_row_store{k:nat | k < 4000}(
     meta: &Buf >> _,
-    n: int,
+    k: int(k),
     depth: int,
     isdir: DirMark,
     text_off: int,
     path_len: int
-): bool = let
-    val k = airlock_int(n)
+): void = let
+    val () = buf_index_var(meta)
+    val () = bufn_reserve(meta, 16 * k + 16)
+    val () = bufn_set32(meta, 4 * k, depth)
+    val () = bufn_set32(meta, 4 * k + 1, dir_mark_int(isdir))
+    val () = bufn_set32(meta, 4 * k + 2, text_off)
+    val () = bufn_set32(meta, 4 * k + 3, path_len)
+    val () = buf_unindex_var(meta)
 in
-    if k >= 0 then let
-        val () = buf_index_var(meta)
-        val () = bufn_reserve(meta, 16 * k + 16)
-        val () = bufn_set32(meta, 4 * k, depth)
-        val () = bufn_set32(meta, 4 * k + 1, dir_mark_int(isdir))
-        val () = bufn_set32(meta, 4 * k + 2, text_off)
-        val () = bufn_set32(meta, 4 * k + 3, path_len)
-        val () = buf_unindex_var(meta)
-    in
-        true
-    end else let
-        val () = println!("event=tree_row_store status=rejected reason=negative_row row=", n)
-    in
-        false
-    end
 end
 
-fun tree_add(
+(* Row k of the walk: its meta row and its path, and the count one higher. *)
+fun tree_add{k:nat | k < 4000}(
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &int >> _,
+    n: &TreeRows >> _,
+    k: int(k),
     depth: int,
     isdir: DirMark,
     path: !Buf
 ): void = let
-    val stored = tree_row_store(meta, n, depth, isdir, buf_len(text), buf_len(path))
+    val () = tree_row_store(meta, k, depth, isdir, buf_len(text), buf_len(path))
+    val () = buffer_append_range(text, path, 0, buf_len(path))
 in
-    if stored then let
-        val () = buffer_append_range(text, path, 0, buf_len(path))
-    in
-        n := iadd(n, 1)
-    end else
-        ()
+    n := k + 1
 end
-
-fun tree_add_if(
-    meta: &Buf >> _,
-    text: &Buf >> _,
-    n: &int >> _,
-    depth: int,
-    isdir: DirMark,
-    path: !Buf,
-    go: Toggle
-): void =
-    if is_on(go) then
-        tree_add(meta, text, n, depth, isdir, path)
-    else let
-        val () = buffer_preserve(meta)
-        val () = buffer_preserve(text)
-    in
-        ()
-    end
 
 (* The walk is bounded by static metrics: the frames on the stack (each a directory at depth
    d <= MAX_TREE_DEPTH (6)) and the entries left in the top frame's listing; a listing read
@@ -108,11 +84,17 @@ fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
         end
 
 implement tree_walk_free(w) = let
-    val+ ~TreeWalkOf(fs, d, path, _) = w
+    val+ ~TreeWalkOf(fs, d, path, _, _) = w
     val () = buf_free(path)
 in
     frames_free(fs)
 end
+
+(* A directory entry is a directory row, anything else a file row. *)
+fun mark_of_kind(kind: FileKind): DirMark =
+    case+ kind of
+    | KindDir() => DirYes()
+    | KindFile() => DirNo()
 
 (* One step of the walk: the next entry of the top frame (its row, then its listing when it
    is a directory to descend into), or the frame done. *)
@@ -121,7 +103,7 @@ fun advance{s,m:nat} .<s,m>. (
     sort: TreeSort,
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &int >> _
+    n: &TreeRows >> _
 ): TreeScan =
     case+ fs of
     | ~TreeFramesNil() => TreeScanDone()
@@ -143,33 +125,41 @@ fun advance{s,m:nat} .<s,m>. (
                     val skip = scan_skip(name)
                     val child = join2(path, name)
                     val () = buf_free(name)
-                    val isd = (
-                        if skip then
-                            DirNo()
-                        else (
-                            case+ kind of
-                              KindDir() => DirYes()
-                            | KindFile() => DirNo()
-                        )
-                    ): DirMark
-                    val goadd = not(skip) andalso ilt(n, MAX_TREE_ITEMS)
-                    val () = tree_add_if(meta, text, n, d, isd, child, toggle_of(goadd))
-                    val godir =
-                        not(skip) andalso is_dir_mark(isd, DirYes) andalso ilt(n, MAX_TREE_ITEMS)
                     val here = TreeFramesCons(d, path, more, left - 1, rest)
+                    val k = n
                 in
-                    if godir then (
-                        if d < 6 then
-                            TreeScanAsk(
-                                NeedStampedDir(need_path_of(child), tree_sort_stamp(sort)),
-                                TreeWalkOf(here, d + 1, child, sort)
-                            )
-                        else let
-                            val () = buf_free(child)
-                        in
-                            advance(here, sort, meta, text, n)
-                        end
-                    ) else let
+                    if skip then let
+                        val () = buf_free(child)
+                    in
+                        advance(here, sort, meta, text, n)
+                    end else if k < MAX_TREE_ITEMS then let
+                        val () = tree_add(meta, text, n, k, d, mark_of_kind(kind), child)
+                        val k2 = n
+                    in
+                        case+ kind of
+                        | KindDir() =>
+                            if k2 < MAX_TREE_ITEMS then (
+                                if d < 6 then
+                                    TreeScanAsk(
+                                        NeedStampedDir(need_path_of(child), tree_sort_stamp(sort)),
+                                        TreeWalkOf(here, d + 1, child, sort, k2)
+                                    )
+                                else let
+                                    val () = buf_free(child)
+                                in
+                                    advance(here, sort, meta, text, n)
+                                end
+                            ) else let
+                                val () = buf_free(child)
+                            in
+                                advance(here, sort, meta, text, n)
+                            end
+                        | KindFile() => let
+                                val () = buf_free(child)
+                            in
+                                advance(here, sort, meta, text, n)
+                            end
+                    end else let
                         val () = buf_free(child)
                     in
                         advance(here, sort, meta, text, n)
@@ -177,42 +167,91 @@ fun advance{s,m:nat} .<s,m>. (
                 end
         )
 
-(* A depth above MAX_TREE_DEPTH (or below 0) lists nothing. *)
+(* The depth of a listing, 0..6: the walk holds a depth as a proven number, so a caller's int is
+   parsed here, against the seven depths there are; anything else is ~1. *)
+fn tree_depth_gate(depth: int): [d:int | ~1 <= d; d <= 6] int(d) =
+    if depth = 0 then
+        0
+    else if depth = 1 then
+        1
+    else if depth = 2 then
+        2
+    else if depth = 3 then
+        3
+    else if depth = 4 then
+        4
+    else if depth = 5 then
+        5
+    else if depth = 6 then
+        6
+    else
+        ~1
+
+(* The row count a caller holds, parsed once against the rows there can be (0..MAX_TREE_ITEMS);
+   ~1 for a count outside them. *)
+fn tree_rows_gate(n: int): [k:int | ~1 <= k; k <= 4000] int(k) = let
+    val j = airlock_int(n)
+in
+    if j >= 0 then
+        (if j <= MAX_TREE_ITEMS then j else ~1)
+    else
+        ~1
+end
+
+(* A walk at row count k, listing path (a copy is kept) at depth d. *)
+fun tree_scan_at(path: !Buf, d: [d:nat | d <= 6] int(d), k: TreeRows, sort: TreeSort): TreeScan =
+    TreeScanAsk(
+        NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
+        TreeWalkOf(TreeFramesNil(), d, need_path_of(path), sort, k)
+    )
+
+(* A depth above MAX_TREE_DEPTH (or below 0) lists nothing, nor does a table already holding
+   MAX_TREE_ITEMS rows. A negative row count is rejected visibly and lists nothing. *)
 implement tree_scan_start(path, depth, n, sort) = let
-    val d = airlock_int(depth)
+    val d = tree_depth_gate(depth)
 in
     if d >= 0 then (
-        if d <= 6 then (
-            if ige(n, MAX_TREE_ITEMS) then
-                TreeScanDone()
-            else
-                TreeScanAsk(
-                    NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
-                    TreeWalkOf(TreeFramesNil(), d, need_path_of(path), sort)
-                )
-        ) else
+        if ige(n, MAX_TREE_ITEMS) then
             TreeScanDone()
+        else let
+            val k = tree_rows_gate(n)
+        in
+            if k >= 0 then
+                tree_scan_at(path, d, k, sort)
+            else let
+                val () =
+                    println!("event=tree_row_store status=rejected reason=negative_row row=", n)
+            in
+                TreeScanDone()
+            end
+        end
     ) else
         TreeScanDone()
 end
 
-(* A directory that cannot be opened lists nothing. *)
+(* A directory that cannot be opened lists nothing. The walk holds the row count; the caller's
+   count follows it. *)
 implement tree_scan_resume(w, a, meta, text, n) = let
-    val+ ~TreeWalkOf(fs, d, path, sort) = w
+    val+ ~TreeWalkOf(fs, d, path, sort, rows) = w
+    var count: TreeRows = rows
+    val step = (
+        case+ answer_stamped_dir(a) of
+        | ~StampedListed(xs) => advance(
+                TreeFramesCons(d, path, tree_order_entries(xs, sort), MAX_TREE_ENTRIES, fs),
+                sort,
+                meta,
+                text,
+                count
+            )
+        | ~StampedMissing() => let
+                val () = buf_free(path)
+            in
+                advance(fs, sort, meta, text, count)
+            end
+    ): TreeScan
+    val () = n := count
 in
-    case+ answer_stamped_dir(a) of
-    | ~StampedListed(xs) => advance(
-            TreeFramesCons(d, path, tree_order_entries(xs, sort), MAX_TREE_ENTRIES, fs),
-            sort,
-            meta,
-            text,
-            n
-        )
-    | ~StampedMissing() => let
-            val () = buf_free(path)
-        in
-            advance(fs, sort, meta, text, n)
-        end
+    step
 end
 
 implement tree_op_done(path, event, a) = let
@@ -227,27 +266,33 @@ in
     ok
 end
 
-implement tree_create_op(dir, name, isdir) = let
-    val nlen = buf_len(name)
-in
-    if nlen <= 0 then
+implement tree_create_note_op(dir, name) =
+    if buf_len(name) <= 0 then
         TreeOpNone()
     else let
         var path: Buf = buf_make(DO_CREATE_PATH_INITIAL_BYTES)
         val () = child_path(dir, name, path)
         val has_dot = has_dot_char(name, 0)
-        val need_md = not(isdir) andalso not(has_dot)
-        val () = buffer_append_string_if(path, toggle_of(need_md), ".md")
-        val op_need = (
-            if isdir then
-                NeedOp(FsMkdir(need_path_of(path)))
-            else
-                NeedOp(FsCreateEmpty(need_path_of(path)))
-        ): Need(nk_op)
+        val () = buffer_append_string_if(path, toggle_of(not(has_dot)), ".md")
     in
-        TreeOpAsk(op_need, path, (if isdir then "create_dir" else "create_file"))
+        TreeOpAsk(NeedOp(FsCreateEmpty(need_path_of(path))), path, "create_file")
     end
-end
+
+implement tree_create_dir_op(dir, name) =
+    if buf_len(name) <= 0 then
+        TreeOpNone()
+    else let
+        var path: Buf = buf_make(DO_CREATE_PATH_INITIAL_BYTES)
+        val () = child_path(dir, name, path)
+    in
+        TreeOpAsk(NeedOp(FsMkdir(need_path_of(path))), path, "create_dir")
+    end
+
+implement tree_create_op(dir, name, isdir) =
+    if isdir then
+        tree_create_dir_op(dir, name)
+    else
+        tree_create_note_op(dir, name)
 
 implement tree_create_taken(path, a) = let
     val r = answer_stat(a)
@@ -267,19 +312,23 @@ end
 
 fun rn_is_ws(b: int): bool = ieq(b, 32) orelse ieq(b, 9)
 
-fun rn_trim_left(b: !Buf, n: int): int = let
-    val r = buf_skip_either(b, 0, airlock_int(n), 32, 9)
+fun rn_trim_left{n:nat}(b: !Buf, n: int(n)): [k:nat | k <= n] int(k) = let
+    val r = buf_skip_either(b, 0, n, 32, 9)
 in
-    if ige(r, 0) then r else n
+    if r >= 0 then r else n
 end
 
-fun rn_trim_right(b: !Buf, st: int, n: int): int = let
-    val r = buf_rskip_either(b, airlock_int(st), airlock_int(n), 32, 9)
+fun rn_trim_right{st,n:nat | st <= n; n <= SZ_MAX}(
+    b: !Buf,
+    st: int(st),
+    n: int(n)
+): [k:nat | k <= n] int(k) = let
+    val r = buf_rskip_either(b, st, n, 32, 9)
 in
-    if ige(r, 0) then iadd(r, 1) else st
+    if r >= 0 then r + 1 else st
 end
 
-fun rn_has_slash(b: !Buf, en: int): bool = ige(buf_find_byte(b, 0, airlock_int(en), 47), 0)
+fun rn_has_slash{en:nat}(b: !Buf, en: int(en)): bool = buf_find_byte(b, 0, en, 47) >= 0
 
 fun rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: bool): TreeOp = let
     var dir = buf_make(DO_RENAME_DIR_INITIAL_BYTES)
@@ -374,15 +423,16 @@ in
     TreeOpAsk(op_need, need_path_of(path), "tree_delete")
 end
 
-fun last_dot(b: !Buf, n: int): int = buf_rfind_byte(b, 1, airlock_int(n), 46)
+fun last_dot{n:nat}(b: !Buf, n: int(n)): [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
 
 fun split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf): void = let
     val n = buf_len(name)
-    val dot =
+    val dot = (
         if is_dir orelse ile(n, 1) then
             ~1
         else
             last_dot(name, n)
+    ): [k:int | ~1 <= k] int(k)
     val () = buffer_clear(stem)
     val () = buffer_clear(ext)
 in
@@ -398,9 +448,12 @@ fun make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Bu
     val dlen = buf_len(dir)
     val () = buffer_append_all(dst, dir)
     val () =
-        if igt(dlen, 0) andalso not(buf_byte_is(dir, isub(dlen, 1), 47)) then
-            buffer_push_byte(dst, 47)
-        else
+        if dlen > 0 then (
+            if buf_byte_is(dir, dlen - 1, 47) then
+                ()
+            else
+                buffer_push_byte(dst, 47)
+        ) else
             ()
     val () = buffer_append_all(dst, stem)
     val () = buffer_push_byte(dst, 32)
@@ -409,13 +462,13 @@ in
     buffer_append_all(dst, ext)
 end
 
-(* A candidate path: probe it, or give up after 1000. *)
-fun dup_next{rem:nat}(
+(* A candidate path: probe it, or give up after 1000. rem candidates are left, the next is idx. *)
+fun dup_next{rem,idx:nat | rem + idx == 1001}(
     rem: int(rem),
     dir: Buf,
     stem: Buf,
     ext: Buf,
-    idx: int,
+    idx: int(idx),
     is_dir: bool,
     out: &Buf >> Buf
 ): DupStep =
@@ -468,7 +521,7 @@ implement tree_dup_probe(src_path, k, a, out_path) = let
     val () = stat_read_free(r)
 in
     if taken then
-        dup_next(rem, dir, stem, ext, iadd(idx, 1), is_dir, out_path)
+        dup_next(rem, dir, stem, ext, idx + 1, is_dir, out_path)
     else let
         val () = buf_free(dir)
         val () = buf_free(stem)
@@ -481,34 +534,33 @@ in
     end
 end
 
-fun has_dotdot_segment_m{rem:nat} .<rem>. (
+(* Whether a segment ".." starts at or after i, rem bytes left up to en (i + rem = en). *)
+fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
     b: !Buf,
-    i: int,
-    en: int,
+    i: int(i),
+    en: int(en),
     at_seg_start: bool,
     rem: int(rem)
 ): bool =
     if rem = 0 then
-        false
-    else if ige(i, en) then
         false
     else let
         val c = buf_peek(b, i)
     in
         if at_seg_start
             andalso ieq(c, 46)
-            andalso ilt(iadd(i, 1), en)
-            andalso buf_byte_is(b, iadd(i, 1), 46)
-            andalso (ieq(iadd(i, 2), en) orelse buf_byte_is(b, iadd(i, 2), 47))
+            andalso i + 1 < en
+            andalso buf_byte_is(b, i + 1, 46)
+            andalso (i + 2 = en orelse buf_byte_is(b, i + 2, 47))
         then
             true
         else
-            has_dotdot_segment_m(b, iadd(i, 1), en, ieq(c, 47), rem - 1)
+            has_dotdot_segment_m(b, i + 1, en, ieq(c, 47), rem - 1)
     end
 
 (* The vault length without one trailing slash. *)
-fun vault_len_no_slash(vault: !Buf): [v:int] int(v) = let
-    val vlen0 = airlock_int(buf_len(vault))
+fun vault_len_no_slash(vault: !Buf): Sz = let
+    val vlen0 = buf_len(vault)
 in
     if vlen0 > 1 then (
         if buf_byte_is(vault, vlen0 - 1, 47) then
@@ -522,7 +574,7 @@ end
 (* The target must be longer than vault + '/', so the segment walk below has tlen - (vlen + 1) > 0 bytes. *)
 fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
     val vlen = vault_len_no_slash(vault)
-    val tlen = airlock_int(buf_len(target))
+    val tlen = buf_len(target)
 in
     if vlen > 0 then (
         if tlen > vlen + 1 then

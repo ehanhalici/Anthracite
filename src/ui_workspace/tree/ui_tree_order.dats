@@ -8,6 +8,14 @@ staload "effect/need.sats"
 staload "data_text/utf8/utf8.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree_order.sats"
+staload "foundation/arith.sats"
+
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): names are
+   Bufs (a length is a size), a scalar value is below 2^21 and a comparison is -1, 0 or 1. *)
+#include "foundation/arith_strict.hats"
+
+(* The result of a comparison. *)
+typedef Cmp = [r:int | ~1 <= r; r <= 1] int(r)
 
 implement tree_sort_stamp(sort) =
     case+ sort of
@@ -25,44 +33,51 @@ implement tree_sort_stamp(sort) =
 macdef LETTER_BASE = 1000
 macdef OTHER_BASE = 2000
 
-fun latin_rank(lower: int): int = iadd(LETTER_BASE, imul(4, isub(lower, 97)))
+fun latin_rank{l:int | 97 <= l; l <= 122}(lower: int(l)): int(1000 + 4 * (l - 97)) =
+    LETTER_BASE + 4 * (lower - 97)
+
+(* A rank is at most OTHER_BASE plus a scalar value (below 2^21). *)
+typedef Rank = [r:nat | r <= 2100000] int(r)
 
 (* The Turkish letters and the circumflexed vowels outside ASCII. *)
-fun turkish_rank(c: int): int =
-    if ieq(c, 231) orelse ieq(c, 199) then
-        iadd(latin_rank(99), 2)
-    else if ieq(c, 287) orelse ieq(c, 286) then
-        iadd(latin_rank(103), 2)
-    else if ieq(c, 305) then
-        isub(latin_rank(105), 2)
-    else if ieq(c, 304) orelse ieq(c, 238) orelse ieq(c, 206) then
+fun turkish_rank(c: Utf8Value): Rank =
+    if c = 231 orelse c = 199 then
+        latin_rank(99) + 2
+    else if c = 287 orelse c = 286 then
+        latin_rank(103) + 2
+    else if c = 305 then
+        latin_rank(105) - 2
+    else if c = 304 orelse c = 238 orelse c = 206 then
         latin_rank(105)
-    else if ieq(c, 246) orelse ieq(c, 214) then
-        iadd(latin_rank(111), 2)
-    else if ieq(c, 351) orelse ieq(c, 350) then
-        iadd(latin_rank(115), 2)
-    else if ieq(c, 252) orelse ieq(c, 220) then
-        iadd(latin_rank(117), 2)
-    else if ieq(c, 226) orelse ieq(c, 194) then
+    else if c = 246 orelse c = 214 then
+        latin_rank(111) + 2
+    else if c = 351 orelse c = 350 then
+        latin_rank(115) + 2
+    else if c = 252 orelse c = 220 then
+        latin_rank(117) + 2
+    else if c = 226 orelse c = 194 then
         latin_rank(97)
-    else if ieq(c, 251) orelse ieq(c, 219) then
+    else if c = 251 orelse c = 219 then
         latin_rank(117)
     else
-        iadd(OTHER_BASE, c)
+        OTHER_BASE + c
 
-fun scalar_rank(c: int): int =
-    if ige(c, 128) then
+fun scalar_rank(c: Utf8Value): Rank =
+    if c >= 128 then
         turkish_rank(c)
-    else if ieq(c, 73) then
-        isub(latin_rank(105), 2)
-    else if ige(c, 65) andalso ile(c, 90) then
-        latin_rank(iadd(c, 32))
-    else if ige(c, 97) andalso ile(c, 122) then
-        latin_rank(c)
-    else
+    else if c = 73 then
+        latin_rank(105) - 2
+    else if c >= 65 then (
+        if c <= 90 then
+            latin_rank(c + 32)
+        else if c >= 97 then
+            (if c <= 122 then latin_rank(c) else c)
+        else
+            c
+    ) else
         c
 
-fun sign_of(a: int, b: int): int =
+fun sign_of(a: int, b: int): Cmp =
     if ilt(a, b) then
         ~1
     else if igt(a, b) then
@@ -79,7 +94,7 @@ in
 end
 
 (* The end of the digit run starting at i. *)
-fun digits_end{l,i:nat | i <= l} .<l-i>. (
+fun digits_end{l,i:nat | i <= l; l <= SZ_MAX} .<l-i>. (
     b: !Buf,
     l: int(l),
     i: int(i)
@@ -91,7 +106,7 @@ fun digits_end{l,i:nat | i <= l} .<l-i>. (
     else
         i
 
-fun zeros_end{k,i:nat | i <= k} .<k-i>. (
+fun zeros_end{k,i:nat | i <= k; k <= SZ_MAX} .<k-i>. (
     b: !Buf,
     k: int(k),
     i: int(i)
@@ -104,7 +119,13 @@ fun zeros_end{k,i:nat | i <= k} .<k-i>. (
         i
 
 (* The first n bytes from i and from j, byte by byte. *)
-fun bytes_compare{n:nat} .<n>. (a: !Buf, i: int, b: !Buf, j: int, n: int(n)): int =
+fun bytes_compare{n,i,j:nat | i + n <= SZ_MAX; j + n <= SZ_MAX} .<n>. (
+    a: !Buf,
+    i: int(i),
+    b: !Buf,
+    j: int(j),
+    n: int(n)
+): Cmp =
     if n = 0 then
         0
     else let
@@ -113,39 +134,41 @@ fun bytes_compare{n:nat} .<n>. (a: !Buf, i: int, b: !Buf, j: int, n: int(n)): in
         if ine(c, 0) then
             c
         else
-            bytes_compare(a, iadd(i, 1), b, iadd(j, 1), n - 1)
+            bytes_compare(a, i + 1, b, j + 1, n - 1)
     end
 
 (* Two digit runs by their value: leading zeros dropped, the longer is larger. *)
-fun runs_compare{i,k,j,m:nat | i <= k; j <= m}(
+fun runs_compare{i,k,j,m:nat | i <= k; j <= m; k <= SZ_MAX; m <= SZ_MAX}(
     a: !Buf,
     i: int(i),
     k: int(k),
     b: !Buf,
     j: int(j),
     m: int(m)
-): int = let
+): Cmp = let
     val za = zeros_end(a, k, i)
     val zb = zeros_end(b, m, j)
     val na = k - za
-    val c = sign_of(na, m - zb)
+    val nb = m - zb
 in
-    if ine(c, 0) then
-        c
+    if na < nb then
+        ~1
+    else if na > nb then
+        1
     else
         bytes_compare(a, za, b, zb, na)
 end
 
 (* ---- Names ---------------------------------------------------------------------- *)
 
-fun names_from{la,lb,i,j:nat | i <= la; j <= lb} .<la-i>. (
+fun names_from{la,lb,i,j:nat | i <= la; j <= lb; la <= SZ_MAX; lb <= SZ_MAX} .<la-i>. (
     a: !Buf,
     la: int(la),
     i: int(i),
     b: !Buf,
     lb: int(lb),
     j: int(j)
-): int =
+): Cmp =
     if i >= la then
         (if j >= lb then 0 else ~1)
     else if j >= lb then
@@ -173,26 +196,24 @@ fun names_from{la,lb,i,j:nat | i <= la; j <= lb} .<la-i>. (
     end
 
 (* The length of the shown name: a file's ".md" is not shown. *)
-fun shown_length(b: !Buf, kind: FileKind): [n:nat] int(n) = let
-    val n = airlock_int(buf_len(b))
+fun shown_length(b: !Buf, kind: FileKind): Sz = let
+    val n = buf_len(b)
 in
     case+ kind of
-    | KindDir() => if n >= 0 then n else 0
+    | KindDir() => n
     | KindFile() =>
         if n >= 3 then
             (if ends_ci(b, ".md") then n - 3 else n)
-        else if n >= 0 then
-            n
         else
-            0
+            n
 end
 
 (* The whole names byte by byte; the shorter of two equal prefixes first. *)
-fun raw_compare(a: !Buf, b: !Buf): int = let
-    val na = airlock_int(buf_len(a))
-    val nb = airlock_int(buf_len(b))
-    val n = (if na < nb then na else nb): [n:int] int(n)
-    val c = (if n >= 0 then bytes_compare(a, 0, b, 0, n) else 0): int
+fun raw_compare(a: !Buf, b: !Buf): Cmp = let
+    val na = buf_len(a)
+    val nb = buf_len(b)
+    val n = (if na < nb then na else nb): Sz
+    val c = bytes_compare(a, 0, b, 0, n)
 in
     if ine(c, 0) then c else sign_of(na, nb)
 end
@@ -201,7 +222,7 @@ end
    without case (I is ı, İ is i), runs of digits by their number ("2" before "10"), other
    ASCII before letters, other scripts after them. A file's ".md" does not take part. Names
    that compare equal this way are ordered by their bytes. Negative, 0 or positive. *)
-fun tree_name_compare(a: !Buf, akind: FileKind, b: !Buf, bkind: FileKind): int = let
+fun tree_name_compare(a: !Buf, akind: FileKind, b: !Buf, bkind: FileKind): Cmp = let
     val c = names_from(a, shown_length(a, akind), 0, b, shown_length(b, bkind), 0)
 in
     if ine(c, 0) then c else raw_compare(a, b)
@@ -214,7 +235,7 @@ fun kind_place(k: FileKind): int =
       KindDir() => 0
     | KindFile() => 1
 
-fun time_compare(s: lint, ns: int, t: lint, nt: int): int =
+fun time_compare(s: lint, ns: int, t: lint, nt: int): Cmp =
     if s < t then
         ~1
     else if s > t then
@@ -233,16 +254,16 @@ fun key_compare(
     l: FileKind,
     t: lint,
     nt: int
-): int = let
+): Cmp = let
     val key = (
         case+ sort of
         | SortNameAsc() => 0
-        | SortNameDesc() => isub(0, tree_name_compare(a, k, b, l))
+        | SortNameDesc() => ~tree_name_compare(a, k, b, l)
         | SortModifiedNew() => time_compare(t, nt, s, ns)
         | SortModifiedOld() => time_compare(s, ns, t, nt)
         | SortCreatedNew() => time_compare(t, nt, s, ns)
         | SortCreatedOld() => time_compare(s, ns, t, nt)
-    ): int
+    ): Cmp
 in
     if ine(key, 0) then
         key
@@ -261,7 +282,7 @@ fun entry_compare(
     l: FileKind,
     t: lint,
     nt: int
-): int = let
+): Cmp = let
     val kinds = sign_of(kind_place(k), kind_place(l))
 in
     if ine(kinds, 0) then
