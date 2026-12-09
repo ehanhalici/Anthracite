@@ -1,4 +1,6 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
+staload "flag.sats"
 
 (* ---- Three-way merge of a note's text, by lines -----------------------------------
 
@@ -37,9 +39,55 @@ typedef MergeChunk = @{
     thi = int
 }
 
-(* texts and their line starts, the chunk table and its length *)
+(* ---- The stored form (private to merge3.dats; the types stand here because the owner is a
+   datavtype) ----
+
+   A text is read by lines: at most MERGE_LINES of them (a text with more keeps its remaining
+   lines as the last one), each a span inside the text's capacity n. A line of the chunk
+   table is a coordinate of one of the three texts, 0..L, or ~1 for a coordinate that no line
+   of the text has (a coordinate is parsed against the line count once, when the chunk is
+   made). *)
+stadef MERGE_LINES = 8388607
+(* The chunk table: at most two chunks per hunk and one more, over the hunks of both sides. *)
+stadef MERGE_CHUNKS = 67108863
+(* What a text of capacity n and L lines satisfies. *)
+stadef TEXT_OK(n:int,L:int) = n <= SZ_MAX && L <= MERGE_LINES
+
+typedef Span(n:int) = [s,k:nat | s + k <= n] @{
+    off = int(s),
+    len = int(k)
+}
+
+datavtype TextOf(int,int) =
+    | {n,L:nat | TEXT_OK(n,L)}{l:addr} TextOf(n, L) of (BufN(n), arrayptr(Span(n), l, L), int(L))
+
+typedef Edge(L:int) = [v:int | ~1 <= v; v <= L] int(v)
+
+typedef Chunk(lb:int,lo:int,lt:int) = @{
+    kind = ChunkKind,
+    blo = Edge(lb),
+    bhi = Edge(lb),
+    olo = Edge(lo),
+    ohi = Edge(lo),
+    tlo = Edge(lt),
+    thi = Edge(lt),
+    oc = MergeChoice,
+    tc = MergeChoice
+}
+
+(* the three texts, the chunk table (capacity, then the chunks in use) *)
 datavtype Merge =
-    MergeOf of (Buf, Buf, Buf, Buf, Buf, Buf, Buf, int)
+    | {cb,co,ct,lb,lo,lt:nat | TEXT_OK(cb,lb); TEXT_OK(co,lo); TEXT_OK(ct,lt)}{cc,cn:nat |
+          cn <= cc;
+          cc <= MERGE_CHUNKS
+      }{l:addr} MergeOf of (
+          TextOf(cb, lb),
+          TextOf(co, lo),
+          TextOf(ct, lt),
+          arrayptr(Chunk(lb, lo, lt), l, cc),
+          int(cc),
+          int(cn)
+      )
 
 (* Takes the three texts. *)
 fun merge_open(base: Buf, ours: Buf, theirs: Buf): Merge
@@ -47,9 +95,9 @@ fun merge_free(m: Merge): void
 fun merge_chunks(m: !Merge): [n:nat] int(n)
 fun merge_chunk(m: !Merge >> _, c: int): MergeChunk
 fun merge_choice(m: !Merge >> _, c: int, side: MergeSide): MergeChoice
-(* Takes (take) or rejects a side of chunk c; a change both sides made alike is decided for
+(* Takes (On) or rejects (Off) a side of chunk c; a change both sides made alike is decided for
    both at once. A side the chunk did not change is left alone. *)
-fun merge_choose(m: !Merge >> _, c: int, side: MergeSide, take: bool): void
+fun merge_choose(m: !Merge >> _, c: int, side: MergeSide, take: Toggle): void
 (* The sides still to decide. *)
 fun merge_pending(m: !Merge >> _): [n:nat] int(n)
 (* Takes every pending change that is not a conflict. *)

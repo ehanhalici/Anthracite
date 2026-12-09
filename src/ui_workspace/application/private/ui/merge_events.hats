@@ -243,7 +243,7 @@ fun merge_decide(s: &App_record >> _, c: int, side: MergeSide, take: bool): void
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, m, _, _, width, _) => let
-            val () = merge_choose(m, c, side, take)
+            val () = merge_choose(m, c, side, toggle_of(take))
             val () = width := ~1
             prval () = fold@(s.merge)
         in

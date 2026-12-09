@@ -1268,8 +1268,8 @@ fun choose_all{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: int, ours: bool, t
     if left = 0 then
         ()
     else let
-        val () = merge_choose(m, c, MergeOurs, ours)
-        val () = merge_choose(m, c, MergeTheirs, theirs)
+        val () = merge_choose(m, c, MergeOurs, toggle_of(ours))
+        val () = merge_choose(m, c, MergeTheirs, toggle_of(theirs))
     in
         choose_all(left - 1, m, iadd(c, 1), ours, theirs)
     end
