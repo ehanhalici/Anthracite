@@ -285,13 +285,13 @@ end
 implement ui_pane_draw_header(f, r, x, y, w, title, has_close) = let
     val bar_h = PANE_HEADER_HEIGHT
     val () = rend_rect(r, x, y, w, bar_h, col_bar())
-    val () = rend_rect(r, x, iadd(y, bar_h - 1), w, 1, col_line())
+    val () = rend_rect(r, x, arith_add(y, bar_h - 1), w, 1, col_line())
     val pr = if is_on(has_close) then 26 else 10
     val () = ui_draw_fitted_text(f, r, x, y, w, bar_h, 10, pr, Off, title, col_heading())
     val ty = iadd(y, arith_div(bar_h - font_line_h(f), 2))
     val () =
         if is_on(has_close) then let
-            val () = draw_s(f, r, isub(iadd(x, w), 18), ty, "x", col_muted())
+            val () = draw_s(f, r, arith_sub(arith_add(x, w), 18), ty, "x", col_muted())
         in
         end else
             ()
@@ -300,20 +300,20 @@ end
 
 fun menu_bar_button_bg(
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     is_active: Toggle,
     is_hover: Toggle
 ): void =
     if is_on(is_active) then let
         val () = rend_rect(r, x, y, w, h, col_side())
-        val () = rend_rect(r, x, isub(iadd(y, h), 2), w, 2, col_accent())
+        val () = rend_rect(r, x, arith_sub(arith_add(y, h), 2), w, 2, col_accent())
     in
     end else if is_on(is_hover) then let
         val () = rend_rect(r, x, y, w, h, col_bar())
-        val () = rend_rect(r, x, isub(iadd(y, h), 2), w, 2, col_line())
+        val () = rend_rect(r, x, arith_sub(arith_add(y, h), 2), w, 2, col_line())
     in
     end else
         ()
@@ -333,10 +333,10 @@ end
 
 fun icon_button_frame(
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     is_active: Toggle,
     is_hover: Toggle
 ): void = let

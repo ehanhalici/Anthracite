@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/pixel.sats"
 
 #define UI_ICON_NONE 0
 #define UI_ICON_RIGHT_ARROW 1
@@ -56,10 +57,10 @@ fun ui_button(
 fun ui_hover_label(
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     text: string,
     is_hover: Toggle
 ): void
@@ -94,9 +95,9 @@ fun ui_pane_begin(r: !Rend, x: int, y: int, w: int, h: int, bg_col: uint): void
 fun ui_pane_draw_header(
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
     title: string,
     has_close: Toggle
 ): void
@@ -104,10 +105,10 @@ fun ui_pane_draw_header(
 fun ui_menu_bar_button(
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     text: string,
     is_active: Toggle,
     is_hover: Toggle
@@ -117,10 +118,10 @@ fun ui_icon_button(
     r: !Rend,
     icon: int,
     text: string,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     is_active: Toggle,
     is_hover: Toggle
 ): void
@@ -181,8 +182,8 @@ fun ui_cell(
 fun ui_loading_overlay(
     f: !Font,
     r: !Rend,
-    w: int,
-    h: int,
+    w: PxPos,
+    h: PxPos,
     progress_pct: int,
     title: string,
     status_msg: string
@@ -190,18 +191,18 @@ fun ui_loading_overlay(
 fun ui_code_slice(
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    x: Px,
+    y: Px,
+    w: PxNat,
+    h: PxNat,
     line_num: int,
     code_text: string,
     is_active: Toggle,
     has_bp: Toggle,
     is_hover: Toggle
 ): void
-fun ui_error_label(f: !Font, r: !Rend, x: int, y: int, text: string): void
-fun ui_help_label(f: !Font, r: !Rend, x: int, y: int, text: string): void
+fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
+fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
 (* The count of leading bytes of p[0, n) that fit max_w pixels; a negative n is logged and fits 0. *)
 fun ui_fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): [k:nat] int(k)
 

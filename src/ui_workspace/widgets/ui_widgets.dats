@@ -15,6 +15,7 @@ staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "foundation/pixel.sats"
 staload "ui_workspace/widgets/ui_widgets.sats"
 
 (* Private implementation groups share this owner and its linear representation. *)

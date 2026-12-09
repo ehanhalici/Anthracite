@@ -451,22 +451,22 @@ fun format_line_num(n: int, b: &Buf >> Buf): void = let
 in
 end
 
-fun code_breakpoint_dot(r: !Rend, x: int, y: int, h: int, has_bp: Toggle): void =
+fun code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle): void =
     if is_on(has_bp) then let
         val dot_sz = CODE_BP_DOT_SIZE
         val dot_y = iadd(y, idiv(isub(h, dot_sz), 2))
-        val () = rend_rect(r, iadd(x, 6), dot_y, dot_sz, dot_sz, col_danger())
+        val () = rend_rect(r, arith_add(x, 6), dot_y, dot_sz, dot_sz, col_danger())
     in
     end else
         ()
 
-fun code_draw_line_num(f: !Font, r: !Rend, x: int, y: int, h: int, line_num: int): void = let
+fun code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int): void = let
     var num_b = buf_make(CODE_DRAW_LINE_NUM_NUM_B_INITIAL_BYTES)
     val () = format_line_num(line_num, num_b)
     val num_len = buf_len(num_b)
     val num_w = font_width_buf(f, r, num_b, num_len)
     val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
-    val num_x = isub(iadd(x, CODE_GUTTER_WIDTH - 6), num_w)
+    val num_x = arith_sub(arith_add(x, CODE_GUTTER_WIDTH - 6), num_w)
     (* The drawn width carries no meaning here: the number is right-aligned by its measured width above. *)
     val () = seen_int(font_draw_buf(f, r, num_x, ty, num_b, num_len, col_muted()))
     val () = buf_free(num_b)
@@ -482,7 +482,7 @@ implement ui_code_slice(f, r, x, y, w, h, line_num, code_text, is_active, has_bp
         else
             ()
     val gutter_w = CODE_GUTTER_WIDTH
-    val () = rend_rect(r, iadd(x, gutter_w), y, 1, h, col_line())
+    val () = rend_rect(r, arith_add(x, gutter_w), y, 1, h, col_line())
     val () = code_breakpoint_dot(r, x, y, h, has_bp)
     val () = code_draw_line_num(f, r, x, y, h, line_num)
     val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
@@ -491,7 +491,7 @@ implement ui_code_slice(f, r, x, y, w, h, line_num, code_text, is_active, has_bp
             col_white()
         else
             col_text()
-    val () = draw_s(f, r, iadd(x, gutter_w + 8), ty, code_text, tcol)
+    val () = draw_s(f, r, arith_add(x, gutter_w + 8), ty, code_text, tcol)
 in
 end
 
