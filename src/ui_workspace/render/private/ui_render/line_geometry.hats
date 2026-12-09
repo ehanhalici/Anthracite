@@ -328,49 +328,43 @@ datatype PathScan =
     | ScanCopy
     | ScanDone
 
-fun scan_code(m: PathScan): int =
-    case+ m of
-    | ScanSeek() => 0
-    | ScanCopy() => 1
-    | ScanDone() => 2
-
-fun is_scan(a: PathScan, b: PathScan): bool = scan_code(a) = scan_code(b)
-
-fun take_advance{nD1,tD1:nat}(
+(* One step of the path scan at i0 < b0: the next position lies in (i0, b0]. Seeking, "[[" or
+   "(" opens the path; copying, a pipe, hash or closing bracket ends it. *)
+fun take_advance{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     mode: PathScan,
-    i0: int,
-    b0: int,
+    i0: int(p),
+    b0: int(e),
     dst: &Buf >> _
-): @(PathScan, int) =
-    if is_scan(mode, ScanSeek)
-        andalso ilt(iadd(i0, 1), b0)
-        andalso doc_byte_is(d, i0, CHAR_LBRACKET)
-        andalso doc_byte_is(d, iadd(i0, 1), CHAR_LBRACKET)
-    then
-        @(ScanCopy(), iadd(i0, 2))
-    else if is_scan(mode, ScanSeek) andalso doc_byte_is(d, i0, CHAR_LPAREN) then
-        @(ScanCopy(), iadd(i0, 1))
-    else if is_scan(mode, ScanCopy)
-        andalso (doc_byte_is(d, i0, CHAR_PIPE)
-            orelse doc_byte_is(d, i0, CHAR_HASH)
-            orelse doc_byte_is(d, i0, CHAR_RBRACKET)
-            orelse doc_byte_is(d, i0, CHAR_RPAREN))
-    then
-        @(ScanDone(), b0)
-    else if is_scan(mode, ScanCopy) then (
-        case+ text_ix(doc_text_len(d), i0) of
-        | @{found = true, at = q} => let
-                val () = buf_push(dst, doc_byte_at(d, q))
-            in
-                @(mode, iadd(i0, 1))
-            end
-        | @{found = false, at = _} => @(ScanDone(), b0)
-    ) else
-        @(mode, iadd(i0, 1))
+): @(PathScan, [q:int | p < q; q <= e] int(q)) = let
+    prval () = doc_bounds(d)
+    val c = doc_byte_at(d, i0)
+in
+    case+ mode of
+    | ScanSeek() => let
+            val one = (if c = CHAR_LPAREN then ScanCopy() else ScanSeek()): PathScan
+        in
+            if i0 + 1 < b0 then (
+                if c = CHAR_LBRACKET andalso doc_byte_at(d, i0 + 1) = CHAR_LBRACKET then
+                    @(ScanCopy(), i0 + 2)
+                else
+                    @(one, i0 + 1)
+            ) else
+                @(one, i0 + 1)
+        end
+    | ScanCopy() =>
+        if c = CHAR_PIPE orelse c = CHAR_HASH orelse c = CHAR_RBRACKET orelse c = CHAR_RPAREN then
+            @(ScanDone(), b0)
+        else let
+            val () = buf_push(dst, c)
+        in
+            @(ScanCopy(), i0 + 1)
+        end
+    | ScanDone() => @(ScanDone(), i0 + 1)
+end
 
 (* A cursor step proven to advance: a dynamic next position is clamped into (p, e]. *)
-fun cursor_next{p,e:int | p < e}(
+fun cursor_next{p:nat}{e:int | p < e; e <= SZ_MAX}(
     p: int(p),
     e: int(e),
     next: int
@@ -385,7 +379,7 @@ in
         sn
 end
 
-fun take_path_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
+fun take_path_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     mode: PathScan,
     i0: int(p),
@@ -393,9 +387,10 @@ fun take_path_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
     dst: &Buf >> _
 ): void =
     if i0 < b0 then let
+        prval () = doc_bounds(d)
         val nxt = take_advance(d, mode, i0, b0, dst)
     in
-        take_path_m(d, nxt.0, cursor_next(i0, b0, nxt.1), b0, dst)
+        take_path_m(d, nxt.0, nxt.1, b0, dst)
     end else
         ()
 
@@ -406,11 +401,10 @@ fun take_path_run{nD1,tD1:nat}(
     b0: int,
     dst: &Buf >> _
 ): void = let
-    val si = airlock_int(i0)
-    val sb = airlock_int(b0)
+    val span = span_in(doc_text_len(d), i0, b0)
 in
-    if si <= sb then
-        take_path_m(d, mode, si, sb, dst)
+    if span.start >= 0 then
+        take_path_m(d, mode, span.start, span.finish, dst)
     else
         ()
 end

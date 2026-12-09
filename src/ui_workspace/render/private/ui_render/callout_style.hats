@@ -110,6 +110,7 @@ fun container_depth_at{nD1,tD1:nat}{c,a:nat | a + c < nD1} .<c>. (
     c: int(c),
     acc: int(a)
 ): [r:nat | r <= nD1] int(r) = let
+    prval () = doc_bounds(d)
     val k = doc_node_kind_at(d, c)
     val up = (
         if is_kind(k, KQuote) orelse is_kind(k, KCallout) then

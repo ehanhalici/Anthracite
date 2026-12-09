@@ -1,17 +1,19 @@
 staload "data_font/text/font_text_draw.sats"
 staload "data_font/atlas/font_glyph.sats"
 
-fun line_at_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, i: int, best: int): [r:nat] int(r) = let
-    val n = doc_nlines(d)
-in
-    line_y_bsearch_m(d, docy, 0, n - 1, 0)
-end
-
-fun line_at_y_fast{nD1,tD1:nat}(d: !DocOf(nD1, tD1), docy: int, lh: int): [r:nat] int(r) = let
+(* A line of the document (0 when it has at most one): below DOC_LINE_MAX. *)
+fun line_at_y_fast{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    docy: int,
+    lh: int
+): [r:nat | r < DOC_LINE_MAX] int(r) = let
     val n = doc_nlines(d)
     val () = (* unused parameter: rows carry their own heights *) seen_int(lh)
 in
-    if ile(n, 1) then 0 else line_at_y(d, docy, 0, 0)
+    if n <= 1 then
+        0
+    else
+        line_y_bsearch_m(d, docy, 0, n - 1, 0)
 end
 
 fun plain_row_step{nD1,tD1:nat}(
@@ -25,7 +27,7 @@ fun plain_row_step{nD1,tD1:nat}(
     safe_lh: int,
     wc: int,
     row: int,
-    rows: int,
+    last: int,
     scratch: &Buf >> _
 ): void = let
     val rst = (
@@ -69,13 +71,15 @@ fun plain_row_step{nD1,tD1:nat}(
         else
             iadd(base_x, tw)
 in
-    if ilt(iadd(row, 1), rows) then
+    if ilt(row, last) then
         draw_wrap_arrow(f, r, ax, row_y, col_muted())
     else
         ()
 end
 
-fun plain_rows_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
+(* Rows 0..last of a wrapped line; the row drawn is last - left: the walk counts the rows left
+   down (measure left). *)
+fun plain_rows_m{nD1,tD1:nat}{l,n:nat | l <= n} .<l>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -85,34 +89,14 @@ fun plain_rows_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
     yy: int,
     safe_lh: int,
     wc: int,
-    row: int(i),
-    rows: int(n),
-    scratch: &Buf >> _
-): void =
-    if row < rows then let
-        val () = plain_row_step(f, r, d, st, en, colx, yy, safe_lh, wc, row, rows, scratch)
-    in
-        plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, row + 1, rows, scratch)
-    end else
-        ()
-
-fun plain_rows{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    st: int,
-    en: int,
-    colx: int,
-    yy: int,
-    safe_lh: int,
-    wc: int,
-    rows: int,
+    left: int(l),
+    last: int(n),
     scratch: &Buf >> _
 ): void = let
-    val sr = airlock_int(rows)
+    val () = plain_row_step(f, r, d, st, en, colx, yy, safe_lh, wc, last - left, last, scratch)
 in
-    if sr >= 0 then
-        plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, 0, sr, scratch)
+    if left > 0 then
+        plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, left - 1, last, scratch)
     else
         ()
 end
@@ -170,24 +154,22 @@ in
                 isub(en0, 1)
             else
                 en0
-        val cols = doc_codepoints(d, st, en)
-        val wc = doc_get_wrap(d)
+        val [c:int] cols = doc_codepoints(d, st, en)
+        val [w:int] wc = doc_get_wrap(d)
         val yy = isub(iadd(oy, doc_line_y(d, li)), scroll)
-        val rows = (
-            if wc > 0 andalso igt(cols, wc) then
-                idiv(iadd(cols, isub(wc, 1)), wc)
-            else
-                1
-        ): int
     in
-        if rows <= 1 then
+        if cols > wc then let
+            (* ceil(cols / wc) rows: the last is (cols - 1) / wc *)
+            prval () = quotient_le{c - 1,w}()
+            val last = (cols - 1) / wc
+        in
+            plain_rows_m(f, r, d, st, en, colx, yy, safe_lh, wc, last, last, scratch)
+        end else
             draw_single_plain_row(f, r, d, st, en, colx, yy, scratch)
-        else
-            plain_rows(f, r, d, st, en, colx, yy, safe_lh, wc, rows, scratch)
     end
 end
 
-fun plain_lines_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
+fun plain_lines_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .<n-i>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -207,28 +189,6 @@ fun plain_lines_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
     end else
         ()
 
-fun plain_lines{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    li: int,
-    li_end: int,
-    nlines: int,
-    colx: int,
-    oy: int,
-    safe_lh: int,
-    scroll: int,
-    scratch: &Buf >> _
-): void = let
-    val si = airlock_int(li)
-    val se = airlock_int(li_end)
-in
-    if si <= se then
-        plain_lines_m(f, r, d, si, se, nlines, colx, oy, safe_lh, scroll, scratch)
-    else
-        ()
-end
-
 fun draw_plain_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -244,11 +204,16 @@ fun draw_plain_doc{nD1,tD1:nat}(
     val nlines = doc_nlines(d)
     val safe_lh = if igt(lh, 0) then lh else 18
     (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
-    val li_start = imax(0, isub(line_at_y_fast(d, scroll, safe_lh), 1))
-    val li_end = imin(nlines, iadd(line_at_y_fast(d, iadd(scroll, ph), safe_lh), 2))
+    val first = line_at_y_fast(d, scroll, safe_lh)
+    val li_start = (if first > 0 then first - 1 else 0): [k:nat | k < DOC_LINE_MAX] int(k)
+    val past = line_at_y_fast(d, iadd(scroll, ph), safe_lh) + 2
+    val li_end = (if nlines < past then nlines else past): [k:nat | k <= DOC_LINE_MAX] int(k)
     val () = (* unused parameter: the plain document is not clipped by width *) seen_int(pw)
 in
-    plain_lines(f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
+    if li_start <= li_end then
+        plain_lines_m(f, r, d, li_start, li_end, nlines, colx, oy, safe_lh, scroll, scratch)
+    else
+        ()
 end
 
 implement font_arrow_w(f, r) = let

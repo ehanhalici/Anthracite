@@ -736,6 +736,7 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
         doc_line_step(d, line)
     else let
+        prval () = doc_bounds(d)
         val below = isub(doc_node_y_at(d, i), doc_line_y(d, line))
     in
         if is_kind(doc_node_kind_at(d, i), KEmbed) andalso igt(below, 0) then
@@ -761,6 +762,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     best: int
 ): int =
     if i < nn then let
+        prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)
     in
         if is_on(doc_node_hidden_at(d, i)) orelse (is_inline(k) andalso not(is_kind(k, KEmbed)))

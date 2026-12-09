@@ -44,6 +44,7 @@ fun inline_link_node{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     if index >= count then
         best
     else let
+        prval () = doc_bounds(doc)
         val kind = doc_node_kind_at(doc, index)
         val inside =
             ile(doc_node_start_at(doc, index), offset)
@@ -429,13 +430,15 @@ in
         val node = probe.node
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(doc, node, vault, cache)
         val cstamp = memo_stamp_named(cache, cpath)
-        val clevel = doc_embed_level(doc) + 1
+        val level = doc_embed_level(doc)
     in
-        if not(cstamp.exists) + (clevel > MAX_EMBED_DEPTH) then let
+        (* the child's level is level + 1: it is opened only while that stays <= MAX_EMBED_DEPTH *)
+        if not(cstamp.exists) + (level >= MAX_EMBED_DEPTH) then let
             val () = release_embed_paths(cpath, crel, cfull, canchor)
         in
             link_hit_record(doc, path, node, cache)
         end else let
+            val clevel = level + 1
             val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
         in
             if loaded then let

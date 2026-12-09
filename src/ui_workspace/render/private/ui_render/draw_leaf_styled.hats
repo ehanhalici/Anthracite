@@ -436,6 +436,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     hovy: int
 ): void =
     if i < nn then let
+        prval () = doc_bounds(d)
         val y = doc_node_y_at(d, i)
     in
         if igt(y, iadd(scroll, iadd(ph, 64))) then

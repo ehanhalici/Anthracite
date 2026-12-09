@@ -1,58 +1,85 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
-    if ige(p, en) then
+fun convert_sub{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    en: int(e),
+    out: &Buf >> _
+): int =
+    if p >= en then
         p
-    else if doc_byte_is(d, p, CHAR_LBRACE) then let
-        val close = find_brace_close(d, iadd(p, 1), en)
-        val () = convert_sub_run(d, iadd(p, 1), close, out)
+    else if doc_byte_at(d, p) = CHAR_LBRACE then let
+        prval () = doc_bounds(d)
+        val close = find_brace_close_m(d, p + 1, en, 1)
+        val () = convert_sub_run_m(d, p + 1, close, out)
     in
-        if ilt(close, en) then iadd(close, 1) else close
+        brace_after(en, close)
     end else
         math_script_scalar(d, p, en, out, ScriptSub())
 
-fun convert_frac{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
-    val p0 = math_skip_sp(d, p, en)
+fun convert_frac{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    en: int(e),
+    out: &Buf >> _
+): int = let
+    prval () = doc_bounds(d)
+    val p0 = math_skip_sp_m(d, p, en)
 in
-    if ilt(p0, en) andalso doc_byte_is(d, p0, CHAR_LBRACE) then let
-        val c1 = find_brace_close(d, iadd(p0, 1), en)
-        val p1 = math_skip_sp(d, (if ilt(c1, en) then iadd(c1, 1) else c1), en)
-    in
-        if ilt(p1, en) andalso doc_byte_is(d, p1, CHAR_LBRACE) then let
-            val c2 = find_brace_close(d, iadd(p1, 1), en)
-            val () = buffer_append_string(out, "(")
-            val () = math_append_preview(d, iadd(p0, 1), c1, out)
-            val () = buffer_append_string(out, ") / (")
-            val () = math_append_preview(d, iadd(p1, 1), c2, out)
-            val () = buffer_append_string(out, ")")
+    if p0 < en then (
+        if doc_byte_at(d, p0) = CHAR_LBRACE then let
+            val c1 = find_brace_close_m(d, p0 + 1, en, 1)
+            val p1 = math_skip_sp_m(d, brace_after(en, c1), en)
         in
-            if ilt(c2, en) then iadd(c2, 1) else c2
+            if p1 < en then (
+                if doc_byte_at(d, p1) = CHAR_LBRACE then let
+                    val c2 = find_brace_close_m(d, p1 + 1, en, 1)
+                    val () = buffer_append_string(out, "(")
+                    val () = math_append_preview(d, p0 + 1, c1, out)
+                    val () = buffer_append_string(out, ") / (")
+                    val () = math_append_preview(d, p1 + 1, c2, out)
+                    val () = buffer_append_string(out, ")")
+                in
+                    brace_after(en, c2)
+                end else
+                    p0
+            ) else
+                p0
         end else
             p0
-    end else
+    ) else
         p0
 end
 
-fun convert_sqrt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
-    val () = buffer_append_string(out, "√")
-    val p0 = math_skip_sp(d, p, en)
-in
-    if ilt(p0, en) andalso doc_byte_is(d, p0, CHAR_LBRACE) then let
-        val c = find_brace_close(d, iadd(p0, 1), en)
-        val () = buffer_append_string(out, "(")
-        val () = math_append_preview(d, iadd(p0, 1), c, out)
-        val () = buffer_append_string(out, ")")
-    in
-        if ilt(c, en) then iadd(c, 1) else c
-    end else
-        p0
-end
-
-fun convert_named_cmd{nD1,tD1:nat}(
+fun convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
-    cmd_end: int,
+    p: int(p),
+    en: int(e),
+    out: &Buf >> _
+): int = let
+    prval () = doc_bounds(d)
+    val () = buffer_append_string(out, "√")
+    val p0 = math_skip_sp_m(d, p, en)
+in
+    if p0 < en then (
+        if doc_byte_at(d, p0) = CHAR_LBRACE then let
+            val c = find_brace_close_m(d, p0 + 1, en, 1)
+            val () = buffer_append_string(out, "(")
+            val () = math_append_preview(d, p0 + 1, c, out)
+            val () = buffer_append_string(out, ")")
+        in
+            brace_after(en, c)
+        end else
+            p0
+    ) else
+        p0
+end
+
+fun convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    cmd_end: int(p),
     cbuf: !Buf,
-    en: int,
+    en: int(e),
     out: &Buf >> _
 ): int =
     if ieq(c_strcmp(buffer_c_string(cbuf), "frac"), 0) then
@@ -70,10 +97,15 @@ fun convert_named_cmd{nD1,tD1:nat}(
         cmd_end
     end
 
-fun convert_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
-    val cmd_end = scan_alpha_end(d, p, en)
+fun convert_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    en: int(e),
+    out: &Buf >> _
+): int = let
+    val cmd_end = scan_alpha_end_m(d, p, en)
 in
-    if igt(cmd_end, p) then let
+    if cmd_end > p then let
         var cbuf: Buf = buf_make(CONVERT_CMD_CBUF_INITIAL_BYTES)
         val clen = doc_slice_buf(d, p, cmd_end, cbuf, 31)
         val fitted = buf_set_len_checked(cbuf, clen)
@@ -88,20 +120,17 @@ in
         val () = buf_free(cbuf)
     in
         next_p
-    end else if ilt(p, en) then (
-        case+ text_ix(doc_text_len(d), p) of
-        | @{found = false, at = _} => p
-        | @{found = true, at = q} => let
-                val b = doc_byte_at(d, q)
-                val () =
-                    if ieq(b, 44) then
-                        buffer_append_string(out, " ")
-                    else
-                        buf_push(out, b)
-            in
-                iadd(p, 1)
-            end
-    ) else
+    end else if p < en then let
+        prval () = doc_bounds(d)
+        val b = doc_byte_at(d, p)
+        val () =
+            if b = 44 then
+                buffer_append_string(out, " ")
+            else
+                buf_push(out, b)
+    in
+        p + 1
+    end else
         p
 end
 
@@ -112,14 +141,15 @@ fun math_append_preview_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. 
     out: &Buf >> _
 ): void =
     if p < e then let
+        prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
     in
         if ieq(b, 92) then
-            math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, iadd(p, 1), e, out)), e, out)
+            math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, p + 1, e, out)), e, out)
         else if ieq(b, 94) then
-            math_append_preview_m(d, cursor_next(p, e, convert_sup(d, iadd(p, 1), e, out)), e, out)
+            math_append_preview_m(d, cursor_next(p, e, convert_sup(d, p + 1, e, out)), e, out)
         else if ieq(b, 95) then
-            math_append_preview_m(d, cursor_next(p, e, convert_sub(d, iadd(p, 1), e, out)), e, out)
+            math_append_preview_m(d, cursor_next(p, e, convert_sub(d, p + 1, e, out)), e, out)
         else if ieq(b, 123) orelse ieq(b, 125) then
             math_append_preview_m(d, p + 1, e, out)
         else (

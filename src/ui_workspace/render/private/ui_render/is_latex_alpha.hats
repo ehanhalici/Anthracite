@@ -254,11 +254,14 @@ fun math_char_to_sub(c: int): string =
     else
         ""
 
+(* The end of the letters from p: the first non-letter of [p, e), or e. *)
 fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): int =
+): [q:int | p <= q; q <= e] int(q) = let
+    prval () = doc_bounds(d)
+in
     if p < e then (
         if is_latex_alpha(doc_byte_at(d, p)) then
             scan_alpha_end_m(d, p + 1, e)
@@ -266,6 +269,7 @@ fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
             p
     ) else
         p
+end
 
 fun scan_alpha_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
     val span = span_in(doc_text_len(d), p, en)
@@ -280,7 +284,9 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): [q:int | p <= q; q <= e] int(q) =
+): [q:int | p <= q; q <= e] int(q) = let
+    prval () = doc_bounds(d)
+in
     if p < e then (
         if is_math_space(doc_byte_at(d, p)) then
             math_skip_sp_m(d, p + 1, e)
@@ -288,6 +294,7 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
             p
     ) else
         p
+end
 
 fun math_skip_sp{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
     val span = span_in(doc_text_len(d), p, en)
@@ -298,130 +305,115 @@ in
         p
 end
 
-fun find_brace_close_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
-    d: !DocOf(nD1, tD1),
-    p: int(p),
-    e: int(e),
-    depth: int
-): int =
+(* The brace closing an open group of [p, e) at depth k, or e. Each open brace counted lies
+   before p, so k <= p + 1 (the opening brace of the group is at p - 1 or before). *)
+fun find_brace_close_m
+    {nD1,tD1:nat}
+    {p:nat}
+    {e:int | p <= e; e <= tD1}
+    {k:int | 1 <= k; k <= p + 1}
+    .<e-p>.
+(d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int(k)): [r:int | p <= r; r <= e] int(r) =
     if p < e then let
+        prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
     in
-        if ieq(b, 123) then
-            find_brace_close_m(d, p + 1, e, iadd(depth, 1))
-        else if ieq(b, 125) then (
-            if ile(depth, 1) then
+        if b = 123 then
+            find_brace_close_m(d, p + 1, e, depth + 1)
+        else if b = 125 then (
+            if depth <= 1 then
                 p
             else
-                find_brace_close_m(d, p + 1, e, isub(depth, 1))
+                find_brace_close_m(d, p + 1, e, depth - 1)
         ) else
             find_brace_close_m(d, p + 1, e, depth)
     end else
         e
 
-fun find_brace_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val span = span_in(doc_text_len(d), p, en)
-in
-    if span.start >= 0 then
-        find_brace_close_m(d, span.start, span.finish, 1)
-    else
-        en
-end
+(* The group {...} opened at p - 1: its contents run from p to the close c, and the text after
+   it starts at c + 1 (or at e when the group is not closed). *)
+fun brace_after{e,c:int | c <= e; e <= SZ_MAX}(
+    e: int(e),
+    c: int(c)
+): [n:int | c <= n; n <= e] int(n) = if c < e then c + 1 else c
 
 (* Which script a converted scalar is written in. *)
 datatype MathScript =
       ScriptSuper
     | ScriptSub
 
-fun math_script_scalar{nD1,tD1:nat}(
+fun math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
     d: !DocOf(nD1, tD1),
-    p: int,
-    en: int,
+    p: int(p),
+    en: int(e),
     out: &Buf >> _,
     script: MathScript
 ): int = let
     val finish = doc_advance_cps(d, p, en, 1)
-in
-    case+ text_ix(doc_text_len(d), p) of
-    | @{found = false, at = _} => p
-    | @{found = true, at = q} => let
-            val byte = doc_byte_at(d, q)
-            val symbol = (
+    val byte = doc_byte_at(d, p)
+    val symbol = (
+        case+ script of
+        | ScriptSuper() => math_char_to_sup(byte)
+        | ScriptSub() => math_char_to_sub(byte)
+    ): string
+    val () =
+        if igt(c_strlen(symbol), 0) then
+            buffer_append_string(out, symbol)
+        else let
+            val () = buf_push(
+                out,
                 case+ script of
-                | ScriptSuper() => math_char_to_sup(byte)
-                | ScriptSub() => math_char_to_sub(byte)
-            ): string
-            val () =
-                if igt(c_strlen(symbol), 0) then
-                    buffer_append_string(out, symbol)
-                else let
-                    val () = buf_push(
-                        out,
-                        case+ script of
-                        | ScriptSuper() => CHAR_CARET
-                        | ScriptSub() => CHAR_UNDERSCORE
-                    )
-                in
-                    doc_buf_push_range(d, p, finish, out)
-                end
+                | ScriptSuper() => CHAR_CARET
+                | ScriptSub() => CHAR_UNDERSCORE
+            )
         in
-            finish
+            doc_buf_push_range(d, p, finish, out)
         end
+in
+    finish
 end
 
-fun convert_sup_run_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
+fun convert_sup_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e),
     out: &Buf >> _
 ): void =
     if p < e then let
+        prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSuper())
     in
         convert_sup_run_m(d, cursor_next(p, e, next), e, out)
     end else
         ()
 
-fun convert_sup_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): void = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-in
-    if sp <= se then
-        convert_sup_run_m(d, sp, se, out)
-    else
-        ()
-end
-
-fun convert_sup{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int =
-    if ige(p, en) then
+fun convert_sup{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    en: int(e),
+    out: &Buf >> _
+): int =
+    if p >= en then
         p
-    else if doc_byte_is(d, p, CHAR_LBRACE) then let
-        val close = find_brace_close(d, iadd(p, 1), en)
-        val () = convert_sup_run(d, iadd(p, 1), close, out)
+    else if doc_byte_at(d, p) = CHAR_LBRACE then let
+        prval () = doc_bounds(d)
+        val close = find_brace_close_m(d, p + 1, en, 1)
+        val () = convert_sup_run_m(d, p + 1, close, out)
     in
-        if ilt(close, en) then iadd(close, 1) else close
+        brace_after(en, close)
     end else
         math_script_scalar(d, p, en, out, ScriptSuper())
 
-fun convert_sub_run_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
+fun convert_sub_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e),
     out: &Buf >> _
 ): void =
     if p < e then let
+        prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSub())
     in
         convert_sub_run_m(d, cursor_next(p, e, next), e, out)
     end else
         ()
-
-fun convert_sub_run{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): void = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-in
-    if sp <= se then
-        convert_sub_run_m(d, sp, se, out)
-    else
-        ()
-end

@@ -40,6 +40,7 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
     target_y: int
 ): [r:int | l <= r; r <= h] int(r) =
     if lo < hi then let
+        prval () = doc_bounds(d)
         val mid = bsearch_mid_lt(lo, hi)
         val y = doc_node_y_at(d, mid)
         val h = doc_node_height_at(d, mid)
@@ -247,7 +248,7 @@ in
         ()
 end
 
-fun draw_gutter_range_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
+fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .<n-i>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -266,27 +267,6 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
     end else
         ()
 
-fun draw_gutter_range{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    li: int,
-    en: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    ph: int,
-    scratch: &Buf >> _
-): void = let
-    val sl = airlock_int(li)
-    val se = airlock_int(en)
-in
-    if sl <= se then
-        draw_gutter_range_m(f, r, d, sl, se, colx, oy, scroll, ph, scratch)
-    else
-        ()
-end
-
 fun draw_line_gutter{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -301,10 +281,15 @@ fun draw_line_gutter{nD1,tD1:nat}(
 ): void = let
     val n = doc_nlines(d)
     (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
-    val start_li = imax(0, isub(line_at_y_fast(d, scroll, lh), 1))
-    val end_li = imin(n, iadd(line_at_y_fast(d, iadd(scroll, ph), lh), 2))
+    val first = line_at_y_fast(d, scroll, lh)
+    val start_li = (if first > 0 then first - 1 else 0): [k:nat | k < DOC_LINE_MAX] int(k)
+    val past = line_at_y_fast(d, iadd(scroll, ph), lh) + 2
+    val end_li = (if n < past then n else past): [k:nat | k <= DOC_LINE_MAX] int(k)
 in
-    draw_gutter_range(f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
+    if start_li <= end_li then
+        draw_gutter_range_m(f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
+    else
+        ()
 end
 
 fun draw_document_prepared_ex{nD1,tD1:nat}(

@@ -5,6 +5,7 @@ fun doc_buf_push_range_m{nD1,tD1:nat}{i:nat}{e:int | i <= e; e <= tD1} .<e-i>. (
     dst: &Buf >> _
 ): void =
     if i < e then let
+        prval () = doc_bounds(d)
         val () = buf_push(dst, doc_byte_at(d, i))
     in
         doc_buf_push_range_m(d, i + 1, e, dst)
@@ -192,6 +193,7 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     e: int(e)
 ): int =
     if p < e then let
+        prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
     in
         if ieq(c, 32) orelse ieq(c, 9) then
@@ -217,6 +219,7 @@ fun parse_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     acc: int
 ): @(int, int) =
     if p < e then let
+        prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
     in
         if ige(c, 48) andalso ile(c, 57) then
@@ -293,25 +296,33 @@ in
         @(0, 0)
 end
 
-fun find_last_pipe_m{nD1,tD1:nat}{p,s:int | s - 1 <= p} .<p-s+1>. (
+(* The last pipe of [s, e) of the text, searched from its end: its position, or ~1. *)
+fun find_last_pipe_m{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
     d: !DocOf(nD1, tD1),
-    p: int(p),
-    st: int(s)
-): int =
-    if p >= st then (
-        if doc_byte_is(d, p, CHAR_PIPE) then
+    st: int(s),
+    q: int(q)
+): [r:int | r == ~1 || (s <= r && r < q)] int(r) =
+    if q > st then let
+        val p = q - 1
+    in
+        if doc_byte_at(d, p) = CHAR_PIPE then
             p
         else
-            find_last_pipe_m(d, p - 1, st)
-    ) else
+            find_last_pipe_m(d, st, p)
+    end else
         ~1
 
-fun find_last_pipe{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, st: int): int = let
-    val sp = airlock_int(p)
-    val ss = airlock_int(st)
+(* The span is the renderer's one parse (span_in): a span that is not one has no pipe. *)
+fun find_last_pipe{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    st: int,
+    en: int
+): [r:int | ~1 <= r; r < SZ_MAX] int(r) = let
+    prval () = doc_bounds(d)
+    val span = span_in(doc_text_len(d), st, en)
 in
-    if sp >= ss - 1 then
-        find_last_pipe_m(d, sp, ss)
+    if span.start >= 0 then
+        find_last_pipe_m(d, span.start, span.finish)
     else
         ~1
 end

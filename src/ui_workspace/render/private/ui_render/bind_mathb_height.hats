@@ -133,6 +133,7 @@ fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     if i >= nn then
         ()
     else let
+        prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)
         val () =
             if is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb) then
@@ -180,7 +181,7 @@ in
     work_set_scope(cc, previous)
 end
 
-fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c}{i:nat | i <= w} .<w-i>. (
+fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <= w} .<w-i>. (
     f: !Font,
     d: !DocOf(nD1, tD1),
     cc: &Cache >> _,
@@ -200,8 +201,9 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c}{i:nat | i <= w} .<w-i>. 
         bind_media_index(f, d, cc, r, vault, lh, colw, index, i + 1, w)
     end
 
-(* A current index is read where it lies in the document (no take/put, no allocation per frame). *)
-fun bind_media_read{nD1,tD1:nat}{i,w:nat | i <= w} .<w-i>. (
+(* A current index is read where it lies in the document (no take/put, no allocation per frame).
+   The word read is w - left: the walk counts the words left down (measure left). *)
+fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     f: !Font,
     d: !DocOf(nD1, tD1),
     cc: &Cache >> _,
@@ -209,20 +211,20 @@ fun bind_media_read{nD1,tD1:nat}{i,w:nat | i <= w} .<w-i>. (
     vault: !Buf,
     lh: int,
     colw: int,
-    i: int(i),
+    left: int(l),
     w: int(w)
 ): void =
-    if i >= w then
+    if left = 0 then
         ()
     else let
-        val word = doc_media_word(d, i)
+        val word = doc_media_word(d, w - left)
         val () =
             if word.found then
                 bind_media_node(f, d, cc, r, vault, lh, colw, word.value)
             else
                 ()
     in
-        bind_media_read(f, d, cc, r, vault, lh, colw, i + 1, w)
+        bind_media_read(f, d, cc, r, vault, lh, colw, left - 1, w)
     end
 
 fun media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
@@ -282,7 +284,7 @@ fun bind_media{nD1,tD1:nat}(
         val w = doc_media_words(d)
     in
         if w >= 1 then
-            bind_media_read(f, d, c, r, vault, lh, colw, 1, w)
+            bind_media_read(f, d, c, r, vault, lh, colw, w - 1, w)
         else
             ()
     end else
@@ -348,7 +350,7 @@ fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: int): void 
                 ()
         end
 
-fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c}{i:nat | i <= w} .<w-i>. (
+fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <= w} .<w-i>. (
     d: !DocOf(nD1, tD1),
     index: !BufN(c),
     i: int(i),
@@ -363,23 +365,24 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c}{i:nat | i <= w} .<w-i>. 
         seed_media_index(d, index, i + 1, w, lh)
     end
 
-fun seed_media_read{nD1,tD1:nat}{i,w:nat | i <= w} .<w-i>. (
+(* The word read is w - left: the walk counts the words left down (measure left). *)
+fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     d: !DocOf(nD1, tD1),
-    i: int(i),
+    left: int(l),
     w: int(w),
     lh: int
 ): void =
-    if i >= w then
+    if left = 0 then
         ()
     else let
-        val word = doc_media_word(d, i)
+        val word = doc_media_word(d, w - left)
         val () =
             if word.found then
                 seed_media_node(d, word.value, lh)
             else
                 ()
     in
-        seed_media_read(d, i + 1, w, lh)
+        seed_media_read(d, left - 1, w, lh)
     end
 
 fun seed_media_all{nD1,tD1:nat}{c:nat}(d: !DocOf(nD1, tD1), index: !BufN(c), lh: int): void = let
@@ -406,7 +409,7 @@ fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: int): void =
         val w = doc_media_words(d)
     in
         if w >= 1 then
-            seed_media_read(d, 1, w, lh)
+            seed_media_read(d, w - 1, w, lh)
         else
             ()
     end else
@@ -602,19 +605,24 @@ fun kind_col(k: NodeKind): uint =
         col_text()
 
 (* The middle of [l, h]: l + (h - l) / 2 lies in it (and below h when l < h). *)
-fun bsearch_mid{l,h:int | l <= h}(l: int(l), h: int(h)): [m:int | l <= m; m <= h] int(m) =
-    l + half(h - l)
+fun bsearch_mid{l:nat}{h:int | l <= h; h <= SZ_MAX}(
+    l: int(l),
+    h: int(h)
+): [m:int | l <= m; m <= h] int(m) = l + half(h - l)
 
-fun bsearch_mid_lt{l,h:int | l < h}(l: int(l), h: int(h)): [m:int | l <= m; m < h] int(m) =
-    l + half(h - l)
+fun bsearch_mid_lt{l:nat}{h:int | l < h; h <= SZ_MAX}(
+    l: int(l),
+    h: int(h)
+): [m:int | l <= m; m < h] int(m) = l + half(h - l)
 
-fun line_y_bsearch_m{nD1,tD1:nat}{l,h,b:int | l >= 0; b >= 0; l <= h + 1} .<h-l+1>. (
+(* The last line at or above docy among [lo, hi], or best: at most hi, or best itself. *)
+fun line_y_bsearch_m{nD1,tD1:nat}{l,h,b:int | l >= 0; b >= 0; l <= h + 1; h <= SZ_MAX} .<h-l+1>. (
     d: !DocOf(nD1, tD1),
     docy: int,
     lo: int(l),
     hi: int(h),
     best: int(b)
-): [r:nat] int(r) =
+): [r:nat | r <= h || r == b] int(r) =
     if lo > hi then
         best
     else let
