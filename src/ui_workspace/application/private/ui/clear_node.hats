@@ -120,24 +120,16 @@ fun open_hit_target(
     else
         open_hit_file(pf | ts, path, active, kept)
 
-fun open_found_hit(
-    pf: !Ingress | found: bool,
-    ts: Tabs,
-    path: !Buf,
-    scope: int,
-    active: &int >> _,
-    kept: &ClosedDocs >> _
-): Tabs =
-    if found then
-        open_hit_target(pf | ts, path, scope, active, kept)
-    else
-        ts
-
 fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
     if is_on(go) then let
-        var hitfile = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
+        var hitfile: Buf = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
         val found = find_hit_file(s.hmeta, s.hits, srow, hitfile)
-        val ts2 = open_found_hit(pf | found, ts, hitfile, s.scope, s.active, s.closed)
+        val ts2 = (
+            if found then
+                open_hit_target(pf | ts, hitfile, s.scope, s.active, s.closed)
+            else
+                ts
+        ): Tabs
         val () =
             if ieq(s.scope, SEARCH_SCOPE_VAULT) then
                 s.focus := Off
@@ -268,16 +260,20 @@ in
     line_selection_reset(s)
 end
 
-fun trim_ws_l(b: !Buf, n: int): int = let
-    val r = buf_skip_either(b, 0, airlock_int(n), 32, 9)
+fun trim_ws_l{n:nat}(b: !Buf, n: int(n)): [r:nat | r <= n] int(r) = let
+    val r = buf_skip_either(b, 0, n, 32, 9)
 in
-    if ige(r, 0) then r else n
+    if r >= 0 then r else n
 end
 
-fun trim_ws_r(b: !Buf, st: int, n: int): int = let
-    val r = buf_rskip_either(b, airlock_int(st), airlock_int(n), 32, 9)
+fun trim_ws_r{s,n:nat | s <= n; n <= SZ_MAX}(
+    b: !Buf,
+    st: int(s),
+    n: int(n)
+): [r:int | s <= r; r <= n] int(r) = let
+    val r = buf_rskip_either(b, st, n, 32, 9)
 in
-    if ige(r, 0) then iadd(r, 1) else st
+    if r >= 0 then arith_add(r, 1) else st
 end
 
 fun trim_buf_ws(b: &Buf >> _): void = let
@@ -290,7 +286,7 @@ in
     else if ige(st, en) then
         buffer_clear(b)
     else let
-        var tmp = buf_make(imax(16, isub(en, st)))
+        var tmp = buf_make(imax(16, arith_sub(en, st)))
         val () = buffer_append_range(tmp, b, st, en)
         val () = buffer_clear(b)
         val () = buffer_append_all(b, tmp)
@@ -299,18 +295,17 @@ in
     end
 end
 
-fun apply_rename_tabs_if(ok: bool, s: &App_record >> _, cur: !Buf, newp: !Buf): void =
-    if ok then let
-        val ts0 = s.tabs
-        val () = s.tabs := TNil()
-        val ts1 = tabs_rename_prefix(ts0, cur, newp)
-        val ph = s.tabs
-        val () = s.tabs := ts1
-        val () = tabs_free(ph)
-    in
-        app_rename_tab_hists(s, cur, newp)
-    end else
-        ()
+(* The open tabs and their histories follow a rename of cur to newp. *)
+fun apply_rename_tabs(s: &App_record >> _, cur: !Buf, newp: !Buf): void = let
+    val ts0 = s.tabs
+    val () = s.tabs := TNil()
+    val ts1 = tabs_rename_prefix(ts0, cur, newp)
+    val ph = s.tabs
+    val () = s.tabs := ts1
+    val () = tabs_free(ph)
+in
+    app_rename_tab_hists(s, cur, newp)
+end
 
 (* true when cur was renamed to newp. *)
 fun submit_rename_inline(
@@ -320,7 +315,7 @@ fun submit_rename_inline(
 ): bool = let
     val () = app_save_unsaved(pf | s.tabs)
     val ok = app_do_rename_resolved(pf | cur, s.promptb, newp)
-    val () = apply_rename_tabs_if(ok, s, cur, newp)
+    val () = if ok then apply_rename_tabs(s, cur, newp) else ()
 in
     ok
 end

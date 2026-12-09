@@ -243,12 +243,17 @@ end
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
     if is_on(go) then del_node(ts, idx, ni) else ts
 
-(* left = source bytes still to copy (length - i). *)
-fun strip_into_run{k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: int): void =
+(* Byte n - left of src and the bytes after it (the measure left). *)
+fun strip_into_run{k,n:nat | k <= n} .<k>. (
+    left: int(k),
+    src: !Buf,
+    dst: &Buf >> _,
+    n: int(n)
+): void =
     if left = 0 then
         buffer_preserve(dst)
     else let
-        val c = buf_peek(src, i)
+        val c = buf_peek(src, arith_sub(n, left))
     in
         if c < 0 then
             buffer_preserve(dst)
@@ -257,15 +262,15 @@ fun strip_into_run{k:nat} .<k>. (left: int(k), src: !Buf, dst: &Buf >> _, i: int
                 ieq(c, 42) orelse ieq(c, 61) orelse ieq(c, 91) orelse ieq(c, 93) orelse ieq(c, 96)
             val () = push_if(dst, toggle_of(not(drop)), c)
         in
-            strip_into_run(left - 1, src, dst, iadd(i, 1))
+            strip_into_run(arith_sub(left, 1), src, dst, n)
         end
     end
 
-fun strip_into(src: !Buf, dst: &Buf >> _, i: int): void = let
-    val [left:int] left = airlock_int(isub(buf_len(src), i))
+(* The bytes of src without the markup bytes * = [ ] `, after the bytes of dst. *)
+fun strip_into(src: !Buf, dst: &Buf >> _): void = let
+    val n = buf_len(src)
 in
-    (* Nothing past i is the empty range: nothing to strip. *)
-    if left >= 0 then strip_into_run(left, src, dst, i) else buffer_preserve(dst)
+    strip_into_run(n, src, dst, n)
 end
 
 fun clear_span_stripped(doc: &Doc >> Doc, lo: int, hi: int): void = let
@@ -276,7 +281,7 @@ fun clear_span_stripped(doc: &Doc >> Doc, lo: int, hi: int): void = let
     val fitted = buf_set_len_checked(raw, n)
     val () =
         if fitted then let
-            val () = strip_into(raw, out, 0)
+            val () = strip_into(raw, out)
             val () = erase_span(doc, lo, hi)
             val m = buf_len(out)
         in

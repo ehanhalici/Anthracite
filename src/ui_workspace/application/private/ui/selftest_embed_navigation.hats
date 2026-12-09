@@ -21,13 +21,17 @@ in
     ok
 end
 
-fun selftest_bound_remove(pf: !Ingress | root: string, name: string, folder: bool): bool = let
+fun selftest_bound_remove_file(pf: !Ingress | root: string, name: string): bool = let
     val path = selftest_fixture_path(root, name)
-    val ok =
-        if folder then
-            ingress_rmdir(pf | buffer_c_string(path))
-        else
-            ingress_unlink(pf | buf_cstr(path))
+    val ok = ingress_unlink(pf | buf_cstr(path))
+    val () = buf_free(path)
+in
+    ok
+end
+
+fun selftest_bound_remove_dir(pf: !Ingress | root: string, name: string): bool = let
+    val path = selftest_fixture_path(root, name)
+    val ok = ingress_rmdir(pf | buffer_c_string(path))
     val () = buf_free(path)
 in
     ok
@@ -126,12 +130,12 @@ fun selftest_link_bounds(pf: !Ingress | root: string): bool = let
     val clicked = selftest_bound_click(pf | vault)
     val () = buf_free(vault)
     val removed =
-        selftest_bound_remove(pf | root, "bounds-vault/note.md", false)
-            andalso selftest_bound_remove(pf | root, "bounds-vault/.hidden/secret.md", false)
-            andalso selftest_bound_remove(pf | root, "outside.md", false)
-            andalso selftest_bound_remove(pf | root, "bounds-vault/.hidden", true)
-            andalso selftest_bound_remove(pf | root, "bounds-vault/folder", true)
-            andalso selftest_bound_remove(pf | root, "bounds-vault", true)
+        selftest_bound_remove_file(pf | root, "bounds-vault/note.md")
+            andalso selftest_bound_remove_file(pf | root, "bounds-vault/.hidden/secret.md")
+            andalso selftest_bound_remove_file(pf | root, "outside.md")
+            andalso selftest_bound_remove_dir(pf | root, "bounds-vault/.hidden")
+            andalso selftest_bound_remove_dir(pf | root, "bounds-vault/folder")
+            andalso selftest_bound_remove_dir(pf | root, "bounds-vault")
     val () = println!(
         "event=link_bounds plain=",
         plain,

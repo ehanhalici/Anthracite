@@ -14,17 +14,24 @@ in
     ()
 end
 
-fun search_doc_stamp{n:nat} .<n>. (tabs: !TabList(n), index: int): SearchDocumentStamp =
+fun search_doc_stamp{n,i:nat} .<n>. (tabs: !TabList(n), index: int(i)): SearchDocumentStamp =
     case+ tabs of
     | TNil() => @{document = the_null_ptr, generation = ~1}
     | TCons(doc, path, title, scroll, rest) =>
-        if ieq(index, 0) then
+        if index = 0 then
             @{document = doc_identity(doc), generation = doc_parse_generation(doc)}
         else
-            search_doc_stamp(rest, isub(index, 1))
+            search_doc_stamp(rest, arith_sub(index, 1))
 
-fun search_doc_stamp_of(tabs: !Tabs, index: int): SearchDocumentStamp =
-    search_doc_stamp(tabs, index)
+(* A negative index names no tab: the stamp of no document. *)
+fun search_doc_stamp_of(tabs: !Tabs, index: int): SearchDocumentStamp = let
+    val k = tab_ix(index)
+in
+    if k >= 0 then
+        search_doc_stamp(tabs, k)
+    else
+        @{document = the_null_ptr, generation = ~1}
+end
 
 fun search_results_clear(s: &App_record >> _): void = let
     val () = buffer_clear(s.hits)

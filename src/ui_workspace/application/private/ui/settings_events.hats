@@ -100,7 +100,7 @@ fun button_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
     settings_hover(x, y, g.cx, top, imin(g.button_w, g.cw), g.btn_h)
 
 (* -1, 0 or 1: the stepper button under the press. *)
-fun step_pressed(g: SettingsGeo, top: int, x: int, y: int): int = let
+fun step_pressed(g: SettingsGeo, top: int, x: int, y: int): [d:int | ~1 <= d; d <= 1] int(d) = let
     val by = iadd(top, 6)
 in
     if settings_hover(x, y, step_minus_x(g), by, g.btn_h, g.btn_h) then
@@ -327,7 +327,7 @@ fun settings_press_content(
     end else if ilt(x, isub(g.cx, 9)) then
         ()
     else let
-        val n = airlock_int(settings_count(s))
+        val n = app_nat_gate(settings_count(s))
     in
         if n >= 0 then
             press_items_from(pf | n, s, f, r, g, 0, isub(g.cy, s.settings_scroll), x, y)

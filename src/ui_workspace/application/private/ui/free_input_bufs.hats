@@ -128,45 +128,32 @@ fun tree_open_code(state: Toggle): int =
 
 fun tree_open_of_code(code: int): Toggle = if ieq(code, tree_open_code(On)) then On else Off
 
-fun skip_to_lf(b: !Buf, i: int, n: int): int = let
-    val r = buf_find_byte(b, airlock_int(i), airlock_int(n), CHAR_LF)
-in
-    if ige(r, 0) then r else n
-end
-
-(* left = bytes of lines[cur, n) still unvisited; every step moves cur past a newline, and the
-   step is taken only when the remaining span shrinks. *)
-fun is_in_lines_run{k:nat} .<k>. (left: int(k), lines: !Buf, p: !Buf, cur: int, n: int): bool =
-    if left = 0 then
+(* The line of lines that starts at cur (up to the next newline or the end) compared with p; the
+   walk moves cur past that newline (the measure n - cur). *)
+fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
+    lines: !Buf,
+    p: !Buf,
+    cur: int(c),
+    n: int(n)
+): bool =
+    if cur >= n then
         false
     else let
-        val e = skip_to_lf(lines, cur, n)
-        val len = isub(e, cur)
+        val lf = buf_find_byte(lines, cur, n, CHAR_LF)
+        val e = (if lf >= 0 then lf else n): [e:int | c <= e; e <= n] int(e)
+        val len = arith_sub(e, cur)
         val plen = buf_len(p)
         val matches = ieq(len, plen) andalso buf_range_eq(lines, cur, p, 0, len)
-        val [next_left:int] next_left = airlock_int(isub(n, iadd(e, 1)))
     in
         if matches then
             true
-        else if next_left < 0 then
-            false
-        else if next_left < left then
-            is_in_lines_run(next_left, lines, p, iadd(e, 1), n)
+        else if e < n then
+            is_in_lines_run(lines, p, arith_add(e, 1), n)
         else
             false
     end
 
-fun is_in_lines(lines: !Buf, p: !Buf): bool = let
-    val [m:int] m = airlock_int(buf_len(lines))
-in
-    if m >= 0 then
-        is_in_lines_run(m, lines, p, 0, m)
-    else let
-        val () = println!("event=is_in_lines status=rejected reason=negative_length")
-    in
-        false
-    end
-end
+fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
 fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
     if is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0) then let
@@ -179,19 +166,20 @@ fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
     end else
         0
 
-fun tree_open_defaults_m{rem:nat} .<rem>. (
+(* Row n - rem and the rows after it (the measure rem). *)
+fun tree_open_defaults_m{rem,n:nat | rem <= n} .<rem>. (
     tree: !Buf,
     meta: &Buf >> _,
     open_dirs: !Buf,
     open_rows: &Buf >> Buf,
-    i: int,
-    rem: int(rem)
+    rem: int(rem),
+    n: int(n)
 ): void =
     if rem > 0 then let
-        val code = check_row_open(tree, meta, open_dirs, i)
+        val code = check_row_open(tree, meta, open_dirs, arith_sub(n, rem))
     in
         buffer_push_byte(open_rows, code);
-        tree_open_defaults_m(tree, meta, open_dirs, open_rows, iadd(i, 1), rem - 1)
+        tree_open_defaults_m(tree, meta, open_dirs, open_rows, arith_sub(rem, 1), n)
     end else
         buffer_preserve(open_rows)
 
@@ -202,10 +190,10 @@ fun tree_open_defaults(
     open_rows: &Buf >> Buf,
     n: int
 ): void = let
-    val [k:int] k = airlock_int(n)
+    val k = app_nat_gate(n)
 in
     if k > 0 then
-        tree_open_defaults_m(tree, meta, open_dirs, open_rows, 0, k)
+        tree_open_defaults_m(tree, meta, open_dirs, open_rows, k, k)
     else
         buffer_preserve(open_rows)
 end
@@ -214,7 +202,7 @@ end
    closed (explicit), the read is proven by bufn_len <= capacity. *)
 fun tree_open_at_in{c:nat}(b: !BufN(c), row: int): Toggle = let
     val [l:int] l = bufn_len(b)
-    val [k:int] k = airlock_int(row)
+    val k = app_nat_gate(row)
 in
     if k >= 0 then (
         if k < l then
@@ -235,7 +223,7 @@ end
 
 fun tree_open_put_in{c:nat}(b: !BufN(c), row: int, code: int): void = let
     val [l:int] l = bufn_len(b)
-    val [k:int] k = airlock_int(row)
+    val k = app_nat_gate(row)
 in
     if k >= 0 then
         (if k < l then bufn_set(b, k, code) else ())
@@ -264,17 +252,21 @@ fun tree_next_hidden(s: &App_record, row: int, depth: int, hidden_depth: int): i
     else
         hidden_depth
 
-fun tree_source_m{rem:nat} .<rem>. (
+(* Row n - rem and the rows after it (the measure rem): the row shown at visible position wanted,
+   or ~1 when the rows end first. *)
+fun tree_source_m{rem,n:nat | rem <= n} .<rem>. (
     s: &App_record,
-    source: int,
     wanted: int,
     visible: int,
     hidden_depth: int,
-    rem: int(rem)
-): int =
-    if rem <= 0 then
+    rem: int(rem),
+    n: int(n)
+): [r:int | ~1 <= r; r < n] int(r) =
+    if rem = 0 then
         ~1
-    else (
+    else let
+        val source = arith_sub(n, rem)
+    in
         case+ meta_depth(s.tmeta, source) of
         | ~Some_vt(depth) => let
                 val hidden = tree_row_hidden(depth, hidden_depth)
@@ -282,44 +274,40 @@ fun tree_source_m{rem:nat} .<rem>. (
                 val next_hidden = tree_next_hidden(s, source, depth, active_hidden)
             in
                 if hidden then
-                    tree_source_m(s, iadd(source, 1), wanted, visible, active_hidden, rem - 1)
+                    tree_source_m(s, wanted, visible, active_hidden, arith_sub(rem, 1), n)
                 else if ieq(visible, wanted) then
                     source
                 else
-                    tree_source_m(
-                        s,
-                        iadd(source, 1),
-                        wanted,
-                        iadd(visible, 1),
-                        next_hidden,
-                        rem - 1
-                    )
+                    tree_source_m(s, wanted, iadd(visible, 1), next_hidden, arith_sub(rem, 1), n)
             end
         (* The table ends before the row count says: no further visible row. *)
         | ~None_vt() => ~1
-    )
+    end
 
-fun tree_source_for_view(s: &App_record, wanted: int): int = let
-    val [k:int] k = airlock_int(s.tn)
+fun tree_source_for_view(s: &App_record, wanted: int): [r:int | ~1 <= r] int(r) = let
+    val k = app_nat_gate(s.tn)
 in
     if ilt(wanted, 0) then
         ~1
     else if k <= 0 then
         ~1
     else
-        tree_source_m(s, 0, wanted, 0, ~1, k)
+        tree_source_m(s, wanted, 0, ~1, k, k)
 end
 
-fun tree_count_visible{rem:nat} .<rem>. (
+(* Row n - rem and the rows after it (the measure rem); visible counts the shown rows so far. *)
+fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
     s: &App_record,
-    source: int,
     visible: int,
     hidden_depth: int,
-    rem: int(rem)
+    rem: int(rem),
+    n: int(n)
 ): int =
-    if rem <= 0 then
+    if rem = 0 then
         visible
-    else (
+    else let
+        val source = arith_sub(n, rem)
+    in
         case+ meta_depth(s.tmeta, source) of
         | ~Some_vt(depth) => let
                 val hidden = tree_row_hidden(depth, hidden_depth)
@@ -331,16 +319,16 @@ fun tree_count_visible{rem:nat} .<rem>. (
                     else
                         tree_next_hidden(s, source, depth, active_hidden)
             in
-                tree_count_visible(s, iadd(source, 1), next_visible, next_hidden, rem - 1)
+                tree_count_visible(s, next_visible, next_hidden, arith_sub(rem, 1), n)
             end
         | ~None_vt() => visible
-    )
+    end
 
 fun tree_visible_count(s: &App_record): int = let
-    val [k:int] k = airlock_int(s.tn)
+    val k = app_nat_gate(s.tn)
 in
     if k >= 0 then
-        tree_count_visible(s, 0, 0, ~1, k)
+        tree_count_visible(s, 0, ~1, k, k)
     else let
         val () = println!("event=tree_visible_count status=rejected reason=negative_row_count")
     in
@@ -414,7 +402,7 @@ fun side_grab_hit(s: &App_record, x: int, y: int): bool =
 
 fun side_divider_hovered(s: &App_record): bool = side_grab_hit(s, s.hoverx, s.hovery)
 
-fun tree_source_at_y(s: &App_record, y: int): int = let
+fun tree_source_at_y(s: &App_record, y: int): [r:int | ~1 <= r] int(r) = let
     val top_y = tree_top_y_of(s)
 in
     if ilt(y, top_y) then

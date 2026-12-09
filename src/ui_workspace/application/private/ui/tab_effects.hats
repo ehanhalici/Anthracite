@@ -198,6 +198,22 @@ in
     ok
 end
 
+(* Who asks for a note write: an explicit save (Ctrl+S, a save of every tab) may bring back a
+   note another program changed or removed; any other save is guarded and leaves it. *)
+datatype NoteWrite =
+      WriteExplicit
+    | WriteGuarded
+
+fun is_write_guarded(w: NoteWrite): bool =
+    case+ w of
+    | WriteExplicit() => false
+    | WriteGuarded() => true
+
+(* Which plan a tab save runs: the save of one tab, or the flush of the tab list. *)
+datatype SaveRun =
+      RunSave
+    | RunFlush
+
 (* The write a save plan asks for, guarded: nothing for a document without unwritten edits
    whose note is there; no write over another program's change (conflict) or over a note it
    removed, unless explicit (Ctrl+S) asks to bring it back. *)
@@ -205,7 +221,7 @@ fun note_guarded_write{n,t:nat}(
     pf: !Ingress | doc: !DocOf(n, t),
     path: !Buf,
     n: Need(nk_write),
-    explicit: bool
+    mode: NoteWrite
 ): bool = let
     val () = note_adopt(pf | doc, path, ingress_now(pf | ))
     val removed = (
@@ -225,14 +241,13 @@ fun note_guarded_write{n,t:nat}(
 in
     if held then let
         val () =
-            if explicit then
-                doc_set_conflict(doc, DocConflicted)
-            else
-                ()
+            case+ mode of
+            | WriteExplicit() => doc_set_conflict(doc, DocConflicted)
+            | WriteGuarded() => ()
         val () = need_free(n)
     in
         false
-    end else if removed andalso not(explicit) then let
+    end else if removed andalso is_write_guarded(mode) then let
         val () = need_free(n)
     in
         doc_unsaved_at(doc) = 0L
@@ -244,7 +259,7 @@ in
                 val existed = igt(buf_len(base), 0)
                 val () = buf_free(base)
             in
-                if existed andalso not(explicit) then let
+                if existed andalso is_write_guarded(mode) then let
                     val () = doc_set_conflict(doc, DocRemoved)
                     val () = need_free(n)
                 in
@@ -279,11 +294,11 @@ in
             end
 end
 
-fun note_write_at{k:nat} .<k>. (
+fun note_write_at{k,i:nat} .<k>. (
     pf: !Ingress | ts: !TabList(k),
-    idx: int,
+    idx: int(i),
     n: Need(nk_write),
-    explicit: bool
+    mode: NoteWrite
 ): bool =
     case+ ts of
     | TNil() => let
@@ -292,18 +307,36 @@ fun note_write_at{k:nat} .<k>. (
             false
         end
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then
-            note_guarded_write(pf | doc, path, n, explicit)
+        if idx = 0 then
+            note_guarded_write(pf | doc, path, n, mode)
         else
-            note_write_at(pf | rest, isub(idx, 1), n, explicit)
+            note_write_at(pf | rest, arith_sub(idx, 1), n, mode)
+
+(* A negative index names no tab: nothing is written. *)
+fun note_write_ix{k:nat}(
+    pf: !Ingress | ts: !TabList(k),
+    idx: int,
+    n: Need(nk_write),
+    mode: NoteWrite
+): bool = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        note_write_at(pf | ts, i, n, mode)
+    else let
+        val () = need_free(n)
+    in
+        false
+    end
+end
 
 fun app_note_write(
     pf: !Ingress | ts: !Tabs,
     idx: int,
     n: Need(nk_write),
-    explicit: bool
+    mode: NoteWrite
 ): bool = let
-    val ok = note_write_at(pf | ts, idx, n, explicit)
+    val ok = note_write_ix(pf | ts, idx, n, mode)
     val () =
         if ok then
             ()
@@ -313,32 +346,41 @@ in
     ok
 end
 
+(* The write a run asks for: explicit only for a flush of every tab. *)
+fun save_run_write(run: SaveRun, all: Toggle): NoteWrite =
+    case+ run of
+    | RunSave() => WriteGuarded
+    | RunFlush() => (
+            case+ all of
+            | On() => WriteExplicit
+            | Off() => WriteGuarded
+        )
+
 fun app_tab_save_run(
     pf: !Ingress | ts: !Tabs,
     idx: int,
     step: TabSave,
-    all: bool,
-    flush: bool
+    all: Toggle,
+    run: SaveRun
 ): TabSaved =
     case+ step of
     | ~TabSaveNothing(image) => @{saved = true, image = image}
     | ~TabSaveWrite(n) => @{
-            saved = app_note_write(pf | ts, idx, n, all andalso flush),
+            saved = app_note_write(pf | ts, idx, n, save_run_write(run, all)),
             image = false
         }
     | ~TabSaveCheck(n) => let
             val a = ingress_answer(pf | n)
             val next = (
-                if flush then
-                    tabs_flush_checked(ts, idx, toggle_of(all), a)
-                else
-                    tabs_save_checked(ts, idx, a)
+                case+ run of
+                | RunFlush() => tabs_flush_checked(ts, idx, all, a)
+                | RunSave() => tabs_save_checked(ts, idx, a)
             ): TabSave
         in
             case+ next of
             | ~TabSaveNothing(image) => @{saved = true, image = image}
             | ~TabSaveWrite(w) => @{
-                    saved = app_note_write(pf | ts, idx, w, all andalso flush),
+                    saved = app_note_write(pf | ts, idx, w, save_run_write(run, all)),
                     image = false
                 }
             | ~TabSaveCheck(again) => let
@@ -353,20 +395,30 @@ fun app_tab_save_run(
 
 (* The physical save of tab idx (the note written, its unsaved copy removed). *)
 fun app_tab_save(pf: !Ingress | ts: !Tabs, idx: int): TabSaved =
-    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, idx), false, false)
+    app_tab_save_run(pf | ts, idx, tabs_save_plan(ts, idx), Off, RunSave)
 
-fun note_edited_at{k:nat} .<k>. (pf: !Ingress | ts: !TabList(k), idx: int, now: Instant): void =
+fun note_edited_at{k,i:nat} .<k>. (
+    pf: !Ingress | ts: !TabList(k),
+    idx: int(i),
+    now: Instant
+): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             note_edited(pf | doc, path, now)
         else
-            note_edited_at(pf | rest, isub(idx, 1), now)
+            note_edited_at(pf | rest, arith_sub(idx, 1), now)
 
-(* Every change of a tab's text goes through here. *)
-fun app_tabs_sync(pf: !Ingress | ts: !Tabs, idx: int): void =
-    note_edited_at(pf | ts, idx, ingress_now(pf | ))
+(* Every change of a tab's text goes through here; a negative index names no tab. *)
+fun app_tabs_sync(pf: !Ingress | ts: !Tabs, idx: int): void = let
+    val k = tab_ix(idx)
+in
+    if k >= 0 then
+        note_edited_at(pf | ts, k, ingress_now(pf | ))
+    else
+        ()
+end
 
 (* Every freshly loaded tab is looked at once (a restored session, a note just opened): one
    with an unsaved copy has unwritten edits again. *)
@@ -418,12 +470,12 @@ fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: lint, delay: lint): li
             autosave_deadline(rest, next, delay)
         end
 
-fun note_due{k:nat} .<k>. (ts: !TabList(k), idx: int, now: Instant, delay: lint): bool =
+fun note_due{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant, delay: lint): bool =
     case+ ts of
     | TNil() => false
     | TCons(doc, path, _, _, rest) =>
-        if igt(idx, 0) then
-            note_due(rest, isub(idx, 1), now, delay)
+        if idx > 0 then
+            note_due(rest, arith_sub(idx, 1), now, delay)
         else (
             case+ doc_conflict(doc) of
             | DocInSync() => note_writable(doc, path) andalso now >= doc_unsaved_at(doc) + delay
@@ -433,12 +485,12 @@ fun note_due{k:nat} .<k>. (ts: !TabList(k), idx: int, now: Instant, delay: lint)
         )
 
 (* A write that failed is tried again after another pause, not every frame. *)
-fun note_retry_later{k:nat} .<k>. (ts: !TabList(k), idx: int, now: Instant): void =
+fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) =>
-        if igt(idx, 0) then
-            note_retry_later(rest, isub(idx, 1), now)
+        if idx > 0 then
+            note_retry_later(rest, arith_sub(idx, 1), now)
         else (
             case+ doc_conflict(doc) of
             | DocInSync() =>
@@ -525,33 +577,36 @@ fun name_cell{n,t:nat}(
         buf_free(out)
     end
 
-fun name_untitled_at{k:nat} .<k>. (
+fun name_untitled_at{k,i:nat} .<k>. (
     pf: !Ingress | ts: !TabList(k),
-    idx: int,
+    idx: int(i),
     vault: !Buf,
     blank: bool
 ): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, _, rest) =>
-        if ieq(idx, 0) then let
+        if idx = 0 then let
             val () = name_cell(pf | doc, path, title, vault, blank)
             prval () = fold@(ts)
         in
             ()
         end else let
-            val () = name_untitled_at(pf | rest, isub(idx, 1), vault, blank)
+            val () = name_untitled_at(pf | rest, arith_sub(idx, 1), vault, blank)
             prval () = fold@(ts)
         in
             ()
         end
 
 (* Names tab idx when it is untitled and holds text (blank: also when it is empty). *)
-fun app_name_untitled(pf: !Ingress | ts: !Tabs, idx: int, vault: !Buf, blank: bool): void =
-    if ige(idx, 0) then
-        name_untitled_at(pf | ts, idx, vault, blank)
+fun app_name_untitled(pf: !Ingress | ts: !Tabs, idx: int, vault: !Buf, blank: bool): void = let
+    val k = tab_ix(idx)
+in
+    if k >= 0 then
+        name_untitled_at(pf | ts, k, vault, blank)
     else
         ()
+end
 
 fun name_untitled_from{n,i:nat | i <= n} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
@@ -572,12 +627,12 @@ fun app_name_all_untitled(pf: !Ingress | ts: !Tabs, vault: !Buf): void =
 
 (* ---- Saving -------------------------------------------------------------------- *)
 
-fun tab_named{k:nat} .<k>. (ts: !TabList(k), idx: int): bool =
+fun tab_named{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
     case+ ts of
     | TNil() => false
     | TCons(_, path, _, _, rest) =>
-        if igt(idx, 0) then
-            tab_named(rest, isub(idx, 1))
+        if idx > 0 then
+            tab_named(rest, arith_sub(idx, 1))
         else
             igt(buf_len(path), 0)
 
@@ -687,21 +742,21 @@ in
     buf_free(out)
 end
 
-fun copy_unwritten_at{k:nat} .<k>. (pf: !Ingress | ts: !TabList(k), idx: int): void =
+fun copy_unwritten_at{k,i:nat} .<k>. (pf: !Ingress | ts: !TabList(k), idx: int(i)): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, path, _, _, rest) =>
-        if igt(idx, 0) then
-            copy_unwritten_at(pf | rest, isub(idx, 1))
+        if idx > 0 then
+            copy_unwritten_at(pf | rest, arith_sub(idx, 1))
         else
             copy_unwritten(pf | doc, path)
 
-fun tab_unwritten{k:nat} .<k>. (ts: !TabList(k), idx: int): bool =
+fun tab_unwritten{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
     case+ ts of
     | TNil() => false
     | TCons(doc, path, _, _, rest) =>
-        if igt(idx, 0) then
-            tab_unwritten(rest, isub(idx, 1))
+        if idx > 0 then
+            tab_unwritten(rest, arith_sub(idx, 1))
         else
             doc_unsaved_at(doc) > 0L andalso igt(buf_len(path), 0)
 
@@ -756,13 +811,12 @@ fun app_tabs_flush_from{n,i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     vault: !Buf,
-    all: bool
+    all: Toggle
 ): void =
     if i >= n then
         ()
     else let
-        val r =
-            app_tab_save_run(pf | ts, i, tabs_flush_plan(ts, i, vault, toggle_of(all)), all, true)
+        val r = app_tab_save_run(pf | ts, i, tabs_flush_plan(ts, i, vault, all), all, RunFlush)
     in
         if r.saved then
             app_tabs_flush_from(pf | ts, n, i + 1, vault, all)
@@ -772,17 +826,17 @@ fun app_tabs_flush_from{n,i:nat | i <= n} .<n-i>. (
 
 (* Every tab, its path resolved under the vault first: all writes every one (an explicit
    save), else only those whose file is missing or has an unsaved copy (on exit). *)
-fun app_tabs_flush(pf: !Ingress | ts: Tabs, vault: !Buf, all: bool): Tabs = let
+fun app_tabs_flush(pf: !Ingress | ts: Tabs, vault: !Buf, all: Toggle): Tabs = let
     val () = app_tabs_flush_from(pf | ts, tabs_len(ts), 0, vault, all)
 in
     ts
 end
 
 fun app_tabs_ensure_paths(pf: !Ingress | ts: Tabs, vault: !Buf): Tabs =
-    app_tabs_flush(pf | ts, vault, true)
+    app_tabs_flush(pf | ts, vault, On)
 
 fun app_tabs_flush_paths(pf: !Ingress | ts: Tabs, vault: !Buf): Tabs =
-    app_tabs_flush(pf | ts, vault, false)
+    app_tabs_flush(pf | ts, vault, Off)
 
 fun app_tabs_save_all_from{n,i:nat | i <= n} .<n-i>. (
     pf: !Ingress | ts: !Tabs,

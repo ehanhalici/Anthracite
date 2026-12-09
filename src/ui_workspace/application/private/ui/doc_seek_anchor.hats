@@ -1,32 +1,3 @@
-(* left = start positions still to try (n - al - i + 1). *)
-fun doc_seek_anchor_run{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    n: int,
-    a: !Buf,
-    al: int,
-    i: int
-): int =
-    if left = 0 then
-        ~1
-    else if doc_seek_sub_at(d, n, a, al, i, 0) then
-        i
-    else
-        doc_seek_anchor_run(left - 1, d, n, a, al, iadd(i, 1))
-
-fun doc_seek_anchor_with_fuel{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    n: int,
-    a: !Buf,
-    al: int,
-    i: int
-): int = let
-    val [left:int] left = airlock_int(iadd(isub(isub(n, al), i), 1))
-in
-    (* No start position left to try is the empty range: not found. *)
-    if left >= 0 then doc_seek_anchor_run(left, d, n, a, al, i) else ~1
-end
-
 fun doc_jump_anchor{nD1,tD1:nat}(
     pf: !Ingress | d: !DocOf(nD1, tD1),
     anchor: &Buf >> _,
@@ -133,7 +104,7 @@ fun wiki_target_prep{nD1,tD1:nat}(
     w: int,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): int = let
+): [r:int | ~1 <= r; r <= SZ_MAX] int(r) = let
     var rel = buf_make(WIKI_TARGET_PREP_REL_INITIAL_BYTES)
     var full = buf_make(WIKI_TARGET_PREP_FULL_INITIAL_BYTES)
     val has_w = toggle_of(ige(w, 0))
@@ -203,7 +174,7 @@ fun find_link_run{n,t:nat}{k:nat | k <= n} .<n-k>. (
     n: int(n),
     caret: int,
     k: int(k)
-): int =
+): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
         ~1
     else if ile(doc_node_start_at(doc, k), caret)
@@ -214,16 +185,10 @@ fun find_link_run{n,t:nat}{k:nat | k <= n} .<n-k>. (
     else
         find_link_run(doc, n, caret, k + 1)
 
-fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
+fun find_link{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): [r:int | ~1 <= r] int(r) =
     case+ node_ix(doc_node_count(doc), k) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = c} => find_link_run(doc, doc_node_count(doc), caret, c)
-
-fun open_url_if(pf: !Ingress | url: !Buf, go: bool): void =
-    if go then
-        ingress_open_url(pf | buffer_c_string(url))
-    else
-        ()
 
 fun handle_link_click{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
@@ -231,11 +196,15 @@ fun handle_link_click{nD1,tD1:nat}(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): int = let
-    var url = buf_make(HANDLE_LINK_CLICK_URL_INITIAL_BYTES)
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
+    var url: Buf = buf_make(HANDLE_LINK_CLICK_URL_INITIAL_BYTES)
     val () = take_path(doc, lnk, url)
     val is_ext = is_external_prefix(url)
-    val () = open_url_if(pf | url, is_ext)
+    val () =
+        if is_ext then
+            ingress_open_url(pf | buffer_c_string(url))
+        else
+            ()
     val () = buf_free(url)
 in
     if is_ext then
@@ -249,7 +218,7 @@ fun tabs_wiki_prep_here{nD1,tD1:nat}(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): int = let
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
     val caret = doc_caret(doc)
     val lnk = find_link(doc, caret, 0)
 in
@@ -271,7 +240,7 @@ fun tabs_wiki_prep_walk{n:nat} .<n>. (
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): int =
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) =
     case+ ts of
     | TNil() => ~1
     | TCons(doc, path, title, sc, rest) =>
@@ -286,7 +255,7 @@ fun tabs_wiki_prep(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): int = tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
 
 fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
     if igt(alen, 0) then

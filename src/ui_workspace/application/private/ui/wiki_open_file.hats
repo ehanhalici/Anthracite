@@ -430,21 +430,22 @@ fun key_dispatch{n:nat}(
     scratch: &Buf >> _,
     fx: &KeyEffects >> _,
     paste: &Toggle >> _,
-    ctrl: bool,
+    ctrl: Toggle,
     text: !BufN(n),
     run: RunPrefs
 ): Tabs =
-    if is_cmd(cmd, CMD_TEXT_INPUT) then
-        if ctrl then
-            ts
-        else if igt(bufn_len(text), 0) then let
-            val ts2 = tabs_ins_bytes(ts, idx, text)
-            val () = app_tabs_sync(pf | ts2, idx)
-        in
-            ts2
-        end else
-            ts
-    else
+    if is_cmd(cmd, CMD_TEXT_INPUT) then (
+        case+ ctrl of
+        | On() => ts
+        | Off() =>
+            if igt(bufn_len(text), 0) then let
+                val ts2 = tabs_ins_bytes(ts, idx, text)
+                val () = app_tabs_sync(pf | ts2, idx)
+            in
+                ts2
+            end else
+                ts
+    ) else
         apply_key(pf | ts, idx, cmd, vault, clip, scratch, fx, paste, run)
 
 fun row_if(tree: !Buf, meta: &Buf >> _, sel: int, cur: &Buf >> _, go: Toggle): void =

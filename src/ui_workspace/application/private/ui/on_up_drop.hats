@@ -90,25 +90,16 @@ in
     tabs_free(ph)
 end
 
-fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, upward: bool): void = let
+(* delta: the pixels a wheel notch scrolls the document (negative upward). *)
+fun wheel_editor(pf: !Ingress | s: &App_record >> _, b: Pointer, delta: int): void = let
     val wcmd = keymap_resolve_wheel(s.keymap, b)
 in
     if is_cmd(wcmd, CMD_DOC_FONT_INCREASE) then
         apply_doc_font_delta(pf | s, 2)
     else if is_cmd(wcmd, CMD_DOC_FONT_DECREASE) then
         apply_doc_font_delta(pf | s, ~2)
-    else let
-        val step: int = s.run.wheel_px
-    in
-        scroll_document(s, if upward then isub(0, step) else step)
-    end
-end
-
-(* The rows a wheel notch moves a sidebar list. *)
-fun wheel_rows(s: &App_record, upward: bool): int = let
-    val rows: int = s.run.wheel_rows
-in
-    if upward then isub(0, rows) else rows
+    else
+        scroll_document(s, delta)
 end
 
 fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
@@ -117,7 +108,9 @@ fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
             val upward = is_btn(b.btn, BtnWheelUp)
             val in_side =
                 not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
-            val rows = wheel_rows(s, upward)
+            (* The rows a wheel notch moves a sidebar list. *)
+            val rows: int = s.run.wheel_rows
+            val rows = (if upward then isub(0, rows) else rows): int
             val () =
                 if merge_is_open(s) then
                     merge_scroll_by(
@@ -140,7 +133,14 @@ fun on_wheel(pf: !Ingress | a: !App, b: Pointer, h: int): void =
                 else if in_side andalso is_side_files(s.side) then
                     scroll_tree(s, rows, h)
                 else if not(in_side) then
-                    wheel_editor(pf | s, b, upward)
+                    wheel_editor(
+                        pf | s,
+                        b,
+                        if upward then
+                            isub(0, s.run.wheel_px)
+                        else
+                            s.run.wheel_px
+                    )
                 else
                     ()
         in
@@ -475,7 +475,11 @@ in
 end
 
 (* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
-fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n), i: int(i)): int =
+fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    doc: !DocOf(n, t),
+    n: int(n),
+    i: int(i)
+): [r:int | ~1 <= r; r < n] int(r) =
     if i >= n then
         ~1
     else if is_kind(doc_node_kind_at(doc, i), KImage) then
@@ -483,7 +487,7 @@ fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (doc: !DocOf(n, t), n: int(n),
     else
         find_img_run(doc, n, i + 1)
 
-fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): int =
+fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): [r:int | ~1 <= r] int(r) =
     case+ node_ix(doc_node_count(doc), i) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = c} => find_img_run(doc, doc_node_count(doc), c)

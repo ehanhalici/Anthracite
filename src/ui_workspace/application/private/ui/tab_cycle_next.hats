@@ -90,10 +90,10 @@ fun resolve_search_enter(
     ts0: Tabs,
     qr: EditResult,
     hit_go: Toggle,
-    shift: bool
+    step: int
 ): Tabs =
     if is_on(hit_go) then let
-        val row = search_next_result(s.hmeta, s.selected_search_row, if shift then ~1 else 1)
+        val row = search_next_result(s.hmeta, s.selected_search_row, step)
         val () = s.editor_focused := On
         val () = s.cursor_pane := (
             if is_on(s.split) andalso is_on(s.focus) then
@@ -161,7 +161,9 @@ fun key_tabs_step{n:nat}(
     val () = font_set_px(f, s.doc_fontpx)
     val ts0 = s.tabs
     val () = s.tabs := TNil()
-    val ts: Tabs = resolve_search_enter(pf | s, ts0, qr, hit_go, key_press_shift(k))
+    (* Shift+Enter steps back through the results, Enter forward. *)
+    val step = (if key_press_shift(k) then ~1 else 1): int
+    val ts: Tabs = resolve_search_enter(pf | s, ts0, qr, hit_go, step)
     val idx = pane_of(s.focus, s.active, s.righti)
     val edit_idx =
         if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
@@ -189,7 +191,7 @@ fun key_tabs_step{n:nat}(
         s.scratch,
         fx,
         s.paste,
-        key_press_ctrl(k),
+        toggle_of(key_press_ctrl(k)),
         text,
         s.run
     )

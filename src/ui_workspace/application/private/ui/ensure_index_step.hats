@@ -444,7 +444,7 @@ fun find_wiki_run{n,t:nat}{k:nat | k <= n} .<n-k>. (
     n: int(n),
     caret: int,
     k: int(k)
-): int =
+): [r:int | ~1 <= r; r < n] int(r) =
     if k >= n then
         ~1
     else if ile(doc_node_start_at(doc, k), caret)
@@ -456,7 +456,7 @@ fun find_wiki_run{n,t:nat}{k:nat | k <= n} .<n-k>. (
     else
         find_wiki_run(doc, n, caret, k + 1)
 
-fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): int =
+fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): [r:int | ~1 <= r] int(r) =
     case+ node_ix(doc_node_count(doc), k) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = c} => find_wiki_run(doc, doc_node_count(doc), caret, c)
@@ -469,40 +469,3 @@ fun open_or(pf: !Ingress | rest: Tabs, owned: Buf, go: Toggle): Tabs =
     in
         rest
     end
-
-(* left = anchor bytes still to compare (al - ai). *)
-fun doc_seek_sub_at_run{nD1,tD1:nat}{k:nat} .<k>. (
-    left: int(k),
-    d: !DocOf(nD1, tD1),
-    n: int,
-    a: !Buf,
-    dp: int,
-    ai: int
-): bool =
-    if left = 0 then
-        true
-    else if ige(dp, n) then
-        false
-    else (
-        case+ text_ix(doc_text_len(d), dp) of
-        | @{found = false, at = _} => false
-        | @{found = true, at = p} =>
-            if buf_byte_is(a, ai, doc_byte_at(d, p)) then
-                doc_seek_sub_at_run(left - 1, d, n, a, iadd(dp, 1), iadd(ai, 1))
-            else
-                false
-    )
-
-fun doc_seek_sub_at{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    n: int,
-    a: !Buf,
-    al: int,
-    dp: int,
-    ai: int
-): bool = let
-    val [left:int] left = airlock_int(isub(al, ai))
-in
-    (* No anchor bytes left to compare: the anchor matched. *)
-    if left >= 0 then doc_seek_sub_at_run(left, d, n, a, dp, ai) else true
-end

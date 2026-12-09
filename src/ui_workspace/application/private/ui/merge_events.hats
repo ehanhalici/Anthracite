@@ -70,6 +70,7 @@ fun app_merge_sync(pf: !Ingress | s: &App_record >> _): void =
     else let
         val ts = s.tabs
         val () = s.tabs := TNil()
+        (* why: a window the scan opened is held in s.merge, which the next frame draws *)
         val _ = merge_scan(pf | s, ts)
         val ph = s.tabs
         val () = s.tabs := ts
@@ -131,14 +132,14 @@ in
     cells
 end
 
-fun merge_tab_postpone{k:nat} .<k>. (ts: !TabList(k), idx: int): void =
+fun merge_tab_postpone{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             doc_set_conflict(doc, DocPostponed)
         else
-            merge_tab_postpone(rest, isub(idx, 1))
+            merge_tab_postpone(rest, arith_sub(idx, 1))
 
 (* The path and the result of a decided merge; the window closes. *)
 datavtype MergeDone =
@@ -216,15 +217,14 @@ fun merge_postpone(s: &App_record >> _): void = let
         case+ s.merge of
         | MergeClosed() => ()
         | @MergeShown(p, _, _, _, _, _) => let
-                val len = buf_len(p)
-                val () = buf_append_at(path, p, 0, len)
+                val () = buffer_append_all(path, p)
                 prval () = fold@(s.merge)
             in
             end
     )
     val idx = tabs_find_path(s.tabs, path)
     val () =
-        if ige(idx, 0) then
+        if idx >= 0 then
             merge_tab_postpone(s.tabs, idx)
         else
             ()
@@ -327,16 +327,14 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
     case+ s.merge of
     | MergeClosed() => @{chunk = ~1, side = MergeBase, take = false}
     | @MergeShown(_, m, scroll, rows, _, _) => let
-            val n = airlock_int(merge_chunks(m))
+            val n = merge_chunks(m)
             val inside = ige(y, g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h))
             val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
             val hit = (
                 if not(inside) then
                     none
-                else if n >= 0 then
-                    merge_hit_chunks(n, g, m, rows, 0, scroll, x, y)
                 else
-                    none
+                    merge_hit_chunks(n, g, m, rows, 0, scroll, x, y)
             ): MergeHit
             prval () = fold@(s.merge)
         in
@@ -486,16 +484,16 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
             end
     end
 
+(* A tab whose note changed outside is told so; the others forget their last answer. *)
 fun external_tab_if(
     pf: !Ingress | doc: &Doc >> Doc,
     path: !Buf,
     notice: &Buf >> _,
-    changed: bool
+    changed: Toggle
 ): void =
-    if changed then
-        external_tab(pf | doc, path, notice)
-    else
-        doc_forget(doc)
+    case+ changed of
+    | On() => external_tab(pf | doc, path, notice)
+    | Off() => doc_forget(doc)
 
 fun external_tabs{k,n:nat} .<k>. (
     pf: !Ingress | ts: &TabList(k) >> TabList(k),
@@ -507,7 +505,7 @@ fun external_tabs{k,n:nat} .<k>. (
     | TNil() => ()
     | @TCons(doc, path, _, _, rest) => let
             val changed = lost orelse path_changed(xs, path)
-            val () = external_tab_if(pf | doc, path, notice, changed)
+            val () = external_tab_if(pf | doc, path, notice, toggle_of(changed))
             val () = external_tabs(pf | rest, xs, lost, notice)
             prval () = fold@(ts)
         in

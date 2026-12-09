@@ -1,41 +1,51 @@
 (* Kasa penceresi tıklama işleme; geometri vault_dialog.hats içindedir. *)
 
-fun vault_row_at_loop{n:nat} .<n>. (
-    left: int(n),
+(* Row n - left and the rows after it (the measure left), y the top of that row: the row under
+   py, or ~1 when none is. *)
+fun vault_row_at_loop{left,n:nat | left <= n} .<left>. (
+    left: int(left),
+    n: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
     g: VaultGeo,
-    vi: int,
     y: int,
     py: int
-): int =
+): [k:int | ~1 <= k; k < n] int(k) =
     if left = 0 then
         ~1
     else let
+        val vi = arith_sub(n, left)
         val hgt = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     in
         if ige(py, y) andalso ilt(py, iadd(y, hgt)) then
             vi
         else
             vault_row_at_loop(
-                left - 1,
+                arith_sub(left, 1),
+                n,
                 f,
                 r,
                 s,
                 g,
-                iadd(vi, 1),
                 iadd(iadd(y, hgt), VAULT_DIALOG_ROW_GAP),
                 py
             )
     end
 
-fun vault_row_at(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, x: int, y: int): int =
+fun vault_row_at(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    g: VaultGeo,
+    x: int,
+    y: int
+): [k:int | ~1 <= k] int(k) =
     if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then let
-        val [k:int] k = airlock_int(g.rows)
+        val k = app_nat_gate(g.rows)
     in
         if k >= 0 then
-            vault_row_at_loop(k, f, r, s, g, 0, iadd(g.my, g.rows_y), y)
+            vault_row_at_loop(k, k, f, r, s, g, iadd(g.my, g.rows_y), y)
         else let
             val () = println!("event=vault_row_at status=rejected reason=negative_row_count")
         in

@@ -15,11 +15,18 @@ fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
         | ~None_vt() => false
     )
 
-(* left = tree rows still to compare (tn - i). *)
-fun find_tree_row_by_path_m{k:nat} .<k>. (left: int(k), s: &App_record, target: !Buf, i: int): int =
+(* The row n - left and the rows after it compared in order (the measure left); ~1 when none
+   matches. *)
+fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
+    s: &App_record,
+    target: !Buf,
+    left: int(left),
+    n: int(n)
+): [r:int | ~1 <= r; r < n] int(r) =
     if left = 0 then
         ~1
     else let
+        val i = arith_sub(n, left)
         var rp = buf_make(256)
         val () = row_path(s.tree, s.tmeta, i, rp)
         val eq = ieq(c_strcmp(buffer_c_string(rp), buffer_c_string(target)), 0)
@@ -28,14 +35,14 @@ fun find_tree_row_by_path_m{k:nat} .<k>. (left: int(k), s: &App_record, target: 
         if eq then
             i
         else
-            find_tree_row_by_path_m(left - 1, s, target, iadd(i, 1))
+            find_tree_row_by_path_m(s, target, arith_sub(left, 1), n)
     end
 
-fun find_tree_row_by_path(s: &App_record, target: !Buf): int = let
-    val [rows:int] rows = airlock_int(s.tn)
+fun find_tree_row_by_path(s: &App_record, target: !Buf): [r:int | ~1 <= r] int(r) = let
+    val rows = app_nat_gate(s.tn)
 in
     if rows >= 0 then
-        find_tree_row_by_path_m(rows, s, target, 0)
+        find_tree_row_by_path_m(s, target, rows, rows)
     else let
         val () = println!("event=reveal_in_tree status=rejected reason=negative_row_count")
     in
@@ -97,32 +104,32 @@ fun relative_prefix_in{c1,c2,o,i,n:nat | o + n <= c1; i + n <= c2} .<n>. (
 
 (* Both buffers hold the compared range (bufn_reserve states the capacities as
    static indices; it is a no-op while the lengths are inside the buffers). *)
-fun relative_prefix_checked{c1,c2:nat}(
+fun relative_prefix_checked{c1,c2,m:nat}(
     text: &BufN(c1) >> BufN(c1b),
     off: int,
     vault: &BufN(c2) >> BufN(c2b),
-    n: int
+    n: int(m)
 ): #[c1b,c2b:nat] bool = let
-    val [o:int] o = airlock_int(off)
-    val [m:int] m = airlock_int(n)
+    val o = app_nat_gate(off)
 in
     if o < 0 then let
         val () = println!("event=relative_prefix status=rejected reason=negative_offset")
     in
         false
-    end else if m < 0 then let
-        val () = println!("event=relative_prefix status=rejected reason=negative_length")
-    in
-        false
     end else let
-        val () = bufn_reserve(text, o + m)
-        val () = bufn_reserve(vault, m)
+        val () = bufn_reserve(text, o + n)
+        val () = bufn_reserve(vault, n)
     in
-        relative_prefix_in(text, o, vault, 0, m)
+        relative_prefix_in(text, o, vault, 0, n)
     end
 end
 
-fun search_relative_prefix(n: int, text: &Buf >> _, off: int, vault: &Buf >> _): bool = let
+fun search_relative_prefix{m:nat}(
+    n: int(m),
+    text: &Buf >> _,
+    off: int,
+    vault: &Buf >> _
+): bool = let
     val () = buf_index_var(text)
     val () = buf_index_var(vault)
     val r = relative_prefix_checked(text, off, vault, n)
@@ -191,79 +198,69 @@ in
     end
 end
 
-fun trim_back_in{c,e:nat | e <= c} .<e>. (b: !BufN(c), st: int, en: int(e)): int =
-    if ile(en, st) then
+(* The end of b[st, en) without its trailing spaces; st when the range is empty. *)
+fun trim_back_in{c,s,e:nat | e <= c} .<e>. (
+    b: !BufN(c),
+    st: int(s),
+    en: int(e)
+): [r:nat | r == s || r <= e] int(r) =
+    if en <= st then
         st
-    else if en < 1 then
-        en
-    else if ieq(bufn_get(b, en - 1), 32) then
-        trim_back_in(b, st, en - 1)
+    else if ieq(bufn_get(b, arith_sub(en, 1)), 32) then
+        trim_back_in(b, st, arith_sub(en, 1))
     else
         en
 
-fun trim_sp_back(b: &Buf >> _, st: int, en: int): int =
-    if ilt(st, en) then let
-        val [e:int] e = airlock_int(en)
+fun trim_sp_back{s,e:nat}(b: &Buf >> _, st: int(s), en: int(e)): [r:nat | r == s || r <= e] int(r) =
+    if st < en then let
+        val () = buf_index_var(b)
+        val () = bufn_reserve(b, en)
+        val r = trim_back_in(b, st, en)
+        val () = buf_unindex_var(b)
     in
-        if e >= 0 then let
-            val () = buf_index_var(b)
-            val () = bufn_reserve(b, e)
-            val r = trim_back_in(b, st, e)
-            val () = buf_unindex_var(b)
-        in
-            r
-        end else let
-            val () = println!("event=trim_sp_back status=rejected reason=negative_end")
-        in
-            st
-        end
+        r
     end else
         st
 
-(* First non-space of b[s, e), or en when all are spaces. *)
-fun skip_fwd_in{c,s,e:nat | s <= e; e <= c} .<e-s>. (
+(* First non-space of b[s, e), or e when all are spaces. *)
+fun skip_fwd_in{c,s,e:nat | s <= e; e <= c; c <= SZ_MAX} .<e-s>. (
     b: !BufN(c),
     s: int(s),
-    e: int(e),
-    en: int
-): int =
+    e: int(e)
+): [r:int | s <= r; r <= e] int(r) =
     if s >= e then
-        en
+        e
     else if ieq(bufn_get(b, s), 32) then
-        skip_fwd_in(b, s + 1, e, en)
+        skip_fwd_in(b, arith_add(s, 1), e)
     else
         s
 
-fun skip_sp_fwd(b: &Buf >> _, st: int, en: int): int = let
-    val [s:int] s = airlock_int(st)
-    val [e:int] e = airlock_int(en)
-in
-    if s >= e then
+fun skip_sp_fwd{s,e:nat}(
+    b: &Buf >> _,
+    st: int(s),
+    en: int(e)
+): [r:int | r <= e; s <= r || r == e] int(r) =
+    if st >= en then
         en
-    else if s < 0 then let
-        val () = println!("event=skip_sp_fwd status=rejected reason=negative_start")
-    in
-        en
-    end else let
+    else let
         val () = buf_index_var(b)
-        val () = bufn_reserve(b, e)
-        val r = skip_fwd_in(b, s, e, en)
+        val () = bufn_reserve(b, en)
+        val r = skip_fwd_in(b, st, en)
         val () = buf_unindex_var(b)
     in
         r
     end
-end
 
+(* The snippet's text with line breaks and tabs as spaces, and the match's [start, end) in it.
+   The two ends are lengths of norm at the moment they are taken. *)
 fun normalize_snippet(
     src: &Buf >> _,
     off: int,
     len: int,
     match: int,
     count: int,
-    norm: &Buf >> _,
-    m_st: &int >> _,
-    m_en: &int >> _
-): void = let
+    norm: &Buf >> _
+): @(Sz, Sz) = let
     val () = buffer_clear(norm)
     (* match, count and len are never negative: draw_search_match rejects such a row before it gets here *)
     val m_off = imin(match, len)
@@ -271,18 +268,21 @@ fun normalize_snippet(
     val p0 = iadd(off, m_off)
     val p1 = iadd(p0, m_cnt)
     val p2 = iadd(off, len)
+    (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if igt(m_off, 0) then
             norm_range_loop(src, off, p0, norm, true, true)
         else
             false
-    val () = m_st := buf_len(norm)
+    val m_st = buf_len(norm)
+    (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if igt(m_cnt, 0) then
             norm_range_loop(src, p0, p1, norm, false, false)
         else
             false
-    val () = m_en := buf_len(norm)
+    val m_en = buf_len(norm)
+    (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if ilt(p1, p2) then
             norm_range_loop(src, p1, p2, norm, false, true)
@@ -290,12 +290,9 @@ fun normalize_snippet(
             false
     val nlen = buf_len(norm)
     val trimmed = trim_sp_back(norm, m_en, nlen)
-    val [t:int] t = airlock_int(trimmed)
+    val () = buf_truncate(norm, trimmed)
 in
-    if t >= 0 then
-        buf_truncate(norm, t)
-    else
-        println!("event=normalize_snippet status=rejected reason=negative_length")
+    @(m_st, m_en)
 end
 
 fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): int =
@@ -310,19 +307,18 @@ fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): 
     end
 
 (* The scans below read b[i, e): the range is stated once (bufn_reserve), then proven. *)
-fun skip_utf8_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (
+fun skip_utf8_in{c,i,e:nat | i <= e; e <= c; c <= SZ_MAX} .<e-i>. (
     b: !BufN(c),
     i: int(i),
-    e: int(e),
-    en: int
-): int =
+    e: int(e)
+): [r:int | i <= r; r <= e] int(r) =
     if i >= e then
-        imin(i, en)
+        e
     else let
         val c = bufn_get(b, i)
     in
         if ige(c, 128) andalso ile(c, 191) then
-            skip_utf8_in(b, i + 1, e, en)
+            skip_utf8_in(b, arith_add(i, 1), e)
         else
             i
     end
@@ -340,58 +336,74 @@ in
     end else let
         val () = buf_index_var(b)
         val () = bufn_reserve(b, e)
-        val r = skip_utf8_in(b, s, e, en)
+        val r = skip_utf8_in(b, s, e)
         val () = buf_unindex_var(b)
     in
         r
     end
 end
 
-fun find_sp_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (
-    b: !BufN(c),
-    i: int(i),
-    e: int(e),
-    en: int
-): int =
-    if i >= e then
-        en
-    else if ieq(bufn_get(b, i), 32) then
-        i + 1
-    else
-        find_sp_in(b, i + 1, e, en)
-
-fun find_next_sp(b: &Buf >> _, i: int, en: int): int = let
-    val [s:int] s = airlock_int(i)
-    val [e:int] e = airlock_int(en)
-in
-    if s >= e then
-        en
-    else if s < 0 then let
-        val () = println!("event=find_next_sp status=rejected reason=negative_start")
-    in
-        en
-    end else let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, e)
-        val r = find_sp_in(b, s, e, en)
-        val () = buf_unindex_var(b)
-    in
-        r
-    end
-end
-
-fun step_suffix_cut(b: &Buf >> _, i: int, en: int): int =
-    if ige(i, en) then
+(* skip_utf8_cont on a range whose ends are naturals: the first byte at or after i that is not a
+   continuation byte, or en. *)
+fun skip_utf8_cont_of{s,e:nat | s <= e}(
+    b: &Buf >> _,
+    i: int(s),
+    en: int(e)
+): [r:int | s <= r; r <= e] int(r) =
+    if i >= en then
         en
     else let
-        val sp_nxt = find_next_sp(b, i, en)
-        val char_nxt = skip_utf8_cont(b, iadd(i, 1), en)
+        val () = buf_index_var(b)
+        val () = bufn_reserve(b, en)
+        val r = skip_utf8_in(b, i, en)
+        val () = buf_unindex_var(b)
     in
-        if ilt(sp_nxt, en) then sp_nxt else char_nxt
+        r
     end
 
-(* Each cut moves i forward (the metric en - i); a cut that does not move ends the walk at en. *)
-fun fit_suffix_m{i,e:int | i <= e} .<e-i>. (
+(* Just past the first space of b[i, e), or e when there is none. *)
+fun find_sp_in{c,i,e:nat | i < e; e <= c; c <= SZ_MAX} .<e-i>. (
+    b: !BufN(c),
+    i: int(i),
+    e: int(e)
+): [r:int | i < r; r <= e] int(r) = let
+    val next = arith_add(i, 1)
+in
+    if ieq(bufn_get(b, i), 32) then
+        next
+    else if next >= e then
+        e
+    else
+        find_sp_in(b, next, e)
+end
+
+fun find_next_sp{s,e:nat | s < e}(
+    b: &Buf >> _,
+    i: int(s),
+    en: int(e)
+): [r:int | s < r; r <= e] int(r) = let
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, en)
+    val r = find_sp_in(b, i, en)
+    val () = buf_unindex_var(b)
+in
+    r
+end
+
+(* The next cut after i: past the next space, else past the current UTF-8 character. *)
+fun step_suffix_cut{s,e:nat | s < e; e <= SZ_MAX}(
+    b: &Buf >> _,
+    i: int(s),
+    en: int(e)
+): [r:int | s < r; r <= e] int(r) = let
+    val sp_nxt = find_next_sp(b, i, en)
+    val char_nxt = skip_utf8_cont_of(b, arith_add(i, 1), en)
+in
+    if sp_nxt < en then sp_nxt else char_nxt
+end
+
+(* Each cut moves i forward (the metric en - i). *)
+fun fit_suffix_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
     f: !Font,
     r: !Rend,
     b: &Buf >> _,
@@ -399,53 +411,46 @@ fun fit_suffix_m{i,e:int | i <= e} .<e-i>. (
     en: int(e),
     max_w: int,
     seg: &Buf >> _
-): int =
+): [k:int | i <= k; k <= e] int(k) =
     if i >= en then
         en
     else if ile(slice_width(f, r, b, i, en, seg), max_w) then
         i
     else let
-        val [nxt:int] nxt = airlock_int(step_suffix_cut(b, i, en))
+        val nxt = step_suffix_cut(b, i, en)
     in
-        if nxt > i then (
-            if nxt <= en then
-                fit_suffix_m(f, r, b, nxt, en, max_w, seg)
-            else
-                en
-        ) else
-            en
+        fit_suffix_m(f, r, b, nxt, en, max_w, seg)
     end
 
-fun fit_suffix_start(
+fun fit_suffix_start{s,e:nat | e <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     b: &Buf >> _,
-    st: int,
-    en: int,
+    st: int(s),
+    en: int(e),
     max_w: int,
     seg: &Buf >> _
-): int =
-    if ilt(st, en) andalso igt(max_w, 0) then let
-        val [i:int] i = airlock_int(st)
-        val [e:int] e = airlock_int(en)
-    in
-        if i <= e then
-            fit_suffix_m(f, r, b, i, e, max_w, seg)
+): [k:nat | k <= e] int(k) =
+    if st < en then (
+        if igt(max_w, 0) then
+            fit_suffix_m(f, r, b, st, en, max_w, seg)
         else
             en
-    end else
+    ) else
         en
 
-fun fit_prefix_end(
+fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     b: &Buf >> _,
-    st: int,
-    en: int,
+    st: int(s),
+    en: int(e),
     max_w: int,
     seg: &Buf >> _
-): int =
-    if ige(st, en) orelse ile(max_w, 0) then
+): [k:nat | k == s || k <= e] int(k) =
+    if st >= en then
+        st
+    else if ile(max_w, 0) then
         st
     else let
         val () = buffer_clear(seg)
@@ -453,15 +458,15 @@ fun fit_prefix_end(
         val slen = buf_len(seg)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), slen, max_w)
     in
-        if ile(fit, 0) then
+        if fit = 0 then
             st
-        else if ige(iadd(st, fit), en) then
+        else if fit >= arith_sub(en, st) then
             en
         else let
-            val cut = iadd(st, fit)
-            val sp = buf_rfind_byte(b, airlock_int(st), airlock_int(iadd(cut, 1)), 32)
+            val cut = arith_add(st, fit)
+            val sp = buf_rfind_byte(b, st, arith_add(cut, 1), 32)
         in
-            if ige(sp, st) then sp else cut
+            if sp >= st then sp else cut
         end
     end
 
@@ -486,11 +491,11 @@ fun draw_buf_range(
     end else
         ()
 
-fun draw_match_pre(
+fun draw_match_pre{m:nat | m <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     norm: &Buf >> _,
-    m_st: int,
+    m_st: int(m),
     tx: int,
     ty0: int,
     ty1: int,
@@ -499,19 +504,21 @@ fun draw_match_pre(
     seg: &Buf >> _
 ): void = let
     val left_w = isub(mx, tx)
-    val s1 =
+    val s1 = (
         if igt(m_st, 0) andalso igt(left_w, 4) then
             fit_suffix_start(f, r, norm, 0, m_st, left_w, seg)
         else
             m_st
+    ): natLte(m)
     val pw1 = slice_width(f, r, norm, s1, m_st, seg)
     val () = draw_buf_range(f, r, norm, s1, m_st, imax(tx, isub(mx, pw1)), ty1, col_text(), seg)
     val e0 = trim_sp_back(norm, 0, s1)
-    val s0 =
+    val s0 = (
         if igt(e0, 0) then
             fit_suffix_start(f, r, norm, 0, e0, tw, seg)
         else
             0
+    ): int
 in
     if ilt(s0, e0) then
         draw_buf_range(f, r, norm, s0, e0, tx, ty0, col_muted(), seg)
@@ -519,12 +526,12 @@ in
         ()
 end
 
-fun draw_match_post(
+fun draw_match_post{m,n:nat | n <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     norm: &Buf >> _,
-    m_en: int,
-    nlen: int,
+    m_en: int(m),
+    nlen: int(n),
     tx: int,
     ty1: int,
     ty2: int,
@@ -534,18 +541,20 @@ fun draw_match_post(
 ): void = let
     (* clamp: a keyword that fills the card width ends at or past the card edge and leaves no room after it *)
     val rw = imax(0, isub(iadd(tx, tw), rx))
-    val e1 =
+    val e1 = (
         if ilt(m_en, nlen) andalso igt(rw, 4) then
             fit_prefix_end(f, r, norm, m_en, nlen, rw, seg)
         else
             m_en
+    ): [k:nat | k == m || k <= n] int(k)
     val () = draw_buf_range(f, r, norm, m_en, e1, rx, ty1, col_text(), seg)
     val s2 = skip_sp_fwd(norm, e1, nlen)
-    val e2 =
+    val e2 = (
         if ilt(s2, nlen) then
             fit_prefix_end(f, r, norm, s2, nlen, tw, seg)
         else
             s2
+    ): int
 in
     if ilt(s2, e2) then
         draw_buf_range(f, r, norm, s2, e2, tx, ty2, col_muted(), seg)
@@ -654,9 +663,17 @@ fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): vo
             draw_search_header_row(f, r, s, row, y, hit)
     | ~None_vt() => ()
 
-fun draw_search_card_box(r: !Rend, cx: int, cy: int, cw: int, ch: int, sel: bool): void = let
-    val bg = if sel then col_surface() else col_bg()
-    val bcol = if sel then col_accent() else col_line()
+fun draw_search_card_box(r: !Rend, cx: int, cy: int, cw: int, ch: int, sel: Toggle): void = let
+    val bg = (
+        case+ sel of
+        | On() => col_surface()
+        | Off() => col_bg()
+    ): uint
+    val bcol = (
+        case+ sel of
+        | On() => col_accent()
+        | Off() => col_line()
+    ): uint
 in
     rend_rrect_ex(r, cx, cy, cw, ch, 6, 6, 6, 6, bg, bg, 1, bcol, 1)
 end
@@ -700,12 +717,12 @@ fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, mw: int, seg:
         iadd(st, ui_fit_str_bytes(f, r, buf_ptr(seg), slen, mw))
     end
 
-fun draw_search_card_lines(
+fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     norm: &Buf >> _,
-    m_st: int,
-    m_en: int,
+    m_st: int(a),
+    m_en: int(b),
     tx: int,
     cy: int,
     tw: int,
@@ -750,13 +767,11 @@ fun draw_search_match_row(
     val cy = iadd(y, 2)
     val cw = imax(48, isub(s.sidew, iadd(imul(2, SEARCH_LEFT_PIXELS), 8)))
     val ch = imax(16, isub(g.rowHeight, 4))
-    val () = draw_search_card_box(r, cx, cy, cw, ch, ieq(row, s.selected_search_row))
+    val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
     val text_lh = imin(imax(1, font_line_h(f)), idiv(imax(12, isub(ch, 8)), 3))
     var norm: Buf = buf_make(imax(16, iadd(length, 8)))
     var seg: Buf = buf_make(imax(16, iadd(length, 8)))
-    var m_st: int = 0
-    var m_en: int = 0
-    val () = normalize_snippet(s.hits, off, length, match, count, norm, m_st, m_en)
+    val @(m_st, m_en) = normalize_snippet(s.hits, off, length, match, count, norm)
     val () = draw_search_card_lines(
         f,
         r,
@@ -936,7 +951,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int):
             draw_s(f, r, SEARCH_LEFT_PIXELS, g.statusTop, st, col_muted())
         else
             ()
-    val [k:int] k = airlock_int(g.rows)
+    val k = app_nat_gate(g.rows)
     (* No room for a result row (rows at or below 0) is the empty range: nothing to draw. *)
     val () = if k > 0 then search_rows(k, f, r, s, 0) else ()
 in
@@ -1002,7 +1017,7 @@ in
             6,
             col_accent_soft()
         )
-        val [dk:int] dk = airlock_int(depth)
+        val dk = app_nat_gate(depth)
         val () =
             if dk > 0 then
                 draw_inline_guides_m(dk, r, row_y, row_h, 0, s.run.tree_indent)
@@ -1116,7 +1131,7 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): 
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
-    val [rk:int] rk = airlock_int(iadd(rows, 1))
+    val rk = app_nat_gate(iadd(rows, 1))
     val () =
         if rk >= 0 then
             file_rows_with_fuel(rk, f, r, s, 0, sidew)

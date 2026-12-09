@@ -153,7 +153,9 @@ fun selftest_hold_rounds{nD1,tD1:nat}{n:nat} .<n>. (
     if left = 0 then
         ()
     else let
+        (* why: a round only drives the loads; the height is checked by the frames after it *)
         val _ = prepare_document_layout(f, d, s.cache, r, s.vault, 18, 720, ViewRead)
+        (* why: every round settles once; whether it asked again is not what the test counts *)
         val _ = render_settle(pf | s.cache)
     in
         selftest_hold_rounds(pf | left - 1, f, d, s, r)
@@ -182,11 +184,13 @@ fun selftest_hold_cut{nD1,tD1:nat}{n:nat} .<n>. (
         sound
     else let
         val () = selftest_hold_write(pf | root, 2)
+        (* why: the test draws its own frames; the redraw hint is not needed *)
         val _ = watch_poll(pf | s)
         val () = selftest_hold_fresh(s)
         val () = frame_answers(pf | s)
         val () = selftest_hold_rounds(pf | rounds, f, d, s, r)
         val () = selftest_hold_write(pf | root, 12)
+        (* why: the test draws its own frames; the redraw hint is not needed *)
         val _ = watch_poll(pf | s)
         val after = selftest_hold_frame(pf | f, d, s, r)
         val () = selftest_hold_fresh(s)
@@ -234,11 +238,13 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): int = let
     val copied = selftest_hold_frame(pf | f, doc, s, r)
     (* saving removes the copy again *)
     val saved = selftest_hold_copy(pf | root, 22, WriteNotePhysical())
+    (* why: the test draws its own frames; the redraw hint is not needed *)
     val _ = watch_poll(pf | s)
     val after_save = selftest_hold_frame(pf | f, doc, s, r)
     val cut = selftest_hold_cut(pf | 8, f, doc, s, r, root, true)
     (* the cuts left kid.md at 12 lines: back to the 22 the next check starts from *)
     val () = selftest_hold_write(pf | root, 22)
+    (* why: the test draws its own frames; the redraw hint is not needed *)
     val _ = watch_poll(pf | s)
     val _ = selftest_hold_frame(pf | f, doc, s, r)
     (* the watched root goes away: the watcher can tell no more *)

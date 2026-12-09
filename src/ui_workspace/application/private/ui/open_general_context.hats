@@ -327,8 +327,8 @@ fun tab_pane_shift_r{c,k,cur:nat | k <= cur; cur < c} .<k>. (
 (* Moves the pane entry of tab from_i to to_i, shifting the entries between. *)
 fun tab_pane_move_in{c:nat}(b: !BufN(c), from_i: int, to_i: int): void = let
     val [l:int] l = bufn_len(b)
-    val [f:int] f = airlock_int(from_i)
-    val [t:int] t = airlock_int(to_i)
+    val f = app_nat_gate(from_i)
+    val t = app_nat_gate(to_i)
 in
     if f >= 0 then (
         if f < l then (

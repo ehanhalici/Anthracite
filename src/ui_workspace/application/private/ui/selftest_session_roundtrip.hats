@@ -494,15 +494,9 @@ fun chk_tabs_width_m{n:nat} .<n>. (rem: int(n), fnt: !Font, r: !Rend, nt: int): 
 fun chk_span_proof_one{bw,pl,pr:nat}(bw: int(bw), pl: int(pl), pr: int(pr)): bool = let
     val (pf_span | off, cw) = ui_inner_span(bw, pl, pr)
     prval SpanFits() = pf_span
-    val off_g = airlock_int0(off)
-    val cw_g = airlock_int0(cw)
     val dx = ui_align_in_span_of(cw, cw, On)
-    val dx_g = airlock_int0(dx)
 in
-    ige(off_g, 0)
-        andalso ige(cw_g, 0)
-        andalso ile(iadd(off_g, cw_g), airlock_int0(bw))
-        andalso ieq(dx_g, 0)
+    ige(off, 0) andalso ige(cw, 0) andalso ile(iadd(off, cw), bw) andalso ieq(dx, 0)
 end
 
 fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let
