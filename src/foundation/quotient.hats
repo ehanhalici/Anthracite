@@ -1,5 +1,5 @@
-(* The quotient of the pixel metrics (font_metrics.dats, font_document_metrics_impl.hats), under
-   arith_strict: a natural over a positive divisor. *)
+(* A natural over a positive divisor (the pixel metrics of data_font, the search panel rows): the
+   named arith_ndiv, so a strict and a plain file divide alike. *)
 (* A natural quotient by a positive divisor is natural and at most the dividend (prelude DIVMOD lemmas). *)
 prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] void = let
     prval [q:int,r:int] pdm = divmod_istot{x,y}()
@@ -16,5 +16,5 @@ end
 fun quotient{x:nat}{y:pos}(x: int(x), y: int(y)): [q:nat | q <= x] int(q) = let
     prval () = quotient_le{x,y}()
 in
-    x / y
+    arith_ndiv(x, y)
 end

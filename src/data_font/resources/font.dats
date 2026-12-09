@@ -124,7 +124,7 @@ assume Font = Font_
 
 (* Font resource ownership and private storage access. *)
 staload "data_font/private/font_storage.sats"
-#include "data_font/resources/private/font_quotient.hats"
+#include "foundation/quotient.hats"
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "data_font/resources/private/font/ztex.hats"

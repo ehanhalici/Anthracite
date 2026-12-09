@@ -885,7 +885,7 @@ in
         ()
 end
 
-fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: int, h: int): void = let
+fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxPos): void = let
     val g = search_geometry_ex(font_document_line_px(f, font_line_h(f)), s.tb_h, sidew, h)
     val () = s.search_layout := g
     val total = search_visible_count(s.hmeta, s.ixq)

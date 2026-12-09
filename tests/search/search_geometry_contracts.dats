@@ -3,9 +3,10 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "airlock.sats"
+staload "foundation/pixel.sats"
 staload "ui_workspace/search/ui_search.sats"
 
-fun geometry(lh: int, width: int, height: int): int = let
+fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
     val g = search_geometry(lh, width, height)
     val controls =
         ige(g.queryTop, iadd(g.secondY, g.buttonHeight))
@@ -29,13 +30,14 @@ in
         1
 end
 
-fun sizes{n:nat} .<n>. (left: int(n), lh: int, acc: int): int =
+(* The line heights 12..61: lh + left stays 61. *)
+fun sizes{n:nat | n <= 49} .<n>. (left: int(n), lh: int(61 - n), acc: int): int =
     if left = 0 then
         acc
     else
         sizes(
             left - 1,
-            iadd(lh, 1),
+            arith_add(lh, 1),
             iadd(
                 acc,
                 geometry(lh, 160, 0)
