@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text.sats"
 staload "ui_workspace/text/ui_text_engine.sats"

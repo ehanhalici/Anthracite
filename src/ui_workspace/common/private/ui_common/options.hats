@@ -259,12 +259,7 @@ fun opt_value(o: Opt, v: int): OptValue = let
     val lo = opt_min(o)
     val hi = opt_max(o)
 in
-    if x < lo then
-        lo
-    else if x > hi then
-        hi
-    else
-        (if x >= 0 then x else lo)
+    if x < lo then lo else if x > hi then hi else x
 end
 
 implement opt_set(run, o, v) = opt_store(run, o, opt_value(o, v))

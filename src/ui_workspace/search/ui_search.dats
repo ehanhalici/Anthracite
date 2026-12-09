@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef REFRESH_SEARCH_IXF_INITIAL_BYTES = 64
@@ -41,21 +42,26 @@ end
 (* hmeta holds n whole rows of SEARCH_RESULT_WORDS = 4 words (16 bytes) within its capacity c, so
    row r < n and its words are proven. The header of the file a row belongs to is the nearest row
    at or above it whose match word is negative; ~1 when there is none. *)
-fun hit_head_run{c,k:nat | 16 * (k + 1) <= c} .<k>. (
+fun hit_head_run{c,k:nat | 16 * (k + 1) <= c; c <= SZ_MAX} .<k>. (
     hmeta: !BufN(c),
     r: int(k)
 ): [h:int | h >= ~1; h <= k] int(h) =
-    if ilt(bufn_get32(hmeta, 4 * r), 0) then
+    if bufn_get32(hmeta, 4 * r) < 0 then
         r
     else if r = 0 then
         ~1
     else
         hit_head_run(hmeta, r - 1)
 
-fun hit_rows{c:nat}(hmeta: !BufN(c)): [n:nat | 16 * n <= c] int(n) =
+fun hit_rows{c:nat | c <= SZ_MAX}(hmeta: !BufN(c)): [n:nat | 16 * n <= c] int(n) =
     ndiv_g1int_int1(bufn_len(hmeta), 16)
 
-fun hit_copy_file{c:nat}(hmeta: !BufN(c), hits: !Buf, row: int, dst: &Buf >> _): bool = let
+fun hit_copy_file{c:nat | c <= SZ_MAX}(
+    hmeta: !BufN(c),
+    hits: !Buf,
+    row: int,
+    dst: &Buf >> _
+): bool = let
     val n = hit_rows(hmeta)
     val r = airlock_int(row)
 in
@@ -66,7 +72,7 @@ in
             if head >= 0 then let
                 val off = bufn_get32(hmeta, 4 * head + 1)
                 val len = bufn_get32(hmeta, 4 * head + 2)
-                val () = buffer_append_range(dst, hits, off, iadd(off, len))
+                val () = buffer_append_sized(dst, hits, off, len)
             in
                 true
             end else
@@ -90,8 +96,5 @@ end
 implement hit_text(hits, off, n, f, r, x, y, c) =
     if ile(n, 0) then
         0
-    else let
-        val cap = buf_cap(hits)
-    in
+    else
         font_draw_at(f, r, x, y, hits, off, n, c)
-    end

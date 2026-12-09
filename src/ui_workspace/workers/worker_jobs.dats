@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
@@ -20,26 +21,37 @@ fun font_release(slot: Option_vt(Font)): void =
     | ~None_vt() => ()
     | ~Some_vt(f) => font_free(f)
 
+(* Whether the Font the worker holds was opened from the sources of the job at hand. *)
+datatype FontSources =
+    | SourcesSame
+    | SourcesChanged
+
+fun font_sources(held: int, job: !WrapJob): FontSources =
+    if ieq(held, wrap_job_source(job)) then
+        SourcesSame
+    else
+        SourcesChanged
+
 (* The worker's Font for a job: kept when the job's sources are the same, else opened anew
    from the main Font's face files, read under the thread's capability. *)
 fun job_font(
     w: !WorkerIngress | slot: Option_vt(Font),
-    same: bool,
+    sources: FontSources,
     job: !WrapJob
 ): Option_vt(Font) =
-    if same then
-        slot
-    else let
-        val () = font_release(slot)
-        var primary = buf_make(64)
-        var fallback = buf_make(64)
-        val () = wrap_job_faces(job, primary, fallback)
-        val f = workspace_worker_font(w | primary, fallback)
-        val () = buf_free(primary)
-        val () = buf_free(fallback)
-    in
-        f
-    end
+    case+ sources of
+    | SourcesSame() => slot
+    | SourcesChanged() => let
+            val () = font_release(slot)
+            var primary = buf_make(64)
+            var fallback = buf_make(64)
+            val () = wrap_job_faces(job, primary, fallback)
+            val f = workspace_worker_font(w | primary, fallback)
+            val () = buf_free(primary)
+            val () = buf_free(fallback)
+        in
+            f
+        end
 
 implement wrap_job_submit(worker, job) = worker_job_submit(worker, WORKER_JOB_WRAP, JobWrap(job))
 
@@ -61,7 +73,7 @@ end
 fun run_wrap(context: !WorkerContext, job: WrapJob): WrapResult = let
     val+ @WorkerContext(w | font, source, pattern, query, files) = context
     (* The font is kept while the job's sources are the ones it was opened from. *)
-    val () = font := job_font(w | font, ieq(source, wrap_job_source(job)), job)
+    val () = font := job_font(w | font, font_sources(source, job), job)
     val () = source := wrap_job_source(job)
     val result = wrap_job_run(font, job)
     prval () = fold@(context)

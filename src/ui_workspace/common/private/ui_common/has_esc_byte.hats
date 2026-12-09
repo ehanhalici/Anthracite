@@ -1,32 +1,32 @@
 implement scan_skip(name) = ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CHAR_DOT)
 
-(* A row of a metadata table: plain branches against the number of whole rows the
-   capacity holds prove the words of the row; a row the table does not hold is
-   None, so the caller handles the miss. *)
-fun quad_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int, int)) = let
+(* A row of a metadata table: the number of whole rows the capacity holds bounds the row, so the
+   words of a row below it are proven; a row the table does not hold is not found. *)
+fun quad_in{n:nat}(m: !BufN(n), row: int): MetaWords = let
     val [r:int] r = airlock_int(row)
-    val cap = bufn_capacity(m)
+    val rows = ndiv_g1int_int1(bufn_capacity(m), 16)
 in
     if r >= 0 then (
-        if 16 * r + 16 <= cap then
-            Some_vt(@(
-                bufn_get32(m, 4 * r),
-                bufn_get32(m, 4 * r + 1),
-                bufn_get32(m, 4 * r + 2),
-                bufn_get32(m, 4 * r + 3)
-            ))
+        if r < rows then
+            @{
+                found = true,
+                w0 = bufn_get32(m, 4 * r),
+                w1 = bufn_get32(m, 4 * r + 1),
+                w2 = bufn_get32(m, 4 * r + 2),
+                w3 = bufn_get32(m, 4 * r + 3)
+            }
         else
-            None_vt()
+            @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
     ) else
-        None_vt()
+        @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
 end
 
 fun triple_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int)) = let
     val [r:int] r = airlock_int(row)
-    val cap = bufn_capacity(m)
+    val rows = ndiv_g1int_int1(bufn_capacity(m), 12)
 in
     if r >= 0 then (
-        if 12 * r + 12 <= cap then
+        if r < rows then
             Some_vt(@(bufn_get32(m, 3 * r), bufn_get32(m, 3 * r + 1), bufn_get32(m, 3 * r + 2)))
         else
             None_vt()
@@ -42,7 +42,7 @@ in
     q
 end
 
-implement meta_quad(meta, row) = let
+implement meta_words(meta, row) = let
     val () = buf_index_var(meta)
     val q = quad_in(meta, row)
     val () = buf_unindex_var(meta)
@@ -50,27 +50,46 @@ in
     q
 end
 
-implement tree_meta_row(meta, row) =
-    case+ meta_quad(meta, row) of
-    | ~Some_vt(q) => Some_vt(@{depth = q.0, dir = dir_mark_of(q.1), text_off = q.2, text_len = q.3})
-    | ~None_vt() => None_vt()
+implement meta_quad(meta, row) = let
+    val q = meta_words(meta, row)
+in
+    if q.found then
+        Some_vt(@(q.w0, q.w1, q.w2, q.w3))
+    else
+        None_vt()
+end
 
-implement path_meta_row(meta, row) =
-    case+ meta_quad(meta, row) of
-    | ~Some_vt(q) => Some_vt(@{path_off = q.0, path_len = q.1, name_off = q.2, name_len = q.3})
-    | ~None_vt() => None_vt()
+implement tree_meta_row(meta, row) = let
+    val q = meta_words(meta, row)
+in
+    if q.found then
+        Some_vt(@{depth = q.w0, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
+    else
+        None_vt()
+end
+
+implement path_meta_row(meta, row) = let
+    val q = meta_words(meta, row)
+in
+    if q.found then
+        Some_vt(@{path_off = q.w0, path_len = q.w1, name_off = q.w2, name_len = q.w3})
+    else
+        None_vt()
+end
 
 (* A row the table does not hold is DirAsk: its kind is unknown, neither a
    directory nor a file. *)
-implement meta_dir(meta, row) =
-    case+ meta_quad(meta, row) of
-    | ~Some_vt(q) => dir_mark_of(q.1)
-    | ~None_vt() => DirAsk
+implement meta_dir(meta, row) = let
+    val q = meta_words(meta, row)
+in
+    if q.found then dir_mark_of(q.w1) else DirAsk
+end
 
-implement meta_depth(meta, row) =
-    case+ meta_quad(meta, row) of
-    | ~Some_vt(q) => Some_vt(q.0)
-    | ~None_vt() => None_vt()
+implement meta_depth(meta, row) = let
+    val q = meta_words(meta, row)
+in
+    if q.found then Some_vt(q.w0) else None_vt()
+end
 
 implement is_side_none(x) =
     case+ x of

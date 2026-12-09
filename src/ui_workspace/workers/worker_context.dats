@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/state/editor_fsm.sats"

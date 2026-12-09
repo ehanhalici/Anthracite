@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/embed/embedded_doc.sats"

@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
@@ -11,7 +12,12 @@ fun push_if(b: &Buf >> Buf, go: Toggle, v: int): void
 fun buffer_append_string_range(b: &Buf >> Buf, s: string, i: int, n: int): void
 fun buffer_append_string(b: &Buf >> Buf, s: string): void
 fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string): void
+(* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range
+   appends nothing, a range outside the source capacity appends nothing and is logged. *)
 fun buffer_append_range(dst: &Buf >> Buf, src: !Buf, i: int, n: int): void
+fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)): void
+(* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
+fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32): void
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf): void
 fun buffer_append_range_if(dst: &Buf >> Buf, src: !Buf, i: int, n: int, go: Toggle): void
 fun buffer_append_integer(b: &Buf >> Buf, n: int): void
@@ -38,22 +44,37 @@ fun dirname_of(path: !Buf, dst: &Buf >> Buf): void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
 fun has_dot_char(b: !Buf, i: int): bool
+fun has_dot_char_at{i:int}(b: !Buf, i: int(i)): bool
 fun texture_is_valid(t: uint): bool
 fun scan_skip(name: !Buf): bool
 
+(* The words of a metadata row are 32-bit words as stored: I32, so a caller that proves with them
+   needs no lift. *)
 typedef TreeRow = @{
-    depth = int,
+    depth = I32,
     dir = DirMark,
-    text_off = int,
-    text_len = int
+    text_off = I32,
+    text_len = I32
 }
 
 typedef PathRow = @{
-    path_off = int,
-    path_len = int,
-    name_off = int,
-    name_len = int
+    path_off = I32,
+    path_len = I32,
+    name_off = I32,
+    name_len = I32
 }
+
+(* A metadata row read without a box: found tells whether the table holds the row; the words are
+   0 when it does not. *)
+typedef MetaWords = [b:bool] @{
+    found = bool(b),
+    w0 = I32,
+    w1 = I32,
+    w2 = I32,
+    w3 = I32
+}
+
+fun meta_words(meta: &Buf >> _, row: int): MetaWords
 
 (* The metadata row, or None when the table holds no such row: the caller owns the miss. *)
 fun meta_quad(meta: &Buf >> _, row: int): Option_vt(@(int, int, int, int))
