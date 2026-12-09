@@ -240,7 +240,7 @@ fun motion_drag(
     | DragDocFontSlider() => settings_drag(f, r, s, x, y, w, s.last_h)
     | DragSettingsScroll() => settings_drag(f, r, s, x, y, w, s.last_h)
 
-fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
+fun hover_focus_pane(s: &App_record >> _, x: Px, y: Px, w: PxPos): void =
     if is_on(s.split)
         andalso is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
@@ -260,7 +260,7 @@ fun hover_focus_pane(s: &App_record >> _, x: int, y: int, w: int): void =
 
 (* The drag's part of a motion that needs no renderer; MotionDrag leaves the drags that measure
    (motion_drag takes them with the renderer). *)
-fun motion_drag_plain(pf: !Ingress | s: &App_record >> _, x: Px, y: int, w: PxPos): MotionRest =
+fun motion_drag_plain(pf: !Ingress | s: &App_record >> _, x: Px, y: Px, w: PxPos): MotionRest =
     case+ s.drag of
     | DragNone() => (motion_tab_drag(s, x, y); MotionDone)
     | DragTab() => MotionDrag
