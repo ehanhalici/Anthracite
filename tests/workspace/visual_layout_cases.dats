@@ -27,6 +27,7 @@ staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/render/ui_render.sats"
+staload "flag.sats"
 staload "ui_workspace/embed/embedded_doc.sats"
 staload "font/resources/font_gl_airlock.sats"
 staload "core_render/gl.sats"
@@ -1076,7 +1077,7 @@ fun selection_drag(
         root,
         cache,
         scratch,
-        false
+        Off
     )
     val candidate = not(cache_embed_selection_dragged(cache))
     val extended = tabs_embed_select(
@@ -1092,7 +1093,7 @@ fun selection_drag(
         root,
         cache,
         scratch,
-        true
+        On
     )
     var clipboard: Buf = buf_make(0)
     val copied = cache_copy_embed_selection(cache, clipboard)
@@ -1113,7 +1114,7 @@ fun selection_drag(
         root,
         cache,
         scratch,
-        true
+        On
     )
     val no_navigation = cache_embed_selection_dragged(cache)
     val () = cache_clear_embed_selection(cache)

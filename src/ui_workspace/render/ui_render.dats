@@ -25,6 +25,8 @@ macdef TAB_HIT_TEST_EMPTY_B_INITIAL_BYTES = 0
 
 staload "mem.sats"
 staload "foundation/instant.sats"
+staload "foundation/budget.sats"
+staload _ = "foundation/budget.dats"
 staload "core_runtime/performance.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -59,10 +61,12 @@ staload "ui_workspace/visual/visual_decor.sats"
 
 macdef UI_GUTTER_WIDTH = 44
 macdef UI_WRAP_CELL_WIDTH = 9
-macdef MAX_EMBED_DEPTH = 8
+
+#define MAX_EMBED_DEPTH 8
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/render/private/ui_render/doc_byte_probe.hats"
+#include "ui_workspace/render/private/ui_render/render_gate.hats"
 #include "ui_workspace/render/private/ui_render/render_memo.hats"
 #include "ui_workspace/render/private/ui_render/embed_work.hats"
 #include "ui_workspace/render/private/ui_render/line_geometry.hats"

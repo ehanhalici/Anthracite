@@ -164,7 +164,7 @@ fun prepare_embedded_view{nD1,tD1:nat}(
     width: int,
     scope: EmbedScope,
     anchor: !Buf
-): int = let
+): [h:int | h >= ~1] int(h) = let
     val target = embedded_target(doc, scope, anchor)
     val () = doc_set_view_range(doc, target.start, target.finish)
     val restored: bool =
@@ -332,15 +332,6 @@ in
     ) else
         ()
 end
-
-fun adopt_media_path(hit: bool, found: Buf, shown: &Buf >> _): void =
-    if hit then let
-        val () = buffer_clear(shown)
-        val () = buf_append_at(shown, found, 0, buf_len(found))
-    in
-        buf_free(found)
-    end else
-        buf_free(found)
 
 (* The folders of memo_media_sub in order, from index, the first that holds the file wins
    (shown becomes it); false while one asked of them is unanswered. *)

@@ -461,6 +461,14 @@ TOP_BOUNDARY = re.compile(
     r"(?m)^(?:val|var|typedef|vtypedef|viewtypedef|datatype|datavtype|dataviewtype|"
     r"dataprop|dataview|extern|staload|dynload|macdef|local|in|end|absvtype|abstype|"
     r"absviewtype|assume|stadef|sortdef|#include|#define)\b")
+# ATS010 / ATS014 read a recursive body to its end. A column-0 `in` / `end` closes the `let`
+# of a top-level body, not the declaration, so recursion past it counts; `fn` / `prfn` /
+# `prfun` and the other column-0 declarations start a declaration of their own (a
+# non-recursive `fn` after a `fun` is its caller, not part of the recursion).
+RECURSION_BOUNDARY = re.compile(
+    TOP_BOUNDARY.pattern.replace("|in|end|", "|").replace(
+        "#define)", "#define|fn|prfn|prfun|praxi|castfn|primplement|primplmnt|overload|symintr)"))
+assert "|in|" not in RECURSION_BOUNDARY.pattern and "|fn|" in RECURSION_BOUNDARY.pattern
 PARAMS = re.compile(r"\s*(?:<[^<>]*>\s*)?(?:\{[^{}]*\}\s*|\.<[^>]*>\.\s*)*\(")
 
 
@@ -519,13 +527,37 @@ def _body_bound(code: str, head: re.Match, bounds: list) -> int:
     return nxt
 
 
+def _recursion_end(code: str, head: re.Match, top: list) -> int:
+    """End of a declaration's body for ATS010 / ATS014. A column-0 declaration ends at the
+    next column-0 declaration (`top`): its nested funs, `in` and `end` belong to it. A local
+    (indented) fun ends at the first later line indented less (the enclosing `in` / `end`),
+    or indented no deeper that starts a sibling declaration (`val () = f(...)` after
+    `fun f ...` in the same let is the caller, not a recursive call)."""
+    indent = len(head.group(0)) - len(head.group(0).lstrip(" \t"))
+    if indent == 0:
+        return next(b for b in top if b > head.start())
+    pos = code.find("\n", head.start())
+    while pos >= 0:
+        line = pos + 1
+        eol = code.find("\n", line)
+        text = code[line:eol if eol >= 0 else len(code)]
+        width = len(text) - len(text.lstrip(" \t"))
+        if text.strip() and (width < indent or (width == indent and RECURSION_SIBLING.match(code, line))):
+            return line
+        pos = eol
+    return len(code)
+
+
+RECURSION_SIBLING = re.compile(r"[ \t]*(?:val|var|prval|fun|fn|fnx|and|implement|implmnt|prfn|prfun)\b")
+
+
 def _metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> None:
     exempt = {(e["file"], e["name"]) for e in cfg.nonterminating}
     bounded = {(e["file"], n) for e in cfg.bounded_recursion for n in e["names"]}
     code = src.code
     heads = [m for m in DECL_HEAD.finditer(code) if PARAMS.match(code, m.end())]
-    bounds = sorted({m.start() for m in heads} | {m.start() for m in TOP_BOUNDARY.finditer(code)}
-                    | {len(code)})
+    bounds = sorted({m.start() for m in heads if code[m.start()] not in " \t"}
+                    | {m.start() for m in RECURSION_BOUNDARY.finditer(code)} | {len(code)})
     groups: list[list] = []
     for m in heads:
         if m.group(1) == "and" and groups:
@@ -537,7 +569,7 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> Non
         calls = re.compile(r"(?<![.\w'])(" + "|".join(map(re.escape, names)) + r")\s*[({<]")
         members = []
         for m in group:
-            nxt = _body_bound(code, m, bounds)
+            nxt = _recursion_end(code, m, bounds)
             end = _header_end(code, m.end(), nxt)
             if end < 0:
                 continue
@@ -548,7 +580,7 @@ def _metrics(src: Source, cfg: Config, report: Report, metric_names: set) -> Non
             name = m.group(2)
             if not _on_cycle(name, edges):
                 continue
-            nxt = _body_bound(code, m, bounds)
+            nxt = _recursion_end(code, m, bounds)
             grows = non_tail_calls(code, end + 1, nxt, calls)
             if grows:
                 COUNTS.setdefault("non_tail", []).append((src.path, name, grows))

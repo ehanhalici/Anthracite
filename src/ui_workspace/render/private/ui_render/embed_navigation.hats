@@ -97,25 +97,49 @@ fun prefer_nested_link{nD1,tD1:nat}(
     else
         link_hit_record(doc, path, node, cache)
 
-(* fuel counts embed nesting levels (at most MAX_EMBED_DEPTH + 1): a natural counter. *)
-fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (
-    fuel: int(n),
+(* What a click meets in one embed level: the embed node it falls on (node >= 0: the walk goes
+   into that embed), or the hit itself (node = ~1). *)
+typedef EmbedProbe(n:int) = [k:int | ~1 <= k; k < n] @{
+    node = int(k),
+    hit = EmbedLinkHit,
+    scroll = int
+}
+
+fun embed_probe_hit(
+    hit: EmbedLinkHit,
+    scroll: int
+): @{node = int(~1), hit = EmbedLinkHit, scroll = int} = @{node = ~1, hit = hit, scroll = scroll}
+
+fun embed_link_inline{nD1,tD1:nat}(
     f: !Font,
-    r: !Rend,
+    doc: !DocOf(nD1, tD1),
+    path: !Buf,
+    box: EmbedHitBox,
+    x: int,
+    y: int,
+    scroll: int,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val offset =
+        visual_click_source(f, doc, x, y, embed_text_x(f, box.x), box.y, scroll, box.lh, scratch)
+in
+    link_hit_record(doc, path, inline_link_node(doc_node_count(doc), doc, offset, 0, ~1), cache)
+end
+
+fun embed_link_probe{nD1,tD1:nat}(
+    f: !Font,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     target: AnchorTarget,
     box: EmbedHitBox,
     x: int,
     y: int,
-    vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit =
-    if fuel = 0 then
-        link_hit_none()
-    else if not(target.found) then
-        link_hit_none()
+): EmbedProbe(nD1) =
+    if not(target.found) then
+        embed_probe_hit(link_hit_none(), 0)
     else let
         val scroll = doc_line_y(doc, doc_line_of(doc, target.start))
         val height = embedded_target_height(doc, target, box.lh)
@@ -131,120 +155,48 @@ fun embed_link_hit{nD1,tD1:nat}{n:nat} .<n,1>. (
                 | ~None_vt() => ~1
             ) else
                 ~1
-        val count = doc_node_count(doc)
     in
         if not(inside) then
-            link_hit_none()
+            embed_probe_hit(link_hit_none(), scroll)
         else (
-            case+ node_ix(count, node) of
+            case+ node_ix(doc_node_count(doc), node) of
             | @{found = true, at = nx} =>
                 if is_kind(doc_node_kind_at(doc, nx), KEmbed) then
-                    embed_link_descend(
-                        fuel,
-                        f,
-                        r,
-                        doc,
-                        path,
-                        nx,
-                        box,
-                        x,
-                        y,
-                        scroll,
-                        vault,
-                        cache,
-                        scratch
+                    @{node = nx, hit = link_hit_none(), scroll = scroll}
+                else
+                    embed_probe_hit(
+                        embed_link_inline(f, doc, path, box, x, y, scroll, cache, scratch),
+                        scroll
                     )
-                else let
-                    val offset = visual_click_source(
-                        f,
-                        doc,
-                        x,
-                        y,
-                        embed_text_x(f, box.x),
-                        box.y,
-                        scroll,
-                        box.lh,
-                        scratch
-                    )
-                in
-                    link_hit_record(doc, path, inline_link_node(count, doc, offset, 0, ~1), cache)
-                end
-            | @{found = false, at = _} => let
-                    val offset = visual_click_source(
-                        f,
-                        doc,
-                        x,
-                        y,
-                        embed_text_x(f, box.x),
-                        box.y,
-                        scroll,
-                        box.lh,
-                        scratch
-                    )
-                in
-                    link_hit_record(doc, path, inline_link_node(count, doc, offset, 0, ~1), cache)
-                end
+            | @{found = false, at = _} => embed_probe_hit(
+                    embed_link_inline(f, doc, path, box, x, y, scroll, cache, scratch),
+                    scroll
+                )
         )
     end
-and embed_link_descend{nD1,tD1:nat}{n:pos}{nx:nat | nx < nD1} .<n,0>. (
-    fuel: int(n),
+
+(* The box an embed's own text is hit in, inside its parent's box. *)
+fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
-    parent_path: !Buf,
     node: int(nx),
     box: EmbedHitBox,
-    x: int,
-    y: int,
-    scroll: int,
-    vault: !Buf,
-    cache: &Cache >> _,
-    scratch: &Buf >> _
-): EmbedLinkHit = let
-    val (path, relative, full, anchor) = resolve_embed_paths(parent, node, vault, cache)
-    val stamp = memo_stamp_when(igt(buf_len(path), 0), cache, path)
-    val level = iadd(doc_embed_level(parent), 1)
-    var nested: EmbedLinkHit = link_hit_none()
-    val () =
-        if not(stamp.exists) orelse igt(level, MAX_EMBED_DEPTH) then
-            ()
-        else let
-            val (child, loaded) = obtain_embed_doc(cache, path, buf_cstr(path), stamp, level)
-            val () =
-                if loaded then
-                    nested := embed_link_child(
-                        fuel - 1,
-                        f,
-                        r,
-                        parent,
-                        node,
-                        child,
-                        path,
-                        anchor,
-                        box,
-                        x,
-                        y,
-                        scroll,
-                        vault,
-                        cache,
-                        scratch
-                    )
-                else
-                    ()
-            val () =
-                if loaded then
-                    save_embed_cache(cache, path, stamp, child, box.width, box.lh)
-                else
-                    doc_free(child)
-        in
-            ()
-        end
-    val () = release_embed_paths(path, relative, full, anchor)
+    scroll: int
+): EmbedHitBox = let
+    val indent = embed_box_indent(f, r, parent, node)
 in
-    prefer_nested_link(nested, parent, parent_path, node, cache)
+    @{
+        x = iadd(embed_text_x(f, box.x), indent),
+        y = isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
+        width = imax(1, isub(doc_visual_width(parent), indent)),
+        scroll = scroll,
+        lh = box.lh
+    }
 end
-and embed_link_child{nD1,tD1,nD2,tD2:nat}{n:nat}{nx:nat | nx < nD1} .<n,2>. (
-    fuel: int(n),
+
+(* The embedded document laid out for the hit; the part of it the embed shows. *)
+fun embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -252,22 +204,10 @@ and embed_link_child{nD1,tD1,nD2,tD2:nat}{n:nat}{nx:nat | nx < nD1} .<n,2>. (
     child: !DocOf(nD2, tD2),
     path: !Buf,
     anchor: !Buf,
-    box: EmbedHitBox,
-    x: int,
-    y: int,
-    scroll: int,
+    nested: EmbedHitBox,
     vault: !Buf,
-    cache: &Cache >> _,
-    scratch: &Buf >> _
-): EmbedLinkHit = let
-    val indent = embed_box_indent(f, r, parent, node)
-    val nested: EmbedHitBox = @{
-        x = iadd(embed_text_x(f, box.x), indent),
-        y = isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
-        width = imax(1, isub(doc_visual_width(parent), indent)),
-        scroll = scroll,
-        lh = box.lh
-    }
+    cache: &Cache >> _
+): AnchorTarget = let
     val height = prepare_embed_hit_view(
         f,
         r,
@@ -279,9 +219,262 @@ and embed_link_child{nD1,tD1,nD2,tD2:nat}{n:nat}{nx:nat | nx < nD1} .<n,2>. (
         vault,
         cache
     )
-    val target = embedded_target(child, embed_scope(parent, node), anchor)
 in
-    embed_link_hit(fuel, f, r, child, path, target, nested, x, y, vault, cache, scratch)
+    embedded_target(child, embed_scope(parent, node), anchor)
+end
+
+(* The embeds a link hit has opened and still holds, innermost first: each level's document,
+   its source stamp, the width and line height it is stored with, its four paths and the node
+   that embeds it in the level outside. A held document stays out of the cache (its view busy)
+   until the walk is over, as when each level waited for the levels inside it. *)
+datavtype EmbedHeld(int) =
+    | EmbedHeldNone(0)
+    | {k:nat} EmbedHeldLevel(k + 1) of (
+          Doc,
+          EmbedSourceStamp,
+          int,
+          int,
+          Buf,
+          Buf,
+          Buf,
+          Buf,
+          int,
+          EmbedHeld(k)
+      )
+
+(* The hit a level gives when the levels inside it gave none: the embed node it holds. *)
+fun embed_held_prefer{k:nat}{nT,tT:nat}(
+    held: !EmbedHeld(k),
+    top: !DocOf(nT, tT),
+    top_path: !Buf,
+    hit: EmbedLinkHit,
+    node: int,
+    cache: &Cache >> _
+): EmbedLinkHit =
+    case+ held of
+    | EmbedHeldNone() => prefer_nested_link(hit, top, top_path, node, cache)
+    | @EmbedHeldLevel(d, s, w, h, p, rel, full, a, n, rest) => let
+            val chosen = prefer_nested_link(hit, d, p, node, cache)
+            prval () = fold@(held)
+        in
+            chosen
+        end
+
+(* The walk is over: from the innermost level out, each held document goes back to the cache,
+   its paths are freed and the hit falls back to its embed node when nothing inside was hit. *)
+fun embed_held_unwind{k:nat}{nT,tT:nat} .<k>. (
+    held: EmbedHeld(k),
+    top: !DocOf(nT, tT),
+    top_path: !Buf,
+    hit: EmbedLinkHit,
+    cache: &Cache >> _
+): EmbedLinkHit =
+    case+ held of
+    | ~EmbedHeldNone() => hit
+    | ~EmbedHeldLevel(d, stamp, width, lh, path, relative, full, anchor, node, rest) => let
+            val () = save_embed_cache(cache, path, stamp, d, width, lh)
+            val () = release_embed_paths(path, relative, full, anchor)
+            val next = embed_held_prefer(rest, top, top_path, hit, node, cache)
+        in
+            embed_held_unwind(rest, top, top_path, next, cache)
+        end
+
+(* One embed level inside the clicked one, at nesting level l: cur is held by the walk (with
+   its stamp, stored size, paths and the node embedding it), held keeps the levels outside it.
+   A deeper level is opened only while its nesting level stays <= MAX_EMBED_DEPTH. *)
+fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_DEPTH-l>. (
+    level: int(l),
+    f: !Font,
+    r: !Rend,
+    top: !DocOf(nT, tT),
+    top_path: !Buf,
+    held: EmbedHeld(k),
+    cur: Doc,
+    stamp: EmbedSourceStamp,
+    width: int,
+    lh: int,
+    path: Buf,
+    relative: Buf,
+    full: Buf,
+    anchor: Buf,
+    pnode: int,
+    target: AnchorTarget,
+    box: EmbedHitBox,
+    x: int,
+    y: int,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val probe = embed_link_probe(f, cur, path, target, box, x, y, cache, scratch)
+in
+    if probe.node < 0 then
+        embed_held_unwind(
+            EmbedHeldLevel(cur, stamp, width, lh, path, relative, full, anchor, pnode, held),
+            top,
+            top_path,
+            probe.hit,
+            cache
+        )
+    else let
+        val node = probe.node
+        val (cpath, crel, cfull, canchor) = resolve_embed_paths(cur, node, vault, cache)
+        val cstamp = memo_stamp_named(cache, cpath)
+        val clevel = level + 1
+    in
+        (* + is the typed or of two values already read: the depth fact reaches the deeper walk *)
+        if not(cstamp.exists) + (clevel > MAX_EMBED_DEPTH) then let
+            val () = release_embed_paths(cpath, crel, cfull, canchor)
+            val hit = link_hit_record(cur, path, node, cache)
+        in
+            embed_held_unwind(
+                EmbedHeldLevel(cur, stamp, width, lh, path, relative, full, anchor, pnode, held),
+                top,
+                top_path,
+                hit,
+                cache
+            )
+        end else let
+            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
+        in
+            if loaded then let
+                val nested = embed_child_box(f, r, cur, node, box, probe.scroll)
+                val ctarget =
+                    embed_child_target(f, r, cur, node, child, cpath, canchor, nested, vault, cache)
+            in
+                embed_link_walk(
+                    clevel,
+                    f,
+                    r,
+                    top,
+                    top_path,
+                    EmbedHeldLevel(
+                        cur,
+                        stamp,
+                        width,
+                        lh,
+                        path,
+                        relative,
+                        full,
+                        anchor,
+                        pnode,
+                        held
+                    ),
+                    child,
+                    cstamp,
+                    box.width,
+                    box.lh,
+                    cpath,
+                    crel,
+                    cfull,
+                    canchor,
+                    node,
+                    ctarget,
+                    nested,
+                    x,
+                    y,
+                    vault,
+                    cache,
+                    scratch
+                )
+            end else let
+                val () = doc_free(child)
+                val () = release_embed_paths(cpath, crel, cfull, canchor)
+                val hit = link_hit_record(cur, path, node, cache)
+            in
+                embed_held_unwind(
+                    EmbedHeldLevel(
+                        cur,
+                        stamp,
+                        width,
+                        lh,
+                        path,
+                        relative,
+                        full,
+                        anchor,
+                        pnode,
+                        held
+                    ),
+                    top,
+                    top_path,
+                    hit,
+                    cache
+                )
+            end
+        end
+    end
+end
+
+(* The link under a click in doc, the embedded document the click selects in: the innermost
+   embed the click falls in is searched; a link in its text is the hit, else the embed node
+   holding it. Levels past MAX_EMBED_DEPTH are not opened. *)
+fun embed_link_hit{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    doc: !DocOf(nD1, tD1),
+    path: !Buf,
+    target: AnchorTarget,
+    box: EmbedHitBox,
+    x: int,
+    y: int,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val probe = embed_link_probe(f, doc, path, target, box, x, y, cache, scratch)
+in
+    if probe.node < 0 then
+        probe.hit
+    else let
+        val node = probe.node
+        val (cpath, crel, cfull, canchor) = resolve_embed_paths(doc, node, vault, cache)
+        val cstamp = memo_stamp_named(cache, cpath)
+        val clevel = doc_embed_level(doc) + 1
+    in
+        if not(cstamp.exists) + (clevel > MAX_EMBED_DEPTH) then let
+            val () = release_embed_paths(cpath, crel, cfull, canchor)
+        in
+            link_hit_record(doc, path, node, cache)
+        end else let
+            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
+        in
+            if loaded then let
+                val nested = embed_child_box(f, r, doc, node, box, probe.scroll)
+                val ctarget =
+                    embed_child_target(f, r, doc, node, child, cpath, canchor, nested, vault, cache)
+            in
+                embed_link_walk(
+                    clevel,
+                    f,
+                    r,
+                    doc,
+                    path,
+                    EmbedHeldNone(),
+                    child,
+                    cstamp,
+                    box.width,
+                    box.lh,
+                    cpath,
+                    crel,
+                    cfull,
+                    canchor,
+                    node,
+                    ctarget,
+                    nested,
+                    x,
+                    y,
+                    vault,
+                    cache,
+                    scratch
+                )
+            end else let
+                val () = doc_free(child)
+                val () = release_embed_paths(cpath, crel, cfull, canchor)
+            in
+                link_hit_record(doc, path, node, cache)
+            end
+        end
+    end
 end
 
 fun link_path_prefix(path: !Buf, token: string): bool = let
@@ -367,7 +560,6 @@ end
 
 (* The cell's source is the one the click recorded: the link goes where its target says. *)
 fun embed_link_leave(
-    same: bool,
     cache: &Cache >> _,
     cell: !Buf,
     relative: !Buf,
@@ -375,15 +567,12 @@ fun embed_link_leave(
     vault: !Buf,
     path: &Buf >> Buf,
     anchor: &Buf >> Buf
-): EmbedNavigationKind =
-    if not(same) then
-        EmbedNavigationNone()
-    else let
-        val () = buffer_clear(anchor)
-        val () = buffer_append_range(anchor, target_anchor, 0, buf_len(target_anchor))
-    in
-        embed_link_finish(cache, cell, relative, vault, path)
-    end
+): EmbedNavigationKind = let
+    val () = buffer_clear(anchor)
+    val () = buffer_append_range(anchor, target_anchor, 0, buf_len(target_anchor))
+in
+    embed_link_finish(cache, cell, relative, vault, path)
+end
 
 fun embed_link_complete(
     cache: &Cache >> _,
@@ -395,16 +584,11 @@ fun embed_link_complete(
     case+ found of
     | ~EmbedLinkFound(cell, stamp, relative, target_anchor) => let
             val current = memo_stamp(cache, cell)
-            val kind = embed_link_leave(
-                embedded_source_equal(stamp, current),
-                cache,
-                cell,
-                relative,
-                target_anchor,
-                vault,
-                path,
-                anchor
-            )
+            val kind =
+                if embedded_source_equal(stamp, current) then
+                    embed_link_leave(cache, cell, relative, target_anchor, vault, path, anchor)
+                else
+                    EmbedNavigationNone()
             val () = buf_free(cell)
             val () = buf_free(relative)
             val () = buf_free(target_anchor)

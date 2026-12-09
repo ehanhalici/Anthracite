@@ -80,22 +80,26 @@ fun selection_install(
     cache: &Cache >> _,
     info: EmbeddedSelection,
     path: !Buf,
-    extend: bool
+    extend: Toggle
 ): bool = let
     val old = selection_info(cache)
     val allowed: bool =
         case+ old of
-        | None_vt() => not(extend)
-        | Some_vt(previous) => not(extend) orelse selection_same(previous, info)
+        | None_vt() => is_off(extend)
+        | Some_vt(previous) => is_off(extend) orelse selection_same(previous, info)
 in
     if allowed then let
         var updated: EmbeddedSelection = info
         val anchor: int =
             case+ old of
             | None_vt() => info.anchor
-            | Some_vt(previous) => if extend then previous.anchor else info.anchor
+            | Some_vt(previous) => (
+                    case+ extend of
+                    | On() => previous.anchor
+                    | Off() => info.anchor
+                )
         val () = updated.anchor := anchor
-        val () = updated.dragged := extend
+        val () = updated.dragged := is_on(extend)
         var copy: Buf = buf_make(buf_len(path))
         val () = buffer_append_range(copy, path, 0, buf_len(path))
         val () = cache_clear_embed_selection(cache)
@@ -114,9 +118,9 @@ fun selection_node{nD1,tD1:nat}(
     cache: !Cache,
     parent: !DocOf(nD1, tD1),
     fallback: int,
-    extend: bool
+    extend: Toggle
 ): int =
-    if not(extend) then
+    if is_off(extend) then
         fallback
     else
         case+ selection_info(cache) of
@@ -153,7 +157,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    extend: bool
+    extend: Toggle
 ): bool = let
     val height = prepare_embed_hit_view(
         f,
@@ -183,24 +187,12 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
     )
     val offset = imin(target.finish, imax(target.start, raw))
     var link: EmbedLinkHit = link_hit_none()
-    val () =
-        if extend then
-            ()
-        else
-            link := embed_link_hit(
-                MAX_EMBED_DEPTH + 1,
-                f,
-                r,
-                child,
-                path,
-                target,
-                box,
-                x,
-                y,
-                vault,
-                cache,
-                scratch
-            )
+    val () = (
+        case+ extend of
+        | On() => ()
+        | Off() =>
+            link := embed_link_hit(f, r, child, path, target, box, x, y, vault, cache, scratch)
+    )
     val info: EmbeddedSelection = @{
         parent = doc_identity(parent),
         parentVersion = doc_parse_generation(parent),
@@ -236,7 +228,7 @@ fun select_path{nD1,tD1:nat}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    extend: bool
+    extend: Toggle
 ): bool = let
     val stamp = memo_stamp(cache, path)
     val level = iadd(doc_embed_level(parent), 1)
@@ -288,7 +280,7 @@ fun select_document{nD1,tD1:nat}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    extend: bool
+    extend: Toggle
 ): bool = let
     val hit = (
         case+ node_covering(parent, y, UI_TOPBAR_HEIGHT, scroll) of
@@ -350,7 +342,7 @@ fun select_tab{n:nat} .<n>. (
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    extend: bool
+    extend: Toggle
 ): bool =
     case+ tabs of
     | TNil() => false

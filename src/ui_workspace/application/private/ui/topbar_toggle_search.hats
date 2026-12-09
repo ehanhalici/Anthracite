@@ -209,7 +209,7 @@ fun begin_embedded_selection(
         s.vault,
         s.cache,
         s.scratch,
-        false
+        Off
     )
 in
     ()

@@ -191,7 +191,7 @@ fun motion_editor_drag(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, 
                 s.vault,
                 s.cache,
                 s.scratch,
-                true
+                On
             )
         else
             false

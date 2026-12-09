@@ -102,36 +102,36 @@ fun callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint =
 fun callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 28)
 
-(* How many quotes and callouts hold node i (links climbed with a fuel of the node count). *)
-fun container_depth_at{nD1,tD1:nat}{k:nat} .<k>. (
-    fuel: int(k),
+(* How many quotes and callouts hold node i: node c and its ancestors are counted into acc. A
+   parent precedes its child in the node table (doc_node_add rejects a later parent), so the
+   index falls each step and acc stays below the nodes left. *)
+fun container_depth_at{nD1,tD1:nat}{c,a:nat | a + c < nD1} .<c>. (
     d: !DocOf(nD1, tD1),
-    nn: int(nD1),
-    i: int,
-    acc: int
-): int =
-    if fuel = 0 then
-        acc
-    else (
-        case+ node_ix(nn, i) of
-        | @{found = false, at = _} => acc
-        | @{found = true, at = ci} => let
-                val k = doc_node_kind_at(d, ci)
-                val up = (
-                    if is_kind(k, KQuote) orelse is_kind(k, KCallout) then
-                        iadd(acc, 1)
-                    else
-                        acc
-                ): int
-            in
-                container_depth_at(fuel - 1, d, nn, doc_node_parent_at(d, ci), up)
-            end
-    )
+    c: int(c),
+    acc: int(a)
+): [r:nat | r <= nD1] int(r) = let
+    val k = doc_node_kind_at(d, c)
+    val up = (
+        if is_kind(k, KQuote) orelse is_kind(k, KCallout) then
+            acc + 1
+        else
+            acc
+    ): [u:nat | u <= a + 1] int(u)
+    val p = doc_node_parent_at(d, c)
+in
+    if p >= 0 then
+        (if p < c then container_depth_at(d, p, up) else up)
+    else
+        up
+end
 
 fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
-    val nn = doc_node_count(d)
+    val p = doc_node_parent_at(d, i)
 in
-    container_depth_at(nn, d, nn, doc_node_parent_at(d, i), 0)
+    if p >= 0 then
+        (if p < i then container_depth_at(d, p, 0) else 0)
+    else
+        0
 end
 
 (* The colour of a callout title leaf (the type shown as the title, or the title

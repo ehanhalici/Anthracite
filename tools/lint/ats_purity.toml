@@ -288,7 +288,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/parallel" = 3
 "src/search/results" = 2
 "src/ui_workspace/common" = 4
-"src/ui_workspace/render" = 19
+"src/ui_workspace/render" = 17
 "src/ui_workspace/search" = 4
 "src/ui_workspace/tabs" = 10
 "src/ui_workspace/tree" = 4
@@ -341,7 +341,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/commands" = 3
 "src/ui_workspace/common" = 10
 "src/ui_workspace/merge" = 1
-"src/ui_workspace/render" = 70
+"src/ui_workspace/render" = 27
 "src/ui_workspace/search" = 6
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/tree" = 1
@@ -376,7 +376,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 2
 "src/ui_workspace/application" = 11
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 16
+"src/ui_workspace/render" = 11
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
@@ -401,14 +401,12 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 1
 "src/ingress" = 1
 "src/ui_workspace/application" = 4
-"src/ui_workspace/render" = 16
 "src/ui_workspace/visual" = 1
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
 "src/core_runtime/kernel" = 1
 "src/ingress" = 2
-"src/ui_workspace/render" = 7
 "src/ui_workspace/visual" = 1
 
 # ATS031: run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked.
@@ -430,7 +428,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 3
 "src/ui_workspace/application" = 3
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 6
+"src/ui_workspace/render" = 5
 "src/ui_workspace/tabs" = 2
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
@@ -469,7 +467,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/application" = 1037
 "src/ui_workspace/commands" = 47
 "src/ui_workspace/common" = 6
-"src/ui_workspace/render" = 673
+"src/ui_workspace/render" = 586
 "src/ui_workspace/search" = 25
 "src/ui_workspace/tabs" = 15
 "src/ui_workspace/visual" = 174
@@ -491,7 +489,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 11
 "src/os" = 2
 "src/search/parallel" = 4
-"src/ui_workspace/render" = 2
+"src/ui_workspace/render" = 1
 "src/ui_workspace/visual" = 9
 
 # ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors

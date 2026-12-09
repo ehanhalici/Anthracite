@@ -183,7 +183,7 @@ fun tabs_embed_select(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    extend: bool
+    extend: Toggle
 ): bool
 
 fun cache_free(c: Cache): void

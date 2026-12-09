@@ -13,7 +13,7 @@ fun draw_tabrow_pane_walk{n:nat} .<n>. (
     tab_pane: !Buf,
     hx: int,
     hy: int,
-    prev_plain: bool
+    edge: TabEdge
 ): void =
     case+ ts of
     | TNil() => ()
@@ -21,15 +21,15 @@ fun draw_tabrow_pane_walk{n:nat} .<n>. (
             val match = tab_pane_match(filter, tab_pane, i)
             val next_x = (if match then iadd(x, box_w) else x)
             val tb_h = chrome_topbar_h(font_line_h(f))
-            val plain = not(ieq(i, active)) andalso not(tab_is_hovered(x, box_w, tb_h, hx, hy))
+            val look = tab_look(i, active, x, box_w, tb_h, hx, hy)
             val () =
                 if match then
-                    draw_tab_frame_hover(f, r, title, x, box_w, i, active, hx, hy, prev_plain)
+                    draw_tab_frame_hover(f, r, title, x, box_w, tb_h, hx, hy, look, edge)
                 else
                     ()
             val () = touch_doc(doc)
             val () = (* the tab scroll field is not used while drawing frames *) seen_int(sc)
-            val nxt_plain = if match then plain else prev_plain
+            val nxt_edge = if match then tab_edge_after(look) else edge
             val () = draw_tabrow_pane_walk(
                 f,
                 r,
@@ -42,7 +42,7 @@ fun draw_tabrow_pane_walk{n:nat} .<n>. (
                 tab_pane,
                 hx,
                 hy,
-                nxt_plain
+                nxt_edge
             )
             prval () = fold@(ts)
         in
@@ -53,8 +53,20 @@ implement draw_tabrow_pane_hover(f, r, ts, x, avail_w, active, i, filter, tab_pa
     val n = count_pane_tabs(ts, i, filter, tab_pane, 0)
     val box_w = tab_box_width_for_bar(avail_w, n)
     var cells = ts
-    val () =
-        draw_tabrow_pane_walk(f, r, cells, x, box_w, active, i, filter, tab_pane, hx, hy, false)
+    val () = draw_tabrow_pane_walk(
+        f,
+        r,
+        cells,
+        x,
+        box_w,
+        active,
+        i,
+        filter,
+        tab_pane,
+        hx,
+        hy,
+        TabEdgeBare()
+    )
 in
     cells
 end

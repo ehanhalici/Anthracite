@@ -1,59 +1,5 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun sel_lines_m{nD1,tD1:nat}{i,n:int | i <= n} .<n-i>. (
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    li: int(i),
-    nl: int(n),
-    l1: int,
-    smin: int,
-    smax: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    scratch: &Buf >> _
-): void =
-    if li < nl then (
-        if ile(li, l1) then let
-            val ls = doc_line_start(d, li)
-            val le =
-                if ilt(iadd(li, 1), nl) then
-                    doc_line_start(d, iadd(li, 1))
-                else
-                    doc_text_len(d)
-            val () = draw_sel_line(f, r, d, ls, le, smin, smax, colx, oy, scroll, lh, scratch)
-        in
-            sel_lines_m(f, r, d, li + 1, nl, l1, smin, smax, colx, oy, scroll, lh, scratch)
-        end else
-            ()
-    ) else
-        ()
-
-fun draw_sel_lines{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    l0: int,
-    l1: int,
-    smin: int,
-    smax: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    scratch: &Buf >> _
-): void = let
-    val sl = airlock_int(l0)
-    val nl = airlock_int(doc_nlines(d))
-in
-    if sl <= nl then
-        sel_lines_m(f, r, d, sl, nl, l1, smin, smax, colx, oy, scroll, lh, scratch)
-    else
-        ()
-end
-
 fun draw_selection{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -92,7 +38,7 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
     lo: int(l),
     hi: int(h),
     target_y: int
-): int =
+): [r:int | l <= r; r <= h] int(r) =
     if lo < hi then let
         val mid = bsearch_mid_lt(lo, hi)
         val y = doc_node_y_at(d, mid)
@@ -107,22 +53,16 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
     end else
         lo
 
-fun find_first_vis{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lo: int, hi: int, target_y: int): int = let
-    val sl = airlock_int(lo)
-    val sh = airlock_int(hi)
-    val count = doc_node_count(d)
-in
-    if sl >= 0 then (
-        if sl <= sh then (
-            if sh <= count then
-                find_first_vis_m(d, sl, sh, target_y)
-            else
-                lo
-        ) else
-            lo
-    ) else
-        lo
-end
+(* The first node of [0, hi) whose bottom reaches target_y; 0 when hi is past the node table. *)
+fun find_first_vis{nD1,tD1:nat}{h:nat}(
+    d: !DocOf(nD1, tD1),
+    hi: int(h),
+    target_y: int
+): [r:nat | r <= h] int(r) =
+    if hi <= doc_node_count(d) then
+        find_first_vis_m(d, 0, hi, target_y)
+    else
+        0
 
 fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
     d: !DocOf(nD1, tD1),
@@ -141,19 +81,6 @@ fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
             idx
     end
 
-fun rewind_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int, target_line: int): int = let
-    val si = airlock_int(idx)
-    val count = doc_node_count(d)
-in
-    if si >= 0 then (
-        if si <= count then
-            rewind_line_start_m(d, si, target_line)
-        else
-            0
-    ) else
-        0
-end
-
 implement first_vis_node(d, scroll) = let
     val n = doc_nnodes(d)
 in
@@ -162,43 +89,17 @@ in
     else if ile(scroll, 0) then
         0
     else let
-        val raw_idx = find_first_vis(d, 0, n, scroll)
+        val raw_idx = find_first_vis(d, n, scroll)
     in
-        if ige(raw_idx, n) then
+        if raw_idx >= n then
             raw_idx
-        else let
-
-        in
+        else (
             case+ node_ix(doc_node_count(d), raw_idx) of
             | @{found = true, at = x} =>
-                rewind_line_start(d, raw_idx, doc_line_of(d, doc_node_start_at(d, x)))
+                rewind_line_start_m(d, x, doc_line_of(d, doc_node_start_at(d, x)))
             | @{found = false, at = _} => raw_idx
-        end
+        )
     end
-end
-
-fun draw_flash_word_fallback{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    fl: int,
-    f_st: int,
-    f_en: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    col: uint,
-    scratch: &Buf >> _
-): void = let
-    val ls = doc_line_start(d, fl)
-    val le =
-        if ilt(iadd(fl, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(fl, 1))
-        else
-            doc_text_len(d)
-in
-    draw_sel_line_col(f, r, d, ls, le, f_st, f_en, colx, oy, scroll, lh, col, scratch)
 end
 
 fun draw_flash_line{nD1,tD1:nat}(
@@ -625,36 +526,53 @@ implement draw_doc(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode)
     (* the drawn width is not needed here *)
     seen_int(draw_document_scrolled(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode))
 
+(* How a tab frame is drawn: the active tab, the tab under the pointer, or a plain one. *)
+datatype TabLook =
+      TabLookActive
+    | TabLookHovered
+    | TabLookPlain
+
+(* The left edge of a frame: a separator line follows a plain frame, nothing follows the others. *)
+datatype TabEdge =
+      TabEdgeSeparated
+    | TabEdgeBare
+
+fun tab_edge_after(look: TabLook): TabEdge =
+    case+ look of
+    | TabLookPlain() => TabEdgeSeparated()
+    | TabLookActive() => TabEdgeBare()
+    | TabLookHovered() => TabEdgeBare()
+
 fun draw_tab_bg_and_sep(
     r: !Rend,
     bx: int,
     tab_w: int,
     tb_h: int,
-    is_act: bool,
-    is_hov: bool,
-    show_left_sep: bool
+    look: TabLook,
+    edge: TabEdge
 ): void =
-    if is_act then let
-        val () = rend_rrect_ex(
-            r,
-            bx,
-            4,
-            tab_w,
-            isub(tb_h, 4),
-            8,
-            8,
-            0,
-            0,
-            col_bg(),
-            col_bg(),
-            1,
-            col_line(),
-            1
-        )
-    in
-        rend_rect(r, iadd(bx, 1), isub(tb_h, 1), isub(tab_w, 2), 1, col_bg())
-    end else if is_hov then
-        rend_rrect(
+    case+ look of
+    | TabLookActive() => let
+            val () = rend_rrect_ex(
+                r,
+                bx,
+                4,
+                tab_w,
+                isub(tb_h, 4),
+                8,
+                8,
+                0,
+                0,
+                col_bg(),
+                col_bg(),
+                1,
+                col_line(),
+                1
+            )
+        in
+            rend_rect(r, iadd(bx, 1), isub(tb_h, 1), isub(tab_w, 2), 1, col_bg())
+        end
+    | TabLookHovered() => rend_rrect(
             r,
             iadd(bx, 2),
             6,
@@ -663,10 +581,11 @@ fun draw_tab_bg_and_sep(
             6,
             col_tab_hover()
         )
-    else if show_left_sep then
-        rend_rect(r, bx, idiv(isub(tb_h, 16), 2), 1, 16, col_line())
-    else
-        ()
+    | TabLookPlain() => (
+            case+ edge of
+            | TabEdgeSeparated() => rend_rect(r, bx, idiv(isub(tb_h, 16), 2), 1, 16, col_line())
+            | TabEdgeBare() => ()
+        )
 
 fun draw_tab_close_btn(
     f: !Font,
@@ -675,39 +594,35 @@ fun draw_tab_close_btn(
     tab_w: int,
     tb_h: int,
     hx: int,
-    hy: int,
-    show_close: bool
-): void =
-    if not(show_close) then
-        ()
-    else let
-        val pill_x = isub(iadd(bx, tab_w), 22)
-        val pill_y = idiv(isub(tb_h, 18), 2)
-        val over_x =
-            ige(hx, isub(iadd(bx, tab_w), 24))
-                andalso ilt(hx, iadd(bx, tab_w))
-                andalso ige(hy, 0)
-                andalso ilt(hy, tb_h)
-        val () =
-            if over_x then
-                rend_rrect(r, pill_x, pill_y, 18, 18, 5, col_surface_hi())
-            else
-                ()
-        val xcol = if over_x then col_heading() else col_muted()
-    in
-        ui_draw_icon(
-            f,
-            r,
-            UI_ICON_CLOSE,
-            isub(iadd(bx, tab_w), 17),
-            idiv(isub(tb_h, 8), 2),
-            8,
-            xcol
-        )
-    end
+    hy: int
+): void = let
+    val pill_x = isub(iadd(bx, tab_w), 22)
+    val pill_y = idiv(isub(tb_h, 18), 2)
+    val over_x =
+        ige(hx, isub(iadd(bx, tab_w), 24))
+            andalso ilt(hx, iadd(bx, tab_w))
+            andalso ige(hy, 0)
+            andalso ilt(hy, tb_h)
+    val () =
+        if over_x then
+            rend_rrect(r, pill_x, pill_y, 18, 18, 5, col_surface_hi())
+        else
+            ()
+    val xcol = if over_x then col_heading() else col_muted()
+in
+    ui_draw_icon(f, r, UI_ICON_CLOSE, isub(iadd(bx, tab_w), 17), idiv(isub(tb_h, 8), 2), 8, xcol)
+end
 
 fun tab_is_hovered(bx: int, tab_w: int, tb_h: int, hx: int, hy: int): bool =
     ige(hx, bx) andalso ilt(hx, iadd(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
+
+fun tab_look(i: int, active: int, bx: int, tab_w: int, tb_h: int, hx: int, hy: int): TabLook =
+    if ieq(i, active) then
+        TabLookActive()
+    else if tab_is_hovered(bx, tab_w, tb_h, hx, hy) then
+        TabLookHovered()
+    else
+        TabLookPlain()
 
 fun draw_tab_frame_hover(
     f: !Font,
@@ -715,39 +630,37 @@ fun draw_tab_frame_hover(
     title: !Buf,
     bx: int,
     tab_w: int,
-    i: int,
-    active: int,
+    tb_h: int,
     hx: int,
     hy: int,
-    show_left_sep: bool
+    look: TabLook,
+    edge: TabEdge
 ): void = let
-    val lh = font_line_h(f)
-    val tb_h = chrome_topbar_h(lh)
-    val is_act = ieq(i, active)
-    val is_hov = tab_is_hovered(bx, tab_w, tb_h, hx, hy)
-    val () = draw_tab_bg_and_sep(r, bx, tab_w, tb_h, is_act, is_hov, show_left_sep)
-    val pad_r = if is_hov then 26 else 8
-    val tcol =
-        if is_act then
-            col_white()
-        else if is_hov then
-            col_heading()
-        else
-            col_muted()
-    val () = ui_draw_fitted_buf(f, r, bx, 4, tab_w, isub(tb_h, 8), 8, pad_r, Off, title, tcol)
+    val () = draw_tab_bg_and_sep(r, bx, tab_w, tb_h, look, edge)
+    val title_h = isub(tb_h, 8)
 in
-    draw_tab_close_btn(f, r, bx, tab_w, tb_h, hx, hy, is_hov)
+    case+ look of
+    | TabLookActive() => let
+            (* the active tab under the pointer also shows its close button *)
+            val hovered = tab_is_hovered(bx, tab_w, tb_h, hx, hy)
+            val pad_r = if hovered then 26 else 8
+            val () =
+                ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, pad_r, Off, title, col_white())
+        in
+            if hovered then
+                draw_tab_close_btn(f, r, bx, tab_w, tb_h, hx, hy)
+            else
+                ()
+        end
+    | TabLookHovered() => let
+            val () =
+                ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, 26, Off, title, col_heading())
+        in
+            draw_tab_close_btn(f, r, bx, tab_w, tb_h, hx, hy)
+        end
+    | TabLookPlain() =>
+        ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, 8, Off, title, col_muted())
 end
-
-fun draw_tab_frame(
-    f: !Font,
-    r: !Rend,
-    title: !Buf,
-    bx: int,
-    tab_w: int,
-    i: int,
-    active: int
-): void = draw_tab_frame_hover(f, r, title, bx, tab_w, i, active, ~1, ~1, false)
 
 fun tab_pane_match(filter: int, tab_pane: !Buf, i: int): bool =
     if filter < 0 then

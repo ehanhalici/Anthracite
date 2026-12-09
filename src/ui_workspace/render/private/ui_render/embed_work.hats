@@ -303,14 +303,11 @@ fun work_pins_push(
 
 fun work_pins_add(
     pins: &EmbedPinsAll >> EmbedPinsAll,
-    go: bool,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
 ): void =
-    if not(go) then
-        ()
-    else if work_pins_known(pins, path, stamp, key) then
+    if work_pins_known(pins, path, stamp, key) then
         ()
     else let
         var copy: Buf = buf_make(buf_len(path))
@@ -327,17 +324,14 @@ fun work_pin_add{n:nat} .<n>. (
 ): void =
     case+ cache of
     | CNil() => ()
-    | @CWork(state, pins, rest) => let
-            val () = work_pins_add(
-                pins,
-                state.scope.active andalso state.scope.foreground,
-                path,
-                stamp,
-                key
-            )
+    | @CWork(state, pins, rest) =>
+        (* only the active foreground scope pins what it lays out *)
+        if state.scope.active andalso state.scope.foreground then let
+            val () = work_pins_add(pins, path, stamp, key)
         in
             fold@(cache)
-        end
+        end else
+            fold@(cache)
     | CCons(p, t, w, h, rest) => work_pin_add(rest, path, stamp, key)
     | CEmbed(p, s, d, w, h, rest) => work_pin_add(rest, path, stamp, key)
     | CSelection(s, p, rest) => work_pin_add(rest, path, stamp, key)

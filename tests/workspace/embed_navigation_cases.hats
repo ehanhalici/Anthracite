@@ -23,7 +23,7 @@ fun nested_link_check(
     val x = iadd(nested_link_x(f, r, tabs), 1)
     val y = iadd(selection_top(tabs, 0), 1)
     val selected =
-        tabs_embed_select(f, r, tabs, 0, x, y, 0, 640, font_line_h(f), root, cache, scratch, false)
+        tabs_embed_select(f, r, tabs, 0, x, y, 0, 640, font_line_h(f), root, cache, scratch, Off)
     var path: Buf = buf_make(0)
     var anchor: Buf = buf_make(0)
     val kind = test_embed_navigation(cache, root, path, anchor)
@@ -45,7 +45,7 @@ fun nested_link_check(
         root,
         cache,
         scratch,
-        true
+        On
     )
     val dragged =
         case+ test_embed_navigation(cache, root, path, anchor) of

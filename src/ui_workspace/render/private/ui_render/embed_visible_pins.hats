@@ -52,38 +52,44 @@ in
     | ~Some_vt(child) => cache := CEmbed(view_path_copy(path), stamp, child, 0, 0, cache)
 end
 
+(* What a visible pin keeps in the cache: its laid-out view or its document. *)
+datatype PinPromotion =
+      PromoteView
+    | PromoteDocument
+
 fun promote_pin(
     cache: &Cache >> _,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey,
-    views: bool
+    what: PinPromotion
 ): void =
     if not(embedded_source_equal(stamp, memo_stamp(cache, path))) then
         ()
-    else if views then
-        promote_visible_view(cache, path, stamp, key)
-    else
-        promote_visible_document(cache, path, stamp)
+    else (
+        case+ what of
+        | PromoteView() => promote_visible_view(cache, path, stamp, key)
+        | PromoteDocument() => promote_visible_document(cache, path, stamp)
+    )
 
-fun promote_pins{n:nat} .<n>. (cache: &Cache >> _, pins: EmbedPins(n), views: bool): void =
+fun promote_pins{n:nat} .<n>. (cache: &Cache >> _, pins: EmbedPins(n), what: PinPromotion): void =
     case+ pins of
     | ~EmbedPinsNil() => ()
     | ~EmbedPinsCons(path, stamp, key, rest) => let
-            val () = promote_pin(cache, path, stamp, key, views)
+            val () = promote_pin(cache, path, stamp, key, what)
             val () = buf_free(path)
         in
-            promote_pins(cache, rest, views)
+            promote_pins(cache, rest, what)
         end
 
 implement work_promote_views(cache) = let
     val pins = work_clone_pins(cache)
 in
-    promote_pins(cache, pins, true)
+    promote_pins(cache, pins, PromoteView())
 end
 
 implement work_promote_documents(cache) = let
     val pins = work_clone_pins(cache)
 in
-    promote_pins(cache, pins, false)
+    promote_pins(cache, pins, PromoteDocument())
 end

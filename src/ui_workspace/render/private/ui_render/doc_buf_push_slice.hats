@@ -17,21 +17,20 @@ fun doc_buf_push_range{nD1,tD1:nat}(
     en: int,
     dst: &Buf >> _
 ): void = let
-    val si = airlock_int(i)
-    val se = airlock_int(en)
     val tl = doc_text_len(d)
+    val span = span_in(tl, i, en)
 in
-    if si >= 0 then (
-        if si <= se then (
-            if se <= tl then
-                doc_buf_push_range_m(d, si, se, dst)
-            else if si <= tl then
-                doc_buf_push_range_m(d, si, tl, dst)
-            else
-                ()
-        ) else
+    if span.start >= 0 then
+        doc_buf_push_range_m(d, span.start, span.finish, dst)
+    else if igt(en, tl) then let
+        (* a span running past the text is copied up to its end *)
+        val head = span_in(tl, i, tl)
+    in
+        if head.start >= 0 then
+            doc_buf_push_range_m(d, head.start, head.finish, dst)
+        else
             ()
-    ) else
+    end else
         ()
 end
 
@@ -203,16 +202,11 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         e
 
 fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, en)
 in
-    if sp >= 0 then (
-        if sp <= se then
-            (if se <= tl then skip_spaces_m(d, sp, se) else en)
-        else
-            en
-    ) else
+    if span.start >= 0 then
+        skip_spaces_m(d, span.start, span.finish)
+    else
         en
 end
 
@@ -233,19 +227,11 @@ fun parse_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         @(e, acc)
 
 fun parse_digits{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): @(int, int) = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, en)
 in
-    if sp >= 0 then (
-        if sp <= se then (
-            if se <= tl then
-                parse_digits_m(d, sp, se, 0)
-            else
-                @(en, 0)
-        ) else
-            @(en, 0)
-    ) else
+    if span.start >= 0 then
+        parse_digits_m(d, span.start, span.finish, 0)
+    else
         @(en, 0)
 end
 

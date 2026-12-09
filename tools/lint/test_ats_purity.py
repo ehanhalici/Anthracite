@@ -172,6 +172,32 @@ class Rules(unittest.TestCase):
         self.assertEqual(one(tree, "ATS014", path=listed["file"]), [])
         self.assertIn("ATS014", one(tree, "ATS014"))
 
+    def test_recursion_past_column_0_in(self):
+        # ATS010 / ATS014 read a top-level body past its column-0 `in` / `end`.
+        past = ("fun f{n:nat} .<n>. (n: int n): int = let\n  val k = 1\nin\n"
+                "  if n = 0 then 0 else k + f(n - 1)\nend\n")
+        self.assertIn("ATS014", one(past, "ATS014"))
+        self.assertIn("ATS010", one("fun f(n: int): int = let\n  val k = n\nin\n  f(k)\nend\n", "ATS010"))
+        # A nested fun inside the body does not end it.
+        nested = ("fun f{n:nat} .<n>. (n: int n): int = let\n  fun g(x: int): int = x\nin\n"
+                  "  if n = 0 then 0 else g(1) + f(n - 1)\nend\n")
+        self.assertIn("ATS014", one(nested, "ATS014"))
+        # A mutual group whose cycle closes past a column-0 `in`.
+        group = ("fun a{n:nat} .<n,0>. (n: int n): int = if n = 0 then 0 else 1 + b(n)\n"
+                 "and b{n:pos} .<n,1>. (n: int n): int = let\n  val m = n - 1\nin\n  a(m)\nend\n")
+        self.assertIn("ATS014", one(group, "ATS014"))
+        # A local fun called after the enclosing column-0 `in` is called, not recursing.
+        local = ("fun bytes(s: string): int = let\n"
+                 "    fun copy{k:nat} .<k>. (left: int(k), i: int): void =\n"
+                 "        if left = 0 then () else let\n            val () = touch(i)\n"
+                 "        in\n            copy(left - 1, i + 1)\n        end\n"
+                 "in\n    if n >= 0 then let\n        val () = copy(n, 0)\n    in\n        1\n    end else 0\nend\n")
+        self.assertEqual(one(local, "ATS010", "ATS014"), [])
+        # A column-0 `fn` after a `fun` is its caller, not part of its body.
+        caller = ("fun f{n:nat} .<n>. (n: int n): int = if n = 0 then 0 else f(n - 1)\n"
+                  "fn g(): int = 1 + f(3)\n")
+        self.assertEqual(one(caller, "ATS010", "ATS014"), [])
+
     def test_ratchets(self):
         self.assertIn("ATS017", one("val n = airlock_nat(imax(0, x))\n", "ATS017"))
         self.assertEqual(one("val n = airlock_nat(x)\n", "ATS017"), [])

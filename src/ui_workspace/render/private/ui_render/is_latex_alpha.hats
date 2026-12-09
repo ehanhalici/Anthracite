@@ -268,19 +268,11 @@ fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         p
 
 fun scan_alpha_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, en)
 in
-    if sp >= 0 then (
-        if sp <= se then (
-            if se <= tl then
-                scan_alpha_end_m(d, sp, se)
-            else
-                p
-        ) else
-            p
-    ) else
+    if span.start >= 0 then
+        scan_alpha_end_m(d, span.start, span.finish)
+    else
         p
 end
 
@@ -298,16 +290,11 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         p
 
 fun math_skip_sp{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, en)
 in
-    if sp >= 0 then (
-        if sp <= se then
-            (if se <= tl then math_skip_sp_m(d, sp, se) else p)
-        else
-            p
-    ) else
+    if span.start >= 0 then
+        math_skip_sp_m(d, span.start, span.finish)
+    else
         p
 end
 
@@ -333,28 +320,25 @@ fun find_brace_close_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         e
 
 fun find_brace_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val sp = airlock_int(p)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, en)
 in
-    if sp >= 0 then (
-        if sp <= se then (
-            if se <= tl then
-                find_brace_close_m(d, sp, se, 1)
-            else
-                en
-        ) else
-            en
-    ) else
+    if span.start >= 0 then
+        find_brace_close_m(d, span.start, span.finish, 1)
+    else
         en
 end
+
+(* Which script a converted scalar is written in. *)
+datatype MathScript =
+      ScriptSuper
+    | ScriptSub
 
 fun math_script_scalar{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     p: int,
     en: int,
     out: &Buf >> _,
-    superscript: bool
+    script: MathScript
 ): int = let
     val finish = doc_advance_cps(d, p, en, 1)
 in
@@ -362,21 +346,20 @@ in
     | @{found = false, at = _} => p
     | @{found = true, at = q} => let
             val byte = doc_byte_at(d, q)
-            val symbol =
-                if superscript then
-                    math_char_to_sup(byte)
-                else
-                    math_char_to_sub(byte)
+            val symbol = (
+                case+ script of
+                | ScriptSuper() => math_char_to_sup(byte)
+                | ScriptSub() => math_char_to_sub(byte)
+            ): string
             val () =
                 if igt(c_strlen(symbol), 0) then
                     buffer_append_string(out, symbol)
                 else let
                     val () = buf_push(
                         out,
-                        if superscript then
-                            CHAR_CARET
-                        else
-                            CHAR_UNDERSCORE
+                        case+ script of
+                        | ScriptSuper() => CHAR_CARET
+                        | ScriptSub() => CHAR_UNDERSCORE
                     )
                 in
                     doc_buf_push_range(d, p, finish, out)
@@ -393,7 +376,7 @@ fun convert_sup_run_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
     out: &Buf >> _
 ): void =
     if p < e then let
-        val next = math_script_scalar(d, p, e, out, true)
+        val next = math_script_scalar(d, p, e, out, ScriptSuper())
     in
         convert_sup_run_m(d, cursor_next(p, e, next), e, out)
     end else
@@ -418,7 +401,7 @@ fun convert_sup{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> 
     in
         if ilt(close, en) then iadd(close, 1) else close
     end else
-        math_script_scalar(d, p, en, out, true)
+        math_script_scalar(d, p, en, out, ScriptSuper())
 
 fun convert_sub_run_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
     d: !DocOf(nD1, tD1),
@@ -427,7 +410,7 @@ fun convert_sub_run_m{nD1,tD1:nat}{p,e:int | p <= e} .<e-p>. (
     out: &Buf >> _
 ): void =
     if p < e then let
-        val next = math_script_scalar(d, p, e, out, false)
+        val next = math_script_scalar(d, p, e, out, ScriptSub())
     in
         convert_sub_run_m(d, cursor_next(p, e, next), e, out)
     end else

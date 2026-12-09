@@ -20,39 +20,6 @@ in
     pen_x := colx
 end
 
-fun draw_node_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    k: NodeKind,
-    oy: int,
-    scroll: int,
-    lh: int,
-    colx: int,
-    y: int,
-    h: int,
-    scratch: &Buf >> _,
-    py: &int >> _,
-    pa: &int >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
-): void = let
-    val () = py := y
-    val a = doc_node_start_at(d, i)
-    val b = doc_node_end_at(d, i)
-    val () = pa := a
-    val () = pen_line := ~1
-    val () = pen_x := colx
-in
-    if is_kind(k, KCode) orelse is_kind(k, KFm) orelse is_kind(k, KFndef) then
-        draw_bytes(f, r, d, a, b, colx, oy, scroll, kind_col(k), scratch)
-    else if is_kind(k, KQuote) then
-        rend_rect(r, isub(colx, 8), y, 3, imax(h, lh), col_quote())
-    else
-        ()
-end
-
 (* An image that is missing or cannot be decoded is named in its box, never
    left as a blank frame. *)
 fun draw_missing_image(f: !Font, r: !Rend, shown: !Buf, colx: int, y: int, dh: int): void = let
@@ -106,24 +73,6 @@ in
         draw_missing_image(f, r, shown, colx, y, dh)
 end
 
-fun draw_image_quad_when(
-    ready: bool,
-    f: !Font,
-    r: !Rend,
-    c: &Cache >> _,
-    shown: !Buf,
-    colw: int,
-    colx: int,
-    y: int,
-    h: int,
-    req_w: int,
-    req_h: int
-): void =
-    if ready then
-        draw_image_quad(f, r, c, shown, colw, colx, y, h, req_w, req_h)
-    else
-        ()
-
 fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
@@ -142,10 +91,14 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val () = pen_x := colx
     var rel = buf_make(DRAW_NODE_IMAGE_REL_INITIAL_BYTES)
     var full = buf_make(DRAW_NODE_IMAGE_FULL_INITIAL_BYTES)
-    var shown = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
+    var shown: Buf = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
     val ready = resolve_media_path(d, i, vault, c, rel, full, shown)
     val @(req_w, req_h) = image_requested_size(d, i)
-    val () = draw_image_quad_when(ready, f, r, c, shown, colw, colx, y, h, req_w, req_h)
+    val () =
+        if ready then
+            draw_image_quad(f, r, c, shown, colw, colx, y, h, req_w, req_h)
+        else
+            ()
     val () = buf_free(rel)
     val () = buf_free(full)
     val () = buf_free(shown)

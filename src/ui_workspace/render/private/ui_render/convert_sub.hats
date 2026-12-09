@@ -9,7 +9,7 @@ fun convert_sub{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> 
     in
         if ilt(close, en) then iadd(close, 1) else close
     end else
-        math_script_scalar(d, p, en, out, false)
+        math_script_scalar(d, p, en, out, ScriptSub())
 
 fun convert_frac{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int, out: &Buf >> _): int = let
     val p0 = math_skip_sp(d, p, en)
@@ -130,19 +130,11 @@ fun math_append_preview_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. 
         ()
 
 implement math_append_preview(d, st, en, out) = let
-    val sp = airlock_int(st)
-    val se = airlock_int(en)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), st, en)
 in
-    if sp >= 0 then (
-        if sp <= se then (
-            if se <= tl then
-                math_append_preview_m(d, sp, se, out)
-            else
-                ()
-        ) else
-            ()
-    ) else
+    if span.start >= 0 then
+        math_append_preview_m(d, span.start, span.finish, out)
+    else
         ()
 end
 
@@ -286,7 +278,7 @@ in
 end
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
+fun list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): NodeRef = let
     val p_idx = doc_node_parent_at(d, i)
 in
     if is_kind(doc_node_kind_at(d, i), KMark)
@@ -336,29 +328,31 @@ fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
             | @{found = false, at = _} => CHAR_SPACE
         end
 
-(* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. *)
-fun enclosing_item{nD1,tD1:nat}{k:nat} .<k>. (
-    fuel: int(k),
+(* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. A parent
+   precedes its child in the node table (doc_node_add rejects a later parent), so the index
+   falls each step. *)
+fun enclosing_item{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (
     d: !DocOf(nD1, tD1),
-    nn: int(nD1),
-    i: int
-): int =
-    if fuel = 0 then
-        ~1
-    else (
-        case+ node_ix(nn, i) of
-        | @{found = false, at = _} => ~1
-        | @{found = true, at = x} =>
-            if is_kind(doc_node_kind_at(d, x), KLi) then
-                i
-            else
-                enclosing_item(fuel - 1, d, nn, doc_node_parent_at(d, x))
-    )
+    x: int(x)
+): [r:int | ~1 <= r; r < nD1] int(r) =
+    if is_kind(doc_node_kind_at(d, x), KLi) then
+        x
+    else let
+        val p = doc_node_parent_at(d, x)
+    in
+        if p >= 0 then
+            (if p < x then enclosing_item(d, p) else ~1)
+        else
+            ~1
+    end
 
 (* The item text of a completed task ("- [x] ..."): read view draws it struck through and muted. *)
 fun in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
-    val nn = doc_node_count(d)
-    val li = enclosing_item(nn, d, nn, i)
+    val li = (
+        case+ node_ix(doc_node_count(d), i) of
+        | @{found = false, at = _} => ~1
+        | @{found = true, at = x} => enclosing_item(d, x)
+    ): [r:int | r >= ~1] int(r)
 in
     if ilt(li, 0) then
         false
@@ -369,18 +363,14 @@ in
     end
 end
 
+(* The colour of a leaf by its kind and inline style, the same in both views. *)
 fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    style: int,
-    is_read: bool
+    style: int
 ): uint =
-    if is_read andalso (is_bullet_mark(d, i) orelse is_ordered_mark(d, i)) then
-        col_task()
-    else if is_read andalso not(is_kind(k, KMark)) andalso in_done_task(d, i) then
-        col_muted()
-    else if is_kind(k, KMark) then
+    if is_kind(k, KMark) then
         col_muted()
     else if is_kind(k, KTag) then
         col_tag()
@@ -405,68 +395,30 @@ fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     else
         kind_col(k)
 
-fun leaf_color_for{nD1,tD1:nat}{ix:nat | ix < nD1}(
+(* The colour of a leaf on a read line: titles, list marks and completed tasks first. *)
+fun leaf_color_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    style: int,
-    is_read: bool
-): uint =
-    if is_read then let
-        val title = title_color(d, i, k)
-    in
-        if title.found then
-            title.color
-        else
-            leaf_color_plain(d, i, k, style, is_read)
-    end else
-        leaf_color_plain(d, i, k, style, is_read)
-
-fun draw_bullet_fallback{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    st: int,
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: int,
-    colx: int,
-    col: uint,
-    scratch: &Buf >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
-): int = let
-    val line = doc_line_of(d, st)
-    val pl_line = pen_unpack_line(pen_line)
-    val cur_row =
-        if ieq(line, pl_line) then
-            pen_unpack_row(pen_line)
-        else
-            0
-    val yy = isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
-    val x0 = if ine(line, pl_line) then colx else pen_x
-    val () = buffer_clear(scratch)
-    val () = buffer_append_string(scratch, "• ")
-    val slen = buf_len(scratch)
-    val tw = font_width_buf(f, r, scratch, slen)
-    val () =
-        if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then
-            ()
-        else (* the drawn width is not needed here *)
-            seen_int(font_draw_buf(f, r, x0, yy, scratch, slen, col))
-    val () = pen_x := iadd(x0, tw)
-    val () = pen_line := pen_pack(line, cur_row)
+    style: int
+): uint = let
+    val title = title_color(d, i, k)
 in
-    tw
+    if title.found then
+        title.color
+    else if is_bullet_mark(d, i) orelse is_ordered_mark(d, i) then
+        col_task()
+    else if not(is_kind(k, KMark)) andalso in_done_task(d, i) then
+        col_muted()
+    else
+        leaf_color_plain(d, i, k, style)
 end
 
-fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
+(* The leaf's background and its text in col; gives where the text began, its row y and width. *)
+fun draw_leaf_text{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    i: int(ix),
-    k: NodeKind,
     oy: int,
     ph: int,
     scroll: int,
@@ -474,13 +426,12 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colx: int,
     st: int,
     en: int,
+    style: int,
+    col: uint,
     scratch: &Buf >> _,
     pen_x: &int >> _,
-    pen_line: &int >> _,
-    is_read: bool
-): void = let
-    val style = ast_style(d, i)
-    val col = leaf_color_for(d, i, k, style, is_read)
+    pen_line: &int >> _
+): @(int, int, int) = let
     val line = doc_line_of(d, st)
     val pl_line = pen_unpack_line(pen_line)
     val cur_row = (
@@ -499,11 +450,111 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     (* One pass in the one document face: bold, italic, links and headings differ only by colour. *)
     val tw =
         draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
+in
+    @(x0, yy, tw)
+end
+
+(* The leaf's rules and inline effects, drawn over its text. *)
+fun draw_leaf_rules{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    oy: int,
+    ph: int,
+    scroll: int,
+    lh: int,
+    colx: int,
+    st: int,
+    en: int,
+    style: int,
+    scratch: &Buf >> _,
+    at: @(int, int, int)
+): void =
+    if visual_layout_refresh(f, r, d) then
+        visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
+    else
+        draw_leaf_effects(r, at.0, at.1, at.2, lh, style)
+
+(* A leaf on an edited line: its text and effects in its plain colour. *)
+fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    k: NodeKind,
+    oy: int,
+    ph: int,
+    scroll: int,
+    lh: int,
+    colx: int,
+    st: int,
+    en: int,
+    scratch: &Buf >> _,
+    pen_x: &int >> _,
+    pen_line: &int >> _
+): void = let
+    val style = ast_style(d, i)
+    val col = leaf_color_plain(d, i, k, style)
+    val at = draw_leaf_text(
+        f,
+        r,
+        d,
+        oy,
+        ph,
+        scroll,
+        lh,
+        colx,
+        st,
+        en,
+        style,
+        col,
+        scratch,
+        pen_x,
+        pen_line
+    )
+in
+    draw_leaf_rules(f, r, d, oy, ph, scroll, lh, colx, st, en, style, scratch, at)
+end
+
+(* A leaf on a read line: its text, the strike band of a completed task, then its effects. *)
+fun draw_leaf_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    k: NodeKind,
+    oy: int,
+    ph: int,
+    scroll: int,
+    lh: int,
+    colx: int,
+    st: int,
+    en: int,
+    scratch: &Buf >> _,
+    pen_x: &int >> _,
+    pen_line: &int >> _
+): void = let
+    val style = ast_style(d, i)
+    val col = leaf_color_read(d, i, k, style)
+    val at = draw_leaf_text(
+        f,
+        r,
+        d,
+        oy,
+        ph,
+        scroll,
+        lh,
+        colx,
+        st,
+        en,
+        style,
+        col,
+        scratch,
+        pen_x,
+        pen_line
+    )
     val () =
-        if is_read
-            andalso not(is_kind(k, KMark))
-            andalso in_done_task(d, i)
-            andalso visual_layout_refresh(f, r, d)
+        if not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f, r, d)
         then
             visual_draw_band(
                 f,
@@ -524,10 +575,7 @@ fun draw_leaf_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
         else
             ()
 in
-    if visual_layout_refresh(f, r, d) then
-        visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
-    else
-        draw_leaf_effects(r, x0, yy, tw, lh, style)
+    draw_leaf_rules(f, r, d, oy, ph, scroll, lh, colx, st, en, style, scratch, at)
 end
 
 (* A stair of n squares t wide, one column and dy rows apart: the stroke of a check mark. *)

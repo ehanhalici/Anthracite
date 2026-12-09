@@ -14,42 +14,6 @@ end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
 
-fun click_place{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    x: int,
-    rst: int,
-    ren: int,
-    colx: int,
-    scratch: &Buf >> _,
-    keep: Toggle
-): void = let
-    val pfx = row_quote_prefix(d, rst)
-    val p_rst = iadd(rst, pfx)
-    val p_ren = imax(p_rst, ren)
-    val base_x = row_base_pos(f, r, d, p_rst, p_ren, colx, scratch)
-    val scap = buf_cap(scratch)
-    val llen = doc_slice_buf(d, p_rst, p_ren, scratch, scap)
-    val fitted = buf_set_len_checked(scratch, llen)
-    val llen =
-        if fitted then
-            llen
-        else let
-            val () = println!("event=buf_length status=failed reason=length_outside_capacity")
-        in
-            0
-        end
-    val target_x = isub(x, base_x)
-    val off = line_click_offset(f, r, scratch, llen, target_x)
-    val i0 = iadd(p_rst, off)
-in
-    if is_on(keep) then
-        doc_set_caret_extend(d, i0)
-    else
-        doc_set_caret_move(d, i0)
-end
-
 fun clicked_source_row{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: int,
@@ -291,7 +255,7 @@ fun point_was_raw_m{i:nat} .<i>. (
             point_was_raw_m(rest, idx - 1, y, oy, lh, viewmode)
 
 implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) = let
-    val si = airlock_int(idx)
+    val si = tab_ix(idx)
 in
     if si >= 0 then
         point_was_raw_m(ts, si, y, oy, lh, viewmode)

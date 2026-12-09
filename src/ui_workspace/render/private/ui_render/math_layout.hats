@@ -233,7 +233,7 @@ fun find_over_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     p: int(p),
     b: int(e),
     depth: int
-): int =
+): [r:int | ~1 <= r; r < e] int(r) =
     if p < b then let
         val ch = doc_byte_at(d, p)
     in
@@ -248,17 +248,16 @@ fun find_over_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     end else
         ~1
 
-fun find_over{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int): int = let
-    val sa = airlock_int(a)
-    val sb = airlock_int(b)
-    val tl = doc_text_len(d)
+fun find_over{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    a: int,
+    b: int
+): [r:int | ~1 <= r; r < tD1] int(r) = let
+    val span = span_in(doc_text_len(d), a, b)
 in
-    if sa >= 0 then (
-        if sa <= sb then
-            (if sb <= tl then find_over_m(d, sa, sb, 0) else ~1)
-        else
-            ~1
-    ) else
+    if span.start >= 0 then
+        find_over_m(d, span.start, span.finish, 0)
+    else
         ~1
 end
 
@@ -313,19 +312,11 @@ fun find_bracket_close_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         b
 
 fun find_bracket_close{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): int = let
-    val sp = airlock_int(p)
-    val sb = airlock_int(b)
-    val tl = doc_text_len(d)
+    val span = span_in(doc_text_len(d), p, b)
 in
-    if sp >= 0 then (
-        if sp <= sb then (
-            if sb <= tl then
-                find_bracket_close_m(d, sp, sb)
-            else
-                b
-        ) else
-            b
-    ) else
+    if span.start >= 0 then
+        find_bracket_close_m(d, span.start, span.finish)
+    else
         b
 end
 
@@ -632,21 +623,13 @@ fun mrow{nD1,tD1:nat}{l:nat | l <= 7} .<7-l,40,0>. (
         mraw_doc(f, r, d, a0, b0, c, paint)
     else let
         val ov = find_over(d, a0, b0)
-        val [a:int] a = airlock_int(a0)
-        val [b:int] b = airlock_int(b0)
-        val tl = doc_text_len(d)
+        val span = span_in(doc_text_len(d), a0, b0)
     in
-        if ige(ov, 0) then
+        if ov >= 0 then
             mfrac(f, r, d, a0, ov, iadd(ov, 5), b0, c, paint)
-        else if a >= 0 then (
-            if a <= b then (
-                if b <= tl then
-                    mseq(f, r, d, a, b, c, paint, 0, 0, 0)
-                else
-                    mbox_make(0, 0, 0)
-            ) else
-                mbox_make(0, 0, 0)
-        ) else
+        else if span.start >= 0 then
+            mseq(f, r, d, span.start, span.finish, c, paint, 0, 0, 0)
+        else
             mbox_make(0, 0, 0)
     end
 
