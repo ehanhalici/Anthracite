@@ -51,11 +51,20 @@ in
         + expect("low_word", (top + llint_of_int(1073741822 + k)) % unit, 1073741823LL)
 end
 
+(* The narrowing back to an int at both int32 ends. *)
+fun narrowings{k:int | k == 1}(k: int(k)): Errors(2) = let
+    val top = llint_of_int(2147483646 + k)
+    val bottom = llint_of_int(~2147483647 - k)
+in
+    expect("narrow_max", llint_of_int(int_of_llint(top)), 2147483647LL)
+        + expect("narrow_min", llint_of_int(int_of_llint(bottom)), ~2147483648LL)
+end
+
 implement main0() = let
     val k = airlock_int(c_argc())
 in
     if k = 1 then let
-        val errors = heights(k) + words(k)
+        val errors = heights(k) + words(k) + narrowings(k)
     in
         println!("event=doc_pixel_contracts errors=", errors)
     end else

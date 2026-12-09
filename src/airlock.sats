@@ -71,6 +71,11 @@ fun arith_mod{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspr
    lowering trusts that both are the same 64-bit two's-complement range (tools/lint/tcb.toml,
    c_long_long_is_64_bits), so an llint passes to and from these instructions unchanged. The
    widening of an int is the prelude's own g1int2int_int_llint (doc_pixel.dats). *)
+(* The narrowing of an llint the caller has proven to lie within I32_MIN..I32_MAX: the same value
+   as an int (airlock.cats, anth_int_of_llint). *)
+fun int_of_llint{v:int | I32_MIN <= v; v <= I32_MAX}(
+    v: llint(v)
+):<> int(v) = "mac#anth_int_of_llint"
 fun llint_add{a,b:int | ADD64_FITS(a,b)}(
     a: llint(a),
     b: llint(b)

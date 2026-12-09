@@ -19,8 +19,8 @@ checked_by = "arith_contracts under -fsanitize=undefined; tools/lint/c_bindings.
 
 [[assumption]]
 name = "c_long_long_is_64_bits"
-what = "A C long long is a 64-bit two's-complement int, the same range as atstype_int64 (int64_t). Document coordinates (foundation/doc_pixel.sats: DocPx, DocPxD) are llint values bounded by DOC_PX_MAX = 2^59; their proven arithmetic bounds every result by I64_MIN..I64_MAX and lowers + - * / % to the prelude's unchecked atspre_g0int_*_int64 instructions."
-where = ["src/airlock.sats (llint_add, llint_sub, llint_mul, llint_ndiv, llint_nmod)", "src/foundation/doc_pixel.sats", "src/foundation/doc_pixel.dats"]
+what = "A C long long is a 64-bit two's-complement int, the same range as atstype_int64 (int64_t). Document coordinates (foundation/doc_pixel.sats: DocPx, DocPxD) are llint values bounded by DOC_PX_MAX = 2^59; their proven arithmetic bounds every result by I64_MIN..I64_MAX and lowers + - * / % to the prelude's unchecked atspre_g0int_*_int64 instructions; int_of_llint narrows an llint proven within I32_MIN..I32_MAX to an int by a plain C conversion (anth_int_of_llint)."
+where = ["src/airlock.sats (llint_add, llint_sub, llint_mul, llint_ndiv, llint_nmod, int_of_llint)", "src/airlock.cats (anth_int_of_llint)", "src/foundation/doc_pixel.sats", "src/foundation/doc_pixel.dats"]
 compile_time_check = "src/airlock.cats: _Static_assert sizeof(long long) == 8, LLONG_MAX == 9223372036854775807, LLONG_MIN == -LLONG_MAX - 1, sizeof(atstype_int64) == sizeof(long long), (atstype_int64)LLONG_MAX == LLONG_MAX and atstype_int64 is signed; airlock.cats is in every generated C unit (checked_int.cats, _ATS_CCOMP_PRELUDE_USER_), so no unit compiles on a platform where the assumption fails"
 checked_by = "doc_pixel_contracts under -fsanitize=undefined (the edges of DocPx and of the signed 64-bit range); tools/lint/c_bindings.py resolves the bindings and their arity but leaves atstype_int64 unclassified (a note, no width check)"
 

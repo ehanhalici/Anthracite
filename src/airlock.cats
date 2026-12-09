@@ -38,6 +38,13 @@ static inline int anth_airlock_pos(int n)
   return n;
 }
 
+/* c_long_long_is_64_bits (tools/lint/tcb.toml): the narrowing of a document coordinate to an int,
+   bound as int_of_llint in airlock.sats. Its ATS type admits only a value the caller has proven
+   to lie within INT_MIN..INT_MAX (I32_MIN..I32_MAX), so the conversion keeps the value; the
+   function checks nothing and has no failure path. The prelude declares no C for an indexed
+   llint -> int conversion, and its untyped macro cannot be checked by tools/lint/c_bindings.py. */
+static inline int anth_int_of_llint(long long v) { return (int)v; }
+
 /* The only way out of an exhausted budget. _Noreturn is what makes the
    polymorphic ATS primitives (anth_die_box{a}(): a, anth_die_drop) sound: no
    call ever produces the value its type claims. */
