@@ -136,12 +136,15 @@ implement f_registry(f) =
             value
         end
 
+fun present_units(m: SfntMetadata): SfntUnits = if m.present then m.info.units else 0
+
 (* The face counts are read from the installed face (0 for none): one source of truth that
-   moves with the face when a fallback is swapped in. *)
+   moves with the face when a fallback is swapped in. The units per em of an absent face read 0
+   here (the empty face states 16, the least a parsed face carries). *)
 implement font_get_units(f) =
     case+ f of
     | @FONT(s) => let
-            val value = s.info.info.units
+            val value = present_units(s.info)
         in
             fold@(f);
             value
@@ -186,7 +189,7 @@ implement font_get_fallback_glyph_count(f) =
 implement font_get_fallback_units(f) =
     case+ f of
     | @FONT(s) => let
-            val value = s.fb_info.info.units
+            val value = present_units(s.fb_info)
         in
             fold@(f);
             value
@@ -204,7 +207,7 @@ implement font_get_symbol_glyph_count(f) =
 implement font_get_symbol_units(f) =
     case+ f of
     | @FONT(s) => let
-            val value = s.sy_info.info.units
+            val value = present_units(s.sy_info)
         in
             fold@(f);
             value
@@ -222,7 +225,7 @@ implement font_get_emoji_glyph_count(f) =
 implement font_get_emoji_units(f) =
     case+ f of
     | @FONT(s) => let
-            val value = s.em_info.info.units
+            val value = present_units(s.em_info)
         in
             fold@(f);
             value

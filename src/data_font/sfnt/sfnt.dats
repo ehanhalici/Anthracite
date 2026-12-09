@@ -996,7 +996,7 @@ fun face_info
     dir: SfntDirOf(m),
     t: int,
     outline: SfntOutlineKind,
-    units: SfntUnits,
+    units: SfntFaceUnits,
     ascender: SfntMetric,
     descender: SfntMetric,
     line_gap: SfntMetric,
@@ -1267,7 +1267,7 @@ in
     @{
         image = m,
         tables = 0,
-        units = 0,
+        units = 16,
         ascender = 0,
         descender = 0,
         line_gap = 0,

@@ -105,9 +105,12 @@ macdef SfntMetrics() = @{kind = SfntMetricsError(), code = 0, note = SfntNoteNon
 macdef SfntCharacterMap() = @{kind = SfntCharacterMapError(), code = 0, note = SfntNoteNone()}
 macdef SfntLocations() = @{kind = SfntLocationsError(), code = 0, note = SfntNoteNone()}
 
-(* A face's units per em: the head table's value is read as 16 .. 16384 (anything else rejects the face), and the
-   empty face has 0. The vertical metrics ascender, descender and line_gap are the hhea int16 words. *)
+(* A face's units per em: the head table's value is read as 16 .. 16384 (anything else rejects the face), so a
+   parsed face carries 16 <= u (SfntFaceUnits); the empty face (sfnt_info_empty) states 16, and the font's
+   getters answer 0 for an absent face (SfntUnits). The vertical metrics ascender, descender and line_gap are
+   the hhea int16 words. *)
 typedef SfntUnits = [u:nat | u <= 16384] int(u)
+typedef SfntFaceUnits = [u:int | 16 <= u; u <= 16384] int(u)
 typedef SfntMetric = [v:int | v >= ~32768; v <= 32767] int(v)
 
 (* The parsed face of an image of n bytes (image = n, the length it was parsed at). Every span lies inside the image; hmtx holds
@@ -116,6 +119,7 @@ typedef SfntMetric = [v:int | v >= ~32768; v <= 32767] int(v)
    into SfntLoca). These are the facts the lookups read under, so they need no check. *)
 typedef SfntInfoOf(n:int) = [g,m,ho,hl,lo,ll,e,go,gl,co,cl,u:nat][a,d,k:int |
     n <= SZ_MAX;
+    16 <= u;
     u <= 16384;
     a >= ~32768;
     a <= 32767;
