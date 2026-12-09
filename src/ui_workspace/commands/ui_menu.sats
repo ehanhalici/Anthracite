@@ -136,11 +136,12 @@ fun is_sub_none(s: SubmenuL1): bool
 fun sub_menu_eq(a: SubmenuL1, b: SubmenuL1): bool
 fun menu_var_count(mv: MenuVariant): [n:nat | n <= 10] int(n)
 fun menu_sub_count(sub: SubmenuL1): [n:nat | n <= 9] int(n)
-(* Pixel offset of row idx from the menu top (separators included). *)
-fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)): [y:nat] int(y)
-fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)): [y:nat] int(y)
-fun menu_var_height(mv: MenuVariant): [h:nat] int(h)
-fun menu_sub_height(sub: SubmenuL1): [h:nat] int(h)
+(* Pixel offset of row idx from the menu top (separators included); a row past the tenth, which
+   no menu has, reads as the tenth. *)
+fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)): [y:nat | y <= 366] int(y)
+fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)): [y:nat | y <= 366] int(y)
+fun menu_var_height(mv: MenuVariant): [h:nat | h <= 400] int(h)
+fun menu_sub_height(sub: SubmenuL1): [h:nat | h <= 400] int(h)
 fun menu_var_action(mv: MenuVariant, idx: int): ContextAction
 fun menu_sub_action(sub: SubmenuL1, idx: int): ContextAction
 fun menu_var_submenu(mv: MenuVariant, idx: int): SubmenuL1

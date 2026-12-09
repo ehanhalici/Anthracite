@@ -27,21 +27,18 @@ in
         ~1
 end
 
-(* A start that lies in [0, e], or ~1. *)
+(* A start that lies in [0, e], or ~1: the one parse above, tested against e. *)
 fn km_start{e:nat}(e: int(e), x: int): [k:int | ~1 <= k; k <= e] int(k) = let
-    val [k:int] k = airlock_int(x)
+    val k = km_nat(x)
 in
-    if k >= 0 then (if k <= e then k else ~1) else ~1
+    if k <= e then k else ~1
 end
 
 (* A key code the keymap can hold, or ~1. *)
 fn km_key(x: int): [k:int | ~1 <= k; k <= KEYMAP_KEY_MAX] int(k) = let
-    val [k:int] k = airlock_int(x)
+    val k = km_nat(x)
 in
-    if k >= 0 then
-        (if k <= KEYMAP_KEY_MAX then k else ~1)
-    else
-        ~1
+    if k <= KEYMAP_KEY_MAX then k else ~1
 end
 
 implement keymap_seq(m1, k1, m2, k2) = @{m1 = m1, k1 = k1, m2 = m2, k2 = k2}

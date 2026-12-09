@@ -1,0 +1,90 @@
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+
+staload "mem.sats"
+staload "flag.sats"
+staload "os/cstr.sats"
+staload "core_render/render.sats"
+staload "data_font/resources/font.sats"
+staload "data_font/text/font_text_draw.sats"
+staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/commands/ui_menu.sats"
+
+(* A label's width comes from the font and has no static bound, so adding the paddings to it is the
+   one arithmetic that stays checked: it is here, apart from the strict file of the module
+   (ui_menu.dats). *)
+
+fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b] int(c) = if a > b then a else b
+
+fun menu_pad_r(has_sub: Toggle): [p:nat | p <= 36] int(p) =
+    if is_on(has_sub) then
+        UI_MENU_SUB_PAD_R
+    else
+        UI_MENU_PAD_R
+
+(* Rows of this menu keep room on the right for a check mark. *)
+fun var_has_mark(mv: MenuVariant): Toggle =
+    case+ mv of
+    | MenuVarSort() => On
+    | MenuVarEditText() => Off
+    | MenuVarImage() => Off
+    | MenuVarReadText() => Off
+    | MenuVarTreeItem() => Off
+    | MenuVarTreeEmpty() => Off
+
+fun measure_var_w_m{rem,b,i:nat | rem + i <= 10} .<rem>. (
+    rem: int(rem),
+    f: !Font,
+    r: !Rend,
+    mv: MenuVariant,
+    i: int(i),
+    best: int(b)
+): [w:nat] int(w) =
+    if rem = 0 then
+        best
+    else let
+        val lbl = menu_var_label(mv, i)
+        val tw = font_width(f, r, c_str_ptr(lbl), c_strlen(lbl))
+        val opens_sub = not(is_sub_none(menu_var_submenu(mv, i)))
+        val pr = menu_pad_r(toggle_of(opens_sub orelse is_on(var_has_mark(mv))))
+        val rw = tw + UI_MENU_PAD_L + pr
+    in
+        measure_var_w_m(rem - 1, f, r, mv, i + 1, nat_max(best, rw))
+    end
+
+implement menu_var_measure_width(f, r, mv) =
+    measure_var_w_m(menu_var_count(mv), f, r, mv, 0, UI_MENU_WIDTH)
+
+fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10} .<rem>. (
+    rem: int(rem),
+    f: !Font,
+    r: !Rend,
+    sub: SubmenuL1,
+    i: int(i),
+    best: int(b)
+): [w:nat] int(w) =
+    if rem = 0 then
+        best
+    else let
+        val lbl = menu_sub_label(sub, i)
+        val tw = font_width(f, r, c_str_ptr(lbl), c_strlen(lbl))
+        val rw = tw + UI_MENU_PAD_L + UI_MENU_PAD_R
+    in
+        measure_sub_w_m(rem - 1, f, r, sub, i + 1, nat_max(best, rw))
+    end
+
+implement menu_sub_measure_width(f, r, sub) =
+    measure_sub_w_m(menu_sub_count(sub), f, r, sub, 0, UI_MENU_SUB_MIN_WIDTH)
+
+implement menu_compute_width(f, r) = let
+    val r1 = nat_max(
+        menu_var_measure_width(f, r, MenuVarEditText),
+        menu_var_measure_width(f, r, MenuVarImage)
+    )
+    val r2 = nat_max(r1, menu_var_measure_width(f, r, MenuVarTreeItem))
+    val s1 =
+        nat_max(menu_sub_measure_width(f, r, SubFormat), menu_sub_measure_width(f, r, SubParagraph))
+in
+    nat_max(r2, nat_max(s1, menu_sub_measure_width(f, r, SubInsert)))
+end

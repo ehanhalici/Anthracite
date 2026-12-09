@@ -37,7 +37,7 @@
 "src/ingress" = 51
 "src/os" = 23
 "src/ui_workspace/application" = 269
-"src/ui_workspace/commands" = 29
+"src/ui_workspace/commands" = 9
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 7
 "src/ui_workspace/search" = 13
