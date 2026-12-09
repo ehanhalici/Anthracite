@@ -22,6 +22,7 @@ staload "os/selftest_fixture.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/input.sats"
+staload "foundation/pixel.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/application/ui.sats"
@@ -43,9 +44,24 @@ fun no_mods(): Mods = @{ctrl = false, shift = false, alt = false}
 
 fun ctrl_mods(): Mods = @{ctrl = true, shift = false, alt = false}
 
-fun pointer(btn: Btn, x: int, y: int): Pointer = @{btn = btn, x = x, y = y, mods = no_mods()}
+(* The cases place the pointer at points read from the view (plain ints); ingress admits a point
+   only within PX_MAX of the window, so a case point outside it stops the test. *)
+fun case_px(v0: int): Px = let
+    val v = airlock_int(v0)
+in
+    if v >= PX_MIN_VALUE then (
+        if v <= PX_MAX_VALUE then
+            v
+        else
+            exit_errmsg(1, "mouse_event: point beyond PX_MAX\n")
+    ) else
+        exit_errmsg(1, "mouse_event: point beyond PX_MAX\n")
+end
 
-fun spot(x: int, y: int): Spot = @{x = x, y = y, mods = no_mods()}
+fun pointer(btn: Btn, x: int, y: int): Pointer =
+    @{btn = btn, x = case_px(x), y = case_px(y), mods = no_mods()}
+
+fun spot(x: int, y: int): Spot = @{x = case_px(x), y = case_px(y), mods = no_mods()}
 
 (* ---- Checks ---------------------------------------------------------------------------- *)
 
@@ -214,10 +230,10 @@ fun wheel_scroll(pf: !Ingress | a: !App): int = let
     val top = number_is(a, TreeScroll, 0, "wheel_up_stops_at_first_row")
     val px = number_of(a, DocFontPx)
     val note_x = iadd(number_of(a, SidebarWidth), 200)
-    val grow = @{btn = BtnWheelUp, x = note_x, y = 300, mods = ctrl_mods()}: Pointer
+    val grow = @{btn = BtnWheelUp, x = case_px(note_x), y = 300, mods = ctrl_mods()}: Pointer
     val () = app_wheel(pf | a, grow, WIN_H)
     val larger = number_is(a, DocFontPx, iadd(px, 2), "ctrl_wheel_up_enlarges_note")
-    val shrink = @{btn = BtnWheelDown, x = note_x, y = 300, mods = ctrl_mods()}: Pointer
+    val shrink = @{btn = BtnWheelDown, x = case_px(note_x), y = 300, mods = ctrl_mods()}: Pointer
     val () = app_wheel(pf | a, shrink, WIN_H)
     val back = number_is(a, DocFontPx, px, "ctrl_wheel_down_restores_note")
     val tree = number_is(a, TreeScroll, 0, "ctrl_wheel_leaves_tree")

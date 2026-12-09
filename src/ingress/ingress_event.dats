@@ -4,6 +4,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "core_platform/input.sats"
@@ -18,7 +19,11 @@ staload "foundation/pixel.sats"
 
 (* The buffer holds n raw bytes the C side wrote (its logical length is not set),
    so the escape scan runs on the capacity-indexed view. *)
-fun has_esc_run{m:nat}{n,i:nat | n <= m; i <= n} .<n-i>. (b: !BufN(m), n: int(n), i: int(i)): bool =
+fun has_esc_run{m:nat | m <= SZ_MAX}{n,i:nat | n <= m; i <= n} .<n-i>. (
+    b: !BufN(m),
+    n: int(n),
+    i: int(i)
+): bool =
     if i >= n then
         false
     else if ieq(bufn_get(b, i), CHAR_ESC) then
@@ -28,7 +33,7 @@ fun has_esc_run{m:nat}{n,i:nat | n <= m; i <= n} .<n-i>. (b: !BufN(m), n: int(n)
 
 (* Keep tab, newline and printable bytes of the first n bytes, in place. The read
    index r and the write index w <= r are static facts. *)
-fun compact_loop{m:nat}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>. (
+fun compact_loop{m:nat | m <= SZ_MAX}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>. (
     b: !BufN(m),
     n: int(n),
     r: int(r),
@@ -99,27 +104,35 @@ in
     EvRejected(e)
 end
 
+(* The one parse of a screen coordinate the C side reports (a window size, a pointer point): a
+   value within PX_MAX either side of the origin is a Px as it is; anything else is PX_REJECTED,
+   below every Px, so each caller tests the result where it used to test the raw value. *)
+stadef PX_REJECTED = ~16777217
+
+fun px_gate(v0: int): [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v) = let
+    val v = airlock_int(v0)
+in
+    if v >= PX_MIN_VALUE then
+        (if v <= PX_MAX_VALUE then v else ~16777217)
+    else
+        ~16777217
+end
+
 implement ingress_resize_of(w0, h0) = let
-    val w = airlock_int(w0)
-    val h = airlock_int(h0)
+    val w = px_gate(w0)
+    val h = px_gate(h0)
 in
     if w > 0 then (
-        if w <= PX_MAX_VALUE then (
-            if h > 0 then (
-                if h <= PX_MAX_VALUE then
-                    EvResize(w, h)
-                else
-                    dropped("x11.resize", IngressOutOfRange())
-            ) else
-                dropped("x11.resize", IngressOutOfRange())
-        ) else
+        if h > 0 then
+            EvResize(w, h)
+        else
             dropped("x11.resize", IngressOutOfRange())
     ) else
         dropped("x11.resize", IngressOutOfRange())
 end
 
 (* Buttons 1-3 press and release; anything else is not a button the C side reports. *)
-fun press_button(press: Press, button: int, x: int, y: int, mods: Mods): Event =
+fun press_button(press: Press, button: int, x: Px, y: Px, mods: Mods): Event =
     if ieq(button, 1) then
         EvButton(press, @{btn = BtnLeft, x = x, y = y, mods = mods})
     else if ieq(button, 2) then
@@ -129,7 +142,7 @@ fun press_button(press: Press, button: int, x: int, y: int, mods: Mods): Event =
     else
         dropped("x11.button", IngressOutOfRange())
 
-fun wheel_button(button: int, x: int, y: int, mods: Mods): Event =
+fun wheel_button(button: int, x: Px, y: Px, mods: Mods): Event =
     if ieq(button, 4) then
         EvWheel(@{btn = BtnWheelUp, x = x, y = y, mods = mods})
     else if ieq(button, 5) then
@@ -137,14 +150,39 @@ fun wheel_button(button: int, x: int, y: int, mods: Mods): Event =
     else
         dropped("x11.wheel", IngressOutOfRange())
 
+(* The pointer kinds ingress_pointer_of admits; its other kinds are malformed. *)
+datatype PointerKind =
+    | PointerDown
+    | PointerUp
+    | PointerWheel
+    | PointerMotion
+
+(* A point outside PX_MAX either side of the window is not one the X server reports. *)
+fun placed(kind: PointerKind, button: int, x0: int, y0: int, mods: Mods): Event = let
+    val x = px_gate(x0)
+    val y = px_gate(y0)
+in
+    if x >= PX_MIN_VALUE then (
+        if y >= PX_MIN_VALUE then (
+            case+ kind of
+            | PointerDown() => press_button(Pressed(), button, x, y, mods)
+            | PointerUp() => press_button(Released(), button, x, y, mods)
+            | PointerWheel() => wheel_button(button, x, y, mods)
+            | PointerMotion() => EvMotion(@{x = x, y = y, mods = mods})
+        ) else
+            dropped("x11.pointer", IngressOutOfRange())
+    ) else
+        dropped("x11.pointer", IngressOutOfRange())
+end
+
 implement ingress_pointer_of(kind, button, x, y, state) = let
     val mods = ingress_mods_of(state)
 in
     case+ kind of
-    | KindDown() => press_button(Pressed(), button, x, y, mods)
-    | KindUp() => press_button(Released(), button, x, y, mods)
-    | KindWheel() => wheel_button(button, x, y, mods)
-    | KindMotion() => EvMotion(@{x = x, y = y, mods = mods})
+    | KindDown() => placed(PointerDown(), button, x, y, mods)
+    | KindUp() => placed(PointerUp(), button, x, y, mods)
+    | KindWheel() => placed(PointerWheel(), button, x, y, mods)
+    | KindMotion() => placed(PointerMotion(), button, x, y, mods)
     | KindNone() => dropped("x11.pointer", IngressMalformed())
     | KindClose() => dropped("x11.pointer", IngressMalformed())
     | KindResize() => dropped("x11.pointer", IngressMalformed())

@@ -3,7 +3,7 @@
    Pure types, no C: the core and the UI read key, pointer and modifier fields
    from these records and never see the raw event (src/core_platform/x11.sats).
    ingress_next_event (src/ingress/ingress.sats) builds them, once, in one place. *)
-staload "foundation/int_kinds.sats"
+staload "foundation/pixel.sats"
 
 (* The kind of an event, for the repaint decision of the loop. *)
 datatype EvKind =
@@ -82,17 +82,18 @@ datatype Press =
       Pressed
     | Released
 
-(* A button or wheel event at a window point. *)
+(* A button or wheel event at a window point. The point is a screen coordinate (Px), negative
+   left of or above the window; ingress admits it once (ingress_pointer_of). *)
 typedef Pointer = @{
     btn = Btn,
-    x = ScreenX,
-    y = ScreenY,
+    x = Px,
+    y = Px,
     mods = Mods
 }
 
 (* A pointer motion to a window point. *)
 typedef Spot = @{
-    x = ScreenX,
-    y = ScreenY,
+    x = Px,
+    y = Px,
     mods = Mods
 }

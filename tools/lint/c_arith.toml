@@ -34,7 +34,7 @@
 "src/data_font/text/span" = 17
 "src/data_text/bidi" = 1
 "src/data_text/line_break" = 1
-"src/ingress" = 51
+"src/ingress" = 50
 "src/os" = 23
 "src/ui_workspace/application" = 269
 "src/ui_workspace/commands" = 1
