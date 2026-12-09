@@ -15,18 +15,7 @@ macdef EMBED_BUDGET = 64000
 macdef LINE_QUOTA_MAX = 4096
 macdef EMBED_QUOTA_MAX = 64
 
-(* A natural quotient by a positive divisor is natural and at most the dividend (prelude DIVMOD lemmas). *)
-prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] void = let
-    prval [q:int,r:int] pdm = divmod_istot{x,y}()
-    prval () = divmod_mul_elim(pdm)
-    prval pq = divmod_elim(pdm)
-    prval [e:int] pe = mul_istot{q,y - 1}()
-    prval () = mul_nat_nat_nat(pe)
-    prval p1 = mul_make{q,1}()
-    prval pall = mul_distribute(pe, p1)
-    prval () = mul_isfun(pall, pq)
-in
-end
+#include "foundation/quotient.hats"
 
 (* Microseconds from start to stop: 0 when stop is not after start, 2 s at most. *)
 fun elapsed_us(start: Tick, stop: Tick): ElapsedUs = let

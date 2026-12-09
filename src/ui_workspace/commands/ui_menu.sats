@@ -5,7 +5,6 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/pixel.sats"
 
-fun draw_menu(f: !Font, r: !Rend, menu: MenuKind, menux: int, menuy: int, menuw: int): void
 fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
 (* One key press on a line editor (prompt, query, vault path): text is what it typed (after
    the ingress text filter), empty for a key that typed nothing; sel is the editor's caret and

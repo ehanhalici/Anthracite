@@ -1,5 +1,5 @@
-(* A natural over a positive divisor (the pixel metrics of data_font, the search panel rows): the
-   named arith_ndiv, so a strict and a plain file divide alike. *)
+(* A natural over a positive divisor (the pixel metrics of data_font, the search panel rows, the
+   render gate and the work rate): the named arith_ndiv, so a strict and a plain file divide alike. *)
 (* A natural quotient by a positive divisor is natural and at most the dividend (prelude DIVMOD lemmas). *)
 prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] void = let
     prval [q:int,r:int] pdm = divmod_istot{x,y}()

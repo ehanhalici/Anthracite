@@ -67,36 +67,12 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
 fun label_px(f: !Font, r: !Rend, text: string): PxNat =
     font_width(f, r, c_str_ptr(text), c_strlen(text))
 
-fun wider(a: int, b: int): int = if igt(a, b) then a else b
-
-fun icon_slot(f: !Font, r: !Rend, text: string): int = arith_add(label_px(f, r, text), 44)
-
 fun side_btn_width(f: !Font, r: !Rend): PxNat = UI_TOPBAR_ICON_SZ
 
 fun mode_slot(f: !Font, r: !Rend, text: string): PxSumNat = arith_add(label_px(f, r, text), 38)
 
 fun mode_btn_width(f: !Font, r: !Rend): PxSumNat =
     max(mode_slot(f, r, "Düzenle"), mode_slot(f, r, "Okuma"))
-
-fun menu_slot(f: !Font, r: !Rend, text: string): int = arith_add(label_px(f, r, text), 36)
-
-fun menu_w_pair(f: !Font, r: !Rend, a: string, b: string): int =
-    wider(menu_slot(f, r, a), menu_slot(f, r, b))
-
-fun menu_w_text(f: !Font, r: !Rend): int =
-    wider(menu_slot(f, r, "Biçimlendirmeyi Temizle"), menu_w_pair(f, r, "Yapıştır", "Kopyala"))
-
-fun menu_w_image(f: !Font, r: !Rend): int =
-    wider(
-        menu_slot(f, r, "Dokümandan Kaldır"),
-        menu_w_pair(f, r, "Dosya Konumunu Aç", "Görseli Kopyala")
-    )
-
-fun menu_w_tree(f: !Font, r: !Rend): int =
-    wider(
-        menu_w_pair(f, r, "Yeni Klasör Oluştur", "Yeni Dosya Oluştur"),
-        menu_w_pair(f, r, "Yeniden Adlandır", "Sil")
-    )
 
 fun menu_width(f: !Font, r: !Rend): PxSumNat = menu_compute_width(f, r)
 
