@@ -343,33 +343,41 @@ implement ingress_env_path(pf | name, fallback) =
             ""
         end
 
-(* A reading of the monotonic clock as an Instant: its whole seconds and the nanoseconds
-   past them pass the airlock as natural numbers, and the Instant is rebuilt from them, so
-   it is proven not negative. A negative reading cannot be a time: it is rejected and read
-   as 0 (fallback clock_zero). *)
-fun instant_of(t: lint): Instant = let
+(* A reading of the monotonic clock: its whole seconds and the nanoseconds past them pass
+   the airlock as natural numbers below their ranges, so the Instant rebuilt from them is
+   proven not negative. A reading outside them cannot be a time: it is rejected and read as
+   0 (fallback clock_zero). *)
+fun tick_of(t: lint): Tick = let
     val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
     val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
 
-    fun rejected(): Instant = let
+    fun rejected(): Tick = let
         val () = ingress_reject("clock", IngressOutOfRange(), "clock_zero")
     in
-        0L
+        @{seconds = 0, nanos = 0}
     end
 in
     if seconds >= 0 then
-        if nanoseconds >= 0 then let
-            val whole: [w:nat] lint(w) =
-                g1int2int_int_lint(seconds) * g1int2int_int_lint(1000000000)
-        in
-            whole + g1int2int_int_lint(nanoseconds)
-        end else
+        if nanoseconds >= 0 then
+            if nanoseconds < 1000000000 then
+                @{seconds = seconds, nanos = nanoseconds}
+            else
+                rejected()
+        else
             rejected()
     else
         rejected()
 end
 
-fun clock_read(): Instant = instant_of(mono_ns())
+fun instant_of(k: Tick): Instant = let
+    val whole: [w:nat] lint(w) = g1int2int_int_lint(k.seconds) * g1int2int_int_lint(1000000000)
+in
+    whole + g1int2int_int_lint(k.nanos)
+end
+
+fun clock_read(): Instant = instant_of(tick_of(mono_ns()))
+
+implement ingress_tick(pf | ) = tick_of(mono_ns())
 
 implement ingress_now(pf | ) = clock_read()
 

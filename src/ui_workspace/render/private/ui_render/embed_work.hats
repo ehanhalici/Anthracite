@@ -1,9 +1,5 @@
-(* Background embed work a draw pass may do, in grants of work_allow (loading an embed and
-   laying it out take one each); the rest waits for the next frame, which follows at once while
-   work is pending. *)
+(* The share of a pass before the shell measured any (cache_work_quota_default). *)
 macdef EMBED_BACKGROUND_QUOTA = 8
-(* Off-screen lines of a deferred document a draw pass may shape when no worker thread shapes
-   them (the first one always); the rest wait for the next frame. *)
 macdef VISUAL_WRAP_BACKGROUND_QUOTA = 64
 (* Below this size a full wrap costs less than a frame (~2 ms/KB in Release on the
    fixture), so small documents are shaped synchronously and finish in one frame. *)
@@ -85,10 +81,15 @@ in
 end
 
 (* A frame that finds its work node at the head refreshes it in place (no node per frame). *)
-implement cache_work_begin(cache, now) = let
+implement cache_work_quota_default() =
+    @{embeds = EMBED_BACKGROUND_QUOTA, lines = VISUAL_WRAP_BACKGROUND_QUOTA}
+
+fun work_quota_none(): WorkQuota = @{embeds = 0, lines = 0}
+
+implement cache_work_begin(cache, now, quota) = let
     val state: EmbedWorkState = @{
         enabled = true,
-        quota = EMBED_BACKGROUND_QUOTA,
+        quota = quota,
         pending = false,
         scope = work_scope_empty(),
         now = now
@@ -115,7 +116,13 @@ end
 fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
     case+ cache of
     (* without a begun pass no background work is scheduled (the scope is inactive) *)
-    | CNil() => @{enabled = false, quota = 0, pending = false, scope = work_scope_empty(), now = 0L}
+    | CNil() => @{
+            enabled = false,
+            quota = work_quota_none(),
+            pending = false,
+            scope = work_scope_empty(),
+            now = 0L
+        }
     | CWork(state, pins, rest) => state
     | CCons(p, t, w, h, rest) => work_state(rest)
     | CEmbed(p, s, d, w, h, rest) => work_state(rest)
@@ -167,6 +174,36 @@ in
     state.now
 end
 
+implement cache_work_left(cache) = let
+    val state = work_state(cache)
+in
+    state.quota
+end
+
+(* The lines of the pass's quota a background wrap may shape. *)
+fun work_lines_left(cache: !Cache): WorkUnits = let
+    val state = work_state(cache)
+in
+    state.quota.lines
+end
+
+fun lines_after{l,s:nat | l <= WORK_QUOTA_MAX}(left: int(l), shaped: int(s)): WorkUnits =
+    if shaped < left then
+        arith_sub(left, shaped)
+    else
+        0
+
+fun embeds_after{l:nat | l <= WORK_QUOTA_MAX}(left: int(l)): WorkUnits =
+    if left > 0 then arith_sub(left, 1) else 0
+
+(* A background wrap shaped `shaped` lines (the first one even on an empty quota). *)
+fun work_spend_lines(cache: !Cache, shaped: Nat): void = let
+    var state: EmbedWorkState = work_state(cache)
+    val () = state.quota.lines := lines_after(state.quota.lines, shaped)
+in
+    work_update(cache, state)
+end
+
 (* A background embed spends one unit of the pass's quota; with none left it waits for the
    next frame (pending). *)
 fun work_allow(cache: !Cache): bool = let
@@ -175,11 +212,11 @@ in
     if not(state.scope.active) orelse state.scope.foreground then
         true
     else let
-        val left = state.quota
+        val left = state.quota.embeds
         val allowed: bool = left > 0
         val () =
             if left > 0 then
-                state.quota := arith_sub(left, 1)
+                state.quota.embeds := embeds_after(left)
             else
                 state.pending := true
         val () = work_update(cache, state)

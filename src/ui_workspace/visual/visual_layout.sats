@@ -44,7 +44,7 @@ datavtype VisualShaped =
    not carry the visual node index kept after the rows (doc_visual_index): whenever count > 0 the
    caller marks first..last (doc_layout_mark_rows), so the next layout rebuilds the index. *)
 typedef VisualWrapped = @{
-    count = [c:nat] int(c),
+    count = [c:nat | c <= DOC_LINE_MAX] int(c),
     first = int,
     last = int
 }
@@ -103,9 +103,10 @@ fun visual_layout_prepare_band{nD1,tD1:nat}(
     view: VisualViewport
 ): [h:nat] int(h)
 (* One background step: shapes at most quota pending lines (the first one always) below, then
-   above the viewport band; with worker threads it splices what they finished and queues more
-   instead. Lines still pending afterwards (visual_layout_pending > 0) are the next step's work:
-   the step reads no clock, the shell's frame loop decides when it runs again. *)
+   above the viewport band, and returns how many it shaped; with worker threads it splices what
+   they finished and queues more instead (0 shaped here). Lines still pending afterwards
+   (visual_layout_pending > 0) are the next step's work: the step reads no clock, the shell
+   sizes the quota and decides when it runs again. *)
 fun visual_layout_background{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -114,7 +115,7 @@ fun visual_layout_background{nD1,tD1:nat}(
     mode: ViewMode,
     view: VisualViewport,
     quota: WrapBudget
-): void
+): [n:nat | n <= DOC_LINE_MAX + DOC_LINE_MAX] int(n)
 (* Lines still holding a placeholder row; 0 when no rows are stored. *)
 fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 fun visual_layout_key{nD1,tD1:nat}(

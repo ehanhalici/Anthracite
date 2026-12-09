@@ -537,8 +537,10 @@ fun background{nD1,tD1:nat}(
     read: bool
 ): void = let
     val view = view_of(d)
+    (* the lines shaped: the frames below ask the pending count *)
+    val _ = visual_layout_background(f, r, d, width, mode_of(read), view, BACKGROUND_QUOTA)
 in
-    visual_layout_background(f, r, d, width, mode_of(read), view, BACKGROUND_QUOTA)
+    ()
 end
 
 fun frame{nD1,tD1:nat}(

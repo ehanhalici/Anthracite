@@ -548,15 +548,16 @@ implement prepare_document_layout(f, d, cache, r, vault, lh, width, mode) =
     if not(deferred_wrap(d, cache)) then
         prepare_document_layout_now(f, d, cache, r, vault, lh, width, mode)
     else let
-        val () = visual_layout_background(
+        val shaped = visual_layout_background(
             f,
             r,
             d,
             width,
             mode,
             scope_viewport(cache),
-            VISUAL_WRAP_BACKGROUND_QUOTA
+            work_lines_left(cache)
         )
+        val () = work_spend_lines(cache, shaped)
         val height = prepare_document_layout_now(f, d, cache, r, vault, lh, width, mode)
         val () =
             if igt(visual_layout_pending(d), 0) then

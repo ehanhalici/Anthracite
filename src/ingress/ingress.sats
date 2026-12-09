@@ -198,6 +198,8 @@ fun ingress_worker_env_path(w: !WorkerIngress | name: string, fallback: string):
 
 (* The monotonic clock. *)
 fun ingress_now(pf: !Ingress | (*none*) ): Instant
+(* The same reading as seconds and nanoseconds (foundation/instant.sats, Tick). *)
+fun ingress_tick(pf: !Ingress | (*none*) ): Tick
 (* A time source for the profile's phase timers (foundation/instant.sats). *)
 fun ingress_clock(pf: !Ingress | (*none*) ): Clock
 (* The resident memory of the process in KiB: 0 when the system does not report it. *)

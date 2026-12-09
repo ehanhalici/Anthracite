@@ -59,12 +59,23 @@ typedef EmbedWorkScope = @{
     band = EmbedWorkBand
 }
 
-(* now: the time of the frame being drawn; quota: the background embeds the draw pass may
-   still load or lay out (cache_work_begin grants a pass its share; work left over sets
-   pending, and the shell draws the next frame at once). No clock is read for it. *)
+(* One draw pass's share of background work, in the units the work counts: grants of
+   work_allow (loading an embed and laying it out take one each) and off-screen lines a
+   deferred document may shape when no worker thread shapes them. The shell sizes it from
+   the time it measured for earlier passes (application work_rate); the core reads no clock. *)
+stadef WORK_QUOTA_MAX = 4096
+typedef WorkUnits = [q:nat | q <= WORK_QUOTA_MAX] int(q)
+
+typedef WorkQuota = @{
+    embeds = WorkUnits,
+    lines = WorkUnits
+}
+
+(* now: the time of the frame being drawn; quota: what the draw pass may still do (work left
+   over sets pending, and the shell draws the next frame at once). *)
 typedef EmbedWorkState = @{
     enabled = bool,
-    quota = [q:nat] int(q),
+    quota = WorkQuota,
     pending = bool,
     scope = EmbedWorkScope,
     now = Instant
@@ -130,9 +141,13 @@ datavtype CacheList(n:int) =
 
 vtypedef Cache = [n:nat] CacheList(n)
 
-(* A draw pass begins: now is its frame's time (read by the shell through ingress); the pass
-   gets a fresh background work quota (one step of the frame's embed and shaping work). *)
-fun cache_work_begin(cache: &Cache >> _, now: Instant): void
+(* A draw pass begins: now is its frame's time (read by the shell through ingress), quota its
+   share of the background work (one step of the frame's embed and shaping work). *)
+fun cache_work_begin(cache: &Cache >> _, now: Instant, quota: WorkQuota): void
+(* What the pass begun last has left of its quota (nothing before any pass). *)
+fun cache_work_left(cache: !Cache): WorkQuota
+(* The share of a pass before anything was measured: 8 grants and 64 lines. *)
+fun cache_work_quota_default(): WorkQuota
 (* The time of the frame begun last (0 before any frame). *)
 fun cache_frame_now(cache: !Cache): Instant
 fun cache_work_pending(cache: !Cache): bool

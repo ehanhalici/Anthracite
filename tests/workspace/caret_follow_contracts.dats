@@ -146,7 +146,7 @@ fun probe{n:nat}(f: !Font, ts: !TabList(n), e: &Env): Probe =
     | TCons(d, _, _, sc, _) => probe_doc(f, d, sc, e)
 
 fun frame(f: !Font, r: !Rend, ts: Tabs, e: &Env): Tabs = let
-    val () = cache_work_begin(e.cache, test_now())
+    val () = cache_work_begin(e.cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, FRAME_WIDTH, FRAME_HEIGHT)
     val drawn = test_draw_focus(
         f,

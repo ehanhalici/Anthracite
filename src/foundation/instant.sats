@@ -12,4 +12,13 @@
    A Clock reads the monotonic clock and nothing else; it is not the Ingress capability
    and opens no other door. *)
 typedef Instant = [n:nat] lint(n)
+(* The same reading as whole seconds and the nanoseconds past them, for the shell's own
+   int arithmetic on short spans (application work_rate): no lint operation needed. *)
+stadef TICK_NANOS = 1000000000
+
+typedef Tick = @{
+    seconds = Nat,
+    nanos = [n:nat | n < TICK_NANOS] int(n)
+}
+
 typedef Clock = () -<fun1> Instant

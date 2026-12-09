@@ -220,15 +220,8 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: int, h: int): void =
             fold@(a)
         end
 
-(* One drawing of the frame: its panes, sidebar and overlays, as the cache's work begins. *)
-fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
-    val () =
-        case+ a of
-        | @APP(s) => let
-                val () = cache_work_begin(s.cache, s.now)
-            in
-                fold@(a)
-            end
+(* One drawing of the frame: its panes, sidebar and overlays. *)
+fun draw_pass_body(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
     val t_panes = performance_mark(rend_clock(r))
     val () = draw_panes(pf | f, r, a, w, h)
     val () = performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_PANES, t_panes)
@@ -251,6 +244,38 @@ fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void 
     val () = ui_draw_notice(f, r, a, w, h)
 in
     performance_mark_end(rend_clock(r), PERF_PHASE_DRAW_OVERLAYS, t_over)
+end
+
+(* The pass's share of the background work, sized from the passes timed so far. *)
+fun work_pass_begin(a: !App): WorkQuota =
+    case+ a of
+    | @APP(s) => let
+            val quota = work_rate_quota(s.work_rate)
+            val () = cache_work_begin(s.cache, s.now, quota)
+        in
+            fold@(a);
+            quota
+        end
+
+(* The pass ran from start to now: what it used of its share teaches the cost of a unit. *)
+fun work_pass_end(pf: !Ingress | a: !App, quota: WorkQuota, start: Tick): void =
+    case+ a of
+    | @APP(s) => let
+            val stop = ingress_tick(pf | )
+            val left = cache_work_left(s.cache)
+            val () = s.work_rate := work_rate_learn(s.work_rate, quota, left, start, stop)
+        in
+            fold@(a)
+        end
+
+(* One drawing of the frame as the cache's work begins: the shell times it to size the next
+   pass's background work (the core reads no clock). *)
+fun draw_pass(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: int, h: int): void = let
+    val start = ingress_tick(pf | )
+    val quota = work_pass_begin(a)
+    val () = draw_pass_body(pf | f, r, a, w, h)
+in
+    work_pass_end(pf | a, quota, start)
 end
 
 (* What the renderer asked during the pass is answered (render_settle); true when it did ask. *)

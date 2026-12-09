@@ -193,7 +193,7 @@ fun paint{nD1,tD1:nat}(
     scroll: int
 ): @(lint, lint, lint) = let
     val t0 = mono_ns()
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, VIEW_WIDTH_PIXELS, VIEW_HEIGHT_PIXELS)
     val () = test_draw_doc(
         f,

@@ -27,7 +27,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     val root = buf_make(0)
     var cache: Cache = CNil()
     var scratch = buf_make(0)
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, 640, 480)
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0, font_line_h(f), root, cache, scratch, mode)
     val lh = font_document_line_height(f, font_line_h(f))
@@ -36,7 +36,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     val correct = math_heights(d, doc_node_count(d), 0, lh)
     val () = performance_enable(1)
     val () = performance_reset()
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, 640, 480)
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0, font_line_h(f), root, cache, scratch, mode)
     val stable =

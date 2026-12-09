@@ -357,6 +357,7 @@ in
             inside = Off,
             item = 0
         },
+        work_rate = work_rate_start(),
         notice = buf_make(0)
     }
 end

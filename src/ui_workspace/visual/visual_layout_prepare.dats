@@ -213,7 +213,7 @@ fun wrap_stored{nD1,tD1:nat}(
     mode: ViewMode,
     range: VisualLineRange,
     budget: WrapBudget
-): [n:nat] int(n) = let
+): [n:nat | n <= DOC_LINE_MAX] int(n) = let
     var state = doc_visual_take(d)
 in
     case+ state of
@@ -246,7 +246,7 @@ fun wrap_range_within{nD1,tD1:nat}(
     mode: ViewMode,
     range: VisualLineRange,
     budget: WrapBudget
-): [n:nat] int(n) =
+): [n:nat | n <= DOC_LINE_MAX] int(n) =
     if not(font_text_active(f)) orelse not(stored_matches(f, d, width, mode)) then
         0
     else let
@@ -458,6 +458,30 @@ in
         end
 end
 
+(* The lines above the band get what the lines below left of the quota. *)
+fun background_above{nD1,tD1:nat}{q,b:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    width: int,
+    mode: ViewMode,
+    band: VisualLineRange,
+    quota: int(q),
+    below: int(b)
+): [n:nat | n <= DOC_LINE_MAX] int(n) =
+    if below < quota then
+        wrap_range_within(
+            f,
+            r,
+            d,
+            width,
+            mode,
+            @{first = 0, last = isub(band.first, 1)},
+            quota - below
+        )
+    else
+        0
+
 fun background_budget{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -466,7 +490,7 @@ fun background_budget{nD1,tD1:nat}(
     mode: ViewMode,
     band: VisualLineRange,
     quota: WrapBudget
-): void = let
+): [n:nat | n <= DOC_LINE_MAX + DOC_LINE_MAX] int(n) = let
     val below = wrap_range_within(
         f,
         r,
@@ -476,27 +500,18 @@ fun background_budget{nD1,tD1:nat}(
         @{first = iadd(band.last, 1), last = doc_nlines(d)},
         quota
     )
-    val above =
-        if below < quota then
-            wrap_range_within(
-                f,
-                r,
-                d,
-                width,
-                mode,
-                @{first = 0, last = isub(band.first, 1)},
-                quota - below
-            )
-        else
-            0
-in (* lines shaped: the budgeted background pass reports nothing, the next frame asks the pending count *)
-    seen_int(iadd(below, above))
+    val above = background_above(f, r, d, width, mode, band, quota, below)
+in
+    below + above
 end
 
 implement visual_layout_background(f, r, d, width, mode, view, quota) =
     if ile(visual_layout_pending(d), 0) orelse not(stored_matches(f, d, width, mode)) then
-        ()
-    else if visual_wrap_parallel_available() then
-        background_parallel(f, r, d, view_band(d, view))
-    else
+        0
+    else if visual_wrap_parallel_available() then let
+        (* the workers shaped what this step splices: no line of the quota is spent here *)
+        val () = background_parallel(f, r, d, view_band(d, view))
+    in
+        0
+    end else
         background_budget(f, r, d, width, mode, view_band(d, view), quota)

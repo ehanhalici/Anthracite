@@ -61,7 +61,7 @@ fun scheduler_drain{nD1,tD1:nat}{n:nat} .<n>. (
     if left = 0 then
         false
     else let
-        val () = cache_work_begin(cache, test_now())
+        val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
         val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
     in
         if cache_work_pending(cache) then
@@ -82,7 +82,7 @@ fun scheduler_anchor(
     val () = buf_free(changed)
     val scroll = iadd(doc_line_y(d, 3), 1)
     val tabs = TCons(d, buf_make(0), buf_make(0), scroll, TNil())
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val drawn = test_draw_focus(
         f,
         r,
@@ -118,11 +118,11 @@ fun hidden_embed_schedule(f: !Font, r: !Rend, root: !Buf): Nat = let
     val () = doc_toggle(d, node)
     var cache: Cache = CNil()
     var scratch: Buf = buf_make(256)
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
     val () = performance_enable(1)
     val () = performance_reset()
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
     val stable =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL
@@ -234,7 +234,7 @@ fun scheduler_visible_pins{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): bool = let
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
     val () = populate_views(26, f, r, d, cache, root, 0)
     var count: int = 0
@@ -291,7 +291,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     }
     val state: EmbedWorkState = @{
         enabled = true,
-        quota = 1000000,
+        quota = @{embeds = 4096, lines = 4096},
         pending = false,
         scope = scope,
         now = test_now()
@@ -304,7 +304,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val ready = not(cache_work_pending(cache))
     val () = performance_enable(1)
     val () = performance_reset()
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = overscan_closure_frame(f, r, d, root, cache, scratch)
     val warm =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL
@@ -360,7 +360,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     }
     val state: EmbedWorkState = @{
         enabled = true,
-        quota = 0,
+        quota = @{embeds = 0, lines = 64},
         pending = false,
         scope = scope,
         now = test_now()
@@ -377,7 +377,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     val drained = scheduler_drain(10, f, r, d, root, cache, scratch)
     val ready = cache_embed_stats(cache)
     val limited = ilt(ready.documents, 5)
-    val () = cache_work_begin(cache, test_now())
+    val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val chh = doc_layout_cache_height(d)
     val top = isub(chh, 120)
     val tall = ige(top, 0)

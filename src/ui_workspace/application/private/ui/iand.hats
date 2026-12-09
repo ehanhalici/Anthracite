@@ -215,6 +215,9 @@ vtypedef App_record = @{
     (* where the last press landed: app_press reads it once, its rest (app_press_rest) goes on
        from it with the renderer *)
     press_hit = DownHit,
+    (* what one unit of the frame's background work cost in the passes timed so far: sizes the
+       next pass's quota (work_rate.sats) *)
+    work_rate = WorkRate,
     notice = Buf (* one line shown until the next key or click: a refused note (note_open.hats) *)
 }
 
