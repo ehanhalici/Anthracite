@@ -337,10 +337,10 @@ fun draw_image_viewer_info(
     f: !Font,
     r: !Rend,
     path: !Buf,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
+    pw: PxNat,
+    ph: PxPos,
     iw: int,
     ih: int,
     scratch: &Buf >> _
@@ -365,17 +365,17 @@ fun draw_image_viewer_tex(
     f: !Font,
     r: !Rend,
     path: !Buf,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
+    pw: PxNat,
+    ph: PxPos,
     tex: uint,
     iw: int,
     ih: int,
     scratch: &Buf >> _
 ): void = let
-    val mw = imax(32, isub(pw, 64))
-    val mh = imax(32, isub(ph, 80))
+    val mw = imax(32, arith_sub(pw, 64))
+    val mh = imax(32, arith_sub(ph, 80))
     var dw: int = 0
     var dh: int = 0
     val () = img_fit_dims(iw, ih, mw, mh, dw, dh)
@@ -391,10 +391,10 @@ fun draw_image_viewer_failed(
     f: !Font,
     r: !Rend,
     path: !Buf,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
+    pw: PxNat,
+    ph: PxPos,
     scratch: &Buf >> _
 ): void = let
     val p = buffer_c_string(path)
@@ -449,12 +449,12 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     r: !Rend,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
+    pw: PxNat,
+    ph: PxPos,
     sc: int,
-    lh: int,
+    lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -490,14 +490,21 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
             out_h
         )
 
+(* The document line height for a pane line height lh: the face's when text is shaped. *)
+fun document_line_px(f: !Font, lh: PxNat): PxSumNat =
+    if font_text_active(f) then
+        font_document_line_px(f, lh)
+    else
+        lh
+
 fun pending_anchor_scroll{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     doc: !DocOf(nD1, tD1),
-    ox: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    ox: PxSumNat,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     cache: &Cache >> _,
     scroll: int,
@@ -511,11 +518,7 @@ in
     else let
         val colx = editor_colx(f, r, ox, pw)
         val width = editor_colw(f, r, ox, pw)
-        val line_height =
-            if font_text_active(f) then
-                font_document_line_height(f, lh)
-            else
-                lh
+        val line_height = document_line_px(f, lh)
         (* Anchor the viewport on the target so a deferred document shapes the band
        around it instead of the whole file; lines above keep estimated heights. *)
         val state = work_state(cache)
@@ -523,7 +526,7 @@ in
             active = state.enabled,
             document = doc_identity(doc),
             anchorLine = line,
-            scroll = isub(idiv(line_height, 2), idiv(ph, 2)),
+            scroll = arith_sub(arith_ndiv(line_height, 2), arith_ndiv(ph, 2)),
             height = ph,
             foreground = true,
             childDelta = 0,
@@ -549,7 +552,7 @@ in
             scroll
         end else
             (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
-            imin(imax(0, isub(raw_height, line_height)), imax(0, centered))
+            imin(imax(0, arith_sub(raw_height, line_height)), imax(0, centered))
     end
 end
 
@@ -558,11 +561,11 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -737,7 +740,7 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         doc_line_step(d, line)
     else let
         prval () = doc_bounds(d)
-        val below = isub(doc_node_y_at(d, i), doc_line_y(d, line))
+        val below = arith_sub(doc_node_y_at(d, i), doc_line_y(d, line))
     in
         if is_kind(doc_node_kind_at(d, i), KEmbed) andalso igt(below, 0) then
             below

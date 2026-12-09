@@ -91,6 +91,10 @@ fun draw_tab_drag_overlay(
     end else
         ()
 
+(* The left pane's width: half the panes' width when split, all of it when not. *)
+fun pane_half{p:nat}(split: Toggle, pw: int(p)): [h:nat | h <= p] int(h) =
+    if is_on(split) then arith_ndiv(pw, 2) else pw
+
 fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let
@@ -105,11 +109,11 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): 
                     if s.sidew > max_sw then s.sidew := max_sw else ()
                 end else
                     ()
-            val sidew = if not(is_side_none(s.side)) then s.sidew else 0
+            val sidew = side_open_w(s)
             val ox = sidew
-            val pw = imax(1, isub(w, sidew))
+            val pw = max(1, arith_sub(w, sidew))
             val lh = font_line_h(f)
-            val half = if is_on(s.split) then idiv(pw, 2) else pw
+            val half = pane_half(s.split, pw)
             val () = rend_rect(r, 0, 0, w, h, col_bg())
             val () = draw_topbar_chrome(f, r, s, w)
             val () = draw_editor_panes(f, r, s, ox, half, w, h)

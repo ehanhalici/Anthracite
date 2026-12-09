@@ -6,6 +6,7 @@
 staload "ingress/ingress.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/application/render_effects.sats"
+staload "foundation/pixel.sats"
 
 macdef TEST_FRAME_PASSES = 64
 
@@ -115,11 +116,11 @@ fun test_focus_walk{n:nat} .<n>. (
     r: !Rend,
     ts: Tabs,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
@@ -160,11 +161,11 @@ fun test_draw_focus(
     r: !Rend,
     ts: Tabs,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,

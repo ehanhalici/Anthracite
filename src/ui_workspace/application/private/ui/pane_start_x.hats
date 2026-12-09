@@ -1,9 +1,9 @@
-fun pane_start_x(s: &App_record, w: int, pane: int): int = let
-    val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-    val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+fun pane_start_x(s: &App_record, w: PxPos, pane: int): int = let
+    val sidew = side_open_w(s)
+    val mid = pane_mid(sidew, w)
 in
     if is_on(s.split) andalso ieq(pane, 1) then
-        iadd(mid, 4)
+        arith_add(mid, 4)
     else
         topbar_tabs_x0(s)
 end
@@ -112,11 +112,11 @@ fun motion_tab_reorder(
     r: !Rend,
     x: int,
     y: int,
-    w: int
+    w: PxPos
 ): void =
     if ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
-        val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-        val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+        val sidew = side_open_w(s)
+        val mid = pane_mid(sidew, w)
         val p0 = tab_pane_at(s.tab_pane, s.dragi)
         val want_p =
             if is_on(s.split) then
@@ -157,10 +157,17 @@ fun motion_tab_reorder(
     end else
         ()
 
-fun motion_editor_drag(s: &App_record >> _, f: !Font, r: !Rend, x: int, y: int, w: int): void = let
+fun motion_editor_drag(
+    s: &App_record >> _,
+    f: !Font,
+    r: !Rend,
+    x: int,
+    y: int,
+    w: PxPos
+): void = let
     val () = font_set_px(f, s.doc_fontpx)
-    val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-    val pw0 = isub(w, sidew)
+    val sidew = side_open_w(s)
+    val pw0 = arith_sub(w, sidew)
     val half = if is_on(s.split) then idiv(pw0, 2) else pw0
     val ox =
         if is_on(s.focus) then
@@ -248,8 +255,8 @@ fun hover_focus_pane(s: &App_record >> _, x: Px, y: Px, w: PxPos): void =
         andalso is_off(s.vault_select)
         andalso is_off(s.settings_open)
     then let
-        val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-        val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+        val sidew = side_open_w(s)
+        val mid = pane_mid(sidew, w)
     in
         if ige(x, sidew) andalso ige(y, 0) then
             s.focus := toggle_of(ige(x, mid))
@@ -483,9 +490,9 @@ fun apply_tab_drop(pf: !Ingress | s: &App_record >> _, tab: int, count: int, dro
     end else
         ()
 
-fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: int, x: int, y: int): void = let
-    val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-    val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+fun on_up_drag_tab(pf: !Ingress | s: &App_record >> _, w: PxPos, x: int, y: int): void = let
+    val sidew = side_open_w(s)
+    val mid = pane_mid(sidew, w)
     val ti = s.dragi
     val n = tabs_len(s.tabs)
     val drop_x = if ige(x, 0) then x else s.hoverx
@@ -648,10 +655,10 @@ fun move_dragged_sidebar_buf(pf: !Ingress | s: &App_record >> _, y: int, dstp: &
     else
         ()
 
-fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: int): void =
+fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
-        val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-        val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+        val sidew = side_open_w(s)
+        val mid = pane_mid(sidew, w)
     in
         if ige(x, sidew) then (
             if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then

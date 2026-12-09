@@ -201,7 +201,7 @@ in
         ()
 end
 
-fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: int): void =
+fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
@@ -209,10 +209,14 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: int): void =
         andalso ige(s.hovery, 0)
         andalso ilt(s.hovery, s.tb_h)
     then let
-        val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-        val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+        val sidew = side_open_w(s)
+        val mid = pane_mid(sidew, w)
         val is_r = is_on(s.split) andalso ige(s.hoverx, mid)
-        val sx = if is_r then iadd(mid, 4) else topbar_tabs_x0(s)
+        val sx =
+            if is_r then
+                arith_add(mid, 4)
+            else
+                topbar_tabs_x0(s)
         val bx_btn = topbar_mode_btn_x(w, s.modew)
         val avail_w =
             if is_r then
@@ -313,8 +317,8 @@ end
 
 fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): void =
     if is_drag_file(s.drag) then let
-        val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-        val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+        val sidew = side_open_w(s)
+        val mid = pane_mid(sidew, w)
         val th = s.tb_h
         val eh = arith_sub(h, th)
     in
@@ -322,11 +326,11 @@ fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPo
             draw_file_drag_sidebar_target(f, r, s, h)
         else if is_on(s.split) then (
             if ige(s.hoverx, mid) then
-                draw_drop_target(f, r, mid, th, isub(w, mid), eh, "Sag Bolmede Ac")
+                draw_drop_target(f, r, mid, th, arith_sub(w, mid), eh, "Sag Bolmede Ac")
             else
-                draw_drop_target(f, r, sidew, th, isub(mid, sidew), eh, "Sol Bolmede Ac")
+                draw_drop_target(f, r, sidew, th, arith_sub(mid, sidew), eh, "Sol Bolmede Ac")
         ) else
-            draw_drop_target(f, r, sidew, th, isub(w, sidew), eh, "Bolmede Ac");
+            draw_drop_target(f, r, sidew, th, arith_sub(w, sidew), eh, "Bolmede Ac");
         draw_file_drag_ghost(f, r, s, w)
     end else
         ()

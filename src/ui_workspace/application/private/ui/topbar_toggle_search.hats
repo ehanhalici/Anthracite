@@ -479,16 +479,16 @@ fun handle_down_tab_bar_selection{n:nat}(
     hit: DownHit,
     tab_x0: int,
     bx: int,
-    w: int,
+    w: PxPos,
     ti: &int >> _,
     close: &bool >> _
 ): void = let
     val onbar = is_zone_topbar(hit.zone)
-    val sidew = if not(is_side_none(s.side)) then s.sidew else 0
-    val mid = iadd(sidew, idiv(isub(w, sidew), 2))
+    val sidew = side_open_w(s)
+    val mid = pane_mid(sidew, w)
     val is_r = is_on(s.split) andalso ige(hit.x, mid)
     val pane = (if is_r then 1 else 0)
-    val sx = (if is_r then iadd(mid, 4) else tab_x0)
+    val sx = (if is_r then arith_add(mid, 4) else tab_x0)
     val avail_w =
         if is_r then
             imax(40, isub(isub(bx, 6), sx))

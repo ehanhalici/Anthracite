@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/instant.sats"
 staload "foundation/int_kinds.sats"
+staload "foundation/pixel.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
@@ -336,11 +337,11 @@ fun draw_focus(
     r: !Rend,
     ts: Tabs,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -352,11 +353,11 @@ fun draw_focus_pane(
     r: !Rend,
     ts: Tabs,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -373,11 +374,11 @@ fun draw_right(
     ts: Tabs,
     split: Toggle,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
-    lh: int,
+    pw: PxNat,
+    ph: PxPos,
+    lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -480,10 +481,10 @@ fun draw_image_viewer(
     f: !Font,
     r: !Rend,
     path: !Buf,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
-    ph: int,
+    pw: PxNat,
+    ph: PxPos,
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void

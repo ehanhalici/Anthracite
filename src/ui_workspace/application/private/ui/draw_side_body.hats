@@ -302,9 +302,9 @@ fun draw_editor_right_pane(
     r: !Rend,
     s: &App_record >> _,
     ts: Tabs,
-    mid: int,
-    rw: int,
-    h: int
+    mid: PxSumNat,
+    rw: PxPos,
+    h: PxPos
 ): Tabs =
     if is_on(s.split) then let
         val () = font_set_px(f, s.fontpx)
@@ -312,7 +312,7 @@ fun draw_editor_right_pane(
         val () = font_set_px(f, s.doc_fontpx)
         val doc_lh = font_line_h(f)
         val doc_oy = pane_content_top_y(f, r, ts, s.righti, mid, rw, doc_top_y_of(s), doc_lh)
-        val doc_ph = imax(1, isub(h, doc_oy))
+        val doc_ph = pane_body_h(h, doc_oy)
         val () = draw_pane_doc_title(f, r, s, ts, mid, rw, s.righti, doc_lh)
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
         val r_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 1)
@@ -349,9 +349,9 @@ fun draw_editor_left_pane(
     r: !Rend,
     s: &App_record >> _,
     ts2: Tabs,
-    ox: int,
-    half: int,
-    h: int
+    ox: PxNat,
+    half: PxNat,
+    h: PxPos
 ): Tabs = let
     val active_left = toggle_of(not(is_on(s.split)) orelse is_off(s.focus))
     val () = font_set_px(f, s.fontpx)
@@ -359,7 +359,7 @@ fun draw_editor_left_pane(
     val () = font_set_px(f, s.doc_fontpx)
     val doc_lh = font_line_h(f)
     val doc_oy = pane_content_top_y(f, r, ts2, s.active, ox, half, doc_top_y_of(s), doc_lh)
-    val doc_ph = imax(1, isub(h, doc_oy))
+    val doc_ph = pane_body_h(h, doc_oy)
     val () = s.doc_top_y := doc_oy
     val () = s.doc_vh := doc_ph
     val () = draw_pane_doc_title(f, r, s, ts2, ox, half, s.active, doc_lh)
@@ -442,16 +442,16 @@ fun draw_editor_panes(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    ox: int,
-    half: int,
-    w: int,
-    h: int
+    ox: PxNat,
+    half: PxNat,
+    w: PxPos,
+    h: PxPos
 ): void = let
     val ts0 = s.tabs;
     val () = s.tabs := TNil()
     val ts = consume_editor_jump(s, ts0)
-    val mid = iadd(ox, half)
-    val right_w = imax(1, isub(w, mid))
+    val mid = arith_add(ox, half)
+    val right_w = max(1, arith_sub(w, mid))
     val () = sync_tab_pane(s.tab_pane, tabs_len(ts), s.split, s.righti)
     val () = validate_panes_len(s, tabs_len(ts))
     val () = app_sync_tab_hists(s, ts)

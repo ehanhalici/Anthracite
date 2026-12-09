@@ -79,7 +79,7 @@ fun on_down_tabs(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    w: int,
+    w: PxPos,
     hit: DownHit
 ): void = let
     val ts0 = s.tabs
@@ -172,7 +172,7 @@ fun down_zone(s: &App_record, button: Btn, x: int, y: int, sidew: int): DownZone
 fun down_hit(s: &App_record, b: Pointer): DownHit = let
     val x = b.x
     val y = b.y
-    val sidew = if not(is_side_none(s.side)) then s.sidew else 0
+    val sidew = side_open_w(s)
     val button = b.btn
     val item = arith_div(arith_sub(y, s.menuy), UI_MENU_ITEM_HEIGHT)
     val mw = menu_width_shown(s)

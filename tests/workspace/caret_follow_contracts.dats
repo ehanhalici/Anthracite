@@ -30,6 +30,7 @@
 #include "support/test_errors.hats"
 #include "common.hats"
 staload "airlock.sats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "os/cstr.sats"
 staload "os/fs.sats"
@@ -98,8 +99,8 @@ vtypedef Env = @{
     vault = Buf,
     cache = Cache,
     scratch = Buf,
-    width = int,
-    lh = int
+    width = PxNat,
+    lh = PxNat
 }
 
 (* What a frame left: the tab's scroll, the caret row (document y and height), the caret
@@ -1066,7 +1067,7 @@ fun with_tab(
     e: &Env,
     dir: string,
     name: string,
-    width: int,
+    width: PxNat,
     lines: @(int, int, int, int)
 ): Nat = let
     var ts: Tabs = tab_of(dir, name)

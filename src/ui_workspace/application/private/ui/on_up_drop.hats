@@ -1,4 +1,4 @@
-fun on_up_drop(pf: !Ingress | s: &App_record >> _, w: int, x: int, y: int): void =
+fun on_up_drop(pf: !Ingress | s: &App_record >> _, w: PxPos, x: Px, y: Px): void =
     case+ s.drag of
     | DragNone() => ()
     | DragSplit() => save_app_session(pf | s)

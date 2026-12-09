@@ -31,7 +31,7 @@ fun draw_missing_image(f: !Font, r: !Rend, shown: !Buf, colx: int, y: int, dh: i
     val () = buf_free(name)
     val () = buffer_append_string(msg, "]")
     val n = buf_len(msg)
-    val w = iadd(font_width_buf(f, r, msg, n), 16)
+    val w = arith_add(font_width_buf(f, r, msg, n), 16)
     val bh = imax(24, imin(dh, 48))
     val () = rend_rect(r, colx, y, w, bh, col_side())
     val () = ui_draw_border(r, colx, y, w, bh, 1, col_line())

@@ -680,6 +680,26 @@ end
 fun doc_top_y_of(s: &App_record): [y:int | y >= 72; y <= 2 * PX_MAX + 22] int(y) =
     arith_add(s.tb_h, s.hdr_h)
 
+(* The width the sidebar takes: its width when it is open, none when it is closed. *)
+fun side_open_w(s: &App_record): PxNat = if is_side_none(s.side) then 0 else s.sidew
+
+(* Half of d rounded toward zero, as C divides. *)
+fun px_half{d:int | ~PX_SUM_MAX <= d; d <= PX_SUM_MAX}(
+    d: int(d)
+): [q:int | d - 1 <= 2 * q; 2 * q <= d + 1] int(q) =
+    if d >= 0 then
+        arith_ndiv(d, 2)
+    else
+        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
+
+(* The divider between split panes: halfway across the window right of the sidebar. *)
+fun pane_mid{s:nat | s <= PX_MAX}{w:pos | w <= PX_MAX}(sidew: int(s), w: int(w)): PxNat =
+    arith_add(sidew, px_half(arith_sub(w, sidew)))
+
+(* A pane's document body below its top oy, in a window h tall: at least one pixel. *)
+fun pane_body_h{h:pos}{y:nat}(h: int(h), oy: int(y)): [p:pos | p <= h] int(p) =
+    if oy < h then arith_sub(h, oy) else 1
+
 (* The open menu's width: the measured one, or the default before the first measure. *)
 fun menu_width_shown(s: &App_record): PxSumNat = if s.menuw > 0 then s.menuw else UI_MENU_WIDTH
 

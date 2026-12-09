@@ -482,8 +482,11 @@ end
 fun doc_title_block_height{l:nat}{c:pos}(doc_lh: int(l), rows: int(c)): [h:nat] int(h) =
     UI_DOC_TITLE_TOP_PAD + doc_title_rows_h(rows, doc_title_row_h(doc_lh)) + UI_DOC_TITLE_BOTTOM_PAD
 
-fun doc_content_top_y{l:nat}{c:pos}(doc_top: int, doc_lh: int(l), rows: int(c)): int =
-    doc_top + doc_title_block_height(doc_lh, rows)
+fun doc_content_top_y{t:int | t >= 72}{l:nat}{c:pos}(
+    doc_top: int(t),
+    doc_lh: int(l),
+    rows: int(c)
+): [y:int | y >= 72] int(y) = doc_top + doc_title_block_height(doc_lh, rows)
 
 (* Copies title bytes [st, en) into tmp. *)
 fun doc_title_slice{s,e:nat | s <= e}(t: !Buf, st: int(s), en: int(e), tmp: &Buf >> _): void = let
@@ -740,16 +743,17 @@ in
 end
 
 (* The top of the document body in the pane at ox, pw wide, below its wrapped title. *)
-fun pane_content_top_y{l:nat}(
+fun pane_content_top_y{t:int | t >= 72}{l:nat}(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
     tab_idx: int,
     ox: int,
     pw: int,
-    doc_top: int,
+    doc_top: int(t),
     doc_lh: int(l)
-): int = doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
+): [y:int | y >= 72] int(y) =
+    doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
 
 fun draw_pane_doc_title{l:nat}(
     f: !Font,

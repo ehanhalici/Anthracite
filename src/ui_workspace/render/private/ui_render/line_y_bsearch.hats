@@ -233,7 +233,7 @@ end
 
 implement gutter_num_end_x(f, r, colx) = let
     val arr_x = arrow_pos_x(f, r, colx)
-    val gap = imax(6, idiv(font_arrow_w(f, r), 2))
+    val gap = imax(6, arith_ndiv(font_arrow_w(f, r), 2))
 in
     isub(arr_x, gap)
 end
