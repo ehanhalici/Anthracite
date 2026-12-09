@@ -221,13 +221,6 @@ fun ui_align_in_span_of{cw,tw:nat | tw <= cw}(
     centered: Toggle
 ): [dx:nat | dx + tw <= cw] int(dx)
 
-(* ui_align_in_span_of for a bool; callers outside this directory still pass one. *)
-fun ui_align_in_span{cw,tw:nat | tw <= cw}(
-    cw: int(cw),
-    tw: int(tw),
-    centered: bool
-): [dx:nat | dx + tw <= cw] int(dx)
-
 fun ui_draw_fitted_text(
     f: !Font,
     r: !Rend,

@@ -90,9 +90,6 @@ implement ui_align_in_span_of(cw, tw, centered) =
     | On() => (cw - tw) / 2
     | Off() => 0
 
-(* The face of callers outside this directory, which still hold a bool. *)
-implement ui_align_in_span(cw, tw, centered) = ui_align_in_span_of(cw, tw, toggle_of(centered))
-
 fun ui_draw_fitted_in{bwn,pl,pr:nat}(
     f: !Font,
     r: !Rend,

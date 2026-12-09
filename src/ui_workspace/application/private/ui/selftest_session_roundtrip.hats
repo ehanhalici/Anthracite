@@ -496,7 +496,7 @@ fun chk_span_proof_one{bw,pl,pr:nat}(bw: int(bw), pl: int(pl), pr: int(pr)): boo
     prval SpanFits() = pf_span
     val off_g = airlock_int0(off)
     val cw_g = airlock_int0(cw)
-    val dx = ui_align_in_span(cw, cw, true)
+    val dx = ui_align_in_span_of(cw, cw, On)
     val dx_g = airlock_int0(dx)
 in
     ige(off_g, 0)
