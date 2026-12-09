@@ -24,6 +24,17 @@ datatype FontSpanPartKind =
     | SpanLineEndPart
     | SpanSkipPart
 
+(* A text width in 26.6 units: the advance of a run or a part, and the total of a layout. The bound is 64 times
+   the largest pixel width SPAN_PX_MAX (PX_MAX - 1, foundation/pixel.sats), so a width read in pixels is a
+   screen coordinate. It is set once where the advances are summed (a run's advance where it becomes a part,
+   the running total where the parts are filled): a wider run or line is rejected there (SpanOverflow). Two
+   widths still add without overflow. *)
+stadef SPAN_PX_MAX = 16777215
+stadef SPAN_WIDTH_MAX = 1073741760
+typedef FontSpanAdvance = [w:nat | w <= SPAN_WIDTH_MAX] int(w)
+
+macdef SPAN_WIDTH_MAX_VALUE = 1073741760
+
 typedef FontSpanPart = @{
     kind = FontSpanPartKind,
     start = int,
@@ -31,13 +42,14 @@ typedef FontSpanPart = @{
     sourceStart = int,
     sourceEnd = int,
     level = int,
-    width = int,
+    width = FontSpanAdvance,
     x = int
 }
 
-(* The total advance of a layout is a natural number (the order step rejects a negative total) and the paragraph
-   direction is 0 (left-to-right) or 1 (right-to-left): both are written once, by an accepted build. *)
-typedef FontSpanWidth = [w:nat] int(w)
+(* The total advance of a layout is a width (the sum of its parts, bounded where they are filled) and the
+   paragraph direction is 0 (left-to-right) or 1 (right-to-left): both are written once, by an accepted
+   build. *)
+typedef FontSpanWidth = FontSpanAdvance
 typedef FontSpanDirectionOf = [d:int | d >= 0; d <= 1] int(d)
 
 (* The visual order table holds the n part indices in 4*n <= c bytes and c is a size (c <= SZ_MAX), so every walk over

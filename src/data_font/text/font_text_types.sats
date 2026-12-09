@@ -42,15 +42,27 @@ datatype FontTextIssue =
     | FontTextInactive
     | FontTextFailed
 
-typedef FontTextRead = @{
+(* The value is a natural at most m: a pixel width (m = SPAN_PX_MAX, a screen coordinate), a direction code
+   (m = 1) or a hit offset (no static bound). *)
+typedef FontTextReadOf(m:int) = [v:nat | v <= m] @{
     issue = FontTextIssue,
-    value = int,
+    value = int(v),
     error = FontSpanFailure
 }
 
-vtypedef FontTextResult = (FontTextSeal | FontTextRead)
+typedef FontTextRead = [v:nat] @{
+    issue = FontTextIssue,
+    value = int(v),
+    error = FontSpanFailure
+}
 
-fun font_text_valued(value: int): FontTextResult
-fun font_text_unready(): FontTextResult
-fun font_text_layout_error(error: FontSpanFailure): FontTextResult
+vtypedef FontTextResultOf(m:int) = (FontTextSeal | FontTextReadOf(m))
+vtypedef FontTextResult = (FontTextSeal | FontTextRead)
+(* The result of a draw or a width request: its value is a pixel width. *)
+vtypedef FontTextPixels = FontTextResultOf(SPAN_PX_MAX)
+
+fun font_text_valued{v:nat}(value: int(v)): FontTextResultOf(v)
+fun font_text_unready(): FontTextResultOf(0)
+fun font_text_layout_error(error: FontSpanFailure): FontTextResultOf(0)
 fun font_text_open(result: FontTextResult): FontTextRead
+fun font_text_open_pixels(result: FontTextPixels): FontTextReadOf(SPAN_PX_MAX)

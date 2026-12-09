@@ -19,36 +19,80 @@ staload "data_text/source/text_source.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_metrics.sats"
+staload "foundation/pixel.sats"
+
+(* A natural quotient by a positive divisor is natural and at most the dividend (prelude DIVMOD lemmas). *)
+prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] void = let
+    prval [q:int,r:int] pdm = divmod_istot{x,y}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval [e:int] pe = mul_istot{q,y - 1}()
+    prval () = mul_nat_nat_nat(pe)
+    prval p1 = mul_make{q,1}()
+    prval pall = mul_distribute(pe, p1)
+    prval () = mul_isfun(pall, pq)
+in
+end
+
+fun quotient{x:nat}{y:pos}(x: int(x), y: int(y)): [q:nat | q <= x] int(q) = let
+    prval () = quotient_le{x,y}()
+in
+    x / y
+end
+
+(* The face's units per em as a divisor: 1 when the face states none. *)
+fun divisor(units: SfntUnits): [d:pos | d <= 16384] int(d) = if units > 0 then units else 1
+
+(* A line of the face, ascender - descender + line gap, in font units: three metrics of 16 bits. *)
+fun line_span(
+    asc: SfntMetric,
+    desc: SfntMetric,
+    lgap: SfntMetric
+): [s:int | ~98303 <= s; s <= 98302] int(s) = asc - desc + lgap
+
+(* The line metrics of a size, in pixels: a metric of the face (|m| <= 98303 font units) times the
+   size (<= FONT_PX_MAX) over the units per em is at most 98303 * 96 pixels, a screen coordinate.
+   A negative product truncates toward 0, so it reads as no height (the callers' floor applies). *)
+fun scaled_metric{m:nat | m <= 98303}{s:int | ~m <= s; s <= m}(
+    metric: int(s),
+    px: FontPx,
+    units: SfntUnits
+): [h:int | h <= 9437088] int(h) = let
+    val (pf | numer) = arith_mul_bounded{98303,FONT_PX_MAX}(metric, px)
+    prval () = arith_mul_bound_lemma{98303,FONT_PX_MAX}(pf)
+in
+    if numer < 0 then
+        0
+    else
+        quotient(numer, divisor(units))
+end
 
 fun ttf_line_height(
-    px: int,
+    px: FontPx,
     units: SfntUnits,
     asc: SfntMetric,
     desc: SfntMetric,
     lgap: SfntMetric
-): int = let
-    val den: int = if igt(units, 0) then units else 1
-    val numer: int = imul(asc - desc + lgap, px)
-    val lh0: int = idiv(numer, den)
+): PxNat = let
+    val lh0 = scaled_metric{98303}(line_span(asc, desc, lgap), px, units)
 in
-    if ilt(lh0, 12) then 12 else lh0
+    if lh0 < 12 then 12 else lh0
 end
 
-fun ttf_ascent_px(px: int, units: SfntUnits, asc: SfntMetric): int = let
-    val den: int = if igt(units, 0) then units else 1
-    val ap: int = idiv(imul(asc, px), den)
+fun ttf_ascent_px(px: FontPx, units: SfntUnits, asc: SfntMetric): PxNat = let
+    val ap = scaled_metric{98303}(asc, px, units)
 in
-    if igt(ap, 0) then ap else 12
+    if ap > 0 then ap else 12
 end
 
 implement store_ttf_metrics(f) = let
     val want = font_get_px(f)
-    val px: int = if igt(want, 0) then want else 16
+    val px: FontPx = if want > 0 then want else 16
     val units = font_get_units(f)
     val asc = font_get_ascender(f)
     val desc = font_get_descender(f)
     val lgap = font_get_line_gap(f)
-    val () = font_set_px_val(f, px)
+    val () = font_set_px_of(f, px)
     val () = font_set_line_h(f, ttf_line_height(px, units, asc, desc, lgap))
     val () = font_set_ascender_px(f, ttf_ascent_px(px, units, asc))
     val () = font_set_has_ttf(f, On())
@@ -58,53 +102,60 @@ implement store_ttf_metrics(f) = let
 in
 end
 
-fun scaled_line_h(f: !Font, px: int): int = let
+(* The line height of a size from the face's metrics: two pixels more than the size when the face
+   states no units per em. *)
+fun line_of(f: !Font, px: FontPx): [h:int | h <= 9437088] int(h) = let
     val units = font_get_units(f)
-    val asc = font_get_ascender(f)
-    val desc = font_get_descender(f)
-    val lgap = font_get_line_gap(f)
-    val den = if igt(units, 0) then units else 1
-    val span = asc - desc + lgap
-    val numer: int = imul(span, px)
-    val lh0 =
-        if igt(units, 0) then
-            idiv(numer, den)
-        else
-            iadd(px, 2)
 in
-    if ilt(lh0, px) then px else lh0
+    if units > 0 then
+        scaled_metric{98303}(
+            line_span(font_get_ascender(f), font_get_descender(f), font_get_line_gap(f)),
+            px,
+            units
+        )
+    else
+        px + 2
 end
 
-fun scaled_asc_px(f: !Font, px: int): int = let
-    val units = font_get_units(f)
-    val den = if igt(units, 0) then units else 1
-    val ap =
-        if igt(units, 0) then
-            idiv(imul(font_get_ascender(f), px), den)
-        else
-            isub(px, 2)
+fun scaled_line_h(f: !Font, px: FontPx): PxNat = let
+    val lh0 = line_of(f, px)
 in
-    if igt(ap, 0) then ap else 12
+    if lh0 < px then px else lh0
 end
 
+(* The ascender of a size: two pixels less than the size when the face states no units per em. *)
+fun ascent_of(f: !Font, px: FontPx): [a:int | a <= 9437088] int(a) = let
+    val units = font_get_units(f)
+in
+    if units > 0 then
+        scaled_metric{98303}(font_get_ascender(f), px, units)
+    else
+        px - 2
+end
+
+fun scaled_asc_px(f: !Font, px: FontPx): [a:pos | a <= 9437088] int(a) = let
+    val ap = ascent_of(f, px)
+in
+    if ap > 0 then ap else 12
+end
+
+(* The configured or zoomed size: below 8 is 8, above 80 is 80. *)
+fun configured_px{i:int}(p: int(i)): [n:int | 8 <= n; n <= 80] int(n) =
+    if p < 8 then 8 else if p > 80 then 80 else p
+
+(* The configured or zoomed size is parsed once, here. *)
 implement font_set_px(f, px0) = let
-    val px =
-        if ilt(px0, 8) then
-            8
-        else if igt(px0, 80) then
-            80
-        else
-            px0
+    val px = configured_px(airlock_int(px0))
 in
-    if ieq(font_get_px(f), px) then
+    if font_get_px(f) = px then
         ()
     else let
         val lh = scaled_line_h(f, px)
         val ap = scaled_asc_px(f, px)
-        val () = font_set_px_val(f, px)
-        val () = font_set_line_h(f, if ilt(lh, 8) then 8 else lh)
+        val () = font_set_px_of(f, px)
+        val () = font_set_line_h(f, if lh < 8 then 8 else lh)
     in
-        font_set_ascender_px(f, if igt(ap, 0) then ap else 12)
+        font_set_ascender_px(f, ap)
     end
 end
 

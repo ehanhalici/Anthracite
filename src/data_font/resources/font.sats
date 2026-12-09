@@ -3,6 +3,7 @@ staload "effect/need.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "foundation/pixel.sats"
 
 typedef gmet = @{
     ax = int,
@@ -60,13 +61,23 @@ fun font_load_embedded_default(f: !Font): FaceUse
 fun font_has_fallback(f: !Font): bool
 fun font_has_ttf(f: !Font): Toggle
 fun font_set_px(f: !Font, px: int): void
-(* The pixel size: never negative (font_set_px_val rejects a negative one). *)
-fun font_get_px(f: !Font): [n:nat] int(n)
-(* A negative size is rejected visibly (event=font_set_px_val) and the stored size stays. *)
+
+(* A pixel size: at most FONT_PX_MAX. The sizes a Font is set to come from font_set_px (8..80, the
+   configured and zoomed size) and from the scaled draws (1..96); a size read back from outside the
+   Font enters through font_set_px_val, which refuses one out of range. *)
+stadef FONT_PX_MAX = 96
+typedef FontPx = [n:nat | n <= FONT_PX_MAX] int(n)
+
+fun font_get_px(f: !Font): FontPx
+(* A size outside 0..FONT_PX_MAX is rejected visibly (event=font_set_px_val) and the stored size
+   stays. *)
 fun font_set_px_val(f: !Font, v: int): void
-(* Line height and ascender in pixels, as stored by the metric setters: never negative. *)
-fun font_line_h(f: !Font): [n:nat] int(n)
-fun font_asc(f: !Font): [n:nat] int(n)
+(* A size already in range. *)
+fun font_set_px_of(f: !Font, v: FontPx): void
+(* Line height and ascender in pixels, as the metric setters compute them from the size and the
+   face's metrics: screen coordinates. *)
+fun font_line_h(f: !Font): PxNat
+fun font_asc(f: !Font): PxNat
 fun font_tex(f: !Font): uint
 
 (* The atlas is a square of FONT_ATLAS_SIDE pixels, fixed when the Font is opened (no writer of

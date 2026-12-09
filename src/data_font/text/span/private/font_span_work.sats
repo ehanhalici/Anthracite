@@ -33,7 +33,7 @@ fun font_span_set_part_at{n,i:nat | i < n}(
 ): void
 (* The same read at an index from outside the layout: one check (the process stops when out of range). *)
 fun font_span_part_at{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n), index: int(i)): FontSpanPart
-(* False when a running sum of the part widths (26.6 units) goes above the largest int. *)
+(* False when a running sum of the part widths (26.6 units) goes above a width (SPAN_WIDTH_MAX). *)
 fun font_span_total_fits{n:nat}(layout: !FontSpanLayoutOf(n)): bool
 fun font_span_shape(
     f: !Font,
@@ -61,7 +61,7 @@ fun font_span_space_shape(
 fun font_span_tab_place{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
-    pen: llint
+    pen: FontSpanAdvance
 ): Option_vt(FontSpanFailure)
 fun font_span_line_end_place{n,i:nat | i < n}(layout: !FontSpanLayoutOf(n), index: int(i)): void
 (* A bidi level is odd (right-to-left) when its low bit is set: the same for every int, negative ones included. *)

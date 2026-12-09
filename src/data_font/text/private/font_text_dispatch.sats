@@ -1,3 +1,4 @@
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_types.sats"
@@ -26,8 +27,8 @@ fun font_text_draw_raw{n:nat}(
     x: int,
     y: int,
     color: uint
-): FontTextResult
-fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)): FontTextResult
+): FontTextPixels
+fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)): FontTextPixels
 fun font_text_slice_source(b: !Buf, start: int, length: int): FontTextSource
 fun font_text_source_rejected(): int(0)
 fun font_text_draw_baseline(
@@ -38,7 +39,7 @@ fun font_text_draw_baseline(
     x: double,
     baseline: double,
     color: uint
-): FontTextResult
+): FontTextPixels
 fun font_text_scaled_buffer(
     f: !Font,
     r: !Rend,
@@ -49,11 +50,11 @@ fun font_text_scaled_buffer(
     color: uint,
     num: int,
     den: int
-): [n:nat] int(n)
+): PxNat
 fun font_text_scaled_width{k:nat}{a,d:pos}(
     f: !Font,
     b: !Buf,
     n: int(k),
     num: int(a),
     den: int(d)
-): [w:nat] int(w)
+): PxNat

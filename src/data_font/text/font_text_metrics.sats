@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/text/span/font_span_types.sats"
 
 (* The table holds 4*b slots of 13 words (52 bytes each): 208*b bytes for b buckets; the arena holds a
    bytes of keys. Both capacities are static indices, so a slot below 4*b and an arena range inside a
@@ -43,8 +44,9 @@ fun font_text_metrics_make_small(trace: bool): FontTextMetrics
 fun font_text_metrics_dispose(m: FontTextMetrics): void
 
 (* A lookup answers in a flat record (no box per query): @{found=true,value=v} or @{found=false,value=0}.
-   The flag is the index: a miss carries the value 0. *)
-typedef FontTextMetricRead = [f:bool][v:int | f || v == 0] @{
+   The flag is the index: a miss carries the value 0. A recorded value is a pixel width: the table keeps it in
+   the three low bytes of its word, so a read is below 2^24 by the type of a byte. *)
+typedef FontTextMetricRead = [f:bool][v:nat | v <= SPAN_PX_MAX; f || v == 0] @{
     found = bool(f),
     value = int(v)
 }
@@ -56,6 +58,7 @@ fun font_text_metrics_lookup(
     n: int,
     px: int
 ): FontTextMetricRead
+(* A value from outside the text engine (a contract test): one that is not a pixel width is not recorded. *)
 fun font_text_metrics_insert(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
@@ -63,6 +66,15 @@ fun font_text_metrics_insert(
     n: int,
     px: int,
     value: int
+): void
+(* The measured width of the engine, a pixel width by its type. *)
+fun font_text_metrics_insert_width(
+    m: &FontTextMetrics >> FontTextMetrics,
+    f: !Font,
+    b: !Buf,
+    n: int,
+    px: int,
+    value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ): void
 fun font_text_metric_key{n:nat | n <= SZ_MAX}(
     f: !Font,

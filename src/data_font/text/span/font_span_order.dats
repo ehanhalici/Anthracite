@@ -46,20 +46,12 @@ in
         font_span_order_broken{n}(@{count = 0, x = 0, ok = true})
 end
 
-(* The total advance is parsed once (it is the sum of the part widths): a negative one rejects the layout. *)
+(* The total advance is the walk's running advance, a width by its type. *)
 fun total_fits{n:nat}(layout: !FontSpanLayoutOf(n), final: FontSpanOrderStateOf(n)): bool =
     if final.ok then let
-        val x = airlock_int(final.x)
+        val () = total_put(layout, final.x)
     in
-        if x >= 0 then let
-            val () = total_put(layout, x)
-        in
-            true
-        end else let
-            val () = println!("event=font_span_order status=rejected reason=negative_total_width")
-        in
-            false
-        end
+        true
     end else
         false
 

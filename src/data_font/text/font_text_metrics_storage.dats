@@ -7,6 +7,7 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
+staload "data_font/text/span/font_span_types.sats"
 
 fun trace(on: bool, k: FontTextMetricKey): void =
     if on then
@@ -51,6 +52,22 @@ fun word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
     slot: int(s),
     field: int(f)
 ): I32 = bufn_get32(t, 13 * slot + field)
+
+(* The recorded pixel width of a slot: it is written as the word at field 8 and is below 2^24, so on the little-endian
+   host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0. Read byte by byte, the
+   value is below 2^24 by the type of a byte: no run-time test. *)
+fun stored_width{b:pos | 208 * b <= SZ_MAX}{s:nat | s < 4 * b}(
+    t: !BufN(208 * b),
+    nb: int(b),
+    slot: int(s)
+): [v:nat | v <= SPAN_PX_MAX] int(v) = let
+    val at = 4 * (13 * slot + 8)
+    val low = bufn_get(t, at)
+    val middle = bufn_get(t, at + 1)
+    val high = bufn_get(t, at + 2)
+in
+    low + 256 * middle + 65536 * high
+end
 
 (* The matching way, in a flat record: found => at < 4*b, otherwise at = 0. *)
 typedef MetricWay(b:int) = [f:bool][k:int | (f && k >= 0 && k < 4 * b) || (~f && k == 0)] @{
@@ -100,7 +117,7 @@ in
         in
             case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
             | @{found = true, at = i} => let
-                    val v = word(table, nb, i, 8)
+                    val v = stored_width(table, nb, i)
                 in
                     @{found = true, value = v}
                 end
@@ -121,7 +138,7 @@ fun record{b:pos | 208 * b <= SZ_MAX}(
     slot: natLt(4 * b),
     k: FontTextMetricKey,
     offset: int,
-    value: int
+    value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ): void = let
     val () = bufn_set32(t, 13 * slot + 1, offset)
     val () = bufn_set32(t, 13 * slot + 2, k.length)
@@ -242,7 +259,7 @@ fun insert_at(
     b: !Buf,
     n0: int,
     px: int,
-    value: int
+    value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ): void = let
     val+ @FontTextMetrics(table, arena, nb, na, cursor, on) = m
     val n = airlock_int(n0)
@@ -277,8 +294,19 @@ in
     end
 end
 
-implement font_text_metrics_insert(m, f, b, n, px, value) =
-    if ige(n, 0) andalso ile(n, buf_len(b)) andalso ige(value, 0) then
+implement font_text_metrics_insert_width(m, f, b, n, px, value) =
+    if ige(n, 0) andalso ile(n, buf_len(b)) then
         insert_at(m, f, b, n, px, value)
     else
         ()
+
+implement font_text_metrics_insert(m, f, b, n, px, value) = let
+    val v = airlock_int(value)
+in
+    if v < 0 then
+        ()
+    else if v > 16777215 then
+        ()
+    else
+        font_text_metrics_insert_width(m, f, b, n, px, v)
+end

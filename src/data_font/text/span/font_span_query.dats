@@ -34,7 +34,7 @@ fun total{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     index: int(i),
     sum: llint
 ): bool =
-    if sum > 2147483647LL then
+    if sum > 1073741760LL then
         false
     else if left = 0 then
         true

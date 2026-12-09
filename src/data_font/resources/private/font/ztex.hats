@@ -291,20 +291,25 @@ implement font_get_row_h(f) =
             value
         end
 
-(* The pixel size, line height and ascender fields are naturals: the setters test the incoming
-   value once, a negative one is logged and refused (the stored value stays), never clamped. *)
+implement font_set_px_of(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.px := v
+        in
+            fold@(f)
+        end
+
+(* The one parse of a size from outside the Font: the value is tested once, one out of range is
+   logged and refused (the stored value stays), never clamped. *)
 implement font_set_px_val(f, v) = let
     val i = airlock_int(v)
 in
-    if i >= 0 then (
-        case+ f of
-        | @FONT(s) => let
-                val () = s.px := i
-            in
-                fold@(f)
-            end
-    ) else
+    if i < 0 then
         println!("event=font_set_px_val status=rejected reason=negative_px")
+    else if i > 96 then
+        println!("event=font_set_px_val status=rejected reason=px_above_max px=", i)
+    else
+        font_set_px_of(f, i)
 end
 
 implement font_set_ascender(f, v) =
@@ -387,33 +392,21 @@ implement font_set_has_ttf(f, v) =
             fold@(f)
         end
 
-implement font_set_line_h(f, v) = let
-    val i = airlock_int(v)
-in
-    if i >= 0 then (
-        case+ f of
-        | @FONT(s) => let
-                val () = s.line_h := i
-            in
-                fold@(f)
-            end
-    ) else
-        println!("event=font_set_line_h status=rejected reason=negative_line_height")
-end
+implement font_set_line_h(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.line_h := v
+        in
+            fold@(f)
+        end
 
-implement font_set_ascender_px(f, v) = let
-    val i = airlock_int(v)
-in
-    if i >= 0 then (
-        case+ f of
-        | @FONT(s) => let
-                val () = s.asc_px := i
-            in
-                fold@(f)
-            end
-    ) else
-        println!("event=font_set_ascender_px status=rejected reason=negative_ascender")
-end
+implement font_set_ascender_px(f, v) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.asc_px := v
+        in
+            fold@(f)
+        end
 
 implement font_has_ttf(f) =
     case+ f of

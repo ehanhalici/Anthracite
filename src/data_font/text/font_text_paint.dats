@@ -14,7 +14,7 @@ fun painted{b:bool}(
     x: int,
     y: int,
     c: uint
-): FontTextResult =
+): FontTextPixels =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
@@ -46,7 +46,7 @@ fun active(
     x: int,
     y: int,
     c: uint
-): FontTextResult = let
+): FontTextPixels = let
     val+ @FontTextSession(assets, held, p, a, m, spare) = session
     var cache: Option_vt(FontTextCache) = held
     val px = font_get_px(f)
@@ -55,7 +55,7 @@ fun active(
         case+ font_text_cache_prepare(cache, f, assets, b, n, options) of
         | ~Some_vt(e) => font_text_layout_error(e)
         | ~None_vt() => painted(cache, f, r, paint, x, y, c)
-    ): FontTextResult
+    ): FontTextPixels
     val () = held := cache
     prval () = fold@(session)
 in
@@ -72,7 +72,7 @@ fun dispatch{b:bool}(
     x: int,
     y: int,
     c: uint
-): FontTextResult =
+): FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

@@ -65,10 +65,17 @@ fun installed{n,i:nat | i < n}(
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
     val fresh = font_span_runs_put(runs, index, run)
     val extent = font_span_runs_measure(runs, index)
+    (* The run's advance is parsed here, once, into a part width: negative or wider than a line may be is an
+       overflow. *)
+    val advance = airlock_int(extent.xAdvance)
 in
     if not(fresh) then
         Some_vt(SpanItems())
-    else if not(ready(extent.status)) orelse ilt(extent.xAdvance, 0) then
+    else if not(ready(extent.status)) then
+        Some_vt(SpanOverflow())
+    else if advance < 0 then
+        Some_vt(SpanOverflow())
+    else if advance > SPAN_WIDTH_MAX_VALUE then
         Some_vt(SpanOverflow())
     else let
         val row: FontSpanPart = @{
@@ -78,7 +85,7 @@ in
             sourceStart = item.sourceStart,
             sourceEnd = item.sourceEnd,
             level = item.level,
-            width = extent.xAdvance,
+            width = advance,
             x = 0
         }
         val () = font_span_set_part_at(layout, index, row)
@@ -164,7 +171,7 @@ fun tab{n,i:nat | i < n}(
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead,
-    pen: llint
+    pen: FontSpanAdvance
 ): Option_vt(FontSpanFailure) =
     case+ stored(layout, index, item, result) of
     | ~Some_vt(error) => Some_vt(error)
@@ -235,7 +242,7 @@ fun placed{n,i:nat | i < n}(
     index: int(i),
     item: NativeTextItem,
     face: FontSpanCandidate,
-    pen: llint
+    pen: FontSpanAdvance
 ): Option_vt(FontSpanFailure) =
     case+ face of
     | SpanTabCandidate() => tab(layout, index, item, font_span_space_shape(f, assets, options), pen)
@@ -299,11 +306,9 @@ fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     faces: !arrayptr(FontSpanCandidate, n),
     options: FontSpanOptions,
     index: int(i),
-    pen: llint
+    pen: FontSpanAdvance
 ): Option_vt(FontSpanFailure) =
-    if pen > 2147483647LL then
-        Some_vt(SpanOverflow())
-    else if left = 0 then
+    if left = 0 then
         None_vt()
     else let
         val+ FontSpanLayout(analysis, items, runs, rows, order, count, width, direction) = layout
@@ -318,24 +323,18 @@ fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
                 Some_vt(error)
         | ~None_vt() => let
                 val part = font_span_part_at(layout, index)
+                (* The running total of the advances: a line wider than a width is an overflow. *)
+                val next = pen + part.width
             in
-                walk(
-                    left - 1,
-                    f,
-                    assets,
-                    a,
-                    c,
-                    layout,
-                    faces,
-                    options,
-                    index + 1,
-                    pen + g0int2int_int_llint(part.width)
-                )
+                if next > SPAN_WIDTH_MAX_VALUE then
+                    Some_vt(SpanOverflow())
+                else
+                    walk(left - 1, f, assets, a, c, layout, faces, options, index + 1, next)
             end
     end
 
 implement font_span_fill(f, assets, a, c, layout, faces, options) = let
     val+ FontSpanLayout(analysis, items, runs, rows, order, n, width, direction) = layout
 in
-    walk(n, f, assets, a, c, layout, faces, options, 0, 0LL)
+    walk(n, f, assets, a, c, layout, faces, options, 0, 0)
 end

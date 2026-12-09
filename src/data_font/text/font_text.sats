@@ -32,9 +32,9 @@ fun font_text_enable_traced(
     trace: bool
 ): FontTextEnable
 fun font_text_active(f: !Font): bool
-fun font_text_width(f: !Font, b: !Buf, length: int): FontTextResult
+fun font_text_width(f: !Font, b: !Buf, length: int): FontTextPixels
 (* Serialized paragraph base direction: value is 0 (LTR) or 1 (RTL). *)
-fun font_text_direction_code(f: !Font, b: !Buf, length: int): FontTextResult
+fun font_text_direction_code(f: !Font, b: !Buf, length: int): FontTextResultOf(1)
 fun font_text_draw(
     f: !Font,
     r: !Rend,
@@ -43,7 +43,7 @@ fun font_text_draw(
     x: int,
     y: int,
     color: uint
-): FontTextResult
+): FontTextPixels
 (* Byte-indexed flags: 1 is an EGC boundary, 3 also permits a UAX #14 break. *)
 fun font_text_boundaries(f: !Font, b: !Buf, length: int): Buf
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
@@ -57,8 +57,9 @@ fun font_text_line_plan(
     start: int,
     finish: int
 ): FontSpanRead
-(* Pixel width of a drawn or measured text, never negative. Inactive and failed results are logged and read as 0. *)
-fun font_text_result_pixels(result: FontTextResult): [n:nat] int(n)
+(* Pixel width of a drawn or measured text (or a direction code), at most the result's bound. Inactive and failed
+   results are logged and read as 0. *)
+fun font_text_result_pixels(result: FontTextPixels): [n:nat | n <= SPAN_PX_MAX] int(n)
 (* Text is drawn and measured only by the native engine; a Font without a
    text session here is a startup contract violation (no unshaped fallback). *)
 fun font_text_inactive(): int(0)

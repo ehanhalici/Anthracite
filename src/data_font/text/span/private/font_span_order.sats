@@ -5,10 +5,11 @@ staload "data_text/bidi/bidi_line.sats"
 
 (* The state of the walk that places the parts in visual order: count parts are stored in the order table (never more
    than the n parts it holds), x is the running advance, and ok is false once the order is broken (a visual position or
-   map word that names no part, or more parts placed than the table holds): the layout is then rejected. *)
+   map word that names no part, or more parts placed than the table holds, or a running advance wider than a width):
+   the layout is then rejected. *)
 typedef FontSpanOrderStateOf(n:int) = [b:bool][k:nat | k <= n] @{
     count = int(k),
-    x = int,
+    x = FontSpanAdvance,
     ok = bool(b)
 }
 

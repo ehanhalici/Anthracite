@@ -16,6 +16,7 @@ staload "os/cstr.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/pixel.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
@@ -77,7 +78,7 @@ datavtype Font_ =
         ends = BufN(FONT_END_BYTES),
         edges = BufN(FONT_EDGE_BYTES),
         cov = BufN(FONT_COVERAGE_BYTES),
-        px = [n:nat] int(n),
+        px = FontPx,
         asc = SfntMetric,
         desc = SfntMetric,
         lgap = SfntMetric,
@@ -91,8 +92,8 @@ datavtype Font_ =
         ah = int(FONT_ATLAS_SIDE),
         tex = uint,
         has_ttf = Toggle,
-        line_h = [n:nat] int(n),
-        asc_px = [n:nat] int(n),
+        line_h = PxNat,
+        asc_px = PxNat,
         fb_has = Toggle,
         sy_has = Toggle,
         em_has = Toggle,

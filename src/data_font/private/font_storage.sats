@@ -1,3 +1,4 @@
+staload "foundation/pixel.sats"
 (* Private capability contract: Font resource ownership and private storage access. *)
 staload "mem.sats"
 staload "flag.sats"
@@ -61,9 +62,8 @@ fun font_set_pen_x(f: !Font, v: AtlasPen): void
 fun font_set_pen_y(f: !Font, v: AtlasPen): void
 fun font_set_row_h(f: !Font, v: AtlasRow): void
 fun font_set_has_ttf(f: !Font, v: Toggle): void
-(* A negative value is rejected visibly and the stored one stays. *)
-fun font_set_line_h(f: !Font, v: int): void
-fun font_set_ascender_px(f: !Font, v: int): void
+fun font_set_line_h(f: !Font, v: PxNat): void
+fun font_set_ascender_px(f: !Font, v: PxNat): void
 fun put_file(f: !Font, b: Buf): void
 (* Reads of the installed face's bytes at offsets proven below n, the length of the image
    they were proven in (a glyph window or a CFF span of the face); the bytes are compared with

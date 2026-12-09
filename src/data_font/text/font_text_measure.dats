@@ -13,13 +13,13 @@ fun measured{b:bool}(
     source: !Buf,
     length: int,
     px: int
-): FontTextResult =
+): FontTextPixels =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
             val+ FontTextCache(key, layout, size, tail) = cache
             val width = pixels(font_span_width(layout))
-            val () = font_text_metrics_insert(metrics, f, source, length, px, width)
+            val () = font_text_metrics_insert_width(metrics, f, source, length, px, width)
         in
             font_text_valued(width)
         end
@@ -32,7 +32,7 @@ fun miss(
     b: !Buf,
     length: int,
     options: FontSpanOptions
-): FontTextResult =
+): FontTextPixels =
     case+ font_text_cache_prepare(cache, f, assets, b, length, options) of
     | ~Some_vt(error) => font_text_layout_error(error)
     | ~None_vt() => measured(cache, metrics, f, b, length, options.scale.yPpem)
@@ -46,7 +46,7 @@ fun width_with(
     metrics: &FontTextMetrics >> FontTextMetrics,
     b: !Buf,
     length: int
-): FontTextResult = let
+): FontTextPixels = let
     val px = font_get_px(f)
     var cache: Option_vt(FontTextCache) = held
     val options: FontSpanOptions = @{
@@ -60,7 +60,7 @@ fun width_with(
             font_text_valued(known.value)
         else
             miss(f, assets, cache, metrics, b, length, options)
-    ): FontTextResult
+    ): FontTextPixels
     val () = held := cache
 in
     result
@@ -72,7 +72,7 @@ fun active(
     session: &FontTextSession >> FontTextSession,
     b: !Buf,
     length: int
-): FontTextResult = let
+): FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val result = width_with(f, assets, held, primary, fallback, metrics, b, length)
     prval () = fold@(session)
@@ -86,7 +86,7 @@ fun raw_active{n:nat}(
     session: &FontTextSession >> FontTextSession,
     p: ptr,
     length: int(n)
-): FontTextResult = let
+): FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val () = buf_clear(spare)
     val () = buf_append(spare, p, length)
@@ -101,7 +101,7 @@ fun raw_width{n:nat}(
     state: &Option_vt(FontTextSession) >> _,
     p: ptr,
     length: int(n)
-): FontTextResult =
+): FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)
@@ -129,7 +129,7 @@ fun session_width(
     state: &Option_vt(FontTextSession) >> _,
     b: !Buf,
     length: int
-): FontTextResult =
+): FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

@@ -1,7 +1,7 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun resolved{b:bool}(slot: !option_vt(FontTextCache, b)): FontTextResult =
+fun resolved{b:bool}(slot: !option_vt(FontTextCache, b)): FontTextResultOf(1) =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
@@ -15,7 +15,7 @@ fun active(
     session: &FontTextSession >> FontTextSession,
     b: !Buf,
     length: int
-): FontTextResult = let
+): FontTextResultOf(1) = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     var cache: Option_vt(FontTextCache) = held
     val px = font_get_px(f)
@@ -29,7 +29,7 @@ fun active(
         case+ prepared of
         | ~Some_vt(error) => font_text_layout_error(error)
         | ~None_vt() => resolved(cache)
-    ): FontTextResult
+    ): FontTextResultOf(1)
     val () = held := cache
     prval () = fold@(session)
 in
@@ -41,7 +41,7 @@ fun direction(
     state: &Option_vt(FontTextSession) >> _,
     b: !Buf,
     length: int
-): FontTextResult =
+): FontTextResultOf(1) =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

@@ -6,7 +6,9 @@ staload "data_font/text/span/private/font_span_order.sats"
 implement font_span_order_broken{n}(state) = @{count = state.count, x = state.x, ok = false}
 
 (* The part is proven below the part count and its seen flag is a byte of the flag table. A part met twice leaves the
-   state alone. A part that finds the order table full (count = n) breaks the order, and the table stays as it is. *)
+   state alone. A part that finds the order table full (count = n) breaks the order, and the table stays as it is.
+   The running advance is a width: a part that would take it past one breaks the order (the fill already refused a
+   line whose parts add up to more, so no accepted fill reaches it). *)
 fun append{n,i,d:nat | i < n; n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
@@ -34,9 +36,11 @@ fun append{n,i,d:nat | i < n; n <= d}(
             x = state.x
         }
         val () = font_span_set_part_at(layout, index, placed)
-        val x = iadd(state.x, row.width)
+        val x = state.x + row.width
     in
-        if k < n then let
+        if x > SPAN_WIDTH_MAX_VALUE then
+            font_span_order_broken{n}(state)
+        else if k < n then let
             val () = bufn_set32(order, k, index)
         in
             @{count = k + 1, x = x, ok = flag}

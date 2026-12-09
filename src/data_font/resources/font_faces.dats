@@ -183,7 +183,7 @@ implement font_has_fallback(f) = font_has_fb(f)
 fun fit_px_after_load(f: !Font): void = let
     val cur_px = font_get_px(f)
     val px_val = if cur_px >= 8 then cur_px else 18
-    val () = font_set_px_val(f, 0)
+    val () = font_set_px_of(f, 0)
 in
     font_set_px(f, px_val)
 end

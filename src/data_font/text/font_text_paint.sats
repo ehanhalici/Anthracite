@@ -13,4 +13,4 @@ fun font_text_paint(
     x: int,
     y: int,
     c: uint
-): FontTextResult
+): FontTextPixels

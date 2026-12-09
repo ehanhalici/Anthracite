@@ -12,7 +12,7 @@ fun raster_status_code(s: FontRunStatus): int =
     | FontRunRaster() => 4
     | FontRunGraph() => 5
 
-fun status(s: FontRunStatus, width: int): FontTextResult = let
+fun status{w:nat | w <= SPAN_PX_MAX}(s: FontRunStatus, width: int(w)): FontTextPixels = let
     val code = raster_status_code(s)
     val () =
         if ine(code, 0) then
@@ -36,7 +36,7 @@ fun rendered{b:bool}(
     x: double,
     y: double,
     color: uint
-): FontTextResult =
+): FontTextPixels =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
@@ -58,7 +58,7 @@ fun drawn_with(
     x: double,
     y: double,
     color: uint
-): FontTextResult = let
+): FontTextPixels = let
     val px = font_get_px(f)
     var cache: Option_vt(FontTextCache) = held
     val options: FontSpanOptions = @{
@@ -71,7 +71,7 @@ fun drawn_with(
         case+ prepared of
         | ~Some_vt(error) => font_text_layout_error(error)
         | ~None_vt() => rendered(f, r, cache, x, y, color)
-    ): FontTextResult
+    ): FontTextPixels
     val () = held := cache
 in
     result
@@ -86,7 +86,7 @@ fun active(
     x: double,
     y: double,
     color: uint
-): FontTextResult = let
+): FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val result = drawn_with(f, r, assets, held, primary, fallback, b, length, x, y, color)
     prval () = fold@(session)
@@ -104,7 +104,7 @@ fun raw_active{n:nat}(
     x: double,
     y: double,
     color: uint
-): FontTextResult = let
+): FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val () = buf_clear(spare)
     val () = buf_append(spare, p, length)
@@ -123,7 +123,7 @@ fun raw_draw{n:nat}(
     x: double,
     y: double,
     color: uint
-): FontTextResult =
+): FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)
@@ -154,7 +154,7 @@ fun session_draw(
     x: double,
     y: double,
     color: uint
-): FontTextResult =
+): FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)
