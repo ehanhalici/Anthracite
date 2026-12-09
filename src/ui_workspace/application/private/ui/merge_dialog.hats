@@ -264,7 +264,7 @@ in
     iadd(iadd(a, b), marker)
 end
 
-fun merge_text_w(g: MergeGeo): int = imax(20, isub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
+fun merge_text_w(g: MergeGeo): int = imax(20, arith_sub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
 
 fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int): int = let
     val k = merge_chunk(m, c)
@@ -415,7 +415,7 @@ fun merge_draw_span{k:nat} .<k>. (
         y
     else if ige(line, sp.hi) then
         y
-    else if ige(y, iadd(g.body_y, g.body_h)) then
+    else if ige(y, arith_add(g.body_y, g.body_h)) then
         y
     else let
         var text: Buf = buf_make(128)
@@ -536,8 +536,8 @@ end
 (* The buttons of one side in its gutter: take (">" ours, "<" theirs) and reject "X". *)
 fun merge_side_buttons_x(g: MergeGeo, side: MergeSide): int =
     case+ side of
-    | MergeOurs() => iadd(iadd(g.x_ours, g.col_w), 3)
-    | MergeTheirs() => iadd(iadd(g.x_mid, g.col_w), 3)
+    | MergeOurs() => arith_add(arith_add(g.x_ours, g.col_w), 3)
+    | MergeTheirs() => arith_add(arith_add(g.x_mid, g.col_w), 3)
     | MergeBase() => 0
 
 (* Ours: ">" nearest the result is on the left, "X" after it; theirs mirrored. *)
@@ -762,9 +762,9 @@ fun merge_draw_titles(f: !Font, r: !Rend, g: MergeGeo, path: !Buf): void = let
     val () = ui_draw_fitted_buf(
         f,
         r,
-        iadd(g.mx, MERGE_PAD),
-        iadd(g.my, MERGE_HEADER_Y),
-        isub(g.apply_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
+        arith_add(g.mx, MERGE_PAD),
+        arith_add(g.my, MERGE_HEADER_Y),
+        arith_sub(g.apply_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2))),
         g.btn_h,
         0,
         0,
@@ -804,9 +804,9 @@ fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: int, hx: int, hy
     val () = ui_draw_fitted_buf(
         f,
         r,
-        iadd(g.mx, MERGE_PAD),
+        arith_add(g.mx, MERGE_PAD),
         g.foot_y,
-        isub(g.later_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
+        arith_sub(g.later_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2))),
         g.btn_h,
         0,
         0,
@@ -888,7 +888,7 @@ in
                 r,
                 "Çakışmayanları uygula",
                 g.apply_x,
-                iadd(g.my, MERGE_HEADER_Y),
+                arith_add(g.my, MERGE_HEADER_Y),
                 g.apply_w,
                 g.btn_h,
                 Off,
@@ -896,12 +896,12 @@ in
                     hx,
                     hy,
                     g.apply_x,
-                    iadd(g.my, MERGE_HEADER_Y),
+                    arith_add(g.my, MERGE_HEADER_Y),
                     g.apply_w,
                     g.btn_h
                 ))
             )
-            val () = ui_divider(r, g.mx, isub(g.body_y, 6), g.dw, Horizontal)
+            val () = ui_divider(r, g.mx, arith_sub(g.body_y, 6), g.dw, Horizontal)
             val () = rend_clip_push(r, g.mx, g.body_y, g.dw, g.body_h)
             val n = merge_chunks(m)
             val () = merge_draw_chunks(n, f, r, g, m, rows, 0, scroll, hx, hy)
@@ -910,7 +910,7 @@ in
                 if igt(total, g.body_h) then
                     ui_scroll_bar(
                         r,
-                        isub(iadd(g.mx, g.dw), 15),
+                        arith_sub(arith_add(g.mx, g.dw), 15),
                         g.body_y,
                         12,
                         g.body_h,
@@ -923,7 +923,7 @@ in
                     )
                 else
                     ()
-            val () = ui_divider(r, g.mx, isub(g.foot_y, 12), g.dw, Horizontal)
+            val () = ui_divider(r, g.mx, arith_sub(g.foot_y, 12), g.dw, Horizontal)
             val () = merge_draw_footer(f, r, g, merge_pending(m), hx, hy)
             prval () = fold@(s.merge)
         in

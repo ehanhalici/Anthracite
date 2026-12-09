@@ -80,23 +80,23 @@ fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
     ige(x, 0) andalso ige(y, 0) andalso ile(iadd(x, dw), w) andalso ile(iadd(y, dh), h)
 
 fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: int): bool = let
-    val right = iadd(g.mx, g.dw)
+    val right = arith_add(g.mx, g.dw)
     val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "settings_window", w, h, px)
     val rows = fit_check(
-        ile(iadd(g.cy, imul(g.row_h, SETTINGS_TABS)), iadd(g.my, g.dh)),
+        ile(arith_add(g.cy, arith_mul(g.row_h, SETTINGS_TABS)), arith_add(g.my, g.dh)),
         "settings_column",
         w,
         h,
         px
     )
     val labels = fit_check(
-        ile(iadd(settings_widest_tab(f, r, 0, 0), imul(g.lh, 2)), g.nav_w),
+        ile(arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(g.lh, 2)), g.nav_w),
         "settings_labels",
         w,
         h,
         px
     )
-    val content = fit_check(ige(g.ch, imul(g.row_h, 3)), "settings_content", w, h, px)
+    val content = fit_check(ige(g.ch, arith_mul(g.row_h, 3)), "settings_content", w, h, px)
     val control = fit_check(
         ige(isub(step_minus_x(g), g.cx), fit_text(f, r, "Kaydetme öncesi bekleme")),
         "settings_control",
@@ -106,7 +106,7 @@ fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px:
     )
     val slider =
         fit_check(ile(iadd(g.cx, settings_slider_w(g)), right), "settings_slider", w, h, px)
-    val close = fit_check(ile(iadd(g.close_x, g.btn_h), right), "settings_close", w, h, px)
+    val close = fit_check(ile(arith_add(g.close_x, g.btn_h), right), "settings_close", w, h, px)
 in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
 end
@@ -121,9 +121,9 @@ in
 end
 
 fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int): bool = let
-    val right = iadd(g.mx, g.dw)
+    val right = arith_add(g.mx, g.dw)
     val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "merge_window", w, h, px)
-    val columns = fit_check(ile(iadd(g.x_theirs, g.col_w), right), "merge_columns", w, h, px)
+    val columns = fit_check(ile(arith_add(g.x_theirs, g.col_w), right), "merge_columns", w, h, px)
     val room =
         fit_check(ige(g.col_w, fit_text(f, r, "0123456789ab")), "merge_column_text", w, h, px)
     val heads = fit_check(
@@ -134,7 +134,7 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int):
         px
     )
     val title = fit_check(
-        ige(isub(g.apply_x, g.mx), fit_text(f, r, "Dışarıda değişti:")),
+        ige(arith_sub(g.apply_x, g.mx), fit_text(f, r, "Dışarıda değişti:")),
         "merge_title",
         w,
         h,
@@ -142,7 +142,7 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int):
     )
     val status = fit_check(
         ige(
-            isub(g.later_x, iadd(g.mx, arith_mul(MERGE_PAD, 2))),
+            arith_sub(g.later_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2))),
             fit_text(f, r, "3 karar bekliyor")
         ),
         "merge_status",
@@ -151,13 +151,14 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int):
         px
     )
     val footer = fit_check(
-        ile(iadd(g.ok_x, g.ok_w), right) andalso ile(iadd(g.later_x, g.later_w), g.ok_x),
+        ile(arith_add(g.ok_x, g.ok_w), right) andalso ile(arith_add(g.later_x, g.later_w), g.ok_x),
         "merge_footer",
         w,
         h,
         px
     )
-    val body = fit_check(ige(isub(g.foot_y, g.body_y), imul(g.lh, 3)), "merge_body", w, h, px)
+    val body =
+        fit_check(ige(arith_sub(g.foot_y, g.body_y), arith_mul(g.lh, 3)), "merge_body", w, h, px)
 in
     inside
         andalso columns

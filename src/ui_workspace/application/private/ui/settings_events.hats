@@ -297,7 +297,14 @@ fun press_items_from{k:nat} .<k>. (
 
 (* The category of the left column under (x, y), ~1 when none. *)
 fun settings_nav_at(g: SettingsGeo, x: int, y: int): int =
-    if settings_hover(x, y, iadd(g.mx, 8), g.cy, isub(g.nav_w, 16), imul(g.row_h, SETTINGS_TABS))
+    if settings_hover(
+        x,
+        y,
+        arith_add(g.mx, 8),
+        g.cy,
+        arith_sub(g.nav_w, 16),
+        arith_mul(g.row_h, SETTINGS_TABS)
+    )
     then
         idiv(isub(y, g.cy), g.row_h)
     else
@@ -324,13 +331,13 @@ fun settings_press_content(
     x: int,
     y: int
 ): void =
-    if ige(x, isub(iadd(g.mx, g.dw), SETTINGS_BAR_W))
+    if ige(x, arith_sub(arith_add(g.mx, g.dw), SETTINGS_BAR_W))
         andalso igt(settings_content_h(f, r, g, s), g.ch)
     then let
         val () = s.drag := DragSettingsScroll
     in
         settings_scroll_to(f, r, g, s, y)
-    end else if ilt(x, isub(g.cx, 9)) then
+    end else if ilt(x, arith_sub(g.cx, 9)) then
         ()
     else let
         val n = app_nat_gate(settings_count(s))
@@ -358,7 +365,10 @@ fun settings_press(
             settings_close(pf | s)
         else if ige(tab, 0) then
             settings_select_tab(s, tab)
-        else if ige(y, g.cy) andalso ilt(y, iadd(g.cy, g.ch)) andalso ilt(x, iadd(g.mx, g.dw)) then
+        else if ige(y, g.cy)
+            andalso ilt(y, arith_add(g.cy, g.ch))
+            andalso ilt(x, arith_add(g.mx, g.dw))
+        then
             settings_press_content(pf | s, f, r, g, x, y)
         else
             ()

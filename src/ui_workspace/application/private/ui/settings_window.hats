@@ -117,7 +117,7 @@ fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): int = let
         idiv(imul(imin(SETTINGS_MAX_H, room_h), SETTINGS_RATIO_W), SETTINGS_RATIO_H)
     )
     val by_w = idiv(isub(width, 48), SETTINGS_FIT_COLS)
-    val by_h = idiv(isub(room_h, 34), SETTINGS_FIT_ROWS)
+    val by_h = arith_ndiv(arith_sub(room_h, 34), SETTINGS_FIT_ROWS)
 in
     imin(chosen, imax(UI_FONT_PX_MIN, imin(by_w, by_h)))
 end
@@ -596,21 +596,21 @@ fun control_height(f: !Font, r: !Rend, g: SettingsGeo, hint: string): int =
 
 fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): int =
     case+ it.kind of
-    | ItemHeading() => iadd(g.lh, g.lh)
+    | ItemHeading() => arith_add(g.lh, g.lh)
     | ItemNote() => iadd(imul(text_rows(f, r, it.text, g.cw), g.lh), 10)
-    | ItemVaultPath() => iadd(g.lh, 10)
-    | ItemVaultButton() => iadd(g.btn_h, 12)
+    | ItemVaultPath() => arith_add(g.lh, 10)
+    | ItemVaultButton() => arith_add(g.btn_h, 12)
     | ItemSortRow() => g.row_h
     | ItemReadMode() => control_height(f, r, g, it.text)
     | ItemSplit() => control_height(f, r, g, it.text)
     | ItemSidebar() => control_height(f, r, g, it.text)
     | ItemSidebarWidth() => control_height(f, r, g, it.text)
-    | ItemEditorSize() => iadd(g.lh, 69)
-    | ItemDocSize() => iadd(g.lh, 69)
+    | ItemEditorSize() => arith_add(g.lh, 69)
+    | ItemDocSize() => arith_add(g.lh, 69)
     | ItemFontRow() => g.row_h
     | ItemChoice() => control_height(f, r, g, it.text)
-    | ItemKeysButton() => iadd(g.btn_h, 12)
-    | ItemKeyRow() => iadd(g.lh, 12)
+    | ItemKeysButton() => arith_add(g.btn_h, 12)
+    | ItemKeyRow() => arith_add(g.lh, 12)
 
 fun height_from{k:nat} .<k>. (
     left: int(k),
@@ -767,11 +767,11 @@ in
 end
 
 (* The "-" and "+" of a stepper, right aligned; the value sits between them. *)
-fun step_plus_x(g: SettingsGeo): int = isub(iadd(g.cx, g.cw), g.btn_h)
+fun step_plus_x(g: SettingsGeo): int = arith_sub(arith_add(g.cx, g.cw), g.btn_h)
 
 fun step_minus_x(g: SettingsGeo): int = isub(step_plus_x(g), iadd(g.value_w, g.btn_h))
 
-fun switch_x(g: SettingsGeo): int = isub(iadd(g.cx, g.cw), g.switch_w)
+fun switch_x(g: SettingsGeo): int = arith_sub(arith_add(g.cx, g.cw), g.switch_w)
 
 fun draw_step_item(
     f: !Font,
@@ -1026,9 +1026,21 @@ fun draw_key_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, id
     val () = keymap_format_entry(s.keymap, idx, line)
     val () =
         if igt(buf_len(line), 0) then let
-            val () = rend_rrect(r, g.cx, y, g.cw, iadd(g.lh, 6), 8, col_bar())
+            val () = rend_rrect(r, g.cx, y, g.cw, arith_add(g.lh, 6), 8, col_bar())
         in
-            ui_draw_fitted_buf(f, r, g.cx, y, g.cw, iadd(g.lh, 6), 12, 12, Off, line, col_muted())
+            ui_draw_fitted_buf(
+                f,
+                r,
+                g.cx,
+                y,
+                g.cw,
+                arith_add(g.lh, 6),
+                12,
+                12,
+                Off,
+                line,
+                col_muted()
+            )
         end else
             ()
 in
@@ -1155,7 +1167,7 @@ fun draw_items_from{k:nat} .<k>. (
 ): void =
     if left = 0 then
         ()
-    else if ige(y, iadd(g.cy, g.ch)) then
+    else if ige(y, arith_add(g.cy, g.ch)) then
         ()
     else let
         val it = settings_item(s, i)
@@ -1180,9 +1192,9 @@ fun draw_nav_from{k:nat} .<k>. (
     if left = 0 then
         ()
     else let
-        val x = iadd(g.mx, 8)
+        val x = arith_add(g.mx, 8)
         val y = iadd(g.cy, imul(i, g.row_h))
-        val w = isub(g.nav_w, 16)
+        val w = arith_sub(g.nav_w, 16)
         val () = ui_cell(
             f,
             r,
@@ -1220,9 +1232,9 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     val () = ui_draw_fitted_text(
         f,
         r,
-        iadd(g.mx, 27),
+        arith_add(g.mx, 27),
         g.close_y,
-        imax(40, isub(g.close_x, iadd(g.mx, 45))),
+        imax(40, arith_sub(g.close_x, arith_add(g.mx, 45))),
         g.btn_h,
         0,
         0,
@@ -1241,16 +1253,16 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
         toggle_of(settings_hover(s.hoverx, s.hovery, g.close_x, g.close_y, g.btn_h, g.btn_h)),
         Off
     )
-    val () = ui_divider(r, g.mx, isub(g.cy, 9), g.dw, Horizontal)
+    val () = ui_divider(r, g.mx, arith_sub(g.cy, 9), g.dw, Horizontal)
     val () = ui_divider(
         r,
-        iadd(g.mx, g.nav_w),
-        isub(g.cy, 9),
-        isub(iadd(g.my, g.dh), isub(g.cy, 9)),
+        arith_add(g.mx, g.nav_w),
+        arith_sub(g.cy, 9),
+        arith_sub(arith_add(g.my, g.dh), arith_sub(g.cy, 9)),
         Vertical
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
-    val () = rend_clip_push(r, isub(g.cx, 9), g.cy, iadd(g.cw, 18), g.ch)
+    val () = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
     val n = app_nat_gate(settings_count(s))
     val () =
         if n >= 0 then
@@ -1262,7 +1274,7 @@ in
     if igt(total, g.ch) then
         ui_scroll_bar(
             r,
-            isub(iadd(g.mx, g.dw), 15),
+            arith_sub(arith_add(g.mx, g.dw), 15),
             g.cy,
             12,
             g.ch,

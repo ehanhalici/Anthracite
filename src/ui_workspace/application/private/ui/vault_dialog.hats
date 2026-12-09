@@ -281,17 +281,17 @@ in
     }
 end
 
-fun vault_input_h(g: VaultGeo): int = iadd(g.lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
+fun vault_input_h(g: VaultGeo): int = arith_add(g.lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
 
-fun vault_row_x(g: VaultGeo): int = iadd(g.mx, isub(g.list_x, VAULT_DIALOG_ROW_GAP))
+fun vault_row_x(g: VaultGeo): int = arith_add(g.mx, arith_sub(g.list_x, VAULT_DIALOG_ROW_GAP))
 
-fun vault_row_w(g: VaultGeo): int = iadd(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
+fun vault_row_w(g: VaultGeo): int = arith_add(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
 
 fun vault_button_x(g: VaultGeo): int =
-    isub(iadd(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
+    arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
 
 fun vault_close_x(g: VaultGeo): int =
-    isub(iadd(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
+    arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
 
 fun vault_close_y(g: VaultGeo): int =
     iadd(g.my, isub(VAULT_DIALOG_PADDING, idiv(isub(VAULT_DIALOG_CLOSE_SIZE, g.lh), 2)))
@@ -508,11 +508,11 @@ fun draw_vault_overflow(f: !Font, r: !Rend, g: VaultGeo): void =
         val () = buffer_append_string(tb, " kasa daha")
         val tn = buf_len(tb)
         val tw = font_width_buf(f, r, tb, tn)
-        val ly = iadd(g.my, isub(g.rows_y, iadd(g.lh, VAULT_DIALOG_LINE_GAP)))
+        val ly = arith_add(g.my, arith_sub(g.rows_y, arith_add(g.lh, VAULT_DIALOG_LINE_GAP)))
         val () = draw_s(
             f,
             r,
-            isub(iadd(g.mx, iadd(g.list_x, g.list_w)), tw),
+            arith_sub(arith_add(g.mx, arith_add(g.list_x, g.list_w)), tw),
             ly,
             buffer_c_string(tb),
             col_muted()
@@ -523,15 +523,15 @@ fun draw_vault_overflow(f: !Font, r: !Rend, g: VaultGeo): void =
         ()
 
 fun draw_vault_list(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
-    val ly = iadd(g.my, isub(g.rows_y, iadd(g.lh, VAULT_DIALOG_LINE_GAP)))
-    val () = vault_section_label(f, r, iadd(g.mx, g.list_x), ly, "KASALAR")
+    val ly = arith_add(g.my, arith_sub(g.rows_y, arith_add(g.lh, VAULT_DIALOG_LINE_GAP)))
+    val () = vault_section_label(f, r, arith_add(g.mx, g.list_x), ly, "KASALAR")
 in
     if ile(g.rows, 0) then
         draw_s(
             f,
             r,
-            iadd(g.mx, g.list_x),
-            iadd(g.my, iadd(g.rows_y, VAULT_DIALOG_ROW_PADDING)),
+            arith_add(g.mx, g.list_x),
+            arith_add(g.my, arith_add(g.rows_y, VAULT_DIALOG_ROW_PADDING)),
             "Henüz kayıtlı kasa yok.",
             col_muted()
         )
@@ -567,13 +567,13 @@ fun draw_vault_close(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
         ()
 
 fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
-    val fx = iadd(g.mx, g.list_x)
-    val py = iadd(g.my, g.input_y)
+    val fx = arith_add(g.mx, g.list_x)
+    val py = arith_add(g.my, g.input_y)
     val ih = vault_input_h(g)
     val qcaret = edit_line_caret(s.promptb, s.line_sel)
     val qmark = edit_line_mark(s.promptb, s.line_sel)
-    val () = rend_rect(r, fx, iadd(g.my, g.divider_y), g.list_w, 1, col_line())
-    val () = vault_section_label(f, r, fx, iadd(g.my, g.label_y), "YENİ KASA YOLU")
+    val () = rend_rect(r, fx, arith_add(g.my, g.divider_y), g.list_w, 1, col_line())
+    val () = vault_section_label(f, r, fx, arith_add(g.my, g.label_y), "YENİ KASA YOLU")
     val () = ui_line_edit_draw(
         f,
         r,
@@ -597,8 +597,8 @@ fun draw_vault_hint(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
     draw_s(
         f,
         r,
-        iadd(g.mx, g.list_x),
-        iadd(g.my, g.hint_y),
+        arith_add(g.mx, g.list_x),
+        arith_add(g.my, g.hint_y),
         (
             if igt(buf_len(s.vault), 0) then
                 "Enter: aç    Esc: kapat"
@@ -627,14 +627,14 @@ fun draw_vault_card(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void = let
         col_line(),
         1
     )
-    val lx = iadd(g.mx, VAULT_DIALOG_PADDING)
-    val () = draw_s(f, r, lx, iadd(g.my, VAULT_DIALOG_PADDING), "Kasa seç", col_heading())
+    val lx = arith_add(g.mx, VAULT_DIALOG_PADDING)
+    val () = draw_s(f, r, lx, arith_add(g.my, VAULT_DIALOG_PADDING), "Kasa seç", col_heading())
     val () = ui_draw_fitted_text(
         f,
         r,
         lx,
-        iadd(g.my, iadd(VAULT_DIALOG_PADDING, iadd(g.lh, VAULT_DIALOG_LINE_GAP))),
-        isub(g.dw, arith_mul(VAULT_DIALOG_PADDING, 2)),
+        arith_add(g.my, arith_add(VAULT_DIALOG_PADDING, arith_add(g.lh, VAULT_DIALOG_LINE_GAP))),
+        arith_sub(g.dw, arith_mul(VAULT_DIALOG_PADDING, 2)),
         g.lh,
         0,
         0,

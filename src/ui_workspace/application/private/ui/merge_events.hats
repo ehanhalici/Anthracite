@@ -328,7 +328,7 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
     | MergeClosed() => @{chunk = ~1, side = MergeBase, take = false}
     | @MergeShown(_, m, scroll, rows, _, _) => let
             val n = merge_chunks(m)
-            val inside = ige(y, g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h))
+            val inside = ige(y, g.body_y) andalso ilt(y, arith_add(g.body_y, g.body_h))
             val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
             val hit = (
                 if not(inside) then
@@ -368,13 +368,20 @@ fun merge_press(
 in
     if ige(hit.chunk, 0) then
         merge_decide(s, hit.chunk, hit.side, hit.take)
-    else if merge_hover(x, y, g.apply_x, iadd(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then
+    else if merge_hover(x, y, g.apply_x, arith_add(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then
         merge_apply_clean(s)
     else if merge_hover(x, y, g.later_x, g.foot_y, g.later_w, g.btn_h) then
         merge_postpone(s)
     else if merge_hover(x, y, g.ok_x, g.foot_y, g.ok_w, g.btn_h) then
         merge_confirm(pf | s)
-    else if merge_hover(x, y, isub(iadd(g.mx, g.dw), MERGE_BAR_W), g.body_y, MERGE_BAR_W, g.body_h)
+    else if merge_hover(
+        x,
+        y,
+        arith_sub(arith_add(g.mx, g.dw), MERGE_BAR_W),
+        g.body_y,
+        MERGE_BAR_W,
+        g.body_h
+    )
     then
         merge_track_press(g, s, y)
     else

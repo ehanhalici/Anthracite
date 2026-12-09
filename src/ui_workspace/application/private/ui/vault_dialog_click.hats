@@ -44,7 +44,7 @@ fun vault_row_at(
     if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then let
         val k = g.rows
     in
-        vault_row_at_loop(k, k, f, r, s, g, iadd(g.my, g.rows_y), y)
+        vault_row_at_loop(k, k, f, r, s, g, arith_add(g.my, g.rows_y), y)
     end else
         ~1
 
@@ -60,7 +60,7 @@ fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: int,
         x,
         y,
         vault_button_x(g),
-        iadd(g.my, g.input_y),
+        arith_add(g.my, g.input_y),
         VAULT_DIALOG_BUTTON_WIDTH,
         vault_input_h(g)
     )
