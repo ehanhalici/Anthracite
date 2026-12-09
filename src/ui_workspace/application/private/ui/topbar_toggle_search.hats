@@ -57,7 +57,7 @@ fun editor_wiki_focus(pf: !Ingress | s: &App_record >> _, ts: !Tabs, old_len: in
     val cur_len = tabs_len(ts)
     val target_act =
         if igt(cur_len, old_len) then
-            isub(cur_len, 1)
+            arith_sub(cur_len, 1)
         else
             s.active
     val () = editor_wiki_focus_act(s, cur_len, target_act)

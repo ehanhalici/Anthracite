@@ -625,7 +625,7 @@ in
         val () = s.tabs := TNil()
         val ts2 = app_tabs_open_kept(pf | ts, srcp, s.closed)
         val ntabs = tabs_len(ts2)
-        val ni = isub(ntabs, 1)
+        val ni = arith_sub(ntabs, 1)
         val () = app_sync_tab_hists(s, ts2)
         val ph = s.tabs;
         val () = s.tabs := ts2;

@@ -596,7 +596,7 @@ end
 fun search_header_label(s: &App_record, off: int, length: int, label: &Buf >> _): void = let
     val root = buf_len(s.vault)
     val relative = igt(length, root) andalso search_relative_prefix(root, s.hits, off, s.vault)
-    val skip = if relative then iadd(root, 1) else 0
+    val skip = if relative then arith_add(root, 1) else 0
     val () = buffer_clear(label)
     val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))
 in
@@ -766,7 +766,7 @@ fun draw_search_match_row(
     val cx = arith_add(SEARCH_LEFT_PIXELS, 4)
     val cy = iadd(y, 2)
     val cw = imax(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
-    val ch = imax(16, isub(g.rowHeight, 4))
+    val ch = imax(16, arith_sub(g.rowHeight, 4))
     val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
     val text_lh = imin(imax(1, font_line_h(f)), idiv(imax(12, isub(ch, 8)), 3))
     var norm: Buf = buf_make(imax(16, iadd(length, 8)))
@@ -778,7 +778,7 @@ fun draw_search_match_row(
         norm,
         m_st,
         m_en,
-        iadd(cx, 8),
+        arith_add(cx, 8),
         cy,
         imax(24, isub(cw, 16)),
         text_lh,
@@ -890,7 +890,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
     val () = s.search_layout := g
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
-    val () = s.hscroll := imin(s.hscroll, imax(0, isub(total, g.rows)))
+    val () = s.hscroll := imin(s.hscroll, imax(0, arith_sub(total, g.rows)))
     val qn = buf_len(s.query)
     (* the query shows its caret and selection while it takes the keys (no prompt over it) *)
     val query_keys = is_on(s.qfocus) andalso is_prompt_none(s.prompt) andalso is_off(s.vault_select)
@@ -904,13 +904,15 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
             edit_line_mark(s.query, s.line_sel)
         else
             qn
-    val in_bar = ige(s.hovery, g.buttonTop) andalso ilt(s.hovery, iadd(g.buttonTop, g.buttonHeight))
+    val in_bar =
+        ige(s.hovery, g.buttonTop) andalso ilt(s.hovery, arith_add(g.buttonTop, g.buttonHeight))
     val hov_seg =
         if not(in_bar) then
             ~1
         else if ige(s.hoverx, SEARCH_LEFT_PIXELS) andalso ilt(s.hoverx, g.secondX) then
             0
-        else if ige(s.hoverx, g.secondX) andalso ilt(s.hoverx, isub(sidew, SEARCH_LEFT_PIXELS)) then
+        else if ige(s.hoverx, g.secondX) andalso ilt(s.hoverx, arith_sub(sidew, SEARCH_LEFT_PIXELS))
+        then
             1
         else
             ~1
@@ -919,7 +921,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         r,
         SEARCH_LEFT_PIXELS,
         g.buttonTop,
-        isub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
+        arith_sub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         g.buttonHeight,
         "Kasa",
         "Belge",
@@ -937,7 +939,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         r,
         SEARCH_LEFT_PIXELS,
         g.queryTop,
-        isub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
+        arith_sub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         g.queryHeight,
         s.query,
         qcaret,

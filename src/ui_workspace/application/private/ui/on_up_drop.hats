@@ -22,7 +22,7 @@ fun on_up_clamp_active(s: &App_record >> _): void = let
     val () =
         if ige(s.active, n) then
             (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
-            s.active := imax(0, isub(n, 1))
+            s.active := imax(0, arith_sub(n, 1))
         else
             ()
     val () = if ilt(s.active, 0) then s.active := 0 else ()
@@ -55,7 +55,7 @@ end
 fun scroll_search(s: &App_record >> _, delta: int): void = let
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
-    val max_scroll = imax(0, isub(total, s.search_layout.rows))
+    val max_scroll = imax(0, arith_sub(total, s.search_layout.rows))
 in
     (* clamp: scrolling above the first result stops at 0 *)
     s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
@@ -103,7 +103,7 @@ implement app_wheel(pf | a, b, h) =
                 not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
             (* The rows a wheel notch moves a sidebar list. *)
             val rows: int = s.run.wheel_rows
-            val rows = (if upward then isub(0, rows) else rows): int
+            val rows = (if upward then arith_sub(0, rows) else rows): int
             val () =
                 if merge_is_open(s) then
                     merge_scroll_by(
@@ -130,7 +130,7 @@ implement app_wheel(pf | a, b, h) =
                         pf | s,
                         b,
                         if upward then
-                            isub(0, s.run.wheel_px)
+                            arith_sub(0, s.run.wheel_px)
                         else
                             s.run.wheel_px
                     )

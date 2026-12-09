@@ -118,7 +118,7 @@ end
 
 fun motion_tree_scroll(s: &App_record >> _, y: int): void = let
     val top_y = tree_top_y_of(s)
-    val track_h = imax(1, isub(s.last_h, top_y))
+    val track_h = imax(1, arith_sub(s.last_h, top_y))
     val vis_rows = tree_page_rows(s, s.last_h)
     val total = tree_visible_count(s)
 in
@@ -128,7 +128,7 @@ end
 (* The results' bar: a press beside the thumb brings the thumb to the pointer, as the tree's. *)
 fun motion_search_scroll(s: &App_record >> _, y: int): void = let
     val top_y = s.search_layout.resultsTop
-    val track_h = imax(1, isub(s.last_h, top_y))
+    val track_h = imax(1, arith_sub(s.last_h, top_y))
     val total = search_visible_count(s.hmeta, s.ixq)
 in
     s.hscroll :=
@@ -137,7 +137,7 @@ end
 
 fun begin_search_scroll_drag(s: &App_record >> _, y: int): void = let
     val top_y = s.search_layout.resultsTop
-    val track_h = imax(1, isub(s.last_h, top_y))
+    val track_h = imax(1, arith_sub(s.last_h, top_y))
     val total = search_visible_count(s.hmeta, s.ixq)
     var toff: int = 0
     var tlen: int = 0
@@ -187,7 +187,7 @@ fun draw_tab_tooltip_buf(f: !Font, r: !Rend, w: int, th: int, bx: int, tbuf: !Bu
 in
     if igt(tlen, 0) then let
         val tw = font_width_buf(f, r, tbuf, tlen)
-        val pw = imax(80, iadd(tw, 20))
+        val pw = imax(80, arith_add(tw, 20))
         val ph = arith_add(font_line_h(f), 10)
         val px = imax(8, imin(isub(w, iadd(pw, 8)), bx))
         val py = iadd(th, 4)

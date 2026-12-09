@@ -29,9 +29,9 @@ fun explorer_button_has{i:nat | i <= 2}(s: &App_record, i: int(i), x: int, y: in
     val by = explorer_button_y(s)
 in
     ige(x, bx)
-        andalso ilt(x, iadd(bx, EXPLORER_BTN_SIZE))
+        andalso ilt(x, arith_add(bx, EXPLORER_BTN_SIZE))
         andalso ige(y, by)
-        andalso ilt(y, iadd(by, EXPLORER_BTN_SIZE))
+        andalso ilt(y, arith_add(by, EXPLORER_BTN_SIZE))
 end
 
 fun explorer_button_at(s: &App_record, x: int, y: int): ExplorerButton =

@@ -192,8 +192,8 @@ fun crumb_start_x(ox: int, hdr_h: ChromeHdrH): int =
 fun vault_trimmed_len(vault: !Buf): int = let
     val n = buf_len(vault)
 in
-    if igt(n, 1) andalso buf_byte_is(vault, isub(n, 1), CHAR_SLASH) then
-        isub(n, 1)
+    if igt(n, 1) andalso buf_byte_is(vault, arith_sub(n, 1), CHAR_SLASH) then
+        arith_sub(n, 1)
     else
         n
 end
@@ -401,9 +401,9 @@ fun draw_pane_split_button(r: !Rend, s: &App_record, ox: int, pw: int): void = l
         else
             ()
     val ix = iadd(bx, 5)
-    val iy = iadd(by, 5)
-    val iw = imax(6, isub(bw, 10))
-    val ih = imax(6, isub(bw, 10))
+    val iy = arith_add(by, 5)
+    val iw = imax(6, arith_sub(bw, 10))
+    val ih = imax(6, arith_sub(bw, 10))
     val tr = col_clear()
     val () = rend_rrect_ex(r, ix, iy, iw, ih, 2, 2, 2, 2, tr, tr, 1, fg, 1)
 in
@@ -448,9 +448,9 @@ fun draw_pane_header(
     val () = rend_rect(r, ox, hy, pw, hdr_h, col_bg())
     val () =
         if is_on(s.split) andalso is_on(is_active_pane) then
-            rend_rect(r, ox, iadd(hy, isub(hdr_h, 2)), pw, 2, col_accent())
+            rend_rect(r, ox, arith_add(hy, arith_sub(hdr_h, 2)), pw, 2, col_accent())
         else
-            rend_rect(r, ox, iadd(hy, isub(hdr_h, 1)), pw, 1, col_line())
+            rend_rect(r, ox, arith_add(hy, arith_sub(hdr_h, 1)), pw, 1, col_line())
     val () = draw_pane_nav_buttons(f, r, s, ox, tab_idx)
     val () = draw_pane_split_button(r, s, ox, pw)
     var pbuf = buf_make(256)
@@ -802,7 +802,7 @@ fun open_dirs_add_line(open_dirs: &Buf >> _, dir: !Buf): void =
 fun push_slash_if_needed(dst: &Buf >> _, src: !Buf): void = let
     val n = buf_len(src)
 in
-    if igt(n, 0) andalso not(buf_byte_is(src, isub(n, 1), CHAR_SLASH)) then
+    if igt(n, 0) andalso not(buf_byte_is(src, arith_sub(n, 1), CHAR_SLASH)) then
         buf_push(dst, CHAR_SLASH)
     else
         ()

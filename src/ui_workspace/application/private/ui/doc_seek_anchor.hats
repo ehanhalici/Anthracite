@@ -18,7 +18,7 @@ in
             val ly = doc_line_y(d, line)
         in
             (* clamp: a target line within 350 pixels of the document top scrolls to 0 *)
-            imax(0, isub(ly, 350))
+            imax(0, arith_sub(ly, 350))
         end else
             cur_sc
     end else
@@ -91,7 +91,7 @@ end
 
 fun jump_tab_anchor_if(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
     if is_on(go) then
-        tabs_jump_anchor(pf | ts, isub(tabs_len(ts), 1), anchor)
+        tabs_jump_anchor(pf | ts, arith_sub(tabs_len(ts), 1), anchor)
     else let
         val () = buffer_preserve(anchor)
     in
@@ -288,7 +288,7 @@ fun wiki_open_new(
     kept: &ClosedDocs >> _
 ): Tabs = let
     val ts2 = app_tabs_open_kept(pf | ts, shown, kept)
-    val new_idx = isub(tabs_len(ts2), 1)
+    val new_idx = arith_sub(tabs_len(ts2), 1)
     val ts3 = tabs_jump_anchor_if(pf | ts2, new_idx, anchor, alen)
     val () = target_act := new_idx
 in

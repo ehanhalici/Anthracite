@@ -16,7 +16,11 @@ fun tab_cycle_prev(pf: !Ingress | s: &App_record >> _, ts_inter: !Tabs): void = 
 in
     if igt(ntabs, 1) then let
         val prev_i = isub(s.active, 1)
-        val cur_i = if ilt(prev_i, 0) then isub(ntabs, 1) else prev_i
+        val cur_i =
+            if ilt(prev_i, 0) then
+                arith_sub(ntabs, 1)
+            else
+                prev_i
         val () = s.active := cur_i
     in
         save_app_session(pf | s)

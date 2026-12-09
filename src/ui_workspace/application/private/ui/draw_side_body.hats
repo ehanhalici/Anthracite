@@ -143,19 +143,19 @@ end
 fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: int): void = let
     val th = s.tb_h
     val () = rend_rect(r, 0, 0, w, th, col_bar())
-    val () = ui_divider(r, 0, isub(th, 1), w, Horizontal)
+    val () = ui_divider(r, 0, arith_sub(th, 1), w, Horizontal)
     val () = draw_topbar_side_buttons(f, r, s)
     val () =
         if not(is_side_none(s.side)) andalso ige(s.sidew, 124) then
             ui_divider(r, arith_sub(s.sidew, 1), 0, th, Vertical)
         else
-            ui_divider(r, 118, 8, isub(th, 16), Vertical)
+            ui_divider(r, 118, 8, arith_sub(th, 16), Vertical)
 in
 end
 
 fun draw_chord_badge_buf(f: !Font, r: !Rend, th: int, bx: int, cb: !Buf): void = let
     val cblen = buf_len(cb)
-    val cw = iadd(font_width_buf(f, r, cb, cblen), 14)
+    val cw = arith_add(font_width_buf(f, r, cb, cblen), 14)
     val cx = isub(bx, iadd(cw, 8))
     val cy = imax(2, idiv(isub(th, imax(16, font_line_h(f))), 2))
 in
@@ -501,7 +501,7 @@ in
         false
     else if ieq(c_strcmp(buffer_c_string(cur), buffer_c_string(target)), 0) then
         true
-    else if igt(clen, tlen) andalso buf_byte_is(cur, isub(isub(clen, tlen), 1), 47) then
+    else if igt(clen, tlen) andalso buf_byte_is(cur, arith_sub(arith_sub(clen, tlen), 1), 47) then
         ends(cur, buffer_c_string(target))
     else
         false

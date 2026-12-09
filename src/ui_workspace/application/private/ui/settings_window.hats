@@ -639,7 +639,7 @@ fun draw_slider_item(
     val () = buffer_append_integer(b, px)
     val () = buffer_append_string(b, " px")
     val bn = buf_len(b)
-    val bw = iadd(font_width_buf(f, r, b, bn), 21)
+    val bw = arith_add(font_width_buf(f, r, b, bn), 21)
     val () = ui_draw_fitted_text(
         f,
         r,

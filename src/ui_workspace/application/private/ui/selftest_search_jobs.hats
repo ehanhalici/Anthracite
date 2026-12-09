@@ -131,10 +131,10 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
     val () = rend_begin(r, 800, 600)
     val () = draw_sidebar_search(f, r, s, 280, 600)
     val g = s.search_layout
-    val second = iadd(g.resultsTop, imul(2, g.rowHeight))
+    val second = arith_add(g.resultsTop, arith_mul(2, g.rowHeight))
     val old = s.tabs
     val () = s.tabs := TNil()
-    val clicked = handle_search_click(pf | s, old, 40, iadd(second, 1))
+    val clicked = handle_search_click(pf | s, old, 40, arith_add(second, 1))
     val empty = s.tabs
     val () = s.tabs := clicked
     val () = tabs_free(empty)

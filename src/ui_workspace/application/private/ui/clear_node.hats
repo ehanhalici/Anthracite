@@ -44,7 +44,7 @@ fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: int, ni: int, go: Toggle): Tabs
         ts
 
 fun open_hit_jump(s: &App_record >> _, srow: int): void = let
-    val nwords = idiv(buf_len(s.hjump), WORD32_BYTES)
+    val nwords = arith_ndiv(buf_len(s.hjump), WORD32_BYTES)
     val base = imul(srow, SEARCH_JUMP_WORDS)
 in
     if ilt(iadd(base, 2), nwords) then (
@@ -102,7 +102,7 @@ in
         (act := existing; ts)
     else let
         val res = app_tabs_open_kept(pf | ts, buffer_clone(path), kept)
-        val () = act := isub(tabs_len(res), 1)
+        val () = act := arith_sub(tabs_len(res), 1)
     in
         res
     end
@@ -243,7 +243,7 @@ fun show_created_note(pf: !Ingress | s: &App_record >> _, path: !Buf): void = le
         if ige(existing, 0) then
             focus_note_tab(s, ts1, existing)
         else if grown then
-            focus_note_tab(s, ts1, isub(tabs_len(ts1), 1))
+            focus_note_tab(s, ts1, arith_sub(tabs_len(ts1), 1))
         else
             ()
     val ph = s.tabs
@@ -353,13 +353,13 @@ fun reveal_path_in_tree(pf: !Ingress | s: &App_record >> _, path: !Buf): void = 
     val len = buf_len(path)
     val inside =
         igt(root, 0)
-            andalso igt(len, iadd(root, 1))
+            andalso igt(len, arith_add(root, 1))
             andalso buf_range_eq(path, 0, s.vault, 0, root)
             andalso buf_byte_is(path, root, CHAR_SLASH)
 in
     if inside andalso is_side_files(s.side) then let
         var rel = buf_make(256)
-        val () = buffer_append_range(rel, path, iadd(root, 1), len)
+        val () = buffer_append_range(rel, path, arith_add(root, 1), len)
         val () = app_reveal_file_in_tree(pf | s, rel)
     in
         buf_free(rel)
@@ -482,7 +482,7 @@ fun tab_select_close_or_new(
     cmd: Cmd,
     ts_inter: !Tabs
 ): void = let
-    val max_i = isub(tabs_len(ts_inter), 1)
+    val max_i = arith_sub(tabs_len(ts_inter), 1)
     val () =
         if is_cmd(cmd, CMD_NEW_TAB) then
             (s.active := max_i; s.editor_focused := Off)

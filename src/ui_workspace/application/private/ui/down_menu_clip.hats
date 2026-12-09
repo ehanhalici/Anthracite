@@ -230,7 +230,11 @@ fun tree_open_replace_active(pf: !Ingress | s: &App_record >> _, ts: Tabs, path:
     val () = capture_old_preview(s, ts, target, old_p, old_sc, old_c)
     val res = app_open_note_at(pf | s.notice, ts, target, path)
     val res_len = tabs_len(res)
-    val act = if target >= 0 then target else isub(res_len, 1)
+    val act =
+        if target >= 0 then
+            target
+        else
+            arith_sub(res_len, 1)
     val () = push_replaced_history(s, res, target, old_p, old_sc, old_c)
     val () = buf_free(old_p)
     val () = finish_tree_open_session(pf | s, res, act)
@@ -247,7 +251,7 @@ fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): 
     val res = app_tabs_open_kept(pf | ts, path, s.closed)
     val () = app_sync_tab_hists(s, res)
     val n = tabs_len(res)
-    val act = isub(n, 1)
+    val act = arith_sub(n, 1)
     val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
     val () = tab_pane_put(s.tab_pane, act, origin_pane)
     val () =

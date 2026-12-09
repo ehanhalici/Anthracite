@@ -360,8 +360,8 @@ fun chk_var_rows_m{n,j:nat} .<n>. (
             else
                 UI_MENU_PAD_R
         val fits = ile(iadd(UI_MENU_PAD_L, iadd(tw, pr)), mw)
-        val ry = iadd(40, menu_var_row_y(mv, i))
-        val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
+        val ry = arith_add(40, menu_var_row_y(mv, i))
+        val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
         val hit_ok = ieq(menu_hit_root(mv, 40, 40, mw, 50, mid_y), i)
     in
         if fits andalso hit_ok then
@@ -390,9 +390,9 @@ fun chk_sub_rows_m{n,j:nat} .<n>. (
     else let
         val lbl = menu_sub_label(sub, i)
         val tw = font_width(fnt, r, c_str_ptr(lbl), c_strlen(lbl))
-        val fits = ile(iadd(UI_MENU_PAD_L, iadd(tw, UI_MENU_PAD_R)), sw)
-        val ry = iadd(100, menu_sub_row_y(sub, i))
-        val mid_y = iadd(ry, idiv(UI_MENU_ITEM_HEIGHT, 2))
+        val fits = ile(arith_add(UI_MENU_PAD_L, arith_add(tw, UI_MENU_PAD_R)), sw)
+        val ry = arith_add(100, menu_sub_row_y(sub, i))
+        val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
         val hit_ok = ieq(menu_hit_sub(sub, 100, 100, sw, 110, mid_y), i)
     in
         if fits andalso hit_ok then
@@ -418,15 +418,15 @@ fun chk_sub_vp_one(
     var sw: PxSumNat = 0
     val () = menu_sub_pos(MenuVarEditText, sub, mx, my, mw, sw_meas, w, h, sx, sy, sw)
     val w_ok =
-        if ile(sw_meas, isub(w, 8)) then
+        if ile(sw_meas, arith_sub(w, 8)) then
             ige(sw, sw_meas)
         else
-            ile(sw, isub(w, 8))
+            ile(sw, arith_sub(w, 8))
 in
     ige(sx, 4)
-        andalso ile(iadd(sx, sw), isub(w, 4))
+        andalso ile(arith_add(sx, sw), arith_sub(w, 4))
         andalso ige(sy, 4)
-        andalso ile(iadd(sy, sh), isub(h, 4))
+        andalso ile(arith_add(sy, sh), arith_sub(h, 4))
         andalso w_ok
 end
 
@@ -467,13 +467,14 @@ fun chk_tabs_width_m{n:nat} .<n>. (rem: int(n), fnt: !Font, r: !Rend, nt: int): 
         true
     else let
         val tw = tab_box_width_for_bar(800, nt)
-        val text_w = isub(tw, arith_add(8, 26))
+        val text_w = arith_sub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
         val tlen = c_strlen(title)
         val ell_w = font_width(fnt, r, c_str_ptr("…"), 3)
         val fit_ok =
             if igt(text_w, ell_w) then let
-                val fit_n = ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, isub(text_w, ell_w))
+                val fit_n =
+                    ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, arith_sub(text_w, ell_w))
                 val fw =
                     if igt(fit_n, 0) then
                         font_width(fnt, r, c_str_ptr(title), fit_n)

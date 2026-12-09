@@ -214,7 +214,7 @@ fun selftest_scroll_results_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_recor
             andalso side_split_hit(s, BtnLeft, x, arith_add(s.tb_h, 2))
     val () = selftest_search_press(pf | s, x, 599)
     val ended =
-        ieq(s.hscroll, isub(search_visible_count(s.hmeta, s.ixq), g.rows))
+        ieq(s.hscroll, arith_sub(search_visible_count(s.hmeta, s.ixq), g.rows))
             andalso ilt(s.jump_line, 0)
     val () = motion_drag(pf | s, f, r, x, g.resultsTop, 800)
     val dragged = ieq(s.hscroll, 0)

@@ -179,11 +179,14 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = le
         imax(VAULT_DIALOG_MIN_WIDTH, idiv(imul(w, VAULT_DIALOG_WIDTH_PERCENT), 100))
     )
     val list_w = isub(dw, imul(pad, 2))
-    val input_h = iadd(lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
-    val rows_y = iadd(iadd(pad, imul(lh, 2)), iadd(imul(gap, 2), iadd(lh, VAULT_DIALOG_LINE_GAP)))
-    val below = iadd(
-        iadd(imul(gap, 2), iadd(lh, VAULT_DIALOG_LINE_GAP)),
-        iadd(iadd(input_h, VAULT_DIALOG_HINT_GAP), iadd(lh, pad))
+    val input_h = arith_add(lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
+    val rows_y = arith_add(
+        arith_add(pad, arith_mul(lh, 2)),
+        arith_add(arith_mul(gap, 2), arith_add(lh, VAULT_DIALOG_LINE_GAP))
+    )
+    val below = arith_add(
+        arith_add(arith_mul(gap, 2), arith_add(lh, VAULT_DIALOG_LINE_GAP)),
+        arith_add(arith_add(input_h, VAULT_DIALOG_HINT_GAP), arith_add(lh, pad))
     )
     val max_h = imin(
         isub(h, arith_mul(VAULT_DIALOG_SCREEN_MARGIN, 2)),
@@ -206,7 +209,7 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: int, h: int): VaultGeo = le
             ()
     val list_end = iadd(rows_y, fit.used)
     val label_y = iadd(list_end, gap)
-    val input_y = iadd(label_y, iadd(lh, VAULT_DIALOG_LINE_GAP))
+    val input_y = iadd(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))
     val hint_y = iadd(iadd(input_y, input_h), VAULT_DIALOG_HINT_GAP)
     val dh = iadd(iadd(hint_y, lh), pad)
 in

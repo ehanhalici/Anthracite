@@ -525,7 +525,7 @@ end
 (* The path without its ".md". *)
 fun without_md(path: !Buf, dst: &Buf >> _): void = let
     val n = buf_len(path)
-    val keep = (if ends(path, ".md") then isub(n, 3) else n): int
+    val keep = (if ends(path, ".md") then arith_sub(n, 3) else n): int
 in
     buffer_append_range(dst, path, 0, keep)
 end
