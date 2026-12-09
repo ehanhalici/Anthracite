@@ -21,24 +21,7 @@ staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_metrics.sats"
 staload "foundation/pixel.sats"
 
-(* A natural quotient by a positive divisor is natural and at most the dividend (prelude DIVMOD lemmas). *)
-prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] void = let
-    prval [q:int,r:int] pdm = divmod_istot{x,y}()
-    prval () = divmod_mul_elim(pdm)
-    prval pq = divmod_elim(pdm)
-    prval [e:int] pe = mul_istot{q,y - 1}()
-    prval () = mul_nat_nat_nat(pe)
-    prval p1 = mul_make{q,1}()
-    prval pall = mul_distribute(pe, p1)
-    prval () = mul_isfun(pall, pq)
-in
-end
-
-fun quotient{x:nat}{y:pos}(x: int(x), y: int(y)): [q:nat | q <= x] int(q) = let
-    prval () = quotient_le{x,y}()
-in
-    x / y
-end
+#include "data_font/resources/private/font_quotient.hats"
 
 (* The face's units per em as a divisor: 1 when the face states none. *)
 fun divisor(units: SfntUnits): [d:pos | d <= 16384] int(d) = if units > 0 then units else 1

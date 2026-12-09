@@ -67,7 +67,7 @@ in
                 case+ k.projection of
                 | VisualSource() => ViewEdit()
                 | VisualRendered() => ViewRead()
-            val lh = font_document_line_height(f, font_line_h(f))
+            val lh = font_document_line_px(f, font_line_h(f))
             val () = visual_layout_prepare_deferred(f, r, d, k.width, mode)
             (* Vertical moves query the caret row and its neighbours; folded lines in
      between can still land on a placeholder row, which maps to row 0 of its line. *)
@@ -91,7 +91,7 @@ fun move{nD1,tD1:nat}(
     m: VerticalEdit,
     scratch: &Buf >> _
 ): void = let
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val p = visual_caret_point(f, d, 0, 0, 0, lh, scratch)
     val y =
         case+ m of

@@ -35,7 +35,7 @@ in
         version = doc_layout_version(d),
         width = imax(1, width),
         px = font_get_px(f),
-        height = font_document_line_height(f, font_line_h(f)),
+        height = font_document_line_px(f, font_line_h(f)),
         ascent = metrics.ascent,
         primary = p.font,
         fallback = a.font,
