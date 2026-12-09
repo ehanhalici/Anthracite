@@ -1,4 +1,5 @@
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "effect/need.sats"
 staload "flag.sats"
@@ -269,9 +270,10 @@ fun view_mode_of_code(n: int): ViewMode
 fun tree_sort_code(s: TreeSort): [c:nat | c <= 5] int(c)
 (* A code outside 0..5 is the first order. *)
 fun tree_sort_of_code(n: int): TreeSort
-(* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT. *)
-fun chrome_topbar_h(line_h: int): [h:int | h >= 40] int(h)
-fun chrome_hdr_h(line_h: int): [h:int | h >= 32] int(h)
+(* At least UI_TOPBAR_HEIGHT / UI_PANE_HEADER_HEIGHT; line_h is the font's line height (font_line_h), a
+   screen coordinate, so the bars are too. *)
+fun chrome_topbar_h(line_h: PxNat): [h:int | h >= 40; h <= PX_MAX + 14] int(h)
+fun chrome_hdr_h(line_h: PxNat): [h:int | h >= 32; h <= PX_MAX + 8] int(h)
 
 macdef UI_SIDEBAR_WIDTH = 280
 macdef UI_SIDEBAR_MIN_WIDTH = 160

@@ -305,7 +305,7 @@ implement tree_sort_of_code(n) =
         SortNameAsc
 
 implement chrome_topbar_h(line_h) = let
-    val want = airlock_int(iadd(line_h, 14))
+    val want = line_h + 14
 in
     if want > UI_TOPBAR_HEIGHT then
         want
@@ -314,7 +314,7 @@ in
 end
 
 implement chrome_hdr_h(line_h) = let
-    val want = airlock_int(iadd(line_h, 8))
+    val want = line_h + 8
 in
     if want > UI_PANE_HEADER_HEIGHT then
         want

@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
+staload "foundation/pixel.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "flag.sats"
@@ -13,12 +14,20 @@ absviewtype App = ptr
 fun app_open(pf: !Ingress | vault: string): App
 fun app_free(pf: !Ingress | a: App): void
 (* The frame's time is read through ingress (pf); its background work is a quota per draw pass. *)
-fun app_draw(pf: !Ingress | a: !App, f: !Font, r: !Rend, w: int, h: int): void
+fun app_draw(pf: !Ingress | a: !App, f: !Font, r: !Rend, w: PxPos, h: PxPos): void
 fun app_work_pending(pf: !Ingress | a: !App): bool
 (* Milliseconds the loop may sleep: 0 when a repaint is due, ~1 when no deadline is armed (wait for input). *)
 fun app_idle_wait(pf: !Ingress | a: !App): [r:int | r >= ~1] int(r)
 (* One typed event from ingress_next_event (consumed); w and h are the window size before it. *)
-fun app_event(pf: !Ingress | a: !App, p: !Plat, f: !Font, r: !Rend, ev: Event, w: int, h: int): void
+fun app_event(
+    pf: !Ingress | a: !App,
+    p: !Plat,
+    f: !Font,
+    r: !Rend,
+    ev: Event,
+    w: PxPos,
+    h: PxPos
+): void
 
 (* ---- Keys: the state transition without the platform ----------------------------------
 
@@ -88,7 +97,7 @@ datatype MotionRest =
     | MotionDrag
 
 (* A button press (EvButton Pressed) at the window size w, h. *)
-fun app_press(pf: !Ingress | a: !App, f: !Font, b: Pointer, w: int, h: int): PressRest
+fun app_press(pf: !Ingress | a: !App, f: !Font, b: Pointer, w: PxPos, h: PxPos): PressRest
 (* A button release (EvButton Released): the drag it ends is dropped (a tab, a file, the
    divider, a scroll bar), the pressed point forgotten. *)
 fun app_release(pf: !Ingress | a: !App, b: Pointer, w: int): void

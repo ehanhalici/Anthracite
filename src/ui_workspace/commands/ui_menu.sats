@@ -3,6 +3,7 @@ staload "ui_workspace/common/ui_common.sats"
 staload "core_platform/input.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/pixel.sats"
 
 fun draw_menu(f: !Font, r: !Rend, menu: MenuKind, menux: int, menuy: int, menuw: int): void
 fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
@@ -149,8 +150,8 @@ fun menu_var_label(mv: MenuVariant, idx: int): string
 fun menu_sub_label(sub: SubmenuL1, idx: int): string
 (* The root row that opens sub, or ~1 when no row of mv opens it. *)
 fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1): [r:int | r >= ~1; r <= 4] int(r)
-fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): [w:nat] int(w)
-fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): [w:nat] int(w)
+fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): PxSumNat
+fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): PxSumNat
 (* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
 fun menu_hit_root(
     mv: MenuVariant,
@@ -183,7 +184,7 @@ fun menu_sub_pos(
     sw: &int >> _
 ): void
 fun menu_clamp_root(mv: MenuVariant, mx: &int >> _, my: &int >> _, mw: int, w: int, h: int): void
-fun menu_compute_width(f: !Font, r: !Rend): [w:nat] int(w)
+fun menu_compute_width(f: !Font, r: !Rend): PxSumNat
 (* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
 fun draw_menu_v2(
     f: !Font,

@@ -14,3 +14,10 @@ typedef PxPos = [v:pos | v <= PX_MAX] int(v)
 
 (* The same bound as a value, for the one run-time test that admits a coordinate. *)
 macdef PX_MAX_VALUE = 16777216
+
+(* A sum of a few screen coordinates (a text width plus its paddings, an origin plus an extent): at
+   most 8 * PX_MAX in size, so two of them still add without overflow. *)
+stadef PX_SUM_MAX = 134217728
+
+typedef PxSum = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX] int(v)
+typedef PxSumNat = [v:nat | v <= PX_SUM_MAX] int(v)

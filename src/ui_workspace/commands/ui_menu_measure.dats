@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 
 staload "mem.sats"
 staload "flag.sats"
@@ -10,12 +11,13 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_draw.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_menu.sats"
+staload "foundation/pixel.sats"
 
-(* A label's width comes from the font and has no static bound, so adding the paddings to it is the
-   one arithmetic that stays checked: it is here, apart from the strict file of the module
-   (ui_menu.dats). *)
+(* A label's width is a screen coordinate (font_width), so a row's width, the label plus its paddings,
+   is a sum of screen coordinates. *)
 
-fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b] int(c) = if a > b then a else b
+fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b; c == a || c == b] int(c) =
+    if a > b then a else b
 
 fun menu_pad_r(has_sub: Toggle): [p:nat | p <= 36] int(p) =
     if is_on(has_sub) then
@@ -33,14 +35,14 @@ fun var_has_mark(mv: MenuVariant): Toggle =
     | MenuVarTreeItem() => Off
     | MenuVarTreeEmpty() => Off
 
-fun measure_var_w_m{rem,b,i:nat | rem + i <= 10} .<rem>. (
+fun measure_var_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
     rem: int(rem),
     f: !Font,
     r: !Rend,
     mv: MenuVariant,
     i: int(i),
     best: int(b)
-): [w:nat] int(w) =
+): PxSumNat =
     if rem = 0 then
         best
     else let
@@ -56,14 +58,14 @@ fun measure_var_w_m{rem,b,i:nat | rem + i <= 10} .<rem>. (
 implement menu_var_measure_width(f, r, mv) =
     measure_var_w_m(menu_var_count(mv), f, r, mv, 0, UI_MENU_WIDTH)
 
-fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10} .<rem>. (
+fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
     rem: int(rem),
     f: !Font,
     r: !Rend,
     sub: SubmenuL1,
     i: int(i),
     best: int(b)
-): [w:nat] int(w) =
+): PxSumNat =
     if rem = 0 then
         best
     else let

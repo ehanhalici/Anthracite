@@ -404,8 +404,8 @@ fun on_press(
     f: !Font,
     r: !Rend,
     b: Pointer,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): void = let
     val rest = app_press(pf | a, f, b, w, h)
     val fx = app_press_rest(pf | a, f, r, b, w, h, rest)
@@ -420,8 +420,8 @@ fun on_button(
     r: !Rend,
     press: Press,
     b: Pointer,
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): void =
     case+ press of
     | Pressed() => on_press(pf | a, p, f, r, b, w, h)
