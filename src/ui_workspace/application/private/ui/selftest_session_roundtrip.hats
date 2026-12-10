@@ -622,6 +622,7 @@ implement app_selftest(pf | r, root) = let
             andalso ieq(selftest_sidebar_scroll(pf | r, root), 1)
             andalso ieq(selftest_name_tip(pf | r, root), 1)
             andalso ieq(selftest_link_peek(pf | r, root), 1)
+            andalso ieq(selftest_reading_click(pf | r, root), 1)
             andalso ieq(selftest_dialog_fit(pf | r, root), 1)
             andalso ieq(selftest_answer_hold(pf | r, root), 1)
         then
