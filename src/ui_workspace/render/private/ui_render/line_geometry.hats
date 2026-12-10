@@ -1,48 +1,8 @@
 staload "ui_workspace/text/ui_text_engine.sats"
 
-staload "ui_workspace/visual/ui_wrap_marker.sats"
 staload "data_font/text/font_text_draw.sats"
 
 fun iand(a: int, n: int): int = anth_iand(a, n)
-
-fun draw_wrap_arrow(f: !Font, r: !Rend, x: int, y: int, color: uint): void =
-    ui_wrap_marker(r, x, y, color)
-
-fun row_base_pos{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    rst: int,
-    ren: int,
-    colx: int,
-    scratch: &Buf >> _
-): int = let
-    val scap = buf_cap(scratch)
-    val rlen =
-        if igt(ren, rst) then
-            doc_slice_buf(d, rst, ren, scratch, scap)
-        else
-            0
-    val is_rtl =
-        if igt(rlen, 0) then
-            ui_text_line_direction_code(f, scratch, rlen)
-        else
-            0
-    val wc = doc_get_wrap(d)
-    val max_w =
-        if wc > 0 then
-            imul(wc, UI_WRAP_CELL_WIDTH)
-        else
-            720
-    val tw =
-        if igt(rlen, 0) then
-            font_width_buf(f, r, scratch, rlen)
-        else
-            0
-in
-    (* clamp: a row wider than the column (an unbreakable run) leaves no right-align slack and starts at the column *)
-    if igt(is_rtl, 0) then iadd(colx, imax(0, isub(max_w, tw))) else colx
-end
 
 fun cache_view_release(state: EmbedViewState): void =
     case+ state of

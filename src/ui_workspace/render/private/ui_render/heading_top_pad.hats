@@ -144,6 +144,9 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     scratch: &Buf >> _
 ): void
 
+(* The embedded note's text in its frame: the reading view (as a tab's page is drawn) of the part
+   the embed shows (target), its column colw wide one line height right of the frame's left x,
+   the part's first line at y; clipped to the rows of [y, y + height) inside the viewport. *)
 fun draw_embed_contents{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -152,6 +155,7 @@ fun draw_embed_contents{nD1,tD1:nat}(
     x: int,
     y: int,
     width: int,
+    colw: int,
     height: int,
     viewport_y: int,
     viewport_h: int,
@@ -163,37 +167,22 @@ fun draw_embed_contents{nD1,tD1:nat}(
     val top = imax(y, viewport_y)
     val bottom = imin(iadd(y, height), iadd(viewport_y, viewport_h))
     val scroll = iadd(doc_line_y(child, doc_line_of(child, target.start)), isub(top, y))
-    val colx = embed_text_x(f, x)
-    val shift = embed_view_shift(f, r, width)
-    var previous_y: int = top
-    var previous_offset: int = target.start
+    val view = @{
+        x = x,
+        y = top,
+        w = width,
+        h = isub(bottom, top),
+        scroll = scroll,
+        column = @{x = embed_text_x(f, x), w = colw},
+        lh = lh
+    }: ReadView
 in
     if ile(bottom, top) then
         ()
     else if not(target.found) then
         draw_missing_embed(f, r, x, y)
-    else if igt(doc_nnodes(child), 0) then
-        draw_nodes(
-            f,
-            r,
-            child,
-            isub(x, shift),
-            top,
-            iadd(width, shift),
-            isub(bottom, top),
-            scroll,
-            lh,
-            vault,
-            c,
-            scratch,
-            first_vis_node(child, scroll),
-            previous_y,
-            previous_offset,
-            ViewRead,
-            TEXT_COLUMNS_MAX_VALUE
-        )
     else
-        draw_plain_doc(f, r, child, colx, top, width, isub(bottom, top), scroll, lh, scratch)
+        draw_read_view(f, r, child, view, ReadSelectionNone(), vault, c, scratch, ViewRead, ~1)
 end
 
 fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
@@ -256,6 +245,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         x,
         content_y,
         child_colw,
+        width,
         imin(content_h, content_height),
         viewport_y,
         viewport_h,
