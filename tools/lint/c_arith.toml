@@ -13,7 +13,7 @@
 "src/core_runtime" = 21
 "src/core_runtime/kernel" = 269
 "src/data_ast/document" = 239
-"src/data_ast/layout" = 34
+"src/data_ast/layout" = 30
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 7
 "src/data_font/glyph/pass" = 1

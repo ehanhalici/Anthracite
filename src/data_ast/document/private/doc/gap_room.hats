@@ -59,6 +59,18 @@ end
 
 implement doc_layout_store_line(d, line, y, step) = line_put(d, line, y, step)
 
+implement doc_layout_store_line_px(d, line, y, step) = let
+    val () = ensure_layout_capacity(d, layout_line_need(line))
+    val nl = d_nlines(d)
+in
+    case+ d of
+    | @DOC(s) => let
+            val () = layout_line_store(s.lay, line, y, step, nl)
+        in
+            fold@(d)
+        end
+end
+
 implement doc_line_y(d, i) =
     case+ d of
     | @DOC(s) => let

@@ -153,10 +153,10 @@ fun rec_get{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
 fun rec_put{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
     b: &BufN(c) >> BufN(c2),
     u: int(u),
-    v: [n:nat | n <= LAYOUT_INT_MAX_S] int(n)
+    v: DocPx
 ): #[c2:nat | c2 >= c] void = let
     val () = bufn_reserve(b, 4 * u + 8)
-    val @(high, low) = docpx_split(llint_of_int(v))
+    val @(high, low) = docpx_split(v)
     val () = bufn_set32(b, u, high)
 in
     bufn_set32(b, u + 1, low)
@@ -252,12 +252,30 @@ in
         else let
             val w = line_word(i)
             val () = lay_open(layout)
-            val () = rec_put(layout, w, yv)
-            val () = rec_put(layout, w + LAYOUT_FIELD_EXTENT, sv)
+            val () = rec_put(layout, w, llint_of_int(yv))
+            val () = rec_put(layout, w + LAYOUT_FIELD_EXTENT, llint_of_int(sv))
             val () = hdr_set(layout, LH_LINES, line_count)
         in
             buf_unindex_var(layout)
         end
+    end
+end
+
+implement layout_line_store(layout, index, y, step, line_count) = let
+    val i = index_below(LAYOUT_RECORDS_BOUND, index)
+in
+    if i < 0 then
+        reject_line_index(index)
+    else if ilt(line_count, 0) then
+        reject_negative("line_count")
+    else let
+        val w = line_word(i)
+        val () = lay_open(layout)
+        val () = rec_put(layout, w, y)
+        val () = rec_put(layout, w + LAYOUT_FIELD_EXTENT, step)
+        val () = hdr_set(layout, LH_LINES, line_count)
+    in
+        buf_unindex_var(layout)
     end
 end
 
@@ -326,7 +344,7 @@ in
                 reject_negative("node_height")
             else let
                 val () = lay_open(layout)
-                val () = rec_put(layout, node_word(l, i) + LAYOUT_FIELD_EXTENT, hv)
+                val () = rec_put(layout, node_word(l, i) + LAYOUT_FIELD_EXTENT, llint_of_int(hv))
             in
                 buf_unindex_var(layout)
             end
@@ -349,10 +367,46 @@ in
                 reject_negative("node_y")
             else let
                 val () = lay_open(layout)
-                val () = rec_put(layout, node_word(l, i), yv)
+                val () = rec_put(layout, node_word(l, i), llint_of_int(yv))
             in
                 buf_unindex_var(layout)
             end
+        end else
+            reject_node(index, line_count)
+    end else
+        reject_node(index, line_count)
+end
+
+(* The node record fields as document coordinates; an index or line count outside the table is
+   rejected visibly, as by the int puts. *)
+implement layout_node_store_extent(layout, index, height, line_count) = let
+    val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
+in
+    if l >= 0 then let
+        val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
+    in
+        if i >= 0 then let
+            val () = lay_open(layout)
+            val () = rec_put(layout, node_word(l, i) + LAYOUT_FIELD_EXTENT, height)
+        in
+            buf_unindex_var(layout)
+        end else
+            reject_node(index, line_count)
+    end else
+        reject_node(index, line_count)
+end
+
+implement layout_node_store_top(layout, index, y, line_count) = let
+    val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
+in
+    if l >= 0 then let
+        val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
+    in
+        if i >= 0 then let
+            val () = lay_open(layout)
+            val () = rec_put(layout, node_word(l, i), y)
+        in
+            buf_unindex_var(layout)
         end else
             reject_node(index, line_count)
     end else
@@ -441,7 +495,7 @@ fun cache_fill{c:nat | c >= 44}(
     b: !BufN(c),
     version: int,
     key: int,
-    height: [h:nat | h <= LAYOUT_INT_MAX_S] int(h),
+    height: DocPx,
     mode: int,
     wrap: int
 ): void = let
@@ -449,7 +503,7 @@ fun cache_fill{c:nat | c >= 44}(
     val () = hdr_set(b, LH_DIRTY1, ~2)
     val () = hdr_set(b, LH_VER, version)
     val () = hdr_set(b, LH_KEY, key)
-    val @(high, low) = docpx_split(llint_of_int(height))
+    val @(high, low) = docpx_split(height)
     val () = hdr_set(b, LH_HEIGHT, low)
     val () = hdr_set(b, LH_HEIGHT_HIGH, high)
     val () = hdr_set(b, LH_MODE, mode)
@@ -468,11 +522,21 @@ in
         reject_negative("cache_extent")
     else let
         val () = lay_open(layout)
-        val () = cache_fill(layout, version, key, hv, mode, wrap)
+        val () = cache_fill(layout, version, key, llint_of_int(hv), mode, wrap)
     in
         buf_unindex_var(layout)
     end
 end
+
+implement layout_cache_keep(layout, version, key, height, mode, wrap) =
+    if ilt(wrap, 0) then
+        reject_negative("cache_extent")
+    else let
+        val () = lay_open(layout)
+        val () = cache_fill(layout, version, key, height, mode, wrap)
+    in
+        buf_unindex_var(layout)
+    end
 
 implement layout_wrap(layout) = let
     val () = lay_open(layout)

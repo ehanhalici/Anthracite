@@ -288,7 +288,7 @@ fun doc_line_is_preview{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int, line: in
 fun doc_line_heading_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): NodeKind
 
 (* The line height scale of a heading, num / den: at most 2 (H1: 7 / 4). *)
-typedef HeadingScale = [n,d:pos | n <= 2 * d] @(int(n), int(d))
+typedef HeadingScale = [n,d:pos | n <= 2 * d; d <= 20] @(int(n), int(d))
 
 fun doc_heading_scale_of(k: NodeKind): HeadingScale
 (* Heading pads are pixel constants: a top pad at most 14, a bottom pad at most 10. *)

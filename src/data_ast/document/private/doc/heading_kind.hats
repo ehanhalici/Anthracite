@@ -539,6 +539,30 @@ implement doc_set_at(d, i, f, v) =
     else
         node_put_at(d, i, f, v)
 
+implement doc_layout_store_node_extent(d, i, height) = let
+    val line_count = d_nlines(d)
+    val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
+in
+    case+ d of
+    | @DOC(s) => let
+            val () = layout_node_store_extent(s.lay, i, height, line_count)
+        in
+            fold@(d)
+        end
+end
+
+implement doc_layout_store_node_top(d, i, y) = let
+    val line_count = d_nlines(d)
+    val () = ensure_layout_capacity(d, layout_node_need(i, line_count))
+in
+    case+ d of
+    | @DOC(s) => let
+            val () = layout_node_store_top(s.lay, i, y, line_count)
+        in
+            fold@(d)
+        end
+end
+
 (* A node that is not in the table is not written. *)
 implement doc_layout_store_node_y(d, node, y) = let
     val n = doc_node_count(d)

@@ -23,6 +23,19 @@ fun layout_line_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_node_top(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_node_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_cache_extent(layout: &Buf >> _): DocPx
+(* The puts of document coordinates: an index or line count outside the table (or a negative wrap
+   width) is rejected visibly as by the int puts; the values are natural by their type. *)
+fun layout_line_store(layout: &Buf >> _, index: int, y: DocPx, step: DocPx, line_count: int): void
+fun layout_node_store_top(layout: &Buf >> _, index: int, y: DocPx, line_count: int): void
+fun layout_node_store_extent(layout: &Buf >> _, index: int, height: DocPx, line_count: int): void
+fun layout_cache_keep(
+    layout: &Buf >> _,
+    version: int,
+    key: int,
+    height: DocPx,
+    mode: int,
+    wrap: int
+): void
 fun layout_cache_store(
     layout: &Buf >> _,
     version: int,

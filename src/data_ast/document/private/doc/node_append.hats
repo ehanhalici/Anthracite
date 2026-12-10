@@ -254,15 +254,10 @@ implement doc_layout_cache_extent(d) =
             height
         end
 
-implement doc_layout_cache_store(d, version, key, height, mode, wrap) = let
-    val @(r0, r1) = doc_raw_lines(d, mode)
-    val visual = doc_visual_active(d)
-in
+(* A layout of the current version consumed the edits recorded so far. *)
+fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool): void =
     case+ d of
     | @DOC(s) => let
-            val () = layout_cache_store(s.lay, version, key, height, mode, wrap)
-            val () = layout_raw_store(s.lay, r0, r1)
-            (* A layout of the current version consumed the edits recorded so far. *)
             val () =
                 if ieq(version, s.ver) then (
                     s.edit_base := ~1;
@@ -273,6 +268,35 @@ in
         in
             fold@(d)
         end
+
+implement doc_layout_cache_store(d, version, key, height, mode, wrap) = let
+    val @(r0, r1) = doc_raw_lines(d, mode)
+    val visual = doc_visual_active(d)
+    val () =
+        case+ d of
+        | @DOC(s) => let
+                val () = layout_cache_store(s.lay, version, key, height, mode, wrap)
+                val () = layout_raw_store(s.lay, r0, r1)
+            in
+                fold@(d)
+            end
+in
+    edits_consumed(d, version, visual)
+end
+
+implement doc_layout_cache_keep(d, version, key, height, mode, wrap) = let
+    val @(r0, r1) = doc_raw_lines(d, mode)
+    val visual = doc_visual_active(d)
+    val () =
+        case+ d of
+        | @DOC(s) => let
+                val () = layout_cache_keep(s.lay, version, key, height, mode, wrap)
+                val () = layout_raw_store(s.lay, r0, r1)
+            in
+                fold@(d)
+            end
+in
+    edits_consumed(d, version, visual)
 end
 
 implement doc_layout_cached_wrap(d) =

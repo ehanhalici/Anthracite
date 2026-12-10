@@ -20,6 +20,15 @@ fun doc_layout_cache_store{nD1,tD1:nat}(
     mode: int,
     wrap: int
 ): void
+(* The same with the height as a document coordinate. *)
+fun doc_layout_cache_keep{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    version: int,
+    key: int,
+    height: DocPx,
+    mode: int,
+    wrap: int
+): void
 fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
 
 (* Visual rows of lines [first,last] changed without a document edit: the next

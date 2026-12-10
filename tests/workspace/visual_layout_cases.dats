@@ -1,4 +1,5 @@
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "os/fs.sats"
 staload "os/fs_buf.sats"
 staload "os/cstr.sats"
@@ -1428,6 +1429,40 @@ fun image_heights_all{nD1,tD1:nat}(
 
 (* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
    that side (as with no height asked), a side within it is used as before. *)
+(* One line of 600 code points wrapped at 25 columns (column width 0) with the largest document
+   line height, 2^27: its step, 24 rows of 2^27 pixels, is past an int. The layout completes, the
+   line step is the document coordinate 24 * 2^27, and the int height face rejects it (0). *)
+fun llint_same(a: llint, b: llint): bool = a = b
+
+fun push_letters{k:nat} .<k>. (b: &Buf >> _, k: int(k)): void =
+    if k > 0 then let
+        val () = buf_push(b, 97)
+    in
+        push_letters(b, k - 1)
+    end else
+        ()
+
+fun letters{k:nat}(k: int(k)): Buf = let
+    var b = buf_make(k)
+    val () = push_letters(b, k)
+in
+    b
+end
+
+fun huge_line_case(): Nat = let
+    var d: Doc = doc_open()
+    val b = letters(600)
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = buf_free(b)
+    val h = doc_layout_mode(d, 134217728, 0, 0)
+    val step = doc_line_extent(d, 0)
+    val ok = llint_same(step, 3221225472LL) andalso ieq(h, 0)
+    val () = println!("event=huge_line_case step=", step, " height=", h, " ok=", ok)
+    val () = doc_free(d)
+in
+    test_miss(ok)
+end
+
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val path = selftest_fixture_path(buf_cstr(root), "big.png")
     val png = make_png()
@@ -1489,6 +1524,7 @@ in
                 + inline_embed_case(f, r, root)
                 + task_embed_case(f, r, root)
                 + image_request_case(f, r, root)
+                + huge_line_case()
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
         val () = buf_free(path)
