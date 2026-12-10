@@ -76,6 +76,10 @@ implement keymap_cmd_name(cmd) =
     | CMD_DOC_FONT_INCREASE() => "doc_font_increase"
     | CMD_DOC_FONT_DECREASE() => "doc_font_decrease"
     | CMD_SPLIT_TOGGLE() => "split_toggle"
+    | CMD_PARA_UP() => "para_up"
+    | CMD_PARA_DOWN() => "para_down"
+    | CMD_SELECT_PARA_UP() => "select_para_up"
+    | CMD_SELECT_PARA_DOWN() => "select_para_down"
 
 fun km_cmd_match_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
     if km_slice_eq(b, st, en, "caret_left") then
@@ -186,6 +190,14 @@ fun km_cmd_match_c{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en:
         CMD_SELECT_PAGE_UP
     else if km_slice_eq(b, st, en, "select_page_down") then
         CMD_SELECT_PAGE_DOWN
+    else if km_slice_eq(b, st, en, "para_up") then
+        CMD_PARA_UP
+    else if km_slice_eq(b, st, en, "para_down") then
+        CMD_PARA_DOWN
+    else if km_slice_eq(b, st, en, "select_para_up") then
+        CMD_SELECT_PARA_UP
+    else if km_slice_eq(b, st, en, "select_para_down") then
+        CMD_SELECT_PARA_DOWN
     else
         CMD_NONE
 

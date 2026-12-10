@@ -69,9 +69,85 @@ in
     if ok then 0 else 1
 end
 
+(* Paragraph motion over: a b (empty) (blanks) c d (empty) e. Line starts: 0 2 4 5 8 10 12 13, end 14. *)
+fun para_doc(): Doc = let
+    var d: Doc = doc_open()
+    val b = bytes("a\nb\n\n  \nc\nd\n\ne")
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = buf_free(b)
+in
+    d
+end
+
+fun para_down_at(d: &Doc >> Doc, from: int): int = let
+    val () = doc_set_caret_move(d, from)
+    val () = doc_para_down_move(d)
+in
+    doc_caret(d)
+end
+
+fun para_up_at(d: &Doc >> Doc, from: int): int = let
+    val () = doc_set_caret_move(d, from)
+    val () = doc_para_up_move(d)
+in
+    doc_caret(d)
+end
+
+fun para_motion(): Nat = let
+    var d: Doc = para_doc()
+    val down =
+        ieq(para_down_at(d, 0), 4)
+            andalso ieq(para_down_at(d, 3), 4)
+            andalso ieq(para_down_at(d, 4), 12)
+            andalso ieq(para_down_at(d, 5), 12)
+            andalso ieq(para_down_at(d, 9), 12)
+            andalso ieq(para_down_at(d, 12), 14)
+            andalso ieq(para_down_at(d, 14), 14)
+    val up =
+        ieq(para_up_at(d, 14), 12)
+            andalso ieq(para_up_at(d, 13), 12)
+            andalso ieq(para_up_at(d, 12), 5)
+            andalso ieq(para_up_at(d, 10), 5)
+            andalso ieq(para_up_at(d, 5), 0)
+            andalso ieq(para_up_at(d, 4), 0)
+            andalso ieq(para_up_at(d, 0), 0)
+    val () = doc_set_caret_move(d, 14)
+    val () = doc_para_up_select(d)
+    val sel_up = ieq(doc_caret(d), 12) andalso ieq(doc_anchor(d), 14)
+    val () = doc_set_caret_move(d, 4)
+    val () = doc_para_down_select(d)
+    val sel_down = ieq(doc_caret(d), 12) andalso ieq(doc_anchor(d), 4)
+    val () = doc_free(d)
+in
+    if down andalso up andalso sel_up andalso sel_down then
+        0
+    else
+        1
+end
+
+(* A selection is deleted by doc_delete and doc_backspace alike (Shift+Delete, Shift+Backspace
+   resolve to them), not only the byte after / before the caret. *)
+fun selection_delete(): Nat = let
+    var d: Doc = doc_open()
+    val b = bytes("abcdef")
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = doc_set_caret_move(d, 1)
+    val () = doc_set_caret_extend(d, 4)
+    val () = doc_delete(d)
+    val del_ok = ieq(doc_text_len(d), 3) andalso ieq(doc_caret(d), 1)
+    val () = doc_set_caret_move(d, 0)
+    val () = doc_set_caret_extend(d, 2)
+    val () = doc_backspace(d)
+    val back_ok = ieq(doc_text_len(d), 1) andalso ieq(doc_caret(d), 0)
+    val () = buf_free(b)
+    val () = doc_free(d)
+in
+    if del_ok andalso back_ok then 0 else 1
+end
+
 implement native_doc_navigation_cases() = let
     val before = mem_live()
-    val errors: Nat = (valid() + malformed())
+    val errors: Nat = (valid() + malformed() + para_motion() + selection_delete())
     val balanced = ieq(before, mem_live())
     val result: Nat = (errors + test_miss(balanced))
     val () = println!("event=native_doc_navigation errors=", result, " balanced=", balanced)

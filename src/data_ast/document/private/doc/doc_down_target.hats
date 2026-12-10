@@ -430,3 +430,138 @@ in
     else
         println!("event=page_down_move status=rejected reason=negative_lines lines=", nlines)
 end
+
+(* Paragraph motion. A blank line holds only bytes up to the space (CR and tab included) before
+   its line feed; the walk over its bytes goes from the start toward the end of the line (the
+   distance to the text end is the measure). *)
+fun para_span_blank{n,t:nat}{i:nat | i <= t} .<t-i>. (
+    d: !DocOf(n, t),
+    i: int(i),
+    t: int(t),
+    le: int
+): bool =
+    if i < t then (
+        if i < le then (
+            if doc_byte_at(d, i) <= CHAR_SPACE then
+                para_span_blank(d, utf8_next(d, i), t, le)
+            else
+                false
+        ) else
+            true
+    ) else
+        true
+
+(* Whether line (of n) holds nothing but blanks. *)
+fun para_line_blank{nD1,tD1,n,l:nat | n <= DOC_LINE_MAX; l <= n}(
+    d: !DocOf(nD1, tD1),
+    line: int(l),
+    n: int(n)
+): bool = let
+    val len = doc_text_len(d)
+    val ls = doc_line_start(d, line)
+    val le =
+        if line < arith_sub(n, 1) then
+            doc_line_start(d, arith_add(line, 1))
+        else
+            len
+in
+    case+ text_ix(arith_add(len, 1), ls) of
+    | @{found = true, at = p} => para_span_blank(d, p, len, le)
+    | @{found = false, at = _} => true
+end
+
+(* Down: the first line at or after j that is not blank / that is blank; n when there is none.
+   The lines left are the measure. *)
+fun para_skip_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
+    d: !DocOf(nD1, tD1),
+    n: int(n),
+    j: int(j)
+): [r:nat | j <= r; r <= n] int(r) =
+    if j < n then (
+        if para_line_blank(d, j, n) then
+            para_skip_down(d, n, arith_add(j, 1))
+        else
+            j
+    ) else
+        j
+
+fun para_find_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
+    d: !DocOf(nD1, tD1),
+    n: int(n),
+    j: int(j)
+): [r:nat | j <= r; r <= n] int(r) =
+    if j < n then (
+        if para_line_blank(d, j, n) then
+            j
+        else
+            para_find_down(d, n, arith_add(j, 1))
+    ) else
+        j
+
+(* Up: the lines above i (line i - 1 first) are the measure; the result r is 0 when no line
+   qualifies, else line r - 1 is the one. *)
+fun para_skip_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
+    d: !DocOf(nD1, tD1),
+    n: int(n),
+    i: int(i)
+): [r:nat | r <= i] int(r) =
+    if i > 0 then (
+        if para_line_blank(d, arith_sub(i, 1), n) then
+            para_skip_up(d, n, arith_sub(i, 1))
+        else
+            i
+    ) else
+        i
+
+fun para_find_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
+    d: !DocOf(nD1, tD1),
+    n: int(n),
+    i: int(i)
+): [r:nat | r <= i] int(r) =
+    if i > 0 then (
+        if para_line_blank(d, arith_sub(i, 1), n) then
+            i
+        else
+            para_find_up(d, n, arith_sub(i, 1))
+    ) else
+        i
+
+(* From the caret line: past the blank run it stands in, to the next blank line; the end of the
+   text when the lines run out. *)
+fun para_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+    val n = d_nlines(d)
+    val line = doc_line_of(d, d_caret(d))
+in
+    case+ node_ix(n, line) of
+    | @{found = true, at = k} => let
+            val j = para_find_down(d, n, para_skip_down(d, n, k))
+        in
+            if j < n then doc_line_start(d, j) else d_len(d)
+        end
+    | @{found = false, at = _} => d_len(d)
+end
+
+(* The same upward; the start of the text when the lines run out. *)
+fun para_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+    val n = d_nlines(d)
+    val line = doc_line_of(d, d_caret(d))
+in
+    case+ node_ix(n, line) of
+    | @{found = true, at = k} => let
+            val r = para_find_up(d, n, para_skip_up(d, n, arith_add(k, 1)))
+        in
+            if r > 0 then
+                doc_line_start(d, arith_sub(r, 1))
+            else
+                0
+        end
+    | @{found = false, at = _} => 0
+end
+
+implement doc_para_up_move(d) = doc_set_caret_move(d, para_up_target(d))
+
+implement doc_para_up_select(d) = doc_set_caret_extend(d, para_up_target(d))
+
+implement doc_para_down_move(d) = doc_set_caret_move(d, para_down_target(d))
+
+implement doc_para_down_select(d) = doc_set_caret_extend(d, para_down_target(d))

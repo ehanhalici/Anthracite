@@ -881,11 +881,45 @@ in
     test_miss(ieq(n, 2) andalso is_cmd(c, CMD_SAVE))
 end
 
+(* The default keymap: Shift held does not stop Delete / Backspace (a selection made with
+   Shift+arrows is deleted while Shift is still down); Ctrl+Up / Down are the paragraph motions,
+   named para_up / para_down in keybindings.json. *)
+fun keymap_default_cases(): Nat = let
+    var km = keymap_empty()
+    val () = keymap_load_defaults(km)
+    var ca = Off: Toggle;
+    var cm = 0: int;
+    var ck = 0: int
+    val del = keymap_resolve(km, ca, cm, ck, KEYMOD_SHIFT, KEYCODE_DELETE, On)
+    val back = keymap_resolve(km, ca, cm, ck, KEYMOD_SHIFT, KEYCODE_BACKSPACE, On)
+    val pu = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_UP, On)
+    val pd = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_DOWN, On)
+    val spu = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_UP, On)
+    val spd = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_DOWN, On)
+    var nb = buf_make(32)
+    val () = push_s(nb, "select_para_down")
+    val nlen = buf_len(nb)
+    val named = keymap_cmd_by_name(nb, 0, nlen)
+    val () = buf_free(nb)
+    val () = keymap_free(km)
+in
+    test_miss(is_cmd(del, CMD_DELETE)
+        andalso is_cmd(back, CMD_BACKSPACE)
+        andalso is_cmd(pu, CMD_PARA_UP)
+        andalso is_cmd(pd, CMD_PARA_DOWN)
+        andalso is_cmd(spu, CMD_SELECT_PARA_UP)
+        andalso is_cmd(spd, CMD_SELECT_PARA_DOWN)
+        andalso is_cmd(named, CMD_SELECT_PARA_DOWN)
+        andalso ieq(cmd_code(CMD_SELECT_PARA_DOWN), 70)
+        andalso is_cmd(cmd_of_code(67), CMD_PARA_UP))
+end
+
 fun config_cases(pf: !Ingress | dir: string): Nat =
     valid_session_case()
         + invalid_field_cases()
         + missing_session_case(pf | dir)
         + keybinding_case()
+        + keymap_default_cases()
 
 (* ---- Phase 4: arguments, environment, clock, instance lock ---- *)
 

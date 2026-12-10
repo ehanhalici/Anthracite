@@ -70,6 +70,10 @@ implement cmd_code(k) =
     | CMD_DOC_FONT_INCREASE() => 64
     | CMD_DOC_FONT_DECREASE() => 65
     | CMD_SPLIT_TOGGLE() => 66
+    | CMD_PARA_UP() => 67
+    | CMD_PARA_DOWN() => 68
+    | CMD_SELECT_PARA_UP() => 69
+    | CMD_SELECT_PARA_DOWN() => 70
 
 fun cmd_of_code_a(n: int): Cmd =
     if n = 1 then
@@ -200,6 +204,14 @@ fun cmd_of_code_c(n: int): Cmd =
         CMD_DOC_FONT_DECREASE
     else if n = 66 then
         CMD_SPLIT_TOGGLE
+    else if n = 67 then
+        CMD_PARA_UP
+    else if n = 68 then
+        CMD_PARA_DOWN
+    else if n = 69 then
+        CMD_SELECT_PARA_UP
+    else if n = 70 then
+        CMD_SELECT_PARA_DOWN
     else
         CMD_NONE
 
@@ -280,6 +292,10 @@ implement cmd_caret_effect(k) =
     | CMD_DOC_FONT_INCREASE() => CaretStays()
     | CMD_DOC_FONT_DECREASE() => CaretStays()
     | CMD_SPLIT_TOGGLE() => CaretStays()
+    | CMD_PARA_UP() => CaretFollows()
+    | CMD_PARA_DOWN() => CaretFollows()
+    | CMD_SELECT_PARA_UP() => CaretFollows()
+    | CMD_SELECT_PARA_DOWN() => CaretFollows()
 
 fun letter_code(k: Letter): int =
     case+ k of

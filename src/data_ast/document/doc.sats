@@ -333,6 +333,13 @@ fun doc_doc_start_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_doc_start_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+(* The caret to the start of the nearest blank (empty or whitespace-only) line above / below
+   the caret line, skipping the blank run it stands in (paragraph motion); the start / end of
+   the text when there is none. *)
+fun doc_para_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_para_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_para_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
+fun doc_para_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_page_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void

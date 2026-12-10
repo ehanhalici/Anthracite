@@ -309,6 +309,10 @@ fun run_caret_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
         doc_page_up_move(d, PAGE_STEP_LINES)
     else if is_cmd(cmd, CMD_PAGE_DOWN) then
         doc_page_down_move(d, PAGE_STEP_LINES)
+    else if is_cmd(cmd, CMD_PARA_UP) then
+        doc_para_up_move(d)
+    else if is_cmd(cmd, CMD_PARA_DOWN) then
+        doc_para_down_move(d)
     else
         ()
 
@@ -341,6 +345,10 @@ fun run_select_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
         doc_page_up_select(d, PAGE_STEP_LINES)
     else if is_cmd(cmd, CMD_SELECT_PAGE_DOWN) then
         doc_page_down_select(d, PAGE_STEP_LINES)
+    else if is_cmd(cmd, CMD_SELECT_PARA_UP) then
+        doc_para_up_select(d)
+    else if is_cmd(cmd, CMD_SELECT_PARA_DOWN) then
+        doc_para_down_select(d)
     else
         ()
 

@@ -52,6 +52,8 @@ fun km_defaults_nav_plain(km: &Keymap >> Keymap): void = let
     val () = km_def(km, 0, KEYCODE_PAGE_DOWN, CMD_PAGE_DOWN)
     val () = km_def(km, 0, KEYCODE_BACKSPACE, CMD_BACKSPACE)
     val () = km_def(km, 0, KEYCODE_DELETE, CMD_DELETE)
+    val () = km_def(km, KEYMOD_SHIFT, KEYCODE_BACKSPACE, CMD_BACKSPACE)
+    val () = km_def(km, KEYMOD_SHIFT, KEYCODE_DELETE, CMD_DELETE)
     val () = km_def(km, 0, KEYCODE_RETURN, CMD_NEWLINE)
     val () = km_def(km, 0, KEYCODE_TAB, CMD_INDENT)
 in
@@ -76,6 +78,10 @@ fun km_defaults_nav_mod(km: &Keymap >> Keymap): void = let
     val () = km_def(km, KEYMOD_CTRL, KEYCODE_END, CMD_DOC_END)
     val () = km_def(km, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_HOME, CMD_SELECT_DOC_START)
     val () = km_def(km, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_END, CMD_SELECT_DOC_END)
+    val () = km_def(km, KEYMOD_CTRL, KEYCODE_UP, CMD_PARA_UP)
+    val () = km_def(km, KEYMOD_CTRL, KEYCODE_DOWN, CMD_PARA_DOWN)
+    val () = km_def(km, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_UP, CMD_SELECT_PARA_UP)
+    val () = km_def(km, KEYMOD_CTRL + KEYMOD_SHIFT, KEYCODE_DOWN, CMD_SELECT_PARA_DOWN)
 in
 end
 
