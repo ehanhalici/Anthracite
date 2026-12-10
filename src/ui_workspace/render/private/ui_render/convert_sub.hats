@@ -408,6 +408,28 @@ fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x
             false
     end
 
+(* A leaf that takes the bold colour (a strong run proper, not its marks, tags, highlights or
+   footnote text) is also struck a second time one pixel to the right, so it reads as bold in
+   any face. The branches mirror leaf_color_plain's order. *)
+fun leaf_weight_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    k: NodeKind,
+    style: int
+): TextWeight =
+    if ieq(iand(style, STYLE_BOLD), 0) then
+        WeightRegular()
+    else if is_kind(k, KMark) orelse is_kind(k, KTag) then
+        WeightRegular()
+    else if is_kind(parent_kind(d, i), KFnInline) then
+        WeightRegular()
+    else if ieq(iand(style, STYLE_LINK), 0) andalso iand(style, STYLE_HIGH) != 0 then
+        WeightRegular()
+    else if in_strong(d, i) then
+        WeightStrong()
+    else
+        WeightRegular()
+
 (* The colour of a leaf by its kind and inline style, the same in both views. *)
 fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
@@ -462,6 +484,26 @@ in
         leaf_color_plain(d, i, k, style)
 end
 
+(* The weight of a leaf on a read line: titles and completed tasks keep their own colour and no
+   second strike. *)
+fun leaf_weight_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    k: NodeKind,
+    style: int
+): TextWeight = let
+    val title = title_color(d, i, k)
+in
+    if ieq(iand(style, STYLE_BOLD), 0) then
+        WeightRegular()
+    else if title.found then
+        WeightRegular()
+    else if not(is_kind(k, KMark)) andalso in_done_task(d, i) then
+        WeightRegular()
+    else
+        leaf_weight_plain(d, i, k, style)
+end
+
 (* The leaf's background and its text in col; gives where the text began, its row y and width. *)
 fun draw_leaf_text{nD1,tD1:nat}(
     f: !Font,
@@ -475,6 +517,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     st: int,
     en: int,
     style: int,
+    weight: TextWeight,
     col: uint,
     scratch: &Buf >> _,
     pen_x: &int >> _,
@@ -495,9 +538,9 @@ fun draw_leaf_text{nD1,tD1:nat}(
             visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
         else
             ()
-    (* One pass in the one document face: bold, italic, links and headings differ only by colour. *)
-    val tw =
-        draw_view_slice(f, r, d, st, en, colx, oy, scroll, lh, ph, col, scratch, pen_x, pen_line)
+    (* One face: italic, links and headings differ only by colour; a strong run is also struck a
+       second time one pixel to the right (the weight), whatever the face. *)
+    val tw = draw_view_weighted(f, r, d, st, en, colx, oy, scroll, lh, ph, weight, col, scratch)
 in
     @(x0, yy, tw)
 end
@@ -555,6 +598,7 @@ fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
         st,
         en,
         style,
+        leaf_weight_plain(d, i, k, style),
         col,
         scratch,
         pen_x,
@@ -596,6 +640,7 @@ fun draw_leaf_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
         st,
         en,
         style,
+        leaf_weight_read(d, i, k, style),
         col,
         scratch,
         pen_x,

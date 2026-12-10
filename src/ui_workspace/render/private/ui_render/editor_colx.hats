@@ -157,6 +157,26 @@ fun pen_pack(line: int, row: int): int =
     else
         iadd(imul(line, 256), imin(255, row))
 
+fun draw_view_weighted{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    a: int,
+    b: int,
+    colx: int,
+    oy: int,
+    scroll: int,
+    lh: PxSumNat,
+    ph: int,
+    weight: TextWeight,
+    c: uint,
+    scratch: &Buf >> _
+): int =
+    if visual_layout_refresh(f, r, d) then
+        visual_draw_weighted(f, r, d, a, b, colx, oy, scroll, lh, ph, weight, c, scratch)
+    else
+        0
+
 fun draw_view_slice{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,

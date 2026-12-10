@@ -10,11 +10,35 @@ typedef TextRange = @{
     finish = int
 }
 
+(* How heavy a glyph run looks. A strong run is drawn twice, the second time one pixel to the
+   right (synthetic emboldening, independent of the face); advances and layout do not change.
+   Nullary constructors only: the weight is an unboxed word inside the paint record. *)
+datatype TextWeight =
+      WeightRegular
+    | WeightStrong
+
 typedef TextPaint = @{
     selection = bool,
     range = TextRange,
-    height = int
+    height = int,
+    weight = TextWeight
 }
 
-macdef PaintGlyphs(range) = @{selection = false, range = ,(range), height = 0}
-macdef PaintSelection(range, height) = @{selection = true, range = ,(range), height = ,(height)}
+macdef PaintGlyphs(range) = @{
+    selection = false,
+    range = ,(range),
+    height = 0,
+    weight = WeightRegular()
+}
+macdef PaintGlyphsOf(range, weight) = @{
+    selection = false,
+    range = ,(range),
+    height = 0,
+    weight = ,(weight)
+}
+macdef PaintSelection(range, height) = @{
+    selection = true,
+    range = ,(range),
+    height = ,(height),
+    weight = WeightRegular()
+}

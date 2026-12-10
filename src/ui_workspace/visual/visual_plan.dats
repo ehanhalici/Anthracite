@@ -109,6 +109,28 @@ fun pixels_of{w:nat}(units: int(w)): [p:nat] int(p) =
         units - ((units - q) - 1)
     end
 
+(* The row's glyphs once; a strong run is struck a second time one pixel to the right (the
+   widths stay: nothing about the layout changes). *)
+fun paint_weighted{n:nat}(
+    f: !Font,
+    r: !Rend,
+    layout: !FontSpanLayoutOf(n),
+    paint: TextPaint,
+    x: double,
+    y: double,
+    color: uint
+): FontRunStatus = let
+    val status = font_span_paint(f, r, layout, paint, x, y, color)
+in
+    case+ paint.weight of
+    | WeightRegular() => status
+    | WeightStrong() =>
+        if ready(status) then
+            font_span_paint(f, r, layout, paint, x + 1.0, y, color)
+        else
+            status
+end
+
 fun painted(
     f: !Font,
     r: !Rend,
@@ -123,7 +145,7 @@ fun painted(
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val x = base_x(layout, row, key.width, colx)
     val baseline = if paint.selection then y else iadd(y, row.ascent)
-    val status = font_span_paint(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
+    val status = paint_weighted(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
     val units = font_span_width(layout)
 in
     if ready(status) then pixels_of(units) else 0

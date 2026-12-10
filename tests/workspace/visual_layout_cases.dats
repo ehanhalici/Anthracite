@@ -14,6 +14,7 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_font/resources/font_hit.sats"
+staload "data_font/resources/font_paint.sats"
 staload "data_font/text/font_text_draw.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
@@ -608,6 +609,51 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val () = doc_free(d)
 in
     test_miss(shared)
+end
+
+(* A strong slice is struck twice (one pixel apart) and keeps the regular width, so layout is unchanged. *)
+fun strong_double_strike(f: !Font, r: !Rend): Nat = let
+    var d: Doc = doc_open()
+    val source = bytes("kalın metin\n")
+    val length = buf_len(source)
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    val () = doc_set_caret_move(d, 0)
+    val () = visual_layout_prepare(f, r, d, 240, ViewRead)
+    val height = doc_layout_mode(d, 24, 1, 320)
+    var scratch: Buf = buf_make(256)
+    val () = rend_begin(r, 640, 480)
+    val dlen = doc_text_len(d)
+    val warm = visual_draw_slice(f, r, d, 0, dlen, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val () = performance_enable(1)
+    val () = performance_reset()
+    val plain = visual_draw_slice(f, r, d, 0, dlen, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val plain_quads = performance_value(PERF_GL_QUADS)
+    val () = performance_reset()
+    val strong = visual_draw_weighted(
+        f,
+        r,
+        d,
+        0,
+        dlen,
+        20,
+        20,
+        0,
+        24,
+        440,
+        WeightStrong(),
+        0xFFFFFFFFu,
+        scratch
+    )
+    val strong_quads = performance_value(PERF_GL_QUADS)
+    val () = println!("event=strong_double_strike plain=", plain_quads, " strong=", strong_quads)
+    val () = performance_enable(0)
+    val () = buf_free(scratch)
+    val () = doc_free(d)
+in
+    test_miss(plain_quads > 0ULL
+        andalso strong_quads = 2ULL * plain_quads
+        andalso ieq(plain, strong))
 end
 
 fun rtl_row_plans{n:nat} .<n>. (
@@ -2092,6 +2138,7 @@ implement native_visual_layout_cases(f, r) = let
     val clipping =
         paragraph_bidi_rows(f, r)
             + owned_row_plans(f, r)
+            + strong_double_strike(f, r)
             + nested_clips(r)
             + warm_layout(f, r)
             + hanging_indent(f, r)
