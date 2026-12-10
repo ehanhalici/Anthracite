@@ -209,12 +209,27 @@ in
         ()
 end
 
+(* Line numbers stay faint beside the text; the caret's line number is the caret's blue. *)
+macdef COL_GUTTER_FAINT = col_rgba(0x8E, 0x90, 0x96, 0x48)
+
+macdef COL_GUTTER_CARET = col_rgba(0x5B, 0x92, 0xEC, 0xFF)
+
+(* The caret's line, or ~1 when no line number is marked (read view, inactive cursor). *)
+typedef GutterCaret = [c:int | c >= ~1] int(c)
+
+fun gutter_color{l:nat}(line: int(l), caret: GutterCaret): uint =
+    if line = caret then
+        COL_GUTTER_CARET
+    else
+        COL_GUTTER_FAINT
+
 fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     line: int(l),
     colx: int,
     yy: int,
+    color: uint,
     scratch: &Buf >> _
 ): void = let
     val () = buffer_clear(scratch)
@@ -225,7 +240,7 @@ fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     val tx = isub(num_end, tw)
 in
     (* the drawn width is not needed here *)
-    seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, col_gutter()))
+    seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, color))
 end
 
 fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
@@ -237,6 +252,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     oy: int,
     scroll: int,
     ph: int,
+    caret: GutterCaret,
     scratch: &Buf >> _
 ): void = let
     val step = doc_line_step(d, line)
@@ -247,7 +263,7 @@ in
         if ilt(yy, isub(oy, step)) orelse igt(yy, iadd(oy, ph)) then
             ()
         else
-            draw_gutter_num(f, r, line, colx, yy, scratch)
+            draw_gutter_num(f, r, line, colx, yy, gutter_color(line, caret), scratch)
     end else
         ()
 end
@@ -262,12 +278,13 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     oy: int,
     scroll: int,
     ph: int,
+    caret: GutterCaret,
     scratch: &Buf >> _
 ): void =
     if li < en then let
-        val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, scratch)
+        val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, caret, scratch)
     in
-        draw_gutter_range_m(f, r, d, li + 1, en, colx, oy, scroll, ph, scratch)
+        draw_gutter_range_m(f, r, d, li + 1, en, colx, oy, scroll, ph, caret, scratch)
     end else
         ()
 
@@ -281,6 +298,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     ph: int,
     scroll: int,
     lh: PxSumNat,
+    caret: GutterCaret,
     scratch: &Buf >> _
 ): void = let
     val n = doc_nlines(d)
@@ -291,7 +309,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     val end_li = (if n < past then n else past): [k:nat | k <= DOC_LINE_MAX] int(k)
 in
     if start_li <= end_li then
-        draw_gutter_range_m(f, r, d, start_li, end_li, colx, oy, scroll, ph, scratch)
+        draw_gutter_range_m(f, r, d, start_li, end_li, colx, oy, scroll, ph, caret, scratch)
     else
         ()
 end
@@ -322,8 +340,13 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     var pen_x: int = colx
     var pen_line: int = ~1
     val () = rend_clip_push(r, ox, oy, pw, ph)
-    val () = draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, scratch)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
+    val caret: GutterCaret =
+        if show_active then
+            doc_line_of(d, doc_caret(d))
+        else
+            ~1
+    val () = draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, caret, scratch)
     val show_sel = is_view_read(viewmode) orelse doc_cursor_active(d)
     val () =
         if show_sel then
