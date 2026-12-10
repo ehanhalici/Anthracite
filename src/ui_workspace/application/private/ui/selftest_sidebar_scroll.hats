@@ -190,6 +190,126 @@ in
     bottom andalso refit
 end
 
+(* The settings window's bar acts as the document's: a press on the thumb keeps the scroll and
+   the offset it was grabbed at, a drag then follows with that offset, and a press beside the
+   thumb centres it on the pointer. *)
+fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_record >> _): bool = let
+    val () = s.settings_tab := SetShortcuts
+    (* the geometry the window's own handlers measure with *)
+    val () = font_set_px(f, settings_font_px(s, 800, 300))
+    val g = settings_geo(f, r, 800, 300)
+    val track = settings_scroll_track(f, r, g, s)
+    val max_sc = isub(track.total, track.vis)
+    val mid = idiv(max_sc, 2)
+    val () = s.settings_scroll := mid
+    var toff: int = 0;
+    var tlen: int = 0
+    val () = scrollbar_thumb_metrics(track, mid, toff, tlen)
+    val x = arith_sub(arith_add(g.mx, g.dw), 2)
+    val ty = iadd(track.top, toff)
+    val () = settings_press_content(pf | s, f, r, g, x, iadd(ty, 3))
+    val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
+    val () = settings_drag(f, r, s, x, iadd(ty, 13), 800, 300)
+    val followed =
+        ieq(s.settings_scroll, scrollbar_drag(track, iadd(ty, 13), 3))
+            andalso igt(s.settings_scroll, mid)
+    val () = s.drag := DragNone
+    val () = settings_press_content(pf | s, f, r, g, x, track.top)
+    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, idiv(tlen, 2))
+    val () = s.drag := DragNone
+    val () = s.settings_scroll := 0
+    val () = font_set_px(f, s.fontpx)
+    val () = println!(
+        "event=sidebar_scroll_settings_bar kept=",
+        kept,
+        " followed=",
+        followed,
+        " jumped=",
+        jumped
+    )
+in
+    igt(max_sc, 0) andalso kept andalso followed andalso jumped
+end
+
+(* Forty-eight changed lines in all, so the merge's layout overflows a short window. *)
+fun selftest_merge_text(b: &Buf >> _, tag: string): void = let
+    val () = buffer_append_string(b, tag)
+    val () = buffer_append_string(b, " one\n\n")
+    val () = buffer_append_string(b, "keep a\n\n")
+    val () = buffer_append_string(b, tag)
+    val () = buffer_append_string(b, " two\n\n")
+    val () = buffer_append_string(b, "keep b\n\n")
+    val () = buffer_append_string(b, tag)
+    val () = buffer_append_string(b, " three\n\n")
+    val () = buffer_append_string(b, "keep c\n\n")
+    val () = buffer_append_string(b, tag)
+    val () = buffer_append_string(b, " four\n\n")
+    val () = buffer_append_string(b, "keep d\n\n")
+    val () = buffer_append_string(b, tag)
+    val () = buffer_append_string(b, " five\n\n")
+    val () = buffer_append_string(b, "keep e\n\n")
+    val () = buffer_append_string(b, tag)
+in
+    buffer_append_string(b, " six\n")
+end
+
+fun selftest_merge_scroll_set(s: &App_record >> _, v: int): void =
+    case+ s.merge of
+    | MergeClosed() => ()
+    | @MergeShown(_, _, scroll, _, _, _) => let
+            val () = scroll := v
+            prval () = fold@(s.merge)
+        in
+        end
+
+(* The merge window's scroll and the height of its layout; both stay as they were when none is open. *)
+fun selftest_merge_state(s: &App_record >> _, out_scroll: &int >> _, out_total: &int >> _): void =
+    case+ s.merge of
+    | MergeClosed() => ()
+    | @MergeShown(_, _, scroll, _, _, total) => let
+            val () = out_scroll := scroll
+            val () = out_total := total
+            prval () = fold@(s.merge)
+        in
+        end
+
+(* The merge window's bar: a press on the thumb leaves the scroll, a press beside it brings the
+   thumb to the pointer. *)
+fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = let
+    var base = buf_make(64)
+    var ours = buf_make(64)
+    var theirs = buf_make(64)
+    val () = selftest_merge_text(base, "base")
+    val () = selftest_merge_text(ours, "ours")
+    val () = selftest_merge_text(theirs, "theirs")
+    var path = buf_make(8)
+    val () = buffer_append_string(path, "m.md")
+    val () = merge_open_window(s, path, base, ours, theirs)
+    val () = buf_free(path)
+    val g = merge_geo(f, r, 800, 300, 3)
+    val () = merge_relayout(f, r, g, s)
+    var sc0: int = 0;
+    var total: int = 0
+    val () = selftest_merge_state(s, sc0, total)
+    val track = @{top = g.body_y, track_h = g.body_h, total = total, vis = g.body_h}: ScrollTrack
+    val max_sc = isub(total, g.body_h)
+    val mid = idiv(max_sc, 2)
+    val () = selftest_merge_scroll_set(s, mid)
+    var toff: int = 0;
+    var tlen: int = 0
+    val () = scrollbar_thumb_metrics(track, mid, toff, tlen)
+    val () = merge_track_press(g, s, iadd(iadd(g.body_y, toff), 3))
+    val () = selftest_merge_state(s, sc0, total)
+    val kept = ieq(sc0, mid)
+    val () = merge_track_press(g, s, g.body_y)
+    val () = selftest_merge_state(s, sc0, total)
+    val jumped = ieq(sc0, 0)
+    val () = merge_close(s)
+    val () = println!("event=sidebar_scroll_merge_bar kept=", kept, " jumped=", jumped)
+in
+    igt(max_sc, 0) andalso kept andalso jumped
+end
+
 (* A press on the search panel, as the sidebar routes it. *)
 fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: Px, y: int): void = let
     val old = s.tabs
@@ -267,11 +387,21 @@ fun selftest_sidebar_scroll(pf: !Ingress | r: !Rend, root: string): int = let
     val refit = selftest_scroll_refit(pf | f, r, s)
     val handle = selftest_scroll_handle(pf | s)
     val settings = selftest_scroll_settings(f, r, s)
+    val settings_bar = selftest_scroll_settings_bar(pf | f, r, s)
+    val merge_bar = selftest_scroll_merge_bar(f, r, s)
     val results = selftest_scroll_search(pf | f, r, root)
     val () = font_free(f)
     val () = selftest_search_release(s)
 in
-    if native andalso reveal andalso refit andalso handle andalso settings andalso results then
+    if native
+        andalso reveal
+        andalso refit
+        andalso handle
+        andalso settings
+        andalso settings_bar
+        andalso merge_bar
+        andalso results
+    then
         1
     else
         0

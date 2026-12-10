@@ -320,12 +320,30 @@ in
     s.settings_scroll := 0
 end
 
-(* The scroll bar's column: a press or drag there moves the content with the pointer. *)
-fun settings_scroll_to(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _, y: int): void = let
-    val total = settings_content_h(f, r, g, s)
+(* The scroll bar's track: the whole content area, the page the thumb stands for. *)
+fun settings_scroll_track(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): ScrollTrack =
+    @{top = g.cy, track_h = g.ch, total = settings_content_h(f, r, g, s), vis = g.ch}
+
+(* A press on the scroll bar's column: the thumb is grabbed where it is held, a press beside it
+   brings the thumb to the pointer. *)
+fun settings_scroll_press(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    s: &App_record >> _,
+    y: int
+): void = let
+    val p = scrollbar_press(settings_scroll_track(f, r, g, s), s.settings_scroll, y)
+    val () = s.scroll_drag_grab_y := p.grab
 in
-    s.settings_scroll := scrollbar_y_to_scroll(y, g.cy, g.ch, total, g.ch, idiv(g.ch, 8))
+    case+ p.hit of
+    | ScrollOnThumb() => ()
+    | ScrollOffThumb() => s.settings_scroll := p.scroll
 end
+
+(* A drag of the scroll bar keeps the grab the press took. *)
+fun settings_scroll_drag(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _, y: int): void =
+    s.settings_scroll := scrollbar_drag(settings_scroll_track(f, r, g, s), y, s.scroll_drag_grab_y)
 
 fun settings_press_content(
     pf: !Ingress | s: &App_record >> _,
@@ -340,7 +358,7 @@ fun settings_press_content(
     then let
         val () = s.drag := DragSettingsScroll
     in
-        settings_scroll_to(f, r, g, s, y)
+        settings_scroll_press(f, r, g, s, y)
     end else if ilt(x, arith_sub(g.cx, 9)) then
         ()
     else let
@@ -398,7 +416,7 @@ fun settings_drag(
         else if is_drag_doc_font_slider(s.drag) then
             s.doc_fontpx := settings_slider_px(x, g)
         else if is_drag_settings_scroll(s.drag) then
-            settings_scroll_to(f, r, g, s, y)
+            settings_scroll_drag(f, r, g, s, y)
         else
             ()
 in

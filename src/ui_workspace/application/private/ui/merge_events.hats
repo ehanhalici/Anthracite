@@ -341,14 +341,23 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
             hit
         end
 
-(* A press beside the body's right edge jumps there, as a press on a bar's track. *)
+(* A press on the body's right edge: on the thumb nothing moves; beside it the thumb comes to the
+   pointer, as a press on a bar's track. *)
 fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: int): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, total) => let
+            val track = @{
+                top = g.body_y,
+                track_h = g.body_h,
+                total = total,
+                vis = g.body_h
+            }: ScrollTrack
+            val p = scrollbar_press(track, scroll, y)
             val () =
-                scroll :=
-                    scrollbar_y_to_scroll(y, g.body_y, g.body_h, total, g.body_h, idiv(g.body_h, 8))
+                case+ p.hit of
+                | ScrollOnThumb() => ()
+                | ScrollOffThumb() => scroll := p.scroll
             prval () = fold@(s.merge)
         in
         end

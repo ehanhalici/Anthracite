@@ -251,8 +251,9 @@ end
 fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
     var off: int = 0;
     var tlen: int = 0
-    val () = scrollbar_thumb_metrics(2000, 500, 500, 750, off, tlen)
-    val sc = scrollbar_y_to_scroll(iadd(UI_DOC_TOP_Y, off), UI_DOC_TOP_Y, 500, 2000, 500, 0)
+    val track = @{top = UI_DOC_TOP_Y, track_h = 500, total = 2000, vis = 500}: ScrollTrack
+    val () = scrollbar_thumb_metrics(track, 750, off, tlen)
+    val sc = scrollbar_drag(track, iadd(UI_DOC_TOP_Y, off), 0)
     var p = buf_make(64);
     val () = buffer_append_string(p, "/sub/very_long_note_name_for_truncation.md")
     val dummy = app_tabs_open(pf | TNil(), p)

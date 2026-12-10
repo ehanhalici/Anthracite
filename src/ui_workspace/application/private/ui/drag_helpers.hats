@@ -11,20 +11,46 @@ fun draw_drop_target(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: s
 in
 end
 
+(* A vertical scroll bar's data: where its track starts, how long it is, the extent it scrolls
+   (total) and the part of it one page shows (vis). Each surface builds its own; the thumb's
+   length and place follow ui_scroll_bar's. *)
+typedef ScrollTrack = @{
+    top = int,
+    track_h = int,
+    total = int,
+    vis = int
+}
+
+(* Whether a press landed on the thumb (the grab keeps its offset) or beside it (the thumb
+   comes to the pointer). *)
+datatype ScrollHit =
+    | ScrollOnThumb
+    | ScrollOffThumb
+
+(* A press: where it landed, the grab offset to keep for the drag, and the scroll it leads to
+   (the unchanged scroll when it landed on the thumb). *)
+typedef ScrollPress = @{
+    hit = ScrollHit,
+    grab = int,
+    scroll = int
+}
+
+fun scrollbar_thumb_len(t: ScrollTrack): int = imax(18, idiv(imul(t.track_h, t.vis), t.total))
+
+(* The thumb's offset and length in the track, as ui_scroll_bar draws them. *)
 fun scrollbar_thumb_metrics(
-    total: int,
-    vis: int,
-    track_h: int,
+    t: ScrollTrack,
     scroll: int,
     out_off: &int >> _,
     out_len: &int >> _
 ): void =
-    if ile(total, vis) orelse ile(vis, 0) orelse ile(track_h, 0) then
-        (out_off := 0; out_len := track_h)
+    if ile(t.total, t.vis) orelse ile(t.vis, 0) orelse ile(t.track_h, 0) then
+        (out_off := 0; out_len := t.track_h)
     else let
-        val tlen = imax(18, idiv(imul(track_h, vis), total))
-        val max_sc = isub(total, vis)
-        val max_tr = imax(1, isub(track_h, tlen))
+        val tlen = scrollbar_thumb_len(t)
+        val max_sc = isub(t.total, t.vis)
+        (* clamp: a track no longer than the thumb leaves no travel; the thumb then sits at the start *)
+        val max_tr = imax(0, isub(t.track_h, tlen))
         (* clamp: a scroll above the top puts the thumb at the track start, one past the end at the track end *)
         val off = idiv(imul(imax(0, imin(scroll, max_sc)), max_tr), max_sc)
     in
@@ -32,18 +58,36 @@ fun scrollbar_thumb_metrics(
         out_len := tlen
     end
 
-fun scrollbar_y_to_scroll(y: int, oy: int, track_h: int, total: int, vis: int, grab_off: int): int =
-    if ile(total, vis) orelse ile(vis, 0) then
+(* The scroll a drag with the pointer at y and the grab kept leads to. *)
+fun scrollbar_drag(t: ScrollTrack, y: int, grab: int): int =
+    if ile(t.total, t.vis) orelse ile(t.vis, 0) then
         0
     else let
-        val tlen = imax(18, idiv(imul(track_h, vis), total))
-        val max_sc = isub(total, vis)
-        val max_tr = imax(1, isub(track_h, tlen))
+        val tlen = scrollbar_thumb_len(t)
+        val max_sc = isub(t.total, t.vis)
+        val max_tr = imax(1, isub(t.track_h, tlen))
         (* clamp: a drag above or below the track keeps the thumb on the track *)
-        val thumb_y = imax(0, imin(max_tr, isub(isub(y, oy), grab_off)))
+        val thumb_y = imax(0, imin(max_tr, isub(isub(y, t.top), grab)))
     in
         idiv(imul(thumb_y, max_sc), max_tr)
     end
+
+(* A press at y with the content at scroll: on the thumb it keeps the grab and the scroll;
+   beside it the thumb is centred on the pointer and the scroll jumps. *)
+fun scrollbar_press(t: ScrollTrack, scroll: int, y: int): ScrollPress = let
+    var toff: int = 0;
+    var tlen: int = 0
+    val () = scrollbar_thumb_metrics(t, scroll, toff, tlen)
+    val ty = iadd(t.top, toff)
+in
+    if ige(y, ty) andalso ilt(y, iadd(ty, tlen)) then
+        @{hit = ScrollOnThumb(), grab = isub(y, ty), scroll = scroll}
+    else let
+        val grab = idiv(tlen, 2)
+    in
+        @{hit = ScrollOffThumb(), grab = grab, scroll = scrollbar_drag(t, y, grab)}
+    end
+end
 
 fun doc_pane_total_h(s: &App_record, pane: int): int =
     if ieq(pane, 1) then
@@ -57,36 +101,29 @@ fun doc_pane_tab_idx(s: &App_record, pane: int): int =
     else
         s.active
 
+fun doc_scroll_track(s: &App_record, pane: int, h: int): ScrollTrack = let
+    val track_h = imax(1, isub(h, s.doc_top_y))
+in
+    @{top = s.doc_top_y, track_h = track_h, total = doc_pane_total_h(s, pane), vis = track_h}
+end
+
 fun begin_doc_scroll_drag_tabs(s: &App_record >> _, ts: Tabs, pane: int, y: int, h: int): Tabs = let
-    val total = doc_pane_total_h(s, pane)
-    val top_y = s.doc_top_y
-    val track_h = imax(1, isub(h, top_y))
     val idx = doc_pane_tab_idx(s, pane)
-    val cur_sc = tabs_get_scroll(ts, idx)
-    var toff: int = 0;
-    var tlen: int = 0
-    val () = scrollbar_thumb_metrics(total, track_h, track_h, cur_sc, toff, tlen)
-    val ty = iadd(top_y, toff)
-    val on_thumb = ige(y, ty) andalso ilt(y, iadd(ty, tlen))
-    val grab = if on_thumb then isub(y, ty) else idiv(tlen, 2)
+    val p = scrollbar_press(doc_scroll_track(s, pane, h), tabs_get_scroll(ts, idx), y)
     val () = s.focus := toggle_of(ieq(pane, 1))
     val () = s.drag := DragDocScroll
     val () = s.scroll_drag_pane := pane
-    val () = s.scroll_drag_grab_y := grab
+    val () = s.scroll_drag_grab_y := p.grab
 in
-    if not(on_thumb) then
-        tabs_set_scroll(ts, idx, scrollbar_y_to_scroll(y, top_y, track_h, total, track_h, grab))
-    else
-        ts
+    case+ p.hit of
+    | ScrollOnThumb() => ts
+    | ScrollOffThumb() => tabs_set_scroll(ts, idx, p.scroll)
 end
 
 fun motion_doc_scroll(s: &App_record >> _, y: int): void = let
     val pane = s.scroll_drag_pane
-    val total = doc_pane_total_h(s, pane)
-    val top_y = s.doc_top_y
-    val track_h = imax(1, isub(s.last_h, top_y))
     val idx = doc_pane_tab_idx(s, pane)
-    val nsc = scrollbar_y_to_scroll(y, top_y, track_h, total, track_h, s.scroll_drag_grab_y)
+    val nsc = scrollbar_drag(doc_scroll_track(s, pane, s.last_h), y, s.scroll_drag_grab_y)
     val ts = s.tabs;
     val () = s.tabs := TNil()
     val ts2 = tabs_set_scroll(ts, idx, nsc)
@@ -96,61 +133,54 @@ in
     tabs_free(ph)
 end
 
-fun begin_tree_scroll_drag(s: &App_record >> _, y: int, h: int): void = let
+(* The tree's bar: the thumb is sized by the rows a page shows, not by the track. *)
+fun tree_scroll_track(s: &App_record, h: int): ScrollTrack = let
     val top_y = tree_top_y_of(s)
-    val track_h = imax(1, isub(h, top_y))
-    val vis_rows = tree_page_rows(s, h)
-    val total = tree_visible_count(s)
-    var toff: int = 0;
-    var tlen: int = 0
-    val () = scrollbar_thumb_metrics(total, vis_rows, track_h, s.treescroll, toff, tlen)
-    val ty = iadd(top_y, toff)
-    val on_thumb = ige(y, ty) andalso ilt(y, iadd(ty, tlen))
-    val grab = if on_thumb then isub(y, ty) else idiv(tlen, 2)
-    val () = s.drag := DragTreeScroll
-    val () = s.scroll_drag_grab_y := grab
 in
-    if not(on_thumb) then
-        s.treescroll := scrollbar_y_to_scroll(y, top_y, track_h, total, vis_rows, grab)
-    else
-        ()
+    @{
+        top = top_y,
+        track_h = imax(1, isub(h, top_y)),
+        total = tree_visible_count(s),
+        vis = tree_page_rows(s, h)
+    }
 end
 
-fun motion_tree_scroll(s: &App_record >> _, y: int): void = let
-    val top_y = tree_top_y_of(s)
-    val track_h = imax(1, arith_sub(s.last_h, top_y))
-    val vis_rows = tree_page_rows(s, s.last_h)
-    val total = tree_visible_count(s)
+fun begin_tree_scroll_drag(s: &App_record >> _, y: int, h: int): void = let
+    val p = scrollbar_press(tree_scroll_track(s, h), s.treescroll, y)
+    val () = s.drag := DragTreeScroll
+    val () = s.scroll_drag_grab_y := p.grab
 in
-    s.treescroll := scrollbar_y_to_scroll(y, top_y, track_h, total, vis_rows, s.scroll_drag_grab_y)
+    case+ p.hit of
+    | ScrollOnThumb() => ()
+    | ScrollOffThumb() => s.treescroll := p.scroll
 end
+
+fun motion_tree_scroll(s: &App_record >> _, y: int): void =
+    s.treescroll := scrollbar_drag(tree_scroll_track(s, s.last_h), y, s.scroll_drag_grab_y)
 
 (* The results' bar: a press beside the thumb brings the thumb to the pointer, as the tree's. *)
-fun motion_search_scroll(s: &App_record >> _, y: int): void = let
+fun search_scroll_track(s: &App_record): ScrollTrack = let
     val top_y = s.search_layout.resultsTop
-    val track_h = imax(1, arith_sub(s.last_h, top_y))
-    val total = search_visible_count(s.hmeta, s.ixq)
 in
-    s.hscroll :=
-        scrollbar_y_to_scroll(y, top_y, track_h, total, s.search_layout.rows, s.scroll_drag_grab_y)
+    @{
+        top = top_y,
+        track_h = imax(1, arith_sub(s.last_h, top_y)),
+        total = search_visible_count(s.hmeta, s.ixq),
+        vis = s.search_layout.rows
+    }
 end
 
+fun motion_search_scroll(s: &App_record >> _, y: int): void =
+    s.hscroll := scrollbar_drag(search_scroll_track(s), y, s.scroll_drag_grab_y)
+
 fun begin_search_scroll_drag(s: &App_record >> _, y: int): void = let
-    val top_y = s.search_layout.resultsTop
-    val track_h = imax(1, arith_sub(s.last_h, top_y))
-    val total = search_visible_count(s.hmeta, s.ixq)
-    var toff: int = 0
-    var tlen: int = 0
-    val () = scrollbar_thumb_metrics(total, s.search_layout.rows, track_h, s.hscroll, toff, tlen)
-    val ty = iadd(top_y, toff)
-    val on_thumb = ige(y, ty) andalso ilt(y, iadd(ty, tlen))
+    val p = scrollbar_press(search_scroll_track(s), s.hscroll, y)
     val () = s.drag := DragSearchScroll
-    val () = s.scroll_drag_grab_y := (if on_thumb then isub(y, ty) else idiv(tlen, 2))
+    val () = s.scroll_drag_grab_y := p.grab
 in
-    if not(on_thumb) then
-        motion_search_scroll(s, y)
-    else
-        ()
+    case+ p.hit of
+    | ScrollOnThumb() => ()
+    | ScrollOffThumb() => s.hscroll := p.scroll
 end
 
 fun begin_editor_pan_tabs(s: &App_record >> _, ts: !Tabs, pane: int, y: int): void = let
