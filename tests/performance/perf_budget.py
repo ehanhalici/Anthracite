@@ -54,8 +54,11 @@ DOCUMENT_BUDGETS = [
     ("warm_scroll_wheel", "counter.layout_builds", "max", 0),
     ("warm_scroll_wheel", "counter.shape_calls", "median", 2),   # 1 today
     ("warm_scroll_wheel", "counter.shape_calls", "p95", 6),      # 4 today
-    ("warm_scroll_wheel", "counter.alloc_calls", "p95", 250),    # 229 today, typed arrays counted (222 Buf only) with the shape-plan cache (was 465)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 680),     # 615 today (per-face substitution workspace; 730 before), 644 of it shaping (was 51,108)
+    # 2026-12-10 (approved exception to the ratchet): the default text column went from 80 to 100
+    # characters (user request); wider rows shape more glyphs per scrolled frame. At 80 columns the
+    # counters are unchanged (229 / 615); at 100: 262 / 678.
+    ("warm_scroll_wheel", "counter.alloc_calls", "p95", 290),    # 262 today at 100 columns (229 at 80; was 465 before the shape-plan cache)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 750),     # 678 today at 100 columns (615 at 80; 730 before the per-face workspace; was 51,108)
 ]
 # links.md: an inline link on many single letters between embeds, so underlines alternate
 # with text all down the page. Solid quads must stay in the text batch.
