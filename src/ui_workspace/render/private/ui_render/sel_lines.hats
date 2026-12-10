@@ -18,28 +18,6 @@ fun draw_selection{nD1,tD1:nat}(
 (* The block caret: the caret's blue, see-through so the character under it stays readable. *)
 macdef COL_CARET_BLOCK = col_rgba(0x5C, 0x93, 0xED, 0x70)
 
-(* The bytes of one UTF-8 character from its lead byte (a stray continuation byte is one). *)
-fun utf8_char_len(b: int): [n:int | 1 <= n; n <= 4] int(n) =
-    if b >= 0xF0 then
-        4
-    else if b >= 0xE0 then
-        3
-    else if b >= 0xC0 then
-        2
-    else
-        1
-
-(* The end of an n-byte character at q, cut at the text end t. *)
-fun char_end{t,q,n:nat | q < t; t <= SZ_MAX; 1 <= n; n <= 4}(
-    t: int(t),
-    q: int(q),
-    n: int(n)
-): [e:int | q < e; e <= t] int(e) = let
-    val e0 = q + n
-in
-    if e0 <= t then e0 else t
-end
-
 (* The width of the character at the caret as the editor's face draws it; a zero's advance at a
    line end, at the text end, or for a character the face gives no width. *)
 fun caret_cell_w{nD1,tD1:nat}(
@@ -58,7 +36,7 @@ in
             if b = 10 then
                 zero_advance(f, r)
             else let
-                val e = char_end(tl, q, utf8_char_len(b))
+                val e = doc_cp_next(d, q)
                 val () = buffer_clear(scratch)
                 val () = doc_buf_push_range_m(d, q, e, scratch)
                 val n = buf_len(scratch)

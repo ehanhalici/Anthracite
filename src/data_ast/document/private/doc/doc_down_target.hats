@@ -100,15 +100,15 @@ fun class_of_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): CharClass
     doc_char_class(doc_byte_at(d, p))
 
 (* The walks below move a position i <= t by character boundaries: back toward 0 (i is the
-   measure, utf8_prev moves back at least one byte) or forward toward t (t - i is the measure,
-   utf8_next moves forward at least one byte below t). *)
+   measure, doc_cp_prev moves back at least one byte) or forward toward t (t - i is the measure,
+   doc_cp_next moves forward at least one byte below t). *)
 fun blank_back{n,t:nat}{i:nat | i <= t} .<i>. (
     d: !DocOf(n, t),
     i: int(i)
 ): [r:nat | r <= i] int(r) =
     if i > 0 then (
         if is_class(class_of_byte(d, arith_sub(i, 1)), ClassBlank) then
-            blank_back(d, utf8_prev(d, i))
+            blank_back(d, doc_cp_prev(d, i))
         else
             i
     ) else
@@ -121,7 +121,7 @@ fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
 ): [r:nat | r <= i] int(r) =
     if i > 0 then (
         if is_class(class_of_byte(d, arith_sub(i, 1)), cls) then
-            class_back(d, utf8_prev(d, i), cls)
+            class_back(d, doc_cp_prev(d, i), cls)
         else
             i
     ) else
@@ -153,7 +153,7 @@ fun skip_class_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
 ): [r:nat | i <= r; r <= t] int(r) =
     if i < len then (
         if is_class(class_of_byte(d, i), cls) then
-            skip_class_run(d, utf8_next(d, i), len, cls)
+            skip_class_run(d, doc_cp_next(d, i), len, cls)
         else
             i
     ) else
@@ -168,7 +168,7 @@ fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
         val b = doc_byte_at(d, i)
     in
         if is_class(doc_char_class(b), ClassBlank) andalso b <> CHAR_LF then
-            skip_blank_run(d, utf8_next(d, i), len)
+            skip_blank_run(d, doc_cp_next(d, i), len)
         else
             i
     end else
@@ -259,7 +259,7 @@ fun word_span_start{n,t:nat}{ls,i:nat | ls <= i; i <= t} .<i-ls>. (
     if i <= ls then
         i
     else if is_class(doc_char_class(doc_byte_at(d, i - 1)), cls) then let
-        val p = utf8_prev(d, i)
+        val p = doc_cp_prev(d, i)
     in
         if p <= ls then
             ls
@@ -279,7 +279,7 @@ fun word_span_end{n,t:nat}{le,i:nat | i <= le; le <= t} .<le-i>. (
     if i >= le then
         i
     else if is_class(doc_char_class(doc_byte_at(d, i)), cls) then let
-        val nx = utf8_next(d, i)
+        val nx = doc_cp_next(d, i)
     in
         if nx >= le then
             le
@@ -443,7 +443,7 @@ fun para_span_blank{n,t:nat}{i:nat | i <= t} .<t-i>. (
     if i < t then (
         if i < le then (
             if doc_byte_at(d, i) <= CHAR_SPACE then
-                para_span_blank(d, utf8_next(d, i), t, le)
+                para_span_blank(d, doc_cp_next(d, i), t, le)
             else
                 false
         ) else

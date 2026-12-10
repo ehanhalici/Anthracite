@@ -92,63 +92,16 @@ fun byte_before_is{n,t:nat}(d: !DocOf(n, t), e: int, b: int): bool =
             false
     | @{found = false, at = _} => false
 
-(* The character boundary before pos > 0: left = continuation bytes still allowed to step over
-   (a UTF-8 sequence has at most 3), the step bound. Every step moves back one byte. *)
-fun utf8_back{n,t:nat}{pos:pos | pos <= t}{k:pos} .<k>. (
-    left: int(k),
-    d: !DocOf(n, t),
-    pos: int(pos)
-): [r:nat | r < pos] int(r) = let
-    val p1 = arith_sub(pos, 1)
-    val b = doc_byte_at(d, p1)
-in
-    if b < 128 orelse b >= 192 then
-        p1
-    else if left <= 1 then
-        p1
-    else if p1 > 0 then
-        utf8_back(arith_sub(left, 1), d, p1)
-    else
-        p1
-end
-
-fun utf8_prev{n,t:nat}{i:nat | i <= t}(
-    d: !DocOf(n, t),
-    i: int(i)
-): [r:nat | r <= i; r == 0 || r < i] int(r) = if i <= 1 then 0 else utf8_back(4, d, i)
-
-fun utf8_next{n,t:nat}{i:nat | i <= t}(
-    d: !DocOf(n, t),
-    i: int(i)
-): [r:nat | i <= r; r <= t; i == t || i < r] int(r) = let
-    val len = doc_text_len(d)
-in
-    if i >= len then
-        len
-    else let
-        val b = doc_byte_at(d, i)
-    in
-        if b < 128 then
-            (if i + 1 > len then len else i + 1)
-        else if b < 224 then
-            (if i + 2 > len then len else i + 2)
-        else if b < 240 then
-            (if i + 3 > len then len else i + 3)
-        else
-            (if i + 4 > len then len else i + 4)
-    end
-end
-
 (* The previous / next character boundary of a position; a position outside
    the text does not move. *)
 fun prev_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
     case+ text_ix(doc_text_len(d) + 1, c) of
-    | @{found = true, at = p} => utf8_prev(d, p)
+    | @{found = true, at = p} => doc_cp_prev(d, p)
     | @{found = false, at = _} => c
 
 fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
     case+ text_ix(doc_text_len(d) + 1, c) of
-    | @{found = true, at = p} => utf8_next(d, p)
+    | @{found = true, at = p} => doc_cp_next(d, p)
     | @{found = false, at = _} => c
 
 implement doc_delete_range(d, start, finish) = let

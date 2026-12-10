@@ -12,17 +12,20 @@ staload "text/utf8/utf8_contracts.sats"
 implement main0() = let
     val before = mem_live()
     val scalars = utf8_test_scalars()
+    val boundaries = utf8_test_boundaries()
     val storage = utf8_test_storage()
     val balanced = ieq(before, mem_live())
     val () = println!(
         "event=utf8_conformance valid_scalars=1112064 scalar_errors=",
         scalars,
+        " boundary_errors=",
+        boundaries,
         " storage_errors=",
         storage,
         " ownership_balanced=",
         balanced
     )
-    val errors = iadd(scalars + storage, if balanced then 0 else 1)
+    val errors = iadd(scalars + boundaries + storage, if balanced then 0 else 1)
 in
     if igt(errors, 0) then exit(errors) else ()
 end

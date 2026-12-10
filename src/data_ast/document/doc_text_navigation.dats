@@ -43,6 +43,40 @@ in
     step.next
 end
 
+implement doc_cp_next(d, i) = let
+    val len = doc_text_len(d)
+in
+    if i >= len then len else next(d, i, len)
+end
+
+(* The tail of up to four bytes before an offset above zero, read from the document. *)
+fn tail_byte{n,t:nat}{o,a,k:nat | o <= t; a <= o}(
+    d: !DocOf(n, t),
+    offset: int(o),
+    size: int(a),
+    k: int(k)
+): [v:nat | v < 256] int(v) =
+    if k <= size then
+        (if k >= 1 then doc_byte_at(d, offset - k) else 0)
+    else
+        0
+
+implement doc_cp_prev(d, i) =
+    if i = 0 then
+        0
+    else let
+        val [a:int] size = utf8_tail_size(i)
+        val tail: Utf8TailOf(a) = @{
+            available = size,
+            one = tail_byte(d, i, size, 1),
+            two = tail_byte(d, i, size, 2),
+            three = tail_byte(d, i, size, 3),
+            four = tail_byte(d, i, size, 4)
+        }
+    in
+        utf8_retreat(tail, i)
+    end
+
 (* Each step consumes at least one byte, so the bytes left (l - p) bound the steps; the
    steps taken k are at most the bytes walked, so k + 1 fits. The walk stops after count
    steps (count <= 0: none) or at the limit. *)

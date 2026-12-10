@@ -149,3 +149,82 @@ implement utf8_step_of{o}{m}(step, offset) =
         value = step.value,
         next = step.next
     }
+
+(* The byte k places before the offset (k = 1 is the byte just before it). *)
+fn tail_byte{a:int}{k:int | 1 <= k; k <= 4}(tail: Utf8TailOf(a), k: int(k)):<> Utf8Byte =
+    if k = 1 then
+        tail.one
+    else if k = 2 then
+        tail.two
+    else if k = 3 then
+        tail.three
+    else
+        tail.four
+
+(* Byte j of the k bytes that end at the offset, or 0 past them (never decoded). *)
+fn window_byte{a:int}{k:int | 1 <= k; k <= 4}{j:nat | j < 4}(
+    tail: Utf8TailOf(a),
+    k: int(k),
+    j: int(j)
+):<> Utf8Byte = if j < k then tail_byte(tail, k - j) else 0
+
+(* The candidate start k bytes back: it is the start when its forward step, in the text that ends
+   at the offset, ends exactly there; otherwise the trailing byte stands alone. *)
+fn candidate{a:int | 1 <= a; a <= 4}{o:int | a <= o}{k:int | 1 <= k; k <= a}(
+    tail: Utf8TailOf(a),
+    offset: int(o),
+    k: int(k)
+):<> [r:nat | r < o] int(r) = let
+    val start = offset - k
+    val window: Utf8WindowOf(k) = @{
+        available = k,
+        first = window_byte(tail, k, 0),
+        second = window_byte(tail, k, 1),
+        third = window_byte(tail, k, 2),
+        fourth = window_byte(tail, k, 3)
+    }
+    val step = utf8_window_advance(window, offset, start)
+in
+    if step.next = offset then start else offset - 1
+end
+
+(* The first byte that is not a continuation byte, looking back: k grows toward the bytes
+   available, which is the metric. Only continuation bytes lie between it and the offset. *)
+fun scan{a:int | 1 <= a; a <= 4}{o:int | a <= o}{k:int | 1 <= k; k <= a} .<a-k>. (
+    tail: Utf8TailOf(a),
+    offset: int(o),
+    k: int(k)
+):<> [r:nat | r < o] int(r) =
+    if not(continuation(tail_byte(tail, k))) then
+        candidate(tail, offset, k)
+    else if k >= tail.available then
+        offset - 1
+    else
+        scan(tail, offset, k + 1)
+
+implement utf8_tail_size(offset) = if offset >= 4 then 4 else offset
+
+implement utf8_retreat(tail, offset) = scan(tail, offset, 1)
+
+(* The byte k places before the offset, or 0 past the readable count (never decoded). *)
+fn back_byte{a,o,k:nat | a <= o}(source: !Buf, offset: int(o), size: int(a), k: int(k)): Utf8Byte =
+    if k <= size then
+        buf_peek(source, offset - k)
+    else
+        0
+
+implement utf8_back{o}(source, offset) =
+    if offset = 0 then
+        0
+    else let
+        val [a:int] size = utf8_tail_size(offset)
+        val tail: Utf8TailOf(a) = @{
+            available = size,
+            one = back_byte(source, offset, size, 1),
+            two = back_byte(source, offset, size, 2),
+            three = back_byte(source, offset, size, 3),
+            four = back_byte(source, offset, size, 4)
+        }
+    in
+        utf8_retreat(tail, offset)
+    end

@@ -501,6 +501,18 @@ fun doc_codepoints_span{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
 (* The offset k code points after st, stopping at en or the end of the text; st
    itself when k <= 0. ByteOffset: it echoes a caller's arbitrary start, which can be negative. *)
 fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): ByteOffset
+(* The character boundary after / before a position of the text, by the data_text UTF-8 kernel
+   (the same steps as the code point walks above): a stray continuation byte is one byte and a
+   truncated sequence ends where its valid bytes end. At the end of the text the next stays
+   there; at 0 the previous stays there. *)
+fun doc_cp_next{nD1,tD1,i:nat | i <= tD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(i)
+): [r:nat | i <= r; r <= tD1; i == tD1 || i < r] int(r)
+fun doc_cp_prev{nD1,tD1,i:nat | i <= tD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(i)
+): [r:nat | r <= i; r == 0 || r < i] int(r)
 (* Pixel geometry of the text column, arithmetic on the caller's plain-int sizes. The width is at most 850
    (the avail itself below 720); the x is ScreenX (the pane x plus half the slack, negative when the pane is
    left of the screen) and readable_col_w is a PixelDelta (a width that follows a possibly negative avail and

@@ -9,6 +9,7 @@
 
 staload "mem.sats"
 staload "core_platform/input.sats"
+staload "data_text/utf8/utf8.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_menu.sats"
 
@@ -43,59 +44,15 @@ in
     if c <= m then @(c, m) else @(m, c)
 end
 
-(* The start of the UTF-8 character that ends at n (at most n bytes back, so prev <= n). *)
-fun buf_utf8_prev{n:nat}(b: !Buf, n: int(n)): [p:nat | p <= n] int(p) =
-    if n <= 1 then
-        0
-    else let
-        fun back{lim,k:nat | k <= n} .<lim>. (
-            b: !Buf,
-            k: int(k),
-            lim: int(lim)
-        ): [p:nat | p <= n] int(p) =
-            if lim > 0 then (
-                if k <= 0 then
-                    0
-                else let
-                    val by = buf_peek(b, k - 1)
-                in
-                    if by < 128 orelse by >= 192 then
-                        k - 1
-                    else
-                        back(b, k - 1, lim - 1)
-                end
-            ) else
-                n - 1 (* four continuation bytes: malformed, drop one byte *)
-    in
-        back(b, n, 4)
-    end
-
-(* The end of the UTF-8 character that starts at c in a text of n bytes: its lead byte and at
-   most three continuation bytes. *)
-fun buf_utf8_next{n,c:nat | n <= SZ_MAX; c < n}(
+(* The end of the UTF-8 character that starts at c < n: the kernel's step. *)
+fun line_char_end{n,c:nat | c < n}(
     b: !Buf,
     n: int(n),
     c: int(c)
 ): [q:nat | c < q; q <= n] int(q) = let
-    fun forward{lim,k:nat | c < k; k <= n} .<lim>. (
-        b: !Buf,
-        k: int(k),
-        lim: int(lim)
-    ): [q:nat | c < q; q <= n] int(q) =
-        if lim <= 0 then
-            k
-        else if k >= n then
-            k
-        else let
-            val by = buf_peek(b, k)
-        in
-            if by >= UTF8_CONTINUATION_BASE andalso by <= UTF8_CONTINUATION_LIMIT then
-                forward(b, k + 1, lim - 1)
-            else
-                k
-        end
+    val step = utf8_advance(b, n, c)
 in
-    forward(b, c + 1, UTF8_MAX_SEQUENCE_BYTES - 1)
+    step.next
 end
 
 (* A byte a line keeps: printable ASCII and every byte of a UTF-8 sequence; control bytes and
@@ -153,7 +110,7 @@ in
     if lo < hi then
         (line_remove(b, sel, n, lo, hi); EditChanged)
     else if hi > 0 then let
-        val prev = buf_utf8_prev(b, hi)
+        val prev = utf8_back(b, hi)
         val () = line_remove(b, sel, n, prev, hi)
     in
         EditChanged
@@ -169,7 +126,7 @@ in
     if lo < hi then
         (line_remove(b, sel, n, lo, hi); EditChanged)
     else if hi < n then let
-        val next = buf_utf8_next(b, n, hi)
+        val next = line_char_end(b, n, hi)
         val () = line_remove(b, sel, n, hi, next)
     in
         EditChanged
@@ -275,7 +232,7 @@ fun edit_line_chord(
 fun caret_left(b: !Buf, sel: LineSelection): Nat = let
     val @(lo, hi) = line_sel_range(sel, buf_len(b))
 in
-    if lo < hi then lo else buf_utf8_prev(b, lo)
+    if lo < hi then lo else utf8_back(b, lo)
 end
 
 (* Right without Shift: a selection ends at its end, else the caret steps one character on. *)
@@ -286,7 +243,7 @@ in
     if lo < hi then
         hi
     else if hi < n then
-        buf_utf8_next(b, n, hi)
+        line_char_end(b, n, hi)
     else
         n
 end
@@ -309,14 +266,14 @@ in
 end
 
 (* The caret one character back with Shift: the mark stays. *)
-fun extend_left(b: !Buf, sel: LineSelection): Nat = buf_utf8_prev(b, edit_line_caret(b, sel))
+fun extend_left(b: !Buf, sel: LineSelection): Nat = utf8_back(b, edit_line_caret(b, sel))
 
 (* The caret one character on with Shift: the mark stays. *)
 fun extend_right(b: !Buf, sel: LineSelection): Nat = let
     val n = buf_len(b)
     val c = line_pos_within(sel.caret, n)
 in
-    if c < n then buf_utf8_next(b, n, c) else n
+    if c < n then line_char_end(b, n, c) else n
 end
 
 (* Left / Right / Home / End with Shift: the caret moves, the mark stays (the selection grows or

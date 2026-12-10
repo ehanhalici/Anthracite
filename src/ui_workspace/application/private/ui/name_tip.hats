@@ -197,12 +197,12 @@ fun name_tip_break(text: !Buf, lo: int, hi: int): int =
 
 (* The end of the line starting at st: as many characters as fit max_w, cut after a
    separator in its second half when there is one; at least one character. *)
-fun name_tip_line_end(
+fun name_tip_line_end{n:nat}(
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
     st: int,
-    n: int,
+    n: int(n),
     max_w: int,
     seg: &Buf >> _
 ): int = let
@@ -213,9 +213,15 @@ fun name_tip_line_end(
 in
     if ige(iadd(st, fit), n) then
         n
-    else if ile(fit, 0) then
-        skip_utf8_cont(text, iadd(st, 1), n)
-    else let
+    else if ile(fit, 0) then (
+        case+ text_ix(n, st) of
+        | @{found = true, at = q} => let
+                val step = utf8_advance(text, n, q)
+            in
+                step.next
+            end
+        | @{found = false, at = _} => n
+    ) else let
         val cut = iadd(st, fit)
         val half = iadd(st, idiv(fit, 2))
         val after = name_tip_break(text, half, cut)

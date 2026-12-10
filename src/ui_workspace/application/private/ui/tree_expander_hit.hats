@@ -306,61 +306,6 @@ fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): 
         font_width_buf(f, r, seg, slen)
     end
 
-(* The scans below read b[i, e): the range is stated once (bufn_reserve), then proven. *)
-fun skip_utf8_in{c,i,e:nat | i <= e; e <= c; c <= SZ_MAX} .<e-i>. (
-    b: !BufN(c),
-    i: int(i),
-    e: int(e)
-): [r:int | i <= r; r <= e] int(r) =
-    if i >= e then
-        e
-    else let
-        val c = bufn_get(b, i)
-    in
-        if ige(c, 128) andalso ile(c, 191) then
-            skip_utf8_in(b, arith_add(i, 1), e)
-        else
-            i
-    end
-
-fun skip_utf8_cont(b: &Buf >> _, i: int, en: int): int = let
-    val [s:int] s = airlock_int(i)
-    val [e:int] e = airlock_int(en)
-in
-    if s >= e then
-        imin(i, en)
-    else if s < 0 then let
-        val () = println!("event=skip_utf8_cont status=rejected reason=negative_start")
-    in
-        imin(i, en)
-    end else let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, e)
-        val r = skip_utf8_in(b, s, e)
-        val () = buf_unindex_var(b)
-    in
-        r
-    end
-end
-
-(* skip_utf8_cont on a range whose ends are naturals: the first byte at or after i that is not a
-   continuation byte, or en. *)
-fun skip_utf8_cont_of{s,e:nat | s <= e}(
-    b: &Buf >> _,
-    i: int(s),
-    en: int(e)
-): [r:int | s <= r; r <= e] int(r) =
-    if i >= en then
-        en
-    else let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, en)
-        val r = skip_utf8_in(b, i, en)
-        val () = buf_unindex_var(b)
-    in
-        r
-    end
-
 (* Just past the first space of b[i, e), or e when there is none. *)
 fun find_sp_in{c,i,e:nat | i < e; e <= c; c <= SZ_MAX} .<e-i>. (
     b: !BufN(c),
@@ -397,7 +342,8 @@ fun step_suffix_cut{s,e:nat | s < e; e <= SZ_MAX}(
     en: int(e)
 ): [r:int | s < r; r <= e] int(r) = let
     val sp_nxt = find_next_sp(b, i, en)
-    val char_nxt = skip_utf8_cont_of(b, arith_add(i, 1), en)
+    val step = utf8_advance(b, en, i)
+    val char_nxt = step.next
 in
     if sp_nxt < en then sp_nxt else char_nxt
 end

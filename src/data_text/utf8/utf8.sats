@@ -57,6 +57,33 @@ fun utf8_window_advance{a:int | 1 <= a; a <= 4}{l,o:nat | o + a <= l}(
     offset: int(o)
 ):<> Utf8Advance(o, o + a)
 
+(* The backward counterpart of the window: the readable byte count a before an offset (at most
+   four, never more than the offset), the byte just before the offset first. The bytes past a are
+   never read. A Buf and a Doc fill it from their own bytes and share one retreat. *)
+typedef Utf8TailOf(a:int) = @{
+    available = int(a),
+    one = Utf8Byte,
+    two = Utf8Byte,
+    three = Utf8Byte,
+    four = Utf8Byte
+}
+
+(* The readable byte count of the tail before an offset above zero: min(4, offset). *)
+fun utf8_tail_size{o:pos}(offset: int(o)):<> [a:int | 1 <= a; a <= 4; a <= o] int(a)
+
+(* The start of the scalar (or malformed subpart) that ends at the offset, in a text that ends
+   there: the lead byte within the tail whose forward step ends exactly at the offset, else the
+   byte just before it (a stray continuation byte is one byte, as in the forward step). It always
+   moves back. *)
+fun utf8_retreat{a:int | 1 <= a; a <= 4}{o:int | a <= o}(
+    tail: Utf8TailOf(a),
+    offset: int(o)
+):<> [r:nat | r < o] int(r)
+
+(* The retreat over the bytes of a Buf: the start of the character that ends at the offset;
+   offset 0 stays 0. *)
+fun utf8_back{o:nat}(source: !Buf, offset: int(o)): [r:nat | r <= o; r == 0 || r < o] int(r)
+
 (* n scalars in three word columns (value, source start, source end): the capacity
    of every column holds 4*n bytes, so scalar i < n is a proven offset, and 4*n is a size
    (4 * n <= SZ_MAX), so a count derived from n needs no overflow test. scalar_text_of
