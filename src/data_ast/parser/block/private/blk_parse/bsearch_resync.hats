@@ -149,8 +149,6 @@ in
     end
 end
 
-(* Append one word: the table grows to hold len + 4 bytes (bufn_reserve proves
-   it) and the word index len / 4 is then proven against the capacity. *)
 fun docpx_high(v: DocPx): int = let
     val @(high, _) = docpx_split(v)
 in
@@ -163,6 +161,8 @@ in
     low
 end
 
+(* Append one word: the table grows to hold len + 4 bytes (bufn_reserve proves
+   it) and the word index len / 4 is then proven against the capacity. *)
 fun buf_push32(b: &Buf >> _, v: int): void = let
     val () = buf_index_var(b)
     val len = bufn_len(b)

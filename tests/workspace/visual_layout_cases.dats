@@ -1427,8 +1427,6 @@ fun image_heights_all{nD1,tD1:nat}(
     c: &int >> _
 ): int = image_heights(d, doc_node_count(d), 0, 0, a, b, c)
 
-(* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
-   that side (as with no height asked), a side within it is used as before. *)
 (* One line of 600 code points wrapped at 25 columns (column width 0) with the largest document
    line height, 2^27: its step, 24 rows of 2^27 pixels, is past an int. The layout completes, the
    line step is the document coordinate 24 * 2^27, and the int height face rejects it (0). *)
@@ -1463,6 +1461,8 @@ in
     test_miss(ok)
 end
 
+(* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
+   that side (as with no height asked), a side within it is used as before. *)
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val path = selftest_fixture_path(buf_cstr(root), "big.png")
     val png = make_png()
