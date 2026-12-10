@@ -214,21 +214,31 @@ fun selftest_peek_shown(a: !App): bool =
             shown
         end
 
+(* The document's line height in the face at its current size: the rows the reading view lays
+   the note out in (a tab's too); 0 for one higher than a pixel coordinate, which no face here
+   has. *)
+fun peek_test_row_h(f: !Font): PxNat = let
+    val row = font_document_line_px(f, font_line_h(f))
+in
+    if row <= PX_MAX_VALUE then row else 0
+end
+
 (* The box is below the link, as wide as the text column with the embed's margins, its text laid
    out at exactly the column's width (editor_colw of PEEK_TEST_COLUMNS in the document's face),
-   and PEEK_TEST_LINES rows high (the note is taller). *)
+   and PEEK_TEST_LINES rows of the document's line height high (the note is taller). *)
 fun selftest_peek_size(f: !Font, r: !Rend, a: !App): @(bool, bool, bool) =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.doc_fontpx)
             val lh = font_line_h(f)
+            val row = peek_test_row_h(f)
             val column = editor_colw(f, r, 0, 100000, PEEK_TEST_COLUMNS)
             val () = font_set_px(f, s.fontpx)
             val box = s.peek.box
             val below = ige(box.y, s.peek.at_y)
             val laid = link_peek_laid_width(s.peek_note)
             val wraps = ieq(laid, column) andalso ieq(arith_sub(box.w, column), arith_add(lh, 16))
-            val rows = ieq(box.h, arith_add(arith_mul(PEEK_TEST_LINES, lh), 16))
+            val rows = ieq(box.h, arith_add(arith_mul(PEEK_TEST_LINES, row), 16))
             val () = println!(
                 "event=link_peek_size column=",
                 column,
@@ -239,7 +249,9 @@ fun selftest_peek_size(f: !Font, r: !Rend, a: !App): @(bool, bool, bool) =
                 " box_h=",
                 box.h,
                 " lh=",
-                lh
+                lh,
+                " row=",
+                row
             )
             prval () = fold@(a)
         in
@@ -1046,11 +1058,12 @@ in
     ieq(v.h, arith_add(rows, 16))
 end
 
+(* The document's line height: the rows the reading view lays the note out in. *)
 fun selftest_peek_doc_lh(f: !Font, a: !App): PxNat =
     case+ a of
     | @APP(s) => let
             val () = font_set_px(f, s.doc_fontpx)
-            val lh = font_line_h(f)
+            val lh = peek_test_row_h(f)
             val () = font_set_px(f, s.fontpx)
             prval () = fold@(a)
         in
@@ -1472,6 +1485,241 @@ in
     native andalso ok
 end
 
+(* ---- Rows: the box shows the note's rows where its layout puts them --------------------
+
+   The box lays the note out and draws it as a tab's page is (the reading view): its lines are
+   as high as the rows drawn in them, so a short note's last line (one that wraps too) ends
+   inside the box, and a long note scrolled to its end shows its last row with no two rows
+   drawn over each other (an image line, a link line, a long right-to-left paragraph and a long
+   paragraph that wrap). *)
+macdef PEEK_ROWS_WHEEL = 200
+
+fun selftest_peek_rows_state(pf: !Ingress | root: string): App_record = let
+    val () = selftest_scroll_dir(pf | root, "peek-rows-vault")
+    val () =
+        selftest_peek_bitmap(pf | root, "peek-rows-vault/resim.bmp", PEEK_IMAGE_W, PEEK_IMAGE_H)
+    var short = buf_make(1024)
+    val () = buffer_append_string(short, "![[resim.bmp]]\nbir\niki\nüç\n")
+    val () = selftest_peek_repeat(short, "son satır sarılır ", 8)
+    val () = buffer_append_string(short, "\n")
+    val () = selftest_peek_note(pf | root, "peek-rows-vault/kisa.md", short)
+    val () = buf_free(short)
+    var long = buf_make(8192)
+    val () =
+        buffer_append_string(long, "[bağlantı](https://example.com)\n\n[[resim.bmp|Resim]]\n\n")
+    val () = selftest_peek_repeat(long, "سبحان الله والحمد لله ", 30)
+    val () = buffer_append_string(long, "\n\n")
+    val () = selftest_peek_repeat(long, "uzun bir paragraf sütunda sarılır ", 20)
+    val () = buffer_append_string(long, "\n")
+    val () = selftest_peek_note(pf | root, "peek-rows-vault/uzun.md", long)
+    val () = buf_free(long)
+    val () = selftest_peek_text(pf | root, "peek-rows-vault/kaynak.md", "[[kisa]] ve [[uzun]]\n")
+    val vault = selftest_fixture_path(root, "peek-rows-vault")
+    val source = selftest_fixture_path(root, "peek-rows-vault/kaynak.md")
+    val tabs = app_tabs_open(pf | TNil(), source)
+    var km = keymap_empty()
+    val () = config_load_keybindings(pf | km)
+in
+    app_record_make(
+        vault,
+        tabs,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        18,
+        18,
+        ViewRead(),
+        false,
+        0,
+        0,
+        true,
+        280,
+        0,
+        km,
+        ClosedNone(),
+        ingress_now(pf | )
+    )
+end
+
+(* The bottom of the row that holds offset p (a line break: the end of its line's last row),
+   drawn from oy scrolled up by scroll: visual_offset_point puts the row's top at oy, and one
+   row height lower is its bottom. *)
+fun peek_row_bottom{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    p: int,
+    row: PxNat,
+    scroll: int,
+    scratch: &Buf >> _
+): int = let
+    val point = visual_offset_point(f, d, p, 0, row, scroll, scratch)
+in
+    point.y
+end
+
+(* The line break that ends line k, whose next line starts at next (the line's own start when
+   it is empty at the text's start). *)
+fun peek_line_break(next: Nat): Nat = if next > 0 then arith_sub(next, 1) else 0
+
+(* No row of line k ends below the first row of line k + 1, for each line from k on. *)
+fun peek_rows_apart{nD1,tD1:nat}{k,n:nat | k <= n; n <= DOC_LINE_MAX} .<n-k>. (
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    row: PxNat,
+    k: int(k),
+    n: int(n),
+    scratch: &Buf >> _
+): bool =
+    if arith_add(k, 1) >= n then
+        true
+    else let
+        val next = doc_line_start(d, arith_add(k, 1))
+        val bottom = peek_row_bottom(f, d, peek_line_break(next), row, 0, scratch)
+        val top = visual_offset_point(f, d, next, 0, 0, 0, scratch)
+    in
+        if igt(bottom, top.y) then let
+            val () = println!(
+                "event=link_peek_rows status=overlap line=",
+                k,
+                " bottom=",
+                bottom,
+                " next_top=",
+                top.y
+            )
+        in
+            false
+        end else
+            peek_rows_apart(f, d, row, arith_add(k, 1), n, scratch)
+    end
+
+(* What the box shows of the held note: whether its rows are apart, the bottom of its last row
+   of text in the note and in the box (from the box's inner top), its laid out height, how far
+   it is scrolled and the box's inner height. *)
+typedef PeekRowsSeen = @{
+    apart = bool,
+    last = int,
+    shown = int,
+    height = int,
+    scroll = int,
+    inner = int
+}
+
+fun peek_rows_none(): PeekRowsSeen =
+    @{apart = false, last = 0, shown = 0, height = 0, scroll = 0, inner = 0}
+
+fun peek_rows_held{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    laid: PeekLaid,
+    box: PeekFrame
+): PeekRowsSeen = let
+    val row = peek_test_row_h(f)
+    var scratch = buf_make(256)
+    val apart = peek_rows_apart(f, d, row, 0, doc_nlines(d), scratch)
+    val end_break = peek_line_break(doc_text_len(d))
+    val last = peek_row_bottom(f, d, end_break, row, 0, scratch)
+    val shown = peek_row_bottom(f, d, end_break, row, laid.scroll, scratch)
+    val () = buf_free(scratch)
+in
+    @{
+        apart = apart,
+        last = last,
+        shown = shown,
+        height = laid.height,
+        scroll = laid.scroll,
+        inner = arith_sub(box.h, 16)
+    }
+end
+
+fun peek_rows_seen(f: !Font, a: !App, tag: string): PeekRowsSeen =
+    case+ a of
+    | @APP(s) => let
+            val () = font_set_px(f, s.doc_fontpx)
+            val seen = (
+                case+ s.peek_note of
+                | PeekNoteHeld(child, _, _, laid) => peek_rows_held(f, child, laid, s.peek.box)
+                | PeekNoteImage(_, _, _, _) => peek_rows_none()
+                | PeekNoteNone() => peek_rows_none()
+                | PeekNoteMissing() => peek_rows_none()
+            ): PeekRowsSeen
+            val () = font_set_px(f, s.fontpx)
+            val () = println!(
+                "event=link_peek_rows tag=",
+                tag,
+                " apart=",
+                seen.apart,
+                " last=",
+                seen.last,
+                " shown=",
+                seen.shown,
+                " height=",
+                seen.height,
+                " scroll=",
+                seen.scroll,
+                " inner=",
+                seen.inner
+            )
+            prval () = fold@(a)
+        in
+            seen
+        end
+
+(* The last row of text is in the box: it ends inside the layout, below the box's top and above
+   its bottom. *)
+fun peek_rows_last_shown(v: PeekRowsSeen): bool =
+    ile(v.last, v.height) andalso igt(v.shown, 0) andalso ile(v.shown, v.inner)
+
+(* The short note: its box holds all of it (no scroll), its wrapped last line inside. *)
+fun selftest_peek_rows_short(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
+    if selftest_peek_img_open(pf | a, f, r, "kisa", PEEK_TEST_LINES) then let
+        val v = peek_rows_seen(f, a, "short")
+        val () = app_link_peek_dismiss(a)
+    in
+        v.apart
+            andalso ieq(v.scroll, 0)
+            andalso ige(v.inner, v.height)
+            andalso peek_rows_last_shown(v)
+    end else
+        false
+
+(* The long note scrolled to its end by the wheel: its rows apart, its last row in the box. *)
+fun selftest_peek_rows_long(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
+    if selftest_peek_img_open(pf | a, f, r, "uzun", PEEK_TEST_LINES) then let
+        val @(x, y) = selftest_peek_box_point(a)
+        val notch = selftest_peek_notch(BtnWheelDown, x, y)
+        val used = selftest_peek_notches(pf | a, f, r, notch, PEEK_ROWS_WHEEL)
+        val v = peek_rows_seen(f, a, "long")
+        val () = app_link_peek_dismiss(a)
+    in
+        used andalso v.apart andalso igt(v.scroll, 0) andalso peek_rows_last_shown(v)
+    end else
+        false
+
+fun selftest_link_peek_rows(pf: !Ingress | r: !Rend, root: string): bool = let
+    val state = selftest_peek_rows_state(pf | root)
+    val f = font_open()
+    val native = workspace_font_start(pf | f)
+    var app = APP(state)
+    val () = selftest_peek_choose(app)
+    val () = selftest_peek_frames(pf | app, f, r, 2)
+    val short = selftest_peek_rows_short(pf | app, f, r)
+    val long = selftest_peek_rows_long(pf | app, f, r)
+    val () = println!("event=link_peek_rows short=", short, " long=", long)
+    val () = font_free(f)
+    val+ ~APP(s) = app
+    val () = selftest_search_release(s)
+in
+    native andalso short andalso long
+end
+
 fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val state = selftest_peek_state(pf | root)
     val f = font_open()
@@ -1483,8 +1731,9 @@ fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val () = selftest_search_release(s)
     val images = selftest_link_peek_images(pf | r, root)
     val wrap = selftest_link_peek_wrap(pf | r, root)
+    val rows = selftest_link_peek_rows(pf | r, root)
 in
-    if native andalso ok andalso images andalso wrap then
+    if native andalso ok andalso images andalso wrap andalso rows then
         1
     else
         0

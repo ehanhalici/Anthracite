@@ -10,8 +10,8 @@
    (link_peek_events.hats); a press, a key or the wheel elsewhere closes it at once, and so
    does the link no longer being where it was found (the page scrolled, another tab is shown).
    A link to a note that is not there shows a small box that says so; an outside address shows
-   none. While the box is open it holds the note, laid out once for it (PeekNote); closing gives
-   the note back to the embed cache. *)
+   none. While the box is open it holds the note (PeekNote), laid out and drawn as a tab's page
+   is; closing gives the note back to the embed cache. *)
 #define PEEK_DELAY_MS 200
 
 (* The notes are read and nothing covers them: a preview may be looked for. *)
@@ -357,8 +357,9 @@ end
 
 (* The frame's preview: a wait that has ended looks for the link, a shown box is drawn, a
    closing that has ended takes it away. Idle (most frames) measures and allocates nothing, and
-   neither does a shown box once its note is held: the note is laid out once and the link's
-   target is read into buffers kept for the preview. *)
+   a shown box allocates no more than its drawing does once its note is held: the note is laid
+   out again only while its answers come in or its box changes, and the link's target is read
+   into buffers kept for the preview. *)
 fun draw_link_peek_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void =
     if not(link_peek_screen(s)) then
         link_peek_dismiss(s)

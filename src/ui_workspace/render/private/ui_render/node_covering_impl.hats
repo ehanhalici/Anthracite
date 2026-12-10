@@ -305,6 +305,6 @@ in
         pl,
         viewmode,
         ~1,
-        cols
+        @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)}
     )
 end

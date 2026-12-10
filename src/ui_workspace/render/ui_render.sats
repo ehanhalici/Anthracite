@@ -414,6 +414,30 @@ typedef TextColumn = @{
 }
 
 fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: int, pw: int): TextColumn
+
+(* ---- The reading view -----------------------------------------------------------------
+   One renderer draws a document as it is read: a tab's page, the note a link preview shows and
+   the note an embed shows. They differ only in where: the clip the document shows in (x, y, w,
+   h), how far it is scrolled up (its y scroll is drawn at the clip's top), its text column and
+   its line height; and in whose selection is drawn. The layout under it is the page's too
+   (prepare_document_layout at the column's width and the document's line height). *)
+
+(* Whose selection the view draws: the document's own caret and anchor (a tab, the preview's
+   box), or none (an embed's selection belongs to the page). *)
+datatype ReadSelection =
+    | ReadSelectionOwn
+    | ReadSelectionNone
+
+typedef ReadView = @{
+    x = int,
+    y = int,
+    w = int,
+    h = int,
+    scroll = int,
+    column = TextColumn,
+    lh = PxSumNat
+}
+
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun with_md(path: !Buf, dst: &Buf >> _): void
@@ -495,25 +519,24 @@ typedef PeekFrame = @{
     h = PxSumNat
 }
 
-(* Whether the held note has been laid out for the box yet, and whether that layout is final.
-   Settling: laid out, but what it shows may still change (an image or an embedded note whose
-   bytes were asked of the shell, a height that moved since the layout before), so it is laid
-   out again the next frame. Settled: two layouts running agreed and nothing was left asked;
-   it is not laid out again until the width or the line height changes. *)
+(* Whether the layout the box showed last was made with every answer it asked the shell for.
+   Asking: an image or an embedded note it shows was a request not answered yet (or the note has
+   not been drawn yet), so its heights may still move: the line the anchor names is kept at the
+   box's top. Answered: nothing was left asked; the wheel moves the text from there. *)
 datatype PeekLaidState =
-      PeekUnlaid
-    | PeekSettling
-    | PeekSettled
+      PeekAsking
+    | PeekAnswered
 
-(* The held note's layout for the box: the width, line height and highest inner height (the
-   images' cap) it was laid out at, its height (to the bottom of its last line of text), how
-   far its text is scrolled up in the box, the most it may be (its height less the box's inner
-   height when it was drawn last) and the highest of its images at their column (one above
-   most was fitted to the box: the layout is the box's own, link_peek_release). *)
+(* The held note as the box showed it last: laid out by the reading view at the width, the
+   document line height and the box's highest inner height (its images' cap) it was laid out at;
+   its height (to the bottom of its last line of text), how far its text is scrolled up in the
+   box, the most it may be (its height less the box's inner height) and the highest of its
+   images at their column (one above the box's height was fitted to the box: the layout is the
+   box's own, link_peek_release). *)
 typedef PeekLaid = @{
     laid = PeekLaidState,
     width = Nat,
-    lh = PxNat,
+    lh = PxSumNat,
     most = PxNat,
     height = Nat,
     limit = Nat,
@@ -597,12 +620,12 @@ fun tabs_link_press(
 ): bool
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
-   resolved and read through the frame's memo first. Its text is laid out in a column of
-   look.columns zero advances (peek_columns, narrowed to the window), again each frame until the images and
-   embeds in it are answered (PeekSettling); the box is as high as the text, at most look.lines
-   rows and the window's room, its text scrolled up as the note's PeekLaid says. An image the
-   link names is shown at the column's width, narrower when it would be higher than the box may
-   be. PeekNothing while the note is a request not answered or its layout waits for work. *)
+   resolved and read through the frame's memo first. It is laid out and drawn by the reading
+   view (as a tab's page is) in a column of look.columns zero advances (peek_columns, narrowed
+   to the window), at the document's line height; the box is as high as the text, at most
+   look.lines rows and the window's room, its text scrolled up as the note's PeekLaid says. An
+   image the link names is shown at the column's width, narrower when it would be higher than
+   the box may be. PeekNothing while the note is a request not answered. *)
 fun draw_link_peek(
     f: !Font,
     r: !Rend,

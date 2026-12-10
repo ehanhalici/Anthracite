@@ -115,6 +115,20 @@ in
 end
 
 extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: int): int
+(* The document's selection (when the view draws it) and its blocks, rows, images and embeds,
+   from the first node in view to the clip's bottom; the caller holds the clip (sel_lines.hats). *)
+extern fun draw_read_view{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    view: ReadView,
+    selection: ReadSelection,
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _,
+    viewmode: ViewMode,
+    hovy: int
+): void
 extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     f: !Font,
     r: !Rend,

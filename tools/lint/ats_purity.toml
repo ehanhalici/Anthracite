@@ -375,7 +375,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 2
 "src/ui_workspace/application" = 11
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 8
+"src/ui_workspace/render" = 7
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]

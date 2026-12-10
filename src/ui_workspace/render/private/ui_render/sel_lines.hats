@@ -173,7 +173,7 @@ fun draw_flash_line{nD1,tD1:nat}(
     ph: int,
     scratch: &Buf >> _,
     now: Instant,
-    cols: TextColumns
+    colw: int
 ): void = let
     var f_st: int = 0
     var f_en: int = 0
@@ -182,7 +182,7 @@ in
     if ige(fl, 0) andalso ilt(fl, doc_nlines(d)) then let
         val fy = isub(iadd(oy, doc_line_y(d, fl)), scroll)
         val fh = imax(lh, doc_line_step(d, fl))
-        val () = rend_rect(r, colx, fy, editor_colw(f, r, ox, pw, cols), fh, col_flash_line())
+        val () = rend_rect(r, colx, fy, colw, fh, col_flash_line())
         val wcol = col_flash_word()
     in
         if igt(f_en, f_st) then (
@@ -210,16 +210,16 @@ fun draw_doc_content{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode,
-    colx: int,
+    column: TextColumn,
     py: &int >> _,
     pa: &int >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
-    hovy: int,
-    cols: TextColumns
+    hovy: int
 ): void = let
+    val colx = column.x
     val now = cache_frame_now(c)
-    val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, now, cols)
+    val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, now, column.w)
 in
     if doc_nnodes(d) > 0 then let
         val start_i = first_vis_node(d, scroll)
@@ -244,7 +244,7 @@ in
             pen_line,
             viewmode,
             hovy,
-            cols
+            column
         )
     end else if visual_layout_refresh(f, r, d) then
         (* the drawn width is not needed here *)
@@ -264,6 +264,43 @@ in
         ))
     else
         ()
+end
+
+(* The reading view (heading_top_pad.hats declares it). *)
+implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, hovy) = let
+    var py: int = view.y
+    var pa: int = 0
+    var pen_x: int = view.column.x
+    var pen_line: int = ~1
+    val () =
+        case+ selection of
+        | ReadSelectionOwn() =>
+            draw_selection(f, r, d, view.column.x, view.y, view.scroll, view.lh, scratch)
+        | ReadSelectionNone() => ()
+    val () = draw_doc_content(
+        f,
+        r,
+        d,
+        view.x,
+        view.y,
+        view.w,
+        view.h,
+        view.scroll,
+        view.lh,
+        vault,
+        c,
+        scratch,
+        viewmode,
+        view.column,
+        py,
+        pa,
+        pen_x,
+        pen_line,
+        hovy
+    )
+    val () = (* the last pen position after the final node is not needed *) seen_int(py)
+    val () = seen_int(pa)
+in
 end
 
 (* Line numbers stay faint beside the text; the caret's line number is the caret's blue. *)
@@ -523,16 +560,13 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     scratch: &Buf >> _,
     viewmode: ViewMode,
     height: int,
-    colx: int,
+    column: TextColumn,
     shover: Toggle,
     sdrag: Toggle,
     hovy: int,
     look: EditorLook
 ): void = let
-    var py: int = oy
-    var pa: int = 0
-    var pen_x: int = colx
-    var pen_line: int = ~1
+    val colx = column.x
     val () = rend_clip_push(r, ox, oy, pw, ph)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
     val caret: GutterCaret =
@@ -548,60 +582,64 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
             GuidesOff()
     val () =
         draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, caret, guides, look.indent, scratch)
-    val show_sel = is_view_read(viewmode) orelse doc_cursor_active(d)
-    val () =
-        if show_sel then
-            draw_selection(f, r, d, colx, oy, scroll, lh, scratch)
+    val selection =
+        if is_view_read(viewmode) orelse doc_cursor_active(d) then
+            ReadSelectionOwn()
         else
-            ()
-    val () = draw_doc_content(
-        f,
-        r,
-        d,
-        ox,
-        oy,
-        pw,
-        ph,
-        scroll,
-        lh,
-        vault,
-        c,
-        scratch,
-        viewmode,
-        colx,
-        py,
-        pa,
-        pen_x,
-        pen_line,
-        hovy,
-        look.columns
-    )
+            ReadSelectionNone()
+    val view = @{x = ox, y = oy, w = pw, h = ph, scroll = scroll, column = column, lh = lh}
+    val () = draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, hovy)
     val () =
         if show_active then
             draw_caret(f, r, d, colx, oy, scroll, lh, look.caret, scratch)
         else
             ()
     val () = rend_clip_pop(r)
-    val () =
-        if igt(height, ph) then
-            ui_scroll_bar(
-                r,
-                isub(iadd(ox, pw), 8),
-                oy,
-                8,
-                ph,
-                Vertical,
-                height,
-                ph,
-                scroll,
-                shover,
-                sdrag
-            )
-        else
-            ()
-    val () = (* the last pen position after the final node is not needed *) seen_int(py)
-    val () = seen_int(pa)
 in
+    if igt(height, ph) then
+        ui_scroll_bar(
+            r,
+            isub(iadd(ox, pw), 8),
+            oy,
+            8,
+            ph,
+            Vertical,
+            height,
+            ph,
+            scroll,
+            shover,
+            sdrag
+        )
+    else
+        ()
+end
+
+(* The work scope of a reading view of d whose top is at scroll, ph high: the document's own,
+   anchored on the line at its top (none before its first layout), so the band around the view is
+   laid out first and shaped heights move the line and the view together. *)
+fun read_view_scope{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    enabled: bool,
+    scroll: int,
+    ph: int,
+    lh: PxSumNat
+): EmbedWorkScope = let
+    val line =
+        if doc_layout_cache_height(d) > 0 then
+            line_at_y_fast(d, scroll, lh)
+        else
+            ~1
+in
+    @{
+        active = enabled,
+        document = doc_identity(d),
+        anchorLine = line,
+        scroll = isub(scroll, if ilt(line, 0) then 0 else doc_line_y(d, line)),
+        height = ph,
+        foreground = true,
+        childDelta = 0,
+        band = EmbedWorkVisible()
+    }
 end
 
 fun draw_document_scrolled_ex{nD1,tD1:nat}(
@@ -632,21 +670,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     val colx = editor_colx(f, r, ox, pw, look.columns)
     val width = editor_colw(f, r, ox, pw, look.columns)
     val state = work_state(c)
-    val line =
-        if doc_layout_cache_height(d) > 0 then
-            line_at_y_fast(d, scroll, lh)
-        else
-            ~1
-    val scope: EmbedWorkScope = @{
-        active = state.enabled,
-        document = doc_identity(d),
-        anchorLine = line,
-        scroll = isub(scroll, if ilt(line, 0) then 0 else doc_line_y(d, line)),
-        height = ph,
-        foreground = true,
-        childDelta = 0,
-        band = EmbedWorkVisible()
-    }
+    val scope = read_view_scope(d, state.enabled, scroll, ph, lh)
     val () = work_set_scope(c, scope)
     val raw_height = prepare_document_layout(f, d, c, r, vault, lh, width, mode)
     (* clamp: a document shorter than one line has no scroll range *)
@@ -690,7 +714,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
         scratch,
         mode,
         total_height,
-        colx,
+        @{x = colx, w = width},
         shover,
         sdrag,
         hovy,
