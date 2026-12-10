@@ -8,7 +8,7 @@ staload "os/fs.sats"
 staload "foundation/pixel.sats"
 
 (* The proven 64-bit operations of foundation/doc_pixel_ops.hats at the edges of the document
-   coordinate class DocPx (DOC_PX_MAX = 2^59, docpx_rows at most 2^57) and of the signed 64-bit range. Every operand is
+   coordinate class DocPx (DOC_PX_MAX = 2^60, docpx_rows at most 2^57) and of the signed 64-bit range. Every operand is
    built from k = argc = 1, a run-time value, so nothing is folded at compile time; the build adds
    -fsanitize=undefined, so an operation that overflowed in C would stop the test. *)
 
@@ -51,6 +51,22 @@ in
         + expect("low_word", (top + llint_of_int(1073741822 + k)) % unit, 1073741823LL)
 end
 
+(* The stored words of the largest document coordinate, 2^60, and of the one below it: the high
+   word is 2^30 only with a low word of 0; joining the words gives the coordinate back. *)
+fun splits{k:int | k == 1}(k: int(k)): Errors(6) = let
+    val top = llint_of_int(1073741823 + k) * llint_of_int(1073741824)
+    val below = top - llint_of_int(k)
+    val @(th, tl) = docpx_split(top)
+    val @(bh, bl) = docpx_split(below)
+in
+    expect("max_high_word", llint_of_int(th), 1073741824LL)
+        + expect("max_low_word", llint_of_int(tl), 0LL)
+        + expect("max_joined", docpx_join(th, tl), 1152921504606846976LL)
+        + expect("below_high_word", llint_of_int(bh), 1073741823LL)
+        + expect("below_low_word", llint_of_int(bl), 1073741823LL)
+        + expect("below_joined", docpx_join(bh, bl), 1152921504606846975LL)
+end
+
 (* The narrowing back to an int at both int32 ends. *)
 fun narrowings{k:int | k == 1}(k: int(k)): Errors(2) = let
     val top = llint_of_int(2147483646 + k)
@@ -64,7 +80,7 @@ implement main0() = let
     val k = airlock_int(c_argc())
 in
     if k = 1 then let
-        val errors = heights(k) + words(k) + narrowings(k)
+        val errors = heights(k) + words(k) + splits(k) + narrowings(k)
     in
         println!("event=doc_pixel_contracts errors=", errors)
     end else

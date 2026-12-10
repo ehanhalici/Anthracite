@@ -411,7 +411,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [capacity_branches]
 "src/data_ast/document" = 3
 "src/data_ast/editing" = 1
-"src/data_ast/layout" = 3
+"src/data_ast/layout" = 2
 "src/data_font/glyph/pass" = 8
 "src/data_font/glyph/run" = 2
 "src/data_font/opentype/context" = 1

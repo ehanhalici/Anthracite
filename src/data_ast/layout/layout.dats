@@ -4,15 +4,18 @@
 #include "common.hats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+staload "foundation/doc_pixel.sats"
 staload "data_ast/layout/layout.sats"
 #include "data_ast/layout/layout_gate.hats"
 
 macdef LH_VER = 0
 macdef LH_KEY = 1
+(* The cached document height is a DocPx: its low word here, its high word at LH_HEIGHT_HIGH. *)
 macdef LH_HEIGHT = 2
 macdef LH_MODE = 3
 macdef LH_WRAP = 4
@@ -22,25 +25,31 @@ macdef LH_LINES = 7
 (* Inclusive line range whose visual row count changed since the last layout. *)
 macdef LH_DIRTY0 = 8
 macdef LH_DIRTY1 = 9
-macdef LH_DATA = 10
-macdef LAYOUT_HEADER_BYTES = 40
+macdef LH_HEIGHT_HIGH = 10
+macdef LH_DATA = 11
+macdef LAYOUT_HEADER_BYTES = 44
 
-macdef LAYOUT_RECORD_WORDS = 2
-macdef LAYOUT_FIELD_Y = 0
-macdef LAYOUT_FIELD_EXTENT = 1
+(* A record is two document coordinates (foundation/doc_pixel.sats), each kept in two words
+   (docpx_split): a line's y and step, a node's y and height. The y is at the record's first word,
+   the extent two words after it. *)
+macdef LAYOUT_RECORD_WORDS = 4
+macdef LAYOUT_FIELD_EXTENT = 2
 macdef LAYOUT_INITIAL_CAPACITY_BYTES = 256
 macdef LAYOUT_DEFAULT_WRAP_COLUMNS = 80
 
-(* A record of two words (a line's y and step, a node's y and height) at index i lies
-   LAYOUT_RECORDS_BOUND records from the start at most: 48 + 8 * (lines + index) bytes stay
-   within a Buf (SZ_MAX bytes), so the caller's line count and index are parsed once against it
+(* A record of four words at index i (lines first, then nodes) starts at word
+   w = 11 + 4 * (lines + index); its last byte is 4 * w + 16, which stays within a Buf (SZ_MAX =
+   2^30 - 1 bytes) while w <= LAYOUT_WORD_LIMIT = 268435451, that is lines + index <
+   LAYOUT_RECORDS_BOUND = 67108861. The caller's line count and index are parsed once against it
    (index_below) and every word offset below is proven. An index past it names no byte the
    table can hold: a put rejects it visibly (it used to end the process in bufn_reserve), a
    read finds nothing there. *)
-macdef LAYOUT_RECORDS_BOUND = 134217722
+macdef LAYOUT_RECORDS_BOUND = 67108861
+macdef LAYOUT_INT_MAX = 2147483647
 
-stadef LAYOUT_RECORDS_STATIC = 134217722
-stadef LAYOUT_WORD_LIMIT = 268435453
+stadef LAYOUT_RECORDS_STATIC = 67108861
+stadef LAYOUT_WORD_LIMIT = 268435451
+stadef LAYOUT_INT_MAX_S = 2147483647
 
 (* The layout owner is a plain Buf shared through Doc; every accessor opens a
    BufN view of it for its own scope (lay_open / buf_unindex_var). lay_open
@@ -50,15 +59,15 @@ stadef LAYOUT_WORD_LIMIT = 268435453
    bufn_reserve of exactly the words written; a record read is explicit: a
    record that was never stored (a node or line added since the last layout)
    reads 0 until the next layout stores it. *)
-fun lay_open(layout: &Buf >> BufN(c)): #[c:nat | c >= 40] void = let
+fun lay_open(layout: &Buf >> BufN(c)): #[c:nat | c >= 44] void = let
     val () = buf_index_var(layout)
 in
     bufn_reserve(layout, LAYOUT_HEADER_BYTES)
 end
 
-fun hdr_get{c:nat | c >= 40}{f:nat | f < 10}(b: !BufN(c), f: int(f)): I32 = bufn_get32(b, f)
+fun hdr_get{c:nat | c >= 44}{f:nat | f < 11}(b: !BufN(c), f: int(f)): I32 = bufn_get32(b, f)
 
-fun hdr_set{c:nat | c >= 40}{f:nat | f < 10}(b: !BufN(c), f: int(f), v: int): void =
+fun hdr_set{c:nat | c >= 44}{f:nat | f < 11}(b: !BufN(c), f: int(f), v: int): void =
     bufn_set32(b, f, v)
 
 (* The first word of line record i, and of node record i of a table of l lines. *)
@@ -72,67 +81,98 @@ fun node_word{l,i:nat | l + i < LAYOUT_RECORDS_STATIC}(
 ): [w:nat | w <= LAYOUT_WORD_LIMIT] int(w) =
     LH_DATA + LAYOUT_RECORD_WORDS * l + LAYOUT_RECORD_WORDS * i
 
-(* Record of two words starting at w: y at w, extent at w + 1. *)
-fun rec_get_y{c:nat}{w:nat | w <= LAYOUT_WORD_LIMIT}(b: !BufN(c), w: int(w)): I32 =
-    if 4 * w + 4 <= bufn_capacity(b) then
-        bufn_get32(b, w)
-    else
-        0
+(* A stored coordinate or extent is a pixel count: every put rejects a negative value visibly
+   and stores the words docpx_split made, so a word outside their range never reaches a read; the
+   read still logs and reports an unset record rather than mapping it silently. *)
+fun reject_stored(reason: string, what: string, v: llint): void =
+    println!("event=layout_record status=rejected reason=", reason, " field=", what, " value=", v)
 
-fun rec_get_extent{c:nat}{w:nat | w <= LAYOUT_WORD_LIMIT}(b: !BufN(c), w: int(w)): I32 =
-    if 4 * w + 8 <= bufn_capacity(b) then
-        bufn_get32(b, w + 1)
-    else
-        0
-
-fun rec_put_y{c:nat}{w:nat | w <= LAYOUT_WORD_LIMIT}(
-    b: &BufN(c) >> BufN(c2),
-    w: int(w),
-    y: int
-): #[c2:nat | c2 >= c] void = let
-    val () = bufn_reserve(b, 4 * w + 4)
-in
-    bufn_set32(b, w, y)
-end
-
-fun rec_put_extent{c:nat}{w:nat | w <= LAYOUT_WORD_LIMIT}(
-    b: &BufN(c) >> BufN(c2),
-    w: int(w),
-    v: int
-): #[c2:nat | c2 >= c] void = let
-    val () = bufn_reserve(b, 4 * w + 8)
-in
-    bufn_set32(b, w + 1, v)
-end
-
-fun rec_put{c:nat}{w:nat | w <= LAYOUT_WORD_LIMIT}(
-    b: &BufN(c) >> BufN(c2),
-    w: int(w),
-    y: int,
-    extent: int
-): #[c2:nat | c2 >= c] void = let
-    val () = bufn_reserve(b, 4 * w + 8)
-    val () = bufn_set32(b, w, y)
-in
-    bufn_set32(b, w + 1, extent)
-end
-
-(* A stored coordinate or extent is a pixel count: every put rejects a negative
-   value visibly, so a negative word never reaches a read; the read still logs
-   and reports an unset record rather than mapping it silently. *)
 fun stored_nat(what: string, v: I32): [n:nat] int(n) =
     if v >= 0 then
         v
     else let
-        val () = println!(
-            "event=layout_record status=rejected reason=negative_stored field=",
-            what,
-            " value=",
-            v
-        )
+        val () = reject_stored("negative_stored", what, llint_of_int(v))
     in
         0
     end
+
+(* The DocPx in the two words docpx_split wrote: the high word is at most 2^30, and 2^30 only
+   with a low word of 0. *)
+fun stored_docpx(what: string, high: I32, low: I32): DocPx =
+    if high < 0 then let
+        val () = reject_stored("negative_stored", what, llint_of_int(high))
+    in
+        llint_of_int(0)
+    end else if low < 0 then let
+        val () = reject_stored("negative_stored", what, llint_of_int(low))
+    in
+        llint_of_int(0)
+    end else if low >= DOC_PX_WORD_VALUE then let
+        val () = reject_stored("beyond_stored", what, llint_of_int(low))
+    in
+        llint_of_int(0)
+    end else if high < DOC_PX_WORD_VALUE then
+        docpx_join(high, low)
+    else if high = DOC_PX_WORD_VALUE then (
+        if low = 0 then
+            docpx_join(high, low)
+        else let
+            val () = reject_stored("beyond_stored", what, llint_of_int(low))
+        in
+            llint_of_int(0)
+        end
+    ) else let
+        val () = reject_stored("beyond_stored", what, llint_of_int(high))
+    in
+        llint_of_int(0)
+    end
+
+(* The faces of layout.sats are ints: a stored coordinate is read back as one. Every put stores an
+   int, so a coordinate past I32_MAX never reaches here; the read still logs it and reports an
+   unset record. *)
+fun stored_int(what: string, v: DocPx): [n:nat] int(n) =
+    if v <= llint_of_int(LAYOUT_INT_MAX) then
+        int_of_llint(v)
+    else let
+        val () = reject_stored("beyond_int", what, v)
+    in
+        0
+    end
+
+(* The coordinate in words u and u + 1 of a record. *)
+fun rec_get{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
+    what: string,
+    b: !BufN(c),
+    u: int(u)
+): [n:nat] int(n) =
+    if 4 * u + 8 <= bufn_capacity(b) then
+        stored_int(what, stored_docpx(what, bufn_get32(b, u), bufn_get32(b, u + 1)))
+    else
+        0
+
+fun rec_put{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
+    b: &BufN(c) >> BufN(c2),
+    u: int(u),
+    v: [n:nat | n <= LAYOUT_INT_MAX_S] int(n)
+): #[c2:nat | c2 >= c] void = let
+    val () = bufn_reserve(b, 4 * u + 8)
+    val @(high, low) = docpx_split(llint_of_int(v))
+    val () = bufn_set32(b, u, high)
+in
+    bufn_set32(b, u + 1, low)
+end
+
+(* A value to store, parsed by the layout gate: the value itself when natural, else ~1. *)
+fun put_value(v: int): [k:int | ~1 <= k; k <= LAYOUT_INT_MAX_S] int(k) = let
+    val k = index_below(LAYOUT_INT_MAX, v)
+in
+    if k >= 0 then
+        k
+    else if ieq(v, LAYOUT_INT_MAX) then
+        LAYOUT_INT_MAX
+    else
+        NO_INDEX
+end
 
 fun reject_put(reason: string, what: string): void =
     println!("event=layout_put status=rejected reason=", reason, " field=", what)
@@ -157,7 +197,7 @@ fun reject_node(index: int, line_count: int): void =
     else
         reject_beyond("node_record")
 
-fun header_init{c:nat | c >= 40}(b: !BufN(c)): void = let
+fun header_init{c:nat | c >= 44}(b: !BufN(c)): void = let
     val () = hdr_set(b, LH_VER, ~1)
     val () = hdr_set(b, LH_KEY, 0)
     val () = hdr_set(b, LH_HEIGHT, 0)
@@ -167,8 +207,9 @@ fun header_init{c:nat | c >= 40}(b: !BufN(c)): void = let
     val () = hdr_set(b, LH_RAW1, ~2)
     val () = hdr_set(b, LH_LINES, 0)
     val () = hdr_set(b, LH_DIRTY0, ~1)
+    val () = hdr_set(b, LH_DIRTY1, ~2)
 in
-    hdr_set(b, LH_DIRTY1, ~2)
+    hdr_set(b, LH_HEIGHT_HIGH, 0)
 end
 
 implement layout_open() = let
@@ -200,14 +241,23 @@ in
         reject_line_index(index)
     else if ilt(line_count, 0) then
         reject_negative("line_count")
-    else if ilt(y, 0) orelse ilt(step, 0) then
-        reject_negative("line_value")
     else let
-        val () = lay_open(layout)
-        val () = rec_put(layout, line_word(i), y, step)
-        val () = hdr_set(layout, LH_LINES, line_count)
+        val yv = put_value(y)
+        val sv = put_value(step)
     in
-        buf_unindex_var(layout)
+        if yv < 0 then
+            reject_negative("line_value")
+        else if sv < 0 then
+            reject_negative("line_value")
+        else let
+            val w = line_word(i)
+            val () = lay_open(layout)
+            val () = rec_put(layout, w, yv)
+            val () = rec_put(layout, w + LAYOUT_FIELD_EXTENT, sv)
+            val () = hdr_set(layout, LH_LINES, line_count)
+        in
+            buf_unindex_var(layout)
+        end
     end
 end
 
@@ -219,10 +269,10 @@ implement layout_line_y(layout, index, line_count) =
     in
         if i >= 0 then let
             val () = lay_open(layout)
-            val v = rec_get_y(layout, line_word(i))
+            val v = rec_get("line_y", layout, line_word(i))
             val () = buf_unindex_var(layout)
         in
-            stored_nat("line_y", v)
+            v
         end else
             0
     end
@@ -235,10 +285,10 @@ implement layout_line_step(layout, index, line_count) =
     in
         if i >= 0 then let
             val () = lay_open(layout)
-            val v = rec_get_extent(layout, line_word(i))
+            val v = rec_get("line_step", layout, line_word(i) + LAYOUT_FIELD_EXTENT)
             val () = buf_unindex_var(layout)
         in
-            stored_nat("line_step", v)
+            v
         end else
             0
     end
@@ -269,16 +319,18 @@ in
     if l >= 0 then let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
-        if i >= 0 then (
-            if ilt(height, 0) then
+        if i >= 0 then let
+            val hv = put_value(height)
+        in
+            if hv < 0 then
                 reject_negative("node_height")
             else let
                 val () = lay_open(layout)
-                val () = rec_put_extent(layout, node_word(l, i), height)
+                val () = rec_put(layout, node_word(l, i) + LAYOUT_FIELD_EXTENT, hv)
             in
                 buf_unindex_var(layout)
             end
-        ) else
+        end else
             reject_node(index, line_count)
     end else
         reject_node(index, line_count)
@@ -290,16 +342,18 @@ in
     if l >= 0 then let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
-        if i >= 0 then (
-            if ilt(y, 0) then
+        if i >= 0 then let
+            val yv = put_value(y)
+        in
+            if yv < 0 then
                 reject_negative("node_y")
             else let
                 val () = lay_open(layout)
-                val () = rec_put_y(layout, node_word(l, i), y)
+                val () = rec_put(layout, node_word(l, i), yv)
             in
                 buf_unindex_var(layout)
             end
-        ) else
+        end else
             reject_node(index, line_count)
     end else
         reject_node(index, line_count)
@@ -315,10 +369,10 @@ in
     in
         if i >= 0 then let
             val () = lay_open(layout)
-            val v = rec_get_extent(layout, node_word(l, i))
+            val v = rec_get("node_height", layout, node_word(l, i) + LAYOUT_FIELD_EXTENT)
             val () = buf_unindex_var(layout)
         in
-            stored_nat("node_height", v)
+            v
         end else
             0
     end else
@@ -333,22 +387,22 @@ in
     in
         if i >= 0 then let
             val () = lay_open(layout)
-            val v = rec_get_y(layout, node_word(l, i))
+            val v = rec_get("node_y", layout, node_word(l, i))
             val () = buf_unindex_var(layout)
         in
-            stored_nat("node_y", v)
+            v
         end else
             0
     end else
         0
 end
 
-fun cache_equal{c:nat | c >= 40}(b: !BufN(c), version: int, key: int, mode: int): bool =
+fun cache_equal{c:nat | c >= 44}(b: !BufN(c), version: int, key: int, mode: int): bool =
     ieq(hdr_get(b, LH_VER), version)
         andalso ieq(hdr_get(b, LH_KEY), key)
         andalso ieq(hdr_get(b, LH_MODE), mode)
 
-fun raw_equal{c:nat | c >= 40}(b: !BufN(c), raw0: int, raw1: int): bool =
+fun raw_equal{c:nat | c >= 44}(b: !BufN(c), raw0: int, raw1: int): bool =
     ieq(hdr_get(b, LH_RAW0), raw0) andalso ieq(hdr_get(b, LH_RAW1), raw1)
 
 implement layout_cache_matches(layout, version, key, mode) = let
@@ -361,17 +415,18 @@ end
 
 implement layout_cache_height(layout) = let
     val () = lay_open(layout)
-    val v = hdr_get(layout, LH_HEIGHT)
+    val v =
+        stored_docpx("cache_height", hdr_get(layout, LH_HEIGHT_HIGH), hdr_get(layout, LH_HEIGHT))
     val () = buf_unindex_var(layout)
 in
-    stored_nat("cache_height", v)
+    stored_int("cache_height", v)
 end
 
-fun cache_fill{c:nat | c >= 40}(
+fun cache_fill{c:nat | c >= 44}(
     b: !BufN(c),
     version: int,
     key: int,
-    height: int,
+    height: [h:nat | h <= LAYOUT_INT_MAX_S] int(h),
     mode: int,
     wrap: int
 ): void = let
@@ -379,7 +434,9 @@ fun cache_fill{c:nat | c >= 40}(
     val () = hdr_set(b, LH_DIRTY1, ~2)
     val () = hdr_set(b, LH_VER, version)
     val () = hdr_set(b, LH_KEY, key)
-    val () = hdr_set(b, LH_HEIGHT, height)
+    val @(high, low) = docpx_split(llint_of_int(height))
+    val () = hdr_set(b, LH_HEIGHT, low)
+    val () = hdr_set(b, LH_HEIGHT_HIGH, high)
     val () = hdr_set(b, LH_MODE, mode)
 in
     hdr_set(b, LH_WRAP, wrap)
@@ -387,15 +444,20 @@ end
 
 (* A negative height or wrap width is not a layout: the cache is left as it was
    (the next lookup misses and lays out again). *)
-implement layout_cache_store(layout, version, key, height, mode, wrap) =
-    if ilt(height, 0) orelse ilt(wrap, 0) then
+implement layout_cache_store(layout, version, key, height, mode, wrap) = let
+    val hv = put_value(height)
+in
+    if hv < 0 then
+        reject_negative("cache_extent")
+    else if ilt(wrap, 0) then
         reject_negative("cache_extent")
     else let
         val () = lay_open(layout)
-        val () = cache_fill(layout, version, key, height, mode, wrap)
+        val () = cache_fill(layout, version, key, hv, mode, wrap)
     in
         buf_unindex_var(layout)
     end
+end
 
 implement layout_wrap(layout) = let
     val () = lay_open(layout)
@@ -454,7 +516,7 @@ in
     end
 end
 
-fun dirty_merge{c:nat | c >= 40}(b: !BufN(c), first: int, last: int): void = let
+fun dirty_merge{c:nat | c >= 44}(b: !BufN(c), first: int, last: int): void = let
     val old0 = hdr_get(b, LH_DIRTY0)
     val old1 = hdr_get(b, LH_DIRTY1)
     val empty = ilt(old0, 0)

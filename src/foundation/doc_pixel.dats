@@ -17,3 +17,17 @@ implement{} docpx_rows{r,h}(rows, lh) = let
 in
     llint_mul(llint_of_int(rows), llint_of_int(lh))
 end
+
+(* v = q * 2^30 + r with 0 <= r < 2^30 (the prelude DIVMOD lemmas): q <= 2^30 since v <= 2^60. *)
+implement{} docpx_split{v}(v) = let
+    prval [q:int,r:int] pdm = divmod_istot{v,DOC_PX_WORD}()
+    prval () = divmod_mul_elim(pdm)
+    val word = llint_of_int(DOC_PX_WORD_VALUE)
+    val high = llint_ndiv(v, word)
+    val low = llint_sub(v, llint_mul(high, word))
+in
+    @(int_of_llint(high), int_of_llint(low))
+end
+
+implement{} docpx_join(hi, lo) =
+    llint_add(llint_mul(llint_of_int(hi), llint_of_int(DOC_PX_WORD_VALUE)), llint_of_int(lo))

@@ -3,17 +3,21 @@
    height, the sum of row heights) are not Px: rows times a line height can exceed 2^24, and a long
    document exceeds 2^31. They are a separate range class held in a 64-bit llint.
 
-   The bound is the product of two bounds the document already has, no new limit: a document has
-   fewer than DOC_PX_LINES = 2^28 lines (DOC_LINE_MAX = 2^28 - 1, data_ast/document/doc.sats) and
-   the step of one line (its height in the layout) is an int, below DOC_PX_LINE = 2^31; a document
-   y or height is a sum of line steps, so it is at most DOC_PX_MAX = DOC_PX_LINES * DOC_PX_LINE =
-   2^59. A layout walk states that bound as y <= DOC_PX_LINE * (the lines laid out so far). The rows
-   of a document (at most DOC_PX_ROWS = 2^30) times a document line height (at most DOC_PX_ROW =
-   PX_SUM_MAX = 2^27, font_document_line_px is a PxSumNat) stay below it too (docpx_rows). A sum or
-   difference of up to 16 such values fits a signed 64-bit llint: the arithmetic on them is proven
-   by the bound alone and lowers to the unchecked 64-bit instructions bound in src/airlock.sats
-   (llint_add, llint_sub, llint_mul, llint_ndiv, llint_nmod). Those rest on "a C long long is 64
-   bits" (tools/lint/tcb.toml, c_long_long_is_64_bits).
+   The bound follows from bounds the document already has, no new limit. A line's step (its height
+   in the layout) is at most DOC_PX_ROW_STEP * (its rows) + DOC_PX_LINE_STEP: a row of it, and each
+   block (image, embed, math) placed on it, is at most DOC_PX_ROW_STEP = 2^29 tall (4 * PX_SUM_MAX
+   covers a scaled row height and a block of at most PX_SUM_MAX with its pads), its own extras are
+   at most DOC_PX_LINE_STEP = 2^30, and its rows (and its blocks) are at most its bytes + 1. A
+   layout walk that has consumed b bytes of the text and laid out l lines so has
+   y <= DOC_PX_ROW_STEP * b + (DOC_PX_ROW_STEP + DOC_PX_LINE_STEP) * l, with b <= DOC_TEXT_MAX
+   < 2^30 and l < 2^28 (DOC_LINE_MAX = 2^28 - 1, data_ast/document/doc.sats): every document y or
+   height is below 2^59 + 2^58 + 2^57 < DOC_PX_MAX = 2^60. The rows of a document (at most
+   DOC_PX_ROWS = 2^30) times a document line height (at most DOC_PX_ROW = PX_SUM_MAX = 2^27,
+   font_document_line_px is a PxSumNat) stay below it too (docpx_rows). A sum or difference of up
+   to 7 such values fits a signed 64-bit llint: the arithmetic on them is proven by the bound alone
+   and lowers to the unchecked 64-bit instructions bound in src/airlock.sats (llint_add, llint_sub,
+   llint_mul, llint_ndiv, llint_nmod). Those rest on "a C long long is 64 bits"
+   (tools/lint/tcb.toml, c_long_long_is_64_bits).
 
    A screen coordinate widens to a document coordinate for free (llint_of_int, the identity on the
    value). Operators: foundation/doc_pixel_ops.hats. *)
@@ -23,9 +27,9 @@ staload "foundation/pixel.sats"
 stadef I64_MIN = ~9223372036854775808
 stadef I64_MAX = 9223372036854775807
 
-stadef DOC_PX_LINES = 268435456
-stadef DOC_PX_LINE = 2147483648
-stadef DOC_PX_MAX = 576460752303423488
+stadef DOC_PX_ROW_STEP = 536870912
+stadef DOC_PX_LINE_STEP = 1073741824
+stadef DOC_PX_MAX = 1152921504606846976
 stadef DOC_PX_ROWS = 1073741824
 stadef DOC_PX_ROW = PX_SUM_MAX
 
@@ -48,3 +52,20 @@ fun{} docpx_rows{r,h:nat | r <= DOC_PX_ROWS; h <= DOC_PX_ROW}(
     rows: int(r),
     lh: int(h)
 ):<> [c:nat | c <= DOC_PX_ROWS * DOC_PX_ROW] llint(c)
+
+(* The two 32-bit words a document coordinate is stored in (a Buf holds 32-bit words): the high
+   word is v / 2^30 (at most 2^30, since v <= 2^60), the low word v mod 2^30. Each word is a
+   natural int; the high word is 2^30 only with a low word of 0 (v = DOC_PX_MAX), and joining two
+   such words gives the same value back. *)
+stadef DOC_PX_WORD = 1073741824
+
+(* The same bound as a value, for the read of a stored word. *)
+macdef DOC_PX_WORD_VALUE = 1073741824
+
+stadef DOC_PX_WORDS(h:int,l:int) =
+    0 <= h && 0 <= l && l < DOC_PX_WORD && h * DOC_PX_WORD + l <= DOC_PX_MAX
+
+fun{} docpx_split{v:nat | v <= DOC_PX_MAX}(
+    v: llint(v)
+):<> [h,l:int | DOC_PX_WORDS(h,l); h * DOC_PX_WORD + l == v] @(int(h), int(l))
+fun{} docpx_join{h,l:int | DOC_PX_WORDS(h,l)}(hi: int(h), lo: int(l)):<> llint(h * DOC_PX_WORD + l)
