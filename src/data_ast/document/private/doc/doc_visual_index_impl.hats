@@ -1,7 +1,15 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports found=false. *)
+macdef VISUAL_BOTTOM_MAX = 2147483647
+
+fun visual_index_rejected(reason: string, key: string, value: int): void =
+    println!("event=visual_index status=rejected reason=", reason, " ", key, "=", value)
+
 fun visual_index_capacity(rows: VisualRows): VisualRows = rows
 
-(* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is proven. *)
+(* Node i of nn lands at word b + i; the table was grown to 4(b+nn) bytes first, so each store is
+   proven. A bottom is a document coordinate and a word holds an int: from the first node whose
+   bottom passes 2^31 - 1 on (the bottoms only grow) no node is indexed, visibly, and
+   doc_visual_node_bottom reports found=false for them. Returns the count of indexed nodes. *)
 fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; i <= n} .<n-i>. (
     d: !DocOf(n, t),
     data: !BufN(c),
@@ -9,14 +17,22 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; i <= n} .<n-i>. (
     base: int(b),
     i: int(i),
     previous: int
-): void =
+): [j:nat | j <= n] int(j) =
     if i < nn then let
-        val bottom = imax(previous, iadd(doc_node_y_at(d, i), doc_node_height_at(d, i)))
-        val () = bufn_set32(data, base + i, bottom)
+        val reach = doc_node_top_at(d, i) + doc_node_extent_at(d, i)
     in
-        visual_prefix(d, data, nn, base, i + 1, bottom)
+        if reach <= llint_of_int(VISUAL_BOTTOM_MAX) then let
+            val bottom = imax(previous, int_of_llint(reach))
+            val () = bufn_set32(data, base + i, bottom)
+        in
+            visual_prefix(d, data, nn, base, i + 1, bottom)
+        end else let
+            val () = visual_index_rejected("beyond_int", "node", i)
+        in
+            i
+        end
     end else
-        ()
+        i
 
 fun visual_prefix_open{nD1,tD1:nat}(d: !DocOf(nD1, tD1), data: &Buf >> Buf, rows: int): void = let
     val nn = doc_node_count(d)
@@ -26,12 +42,12 @@ in
         val b = r * VISUAL_ROW_WORDS
         val () = buf_index_var(data)
         val () = bufn_reserve(data, 4 * (b + nn))
-        val () = visual_prefix(d, data, nn, b, 0, 0)
-        val () = bufn_set_len(data, 4 * (b + nn))
+        val j = visual_prefix(d, data, nn, b, 0, 0)
+        val () = bufn_set_len(data, 4 * (b + j))
     in
         buf_unindex_var(data)
     end else
-        println!("event=visual_index status=rejected reason=negative_rows rows=", rows)
+        visual_index_rejected("negative_rows", "rows", rows)
 end
 
 fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: VisualRows): VisualRows = let

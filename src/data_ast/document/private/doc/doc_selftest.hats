@@ -73,7 +73,7 @@ implement doc_line_node_foldable(d, line) = line_node_foldable(d, line)
 
 fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int): void = let
     val st = doc_line_start(d, line)
-    val step = doc_line_step(d, line)
+    val step = doc_line_extent(d, line)
     val ni = line_node_foldable(d, line)
     val is_f = (if ige(ni, 0) then 1 else 0): int
     val fend = (
@@ -153,7 +153,7 @@ in
                         "Step 1 (H2 folded): L10 coll=",
                         toggle_int(doc_node_collapsed_at(d, n10)),
                         " L11 step=",
-                        doc_line_step(d, 11)
+                        doc_line_extent(d, 11)
                     )
                     val () = doc_toggle(d, n8)
                     (* Stamps the line steps and folds the dump prints; the height is unused. *)
@@ -162,9 +162,9 @@ in
                         "Step 2 (H1 folded): L8 coll=",
                         toggle_int(doc_node_collapsed_at(d, n8)),
                         " L9 step=",
-                        doc_line_step(d, 9),
+                        doc_line_extent(d, 9),
                         " L10 step=",
-                        doc_line_step(d, 10)
+                        doc_line_extent(d, 10)
                     )
                     val () = doc_toggle(d, n8)
                     (* Stamps the line steps and folds the dump prints; the height is unused. *)
@@ -173,11 +173,11 @@ in
                         "Step 3 (H1 unfolded): L8 coll=",
                         toggle_int(doc_node_collapsed_at(d, n8)),
                         " L9 step=",
-                        doc_line_step(d, 9),
+                        doc_line_extent(d, 9),
                         " L10 coll=",
                         toggle_int(doc_node_collapsed_at(d, n10)),
                         " L11 step=",
-                        doc_line_step(d, 11)
+                        doc_line_extent(d, 11)
                     )
                     val () = doc_toggle(d, n10)
                     (* Stamps the line steps and folds the dump prints; the height is unused. *)
@@ -186,7 +186,7 @@ in
                         "Step 4 (H2 unfolded): L10 coll=",
                         toggle_int(doc_node_collapsed_at(d, n10)),
                         " L11 step=",
-                        doc_line_step(d, 11)
+                        doc_line_extent(d, 11)
                     )
                 in
                 end

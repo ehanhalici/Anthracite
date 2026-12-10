@@ -1,4 +1,8 @@
-macdef SAVED_AST_NODE_WORDS = NF_FLAGS + 1
+(* 16 node fields (NF_ constants), then the high words of the height and the y: those two are
+   document coordinates (docpx_split), their low words sit in the NF_HEIGHT and NF_Y slots. *)
+macdef SAVED_AST_NODE_WORDS = NF_FLAGS + 3
+macdef SAVED_HEIGHT_HIGH = NF_FLAGS + 1
+macdef SAVED_Y_HIGH = NF_FLAGS + 2
 macdef SAVED_AST_NODE_BYTES = SAVED_AST_NODE_WORDS * WORD32_BYTES
 
 fun bsearch_resync{c,n:pos | 8 * n <= c; c <= SZ_MAX}(
@@ -147,6 +151,18 @@ end
 
 (* Append one word: the table grows to hold len + 4 bytes (bufn_reserve proves
    it) and the word index len / 4 is then proven against the capacity. *)
+fun docpx_high(v: DocPx): int = let
+    val @(high, _) = docpx_split(v)
+in
+    high
+end
+
+fun docpx_low(v: DocPx): int = let
+    val @(_, low) = docpx_split(v)
+in
+    low
+end
+
 fun buf_push32(b: &Buf >> _, v: int): void = let
     val () = buf_index_var(b)
     val len = bufn_len(b)
@@ -164,7 +180,7 @@ fun save_node_flds1{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: 
         buf_push32(dst, doc_node_end_at(d, i));
         buf_push32(dst, doc_node_depth_at(d, i));
         buf_push32(dst, toggle_int(doc_node_collapsed_at(d, i)));
-        buf_push32(dst, doc_node_height_at(d, i));
+        buf_push32(dst, docpx_low(doc_node_extent_at(d, i)));
         buf_push32(dst, doc_node_parent_at(d, i));
         buf_push32(dst, doc_node_next_sib_at(d, i))
     )
@@ -176,9 +192,15 @@ fun save_node_flds2{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: 
         buf_push32(dst, doc_node_aux_at(d, i));
         buf_push32(dst, doc_node_cstart_at(d, i));
         buf_push32(dst, doc_node_cend_at(d, i));
-        buf_push32(dst, doc_node_y_at(d, i));
+        buf_push32(dst, docpx_low(doc_node_top_at(d, i)));
         buf_push32(dst, doc_node_subend_at(d, i));
         buf_push32(dst, doc_node_flags_at(d, i))
+    )
+
+fun save_node_flds3{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), dst: &Buf >> _, i: int(i)): void =
+    (
+        buf_push32(dst, docpx_high(doc_node_extent_at(d, i)));
+        buf_push32(dst, docpx_high(doc_node_top_at(d, i)))
     )
 
 (* Saves nodes i..n-1: the node count n is the static bound. *)
@@ -193,23 +215,24 @@ fun save_old_nodes_from{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     else let
         val () = save_node_flds1(d, dst, i)
         val () = save_node_flds2(d, dst, i)
+        val () = save_node_flds3(d, dst, i)
     in
         save_old_nodes_from(d, n, dst, i + 1)
     end
 
-(* Saved node i of t: 16 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 1) at word
-   16*i. The capacity c holds all t nodes (64*t <= c), proven where the
+(* Saved node i of t: 18 words (SAVED_AST_NODE_WORDS = NF_FLAGS + 3) at word
+   18*i. The capacity c holds all t nodes (72*t <= c), proven where the
    saved table is opened (ast_reparse_do, bufn_reserve); every field read is then proven. *)
-fun saved_word{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}{f:nat | f < 16}(
+fun saved_word{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}{f:nat | f < 18}(
     old_b: !BufN(c),
     total: int(t),
     i: int(i),
     field: int(f)
-): I32 = bufn_get32(old_b, 16 * i + field)
+): I32 = bufn_get32(old_b, 18 * i + field)
 
 fun set_node_extra1
     {nD1,tD1:nat}
-    {c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}
+    {c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}
     {i:nat | i < t}
     {k:nat | k < nD1}
 (
@@ -222,7 +245,11 @@ fun set_node_extra1
 ): void = let
     val dep = saved_word(old_b, total, i, NF_DEPTH)
     val col = saved_word(old_b, total, i, NF_COLLAPSED)
-    val h = saved_word(old_b, total, i, NF_HEIGHT)
+    val h = layout_docpx_of_words(
+        "saved_node_height",
+        saved_word(old_b, total, i, SAVED_HEIGHT_HIGH),
+        saved_word(old_b, total, i, NF_HEIGHT)
+    )
     val sib0 = saved_word(old_b, total, i, NF_NEXT_SIB)
     val sib = (if ige(sib0, 0) then iadd(sib0, idxdelta) else ~1)
     val fc0 = saved_word(old_b, total, i, NF_FIRST_CHILD)
@@ -230,14 +257,14 @@ fun set_node_extra1
 in
     doc_set_at(d, new_i, NF_DEPTH, dep);
     doc_set_at(d, new_i, NF_COLLAPSED, col);
-    doc_set_at(d, new_i, NF_HEIGHT, h);
+    doc_layout_store_node_extent(d, new_i, h);
     doc_set_at(d, new_i, NF_NEXT_SIB, sib);
     doc_set_at(d, new_i, NF_FIRST_CHILD, fc)
 end
 
 fun set_node_extra2
     {nD1,tD1:nat}
-    {c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}
+    {c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}
     {i:nat | i < t}
     {k:nat | k < nD1}
 (
@@ -254,7 +281,11 @@ fun set_node_extra2
     val cs = (if ige(cs0, 0) then iadd(cs0, delta) else cs0)
     val ce0 = saved_word(old_b, total, i, NF_CEND)
     val ce = (if ige(ce0, 0) then iadd(ce0, delta) else ce0)
-    val y = saved_word(old_b, total, i, NF_Y)
+    val y = layout_docpx_of_words(
+        "saved_node_y",
+        saved_word(old_b, total, i, SAVED_Y_HIGH),
+        saved_word(old_b, total, i, NF_Y)
+    )
     val sub0 = saved_word(old_b, total, i, NF_SUBEND)
     val sub = (
         if ige(sub0, 0) then
@@ -266,7 +297,7 @@ in
     doc_set_at(d, new_i, NF_HIDDEN, hid);
     doc_set_at(d, new_i, NF_CSTART, cs);
     doc_set_at(d, new_i, NF_CEND, ce);
-    doc_set_at(d, new_i, NF_Y, y);
+    doc_layout_store_node_top(d, new_i, y);
     doc_set_at(d, new_i, NF_SUBEND, sub)
 end
 
@@ -274,7 +305,7 @@ end
    Copied records already carry complete sibling links: restore the parent's
    saved first-child link rather than letting each copied sibling replace it.
    The parent index comes from saved data: one gate (node_ix) against the saved count. *)
-fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}(
+fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}(
     d: !DocOf(nD1, tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -297,7 +328,7 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}
             | @{found = true, at = k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
         end
 
-fun copy_one_node{tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}(
+fun copy_one_node{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -328,7 +359,7 @@ in
         ()
 end
 
-fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i <= t} .<t-i>. (
+fun copy_tail_nodes{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i <= t} .<t-i>. (
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -347,7 +378,7 @@ fun copy_tail_nodes{tD1:nat}{c,t:nat | 64 * t <= c; t <= DOC_NODE_MAX}{i:nat | i
 (* The first n saved nodes, n <= t, are copied as they are. *)
 fun copy_head_nodes
     {tD1:nat}
-    {c,t,n:nat | 64 * t <= c; n <= t; t <= DOC_NODE_MAX}
+    {c,t,n:nat | 72 * t <= c; n <= t; t <= DOC_NODE_MAX}
     {i:nat | i <= n}
     .<n-i>.
 (d: &DocText(tD1) >> DocText(tD1), old_b: !BufN(c), total: int(t), cur: int(i), n: int(n)): void =

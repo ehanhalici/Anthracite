@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "foundation/doc_pixel.sats"
 
 fun layout_open(): Buf
@@ -23,6 +24,9 @@ fun layout_line_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_node_top(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_node_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
 fun layout_cache_extent(layout: &Buf >> _): DocPx
+(* A document coordinate from the two words docpx_split wrote (a saved copy of a record): words
+   that docpx_split cannot have written are rejected visibly as a stored record is, and read 0. *)
+fun layout_docpx_of_words(what: string, high: I32, low: I32): DocPx
 (* The puts of document coordinates: an index or line count outside the table (or a negative wrap
    width) is rejected visibly as by the int puts; the values are natural by their type. *)
 fun layout_line_store(layout: &Buf >> _, index: int, y: DocPx, step: DocPx, line_count: int): void

@@ -115,7 +115,7 @@ fun splice_head_link{n,t,h:nat}(
 (* matched_old is ~1 (no old node matched) or an old node index: one gate against the saved
    node count proves it below total, so the tail copy reads proven nodes; any other value
    copies no tail. *)
-fun reparse_splice{tD1:nat | tD1 <= DOC_TEXT_MAX}{c,t,h:nat | 64 * t <= c; t <= DOC_NODE_MAX}(
+fun reparse_splice{tD1:nat | tD1 <= DOC_TEXT_MAX}{c,t,h:nat | 72 * t <= c; t <= DOC_NODE_MAX}(
     d: &DocText(tD1) >> DocText(tD1),
     old_b: !BufN(c),
     total: int(t),
@@ -172,7 +172,7 @@ end
 
 fun reparse_saved_body
     {tD1:nat | tD1 <= DOC_TEXT_MAX}
-    {c,t,n,h:nat | 64 * t <= c; h <= t; t <= DOC_NODE_MAX; n <= DOC_NODE_MAX}
+    {c,t,n,h:nat | 72 * t <= c; h <= t; t <= DOC_NODE_MAX; n <= DOC_NODE_MAX}
     {a,w:nat | a + w <= tD1}
 (
     d: &DocText(tD1) >> DocText(tD1),
@@ -221,9 +221,9 @@ fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}{a,o,w:nat | a + w <
     val () = save_old_nodes_from(d, total, old_b, 0)
     val () = doc_clear_nodes(d)
     val () = buf_index_var(old_b)
-    (* The saved-node table holds total nodes of 16 words: bufn_reserve proves
-     64 * total <= capacity, then every saved field read is proven. *)
-    val () = bufn_reserve(old_b, 64 * total)
+    (* The saved-node table holds total nodes of 18 words: bufn_reserve proves
+     72 * total <= capacity, then every saved field read is proven. *)
+    val () = bufn_reserve(old_b, 72 * total)
     val () = reparse_saved_body(d, old_b, total, resync, nres, at, newlen, delta, p_top, c_top, P0)
     val () = buf_unindex_var(old_b)
     val () = buf_free(old_b)

@@ -489,6 +489,8 @@ implement layout_node_height(layout, index, line_count) =
 implement layout_node_y(layout, index, line_count) =
     stored_int("node_y", layout_node_top(layout, index, line_count))
 
+implement layout_docpx_of_words(what, high, low) = stored_docpx(what, high, low)
+
 implement layout_cache_height(layout) = stored_int("cache_height", layout_cache_extent(layout))
 
 fun cache_fill{c:nat | c >= 44}(

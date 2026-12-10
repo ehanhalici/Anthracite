@@ -159,28 +159,37 @@ end
 
 fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = doc_compute_foldability(d)
 
-fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: PxSumNat): int = let
+(* A block keeps its stored height (math at least its minimum); a text node is its lines times
+   the line height, a document coordinate (at most t + 1 lines, docpx_rows). *)
+fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: PxSumNat): DocPx = let
     val k = doc_node_kind_at(d, i)
+    prval () = doc_bounds(d)
     val lines = count_nl(d, doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
     if is_on(doc_node_hidden_at(d, i)) then
-        0
-    else if is_kind(k, KMathb) then
-        imax(doc_math_block_height(lh), doc_node_height_at(d, i))
-    else if is_kind(k, KEmbed) then let
-        val a = doc_node_height_at(d, i)
+        llint_of_int(0)
+    else if is_kind(k, KMathb) then let
+        val m = llint_of_int(doc_math_block_height(lh))
+        val a = doc_node_extent_at(d, i)
     in
-        if igt(a, 8) then a else 0
+        if a > m then a else m
+    end else if is_kind(k, KEmbed) then let
+        val a = doc_node_extent_at(d, i)
+    in
+        if a > llint_of_int(8) then a else llint_of_int(0)
     end else if is_inline(k) then
-        0
+        llint_of_int(0)
     else if is_kind(k, KHr) then
-        12
+        llint_of_int(12)
     else if is_kind(k, KImage) then let
-        val a = doc_node_height_at(d, i)
+        val a = doc_node_extent_at(d, i)
     in
-        if igt(a, 8) then a else 96
+        if a > llint_of_int(8) then
+            a
+        else
+            llint_of_int(96)
     end else
-        imul(lines, lh)
+        docpx_rows(lines, lh)
 end
 
 fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
@@ -198,7 +207,7 @@ in
     end else let
         val () = doc_node_set_hidden_at(d, i, Off)
         val h = node_height(d, i, lh)
-        val () = doc_node_set_height_at(d, i, h)
+        val () = doc_layout_store_node_extent(d, i, h)
     in
     end
 end

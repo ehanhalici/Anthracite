@@ -102,7 +102,8 @@ in
             case+ node_ix(nn, iadd(hi, 1)) of
             | @{found = false, at = _} => 0
             | @{found = true, at = b} => (
-                    if is_on(doc_node_collapsed_at(d, a)) andalso ieq(doc_node_height_at(d, b), 0)
+                    if is_on(doc_node_collapsed_at(d, a))
+                        andalso doc_node_extent_at(d, b) = llint_of_int(0)
                     then
                         1
                     else

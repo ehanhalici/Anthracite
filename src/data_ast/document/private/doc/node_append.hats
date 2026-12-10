@@ -355,12 +355,12 @@ end
 (* Newlines in [p, en), p < en, added to lines: the bytes read are below en <= t, and the bytes
    left (en - p) are the measure. lines is at most p + 1 (one plus the bytes passed), so one more
    fits below the text length, a size. *)
-fun count_nl_in{n,t:nat}{e:nat | e <= t}{p,c:nat | p < e; c <= p + 1} .<e-p>. (
+fun count_nl_in{n,t:nat}{e:nat | e <= t}{p,c:nat | p < e; c <= p} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     en: int(e),
     lines: int(c)
-): [r:nat | r <= e + 1] int(r) = let
+): [r:nat | r <= e] int(r) = let
     prval () = doc_bounds(d)
     val p1 = arith_add(p, 1)
 in
@@ -379,7 +379,7 @@ end
 
 (* The lines of the range [p, en): one plus its newlines. A range outside the text counts
    nothing (both ends are parsed once into positions <= t). *)
-fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int): [r:pos] int(r) = let
+fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int): [r:pos | r <= t + 1] int(r) = let
     val tl = doc_text_len(d)
     prval () = doc_bounds(d)
     val t1 = arith_add(tl, 1)
