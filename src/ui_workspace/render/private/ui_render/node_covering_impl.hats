@@ -65,7 +65,7 @@ fun click_doc{nD1,tD1:nat}(
 ): void = let
     val docy = iadd(isub(y, oy), scroll)
     val line = line_at_y_fast(d, docy, lh)
-    val colx = editor_colx(f, r, ox, pw)
+    val colx = doc_text_colx(f, r, d, ox, pw)
     val arr_min = gutter_num_end_x(f, r, colx)
     val is_arrow_col = ige(x, arr_min) andalso ilt(x, colx)
     val f_ni = (
@@ -279,7 +279,8 @@ implement draw_nodes(
     i,
     py,
     pa,
-    viewmode
+    viewmode,
+    cols
 ) = let
     var px: int = column_x(ox, pw)
     var pl: int = ~1
@@ -303,6 +304,7 @@ in
         px,
         pl,
         viewmode,
-        ~1
+        ~1,
+        cols
     )
 end

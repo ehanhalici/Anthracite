@@ -350,6 +350,7 @@ fun draw_editor_right_pane(
             toggle_of(r_hov),
             toggle_of(r_drag),
             r_hy,
+            editor_look(s.run),
             rh
         )
         val () = s.doc_h_right := rh
@@ -399,6 +400,7 @@ fun draw_editor_left_pane(
         toggle_of(l_hov),
         toggle_of(l_drag),
         l_hy,
+        editor_look(s.run),
         lh_total
     )
     val () = s.doc_h_left := lh_total

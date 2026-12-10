@@ -62,6 +62,7 @@ in
 end
 
 (* How far left of the box the view of an embedded document starts, so that the editor column
-   draw_nodes derives from that view is the text of the embed. *)
+   draw_nodes derives from that view is the text of the embed. An embed's text fills its box:
+   the column is the widest (the box is narrower than its parent's column). *)
 fun embed_view_shift(f: !Font, r: !Rend, width: int): int =
-    isub(editor_colx(f, r, 0, width), embed_inset(f))
+    isub(editor_colx(f, r, 0, width, TEXT_COLUMNS_MAX_VALUE), embed_inset(f))

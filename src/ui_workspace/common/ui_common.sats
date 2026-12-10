@@ -152,6 +152,24 @@ datatype Opt =
     | OptTraceMetrics
     | OptJitter
     | OptCounters
+    | OptWrapColumns
+
+(* The editor's text column, in zero-glyph advances. The upper bound keeps the column's pixel
+   width (columns times one advance, at most PX_MAX) inside an int; the wrap estimate of the
+   layout (WrapCols) covers the same range. *)
+stadef TEXT_COLUMNS_MIN = 40
+stadef TEXT_COLUMNS_MAX = 120
+
+macdef TEXT_COLUMNS_DEFAULT = 100
+macdef TEXT_COLUMNS_MIN_VALUE = 40
+macdef TEXT_COLUMNS_MAX_VALUE = 120
+
+typedef TextColumns = [c:int | TEXT_COLUMNS_MIN <= c; c <= TEXT_COLUMNS_MAX] int(c)
+
+(* What the renderer needs of the choices: the text column. *)
+typedef EditorLook = @{
+    columns = TextColumns
+}
 
 typedef RunPrefs = @{
     autosave_on = OptValue,
@@ -175,10 +193,11 @@ typedef RunPrefs = @{
     trace_frames = OptValue,
     trace_metrics = OptValue,
     jitter = OptValue,
-    counters = OptValue
+    counters = OptValue,
+    wrap_columns = TextColumns
 }
 
-#define OPT_COUNT 22
+#define OPT_COUNT 23
 macdef THREAD_SETTING_MAX = 32
 
 fun run_prefs_default(): RunPrefs
@@ -194,6 +213,9 @@ fun opt_kind(o: Opt): string
 fun opt_default(o: Opt): OptValue
 fun opt_min(o: Opt): OptValue
 fun opt_max(o: Opt): OptValue
+(* The renderer's share of the choices; editor_look_default is that of run_prefs_default. *)
+fun editor_look(run: RunPrefs): EditorLook
+fun editor_look_default(): EditorLook
 
 (* What one key did to a line editor (ui_menu.sats edit_line). EditCopied and EditCut put the
    selected text on the clipboard buffer (the shell then owns the selection; a cut also changed

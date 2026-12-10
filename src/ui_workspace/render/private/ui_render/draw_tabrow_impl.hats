@@ -357,6 +357,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     shover: Toggle,
     sdrag: Toggle,
     hovy: int,
+    look: EditorLook,
     out_h: &int >> _
 ): int =
     if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(c, path))
@@ -382,6 +383,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
             shover,
             sdrag,
             hovy,
+            look,
             out_h
         )
 
@@ -404,15 +406,16 @@ fun pending_anchor_scroll{nD1,tD1:nat}(
     cache: &Cache >> _,
     scroll: int,
     mode: ViewMode,
-    scratch: &Buf >> _
+    scratch: &Buf >> _,
+    cols: TextColumns
 ): int = let
     val line = doc_take_jump(doc)
 in
     if ilt(line, 0) then
         scroll
     else let
-        val colx = editor_colx(f, r, ox, pw)
-        val width = editor_colw(f, r, ox, pw)
+        val colx = editor_colx(f, r, ox, pw, cols)
+        val width = editor_colw(f, r, ox, pw, cols)
         val line_height = document_line_px(f, lh)
         (* Anchor the viewport on the target so a deferred document shapes the band
        around it instead of the whole file; lines above keep estimated heights. *)
@@ -469,6 +472,7 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
     shover: Toggle,
     sdrag: Toggle,
     hovy: int,
+    look: EditorLook,
     out_h: &int >> _
 ): void =
     case+ ts of
@@ -488,7 +492,8 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
                         c,
                         sc,
                         viewmode,
-                        scratch
+                        scratch,
+                        look.columns
                     )
                 else
                     sc
@@ -512,6 +517,7 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
                         shover,
                         sdrag,
                         hovy,
+                        look,
                         out_h
                     )
                 else
@@ -535,6 +541,7 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
                 shover,
                 sdrag,
                 hovy,
+                look,
                 out_h
             )
             prval () = fold@(ts)
@@ -560,6 +567,7 @@ implement draw_focus_pane(
     shover,
     sdrag,
     hovy,
+    look,
     out_h
 ) = let
     var cells = ts
@@ -581,6 +589,7 @@ implement draw_focus_pane(
         shover,
         sdrag,
         hovy,
+        look,
         out_h
     )
 in
@@ -617,6 +626,7 @@ in
         Off,
         Off,
         ~1,
+        editor_look_default(),
         dummy_h
     )
 end
@@ -689,3 +699,37 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         end
     end else
         best
+
+(* The default text column, for a tab that is not there. *)
+fun default_text_column(f: !Font, r: !Rend, ox: int, pw: int): TextColumn = let
+    val w = editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
+in
+    @{x = editor_colx_of(f, r, ox, pw, w), w = w}
+end
+
+fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
+    f: !Font,
+    r: !Rend,
+    ts: !TabList(n),
+    k: int(k),
+    ox: int,
+    pw: int
+): TextColumn =
+    case+ ts of
+    | TNil() => default_text_column(f, r, ox, pw)
+    | TCons(doc, _, _, _, rest) =>
+        if k = 0 then let
+            val w = doc_text_colw(f, r, doc, ox, pw)
+        in
+            @{x = editor_colx_of(f, r, ox, pw, w), w = w}
+        end else
+            tab_text_column_walk(f, r, rest, k - 1, ox, pw)
+
+implement tab_text_column(f, r, ts, idx, ox, pw) = let
+    val k = tab_ix(idx)
+in
+    if k >= 0 then
+        tab_text_column_walk(f, r, ts, k, ox, pw)
+    else
+        default_text_column(f, r, ox, pw)
+end

@@ -115,7 +115,8 @@ fun editor_click_hit(
         s.hiti,
         editor
     )
-    val colx_hit = editor_colx(f, r, ox, half)
+    val column = tab_text_column(f, r, ts4, idx2, ox, half)
+    val colx_hit = column.x
     val arr_min = gutter_num_end_x(f, r, colx_hit)
     val on_arrow =
         is_on(editor) andalso ige(x, arr_min) andalso ilt(x, colx_hit) andalso ige(s.hiti, 0)

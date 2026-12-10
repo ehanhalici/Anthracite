@@ -3,7 +3,7 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
     val _ = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     val aw = font_arrow_w(f, r)
-    val colx = editor_colx(f, r, 0, 800)
+    val colx = editor_colx(f, r, 0, 800, TEXT_COLUMNS_DEFAULT)
     val arr_x = arrow_pos_x(f, r, colx)
     val num_end = gutter_num_end_x(f, r, colx)
     val ok1 =
@@ -35,8 +35,25 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
     val h = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
     var py: int = 0;
     var pa: int = 0
-    val () =
-        draw_nodes(f, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewRead)
+    val () = draw_nodes(
+        f,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewRead,
+        TEXT_COLUMNS_DEFAULT
+    )
     val ok = if igt(h, 0) then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
@@ -54,11 +71,45 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewEdit)
     var py: int = 0;
     var pa: int = 0
-    val () =
-        draw_nodes(f, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewEdit)
+    val () = draw_nodes(
+        f,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewEdit,
+        TEXT_COLUMNS_DEFAULT
+    )
     val h2 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
-    val () =
-        draw_nodes(f, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewRead)
+    val () = draw_nodes(
+        f,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewRead,
+        TEXT_COLUMNS_DEFAULT
+    )
     val ok = if igt(h1, 0) andalso igt(h2, 0) then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
@@ -101,11 +152,45 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
     var py: int = 0;
     var pa: int = 0
-    val () =
-        draw_nodes(f, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewRead)
+    val () = draw_nodes(
+        f,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewRead,
+        TEXT_COLUMNS_DEFAULT
+    )
     val h2 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewEdit)
-    val () =
-        draw_nodes(f, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewEdit)
+    val () = draw_nodes(
+        f,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewEdit,
+        TEXT_COLUMNS_DEFAULT
+    )
     val ok = if igt(h1, 0) andalso igt(h2, 0) then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)

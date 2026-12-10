@@ -115,7 +115,8 @@ fun draw_flash_line{nD1,tD1:nat}(
     pw: int,
     ph: int,
     scratch: &Buf >> _,
-    now: Instant
+    now: Instant,
+    cols: TextColumns
 ): void = let
     var f_st: int = 0
     var f_en: int = 0
@@ -124,7 +125,7 @@ in
     if ige(fl, 0) andalso ilt(fl, doc_nlines(d)) then let
         val fy = isub(iadd(oy, doc_line_y(d, fl)), scroll)
         val fh = imax(lh, doc_line_step(d, fl))
-        val () = rend_rect(r, colx, fy, editor_colw(f, r, ox, pw), fh, col_flash_line())
+        val () = rend_rect(r, colx, fy, editor_colw(f, r, ox, pw, cols), fh, col_flash_line())
         val wcol = col_flash_word()
     in
         if igt(f_en, f_st) then (
@@ -157,9 +158,11 @@ fun draw_doc_content{nD1,tD1:nat}(
     pa: &int >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
-    hovy: int
+    hovy: int,
+    cols: TextColumns
 ): void = let
-    val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, cache_frame_now(c))
+    val now = cache_frame_now(c)
+    val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, now, cols)
 in
     if doc_nnodes(d) > 0 then let
         val start_i = first_vis_node(d, scroll)
@@ -183,7 +186,8 @@ in
             pen_x,
             pen_line,
             viewmode,
-            hovy
+            hovy,
+            cols
         )
     end else if visual_layout_refresh(f, r, d) then
         (* the drawn width is not needed here *)
@@ -310,7 +314,8 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     colx: int,
     shover: Toggle,
     sdrag: Toggle,
-    hovy: int
+    hovy: int,
+    look: EditorLook
 ): void = let
     var py: int = oy
     var pa: int = 0
@@ -344,7 +349,8 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
         pa,
         pen_x,
         pen_line,
-        hovy
+        hovy,
+        look.columns
     )
     val () =
         if show_active then
@@ -391,6 +397,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     shover: Toggle,
     sdrag: Toggle,
     hovy: int,
+    look: EditorLook,
     out_h: &int >> _
 ): int = let
     val lh: PxSumNat =
@@ -398,8 +405,8 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
             font_document_line_px(f, lh0)
         else
             lh0
-    val colx = editor_colx(f, r, ox, pw)
-    val width = editor_colw(f, r, ox, pw)
+    val colx = editor_colx(f, r, ox, pw, look.columns)
+    val width = editor_colw(f, r, ox, pw, look.columns)
     val state = work_state(c)
     val line =
         if doc_layout_cache_height(d) > 0 then
@@ -462,7 +469,8 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
         colx,
         shover,
         sdrag,
-        hovy
+        hovy,
+        look
     )
     val () = work_set_scope(c, state.scope)
 in
@@ -503,6 +511,7 @@ in
         Off,
         Off,
         ~1,
+        editor_look_default(),
         dummy_h
     )
 end

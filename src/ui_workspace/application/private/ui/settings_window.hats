@@ -322,10 +322,14 @@ fun editor_item(i: int): SetItem =
     else if ieq(i, 2) then
         item_choice(OptPageLines, "Page Up / Page Down ile atlanan satır sayısı.")
     else if ieq(i, 3) then
-        item_heading("Fare")
+        item_heading("Görünüm")
     else if ieq(i, 4) then
-        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+        item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
     else if ieq(i, 5) then
+        item_heading("Fare")
+    else if ieq(i, 6) then
+        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+    else if ieq(i, 7) then
         item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
     else
         item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
@@ -404,7 +408,7 @@ fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
     | SetGeneral() => arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
-    | SetEditor() => 7
+    | SetEditor() => 9
     | SetSaving() => 7
     | SetPerformance() => 8
     | SetAdvanced() => 7
@@ -446,6 +450,7 @@ fun opt_label(o: Opt): string =
     | OptTraceMetrics() => "Yazı ölçüsü izleme"
     | OptJitter() => "İş parçacığı sarsıntısı"
     | OptCounters() => "Donanım sayaçları"
+    | OptWrapColumns() => "Satır genişliği"
 
 fun opt_unit(o: Opt): string =
     case+ o of
@@ -461,6 +466,7 @@ fun opt_unit(o: Opt): string =
     | OptPageLines() => " satır"
     | OptWheelRows() => " satır"
     | OptIndent() => " boşluk"
+    | OptWrapColumns() => " karakter"
     | OptAutosaveOn() => ""
     | OptWorkers() => ""
     | OptSearch() => ""
@@ -491,6 +497,7 @@ fun opt_step_up(o: Opt, v: int): int =
     | OptDoubleClick() => 50
     | OptMergeScale() => 25
     | OptWheelPx() => 8
+    | OptWrapColumns() => 10
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
     | OptSearch() => 1
@@ -525,6 +532,7 @@ fun opt_step_down(o: Opt, v: int): int =
     | OptDoubleClick() => 50
     | OptMergeScale() => 25
     | OptWheelPx() => 8
+    | OptWrapColumns() => 10
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
     | OptSearch() => 1
@@ -576,6 +584,7 @@ fun opt_limit(o: Opt): int =
     | OptTraceMetrics() => opt_max(o)
     | OptJitter() => opt_max(o)
     | OptCounters() => opt_max(o)
+    | OptWrapColumns() => opt_max(o)
 
 (* ---- Heights -------------------------------------------------------------------- *)
 

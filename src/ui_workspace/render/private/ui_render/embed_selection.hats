@@ -300,7 +300,7 @@ in
         else let
             val indent = embed_box_indent(f, r, parent, node)
             val box: EmbedHitBox = @{
-                x = iadd(editor_colx(f, r, ox, width), indent),
+                x = iadd(doc_text_colx(f, r, parent, ox, width), indent),
                 y = isub(iadd(UI_TOPBAR_HEIGHT, doc_node_y_at(parent, nx)), scroll),
                 width = imax(1, isub(doc_visual_width(parent), indent)),
                 scroll = scroll,

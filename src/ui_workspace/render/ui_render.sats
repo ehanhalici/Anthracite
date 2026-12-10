@@ -300,6 +300,7 @@ fun draw_focus_pane(
     shover: Toggle,
     sdrag: Toggle,
     hovy: int,
+    look: EditorLook,
     out_h: &int >> _
 ): Tabs
 fun draw_right(
@@ -371,13 +372,24 @@ fun font_arrow_w(f: !Font, r: !Rend): PxPos
 (* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
 fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX
-fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int): ScreenX
+(* The left edge of a text column of cols characters in the pane at ox, pw wide. *)
+fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int, cols: TextColumns): ScreenX
 (* An embed's box (its left bar) starts this far right of the column of document d. *)
 fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PixelDelta
 fun embed_text_x(f: !Font, box_x: int): ScreenX
 (* The width the text of an embed is laid out at, for a box this wide. *)
 fun embed_text_width(f: !Font, r: !Rend, parent: int): [w:pos] int(w)
-fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int): [w:nat] int(w)
+(* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
+fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int, cols: TextColumns): [w:nat] int(w)
+
+(* The text column of tab idx in the pane at ox, pw wide, as its document was last laid out
+   (the default column before that): x its left edge, w its width. *)
+typedef TextColumn = @{
+    x = int,
+    w = int
+}
+
+fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: int, pw: int): TextColumn
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun with_md(path: !Buf, dst: &Buf >> _): void
@@ -410,7 +422,8 @@ fun draw_nodes{nD1,tD1:nat}(
     i: int,
     py: &int >> _,
     pa: &int >> _,
-    viewmode: ViewMode
+    viewmode: ViewMode,
+    cols: TextColumns
 ): void
 fun draw_image_viewer(
     f: !Font,

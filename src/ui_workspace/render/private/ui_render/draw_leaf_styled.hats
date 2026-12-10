@@ -239,7 +239,8 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pa: &int >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
-    viewmode: ViewMode
+    viewmode: ViewMode,
+    cols: TextColumns
 ): void = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
@@ -254,7 +255,7 @@ in
     else if is_kind(k, KHr) andalso prev_line then (
         pen_line := ~1;
         pen_x := colx;
-        rend_rect(r, colx, iadd(y, 4), editor_colw(f, r, ox, pw), 2, col_line())
+        rend_rect(r, colx, iadd(y, 4), editor_colw(f, r, ox, pw, cols), 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
         pen_line := ~1;
         pen_x := colx;
@@ -281,7 +282,7 @@ in
             r,
             d,
             i,
-            editor_colw(f, r, ox, pw),
+            editor_colw(f, r, ox, pw, cols),
             colx,
             y,
             h,
@@ -312,7 +313,7 @@ in
             pen_line
         )
     else if is_kind(k, KMathb) andalso prev_line then
-        draw_node_mathb(f, r, d, i, colx, y, lh, editor_colw(f, r, ox, pw), pen_x, pen_line)
+        draw_node_mathb(f, r, d, i, colx, y, lh, editor_colw(f, r, ox, pw, cols), pen_x, pen_line)
     else if kind_is_leaf(k) then
         draw_leaf_styled(
             f,
@@ -338,7 +339,7 @@ in
                 0
         )
     in
-        draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw), iw)
+        draw_container_box(r, d, i, k, colx, y, h, lh, editor_colw(f, r, ox, pw, cols), iw)
     end
 end
 
@@ -361,12 +362,13 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: int,
+    cols: TextColumns
 ): void = let
     val k = doc_node_kind_at(d, i)
     val y = isub(iadd(oy, doc_node_y_at(d, i)), scroll)
     val h = doc_node_height_at(d, i)
-    val colx = editor_colx(f, r, ox, pw)
+    val colx = editor_colx(f, r, ox, pw, cols)
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
         d,
@@ -407,7 +409,8 @@ in
             pa,
             pen_x,
             pen_line,
-            viewmode
+            viewmode,
+            cols
         )
     end
 end
@@ -433,7 +436,8 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: int,
+    cols: TextColumns
 ): void =
     if i < nn then let
         prval () = doc_bounds(d)
@@ -461,7 +465,8 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 pen_x,
                 pen_line,
                 viewmode,
-                hovy
+                hovy,
+                cols
             )
         in
             draw_nodes_m(
@@ -484,7 +489,8 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 pen_x,
                 pen_line,
                 viewmode,
-                hovy
+                hovy,
+                cols
             )
         end
     end else
@@ -509,7 +515,8 @@ fun draw_nodes_impl{nD1,tD1:nat}(
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int
+    hovy: int,
+    cols: TextColumns
 ): void = let
     val sn = doc_node_count(d)
     (* the first node drawn is parsed once against the node table (span_in) *)
@@ -536,7 +543,8 @@ in
             pen_x,
             pen_line,
             viewmode,
-            hovy
+            hovy,
+            cols
         )
     else
         ()

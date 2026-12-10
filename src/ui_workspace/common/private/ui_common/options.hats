@@ -23,7 +23,8 @@ implement run_prefs_default() =
         trace_frames = 0,
         trace_metrics = 0,
         jitter = 0,
-        counters = 0
+        counters = 0,
+        wrap_columns = TEXT_COLUMNS_DEFAULT
     }
 
 implement opt_at(i) =
@@ -69,8 +70,10 @@ implement opt_at(i) =
         OptTraceMetrics
     else if ieq(i, 20) then
         OptJitter
-    else
+    else if ieq(i, 21) then
         OptCounters
+    else
+        OptWrapColumns
 
 implement opt_get(run, o) =
     case+ o of
@@ -96,6 +99,7 @@ implement opt_get(run, o) =
     | OptTraceMetrics() => run.trace_metrics
     | OptJitter() => run.jitter
     | OptCounters() => run.counters
+    | OptWrapColumns() => run.wrap_columns
 
 implement opt_default(o) =
     case+ o of
@@ -121,6 +125,7 @@ implement opt_default(o) =
     | OptTraceMetrics() => 0
     | OptJitter() => 0
     | OptCounters() => 0
+    | OptWrapColumns() => TEXT_COLUMNS_DEFAULT
 
 implement opt_min(o) =
     case+ o of
@@ -146,6 +151,7 @@ implement opt_min(o) =
     | OptTraceMetrics() => 0
     | OptJitter() => 0
     | OptCounters() => 0
+    | OptWrapColumns() => TEXT_COLUMNS_MIN_VALUE
 
 implement opt_max(o) =
     case+ o of
@@ -171,6 +177,7 @@ implement opt_max(o) =
     | OptTraceMetrics() => 1
     | OptJitter() => 1
     | OptCounters() => 1
+    | OptWrapColumns() => TEXT_COLUMNS_MAX_VALUE
 
 implement opt_key(o) =
     case+ o of
@@ -196,6 +203,7 @@ implement opt_key(o) =
     | OptTraceMetrics() => "\"trace_metric_misses\""
     | OptJitter() => "\"thread_jitter\""
     | OptCounters() => "\"worker_counters\""
+    | OptWrapColumns() => "\"wrap_columns\""
 
 implement opt_kind(o) =
     case+ o of
@@ -221,47 +229,62 @@ implement opt_kind(o) =
     | OptTraceMetrics() => "config.prefs.trace_metric_misses"
     | OptJitter() => "config.prefs.thread_jitter"
     | OptCounters() => "config.prefs.worker_counters"
+    | OptWrapColumns() => "config.prefs.wrap_columns"
 
-(* The record with one field replaced by a value already in range. *)
-fun opt_store(run: RunPrefs, o: Opt, v: OptValue): RunPrefs = let
-    var r: RunPrefs = run
-    val () = (
-        case+ o of
-        | OptAutosaveOn() => r.autosave_on := v
-        | OptAutosave() => r.autosave_s := v
-        | OptWorkers() => r.workers := v
-        | OptSearch() => r.search_threads := v
-        | OptWrap() => r.parallel_wrap := v
-        | OptTabCache() => r.tab_cache := v
-        | OptClosedMax() => r.closed_max := v
-        | OptClosedMb() => r.closed_mb := v
-        | OptTreeRow() => r.tree_row := v
-        | OptTreeIndent() => r.tree_indent := v
-        | OptTipMs() => r.tip_ms := v
-        | OptMergeScale() => r.merge_scale := v
-        | OptMergeContext() => r.merge_context := v
-        | OptIndent() => r.indent := v
-        | OptPageLines() => r.page_lines := v
-        | OptWheelPx() => r.wheel_px := v
-        | OptWheelRows() => r.wheel_rows := v
-        | OptDoubleClick() => r.double_click_ms := v
-        | OptTraceFrames() => r.trace_frames := v
-        | OptTraceMetrics() => r.trace_metrics := v
-        | OptJitter() => r.jitter := v
-        | OptCounters() => r.counters := v
-    )
-in
-    r
-end
-
-fun opt_value(o: Opt, v: int): OptValue = let
-    val x = airlock_int(v)
+(* v brought into the range of o: the one bound check of a stored choice. *)
+fun opt_clamp{i:int}(o: Opt, x: int(i)): OptValue = let
     val lo = opt_min(o)
     val hi = opt_max(o)
 in
     if x < lo then lo else if x > hi then hi else x
 end
 
-implement opt_set(run, o, v) = opt_store(run, o, opt_value(o, v))
+(* The text column's choice in its own range (the one of opt_min and opt_max, in the type). *)
+fun text_columns_clamp{i:int}(x: int(i)): TextColumns =
+    if x < TEXT_COLUMNS_MIN_VALUE then
+        TEXT_COLUMNS_MIN_VALUE
+    else if x > TEXT_COLUMNS_MAX_VALUE then
+        TEXT_COLUMNS_MAX_VALUE
+    else
+        x
+
+(* The record with the field of o replaced by x brought into its range. *)
+fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
+    var r: RunPrefs = run
+    val () = (
+        case+ o of
+        | OptAutosaveOn() => r.autosave_on := opt_clamp(o, x)
+        | OptAutosave() => r.autosave_s := opt_clamp(o, x)
+        | OptWorkers() => r.workers := opt_clamp(o, x)
+        | OptSearch() => r.search_threads := opt_clamp(o, x)
+        | OptWrap() => r.parallel_wrap := opt_clamp(o, x)
+        | OptTabCache() => r.tab_cache := opt_clamp(o, x)
+        | OptClosedMax() => r.closed_max := opt_clamp(o, x)
+        | OptClosedMb() => r.closed_mb := opt_clamp(o, x)
+        | OptTreeRow() => r.tree_row := opt_clamp(o, x)
+        | OptTreeIndent() => r.tree_indent := opt_clamp(o, x)
+        | OptTipMs() => r.tip_ms := opt_clamp(o, x)
+        | OptMergeScale() => r.merge_scale := opt_clamp(o, x)
+        | OptMergeContext() => r.merge_context := opt_clamp(o, x)
+        | OptIndent() => r.indent := opt_clamp(o, x)
+        | OptPageLines() => r.page_lines := opt_clamp(o, x)
+        | OptWheelPx() => r.wheel_px := opt_clamp(o, x)
+        | OptWheelRows() => r.wheel_rows := opt_clamp(o, x)
+        | OptDoubleClick() => r.double_click_ms := opt_clamp(o, x)
+        | OptTraceFrames() => r.trace_frames := opt_clamp(o, x)
+        | OptTraceMetrics() => r.trace_metrics := opt_clamp(o, x)
+        | OptJitter() => r.jitter := opt_clamp(o, x)
+        | OptCounters() => r.counters := opt_clamp(o, x)
+        | OptWrapColumns() => r.wrap_columns := text_columns_clamp(x)
+    )
+in
+    r
+end
+
+implement opt_set(run, o, v) = opt_store(run, o, airlock_int(v))
 
 implement opt_on(run, o) = opt_get(run, o) <> 0
+
+implement editor_look(run) = @{columns = run.wrap_columns}
+
+implement editor_look_default() = editor_look(run_prefs_default())

@@ -175,7 +175,8 @@ in
             first_vis_node(child, scroll),
             previous_y,
             previous_offset,
-            ViewRead
+            ViewRead,
+            TEXT_COLUMNS_MAX_VALUE
         )
     else
         draw_plain_doc(f, r, child, colx, top, width, isub(bottom, top), scroll, lh, scratch)

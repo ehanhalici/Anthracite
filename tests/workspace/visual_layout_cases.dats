@@ -1119,7 +1119,10 @@ fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): int =
                 | @{found = true, at = ni} => let
                         val indent = embed_box_indent(f, r, d, node)
                     in
-                        embed_text_x(f, iadd(editor_colx(f, r, 0, 640), indent))
+                        embed_text_x(
+                            f,
+                            iadd(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
+                        )
                     end
             )
         end

@@ -37,19 +37,26 @@ fun zero_w(f: !Font, advance: GlyphAdvance): PxPos =
         at_least(7, arith_ndiv(lh, 2))
     end
 
-(* Eighty zero widths, at least 320. *)
-fun measure_80ch_w(f: !Font, r: !Rend): [w:int | 320 <= w; w <= 80 * PX_MAX + 320] int(w) = let
+(* cols zero widths, at least 320: a product of an advance (at most PX_MAX) and at most
+   TEXT_COLUMNS_MAX columns, which the bound of TextColumns keeps inside an int. *)
+fun measure_cols_w(
+    f: !Font,
+    r: !Rend,
+    cols: TextColumns
+): [w:int | 320 <= w; w <= TEXT_COLUMNS_MAX * PX_MAX + 320] int(w) = let
     var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
     val () = font_glyph(f, r, 48, gm)
+    val (pf | span) = arith_mul_bounded{PX_MAX,TEXT_COLUMNS_MAX}(zero_w(f, gm.ax), cols)
+    prval () = arith_mul_nat_bound{PX_MAX,TEXT_COLUMNS_MAX}(pf)
 in
-    at_least(320, zero_w(f, gm.ax) * 80)
+    at_least(320, span)
 end
 
-implement editor_colw(f, r, ox, pw) = let
+implement editor_colw(f, r, ox, pw, cols) = let
     val min_left = editor_min_left(f, r, ox)
     val avail = imax(1, isub(iadd(ox, pw), iadd(min_left, 16)))
-    val ch80 = measure_80ch_w(f, r)
-    val width = airlock_int(imin(ch80, avail))
+    val text_w = measure_cols_w(f, r, cols)
+    val width = airlock_int(imin(text_w, avail))
 in
     if width >= 0 then
         width
@@ -60,14 +67,38 @@ in
     end
 end
 
-implement editor_colx(f, r, ox, pw) = let
+(* The column's left edge for a text column colw wide: centred in the pane, kept right of the
+   gutter and left of the pane's right edge. *)
+fun editor_colx_of(f: !Font, r: !Rend, ox: int, pw: int, colw: int): int = let
     val min_left = editor_min_left(f, r, ox)
-    val colw = editor_colw(f, r, ox, pw)
     val ideal_x = iadd(ox, idiv(isub(pw, colw), 2))
     val max_x = imax(min_left, isub(iadd(ox, pw), iadd(colw, 16)))
 in
     imin(max_x, imax(min_left, ideal_x))
 end
+
+implement editor_colx(f, r, ox, pw, cols) =
+    editor_colx_of(f, r, ox, pw, editor_colw(f, r, ox, pw, cols))
+
+(* The text column a document was last laid out in (its rows' width), or the default column
+   before its first layout. Clicks and the title read it, so they match what is drawn. *)
+fun doc_text_colw{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    ox: int,
+    pw: int
+): [w:nat] int(w) = let
+    val laid = doc_visual_width(d)
+in
+    if laid > 0 then
+        laid
+    else
+        editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
+end
+
+fun doc_text_colx{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, pw: int): int =
+    editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
 
 fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),

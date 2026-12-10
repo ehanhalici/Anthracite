@@ -35,7 +35,8 @@ macdef LAYOUT_HEADER_BYTES = 44
 macdef LAYOUT_RECORD_WORDS = 4
 macdef LAYOUT_FIELD_EXTENT = 2
 macdef LAYOUT_INITIAL_CAPACITY_BYTES = 256
-macdef LAYOUT_DEFAULT_WRAP_COLUMNS = 80
+(* The wrap columns before the first layout: the default text column (100 characters). *)
+macdef LAYOUT_DEFAULT_WRAP_COLUMNS = 100
 
 (* A record of four words at index i (lines first, then nodes) starts at word
    w = 11 + 4 * (lines + index); its last byte is 4 * w + 16, which stays within a Buf (SZ_MAX =

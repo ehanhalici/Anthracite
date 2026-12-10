@@ -198,10 +198,44 @@ fun selftest_draw_doc{nD1,tD1:nat}(
 ): void = let
     var py: int = 0
     var pa: int = 0
-    val () =
-        draw_nodes(fnt, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewEdit)
-    val () =
-        draw_nodes(fnt, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, 0, py, pa, ViewRead)
+    val () = draw_nodes(
+        fnt,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewEdit,
+        TEXT_COLUMNS_DEFAULT
+    )
+    val () = draw_nodes(
+        fnt,
+        r,
+        doc,
+        0,
+        0,
+        800,
+        600,
+        0,
+        18,
+        vault,
+        cache,
+        scratch,
+        0,
+        py,
+        pa,
+        ViewRead,
+        TEXT_COLUMNS_DEFAULT
+    )
     val () = draw_doc(fnt, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, ViewRead)
     val () = font_set_px(fnt, 80)
     var t = buf_make(16);
@@ -246,13 +280,18 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
         On,
         Off
     )
-    val cw_wide = editor_colw(fnt, r, 0, 1400)
-    val cw_narrow = editor_colw(fnt, r, 0, 400)
+    val cw_wide = editor_colw(fnt, r, 0, 1400, TEXT_COLUMNS_DEFAULT)
+    val cw_narrow = editor_colw(fnt, r, 0, 400, TEXT_COLUMNS_DEFAULT)
+    (* the column follows the chosen width: fewer characters, a narrower column *)
+    val cw_least = editor_colw(fnt, r, 0, 1400, TEXT_COLUMNS_MIN_VALUE)
+    val cw_most = editor_colw(fnt, r, 0, 4000, TEXT_COLUMNS_MAX_VALUE)
     val col_ok =
         igt(cw_wide, 300)
-            andalso ile(cw_wide, 960)
+            andalso ile(cw_wide, 1200)
             andalso ilt(cw_narrow, cw_wide)
             andalso igt(cw_narrow, 200)
+            andalso ilt(cw_least, cw_wide)
+            andalso igt(cw_most, cw_wide)
     val ok =
         if ige(ti, 0) andalso igt(tlen, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok then
             1

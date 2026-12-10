@@ -736,7 +736,8 @@ fun pane_title_rows(
 ): [c:pos] int(c) = let
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-    val rows = doc_title_rows(f, r, tbuf, editor_colw(f, r, ox, pw))
+    val column = tab_text_column(f, r, ts, tab_idx, ox, pw)
+    val rows = doc_title_rows(f, r, tbuf, column.w)
     val () = buf_free(tbuf)
 in
     rows
@@ -768,8 +769,9 @@ fun draw_pane_doc_title{l:nat}(
     val doc_top = doc_top_y_of(s)
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
-    val colx = editor_colx(f, r, ox, pw)
-    val colw = editor_colw(f, r, ox, pw)
+    val column = tab_text_column(f, r, ts, tab_idx, ox, pw)
+    val colx = column.x
+    val colw = column.w
     val rows = doc_title_rows(f, r, tbuf, colw)
     val th = doc_title_block_height(doc_lh, rows)
     val () = rend_rect(r, ox, doc_top, pw, th, col_bg())
