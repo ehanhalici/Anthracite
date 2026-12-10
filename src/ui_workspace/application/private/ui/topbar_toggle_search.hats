@@ -80,6 +80,28 @@ in
     )
 end
 
+(* Reading mode: a plain left press on a link puts the caret where the release opens it from;
+   true when the release may open (tabs_link_press). *)
+fun reading_link_opens(
+    f: !Font,
+    r: !Rend,
+    mode: ViewMode,
+    ts: !Tabs,
+    mods: Mods,
+    x: int,
+    y: int,
+    ox: int,
+    oy: int,
+    half: int,
+    idx: int,
+    editor: Toggle,
+    scratch: &Buf >> _
+): bool =
+    if is_view_read(mode) andalso is_on(editor) andalso not(mods.shift) then
+        tabs_link_press(f, r, ts, idx, x, y, ox, oy, half, font_line_h(f), scratch)
+    else
+        false
+
 fun editor_click_hit(
     pf: !Ingress | f: !Font,
     r: !Rend,
@@ -115,6 +137,9 @@ fun editor_click_hit(
         s.hiti,
         editor
     )
+    val opens =
+        reading_link_opens(f, r, s.viewmode, ts4, mods, x, y, ox, oy, half, idx2, editor, s.scratch)
+    val () = s.click_link := toggle_of(opens)
     val column = tab_text_column(f, r, ts4, idx2, ox, half)
     val colx_hit = column.x
     val arr_min = gutter_num_end_x(f, r, colx_hit)

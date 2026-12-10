@@ -12,83 +12,101 @@
 
 fun link_spot_none(): LinkSpot = @{kind = LinkSpotNone, node = 0, left = 0, right = 0, top = 0}
 
-(* A node a link may be: a wiki link, a markdown link, or an embed (a box, never a link). *)
-fun peek_link_kind(k: NodeKind): bool =
-    is_kind(k, KWiki) orelse is_kind(k, KLink) orelse is_kind(k, KEmbed)
-
-(* The first link node from k whose span holds offset; n when none does. Each step visits one
-   of the n nodes. *)
-fun peek_node_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
-    d: !DocOf(n, t),
-    n: int(n),
-    offset: int,
-    k: int(k)
-): [r:nat | r <= n] int(r) =
-    if k >= n then
-        n
-    else if ile(doc_node_start_at(d, k), offset)
-        andalso ilt(offset, doc_node_end_at(d, k))
-        andalso peek_link_kind(doc_node_kind_at(d, k))
-    then
-        k
-    else
-        peek_node_run(d, n, offset, k + 1)
-
-(* The span of link node k on the row of offset: from its start (or the row's left) to its
-   end (or past the row's right); the pointer x must lie in it. *)
-fun link_spot_row{n,t:nat}{k:nat | k < n}(
-    f: !Font,
-    d: !DocOf(n, t),
-    k: int(k),
-    offset: int,
-    x: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    scratch: &Buf >> _
-): LinkSpot = let
-    val first = visual_offset_point(f, d, doc_node_start_at(d, k), colx, oy, scroll, scratch)
-    val last = visual_offset_point(f, d, doc_node_end_at(d, k), colx, oy, scroll, scratch)
-    val here = visual_offset_point(f, d, offset, colx, oy, scroll, scratch)
-    val left = if ieq(here.y, first.y) then first.x else 0
-    val right =
-        if ieq(here.y, last.y) then
-            last.x
-        else
-            PX_MAX_VALUE
-in
-    if ige(x, left) andalso ilt(x, right) then
-        @{kind = LinkSpotNote, node = k, left = left, right = right, top = here.y}
-    else
+(* A link whose target as written is rel names a note: not its own note, not an outside
+   address. *)
+fun link_spot_named(rel: !Buf, node: int, left: int, right: int, top: int): LinkSpot =
+    if ieq(buf_len(rel), 0) orelse embed_external_path(rel) then
         link_spot_none()
-end
+    else
+        @{kind = LinkSpotNote, node = node, left = left, right = right, top = top}
 
-(* Link node k names a note: not an embed, not an outside address, not its own note. *)
-fun link_spot_node{n,t:nat}{k:nat | k < n}(
+(* The link a hit inside an embed fell on, read from the cached document it was found in: a wiki
+   or markdown link only (not the embed node a click falls back to); its target as written goes
+   to rel and anchor. *)
+fun embed_spot_take{n:nat} .<n>. (
+    cache: !CacheList(n),
+    hit: EmbedLinkHit,
+    rel: &Buf >> _,
+    anchor: &Buf >> _
+): bool =
+    case+ cache of
+    | CNil() => false
+    | CWork(s, pins, rest) => embed_spot_take(rest, hit, rel, anchor)
+    | CSelection(s, p, rest) => embed_spot_take(rest, hit, rel, anchor)
+    | CMemo(m, rest) => embed_spot_take(rest, hit, rel, anchor)
+    | CCons(p, t, w, h, rest) => embed_spot_take(rest, hit, rel, anchor)
+    | CView(p, s, state, rest) => embed_spot_take(rest, hit, rel, anchor)
+    | CEmbed(p, s, d, w, h, rest) =>
+        if doc_identity(d) <> hit.child then
+            embed_spot_take(rest, hit, rel, anchor)
+        else if ine(doc_parse_generation(d), hit.version)
+            orelse not(embedded_source_equal(s, hit.source))
+        then
+            false
+        else (
+            case+ node_ix(doc_node_count(d), hit.node) of
+            | @{found = false, at = _} => false
+            | @{found = true, at = k} =>
+                if is_link_kind(doc_node_kind_at(d, k)) then let
+                    val () = take_path(d, k, rel)
+                    val () = take_anchor(d, k, anchor)
+                in
+                    true
+                end else
+                    false
+        )
+
+(* The link under (x, y) inside the embed the point is on, if it is on one. *)
+fun link_spot_embed{n,t:nat}(
     f: !Font,
+    r: !Rend,
     d: !DocOf(n, t),
-    k: int(k),
-    offset: int,
     x: int,
-    colx: int,
+    y: int,
+    ox: int,
     oy: int,
+    pw: int,
     scroll: int,
+    lh: PxSumNat,
+    vault: !Buf,
+    cache: &Cache >> _,
     scratch: &Buf >> _,
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): LinkSpot =
-    if is_kind(doc_node_kind_at(d, k), KEmbed) then
-        link_spot_none()
-    else let
-        val () = take_path(d, k, rel)
-        val () = take_anchor(d, k, anchor)
-    in
-        if ieq(buf_len(rel), 0) orelse embed_external_path(rel) then
-            link_spot_none()
-        else
-            link_spot_row(f, d, k, offset, x, colx, oy, scroll, scratch)
-    end
+    case+ node_covering(d, y, oy, scroll) of
+    | ~None_vt() => link_spot_none()
+    | ~Some_vt(covering) => (
+            case+ node_ix(doc_node_count(d), covering) of
+            | @{found = false, at = _} => link_spot_none()
+            | @{found = true, at = nx} =>
+                if is_kind(doc_node_kind_at(d, nx), KEmbed) then let
+                    val hit = embed_point_link(
+                        f,
+                        r,
+                        d,
+                        nx,
+                        x,
+                        y,
+                        ox,
+                        pw,
+                        oy,
+                        scroll,
+                        lh,
+                        vault,
+                        cache,
+                        scratch
+                    )
+                in
+                    if hit.node >= 0 andalso embed_spot_take(cache, hit, rel, anchor) then
+                        link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
+                    else
+                        link_spot_none()
+                end else
+                    link_spot_none()
+        )
 
+(* The link drawn under (x, y): in the page, or else inside the embed the point is on. *)
 fun link_spot_doc{n,t:nat}(
     f: !Font,
     r: !Rend,
@@ -100,19 +118,22 @@ fun link_spot_doc{n,t:nat}(
     pw: int,
     scroll: int,
     lh: PxSumNat,
+    vault: !Buf,
+    cache: &Cache >> _,
     scratch: &Buf >> _,
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): LinkSpot = let
     val colx = doc_text_colx(f, r, d, ox, pw)
-    val offset = visual_click_source(f, d, x, y, colx, oy, scroll, lh, scratch)
-    val n = doc_node_count(d)
-    val k = peek_node_run(d, n, offset, 0)
+    val under = link_under(f, d, x, y, colx, oy, scroll, lh, scratch)
 in
-    if k < n then
-        link_spot_node(f, d, k, offset, x, colx, oy, scroll, scratch, rel, anchor)
-    else
-        link_spot_none()
+    if under.node >= 0 then let
+        val () = take_path(d, under.node, rel)
+        val () = take_anchor(d, under.node, anchor)
+    in
+        link_spot_named(rel, under.node, under.left, under.right, under.top)
+    end else
+        link_spot_embed(f, r, d, x, y, ox, oy, pw, scroll, lh, vault, cache, scratch, rel, anchor)
 end
 
 fun link_spot_m{i:nat} .<i>. (
@@ -126,6 +147,8 @@ fun link_spot_m{i:nat} .<i>. (
     oy: int,
     pw: int,
     lh: PxSumNat,
+    vault: !Buf,
+    cache: &Cache >> _,
     scratch: &Buf >> _,
     rel: &Buf >> _,
     anchor: &Buf >> _
@@ -134,17 +157,65 @@ fun link_spot_m{i:nat} .<i>. (
     | TNil() => link_spot_none()
     | TCons(doc, _, _, scroll, rest) =>
         if idx = 0 then
-            link_spot_doc(f, r, doc, x, y, ox, oy, pw, scroll, lh, scratch, rel, anchor)
+            link_spot_doc(
+                f,
+                r,
+                doc,
+                x,
+                y,
+                ox,
+                oy,
+                pw,
+                scroll,
+                lh,
+                vault,
+                cache,
+                scratch,
+                rel,
+                anchor
+            )
         else
-            link_spot_m(f, r, rest, idx - 1, x, y, ox, oy, pw, lh, scratch, rel, anchor)
+            link_spot_m(
+                f,
+                r,
+                rest,
+                idx - 1,
+                x,
+                y,
+                ox,
+                oy,
+                pw,
+                lh,
+                vault,
+                cache,
+                scratch,
+                rel,
+                anchor
+            )
 
-implement tabs_link_spot(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, rel, anchor) = let
+implement tabs_link_spot(
+    f,
+    r,
+    ts,
+    idx,
+    x,
+    y,
+    ox,
+    oy,
+    pw,
+    lh,
+    vault,
+    cache,
+    scratch,
+    rel,
+    anchor
+) = let
     val () = buffer_clear(rel)
     val () = buffer_clear(anchor)
     val i = tab_ix(idx)
 in
     if i >= 0 then
-        link_spot_m(f, r, ts, i, x, y, ox, oy, pw, lh, scratch, rel, anchor)
+        link_spot_m(f, r, ts, i, x, y, ox, oy, pw, lh, vault, cache, scratch, rel, anchor)
     else
         link_spot_none()
 end

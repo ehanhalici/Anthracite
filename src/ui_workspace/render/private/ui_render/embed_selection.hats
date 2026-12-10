@@ -270,6 +270,146 @@ in
     end
 end
 
+(* The box the text of embed node nx is hit in: its parent drawn from top (scrolled by scroll)
+   in a pane at ox, width wide. *)
+fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
+    f: !Font,
+    r: !Rend,
+    parent: !DocOf(nD1, tD1),
+    nx: int(nx),
+    ox: int,
+    width: int,
+    top: int,
+    scroll: int,
+    lh: PxSumNat
+): EmbedHitBox = let
+    val indent = embed_box_indent(f, r, parent, nx)
+in
+    @{
+        x = iadd(doc_text_colx(f, r, parent, ox, width), indent),
+        y = isub(iadd(top, doc_node_y_at(parent, nx)), scroll),
+        width = imax(1, isub(doc_visual_width(parent), indent)),
+        scroll = scroll,
+        lh = lh
+    }
+end
+
+(* The line height an embed's text is hit at, for the document's lh. *)
+fun embed_hit_lh(f: !Font, lh: PxSumNat): PxSumNat =
+    if font_text_active(f) then
+        font_document_line_px(f, lh)
+    else
+        lh
+
+(* The link under (x, y) inside the embedded document child (its own embeds searched too). *)
+fun embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
+    f: !Font,
+    r: !Rend,
+    parent: !DocOf(nD1, tD1),
+    node: int(nx),
+    child: !DocOf(nD2, tD2),
+    anchor: !Buf,
+    path: !Buf,
+    box: EmbedHitBox,
+    x: int,
+    y: int,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val scope = embed_scope(parent, node)
+    val height = prepare_embed_hit_view(f, r, child, path, anchor, scope, box, vault, cache)
+    val target = embedded_target(child, scope, anchor)
+in
+    embed_link_hit(f, r, child, path, target, box, x, y, vault, cache, scratch)
+end
+
+(* The link under (x, y) in the note at path the embed node shows, taken from the embed cache
+   and given back; none when the note is not there or nested too deep. *)
+fun embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
+    f: !Font,
+    r: !Rend,
+    parent: !DocOf(nD1, tD1),
+    node: int(nx),
+    anchor: !Buf,
+    path: !Buf,
+    box: EmbedHitBox,
+    x: int,
+    y: int,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val stamp = memo_stamp(cache, path)
+    val outer = doc_embed_level(parent)
+in
+    if not(stamp.exists) then
+        link_hit_none()
+    else if outer >= MAX_EMBED_DEPTH then
+        link_hit_none()
+    else let
+        val (child, loaded) = obtain_embed_doc(cache, path, buf_cstr(path), stamp, outer + 1)
+    in
+        if loaded then let
+            val hit = embed_child_link(
+                f,
+                r,
+                parent,
+                node,
+                child,
+                anchor,
+                path,
+                box,
+                x,
+                y,
+                vault,
+                cache,
+                scratch
+            )
+            val () = save_embed_cache(cache, path, stamp, child, box.width, box.lh)
+        in
+            hit
+        end else let
+            val () = doc_free(child)
+        in
+            link_hit_none()
+        end
+    end
+end
+
+(* The link drawn under (x, y) inside the embed node nx of parent, parent drawn from top
+   (scrolled by scroll) in a pane at ox, width wide: the hover finds a link in an embed the way
+   a click does (embed_link_hit). *)
+fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
+    f: !Font,
+    r: !Rend,
+    parent: !DocOf(nD1, tD1),
+    nx: int(nx),
+    x: int,
+    y: int,
+    ox: int,
+    width: int,
+    top: int,
+    scroll: int,
+    lh: PxSumNat,
+    vault: !Buf,
+    cache: &Cache >> _,
+    scratch: &Buf >> _
+): EmbedLinkHit = let
+    val box = embed_hit_box(f, r, parent, nx, ox, width, top, scroll, embed_hit_lh(f, lh))
+    val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
+    var hit: EmbedLinkHit = link_hit_none()
+    val () =
+        if igt(buf_len(shown), 0) then
+            hit :=
+                embed_path_link(f, r, parent, nx, anchor, shown, box, x, y, vault, cache, scratch)
+        else
+            ()
+    val () = release_embed_paths(shown, relative, full, anchor)
+in
+    hit
+end
+
 fun select_document{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -298,14 +438,7 @@ in
         if not(is_kind(doc_node_kind_at(parent, nx), KEmbed)) then
             false
         else let
-            val indent = embed_box_indent(f, r, parent, node)
-            val box: EmbedHitBox = @{
-                x = iadd(doc_text_colx(f, r, parent, ox, width), indent),
-                y = isub(iadd(UI_TOPBAR_HEIGHT, doc_node_y_at(parent, nx)), scroll),
-                width = imax(1, isub(doc_visual_width(parent), indent)),
-                scroll = scroll,
-                lh = lh
-            }
+            val box = embed_hit_box(f, r, parent, nx, ox, width, UI_TOPBAR_HEIGHT, scroll, lh)
             val (shown, relative, full, anchor) = resolve_embed_paths(parent, node, vault, cache)
             val selected =
                 if igt(buf_len(shown), 0) then
@@ -379,10 +512,7 @@ implement tabs_embed_select(f, r, tabs, index, x, y, ox, width, lh, vault, cache
         y,
         ox,
         width,
-        if font_text_active(f) then
-            font_document_line_px(f, lh)
-        else
-            lh,
+        embed_hit_lh(f, lh),
         vault,
         cache,
         scratch,

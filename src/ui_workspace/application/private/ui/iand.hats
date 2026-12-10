@@ -203,6 +203,9 @@ vtypedef App_record = @{
     cursor_pane = int,
     click_was_raw = Toggle,
     click_ctrl = Toggle,
+    (* reading mode: the last press may open a link on release (it was on one, or on no link
+       at all; see tabs_link_press) *)
+    click_link = Toggle,
     tree_flash_row = int,
     tree_flash_until_ns = lint,
     tab_pane = Buf,

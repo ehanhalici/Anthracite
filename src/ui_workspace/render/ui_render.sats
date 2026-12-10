@@ -14,11 +14,17 @@ staload "ui_workspace/embed/embedded_doc.sats"
 staload "data_ast/document/doc_geometry.sats"
 staload "data_ast/layout/visual_rows.sats"
 
+(* The link a point inside an embed falls on: the embedded document (its identity and parse
+   generation), the node, the document's source stamp; for a link found where it is drawn also
+   its span on the point's row (left, right) and that row's top (0 for an embed node). *)
 typedef EmbedLinkHit = @{
     child = ptr,
     version = int,
     node = int,
-    source = EmbedSourceStamp
+    source = EmbedSourceStamp,
+    left = int,
+    right = int,
+    top = int
 }
 
 typedef EmbeddedSelection = @{
@@ -439,10 +445,14 @@ fun draw_image_viewer(
 
 (* ---- The note a link names, under the pointer (application link_peek.hats) ----
    tabs_link_spot: the link of tab idx's document under (x, y), the document drawn at ox, oy in
-   a pane pw wide; it reads the rows only (no caret moves). LinkSpotNote is a wiki or markdown
-   link to a note (an outside address, an embed and a link to its own note are not): its node,
-   its span on the point's row (left, right) and that row's top; rel and anchor are its target
-   as written. *)
+   a pane pw wide; it reads the rows only (no caret moves). The link is found where it is drawn
+   (render link_hit.hats), in the page or inside an embed shown in it (its embeds too).
+   LinkSpotNote is a wiki or markdown link to a note (an outside address, an embed and a link
+   to its own note are not): its node, its span on the point's row (left, right) and that
+   row's top; rel and anchor are its target as written.
+   tabs_link_press: a press in reading mode at (x, y), found the same way: on a link (an
+   outside address too) the caret goes to the link's start, where a release opens it from;
+   false when the press is on no link but the caret is in one (the release opens nothing). *)
 datatype LinkSpotKind =
       LinkSpotNone
     | LinkSpotNote
@@ -525,10 +535,26 @@ fun tabs_link_spot(
     oy: int,
     pw: int,
     lh: PxSumNat,
+    vault: !Buf,
+    cache: &Cache >> _,
     scratch: &Buf >> _,
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): LinkSpot
+
+fun tabs_link_press(
+    f: !Font,
+    r: !Rend,
+    ts: !Tabs,
+    idx: int,
+    x: int,
+    y: int,
+    ox: int,
+    oy: int,
+    pw: int,
+    lh: PxSumNat,
+    scratch: &Buf >> _
+): bool
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
    resolved and read through the frame's memo first. Its text is laid out once in a column of

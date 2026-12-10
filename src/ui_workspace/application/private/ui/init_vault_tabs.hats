@@ -296,6 +296,7 @@ in
         cursor_pane = 0,
         click_was_raw = Off,
         click_ctrl = Off,
+        click_link = Off,
         tree_flash_row = ~1,
         tree_flash_until_ns = 0L,
         tab_pane = tab_pane,

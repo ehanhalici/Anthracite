@@ -34,41 +34,16 @@ in
         )
 end
 
-fun inline_link_node{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
-    count: int(nD1),
-    doc: !DocOf(nD1, tD1),
-    offset: int,
-    index: int(i),
-    best: int
-): int =
-    if index >= count then
-        best
-    else let
-        prval () = doc_bounds(doc)
-        val kind = doc_node_kind_at(doc, index)
-        val inside =
-            ile(doc_node_start_at(doc, index), offset)
-                andalso ilt(offset, doc_node_end_at(doc, index))
-        val link = is_kind(kind, KWiki) orelse is_kind(kind, KLink)
-        val smaller = (
-            case+ node_ix(count, best) of
-            | @{found = false, at = _} => true
-            | @{found = true, at = b} => ile(
-                    isub(doc_node_end_at(doc, index), doc_node_start_at(doc, index)),
-                    isub(doc_node_end_at(doc, b), doc_node_start_at(doc, b))
-                )
-        )
-        val next =
-            if inside andalso link andalso smaller then
-                index
-            else
-                best
-    in
-        inline_link_node(count, doc, offset, index + 1, next)
-    end
-
 fun link_hit_none(): EmbedLinkHit =
-    @{child = the_null_ptr, version = 0, node = ~1, source = embedded_source_absent()}
+    @{
+        child = the_null_ptr,
+        version = 0,
+        node = ~1,
+        source = embedded_source_absent(),
+        left = 0,
+        right = 0,
+        top = 0
+    }
 
 fun link_hit_record{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
@@ -83,7 +58,30 @@ fun link_hit_record{nD1,tD1:nat}(
             child = doc_identity(doc),
             version = doc_parse_generation(doc),
             node = node,
-            source = memo_stamp(cache, path)
+            source = memo_stamp(cache, path),
+            left = 0,
+            right = 0,
+            top = 0
+        }
+
+(* The link drawn under the point in doc, with its span on the point's row. *)
+fun link_hit_drawn{nD1,tD1:nat}(
+    doc: !DocOf(nD1, tD1),
+    path: !Buf,
+    under: LinkUnder(nD1),
+    cache: &Cache >> _
+): EmbedLinkHit =
+    if under.node < 0 then
+        link_hit_none()
+    else
+        @{
+            child = doc_identity(doc),
+            version = doc_parse_generation(doc),
+            node = under.node,
+            source = memo_stamp(cache, path),
+            left = under.left,
+            right = under.right,
+            top = under.top
         }
 
 fun prefer_nested_link{nD1,tD1:nat}(
@@ -122,10 +120,9 @@ fun embed_link_inline{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
-    val offset =
-        visual_click_source(f, doc, x, y, embed_text_x(f, box.x), box.y, scroll, box.lh, scratch)
+    val under = link_under(f, doc, x, y, embed_text_x(f, box.x), box.y, scroll, box.lh, scratch)
 in
-    link_hit_record(doc, path, inline_link_node(doc_node_count(doc), doc, offset, 0, ~1), cache)
+    link_hit_drawn(doc, path, under, cache)
 end
 
 fun embed_link_probe{nD1,tD1:nat}(

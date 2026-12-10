@@ -676,9 +676,14 @@ fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: int, y: int): void = let
             andalso ilt(dy, 5)
             andalso not(cache_embed_selection_dragged(s.cache))
     val use_new = s.click_ctrl
+    (* reading mode: only a press found on a link (or on no link at all) opens on release *)
     val can_nav =
-        is_view_read(s.viewmode) orelse not(is_on(s.click_was_raw)) orelse is_kind(s.hitk, KEmbed)
+        if is_view_read(s.viewmode) then
+            is_on(s.click_link)
+        else
+            not(is_on(s.click_was_raw)) orelse is_kind(s.hitk, KEmbed)
     val () = s.click_was_raw := Off
+    val () = s.click_link := Off
     val () = s.click_ctrl := Off
 in
     if clicked_no_drag andalso can_nav then let

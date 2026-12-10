@@ -234,6 +234,8 @@ fun link_peek_find(
                 oy,
                 pane.pw,
                 lh,
+                s.vault,
+                s.cache,
                 s.scratch,
                 s.peek_rel,
                 s.peek_anchor
