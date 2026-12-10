@@ -105,7 +105,7 @@ fun link_spot_doc{n,t:nat}(
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): LinkSpot = let
-    val colx = editor_colx(f, r, ox, pw)
+    val colx = doc_text_colx(f, r, d, ox, pw)
     val offset = visual_click_source(f, d, x, y, colx, oy, scroll, lh, scratch)
     val n = doc_node_count(d)
     val k = peek_node_run(d, n, offset, 0)
