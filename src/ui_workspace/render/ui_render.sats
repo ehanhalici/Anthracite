@@ -477,14 +477,19 @@ typedef PeekFrame = @{
     h = PxSumNat
 }
 
-(* Whether the held note has been laid out for the box yet. *)
+(* Whether the held note has been laid out for the box yet, and whether that layout is final.
+   Settling: laid out, but what it shows may still change (an image or an embedded note whose
+   bytes were asked of the shell, a height that moved since the layout before), so it is laid
+   out again the next frame. Settled: two layouts running agreed and nothing was left asked;
+   it is not laid out again until the width or the line height changes. *)
 datatype PeekLaidState =
       PeekUnlaid
-    | PeekLaidOut
+    | PeekSettling
+    | PeekSettled
 
 (* The held note's layout for the box: the width and line height it was laid out at, its
-   height, how far its text is scrolled up in the box and the most it may be (its height less
-   the box's inner height when it was drawn last). *)
+   height (to the bottom of its last line of text), how far its text is scrolled up in the box
+   and the most it may be (its height less the box's inner height when it was drawn last). *)
 typedef PeekLaid = @{
     laid = PeekLaidState,
     width = Nat,
@@ -494,14 +499,27 @@ typedef PeekLaid = @{
     scroll = Nat
 }
 
+(* How wide the box of an image is: column, the box width of the text column, and most, the
+   box's highest inner height, that the fit was made for (it starts again when either changes),
+   and box, the box width the image is shown at (column, or narrower while the image at that
+   width is higher than most). *)
+typedef PeekFit = @{
+    column = PxNat,
+    most = PxNat,
+    box = PxNat
+}
+
 (* The note a shown preview holds while it is open. None: not looked for yet, or the request
    for it is not answered. Missing: the link names no note. Held: the note (its document, its
    resolved path and its source's stamp), taken from the embed cache and given back when the
-   preview closes (link_peek_release), laid out once for the box and drawn from there. *)
+   preview closes (link_peek_release), laid out for the box and drawn from there. Image: the
+   link names an image file; the preview's own one-line note embedding it (its document, the
+   image's path), laid out and drawn as the note's embeds are, freed when the preview closes. *)
 datavtype PeekNote =
     | PeekNoteNone of ()
     | PeekNoteMissing of ()
     | PeekNoteHeld of (Doc, Buf, EmbedSourceStamp, PeekLaid)
+    | PeekNoteImage of (Doc, Buf, PeekLaid, PeekFit)
 
 (* Where the box goes: below (x, below), or above `above` when the window (w, h) ends first;
    lh is the line height of the note's text. *)
@@ -557,10 +575,12 @@ fun tabs_link_press(
 ): bool
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
-   resolved and read through the frame's memo first. Its text is laid out once in a column of
-   look.columns zero advances (narrowed to the window) and the box is at most look.lines rows
-   high, its text scrolled up as the note's PeekLaid says; PeekNothing while the note is a
-   request not answered or its layout waits for work. *)
+   resolved and read through the frame's memo first. Its text is laid out in a column of
+   look.columns zero advances (narrowed to the window), again each frame until the images and
+   embeds in it are answered (PeekSettling); the box is as high as the text, at most look.lines
+   rows and the window's room, its text scrolled up as the note's PeekLaid says. An image the
+   link names is shown at the column's width, narrower when it would be higher than the box may
+   be. PeekNothing while the note is a request not answered or its layout waits for work. *)
 fun draw_link_peek(
     f: !Font,
     r: !Rend,

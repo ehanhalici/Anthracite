@@ -229,6 +229,8 @@ end
 fun peek_laid_fresh(): PeekLaid =
     @{laid = PeekUnlaid, width = 0, lh = 0, height = 0, limit = 0, scroll = 0}
 
+fun peek_fit_fresh(): PeekFit = @{column = 0, most = 0, box = 0}
+
 (* The note at shown, whose source is there: taken from the cache or read through the memo. *)
 fun peek_take_source(shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekNote = let
     val @(child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, 1)
@@ -249,8 +251,25 @@ in
     end
 end
 
-(* The resolved path of the link: its source's stamp says whether the note is there. *)
-fun peek_take_resolved(full: !Buf, c: &Cache >> _): PeekNote = let
+(* The image at shown, which the link rel names: a one-line note of the preview's own that
+   embeds it (![[rel]], resolved again as the link was), so the image is read, cached, laid out
+   and drawn by the embeds' own path. The note is not the embed cache's. *)
+fun peek_take_image(rel: !Buf, shown: Buf): PeekNote = let
+    var text = buf_make(arith_add(buf_len(rel), 8))
+    val () = buffer_append_string(text, "![[")
+    val () = buffer_append_all(text, rel)
+    val () = buffer_append_string(text, "]]\n")
+    var image: Doc = doc_open()
+    val () = doc_set_embed_level(image, 1)
+    val n = buf_len(text)
+    val () = doc_insert_buf(image, text, n)
+    val () = buf_free(text)
+in
+    PeekNoteImage(image, shown, peek_laid_fresh(), peek_fit_fresh())
+end
+
+(* The resolved path of the link: its source's stamp says whether the note (or image) is there. *)
+fun peek_take_resolved(rel: !Buf, full: !Buf, c: &Cache >> _): PeekNote = let
     var path: Buf = buf_make(buf_len(full))
     val () = with_md(full, path)
     val shown = path
@@ -264,7 +283,9 @@ in
         val () = buf_free(shown)
     in
         PeekNoteMissing()
-    end else
+    end else if is_image_path(shown) then
+        peek_take_image(rel, shown)
+    else
         peek_take_source(shown, stamp, c)
 end
 
@@ -279,7 +300,7 @@ fun peek_take(rel: !Buf, vault: !Buf, c: &Cache >> _): PeekNote = let
         else if ieq(buf_len(full), 0) then
             PeekNoteMissing()
         else
-            peek_take_resolved(full, c)
+            peek_take_resolved(rel, full, c)
     ): PeekNote
     val () = buf_free(full)
 in
@@ -291,6 +312,7 @@ fun peek_note_none(note: !PeekNote): bool =
     | PeekNoteNone() => true
     | PeekNoteMissing() => false
     | PeekNoteHeld(_, _, _, _) => false
+    | PeekNoteImage(_, _, _, _) => false
 
 (* A note not looked for yet is looked for (the frames until the request is answered too). *)
 fun peek_note_look(rel: !Buf, vault: !Buf, note: &PeekNote >> _, c: &Cache >> _): void =
@@ -311,6 +333,11 @@ implement link_peek_release(c, note) =
         in
             buf_free(shown)
         end
+    | ~PeekNoteImage(image, shown, _, _) => let
+            val () = doc_free(image)
+        in
+            buf_free(shown)
+        end
 
 implement link_peek_note_free(note) =
     case+ note of
@@ -318,6 +345,11 @@ implement link_peek_note_free(note) =
     | ~PeekNoteMissing() => ()
     | ~PeekNoteHeld(child, shown, _, _) => let
             val () = doc_free(child)
+        in
+            buf_free(shown)
+        end
+    | ~PeekNoteImage(image, shown, _, _) => let
+            val () = doc_free(image)
         in
             buf_free(shown)
         end
@@ -341,12 +373,20 @@ fun peek_scroll_to{s,l,k:nat}(scroll: int(s), limit: int(l), way: PeekWay, step:
                 limit - (room - step)
         end
 
+fun peek_laid_scroll(laid: &PeekLaid >> _, way: PeekWay, step: Nat): void =
+    laid.scroll := peek_scroll_to(laid.scroll, laid.limit, way, step)
+
 implement link_peek_scroll(note, way, step) =
     case+ note of
     | PeekNoteNone() => ()
     | PeekNoteMissing() => ()
     | @PeekNoteHeld(_, _, _, laid) => let
-            val () = laid.scroll := peek_scroll_to(laid.scroll, laid.limit, way, step)
+            val () = peek_laid_scroll(laid, way, step)
+            prval () = fold@(note)
+        in
+        end
+    | @PeekNoteImage(_, _, laid, _) => let
+            val () = peek_laid_scroll(laid, way, step)
             prval () = fold@(note)
         in
         end
@@ -356,12 +396,14 @@ implement link_peek_scrolled(note) =
     | PeekNoteNone() => 0
     | PeekNoteMissing() => 0
     | PeekNoteHeld(_, _, _, laid) => laid.scroll
+    | PeekNoteImage(_, _, laid, _) => laid.scroll
 
 implement link_peek_laid_width(note) =
     case+ note of
     | PeekNoteNone() => 0
     | PeekNoteMissing() => 0
     | PeekNoteHeld(child, _, _, _) => doc_visual_width(child)
+    | PeekNoteImage(image, _, _, _) => doc_visual_width(image)
 
 (* ---- The box ---------------------------------------------------------------------- *)
 
@@ -459,14 +501,90 @@ fun peek_anchor_y{nD1,tD1:nat}(child: !DocOf(nD1, tD1), anchor: !Buf): Nat =
             0
     end
 
-fun peek_laid_at(laid: &PeekLaid, width: int, lh: PxNat): bool =
+(* The layout is at this width and line height. *)
+fun peek_laid_same(laid: &PeekLaid, width: int, lh: PxNat): bool =
+    ieq(laid.width, width) andalso ieq(laid.lh, lh)
+
+(* The layout at this width and line height is final: nothing is laid out again. *)
+fun peek_laid_settled(laid: &PeekLaid, width: int, lh: PxNat): bool =
     case+ laid.laid of
     | PeekUnlaid() => false
-    | PeekLaidOut() => ieq(laid.width, width) andalso ieq(laid.lh, lh)
+    | PeekSettling() => false
+    | PeekSettled() => peek_laid_same(laid, width, lh)
 
-(* The whole note laid out at width (once; again only when the width or the line height
-   changed). The first layout scrolls the line the anchor names to the box's top. False while
-   the layout waits for work this pass had no share left for. *)
+(* A layout at this width and line height may be drawn (while it is laid out again). *)
+fun peek_laid_drawable(laid: &PeekLaid, width: int, lh: PxNat): bool =
+    case+ laid.laid of
+    | PeekUnlaid() => false
+    | PeekSettling() => peek_laid_same(laid, width, lh)
+    | PeekSettled() => peek_laid_same(laid, width, lh)
+
+(* The note's height to the bottom of its last line of text, at most the layout's height: an
+   empty line after the text's last line break is not shown below it. *)
+fun peek_content_h{nD1,tD1:nat}{ht:nat}(
+    child: !DocOf(nD1, tD1),
+    height: int(ht)
+): [v:nat | v <= ht] int(v) = let
+    val n = doc_text_len(child)
+in
+    if n <= 0 then
+        height
+    else let
+        val last = doc_line_of(child, n - 1)
+        val y = doc_line_y(child, last)
+        val step = doc_line_step(child, last)
+    in
+        if y >= height then
+            height
+        else let
+            val room = height - y
+        in
+            if step >= room then
+                height
+            else
+                height - (room - step)
+        end
+    end
+end
+
+(* A layout of height done now: settled when it agrees with the one before at this width and
+   the memo has nothing left asked (an image, an embedded note); else it is laid out again when
+   the frame is drawn again: with the answers to what was asked, or, when nothing was, in the
+   frame that follows at once. Before it settles the line the anchor names is kept at the box's
+   top. *)
+fun peek_laid_record{nD1,tD1:nat}{wd:pos}{ht:nat}(
+    child: !DocOf(nD1, tD1),
+    anchor: !Buf,
+    laid: &PeekLaid >> _,
+    width: int(wd),
+    lh: PxNat,
+    height: int(ht),
+    c: &Cache >> _
+): void = let
+    val asked = cache_memo_unanswered(c)
+    val settled =
+        peek_laid_drawable(laid, width, lh) andalso ieq(laid.height, height) andalso not(asked)
+    val () =
+        case+ laid.laid of
+        | PeekUnlaid() => laid.scroll := peek_anchor_y(child, anchor)
+        | PeekSettling() => laid.scroll := peek_anchor_y(child, anchor)
+        | PeekSettled() => ()
+    val () = laid.width := width
+    val () = laid.lh := lh
+    val () = laid.height := height
+in
+    if settled then
+        laid.laid := PeekSettled
+    else let
+        val () = laid.laid := PeekSettling
+    in
+        if asked then () else cache_work_mark_pending(c)
+    end
+end
+
+(* The whole note laid out at width: each frame until its layout settles, then again only when
+   the width or the line height changes. False when there is no layout at this width to draw
+   (the layout waits for work this pass had no share left for). *)
 fun peek_lay_out{nD1,tD1:nat}{wd:pos}(
     f: !Font,
     r: !Rend,
@@ -479,46 +597,47 @@ fun peek_lay_out{nD1,tD1:nat}{wd:pos}(
     vault: !Buf,
     c: &Cache >> _
 ): bool =
-    if peek_laid_at(laid, width, lh) then
+    if peek_laid_settled(laid, width, lh) then
         true
     else let
         val height =
             prepare_embedded_view(f, child, c, r, vault, shown, lh, width, EmbedWhole(), anchor)
     in
         if height < 0 then
-            false
+            peek_laid_drawable(laid, width, lh)
         else let
             val () =
-                case+ laid.laid of
-                | PeekUnlaid() => laid.scroll := peek_anchor_y(child, anchor)
-                | PeekLaidOut() => ()
-            val () = laid.laid := PeekLaidOut
-            val () = laid.width := width
-            val () = laid.lh := lh
+                peek_laid_record(child, anchor, laid, width, lh, peek_content_h(child, height), c)
         in
-            laid.height := height;
             true
         end
     end
 
-(* The text's height inside the box: the note's, at most look.lines rows, at most the window's
-   room (0 when the window has none). *)
+(* The highest the text may be inside the box: look.lines rows, at most the window's room (0
+   when the window has none). *)
+fun peek_most(at: PeekPlace, look: PeekLook): [v:nat | v <= PX_MAX - 2 * PEEK_PAD] int(v) = let
+    val (pf | rows) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(look.lines, at.lh)
+    prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pf)
+    val avail = at.h - 2 * (PEEK_MARGIN + PEEK_PAD)
+    val room = (if avail >= 0 then avail else 0): [v:nat | v <= PX_MAX - 2 * PEEK_PAD] int(v)
+in
+    if rows <= room then rows else room
+end
+
+(* The text's height inside the box: the note's, at most peek_most. *)
 fun peek_inner_h{ht:nat}(
     height: int(ht),
     at: PeekPlace,
     look: PeekLook
 ): [v:nat | v <= ht; v <= PX_MAX - 2 * PEEK_PAD] int(v) = let
-    val (pf | rows) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(look.lines, at.lh)
-    prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pf)
-    val avail = at.h - 2 * (PEEK_MARGIN + PEEK_PAD)
-    val room = (if avail >= 0 then avail else 0): [v:nat | v <= PX_MAX - 2 * PEEK_PAD] int(v)
-    val most = (if rows <= room then rows else room): [v:nat | v <= PX_MAX - 2 * PEEK_PAD] int(v)
+    val most = peek_most(at, look)
 in
     if height <= most then height else most
 end
 
-(* The laid out note in its box: as high as its text, at most the rows chosen; its text scrolled
-   up by the held scroll, which the drawing keeps inside the text's range. *)
+(* The laid out note in its box: as high as its text (no room is left below a short note), at
+   most the rows chosen and the window's room; its text scrolled up by the held scroll, which the
+   drawing keeps inside the text's range. *)
 fun peek_held_box{nD1,tD1:nat}{bw:nat | bw <= PX_MAX}(
     f: !Font,
     r: !Rend,
@@ -569,6 +688,122 @@ in
     @{drawn = PeekBox, x = bx, y = by, w = bw, h = bh}
 end
 
+(* ---- The image ------------------------------------------------------------------- *)
+
+(* x below 64 y: its quotient by y is below 64 (q y <= x < 64 y). *)
+prfn below64{x,y:int | x >= 0; y > 0; x < 64 * y}(): [0 <= ndiv(x,y); ndiv(x,y) < 64] void = let
+    prval [q:int,r:int] pdm = divmod_istot{x,y}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval pe = mul_add_const{~64}(pq)
+in
+    sif q >= 64 then mul_nat_nat_nat(pe) else ()
+end
+
+(* k 64ths of text, rounded down: at most text (text k <= 64 text). *)
+fun peek_64ths{t:nat | t <= PX_MAX}{k:nat | k < 64}(
+    text: int(t),
+    k: int(k)
+): [v:nat | v <= t] int(v) = let
+    val [c:int] (pf | scaled) = arith_mul_bounded{64,PX_MAX}(k, text)
+    prval () = mul_nat_nat_nat(pf)
+    prval () = mul_nat_nat_nat(mul_negate(mul_add_const{~64}(pf)))
+    prval [q:int,r:int] pdm = divmod_istot{c,64}()
+    prval () = divmod_mul_elim(pdm)
+in
+    arith_ndiv(scaled, 64)
+end
+
+(* The box width at which an image now height high (above most) comes to most: the text width
+   (box less pad) scaled by most / height in 64ths, rounded down. *)
+fun peek_narrower{bw:nat | bw <= PX_MAX}{p:nat}{m:nat | m <= PX_MAX}{ht:int | ht > m}(
+    box: int(bw),
+    pad: int(p),
+    most: int(m),
+    height: int(ht)
+): [v:nat | v <= bw] int(v) =
+    if box <= pad then
+        box
+    else let
+        prval () = below64{64 * m,ht}()
+        val k = arith_ndiv(64 * most, height)
+    in
+        pad + peek_64ths(box - pad, k)
+    end
+
+(* The fit starts again at the text column when the column or the highest inner height moved
+   (the window, the choices). *)
+fun peek_fit_aim(fit: &PeekFit >> _, column: PxNat, most: PxNat): void =
+    if ieq(fit.column, column) andalso ieq(fit.most, most) then
+        ()
+    else
+        fit := @{column = column, most = most, box = column}
+
+(* The image at the box width box, now height high, above most: the next frame lays it out
+   narrower, so that it comes to the box's height keeping its aspect. *)
+fun peek_fit_narrow{m,ht:nat | m <= PX_MAX; ht > m}(
+    fit: &PeekFit >> _,
+    lh: PxNat,
+    most: int(m),
+    height: int(ht),
+    c: !Cache
+): void = let
+    val narrow = peek_narrower(fit.box, lh + EMBED_RIGHT_PADDING_PIXELS, most, height)
+in
+    if narrow < fit.box then let
+        val () = fit.box := narrow
+    in
+        cache_work_mark_pending(c)
+    end else
+        ()
+end
+
+(* Once the image's layout has settled, one higher than the box may be is narrowed. *)
+fun peek_fit_step(fit: &PeekFit >> _, laid: &PeekLaid, lh: PxNat, c: !Cache): void = let
+    val most = fit.most
+    val height = laid.height
+in
+    case+ laid.laid of
+    | PeekUnlaid() => ()
+    | PeekSettling() => ()
+    | PeekSettled() =>
+        if height > most then
+            peek_fit_narrow(fit, lh, most, height, c)
+        else
+            ()
+end
+
+(* The image the link names: laid out at the fit's box width (the column, narrower while it is
+   higher than the box may be) and drawn in its box as a note is. *)
+fun peek_image_box{nD1,tD1:nat}{rm:nat | rm <= PX_MAX}(
+    f: !Font,
+    r: !Rend,
+    image: !DocOf(nD1, tD1),
+    shown: !Buf,
+    anchor: !Buf,
+    laid: &PeekLaid >> _,
+    fit: &PeekFit >> _,
+    at: PeekPlace,
+    look: PeekLook,
+    room: int(rm),
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _
+): PeekFrame = let
+    val () = peek_fit_aim(fit, peek_width(f, r, look.columns, at.lh, room), peek_most(at, look))
+    val bw = fit.box
+    val width = embed_text_width(f, r, bw)
+    val ready = peek_lay_out(f, r, image, shown, anchor, laid, width, at.lh, vault, c)
+in
+    if ready then let
+        val frame = peek_held_box(f, r, image, anchor, laid, at, look, bw, vault, c, scratch)
+        val () = peek_fit_step(fit, laid, at.lh, c)
+    in
+        frame
+    end else
+        peek_nothing()
+end
+
 (* The note as looked for: nothing yet, the small box, or the held note laid out and drawn. *)
 fun peek_note_box{bw:nat | bw <= PX_MAX}(
     f: !Font,
@@ -594,6 +829,26 @@ fun peek_note_box{bw:nat | bw <= PX_MAX}(
                     peek_held_box(f, r, child, anchor, laid, at, look, bw, vault, c, scratch)
                 else
                     peek_nothing()
+            prval () = fold@(note)
+        in
+            frame
+        end
+    | @PeekNoteImage(image, shown, laid, fit) => let
+            val frame = peek_image_box(
+                f,
+                r,
+                image,
+                shown,
+                anchor,
+                laid,
+                fit,
+                at,
+                look,
+                room,
+                vault,
+                c,
+                scratch
+            )
             prval () = fold@(note)
         in
             frame

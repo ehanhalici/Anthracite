@@ -524,6 +524,392 @@ in
     peek_checks_ok(checks) andalso missing andalso wheel_off andalso external andalso edit
 end
 
+(* ---- Images: in the note, and as the link's target ------------------------------------ *)
+
+(* A note whose text embeds an image shows the image at its own size (the box is laid out again
+   until the image's bytes are answered) and the box ends at its last line of text; the box
+   follows peek_lines both ways while it is open; a link to an image shows the image at the
+   column's width, and an image higher than the box may be narrower, as high as the box. *)
+macdef PEEK_IMAGE_W = 120
+macdef PEEK_IMAGE_H = 60
+macdef PEEK_SHORT_LINES = 3
+
+(* v as a 32-bit little-endian word (v below 2^24 here, so its top byte is 0). *)
+fun selftest_peek_le32{v:nat | v < 16777216}(b: &Buf >> _, v: int(v)): void = let
+    val () = buf_push(b, arith_nmod(v, 256))
+    val () = buf_push(b, arith_nmod(arith_ndiv(v, 256), 256))
+    val () = buf_push(b, arith_ndiv(v, 65536))
+in
+    buf_push(b, 0)
+end
+
+fun selftest_peek_bytes{k:nat} .<k>. (b: &Buf >> _, k: int(k)): void =
+    if k = 0 then
+        ()
+    else let
+        val () = buf_push(b, 200)
+    in
+        selftest_peek_bytes(b, arith_sub(k, 1))
+    end
+
+(* A w x h 24-bit bitmap of one grey; 3 w is a multiple of four, so its rows need no padding. *)
+fun selftest_peek_bitmap{w,h:pos | w <= 1000; h <= 1000}(
+    pf: !Ingress | root: string,
+    name: string,
+    w: int(w),
+    h: int(h)
+): void = let
+    val (pr | row) = arith_mul_bounded{3,1000}(3, w)
+    prval () = arith_mul_nat_bound{3,1000}(pr)
+    val (pm | pixels) = arith_mul_bounded{3000,1000}(row, h)
+    prval () = arith_mul_nat_bound{3000,1000}(pm)
+    var b = buf_make(64)
+    val () = buf_push(b, 66)
+    val () = buf_push(b, 77)
+    val () = selftest_peek_le32(b, arith_add(54, pixels))
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_le32(b, 54)
+    val () = selftest_peek_le32(b, 40)
+    val () = selftest_peek_le32(b, w)
+    val () = selftest_peek_le32(b, h)
+    val () = buf_push(b, 1)
+    val () = buf_push(b, 0)
+    val () = buf_push(b, 24)
+    val () = buf_push(b, 0)
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_le32(b, pixels)
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_le32(b, 0)
+    val () = selftest_peek_bytes(b, pixels)
+    val () = selftest_peek_note(pf | root, name, b)
+in
+    buf_free(b)
+end
+
+(* The images (one below the column, one wider, one higher than the box may be) and the notes:
+   a short one that begins with an image, a long one that begins with it, and the source. *)
+fun selftest_peek_img_vault(pf: !Ingress | root: string): void = let
+    val () = selftest_scroll_dir(pf | root, "peek-img-vault")
+    val () = selftest_peek_bitmap(pf | root, "peek-img-vault/resim.bmp", PEEK_IMAGE_W, PEEK_IMAGE_H)
+    val () = selftest_peek_bitmap(pf | root, "peek-img-vault/genis.bmp", 600, 100)
+    val () = selftest_peek_bitmap(pf | root, "peek-img-vault/boylu.bmp", 100, 400)
+    val () =
+        selftest_peek_text(pf | root, "peek-img-vault/kisa.md", "![[resim.bmp]]\nbir\niki\nüç\n")
+    var body = buf_make(4096)
+    val () = buffer_append_string(body, "![[resim.bmp]]\n")
+    val () = selftest_peek_lines(body, 60)
+    val () = selftest_peek_note(pf | root, "peek-img-vault/uzun.md", body)
+    val () = buf_free(body)
+in
+    selftest_peek_text(
+        pf | root,
+        "peek-img-vault/kaynak.md",
+        "[[kisa]] ve [[uzun]] ve [[genis.bmp|Geniş]] ve [[boylu.bmp]]\n"
+    )
+end
+
+fun selftest_peek_img_state(pf: !Ingress | root: string): App_record = let
+    val () = selftest_peek_img_vault(pf | root)
+    val vault = selftest_fixture_path(root, "peek-img-vault")
+    val source = selftest_fixture_path(root, "peek-img-vault/kaynak.md")
+    val tabs = app_tabs_open(pf | TNil(), source)
+    var km = keymap_empty()
+    val () = config_load_keybindings(pf | km)
+in
+    app_record_make(
+        vault,
+        tabs,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        18,
+        18,
+        ViewRead(),
+        false,
+        0,
+        0,
+        true,
+        280,
+        0,
+        km,
+        ClosedNone(),
+        ingress_now(pf | )
+    )
+end
+
+fun selftest_peek_lines_set(a: !App, lines: PeekLines): void =
+    case+ a of
+    | @APP(s) => let
+            val () = s.run := opt_set(s.run, OptPeekLines, lines)
+        in
+            fold@(a)
+        end
+
+fun selftest_peek_frames{k:nat} .<k>. (
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    k: int(k)
+): void =
+    if k = 0 then
+        ()
+    else let
+        val () = selftest_peek_frame(pf | a, f, r)
+    in
+        selftest_peek_frames(pf | a, f, r, arith_sub(k, 1))
+    end
+
+(* What the open box shows: the kind of its note, the height of the image in it (0 for none),
+   the layout's height and the box's size. *)
+datatype PeekShows =
+      PeekShowsNote
+    | PeekShowsImage
+    | PeekShowsOther
+
+typedef PeekSeen = @{
+    shows = PeekShows,
+    image = int,
+    laid = Nat,
+    w = PxNat,
+    h = PxSumNat
+}
+
+fun peek_image_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+    val @(_, ih) = node_y_height(d, find_img(d, 0))
+in
+    ih
+end
+
+fun peek_seen_note(a: !App): PeekSeen =
+    case+ a of
+    | @APP(s) => let
+            val box = s.peek.box
+            val seen = (
+                case+ s.peek_note of
+                | PeekNoteHeld(child, _, _, laid) => @{
+                        shows = PeekShowsNote,
+                        image = peek_image_height(child),
+                        laid = laid.height,
+                        w = box.w,
+                        h = box.h
+                    }
+                | PeekNoteImage(image, _, laid, _) => @{
+                        shows = PeekShowsImage,
+                        image = peek_image_height(image),
+                        laid = laid.height,
+                        w = box.w,
+                        h = box.h
+                    }
+                | PeekNoteNone() => @{shows = PeekShowsOther, image = 0, laid = 0, w = 0, h = 0}
+                | PeekNoteMissing() => @{shows = PeekShowsOther, image = 0, laid = 0, w = 0, h = 0}
+            ): PeekSeen
+            prval () = fold@(a)
+        in
+            seen
+        end
+
+fun selftest_peek_seen(a: !App, tag: string): PeekSeen = let
+    val seen = peek_seen_note(a)
+    val () = println!(
+        "event=link_peek_image_seen tag=",
+        tag,
+        " image=",
+        seen.image,
+        " laid=",
+        seen.laid,
+        " box_w=",
+        seen.w,
+        " box_h=",
+        seen.h
+    )
+in
+    seen
+end
+
+fun peek_shows_note(v: PeekSeen): bool =
+    case+ v.shows of
+    | PeekShowsNote() => true
+    | PeekShowsImage() => false
+    | PeekShowsOther() => false
+
+fun peek_shows_image(v: PeekSeen): bool =
+    case+ v.shows of
+    | PeekShowsImage() => true
+    | PeekShowsNote() => false
+    | PeekShowsOther() => false
+
+(* The box is as high as the layout: nothing is left empty below it. *)
+fun peek_seen_fits(v: PeekSeen): bool = ieq(arith_sub(v.h, 16), v.laid)
+
+(* The box of the rows chosen: lines rows and its padding. *)
+fun peek_seen_rows(v: PeekSeen, lines: PeekLines, lh: PxNat): bool = let
+    val (pf | rows) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(lines, lh)
+    prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pf)
+in
+    ieq(v.h, arith_add(rows, 16))
+end
+
+fun selftest_peek_doc_lh(f: !Font, a: !App): PxNat =
+    case+ a of
+    | @APP(s) => let
+            val () = font_set_px(f, s.doc_fontpx)
+            val lh = font_line_h(f)
+            val () = font_set_px(f, s.fontpx)
+            prval () = fold@(a)
+        in
+            lh
+        end
+
+(* Where the link to want is on the first row of the drawn note. *)
+fun selftest_peek_img_point(a: !App, f: !Font, r: !Rend, want: string): @(Px, Option_vt(Px)) =
+    case+ a of
+    | @APP(s) => let
+            val y = selftest_peek_row(s, 0)
+            val at = selftest_peek_find(f, r, s, y, want)
+            prval () = fold@(a)
+        in
+            @(y, at)
+        end
+
+(* The link to want: a rest on it opens its box at lines rows, and the frames after it settle
+   what the box shows. *)
+fun selftest_peek_img_open(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    want: string,
+    lines: PeekLines
+): bool = let
+    val @(y, at) = selftest_peek_img_point(a, f, r, want)
+    val () = selftest_peek_lines_set(a, lines)
+in
+    case+ at of
+    | ~None_vt() => false
+    | ~Some_vt(x) => let
+            val rested = selftest_peek_rest(pf | a, f, r, x, y)
+            val () = selftest_peek_frames(pf | a, f, r, 24)
+        in
+            rested andalso selftest_peek_shown(a)
+        end
+end
+
+(* What the box of the link to want shows once opened at lines rows (PeekShowsOther when no box
+   opened); the box is closed again. *)
+fun selftest_peek_img_seen(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    want: string,
+    lines: PeekLines
+): PeekSeen =
+    if selftest_peek_img_open(pf | a, f, r, want, lines) then let
+        val v = selftest_peek_seen(a, want)
+        val () = app_link_peek_dismiss(a)
+    in
+        v
+    end else
+        @{shows = PeekShowsOther, image = 0, laid = 0, w = 0, h = 0}
+
+(* The short note: the image at its size, then its three lines, and the box ends there. *)
+fun peek_img_short_ok(v: PeekSeen, lh: PxNat): bool = let
+    val text = arith_add(PEEK_IMAGE_H, arith_mul(PEEK_SHORT_LINES, lh))
+in
+    peek_shows_note(v)
+        andalso ieq(v.image, PEEK_IMAGE_H)
+        andalso ieq(v.laid, text)
+        andalso peek_seen_fits(v)
+end
+
+(* The long note: the box follows the rows chosen while it is open, down, up and down again. *)
+fun selftest_peek_img_lines(pf: !Ingress | a: !App, f: !Font, r: !Rend, lh: PxNat): bool =
+    if selftest_peek_img_open(pf | a, f, r, "uzun", PEEK_TEST_LINES) then let
+        val ten = selftest_peek_seen(a, "lines10")
+        val () = selftest_peek_lines_set(a, 20)
+        val () = selftest_peek_frame(pf | a, f, r)
+        val twenty = selftest_peek_seen(a, "lines20")
+        val () = selftest_peek_lines_set(a, PEEK_TEST_LINES)
+        val () = selftest_peek_frame(pf | a, f, r)
+        val back = selftest_peek_seen(a, "lines10_again")
+        val () = app_link_peek_dismiss(a)
+    in
+        ieq(ten.image, PEEK_IMAGE_H)
+            andalso peek_seen_rows(ten, PEEK_TEST_LINES, lh)
+            andalso peek_seen_rows(twenty, 20, lh)
+            andalso peek_seen_rows(back, PEEK_TEST_LINES, lh)
+    end else
+        false
+
+(* A link to an image wider than the column: shown at the column's width (a box as wide as a
+   note's, column), scaled down keeping its aspect (600 x 100 is less than 100 high there). *)
+fun peek_img_wide_ok(v: PeekSeen, column: PxNat): bool =
+    peek_shows_image(v)
+        andalso ieq(v.w, column)
+        andalso igt(v.image, 0)
+        andalso ilt(v.image, 100)
+        andalso ieq(v.laid, v.image)
+        andalso peek_seen_fits(v)
+
+(* A link to an image higher than the box may be: shown narrower, at most as high as the box
+   may be (and more than half of it), the box as high as the image. *)
+fun peek_img_tall_ok(v: PeekSeen, column: PxNat, lh: PxNat): bool = let
+    val (pm | most) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(PEEK_TEST_LINES, lh)
+    prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pm)
+in
+    peek_shows_image(v)
+        andalso ilt(v.w, column)
+        andalso ile(v.image, most)
+        andalso igt(v.image, arith_ndiv(most, 2))
+        andalso peek_seen_fits(v)
+end
+
+fun selftest_peek_images_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val () = selftest_peek_choose(a)
+    val () = selftest_peek_frames(pf | a, f, r, 2)
+    val lh = selftest_peek_doc_lh(f, a)
+    val short = selftest_peek_img_seen(pf | a, f, r, "kisa", 40)
+    val lines = selftest_peek_img_lines(pf | a, f, r, lh)
+    val wide = selftest_peek_img_seen(pf | a, f, r, "genis.bmp", PEEK_TEST_LINES)
+    val tall = selftest_peek_img_seen(pf | a, f, r, "boylu.bmp", PEEK_TEST_LINES)
+    val short_ok = peek_img_short_ok(short, lh)
+    val wide_ok = peek_img_wide_ok(wide, short.w)
+    val tall_ok = peek_img_tall_ok(tall, short.w, lh)
+    val () = println!(
+        "event=link_peek_images short=",
+        short_ok,
+        " lines=",
+        lines,
+        " wide=",
+        wide_ok,
+        " tall=",
+        tall_ok
+    )
+in
+    short_ok andalso lines andalso wide_ok andalso tall_ok
+end
+
+fun selftest_link_peek_images(pf: !Ingress | r: !Rend, root: string): bool = let
+    val state = selftest_peek_img_state(pf | root)
+    val f = font_open()
+    val native = workspace_font_start(pf | f)
+    var app = APP(state)
+    val ok = selftest_peek_images_run(pf | app, f, r)
+    val () = font_free(f)
+    val+ ~APP(s) = app
+    val () = selftest_search_release(s)
+in
+    native andalso ok
+end
+
 fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val state = selftest_peek_state(pf | root)
     val f = font_open()
@@ -533,6 +919,7 @@ fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val () = font_free(f)
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
+    val images = selftest_link_peek_images(pf | r, root)
 in
-    if native andalso ok then 1 else 0
+    if native andalso ok andalso images then 1 else 0
 end
