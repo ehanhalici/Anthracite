@@ -37,6 +37,14 @@ fun zero_w(f: !Font, advance: GlyphAdvance): PxPos =
         at_least(7, arith_ndiv(lh, 2))
     end
 
+(* The advance of a zero in the editor's face (zero_w). *)
+fun zero_advance(f: !Font, r: !Rend): PxPos = let
+    var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
+    val () = font_glyph(f, r, 48, gm)
+in
+    zero_w(f, gm.ax)
+end
+
 (* cols zero widths, at least 320: a product of an advance (at most PX_MAX) and at most
    TEXT_COLUMNS_MAX columns, which the bound of TextColumns keeps inside an int. *)
 fun measure_cols_w(
@@ -44,9 +52,7 @@ fun measure_cols_w(
     r: !Rend,
     cols: TextColumns
 ): [w:int | 320 <= w; w <= TEXT_COLUMNS_MAX * PX_MAX + 320] int(w) = let
-    var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
-    val () = font_glyph(f, r, 48, gm)
-    val (pf | span) = arith_mul_bounded{PX_MAX,TEXT_COLUMNS_MAX}(zero_w(f, gm.ax), cols)
+    val (pf | span) = arith_mul_bounded{PX_MAX,TEXT_COLUMNS_MAX}(zero_advance(f, r), cols)
     prval () = arith_mul_nat_bound{PX_MAX,TEXT_COLUMNS_MAX}(pf)
 in
     at_least(320, span)

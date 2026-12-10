@@ -24,7 +24,8 @@ implement run_prefs_default() =
         trace_metrics = 0,
         jitter = 0,
         counters = 0,
-        wrap_columns = TEXT_COLUMNS_DEFAULT
+        wrap_columns = TEXT_COLUMNS_DEFAULT,
+        cursor_shape = 0
     }
 
 implement opt_at(i) =
@@ -72,8 +73,10 @@ implement opt_at(i) =
         OptJitter
     else if ieq(i, 21) then
         OptCounters
-    else
+    else if ieq(i, 22) then
         OptWrapColumns
+    else
+        OptCursorShape
 
 implement opt_get(run, o) =
     case+ o of
@@ -100,6 +103,7 @@ implement opt_get(run, o) =
     | OptJitter() => run.jitter
     | OptCounters() => run.counters
     | OptWrapColumns() => run.wrap_columns
+    | OptCursorShape() => run.cursor_shape
 
 implement opt_default(o) =
     case+ o of
@@ -126,6 +130,7 @@ implement opt_default(o) =
     | OptJitter() => 0
     | OptCounters() => 0
     | OptWrapColumns() => TEXT_COLUMNS_DEFAULT
+    | OptCursorShape() => 0
 
 implement opt_min(o) =
     case+ o of
@@ -152,6 +157,7 @@ implement opt_min(o) =
     | OptJitter() => 0
     | OptCounters() => 0
     | OptWrapColumns() => TEXT_COLUMNS_MIN_VALUE
+    | OptCursorShape() => 0
 
 implement opt_max(o) =
     case+ o of
@@ -178,6 +184,7 @@ implement opt_max(o) =
     | OptJitter() => 1
     | OptCounters() => 1
     | OptWrapColumns() => TEXT_COLUMNS_MAX_VALUE
+    | OptCursorShape() => 1
 
 implement opt_key(o) =
     case+ o of
@@ -204,6 +211,7 @@ implement opt_key(o) =
     | OptJitter() => "\"thread_jitter\""
     | OptCounters() => "\"worker_counters\""
     | OptWrapColumns() => "\"wrap_columns\""
+    | OptCursorShape() => "\"cursor_shape\""
 
 implement opt_kind(o) =
     case+ o of
@@ -230,6 +238,7 @@ implement opt_kind(o) =
     | OptJitter() => "config.prefs.thread_jitter"
     | OptCounters() => "config.prefs.worker_counters"
     | OptWrapColumns() => "config.prefs.wrap_columns"
+    | OptCursorShape() => "config.prefs.cursor_shape"
 
 (* v brought into the range of o: the one bound check of a stored choice. *)
 fun opt_clamp{i:int}(o: Opt, x: int(i)): OptValue = let
@@ -276,6 +285,7 @@ fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
         | OptJitter() => r.jitter := opt_clamp(o, x)
         | OptCounters() => r.counters := opt_clamp(o, x)
         | OptWrapColumns() => r.wrap_columns := text_columns_clamp(x)
+        | OptCursorShape() => r.cursor_shape := opt_clamp(o, x)
     )
 in
     r
@@ -285,6 +295,9 @@ implement opt_set(run, o, v) = opt_store(run, o, airlock_int(v))
 
 implement opt_on(run, o) = opt_get(run, o) <> 0
 
-implement editor_look(run) = @{columns = run.wrap_columns}
+(* 0 is the bar, 1 the block (the range of OptCursorShape). *)
+fun caret_shape_of(v: OptValue): CaretShape = if v > 0 then CaretBlock() else CaretBar()
+
+implement editor_look(run) = @{columns = run.wrap_columns, caret = caret_shape_of(run.cursor_shape)}
 
 implement editor_look_default() = editor_look(run_prefs_default())

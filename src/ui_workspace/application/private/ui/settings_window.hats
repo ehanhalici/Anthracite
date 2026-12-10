@@ -324,12 +324,17 @@ fun editor_item(i: int): SetItem =
     else if ieq(i, 3) then
         item_heading("Görünüm")
     else if ieq(i, 4) then
-        item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
+        item_choice(
+            OptCursorShape,
+            "Çizgi ince bir imleçtir; blok üstündeki karakter kadar geniştir."
+        )
     else if ieq(i, 5) then
-        item_heading("Fare")
+        item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
     else if ieq(i, 6) then
-        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+        item_heading("Fare")
     else if ieq(i, 7) then
+        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+    else if ieq(i, 8) then
         item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
     else
         item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
@@ -408,7 +413,7 @@ fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
     | SetGeneral() => arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
-    | SetEditor() => 9
+    | SetEditor() => 10
     | SetSaving() => 7
     | SetPerformance() => 8
     | SetAdvanced() => 7
@@ -450,6 +455,7 @@ fun opt_label(o: Opt): string =
     | OptTraceMetrics() => "Yazı ölçüsü izleme"
     | OptJitter() => "İş parçacığı sarsıntısı"
     | OptCounters() => "Donanım sayaçları"
+    | OptCursorShape() => "İmleç biçimi"
     | OptWrapColumns() => "Satır genişliği"
 
 fun opt_unit(o: Opt): string =
@@ -467,6 +473,7 @@ fun opt_unit(o: Opt): string =
     | OptWheelRows() => " satır"
     | OptIndent() => " boşluk"
     | OptWrapColumns() => " karakter"
+    | OptCursorShape() => ""
     | OptAutosaveOn() => ""
     | OptWorkers() => ""
     | OptSearch() => ""
@@ -498,6 +505,7 @@ fun opt_step_up(o: Opt, v: int): int =
     | OptMergeScale() => 25
     | OptWheelPx() => 8
     | OptWrapColumns() => 10
+    | OptCursorShape() => 1
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
     | OptSearch() => 1
@@ -533,6 +541,7 @@ fun opt_step_down(o: Opt, v: int): int =
     | OptMergeScale() => 25
     | OptWheelPx() => 8
     | OptWrapColumns() => 10
+    | OptCursorShape() => 1
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
     | OptSearch() => 1
@@ -548,7 +557,52 @@ fun opt_step_down(o: Opt, v: int): int =
     | OptJitter() => 1
     | OptCounters() => 1
 
-fun opt_is_switch(o: Opt): bool = ieq(opt_max(o), 1) andalso ieq(opt_min(o), 0)
+(* How a choice is shown: a switch (0 or 1), a number, or the caret's shape by name. *)
+datatype OptShow =
+    | ShowSwitch
+    | ShowNumber
+    | ShowCaret
+
+fun opt_show_range(o: Opt): OptShow =
+    if ieq(opt_max(o), 1) andalso ieq(opt_min(o), 0) then
+        ShowSwitch()
+    else
+        ShowNumber()
+
+fun opt_show(o: Opt): OptShow =
+    case+ o of
+    | OptCursorShape() => ShowCaret()
+    | OptAutosaveOn() => opt_show_range(o)
+    | OptAutosave() => opt_show_range(o)
+    | OptWorkers() => opt_show_range(o)
+    | OptSearch() => opt_show_range(o)
+    | OptWrap() => opt_show_range(o)
+    | OptTabCache() => opt_show_range(o)
+    | OptClosedMax() => opt_show_range(o)
+    | OptClosedMb() => opt_show_range(o)
+    | OptTreeRow() => opt_show_range(o)
+    | OptTreeIndent() => opt_show_range(o)
+    | OptTipMs() => opt_show_range(o)
+    | OptMergeScale() => opt_show_range(o)
+    | OptMergeContext() => opt_show_range(o)
+    | OptIndent() => opt_show_range(o)
+    | OptPageLines() => opt_show_range(o)
+    | OptWheelPx() => opt_show_range(o)
+    | OptWheelRows() => opt_show_range(o)
+    | OptDoubleClick() => opt_show_range(o)
+    | OptTraceFrames() => opt_show_range(o)
+    | OptTraceMetrics() => opt_show_range(o)
+    | OptJitter() => opt_show_range(o)
+    | OptCounters() => opt_show_range(o)
+    | OptWrapColumns() => opt_show_range(o)
+
+fun opt_is_switch(o: Opt): bool =
+    case+ opt_show(o) of
+    | ShowSwitch() => true
+    | ShowNumber() => false
+    | ShowCaret() => false
+
+fun caret_word(v: int): string = if ine(v, 0) then "Blok" else "Çizgi"
 
 (* The most threads a setting can choose: the machine's cores once the pool counted them. *)
 fun thread_limit(): int = let
@@ -584,6 +638,7 @@ fun opt_limit(o: Opt): int =
     | OptTraceMetrics() => opt_max(o)
     | OptJitter() => opt_max(o)
     | OptCounters() => opt_max(o)
+    | OptCursorShape() => opt_max(o)
     | OptWrapColumns() => opt_max(o)
 
 (* ---- Heights -------------------------------------------------------------------- *)
@@ -938,8 +993,8 @@ fun draw_choice_item(
     val o = it.opt
     val v: int = opt_get(s.run, o)
 in
-    if opt_is_switch(o) then
-        draw_switch_item(
+    case+ opt_show(o) of
+    | ShowSwitch() => draw_switch_item(
             f,
             r,
             g,
@@ -950,10 +1005,13 @@ in
             s.hoverx,
             s.hovery
         )
-    else if ieq(v, 0) andalso ieq(opt_max(o), 32) then
-        draw_word_item(f, r, g, y, opt_label(o), "Otomatik", it.text, s.hoverx, s.hovery)
-    else
-        draw_number_item(f, r, g, y, opt_label(o), v, opt_unit(o), it.text, s.hoverx, s.hovery)
+    | ShowCaret() =>
+        draw_word_item(f, r, g, y, opt_label(o), caret_word(v), it.text, s.hoverx, s.hovery)
+    | ShowNumber() =>
+        if ieq(v, 0) andalso ieq(opt_max(o), 32) then
+            draw_word_item(f, r, g, y, opt_label(o), "Otomatik", it.text, s.hoverx, s.hovery)
+        else
+            draw_number_item(f, r, g, y, opt_label(o), v, opt_unit(o), it.text, s.hoverx, s.hovery)
 end
 
 (* A row the table does not hold leaves both buffers empty. *)

@@ -153,6 +153,7 @@ datatype Opt =
     | OptJitter
     | OptCounters
     | OptWrapColumns
+    | OptCursorShape
 
 (* The editor's text column, in zero-glyph advances. The upper bound keeps the column's pixel
    width (columns times one advance, at most PX_MAX) inside an int; the wrap estimate of the
@@ -166,9 +167,15 @@ macdef TEXT_COLUMNS_MAX_VALUE = 120
 
 typedef TextColumns = [c:int | TEXT_COLUMNS_MIN <= c; c <= TEXT_COLUMNS_MAX] int(c)
 
-(* What the renderer needs of the choices: the text column. *)
+(* The caret's shape: a thin bar, or a block as wide as the character under it. *)
+datatype CaretShape =
+    | CaretBar
+    | CaretBlock
+
+(* What the renderer needs of the choices: the text column and the caret's shape. *)
 typedef EditorLook = @{
-    columns = TextColumns
+    columns = TextColumns,
+    caret = CaretShape
 }
 
 typedef RunPrefs = @{
@@ -194,10 +201,11 @@ typedef RunPrefs = @{
     trace_metrics = OptValue,
     jitter = OptValue,
     counters = OptValue,
-    wrap_columns = TextColumns
+    wrap_columns = TextColumns,
+    cursor_shape = OptValue
 }
 
-#define OPT_COUNT 23
+#define OPT_COUNT 24
 macdef THREAD_SETTING_MAX = 32
 
 fun run_prefs_default(): RunPrefs
