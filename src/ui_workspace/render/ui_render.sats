@@ -604,3 +604,45 @@ fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: Nat): void
 fun link_peek_scrolled(note: !PeekNote): Nat
 (* The width the held note's rows were laid out at (0 when none is held). *)
 fun link_peek_laid_width(note: !PeekNote): Nat
+
+(* The box is a read-only view of the held note with a caret and a selection of its own (the
+   note's document's, emptied when the note is taken and given back). A press puts the caret at
+   the point (At), a drag or a shift press extends the selection to it (Extend), a double
+   press selects the word there (Word). The point is in the box drawn last (box), the font at
+   the document's size. An image link's box has no text to select. *)
+datatype PeekSelect =
+      PeekSelectAt
+    | PeekSelectExtend
+    | PeekSelectWord
+
+(* The caret or selection moved as how says; the offset under (x, y) (0 when nothing is held). *)
+fun link_peek_select(
+    f: !Font,
+    note: !PeekNote,
+    box: PeekFrame,
+    x: int,
+    y: int,
+    how: PeekSelect,
+    scratch: &Buf >> _
+): Nat
+(* Something is selected in the box. *)
+fun link_peek_selected(note: !PeekNote): bool
+(* dst becomes the selected bytes of the held note (as the editor copies); false, dst
+   untouched, when nothing is selected. *)
+fun link_peek_copy(note: !PeekNote, dst: &Buf >> _): bool
+(* Where the link drawn under (x, y) in the box goes (found as a reading-mode click finds a
+   link, resolved through the frame's memo against the held note's path): path and anchor as
+   cache_embed_navigation gives them; None off every link, or while the resolution is a
+   request not answered. *)
+fun link_peek_link(
+    f: !Font,
+    note: !PeekNote,
+    box: PeekFrame,
+    x: int,
+    y: int,
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _,
+    path: &Buf >> _,
+    anchor: &Buf >> _
+): EmbedNavigationKind

@@ -45,6 +45,8 @@ fun selftest_peek_lines{k:nat} .<k>. (body: &Buf >> _, k: int(k)): void =
 fun selftest_peek_target(pf: !Ingress | root: string): void = let
     var body = buf_make(4096)
     val () = buffer_append_string(body, "# Hedef\n")
+    (* a link the box follows (PEEK_LINK_AT) *)
+    val () = buffer_append_string(body, "[[ucuncu]] baglanti\n")
     val () = buffer_append_string(
         body,
         "hedef notun uzun paragrafı metin sütunundan geniştir ve kutunun içinde sarılır; "
@@ -62,6 +64,7 @@ end
 fun selftest_peek_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_scroll_dir(pf | root, "peek-vault")
     val () = selftest_peek_target(pf | root)
+    val () = selftest_peek_text(pf | root, "peek-vault/ucuncu.md", "üçüncü not\n")
     val () = selftest_peek_text(
         pf | root,
         "peek-vault/kaynak.md",
@@ -447,6 +450,279 @@ fun peek_checks_ok(c: PeekChecks): bool =
         andalso c.still
         andalso c.closed
 
+(* ---- Selecting in the box, copying, following its link ------------------------------- *)
+
+(* Offsets of the target note: "notun" in its paragraph ("# Hedef\n" is 8 bytes, the link line
+   "[[ucuncu]] baglanti\n" 20, then "hedef "), and a byte inside the link's text. *)
+macdef PEEK_WORD_AT = 34
+macdef PEEK_WORD_END = 39
+macdef PEEK_LINK_AT = 12
+
+(* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000). *)
+fun selftest_peek_px{y:nat | y <= 1000} .<1000-y>. (v: int, y: int(y)): [p:nat | p <= 1000] int(p) =
+    if y >= 1000 then
+        0
+    else if ieq(y, v) then
+        y
+    else
+        selftest_peek_px(v, arith_add(y, 1))
+
+(* The window point inside the glyph that starts at offset at of the held note, in the box drawn
+   last (its text at the box's left plus the embed's inset, below the box's pad of 8, scrolled
+   as the box is). *)
+fun peek_point_of(f: !Font, a: !App, at: int): @(Px, Px) =
+    case+ a of
+    | @APP(s) => let
+            val () = font_set_px(f, s.doc_fontpx)
+            val box = s.peek.box
+            var scratch: Buf = buf_make(256)
+            val p = (
+                case+ s.peek_note of
+                | PeekNoteHeld(child, _, _, laid) => visual_offset_point(
+                        f,
+                        child,
+                        at,
+                        embed_text_x(f, box.x),
+                        arith_add(box.y, 8),
+                        laid.scroll,
+                        scratch
+                    )
+                | PeekNoteImage(_, _, _, _) => @{x = 0, y = 0}
+                | PeekNoteNone() => @{x = 0, y = 0}
+                | PeekNoteMissing() => @{x = 0, y = 0}
+            ): VisualPoint
+            val () = buf_free(scratch)
+            val () = font_set_px(f, s.fontpx)
+            prval () = fold@(a)
+        in
+            @(arith_add(selftest_peek_px(p.x, 0), 2), arith_add(selftest_peek_px(p.y, 0), 6))
+        end
+
+fun peek_mods(ctrl: bool, shift: bool): Mods = @{ctrl = ctrl, shift = shift, alt = false}
+
+fun peek_take_is(t: PeekTake, want: PeekTake): bool =
+    case+ t of
+    | PeekPassed() => (
+            case+ want of
+            | PeekPassed() => true
+            | PeekTaken() => false
+            | PeekCopied() => false
+        )
+    | PeekTaken() => (
+            case+ want of
+            | PeekTaken() => true
+            | PeekPassed() => false
+            | PeekCopied() => false
+        )
+    | PeekCopied() => (
+            case+ want of
+            | PeekCopied() => true
+            | PeekPassed() => false
+            | PeekTaken() => false
+        )
+
+(* The event as app_event hands it to the box first; it is freed as a taken event is. *)
+fun selftest_peek_event(pf: !Ingress | a: !App, f: !Font, ev: Event): PeekTake = let
+    val take = app_link_peek_take(pf | a, f, ev)
+    val () = ingress_event_free(ev)
+in
+    take
+end
+
+fun selftest_peek_button(pf: !Ingress | a: !App, f: !Font, press: Press, x: Px, y: Px): PeekTake =
+    selftest_peek_event(
+        pf | a,
+        f,
+        EvButton(press, @{btn = BtnLeft, x = x, y = y, mods = peek_mods(false, false)})
+    )
+
+(* A left press and its release at (x, y): both taken by the box. *)
+fun selftest_peek_click(pf: !Ingress | a: !App, f: !Font, x: Px, y: Px): bool = let
+    val down = selftest_peek_button(pf | a, f, Pressed, x, y)
+    val up = selftest_peek_button(pf | a, f, Released, x, y)
+in
+    peek_take_is(down, PeekTaken) andalso peek_take_is(up, PeekTaken)
+end
+
+fun selftest_peek_copy_key(pf: !Ingress | a: !App, f: !Font): PeekTake =
+    selftest_peek_event(pf | a, f, EvKey(KeyPressOf(99, Some_vt(99), peek_mods(true, false))))
+
+fun selftest_peek_clip_is(a: !App, want: string): bool =
+    case+ a of
+    | @APP(s) => let
+            val same = ieq(c_strcmp(buffer_c_string(s.clip), want), 0)
+            val () = println!("event=link_peek_copy clip=", buffer_c_string(s.clip), " want=", want)
+            prval () = fold@(a)
+        in
+            same
+        end
+
+fun selftest_peek_selected(a: !App): bool =
+    case+ a of
+    | @APP(s) => let
+            val selected = link_peek_selected(s.peek_note)
+            prval () = fold@(a)
+        in
+            selected
+        end
+
+(* Tab 0 shows the note whose path ends with tail. *)
+fun selftest_peek_tab_is(a: !App, tail: string): bool =
+    case+ a of
+    | @APP(s) => let
+            var path = buf_make(64)
+            val () = tabs_get_path(s.tabs, 0, path)
+            val same = ends(path, tail)
+            val () = buf_free(path)
+            prval () = fold@(a)
+        in
+            same
+        end
+
+typedef PeekSelectChecks = @{
+    press = bool,
+    outside = bool,
+    drag = bool,
+    copy = bool,
+    word = bool,
+    escape = bool,
+    follow = bool
+}
+
+(* A press in the box is taken and keeps it, a press outside is not taken; a drag from the
+   start to the end of "notun" selects it and the copy key copies it; a second press there
+   within the double-click time selects the word; Escape closes the box. *)
+fun selftest_peek_select_word(
+    pf: !Ingress | a: !App,
+    f: !Font
+): @(bool, bool, bool, bool, bool, bool) = let
+    val @(ax, ay) = peek_point_of(f, a, PEEK_WORD_AT)
+    val @(bx, by) = peek_point_of(f, a, PEEK_WORD_END)
+    val down = selftest_peek_button(pf | a, f, Pressed, ax, ay)
+    val kept = selftest_peek_shown(a)
+    val outside = selftest_peek_button(pf | a, f, Pressed, 5, 5)
+    val moved =
+        selftest_peek_event(pf | a, f, EvMotion(@{x = bx, y = by, mods = peek_mods(false, false)}))
+    val up = selftest_peek_button(pf | a, f, Released, bx, by)
+    val selected = selftest_peek_selected(a) andalso selftest_peek_shown(a)
+    val copied = selftest_peek_copy_key(pf | a, f)
+    val clip = selftest_peek_clip_is(a, "notun")
+    (* the clip buffer is emptied so the word's copy is seen *)
+    val () =
+        case+ a of
+        | @APP(s) => let
+                val () = buffer_clear(s.clip)
+            in
+                fold@(a)
+            end
+    val double = selftest_peek_click(pf | a, f, ax, ay)
+    val word_copied = selftest_peek_copy_key(pf | a, f)
+    val word = selftest_peek_clip_is(a, "notun")
+    val escape = selftest_peek_event(
+        pf | a,
+        f,
+        EvKey(KeyPressOf(key_code(KeyEscape), None_vt(), peek_mods(false, false)))
+    )
+    val closed = not(selftest_peek_shown(a))
+in
+    @(
+        peek_take_is(down, PeekTaken) andalso kept,
+        peek_take_is(outside, PeekPassed),
+        peek_take_is(moved, PeekTaken) andalso peek_take_is(up, PeekTaken) andalso selected,
+        peek_take_is(copied, PeekCopied) andalso clip,
+        double andalso peek_take_is(word_copied, PeekCopied) andalso word,
+        peek_take_is(escape, PeekTaken) andalso closed
+    )
+end
+
+(* A click on the link in the box opens its note in the tab and closes the box. *)
+fun selftest_peek_follow(pf: !Ingress | a: !App, f: !Font, r: !Rend, x: Px, y: Px): bool = let
+    val rested = selftest_peek_rest(pf | a, f, r, x, y)
+    val @(lx, ly) = peek_point_of(f, a, PEEK_LINK_AT)
+    val clicked = selftest_peek_click(pf | a, f, lx, ly)
+    val closed = not(selftest_peek_shown(a))
+    val opened = selftest_peek_tab_is(a, "ucuncu.md")
+    val () = println!(
+        "event=link_peek_follow rested=",
+        rested,
+        " clicked=",
+        clicked,
+        " closed=",
+        closed,
+        " opened=",
+        opened
+    )
+in
+    rested andalso clicked andalso closed andalso opened
+end
+
+fun selftest_peek_select(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    x: Px,
+    y: Px
+): PeekSelectChecks = let
+    val rested = selftest_peek_rest(pf | a, f, r, x, y)
+    val () = selftest_peek_frame(pf | a, f, r)
+    val () = selftest_peek_frame(pf | a, f, r)
+    val @(press, outside, drag, copy, word, escape) = selftest_peek_select_word(pf | a, f)
+    val follow = selftest_peek_follow(pf | a, f, r, x, y)
+    val () = println!(
+        "event=link_peek_select press=",
+        press,
+        " outside=",
+        outside,
+        " drag=",
+        drag,
+        " copy=",
+        copy,
+        " word=",
+        word,
+        " escape=",
+        escape,
+        " follow=",
+        follow
+    )
+in
+    @{
+        press = rested andalso press,
+        outside = outside,
+        drag = drag,
+        copy = copy,
+        word = word,
+        escape = escape,
+        follow = follow
+    }
+end
+
+fun peek_select_ok(c: PeekSelectChecks): bool =
+    c.press
+        andalso c.outside
+        andalso c.drag
+        andalso c.copy
+        andalso c.word
+        andalso c.escape
+        andalso c.follow
+
+(* The link to the note there, found again on the first row (the page did not move). *)
+fun selftest_peek_select_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val @(y, at) = (
+        case+ a of
+        | @APP(s) => let
+                val y = selftest_peek_row(s, 0)
+                val at = selftest_peek_find(f, r, s, y, "hedef")
+                prval () = fold@(a)
+            in
+                @(y, at)
+            end
+    ): @(Px, Option_vt(Px))
+in
+    case+ at of
+    | ~None_vt() => false
+    | ~Some_vt(x) => peek_select_ok(selftest_peek_select(pf | a, f, r, x, y))
+end
+
 (* The link to the note there: shown after the rest, its size, its wheel, its closing. *)
 fun selftest_peek_target_link(
     pf: !Ingress | a: !App,
@@ -494,6 +770,7 @@ fun selftest_peek_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
         | ~None_vt() => @(false, false)
     ): @(bool, bool)
     val edit = selftest_peek_edit(a, 400, y)
+    val select = selftest_peek_select_run(pf | a, f, r)
     val () = println!(
         "event=link_peek note=",
         checks.note,
@@ -518,10 +795,17 @@ fun selftest_peek_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
         " external=",
         external,
         " edit=",
-        edit
+        edit,
+        " select=",
+        select
     )
 in
-    peek_checks_ok(checks) andalso missing andalso wheel_off andalso external andalso edit
+    peek_checks_ok(checks)
+        andalso missing
+        andalso wheel_off
+        andalso external
+        andalso edit
+        andalso select
 end
 
 (* ---- Images: in the note, and as the link's target ------------------------------------ *)

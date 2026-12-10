@@ -237,6 +237,8 @@ fun peek_take_source(shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekN
 in
     if loaded then let
         val () = cache_view_end_at(c, shown)
+        (* the box's selection starts empty (link_peek_select) *)
+        val () = doc_set_caret_move(child, 0)
     in
         PeekNoteHeld(child, shown, stamp, peek_laid_fresh())
     end else let
@@ -329,6 +331,8 @@ implement link_peek_release(c, note) =
     | ~PeekNoteNone() => ()
     | ~PeekNoteMissing() => ()
     | ~PeekNoteHeld(child, shown, stamp, laid) => let
+            (* the box's selection does not go back with the note *)
+            val () = doc_set_caret_move(child, 0)
             val () = save_embed_cache(c, shown, stamp, child, laid.width, laid.lh)
         in
             buf_free(shown)
@@ -404,6 +408,144 @@ implement link_peek_laid_width(note) =
     | PeekNoteMissing() => 0
     | PeekNoteHeld(child, _, _, _) => doc_visual_width(child)
     | PeekNoteImage(image, _, _, _) => doc_visual_width(image)
+
+(* ---- Selecting in the box, copying, its links --------------------------------------- *)
+
+(* The held note's caret and anchor differ: something is selected in the box. *)
+fun peek_doc_selected{nD1,tD1:nat}(child: !DocOf(nD1, tD1)): bool =
+    ine(doc_caret(child), doc_anchor(child))
+
+(* Where the held note's text was drawn in the box drawn last: its column's left, its top
+   (below the box's pad), how far it is scrolled up and its line height. *)
+typedef PeekText = @{
+    colx = int,
+    top = int,
+    scroll = int,
+    lh = int
+}
+
+fun peek_text_at(f: !Font, box: PeekFrame, laid: PeekLaid): PeekText =
+    @{colx = embed_text_x(f, box.x), top = box.y + PEEK_PAD, scroll = laid.scroll, lh = laid.lh}
+
+(* The caret moved to the offset under (x, y), the selection extended to it, or the word
+   there selected (the caret alone where there is no word). *)
+fun peek_doc_select{nD1,tD1:nat}(
+    f: !Font,
+    child: !DocOf(nD1, tD1),
+    at: PeekText,
+    x: int,
+    y: int,
+    how: PeekSelect,
+    scratch: &Buf >> _
+): Nat = let
+    val offset = visual_click_source(f, child, x, y, at.colx, at.top, at.scroll, at.lh, scratch)
+    val () =
+        case+ how of
+        | PeekSelectAt() => doc_set_caret_move(child, offset)
+        | PeekSelectExtend() => doc_set_caret_extend(child, offset)
+        | PeekSelectWord() =>
+            if doc_select_word_at(child, offset) then
+                ()
+            else
+                doc_set_caret_move(child, offset)
+in
+    offset
+end
+
+implement link_peek_select(f, note, box, x, y, how, scratch) =
+    case+ note of
+    | PeekNoteHeld(child, _, _, laid) =>
+        peek_doc_select(f, child, peek_text_at(f, box, laid), x, y, how, scratch)
+    | PeekNoteImage(_, _, _, _) => 0
+    | PeekNoteNone() => 0
+    | PeekNoteMissing() => 0
+
+implement link_peek_selected(note) =
+    case+ note of
+    | PeekNoteHeld(child, _, _, _) => peek_doc_selected(child)
+    | PeekNoteImage(_, _, _, _) => false
+    | PeekNoteNone() => false
+    | PeekNoteMissing() => false
+
+(* The selected bytes of the held note's text, as the editor copies a selection: dst becomes
+   them; false (dst untouched) when nothing is selected. *)
+fun peek_doc_copy{nD1,tD1:nat}(child: !DocOf(nD1, tD1), dst: &Buf >> _): bool = let
+    val a = doc_anchor(child)
+    val c = doc_caret(child)
+    val n = doc_text_len(child)
+    var out: Buf = buf_make(n + 1)
+    val room = buf_cap(out)
+    val got = doc_slice_buf(child, imin(a, c), imax(a, c), out, room)
+    val () = buf_extend(out, got)
+    val copied = got > 0
+    val () =
+        if copied then let
+            val () = buffer_clear(dst)
+        in
+            buffer_append_all(dst, out)
+        end else
+            ()
+    val () = buf_free(out)
+in
+    copied
+end
+
+implement link_peek_copy(note, dst) =
+    case+ note of
+    | PeekNoteHeld(child, _, _, _) => peek_doc_copy(child, dst)
+    | PeekNoteImage(_, _, _, _) => false
+    | PeekNoteNone() => false
+    | PeekNoteMissing() => false
+
+(* The link of the held note drawn under (x, y), found as a reading-mode click finds it
+   (link_under): where it goes, resolved against the note's own path as a link inside an embed
+   is (embed_link_finish); its anchor to anchor. *)
+fun peek_doc_link{nD1,tD1:nat}(
+    f: !Font,
+    child: !DocOf(nD1, tD1),
+    shown: !Buf,
+    at: PeekText,
+    x: int,
+    y: int,
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _,
+    path: &Buf >> _,
+    anchor: &Buf >> _
+): EmbedNavigationKind = let
+    val under = link_under(f, child, x, y, at.colx, at.top, at.scroll, at.lh, scratch)
+in
+    if under.node >= 0 then let
+        var relative: Buf = buf_make(0)
+        val () = take_path(child, under.node, relative)
+        val () = buffer_clear(anchor)
+        val () = take_anchor(child, under.node, anchor)
+        val kind = embed_link_finish(c, shown, relative, vault, path)
+        val () = buf_free(relative)
+    in
+        kind
+    end else
+        EmbedNavigationNone()
+end
+
+implement link_peek_link(f, note, box, x, y, vault, c, scratch, path, anchor) =
+    case+ note of
+    | PeekNoteHeld(child, shown, _, laid) => peek_doc_link(
+            f,
+            child,
+            shown,
+            peek_text_at(f, box, laid),
+            x,
+            y,
+            vault,
+            c,
+            scratch,
+            path,
+            anchor
+        )
+    | PeekNoteImage(_, _, _, _) => EmbedNavigationNone()
+    | PeekNoteNone() => EmbedNavigationNone()
+    | PeekNoteMissing() => EmbedNavigationNone()
 
 (* ---- The box ---------------------------------------------------------------------- *)
 
@@ -678,6 +820,12 @@ fun peek_held_box{nD1,tD1:nat}{bw:nat | bw <= PX_MAX}(
     val () = ui_pane_begin(r, bx, by, bw, bh, col_bg())
     val top = by + PEEK_PAD
     val () = rend_clip_push(r, bx, top, bw, inner)
+    (* the selection made in the box, under the text as the editor draws it *)
+    val () =
+        if peek_doc_selected(child) then
+            visual_draw_selection(f, r, child, embed_text_x(f, bx), top, scroll, at.lh, scratch)
+        else
+            ()
     val target = embedded_target(child, EmbedWhole(), anchor)
     val () = draw_embed_contents(
         f,

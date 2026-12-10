@@ -6,7 +6,8 @@
    for looks for the link under the pointer. The box stays while the pointer is on the link or
    on the box; once it leaves both, the box closes PEEK_DELAY_MS later unless the pointer comes
    back to one of them first (so it can cross from the link to the box). The wheel over the box
-   scrolls the note inside it; a press, a key or the wheel elsewhere closes it at once, and so
+   scrolls the note inside it; a press in the box selects in it or follows its link
+   (link_peek_events.hats); a press, a key or the wheel elsewhere closes it at once, and so
    does the link no longer being where it was found (the page scrolled, another tab is shown).
    A link to a note that is not there shows a small box that says so; an outside address shows
    none. While the box is open it holds the note, laid out once for it (PeekNote); closing gives
@@ -94,6 +95,7 @@ end
 (* The box closes now; the note it held goes back to the embed cache. *)
 fun link_peek_dismiss(s: &App_record >> _): void = let
     val () = s.peek.state := PeekIdle
+    val () = s.peek.grip := PeekGripFree
     val held = s.peek_note
     val () = s.peek_note := PeekNoteNone()
 in

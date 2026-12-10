@@ -79,11 +79,19 @@ datatype PeekState =
     | PeekShown
     | PeekClosing
 
+(* A press held in the preview's box (link_peek_events.hats). Free: none. Down: a left press
+   that has not moved off its offset; its release follows the link there. Dragged: the press
+   selects (it moved, it extends with shift, or it selected a word); its release follows none. *)
+datatype PeekGrip =
+      PeekGripFree
+    | PeekGripDown
+    | PeekGripDragged
+
 (* The point where the pointer rests (at_x, at_y, from the motion that started the wait) and
    where it was last (last_x, last_y); for a shown preview the tab `tab` the link was found in, its node and its span on that row (left,
    right, top, as tabs_link_spot gave them), the band of rows around the point the link may be
-   in (row_lo, row_hi: a line height either way), and the box drawn last (0 wide before one
-   is). *)
+   in (row_lo, row_hi: a line height either way), the box drawn last (0 wide before one is), a
+   press held in it (grip) and the offset and double-click time of the last press there. *)
 typedef LinkPeek = @{
     state = PeekState,
     due_ns = lint,
@@ -98,7 +106,10 @@ typedef LinkPeek = @{
     top = int,
     row_lo = PxSum,
     row_hi = PxSum,
-    box = PeekFrame
+    box = PeekFrame,
+    grip = PeekGrip,
+    click_at = Nat,
+    click_due = lint
 }
 
 fun link_peek_none(): LinkPeek =
@@ -116,7 +127,10 @@ fun link_peek_none(): LinkPeek =
         top = 0,
         row_lo = 0,
         row_hi = 0,
-        box = @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0}
+        box = @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0},
+        grip = PeekGripFree,
+        click_at = 0,
+        click_due = 0L
     }
 
 vtypedef App_record = @{
