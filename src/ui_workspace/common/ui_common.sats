@@ -155,6 +155,7 @@ datatype Opt =
     | OptWrapColumns
     | OptCursorShape
     | OptPeekLines
+    | OptPeekColumns
 
 (* The editor's text column, in zero-glyph advances. The upper bound keeps the column's pixel
    width (columns times one advance, at most PX_MAX) inside an int; the wrap estimate of the
@@ -178,6 +179,18 @@ macdef PEEK_LINES_MIN_VALUE = 10
 macdef PEEK_LINES_MAX_VALUE = 80
 
 typedef PeekLines = [l:int | PEEK_LINES_MIN <= l; l <= PEEK_LINES_MAX] int(l)
+
+(* The width of a link's note preview, in zero-glyph advances (its own choice, apart from the
+   editor's text column). The upper bound is the text column's: the box's pixel width stays
+   inside an int. *)
+stadef PEEK_COLUMNS_MIN = 30
+stadef PEEK_COLUMNS_MAX = 120
+
+macdef PEEK_COLUMNS_DEFAULT = 50
+macdef PEEK_COLUMNS_MIN_VALUE = 30
+macdef PEEK_COLUMNS_MAX_VALUE = 120
+
+typedef PeekColumns = [c:int | PEEK_COLUMNS_MIN <= c; c <= PEEK_COLUMNS_MAX] int(c)
 
 (* The spaces one indent level takes (the range of OptIndent). *)
 typedef IndentSpaces = [s:int | 1 <= s; s <= 8] int(s)
@@ -220,10 +233,11 @@ typedef RunPrefs = @{
     counters = OptValue,
     wrap_columns = TextColumns,
     cursor_shape = OptValue,
-    peek_lines = PeekLines
+    peek_lines = PeekLines,
+    peek_columns = PeekColumns
 }
 
-#define OPT_COUNT 25
+#define OPT_COUNT 26
 macdef THREAD_SETTING_MAX = 32
 
 fun run_prefs_default(): RunPrefs

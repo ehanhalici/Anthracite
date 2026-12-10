@@ -449,17 +449,29 @@ fun peek_top{bh:nat | bh <= PX_SUM_MAX}(
     ) else
         peek_top_above(above, bh, h)
 
-(* The box's width: the text column of look.columns zero advances (measure_cols_w, the width
-   editor_colw gives a document's column) with the embed's margins around it (embed_text_width
-   takes them off again), narrowed to the window's room. *)
+(* The preview's text column: exactly columns zero advances (the advance measure_cols_w counts
+   a document's column in, without its floor: a narrow choice stays narrow). The bound of
+   PeekColumns keeps the product inside an int. *)
+typedef PeekColsW = [w:nat | w <= PEEK_COLUMNS_MAX * PX_MAX] int(w)
+
+fun peek_cols_w(f: !Font, r: !Rend, columns: PeekColumns): PeekColsW = let
+    val (pf | span) = arith_mul_bounded{PX_MAX,PEEK_COLUMNS_MAX}(zero_advance(f, r), columns)
+    prval () = arith_mul_nat_bound{PX_MAX,PEEK_COLUMNS_MAX}(pf)
+in
+    span
+end
+
+(* The box's width: the text column of look.columns zero advances (peek_cols_w) with the
+   embed's margins around it (embed_text_width takes them off again), narrowed to the window's
+   room. *)
 fun peek_width{rm:nat}(
     f: !Font,
     r: !Rend,
-    columns: TextColumns,
+    columns: PeekColumns,
     lh: PxNat,
     room: int(rm)
 ): [v:nat | v <= rm] int(v) = let
-    val want = measure_cols_w(f, r, columns) + (lh + EMBED_RIGHT_PADDING_PIXELS)
+    val want = peek_cols_w(f, r, columns) + (lh + EMBED_RIGHT_PADDING_PIXELS)
 in
     if want <= room then want else room
 end

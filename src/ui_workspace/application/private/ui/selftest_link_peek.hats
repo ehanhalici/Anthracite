@@ -8,7 +8,7 @@
    the box closes it; in edit mode nothing waits. *)
 macdef PEEK_TEST_W = 1000
 macdef PEEK_TEST_H = 700
-macdef PEEK_TEST_COLUMNS = 40
+macdef PEEK_TEST_COLUMNS = 50
 macdef PEEK_TEST_LINES = 10
 
 fun selftest_peek_note(pf: !Ingress | root: string, name: string, body: !Buf): void = let
@@ -106,7 +106,7 @@ end
 fun selftest_peek_choose(a: !App): void =
     case+ a of
     | @APP(s) => let
-            val () = s.run := opt_set(s.run, OptWrapColumns, PEEK_TEST_COLUMNS)
+            val () = s.run := opt_set(s.run, OptPeekColumns, PEEK_TEST_COLUMNS)
             val () = s.run := opt_set(s.run, OptPeekLines, PEEK_TEST_LINES)
         in
             fold@(a)
@@ -910,6 +910,257 @@ in
     native andalso ok
 end
 
+(* ---- Wrapping at peek_columns, and an image inside the note ------------------------------ *)
+
+(* The note's text wraps at the preview's column: a line of one unbroken run, a line with one
+   long word, a table row with a long cell and a code block line each take more than one row,
+   and no offset of them is drawn right of the column; an image wider than the column inside
+   the note is shown scaled down to the column, keeping its aspect. *)
+macdef PEEK_WRAP_RUN = 300
+
+fun selftest_peek_repeat{k:nat} .<k>. (body: &Buf >> _, text: string, k: int(k)): void =
+    if k = 0 then
+        ()
+    else let
+        val () = buffer_append_string(body, text)
+    in
+        selftest_peek_repeat(body, text, arith_sub(k, 1))
+    end
+
+(* Lines 1 (an unbroken run), 2 (a long word), 6 (a table row) and 9 (a code line) are long;
+   line 11 embeds an image wider than the column. *)
+fun selftest_peek_wrap_note(pf: !Ingress | root: string): void = let
+    var body = buf_make(4096)
+    val () = buffer_append_string(body, "# Sarma\n")
+    val () = selftest_peek_repeat(body, "x", PEEK_WRAP_RUN)
+    val () = buffer_append_string(body, "\nkısa sözler ")
+    val () = selftest_peek_repeat(body, "k", 150)
+    val () = buffer_append_string(body, " son\n\n| a | b |\n|---|---|\n| ")
+    val () = selftest_peek_repeat(body, "t", 150)
+    val () = buffer_append_string(body, " | kısa |\n\n```\n")
+    val () = selftest_peek_repeat(body, "c", 200)
+    val () = buffer_append_string(body, "\n```\n![[genis.bmp]]\n")
+    val () = selftest_peek_note(pf | root, "peek-wrap-vault/sarma.md", body)
+in
+    buf_free(body)
+end
+
+fun selftest_peek_wrap_state(pf: !Ingress | root: string): App_record = let
+    val () = selftest_scroll_dir(pf | root, "peek-wrap-vault")
+    val () = selftest_peek_bitmap(pf | root, "peek-wrap-vault/genis.bmp", 600, 100)
+    val () = selftest_peek_wrap_note(pf | root)
+    val () = selftest_peek_text(pf | root, "peek-wrap-vault/kaynak.md", "[[sarma]] ve metin\n")
+    val vault = selftest_fixture_path(root, "peek-wrap-vault")
+    val source = selftest_fixture_path(root, "peek-wrap-vault/kaynak.md")
+    val tabs = app_tabs_open(pf | TNil(), source)
+    var km = keymap_empty()
+    val () = config_load_keybindings(pf | km)
+in
+    app_record_make(
+        vault,
+        tabs,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        0,
+        buf_make(0),
+        buf_make(0),
+        buf_make(0),
+        18,
+        18,
+        ViewRead(),
+        false,
+        0,
+        0,
+        true,
+        280,
+        0,
+        km,
+        ClosedNone(),
+        ingress_now(pf | )
+    )
+end
+
+(* The rightmost x of the offsets first .. at (from the column's left edge), walked down. *)
+fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a} .<a-b>. (
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    first: int(b),
+    at: int(a),
+    widest: int,
+    scratch: &Buf >> _
+): int = let
+    val p = visual_offset_point(f, d, at, 0, 0, 0, scratch)
+    val far = imax(widest, p.x)
+in
+    if at <= first then
+        far
+    else
+        peek_line_widest(f, d, first, arith_sub(at, 1), far, scratch)
+end
+
+(* Line k of d (line k1 follows it): the y of its first and last character (more than one row
+   when the last is lower) and the rightmost x of its offsets. *)
+fun peek_line_shape{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    k: Nat,
+    k1: Nat,
+    scratch: &Buf >> _
+): @(int, int, int) = let
+    val first = doc_line_start(d, k)
+    val next = doc_line_start(d, k1)
+in
+    if next > first then
+        if arith_sub(next, first) > 1 then let
+            val last = arith_sub(next, 2)
+            val top = visual_offset_point(f, d, first, 0, 0, 0, scratch)
+            val bottom = visual_offset_point(f, d, last, 0, 0, 0, scratch)
+            val widest = peek_line_widest(f, d, first, last, 0, scratch)
+        in
+            @(top.y, bottom.y, widest)
+        end else
+            @(0, 0, 0)
+    else
+        @(0, 0, 0)
+end
+
+(* Line k (followed by k1) wraps (more than one row) and no offset of it is right of the
+   column. *)
+fun peek_line_wraps{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    k: Nat,
+    k1: Nat,
+    column: int,
+    tag: string
+): bool = let
+    var scratch = buf_make(256)
+    val @(top, bottom, widest) = peek_line_shape(f, d, k, k1, scratch)
+    val () = buf_free(scratch)
+    val () = println!(
+        "event=link_peek_wrap line=",
+        tag,
+        " top=",
+        top,
+        " bottom=",
+        bottom,
+        " widest=",
+        widest,
+        " column=",
+        column
+    )
+in
+    igt(bottom, top) andalso ile(widest, column)
+end
+
+typedef PeekWrapSeen = @{
+    run = bool,
+    word = bool,
+    table = bool,
+    code = bool,
+    image = int,
+    laid = Nat
+}
+
+fun peek_wrap_none(): PeekWrapSeen =
+    @{run = false, word = false, table = false, code = false, image = 0, laid = 0}
+
+(* What the held note's layout shows: each long line wraps inside the column, the image's
+   height. The font is at the document's size while the rows are read. *)
+fun peek_wrap_seen(f: !Font, a: !App): PeekWrapSeen =
+    case+ a of
+    | @APP(s) => let
+            val () = font_set_px(f, s.doc_fontpx)
+            val seen = (
+                case+ s.peek_note of
+                | PeekNoteHeld(child, _, _, laid) => let
+                        val w = laid.width
+                    in
+                        @{
+                            run = peek_line_wraps(f, child, 1, 2, w, "run"),
+                            word = peek_line_wraps(f, child, 2, 3, w, "word"),
+                            table = peek_line_wraps(f, child, 6, 7, w, "table"),
+                            code = peek_line_wraps(f, child, 9, 10, w, "code"),
+                            image = peek_image_height(child),
+                            laid = w
+                        }
+                    end
+                | PeekNoteImage(_, _, _, _) => peek_wrap_none()
+                | PeekNoteNone() => peek_wrap_none()
+                | PeekNoteMissing() => peek_wrap_none()
+            ): PeekWrapSeen
+            val () = font_set_px(f, s.fontpx)
+            prval () = fold@(a)
+        in
+            seen
+        end
+
+(* The column is exactly peek_columns (50, the default) zero advances: the width editor_colw
+   gives a document column of 50. *)
+fun selftest_peek_column(f: !Font, r: !Rend, a: !App, laid: Nat): bool =
+    case+ a of
+    | @APP(s) => let
+            val () = font_set_px(f, s.doc_fontpx)
+            val column = editor_colw(f, r, 0, 100000, 50)
+            val () = font_set_px(f, s.fontpx)
+            val chosen = ieq(s.run.peek_columns, PEEK_COLUMNS_DEFAULT)
+            prval () = fold@(a)
+        in
+            chosen andalso ieq(column, laid)
+        end
+
+fun selftest_peek_wrap_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
+    val () = selftest_peek_frames(pf | a, f, r, 2)
+    val opened = selftest_peek_img_open(pf | a, f, r, "sarma", PEEK_LINES_MAX_VALUE)
+    val seen = peek_wrap_seen(f, a)
+    val column = selftest_peek_column(f, r, a, seen.laid)
+    val () = app_link_peek_dismiss(a)
+    (* 600 x 100 at a column narrower than 600: less than 100 high *)
+    val image = igt(seen.image, 9) andalso ilt(seen.image, 100)
+    val () = println!(
+        "event=link_peek_wrap opened=",
+        opened,
+        " column=",
+        column,
+        " run=",
+        seen.run,
+        " word=",
+        seen.word,
+        " table=",
+        seen.table,
+        " code=",
+        seen.code,
+        " image=",
+        seen.image
+    )
+in
+    opened
+        andalso column
+        andalso seen.run
+        andalso seen.word
+        andalso seen.table
+        andalso seen.code
+        andalso image
+end
+
+fun selftest_link_peek_wrap(pf: !Ingress | r: !Rend, root: string): bool = let
+    val state = selftest_peek_wrap_state(pf | root)
+    val f = font_open()
+    val native = workspace_font_start(pf | f)
+    var app = APP(state)
+    val ok = selftest_peek_wrap_run(pf | app, f, r)
+    val () = font_free(f)
+    val+ ~APP(s) = app
+    val () = selftest_search_release(s)
+in
+    native andalso ok
+end
+
 fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val state = selftest_peek_state(pf | root)
     val f = font_open()
@@ -920,6 +1171,10 @@ fun selftest_link_peek(pf: !Ingress | r: !Rend, root: string): int = let
     val+ ~APP(s) = app
     val () = selftest_search_release(s)
     val images = selftest_link_peek_images(pf | r, root)
+    val wrap = selftest_link_peek_wrap(pf | r, root)
 in
-    if native andalso ok andalso images then 1 else 0
+    if native andalso ok andalso images andalso wrap then
+        1
+    else
+        0
 end

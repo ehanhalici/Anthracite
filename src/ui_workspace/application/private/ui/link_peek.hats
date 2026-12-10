@@ -249,8 +249,8 @@ fun link_spot_is_note(spot: LinkSpot): bool =
     | LinkSpotNote() => true
     | LinkSpotNone() => false
 
-(* The box of the shown link: below the band of rows around the point, or above it; as wide
-   as the text column (wrap_columns) and at most peek_lines rows high. *)
+(* The box of the shown link: below the band of rows around the point, or above it; its text
+   column peek_columns wide and at most peek_lines rows high. *)
 fun link_peek_paint(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void = let
     val at = @{
         x = s.peek.at_x,
@@ -260,7 +260,7 @@ fun link_peek_paint(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos)
         h = h,
         lh = font_line_h(f)
     }: PeekPlace
-    val look = @{columns = s.run.wrap_columns, lines = s.run.peek_lines}: PeekLook
+    val look = @{columns = s.run.peek_columns, lines = s.run.peek_lines}: PeekLook
     val box = draw_link_peek(
         f,
         r,

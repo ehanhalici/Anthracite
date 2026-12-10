@@ -532,9 +532,9 @@ typedef PeekPlace = @{
     lh = PxNat
 }
 
-(* The box's size from the choices: the text column (wrap_columns) and the rows (peek_lines). *)
+(* The box's size from the choices: its text column (peek_columns) and rows (peek_lines). *)
 typedef PeekLook = @{
-    columns = TextColumns,
+    columns = PeekColumns,
     lines = PeekLines
 }
 
@@ -576,7 +576,7 @@ fun tabs_link_press(
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
    resolved and read through the frame's memo first. Its text is laid out in a column of
-   look.columns zero advances (narrowed to the window), again each frame until the images and
+   look.columns zero advances (peek_columns, narrowed to the window), again each frame until the images and
    embeds in it are answered (PeekSettling); the box is as high as the text, at most look.lines
    rows and the window's room, its text scrolled up as the note's PeekLaid says. An image the
    link names is shown at the column's width, narrower when it would be higher than the box may
