@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "data_ast/document/doc.sats"
 staload "data_text/utf8/utf8.sats"
+staload "flag.sats"
 
 (* Every + - on int below proves that its result fits: positions are at most the text length,
    a size (doc_text_len). *)
@@ -162,3 +163,28 @@ implement doc_codepoints_span(d, st, en) = let
 in
     if st < en then count(d, st, en, st, 0) else 0
 end
+
+(* Each step visits one of the n nodes. *)
+fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    off: int
+): void =
+    if i >= n then
+        ()
+    else let
+        prval () = doc_bounds(d)
+        val () =
+            if is_on(doc_node_collapsed_at(d, i))
+                andalso ige(off, doc_node_fold_body_start_at(d, i))
+                andalso ilt(off, doc_node_fold_end_at(d, i))
+            then
+                doc_toggle(d, i)
+            else
+                ()
+    in
+        reveal_loop(d, n, i + 1, off)
+    end
+
+implement doc_reveal(d, off) = reveal_loop(d, doc_node_count(d), 0, off)

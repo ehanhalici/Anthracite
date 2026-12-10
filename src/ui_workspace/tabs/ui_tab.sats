@@ -162,9 +162,6 @@ fun touch_doc(d: &Doc >> Doc): void
 (* now: the time of the jump (the shell's clock reading); the jumped-to line flashes from it. *)
 fun tabs_jump(ts: Tabs, idx: int, line: int, col: int, now: Instant): Tabs
 fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int, now: Instant): Tabs
-(* The byte offset of the next match of q in tab idx, or ~1 when there is none (or no such tab). *)
-fun tabs_find_doc(ts: !Tabs, idx: int, q: !Buf, from: int, dir: int): [r:int | r >= ~1] int(r)
-fun tabs_select_range(ts: Tabs, idx: int, st: int, en: int): Tabs
 fun tabs_select_word_at(ts: Tabs, idx: int, pos: int): Tabs
 (* The index of the tab whose path is p, or ~1 when no tab has it. *)
 fun tabs_find_path(ts: !Tabs, p: !Buf): [r:int | r >= ~1] int(r)

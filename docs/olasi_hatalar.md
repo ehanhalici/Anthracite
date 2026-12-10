@@ -50,7 +50,7 @@ Bu liste keyfî girdilerde hatasızlık garantisi değildir.
 
 - **Kanıt:** `ix_match.dats` `get_col_offset`, `first_pos = ~1` iken
   `buf_get32(omap, -1)` çağırıyordu (`graphics_selftest`).
-- **Düzeltme:** `first_pos >= 0` denetimi eklendi.
+- **Düzeltme:** `first_pos >= 0` denetimi eklendi. (`ix_match.dats` sonradan kaldırıldı.)
 
 Sessiz sınır dışı erişim politikası kaldırıldı; ardından dinamik ofsetli
 erişimcilerin (`buf_get`/`buf_set`/`buf_get32`/`buf_set32`/`buf_set_f32`/

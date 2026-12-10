@@ -23,11 +23,9 @@ fun free_search_bufs(hits: Buf, hmeta: Buf, scratch: Buf, imgpath: Buf): void = 
 in
 end
 
-fun free_index_bufs(ixf: IxFiles, ixs: Buf, ixp: Buf, ixb: Buf, ixq: Buf, hjump: Buf): void = let
+fun free_index_bufs(ixf: IxFiles, ixp: Buf, ixq: Buf, hjump: Buf): void = let
     val () = ix_files_free(ixf)
-    val () = buf_free(ixs)
     val () = buf_free(ixp)
-    val () = buf_free(ixb)
     val () = buf_free(ixq)
     val () = buf_free(hjump)
 in
@@ -96,7 +94,7 @@ implement app_free(pf | a) = let
     )
     val () = free_input_bufs(s.clip, s.promptb, s.query, s.tree, s.tmeta, s.topen)
     val () = free_search_bufs(s.hits, s.hmeta, s.scratch, s.imgpath)
-    val () = free_index_bufs(s.ixf, s.ixs, s.ixp, s.ixb, s.ixq, s.hjump)
+    val () = free_index_bufs(s.ixf, s.ixp, s.ixq, s.hjump)
     val () = free_font_bufs(s.fpaths, s.fnames, s.fmeta, s.font_path)
     val () = tab_hist_free(s.tab_hists)
     val () = keymap_free(s.keymap)

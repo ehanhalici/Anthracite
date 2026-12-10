@@ -448,6 +448,8 @@ fun doc_toggle_task(d: &Doc >> Doc, i: int): void
 (* The end / body start offset of a foldable node: line starts or the text length, so naturals. *)
 fun doc_node_fold_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [e:nat] int(e)
 fun doc_node_fold_body_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [e:nat] int(e)
+(* Unfolds every collapsed fold whose body holds the byte offset off. *)
+fun doc_reveal{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
 fun fold_has{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): bool
 fun fold_add{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void
 fun fold_del{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void

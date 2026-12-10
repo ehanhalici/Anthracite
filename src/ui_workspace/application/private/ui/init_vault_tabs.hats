@@ -40,9 +40,7 @@ fun reset_index_state(s: &App_record >> _): void = let
     val () = buffer_clear(s.hmeta)
     val () = s.hn := 0
     val () = ix_files_clear(s.ixf);
-    val () = buffer_clear(s.ixs);
     val () = buffer_clear(s.ixp)
-    val () = buffer_clear(s.ixb);
     val () = buffer_clear(s.ixq);
     val () = buffer_clear(s.hjump)
     val () = s.jump_line := ~1;
@@ -244,9 +242,7 @@ in
         hmeta = buf_make(APP_RECORD_MAKE_HMETA_INITIAL_BYTES),
         hn = 0,
         ixf = ix_files_make(),
-        ixs = buf_make(APP_RECORD_MAKE_IXS_INITIAL_BYTES),
         ixp = buf_make(APP_RECORD_MAKE_IXP_INITIAL_BYTES),
-        ixb = buf_make(APP_RECORD_MAKE_IXB_INITIAL_BYTES),
         ixq = buf_make(APP_RECORD_MAKE_IXQ_INITIAL_BYTES),
         hjump = buf_make(APP_RECORD_MAKE_HJUMP_INITIAL_BYTES),
         jump_line = ~1,

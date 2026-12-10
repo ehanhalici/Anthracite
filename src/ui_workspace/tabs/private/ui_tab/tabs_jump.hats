@@ -10,49 +10,6 @@ end
 
 implement tabs_jump(ts, idx, line, col, now) = tabs_jump_span(ts, idx, line, col, 0, now)
 
-(* The walk ends at cell idx. *)
-fun tabs_find_doc_walk{n,i:nat} .<n>. (
-    ts: !TabList(n),
-    idx: int(i),
-    q: !Buf,
-    from: int,
-    dir: int
-): [r:int | r >= ~1] int(r) =
-    case+ ts of
-    | TNil() => ~1
-    | TCons(doc, path, title, sc, rest) =>
-        if idx = 0 then
-            ix_doc_find(doc, q, from, dir)
-        else
-            tabs_find_doc_walk(rest, idx - 1, q, from, dir)
-
-(* A negative idx names no tab and finds the default. *)
-implement tabs_find_doc(ts, idx, q, from, dir) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        tabs_find_doc_walk(ts, i, q, from, dir)
-    else
-        ~1
-end
-
-fun doc_select_rng{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), st: int, en: int): void = let
-    val () = doc_reveal(doc, st)
-    val () = doc_set_caret_move(doc, st)
-    val () = doc_set_caret_extend(doc, en)
-in
-end
-
-implement tabs_select_range(ts, idx, st, en) = let
-    implement tab_at$work<>(doc, path, title, scroll) =
-        if ige(st, 0) then
-            doc_select_rng(doc, st, en)
-        else
-            ()
-in
-    tabs_at<>(ts, idx)
-end
-
 implement tabs_select_word_at(ts, idx, pos) = let
     implement tab_at$work<>(doc, path, title, scroll) = let
         val _ = doc_select_word_at(doc, pos)

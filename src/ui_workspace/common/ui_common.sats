@@ -90,7 +90,6 @@ fun meta_depth(meta: &Buf >> _, row: int): Option_vt(int)
    would cut the files of the root first. *)
 macdef MAX_TREE_ITEMS = 4000
 macdef MAX_TREE_DEPTH = 6
-macdef MAX_SEARCH_HITS = 200
 macdef MAX_DIR_ENTRIES = 65536
 
 datatype Sidebar =

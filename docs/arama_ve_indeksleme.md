@@ -71,12 +71,13 @@ sonra uygulanır; satır bir saniye vurgulanır. Olay beklemesi flash sonuna
 kadar süreli bekler ve giriş olmasa da temizleme karesi üretir; animasyon için
 sürekli busy-loop yapılmaz.
 
-## Eski indeks API'leri ve testler
+## Dosya kataloğu ve testler
 
-`ix_store`, `ix_fold`, `ix_query`, `ix_build`, `ix_match` dosya/sembol/Bloom ve
-eski yapılandırılmış sorgu sözleşmelerini korur; `ix_selftest` bunları sınar.
-Bu önek/filtre ayrıştırıcısı UI'nin varsayılan literal sorgu yolu değildir.
-UI kapalıyken arka planda AST indeksleme adımı çalıştırılmaz.
+`ix_store` vault dosya kataloğunu (yol, boyut, mtime kayıtları), `ix_build` ise bu
+kataloğu dolduran dizin yürüyüşünü sağlar; arama bu kataloğu dosya listesi olarak
+kullanır. Belge içi arama, bellek içi sembol/Bloom indeksi ve yapılandırılmış
+sorgu ayrıştırıcısı (eski `ix_fold`, `ix_query`, `ix_match`, `ix_selftest`) kaldırıldı;
+arama yalnız yukarıdaki literal yoldur. Arka planda AST indeksleme adımı çalıştırılmaz.
 
 `literal_search_contracts`, `search_results_contracts`, `search_geometry_contracts`
 ve `search_case_map_compiler_contracts` case ilişkileri, özgün ofsetler, literal

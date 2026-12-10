@@ -1,5 +1,5 @@
 (* The shell side of the search's requests (search/: literal patterns, the catalog walk, file
-   sources, the parallel merge, the indexed match): each request the search returns is
+   sources, the parallel merge): each request the search returns is
    answered through the door and handed back. The search decides what to read; these
    functions only run its requests. *)
 staload "mem.sats"
@@ -54,19 +54,3 @@ fun app_refresh_search(
     hmeta: &Buf >> _,
     hn: &int >> _
 ): void
-(* The indexed search (ix_match), its notes read through the door. *)
-fun app_ix_match_search(
-    pf: !Ingress | q: !Buf,
-    tabs: !Tabs,
-    ixf: !IxFiles,
-    ixp: !Buf,
-    ixb: &Buf >> _,
-    hits: &Buf >> _,
-    hmeta: &Buf >> _,
-    hjump: &Buf >> _,
-    hn: &int >> _,
-    nfiles_hit: &int >> _,
-    is_partial: &int >> _
-): void
-(* The search self test (ix_test), its fixture written through the door: 1 when every check passed. *)
-fun app_ix_selftest(pf: !Ingress | fixture_root: string): [r:nat | r <= 1] int(r)

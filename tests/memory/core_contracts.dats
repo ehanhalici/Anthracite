@@ -159,43 +159,12 @@ in
     check(ok andalso isolated)
 end
 
-fun bloom_bytes{n:nat} .<n>. (remaining: int(n), b: &Buf >> _, i: int, acc: int): int =
-    if remaining > 0 then let
-        val stored = ix_bloom_set_trigram(b, 0, i, CHAR_LOWER_A, CHAR_LOWER_Z)
-        val hit = ix_bloom_test_trigram(b, 0, i, CHAR_LOWER_A, CHAR_LOWER_Z)
-        val other = ix_bloom_test_trigram(b, 1, i, CHAR_LOWER_A, CHAR_LOWER_Z)
-        (* A file the filter holds no bytes for is never excluded. *)
-        val absent = ix_bloom_test_trigram(b, 2, i, CHAR_LOWER_A, CHAR_LOWER_Z)
-        val unstored = ix_bloom_set_trigram(b, 2, i, CHAR_LOWER_A, CHAR_LOWER_Z)
-    in
-        bloom_bytes(
-            remaining - 1,
-            b,
-            iadd(i, 1),
-            iadd(
-                acc,
-                check(stored andalso hit andalso not(other) andalso absent andalso not(unstored))
-            )
-        )
-    end else
-        acc
-
-fun test_bloom(): int = let
-    var b: Buf = buf_make(1)
-    val () = ix_bloom_ensure(b, 2)
-    val errors = bloom_bytes(256, b, 0, 0)
-    val () = buf_free(b)
-in
-    errors
-end
-
 implement main0() = let
     val before = mem_live()
     val memory = iadd(test_word_bytes(), test_resize_zero())
     val records = iadd(test_layout_records(), test_index_records())
-    val bloom = test_bloom()
     val ownership = check(ieq(before, mem_live()))
-    val errors = iadd(iadd(memory, records), iadd(bloom, ownership))
+    val errors = iadd(iadd(memory, records), ownership)
     val () = println!("event=core_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()

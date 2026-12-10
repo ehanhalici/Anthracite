@@ -603,10 +603,7 @@ implement app_selftest(pf | r, root) = let
     var d1 = buf_make(32)
     val () = buffer_append_string(d1, root)
     val search_ok =
-        if ieq(selftest_search(pf | d1), 1)
-            andalso ieq(app_ix_selftest(pf | root), 1)
-            andalso ieq(selftest_search_ui(pf | r, root), 1)
-        then
+        if ieq(selftest_search(pf | d1), 1) andalso ieq(selftest_search_ui(pf | r, root), 1) then
             1
         else
             0

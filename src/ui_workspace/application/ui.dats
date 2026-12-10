@@ -23,9 +23,7 @@ macdef APP_RECORD_MAKE_TMETA_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_TOPEN_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_HITS_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_HMETA_INITIAL_BYTES = 64
-macdef APP_RECORD_MAKE_IXS_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_IXP_INITIAL_BYTES = 64
-macdef APP_RECORD_MAKE_IXB_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_IXQ_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_HJUMP_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_SCRATCH_INITIAL_BYTES = 4096
@@ -111,12 +109,8 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/tabs/ui_tab_history.sats"
 staload "search/ix_store.sats"
-staload "search/ix_fold.sats"
-staload "search/ix_query.sats"
 staload "data_text/utf8/utf8.sats"
 staload "search/ix_build.sats"
-staload "search/ix_match.sats"
-staload "search/ix_test.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "core_runtime/performance.sats"

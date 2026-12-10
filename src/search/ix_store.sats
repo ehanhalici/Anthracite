@@ -16,31 +16,8 @@ macdef IX_F_DOCVER = 5
 macdef IX_F_SYMFIRST = 6
 macdef IX_F_SYMCOUNT = 7
 
-macdef IX_SYM_STRIDE = 8
-(* IX_SYM_STRIDE words of WORD32_BYTES. *)
-macdef IX_SYM_BYTES = 32
-macdef IX_S_FILE = 0
-macdef IX_S_KIND = 1
-macdef IX_S_START = 2
-macdef IX_S_END = 3
-macdef IX_S_LINE = 4
-macdef IX_S_TEXTOFF = 5
-macdef IX_S_TEXTLEN = 6
-macdef IX_S_AUX = 7
-
-macdef BLOOM_BYTES_PER_FILE = 256
-(* BLOOM_BYTES_PER_FILE bytes of BYTE_BITS bits. *)
-macdef BLOOM_BITS_PER_FILE = 2048
-
 macdef MAX_INDEX_FILES = 20000
 macdef MAX_INDEX_DEPTH = 12
-macdef MAX_HITS_PER_FILE = 8
-macdef MAX_SEARCH_HITS = 200
-
-macdef IX_JUMP_STRIDE = 3
-macdef IX_J_FILE = 0
-macdef IX_J_LINE = 1
-macdef IX_J_COL = 2
 
 (* The file catalog: n records of IX_FILE_STRIDE = 8 words (32 bytes) inside the
    capacity c, checked once where the table grows. A record id below n makes
@@ -83,51 +60,3 @@ fun ix_file_add(
     sfirst: int,
     scnt: int
 ): [id:nat | 32 * id + 32 <= SZ_MAX] int(id)
-
-(* The number of symbol records (IX_SYM_BYTES each) in the table. *)
-fun ix_sym_count(ixs: !Buf): [n:nat | 32 * n <= SZ_MAX] int(n)
-(* Appends a symbol record (nothing refers to a symbol by its id). *)
-fun ix_sym_add(
-    ixs: &Buf >> _,
-    fid: int,
-    kind: int,
-    st: int,
-    en: int,
-    line: int,
-    toff: int,
-    tlen: int,
-    aux: int
-): void
-
-(* The filters of at most BLOOM_FILES_MAX files fit a size (256 bytes each). *)
-stadef BLOOM_FILES_MAX = 4194303
-(* A byte of a trigram. *)
-typedef TrigramByte = [v:nat | v < 256] int(v)
-
-(* The filter holds BLOOM_BYTES_PER_FILE bytes for each of the first nfiles files. *)
-fun ix_bloom_ensure{n:nat | n <= BLOOM_FILES_MAX}(ixb: &Buf >> _, nfiles: int(n)): void
-(* The filter of file fid holds BLOOM_BYTES_PER_FILE bytes. true when the bits were
-   stored; false when the filter has no bytes for that file (the file is then
-   never excluded by ix_bloom_test_trigram). *)
-fun ix_bloom_set_bytes{f:nat}(
-    ixb: &Buf >> _,
-    fid: int(f),
-    b0: TrigramByte,
-    b1: TrigramByte,
-    b2: TrigramByte
-): bool
-(* false only when the filter proves the file does not hold the trigram; true
-   when it may, and also when the filter has no bytes for the file (nothing to
-   exclude it with). *)
-fun ix_bloom_test_bytes{f:nat}(
-    ixb: &Buf >> _,
-    fid: int(f),
-    b0: TrigramByte,
-    b1: TrigramByte,
-    b2: TrigramByte
-): bool
-(* The same over plain ints (tests/memory): a component outside 0..255 is no byte of a
-   trigram, so nothing is stored (false) and the file is not excluded (true); a negative fid
-   names no filter (the same answers). *)
-fun ix_bloom_set_trigram{f:int}(ixb: &Buf >> _, fid: int(f), b0: int, b1: int, b2: int): bool
-fun ix_bloom_test_trigram{f:int}(ixb: &Buf >> _, fid: int(f), b0: int, b1: int, b2: int): bool

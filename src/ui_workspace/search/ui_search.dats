@@ -4,13 +4,6 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 
-(* Initial allocation policy; capacities are measured in bytes. *)
-macdef REFRESH_SEARCH_IXF_INITIAL_BYTES = 64
-macdef REFRESH_SEARCH_IXS_INITIAL_BYTES = 64
-macdef REFRESH_SEARCH_IXP_INITIAL_BYTES = 64
-macdef REFRESH_SEARCH_IXB_INITIAL_BYTES = 64
-macdef REFRESH_SEARCH_HJUMP_INITIAL_BYTES = 64
-
 staload "mem.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
@@ -24,10 +17,7 @@ staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "search/ix_store.sats"
-staload "search/ix_fold.sats"
-staload "search/ix_query.sats"
 staload "search/ix_build.sats"
-staload "search/ix_match.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_results.sats"
 staload "search/parallel/search_parallel.sats"

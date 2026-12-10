@@ -1,17 +1,8 @@
 #define ATS_DYNLOADFLAG 0
 
 staload "mem.sats"
-staload "data_ast/document/doc.sats"
 staload "search/ix_store.sats"
 staload "effect/need.sats"
-
-fun ix_extract_doc{nD1,tD1,fi:nat}(
-    d: !DocOf(nD1, tD1),
-    fid: int(fi),
-    ixs: &Buf >> _,
-    ixp: &Buf >> _,
-    ixb: &Buf >> _
-): void
 
 (* The vault walk of the search catalog reads nothing itself: depth first, each directory is
    one NeedDir, then one batch of NeedStamp for its notes (the .md files) among the entries the walk

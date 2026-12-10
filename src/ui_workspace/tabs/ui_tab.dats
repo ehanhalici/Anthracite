@@ -14,7 +14,6 @@ staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
-staload "search/ix_match.sats"
 
 #include "common.hats"
 #include "foundation/checked_ix.hats"
