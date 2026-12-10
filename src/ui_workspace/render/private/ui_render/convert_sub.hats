@@ -393,13 +393,30 @@ in
     end
 end
 
+(* Node x or one of its ancestors is bold emphasis (a table header row also carries the bold
+   style, but no KBold). A parent precedes its child in the node table, so the index falls
+   each step. *)
+fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x)): bool =
+    if is_kind(doc_node_kind_at(d, x), KBold) then
+        true
+    else let
+        val p = doc_node_parent_at(d, x)
+    in
+        if p >= 0 then
+            (if p < x then in_strong(d, p) else false)
+        else
+            false
+    end
+
 (* The colour of a leaf by its kind and inline style, the same in both views. *)
 fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): uint =
+): uint = let
+    val strong = iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
+in
     if is_kind(k, KMark) then
         col_muted()
     else if is_kind(k, KTag) then
@@ -407,10 +424,10 @@ fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     else if is_kind(parent_kind(d, i), KFnInline) then
         col_link()
     else if iand(style, STYLE_LINK) != 0 then
-        col_link()
+        (if strong then COL_BOLD_LINK else col_link())
     else if iand(style, STYLE_HIGH) != 0 then
         col_hightxt()
-    else if iand(style, STYLE_BOLD) != 0 then
+    else if strong then
         COL_BOLD
     else if iand(style, STYLE_ITALIC) != 0 then
         col_task()
@@ -424,6 +441,7 @@ fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
         col_heading()
     else
         kind_col(k)
+end
 
 (* The colour of a leaf on a read line: titles, list marks and completed tasks first. *)
 fun leaf_color_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
