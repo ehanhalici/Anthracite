@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/doc_pixel.sats"
 
 fun layout_open(): Buf
 fun layout_dispose(layout: Buf): void
@@ -15,6 +16,13 @@ fun layout_node_put_y(layout: &Buf >> _, index: int, y: int, line_count: int): v
 fun layout_node_y(layout: &Buf >> _, index: int, line_count: int): [y:nat] int(y)
 fun layout_cache_matches(layout: &Buf >> _, version: int, key: int, mode: int): bool
 fun layout_cache_height(layout: &Buf >> _): [h:nat] int(h)
+(* The stored coordinates as document coordinates (foundation/doc_pixel.sats): a y, a line's step or
+   a node's height, the cached document height. A record outside the table reads 0. *)
+fun layout_line_top(layout: &Buf >> _, index: int, line_count: int): DocPx
+fun layout_line_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
+fun layout_node_top(layout: &Buf >> _, index: int, line_count: int): DocPx
+fun layout_node_extent(layout: &Buf >> _, index: int, line_count: int): DocPx
+fun layout_cache_extent(layout: &Buf >> _): DocPx
 fun layout_cache_store(
     layout: &Buf >> _,
     version: int,

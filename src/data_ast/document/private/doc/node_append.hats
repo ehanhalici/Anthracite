@@ -245,6 +245,15 @@ implement doc_layout_cache_height(d) =
             height
         end
 
+implement doc_layout_cache_extent(d) =
+    case+ d of
+    | @DOC(s) => let
+            val height = layout_cache_extent(s.lay)
+        in
+            fold@(d);
+            height
+        end
+
 implement doc_layout_cache_store(d, version, key, height, mode, wrap) = let
     val @(r0, r1) = doc_raw_lines(d, mode)
     val visual = doc_visual_active(d)

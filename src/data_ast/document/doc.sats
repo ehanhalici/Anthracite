@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/doc_pixel.sats"
 staload "effect/need.sats"
 staload "flag.sats"
 staload "foundation/int_kinds.sats"
@@ -181,6 +182,9 @@ fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredW
 fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
 fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
 fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [y:nat] int(y)
+(* The node's y and height as document coordinates (foundation/doc_pixel.sats). *)
+fun doc_node_top_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): DocPx
+fun doc_node_extent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): DocPx
 fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
 fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredWord
 
@@ -370,6 +374,9 @@ fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] in
 fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [y:nat] int(y)
 fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
+(* The line's y and step as document coordinates. *)
+fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
+fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat] int(l)
 (* doc_line_of(d, off) found by walking forward from `line`: a sweep over offsets that do not
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a

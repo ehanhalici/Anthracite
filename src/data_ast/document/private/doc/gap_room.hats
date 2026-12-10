@@ -77,6 +77,24 @@ implement doc_line_step(d, i) =
             v
         end
 
+implement doc_line_top(d, i) =
+    case+ d of
+    | @DOC(s) => let
+            val v = layout_line_top(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            v
+        end
+
+implement doc_line_extent(d, i) =
+    case+ d of
+    | @DOC(s) => let
+            val v = layout_line_extent(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            v
+        end
+
 (* Line start words: word_store grows the table to hold word ln (a no-op when it
    already does) and rejects a negative ln visibly. *)
 fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = word_store(lines, ln, off)

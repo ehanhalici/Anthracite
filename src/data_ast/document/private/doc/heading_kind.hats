@@ -486,6 +486,24 @@ implement doc_node_y_at(d, i) =
             y
         end
 
+implement doc_node_extent_at(d, i) =
+    case+ d of
+    | @DOC(s) => let
+            val h = layout_node_extent(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            h
+        end
+
+implement doc_node_top_at(d, i) =
+    case+ d of
+    | @DOC(s) => let
+            val y = layout_node_top(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
+        in
+            fold@(d);
+            y
+        end
+
 fun doc_node_set_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), h: int): void = let
     val line_count = d_nlines(d)
     val () = ensure_layout_capacity(d, layout_node_need(i, line_count))

@@ -144,11 +144,11 @@ fun rec_get{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
     what: string,
     b: !BufN(c),
     u: int(u)
-): [n:nat] int(n) =
+): DocPx =
     if 4 * u + 8 <= bufn_capacity(b) then
-        stored_int(what, stored_docpx(what, bufn_get32(b, u), bufn_get32(b, u + 1)))
+        stored_docpx(what, bufn_get32(b, u), bufn_get32(b, u + 1))
     else
-        0
+        llint_of_int(0)
 
 fun rec_put{c:nat}{u:nat | u <= LAYOUT_WORD_LIMIT + 2}(
     b: &BufN(c) >> BufN(c2),
@@ -261,9 +261,9 @@ in
     end
 end
 
-implement layout_line_y(layout, index, line_count) =
+implement layout_line_top(layout, index, line_count) =
     if ige(index, line_count) then
-        0
+        llint_of_int(0)
     else let
         val i = index_below(LAYOUT_RECORDS_BOUND, index)
     in
@@ -274,12 +274,12 @@ implement layout_line_y(layout, index, line_count) =
         in
             v
         end else
-            0
+            llint_of_int(0)
     end
 
-implement layout_line_step(layout, index, line_count) =
+implement layout_line_extent(layout, index, line_count) =
     if ige(index, line_count) then
-        0
+        llint_of_int(0)
     else let
         val i = index_below(LAYOUT_RECORDS_BOUND, index)
     in
@@ -290,7 +290,7 @@ implement layout_line_step(layout, index, line_count) =
         in
             v
         end else
-            0
+            llint_of_int(0)
     end
 
 (* Bytes of layout buffer a node record needs; an index or line count outside the table needs
@@ -361,7 +361,7 @@ end
 
 (* A node added since the last layout has no record yet: height and y are 0
    until the next layout stores them (explicit, not an out-of-bounds read). *)
-implement layout_node_height(layout, index, line_count) = let
+implement layout_node_extent(layout, index, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
     if l >= 0 then let
@@ -374,12 +374,12 @@ in
         in
             v
         end else
-            0
+            llint_of_int(0)
     end else
-        0
+        llint_of_int(0)
 end
 
-implement layout_node_y(layout, index, line_count) = let
+implement layout_node_top(layout, index, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
     if l >= 0 then let
@@ -392,9 +392,9 @@ in
         in
             v
         end else
-            0
+            llint_of_int(0)
     end else
-        0
+        llint_of_int(0)
 end
 
 fun cache_equal{c:nat | c >= 44}(b: !BufN(c), version: int, key: int, mode: int): bool =
@@ -413,14 +413,29 @@ in
     hit
 end
 
-implement layout_cache_height(layout) = let
+implement layout_cache_extent(layout) = let
     val () = lay_open(layout)
     val v =
         stored_docpx("cache_height", hdr_get(layout, LH_HEIGHT_HIGH), hdr_get(layout, LH_HEIGHT))
     val () = buf_unindex_var(layout)
 in
-    stored_int("cache_height", v)
+    v
 end
+
+(* The int faces read the same coordinates and narrow them (stored_int). *)
+implement layout_line_y(layout, index, line_count) =
+    stored_int("line_y", layout_line_top(layout, index, line_count))
+
+implement layout_line_step(layout, index, line_count) =
+    stored_int("line_step", layout_line_extent(layout, index, line_count))
+
+implement layout_node_height(layout, index, line_count) =
+    stored_int("node_height", layout_node_extent(layout, index, line_count))
+
+implement layout_node_y(layout, index, line_count) =
+    stored_int("node_y", layout_node_top(layout, index, line_count))
+
+implement layout_cache_height(layout) = stored_int("cache_height", layout_cache_extent(layout))
 
 fun cache_fill{c:nat | c >= 44}(
     b: !BufN(c),
