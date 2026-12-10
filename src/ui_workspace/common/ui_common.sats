@@ -167,15 +167,20 @@ macdef TEXT_COLUMNS_MAX_VALUE = 120
 
 typedef TextColumns = [c:int | TEXT_COLUMNS_MIN <= c; c <= TEXT_COLUMNS_MAX] int(c)
 
+(* The spaces one indent level takes (the range of OptIndent). *)
+typedef IndentSpaces = [s:int | 1 <= s; s <= 8] int(s)
+
 (* The caret's shape: a thin bar, or a block as wide as the character under it. *)
 datatype CaretShape =
     | CaretBar
     | CaretBlock
 
-(* What the renderer needs of the choices: the text column and the caret's shape. *)
+(* What the renderer needs of the choices: the text column, the caret's shape and the indent
+   level's width (the indent guides). *)
 typedef EditorLook = @{
     columns = TextColumns,
-    caret = CaretShape
+    caret = CaretShape,
+    indent = IndentSpaces
 }
 
 typedef RunPrefs = @{
@@ -192,7 +197,7 @@ typedef RunPrefs = @{
     tip_ms = OptValue,
     merge_scale = OptValue,
     merge_context = OptValue,
-    indent = OptValue,
+    indent = IndentSpaces,
     page_lines = OptValue,
     wheel_px = OptValue,
     wheel_rows = OptValue,

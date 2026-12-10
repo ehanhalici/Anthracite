@@ -280,6 +280,102 @@ fun gutter_color{l:nat}(line: int(l), caret: GutterCaret): uint =
     else
         COL_GUTTER_FAINT
 
+(* Whether the indent guides are drawn: in the edit view only. *)
+datatype GuideMode =
+    | GuidesOff
+    | GuidesOn
+
+(* One indent guide: a 1 px line down the whole line, at the x of the text offset p. *)
+fun draw_guide_at{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    p: int,
+    colx: int,
+    oy: int,
+    scroll: int,
+    yy: int,
+    step: int,
+    scratch: &Buf >> _
+): void = let
+    val pt = visual_offset_point(f, d, p, colx, oy, scroll, scratch)
+in
+    rend_rect(r, pt.x, yy, 1, step, col_tree_guide())
+end
+
+(* The guides of a line's leading spaces and tabs from p: one at every indent level, that is
+   where the count k of spaces since the last level (or tab) is 0. A tab starts a new level. *)
+fun draw_guides_m
+    {nD1,tD1:nat}
+    {p:nat}
+    {t:int | p <= t; t <= tD1}
+    {k:nat}
+    {s:int | k < s; s <= 8}
+    .<t-p>.
+(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    t: int(t),
+    k: int(k),
+    indent: int(s),
+    colx: int,
+    oy: int,
+    scroll: int,
+    yy: int,
+    step: int,
+    scratch: &Buf >> _
+): void =
+    if p < t then let
+        prval () = doc_bounds(d)
+        val b = doc_byte_at(d, p)
+    in
+        if b = 32 orelse b = 9 then let
+            val () =
+                if k = 0 then
+                    draw_guide_at(f, r, d, p, colx, oy, scroll, yy, step, scratch)
+                else
+                    ()
+            val next = (
+                if b = 9 then
+                    0
+                else if k + 1 < indent then
+                    k + 1
+                else
+                    0
+            ): [j:nat | j < s] int(j)
+        in
+            draw_guides_m(f, r, d, p + 1, t, next, indent, colx, oy, scroll, yy, step, scratch)
+        end else
+            ()
+    end else
+        ()
+
+(* The indent guides of a line with leading whitespace; a line without (a blank one too) has
+   none. *)
+fun draw_line_guides{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    line: int,
+    indent: IndentSpaces,
+    colx: int,
+    oy: int,
+    scroll: int,
+    yy: int,
+    step: int,
+    scratch: &Buf >> _
+): void = let
+    val t = doc_text_len(d)
+    val s = doc_line_start(d, line)
+in
+    if s < t then
+        draw_guides_m(f, r, d, s, t, 0, indent, colx, oy, scroll, yy, step, scratch)
+    else
+        ()
+end
+
 fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
@@ -310,6 +406,8 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     scroll: int,
     ph: int,
     caret: GutterCaret,
+    guides: GuideMode,
+    indent: IndentSpaces,
     scratch: &Buf >> _
 ): void = let
     val step = doc_line_step(d, line)
@@ -319,8 +417,15 @@ in
     in
         if ilt(yy, isub(oy, step)) orelse igt(yy, iadd(oy, ph)) then
             ()
-        else
+        else let
+            val () =
+                case+ guides of
+                | GuidesOn() =>
+                    draw_line_guides(f, r, d, line, indent, colx, oy, scroll, yy, step, scratch)
+                | GuidesOff() => ()
+        in
             draw_gutter_num(f, r, line, colx, yy, gutter_color(line, caret), scratch)
+        end
     end else
         ()
 end
@@ -336,12 +441,28 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     scroll: int,
     ph: int,
     caret: GutterCaret,
+    guides: GuideMode,
+    indent: IndentSpaces,
     scratch: &Buf >> _
 ): void =
     if li < en then let
-        val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, caret, scratch)
+        val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, caret, guides, indent, scratch)
     in
-        draw_gutter_range_m(f, r, d, li + 1, en, colx, oy, scroll, ph, caret, scratch)
+        draw_gutter_range_m(
+            f,
+            r,
+            d,
+            li + 1,
+            en,
+            colx,
+            oy,
+            scroll,
+            ph,
+            caret,
+            guides,
+            indent,
+            scratch
+        )
     end else
         ()
 
@@ -356,6 +477,8 @@ fun draw_line_gutter{nD1,tD1:nat}(
     scroll: int,
     lh: PxSumNat,
     caret: GutterCaret,
+    guides: GuideMode,
+    indent: IndentSpaces,
     scratch: &Buf >> _
 ): void = let
     val n = doc_nlines(d)
@@ -366,7 +489,21 @@ fun draw_line_gutter{nD1,tD1:nat}(
     val end_li = (if n < past then n else past): [k:nat | k <= DOC_LINE_MAX] int(k)
 in
     if start_li <= end_li then
-        draw_gutter_range_m(f, r, d, start_li, end_li, colx, oy, scroll, ph, caret, scratch)
+        draw_gutter_range_m(
+            f,
+            r,
+            d,
+            start_li,
+            end_li,
+            colx,
+            oy,
+            scroll,
+            ph,
+            caret,
+            guides,
+            indent,
+            scratch
+        )
     else
         ()
 end
@@ -403,7 +540,14 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
             doc_line_of(d, doc_caret(d))
         else
             ~1
-    val () = draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, caret, scratch)
+    (* the guides read the visual rows: the edit view brings them up to date first *)
+    val guides =
+        if is_view_edit(viewmode) andalso visual_layout_refresh(f, r, d) then
+            GuidesOn()
+        else
+            GuidesOff()
+    val () =
+        draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, caret, guides, look.indent, scratch)
     val show_sel = is_view_read(viewmode) orelse doc_cursor_active(d)
     val () =
         if show_sel then

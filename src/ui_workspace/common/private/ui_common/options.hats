@@ -257,6 +257,10 @@ fun text_columns_clamp{i:int}(x: int(i)): TextColumns =
     else
         x
 
+(* The indent's choice in its own range (the one of opt_min and opt_max, in the type). *)
+fun indent_spaces_clamp{i:int}(x: int(i)): IndentSpaces =
+    if x < 1 then 1 else if x > 8 then 8 else x
+
 (* The record with the field of o replaced by x brought into its range. *)
 fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
     var r: RunPrefs = run
@@ -275,7 +279,7 @@ fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
         | OptTipMs() => r.tip_ms := opt_clamp(o, x)
         | OptMergeScale() => r.merge_scale := opt_clamp(o, x)
         | OptMergeContext() => r.merge_context := opt_clamp(o, x)
-        | OptIndent() => r.indent := opt_clamp(o, x)
+        | OptIndent() => r.indent := indent_spaces_clamp(x)
         | OptPageLines() => r.page_lines := opt_clamp(o, x)
         | OptWheelPx() => r.wheel_px := opt_clamp(o, x)
         | OptWheelRows() => r.wheel_rows := opt_clamp(o, x)
@@ -298,6 +302,7 @@ implement opt_on(run, o) = opt_get(run, o) <> 0
 (* 0 is the bar, 1 the block (the range of OptCursorShape). *)
 fun caret_shape_of(v: OptValue): CaretShape = if v > 0 then CaretBlock() else CaretBar()
 
-implement editor_look(run) = @{columns = run.wrap_columns, caret = caret_shape_of(run.cursor_shape)}
+implement editor_look(run) =
+    @{columns = run.wrap_columns, caret = caret_shape_of(run.cursor_shape), indent = run.indent}
 
 implement editor_look_default() = editor_look(run_prefs_default())
