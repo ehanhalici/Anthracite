@@ -3,7 +3,7 @@ staload "foundation/arith.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 
-macdef VISUAL_ROW_WORDS = 9
+macdef VISUAL_ROW_WORDS = 10
 macdef VISUAL_ROW_START = 0
 macdef VISUAL_ROW_FINISH = 1
 macdef VISUAL_ROW_WIDTH = 2
@@ -13,10 +13,11 @@ macdef VISUAL_ROW_PX = 5
 macdef VISUAL_ROW_HEIGHT = 6
 macdef VISUAL_ROW_ASCENT = 7
 macdef VISUAL_ROW_TOP = 8
-(* 36 bytes per row: 36 * VISUAL_ROW_MAX_COUNT stays below 2^31 (int32 byte offsets). *)
-macdef VISUAL_ROW_MAX_COUNT = 59652323
+macdef VISUAL_ROW_INDENT = 9
+(* 40 bytes per row: 40 * VISUAL_ROW_MAX_COUNT stays below 2^31 (int32 byte offsets). *)
+macdef VISUAL_ROW_MAX_COUNT = 53687091
 
-stadef VISUAL_ROW_MAX_S = 59652323
+stadef VISUAL_ROW_MAX_S = 53687091
 
 (* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
 macdef VISUAL_LINE_COUNT_BOUND = 268435456
@@ -28,10 +29,10 @@ macdef VISUAL_ROW_PLAN_CACHE_ENTRIES = 4096
 stadef VISUAL_ROW_PLAN_SLOTS = 4096
 
 (* A row index is below this bound (the row table never holds VISUAL_ROW_MAX_COUNT + 1 rows):
-   a caller's row index is parsed once against it, and 36 * row stays below 2^31. *)
-macdef VISUAL_ROW_INDEX_BOUND = 59652324
+   a caller's row index is parsed once against it, and 40 * row stays below 2^31. *)
+macdef VISUAL_ROW_INDEX_BOUND = 53687092
 
-stadef VISUAL_ROW_INDEX_BOUND_S = 59652324
+stadef VISUAL_ROW_INDEX_BOUND_S = 53687092
 
 macdef VISUAL_ROW_PLAN_BUDGET_BYTES = 67108864LL
 (* A line that has not been shaped yet holds one placeholder row covering the
@@ -67,6 +68,9 @@ typedef VisualKey = @{
 
 (* `build` identifies one VisualRows construction (not compared by visual_rows_matches):
    results shaped by workers for an older build are discarded. *)
+(* indent: pixels between the column's leading edge and the row (the left edge, or the right
+   edge of a right-to-left row): the hanging indent of a continuation row of a wrapped line that
+   starts with blanks (the width of those blanks), 0 for every first row and for unwrapped lines. *)
 typedef VisualRow = @{
     start = int,
     finish = int,
@@ -76,7 +80,8 @@ typedef VisualRow = @{
     px = int,
     height = int,
     ascent = int,
-    top = int
+    top = int,
+    indent = int
 }
 
 datavtype VisualPlanSlot =

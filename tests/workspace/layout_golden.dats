@@ -36,7 +36,8 @@ staload "support/test_os_airlock.sats"
 
 #define FONT_PIXELS 16
 #define FIRST_FIXTURE 7
-#define ROW_BYTES 36
+(* VISUAL_ROW_WORDS words of 4 bytes. *)
+#define ROW_BYTES 40
 #define SCRATCH_BYTES 256
 #define SWEEP_FIRST 24
 #define SWEEP_LAST 400
@@ -120,11 +121,18 @@ in
 end
 
 (* ---- printing ---- *)
+(* A hanging indent is printed only where a row has one, so rows without it read as before. *)
+fun indent_note(indent: int): void =
+    if ieq(indent, 0) then
+        print_newline()
+    else
+        println!(" indent=", indent)
+
 fun row_dump(rows: !VisualRows, i: int): void = let
     val @(ok, r) = visual_rows_at(rows, i)
 in
-    if ok then
-        println!(
+    if ok then (
+        print!(
             "  row ",
             i,
             " src=",
@@ -143,8 +151,9 @@ in
             r.ascent,
             " top=",
             r.top
-        )
-    else
+        );
+        indent_note(r.indent)
+    ) else
         println!("  row ", i, " missing")
 end
 

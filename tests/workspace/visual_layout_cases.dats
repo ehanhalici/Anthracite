@@ -677,6 +677,158 @@ in
     errors
 end
 
+(* Hanging indent: the rows of one line, the first at the column edge, every later one `hang`
+   after it and no wider than the view minus that hang. *)
+fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, acc: Nat): Nat =
+    if left = 0 then
+        acc
+    else let
+        val @(ok, row) = visual_rows_at(rows, i)
+        val+ VisualRows(t, m, l, data, count, key, plans) = rows
+        val indent = (if ieq(row.ordinal, 0) then 0 else hang): int
+        val fits = ile(iadd(row.width, row.indent), key.width)
+        val correct = ok andalso ieq(row.indent, indent) andalso fits
+        val () =
+            if correct then
+                ()
+            else
+                println!(
+                    "event=hanging_indent status=failed row=",
+                    i,
+                    " ordinal=",
+                    row.ordinal,
+                    " indent=",
+                    row.indent,
+                    " expected=",
+                    indent,
+                    " width=",
+                    row.width
+                )
+    in
+        hang_rows(left - 1, rows, iadd(i, 1), hang, acc + test_miss(correct))
+    end
+
+(* Line `line` wraps (two rows or more) and its rows hang by `hang`. *)
+fun line_hangs(rows: !VisualRows, line: int, hang: int): Nat = let
+    val @(ok_first, first) = visual_rows_first(rows, line)
+    val @(ok_count, count) = visual_rows_count(rows, line)
+    val n = airlock_int(count)
+in
+    if n < 2 then let
+        val () = println!("event=hanging_indent status=failed reason=no_wrap line=", line)
+    in
+        1
+    end else if ok_first andalso ok_count then
+        hang_rows(n, rows, first, hang, 0)
+    else let
+        val () = println!("event=hanging_indent status=failed reason=no_wrap line=", line)
+    in
+        1
+    end
+end
+
+(* The hang of a line: the indent of its second row (0 when it has none). *)
+fun second_row(rows: !VisualRows, line: int): VisualRow = let
+    val @(ok_first, first) = visual_rows_first(rows, line)
+    val @(ok, row) = visual_rows_at(rows, iadd(first, 1))
+in
+    row
+end
+
+(* A continuation row starts at the column plus its indent: the caret at its first byte is
+   there, a click just right of that point lands on that byte, and the indent is the width of
+   the line's leading blanks (the caret after them on the first row, within the rounding of
+   one pixel). *)
+fun hang_points{nD1,tD1:nat}(
+    f: !Font,
+    d: !DocOf(nD1, tD1),
+    row: VisualRow,
+    blanks: int,
+    scratch: &Buf >> _
+): Nat = let
+    val colx = 20
+    val start = visual_offset_point(f, d, row.start, colx, 20, 0, scratch)
+    val after = visual_offset_point(f, d, blanks, colx, 20, 0, scratch)
+    val hit =
+        visual_click_source(f, d, iadd(start.x, 1), iadd(start.y, 2), colx, 20, 0, 24, scratch)
+    val () = println!(
+        "event=hanging_indent_points indent=",
+        row.indent,
+        " row_x=",
+        start.x,
+        " blank_x=",
+        after.x,
+        " click=",
+        hit,
+        " start=",
+        row.start
+    )
+in
+    test_miss(igt(row.indent, 0))
+        + test_miss(ieq(start.x, iadd(colx, row.indent)))
+        + test_miss(ile(iabs(isub(after.x, start.x)), 1))
+        + test_miss(ieq(hit, row.start))
+end
+
+fun hanging_checks{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), scratch: &Buf >> _): Nat = let
+    val state = doc_visual_take(d)
+    val result = (
+        case+ state of
+        | None_vt() => @(
+                1,
+                @{
+                    start = 0,
+                    finish = 0,
+                    width = 0,
+                    line = 0,
+                    ordinal = 0,
+                    px = 0,
+                    height = 0,
+                    ascent = 0,
+                    top = 0,
+                    indent = 0
+                }
+            )
+        | Some_vt(rows) => let
+                val spaces = second_row(rows, 0)
+                val tabs = second_row(rows, 1)
+                val errors =
+                    line_hangs(rows, 0, spaces.indent)
+                        + line_hangs(rows, 1, tabs.indent)
+                        + line_hangs(rows, 2, 0)
+                        + line_hangs(rows, 3, 0)
+                        + test_miss(igt(tabs.indent, 0))
+            in
+                @(errors, spaces)
+            end
+    ): @(Nat, VisualRow)
+    val () = doc_visual_put(d, state)
+in
+    result.0 + hang_points(f, d, result.1, 8, scratch)
+end
+
+(* Lines that start with eight spaces and with two tabs hang their continuation rows; a line
+   without blanks and one whose blanks take half the width or more do not. *)
+fun hanging_indent(f: !Font, r: !Rend): Nat = let
+    var d: Doc = doc_open()
+    val source = bytes(
+        "        sekiz boşlukla başlayan uzun bir satır sarıldığında alt satırları aynı girintiden başlar\n\t\tiki sekmeyle başlayan uzun bir satır da sarıldığında girintisini korur ve hizalı kalır\ngirintisiz uzun bir satır sarıldığında alt satırları sütunun sol kenarından başlar her zaman\n                                                            çok uzun girinti yarı genişliği aşınca asılı girinti uygulanmaz ve satır soldan sarılır\n"
+    )
+    val length = buf_len(source)
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    val () = doc_set_caret_move(d, 0)
+    val () = visual_layout_prepare(f, r, d, 240, ViewEdit)
+    val height = doc_layout_mode(d, 24, 0, 240)
+    var scratch: Buf = buf_make(256)
+    val errors = hanging_checks(f, d, scratch)
+    val () = println!("event=hanging_indent errors=", errors)
+    val () = buf_free(scratch)
+    val () = doc_free(d)
+in
+    errors
+end
+
 fun embed_fixture_fill{n:nat} .<n>. (
     left: int(n),
     child: &Buf >> _,
@@ -1634,6 +1786,7 @@ fun same_row(a: VisualRow, b: VisualRow): bool =
         andalso ieq(a.height, b.height)
         andalso ieq(a.ascent, b.ascent)
         andalso ieq(a.top, b.top)
+        andalso ieq(a.indent, b.indent)
 
 fun show_row(tag: string, r: VisualRow): void = let
     val () = print_string(tag)
@@ -1709,6 +1862,8 @@ fun deferred_text(d: &Doc >> Doc, lines: int): void = let
                     "## Başlık bölümü\n"
                 else if ieq(imod(i, 5), 0) then
                     "kısa satır\n"
+                else if ieq(imod(i, 3), 0) then
+                    "\t    Girintili uzun bir paragraf satırı **kalın** sözcüklerle sarıldığında alt satırları aynı girintiden başlamalıdır ki işçi yolu da denensin.\n"
                 else
                     "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
             val () = doc_insert(d, c_str_ptr(s), c_strlen(s))
@@ -1932,7 +2087,11 @@ implement native_visual_layout_cases(f, r) = let
     val delta = isub(mem_live(), before)
     val scale = wrap_scale(f, r, 64) + wrap_scale(f, r, 256) + wrap_scale(f, r, 1024)
     val clipping =
-        paragraph_bidi_rows(f, r) + owned_row_plans(f, r) + nested_clips(r) + warm_layout(f, r)
+        paragraph_bidi_rows(f, r)
+            + owned_row_plans(f, r)
+            + nested_clips(r)
+            + warm_layout(f, r)
+            + hanging_indent(f, r)
     val sequential = deferred_in_mode(f, r, "0")
     val parallel = deferred_in_mode(f, r, "1")
     val embedded = embedded_documents(f, r) + sequential + parallel

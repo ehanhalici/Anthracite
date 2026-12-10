@@ -85,12 +85,17 @@ in
     end
 end
 
+(* A row starts row.indent after the column's leading edge (its hanging indent): the left edge,
+   or for a right-to-left row the right edge, whose rows end row.indent before it. *)
 fun base_x(layout: !FontSpanLayout, row: VisualRow, width: int, colx: int): int =
-    if ieq(font_span_direction(layout), 1) then
-        (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
-        iadd(colx, imax(0, isub(width, row.width)))
-    else
-        colx
+    iadd(
+        colx,
+        if ieq(font_span_direction(layout), 1) then
+            (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
+            imax(0, isub(width, iadd(row.width, row.indent)))
+        else
+            row.indent
+    )
 
 (* The whole pixels covering a width in shaping units: 0 for 0, else ceil(units / 64), that is
    q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written units - ((units - q) - 1),

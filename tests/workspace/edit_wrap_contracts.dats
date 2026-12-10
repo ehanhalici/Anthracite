@@ -621,6 +621,7 @@ fun same_row(a: VisualRow, b: VisualRow): bool =
         andalso ieq(a.height, b.height)
         andalso ieq(a.ascent, b.ascent)
         andalso ieq(a.top, b.top)
+        andalso ieq(a.indent, b.indent)
 
 fun has_plan(rows: !VisualRows, i: int): bool = let
     val+ VisualRows(t, m, l, data, n, k, plans) = rows

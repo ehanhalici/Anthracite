@@ -35,19 +35,33 @@ staload "ui_workspace/visual/visual_layout.sats"
 datavtype ExactRow(L:int) =
     {r:nat | r <= L} ExactRow of (int(r), int, Option_vt(FontSpanLayout))
 
-fun units_to_pixels(units: int): int =
-    if ile(units, 0) then
-        0
-    else
-        iadd(
-            idiv(units, SHAPE_UNITS_PER_PIXEL),
-            if ieq(imod(units, SHAPE_UNITS_PER_PIXEL), 0) then
-                0
-            else
-                1
-        )
+(* A caller's int parsed once: a negative one reads ~1, and the caller rejects it. *)
+fun nat_gate(x: int): [k:int | ~1 <= k] int(k) = let
+    val k = airlock_int(x)
+in
+    if k >= 0 then k else ~1
+end
 
-fun span_pixels(layout: !FontSpanLayout): int = units_to_pixels(font_span_width(layout))
+(* The whole pixels covering a width in shaping units: 0 for 0, else ceil(units / 64), that is
+   q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written units - ((units - q) - 1),
+   which needs no upper bound on units. *)
+fun pixels_of{w:nat}(units: int(w)): [p:nat | p <= w] int(p) =
+    if units = 0 then
+        0
+    else let
+        val q = (units - 1) / SHAPE_UNITS_PER_PIXEL
+    in
+        units - ((units - q) - 1)
+    end
+
+(* A width of no units or less covers no pixel. *)
+fun units_to_pixels(units: int): [p:nat] int(p) = let
+    val k = nat_gate(units)
+in
+    if k > 0 then pixels_of(k) else 0
+end
+
+fun span_pixels(layout: !FontSpanLayout): int = pixels_of(font_span_width(layout))
 
 fun flag_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): [v:nat | v < 256] int(v) = let
     val+ WrapTables(flags, advances) = t
@@ -77,8 +91,11 @@ in
     bufn_free(advances)
 end
 
-fun span_extent_pixels{L,a,b:nat | a <= b; b <= L}(t: !WrapTablesOf(L), a: int(a), b: int(b)): int =
-    units_to_pixels(isub(advance_at(t, b), advance_at(t, a)))
+fun span_extent_pixels{L,a,b:nat | a <= b; b <= L}(
+    t: !WrapTablesOf(L),
+    a: int(a),
+    b: int(b)
+): [p:nat] int(p) = units_to_pixels(isub(advance_at(t, b), advance_at(t, a)))
 
 (* The first position j in [i, e] that is a boundary (flag > 0), or e. *)
 fun boundary{L,i,e:nat | i <= e; e <= L; L < SZ_MAX} .<e-i>. (
@@ -268,15 +285,17 @@ fun line_target_width_kind(k: NodeKind, default_w: int): int =
 
 typedef RowStyle = VisualRowStyle
 
-(* False: the row table is full (VISUAL_ROW_MAX_COUNT) and the row was not stored. *)
-fun append_known(
+(* False: the row table is full (VISUAL_ROW_MAX_COUNT) and the row was not stored. indent: the
+   row's hanging indent (VisualRow.indent). *)
+fun append_indented(
     rows: &VisualRows >> VisualRows,
     a: int,
     b: int,
     line: int,
     ordinal: int,
     width: int,
-    rs: RowStyle
+    rs: RowStyle,
+    indent: int
 ): bool =
     visual_rows_append(
         rows,
@@ -289,9 +308,21 @@ fun append_known(
             px = rs.px,
             height = rs.height,
             ascent = rs.ascent,
-            top = rs.top
+            top = rs.top,
+            indent = indent
         }
     )
+
+(* A row that starts at the column edge: a first row, or the one row of a line. *)
+fun append_known(
+    rows: &VisualRows >> VisualRows,
+    a: int,
+    b: int,
+    line: int,
+    ordinal: int,
+    width: int,
+    rs: RowStyle
+): bool = append_indented(rows, a, b, line, ordinal, width, rs, 0)
 
 fun put_opt_layout(plans: !VisualPlans, count: int, opt: Option_vt(FontSpanLayout)): void =
     case+ opt of
@@ -331,9 +362,77 @@ fun progress{L,s,r:nat | s < L; r <= L; L < SZ_MAX}(
     e: int(L)
 ): [x:nat | s + 1 <= x; x <= L] int(x) = if r > s then r else s + 1
 
-(* Rows of one paragraph of L bytes at base: s is the start of the next row; a row always
-   ends past s, so L - s shrinks, and the rows before it (ordinal) are at most s. False: the row
-   table filled up (rows already stored stay). *)
+(* The continuation rows of a wrapped line (ordinal >= 1): the width they wrap to and the hanging
+   indent they start after (VisualRow.indent). A line that starts with blanks hangs its
+   continuation rows under its first non-blank byte; any other line wraps them like its first row
+   (indent 0). *)
+typedef RowHang = @{
+    width = int,
+    indent = int
+}
+
+(* Blanks (spaces and tabs) at the start of a paragraph of L bytes held in b: positions i..j-1
+   are blanks, j <= L. *)
+fun blanks_from{c,L,i:nat | i <= L} .<L-i>. (
+    b: !BufN(c),
+    e: int(L),
+    i: int(i)
+): [j:nat | i <= j; j <= L] int(j) =
+    if i >= e then
+        i
+    else if i >= bufn_len(b) then
+        i
+    else let
+        val v = bufn_get(b, i)
+    in
+        if v = CHAR_SPACE then
+            blanks_from(b, e, i + 1)
+        else if v = CHAR_TAB then
+            blanks_from(b, e, i + 1)
+        else
+            i
+    end
+
+fun leading_blanks{L:nat}(source: !Buf, e: int(L)): [j:nat | j <= L] int(j) = let
+    val () = buf_index_borrow(source)
+    val j = blanks_from(source, e, 0)
+    val () = buf_unindex_borrow(source)
+in
+    j
+end
+
+(* The hang of a paragraph of L bytes whose first row wraps to `target`: its leading blanks as
+   shaped (the prefix advance of the wrap tables, so tabs and spaces both measure as drawn). A
+   hang of half the target or more is not taken (continuation rows of a few bytes would follow):
+   the rows then wrap to the target from the column edge. *)
+fun line_hang{L:nat | L < SZ_MAX}(
+    t: !WrapTablesOf(L),
+    e: int(L),
+    source: !Buf,
+    target: int
+): RowHang = let
+    val none = @{width = target, indent = 0}: RowHang
+    val lead = leading_blanks(source, e)
+in
+    if lead = 0 then
+        none
+    else let
+        val indent = span_extent_pixels(t, 0, lead)
+        val width = nat_gate(target)
+    in
+        if width <= 0 then
+            none
+        else if indent > 0 andalso indent < width - indent then
+            @{width = width - indent, indent = indent}
+        else
+            none
+    end
+end
+
+(* Rows of one paragraph of L bytes at base: s is the start of the next row, which wraps to
+   row_w and starts row_indent after the column edge; every row after it takes the hang. A row
+   always ends past s, so L - s shrinks, and the rows before it (ordinal) are at most s. False:
+   the row table filled up (rows already stored stay). *)
 fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
     f: !Font,
     rows: &VisualRows >> VisualRows,
@@ -344,7 +443,9 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
     e: int(L),
     line: int,
     ordinal: int(o),
-    target_w: int,
+    row_w: int,
+    row_indent: int,
+    hang: RowHang,
     rs: RowStyle
 ): bool =
     if s >= e then
@@ -352,18 +453,60 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
     else let
         val+ VisualRows(text, map, lines, data, count, key, plans) = rows
         val next = boundary(t, s + 1, e)
-        val candidate = fit(t, s, e, next, s, s, target_w)
+        val candidate = fit(t, s, e, next, s, s, row_w)
         val+ ~ExactRow(endpos, width, opt_layout) =
-            row_fit_measure(f, analysis, t, s, candidate, e, target_w)
+            row_fit_measure(f, analysis, t, s, candidate, e, row_w)
         val () = put_opt_layout(plans, count, opt_layout)
         val next_s = progress(s, endpos, e)
-        val stored = append_known(rows, iadd(base, s), iadd(base, next_s), line, ordinal, width, rs)
+        val stored = append_indented(
+            rows,
+            iadd(base, s),
+            iadd(base, next_s),
+            line,
+            ordinal,
+            width,
+            rs,
+            row_indent
+        )
     in
         if stored then
-            line_rows(f, rows, analysis, t, base, next_s, e, line, ordinal + 1, target_w, rs)
+            line_rows(
+                f,
+                rows,
+                analysis,
+                t,
+                base,
+                next_s,
+                e,
+                line,
+                ordinal + 1,
+                hang.width,
+                hang.indent,
+                hang,
+                rs
+            )
         else
             false
     end
+
+(* The rows of a whole paragraph: the first one wraps to target at the column edge, the others
+   take the paragraph's hang. *)
+fun paragraph_rows{L:nat | L < SZ_MAX}(
+    f: !Font,
+    rows: &VisualRows >> VisualRows,
+    analysis: !NativeTextAnalysis,
+    t: !WrapTablesOf(L),
+    source: !Buf,
+    e: int(L),
+    line: int,
+    a: int,
+    target: int,
+    rs: RowStyle
+): bool = let
+    val hang = line_hang(t, e, source, target)
+in
+    line_rows(f, rows, analysis, t, a, 0, e, line, 0, target, 0, hang, rs)
+end
 
 fun mandatory_inside{L,i:nat | i <= L; L < SZ_MAX} .<L-i>. (
     t: !WrapTablesOf(L),
@@ -406,6 +549,7 @@ fun wrap_broken{L:nat | L < SZ_MAX}(
     analysis: !NativeTextAnalysis,
     layout: FontSpanLayout,
     t: !WrapTablesOf(L),
+    source: !Buf,
     e: int(L),
     line: int,
     a: int,
@@ -425,7 +569,7 @@ in
     else let
         val () = font_span_dispose(layout)
     in
-        line_rows(f, rows, analysis, t, a, 0, e, line, 0, target, rs)
+        paragraph_rows(f, rows, analysis, t, source, e, line, a, target, rs)
     end
 end
 
@@ -436,6 +580,7 @@ fun wrap_single(
     rows: &VisualRows >> _,
     analysis: !NativeTextAnalysis,
     layout: FontSpanLayout,
+    source: !Buf,
     line: int,
     a: int,
     b: int,
@@ -445,7 +590,7 @@ fun wrap_single(
     case+ font_span_wrap_metrics(layout, isub(b, a)) of
     | ~WrapMetricsReady(e, t) => let
             val () = tables_bounded(t)
-            val ok = wrap_broken(f, rows, analysis, layout, t, e, line, a, b, target, rs)
+            val ok = wrap_broken(f, rows, analysis, layout, t, source, e, line, a, b, target, rs)
         in
             let
                 val () = wrap_tables_free(t)
@@ -475,7 +620,7 @@ fun wrap_text(
     case+ font_text_wrap_metrics(f, source, isub(b, a)) of
     | ~WrapMetricsReady(e, t) => let
             val () = tables_bounded(t)
-            val ok = line_rows(f, rows, analysis, t, a, 0, e, line, 0, target, rs)
+            val ok = paragraph_rows(f, rows, analysis, t, source, e, line, a, target, rs)
         in
             let
                 val () = wrap_tables_free(t)
@@ -504,7 +649,7 @@ fun wrap_analyzed(
     val ok =
         case+ font_text_line_plan(f, analysis, 0, isub(b, a)) of
         | ~FontSpanAccepted(layout) =>
-            wrap_single(f, rows, analysis, layout, line, a, b, target, rs)
+            wrap_single(f, rows, analysis, layout, source, line, a, b, target, rs)
         | ~FontSpanRejected(error) => wrap_text(f, rows, analysis, source, line, a, b, target, rs)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
     val () = visual_paragraph_put(plans, line, VisualParagraph(analysis, a, isub(b, a), bytes))
@@ -713,13 +858,6 @@ in
     @{count = z, first = 0, last = ~1}
 end
 
-(* A caller's int parsed once: a negative one reads ~1, and the caller rejects it. *)
-fun nat_gate(x: int): [k:int | ~1 <= k] int(k) = let
-    val k = airlock_int(x)
-in
-    if k >= 0 then k else ~1
-end
-
 (* Sets the length of b to n; a negative n is rejected visibly and the length stays. *)
 fun extend_to(b: &Buf >> _, n: int): void = let
     val k = nat_gate(n)
@@ -826,7 +964,8 @@ fun no_old_line(): OldLine = let
         px = 0,
         height = 0,
         ascent = 0,
-        top = 0
+        top = 0,
+        indent = 0
     }
 in
     @{found = false, first = 0, count = 0, a = 0, b = 0, head = row}
@@ -945,7 +1084,8 @@ fun moved_row(row: VisualRow, delta: int, line: int): VisualRow =
         px = row.px,
         height = row.height,
         ascent = row.ascent,
-        top = row.top
+        top = row.top,
+        indent = row.indent
     }
 
 (* False: the row table filled up (VISUAL_ROW_MAX_COUNT). *)
@@ -1542,8 +1682,8 @@ in
     count
 end
 
-(* Row r owns words 9r .. 9r + 8 (VISUAL_ROW_WORDS = 9, 36 bytes); the caller proved 36 * (r + left) <= c once for the span. *)
-fun shift_rows{c,n,r:nat | 36 * (r + n) <= c; c <= SZ_MAX} .<n>. (
+(* Row r owns words 10r .. 10r + 9 (VISUAL_ROW_WORDS = 10, 40 bytes); the caller proved 40 * (r + left) <= c once for the span. *)
+fun shift_rows{c,n,r:nat | 40 * (r + n) <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     out: !BufN(c),
     row: int(r),
@@ -1555,15 +1695,15 @@ fun shift_rows{c,n,r:nat | 36 * (r + n) <= c; c <= SZ_MAX} .<n>. (
     else let
         val () = bufn_set32(
             out,
-            9 * row + VISUAL_ROW_START,
-            iadd(a, bufn_get32(out, 9 * row + VISUAL_ROW_START))
+            10 * row + VISUAL_ROW_START,
+            iadd(a, bufn_get32(out, 10 * row + VISUAL_ROW_START))
         )
         val () = bufn_set32(
             out,
-            9 * row + VISUAL_ROW_FINISH,
-            iadd(a, bufn_get32(out, 9 * row + VISUAL_ROW_FINISH))
+            10 * row + VISUAL_ROW_FINISH,
+            iadd(a, bufn_get32(out, 10 * row + VISUAL_ROW_FINISH))
         )
-        val () = bufn_set32(out, 9 * row + VISUAL_ROW_LINE, line)
+        val () = bufn_set32(out, 10 * row + VISUAL_ROW_LINE, line)
     in
         shift_rows(left - 1, out, row + 1, a, line)
     end
@@ -1577,7 +1717,7 @@ fun shift_span{c,r,n:nat}(
     a: int,
     line: int
 ): #[c2:nat] void = let
-    val () = bufn_reserve(out, g1int_mul(36, g1int_add(r, n)))
+    val () = bufn_reserve(out, g1int_mul(40, g1int_add(r, n)))
 in
     shift_rows(n, out, r, a, line)
 end
@@ -1684,7 +1824,7 @@ in
 end
 
 (* The row count is a natural number (visual_shaped_add parsed it); the first new row is the
-   current row total of the result table, a size over 36. *)
+   current row total of the result table, a size over 40. *)
 fun shaped_add_rows{n:nat}(
     shaped: &VisualShaped >> _,
     line: int,

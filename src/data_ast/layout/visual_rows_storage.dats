@@ -82,13 +82,13 @@ end
    buf_unindex_var switch them in place). Row records (VISUAL_ROW_WORDS words)
    are parsed once per record: the row index against the row count, the word
    indices inside a record are then proven from that single parse. *)
-fun row_word{c,b:nat | c <= SZ_MAX; 4 * b + 36 <= c}{f:nat | f < 9}(
+fun row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
     d: !BufN(c),
     b: int(b),
     f: int(f)
 ): int = bufn_get32(d, b + f)
 
-fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 36 <= c}(d: !BufN(c), b: int(b)): VisualRow =
+fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(d: !BufN(c), b: int(b)): VisualRow =
     @{
         start = row_word(d, b, 0),
         finish = row_word(d, b, 1),
@@ -98,7 +98,8 @@ fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 36 <= c}(d: !BufN(c), b: int(b)):
         px = row_word(d, b, 5),
         height = row_word(d, b, 6),
         ascent = row_word(d, b, 7),
-        top = row_word(d, b, 8)
+        top = row_word(d, b, 8),
+        indent = row_word(d, b, 9)
     }
 
 (* Row i of n: the data table is first given the capacity of its n records as a
@@ -115,10 +116,11 @@ fun no_row(): VisualRow =
         px = 0,
         height = 0,
         ascent = 0,
-        top = 0
+        top = 0,
+        indent = 0
     }
 
-fun row_read{c,n:nat | c <= SZ_MAX; 36 * n <= c}(
+fun row_read{c,n:nat | c <= SZ_MAX; 40 * n <= c}(
     d: !BufN(c),
     n: int(n),
     i: int
@@ -126,12 +128,12 @@ fun row_read{c,n:nat | c <= SZ_MAX; 36 * n <= c}(
     val k = index_below(n, i)
 in
     if k >= 0 then
-        @(true, row_read_at(d, 9 * k))
+        @(true, row_read_at(d, 10 * k))
     else
         @(false, no_row())
 end
 
-fun row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 36 <= c}(
+fun row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     d: !BufN(c),
     b: int(b),
     row: VisualRow
@@ -144,8 +146,9 @@ fun row_put_at{c,b:nat | c <= SZ_MAX; 4 * b + 36 <= c}(
     val () = bufn_set32(d, b + 5, row.px)
     val () = bufn_set32(d, b + 6, row.height)
     val () = bufn_set32(d, b + 7, row.ascent)
+    val () = bufn_set32(d, b + 8, row.top)
 in
-    bufn_set32(d, b + 8, row.top)
+    bufn_set32(d, b + 9, row.indent)
 end
 
 (* Record k is appended after the table is grown to hold it (k is below VISUAL_ROW_MAX_COUNT). *)
@@ -154,9 +157,9 @@ fun row_put{c,k:nat | k < VISUAL_ROW_MAX_S}(
     k: int(k),
     row: VisualRow
 ): #[c2:nat | c2 <= SZ_MAX] void = let
-    val () = bufn_reserve(d, 36 * k + 36)
+    val () = bufn_reserve(d, 40 * k + 40)
 in
-    row_put_at(d, 9 * k, row)
+    row_put_at(d, 10 * k, row)
 end
 
 (* Word w of a table, parsed once against the table's own capacity by a static
@@ -320,7 +323,7 @@ implement visual_rows_at(rows, i) = let
     val row = (
         if count >= 0 then let
             val () = buf_index_var(d)
-            val () = bufn_reserve(d, 36 * count)
+            val () = bufn_reserve(d, 40 * count)
             val r = row_read(d, count, i)
             val () = buf_unindex_var(d)
         in
