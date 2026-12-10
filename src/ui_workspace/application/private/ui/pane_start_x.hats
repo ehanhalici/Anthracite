@@ -358,7 +358,6 @@ in
             orelse split_cross
             orelse near_sb
             orelse hover_row_moved
-            orelse link_peek_moved_off(s, nx, ny)
     | DragTab() => true
     | DragFile() => true
     | DragSplit() => true

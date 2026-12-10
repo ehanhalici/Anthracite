@@ -69,15 +69,18 @@ typedef MouseEffects = @{
 fun mouse_effects_none(): MouseEffects = @{own_selection = Off, request_paste = Off}
 
 (* The note preview of the link under the pointer in reading mode (link_peek.hats). Idle: none
-   (the pointer is off the notes, or a press or a key closed it). Waiting: the pointer moved in
-   a note; at due_ns the link under it is looked for. Shown: a link's note is shown. *)
+   (the pointer is off the notes, or a press or a key closed it). Waiting: the pointer rests in
+   a note; at due_ns the link under it is looked for. Shown: a link's note is shown and the
+   pointer is on the link or on the box. Closing: the pointer left both; at due_ns the box
+   closes unless the pointer came back to one of them first. *)
 datatype PeekState =
       PeekIdle
     | PeekWaiting
     | PeekShown
+    | PeekClosing
 
-(* The point where the pointer rests (at_x, at_y, from the motion that started the wait); for a
-   shown preview the tab `tab` the link was found in, its node and its span on that row (left,
+(* The point where the pointer rests (at_x, at_y, from the motion that started the wait) and
+   where it was last (last_x, last_y); for a shown preview the tab `tab` the link was found in, its node and its span on that row (left,
    right, top, as tabs_link_spot gave them), the band of rows around the point the link may be
    in (row_lo, row_hi: a line height either way), and the box drawn last (0 wide before one
    is). *)
@@ -88,6 +91,8 @@ typedef LinkPeek = @{
     node = int,
     at_x = Px,
     at_y = Px,
+    last_x = Px,
+    last_y = Px,
     left = int,
     right = int,
     top = int,
@@ -104,6 +109,8 @@ fun link_peek_none(): LinkPeek =
         node = 0,
         at_x = 0,
         at_y = 0,
+        last_x = 0,
+        last_y = 0,
         left = 0,
         right = 0,
         top = 0,
@@ -256,8 +263,12 @@ vtypedef App_record = @{
     (* the cut name under the pointer (name_tip.hats) *)
     tip_key = int,
     tip_deadline_ns = lint,
-    (* the note preview of the link under the pointer (link_peek.hats) *)
+    (* the note preview of the link under the pointer (link_peek.hats): its state, the note it
+       holds, and the link's target as written (kept for the frames it is looked for again) *)
     peek = LinkPeek,
+    peek_note = PeekNote,
+    peek_rel = Buf,
+    peek_anchor = Buf,
     (* other programs' changes, and the merge they ask for *)
     watch = Watcher,
     (* the unsaved copies, which this program alone writes *)

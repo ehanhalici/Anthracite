@@ -63,6 +63,7 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
     | OptCounters() => ()
     | OptWrapColumns() => ()
     | OptCursorShape() => ()
+    | OptPeekLines() => ()
 
 fun settings_choose(pf: !Ingress | s: &App_record >> _, o: Opt, v: int): void = let
     val () = s.run := opt_set(s.run, o, v)

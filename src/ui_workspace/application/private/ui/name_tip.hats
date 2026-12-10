@@ -147,9 +147,11 @@ fun name_tip_find(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): Nam
     else
         name_tip_none()
 
-(* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. The cut
-   name's box and the link's note preview (link_peek.hats) wait the same. *)
-fun tip_due_at(s: &App_record): lint = s.now + ms_ns(s.run.tip_ms)
+(* When a wait of ms milliseconds that begins now ends. *)
+fun due_after(s: &App_record, ms: OptValue): lint = s.now + ms_ns(ms)
+
+(* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. *)
+fun tip_due_at(s: &App_record): lint = due_after(s, s.run.tip_ms)
 
 (* Another row restarts the wait; the same row's wait runs out at its deadline. *)
 fun name_tip_track(s: &App_record >> _, key: int): void =

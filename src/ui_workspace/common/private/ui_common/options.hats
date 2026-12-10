@@ -25,7 +25,8 @@ implement run_prefs_default() =
         jitter = 0,
         counters = 0,
         wrap_columns = TEXT_COLUMNS_DEFAULT,
-        cursor_shape = 0
+        cursor_shape = 0,
+        peek_lines = PEEK_LINES_DEFAULT
     }
 
 implement opt_at(i) =
@@ -75,8 +76,10 @@ implement opt_at(i) =
         OptCounters
     else if ieq(i, 22) then
         OptWrapColumns
-    else
+    else if ieq(i, 23) then
         OptCursorShape
+    else
+        OptPeekLines
 
 implement opt_get(run, o) =
     case+ o of
@@ -104,6 +107,7 @@ implement opt_get(run, o) =
     | OptCounters() => run.counters
     | OptWrapColumns() => run.wrap_columns
     | OptCursorShape() => run.cursor_shape
+    | OptPeekLines() => run.peek_lines
 
 implement opt_default(o) =
     case+ o of
@@ -131,6 +135,7 @@ implement opt_default(o) =
     | OptCounters() => 0
     | OptWrapColumns() => TEXT_COLUMNS_DEFAULT
     | OptCursorShape() => 0
+    | OptPeekLines() => PEEK_LINES_DEFAULT
 
 implement opt_min(o) =
     case+ o of
@@ -158,6 +163,7 @@ implement opt_min(o) =
     | OptCounters() => 0
     | OptWrapColumns() => TEXT_COLUMNS_MIN_VALUE
     | OptCursorShape() => 0
+    | OptPeekLines() => PEEK_LINES_MIN_VALUE
 
 implement opt_max(o) =
     case+ o of
@@ -185,6 +191,7 @@ implement opt_max(o) =
     | OptCounters() => 1
     | OptWrapColumns() => TEXT_COLUMNS_MAX_VALUE
     | OptCursorShape() => 1
+    | OptPeekLines() => PEEK_LINES_MAX_VALUE
 
 implement opt_key(o) =
     case+ o of
@@ -212,6 +219,7 @@ implement opt_key(o) =
     | OptCounters() => "\"worker_counters\""
     | OptWrapColumns() => "\"wrap_columns\""
     | OptCursorShape() => "\"cursor_shape\""
+    | OptPeekLines() => "\"peek_lines\""
 
 implement opt_kind(o) =
     case+ o of
@@ -239,6 +247,7 @@ implement opt_kind(o) =
     | OptCounters() => "config.prefs.worker_counters"
     | OptWrapColumns() => "config.prefs.wrap_columns"
     | OptCursorShape() => "config.prefs.cursor_shape"
+    | OptPeekLines() => "config.prefs.peek_lines"
 
 (* v brought into the range of o: the one bound check of a stored choice. *)
 fun opt_clamp{i:int}(o: Opt, x: int(i)): OptValue = let
@@ -254,6 +263,15 @@ fun text_columns_clamp{i:int}(x: int(i)): TextColumns =
         TEXT_COLUMNS_MIN_VALUE
     else if x > TEXT_COLUMNS_MAX_VALUE then
         TEXT_COLUMNS_MAX_VALUE
+    else
+        x
+
+(* The preview's rows in their own range (the one of opt_min and opt_max, in the type). *)
+fun peek_lines_clamp{i:int}(x: int(i)): PeekLines =
+    if x < PEEK_LINES_MIN_VALUE then
+        PEEK_LINES_MIN_VALUE
+    else if x > PEEK_LINES_MAX_VALUE then
+        PEEK_LINES_MAX_VALUE
     else
         x
 
@@ -290,6 +308,7 @@ fun opt_store{i:int}(run: RunPrefs, o: Opt, x: int(i)): RunPrefs = let
         | OptCounters() => r.counters := opt_clamp(o, x)
         | OptWrapColumns() => r.wrap_columns := text_columns_clamp(x)
         | OptCursorShape() => r.cursor_shape := opt_clamp(o, x)
+        | OptPeekLines() => r.peek_lines := peek_lines_clamp(x)
     )
 in
     r

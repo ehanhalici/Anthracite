@@ -331,10 +331,15 @@ fun editor_item(i: int): SetItem =
     else if ieq(i, 5) then
         item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
     else if ieq(i, 6) then
-        item_heading("Fare")
+        item_choice(
+            OptPeekLines,
+            "Okuma görünümünde bağlantının üstünde beklenince açılan önizleme kutusunun yüksekliği."
+        )
     else if ieq(i, 7) then
-        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+        item_heading("Fare")
     else if ieq(i, 8) then
+        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+    else if ieq(i, 9) then
         item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
     else
         item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
@@ -413,7 +418,7 @@ fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
     | SetGeneral() => arith_add(GENERAL_FIXED, 6)
     | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
-    | SetEditor() => 10
+    | SetEditor() => 11
     | SetSaving() => 7
     | SetPerformance() => 8
     | SetAdvanced() => 7
@@ -457,6 +462,7 @@ fun opt_label(o: Opt): string =
     | OptCounters() => "Donanım sayaçları"
     | OptCursorShape() => "İmleç biçimi"
     | OptWrapColumns() => "Satır genişliği"
+    | OptPeekLines() => "Önizleme satır sayısı"
 
 fun opt_unit(o: Opt): string =
     case+ o of
@@ -473,6 +479,7 @@ fun opt_unit(o: Opt): string =
     | OptWheelRows() => " satır"
     | OptIndent() => " boşluk"
     | OptWrapColumns() => " karakter"
+    | OptPeekLines() => " satır"
     | OptCursorShape() => ""
     | OptAutosaveOn() => ""
     | OptWorkers() => ""
@@ -505,6 +512,7 @@ fun opt_step_up(o: Opt, v: int): int =
     | OptMergeScale() => 25
     | OptWheelPx() => 8
     | OptWrapColumns() => 10
+    | OptPeekLines() => 5
     | OptCursorShape() => 1
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
@@ -541,6 +549,7 @@ fun opt_step_down(o: Opt, v: int): int =
     | OptMergeScale() => 25
     | OptWheelPx() => 8
     | OptWrapColumns() => 10
+    | OptPeekLines() => 5
     | OptCursorShape() => 1
     | OptAutosaveOn() => 1
     | OptWorkers() => 1
@@ -595,6 +604,7 @@ fun opt_show(o: Opt): OptShow =
     | OptJitter() => opt_show_range(o)
     | OptCounters() => opt_show_range(o)
     | OptWrapColumns() => opt_show_range(o)
+    | OptPeekLines() => opt_show_range(o)
 
 fun opt_is_switch(o: Opt): bool =
     case+ opt_show(o) of
@@ -640,6 +650,7 @@ fun opt_limit(o: Opt): int =
     | OptCounters() => opt_max(o)
     | OptCursorShape() => opt_max(o)
     | OptWrapColumns() => opt_max(o)
+    | OptPeekLines() => opt_max(o)
 
 (* ---- Heights -------------------------------------------------------------------- *)
 

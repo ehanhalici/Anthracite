@@ -442,8 +442,7 @@ fun draw_image_viewer(
    a pane pw wide; it reads the rows only (no caret moves). LinkSpotNote is a wiki or markdown
    link to a note (an outside address, an embed and a link to its own note are not): its node,
    its span on the point's row (left, right) and that row's top; rel and anchor are its target
-   as written. draw_link_peek: the note rel names in a box below (x, below), or above `above`
-   when the window (w, h) ends first; PeekNothing while the note is a request not answered. *)
+   as written. *)
 datatype LinkSpotKind =
       LinkSpotNone
     | LinkSpotNote
@@ -465,8 +464,55 @@ typedef PeekFrame = @{
     x = Px,
     y = Px,
     w = PxNat,
-    h = PxNat
+    h = PxSumNat
 }
+
+(* Whether the held note has been laid out for the box yet. *)
+datatype PeekLaidState =
+      PeekUnlaid
+    | PeekLaidOut
+
+(* The held note's layout for the box: the width and line height it was laid out at, its
+   height, how far its text is scrolled up in the box and the most it may be (its height less
+   the box's inner height when it was drawn last). *)
+typedef PeekLaid = @{
+    laid = PeekLaidState,
+    width = Nat,
+    lh = PxNat,
+    height = Nat,
+    limit = Nat,
+    scroll = Nat
+}
+
+(* The note a shown preview holds while it is open. None: not looked for yet, or the request
+   for it is not answered. Missing: the link names no note. Held: the note (its document, its
+   resolved path and its source's stamp), taken from the embed cache and given back when the
+   preview closes (link_peek_release), laid out once for the box and drawn from there. *)
+datavtype PeekNote =
+    | PeekNoteNone of ()
+    | PeekNoteMissing of ()
+    | PeekNoteHeld of (Doc, Buf, EmbedSourceStamp, PeekLaid)
+
+(* Where the box goes: below (x, below), or above `above` when the window (w, h) ends first;
+   lh is the line height of the note's text. *)
+typedef PeekPlace = @{
+    x = Px,
+    below = PxSum,
+    above = PxSum,
+    w = PxPos,
+    h = PxPos,
+    lh = PxNat
+}
+
+(* The box's size from the choices: the text column (wrap_columns) and the rows (peek_lines). *)
+typedef PeekLook = @{
+    columns = TextColumns,
+    lines = PeekLines
+}
+
+datatype PeekWay =
+      PeekWayUp
+    | PeekWayDown
 
 fun tabs_link_spot(
     f: !Font,
@@ -483,18 +529,32 @@ fun tabs_link_spot(
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): LinkSpot
+
+(* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
+   resolved and read through the frame's memo first. Its text is laid out once in a column of
+   look.columns zero advances (narrowed to the window) and the box is at most look.lines rows
+   high, its text scrolled up as the note's PeekLaid says; PeekNothing while the note is a
+   request not answered or its layout waits for work. *)
 fun draw_link_peek(
     f: !Font,
     r: !Rend,
     rel: !Buf,
     anchor: !Buf,
-    x: Px,
-    below: PxSum,
-    above: PxSum,
-    w: PxPos,
-    h: PxPos,
-    lh: PxNat,
+    note: &PeekNote >> _,
+    at: PeekPlace,
+    look: PeekLook,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
 ): PeekFrame
+
+(* The preview closed: a held note goes back to the embed cache. *)
+fun link_peek_release(c: &Cache >> _, note: PeekNote): void
+(* The program ends: a held note is freed. *)
+fun link_peek_note_free(note: PeekNote): void
+(* A wheel notch over the box: the held note's text moves step pixels, inside its range. *)
+fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: Nat): void
+(* How far the held note's text is scrolled up (0 when none is held). *)
+fun link_peek_scrolled(note: !PeekNote): Nat
+(* The width the held note's rows were laid out at (0 when none is held). *)
+fun link_peek_laid_width(note: !PeekNote): Nat

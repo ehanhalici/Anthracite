@@ -1,13 +1,17 @@
 (* ---- The note a link names, shown while the pointer rests on the link -------------------
 
    In reading mode, when the pointer rests on a wiki link or a markdown link to a note of the
-   vault for the tip delay (OptTipMs, the cut name's box waits the same), the note is shown in a
-   box below the link (above it when the window ends first), clipped to a fixed size. A motion
-   only starts the wait (no frame is drawn for it); the frame its end asks for looks for the
-   link under the pointer. The box stays while the pointer is on the link or on the box. It
-   closes when the pointer leaves both, on a press, a key or the wheel, and when the link is no
-   longer where it was found (the page scrolled, another tab is shown). A link to a note that is
-   not there shows a small box that says so; an outside address shows none. *)
+   vault for PEEK_DELAY_MS, the note is shown in a box below the link (above it when the window
+   ends first). A motion only starts the wait (no frame is drawn for it); the frame its end asks
+   for looks for the link under the pointer. The box stays while the pointer is on the link or
+   on the box; once it leaves both, the box closes PEEK_DELAY_MS later unless the pointer comes
+   back to one of them first (so it can cross from the link to the box). The wheel over the box
+   scrolls the note inside it; a press, a key or the wheel elsewhere closes it at once, and so
+   does the link no longer being where it was found (the page scrolled, another tab is shown).
+   A link to a note that is not there shows a small box that says so; an outside address shows
+   none. While the box is open it holds the note, laid out once for it (PeekNote); closing gives
+   the note back to the embed cache. *)
+#define PEEK_DELAY_MS 200
 
 (* The notes are read and nothing covers them: a preview may be looked for. *)
 fun link_peek_screen(s: &App_record): bool =
@@ -23,16 +27,28 @@ fun link_peek_screen(s: &App_record): bool =
 fun link_peek_over_notes(s: &App_record, x: int, y: int): bool =
     link_peek_screen(s) andalso ige(x, side_open_w(s)) andalso ige(y, s.doc_top_y)
 
-fun peek_is_shown(p: LinkPeek): bool =
+(* A box is shown: the pointer is on the link or the box, or it left them and the box closes
+   at due_ns. *)
+fun peek_is_open(p: LinkPeek): bool =
     case+ p.state of
     | PeekShown() => true
+    | PeekClosing() => true
     | PeekWaiting() => false
+    | PeekIdle() => false
+
+(* A time is set: the wait for the link, or the box's closing. *)
+fun peek_is_timed(p: LinkPeek): bool =
+    case+ p.state of
+    | PeekWaiting() => true
+    | PeekClosing() => true
+    | PeekShown() => false
     | PeekIdle() => false
 
 fun peek_is_waiting(p: LinkPeek): bool =
     case+ p.state of
     | PeekWaiting() => true
     | PeekShown() => false
+    | PeekClosing() => false
     | PeekIdle() => false
 
 fun peek_box_drawn(p: LinkPeek): bool =
@@ -63,48 +79,106 @@ end
 fun peek_keeps(p: LinkPeek, x: int, y: int): bool =
     peek_on_link(p, x, y) orelse peek_on_box(p, x, y)
 
+(* When a wait or a closing that begins now ends. *)
+fun peek_due_at(s: &App_record): lint = due_after(s, PEEK_DELAY_MS)
+
 (* The pointer rests at (x, y) from now: the wait for the link under it starts again. *)
 fun link_peek_wait(s: &App_record >> _, x: Px, y: Px): void = let
     val () = s.peek.state := PeekWaiting
     val () = s.peek.at_x := x
     val () = s.peek.at_y := y
 in
-    s.peek.due_ns := tip_due_at(s)
+    s.peek.due_ns := peek_due_at(s)
 end
 
-fun link_peek_dismiss(s: &App_record >> _): void = s.peek.state := PeekIdle
+(* The box closes now; the note it held goes back to the embed cache. *)
+fun link_peek_dismiss(s: &App_record >> _): void = let
+    val () = s.peek.state := PeekIdle
+    val held = s.peek_note
+    val () = s.peek_note := PeekNoteNone()
+in
+    link_peek_release(s.cache, held)
+end
 
-(* A motion to (x, y): a shown box stays while the point keeps it; on the notes the wait starts
-   again, off them nothing is looked for. *)
-fun link_peek_motion(s: &App_record >> _, x: Px, y: Px): void =
-    if peek_is_shown(s.peek) andalso link_peek_screen(s) andalso peek_keeps(s.peek, x, y) then
-        ()
+(* The pointer left the link and the box: the box closes PEEK_DELAY_MS from the first leaving
+   (a later motion outside both does not move the time). *)
+fun link_peek_leave(s: &App_record >> _): void =
+    case+ s.peek.state of
+    | PeekShown() => let
+            val () = s.peek.state := PeekClosing
+        in
+            s.peek.due_ns := peek_due_at(s)
+        end
+    | PeekClosing() => ()
+    | PeekWaiting() => ()
+    | PeekIdle() => ()
+
+(* A motion to (x, y) while a box is shown: on the link or the box it stays (a closing stops),
+   off both it closes soon; when the notes are covered it closes now. *)
+fun link_peek_motion_open(s: &App_record >> _, x: Px, y: Px): void =
+    if not(link_peek_screen(s)) then
+        link_peek_dismiss(s)
+    else if peek_keeps(s.peek, x, y) then
+        s.peek.state := PeekShown
+    else
+        link_peek_leave(s)
+
+(* A motion to (x, y): a shown box keeps or leaves; else on the notes the wait starts again,
+   off them nothing is looked for. *)
+fun link_peek_motion(s: &App_record >> _, x: Px, y: Px): void = let
+    val () = s.peek.last_x := x
+    val () = s.peek.last_y := y
+in
+    if peek_is_open(s.peek) then
+        link_peek_motion_open(s, x, y)
     else if link_peek_over_notes(s, x, y) then
         link_peek_wait(s, x, y)
     else
-        link_peek_dismiss(s)
+        s.peek.state := PeekIdle
+end
 
-(* A motion to (x, y) takes a shown box away: the frame must be drawn again without it. *)
-fun link_peek_moved_off(s: &App_record, x: Px, y: Px): bool =
-    peek_is_shown(s.peek) andalso not(link_peek_screen(s) andalso peek_keeps(s.peek, x, y))
-
-(* When the wait ends (0 when nothing waits), and whether it has ended at now. *)
+(* When the wait or the closing ends (0 when none is set), and whether it has ended at now. *)
 fun link_peek_due_at(s: &App_record): lint =
-    if peek_is_waiting(s.peek) then
+    if peek_is_timed(s.peek) then
         s.peek.due_ns
     else
         0L
 
 fun link_peek_due(s: &App_record, now: lint): bool =
-    peek_is_waiting(s.peek) andalso now >= s.peek.due_ns
+    peek_is_timed(s.peek) andalso now >= s.peek.due_ns
 
-(* A press, a key or the wheel closes the box (app_event). *)
+(* A press or a key closes the box (app_event). *)
 fun app_link_peek_dismiss(a: !App): void =
     case+ a of
     | @APP(s) => let
             val () = link_peek_dismiss(s)
         in
             fold@(a)
+        end
+
+fun peek_wheel_way(b: Pointer): PeekWay =
+    if is_btn(b.btn, BtnWheelUp) then
+        PeekWayUp
+    else
+        PeekWayDown
+
+(* A wheel notch at b: over a shown box it scrolls the note in it a document wheel step
+   (OptWheelPx) and is used up (true); anywhere else it closes the box and goes on to the page. *)
+fun app_link_peek_wheel(a: !App, b: Pointer): bool =
+    case+ a of
+    | @APP(s) => let
+            val over =
+                peek_is_open(s.peek)
+                    andalso link_peek_screen(s)
+                    andalso peek_on_box(s.peek, b.x, b.y)
+            val () =
+                if over then
+                    link_peek_scroll(s.peek_note, peek_wheel_way(b), s.run.wheel_px)
+                else
+                    link_peek_dismiss(s)
+        in
+            fold@(a);
+            over
         end
 
 (* ---- The link under a point ------------------------------------------------------ *)
@@ -130,17 +204,15 @@ end
 
 fun link_spot_nothing(): LinkSpot = @{kind = LinkSpotNone, node = 0, left = 0, right = 0, top = 0}
 
-(* The link under (x, y) in the document of the pane there; the font is at the document's
-   size afterwards. *)
+(* The link under (x, y) in the document of the pane there, its target as written left in
+   peek_rel and peek_anchor; the font is at the document's size afterwards. *)
 fun link_peek_find(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
     w: PxPos,
     x: Px,
-    y: PxSum,
-    rel: &Buf >> _,
-    anchor: &Buf >> _
+    y: PxSum
 ): @(int, LinkSpot) = let
     val pane = link_peek_pane(s, w, x)
     val () = font_set_px(f, s.doc_fontpx)
@@ -163,8 +235,8 @@ fun link_peek_find(
                 pane.pw,
                 lh,
                 s.scratch,
-                rel,
-                anchor
+                s.peek_rel,
+                s.peek_anchor
             )
 in
     @(pane.tab, spot)
@@ -175,28 +247,26 @@ fun link_spot_is_note(spot: LinkSpot): bool =
     | LinkSpotNote() => true
     | LinkSpotNone() => false
 
-(* The box of the shown link: below the band of rows around the point, or above it. *)
-fun link_peek_paint(
-    f: !Font,
-    r: !Rend,
-    s: &App_record >> _,
-    rel: !Buf,
-    anchor: !Buf,
-    w: PxPos,
-    h: PxPos
-): void = let
-    val lh = font_line_h(f)
+(* The box of the shown link: below the band of rows around the point, or above it; as wide
+   as the text column (wrap_columns) and at most peek_lines rows high. *)
+fun link_peek_paint(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void = let
+    val at = @{
+        x = s.peek.at_x,
+        below = s.peek.row_hi,
+        above = s.peek.row_lo,
+        w = w,
+        h = h,
+        lh = font_line_h(f)
+    }: PeekPlace
+    val look = @{columns = s.run.wrap_columns, lines = s.run.peek_lines}: PeekLook
     val box = draw_link_peek(
         f,
         r,
-        rel,
-        anchor,
-        s.peek.at_x,
-        s.peek.row_hi,
-        s.peek.row_lo,
-        w,
-        h,
-        lh,
+        s.peek_rel,
+        s.peek_anchor,
+        s.peek_note,
+        at,
+        look,
         s.vault,
         s.cache,
         s.scratch
@@ -206,18 +276,12 @@ in
 end
 
 (* The wait is over: the link where the pointer rests, if there is one, is shown. *)
-fun link_peek_open(
-    f: !Font,
-    r: !Rend,
-    s: &App_record >> _,
-    rel: &Buf >> _,
-    anchor: &Buf >> _,
-    w: PxPos,
-    h: PxPos
-): void = let
+fun link_peek_open(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void = let
+    (* a note held from before goes back first *)
+    val () = link_peek_dismiss(s)
     val x = s.peek.at_x
     val y = s.peek.at_y
-    val @(tab, spot) = link_peek_find(f, r, s, w, x, y, rel, anchor)
+    val @(tab, spot) = link_peek_find(f, r, s, w, x, y)
     val lh = font_line_h(f)
 in
     if link_spot_is_note(spot) then let
@@ -231,23 +295,15 @@ in
         val () = s.peek.row_hi := arith_add(y, lh)
         val () = s.peek.box := @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0}
     in
-        link_peek_paint(f, r, s, rel, anchor, w, h)
+        link_peek_paint(f, r, s, w, h)
     end else
-        link_peek_dismiss(s)
+        ()
 end
 
 (* The shown link is looked for again where it was found: when it is still there the box is
    drawn, else (a scroll, another tab, another text) it closes. *)
-fun link_peek_again(
-    f: !Font,
-    r: !Rend,
-    s: &App_record >> _,
-    rel: &Buf >> _,
-    anchor: &Buf >> _,
-    w: PxPos,
-    h: PxPos
-): void = let
-    val @(tab, spot) = link_peek_find(f, r, s, w, s.peek.at_x, s.peek.at_y, rel, anchor)
+fun link_peek_again(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void = let
+    val @(tab, spot) = link_peek_find(f, r, s, w, s.peek.at_x, s.peek.at_y)
     val same =
         link_spot_is_note(spot)
             andalso ieq(tab, s.peek.tab)
@@ -256,9 +312,22 @@ fun link_peek_again(
             andalso ieq(spot.top, s.peek.top)
 in
     if same then
-        link_peek_paint(f, r, s, rel, anchor, w, h)
+        link_peek_paint(f, r, s, w, h)
     else
         link_peek_dismiss(s)
+end
+
+(* The closing time came: the box closes; where the pointer is now on the notes, a wait for
+   the link there starts. *)
+fun link_peek_close(s: &App_record >> _): void = let
+    val () = link_peek_dismiss(s)
+    val x = s.peek.last_x
+    val y = s.peek.last_y
+in
+    if link_peek_over_notes(s, x, y) then
+        link_peek_wait(s, x, y)
+    else
+        ()
 end
 
 (* What a frame does with the preview: look for the link (the wait is over) or draw it again. *)
@@ -274,20 +343,18 @@ fun link_peek_draw(
     h: PxPos,
     step: PeekStep
 ): void = let
-    var rel: Buf = buf_make(64)
-    var anchor: Buf = buf_make(32)
     val () =
         case+ step of
-        | PeekOpen() => link_peek_open(f, r, s, rel, anchor, w, h)
-        | PeekAgain() => link_peek_again(f, r, s, rel, anchor, w, h)
-    val () = buf_free(rel)
-    val () = buf_free(anchor)
+        | PeekOpen() => link_peek_open(f, r, s, w, h)
+        | PeekAgain() => link_peek_again(f, r, s, w, h)
 in
     font_set_px(f, s.fontpx)
 end
 
-(* The frame's preview: a wait that has ended looks for the link, a shown one is drawn. Idle
-   (most frames) measures and allocates nothing. *)
+(* The frame's preview: a wait that has ended looks for the link, a shown box is drawn, a
+   closing that has ended takes it away. Idle (most frames) measures and allocates nothing, and
+   neither does a shown box once its note is held: the note is laid out once and the link's
+   target is read into buffers kept for the preview. *)
 fun draw_link_peek_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos): void =
     if not(link_peek_screen(s)) then
         link_peek_dismiss(s)
@@ -300,3 +367,8 @@ fun draw_link_peek_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: P
             else
                 ()
         | PeekShown() => link_peek_draw(f, r, s, w, h, PeekAgain)
+        | PeekClosing() =>
+            if s.now >= s.peek.due_ns then
+                link_peek_close(s)
+            else
+                link_peek_draw(f, r, s, w, h, PeekAgain)

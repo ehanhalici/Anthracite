@@ -154,6 +154,7 @@ datatype Opt =
     | OptCounters
     | OptWrapColumns
     | OptCursorShape
+    | OptPeekLines
 
 (* The editor's text column, in zero-glyph advances. The upper bound keeps the column's pixel
    width (columns times one advance, at most PX_MAX) inside an int; the wrap estimate of the
@@ -166,6 +167,17 @@ macdef TEXT_COLUMNS_MIN_VALUE = 40
 macdef TEXT_COLUMNS_MAX_VALUE = 120
 
 typedef TextColumns = [c:int | TEXT_COLUMNS_MIN <= c; c <= TEXT_COLUMNS_MAX] int(c)
+
+(* The rows a link's note preview shows at most (its box's height in line heights). The upper
+   bound keeps the box's height (rows times a line height, at most PX_MAX) inside an int. *)
+stadef PEEK_LINES_MIN = 10
+stadef PEEK_LINES_MAX = 80
+
+macdef PEEK_LINES_DEFAULT = 40
+macdef PEEK_LINES_MIN_VALUE = 10
+macdef PEEK_LINES_MAX_VALUE = 80
+
+typedef PeekLines = [l:int | PEEK_LINES_MIN <= l; l <= PEEK_LINES_MAX] int(l)
 
 (* The spaces one indent level takes (the range of OptIndent). *)
 typedef IndentSpaces = [s:int | 1 <= s; s <= 8] int(s)
@@ -207,10 +219,11 @@ typedef RunPrefs = @{
     jitter = OptValue,
     counters = OptValue,
     wrap_columns = TextColumns,
-    cursor_shape = OptValue
+    cursor_shape = OptValue,
+    peek_lines = PeekLines
 }
 
-#define OPT_COUNT 24
+#define OPT_COUNT 25
 macdef THREAD_SETTING_MAX = 32
 
 fun run_prefs_default(): RunPrefs
