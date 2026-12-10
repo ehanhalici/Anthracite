@@ -481,13 +481,19 @@ implement app_event(pf | a, p, f, r, ev, w, h) = let
     val () = prepare_chrome(pf | a, f, r)
     (* a key or a click dismisses the notice line (a refused note) before it is handled *)
     val () = if is_press(ev) then app_notice_clear(a) else ()
+    (* and closes the link's note preview, as the wheel does *)
+    val () =
+        if is_press(ev) then
+            app_link_peek_dismiss(a)
+        else
+            ()
     val () = (
         case+ ev of
         | ~EvKey(k) => on_key_alone(pf | a, p, f, r, k)
         | ~EvText(k, text) => on_key_text(pf | a, p, f, r, k, text)
         | ~EvButton(press, b) => on_button(pf | a, p, f, r, press, b, w, h)
         | ~EvMotion(m) => on_motion(pf | a, f, r, m, w)
-        | ~EvWheel(b) => app_wheel(pf | a, b, h)
+        | ~EvWheel(b) => (app_link_peek_dismiss(a); app_wheel(pf | a, b, h))
         | ~EvSelRequest(req) => on_sel_request(pf | a, p, req)
         | ~EvPaste(b) => app_paste(pf | a, b)
         | ~EvNone() => ()

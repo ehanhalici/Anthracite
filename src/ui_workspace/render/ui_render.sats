@@ -423,3 +423,65 @@ fun draw_image_viewer(
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void
+
+(* ---- The note a link names, under the pointer (application link_peek.hats) ----
+   tabs_link_spot: the link of tab idx's document under (x, y), the document drawn at ox, oy in
+   a pane pw wide; it reads the rows only (no caret moves). LinkSpotNote is a wiki or markdown
+   link to a note (an outside address, an embed and a link to its own note are not): its node,
+   its span on the point's row (left, right) and that row's top; rel and anchor are its target
+   as written. draw_link_peek: the note rel names in a box below (x, below), or above `above`
+   when the window (w, h) ends first; PeekNothing while the note is a request not answered. *)
+datatype LinkSpotKind =
+      LinkSpotNone
+    | LinkSpotNote
+
+typedef LinkSpot = @{
+    kind = LinkSpotKind,
+    node = int,
+    left = int,
+    right = int,
+    top = int
+}
+
+datatype PeekDrawn =
+      PeekNothing
+    | PeekBox
+
+typedef PeekFrame = @{
+    drawn = PeekDrawn,
+    x = Px,
+    y = Px,
+    w = PxNat,
+    h = PxNat
+}
+
+fun tabs_link_spot(
+    f: !Font,
+    r: !Rend,
+    ts: !Tabs,
+    idx: int,
+    x: int,
+    y: int,
+    ox: int,
+    oy: int,
+    pw: int,
+    lh: PxSumNat,
+    scratch: &Buf >> _,
+    rel: &Buf >> _,
+    anchor: &Buf >> _
+): LinkSpot
+fun draw_link_peek(
+    f: !Font,
+    r: !Rend,
+    rel: !Buf,
+    anchor: !Buf,
+    x: Px,
+    below: PxSum,
+    above: PxSum,
+    w: PxPos,
+    h: PxPos,
+    lh: PxNat,
+    vault: !Buf,
+    c: &Cache >> _,
+    scratch: &Buf >> _
+): PeekFrame

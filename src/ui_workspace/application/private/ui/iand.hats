@@ -68,6 +68,50 @@ typedef MouseEffects = @{
 
 fun mouse_effects_none(): MouseEffects = @{own_selection = Off, request_paste = Off}
 
+(* The note preview of the link under the pointer in reading mode (link_peek.hats). Idle: none
+   (the pointer is off the notes, or a press or a key closed it). Waiting: the pointer moved in
+   a note; at due_ns the link under it is looked for. Shown: a link's note is shown. *)
+datatype PeekState =
+      PeekIdle
+    | PeekWaiting
+    | PeekShown
+
+(* The point where the pointer rests (at_x, at_y, from the motion that started the wait); for a
+   shown preview the tab `tab` the link was found in, its node and its span on that row (left,
+   right, top, as tabs_link_spot gave them), the band of rows around the point the link may be
+   in (row_lo, row_hi: a line height either way), and the box drawn last (0 wide before one
+   is). *)
+typedef LinkPeek = @{
+    state = PeekState,
+    due_ns = lint,
+    tab = int,
+    node = int,
+    at_x = Px,
+    at_y = Px,
+    left = int,
+    right = int,
+    top = int,
+    row_lo = PxSum,
+    row_hi = PxSum,
+    box = PeekFrame
+}
+
+fun link_peek_none(): LinkPeek =
+    @{
+        state = PeekIdle,
+        due_ns = 0L,
+        tab = 0,
+        node = 0,
+        at_x = 0,
+        at_y = 0,
+        left = 0,
+        right = 0,
+        top = 0,
+        row_lo = 0,
+        row_hi = 0,
+        box = @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0}
+    }
+
 vtypedef App_record = @{
     vault = Buf,
     tabs = Tabs,
@@ -212,6 +256,8 @@ vtypedef App_record = @{
     (* the cut name under the pointer (name_tip.hats) *)
     tip_key = int,
     tip_deadline_ns = lint,
+    (* the note preview of the link under the pointer (link_peek.hats) *)
+    peek = LinkPeek,
     (* other programs' changes, and the merge they ask for *)
     watch = Watcher,
     (* the unsaved copies, which this program alone writes *)

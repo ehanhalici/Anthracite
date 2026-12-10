@@ -345,6 +345,7 @@ in
         answers_stale = true,
         tip_key = ~1,
         tip_deadline_ns = 0L,
+        peek = link_peek_none(),
         watch = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
         copies = WatcherOf(~1, buf_make(1), buf_make(1), 0, 0),
         merge = MergeClosed(),

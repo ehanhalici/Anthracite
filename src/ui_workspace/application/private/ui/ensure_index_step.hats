@@ -216,6 +216,7 @@ fun draw_app_hover_overlays(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): vo
     | @APP(s) => let
             val () = draw_file_drag_overlay(f, r, s, w, h)
             val () = draw_tab_tooltip(f, r, s, w)
+            val () = draw_link_peek_frame(f, r, s, w, h)
             val () = draw_name_tip(f, r, s, w, h)
         in
             fold@(a)
@@ -428,6 +429,7 @@ implement app_work_pending(pf | a) =
                     false
             val write_at = autosave_next_at(s)
             val write_due: bool = if write_at > 0L then now >= write_at else false
+            val peek_due = link_peek_due(s, now)
         in
             fold@(a);
             pending
@@ -436,6 +438,7 @@ implement app_work_pending(pf | a) =
                 orelse tree_expired
                 orelse tip_due
                 orelse write_due
+                orelse peek_due
         end
 
 (* The sooner of two waits, ~1 meaning none. *)
@@ -457,7 +460,8 @@ implement app_idle_wait(pf | a) =
             val d2 = search_flash_wait(now, s.tree_flash_until_ns)
             val d3 = search_flash_wait(now, s.tip_deadline_ns)
             val d4 = search_flash_wait(now, autosave_next_at(s))
-            val delay = sooner_wait(sooner_wait(d1, d2), sooner_wait(d3, d4))
+            val d5 = search_flash_wait(now, link_peek_due_at(s))
+            val delay = sooner_wait(sooner_wait(sooner_wait(d1, d2), sooner_wait(d3, d4)), d5)
         in
             fold@(a);
             delay

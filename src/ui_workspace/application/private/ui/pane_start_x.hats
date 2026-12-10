@@ -278,6 +278,7 @@ implement app_motion(pf | a, m, w) =
             val () = s.last_w := w
             val () = s.hoverx := x
             val () = s.hovery := y
+            val () = link_peek_motion(s, x, y)
             val rest =
                 if not(is_menu_none(s.menu)) then
                     MotionMenu
@@ -357,6 +358,7 @@ in
             orelse split_cross
             orelse near_sb
             orelse hover_row_moved
+            orelse link_peek_moved_off(s, nx, ny)
     | DragTab() => true
     | DragFile() => true
     | DragSplit() => true
