@@ -872,13 +872,16 @@ in
     buf_free(b)
 end
 
-(* The images (one below the column, one wider, one higher than the box may be) and the notes:
-   a short one that begins with an image, a long one that begins with it, and the source. *)
+(* The images (one below the column, one wider, one higher than the box may be, one far higher)
+   and the notes: a short one that begins with an image, a long one that begins with it, one
+   that is the far higher image alone, and the source. *)
 fun selftest_peek_img_vault(pf: !Ingress | root: string): void = let
     val () = selftest_scroll_dir(pf | root, "peek-img-vault")
     val () = selftest_peek_bitmap(pf | root, "peek-img-vault/resim.bmp", PEEK_IMAGE_W, PEEK_IMAGE_H)
     val () = selftest_peek_bitmap(pf | root, "peek-img-vault/genis.bmp", 600, 100)
     val () = selftest_peek_bitmap(pf | root, "peek-img-vault/boylu.bmp", 100, 400)
+    val () = selftest_peek_bitmap(pf | root, "peek-img-vault/dikey.bmp", 100, 1000)
+    val () = selftest_peek_text(pf | root, "peek-img-vault/dikey.md", "![[dikey.bmp]]\n")
     val () =
         selftest_peek_text(pf | root, "peek-img-vault/kisa.md", "![[resim.bmp]]\nbir\niki\nüç\n")
     var body = buf_make(4096)
@@ -890,7 +893,7 @@ in
     selftest_peek_text(
         pf | root,
         "peek-img-vault/kaynak.md",
-        "[[kisa]] ve [[uzun]] ve [[genis.bmp|Geniş]] ve [[boylu.bmp]]\n"
+        "[[kisa]] ve [[uzun]] ve [[genis.bmp|Geniş]] ve [[boylu.bmp]] ve [[dikey]]\n"
     )
 end
 
@@ -1156,6 +1159,20 @@ in
         andalso peek_seen_fits(v)
 end
 
+(* A note that is an image far higher than the box may be: the image is laid out and drawn at
+   most as high as the box may be (and more than half of it), so the box shows all of it and
+   needs no scroll (it is as high as the note). *)
+fun peek_img_in_note_ok(v: PeekSeen, lh: PxNat): bool = let
+    val (pm | most) = arith_mul_bounded{PEEK_LINES_MAX,PX_MAX}(PEEK_TEST_LINES, lh)
+    prval () = arith_mul_nat_bound{PEEK_LINES_MAX,PX_MAX}(pm)
+in
+    peek_shows_note(v)
+        andalso ile(v.image, most)
+        andalso igt(v.image, arith_ndiv(most, 2))
+        andalso ile(v.laid, most)
+        andalso peek_seen_fits(v)
+end
+
 fun selftest_peek_images_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool = let
     val () = selftest_peek_choose(a)
     val () = selftest_peek_frames(pf | a, f, r, 2)
@@ -1164,9 +1181,11 @@ fun selftest_peek_images_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
     val lines = selftest_peek_img_lines(pf | a, f, r, lh)
     val wide = selftest_peek_img_seen(pf | a, f, r, "genis.bmp", PEEK_TEST_LINES)
     val tall = selftest_peek_img_seen(pf | a, f, r, "boylu.bmp", PEEK_TEST_LINES)
+    val in_note = selftest_peek_img_seen(pf | a, f, r, "dikey", PEEK_TEST_LINES)
     val short_ok = peek_img_short_ok(short, lh)
     val wide_ok = peek_img_wide_ok(wide, short.w)
     val tall_ok = peek_img_tall_ok(tall, short.w, lh)
+    val in_note_ok = peek_img_in_note_ok(in_note, lh)
     val () = println!(
         "event=link_peek_images short=",
         short_ok,
@@ -1177,8 +1196,16 @@ fun selftest_peek_images_run(pf: !Ingress | a: !App, f: !Font, r: !Rend): bool =
         " tall=",
         tall_ok
     )
+    val () = println!(
+        "event=link_peek_image_in_note fits=",
+        in_note_ok,
+        " image=",
+        in_note.image,
+        " laid=",
+        in_note.laid
+    )
 in
-    short_ok andalso lines andalso wide_ok andalso tall_ok
+    short_ok andalso lines andalso wide_ok andalso tall_ok andalso in_note_ok
 end
 
 fun selftest_link_peek_images(pf: !Ingress | r: !Rend, root: string): bool = let

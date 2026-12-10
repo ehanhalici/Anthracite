@@ -7,6 +7,10 @@ macdef VISUAL_DEFER_MIN_BYTES = 4096
 macdef EMBED_ESTIMATED_LINES = 4
 macdef EMBED_FRAME_PADDING_PIXELS = 8
 
+(* Images sized to their column: the fit of every document unless a pass names a box. *)
+fun image_fit_column(): ImageFit =
+    @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
+
 fun work_scope_empty(): EmbedWorkScope =
     @{
         active = false,
@@ -92,7 +96,8 @@ implement cache_work_begin(cache, now, quota) = let
         quota = quota,
         pending = false,
         scope = work_scope_empty(),
-        now = now
+        now = now,
+        fit = image_fit_column()
     }
 in
     case+ cache of
@@ -121,7 +126,8 @@ fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
             quota = work_quota_none(),
             pending = false,
             scope = work_scope_empty(),
-            now = 0L
+            now = 0L,
+            fit = image_fit_column()
         }
     | CWork(state, pins, rest) => state
     | CCons(p, t, w, h, rest) => work_state(rest)
@@ -151,6 +157,49 @@ fun work_set_scope(cache: !Cache, scope: EmbedWorkScope): void = let
     val () = state.scope := scope
 in
     work_update(cache, state)
+end
+
+fun work_image_fit(cache: !Cache): ImageFit = let
+    val state = work_state(cache)
+in
+    state.fit
+end
+
+(* Without a begun pass (no work node) the images keep their column: nothing is stored. *)
+fun work_set_image_fit(cache: !Cache, fit: ImageFit): void = let
+    var state: EmbedWorkState = work_state(cache)
+    val () = state.fit := fit
+in
+    work_update(cache, state)
+end
+
+(* How the images of d are sized this pass: the box's height when the pass names d, else the
+   column. *)
+fun image_fit_for{nD1,tD1:nat}(cache: !Cache, d: !DocOf(nD1, tD1)): ImageFit = let
+    val fit = work_image_fit(cache)
+in
+    case+ fit.to of
+    | ImageFitToColumn() => fit
+    | ImageFitToBox() =>
+        if fit.doc = doc_identity(d) then
+            fit
+        else
+            image_fit_column()
+end
+
+(* An image of the boxed document is high high at its column: the tallest of this pass. *)
+fun work_image_fit_saw(cache: !Cache, high: int): void = let
+    var fit: ImageFit = work_image_fit(cache)
+in
+    case+ fit.to of
+    | ImageFitToColumn() => ()
+    | ImageFitToBox() =>
+        if igt(high, fit.tallest) then let
+            val () = fit.tallest := high
+        in
+            work_set_image_fit(cache, fit)
+        end else
+            ()
 end
 
 fun work_mark_pending(cache: !Cache): void = let

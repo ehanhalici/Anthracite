@@ -294,7 +294,8 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
         quota = @{embeds = 4096, lines = 4096},
         pending = false,
         scope = scope,
-        now = test_now()
+        now = test_now(),
+        fit = @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
     }
     var cache: Cache = CWork(state, EmbedPinsNil(), CNil())
     var scratch: Buf = buf_make(256)
@@ -363,7 +364,8 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
         quota = @{embeds = 0, lines = 64},
         pending = false,
         scope = scope,
-        now = test_now()
+        now = test_now(),
+        fit = @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
     }
     var cache: Cache = CWork(state, EmbedPinsNil(), CNil())
     var scratch: Buf = buf_make(256)

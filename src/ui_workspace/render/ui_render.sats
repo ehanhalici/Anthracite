@@ -79,14 +79,32 @@ typedef WorkQuota = @{
     lines = WorkUnits
 }
 
+datatype ImageFitTo =
+      ImageFitToColumn
+    | ImageFitToBox
+
+(* How the images of a document are sized: to their column (every document; doc, most and
+   tallest are not read), or, for the one document doc (its identity: the note a link preview
+   holds), also to at most most high, keeping their aspect; tallest: the highest of its images
+   at their column laid out this pass (one above most was made lower). A flat record: setting
+   it each frame allocates nothing. *)
+typedef ImageFit = @{
+    to = ImageFitTo,
+    doc = ptr,
+    most = PxPos,
+    tallest = int
+}
+
 (* now: the time of the frame being drawn; quota: what the draw pass may still do (work left
-   over sets pending, and the shell draws the next frame at once). *)
+   over sets pending, and the shell draws the next frame at once); fit: how images are sized
+   (the column, unless the pass names a box; each pass begins at the column). *)
 typedef EmbedWorkState = @{
     enabled = bool,
     quota = WorkQuota,
     pending = bool,
     scope = EmbedWorkScope,
-    now = Instant
+    now = Instant,
+    fit = ImageFit
 }
 
 datavtype EmbedPins(int) =
@@ -487,16 +505,20 @@ datatype PeekLaidState =
     | PeekSettling
     | PeekSettled
 
-(* The held note's layout for the box: the width and line height it was laid out at, its
-   height (to the bottom of its last line of text), how far its text is scrolled up in the box
-   and the most it may be (its height less the box's inner height when it was drawn last). *)
+(* The held note's layout for the box: the width, line height and highest inner height (the
+   images' cap) it was laid out at, its height (to the bottom of its last line of text), how
+   far its text is scrolled up in the box, the most it may be (its height less the box's inner
+   height when it was drawn last) and the highest of its images at their column (one above
+   most was fitted to the box: the layout is the box's own, link_peek_release). *)
 typedef PeekLaid = @{
     laid = PeekLaidState,
     width = Nat,
     lh = PxNat,
+    most = PxNat,
     height = Nat,
     limit = Nat,
-    scroll = Nat
+    scroll = Nat,
+    tallest = int
 }
 
 (* How wide the box of an image is: column, the box width of the text column, and most, the

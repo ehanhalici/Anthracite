@@ -51,18 +51,17 @@ fun draw_image_quad(
     y: int,
     h: int,
     req_w: int,
-    req_h: int
+    req_h: int,
+    fit: ImageFit
 ): void = let
     var iw: int = 0
     var ih: int = 0
     val tex = ensure_tex(c, shown, r, iw, ih)
-    val dw = calc_image_dw(iw, req_w, colw)
-    val dh = (
-        if igt(h, 0) then
-            h
-        else
-            calc_image_dh(ih, iw, req_h, dw)
-    )
+    val column_w = calc_image_dw(iw, req_w, colw)
+    (* sized as bind_image_size laid it out: fitted to a box, narrower by the same factor *)
+    val boxed = image_box_size(column_w, calc_image_dh(ih, iw, req_h, column_w), fit)
+    val dw = boxed.w
+    val dh = (if igt(h, 0) then h else boxed.h)
 in
     if texture_is_valid(tex) then
         rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
@@ -94,9 +93,10 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     var shown: Buf = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
     val ready = resolve_media_path(d, i, vault, c, rel, full, shown)
     val req = image_requested_size(d, i)
+    val fit = image_fit_for(c, d)
     val () =
         if ready then
-            draw_image_quad(f, r, c, shown, colw, colx, y, h, req.w, req.h)
+            draw_image_quad(f, r, c, shown, colw, colx, y, h, req.w, req.h, fit)
         else
             ()
     val () = buf_free(rel)

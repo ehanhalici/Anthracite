@@ -100,16 +100,41 @@ fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
     else
         imax(9, idiv(imul(ih, dw), iw))
 
+(* An image's width, w, and height, h, as a box shows it. *)
+typedef ImageBoxSize = @{
+    w = int,
+    h = int
+}
+
+(* An image dw wide and dh high as fit sizes it: as it is, unless the fit is the box's and the
+   image is higher than the box may be; then most high and narrower by the same factor:
+   dw most / dh, the proportion calc_image_dh takes of a height (dh is above most, so positive),
+   here of the width. *)
+fun image_box_size(dw: int, dh: int, fit: ImageFit): ImageBoxSize =
+    case+ fit.to of
+    | ImageFitToColumn() => @{w = dw, h = dh}
+    | ImageFitToBox() => let
+            val most = fit.most
+        in
+            if igt(dh, most) then
+                @{w = calc_image_dh(dw, dh, 0, most), h = most}
+            else
+                @{w = dw, h = dh}
+        end
+
 fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k),
     colw: int,
+    fit: ImageFit,
     iw: int,
     ih: int
-): void = let
+): int = let
     val req = image_requested_size(d, i)
     val dw = calc_image_dw(iw, req.w, colw)
-    val dh = calc_image_dh(ih, iw, req.h, dw)
+    val column_h = calc_image_dh(ih, iw, req.h, dw)
+    val boxed = image_box_size(dw, column_h, fit)
+    val dh = boxed.h
     val old_h = doc_node_height_at(d, i)
     val changed = ine(old_h, dh)
     val () = if changed then doc_bump_ver(d) else ()
@@ -118,9 +143,10 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
             block_height_rejected("image_size", "requested_over_px_max", i, dh)
         else
             ()
+    val () = doc_set_at(d, i, NF_HEIGHT, dh)
+    val () = doc_set_at(d, i, NF_AUX, dh)
 in
-    doc_set_at(d, i, NF_HEIGHT, dh);
-    doc_set_at(d, i, NF_AUX, dh)
+    column_h
 end
 
 fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
@@ -137,7 +163,14 @@ fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
         seen_uint(ensure_tex(c, shown, r, iw, ih))
 in
     (* an image not read yet (a negative size) keeps the height it had *)
-    if ilt(iw, 0) then () else bind_image_size(d, i, colw, iw, ih)
+    if ilt(iw, 0) then
+        ()
+    else let
+        val fit = image_fit_for(c, d)
+        val column_h = bind_image_size(d, i, colw, fit, iw, ih)
+    in
+        work_image_fit_saw(c, column_h)
+    end
 end
 
 datatype EmbedScope =
