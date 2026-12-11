@@ -387,13 +387,6 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
             out_h
         )
 
-(* The document line height for a pane line height lh: the face's when text is shaped. *)
-fun document_line_px(f: !Font, lh: PxNat): PxSumNat =
-    if font_text_active(f) then
-        font_document_line_px(f, lh)
-    else
-        lh
-
 fun pending_anchor_scroll{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -416,7 +409,7 @@ in
     else let
         val colx = editor_colx(f, r, ox, pw, cols)
         val width = editor_colw(f, r, ox, pw, cols)
-        val line_height = document_line_px(f, lh)
+        val line_height = font_pane_document_line_px(f, lh)
         (* Anchor the viewport on the target so a deferred document shapes the band
        around it instead of the whole file; lines above keep estimated heights. *)
         val state = work_state(cache)

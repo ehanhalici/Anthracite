@@ -640,11 +640,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     look: EditorLook,
     out_h: &int >> _
 ): int = let
-    val lh: PxSumNat =
-        if font_text_active(f) then
-            font_document_line_px(f, lh0)
-        else
-            lh0
+    val lh: PxSumNat = font_pane_document_line_px(f, lh0)
     val colx = editor_colx(f, r, ox, pw, look.columns)
     val width = editor_colw(f, r, ox, pw, look.columns)
     val state = work_state(c)

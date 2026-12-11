@@ -294,13 +294,6 @@ in
     }
 end
 
-(* The line height an embed's text is hit at, for the document's lh. *)
-fun embed_hit_lh(f: !Font, lh: PxSumNat): PxSumNat =
-    if font_text_active(f) then
-        font_document_line_px(f, lh)
-    else
-        lh
-
 (* The link under (x, y) inside the embedded document child (its own embeds searched too). *)
 fun embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     f: !Font,
@@ -396,7 +389,8 @@ fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
-    val box = embed_hit_box(f, r, parent, nx, ox, width, top, scroll, embed_hit_lh(f, lh))
+    val box =
+        embed_hit_box(f, r, parent, nx, ox, width, top, scroll, font_pane_document_line_px(f, lh))
     val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
     var hit: EmbedLinkHit = link_hit_none()
     val () =
@@ -512,7 +506,7 @@ implement tabs_embed_select(f, r, tabs, index, x, y, ox, width, lh, vault, cache
         y,
         ox,
         width,
-        embed_hit_lh(f, lh),
+        font_pane_document_line_px(f, lh),
         vault,
         cache,
         scratch,

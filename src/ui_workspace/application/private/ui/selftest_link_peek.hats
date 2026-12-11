@@ -218,7 +218,7 @@ fun selftest_peek_shown(a: !App): bool =
    the note out in (a tab's too); 0 for one higher than a pixel coordinate, which no face here
    has. *)
 fun peek_test_row_h(f: !Font): PxNat = let
-    val row = font_document_line_px(f, font_line_h(f))
+    val row = font_pane_document_line_px(f, font_line_h(f))
 in
     if row <= PX_MAX_VALUE then row else 0
 end

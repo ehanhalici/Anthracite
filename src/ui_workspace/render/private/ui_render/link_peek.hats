@@ -966,7 +966,7 @@ fun peek_image_box{nD1,tD1:nat}{rm:nat | rm <= PX_MAX}(
     c: &Cache >> _,
     scratch: &Buf >> _
 ): PeekFrame = let
-    val lh = document_line_px(f, at.lh)
+    val lh = font_pane_document_line_px(f, at.lh)
     val most = peek_most(at, lh, look)
     val () = peek_fit_aim(fit, peek_width(f, r, look.columns, at.lh, room), most)
     val bw = fit.box
@@ -1015,7 +1015,7 @@ fun peek_note_box{bw:nat | bw <= PX_MAX}(
     | @PeekNoteHeld(child, _, _, laid) => let
             val bw = peek_width(f, r, look.columns, at.lh, room)
             val width = embed_text_width(f, r, bw)
-            val lh = document_line_px(f, at.lh)
+            val lh = font_pane_document_line_px(f, at.lh)
             val most = peek_most(at, lh, look)
             (* the note's own images are laid out and drawn at most as high as the box may be *)
             val previous = work_image_fit(c)
