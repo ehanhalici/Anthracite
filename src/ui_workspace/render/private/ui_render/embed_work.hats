@@ -35,62 +35,36 @@ fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)): void =
         end
 
 (* Unlinks every work entry in place. *)
-fun work_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork{k}(_, pins, rest) => let
+fun work_remove_at{n:nat} .<n>. (list: &WorkList(n) >> [m:nat] WorkList(m)): void =
+    case+ list of
+    | WorkNil() => ()
+    | @WorkCons{k}(_, pins, rest) => let
             val tail = rest
             val () = work_pins_free(pins)
-            val () = free@{k}{0}(cache)
-            val () = cache := tail
+            val () = free@{k}{0}(list)
+            val () = list := tail
         in
-            work_remove_at(cache)
+            work_remove_at(list)
         end
-    | @CCons(_, _, _, _, rest) => let
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CSelection(_, _, rest) => let
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CMemo(_, rest) => let
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CView(_, _, _, rest) => let
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-
-fun fresh_work{n:nat}(
-    cache: &CacheList(n) >> [m:nat] CacheList(m),
-    state: EmbedWorkState
-): void = let
-    val () = work_remove_at(cache)
-in
-    cache := CWork(state, EmbedPinsNil(), cache)
-end
 
 (* A frame that finds its work node at the head refreshes it in place (no node per frame). *)
 implement cache_work_quota_default() =
     @{embeds = EMBED_BACKGROUND_QUOTA, lines = VISUAL_WRAP_BACKGROUND_QUOTA}
 
 fun work_quota_none(): WorkQuota = @{embeds = 0, lines = 0}
+
+fun work_begin_at{n:nat}(list: &WorkList(n) >> [m:nat] WorkList(m), state: EmbedWorkState): void =
+    case+ list of
+    | @WorkCons(old, pins, rest) => let
+            val () = old := state
+            val () = work_pins_free(pins)
+            val () = pins := EmbedPinsNil()
+            val () = work_remove_at(rest)
+            prval () = fold@(list)
+        in
+            ()
+        end
+    | WorkNil() => list := WorkCons(state, EmbedPinsNil(), list)
 
 implement cache_work_begin(cache, now, quota) = let
     val state: EmbedWorkState = @{
@@ -102,28 +76,13 @@ implement cache_work_begin(cache, now, quota) = let
         fit = image_fit_column()
     }
 in
-    case+ cache of
-    | @CWork(old, pins, rest) => let
-            val () = old := state
-            val () = work_pins_free(pins)
-            val () = pins := EmbedPinsNil()
-            val () = work_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | CNil() => fresh_work(cache, state)
-    | CCons(_, _, _, _, _) => fresh_work(cache, state)
-    | CEmbed(_, _, _, _, _, _) => fresh_work(cache, state)
-    | CSelection(_, _, _) => fresh_work(cache, state)
-    | CMemo(_, _) => fresh_work(cache, state)
-    | CView(_, _, _, _) => fresh_work(cache, state)
+    work_begin_at(cache.work, state)
 end
 
-fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
-    case+ cache of
+fun work_state_at{n:nat}(list: !WorkList(n)): EmbedWorkState =
+    case+ list of
     (* without a begun pass no background work is scheduled (the scope is inactive) *)
-    | CNil() => @{
+    | WorkNil() => @{
             enabled = false,
             quota = work_quota_none(),
             pending = false,
@@ -131,22 +90,16 @@ fun work_state{n:nat} .<n>. (cache: !CacheList(n)): EmbedWorkState =
             now = 0L,
             fit = image_fit_column()
         }
-    | CWork(state, pins, rest) => state
-    | CCons(p, t, w, h, rest) => work_state(rest)
-    | CEmbed(p, s, d, w, h, rest) => work_state(rest)
-    | CSelection(s, p, rest) => work_state(rest)
-    | CMemo(m, rest) => work_state(rest)
-    | CView(p, s, state, rest) => work_state(rest)
+    | WorkCons(state, pins, rest) => state
 
-fun work_update{n:nat} .<n>. (cache: !CacheList(n), state: EmbedWorkState): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork(old, pins, rest) => (old := state; fold@(cache))
-    | CCons(p, t, w, h, rest) => work_update(rest, state)
-    | CEmbed(p, s, d, w, h, rest) => work_update(rest, state)
-    | CSelection(s, p, rest) => work_update(rest, state)
-    | CMemo(m, rest) => work_update(rest, state)
-    | CView(p, s, view, rest) => work_update(rest, state)
+fun work_state(cache: !Cache): EmbedWorkState = work_state_at(cache.work)
+
+fun work_update_at{n:nat}(list: !WorkList(n), state: EmbedWorkState): void =
+    case+ list of
+    | WorkNil() => ()
+    | @WorkCons(old, pins, rest) => (old := state; fold@(list))
+
+fun work_update(cache: !Cache, state: EmbedWorkState): void = work_update_at(cache.work, state)
 
 fun work_scope(cache: !Cache): EmbedWorkScope = let
     val state = work_state(cache)
@@ -334,18 +287,13 @@ in
 end
 
 fun work_has_document{n:nat} .<n>. (
-    cache: !CacheList(n),
+    list: !EmbedList(n),
     path: !Buf,
     stamp: EmbedSourceStamp
 ): bool =
-    case+ cache of
-    | CNil() => false
-    | CWork(state, pins, rest) => work_has_document(rest, path, stamp)
-    | CCons(p, t, w, h, rest) => work_has_document(rest, path, stamp)
-    | CSelection(s, p, rest) => work_has_document(rest, path, stamp)
-    | CMemo(m, rest) => work_has_document(rest, path, stamp)
-    | CView(p, s, state, rest) => work_has_document(rest, path, stamp)
-    | CEmbed(p, s, d, w, h, rest) =>
+    case+ list of
+    | EmbedNil() => false
+    | EmbedCons(p, s, d, w, h, rest) =>
         (buffer_equal_from(p, path, 0) andalso embedded_source_equal(s, stamp))
             orelse work_has_document(rest, path, stamp)
 
@@ -392,27 +340,22 @@ fun work_pins_add(
         work_pins_push(pins, copy, stamp, key)
     end
 
-fun work_pin_add{n:nat} .<n>. (
-    cache: !CacheList(n),
+fun work_pin_add{n:nat}(
+    list: !WorkList(n),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
 ): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork(state, pins, rest) =>
+    case+ list of
+    | WorkNil() => ()
+    | @WorkCons(state, pins, rest) =>
         (* only the active foreground scope pins what it lays out *)
         if state.scope.active andalso state.scope.foreground then let
             val () = work_pins_add(pins, path, stamp, key)
         in
-            fold@(cache)
+            fold@(list)
         end else
-            fold@(cache)
-    | CCons(p, t, w, h, rest) => work_pin_add(rest, path, stamp, key)
-    | CEmbed(p, s, d, w, h, rest) => work_pin_add(rest, path, stamp, key)
-    | CSelection(s, p, rest) => work_pin_add(rest, path, stamp, key)
-    | CMemo(m, rest) => work_pin_add(rest, path, stamp, key)
-    | CView(p, s, state, rest) => work_pin_add(rest, path, stamp, key)
+            fold@(list)
 
 extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
 extern fun work_promote_documents(cache: &Cache >> _): void

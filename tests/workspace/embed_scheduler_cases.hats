@@ -116,7 +116,7 @@ fun hidden_embed_schedule(f: !Font, r: !Rend, root: !Buf): Nat = let
     val () = buf_free(source)
     val node = doc_line_node_foldable(d, 0)
     val () = doc_toggle(d, node)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(256)
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
@@ -137,33 +137,24 @@ in
 end
 
 fun scheduled_view_exists{n:nat} .<n>. (
-    left: int(n),
-    cache: !Cache,
+    views: !ViewList(n),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
 ): bool =
-    if left = 0 then
-        false
-    else
-        case+ cache of
-        | CNil() => false
-        | CWork(s, pins, rest) => scheduled_view_exists(left - 1, rest, path, stamp, key)
-        | CMemo(memo, rest) => scheduled_view_exists(left - 1, rest, path, stamp, key)
-        | CSelection(s, p, rest) => scheduled_view_exists(left - 1, rest, path, stamp, key)
-        | CCons(p, t, w, h, rest) => scheduled_view_exists(left - 1, rest, path, stamp, key)
-        | CEmbed(p, s, d, w, h, rest) => scheduled_view_exists(left - 1, rest, path, stamp, key)
-        | CView(p, s, state, rest) => let
-                val matches =
-                    case+ state of
-                    | EmbedViewPending() => false
-                    | EmbedViewReady(k, g) =>
-                        buffer_equal_from(p, path, 0)
-                            andalso embedded_source_equal(s, stamp)
-                            andalso visual_key_context_matches(k, key)
-            in
-                matches orelse scheduled_view_exists(left - 1, rest, path, stamp, key)
-            end
+    case+ views of
+    | ViewNil() => false
+    | ViewCons(p, s, state, rest) => let
+            val matches =
+                case+ state of
+                | EmbedViewPending() => false
+                | EmbedViewReady(k, g) =>
+                    buffer_equal_from(p, path, 0)
+                        andalso embedded_source_equal(s, stamp)
+                        andalso visual_key_context_matches(k, key)
+        in
+            matches orelse scheduled_view_exists(rest, path, stamp, key)
+        end
 
 fun scheduled_pins_saved{n:nat} .<n>. (pins: !EmbedPins(n), cache: !Cache, count: &int >> _): bool =
     case+ pins of
@@ -171,7 +162,7 @@ fun scheduled_pins_saved{n:nat} .<n>. (pins: !EmbedPins(n), cache: !Cache, count
     | EmbedPinsCons(path, stamp, key, rest) => let
             val () = count := iadd(count, 1)
         in
-            scheduled_view_exists(512, cache, path, stamp, key)
+            scheduled_view_exists(cache.views, path, stamp, key)
                 andalso scheduled_pins_saved(rest, cache, count)
         end
 
@@ -196,18 +187,10 @@ in
     copy
 end
 
-fun snapshot_scheduled_pins{n:nat} .<n>. (left: int(n), cache: !Cache): EmbedPinsAll =
-    if left = 0 then
-        EmbedPinsNil()
-    else
-        case+ cache of
-        | CNil() => EmbedPinsNil()
-        | CWork(s, pins, rest) => copy_scheduled_pins(pins)
-        | CSelection(s, p, rest) => snapshot_scheduled_pins(left - 1, rest)
-        | CMemo(memo, rest) => snapshot_scheduled_pins(left - 1, rest)
-        | CCons(p, t, w, h, rest) => snapshot_scheduled_pins(left - 1, rest)
-        | CEmbed(p, s, d, w, h, rest) => snapshot_scheduled_pins(left - 1, rest)
-        | CView(p, s, state, rest) => snapshot_scheduled_pins(left - 1, rest)
+fun snapshot_scheduled_pins{n:nat}(work: !WorkList(n)): EmbedPinsAll =
+    case+ work of
+    | WorkNil() => EmbedPinsNil()
+    | WorkCons(s, pins, rest) => copy_scheduled_pins(pins)
 
 fun release_scheduled_pins{n:nat} .<n>. (pins: EmbedPins(n)): void =
     case+ pins of
@@ -219,7 +202,7 @@ fun release_scheduled_pins{n:nat} .<n>. (pins: EmbedPins(n)): void =
         end
 
 fun all_scheduled_pins(cache: !Cache, count: &int >> _): bool = let
-    val pins = snapshot_scheduled_pins(512, cache)
+    val pins = snapshot_scheduled_pins(cache.work)
     val saved = scheduled_pins_saved(pins, cache, count)
     val () = release_scheduled_pins(pins)
 in
@@ -297,7 +280,14 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
         now = test_now(),
         fit = @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
     }
-    var cache: Cache = CWork(state, EmbedPinsNil(), CNil())
+    var cache: Cache = @{
+        texts = TextNil(),
+        embeds = EmbedNil(),
+        selections = SelectNil(),
+        views = ViewNil(),
+        work = WorkCons(state, EmbedPinsNil(), WorkNil()),
+        memo = MemoNil()
+    }
     var scratch: Buf = buf_make(256)
     val () = overscan_closure_frame(f, r, d, root, cache, scratch)
     val first = cache_embed_stats(cache)
@@ -367,7 +357,14 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
         now = test_now(),
         fit = @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
     }
-    var cache: Cache = CWork(state, EmbedPinsNil(), CNil())
+    var cache: Cache = @{
+        texts = TextNil(),
+        embeds = EmbedNil(),
+        selections = SelectNil(),
+        views = ViewNil(),
+        work = WorkCons(state, EmbedPinsNil(), WorkNil()),
+        memo = MemoNil()
+    }
     var scratch: Buf = buf_make(256)
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
     val stats = cache_embed_stats(cache)

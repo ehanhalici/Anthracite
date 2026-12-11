@@ -43,54 +43,14 @@ fun memo_free_walk{n:nat} .<n>. (m: MemoList(n)): void =
 
 implement memo_free(m) = memo_free_walk(m)
 
-(* The memo is its own cell of the cache; the shell and the lookups take it out and put it
-   back at the head, so it is found at once. *)
-fun memo_cell_take{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): Option_vt(Memo) =
-    case+ cache of
-    | CNil() => None_vt()
-    | @CMemo{k}(memo, rest) => let
-            val tail = rest
-            val taken = memo
-            val () = free@{k}{0}(cache)
-            val () = cache := tail
-        in
-            Some_vt(taken)
-        end
-    | @CWork(_, _, rest) => let
-            val r = memo_cell_take(rest)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val r = memo_cell_take(rest)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val r = memo_cell_take(rest)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CSelection(_, _, rest) => let
-            val r = memo_cell_take(rest)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CView(_, _, _, rest) => let
-            val r = memo_cell_take(rest)
-            prval () = fold@(cache)
-        in
-            r
-        end
-
-implement cache_memo_take(cache) =
-    case+ memo_cell_take(cache) of
-    | ~Some_vt(m) => m
-    | ~None_vt() => MemoNil()
+(* The shell and the lookups take the memo out of the cache and put it back: the cache holds
+   no memo meanwhile. *)
+implement cache_memo_take(cache) = let
+    val taken = cache.memo
+    val () = cache.memo := MemoNil()
+in
+    taken
+end
 
 fun memo_is_empty{n:nat}(m: !MemoList(n)): bool =
     case+ m of
@@ -101,8 +61,12 @@ fun memo_is_empty{n:nat}(m: !MemoList(n)): bool =
 implement cache_memo_put(cache, m) =
     if memo_is_empty(m) then
         memo_free(m)
-    else
-        cache := CMemo(m, cache)
+    else let
+        val old = cache.memo
+        val () = cache.memo := m
+    in
+        memo_free(old)
+    end
 
 typedef MemoHit = @{
     present = bool,
@@ -262,17 +226,7 @@ fun memo_asked_any{n:nat} .<n>. (m: !MemoList(n)): bool =
             | SlotFile(file) => memo_asked_any(rest)
         )
 
-fun memo_cell_asked{n:nat} .<n>. (cache: !CacheList(n)): bool =
-    case+ cache of
-    | CNil() => false
-    | CMemo(m, rest) => memo_asked_any(m)
-    | CWork(_, _, rest) => memo_cell_asked(rest)
-    | CCons(_, _, _, _, rest) => memo_cell_asked(rest)
-    | CEmbed(_, _, _, _, _, rest) => memo_cell_asked(rest)
-    | CSelection(_, _, rest) => memo_cell_asked(rest)
-    | CView(_, _, _, rest) => memo_cell_asked(rest)
-
-implement cache_memo_unanswered(cache) = memo_cell_asked(cache)
+implement cache_memo_unanswered(cache) = memo_asked_any(cache.memo)
 
 (* ---- The lookups ---- *)
 (* The stamp of the note source at path (as the shell answered it); a request not yet

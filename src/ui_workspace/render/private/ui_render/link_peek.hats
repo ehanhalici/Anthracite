@@ -26,19 +26,14 @@ fun link_spot_named(rel: !Buf, node: int, left: int, right: int, top: int): Link
    or markdown link only (not the embed node a click falls back to); its target as written goes
    to rel and anchor. *)
 fun embed_spot_take{n:nat} .<n>. (
-    cache: !CacheList(n),
+    list: !EmbedList(n),
     hit: EmbedLinkHit,
     rel: &Buf >> _,
     anchor: &Buf >> _
 ): bool =
-    case+ cache of
-    | CNil() => false
-    | CWork(s, pins, rest) => embed_spot_take(rest, hit, rel, anchor)
-    | CSelection(s, p, rest) => embed_spot_take(rest, hit, rel, anchor)
-    | CMemo(m, rest) => embed_spot_take(rest, hit, rel, anchor)
-    | CCons(p, t, w, h, rest) => embed_spot_take(rest, hit, rel, anchor)
-    | CView(p, s, state, rest) => embed_spot_take(rest, hit, rel, anchor)
-    | CEmbed(p, s, d, w, h, rest) =>
+    case+ list of
+    | EmbedNil() => false
+    | EmbedCons(p, s, d, w, h, rest) =>
         if doc_identity(d) <> hit.child then
             embed_spot_take(rest, hit, rel, anchor)
         else if ine(doc_parse_generation(d), hit.version)
@@ -100,7 +95,7 @@ fun link_spot_embed{n,t:nat}(
                         scratch
                     )
                 in
-                    if hit.node >= 0 andalso embed_spot_take(cache, hit, rel, anchor) then
+                    if hit.node >= 0 andalso embed_spot_take(cache.embeds, hit, rel, anchor) then
                         link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
                     else
                         link_spot_none()

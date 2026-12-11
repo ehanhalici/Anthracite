@@ -35,7 +35,7 @@ fun obtain_embed_doc(
 ): @(Doc, bool) = let
 
 in
-    if cache_view_busy(c, shown) then
+    if cache_view_busy(c.views, shown) then
         @(doc_open(), false)
     else let
         val cached = cache_take_embed(c, shown, mtime)
@@ -81,7 +81,7 @@ fun save_embed_cache(
     var path = buf_make(buf_len(shown))
     val () = buffer_append_range(path, shown, 0, buf_len(shown))
 in
-    c := cache_put_embed(c, path, mtime, child, width, height)
+    cache_put_embed(c, path, mtime, child, width, height)
 end
 
 (* The document of a ready source taken from the cache, or why it is not: its answer still

@@ -1,12 +1,10 @@
-fun selection_info{n:nat} .<n>. (cache: !CacheList(n)): Option_vt(EmbeddedSelection) =
-    case+ cache of
-    | CNil() => None_vt()
-    | CSelection(info, path, rest) => Some_vt(info)
-    | CWork(state, pins, rest) => selection_info(rest)
-    | CMemo(m, rest) => selection_info(rest)
-    | CView(path, stamp, state, rest) => selection_info(rest)
-    | CCons(path, tex, w, h, rest) => selection_info(rest)
-    | CEmbed(path, stamp, doc, w, h, rest) => selection_info(rest)
+fun selection_info_at{n:nat}(list: !SelectList(n)): Option_vt(EmbeddedSelection) =
+    case+ list of
+    | SelectNil() => None_vt()
+    | SelectCons(info, path, rest) => Some_vt(info)
+
+fun selection_info(cache: !Cache): Option_vt(EmbeddedSelection) =
+    selection_info_at(cache.selections)
 
 implement cache_embed_selection_active(cache) =
     case+ selection_info(cache) of
@@ -24,49 +22,19 @@ implement selection_info_dispose(info) =
     | ~Some_vt(value) => ()
 
 (* Unlinks every selection entry in place. *)
-fun selection_remove_at{n:nat} .<n>. (cache: &CacheList(n) >> [m:nat] CacheList(m)): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork(_, _, rest) => let
-            val () = selection_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CMemo(_, rest) => let
-            val () = selection_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CView(_, _, _, rest) => let
-            val () = selection_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val () = selection_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val () = selection_remove_at(rest)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CSelection{k}(_, path, rest) => let
+fun selection_remove_at{n:nat} .<n>. (list: &SelectList(n) >> [m:nat] SelectList(m)): void =
+    case+ list of
+    | SelectNil() => ()
+    | @SelectCons{k}(_, path, rest) => let
             val tail = rest
             val () = buf_free(path)
-            val () = free@{k}{0}(cache)
-            val () = cache := tail
+            val () = free@{k}{0}(list)
+            val () = list := tail
         in
-            selection_remove_at(cache)
+            selection_remove_at(list)
         end
 
-implement cache_clear_embed_selection(cache) = selection_remove_at(cache)
+implement cache_clear_embed_selection(cache) = selection_remove_at(cache.selections)
 
 fun selection_same(a: EmbeddedSelection, b: EmbeddedSelection): bool =
     a.parent = b.parent
@@ -103,7 +71,7 @@ in
         var copy: Buf = buf_make(buf_len(path))
         val () = buffer_append_range(copy, path, 0, buf_len(path))
         val () = cache_clear_embed_selection(cache)
-        val () = cache := CSelection(updated, copy, cache)
+        val () = cache.selections := SelectCons(updated, copy, cache.selections)
         val () = selection_info_dispose(old)
     in
         true
@@ -523,7 +491,7 @@ implement draw_embed_selection(
             orelse ine(info.node, node)
             orelse info.child <> doc_identity(child)
             orelse ine(info.childVersion, doc_parse_generation(child))
-            orelse not(cache_view_source_active(cache, info.source))
+            orelse not(cache_source_active(cache, info.source))
         then
             ()
         else
@@ -570,20 +538,15 @@ fun copy_projected{nD1,tD1:nat}(
     end
 
 fun copy_document{n:nat} .<n>. (
-    cache: !CacheList(n),
+    list: !EmbedList(n),
     path: !Buf,
     info: EmbeddedSelection,
     current: EmbedSourceStamp,
     destination: &Buf >> _
 ): bool =
-    case+ cache of
-    | CNil() => false
-    | CSelection(selection, saved, rest) => copy_document(rest, path, info, current, destination)
-    | CWork(state, pins, rest) => copy_document(rest, path, info, current, destination)
-    | CMemo(m, rest) => copy_document(rest, path, info, current, destination)
-    | CView(saved, stamp, state, rest) => copy_document(rest, path, info, current, destination)
-    | CCons(saved, tex, w, h, rest) => copy_document(rest, path, info, current, destination)
-    | CEmbed(saved, stamp, doc, w, h, rest) =>
+    case+ list of
+    | EmbedNil() => false
+    | EmbedCons(saved, stamp, doc, w, h, rest) =>
         if buffer_equal_from(path, saved, 0) then
             if embedded_source_equal(stamp, info.source)
                 andalso embedded_source_equal(stamp, current)
@@ -594,22 +557,20 @@ fun copy_document{n:nat} .<n>. (
         else
             copy_document(rest, path, info, current, destination)
 
-fun selection_path{n:nat} .<n>. (
-    cache: !CacheList(n),
+fun selection_path_at{n:nat}(
+    list: !SelectList(n),
     destination: &Buf >> _
 ): Option_vt(EmbeddedSelection) =
-    case+ cache of
-    | CNil() => None_vt()
-    | CSelection(info, path, rest) => let
+    case+ list of
+    | SelectNil() => None_vt()
+    | SelectCons(info, path, rest) => let
             val () = buffer_append_range(destination, path, 0, buf_len(path))
         in
             Some_vt(info)
         end
-    | CWork(state, pins, rest) => selection_path(rest, destination)
-    | CMemo(m, rest) => selection_path(rest, destination)
-    | CView(path, stamp, state, rest) => selection_path(rest, destination)
-    | CCons(path, tex, w, h, rest) => selection_path(rest, destination)
-    | CEmbed(path, stamp, doc, w, h, rest) => selection_path(rest, destination)
+
+fun selection_path(cache: !Cache, destination: &Buf >> _): Option_vt(EmbeddedSelection) =
+    selection_path_at(cache.selections, destination)
 
 fun copy_selected(cache: &Cache >> _, destination: &Buf >> _): bool = let
     var path: Buf = buf_make(0)
@@ -620,7 +581,7 @@ fun copy_selected(cache: &Cache >> _, destination: &Buf >> _): bool = let
         | ~Some_vt(info) => let
                 val current = memo_stamp(cache, path)
             in
-                copy_document(cache, path, info, current, destination)
+                copy_document(cache.embeds, path, info, current, destination)
             end
     val () = buf_free(path)
 in

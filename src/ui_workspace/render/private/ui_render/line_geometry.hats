@@ -21,155 +21,170 @@ in
     doc_free(doc)
 end
 
-fun cache_free_walk{n:nat} .<n>. (c: CacheList(n)): void =
-    case+ c of
-    | ~CNil() => ()
-    | ~CWork(state, pins, rest) => let
-            val () = work_pins_free(pins)
+fun texts_free{n:nat} .<n>. (list: TextList(n)): void =
+    case+ list of
+    | ~TextNil() => ()
+    | ~TextCons(p, t, _, _, rest) => let
+            val () = free_cached_texture(p, t)
         in
-            cache_free_walk(rest)
+            texts_free(rest)
         end
-    | ~CView(path, stamp, state, rest) => let
+
+fun embeds_free{n:nat} .<n>. (list: EmbedList(n)): void =
+    case+ list of
+    | ~EmbedNil() => ()
+    | ~EmbedCons(p, _, doc, _, _, rest) => let
+            val () = free_cached_document(p, doc)
+        in
+            embeds_free(rest)
+        end
+
+fun selections_free{n:nat} .<n>. (list: SelectList(n)): void =
+    case+ list of
+    | ~SelectNil() => ()
+    | ~SelectCons(_, path, rest) => let
+            val () = buf_free(path)
+        in
+            selections_free(rest)
+        end
+
+fun views_free{n:nat} .<n>. (list: ViewList(n)): void =
+    case+ list of
+    | ~ViewNil() => ()
+    | ~ViewCons(path, stamp, state, rest) => let
             val () = buf_free(path)
             val () = cache_view_release(state)
         in
-            cache_free_walk(rest)
-        end
-    | ~CSelection(_, path, rest) => let
-            val () = buf_free(path)
-        in
-            cache_free_walk(rest)
-        end
-    | ~CMemo(memo, rest) => let
-            val () = memo_free(memo)
-        in
-            cache_free_walk(rest)
-        end
-    | ~CCons(p, t, _, _, rest) => let
-            val () = free_cached_texture(p, t)
-        in
-            cache_free_walk(rest)
-        end
-    | ~CEmbed(p, _, doc, _, _, rest) => let
-            val () = free_cached_document(p, doc)
-        in
-            cache_free_walk(rest)
+            views_free(rest)
         end
 
-implement cache_free(c) = cache_free_walk(c)
+fun work_free{n:nat} .<n>. (list: WorkList(n)): void =
+    case+ list of
+    | ~WorkNil() => ()
+    | ~WorkCons(state, pins, rest) => let
+            val () = work_pins_free(pins)
+        in
+            work_free(rest)
+        end
+
+implement cache_empty() =
+    @{
+        texts = TextNil(),
+        embeds = EmbedNil(),
+        selections = SelectNil(),
+        views = ViewNil(),
+        work = WorkNil(),
+        memo = MemoNil()
+    }
+
+implement cache_reset(c) = let
+    val texts = c.texts
+    val () = c.texts := TextNil()
+    val embeds = c.embeds
+    val () = c.embeds := EmbedNil()
+    val selections = c.selections
+    val () = c.selections := SelectNil()
+    val views = c.views
+    val () = c.views := ViewNil()
+    val work = c.work
+    val () = c.work := WorkNil()
+    val memo = cache_memo_take(c)
+    val () = texts_free(texts)
+    val () = embeds_free(embeds)
+    val () = selections_free(selections)
+    val () = views_free(views)
+    val () = work_free(work)
+in
+    memo_free(memo)
+end
+
+implement cache_free(c) = let
+    val @{
+        texts = texts,
+        embeds = embeds,
+        selections = selections,
+        views = views,
+        work = work,
+        memo = memo
+    } = c
+    val () = texts_free(texts)
+    val () = embeds_free(embeds)
+    val () = selections_free(selections)
+    val () = views_free(views)
+    val () = work_free(work)
+in
+    memo_free(memo)
+end
 
 (* Texture entry of path: a read-only walk (the cache is not rebuilt). *)
-fun cache_lookup_at{n:nat} .<n>. (
-    c: !CacheList(n),
+fun texts_lookup{n:nat} .<n>. (
+    list: !TextList(n),
     path: !Buf,
     tex: &uint >> _,
     w: &int >> _,
     h: &int >> _,
     hit: &Toggle >> _
 ): void =
-    case+ c of
-    | CNil() => hit := Off
-    | CSelection(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
-    | CMemo(m, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
-    | CWork(_, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
-    | CView(_, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
-    | CEmbed(_, _, _, _, _, rest) => cache_lookup_at(rest, path, tex, w, h, hit)
-    | CCons(p, t, iw, ih, rest) =>
+    case+ list of
+    | TextNil() => hit := Off
+    | TextCons(p, t, iw, ih, rest) =>
         if buffer_equal_from(p, path, 0) then
             (tex := t; w := iw; h := ih; hit := On)
         else
-            cache_lookup_at(rest, path, tex, w, h, hit)
+            texts_lookup(rest, path, tex, w, h, hit)
 
 fun cache_lookup(
-    c: Cache,
+    c: !Cache,
     path: !Buf,
     tex: &uint >> _,
     w: &int >> _,
     h: &int >> _,
     hit: &Toggle >> _
-): Cache = let
-    val () = cache_lookup_at(c, path, tex, w, h, hit)
-in
-    c
-end
+): void = texts_lookup(c.texts, path, tex, w, h, hit)
 
-fun cache_put(c: Cache, path: Buf, tex: uint, w: int, h: int): Cache = CCons(path, tex, w, h, c)
+fun cache_put(c: &Cache >> _, path: Buf, tex: uint, w: int, h: int): void =
+    c.texts := TextCons(path, tex, w, h, c.texts)
 
 #define MAX_EMBED_CACHE_ENTRIES 48
 
 (* Unlinks embed entries of path in place: a current one is returned, stale ones are freed. *)
-fun cache_take_embed_at{n:nat} .<n>. (
-    c: &CacheList(n) >> [m:nat] CacheList(m),
+fun embeds_take_at{n:nat} .<n>. (
+    list: &EmbedList(n) >> [m:nat] EmbedList(m),
     path: !Buf,
     cur_mt: EmbedSourceStamp
 ): Option_vt(Doc) =
-    case+ c of
-    | CNil() => None_vt()
-    | @CWork(_, _, rest) => let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
-        in
-            r
-        end
-    | @CView(_, _, _, rest) => let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
-        in
-            r
-        end
-    | @CSelection(_, _, rest) => let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
-        in
-            r
-        end
-    | @CMemo(_, rest) => let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
-        in
-            r
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
-        in
-            r
-        end
-    | @CEmbed{k}(p, mt, doc, _, _, rest) =>
+    case+ list of
+    | EmbedNil() => None_vt()
+    | @EmbedCons{k}(p, mt, doc, _, _, rest) =>
         if buffer_equal_from(p, path, 0) then let
             val current = embedded_source_equal(mt, cur_mt)
             val tail = rest
             val found = doc
             val () = buf_free(p)
-            val () = free@{k}{0}(c)
-            val () = c := tail
+            val () = free@{k}{0}(list)
+            val () = list := tail
         in
             if current then
                 Some_vt(found)
             else let
                 val () = doc_free(found)
             in
-                cache_take_embed_at(c, path, cur_mt)
+                embeds_take_at(list, path, cur_mt)
             end
         end else let
-            val r = cache_take_embed_at(rest, path, cur_mt)
-            prval () = fold@(c)
+            val r = embeds_take_at(rest, path, cur_mt)
+            prval () = fold@(list)
         in
             r
         end
 
 fun cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
-    cache_take_embed_at(c, path, cur_mt)
+    embeds_take_at(c.embeds, path, cur_mt)
 
-fun count_embeds{n:nat} .<n>. (c: !CacheList(n), acc: int): int =
-    case+ c of
-    | CNil() => acc
-    | CWork(state, pins, rest) => count_embeds(rest, acc)
-    | CView(_, _, _, rest) => count_embeds(rest, acc)
-    | CSelection(_, _, rest) => count_embeds(rest, acc)
-    | CMemo(m, rest) => count_embeds(rest, acc)
-    | CCons(_, _, _, _, rest) => count_embeds(rest, acc)
-    | CEmbed(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
+fun count_embeds{n:nat} .<n>. (list: !EmbedList(n), acc: int): int =
+    case+ list of
+    | EmbedNil() => acc
+    | EmbedCons(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
 
 fun retain_embed_position(path: !Buf, pinned: !Buf, keep: int, position: &int >> _): bool =
     if igt(buf_len(pinned), 0) andalso buffer_equal_from(path, pinned, 0) then
@@ -183,57 +198,27 @@ fun retain_embed_position(path: !Buf, pinned: !Buf, keep: int, position: &int >>
 
 (* Keeps the pinned embed and the first keep others; frees the remaining embeds in place. *)
 fun trim_embeds_at{n:nat} .<n>. (
-    c: &CacheList(n) >> [m:nat] CacheList(m),
+    list: &EmbedList(n) >> [m:nat] EmbedList(m),
     keep: int,
     pinned: !Buf,
     cur: &int >> _
 ): void =
-    case+ c of
-    | CNil() => ()
-    | @CWork(_, _, rest) => let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
-        in
-            ()
-        end
-    | @CView(_, _, _, rest) => let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
-        in
-            ()
-        end
-    | @CSelection(_, _, rest) => let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
-        in
-            ()
-        end
-    | @CMemo(_, rest) => let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
-        in
-            ()
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
-        in
-            ()
-        end
-    | @CEmbed{k}(p, _, doc, _, _, rest) =>
+    case+ list of
+    | EmbedNil() => ()
+    | @EmbedCons{k}(p, _, doc, _, _, rest) =>
         if retain_embed_position(p, pinned, keep, cur) then let
             val () = trim_embeds_at(rest, keep, pinned, cur)
-            prval () = fold@(c)
+            prval () = fold@(list)
         in
             ()
         end else let
             val tail = rest
             val () = buf_free(p)
             val () = doc_free(doc)
-            val () = free@{k}{0}(c)
-            val () = c := tail
+            val () = free@{k}{0}(list)
+            val () = list := tail
         in
-            trim_embeds_at(c, keep, pinned, cur)
+            trim_embeds_at(list, keep, pinned, cur)
         end
 
 extern fun cache_pin_path(cache: !Cache, path: &Buf >> _): void
@@ -241,46 +226,45 @@ extern fun cache_pin_info(cache: !Cache): Option_vt(EmbeddedSelection)
 extern fun selection_info_dispose(info: Option_vt(EmbeddedSelection)): void
 
 fun cache_put_embed_trimmed(
-    c: Cache,
+    c: &Cache >> _,
     path: Buf,
     mt: EmbedSourceStamp,
     doc: Doc,
     cw: int,
     lh: PxSumNat
-): Cache = let
-    val n = count_embeds(c, 0)
+): void = let
+    val n = count_embeds(c.embeds, 0)
+    val () =
+        if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
+            var cur: int = 0
+            var pinned: Buf = buf_make(0)
+            val () = cache_pin_path(c, pinned)
+            val keep =
+                isub(isub(MAX_EMBED_CACHE_ENTRIES, 1), if igt(buf_len(pinned), 0) then 1 else 0)
+            val () = trim_embeds_at(c.embeds, keep, pinned, cur)
+        in
+            buf_free(pinned)
+        end else
+            ()
 in
-    if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
-        var cur: int = 0
-        var pinned: Buf = buf_make(0)
-        val () = cache_pin_path(c, pinned)
-        val keep = isub(isub(MAX_EMBED_CACHE_ENTRIES, 1), if igt(buf_len(pinned), 0) then 1 else 0)
-        var c2 = c
-        val () = trim_embeds_at(c2, keep, pinned, cur)
-        val () = buf_free(pinned)
-    in
-        CEmbed(path, mt, doc, cw, lh, c2)
-    end else
-        CEmbed(path, mt, doc, cw, lh, c)
+    c.embeds := EmbedCons(path, mt, doc, cw, lh, c.embeds)
 end
 
 fun cache_put_embed(
-    c0: Cache,
+    cache: &Cache >> _,
     path: Buf,
     stamp: EmbedSourceStamp,
     doc: Doc,
     width: int,
     height: PxSumNat
-): Cache = let
-    var cache: Cache = c0
+): void = let
     val () =
-        if ige(count_embeds(cache, 0), MAX_EMBED_CACHE_ENTRIES) then
+        if ige(count_embeds(cache.embeds, 0), MAX_EMBED_CACHE_ENTRIES) then
             work_promote_documents(cache)
         else
             ()
-    val owned: Cache = cache
 in
-    cache_put_embed_trimmed(owned, path, stamp, doc, width, height)
+    cache_put_embed_trimmed(cache, path, stamp, doc, width, height)
 end
 
 datatype PathScan =

@@ -29,7 +29,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
     val f = font_open()
     val _ = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
@@ -65,7 +65,7 @@ in
 end
 
 fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewEdit)
@@ -146,7 +146,7 @@ in
 end
 
 fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)): int = let
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var vault = buf_make(8)
     var scratch = buf_make(256)
     val h1 = prepare_document_layout(f, doc, cache, r, vault, 18, 800, ViewRead)
@@ -339,7 +339,7 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
         c_str_ptr("hello\n\n![](anth-t.png)\n\nworld\n"),
         c_strlen("hello\n\n![](anth-t.png)\n\nworld\n")
     )
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var vault = buf_make(8)
     val () = buffer_append_string(vault, root)
     var scratch = buf_make(256)

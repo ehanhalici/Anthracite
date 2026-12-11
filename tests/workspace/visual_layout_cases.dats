@@ -535,7 +535,7 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
     val source = bytes("plain text\n")
     val length = buf_len(source)
     val () = doc_insert_buf(d, source, length)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     val vault = buf_make(0)
     val first = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
     val () = performance_enable(1)
@@ -922,35 +922,22 @@ fun embed_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun embed_heights_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1), small: &int >> _, large: &int >> _): int =
     embed_heights(d, doc_node_count(d), 0, small, large, 0)
 
-fun embed_file_cache{n:nat} .<n>. (fuel: int(n), cache: !Cache, acc: int): int =
-    if fuel = 0 then
-        acc
-    else
-        case+ cache of
-        | CNil() => acc
-        | CCons(p, t, w, h, rest) => embed_file_cache(fuel - 1, rest, acc)
-        | CSelection(info, path, rest) => embed_file_cache(fuel - 1, rest, acc)
-        | CWork(state, pins, rest) => embed_file_cache(fuel - 1, rest, acc)
-        | CMemo(memo, rest) => embed_file_cache(fuel - 1, rest, acc)
-        | CView(path, stamp, state, rest) => embed_file_cache(fuel - 1, rest, acc)
-        | CEmbed(p, mtime, d, w, h, rest) => embed_file_cache(fuel - 1, rest, acc + 1)
+fun embed_file_cache(cache: !Cache): int = let
+    val stats = cache_embed_stats(cache)
+in
+    stats.documents
+end
 
-fun cached_first_byte{n:nat} .<n>. (fuel: int(n), cache: !Cache): int =
-    if fuel = 0 then
-        ~1
-    else
-        case+ cache of
-        | CNil() => ~1
-        | CCons(p, t, w, h, rest) => cached_first_byte(fuel - 1, rest)
-        | CSelection(info, path, rest) => cached_first_byte(fuel - 1, rest)
-        | CWork(state, pins, rest) => cached_first_byte(fuel - 1, rest)
-        | CMemo(memo, rest) => cached_first_byte(fuel - 1, rest)
-        | CView(path, stamp, state, rest) => cached_first_byte(fuel - 1, rest)
-        | CEmbed(p, mtime, d, w, h, rest) => (
-                case+ text_ix(doc_text_len(d), 0) of
-                | @{found = false, at = _} => ~1
-                | @{found = true, at = q} => doc_byte_at(d, q)
-            )
+fun first_embed_byte{n:nat}(list: !EmbedList(n)): int =
+    case+ list of
+    | EmbedNil() => ~1
+    | EmbedCons(p, mtime, d, w, h, rest) => (
+            case+ text_ix(doc_text_len(d), 0) of
+            | @{found = false, at = _} => ~1
+            | @{found = true, at = q} => doc_byte_at(d, q)
+        )
+
+fun cached_first_byte(cache: !Cache): int = first_embed_byte(cache.embeds)
 
 fun embed_reload{nD1,tD1:nat}(
     f: !Font,
@@ -962,7 +949,7 @@ fun embed_reload{nD1,tD1:nat}(
 ): Nat = let
     val () = performance_reset()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
-    val first = cached_first_byte(128, cache)
+    val first = cached_first_byte(cache)
 in
     test_miss(performance_value(PERF_DOCUMENT_LOADS) = 1ULL andalso ieq(first, expected))
 end
@@ -1061,7 +1048,7 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     var d: Doc = doc_open()
     val length = buf_len(parent)
     val () = doc_insert_buf(d, parent, length)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     val () = performance_enable(1)
     val () = performance_reset()
     val total = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
@@ -1071,7 +1058,7 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     var small: int = SIGNED_INT_MAX_VALUE
     var large: int = 0
     val count = embed_heights_all(d, small, large)
-    val files = embed_file_cache(128, cache, 0)
+    val files = embed_file_cache(cache)
     val ranged = ieq(count, 7) andalso igt(large, small) andalso ieq(files, 1)
     val () = performance_reset()
     val warm = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
@@ -1212,51 +1199,35 @@ in
     (errors + test_miss(igt(found, 0)))
 end
 
-fun selected_info{n:nat} .<n>. (left: int(n), cache: !Cache): Option_vt(EmbeddedSelection) =
-    if left = 0 then
-        None_vt()
-    else
-        case+ cache of
-        | CNil() => None_vt()
-        | CSelection(info, path, rest) => Some_vt(info)
-        | CWork(state, pins, rest) => selected_info(left - 1, rest)
-        | CMemo(memo, rest) => selected_info(left - 1, rest)
-        | CCons(p, t, w, h, rest) => selected_info(left - 1, rest)
-        | CEmbed(p, s, d, w, h, rest) => selected_info(left - 1, rest)
-        | CView(p, s, state, rest) => selected_info(left - 1, rest)
+fun selected_info_at{n:nat}(list: !SelectList(n)): Option_vt(EmbeddedSelection) =
+    case+ list of
+    | SelectNil() => None_vt()
+    | SelectCons(info, path, rest) => Some_vt(info)
 
-fun selected_view_exists{n:nat} .<n>. (left: int(n), cache: !Cache, info: EmbeddedSelection): bool =
-    if left = 0 then
-        false
-    else
-        case+ cache of
-        | CNil() => false
-        | CWork(state, pins, rest) => selected_view_exists(left - 1, rest, info)
-        | CMemo(memo, rest) => selected_view_exists(left - 1, rest, info)
-        | CSelection(s, p, rest) => selected_view_exists(left - 1, rest, info)
-        | CCons(p, t, w, h, rest) => selected_view_exists(left - 1, rest, info)
-        | CEmbed(p, s, d, w, h, rest) => selected_view_exists(left - 1, rest, info)
-        | CView(p, s, state, rest) => let
-                val matches =
-                    case+ state of
-                    | EmbedViewPending() => false
-                    | EmbedViewReady(key, g) =>
-                        visual_key_context_matches(key, info.view)
-                            andalso embedded_source_equal(s, info.source)
-            in
-                matches orelse selected_view_exists(left - 1, rest, info)
-            end
+fun selected_view_exists{n:nat} .<n>. (views: !ViewList(n), info: EmbeddedSelection): bool =
+    case+ views of
+    | ViewNil() => false
+    | ViewCons(p, s, state, rest) => let
+            val matches =
+                case+ state of
+                | EmbedViewPending() => false
+                | EmbedViewReady(key, g) =>
+                    visual_key_context_matches(key, info.view)
+                        andalso embedded_source_equal(s, info.source)
+        in
+            matches orelse selected_view_exists(rest, info)
+        end
 
 fun selected_view_pin(f: !Font, r: !Rend, tabs: !Tabs, root: !Buf, cache: &Cache >> _): Nat = let
     val () =
         case+ tabs of
         | TNil() => ()
         | TCons(d, p, t, s, rest) => populate_views(140, f, r, d, cache, root, 0)
-    val info = selected_info(512, cache)
+    val info = selected_info_at(cache.selections)
     val found =
         case+ info of
         | ~None_vt() => false
-        | ~Some_vt(selection) => selected_view_exists(512, cache, selection)
+        | ~Some_vt(selection) => selected_view_exists(cache.views, selection)
     val stats = cache_embed_stats(cache)
 in
     test_miss(found andalso ieq(stats.views, 128) andalso stats.viewBytes <= 67108864LL)
@@ -1368,7 +1339,7 @@ fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = l
     val () = doc_insert_buf(document, parent, length)
     val () = buf_free(parent)
     val tabs = TCons(document, buf_make(0), buf_make(0), 0, TNil())
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var scratch = buf_make(256)
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
     val errors = selection_drag(f, r, tabs, root, cache, scratch)
@@ -1396,7 +1367,7 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     var d: Doc = doc_open()
     val () = doc_insert_buf(d, source, length)
     val () = buf_free(source)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(256)
     val () = performance_enable(1)
     val () = performance_reset()
@@ -1520,7 +1491,7 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var d: Doc = doc_open()
     val () = doc_insert_buf(d, source, length)
     val () = buf_free(source)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     val lh = 24
     val height = test_prepare(f, d, cache, r, root, lh, 300, ViewRead)
     var small: int = SIGNED_INT_MAX_VALUE
@@ -1565,7 +1536,7 @@ fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var d: Doc = doc_open()
     val () = doc_insert_buf(d, source, length)
     val () = buf_free(source)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     val lh = 24
     val height = test_prepare(f, d, cache, r, root, lh, 300, ViewRead)
     val listed = ieq(isub(embed_top_of(d, 0), UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 0), lh))
@@ -1676,7 +1647,7 @@ fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var d: Doc = doc_open()
     val () = doc_insert_buf(d, source, text_length)
     val () = buf_free(source)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     var rejected: int = ~1
     var natural: int = ~2

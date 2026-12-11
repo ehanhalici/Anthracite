@@ -134,8 +134,7 @@ fun selftest_hold_rounds{nD1,tD1:nat}{n:nat} .<n>. (
     end
 
 fun selftest_hold_fresh(s: &App_record >> _): void = let
-    val () = cache_free(s.cache)
-    val () = s.cache := CNil()
+    val () = cache_reset(s.cache)
 in
     s.answers_stale := true
 end

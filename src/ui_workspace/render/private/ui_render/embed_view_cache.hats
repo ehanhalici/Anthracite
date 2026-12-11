@@ -14,15 +14,10 @@ fun view_pending(state: !EmbedViewState): bool =
     | EmbedViewPending() => true
     | EmbedViewReady(key, g) => false
 
-fun cache_view_busy{n:nat} .<n>. (cache: !CacheList(n), path: !Buf): bool =
-    case+ cache of
-    | CNil() => false
-    | CCons(p, t, w, h, rest) => cache_view_busy(rest, path)
-    | CWork(state, pins, rest) => cache_view_busy(rest, path)
-    | CEmbed(p, s, d, w, h, rest) => cache_view_busy(rest, path)
-    | CSelection(s, p, rest) => cache_view_busy(rest, path)
-    | CMemo(m, rest) => cache_view_busy(rest, path)
-    | CView(p, stamp, state, rest) => let
+fun cache_view_busy{n:nat} .<n>. (list: !ViewList(n), path: !Buf): bool =
+    case+ list of
+    | ViewNil() => false
+    | ViewCons(p, stamp, state, rest) => let
             val pending =
                 case+ state of
                 | EmbedViewPending() => true
@@ -31,15 +26,10 @@ fun cache_view_busy{n:nat} .<n>. (cache: !CacheList(n), path: !Buf): bool =
             (pending andalso buffer_equal_from(p, path, 0)) orelse cache_view_busy(rest, path)
         end
 
-fun cache_view_source_active{n:nat} .<n>. (cache: !CacheList(n), source: EmbedSourceStamp): bool =
-    case+ cache of
-    | CNil() => false
-    | CCons(p, t, w, h, rest) => cache_view_source_active(rest, source)
-    | CWork(state, pins, rest) => cache_view_source_active(rest, source)
-    | CEmbed(p, s, d, w, h, rest) => cache_view_source_active(rest, source)
-    | CSelection(s, p, rest) => cache_view_source_active(rest, source)
-    | CMemo(m, rest) => cache_view_source_active(rest, source)
-    | CView(p, stamp, state, rest) => let
+fun cache_view_source_active{n:nat} .<n>. (list: !ViewList(n), source: EmbedSourceStamp): bool =
+    case+ list of
+    | ViewNil() => false
+    | ViewCons(p, stamp, state, rest) => let
             val pending =
                 case+ state of
                 | EmbedViewPending() => true
@@ -49,61 +39,33 @@ fun cache_view_source_active{n:nat} .<n>. (cache: !CacheList(n), source: EmbedSo
                 orelse cache_view_source_active(rest, source)
         end
 
+fun cache_source_active(cache: !Cache, source: EmbedSourceStamp): bool =
+    cache_view_source_active(cache.views, source)
+
 fun cache_view_begin(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp): void =
-    cache := CView(view_path_copy(path), stamp, EmbedViewPending(), cache)
+    cache.views := ViewCons(view_path_copy(path), stamp, EmbedViewPending(), cache.views)
 
 (* Removes the pending view of path, in place (other cells are kept as they are). *)
-fun cache_view_end_at{n:nat} .<n>. (
-    cache: &CacheList(n) >> [m:nat] CacheList(m),
-    path: !Buf
-): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork(_, _, rest) => let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CSelection(_, _, rest) => let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CMemo(_, rest) => let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CView{k}(p, _, state, rest) =>
+fun views_end_at{n:nat} .<n>. (list: &ViewList(n) >> [m:nat] ViewList(m), path: !Buf): void =
+    case+ list of
+    | ViewNil() => ()
+    | @ViewCons{k}(p, _, state, rest) =>
         if view_pending(state) andalso buffer_equal_from(p, path, 0) then let
             val tail = rest
             val () = buf_free(p)
             val old = state
             val () = cache_view_release(old)
-            val () = free@{k}{0}(cache)
+            val () = free@{k}{0}(list)
         in
-            cache := tail
+            list := tail
         end else let
-            val () = cache_view_end_at(rest, path)
-            prval () = fold@(cache)
+            val () = views_end_at(rest, path)
+            prval () = fold@(list)
         in
             ()
         end
+
+fun cache_view_end_at(cache: &Cache >> _, path: !Buf): void = views_end_at(cache.views, path)
 
 (* Unlinks the ready view of (path, stamp, key) in place and returns its geometry. *)
 fun view_matches(
@@ -121,61 +83,38 @@ fun view_matches(
             andalso embedded_source_equal(old_stamp, stamp)
             andalso visual_key_context_matches(old_key, key)
 
-fun cache_view_take_at{n:nat} .<n>. (
-    cache: &CacheList(n) >> [m:nat] CacheList(m),
+fun views_take_at{n:nat} .<n>. (
+    list: &ViewList(n) >> [m:nat] ViewList(m),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
 ): Option_vt(DocGeometry) =
-    case+ cache of
-    | CNil() => None_vt()
-    | @CWork(_, _, rest) => let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CSelection(_, _, rest) => let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CMemo(_, rest) => let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
-        in
-            r
-        end
-    | @CView{k}(saved, old_stamp, state, rest) =>
+    case+ list of
+    | ViewNil() => None_vt()
+    | @ViewCons{k}(saved, old_stamp, state, rest) =>
         if view_matches(saved, old_stamp, state, path, stamp, key) then let
             val tail = rest
             val () = buf_free(saved)
             val old = state
-            val () = free@{k}{0}(cache)
-            val () = cache := tail
+            val () = free@{k}{0}(list)
+            val () = list := tail
         in
             case+ old of
             | ~EmbedViewReady(k, geometry) => Some_vt(geometry)
             | ~EmbedViewPending() => None_vt()
         end else let
-            val r = cache_view_take_at(rest, path, stamp, key)
-            prval () = fold@(cache)
+            val r = views_take_at(rest, path, stamp, key)
+            prval () = fold@(list)
         in
             r
         end
+
+fun cache_view_take_at(
+    cache: &Cache >> _,
+    path: !Buf,
+    stamp: EmbedSourceStamp,
+    key: VisualKey
+): Option_vt(DocGeometry) = views_take_at(cache.views, path, stamp, key)
 
 fun cache_view_restore{nD1,tD1:nat}(
     f: !Font,
@@ -213,18 +152,13 @@ fun view_pin_matches{b:bool}(
             andalso visual_key_context_matches(key, info.view)
 
 fun view_pin_charge{n:nat}{b:bool} .<n>. (
-    cache: !CacheList(n),
+    list: !ViewList(n),
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b)
 ): llint =
-    case+ cache of
-    | CNil() => 0LL
-    | CCons(p, t, w, h, rest) => view_pin_charge(rest, pinned, selection)
-    | CWork(state, pins, rest) => view_pin_charge(rest, pinned, selection)
-    | CEmbed(p, s, d, w, h, rest) => view_pin_charge(rest, pinned, selection)
-    | CSelection(s, p, rest) => view_pin_charge(rest, pinned, selection)
-    | CMemo(m, rest) => view_pin_charge(rest, pinned, selection)
-    | CView(p, s, state, rest) => let
+    case+ list of
+    | ViewNil() => 0LL
+    | ViewCons(p, s, state, rest) => let
             val charge: llint =
                 case+ state of
                 | EmbedViewPending() => 0LL
@@ -271,47 +205,17 @@ in
     retain
 end
 
-fun cache_view_trim_at{n:nat}{b:bool} .<n>. (
-    cache: &CacheList(n) >> [m:nat] CacheList(m),
+fun views_trim_at{n:nat}{b:bool} .<n>. (
+    list: &ViewList(n) >> [m:nat] ViewList(m),
     count: &int >> _,
     bytes: &llint >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
 ): void =
-    case+ cache of
-    | CNil() => ()
-    | @CWork(_, _, rest) => let
-            val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CCons(_, _, _, _, rest) => let
-            val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CEmbed(_, _, _, _, _, rest) => let
-            val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CSelection(_, _, rest) => let
-            val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CMemo(_, rest) => let
-            val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-            prval () = fold@(cache)
-        in
-            ()
-        end
-    | @CView{k}(p, s, state, rest) => let
+    case+ list of
+    | ViewNil() => ()
+    | @ViewCons{k}(p, s, state, rest) => let
             val keep = (
                 case+ state of
                 | EmbedViewPending() => true
@@ -320,8 +224,8 @@ fun cache_view_trim_at{n:nat}{b:bool} .<n>. (
             ): bool
         in
             if keep then let
-                val () = cache_view_trim_at(rest, count, bytes, pinned, selection, reserved)
-                prval () = fold@(cache)
+                val () = views_trim_at(rest, count, bytes, pinned, selection, reserved)
+                prval () = fold@(list)
             in
                 ()
             end else let
@@ -329,10 +233,10 @@ fun cache_view_trim_at{n:nat}{b:bool} .<n>. (
                 val () = buf_free(p)
                 val old = state
                 val () = cache_view_release(old)
-                val () = free@{k}{0}(cache)
-                val () = cache := tail
+                val () = free@{k}{0}(list)
+                val () = list := tail
             in
-                cache_view_trim_at(cache, count, bytes, pinned, selection, reserved)
+                views_trim_at(list, count, bytes, pinned, selection, reserved)
             end
         end
 
@@ -345,13 +249,13 @@ fun trim_selected_views{b:bool}(
 ): void = let
     val reserve: llint =
         if igt(buf_len(pinned), 0) then
-            view_pin_charge(cache, pinned, selection)
+            view_pin_charge(cache.views, pinned, selection)
         else
             0LL
     var bytes: llint = reserve
     var reserved: bool = g0int_gt_llint(reserve, 0LL)
     var count: int = if reserved then 1 else 0
-    val () = cache_view_trim_at(cache, count, bytes, pinned, selection, reserved)
+    val () = views_trim_at(cache.views, count, bytes, pinned, selection, reserved)
     val () = selection_info_dispose(selection)
 in
     buf_free(pinned)
@@ -394,10 +298,14 @@ in
                 println!("event=view_geometry status=rejected reason=node_count_changed")
         end
     | ~Some_vt(context) => let
-            val () = work_pin_add(cache, path, stamp, context)
+            val () = work_pin_add(cache.work, path, stamp, context)
             val () =
-                cache :=
-                    CView(view_path_copy(path), stamp, EmbedViewReady(context, geometry), cache)
+                cache.views := ViewCons(
+                    view_path_copy(path),
+                    stamp,
+                    EmbedViewReady(context, geometry),
+                    cache.views
+                )
         in
             cache_trim_views(cache)
         end
@@ -422,20 +330,19 @@ fun view_stats_add(state: !EmbedViewState, path: !Buf, stats: EmbedCacheStats): 
                     + EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
         }
 
-fun view_cache_stats{n:nat} .<n>. (cache: !CacheList(n), stats: EmbedCacheStats): EmbedCacheStats =
-    case+ cache of
-    | CNil() => stats
-    | CCons(p, t, w, h, rest) => view_cache_stats(rest, stats)
-    | CWork(state, pins, rest) => view_cache_stats(rest, stats)
-    | CSelection(s, p, rest) => view_cache_stats(rest, stats)
-    | CMemo(m, rest) => view_cache_stats(rest, stats)
-    | CEmbed(p, s, d, w, h, rest) => let
-            var updated: EmbedCacheStats = stats
-            val () = updated.documents := iadd(updated.documents, 1)
-        in
-            view_cache_stats(rest, updated)
-        end
-    | CView(p, s, state, rest) => view_cache_stats(rest, view_stats_add(state, p, stats))
+fun view_cache_stats{n:nat} .<n>. (list: !ViewList(n), stats: EmbedCacheStats): EmbedCacheStats =
+    case+ list of
+    | ViewNil() => stats
+    | ViewCons(p, s, state, rest) => view_cache_stats(rest, view_stats_add(state, p, stats))
 
-implement cache_embed_stats(cache) =
-    view_cache_stats(cache, @{documents = 0, views = 0, pending = 0, viewBytes = 0LL})
+implement cache_embed_stats(cache) = let
+    val counted =
+        view_cache_stats(cache.views, @{documents = 0, views = 0, pending = 0, viewBytes = 0LL})
+in
+    @{
+        documents = count_embeds(cache.embeds, counted.documents),
+        views = counted.views,
+        pending = counted.pending,
+        viewBytes = counted.viewBytes
+    }
+end

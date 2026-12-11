@@ -637,7 +637,7 @@ fun benchmark(
     var d: Doc = doc_open()
     var vault: Buf = buf_make(c_strlen(root))
     val () = buffer_append_string(vault, root)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(4096)
     val () = performance_reset()
     val () = performance_set_sample_tag(TAG_LOAD)

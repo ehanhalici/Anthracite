@@ -155,17 +155,41 @@ fun memo_slot_free(slot: MemoSlot): void
 (* The folders searched for a media file, in order (index 0..2). *)
 fun memo_media_sub(index: int): string
 
-(* The render cache, indexed by its length: every walker terminates on n. *)
-datavtype CacheList(n:int) =
-    | CNil(0) of ()
-    | {n:nat} CCons(n + 1) of (Buf, uint, int, int, CacheList(n))
-    | {n:nat} CEmbed(n + 1) of (Buf, EmbedSourceStamp, Doc, int, PxSumNat, CacheList(n))
-    | {n:nat} CSelection(n + 1) of (EmbeddedSelection, Buf, CacheList(n))
-    | {n:nat} CView(n + 1) of (Buf, EmbedSourceStamp, EmbedViewState, CacheList(n))
-    | {n:nat} CWork(n + 1) of (EmbedWorkState, EmbedPinsAll, CacheList(n))
-    | {n:nat} CMemo(n + 1) of (Memo, CacheList(n))
+(* The render cache: one list per kind of entry, each indexed by its length (every walker
+   terminates on n) and walked by the operations of its own kind only. The order inside a list
+   is its order of use (the newest entry first); the kinds have no order among them. *)
+datavtype TextList(n:int) =
+    | TextNil(0) of ()
+    | {n:nat} TextCons(n + 1) of (Buf, uint, int, int, TextList(n))
 
-vtypedef Cache = [n:nat] CacheList(n)
+datavtype EmbedList(n:int) =
+    | EmbedNil(0) of ()
+    | {n:nat} EmbedCons(n + 1) of (Buf, EmbedSourceStamp, Doc, int, PxSumNat, EmbedList(n))
+
+datavtype SelectList(n:int) =
+    | SelectNil(0) of ()
+    | {n:nat} SelectCons(n + 1) of (EmbeddedSelection, Buf, SelectList(n))
+
+datavtype ViewList(n:int) =
+    | ViewNil(0) of ()
+    | {n:nat} ViewCons(n + 1) of (Buf, EmbedSourceStamp, EmbedViewState, ViewList(n))
+
+datavtype WorkList(n:int) =
+    | WorkNil(0) of ()
+    | {n:nat} WorkCons(n + 1) of (EmbedWorkState, EmbedPinsAll, WorkList(n))
+
+vtypedef Cache = @{
+    texts = [n:nat] TextList(n),
+    embeds = [n:nat] EmbedList(n),
+    selections = [n:nat] SelectList(n),
+    views = [n:nat] ViewList(n),
+    work = [n:nat] WorkList(n),
+    memo = Memo
+}
+
+fun cache_empty(): Cache
+(* Frees every entry and leaves the cache as cache_empty makes it, in place. *)
+fun cache_reset(c: &Cache >> _): void
 
 (* A draw pass begins: now is its frame's time (read by the shell through ingress), quota its
    share of the background work (one step of the frame's embed and shaping work). *)

@@ -317,7 +317,7 @@ fun measure_embedded_height{l:nat}(
     | ~EmbedPending() => ~1
     | ~EmbedMissing() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
     | ~EmbedReady(mtime) =>
-        if not(work_has_document(c, shown, mtime)) andalso not(work_allow(c)) then
+        if not(work_has_document(c.embeds, shown, mtime)) andalso not(work_allow(c)) then
             ~1
         else
             measure_loaded_embed(f, c, r, vault, shown, anchor, scope, outer, lh, colw, mtime)

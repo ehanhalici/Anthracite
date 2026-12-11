@@ -18,17 +18,12 @@ in
     copy
 end
 
-fun find_work_pins{n:nat} .<n>. (cache: !CacheList(n)): EmbedPinsAll =
-    case+ cache of
-    | CNil() => EmbedPinsNil()
-    | CWork(state, pins, rest) => clone_work_pins(pins)
-    | CCons(p, t, w, h, rest) => find_work_pins(rest)
-    | CEmbed(p, s, d, w, h, rest) => find_work_pins(rest)
-    | CSelection(s, p, rest) => find_work_pins(rest)
-    | CMemo(m, rest) => find_work_pins(rest)
-    | CView(p, s, state, rest) => find_work_pins(rest)
+fun find_work_pins{n:nat}(list: !WorkList(n)): EmbedPinsAll =
+    case+ list of
+    | WorkNil() => EmbedPinsNil()
+    | WorkCons(state, pins, rest) => clone_work_pins(pins)
 
-implement work_clone_pins(cache) = find_work_pins(cache)
+implement work_clone_pins(cache) = find_work_pins(cache.work)
 
 fun promote_visible_view(
     cache: &Cache >> _,
@@ -41,7 +36,8 @@ in
     case+ geometry of
     | ~None_vt() => ()
     | ~Some_vt(snapshot) =>
-        cache := CView(view_path_copy(path), stamp, EmbedViewReady(key, snapshot), cache)
+        cache.views :=
+            ViewCons(view_path_copy(path), stamp, EmbedViewReady(key, snapshot), cache.views)
 end
 
 fun promote_visible_document(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp): void = let
@@ -49,7 +45,8 @@ fun promote_visible_document(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceS
 in
     case+ doc of
     | ~None_vt() => ()
-    | ~Some_vt(child) => cache := CEmbed(view_path_copy(path), stamp, child, 0, 0, cache)
+    | ~Some_vt(child) =>
+        cache.embeds := EmbedCons(view_path_copy(path), stamp, child, 0, 0, cache.embeds)
 end
 
 (* What a visible pin keeps in the cache: its laid-out view or its document. *)

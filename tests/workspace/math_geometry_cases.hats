@@ -25,7 +25,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     width: int
 ): bool = let
     val root = buf_make(0)
-    var cache: Cache = CNil()
+    var cache: Cache = cache_empty()
     var scratch = buf_make(0)
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, 640, 480)

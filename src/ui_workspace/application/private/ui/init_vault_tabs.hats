@@ -214,7 +214,7 @@ in
     @{
         vault = vb,
         tabs = tabs,
-        cache = CNil(),
+        cache = cache_empty(),
         closed = closed,
         active = act_idx,
         righti = right_idx,

@@ -466,17 +466,12 @@ datavtype EmbedLinkFound =
     EmbedLinkFound of (Buf, EmbedSourceStamp, Buf, Buf)
 
 fun embed_link_find{n:nat} .<n>. (
-    cache: !CacheList(n),
+    list: !EmbedList(n),
     hit: EmbedLinkHit
 ): Option_vt(EmbedLinkFound) =
-    case+ cache of
-    | CNil() => None_vt()
-    | CWork(s, pins, rest) => embed_link_find(rest, hit)
-    | CSelection(s, p, rest) => embed_link_find(rest, hit)
-    | CMemo(m, rest) => embed_link_find(rest, hit)
-    | CCons(p, t, w, h, rest) => embed_link_find(rest, hit)
-    | CView(p, s, state, rest) => embed_link_find(rest, hit)
-    | CEmbed(p, s, d, w, h, rest) =>
+    case+ list of
+    | EmbedNil() => None_vt()
+    | EmbedCons(p, s, d, w, h, rest) =>
         if doc_identity(d) <> hit.child then
             embed_link_find(rest, hit)
         else if ine(doc_parse_generation(d), hit.version)
@@ -574,7 +569,7 @@ fun embed_link_resolve(
     path: &Buf >> Buf,
     anchor: &Buf >> Buf
 ): EmbedNavigationKind = let
-    val found = embed_link_find(cache, hit)
+    val found = embed_link_find(cache.embeds, hit)
 in
     case+ found of
     | ~None_vt() => EmbedNavigationNone()

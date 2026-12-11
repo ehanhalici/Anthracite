@@ -173,7 +173,7 @@ fun ensure_tex_miss(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int 
     | ~Some_vt(file) => let
             val t = load_tex(file, path, r, w, h)
             val owned = buffer_clone(path)
-            val () = c := cache_put(c, owned, t, w, h)
+            val () = cache_put(c, owned, t, w, h)
         in
             t
         end
@@ -183,8 +183,7 @@ fun ensure_tex(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _)
     var iw: int = 0
     var ih: int = 0
     var hit: Toggle = Off
-    val c2 = cache_lookup(c, path, tex, iw, ih, hit)
-    val () = c := c2
+    val () = cache_lookup(c, path, tex, iw, ih, hit)
 in
     if is_on(hit) then let
         val () = w := iw

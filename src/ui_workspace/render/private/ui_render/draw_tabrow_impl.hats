@@ -206,13 +206,8 @@ in
         ()
 end
 
-fun seal_cs(c: &Cache >> _, scratch: &Buf >> _): void = let
-    val saved = c
-    val () = c := saved
-in
-    (* the scratch buffer is only borrowed, the cache is untouched *)
-    seen_buf(scratch)
-end
+(* the scratch buffer is only borrowed, the cache is untouched *)
+fun seal_cs(c: &Cache >> _, scratch: &Buf >> _): void = seen_buf(scratch)
 
 fun img_fit_dims(iw: int, ih: int, mw: int, mh: int, out_w: &int >> _, out_h: &int >> _): void =
     if iw <= mw andalso ih <= mh then
