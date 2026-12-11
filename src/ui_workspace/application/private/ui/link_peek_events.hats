@@ -42,9 +42,9 @@ in
     at
 end
 
-(* A press at the offset of the press before it, before its double-click time ran out. *)
+(* A press at the offset of the press before it, within its double-click time. *)
 fun peek_double(s: &App_record, at: Nat): bool =
-    s.now < s.peek.click_due andalso ieq(at, s.peek.click_at)
+    click_in_time(s.peek.click_ns, s.now, s.run.double_click_ms) andalso ieq(at, s.peek.click_at)
 
 fun peek_press_how(b: Pointer): PeekSelect =
     if b.mods.shift then
@@ -71,7 +71,7 @@ in
         if double then let
             val () = s.peek.grip := PeekGripDragged
         in
-            s.peek.click_due := 0L
+            s.peek.click_ns := 0L
         end else let
             val () = s.peek.grip := (
                 if b.mods.shift then
@@ -80,7 +80,7 @@ in
                     PeekGripDown
             )
         in
-            s.peek.click_due := due_after(s, s.run.double_click_ms)
+            s.peek.click_ns := s.now
         end
     end else
         ()

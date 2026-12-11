@@ -148,6 +148,28 @@ fun name_tip_find(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): Nam
 (* When a wait of ms milliseconds that begins now ends. *)
 fun due_after(s: &App_record, ms: OptValue): lint = s.now + ms_ns(ms)
 
+(* A second press is a double click within window ms of the first (prev_ns > 0: one is tracked) and
+   within tol pixels of it on each axis; a surface that tracks the place its own way uses
+   click_in_time alone. *)
+val CLICK_TOL_PX = 8
+
+fun click_in_time(prev_ns: lint, now: lint, window: OptValue): bool =
+    prev_ns > 0L andalso now - prev_ns <= ms_ns(window)
+
+fun click_is_double(
+    prev_ns: lint,
+    now: lint,
+    prev_x: int,
+    prev_y: int,
+    x: int,
+    y: int,
+    window: OptValue,
+    tol: int
+): bool =
+    click_in_time(prev_ns, now, window)
+        andalso ile(iabs(isub(x, prev_x)), tol)
+        andalso ile(iabs(isub(y, prev_y)), tol)
+
 (* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. *)
 fun tip_due_at(s: &App_record): lint = due_after(s, s.run.tip_ms)
 

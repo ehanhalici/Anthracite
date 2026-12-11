@@ -109,7 +109,7 @@ typedef LinkPeek = @{
     box = PeekFrame,
     grip = PeekGrip,
     click_at = Nat,
-    click_due = lint
+    click_ns = lint
 }
 
 fun link_peek_none(): LinkPeek =
@@ -130,7 +130,7 @@ fun link_peek_none(): LinkPeek =
         box = @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0},
         grip = PeekGripFree,
         click_at = 0,
-        click_due = 0L
+        click_ns = 0L
     }
 
 vtypedef App_record = @{

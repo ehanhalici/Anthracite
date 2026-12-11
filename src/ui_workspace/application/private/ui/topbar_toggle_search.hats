@@ -289,11 +289,17 @@ fun apply_editor_double_click(s: &App_record >> _, ts: Tabs, idx: int, x: int, y
     val now = s.now
     val cur_pos = tabs_caret(ts, idx)
     val is_dbl =
-        s.last_click_ns > 0L
-            andalso now - s.last_click_ns <= ms_ns(s.run.double_click_ms)
-            andalso ieq(idx, s.last_click_tab)
-            andalso ile(iabs(isub(x, s.last_click_x)), 8)
-            andalso ile(iabs(isub(y, s.last_click_y)), 8)
+        ieq(idx, s.last_click_tab)
+            andalso click_is_double(
+                s.last_click_ns,
+                now,
+                s.last_click_x,
+                s.last_click_y,
+                x,
+                y,
+                s.run.double_click_ms,
+                CLICK_TOL_PX
+            )
 in
     if is_dbl then
         select_double_click_word(s, ts, idx, cur_pos)
