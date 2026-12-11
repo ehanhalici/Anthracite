@@ -10,8 +10,8 @@ fun context{nb:nat}(
     mode: OtContextMode
 ): OtSubstitutionGraphEntryRead(nb) =
     case+ ot_substitution_context_tables(b, h, glyphs, lookups, mode) of
-    | ~SubContextTablesRejected(e) => SubGraphEntryRejected(e)
-    | ~SubContextTablesAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphContext(h, t))
+    | ~ContextTablesRejected(e) => SubGraphEntryRejected(e)
+    | ~ContextTablesAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphContext(h, t))
 
 fun action{nb:nat}(
     b: !BufN(nb),

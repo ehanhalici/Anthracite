@@ -16,7 +16,7 @@ implement ot_position_graph_entry_dispose(entry) =
     case+ entry of
     | ~PositionGraphVacant() => ()
     | ~PositionGraphDirect(t) => ot_position_lookup_dispose_of(t)
-    | ~PositionGraphContext(h, t) => ot_position_contexts_dispose(t)
+    | ~PositionGraphContext(h, t) => ot_context_slots_dispose(t)
 
 implement ot_position_graph_list_dispose{m,n}(xs) = dispose(xs) where
 {

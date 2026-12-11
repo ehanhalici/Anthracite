@@ -9,7 +9,7 @@ fun slot{nb:nat}(
     lookups: int,
     mode: OtContextMode,
     index: int
-): OtPositionContextRead(nb) =
+): OtContextSlotRead(2, nb) =
     case+ ot_position_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => ContextSlotRejected(e)
     | ~ExtensionAccepted(child) =>
@@ -18,7 +18,7 @@ fun slot{nb:nat}(
         | ~ContextBoundAccepted(program) => let
                 val limits = ot_context_limits_at(b, program)
             in
-                ContextSlotAccepted(PositionContext(program, limits))
+                ContextSlotAccepted(ContextSlot(program, limits))
             end
 
 (* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
@@ -29,15 +29,15 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
-    xs: list_vt(OtPositionContextOf(nb), k),
+    xs: list_vt(OtContextSlotOf(2, nb), k),
     total: int(total)
-): OtPositionContextTablesRead(nb) =
+): OtContextTablesRead(2, nb) =
     if left = 0 then
-        ContextTablesAccepted(ot_position_contexts_make(xs, total))
+        ContextTablesAccepted(ot_context_slots_make(xs, total))
     else
         case+ slot(b, h, glyphs, lookups, mode, left - 1) of
         | ~ContextSlotRejected(e) => let
-                val () = ot_position_context_list_dispose(xs)
+                val () = ot_context_slot_list_dispose(xs)
             in
                 ContextTablesRejected(e)
             end

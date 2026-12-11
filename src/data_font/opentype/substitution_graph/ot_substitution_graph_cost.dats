@@ -3,10 +3,10 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun context_bytes{m:nat}(slot: !OtSubstitutionContextOf(m)): llint =
+fun context_bytes{m:nat}(slot: !OtContextSlotOf(1, m)): llint =
     case+ slot of
-    | SubstitutionContextVacant() => 0LL
-    | SubstitutionContext(p, limits) => let
+    | ContextSlotVacant() => 0LL
+    | ContextSlot(p, limits) => let
             val+ OtContextProgramAt(info, domain, c) = p
             val+ OtCoverageCache(rows, n, i) = c
         in
@@ -19,27 +19,27 @@ fun context_bytes{m:nat}(slot: !OtSubstitutionContextOf(m)): llint =
    naturals, which cannot leave an int, and the order of a sum of sizes is immaterial. *)
 fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
-    t: !OtSubstitutionContexts(m, n, n),
+    t: !OtContextSlots(1, m, n, n),
     total: llint
 ): llint = let
-    val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+    val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
         total
     else let
         val at = left - 1
-        var loan: OtSubstitutionContextOf(m) = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
+        var loan: OtContextSlotOf(1, m) = ContextSlotVacant()
+        val () = array_exch_at<OtContextSlotOf(1,m)>(!rows, i2sz(at), loan)
         val next = total + context_bytes(loan)
-        val () = array_exch_at<OtSubstitutionContextOf(m)>(!rows, i2sz(at), loan)
-        val () = ot_substitution_context_dispose(loan)
+        val () = array_exch_at<OtContextSlotOf(1,m)>(!rows, i2sz(at), loan)
+        val () = ot_context_slot_dispose(loan)
     in
         contexts(at, t, next)
     end
 end
 
-fun contexts_all{m,n:nat}(t: !OtSubstitutionContexts(m, n, n), total: llint): llint = let
-    val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+fun contexts_all{m,n:nat}(t: !OtContextSlots(1, m, n, n), total: llint): llint = let
+    val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, total)
 end

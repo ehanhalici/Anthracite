@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
+staload "data_font/opentype/context/ot_context_slots.sats"
 staload "data_font/opentype/context/ot_context.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 staload "data_font/glyph/pass/glyph_pass_reverse_work.sats"
@@ -87,7 +88,7 @@ end
    no-match, so it is answered before the window is gathered; a missing node keeps the gathered path. *)
 fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    p: !OtSubstitutionContextOf(im),
+    p: !OtContextSlotOf(1, im),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     h: OtLookupInfo(1),
@@ -99,8 +100,8 @@ fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     remaining: &int >> int
 ): GlyphSubstitutionStep =
     case+ p of
-    | SubstitutionContextVacant() => glyph_substitution_fault(GlyphPassReference())
-    | SubstitutionContext(program, limits) =>
+    | ContextSlotVacant() => glyph_substitution_fault(GlyphPassReference())
+    | ContextSlot(program, limits) =>
         case+ current.kind of
         | GlyphMissing() => windowed(b, program, limits, m, run, h, o, node, w, arena, remaining)
         | GlyphPresent() =>
@@ -114,7 +115,7 @@ fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
 fun tables{nb,im:nat | im <= nb}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
     left: int(l),
     b: !BufN(nb),
-    t: !OtSubstitutionContexts(im, n, n),
+    t: !OtContextSlots(1, im, n, n),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1),
     h: OtLookupInfo(1),
@@ -125,7 +126,7 @@ fun tables{nb,im:nat | im <= nb}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &int >> int
 ): GlyphSubstitutionStep = let
-    val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+    val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
         glyph_substitution_unchanged(current.links.next)
@@ -134,11 +135,11 @@ in
     else let
         val () = remaining := isub(remaining, 1)
         val index = n - left
-        var loan: OtSubstitutionContextOf(im) = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContextOf(im)>(!rows, i2sz(index), loan)
+        var loan: OtContextSlotOf(1, im) = ContextSlotVacant()
+        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
         val result = query(b, loan, m, run, h, o, node, current, w, arena, remaining)
-        val () = array_exch_at<OtSubstitutionContextOf(im)>(!rows, i2sz(index), loan)
-        val () = ot_substitution_context_dispose(loan)
+        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
+        val () = ot_context_slot_dispose(loan)
     in
         case+ result.status of
         | GlyphPassDomain() => result
@@ -155,7 +156,7 @@ end
 implement glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining) =
     case+ e of
     | SubstitutionGraphContext(h, t) => let
-            val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+            val+ OtContextSlots(pf, gc | rows, n, filled) = t
         in
             tables(n, b, t, m, run, h, o, node, glyph_run_query(run, node), w, arena, remaining)
         end
@@ -166,28 +167,28 @@ implement glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
     | SubstitutionGraphLigature(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphReverse(h, t) => glyph_substitution_fault(GlyphPassReference())
 
-fun opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtSubstitutionContextOf(im), glyph: int): bool =
+fun opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtContextSlotOf(1, im), glyph: int): bool =
     case+ p of
-    | SubstitutionContextVacant() => true
-    | SubstitutionContext(program, limits) => ot_context_may_start_at(b, program, glyph)
+    | ContextSlotVacant() => true
+    | ContextSlot(program, limits) => ot_context_may_start_at(b, program, glyph)
 
 fun closed{nb,im:nat | im <= nb}{n,l:nat | l <= n} .<l>. (
     left: int(l),
     b: !BufN(nb),
-    t: !OtSubstitutionContexts(im, n, n),
+    t: !OtContextSlots(1, im, n, n),
     glyph: int
 ): bool = let
-    val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+    val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
         true
     else let
         val index = n - left
-        var loan: OtSubstitutionContextOf(im) = SubstitutionContextVacant()
-        val () = array_exch_at<OtSubstitutionContextOf(im)>(!rows, i2sz(index), loan)
+        var loan: OtContextSlotOf(1, im) = ContextSlotVacant()
+        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
         val open = opens(b, loan, glyph)
-        val () = array_exch_at<OtSubstitutionContextOf(im)>(!rows, i2sz(index), loan)
-        val () = ot_substitution_context_dispose(loan)
+        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
+        val () = ot_context_slot_dispose(loan)
     in
         if open then
             false
@@ -203,7 +204,7 @@ fun entry_closed{nb,im:nat | im <= nb}(
 ): bool =
     case+ e of
     | SubstitutionGraphContext(h, t) => let
-            val+ OtSubstitutionContexts(pf, gc | rows, n, filled) = t
+            val+ OtContextSlots(pf, gc | rows, n, filled) = t
         in
             closed(n, b, t, glyph)
         end

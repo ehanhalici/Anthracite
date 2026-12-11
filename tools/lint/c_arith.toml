@@ -6,7 +6,7 @@
 # Print the current counts: c_arith.py --build-dir build --freeze
 
 [checked_calls]
-"src" = 3852
+"src" = 3846
 "src/config" = 56
 "src/core_platform" = 6
 "src/core_render" = 71

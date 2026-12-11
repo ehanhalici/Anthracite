@@ -1,28 +1,8 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
+staload "data_font/opentype/context/ot_context_slots.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
-
-(* Every context program of a lookup is bound to the first m bytes of the image the graph was parsed
-   from: a holder that knows m <= the image it reads with queries them with no comparison. *)
-datavtype OtPositionContextOf(m:int) =
-      PositionContextVacant(m)
-    | {k:nat} PositionContext(k) of (OtContextProgramOf(2, k), OtContextLimits)
-
-datavtype OtPositionContexts(int,int,int) =
-    {m,n,i:nat | i <= n}{l:addr} OtPositionContexts(m, n, i) of (
-        array_v(OtPositionContextOf(m), l, n), mfree_gc_v(l) | ptr(l),
-        int(n),
-        int(i)
-    )
-
-datavtype OtPositionContextRead(m:int) =
-      ContextSlotAccepted(m) of OtPositionContextOf(m)
-    | ContextSlotRejected(m) of OtError
-
-datavtype OtPositionContextTablesRead(m:int) =
-      {n:nat} ContextTablesAccepted(m) of OtPositionContexts(m, n, n)
-    | ContextTablesRejected(m) of OtError
 
 (* The entries of a graph are bound to the first m bytes of the image the graph is parsed from: every
    lookup of it is an OtPositionLookupOf(m). Vacant exists only during an exclusive, immediately
@@ -30,7 +10,7 @@ datavtype OtPositionContextTablesRead(m:int) =
 datavtype OtPositionGraphEntry(m:int) =
       PositionGraphVacant(m)
     | PositionGraphDirect(m) of OtPositionLookupOf(m)
-    | {k,n:nat} PositionGraphContext(k) of (OtLookupInfo(2), OtPositionContexts(k, n, n))
+    | {k,n:nat} PositionGraphContext(k) of (OtLookupInfo(2), OtContextSlots(2, k, n, n))
 
 datavtype OtPositionGraphEntryRead(m:int) =
       GraphEntryAccepted(m) of OtPositionGraphEntry(m)

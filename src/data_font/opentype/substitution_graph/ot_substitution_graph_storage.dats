@@ -19,7 +19,7 @@ implement ot_substitution_graph_entry_dispose(entry) =
     | ~SubstitutionGraphAlternate(h, t) => ot_sequence_lookup_dispose_of(t)
     | ~SubstitutionGraphLigature(h, t) => ot_ligation_lookup_dispose_of(t)
     | ~SubstitutionGraphReverse(h, t) => ot_reverse_lookup_dispose_of(t)
-    | ~SubstitutionGraphContext(h, t) => ot_substitution_contexts_dispose(t)
+    | ~SubstitutionGraphContext(h, t) => ot_context_slots_dispose(t)
 
 implement ot_substitution_graph_list_dispose{m,n}(xs) = dispose(xs) where
 {

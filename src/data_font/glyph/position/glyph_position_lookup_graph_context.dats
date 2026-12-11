@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+staload "data_font/opentype/context/ot_context_slots.sats"
 #include "foundation/arith_strict.hats"
 
 fun matched{n:nat}(
@@ -34,7 +35,7 @@ fun matched{n:nat}(
 
 fun query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    slot: !OtPositionContextOf(im),
+    slot: !OtContextSlotOf(2, im),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -45,8 +46,8 @@ fun query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     remaining: &int >> _
 ): GlyphPositionLookupGraphStep =
     case+ slot of
-    | PositionContextVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
-    | PositionContext(program, limits) => let
+    | ContextSlotVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
+    | ContextSlot(program, limits) => let
             val links = glyph_storage_links(s, node)
             val options: GlyphWindowSelection = @{
                 flags = h.flags,
@@ -69,7 +70,7 @@ fun query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
 fun tables{nb,im:nat | im <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     left: int(f),
     b: !BufN(nb),
-    t: !OtPositionContexts(im, k, k),
+    t: !OtContextSlots(2, im, k, k),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -79,7 +80,7 @@ fun tables{nb,im:nat | im <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     w: !GlyphContextWindow,
     remaining: &int >> _
 ): GlyphPositionLookupGraphStep = let
-    val+ OtPositionContexts(pf, gc | rows, k, filled) = t
+    val+ OtContextSlots(pf, gc | rows, k, filled) = t
     val links = glyph_storage_links(s, node)
 in
     if left = 0 then
@@ -93,11 +94,11 @@ in
     else let
         val () = remaining := isub(remaining, 1)
         val index = k - left
-        var loan: OtPositionContextOf(im) = PositionContextVacant()
-        val () = array_exch_at<OtPositionContextOf(im)>(!rows, i2sz(index), loan)
+        var loan: OtContextSlotOf(2, im) = ContextSlotVacant()
+        val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
         val result = query(b, loan, m, s, meta, h, selection, node, w, remaining)
-        val () = array_exch_at<OtPositionContextOf(im)>(!rows, i2sz(index), loan)
-        val () = ot_position_context_dispose(loan)
+        val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
+        val () = ot_context_slot_dispose(loan)
     in
         if result.matched orelse not(glyph_position_ready(result.status)) then
             result
@@ -111,7 +112,7 @@ implement glyph_position_lookup_graph_context(b, entry, m, s, meta, selection, n
     | PositionGraphVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
     | PositionGraphDirect(t) => glyph_position_lookup_graph_failed(PositionReference(), ~1)
     | PositionGraphContext(h, t) => let
-            val+ OtPositionContexts(pf, gc | rows, k, filled) = t
+            val+ OtContextSlots(pf, gc | rows, k, filled) = t
         in
             tables(k, b, t, m, s, meta, h, selection, node, w, remaining)
         end

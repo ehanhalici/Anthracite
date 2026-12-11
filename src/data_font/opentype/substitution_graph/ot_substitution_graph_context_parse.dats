@@ -9,16 +9,16 @@ fun slot{nb:nat}(
     lookups: int,
     mode: OtContextMode,
     index: int
-): OtSubstitutionContextRead(nb) =
+): OtContextSlotRead(1, nb) =
     case+ ot_substitution_graph_child(b, h, index) of
-    | ~ExtensionRejected(e) => SubContextSlotRejected(e)
+    | ~ExtensionRejected(e) => ContextSlotRejected(e)
     | ~ExtensionAccepted(child) =>
         case+ ot_context_parse_bound(b, child.span, glyphs, lookups, OtSubstitution(), mode) of
-        | ~ContextBoundRejected(e) => SubContextSlotRejected(e)
+        | ~ContextBoundRejected(e) => ContextSlotRejected(e)
         | ~ContextBoundAccepted(program) => let
                 val limits = ot_context_limits_at(b, program)
             in
-                SubContextSlotAccepted(SubstitutionContext(program, limits))
+                ContextSlotAccepted(ContextSlot(program, limits))
             end
 
 (* The rows still to read (n) and those read (k) add up to the subtable count (total). *)
@@ -29,19 +29,19 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
-    xs: list_vt(OtSubstitutionContextOf(nb), k),
+    xs: list_vt(OtContextSlotOf(1, nb), k),
     total: int(total)
-): OtSubstitutionContextTablesRead(nb) =
+): OtContextTablesRead(1, nb) =
     if left = 0 then
-        SubContextTablesAccepted(ot_substitution_contexts_make(xs, total))
+        ContextTablesAccepted(ot_context_slots_make(xs, total))
     else
         case+ slot(b, h, glyphs, lookups, mode, left - 1) of
-        | ~SubContextSlotRejected(e) => let
-                val () = ot_substitution_context_list_dispose(xs)
+        | ~ContextSlotRejected(e) => let
+                val () = ot_context_slot_list_dispose(xs)
             in
-                SubContextTablesRejected(e)
+                ContextTablesRejected(e)
             end
-        | ~SubContextSlotAccepted(p) =>
+        | ~ContextSlotAccepted(p) =>
             read(left - 1, b, h, glyphs, lookups, mode, list_vt_cons(p, xs), total)
 
 implement ot_substitution_context_tables(b, h, glyphs, lookups, mode) = let

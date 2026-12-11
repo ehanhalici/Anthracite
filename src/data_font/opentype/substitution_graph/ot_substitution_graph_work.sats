@@ -3,6 +3,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
+staload "data_font/opentype/context/ot_context_slots.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 
 fun ot_substitution_graph_child{nb:nat}(
@@ -28,14 +29,7 @@ fun ot_substitution_context_tables{nb:nat}(
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtSubstitutionContextTablesRead(nb)
-fun ot_substitution_context_dispose{m:int}(slot: OtSubstitutionContextOf(m)): void
-fun ot_substitution_context_list_dispose{m,n:nat}(xs: list_vt(OtSubstitutionContextOf(m), n)): void
-fun ot_substitution_contexts_make{m,n:nat}(
-    xs: list_vt(OtSubstitutionContextOf(m), n),
-    n: int(n)
-): OtSubstitutionContexts(m, n, n)
-fun ot_substitution_contexts_dispose{m,n,i:nat | i <= n}(t: OtSubstitutionContexts(m, n, i)): void
+): OtContextTablesRead(1, nb)
 fun ot_substitution_graph_entry_dispose{m:int}(entry: OtSubstitutionGraphEntryOf(m)): void
 fun ot_substitution_graph_list_dispose{m,n:nat}(xs: list_vt(OtSubstitutionGraphEntryOf(m), n)): void
 fun ot_substitution_graph_entries_make{m,n:nat}(
