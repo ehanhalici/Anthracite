@@ -1,25 +1,14 @@
 staload "data_font/text/font_text_draw.sats"
 
 implement ui_button(f, r, x, y, w, h, text, is_hover, is_active) = let
-    val bg =
-        if is_on(is_active) then
-            col_accent()
-        else if is_on(is_hover) then
-            col_surface_hi()
-        else
-            col_surface()
+    val look = widget_look(is_active, is_hover)
+    val bg = look_color(look, col_accent(), col_surface_hi(), col_surface())
     val border =
         if is_on(is_active) then
             col_accent_hi()
         else
             col_line()
-    val text_col =
-        if is_on(is_active) then
-            col_white()
-        else if is_on(is_hover) then
-            col_heading()
-        else
-            col_text()
+    val text_col = look_color(look, col_white(), col_heading(), col_text())
     val () = rend_rrect_ex(r, x, y, w, h, 6, 6, 6, 6, bg, bg, 1, border, 1)
     val () = ui_draw_fitted_text(f, r, x, y, w, h, 8, 8, On, text, text_col)
 in
@@ -104,13 +93,12 @@ implement ui_scroll_bar(
             val thumb_off =
             (* clamp: a scroll position above the top (negative) or past the end is clipped to [0, max_scroll] *)
             idiv(imul(imax(0, imin(scroll_pos, max_scroll)), max_travel), max_scroll)
-            val thumb_col =
-                if is_on(is_dragging) then
-                    col_accent()
-                else if is_on(is_hover) then
-                    col_muted()
-                else
-                    col_scroll_thumb()
+            val thumb_col = look_color(
+                widget_look(is_dragging, is_hover),
+                col_accent(),
+                col_muted(),
+                col_scroll_thumb()
+            )
             val hth = imax(2, isub(h, 2))
         in
             if is_vertical(is_vert) then
@@ -320,65 +308,28 @@ fun menu_bar_button_bg(
 
 implement ui_menu_bar_button(f, r, x, y, w, h, text, is_active, is_hover) = let
     val () = menu_bar_button_bg(r, x, y, w, h, is_active, is_hover)
-    val tcol =
-        if is_on(is_active) then
-            col_white()
-        else if is_on(is_hover) then
-            col_heading()
-        else
-            col_text()
+    val tcol = look_color(widget_look(is_active, is_hover), col_white(), col_heading(), col_text())
 in
     ui_draw_fitted_text(f, r, x, y, w, h, 8, 8, On, text, tcol)
 end
 
-fun icon_button_frame(
-    r: !Rend,
-    x: Px,
-    y: Px,
-    w: PxNat,
-    h: PxNat,
-    is_active: Toggle,
-    is_hover: Toggle
-): void = let
-    val bg =
-        if is_on(is_active) then
-            col_side()
-        else if is_on(is_hover) then
-            col_bar()
-        else
-            col_bg()
-    val border =
-        if is_on(is_active) then
-            col_accent()
-        else if is_on(is_hover) then
-            col_line()
-        else
-            col_bg()
+fun icon_button_frame(r: !Rend, x: Px, y: Px, w: PxNat, h: PxNat, look: WidgetLook): void = let
+    val bg = look_color(look, col_side(), col_bar(), col_bg())
+    val border = look_color(look, col_accent(), col_line(), col_bg())
     val () = rend_rect(r, x, y, w, h, bg)
     val () =
-        if is_on(is_active) orelse is_on(is_hover) then
-            ui_draw_border(r, x, y, w, h, 1, border)
-        else
-            ()
+        case+ look of
+        | LookIdle() => ()
+        | LookActive() => ui_draw_border(r, x, y, w, h, 1, border)
+        | LookHover() => ui_draw_border(r, x, y, w, h, 1, border)
 in
 end
 
 implement ui_icon_button(f, r, icon, text, x, y, w, h, is_active, is_hover) = let
-    val () = icon_button_frame(r, x, y, w, h, is_active, is_hover)
-    val icon_col =
-        if is_on(is_active) then
-            col_accent_hi()
-        else if is_on(is_hover) then
-            col_heading()
-        else
-            col_muted()
-    val text_col =
-        if is_on(is_active) then
-            col_white()
-        else if is_on(is_hover) then
-            col_heading()
-        else
-            col_text()
+    val look = widget_look(is_active, is_hover)
+    val () = icon_button_frame(r, x, y, w, h, look)
+    val icon_col = look_color(look, col_accent_hi(), col_heading(), col_muted())
+    val text_col = look_color(look, col_white(), col_heading(), col_text())
     val () =
         if igt(icon, 0) then
             ui_draw_icon(f, r, icon, iadd(x, 8), iadd(y, idiv(isub(h, 12), 2)), 12, icon_col)
@@ -398,12 +349,7 @@ implement ui_icon_only_button(f, r, icon, x, y, sz, is_active, is_hover) = let
         else
             ()
     val icol =
-        if is_on(is_active) then
-            col_accent_hi()
-        else if is_on(is_hover) then
-            col_heading()
-        else
-            col_muted()
+        look_color(widget_look(is_active, is_hover), col_accent_hi(), col_heading(), col_muted())
     val isz = imax(10, idiv(sz, 2))
     val ix = iadd(x, idiv(isub(sz, isz), 2))
     val iy = iadd(y, idiv(isub(sz, isz), 2))
@@ -412,11 +358,6 @@ in
 end
 
 (* What one half of the segmented pair shows: the active half wins over a hovered one. *)
-datatype SegState =
-      SegActive
-    | SegHover
-    | SegIdle
-
 fun draw_seg_half(
     f: !Font,
     r: !Rend,
@@ -425,18 +366,14 @@ fun draw_seg_half(
     sw: int,
     sh: int,
     lbl: string,
-    state: SegState
+    look: WidgetLook
 ): void = let
     val () =
-        case+ state of
-        | SegActive() => rend_rrect(r, sx, sy, sw, sh, 5, col_surface_hi())
-        | SegHover() => rend_rrect(r, sx, sy, sw, sh, 5, col_tab_hover())
-        | SegIdle() => ()
-    val tc =
-        case+ state of
-        | SegActive() => col_heading()
-        | SegHover() => col_text()
-        | SegIdle() => col_muted()
+        case+ look of
+        | LookActive() => rend_rrect(r, sx, sy, sw, sh, 5, col_surface_hi())
+        | LookHover() => rend_rrect(r, sx, sy, sw, sh, 5, col_tab_hover())
+        | LookIdle() => ()
+    val tc = look_color(look, col_heading(), col_text(), col_muted())
 in
     ui_draw_fitted_text(f, r, sx, sy, sw, sh, 6, 6, On, lbl, tc)
 end
@@ -451,18 +388,18 @@ implement ui_segmented_pair(f, r, x, y, w, h, left_lbl, right_lbl, right_active,
     val left_state =
         if is_on(right_active) then (
             if ieq(hover_idx, 0) then
-                SegHover()
+                LookHover()
             else
-                SegIdle()
+                LookIdle()
         ) else
-            SegActive()
+            LookActive()
     val right_state =
         if is_on(right_active) then
-            SegActive()
+            LookActive()
         else if ieq(hover_idx, 1) then
-            SegHover()
+            LookHover()
         else
-            SegIdle()
+            LookIdle()
     val () = draw_seg_half(f, r, lx, sy, hw, sh, left_lbl, left_state)
 in
     draw_seg_half(f, r, rx, sy, imax(1, isub(isub(w, 6), hw)), sh, right_lbl, right_state)

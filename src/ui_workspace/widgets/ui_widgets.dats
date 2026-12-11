@@ -20,5 +20,6 @@ staload "ui_workspace/widgets/ui_widgets.sats"
 
 (* Private implementation groups share this owner and its linear representation. *)
 #include "ui_workspace/widgets/private/ui_widgets/is_vertical.hats"
+#include "ui_workspace/widgets/private/ui_widgets/widget_look.hats"
 #include "ui_workspace/widgets/private/ui_widgets/ui_button.hats"
 #include "ui_workspace/widgets/private/ui_widgets/fit_bytes.hats"

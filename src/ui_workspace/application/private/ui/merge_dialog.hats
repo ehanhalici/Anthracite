@@ -501,18 +501,9 @@ fun merge_draw_choice_button(
     active: Toggle,
     hover: Toggle
 ): void = let
-    val bg =
-        if is_on(active) then
-            col_accent()
-        else if is_on(hover) then
-            col_surface_hi()
-        else
-            col_surface()
-    val edge =
-        if is_on(active) orelse is_on(hover) then
-            col_accent_hi()
-        else
-            col_line()
+    val look = widget_look(active, hover)
+    val bg = look_color(look, col_accent(), col_surface_hi(), col_surface())
+    val edge = look_color(look, col_accent_hi(), col_accent_hi(), col_line())
     val () = rend_rrect_ex(r, x, y, size, size, 9, 9, 9, 9, bg, bg, 1, edge, 1)
 in
     ui_draw_fitted_text(

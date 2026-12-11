@@ -37,6 +37,15 @@ datatype Axis =
 
 fun is_vertical(a: Axis): bool
 
+(* How a widget looks by its state: the pressed or active one wins over a hovered one. *)
+datatype WidgetLook =
+      LookActive
+    | LookHover
+    | LookIdle
+
+fun widget_look(active: Toggle, hover: Toggle): WidgetLook
+fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint): uint
+
 fun ui_draw_border(r: !Rend, x: int, y: int, w: int, h: int, th: int, col: uint): void
 fun ui_draw_shadow(r: !Rend, x: int, y: int, w: int, h: int, rad: int): void
 fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: int, col: uint): void
