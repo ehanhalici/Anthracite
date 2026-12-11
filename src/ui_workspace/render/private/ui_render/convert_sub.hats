@@ -408,101 +408,95 @@ fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x
             false
     end
 
-(* A leaf that takes the bold colour (a strong run proper, not its marks, tags, highlights or
-   footnote text) is also struck a second time one pixel to the right, so it reads as bold in
-   any face. The branches mirror leaf_color_plain's order. *)
-fun leaf_weight_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    k: NodeKind,
-    style: int
-): TextWeight =
-    if ieq(iand(style, STYLE_BOLD), 0) then
-        WeightRegular()
-    else if is_kind(k, KMark) orelse is_kind(k, KTag) then
-        WeightRegular()
-    else if is_kind(parent_kind(d, i), KFnInline) then
-        WeightRegular()
-    else if ieq(iand(style, STYLE_LINK), 0) andalso iand(style, STYLE_HIGH) != 0 then
-        WeightRegular()
-    else if in_strong(d, i) then
-        WeightStrong()
-    else
-        WeightRegular()
+(* How a leaf is looked up and drawn: an edited line shows plain colours, a read line adds
+   titles, list marks and completed tasks. *)
+datatype LeafMode =
+    | LeafPlain
+    | LeafRead
 
-(* The colour of a leaf by its kind and inline style, the same in both views. *)
-fun leaf_color_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
+(* What the ladder decides for one leaf. A leaf that takes the bold colour (a strong run proper,
+   not its marks, tags, highlights or footnote text) is also struck a second time one pixel to the
+   right (weight), so it reads as bold in any face. struck: the item text of a completed task
+   (not its mark): read view lays a strike band over it. *)
+typedef LeafLook = @{
+    color = uint,
+    weight = TextWeight,
+    struck = bool
+}
+
+(* The colour and weight of a leaf by its kind and inline style, the same in both views. *)
+fun leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): uint = let
+): LeafLook = let
     val strong = iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
+    val weight = (if strong then WeightStrong() else WeightRegular()): TextWeight
 in
     if is_kind(k, KMark) then
-        col_muted()
+        @{color = col_muted(), weight = WeightRegular(), struck = false}
     else if is_kind(k, KTag) then
-        col_tag()
+        @{color = col_tag(), weight = WeightRegular(), struck = false}
     else if is_kind(parent_kind(d, i), KFnInline) then
-        col_link()
-    else if iand(style, STYLE_LINK) != 0 then
-        (if strong then COL_BOLD_LINK else col_link())
-    else if iand(style, STYLE_HIGH) != 0 then
-        col_hightxt()
+        @{color = col_link(), weight = WeightRegular(), struck = false}
+    else if iand(style, STYLE_LINK) != 0 then (
+        if strong then
+            @{color = COL_BOLD_LINK, weight = weight, struck = false}
+        else
+            @{color = col_link(), weight = weight, struck = false}
+    ) else if iand(style, STYLE_HIGH) != 0 then
+        @{color = col_hightxt(), weight = WeightRegular(), struck = false}
     else if strong then
-        COL_BOLD
+        @{color = COL_BOLD, weight = weight, struck = false}
     else if iand(style, STYLE_ITALIC) != 0 then
-        col_task()
+        @{color = col_task(), weight = WeightRegular(), struck = false}
     else if iand(style, STYLE_STRIKE) != 0 then
-        col_muted()
+        @{color = col_muted(), weight = WeightRegular(), struck = false}
     else if iand(style, STYLE_MATH) != 0 then
-        col_math()
+        @{color = col_math(), weight = WeightRegular(), struck = false}
     else if iand(style, STYLE_CODE) != 0 then
-        col_code()
+        @{color = col_code(), weight = WeightRegular(), struck = false}
     else if iand(style, STYLE_HEADING) != 0 then
-        col_heading()
+        @{color = col_heading(), weight = WeightRegular(), struck = false}
     else
-        kind_col(k)
+        @{color = kind_col(k), weight = WeightRegular(), struck = false}
 end
 
-(* The colour of a leaf on a read line: titles, list marks and completed tasks first. *)
-fun leaf_color_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
+(* The look of a leaf on a read line: titles, list marks and completed tasks first; titles and
+   completed tasks keep their own colour and no second strike. *)
+fun leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): uint = let
+): LeafLook = let
     val title = title_color(d, i, k)
+    val struck = not(is_kind(k, KMark)) andalso in_done_task(d, i)
 in
     if title.found then
-        title.color
+        @{color = title.color, weight = WeightRegular(), struck = struck}
     else if is_bullet_mark(d, i) orelse is_ordered_mark(d, i) then
-        col_task()
-    else if not(is_kind(k, KMark)) andalso in_done_task(d, i) then
-        col_muted()
-    else
-        leaf_color_plain(d, i, k, style)
+        @{color = col_task(), weight = WeightRegular(), struck = struck}
+    else if struck then
+        @{color = col_muted(), weight = WeightRegular(), struck = struck}
+    else let
+        val plain = leaf_look_plain(d, i, k, style)
+    in
+        @{color = plain.color, weight = plain.weight, struck = struck}
+    end
 end
 
-(* The weight of a leaf on a read line: titles and completed tasks keep their own colour and no
-   second strike. *)
-fun leaf_weight_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fun leaf_look{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    mode: LeafMode,
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): TextWeight = let
-    val title = title_color(d, i, k)
-in
-    if ieq(iand(style, STYLE_BOLD), 0) then
-        WeightRegular()
-    else if title.found then
-        WeightRegular()
-    else if not(is_kind(k, KMark)) andalso in_done_task(d, i) then
-        WeightRegular()
-    else
-        leaf_weight_plain(d, i, k, style)
-end
+): LeafLook =
+    case+ mode of
+    | LeafPlain() => leaf_look_plain(d, i, k, style)
+    | LeafRead() => leaf_look_read(d, i, k, style)
 
 (* The leaf's background and its text in col; gives where the text began, its row y and width. *)
 fun draw_leaf_text{nD1,tD1:nat}(
@@ -566,8 +560,10 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     else
         draw_leaf_effects(r, at.0, at.1, at.2, lh, style)
 
-(* A leaf on an edited line: its text and effects in its plain colour. *)
-fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
+(* A leaf: its text and effects in its look's colour and weight; on a read line the strike band
+   of a completed task goes between them. *)
+fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    mode: LeafMode,
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -585,7 +581,7 @@ fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_line: &int >> _
 ): void = let
     val style = ast_style(d, i)
-    val col = leaf_color_plain(d, i, k, style)
+    val look = leaf_look(mode, d, i, k, style)
     val at = draw_leaf_text(
         f,
         r,
@@ -598,57 +594,14 @@ fun draw_leaf_edit{nD1,tD1:nat}{ix:nat | ix < nD1}(
         st,
         en,
         style,
-        leaf_weight_plain(d, i, k, style),
-        col,
-        scratch,
-        pen_x,
-        pen_line
-    )
-in
-    draw_leaf_rules(f, r, d, oy, ph, scroll, lh, colx, st, en, style, scratch, at)
-end
-
-(* A leaf on a read line: its text, the strike band of a completed task, then its effects. *)
-fun draw_leaf_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    i: int(ix),
-    k: NodeKind,
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
-    st: int,
-    en: int,
-    scratch: &Buf >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
-): void = let
-    val style = ast_style(d, i)
-    val col = leaf_color_read(d, i, k, style)
-    val at = draw_leaf_text(
-        f,
-        r,
-        d,
-        oy,
-        ph,
-        scroll,
-        lh,
-        colx,
-        st,
-        en,
-        style,
-        leaf_weight_read(d, i, k, style),
-        col,
+        look.weight,
+        look.color,
         scratch,
         pen_x,
         pen_line
     )
     val () =
-        if not(is_kind(k, KMark)) andalso in_done_task(d, i) andalso visual_layout_refresh(f, r, d)
-        then
+        if look.struck andalso visual_layout_refresh(f, r, d) then
             visual_draw_band(
                 f,
                 r,

@@ -63,26 +63,9 @@ in
                 pen_x,
                 pen_line
             )
-        else if is_read then
-            draw_leaf_read(
-                f,
-                r,
-                d,
-                i,
-                k,
-                oy,
-                ph,
-                scroll,
-                lh,
-                colx,
-                st,
-                en,
-                scratch,
-                pen_x,
-                pen_line
-            )
         else
-            draw_leaf_edit(
+            draw_leaf(
+                if is_read then LeafRead() else LeafPlain(),
                 f,
                 r,
                 d,
