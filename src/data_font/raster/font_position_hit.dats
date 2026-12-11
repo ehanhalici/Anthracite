@@ -12,6 +12,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/private/font_run_work.sats"
+#include "data_font/raster/font_run_fold.hats"
 
 implement font_hit_edge(query, source, x, best) = let
     val distance = iabs(isub(query.value, if query.caret then source else x))
@@ -49,38 +50,17 @@ fun edges(
         font_hit_edge(query, v.core.sourceEnd, finish, first)
     end
 
-fun walk{n:nat} .<n>. (
-    left: int(n),
-    p: !GlyphPositioned(1),
-    offset: int,
-    query: TextQuery,
-    node: int,
-    pen: FontRunPen,
-    best: TextHit
-): TextHit =
-    if left = 0 then
-        best
-    else let
-        val v = glyph_position_query(p, node)
-        val d = glyph_position_direction(p)
-        val next = edges(v, d, offset, font_run_origin(d, pen, v.position), query, best)
-    in
-        walk(left - 1, p, offset, query, v.links.next, font_run_next(d, pen, v.position), next)
-    end
+typedef Hit = @{
+    offset = int,
+    query = TextQuery
+}
+
+implement font_run_fold$step<TextHit,FontRunNone,FontRunNone,Hit> (f, r, e, d, v, origin, best) =
+    edges(v, d, e.offset, origin, e.query, best)
 
 implement font_position_hit(p, offset, query, best) = let
-    val meta = glyph_position_meta(p)
-    val extent = font_run_measure(p)
-    (* The live count comes from the run meta; a negative one is rejected visibly, never walked as 0. *)
-    val live = meta.live
+    var e: Hit = @{offset = offset, query = query}
+    var none = FontRunNone()
 in
-    walk(
-        live,
-        p,
-        offset,
-        query,
-        meta.head,
-        font_run_initial(glyph_position_direction(p), extent),
-        best
-    )
+    font_run_fold<TextHit,FontRunNone,FontRunNone,Hit>(p, none, none, e, font_run_measure(p), best)
 end

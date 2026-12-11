@@ -54,6 +54,7 @@ fun font_run_raster(
     baseline: double,
     color: uint
 ): FontRunRasterResult
+fun font_run_extent_add(extent: FontRunExtent, status: FontRunStatus, drawn: int): FontRunExtent
 fun font_run_walk(
     f: !Font,
     r: !Rend,

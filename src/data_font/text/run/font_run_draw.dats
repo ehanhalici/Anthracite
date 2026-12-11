@@ -1,6 +1,8 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "common.hats"
+staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
@@ -9,6 +11,14 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
+
+implement font_run_extent_add(extent, status, drawn) =
+    @{
+        status = status,
+        xAdvance = extent.xAdvance,
+        yAdvance = extent.yAdvance,
+        drawn = iadd(extent.drawn, drawn)
+    }
 
 fun measured(
     f: !Font,

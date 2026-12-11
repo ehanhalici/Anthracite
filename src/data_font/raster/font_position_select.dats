@@ -15,6 +15,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/private/font_run_work.sats"
 staload "core_render/render.sats"
+#include "data_font/raster/font_run_fold.hats"
 
 fun box(
     r: !Rend,
@@ -47,43 +48,40 @@ fun box(
     else
         ()
 
-fun walk{n:nat} .<n>. (
-    left: int(n),
-    r: !Rend,
-    p: !GlyphPositioned(1),
-    range: TextRange,
-    x: double,
-    y: double,
-    h: int,
-    c: uint,
-    node: int,
-    pen: FontRunPen
-): void =
-    if left = 0 then
-        ()
-    else let
-        val v = glyph_position_query(p, node)
-        val d = glyph_position_direction(p)
-        val () = box(r, v, range, font_run_origin(d, pen, v.position), x, y, h, c)
-    in
-        walk(left - 1, r, p, range, x, y, h, c, v.links.next, font_run_next(d, pen, v.position))
-    end
+typedef Select = @{
+    range = TextRange,
+    x = double,
+    y = double,
+    h = int,
+    c = uint
+}
+
+implement font_run_fold$step<FontRunNone,FontRunNone,Rend,Select> (
+    f,
+    r,
+    e,
+    d,
+    v,
+    origin,
+    done
+) = let
+    val () = box(r, v, e.range, origin, e.x, e.y, e.h, e.c)
+in
+    FontRunNone()
+end
 
 implement font_position_select(r, p, range, x, y, h, c) = let
-    val meta = glyph_position_meta(p)
-    val extent = font_run_measure(p)
-    val live = meta.live
-in
-    walk(
-        live,
-        r,
+    var e: Select = @{range = range, x = x, y = y, h = h, c = c}
+    var none = FontRunNone()
+    val done = font_run_fold<FontRunNone,FontRunNone,Rend,Select>(
         p,
-        range,
-        x,
-        y,
-        h,
-        c,
-        meta.head,
-        font_run_initial(glyph_position_direction(p), extent)
+        none,
+        r,
+        e,
+        font_run_measure(p),
+        FontRunNone()
     )
+in
+    case+ done of
+    | FontRunNone() => ()
 end
