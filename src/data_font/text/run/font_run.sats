@@ -14,8 +14,7 @@ datatype FontRunStatus =
 typedef FontRunExtent = @{
     status = FontRunStatus,
     xAdvance = int,
-    yAdvance = int,
-    drawn = int
+    yAdvance = int
 }
 
 typedef FontRunBinding = @{

@@ -43,10 +43,7 @@ fun basic(): Nat = let
         | FontRunOverflow() => false
         | FontRunRaster() => false
         | FontRunGraph() => false
-    val () =
-        errors :=
-            (errors
-                + test_miss(ready andalso ieq(extent.xAdvance, 1724) andalso ieq(extent.drawn, 0)))
+    val () = errors := (errors + test_miss(ready andalso ieq(extent.xAdvance, 1724)))
     val () = glyph_position_dispose(p)
 in
     errors

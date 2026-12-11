@@ -33,12 +33,8 @@ implement font_run_fold$step<FontRunStatus,Font,Rend,Paint> (f, r, e, d, v, orig
         orelse ige(v.core.sourceStart, e.range.finish)
     then
         FontRunReady()
-    else let
-        val result =
-            font_run_raster(f, r, e.face, v.core.glyph, e.scale, origin, v.position, e.x, e.y, e.c)
-    in
-        result.status
-    end
+    else
+        font_run_raster(f, r, e.face, v.core.glyph, e.scale, origin, v.position, e.x, e.y, e.c)
 
 implement font_run_fold$live<FontRunStatus> (status) = font_run_ready(status)
 

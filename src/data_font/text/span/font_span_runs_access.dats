@@ -32,7 +32,7 @@ end
 
 fun measure(slot: !FontSpanSlot): FontRunExtent =
     case+ slot of
-    | None_vt() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0, drawn = 0}
+    | None_vt() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0}
     | Some_vt(run) => let
             val+ FontNativeRun(positioned, token) = run
         in

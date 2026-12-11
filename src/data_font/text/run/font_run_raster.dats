@@ -24,15 +24,16 @@ fun quad(
     x: double,
     y: double,
     c: uint
-): int =
+): void =
     if ieq(g.bw, 0) orelse ieq(g.bh, 0) then
-        0
+        ()
     else let
         val box = font_run_quad(origin, p, scale, g, x, y)
         val snap = ieq(scale.xPpem, scale.yPpem) andalso x = n_floor(x) andalso y = n_floor(y)
         val qx = if snap then n_floor(box.x + 0.5) else box.x
         val qy = if snap then n_floor(box.y + 0.5) else box.y
-        val () = rend_quad_pixels(
+    in
+        rend_quad_pixels(
             r,
             font_tex(f),
             ShadeAlpha(),
@@ -46,8 +47,6 @@ fun quad(
             font_ratio(iadd(g.y0, g.bh), font_atlas_h(f)),
             c
         )
-    in
-        1
     end
 
 implement font_run_raster(f, r, face, glyph, scale, origin, p, x, y, c) = let
@@ -55,11 +54,14 @@ implement font_run_raster(f, r, face, glyph, scale, origin, p, x, y, c) = let
     val status = font_glyph_id(f, r, face, glyph, g)
 in
     case+ status of
-    | GlyphRasterUnavailable() => @{status = FontRunRaster(), drawn = 0}
-    | GlyphRasterDomain() => @{status = FontRunFace(), drawn = 0}
+    | GlyphRasterUnavailable() => FontRunRaster()
+    | GlyphRasterDomain() => FontRunFace()
     | GlyphRasterReady() =>
         if is_off(g.ok) then
-            @{status = FontRunRaster(), drawn = 0}
-        else
-            @{status = FontRunReady(), drawn = quad(f, r, g, scale, origin, p, x, y, c)}
+            FontRunRaster()
+        else let
+            val () = quad(f, r, g, scale, origin, p, x, y, c)
+        in
+            FontRunReady()
+        end
 end

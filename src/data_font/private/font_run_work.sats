@@ -17,11 +17,6 @@ typedef FontRunQuad = @{
     h = double
 }
 
-typedef FontRunRasterResult = @{
-    status = FontRunStatus,
-    drawn = int
-}
-
 fun font_run_binding_check(f: !Font, p: !GlyphPositioned(1), binding: FontRunBinding): FontRunStatus
 fun font_run_initial(direction: GlyphPositionDirection, extent: FontRunExtent): FontRunPen
 fun font_run_origin(
@@ -53,4 +48,4 @@ fun font_run_raster(
     x: double,
     baseline: double,
     color: uint
-): FontRunRasterResult
+): FontRunStatus

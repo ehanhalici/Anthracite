@@ -43,14 +43,9 @@ end
 
 fun finish(d: GlyphPositionDirection, b: RunBounds): FontRunExtent =
     if not(limits(d, b)) then
-        @{status = FontRunOverflow(), xAdvance = 0, yAdvance = 0, drawn = 0}
+        @{status = FontRunOverflow(), xAdvance = 0, yAdvance = 0}
     else
-        @{
-            status = FontRunReady(),
-            xAdvance = airlock_i32(b.x),
-            yAdvance = airlock_i32(b.y),
-            drawn = 0
-        }
+        @{status = FontRunReady(), xAdvance = airlock_i32(b.x), yAdvance = airlock_i32(b.y)}
 
 fun sum{n:nat} .<n>. (
     left: int(n),
@@ -62,12 +57,12 @@ fun sum{n:nat} .<n>. (
         if ieq(node, ~1) then
             finish(glyph_position_direction(p), b)
         else
-            @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0, drawn = 0}
+            @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0}
     ) else let
         val v = glyph_position_query(p, node)
     in
         case+ v.kind of
-        | GlyphMissing() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0, drawn = 0}
+        | GlyphMissing() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0}
         | GlyphPresent() => sum(left - 1, p, v.links.next, advance(b, v.position))
     end
 
