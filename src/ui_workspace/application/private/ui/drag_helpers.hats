@@ -235,7 +235,7 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
-        andalso is_off(s.vault_select)
+        andalso no_modal_open(s)
         andalso ige(s.hovery, 0)
         andalso ilt(s.hovery, s.tb_h)
     then let

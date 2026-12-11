@@ -20,9 +20,7 @@ fun link_peek_screen(s: &App_record): bool =
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
         andalso is_drag_none(s.drag)
-        andalso is_off(s.vault_select)
-        andalso not(merge_is_open(s))
-        andalso is_off(s.settings_open)
+        andalso no_modal_open(s)
 
 (* The point is on the notes: right of the sidebar, below the tab bar and the title. *)
 fun link_peek_over_notes(s: &App_record, x: int, y: int): bool =

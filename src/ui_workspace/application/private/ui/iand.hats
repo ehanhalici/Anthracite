@@ -308,6 +308,36 @@ extern fun search_job_clear(s: &App_record >> _): void
 
 fun merge_is_open(s: &App_record): bool = merge_slot_open(s.merge)
 
+(* Which modal window is open: the one source of truth for what the keys, presses, wheel and hover
+   go to. The flags stay the stored state (the merge slot, settings_open, vault_select); this is a
+   view over them. Should two ever be set together, the merge window wins, then the settings
+   window, then the vault picker: the order the key, press and wheel dispatch always took. *)
+datatype AppModal =
+    | ModalNone
+    | ModalMerge
+    | ModalSettings
+    | ModalVault
+
+fun app_modal(s: &App_record): AppModal =
+    if merge_is_open(s) then
+        ModalMerge
+    else if is_on(s.settings_open) then
+        ModalSettings
+    else if is_on(s.vault_select) then
+        ModalVault
+    else
+        ModalNone
+
+fun modal_is_none(m: AppModal): bool =
+    case+ m of
+    | ModalNone() => true
+    | ModalMerge() => false
+    | ModalSettings() => false
+    | ModalVault() => false
+
+(* No modal window is open: the page, the sidebar and the bars are what the pointer is on. *)
+fun no_modal_open(s: &App_record): bool = modal_is_none(app_modal(s))
+
 (* First tab of [i, min(len, n)) in the pane, ~1 when none: i < n is proven. *)
 fun pane_first_in{n,l:nat | l <= n; l <= SZ_MAX}{i:nat | i <= l} .<l-i>. (
     b: !BufN(n),

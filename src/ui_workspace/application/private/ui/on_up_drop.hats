@@ -104,40 +104,44 @@ implement app_wheel(pf | a, b, h) =
             (* The rows a wheel notch moves a sidebar list. *)
             val rows: int = s.run.wheel_rows
             val rows = (if upward then arith_sub(0, rows) else rows): int
-            val () =
-                if merge_is_open(s) then
-                    merge_scroll_by(
+            (* The vault picker has no list that scrolls (it shows its first rows and counts the
+               rest), so the wheel over it does nothing: not the page or the sidebar behind it. *)
+            val () = (
+                case+ app_modal(s) of
+                | ModalMerge() => merge_scroll_by(
                         s,
                         if upward then
                             ~MERGE_SCROLL_STEP
                         else
                             MERGE_SCROLL_STEP
                     )
-                else if is_on(s.settings_open) then
-                    settings_scroll_by(
+                | ModalSettings() => settings_scroll_by(
                         s,
                         if upward then
                             ~SETTINGS_SCROLL_STEP
                         else
                             SETTINGS_SCROLL_STEP
                     )
-                else if wheel_strip(s, b, if upward then TabStepBack else TabStepForward) then
-                    ()
-                else if in_side andalso is_side_search(s.side) then
-                    scroll_search(s, rows)
-                else if in_side andalso is_side_files(s.side) then
-                    scroll_tree(s, rows, h)
-                else if not(in_side) then
-                    wheel_editor(
-                        pf | s,
-                        b,
-                        if upward then
-                            arith_sub(0, s.run.wheel_px)
-                        else
-                            s.run.wheel_px
-                    )
-                else
-                    ()
+                | ModalVault() => ()
+                | ModalNone() =>
+                    if wheel_strip(s, b, if upward then TabStepBack else TabStepForward) then
+                        ()
+                    else if in_side andalso is_side_search(s.side) then
+                        scroll_search(s, rows)
+                    else if in_side andalso is_side_files(s.side) then
+                        scroll_tree(s, rows, h)
+                    else if not(in_side) then
+                        wheel_editor(
+                            pf | s,
+                            b,
+                            if upward then
+                                arith_sub(0, s.run.wheel_px)
+                            else
+                                s.run.wheel_px
+                        )
+                    else
+                        ()
+            )
         in
             fold@(a)
         end
@@ -222,20 +226,28 @@ in
         search_query_edit(pf | s, r)
 end
 
+(* A paste that arrived goes into a line editor when one asked for it, else into the document. *)
+fun paste_arrived{c:nat}(pf: !Ingress | s: &App_record >> _, b: !BufN(c)): void =
+    if is_on(s.line_paste) then
+        line_paste_arrived(pf | s, b)
+    else if is_on(s.paste) then
+        on_sel_paste(pf | s, b)
+    else
+        ()
+
 (* The selection we asked for arrived: it is inserted only while a paste waits, into a line
    editor when one asked for it, else into the document. *)
 implement app_paste(pf | a, b) =
     case+ a of
     | @APP(s) => let
-            val () =
-                if merge_is_open(s) orelse is_on(s.settings_open) then
-                    ()
-                else if is_on(s.line_paste) then
-                    line_paste_arrived(pf | s, b)
-                else if is_on(s.paste) then
-                    on_sel_paste(pf | s, b)
-                else
-                    ()
+            (* The merge and settings windows take no paste; the vault window's path field does. *)
+            val () = (
+                case+ app_modal(s) of
+                | ModalMerge() => ()
+                | ModalSettings() => ()
+                | ModalVault() => paste_arrived(pf | s, b)
+                | ModalNone() => paste_arrived(pf | s, b)
+            )
             val () = bufn_free(b)
         in
             fold@(a)

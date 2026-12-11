@@ -150,9 +150,7 @@ typedef OverlaySnap = @{
     sx = int,
     sy = int,
     sw = int,
-    vault_select = Toggle,
-    merge = bool,
-    settings = bool
+    modal = AppModal
 }
 
 fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
@@ -161,7 +159,7 @@ fun draw_overlay_blur(r: !Rend, ov: OverlaySnap, w: PxPos, h: PxPos): void = let
     val sub_open = menu_open andalso not(is_sub_none(ov.sub)) andalso igt(menu_sub_count(ov.sub), 0)
     val sh = if sub_open then menu_sub_height(ov.sub) else 0
     val floating_p = is_prompt_newfile(ov.prompt) orelse is_prompt_newfolder(ov.prompt)
-    val modal = is_on(ov.vault_select) orelse ov.merge orelse ov.settings
+    val modal = not(modal_is_none(ov.modal))
     val active = floating_p orelse igt(mh, 0) orelse modal
     val () = if active then rend_capture(r) else ()
     val () =
@@ -202,9 +200,7 @@ fun app_overlay_state(a: !App): OverlaySnap =
                 sx = s.menu_sub_x,
                 sy = s.menu_sub_y,
                 sw = s.menu_sub_w,
-                vault_select = s.vault_select,
-                merge = merge_is_open(s),
-                settings = is_on(s.settings_open)
+                modal = app_modal(s)
             }
         in
             fold@(a);

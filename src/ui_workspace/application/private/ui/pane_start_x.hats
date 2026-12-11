@@ -238,8 +238,7 @@ fun hover_focus_pane(s: &App_record >> _, x: Px, y: Px, w: PxPos): void =
         andalso is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
-        andalso is_off(s.vault_select)
-        andalso is_off(s.settings_open)
+        andalso no_modal_open(s)
     then let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
@@ -349,9 +348,7 @@ fun motion_changes(s: &App_record, m: Spot): bool = let
 in
     case+ s.drag of
     | DragNone() =>
-        merge_is_open(s)
-            orelse is_on(s.settings_open)
-            orelse is_on(s.vault_select)
+        not(no_modal_open(s))
             orelse not(is_menu_none(s.menu))
             orelse ige(s.downx, 0)
             orelse not(old_editor andalso new_editor)

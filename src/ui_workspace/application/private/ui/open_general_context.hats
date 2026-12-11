@@ -272,10 +272,6 @@ in
     end
 end
 
-(* The merge, settings and vault windows measure their geometry: a press on one is all rest. *)
-fun press_dialog_open(s: &App_record): bool =
-    merge_is_open(s) orelse is_on(s.settings_open) orelse is_on(s.vault_select)
-
 (* After a press the line editor's selection has ended and its caret is at the end: the click
    may have moved the focus to another field (placing the caret with the pointer is not
    supported). It is the press's last step: app_press takes it when nothing is left, the rest
@@ -292,11 +288,15 @@ fun press_is_done(rest: PressRest): bool =
 implement app_press(pf | a, f, b, w, h) =
     case+ a of
     | @APP(s) => let
-            val rest =
-                if press_dialog_open(s) then
-                    PressDialog
-                else
-                    press_panes(pf | s, f, b, w, h)
+            (* The merge, settings and vault windows measure their geometry: a press on one is
+               all rest. *)
+            val rest = (
+                case+ app_modal(s) of
+                | ModalNone() => press_panes(pf | s, f, b, w, h)
+                | ModalMerge() => PressDialog
+                | ModalSettings() => PressDialog
+                | ModalVault() => PressDialog
+            )
             val () =
                 if press_is_done(rest) then
                     line_selection_reset(s)
@@ -307,8 +307,7 @@ implement app_press(pf | a, f, b, w, h) =
             rest
         end
 
-(* The open dialog's press: app_press left it because the merge, settings or vault window is
-   open, so the last arm is the vault window. *)
+(* The open dialog's press: app_press left it because a modal window is open. *)
 fun press_dialog_measured(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
@@ -317,21 +316,23 @@ fun press_dialog_measured(
     w: PxPos,
     h: PxPos
 ): void =
-    if merge_is_open(s) then (
+    case+ app_modal(s) of
+    | ModalMerge() =>
         if is_btn(b.btn, BtnLeft) then
             merge_press(pf | s, f, r, b.x, b.y, w, h)
         else
             ()
-    ) else if is_on(s.settings_open) then let
-        val () = s.last_w := w
-        val () = s.last_h := h
-    in
-        if is_btn(b.btn, BtnLeft) then
-            settings_press(pf | s, f, r, b.x, b.y, w, h)
-        else
-            ()
-    end else
-        handle_vault_select_click(pf | s, f, r, b.x, b.y, w, h)
+    | ModalSettings() => let
+            val () = s.last_w := w
+            val () = s.last_h := h
+        in
+            if is_btn(b.btn, BtnLeft) then
+                settings_press(pf | s, f, r, b.x, b.y, w, h)
+            else
+                ()
+        end
+    | ModalVault() => handle_vault_select_click(pf | s, f, r, b.x, b.y, w, h)
+    | ModalNone() => ()
 
 fun press_rest_step(
     pf: !Ingress | s: &App_record >> _,

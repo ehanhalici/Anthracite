@@ -363,6 +363,145 @@ in
     finished andalso free
 end
 
+(* A modal window holds what is behind it. The wheel over the vault picker (it has no list that
+   scrolls) moves neither the sidebar nor the page, and the pointer over the panes does not move
+   the focus under the merge window. *)
+fun selftest_modal_notch(x: Px, y: Px): Pointer =
+    @{btn = BtnWheelDown, x = x, y = y, mods = @{ctrl = false, shift = false, alt = false}}
+
+fun selftest_modal_prepare(a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            val () = s.last_h := 250
+            val () = s.treescroll := 0
+            val () = s.split := On
+            val () = s.focus := Off
+        in
+            fold@(a)
+        end
+
+fun selftest_modal_flags(a: !App, settings: Toggle, vault: Toggle): void =
+    case+ a of
+    | @APP(s) => let
+            val () = s.settings_open := settings
+            val () = s.vault_select := vault
+        in
+            fold@(a)
+        end
+
+fun selftest_modal_merge_open(a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            var base = buf_make(64)
+            var ours = buf_make(64)
+            var theirs = buf_make(64)
+            val () = selftest_merge_text(base, "base")
+            val () = selftest_merge_text(ours, "ours")
+            val () = selftest_merge_text(theirs, "theirs")
+            var path = buf_make(8)
+            val () = buffer_append_string(path, "m.md")
+            val () = merge_open_window(s, path, base, ours, theirs)
+            val () = buf_free(path)
+        in
+            fold@(a)
+        end
+
+fun selftest_modal_merge_close(a: !App): void =
+    case+ a of
+    | @APP(s) => let
+            val () = merge_close(s)
+        in
+            fold@(a)
+        end
+
+fun selftest_modal_tree_scroll(a: !App): int =
+    case+ a of
+    | @APP(s) => let
+            val v = s.treescroll
+        in
+            fold@(a);
+            v
+        end
+
+fun selftest_modal_focus_right(a: !App): bool =
+    case+ a of
+    | @APP(s) => let
+            val v = is_on(s.focus)
+        in
+            fold@(a);
+            v
+        end
+
+fun selftest_modal_rest_seen(rest: MotionRest): void =
+    case+ rest of
+    | MotionDone() => ()
+    | MotionMenu() => ()
+    | MotionDrag() => ()
+
+(* A wheel notch over the sidebar's list, then the pointer over the right pane, from a fresh
+   scroll and focus; true when the sidebar moved / the focus followed the pointer. *)
+fun selftest_modal_probe(pf: !Ingress | a: !App): @(bool, bool) = let
+    val () = selftest_modal_prepare(a)
+    val () = app_wheel(pf | a, selftest_modal_notch(10, 200), 250)
+    val moved = igt(selftest_modal_tree_scroll(a), 0)
+    val rest = app_motion(
+        pf | a,
+        @{x = 700, y = 100, mods = @{ctrl = false, shift = false, alt = false}},
+        800
+    )
+    val () = selftest_modal_rest_seen(rest)
+in
+    @(moved, selftest_modal_focus_right(a))
+end
+
+fun selftest_modal_run(pf: !Ingress | a: !App): bool = let
+    val () = selftest_modal_flags(a, Off, Off)
+    val @(free_wheel, free_focus) = selftest_modal_probe(pf | a)
+    val () = selftest_modal_flags(a, Off, On)
+    val @(vault_wheel, vault_focus) = selftest_modal_probe(pf | a)
+    val () = selftest_modal_flags(a, On, Off)
+    val @(set_wheel, set_focus) = selftest_modal_probe(pf | a)
+    val () = selftest_modal_flags(a, Off, Off)
+    val () = selftest_modal_merge_open(a)
+    val @(merge_wheel, merge_focus) = selftest_modal_probe(pf | a)
+    val () = selftest_modal_merge_close(a)
+    val () = println!(
+        "event=modal_hold free=",
+        free_wheel,
+        "/",
+        free_focus,
+        " vault=",
+        vault_wheel,
+        "/",
+        vault_focus,
+        " settings=",
+        set_wheel,
+        "/",
+        set_focus,
+        " merge=",
+        merge_wheel,
+        "/",
+        merge_focus
+    )
+in
+    free_wheel
+        andalso free_focus
+        andalso not(vault_wheel)
+        andalso not(vault_focus)
+        andalso not(set_wheel)
+        andalso not(set_focus)
+        andalso not(merge_wheel)
+        andalso not(merge_focus)
+end
+
+fun selftest_modal_hold(pf: !Ingress | state: App_record): @(App_record, bool) = let
+    var app = APP(state)
+    val ok = selftest_modal_run(pf | app)
+    val+ ~APP(s) = app
+in
+    @(s, ok)
+end
+
 fun selftest_scroll_search(pf: !Ingress | f: !Font, r: !Rend, root: string): bool = let
     var s: App_record = selftest_search_state(pf | root)
     val found = selftest_search_query(pf | s, SEARCH_SCOPE_DOCUMENT, "plain")
@@ -391,7 +530,8 @@ fun selftest_sidebar_scroll(pf: !Ingress | r: !Rend, root: string): int = let
     val merge_bar = selftest_scroll_merge_bar(f, r, s)
     val results = selftest_scroll_search(pf | f, r, root)
     val () = font_free(f)
-    val () = selftest_search_release(s)
+    val @(s2, modal) = selftest_modal_hold(pf | s)
+    val () = selftest_search_release(s2)
 in
     if native
         andalso reveal
@@ -401,6 +541,7 @@ in
         andalso settings_bar
         andalso merge_bar
         andalso results
+        andalso modal
     then
         1
     else
