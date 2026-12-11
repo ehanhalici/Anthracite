@@ -103,7 +103,7 @@ grafik, anchor ve uygulama selftest paketleri geçti.
 
 ## Görünür alan ve aşamalı gömü hazırlığı
 
-Uygulama karesi başında tek `CWork` kaydı sıfırlanır; bölünmüş paneller aynı
+Uygulama karesi başında önbelleğin tek iş kaydı (`work` listesi) sıfırlanır; bölünmüş paneller aynı
 iş bütçesini paylaşır. Önce görünür gerçek içerik hazırlanır. Bir viewport üst
 ve alt taşma payındaki cache miss'leri ilk arka plan işiyle başlayan 4 ms esnek
 bütçeye tabidir. Bir atomik dosya okuma/parse/shape/driver işi bu süreyi aşabilir;

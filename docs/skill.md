@@ -277,7 +277,7 @@ bekleyen bir devam yalnız `NeedNote`'un yanıtını alabilir (tip denetimi zorl
   taşınması davranış değiştirmez.
 - Renderer (kare başına yanıt hafızası): renderer (`src/ui_workspace/render`, `embed`)
   çizerken okumaz; `tools/lint/ingress.toml` tablosu boştur. Okuması gereken yer
-  `Cache`'in `CMemo` hücresindeki yanıt hafızasına bakar (`memo_stamp`, `memo_stat`,
+  `Cache`'in `memo` alanındaki yanıt hafızasına bakar (`memo_stamp`, `memo_stat`,
   `memo_sniff`, `memo_resolve`, `memo_media`, `memo_take_note`, `memo_take_file`;
   `render_memo.hats`): yanıt varsa kullanır; yoksa isteği (`MemoKey`: tür, yol, bağlantı,
   sınır) kaydeder ve "yok" okur (damga yok, medya yok, gömme yüklenmedi). Anahtarlar
