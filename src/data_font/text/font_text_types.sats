@@ -26,6 +26,10 @@ fun font_text_cache_retain_sized{c:nat}{k:int}(
 datavtype FontTextSession =
     FontTextSession of (NativeTextAssets, Option_vt(FontTextCache), int, int, FontTextMetrics, Buf)
 
+(* The renderer or extra slot of a text query frame that has nothing to put there. *)
+datatype FontTextNone =
+    FontTextNone
+
 datavtype FontTextEnable =
       FontTextEnabled
     | FontTextAlreadyEnabled

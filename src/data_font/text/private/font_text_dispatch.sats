@@ -3,6 +3,15 @@ staload "mem.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_types.sats"
 staload "core_render/render.sats"
+staload "data_font/text/run/font_run.sats"
+staload "data_font/text/span/font_span_types.sats"
+
+(* A drawn span's status as a pixel result: a failed raster is logged (event=native_span_raster) and answered as a
+   layout error. *)
+fun font_text_raster_pixels{w:nat | w <= SPAN_PX_MAX}(
+    s: FontRunStatus,
+    width: int(w)
+): FontTextPixels
 
 (* A source copy for a draw or width request: a negative length, or a slice outside the buffer, is rejected
    (reported and answered as a failed request), never a clamped or empty source. *)

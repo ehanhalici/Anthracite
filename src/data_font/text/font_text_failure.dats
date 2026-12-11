@@ -14,6 +14,15 @@ fun failure_code(error: FontSpanFailure): int =
     | SpanMissing() => 8
     | SpanUnsupported() => 9
 
+fun raster_status_code(s: FontRunStatus): int =
+    case+ s of
+    | FontRunReady() => 0
+    | FontRunFace() => 1
+    | FontRunScale() => 2
+    | FontRunOverflow() => 3
+    | FontRunRaster() => 4
+    | FontRunGraph() => 5
+
 implement font_text_valued(value) =
     (FontTextSealed() | @{issue = FontTextReady(), value = value, error = SpanShaping()})
 
@@ -22,6 +31,23 @@ implement font_text_unready() =
 
 implement font_text_layout_error(error) =
     (FontTextSealed() | @{issue = FontTextFailed(), value = 0, error = error})
+
+implement font_text_raster_pixels(s, width) = let
+    val code = raster_status_code(s)
+    val () =
+        if ine(code, 0) then
+            println!("event=native_span_raster reason_code=", code)
+        else
+            ()
+in
+    case+ s of
+    | FontRunReady() => font_text_valued(width)
+    | FontRunFace() => font_text_layout_error(SpanShaping())
+    | FontRunScale() => font_text_layout_error(SpanShaping())
+    | FontRunOverflow() => font_text_layout_error(SpanOverflow())
+    | FontRunRaster() => font_text_layout_error(SpanShaping())
+    | FontRunGraph() => font_text_layout_error(SpanShaping())
+end
 
 implement font_text_open(result) = let
     val (seal | read) = result
