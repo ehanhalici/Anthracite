@@ -191,7 +191,7 @@ fun tree_open_defaults(
     open_rows: &Buf >> Buf,
     n: int
 ): void = let
-    val k = app_nat_gate(n)
+    val k = tab_ix(n)
 in
     if k > 0 then
         tree_open_defaults_m(tree, meta, open_dirs, open_rows, k, k)
@@ -203,7 +203,7 @@ end
    closed (explicit), the read is proven by bufn_len <= capacity. *)
 fun tree_open_at_in{c:nat}(b: !BufN(c), row: int): Toggle = let
     val [l:int] l = bufn_len(b)
-    val k = app_nat_gate(row)
+    val k = tab_ix(row)
 in
     if k >= 0 then (
         if k < l then
@@ -224,7 +224,7 @@ end
 
 fun tree_open_put_in{c:nat}(b: !BufN(c), row: int, code: int): void = let
     val [l:int] l = bufn_len(b)
-    val k = app_nat_gate(row)
+    val k = tab_ix(row)
 in
     if k >= 0 then
         (if k < l then bufn_set(b, k, code) else ())
@@ -286,7 +286,7 @@ fun tree_source_m{rem,n:nat | rem <= n} .<rem>. (
     end
 
 fun tree_source_for_view(s: &App_record, wanted: int): [r:int | ~1 <= r] int(r) = let
-    val k = app_nat_gate(s.tn)
+    val k = tab_ix(s.tn)
 in
     if ilt(wanted, 0) then
         ~1
@@ -326,7 +326,7 @@ fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
     end
 
 fun tree_visible_count(s: &App_record): int = let
-    val k = app_nat_gate(s.tn)
+    val k = tab_ix(s.tn)
 in
     if k >= 0 then
         tree_count_visible(s, 0, ~1, k, k)

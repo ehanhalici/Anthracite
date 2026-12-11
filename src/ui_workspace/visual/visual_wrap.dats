@@ -6,7 +6,6 @@
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
-macdef SHAPE_UNITS_PER_PIXEL = 64
 (* VISUAL_ROW_PENDING_WIDTH and VISUAL_LINE_TARGET_NONE of visual_rows.sats, spelled here: a macdef
    of a non-strict .sats expands with that file's checked unary minus. *)
 macdef ROW_PENDING_WIDTH = ~1
@@ -27,6 +26,7 @@ staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 
 (* Positions are relative to the paragraph start and statically at most L, the
@@ -35,33 +35,14 @@ staload "ui_workspace/visual/visual_layout.sats"
 datavtype ExactRow(L:int) =
     {r:nat | r <= L} ExactRow of (int(r), int, Option_vt(FontSpanLayout))
 
-(* A caller's int parsed once: a negative one reads ~1, and the caller rejects it. *)
-fun nat_gate(x: int): [k:int | ~1 <= k] int(k) = let
-    val k = airlock_int(x)
-in
-    if k >= 0 then k else ~1
-end
-
-(* The whole pixels covering a width in shaping units: 0 for 0, else ceil(units / 64), that is
-   q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written units - ((units - q) - 1),
-   which needs no upper bound on units. *)
-fun pixels_of{w:nat}(units: int(w)): [p:nat | p <= w] int(p) =
-    if units = 0 then
-        0
-    else let
-        val q = (units - 1) / SHAPE_UNITS_PER_PIXEL
-    in
-        units - ((units - q) - 1)
-    end
-
 (* A width of no units or less covers no pixel. *)
 fun units_to_pixels(units: int): [p:nat] int(p) = let
-    val k = nat_gate(units)
+    val k = tab_ix(units)
 in
-    if k > 0 then pixels_of(k) else 0
+    if k > 0 then font_span_pixels_of(k) else 0
 end
 
-fun span_pixels(layout: !FontSpanLayout): int = pixels_of(font_span_width(layout))
+fun span_pixels(layout: !FontSpanLayout): int = font_span_pixels_of(font_span_width(layout))
 
 fun flag_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): [v:nat | v < 256] int(v) = let
     val+ WrapTables(flags, advances) = t
@@ -418,7 +399,7 @@ in
         none
     else let
         val indent = span_extent_pixels(t, 0, lead)
-        val width = nat_gate(target)
+        val width = tab_ix(target)
     in
         if width <= 0 then
             none
@@ -860,7 +841,7 @@ end
 
 (* Sets the length of b to n; a negative n is rejected visibly and the length stays. *)
 fun extend_to(b: &Buf >> _, n: int): void = let
-    val k = nat_gate(n)
+    val k = tab_ix(n)
 in
     if k >= 0 then
         buf_extend(b, k)
@@ -986,7 +967,7 @@ fun old_span(old: !VisualRows, first: int, next: int): OldLine = let
     val @(ok_head, head) = visual_rows_at(old, first)
     val @(ok_tail, tail) = visual_rows_at(old, isub(next, 1))
     val settled = ine(head.width, ROW_PENDING_WIDTH)
-    val count = nat_gate(isub(next, first))
+    val count = tab_ix(isub(next, first))
 in
     if count > 0 then (
         if ok_head andalso ok_tail andalso settled then
@@ -1152,7 +1133,7 @@ fun move_plans_checked(
     into: !VisualPlans,
     to: int
 ): void = let
-    val n = nat_gate(count)
+    val n = tab_ix(count)
 in
     if n >= 0 then
         move_plans(n, from, r, into, to)
@@ -1476,8 +1457,8 @@ fun line_min{a,b:int}(a: int(a), b: int(b)): [m:int | m <= a; m <= b] int(m) =
    shaping does not fit the table), so a rebuild returns count > 0 and the caller marks it. *)
 implement visual_wrap_lines(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
-    val first = nat_gate(range.first)
-    val last = line_min(nlines - 1, nat_gate(range.last))
+    val first = tab_ix(range.first)
+    val last = line_min(nlines - 1, tab_ix(range.last))
     val nothing = no_lines()
     val negative = first < 0
     val () =
@@ -1752,7 +1733,7 @@ end
 
 (* A negative line is rejected visibly: nothing is recorded, so the line keeps no result. *)
 fun shaped_note(index: &Buf >> _, line: int, first: int, count: int): void = let
-    val k = nat_gate(line)
+    val k = tab_ix(line)
 in
     if k >= 0 then
         shaped_note_at(index, k, first, count)
@@ -1853,7 +1834,7 @@ end
 
 (* count < 0: the worker's row table filled up, so the line has no result (it stays pending). *)
 implement visual_shaped_add(shaped, line, a, source, first, count, paragraph) = let
-    val n = nat_gate(count)
+    val n = tab_ix(count)
 in
     if n < 0 then
         paragraph_drop(paragraph)

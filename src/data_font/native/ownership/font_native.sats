@@ -14,12 +14,4 @@ staload "core_render/render.sats"
    change while this face generation is cached. Font owns the exact bytes and
    lazy cache. No font/file clone is created during shaping. *)
 fun font_native_run_check(f: !Font, run: !FontNativeRun): FontRunStatus
-fun font_draw_native_run(
-    f: !Font,
-    r: !Rend,
-    run: !FontNativeRun,
-    x: double,
-    baseline: double,
-    color: uint
-): FontRunExtent
 fun font_native_run_dispose(run: FontNativeRun): void

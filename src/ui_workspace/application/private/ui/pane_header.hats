@@ -861,7 +861,7 @@ fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
     end
 
 fun tree_view_index_of_source(s: &App_record, wanted_src: int): [r:int | ~1 <= r] int(r) = let
-    val k = app_nat_gate(tree_visible_count(s))
+    val k = tab_ix(tree_visible_count(s))
 in
     (* tree_visible_count is never negative (it rejects that case visibly), so this is a total test. *)
     if k >= 0 then tree_view_index_of_source_m(k, k, s, wanted_src) else ~1

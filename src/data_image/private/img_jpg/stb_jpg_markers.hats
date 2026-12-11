@@ -331,19 +331,19 @@ fun jpg_order_set{gx,gy:jpg_mcu}{gb:jpg_pb}{k:nat | k < 4}(
 stadef JPG_PAYLOAD_MAX = SZ_MAX + 65536
 
 fun jpeg_is_jfif{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)): bool =
-    src_byte(src, offset) = char2int0('J')
-        andalso src_byte(src, offset + 1) = char2int0('F')
-        andalso src_byte(src, offset + 2) = char2int0('I')
-        andalso src_byte(src, offset + 3) = char2int0('F')
-        andalso src_byte(src, offset + 4) = 0
+    byte_or_zero(src, offset) = char2int0('J')
+        andalso byte_or_zero(src, offset + 1) = char2int0('F')
+        andalso byte_or_zero(src, offset + 2) = char2int0('I')
+        andalso byte_or_zero(src, offset + 3) = char2int0('F')
+        andalso byte_or_zero(src, offset + 4) = 0
 
 fun jpeg_is_adobe{c:nat}{p:nat | p <= JPG_PAYLOAD_MAX}(src: !BufN(c), offset: int(p)): bool =
-    src_byte(src, offset) = char2int0('A')
-        andalso src_byte(src, offset + 1) = char2int0('d')
-        andalso src_byte(src, offset + 2) = char2int0('o')
-        andalso src_byte(src, offset + 3) = char2int0('b')
-        andalso src_byte(src, offset + 4) = char2int0('e')
-        andalso src_byte(src, offset + 5) = 0
+    byte_or_zero(src, offset) = char2int0('A')
+        andalso byte_or_zero(src, offset + 1) = char2int0('d')
+        andalso byte_or_zero(src, offset + 2) = char2int0('o')
+        andalso byte_or_zero(src, offset + 3) = char2int0('b')
+        andalso byte_or_zero(src, offset + 4) = char2int0('e')
+        andalso byte_or_zero(src, offset + 5) = 0
 
 (* The segment gate of every marker with a length word: the segment [pos, pos +
    len) lies inside the input. *)
@@ -378,7 +378,7 @@ in
                 andalso payload_bytes >= JPG_ADOBE_PAYLOAD_BYTES
                 andalso jpeg_is_adobe(src, payload)
             then
-                hdr.app14 := src_byte(src, payload + JPG_ADOBE_TRANSFORM_OFFSET)
+                hdr.app14 := byte_or_zero(src, payload + JPG_ADOBE_TRANSFORM_OFFSET)
             else
                 ()
         val () = bst.src_pos := end_offset
@@ -398,7 +398,7 @@ in
     end else if pos >= nsrc then
         JPG_MARK_NONE
     else let
-        val b = src_byte(src, pos)
+        val b = byte_or_zero(src, pos)
         val () = bst.src_pos := pos + 1
     in
         if b <> 255 then
@@ -434,7 +434,7 @@ fun parse_dqt_entries
             if sixteen > 0 then
                 be16_at(src, p)
             else
-                src_byte(src, p)
+                byte_or_zero(src, p)
         val () = dequant_set(dqt, t, zig, v)
     in
         parse_dqt_entries(src, p + 1 + sixteen, dqt, t, sixteen, i + 1)
@@ -451,7 +451,7 @@ fun parse_dqt_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     if p >= end_p then
         true
     else let
-        val q = src_byte(src, p)
+        val q = byte_or_zero(src, p)
         val sixteen = q / 16
         val t = q % 16
     in
@@ -507,7 +507,7 @@ fun read_huff_values
     if i >= nsymbols then
         p
     else let
-        val () = huff_sym_put(hs, slot, i, src_byte(src, p))
+        val () = huff_sym_put(hs, slot, i, byte_or_zero(src, p))
     in
         read_huff_values(src, p + 1, hs, slot, nsymbols, i + 1)
     end
@@ -555,7 +555,7 @@ fun parse_dht_loop{c:nat}{n,p:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     if p >= end_p then
         true
     else let
-        val q = src_byte(src, p)
+        val q = byte_or_zero(src, p)
         val tc = q / 16
         val th = q % 16
     in
@@ -819,9 +819,9 @@ fun parse_sof_comps
     in
         true
     end else let
-        val cid = src_byte(src, p)
-        val hv = src_byte(src, p + 1)
-        val tq = src_byte(src, p + 2)
+        val cid = byte_or_zero(src, p)
+        val hv = byte_or_zero(src, p + 1)
+        val tq = byte_or_zero(src, p + 2)
         val ch = hv / 16
         val cv = hv % 16
     in
@@ -959,10 +959,10 @@ fun parse_sof{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
 ] bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
-    val p = src_byte(src, pos + 2)
+    val p = byte_or_zero(src, pos + 2)
     val h = be16_at(src, pos + 3)
     val w = be16_at(src, pos + 5)
-    val c = src_byte(src, pos + 7)
+    val c = byte_or_zero(src, pos + 7)
 in
     if p <> 8 then
         false
@@ -1024,8 +1024,8 @@ fun parse_sos_comps
     if i >= ns then
         true
     else let
-        val cid = src_byte(src, p)
-        val tables = src_byte(src, p + 1)
+        val cid = byte_or_zero(src, p)
+        val tables = byte_or_zero(src, p + 1)
         val which = find_comp_loop(hdr, ncomp, cid, 0)
         val hd = tables / 16
         val ha = tables % 16
@@ -1096,9 +1096,9 @@ fun sos_init_scan
     p_spec: int(q),
     seg_end: int(e)
 ): void = let
-    val aa = src_byte(src, p_spec + 2)
-    val () = hdr.spec_start := src_byte(src, p_spec)
-    val () = hdr.spec_end := src_byte(src, p_spec + 1)
+    val aa = byte_or_zero(src, p_spec + 2)
+    val () = hdr.spec_start := byte_or_zero(src, p_spec)
+    val () = hdr.spec_end := byte_or_zero(src, p_spec + 1)
     val () = hdr.succ_high := aa / 16
     val () = hdr.succ_low := aa % 16
     val () = hdr.succ_bit := succ_bit_of(aa % 16)
@@ -1137,7 +1137,7 @@ fun parse_sos{gx,gy:jpg_mcu}{gb:jpg_pb}{n:jpg_len}{c:nat}(
 ): bool = let
     val pos = bst.src_pos
     val len = be16_at(src, pos)
-    val ns = src_byte(src, pos + 2)
+    val ns = byte_or_zero(src, pos + 2)
     val ncomp = hdr.ncomp
 in
     if ns < 1 then

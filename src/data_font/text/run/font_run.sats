@@ -28,12 +28,3 @@ typedef FontRunBinding = @{
    between shaping and drawing; font is that caller's face registry ID.
    No cmap lookup, extra kerning, normalization, BiDi or shaping occurs here. *)
 fun font_run_measure(positioned: !GlyphPositioned(1)): FontRunExtent
-fun font_draw_positioned(
-    f: !Font,
-    r: !Rend,
-    positioned: !GlyphPositioned(1),
-    binding: FontRunBinding,
-    x: double,
-    baseline: double,
-    color: uint
-): FontRunExtent

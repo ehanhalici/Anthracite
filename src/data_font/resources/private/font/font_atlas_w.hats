@@ -63,12 +63,6 @@ in
         file_image_mismatch()
 end
 
-(* The big-endian 16-bit word at p of an indexed image. *)
-fun word_at{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
-    b: !BufN(c),
-    p: int(p)
-): [v:nat | v <= 65535] int(v) = bufn_get(b, p) * 256 + bufn_get(b, p + 1)
-
 fun image_u16{c,n,p:nat | p + 2 <= n; c <= SZ_MAX}(
     b: !BufN(c),
     n: int(n),
@@ -77,7 +71,7 @@ fun image_u16{c,n,p:nat | p + 2 <= n; c <= SZ_MAX}(
     val len = bufn_len(b)
 in
     if n = len then
-        word_at(b, p)
+        sfnt_u16_at(b, p)
     else
         file_image_mismatch16()
 end
@@ -95,7 +89,7 @@ fun image_i32{c,n,p:nat | p + 4 <= n; c <= SZ_MAX}(b: !BufN(c), n: int(n), p: in
     val len = bufn_len(b)
 in
     if n = len then
-        i32_of_halves(word_at(b, p), word_at(b, p + 2))
+        i32_of_halves(sfnt_u16_at(b, p), sfnt_u16_at(b, p + 2))
     else let
         val hi = file_image_mismatch16()
         val lo = file_image_mismatch16()

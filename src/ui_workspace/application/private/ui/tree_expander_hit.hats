@@ -39,7 +39,7 @@ fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
     end
 
 fun find_tree_row_by_path(s: &App_record, target: !Buf): [r:int | ~1 <= r] int(r) = let
-    val rows = app_nat_gate(s.tn)
+    val rows = tab_ix(s.tn)
 in
     if rows >= 0 then
         find_tree_row_by_path_m(s, target, rows, rows)
@@ -110,7 +110,7 @@ fun relative_prefix_checked{c1,c2,m:nat}(
     vault: &BufN(c2) >> BufN(c2b),
     n: int(m)
 ): #[c1b,c2b:nat] bool = let
-    val o = app_nat_gate(off)
+    val o = tab_ix(off)
 in
     if o < 0 then let
         val () = println!("event=relative_prefix status=rejected reason=negative_offset")
@@ -899,7 +899,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
             draw_s(f, r, SEARCH_LEFT_PIXELS, g.statusTop, st, col_muted())
         else
             ()
-    val k = app_nat_gate(g.rows)
+    val k = tab_ix(g.rows)
     (* No room for a result row (rows at or below 0) is the empty range: nothing to draw. *)
     val () = if k > 0 then search_rows(k, f, r, s, 0) else ()
 in
@@ -965,7 +965,7 @@ in
             6,
             col_accent_soft()
         )
-        val dk = app_nat_gate(depth)
+        val dk = tab_ix(depth)
         val () =
             if dk > 0 then
                 draw_inline_guides_m(dk, r, row_y, row_h, 0, s.run.tree_indent)
@@ -1086,7 +1086,7 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSu
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
-    val rk = app_nat_gate(iadd(rows, 1))
+    val rk = tab_ix(iadd(rows, 1))
     val () =
         if rk >= 0 then
             file_rows_with_fuel(rk, f, r, s, 0, sidew)

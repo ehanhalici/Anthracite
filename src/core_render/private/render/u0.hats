@@ -297,54 +297,61 @@ implement rend_begin(r, w, h) =
             fold@(r)
         end
 
-implement rend_rect_grad(r, x, y, w, h, c_top, c_bot) = let
-    val () = performance_note(PERF_GL_QUADS, 1)
-    val () = bind_mode(r, ShadeSolid, u0())
-    val x0 = i2f(x);
-    val y0 = i2f(y);
-    val x1 = i2f(x + w);
-    val y1 = i2f(y + h)
-    val rt = gl_rf(c_top);
-    val gt = gl_gf(c_top);
-    val bt = gl_bf(c_top);
-    val at = gl_af(c_top)
-    val rb = gl_rf(c_bot);
-    val gb = gl_gf(c_bot);
-    val bb = gl_bf(c_bot);
-    val ab = gl_af(c_bot)
-    val u = i2f(SOLID_VERTEX_U)
-    val z = i2f(0)
-    val () = push(r, x0, y0, rt, gt, bt, at, u, z)
-    val () = push(r, x1, y0, rt, gt, bt, at, u, z)
-    val () = push(r, x1, y1, rb, gb, bb, ab, u, z)
-    val () = push(r, x0, y0, rt, gt, bt, at, u, z)
-    val () = push(r, x1, y1, rb, gb, bb, ab, u, z)
-    val () = push(r, x0, y1, rb, gb, bb, ab, u, z)
-in
-end
-
-implement rend_rect(r, x, y, w, h, c) = rend_rect_grad(r, x, y, w, h, c, c)
-
+(* Two triangles over the rectangle: the colour runs from the top pair to the bottom pair, the
+   texture coordinates from (uu0, vv0) at the top left to (uu1, vv1) at the bottom right. *)
 fun push_quad(
     r: !Rend,
     x0: float,
     y0: float,
     x1: float,
     y1: float,
-    cr: float,
-    cg: float,
-    cb: float,
-    ca: float,
+    rt: float,
+    gt: float,
+    bt: float,
+    at: float,
+    rb: float,
+    gb: float,
+    bb: float,
+    ab: float,
     uu0: float,
     vv0: float,
     uu1: float,
     vv1: float
 ): void = let
-    val () = push(r, x0, y0, cr, cg, cb, ca, uu0, vv0)
-    val () = push(r, x1, y0, cr, cg, cb, ca, uu1, vv0)
-    val () = push(r, x1, y1, cr, cg, cb, ca, uu1, vv1)
-    val () = push(r, x0, y0, cr, cg, cb, ca, uu0, vv0)
-    val () = push(r, x1, y1, cr, cg, cb, ca, uu1, vv1)
-    val () = push(r, x0, y1, cr, cg, cb, ca, uu0, vv1)
+    val () = push(r, x0, y0, rt, gt, bt, at, uu0, vv0)
+    val () = push(r, x1, y0, rt, gt, bt, at, uu1, vv0)
+    val () = push(r, x1, y1, rb, gb, bb, ab, uu1, vv1)
+    val () = push(r, x0, y0, rt, gt, bt, at, uu0, vv0)
+    val () = push(r, x1, y1, rb, gb, bb, ab, uu1, vv1)
+    val () = push(r, x0, y1, rb, gb, bb, ab, uu0, vv1)
 in
 end
+
+implement rend_rect_grad(r, x, y, w, h, c_top, c_bot) = let
+    val () = performance_note(PERF_GL_QUADS, 1)
+    val () = bind_mode(r, ShadeSolid, u0())
+    val u = i2f(SOLID_VERTEX_U)
+    val z = i2f(0)
+in
+    push_quad(
+        r,
+        i2f(x),
+        i2f(y),
+        i2f(x + w),
+        i2f(y + h),
+        gl_rf(c_top),
+        gl_gf(c_top),
+        gl_bf(c_top),
+        gl_af(c_top),
+        gl_rf(c_bot),
+        gl_gf(c_bot),
+        gl_bf(c_bot),
+        gl_af(c_bot),
+        u,
+        z,
+        u,
+        z
+    )
+end
+
+implement rend_rect(r, x, y, w, h, c) = rend_rect_grad(r, x, y, w, h, c, c)

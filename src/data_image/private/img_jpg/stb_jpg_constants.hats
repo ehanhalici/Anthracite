@@ -197,13 +197,8 @@ typedef JpgPlaneOff = [v:nat | v <= JPG_PLANES_MAX] int(v)
 stadef JPG_ROW_OFF_MAX = JPG_PLANES_MAX + JPG_SIDE_MAX * JPG_PLANE_SIDE_MAX
 typedef JpgRowOff = [v:nat | v <= JPG_ROW_OFF_MAX] int(v)
 
-(* The decoder reads an owned copy of the input; a byte at or past its capacity
-   reads as 0 (a truncated file fails its own validation). *)
-fun src_byte{c:nat}{p:nat}(src: !BufN(c), p: int(p)): JpgByte =
-    if p < bufn_capacity(src) then
-        bufn_get(src, p)
-    else
-        0
+(* The decoder reads an owned copy of the input. *)
+#include "data_image/byte_or_zero.hats"
 
 fun be16_at{c:nat}{p:nat | p < JPG_READ_MAX}(b: !BufN(c), p: int(p)): JpgWord16 =
-    256 * src_byte(b, p) + src_byte(b, p + 1)
+    256 * byte_or_zero(b, p) + byte_or_zero(b, p + 1)

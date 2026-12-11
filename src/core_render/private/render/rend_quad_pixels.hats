@@ -24,7 +24,7 @@ implement rend_quad_pixels(r, tex, mode, x, y, w, h, u0d, v0d, u1d, v1d, c) = le
             anth_d2f(u1d)
     ): float
     val vv1 = anth_d2f(v1d)
-    val () = push_quad(r, x0, y0, x1, y1, cr, cg, cb, ca, uu0, vv0, uu1, vv1)
+    val () = push_quad(r, x0, y0, x1, y1, cr, cg, cb, ca, cr, cg, cb, ca, uu0, vv0, uu1, vv1)
 in
 end
 
@@ -174,31 +174,26 @@ fun rect_push_quad(
     pad: int,
     c_top: uint,
     c_bot: uint
-): void = let
-    val x0 = i2f(x - pad);
-    val y0 = i2f(y - pad)
-    val x1 = i2f(x + w + pad);
-    val y1 = i2f(y + h + pad)
-    val u0 = i2f(~pad);
-    val v0 = i2f(~pad)
-    val u1 = i2f(w + pad);
-    val v1 = i2f(h + pad)
-    val rt = gl_rf(c_top);
-    val gt = gl_gf(c_top);
-    val bt = gl_bf(c_top);
-    val at = gl_af(c_top)
-    val rb = gl_rf(c_bot);
-    val gb = gl_gf(c_bot);
-    val bb = gl_bf(c_bot);
-    val ab = gl_af(c_bot)
-    val () = push(r, x0, y0, rt, gt, bt, at, u0, v0)
-    val () = push(r, x1, y0, rt, gt, bt, at, u1, v0)
-    val () = push(r, x1, y1, rb, gb, bb, ab, u1, v1)
-    val () = push(r, x0, y0, rt, gt, bt, at, u0, v0)
-    val () = push(r, x1, y1, rb, gb, bb, ab, u1, v1)
-    val () = push(r, x0, y1, rb, gb, bb, ab, u0, v1)
-in
-end
+): void =
+    push_quad(
+        r,
+        i2f(x - pad),
+        i2f(y - pad),
+        i2f(x + w + pad),
+        i2f(y + h + pad),
+        gl_rf(c_top),
+        gl_gf(c_top),
+        gl_bf(c_top),
+        gl_af(c_top),
+        gl_rf(c_bot),
+        gl_gf(c_bot),
+        gl_bf(c_bot),
+        gl_af(c_bot),
+        i2f(~pad),
+        i2f(~pad),
+        i2f(w + pad),
+        i2f(h + pad)
+    )
 
 fun rect_draw(
     r: !Rend,

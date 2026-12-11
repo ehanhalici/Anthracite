@@ -100,7 +100,7 @@ in
     in
         @(@{x = x, avail = avail, count = count}, place)
     end else let
-        val act = app_nat_gate(pane_of(s.focus, s.active, s.righti))
+        val act = tab_ix(pane_of(s.focus, s.active, s.righti))
         val place = (if act < total then act else arith_neg(1)): [p:int | p >= ~1] int(p)
     in
         @(@{x = x, avail = avail, count = total}, place)

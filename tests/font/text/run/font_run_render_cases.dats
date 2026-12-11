@@ -11,6 +11,8 @@ staload "os/cstr.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/text/run/font_run.sats"
+staload "data_font/private/font_run_work.sats"
+staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
@@ -29,6 +31,30 @@ fun ready(status: FontRunStatus): bool =
     | FontRunRaster() => false
     | FontRunGraph() => false
 
+fun drive(
+    f: !Font,
+    r: !Rend,
+    p: !GlyphPositioned(1),
+    face: FontGlyphFace,
+    font: int
+): FontRunStatus = let
+    val status = font_run_binding_check(f, p, @{face = face, font = font})
+in
+    if ready(status) then
+        font_position_paint(
+            f,
+            r,
+            p,
+            @{face = face, font = font, generation = 0},
+            @{start = 0, finish = 2147483647},
+            50.25,
+            72.5,
+            col_white()
+        )
+    else
+        status
+end
+
 fun actual(
     f: !Font,
     r: !Rend,
@@ -37,13 +63,9 @@ fun actual(
     errors: &Nat >> _
 ): Buf = let
     val () = rend_begin(r, 640, 480)
-    val result = font_draw_positioned(f, r, p, @{face = face, font = 3}, 50.25, 72.5, col_white())
-    val () =
-        errors :=
-            errors
-                + test_miss(ready(result.status)
-                    andalso ieq(result.xAdvance, 1400)
-                    andalso ieq(result.drawn, 2))
+    val status = drive(f, r, p, face, 3)
+    val extent = font_run_measure(p)
+    val () = errors := errors + test_miss(ready(status) andalso ieq(extent.xAdvance, 1400))
     val () = rend_flush(r)
     val b = buf_make(WORD16_MODULUS)
     val () = font_gl_read_pixels(b, 128, 128)
@@ -65,13 +87,9 @@ fun shape(
     val expected = run_render_test_reference(f, r, p, slot, d, errors)
     and image = actual(f, r, p, slot, errors)
     val () = errors := errors + run_render_test_compare(expected, image)
-    val wrong = font_draw_positioned(f, r, p, @{face = slot, font = 4}, 50.25, 72.5, col_white())
-    val () = errors := errors + test_miss(not(ready(wrong.status)) andalso ieq(wrong.drawn, 0))
+    val () = errors := errors + test_miss(not(ready(drive(f, r, p, slot, 4))))
     val () = font_set_px(f, 24)
-    val wrong_size =
-        font_draw_positioned(f, r, p, @{face = slot, font = 3}, 50.25, 72.5, col_white())
-    val () =
-        errors := errors + test_miss(not(ready(wrong_size.status)) andalso ieq(wrong_size.drawn, 0))
+    val () = errors := errors + test_miss(not(ready(drive(f, r, p, slot, 3))))
     val () = font_set_px(f, 16)
     val () = glyph_position_dispose(p)
     and () = buf_free(expected)

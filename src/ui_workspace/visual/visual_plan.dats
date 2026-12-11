@@ -97,18 +97,6 @@ fun base_x(layout: !FontSpanLayout, row: VisualRow, width: int, colx: int): int 
             row.indent
     )
 
-(* The whole pixels covering a width in shaping units: 0 for 0, else ceil(units / 64), that is
-   q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written units - ((units - q) - 1),
-   which needs no upper bound on units. *)
-fun pixels_of{w:nat}(units: int(w)): [p:nat] int(p) =
-    if units = 0 then
-        0
-    else let
-        val q = (units - 1) / SHAPE_UNITS_PER_PIXEL
-    in
-        units - ((units - q) - 1)
-    end
-
 (* The row's glyphs once; a strong run is struck a second time one pixel to the right (the
    widths stay: nothing about the layout changes). *)
 fun paint_weighted{n:nat}(
@@ -148,7 +136,10 @@ fun painted(
     val status = paint_weighted(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
     val units = font_span_width(layout)
 in
-    if ready(status) then pixels_of(units) else 0
+    if ready(status) then
+        font_span_pixels_of(units)
+    else
+        0
 end
 
 implement visual_plan_paint(f, r, rows, index, paint, colx, y, color, scratch) = let

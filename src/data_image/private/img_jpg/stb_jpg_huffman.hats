@@ -313,7 +313,7 @@ fun skip_ff_bytes{c:nat}{n:jpg_len}{p:nat | p <= n} .<n-p>. (
     if pos >= nsrc then
         @{pos = pos, mark = JPG_MARK_NONE}
     else let
-        val c = src_byte(src, pos)
+        val c = byte_or_zero(src, pos)
     in
         if c = 255 then
             skip_ff_bytes(src, nsrc, pos + 1)
@@ -338,7 +338,7 @@ in
     in
         ~1
     end else let
-        val b0 = src_byte(src, pos)
+        val b0 = byte_or_zero(src, pos)
         val () = bst.src_pos := pos + 1
     in
         if b0 <> 255 then
@@ -682,7 +682,7 @@ fun build_huff_sizes
     in
         k
     end else let
-        val cnt = src_byte(src, soff + i)
+        val cnt = byte_or_zero(src, soff + i)
     in
         if k + cnt > JPG_HUFF_SYMBOLS then
             ~1

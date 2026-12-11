@@ -31,16 +31,11 @@ typedef CffSpanOf(lim:int) = [b:bool][o,l:nat | o + l <= lim; b || (o == 0 && l 
 fun cff_span_none{lim:nat}(lim: int(lim)): CffSpanOf(lim) =
     @{present = false, offset = 0, length = 0}
 
-fun cff_u16{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
-    b: !BufN(c),
-    p: int(p)
-): [r:nat | r <= 65535] int(r) = bufn_get(b, p) * 256 + bufn_get(b, p + 1)
-
 fun cff_s16{c,p:nat | p + 2 <= c; c <= SZ_MAX}(
     b: !BufN(c),
     p: int(p)
 ): [r:int | r >= ~32768; r <= 32767] int(r) = let
-    val v = cff_u16(b, p)
+    val v = sfnt_u16_at(b, p)
 in
     if v >= 32768 then v - 65536 else v
 end
@@ -68,9 +63,9 @@ fun cff_off_short{c,p,sz:nat | p + sz <= c; c <= SZ_MAX; 1 <= sz; sz <= 3}(
     if sz = 1 then
         bufn_get(b, p)
     else if sz = 2 then
-        bufn_get(b, p) * 256 + bufn_get(b, p + 1)
+        sfnt_u16_at(b, p)
     else
-        (bufn_get(b, p) * 256 + bufn_get(b, p + 1)) * 256 + bufn_get(b, p + 2)
+        sfnt_u16_at(b, p) * 256 + bufn_get(b, p + 2)
 
 (* The offset of 4 bytes at p: ~1 when its top bit is set. *)
 fun cff_off_long{c,p:nat | p + 4 <= c; c <= SZ_MAX}(
@@ -185,7 +180,7 @@ fun cff_index_read{c,lim:nat | c <= SZ_MAX}{pos:int | lim <= c}(
     else if lim - pos < 2 then
         cff_idx_fail()
     else let
-        val count = cff_u16(b, pos)
+        val count = sfnt_u16_at(b, pos)
     in
         if count = 0 then
             @{valid = true, count = 0, off_size = 1, arr = pos + 2, base = pos + 2, next = pos + 2}
@@ -223,7 +218,7 @@ fun cff_index_head{c,lim:nat | c <= SZ_MAX}{pos:int | lim <= c}(
     else if lim - pos < 3 then
         cff_head_none(lim)
     else let
-        val count = cff_u16(b, pos)
+        val count = sfnt_u16_at(b, pos)
         val sz = bufn_get(b, pos + 2)
     in
         if sz < 1 then
@@ -280,8 +275,8 @@ in
 end
 
 fun cff_signed32{c,p:nat | p + 4 <= c; c <= SZ_MAX}(b: !BufN(c), p: int(p)): [v:int] int(v) = let
-    val hi = cff_u16(b, p)
-    val lo = cff_u16(b, p + 2)
+    val hi = sfnt_u16_at(b, p)
+    val lo = sfnt_u16_at(b, p + 2)
 in
     if hi < 32768 then
         hi * 65536 + lo
@@ -575,9 +570,9 @@ fun cff_fdselect_valid_fmt3{c,rp,r:nat | rp + 3 * r + 2 <= c; c <= SZ_MAX} .<r>.
     fd_cnt: int
 ): bool =
     if rem = 0 then
-        ieq(cff_u16(b, rp), glyphs)
+        ieq(sfnt_u16_at(b, rp), glyphs)
     else let
-        val first = cff_u16(b, rp)
+        val first = sfnt_u16_at(b, rp)
         val fd = bufn_get(b, rp + 2)
     in
         if ilt(first, prev_first) orelse ige(fd, fd_cnt) then
@@ -606,13 +601,13 @@ fun cff_fdselect_valid_fmt3_at{c,lim,p:nat | lim <= c; p + 3 <= lim; c <= SZ_MAX
     glyphs: int,
     fd_cnt: int
 ): bool = let
-    val nr = cff_u16(b, p + 1)
+    val nr = sfnt_u16_at(b, p + 1)
 in
     if nr <= 0 then
         false
     else if lim - (p + 3) < 3 * nr + 2 then
         false
-    else if cff_u16(b, p + 3) != 0 then
+    else if sfnt_u16_at(b, p + 3) != 0 then
         false (* the first range starts at glyph 0 *)
     else
         cff_fdselect_valid_fmt3(nr, b, p + 3, 0, glyphs, fd_cnt)
@@ -902,8 +897,8 @@ fun cff_fdselect_lookup_fmt3
         ~1
     else let
         val mid = lo + (hi - lo) / 2
-        val first = cff_u16(b, p + 3 * mid)
-        val next_first = cff_u16(b, p + 3 * mid + 3)
+        val first = sfnt_u16(b, p + 3 * mid)
+        val next_first = sfnt_u16(b, p + 3 * mid + 3)
     in
         if ilt(gid, first) then
             cff_fdselect_lookup_fmt3(b, lim, p, nr, lo, mid, gid)
@@ -935,7 +930,7 @@ fun cff_fd_for_gid{c,lim:nat | c <= SZ_MAX}{fds,g:int | lim <= c; g >= 0}(
             if lim - fds < 3 then
                 ~1
             else let
-                val nr = cff_u16(b, fds + 1)
+                val nr = sfnt_u16_at(b, fds + 1)
             in
                 if lim - (fds + 3) < 3 * nr + 2 then
                     ~1

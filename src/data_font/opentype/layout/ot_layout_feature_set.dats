@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
+staload "data_font/sfnt/sfnt.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -15,12 +16,12 @@ staload "data_font/opentype/layout/ot_layout_feature_set.sats"
 (* Big-endian tag word i of a table of c >= 4*(i+1) bytes; a first byte above 127
    cannot be a tag and reads as -1, like sfnt_be32. *)
 fun tag_word{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(b: !BufN(c), i: int(i)): OtTagCode = let
-    val hi = bufn_get(b, 4 * i) * 256 + bufn_get(b, 4 * i + 1)
+    val hi = sfnt_u16_at(b, 4 * i)
 in
     if hi > 32767 then
         ~1
     else
-        hi * WORD16_MODULUS + (bufn_get(b, 4 * i + 2) * 256 + bufn_get(b, 4 * i + 3))
+        hi * WORD16_MODULUS + sfnt_u16_at(b, 4 * i + 2)
 end
 
 (* Tag i < count holds from the invariant i + n = count. *)

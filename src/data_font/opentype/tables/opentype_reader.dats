@@ -113,8 +113,7 @@ end
 
 (* ---- the proven twins ---- *)
 
-implement ot_u16_at(b, s, relative) =
-    bufn_get(b, s.offset + relative) * BYTE_RADIX + bufn_get(b, s.offset + relative + 1)
+implement ot_u16_at(b, s, relative) = sfnt_u16_at(b, s.offset + relative)
 
 implement ot_s16_at(b, s, relative) = let
     val v = ot_u16_at(b, s, relative)

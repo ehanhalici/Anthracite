@@ -69,12 +69,7 @@ end
 fun bmp_stride{w:nat | w <= BMP_SIDE_MAX}(w: int(w)): [s:nat | s <= BMP_STRIDE_MAX] int(s) =
     4 * ((3 * w + 3) / 4)
 
-(* Bytes outside the file read as 0. Used only by rows that leave the file. *)
-fun bmp_byte_or_zero{n:nat}{p:nat}(src: !BufN(n), p: int(p)): [v:nat | v < 256] int(v) =
-    if p < bufn_capacity(src) then
-        bufn_get(src, p)
-    else
-        0
+#include "data_image/byte_or_zero.hats"
 
 (* Pixel x of the row at p0: p0 + 3x + 2 stays below p0 + 3w, which fits an int. *)
 fun bmp_row_slow
@@ -89,9 +84,9 @@ fun bmp_row_slow
         val p = p0 + 3 * x
         val () = append_rgba_pixel(
             dst,
-            bmp_byte_or_zero(src, p + 2),
-            bmp_byte_or_zero(src, p + 1),
-            bmp_byte_or_zero(src, p),
+            byte_or_zero(src, p + 2),
+            byte_or_zero(src, p + 1),
+            byte_or_zero(src, p),
             255
         )
     in

@@ -572,7 +572,7 @@ fun height_from{k:nat} .<k>. (
     end
 
 fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): int = let
-    val n = app_nat_gate(settings_count(s))
+    val n = tab_ix(settings_count(s))
 in
     if n >= 0 then
         iadd(height_from(n, f, r, g, s, 0, 0), 12)
@@ -940,7 +940,7 @@ fun draw_sort_item(
 ): void = let
     val chosen = ieq(tree_sort_code(s.tree_sort), code)
     val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
-    val [c:int] c = app_nat_gate(code)
+    val [c:int] c = tab_ix(code)
     val label = (
         if c >= 0 then
             menu_var_label(MenuVarSort(), c)
@@ -1208,7 +1208,7 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
     val () = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
-    val n = app_nat_gate(settings_count(s))
+    val n = tab_ix(settings_count(s))
     val () =
         if n >= 0 then
             draw_items_from(n, f, r, g, s, 0, isub(g.cy, s.settings_scroll))

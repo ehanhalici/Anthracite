@@ -414,7 +414,7 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
 
 fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void = let
     val [l:int] l = buf_len(tab_pane)
-    val [m:int] m = app_nat_gate(n)
+    val [m:int] m = tab_ix(n)
 in
     if l < m then
         tab_pane_grow(m - l, tab_pane)
@@ -445,7 +445,7 @@ fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m} .<k>. (
 
 fun tab_pane_fill_in{m:nat}(b: !BufN(m), n0: int, v: int): void = let
     val len = bufn_len(b)
-    val n = app_nat_gate(n0)
+    val n = tab_ix(n0)
 in
     if n <= 0 then
         ()
@@ -557,7 +557,7 @@ fun collect_open_dirs(
     open_dirs: &Buf >> Buf
 ): void = let
     val () = buffer_clear(open_dirs)
-    val [k:int] k = app_nat_gate(n)
+    val [k:int] k = tab_ix(n)
 in
     if k > 0 then
         collect_open_dirs_m(tree, meta, topen, open_dirs, k, k)

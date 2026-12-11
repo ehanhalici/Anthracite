@@ -245,8 +245,8 @@ fun merge_span_rows{k:nat} .<k>. (
         )
 
 fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): int = let
-    val n1 = app_nat_gate(isub(col.first.hi, col.first.lo))
-    val n2 = app_nat_gate(isub(col.second.hi, col.second.lo))
+    val n1 = tab_ix(isub(col.first.hi, col.first.lo))
+    val n2 = tab_ix(isub(col.second.hi, col.second.lo))
     val a = (
         if n1 > 0 then
             merge_span_rows(n1, f, r, m, col.first, col.first.lo, w, 0)
@@ -453,7 +453,7 @@ fun merge_draw_column(
     color: uint
 ): void = let
     val tx = iadd(x, MERGE_LINE_PAD)
-    val n1 = app_nat_gate(isub(col.first.hi, col.first.lo))
+    val n1 = tab_ix(isub(col.first.hi, col.first.lo))
     val y1 = (
         if n1 > 0 then
             merge_draw_span(n1, f, r, g, m, col.first, col.first.lo, tx, y, color)
@@ -466,7 +466,7 @@ fun merge_draw_column(
         else
             y1
     ): int
-    val n2 = app_nat_gate(isub(col.second.hi, col.second.lo))
+    val n2 = tab_ix(isub(col.second.hi, col.second.lo))
 in
     if n2 > 0 then
         (* why: the second span ends the column; its lower edge is not needed *)

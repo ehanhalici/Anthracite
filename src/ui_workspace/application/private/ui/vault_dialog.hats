@@ -316,7 +316,7 @@ fun vault_row_top_loop{n:nat} .<n>. (
     end
 
 fun vault_row_top(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): int = let
-    val [k:int] k = app_nat_gate(vi)
+    val [k:int] k = tab_ix(vi)
 in
     if k >= 0 then
         vault_row_top_loop(k, f, r, s, g, 0, g.rows_y)

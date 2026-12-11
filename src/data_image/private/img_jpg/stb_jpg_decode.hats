@@ -1283,7 +1283,7 @@ fun skip_jpeg_junk_loop{n:jpg_len}{c:nat}{p:nat | p <= n} .<n-p>. (
     in
         JPG_MARK_NONE
     end else let
-        val x = src_byte(src, pos)
+        val x = byte_or_zero(src, pos)
     in
         if ine(x, 255) then
             skip_jpeg_junk_loop(src, nsrc, pos + 1, bst)
@@ -1790,7 +1790,7 @@ end
 
 fun stbi_jpeg_decode_entry{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n)): Decoded =
     if nsrc > 3 then (
-        if ieq(src_byte(src, 0), 255) andalso ieq(src_byte(src, 1), 216) then
+        if ieq(byte_or_zero(src, 0), 255) andalso ieq(byte_or_zero(src, 1), 216) then
             alloc_and_decode_jpg(src, nsrc)
         else
             jpg_rejected()

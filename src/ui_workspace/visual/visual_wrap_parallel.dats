@@ -12,6 +12,7 @@ staload "core_runtime/workers.sats"
 staload "ui_workspace/workers/worker_jobs.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 
@@ -305,14 +306,6 @@ fun collect{w,n:nat | n <= w} .<n>. (
         collect(left - 1, workers, stamp, shaped)
     end
 
-(* The worker count, the stored cursor and the stored start line are ints of the runtime's
-   registers: each is parsed once here, a negative one reads ~1. *)
-fun nat_gate(x: int): [k:int | ~1 <= k] int(k) = let
-    val k = airlock_int(x)
-in
-    if k >= 0 then k else ~1
-end
-
 (* A negative worker count (raw, as the runtime reported it) is rejected visibly: no result is
    collected. *)
 fun collect_workers{w:int | w >= ~1}(
@@ -461,7 +454,7 @@ fun send_one{nD1,tD1:nat}{N,c:nat | c < N; N <= DOC_LINE_MAX}(
     cursor: int(c)
 ): [v:nat | v <= N] int(v) = let
     val first_line = wrap_start()
-    val first = nat_gate(first_line)
+    val first = tab_ix(first_line)
     val () =
         if first < 0 then
             println!(
@@ -530,7 +523,7 @@ fun dispatch_from{nD1,tD1:nat}{w:nat}(
     stamp: WrapStamp,
     cursor: int
 ): int = let
-    val c = nat_gate(cursor)
+    val c = tab_ix(cursor)
 in
     if c >= 0 then
         dispatch(workers, 0, f, d, rows, stamp, doc_nlines(d), c)
@@ -544,7 +537,7 @@ implement visual_wrap_parallel_step(f, d, rows, band) = let
     val stamp = stamp_of(f, d, rows)
     var shaped = visual_shaped_make(doc_nlines(d))
     val raw = workers_count()
-    val workers = nat_gate(raw)
+    val workers = tab_ix(raw)
     val () = collect_workers(raw, workers, stamp, shaped)
     val wrapped = visual_wrap_apply(d, rows, shaped)
     val () = visual_shaped_dispose(shaped)

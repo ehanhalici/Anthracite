@@ -23,27 +23,6 @@ in
         font_run_binding_check(f, positioned, @{face = token.face, font = token.font})
 end
 
-implement font_draw_native_run(f, r, run, x, baseline, color) = let
-    val status = font_native_run_check(f, run)
-    val+ FontNativeRun(positioned, token) = run
-in
-    case+ status of
-    | FontRunReady() => font_draw_positioned(
-            f,
-            r,
-            positioned,
-            @{face = token.face, font = token.font},
-            x,
-            baseline,
-            color
-        )
-    | FontRunFace() => @{status = status, xAdvance = 0, yAdvance = 0, drawn = 0}
-    | FontRunScale() => @{status = status, xAdvance = 0, yAdvance = 0, drawn = 0}
-    | FontRunOverflow() => @{status = status, xAdvance = 0, yAdvance = 0, drawn = 0}
-    | FontRunRaster() => @{status = status, xAdvance = 0, yAdvance = 0, drawn = 0}
-    | FontRunGraph() => @{status = status, xAdvance = 0, yAdvance = 0, drawn = 0}
-end
-
 implement font_native_run_dispose(run) = let
     val+ ~FontNativeRun(positioned, token) = run
 in

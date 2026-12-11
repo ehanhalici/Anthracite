@@ -2,6 +2,7 @@
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
 staload "data_font/private/font_native_owner.sats"
+staload "data_font/raster/font_position.sats"
 
 fun ready(status: FontRunStatus): bool =
     case+ status of
@@ -56,39 +57,24 @@ in
     ))
 end
 
-fun ink_count(face: FontGlyphFace): int =
-    case+ face of
-    | GlyphPrimaryFace() => 2
-    | GlyphFallbackFace() => 4
-    | GlyphSymbolFace() => 4
-    | GlyphEmojiFace() => 4
-
 fun drawn(f: !Font, r: !Rend, run: !FontNativeRun): bool = let
     val+ FontNativeRun(positioned, token) = run
-    val expected = ink_count(token.face)
-    val result = font_draw_native_run(f, r, run, 20.0, 40.0, 0xFFFFFFFFu)
-    val ok = ready(result.status) andalso ieq(result.drawn, expected)
-    val () =
-        if ok then
-            ()
-        else
-            println!(
-                "event=native_font_draw expected=",
-                expected,
-                " drawn=",
-                result.drawn,
-                " ready=",
-                ready(result.status)
-            )
+    val status = font_native_run_check(f, run)
 in
-    ok
+    ready(status)
+        andalso ready(font_position_paint(
+            f,
+            r,
+            positioned,
+            token,
+            @{start = 0, finish = 2147483647},
+            20.0,
+            40.0,
+            0xFFFFFFFFu
+        ))
 end
 
-fun blocked(f: !Font, r: !Rend, run: !FontNativeRun): bool = let
-    val result = font_draw_native_run(f, r, run, 20.0, 40.0, 0xFFFFFFFFu)
-in
-    stale(result.status) andalso ieq(result.drawn, 0)
-end
+fun blocked(f: !Font, run: !FontNativeRun): bool = stale(font_native_run_check(f, run))
 
 fun scale(status: FontRunStatus): bool =
     case+ status of
@@ -148,7 +134,7 @@ fun reloaded(f: !Font, r: !Rend, primary: !FontNativeRun, fallback: !FontNativeR
     val invalid = font_use_file(f, c_argv(2))
     val preserved = not(invalid) andalso ready(font_native_run_check(f, primary))
     val changed = font_use_file(f, c_argv(3))
-    val ok = preserved andalso changed andalso blocked(f, r, primary) andalso drawn(f, r, fallback)
+    val ok = preserved andalso changed andalso blocked(f, primary) andalso drawn(f, r, fallback)
 in
     test_miss(ok)
 end
@@ -186,7 +172,7 @@ fun pair{kA:nat}(
     val ok =
         original
             andalso changed
-            andalso blocked(f, r, fallback)
+            andalso blocked(f, fallback)
             andalso ready(font_native_run_check(f, primary))
     val replaced = replacement(f, r, assets, a, contexts, item, primary)
 in

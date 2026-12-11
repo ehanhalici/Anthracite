@@ -22,6 +22,17 @@ in
     width
 end
 
+(* ceil(units / 64) is q + 1 with q = (units - 1) / 64. q + 1 <= units, so it is written
+   units - ((units - q) - 1), which needs no upper bound on units. *)
+implement font_span_pixels_of(units) =
+    if units = 0 then
+        0
+    else let
+        val q = (units - 1) / 64
+    in
+        units - ((units - q) - 1)
+    end
+
 implement font_span_direction(layout) = let
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
 in

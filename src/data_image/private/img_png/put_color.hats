@@ -356,25 +356,21 @@ end
 
 (* The header fields are read where a short chunk ends the file: a byte outside the buffer reads as
    0. *)
-fun hdr_byte{c:nat}{i:nat}(src: !BufN(c), i: int(i)): [v:nat | v < 256] int(v) =
-    if i < bufn_capacity(src) then
-        bufn_get(src, i)
-    else
-        0
+#include "data_image/byte_or_zero.hats"
 
 fun hdr_be32{c:nat}{i:nat | i <= 2000000000}(
     src: !BufN(c),
     i: int(i)
 ): [v:nat | v <= 1073741824] int(v) = let
-    val b0 = hdr_byte(src, i)
+    val b0 = byte_or_zero(src, i)
 in
     if b0 >= 64 then
         1073741824
     else
         16777216 * b0
-            + 65536 * hdr_byte(src, i + 1)
-            + 256 * hdr_byte(src, i + 2)
-            + hdr_byte(src, i + 3)
+            + 65536 * byte_or_zero(src, i + 1)
+            + 256 * byte_or_zero(src, i + 2)
+            + byte_or_zero(src, i + 3)
 end
 
 (* The one parse of the image header, the last IHDR of the stream: an image this decoder takes (both
@@ -433,9 +429,9 @@ end
 fun png_ihdr{c:nat}{data:nat | data <= SZ_MAX}(src: !BufN(c), data: int(data)): PngHdr = let
     val w = hdr_be32(src, data)
     val h = hdr_be32(src, data + 4)
-    val depth = hdr_byte(src, data + 8)
-    val kind = hdr_byte(src, data + 9)
-    val inter = hdr_byte(src, data + 12)
+    val depth = byte_or_zero(src, data + 8)
+    val kind = byte_or_zero(src, data + 9)
+    val inter = byte_or_zero(src, data + 12)
 in
     if w < 1 then
         png_hdr_none()

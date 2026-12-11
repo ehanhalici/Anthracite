@@ -362,7 +362,7 @@ fun settings_press_content(
     end else if ilt(x, arith_sub(g.cx, 9)) then
         ()
     else let
-        val n = app_nat_gate(settings_count(s))
+        val n = tab_ix(settings_count(s))
     in
         if n >= 0 then
             press_items_from(pf | n, s, f, r, g, 0, isub(g.cy, s.settings_scroll), x, y)
