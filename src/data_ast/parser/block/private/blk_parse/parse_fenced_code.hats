@@ -572,8 +572,6 @@ fun parse_list_item{t,p,le:nat | p + 2 <= le; le <= t; t <= DOC_TEXT_MAX}(
     p: int(p)
 ): void = parse_list_line(d, stk, ls, le, p, KUl, 2)
 
-fun is_ascii_digit(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
-
 fun digits_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
@@ -615,7 +613,7 @@ in
         None_vt()
     else if q + 1 < le then (
         if (ieq(doc_byte_at(d, q), CHAR_DOT) orelse ieq(doc_byte_at(d, q), CHAR_RPAREN))
-            andalso is_space_or_tab(doc_byte_at(d, q + 1))
+            andalso is_space_tab(doc_byte_at(d, q + 1))
         then
             Some_vt(n + 2)
         else

@@ -1,8 +1,3 @@
-fun is_latex_alpha(b: int): bool =
-    (ige(b, 65) andalso ile(b, 90)) orelse (ige(b, 97) andalso ile(b, 122))
-
-fun is_math_space(b: int): bool = ieq(b, 32) orelse ieq(b, 9)
-
 fun math_sym_greek_lo1(cmd: string): string =
     if ieq(c_strcmp(cmd, "alpha"), 0) then
         "α"
@@ -263,7 +258,7 @@ fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < e then (
-        if is_latex_alpha(doc_byte_at(d, p)) then
+        if is_ascii_alpha(doc_byte_at(d, p)) then
             scan_alpha_end_m(d, p + 1, e)
         else
             p
@@ -288,7 +283,7 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < e then (
-        if is_math_space(doc_byte_at(d, p)) then
+        if is_space_tab(doc_byte_at(d, p)) then
             math_skip_sp_m(d, p + 1, e)
         else
             p

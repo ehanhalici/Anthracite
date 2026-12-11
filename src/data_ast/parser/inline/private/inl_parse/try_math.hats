@@ -15,21 +15,15 @@ fun try_math{t,p,en:nat | p < en; en <= t}(
         try_math_single(d, parent, last_sib, p, en, txt_st)
 
 fun is_tag_char(b: int): bool =
-    (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z))
-        orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z))
-        orelse (ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE))
+    is_ascii_alpha(b)
+        orelse is_ascii_digit(b)
         orelse ieq(b, CHAR_UNDERSCORE)
         orelse ieq(b, CHAR_MINUS)
         orelse ieq(b, CHAR_SLASH)
 
-fun is_digit_byte(b: int): bool = ige(b, CHAR_ZERO) andalso ile(b, CHAR_NINE)
-
 (* A tag starts with a letter, a digit or an underscore. *)
 fun is_tag_start(b: int): bool =
-    (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z))
-        orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z))
-        orelse is_digit_byte(b)
-        orelse ieq(b, CHAR_UNDERSCORE)
+    is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_UNDERSCORE)
 
 (* The end of the run of tag characters from p: p <= q <= e. *)
 fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -52,7 +46,7 @@ fun has_nondigit_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e)
 ): bool =
     if p < e then (
-        if is_digit_byte(doc_byte_at(d, p)) then
+        if is_ascii_digit(doc_byte_at(d, p)) then
             has_nondigit_at(d, pos_add(p, e, 1), e)
         else
             true
@@ -447,10 +441,7 @@ fun blockid_ws(b: int): bool =
     ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)
 
 fun blockid_byte(b: int): bool =
-    (ige(b, CHAR_LOWER_A) andalso ile(b, 122))
-        orelse (ige(b, 65) andalso ile(b, 90))
-        orelse (ige(b, CHAR_ZERO) andalso ile(b, 57))
-        orelse ieq(b, CHAR_MINUS)
+    is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
 
 (* The end of [s, e) without its trailing whitespace / the start of its trailing id bytes. *)
 fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (

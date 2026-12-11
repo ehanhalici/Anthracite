@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/ascii_scan.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES = 256
@@ -158,8 +159,6 @@ fun widths_set{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int, v: CellWid
     | @{found = true, at = k} => arrayptr_set_at<CellWidth>(widths, i2sz(k), v)
     | @{found = false, at = _} => ()
 
-fun is_blank_byte(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
-
 (* A byte the cell draws: kept by the mask and not a blank. *)
 fun cell_shows{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), mask: &Buf >> _, p: int(p)): bool = let
     prval () = doc_bounds(d)
@@ -167,7 +166,7 @@ in
     if ieq(mask_at_k(mask, p), 0) then
         false
     else
-        not(is_blank_byte(doc_byte_at(d, p)))
+        not(is_space_tab(doc_byte_at(d, p)))
 end
 
 fun cell_first{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
@@ -299,7 +298,7 @@ fun plain_first{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     prval () = doc_bounds(d)
 in
     if p < e then (
-        if is_blank_byte(doc_byte_at(d, p)) then
+        if is_space_tab(doc_byte_at(d, p)) then
             plain_first(d, p + 1, e)
         else
             p
@@ -313,7 +312,7 @@ fun plain_last{n,t:nat}{a,e:nat | a <= e; e <= t} .<e-a>. (
     e: int(e)
 ): [q:nat | a <= q; q <= e] int(q) =
     if e > a then (
-        if is_blank_byte(doc_byte_at(d, e - 1)) then
+        if is_space_tab(doc_byte_at(d, e - 1)) then
             plain_last(d, a, e - 1)
         else
             e
@@ -968,13 +967,13 @@ in
     in
         if ieq(b, CHAR_LF) then
             hide_yaml_dashes(d, mask, p + 1, e, true)
-        else if at_start andalso is_blank_byte(b) then
+        else if at_start andalso is_space_tab(b) then
             hide_yaml_dashes(d, mask, p + 1, e, true)
         else if at_start
             andalso ieq(b, CHAR_MINUS)
             andalso (
                 if p + 1 < e then
-                    is_blank_byte(doc_byte_at(d, p + 1))
+                    is_space_tab(doc_byte_at(d, p + 1))
                 else
                     false
             )

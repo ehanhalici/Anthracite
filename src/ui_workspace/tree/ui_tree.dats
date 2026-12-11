@@ -309,8 +309,6 @@ in
     taken
 end
 
-fun rn_is_ws(b: int): bool = ieq(b, 32) orelse ieq(b, 9)
-
 fun rn_trim_left{n:nat}(b: !Buf, n: int(n)): [k:nat | k <= n] int(k) = let
     val r = buf_skip_either(b, 0, n, 32, 9)
 in

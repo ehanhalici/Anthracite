@@ -4,10 +4,6 @@
    no closing partner stays plain text. The node flags carry the style (u:
    FL_UNDERLINE, kbd: FL_KBD, sub: FL_SUB, sup: FL_SUP). *)
 
-fun is_alpha_byte(b: int): bool =
-    (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z))
-        orelse (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_Z))
-
 (* The end of the run of ASCII letters from p: p <= q <= e. *)
 fun scan_alpha_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
@@ -15,7 +11,7 @@ fun scan_alpha_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
     if p < e then (
-        if is_alpha_byte(doc_byte_at(d, p)) then
+        if is_ascii_alpha(doc_byte_at(d, p)) then
             scan_alpha_end_at(d, pos_add(p, e, 1), e)
         else
             p

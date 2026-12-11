@@ -1,5 +1,3 @@
-fun is_space_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
-
 fun is_ascii_punct(b: int): bool =
     (ige(b, CHAR_EXCL) andalso ile(b, CHAR_SLASH))
         orelse (ige(b, CHAR_COLON) andalso ile(b, CHAR_AT))
@@ -66,17 +64,6 @@ fun emit_text{tD1:nat}(
    The scan then moves to q, so e - p falls by the type of the result. *)
 typedef inl_end(p:int,e:int) = [q:int | p < q; q <= e] int(q)
 
-(* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
-fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => ieq(b, ch)
-    | @{found = false, at = _} => false
-
-fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => is_space_tab(b)
-    | @{found = false, at = _} => false
-
 fun is_punct_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
     case+ doc_byte_in(d, i, e) of
     | @{found = true, at = b} => is_ascii_punct(b)
@@ -117,11 +104,7 @@ fun find_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
 
 (* A byte inside a word: ASCII letters and digits, and every byte of a non-ASCII
    UTF-8 letter (>= 128). CommonMark: '_' neither opens nor closes inside one. *)
-fun word_byte(b: int): bool =
-    (ige(b, CHAR_ZERO) andalso ile(b, 57))
-        orelse (ige(b, 65) andalso ile(b, 90))
-        orelse (ige(b, CHAR_LOWER_A) andalso ile(b, 122))
-        orelse ige(b, 128)
+fun word_byte(b: int): bool = is_ascii_digit(b) orelse is_ascii_alpha(b) orelse ige(b, 128)
 
 (* The byte before p is a word byte (an underscore there cannot open). *)
 fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)): bool =

@@ -254,7 +254,7 @@ fun try_list_or_table
 ): Option_vt(blk_end(cur, t)) =
     if is_ul_bullet_byte(b) then (
         if p + 1 < le then (
-            if is_space_or_tab(doc_byte_at(d, p + 1)) then
+            if is_space_tab(doc_byte_at(d, p + 1)) then
                 (parse_list_item(d, stk, cur, le, p); Some_vt(nxt))
             else
                 None_vt()
@@ -432,7 +432,7 @@ fun trimmed_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
     if e > p then (
-        if is_space_or_tab(doc_byte_at(d, e - 1)) then
+        if is_space_tab(doc_byte_at(d, e - 1)) then
             trimmed_end_at(d, p, e - 1)
         else
             e
@@ -505,11 +505,7 @@ fun try_setext
     end else
         None_vt()
 
-fun is_id_byte(b: int): bool =
-    (ige(b, CHAR_LOWER_A) andalso ile(b, CHAR_LOWER_A + 25))
-        orelse (ige(b, CHAR_UPPER_A) andalso ile(b, CHAR_UPPER_Z))
-        orelse is_ascii_digit(b)
-        orelse ieq(b, CHAR_MINUS)
+fun is_id_byte(b: int): bool = is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
 
 fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),

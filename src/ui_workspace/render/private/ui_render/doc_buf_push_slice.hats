@@ -203,7 +203,7 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
     in
-        if ieq(c, 32) orelse ieq(c, 9) then
+        if is_space_tab(c) then
             skip_spaces_m(d, p + 1, e)
         else
             p

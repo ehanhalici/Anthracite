@@ -205,8 +205,6 @@ in
     q - p
 end
 
-fun is_space_or_tab(b: int): bool = ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB)
-
 (* One byte ch / one space or tab at i inside [i, e) is skipped: the position after
    it (i + 1 <= e), else i itself. *)
 fun skip_byte{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
@@ -226,23 +224,12 @@ fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     e: int(e)
 ): [q:nat | i <= q; q <= e] int(q) =
     if i < e then (
-        if is_space_or_tab(doc_byte_at(d, i)) then
+        if is_space_tab(doc_byte_at(d, i)) then
             i + 1
         else
             i
     ) else
         i
-
-(* Is the byte at i, inside the range [0, e), the byte ch / a space or tab? *)
-fun is_byte_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, ch: int): bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => ieq(b, ch)
-    | @{found = false, at = _} => false
-
-fun is_space_tab_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => is_space_or_tab(b)
-    | @{found = false, at = _} => false
 
 fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
@@ -305,7 +292,7 @@ fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
     if p < e then (
-        if is_space_or_tab(doc_byte_at(d, p)) then
+        if is_space_tab(doc_byte_at(d, p)) then
             skip_spaces_at(d, p + 1, e)
         else
             p
@@ -324,7 +311,7 @@ fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
     if p < e then (
-        if is_space_or_tab(doc_byte_at(d, p)) then
+        if is_space_tab(doc_byte_at(d, p)) then
             p
         else
             find_word_end_at(d, p + 1, e)

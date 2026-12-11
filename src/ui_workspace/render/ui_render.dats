@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/ascii_scan.hats"
 #include "foundation/utf8_encoding.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
