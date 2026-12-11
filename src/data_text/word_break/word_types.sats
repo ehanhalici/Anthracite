@@ -45,6 +45,7 @@ typedef WordStep = @{
 }
 
 fun word_kind_of(code: int): WordKind
+fun word_kind_code(kind: WordKind):<> [c:int | c >= ~1; c <= 18] int(c)
 fun word_initial(): WordState
 fun word_step(
     map: !PropertyMap(1),

@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/line_break/line_types.sats"
+#include "data_text/line_break/line_class_codes.hats"
 
 implement line_class_of(code) =
     case+ code of
@@ -63,56 +64,56 @@ implement line_class_of(code) =
 
 implement line_class_code(k) =
     case+ k of
-    | LXX() => 0
-    | LAI() => 1
-    | LAK() => 2
-    | LAL() => 3
-    | LAP() => 4
-    | LAS() => 5
-    | LB2() => 6
-    | LBA() => 7
-    | LBB() => 8
-    | LBK() => 9
-    | LCB() => 10
-    | LCJ() => 11
-    | LCL() => 12
-    | LCM() => 13
-    | LCP() => 14
-    | LCR() => 15
-    | LEB() => 16
-    | LEM() => 17
-    | LEX() => 18
-    | LH2() => 19
-    | LH3() => 20
-    | LHH() => 21
-    | LHL() => 22
-    | LHY() => 23
-    | LID() => 24
-    | LIN() => 25
-    | LIS() => 26
-    | LJL() => 27
-    | LJT() => 28
-    | LJV() => 29
-    | LLF() => 30
-    | LNL() => 31
-    | LNS() => 32
-    | LNU() => 33
-    | LOP() => 34
-    | LPO() => 35
-    | LPR() => 36
-    | LQU() => 37
-    | LRI() => 38
-    | LSA() => 39
-    | LSG() => 40
-    | LSP() => 41
-    | LSY() => 42
-    | LVF() => 43
-    | LVI() => 44
-    | LWJ() => 45
-    | LZW() => 46
-    | LZWJ() => 47
-    | LGL() => 48
-    | LMissing() => ~1
+    | LXX() => LINE_CODE_XX
+    | LAI() => LINE_CODE_AI
+    | LAK() => LINE_CODE_AK
+    | LAL() => LINE_CODE_AL
+    | LAP() => LINE_CODE_AP
+    | LAS() => LINE_CODE_AS
+    | LB2() => LINE_CODE_B2
+    | LBA() => LINE_CODE_BA
+    | LBB() => LINE_CODE_BB
+    | LBK() => LINE_CODE_BK
+    | LCB() => LINE_CODE_CB
+    | LCJ() => LINE_CODE_CJ
+    | LCL() => LINE_CODE_CL
+    | LCM() => LINE_CODE_CM
+    | LCP() => LINE_CODE_CP
+    | LCR() => LINE_CODE_CR
+    | LEB() => LINE_CODE_EB
+    | LEM() => LINE_CODE_EM
+    | LEX() => LINE_CODE_EX
+    | LH2() => LINE_CODE_H2
+    | LH3() => LINE_CODE_H3
+    | LHH() => LINE_CODE_HH
+    | LHL() => LINE_CODE_HL
+    | LHY() => LINE_CODE_HY
+    | LID() => LINE_CODE_ID
+    | LIN() => LINE_CODE_IN
+    | LIS() => LINE_CODE_IS
+    | LJL() => LINE_CODE_JL
+    | LJT() => LINE_CODE_JT
+    | LJV() => LINE_CODE_JV
+    | LLF() => LINE_CODE_LF
+    | LNL() => LINE_CODE_NL
+    | LNS() => LINE_CODE_NS
+    | LNU() => LINE_CODE_NU
+    | LOP() => LINE_CODE_OP
+    | LPO() => LINE_CODE_PO
+    | LPR() => LINE_CODE_PR
+    | LQU() => LINE_CODE_QU
+    | LRI() => LINE_CODE_RI
+    | LSA() => LINE_CODE_SA
+    | LSG() => LINE_CODE_SG
+    | LSP() => LINE_CODE_SP
+    | LSY() => LINE_CODE_SY
+    | LVF() => LINE_CODE_VF
+    | LVI() => LINE_CODE_VI
+    | LWJ() => LINE_CODE_WJ
+    | LZW() => LINE_CODE_ZW
+    | LZWJ() => LINE_CODE_ZWJ
+    | LGL() => LINE_CODE_GL
+    | LMissing() => LINE_CODE_MISSING
 
 implement line_break_code(d) =
     case+ d of

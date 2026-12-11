@@ -4,6 +4,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
+#include "data_text/bidi/bidi_class_codes.hats"
 
 implement bidi_class_of(code) =
     case+ code of
@@ -34,29 +35,29 @@ implement bidi_class_of(code) =
 
 implement bidi_class_code(kind) =
     case+ kind of
-    | BL() => 0
-    | BR() => 1
-    | BAL() => 2
-    | BEN() => 3
-    | BES() => 4
-    | BET() => 5
-    | BAN() => 6
-    | BCS() => 7
-    | BB() => 8
-    | BS() => 9
-    | BWS() => 10
-    | BON() => 11
-    | BLRE() => 12
-    | BLRO() => 13
-    | BRLE() => 14
-    | BRLO() => 15
-    | BPDF() => 16
-    | BNSM() => 17
-    | BBN() => 18
-    | BFSI() => 19
-    | BLRI() => 20
-    | BRLI() => 21
-    | BPDI() => 22
+    | BL() => BIDI_CODE_L
+    | BR() => BIDI_CODE_R
+    | BAL() => BIDI_CODE_AL
+    | BEN() => BIDI_CODE_EN
+    | BES() => BIDI_CODE_ES
+    | BET() => BIDI_CODE_ET
+    | BAN() => BIDI_CODE_AN
+    | BCS() => BIDI_CODE_CS
+    | BB() => BIDI_CODE_B
+    | BS() => BIDI_CODE_S
+    | BWS() => BIDI_CODE_WS
+    | BON() => BIDI_CODE_ON
+    | BLRE() => BIDI_CODE_LRE
+    | BLRO() => BIDI_CODE_LRO
+    | BRLE() => BIDI_CODE_RLE
+    | BRLO() => BIDI_CODE_RLO
+    | BPDF() => BIDI_CODE_PDF
+    | BNSM() => BIDI_CODE_NSM
+    | BBN() => BIDI_CODE_BN
+    | BFSI() => BIDI_CODE_FSI
+    | BLRI() => BIDI_CODE_LRI
+    | BRLI() => BIDI_CODE_RLI
+    | BPDI() => BIDI_CODE_PDI
 
 implement bidi_direction_of(code) =
     case+ code of
@@ -66,132 +67,29 @@ implement bidi_direction_of(code) =
     | 3 => Some_vt(AutoRtl())
     | _ => None_vt()
 
-implement bidi_class_is_ltr(kind) =
-    case+ kind of
-    | BL() => true
-    | BR() => false
-    | BAL() => false
-    | BEN() => false
-    | BES() => false
-    | BET() => false
-    | BAN() => false
-    | BCS() => false
-    | BB() => false
-    | BS() => false
-    | BWS() => false
-    | BON() => false
-    | BLRE() => false
-    | BLRO() => false
-    | BRLE() => false
-    | BRLO() => false
-    | BPDF() => false
-    | BNSM() => false
-    | BBN() => false
-    | BFSI() => false
-    | BLRI() => false
-    | BRLI() => false
-    | BPDI() => false
+implement bidi_class_is_ltr(kind) = bidi_class_code(kind) = BIDI_CODE_L
 
-implement bidi_class_is_strong(kind) =
-    case+ kind of
-    | BL() => true
-    | BR() => true
-    | BAL() => true
-    | BEN() => false
-    | BES() => false
-    | BET() => false
-    | BAN() => false
-    | BCS() => false
-    | BB() => false
-    | BS() => false
-    | BWS() => false
-    | BON() => false
-    | BLRE() => false
-    | BLRO() => false
-    | BRLE() => false
-    | BRLO() => false
-    | BPDF() => false
-    | BNSM() => false
-    | BBN() => false
-    | BFSI() => false
-    | BLRI() => false
-    | BRLI() => false
-    | BPDI() => false
+implement bidi_class_is_strong(kind) = let
+    val c = bidi_class_code(kind)
+in
+    c = BIDI_CODE_L orelse c = BIDI_CODE_R orelse c = BIDI_CODE_AL
+end
 
-implement bidi_class_is_isolate(kind) =
-    case+ kind of
-    | BL() => false
-    | BR() => false
-    | BAL() => false
-    | BEN() => false
-    | BES() => false
-    | BET() => false
-    | BAN() => false
-    | BCS() => false
-    | BB() => false
-    | BS() => false
-    | BWS() => false
-    | BON() => false
-    | BLRE() => false
-    | BLRO() => false
-    | BRLE() => false
-    | BRLO() => false
-    | BPDF() => false
-    | BNSM() => false
-    | BBN() => false
-    | BFSI() => true
-    | BLRI() => true
-    | BRLI() => true
-    | BPDI() => false
+implement bidi_class_is_isolate(kind) = let
+    val c = bidi_class_code(kind)
+in
+    c = BIDI_CODE_FSI orelse c = BIDI_CODE_LRI orelse c = BIDI_CODE_RLI
+end
 
-implement bidi_class_is_pdi(kind) =
-    case+ kind of
-    | BL() => false
-    | BR() => false
-    | BAL() => false
-    | BEN() => false
-    | BES() => false
-    | BET() => false
-    | BAN() => false
-    | BCS() => false
-    | BB() => false
-    | BS() => false
-    | BWS() => false
-    | BON() => false
-    | BLRE() => false
-    | BLRO() => false
-    | BRLE() => false
-    | BRLO() => false
-    | BPDF() => false
-    | BNSM() => false
-    | BBN() => false
-    | BFSI() => false
-    | BLRI() => false
-    | BRLI() => false
-    | BPDI() => true
+implement bidi_class_is_pdi(kind) = bidi_class_code(kind) = BIDI_CODE_PDI
 
-implement bidi_class_is_removed(kind) =
-    case+ kind of
-    | BL() => false
-    | BR() => false
-    | BAL() => false
-    | BEN() => false
-    | BES() => false
-    | BET() => false
-    | BAN() => false
-    | BCS() => false
-    | BB() => false
-    | BS() => false
-    | BWS() => false
-    | BON() => false
-    | BLRE() => true
-    | BLRO() => true
-    | BRLE() => true
-    | BRLO() => true
-    | BPDF() => true
-    | BNSM() => false
-    | BBN() => true
-    | BFSI() => false
-    | BLRI() => false
-    | BRLI() => false
-    | BPDI() => false
+implement bidi_class_is_removed(kind) = let
+    val c = bidi_class_code(kind)
+in
+    c = BIDI_CODE_LRE
+        orelse c = BIDI_CODE_LRO
+        orelse c = BIDI_CODE_RLE
+        orelse c = BIDI_CODE_RLO
+        orelse c = BIDI_CODE_PDF
+        orelse c = BIDI_CODE_BN
+end

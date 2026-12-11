@@ -1,442 +1,108 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
+staload "mem.sats"
+staload "airlock.sats"
 staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 
-implement word_is_missing(k) =
-    case+ k of
-    | WMissing() => true
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+#include "data_text/word_break/word_kind_codes.hats"
 
-implement word_is_cr(k) =
+implement word_kind_code(k) =
     case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => true
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+    | WOther() => WORD_CODE_OTHER
+    | WCR() => WORD_CODE_CR
+    | WLF() => WORD_CODE_LF
+    | WNewline() => WORD_CODE_NEWLINE
+    | WExtend() => WORD_CODE_EXTEND
+    | WZWJ() => WORD_CODE_ZWJ
+    | WRegional() => WORD_CODE_REGIONAL
+    | WFormat() => WORD_CODE_FORMAT
+    | WKatakana() => WORD_CODE_KATAKANA
+    | WHebrew() => WORD_CODE_HEBREW
+    | WLetter() => WORD_CODE_LETTER
+    | WSingle() => WORD_CODE_SINGLE
+    | WDouble() => WORD_CODE_DOUBLE
+    | WMidNumLet() => WORD_CODE_MIDNUMLET
+    | WMidLetter() => WORD_CODE_MIDLETTER
+    | WMidNum() => WORD_CODE_MIDNUM
+    | WNumeric() => WORD_CODE_NUMERIC
+    | WExtendNum() => WORD_CODE_EXTENDNUM
+    | WSpace() => WORD_CODE_SPACE
+    | WMissing() => WORD_CODE_MISSING
 
-implement word_is_lf(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => true
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_missing(k) = word_kind_code(k) = WORD_CODE_MISSING
 
-implement word_is_newline(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => true
-    | WLF() => true
-    | WNewline() => true
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_cr(k) = word_kind_code(k) = WORD_CODE_CR
 
-implement word_is_ignored(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => true
-    | WZWJ() => true
-    | WRegional() => false
-    | WFormat() => true
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_lf(k) = word_kind_code(k) = WORD_CODE_LF
 
-implement word_is_zwj(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => true
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_newline(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_CR orelse c = WORD_CODE_LF orelse c = WORD_CODE_NEWLINE
+end
 
-implement word_is_space(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => true
+implement word_is_ignored(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_EXTEND orelse c = WORD_CODE_ZWJ orelse c = WORD_CODE_FORMAT
+end
 
-implement word_is_letter(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => true
-    | WLetter() => true
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_zwj(k) = word_kind_code(k) = WORD_CODE_ZWJ
 
-implement word_is_hebrew(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => true
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_space(k) = word_kind_code(k) = WORD_CODE_SPACE
 
-implement word_is_numeric(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => true
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_letter(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_HEBREW orelse c = WORD_CODE_LETTER
+end
 
-implement word_is_katakana(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => true
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_hebrew(k) = word_kind_code(k) = WORD_CODE_HEBREW
 
-implement word_is_extendnum(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => true
-    | WSpace() => false
+implement word_is_numeric(k) = word_kind_code(k) = WORD_CODE_NUMERIC
 
-implement word_is_extensible(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => true
-    | WHebrew() => true
-    | WLetter() => true
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => true
-    | WExtendNum() => true
-    | WSpace() => false
+implement word_is_katakana(k) = word_kind_code(k) = WORD_CODE_KATAKANA
 
-implement word_is_regional(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => true
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_extendnum(k) = word_kind_code(k) = WORD_CODE_EXTENDNUM
 
-implement word_is_single(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => true
-    | WDouble() => false
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_extensible(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_KATAKANA
+        orelse c = WORD_CODE_HEBREW
+        orelse c = WORD_CODE_LETTER
+        orelse c = WORD_CODE_NUMERIC
+        orelse c = WORD_CODE_EXTENDNUM
+end
 
-implement word_is_double(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => false
-    | WDouble() => true
-    | WMidNumLet() => false
-    | WMidLetter() => false
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_regional(k) = word_kind_code(k) = WORD_CODE_REGIONAL
 
-implement word_is_letter_bridge(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => true
-    | WDouble() => false
-    | WMidNumLet() => true
-    | WMidLetter() => true
-    | WMidNum() => false
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_single(k) = word_kind_code(k) = WORD_CODE_SINGLE
 
-implement word_is_number_bridge(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => true
-    | WDouble() => false
-    | WMidNumLet() => true
-    | WMidLetter() => false
-    | WMidNum() => true
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_double(k) = word_kind_code(k) = WORD_CODE_DOUBLE
 
-implement word_needs_future(k) =
-    case+ k of
-    | WMissing() => false
-    | WOther() => false
-    | WCR() => false
-    | WLF() => false
-    | WNewline() => false
-    | WExtend() => false
-    | WZWJ() => false
-    | WRegional() => false
-    | WFormat() => false
-    | WKatakana() => false
-    | WHebrew() => false
-    | WLetter() => false
-    | WSingle() => true
-    | WDouble() => true
-    | WMidNumLet() => true
-    | WMidLetter() => true
-    | WMidNum() => true
-    | WNumeric() => false
-    | WExtendNum() => false
-    | WSpace() => false
+implement word_is_letter_bridge(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_SINGLE orelse c = WORD_CODE_MIDNUMLET orelse c = WORD_CODE_MIDLETTER
+end
+
+implement word_is_number_bridge(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_SINGLE orelse c = WORD_CODE_MIDNUMLET orelse c = WORD_CODE_MIDNUM
+end
+
+implement word_needs_future(k) = let
+    val c = word_kind_code(k)
+in
+    c = WORD_CODE_SINGLE
+        orelse c = WORD_CODE_DOUBLE
+        orelse c = WORD_CODE_MIDNUMLET
+        orelse c = WORD_CODE_MIDLETTER
+        orelse c = WORD_CODE_MIDNUM
+end
