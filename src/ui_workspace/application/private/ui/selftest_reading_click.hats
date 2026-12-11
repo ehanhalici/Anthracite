@@ -24,36 +24,8 @@ fun selftest_click_state(pf: !Ingress | root: string, name: string, text: string
     val vault = selftest_fixture_path(root, "click-vault")
     val source = selftest_fixture_path(root, name)
     val tabs = app_tabs_open(pf | TNil(), source)
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewRead(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewRead())
 end
 
 (* Where the link to rel is drawn on the first row of the note. *)

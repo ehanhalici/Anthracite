@@ -73,36 +73,8 @@ fun selftest_peek_state(pf: !Ingress | root: string): App_record = let
     val vault = selftest_fixture_path(root, "peek-vault")
     val source = selftest_fixture_path(root, "peek-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewRead(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewRead())
 end
 
 (* A narrow text column and a short box: the note's paragraph wraps and the note scrolls. *)
@@ -914,36 +886,8 @@ fun selftest_peek_img_state(pf: !Ingress | root: string): App_record = let
     val vault = selftest_fixture_path(root, "peek-img-vault")
     val source = selftest_fixture_path(root, "peek-img-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewRead(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewRead())
 end
 
 fun selftest_peek_lines_set(a: !App, lines: PeekLines): void =
@@ -1277,36 +1221,8 @@ fun selftest_peek_wrap_state(pf: !Ingress | root: string): App_record = let
     val vault = selftest_fixture_path(root, "peek-wrap-vault")
     val source = selftest_fixture_path(root, "peek-wrap-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewRead(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewRead())
 end
 
 (* The rightmost x of the offsets first .. at (from the column's left edge), walked down. *)
@@ -1517,36 +1433,8 @@ fun selftest_peek_rows_state(pf: !Ingress | root: string): App_record = let
     val vault = selftest_fixture_path(root, "peek-rows-vault")
     val source = selftest_fixture_path(root, "peek-rows-vault/kaynak.md")
     val tabs = app_tabs_open(pf | TNil(), source)
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewRead(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewRead())
 end
 
 (* The bottom of the row that holds offset p (a line break: the end of its line's last row),

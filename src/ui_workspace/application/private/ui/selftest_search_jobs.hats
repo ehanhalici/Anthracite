@@ -21,36 +21,8 @@ fun selftest_search_state(pf: !Ingress | root: string): App_record = let
     val wrote = ingress_write_file(pf | buf_cstr(path), body, length)
     val () = buf_free(body)
     val tabs = TCons(doc, path, buf_make(0), 0, TNil())
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        tabs,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewEdit(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, tabs, ViewEdit())
 end
 
 fun selftest_search_release(s: App_record): void = let

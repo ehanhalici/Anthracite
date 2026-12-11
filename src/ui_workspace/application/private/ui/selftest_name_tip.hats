@@ -8,36 +8,8 @@ fun selftest_name_tip_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_scroll_note(pf | root, NAME_TIP_TEST_LONG)
     val () = selftest_scroll_note(pf | root, "tip-vault/kisa.md")
     val vault = selftest_fixture_path(root, "tip-vault")
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        TNil(),
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewEdit(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, TNil(), ViewEdit())
 end
 
 (* The pointer on tree row `row` at time now; true when a box is shown after the frame. *)

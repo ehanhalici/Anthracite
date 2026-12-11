@@ -26,36 +26,8 @@ fun selftest_hold_state(pf: !Ingress | root: string): App_record = let
     val () = selftest_scroll_dir(pf | root, "hold-vault")
     val () = selftest_hold_write(pf | root, 2)
     val vault = selftest_fixture_path(root, "hold-vault")
-    var km = keymap_empty()
-    val () = config_load_keybindings(pf | km)
 in
-    app_record_make(
-        vault,
-        TNil(),
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        0,
-        buf_make(0),
-        buf_make(0),
-        buf_make(0),
-        18,
-        18,
-        ViewEdit(),
-        false,
-        0,
-        0,
-        true,
-        280,
-        0,
-        km,
-        ClosedNone(),
-        ingress_now(pf | )
-    )
+    selftest_app_make(pf | vault, TNil(), ViewEdit())
 end
 
 (* The layout of a frame after frame_answers: no refresh of its own, only the answers to
