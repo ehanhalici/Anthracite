@@ -243,28 +243,27 @@ fun peek_laid_fresh(): PeekLaid =
 fun peek_fit_fresh(): PeekFit = @{column = 0, most = 0, box = 0}
 
 (* The note at shown, whose source is there: taken from the cache or read through the memo. *)
-fun peek_take_source(shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekNote = let
-    val @(child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, 1)
-in
-    if loaded then let
-        val () = cache_view_end_at(c, shown)
-        (* the box shows the whole note, as a tab does (an embed of it may have shown a part) *)
-        val () = doc_set_view_range(child, 0, doc_text_len(child))
-        (* the box's selection starts empty (link_peek_select) *)
-        val () = doc_set_caret_move(child, 0)
-    in
-        PeekNoteHeld(child, shown, stamp, peek_laid_fresh())
-    end else let
-        val pending = memo_note_pending(c, shown)
-        val () = doc_free(child)
-        val () = buf_free(shown)
-    in
-        if pending then
+fun peek_take_source(shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekNote =
+    case+ embed_take(c, shown, stamp, 1) of
+    | ~EmbedTaken(child) => let
+            val () = cache_view_end_at(c, shown)
+            (* the box shows the whole note, as a tab does (an embed of it may have shown a part) *)
+            val () = doc_set_view_range(child, 0, doc_text_len(child))
+            (* the box's selection starts empty (link_peek_select) *)
+            val () = doc_set_caret_move(child, 0)
+        in
+            PeekNoteHeld(child, shown, stamp, peek_laid_fresh())
+        end
+    | ~EmbedAsked() => let
+            val () = buf_free(shown)
+        in
             PeekNoteNone()
-        else
+        end
+    | ~EmbedUnread() => let
+            val () = buf_free(shown)
+        in
             PeekNoteMissing()
-    end
-end
+        end
 
 (* The image at shown, which the link rel names: a one-line note of the preview's own that
    embeds it (![[rel]], resolved again as the link was), so the image is read, cached, laid out
@@ -288,20 +287,23 @@ fun peek_take_resolved(rel: !Buf, full: !Buf, c: &Cache >> _): PeekNote = let
     var path: Buf = buf_make(buf_len(full))
     val () = with_md(full, path)
     val shown = path
-    val @(known, stamp) = memo_stamp_state(c, shown)
 in
-    if not(known) then let
-        val () = buf_free(shown)
-    in
-        PeekNoteNone()
-    end else if not(stamp.exists) then let
-        val () = buf_free(shown)
-    in
-        PeekNoteMissing()
-    end else if is_image_path(shown) then
-        peek_take_image(rel, shown)
-    else
-        peek_take_source(shown, stamp, c)
+    case+ embed_source(c, shown, 0) of
+    | ~EmbedPending() => let
+            val () = buf_free(shown)
+        in
+            PeekNoteNone()
+        end
+    | ~EmbedMissing() => let
+            val () = buf_free(shown)
+        in
+            PeekNoteMissing()
+        end
+    | ~EmbedReady(stamp) =>
+        if is_image_path(shown) then
+            peek_take_image(rel, shown)
+        else
+            peek_take_source(shown, stamp, c)
 end
 
 (* The link resolved through the memo; a link that may not be used resolves to no path: it

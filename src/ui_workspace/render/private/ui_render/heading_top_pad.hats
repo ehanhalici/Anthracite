@@ -253,13 +253,13 @@ in
     ()
 end
 
-fun draw_embedded_path{nD1,tD1:nat}(
+fun draw_embedded_path{nD1,tD1:nat}{l:nat}(
     parent: !DocOf(nD1, tD1),
     node: int,
     shown: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    level: int,
+    outer: int(l),
     box: EmbedBox,
     f: !Font,
     r: !Rend,
@@ -272,54 +272,39 @@ fun draw_embedded_path{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void =
-    if igt(level, MAX_EMBED_DEPTH) then
-        draw_missing_embed(f, r, box.x, box.y)
-    else let
-        val p_str = buf_cstr(shown)
-        val @(known, mt) = memo_stamp_state(c, shown)
-    in
-        (* a source not answered yet is drawn with its answer in the frame drawn again *)
-        if not(known) then
-            ()
-        else if not(mt.exists) then
-            draw_missing_embed(f, r, box.x, box.y)
-        else let
-            val @(child, is_loaded) = obtain_embed_doc(c, shown, p_str, mt, level)
-        in
-            if is_loaded then let
-                val () = draw_embedded_doc(
-                    f,
-                    r,
-                    parent,
-                    node,
-                    child,
-                    shown,
-                    anchor,
-                    scope,
-                    box,
-                    vx,
-                    vy,
-                    vw,
-                    vh,
-                    lh,
-                    vault,
-                    c,
-                    scratch
-                )
-                val () = save_embed_cache(c, shown, mt, child, box.colw, lh)
-            in
-                ()
-            end else let
-                val pending = memo_note_pending(c, shown)
-                val () = doc_free(child)
-            in
-                if pending then
-                    ()
-                else
-                    draw_missing_embed(f, r, box.x, box.y)
-            end
-        end
-    end
+    case+ embed_source(c, shown, outer) of
+    | ~EmbedTooDeep() => draw_missing_embed(f, r, box.x, box.y)
+    (* a source not answered yet is drawn with its answer in the frame drawn again *)
+    | ~EmbedPending() => ()
+    | ~EmbedMissing() => draw_missing_embed(f, r, box.x, box.y)
+    | ~EmbedReady(mt) => (
+            case+ embed_take(c, shown, mt, outer + 1) of
+            | ~EmbedTaken(child) => let
+                    val () = draw_embedded_doc(
+                        f,
+                        r,
+                        parent,
+                        node,
+                        child,
+                        shown,
+                        anchor,
+                        scope,
+                        box,
+                        vx,
+                        vy,
+                        vw,
+                        vh,
+                        lh,
+                        vault,
+                        c,
+                        scratch
+                    )
+                in
+                    save_embed_cache(c, shown, mt, child, box.colw, lh)
+                end
+            | ~EmbedAsked() => ()
+            | ~EmbedUnread() => draw_missing_embed(f, r, box.x, box.y)
+        )
 
 (* shown is empty while the link's resolution is a request still unanswered. *)
 fun resolve_embed_paths{nD1,tD1:nat}(
@@ -380,7 +365,7 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val () = pen_x := colx
     val box = embed_box(f, r, d, i, ox, pw, colx, y, h, lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
-    val level = iadd(doc_embed_level(d), 1)
+    val outer = doc_embed_level(d)
     val scope = embed_scope(d, i)
     val () =
         if igt(buf_len(shown), 0) then
@@ -390,7 +375,7 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 shown,
                 anchor,
                 scope,
-                level,
+                outer,
                 box,
                 f,
                 r,

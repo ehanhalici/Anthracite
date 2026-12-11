@@ -256,7 +256,7 @@ in
         ~1
 end
 
-fun measure_loaded_embed(
+fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     f: !Font,
     c: &Cache >> _,
     r: !Rend,
@@ -264,50 +264,45 @@ fun measure_loaded_embed(
     shown: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    level: int,
+    outer: int(l),
     lh: PxSumNat,
     colw: int,
     stamp: EmbedSourceStamp
 ): int = let
-    val (child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, level)
+
 in
-    if loaded then let
-        val height = prepare_embedded_view(
-            f,
-            child,
-            c,
-            r,
-            vault,
-            shown,
-            lh,
-            embed_text_width(f, r, colw),
-            scope,
-            anchor
-        )
-        val content =
-            if ilt(height, 0) then
-                ~1
-            else
-                iadd(
-                    imax(lh, embedded_content_height(child, scope, anchor, lh, height)),
-                    EMBED_FRAME_PADDING_PIXELS
-                )
-        val () = save_embed_cache(c, shown, stamp, child, colw, lh)
-    in
-        content
-    end else let
-        val pending = memo_note_pending(c, shown)
-        val () = doc_free(child)
-        (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
-    in
-        if pending then
-            ~1
-        else
-            iadd(lh, EMBED_FRAME_PADDING_PIXELS)
-    end
+    case+ embed_take(c, shown, stamp, outer + 1) of
+    | ~EmbedTaken(child) => let
+            val height = prepare_embedded_view(
+                f,
+                child,
+                c,
+                r,
+                vault,
+                shown,
+                lh,
+                embed_text_width(f, r, colw),
+                scope,
+                anchor
+            )
+            val content =
+                if ilt(height, 0) then
+                    ~1
+                else
+                    iadd(
+                        imax(lh, embedded_content_height(child, scope, anchor, lh, height)),
+                        EMBED_FRAME_PADDING_PIXELS
+                    )
+            val () = save_embed_cache(c, shown, stamp, child, colw, lh)
+        in
+            content
+        end
+    (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
+    | ~EmbedAsked() => ~1
+    | ~EmbedUnread() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
 end
 
-fun measure_embedded_height(
+fun measure_embedded_height{l:nat}(
     f: !Font,
     c: &Cache >> _,
     r: !Rend,
@@ -315,25 +310,20 @@ fun measure_embedded_height(
     shown: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    level: int,
+    outer: int(l),
     lh: PxSumNat,
     colw: int
 ): int =
-    if igt(level, MAX_EMBED_DEPTH) then
-        iadd(lh, EMBED_FRAME_PADDING_PIXELS)
-    else let
-        val @(known, mtime) = memo_stamp_state(c, shown)
-        (* an unanswered source keeps the height it had (not measured: ~1) *)
-    in
-        if not(known) then
-            ~1
-        else if not(mtime.exists) then
-            iadd(lh, EMBED_FRAME_PADDING_PIXELS)
-        else if not(work_has_document(c, shown, mtime)) andalso not(work_allow(c)) then
+    case+ embed_source(c, shown, outer) of
+    | ~EmbedTooDeep() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    (* an unanswered source keeps the height it had (not measured: ~1) *)
+    | ~EmbedPending() => ~1
+    | ~EmbedMissing() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    | ~EmbedReady(mtime) =>
+        if not(work_has_document(c, shown, mtime)) andalso not(work_allow(c)) then
             ~1
         else
-            measure_loaded_embed(f, c, r, vault, shown, anchor, scope, level, lh, colw, mtime)
-    end
+            measure_loaded_embed(f, c, r, vault, shown, anchor, scope, outer, lh, colw, mtime)
 
 fun embedded_height{nD1,tD1:nat}(
     f: !Font,
@@ -349,8 +339,8 @@ fun embedded_height{nD1,tD1:nat}(
     var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
     val () = take_anchor(d, i, anchor)
     val scope = embed_scope(d, i)
-    val level = iadd(doc_embed_level(d), 1)
-    val height = measure_embedded_height(f, c, r, vault, shown, anchor, scope, level, lh, colw)
+    val height =
+        measure_embedded_height(f, c, r, vault, shown, anchor, scope, doc_embed_level(d), lh, colw)
     val () = buf_free(anchor)
 in
     height

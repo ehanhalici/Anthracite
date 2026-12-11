@@ -272,6 +272,41 @@ fun embed_held_unwind{k:nat}{nT,tT:nat} .<k>. (
             embed_held_unwind(rest, top, top_path, next, cache)
         end
 
+(* The walk stops at cur: the embed node inside it that was hit opens no deeper level (its
+   source is not there, too deep, or not loaded): its paths are freed, the hit is the node, and
+   the levels held go back. *)
+fun embed_walk_stop{k:nat}{nT,tT:nat}(
+    top: !DocOf(nT, tT),
+    top_path: !Buf,
+    held: EmbedHeld(k),
+    cur: Doc,
+    stamp: EmbedSourceStamp,
+    width: int,
+    lh: PxSumNat,
+    path: Buf,
+    relative: Buf,
+    full: Buf,
+    anchor: Buf,
+    pnode: int,
+    cpath: Buf,
+    crel: Buf,
+    cfull: Buf,
+    canchor: Buf,
+    node: int,
+    cache: &Cache >> _
+): EmbedLinkHit = let
+    val () = release_embed_paths(cpath, crel, cfull, canchor)
+    val hit = link_hit_record(cur, path, node, cache)
+in
+    embed_held_unwind(
+        EmbedHeldLevel(cur, stamp, width, lh, path, relative, full, anchor, pnode, held),
+        top,
+        top_path,
+        hit,
+        cache
+    )
+end
+
 (* One embed level inside the clicked one, at nesting level l: cur is held by the walk (with
    its stamp, stored size, paths and the node embedding it), held keeps the levels outside it.
    A deeper level is opened only while its nesting level stays <= MAX_EMBED_DEPTH. *)
@@ -312,36 +347,127 @@ in
     else let
         val node = probe.node
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(cur, node, vault, cache)
-        val cstamp = memo_stamp_named(cache, cpath)
-        val clevel = level + 1
     in
-        (* + is the typed or of two values already read: the depth fact reaches the deeper walk *)
-        if not(cstamp.exists) + (clevel > MAX_EMBED_DEPTH) then let
-            val () = release_embed_paths(cpath, crel, cfull, canchor)
-            val hit = link_hit_record(cur, path, node, cache)
-        in
-            embed_held_unwind(
-                EmbedHeldLevel(cur, stamp, width, lh, path, relative, full, anchor, pnode, held),
+        case+ embed_source(cache, cpath, level) of
+        | ~EmbedTooDeep() => embed_walk_stop(
                 top,
                 top_path,
-                hit,
+                held,
+                cur,
+                stamp,
+                width,
+                lh,
+                path,
+                relative,
+                full,
+                anchor,
+                pnode,
+                cpath,
+                crel,
+                cfull,
+                canchor,
+                node,
                 cache
             )
-        end else let
-            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
-        in
-            if loaded then let
-                val nested = embed_child_box(f, r, cur, node, box, probe.scroll)
-                val ctarget =
-                    embed_child_target(f, r, cur, node, child, cpath, canchor, nested, vault, cache)
+        | ~EmbedPending() => embed_walk_stop(
+                top,
+                top_path,
+                held,
+                cur,
+                stamp,
+                width,
+                lh,
+                path,
+                relative,
+                full,
+                anchor,
+                pnode,
+                cpath,
+                crel,
+                cfull,
+                canchor,
+                node,
+                cache
+            )
+        | ~EmbedMissing() => embed_walk_stop(
+                top,
+                top_path,
+                held,
+                cur,
+                stamp,
+                width,
+                lh,
+                path,
+                relative,
+                full,
+                anchor,
+                pnode,
+                cpath,
+                crel,
+                cfull,
+                canchor,
+                node,
+                cache
+            )
+        | ~EmbedReady(cstamp) => let
+                val clevel = level + 1
             in
-                embed_link_walk(
-                    clevel,
-                    f,
-                    r,
-                    top,
-                    top_path,
-                    EmbedHeldLevel(
+                case+ embed_take(cache, cpath, cstamp, clevel) of
+                | ~EmbedTaken(child) => let
+                        val nested = embed_child_box(f, r, cur, node, box, probe.scroll)
+                        val ctarget = embed_child_target(
+                            f,
+                            r,
+                            cur,
+                            node,
+                            child,
+                            cpath,
+                            canchor,
+                            nested,
+                            vault,
+                            cache
+                        )
+                    in
+                        embed_link_walk(
+                            clevel,
+                            f,
+                            r,
+                            top,
+                            top_path,
+                            EmbedHeldLevel(
+                                cur,
+                                stamp,
+                                width,
+                                lh,
+                                path,
+                                relative,
+                                full,
+                                anchor,
+                                pnode,
+                                held
+                            ),
+                            child,
+                            cstamp,
+                            box.width,
+                            box.lh,
+                            cpath,
+                            crel,
+                            cfull,
+                            canchor,
+                            node,
+                            ctarget,
+                            nested,
+                            x,
+                            y,
+                            vault,
+                            cache,
+                            scratch
+                        )
+                    end
+                | ~EmbedAsked() => embed_walk_stop(
+                        top,
+                        top_path,
+                        held,
                         cur,
                         stamp,
                         width,
@@ -351,32 +477,17 @@ in
                         full,
                         anchor,
                         pnode,
-                        held
-                    ),
-                    child,
-                    cstamp,
-                    box.width,
-                    box.lh,
-                    cpath,
-                    crel,
-                    cfull,
-                    canchor,
-                    node,
-                    ctarget,
-                    nested,
-                    x,
-                    y,
-                    vault,
-                    cache,
-                    scratch
-                )
-            end else let
-                val () = doc_free(child)
-                val () = release_embed_paths(cpath, crel, cfull, canchor)
-                val hit = link_hit_record(cur, path, node, cache)
-            in
-                embed_held_unwind(
-                    EmbedHeldLevel(
+                        cpath,
+                        crel,
+                        cfull,
+                        canchor,
+                        node,
+                        cache
+                    )
+                | ~EmbedUnread() => embed_walk_stop(
+                        top,
+                        top_path,
+                        held,
                         cur,
                         stamp,
                         width,
@@ -386,16 +497,32 @@ in
                         full,
                         anchor,
                         pnode,
-                        held
-                    ),
-                    top,
-                    top_path,
-                    hit,
-                    cache
-                )
+                        cpath,
+                        crel,
+                        cfull,
+                        canchor,
+                        node,
+                        cache
+                    )
             end
-        end
     end
+end
+
+(* The click's embed node opens no document (its source is not there, too deep, or not loaded):
+   its paths are freed and the hit is the node. *)
+fun embed_hit_stop{nD1,tD1:nat}(
+    doc: !DocOf(nD1, tD1),
+    path: !Buf,
+    node: int,
+    cpath: Buf,
+    crel: Buf,
+    cfull: Buf,
+    canchor: Buf,
+    cache: &Cache >> _
+): EmbedLinkHit = let
+    val () = release_embed_paths(cpath, crel, cfull, canchor)
+in
+    link_hit_record(doc, path, node, cache)
 end
 
 (* The link under a click in doc, the embedded document the click selects in: the innermost
@@ -421,54 +548,61 @@ in
     else let
         val node = probe.node
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(doc, node, vault, cache)
-        val cstamp = memo_stamp_named(cache, cpath)
-        val level = doc_embed_level(doc)
+        val outer = doc_embed_level(doc)
     in
-        (* the child's level is level + 1: it is opened only while that stays <= MAX_EMBED_DEPTH *)
-        if not(cstamp.exists) + (level >= MAX_EMBED_DEPTH) then let
-            val () = release_embed_paths(cpath, crel, cfull, canchor)
-        in
-            link_hit_record(doc, path, node, cache)
-        end else let
-            val clevel = level + 1
-            val (child, loaded) = obtain_embed_doc(cache, cpath, buf_cstr(cpath), cstamp, clevel)
-        in
-            if loaded then let
-                val nested = embed_child_box(f, r, doc, node, box, probe.scroll)
-                val ctarget =
-                    embed_child_target(f, r, doc, node, child, cpath, canchor, nested, vault, cache)
+        case+ embed_source(cache, cpath, outer) of
+        | ~EmbedTooDeep() => embed_hit_stop(doc, path, node, cpath, crel, cfull, canchor, cache)
+        | ~EmbedPending() => embed_hit_stop(doc, path, node, cpath, crel, cfull, canchor, cache)
+        | ~EmbedMissing() => embed_hit_stop(doc, path, node, cpath, crel, cfull, canchor, cache)
+        | ~EmbedReady(cstamp) => let
+                val clevel = outer + 1
             in
-                embed_link_walk(
-                    clevel,
-                    f,
-                    r,
-                    doc,
-                    path,
-                    EmbedHeldNone(),
-                    child,
-                    cstamp,
-                    box.width,
-                    box.lh,
-                    cpath,
-                    crel,
-                    cfull,
-                    canchor,
-                    node,
-                    ctarget,
-                    nested,
-                    x,
-                    y,
-                    vault,
-                    cache,
-                    scratch
-                )
-            end else let
-                val () = doc_free(child)
-                val () = release_embed_paths(cpath, crel, cfull, canchor)
-            in
-                link_hit_record(doc, path, node, cache)
+                case+ embed_take(cache, cpath, cstamp, clevel) of
+                | ~EmbedTaken(child) => let
+                        val nested = embed_child_box(f, r, doc, node, box, probe.scroll)
+                        val ctarget = embed_child_target(
+                            f,
+                            r,
+                            doc,
+                            node,
+                            child,
+                            cpath,
+                            canchor,
+                            nested,
+                            vault,
+                            cache
+                        )
+                    in
+                        embed_link_walk(
+                            clevel,
+                            f,
+                            r,
+                            doc,
+                            path,
+                            EmbedHeldNone(),
+                            child,
+                            cstamp,
+                            box.width,
+                            box.lh,
+                            cpath,
+                            crel,
+                            cfull,
+                            canchor,
+                            node,
+                            ctarget,
+                            nested,
+                            x,
+                            y,
+                            vault,
+                            cache,
+                            scratch
+                        )
+                    end
+                | ~EmbedAsked() =>
+                    embed_hit_stop(doc, path, node, cpath, crel, cfull, canchor, cache)
+                | ~EmbedUnread() =>
+                    embed_hit_stop(doc, path, node, cpath, crel, cfull, canchor, cache)
             end
-        end
     end
 end
 
