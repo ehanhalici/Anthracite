@@ -19,6 +19,8 @@ Uygulanmış davranış, tasarım hedefi ve ölçüm sonucu birbirinin yerine ku
 | Dosya / ayarlar | [OS ve dosya sistemi](isletim_sistemi_ve_dosya_sistemi.md) | [os](../src/os) |
 | Arama | [İndeksleme](arama_ve_indeksleme.md) | [search](../src/search) |
 
+[Saf çekirdek ve kanıtlı aritmetik](saf_cekirdek.md) dönüşümün kararlarını, kurallarını,
+araçlarını ve yöntemini tutar.
 [Kod kuralları](skill.md), [ilerleme kaydı](refactoring_durumu.md) ve
 [hata listesi](olasi_hatalar.md) çalışma sırasında birlikte güncellenir.
 [Büyük belge performans raporu](performans_analizi.md) baseline, ölçüm yöntemi,

@@ -1,0 +1,406 @@
+# Saf çekirdek: kararlar, kurallar, araçlar ve kalıplar
+
+Saf çekirdek ve kanıtlı aritmetik dönüşümünün başvuru belgesi. Dönüşüm sürerken gereken değişmez
+bilgiyi tutar. Güncel sayılar her zaman `tools/lint/ats_purity.toml` ve `tools/lint/c_arith.toml`
+tablolarındadır. Kalan iş listesi izlenmeyen `docs/kalan_isler.md` dosyasındadır; o dosyada yalnız
+kalan iş durur, biten madde silinir.
+
+## 1. Hedef
+
+Dış dünyayla ilgili ve hataya yol açabilecek her şey tek bir etki katmanında durur. Geri kalan her şey
+saf ve tipte kanıtlıdır.
+
+- **Saf çekirdek:**
+  - Günlük basmaz, saat okumaz, sayaç artırmaz, çizmez.
+  - Reddi veri olarak döndürür; günlüğü yalnız kabuk basar.
+- **Aritmetik:**
+  - Tipte kanıtlanır: her `+ - * / %`, sonucun 32 bit `int`'e sığdığını kısıt olarak taşır.
+  - Çalışırken taşma sınaması kalmaz.
+- **Dış veri bir kez ayrıştırılır:**
+  - Sonuç ya kanıt taşıyan bir tip ya da red verisidir.
+  - İçeride şunlar olmaz: yeniden denetim, "olamaz" dalı, tipi unutup geri kazanma (`airlock_int`).
+- **Kanıtlanamayan varsayımlar:** Her biri adıyla tek listede durur: `tools/lint/tcb.toml`.
+- **Bitiş ölçütü:** Sayaç tablolarının `src/` altında 0 olması. Yalnız A8 kabuğunda adı konmuş etki ve
+  dış veri kapıları kalır.
+
+## 2. Alınmış kararlar (değiştirilmez; değişecekse kullanıcıya sorulur)
+
+| Konu | Karar |
+|---|---|
+| Aritmetik | Her işlem tipte kanıtlanır, yalnız indeks ve boyut değil. |
+| Etki biçimi | Çekirdek veri döndürür. Kapanışlı ya da kutulu monad tipi ve yeni yetki türü (absview) yoktur. Günlük için `Ingress`/`WorkerIngress` kullanılır. |
+| Sınamasız bağlama | Kanıtlı işlemler `src/airlock.sats` üzerinden prelude'un sınamasız int32 makrolarına (`mac#atspre_g0int_*_int32`) bağlıdır. `checked_int.cats` A9'da silinir. |
+| Ürün sınırları | Metin en çok 2^30−1 bayt (depolama sınırı; 2026-12-07 kararı, 512 MiB'ın yerine), 2^30 satır. BMP piksel ofseti en çok 1 GiB, görüntü kenarı en çok 8192. `Buf` uzunluk ve kapasitesi ≤ `SZ_MAX` = 2^30−1. Aşan girdi girişte görünür biçimde reddedilir. Kapasite aşımı süreci sonlandırır (bellek tükenmesiyle aynı). |
+| Etki açıklamaları | Saf fonksiyonlarda `:<>` zorunludur; dizin dizin aşamalı uygulanır. |
+| Tipli diziler | `arrayptr` depoları `mem_array_*` yüzünden geçer; `mem_live`, `alloc_calls` ve `alloc_bytes` sayımına girer (2026-12-09). Prelude `arrayptr_*` depolama çağrısı `src/mem_array.hats` ve `src/mem.dats` dışında yasaktır (ATS037); öğe erişimi serbesttir. |
+| Perf bütçeleri | Ölçülenin ~%10 üstü. Yalnız kullanıcı onayıyla yükselir; her istisna §9'da kayıtlıdır. Güncel sınırlar: ilk karede `alloc_calls` 3700, `heap_allocs` 15700, `shape_heap_allocs` 10300, `gl_flush_calls` 120; `warm_scroll_wheel` p95 için `alloc_calls` 290, `heap_allocs` 800; `warm_idle` `heap_allocs` 0. |
+| Derleme denetimleri | `src/airlock.cats` şunları `_Static_assert` ile denetler: `int` 32 bit ikiye tümleyendir, `atstype_int32` tam olarak `int`'tir, `long long` 64 bittir, konak küçük-endiandır. |
+| Release bayrağı | `-falign-functions=64`. |
+| Lint açığı düzeltmeleri | Kural gerçekten eksik sayıyorsa düzeltilir. Tablo yalnız ATS035'in "yeniden dondurma" yoluyla büyür (§7). |
+| Kapsam dışı | Latin ve Arapça dışındaki betikler ve renkli emoji. Bunlar önerilmez, yapılmaz. |
+| Yeni C sınırı güveni | Yoktur (2026-12-07). Reddedilenler: `font_registry_load` dönüşünün `nat` olması, `arith_ndiv` dönüşünün `r <= a` olması, `c_strlen` sonucunun ≤ `SZ_MAX` olması. Bunlara bağlı dallar, günlükler ve denetimli aritmetik yerinde kalır. |
+| CBMC | Kullanılmaz. |
+| Yazı tipi | Tek ve gömülü yazı tipi: IBM Plex Mono 2.3, Google Fonts TrueType (2026-12-11). Dosyalar `vendor/fonts/ibm-plex-mono` altında, SHA-256 değerleri sabitli. Kullanım: Regular birincil yüz; SemiBold kalın; Light Italic vurgu; Light Markdown işaretleri ve üstü çizili metin. Ayarlarda yazı tipi seçimi yoktur ve `fonts/` dizinine bağımlılık eklenmez. Şekillendirme ve yerleşim Regular yüzde yapılır; biçem yüzü aynı glif kimliğiyle yalnız çizimde kullanılır. Biçem yüzü olmayan yedek yüzlerde (Arapça, sembol, emoji) kalın glif yapay anahat kalınlaştırmasıyla (`font_embolden.dats`) çizilir. |
+| Ortaklaştırma | Yalnız aynı işi aynı mantıkla yapan kopyalar birleştirilir. Tek bir taban kalır; çağıran onu veriyle (kayıt ya da datatype) özelleştirir, bool bayrakla değil. Ayrı kalanlar §10'da listelidir. |
+
+## 3. Değişmeyen çalışma kuralları
+
+- **Yasaklar:**
+  - `$UN`, `castfn`, `praxi`, yeni `assume`, yeni `airlock_*` yoktur.
+  - Yeni C mantığı yoktur. `.cats` dosyalarına yalnız `_Static_assert` eklendi, o da kullanıcı onayıyla.
+  - Yalnız tip denetleyicisi için çalışma anı denetimi eklenmez.
+  - Veri türleri üzerinde her şeyi yakalayan `_` kolu ve davranış seçen bool parametre yoktur.
+- **Serbest olanlar:**
+  - Prelude kanıt fonksiyonları (`divmod_*`, `mul_*`, `EXP2*`).
+  - Gövdeli yerel `prfn`/`primplement`.
+  - İşaretsiz bit işlemleri (`g0uint_lsl_uint` vb.).
+- **Davranış korunur:**
+  - Lint muafiyet listeleri büyümez; sayaçlar yalnız iner.
+  - Test beklentileri değişmez.
+  - Davranış bit bit aynı kalır: golden'lar ve derlemede üretilen `build/*.bin` tabloları değişmez.
+  - Var olan günlük metni değişmez.
+  - Bu kuralların istisnası kullanıcı kararıyla verilir ve §9'a yazılır.
+- **Derleme ve testler** `nix-shell` içinde, korumalı alan kapalıyken yapılır:
+  - Yapılandırma: `cmake -S . -B build -DCMAKE_BUILD_TYPE=Release`.
+  - Derleme: `cmake --build build --target check-build --parallel 12`.
+  - `.sats`/`.hats`/`.cats` değişince temiz derleme yapılır (`rm -rf build`); artımlı derleme bunları izlemez.
+- **Ekran ve kullanıcı verisi:**
+  - Ekran gerektiren her test yalnız Xephyr `DISPLAY=:5.0` üzerinde koşar. `:0` asla kullanılmaz; `DISPLAY` miras alınmaz.
+  - `~/.config`'e yazılmaz (`ANTHRACITE_CONFIG_DIR` kullanılır). Kişisel vault salt okunurdur.
+  - Commit edilen testler yalnız sentetik ya da `vendor/` altındaki fikstürleri kullanır.
+- **Biçimlendirme:**
+  - Commit'ten önce atsfmt, width=100 ile çalıştırılır; komut `docs/skill.md`'dedir.
+  - Tek dosyayla `--check` koşulmaz: bir kez 11 saat takıldı. Her çağrıya `timeout 900` eklenir.
+- **Commit ve push:**
+  - Commit mesajı Türkçe yazılır; atıf ve ortak yazar satırı yoktur; `--no-verify` kullanılmaz.
+  - Push yalnız kullanıcı isteyince yapılır.
+  - Commit'e girmeyenler: kök dot-dosyaları, `.agents/skills/`, `build-tsan/`, `fonts/`, `.mcp.json`, `.claude/`, `src/data_font/legacy`, `todo.md`, `docs/kalan_isler.md`.
+- **`todo.md`:** Kullanıcının dosyasıdır. Kendiliğinden yazılmaz, yalnız biten satırlar silinir. Kullanıcı
+  oraya not bırakır; her turda bakılır.
+- **Kod biçimi:** Fonksiyonlar mantıklı alt parçalara bölünür, her fonksiyon tek iş yapar. Satır sınırı yoktur.
+- **Önce CPU:**
+  - Sıcak yola ölçülmeden ayırma, kopya ya da dal eklenmez.
+  - Perf yalnız sakin makinede ölçülür.
+  - Bütün iş en çok 12 çekirdek kullanır, 24'ün yarısı (kullanıcı, 2026-12-07). Her derleme, test ve
+    lint `taskset -c` ile bir çekirdek aralığına bağlanır; ana oturum ve her ajan ayrık aralık kullanır.
+
+## 4. Araçlar
+
+### 4.1 Kanıt yüzleri
+
+| Dosya | İçerik |
+|---|---|
+| `src/foundation/arith.sats`, `arith.dats` | `I32`, `Sz` (≤ 2^30−1), `SzLte(m)`; `ADD_FITS/SUB_FITS/MUL_FITS/DIV_FITS`; `arith_mul_bounded{A,B}` ve iki çarpım lemması. |
+| `src/foundation/arith_strict.hats` | Dosya başına etkinleştirilir: onu içe alan dosyada `+ - * / %` ve tekli `~` kanıtlı işlemlere bağlanır. Düz `int` üzerinde işlem derleme hatasıdır. |
+| `src/airlock.sats` | Sınamasız bağlamalar: `arith_add/sub/mul/neg`, `arith_ndiv/nmod` (doğal bölünen, pozitif bölen), `arith_div/mod` (`DIV_FITS`); 64 bitlik `llint_*` (belge koordinatı). |
+| `src/foundation/pixel.sats`, `doc_pixel.sats` | Ekran pikseli `Px`/`PxSum`; belge koordinatı `DocPx` (64 bit, `DOC_PX_MAX` 2^60). |
+| `src/foundation/budget.sats` | Düşmanca girdi için iş bütçesinin tek yeri: `Budget(n)`, `budget_check` → `BudgetLeft \| BudgetExhausted`, `budget_spend{n:pos}`. |
+| `src/mem.sats`, `mem_array.hats` | `buf_len`/`buf_cap` → `Sz`. `bufn_copy`, `bufn_move`, `buf_append_range` (aralık tipte). `bufn_get32` → `I32`. `mem_array_make_elt/range/list_vt/grow/free`: tipli dizi, `mem_live`'da sayılır. Kapasite aşımının tek yeri: `capacity_refused`. |
+
+### 4.2 Kalıplar
+
+- **Çarpım:** Sabit çarpan doğrusaldır, lemma gerekmez. Değişken × değişken için `arith_mul_bounded` kullanılır.
+- **Sınır ifadesi:** Üst sınırı bilinmeyen limitte `o + k`, `l - ((l - o) - k)` biçiminde yazılır.
+- **Bulundu ve nöbetçi:** `NodeIxRead`, `GlyphLink(n)`, `ScalarRead` kalıpları kullanılır; kutu ayıran `Option_vt` yoktur. Tipli nöbetçi `[r | r == ~1 || ...]` kabul edilir.
+- **Depolama:** `GraphMapOf` kalıbı. Eleman tipi aralıklı bir `arrayptr` olur; yazarken kanıtlanan aralık okurken tipten gelir. Sıcak yolda indisli düz kayıtlar kullanılır; datatype'lar kutudur.
+- **Kapı:** Dış biçimin başlığı tek adlı kapıda bir kez tipli olgulara ayrıştırılır (`PngHdr`, `JpgHeader(mx, my, pb)`, BMP kapı zinciri). İçeride yeniden denetim yoktur.
+- **Tipli ikiz:**
+  - Parametre sıkılaştırması çağıranı kırıyorsa eski yüz kalır, yanına tipli ikiz eklenir (`*_of`, `*_read`, `*_at`, `*_sized`).
+  - Çağıran dizini tiplenince eski yüz silinir.
+  - Dönüş tipleri serbestçe sıkılaşır.
+- **Boyutu tipte taşıyan sonuç:** `Decoded` datavtype (`DecodedPixels(w, h, Buf)` | `DecodedRejected`).
+- **Tipli bit penceresi:** İşaretsiz kaydırmadan indisli `int` çıkmaz, yeni airlock da yasaktır.
+  - PNG: bölme ve kalanla LSB-önce pencere.
+  - JPEG: 24 bitlik, sola dayalı `JpgWin = (EXP2(24-k,g), MUL(h,g,l) | @{k,g,l})`, `l + g <= 2^24`.
+    - n bit okumak, 2^n ile çarpıp sabit 256'ya ya da 65536'ya bölmektir; değişkenle bölme yoktur.
+    - stb'nin 32 bitlik tamponuyla aynı bayt akışı için bir "bekleyen bayt" tutulur.
+- **IDCT tipte:**
+  - `idct_1d{b}` her çıkışı ±30610·b + bias ile sınırlar.
+  - Aritmetik kaydırma, `(w + 1024·K)/1024 - K` biçiminde taban bölmesidir.
+- **Kayan nokta:** Raster ve geometride kalır. Tam sayıya geçiş tek, adlı bir fonksiyondan yapılır (`n_d2i`/`iround`).
+- **Ortak taban, veriyle özelleştirme:**
+  - Çok biçimli tek iş için tek şablon ve adım kancası kullanılır (`tab_get$work`, `font_position_*$step`).
+  - Durum seçimi için yüksüz datatype kullanılır (`WidgetLook`, `FaceStyle`).
+  - Türe göre alanlı kayıt kullanılır (`Cache`).
+
+### 4.3 Bilinen tuzaklar
+
+- **Strict olmayan `.sats` içindeki `macdef`:** Tanımlandığı dosyanın sınamalı operatörleriyle açılır. Strict dosyada kendi makronu tanımla.
+- **ATS014 ve `fn`:** ATS014 regex'i `fn`'i bildirim sınırı saymaz. Özyinelemeli `fun`'dan sonra onu çağıran bir `fn` yanlış alarm verir; onu `fun` yap.
+- **ATS002 ve uzun `prfn` başlığı:**
+  - ATS002 yalnız `=` işareti başlık satırında olan `prfn`'i kabul eder.
+  - atsfmt 100 sütunu aşan başlığı kırar.
+  - Çözüm: başlığı kısa tut (örneğin `propdef` ile) ya da lemmayı fonksiyona göm.
+- **İzlenmeyen yeni dosyalar:** Lint'ler dosyaları `git ls-files` ile listeler; izlenmeyen yeni dosya
+  `ats_ast_check`'i düşürür. ctest'ten önce yeni `.hats`/`.dats` için `git add` yap. Commit'ten önce
+  denetlemek için geçici `GIT_INDEX_FILE` ve `git add -N` kullan.
+- **Harici diff aracı:** `git diff` bu makinede harici bir diff aracına bağlı. Yama üretirken `git diff --no-ext-diff` kullan.
+- **Worktree hazırlığı:** Worktree'de `.agents/skills` (izlenmiyor) ve boş `src/data_font/legacy` yoktur.
+  Ana checkout'tan kopyalanmalı ya da oluşturulmalıdır. Yazı tipleri artık `vendor/` altında izlendiği
+  için `fonts/` gerekmez.
+- **nix-shell dışında commit:** pre-commit hook atsfmt denetimini atlar, çünkü patsopt PATH'te yoktur. Commit'i `nix-shell --run "git commit …"` içinden at.
+- **Eski kaynağı ayrı derlemek:**
+  - ATS sembol adları mutlak `.sats` yolunu içerir.
+  - Eski kaynağı ayrı derlerken göreli `#include`'lar depo kopyasına çözülür.
+  - Çözüm: yolları mutlak yola çevir, eski `.sats` dosyalarını kaldır.
+- **Dosya başına sayaç:** `ats_purity`'yi `ats_modules.module_of` ve `in_effect_region` yamalı koştur:
+  `module_of = lambda p: p if p.startswith('src/<dizin>') else o(p)`.
+- **Paralel dallarda toml çakışması:** `--ours` al, sonra satırları `ats_purity.py --all` iletilerindeki ölçülen değere indir.
+- **Taşınan kod ve `ats_paranoid`:** pre-commit'teki `ats_paranoid` değişen satırları raporlar. Taşınan kod
+  "yeni" alarm gibi görünür; dosya toplamı değişmediyse gerileme değildir.
+
+## 5. Sayaç kuralları
+
+Sayaçlar dizin başına dondurulmuştur ve yalnız iner. Bir sayaç düşünce lint "tabloyu indir" der. Gerçek
+değer şu komutlarla alınır:
+- `python3 tools/lint/ats_purity.py --freeze TABLO`
+- `python3 tools/lint/c_arith.py --build-dir build --freeze`
+
+| Kural | Tablo | Sayılan |
+|---|---|---|
+| ATS024, M007 | `pure_effect_calls` | Saf modülde `println!`, `log_*`, `performance_*`, `gl*` çağrıları ve bunların yüzlerinin içe alımı |
+| ATS025 | `airlock_int_calls` | `airlock_int/int0/pos/i32` |
+| ATS026 | `checked_narrowing` | `checked_*`, kutu ayıran `nat_ix` |
+| ATS027 | `untyped_local_sentinels` | Tipsiz `~1` (yerel dönüş, değişken, parametre) |
+| ATS028 | `found_records` | İndeksiz `found: bool` kaydı; tipsiz kaydın `found = false` / `@(false, 0)` değeri |
+| ATS029 | `flag_params` | Davranış seçen `bool` parametre |
+| ATS030 | `fuel_functions` | Yakıt parametreli fonksiyon |
+| ATS031 | `capacity_branches` | `bufn_capacity` çalışma zamanı dalı |
+| ATS032 | `plain_arith_calls` | `iadd/isub/imul/idiv/imod` |
+| ATS033 | `int_kind_uses` | Düz `int`'in takma adları (`StoredWord`, `ByteOffset`…) |
+| ATS034 | `range_copies` | Sessiz kırpan C aralık kopyaları |
+| ATS035 | — | Tablo ya da muafiyet büyümesi commit'i durdurur |
+| ATS036 | `ignored_signals` | Atılan sonuç; hata kurucusunun sabite çevrilmesi |
+| ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
+| C-ARITH | `checked_calls` | Üretilmiş C'de sınamalı aritmetik çağrısı |
+
+`src` kökündeki C-ARITH'in tamamı `src/common.hats`'teki `iadd/isub/imul/idiv/imod/iabs` gövdelerinden
+gelir. Bu gövdeler onları içe alan her birime yeniden yayılır; A9'da tanımlar silinince sayı sıfırlanır.
+
+## 6. Test hedefleri
+
+- **Derleme ve testler:**
+  - `check-build`.
+  - `ctest -LE perf` (336 test).
+  - `ctest -L golden` (3 test).
+  - `ctest -L jpeg` (156 test).
+  - Çekirdeğe ya da işçi yoluna dokunulduysa `-L tsan`, `build-tsan` dizininde.
+- **Perf:** `check-perf` hedefi bütçeleri ve ölçeklemeyi sınar; sakin makinede koşulur.
+- **Atlanan testler:** `check` hedefi atlanan testi hata sayar (`tools/test/ctest_strict.py`).
+- **Bütçeler:** `performance_budgets` testi ilk kare, boşta ve kaydırma sayaçlarını §2'deki sınırlarla karşılaştırır.
+
+## 7. Yöntem
+
+Her aşamada aynı yedi adım uygulanır, mümkünse her biri ayrı commit olarak:
+
+- **S1 etki → veri:** Modül başına yüksüz bir `datatype XReason` ya da çıkış kaydı. Günlük METNİ değişmez,
+  yalnız basan yer değişir.
+- **S2:** Nöbetçi ve bulundu kayıtları tiplenir.
+- **S3:** Kayıt alanları ve depolama tiplenir.
+- **S4:**
+  - İç değişmez dalları ve günlükleri kanıtla silinir; `airlock_int` kalkar.
+  - Dış veriyi bir kez ayrıştıran kapı kalır ve adı konur.
+- **S5:** `#include "foundation/arith_strict.hats"`.
+- **S6:** Yakıt, gerçek bir ölçüye ya da `budget.sats`'a çevrilir.
+- **S7:** Bayrak parametreleri `Toggle`'a, adlı bir türe ya da iki ayrı fonksiyona çevrilir.
+- **Ek olarak:** Saf fonksiyonlara `:<>` eklenir.
+
+Düzen:
+
+- **Roller:**
+  - Ana oturum diff'i ve ham çıktıyı satır satır denetler. Küçük düzeltmeyi kendisi yapar, büyüğü ajana
+    geri verir. Ardından master'a alır, doğrular ve commit eder.
+  - İşi ajanlar yapar. Öncelik Sonnet'tedir; kanıt ağırlıklı, tasarım ağırlıklı ya da geniş arayüz
+    değiştiren işte Opus kullanılır.
+  - Ajan raporu kanıt sayılmaz.
+- **Paralellik:**
+  - Bağımsız modüller aynı anda yürütülür; her ajan kendi git worktree'sinde ve kendi `build/` dizininde
+    çalışır.
+  - Ortak yapraklar donuk ilan edilir. Ajan orada değişiklik isterse yapmaz, tam imzasıyla raporlar.
+    Bunlar aşamanın kapanış diliminde tek ajanla yapılır.
+  - Sıralı istenen seriler (örneğin ortaklaştırma) tek ajanla, aynı anda tek iş olarak yürür.
+- **Ajan brifi:** §7.1'deki şablona atanan dizin, güncel sayaçlar ve BASE commit eklenir. İş adımları "0.
+  adım: iş zaten yapılmış mı, bak" ile başlar.
+- **Kesintiye karşı:** Ajan her yeşil adımı kendi dalına commit eder (atsfmt ile ve nix-shell içinden).
+- **Master'a alma:**
+  - Dal master ucundan başladıysa `git merge --ff-only` kullanılır.
+  - Paralel dallar sırayla `cherry-pick` edilir. Sayaç tabloları çakışınca "ours" alınır ve birleşik
+    ağaçtan yeniden dondurulur; hiçbir satır artmamalıdır.
+  - C-ARITH tablosu birleşik ağacın temiz derlemesinden sonra indirilir.
+- **Doğrulama:** Ana oturum her alımdan sonra şunları koşar:
+  - temiz derleme;
+  - `ats_purity --all`, `ats_modules`, `c_arith`;
+  - `ctest -LE perf`, `ctest -L golden`;
+  - bütçe sayaçları.
+
+  Aşama sonunda ayrıca `check-perf` koşulur.
+- **Perf:**
+  - Ajanlar paralel çalışırken süre ölçülmez.
+  - Aşama sonunda sakin makinede tek bir A/B yapılır: `taskset` ile sabit çekirdek, dönüşümlü koşu, ortanca.
+  - Tek ikili A/B'si ±%3–5 yerleşim gürültüsü taşır. %5'in altındaki farkta önce bir A/A tabanı koşulur.
+    Sonra taban ikiliye 64/128/192/256 bayt dolgu eklenmiş varyantlar kontrol olarak koşulur
+    (`docs/performans_analizi.md`, son iki bölüm).
+  - Değişmeyen bir modül aynı düzenekte kontrol olarak tutulur. Örnek: A4'te PNG, aynı kaynak, +%1,4…3,5 düzenek sapması.
+  - İlk kare fikstürlerine dokunmayan aşamada `tools/performance/ab_compare.py` yerine, o modülün eski ve
+    yeni nesnelerini aynı sürücüye bağlayan bir düzenek kullanılır.
+  - Açıklanamayan yavaşlamada durulur ve kullanıcıya sorulur.
+- **Farklı koşu:** Çözücü ve ayrıştırıcı değişikliklerinde eski ve yeni sürüm 20–40 bin girdiyle karşılaştırılır.
+- **Lint tablosunun büyümesi (ATS035 yeniden dondurma):** Bir sayaç tablosu yalnız şu dört koşul birlikte
+  sağlanırsa büyüyebilir:
+  1. Tablo `ats_purity.py`'nin kendi tablosudur.
+  2. Aynı commit'te `ats_purity.py` değişmiştir.
+  3. Commit hiçbir ATS kaynağına dokunmaz.
+  4. Tablo gerçek sayıya satır satır eşittir.
+
+  Lint düzeltmesi her zaman tek başına ve önce commit edilir.
+- **Durma noktaları:**
+  - §2'de bir değişiklik;
+  - yeni bir `tcb.toml` varsayımı;
+  - `.cats` değişikliği;
+  - muafiyet ya da bütçe değişikliği;
+  - açıklanamayan yavaşlama;
+  - planın "kullanıcı kararı" maddeleri.
+
+  Her aşama sonunda commit edilir ve sonraki aşama için sorulur.
+
+### 7.1 Ajan brifi şablonu
+
+Her brife yalnız işe özgü bölüm eklenir: BASE commit, atanan dizin ve dosyalar, hedef sayaçlar, donuk ortak
+yüzler, CPU aralığı.
+
+- **Önce oku:**
+  - `docs/skill.md` (ev kuralları, atsfmt) ve bu belge (§2–§4, §7).
+  - Kanıt yüzleri: `src/foundation/arith.sats`, `arith_strict.hats`, `pixel.sats`, `doc_pixel.sats`,
+    `src/airlock.sats`, `src/mem.sats`, `src/mem_array.hats`, `src/foundation/budget.sats`.
+  - Kabul görmüş dilimlerin biçimi için örnek commit'ler.
+- **Kurulum:**
+  - `git reset --hard <BASE>`; ardından `git log -1` ile doğrula.
+  - `.agents/skills`'i kopyala ve `mkdir -p src/data_font/legacy` çalıştır.
+  - Kendi `build/` dizinini kullan. Her şey nix-shell içinde koşar.
+  - Her derleme ve test `taskset -c <aralık>` altında, `--parallel` = çekirdek sayısı ile koşar.
+- **Kurallar:** Bu belgenin §2 ve §3'ü geçerlidir.
+  - Hiçbir tablo satırı büyümez. Büyümesi gerekecekse dur, satırı ve nedeni raporla.
+  - Aklama yoktur: yalnız sınır için kırpma ya da yalnız çözücü için çalışma anı denetimi yazılmaz.
+  - Yeni `event=... status=...` satırı eklenebilir; var olan günlük metni değişmez.
+  - Test beklentisi yalnız istenen davranışın kendisi değiştirirse değişir. Her değişiklik
+    `dosya:satır, eski → yeni, neden` biçiminde raporlanır.
+  - Golden değişirse ayrı, son bir commit'e konur. Önce/sonra görüntüleri raporla birlikte verilir.
+  - Ayarlar `Opt`/`RunPrefs` mekanizmasını kullanır; etiketler Türkçedir.
+- **Doğrulama (temiz derleme):**
+  - `ats_purity --all`, `ats_modules`, `c_arith`;
+  - `ctest -LE perf`, `ctest -L golden`;
+  - bütçe satırları;
+  - atsfmt (`timeout 900`).
+
+  Derlemeyi `head`'e borulama; günlükleri dosyaya yaz.
+- **Commit:**
+  - Kendi dalında, nix-shell içinden, `ANTHRACITE_ATSFMT` ortam değişkeniyle commit at.
+  - Mesaj Türkçe olur; atıf ve `--no-verify` yoktur.
+  - §3'teki "commit'e girmeyenler" listesine uyulur.
+- **Rapor (bir kez, arka plan işleri bitince):**
+  - commit'ler;
+  - kullanıcının göreceği değişiklik;
+  - değişen test beklentileri;
+  - lint satırları (önce → sonra);
+  - ham test ve bütçe satırları;
+  - yapılmayanlar ve nedenleri.
+
+## 8. Kanıtlanamayanlar (`tools/lint/tcb.toml`)
+
+| Varsayım | Not |
+|---|---|
+| `compiler_and_prelude` | |
+| `c_int_is_32_bits` | Derlemede doğrulanıyor. |
+| `c_long_long_is_64_bits` | Derlemede doğrulanıyor. |
+| `little_endian_host` | Derlemede doğrulanıyor. |
+| `checked_int_routing` | A9'a kadar. |
+| `c_compiler` | |
+| `boundary_c` | |
+| `platform_libraries` | |
+| `lock_free_memory_order` | |
+| `liveness` | |
+| `memory_exhaustion` | |
+
+Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
+
+## 9. Bilinçli davranış, günlük metni ve bütçe değişiklikleri
+
+- **Günlük metinleri (A3):** `image_shorter_than_lookup/graph/cache`, `layout_outside_image`, `set_outside_image/span`.
+- **Glif koşusu (A3):**
+  - `glyph_run_ligate` count ≥ 2^29 abort yerine `GlyphNode` döner.
+  - Ligatür bileşen sayısı ≥ 2^29 `Reference` döner.
+  - İşaret matrisi ve ligatür sorgusu kısa tamponla günlüklü eşleşme-yok döner.
+  - cmap12'de `first` < 0 ya da > 65535 ise glif 0 döner.
+- **BMP (A4):** Saçma genişlik (INT_MIN+1 gibi) süreci durdurmaz, reddedilir.
+- **JPEG (A4):**
+  - Katsayı tamponu SZ_MAX'ı aşan ilerlemeli resim süreci durdurmaz, reddedilir.
+  - 256'dan çok kodlu DHT, boyutlar okunurken reddedilir.
+- **`img_resize` (A4):** Hedef kenar 1..8192 dışındaysa 0 döner. Çağıranların hiçbiri bu aralıkta değil.
+- **`ast_reparse_v2` (A5 karar 13):**
+  - Şu koşullardan biri tutmazsa günlüksüz olarak tam `ast_parse_all`'a düşer: `at` metin içinde,
+    `newlen` kalan metne sığıyor, `oldlen` 0..SZ_MAX içinde. Bugün hiçbir çağıran böyle bir girdi üretmiyor.
+  - Günlük yok, çünkü etki tablosunu büyütür.
+- **A5 kararları:**
+  - `indent_cols` 4 sütunda doyar; çağıranlar yalnız `<= 3` soruyor.
+  - `doc_push_node` ve `mark_hidden_lines` silindi.
+- **A6 `search` (hepsi saçma ya da bozuk girdi):**
+  - Katlanmış sorgu 16384 baytı aşarsa desen yok; istek zaten 4096 baytta reddediliyor.
+  - `search_append_matches` negatif satır sayacını bir kez günlükler ve kesik döner. Önceden satır başına günlüklüyordu.
+  - Toplanan aralık metnin dışındaysa yazım durur. Önceden çöp satır yazılıyordu.
+  - `search_next_result` INT_MIN/MAX yakınında taşmak yerine sarar.
+  - Bozuk done kaydı (`first + count > INT_MAX`) dosyayı kesik sayar.
+  - Bloom eski yüzüne 0..255 dışı bayt gelirse yazılmaz ya da "içerebilir" döner.
+  - `ix_doc_find` uçtaki `from_pos` ile abort etmez.
+  - Bozuk yol ya da terim sözcüklerinde taşma abort yerine dizinlenmez, bulunmaz ya da "içerebilir" döner.
+  - Günlüğü silinen yerler yalnız tipte ölü dallardır: `negative_symbol_count`, `negative_path_hash`,
+    `negative_scalar`, `negative_length`, `ranges_do_not_fit`, `negative_row_count`, `row_rejected("meta"|"jump")`.
+- **A6 sonrası kararlar (2026-12-09):**
+  - Katlanmış sorgu kapısı günlüksüz kalır.
+  - D3 kerning testi kayıtsız kalır.
+  - `ot_reverse_slot_cost` kanıtlı `int` oldu. Satır birimi sabit 24 bayttır (`OT_COVERAGE_ROW_BYTES`,
+    bütçe birimi); `sizeof<OtCoverageInfo> = 24`, `gsub_reverse_conformance` testinde denetlenir.
+  - `ScriptExtensions` kapıda tipli dizilere okunur. Bozuk tabloda iki dizi ayrılıp bırakılır; ret aynı
+    kalır, ikili dosya değişmez.
+  - Özyineleme gövde kesme düzeltmesi (ATS010/ATS014) lint'e girdi; muafiyet eklenmedi.
+  - Yerleşim gürültüsü (sıralama dosyası, PGO/BOLT) A9'a ertelendi.
+- **D6:**
+  - Saat çekirdekten çıkınca perf evreleri aynı noktada ölçülür: zaman kabukta alınır, çekirdeğe veri olarak geçer.
+  - Anlamı değişmek zorunda kalan evre olursa A7'de sorulur.
+  - `text_file_free` ATS036 A8'de yıkıcı sonucu tüketecek biçimde çözülür; istisna eklenmez.
+- **Satır genişliği (2026-12-10, bütçe istisnası, `b92219e5`):**
+  - Varsayılan metin sütunu 80'den 100 karaktere çıktı; yeni "Satır genişliği" ayarının aralığı 40..120.
+  - Bu yüzden `warm_scroll_wheel` p95 sınırları yükseldi: `alloc_calls` 250 → 290, `heap_allocs` 680 → 750.
+  - 80 sütunda sayaçlar değişmez (229/615); 100 sütunda 262/678.
+- **Ortaklaştırma serisi (2026-12-11):**
+  - Önizlemede çift tık zaman sınırı editörle aynı oldu (`<=`).
+  - `font_text_paint` raster hatasını günlükler.
+  - Seçim ve bağlantı isabeti, çok derin ya da boş gömülü belgede damga isteği göndermez.
+- **Kalın yazı (2026-12-11, `a6ce42be`):** 1 px sağa kaydırılmış ikinci basım kaldırıldı; tek geçişte
+  çiziliyor. `strong_double_strike` testi `strong_one_pass` oldu.
+- **IBM Plex Mono (2026-12-11, `2f34fbf4`..`7fce9b0a`):**
+  - Yazı tipi seçimi kaldırıldı. Eski config'teki `font_path` sessizce yok sayılır.
+  - Prefs dosyası yoksa açılışta `config.json` yazılır.
+  - `font_pick_contracts` silindi.
+  - Bütçe istisnası (kullanıcı onaylı): ilk karede `gl_flush_calls` 85 → 120 (ölçülen 119); `warm_scroll_wheel`
+    p95 `heap_allocs` 750 → 800 (temiz koşuda 678). Neden: üç biçem yüzünün glifleri atlasa yükleniyor ve
+    her yükleme `rend_tex_sub_r8` içinde boşaltma yapıyor.
+
+## 10. Ortaklaştırmada ayrı kalanlar
+
+Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
+
+- **Ad ipucu ile bağlantı önizlemesi zamanlayıcıları:** Durum makineleri farklı. Ortak `due_after` zaten paylaşılıyor.
+- **Tekerlek adımları:** Her yüzey farklı sınırlıyor; sınır verisi çağıranda.
+- **Önizleme ile editör seçimi (bas/sürükle):** Ortak çekirdek zaten aşağıda paylaşılıyor.
+- **Tek satırlık giriş alanları:** Zaten tek `edit_line`.
+- **Gömülü seçimin önbellekteki kaydı:** Gömülü belge paylaşılıyor, imleç tutamaz.
+- **`caret` ile `click` (visual_query):** Ters işlemler.
+- **GSUB ile GPOS aşama uygulama:** Yapı farklı; birleştirmek bayrak yağmuru gerektirir.
+- **Biçim içi farklı yürüyüşler:** TrueType ile CFF kontur yürüyüşü, CFF DICT ile charstring sayıları,
+  PNG inflate ile JPEG Huffman.
+- **Biçim başına okuyucular:** PNG be32 üst sınırı, BMP LE işaretli, JPEG sonu sıfır; anlamları bilerek farklı.
+- **Ctrl+ok sözcük gezinmesi ile `word_break`:** Değiştirmek davranış değişikliği olur, tekrar giderme değil.
+- **Başsız sütun tabanlı yukarı/aşağı:** Şekillendirme kapalıyken kullanılan yedek yol.
+- **Üretilmiş Unicode tabloları:** Veri olarak doğru; arama zaten `PropertyDomain` ile tek.
+- **`ui_scroll_bar`:** Çizim zaten tek.
+- **Sekme kapatma sabitleri:** 24 (isabet bölgesi), 30 (başlık yeri), 26 (bölme başlığı dolgusu) ayrı kavramlar.
