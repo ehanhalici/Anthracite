@@ -268,9 +268,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     lh: PxSumNat,
     colw: int,
     stamp: EmbedSourceStamp
-): int = let
-
-in
+): int =
     case+ embed_take(c, shown, stamp, outer + 1) of
     | ~EmbedTaken(child) => let
             val height = prepare_embedded_view(
@@ -300,7 +298,6 @@ in
     (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
     | ~EmbedAsked() => ~1
     | ~EmbedUnread() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
-end
 
 fun measure_embedded_height{l:nat}(
     f: !Font,

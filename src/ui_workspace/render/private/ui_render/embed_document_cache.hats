@@ -104,3 +104,21 @@ in
         if pending then EmbedAsked() else EmbedUnread()
     end
 end
+
+(* A note opened or not, for the callers that only need its document: the source is ready and
+   the document taken (Opened, with the source's stamp), or whatever kept it shut. *)
+datavtype EmbedOpen(int) =
+    | {l:int | l < MAX_EMBED_DEPTH} EmbedOpened(l) of (Doc, EmbedSourceStamp)
+    | {l:int} EmbedShut(l)
+
+fun embed_open{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedOpen(l) =
+    case+ embed_source(c, shown, outer) of
+    | ~EmbedTooDeep() => EmbedShut()
+    | ~EmbedPending() => EmbedShut()
+    | ~EmbedMissing() => EmbedShut()
+    | ~EmbedReady(stamp) => (
+            case+ embed_take(c, shown, stamp, outer + 1) of
+            | ~EmbedTaken(child) => EmbedOpened(child, stamp)
+            | ~EmbedAsked() => EmbedShut()
+            | ~EmbedUnread() => EmbedShut()
+        )

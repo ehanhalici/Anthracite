@@ -238,36 +238,29 @@ fun select_path{nD1,tD1:nat}(
 ): bool = let
     val outer = doc_embed_level(parent)
 in
-    case+ embed_source(cache, path, outer) of
-    | ~EmbedTooDeep() => false
-    | ~EmbedPending() => false
-    | ~EmbedMissing() => false
-    | ~EmbedReady(stamp) => (
-            case+ embed_take(cache, path, stamp, outer + 1) of
-            | ~EmbedTaken(child) => let
-                    val selected = select_child(
-                        f,
-                        r,
-                        parent,
-                        node,
-                        child,
-                        anchor,
-                        path,
-                        box,
-                        x,
-                        y,
-                        vault,
-                        cache,
-                        scratch,
-                        extend
-                    )
-                    val () = save_embed_cache(cache, path, stamp, child, box.width, box.lh)
-                in
-                    selected
-                end
-            | ~EmbedAsked() => false
-            | ~EmbedUnread() => false
-        )
+    case+ embed_open(cache, path, outer) of
+    | ~EmbedOpened(child, stamp) => let
+            val selected = select_child(
+                f,
+                r,
+                parent,
+                node,
+                child,
+                anchor,
+                path,
+                box,
+                x,
+                y,
+                vault,
+                cache,
+                scratch,
+                extend
+            )
+            val () = save_embed_cache(cache, path, stamp, child, box.width, box.lh)
+        in
+            selected
+        end
+    | ~EmbedShut() => false
 end
 
 (* The box the text of embed node nx is hit in: its parent drawn from top (scrolled by scroll)
@@ -341,35 +334,28 @@ fun embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
 ): EmbedLinkHit = let
     val outer = doc_embed_level(parent)
 in
-    case+ embed_source(cache, path, outer) of
-    | ~EmbedTooDeep() => link_hit_none()
-    | ~EmbedPending() => link_hit_none()
-    | ~EmbedMissing() => link_hit_none()
-    | ~EmbedReady(stamp) => (
-            case+ embed_take(cache, path, stamp, outer + 1) of
-            | ~EmbedTaken(child) => let
-                    val hit = embed_child_link(
-                        f,
-                        r,
-                        parent,
-                        node,
-                        child,
-                        anchor,
-                        path,
-                        box,
-                        x,
-                        y,
-                        vault,
-                        cache,
-                        scratch
-                    )
-                    val () = save_embed_cache(cache, path, stamp, child, box.width, box.lh)
-                in
-                    hit
-                end
-            | ~EmbedAsked() => link_hit_none()
-            | ~EmbedUnread() => link_hit_none()
-        )
+    case+ embed_open(cache, path, outer) of
+    | ~EmbedOpened(child, stamp) => let
+            val hit = embed_child_link(
+                f,
+                r,
+                parent,
+                node,
+                child,
+                anchor,
+                path,
+                box,
+                x,
+                y,
+                vault,
+                cache,
+                scratch
+            )
+            val () = save_embed_cache(cache, path, stamp, child, box.width, box.lh)
+        in
+            hit
+        end
+    | ~EmbedShut() => link_hit_none()
 end
 
 (* The link drawn under (x, y) inside the embed node nx of parent, parent drawn from top
