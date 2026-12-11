@@ -49,9 +49,9 @@ fun quad(
         )
     end
 
-implement font_run_raster(f, r, face, glyph, scale, origin, p, x, y, c) = let
+implement font_run_raster(f, r, face, weight, glyph, scale, origin, p, x, y, c) = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
-    val status = font_glyph_id(f, r, face, glyph, g)
+    val status = font_glyph_id(f, r, face, weight, glyph, g)
 in
     case+ status of
     | GlyphRasterUnavailable() => FontRunRaster()

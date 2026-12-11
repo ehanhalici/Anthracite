@@ -25,7 +25,7 @@ fun paint_slot{b:bool}(
             in
                 FontRunReady()
             end else
-                font_position_paint(f, r, p, token, paint.range, x, y, c)
+                font_position_paint(f, r, p, token, paint.range, paint.weight, x, y, c)
         end
 
 fun slot{n,i:nat | i < n}(

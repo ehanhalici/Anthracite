@@ -10,13 +10,8 @@ typedef TextRange = @{
     finish = int
 }
 
-(* How heavy a glyph run looks. A strong run is drawn twice, the second time one pixel to the
-   right (synthetic emboldening, independent of the face); advances and layout do not change.
-   Nullary constructors only: the weight is an unboxed word inside the paint record. *)
-datatype TextWeight =
-      WeightRegular
-    | WeightStrong
-
+(* The weight of a run (TextWeight, data_font/resources/font.sats) picks the glyph variant it is
+   drawn with, in one pass; advances and layout do not change. *)
 typedef TextPaint = @{
     selection = bool,
     range = TextRange,

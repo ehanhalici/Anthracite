@@ -68,6 +68,7 @@ in
             positioned,
             token,
             @{start = 0, finish = 2147483647},
+            WeightRegular(),
             20.0,
             40.0,
             0xFFFFFFFFu

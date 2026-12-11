@@ -22,6 +22,15 @@ typedef gmet = @{
     ok = Toggle
 }
 
+(* How heavy a glyph looks. A strong glyph is the same outline grown outward by a stroke of
+   synthetic emboldening (data_font/raster/private/font_embolden.sats) before it is scanned: its
+   ink widens on both sides of the regular one and stays centred on it, its advance does not
+   change, and it has its own glyph cache entry and atlas cell. Nullary constructors only: the
+   weight is an unboxed word inside the paint record and the cache key. *)
+datatype TextWeight =
+      WeightRegular
+    | WeightStrong
+
 (* The listing keeps 16 bytes per face in a Buf (at most SZ_MAX bytes), so a table of more than
    EMBEDDED_FONTS_MAX faces is not read (the count is 0). *)
 stadef EMBEDDED_FONTS_MAX = 67108863

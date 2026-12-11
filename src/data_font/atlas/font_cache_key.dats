@@ -20,6 +20,11 @@ implement font_cache_kind_code(kind) =
     | CacheSymbolGlyph() => 3
     | CacheEmojiGlyph() => 4
 
+implement font_cache_weight_code(weight) =
+    case+ weight of
+    | WeightRegular() => 0
+    | WeightStrong() => 1
+
 (* (17 * v + 3) mod 1024 through the Euclidean remainder of v: 17 * r + 3 < 17411 needs no
    overflow test, and the slot is the remainder of that natural. *)
 implement font_cache_hash(key) = let
@@ -33,3 +38,4 @@ implement font_cache_matches(f, slot, key) =
         andalso ieq(cache_i(f, slot, 1), key.value)
         andalso ieq(cache_i(f, slot, 9), font_cache_kind_code(key.kind))
         andalso ieq(cache_i(f, slot, 10), key.ppem)
+        andalso ieq(cache_i(f, slot, 11), font_cache_weight_code(key.weight))

@@ -64,13 +64,22 @@ fun push_out{n:nat | n <= 1500}(f: !Font, n: int(n), x: int, y: int, on: int): E
         arith_add(n, 1)
     end
 
-(* The distance of a coordinate from the glyph box edge, taken in doubles: both ends are exact
-   in a double, so the difference is the int one whenever that does not overflow. *)
-fun pix_x(x: int, minx: int, sc: double): int = iround((n_i2d(x) - n_i2d(minx)) * sc) + 8
+(* The distance of a coordinate from the glyph box edge, taken in doubles: a coordinate is exact
+   in a double, and so is a whole-coordinate edge, whose difference is then the int one. *)
+fun pix_x(x: int, minx: double, sc: double): int = iround((n_i2d(x) - minx) * sc) + 8
 
-fun pix_y(y: int, maxy: int, sc: double): int = iround((n_i2d(maxy) - n_i2d(y)) * sc) + 8
+fun pix_y(y: int, maxy: double, sc: double): int = iround((maxy - n_i2d(y)) * sc) + 8
 
-fun emit_xy(f: !Font, x0: int, y0: int, x1: int, y1: int, minx: int, maxy: int, sc: double): void =
+fun emit_xy(
+    f: !Font,
+    x0: int,
+    y0: int,
+    x1: int,
+    y1: int,
+    minx: double,
+    maxy: double,
+    sc: double
+): void =
     edge_push(f, pix_x(x0, minx, sc), pix_y(y0, maxy, sc), pix_x(x1, minx, sc), pix_y(y1, maxy, sc))
 
 (* Counted scans: left is the number of iterations still to run. *)
@@ -185,8 +194,8 @@ fun emit_line_at{n,i:nat | 0 < n; i < n; n <= 1500}(
     f: !Font,
     i: int(i),
     n: int(n),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void = let
     val p0 = arith_add(FONT_OUTLINE_INITIAL_POINTS, font_mod(i, n))
@@ -199,8 +208,8 @@ fun emit_curve_at{n,i:nat | 0 < n; i < n; n <= 1500}(
     f: !Font,
     i: int(i),
     n: int(n),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void = let
     val q0 = arith_add(FONT_OUTLINE_INITIAL_POINTS, font_mod(i, n))
@@ -232,8 +241,8 @@ fun contour_walk{k,i,n:nat | i + k <= n; 0 < n; n <= 1500} .<k>. (
     f: !Font,
     i: int(i),
     n: int(n),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if left = 0 then
@@ -252,7 +261,7 @@ fun contour_walk{k,i,n:nat | i + k <= n; 0 < n; n <= 1500} .<k>. (
             ()
     end
 
-fun walk_contour(f: !Font, n: ExpCount, minx: int, maxy: int, sc: double): void =
+fun walk_contour(f: !Font, n: ExpCount, minx: double, maxy: double, sc: double): void =
     if n > 1 then
         contour_walk(n, f, 0, n, minx, maxy, sc)
     else
@@ -277,8 +286,8 @@ fun draw_contour{a,b:nat | a <= b; b < 3200}(
     f: !Font,
     a: int(a),
     b: int(b),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void = let
     val n1 = expand_contour(f, a, b)
@@ -296,8 +305,8 @@ fun one_contour(
     prev: I32,
     b: I32,
     np: PointCount,
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if prev < arith_neg(1) then
@@ -321,8 +330,8 @@ fun contours_walk{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
     f: !Font,
     ci: int(ci),
     np: PointCount,
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if left = 0 then
@@ -336,9 +345,9 @@ fun contours_walk{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
 implement contours(f, nends, minx, maxy, sc) =
     contours_walk(nends, f, 0, font_get_point_count(f), minx, maxy, sc)
 
-fun dpix_x(x: int, minx: int, sc: double): double = (n_i2d(x) - n_i2d(minx)) * sc + 8.0
+fun dpix_x(x: int, minx: double, sc: double): double = (n_i2d(x) - minx) * sc + 8.0
 
-fun dpix_y(y: int, maxy: int, sc: double): double = (n_i2d(maxy) - n_i2d(y)) * sc + 8.0
+fun dpix_y(y: int, maxy: double, sc: double): double = (maxy - n_i2d(y)) * sc + 8.0
 
 fun dabs(v: double): double = if v < 0.0 then ~v else v
 
@@ -397,8 +406,8 @@ fun cubic_subdiv{d:nat} .<d>. (
 fun cff_emit_cubic{i:nat | i + 3 < POINT_CAP}(
     f: !Font,
     i: int(i),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     cubic_subdiv(
@@ -418,8 +427,8 @@ fun cff_close_xy{a,b:nat | a < POINT_CAP; b < POINT_CAP}(
     f: !Font,
     a: int(a),
     b: int(b),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void = emit_xy(f, pt_x(f, b), pt_y(f, b), pt_x(f, a), pt_y(f, a), minx, maxy, sc)
 
@@ -430,8 +439,8 @@ fun cff_walk_pts{n,a,b,i:nat | a <= b; b < 3200; i <= b} .<n>. (
     a: int(a),
     b: int(b),
     i: int(i),
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if rem = 0 then
@@ -466,8 +475,8 @@ fun cff_one_contour(
     prev: I32,
     b: I32,
     np: PointCount,
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if prev < arith_neg(1) then
@@ -495,8 +504,8 @@ fun cff_contours_loop{n,ci:nat | ci + n <= CONTOUR_CAP} .<n>. (
     f: !Font,
     ci: int(ci),
     np: PointCount,
-    minx: int,
-    maxy: int,
+    minx: double,
+    maxy: double,
     sc: double
 ): void =
     if rem = 0 then

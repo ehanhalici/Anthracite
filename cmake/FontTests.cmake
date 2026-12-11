@@ -91,3 +91,24 @@ add_test(NAME cff_subr_contracts COMMAND "${CMAKE_COMMAND}"
   "-DFIXTURE=${CMAKE_CURRENT_BINARY_DIR}/cff_subr_fixture.otf"
   "-DGOLDEN=${CMAKE_SOURCE_DIR}/tests/font/raster/cff_subr_contracts.golden"
   -P "${CMAKE_SOURCE_DIR}/tests/font/raster/compare_cff_subr.cmake")
+# Synthetic bold through the real glyph path (cache, atlas): the strong glyph has more ink, keeps the
+# regular one's full pixels, stays centred within half a pixel and keeps the advance; DejaVu Sans
+# Mono (TrueType, vendored) always, a CFF face of fonts/ when the tree has one.
+set(GLYPH_BOLD_GENERATED "${CMAKE_CURRENT_BINARY_DIR}/glyph_bold_contracts_dats.c")
+add_custom_command(OUTPUT "${GLYPH_BOLD_GENERATED}"
+  COMMAND patsopt -tc -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -d "${ANTHRACITE_TEST_glyph_bold_contracts}"
+  COMMAND patsopt -IATS "${CMAKE_SOURCE_DIR}/src" -IATS "${CMAKE_SOURCE_DIR}/tests"
+    -o "${GLYPH_BOLD_GENERATED}" -d "${ANTHRACITE_TEST_glyph_bold_contracts}"
+  DEPENDS "${ANTHRACITE_TEST_glyph_bold_contracts}" tests/support/test_font_files.hats
+    tests/support/test_errors.hats ${ATS_INTERFACES})
+add_executable(glyph_bold_contracts EXCLUDE_FROM_ALL "${GLYPH_BOLD_GENERATED}")
+add_dependencies(glyph_bold_contracts unicode_data unicode_properties normalization_data script_data)
+target_compile_definitions(glyph_bold_contracts PRIVATE ATS_MEMALLOC_LIBC)
+target_link_libraries(glyph_bold_contracts PRIVATE anthracite_host native_text_engine m
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+set(GLYPH_BOLD_FACES "${CMAKE_SOURCE_DIR}/vendor/fonts/dejavu-sans-mono/DejaVuSansMono.ttf")
+if(EXISTS "${CMAKE_SOURCE_DIR}/fonts/ibm-plex-mono-font/IbmPlexMono-7L4D.otf")
+  list(APPEND GLYPH_BOLD_FACES "${CMAKE_SOURCE_DIR}/fonts/ibm-plex-mono-font/IbmPlexMono-7L4D.otf")
+endif()
+add_test(NAME glyph_bold_contracts COMMAND glyph_bold_contracts ${GLYPH_BOLD_FACES})

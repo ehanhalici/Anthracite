@@ -18,19 +18,30 @@ fun reset(g: &gmet >> _): void =
     g := @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
 
 fun fresh(f: !Font, r: !Rend, key: FontCacheKey, id: Nat, g: &gmet >> _): void = let
-    val () = raster_ttf(f, r, id, g)
+    val () = raster_glyph(f, r, key.weight, id, g)
 in
     cache_put_key(f, key, g)
 end
 
 (* A glyph id is a natural below the face's glyph count, or no glyph of that face. *)
-fun primary{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphStatus =
+fun primary{i:int}(
+    f: !Font,
+    r: !Rend,
+    weight: TextWeight,
+    glyph: int(i),
+    g: &gmet >> _
+): FontGlyphStatus =
     if glyph < 0 then
         GlyphRasterDomain()
     else if ige(glyph, font_get_glyph_count(f)) then
         GlyphRasterDomain()
     else let
-        val key: FontCacheKey = @{kind = CachePrimaryGlyph(), value = glyph, ppem = font_get_px(f)}
+        val key: FontCacheKey = @{
+            kind = CachePrimaryGlyph(),
+            value = glyph,
+            ppem = font_get_px(f),
+            weight = weight
+        }
         val () =
             if cache_get_key(f, key, g) = 1 then
                 ()
@@ -40,7 +51,13 @@ fun primary{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphS
         GlyphRasterReady()
     end
 
-fun fallback{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphStatus =
+fun fallback{i:int}(
+    f: !Font,
+    r: !Rend,
+    weight: TextWeight,
+    glyph: int(i),
+    g: &gmet >> _
+): FontGlyphStatus =
     if not(font_has_fb(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then
@@ -48,7 +65,12 @@ fun fallback{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyph
     else if ige(glyph, font_get_fallback_glyph_count(f)) then
         GlyphRasterDomain()
     else let
-        val key: FontCacheKey = @{kind = CacheFallbackGlyph(), value = glyph, ppem = font_get_px(f)}
+        val key: FontCacheKey = @{
+            kind = CacheFallbackGlyph(),
+            value = glyph,
+            ppem = font_get_px(f),
+            weight = weight
+        }
         val () =
             if cache_get_key(f, key, g) = 1 then
                 ()
@@ -62,7 +84,13 @@ fun fallback{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyph
         GlyphRasterReady()
     end
 
-fun symbol{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphStatus =
+fun symbol{i:int}(
+    f: !Font,
+    r: !Rend,
+    weight: TextWeight,
+    glyph: int(i),
+    g: &gmet >> _
+): FontGlyphStatus =
     if not(font_has_sy(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then
@@ -70,7 +98,12 @@ fun symbol{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphSt
     else if ige(glyph, font_get_symbol_glyph_count(f)) then
         GlyphRasterDomain()
     else let
-        val key: FontCacheKey = @{kind = CacheSymbolGlyph(), value = glyph, ppem = font_get_px(f)}
+        val key: FontCacheKey = @{
+            kind = CacheSymbolGlyph(),
+            value = glyph,
+            ppem = font_get_px(f),
+            weight = weight
+        }
         val () =
             if cache_get_key(f, key, g) = 1 then
                 ()
@@ -84,7 +117,13 @@ fun symbol{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphSt
         GlyphRasterReady()
     end
 
-fun emoji{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphStatus =
+fun emoji{i:int}(
+    f: !Font,
+    r: !Rend,
+    weight: TextWeight,
+    glyph: int(i),
+    g: &gmet >> _
+): FontGlyphStatus =
     if not(font_has_em(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then
@@ -92,7 +131,12 @@ fun emoji{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphSta
     else if ige(glyph, font_get_emoji_glyph_count(f)) then
         GlyphRasterDomain()
     else let
-        val key: FontCacheKey = @{kind = CacheEmojiGlyph(), value = glyph, ppem = font_get_px(f)}
+        val key: FontCacheKey = @{
+            kind = CacheEmojiGlyph(),
+            value = glyph,
+            ppem = font_get_px(f),
+            weight = weight
+        }
         val () =
             if cache_get_key(f, key, g) = 1 then
                 ()
@@ -107,7 +151,7 @@ fun emoji{i:int}(f: !Font, r: !Rend, glyph: int(i), g: &gmet >> _): FontGlyphSta
     end
 
 (* The one place the caller's plain glyph id is read as an indexed int. *)
-implement font_glyph_id(f, r, face, glyph, g) = let
+implement font_glyph_id(f, r, face, weight, glyph, g) = let
     val () = reset(g)
     val id = airlock_int(glyph)
 in
@@ -116,8 +160,8 @@ in
         if is_off(font_has_ttf(f)) then
             GlyphRasterUnavailable()
         else
-            primary(f, r, id, g)
-    | GlyphFallbackFace() => fallback(f, r, id, g)
-    | GlyphSymbolFace() => symbol(f, r, id, g)
-    | GlyphEmojiFace() => emoji(f, r, id, g)
+            primary(f, r, weight, id, g)
+    | GlyphFallbackFace() => fallback(f, r, weight, id, g)
+    | GlyphSymbolFace() => symbol(f, r, weight, id, g)
+    | GlyphEmojiFace() => emoji(f, r, weight, id, g)
 end

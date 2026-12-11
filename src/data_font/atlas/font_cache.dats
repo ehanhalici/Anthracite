@@ -11,10 +11,18 @@ staload "data_font/private/font_cache.sats"
 staload "data_font/atlas/private/font_cache_work.sats"
 
 implement cache_get(f, cp, g) =
-    cache_get_key(f, @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f)}, g)
+    cache_get_key(
+        f,
+        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), weight = WeightRegular()},
+        g
+    )
 
 implement cache_put(f, cp, g) =
-    cache_put_key(f, @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f)}, g)
+    cache_put_key(
+        f,
+        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), weight = WeightRegular()},
+        g
+    )
 
 implement cache_put_key(f, key, g) = font_cache_write(f, font_cache_find(f, key), key, g)
 

@@ -8,9 +8,11 @@ staload "data_font/glyph/core/glyph_component.sats"
 
 staload "data_font/private/font_storage.sats"
 
-(* Edges of the nends contours / bounding box of the n decoded points. *)
-fun contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
-fun cff_contours(f: !Font, nends: ContourCount, minx: int, maxy: int, sc: double): void
+(* Edges of the nends contours, measured from the box origin (minx, maxy) in font units (a whole
+   coordinate for a regular glyph, the phase-kept origin of a strong one) / bounding box of the n
+   decoded points. *)
+fun contours(f: !Font, nends: ContourCount, minx: double, maxy: double, sc: double): void
+fun cff_contours(f: !Font, nends: ContourCount, minx: double, maxy: double, sc: double): void
 fun bbox(
     f: !Font,
     n: PointCount,

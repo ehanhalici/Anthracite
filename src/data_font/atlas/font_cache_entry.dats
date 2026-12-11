@@ -35,6 +35,7 @@ implement font_cache_write(f, slot, key, g) = let
     and () = cache_s(f, slot, 8, g.y0)
     val () = cache_s(f, slot, 9, font_cache_kind_code(key.kind))
     and () = cache_s(f, slot, 10, key.ppem)
+    val () = cache_s(f, slot, 11, font_cache_weight_code(key.weight))
 in
     ()
 end

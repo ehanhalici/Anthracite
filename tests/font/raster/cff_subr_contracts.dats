@@ -680,7 +680,7 @@ fun raster_points(f: !Font, npts: PointCount): void =
         val sc1 = scale_of(f)
         val bw = glyph_box_side(n_i2d(maxx - minx) * sc1)
         val bh = glyph_box_side(n_i2d(maxy - miny) * sc1)
-        val () = cff_contours(f, font_get_contour_count(f), minx, maxy, sc1 * 16.0)
+        val () = cff_contours(f, font_get_contour_count(f), n_i2d(minx), n_i2d(maxy), sc1 * 16.0)
     in
         raster_scan_to_atlas(f, 0, 0, bw, bh)
     end

@@ -15,7 +15,7 @@ staload "data_font/private/font_storage.sats"
 
 fun unavailable(f: !Font, r: !Rend, face: FontGlyphFace): Nat = let
     var g: gmet = @{ax = 99, bx = 99, top = 99, bw = 99, bh = 99, x0 = 99, y0 = 99, ok = On()}
-    val status = font_glyph_id(f, r, face, 0, g)
+    val status = font_glyph_id(f, r, face, WeightRegular(), 0, g)
     val missing =
         case+ status of
         | GlyphRasterUnavailable() => true
@@ -30,7 +30,7 @@ end
 
 fun domain(f: !Font, r: !Rend, face: FontGlyphFace, glyph: int): Nat = let
     var g: gmet = @{ax = 99, bx = 99, top = 99, bw = 99, bh = 99, x0 = 99, y0 = 99, ok = On()}
-    val status = font_glyph_id(f, r, face, glyph, g)
+    val status = font_glyph_id(f, r, face, WeightRegular(), glyph, g)
     val outside =
         case+ status of
         | GlyphRasterDomain() => true

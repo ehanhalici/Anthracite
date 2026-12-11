@@ -612,8 +612,8 @@ in
     test_miss(shared)
 end
 
-(* A strong slice is struck twice (one pixel apart) and keeps the regular width, so layout is unchanged. *)
-fun strong_double_strike(f: !Font, r: !Rend): Nat = let
+(* A strong slice is drawn once, with its emboldened glyphs, and keeps the regular width, so layout is unchanged. *)
+fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val source = bytes("kalın metin\n")
     val length = buf_len(source)
@@ -647,14 +647,12 @@ fun strong_double_strike(f: !Font, r: !Rend): Nat = let
         scratch
     )
     val strong_quads = performance_value(PERF_GL_QUADS)
-    val () = println!("event=strong_double_strike plain=", plain_quads, " strong=", strong_quads)
+    val () = println!("event=strong_one_pass plain=", plain_quads, " strong=", strong_quads)
     val () = performance_enable(0)
     val () = buf_free(scratch)
     val () = doc_free(d)
 in
-    test_miss(plain_quads > 0ULL
-        andalso strong_quads = 2ULL * plain_quads
-        andalso ieq(plain, strong))
+    test_miss(plain_quads > 0ULL andalso strong_quads = plain_quads andalso ieq(plain, strong))
 end
 
 fun rtl_row_plans{n:nat} .<n>. (
@@ -2111,7 +2109,7 @@ implement native_visual_layout_cases(f, r) = let
     val clipping =
         paragraph_bidi_rows(f, r)
             + owned_row_plans(f, r)
-            + strong_double_strike(f, r)
+            + strong_one_pass(f, r)
             + nested_clips(r)
             + warm_layout(f, r)
             + hanging_indent(f, r)

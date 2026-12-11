@@ -20,7 +20,12 @@ fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void 
         var g: gmet = @{ax = i, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = On()}
         val () = cache_put_key(
             f,
-            @{kind = CachePrimaryGlyph(), value = (65 + imul(i, 1024)), ppem = 16},
+            @{
+                kind = CachePrimaryGlyph(),
+                value = (65 + imul(i, 1024)),
+                ppem = 16,
+                weight = WeightRegular()
+            },
             g
         )
     in
@@ -29,8 +34,16 @@ fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void 
 
 fun one(f: !Font, i: int, expected: int): Nat = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
-    val found =
-        cache_get_key(f, @{kind = CachePrimaryGlyph(), value = (65 + imul(i, 1024)), ppem = 16}, g)
+    val found = cache_get_key(
+        f,
+        @{
+            kind = CachePrimaryGlyph(),
+            value = (65 + imul(i, 1024)),
+            ppem = 16,
+            weight = WeightRegular()
+        },
+        g
+    )
 in
     if ieq(found, expected) andalso (ieq(found, 0) orelse ieq(g.ax, i)) then
         0

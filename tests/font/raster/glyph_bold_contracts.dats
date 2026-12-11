@@ -1,0 +1,361 @@
+(* Synthetic bold: a glyph rasterized regular and strong at the same size, through the real glyph
+   path (font_glyph_id, the glyph cache and the atlas). For each glyph the strong one must
+     - carry more ink than the regular one, and cover every pixel the regular one covers fully;
+     - keep its ink centred: its centre of mass within half a pixel of the regular one's
+       horizontally (the outline grows on both sides, it does not drift right), and within a pixel
+       vertically;
+     - keep the advance (the monospace cell and the layout do not change);
+     - have its own cache entry and atlas cell, while the regular glyph read again hits its entry.
+   Arguments: face files (TrueType and, when given, CFF), each checked at 12, 16 and 24 px.
+   An ASCII picture of each pair is printed with `show` as the first argument. *)
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+#include "common.hats"
+#include "support/test_errors.hats"
+staload "mem.sats"
+staload "airlock.sats"
+staload "flag.sats"
+staload "os/fs.sats"
+staload "os/cstr.sats"
+staload "core_platform/platform.sats"
+staload "core_render/render.sats"
+staload "data_font/resources/font.sats"
+#include "support/test_font_files.hats"
+staload "data_font/atlas/font_glyph_id.sats"
+staload "data_font/private/font_storage.sats"
+staload "data_font/raster/private/font_embolden.sats"
+
+typedef Ink = @{
+    sum = double,
+    mx = double,
+    my = double,
+    full = int,
+    kept = int
+}
+
+(* The coverage at an atlas pixel; 0 outside the atlas. *)
+fun cov(f: !Font, x: int, y: int): int = let
+    val xi = airlock_int(x)
+    and yi = airlock_int(y)
+in
+    if xi < 0 then
+        0
+    else if xi >= 1024 then
+        0
+    else if yi < 0 then
+        0
+    else if yi >= 1024 then
+        0
+    else
+        atlas_get(f, xi, yi)
+end
+
+(* The coverage of glyph g at the pen-relative pixel (px, row below the top py); 0 off its box. *)
+fun cov_at(f: !Font, g: gmet, px: int, py: int): int = let
+    val c = px - g.bx
+    and r = g.top - py
+in
+    if c >= 0 andalso c < g.bw andalso r >= 0 andalso r < g.bh then
+        cov(f, g.x0 + c, g.y0 + r)
+    else
+        0
+end
+
+(* Ink of the regular glyph a, column by column of row r; kept counts its fully covered pixels that
+   the strong glyph b also covers fully. *)
+fun ink_cols{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    a: gmet,
+    b: gmet,
+    r: int,
+    c: int,
+    acc: Ink
+): Ink =
+    if left = 0 then
+        acc
+    else let
+        val v = cov(f, a.x0 + c, a.y0 + r)
+        val w = n_i2d(v)
+        val px = a.bx + c
+        and py = a.top - r
+        val full = v >= 255
+        val kept = full andalso cov_at(f, b, px, py) >= 255
+    in
+        ink_cols(
+            left - 1,
+            f,
+            a,
+            b,
+            r,
+            c + 1,
+            @{
+                sum = acc.sum + w,
+                mx = acc.mx + w * (n_i2d(px) + 0.5),
+                my = acc.my + w * (n_i2d(py) - 0.5),
+                full = iadd(acc.full, (if full then 1 else 0)),
+                kept = iadd(acc.kept, (if kept then 1 else 0))
+            }
+        )
+    end
+
+fun ink_rows{n:nat} .<n>. (left: int(n), f: !Font, a: gmet, b: gmet, r: int, acc: Ink): Ink =
+    if left = 0 then
+        acc
+    else let
+        val w = airlock_int(a.bw)
+        val row =
+            if w >= 0 then
+                ink_cols(w, f, a, b, r, 0, acc)
+            else
+                acc
+    in
+        ink_rows(left - 1, f, a, b, r + 1, row)
+    end
+
+fun ink(f: !Font, a: gmet, b: gmet): Ink = let
+    val h = airlock_int(a.bh)
+    val zero: Ink = @{sum = 0.0, mx = 0.0, my = 0.0, full = 0, kept = 0}
+in
+    if h >= 0 then
+        ink_rows(h, f, a, b, 0, zero)
+    else
+        zero
+end
+
+fun dabs(v: double): double = if v < 0.0 then ~v else v
+
+(* ---- an ASCII picture of the pair (show mode) ---- *)
+fun shade(v: int): string =
+    if v >= 192 then
+        "#"
+    else if v >= 96 then
+        "+"
+    else if v >= 24 then
+        "."
+    else
+        " "
+
+fun show_cols{n:nat} .<n>. (left: int(n), f: !Font, g: gmet, px: int, py: int): void =
+    if left = 0 then
+        ()
+    else let
+        val () = print!(shade(cov_at(f, g, px, py)))
+    in
+        show_cols(left - 1, f, g, px + 1, py)
+    end
+
+fun show_rows{n:nat} .<n>. (
+    left: int(n),
+    f: !Font,
+    a: gmet,
+    b: gmet,
+    x0: int,
+    w: int,
+    py: int
+): void =
+    if left = 0 then
+        ()
+    else let
+        val n = airlock_int(w)
+        val () = if n >= 0 then show_cols(n, f, a, x0, py) else ()
+        val () = print!(" | ")
+        val () = if n >= 0 then show_cols(n, f, b, x0, py) else ()
+        val () = print_newline()
+    in
+        show_rows(left - 1, f, a, b, x0, w, py - 1)
+    end
+
+fun show(f: !Font, a: gmet, b: gmet): void = let
+    val x0 = imin(0, b.bx)
+    and x1 = imax(a.ax, b.bx + b.bw)
+    val top = imax(a.top, b.top) + 1
+    val bottom = imin(a.top - a.bh, b.top - b.bh) - 1
+    val rows = airlock_int(top - bottom)
+in
+    if rows >= 0 then
+        show_rows(rows, f, a, b, x0, x1 - x0, top)
+    else
+        ()
+end
+
+(* ---- one glyph ---- *)
+fun read(f: !Font, r: !Rend, weight: TextWeight, gid: int, errors: &Nat >> _): gmet = let
+    var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
+    val status = font_glyph_id(f, r, GlyphPrimaryFace(), weight, gid, g)
+    val ready =
+        case+ status of
+        | GlyphRasterReady() => is_on(g.ok)
+        | GlyphRasterDomain() => false
+        | GlyphRasterUnavailable() => false
+    val () = errors := errors + test_miss(ready)
+in
+    g
+end
+
+fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
+    var errors: Nat = 0
+    val gid = cmap_gid(f, cp)
+    val a = read(f, r, WeightRegular(), gid, errors)
+    val b = read(f, r, WeightStrong(), gid, errors)
+    val again = read(f, r, WeightRegular(), gid, errors)
+    val ra = ink(f, a, b)
+    val rb = ink(f, b, a)
+    val cxa = ra.mx / ra.sum
+    and cya = ra.my / ra.sum
+    val cxb = rb.mx / rb.sum
+    and cyb = rb.my / rb.sum
+    val more = ra.sum > 0.0 andalso rb.sum > ra.sum
+    val kept = ieq(ra.kept, ra.full)
+    (* Horizontally the stroke is symmetric up to the pixel grid. Vertically the centre also moves with
+       the shape: a dot or a serif gains more ink than the rest (the dot of i at 16 px: 0.59 px), so
+       only a whole pixel is allowed there. *)
+    val centred = dabs(cxb - cxa) <= 0.5 andalso dabs(cyb - cya) <= 1.0
+    val advance = ieq(a.ax, b.ax)
+    val wider = b.bw >= a.bw andalso b.bh >= a.bh
+    val cached =
+        ieq(again.x0, a.x0)
+            andalso ieq(again.y0, a.y0)
+            andalso ieq(again.bw, a.bw)
+            andalso (ine(b.x0, a.x0) orelse ine(b.y0, a.y0))
+    val () = println!(
+        "event=glyph_bold cp=",
+        cp,
+        " ppem=",
+        ppem,
+        " ink=",
+        n_d2i(ra.sum),
+        "->",
+        n_d2i(rb.sum),
+        " full_kept=",
+        ra.kept,
+        "/",
+        ra.full,
+        " dx_milli=",
+        n_d2i((cxb - cxa) * 1000.0),
+        " dy_milli=",
+        n_d2i((cyb - cya) * 1000.0),
+        " advance=",
+        a.ax,
+        "/",
+        b.ax,
+        " origin=",
+        a.bx,
+        ",",
+        a.top,
+        "->",
+        b.bx,
+        ",",
+        b.top,
+        " box=",
+        a.bw,
+        "x",
+        a.bh,
+        "->",
+        b.bw,
+        "x",
+        b.bh
+    )
+    val () = if pictures then show(f, a, b) else ()
+in
+    errors
+        + test_miss(more)
+        + test_miss(kept)
+        + test_miss(centred)
+        + test_miss(advance)
+        + test_miss(wider)
+        + test_miss(cached)
+end
+
+fun at_size(f: !Font, r: !Rend, ppem: int, pictures: bool): Nat = let
+    val () = font_set_px(f, ppem)
+in
+    pair(f, r, 105, ppem, pictures)
+        + pair(f, r, 108, ppem, pictures)
+        + pair(f, r, 109, ppem, pictures)
+        + pair(f, r, 111, ppem, pictures)
+        + pair(f, r, 101, ppem, pictures)
+        + pair(f, r, 72, ppem, pictures)
+        + pair(f, r, 79, ppem, pictures)
+end
+
+(* The stroke: an em over 24, held to half a pixel .. 3 pixels. *)
+fun strength(): Nat =
+    test_miss(bold_strength_px(8) = 0.5)
+        + test_miss(bold_strength_px(24) = 1.0)
+        + test_miss(bold_strength_px(48) = 2.0)
+        + test_miss(bold_strength_px(96) = 3.0)
+
+fun face(r: !Rend, path: string, pictures: bool): Nat = let
+    val f = font_open()
+    val loaded = font_use_file(f, path)
+    val () = println!("event=glyph_bold_face loaded=", (if loaded then "1" else "0"): string)
+    var errors: Nat = test_miss(loaded)
+    val () =
+        if loaded then let
+            val () = errors := errors + at_size(f, r, 12, pictures)
+            val () = errors := errors + at_size(f, r, 16, pictures)
+        in
+            errors := errors + at_size(f, r, 24, pictures)
+        end else
+            ()
+    val () = rend_flush(r)
+    and () = font_free(f)
+in
+    errors
+end
+
+fun faces{n,i:nat | i <= n} .<n-i>. (
+    r: !Rend,
+    n: int(n),
+    i: int(i),
+    pictures: bool,
+    acc: Nat
+): Nat =
+    if i >= n then
+        acc
+    else
+        faces(r, n, i + 1, pictures, acc + face(r, c_argv(i), pictures))
+
+fun with_display(first: int, pictures: bool): int = let
+    val p = plat_open()
+in
+    if not(plat_ok(p)) then let
+        val () = plat_close(p)
+    in
+        1
+    end else let
+        val r = rend_open()
+        val () = rend_begin(r, 640, 480)
+        val n = airlock_int(c_argc())
+        val i = airlock_int(first)
+        val errors: int =
+            if i < 0 then
+                1
+            else if i >= n then
+                1
+            else
+                faces(r, n, i, pictures, strength())
+        val () = print_string("event=glyph_bold_contracts errors=")
+        val () = print_int(errors)
+        val () = print_newline()
+        val () = rend_close(r)
+        val () = plat_close(p)
+    in
+        errors
+    end
+end
+
+implement main0() =
+    if ilt(c_argc(), 2) then
+        exit(2)
+    else if ieq(c_strcmp(c_argv(1), "show"), 0) then (
+        if igt(with_display(2, true), 0) then
+            exit(1)
+        else
+            ()
+    ) else if igt(with_display(1, false), 0) then
+        exit(1)
+    else
+        ()
