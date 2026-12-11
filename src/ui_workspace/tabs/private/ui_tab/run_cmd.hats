@@ -63,22 +63,12 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun tabs_get_scroll_m{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): int =
-    case+ ts of
-    | TNil() => 0
-    | TCons(_, _, _, sc, rest) =>
-        if idx = 0 then
-            sc
-        else
-            tabs_get_scroll_m(rest, idx - 1)
-
 implement tabs_get_scroll(ts, idx) = let
-    val i = tab_ix(idx)
+    implement tab_get$work<int> (doc, path, title, scroll) = scroll
+
+    implement tab_get$none<int> () = 0
 in
-    if i >= 0 then
-        checked_nat("tabs_get_scroll", tabs_get_scroll_m(ts, i))
-    else
-        0
+    checked_nat("tabs_get_scroll", tabs_get<int>(ts, idx))
 end
 
 implement tabs_set_scroll(ts, idx, sc) = let
@@ -318,27 +308,13 @@ fun flush_checked_cell{nD1,tD1:nat}(
             else
                 TabSaveNothing(false)
 
-fun flush_checked_at{n,i:nat} .<n>. (
-    ts: !TabList(n),
-    idx: int(i),
-    scope: FlushScope,
-    s: NoteState
-): TabSave =
-    case+ ts of
-    | TNil() => TabSaveNothing(false)
-    | TCons(doc, path, _, _, rest) =>
-        if idx = 0 then
-            flush_checked_cell(doc, path, scope, s)
-        else
-            flush_checked_at(rest, idx - 1, scope, s)
-
 fun flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState): TabSave = let
-    val i = tab_ix(idx)
+    implement tab_get$work<TabSave> (doc, path, title, scroll) =
+        flush_checked_cell(doc, path, scope, s)
+
+    implement tab_get$none<TabSave> () = TabSaveNothing(false)
 in
-    if i >= 0 then
-        flush_checked_at(ts, i, scope, s)
-    else
-        TabSaveNothing(false)
+    tabs_get<TabSave>(ts, idx)
 end
 
 implement tabs_flush_checked(ts, idx, all, a) =

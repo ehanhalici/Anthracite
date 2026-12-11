@@ -225,24 +225,18 @@ fun drop_kept_at{n,i:nat} .<n>. (
             ()
         end
 
-fun keep_path_at{n,i:nat} .<n>. (ts: !TabList(n), i: int(i)): Option_vt(Need(nk_stamp)) =
-    case+ ts of
-    | TNil() => None_vt()
-    | TCons(_, path, _, _, rest) =>
-        if i = 0 then
-            Some_vt(NeedStamp(need_path_of(path)))
-        else
-            keep_path_at(rest, i - 1)
-
 implement tabs_keep_plan(ts, i, saved, image, kept) = let
     val off = closed_off(kept)
 in
     if not(saved) orelse image orelse off then
         None_vt()
     else let
-        val k = tab_ix(i)
+        implement tab_get$work<Option_vt(Need(nk_stamp))> (doc, path, title, scroll) =
+            Some_vt(NeedStamp(need_path_of(path)))
+
+        implement tab_get$none<Option_vt(Need(nk_stamp))> () = None_vt()
     in
-        if k >= 0 then keep_path_at(ts, k) else None_vt()
+        tabs_get<Option_vt(Need(nk_stamp))>(ts, i)
     end
 end
 

@@ -20,15 +20,6 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun tabs_caret_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): int =
-    case+ ts of
-    | TNil() => 0
-    | TCons(doc, path, title, sc, rest) =>
-        if idx = 0 then
-            doc_caret(doc)
-        else
-            tabs_caret_walk(rest, idx - 1)
-
 (* A byte offset is never negative; a negative value from the document is rejected visibly and reads 0. *)
 fun offset_nat(what: string, v: int): [p:nat] int(p) = let
     val p = tab_ix(v)
@@ -44,30 +35,19 @@ in
 end
 
 implement tabs_caret(ts, idx) = let
-    val i = tab_ix(idx)
+    implement tab_get$work<int> (doc, path, title, scroll) = doc_caret(doc)
+
+    implement tab_get$none<int> () = 0
 in
-    if i >= 0 then
-        offset_nat("caret", tabs_caret_walk(ts, i))
-    else
-        0
+    offset_nat("caret", tabs_get<int>(ts, idx))
 end
 
-fun tabs_anchor_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): int =
-    case+ ts of
-    | TNil() => 0
-    | TCons(doc, path, title, sc, rest) =>
-        if idx = 0 then
-            doc_anchor(doc)
-        else
-            tabs_anchor_walk(rest, idx - 1)
-
 implement tabs_anchor(ts, idx) = let
-    val i = tab_ix(idx)
+    implement tab_get$work<int> (doc, path, title, scroll) = doc_anchor(doc)
+
+    implement tab_get$none<int> () = 0
 in
-    if i >= 0 then
-        offset_nat("anchor", tabs_anchor_walk(ts, i))
-    else
-        0
+    offset_nat("anchor", tabs_get<int>(ts, idx))
 end
 
 fun tabs_copy_doc_text_walk{n:nat} .<n>. (

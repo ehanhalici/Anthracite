@@ -30,63 +30,40 @@ fun save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
             save_write(doc, path)
     | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
 
-fun save_plan_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): TabSave =
-    case+ ts of
-    | TNil() => TabSaveNothing(false)
-    | TCons(doc, path, _, _, rest) =>
-        if idx = 0 then
-            save_plan_cell(doc, path)
-        else
-            save_plan_at(rest, idx - 1)
-
 implement tabs_save_plan(ts, idx) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        save_plan_at(ts, i)
-    else
-        TabSaveNothing(false)
-end
+    implement tab_get$work<TabSave> (doc, path, title, scroll) = save_plan_cell(doc, path)
 
-fun save_checked_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), s: NoteState): TabSave =
-    case+ ts of
-    | TNil() => TabSaveNothing(false)
-    | TCons(doc, path, _, _, rest) =>
-        if idx = 0 then (
-            if image_by_state(path, s) then
-                TabSaveNothing(true)
-            else
-                save_write(doc, path)
-        ) else
-            save_checked_at(rest, idx - 1, s)
+    implement tab_get$none<TabSave> () = TabSaveNothing(false)
+in
+    tabs_get<TabSave>(ts, idx)
+end
 
 implement tabs_save_checked(ts, idx, a) = let
     val s = answer_note_state(a)
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        save_checked_at(ts, i, s)
-    else
-        TabSaveNothing(false)
-end
 
-fun report_save_at{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): void =
-    case+ ts of
-    | TNil() => ()
-    | TCons(doc, path, _, _, rest) =>
-        if idx = 0 then
-            report_failure("doc_save", buffer_c_string(path))
+    implement tab_get$work<TabSave> (doc, path, title, scroll) =
+        if image_by_state(path, s) then
+            TabSaveNothing(true)
         else
-            report_save_at(rest, idx - 1)
+            save_write(doc, path)
+
+    implement tab_get$none<TabSave> () = TabSaveNothing(false)
+in
+    tabs_get<TabSave>(ts, idx)
+end
 
 implement tabs_save_done(ts, idx, a) = let
     val ok = answer_written(a)
+
+    implement tab_get$work<void> (doc, path, title, scroll) =
+        report_failure("doc_save", buffer_c_string(path))
+
+    implement tab_get$none<void> () = ()
 in
     if ok then
         true
     else let
-        val i = tab_ix(idx)
-        val () = if i >= 0 then report_save_at(ts, i) else ()
+        val () = tabs_get<void>(ts, idx)
     in
         false
     end

@@ -1,7 +1,44 @@
 (* One walk for every "act on tab idx" operation: in place over the existing
-   cells (@TCons + fold@), tail-recursive, no allocation. A caller supplies the
-   action as a local template instance of tab_at$work. The list length n is
-   the termination measure; a negative idx (tab_ix: ~1) names no tab and acts on nothing. *)
+   cells (@TCons + fold@), no allocation. A caller supplies the action as a local template
+   instance: tab_get$work for an action that hands a value back (a is its type, tab_get$none
+   the value when idx names no tab: negative, or past the end), tab_at$work for one that
+   returns nothing (tabs_at gives the list back). The list length n is the termination
+   measure. A local instance captures plain values only: an action that writes through a
+   by-reference or linear argument of its caller stays a walk of its own. *)
+extern fun{a:vt@ype} tab_get$work(
+    doc: &Doc >> Doc,
+    path: &Buf >> _,
+    title: &Buf >> _,
+    scroll: &int >> _
+): a
+
+extern fun{a:vt@ype} tab_get$none(): a
+
+fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): a =
+    case+ ts of
+    | TNil() => tab_get$none<a>()
+    | @TCons(doc, path, title, scroll, rest) =>
+        if idx = 0 then let
+            val r = tab_get$work<a>(doc, path, title, scroll)
+            prval () = fold@(ts)
+        in
+            r
+        end else let
+            val r = tabs_get_walk<a>(rest, idx - 1)
+            prval () = fold@(ts)
+        in
+            r
+        end
+
+fun{a:vt@ype} tabs_get(ts: !Tabs, idx: int): a = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        tabs_get_walk<a>(ts, i)
+    else
+        tab_get$none<a>()
+end
+
 extern fun{} tab_at$work(
     doc: &Doc >> Doc,
     path: &Buf >> _,
@@ -9,51 +46,13 @@ extern fun{} tab_at$work(
     scroll: &int >> _
 ): void
 
-fun{} tabs_at_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i)): void =
-    case+ ts of
-    | TNil() => ()
-    | @TCons(doc, path, title, scroll, rest) =>
-        if idx = 0 then let
-            val () = tab_at$work<>(doc, path, title, scroll)
-            prval () = fold@(ts)
-        in
-            ()
-        end else let
-            val () = tabs_at_walk(rest, idx - 1)
-            prval () = fold@(ts)
-        in
-            ()
-        end
-
 fun{} tabs_at(ts: Tabs, idx: int): Tabs = let
-    val i = tab_ix(idx)
+    implement tab_get$work<void> (doc, path, title, scroll) =
+        tab_at$work<>(doc, path, title, scroll)
+
+    implement tab_get$none<void> () = ()
+
+    val () = tabs_get<void>(ts, idx)
 in
-    if i >= 0 then let
-        var cells = ts
-        val () = tabs_at_walk<>(cells, i)
-    in
-        cells
-    end else
-        ts
+    ts
 end
-
-(* Every tab in order. Same contract as tabs_at, action tab_each$work. *)
-extern fun{} tab_each$work{nD1,tD1:nat}(
-    doc: !DocOf(nD1, tD1),
-    path: &Buf >> _,
-    title: &Buf >> _,
-    scroll: &int >> _
-): void
-
-fun{} tabs_each_walk{n:nat} .<n>. (ts: !TabList(n)): void =
-    case+ ts of
-    | TNil() => ()
-    | @TCons(doc, path, title, scroll, rest) => let
-            val () = tab_each$work<>(doc, path, title, scroll)
-            val () = tabs_each_walk(rest)
-            prval () = fold@(ts)
-        in
-            ()
-        end
-
-fun{} tabs_each(ts: !Tabs): void = tabs_each_walk<>(ts)
