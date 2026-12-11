@@ -441,68 +441,25 @@ fun settings_item(s: &App_record, i: int): SetItem =
 
 (* ---- The choices' names and values ------------------------------------------------ *)
 
-fun opt_label(o: Opt): string =
-    case+ o of
-    | OptAutosaveOn() => "Otomatik kayıt"
-    | OptAutosave() => "Kaydetme öncesi bekleme"
-    | OptWorkers() => "Normal çekirdek sayısı"
-    | OptSearch() => "Arama çekirdek sayısı"
-    | OptWrap() => "Paralel satır sarma"
-    | OptTabCache() => "Sekme önbelleği"
-    | OptClosedMax() => "Tutulan kapalı sekme"
-    | OptClosedMb() => "Kapalı sekme belleği"
-    | OptTreeRow() => "Satır yüksekliği"
-    | OptTreeIndent() => "Girinti"
-    | OptTipMs() => "İpucu gecikmesi"
-    | OptMergeScale() => "Yazı ölçeği"
-    | OptMergeContext() => "Bağlam satırı"
-    | OptIndent() => "Tab girintisi"
-    | OptPageLines() => "Sayfa atlama"
-    | OptWheelPx() => "Not kaydırma adımı"
-    | OptWheelRows() => "Liste kaydırma adımı"
-    | OptDoubleClick() => "Çift tıklama süresi"
-    | OptTraceFrames() => "Kare izleme"
-    | OptTraceMetrics() => "Yazı ölçüsü izleme"
-    | OptJitter() => "İş parçacığı sarsıntısı"
-    | OptCounters() => "Donanım sayaçları"
-    | OptCursorShape() => "İmleç biçimi"
-    | OptWrapColumns() => "Satır genişliği"
-    | OptPeekLines() => "Önizleme satır sayısı"
-    | OptPeekColumns() => "Önizleme satır genişliği"
+fun opt_label(o: Opt): string = let
+    val sp = opt_spec(o)
+in
+    sp.label
+end
 
-fun opt_unit(o: Opt): string =
-    case+ o of
-    | OptAutosave() => " sn"
-    | OptClosedMb() => " MB"
-    | OptTreeRow() => " px"
-    | OptTreeIndent() => " px"
-    | OptWheelPx() => " px"
-    | OptTipMs() => " ms"
-    | OptDoubleClick() => " ms"
-    | OptMergeScale() => " %"
-    | OptMergeContext() => " satır"
-    | OptPageLines() => " satır"
-    | OptWheelRows() => " satır"
-    | OptIndent() => " boşluk"
-    | OptWrapColumns() => " karakter"
-    | OptPeekLines() => " satır"
-    | OptPeekColumns() => " karakter"
-    | OptCursorShape() => ""
-    | OptAutosaveOn() => ""
-    | OptWorkers() => ""
-    | OptSearch() => ""
-    | OptWrap() => ""
-    | OptTabCache() => ""
-    | OptClosedMax() => ""
-    | OptTraceFrames() => ""
-    | OptTraceMetrics() => ""
-    | OptJitter() => ""
-    | OptCounters() => ""
+fun opt_unit(o: Opt): string = let
+    val sp = opt_spec(o)
+in
+    sp.unit
+end
 
 (* The step of a "+" press: the autosave pause grows faster the longer it is. *)
-fun opt_step_up(o: Opt, v: int): int =
-    case+ o of
-    | OptAutosave() =>
+fun opt_step_up(o: Opt, v: int): int = let
+    val sp = opt_spec(o)
+in
+    case+ sp.stepping of
+    | SteppingFixed() => sp.step
+    | SteppingGrowing() =>
         if ilt(v, 10) then
             1
         else if ilt(v, 60) then
@@ -511,36 +468,15 @@ fun opt_step_up(o: Opt, v: int): int =
             30
         else
             60
-    | OptClosedMb() => 16
-    | OptTreeRow() => 2
-    | OptTreeIndent() => 2
-    | OptTipMs() => 100
-    | OptDoubleClick() => 50
-    | OptMergeScale() => 25
-    | OptWheelPx() => 8
-    | OptWrapColumns() => 10
-    | OptPeekLines() => 5
-    | OptPeekColumns() => 10
-    | OptCursorShape() => 1
-    | OptAutosaveOn() => 1
-    | OptWorkers() => 1
-    | OptSearch() => 1
-    | OptWrap() => 1
-    | OptTabCache() => 1
-    | OptClosedMax() => 1
-    | OptMergeContext() => 1
-    | OptIndent() => 1
-    | OptPageLines() => 1
-    | OptWheelRows() => 1
-    | OptTraceFrames() => 1
-    | OptTraceMetrics() => 1
-    | OptJitter() => 1
-    | OptCounters() => 1
+end
 
 (* The step of a "-" press (the autosave pause shrinks the same way, its bounds included). *)
-fun opt_step_down(o: Opt, v: int): int =
-    case+ o of
-    | OptAutosave() =>
+fun opt_step_down(o: Opt, v: int): int = let
+    val sp = opt_spec(o)
+in
+    case+ sp.stepping of
+    | SteppingFixed() => sp.step
+    | SteppingGrowing() =>
         if ile(v, 10) then
             1
         else if ile(v, 60) then
@@ -549,72 +485,13 @@ fun opt_step_down(o: Opt, v: int): int =
             30
         else
             60
-    | OptClosedMb() => 16
-    | OptTreeRow() => 2
-    | OptTreeIndent() => 2
-    | OptTipMs() => 100
-    | OptDoubleClick() => 50
-    | OptMergeScale() => 25
-    | OptWheelPx() => 8
-    | OptWrapColumns() => 10
-    | OptPeekLines() => 5
-    | OptPeekColumns() => 10
-    | OptCursorShape() => 1
-    | OptAutosaveOn() => 1
-    | OptWorkers() => 1
-    | OptSearch() => 1
-    | OptWrap() => 1
-    | OptTabCache() => 1
-    | OptClosedMax() => 1
-    | OptMergeContext() => 1
-    | OptIndent() => 1
-    | OptPageLines() => 1
-    | OptWheelRows() => 1
-    | OptTraceFrames() => 1
-    | OptTraceMetrics() => 1
-    | OptJitter() => 1
-    | OptCounters() => 1
+end
 
-(* How a choice is shown: a switch (0 or 1), a number, or the caret's shape by name. *)
-datatype OptShow =
-    | ShowSwitch
-    | ShowNumber
-    | ShowCaret
-
-fun opt_show_range(o: Opt): OptShow =
-    if ieq(opt_max(o), 1) andalso ieq(opt_min(o), 0) then
-        ShowSwitch()
-    else
-        ShowNumber()
-
-fun opt_show(o: Opt): OptShow =
-    case+ o of
-    | OptCursorShape() => ShowCaret()
-    | OptAutosaveOn() => opt_show_range(o)
-    | OptAutosave() => opt_show_range(o)
-    | OptWorkers() => opt_show_range(o)
-    | OptSearch() => opt_show_range(o)
-    | OptWrap() => opt_show_range(o)
-    | OptTabCache() => opt_show_range(o)
-    | OptClosedMax() => opt_show_range(o)
-    | OptClosedMb() => opt_show_range(o)
-    | OptTreeRow() => opt_show_range(o)
-    | OptTreeIndent() => opt_show_range(o)
-    | OptTipMs() => opt_show_range(o)
-    | OptMergeScale() => opt_show_range(o)
-    | OptMergeContext() => opt_show_range(o)
-    | OptIndent() => opt_show_range(o)
-    | OptPageLines() => opt_show_range(o)
-    | OptWheelPx() => opt_show_range(o)
-    | OptWheelRows() => opt_show_range(o)
-    | OptDoubleClick() => opt_show_range(o)
-    | OptTraceFrames() => opt_show_range(o)
-    | OptTraceMetrics() => opt_show_range(o)
-    | OptJitter() => opt_show_range(o)
-    | OptCounters() => opt_show_range(o)
-    | OptWrapColumns() => opt_show_range(o)
-    | OptPeekLines() => opt_show_range(o)
-    | OptPeekColumns() => opt_show_range(o)
+fun opt_show(o: Opt): OptShow = let
+    val sp = opt_spec(o)
+in
+    sp.show
+end
 
 fun opt_is_switch(o: Opt): bool =
     case+ opt_show(o) of
@@ -634,34 +511,13 @@ in
         THREAD_SETTING_MAX
 end
 
-fun opt_limit(o: Opt): int =
-    case+ o of
-    | OptWorkers() => thread_limit()
-    | OptSearch() => thread_limit()
-    | OptAutosaveOn() => opt_max(o)
-    | OptAutosave() => opt_max(o)
-    | OptWrap() => opt_max(o)
-    | OptTabCache() => opt_max(o)
-    | OptClosedMax() => opt_max(o)
-    | OptClosedMb() => opt_max(o)
-    | OptTreeRow() => opt_max(o)
-    | OptTreeIndent() => opt_max(o)
-    | OptTipMs() => opt_max(o)
-    | OptMergeScale() => opt_max(o)
-    | OptMergeContext() => opt_max(o)
-    | OptIndent() => opt_max(o)
-    | OptPageLines() => opt_max(o)
-    | OptWheelPx() => opt_max(o)
-    | OptWheelRows() => opt_max(o)
-    | OptDoubleClick() => opt_max(o)
-    | OptTraceFrames() => opt_max(o)
-    | OptTraceMetrics() => opt_max(o)
-    | OptJitter() => opt_max(o)
-    | OptCounters() => opt_max(o)
-    | OptCursorShape() => opt_max(o)
-    | OptWrapColumns() => opt_max(o)
-    | OptPeekLines() => opt_max(o)
-    | OptPeekColumns() => opt_max(o)
+fun opt_limit(o: Opt): int = let
+    val sp = opt_spec(o)
+in
+    case+ sp.limit of
+    | LimitMax() => sp.hi
+    | LimitCores() => thread_limit()
+end
 
 (* ---- Heights -------------------------------------------------------------------- *)
 

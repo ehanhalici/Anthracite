@@ -347,6 +347,12 @@ target_link_libraries(font_pick_contracts PRIVATE anthracite_host native_text_en
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME font_pick_contracts COMMAND font_pick_contracts)
 set_tests_properties(font_pick_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 60)
+# Every settings choice's record against the per-field tables it replaced.
+anthracite_contract_test(opt_spec_table tests/workspace/opt_spec_table.dats)
+target_link_libraries(opt_spec_table PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME opt_spec_table COMMAND opt_spec_table)
+set_tests_properties(opt_spec_table PROPERTIES LABELS "document;tsan" TIMEOUT 60)
 # Parallel line shaping must equal sequential shaping for every worker count.
 anthracite_contract_test(parallel_wrap_contracts tests/workspace/parallel_wrap_contracts.dats)
 target_link_libraries(parallel_wrap_contracts PRIVATE anthracite_host native_text_engine

@@ -113,150 +113,346 @@ implement opt_get(run, o) =
     | OptPeekLines() => run.peek_lines
     | OptPeekColumns() => run.peek_columns
 
-implement opt_default(o) =
+implement opt_spec(o) =
     case+ o of
-    | OptAutosaveOn() => 1
-    | OptAutosave() => 10
-    | OptWorkers() => 0
-    | OptSearch() => 1
-    | OptWrap() => 1
-    | OptTabCache() => 1
-    | OptClosedMax() => 32
-    | OptClosedMb() => 256
-    | OptTreeRow() => 32
-    | OptTreeIndent() => 22
-    | OptTipMs() => 500
-    | OptMergeScale() => 150
-    | OptMergeContext() => 3
-    | OptIndent() => 2
-    | OptPageLines() => 15
-    | OptWheelPx() => 48
-    | OptWheelRows() => 3
-    | OptDoubleClick() => 500
-    | OptTraceFrames() => 0
-    | OptTraceMetrics() => 0
-    | OptJitter() => 0
-    | OptCounters() => 0
-    | OptWrapColumns() => TEXT_COLUMNS_DEFAULT
-    | OptCursorShape() => 0
-    | OptPeekLines() => PEEK_LINES_DEFAULT
-    | OptPeekColumns() => PEEK_COLUMNS_DEFAULT
+    | OptAutosaveOn() => @{
+            key = "\"autosave_enabled\"",
+            kind = "config.prefs.autosave_enabled",
+            label = "Otomatik kayıt",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptAutosave() => @{
+            key = "\"autosave_seconds\"",
+            kind = "config.prefs.autosave_seconds",
+            label = "Kaydetme öncesi bekleme",
+            unit = " sn",
+            lo = 1,
+            hi = 600,
+            step = 1,
+            stepping = SteppingGrowing(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptWorkers() => @{
+            key = "\"worker_threads\"",
+            kind = "config.prefs.worker_threads",
+            label = "Normal çekirdek sayısı",
+            unit = "",
+            lo = 0,
+            hi = 32,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitCores()
+        }
+    | OptSearch() => @{
+            key = "\"search_threads\"",
+            kind = "config.prefs.search_threads",
+            label = "Arama çekirdek sayısı",
+            unit = "",
+            lo = 1,
+            hi = 32,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitCores()
+        }
+    | OptWrap() => @{
+            key = "\"parallel_wrap\"",
+            kind = "config.prefs.parallel_wrap",
+            label = "Paralel satır sarma",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptTabCache() => @{
+            key = "\"tab_cache\"",
+            kind = "config.prefs.tab_cache",
+            label = "Sekme önbelleği",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptClosedMax() => @{
+            key = "\"closed_tabs_max\"",
+            kind = "config.prefs.closed_tabs_max",
+            label = "Tutulan kapalı sekme",
+            unit = "",
+            lo = 1,
+            hi = 32,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptClosedMb() => @{
+            key = "\"closed_tabs_mb\"",
+            kind = "config.prefs.closed_tabs_mb",
+            label = "Kapalı sekme belleği",
+            unit = " MB",
+            lo = 16,
+            hi = 256,
+            step = 16,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptTreeRow() => @{
+            key = "\"tree_row_px\"",
+            kind = "config.prefs.tree_row_px",
+            label = "Satır yüksekliği",
+            unit = " px",
+            lo = 20,
+            hi = 64,
+            step = 2,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptTreeIndent() => @{
+            key = "\"tree_indent_px\"",
+            kind = "config.prefs.tree_indent_px",
+            label = "Girinti",
+            unit = " px",
+            lo = 8,
+            hi = 48,
+            step = 2,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptTipMs() => @{
+            key = "\"tooltip_delay_ms\"",
+            kind = "config.prefs.tooltip_delay_ms",
+            label = "İpucu gecikmesi",
+            unit = " ms",
+            lo = 0,
+            hi = 3000,
+            step = 100,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptMergeScale() => @{
+            key = "\"merge_scale_percent\"",
+            kind = "config.prefs.merge_scale_percent",
+            label = "Yazı ölçeği",
+            unit = " %",
+            lo = 100,
+            hi = 300,
+            step = 25,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptMergeContext() => @{
+            key = "\"merge_context_lines\"",
+            kind = "config.prefs.merge_context_lines",
+            label = "Bağlam satırı",
+            unit = " satır",
+            lo = 0,
+            hi = 20,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptIndent() => @{
+            key = "\"indent_spaces\"",
+            kind = "config.prefs.indent_spaces",
+            label = "Tab girintisi",
+            unit = " boşluk",
+            lo = 1,
+            hi = 8,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptPageLines() => @{
+            key = "\"page_lines\"",
+            kind = "config.prefs.page_lines",
+            label = "Sayfa atlama",
+            unit = " satır",
+            lo = 3,
+            hi = 100,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptWheelPx() => @{
+            key = "\"wheel_scroll_px\"",
+            kind = "config.prefs.wheel_scroll_px",
+            label = "Not kaydırma adımı",
+            unit = " px",
+            lo = 8,
+            hi = 200,
+            step = 8,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptWheelRows() => @{
+            key = "\"wheel_scroll_rows\"",
+            kind = "config.prefs.wheel_scroll_rows",
+            label = "Liste kaydırma adımı",
+            unit = " satır",
+            lo = 1,
+            hi = 10,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptDoubleClick() => @{
+            key = "\"double_click_ms\"",
+            kind = "config.prefs.double_click_ms",
+            label = "Çift tıklama süresi",
+            unit = " ms",
+            lo = 100,
+            hi = 1500,
+            step = 50,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptTraceFrames() => @{
+            key = "\"trace_frames\"",
+            kind = "config.prefs.trace_frames",
+            label = "Kare izleme",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptTraceMetrics() => @{
+            key = "\"trace_metric_misses\"",
+            kind = "config.prefs.trace_metric_misses",
+            label = "Yazı ölçüsü izleme",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptJitter() => @{
+            key = "\"thread_jitter\"",
+            kind = "config.prefs.thread_jitter",
+            label = "İş parçacığı sarsıntısı",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptCounters() => @{
+            key = "\"worker_counters\"",
+            kind = "config.prefs.worker_counters",
+            label = "Donanım sayaçları",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowSwitch(),
+            limit = LimitMax()
+        }
+    | OptWrapColumns() => @{
+            key = "\"wrap_columns\"",
+            kind = "config.prefs.wrap_columns",
+            label = "Satır genişliği",
+            unit = " karakter",
+            lo = TEXT_COLUMNS_MIN_VALUE,
+            hi = TEXT_COLUMNS_MAX_VALUE,
+            step = 10,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptCursorShape() => @{
+            key = "\"cursor_shape\"",
+            kind = "config.prefs.cursor_shape",
+            label = "İmleç biçimi",
+            unit = "",
+            lo = 0,
+            hi = 1,
+            step = 1,
+            stepping = SteppingFixed(),
+            show = ShowCaret(),
+            limit = LimitMax()
+        }
+    | OptPeekLines() => @{
+            key = "\"peek_lines\"",
+            kind = "config.prefs.peek_lines",
+            label = "Önizleme satır sayısı",
+            unit = " satır",
+            lo = PEEK_LINES_MIN_VALUE,
+            hi = PEEK_LINES_MAX_VALUE,
+            step = 5,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
+    | OptPeekColumns() => @{
+            key = "\"peek_columns\"",
+            kind = "config.prefs.peek_columns",
+            label = "Önizleme satır genişliği",
+            unit = " karakter",
+            lo = PEEK_COLUMNS_MIN_VALUE,
+            hi = PEEK_COLUMNS_MAX_VALUE,
+            step = 10,
+            stepping = SteppingFixed(),
+            show = ShowNumber(),
+            limit = LimitMax()
+        }
 
-implement opt_min(o) =
-    case+ o of
-    | OptAutosaveOn() => 0
-    | OptAutosave() => 1
-    | OptWorkers() => 0
-    | OptSearch() => 1
-    | OptWrap() => 0
-    | OptTabCache() => 0
-    | OptClosedMax() => 1
-    | OptClosedMb() => 16
-    | OptTreeRow() => 20
-    | OptTreeIndent() => 8
-    | OptTipMs() => 0
-    | OptMergeScale() => 100
-    | OptMergeContext() => 0
-    | OptIndent() => 1
-    | OptPageLines() => 3
-    | OptWheelPx() => 8
-    | OptWheelRows() => 1
-    | OptDoubleClick() => 100
-    | OptTraceFrames() => 0
-    | OptTraceMetrics() => 0
-    | OptJitter() => 0
-    | OptCounters() => 0
-    | OptWrapColumns() => TEXT_COLUMNS_MIN_VALUE
-    | OptCursorShape() => 0
-    | OptPeekLines() => PEEK_LINES_MIN_VALUE
-    | OptPeekColumns() => PEEK_COLUMNS_MIN_VALUE
+implement opt_default(o) = opt_get(run_prefs_default(), o)
 
-implement opt_max(o) =
-    case+ o of
-    | OptAutosaveOn() => 1
-    | OptAutosave() => 600
-    | OptWorkers() => 32
-    | OptSearch() => 32
-    | OptWrap() => 1
-    | OptTabCache() => 1
-    | OptClosedMax() => 32
-    | OptClosedMb() => 256
-    | OptTreeRow() => 64
-    | OptTreeIndent() => 48
-    | OptTipMs() => 3000
-    | OptMergeScale() => 300
-    | OptMergeContext() => 20
-    | OptIndent() => 8
-    | OptPageLines() => 100
-    | OptWheelPx() => 200
-    | OptWheelRows() => 10
-    | OptDoubleClick() => 1500
-    | OptTraceFrames() => 1
-    | OptTraceMetrics() => 1
-    | OptJitter() => 1
-    | OptCounters() => 1
-    | OptWrapColumns() => TEXT_COLUMNS_MAX_VALUE
-    | OptCursorShape() => 1
-    | OptPeekLines() => PEEK_LINES_MAX_VALUE
-    | OptPeekColumns() => PEEK_COLUMNS_MAX_VALUE
+implement opt_min(o) = let
+    val sp = opt_spec(o)
+in
+    sp.lo
+end
 
-implement opt_key(o) =
-    case+ o of
-    | OptAutosaveOn() => "\"autosave_enabled\""
-    | OptAutosave() => "\"autosave_seconds\""
-    | OptWorkers() => "\"worker_threads\""
-    | OptSearch() => "\"search_threads\""
-    | OptWrap() => "\"parallel_wrap\""
-    | OptTabCache() => "\"tab_cache\""
-    | OptClosedMax() => "\"closed_tabs_max\""
-    | OptClosedMb() => "\"closed_tabs_mb\""
-    | OptTreeRow() => "\"tree_row_px\""
-    | OptTreeIndent() => "\"tree_indent_px\""
-    | OptTipMs() => "\"tooltip_delay_ms\""
-    | OptMergeScale() => "\"merge_scale_percent\""
-    | OptMergeContext() => "\"merge_context_lines\""
-    | OptIndent() => "\"indent_spaces\""
-    | OptPageLines() => "\"page_lines\""
-    | OptWheelPx() => "\"wheel_scroll_px\""
-    | OptWheelRows() => "\"wheel_scroll_rows\""
-    | OptDoubleClick() => "\"double_click_ms\""
-    | OptTraceFrames() => "\"trace_frames\""
-    | OptTraceMetrics() => "\"trace_metric_misses\""
-    | OptJitter() => "\"thread_jitter\""
-    | OptCounters() => "\"worker_counters\""
-    | OptWrapColumns() => "\"wrap_columns\""
-    | OptCursorShape() => "\"cursor_shape\""
-    | OptPeekLines() => "\"peek_lines\""
-    | OptPeekColumns() => "\"peek_columns\""
+implement opt_max(o) = let
+    val sp = opt_spec(o)
+in
+    sp.hi
+end
 
-implement opt_kind(o) =
-    case+ o of
-    | OptAutosaveOn() => "config.prefs.autosave_enabled"
-    | OptAutosave() => "config.prefs.autosave_seconds"
-    | OptWorkers() => "config.prefs.worker_threads"
-    | OptSearch() => "config.prefs.search_threads"
-    | OptWrap() => "config.prefs.parallel_wrap"
-    | OptTabCache() => "config.prefs.tab_cache"
-    | OptClosedMax() => "config.prefs.closed_tabs_max"
-    | OptClosedMb() => "config.prefs.closed_tabs_mb"
-    | OptTreeRow() => "config.prefs.tree_row_px"
-    | OptTreeIndent() => "config.prefs.tree_indent_px"
-    | OptTipMs() => "config.prefs.tooltip_delay_ms"
-    | OptMergeScale() => "config.prefs.merge_scale_percent"
-    | OptMergeContext() => "config.prefs.merge_context_lines"
-    | OptIndent() => "config.prefs.indent_spaces"
-    | OptPageLines() => "config.prefs.page_lines"
-    | OptWheelPx() => "config.prefs.wheel_scroll_px"
-    | OptWheelRows() => "config.prefs.wheel_scroll_rows"
-    | OptDoubleClick() => "config.prefs.double_click_ms"
-    | OptTraceFrames() => "config.prefs.trace_frames"
-    | OptTraceMetrics() => "config.prefs.trace_metric_misses"
-    | OptJitter() => "config.prefs.thread_jitter"
-    | OptCounters() => "config.prefs.worker_counters"
-    | OptWrapColumns() => "config.prefs.wrap_columns"
-    | OptCursorShape() => "config.prefs.cursor_shape"
-    | OptPeekLines() => "config.prefs.peek_lines"
-    | OptPeekColumns() => "config.prefs.peek_columns"
+implement opt_key(o) = let
+    val sp = opt_spec(o)
+in
+    sp.key
+end
+
+implement opt_kind(o) = let
+    val sp = opt_spec(o)
+in
+    sp.kind
+end
 
 (* v brought into the range of o: the one bound check of a stored choice. *)
 fun opt_clamp{i:int}(o: Opt, x: int(i)): OptValue = let

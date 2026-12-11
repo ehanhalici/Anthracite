@@ -252,6 +252,42 @@ fun opt_kind(o: Opt): string
 fun opt_default(o: Opt): OptValue
 fun opt_min(o: Opt): OptValue
 fun opt_max(o: Opt): OptValue
+
+(* How a choice is shown: a switch (0 or 1), a number, or the caret's shape by name. *)
+datatype OptShow =
+    | ShowSwitch
+    | ShowNumber
+    | ShowCaret
+
+(* How a "+" or "-" press steps a choice: by its step, or (the autosave pause) by a step that
+   grows with the value. *)
+datatype OptStepping =
+    | SteppingFixed
+    | SteppingGrowing
+
+(* The most a choice can be set to in the window: its own maximum, or the machine's cores. *)
+datatype OptLimit =
+    | LimitMax
+    | LimitCores
+
+(* Everything one choice is, in one record (options.hats opt_spec): its name in config.json
+   (quoted) and the name a rejected value is logged under, the window's label and unit, its
+   range, the step of a press, how it is shown and how far it can go. The default lives in
+   run_prefs_default. *)
+typedef OptSpec = @{
+    key = string,
+    kind = string,
+    label = string,
+    unit = string,
+    lo = OptValue,
+    hi = OptValue,
+    step = OptValue,
+    stepping = OptStepping,
+    show = OptShow,
+    limit = OptLimit
+}
+
+fun opt_spec(o: Opt): OptSpec
 (* The renderer's share of the choices; editor_look_default is that of run_prefs_default. *)
 fun editor_look(run: RunPrefs): EditorLook
 fun editor_look_default(): EditorLook
