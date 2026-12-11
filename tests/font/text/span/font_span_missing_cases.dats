@@ -1,6 +1,8 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -56,7 +58,7 @@ in
 end
 
 fun drawn{n:nat}(f: !Font, r: !Rend, layout: !FontSpanLayoutOf(n)): bool =
-    ready(font_span_draw(f, r, layout, 30.0, 70.0, 0xFFFFFFFFu))
+    ready(font_span_paint(f, r, layout, PaintWhole, 30.0, 70.0, 0xFFFFFFFFu))
 
 fun missing_part{n:nat}(layout: !FontSpanLayoutOf(n), index: int): @(bool, FontSpanPart) = let
     val+ FontSpanLayout(a, items, runs, rows, order, count, width, direction) = layout

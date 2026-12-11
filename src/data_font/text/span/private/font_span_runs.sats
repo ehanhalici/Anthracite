@@ -18,15 +18,6 @@ fun font_span_runs_check{n,i:nat | i < n}(
     index: int(i),
     f: !Font
 ): FontRunStatus
-fun font_span_runs_draw{n,i:nat | i < n}(
-    runs: !FontSpanRunsOf(n),
-    index: int(i),
-    f: !Font,
-    r: !Rend,
-    x: double,
-    y: double,
-    color: uint
-): FontRunExtent
 fun font_span_runs_dispose{n:nat}(runs: FontSpanRunsOf(n)): void
 (* Accumulate logical cluster advances, independently of visual bidi order. *)
 (* One flag byte and one advance word per source offset 0..length: L+1 <= c (a size) and 4*L+4 <= d. *)

@@ -1,6 +1,8 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -78,7 +80,7 @@ fun examined{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n)): Nat = let
             andalso ieq(second.sourceStart, 8)
             andalso ieq(second.sourceEnd, 14)
             andalso ieq(font_span_direction(layout), 0)
-            andalso ready(font_span_draw(f, r, layout, 20.0, 40.0, 0xFFFFFFFFu))
+            andalso ready(font_span_paint(f, r, layout, PaintWhole, 20.0, 40.0, 0xFFFFFFFFu))
     val () = font_span_dispose(layout)
 in
     test_miss(ok)
@@ -103,7 +105,7 @@ end
 fun empty_checked{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n)): Nat = let
     val ok =
         ieq(font_span_width(layout), 0)
-            andalso ready(font_span_draw(f, r, layout, 20.0, 40.0, 0xFFFFFFFFu))
+            andalso ready(font_span_paint(f, r, layout, PaintWhole, 20.0, 40.0, 0xFFFFFFFFu))
     val () = font_span_dispose(layout)
 in
     test_miss(ok)

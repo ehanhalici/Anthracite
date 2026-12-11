@@ -1,6 +1,8 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -85,7 +87,7 @@ in
         andalso ieq(primary.font, 91)
         andalso ieq(fallback.font, 92)
         andalso ieq(font_span_width(layout), 617)
-        andalso ready(font_span_draw(f, r, layout, 20.0, 220.0, 0xFFFFFFFFu))
+        andalso ready(font_span_paint(f, r, layout, PaintWhole, 20.0, 220.0, 0xFFFFFFFFu))
 end
 
 fun cluster{n:nat}(f: !Font, r: !Rend, layout: !FontSpanLayoutOf(n)): bool = let
@@ -101,7 +103,7 @@ in
         andalso ieq(last.start, 2)
         andalso ieq(last.sourceStart, 3)
         andalso ieq(last.sourceEnd, 4)
-        andalso ready(font_span_draw(f, r, layout, 20.0, 250.0, 0xFFFFFFFFu))
+        andalso ready(font_span_paint(f, r, layout, PaintWhole, 20.0, 250.0, 0xFFFFFFFFu))
 end
 
 fun examined{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n), count: int): Nat = let

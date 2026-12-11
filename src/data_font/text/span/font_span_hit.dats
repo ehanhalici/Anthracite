@@ -3,6 +3,8 @@
 staload "data_font/resources/font_hit.sats"
 staload "data_font/text/span/font_span_hit.sats"
 staload "data_font/raster/font_position.sats"
+staload "data_font/glyph/position/glyph_position_types.sats"
+#include "data_font/text/span/font_span_fold.hats"
 #include "foundation/checked_ix.hats"
 
 fun queried{b:bool}(
@@ -35,7 +37,7 @@ in
     result
 end
 
-fun part{n,i:nat | i < n}(
+fun placed{n,i:nat | i < n}(
     runs: !FontSpanRunsOf(n),
     i: int(i),
     p: FontSpanPart,
@@ -53,47 +55,31 @@ fun part{n,i:nat | i < n}(
     | SpanLineEndPart() => best
     | SpanSkipPart() => best
 
-(* The part named by an order word is parsed once against the part count; out of range contributes no hit. *)
-fun ordered_hit{n:nat}(
-    layout: !FontSpanLayoutOf(n),
-    word: I32,
-    query: TextQuery,
-    best: TextHit
-): TextHit = let
-    val+ FontSpanLayout(a, items, runs, parts, unused, count, width, direction) = layout
-in
-    if word >= 0 then (
-        if word < count then
-            part(runs, word, font_span_part_at(layout, word), query, best)
-        else
-            best
-    ) else
-        best
-end
+(* The walk's plain value: the query every part is asked. *)
+typedef Probe = TextQuery
 
-fun walk{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_MAX} .<m>. (
-    left: int(m),
-    layout: !FontSpanLayoutOf(n),
-    order: !BufN(c),
-    query: TextQuery,
-    i: int(i),
-    best: TextHit
-): TextHit =
-    if left = 0 then
-        best
-    else
-        walk(
-            left - 1,
-            layout,
-            order,
-            query,
-            i + 1,
-            ordered_hit(layout, bufn_get32(order, i), query, best)
-        )
+implement font_span_fold$step<TextHit,FontSpanNone,FontSpanNone,Probe> (
+    fe,
+    re,
+    query,
+    runs,
+    row,
+    p,
+    best
+) = placed(runs, row, p, query, best)
+
+implement font_span_fold$bad<TextHit> (best) = best
 
 implement font_span_hit(layout, query) = let
-    val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
-    val result = walk(n, layout, order, query, 0, @{distance = SIGNED_INT_MAX_VALUE, value = 0})
+    var none = FontSpanNone()
+    var q: Probe = query
+    val result = font_span_fold<TextHit,FontSpanNone,FontSpanNone,Probe>(
+        none,
+        none,
+        q,
+        layout,
+        @{distance = SIGNED_INT_MAX_VALUE, value = 0}
+    )
 in
     checked_nat("font_span_hit", result.value)
 end

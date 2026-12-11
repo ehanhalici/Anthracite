@@ -4,6 +4,7 @@ staload "data_font/resources/font_paint.sats"
 staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
+#include "data_font/text/span/font_span_fold.hats"
 
 fun paint_slot{b:bool}(
     slot: !option_vt(FontNativeRun, b),
@@ -89,60 +90,33 @@ fun part{n,i:nat | i < n}(
         end
     | SpanTextPart() => slot(runs, i, f, r, paint, x + n_i2d(p.x) / 64.0, y, c)
 
-(* The part named by an order word is parsed once against the part count; out of range is a graph failure. *)
-fun ordered_part{n:nat}(
-    f: !Font,
-    r: !Rend,
-    layout: !FontSpanLayoutOf(n),
-    word: I32,
-    paint: TextPaint,
-    x: double,
-    y: double,
-    c: uint
-): FontRunStatus = let
-    val+ FontSpanLayout(a, items, runs, rows, unused, count, w, d) = layout
-in
-    if word >= 0 then (
-        if word < count then
-            part(f, r, runs, word, font_span_part_at(layout, word), paint, x, y, c)
-        else
-            FontRunGraph()
-    ) else
-        FontRunGraph()
-end
+typedef Painter = @{
+    paint = TextPaint,
+    x = double,
+    y = double,
+    c = uint
+}
 
-fun walk{m,n,i,k:nat | 4 * (i + m) <= k; k <= SZ_MAX} .<m>. (
-    left: int(m),
-    f: !Font,
-    r: !Rend,
-    layout: !FontSpanLayoutOf(n),
-    order: !BufN(k),
-    paint: TextPaint,
-    x: double,
-    y: double,
-    c: uint,
-    i: int(i)
-): FontRunStatus =
-    if left = 0 then
-        FontRunReady()
-    else let
-        val status = ordered_part(f, r, layout, bufn_get32(order, i), paint, x, y, c)
-    in
-        case+ status of
-        | FontRunReady() => walk(left - 1, f, r, layout, order, paint, x, y, c, i + 1)
-        | FontRunFace() => status
-        | FontRunScale() => status
-        | FontRunOverflow() => status
-        | FontRunRaster() => status
-        | FontRunGraph() => status
-    end
+implement font_span_fold$step<FontRunStatus,Font,Rend,Painter> (f, r, e, runs, row, p, status) =
+    part(f, r, runs, row, p, e.paint, e.x, e.y, e.c)
+
+implement font_span_fold$bad<FontRunStatus> (status) = FontRunGraph()
+
+implement font_span_fold$live<FontRunStatus> (status) =
+    case+ status of
+    | FontRunReady() => FontSpanGo()
+    | FontRunFace() => FontSpanStop()
+    | FontRunScale() => FontSpanStop()
+    | FontRunOverflow() => FontSpanStop()
+    | FontRunRaster() => FontSpanStop()
+    | FontRunGraph() => FontSpanStop()
 
 implement font_span_paint(f, r, layout, paint, x, y, c) = let
-    val+ FontSpanLayout(a, items, runs, rows, order, n, w, d) = layout
     val status = font_span_check(f, layout)
+    var e: Painter = @{paint = paint, x = x, y = y, c = c}
 in
     case+ status of
-    | FontRunReady() => walk(n, f, r, layout, order, paint, x, y, c, 0)
+    | FontRunReady() => font_span_fold<FontRunStatus,Font,Rend,Painter>(f, r, e, layout, status)
     | FontRunFace() => status
     | FontRunScale() => status
     | FontRunOverflow() => status

@@ -33,14 +33,6 @@ fun font_span_from_analysis(
 fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): FontSpanWidth
 (* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
 fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): [d:int | d >= 0; d <= 1] int(d)
-fun font_span_draw{n:nat}(
-    f: !Font,
-    r: !Rend,
-    layout: !FontSpanLayoutOf(n),
-    x: double,
-    baseline: double,
-    color: uint
-): FontRunStatus
 fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
 fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)): FontRunStatus
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.

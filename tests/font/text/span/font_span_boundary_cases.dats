@@ -1,6 +1,8 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/text/span/private/font_span_work.sats"
@@ -97,7 +99,7 @@ fun funexamined{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n)): Nat = l
             andalso igt(font_span_width(layout), 0)
             andalso ieq(row.sourceStart, 0)
             andalso ieq(row.sourceEnd, 4)
-            andalso ready(font_span_draw(f, r, layout, 30.0, 70.0, 0xFFFFFFFFu))
+            andalso ready(font_span_paint(f, r, layout, PaintWhole, 30.0, 70.0, 0xFFFFFFFFu))
     val () = font_span_dispose(layout)
 in
     if ok then 0 else 1
@@ -123,7 +125,7 @@ fun examined{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n)): Nat = let
             andalso ieq(row.sourceStart, 0)
             andalso ieq(row.sourceEnd, 6)
             andalso ieq(row.x, 0)
-            andalso ready(font_span_draw(f, r, layout, 30.0, 70.0, 0xFFFFFFFFu))
+            andalso ready(font_span_paint(f, r, layout, PaintWhole, 30.0, 70.0, 0xFFFFFFFFu))
     val () = println!(
         "event=native_span_arabic width=",
         font_span_width(layout),
@@ -211,7 +213,7 @@ fun stale_examined{n:nat}(f: !Font, r: !Rend, layout: FontSpanLayoutOf(n)): Nat 
     val ok =
         loaded
             andalso face_error(font_span_check(f, layout))
-            andalso face_error(font_span_draw(f, r, layout, 30.0, 100.0, 0xFFFFFFFFu))
+            andalso face_error(font_span_paint(f, r, layout, PaintWhole, 30.0, 100.0, 0xFFFFFFFFu))
     val () = font_span_dispose(layout)
 in
     if ok then 0 else 1

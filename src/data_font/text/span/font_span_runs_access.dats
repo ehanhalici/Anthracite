@@ -64,28 +64,6 @@ in
     result
 end
 
-fun draw(
-    slot: !FontSpanSlot,
-    f: !Font,
-    r: !Rend,
-    x: double,
-    y: double,
-    color: uint
-): FontRunExtent =
-    case+ slot of
-    | None_vt() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0, drawn = 0}
-    | Some_vt(run) => font_draw_native_run(f, r, run, x, y, color)
-
-implement font_span_runs_draw(runs, index, f, r, x, y, color) = let
-    val+ @FontSpanRuns(pf, gc | p, n) = runs
-    val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(index))
-    val result = draw(!cell, f, r, x, y, color)
-    prval () = pf := restore(at)
-    prval () = fold@(runs)
-in
-    result
-end
-
 fun cluster_interior{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     flags: !BufN(c),

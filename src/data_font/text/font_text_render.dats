@@ -2,6 +2,8 @@
 #include "data_font/text/font_text_pixels.hats"
 #include "foundation/arith_strict.hats"
 #include "data_font/text/font_text_frame.hats"
+staload "data_font/resources/font_paint.sats"
+staload "data_font/text/span/font_span_paint.sats"
 staload "data_font/text/private/font_text_dispatch.sats"
 
 typedef FontTextDrawAt = @{
@@ -12,7 +14,7 @@ typedef FontTextDrawAt = @{
 
 implement font_text_frame$body<FontTextPixels,Rend,FontTextDrawAt> (f, cache, n, r, at) = let
     val+ FontTextCache(key, layout, px, tail) = cache
-    val outcome = font_span_draw(f, r, layout, at.x, at.y, at.color)
+    val outcome = font_span_paint(f, r, layout, PaintWhole, at.x, at.y, at.color)
 in
     font_text_raster_pixels(outcome, pixels(font_span_width(layout)))
 end

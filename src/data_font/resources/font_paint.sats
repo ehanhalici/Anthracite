@@ -30,6 +30,8 @@ macdef PaintGlyphs(range) = @{
     height = 0,
     weight = WeightRegular()
 }
+(* Every glyph of the layout, no selection: the whole of the source (a glyph's source start is a Nat below it). *)
+macdef PaintWhole = PaintGlyphs(@{start = 0, finish = 2147483647})
 macdef PaintGlyphsOf(range, weight) = @{
     selection = false,
     range = ,(range),
