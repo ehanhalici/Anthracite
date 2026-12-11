@@ -19,8 +19,9 @@ fun visual_draw_slice{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w)
-(* The same with a weight: a strong slice is also drawn one pixel to the right. *)
-fun visual_draw_weighted{nD1,tD1:nat}(
+(* The same in a face style: each glyph is drawn once, in that style (font_glyph_id), at the
+   regular layout's positions. *)
+fun visual_draw_styled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -31,7 +32,7 @@ fun visual_draw_weighted{nD1,tD1:nat}(
     scroll: int,
     lh: int,
     ph: int,
-    weight: TextWeight,
+    style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w)

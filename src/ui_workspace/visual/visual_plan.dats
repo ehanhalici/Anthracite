@@ -111,7 +111,7 @@ fun painted(
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val x = base_x(layout, row, key.width, colx)
     val baseline = if paint.selection then y else iadd(y, row.ascent)
-    (* One pass at the run's weight: a strong run reads its emboldened glyphs. *)
+    (* One pass in the run's face style: a styled run reads its style face's glyphs. *)
     val status = font_span_paint(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
     val units = font_span_width(layout)
 in

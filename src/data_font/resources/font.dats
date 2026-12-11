@@ -52,6 +52,11 @@ staload "data_font/resources/font_registry.sats"
 #define FONT_CFF_STACK_WORDS 64
 #define FONT_CFF_STACK_BYTES 256
 
+(* A style face of the primary face: its bytes, tables, glyph locations and CFF context, the
+   parts a swap trades with the primary's (no character map: the glyph id is the primary's). *)
+datavtype StyleFace_ =
+    STYLE_FACE of @{file = Buf, info = SfntMetadata, loca = SfntLoca, cff_ctx = SfntCffContext}
+
 datavtype Font_ =
     FONT of @{
         file = Buf,
@@ -62,6 +67,9 @@ datavtype Font_ =
         fb_file = Option_vt(Buf),
         sy_file = Option_vt(Buf),
         em_file = Option_vt(Buf),
+        strong_face = Option_vt(StyleFace_),
+        italic_face = Option_vt(StyleFace_),
+        light_face = Option_vt(StyleFace_),
         info = SfntMetadata,
         fb_info = SfntMetadata,
         sy_info = SfntMetadata,

@@ -22,14 +22,26 @@ typedef gmet = @{
     ok = Toggle
 }
 
-(* How heavy a glyph looks. A strong glyph is the same outline grown outward by a stroke of
-   synthetic emboldening (data_font/raster/private/font_embolden.sats) before it is scanned: its
-   ink widens on both sides of the regular one and stays centred on it, its advance does not
-   change, and it has its own glyph cache entry and atlas cell. Nullary constructors only: the
-   weight is an unboxed word inside the paint record and the cache key. *)
-datatype TextWeight =
-      WeightRegular
-    | WeightStrong
+(* The face a glyph is drawn in. Shaping and layout always read the regular face; a styled glyph
+   of the primary face takes its outline from the style face loaded for that style (StyleFace),
+   the same glyph id, with the same advance. A glyph with no style face of its own: a strong one
+   is the regular outline grown outward by a stroke of synthetic emboldening
+   (data_font/raster/private/font_embolden.sats) before it is scanned, its ink centred on the
+   regular ink; an italic or light one is the regular glyph. Every glyph drawn differently from
+   the regular one has its own glyph cache entry and atlas cell. Nullary constructors only: the
+   style is an unboxed word inside the paint record and the cache key. *)
+datatype FaceStyle =
+      FaceRegular
+    | FaceStrong
+    | FaceItalic
+    | FaceLight
+
+(* The style faces of the primary face: IBM Plex Mono SemiBold, Light Italic and Light beside
+   its Regular. *)
+datatype StyleFace =
+      StyleFaceStrong
+    | StyleFaceItalic
+    | StyleFaceLight
 
 (* The listing keeps 16 bytes per face in a Buf (at most SZ_MAX bytes), so a table of more than
    EMBEDDED_FONTS_MAX faces is not read (the count is 0). *)
@@ -59,9 +71,19 @@ fun font_use_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): Fac
 fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
 fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
 fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
+(* A style face of the loaded primary face. It is taken only when its glyphs are the primary's
+   (the same glyph count and units per em); loading another primary face drops it. *)
+fun font_use_style_face(
+    f: !Font,
+    face: StyleFace,
+    path: string,
+    file: Option_vt(Answer(nk_file))
+): FaceUse
+fun font_has_style_face(f: !Font, face: StyleFace): bool
 
-(* The build's default embedded face, then any other embedded face; false when none loads (the
-   shell then asks fontconfig). *)
+(* The build's default embedded face (IBM Plex Mono Regular) with its embedded style faces, then
+   any other embedded face (without style faces); false when none loads (the shell then asks
+   fontconfig). A style face that does not load leaves its style to the regular face. *)
 fun font_load_embedded_default(f: !Font): FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font): bool

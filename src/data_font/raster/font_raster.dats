@@ -70,13 +70,13 @@ in
     @{x = n_i2d(ref.minx) - left / sc1, y = n_i2d(ref.maxy) + up / sc1, left = left, up = up}
 end
 
-(* The box of the outline at the weight: a strong outline grows by the stroke after the regular box
-   (ref) is taken, so the glyph box (bw, bh, bx, top) holds the grown ink; the advance stays the
-   face's. *)
-fun weighed_box(f: !Font, weight: TextWeight, npts: PointCount, ref: OutlineBox): OutlineBox =
-    case+ weight of
-    | WeightRegular() => ref
-    | WeightStrong() => let
+(* The box of the outline as drawn: an emboldened outline grows by the stroke after the regular
+   box (ref) is taken, so the glyph box (bw, bh, bx, top) holds the grown ink; the advance stays
+   the face's. *)
+fun weighed_box(f: !Font, draw: OutlineDraw, npts: PointCount, ref: OutlineBox): OutlineBox =
+    case+ draw of
+    | OutlineAsIs() => ref
+    | OutlineEmboldened() => let
             val () = outline_embolden(f)
         in
             outline_box(f, npts)
@@ -88,11 +88,11 @@ fun ttf_glyph_bitmap(
     sc1: double,
     ax: GlyphAdvance,
     npts: PointCount,
-    weight: TextWeight,
+    draw: OutlineDraw,
     g: &gmet >> _
 ): void = let
     val ref = outline_box(f, npts)
-    val ink = weighed_box(f, weight, npts, ref)
+    val ink = weighed_box(f, draw, npts, ref)
     val o = box_origin(ref, ink, sc1)
     val bw = glyph_box_side((n_i2d(ink.maxx) - o.x) * sc1)
     val bh = glyph_box_side((o.y - n_i2d(ink.miny)) * sc1)
@@ -114,7 +114,7 @@ end
 fun raster_outline{g:nat}(
     f: !Font,
     r: !Rend,
-    weight: TextWeight,
+    draw: OutlineDraw,
     gid: int(g),
     g: &gmet >> _
 ): void = let
@@ -130,10 +130,10 @@ in
     if npts <= 0 then
         fill_g(g, ax, 0, 0, 0, 0, 0, 0)
     else
-        ttf_glyph_bitmap(f, r, sc1, ax, npts, weight, g)
+        ttf_glyph_bitmap(f, r, sc1, ax, npts, draw, g)
 end
 
 (* The glyph id is a proven natural from the cmap (or the checked atlas key): the outline path reads it as is. *)
-implement raster_ttf(f, r, gid, g) = raster_outline(f, r, WeightRegular(), gid, g)
+implement raster_ttf(f, r, gid, g) = raster_outline(f, r, OutlineAsIs(), gid, g)
 
-implement raster_glyph(f, r, weight, gid, g) = raster_outline(f, r, weight, gid, g)
+implement raster_glyph(f, r, draw, gid, g) = raster_outline(f, r, draw, gid, g)

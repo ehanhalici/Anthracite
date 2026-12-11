@@ -1,12 +1,15 @@
-(* Synthetic bold: a glyph rasterized regular and strong at the same size, through the real glyph
-   path (font_glyph_id, the glyph cache and the atlas). For each glyph the strong one must
+(* Synthetic bold: a glyph of a face with no style faces (a fallback face: here the symbol face,
+   beside the embedded IBM Plex Mono primary with its style faces) rasterized regular and strong at
+   the same size, through the real glyph path (font_glyph_id, the glyph cache and the atlas). For
+   each glyph the strong one must
      - carry more ink than the regular one, and cover every pixel the regular one covers fully;
      - keep its ink centred: its centre of mass within half a pixel of the regular one's
        horizontally (the outline grows on both sides, it does not drift right), and within a pixel
        vertically;
      - keep the advance (the monospace cell and the layout do not change);
-     - have its own cache entry and atlas cell, while the regular glyph read again hits its entry.
-   Arguments: face files (TrueType and, when given, CFF), each checked at 12, 16 and 24 px.
+     - have its own cache entry and atlas cell, while the regular glyph read again hits its entry;
+   and the italic and light glyphs of that face are the regular one (its cache entry and cell).
+   Arguments: face files, each loaded as the symbol face and checked at 12, 16 and 24 px.
    An ASCII picture of each pair is printed with `show` as the first argument. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -181,9 +184,9 @@ in
 end
 
 (* ---- one glyph ---- *)
-fun read(f: !Font, r: !Rend, weight: TextWeight, gid: int, errors: &Nat >> _): gmet = let
+fun read(f: !Font, r: !Rend, style: FaceStyle, gid: int, errors: &Nat >> _): gmet = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
-    val status = font_glyph_id(f, r, GlyphPrimaryFace(), weight, gid, g)
+    val status = font_glyph_id(f, r, GlyphSymbolFace(), style, gid, g)
     val ready =
         case+ status of
         | GlyphRasterReady() => is_on(g.ok)
@@ -196,10 +199,15 @@ end
 
 fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
     var errors: Nat = 0
+    (* The symbol face's own character map: it is installed while its glyph is looked up. *)
+    val () = swap_sy(f)
     val gid = cmap_gid(f, cp)
-    val a = read(f, r, WeightRegular(), gid, errors)
-    val b = read(f, r, WeightStrong(), gid, errors)
-    val again = read(f, r, WeightRegular(), gid, errors)
+    val () = swap_sy(f)
+    val a = read(f, r, FaceRegular(), gid, errors)
+    val b = read(f, r, FaceStrong(), gid, errors)
+    val again = read(f, r, FaceRegular(), gid, errors)
+    val italic = read(f, r, FaceItalic(), gid, errors)
+    val light = read(f, r, FaceLight(), gid, errors)
     val ra = ink(f, a, b)
     val rb = ink(f, b, a)
     val cxa = ra.mx / ra.sum
@@ -219,6 +227,11 @@ fun pair(f: !Font, r: !Rend, cp: int, ppem: int, pictures: bool): Nat = let
             andalso ieq(again.y0, a.y0)
             andalso ieq(again.bw, a.bw)
             andalso (ine(b.x0, a.x0) orelse ine(b.y0, a.y0))
+    val shared =
+        ieq(italic.x0, a.x0)
+            andalso ieq(italic.y0, a.y0)
+            andalso ieq(light.x0, a.x0)
+            andalso ieq(light.y0, a.y0)
     val () = println!(
         "event=glyph_bold cp=",
         cp,
@@ -266,6 +279,7 @@ in
         + test_miss(advance)
         + test_miss(wider)
         + test_miss(cached)
+        + test_miss(shared)
 end
 
 fun at_size(f: !Font, r: !Rend, ppem: int, pictures: bool): Nat = let
@@ -289,7 +303,9 @@ fun strength(): Nat =
 
 fun face(r: !Rend, path: string, pictures: bool): Nat = let
     val f = font_open()
-    val loaded = font_use_file(f, path)
+    val primary = font_load_embedded_default(f)
+    val styled = font_has_style_face(f, StyleFaceStrong())
+    val loaded = primary.used andalso styled andalso font_use_symbol_file(f, path)
     val () = println!("event=glyph_bold_face loaded=", (if loaded then "1" else "0"): string)
     var errors: Nat = test_miss(loaded)
     val () =

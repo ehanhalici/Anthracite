@@ -47,7 +47,7 @@ in
             p,
             @{face = face, font = font, generation = 0},
             @{start = 0, finish = 2147483647},
-            WeightRegular(),
+            FaceRegular(),
             50.25,
             72.5,
             col_white()

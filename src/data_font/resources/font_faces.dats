@@ -176,6 +176,27 @@ in
         end
 end
 
+(* A style face reads no character map and needs no native shaping: only its outlines are
+   drawn, in the primary's place (swap_style). *)
+implement font_use_style_face(f, face, path, file) = let
+    var note = SfntNoteNone()
+in
+    case+ open_face(path, file, note) of
+    | ~RejectedSfnt(error) => face_refused(error, note)
+    | ~LoadedSfnt(loaded) => let
+            val+ ~SfntFace(b, info, loca) = loaded
+        in
+            if install_style(f, face, b, info, loca) then let
+                val () = clear_atlas(f)
+                val () = clear_cache(f)
+                val () = drop_tex(f)
+            in
+                face_used(note, SfntBindAccepted())
+            end else
+                @{used = false, note = note, bind = SfntBindAccepted()}
+        end
+end
+
 (* The fallback face for a primary face that has none comes from fontconfig, which the
    shell asks (core_runtime/text_engine_startup: workspace_system_fallback). *)
 implement font_has_fallback(f) = font_has_fb(f)
@@ -190,6 +211,8 @@ end
 
 fun commit_font(f: !Font, face: SfntFace): SfntBind = let
     val+ ~SfntFace(b, info, loca) = face
+    (* The style faces belong to the face being replaced. *)
+    val () = drop_style_faces(f)
     val () = put_file(f, b)
     val () = install_face_metrics(f, info)
     val bind = install_face_tables(f, info, loca)

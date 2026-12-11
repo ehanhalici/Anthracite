@@ -24,7 +24,7 @@ fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void 
                 kind = CachePrimaryGlyph(),
                 value = (65 + imul(i, 1024)),
                 ppem = 16,
-                weight = WeightRegular()
+                style = FaceRegular()
             },
             g
         )
@@ -40,7 +40,7 @@ fun one(f: !Font, i: int, expected: int): Nat = let
             kind = CachePrimaryGlyph(),
             value = (65 + imul(i, 1024)),
             ppem = 16,
-            weight = WeightRegular()
+            style = FaceRegular()
         },
         g
     )

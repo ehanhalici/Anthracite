@@ -384,6 +384,128 @@ implement font_has_em(f) =
             h
         end
 
+(* The installed face's bytes and tables trade places with the held style face's. *)
+fun face_exchange(
+    file: &Buf >> _,
+    info: &SfntMetadata >> _,
+    loca: &SfntLoca >> _,
+    cff_ctx: &SfntCffContext >> _,
+    held: &Option_vt(StyleFace_) >> _
+): void =
+    case+ held of
+    | @Some_vt(face) => let
+            val () =
+                case+ face of
+                | @STYLE_FACE(t) => let
+                        val tf = t.file
+                        val () = t.file := file
+                        val () = file := tf
+                        val ti = t.info
+                        val () = t.info := info
+                        val () = info := ti
+                        val tl = t.loca
+                        val () = t.loca := loca
+                        val () = loca := tl
+                        val tc = t.cff_ctx
+                        val () = t.cff_ctx := cff_ctx
+                        val () = cff_ctx := tc
+                    in
+                        fold@(face)
+                    end
+        in
+            fold@(held)
+        end
+    | None_vt() => ()
+
+implement swap_style(f, face) =
+    case+ f of
+    | @FONT(s) => let
+            val () =
+                case+ face of
+                | StyleFaceStrong() =>
+                    face_exchange(s.file, s.info, s.loca, s.cff_ctx, s.strong_face)
+                | StyleFaceItalic() =>
+                    face_exchange(s.file, s.info, s.loca, s.cff_ctx, s.italic_face)
+                | StyleFaceLight() => face_exchange(s.file, s.info, s.loca, s.cff_ctx, s.light_face)
+        in
+            fold@(f)
+        end
+
+(* The glyphs of a style face are the primary's when the counts and units per em agree. *)
+fun same_glyphs(primary: SfntMetadata, info: SfntInfo): bool =
+    primary.present
+        andalso ieq(primary.info.glyphs, info.glyphs)
+        andalso ieq(primary.info.units, info.units)
+
+fun style_built(b0: Buf, info: SfntInfo, loca: SfntLoca): StyleFace_ = let
+    val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
+in
+    STYLE_FACE(@{file = b, info = @{present = true, info = info}, loca = loca, cff_ctx = cff_ctx})
+end
+
+fun style_put(held: &Option_vt(StyleFace_) >> _, face: StyleFace_): void = let
+    val old = held
+    val () = held := Some_vt(face)
+in
+    release_style(old)
+end
+
+fun style_drop(held: &Option_vt(StyleFace_) >> _): void = let
+    val old = held
+    val () = held := None_vt()
+in
+    release_style(old)
+end
+
+implement install_style(f, face, b, info, loca) =
+    case+ f of
+    | @FONT(s) =>
+        if same_glyphs(s.info, info) andalso ieq(buf_len(b), info.image) then let
+            val built = style_built(b, info, loca)
+            val () =
+                case+ face of
+                | StyleFaceStrong() => style_put(s.strong_face, built)
+                | StyleFaceItalic() => style_put(s.italic_face, built)
+                | StyleFaceLight() => style_put(s.light_face, built)
+        in
+            fold@(f);
+            true
+        end else let
+            val () = fold@(f)
+            val () = buf_free(b)
+            val () = sfnt_loca_free(loca)
+        in
+            false
+        end
+
+implement drop_style_faces(f) =
+    case+ f of
+    | @FONT(s) => let
+            val () = style_drop(s.strong_face)
+            val () = style_drop(s.italic_face)
+            val () = style_drop(s.light_face)
+        in
+            fold@(f)
+        end
+
+fun held_style(held: !Option_vt(StyleFace_)): bool =
+    case+ held of
+    | Some_vt(_) => true
+    | None_vt() => false
+
+implement font_has_style_face(f, face) =
+    case+ f of
+    | @FONT(s) => let
+            val h =
+                case+ face of
+                | StyleFaceStrong() => held_style(s.strong_face)
+                | StyleFaceItalic() => held_style(s.italic_face)
+                | StyleFaceLight() => held_style(s.light_face)
+        in
+            fold@(f);
+            h
+        end
+
 implement drop_tex(f) =
     case+ f of
     | @FONT(s) => let

@@ -631,21 +631,8 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     val plain = visual_draw_slice(f, r, d, 0, dlen, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
     val plain_quads = performance_value(PERF_GL_QUADS)
     val () = performance_reset()
-    val strong = visual_draw_weighted(
-        f,
-        r,
-        d,
-        0,
-        dlen,
-        20,
-        20,
-        0,
-        24,
-        440,
-        WeightStrong(),
-        0xFFFFFFFFu,
-        scratch
-    )
+    val strong =
+        visual_draw_styled(f, r, d, 0, dlen, 20, 20, 0, 24, 440, FaceStrong(), 0xFFFFFFFFu, scratch)
     val strong_quads = performance_value(PERF_GL_QUADS)
     val () = println!("event=strong_one_pass plain=", plain_quads, " strong=", strong_quads)
     val () = performance_enable(0)

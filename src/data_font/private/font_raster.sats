@@ -8,5 +8,13 @@ staload "data_font/glyph/core/glyph_component.sats"
 
 (* The regular glyph gid of the installed face (the character path of font_glyph). *)
 fun raster_ttf(f: !Font, r: !Rend, gid: Nat, g: &gmet >> _): void
-(* Glyph gid at the given weight: a strong glyph's outline is emboldened before it is scanned. *)
-fun raster_glyph(f: !Font, r: !Rend, weight: TextWeight, gid: Nat, g: &gmet >> _): void
+
+(* How the installed face's outline is drawn: as the face has it, or grown outward by the stroke
+   of synthetic emboldening (a strong glyph of a face with no strong face of its own). *)
+datatype OutlineDraw =
+      OutlineAsIs
+    | OutlineEmboldened
+
+(* Glyph gid of the installed face, drawn so: an emboldened outline is grown before it is
+   scanned. *)
+fun raster_glyph(f: !Font, r: !Rend, draw: OutlineDraw, gid: Nat, g: &gmet >> _): void

@@ -120,13 +120,32 @@ fun load_embedded_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
             load_embedded_from(rem - 1, f, index + 1, use)
     end
 
-(* The build-time default face first, then any other embedded face. *)
+(* The style faces of the default face, embedded beside it (cmake/EmbeddedFonts.cmake). *)
+fun style_face_ref(face: StyleFace): string =
+    case+ face of
+    | StyleFaceStrong() => "embedded:IBMPlexMono-SemiBold"
+    | StyleFaceItalic() => "embedded:IBMPlexMono-LightItalic"
+    | StyleFaceLight() => "embedded:IBMPlexMono-Light"
+
+(* A style face that does not load leaves its style to the regular face (font_has_style_face
+   tells). *)
+fun load_style(f: !Font, face: StyleFace): void = let
+    val use = font_use_style_face(f, face, style_face_ref(face), None_vt())
+in
+    ()
+end
+
+(* The build-time default face with its style faces first, then any other embedded face. *)
 fun load_embedded_default(f: !Font): FaceUse = let
     val use = font_use_face(f, embedded_font_default_ref(), None_vt())
 in
-    if use.used then
+    if use.used then let
+        val () = load_style(f, StyleFaceStrong())
+        val () = load_style(f, StyleFaceItalic())
+        val () = load_style(f, StyleFaceLight())
+    in
         use
-    else
+    end else
         load_embedded_from(embedded_font_count(), f, 0, use)
 end
 

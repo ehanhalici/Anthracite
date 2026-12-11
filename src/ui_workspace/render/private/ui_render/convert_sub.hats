@@ -414,17 +414,30 @@ datatype LeafMode =
     | LeafPlain
     | LeafRead
 
-(* What the ladder decides for one leaf. A leaf that takes the bold colour (a strong run proper,
-   not its marks, tags, highlights or footnote text) is also struck a second time one pixel to the
-   right (weight), so it reads as bold in any face. struck: the item text of a completed task
-   (not its mark): read view lays a strike band over it. *)
+(* What the ladder decides for one leaf. face: the face its glyphs are drawn in
+   (FaceStyle): a leaf that takes the bold colour (a strong run proper, not its marks, tags,
+   highlights or footnote text) is strong; emphasis is italic; Markdown marks and struck text
+   (~~...~~) are light; everything else is regular. Shaping and advances stay the regular
+   face's, so the face changes no width. struck: the item text of a completed task (not its
+   mark): read view lays a strike band over it. *)
 typedef LeafLook = @{
     color = uint,
-    weight = TextWeight,
+    face = FaceStyle,
     struck = bool
 }
 
-(* The colour and weight of a leaf by its kind and inline style, the same in both views. *)
+(* The face of a leaf that is not strong: marks and struck text light, emphasis italic. *)
+fun leaf_face(k: NodeKind, style: int): FaceStyle =
+    if is_kind(k, KMark) then
+        FaceLight()
+    else if iand(style, STYLE_ITALIC) != 0 then
+        FaceItalic()
+    else if iand(style, STYLE_STRIKE) != 0 then
+        FaceLight()
+    else
+        FaceRegular()
+
+(* The colour and face of a leaf by its kind and inline style, the same in both views. *)
 fun leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
@@ -432,39 +445,45 @@ fun leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     style: int
 ): LeafLook = let
     val strong = iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
-    val weight = (if strong then WeightStrong() else WeightRegular()): TextWeight
+    (* Strong wins over the other faces: strong emphasis, or a strong struck run, is drawn strong. *)
+    val face = (
+        if strong then
+            FaceStrong()
+        else
+            leaf_face(k, style)
+    ): FaceStyle
 in
     if is_kind(k, KMark) then
-        @{color = col_muted(), weight = WeightRegular(), struck = false}
+        @{color = col_muted(), face = leaf_face(k, style), struck = false}
     else if is_kind(k, KTag) then
-        @{color = col_tag(), weight = WeightRegular(), struck = false}
+        @{color = col_tag(), face = leaf_face(k, style), struck = false}
     else if is_kind(parent_kind(d, i), KFnInline) then
-        @{color = col_link(), weight = WeightRegular(), struck = false}
+        @{color = col_link(), face = leaf_face(k, style), struck = false}
     else if iand(style, STYLE_LINK) != 0 then (
         if strong then
-            @{color = COL_BOLD_LINK, weight = weight, struck = false}
+            @{color = COL_BOLD_LINK, face = face, struck = false}
         else
-            @{color = col_link(), weight = weight, struck = false}
+            @{color = col_link(), face = face, struck = false}
     ) else if iand(style, STYLE_HIGH) != 0 then
-        @{color = col_hightxt(), weight = WeightRegular(), struck = false}
+        @{color = col_hightxt(), face = leaf_face(k, style), struck = false}
     else if strong then
-        @{color = COL_BOLD, weight = weight, struck = false}
+        @{color = COL_BOLD, face = face, struck = false}
     else if iand(style, STYLE_ITALIC) != 0 then
-        @{color = col_task(), weight = WeightRegular(), struck = false}
+        @{color = col_task(), face = leaf_face(k, style), struck = false}
     else if iand(style, STYLE_STRIKE) != 0 then
-        @{color = col_muted(), weight = WeightRegular(), struck = false}
+        @{color = col_muted(), face = leaf_face(k, style), struck = false}
     else if iand(style, STYLE_MATH) != 0 then
-        @{color = col_math(), weight = WeightRegular(), struck = false}
+        @{color = col_math(), face = leaf_face(k, style), struck = false}
     else if iand(style, STYLE_CODE) != 0 then
-        @{color = col_code(), weight = WeightRegular(), struck = false}
+        @{color = col_code(), face = leaf_face(k, style), struck = false}
     else if iand(style, STYLE_HEADING) != 0 then
-        @{color = col_heading(), weight = WeightRegular(), struck = false}
+        @{color = col_heading(), face = leaf_face(k, style), struck = false}
     else
-        @{color = kind_col(k), weight = WeightRegular(), struck = false}
+        @{color = kind_col(k), face = leaf_face(k, style), struck = false}
 end
 
 (* The look of a leaf on a read line: titles, list marks and completed tasks first; titles and
-   completed tasks keep their own colour and no second strike. *)
+   completed tasks keep their own colour and are never strong. *)
 fun leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
@@ -475,15 +494,15 @@ fun leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val struck = not(is_kind(k, KMark)) andalso in_done_task(d, i)
 in
     if title.found then
-        @{color = title.color, weight = WeightRegular(), struck = struck}
+        @{color = title.color, face = leaf_face(k, style), struck = struck}
     else if is_bullet_mark(d, i) orelse is_ordered_mark(d, i) then
-        @{color = col_task(), weight = WeightRegular(), struck = struck}
+        @{color = col_task(), face = leaf_face(k, style), struck = struck}
     else if struck then
-        @{color = col_muted(), weight = WeightRegular(), struck = struck}
+        @{color = col_muted(), face = leaf_face(k, style), struck = struck}
     else let
         val plain = leaf_look_plain(d, i, k, style)
     in
-        @{color = plain.color, weight = plain.weight, struck = struck}
+        @{color = plain.color, face = plain.face, struck = struck}
     end
 end
 
@@ -511,7 +530,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     st: int,
     en: int,
     style: int,
-    weight: TextWeight,
+    face: FaceStyle,
     col: uint,
     scratch: &Buf >> _,
     pen_x: &int >> _,
@@ -532,9 +551,8 @@ fun draw_leaf_text{nD1,tD1:nat}(
             visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
         else
             ()
-    (* One face: italic, links and headings differ only by colour; a strong run is also struck a
-       second time one pixel to the right (the weight), whatever the face. *)
-    val tw = draw_view_weighted(f, r, d, st, en, colx, oy, scroll, lh, ph, weight, col, scratch)
+    (* The leaf's face (strong, italic, light or regular) over the regular layout. *)
+    val tw = draw_view_styled(f, r, d, st, en, colx, oy, scroll, lh, ph, face, col, scratch)
 in
     @(x0, yy, tw)
 end
@@ -560,7 +578,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     else
         draw_leaf_effects(r, at.0, at.1, at.2, lh, style)
 
-(* A leaf: its text and effects in its look's colour and weight; on a read line the strike band
+(* A leaf: its text and effects in its look's colour and face; on a read line the strike band
    of a completed task goes between them. *)
 fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     mode: LeafMode,
@@ -594,7 +612,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
         st,
         en,
         style,
-        look.weight,
+        look.face,
         look.color,
         scratch,
         pen_x,

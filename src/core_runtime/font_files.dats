@@ -75,7 +75,23 @@ implement font_worker_load_symbol_file(w | f, path) =
 implement font_worker_load_emoji_file(w | f, path) =
     face_loaded(font_use_emoji_face(f, path, worker_face(w | path, false)))
 
-implement font_load_default(pf | f) = face_loaded(font_load_embedded_default(f))
+(* The log line of a style face of the loaded default face that is not there: its style is
+   drawn from the regular face. *)
+fun style_noted(f: !Font, face: StyleFace, name: string): void =
+    if font_has_style_face(f, face) then
+        ()
+    else
+        println!("event=font_style face=", name, " status=unavailable")
+
+implement font_load_default(pf | f) =
+    if face_loaded(font_load_embedded_default(f)) then let
+        val () = style_noted(f, StyleFaceStrong(), "strong")
+        val () = style_noted(f, StyleFaceItalic(), "italic")
+        val () = style_noted(f, StyleFaceLight(), "light")
+    in
+        true
+    end else
+        false
 
 (* An engine already on reads nothing. *)
 implement font_text_start(pf | f, location, trace) =

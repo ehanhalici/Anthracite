@@ -9,10 +9,12 @@ datatype FontCacheKind =
 
 (* Face identity is the owning Font's primary/fallback/symbol/emoji slot. Face replacement
    invalidates all entries; ppem is explicit even though size changes clear it. A strong glyph is
-   another bitmap than the regular one of the same id and size: the weight is part of the key. *)
+   another bitmap than the regular one of the same id and size: the style is part of the key (a
+   glyph drawn as the regular one, an italic or light glyph of a face with no such style face, is
+   keyed regular and shares its entry). *)
 typedef FontCacheKey = @{
     kind = FontCacheKind,
     value = int,
     ppem = int,
-    weight = TextWeight
+    style = FaceStyle
 }

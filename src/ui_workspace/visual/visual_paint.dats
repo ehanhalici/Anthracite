@@ -86,7 +86,7 @@ in
             selection = paint.selection,
             range = selected,
             height = sel_h,
-            weight = paint.weight
+            style = paint.style
         }
         val y = isub(
             iadd(oy, iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))),
@@ -291,7 +291,7 @@ fun paint{nD1,tD1:nat}(
 ): [r:nat] int(r) =
     paint_rule(f, r, d, rows, a, b, operation, RuleNone(), colx, oy, scroll, lh, ph, c, scratch)
 
-implement visual_draw_weighted(f, r, d, a, b, colx, oy, scroll, lh, ph, weight, c, scratch) = let
+implement visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, face, c, scratch) = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
     val width =
@@ -304,7 +304,7 @@ implement visual_draw_weighted(f, r, d, a, b, colx, oy, scroll, lh, ph, weight, 
                 rows,
                 a,
                 b,
-                PaintGlyphsOf(@{start = a, finish = b}, weight),
+                PaintGlyphsOf(@{start = a, finish = b}, face),
                 colx,
                 oy,
                 scroll,
@@ -320,7 +320,7 @@ in
 end
 
 implement visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch) =
-    visual_draw_weighted(f, r, d, a, b, colx, oy, scroll, lh, ph, WeightRegular(), c, scratch)
+    visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, FaceRegular(), c, scratch)
 
 implement visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch) = let
     val t0 = performance_mark()

@@ -88,6 +88,14 @@ fun font_has_sy(f: !Font): bool
 fun swap_em(f: !Font): void
 fun install_emoji(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
 fun font_has_em(f: !Font): bool
+(* A style face of the primary: installed (true) only when its glyph count and units per em are
+   the installed primary's and its tables were read from its bytes; refused (false, the face
+   released) otherwise. A swap trades its bytes and tables with the primary's (its character
+   map is not used: the glyph id is the primary's); two swaps restore the primary, and a swap
+   of a face not loaded changes nothing. Dropping them is part of installing another primary. *)
+fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntLoca): bool
+fun swap_style(f: !Font, face: StyleFace): void
+fun drop_style_faces(f: !Font): void
 fun drop_tex(f: !Font): void
 fun cmap_gid(f: !Font, cp: int): Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)

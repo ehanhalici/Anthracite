@@ -10,6 +10,15 @@ yalnız o yüklenemezse fontconfig'in eş aralıklı yüzü kullanılır. Yapıl
 `"font_path"` anahtarı okunmaz. `embedded:<ad>` başvurusu dosya yolunun kabul edildiği her yerde
 (işçi thread'ler dahil) geçerlidir.
 
+Gömülü birincil yüzle birlikte üç biçem yüzü yüklenir (`FaceStyle`, `StyleFace`): kalın
+(`**...**`) SemiBold, vurgu (`*...*`) Light Italic, Markdown işaretleri ve üstü çizili metin
+(`~~...~~`) Light yüzüyle çizilir; tamamlanmış görev metni normal kalır. Biçimlendirme ve satır
+düzeni her zaman Regular yüzü okur: biçimli bir glif yalnız çizimde aynı glif kimliğiyle biçem
+yüzünden alınır, ilerlemesi değişmez, glif önbelleğinde ve atlasta kendi hücresi vardır. Biçem
+yüzü olmayan yüzlerde (Arapça, sembol, emoji ya da fontconfig birincil yüzü) kalın glif yapay
+kalınlaştırmayla çizilir, eğik ve ince glif normal glifin kendisidir. İşçi thread'ler yalnız
+biçimlendirip satır kırdığından biçem yüzü yüklemez.
+
 ## Paylaşılan hat
 
 [Native text](../src/data_font/native/text) kaynak analizi, script/bidi

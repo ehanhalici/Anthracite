@@ -10,32 +10,32 @@ typedef TextRange = @{
     finish = int
 }
 
-(* The weight of a run (TextWeight, data_font/resources/font.sats) picks the glyph variant it is
+(* The style of a run (FaceStyle, data_font/resources/font.sats) picks the glyph variant it is
    drawn with, in one pass; advances and layout do not change. *)
 typedef TextPaint = @{
     selection = bool,
     range = TextRange,
     height = int,
-    weight = TextWeight
+    style = FaceStyle
 }
 
 macdef PaintGlyphs(range) = @{
     selection = false,
     range = ,(range),
     height = 0,
-    weight = WeightRegular()
+    style = FaceRegular()
 }
 (* Every glyph of the layout, no selection: the whole of the source (a glyph's source start is a Nat below it). *)
 macdef PaintWhole = PaintGlyphs(@{start = 0, finish = 2147483647})
-macdef PaintGlyphsOf(range, weight) = @{
+macdef PaintGlyphsOf(range, style) = @{
     selection = false,
     range = ,(range),
     height = 0,
-    weight = ,(weight)
+    style = ,(style)
 }
 macdef PaintSelection(range, height) = @{
     selection = true,
     range = ,(range),
     height = ,(height),
-    weight = WeightRegular()
+    style = FaceRegular()
 }

@@ -24,6 +24,9 @@ implement font_open() =
         fb_file = None_vt(),
         sy_file = None_vt(),
         em_file = None_vt(),
+        strong_face = None_vt(),
+        italic_face = None_vt(),
+        light_face = None_vt(),
         info = sfnt_metadata_empty(),
         fb_info = sfnt_metadata_empty(),
         sy_info = sfnt_metadata_empty(),
@@ -84,6 +87,16 @@ fun release_fallback(file: Option_vt(Buf)): void =
     | ~None_vt() => ()
     | ~Some_vt(b) => buf_free(b)
 
+fun release_style(held: Option_vt(StyleFace_)): void =
+    case+ held of
+    | ~None_vt() => ()
+    | ~Some_vt(face) => let
+            val+ ~STYLE_FACE(t) = face
+            val () = buf_free(t.file)
+        in
+            sfnt_loca_free(t.loca)
+        end
+
 implement font_free(f) = let
     val+ ~FONT(s) = f
     val () = font_text_session_release(s.text_session)
@@ -100,6 +113,9 @@ implement font_free(f) = let
     val () = release_fallback(s.fb_file)
     val () = release_fallback(s.sy_file)
     val () = release_fallback(s.em_file)
+    val () = release_style(s.strong_face)
+    val () = release_style(s.italic_face)
+    val () = release_style(s.light_face)
     val () = sfnt_loca_free(s.loca)
     val () = sfnt_loca_free(s.fb_loca)
     val () = sfnt_loca_free(s.sy_loca)

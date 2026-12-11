@@ -13,14 +13,14 @@ staload "data_font/atlas/private/font_cache_work.sats"
 implement cache_get(f, cp, g) =
     cache_get_key(
         f,
-        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), weight = WeightRegular()},
+        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), style = FaceRegular()},
         g
     )
 
 implement cache_put(f, cp, g) =
     cache_put_key(
         f,
-        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), weight = WeightRegular()},
+        @{kind = CacheCodepoint(), value = cp, ppem = font_get_px(f), style = FaceRegular()},
         g
     )
 

@@ -22,7 +22,7 @@ typedef Paint = @{
     face = FontGlyphFace,
     scale = GlyphScale,
     range = TextRange,
-    weight = TextWeight,
+    style = FaceStyle,
     x = double,
     y = double,
     c = uint
@@ -39,7 +39,7 @@ implement font_run_fold$step<FontRunStatus,Font,Rend,Paint> (f, r, e, d, v, orig
             f,
             r,
             e.face,
-            e.weight,
+            e.style,
             v.core.glyph,
             e.scale,
             origin,
@@ -51,12 +51,12 @@ implement font_run_fold$step<FontRunStatus,Font,Rend,Paint> (f, r, e, d, v, orig
 
 implement font_run_fold$live<FontRunStatus> (status) = font_run_ready(status)
 
-implement font_position_paint(f, r, p, token, range, weight, x, y, c) = let
+implement font_position_paint(f, r, p, token, range, style, x, y, c) = let
     var e: Paint = @{
         face = token.face,
         scale = glyph_position_scale(p),
         range = range,
-        weight = weight,
+        style = style,
         x = x,
         y = y,
         c = c

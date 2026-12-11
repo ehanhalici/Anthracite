@@ -15,7 +15,7 @@ fun font_position_paint(
     p: !GlyphPositioned(1),
     token: FontNativeToken,
     range: TextRange,
-    weight: TextWeight,
+    style: FaceStyle,
     x: double,
     y: double,
     color: uint
