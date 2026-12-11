@@ -72,14 +72,20 @@ file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/noto-emoji/NotoEmoji.ttf" EMOJI_FO
 if(NOT EMOJI_FONT_SHA256 STREQUAL "bdc0f78a19e5e722ace494ca7e582e75d4c77c5be3cd6352e2251fea144f32ea")
   message(FATAL_ERROR "Pinned emoji font SHA-256 mismatch")
 endif()
-# fonts/ is optional: when the pinned default face is present it must match its hash.
-set(PRIMARY_FONT_FILE "${CMAKE_SOURCE_DIR}/fonts/Source-Code-Pro-Regular/sourcecodepro/SourceCodePro-Regular.ttf")
-if(EXISTS "${PRIMARY_FONT_FILE}")
-  file(SHA256 "${PRIMARY_FONT_FILE}" PRIMARY_FONT_SHA256)
-  if(NOT PRIMARY_FONT_SHA256 STREQUAL "9930d84013bfd7682df9d0d740d6417c111bfd49f29123e9da0cadb082483753")
-    message(FATAL_ERROR "Pinned Primary font SHA-256 mismatch")
+# The one editor and interface face, embedded (cmake/EmbeddedFonts.cmake): IBM Plex Mono 2.3.
+foreach(PLEX_PIN
+    "IBMPlexMono-Regular.ttf=04d49f898dcf5fe097490c7f7bb9c95e876e8b26a394fa10d13773fc6576d17e"
+    "IBMPlexMono-SemiBold.ttf=7265d84f609cc7b5e5d794d4320382cfa5604b93ff16c4092dbe05c9384a7cec"
+    "IBMPlexMono-LightItalic.ttf=aa1077258447cd1748e9c9c4915516cf68bebf4cc62e47dabfaa43b338faf3e9"
+    "IBMPlexMono-Light.ttf=525190ca36bd69fd1f4afc1055233b8c4fbb4d6dd565d0e0aa25ee953ead9030")
+  string(REPLACE "=" ";" PLEX_PIN_PARTS "${PLEX_PIN}")
+  list(GET PLEX_PIN_PARTS 0 PLEX_FILE)
+  list(GET PLEX_PIN_PARTS 1 PLEX_SHA256)
+  file(SHA256 "${CMAKE_SOURCE_DIR}/vendor/fonts/ibm-plex-mono/${PLEX_FILE}" PLEX_FILE_SHA256)
+  if(NOT PLEX_FILE_SHA256 STREQUAL PLEX_SHA256)
+    message(FATAL_ERROR "Pinned primary font SHA-256 mismatch: ${PLEX_FILE}")
   endif()
-endif()
+endforeach()
 
 file(GLOB_RECURSE ATS_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/*.dats")
 # The runtime kernel (allocator, worker pool, per-thread statistics) is linked

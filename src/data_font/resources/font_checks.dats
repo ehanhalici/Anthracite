@@ -21,8 +21,6 @@ staload "data_text/source/text_source.sats"
 staload "data_font/private/font_storage.sats"
 staload "data_font/resources/private/font_catalog.sats"
 
-macdef TTC_SAMPLE_REF = "embedded:SGr-Iosevka-Regular"
-
 (* The glyph box [x, x+w) x [y, y+h) lies inside the 1024 x 1024 atlas (checked once by atlas_sum).
    a is the sum of the c cells of this row before the cell c: each cell is a byte, so it is at
    most 255 * c, and a row of at most 1024 cells sums to at most 261120. *)
@@ -225,16 +223,15 @@ in
     (if ok then 1 else 0)
 end
 
-(* Faces come from the optional fonts/ directory; one that was not embedded has
-   nothing to load, and the previous face stays active. *)
-fun optional_face_loads(f: !Font, face_ref: string): bool =
-    if ilt(embedded_font_find(face_ref), 0) then
-        true
-    else let
-        val use = font_use_face(f, face_ref, None_vt())
-    in
-        use.used
-    end
+(* A second embedded face loaded over the first: the style face SemiBold (pinned in
+   cmake/EmbeddedFonts.cmake) as the primary face of this Font only. *)
+macdef SECOND_FACE_REF = "embedded:IBMPlexMono-SemiBold"
+
+fun second_face_loads(f: !Font): bool = let
+    val use = font_use_face(f, SECOND_FACE_REF, None_vt())
+in
+    use.used
+end
 
 implement font_selftest(r) = let
     val f = font_open()
@@ -247,18 +244,12 @@ implement font_selftest(r) = let
     val inkA = glyph_ink65(f, r, g)
     val axA = g.ax
     val bwA = g.bw
-    val jb_ok = optional_face_loads(f, "embedded:JetBrainsMono-Regular")
-    val inkJB = glyph_ink65(f, r, g)
-    val sc_ok = optional_face_loads(f, "embedded:SourceCodePro-Regular")
-    val tex_dropped =
-        (font_tex(f) = u_zero()) orelse ilt(embedded_font_find("embedded:SourceCodePro-Regular"), 0)
-    val inkSC = glyph_ink65(f, r, g)
+    (* Another face drops the atlas texture of the first one. *)
+    val second_ok = second_face_loads(f)
+    val tex_dropped = font_tex(f) = u_zero()
+    val inkSecond = glyph_ink65(f, r, g)
     val () = font_glyph(f, r, 1576, g)
     val ar_ok = (if igt(g.bw, 0) then 1 else 0): int
-    val ttc_ok = optional_face_loads(f, TTC_SAMPLE_REF)
-    val inkTTC = glyph_ink65(f, r, g)
-    val otf_ok = optional_face_loads(f, "embedded:IbmPlexMono-7L4D")
-    val inkOTF = glyph_ink65(f, r, g)
     val () = font_free(f)
     val ok4 = embedded_listing_selftest()
     val ok3 = (
@@ -266,14 +257,8 @@ implement font_selftest(r) = let
             andalso igt(gid, 0)
             andalso igt(axA, 0)
             andalso igt(inkA, 20)
-            andalso igt(inkJB, 20)
-            andalso igt(inkSC, 20)
-            andalso igt(inkTTC, 20)
-            andalso igt(inkOTF, 20)
-            andalso jb_ok
-            andalso sc_ok
-            andalso ttc_ok
-            andalso otf_ok
+            andalso igt(inkSecond, 20)
+            andalso second_ok
             andalso tex_dropped
             andalso ieq(ar_ok, 1)
         then

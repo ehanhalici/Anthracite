@@ -1,34 +1,39 @@
-# Embeds every face under fonts/ (if any) into the executable with `.incbin`, so the
-# program has no runtime dependency on the source tree. The generated header is
-# included by exactly one translation unit (font_embedded.dats); faces are
-# addressed as "embedded:<file name without extension>".
+# Embeds the four IBM Plex Mono faces of vendor/fonts/ibm-plex-mono (pinned in CMakeLists.txt)
+# into the executable with `.incbin`, so the program has no runtime dependency on the source tree.
+# Regular is the primary face; SemiBold, Light Italic and Light are its style faces (strong,
+# emphasis, marks and struck text). The generated header is included by exactly one translation
+# unit (font_embedded.dats); faces are addressed as "embedded:<file name without extension>".
 set(ANTHRACITE_EMBEDDED_FONT_PREFIX "embedded:")
-set(ANTHRACITE_DEFAULT_FONT_NAME "SourceCodePro-Regular")
+set(ANTHRACITE_DEFAULT_FONT_NAME "IBMPlexMono-Regular")
 
-file(GLOB_RECURSE EMBEDDED_FONT_FILES CONFIGURE_DEPENDS
-  "${CMAKE_SOURCE_DIR}/fonts/*.ttf" "${CMAKE_SOURCE_DIR}/fonts/*.otf" "${CMAKE_SOURCE_DIR}/fonts/*.ttc")
+set(EMBEDDED_FONT_DIR "${CMAKE_SOURCE_DIR}/vendor/fonts/ibm-plex-mono")
+set(EMBEDDED_FONT_FILES
+  "${EMBEDDED_FONT_DIR}/IBMPlexMono-Regular.ttf"
+  "${EMBEDDED_FONT_DIR}/IBMPlexMono-SemiBold.ttf"
+  "${EMBEDDED_FONT_DIR}/IBMPlexMono-LightItalic.ttf"
+  "${EMBEDDED_FONT_DIR}/IBMPlexMono-Light.ttf")
 
-# Sorted by face name (case-insensitive): the font picker lists them in this order.
-set(EMBEDDED_FONT_KEYS "")
+# Sorted by face name (case-insensitive): the listing (font_list_embedded) is in this order.
+# The names alone are sorted (a name that is a prefix of another comes first, as the listing's
+# check compares them); each name keeps its file in EMBEDDED_FONT_FILE_<name>.
+set(EMBEDDED_FONT_SORTED "")
 foreach(FONT_FILE IN LISTS EMBEDDED_FONT_FILES)
   get_filename_component(FONT_NAME "${FONT_FILE}" NAME_WLE)
-  list(APPEND EMBEDDED_FONT_KEYS "${FONT_NAME}|${FONT_FILE}")
+  if(FONT_NAME IN_LIST EMBEDDED_FONT_SORTED)
+    message(FATAL_ERROR "Two embedded fonts share the name ${FONT_NAME}: embedded references would be ambiguous")
+  endif()
+  list(APPEND EMBEDDED_FONT_SORTED "${FONT_NAME}")
+  set(EMBEDDED_FONT_FILE_${FONT_NAME} "${FONT_FILE}")
 endforeach()
-list(SORT EMBEDDED_FONT_KEYS CASE INSENSITIVE)
+list(SORT EMBEDDED_FONT_SORTED CASE INSENSITIVE)
 
 set(EMBEDDED_FONT_ASM "")
 set(EMBEDDED_FONT_DECLARATIONS "")
 set(EMBEDDED_FONT_TABLE "")
 set(EMBEDDED_FONT_NAMES "")
 set(EMBEDDED_FONT_COUNT 0)
-foreach(KEY IN LISTS EMBEDDED_FONT_KEYS)
-  string(FIND "${KEY}" "|" SEPARATOR)
-  string(SUBSTRING "${KEY}" 0 ${SEPARATOR} FONT_NAME)
-  math(EXPR PATH_START "${SEPARATOR} + 1")
-  string(SUBSTRING "${KEY}" ${PATH_START} -1 FONT_FILE)
-  if(FONT_NAME IN_LIST EMBEDDED_FONT_NAMES)
-    message(FATAL_ERROR "Two embedded fonts share the name ${FONT_NAME}: embedded references would be ambiguous")
-  endif()
+foreach(FONT_NAME IN LISTS EMBEDDED_FONT_SORTED)
+  set(FONT_FILE "${EMBEDDED_FONT_FILE_${FONT_NAME}}")
   list(APPEND EMBEDDED_FONT_NAMES "${FONT_NAME}")
   set(BEGIN "anth_embedded_font_${EMBEDDED_FONT_COUNT}_begin")
   set(END "anth_embedded_font_${EMBEDDED_FONT_COUNT}_end")
@@ -45,18 +50,11 @@ foreach(KEY IN LISTS EMBEDDED_FONT_KEYS)
   math(EXPR EMBEDDED_FONT_COUNT "${EMBEDDED_FONT_COUNT} + 1")
 endforeach()
 
-# fonts/ may be absent or empty: nothing is embedded and the system default font is used.
-set(EMBEDDED_DEFAULT_FONT_REF "")
-if(ANTHRACITE_DEFAULT_FONT_NAME IN_LIST EMBEDDED_FONT_NAMES)
-  set(EMBEDDED_DEFAULT_FONT_REF "${ANTHRACITE_EMBEDDED_FONT_PREFIX}${ANTHRACITE_DEFAULT_FONT_NAME}")
+if(NOT ANTHRACITE_DEFAULT_FONT_NAME IN_LIST EMBEDDED_FONT_NAMES)
+  message(FATAL_ERROR "The default face ${ANTHRACITE_DEFAULT_FONT_NAME} is not embedded")
 endif()
-# C forbids zero-length arrays; the table keeps one unused slot when empty.
-if(EMBEDDED_FONT_COUNT EQUAL 0)
-  set(EMBEDDED_FONT_TABLE "  {0, 0, 0, 0},\n")
-  set(EMBEDDED_FONT_SLOTS 1)
-else()
-  set(EMBEDDED_FONT_SLOTS ${EMBEDDED_FONT_COUNT})
-endif()
+set(EMBEDDED_DEFAULT_FONT_REF "${ANTHRACITE_EMBEDDED_FONT_PREFIX}${ANTHRACITE_DEFAULT_FONT_NAME}")
+set(EMBEDDED_FONT_SLOTS ${EMBEDDED_FONT_COUNT})
 
 set(EMBEDDED_FONT_HEADER_TMP "${CMAKE_CURRENT_BINARY_DIR}/anthracite_embedded_fonts.h.tmp")
 file(WRITE "${EMBEDDED_FONT_HEADER_TMP}"

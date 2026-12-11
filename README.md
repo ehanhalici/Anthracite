@@ -43,9 +43,10 @@ kısımlar (sistem çağrıları, X11/GL köprüsü) denetlenen bir FFI sınır�
 tutulur. `vendor/` altındaki `stb` yalnızca testlerde karşılaştırma ölçütü olarak
 kullanılır, uygulamaya girmez.
 
-Fontlar derleme sırasında çalıştırılabilir dosyanın içine gömülür; çalışırken ayrı
-bir `fonts/` dizini gerekmez. Font bulunmazsa sistem varsayılanı (fontconfig)
-kullanılır.
+Editörün ve arayüzün tek yazı tipi IBM Plex Mono'dur (`vendor/fonts/ibm-plex-mono`,
+SHA-256 ile sabitlenmiş); dört yüzü (Regular, SemiBold, Light Italic, Light) derleme
+sırasında çalıştırılabilir dosyanın içine gömülür, çalışırken ayrı bir yazı tipi dizini
+gerekmez.
 
 Kaynak ağacı konuya göre bölünmüştür (`src/data_text`, `data_font`, `data_ast`,
 `data_image`, `core_render`, `core_runtime`, `ui_workspace`, `search`, `os`,
