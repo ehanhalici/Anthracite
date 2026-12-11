@@ -184,11 +184,6 @@ fun embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): EmbedScope =
     else
         EmbedWhole
 
-fun embed_child_width(parent_colw: int): int = imax(1, isub(parent_colw, UI_GUTTER_WIDTH))
-
-fun embed_box_width(ox: int, pw: int, box_x: int): int =
-    imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
-
 fun embedded_target{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
@@ -325,7 +320,7 @@ fun measure_embedded_height(
     colw: int
 ): int =
     if igt(level, MAX_EMBED_DEPTH) then
-        iadd(lh, 8)
+        iadd(lh, EMBED_FRAME_PADDING_PIXELS)
     else let
         val @(known, mtime) = memo_stamp_state(c, shown)
         (* an unanswered source keeps the height it had (not measured: ~1) *)
@@ -388,7 +383,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     lh: PxSumNat,
     colw: int
 ): void = let
-    val width = isub(colw, embed_box_indent(f, r, d, i))
+    val width = embed_frame_width(colw, embed_box_indent(f, r, d, i))
     val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
     val old_h = doc_node_height_at(d, i)
     val () =

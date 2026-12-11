@@ -6,6 +6,7 @@ staload "os/cstr.sats"
 staload "core_runtime/workers.sats"
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
+#include "support/test_font_files.hats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -1720,6 +1721,7 @@ in
             embed_fixture_test(f, r, root, path) + embed_selection_fixture(f, r, root, path)
         val nesting =
             nested_link_fixture(f, r, root)
+                + unshaped_width_fixture(r)
                 + nested_embeds(f, r, root)
                 + scheduler_fixture(f, r, root)
                 + inline_embed_case(f, r, root)

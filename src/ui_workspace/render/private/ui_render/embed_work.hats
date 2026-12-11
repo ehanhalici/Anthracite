@@ -5,7 +5,9 @@ macdef VISUAL_WRAP_BACKGROUND_QUOTA = 64
    fixture), so small documents are shaped synchronously and finish in one frame. *)
 macdef VISUAL_DEFER_MIN_BYTES = 4096
 macdef EMBED_ESTIMATED_LINES = 4
+(* An embed's frame is its text plus this much padding, half above the text and half below. *)
 macdef EMBED_FRAME_PADDING_PIXELS = 8
+macdef EMBED_FRAME_INSET_PIXELS = 4
 
 (* Images sized to their column: the fit of every document unless a pass names a box. *)
 fun image_fit_column(): ImageFit =

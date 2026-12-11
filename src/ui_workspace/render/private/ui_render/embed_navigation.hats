@@ -13,25 +13,14 @@ fun prepare_embed_hit_view{nD1,tD1:nat}(
     val () = doc_set_view_range(child, target.start, target.finish)
     val restored: bool =
         if font_text_active(f) then
-            cache_view_restore(f, child, cache, path, embed_text_width(f, r, box.width))
+            cache_view_restore(f, child, cache, path, box.textw)
         else
             false
 in
     if restored then
         doc_layout_cache_height(child)
     else
-        prepare_embedded_view(
-            f,
-            child,
-            cache,
-            r,
-            vault,
-            path,
-            box.lh,
-            embed_text_width(f, r, box.width),
-            scope,
-            anchor
-        )
+        prepare_embedded_view(f, child, cache, r, vault, path, box.lh, box.textw, scope, anchor)
 end
 
 fun link_hit_none(): EmbedLinkHit =
@@ -181,17 +170,23 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     node: int(nx),
     box: EmbedHitBox,
     scroll: int
-): EmbedHitBox = let
-    val indent = embed_box_indent(f, r, parent, node)
-in
-    @{
-        x = iadd(embed_text_x(f, box.x), indent),
-        y = isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
-        width = imax(1, isub(doc_visual_width(parent), indent)),
-        scroll = scroll,
-        lh = box.lh
-    }
-end
+): EmbedHitBox =
+    embed_hit_box_of(
+        embed_box(
+            f,
+            r,
+            parent,
+            node,
+            box.x,
+            box.width,
+            embed_text_x(f, box.x),
+            isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
+            doc_node_height_at(parent, node),
+            box.lh
+        ),
+        scroll,
+        box.lh
+    )
 
 (* The embedded document laid out for the hit; the part of it the embed shows. *)
 fun embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(

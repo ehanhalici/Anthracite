@@ -403,6 +403,17 @@ fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: in
 fun embed_text_x(f: !Font, box_x: int): ScreenX
 (* The width the text of an embed is laid out at, for a box this wide. *)
 fun embed_text_width(f: !Font, r: !Rend, parent: int): [w:pos] int(w)
+(* The width the text of embed node i of d is laid out at, in drawing and in clicks alike, when
+   its parent's text column starts at colx in the pane at ox, pw wide. *)
+fun embed_box_text_width{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int,
+    ox: int,
+    pw: int,
+    colx: int
+): [w:pos] int(w)
 (* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
 fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int, cols: TextColumns): [w:nat] int(w)
 

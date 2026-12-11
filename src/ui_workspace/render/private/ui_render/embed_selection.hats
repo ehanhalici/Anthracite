@@ -133,13 +133,19 @@ fun selection_node{nD1,tD1:nat}(
             else
                 ~1
 
+(* An embed box as clicks see it: the text starts at y, the child document is cached at width and
+   laid out at textw. *)
 typedef EmbedHitBox = @{
     x = int,
     y = int,
     width = int,
+    textw = int,
     scroll = int,
     lh = PxSumNat
 }
+
+fun embed_hit_box_of(box: EmbedBox, scroll: int, lh: PxSumNat): EmbedHitBox =
+    @{x = box.x, y = box.contenty, width = box.colw, textw = box.textw, scroll = scroll, lh = lh}
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
 
@@ -205,7 +211,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
         finish = target.finish,
         dragged = false,
         source = memo_stamp(cache, path),
-        view = visual_layout_key(f, child, embed_text_width(f, r, box.width), ViewRead),
+        view = visual_layout_key(f, child, box.textw, ViewRead),
         link = link
     }
 in
@@ -282,17 +288,23 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     top: int,
     scroll: int,
     lh: PxSumNat
-): EmbedHitBox = let
-    val indent = embed_box_indent(f, r, parent, nx)
-in
-    @{
-        x = iadd(doc_text_colx(f, r, parent, ox, width), indent),
-        y = isub(iadd(top, doc_node_y_at(parent, nx)), scroll),
-        width = imax(1, isub(doc_visual_width(parent), indent)),
-        scroll = scroll,
-        lh = lh
-    }
-end
+): EmbedHitBox =
+    embed_hit_box_of(
+        embed_box(
+            f,
+            r,
+            parent,
+            nx,
+            ox,
+            width,
+            doc_text_colx(f, r, parent, ox, width),
+            isub(iadd(top, doc_node_y_at(parent, nx)), scroll),
+            doc_node_height_at(parent, nx),
+            lh
+        ),
+        scroll,
+        lh
+    )
 
 (* The link under (x, y) inside the embedded document child (its own embeds searched too). *)
 fun embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(

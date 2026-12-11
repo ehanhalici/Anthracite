@@ -194,11 +194,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     path: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    child_colw: int,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
+    box: EmbedBox,
     viewport_x: int,
     viewport_y: int,
     viewport_w: int,
@@ -208,21 +204,19 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
+    val x = box.x
     val colx = embed_text_x(f, x)
-    val width =
-        if font_text_active(f) then
-            imax(1, isub(iadd(x, w), iadd(colx, EMBED_RIGHT_PADDING_PIXELS)))
-        else
-            child_colw
-    val previous = work_paint_scope(c, isub(viewport_y, iadd(y, 4)), viewport_h)
+    val width = box.textw
+    val child_colw = box.colw
+    val previous = work_paint_scope(c, isub(viewport_y, box.contenty), viewport_h)
     val height = prepare_embedded_view(f, child, c, r, vault, path, lh, width, scope, anchor)
     val () = work_set_scope(c, previous)
     val target = embedded_target(child, scope, anchor)
     val content_height = embedded_target_height(child, target, lh)
-    val content_y = iadd(y, 4)
-    val content_h = imax(lh, isub(h, 8))
+    val content_y = box.contenty
+    val content_h = imax(lh, isub(box.h, EMBED_FRAME_PADDING_PIXELS))
     val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(lh, content_height)))
-    val () = rend_clip_push(r, x, content_y, w, content_h)
+    val () = rend_clip_push(r, x, content_y, box.w, content_h)
     val () = draw_embed_selection(
         f,
         r,
@@ -266,13 +260,9 @@ fun draw_embedded_path{nD1,tD1:nat}(
     anchor: !Buf,
     scope: EmbedScope,
     level: int,
-    child_colw: int,
+    box: EmbedBox,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
-    w: int,
-    h: int,
     vx: int,
     vy: int,
     vw: int,
@@ -283,7 +273,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): void =
     if igt(level, MAX_EMBED_DEPTH) then
-        draw_missing_embed(f, r, x, y)
+        draw_missing_embed(f, r, box.x, box.y)
     else let
         val p_str = buf_cstr(shown)
         val @(known, mt) = memo_stamp_state(c, shown)
@@ -292,7 +282,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
         if not(known) then
             ()
         else if not(mt.exists) then
-            draw_missing_embed(f, r, x, y)
+            draw_missing_embed(f, r, box.x, box.y)
         else let
             val @(child, is_loaded) = obtain_embed_doc(c, shown, p_str, mt, level)
         in
@@ -306,11 +296,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
                     shown,
                     anchor,
                     scope,
-                    child_colw,
-                    x,
-                    y,
-                    w,
-                    h,
+                    box,
                     vx,
                     vy,
                     vw,
@@ -320,7 +306,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
                     c,
                     scratch
                 )
-                val () = save_embed_cache(c, shown, mt, child, child_colw, lh)
+                val () = save_embed_cache(c, shown, mt, child, box.colw, lh)
             in
                 ()
             end else let
@@ -330,7 +316,7 @@ fun draw_embedded_path{nD1,tD1:nat}(
                 if pending then
                     ()
                 else
-                    draw_missing_embed(f, r, x, y)
+                    draw_missing_embed(f, r, box.x, box.y)
             end
         end
     end
@@ -392,22 +378,10 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
 ): void = let
     val () = pen_line := ~1
     val () = pen_x := colx
-    val box_x = iadd(colx, embed_box_indent(f, r, d, i))
-    val box_y = isub(y, 4)
-    val box_h = imax(iadd(lh, 8), h)
+    val box = embed_box(f, r, d, i, ox, pw, colx, y, h, lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
     val level = iadd(doc_embed_level(d), 1)
     val scope = embed_scope(d, i)
-    val box_w =
-        if font_text_active(f) then
-            imax(1, isub(doc_visual_width(d), isub(box_x, colx)))
-        else
-            embed_box_width(ox, pw, box_x)
-    val child_colw =
-        if font_text_active(f) then
-            box_w
-        else
-            embed_child_width(column_w(pw))
     val () =
         if igt(buf_len(shown), 0) then
             draw_embedded_path(
@@ -417,13 +391,9 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 anchor,
                 scope,
                 level,
-                child_colw,
+                box,
                 f,
                 r,
-                box_x,
-                box_y,
-                box_w,
-                box_h,
                 ox,
                 oy,
                 pw,

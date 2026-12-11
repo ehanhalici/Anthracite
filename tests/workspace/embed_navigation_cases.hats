@@ -8,6 +8,12 @@ fun navigation_kind_matches(kind: EmbedNavigationKind, external: bool): bool =
     | EmbedNavigationFile() => not(external)
     | EmbedNavigationExternal() => external
 
+fun navigation_kind_code(kind: EmbedNavigationKind): int =
+    case+ kind of
+    | EmbedNavigationNone() => 0
+    | EmbedNavigationFile() => 1
+    | EmbedNavigationExternal() => 2
+
 fun nested_link_check(
     f: !Font,
     r: !Rend,
@@ -114,4 +120,49 @@ in
         andalso ieq(a, 0)
         andalso ieq(b, 0)
         andalso ieq(c, 0))
+end
+
+(* Without shaped text an embed's text is laid out at the width it is drawn at: the pane's column
+   less the gutter, whatever the width of the document the embed is in (a fresh document has
+   none yet). *)
+fun unshaped_width_of(f: !Font, r: !Rend, tabs: !Tabs): int =
+    case+ tabs of
+    | TNil() => 0
+    | TCons(d, p, t, sc, rest) => let
+            val node = first_embed(d, doc_node_count(d), 0)
+        in
+            if node < 0 then
+                0
+            else
+                embed_box_text_width(f, r, d, node, 0, 640, 100)
+        end
+
+fun unshaped_width_check(f: !Font, r: !Rend): Nat = let
+    val source = bytes("![[nav-plain-outer]]\n")
+    var d: Doc = doc_open()
+    val length = buf_len(source)
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    val tabs = TCons(d, buf_make(0), buf_make(0), 0, TNil())
+    val width = unshaped_width_of(f, r, tabs)
+    val expected = isub(column_w(640), 44)
+    val () = println!("event=embed_unshaped_width width=", width, " expected=", expected)
+    val () = tabs_free(tabs)
+in
+    test_miss(ieq(width, expected))
+end
+
+fun unshaped_width_fixture(r: !Rend): Nat = let
+    val f = font_open()
+    val primary = font_use_file(f, c_argv(3))
+    and fallback = font_use_fallback_file(f, c_argv(4))
+    val () = font_set_px(f, 16)
+    val errors =
+        if primary andalso fallback andalso not(font_text_active(f)) then
+            unshaped_width_check(f, r)
+        else
+            1
+    val () = font_free(f)
+in
+    errors
 end

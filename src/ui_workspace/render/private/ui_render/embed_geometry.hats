@@ -60,3 +60,76 @@ in
     (* clamp: a box narrower than its own margins still lays its text out in one pixel *)
     if width >= 1 then width else 1
 end
+
+(* The width of an embed's frame inside a column colw wide, its left edge indent right of the
+   column's. *)
+fun embed_frame_width(colw: int, indent: int): int = imax(1, isub(colw, indent))
+
+fun embed_box_width(ox: int, pw: int, box_x: int): int =
+    imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
+
+(* Where an embed node is drawn and hit: the frame (x, y, w, h), the row its text starts at
+   (contenty), the column the child document is cached at (colw) and the width its text is laid
+   out at (textw). With shaped text the frame is as wide as the document's column and the text
+   narrows by the embed's margins; without it the frame fits the pane and the text takes the
+   pane's column less the gutter. *)
+typedef EmbedBox = @{
+    x = int,
+    y = int,
+    w = int,
+    h = int,
+    contenty = int,
+    colw = int,
+    textw = [w:pos] int(w)
+}
+
+(* The embed box of node i of d, whose row starts at y in the text column colx of a pane at ox,
+   pw wide; h is the node's height and lh the document's line height. *)
+fun embed_box{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int,
+    ox: int,
+    pw: int,
+    colx: int,
+    y: int,
+    h: int,
+    lh: PxSumNat
+): EmbedBox = let
+    val indent = embed_box_indent(f, r, d, i)
+    val x = iadd(colx, indent)
+in
+    if font_text_active(f) then let
+        val w = embed_frame_width(doc_visual_width(d), indent)
+    in
+        @{
+            x = x,
+            y = isub(y, EMBED_FRAME_INSET_PIXELS),
+            w = w,
+            h = imax(iadd(lh, EMBED_FRAME_PADDING_PIXELS), h),
+            contenty = y,
+            colw = w,
+            textw = embed_text_width(f, r, w)
+        }
+    end else let
+        val w = embed_box_width(ox, pw, x)
+        val textw = embed_text_width(f, r, column_w(pw))
+    in
+        @{
+            x = x,
+            y = isub(y, EMBED_FRAME_INSET_PIXELS),
+            w = w,
+            h = imax(iadd(lh, EMBED_FRAME_PADDING_PIXELS), h),
+            contenty = y,
+            colw = textw,
+            textw = textw
+        }
+    end
+end
+
+implement embed_box_text_width(f, r, d, i, ox, pw, colx) = let
+    val box = embed_box(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
+in
+    box.textw
+end
