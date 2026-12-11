@@ -54,13 +54,10 @@ in
 end
 
 fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
-    val @(new_t, fp, fpx, dfpx, vm, sp, side_open, sidew, act, righti) = r
+    val @(new_t, fpx, dfpx, vm, sp, side_open, sidew, act, righti) = r
     val ph = s.tabs
     val () = s.tabs := new_t
     val () = tabs_free(ph)
-    val old_fp = s.font_path
-    val () = s.font_path := fp
-    val () = buf_free(old_fp)
     val () = s.fontpx := fpx
     val () = s.doc_fontpx := dfpx
     val () = s.btnw := 0
@@ -125,15 +122,6 @@ fun resolve_vault_buffer(pf: !Ingress | vb: &Buf >> Buf, out_vsel: &int >> int):
         ()
     end
 
-(* No font named: the embedded default face when the catalogue holds it, else the first regular one. *)
-fun pick_first_font(
-    fpath: &Buf >> Buf,
-    fnames: &Buf >> _,
-    fpaths: !Buf,
-    fmeta: &Buf >> _,
-    fcnt: int
-): void = ui_font_fill_default(fpath, fnames, fpaths, fmeta, fcnt, embedded_font_default_ref())
-
 fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, int) = let
     var vb = buf_make(OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES)
     val () = buffer_append_string(vb, vault)
@@ -141,16 +129,6 @@ fun open_resolve_vault(pf: !Ingress | vault: string): @(Buf, int) = let
     val () = resolve_vault_buffer(pf | vb, f_vsel)
 in
     @(vb, f_vsel)
-end
-
-fun open_scan_fonts(): @(Buf, Buf, Buf, int) = let
-    var fpaths = buf_make(OPEN_SCAN_FONTS_FPATHS_INITIAL_BYTES)
-    var fnames = buf_make(OPEN_SCAN_FONTS_FNAMES_INITIAL_BYTES)
-    var fmeta = buf_make(OPEN_SCAN_FONTS_FMETA_INITIAL_BYTES)
-    var fcnt: int = 0
-    val () = font_list_embedded(fpaths, fnames, fmeta, fcnt)
-in
-    @(fpaths, fnames, fmeta, fcnt)
 end
 
 fun open_scan_vaults(pf: !Ingress | ): @(Buf, Buf, Buf, int) = let
@@ -163,39 +141,15 @@ in
     @(vpaths, vnames, vmeta, vcnt)
 end
 
-(* The session, then the embedded default face (else the first regular font) when none is named. *)
-fun open_init_session(
-    pf: !Ingress | vb: !Buf,
-    f_vsel: Toggle,
-    fnames: &Buf >> _,
-    fpaths: !Buf,
-    fmeta: &Buf >> _,
-    fcnt: int,
-    tab_pane: &Buf >> Buf,
-    open_dirs: &Buf >> Buf
-): Restored = let
-    val @(tabs, fp, fpx, dfpx, vm, sp, side_open, sidew, act, righti) =
-        init_vault_tabs(pf | vb, f_vsel, tab_pane, open_dirs)
-    var fpath = fp
-    val () = pick_first_font(fpath, fnames, fpaths, fmeta, fcnt)
-in
-    @(tabs, fpath, fpx, dfpx, vm, sp, side_open, sidew, act, righti)
-end
-
 fun app_record_make(
     vb: Buf,
     tabs: Tabs,
-    fpaths: Buf,
-    fnames: Buf,
-    fmeta: Buf,
-    fcnt: int,
     vpaths: Buf,
     vnames: Buf,
     vmeta: Buf,
     vcnt: int,
     tab_pane: Buf,
     open_dirs: Buf,
-    fpath: Buf,
     fpx: int,
     dfpx: int,
     vmode: ViewMode,
@@ -269,12 +223,6 @@ in
         scratch = buf_make(APP_RECORD_MAKE_SCRATCH_INITIAL_BYTES),
         imgpath = buf_make(APP_RECORD_MAKE_IMGPATH_INITIAL_BYTES),
         viewmode = vmode,
-        font_idx = 0,
-        fpaths = fpaths,
-        fnames = fnames,
-        fmeta = fmeta,
-        fcnt = fcnt,
-        font_path = fpath,
         vault_select = toggle_of(ieq(f_vsel, 1)),
         vpaths = vpaths,
         vnames = vnames,
@@ -374,22 +322,11 @@ end
 
 implement app_open(pf | vault) = let
     val @(vb, f_vsel) = open_resolve_vault(pf | vault)
-    val @(fpaths, fnames0, fmeta0, fcnt) = open_scan_fonts()
-    var fnames = fnames0
-    var fmeta = fmeta0
     val @(vpaths, vnames, vmeta, vcnt) = open_scan_vaults(pf | )
     var tab_pane = buf_make(APP_OPEN_TAB_PANE_INITIAL_BYTES)
     var open_dirs = buf_make(APP_OPEN_OPEN_DIRS_INITIAL_BYTES)
-    val @(tabs, fpath, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) = open_init_session(
-        pf | vb,
-        toggle_of(ieq(f_vsel, 1)),
-        fnames,
-        fpaths,
-        fmeta,
-        fcnt,
-        tab_pane,
-        open_dirs
-    )
+    val @(tabs, fpx, dfpx, vmode, sp, side_open, sidew, act_idx, right_idx) =
+        init_vault_tabs(pf | vb, toggle_of(ieq(f_vsel, 1)), tab_pane, open_dirs)
     var km = keymap_empty()
     val () = config_load_keybindings(pf | km)
     (* The file tree's order and the settings window's choices, from the preferences of
@@ -398,17 +335,12 @@ implement app_open(pf | vault) = let
     val r = app_record_make(
         vb,
         tabs,
-        fpaths,
-        fnames,
-        fmeta,
-        fcnt,
         vpaths,
         vnames,
         vmeta,
         vcnt,
         tab_pane,
         open_dirs,
-        fpath,
         fpx,
         dfpx,
         vmode,

@@ -91,7 +91,17 @@ implement workspace_use_font_file(pf | f, path) =
     end else
         false
 
-(* fontconfig's monospace face: the last resort when no other primary face loads. *)
+(* The embedded default face (with its style faces), and fontconfig's Arabic face when it
+   brought no fallback face. *)
+fun default_primary(pf: !Ingress | f: !Font): bool =
+    if font_load_default(pf | f) then let
+        val () = workspace_system_fallback(pf | f)
+    in
+        true
+    end else
+        false
+
+(* fontconfig's monospace face: the last resort when the embedded face does not load. *)
 fun system_primary(pf: !Ingress | f: !Font): bool =
     case+ ingress_font_path(pf | FontQueryMono()) of
     | ~FontPathNone() => false
@@ -103,11 +113,6 @@ fun system_primary(pf: !Ingress | f: !Font): bool =
         end
 
 implement workspace_font_start(pf | f) = let
-    (* An unset variable is the embedded default; an empty one is rejected (logged). *)
-    val sources: FontDefaultSources = @{
-        font = ingress_env_path(pf | "ANTHRACITE_FONT", "font_embedded_default"),
-        primary = ingress_env_path(pf | "ANTHRACITE_PRIMARY_FONT", "font_embedded_default")
-    }
     (* why: the sort is the application's concern; it also logs rejected fields *)
     val @(_, run) = config_load_choices(pf | false)
     val trace = ingress_env_switch(
@@ -115,16 +120,8 @@ implement workspace_font_start(pf | f) = let
         opt_on(run, OptTraceMetrics),
         "trace_metric_misses_off"
     )
-    val path = workspace_primary_font_path(sources.primary, sources.font)
-    val loaded =
-        workspace_use_font_file(pf | f, path)
-            orelse (font_load_default(pf | f, sources)
-                andalso let
-                    val () = workspace_system_fallback(pf | f)
-                in
-                    true
-                end)
-            orelse system_primary(pf | f)
+    (* The face is not a setting: the embedded IBM Plex Mono, fontconfig's only if it fails. *)
+    val loaded = default_primary(pf | f) orelse system_primary(pf | f)
 in
     (* The embedded default face always loads; without any face there is no
      text engine to run the editor on (the bitmap fallback is gone). *)

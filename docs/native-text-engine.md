@@ -2,12 +2,13 @@
 
 Uygulama başlangıcında [text_engine_startup](../src/core_runtime/text_engine_startup.dats)
 veriyi ve fontları yükler. Ortam yolları [şablonda](../src/core_runtime/text_engine_paths.dats.in)
-tanımlıdır: `ANTHRACITE_TEXT_DATA`, `ANTHRACITE_UNICODE_SOURCE`,
-`ANTHRACITE_PRIMARY_FONT`, `ANTHRACITE_ARABIC_FONT`; `ANTHRACITE_FONT`
-birincil font için mevcut geri dönüş anahtarıdır. Ayarlanmazsa birincil font,
+tanımlıdır: `ANTHRACITE_TEXT_DATA`, `ANTHRACITE_UNICODE_SOURCE`, `ANTHRACITE_ARABIC_FONT`,
+`ANTHRACITE_SYMBOL_FONT`, `ANTHRACITE_EMOJI_FONT`. Birincil font bir ayar değildir: her zaman
 derleme sırasında `vendor/fonts/ibm-plex-mono` altından çalıştırılabilir dosyaya gömülen
 `embedded:IBMPlexMono-Regular` yüzüdür ([EmbeddedFonts.cmake](../cmake/EmbeddedFonts.cmake));
-`embedded:<ad>` başvurusu dosya yolunun kabul edildiği her yerde (işçi thread'ler dahil) geçerlidir.
+yalnız o yüklenemezse fontconfig'in eş aralıklı yüzü kullanılır. Yapılandırmada kalmış eski bir
+`"font_path"` anahtarı okunmaz. `embedded:<ad>` başvurusu dosya yolunun kabul edildiği her yerde
+(işçi thread'ler dahil) geçerlidir.
 
 ## Paylaşılan hat
 

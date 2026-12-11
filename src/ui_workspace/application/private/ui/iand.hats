@@ -191,12 +191,6 @@ vtypedef App_record = @{
     scratch = Buf,
     imgpath = Buf,
     viewmode = ViewMode,
-    font_idx = int,
-    fpaths = Buf,
-    fnames = Buf,
-    fmeta = Buf,
-    fcnt = int,
-    font_path = Buf,
     vault_select = Toggle,
     vpaths = Buf,
     vnames = Buf,
@@ -488,7 +482,6 @@ end
 
 fun save_session_impl(
     pf: !Ingress | vault: !Buf,
-    font_p: !Buf,
     font_px: int,
     doc_font_px: int,
     viewmode: ViewMode,
@@ -504,7 +497,6 @@ fun save_session_impl(
     if igt(buf_len(vault), 0) then
         config_save_session(
             pf | buffer_c_string(vault),
-            buffer_c_string(font_p),
             font_px,
             doc_font_px,
             view_mode_code(viewmode),
@@ -572,14 +564,7 @@ fun sync_open_dirs_from_tree(s: &App_record >> _): void =
         ()
 
 fun save_app_prefs(pf: !Ingress | s: &App_record): void =
-    config_save_prefs(
-        pf | buffer_c_string(s.font_path),
-        s.fontpx,
-        s.doc_fontpx,
-        s.sidew,
-        s.tree_sort,
-        s.run
-    )
+    config_save_prefs(pf | s.fontpx, s.doc_fontpx, s.sidew, s.tree_sort, s.run)
 
 fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
     val () = save_app_prefs(pf | s)
@@ -592,7 +577,6 @@ in
     in
         save_session_impl(
             pf | s.vault,
-            s.font_path,
             s.fontpx,
             s.doc_fontpx,
             s.viewmode,
@@ -623,9 +607,9 @@ fun tabs_fallback(ts: Tabs): Tabs =
     | ~TNil() => make_empty_tabs()
     | ~TCons(d, p, t, s, rest) => TCons(d, p, t, s, rest)
 
-(* A session ready for the application: its tabs opened (at least one), the font path,
-   the font sizes, the view mode, the split, the sidebar, the active and right tab. *)
-vtypedef Restored = @(Tabs, Buf, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
+(* A session ready for the application: its tabs opened (at least one), the font sizes, the
+   view mode, the split, the sidebar, the active and right tab. *)
+vtypedef Restored = @(Tabs, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
 
 fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: int): Tabs = let
     var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
@@ -718,7 +702,7 @@ fun restore_session(
     open_dirs: &Buf >> Buf
 ): Restored =
     case+ s of
-    | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, saved, od) => let
+    | ~SessionOf(px, dpx, vm, sp, so, sw, act, ri, saved, od) => let
             val () = buffer_clear(tab_pane)
             val old_dirs = open_dirs
             val () = open_dirs := od
@@ -732,22 +716,11 @@ fun restore_session(
             val n = tabs_len(tabs)
             val split = sp andalso tab_pane_has(tab_pane, 1)
         in
-            @(
-                tabs,
-                fp,
-                px,
-                dpx,
-                vm,
-                split,
-                so,
-                sw,
-                opened_tab_index(n, act),
-                opened_tab_index(n, ri)
-            )
+            @(tabs, px, dpx, vm, split, so, sw, opened_tab_index(n, act), opened_tab_index(n, ri))
         end
 
 (* The session of a vault with config.json over it. Without config.json yet, it is written
-   once from the session (when a font is named). *)
+   once from the session. *)
 fun load_vault_tabs(
     pf: !Ingress | target: string,
     tab_pane: &Buf >> Buf,
@@ -755,21 +728,14 @@ fun load_vault_tabs(
 ): Restored = let
     var s = config_load_session(pf | target)
     val has_prefs = config_load_prefs(pf | s)
-    val @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
+    val @(tabs, px, dpx, vm, sp, so, sw, act, ri) = restore_session(pf | s, tab_pane, open_dirs)
     val () =
-        if not(has_prefs) andalso igt(buf_len(fp), 0) then
-            config_save_prefs(
-                pf | buffer_c_string(fp),
-                px,
-                dpx,
-                sw,
-                SortNameAsc,
-                run_prefs_default()
-            )
+        if not(has_prefs) then
+            config_save_prefs(pf | px, dpx, sw, SortNameAsc, run_prefs_default())
         else
             ()
 in
-    @(tabs, fp, px, dpx, vm, sp, so, sw, act, ri)
+    @(tabs, px, dpx, vm, sp, so, sw, act, ri)
 end
 
 (* Before a vault is chosen (the vault picker): one empty tab and config.json. *)

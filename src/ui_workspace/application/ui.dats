@@ -8,13 +8,9 @@ macdef MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES = 16
 macdef MAKE_EMPTY_TABS_PATH_INITIAL_BYTES = 4
 macdef RESOLVE_VAULT_BUFFER_ACT_INITIAL_BYTES = 256
 macdef OPEN_RESOLVE_VAULT_BUFFER_INITIAL_BYTES = 256
-macdef OPEN_SCAN_FONTS_FPATHS_INITIAL_BYTES = 2048
-macdef OPEN_SCAN_FONTS_FNAMES_INITIAL_BYTES = 1024
-macdef OPEN_SCAN_FONTS_FMETA_INITIAL_BYTES = 512
 macdef OPEN_SCAN_VAULTS_VPATHS_INITIAL_BYTES = 2048
 macdef OPEN_SCAN_VAULTS_VNAMES_INITIAL_BYTES = 512
 macdef OPEN_SCAN_VAULTS_VMETA_INITIAL_BYTES = 512
-macdef OPEN_INIT_SESSION_FPATH_INITIAL_BYTES = 256
 macdef APP_RECORD_MAKE_CLIP_INITIAL_BYTES = 64
 macdef APP_RECORD_MAKE_PROMPTB_INITIAL_BYTES = 256
 macdef APP_RECORD_MAKE_QUERY_INITIAL_BYTES = 64
@@ -85,8 +81,6 @@ staload "ui_workspace/application/ui.sats"
 staload "foundation/pixel.sats"
 #include "foundation/quotient.hats"
 staload "ui_workspace/common/ui_common.sats"
-staload "ui_workspace/common/ui_font_pick.sats"
-staload "data_font/resources/font_embedded.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
 staload "ingress/watch.sats"

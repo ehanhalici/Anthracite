@@ -65,7 +65,6 @@ fun editor_wiki_focus(pf: !Ingress | s: &App_record >> _, ts: !Tabs, old_len: in
 in
     save_session_impl(
         pf | s.vault,
-        s.font_path,
         s.fontpx,
         s.doc_fontpx,
         s.viewmode,

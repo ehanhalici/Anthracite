@@ -4,7 +4,6 @@
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
-staload "data_font/resources/font_embedded.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "core_runtime/text_engine_startup.sats"
 (* A path variable through the door (ingress_env_path: unset is the build's default; an empty
@@ -32,5 +31,4 @@ implement workspace_symbol_font_path_worker(w | ) =
   configured(ingress_worker_env_path(w | "ANTHRACITE_SYMBOL_FONT","symbol_font_build"),SYMBOL_FONT)
 implement workspace_emoji_font_path_worker(w | ) =
   configured(ingress_worker_env_path(w | "ANTHRACITE_EMOJI_FONT","emoji_font_build"),EMOJI_FONT)
-implement workspace_primary_font_path(primary,font) =
-  if c_strlen(primary) > 0 then primary else if c_strlen(font) > 0 then font else embedded_font_default_ref()
+

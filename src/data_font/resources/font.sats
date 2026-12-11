@@ -60,17 +60,8 @@ fun font_use_fallback_face(f: !Font, path: string, file: Option_vt(Answer(nk_fil
 fun font_use_symbol_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
 fun font_use_emoji_face(f: !Font, path: string, file: Option_vt(Answer(nk_file))): FaceUse
 
-(* Where a default primary face may come from, as the shell read it (ANTHRACITE_FONT,
-   ANTHRACITE_PRIMARY_FONT): "" when the variable is not set. *)
-typedef FontDefaultSources = @{
-    font = string,
-    primary = string
-}
-
-(* The first face that loads: sources.font, sources.primary, the build's embedded default,
-   any other embedded face. false when none loads (the shell then asks fontconfig). *)
-(* The build's default embedded face, then any other embedded face (the environment's faces
-   are the shell's: core_runtime/font_files.sats font_load_default). *)
+(* The build's default embedded face, then any other embedded face; false when none loads (the
+   shell then asks fontconfig). *)
 fun font_load_embedded_default(f: !Font): FaceUse
 (* A fallback face (Arabic) is loaded: the shell asks fontconfig for one when not. *)
 fun font_has_fallback(f: !Font): bool

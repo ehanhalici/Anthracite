@@ -31,14 +31,6 @@ fun free_index_bufs(ixf: IxFiles, ixp: Buf, ixq: Buf, hjump: Buf): void = let
 in
 end
 
-fun free_font_bufs(fpaths: Buf, fnames: Buf, fmeta: Buf, font_path: Buf): void = let
-    val () = buf_free(fpaths)
-    val () = buf_free(fnames)
-    val () = buf_free(fmeta)
-    val () = buf_free(font_path)
-in
-end
-
 fun free_app_state(
     vault: Buf,
     ts2: Tabs,
@@ -79,7 +71,6 @@ implement app_free(pf | a) = let
     val side_open = (if is_side_none(s.side) then 0 else 1)
     val () = save_session_impl(
         pf | s.vault,
-        s.font_path,
         s.fontpx,
         s.doc_fontpx,
         s.viewmode,
@@ -95,7 +86,6 @@ implement app_free(pf | a) = let
     val () = free_input_bufs(s.clip, s.promptb, s.query, s.tree, s.tmeta, s.topen)
     val () = free_search_bufs(s.hits, s.hmeta, s.scratch, s.imgpath)
     val () = free_index_bufs(s.ixf, s.ixp, s.ixq, s.hjump)
-    val () = free_font_bufs(s.fpaths, s.fnames, s.fmeta, s.font_path)
     val () = tab_hist_free(s.tab_hists)
     val () = keymap_free(s.keymap)
     val () = buf_free(s.notice)

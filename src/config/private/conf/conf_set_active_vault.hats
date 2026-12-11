@@ -64,15 +64,12 @@ end
 
 fun session_head_base(
     json: &Buf >> Buf,
-    font_p: string,
     font_px: int,
     doc_font_px: int,
     viewmode: int,
     split: int
 ): void = let
-    val () = buffer_append_string(json, "{\n  \"font_path\": \"")
-    val () = buffer_append_string(json, font_p)
-    val () = buffer_append_string(json, "\",\n  \"font_px\": ")
+    val () = buffer_append_string(json, "{\n  \"font_px\": ")
     val () = buffer_append_integer(json, font_px)
     val () = buffer_append_string(json, ",\n  \"doc_font_px\": ")
     val () = buffer_append_integer(json, doc_font_px)
@@ -85,7 +82,6 @@ end
 
 fun session_json_head(
     json: &Buf >> Buf,
-    font_p: string,
     font_px: int,
     doc_font_px: int,
     viewmode: int,
@@ -96,7 +92,7 @@ fun session_json_head(
     sidew: int,
     tab_cnt: int
 ): void = let
-    val () = session_head_base(json, font_p, font_px, doc_font_px, viewmode, split)
+    val () = session_head_base(json, font_px, doc_font_px, viewmode, split)
     val () = buffer_append_string(json, ",\n  \"active\": ")
     val () = buffer_append_integer(json, active)
     val () = buffer_append_string(json, ",\n  \"right_active\": ")
@@ -172,7 +168,6 @@ in
 end
 
 implement conf_session_json(
-    font_p,
     font_px,
     doc_font_px,
     viewmode,
@@ -188,7 +183,6 @@ implement conf_session_json(
     var json = buf_make(BUF_SZ_LARGE)
     val () = session_json_head(
         json,
-        font_p,
         font_px,
         doc_font_px,
         viewmode,

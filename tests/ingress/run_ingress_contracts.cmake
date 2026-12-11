@@ -32,8 +32,7 @@ foreach(entry font_px:out_of_range:session_fallback_font_px doc_font_px:out_of_r
     viewmode:out_of_range:session_fallback_viewmode split:out_of_range:session_fallback_split
     side_open:malformed:session_fallback_side_open sidew:out_of_range:session_fallback_sidew
     active:out_of_range:session_fallback_active righti:out_of_range:session_fallback_righti
-    scroll:out_of_range:session_fallback_scroll pane:out_of_range:session_fallback_pane
-    font_path:missing:session_fallback_font_path)
+    scroll:out_of_range:session_fallback_scroll pane:out_of_range:session_fallback_pane)
   string(REPLACE ":" ";" parts "${entry}")
   list(GET parts 0 field)
   list(GET parts 1 reason)

@@ -11,8 +11,9 @@ fun font_load_file(pf: !Ingress | f: !Font, path: string): bool
 fun font_load_fallback_file(pf: !Ingress | f: !Font, path: string): bool
 fun font_load_symbol_file(pf: !Ingress | f: !Font, path: string): bool
 fun font_load_emoji_file(pf: !Ingress | f: !Font, path: string): bool
-(* The environment's faces (sources), then the embedded ones. *)
-fun font_load_default(pf: !Ingress | f: !Font, sources: FontDefaultSources): bool
+(* The embedded default face and its style faces (font_load_embedded_default), logged as the
+   other faces are. *)
+fun font_load_default(pf: !Ingress | f: !Font): bool
 (* The text engine with the asset files at location (nothing is read when it is already on). *)
 fun font_text_start(
     pf: !Ingress | f: !Font,

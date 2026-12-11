@@ -237,12 +237,11 @@ datatype ItemKind =
     | ItemSidebarWidth
     | ItemEditorSize
     | ItemDocSize
-    | ItemFontRow
     | ItemChoice
     | ItemKeysButton
     | ItemKeyRow
 
-(* n: the sort code, font or binding of a row; opt: the choice of an ItemChoice; text: a
+(* n: the sort code or binding of a row; opt: the choice of an ItemChoice; text: a
    heading, a note or the hint under a control. *)
 typedef SetItem = @{
     kind = ItemKind,
@@ -286,7 +285,7 @@ fun general_item(i: int): SetItem =
     else
         item_row(ItemSortRow, isub(i, GENERAL_FIXED))
 
-macdef APPEARANCE_FIXED = 11
+macdef APPEARANCE_ITEMS = 10
 
 fun appearance_item(i: int): SetItem =
     if ieq(i, 0) then
@@ -307,12 +306,8 @@ fun appearance_item(i: int): SetItem =
         item_heading("Fark penceresi")
     else if ieq(i, 8) then
         item_choice(OptMergeScale, "Dosya içeriği boyutuna göre yazı ölçeği.")
-    else if ieq(i, 9) then
-        item_choice(OptMergeContext, "Her değişikliğin iki yanında gösterilen aynı satır sayısı.")
-    else if ieq(i, 10) then
-        item_heading("Yazı tipi")
     else
-        item_row(ItemFontRow, isub(i, APPEARANCE_FIXED))
+        item_choice(OptMergeContext, "Her değişikliğin iki yanında gösterilen aynı satır sayısı.")
 
 fun editor_item(i: int): SetItem =
     if ieq(i, 0) then
@@ -408,7 +403,7 @@ fun advanced_item(i: int): SetItem =
         item_heading("Yalnız ortam değişkeniyle")
     else
         item_note(
-            "ANTHRACITE_CONFIG_DIR, ANTHRACITE_FONT, ANTHRACITE_PRIMARY_FONT, ANTHRACITE_ARENA, ANTHRACITE_ARENA_MAX, ANTHRACITE_ARENA_NO_PREFAULT, ANTHRACITE_PERF_PROFILE, ANTHRACITE_PERF_LOG"
+            "ANTHRACITE_CONFIG_DIR, ANTHRACITE_ARENA, ANTHRACITE_ARENA_MAX, ANTHRACITE_ARENA_NO_PREFAULT, ANTHRACITE_PERF_PROFILE, ANTHRACITE_PERF_LOG"
         )
 
 fun shortcuts_item(i: int): SetItem =
@@ -422,7 +417,7 @@ fun shortcuts_item(i: int): SetItem =
 fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
     | SetGeneral() => arith_add(GENERAL_FIXED, 6)
-    | SetAppearance() => iadd(APPEARANCE_FIXED, s.fcnt)
+    | SetAppearance() => APPEARANCE_ITEMS
     | SetEditor() => 12
     | SetSaving() => 7
     | SetPerformance() => 8
@@ -549,7 +544,6 @@ fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): int =
     | ItemSidebarWidth() => control_height(f, r, g, it.text)
     | ItemEditorSize() => arith_add(g.lh, 69)
     | ItemDocSize() => arith_add(g.lh, 69)
-    | ItemFontRow() => g.row_h
     | ItemChoice() => control_height(f, r, g, it.text)
     | ItemKeysButton() => arith_add(g.btn_h, 12)
     | ItemKeyRow() => arith_add(g.lh, 12)
@@ -892,44 +886,6 @@ in
             draw_number_item(f, r, g, y, opt_label(o), v, opt_unit(o), it.text, s.hoverx, s.hovery)
 end
 
-(* A row the table does not hold leaves both buffers empty. *)
-fun font_row_fill(s: &App_record, fi: int, pbuf: &Buf >> _, nbuf: &Buf >> _): void =
-    case+ path_meta_row(s.fmeta, fi) of
-    | ~Some_vt(row) => let
-            val () =
-                buffer_append_range(pbuf, s.fpaths, row.path_off, iadd(row.path_off, row.path_len))
-        in
-            buffer_append_range(nbuf, s.fnames, row.name_off, iadd(row.name_off, row.name_len))
-        end
-    | ~None_vt() => ()
-
-fun draw_font_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, fi: int): void = let
-    var pbuf: Buf = buf_make(256)
-    var nbuf: Buf = buf_make(128)
-    val () = font_row_fill(s, fi, pbuf, nbuf)
-    val chosen = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.font_path)), 0)
-    val icon = if chosen then UI_ICON_CHECK else UI_ICON_NONE
-    val () = ui_cell(
-        f,
-        r,
-        g.cx,
-        y,
-        g.cw,
-        g.row_h,
-        0,
-        Off,
-        Off,
-        icon,
-        buffer_c_string(nbuf),
-        "",
-        toggle_of(chosen),
-        toggle_of(settings_hover(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h))
-    )
-    val () = buf_free(pbuf)
-in
-    buf_free(nbuf)
-end
-
 fun draw_sort_item(
     f: !Font,
     r: !Rend,
@@ -1095,7 +1051,6 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
             s.doc_fontpx,
             toggle_of(is_drag_doc_font_slider(s.drag))
         )
-    | ItemFontRow() => draw_font_item(f, r, g, y, s, it.n)
     | ItemChoice() => draw_choice_item(f, r, g, y, s, it)
     | ItemKeysButton() => draw_button_item(f, r, g, y, "Yenile", s.hoverx, s.hovery)
     | ItemKeyRow() => draw_key_item(f, r, g, y, s, it.n)

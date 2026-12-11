@@ -36,7 +36,6 @@ fun config_set_active_vault(pf: !Ingress | vault: string): void
 fun config_load_session(pf: !Ingress | vault: string): Session
 fun config_save_session(
     pf: !Ingress | vault: string,
-    font_p: string,
     font_px: int,
     doc_font_px: int,
     viewmode: int,
@@ -53,8 +52,7 @@ fun config_save_session(
 (* config.json over s; false (s unchanged) when there is no config.json. *)
 fun config_load_prefs(pf: !Ingress | s: &Session >> Session): bool
 fun config_save_prefs(
-    pf: !Ingress | font_p: string,
-    font_px: int,
+    pf: !Ingress | font_px: int,
     doc_font_px: int,
     sidew: int,
     sort: TreeSort,

@@ -75,13 +75,7 @@ implement font_worker_load_symbol_file(w | f, path) =
 implement font_worker_load_emoji_file(w | f, path) =
     face_loaded(font_use_emoji_face(f, path, worker_face(w | path, false)))
 
-implement font_load_default(pf | f, sources) =
-    if igt(c_strlen(sources.font), 0) andalso font_load_file(pf | f, sources.font) then
-        true
-    else if igt(c_strlen(sources.primary), 0) andalso font_load_file(pf | f, sources.primary) then
-        true
-    else
-        face_loaded(font_load_embedded_default(f))
+implement font_load_default(pf | f) = face_loaded(font_load_embedded_default(f))
 
 (* An engine already on reads nothing. *)
 implement font_text_start(pf | f, location, trace) =

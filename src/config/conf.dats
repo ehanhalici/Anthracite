@@ -36,9 +36,6 @@ macdef KEY_CONF_DIR_LEN = 10
 macdef KEY_SCROLL = "\"scroll\""
 macdef KEY_SCROLL_LEN = 8
 
-macdef KEY_FONT_PATH = "\"font_path\""
-macdef KEY_FONT_PATH_LEN = 11
-
 macdef KEY_FONT_PX = "\"font_px\""
 macdef KEY_FONT_PX_LEN = 9
 

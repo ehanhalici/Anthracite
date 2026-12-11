@@ -389,26 +389,7 @@ in
         ()
 end
 
-fun font_path_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Buf = let
-    var fp = buf_make(BUF_SZ_PATH)
-    val pos = find_substr(b, KEY_FONT_PATH, 0)
-in
-    if pos < 0 then let
-        val () = reject_push(rj, "config.font_path", ConfAbsent(), "session_fallback_font_path")
-    in
-        fp
-    end else if extract_str_after(b, pos + KEY_FONT_PATH_LEN, fp) then
-        fp
-    else let
-        val () = buffer_clear(fp)
-        val () = reject_push(rj, "config.font_path", ConfMalformed(), "session_fallback_font_path")
-    in
-        fp
-    end
-end
-
 implement config_parse(b, rj) = let
-    val fp = font_path_field(b, rj)
     val px = px_field(
         b,
         KEY_FONT_PX,
@@ -469,12 +450,11 @@ implement config_parse(b, rj) = let
     var od = buf_make(BUF_SZ_CONTENT)
     val () = parse_open_dirs(b, od)
 in
-    SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, tabs, od)
+    SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od)
 end
 
 fun session_empty(sidew: SideW): Session =
     SessionOf(
-        buf_make(BUF_SZ_PATH),
         session_fallback_font_px(),
         SESSION_DEFAULT_DOC_FONT_PX,
         ViewEdit(),
@@ -493,8 +473,7 @@ implement session_none() = session_empty(UI_SIDEBAR_WIDTH)
 
 implement session_free(s) =
     case+ s of
-    | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, tabs, od) => let
-            val () = buf_free(fp)
+    | ~SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od) => let
             val () = buf_free(od)
             val () = (
                 case+ act of

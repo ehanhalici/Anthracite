@@ -276,7 +276,6 @@ fun save_session(pf: !Ingress | vault: string): void = let
     val () = buffer_append_string(directories, "folder\n")
     val () = config_save_session(
         pf | vault,
-        "fixture.ttf",
         SESSION_FONT_PIXELS,
         SESSION_DOC_FONT_PIXELS,
         0,
@@ -303,7 +302,6 @@ fun tab_count{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
 fun session_ok(s: !Session): bool =
     case+ s of
     | SessionOf(
-        font,
         pixels,
         doc_pixels,
         view,
@@ -336,7 +334,6 @@ fun session_ok(s: !Session): bool =
                 andalso sidebar
                 andalso ieq(width, SESSION_SIDEBAR_PIXELS)
                 andalso tabs_ok
-                andalso ieq(c_strcmp(buffer_c_string(font), "fixture.ttf"), 0)
                 andalso ieq(c_strcmp(buffer_c_string(directories), "folder\n"), 0)
         end
 
@@ -761,11 +758,10 @@ end
 
 (* A prefs file with numbers that do not fit or are not numbers is rejected (logged):
    the font size falls back to its default, the document size follows it, the sidebar
-   width keeps the session's value. *)
+   width keeps the session's value. Its font_path key (an earlier version's) is not read. *)
 fun prefs_ok(s: !Session): bool =
     case+ s of
     | SessionOf(
-        font,
         pixels,
         doc_pixels,
         view,
@@ -780,7 +776,6 @@ fun prefs_ok(s: !Session): bool =
         ieq(pixels, SESSION_FONT_PIXELS)
             andalso ieq(doc_pixels, SESSION_FONT_PIXELS)
             andalso ieq(width, 240)
-            andalso ieq(c_strcmp(buffer_c_string(font), "x.ttf"), 0)
 
 fun prefs_reject_contracts(pf: !Ingress | ): Nat = let
     var base: Buf = buf_make(TEST_BUFFER_BYTES)

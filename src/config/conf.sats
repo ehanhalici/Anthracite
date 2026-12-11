@@ -43,13 +43,11 @@ datavtype SessionTabs(int) =
 fun session_tabs_free{n:nat}(ts: SessionTabs(n)): void
 
 (* A session of n saved tabs. The fields, in order:
-   font_path ("" = the embedded default face, else the catalogue's first regular font),
    font_px, doc_font_px, viewmode, split, side_open, sidew, active, righti (each an index
    of one of the n tabs, None_vt only when there is no tab), tabs, open_dirs (one
    directory per line). *)
 datavtype Session =
     | {n:nat} SessionOf of (
-          Buf,
           FontPx,
           FontPx,
           ViewMode,
@@ -96,7 +94,7 @@ fun conf_rejects_free(r: ConfRejectList): void
    scroll       0 (the top of the note)
    pane         PaneLeft
    tab          the entry is skipped (its path is not a closed string)
-   font_path    "" (the embedded default face, else the catalogue's first regular font) *)
+   A "font_path" key left by an earlier version is not read: the face is not a setting. *)
 fun session_fallback_font_px(): FontPx
 fun session_fallback_doc_font_px(editor: FontPx): FontPx
 fun session_fallback_viewmode(): ViewMode
@@ -119,7 +117,6 @@ fun session_missing(): Session
 fun session_none(): Session
 
 fun conf_session_json(
-    font_p: string,
     font_px: int,
     doc_font_px: int,
     viewmode: int,
@@ -136,26 +133,19 @@ fun conf_session_json(
 (* ---- config.json (preferences of every vault) --------------------------------
 
    Each field is optional: an absent one leaves the session's value. The fields are
-   font_path (a non-empty name), font_px, doc_font_px, sidebar_width, tree_sort and the
+   font_px, doc_font_px, sidebar_width, tree_sort and the
    settings window's choices (RunPrefs and opt_key in ui_common.sats). An invalid one is
    recorded in rj: font_px and doc_font_px take session_fallback_font_px and
    session_fallback_doc_font_px, an invalid sidebar_width leaves the session's width
-   (fallback prefs_keep_sidew). *)
+   (fallback prefs_keep_sidew). A "font_path" key left by an earlier version is not read. *)
 datavtype Prefs =
-    PrefsOf of (Option_vt(Buf), Option_vt(FontPx), Option_vt(FontPx), Option_vt(SideW))
+    PrefsOf of (Option_vt(FontPx), Option_vt(FontPx), Option_vt(SideW))
 
 fun prefs_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Prefs
 (* The preferences over the session; without doc_font_px the document size follows the
    editor size. *)
 fun session_with_prefs(s: Session, p: Prefs): Session
-fun conf_prefs_json(
-    font_p: string,
-    font_px: int,
-    doc_font_px: int,
-    sidew: int,
-    sort: TreeSort,
-    run: RunPrefs
-): Buf
+fun conf_prefs_json(font_px: int, doc_font_px: int, sidew: int, sort: TreeSort, run: RunPrefs): Buf
 (* The file tree's order in config.json (tree_sort, a code 0..5): absent is SortNameAsc, an
    invalid one is recorded in rj and takes the same (prefs_tree_sort_name). *)
 fun prefs_tree_sort{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): TreeSort

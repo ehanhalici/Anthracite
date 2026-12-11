@@ -30,7 +30,6 @@ fun selftest_search_release(s: App_record): void = let
     val () = free_input_bufs(s.clip, s.promptb, s.query, s.tree, s.tmeta, s.topen)
     val () = free_search_bufs(s.hits, s.hmeta, s.scratch, s.imgpath)
     val () = free_index_bufs(s.ixf, s.ixp, s.ixq, s.hjump)
-    val () = free_font_bufs(s.fpaths, s.fnames, s.fmeta, s.font_path)
     val () = buf_free(s.notice)
     val () = ingress_watch_close(s.watch)
     val () = ingress_watch_close(s.copies)

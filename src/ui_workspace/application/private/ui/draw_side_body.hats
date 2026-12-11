@@ -496,12 +496,6 @@ in
         ()
 end
 
-fun font_load_report(pf: !Ingress | f: !Font, path: string): void =
-    if workspace_use_font_file(pf | f, path) then
-        ()
-    else
-        report_failure("font_load", path)
-
 (* Klasor zaten varsa basarilidir; mkdir hatasi yalnizca klasor yoksa raporlanir. *)
 fun ensure_dir_report(pf: !Ingress | path: string): void =
     if ingress_is_dir(pf | path) then
@@ -510,38 +504,3 @@ fun ensure_dir_report(pf: !Ingress | path: string): void =
         ()
     else
         report_failure("vault_dir_create", path)
-
-fun same_loaded_font(cur: !Buf, target: !Buf): bool = let
-    val clen = buf_len(cur)
-    val tlen = buf_len(target)
-in
-    if ile(clen, 0) orelse ile(tlen, 0) then
-        false
-    else if ieq(c_strcmp(buffer_c_string(cur), buffer_c_string(target)), 0) then
-        true
-    else if igt(clen, tlen) andalso buf_byte_is(cur, arith_sub(arith_sub(clen, tlen), 1), 47) then
-        ends(cur, buffer_c_string(target))
-    else
-        false
-end
-
-fun load_font_if_needed(pf: !Ingress | f: !Font, s: &App_record): void =
-    if ieq(s.font_idx, 0) andalso igt(buf_len(s.font_path), 0) then let
-        var cur_prim = buf_make(256)
-        var cur_fb = buf_make(256)
-        val () = font_source_paths(f, cur_prim, cur_fb)
-        val already = same_loaded_font(cur_prim, s.font_path)
-        val () = buf_free(cur_prim)
-        val () = buf_free(cur_fb)
-        val () =
-            if not(already) then
-                font_load_report(pf | f, buffer_c_string(s.font_path))
-            else
-                ()
-        val () = font_set_px(f, s.fontpx)
-        val () = s.font_idx := 1
-        val () = s.btnw := 0
-    in
-        ()
-    end else
-        ()

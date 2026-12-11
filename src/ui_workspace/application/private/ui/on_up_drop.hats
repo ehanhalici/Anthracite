@@ -313,7 +313,6 @@ implement app_view(a) =
 fun prepare_chrome(pf: !Ingress | a: !App, f: !Font, r: !Rend): void =
     case+ a of
     | @APP(s) => let
-            val () = load_font_if_needed(pf | f, s)
             val () = ensure_chrome(f, r, s)
         in
             fold@(a)

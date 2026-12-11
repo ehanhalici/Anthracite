@@ -2,11 +2,8 @@ staload "data_font/text/font_text_draw.sats"
 
 fun prefs_fields_ok(s: !Session): bool =
     case+ s of
-    | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) =>
-        ieq(c_strcmp(buffer_c_string(fp), "fonts/test.ttf"), 0)
-            andalso ieq(px, 21)
-            andalso ieq(dpx, 44)
-            andalso ieq(sw, 310)
+    | SessionOf(px, dpx, vm, sp, so, sw, act, ri, ts, od) =>
+        ieq(px, 21) andalso ieq(dpx, 44) andalso ieq(sw, 310)
 
 (* Every choice, each away from its default: the top of its range, or the bottom when the
    default is the top. *)
@@ -39,7 +36,7 @@ fun choices_kept{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (i: int(k), run: RunPre
 
 fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
     val chosen = choices_set(0, run_prefs_default())
-    val () = config_save_prefs(pf | "fonts/test.ttf", 21, 44, 310, SortModifiedNew, chosen)
+    val () = config_save_prefs(pf | 21, 44, 310, SortModifiedNew, chosen)
     var s = session_missing()
     val loaded = config_load_prefs(pf | s)
     val sort = config_load_tree_sort(pf | )
@@ -56,7 +53,7 @@ end
 fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val f = font_open()
     val _ = workspace_font_start(pf | f)
-    val loaded = font_load_default(pf | f, @{font = "", primary = ""})
+    val loaded = font_load_default(pf | f)
     val () = font_set_px(f, 20)
     val lh = font_line_h(f)
     var d: Doc = doc_open()
@@ -111,7 +108,7 @@ fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
 
 fun session_fields_ok(s: !Session): bool =
     case+ s of
-    | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
+    | SessionOf(px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
             val act_ok = (
                 case+ act of
                   Some_vt(i) => ieq(i, 0)
@@ -142,7 +139,7 @@ fun selftest_session_roundtrip(pf: !Ingress | root: string): int = let
     var od = buf_make(16);
     val () = buffer_append_string(od, "folder\n")
     val two = selftest_tab_of("b.md", selftest_tab_of("a.md", TNil()))
-    val () = config_save_session(pf | root, "f.ttf", 22, 64, 0, 1, 0, 1, 1, 260, tp, od, two)
+    val () = config_save_session(pf | root, 22, 64, 0, 1, 0, 1, 1, 260, tp, od, two)
     val () = tabs_free(two)
     val s = config_load_session(pf | root)
     val ok = (if session_fields_ok(s) then 1 else 0): int
@@ -585,7 +582,7 @@ end
 fun selftest_ui_containment(pf: !Ingress | r: !Rend): int = let
     val fnt = font_open()
     val _ = workspace_font_start(pf | fnt)
-    val loaded = font_load_default(pf | fnt, @{font = "", primary = ""})
+    val loaded = font_load_default(pf | fnt)
     val ok12 = selftest_ui_containment_px(fnt, r, 12)
     val ok14 = selftest_ui_containment_px(fnt, r, 14)
     val ok18 = selftest_ui_containment_px(fnt, r, 18)

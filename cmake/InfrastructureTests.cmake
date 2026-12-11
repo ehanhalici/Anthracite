@@ -341,12 +341,6 @@ target_link_libraries(closed_tab_contracts PRIVATE anthracite_host native_text_e
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME closed_tab_contracts COMMAND closed_tab_contracts)
 set_tests_properties(closed_tab_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 120)
-# The face opened when the configuration names no font: the embedded default first.
-anthracite_contract_test(font_pick_contracts tests/workspace/font_pick_contracts.dats)
-target_link_libraries(font_pick_contracts PRIVATE anthracite_host native_text_engine
-  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
-add_test(NAME font_pick_contracts COMMAND font_pick_contracts)
-set_tests_properties(font_pick_contracts PROPERTIES LABELS "document;tsan" TIMEOUT 60)
 # Every settings choice's record against the per-field tables it replaced.
 anthracite_contract_test(opt_spec_table tests/workspace/opt_spec_table.dats)
 target_link_libraries(opt_spec_table PRIVATE anthracite_host native_text_engine

@@ -99,7 +99,6 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): 
     case+ a of
     | @APP(s) => let
             val () = ensure_index_step(pf | s)
-            val () = load_font_if_needed(pf | f, s)
             val () = font_set_px(f, s.fontpx)
             val () = ensure_chrome(f, r, s)
             val () =

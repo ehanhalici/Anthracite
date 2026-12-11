@@ -175,7 +175,6 @@ end
 
 implement config_save_session(
     pf | vault,
-    font_p,
     font_px,
     doc_font_px,
     viewmode,
@@ -193,7 +192,6 @@ implement config_save_session(
 in
     if ok then let
         val json = conf_session_json(
-            font_p,
             font_px,
             doc_font_px,
             viewmode,
@@ -284,12 +282,12 @@ in
     | ~ConfigBytes(bytes) => choices_in(bytes, log)
 end
 
-implement config_save_prefs(pf | font_p, font_px, doc_font_px, sidew, sort, run) = let
+implement config_save_prefs(pf | font_px, doc_font_px, sidew, sort, run) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = config_path(pf | "/config.json", path)
 in
     if ok then let
-        val json = conf_prefs_json(font_p, font_px, doc_font_px, sidew, sort, run)
+        val json = conf_prefs_json(font_px, doc_font_px, sidew, sort, run)
         val () = write_checked(pf | "prefs_save", buffer_c_string(path), json)
         val () = buf_free(json)
     in

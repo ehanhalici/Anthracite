@@ -9,9 +9,6 @@ staload "data_font/native/text/native_text_assets_types.sats"
 fun workspace_text_location(pf: !Ingress | (*none*) ): NativeAssetLocation
 fun workspace_text_location_worker(w: !WorkerIngress | (*none*) ): NativeAssetLocation
 fun workspace_arabic_font_path(pf: !Ingress | (*none*) ): string
-(* The primary face: ANTHRACITE_PRIMARY_FONT, else ANTHRACITE_FONT (as the shell read them,
-   "" when not set), else the build's embedded default. *)
-fun workspace_primary_font_path(primary: string, font: string): string
 fun workspace_symbol_font_path(pf: !Ingress | (*none*) ): string
 fun workspace_emoji_font_path(pf: !Ingress | (*none*) ): string
 fun workspace_symbol_font_path_worker(w: !WorkerIngress | (*none*) ): string
@@ -19,7 +16,7 @@ fun workspace_emoji_font_path_worker(w: !WorkerIngress | (*none*) ): string
 fun workspace_arabic_font_start(pf: !Ingress | f: !Font): bool
 fun workspace_symbol_font_start(pf: !Ingress | f: !Font): void
 fun workspace_emoji_font_start(pf: !Ingress | f: !Font): void
-(* Loads the primary face (the environment's, the embedded default, fontconfig's system face
+(* Loads the primary face (the embedded default with its style faces, fontconfig's system face
    as the last resort), a fallback face from fontconfig when the face brought none, the
    Arabic, symbol and emoji faces, and starts the text engine. The environment and
    fontconfig are read here, through ingress. *)

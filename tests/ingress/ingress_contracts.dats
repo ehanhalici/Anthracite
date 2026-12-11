@@ -511,8 +511,8 @@ fun event_cases(): Nat = resize_cases() + pointer_cases() + key_cases() + filter
 
 fun push_s(b: &Buf >> _, s: string): void = buf_push_cstr_range(b, s, 0, c_strlen(s))
 
-(* A session text with two tabs: fp is the whole font_path line, every other argument the raw
-   text of one value. *)
+(* A session text with two tabs: fp is a whole line before font_px (an earlier version's font_path
+   key, which is not read, or nothing), every other argument the raw text of one value. *)
 fun session_text(
     fp: string,
     px: string,
@@ -575,7 +575,6 @@ typedef Sum = @{
     n = int,
     sc = int,
     pn = int,
-    fp = int,
     dirs = int
 }
 
@@ -596,7 +595,7 @@ fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int) =
 
 fun sum_of(s: !Session): Sum =
     case+ s of
-    | SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
+    | SessionOf(px, dpx, vm, sp, so, sw, act, ri, ts, od) => let
             val a = (
                 case+ act of
                   Some_vt(i) => i
@@ -609,12 +608,6 @@ fun sum_of(s: !Session): Sum =
             ): int
             val n = tabs_len_of(ts, 0)
             val @(sc, pn) = second_tab(ts)
-            val fp_ok = (
-                if ieq(c_strcmp(buf_cstr(fp), "f.ttf"), 0) then
-                    1
-                else
-                    0
-            ): int
         in
             @{
                 px = px,
@@ -628,7 +621,6 @@ fun sum_of(s: !Session): Sum =
                 n = n,
                 sc = sc,
                 pn = pn,
-                fp = fp_ok,
                 dirs = buf_len(od)
             }
         end
@@ -670,7 +662,6 @@ fun same_sum(a: Sum, b: Sum): bool =
         andalso ieq(a.n, b.n)
         andalso ieq(a.sc, b.sc)
         andalso ieq(a.pn, b.pn)
-        andalso ieq(a.fp, b.fp)
         andalso ieq(a.dirs, b.dirs)
 
 fun valid_sum(): Sum =
@@ -686,17 +677,22 @@ fun valid_sum(): Sum =
         n = 2,
         sc = 9,
         pn = 1,
-        fp = 1,
         dirs = 5
     }
 
-fun valid_session_case(): Nat = let
+fun valid_case(text: Buf): Nat = let
     var count: int = ~1
     var kind: string = ""
-    val got = parse_sum(valid_text(), count, kind)
+    val got = parse_sum(text, count, kind)
 in
     test_miss(ieq(count, 0) andalso same_sum(got, valid_sum()))
 end
+
+(* The face is not a setting: a session with an earlier version's font_path key and one without
+   any parse the same, with no rejection. *)
+fun valid_session_case(): Nat =
+    valid_case(valid_text())
+        + valid_case(session_text("", "20", "24", "1", "1", "0", "1", "0", "300", "9", "1"))
 
 (* One invalid field: exactly one rejection of that kind, the fallback in its place and
    every other value as in the valid session. *)
@@ -721,7 +717,6 @@ fun with_px(v: Sum, px: int, dpx: int): Sum =
         n = v.n,
         sc = v.sc,
         pn = v.pn,
-        fp = v.fp,
         dirs = v.dirs
     }
 
@@ -738,11 +733,10 @@ fun with_flags(v: Sum, vm: int, sp: int, so: int, sw: int): Sum =
         n = v.n,
         sc = v.sc,
         pn = v.pn,
-        fp = v.fp,
         dirs = v.dirs
     }
 
-fun with_tabs(v: Sum, act: int, ri: int, sc: int, pn: int, fp: int): Sum =
+fun with_tabs(v: Sum, act: int, ri: int, sc: int, pn: int): Sum =
     @{
         px = v.px,
         dpx = v.dpx,
@@ -755,7 +749,6 @@ fun with_tabs(v: Sum, act: int, ri: int, sc: int, pn: int, fp: int): Sum =
         n = v.n,
         sc = sc,
         pn = pn,
-        fp = fp,
         dirs = v.dirs
     }
 
@@ -794,30 +787,25 @@ fun invalid_field_cases(): Nat = let
     val e_act = invalid_case(
         session_text(FP_LINE, "20", "24", "1", "1", "9", "1", "0", "300", "9", "1"),
         "config.active",
-        with_tabs(v, 1, 1, 9, 1, 1)
+        with_tabs(v, 1, 1, 9, 1)
     )
     val e_ri = invalid_case(
         session_text(FP_LINE, "20", "24", "1", "1", "0", "-1", "0", "300", "9", "1"),
         "config.righti",
-        with_tabs(v, 0, 0, 9, 1, 1)
+        with_tabs(v, 0, 0, 9, 1)
     )
     val e_sc = invalid_case(
         session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "-5", "1"),
         "config.scroll",
-        with_tabs(v, 0, 1, 0, 1, 1)
+        with_tabs(v, 0, 1, 0, 1)
     )
     val e_pn = invalid_case(
         session_text(FP_LINE, "20", "24", "1", "1", "0", "1", "0", "300", "9", "4"),
         "config.pane",
-        with_tabs(v, 0, 1, 9, 0, 1)
-    )
-    val e_fp = invalid_case(
-        session_text("", "20", "24", "1", "1", "0", "1", "0", "300", "9", "1"),
-        "config.font_path",
-        with_tabs(v, 0, 1, 9, 1, 0)
+        with_tabs(v, 0, 1, 9, 0)
     )
 in
-    (e_px + e_dpx + e_vm + e_sp) + (e_so + e_sw + e_act + e_ri) + (e_sc + e_pn + e_fp)
+    (e_px + e_dpx + e_vm + e_sp) + (e_so + e_sw + e_act + e_ri) + (e_sc + e_pn)
 end
 
 (* A vault without session.json: the documented session of a new vault. *)
@@ -848,7 +836,6 @@ fun missing_session_case(pf: !Ingress | dir: string): Nat = let
         n = 0,
         sc = ~1,
         pn = ~1,
-        fp = 0,
         dirs = 0
     }: Sum
 in

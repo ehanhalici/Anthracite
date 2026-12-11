@@ -73,26 +73,6 @@ in
     save_app_prefs(pf | s)
 end
 
-fun config_select_font(pf: !Ingress | s: &App_record >> _, f: !Font, sel_fi: int): void =
-    if ige(sel_fi, 0) andalso ilt(sel_fi, s.fcnt) then (
-        case+ path_meta_row(s.fmeta, sel_fi) of
-        | ~Some_vt(row) => let
-                val poff = row.path_off
-                val plen = row.path_len
-                val () = buffer_clear(s.font_path)
-                val () = buffer_append_range(s.font_path, s.fpaths, poff, iadd(poff, plen))
-                val () = font_load_report(pf | f, buffer_c_string(s.font_path))
-                val () = font_set_px(f, s.fontpx)
-                val () = s.font_idx := 1
-                val () = s.btnw := 0
-                val () = save_app_session(pf | s)
-            in
-                ()
-            end
-        | ~None_vt() => ()
-    ) else
-        ()
-
 fun settings_change_vault(pf: !Ingress | s: &App_record >> _): void = let
     val () = settings_close(pf | s)
     val () = config_list_vaults(pf | s.vpaths, s.vnames, s.vmeta, s.vcnt)
@@ -267,7 +247,6 @@ fun press_item(
             press_doc_slider(s, g, x)
         else
             ()
-    | ItemFontRow() => config_select_font(pf | s, f, it.n)
     | ItemChoice() => press_choice(pf | s, g, it.opt, top, x, y)
     | ItemKeysButton() =>
         if button_pressed(g, top, x, y) then

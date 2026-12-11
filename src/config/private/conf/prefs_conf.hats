@@ -24,7 +24,6 @@ fun append_run_prefs{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
 
 fun build_prefs_json(
     json: &Buf >> Buf,
-    font_p: string,
     font_px: int,
     doc_font_px: int,
     sidew: int,
@@ -32,9 +31,7 @@ fun build_prefs_json(
     run: RunPrefs
 ): void = let
     val () = buffer_clear(json)
-    val () = buffer_append_string(json, "{\n  \"font_path\": \"")
-    val () = buffer_append_string(json, font_p)
-    val () = buffer_append_string(json, "\",\n  \"font_px\": ")
+    val () = buffer_append_string(json, "{\n  \"font_px\": ")
     val () = buffer_append_integer(json, font_px)
     val () = buffer_append_string(json, ",\n  \"doc_font_px\": ")
     val () = buffer_append_integer(json, doc_font_px)
@@ -47,9 +44,9 @@ in
     buffer_append_string(json, "\n}\n")
 end
 
-implement conf_prefs_json(font_p, font_px, doc_font_px, sidew, sort, run) = let
+implement conf_prefs_json(font_px, doc_font_px, sidew, sort, run) = let
     var json = buf_make(BUF_SZ_CONTENT)
-    val () = build_prefs_json(json, font_p, font_px, doc_font_px, sidew, sort, run)
+    val () = build_prefs_json(json, font_px, doc_font_px, sidew, sort, run)
 in
     json
 end
@@ -138,36 +135,6 @@ implement prefs_tree_sort(b, rj) =
             | ConfMalformed() => rejected_tree_sort(rj, why)
         )
 
-fun font_if_named(ok: bool, fp: Buf): Option_vt(Buf) =
-    if ok andalso igt(buf_len(fp), 0) then
-        Some_vt(fp)
-    else let
-        val () = buf_free(fp)
-    in
-        None_vt()
-    end
-
-fun font_path_checked(ok: bool, rj: &ConfRejectList >> ConfRejectList): void =
-    if ok then
-        ()
-    else
-        reject_push(rj, "config.prefs.font_path", ConfMalformed(), "prefs_keep_font_path")
-
-(* A non-empty font name, or None_vt (absent, empty or not a closed string: the session's name stays). *)
-fun prefs_font_path{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(Buf) = let
-    val pos = find_substr(b, KEY_FONT_PATH, 0)
-in
-    if pos < 0 then
-        None_vt()
-    else let
-        var fp = buf_make(BUF_SZ_PATH)
-        val ok = extract_str_after(b, pos + KEY_FONT_PATH_LEN, fp)
-        val () = font_path_checked(ok, rj)
-    in
-        font_if_named(ok, fp)
-    end
-end
-
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
 fun prefs_px{n,k:nat}(
     b: !BufN(n),
@@ -253,7 +220,6 @@ fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opti
         )
 
 implement prefs_parse(b, rj) = let
-    val fp = prefs_font_path(b, rj)
     val px = prefs_px(
         b,
         KEY_FONT_PX,
@@ -265,17 +231,8 @@ implement prefs_parse(b, rj) = let
     val dpx = prefs_doc_px(b, rj)
     val sw = prefs_sidew(b, rj)
 in
-    PrefsOf(fp, px, dpx, sw)
+    PrefsOf(px, dpx, sw)
 end
-
-fun prefs_font_or(pfp: Option_vt(Buf), fp: Buf): Buf =
-    case+ pfp of
-    | ~Some_vt(b) => let
-            val () = buf_free(fp)
-        in
-            b
-        end
-    | ~None_vt() => fp
 
 fun px_or(o: Option_vt(FontPx), d: FontPx): FontPx =
     case+ o of
@@ -289,14 +246,13 @@ fun sidew_or(o: Option_vt(SideW), d: SideW): SideW =
 
 implement session_with_prefs(s, p) =
     case+ s of
-    | ~SessionOf(fp, px, dpx, vm, sp, so, sw, act, ri, tabs, od) => (
+    | ~SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od) => (
             case+ p of
-            | ~PrefsOf(pfp, ppx, pdpx, psw) => let
-                    val fp2 = prefs_font_or(pfp, fp)
+            | ~PrefsOf(ppx, pdpx, psw) => let
                     val px2 = px_or(ppx, px)
                     val dpx2 = px_or(pdpx, px2)
                     val sw2 = sidew_or(psw, sw)
                 in
-                    SessionOf(fp2, px2, dpx2, vm, sp, so, sw2, act, ri, tabs, od)
+                    SessionOf(px2, dpx2, vm, sp, so, sw2, act, ri, tabs, od)
                 end
         )
