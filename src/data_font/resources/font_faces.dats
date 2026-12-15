@@ -127,54 +127,57 @@ fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool 
                     )
             )
 
-implement font_use_fallback_face(f, path, file) = let
-    var note = SfntNoteNone()
+(* Glyphs drawn before a face came in are drawn again. *)
+fun drop_drawn_glyphs(f: !Font): void = let
+    val () = clear_atlas(f)
+    val () = clear_cache(f)
 in
-    case+ open_face(path, file, note) of
-    | ~RejectedSfnt(error) => face_refused(error, note)
-    | ~LoadedSfnt(face) => let
-            val+ ~SfntFace(b, info, loca) = face
+    drop_tex(f)
+end
+
+(* Only the fallback's path is noted: another thread opens it again (font_source_paths). *)
+fun install_side(
+    f: !Font,
+    side: SideFace,
+    path: string,
+    b: Buf,
+    info: SfntInfo,
+    loca: SfntLoca
+): SfntBind =
+    case+ side of
+    | SideFallback() => let
             val bind = install_fallback(f, b, info, loca)
             val () = font_note_fallback_path(f, path)
-            val () = clear_atlas(f)
-            val () = clear_cache(f)
-            val () = drop_tex(f)
         in
-            face_used(note, bind)
+            bind
         end
-end
+    | SideSymbol() => install_symbol(f, b, info, loca)
+    | SideEmoji() => install_emoji(f, b, info, loca)
 
-implement font_use_symbol_face(f, path, file) = let
+fun use_side_face(
+    f: !Font,
+    side: SideFace,
+    path: string,
+    file: Option_vt(Answer(nk_file))
+): FaceUse = let
     var note = SfntNoteNone()
 in
     case+ open_face(path, file, note) of
     | ~RejectedSfnt(error) => face_refused(error, note)
     | ~LoadedSfnt(face) => let
             val+ ~SfntFace(b, info, loca) = face
-            val bind = install_symbol(f, b, info, loca)
-            val () = clear_atlas(f)
-            val () = clear_cache(f)
-            val () = drop_tex(f)
+            val bind = install_side(f, side, path, b, info, loca)
+            val () = drop_drawn_glyphs(f)
         in
             face_used(note, bind)
         end
 end
 
-implement font_use_emoji_face(f, path, file) = let
-    var note = SfntNoteNone()
-in
-    case+ open_face(path, file, note) of
-    | ~RejectedSfnt(error) => face_refused(error, note)
-    | ~LoadedSfnt(face) => let
-            val+ ~SfntFace(b, info, loca) = face
-            val bind = install_emoji(f, b, info, loca)
-            val () = clear_atlas(f)
-            val () = clear_cache(f)
-            val () = drop_tex(f)
-        in
-            face_used(note, bind)
-        end
-end
+implement font_use_fallback_face(f, path, file) = use_side_face(f, SideFallback(), path, file)
+
+implement font_use_symbol_face(f, path, file) = use_side_face(f, SideSymbol(), path, file)
+
+implement font_use_emoji_face(f, path, file) = use_side_face(f, SideEmoji(), path, file)
 
 (* A style face reads no character map and needs no native shaping: only its outlines are
    drawn, in the primary's place (swap_style). *)
@@ -187,9 +190,7 @@ in
             val+ ~SfntFace(b, info, loca) = loaded
         in
             if install_style(f, face, b, info, loca) then let
-                val () = clear_atlas(f)
-                val () = clear_cache(f)
-                val () = drop_tex(f)
+                val () = drop_drawn_glyphs(f)
             in
                 face_used(note, SfntBindAccepted())
             end else

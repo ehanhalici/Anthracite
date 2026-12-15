@@ -79,6 +79,13 @@ fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)): [v:in
 fun clear_atlas(f: !Font): void
 (* Each install answers how the face was bound to its bytes (SfntBind). *)
 fun install_face_tables(f: !Font, info: SfntInfo, loca: SfntLoca): SfntBind
+
+(* The faces held beside the primary, tried in this order for a code point the primary does not map. *)
+datatype SideFace =
+      SideFallback
+    | SideSymbol
+    | SideEmoji
+
 fun swap_fb(f: !Font): void
 fun install_fallback(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
 fun font_has_fb(f: !Font): bool

@@ -20,61 +20,30 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_raster.sats"
 staload "data_font/private/font_cache.sats"
 
-fun raster_symbol(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
-    if not(font_has_sy(f)) then
-        false
-    else let
-        val () = swap_sy(f)
-        val gid = cmap_gid(f, cp)
-    in
-        if igt(gid, 0) then let
-            val () = raster_ttf(f, r, gid, g)
-            val () = swap_sy(f)
-        in
-            true
-        end else let
-            val () = swap_sy(f)
-        in
-            false
-        end
-    end
+fun side_held(f: !Font, face: SideFace): bool =
+    case+ face of
+    | SideFallback() => font_has_fb(f)
+    | SideSymbol() => font_has_sy(f)
+    | SideEmoji() => font_has_em(f)
 
-fun raster_emoji(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
-    if not(font_has_em(f)) then
-        false
-    else let
-        val () = swap_em(f)
-        val gid = cmap_gid(f, cp)
-    in
-        if igt(gid, 0) then let
-            val () = raster_ttf(f, r, gid, g)
-            val () = swap_em(f)
-        in
-            true
-        end else let
-            val () = swap_em(f)
-        in
-            false
-        end
-    end
+fun side_swap(f: !Font, face: SideFace): void =
+    case+ face of
+    | SideFallback() => swap_fb(f)
+    | SideSymbol() => swap_sy(f)
+    | SideEmoji() => swap_em(f)
 
-fun raster_fallback(f: !Font, r: !Rend, cp: int, g: &gmet >> _): bool =
-    if not(font_has_fb(f)) then
+(* Draws cp in a face beside the primary; false when the face is not held or does not map cp. *)
+fun raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _): bool =
+    if not(side_held(f, face)) then
         false
     else let
-        val () = swap_fb(f)
+        val () = side_swap(f, face)
         val gid = cmap_gid(f, cp)
+        val mapped = gid > 0
+        val () = if mapped then raster_ttf(f, r, gid, g) else ()
+        val () = side_swap(f, face)
     in
-        if igt(gid, 0) then let
-            val () = raster_ttf(f, r, gid, g)
-            val () = swap_fb(f)
-        in
-            true
-        end else let
-            val () = swap_fb(f)
-        in
-            false
-        end
+        mapped
     end
 
 (* Without an outline face there is nothing to draw: an empty half-em cell.
@@ -89,9 +58,9 @@ fun raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void =
         val gid = cmap_gid(f, cp)
     in
         if gid <= 0 then
-            if raster_fallback(f, r, cp, g)
-                orelse raster_symbol(f, r, cp, g)
-                orelse raster_emoji(f, r, cp, g)
+            if raster_side(f, r, SideFallback(), cp, g)
+                orelse raster_side(f, r, SideSymbol(), cp, g)
+                orelse raster_side(f, r, SideEmoji(), cp, g)
             then
                 ()
             else if cp = CHAR_SPACE orelse cp = CHAR_TAB then
