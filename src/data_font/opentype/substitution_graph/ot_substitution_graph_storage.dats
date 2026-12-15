@@ -53,7 +53,7 @@ in
 end
 
 implement ot_substitution_graph_dispose(g) = let
-    val+ ~OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val+ ~OtSubstitutionGraph(image, graph) = g
 in
-    ot_substitution_graph_entries_dispose(entries)
+    ot_substitution_graph_dispose_of(graph)
 end

@@ -35,41 +35,6 @@ in
     r
 end
 
-fun glyph_substitution_schedule_apply_t_bound{sq:nat}{nb:nat}(
-    b: !BufN(nb),
-    g: !OtSubstitutionGraph,
-    s: !OtShapeSchedule(1, sq),
-    metadata: !GlyphMetadata,
-    run: GlyphRun(1)
-): GlyphSubstitutionStageResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_substitution_schedule_apply(b, g, s, inner_, run)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_substitution_schedule_apply(b, g, s, h_, run)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_substitution_schedule_apply_t{sq:nat}(
-    b: !Buf,
-    g: !OtSubstitutionGraph,
-    s: !OtShapeSchedule(1, sq),
-    metadata: !GlyphMetadata,
-    run: GlyphRun(1)
-): GlyphSubstitutionStageResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_substitution_schedule_apply_t_bound(b, g, s, metadata, run)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun shape_font_table_failed(): OtLayoutTable(1, 0) = anth_die_box()
 
 fun table(b: !Buf, info: SfntInfo, m: !GlyphMetadata): OtLayoutTable(1, 0) =
@@ -119,7 +84,7 @@ fun example{sq:nat}(
     )
     val+ SfntFace(b, info, _) = face
     val+ ~SubStageResult(r, status, applied, matches) =
-        glyph_substitution_schedule_apply_t(b, g, s, m, source)
+        substitution_test_schedule(b, g, s, m, source)
     val expected = ot_fixture_words(words)
     val meta = glyph_run_meta(r)
     val ready =

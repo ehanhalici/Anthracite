@@ -130,7 +130,8 @@ fun bound{nb,im,en:nat}{c,n:nat | 4 * n <= c}{gm:nat | gm <= nb}(
 
 implement glyph_substitution_stage_budget(b, stage, m, run, remaining) = let
     val+ GlyphSubstitutionStage(g, ids, options, count) = stage
-    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val+ OtSubstitutionGraph(image, graph) = g
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = graph
     val status = glyph_substitution_validate_graph(font, glyphs, entries, m, run)
 in
     if not(glyph_substitution_ready(status)) then

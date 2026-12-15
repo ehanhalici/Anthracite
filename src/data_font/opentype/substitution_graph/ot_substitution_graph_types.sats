@@ -52,13 +52,7 @@ datavtype OtSubstitutionGraphBoundRead(m:int) =
    to the first m bytes of that image): a graph application compares m with the image it reads with
    once, then every query in it reads with no comparison. *)
 datavtype OtSubstitutionGraph =
-    {m,n:nat} OtSubstitutionGraph of (
-        int(m),
-        int,
-        int,
-        OtContextLimits,
-        OtSubstitutionGraphEntries(m, n, n)
-    )
+    {m:nat} OtSubstitutionGraph of (int(m), OtSubstitutionGraphOf(m))
 
 datavtype OtSubstitutionGraphRead =
       SubstitutionGraphAccepted of OtSubstitutionGraph

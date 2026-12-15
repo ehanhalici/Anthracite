@@ -1,43 +1,6 @@
 #include "font/glyph/core/glyph_unicode_test.hats"
 #include "support/test_errors.hats"
 
-fun glyph_substitution_lookup_t_bound{nb:nat}(
-    b: !BufN(nb),
-    g: !OtSubstitutionGraph,
-    m: !GlyphMetadata,
-    run: GlyphRun(1),
-    lookup: int,
-    options: GlyphSubstitutionOptions
-): GlyphPassResult(1) = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = m
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_substitution_lookup(b, g, inner_, run, lookup, options)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_substitution_lookup(b, g, h_, run, lookup, options)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_substitution_lookup_t(
-    b: !Buf,
-    g: !OtSubstitutionGraph,
-    m: !GlyphMetadata,
-    run: GlyphRun(1),
-    lookup: int,
-    options: GlyphSubstitutionOptions
-): GlyphPassResult(1) = let
-    val () = buf_index_borrow(b)
-    val r = glyph_substitution_lookup_t_bound(b, g, m, run, lookup, options)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun table(): Buf =
     substitution_engine_fixture(
         "0001 0008 0001 0008 0001 0006 0001 0001 0001 0000",
@@ -70,14 +33,7 @@ fun applied(category: !PropertyMap(6), ignored: !PropertyMap(8)): Nat = let
     var errors: Nat = 0
     val source = glyph_run_substitute(unicode_glyph_test_run(category, ignored, errors))
     val r = substitution_engine_take(
-        glyph_substitution_lookup_t(
-            b,
-            g,
-            m,
-            source,
-            0,
-            @{selection = @{kind = GlyphAll(), mask = 0u}, alternate = 1}
-        ),
+        substitution_test_lookup(b, g, m, source, 0, @{kind = GlyphAll(), mask = 0u}),
         6,
         errors
     )
@@ -96,14 +52,8 @@ fun unprepared(): Nat = let
     val m = unicode_glyph_test_metadata(b)
     var errors: Nat = 0
     val source = glyph_run_substitute(run_test_nominal(2, 1, errors))
-    val+ ~GlyphPassResult(r, status, visited, matches) = glyph_substitution_lookup_t(
-        b,
-        g,
-        m,
-        source,
-        0,
-        @{selection = @{kind = GlyphAll(), mask = 0u}, alternate = 1}
-    )
+    val+ ~GlyphPassResult(r, status, visited, matches) =
+        substitution_test_lookup(b, g, m, source, 0, @{kind = GlyphAll(), mask = 0u})
     val rejected =
         case+ status of
         | GlyphPassReference() => true

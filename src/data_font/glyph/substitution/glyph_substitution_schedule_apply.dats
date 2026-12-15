@@ -170,8 +170,7 @@ fun allocated_bound{nb,im,en:nat}{sq:nat}{gm:nat | gm <= nb}(
         missed(run)
 
 (* The graph was bound to the first im bytes of its image and the caller proved im <= nb: no comparison. *)
-implement glyph_substitution_schedule_slot_bound(b, g, s, m, run, slot) = let
-    var remaining: int = GLYPH_WORK_BUDGET
+implement glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaining) = let
     val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
     val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
     val info = ot_shape_schedule_info(s)
@@ -184,8 +183,15 @@ in
         slotted(b, limits, entries, s, m, run, slot, remaining)
 end
 
+implement glyph_substitution_schedule_slot_bound(b, g, s, m, run, slot) = let
+    var remaining: int = GLYPH_WORK_BUDGET
+in
+    glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaining)
+end
+
 implement glyph_substitution_schedule_budget(b, g, s, m, run, remaining) = let
-    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val+ OtSubstitutionGraph(image, graph) = g
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = graph
     val status = glyph_substitution_schedule_check(font, glyphs, entries, s, m, run)
     val info = ot_shape_schedule_info(s)
 in

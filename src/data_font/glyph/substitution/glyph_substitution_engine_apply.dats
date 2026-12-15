@@ -72,7 +72,8 @@ fun bound{nb,im,en:nat}{gm:nat | gm <= nb}(
     end
 
 implement glyph_substitution_lookup_budget(b, g, m, run, lookup, o, remaining) = let
-    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val+ OtSubstitutionGraph(image, graph) = g
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = graph
     val status = glyph_substitution_validate(font, glyphs, entries, m, run, lookup)
 in
     if glyph_substitution_ready(status) then

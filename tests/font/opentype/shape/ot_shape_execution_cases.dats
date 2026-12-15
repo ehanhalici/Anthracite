@@ -1,41 +1,6 @@
 #include "font/opentype/shape/ot_shape_test.hats"
 #include "support/test_errors.hats"
 
-fun glyph_substitution_schedule_apply_t_bound{sq:nat}{nb:nat}(
-    b: !BufN(nb),
-    g: !OtSubstitutionGraph,
-    s: !OtShapeSchedule(1, sq),
-    metadata: !GlyphMetadata,
-    run: GlyphRun(1)
-): GlyphSubstitutionStageResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_substitution_schedule_apply(b, g, s, inner_, run)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_substitution_schedule_apply(b, g, s, h_, run)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_substitution_schedule_apply_t{sq:nat}(
-    b: !Buf,
-    g: !OtSubstitutionGraph,
-    s: !OtShapeSchedule(1, sq),
-    metadata: !GlyphMetadata,
-    run: GlyphRun(1)
-): GlyphSubstitutionStageResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_substitution_schedule_apply_t_bound(b, g, s, metadata, run)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun ready(status: GlyphPassStatus): bool =
     case+ status of
     | GlyphPassApplied() => true
@@ -49,7 +14,7 @@ fun applied(m: !GlyphMetadata, required: int): Nat = let
     val g = substitution_engine_parse(b)
     var errors: Nat = 0
     val+ ~SubStageResult(r, status, count, matches) =
-        glyph_substitution_schedule_apply_t(b, g, s, m, shape_test_run(errors))
+        substitution_test_schedule(b, g, s, m, shape_test_run(errors))
     val a = glyph_run_query(r, 0)
     and c = glyph_run_query(r, 1)
     and d = glyph_run_query(r, 2)
@@ -79,7 +44,7 @@ fun rollback(m: !GlyphMetadata): Nat = let
     val g = substitution_engine_parse(b)
     var errors: Nat = 0
     val+ ~SubStageResult(r, status, count, matches) =
-        glyph_substitution_schedule_apply_t(b, g, s, m, shape_test_run(errors))
+        substitution_test_schedule(b, g, s, m, shape_test_run(errors))
     val row = glyph_run_query(r, 0)
     val rejected =
         case+ status of

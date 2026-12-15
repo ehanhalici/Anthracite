@@ -1,43 +1,6 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
 
-fun glyph_substitution_lookup_t_bound{nb:nat}(
-    b: !BufN(nb),
-    g: !OtSubstitutionGraph,
-    m: !GlyphMetadata,
-    run: GlyphRun(1),
-    lookup: int,
-    options: GlyphSubstitutionOptions
-): GlyphPassResult(1) = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = m
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_substitution_lookup(b, g, inner_, run, lookup, options)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_substitution_lookup(b, g, h_, run, lookup, options)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_substitution_lookup_t(
-    b: !Buf,
-    g: !OtSubstitutionGraph,
-    m: !GlyphMetadata,
-    run: GlyphRun(1),
-    lookup: int,
-    options: GlyphSubstitutionOptions
-): GlyphPassResult(1) = let
-    val () = buf_index_borrow(b)
-    val r = glyph_substitution_lookup_t_bound(b, g, m, run, lookup, options)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun multiple(m: !GlyphMetadata): Nat = let
     var errors: Nat = 0
     val b = substitution_engine_fixture(
@@ -47,13 +10,13 @@ fun multiple(m: !GlyphMetadata): Nat = let
     )
     val g = substitution_engine_parse(b)
     val r = substitution_engine_take(
-        glyph_substitution_lookup_t(
+        substitution_test_lookup(
             b,
             g,
             m,
             ligation_test_run("0005 0006", errors),
             0,
-            @{selection = @{kind = GlyphAll(), mask = 0u}, alternate = 1}
+            @{kind = GlyphAll(), mask = 0u}
         ),
         1,
         errors
@@ -91,13 +54,13 @@ fun ligature(m: !GlyphMetadata): Nat = let
     )
     val g = substitution_engine_parse(b)
     val r = substitution_engine_take(
-        glyph_substitution_lookup_t(
+        substitution_test_lookup(
             b,
             g,
             m,
             ligation_test_run("0005 0006 0007 0008", errors),
             0,
-            @{selection = @{kind = GlyphAll(), mask = 0u}, alternate = 1}
+            @{kind = GlyphAll(), mask = 0u}
         ),
         1,
         errors

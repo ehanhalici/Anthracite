@@ -2,7 +2,8 @@
 #include "support/test_errors.hats"
 
 fun inspect(g: !OtSubstitutionGraph, which: ContextFixture): Nat = let
-    val+ OtSubstitutionGraph(image, font, glyphs, limits, entries) = g
+    val+ OtSubstitutionGraph(image, graph) = g
+    val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = graph
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
     val chained =
         case+ context_fixture_mode(which) of

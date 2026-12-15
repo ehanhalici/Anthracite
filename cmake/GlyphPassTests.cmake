@@ -23,7 +23,7 @@ foreach(MODULE glyph_pass_fixture glyph_pass_basic_cases glyph_pass_sparse_cases
     glyph_reverse_fixture glyph_reverse_basic glyph_reverse_cache glyph_reverse_rollback glyph_reverse_masks
     glyph_reverse_stress glyph_substitution_cache_fixture glyph_substitution_cache_contexts
     glyph_substitution_cache_errors glyph_substitution_cache_fonts glyph_context_arena_edits
-    glyph_context_arena_rejections glyph_context_arena_stress glyph_substitution_engine_fixture
+    glyph_context_arena_rejections glyph_context_arena_stress glyph_substitution_apply_fixture glyph_substitution_engine_fixture
     glyph_substitution_engine_encodings glyph_substitution_engine_mutations glyph_substitution_engine_rollback
     glyph_substitution_engine_priority glyph_substitution_engine_stress glyph_substitution_stage_fixture
     glyph_substitution_stage_cases glyph_unicode_fixture glyph_unicode_properties
@@ -41,6 +41,7 @@ foreach(MODULE glyph_pass_fixture glyph_pass_basic_cases glyph_pass_sparse_cases
       tests/font/glyph/core/glyph_reverse_contracts.sats tests/font/glyph/core/glyph_reverse_test.hats
       tests/font/glyph/substitution/glyph_substitution_cache_contracts.sats tests/font/glyph/substitution/glyph_substitution_cache_test.hats
       tests/font/glyph/context/glyph_context_arena_contracts.sats tests/font/glyph/context/glyph_context_arena_test.hats
+      tests/font/glyph/substitution/glyph_substitution_apply_contracts.sats
       tests/font/glyph/substitution/glyph_substitution_engine_contracts.sats tests/font/glyph/substitution/glyph_substitution_engine_test.hats
       tests/font/glyph/substitution/glyph_substitution_stage_contracts.sats tests/font/glyph/substitution/glyph_substitution_stage_test.hats
       tests/font/glyph/core/glyph_unicode_contracts.sats tests/font/glyph/core/glyph_unicode_test.hats

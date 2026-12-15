@@ -257,17 +257,8 @@ in
     if ot_layout_table_fits(b, m) then (
         case+ ot_substitution_graph_parse_bound(b, inner, font, glyphs) of
         | ~SubstitutionGraphBoundRejected(e) => SubstitutionGraphRejected(e)
-        | ~SubstitutionGraphBoundAccepted(g) => let
-                val+ ~OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
-            in
-                SubstitutionGraphAccepted(OtSubstitutionGraph(
-                    bufn_capacity(b),
-                    font,
-                    glyphs,
-                    limits,
-                    entries
-                ))
-            end
+        | ~SubstitutionGraphBoundAccepted(g) =>
+            SubstitutionGraphAccepted(OtSubstitutionGraph(bufn_capacity(b), g))
     ) else
         SubstitutionGraphRejected(ot_layout_refused())
 end

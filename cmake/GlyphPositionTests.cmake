@@ -58,6 +58,7 @@ target_sources(glyph_position_conformance PRIVATE ${GLYPH_NOMINAL_C_SOURCES} ${U
   "${CMAKE_CURRENT_BINARY_DIR}/glyph_nominal_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/glyph_nominal_arabic_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/glyph_nominal_arabic_dats.c"
+  "${CMAKE_CURRENT_BINARY_DIR}/glyph_substitution_apply_fixture_dats.c"
   "${CMAKE_CURRENT_BINARY_DIR}/glyph_pass_fixture_dats.c")
 target_sources(glyph_position_conformance PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/ot_context_fixture_dats.c")
 add_dependencies(glyph_position_conformance unicode_data unicode_properties normalization_data)
