@@ -35,7 +35,7 @@ fun glyph_pass_ligature_t_bound{nb:nat}(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     flags: OtLookupFlags,
-    set: int,
+    set: natLte(65535),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
     val len_ = bufn_capacity(b)
@@ -58,7 +58,7 @@ fun glyph_pass_ligature_t(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     flags: OtLookupFlags,
-    set: int,
+    set: natLte(65535),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
     val () = buf_index_borrow(b)
@@ -152,7 +152,10 @@ implement ligation_test_masks() = let
             3,
             128
         ) of
-        | ~GlyphMetadataAccepted(m) => let
+        | ~GlyphMetadataAccepted(raw) => let
+                (* A font without GDEF classes takes them from Unicode, as the application prepares it; a run
+                   without Unicode properties is not ready for it. *)
+                val m = glyph_metadata_unicode(raw)
                 val errors = rejected(b, m)
                 val () = glyph_metadata_dispose(m)
             in

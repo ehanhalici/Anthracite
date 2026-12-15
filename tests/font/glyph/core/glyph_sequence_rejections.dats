@@ -13,7 +13,6 @@ staload "data_font/opentype/substitution/gsub_sequences.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/glyph/pass/glyph_pass_sequence.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
@@ -123,6 +122,7 @@ in
     errors
 end
 
+(* A ligature is opened like any glyph: the sequence takes its place. *)
 fun associated(b: !Buf, t: !OtSequenceLookup(2), m: !GlyphMetadata): Nat = let
     var errors: Nat = 0
     val ids = run_test_nodes(0, 1)
@@ -131,16 +131,16 @@ fun associated(b: !Buf, t: !OtSequenceLookup(2), m: !GlyphMetadata): Nat = let
         run_test_updated,
         errors
     )
-    val () =
-        errors :=
-            errors
-                + rejected(
-                    glyph_pass_multiple_t(b, t, m, input, @{kind = GlyphAll(), mask = 0u}),
-                    2,
-                    1,
-                    2
-                )
-    val () = bufn_free(ids)
+    val run = pass_test_take(
+        glyph_pass_multiple_t(b, t, m, input, @{kind = GlyphAll(), mask = 0u}),
+        1,
+        1,
+        errors
+    )
+    val meta = glyph_run_meta(run)
+    val () = errors := errors + seq_test_list(run, "000B 0000 000B") + test_miss(ieq(meta.live, 3))
+    val () = glyph_run_dispose(run)
+    and () = bufn_free(ids)
 in
     errors
 end

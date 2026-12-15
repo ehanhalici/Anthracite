@@ -10,7 +10,9 @@ staload "data_font/opentype/sequence_lookup/ot_sequence_lookup.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/glyph/pass/glyph_pass_sequence.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
+staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_sequence_lookup_holder.sats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
@@ -96,6 +98,40 @@ in
     ot_sequence_lookup_dispose_of(inner)
 end
 
+fun multiple_lost{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtSequenceLookupOf(2, m) = let
+    val () = ot_substitution_graph_entry_dispose(entry)
+in
+    anth_die_box()
+end
+
+(* The lookup lent to the pass, taken back from its entry. *)
+fun multiple_returned{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtSequenceLookupOf(2, m) =
+    case+ entry of
+    | ~SubstitutionGraphMultiple(h, t) => t
+    | ~SubstitutionGraphVacant() => anth_die_box()
+    | entry as SubstitutionGraphSingle(_, _) => multiple_lost(entry)
+    | entry as SubstitutionGraphAlternate(_, _) => multiple_lost(entry)
+    | entry as SubstitutionGraphLigature(_, _) => multiple_lost(entry)
+    | entry as SubstitutionGraphReverse(_, _) => multiple_lost(entry)
+    | entry as SubstitutionGraphContext(_, _) => multiple_lost(entry)
+
+fun alternate_lost{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtSequenceLookupOf(3, m) = let
+    val () = ot_substitution_graph_entry_dispose(entry)
+in
+    anth_die_box()
+end
+
+(* The lookup lent to the pass, taken back from its entry. *)
+fun alternate_returned{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtSequenceLookupOf(3, m) =
+    case+ entry of
+    | ~SubstitutionGraphAlternate(h, t) => t
+    | ~SubstitutionGraphVacant() => anth_die_box()
+    | entry as SubstitutionGraphSingle(_, _) => alternate_lost(entry)
+    | entry as SubstitutionGraphMultiple(_, _) => alternate_lost(entry)
+    | entry as SubstitutionGraphLigature(_, _) => alternate_lost(entry)
+    | entry as SubstitutionGraphReverse(_, _) => alternate_lost(entry)
+    | entry as SubstitutionGraphContext(_, _) => alternate_lost(entry)
+
 fun glyph_pass_multiple{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     lookup: !OtSequenceLookup(2),
@@ -103,12 +139,30 @@ fun glyph_pass_multiple{nb:nat}{gm:nat | gm <= nb}(
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
-    val+ OtSequenceLookup(m, inner) = lookup
+    val+ @OtSequenceLookup(image, inner) = lookup
 in
-    if m <= bufn_capacity(b) then
-        glyph_pass_multiple_at(b, inner, metadata, run, selection)
-    else
+    if image <= bufn_capacity(b) then let
+        var remaining: int = GLYPH_WORK_BUDGET
+        val+ OtSequenceLookupAt(head, glyphs, _) = inner
+        var entry = SubstitutionGraphMultiple(head, inner)
+        val result = substitution_test_entry(
+            b,
+            entry,
+            glyphs,
+            metadata,
+            run,
+            @{selection = selection, alternate = 1},
+            remaining
+        )
+        val () = inner := multiple_returned(entry)
+        prval () = fold@(lookup)
+    in
+        result
+    end else let
+        prval () = fold@(lookup)
+    in
         GlyphPassResult(run, GlyphPassReference(), 0, 0)
+    end
 end
 
 fun glyph_pass_alternate{nb:nat}{gm:nat | gm <= nb}(
@@ -119,10 +173,28 @@ fun glyph_pass_alternate{nb:nat}{gm:nat | gm <= nb}(
     selection: GlyphSelection,
     choice: int
 ): GlyphPassResult(1) = let
-    val+ OtSequenceLookup(m, inner) = lookup
+    val+ @OtSequenceLookup(image, inner) = lookup
 in
-    if m <= bufn_capacity(b) then
-        glyph_pass_alternate_at(b, inner, metadata, run, selection, choice)
-    else
+    if image <= bufn_capacity(b) then let
+        var remaining: int = GLYPH_WORK_BUDGET
+        val+ OtSequenceLookupAt(head, glyphs, _) = inner
+        var entry = SubstitutionGraphAlternate(head, inner)
+        val result = substitution_test_entry(
+            b,
+            entry,
+            glyphs,
+            metadata,
+            run,
+            @{selection = selection, alternate = choice},
+            remaining
+        )
+        val () = inner := alternate_returned(entry)
+        prval () = fold@(lookup)
+    in
+        result
+    end else let
+        prval () = fold@(lookup)
+    in
         GlyphPassResult(run, GlyphPassReference(), 0, 0)
+    end
 end

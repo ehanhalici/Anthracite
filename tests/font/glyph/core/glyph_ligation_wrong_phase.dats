@@ -1,14 +1,20 @@
 #include "share/atspre_staload.hats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
-staload "data_font/glyph/pass/glyph_pass_ligation.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_lookup_work.sats"
 
-fun illegal{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
+fun illegal{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtLigationLookupOf(lm),
+    entry: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
-    r: GlyphRun(2)
-): GlyphPassResult(1) = glyph_pass_ligation_at(b, t, m, r, @{kind = GlyphAll(), mask = 0u})
+    run: &GlyphRun(2) >> GlyphRun(2),
+    options: GlyphSubstitutionOptions,
+    glyphs: !BufN(c),
+    nodes: !BufN(c),
+    weights: !BufN(d),
+    remaining: &int >> int
+): GlyphSubstitutionStep =
+    glyph_substitution_ligature(b, entry, m, run, options, 0, glyphs, nodes, weights, remaining)

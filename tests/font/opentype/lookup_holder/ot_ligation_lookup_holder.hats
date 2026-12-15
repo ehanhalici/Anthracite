@@ -8,7 +8,9 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/glyph/pass/glyph_pass_ligation.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
+staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 staload "font/opentype/lookup_holder/ot_ligation_lookup_holder.sats"
 
 (* A count outside 1..65535 is a glyph-domain rejection; otherwise the lookup is bound to the image. *)
@@ -69,17 +71,52 @@ in
     ot_ligation_lookup_dispose_of(inner)
 end
 
+fun ligation_lost{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtLigationLookupOf(m) = let
+    val () = ot_substitution_graph_entry_dispose(entry)
+in
+    anth_die_box()
+end
+
+(* The lookup lent to the pass, taken back from its entry. *)
+fun ligation_returned{m:nat}(entry: OtSubstitutionGraphEntryOf(m)): OtLigationLookupOf(m) =
+    case+ entry of
+    | ~SubstitutionGraphLigature(h, t) => t
+    | ~SubstitutionGraphVacant() => anth_die_box()
+    | entry as SubstitutionGraphSingle(_, _) => ligation_lost(entry)
+    | entry as SubstitutionGraphMultiple(_, _) => ligation_lost(entry)
+    | entry as SubstitutionGraphAlternate(_, _) => ligation_lost(entry)
+    | entry as SubstitutionGraphReverse(_, _) => ligation_lost(entry)
+    | entry as SubstitutionGraphContext(_, _) => ligation_lost(entry)
+
 fun glyph_pass_ligation{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    t: !OtLigationLookup,
-    m: !GlyphMetadataOf(gm),
+    lookup: !OtLigationLookup,
+    metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
-    val+ OtLigationLookup(image, inner) = t
+    val+ @OtLigationLookup(image, inner) = lookup
 in
-    if image <= bufn_capacity(b) then
-        glyph_pass_ligation_at(b, inner, m, run, selection)
-    else
+    if image <= bufn_capacity(b) then let
+        var remaining: int = GLYPH_WORK_BUDGET
+        val+ OtLigationLookupAt(head, glyphs, _, _) = inner
+        var entry = SubstitutionGraphLigature(head, inner)
+        val result = substitution_test_entry(
+            b,
+            entry,
+            glyphs,
+            metadata,
+            run,
+            @{selection = selection, alternate = 1},
+            remaining
+        )
+        val () = inner := ligation_returned(entry)
+        prval () = fold@(lookup)
+    in
+        result
+    end else let
+        prval () = fold@(lookup)
+    in
         GlyphPassResult(run, GlyphPassReference(), 0, 0)
+    end
 end

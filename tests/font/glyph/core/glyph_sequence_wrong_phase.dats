@@ -1,14 +1,14 @@
 #include "share/atspre_staload.hats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/opentype/sequence_lookup/ot_sequence_lookup_types.sats"
-staload "data_font/glyph/pass/glyph_pass_sequence.sats"
+staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_lookup_work.sats"
 
-fun illegal{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
+fun illegal{nb,im:nat | im <= nb}(
     b: !BufN(nb),
-    t: !OtSequenceLookupOf(2, lm),
-    m: !GlyphMetadataOf(gm),
-    r: GlyphRun(2)
-): GlyphPassResult(1) = glyph_pass_multiple_at(b, t, m, r, @{kind = GlyphAll(), mask = 0u})
+    entry: !OtSubstitutionGraphEntryOf(im),
+    run: &GlyphRun(2) >> GlyphRun(2),
+    output: &Buf >> Buf,
+    remaining: &int >> int
+): GlyphSubstitutionStep = glyph_substitution_multiple(b, entry, run, 0, output, 8, remaining)

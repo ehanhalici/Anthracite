@@ -40,7 +40,7 @@ fun glyph_pass_ligature_t_bound{nb:nat}(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     flags: OtLookupFlags,
-    set: int,
+    set: natLte(65535),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
     val len_ = bufn_capacity(b)
@@ -63,7 +63,7 @@ fun glyph_pass_ligature_t(
     metadata: !GlyphMetadata,
     run: GlyphRun(1),
     flags: OtLookupFlags,
-    set: int,
+    set: natLte(65535),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
     val () = buf_index_borrow(b)

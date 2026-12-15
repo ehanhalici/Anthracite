@@ -17,7 +17,6 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
-staload "data_font/glyph/pass/glyph_pass_lookup.sats"
 #include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 #include "font/glyph/pass/glyph_pass_single_holder.hats"
 
