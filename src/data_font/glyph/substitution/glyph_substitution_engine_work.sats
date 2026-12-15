@@ -36,14 +36,6 @@ fun glyph_substitution_validate_graph{im,en,gm:nat}(
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1)
 ): GlyphPassStatus
-fun glyph_substitution_validate{im,en,gm:nat}(
-    font: int,
-    glyphs: int,
-    entries: !OtSubstitutionGraphEntries(im, en, en),
-    m: !GlyphMetadataOf(gm),
-    run: !GlyphRun(1),
-    lookup: int
-): GlyphPassStatus
 fun glyph_substitution_traversal{im,en:nat}(
     entries: !OtSubstitutionGraphEntries(im, en, en),
     lookup: int
@@ -61,9 +53,6 @@ fun glyph_substitution_workspace_dispose(w: GlyphSubstitutionWorkspace): void
 fun glyph_substitution_workspace_reset(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace
 ): void
-(* The one bind-mismatch log of a graph application: the graph is bound to more image bytes than the image
-   it is applied with, so the whole application is answered as a miss. *)
-fun glyph_substitution_graph_refused(): void
 fun glyph_substitution_event_fault(status: GlyphPassStatus): GlyphSubstitutionEvent
 fun glyph_substitution_event_continue(depth: int): GlyphSubstitutionEvent
 fun glyph_substitution_event_done(depth: int, next: int, matched: bool): GlyphSubstitutionEvent

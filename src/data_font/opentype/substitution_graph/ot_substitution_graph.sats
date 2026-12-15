@@ -14,8 +14,3 @@ fun ot_substitution_graph_parse_bound{nb,m:nat | m <= nb}(
     glyphs: int
 ): OtSubstitutionGraphBoundRead(nb)
 fun ot_substitution_graph_dispose_of{m:nat}(graph: OtSubstitutionGraphOf(m)): void
-
-(* A graph is bound to the first m bytes of the image it is parsed from. It is applied with an image of
-   nb bytes only when m <= nb: the one comparison of a graph application, after which every lookup and
-   context program of it is a proven read. *)
-fun ot_substitution_graph_image_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb)

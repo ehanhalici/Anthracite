@@ -1,8 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-implement glyph_substitution_graph_refused() =
-    println!("event=substitution_graph status=rejected reason=image_shorter_than_graph")
-
 implement glyph_substitution_event_fault(status) =
     @{kind = SubFault(), depth = 0, status = status, next = ~1, matched = false}
 

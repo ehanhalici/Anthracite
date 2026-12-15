@@ -48,9 +48,8 @@ datavtype OtSubstitutionGraphBoundRead(m:int) =
       SubstitutionGraphBoundAccepted(m) of OtSubstitutionGraphOf(m)
     | SubstitutionGraphBoundRejected(m) of OtError
 
-(* The graph holds the image length m it was bound to (every lookup and context program in it is bound
-   to the first m bytes of that image): a graph application compares m with the image it reads with
-   once, then every query in it reads with no comparison. *)
+(* The graph with the image length m it is bound to: a holder that keeps the two together compares m with the
+   image it reads with before it lends the graph. *)
 datavtype OtSubstitutionGraph =
     {m:nat} OtSubstitutionGraph of (int(m), OtSubstitutionGraphOf(m))
 

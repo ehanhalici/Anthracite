@@ -54,15 +54,6 @@ in
         headers(n, entries, m, meta)
 end
 
-implement glyph_substitution_validate(font, glyphs, entries, m, run, lookup) = let
-    val+ OtSubstitutionGraphEntries(pf, gc | rows, n, filled) = entries
-in
-    if ilt(lookup, 0) orelse ige(lookup, n) then
-        GlyphPassReference()
-    else
-        glyph_substitution_validate_graph(font, glyphs, entries, m, run)
-end
-
 fun direction{im:nat}(entry: !OtSubstitutionGraphEntryOf(im)): GlyphSubstitutionTraversal =
     case+ entry of
     | SubstitutionGraphReverse(h, t) => SubReverse()
