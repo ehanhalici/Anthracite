@@ -81,13 +81,3 @@ in
         check(n, entries, m, meta)
     end
 end
-
-implement glyph_position_lookup_graph_check(g, m, meta, lookup) = let
-    val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
-    val+ OtPositionGraphEntries(pf, gc | rows, n, filled) = entries
-in
-    if ilt(lookup, 0) orelse ige(lookup, n) then
-        PositionReference()
-    else
-        glyph_position_lookup_graph_validate(g, m, meta)
-end

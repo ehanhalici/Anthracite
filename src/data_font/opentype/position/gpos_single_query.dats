@@ -41,9 +41,3 @@ implement gpos_single_dispose_of(table) = let
 in
     ot_value_cache_dispose(cache)
 end
-
-implement gpos_single_glyphs_of(table) = let
-    val+ GposSingleAt(info, cache) = table
-in
-    info.glyphs
-end

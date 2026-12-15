@@ -10,27 +10,6 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
 
-implement ot_position_lookup_info(t) = let
-    val+ OtPositionLookup(m, inner) = t
-    val+ OtPositionLookupAt(h, a, glyphs, rows) = inner
-in
-    h
-end
-
-implement ot_position_lookup_action(t) = let
-    val+ OtPositionLookup(m, inner) = t
-    val+ OtPositionLookupAt(h, a, glyphs, rows) = inner
-in
-    a
-end
-
-implement ot_position_lookup_glyphs(t) = let
-    val+ OtPositionLookup(m, inner) = t
-    val+ OtPositionLookupAt(h, a, glyphs, rows) = inner
-in
-    glyphs
-end
-
 implement ot_position_lookup_dispose_of(t) = let
     val+ ~OtPositionLookupAt(h, a, glyphs, rows) = t
 in

@@ -83,12 +83,6 @@ fun glyph_position_lookup_graph_map_leave(
     lookup: int,
     node: GlyphLinkId
 ): bool
-fun glyph_position_lookup_graph_check{gp:nat}{gm:nat}(
-    graph: !OtPositionGraphOf(gp),
-    m: !GlyphMetadataOf(gm),
-    meta: &GlyphRunMeta,
-    lookup: int
-): GlyphPositionStatus
 fun glyph_position_lookup_graph_validate{gp:nat}{gm:nat}(
     graph: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
@@ -226,17 +220,3 @@ fun glyph_position_lookup_graph_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | 
     map: !GlyphPositionLookupGraphMap,
     remaining: &int >> _
 ): GlyphPositionWalk
-fun glyph_position_lookup_graph_scratch{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    g: !OtPositionGraphOf(gp),
-    m: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    scale: GlyphScale,
-    selection: GlyphSelection,
-    d: GlyphPositionDirection,
-    lookup: int,
-    w: !GlyphContextWindow,
-    capacity: GlyphPositionLookupGraphCapacity,
-    matches: &int >> _
-): GlyphPositionStatus

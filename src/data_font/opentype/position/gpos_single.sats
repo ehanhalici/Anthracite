@@ -15,6 +15,4 @@ fun gpos_single_query_bound{nb,m:nat | m <= nb}(
     table: !GposSingleOf(m),
     glyph: int
 ): GposSingleView
-(* Glyph-domain size the table was validated against; always a natural number. *)
-fun gpos_single_glyphs_of{m:nat}(table: !GposSingleOf(m)): [n:nat] int(n)
 fun gpos_single_dispose_of{m:int}(table: GposSingleOf(m)): void

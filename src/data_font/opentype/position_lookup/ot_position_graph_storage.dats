@@ -3,7 +3,6 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 #include "mem_array.hats"
-staload "data_font/opentype/position/gpos_image_bind.sats"
 
 implement ot_position_graph_entries_make{m,n}(xs, n) = let
     val (pf, gc | rows) = mem_array_ptr_alloc<OtPositionGraphEntry(m)>(i2sz(n))
@@ -55,7 +54,3 @@ implement ot_position_graph_dispose(g) = let
 in
     ot_position_graph_entries_dispose(entries)
 end
-
-implement ot_position_graph_fits(b, m) = m <= bufn_capacity(b)
-
-implement ot_position_graph_refused() = gpos_image_refused()

@@ -21,6 +21,4 @@ fun gpos_cursive_pair_bound{nb,m:nat | m <= nb}(
     first: int,
     second: int
 ): GposCursivePair
-(* Glyph-domain size the table was validated against; always a natural number. *)
-fun gpos_cursive_glyphs_of{m:nat}(table: !GposCursiveOf(m)): [n:nat] int(n)
 fun gpos_cursive_dispose_of{m:int}(table: GposCursiveOf(m)): void

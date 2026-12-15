@@ -57,9 +57,3 @@ implement gpos_cursive_dispose_of(table) = let
 in
     ot_anchor_cache_dispose(cache)
 end
-
-implement gpos_cursive_glyphs_of(table) = let
-    val+ GposCursiveAt(c, glyphs, cache) = table
-in
-    glyphs
-end

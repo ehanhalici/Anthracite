@@ -26,6 +26,4 @@ fun gpos_mark_ligature_components_bound{nb,m:nat | m <= nb}(
     table: !GposMarkLigatureOf(m),
     target: int
 ): [n:nat] int(n)
-(* Glyph-domain size the table was validated against; always a natural number. *)
-fun gpos_mark_ligature_glyphs_of{m:nat}(table: !GposMarkLigatureOf(m)): [n:nat] int(n)
 fun gpos_mark_ligature_dispose_of{m:int}(table: GposMarkLigatureOf(m)): void

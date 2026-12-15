@@ -26,10 +26,4 @@ fun gpos_mark_matrix_target_bound{kind:int}{nb,m:nat | m <= nb}(
     table: !GposMarkMatrixOf(kind, m),
     glyph: int
 ): bool
-(* The domain (base or mark attachment) the table was parsed for. *)
-fun gpos_mark_matrix_domain_of{kind:int}{m:nat}(
-    table: !GposMarkMatrixOf(kind, m)
-): GposMarkMatrixDomain(kind)
-(* Glyph-domain size the table was validated against; always a natural number. *)
-fun gpos_mark_matrix_glyphs_of{kind:int}{m:nat}(table: !GposMarkMatrixOf(kind, m)): [n:nat] int(n)
 fun gpos_mark_matrix_dispose_of{kind:int}{m:int}(table: GposMarkMatrixOf(kind, m)): void

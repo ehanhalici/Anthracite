@@ -15,10 +15,3 @@ fun ot_position_graph_parse_bound{nb,m:nat | m <= nb}(
     glyphs: int
 ): OtPositionGraphBoundRead(nb)
 fun ot_position_graph_dispose_of{m:nat}(graph: OtPositionGraphOf(m)): void
-(* A graph is bound to the first m bytes of the image it is parsed from. It is read with an image of nb
-   bytes only when m <= nb: the one comparison of a graph application, after which every lookup of it
-   is a proven read. *)
-fun ot_position_graph_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb)
-(* The bind-mismatch log of the position graph application is the lookup one: every lookup of the graph
-   is bound to that image length. The application is answered as a rejection. *)
-fun ot_position_graph_refused(): void

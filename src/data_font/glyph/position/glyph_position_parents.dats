@@ -16,27 +16,6 @@ staload "mem.sats"
 #include "mem_array.hats"
 #include "foundation/arith_strict.hats"
 
-implement glyph_position_bases_make(n) =
-    GlyphPositionBases(mem_array_make_elt<GlyphLinkId>(i2sz(n), ~1), n)
-
-implement glyph_position_bases_get{k,i}(b, i) = let
-    val+ GlyphPositionBases(rows, n) = b
-in
-    arrayptr_get_at<GlyphLinkId>(rows, i2sz(i))
-end
-
-implement glyph_position_bases_set{k,i}(b, i, node) = let
-    val+ GlyphPositionBases(rows, n) = b
-in
-    arrayptr_set_at<GlyphLinkId>(rows, i2sz(i), node)
-end
-
-implement glyph_position_bases_dispose(b) = let
-    val+ ~GlyphPositionBases(rows, n) = b
-in
-    mem_array_free(rows, i2sz(n))
-end
-
 implement glyph_position_parents_make{n}(n) =
     GlyphPositionParents(mem_array_make_elt<GlyphLink(n)>(i2sz(n), ~1), n)
 

@@ -100,12 +100,6 @@ in
     gpos_ligature_groups_dispose(groups)
 end
 
-implement gpos_mark_ligature_glyphs_of(table) = let
-    val+ GposMarkLigatureAt(info, marks, groups, targets) = table
-in
-    info.glyphs
-end
-
 implement gpos_mark_ligature_components_bound{nb,m}(b, table, target) = let
     val+ GposMarkLigatureAt(info, marks, groups, targets) = table
     val j = ot_coverage_slot_bound{nb,m}(b, info.targets, target)

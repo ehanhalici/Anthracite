@@ -74,21 +74,9 @@ in
     ot_anchor_cache_dispose(targets)
 end
 
-implement gpos_mark_matrix_glyphs_of(table) = let
-    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
-in
-    info.glyphs
-end
-
 implement gpos_mark_matrix_target_bound{kind}{nb,m}(b, table, glyph) = let
     val+ GposMarkMatrixAt(domain, info, marks, targets) = table
     val index = ot_coverage_index_bound{nb,m}(b, info.targets, glyph)
 in
     index.found
-end
-
-implement gpos_mark_matrix_domain_of(table) = let
-    val+ GposMarkMatrixAt(domain, info, marks, targets) = table
-in
-    domain
 end

@@ -8,6 +8,10 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
 
+(* The run after one lookup: how it went, its live glyphs and the matches (0 and 0 unless ready). *)
+datavtype GlyphPositionResult =
+    GlyphPositionResult of (GlyphPositioned(0), GlyphPositionStatus, int, int)
+
 datatype PositionTestClasses =
       TestBaseClasses
     | TestMarkClasses

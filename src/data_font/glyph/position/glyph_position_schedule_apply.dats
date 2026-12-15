@@ -44,14 +44,7 @@ in
         PositionStageResult(p, capacity.status, 0, 0)
 end
 
-fun bound{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    g: !OtPositionGraphOf(gp),
-    s: !OtShapeSchedule(2, sq),
-    m: !GlyphMetadataOf(gm),
-    p: GlyphPositioned(0),
-    d: GlyphPositionDirection
-): GlyphPositionStageResult = let
+implement glyph_position_schedule_apply_bound(b, g, s, m, p, d) = let
     val+ PositionAccumulating(run, scale) = p
     var meta: GlyphRunMeta = glyph_run_meta(run)
     val status = glyph_position_schedule_check(g, s, m, meta)
@@ -63,20 +56,4 @@ in
         PositionStageResult(p, PositionReady(), 0, 0)
     else
         checked(b, g, s, m, p, d)
-end
-
-implement glyph_position_schedule_apply_bound(b, g, s, m, p, d) = bound(b, g, s, m, p, d)
-
-(* The graph was bound to the first gp bytes of its image: the one comparison of the graph application,
-   after which every lookup of it is read with no comparison. *)
-implement glyph_position_schedule_apply(b, g, s, m, p, d) = let
-    val+ OtPositionGraph(gp, inner) = g
-in
-    if ot_position_graph_fits(b, gp) then
-        bound(b, inner, s, m, p, d)
-    else let
-        val () = ot_position_graph_refused()
-    in
-        PositionStageResult(p, PositionReference(), 0, 0)
-    end
 end

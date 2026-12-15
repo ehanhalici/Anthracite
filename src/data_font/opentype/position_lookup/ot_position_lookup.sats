@@ -13,9 +13,5 @@ fun ot_position_lookup_parse_bound{nb:nat}(
     glyphs: int
 ): OtPositionLookupBoundRead(nb)
 fun ot_position_lookup_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): OtPositionLookupRead
-fun ot_position_lookup_info(lookup: !OtPositionLookup): OtLookupInfo(2)
-fun ot_position_lookup_action(lookup: !OtPositionLookup): OtLookupKind(2)
-(* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_position_lookup_glyphs(lookup: !OtPositionLookup): [n:nat] int(n)
 fun ot_position_lookup_dispose(lookup: OtPositionLookup): void
 fun ot_position_lookup_dispose_of{m:int}(lookup: OtPositionLookupOf(m)): void

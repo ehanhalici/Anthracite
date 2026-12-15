@@ -55,16 +55,3 @@ fun glyph_position_cursive_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n)
 ): GlyphCursiveStep
-fun glyph_position_cursive_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    t: !GposCursiveOf(m),
-    metadata: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    scale: GlyphScale,
-    f: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    d: GlyphPositionDirection,
-    c: !GlyphPositionCache(n)
-): GlyphPositionWalk

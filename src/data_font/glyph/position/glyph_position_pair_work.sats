@@ -22,15 +22,3 @@ fun glyph_position_pair_apply{nb:nat}{m:nat | m <= nb}{n:nat}(
     second: GlyphNode(n),
     core: &GlyphCore
 ): GlyphPairStep
-fun glyph_position_pair_walk{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
-    b: !BufN(nb),
-    t: !GposPairsOf(m),
-    metadata: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta,
-    scale: GlyphScale,
-    flags: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    cache: !GlyphPositionCache(n)
-): GlyphPositionWalk

@@ -39,15 +39,3 @@ implement glyph_position_mark_flags(f) =
         useMarkSet = f.useMarkSet,
         attachment = f.attachment
     }
-
-implement glyph_position_mark_check(m, meta, glyphs, f, set) = let
-    val info = glyph_metadata_info_of(m)
-    val status = glyph_position_filter_check(m, meta, glyphs, f, set)
-in
-    if not(glyph_position_ready(status)) then
-        status
-    else if not(glyph_metadata_has_classes_of(m)) then
-        PositionReference()
-    else
-        PositionReady()
-end

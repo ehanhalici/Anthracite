@@ -43,9 +43,6 @@ datavtype GlyphPositionRead =
       PositionInitialized of GlyphPositioned(0)
     | PositionRejected of (GlyphRun(2), GlyphPositionStatus)
 
-datavtype GlyphPositionResult =
-    GlyphPositionResult of (GlyphPositioned(0), GlyphPositionStatus, int, int)
-
 datavtype GlyphPositionFinished =
       PositionFinished of GlyphPositioned(1)
     | PositionUnfinished of (GlyphPositioned(0), GlyphPositionStatus)
