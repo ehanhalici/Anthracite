@@ -77,6 +77,15 @@ anthracite_golden_test(face_slots_golden
   "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
   "${GOLDEN_EMOJI}" "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-LightItalic.ttf")
 
+# The code point path over those faces (primary, fallback, symbol, emoji, empty cell, .notdef) with
+# its atlas pixels, and the faces each slot refuses. The only golden that needs a display.
+anthracite_golden_harness(face_raster_golden)
+anthracite_golden_test(face_raster_golden
+  "${CMAKE_SOURCE_DIR}/tests/font/resources/face_raster_golden.golden" 64
+  "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
+  "${GOLDEN_EMOJI}" "${GOLDEN_FONTS}/ibm-plex-mono/SOURCE.md")
+set_tests_properties(face_raster_golden PROPERTIES LABELS "golden;graphics")
+
 # The PNG and JPEG files built in the program, byte for byte.
 anthracite_golden_harness(image_fixture_golden)
 anthracite_golden_test(image_fixture_golden

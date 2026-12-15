@@ -511,13 +511,14 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   (`ctest -L perf --parallel 1`) her atlamada düşer. Bilerek kabul:
   `ANTHRACITE_ALLOW_SKIPS=all` ya da `=ad1,ad2` (yine listelenir). Kuralların testi
   `ctest_strict_rules`.
-- Davranış parmak izi (`golden` etiketi, ekran gerekmez): `shape_golden` (metin kümesi ×
+- Davranış parmak izi (`golden` etiketi; `face_raster_golden` dışında ekran gerekmez): `shape_golden` (metin kümesi ×
   vendor yüzleri; glif başına gid, kaynak, küme, ilerleme, ofset, bağ, ligatür bileşeni),
   `outline_golden` (vendor yüzlerinin bütün glifleri; her 64. glif açık + yüz başına
   SHA-256), `layout_golden` (`tests/folds` notları 40/160/700 px ve üretilmiş not 160 px,
   iki kipte satır/düğüm geometrisi; üretilmiş not 24..400 px tarama özeti). `face_slots_golden`
   (yedek, sembol ve emoji yuvası takılı, geri alınmış, boş ve değiştirilmişken glif kimliği,
-  ilerleme ve anahat), `image_fixture_golden` (`make_png`/`make_jpg` baytları). Çıktı
+  ilerleme ve anahat), `face_raster_golden` (`:5.0` ister: kod noktasından çizime yedekleme sırası,
+  atlas pikselleri, reddedilen yüz dosyaları), `image_fixture_golden` (`make_png`/`make_jpg` baytları). Çıktı
   `tests/support/golden_check.py` ile bayt bayt karşılaştırılır; test golden'ı asla yazmaz.
   Bilerek değişen davranışta yeniden üretim: `cmake --build build --target golden-update`,
   sonra farkı gözden geçir.
