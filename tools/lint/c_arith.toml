@@ -6,14 +6,14 @@
 # Print the current counts: c_arith.py --build-dir build --freeze
 
 [checked_calls]
-"src" = 3840
+"src" = 3828
 "src/config" = 54
 "src/core_platform" = 6
-"src/core_render" = 71
+"src/core_render" = 69
 "src/core_runtime" = 21
 "src/core_runtime/kernel" = 269
 "src/data_ast/document" = 231
-"src/data_ast/layout" = 30
+"src/data_ast/layout" = 29
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 7
 "src/data_font/glyph/pass" = 1
@@ -33,7 +33,6 @@
 "src/data_font/text/run" = 13
 "src/data_font/text/span" = 17
 "src/data_text/bidi" = 1
-"src/data_text/line_break" = 1
 "src/ingress" = 50
 "src/os" = 23
 "src/ui_workspace/application" = 266
