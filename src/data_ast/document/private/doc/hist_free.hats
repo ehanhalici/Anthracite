@@ -231,13 +231,6 @@ implement doc_get_flash_span(d, now, out_st, out_en) =
             res
         end
 
-implement doc_get_flash(d, now) = let
-    var st: int = 0
-    var en: int = 0
-in
-    doc_get_flash_span(d, now, st, en)
-end
-
 implement doc_is_md(d) =
     case+ d of
     | @DOC(s) => let

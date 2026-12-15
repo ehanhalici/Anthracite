@@ -256,14 +256,6 @@ in
     stamp
 end
 
-(* The stamp of path, or the absent one when there is no path to ask for. *)
-(* The stamp of a resolved path; an empty path (a resolution still asked) names no source. *)
-fun memo_stamp_named(c: &Cache >> _, path: !Buf): EmbedSourceStamp =
-    if igt(buf_len(path), 0) then
-        memo_stamp(c, path)
-    else
-        embedded_source_absent()
-
 datatype MemoBool =
       MemoUnknown
     | MemoYes

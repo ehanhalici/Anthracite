@@ -151,18 +151,6 @@ fun apply_tab_cmd(pf: !Ingress | ts: Tabs, cmd: Cmd, idx: int, kept: &ClosedDocs
     else
         ts
 
-fun hit_open_if(
-    pf: !Ingress | s: &App_record >> _,
-    ts: Tabs,
-    hn: int,
-    qf: Toggle,
-    qr: EditResult
-): Tabs =
-    if is_on(qf) andalso is_edit_submit(qr) andalso igt(hn, 0) then
-        open_hit(pf | s, ts, 0, On)
-    else
-        ts
-
 (* What a line editor's key asks of the clipboard: after a copy or a cut this program owns
    the selection (the clip buffer answers other clients); a paste asks for the clipboard text,
    which line_paste_arrived inserts. *)

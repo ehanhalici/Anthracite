@@ -82,12 +82,6 @@ datavtype BidiWorkMade(n:int) =
       {n:nat} WorkMade(n) of BidiWorkOf(n)
     | WorkRejected(n) of ()
 
-fun bidi_make_range{k:nat}{s,f:int}(
-    map: !PropertyMap(2),
-    text: !ScalarTextOf(k),
-    start: int(s),
-    finish: int(f)
-): BidiWorkMade(f - s)
 (* The work of the scalars start <= i < finish when the caller has proven the span inside the text. *)
 fun bidi_make_span{k:nat}{s,f:nat | s <= f; f <= k}(
     map: !PropertyMap(2),

@@ -130,12 +130,6 @@ in
         println!("event=buffer_append_integer status=rejected reason=negation_overflow value=", n0)
 end
 
-implement buffer_append_range_if(dst, src, i, n, go) =
-    if is_on(go) then
-        buffer_append_range(dst, src, i, n)
-    else
-        buffer_preserve(dst)
-
 implement buffer_equal_from(a, b, i) =
     if ine(buf_len(a), buf_len(b)) then
         false

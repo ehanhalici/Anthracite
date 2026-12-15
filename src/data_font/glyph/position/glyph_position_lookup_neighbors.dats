@@ -22,14 +22,6 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun neighbor_status(status: GlyphNeighborStatus): GlyphPositionStatus =
-    case+ status of
-    | NeighborFound() => PositionReady()
-    | NeighborEnd() => PositionReady()
-    | NeighborDomain() => PositionDomain()
-    | NeighborReference() => PositionReference()
-    | NeighborNode() => PositionReference()
-
 fun paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposPairsOf(m),

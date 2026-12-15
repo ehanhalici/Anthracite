@@ -20,7 +20,6 @@ fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: i
 (* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
 fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32): void
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf): void
-fun buffer_append_range_if(dst: &Buf >> Buf, src: !Buf, i: int, n: int, go: Toggle): void
 fun buffer_append_integer(b: &Buf >> Buf, n: int): void
 fun buffer_equal_from(a: !Buf, b: !Buf, i: int): bool
 fun buffer_clone(src: !Buf): Buf
@@ -331,9 +330,6 @@ fun is_side_none(x: Sidebar): bool
 fun is_side_files(x: Sidebar): bool
 fun is_side_search(x: Sidebar): bool
 fun is_menu_none(x: MenuKind): bool
-fun is_menu_text(x: MenuKind): bool
-fun is_menu_image(x: MenuKind): bool
-fun is_menu_filetree(x: MenuKind): bool
 fun is_prompt_none(x: PromptKind): bool
 fun is_prompt_newfile(x: PromptKind): bool
 fun is_prompt_newfolder(x: PromptKind): bool
@@ -352,17 +348,14 @@ fun is_drag_none(x: DragKind): bool
 fun is_drag_tab(x: DragKind): bool
 fun is_drag_file(x: DragKind): bool
 fun is_drag_split(x: DragKind): bool
-fun is_drag_editor(x: DragKind): bool
 fun is_drag_doc_scroll(x: DragKind): bool
 fun is_drag_tree_scroll(x: DragKind): bool
 fun is_drag_search_scroll(x: DragKind): bool
 fun is_drag_settings_scroll(x: DragKind): bool
-fun is_drag_editor_pan(x: DragKind): bool
 fun is_drag_editor_font_slider(x: DragKind): bool
 fun is_drag_doc_font_slider(x: DragKind): bool
 (* 0 = edit, 1 = read: the session file code. *)
 fun view_mode_code(v: ViewMode): [c:nat | c <= 1] int(c)
-fun view_mode_of_code(n: int): ViewMode
 (* The sort menu row and the preferences file code, 0..5 in the order of the datatype. *)
 fun tree_sort_code(s: TreeSort): [c:nat | c <= 5] int(c)
 (* A code outside 0..5 is the first order. *)

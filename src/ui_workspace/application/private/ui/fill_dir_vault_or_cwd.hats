@@ -29,9 +29,6 @@ fun copy_if(ts: !Tabs, idx: int, clip: &Buf >> _, go: Toggle): void =
     else
         buffer_preserve(clip)
 
-fun cmd_if(ts: Tabs, idx: int, cmd: Cmd, go: Toggle): Tabs =
-    if is_on(go) then tabs_cmd(ts, idx, cmd) else ts
-
 fun drop_if(pf: !Ingress | ts: Tabs, ti: int, go: Toggle, kept: &ClosedDocs >> _): Tabs =
     if is_on(go) then
         app_tabs_drop_kept(pf | ts, ti, kept)
@@ -45,17 +42,6 @@ fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
         else
             ts
     else
-        ts
-
-fun open_row(pf: !Ingress | ts: Tabs, tree: !Buf, meta: &Buf >> _, row: int, go: Toggle): Tabs =
-    if is_on(go) then let
-        var cur = buf_make(OPEN_ROW_CUR_INITIAL_BYTES)
-        val () = row_path(tree, meta, row, cur)
-        val owned = buffer_clone(cur)
-        val () = buf_free(cur)
-    in
-        app_tabs_open(pf | ts, owned)
-    end else
         ts
 
 fun click_go(
@@ -82,18 +68,6 @@ fun click_go(
     in
         ts
     end
-
-fun wiki_go(
-    pf: !Ingress | ts: Tabs,
-    idx: int,
-    vault: !Buf,
-    go: Toggle,
-    kept: &ClosedDocs >> _
-): Tabs =
-    if is_on(go) then
-        wiki_open(pf | ts, idx, vault, 0, kept)
-    else
-        ts
 
 (* The whole file replaces dst; a missing, empty or unreadable file (or one above 8 MB) leaves dst as it was. *)
 fun read_all(pf: !Ingress | path: !Buf, dst: &Buf >> _): void =

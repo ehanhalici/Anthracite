@@ -484,8 +484,6 @@ fun img_load_impl(
     l: int
 ): [r:nat | r <= 1] int(r) = img_report(img_load_outcome(im, input), path, f, l)
 
-implement img_load_at(im, path, input, file, line) = img_load_impl(im, path, input, file, line)
-
 implement img_load(im, path, input) = img_load_impl(im, path, input, SOURCE_FILE, SOURCE_LINE)
 
 (* 1 when the loader holds an image. *)

@@ -61,16 +61,6 @@ implement bidi_make(map, text) = make_work(map, text, 0, scalar_count(text))
 
 implement bidi_make_span(map, text, start, finish) = make_work(map, text, start, finish - start)
 
-implement bidi_make_range(map, text, start, finish) =
-    if start < 0 then
-        WorkRejected()
-    else if finish < start then
-        WorkRejected()
-    else if finish > scalar_count(text) then
-        WorkRejected()
-    else
-        WorkMade(make_work(map, text, start, finish - start))
-
 implement bidi_count(work) = let
     val+ BidiWork(original, current, levels, matching, n, start) = work
 in

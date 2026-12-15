@@ -9,8 +9,6 @@ implement log_warn_at(file, line, tag, msg, det) = diag_log_raw("WARN", file, li
 
 implement log_info_at(file, line, tag, msg, det) = diag_log_raw("INFO", file, line, tag, msg, det)
 
-implement log_debug_at(file, line, tag, msg, det) = diag_log_raw("DEBUG", file, line, tag, msg, det)
-
 implement log_error(tag, msg, det) = diag_log_raw("ERROR", SOURCE_FILE, SOURCE_LINE, tag, msg, det)
 
 implement log_warn(tag, msg, det) = diag_log_raw("WARN", SOURCE_FILE, SOURCE_LINE, tag, msg, det)

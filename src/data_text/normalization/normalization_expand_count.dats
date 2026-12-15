@@ -35,6 +35,3 @@ fun count{k,i,f:nat | i <= f; f <= k} .<f-i>. (
 
 implement normalization_expanded_count_of(data, text, start, finish, scope) =
     count(data, text, scope, start, finish, 0)
-
-implement normalization_expanded_count(data, text, scope) =
-    normalization_expanded_count_of(data, text, 0, scalar_count(text), scope)

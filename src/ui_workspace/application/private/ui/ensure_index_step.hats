@@ -130,13 +130,6 @@ fun ui_draw_prompt(f: !Font, r: !Rend, a: !App): void =
             fold@(a)
         end
 
-fun menu_item_count(menu: MenuKind): int =
-    case+ menu of
-    | MenuNone() => 0
-    | MenuText() => 4
-    | MenuImage() => 3
-    | MenuFileTree() => 4
-
 typedef OverlaySnap = @{
     side = Sidebar,
     prompt = PromptKind,
@@ -485,12 +478,3 @@ fun find_wiki{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), caret: int, k: int): [r:int | 
     case+ node_ix(doc_node_count(doc), k) of
     | @{found = false, at = _} => ~1
     | @{found = true, at = c} => find_wiki_run(doc, doc_node_count(doc), caret, c)
-
-fun open_or(pf: !Ingress | rest: Tabs, owned: Buf, go: Toggle): Tabs =
-    if is_on(go) then
-        app_tabs_open(pf | rest, owned)
-    else let
-        val () = buf_free(owned)
-    in
-        rest
-    end

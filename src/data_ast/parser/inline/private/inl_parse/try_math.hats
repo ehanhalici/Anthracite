@@ -509,9 +509,3 @@ end
 (* The content of a construct (depth >= 1) is scanned as it is: no block id. *)
 implement inl_parse_nested(d, parent, st, en, depth, last_sib) =
     inl_scan_depth(d, parent, st, en, depth, last_sib)
-
-implement inl_parse(d, blk_idx, st, en) = let
-    var last_sib: NodeRef = ~1
-in
-    inl_parse_depth(d, blk_idx, st, en, 0, last_sib)
-end

@@ -89,15 +89,6 @@ in
     cells
 end
 
-fun jump_tab_anchor_if(pf: !Ingress | ts: Tabs, anchor: &Buf >> _, go: Toggle): Tabs =
-    if is_on(go) then
-        tabs_jump_anchor(pf | ts, arith_sub(tabs_len(ts), 1), anchor)
-    else let
-        val () = buffer_preserve(anchor)
-    in
-        ts
-    end
-
 fun wiki_target_prep{nD1,tD1:nat}(
     pf: !Ingress | doc: !DocOf(nD1, tD1),
     vault: !Buf,

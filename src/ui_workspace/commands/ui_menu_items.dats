@@ -14,19 +14,6 @@ staload "ui_workspace/commands/ui_menu.sats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-implement text_row(t) =
-    case+ t of
-    | TextCut() => 0
-    | TextCopy() => 1
-    | TextPaste() => 2
-    | TextClear() => 3
-
-implement image_row(t) =
-    case+ t of
-    | ImageCopy() => 0
-    | ImageReveal() => 1
-    | ImageDelete() => 2
-
 implement tree_row(t) =
     case+ t of
     | TreeNewFile() => 0

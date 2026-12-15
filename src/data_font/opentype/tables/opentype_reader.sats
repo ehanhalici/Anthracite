@@ -2,7 +2,6 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 
-fun ot_span_valid{nb:nat}(b: !BufN(nb), span: OtSpan): bool
 (* maxp.numGlyphs is uint16; valid glyph IDs stop at numGlyphs - 1. *)
 fun ot_glyph_domain_valid(glyphs: int): bool
 (* The one gate of a plain glyph count: the count itself inside 1..65535, 0 (never a valid count)

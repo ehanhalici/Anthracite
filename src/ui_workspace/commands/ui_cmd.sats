@@ -97,6 +97,3 @@ datatype Letter =
     | LX
     | LY
     | LZ
-
-fun letter_of(n: int): Letter
-fun is_letter(a: Letter, b: Letter): bool

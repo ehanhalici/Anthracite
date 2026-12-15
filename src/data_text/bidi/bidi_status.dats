@@ -21,15 +21,6 @@ implement bidi_status_override(status) =
     | StackBase(level) => OverrideNone()
     | StackEntry(level, override, entry, rest) => override
 
-implement bidi_status_isolate(status) =
-    case+ status of
-    | StackBase(level) => false
-    | StackEntry(level, override, entry, rest) => (
-            case+ entry of
-            | IsolateEntry() => true
-            | EmbeddingEntry() => false
-        )
-
 implement bidi_status_push(status, level, override, entry) = let
     val below = status
 in

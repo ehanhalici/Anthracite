@@ -1,5 +1,3 @@
-implement touch_doc(d) = doc_touch(d)
-
 fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
     case+ ts of
     | ~TNil() => ()

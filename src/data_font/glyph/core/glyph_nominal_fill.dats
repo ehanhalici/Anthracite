@@ -53,18 +53,6 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
         fill(left - 1, dir, b, info, db, text, s, mask, step.state, current, index + 1)
     end
 
-implement glyph_nominal_fill(face, db, text, s, mask, count) = let
-    val+ SfntFace(b, info, _) = face
-    val dir = sfnt_charmap_make()
-    val () = sfnt_direct_fill_buf(dir, b, info)
-    val () = buf_index_borrow(b)
-    val r = glyph_nominal_fill_bytes(dir, b, info, db, text, s, mask, count)
-    val () = buf_unindex_borrow(b)
-    val () = sfnt_charmap_free(dir)
-in
-    r
-end
-
 (* False when count rows do not fit the storage; nothing is written then. *)
 implement glyph_nominal_fill_bytes(dir, b, info, db, text, s, mask, count) = let
     val rows = count

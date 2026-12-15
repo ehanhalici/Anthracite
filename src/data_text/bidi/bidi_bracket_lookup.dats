@@ -17,12 +17,6 @@ implement bidi_bracket_kind_of(code) =
     | 2 => CloseBracket()
     | _ => NoBracket() (* table rows are range-checked at load *)
 
-implement bidi_bracket_kind_code(kind) =
-    case+ kind of
-    | NoBracket() => 0
-    | OpenBracket() => 1
-    | CloseBracket() => 2
-
 implement bidi_bracket_is_open(kind) =
     case+ kind of
     | NoBracket() => false
@@ -94,12 +88,6 @@ implement bidi_bracket_row(rows, count, slot) = let
     val capacity = bufn_capacity(rows) (* its type states the capacity is a size *)
 in
     row_info(rows, count, slot)
-end
-
-implement bidi_bracket_index(data, cp) = let
-    val+ BidiBrackets(rows, count) = data
-in
-    find(rows, count, cp, 0, count)
 end
 
 implement bidi_bracket_info(data, cp) = let

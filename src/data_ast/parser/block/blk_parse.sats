@@ -12,10 +12,6 @@ fun line_end{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     ls: int(ls)
 ): [le:nat | ls <= le; le <= t] int(le)
-fun line_next{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
-    d: !DocOf(n, t),
-    ls: int(ls)
-): [q:nat | ls <= q; q <= t] int(q)
 (* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns, capped at
    4 (callers only ask whether it is at most 3). *)
 fun indent_cols{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(

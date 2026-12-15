@@ -121,7 +121,6 @@ fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
     l: int(l),
     p: int(p)
 ): ComponentReadOf(p, l)
-fun zero_cov(f: !Font): void
 fun cov_set{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i), v: int): void
 fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)): [v:nat | v < 256] int(v)
 (* The atlas is always 1024 x 1024 bytes: row-major y*1024 + x. *)

@@ -212,16 +212,6 @@ implement ingress_args_of(count, first, second) =
 
 implement ingress_args(pf | ) = ingress_args_of(c_argc(), c_argv(1), c_argv(2))
 
-implement ingress_run_mode_free(m) =
-    case+ m of
-    | ~RunNormal(vault) => (
-            case+ vault of
-              ~Some_vt(_) => ()
-            | ~None_vt() => ()
-        )
-    | ~RunSelfTest() => ()
-    | ~RunFoldDump(_) => ()
-
 implement ingress_env(pf | name) = let
     val v = c_getenv_opt(name)
 in

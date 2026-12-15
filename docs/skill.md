@@ -241,7 +241,7 @@ Duvarın bilinen açıkları (henüz taşınmadı): `os/diag.sats` (günlük yaz
 `os/selftest_fixture.sats` (selftest fixture dizini ve `ANTHRACITE_CONFIG_DIR`) ham yüz
 listesinde değildir; `core_platform/platform.sats`'taki `plat_wait` / `plat_pending`
 (X bağlantısında bekleme ve bekleyen olay sayısı) `Ingress` istemez. Saf C dize/sayı yardımcıları (`c_strlen`, `c_strcmp`, `c_str_byte`,
-`c_str_ptr`, `n_i2d`, `n_d2i`, `n_cos`, `n_floor`) dış dünya değildir; `os/cstr.sats`
+`c_str_ptr`, `n_i2d`, `n_d2i`, `n_floor`) dış dünya değildir; `os/cstr.sats`
 yüzündedir ve M005 dışındadır.
 
 **Etki istekleri** (Faz 6, `src/effect/need.sats`; efekt-işleyici yapısı): çekirdek

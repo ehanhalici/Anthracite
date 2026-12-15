@@ -38,16 +38,7 @@ implement task_mark_byte(m) =
     | TaskProgress() => 47
     | TaskOther() => 32
 
-implement task_aux_code(m) =
-    case+ m of
-    | TaskDone() => 1
-    | TaskProgress() => 2
-    | TaskTodo() => 0
-    | TaskOther() => 0
-
 implement is_kind(k, expect) = ieq(kind_code(k), kind_code(expect))
-
-implement heading_stops(k, limit) = is_heading(k) andalso ile(kind_code(k), kind_code(limit))
 
 fun style_bit(k: NodeKind): int =
     if is_kind(k, KBold) then
@@ -441,13 +432,4 @@ in
         in
             fold@(d)
         end
-end
-
-(* A node that is not in the table is not written. *)
-implement doc_layout_store_node_y(d, node, y) = let
-    val n = doc_node_count(d)
-in
-    case+ node_ix(n, node) of
-    | @{found = false, at = _} => ()
-    | @{found = true, at = k} => doc_node_set_y_at(d, k, y)
 end

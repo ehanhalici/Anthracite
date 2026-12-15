@@ -82,9 +82,3 @@ implement find_hit_file(hmeta, hits, row, dst) = let
 in
     found
 end
-
-implement hit_text(hits, off, n, f, r, x, y, c) =
-    if ile(n, 0) then
-        0
-    else
-        font_draw_at(f, r, x, y, hits, off, n, c)

@@ -584,15 +584,6 @@ in
     cells
 end
 
-implement draw_right(f, r, ts, split, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) =
-    if is_on(split) then
-        draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, 0, viewmode)
-    else let
-        val () = seal_cs(c, scratch)
-    in
-        ts
-    end
-
 implement draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode) = let
     var dummy_h: int = 0
 in

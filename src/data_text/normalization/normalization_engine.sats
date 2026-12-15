@@ -15,13 +15,8 @@ datavtype NormalizationResult =
       NormalizedText of ScalarText
     | CannotNormalize of NormalizationError
 
-(* The scalars of the expansion, or ~1 when the sum passes the allocation cap or the range is not a range of the text. *)
-fun normalization_expanded_count(
-    data: !NormalizationData,
-    text: !ScalarText,
-    scope: DecompositionScope
-): NormCount
-(* The same over the scalars [start, finish) of the text. *)
+(* The scalars the expansion of the scalars [start, finish) of the text takes, or ~1 when the sum
+   passes the allocation cap. *)
 fun normalization_expanded_count_of{k,s,f:nat | s <= f; f <= k}(
     data: !NormalizationData,
     text: !ScalarTextOf(k),

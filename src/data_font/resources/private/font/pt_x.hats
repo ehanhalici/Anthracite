@@ -1,9 +1,3 @@
-fun bufn_zero_words(b: !BufN(FONT_COVERAGE_BYTES)): void = let
-    val () = zero_words(b, 0, 16384)
-in
-    bufn_set_len(b, 0)
-end
-
 implement pt_x(f, i) =
     case+ f of
     | @FONT(s) => let
@@ -133,14 +127,6 @@ implement component_at(f, n, o, l, p) =
         in
             fold@(f);
             result
-        end
-
-implement zero_cov(f) =
-    case+ f of
-    | @FONT(s) => let
-            val () = bufn_zero_words(s.cov)
-        in
-            fold@(f)
         end
 
 implement cov_set(f, i, v) =

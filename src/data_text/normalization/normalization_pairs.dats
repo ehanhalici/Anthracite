@@ -15,22 +15,6 @@ staload "data_text/normalization/normalization_pairs.sats"
 fun composable(row: NormalizationRow): bool =
     normalization_is_canonical(row.kind) andalso ieq(row.count, 2) andalso not(row.excluded)
 
-fun pair_count{n,i,t:nat | i <= n; t <= i; 36 * n <= SZ_MAX} .<n-i>. (
-    n: int(n),
-    draft: !NormalizationDraft,
-    i: int(i),
-    total: int(t)
-): [p:nat] int(p) =
-    if i >= n then
-        total
-    else if composable(normalization_draft_row(draft, i)) then
-        pair_count(n, draft, i + 1, total + 1)
-    else
-        pair_count(n, draft, i + 1, total)
-
-implement normalization_draft_pair_count(draft) =
-    pair_count(normalization_draft_count(draft), draft, 0, 0)
-
 (* The second mapping word of the row's span (offset + 1; the offset is below SZ_MAX); a word
    outside the mappings reads 0 and sets the draft's invalid flag. *)
 fn second_word(draft: !NormalizationDraft, row: NormalizationRow): [v:nat] int(v) =

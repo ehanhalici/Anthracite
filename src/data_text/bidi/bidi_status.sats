@@ -39,7 +39,6 @@ fun bidi_status_make(base: BidiBase):<> BidiStatus
 fun bidi_status_dispose(status: BidiStatus):<> void
 fun bidi_status_level(status: !BidiStatus):<> BidiDepth
 fun bidi_status_override(status: !BidiStatus):<> BidiOverride
-fun bidi_status_isolate(status: !BidiStatus):<> bool
 fun bidi_status_push(
     status: &BidiStatus >> _,
     level: BidiDepth,

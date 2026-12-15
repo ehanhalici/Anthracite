@@ -227,62 +227,12 @@ in
         + 128LL
 end
 
-fun forget_slot(slot: &VisualPlanSlot >> _, row: int, bytes: &llint >> _): void = let
-    val stale = (
-        case+ slot of
-        | VisualPlanEmpty() => false
-        | VisualPlanOwned(saved, layout, charge) => ige(saved, row)
-    ): bool
-in
-    if stale then let
-        val () = bytes := bytes - slot_memory(slot)
-        val old = slot
-        val () = slot := VisualPlanEmpty()
-    in
-        release(old)
-    end else
-        ()
-end
-
-fun forget{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
-    done: array_v(VisualPlanSlot, l, i), rest: array_v(
-        VisualPlanSlot,
-        l + i * sizeof(VisualPlanSlot),
-        n - i
-    ) | p: ptr(l + i * sizeof(VisualPlanSlot)),
-    i: int(i),
-    n: int(n),
-    row: int,
-    bytes: &llint >> _
-): (array_v(VisualPlanSlot, l, n) | void) =
-    if i >= n then let
-        prval () = array_v_unnil(rest)
-    in
-        (done | ())
-    end else let
-        prval (head, tail) = array_v_uncons(rest)
-        val () = forget_slot(!p, row, bytes)
-        prval done = array_v_extend(done, head)
-    in
-        forget(done, tail | ptr_add<VisualPlanSlot>(p, 1), i + 1, n, row, bytes)
-    end
-
 implement visual_plans_detach(plans) = let
     val+ ~VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
     val+ ~VisualPlans(fresh_pf, fresh_gc | q, m, none, empty) = visual_plans_make(n, 0)
     val () = plans := VisualPlans(fresh_pf, fresh_gc | q, m, paragraphs, empty)
 in
     VisualPlans(pf, gc | p, n, none, bytes)
-end
-
-(* Row indices after a splice point shift, so their cached plans would name other rows. *)
-implement visual_plans_forget_from(plans, row) = let
-    val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
-    val (all | ()) = forget(array_v_nil(), pf | p, 0, n, row, bytes)
-    prval () = pf := all
-    prval () = fold@(plans)
-in
-    ()
 end
 
 (* The slot holds the plan of this very row. *)

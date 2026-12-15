@@ -74,10 +74,6 @@ fun tree_create_taken(path: !Buf, a: Answer(nk_stat)): bool
 fun tree_rename_plan(old: !Buf, name: !Buf, out_new: &Buf >> Buf): Option_vt(Need(nk_stat))
 fun tree_rename_stat(old: !Buf, name: !Buf, out_new: &Buf >> Buf, a: Answer(nk_stat)): TreeOp
 
-(* Deleting path: its kind is asked first (a directory is removed with rmdir). *)
-fun tree_delete_plan(path: !Buf): Need(nk_stat)
-fun tree_delete_stat(path: !Buf, a: Answer(nk_stat)): TreeOp
-
 (* Deleting target strictly inside the vault (never the vault, never a path with a ".."
    segment): none outside it. Its kind is asked; a directory (or is_dir) is removed with its
    tree, a file is unlinked (reported when it fails); nothing happens to a missing target.

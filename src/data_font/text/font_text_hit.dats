@@ -1,6 +1,5 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
-#include "data_font/text/font_text_frame.hats"
 staload "data_font/resources/font_hit.sats"
 staload "data_font/text/span/font_span_hit.sats"
 staload "data_font/text/font_text_hit.sats"
@@ -75,18 +74,6 @@ in
     end
 end
 
-implement font_text_frame$body<FontTextResult,FontTextNone,TextQuery> (
-    f,
-    cache,
-    n,
-    env,
-    query
-) = let
-    val+ FontTextCache(key, layout, px, tail) = cache
-in
-    font_text_valued(font_span_text_hit(layout, query, n))
-end
-
 implement font_span_text_hit(layout, query, length) = let
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
@@ -96,6 +83,3 @@ in
         (* clamp: the hit offset is clipped to the text window [0, length] *)
         hit_nat(click_offset(layout, imin(length, imax(0, raw)), length))
 end
-
-implement font_text_hit(f, b, n, query) =
-    font_text_frame<FontTextResult,FontTextNone,TextQuery>(f, b, n, FontTextNone(), query)

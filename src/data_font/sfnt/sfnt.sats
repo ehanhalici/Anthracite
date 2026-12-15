@@ -318,8 +318,6 @@ fun sfnt_info_slot{m:nat}(info: SfntInfoOf(m), table: SfntTable): SfntSlotOf(m)
 (* Parses the image in place; its bytes are indexed for the parse and the buffer is
    handed back unchanged. *)
 fun sfnt_parse(b: &Buf): SfntParsed
-(* Takes ownership of the whole file image; the face owns it on success. *)
-fun sfnt_open_buffer(b: Buf): SfntLoaded
 (* The face of a file as the reader delivered it (src/os text_file_read): a reader error is SfntIo. *)
 fun sfnt_open_read(input: TextFileResult): SfntLoaded
 (* The same two, the note of a standalone TTC face that was refused written to note (the face

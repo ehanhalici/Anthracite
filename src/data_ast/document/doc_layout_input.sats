@@ -17,9 +17,7 @@ fun doc_layout_line_hidden{nD1,tD1:nat}(
     stop: int,
     node_count: int
 ): [h:nat | h <= 1] int(h)
-fun doc_layout_store_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, y: int, step: int): void
-fun doc_layout_store_node_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, y: int): void
-(* The same stores with document coordinates. *)
+(* The stores of the layout, in document coordinates. *)
 fun doc_layout_store_line_px{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: int,
@@ -31,10 +29,4 @@ fun doc_layout_store_node_extent{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     height: DocPx
-): void
-(* The height of node i < n (a proven index). *)
-fun doc_layout_store_node_height{n,t:nat}{i:nat | i < n}(
-    d: !DocOf(n, t),
-    i: int(i),
-    height: int
 ): void

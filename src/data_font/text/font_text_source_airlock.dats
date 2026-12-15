@@ -10,13 +10,6 @@ in
     0
 end
 
-fun raw_copy{n:nat}(p: ptr, length: int(n)): FontTextSource = let
-    var source = buf_make(length)
-    val () = buf_append(source, p, length)
-in
-    FontTextSourceReady(source)
-end
-
 (* The one place a raw text length from outside is parsed (negative is refused); font_draw, font_width and the raw copy use it. *)
 implement font_text_raw_length(n) = let
     val k = airlock_int(n)
@@ -26,11 +19,6 @@ in
     else
         @{usable = false, size = 0}
 end
-
-implement font_text_raw_source(p, length) =
-    case+ font_text_raw_length(length) of
-    | @{usable = true, size = n} => raw_copy(p, n)
-    | @{usable = false, size = _} => FontTextSourceRejected()
 
 fun slice_copy(b: !Buf, start: int, length: int): FontTextSource = let
     var source = buf_make(length)

@@ -185,7 +185,6 @@ fun visual_key_carry_matches(a: VisualKey, b: VisualKey): bool
 fun visual_rows_pending(rows: !VisualRows): [n:nat] int(n)
 (* A negative count is rejected visibly and the stored count stays. *)
 fun visual_rows_set_pending(rows: !VisualRows, count: int): void
-fun visual_plans_forget_from(plans: !VisualPlans, row: int): void
 (* The plan slots move into the result (which holds no paragraphs); `plans` keeps its paragraph
    analyses and gets empty slots of the same count. A splice moves the plans of the rows it copies
    from the result to their new row index, so no plan is kept under an index that changed. *)

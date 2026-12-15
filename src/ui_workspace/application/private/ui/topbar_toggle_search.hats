@@ -53,32 +53,6 @@ fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): v
 in
 end
 
-fun editor_wiki_focus(pf: !Ingress | s: &App_record >> _, ts: !Tabs, old_len: int): void = let
-    val cur_len = tabs_len(ts)
-    val target_act =
-        if igt(cur_len, old_len) then
-            arith_sub(cur_len, 1)
-        else
-            s.active
-    val () = editor_wiki_focus_act(s, cur_len, target_act)
-    val side_open = (if is_side_none(s.side) then 0 else 1)
-in
-    save_session_impl(
-        pf | s.vault,
-        s.fontpx,
-        s.doc_fontpx,
-        s.viewmode,
-        s.split,
-        s.active,
-        s.righti,
-        side_open,
-        s.sidew,
-        s.tab_pane,
-        s.open_dirs,
-        ts
-    )
-end
-
 (* Reading mode: a plain left press on a link puts the caret where the release opens it from;
    true when the release may open (tabs_link_press). *)
 fun reading_link_opens(
@@ -542,24 +516,6 @@ in
     else
         ()
 end
-
-fun text_item_hit(s: &App_record, hit: DownHit, which: TextItem): bool =
-    case+ hit.zone of
-    | DownMenu() =>
-        is_on(hit.inside) andalso is_menu_text(s.menu) andalso ieq(hit.item, text_row(which))
-    | DownResize() => false
-    | DownTopbar() => false
-    | DownSidebar() => false
-    | DownEditor() => false
-
-fun image_item_hit(s: &App_record, hit: DownHit, which: ImageItem): bool =
-    case+ hit.zone of
-    | DownMenu() =>
-        is_on(hit.inside) andalso is_menu_image(s.menu) andalso ieq(hit.item, image_row(which))
-    | DownResize() => false
-    | DownTopbar() => false
-    | DownSidebar() => false
-    | DownEditor() => false
 
 fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >> _): void =
     case+ node_ix(doc_node_count(doc), ni) of

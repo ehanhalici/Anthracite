@@ -17,12 +17,6 @@ in
     n
 end
 
-implement ot_plan_owner_count(plan) = let
-    val+ OtStagePlan(entries, owners, n, m) = plan
-in
-    m
-end
-
 implement ot_plan_row{kind}{n,m,i}(plan, index) = let
     val+ OtStagePlan(entries, owners, n, m) = plan
     val e = arrayptr_get_at<OtPlanEntry(m)>(entries, index)

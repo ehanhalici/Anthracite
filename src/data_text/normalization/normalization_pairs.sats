@@ -10,4 +10,3 @@ datavtype DraftPairs =
     | DraftPairsRejected of ()
 
 fun normalization_draft_pairs(draft: !NormalizationDraft): DraftPairs
-fun normalization_draft_pair_count(draft: !NormalizationDraft): [p:nat] int(p)

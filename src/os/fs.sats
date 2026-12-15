@@ -88,7 +88,6 @@ fun fs_birth_attr_set(
     seconds: lint,
     nanoseconds: int
 ): int = "mac#anth_birth_attr_set"
-fun fs_file_stamp_equal(a: FileStamp, b: FileStamp): bool
 fun fs_isdir(path: string): int = "ext#anth_counted_isdir"
 fun fs_isdir_uncounted(path: string): int = "mac#anth_isdir"
 fun fs_exists(path: string): int = "ext#anth_counted_exists"

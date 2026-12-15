@@ -26,8 +26,6 @@ fn loaded{v:nat}(byte: int(v)):<> LineBreak =
 
 implement line_breaks_sized{n}(count) = LineBreakMap(bufn_make(count + 1), count)
 
-implement line_breaks_make{n}(count) = LineBreakMap(bufn_make(g1int_add(count, 1)), count)
-
 implement line_breaks_put_at(map, index, decision) = let
     val+ LineBreakMap(b, n) = map
 in

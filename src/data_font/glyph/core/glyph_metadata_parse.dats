@@ -90,12 +90,6 @@ implement glyph_metadata_parse_of(b, gdef, font, glyphs) =
     else
         bound_at(b, gdef, font, glyphs)
 
-implement glyph_metadata_parse_n(b, gdef, font, glyphs) =
-    if glyphs < 1 then
-        GlyphMetadataRejected(ot_error(OtGlyphDomain(), gdef.span))
-    else
-        glyph_metadata_parse_at(b, gdef, font, glyphs)
-
 (* The public face: the child is bound to the image once; one outside it is rejected (OtBounds). The
    glyph count of a plain int enters the typed face here, once, inside the uint16 domain. *)
 fun domain_rejected(gdef: OtChild): GlyphMetadataRead =

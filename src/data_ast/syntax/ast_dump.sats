@@ -9,4 +9,3 @@ fun ast_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
 
 fun kind_is_leaf(k: NodeKind): bool
 fun kind_is_block(k: NodeKind): bool
-fun kind_is_container(k: NodeKind): bool

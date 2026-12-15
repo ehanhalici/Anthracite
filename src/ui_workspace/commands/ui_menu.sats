@@ -128,8 +128,6 @@ fun context_action_code(a: !ContextAction): [r:nat | r <= 605] int(r)
 fun context_action_free(a: ContextAction): void
 fun sub_menu_code(s: SubmenuL1): [r:nat | r <= 3] int(r)
 
-fun text_row(t: TextItem): [r:nat | r <= 3] int(r)
-fun image_row(t: ImageItem): [r:nat | r <= 2] int(r)
 fun tree_row(t: TreeItem): [r:nat | r <= 3] int(r)
 
 fun is_sub_none(s: SubmenuL1): bool

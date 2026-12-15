@@ -86,12 +86,6 @@ implement app_do_rename_resolved(pf | old, name, out_new) =
     | ~None_vt() => false
     | ~Some_vt(need) => op_run(pf | tree_rename_stat(old, name, out_new, ingress_answer(pf | need)))
 
-implement app_do_delete(pf | path) = let
-    val done = op_run(pf | tree_delete_stat(path, ingress_answer(pf | tree_delete_plan(path))))
-in
-    if done then () else ()
-end
-
 (* At most 1000 candidates are probed (tree_dup_plan). DupStep does not carry the probes
    left (ui_tree.sats), so the loop spends a work budget of that many steps. *)
 macdef DUP_BUDGET = 1001

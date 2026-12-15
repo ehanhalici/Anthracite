@@ -209,28 +209,6 @@ in
     cells
 end
 
-implement tabs_click(
-    f,
-    r,
-    ts,
-    idx,
-    x,
-    y,
-    ox,
-    pw,
-    scroll_hint,
-    lh,
-    scratch,
-    keep,
-    hitk,
-    hiti,
-    i
-) = let
-    val () = (* unused parameter: the node is found from y alone *) seen_int(scroll_hint)
-in
-    tabs_click_oy(f, r, ts, idx, x, y, ox, UI_TOPBAR_HEIGHT, pw, lh, scratch, keep, hitk, hiti, i)
-end
-
 fun point_was_raw_m{i:nat} .<i>. (
     ts: !Tabs,
     idx: int(i),

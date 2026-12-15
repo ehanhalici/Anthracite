@@ -9,4 +9,3 @@ typedef FileStamp = @{
 }
 
 fun file_stamp(path: string): Option_vt(FileStamp)
-fun file_stamp_equal(a: FileStamp, b: FileStamp): bool

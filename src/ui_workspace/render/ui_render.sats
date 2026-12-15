@@ -351,39 +351,6 @@ fun draw_focus_pane(
     look: EditorLook,
     out_h: &int >> _
 ): Tabs
-fun draw_right(
-    f: !Font,
-    r: !Rend,
-    ts: Tabs,
-    split: Toggle,
-    idx: int,
-    ox: PxSumNat,
-    oy: int,
-    pw: PxNat,
-    ph: PxPos,
-    lh: PxNat,
-    vault: !Buf,
-    c: &Cache >> _,
-    scratch: &Buf >> _,
-    viewmode: ViewMode
-): Tabs
-fun tabs_click(
-    f: !Font,
-    r: !Rend,
-    ts: Tabs,
-    idx: int,
-    x: int,
-    y: int,
-    ox: int,
-    pw: int,
-    scroll_hint: int,
-    lh: PxSumNat,
-    scratch: &Buf >> _,
-    keep: Toggle,
-    hitk: &NodeKind >> _,
-    hiti: &int >> _,
-    i: int
-): Tabs
 fun tabs_click_oy(
     f: !Font,
     r: !Rend,

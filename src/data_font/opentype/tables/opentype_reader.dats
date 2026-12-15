@@ -62,13 +62,6 @@ implement ot_rows_fit(s, header, count, stride) =
 (* ---- strict from here: every + - * / % below proves that its result fits ---- *)
 #include "foundation/arith_strict.hats"
 
-implement ot_span_valid(b, s0) = let
-    val s = ot_span_lift(s0)
-    val m = bufn_len(b)
-in
-    ot_span_in(m, s)
-end
-
 implement ot_glyph_domain_valid(glyphs) = igt(glyphs, 0) andalso ile(glyphs, WORD16_MAX_VALUE)
 
 implement ot_glyph_domain_of(glyphs) = let

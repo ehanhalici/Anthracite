@@ -15,10 +15,6 @@ implement font_text_frame$unready<FontTextPixels> () = font_text_unready()
 
 implement font_text_frame$failed<FontTextPixels> (error) = font_text_layout_error(error)
 
-implement font_text_frame$unready<FontTextResult> () = font_text_unready()
-
-implement font_text_frame$failed<FontTextResult> (error) = font_text_layout_error(error)
-
 implement font_text_frame$unready<FontTextResultOf(1)> () = font_text_unready()
 
 implement font_text_frame$failed<FontTextResultOf(1)> (error) = font_text_layout_error(error)

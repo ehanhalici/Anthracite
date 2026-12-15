@@ -4,14 +4,6 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-fun glyph_nominal_fill{n,k:nat}(
-    face: !SfntFace,
-    db: !UnicodeDb,
-    text: !ScalarText,
-    storage: !GlyphStorage(n),
-    mask: uint,
-    count: int(k)
-): bool
 fun glyph_nominal_fill_bytes{nb:nat}{n,k:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),

@@ -27,7 +27,7 @@ Kanıtlı aralık kopyaları (`bufn_copy`, `bufn_move`, `buf_append_range`) kayn
 aralığını tipte ister (`o + k <= kapasite`, `BufN(n)` üzerinde): çalışma zamanı aralık
 denetimi, ret yolu ve sessiz kırpma yoktur; baytlar tek `memmove` ile taşınır, aralıklar
 çakışabilir. `buf_clone` bunu kullanır. Eski kopyalar (`buf_append_at`, `buf_copy_range`,
-`buf_move_within`, `buf_copy_to_ptr`) ofsetleri henüz tiplenmemiş çağıranlar için durur
+`buf_copy_to_ptr`) ofsetleri henüz tiplenmemiş çağıranlar için durur
 (ATS034 modül başına sayar, yalnız iner). Onlarda ofset kapasiteye kadar doğrulandıktan sonra
 kalan kapasiteyle uzunluk karşılaştırılır; taşabilecek `offset+length` hesaplanmaz.
 `copy_boundary_contracts` C ABI sınırını UBSan ve aralık matrisiyle sınar.

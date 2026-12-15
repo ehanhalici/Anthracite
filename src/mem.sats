@@ -66,8 +66,6 @@ fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)): I32
 fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int): void
 fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float): void
-(* Bytes are NUL-terminated within the allocation (the spare byte at n). *)
-fun bufn_cstr{n:nat}(b: !BufN(n)): string
 (* C ABI exit for C functions that fill the buffer (capacity passed with it). *)
 fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
 (* Switch a buffer variable to its indexed view in place and back, so code that
@@ -175,7 +173,6 @@ fun buf_zero(b: !Buf): void
    past_capacity fallback=nothing_copied; n = 0 is a no-op wherever st lies. *)
 fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void
 fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): void
-fun buf_move_within(b: !Buf, dst_off: int, src_off: int, n: int): void
 fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)

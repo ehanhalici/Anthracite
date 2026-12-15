@@ -126,7 +126,6 @@ fun heading_kind(hashes: int): NodeKind
 fun is_kind(k: NodeKind, expect: NodeKind): bool
 fun is_heading(k: NodeKind): bool
 fun is_inline(k: NodeKind): bool
-fun heading_stops(k: NodeKind, limit: NodeKind): bool
 (* The style bits of node i (a bit set, 0 for an index outside the table): StoredWord, the bits mean what
    the STYLE_ masks of the caller say. *)
 fun ast_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): StoredWord
@@ -158,7 +157,6 @@ fun task_mark_of(c: int): TaskMark
 fun task_next_mark(m: TaskMark): TaskMark
 (* The byte written inside the brackets: a byte value. *)
 fun task_mark_byte(m: TaskMark): [b:nat | b < 256] int(b)
-fun task_aux_code(m: TaskMark): [c:nat | c <= 2] int(c)
 
 (* Node field readers by a node index i < n (proven by the type). Positions
    (start, end, cstart, cend, subend, fold ends), the layout values (height, y),
@@ -398,8 +396,6 @@ fun doc_set_flash_span{nD1,tD1:nat}(
     finish: int,
     until: lint
 ): void
-(* The flashing line, or ~1 when no flash is active at now. *)
-fun doc_get_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), now: lint): NodeRef
 fun doc_get_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     now: lint,

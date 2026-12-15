@@ -8,8 +8,6 @@ in
     tabs_at<>(ts, idx)
 end
 
-implement tabs_jump(ts, idx, line, col, now) = tabs_jump_span(ts, idx, line, col, 0, now)
-
 implement tabs_select_word_at(ts, idx, pos) = let
     implement tab_at$work<>(doc, path, title, scroll) = let
         val _ = doc_select_word_at(doc, pos)

@@ -62,15 +62,6 @@ fun walk{nb:nat}{im:nat | im <= nb}{n,k:nat} .<k>. (
                 end
             end
 
-implement glyph_position_nominal(face, scale, s, meta, cache) = let
-    val+ SfntFace(b, info, _) = face
-    val () = buf_index_borrow(b)
-    val r = glyph_position_nominal_bytes(b, info, scale, s, meta, cache)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 implement glyph_position_nominal_bytes(b, info, scale, s, meta, cache) = let
     val live = meta.live
     val bound = sfnt_info_bind(info, bufn_len(b))

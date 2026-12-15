@@ -404,22 +404,6 @@ in
         end
 end
 
-implement tree_delete_plan(path) = NeedStat(need_path_of(path))
-
-implement tree_delete_stat(path, a) = let
-    val r = answer_stat(a)
-    val is_dir = stat_is_dir(r)
-    val () = stat_read_free(r)
-    val op_need = (
-        if is_dir then
-            NeedOp(FsRmdir(need_path_of(path)))
-        else
-            NeedOp(FsUnlink(need_path_of(path)))
-    ): Need(nk_op)
-in
-    TreeOpAsk(op_need, need_path_of(path), "tree_delete")
-end
-
 fun last_dot{n:nat}(b: !Buf, n: int(n)): [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
 
 fun split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf): void = let

@@ -26,7 +26,6 @@ typedef FontTextRawLength = [v:bool][m:int | ~v || m >= 0] @{
 }
 
 fun font_text_raw_length(n: int): FontTextRawLength
-fun font_text_raw_source(p: ptr, length: int): FontTextSource
 (* Raw text drawn or measured through the session's spare buffer (no copy buffer per call). *)
 fun font_text_draw_raw{n:nat}(
     f: !Font,

@@ -11,9 +11,6 @@ fun ot_value_format(code: int): OtValueFormatRead
 fun ot_value_format_word{c:nat | c <= 65535}(code: int(c)): OtValueFormatRead
 (* The format of a code the caller bounded to a byte. *)
 fun ot_value_format_of{c:nat | c <= 255}(code: int(c)): OtValueFormat
-(* Byte offset of the field inside a value record of that format (0..16), or ~1 when the format
-   does not include the field. *)
-fun ot_value_field{z:int}(format: OtValueFormatOf(z), field: OtValueField): OtFieldOffsetIn(z)
 fun ot_adjustment_absent(): OtAdjustment
 (* The device or variation table the offset names, inside the parent after the floor. *)
 fun ot_adjustment_parse_n{n,o,l,r,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(

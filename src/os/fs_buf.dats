@@ -104,14 +104,6 @@ in
     }
 end
 
-implement fs_file_stamp_equal(a, b) =
-    a.exists = b.exists
-        andalso a.seconds = b.seconds
-        andalso a.nanoseconds = b.nanoseconds
-        andalso a.length = b.length
-        andalso a.device = b.device
-        andalso a.inode = b.inode
-
 implement c_cwd_buf(dst, n) = checked_flag("c_cwd_buf", c_cwd(buf_ptr(dst), n))
 
 implement c_fc_font_buf(dst, n) = checked_flag("c_fc_font_buf", c_fc_font(buf_ptr(dst), n))

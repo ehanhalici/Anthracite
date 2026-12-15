@@ -116,27 +116,6 @@ implement is_menu_none(x) =
     | MenuImage() => false
     | MenuFileTree() => false
 
-implement is_menu_text(x) =
-    case+ x of
-    | MenuText() => true
-    | MenuNone() => false
-    | MenuImage() => false
-    | MenuFileTree() => false
-
-implement is_menu_image(x) =
-    case+ x of
-    | MenuImage() => true
-    | MenuNone() => false
-    | MenuText() => false
-    | MenuFileTree() => false
-
-implement is_menu_filetree(x) =
-    case+ x of
-    | MenuFileTree() => true
-    | MenuNone() => false
-    | MenuText() => false
-    | MenuImage() => false
-
 implement is_prompt_none(x) =
     case+ x of
     | PromptNone() => true
@@ -258,13 +237,9 @@ implement is_drag_file(x) = ieq(drag_code(x), 2)
 
 implement is_drag_split(x) = ieq(drag_code(x), 3)
 
-implement is_drag_editor(x) = ieq(drag_code(x), 4)
-
 implement is_drag_doc_scroll(x) = ieq(drag_code(x), 5)
 
 implement is_drag_tree_scroll(x) = ieq(drag_code(x), 6)
-
-implement is_drag_editor_pan(x) = ieq(drag_code(x), 7)
 
 implement is_drag_editor_font_slider(x) = ieq(drag_code(x), 8)
 
@@ -278,8 +253,6 @@ implement view_mode_code(v) =
     case+ v of
     | ViewEdit() => 0
     | ViewRead() => 1
-
-implement view_mode_of_code(n) = if ieq(n, 1) then ViewRead else ViewEdit
 
 implement tree_sort_code(s) =
     case+ s of

@@ -64,11 +64,6 @@ fun emit_text{tD1:nat}(
    The scan then moves to q, so e - p falls by the type of the result. *)
 typedef inl_end(p:int,e:int) = [q:int | p < q; q <= e] int(q)
 
-fun is_punct_in{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int): bool =
-    case+ doc_byte_in(d, i, e) of
-    | @{found = true, at = b} => is_ascii_punct(b)
-    | @{found = false, at = _} => false
-
 (* The first byte ch in [p, e): its position q, p <= q < e, or None. *)
 fun find_char_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),

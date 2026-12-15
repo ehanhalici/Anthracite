@@ -26,10 +26,9 @@ fun performance_sum(key: int): ullint = "ext#anth_performance_sum"
    calling thread's own live bytes. *)
 fun thread_stats_alloc(n: int): void = "ext#anth_mem_alloc"
 fun thread_stats_freed(n: int): void = "ext#anth_mem_freed"
-(* The same live-byte charge and release for typed arrays (mem_array.hats): they count in
-   mem_live but not in the Buf allocation counters (allocs, frees, PERF_ALLOC_CALLS and
-   PERF_ALLOC_BYTES), so the performance budgets keep measuring Buf allocations. *)
-fun thread_stats_charge(n: int): void
+(* The live-byte release of typed arrays (mem_array.hats): they count in mem_live but not in the
+   Buf allocation counters (allocs, frees, PERF_ALLOC_CALLS and PERF_ALLOC_BYTES), so the
+   performance budgets keep measuring Buf allocations. *)
 fun thread_stats_release(n: int): void
 fun thread_stats_live(): int = "ext#anth_mem_live"
 fun thread_stats_live_total(): llint = "ext#anth_stats_live_bytes"

@@ -340,20 +340,3 @@ fun nodes_put{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f), v
         in
             fold@(g)
         end
-
-fun nodes_flat_get{n,k:nat | 4 * k + 4 <= 64 * n}(g: !NodesOf(n), k: int(k)): int =
-    case+ g of
-    | @NODES(b, _) => let
-            val v = bufn_get32(b, k)
-        in
-            fold@(g);
-            v
-        end
-
-fun nodes_flat_put{n,k:nat | 4 * k + 4 <= 64 * n}(g: !NodesOf(n), k: int(k), v: int): void =
-    case+ g of
-    | @NODES(b, _) => let
-            val () = bufn_set32(b, k, v)
-        in
-            fold@(g)
-        end

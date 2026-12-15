@@ -11,4 +11,3 @@ fun font_span_text_hit{n:nat}(
     query: TextQuery,
     length: int
 ): [h:nat] int(h)
-fun font_text_hit(f: !Font, b: !Buf, n: int, query: TextQuery): FontTextResult

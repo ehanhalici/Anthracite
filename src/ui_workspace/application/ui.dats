@@ -41,7 +41,6 @@ macdef CLOSE_ACTIVE_TAB_BUFFER_INITIAL_BYTES = 4
 macdef CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
 macdef NEW_EMPTY_TAB_BUFFER_INITIAL_BYTES = 4
 macdef NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES = 16
-macdef OPEN_ROW_CUR_INITIAL_BYTES = 8
 macdef FILL_NODE_PATH_REL_INITIAL_BYTES = 64
 macdef FILL_NODE_PATH_FULL_INITIAL_BYTES = 160
 macdef COPY_NODE_HERE_SHOWN_INITIAL_BYTES = 160
@@ -49,7 +48,6 @@ macdef OPEN_HIT_HITFILE_INITIAL_BYTES = 16
 macdef HANDLE_PROMPT_SUBMISSION_DIR_INITIAL_BYTES = 8
 macdef HANDLE_PROMPT_SUBMISSION_CUR_INITIAL_BYTES = 8
 macdef SELECT_VAULT_ROW_PBUF_INITIAL_BYTES = 256
-macdef HANDLE_CONTEXT_MENU_ACTION_CUR_INITIAL_BYTES = 8
 macdef TREE_OPEN_FILE_CUR_INITIAL_BYTES = 8
 macdef MOVE_DRAGGED_FILE_SRCP_INITIAL_BYTES = 8
 macdef MOVE_DRAGGED_FILE_DSTP_INITIAL_BYTES = 8
@@ -96,7 +94,6 @@ staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/application/work_rate.sats"
 staload "ui_workspace/widgets/ui_widgets.sats"
-staload "ui_workspace/text/ui_text_engine.sats"
 staload "config/conf.sats"
 staload "core_runtime/config_io.sats"
 staload "ui_workspace/commands/ui_cmd.sats"

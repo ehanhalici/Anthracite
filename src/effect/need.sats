@@ -283,8 +283,7 @@ fun answer_done(a: Answer(nk_op)): bool
 fun answer_paused(a: Answer(nk_pause)): void
 fun answer_resolved(a: Answer(nk_resolve)): Buf
 fun answer_media(a: Answer(nk_media)): Option_vt(Buf)
-fun answer_source_file(a: Answer(nk_srcfile)): FileRead
-(* The same with the request's path handed back. *)
+(* Answers that hand the request's path back. *)
 fun answer_stamp_at(a: Answer(nk_stamp)): @(Option_vt(FileStamp), Buf)
 fun answer_source_stamp_at(a: Answer(nk_source)): @(SourceStamp, Buf)
 fun answer_dir_at(a: Answer(nk_dir)): @(DirRead, Buf)

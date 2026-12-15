@@ -431,15 +431,6 @@ implement buf_copy_range(dst, dst_off, src, src_off, n) =
     end else
         ()
 
-implement buf_move_within(b, dst_off, src_off, n) =
-    if n > 0 then let
-        val cap = buf_cap(b)
-        val p = buf_ptr(b)
-        val () = anth_buf_copy_c(p, cap, dst_off, p, cap, src_off, n)
-    in
-    end else
-        ()
-
 implement buf_copy_to_ptr(src, src_off, dst, dst_cap, dst_off, n) =
     if n > 0 then let
         val scap = buf_cap(src)
@@ -581,15 +572,6 @@ implement bufn_set_f32(b, i, v) =
             val () = mem_set_f32(arrayptr2ptr(A), cap, i, v)
         in
             fold@(b)
-        end
-
-implement bufn_cstr(b) =
-    case+ b of
-    | @BUF(A, cap, len) => let
-            val s = ptr_string(arrayptr2ptr(A))
-        in
-            fold@(b);
-            s
         end
 
 implement bufn_ptr(b) =

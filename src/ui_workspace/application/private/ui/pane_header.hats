@@ -1021,17 +1021,6 @@ in
         (buf_free(np); ts)
 end
 
-fun app_nav_step(pf: !Ingress | s: &App_record >> _, pane: int, dir: int): void = let
-    val ts = s.tabs;
-    val () = s.tabs := TNil()
-    val ts2 = tabs_nav_step(pf | s, ts, pane, dir)
-    val ph = s.tabs;
-    val () = s.tabs := ts2;
-    val () = tabs_free(ph)
-in
-    save_app_session(pf | s)
-end
-
 fun reveal_seg_if{e:nat}(pf: !Ingress | s: &App_record >> _, rel: !Buf, hit_end: int(e)): void = let
     val lead = crumb_leading_offset(rel, hit_end)
 in

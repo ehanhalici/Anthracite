@@ -45,20 +45,6 @@ implement doc_line_start(d, i) =
             v
         end
 
-fun line_put{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, y: int, step: int): void = let
-    val () = ensure_layout_capacity(d, layout_line_need(i))
-    val nl = d_nlines(d)
-in
-    case+ d of
-    | @DOC(s) => let
-            val () = layout_line_put(s.lay, i, y, step, nl)
-        in
-            fold@(d)
-        end
-end
-
-implement doc_layout_store_line(d, line, y, step) = line_put(d, line, y, step)
-
 implement doc_layout_store_line_px(d, line, y, step) = let
     val () = ensure_layout_capacity(d, layout_line_need(line))
     val nl = d_nlines(d)

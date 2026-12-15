@@ -82,14 +82,3 @@ in
     else
         ValueFormatAccepted(ot_value_format_of(code))
 end
-
-implement ot_value_field(f, field) =
-    case+ field of
-    | ValueXPlace() => f.xp
-    | ValueYPlace() => f.yp
-    | ValueXAdvance() => f.xa
-    | ValueYAdvance() => f.ya
-    | ValueXPlaceDevice() => f.xd
-    | ValueYPlaceDevice() => f.yd
-    | ValueXAdvanceDevice() => f.xad
-    | ValueYAdvanceDevice() => f.yad

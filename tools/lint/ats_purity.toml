@@ -330,7 +330,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/script" = 1
 "src/data_text/unicode" = 3
 "src/data_text/utf8" = 2
-"src/foundation" = 5
+"src/foundation" = 4
 "src/ingress" = 18
 "src/os" = 6
 "src/search" = 1
@@ -451,7 +451,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/raster" = 39
 "src/data_font/resources" = 5
 "src/data_font/sfnt" = 2
-"src/data_font/text" = 3
+"src/data_font/text" = 2
 "src/data_font/text/run" = 2
 "src/data_font/text/span" = 1
 "src/data_text/unicode" = 2
@@ -465,7 +465,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 412
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 15
-"src/ui_workspace/visual" = 135
+"src/ui_workspace/visual" = 125
 "src/ui_workspace/widgets" = 276
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.

@@ -160,7 +160,6 @@ fun ingress_args(pf: !Ingress | (*none*) ): RunMode
 (* The parser behind ingress_args: count arguments (the program name included), the
    first two after the program name ("" when absent). Contract tests call it directly. *)
 fun ingress_args_of(count: int, first: string, second: string): RunMode
-fun ingress_run_mode_free(m: RunMode): void
 
 (* One environment variable: set to a non-empty value, set but empty, or not set. *)
 datavtype EnvRead =

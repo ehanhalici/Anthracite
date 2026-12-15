@@ -347,8 +347,6 @@ in
     live_release(s, n)
 end
 
-implement thread_stats_charge(n) = row_add(thread_stats_slot(), WORD_LIVE, g0int2int_int_lint(n))
-
 implement thread_stats_release(n) = live_release(thread_stats_slot(), n)
 
 fun row_live(s: stats_slot): lint = k_stats_load(s, WORD_LIVE) - k_stats_load(s, WORD_REMOTE)

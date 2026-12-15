@@ -1229,12 +1229,6 @@ implement sfnt_open_read_noted(input, note) =
     | ~TextFileError(code) => RejectedSfnt(SfntIo(code))
     | ~TextFile(b) => sfnt_open_buffer_noted(b, note)
 
-implement sfnt_open_buffer(b0) = let
-    var note = SfntNoteNone()
-in
-    sfnt_open_buffer_noted(b0, note)
-end
-
 implement sfnt_open_read(input) = let
     var note = SfntNoteNone()
 in

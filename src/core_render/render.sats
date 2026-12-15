@@ -60,8 +60,6 @@ fun rend_quad_pixels(
     v1: double,
     c: uint
 ): void
-fun rend_scissor(r: !Rend, x: int, y: int, w: int, h: int): void
-fun rend_scissor_off(r: !Rend): void
 
 (* Nested clips only restrict the current parent; pop restores it exactly. *)
 typedef RenderClip = @{
@@ -90,5 +88,4 @@ fun rend_tex_sub_bufn{n:nat}{o:nat | o < n}(
     off: int(o)
 ): void
 fun rend_tex_rgba(r: !Rend, w: int, h: int, pixels: ptr): uint
-fun rend_tex_buf(r: !Rend, w: int, h: int, pixels: !Buf): uint
 fun rend_tex_free(tex: uint): void

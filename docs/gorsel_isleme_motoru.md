@@ -1,7 +1,7 @@
 # Görsel çözümleme ve ölçekleme
 
 [image.sats](../src/data_image/image.sats) soyut doğrusal `Image` arayüzüdür.
-Gerçek API `img_open`, `img_free`, `img_load`, `img_load_at`, `image_width`,
+Gerçek API `img_open`, `img_free`, `img_load`, `image_width`,
 `image_height`, `img_resize` ve `img_upload` işlemlerinden oluşur. Görüntü
 temsili herkese açık bir record değildir; `image_load_mem` gibi bir API yoktur.
 

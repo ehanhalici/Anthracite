@@ -306,8 +306,8 @@ hızlı yolu önerisi geçerli ama öncelik düşük (50 notta 1,2 ms).
   üstünü şekillendirir. İş kaldıkça `cache_work_pending` doğru döner ve olay
   döngüsü bir sonraki kareyi hemen çizer.
 - Satırlar yerinde değiştirilir (`visual_wrap_lines`): değişmeyen satırlar blok
-  kopyalanır. Kaymış satır indekslerine ait plan önbelleği
-  `visual_plans_forget_from` ile atılır.
+  kopyalanır. Plan önbelleği atılmaz: `visual_plans_detach` ile ayrılır, planlar
+  satırlarının yeni indeksine taşınır.
 - Kaydırma, mevcut anchor mekanizmasıyla (`work_top` = anchor satırının y'si +
   ofset) sabit kalır. Üstteki satırların yüksekliği değişse de görünen satır
   yerinden oynamaz. Arama sonucuna atlama (`pending_anchor_scroll`) de hedef

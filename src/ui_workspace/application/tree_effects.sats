@@ -19,7 +19,6 @@ fun app_tree_scan(
 fun app_do_create(pf: !Ingress | dir: !Buf, name: !Buf, isdir: bool, out_path: &Buf >> Buf): bool
 (* true when old was renamed to out_new. *)
 fun app_do_rename_resolved(pf: !Ingress | old: !Buf, name: !Buf, out_new: &Buf >> Buf): bool
-fun app_do_delete(pf: !Ingress | path: !Buf): void
 (* true when src was copied to out_path (its free "<stem> <k><ext>" name). *)
 fun app_do_duplicate(pf: !Ingress | src: !Buf, is_dir: bool, out_path: &Buf >> Buf): bool
 (* true when target, strictly inside the vault, is gone. *)

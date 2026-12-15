@@ -238,25 +238,6 @@ implement rend_rrect_ex(r, x, y, w, h, rtl, rtr, rbr, rbl, c_top, c_bot, bth, bc
 implement rend_rrect(r, x, y, w, h, rad, c) =
     rend_rrect_ex(r, x, y, w, h, rad, rad, rad, rad, c, c, 0, col_clear(), 1)
 
-implement rend_scissor(r, x, y, w, h) = let
-    val () = rend_flush(r)
-in
-    case+ r of
-    | @REND(s) => let
-            val gy = s.vh - (y + h)
-            val () = glEnable(GL_SCISSOR_TEST)
-            val () = glScissor(x, gy, w, h)
-        in
-            fold@(r)
-        end
-end
-
-implement rend_scissor_off(r) = let
-    val () = rend_flush(r)
-    val () = glDisable(GL_SCISSOR_TEST)
-in
-end
-
 fun tex_params(): void = let
     val () = glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
     val () = glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -298,8 +279,6 @@ implement rend_tex_rgba(r, w, h, pixels) = let
 in
     tex
 end
-
-implement rend_tex_buf(r, w, h, pixels) = rend_tex_rgba(r, w, h, buf_ptr(pixels))
 
 implement rend_tex_free(tex) = let
     var t: uint = tex

@@ -24,10 +24,3 @@ in
             inode = inode
         })
 end
-
-implement file_stamp_equal(a, b) =
-    a.seconds = b.seconds
-        andalso ieq(a.nanoseconds, b.nanoseconds)
-        andalso a.length = b.length
-        andalso a.device = b.device
-        andalso a.inode = b.inode

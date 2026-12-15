@@ -37,28 +37,3 @@ implement font_text_scaled_width(f, b, n, num, den) = let
 in
     font_text_result_pixels(result)
 end
-
-fun scaled_copy(
-    f: !Font,
-    r: !Rend,
-    x: int,
-    y: int,
-    source: Buf,
-    n: int,
-    color: uint,
-    num: int,
-    den: int
-): PxNat = let
-    val result = font_text_scaled_buffer(f, r, x, y, source, n, color, num, den)
-    val () = buf_free(source)
-in
-    result
-end
-
-implement font_draw_scaled(f, r, x, y, p, n, color, num, den) =
-    if font_text_active(f) then (
-        case+ font_text_raw_source(p, n) of
-        | ~FontTextSourceRejected() => font_text_source_rejected()
-        | ~FontTextSourceReady(source) => scaled_copy(f, r, x, y, source, n, color, num, den)
-    ) else
-        font_text_inactive()

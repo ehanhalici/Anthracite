@@ -187,19 +187,6 @@ fun jpg_comp{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     else
         hdr.c3
 
-fun jpg_raw{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
-    hdr: &JpgHeader(gx, gy, gb),
-    i: int(i)
-): JpgRaw =
-    if i = 0 then
-        hdr.r0
-    else if i = 1 then
-        hdr.r1
-    else if i = 2 then
-        hdr.r2
-    else
-        hdr.r3
-
 fun jpg_raw_set{gx,gy:jpg_mcu}{gb:jpg_pb}{i:nat | i < 4}(
     hdr: &JpgHeader(gx, gy, gb),
     i: int(i),

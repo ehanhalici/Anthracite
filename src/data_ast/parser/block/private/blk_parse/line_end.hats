@@ -58,8 +58,6 @@ fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
     else
         line_next_at(d, p + 1, e)
 
-implement line_next(d, ls) = line_next_at(d, ls, doc_text_len(d))
-
 (* The column count saturates at INDENT_COLS_CAP: a space adds one column, a tab moves to the next
    multiple of 4, which is at least 4 from any column. Callers only ask whether the indent is at
    most 3 columns, so every count from 4 on answers the same. *)

@@ -7,7 +7,7 @@ OpenGL sınırını taşır. Bağlam platform katmanında oluşturulur; EGL yolu
 ## Gerçek arayüz ve kayıt düzeni
 
 `rend_open`/`rend_close`, `rend_begin`, `rend_flush`, `rend_rect`, `rend_quad`,
-`rend_quad_pixels`, `rend_clip_push`, `rend_clip_pop`, `rend_scissor`, `rend_scissor_off`, `rend_capture` ve
+`rend_quad_pixels`, `rend_clip_push`, `rend_clip_pop`, `rend_capture` ve
 `rend_blur_rect` mevcut işlemlerdir. Doku yükleme/güncelleme/bırakma aynı
 arayüzdeki `rend_tex_*` fonksiyonlarıyla yapılır.
 
@@ -24,8 +24,7 @@ flush gerektirebilir. Bir belgenin tek draw call ile çizildiği garanti edilmez
 Rend sahipli clip yığını `rend_clip_push` ile istenen dikdörtgeni ebeveynle
 kesiştirir; boş kesişim boş kalır. Push/pop önce batch'i flush eder; pop önceki
 clip'i geri yükler, köke dönünce scissor kapanır. `rend_begin` derinliği sıfırlar.
-UI yalnız bu yığın arayüzünü kullanır; eski ham `rend_scissor/off` çağrıları
-uyumluluk için kalır, iç içe UI alanları için kullanılmamalıdır. Düğüm/sekme
+Kırpmanın tek yolu bu yığın arayüzüdür. Düğüm/sekme
 kendi clip'ini büyüterek üst panel alanını boyayamaz (BUG-019 çözüldü).
 GL kaynakları sahibinin kapanışında bırakılır; `mem_live` GPU belleğini ölçmez.
 

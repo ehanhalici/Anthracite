@@ -25,7 +25,6 @@ fun ot_stage_plan_requested_of{kind:int}{nb,m:nat | m <= nb}(
     set: !OtFeatureSet
 ): OtPlanRead(kind)
 fun ot_plan_lookup_count{kind:int}{n,m:nat}(plan: !OtStagePlan(kind, n, m)): [n <= SZ_MAX] int(n)
-fun ot_plan_owner_count{kind:int}{n,m:nat}(plan: !OtStagePlan(kind, n, m)): [m <= SZ_MAX] int(m)
 fun ot_plan_lookup{kind:int}{n,m,i:nat | i < n}(
     plan: !OtStagePlan(kind, n, m),
     index: int(i)

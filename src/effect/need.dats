@@ -330,14 +330,6 @@ in
             orelse (ieq(b0, 66) andalso ieq(b1, 77)))
 end
 
-implement answer_source_file(a) =
-    case+ a of
-    ~AnswerSourceFile(r, p) => let
-        val () = buf_free(p)
-    in
-        r
-    end
-
 implement answer_stamp_at(a) =
     case+ a of
     ~AnswerStamp(r, p) => @(r, p)

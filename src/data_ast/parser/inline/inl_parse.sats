@@ -7,14 +7,6 @@ staload "data_ast/document/doc.sats"
    ast.sats): a construct's content sits one level below it, and at this depth it is plain text. *)
 stadef INLINE_DEPTH_MAX = 6
 
-(* The range [st, en) is static: st <= en <= t, so every scan reads proven bytes. *)
-fun inl_parse{t,s,e:nat | s <= e; e <= t}(
-    d: &DocText(t) >> DocText(t),
-    blk_idx: int,
-    st: int(s),
-    en: int(e)
-): void
-
 (* A line of block text: depth 0, where a trailing block id ends the line. *)
 fun inl_parse_depth{t,s,e:nat | s <= e; e <= t}(
     d: &DocText(t) >> DocText(t),

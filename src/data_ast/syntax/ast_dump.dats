@@ -71,8 +71,6 @@ implement kind_name(k) =
     | KMathBlock() => "MathBlock"
     | KDirective() => "Directive"
 
-implement kind_is_container(k) = not(kind_is_leaf(k))
-
 fun dump_char(dst: &Buf >> _, c: int): void = buf_push(dst, c)
 
 (* The last rem bytes of s, n its length. *)
