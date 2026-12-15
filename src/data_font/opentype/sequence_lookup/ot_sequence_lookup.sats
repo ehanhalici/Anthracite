@@ -26,13 +26,6 @@ fun ot_alternate_lookup_query_bound{n,m:nat | m <= n}(
     glyph: natLte(65535),
     choice: int
 ): GsubSingleResult
-fun ot_sequence_lookup_header_of{kind:int}{m:nat}(
-    lookup: !OtSequenceLookupOf(kind, m)
-): OtLookupInfo(1)
-(* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_sequence_lookup_glyphs_of{kind:int}{m:nat}(
-    lookup: !OtSequenceLookupOf(kind, m)
-): [n:nat] int(n)
 fun ot_sequence_lookup_dispose_of{kind:int}{m:nat}(lookup: OtSequenceLookupOf(kind, m)): void
 (* A Multiple lookup of a substitution graph, bound to the image it is parsed from (m = the image's n).
    One that only deletes glyphs (an empty sequence, which reads cleanly under GsubDeletion) is kept with

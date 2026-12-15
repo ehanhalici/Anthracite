@@ -60,8 +60,9 @@ end
 
 fun ot_single_lookup_header(lookup: !OtSingleLookup): OtSingleHeader = let
     val+ OtSingleLookup(m, inner) = lookup
+    val+ OtSingleLookupAt(head, _, _) = inner
 in
-    ot_single_lookup_header_of(inner)
+    head
 end
 
 fun ot_single_lookup_dispose(lookup: OtSingleLookup): void = let

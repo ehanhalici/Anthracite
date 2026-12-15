@@ -1,5 +1,4 @@
-file(GLOB_RECURSE GLYPH_RUN_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/glyph_run_*.dats"
-  "${CMAKE_SOURCE_DIR}/src/data_font/glyph/core/glyph_core_draft.dats")
+file(GLOB_RECURSE GLYPH_RUN_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/glyph_run_*.dats")
 set(GLYPH_RUN_C_SOURCES "")
 foreach(SOURCE ${GLYPH_RUN_SOURCES})
   get_filename_component(MODULE "${SOURCE}" NAME_WE)

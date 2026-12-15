@@ -1,7 +1,6 @@
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 
@@ -14,5 +13,3 @@ fun glyph_pass_domain_check{gm:nat}(
     count: natLte(65535)
 ): GlyphPassStatus
 fun glyph_pass_selected(selection: GlyphSelection, mask: uint): bool
-(* Live node count the walk reports: meta.live when applied, else 0. *)
-fun glyph_pass_walk_live(w: GlyphPassWalk, meta: &GlyphRunMeta): Nat

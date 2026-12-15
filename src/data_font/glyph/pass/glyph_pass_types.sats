@@ -18,10 +18,5 @@ datatype GlyphPassStatus =
 (* One node's contribution to a count: it matched or it did not. *)
 typedef GlyphBit = [i:nat | i <= 1] int(i)
 
-typedef GlyphPassWalk = @{
-    status = GlyphPassStatus,
-    matches = int
-}
-
 datavtype GlyphPassResult(phase:int) =
     GlyphPassResult(phase) of (GlyphRun(phase), GlyphPassStatus, int, int)

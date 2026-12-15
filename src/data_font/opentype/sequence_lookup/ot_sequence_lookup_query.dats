@@ -66,20 +66,8 @@ in
         alternate(b, t, glyph, choice, 0)
 end
 
-implement ot_sequence_lookup_header_of(t) = let
-    val+ OtSequenceLookupAt(h, glyphs, tables) = t
-in
-    h
-end
-
 implement ot_sequence_lookup_dispose_of(t) = let
     val+ ~OtSequenceLookupAt(h, glyphs, tables) = t
 in
     ot_sequence_tables_dispose(tables)
-end
-
-implement ot_sequence_lookup_glyphs_of(t) = let
-    val+ OtSequenceLookupAt(h, glyphs, tables) = t
-in
-    glyphs
 end

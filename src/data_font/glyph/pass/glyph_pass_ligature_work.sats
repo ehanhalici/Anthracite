@@ -1,6 +1,5 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
-staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -105,38 +104,3 @@ fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     weights: !BufN(d),
     remaining: &int >> _
 ): GlyphLigatureStep(n)
-fun glyph_ligature_walk{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
-    b: !BufN(nb),
-    t: !OtLigationTables(tm, k, k),
-    m: !GlyphMetadataOf(gm),
-    s: !GlyphStorage(n),
-    meta: &GlyphRunMeta >> _,
-    f: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    glyphs: !BufN(c),
-    nodes: !BufN(c),
-    weights: !BufN(d),
-    visited: &int >> _,
-    matches: &int >> _
-): GlyphPassStatus
-fun glyph_ligature_apply{nb:nat}{n,k:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
-    b: !BufN(nb),
-    t: !OtLigationTables(tm, k, k),
-    maximum: int,
-    m: !GlyphMetadataOf(gm),
-    phase: GlyphRunPhase(1),
-    meta: &GlyphRunMeta,
-    s: GlyphStorage(n),
-    f: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection
-): GlyphPassResult(1)
-fun glyph_ligature_check{gm:nat}(
-    m: !GlyphMetadataOf(gm),
-    meta: &GlyphRunMeta,
-    glyphs: int,
-    f: OtLookupFlags,
-    set: int,
-    count: natLte(65535)
-): GlyphPassStatus

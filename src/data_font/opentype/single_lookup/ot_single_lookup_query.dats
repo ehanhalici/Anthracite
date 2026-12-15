@@ -38,20 +38,8 @@ in
         query(b, t, glyph, 0)
 end
 
-implement ot_single_lookup_header_of(lookup) = let
-    val+ OtSingleLookupAt(h, glyphs, t) = lookup
-in
-    h
-end
-
 implement ot_single_lookup_dispose_of(lookup) = let
     val+ ~OtSingleLookupAt(h, glyphs, t) = lookup
 in
     ot_single_tables_dispose(t)
-end
-
-implement ot_single_lookup_glyphs_of(lookup) = let
-    val+ OtSingleLookupAt(h, glyphs, t) = lookup
-in
-    glyphs
 end

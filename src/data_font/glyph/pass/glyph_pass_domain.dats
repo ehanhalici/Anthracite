@@ -30,10 +30,3 @@ in
     else
         GlyphPassApplied()
 end
-
-implement glyph_pass_walk_live(w, meta) =
-    case+ w.status of
-    | GlyphPassApplied() => meta.live
-    | GlyphPassDomain() => 0
-    | GlyphPassReference() => 0
-    | GlyphPassCapacity() => 0

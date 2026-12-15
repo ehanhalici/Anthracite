@@ -7,6 +7,11 @@ staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/glyph/pass/glyph_pass_work.sats"
 #include "font/opentype/substitution/gsub_single_holder.hats"
 
+typedef GlyphPassWalk = @{
+    status = GlyphPassStatus,
+    matches = int
+}
+
 (* Test holder of the primitive single-substitution pass over a holder of a bound subtable. A primitive pass,
    not an outer lookup scheduler. The caller supplies its eligibility mask after lookup filtering. Font bytes
    stay immutable and must be the same parent used to parse the table. Match count includes identities. A
@@ -101,6 +106,14 @@ in
     | @{at = false, done = false, node = _} => single_broken()
 end
 
+(* Live node count the walk reports: meta.live when applied, else 0. *)
+fun single_live(w: GlyphPassWalk, meta: &GlyphRunMeta): Nat =
+    case+ w.status of
+    | GlyphPassApplied() => meta.live
+    | GlyphPassDomain() => 0
+    | GlyphPassReference() => 0
+    | GlyphPassCapacity() => 0
+
 fun glyph_pass_single{nb:nat}(
     b: !BufN(nb),
     t: !GsubSingle,
@@ -118,7 +131,7 @@ in
         val walked = glyph_pass_single_walk(b, t, s, meta, selection)
     in
         let
-            val live = glyph_pass_walk_live(walked, meta)
+            val live = single_live(walked, meta)
             prval () = fold@(run)
         in
             GlyphPassResult(run, walked.status, live, walked.matches)

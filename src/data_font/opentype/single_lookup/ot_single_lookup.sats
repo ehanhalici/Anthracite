@@ -18,7 +18,4 @@ fun ot_single_lookup_query_bound{n,m:nat | m <= n}(
     lookup: !OtSingleLookupOf(m),
     glyph: natLte(65535)
 ): GsubSingleResult
-fun ot_single_lookup_header_of{m:nat}(lookup: !OtSingleLookupOf(m)): OtSingleHeader
-(* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_single_lookup_glyphs_of{m:nat}(lookup: !OtSingleLookupOf(m)): [n:nat] int(n)
 fun ot_single_lookup_dispose_of{m:nat}(lookup: OtSingleLookupOf(m)): void

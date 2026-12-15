@@ -1,5 +1,5 @@
 include("${SOURCE_DIR}/cmake/ATSSourceIndex.cmake")
-foreach(SOURCE ot_sequence_lookup_wrong_prefix glyph_expansion_wrong_prefix glyph_sequence_wrong_kind glyph_sequence_wrong_phase)
+foreach(SOURCE ot_sequence_lookup_wrong_prefix glyph_sequence_wrong_kind glyph_sequence_wrong_phase)
   execute_process(COMMAND "${PATSOPT}" -tc -IATS "${SOURCE_DIR}/src"
     -d "${ANTHRACITE_TEST_${SOURCE}}"
     RESULT_VARIABLE RESULT OUTPUT_VARIABLE OUTPUT ERROR_VARIABLE ERROR)

@@ -1,6 +1,5 @@
 file(GLOB_RECURSE GLYPH_PASS_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/glyph_pass_*.dats"
-  "${CMAKE_SOURCE_DIR}/src/data_font/glyph_neighbor*.dats"
-  "${CMAKE_SOURCE_DIR}/src/data_font/glyph_expansion_*.dats")
+  "${CMAKE_SOURCE_DIR}/src/data_font/glyph_neighbor*.dats")
 file(GLOB_RECURSE GLYPH_CONTEXT_ARENA_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/glyph_context_arena_*.dats")
 list(APPEND GLYPH_PASS_SOURCES ${GLYPH_CONTEXT_ARENA_SOURCES})
 file(GLOB_RECURSE GLYPH_SUBSTITUTION_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/src/data_font/glyph_substitution_*.dats")
