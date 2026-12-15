@@ -69,8 +69,21 @@ anthracite_golden_test(layout_golden "${CMAKE_SOURCE_DIR}/tests/workspace/layout
   "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}" "${GOLDEN_MONO}" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
   "${GOLDEN_EMOJI}" ${GOLDEN_LAYOUT_FIXTURES})
 
+# The faces held beside the primary (fallback, symbol, emoji): swapped in, swapped back, empty and
+# replaced by another face.
+anthracite_golden_harness(face_slots_golden)
+anthracite_golden_test(face_slots_golden
+  "${CMAKE_SOURCE_DIR}/tests/font/resources/face_slots_golden.golden" 64
+  "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-Regular.ttf" "${GOLDEN_NASKH}" "${GOLDEN_MONO}"
+  "${GOLDEN_EMOJI}" "${GOLDEN_FONTS}/ibm-plex-mono/IBMPlexMono-LightItalic.ttf")
+
+# The PNG and JPEG files built in the program, byte for byte.
+anthracite_golden_harness(image_fixture_golden)
+anthracite_golden_test(image_fixture_golden
+  "${CMAKE_SOURCE_DIR}/tests/image/image_fixture_golden.golden" 0)
+
 add_custom_target(golden-update ${GOLDEN_UPDATE_COMMANDS}
   WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
   DEPENDS ${GOLDEN_UPDATE_TARGETS}
-  COMMENT "Rewriting the behaviour goldens (shape, outline, layout) from the current build"
+  COMMENT "Rewriting the behaviour goldens from the current build"
   VERBATIM)
