@@ -24,7 +24,7 @@ staload "data_image/img_jpg.sats"
 #include "data_image/private/img_jpg/stb_jpg_resample.hats"
 #include "data_image/private/img_jpg/jpeg_color.hats"
 #include "data_image/private/img_jpg/stb_jpg_decode.hats"
-#include "data_image/private/img_jpg/jpg_byte_1.hats"
+#include "data_image/private/img_jpg/make_jpg.hats"
 
 (* The decoder reads an owned copy of the borrowed input, indexed by its
    capacity; bytes outside it read as 0. *)
