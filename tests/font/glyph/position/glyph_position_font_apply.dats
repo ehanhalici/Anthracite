@@ -7,8 +7,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
-staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
-staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
@@ -16,12 +14,7 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position.sats"
-staload "data_font/glyph/position/glyph_position_mark.sats"
-staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
-staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
-staload "data_font/glyph/position/glyph_position_lookup.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
-staload "data_font/glyph/position/glyph_position_stage.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_db.sats"
@@ -30,78 +23,6 @@ staload "font/glyph/core/glyph_nominal_contracts.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
-
-fun glyph_position_lookup_t_bound{nb:nat}(
-    b: !BufN(nb),
-    lookup: !OtPositionLookup,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_lookup(b, lookup, inner_, positioned, selection, direction)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_lookup(b, lookup, h_, positioned, selection, direction)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_lookup_t(
-    b: !Buf,
-    lookup: !OtPositionLookup,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_position_lookup_t_bound(b, lookup, metadata, positioned, selection, direction)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
-fun glyph_position_stage_apply_t_bound{nb:nat}(
-    b: !BufN(nb),
-    stage: !GlyphPositionStage,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    direction: GlyphPositionDirection
-): GlyphPositionStageResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_stage_apply(b, stage, inner_, positioned, direction)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_stage_apply(b, stage, h_, positioned, direction)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_stage_apply_t(
-    b: !Buf,
-    stage: !GlyphPositionStage,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    direction: GlyphPositionDirection
-): GlyphPositionStageResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_position_stage_apply_t_bound(b, stage, metadata, positioned, direction)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
 
 fun signed(raw: int): int =
     if ige(raw, WORD16_SIGN_BIT) then
@@ -150,22 +71,10 @@ fun positions(
     p: GlyphPositioned(0),
     errors: &Nat >> _
 ): GlyphPositioned(0) = let
-    val dot = position_font_lookup(b, info, 3)
-    val p = position_test_take(
-        glyph_position_lookup_t(b, dot, m, p, position_test_all(), PositionRTL()),
-        5,
-        2,
-        errors
-    )
-    val () = ot_position_lookup_dispose(dot)
-    val vowel = position_font_lookup(b, info, 13)
-    val p = position_test_take(
-        glyph_position_lookup_t(b, vowel, m, p, position_test_all(), PositionRTL()),
-        5,
-        1,
-        errors
-    )
-    val () = ot_position_lookup_dispose(vowel)
+    val+ ~PositionTestStage(g, s) = position_font_stage(b, info, m)
+    val p = position_test_take(position_test_lookup(b, g, m, p, 3, PositionRTL()), 5, 2, errors)
+    val p = position_test_take(position_test_lookup(b, g, m, p, 13, PositionRTL()), 5, 1, errors)
+    val () = position_test_stage_dispose(PositionTestStage(g, s))
 in
     p
 end
@@ -177,15 +86,15 @@ fun staged(
     p: GlyphPositioned(0),
     errors: &Nat >> _
 ): GlyphPositioned(0) = let
-    val stage = position_font_stage(b, info, m)
+    val+ ~PositionTestStage(g, s) = position_font_stage(b, info, m)
     val+ ~PositionStageResult(p, status, applied, matches) =
-        glyph_position_stage_apply_t(b, stage, m, p, PositionRTL())
+        position_test_schedule(b, g, s, m, p, PositionRTL())
     val () =
         if glyph_position_ready(status) andalso ieq(applied, 24) andalso ieq(matches, 3) then
             ()
         else
             errors := (errors + (1))
-    val () = glyph_position_stage_dispose(stage)
+    val () = position_test_stage_dispose(PositionTestStage(g, s))
 in
     p
 end

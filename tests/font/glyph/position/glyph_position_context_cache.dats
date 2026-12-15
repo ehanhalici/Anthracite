@@ -15,69 +15,6 @@ in
     r
 end
 
-fun glyph_position_lookup_graph_lookup_t_bound{nb:nat}(
-    b: !BufN(nb),
-    graph: !OtPositionGraph,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    lookup: int,
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_lookup_graph_lookup(
-            b,
-            graph,
-            inner_,
-            positioned,
-            lookup,
-            selection,
-            direction
-        )
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_lookup_graph_lookup(
-            b,
-            graph,
-            h_,
-            positioned,
-            lookup,
-            selection,
-            direction
-        )
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_lookup_graph_lookup_t(
-    b: !Buf,
-    graph: !OtPositionGraph,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    lookup: int,
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_position_lookup_graph_lookup_t_bound(
-        b,
-        graph,
-        metadata,
-        positioned,
-        lookup,
-        selection,
-        direction
-    )
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun invalid(first: string, second: string, third: string): Nat = let
     val b = position_context_fixture(first, second, third)
     val m = position_test_metadata(b)
@@ -113,31 +50,13 @@ fun empty(): Nat = let
     val m = position_test_metadata(b)
     val g = position_context_parse(b, m)
     val p = position_test_take(
-        glyph_position_lookup_graph_lookup_t(
-            b,
-            g,
-            m,
-            position_test_run("0005 0006", errors),
-            0,
-            position_test_all(),
-            PositionLTR()
-        ),
+        position_test_lookup(b, g, m, position_test_run("0005 0006", errors), 0, PositionLTR()),
         2,
         0,
         errors
     )
-    val p = position_test_take(
-        glyph_position_lookup_graph_lookup_t(b, g, m, p, 1, position_test_all(), PositionLTR()),
-        2,
-        0,
-        errors
-    )
-    val p = position_test_take(
-        glyph_position_lookup_graph_lookup_t(b, g, m, p, 2, position_test_all(), PositionLTR()),
-        2,
-        0,
-        errors
-    )
+    val p = position_test_take(position_test_lookup(b, g, m, p, 1, PositionLTR()), 2, 0, errors)
+    val p = position_test_take(position_test_lookup(b, g, m, p, 2, PositionLTR()), 2, 0, errors)
     val () = glyph_position_dispose(p)
     and () = ot_position_graph_dispose(g)
     val () = glyph_metadata_dispose(m)
@@ -156,15 +75,7 @@ fun noop(): Nat = let
     val m = position_test_metadata(b)
     val g = position_context_parse(b, m)
     val p = position_test_take(
-        glyph_position_lookup_graph_lookup_t(
-            b,
-            g,
-            m,
-            position_test_run("0005 0006", errors),
-            0,
-            position_test_all(),
-            PositionLTR()
-        ),
+        position_test_lookup(b, g, m, position_test_run("0005 0006", errors), 0, PositionLTR()),
         2,
         1,
         errors

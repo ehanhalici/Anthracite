@@ -1,9 +1,12 @@
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
+staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
+staload "data_font/glyph/position/glyph_position_stage_types.sats"
 
 datatype PositionTestClasses =
       TestBaseClasses
@@ -30,8 +33,36 @@ fun position_test_values{phase:int}(
     xo: int,
     yo: int
 ): [r:nat | r <= 1] int(r)
-fun position_test_flags(): OtLookupFlags
-fun position_test_all(): GlyphSelection
+(* A schedule of the positioning table over the run, by the entry the shaper calls. *)
+fun position_test_schedule{n:nat}(
+    b: !Buf,
+    g: !OtPositionGraph,
+    s: !OtShapeSchedule(2, n),
+    m: !GlyphMetadata,
+    p: GlyphPositioned(0),
+    direction: GlyphPositionDirection
+): GlyphPositionStageResult
+(* One lookup of the graph over the whole run: a schedule of one row. The result holds the live glyphs of
+   the run when it was positioned. *)
+fun position_test_lookup(
+    b: !Buf,
+    g: !OtPositionGraph,
+    m: !GlyphMetadata,
+    p: GlyphPositioned(0),
+    lookup: int,
+    direction: GlyphPositionDirection
+): GlyphPositionResult
+(* One lookup over the glyphs that carry a bit of mask. The shaper's entry refuses a masked row, so the
+   walk below it is called. *)
+fun position_test_masked_lookup(
+    b: !Buf,
+    g: !OtPositionGraph,
+    m: !GlyphMetadata,
+    p: GlyphPositioned(0),
+    lookup: int,
+    mask: uint,
+    direction: GlyphPositionDirection
+): GlyphPositionResult
 fun position_test_scale_cases(): [ne:nat] int(ne)
 fun position_test_single_cases(): [ne:nat] int(ne)
 fun position_test_pair_cases(): [ne:nat] int(ne)

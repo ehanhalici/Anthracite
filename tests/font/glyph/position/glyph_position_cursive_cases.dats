@@ -1,127 +1,21 @@
-#define ATS_DYNLOADFLAG 0
-#include "share/atspre_define.hats"
-#include "share/atspre_staload.hats"
-#include "common.hats"
+#include "font/glyph/position/glyph_position_context_test.hats"
 #include "support/test_errors.hats"
-staload "mem.sats"
-staload "airlock.sats"
-staload "data_font/opentype/tables/opentype_types.sats"
-staload "data_font/opentype/position/gpos_cursive_types.sats"
-staload "data_font/opentype/position/gpos_cursive.sats"
-staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/glyph/core/glyph_metadata.sats"
-staload "data_font/glyph/position/glyph_position_types.sats"
-staload "data_font/glyph/position/glyph_position.sats"
-staload "data_font/glyph/position/glyph_position_cursive.sats"
-staload "font/glyph/position/glyph_position_contracts.sats"
-#include "font/opentype/position/gpos_test_cursive.hats"
-
-fun gpos_cursive_parse_t(b: !Buf, span: OtSpan, glyphs: int): TestCursiveRead =
-    test_cursive_parse(b, span, glyphs)
-
-fun glyph_position_cursive_t_at{nb:nat}{m:nat | m <= nb}(
-    b: !BufN(nb),
-    table: !GposCursiveOf(m),
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    flags: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_cursive(b, table, inner_, positioned, flags, set, selection, direction)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_cursive(b, table, h_, positioned, flags, set, selection, direction)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_cursive_t_bound{nb:nat}(
-    b: !BufN(nb),
-    table: !TestCursive,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    flags: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val+ TestCursive(m, inner) = table
-in
-    (* The table was bound to the first m bytes of its image: the one comparison of the query. *)
-    if m <= bufn_capacity(b) then
-        glyph_position_cursive_t_at(
-            b,
-            inner,
-            metadata,
-            positioned,
-            flags,
-            set,
-            selection,
-            direction
-        )
-    else
-        GlyphPositionResult(positioned, PositionReference(), 0, 0)
-end
-
-fun glyph_position_cursive_t(
-    b: !Buf,
-    table: !TestCursive,
-    metadata: !GlyphMetadata,
-    positioned: GlyphPositioned(0),
-    flags: OtLookupFlags,
-    set: int,
-    selection: GlyphSelection,
-    direction: GlyphPositionDirection
-): GlyphPositionResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_position_cursive_t_bound(
-        b,
-        table,
-        metadata,
-        positioned,
-        flags,
-        set,
-        selection,
-        direction
-    )
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
 
 datatype CursiveTestRoot =
       FirstRoot
     | LastRoot
 
-fun cursive_position_test_failed(): TestCursive = anth_die_box()
-
-fun table(b: !Buf): TestCursive =
-    case+ gpos_cursive_parse_t(b, position_test_span(b), 128) of
-    | ~TestCursiveRejected(e) => cursive_position_test_failed()
-    | ~TestCursiveAccepted(t) => t
-
-fun flags(root: CursiveTestRoot): OtLookupFlags =
-    @{
-        rtl =
-            case+ root of
-            | FirstRoot() => false
-            | LastRoot() => true,
-        ignoreBase = false,
-        ignoreLigature = false,
-        ignoreMarks = false,
-        useMarkSet = false,
-        attachment = 0
-    }
+(* The lookup flag word 0001 makes the last glyph of a chain its root. *)
+fun fixture(root: CursiveTestRoot): Buf =
+    case+ root of
+    | FirstRoot() => position_context_single(
+            "0003 0000 0001 0008 0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",
+            TestBaseClasses()
+        )
+    | LastRoot() => position_context_single(
+            "0003 0001 0001 0008 0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",
+            TestBaseClasses()
+        )
 
 fun cursive(parent: GlyphLinkId, y: int): GlyphPosition =
     @{
@@ -145,12 +39,9 @@ fun check(
     ya: int,
     yc: int
 ): Nat = let
-    val b = position_test_fixture(
-        "0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",
-        TestBaseClasses()
-    )
-    val t = table(b)
-    and m = position_test_metadata(b)
+    val b = fixture(root)
+    val m = position_test_metadata(b)
+    val g = position_context_parse(b, m)
     var errors: Nat = 0
     val p = position_test_run("0005 0006", errors)
     val () = position_test_set(
@@ -167,12 +58,7 @@ fun check(
             anchorY = 0
         }
     )
-    val p = position_test_take(
-        glyph_position_cursive_t(b, t, m, p, flags(root), 0, position_test_all(), d),
-        2,
-        1,
-        errors
-    )
+    val p = position_test_take(position_test_lookup(b, g, m, p, 0, d), 2, 1, errors)
     val p = position_test_frozen(glyph_position_finish(p, d), errors)
     val () =
         errors :=
@@ -181,19 +67,16 @@ fun check(
                 + position_test_values(p, 1, xc, 0, xoc, yc)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = test_cursive_dispose(t)
+    and () = ot_position_graph_dispose(g)
     and () = buf_free(b)
 in
     errors
 end
 
 fun reverse(): Nat = let
-    val b = position_test_fixture(
-        "0001 000E 0002 0000 0016 001C 0000 0001 0002 0005 0006 0001 0064 00C8 0002 012C 0190 0007",
-        TestBaseClasses()
-    )
-    val t = table(b)
-    and m = position_test_metadata(b)
+    val b = fixture(LastRoot())
+    val m = position_test_metadata(b)
+    val g = position_context_parse(b, m)
     var errors: Nat = 0
     val p = position_test_run("0005 0006 0009 000A 000B", errors)
     val () = position_test_set(p, 0, cursive(3, 17))
@@ -212,21 +95,7 @@ fun reverse(): Nat = let
             anchorY = 0
         }
     )
-    val p = position_test_take(
-        glyph_position_cursive_t(
-            b,
-            t,
-            m,
-            p,
-            flags(LastRoot()),
-            0,
-            position_test_all(),
-            PositionRTL()
-        ),
-        5,
-        1,
-        errors
-    )
+    val p = position_test_take(position_test_lookup(b, g, m, p, 0, PositionRTL()), 5, 1, errors)
     val p = position_test_frozen(glyph_position_finish(p, PositionRTL()), errors)
     val () =
         errors :=
@@ -236,7 +105,7 @@ fun reverse(): Nat = let
                 + position_test_values(p, 4, 0, 0, 0, 160)
     val () = glyph_position_dispose(p)
     and () = glyph_metadata_dispose(m)
-    and () = test_cursive_dispose(t)
+    and () = ot_position_graph_dispose(g)
     and () = buf_free(b)
 in
     errors

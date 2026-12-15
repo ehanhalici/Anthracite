@@ -2,16 +2,20 @@ staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
-staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
-staload "data_font/glyph/position/glyph_position_stage_types.sats"
+staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
+staload "data_font/opentype/shape/ot_shape_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_text/unicode/unicode_db.sats"
 staload "data_text/unicode/unicode_property.sats"
 
-fun position_font_lookup(b: !Buf, info: SfntInfo, index: int): OtPositionLookup
-fun position_font_stage(b: !Buf, info: SfntInfo, m: !GlyphMetadata): GlyphPositionStage
-fun position_test_stage_build(b: !Buf, span: OtSpan, m: !GlyphMetadata): GlyphPositionStage
+(* The graph of a positioning table with the rows of one plan, in plan order, over all glyphs. *)
+datavtype PositionTestStage =
+    {n:nat} PositionTestStage of (OtPositionGraph, OtShapeSchedule(2, n))
+
+fun position_test_stage_dispose(stage: PositionTestStage): void
+fun position_font_stage(b: !Buf, info: SfntInfo, m: !GlyphMetadata): PositionTestStage
+fun position_test_stage_build(b: !Buf, span: OtSpan, m: !GlyphMetadata): PositionTestStage
 fun position_font_initialized(face: !SfntFace, run: GlyphRun(2), ppem: int): GlyphPositioned(0)
 fun position_font_apply(
     face: !SfntFace,

@@ -36,13 +36,11 @@ fun put_length{n:nat}(b: !BufN(n), value: int): void =
     else
         ()
 
-fun build(first: !Buf, second: string, third: string): Buf = let
-    var b: Buf = ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0003 0000 0000 0000")
-    val () = append_buffer(b, first, 0)
-    and () = append(b, second, 1)
-    and () = append(b, third, 2)
+(* The table's length and its glyph definitions follow the table. *)
+fun finish(b: Buf, classes: PositionTestClasses): Buf = let
+    var b: Buf = b
     val length = isub(buf_len(b), 8)
-    val g = position_test_fixture("", TestBaseClasses())
+    val g = position_test_fixture("", classes)
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
@@ -50,6 +48,22 @@ fun build(first: !Buf, second: string, third: string): Buf = let
     val () = buf_free(g)
 in
     b
+end
+
+implement position_context_single(lookup, classes) = let
+    var b: Buf = ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0001 0000")
+    val () = append(b, lookup, 0)
+in
+    finish(b, classes)
+end
+
+fun build(first: !Buf, second: string, third: string): Buf = let
+    var b: Buf = ot_fixture_words("0001 0000 000A 000C 000E 0000 0000 0003 0000 0000 0000")
+    val () = append_buffer(b, first, 0)
+    and () = append(b, second, 1)
+    and () = append(b, third, 2)
+in
+    finish(b, TestBaseClasses())
 end
 
 implement position_context_fixture(first, second, third) = let

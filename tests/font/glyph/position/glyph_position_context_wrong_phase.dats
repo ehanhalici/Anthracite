@@ -1,23 +1,12 @@
-#include "share/atspre_staload.hats"
-staload "mem.sats"
-staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
-staload "data_font/glyph/core/glyph_metadata_types.sats"
-staload "data_font/glyph/pass/glyph_pass_types.sats"
-staload "data_font/glyph/position/glyph_position_types.sats"
-staload "data_font/glyph/position/glyph_position_lookup_graph.sats"
+#include "data_font/glyph/position/glyph_position_schedule_internal.hats"
 
-fun illegal{nb:nat}{gm:nat | gm <= nb}(
+fun illegal{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
-    g: !OtPositionGraph,
+    g: !OtPositionGraphOf(gp),
+    s: !OtShapeSchedule(2, sq),
     m: !GlyphMetadataOf(gm),
-    p: GlyphPositioned(1)
-): GlyphPositionResult =
-    glyph_position_lookup_graph_lookup(
-        b,
-        g,
-        m,
-        p,
-        0,
-        @{kind = GlyphAll(), mask = 0u},
-        PositionLTR()
-    )
+    p: GlyphPositioned(1),
+    w: !GlyphContextWindow,
+    capacity: GlyphPositionLookupGraphCapacity
+): GlyphPositionStageResult =
+    glyph_position_schedule_execute(b, g, s, m, p, PositionLTR(), w, capacity)

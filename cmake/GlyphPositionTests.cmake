@@ -10,7 +10,7 @@ foreach(SOURCE ${NATIVE_SHAPE_SOURCES})
   get_filename_component(MODULE "${SOURCE}" NAME_WE)
   list(APPEND GLYPH_POSITION_C_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${MODULE}_dats.c")
 endforeach()
-foreach(MODULE glyph_position_fixture glyph_position_scale_cases glyph_position_single_cases
+foreach(MODULE glyph_position_fixture glyph_position_apply_fixture glyph_position_scale_cases glyph_position_single_cases
     glyph_position_pair_cases glyph_position_cursive_cases glyph_position_mark_cases glyph_position_graph_cases glyph_position_font_fixture
     glyph_position_font_apply glyph_position_font_cases glyph_position_schedule_font glyph_position_lookup_cases glyph_position_lookup_pair_cases
     glyph_position_lookup_mark_cases glyph_position_lookup_error_cases font_run_measure_cases glyph_normalized_cases

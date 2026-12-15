@@ -15,44 +15,25 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
-staload "data_font/glyph/position/glyph_position_stage_types.sats"
-staload "data_font/glyph/position/glyph_position_stage.sats"
+staload "data_font/opentype/position_lookup/ot_position_graph.sats"
+staload "data_font/opentype/shape/ot_shape_types.sats"
+staload "data_font/opentype/shape/ot_shape_schedule.sats"
+staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 staload "font/glyph/core/glyph_nominal_contracts.sats"
 #include "font/glyph/position/glyph_position_stage_holder.hats"
 
-fun glyph_position_stage_parse_t_bound{n,m:nat}{nb:nat}(
-    b: !BufN(nb),
-    table: !OtLayoutTable(2, 0),
-    plan: !OtStagePlan(2, n, m),
-    metadata: !GlyphMetadata,
-    selection: GlyphSelection
-): GlyphPositionStageRead = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = metadata
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_stage_parse(b, table, plan, inner_, selection)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_stage_parse(b, table, plan, h_, selection)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_stage_parse_t{n,m:nat}(
+fun position_stage_parse_t{n,m:nat}(
     b: !Buf,
     table: !OtLayoutTable(2, 0),
     plan: !OtStagePlan(2, n, m),
-    metadata: !GlyphMetadata,
-    selection: GlyphSelection
-): GlyphPositionStageRead = let
+    metadata: !GlyphMetadata
+): Option_vt(PositionTestStage) = let
+    val+ GlyphMetadataBox(inner) = metadata
     val () = buf_index_borrow(b)
-    val r = glyph_position_stage_parse_t_bound(b, table, plan, metadata, selection)
+    val r = position_stage_parse(b, table, plan, inner)
     val () = buf_unindex_borrow(b)
 in
     r
@@ -88,30 +69,30 @@ in
     r
 end
 
-fun stage_fixture_failed(): GlyphPositionStage = anth_die_box()
+fun stage_fixture_failed(): PositionTestStage = anth_die_box()
 
 fun planned(
     b: !Buf,
     t: !OtLayoutTable(2, 0),
     m: !GlyphMetadata,
     set: !OtFeatureSet
-): GlyphPositionStage = let
+): PositionTestStage = let
     val language =
         ot_language_default_t(b, ot_script_select_t(b, ot_layout_info(t), @{code = 1634885986}))
 in
     case+ ot_stage_plan_t(b, t, language, set) of
     | ~PlanRejected(e) => stage_fixture_failed()
     | ~PlanAccepted(p) => let
-            val result = glyph_position_stage_parse_t(b, t, p, m, position_test_all())
+            val result = position_stage_parse_t(b, t, p, m)
             val () = ot_plan_dispose(p)
         in
             case+ result of
-            | ~PositionStageAccepted(stage) => stage
-            | ~PositionStageRejected(e) => stage_fixture_failed()
+            | ~Some_vt(stage) => stage
+            | ~None_vt() => stage_fixture_failed()
         end
 end
 
-fun selected(b: !Buf, t: !OtLayoutTable(2, 0), m: !GlyphMetadata): GlyphPositionStage =
+fun selected(b: !Buf, t: !OtLayoutTable(2, 0), m: !GlyphMetadata): PositionTestStage =
     case+ ot_feature_set_parse(nominal_test_bytes("markmkmk")) of
     | ~FeatureSetRejected(e) => stage_fixture_failed()
     | ~FeatureSetAccepted(set) => let
@@ -120,6 +101,13 @@ fun selected(b: !Buf, t: !OtLayoutTable(2, 0), m: !GlyphMetadata): GlyphPosition
         in
             stage
         end
+
+implement position_test_stage_dispose(stage) = let
+    val+ ~PositionTestStage(g, s) = stage
+    val () = ot_shape_schedule_dispose(s)
+in
+    ot_position_graph_dispose(g)
+end
 
 implement position_test_stage_build(b, s, m) =
     case+ ot_layout_parse(b, s, OtPositioning(), glyph_metadata_capabilities(m)) of

@@ -20,6 +20,7 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_schedule.sats"
 staload "data_font/glyph/position/glyph_position_stage_types.sats"
+staload "font/glyph/position/glyph_position_contracts.sats"
 staload "font/glyph/position/glyph_position_font_contracts.sats"
 #include "font/opentype/layout/ot_layout_holder.hats"
 
@@ -52,43 +53,6 @@ in
     r
 end
 
-fun glyph_position_schedule_apply_t_bound{sq:nat}{nb:nat}(
-    b: !BufN(nb),
-    g: !OtPositionGraph,
-    s: !OtShapeSchedule(2, sq),
-    m: !GlyphMetadata,
-    p: GlyphPositioned(0),
-    direction: GlyphPositionDirection
-): GlyphPositionStageResult = let
-    val len_ = bufn_capacity(b)
-    val+ GlyphMetadataBox(inner_) = m
-in
-    if glyph_metadata_image(inner_) = len_ then
-        glyph_position_schedule_apply(b, g, s, inner_, p, direction)
-    else let
-        val h_ = glyph_metadata_retarget(len_, inner_)
-        val r_ = glyph_position_schedule_apply(b, g, s, h_, p, direction)
-        val () = glyph_metadata_dispose_of(h_)
-    in
-        r_
-    end
-end
-
-fun glyph_position_schedule_apply_t{sq:nat}(
-    b: !Buf,
-    g: !OtPositionGraph,
-    s: !OtShapeSchedule(2, sq),
-    m: !GlyphMetadata,
-    p: GlyphPositioned(0),
-    direction: GlyphPositionDirection
-): GlyphPositionStageResult = let
-    val () = buf_index_borrow(b)
-    val r = glyph_position_schedule_apply_t_bound(b, g, s, m, p, direction)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end
-
 fun schedule_font_failed(): GlyphPositioned(0) = anth_die_box()
 
 fun rejected(p: GlyphPositioned(0)): GlyphPositioned(0) = let
@@ -107,7 +71,7 @@ fun apply{sq:nat}(
 ): GlyphPositioned(0) = let
     val info = ot_shape_schedule_info(s)
     val+ ~PositionStageResult(result, status, count, matches) =
-        glyph_position_schedule_apply_t(b, g, s, m, p, PositionRTL())
+        position_test_schedule(b, g, s, m, p, PositionRTL())
     val () =
         if glyph_position_ready(status) andalso ieq(count, info.count) andalso ieq(matches, 3) then
             ()

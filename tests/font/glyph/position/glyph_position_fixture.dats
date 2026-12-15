@@ -207,15 +207,3 @@ in
     else
         1
 end
-
-implement position_test_flags() =
-    @{
-        rtl = false,
-        ignoreBase = false,
-        ignoreLigature = false,
-        ignoreMarks = false,
-        useMarkSet = false,
-        attachment = 0
-    }
-
-implement position_test_all() = @{kind = GlyphAll(), mask = 0u}
