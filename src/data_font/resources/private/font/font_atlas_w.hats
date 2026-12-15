@@ -175,37 +175,94 @@ implement install_face_tables(f, info, loca) =
             bind
         end
 
-(* The face swaps with the fallback only when a fallback source is installed. *)
+fun{a:vt@ype} trade(x: &a >> _, y: &a >> _): void = let
+    val t = x
+    val () = x := y
+in
+    y := t
+end
+
+(* The installed face's bytes and tables trade places with those of a held face (fallback, symbol
+   or emoji); without a held face nothing changes. *)
+fun slot_exchange(
+    file: &Buf >> _,
+    info: &SfntMetadata >> _,
+    cff_ctx: &SfntCffContext >> _,
+    dir: &SfntCharMap >> _,
+    loca: &SfntLoca >> _,
+    held_file: &Option_vt(Buf) >> _,
+    held_info: &SfntMetadata >> _,
+    held_cff_ctx: &SfntCffContext >> _,
+    held_dir: &SfntCharMap >> _,
+    held_loca: &SfntLoca >> _
+): void =
+    case+ held_file of
+    | @Some_vt(source) => let
+            val () = trade<Buf>(file, source)
+            val () = trade<SfntMetadata>(info, held_info)
+            val () = trade<SfntCffContext>(cff_ctx, held_cff_ctx)
+            val () = trade<SfntCharMap>(dir, held_dir)
+            val () = trade<SfntLoca>(loca, held_loca)
+        in
+            fold@(held_file)
+        end
+    | None_vt() => ()
+
 implement swap_fb(f) =
     case+ f of
     | @FONT(s) => let
-            val fb = s.fb_file
+            val () = slot_exchange(
+                s.file,
+                s.info,
+                s.cff_ctx,
+                s.dir,
+                s.loca,
+                s.fb_file,
+                s.fb_info,
+                s.fb_cff_ctx,
+                s.fb_dir,
+                s.fb_loca
+            )
         in
-            case+ fb of
-            | ~Some_vt(source) => let
-                    val previous = s.file
-                    val () = s.file := source
-                    val () = s.fb_file := Some_vt(previous)
-                    val ti = s.info;
-                    val () = s.info := s.fb_info;
-                    val () = s.fb_info := ti
-                    val tc = s.cff_ctx;
-                    val () = s.cff_ctx := s.fb_cff_ctx;
-                    val () = s.fb_cff_ctx := tc
-                    val td = s.dir;
-                    val () = s.dir := s.fb_dir;
-                    val () = s.fb_dir := td
-                    val tl = s.loca;
-                    val () = s.loca := s.fb_loca;
-                    val () = s.fb_loca := tl
-                in
-                    fold@(f)
-                end
-            | ~None_vt() => let
-                    val () = s.fb_file := None_vt()
-                in
-                    fold@(f)
-                end
+            fold@(f)
+        end
+
+implement swap_sy(f) =
+    case+ f of
+    | @FONT(s) => let
+            val () = slot_exchange(
+                s.file,
+                s.info,
+                s.cff_ctx,
+                s.dir,
+                s.loca,
+                s.sy_file,
+                s.sy_info,
+                s.sy_cff_ctx,
+                s.sy_dir,
+                s.sy_loca
+            )
+        in
+            fold@(f)
+        end
+
+implement swap_em(f) =
+    case+ f of
+    | @FONT(s) => let
+            val () = slot_exchange(
+                s.file,
+                s.info,
+                s.cff_ctx,
+                s.dir,
+                s.loca,
+                s.em_file,
+                s.em_info,
+                s.em_cff_ctx,
+                s.em_dir,
+                s.em_loca
+            )
+        in
+            fold@(f)
         end
 
 (* The CFF context is built on the font blob, which then moves on to the Font. *)
@@ -221,28 +278,58 @@ in
     @(ctx, b)
 end
 
-implement install_fallback(f, b0, info, loca) = let
+(* A face takes a slot beside the primary (fallback, symbol or emoji): the slot's shaping cache is
+   dropped, its generation moves on and the face it held is released. *)
+fun slot_install(
+    held_file: &Option_vt(Buf) >> _,
+    held_info: &SfntMetadata >> _,
+    held_cff_ctx: &SfntCffContext >> _,
+    held_dir: !SfntCharMap,
+    held_loca: &SfntLoca >> _,
+    has: &Toggle >> _,
+    shapes: &Option_vt(NativeShapeCache) >> _,
+    generation: &int >> _,
+    b0: Buf,
+    info: SfntInfo,
+    loca: SfntLoca
+): SfntBind = let
     val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
+    val () = font_native_cache_reset(shapes)
+    val () = generation := font_native_generation_next(generation)
+    val bind = sfnt_direct_fill_bound(held_dir, b, info)
+    val old = held_file
+    val () = held_file := Some_vt(b)
+    val old_loca = held_loca
+    val () = held_loca := loca
+    val () = sfnt_loca_free(old_loca)
+    val () = held_info := @{present = true, info = info}
+    val () = held_cff_ctx := cff_ctx
+    val () = has := On
+    val () = release_fallback(old)
 in
+    bind
+end
+
+implement install_fallback(f, b, info, loca) =
     case+ f of
     | @FONT(s) => let
-            val () = font_native_cache_reset(s.native_fallback)
-            val () = s.native_fb_generation := font_native_generation_next(s.native_fb_generation)
-            val bind = sfnt_direct_fill_bound(s.fb_dir, b, info)
-            val old = s.fb_file;
-            val () = s.fb_file := Some_vt(b)
-            val old_loca = s.fb_loca;
-            val () = s.fb_loca := loca
-            val () = sfnt_loca_free(old_loca)
-            val () = s.fb_info := @{present = true, info = info}
-            val () = s.fb_cff_ctx := cff_ctx
-            val () = s.fb_has := On
-            val () = fold@(f)
-            val () = release_fallback(old)
+            val bind = slot_install(
+                s.fb_file,
+                s.fb_info,
+                s.fb_cff_ctx,
+                s.fb_dir,
+                s.fb_loca,
+                s.fb_has,
+                s.native_fallback,
+                s.native_fb_generation,
+                b,
+                info,
+                loca
+            )
         in
+            fold@(f);
             bind
         end
-end
 
 implement font_has_fb(f) =
     case+ f of
@@ -253,60 +340,26 @@ implement font_has_fb(f) =
             h
         end
 
-implement swap_sy(f) =
+implement install_symbol(f, b, info, loca) =
     case+ f of
     | @FONT(s) => let
-            val sy = s.sy_file
+            val bind = slot_install(
+                s.sy_file,
+                s.sy_info,
+                s.sy_cff_ctx,
+                s.sy_dir,
+                s.sy_loca,
+                s.sy_has,
+                s.native_symbol,
+                s.native_sy_generation,
+                b,
+                info,
+                loca
+            )
         in
-            case+ sy of
-            | ~Some_vt(source) => let
-                    val previous = s.file
-                    val () = s.file := source
-                    val () = s.sy_file := Some_vt(previous)
-                    val ti = s.info;
-                    val () = s.info := s.sy_info;
-                    val () = s.sy_info := ti
-                    val tc = s.cff_ctx;
-                    val () = s.cff_ctx := s.sy_cff_ctx;
-                    val () = s.sy_cff_ctx := tc
-                    val td = s.dir;
-                    val () = s.dir := s.sy_dir;
-                    val () = s.sy_dir := td
-                    val tl = s.loca;
-                    val () = s.loca := s.sy_loca;
-                    val () = s.sy_loca := tl
-                in
-                    fold@(f)
-                end
-            | ~None_vt() => let
-                    val () = s.sy_file := None_vt()
-                in
-                    fold@(f)
-                end
-        end
-
-implement install_symbol(f, b0, info, loca) = let
-    val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
-in
-    case+ f of
-    | @FONT(s) => let
-            val () = font_native_cache_reset(s.native_symbol)
-            val () = s.native_sy_generation := font_native_generation_next(s.native_sy_generation)
-            val bind = sfnt_direct_fill_bound(s.sy_dir, b, info)
-            val old = s.sy_file;
-            val () = s.sy_file := Some_vt(b)
-            val old_loca = s.sy_loca;
-            val () = s.sy_loca := loca
-            val () = sfnt_loca_free(old_loca)
-            val () = s.sy_info := @{present = true, info = info}
-            val () = s.sy_cff_ctx := cff_ctx
-            val () = s.sy_has := On
-            val () = fold@(f)
-            val () = release_fallback(old)
-        in
+            fold@(f);
             bind
         end
-end
 
 implement font_has_sy(f) =
     case+ f of
@@ -317,63 +370,29 @@ implement font_has_sy(f) =
             h
         end
 
-implement swap_em(f) =
+(* The emoji face keeps its layout tables: its ccmp ligatures fold a skin tone modifier or a ZWJ
+   sequence into one glyph. The lookup that deletes glyphs is kept inert
+   (ot_multiple_lookup_parse_bound). *)
+implement install_emoji(f, b, info, loca) =
     case+ f of
     | @FONT(s) => let
-            val em = s.em_file
+            val bind = slot_install(
+                s.em_file,
+                s.em_info,
+                s.em_cff_ctx,
+                s.em_dir,
+                s.em_loca,
+                s.em_has,
+                s.native_emoji,
+                s.native_em_generation,
+                b,
+                info,
+                loca
+            )
         in
-            case+ em of
-            | ~Some_vt(source) => let
-                    val previous = s.file
-                    val () = s.file := source
-                    val () = s.em_file := Some_vt(previous)
-                    val ti = s.info;
-                    val () = s.info := s.em_info;
-                    val () = s.em_info := ti
-                    val tc = s.cff_ctx;
-                    val () = s.cff_ctx := s.em_cff_ctx;
-                    val () = s.em_cff_ctx := tc
-                    val td = s.dir;
-                    val () = s.dir := s.em_dir;
-                    val () = s.em_dir := td
-                    val tl = s.loca;
-                    val () = s.loca := s.em_loca;
-                    val () = s.em_loca := tl
-                in
-                    fold@(f)
-                end
-            | ~None_vt() => let
-                    val () = s.em_file := None_vt()
-                in
-                    fold@(f)
-                end
-        end
-
-implement install_emoji(f, b0, info, loca) = let
-    (* The emoji face keeps its layout tables: its ccmp ligatures fold a skin tone modifier or a
-       ZWJ sequence into one glyph. The lookup that deletes glyphs is kept inert
-       (ot_multiple_lookup_parse_bound). *)
-    val @(cff_ctx, b) = fallback_cff_ctx(b0, info)
-in
-    case+ f of
-    | @FONT(s) => let
-            val () = font_native_cache_reset(s.native_emoji)
-            val () = s.native_em_generation := font_native_generation_next(s.native_em_generation)
-            val bind = sfnt_direct_fill_bound(s.em_dir, b, info)
-            val old = s.em_file;
-            val () = s.em_file := Some_vt(b)
-            val old_loca = s.em_loca;
-            val () = s.em_loca := loca
-            val () = sfnt_loca_free(old_loca)
-            val () = s.em_info := @{present = true, info = info}
-            val () = s.em_cff_ctx := cff_ctx
-            val () = s.em_has := On
-            val () = fold@(f)
-            val () = release_fallback(old)
-        in
+            fold@(f);
             bind
         end
-end
 
 implement font_has_em(f) =
     case+ f of
@@ -397,18 +416,10 @@ fun face_exchange(
             val () =
                 case+ face of
                 | @STYLE_FACE(t) => let
-                        val tf = t.file
-                        val () = t.file := file
-                        val () = file := tf
-                        val ti = t.info
-                        val () = t.info := info
-                        val () = info := ti
-                        val tl = t.loca
-                        val () = t.loca := loca
-                        val () = loca := tl
-                        val tc = t.cff_ctx
-                        val () = t.cff_ctx := cff_ctx
-                        val () = cff_ctx := tc
+                        val () = trade<Buf>(t.file, file)
+                        val () = trade<SfntMetadata>(t.info, info)
+                        val () = trade<SfntLoca>(t.loca, loca)
+                        val () = trade<SfntCffContext>(t.cff_ctx, cff_ctx)
                     in
                         fold@(face)
                     end
