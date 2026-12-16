@@ -88,7 +88,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    colx: int,
+    colx: TextX,
     y: int,
     h: int,
     lh: PxSumNat,
@@ -96,14 +96,14 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     iw: int
 ): void =
     if is_kind(k, KQuote) then let
-        val x0 = iadd(isub(colx, 8), imul(container_depth(d, i), iw))
+        val x0 = iadd(colx - 8, imul(container_depth(d, i), iw))
     in
         rend_rect(r, x0, y, 3, imax(h, lh), col_quote())
     end else if is_kind(k, KCallout) then let
-        val x0 = iadd(isub(colx, 8), imul(container_depth(d, i), iw))
+        val x0 = iadd(colx - 8, imul(container_depth(d, i), iw))
         val hh = imax(h, lh)
         (* clamp: in a narrow pane a deeply nested callout starts past the column end and has no width *)
-        val () = rend_rect(r, x0, y, imax(0, isub(iadd(colx, colw), x0)), hh, callout_tint(d, i))
+        val () = rend_rect(r, x0, y, imax(0, isub(colx + colw, x0)), hh, callout_tint(d, i))
     in
         rend_rect(r, x0, y, 3, hh, callout_color(d, i))
     end else if is_kind(k, KFm) then

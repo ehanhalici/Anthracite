@@ -397,18 +397,41 @@ fun line_quote_prefix{nD1,tD1:nat}{s,e:int}(
 ): [w:nat] int(w)
 (* The advance of the fold arrow's glyph, 8 when the face has none: a glyph advance, a screen coordinate. *)
 fun font_arrow_w(f: !Font, r: !Rend): PxPos
-(* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
-fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
-fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX
 
+(* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 (* The left edge of a pane's text column: right of the pane's own left edge, a natural. *)
-typedef ColumnX = [x:nat | x <= PX_SUM_MAX + PX_SUM_MAX] int(x)
+stadef COLUMN_X_MAX = PX_SUM_MAX + PX_SUM_MAX
+typedef ColumnX = [x:nat | x <= COLUMN_X_MAX] int(x)
+
+(* How deep embeds nest: level 0 is a tab's page, level l + 1 a note embedded at level l (the
+   link preview's note is drawn as level 1). MAX_EMBED_DEPTH of ui_render.dats is this bound as a
+   value. *)
+stadef EMBED_LEVEL_MAX = 8
+
+(* The left edge of the text column of a document at embed level l, and of an embed's box in it.
+   Each level moves right by the embed's indent and by the inset from its bar to its text, each at
+   most PX_MAX; only the preview's box, a window coordinate, may start left of 0. *)
+stadef TEXT_X_MAX(l:int) = COLUMN_X_MAX + 2 * PX_MAX * l
+typedef TextXAt(l:int) = [x:int | ~PX_MAX <= x; x <= TEXT_X_MAX(l)] int(x)
+typedef BoxXAt(l:int) = [x:int | ~PX_MAX <= x; x <= TEXT_X_MAX(l) + PX_MAX] int(x)
+typedef TextX = TextXAt(EMBED_LEVEL_MAX)
+typedef BoxX = BoxXAt(EMBED_LEVEL_MAX)
+
+(* Left of a text column by a few metrics of the font (the fold arrow, the line numbers). *)
+typedef GutterX = [x:int | ~3 * PX_SUM_MAX <= x; x <= TEXT_X_MAX(EMBED_LEVEL_MAX)] int(x)
+
+fun arrow_pos_x(f: !Font, r: !Rend, colx: TextX): GutterX
+fun gutter_num_end_x(f: !Font, r: !Rend, colx: TextX): GutterX
 
 (* The left edge of a text column of cols characters in the pane at ox, pw wide. *)
 fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): ColumnX
-(* An embed's box (its left bar) starts this far right of the column of document d. *)
-fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PixelDelta
-fun embed_text_x(f: !Font, box_x: int): ScreenX
+(* An embed's box (its left bar) starts this far right of the column of document d: the width of
+   the spaces before it on its line, cut at PX_MAX (farther right than any window reaches). *)
+fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PxNat
+fun embed_text_x{x:int | x <= TEXT_X_MAX(EMBED_LEVEL_MAX) + PX_MAX}(
+    f: !Font,
+    box_x: int(x)
+): [t:int | x <= t; t <= x + PX_MAX] int(t)
 (* The width the text of an embed is laid out at, for a box this wide. *)
 fun embed_text_width{p:int | p <= PX_MAX}(f: !Font, r: !Rend, parent: int(p)): PxPos
 (* The width the text of embed node i of d is laid out at, in drawing and in clicks alike, when
@@ -420,17 +443,19 @@ fun embed_box_text_width{nD1,tD1:nat}(
     i: int,
     ox: PxSumNat,
     pw: Px,
-    colx: int
+    colx: TextX
 ): PxPos
 (* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
 fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): PxPos
 
 (* The text column of tab idx in the pane at ox, pw wide, as its document was last laid out
    (the default column before that): x its left edge, w its width. *)
-typedef TextColumn = @{
-    x = int,
+typedef TextColumnAt(l:int) = @{
+    x = TextXAt(l),
     w = PxNat
 }
+
+typedef TextColumn = TextColumnAt(0)
 
 fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px): TextColumn
 
@@ -438,7 +463,8 @@ fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: P
    One renderer draws a document as it is read: a tab's page, the note a link preview shows and
    the note an embed shows. They differ only in where: the clip the document shows in (x, y, w,
    h), how far it is scrolled up (its y scroll is drawn at the clip's top), its text column and
-   its line height; and in whose selection is drawn. The layout under it is the page's too
+   its line height; its embed level; and in whose selection is drawn. The layout under it is the
+   page's too
    (prepare_document_layout at the column's width and the document's line height). *)
 
 (* Whose selection the view draws: the document's own caret and anchor (a tab, the preview's
@@ -447,15 +473,18 @@ datatype ReadSelection =
     | ReadSelectionOwn
     | ReadSelectionNone
 
-typedef ReadView = @{
-    x = int,
+typedef ReadViewAt(l:int) = @{
+    level = int(l),
+    x = BoxX,
     y = WindowY,
-    w = int,
+    w = Px,
     h = WindowH,
     scroll = DocYD,
-    column = TextColumn,
+    column = TextColumnAt(l),
     lh = PxSumNat
 }
+
+typedef ReadView = [l:nat | l <= EMBED_LEVEL_MAX] ReadViewAt(l)
 
 fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
 fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void

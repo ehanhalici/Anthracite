@@ -3,23 +3,38 @@
 macdef EMBED_BAR_WIDTH_PIXELS = 3
 macdef EMBED_RIGHT_PADDING_PIXELS = 16
 
+(* A count of columns, not followed past PX_MAX (a tab may step 3 over it): that many columns are
+   as wide as the widest indent of a box (embed_box_indent). *)
+typedef IndentColumns = [c:nat | c <= PX_MAX + 3] int(c)
+
 (* Columns of the leading spaces and tabs of the line holding node i, before
    the node (a tab moves to the next multiple of 4). *)
-fun indent_cols_m{k:nat} .<k>. (left: int(k), d: !Doc, p: int, e: int, col: int): int =
+fun indent_cols_m{k,p:nat | p + k <= I32_MAX} .<k>. (
+    left: int(k),
+    d: !Doc,
+    p: int(p),
+    e: int,
+    col: IndentColumns
+): IndentColumns =
     if left = 0 then
+        col
+    else if col >= PX_MAX_VALUE then
         col
     else
         case+ doc_byte_in(d, p, e) of
         | @{found = true, at = b} =>
             if ieq(b, CHAR_SPACE) then
-                indent_cols_m(left - 1, d, iadd(p, 1), e, iadd(col, 1))
+                indent_cols_m(left - 1, d, p + 1, e, col + 1)
             else if ieq(b, CHAR_TAB) then
-                indent_cols_m(left - 1, d, iadd(p, 1), e, imul(iadd(idiv(col, 4), 1), 4))
+                indent_cols_m(left - 1, d, p + 1, e, step_start(col, 4) + 4)
             else
                 col
         | @{found = false, at = _} => col
 
-fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
+fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+): IndentColumns = let
     val st = doc_node_start_at(d, i)
     val ls = doc_line_start(d, doc_line_of(d, st))
 in
@@ -30,7 +45,14 @@ in
 end
 
 (* From the bar to the text, and from the column of a list item or quote to the bar. *)
-fun embed_inset(f: !Font): PxSumNat = font_line_h(f)
+fun embed_inset(f: !Font): PxNat = font_line_h(f)
+
+(* A width as a screen coordinate: exact within PX_MAX, else cut there. *)
+fun px_cut{w:nat}(w: llint(w)): PxNat =
+    if w <= llint_of_int(PX_MAX_VALUE) then
+        int_of_llint(w)
+    else
+        PX_MAX_VALUE
 
 implement embed_box_indent(f, r, d, i) =
     case+ node_ix(doc_node_count(d), i) of
@@ -38,12 +60,12 @@ implement embed_box_indent(f, r, d, i) =
     | @{found = true, at = nx} => let
             val space = font_width(f, r, c_str_ptr(" "), 1)
             val marked = doc_node_on_list_line(d, i) orelse doc_node_in_quote(d, i)
-            val offset = if marked then embed_inset(f) else 0
+            val offset = (if marked then embed_inset(f) else 0): PxNat
         in
-            iadd(imul(line_indent_columns(d, nx), space), offset)
+            px_cut(docpx_rows(line_indent_columns(d, nx), space) + llint_of_int(offset))
         end
 
-implement embed_text_x(f, box_x) = iadd(box_x, embed_inset(f))
+implement embed_text_x(f, box_x) = box_x + embed_inset(f)
 
 implement embed_text_width(f, r, parent) = let
     val margin = (
@@ -58,26 +80,21 @@ in
 end
 
 (* The width of an embed's frame inside a column colw wide, its left edge indent right of the
-   column's. *)
-fun embed_frame_width(colw: PxNat, indent: int): PxPos = let
-    val room = airlock_int(isub(colw, indent))
-in
-    (* a frame is at least one pixel and at most its column *)
-    max(1, min(room, colw))
-end
+   column's: at least one pixel. *)
+fun embed_frame_width(colw: PxNat, indent: PxNat): PxPos = max(1, colw - indent)
 
-fun embed_box_width(ox: int, pw: int, box_x: int): int =
-    imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
+fun embed_box_width(ox: BoxX, pw: Px, box_x: BoxX): PxPos =
+    max(1, min(column_w(pw), ox + pw - box_x))
 
 (* Where an embed node is drawn and hit: the frame (x, y, w, h), the row its text starts at
    (contenty), the column the child document is cached at (colw) and the width its text is laid
    out at (textw). With shaped text the frame is as wide as the document's column and the text
    narrows by the embed's margins; without it the frame fits the pane and the text takes the
-   pane's column less the gutter. *)
-typedef EmbedBox = @{
-    x = int,
+   pane's column less the gutter. l is the embed level of the document the node is in. *)
+typedef EmbedBoxAt(l:int) = @{
+    x = BoxXAt(l),
     y = int,
-    w = int,
+    w = PxPos,
     h = WindowH,
     contenty = WindowY,
     colw = PxPos,
@@ -86,20 +103,20 @@ typedef EmbedBox = @{
 
 (* The embed box of node i of d, whose row starts at y in the text column colx of a pane at ox,
    pw wide; h is the node's height and lh the document's line height. *)
-fun embed_box{nD1,tD1:nat}(
+fun embed_box{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int,
-    ox: int,
-    pw: int,
-    colx: int,
+    ox: BoxX,
+    pw: Px,
+    colx: TextXAt(l),
     y: WindowY,
     h: WindowH,
     lh: PxSumNat
-): EmbedBox = let
+): EmbedBoxAt(l) = let
     val indent = embed_box_indent(f, r, d, i)
-    val x = iadd(colx, indent)
+    val x = colx + indent
 in
     if font_text_active(f) then let
         val w = embed_frame_width(doc_visual_width(d), indent)
@@ -130,7 +147,7 @@ in
 end
 
 implement embed_box_text_width(f, r, d, i, ox, pw, colx) = let
-    val box = embed_box(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
+    val box = embed_box{..}{EMBED_LEVEL_MAX}(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
 in
     box.textw
 end

@@ -171,7 +171,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    colx: int,
+    colx: TextX,
     y: WindowY,
     lh: PxSumNat,
     colw: PxNat
@@ -180,8 +180,8 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
     val bw = min(colw, tw + 32)
-    val bx = iadd(colx, idiv(isub(colw, bw), 2))
-    val tx = iadd(bx, idiv(isub(bw, tw), 2))
+    val bx = colx + px_half(colw - bw)
+    val tx = bx + px_half(bw - tw)
     val bh = max(lh + 8, docpx_height(doc_node_extent_at(d, i)) - 4)
     val by = y - 4
     (* the baseline: the formula is centred in its box *)

@@ -182,6 +182,7 @@ implement draw_nodes(
     cols
 ) = let
     val view = @{
+        level = 0,
         x = ox,
         y = oy,
         w = pw,
@@ -189,7 +190,7 @@ implement draw_nodes(
         scroll = scroll,
         column = @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)},
         lh = lh
-    }: ReadView
+    }: ReadViewAt(0)
     var pen_x: int = view.column.x
     var pen_line: int = 0
 in

@@ -132,7 +132,7 @@ fun embed_link_probe{nD1,tD1:nat}(
         val height = embedded_target_height(doc, target, box.lh)
         val inside =
             ige(x, box.x)
-                andalso ilt(x, iadd(box.x, box.width))
+                andalso x < box.x + box.width
                 andalso ige(y, box.y)
                 andalso ile(y, box.y + (height - 1))
         val node =
@@ -162,16 +162,17 @@ fun embed_link_probe{nD1,tD1:nat}(
     end
 
 (* The box an embed's own text is hit in, inside its parent's box. *)
-fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
+fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}{l:pos | l < EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
     node: int(nx),
-    box: EmbedHitBox,
+    box: EmbedHitBoxAt(l),
     scroll: DocYD
-): EmbedHitBox =
+): EmbedHitBoxAt(l + 1) =
     embed_hit_box_of(
-        embed_box(
+        box.level + 1,
+        embed_box{..}{l}(
             f,
             r,
             parent,
@@ -291,7 +292,7 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     anchor: Buf,
     pnode: int,
     target: AnchorTarget,
-    box: EmbedHitBox,
+    box: EmbedHitBoxAt(l),
     x: int,
     y: int,
     vault: !Buf,
@@ -405,7 +406,7 @@ in
     else let
         val node = probe.node
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(doc, node, vault, cache)
-        val outer = doc_embed_level(doc)
+        val outer = box.level
     in
         case+ embed_open(cache, cpath, outer) of
         | ~EmbedOpened(child, cstamp) => let

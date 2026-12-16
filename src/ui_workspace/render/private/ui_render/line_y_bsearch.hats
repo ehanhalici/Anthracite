@@ -32,11 +32,11 @@ fun at_least{a,b:nat}(lo: int(a), v: int(b)): [m:int | a <= m; b <= m; m <= a + 
 fun arrow_reach(f: !Font, r: !Rend): PxSumPos =
     font_arrow_w(f, r) + at_least(4, quotient(font_line_h(f), 4))
 
-implement arrow_pos_x(f, r, colx) = isub(colx, arrow_reach(f, r))
+implement arrow_pos_x(f, r, colx) = colx - arrow_reach(f, r)
 
 implement gutter_num_end_x(f, r, colx) = let
-    val arr_x = arrow_pos_x(f, r, colx)
     val gap = at_least(6, quotient(font_arrow_w(f, r), 2))
 in
-    isub(arr_x, gap)
+    (* left of the arrow (arrow_pos_x) by the gap *)
+    colx - arrow_reach(f, r) - gap
 end

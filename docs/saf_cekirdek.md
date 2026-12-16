@@ -438,6 +438,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Ayarlar penceresinin içerik boyu 64 bitte toplanır, 2^30 pikselde kesilir. Birleştirme penceresinin
     saklanan satır yerleri `int` kalır; yalnız ekrana geçişi `docpx_window` iledir.
   - Not başlığının yüksekliği ve belgenin üst kenarı 2^30 pikselde kesilir (`docpx_height`).
+- **Gömme girintisi 2^24 pikselde kesilir (2026-12-17, kullanıcı onaylı sınır):** Gömülü notun kutusu, satır
+  başındaki boşlukların genişliği kadar sağa kayar; bu kayma en çok `PX_MAX` (`embed_box_indent`). Önceden sınır
+  yoktu ve `int` taşarsa süreç duruyordu. Sınırın altında yer ve çizim aynı.
+  - İç içe gömmede her düzey x'i en çok 2 * `PX_MAX` sağa taşır. Düzey (`EMBED_LEVEL_MAX` = 8) görünümün ve isabet
+    kutusunun tipindedir (`ReadViewAt(l)`, `EmbedHitBoxAt(l)`), bu yüzden başka kesme gerekmez.
+  - Düzey artık belgeden okunmaz, çizimle birlikte taşınır: sekme 0, önizleme 1, gömülü not bir fazlası.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

@@ -432,7 +432,7 @@ fun peek_doc_selected{nD1,tD1:nat}(child: !DocOf(nD1, tD1)): bool =
 (* Where the held note's text was drawn in the box drawn last: its column's left, its top
    (below the box's pad), how far it is scrolled up and its line height. *)
 typedef PeekText = @{
-    colx = int,
+    colx = TextXAt(1),
     top = WindowY,
     scroll = DocYD,
     lh = int
@@ -793,8 +793,9 @@ fun peek_view(
     inner: PxSumNat,
     width: PxNat,
     laid: PeekLaid
-): ReadView =
+): ReadViewAt(1) =
     @{
+        level = 1,
         x = bx,
         y = top,
         w = bw,

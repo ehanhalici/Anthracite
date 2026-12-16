@@ -69,6 +69,7 @@ staload "ui_workspace/visual/visual_decor.sats"
 macdef UI_GUTTER_WIDTH = 44
 macdef UI_WRAP_CELL_WIDTH = 9
 
+(* EMBED_LEVEL_MAX (ui_render.sats) as a value. *)
 #define MAX_EMBED_DEPTH 8
 
 (* Private implementation groups share this owner and its linear representation. *)

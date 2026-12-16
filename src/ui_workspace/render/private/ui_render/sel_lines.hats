@@ -355,7 +355,7 @@ fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     line: int(l),
-    colx: int,
+    colx: TextX,
     yy: int,
     color: uint,
     scratch: &Buf >> _
@@ -365,7 +365,7 @@ fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
     val num_end = gutter_num_end_x(f, r, colx)
-    val tx = isub(num_end, tw)
+    val tx = num_end - tw
 in
     (* the drawn width is not needed here *)
     seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, color))
@@ -376,7 +376,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     line: int(l),
-    colx: int,
+    colx: TextX,
     oy: WindowY,
     scroll: DocYD,
     ph: PxNat,
@@ -415,7 +415,7 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     d: !DocOf(nD1, tD1),
     li: int(i),
     en: int(n),
-    colx: int,
+    colx: TextX,
     oy: WindowY,
     scroll: DocYD,
     ph: PxNat,
@@ -449,7 +449,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    colx: int,
+    colx: TextX,
     oy: WindowY,
     ph: PxNat,
     scroll: DocYD,
@@ -528,7 +528,16 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
             ReadSelectionOwn()
         else
             ReadSelectionNone()
-    val view = @{x = ox, y = oy, w = pw, h = ph, scroll = scroll, column = column, lh = lh}
+    val view = @{
+        level = 0,
+        x = ox,
+        y = oy,
+        w = pw,
+        h = ph,
+        scroll = scroll,
+        column = column,
+        lh = lh
+    }
     val () = draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, hovy)
     val () =
         if show_active then

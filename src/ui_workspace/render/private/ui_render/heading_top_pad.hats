@@ -21,7 +21,7 @@ fun draw_missing_image(
     f: !Font,
     r: !Rend,
     shown: !Buf,
-    colx: int,
+    colx: TextX,
     y: WindowY,
     dh: WindowH
 ): void = let
@@ -38,7 +38,7 @@ fun draw_missing_image(
     val () = rend_rect(r, colx, y, w, bh, col_side())
     val () = ui_draw_border(r, colx, y, w, bh, 1, col_line())
     val () = (* the drawn width is not needed here *)
-        seen_int(font_draw_buf(f, r, iadd(colx, 8), y + 4, msg, n, col_muted()))
+        seen_int(font_draw_buf(f, r, colx + 8, y + 4, msg, n, col_muted()))
 in
     buf_free(msg)
 end
@@ -49,7 +49,7 @@ fun draw_image_quad(
     c: &Cache >> _,
     shown: !Buf,
     colw: PxNat,
-    colx: int,
+    colx: TextX,
     y: WindowY,
     h: WindowH,
     req_w: ImageSide,
@@ -80,7 +80,7 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     colw: PxNat,
-    colx: int,
+    colx: TextX,
     y: WindowY,
     h: WindowH,
     vault: !Buf,
@@ -106,7 +106,7 @@ end
 fun draw_embed_bar(r: !Rend, x: int, y: int, h: int): void =
     rend_rect(r, x, y, EMBED_BAR_WIDTH_PIXELS, h, col_accent_hi())
 
-fun draw_missing_embed(f: !Font, r: !Rend, x: int, y: int): void = let
+fun draw_missing_embed(f: !Font, r: !Rend, x: BoxX, y: int): void = let
     val () = draw_embed_bar(r, x, y, font_line_h(f))
 in
     draw_s(f, r, embed_text_x(f, x), y, "[Icerik bulunamadi]", col_muted())
@@ -144,13 +144,15 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
 
 (* The embedded note's text in its frame: the reading view (as a tab's page is drawn) of the part
    the embed shows (target), its column colw wide one line height right of the frame's left x,
-   the part's first line at y; clipped to the rows of [y, y + height) inside the viewport. *)
-fun draw_embed_contents{nD1,tD1:nat}(
+   the part's first line at y; clipped to the rows of [y, y + height) inside the viewport. level
+   is the note's own. *)
+fun draw_embed_contents{nD1,tD1:nat}{l:pos | l <= EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     child: !DocOf(nD1, tD1),
+    level: int(l),
     target: AnchorTarget,
-    x: int,
+    x: BoxXAt(l - 1),
     y: WindowY,
     width: PxNat,
     colw: PxNat,
@@ -171,6 +173,7 @@ fun draw_embed_contents{nD1,tD1:nat}(
         llint_of_int(viewport_y) + llint_of_int(viewport_h) - llint_of_int(top)
     )
     val view = @{
+        level = level,
         x = x,
         y = top,
         w = width,
@@ -179,7 +182,7 @@ fun draw_embed_contents{nD1,tD1:nat}(
         scroll = scroll,
         column = @{x = embed_text_x(f, x), w = colw},
         lh = lh
-    }: ReadView
+    }: ReadViewAt(l)
 in
     if room <= 0LL then
         ()
@@ -189,7 +192,7 @@ in
         draw_read_view(f, r, child, view, ReadSelectionNone(), vault, c, scratch, ViewRead, ~1)
 end
 
-fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
+fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{l:nat | l < EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -198,8 +201,8 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     path: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    box: EmbedBox,
-    view: ReadView,
+    box: EmbedBoxAt(l),
+    view: ReadViewAt(l),
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -236,6 +239,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         f,
         r,
         child,
+        view.level + 1,
         target,
         x,
         content_y,
@@ -254,28 +258,27 @@ in
     ()
 end
 
-fun draw_embedded_path{nD1,tD1:nat}{l:nat}(
+fun draw_embedded_path{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
     parent: !DocOf(nD1, tD1),
     node: int,
     shown: !Buf,
     anchor: !Buf,
     scope: EmbedScope,
-    outer: int(l),
-    box: EmbedBox,
+    box: EmbedBoxAt(l),
     f: !Font,
     r: !Rend,
-    view: ReadView,
+    view: ReadViewAt(l),
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void =
-    case+ embed_source(c, shown, outer) of
+    case+ embed_source(c, shown, view.level) of
     | ~EmbedTooDeep() => draw_missing_embed(f, r, box.x, box.y)
     (* a source not answered yet is drawn with its answer in the frame drawn again *)
     | ~EmbedPending() => ()
     | ~EmbedMissing() => draw_missing_embed(f, r, box.x, box.y)
     | ~EmbedReady(mt) =>
-        case+ embed_take(c, shown, mt, outer + 1) of
+        case+ embed_take(c, shown, mt, view.level + 1) of
         | ~EmbedTaken(child) => let
                 val () = draw_embedded_doc(
                     f,
@@ -333,39 +336,24 @@ in
     buf_free(anchor)
 end
 
-fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}{l:nat | l <= EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    view: ReadView,
+    view: ReadViewAt(l),
     y: WindowY,
     h: WindowH,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    val box = embed_box(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
+    val box = embed_box{..}{l}(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
-    val outer = doc_embed_level(d)
     val scope = embed_scope(d, i)
     val () =
         if igt(buf_len(shown), 0) then
-            draw_embedded_path(
-                d,
-                i,
-                shown,
-                anchor,
-                scope,
-                outer,
-                box,
-                f,
-                r,
-                view,
-                vault,
-                c,
-                scratch
-            )
+            draw_embedded_path(d, i, shown, anchor, scope, box, f, r, view, vault, c, scratch)
         else
             ()
     val () = release_embed_paths(shown, rel, full, anchor)

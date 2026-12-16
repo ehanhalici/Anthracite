@@ -140,7 +140,7 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    colx: int,
+    colx: TextX,
     y: WindowY,
     lh: WindowH,
     hovy: int,

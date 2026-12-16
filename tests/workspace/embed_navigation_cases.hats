@@ -166,3 +166,58 @@ fun unshaped_width_fixture(r: !Rend): Nat = let
 in
     errors
 end
+
+(* The widest embed_box_indent of the nodes of d from i on. *)
+fun widest_indent{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    widest: int
+): int =
+    if i >= n then
+        widest
+    else
+        widest_indent(f, r, d, n, i + 1, imax(widest, embed_box_indent(f, r, d, i)))
+
+fun doc_widest_indent{n,t:nat}(f: !Font, r: !Rend, d: !DocOf(n, t)): int =
+    widest_indent(f, r, d, doc_node_count(d), 0, 0)
+
+fun push_tabs{k:nat} .<k>. (left: int(k), text: &Buf >> _): void =
+    if left = 0 then
+        ()
+    else let
+        val () = buf_push(text, CHAR_TAB)
+    in
+        push_tabs(left - 1, text)
+    end
+
+(* The indent of an embed behind that many tabs. *)
+fun tabbed_indent(f: !Font, r: !Rend, tabs: Nat): int = let
+    var source: Buf = buf_make(64)
+    val () = push_tabs(tabs, source)
+    val () = buffer_append_string(source, "![[nav-indent]]\n")
+    val length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    val indent = doc_widest_indent(f, r, d)
+    val () = doc_free(d)
+in
+    indent
+end
+
+(* A box's indent is the width of the tabs and spaces before it (a tab is four columns), cut at
+   PX_MAX however many there are: at this size half a million tabs are wider than that. *)
+fun indent_cut_fixture(f: !Font, r: !Rend): Nat = let
+    val old = font_get_px(f)
+    val () = font_set_px(f, 64)
+    val space = font_width(f, r, c_str_ptr(" "), 1)
+    val near = tabbed_indent(f, r, 3)
+    val far = tabbed_indent(f, r, 500000)
+    val () = font_set_px(f, old)
+    val () = println!("event=embed_indent space=", space, " near=", near, " far=", far)
+in
+    test_miss(igt(space, 0) andalso ieq(near, imul(12, space)) andalso ieq(far, PX_MAX_VALUE))
+end

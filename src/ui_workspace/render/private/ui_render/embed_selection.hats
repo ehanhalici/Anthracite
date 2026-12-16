@@ -103,17 +103,34 @@ fun selection_node{nD1,tD1:nat}(
 
 (* An embed box as clicks see it: the text starts at y, the child document is cached at width and
    laid out at textw. *)
-typedef EmbedHitBox = @{
-    x = int,
+typedef EmbedHitBoxAt(l:int) = @{
+    level = int(l),
+    x = BoxXAt(l - 1),
     y = WindowY,
-    width = int,
+    width = PxPos,
     textw = PxPos,
     scroll = DocYD,
     lh = PxSumNat
 }
 
-fun embed_hit_box_of(box: EmbedBox, scroll: DocYD, lh: PxSumNat): EmbedHitBox =
-    @{x = box.x, y = box.contenty, width = box.colw, textw = box.textw, scroll = scroll, lh = lh}
+typedef EmbedHitBox = [l:pos | l <= EMBED_LEVEL_MAX] EmbedHitBoxAt(l)
+
+(* level: that of the document shown in the box, one more than that of the document it is in. *)
+fun embed_hit_box_of{l:pos}(
+    level: int(l),
+    box: EmbedBoxAt(l - 1),
+    scroll: DocYD,
+    lh: PxSumNat
+): EmbedHitBoxAt(l) =
+    @{
+        level = level,
+        x = box.x,
+        y = box.contenty,
+        width = box.colw,
+        textw = box.textw,
+        scroll = scroll,
+        lh = lh
+    }
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
 
@@ -231,8 +248,8 @@ in
     | ~EmbedShut() => false
 end
 
-(* The box the text of embed node nx is hit in: its parent drawn from top (scrolled by scroll)
-   in a pane at ox, width wide. *)
+(* The box the text of embed node nx is hit in: its parent, a tab's page, drawn from top
+   (scrolled by scroll) in a pane at ox, width wide. *)
 fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
@@ -243,9 +260,10 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     top: WindowY,
     scroll: DocYD,
     lh: PxSumNat
-): EmbedHitBox =
+): EmbedHitBoxAt(1) =
     embed_hit_box_of(
-        embed_box(
+        1,
+        embed_box{..}{0}(
             f,
             r,
             parent,

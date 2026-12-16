@@ -1151,7 +1151,7 @@ fun first_embed{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i:
     else
         first_embed(d, n, i + 1)
 
-fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): int =
+fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): [x:nat | x <= TEXT_X_MAX(1)] int(x) =
     case+ tabs of
     | TNil() => 0
     | TCons(d, p, t, s, rest) => let
@@ -1165,7 +1165,7 @@ fun selection_x(f: !Font, r: !Rend, tabs: !Tabs): int =
                     in
                         embed_text_x(
                             f,
-                            iadd(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
+                            arith_add(editor_colx(f, r, 0, 640, TEXT_COLUMNS_DEFAULT), indent)
                         )
                     end
             )
@@ -1803,6 +1803,7 @@ in
         val nesting =
             nested_link_fixture(f, r, root)
                 + unshaped_width_fixture(r)
+                + indent_cut_fixture(f, r)
                 + nested_embeds(f, r, root)
                 + scheduler_fixture(f, r, root)
                 + inline_embed_case(f, r, root)

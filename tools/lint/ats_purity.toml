@@ -333,7 +333,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 5
 "src/ui_workspace/application" = 2
 "src/ui_workspace/common" = 5
-"src/ui_workspace/render" = 2
+"src/ui_workspace/render" = 1
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/widgets" = 1
@@ -449,7 +449,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 9
 "src/ui_workspace/application" = 80
 "src/ui_workspace/common" = 3
-"src/ui_workspace/render" = 57
+"src/ui_workspace/render" = 30
 "src/ui_workspace/tabs" = 12
 "src/ui_workspace/visual" = 10
 "src/ui_workspace/widgets" = 1
@@ -459,7 +459,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src" = 1
 "src/core_platform" = 0
 "src/data_ast/document" = 12
-"src/ui_workspace/render" = 4
+"src/ui_workspace/render" = 0
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
