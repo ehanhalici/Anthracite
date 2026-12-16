@@ -269,30 +269,29 @@ fun draw_embedded_path{nD1,tD1:nat}{l:nat}(
     (* a source not answered yet is drawn with its answer in the frame drawn again *)
     | ~EmbedPending() => ()
     | ~EmbedMissing() => draw_missing_embed(f, r, box.x, box.y)
-    | ~EmbedReady(mt) => (
-            case+ embed_take(c, shown, mt, outer + 1) of
-            | ~EmbedTaken(child) => let
-                    val () = draw_embedded_doc(
-                        f,
-                        r,
-                        parent,
-                        node,
-                        child,
-                        shown,
-                        anchor,
-                        scope,
-                        box,
-                        view,
-                        vault,
-                        c,
-                        scratch
-                    )
-                in
-                    save_embed_cache(c, shown, mt, child, box.colw, view.lh)
-                end
-            | ~EmbedAsked() => ()
-            | ~EmbedUnread() => draw_missing_embed(f, r, box.x, box.y)
-        )
+    | ~EmbedReady(mt) =>
+        case+ embed_take(c, shown, mt, outer + 1) of
+        | ~EmbedTaken(child) => let
+                val () = draw_embedded_doc(
+                    f,
+                    r,
+                    parent,
+                    node,
+                    child,
+                    shown,
+                    anchor,
+                    scope,
+                    box,
+                    view,
+                    vault,
+                    c,
+                    scratch
+                )
+            in
+                save_embed_cache(c, shown, mt, child, box.colw, view.lh)
+            end
+        | ~EmbedAsked() => ()
+        | ~EmbedUnread() => draw_missing_embed(f, r, box.x, box.y)
 
 (* shown is empty while the link's resolution is a request still unanswered. *)
 fun resolve_embed_paths{nD1,tD1:nat}(

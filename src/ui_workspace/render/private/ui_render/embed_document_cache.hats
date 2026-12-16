@@ -49,22 +49,21 @@ in
                 @(child, true)
             end
         (* A miss reads the note through the shell: until it is answered the embed is not loaded. *)
-        | ~None_vt() => (
-                case+ memo_take_note(c, shown) of
-                | ~None_vt() => @(doc_open(), false)
-                | ~Some_vt(note) => let
-                        val () = performance_note(PERF_EMBED_MISSES, 1)
-                        var child: Doc = doc_open()
-                        val loaded = embedded_doc_load(child, path, level, note)
-                        val () =
-                            if loaded then
-                                cache_view_begin(c, shown, mtime)
-                            else
-                                ()
-                    in
-                        @(child, loaded)
-                    end
-            )
+        | ~None_vt() =>
+            case+ memo_take_note(c, shown) of
+            | ~None_vt() => @(doc_open(), false)
+            | ~Some_vt(note) => let
+                    val () = performance_note(PERF_EMBED_MISSES, 1)
+                    var child: Doc = doc_open()
+                    val loaded = embedded_doc_load(child, path, level, note)
+                    val () =
+                        if loaded then
+                            cache_view_begin(c, shown, mtime)
+                        else
+                            ()
+                in
+                    @(child, loaded)
+                end
     end
 end
 
@@ -116,9 +115,8 @@ fun embed_open{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedOpen(l) 
     | ~EmbedTooDeep() => EmbedShut()
     | ~EmbedPending() => EmbedShut()
     | ~EmbedMissing() => EmbedShut()
-    | ~EmbedReady(stamp) => (
-            case+ embed_take(c, shown, stamp, outer + 1) of
-            | ~EmbedTaken(child) => EmbedOpened(child, stamp)
-            | ~EmbedAsked() => EmbedShut()
-            | ~EmbedUnread() => EmbedShut()
-        )
+    | ~EmbedReady(stamp) =>
+        case+ embed_take(c, shown, stamp, outer + 1) of
+        | ~EmbedTaken(child) => EmbedOpened(child, stamp)
+        | ~EmbedAsked() => EmbedShut()
+        | ~EmbedUnread() => EmbedShut()

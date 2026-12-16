@@ -34,16 +34,15 @@ fun with_attachment{n:nat}(
             attachmentDefined = false
         })
     | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.markAttach.span))
-    | ChildPresent() => (
-            case+ ot_classdef_parse_n(b, h.markAttach.span, glyphs) of
-            | ~ClassRejected(e) => GdefClassRejected(e)
-            | ~ClassAccepted(a) => GdefClassAccepted(@{
-                    classes = c,
-                    attachment = a,
-                    defined = defined,
-                    attachmentDefined = true
-                })
-        )
+    | ChildPresent() =>
+        case+ ot_classdef_parse_n(b, h.markAttach.span, glyphs) of
+        | ~ClassRejected(e) => GdefClassRejected(e)
+        | ~ClassAccepted(a) => GdefClassAccepted(@{
+                classes = c,
+                attachment = a,
+                defined = defined,
+                attachmentDefined = true
+            })
 
 (* The classes child: the largest class a glyph may have is 4. *)
 fun with_classes{n:nat}(
@@ -62,11 +61,10 @@ fun classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int): Gdef
     case+ h.classes.kind of
     | ChildMissing() => with_classes(b, h, glyphs, empty(), false)
     | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.classes.span))
-    | ChildPresent() => (
-            case+ ot_classdef_parse_n(b, h.classes.span, glyphs) of
-            | ~ClassRejected(e) => GdefClassRejected(e)
-            | ~ClassAccepted(c) => with_classes(b, h, glyphs, c, true)
-        )
+    | ChildPresent() =>
+        case+ ot_classdef_parse_n(b, h.classes.span, glyphs) of
+        | ~ClassRejected(e) => GdefClassRejected(e)
+        | ~ClassAccepted(c) => with_classes(b, h, glyphs, c, true)
 
 implement gdef_classes_parse_n(b, h, glyphs) =
     if not(ot_glyph_domain_valid(glyphs)) then

@@ -17,12 +17,11 @@ fun arabic(
 ): NativeShapeTextRead =
     case+ arabic_marks_apply_range(n, mcm, source, start, finish) of
     | ~ArabicMarksRejected(e) => NativeTextRejected(e)
-    | ~ArabicMarksReady(text) => (
-            case+ native_shape_text_compose(dir, n, text) of
-            | ~ArabicMarksRejected(e) => NativeTextRejected(e)
-            | ~ArabicMarksReady(composed) =>
-                NativeTextAccepted(NativeShapeText(composed, ShapeArabicHorizontal()))
-        )
+    | ~ArabicMarksReady(text) =>
+        case+ native_shape_text_compose(dir, n, text) of
+        | ~ArabicMarksRejected(e) => NativeTextRejected(e)
+        | ~ArabicMarksReady(composed) =>
+            NativeTextAccepted(NativeShapeText(composed, ShapeArabicHorizontal()))
 
 fun common(
     n: !NormalizationData,

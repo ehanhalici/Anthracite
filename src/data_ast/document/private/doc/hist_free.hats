@@ -29,22 +29,21 @@ fun hist_free(h: Hist): void = hist_free_n(h)
 fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)): #[m:nat | m <= n] void =
     case+ h of
     | HNil() => ()
-    | @HCons(_, _, rest) => (
-            case+ rest of
-            | HNil() => let
-                    prval () = fold@(h)
-                    val last = h
-                    val () = h := HNil()
-                in
-                    hist_free_n(last)
-                end
-            | HCons(_, _, _) => let
-                    val () = hist_drop_oldest_n(rest)
-                    prval () = fold@(h)
-                in
-                    ()
-                end
-        )
+    | @HCons(_, _, rest) =>
+        case+ rest of
+        | HNil() => let
+                prval () = fold@(h)
+                val last = h
+                val () = h := HNil()
+            in
+                hist_free_n(last)
+            end
+        | HCons(_, _, _) => let
+                val () = hist_drop_oldest_n(rest)
+                prval () = fold@(h)
+            in
+                ()
+            end
 
 fun hist_drop_oldest(h: Hist): Hist = let
     var cells = h

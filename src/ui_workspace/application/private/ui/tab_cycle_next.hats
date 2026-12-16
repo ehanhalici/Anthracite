@@ -233,29 +233,28 @@ fun on_key{n:nat}(
     text: !BufN(n)
 ): void =
     case+ a of
-    | @APP(s) => (
-            case+ app_modal(s) of
-            | ModalMerge() => let
-                    val () = merge_key(pf | s, k)
-                in
-                    fold@(a)
-                end
-            | ModalSettings() => let
-                    val () = settings_key(pf | s, k)
-                in
-                    fold@(a)
-                end
-            | ModalVault() => let
-                    val () = handle_vault_select_key(pf | s, fx, k, text)
-                in
-                    fold@(a)
-                end
-            | ModalNone() => let
-                    val () = key_editor_step(pf | s, fx, f, k, text)
-                in
-                    fold@(a)
-                end
-        )
+    | @APP(s) =>
+        case+ app_modal(s) of
+        | ModalMerge() => let
+                val () = merge_key(pf | s, k)
+            in
+                fold@(a)
+            end
+        | ModalSettings() => let
+                val () = settings_key(pf | s, k)
+            in
+                fold@(a)
+            end
+        | ModalVault() => let
+                val () = handle_vault_select_key(pf | s, fx, k, text)
+            in
+                fold@(a)
+            end
+        | ModalNone() => let
+                val () = key_editor_step(pf | s, fx, f, k, text)
+            in
+                fold@(a)
+            end
 
 fun select_vault_row(pf: !Ingress | s: &App_record >> _, vi: int): void =
     if ige(vi, 0) andalso ilt(vi, s.vcnt) then (

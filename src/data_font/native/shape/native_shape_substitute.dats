@@ -31,18 +31,17 @@ implement native_shape_position(b, md, pos, plan, p) = let
 in
     case+ positions of
     | NativePosNoPlan() => PositionStageResult(p, PositionReady(), 0, 0)
-    | NativePosPlan(s) => (
-            case+ pos of
-            | NativePosMissing() => PositionStageResult(p, PositionReference(), 0, 0)
-            | NativePosTables(table, g) => glyph_position_schedule_apply_bound(
-                    b,
-                    g,
-                    s,
-                    md,
-                    p,
-                    native_shape_direction(info.request)
-                )
-        )
+    | NativePosPlan(s) =>
+        case+ pos of
+        | NativePosMissing() => PositionStageResult(p, PositionReference(), 0, 0)
+        | NativePosTables(table, g) => glyph_position_schedule_apply_bound(
+                b,
+                g,
+                s,
+                md,
+                p,
+                native_shape_direction(info.request)
+            )
 end
 
 implement native_shape_direction(r) =
@@ -65,8 +64,7 @@ implement native_shape_profile_equal(a, b) =
             | ShapeCommonHorizontal() => true
             | ShapeArabicHorizontal() => false
         )
-    | ShapeArabicHorizontal() => (
-            case+ b of
-            | ShapeCommonHorizontal() => false
-            | ShapeArabicHorizontal() => true
-        )
+    | ShapeArabicHorizontal() =>
+        case+ b of
+        | ShapeCommonHorizontal() => false
+        | ShapeArabicHorizontal() => true

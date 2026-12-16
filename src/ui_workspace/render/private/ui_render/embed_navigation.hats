@@ -145,7 +145,7 @@ fun embed_link_probe{nD1,tD1:nat}(
     in
         if not(inside) then
             embed_probe_hit(link_hit_none(), scroll)
-        else (
+        else
             case+ node_ix(doc_node_count(doc), node) of
             | @{found = true, at = nx} =>
                 if is_kind(doc_node_kind_at(doc, nx), KEmbed) then
@@ -159,7 +159,6 @@ fun embed_link_probe{nD1,tD1:nat}(
                     embed_link_inline(f, doc, path, box, x, y, scroll, cache, scratch),
                     scroll
                 )
-        )
     end
 
 (* The box an embed's own text is hit in, inside its parent's box. *)

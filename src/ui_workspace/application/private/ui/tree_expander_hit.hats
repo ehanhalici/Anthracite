@@ -3,7 +3,7 @@ staload "data_font/text/font_text_draw.sats"
 fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
     if ilt(source, 0) then
         false
-    else (
+    else
         case+ meta_depth(s.tmeta, source) of
         | ~Some_vt(depth) => let
                 val expander_x = iadd(14, imul(depth, s.run.tree_indent))
@@ -13,7 +13,6 @@ fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
                     andalso ilt(x, iadd(expander_x, 18))
             end
         | ~None_vt() => false
-    )
 
 (* The row n - left and the rows after it compared in order (the measure left); ~1 when none
    matches. *)

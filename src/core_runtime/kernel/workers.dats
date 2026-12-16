@@ -1157,12 +1157,11 @@ fun pool_start(): void = let
     val wanted0: int =
         if forced > 0 then
             forced - 1
-        else (
-            if int_gt(n, AUTO_WORKERS_MAX) then
-                AUTO_WORKERS_MAX
-            else
-                n
-        )
+        else if int_gt(n, AUTO_WORKERS_MAX) then
+            AUTO_WORKERS_MAX
+        else
+            n
+
     val wanted: int =
         if int_gt(wanted0, POOL_MAX) then
             POOL_MAX

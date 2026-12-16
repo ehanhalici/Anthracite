@@ -217,14 +217,13 @@ fun memo_take_at{n:nat} .<n>. (
 fun memo_asked_any{n:nat} .<n>. (m: !MemoList(n)): bool =
     case+ m of
     | MemoNil() => false
-    | MemoCons(key, slot, used, rest) => (
-            case+ slot of
-            | SlotAsked() => true
-            | SlotFlat(stamp) => memo_asked_any(rest)
-            | SlotPath(found) => memo_asked_any(rest)
-            | SlotNote(note) => memo_asked_any(rest)
-            | SlotFile(file) => memo_asked_any(rest)
-        )
+    | MemoCons(key, slot, used, rest) =>
+        case+ slot of
+        | SlotAsked() => true
+        | SlotFlat(stamp) => memo_asked_any(rest)
+        | SlotPath(found) => memo_asked_any(rest)
+        | SlotNote(note) => memo_asked_any(rest)
+        | SlotFile(file) => memo_asked_any(rest)
 
 implement cache_memo_unanswered(cache) = memo_asked_any(cache.memo)
 

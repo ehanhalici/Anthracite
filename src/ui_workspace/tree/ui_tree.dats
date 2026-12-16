@@ -114,7 +114,7 @@ fun advance{s,m:nat} .<s,m>. (
             val () = stamped_list_free(xs)
         in
             advance(rest, sort, meta, text, n)
-        end else (
+        end else
             case+ xs of
             | ~StampedNil() => let
                     val () = buf_free(path)
@@ -165,7 +165,6 @@ fun advance{s,m:nat} .<s,m>. (
                         advance(here, sort, meta, text, n)
                     end
                 end
-        )
 
 (* The depth of a listing, 0..6: the walk holds a depth as a proven number, so a caller's int is
    parsed here, against the seven depths there are; anything else is ~1. *)

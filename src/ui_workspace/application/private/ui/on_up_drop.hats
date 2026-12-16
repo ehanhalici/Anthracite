@@ -330,7 +330,7 @@ end
 fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects >> _): void =
     if is_cmd(fx.vertical, CMD_NONE) then
         ()
-    else (
+    else
         case+ a of
         | @APP(s) => let
                 val idx = fx.vertical_tab
@@ -355,7 +355,6 @@ fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects
             in
                 fold@(a)
             end
-    )
 
 (* The X selection requests of a key or a press: own CLIPBOARD then PRIMARY, or ask for
    CLIPBOARD. *)

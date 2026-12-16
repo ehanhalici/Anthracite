@@ -40,7 +40,7 @@ fun embed_spot_take{n:nat} .<n>. (
             orelse not(embedded_source_equal(s, hit.source))
         then
             false
-        else (
+        else
             case+ node_ix(doc_node_count(d), hit.node) of
             | @{found = false, at = _} => false
             | @{found = true, at = k} =>
@@ -51,7 +51,6 @@ fun embed_spot_take{n:nat} .<n>. (
                     true
                 end else
                     false
-        )
 
 (* The link under (x, y) inside the embed the point is on, if it is on one. *)
 fun link_spot_embed{n,t:nat}(
@@ -73,36 +72,35 @@ fun link_spot_embed{n,t:nat}(
 ): LinkSpot =
     case+ node_covering(d, y, oy, scroll) of
     | ~None_vt() => link_spot_none()
-    | ~Some_vt(covering) => (
-            case+ node_ix(doc_node_count(d), covering) of
-            | @{found = false, at = _} => link_spot_none()
-            | @{found = true, at = nx} =>
-                if not(is_kind(doc_node_kind_at(d, nx), KEmbed)) then
+    | ~Some_vt(covering) =>
+        case+ node_ix(doc_node_count(d), covering) of
+        | @{found = false, at = _} => link_spot_none()
+        | @{found = true, at = nx} =>
+            if not(is_kind(doc_node_kind_at(d, nx), KEmbed)) then
+                link_spot_none()
+            else let
+                val hit = embed_point_link(
+                    f,
+                    r,
+                    d,
+                    nx,
+                    x,
+                    y,
+                    ox,
+                    pw,
+                    oy,
+                    scroll,
+                    lh,
+                    vault,
+                    cache,
+                    scratch
+                )
+            in
+                if hit.node >= 0 andalso embed_spot_take(cache.embeds, hit, rel, anchor) then
+                    link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
+                else
                     link_spot_none()
-                else let
-                    val hit = embed_point_link(
-                        f,
-                        r,
-                        d,
-                        nx,
-                        x,
-                        y,
-                        ox,
-                        pw,
-                        oy,
-                        scroll,
-                        lh,
-                        vault,
-                        cache,
-                        scratch
-                    )
-                in
-                    if hit.node >= 0 andalso embed_spot_take(cache.embeds, hit, rel, anchor) then
-                        link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
-                    else
-                        link_spot_none()
-                end
-        )
+            end
 
 (* The link drawn under (x, y): in the page, or else inside the embed the point is on. *)
 fun link_spot_doc{n,t:nat}(

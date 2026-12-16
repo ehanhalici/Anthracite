@@ -81,11 +81,10 @@ end
 fun pattern_map(w: !WorkerIngress | update: PatternUpdate): PatternMap =
     case+ update of
     | ~PatternKeep() => MapKeep()
-    | ~PatternNew(need) => (
-            case+ need of
-            | ~None_vt() => MapNew(None_vt())
-            | ~Some_vt(n) => MapNew(Some_vt(ingress_worker_answer(w | n)))
-        )
+    | ~PatternNew(need) =>
+        case+ need of
+        | ~None_vt() => MapNew(None_vt())
+        | ~Some_vt(n) => MapNew(Some_vt(ingress_worker_answer(w | n)))
 
 fun run_files{b:bool}{r:nat} .<r>. (
     w: !WorkerIngress | slot: !option_vt(LiteralPattern, b),
@@ -94,16 +93,15 @@ fun run_files{b:bool}{r:nat} .<r>. (
 ): SearchResult =
     case+ search_job_next(slot, run) of
     | ~SearchNextDone(result) => result
-    | ~SearchNextFile(need, run1) => (
-            case+ search_job_stamped(slot, cache, run1, ingress_worker_answer(w | need)) of
-            | ~SearchFileDone(run2) => run_files(w | slot, cache, run2)
-            | ~SearchFileRead(read, stamp, run2) => let
-                    val run3 =
-                        search_job_read(slot, cache, run2, stamp, ingress_worker_answer(w | read))
-                in
-                    run_files(w | slot, cache, run3)
-                end
-        )
+    | ~SearchNextFile(need, run1) =>
+        case+ search_job_stamped(slot, cache, run1, ingress_worker_answer(w | need)) of
+        | ~SearchFileDone(run2) => run_files(w | slot, cache, run2)
+        | ~SearchFileRead(read, stamp, run2) => let
+                val run3 =
+                    search_job_read(slot, cache, run2, stamp, ingress_worker_answer(w | read))
+            in
+                run_files(w | slot, cache, run3)
+            end
 
 fun run_search(context: !WorkerContext, job: SearchJob): SearchResult = let
     val+ @WorkerContext(w | font, source, pattern, query, files) = context

@@ -79,11 +79,10 @@ fun covered_delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     case+ child.kind of
     | ChildMissing() => SingleBoundRejected(ot_error(OtBounds(), s))
     | ChildInvalid() => SingleBoundRejected(ot_error(OtBounds(), s))
-    | ChildPresent() => (
-            case+ ot_coverage_parse_n(b, child.span, glyphs) of
-            | ~CoverageRejected(e) => SingleBoundRejected(e)
-            | ~CoverageAccepted(c) => delta(b, s, c, glyphs)
-        )
+    | ChildPresent() =>
+        case+ ot_coverage_parse_n(b, child.span, glyphs) of
+        | ~CoverageRejected(e) => SingleBoundRejected(e)
+        | ~CoverageAccepted(c) => delta(b, s, c, glyphs)
 
 fun covered_array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     b: !BufN(nb),
@@ -95,11 +94,10 @@ fun covered_array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}
     case+ child.kind of
     | ChildMissing() => SingleBoundRejected(ot_error(OtBounds(), s))
     | ChildInvalid() => SingleBoundRejected(ot_error(OtBounds(), s))
-    | ChildPresent() => (
-            case+ ot_coverage_parse_n(b, child.span, glyphs) of
-            | ~CoverageRejected(e) => SingleBoundRejected(e)
-            | ~CoverageAccepted(c) => array(b, s, c, glyphs, count)
-        )
+    | ChildPresent() =>
+        case+ ot_coverage_parse_n(b, child.span, glyphs) of
+        | ~CoverageRejected(e) => SingleBoundRejected(e)
+        | ~CoverageAccepted(c) => array(b, s, c, glyphs, count)
 
 fun format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(nb),

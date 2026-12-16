@@ -52,8 +52,7 @@ fun walk{n,pos:nat | pos <= n} .<n-pos>. (
 implement source_grapheme_query(db, b, n, at) =
     if igt(n, buf_cap(b)) orelse ilt(at, 0) orelse igt(at, n) then
         None_vt()
-    else (
+    else
         case+ nat_ix(n) of
         | ~Some_vt(m) => Some_vt(walk(m, db, b, at, 0, grapheme_initial(), 0, 0))
         | ~None_vt() => None_vt()
-    )

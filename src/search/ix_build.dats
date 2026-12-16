@@ -387,7 +387,7 @@ fun note_stamps{m,e,k:nat} .<m>. (
         | DirListCons(name, kind, rest) =>
             if scan_skip(name) then
                 note_stamps(rest, e - 1, parent, acc)
-            else (
+            else
                 case+ kind of
                 | KindDir() => note_stamps(rest, e - 1, parent, acc)
                 | KindFile() =>
@@ -400,7 +400,6 @@ fun note_stamps{m,e,k:nat} .<m>. (
                         )
                     else
                         note_stamps(rest, e - 1, parent, acc)
-            )
 
 (* One step of the walk: the next entry of the top frame (a note registered with its stamp
    answer, a subdirectory listed in turn), or the frame done. *)
@@ -426,7 +425,7 @@ fun advance{s,m:nat} .<s,m>. (
             val () = answers_free(st)
         in
             advance(rest, table, ixf, ixp, trunc)
-        end else (
+        end else
             case+ xs of
             | ~DirListNil() => let
                     val () = buf_free(parent)
@@ -447,7 +446,7 @@ fun advance{s,m:nat} .<s,m>. (
                             ixp,
                             trunc
                         )
-                    end else (
+                    end else
                         case+ kind of
                         | KindDir() => let
                                 val child = join2(parent, nm)
@@ -529,9 +528,7 @@ fun advance{s,m:nat} .<s,m>. (
                                     trunc
                                 )
                             end
-                    )
                 end
-        )
 
 implement ix_walk_start(vault, ixf, ixp) = let
     val table = table_make(ixf, ixp)

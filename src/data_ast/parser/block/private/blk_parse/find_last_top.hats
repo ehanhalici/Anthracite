@@ -25,7 +25,7 @@ fun find_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
 ): void =
     if left = 0 then
         (p_top := prev; c_top := ~1)
-    else (
+    else
         case+ node_ix(n, cur) of
         | @{found = false, at = _} => (p_top := prev; c_top := ~1)
         | @{found = true, at = ci} => let
@@ -41,7 +41,6 @@ fun find_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
                 else
                     find_top_left(left - 1, d, n, off, next_cur, ci, p_top, c_top)
             end
-    )
 
 fun find_top{n,t:nat}(
     d: !DocOf(n, t),
@@ -66,7 +65,7 @@ fun collect_res_left{n,t:nat | n <= DOC_NODE_MAX}{k,c:nat | c + k <= DOC_NODE_MA
 ): [r:nat | r <= c + k] int(r) =
     if left = 0 then
         count
-    else (
+    else
         case+ node_ix(n, cur) of
         | @{found = false, at = _} => count
         | @{found = true, at = ci} => let
@@ -82,7 +81,6 @@ fun collect_res_left{n,t:nat | n <= DOC_NODE_MAX}{k,c:nat | c + k <= DOC_NODE_MA
                 end else
                     collect_res_left(left - 1, d, n, resync, min_st, next_cur, count)
             end
-    )
 
 fun collect_res{n,t:nat}(
     d: !DocOf(n, t),
@@ -289,15 +287,13 @@ fun reparse_checked{t:nat | t <= DOC_TEXT_MAX}(
 in
     case+ text_ix(tl + 1, at) of
     | @{found = false, at = _} => ast_parse_all(d)
-    | @{found = true, at = a} => (
-            case+ text_ix(tl - a + 1, newlen) of
+    | @{found = true, at = a} =>
+        case+ text_ix(tl - a + 1, newlen) of
+        | @{found = false, at = _} => ast_parse_all(d)
+        | @{found = true, at = w} =>
+            case+ text_ix(SZ_MAX_VALUE + 1, oldlen) of
             | @{found = false, at = _} => ast_parse_all(d)
-            | @{found = true, at = w} => (
-                    case+ text_ix(SZ_MAX_VALUE + 1, oldlen) of
-                    | @{found = false, at = _} => ast_parse_all(d)
-                    | @{found = true, at = o} => reparse_edit(d, a, o, w)
-                )
-        )
+            | @{found = true, at = o} => reparse_edit(d, a, o, w)
 end
 
 implement ast_reparse_v2(d, at, oldlen, newlen) = let

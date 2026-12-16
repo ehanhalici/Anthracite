@@ -61,11 +61,11 @@ in
         val anchor: int =
             case+ old of
             | None_vt() => info.anchor
-            | Some_vt(previous) => (
-                    case+ extend of
-                    | On() => previous.anchor
-                    | Off() => info.anchor
-                )
+            | Some_vt(previous) =>
+                case+ extend of
+                | On() => previous.anchor
+                | Off() => info.anchor
+
         val () = updated.anchor := anchor
         val () = updated.dragged := is_on(extend)
         var copy: Buf = buf_make(buf_len(path))

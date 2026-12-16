@@ -122,11 +122,10 @@ end
 fun advance_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t), l: int(l), start: int, n: int): int =
     if ile(n, 0) then
         start
-    else (
+    else
         case+ text_ix(l, start) of
         | @{found = true, at = p} => advance(d, l, p, 0, n)
         | @{found = false, at = _} => start
-    )
 
 fun count_to{n,t:nat}{l:nat | l <= t}(
     d: !DocOf(n, t),

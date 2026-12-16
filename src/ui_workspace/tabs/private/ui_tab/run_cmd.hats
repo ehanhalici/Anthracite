@@ -388,7 +388,7 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
         0
     else if cnt > 5 then
         0
-    else (
+    else
         case+ text_ix(doc_text_len(d), i) of
         | @{found = false, at = _} => 0
         | @{found = true, at = p} => let
@@ -402,7 +402,6 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
                 else
                     0
             end
-    )
 
 (* The hashes of a heading from i: its prefix length (hashes and the blank), 0 when it is not one. *)
 fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
@@ -418,7 +417,7 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
         0
     else if cnt > 6 then
         0
-    else (
+    else
         case+ text_ix(doc_text_len(d), i) of
         | @{found = false, at = _} => 0
         | @{found = true, at = p} => let
@@ -431,7 +430,6 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
                 else
                     0
             end
-    )
 
 fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
@@ -440,7 +438,7 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
 ): [r:nat | r <= 10] int(r) =
     if ls >= n then
         0
-    else (
+    else
         case+ text_ix(doc_text_len(d), ls) of
         | @{found = false, at = _} => 0
         | @{found = true, at = p0} => let
@@ -466,7 +464,6 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
                 else
                     0
             end
-    )
 
 fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
     val c = doc_caret(d)

@@ -125,12 +125,11 @@ fun is_busy(lock: !InstanceLock): bool =
 fun isolated_selftest(pf: !Ingress | mode: Session): bool =
     case+ mode of
     | SessionNormal() => false
-    | SessionSelfTest() => (
-            case+ ingress_env(pf | "ANTHRACITE_CONFIG_DIR") of
-            | ~EnvSet(_) => false
-            | ~EnvEmpty() => true
-            | ~EnvUnset() => true
-        )
+    | SessionSelfTest() =>
+        case+ ingress_env(pf | "ANTHRACITE_CONFIG_DIR") of
+        | ~EnvSet(_) => false
+        | ~EnvEmpty() => true
+        | ~EnvUnset() => true
 
 fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument): void =
     if isolated_selftest(pf | mode) then
@@ -164,13 +163,11 @@ fun run_mode(pf: !Ingress | mode: RunMode): void =
     case+ mode of
     | ~RunFoldDump(path) => run_fold_dump(pf | path)
     | ~RunSelfTest() => run_with_instance_guard(pf | SessionSelfTest(), @{given = false, path = ""})
-    | ~RunNormal(vault) => (
-            case+ vault of
-            | ~Some_vt(arg) =>
-                run_with_instance_guard(pf | SessionNormal(), @{given = true, path = arg})
-            | ~None_vt() =>
-                run_with_instance_guard(pf | SessionNormal(), @{given = false, path = ""})
-        )
+    | ~RunNormal(vault) =>
+        case+ vault of
+        | ~Some_vt(arg) =>
+            run_with_instance_guard(pf | SessionNormal(), @{given = true, path = arg})
+        | ~None_vt() => run_with_instance_guard(pf | SessionNormal(), @{given = false, path = ""})
 
 (* The process opens its one Ingress capability here and closes it on the way out;
    readers of outside input receive it from here (src/ingress/ingress.sats). The

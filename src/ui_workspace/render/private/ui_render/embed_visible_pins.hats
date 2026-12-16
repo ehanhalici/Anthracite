@@ -63,11 +63,10 @@ fun promote_pin(
 ): void =
     if not(embedded_source_equal(stamp, memo_stamp(cache, path))) then
         ()
-    else (
+    else
         case+ what of
         | PromoteView() => promote_visible_view(cache, path, stamp, key)
         | PromoteDocument() => promote_visible_document(cache, path, stamp)
-    )
 
 fun promote_pins{n:nat} .<n>. (cache: &Cache >> _, pins: EmbedPins(n), what: PinPromotion): void =
     case+ pins of

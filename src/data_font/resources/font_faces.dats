@@ -75,23 +75,22 @@ implement font_face_need(path, primary) =
 fun file_face(file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
     case+ file of
     | ~None_vt() => RejectedSfnt(SfntIo(~1))
-    | ~Some_vt(a) => (
-            case+ answer_file(a) of
-            | ~FileBytes(b) => sfnt_open_read_noted(TextFile(b), note)
-            | ~FileMissing() => sfnt_open_read_noted(TextFileError(~1), note)
-            | ~FileRejected(e) => sfnt_open_read_noted(
-                    TextFileError(
-                        case+ e of
-                          IngressTooLarge() => ~2
-                        | IngressIoFailed() => 0
-                        | IngressMissing() => ~1
-                        | IngressBadUtf8() => 0
-                        | IngressOutOfRange() => ~1
-                        | IngressMalformed() => 0
-                    ),
-                    note
-                )
-        )
+    | ~Some_vt(a) =>
+        case+ answer_file(a) of
+        | ~FileBytes(b) => sfnt_open_read_noted(TextFile(b), note)
+        | ~FileMissing() => sfnt_open_read_noted(TextFileError(~1), note)
+        | ~FileRejected(e) => sfnt_open_read_noted(
+                TextFileError(
+                    case+ e of
+                      IngressTooLarge() => ~2
+                    | IngressIoFailed() => 0
+                    | IngressMissing() => ~1
+                    | IngressBadUtf8() => 0
+                    | IngressOutOfRange() => ~1
+                    | IngressMalformed() => 0
+                ),
+                note
+            )
 
 fun open_face(path: string, file: Option_vt(Answer(nk_file)), note: &SfntNote): SfntLoaded =
     if embedded_font_is_ref(path) then let
@@ -115,17 +114,15 @@ fun face_size_acceptable(path: string, file: !Option_vt(Answer(nk_file))): bool 
     else
         case+ file of
         | None_vt() => false
-        | Some_vt(a) => (
-                case+ a of
-                | AnswerFile(r) => (
-                        case+ r of
-                        | FileBytes(b) =>
-                            igt(buf_len(b), FACE_FILE_MIN_BYTES)
-                                andalso ile(buf_len(b), FACE_FILE_MAX_BYTES)
-                        | FileMissing() => false
-                        | FileRejected(e) => false
-                    )
-            )
+        | Some_vt(a) =>
+            case+ a of
+            | AnswerFile(r) =>
+                case+ r of
+                | FileBytes(b) =>
+                    igt(buf_len(b), FACE_FILE_MIN_BYTES)
+                        andalso ile(buf_len(b), FACE_FILE_MAX_BYTES)
+                | FileMissing() => false
+                | FileRejected(e) => false
 
 (* Glyphs drawn before a face came in are drawn again. *)
 fun drop_drawn_glyphs(f: !Font): void = let

@@ -77,11 +77,10 @@ fun click_doc{nD1,tD1:nat}(
     val ni = (
         if ige(f_ni, 0) then
             f_ni
-        else (
+        else
             case+ node_covering_impl(d, y, oy, scroll) of
               ~Some_vt(x) => x
             | ~None_vt() => ~1
-        )
     ): int
     val hk = link_kind(d, ni)
     val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))

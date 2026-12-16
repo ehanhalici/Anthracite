@@ -42,18 +42,17 @@ fun app_open_note_at(pf: !Ingress | notice: &Buf >> _, ts: Tabs, idx: int, path:
         app_tabs_open_at(pf | ts, idx, path)
     else
         case+ ingress_answer(pf | NeedNote(need_path_of(path))) of
-        | ~AnswerNote(r) => (
-                case+ r of
-                | ~NoteRejected(e) => let
-                        val () = ingress_reject("note", e, note_fallback(e))
-                        val () = notice_set(notice, e, path)
-                        val () = buf_free(path)
-                    in
-                        ts
-                    end
-                | ~NoteRead(note) => tabs_open_note(ts, idx, path, AnswerNote(NoteRead(note)))
-                | ~NoteMissing() => tabs_open_note(ts, idx, path, AnswerNote(NoteMissing()))
-            )
+        | ~AnswerNote(r) =>
+            case+ r of
+            | ~NoteRejected(e) => let
+                    val () = ingress_reject("note", e, note_fallback(e))
+                    val () = notice_set(notice, e, path)
+                    val () = buf_free(path)
+                in
+                    ts
+                end
+            | ~NoteRead(note) => tabs_open_note(ts, idx, path, AnswerNote(NoteRead(note)))
+            | ~NoteMissing() => tabs_open_note(ts, idx, path, AnswerNote(NoteMissing()))
 
 fun app_open_note(pf: !Ingress | notice: &Buf >> _, ts: Tabs, path: Buf): Tabs =
     app_open_note_at(pf | notice, ts, ~1, path)

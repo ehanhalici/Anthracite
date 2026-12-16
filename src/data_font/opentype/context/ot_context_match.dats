@@ -73,13 +73,12 @@ fun limited{kind:int}{nb,m:nat | m <= nb}{n:pos}{c,k,s:nat | s < k; 4 * k <= c; 
 ): OtContextMatch(kind) =
     if inputLimit < 0 orelse inputLimit > count - start then
         ot_context_missing(domain)
-    else (
+    else
         case+ info.encoding of
         | ContextGlyphs() => sets(b, info, domain, cache, input, count, start, inputLimit)
         | ContextClasses() => sets(b, info, domain, cache, input, count, start, inputLimit)
         | ContextCoverages() =>
             ot_context_direct_match(b, info, domain, cache, input, count, start, inputLimit)
-    )
 
 (* count and start are parsed once against the column: a window that does not fit it is a no-match.
    The caller's counts are plain ints (the frozen faces of the glyph pass hold the window as

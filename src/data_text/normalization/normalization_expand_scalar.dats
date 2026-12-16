@@ -26,11 +26,10 @@ implement normalization_expansion_action(kind, scope, hangul_count) =
         case+ kind of
         | NoMapping() => EmitScalar()
         | CanonicalMapping() => ExpandMapping()
-        | CompatibilityMapping() => (
-                case+ scope of
-                | CanonicalScope() => EmitScalar()
-                | CompatibilityScope() => ExpandMapping()
-            )
+        | CompatibilityMapping() =>
+            case+ scope of
+            | CanonicalScope() => EmitScalar()
+            | CompatibilityScope() => ExpandMapping()
 
 (* One step of the expansion: the stack depth left (p <= sw) and the output index (o <= t); a
    stack depth of ~1 is the rejection (the stack, the mapping table or the output columns were

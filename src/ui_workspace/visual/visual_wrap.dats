@@ -759,7 +759,7 @@ fun one_input(
         @(0, false)
     else if not(input.shaped) then
         @(0, append_known(rows, input.a, input.b, input.line, 0, 0, input.style))
-    else (
+    else
         case+ fill of
         | RowsDeferred() => let
                 val stored = append_known(
@@ -790,7 +790,6 @@ fun one_input(
             in
                 @(0, stored)
             end
-    )
 
 fun one{nD1,tD1:nat}(
     f: !Font,
@@ -1426,7 +1425,7 @@ fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
 ): bool =
     if left = 0 then
         false
-    else (
+    else
         case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
         | LineSettled() => has_pending_in(left - 1, rows, line + 1)
@@ -1438,7 +1437,6 @@ fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
             in
                 false
             end
-    )
 
 (* The lesser of two lines. *)
 fun line_min{a,b:int}(a: int(a), b: int(b)): [m:int | m <= a; m <= b] int(m) =
@@ -1945,12 +1943,11 @@ fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
 fun line_taken{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): bool =
     if ilt(line, 0) orelse ige(line, doc_nlines(d)) then
         false
-    else (
+    else
         case+ visual_rows_line_pending(rows, line) of
         | LinePending() => true
         | LineSettled() => false
         | LineOutsideTable() => false
-    )
 
 (* Words i..n-1 of the order are the result lines not yet looked at. *)
 fun takes_from{nD1,tD1:nat}{n,c,i:nat | i <= n; 4 * n <= c; c <= SZ_MAX} .<n-i>. (

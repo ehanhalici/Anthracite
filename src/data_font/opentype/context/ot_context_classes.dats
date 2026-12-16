@@ -91,15 +91,14 @@ fun look{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 ): OtContextHeaderRead(n) =
     case+ read_class(b, sp, info, 8) of
     | ~ClassRejected(e) => ContextHeaderRejected(e)
-    | ~ClassAccepted(c) => (
-            case+ bound_class(b, c) of
-            | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
-            | ~Some_vt(cb) => let
-                    var c2: OtClassDefBoundOf(n) = cb
-                in
-                    ContextHeaderAccepted(with_look(info, c2))
-                end
-        )
+    | ~ClassAccepted(c) =>
+        case+ bound_class(b, c) of
+        | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
+        | ~Some_vt(cb) => let
+                var c2: OtClassDefBoundOf(n) = cb
+            in
+                ContextHeaderAccepted(with_look(info, c2))
+            end
 
 fun back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
@@ -108,16 +107,15 @@ fun back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 ): OtContextHeaderRead(n) =
     case+ read_class(b, sp, info, 4) of
     | ~ClassRejected(e) => ContextHeaderRejected(e)
-    | ~ClassAccepted(c) => (
-            case+ bound_class(b, c) of
-            | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
-            | ~Some_vt(cb) => let
-                    var c2: OtClassDefBoundOf(n) = cb
-                    var nb: OtContextInfoOf(n) = with_back(info, c2)
-                in
-                    look(b, sp, nb)
-                end
-        )
+    | ~ClassAccepted(c) =>
+        case+ bound_class(b, c) of
+        | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
+        | ~Some_vt(cb) => let
+                var c2: OtClassDefBoundOf(n) = cb
+                var nb: OtContextInfoOf(n) = with_back(info, c2)
+            in
+                look(b, sp, nb)
+            end
 
 fun input_field(mode: OtContextMode): int =
     case+ mode of
@@ -127,15 +125,14 @@ fun input_field(mode: OtContextMode): int =
 implement ot_context_classes{n,o,l}(b, sp, info) =
     case+ read_class(b, sp, info, input_field(info.mode)) of
     | ~ClassRejected(e) => ContextHeaderRejected(e)
-    | ~ClassAccepted(c) => (
-            case+ bound_class(b, c) of
-            | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
-            | ~Some_vt(cb) => let
-                    var c2: OtClassDefBoundOf(n) = cb
-                    var out: OtContextInfoOf(n) = with_input(info, c2)
-                in
-                    case+ info.mode of
-                    | ContextPlain() => ContextHeaderAccepted(out)
-                    | ContextChained() => back(b, sp, out)
-                end
-        )
+    | ~ClassAccepted(c) =>
+        case+ bound_class(b, c) of
+        | ~None_vt() => ContextHeaderRejected(ot_error(OtBounds(), sp))
+        | ~Some_vt(cb) => let
+                var c2: OtClassDefBoundOf(n) = cb
+                var out: OtContextInfoOf(n) = with_input(info, c2)
+            in
+                case+ info.mode of
+                | ContextPlain() => ContextHeaderAccepted(out)
+                | ContextChained() => back(b, sp, out)
+            end

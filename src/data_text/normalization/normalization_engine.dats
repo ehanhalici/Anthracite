@@ -16,11 +16,10 @@ fun decomposed(
 ): NormalizationResult =
     case+ normalization_decompose(data, text, scope) of
     | ~ExpansionRejected(error) => CannotNormalize(error)
-    | ~ExpandedText(expanded) => (
-            case+ normalization_order(data, expanded) of
-            | ~OrderRejected(error) => CannotNormalize(error)
-            | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered))
-        )
+    | ~ExpandedText(expanded) =>
+        case+ normalization_order(data, expanded) of
+        | ~OrderRejected(error) => CannotNormalize(error)
+        | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered))
 
 fun composed(
     data: !NormalizationData,
@@ -29,11 +28,10 @@ fun composed(
 ): NormalizationResult =
     case+ normalization_decompose(data, text, scope) of
     | ~ExpansionRejected(error) => CannotNormalize(error)
-    | ~ExpandedText(expanded) => (
-            case+ normalization_order(data, expanded) of
-            | ~OrderRejected(error) => CannotNormalize(error)
-            | ~OrderedText(ordered) => NormalizedText(normalization_compose(data, ordered))
-        )
+    | ~ExpandedText(expanded) =>
+        case+ normalization_order(data, expanded) of
+        | ~OrderRejected(error) => CannotNormalize(error)
+        | ~OrderedText(ordered) => NormalizedText(normalization_compose(data, ordered))
 
 implement normalization_apply(data, text, form) =
     case+ form of

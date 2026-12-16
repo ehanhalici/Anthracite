@@ -81,20 +81,20 @@ in
         s.righti := ti;
         if ine(s.active, ti) then
             ()
-        else (let
+        else let
             val nxt = tab_pane_find_first(s.tab_pane, 0)
         in
             if ige(nxt, 0) then s.active := nxt else ()
-        end)
+        end
     ) else (
         s.active := ti;
         if ine(s.righti, ti) then
             ()
-        else (let
+        else let
             val nxt = tab_pane_find_first(s.tab_pane, 1)
         in
             if ige(nxt, 0) then s.righti := nxt else ()
-        end)
+        end
     )
 end
 
@@ -312,14 +312,13 @@ fun app_motion_rest(
                     fold@(a)
                 end
         )
-    | MotionDrag() => (
-            case+ a of
-            | @APP(s) => let
-                    val () = motion_drag(pf | s, f, r, m.x, m.y, w)
-                in
-                    fold@(a)
-                end
-        )
+    | MotionDrag() =>
+        case+ a of
+        | @APP(s) => let
+                val () = motion_drag(pf | s, f, r, m.x, m.y, w)
+            in
+                fold@(a)
+            end
 
 fun motion_changes(s: &App_record, m: Spot): bool = let
     val sidew = if is_side_none(s.side) then 0 else s.sidew

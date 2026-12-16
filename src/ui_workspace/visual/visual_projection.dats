@@ -713,7 +713,7 @@ fun pad_delim{n,t:nat}{l:addr}(
 ): void =
     if cell_in_raw(d, key, s) then
         ()
-    else (
+    else
         case+ text_pos(d, e) of
         | @{found = true, at = q} => (
                 case+ start_pos(d, q, s) of
@@ -731,7 +731,6 @@ fun pad_delim{n,t:nat}{l:addr}(
                 | @{found = false, at = _} => pad_delim_rejected(s)
             )
         | @{found = false, at = _} => pad_delim_rejected(s)
-    )
 
 (* The delimiter row among the children of a table, from child c on; ~1 when there is none. *)
 fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (

@@ -50,11 +50,10 @@ fun rest{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int}{
 implement ot_extension_lookup_validate_n(b, s, domain, count, floor) =
     if count = 0 then
         None_vt()
-    else (
+    else
         case+ entry(b, s, domain, count, 0, floor) of
         | ~ExtensionRejected(e) => Some_vt(e)
         | ~ExtensionAccepted(v) => rest(b, s, domain, v.action, count, 1, floor)
-    )
 
 (* The rows must lie inside the span and the floor inside [rows, length]; otherwise the lookup
    is rejected before any read. *)

@@ -129,16 +129,15 @@ in
             in
                 w
             end
-        | ~VisualPlanEmpty() => (
-                case+ fresh(f, rows, row, scratch) of
-                | ~FontSpanRejected(error) => 0
-                | ~FontSpanAccepted(layout) => let
-                        val w = painted(f, r, rows, row, layout, paint, colx, y, color)
-                        val () = visual_plans_put(plans, index, layout)
-                    in
-                        w
-                    end
-            )
+        | ~VisualPlanEmpty() =>
+            case+ fresh(f, rows, row, scratch) of
+            | ~FontSpanRejected(error) => 0
+            | ~FontSpanAccepted(layout) => let
+                    val w = painted(f, r, rows, row, layout, paint, colx, y, color)
+                    val () = visual_plans_put(plans, index, layout)
+                in
+                    w
+                end
     end
 end
 
@@ -182,15 +181,14 @@ in
             in
                 v
             end
-        | ~VisualPlanEmpty() => (
-                case+ fresh(f, rows, row, scratch) of
-                | ~FontSpanRejected(error) => @{base = colx, value = 0}
-                | ~FontSpanAccepted(layout) => let
-                        val v = queried(rows, row, layout, colx, query)
-                        val () = visual_plans_put(plans, index, layout)
-                    in
-                        v
-                    end
-            )
+        | ~VisualPlanEmpty() =>
+            case+ fresh(f, rows, row, scratch) of
+            | ~FontSpanRejected(error) => @{base = colx, value = 0}
+            | ~FontSpanAccepted(layout) => let
+                    val v = queried(rows, row, layout, colx, query)
+                    val () = visual_plans_put(plans, index, layout)
+                in
+                    v
+                end
     end
 end

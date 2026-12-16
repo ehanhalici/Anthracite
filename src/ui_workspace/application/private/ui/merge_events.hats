@@ -51,17 +51,16 @@ end
 fun merge_scan{k:nat} .<k>. (pf: !Ingress | s: &App_record >> _, ts: !TabList(k)): bool =
     case+ ts of
     | TNil() => false
-    | TCons(doc, path, _, _, rest) => (
-            case+ doc_conflict(doc) of
-            | DocConflicted() =>
-                if merge_open_for(pf | s, doc, path) then
-                    true
-                else
-                    merge_scan(pf | s, rest)
-            | DocInSync() => merge_scan(pf | s, rest)
-            | DocRemoved() => merge_scan(pf | s, rest)
-            | DocPostponed() => merge_scan(pf | s, rest)
-        )
+    | TCons(doc, path, _, _, rest) =>
+        case+ doc_conflict(doc) of
+        | DocConflicted() =>
+            if merge_open_for(pf | s, doc, path) then
+                true
+            else
+                merge_scan(pf | s, rest)
+        | DocInSync() => merge_scan(pf | s, rest)
+        | DocRemoved() => merge_scan(pf | s, rest)
+        | DocPostponed() => merge_scan(pf | s, rest)
 
 (* Opens the window for the first tab in conflict, when it is not open. *)
 fun app_merge_sync(pf: !Ingress | s: &App_record >> _): void =

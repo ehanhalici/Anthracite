@@ -7,11 +7,10 @@ fun composition(r: OtShapeRequest): [n:nat | n <= 64] string(n) =
             | ShapeLTR() => "abvmblwmccmploclmarkmkmkrligcaltcligcursdistkernligarcltltraltrm"
             | ShapeRTL() => "abvmblwmccmploclmarkmkmkrligcaltcligcursdistkernligarcltrtlartlm"
         )
-    | ShapeArabicHorizontal() => (
-            case+ r.direction of
-            | ShapeLTR() => "ccmploclltraltrm"
-            | ShapeRTL() => "ccmploclrtlartlm"
-        )
+    | ShapeArabicHorizontal() =>
+        case+ r.direction of
+        | ShapeLTR() => "ccmploclltraltrm"
+        | ShapeRTL() => "ccmploclrtlartlm"
 
 implement ot_shape_stage_tags(r, stage) =
     case+ stage of

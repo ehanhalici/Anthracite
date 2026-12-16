@@ -28,25 +28,24 @@ fun scan_run{b:nat} .<b>. (
 ): void =
     case+ step of
     | ~TreeScanDone() => ()
-    | ~TreeScanAsk(need, w) => (
-            case+ budget_check(budget) of
-            | BudgetExhausted() => let
-                    val () = need_free(need)
-                    val () = tree_walk_free(w)
-                    val () = println!(
-                        "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
-                    )
-                in
-                    ()
-                end
-            | BudgetLeft() => scan_run(
-                    pf | budget_spend(budget),
-                    tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
-                    meta,
-                    text,
-                    n
+    | ~TreeScanAsk(need, w) =>
+        case+ budget_check(budget) of
+        | BudgetExhausted() => let
+                val () = need_free(need)
+                val () = tree_walk_free(w)
+                val () = println!(
+                    "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
                 )
-        )
+            in
+                ()
+            end
+        | BudgetLeft() => scan_run(
+                pf | budget_spend(budget),
+                tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
+                meta,
+                text,
+                n
+            )
 
 implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
     scan_run(
@@ -99,27 +98,26 @@ fun dup_run{b:nat} .<b>. (
     case+ step of
     | ~DupNone() => false
     | ~DupCopy(need) => answer_done(ingress_answer(pf | need))
-    | ~DupAsk(need, k) => (
-            case+ budget_check(budget) of
-            | BudgetExhausted() => let
-                    val () = need_free(need)
-                    val+ ~DupProbeOf(rem, dir, stem, ext, idx, is_dir) = k
-                    val () = buf_free(dir)
-                    val () = buf_free(stem)
-                    val () = buf_free(ext)
-                    val () = println!(
-                        "event=tree_duplicate status=rejected reason=too_many_probes fallback=not_copied"
-                    )
-                in
-                    false
-                end
-            | BudgetLeft() => dup_run(
-                    pf | budget_spend(budget),
-                    src,
-                    tree_dup_probe(src, k, ingress_answer(pf | need), out_path),
-                    out_path
+    | ~DupAsk(need, k) =>
+        case+ budget_check(budget) of
+        | BudgetExhausted() => let
+                val () = need_free(need)
+                val+ ~DupProbeOf(rem, dir, stem, ext, idx, is_dir) = k
+                val () = buf_free(dir)
+                val () = buf_free(stem)
+                val () = buf_free(ext)
+                val () = println!(
+                    "event=tree_duplicate status=rejected reason=too_many_probes fallback=not_copied"
                 )
-        )
+            in
+                false
+            end
+        | BudgetLeft() => dup_run(
+                pf | budget_spend(budget),
+                src,
+                tree_dup_probe(src, k, ingress_answer(pf | need), out_path),
+                out_path
+            )
 
 implement app_do_duplicate(pf | src, is_dir, out_path) =
     dup_run(pf | budget_make(DUP_BUDGET), src, tree_dup_plan(src, is_dir, out_path), out_path)
@@ -127,13 +125,12 @@ implement app_do_duplicate(pf | src, is_dir, out_path) =
 implement app_do_delete_in_vault(pf | vault, target, is_dir) =
     case+ tree_delete_in_vault_plan(vault, target) of
     | ~None_vt() => false
-    | ~Some_vt(need) => (
-            case+ tree_delete_in_vault_stat(target, is_dir, ingress_answer(pf | need)) of
-            | ~TreeDeleteMissing() => false
-            | ~TreeDeleteAsk(t) => let
-                    val done = op_run(pf | t)
-                    val () = if done then () else ()
-                in
-                    tree_delete_gone(ingress_answer(pf | NeedStat(need_path_of(target))))
-                end
-        )
+    | ~Some_vt(need) =>
+        case+ tree_delete_in_vault_stat(target, is_dir, ingress_answer(pf | need)) of
+        | ~TreeDeleteMissing() => false
+        | ~TreeDeleteAsk(t) => let
+                val done = op_run(pf | t)
+                val () = if done then () else ()
+            in
+                tree_delete_gone(ingress_answer(pf | NeedStat(need_path_of(target))))
+            end

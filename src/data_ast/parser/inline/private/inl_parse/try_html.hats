@@ -146,12 +146,11 @@ fun find_summary{n,t,s,q:nat | s <= q; q <= t}(
                 else
                     case+ find_html_close(d, open, q, 8) of
                     | ~None_vt() => None_vt()
-                    | ~Some_vt(close) => (
-                            case+ find_char_at(d, pos_add(close, q, 2), q, CHAR_GT) of
-                            | ~None_vt() => None_vt()
-                            | ~Some_vt(gt2) =>
-                                Some_vt(@{open = open, close = close, rest = pos_add(gt2, q, 1)})
-                        )
+                    | ~Some_vt(close) =>
+                        case+ find_char_at(d, pos_add(close, q, 2), q, CHAR_GT) of
+                        | ~None_vt() => None_vt()
+                        | ~Some_vt(gt2) =>
+                            Some_vt(@{open = open, close = close, rest = pos_add(gt2, q, 1)})
             end
 
 (* The body [s, q) of a details: "<summary>text</summary>" shows its text and

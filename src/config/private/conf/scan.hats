@@ -44,18 +44,17 @@ in
         in
             ~1
         end
-    | ~Some_vt(sl) => (
-            case+ nat_ix(from_i) of
-            | ~None_vt() => let
-                    val () = println!(
-                        "event=conf_parse status=rejected reason=negative_start value=",
-                        from_i
-                    )
-                in
-                    ~1
-                end
-            | ~Some_vt(p) => if p <= m then search_n(b, m, p, sl, s) else ~1
-        )
+    | ~Some_vt(sl) =>
+        case+ nat_ix(from_i) of
+        | ~None_vt() => let
+                val () = println!(
+                    "event=conf_parse status=rejected reason=negative_start value=",
+                    from_i
+                )
+            in
+                ~1
+            end
+        | ~Some_vt(p) => if p <= m then search_n(b, m, p, sl, s) else ~1
 end
 
 fun scan_char{n,e,i:nat | i <= e; e <= n} .<e-i>. (
@@ -85,8 +84,10 @@ in
         p
     else if e <= m then
         (if p <= e then scan_char(b, e, p, ch) else p)
+    else if p <= m then
+        scan_char(b, m, p, ch)
     else
-        (if p <= m then scan_char(b, m, p, ch) else p)
+        p
 end
 
 fun skip_to_char{n:nat}(b: !BufN(n), i: int, n_end: int, ch: int): int =
@@ -119,7 +120,7 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
 ): int =
     if i >= e then
         acc
-    else (let
+    else let
         val c = bufn_get(b, i)
     in
         if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then (
@@ -132,7 +133,7 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
                 scan_digits(b, e, i + 1, iadd(imul(acc, 10), isub(c, CHAR_ZERO)))
         ) else
             acc
-    end)
+    end
 
 fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): bool =
     if i < m then (let

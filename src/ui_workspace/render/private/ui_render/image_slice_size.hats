@@ -86,8 +86,10 @@ fun calc_image_dw(iw: int, req_w: int, max_w: int): int = let
     val base_w = (
         if igt(req_w, 0) then
             req_w
+        else if ile(iw, 0) then
+            32
         else
-            (if ile(iw, 0) then 32 else iw)
+            iw
     )
 in
     imin(max_w, imax(base_w, 16))

@@ -41,19 +41,18 @@ fun ensure(
         in
             GlyphPassApplied()
         end
-    | ~SubSlotEmpty() => (
-            case+ glyph_substitution_workspace_make(limits, capacity) of
-            | ~SubWorkspaceRejected(e) => let
-                    val () = slot := SubSlotEmpty()
-                in
-                    e
-                end
-            | ~SubWorkspaceAccepted(w) => let
-                    val () = slot := SubSlotReady(w)
-                in
-                    GlyphPassApplied()
-                end
-        )
+    | ~SubSlotEmpty() =>
+        case+ glyph_substitution_workspace_make(limits, capacity) of
+        | ~SubWorkspaceRejected(e) => let
+                val () = slot := SubSlotEmpty()
+            in
+                e
+            end
+        | ~SubWorkspaceAccepted(w) => let
+                val () = slot := SubSlotReady(w)
+            in
+                GlyphPassApplied()
+            end
 
 fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -107,11 +106,10 @@ fun slot_made(limits: OtContextLimits): GlyphSubstitutionSlot = let
 in
     if not(glyph_substitution_ready(capacity.status)) then
         SubSlotEmpty()
-    else (
+    else
         case+ glyph_substitution_workspace_make(limits, capacity) of
         | ~SubWorkspaceRejected(e) => SubSlotEmpty()
         | ~SubWorkspaceAccepted(w) => SubSlotReady(w)
-    )
 end
 
 implement glyph_substitution_slot_open_of(g) = let

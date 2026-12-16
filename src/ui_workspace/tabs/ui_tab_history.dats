@@ -266,7 +266,7 @@ fun th_insert_at{n,k,i:nat} .<n>. (
             in
                 hl := one
             end
-    ) else (
+    ) else
         case+ hl of
         | ~THNil() => hl := one
         | @THCons(_, _, rest) => let
@@ -275,7 +275,6 @@ fun th_insert_at{n,k,i:nat} .<n>. (
             in
                 ()
             end
-    )
 
 (* A tab number parsed against the n histories there are: ~1 outside them. *)
 fn ix_below{n:nat}(n: int(n), x: int): [k:int | ~1 <= k; k < n] int(k) = let

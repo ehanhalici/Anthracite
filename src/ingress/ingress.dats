@@ -66,11 +66,10 @@ fun read_note_at(path: string): NoteRead =
     case+ read_checked(path, INGRESS_NOTE_MAX_BYTES) of
     | ~FileMissing() => NoteMissing()
     | ~FileRejected(e) => NoteRejected(e)
-    | ~FileBytes(b) => (
-            case+ doc_note_admit(b) of
-            | ~NoteAdmitted(note) => NoteRead(note)
-            | ~NoteInvalidUtf8() => NoteRejected(IngressBadUtf8())
-        )
+    | ~FileBytes(b) =>
+        case+ doc_note_admit(b) of
+        | ~NoteAdmitted(note) => NoteRead(note)
+        | ~NoteInvalidUtf8() => NoteRejected(IngressBadUtf8())
 
 implement ingress_read_note(pf | path) = let
     val vfs = buf_make(512)

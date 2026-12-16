@@ -16,12 +16,10 @@ in
             count_edit_nls_in(d, j1, en, arith_add(cnt, 1))
         else
             arith_add(cnt, 1)
-    ) else (
-        if j1 < en then
-            count_edit_nls_in(d, j1, en, cnt)
-        else
-            cnt
-    )
+    ) else if j1 < en then
+        count_edit_nls_in(d, j1, en, cnt)
+    else
+        cnt
 end
 
 fun count_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
@@ -85,12 +83,10 @@ in
             scan_add_edit_nls_in(d, j1, en, dst, iadd(cur_idx, 1))
         else
             iadd(cur_idx, 1)
-    end else (
-        if j1 < en then
-            scan_add_edit_nls_in(d, j1, en, dst, cur_idx)
-        else
-            cur_idx
-    )
+    end else if j1 < en then
+        scan_add_edit_nls_in(d, j1, en, dst, cur_idx)
+    else
+        cur_idx
 end
 
 fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
@@ -186,11 +182,10 @@ in
     in
         case+ text_ix(t1, iadd(at, newlen)) of
         | @{found = false, at = _} => rebuild_lines(d)
-        | @{found = true, at = e} => (
-                case+ text_ix(t1, at) of
-                | @{found = false, at = _} => rebuild_lines(d)
-                | @{found = true, at = a} => lines_apply_range(d, old_n, a, oldlen, newlen, e)
-            )
+        | @{found = true, at = e} =>
+            case+ text_ix(t1, at) of
+            | @{found = false, at = _} => rebuild_lines(d)
+            | @{found = true, at = a} => lines_apply_range(d, old_n, a, oldlen, newlen, e)
     end
 end
 

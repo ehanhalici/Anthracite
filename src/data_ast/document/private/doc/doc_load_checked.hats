@@ -61,11 +61,10 @@ in
         in
             if reg < 0 then
                 ()
-            else (
+            else
                 case+ doc_region_row(d, reg) of
                 | ~Some_vt(row) => toggle_fold_at(d, row.offset)
                 | ~None_vt() => ()
-            )
         end
 end
 
@@ -79,7 +78,7 @@ fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg} .<nreg-r>. (
 ): void =
     if r >= nreg then
         ()
-    else (
+    else
         case+ doc_region_row(d, r) of
         | ~Some_vt(row) => let
                 val o = row.owner
@@ -95,12 +94,11 @@ fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg} .<nreg-r>. (
                 deep_toggle_one(d, r + 1, nreg, owner_l, fend_l, target_coll)
             end
         | ~None_vt() => ()
-    )
 
 fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
     if reg < 0 then
         ()
-    else (
+    else
         case+ doc_region_row(d, reg) of
         | ~Some_vt(row) => let
                 val target_coll = (if fold_has(d, row.offset) then 0 else 1): int
@@ -111,7 +109,6 @@ fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
                 doc_compute_foldability(d)
             end
         | ~None_vt() => ()
-    )
 
 implement doc_toggle_deep(d, i0) = let
     val n = doc_node_count(d)
@@ -177,21 +174,20 @@ fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(int, int)) =
 in
     case+ node_ix(n, i0) of
     | @{found = false, at = _} => None_vt()
-    | @{found = true, at = k0} => (
-            case+ node_ix(n, find_task_node_up(d, k0)) of
-            | @{found = false, at = _} => None_vt()
-            | @{found = true, at = k} =>
-                if not(is_kind(doc_node_kind_at(d, k), KTask)) then
-                    None_vt()
-                else let
-                    val st = doc_node_start_at(d, k)
-                    val pos = task_box_find(d, doc_node_end_at(d, k), st)
-                in
-                    case+ text_ix(doc_text_len(d), pos) of
-                    | @{found = false, at = _} => None_vt()
-                    | @{found = true, at = q} => Some_vt(@(pos, doc_byte_at(d, q)))
-                end
-        )
+    | @{found = true, at = k0} =>
+        case+ node_ix(n, find_task_node_up(d, k0)) of
+        | @{found = false, at = _} => None_vt()
+        | @{found = true, at = k} =>
+            if not(is_kind(doc_node_kind_at(d, k), KTask)) then
+                None_vt()
+            else let
+                val st = doc_node_start_at(d, k)
+                val pos = task_box_find(d, doc_node_end_at(d, k), st)
+            in
+                case+ text_ix(doc_text_len(d), pos) of
+                | @{found = false, at = _} => None_vt()
+                | @{found = true, at = q} => Some_vt(@(pos, doc_byte_at(d, q)))
+            end
 end
 
 implement doc_toggle_task(d, i0) =

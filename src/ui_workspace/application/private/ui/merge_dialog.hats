@@ -562,12 +562,11 @@ fun merge_has_side(kind: ChunkKind, side: MergeSide): bool =
             | MergeOurs() => true
             | MergeTheirs() => true
         )
-    | ChunkConflict() => (
-            case+ side of
-              MergeBase() => false
-            | MergeOurs() => true
-            | MergeTheirs() => true
-        )
+    | ChunkConflict() =>
+        case+ side of
+          MergeBase() => false
+        | MergeOurs() => true
+        | MergeTheirs() => true
 
 fun merge_draw_choice(
     f: !Font,

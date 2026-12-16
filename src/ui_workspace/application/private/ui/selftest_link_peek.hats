@@ -498,12 +498,11 @@ fun peek_take_is(t: PeekTake, want: PeekTake): bool =
             | PeekPassed() => false
             | PeekCopied() => false
         )
-    | PeekCopied() => (
-            case+ want of
-            | PeekCopied() => true
-            | PeekPassed() => false
-            | PeekTaken() => false
-        )
+    | PeekCopied() =>
+        case+ want of
+        | PeekCopied() => true
+        | PeekPassed() => false
+        | PeekTaken() => false
 
 (* The event as app_event hands it to the box first; it is freed as a taken event is. *)
 fun selftest_peek_event(pf: !Ingress | a: !App, f: !Font, ev: Event): PeekTake = let

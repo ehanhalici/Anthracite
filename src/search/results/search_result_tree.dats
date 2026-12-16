@@ -79,11 +79,10 @@ fun count_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .
         visible
     else if header_at(meta, i) then
         count_walk{r}(left - 1, meta, collapsed, i + 1, visible + 1, group_state(collapsed, i))
-    else (
+    else
         case+ state of
         | GroupHidden() => count_walk{r}(left - 1, meta, collapsed, i + 1, visible, state)
         | GroupShown() => count_walk{r}(left - 1, meta, collapsed, i + 1, visible + 1, state)
-    )
 
 fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<n>. (
     left: int(n),
@@ -109,7 +108,7 @@ fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<
                 visible + 1,
                 group_state(collapsed, i)
             )
-    ) else (
+    ) else
         case+ state of
         | GroupHidden() => find_walk{r}(left - 1, meta, collapsed, target, i + 1, visible, state)
         | GroupShown() =>
@@ -117,7 +116,6 @@ fun find_walk{r:nat}{n,i,v:nat | i + n <= r; v <= i; ROW_BYTES * r <= SZ_MAX} .<
                 i
             else
                 find_walk{r}(left - 1, meta, collapsed, target, i + 1, visible + 1, state)
-    )
 
 implement search_visible_count(meta, collapsed) = let
     val [n:int] rows = row_count(meta)

@@ -477,7 +477,7 @@ fun assign_lines_left
 in
     if left = 0 then
         y
-    else (let
+    else let
         val @(inside, st, en) = line_span(d, line, b)
     in
         if inside then let
@@ -522,7 +522,7 @@ in
                 cur
             )
         end
-    end)
+    end
 end
 
 fun assign_lines_all{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
@@ -661,7 +661,7 @@ fun fill_liney_left
 in
     if left = 0 then
         y
-    else (let
+    else let
         val @(inside, st, en) = line_span(d, i, b)
     in
         if inside then let
@@ -675,7 +675,7 @@ in
         in
             fill_liney_left(arith_sub(left, 1), d, iadd(i, 1), lh, b, llint_add(y, step), wc)
         end
-    end)
+    end
 end
 
 fun fill_plain_lines{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(

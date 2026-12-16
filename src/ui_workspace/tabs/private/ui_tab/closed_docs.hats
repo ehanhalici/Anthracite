@@ -268,8 +268,7 @@ implement tabs_drop_kept_saved(ts, i, saved, kept, stamp) =
 implement tabs_open_kept_stamped(ts, path, kept, a) =
     case+ answer_stamp(a) of
     | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))
-    | ~Some_vt(now) => (
-            case+ closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now) of
-            | ~Some_vt(doc) => TabOpenedDone(open_loaded(ts, doc, path))
-            | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))
-        )
+    | ~Some_vt(now) =>
+        case+ closed_take(CLOSED_DOCS_WALK_FUEL, kept, path, now) of
+        | ~Some_vt(doc) => TabOpenedDone(open_loaded(ts, doc, path))
+        | ~None_vt() => TabOpenedAsk(ts, path, TabOpenNote(NeedNote(need_path_of(path))))

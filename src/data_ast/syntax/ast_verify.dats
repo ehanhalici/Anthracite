@@ -176,11 +176,10 @@ in
     | @{found = false, at = _} =>
         (* p0 < 0 is a violation; p0 > t: empty, or an end past the text *)
         if p0 < 0 then false else e0 <= p0
-    | @{found = true, at = p} => (
-            case+ text_ix(t + 1, e0) of
-            | @{found = false, at = _} => e0 <= p
-            | @{found = true, at = e} => if e <= p then true else v_gap_scan(d, p, e)
-        )
+    | @{found = true, at = p} =>
+        case+ text_ix(t + 1, e0) of
+        | @{found = false, at = _} => e0 <= p
+        | @{found = true, at = e} => if e <= p then true else v_gap_scan(d, p, e)
 end
 
 fun v_i5{n,t:nat}{i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i)): bool = let
@@ -213,11 +212,10 @@ in
         val dp_ok =
             if p < 0 then
                 dp = 0
-            else (
+            else
                 case+ node_ix(n, p) of
                 | @{found = false, at = _} => false
                 | @{found = true, at = pi} => dp - 1 = doc_node_depth_at(d, pi)
-            )
     in
         if dp_ok then v_i6(d, n, i + 1) else false
     end

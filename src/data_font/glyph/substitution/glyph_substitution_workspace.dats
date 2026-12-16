@@ -22,14 +22,13 @@ implement glyph_substitution_workspace_make(limits, capacity) =
     else
         case+ glyph_window_make(limits) of
         | ~WindowAllocated(window) => SubWorkspaceAccepted(make(window, limits, capacity))
-        | ~WindowRejected(e) => (
-                case+ e of
-                | WindowCapacity() => SubWorkspaceRejected(GlyphPassCapacity())
-                | WindowReference() => SubWorkspaceRejected(GlyphPassReference())
-                | WindowDomain() => SubWorkspaceRejected(GlyphPassDomain())
-                | WindowSkipped() => SubWorkspaceRejected(GlyphPassReference())
-                | WindowReady() => SubWorkspaceRejected(GlyphPassReference())
-            )
+        | ~WindowRejected(e) =>
+            case+ e of
+            | WindowCapacity() => SubWorkspaceRejected(GlyphPassCapacity())
+            | WindowReference() => SubWorkspaceRejected(GlyphPassReference())
+            | WindowDomain() => SubWorkspaceRejected(GlyphPassDomain())
+            | WindowSkipped() => SubWorkspaceRejected(GlyphPassReference())
+            | WindowReady() => SubWorkspaceRejected(GlyphPassReference())
 
 implement glyph_substitution_workspace_dispose(w) = let
     val+ ~GlyphSubstitutionWorkspace(

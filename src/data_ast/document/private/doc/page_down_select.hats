@@ -266,22 +266,21 @@ fun load_note_read(d: &Doc >> Doc, path: string, r: NoteRead): bool =
             true
         end
     | ~NoteMissing() => false
-    | ~NoteRejected(e) => (
-            case+ e of
-            | IngressBadUtf8() => let
-                    val () = println!(
-                        "event=doc_read status=rejected reason=bad_utf8 fallback=note_invalid_utf8 path=",
-                        path
-                    )
-                in
-                    false
-                end
-            | IngressIoFailed() => false
-            | IngressMissing() => false
-            | IngressTooLarge() => false
-            | IngressOutOfRange() => false
-            | IngressMalformed() => false
-        )
+    | ~NoteRejected(e) =>
+        case+ e of
+        | IngressBadUtf8() => let
+                val () = println!(
+                    "event=doc_read status=rejected reason=bad_utf8 fallback=note_invalid_utf8 path=",
+                    path
+                )
+            in
+                false
+            end
+        | IngressIoFailed() => false
+        | IngressMissing() => false
+        | IngressTooLarge() => false
+        | IngressOutOfRange() => false
+        | IngressMalformed() => false
 
 implement doc_load_read(d, path, r) = let
     val () = performance_note(PERF_DOCUMENT_LOADS, 1)

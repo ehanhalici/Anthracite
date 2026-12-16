@@ -5,19 +5,18 @@
 implement native_shape_pos_plan(b, t, info) =
     case+ t of
     | NativePosMissing() => NativePosPlanAccepted(NativePosNoPlan())
-    | NativePosTables(table, g) => (
-            case+ ot_shape_schedule_parse_of(
-                b,
-                table,
-                OtPositioning(),
-                info.request,
-                info.masks,
-                info.face.font,
-                info.face.glyphs
-            ) of
-            | ~ShapeRejected(e) => NativePosPlanRejected(e)
-            | ~ShapeAccepted(s) => NativePosPlanAccepted(NativePosPlan(s))
-        )
+    | NativePosTables(table, g) =>
+        case+ ot_shape_schedule_parse_of(
+            b,
+            table,
+            OtPositioning(),
+            info.request,
+            info.masks,
+            info.face.font,
+            info.face.glyphs
+        ) of
+        | ~ShapeRejected(e) => NativePosPlanRejected(e)
+        | ~ShapeAccepted(s) => NativePosPlanAccepted(NativePosPlan(s))
 
 implement native_shape_pos_plan_dispose(t) =
     case+ t of

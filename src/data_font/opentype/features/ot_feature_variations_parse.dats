@@ -234,11 +234,10 @@ fun validate_variation_records
     in
         case+ cset_valid(b, cset) of
         | ~Some_vt(reason) => Some_vt(ot_error(reason, s))
-        | ~None_vt() => (
-                case+ subst_valid(b, subst, features, lookups) of
-                | ~Some_vt(reason) => Some_vt(ot_error(reason, s))
-                | ~None_vt() => validate_variation_records(b, s, count, features, lookups, i + 1)
-            )
+        | ~None_vt() =>
+            case+ subst_valid(b, subst, features, lookups) of
+            | ~Some_vt(reason) => Some_vt(ot_error(reason, s))
+            | ~None_vt() => validate_variation_records(b, s, count, features, lookups, i + 1)
     end
 
 fun validate_present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(

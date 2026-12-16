@@ -196,7 +196,7 @@ fn miter(
 in
     if d <= BOLD_SHARP_COS then
         @{x = 0.0, y = 0.0}
-    else (
+    else
         case+ g.side of
         | InkLeft() => @{
                 x = miter_part(iy + vy, g.hx, turn, l, 1.0 + d),
@@ -206,7 +206,6 @@ in
                 x = miter_part(~(iy + vy), g.hx, ~turn, l, 1.0 + d),
                 y = miter_part(ix + vx, g.hy, ~turn, l, 1.0 + d)
             }
-    )
 end
 
 (* The shift of the point P between its neighbours A (before) and B (after): none when either edge

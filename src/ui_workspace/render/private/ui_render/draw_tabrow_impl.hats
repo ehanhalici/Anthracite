@@ -327,12 +327,11 @@ end
 fun render_image_sniff(c: &Cache >> _, path: !Buf): bool =
     case+ image_by_name(path) of
     | ~Some_vt(known) => known
-    | ~None_vt() => (
-            case+ memo_sniff(c, path) of
-            | MemoYes() => true
-            | MemoNo() => false
-            | MemoUnknown() => false
-        )
+    | ~None_vt() =>
+        case+ memo_sniff(c, path) of
+        | MemoYes() => true
+        | MemoNo() => false
+        | MemoUnknown() => false
 
 fun draw_tab_content_ex{nD1,tD1:nat}(
     f: !Font,

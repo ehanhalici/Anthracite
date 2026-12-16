@@ -349,11 +349,10 @@ end
 fun save_run_write(run: SaveRun, all: Toggle): NoteWrite =
     case+ run of
     | RunSave() => WriteGuarded
-    | RunFlush() => (
-            case+ all of
-            | On() => WriteExplicit
-            | Off() => WriteGuarded
-        )
+    | RunFlush() =>
+        case+ all of
+        | On() => WriteExplicit
+        | Off() => WriteGuarded
 
 fun app_tab_save_run(
     pf: !Ingress | ts: !Tabs,
@@ -474,13 +473,12 @@ fun note_due{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant, delay: 
     | TCons(doc, path, _, _, rest) =>
         if idx > 0 then
             note_due(rest, arith_sub(idx, 1), now, delay)
-        else (
+        else
             case+ doc_conflict(doc) of
             | DocInSync() => note_writable(doc, path) andalso now >= doc_unsaved_at(doc) + delay
             | DocConflicted() => false
             | DocRemoved() => false
             | DocPostponed() => false
-        )
 
 (* A write that failed is tried again after another pause, not every frame. *)
 fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant): void =
@@ -489,7 +487,7 @@ fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant)
     | TCons(doc, _, _, _, rest) =>
         if idx > 0 then
             note_retry_later(rest, arith_sub(idx, 1), now)
-        else (
+        else
             case+ doc_conflict(doc) of
             | DocInSync() =>
                 if doc_unsaved_at(doc) > 0L then
@@ -499,7 +497,6 @@ fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant)
             | DocConflicted() => ()
             | DocRemoved() => ()
             | DocPostponed() => ()
-        )
 
 (* ---- Untitled tabs are named before they are written ------------------------------ *)
 

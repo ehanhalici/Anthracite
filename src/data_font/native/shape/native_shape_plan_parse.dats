@@ -73,11 +73,10 @@ fun profile_eq(a: OtShapeProfile, b: OtShapeProfile): bool =
             | ShapeCommonHorizontal() => true
             | ShapeArabicHorizontal() => false
         )
-    | ShapeArabicHorizontal() => (
-            case+ b of
-            | ShapeCommonHorizontal() => false
-            | ShapeArabicHorizontal() => true
-        )
+    | ShapeArabicHorizontal() =>
+        case+ b of
+        | ShapeCommonHorizontal() => false
+        | ShapeArabicHorizontal() => true
 
 fun direction_eq(a: OtShapeDirection, b: OtShapeDirection): bool =
     case+ a of
@@ -86,18 +85,16 @@ fun direction_eq(a: OtShapeDirection, b: OtShapeDirection): bool =
             | ShapeLTR() => true
             | ShapeRTL() => false
         )
-    | ShapeRTL() => (
-            case+ b of
-            | ShapeLTR() => false
-            | ShapeRTL() => true
-        )
+    | ShapeRTL() =>
+        case+ b of
+        | ShapeLTR() => false
+        | ShapeRTL() => true
 
 fun language_eq(a: OtShapeLanguage, b: OtShapeLanguage): bool =
     case+ a of
-    | ShapeDefaultLanguage() => (
-            case+ b of
-            | ShapeDefaultLanguage() => true
-        )
+    | ShapeDefaultLanguage() =>
+        case+ b of
+        | ShapeDefaultLanguage() => true
 
 fun masks_eq(a: OtShapeMasks, b: OtShapeMasks): bool =
     a.initial = b.initial

@@ -187,7 +187,7 @@ fun resolved{m,n,k,s:nat | s <= m}{x:int}(
         set
     else if opening >= start then
         set
-    else (
+    else
         case+ w of
         | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
                 val cp = bufn_get32(output, opening)
@@ -195,6 +195,5 @@ fun resolved{m,n,k,s:nat | s <= m}{x:int}(
             in
                 @{kind = ScriptSingleton(), script = @{code = cp}, offset = 0, count = 1}
             end
-    )
 
 implement script_items_pair_set(w, set, pair, start, index) = resolved(w, set, pair.opening, start)

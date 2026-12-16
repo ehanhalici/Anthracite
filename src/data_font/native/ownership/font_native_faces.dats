@@ -50,7 +50,7 @@ implement font_native_fallback_shape(
 ) =
     if not(info.present) then
         FontNativeNoFace()
-    else (
+    else
         case+ b of
         | @None_vt() => let
                 prval () = fold@(b)
@@ -76,4 +76,3 @@ implement font_native_fallback_shape(
             in
                 result
             end
-    )

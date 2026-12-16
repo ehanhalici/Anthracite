@@ -36,20 +36,19 @@ fun planned{nb:nat}(
 in
     case+ native_shape_text_parse_range(dir, plan, n, mcm, source, item.start, item.finish) of
     | ~NativeTextRejected(e) => NativeItemTextError(e)
-    | ~NativeTextAccepted(text) => (
-            case+ native_text_context_at(contexts, item.start, item.finish) of
-            | ~None_vt() => let
-                    val () = native_shape_text_dispose(text)
-                in
-                    NativeItemTextError(@{reason = NormSourceReason(), detail = item.start})
-                end
-            | ~Some_vt(context) => let
-                    val result = shaped(dir, b, info, cache, plan, data, text, context, scale)
-                    val () = native_shape_text_dispose(text)
-                in
-                    result
-                end
-        )
+    | ~NativeTextAccepted(text) =>
+        case+ native_text_context_at(contexts, item.start, item.finish) of
+        | ~None_vt() => let
+                val () = native_shape_text_dispose(text)
+            in
+                NativeItemTextError(@{reason = NormSourceReason(), detail = item.start})
+            end
+        | ~Some_vt(context) => let
+                val result = shaped(dir, b, info, cache, plan, data, text, context, scale)
+                val () = native_shape_text_dispose(text)
+            in
+                result
+            end
 end
 
 implement native_item_shape_planned(dir, b, info, cache, assets, a, contexts, item, plan, scale) =

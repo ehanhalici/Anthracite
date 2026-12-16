@@ -30,11 +30,10 @@ fun projection(a: VisualProjection, b: VisualProjection): bool =
             | VisualSource() => true
             | VisualRendered() => false
         )
-    | VisualRendered() => (
-            case+ b of
-            | VisualSource() => false
-            | VisualRendered() => true
-        )
+    | VisualRendered() =>
+        case+ b of
+        | VisualSource() => false
+        | VisualRendered() => true
 
 (* Faces load lazily while shaping. Rows built while a face was not loaded yet
    never needed it (shaping would have loaded it), so a later load of that face

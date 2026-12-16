@@ -440,12 +440,10 @@ fun reorder_index(idx: int, from_i: int, to_i: int): int =
             isub(idx, 1)
         else
             idx
-    ) else (
-        if idx >= to_i andalso idx < from_i then
-            iadd(idx, 1)
-        else
-            idx
-    )
+    ) else if idx >= to_i andalso idx < from_i then
+        iadd(idx, 1)
+    else
+        idx
 
 fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int): void = let
     val ts = s.tabs

@@ -26,11 +26,10 @@ fun field{nb:nat}(
 in
     case+ a.kind of
     | PixelVariation() => @{status = PositionVariation(), value = 0}
-    | PixelResolved() => (
-            case+ c.kind of
-            | PixelVariation() => @{status = PositionVariation(), value = 0}
-            | PixelResolved() => glyph_position_coordinate(units, ppem, design, c.pixels - a.pixels)
-        )
+    | PixelResolved() =>
+        case+ c.kind of
+        | PixelVariation() => @{status = PositionVariation(), value = 0}
+        | PixelResolved() => glyph_position_coordinate(units, ppem, design, c.pixels - a.pixels)
 end
 
 implement glyph_position_anchor_delta(b, s, a, c) = let

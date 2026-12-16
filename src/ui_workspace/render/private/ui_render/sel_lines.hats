@@ -128,12 +128,11 @@ in
     in
         if raw_idx >= n then
             raw_idx
-        else (
+        else
             case+ node_ix(doc_node_count(d), raw_idx) of
             | @{found = true, at = x} =>
                 rewind_line_start_m(d, x, doc_line_of(d, doc_node_start_at(d, x)))
             | @{found = false, at = _} => raw_idx
-        )
     end
 end
 
@@ -752,11 +751,10 @@ fun draw_tab_bg_and_sep(
             6,
             col_tab_hover()
         )
-    | TabLookPlain() => (
-            case+ edge of
-            | TabEdgeSeparated() => rend_rect(r, bx, idiv(isub(tb_h, 16), 2), 1, 16, col_line())
-            | TabEdgeBare() => ()
-        )
+    | TabLookPlain() =>
+        case+ edge of
+        | TabEdgeSeparated() => rend_rect(r, bx, idiv(isub(tb_h, 16), 2), 1, 16, col_line())
+        | TabEdgeBare() => ()
 
 fun draw_tab_close_btn(
     f: !Font,

@@ -297,7 +297,7 @@ fun try_md(dst: &Buf >> _): bool = let
 in
     if exists(dst) then
         true
-    else (
+    else
         case+ nat_ix(n) of
         | ~Some_vt(keep) => let
                 val () = buf_truncate(dst, keep)
@@ -310,7 +310,6 @@ in
             in
                 false
             end
-    )
 end
 
 fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let

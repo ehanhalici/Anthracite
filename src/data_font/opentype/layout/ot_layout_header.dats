@@ -147,22 +147,20 @@ in
     else
         case+ records_bind{n}{m}(m, info.scripts) of
         | ~None_vt() => None_vt()
-        | ~Some_vt(sr) => (
-                case+ records_bind{n}{m}(m, info.features) of
+        | ~Some_vt(sr) =>
+            case+ records_bind{n}{m}(m, info.features) of
+            | ~None_vt() => None_vt()
+            | ~Some_vt(fr) =>
+                case+ ot_child_bind{n}{m}(m, info.variations) of
                 | ~None_vt() => None_vt()
-                | ~Some_vt(fr) => (
-                        case+ ot_child_bind{n}{m}(m, info.variations) of
-                        | ~None_vt() => None_vt()
-                        | ~Some_vt(v) => Some_vt(@{
-                                span = s,
-                                scripts = sr,
-                                features = fr,
-                                lookups = ls,
-                                lookupCount = lc,
-                                variations = v
-                            })
-                    )
-            )
+                | ~Some_vt(v) => Some_vt(@{
+                        span = s,
+                        scripts = sr,
+                        features = fr,
+                        lookups = ls,
+                        lookupCount = lc,
+                        variations = v
+                    })
 end
 
 implement ot_layout_info_bind{n}(b, info) = info_bind{n}(bufn_len(b), info)

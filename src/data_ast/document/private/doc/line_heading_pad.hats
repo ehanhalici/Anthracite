@@ -79,11 +79,10 @@ fun remove_between(d: &Doc >> Doc, a0: int, b0: int): void = let
 in
     case+ text_ix(t1, if a0 < 0 then 0 else a0) of
     | @{found = false, at = _} => ()
-    | @{found = true, at = a} => (
-            case+ text_ix(t1, if b0 > len then len else b0) of
-            | @{found = false, at = _} => ()
-            | @{found = true, at = e} => if a < e then remove_cut(d, a, e) else ()
-        )
+    | @{found = true, at = a} =>
+        case+ text_ix(t1, if b0 > len then len else b0) of
+        | @{found = false, at = _} => ()
+        | @{found = true, at = e} => if a < e then remove_cut(d, a, e) else ()
 end
 
 fun doc_gap_copy_to_ptr{nD1,tD1:nat}(

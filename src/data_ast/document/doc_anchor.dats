@@ -324,49 +324,47 @@ fun block_target{n,t:nat}(
 in
     case+ text_ix(tl + 1, marker) of
     | @{found = false, at = _} => reject
-    | @{found = true, at = m} => (
-            case+ text_ix(tl + 1, start) of
-            | @{found = false, at = _} => reject
-            | @{found = true, at = s} => let
-                    val content = trim_end(d, start, m)
-                    val point =
-                        if igt(content, start) then
-                            marker
-                        else
-                            isub(trim_end(d, 0, s), 1)
-                    val () = owner_advance_from(d, nn, stack, cursor, point, run)
-                    val length = stack_len(stack)
-                    val () = stack_trim(d, nn, stack, point, length)
-                    val node = owner_choose_open(d, nn, stack, marker)
-                    val fallback =
-                        if ige(point, 0) then
-                            doc_line_start(d, doc_line_of(d, point))
-                        else
-                            start
-                in
-                    if ilt(node, 0) then
-                        @{found = ine(node, ~2), start = fallback, finish = finish, marker = marker}
-                    else (
-                        case+ node_ix(nn, node) of
-                        | @{found = false, at = _} => @{
-                                found = false,
-                                start = fallback,
-                                finish = finish,
-                                marker = marker
-                            }
-                        | @{found = true, at = ni} => @{
-                                found = true,
-                                start =
-                                    if is_kind(doc_node_kind_at(d, ni), KPara) then
-                                        run.start
-                                    else
-                                        doc_node_start_at(d, ni),
-                                finish = doc_node_end_at(d, ni),
-                                marker = marker
-                            }
-                    )
-                end
-        )
+    | @{found = true, at = m} =>
+        case+ text_ix(tl + 1, start) of
+        | @{found = false, at = _} => reject
+        | @{found = true, at = s} => let
+                val content = trim_end(d, start, m)
+                val point =
+                    if igt(content, start) then
+                        marker
+                    else
+                        isub(trim_end(d, 0, s), 1)
+                val () = owner_advance_from(d, nn, stack, cursor, point, run)
+                val length = stack_len(stack)
+                val () = stack_trim(d, nn, stack, point, length)
+                val node = owner_choose_open(d, nn, stack, marker)
+                val fallback =
+                    if ige(point, 0) then
+                        doc_line_start(d, doc_line_of(d, point))
+                    else
+                        start
+            in
+                if ilt(node, 0) then
+                    @{found = ine(node, ~2), start = fallback, finish = finish, marker = marker}
+                else
+                    case+ node_ix(nn, node) of
+                    | @{found = false, at = _} => @{
+                            found = false,
+                            start = fallback,
+                            finish = finish,
+                            marker = marker
+                        }
+                    | @{found = true, at = ni} => @{
+                            found = true,
+                            start =
+                                if is_kind(doc_node_kind_at(d, ni), KPara) then
+                                    run.start
+                                else
+                                    doc_node_start_at(d, ni),
+                            finish = doc_node_end_at(d, ni),
+                            marker = marker
+                        }
+            end
 end
 
 (* Entry words at..at+5 (6 words = 24 bytes); capacity c holds them. *)
@@ -529,21 +527,20 @@ fun label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m}(
 in
     case+ text_ix(tl + 1, finish) of
     | @{found = false, at = _} => false
-    | @{found = true, at = f} => (
-            case+ text_ix(tl + 1, start) of
-            | @{found = false, at = _} => false
-            | @{found = true, at = s} =>
-                if s > f then
+    | @{found = true, at = f} =>
+        case+ text_ix(tl + 1, start) of
+        | @{found = false, at = _} => false
+        | @{found = true, at = s} =>
+            if s > f then
+                false
+            else let
+                val l = f - s
+            in
+                if l = m - offset then
+                    label_equal(l, d, anchor, s, offset)
+                else
                     false
-                else (let
-                    val l = f - s
-                in
-                    if l = m - offset then
-                        label_equal(l, d, anchor, s, offset)
-                    else
-                        false
-                end)
-        )
+            end
 end
 
 fun index_find

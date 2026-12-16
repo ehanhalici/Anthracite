@@ -403,7 +403,7 @@ fun find_last_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
         last
     else if ige(cur, to_i) then
         last
-    else (
+    else
         case+ node_ix(n, cur) of
         | @{found = false, at = _} => last
         | @{found = true, at = ci} => let
@@ -412,4 +412,3 @@ fun find_last_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
             in
                 find_last_top_left(left - 1, d, n, next_i, to_i, ci)
             end
-    )

@@ -15,24 +15,22 @@ fun arabic_stage_of{i:nat | i <= 9}(index: int(i)): OtShapeStage =
 implement ot_shape_stage_count(domain, profile) =
     case+ domain of
     | OtPositioning() => 1
-    | OtSubstitution() => (
-            case+ profile of
-            | ShapeCommonHorizontal() => 2
-            | ShapeArabicHorizontal() => 9
-        )
+    | OtSubstitution() =>
+        case+ profile of
+        | ShapeCommonHorizontal() => 2
+        | ShapeArabicHorizontal() => 9
 
 implement ot_shape_stage_of(domain, profile, index) =
     case+ domain of
     | OtPositioning() => ShapePositioning()
-    | OtSubstitution() => (
-            case+ profile of
-            | ShapeCommonHorizontal() =>
-                if ieq(index, 0) then
-                    ShapeVariation()
-                else
-                    ShapeComposition()
-            | ShapeArabicHorizontal() => arabic_stage_of(index)
-        )
+    | OtSubstitution() =>
+        case+ profile of
+        | ShapeCommonHorizontal() =>
+            if ieq(index, 0) then
+                ShapeVariation()
+            else
+                ShapeComposition()
+        | ShapeArabicHorizontal() => arabic_stage_of(index)
 
 fun stage_code(stage: OtShapeStage): int =
     case+ stage of

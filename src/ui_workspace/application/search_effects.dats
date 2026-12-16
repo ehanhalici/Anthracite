@@ -73,22 +73,21 @@ fun walk_run{b:nat} .<b>. (
                     trunc
                 )
         )
-    | ~IxWalkStamps(ns, w) => (
-            case+ budget_check(budget) of
-            | BudgetExhausted() => let
-                    val () = needs_free(ns)
-                    val () = ix_walk_free(w)
-                in
-                    walk_cut(trunc)
-                end
-            | BudgetLeft() => walk_run(
-                    pf | budget_spend(budget),
-                    ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, trunc),
-                    ixf,
-                    ixp,
-                    trunc
-                )
-        )
+    | ~IxWalkStamps(ns, w) =>
+        case+ budget_check(budget) of
+        | BudgetExhausted() => let
+                val () = needs_free(ns)
+                val () = ix_walk_free(w)
+            in
+                walk_cut(trunc)
+            end
+        | BudgetLeft() => walk_run(
+                pf | budget_spend(budget),
+                ix_walk_stamped(w, ingress_answer_all(pf | ns), ixf, ixp, trunc),
+                ixf,
+                ixp,
+                trunc
+            )
 
 implement app_ix_walk_vault(pf | vault, ixf, ixp, trunc) =
     walk_run(pf | budget_make(IX_WALK_BUDGET), ix_walk_start(vault, ixf, ixp), ixf, ixp, trunc)
@@ -129,33 +128,24 @@ fun step_run{b:nat} .<b>. (
 ): SearchMerged =
     case+ step of
     | ~SearchStepDone(merged) => merged
-    | ~SearchStepRead(n, cursor, planned) => (
-            case+ budget_check(budget) of
-            | BudgetExhausted() => let
-                    val () = need_free(n)
-                    val () = search_merge_cursor_free(cursor)
-                    val () = search_parallel_cancel()
-                    val () = println!(
-                        "event=search_parallel status=rejected reason=too_many_requests fallback=search_cut"
-                    )
-                in
-                    @{files = 0, matched = 0, truncated = true, done = true}
-                end
-            | BudgetLeft() => step_run(
-                    pf | budget_spend(budget),
-                    search_parallel_resume(
-                        cursor,
-                        ingress_answer(pf | n),
-                        planned,
-                        files,
-                        paths,
-                        tabs,
-                        pattern,
-                        hits,
-                        meta,
-                        jumps,
-                        rows
-                    ),
+    | ~SearchStepRead(n, cursor, planned) =>
+        case+ budget_check(budget) of
+        | BudgetExhausted() => let
+                val () = need_free(n)
+                val () = search_merge_cursor_free(cursor)
+                val () = search_parallel_cancel()
+                val () = println!(
+                    "event=search_parallel status=rejected reason=too_many_requests fallback=search_cut"
+                )
+            in
+                @{files = 0, matched = 0, truncated = true, done = true}
+            end
+        | BudgetLeft() => step_run(
+                pf | budget_spend(budget),
+                search_parallel_resume(
+                    cursor,
+                    ingress_answer(pf | n),
+                    planned,
                     files,
                     paths,
                     tabs,
@@ -164,8 +154,16 @@ fun step_run{b:nat} .<b>. (
                     meta,
                     jumps,
                     rows
-                )
-        )
+                ),
+                files,
+                paths,
+                tabs,
+                pattern,
+                hits,
+                meta,
+                jumps,
+                rows
+            )
 
 implement app_search_parallel_step(
     pf | files,

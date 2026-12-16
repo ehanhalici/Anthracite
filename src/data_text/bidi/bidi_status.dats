@@ -30,26 +30,24 @@ end
 implement bidi_status_pop_embedding(status) =
     case+ status of
     | ~StackBase(level) => status := StackBase(level)
-    | ~StackEntry(level, override, entry, rest) => (
-            case+ entry of
-            | EmbeddingEntry() => status := rest
-            | IsolateEntry() => status := StackEntry(level, override, entry, rest)
-        )
+    | ~StackEntry(level, override, entry, rest) =>
+        case+ entry of
+        | EmbeddingEntry() => status := rest
+        | IsolateEntry() => status := StackEntry(level, override, entry, rest)
 
 fun pop_through{d:pos} .<d>. (
     status: &BidiStackOf(d) >> BidiStackOf(e)
 ):<!wrt> #[e:pos | e <= d] void =
     case+ status of
     | ~StackBase(level) => status := StackBase(level)
-    | ~StackEntry(level, override, entry, rest) => (
-            case+ entry of
-            | IsolateEntry() => status := rest
-            | EmbeddingEntry() => let
-                    val () = status := rest
-                in
-                    pop_through(status)
-                end
-        )
+    | ~StackEntry(level, override, entry, rest) =>
+        case+ entry of
+        | IsolateEntry() => status := rest
+        | EmbeddingEntry() => let
+                val () = status := rest
+            in
+                pop_through(status)
+            end
 
 implement bidi_status_pop_isolate(status) = pop_through(status)
 

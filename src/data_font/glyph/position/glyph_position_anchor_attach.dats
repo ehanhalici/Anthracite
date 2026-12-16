@@ -25,30 +25,25 @@ fun attached(old: GlyphPosition, parent: GlyphLinkId, x: int, y: int): GlyphPosi
 implement glyph_position_anchor_attach(b, s, c, cross, node, parent, mark, target) =
     case+ mark.kind of
     | AnchorMissing() => PositionReference()
-    | AnchorPresent() => (
-            case+ target.kind of
-            | AnchorMissing() => PositionReference()
-            | AnchorPresent() => let
-                    val delta = glyph_position_anchor_delta(b, s, mark.anchor, target.anchor)
-                    val old = glyph_position_cache_get(c, node)
-                    val y = glyph_position_sum(delta.y, cross.value)
-                    val status =
-                        if not(glyph_position_ready(cross.status)) then
-                            cross.status
-                        else if glyph_position_ready(delta.status) then
-                            y.status
-                        else
-                            delta.status
-                    val () =
-                        if glyph_position_ready(status) then
-                            glyph_position_cache_set(
-                                c,
-                                node,
-                                attached(old, parent, delta.x, y.value)
-                            )
-                        else
-                            ()
-                in
-                    status
-                end
-        )
+    | AnchorPresent() =>
+        case+ target.kind of
+        | AnchorMissing() => PositionReference()
+        | AnchorPresent() => let
+                val delta = glyph_position_anchor_delta(b, s, mark.anchor, target.anchor)
+                val old = glyph_position_cache_get(c, node)
+                val y = glyph_position_sum(delta.y, cross.value)
+                val status =
+                    if not(glyph_position_ready(cross.status)) then
+                        cross.status
+                    else if glyph_position_ready(delta.status) then
+                        y.status
+                    else
+                        delta.status
+                val () =
+                    if glyph_position_ready(status) then
+                        glyph_position_cache_set(c, node, attached(old, parent, delta.x, y.value))
+                    else
+                        ()
+            in
+                status
+            end

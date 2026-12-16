@@ -414,18 +414,17 @@ fun handle_down_sidebar_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, hit:
     | DownSidebar() => (
             case+ s.side of
             | SideNone() => ts
-            | SideFiles() => (
-                    if is_btn(hit.button, BtnLeft) then
-                        handle_files_click(pf | s, ts, hit.mods, hit.x, hit.y)
-                    else
-                        ts
-                )
-            | SideSearch() => (
-                    if is_btn(hit.button, BtnLeft) then
-                        handle_search_click(pf | s, ts, hit.x, hit.y)
-                    else
-                        ts
-                )
+            | SideFiles() =>
+                if is_btn(hit.button, BtnLeft) then
+                    handle_files_click(pf | s, ts, hit.mods, hit.x, hit.y)
+                else
+                    ts
+
+            | SideSearch() =>
+                if is_btn(hit.button, BtnLeft) then
+                    handle_search_click(pf | s, ts, hit.x, hit.y)
+                else
+                    ts
         )
     | DownMenu() => ts
     | DownResize() => ts

@@ -167,11 +167,10 @@ fun covered
 ): GposPairBoundRead(m) =
     case+ gpos_pair_coverage(b, s, floor, glyphs) of
     | ~CoverageRejected(e) => PairBoundRejected(e)
-    | ~CoverageAccepted(c0) => (
-            case+ ot_coverage_bind(image, c0) of
-            | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
-            | ~Some_vt(c) => first(b, image, s, c, f, glyphs, floor, cells)
-        )
+    | ~CoverageAccepted(c0) =>
+        case+ ot_coverage_bind(image, c0) of
+        | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
+        | ~Some_vt(c) => first(b, image, s, c, f, glyphs, floor, cells)
 
 (* A record has bytes: the class1 rows of class2 records end at 16 + class1 * row, which the table
    must hold; the cells are class1 * class2 and no more than those bytes. *)

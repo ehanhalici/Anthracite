@@ -123,32 +123,31 @@ fun slotted{nb:nat}(
                     scale
                 )
             end
-        | ~None_vt() => (
-                case+ native_shape_cache_parse(b, info, token.font) of
-                | ~NativeCacheRejected(e) => let
-                        val () = slot := None_vt()
-                    in
-                        FontNativeCacheError(e)
-                    end
-                | ~NativeCacheAccepted(cache) => let
-                        val () = slot := Some_vt(cache)
-                    in
-                        borrowed(
-                            slot,
-                            dir,
-                            b,
-                            info,
-                            assets,
-                            a,
-                            contexts,
-                            item,
-                            token,
-                            language,
-                            masks,
-                            scale
-                        )
-                    end
-            )
+        | ~None_vt() =>
+            case+ native_shape_cache_parse(b, info, token.font) of
+            | ~NativeCacheRejected(e) => let
+                    val () = slot := None_vt()
+                in
+                    FontNativeCacheError(e)
+                end
+            | ~NativeCacheAccepted(cache) => let
+                    val () = slot := Some_vt(cache)
+                in
+                    borrowed(
+                        slot,
+                        dir,
+                        b,
+                        info,
+                        assets,
+                        a,
+                        contexts,
+                        item,
+                        token,
+                        language,
+                        masks,
+                        scale
+                    )
+                end
 
 (* The face's file is indexed once here, nearest to the Font that owns it: the cache parse and the whole shaping run
    (text composition, plan, substitution, positioning) read the same proven image. *)

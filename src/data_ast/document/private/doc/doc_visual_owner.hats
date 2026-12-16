@@ -138,15 +138,14 @@ fun visual_count{b:bool}(slot: !option_vt(VisualRows, b), version: int, line: in
         in
             if ieq(k.version, version) then (
                 case+ visual_rows_line_pending(rows, line) of
-                | LineSettled() =>
-                    (let
+                | LineSettled() => let
                         val @(ok, count) = visual_rows_count(rows, line)
                     in
                         if ok then
                             stored_nat("visual_row_count", count)
                         else
                             0
-                    end)
+                    end
                 | LinePending() => 0
                 | LineOutsideTable() =>
                     0 (* no rows known for a line outside the table: the same "no count" as a pending line *)

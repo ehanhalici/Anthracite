@@ -54,9 +54,8 @@ in
     else
         case+ gpos_pair_coverage(b, s, floor, glyphs) of
         | ~CoverageRejected(e) => PairBoundRejected(e)
-        | ~CoverageAccepted(c) => (
-                case+ ot_coverage_bind(image, c) of
-                | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
-                | ~Some_vt(cb) => sets(b, image, s, cb, f, glyphs, count)
-            )
+        | ~CoverageAccepted(c) =>
+            case+ ot_coverage_bind(image, c) of
+            | ~None_vt() => PairBoundRejected(ot_error(OtBounds(), s))
+            | ~Some_vt(cb) => sets(b, image, s, cb, f, glyphs, count)
 end

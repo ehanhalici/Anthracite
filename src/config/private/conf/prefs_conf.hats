@@ -70,25 +70,24 @@ fun prefs_choice{n,k:nat}(
         in
             run
         end
-    | ~IntBad(why) => (
-            case+ why of
-            | ConfAbsent() => run
-            | ConfNotNumber() => let
-                    val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-                in
-                    run
-                end
-            | ConfOutOfRange() => let
-                    val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-                in
-                    run
-                end
-            | ConfMalformed() => let
-                    val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-                in
-                    run
-                end
-        )
+    | ~IntBad(why) =>
+        case+ why of
+        | ConfAbsent() => run
+        | ConfNotNumber() => let
+                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
+            in
+                run
+            end
+        | ConfOutOfRange() => let
+                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
+            in
+                run
+            end
+        | ConfMalformed() => let
+                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
+            in
+                run
+            end
 
 fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     b: !BufN(n),
@@ -127,13 +126,12 @@ implement prefs_tree_sort(b, rj) =
             tree_sort_of_code(v)
         else
             rejected_tree_sort(rj, ConfOutOfRange())
-    | ~IntBad(why) => (
-            case+ why of
-            | ConfAbsent() => SortNameAsc
-            | ConfNotNumber() => rejected_tree_sort(rj, why)
-            | ConfOutOfRange() => rejected_tree_sort(rj, why)
-            | ConfMalformed() => rejected_tree_sort(rj, why)
-        )
+    | ~IntBad(why) =>
+        case+ why of
+        | ConfAbsent() => SortNameAsc
+        | ConfNotNumber() => rejected_tree_sort(rj, why)
+        | ConfOutOfRange() => rejected_tree_sort(rj, why)
+        | ConfMalformed() => rejected_tree_sort(rj, why)
 
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
 fun prefs_px{n,k:nat}(
@@ -146,16 +144,15 @@ fun prefs_px{n,k:nat}(
 ): Option_vt(FontPx) =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) => Some_vt(px_value(v, rj, kind, fallback, session_fallback_font_px()))
-    | ~IntBad(why) => (
-            case+ why of
-            | ConfAbsent() => None_vt()
-            | ConfNotNumber() =>
-                Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-            | ConfOutOfRange() =>
-                Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-            | ConfMalformed() =>
-                Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-        )
+    | ~IntBad(why) =>
+        case+ why of
+        | ConfAbsent() => None_vt()
+        | ConfNotNumber() =>
+            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
+        | ConfOutOfRange() =>
+            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
+        | ConfMalformed() =>
+            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
 
 fun prefs_doc_rejected(
     rj: &ConfRejectList >> ConfRejectList,
@@ -179,13 +176,12 @@ fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opt
             else
                 prefs_doc_rejected(rj, ConfOutOfRange())
         end
-    | ~IntBad(why) => (
-            case+ why of
-            | ConfAbsent() => None_vt()
-            | ConfNotNumber() => prefs_doc_rejected(rj, why)
-            | ConfOutOfRange() => prefs_doc_rejected(rj, why)
-            | ConfMalformed() => prefs_doc_rejected(rj, why)
-        )
+    | ~IntBad(why) =>
+        case+ why of
+        | ConfAbsent() => None_vt()
+        | ConfNotNumber() => prefs_doc_rejected(rj, why)
+        | ConfOutOfRange() => prefs_doc_rejected(rj, why)
+        | ConfMalformed() => prefs_doc_rejected(rj, why)
 
 fun prefs_sidew_rejected(
     rj: &ConfRejectList >> ConfRejectList,
@@ -209,13 +205,12 @@ fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opti
             else
                 prefs_sidew_rejected(rj, ConfOutOfRange())
         end
-    | ~IntBad(why) => (
-            case+ why of
-            | ConfAbsent() => None_vt()
-            | ConfNotNumber() => prefs_sidew_rejected(rj, why)
-            | ConfOutOfRange() => prefs_sidew_rejected(rj, why)
-            | ConfMalformed() => prefs_sidew_rejected(rj, why)
-        )
+    | ~IntBad(why) =>
+        case+ why of
+        | ConfAbsent() => None_vt()
+        | ConfNotNumber() => prefs_sidew_rejected(rj, why)
+        | ConfOutOfRange() => prefs_sidew_rejected(rj, why)
+        | ConfMalformed() => prefs_sidew_rejected(rj, why)
 
 implement prefs_parse(b, rj) = let
     val px = prefs_px(
@@ -244,13 +239,12 @@ fun sidew_or(o: Option_vt(SideW), d: SideW): SideW =
 
 implement session_with_prefs(s, p) =
     case+ s of
-    | ~SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od) => (
-            case+ p of
-            | ~PrefsOf(ppx, pdpx, psw) => let
-                    val px2 = px_or(ppx, px)
-                    val dpx2 = px_or(pdpx, px2)
-                    val sw2 = sidew_or(psw, sw)
-                in
-                    SessionOf(px2, dpx2, vm, sp, so, sw2, act, ri, tabs, od)
-                end
-        )
+    | ~SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od) =>
+        case+ p of
+        | ~PrefsOf(ppx, pdpx, psw) => let
+                val px2 = px_or(ppx, px)
+                val dpx2 = px_or(pdpx, px2)
+                val sw2 = sidew_or(psw, sw)
+            in
+                SessionOf(px2, dpx2, vm, sp, so, sw2, act, ri, tabs, od)
+            end

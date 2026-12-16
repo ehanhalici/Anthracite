@@ -52,11 +52,10 @@ in
     else
         case+ info.source of
         | GlyphClassesGdef() => true
-        | GlyphClassesUnicode() => (
-                case+ meta.properties of
-                | GlyphSourceRaw() => false
-                | GlyphSourceUnicode() => true
-            )
+        | GlyphClassesUnicode() =>
+            case+ meta.properties of
+            | GlyphSourceRaw() => false
+            | GlyphSourceUnicode() => true
 end
 
 implement glyph_metadata_glyph_property_of(m, glyph, kind) = let

@@ -103,7 +103,7 @@ in
         val () = println!("event=tabs_drop status=rejected reason=negative_index index=", i)
     in
         ts
-    end else (
+    end else
         case+ saved of
         | Off() => ts
         | On() => let
@@ -112,7 +112,6 @@ in
             in
                 cells
             end
-    )
 end
 
 fun tabs_append_at{n:nat} .<n>. (

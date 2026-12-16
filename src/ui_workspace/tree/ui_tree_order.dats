@@ -312,25 +312,14 @@ fun merge{a,b,c:nat} .<a+b>. (
 ): StampedList(a + b + c) =
     case+ l of
     | ~StampedNil() => onto(r, acc)
-    | ~StampedCons(ln, lk, ls, lns, lt) => (
-            case+ r of
-            | ~StampedNil() => onto(StampedCons(ln, lk, ls, lns, lt), acc)
-            | ~StampedCons(rn, rk, rs, rns, rt) =>
-                if ile(entry_compare(sort, ln, lk, ls, lns, rn, rk, rs, rns), 0) then
-                    merge(
-                        sort,
-                        lt,
-                        StampedCons(rn, rk, rs, rns, rt),
-                        StampedCons(ln, lk, ls, lns, acc)
-                    )
-                else
-                    merge(
-                        sort,
-                        StampedCons(ln, lk, ls, lns, lt),
-                        rt,
-                        StampedCons(rn, rk, rs, rns, acc)
-                    )
-        )
+    | ~StampedCons(ln, lk, ls, lns, lt) =>
+        case+ r of
+        | ~StampedNil() => onto(StampedCons(ln, lk, ls, lns, lt), acc)
+        | ~StampedCons(rn, rk, rs, rns, rt) =>
+            if ile(entry_compare(sort, ln, lk, ls, lns, rn, rk, rs, rns), 0) then
+                merge(sort, lt, StampedCons(rn, rk, rs, rns, rt), StampedCons(ln, lk, ls, lns, acc))
+            else
+                merge(sort, StampedCons(ln, lk, ls, lns, lt), rt, StampedCons(rn, rk, rs, rns, acc))
 
 (* Sorted runs waiting to be merged: m runs holding t entries. *)
 datavtype Runs(int,int) =
@@ -352,22 +341,20 @@ fun pass{m,t,a,b:nat} .<m>. (
 ): [c:nat | 2 * c <= 2 * a + m + 1] Runs(c, t + b) =
     case+ rs of
     | ~RunsNil() => acc
-    | ~RunsCons(x, rest) => (
-            case+ rest of
-            | ~RunsNil() => RunsCons(x, acc)
-            | ~RunsCons(y, more) =>
-                pass(sort, more, RunsCons(onto(merge(sort, x, y, StampedNil()), StampedNil()), acc))
-        )
+    | ~RunsCons(x, rest) =>
+        case+ rest of
+        | ~RunsNil() => RunsCons(x, acc)
+        | ~RunsCons(y, more) =>
+            pass(sort, more, RunsCons(onto(merge(sort, x, y, StampedNil()), StampedNil()), acc))
 
 (* Passes until one run is left (bottom-up merge sort: every call is a tail call). *)
 fun collapse{m,t:nat} .<m>. (sort: TreeSort, rs: Runs(m, t)): StampedList(t) =
     case+ rs of
     | ~RunsNil() => StampedNil()
-    | ~RunsCons(x, rest) => (
-            case+ rest of
-            | ~RunsNil() => x
-            | ~RunsCons(y, more) =>
-                collapse(sort, pass(sort, RunsCons(x, RunsCons(y, more)), RunsNil()))
-        )
+    | ~RunsCons(x, rest) =>
+        case+ rest of
+        | ~RunsNil() => x
+        | ~RunsCons(y, more) =>
+            collapse(sort, pass(sort, RunsCons(x, RunsCons(y, more)), RunsNil()))
 
 implement tree_order_entries(xs, sort) = collapse(sort, singles(xs, RunsNil()))

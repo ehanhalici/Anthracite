@@ -1015,8 +1015,10 @@ fun tail_chunk
 fun group_sides{a,a2,b,b2:nat}(ao: int(a), ao2: int(a2), at: int(b), at2: int(b2)): GroupSides =
     if ao2 > ao then
         (if at2 > at then GroupBoth() else GroupOurs())
+    else if at2 > at then
+        GroupTheirs()
     else
-        (if at2 > at then GroupTheirs() else GroupBoth())
+        GroupBoth()
 
 (* The chunks from base line bpos on: the unchanged lines before each group of touching
    hunks, then the group. The sides' hunks taken so far end at base line bo/bt and at line
@@ -1278,12 +1280,11 @@ fun decided{lb,lo,lt:nat}(
             | MergeOurs() => ch
             | MergeTheirs() => with_theirs{lb,lo,lt}(ch, v)
         )
-    | ChunkConflict() => (
-            case+ side of
-            | MergeBase() => ch
-            | MergeOurs() => with_ours{lb,lo,lt}(ch, v)
-            | MergeTheirs() => with_theirs{lb,lo,lt}(ch, v)
-        )
+    | ChunkConflict() =>
+        case+ side of
+        | MergeBase() => ch
+        | MergeOurs() => with_ours{lb,lo,lt}(ch, v)
+        | MergeTheirs() => with_theirs{lb,lo,lt}(ch, v)
 
 implement merge_choose(m, c, side, take) = let
     val+ @MergeOf{cb,co,ct,lb,lo,lt}{cc,cn}{l}(_, _, _, chunks, _, count) = m
@@ -1368,12 +1369,11 @@ fun clean_taken{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)): Chunk(lb, lo, lt) =
             | ChoiceTaken() => ch
             | ChoiceRejected() => ch
         )
-    | ChunkAgreed() => (
-            case+ ch.oc of
-            | ChoicePending() => with_both{lb,lo,lt}(ch, ChoiceTaken())
-            | ChoiceTaken() => ch
-            | ChoiceRejected() => ch
-        )
+    | ChunkAgreed() =>
+        case+ ch.oc of
+        | ChoicePending() => with_both{lb,lo,lt}(ch, ChoiceTaken())
+        | ChoiceTaken() => ch
+        | ChoiceRejected() => ch
 
 fun take_clean_from
     {lb,lo,lt:nat}
@@ -1514,17 +1514,16 @@ in
             | ChoicePending() => append_lines(tb, blo, bhi, dst)
             | ChoiceRejected() => append_lines(tb, blo, bhi, dst)
         )
-    | ChunkConflict() => (
-            case+ (is_taken(ch.oc), is_taken(ch.tc)) of
-            | (On(), On()) => let
-                    val () = append_lines(to, olo, ohi, dst)
-                in
-                    append_lines(tt, tlo, thi, dst)
-                end
-            | (On(), Off()) => append_lines(to, olo, ohi, dst)
-            | (Off(), On()) => append_lines(tt, tlo, thi, dst)
-            | (Off(), Off()) => append_lines(tb, blo, bhi, dst)
-        )
+    | ChunkConflict() =>
+        case+ (is_taken(ch.oc), is_taken(ch.tc)) of
+        | (On(), On()) => let
+                val () = append_lines(to, olo, ohi, dst)
+            in
+                append_lines(tt, tlo, thi, dst)
+            end
+        | (On(), Off()) => append_lines(to, olo, ohi, dst)
+        | (Off(), On()) => append_lines(tt, tlo, thi, dst)
+        | (Off(), Off()) => append_lines(tb, blo, bhi, dst)
 end
 
 fun result_from

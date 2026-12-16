@@ -110,12 +110,10 @@ in
         doc_delete(d)
     else if ieq(opk, 6) then
         put_str(d, "abc ")
-    else (
-        if anth_iand(fuzz_rand(s), 1) = 0 then
-            doc_undo(d)
-        else
-            doc_redo(d)
-    )
+    else if anth_iand(fuzz_rand(s), 1) = 0 then
+        doc_undo(d)
+    else
+        doc_redo(d)
 end
 
 (* left = steps still to run of total (the step being run is total - left). *)

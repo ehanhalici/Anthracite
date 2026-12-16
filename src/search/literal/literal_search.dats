@@ -127,11 +127,10 @@ implement literal_pattern_from(query, map) =
     case+ answer_file(map) of
     | ~FileMissing() => None_vt()
     | ~FileRejected(e) => None_vt()
-    | ~FileBytes(raw) => (
-            case+ literal_case_open(raw) of
-            | ~None_vt() => None_vt()
-            | ~Some_vt(table) => pattern(table, query)
-        )
+    | ~FileBytes(raw) =>
+        case+ literal_case_open(raw) of
+        | ~None_vt() => None_vt()
+        | ~Some_vt(table) => pattern(table, query)
 
 implement literal_pattern_free(p) = let
     val+ ~LiteralPattern(table, query, m, failure) = p

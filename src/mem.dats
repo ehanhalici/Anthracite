@@ -1025,18 +1025,17 @@ end
 
 implement buf_range_eq(a, ao, b, bo, n) =
     case+ a of
-    | @BUF(A1, cap1, len1) => (
-            case+ b of
-            | @BUF(A2, cap2, len2) => let
-                    val k1 = len1
-                    val k2 = len2
-                    val r = range_eq_in(A1, cap1, k1, ao, A2, cap2, k2, bo, n)
-                in
-                    fold@(b);
-                    fold@(a);
-                    r
-                end
-        )
+    | @BUF(A1, cap1, len1) =>
+        case+ b of
+        | @BUF(A2, cap2, len2) => let
+                val k1 = len1
+                val k2 = len2
+                val r = range_eq_in(A1, cap1, k1, ao, A2, cap2, k2, bo, n)
+            in
+                fold@(b);
+                fold@(a);
+                r
+            end
 
 (* x and y are the same byte up to ASCII case: equal, or one is the other case of the letter x
    (A..Z is 65..90, a..z is 97..122). Only the buffer byte x has a range, so the case offset is

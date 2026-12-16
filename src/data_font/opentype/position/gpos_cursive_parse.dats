@@ -59,11 +59,10 @@ in
     | ChildPresent() =>
         case+ ot_coverage_parse_n(b, child.span, glyphs) of
         | ~CoverageRejected(e) => CursiveBoundRejected(e)
-        | ~CoverageAccepted(c0) => (
-                case+ ot_coverage_bind(bufn_capacity(b), c0) of
-                | ~None_vt() => CursiveBoundRejected(ot_error(OtBounds(), s))
-                | ~Some_vt(c) => anchors(b, s, c, count, floor, glyphs)
-            )
+        | ~CoverageAccepted(c0) =>
+            case+ ot_coverage_bind(bufn_capacity(b), c0) of
+            | ~None_vt() => CursiveBoundRejected(ot_error(OtBounds(), s))
+            | ~Some_vt(c) => anchors(b, s, c, count, floor, glyphs)
 end
 
 (* The count rows of 4 bytes after the 6-byte head end at the floor, inside the subtable. *)

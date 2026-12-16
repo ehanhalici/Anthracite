@@ -276,7 +276,7 @@ fun selftest_check_list_leaf(): int = let
     )
     val ok = (
         if p_fold then
-            (if c_fold then 0 else (if s_fold then 0 else 1))
+            (if c_fold then 0 else if s_fold then 0 else 1)
         else
             0
     ): int

@@ -652,7 +652,7 @@ in
     else if (not(is_comment)) andalso (not(alone)) andalso ends_with_pair(d, p + 2, open_end, ch)
     then
         None_vt()
-    else (
+    else
         case+ find_pair_line_at(d, nxt, len, ch) of
         | ~None_vt() => None_vt()
         | ~Some_vt(@(cs, c_pair, c_end)) => let
@@ -712,7 +712,6 @@ in
             in
                 Some_vt(line_next_lt(d, cs, len))
             end
-    )
 end
 
 fun try_marker_block
@@ -752,27 +751,22 @@ fun dispatch_plain_block
 ): blk_end(cur, t) =
     case+ try_list_or_table(d, stk, cur, le, nxt, len, p, b) of
     | ~Some_vt(q) => q
-    | ~None_vt() => (
-            case+ try_fndef(d, stk, cur, le, nxt, p, b) of
+    | ~None_vt() =>
+        case+ try_fndef(d, stk, cur, le, nxt, p, b) of
+        | ~Some_vt(q) => q
+        | ~None_vt() =>
+            case+ try_hr(d, stk, cur, le, nxt, p, b) of
             | ~Some_vt(q) => q
-            | ~None_vt() => (
-                    case+ try_hr(d, stk, cur, le, nxt, p, b) of
+            | ~None_vt() =>
+                case+ try_marker_block(d, stk, cur, le, nxt, len, p, b) of
+                | ~Some_vt(q) => q
+                | ~None_vt() =>
+                    case+ try_block_id(d, stk, cur, le, nxt, p, b) of
                     | ~Some_vt(q) => q
-                    | ~None_vt() => (
-                            case+ try_marker_block(d, stk, cur, le, nxt, len, p, b) of
-                            | ~Some_vt(q) => q
-                            | ~None_vt() => (
-                                    case+ try_block_id(d, stk, cur, le, nxt, p, b) of
-                                    | ~Some_vt(q) => q
-                                    | ~None_vt() => (
-                                            case+ try_setext(d, stk, cur, le, nxt, len, p) of
-                                            | ~Some_vt(q) => q
-                                            | ~None_vt() => (parse_para_line(d, stk, cur, le); nxt)
-                                        )
-                                )
-                        )
-                )
-        )
+                    | ~None_vt() =>
+                        case+ try_setext(d, stk, cur, le, nxt, len, p) of
+                        | ~Some_vt(q) => q
+                        | ~None_vt() => (parse_para_line(d, stk, cur, le); nxt)
 
 fun dispatch_fenced_block
     {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
@@ -788,11 +782,10 @@ fun dispatch_fenced_block
 ): blk_end(cur, t) =
     case+ try_fence(d, stk, cur, le, nxt, len, p, b) of
     | ~Some_vt(q) => q
-    | ~None_vt() => (
-            case+ try_quote_callout(d, stk, cur, le, nxt, len, p, b) of
-            | ~Some_vt(q) => q
-            | ~None_vt() => dispatch_plain_block(d, stk, cur, le, nxt, len, p, b)
-        )
+    | ~None_vt() =>
+        case+ try_quote_callout(d, stk, cur, le, nxt, len, p, b) of
+        | ~Some_vt(q) => q
+        | ~None_vt() => dispatch_plain_block(d, stk, cur, le, nxt, len, p, b)
 
 fun dispatch_heading
     {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}

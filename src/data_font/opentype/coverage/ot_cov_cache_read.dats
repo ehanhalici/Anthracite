@@ -69,16 +69,15 @@ in
             in
                 CoverageCacheBoundRejected(e)
             end
-        | ~CoverageAccepted(c) => (
-                case+ ot_coverage_bind(bufn_capacity(b), c) of
-                | ~None_vt() => let
-                        val () = ot_cov_cache_dispose(cache)
-                    in
-                        CoverageCacheBoundRejected(ot_error(OtBounds(), s))
-                    end
-                | ~Some_vt(cb) =>
-                    fill(b, s, fields, floor, glyphs, ot_cov_cache_append(cache, cb), remaining)
-            )
+        | ~CoverageAccepted(c) =>
+            case+ ot_coverage_bind(bufn_capacity(b), c) of
+            | ~None_vt() => let
+                    val () = ot_cov_cache_dispose(cache)
+                in
+                    CoverageCacheBoundRejected(ot_error(OtBounds(), s))
+                end
+            | ~Some_vt(cb) =>
+                fill(b, s, fields, floor, glyphs, ot_cov_cache_append(cache, cb), remaining)
     end
 end
 

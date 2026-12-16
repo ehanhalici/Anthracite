@@ -3,11 +3,10 @@
 fun merge(a: GlyphSelection, b: GlyphSelection): GlyphSelection =
     case+ a.kind of
     | GlyphAll() => a
-    | GlyphMasked() => (
-            case+ b.kind of
-            | GlyphAll() => b
-            | GlyphMasked() => @{kind = GlyphMasked(), mask = a.mask lor b.mask}
-        )
+    | GlyphMasked() =>
+        case+ b.kind of
+        | GlyphAll() => b
+        | GlyphMasked() => @{kind = GlyphMasked(), mask = a.mask lor b.mask}
 
 fun owner{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),

@@ -50,11 +50,10 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
                             core.ligature,
                             iadd(component, core.component)
                         )
-                | LigatureOwner() => (
-                        case+ glyph_run_live(s, meta, node) of
-                        | @{found = false, at = _} => missing()
-                        | @{found = true, at = live} => found{n}(core, at, component)
-                    )
+                | LigatureOwner() =>
+                    case+ glyph_run_live(s, meta, node) of
+                    | @{found = false, at = _} => missing()
+                    | @{found = true, at = live} => found{n}(core, at, component)
             end
 
 implement glyph_run_association(s, meta, node) =

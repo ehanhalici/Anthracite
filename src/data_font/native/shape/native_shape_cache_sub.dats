@@ -44,11 +44,10 @@ implement native_shape_sub_cache(b, info, m, font) = let
 in
     case+ read of
     | ~None_vt() => NativeSubAccepted(NativeSubMissing())
-    | ~Some_vt(r) => (
-            case+ r of
-            | ~LayoutBoundRejected(e) => NativeSubRejected(e)
-            | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
-        )
+    | ~Some_vt(r) =>
+        case+ r of
+        | ~LayoutBoundRejected(e) => NativeSubRejected(e)
+        | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
 end
 
 implement native_shape_sub_dispose(t) =

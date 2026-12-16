@@ -210,11 +210,10 @@ implement doc_find_child(d, i, kind) = let
 in
     case+ node_ix(n, i) of
     | @{found = false, at = _} => ~1
-    | @{found = true, at = k} => (
-            case+ node_ix(n, doc_node_first_child_at(d, k)) of
-            | @{found = false, at = _} => ~1
-            | @{found = true, at = c} => doc_find_child_at(d, n, c, kind)
-        )
+    | @{found = true, at = k} =>
+        case+ node_ix(n, doc_node_first_child_at(d, k)) of
+        | @{found = false, at = _} => ~1
+        | @{found = true, at = c} => doc_find_child_at(d, n, c, kind)
 end
 
 implement doc_ver(d) = d_ver(d)
@@ -340,7 +339,7 @@ implement doc_node_fold_end_at(d, i) = let
 in
     if reg < 0 then
         0
-    else (
+    else
         case+ doc_region_row(d, reg) of
         | ~Some_vt(row) =>
             if ilt(row.fend, doc_nlines(d)) then
@@ -348,7 +347,6 @@ in
             else
                 doc_text_len(d)
         | ~None_vt() => 0
-    )
 end
 
 (* Newlines in [p, en), p < en, added to lines: the bytes read are below en <= t, and the bytes
@@ -368,12 +366,10 @@ in
             count_nl_in(d, p1, en, arith_add(lines, 1))
         else
             arith_add(lines, 1)
-    ) else (
-        if p1 < en then
-            count_nl_in(d, p1, en, lines)
-        else
-            lines
-    )
+    ) else if p1 < en then
+        count_nl_in(d, p1, en, lines)
+    else
+        lines
 end
 
 (* The lines of the range [p, en): one plus its newlines. A range outside the text counts
@@ -385,15 +381,14 @@ fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int): [r:pos | r <= t + 1] in
 in
     case+ text_ix(t1, en) of
     | @{found = false, at = _} => 1
-    | @{found = true, at = e} => (
-            case+ text_ix(t1, p) of
-            | @{found = false, at = _} => 1
-            | @{found = true, at = q} =>
-                if q < e then
-                    arith_add(count_nl_in(d, q, e, 0), 1)
-                else
-                    1
-        )
+    | @{found = true, at = e} =>
+        case+ text_ix(t1, p) of
+        | @{found = false, at = _} => 1
+        | @{found = true, at = q} =>
+            if q < e then
+                arith_add(count_nl_in(d, q, e, 0), 1)
+            else
+                1
 end
 
 implement doc_is_foldable(d, i) = let

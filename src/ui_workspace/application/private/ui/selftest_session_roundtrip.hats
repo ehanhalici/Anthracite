@@ -99,12 +99,11 @@ end
 fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
     case+ ts of
     | STabsNil() => false
-    | STabsCons(p, sc, pn, rest) => (
-            case+ rest of
-            | STabsNil() => false
-            | STabsCons(p2, sc2, pn2, rest2) =>
-                ieq(tab_pane_code(pn), 0) andalso ieq(tab_pane_code(pn2), 1)
-        )
+    | STabsCons(p, sc, pn, rest) =>
+        case+ rest of
+        | STabsNil() => false
+        | STabsCons(p2, sc2, pn2, rest2) =>
+            ieq(tab_pane_code(pn), 0) andalso ieq(tab_pane_code(pn2), 1)
 
 fun session_fields_ok(s: !Session): bool =
     case+ s of

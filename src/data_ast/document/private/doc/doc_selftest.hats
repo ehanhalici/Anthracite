@@ -141,56 +141,55 @@ fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)): void = let
 in
     case+ node_ix(nn, line_node_foldable(d, 8)) of
     | @{found = false, at = _} => ()
-    | @{found = true, at = n8} => (
-            case+ node_ix(nn, line_node_foldable(d, 10)) of
-            | @{found = false, at = _} => ()
-            | @{found = true, at = n10} => let
-                    val () = println!("=== TEST HIERARCHY (H1 and H2) ===")
-                    val () = doc_toggle(d, n10)
-                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
-                    val _ = doc_layout(d, 18)
-                    val () = println!(
-                        "Step 1 (H2 folded): L10 coll=",
-                        toggle_int(doc_node_collapsed_at(d, n10)),
-                        " L11 step=",
-                        doc_line_extent(d, 11)
-                    )
-                    val () = doc_toggle(d, n8)
-                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
-                    val _ = doc_layout(d, 18)
-                    val () = println!(
-                        "Step 2 (H1 folded): L8 coll=",
-                        toggle_int(doc_node_collapsed_at(d, n8)),
-                        " L9 step=",
-                        doc_line_extent(d, 9),
-                        " L10 step=",
-                        doc_line_extent(d, 10)
-                    )
-                    val () = doc_toggle(d, n8)
-                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
-                    val _ = doc_layout(d, 18)
-                    val () = println!(
-                        "Step 3 (H1 unfolded): L8 coll=",
-                        toggle_int(doc_node_collapsed_at(d, n8)),
-                        " L9 step=",
-                        doc_line_extent(d, 9),
-                        " L10 coll=",
-                        toggle_int(doc_node_collapsed_at(d, n10)),
-                        " L11 step=",
-                        doc_line_extent(d, 11)
-                    )
-                    val () = doc_toggle(d, n10)
-                    (* Stamps the line steps and folds the dump prints; the height is unused. *)
-                    val _ = doc_layout(d, 18)
-                    val () = println!(
-                        "Step 4 (H2 unfolded): L10 coll=",
-                        toggle_int(doc_node_collapsed_at(d, n10)),
-                        " L11 step=",
-                        doc_line_extent(d, 11)
-                    )
-                in
-                end
-        )
+    | @{found = true, at = n8} =>
+        case+ node_ix(nn, line_node_foldable(d, 10)) of
+        | @{found = false, at = _} => ()
+        | @{found = true, at = n10} => let
+                val () = println!("=== TEST HIERARCHY (H1 and H2) ===")
+                val () = doc_toggle(d, n10)
+                (* Stamps the line steps and folds the dump prints; the height is unused. *)
+                val _ = doc_layout(d, 18)
+                val () = println!(
+                    "Step 1 (H2 folded): L10 coll=",
+                    toggle_int(doc_node_collapsed_at(d, n10)),
+                    " L11 step=",
+                    doc_line_extent(d, 11)
+                )
+                val () = doc_toggle(d, n8)
+                (* Stamps the line steps and folds the dump prints; the height is unused. *)
+                val _ = doc_layout(d, 18)
+                val () = println!(
+                    "Step 2 (H1 folded): L8 coll=",
+                    toggle_int(doc_node_collapsed_at(d, n8)),
+                    " L9 step=",
+                    doc_line_extent(d, 9),
+                    " L10 step=",
+                    doc_line_extent(d, 10)
+                )
+                val () = doc_toggle(d, n8)
+                (* Stamps the line steps and folds the dump prints; the height is unused. *)
+                val _ = doc_layout(d, 18)
+                val () = println!(
+                    "Step 3 (H1 unfolded): L8 coll=",
+                    toggle_int(doc_node_collapsed_at(d, n8)),
+                    " L9 step=",
+                    doc_line_extent(d, 9),
+                    " L10 coll=",
+                    toggle_int(doc_node_collapsed_at(d, n10)),
+                    " L11 step=",
+                    doc_line_extent(d, 11)
+                )
+                val () = doc_toggle(d, n10)
+                (* Stamps the line steps and folds the dump prints; the height is unused. *)
+                val _ = doc_layout(d, 18)
+                val () = println!(
+                    "Step 4 (H2 unfolded): L10 coll=",
+                    toggle_int(doc_node_collapsed_at(d, n10)),
+                    " L11 step=",
+                    doc_line_extent(d, 11)
+                )
+            in
+            end
 end
 
 fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let

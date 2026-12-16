@@ -43,11 +43,10 @@ implement native_shape_pos_cache(b, info, m, font) = let
 in
     case+ read of
     | ~None_vt() => NativePosAccepted(NativePosMissing())
-    | ~Some_vt(r) => (
-            case+ r of
-            | ~LayoutBoundRejected(e) => NativePosRejected(e)
-            | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
-        )
+    | ~Some_vt(r) =>
+        case+ r of
+        | ~LayoutBoundRejected(e) => NativePosRejected(e)
+        | ~LayoutBoundAccepted(t) => graph(b, t, font, info.glyphs)
 end
 
 implement native_shape_pos_dispose(t) =

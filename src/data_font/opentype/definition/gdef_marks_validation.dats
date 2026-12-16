@@ -45,11 +45,10 @@ fun bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
 ): SetRead(m) =
     case+ coverage(b, s, index, count, glyphs) of
     | ~CoverageRejected(e) => SetRejected(e)
-    | ~CoverageAccepted(c) => (
-            case+ ot_coverage_bind(len, c) of
-            | ~None_vt() => SetRejected(ot_error(OtBounds(), s))
-            | ~Some_vt(bound) => SetBound(bound)
-        )
+    | ~CoverageAccepted(c) =>
+        case+ ot_coverage_bind(len, c) of
+        | ~None_vt() => SetRejected(ot_error(OtBounds(), s))
+        | ~Some_vt(bound) => SetBound(bound)
 
 fun fill
     {n,o,l,m:nat | o + l <= n}

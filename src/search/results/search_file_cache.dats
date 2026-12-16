@@ -309,11 +309,10 @@ implement search_file_cache_lookup(cache, path, now, limit) =
     else
         case+ path_length(path) of
         | ~None_vt() => CacheSkip()
-        | ~Some_vt(length) => (
-                case+ cached(cache, path, length, now) of
-                | ~Some_vt(data) => CacheHit(data)
-                | ~None_vt() => CacheMiss()
-            )
+        | ~Some_vt(length) =>
+            case+ cached(cache, path, length, now) of
+            | ~Some_vt(data) => CacheHit(data)
+            | ~None_vt() => CacheMiss()
 
 implement search_file_cache_keep(cache, path, now, data) =
     case+ path_length(path) of

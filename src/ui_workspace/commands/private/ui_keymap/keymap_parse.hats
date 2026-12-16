@@ -139,13 +139,12 @@ fun km_parse_chord_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
                 @{mods = km_set_mods(set), key = km_parse_key_name(b, i, en)}
             else
                 km_no_chord()
-        ) else (
+        ) else
             case+ km_mod_name(b, i, sep) of
             | ModCtrl() => km_parse_chord_m(b, sep + 1, en, km_add_mod(set, ModCtrl()))
             | ModAlt() => km_parse_chord_m(b, sep + 1, en, km_add_mod(set, ModAlt()))
             | ModShift() => km_parse_chord_m(b, sep + 1, en, km_add_mod(set, ModShift()))
             | ModNone() => km_no_chord()
-        )
     end
 
 fun km_parse_one_chord{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
