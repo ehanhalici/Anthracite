@@ -914,19 +914,16 @@ fun fit{m:nat}(
     val off = airlock_int(off0)
     val n = airlock_int(n0)
 in
-    if off >= 0 then (
-        if off <= m then (
-            if n >= 0 then (
-                if n <= m - off then
-                    @(true, @(off, n))
-                else
-                    @(false, @(0, 0))
-            ) else
-                @(false, @(0, 0))
-        ) else
-            @(false, @(0, 0))
-    ) else
+    if off < 0 then
         @(false, @(0, 0))
+    else if off > m then
+        @(false, @(0, 0))
+    else if n < 0 then
+        @(false, @(0, 0))
+    else if n > m - off then
+        @(false, @(0, 0))
+    else
+        @(true, @(off, n))
 end
 
 (* ---- append a source range (see mem.sats buf_append_at) ---- *)

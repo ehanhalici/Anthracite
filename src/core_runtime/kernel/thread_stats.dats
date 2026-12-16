@@ -5,6 +5,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/kernel/thread_stats.sats"
@@ -166,60 +167,54 @@ fun perf_on(): bool = k_perf_enabled() <> 0
 
 implement performance_enable(enabled) = k_perf_set_enabled(if enabled <> 0 then 1 else 0)
 
-implement performance_note(key, amount) = let
+(* The counter a key names; ~1 for a key that names none. *)
+fun counter_ix(key: int): [k:int | ~1 <= k; k < WORD_LIVE] int(k) = let
     val k = airlock_int(key)
 in
-    if perf_on() then
-        if amount > 0 then
-            if k >= 0 then
-                if k < PERF_COUNTER_COUNT then
-                    if k < WORD_LIVE then
-                        row_add(thread_stats_slot(), k, g0int2int_int_lint(amount))
-                    else
-                        ()
-                else
-                    ()
-            else
-                ()
-        else
-            ()
+    if k < 0 then
+        ~1
+    else if k >= PERF_COUNTER_COUNT then
+        ~1
     else
-        ()
+        k
 end
 
+implement performance_note(key, amount) =
+    if not(perf_on()) then
+        ()
+    else if amount <= 0 then
+        ()
+    else let
+        val k = counter_ix(key)
+    in
+        if k < 0 then
+            ()
+        else
+            row_add(thread_stats_slot(), k, g0int2int_int_lint(amount))
+    end
+
 implement performance_sum(key) = let
-    val k = airlock_int(key)
+    val k = counter_ix(key)
 in
-    if k >= 0 then (
-        if k < PERF_COUNTER_COUNT then (
-            if k < WORD_LIVE then
-                to_ull(sum_rows(k, 0, thread_stats_claimed(), 0L))
-            else
-                to_ull(0L)
-        ) else
-            to_ull(0L)
-    ) else
+    if k < 0 then
         to_ull(0L)
+    else
+        to_ull(sum_rows(k, 0, thread_stats_claimed(), 0L))
 end
 
 implement performance_value(key) = performance_sum(key)
 
 implement performance_here(key) = let
-    val k = airlock_int(key)
+    val k = counter_ix(key)
     val s = thread_stats_slot()
 in
-    if k >= 0 then (
-        if k < PERF_COUNTER_COUNT then (
-            if k < WORD_LIVE then let
-                val v = airlock_int(g0int2int_lint_int(k_stats_load(s, k)))
-            in
-                if v >= 0 then v else 0
-            end else
-                0
-        ) else
-            0
-    ) else
+    if k < 0 then
         0
+    else let
+        val v = airlock_int(g0int2int_lint_int(k_stats_load(s, k)))
+    in
+        if v >= 0 then v else 0
+    end
 end
 
 (* ---- phases (main thread only; other threads' calls are ignored) ---- *)
@@ -256,43 +251,41 @@ implement performance_mark() =
     else
         0L
 
-implement performance_mark_end(phase, t0) = let
+(* The phase a number names; ~1 for a number that names none. *)
+fun phase_ix(phase: int): [p:int | ~1 <= p; p < PHASE_SLOTS] int(p) = let
     val p = airlock_int(phase)
 in
-    if perf_on() then
-        if t0 > 0L then
-            if p >= 0 then
-                if p < PERF_PHASE_COUNT then
-                    if p < PHASE_SLOTS then
-                        if thread_is_main() then
-                            phase_record(p, t0, k_clock_ns())
-                        else
-                            ()
-                    else
-                        ()
-                else
-                    ()
-            else
-                ()
-        else
-            ()
+    if p < 0 then
+        ~1
+    else if p >= PERF_PHASE_COUNT then
+        ~1
     else
-        ()
+        p
 end
 
+implement performance_mark_end(phase, t0) =
+    if not(perf_on()) then
+        ()
+    else if t0 <= 0L then
+        ()
+    else let
+        val p = phase_ix(phase)
+    in
+        if p < 0 then
+            ()
+        else if thread_is_main() then
+            phase_record(p, t0, k_clock_ns())
+        else
+            ()
+    end
+
 fun phase_word{t:nat | t < 3}(t: int t, phase: int): ullint = let
-    val p = airlock_int(phase)
+    val p = phase_ix(phase)
 in
-    if p >= 0 then (
-        if p < PERF_PHASE_COUNT then (
-            if p < PHASE_SLOTS then
-                to_ull(k_phase_load(t, p))
-            else
-                to_ull(0L)
-        ) else
-            to_ull(0L)
-    ) else
+    if p < 0 then
         to_ull(0L)
+    else
+        to_ull(k_phase_load(t, p))
 end
 
 implement performance_phase_total(phase) = phase_word(PHASE_TOTAL, phase)

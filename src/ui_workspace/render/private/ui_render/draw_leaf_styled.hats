@@ -530,23 +530,16 @@ fun quote_prefix_in{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     prval () = doc_bounds(d)
     val [p:int] p = skip_spaces_m(d, s, e)
 in
-    if p < e then (
-        if doc_byte_at(d, p) = CHAR_GT then let
-            val next_p = (
-                if p + 1 < e then (
-                    if doc_byte_at(d, p + 1) = CHAR_SPACE then
-                        p + 2
-                    else
-                        p + 1
-                ) else
-                    p + 1
-            ): [n:int | p < n; n <= e] int(n)
-        in
-            next_p - s
-        end else
-            0
-    ) else
+    if p >= e then
         0
+    else if doc_byte_at(d, p) <> CHAR_GT then
+        0
+    else if p + 1 >= e then
+        p + 1 - s
+    else if doc_byte_at(d, p + 1) = CHAR_SPACE then
+        p + 2 - s
+    else
+        p + 1 - s
 end
 
 (* A span that is not one of the text (span_in) has no prefix. *)

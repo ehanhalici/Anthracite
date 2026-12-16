@@ -459,25 +459,23 @@ fun match_back
     sx: int(sx),
     sy: int(sy)
 ): void =
-    if x > sx then (
-        if y > sy then let
-            val i = pre + (x - 1)
-            val j = pre + (y - 1)
-            val () = (
-                if i < La then (
-                    if j < Lb then
-                        arrayptr_set_at<Link(Lb)>(map, i2sz(i), j)
-                    else
-                        ()
-                ) else
-                    ()
-            )
-        in
-            match_back(map, La, Lb, pre, x - 1, y - 1, sx, sy)
-        end else
-            ()
-    ) else
+    if x <= sx then
         ()
+    else if y <= sy then
+        ()
+    else let
+        val i = pre + (x - 1)
+        val j = pre + (y - 1)
+        val () =
+            if i >= La then
+                ()
+            else if j >= Lb then
+                ()
+            else
+                arrayptr_set_at<Link(Lb)>(map, i2sz(i), j)
+    in
+        match_back(map, La, Lb, pre, x - 1, y - 1, sx, sy)
+    end
 
 (* The path back from the end point: each row names the point of the row below it. *)
 fun backtrack

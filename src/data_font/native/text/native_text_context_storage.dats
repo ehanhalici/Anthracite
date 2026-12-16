@@ -67,22 +67,19 @@ fun slots{n:pos}(
     val s = airlock_int(start)
     val e = airlock_int(finish)
 in
-    if s >= 0 then (
-        if s < n then (
-            if e >= 0 then (
-                if e < n then
-                    Some_vt(@{
-                        before = arrayptr_get_at<ArabicBoundary>(before, i2sz(s)),
-                        after = arrayptr_get_at<ArabicBoundary>(after, i2sz(e))
-                    })
-                else
-                    None_vt()
-            ) else
-                None_vt()
-        ) else
-            None_vt()
-    ) else
+    if s < 0 then
         None_vt()
+    else if s >= n then
+        None_vt()
+    else if e < 0 then
+        None_vt()
+    else if e >= n then
+        None_vt()
+    else
+        Some_vt(@{
+            before = arrayptr_get_at<ArabicBoundary>(before, i2sz(s)),
+            after = arrayptr_get_at<ArabicBoundary>(after, i2sz(e))
+        })
 end
 
 implement native_text_context_at(contexts, start, finish) = let
