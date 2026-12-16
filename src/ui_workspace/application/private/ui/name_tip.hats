@@ -15,7 +15,7 @@ macdef NAME_TIP_MARGIN = 8
    bottom of the row); key ~1 when there is none. *)
 typedef NameTip = @{
     key = int,
-    x = int,
+    x = PxSumNat,
     top = int,
     bottom = int
 }
@@ -196,92 +196,98 @@ fun name_tip_dismiss(s: &App_record >> _): void =
 
 (* ---- Lines --------------------------------------------------------------------- *)
 
-(* One past the last space, '-', '_', '.' or '/' of text[lo, hi), or lo when it has none. *)
-fun name_tip_after(text: !Buf, lo: int, hi: int, byte: int): int = let
-    val at = buf_rfind_byte(text, airlock_int(lo), airlock_int(hi), byte)
+(* One past the last such byte of text[lo, hi), or lo when it has none. *)
+fun name_tip_after{l,h:nat | l <= h; h <= SZ_MAX}(
+    text: !Buf,
+    lo: int(l),
+    hi: int(h),
+    byte: int
+): [r:int | l <= r; r <= h] int(r) = let
+    val at = buf_rfind_byte(text, lo, hi, byte)
 in
-    if ige(at, lo) then iadd(at, 1) else lo
+    if at >= lo then arith_add(at, 1) else lo
 end
 
-fun name_tip_break(text: !Buf, lo: int, hi: int): int =
-    imax(
+(* One past the last space, '-', '_', '.' or '/' of text[lo, hi), or lo when it has none. *)
+fun name_tip_break{l,h:nat | l <= h; h <= SZ_MAX}(
+    text: !Buf,
+    lo: int(l),
+    hi: int(h)
+): [r:int | l <= r; r <= h] int(r) =
+    max(
         name_tip_after(text, lo, hi, 32),
-        imax(
+        max(
             name_tip_after(text, lo, hi, 45),
-            imax(
+            max(
                 name_tip_after(text, lo, hi, 95),
-                imax(name_tip_after(text, lo, hi, 46), name_tip_after(text, lo, hi, 47))
+                max(name_tip_after(text, lo, hi, 46), name_tip_after(text, lo, hi, 47))
             )
         )
     )
 
 (* The end of the line starting at st: as many characters as fit max_w, cut after a
    separator in its second half when there is one; at least one character. *)
-fun name_tip_line_end{n:nat}(
+fun name_tip_line_end{s,n:nat | s < n; n <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
-    st: int,
+    st: int(s),
     n: int(n),
     max_w: int,
     seg: &Buf >> _
-): int = let
+): [e:int | s < e; e <= n] int(e) = let
     val () = buffer_clear(seg)
     val () = buffer_append_range(seg, text, st, n)
     val len = buf_len(seg)
     val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), len, max_w)
 in
-    if ige(iadd(st, fit), n) then
+    if fit >= arith_sub(n, st) then
         n
-    else if ile(fit, 0) then (
-        case+ text_ix(n, st) of
-        | @{found = true, at = q} => let
-                val step = utf8_advance(text, n, q)
-            in
-                step.next
-            end
-        | @{found = false, at = _} => n
-    ) else let
-        val cut = iadd(st, fit)
-        val half = iadd(st, idiv(fit, 2))
+    else if fit <= 0 then let
+        val step = utf8_advance(text, n, st)
+    in
+        step.next
+    end else let
+        val cut = arith_add(st, fit)
+        val half = arith_add(st, arith_ndiv(fit, 2))
         val after = name_tip_break(text, half, cut)
     in
-        if igt(after, half) then after else cut
+        if after > half then after else cut
     end
 end
 
 (* The number of lines and the widest of them; left bounds the lines (each takes a byte). *)
-fun name_tip_measure{k:nat} .<k>. (
+fun name_tip_measure{k,l:nat | k + l <= SZ_MAX}{s:nat} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
-    st: int,
+    st: int(s),
     max_w: int,
     seg: &Buf >> _,
-    lines: int,
-    widest: int
-): @(int, int) = let
+    lines: int(l),
+    widest: PxNat
+): @([r:nat | r <= SZ_MAX] int(r), PxNat) = let
     val n = buf_len(text)
 in
     if left = 0 then
         @(lines, widest)
-    else if ige(st, n) then
+    else if st >= n then
         @(lines, widest)
     else let
         val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
         val w = slice_width(f, r, text, st, en, seg)
     in
-        name_tip_measure(left - 1, f, r, text, en, max_w, seg, iadd(lines, 1), imax(widest, w))
+        name_tip_measure(left - 1, f, r, text, en, max_w, seg, arith_add(lines, 1), max(widest, w))
     end
 end
 
-fun name_tip_paint{k:nat} .<k>. (
+fun name_tip_paint{k:nat}{s:nat} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
-    st: int,
+    st: int(s),
     max_w: int,
     seg: &Buf >> _,
     x: int,
@@ -291,7 +297,7 @@ fun name_tip_paint{k:nat} .<k>. (
 in
     if left = 0 then
         ()
-    else if ige(st, n) then
+    else if st >= n then
         ()
     else let
         val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
@@ -301,36 +307,38 @@ in
     end
 end
 
-fun name_tip_text_room(w: int): int =
-    imax(
+fun name_tip_text_room(w: PxPos): [m:int | 40 <= m; m <= PX_MAX] int(m) =
+    max(
         40,
-        isub(
-            imin(NAME_TIP_MAX_W, isub(w, arith_mul(NAME_TIP_MARGIN, 2))),
+        arith_sub(
+            min(NAME_TIP_MAX_W, arith_sub(w, arith_mul(NAME_TIP_MARGIN, 2))),
             arith_mul(NAME_TIP_PAD_X, 2)
         )
     )
 
 (* The box under the row, or above it when the window ends first; kept inside the window.
    bytes is the length of text: each line takes at least one byte, so it bounds the lines. *)
-fun name_tip_box{k:nat}(
+fun name_tip_box{k:nat | k <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
     seg: &Buf >> _,
     tip: NameTip,
     bytes: int(k),
-    w: int,
-    h: int
+    w: PxPos,
+    h: PxPos
 ): void = let
     val room = name_tip_text_room(w)
     val @(lines, widest) = name_tip_measure(bytes, f, r, text, 0, room, seg, 0, 0)
-    val bw = iadd(widest, arith_mul(NAME_TIP_PAD_X, 2))
+    val bw = arith_add(widest, arith_mul(NAME_TIP_PAD_X, 2))
     val bh = iadd(imul(lines, font_line_h(f)), arith_mul(NAME_TIP_PAD_Y, 2))
-    val px =
-        imax(NAME_TIP_MARGIN, imin(isub(tip.x, NAME_TIP_PAD_X), isub(w, iadd(bw, NAME_TIP_MARGIN))))
+    val px = max(
+        NAME_TIP_MARGIN,
+        min(arith_sub(tip.x, NAME_TIP_PAD_X), arith_sub(w, arith_add(bw, NAME_TIP_MARGIN)))
+    )
     val below = iadd(tip.bottom, 4)
     val py =
-        if ile(iadd(below, bh), isub(h, NAME_TIP_MARGIN)) then
+        if ile(iadd(below, bh), arith_sub(h, NAME_TIP_MARGIN)) then
             below
         else
             imax(NAME_TIP_MARGIN, isub(tip.top, iadd(bh, 4)))
@@ -360,7 +368,7 @@ in
         0,
         room,
         seg,
-        iadd(px, NAME_TIP_PAD_X),
+        arith_add(px, NAME_TIP_PAD_X),
         iadd(py, NAME_TIP_PAD_Y)
     )
 end

@@ -2,28 +2,29 @@ staload "data_font/text/font_text_draw.sats"
 
 fun ensure_index_step(pf: !Ingress | s: &App_record >> _): void = search_job_step(pf | s)
 
-fun draw_tab_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, tbuf: !Buf): void = let
+fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Buf): void = let
     val n = buf_len(tbuf)
-    val tw =
+    val tw = (
         if igt(n, 0) then
             font_width_buf(f, r, tbuf, n)
         else
             40
-    val gw = imin(UI_TAB_FIXED_WIDTH, imax(64, iadd(tw, 20)))
-    val gx = imax(4, imin(isub(w, iadd(gw, 4)), iadd(hx, 10)))
-    val gy = imax(4, iadd(hy, 8))
+    ): PxNat
+    val gw = min(UI_TAB_FIXED_WIDTH, max(64, arith_add(tw, 20)))
+    val gx = max(4, min(arith_sub(w, arith_add(gw, 4)), arith_add(hx, 10)))
+    val gy = max(4, arith_add(hy, 8))
     val () = ui_draw_shadow(r, gx, gy, gw, 24, 4)
     val () = rend_rect(r, gx, gy, gw, 24, col_menu())
     val () = ui_draw_border(r, gx, gy, gw, 24, 1, col_accent())
 in
     if igt(n, 0) then
         (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(f, r, iadd(gx, 8), iadd(gy, 3), tbuf, n, col_heading()))
+        seen_int(font_draw_buf(f, r, arith_add(gx, 8), arith_add(gy, 3), tbuf, n, col_heading()))
     else
         ()
 end
 
-fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: int): void =
+fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
         var tbuf = buf_make(64)
         val () = tabs_get_title(s.tabs, s.dragi, tbuf)
@@ -37,26 +38,39 @@ fun draw_tab_drag_split_bar(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    ox: int,
-    pw: int,
-    h: int,
+    ox: PxNat,
+    pw: Px,
+    h: PxPos,
     dp: int
 ): void = let
-    val half = idiv(pw, 2)
-    val mid = iadd(ox, half)
+    val half = px_half(pw)
+    val mid = arith_add(ox, half)
     val th = s.tb_h
     val on_bar = ilt(s.hovery, th)
-    val y0 = if on_bar then 2 else th
-    val h0 = if on_bar then isub(th, 4) else isub(h, th)
+    val y0 = (if on_bar then 2 else th): PxSumNat
+    val h0 = (
+        if on_bar then
+            arith_sub(th, 4)
+        else
+            arith_sub(h, th)
+    ): PxSum
 in
     if ieq(dp, 0) andalso ige(s.hoverx, mid) then (
         if on_bar then
-            ui_draw_border(r, iadd(mid, 4), y0, isub(pw, iadd(half, 8)), h0, 2, col_accent())
+            ui_draw_border(
+                r,
+                arith_add(mid, 4),
+                y0,
+                arith_sub(pw, arith_add(half, 8)),
+                h0,
+                2,
+                col_accent()
+            )
         else
-            draw_drop_target(f, r, mid, y0, isub(pw, half), h0, "Sag Bolmeye Tasi")
+            draw_drop_target(f, r, mid, y0, arith_sub(pw, half), h0, "Sag Bolmeye Tasi")
     ) else if ieq(dp, 1) andalso ilt(s.hoverx, mid) then (
         if on_bar then
-            ui_draw_border(r, ox, y0, isub(half, 4), h0, 2, col_accent())
+            ui_draw_border(r, ox, y0, arith_sub(half, 4), h0, 2, col_accent())
         else
             draw_drop_target(f, r, ox, y0, half, h0, "Sol Bolmeye Tasi")
     ) else
@@ -67,21 +81,21 @@ fun draw_tab_drag_overlay(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    ox: int,
-    pw: int,
-    w: int,
-    h: int
+    ox: PxNat,
+    pw: Px,
+    w: PxPos,
+    h: PxPos
 ): void =
     if is_drag_tab(s.drag) then let
-        val half = idiv(pw, 2)
-        val mid = iadd(ox, half)
+        val half = px_half(pw)
+        val mid = arith_add(ox, half)
         val th = s.tb_h
-        val eh = isub(h, th)
+        val eh = arith_sub(h, th)
         val dp = tab_pane_at(s.tab_pane, s.dragi)
         val () =
             if not(is_on(s.split)) then (
                 if ige(s.hoverx, mid) andalso ige(s.hovery, th) then
-                    draw_drop_target(f, r, mid, th, isub(pw, half), eh, "Bolunmus Sayfa Ac")
+                    draw_drop_target(f, r, mid, th, arith_sub(pw, half), eh, "Bolunmus Sayfa Ac")
                 else
                     ()
             ) else

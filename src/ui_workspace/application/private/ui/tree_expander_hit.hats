@@ -288,7 +288,7 @@ in
     @(m_st, m_en)
 end
 
-fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): int =
+fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): PxNat =
     if ige(st, en) then
         0
     else let

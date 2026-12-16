@@ -360,12 +360,12 @@ fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
 
 (* ---- Drawing ----------------------------------------------------------------------- *)
 
-fun merge_paint_wrapped{k:nat} .<k>. (
+fun merge_paint_wrapped{k:nat}{s:nat} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     text: &Buf >> _,
-    st: int,
+    st: int(s),
     w: int,
     seg: &Buf >> _,
     x: int,
@@ -377,7 +377,7 @@ fun merge_paint_wrapped{k:nat} .<k>. (
 in
     if left = 0 then
         ()
-    else if ige(st, n) then
+    else if st >= n then
         ()
     else let
         val en = name_tip_line_end(f, r, text, st, n, w, seg)

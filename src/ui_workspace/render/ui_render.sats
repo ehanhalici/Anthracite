@@ -311,7 +311,7 @@ fun tab_hover_run(
     filter: int,
     tab_pane: !Buf,
     out_ti: &int >> _,
-    out_bx: &int >> _,
+    out_bx: &PxSum >> _,
     out_over: &bool >> _
 ): void
 fun draw_focus(

@@ -178,21 +178,23 @@ fun nav_arrow_sz(hdr_h: ChromeHdrH): PxNat =
         max(UI_BREADCRUMB_ARROW_SIZE_PIXELS, arith_ndiv(hdr_h, 2))
     )
 
-fun nav_btn_w(hdr_h: ChromeHdrH): PxSumNat =
+fun nav_btn_w(hdr_h: ChromeHdrH): [w:nat | w <= PX_MAX + PX_MAX] int(w) =
     max(UI_BREADCRUMB_BTN_WIDTH, arith_add(nav_arrow_sz(hdr_h), 14))
 
-fun nav_btn_x_back(ox: int): int = iadd(ox, 8)
+fun nav_btn_x_back(ox: PxSumNat): ColumnX = arith_add(ox, 8)
 
-fun nav_btn_x_fwd(ox: int, hdr_h: ChromeHdrH): int =
-    iadd(ox, arith_add(8, arith_add(nav_btn_w(hdr_h), UI_BREADCRUMB_BTN_GAP)))
+fun nav_btn_x_fwd(ox: PxSumNat, hdr_h: ChromeHdrH): [x:nat | x <= PX_SUM_MAX + 3 * PX_MAX] int(x) =
+    arith_add(ox, arith_add(8, arith_add(nav_btn_w(hdr_h), UI_BREADCRUMB_BTN_GAP)))
 
-fun crumb_start_x(ox: int, hdr_h: ChromeHdrH): int =
-    iadd(nav_btn_x_fwd(ox, hdr_h), arith_add(nav_btn_w(hdr_h), 10))
+fun crumb_start_x(ox: PxSumNat, hdr_h: ChromeHdrH): ColumnX =
+    arith_add(nav_btn_x_fwd(ox, hdr_h), arith_add(nav_btn_w(hdr_h), 10))
 
-fun vault_trimmed_len(vault: !Buf): int = let
+fun vault_trimmed_len(vault: !Buf): [m:nat | m <= SZ_MAX] int(m) = let
     val n = buf_len(vault)
 in
-    if igt(n, 1) andalso buf_byte_is(vault, arith_sub(n, 1), CHAR_SLASH) then
+    if n <= 1 then
+        n
+    else if buf_byte_is(vault, arith_sub(n, 1), CHAR_SLASH) then
         arith_sub(n, 1)
     else
         n
@@ -206,11 +208,11 @@ fun pane_rel_file(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
     val plen = buf_len(path)
     val () =
         if igt(vlen, 0)
-            andalso igt(plen, iadd(vlen, 1))
+            andalso igt(plen, arith_add(vlen, 1))
             andalso buf_byte_is(path, vlen, CHAR_SLASH)
             andalso buf_range_eq(path, 0, vault, 0, vlen)
         then
-            buffer_append_range(dst, path, iadd(vlen, 1), plen)
+            buffer_append_range(dst, path, arith_add(vlen, 1), plen)
         else if igt(plen, 0) then
             buffer_append_all(dst, path)
         else
@@ -249,7 +251,7 @@ fun crumb_seg_width{i,e:nat | i <= e}(
     rel: !Buf,
     i: int(i),
     sl: int(e)
-): int = let
+): PxNat = let
     val slen = arith_sub(sl, i)
 in
     if slen = 0 then
@@ -330,7 +332,13 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
             ()
     end
 
-fun draw_pane_nav_buttons(f: !Font, r: !Rend, s: &App_record, ox: int, tab_idx: int): void = let
+fun draw_pane_nav_buttons(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    ox: PxSumNat,
+    tab_idx: int
+): void = let
     val bw = nav_btn_w(s.hdr_h)
     val asz = nav_arrow_sz(s.hdr_h)
     val bx = nav_btn_x_back(ox)
@@ -365,19 +373,24 @@ fun draw_pane_nav_buttons(f: !Font, r: !Rend, s: &App_record, ox: int, tab_idx: 
             rend_rrect(r, fx, by, bw, bh, 5, col_surface())
         else
             ()
-    val ax_off = idiv(isub(bw, iadd(idiv(asz, 2), 1)), 2)
-    val ay = iadd(by, idiv(isub(bh, asz), 2))
-    val () = ui_draw_icon(f, r, UI_ICON_LEFT_ARROW, iadd(bx, ax_off), ay, asz, cb)
+    val ax_off = px_half(arith_sub(bw, arith_add(arith_ndiv(asz, 2), 1)))
+    val ay = arith_add(by, px_half(arith_sub(bh, asz)))
+    val () = ui_draw_icon(f, r, UI_ICON_LEFT_ARROW, arith_add(bx, ax_off), ay, asz, cb)
 in
-    ui_draw_icon(f, r, UI_ICON_RIGHT_ARROW, iadd(fx, ax_off), ay, asz, cf)
+    ui_draw_icon(f, r, UI_ICON_RIGHT_ARROW, arith_add(fx, ax_off), ay, asz, cf)
 end
 
-fun split_btn_w(hdr_h: ChromeHdrH): PxSumNat = max(20, arith_sub(hdr_h, 6))
+fun split_btn_w(hdr_h: ChromeHdrH): [w:int | 20 <= w; w <= PX_MAX + PX_MAX] int(w) =
+    max(20, arith_sub(hdr_h, 6))
 
-fun split_btn_x(ox: int, pw: int, hdr_h: ChromeHdrH): int =
-    isub(iadd(ox, pw), arith_add(split_btn_w(hdr_h), 6))
+fun split_btn_x(
+    ox: PxSumNat,
+    pw: Px,
+    hdr_h: ChromeHdrH
+): [x:int | ~PX_SUM_MAX <= x; x <= PX_SUM_MAX + PX_SUM_MAX] int(x) =
+    arith_sub(arith_add(ox, pw), arith_add(split_btn_w(hdr_h), 6))
 
-fun draw_pane_split_button(r: !Rend, s: &App_record, ox: int, pw: int): void = let
+fun draw_pane_split_button(r: !Rend, s: &App_record, ox: PxSumNat, pw: Px): void = let
     val bw = split_btn_w(s.hdr_h)
     val bx = split_btn_x(ox, pw, s.hdr_h)
     val by = arith_add(s.tb_h, 3)
@@ -388,28 +401,35 @@ fun draw_pane_split_button(r: !Rend, s: &App_record, ox: int, pw: int): void = l
             rend_rrect(r, bx, by, bw, bw, 5, col_surface())
         else
             ()
-    val ix = iadd(bx, 5)
+    val ix = arith_add(bx, 5)
     val iy = arith_add(by, 5)
-    val iw = imax(6, arith_sub(bw, 10))
-    val ih = imax(6, arith_sub(bw, 10))
+    val iw = max(6, arith_sub(bw, 10))
+    val ih = max(6, arith_sub(bw, 10))
     val tr = col_clear()
     val () = rend_rrect_ex(r, ix, iy, iw, ih, 2, 2, 2, 2, tr, tr, 1, fg, 1)
 in
     if is_off(s.split) then
-        rend_rect(r, iadd(ix, idiv(iw, 2)), iadd(iy, 1), 1, isub(ih, 2), fg)
+        rend_rect(r, arith_add(ix, arith_ndiv(iw, 2)), arith_add(iy, 1), 1, arith_sub(ih, 2), fg)
     else
-        rend_rect(r, iadd(ix, 2), iadd(iy, idiv(ih, 2)), imax(1, isub(iw, 4)), 1, fg)
+        rend_rect(
+            r,
+            arith_add(ix, 2),
+            arith_add(iy, arith_ndiv(ih, 2)),
+            max(1, arith_sub(iw, 4)),
+            1,
+            fg
+        )
 end
 
-fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: int, pw: int, rel: !Buf): void = let
+fun draw_crumb_rel(f: !Font, r: !Rend, s: &App_record, ox: PxSumNat, pw: Px, rel: !Buf): void = let
     val rlen = buf_len(rel)
     val hy = s.tb_h
     val doc_top = doc_top_y_of(s)
     val start0 = crumb_start_x(ox, s.hdr_h)
-    val max_right = isub(split_btn_x(ox, pw, s.hdr_h), 6)
+    val max_right = arith_sub(split_btn_x(ox, pw, s.hdr_h), 6)
     (* clamp: a header shorter than the font line starts the text at the header top *)
     val ty = arith_add(hy, arith_ndiv(max(0, arith_sub(s.hdr_h, font_line_h(f))), 2))
-    val () = rend_clip_push(r, start0, hy, imax(1, isub(max_right, start0)), s.hdr_h)
+    val () = rend_clip_push(r, start0, hy, max(1, arith_sub(max_right, start0)), s.hdr_h)
     val () =
         if igt(rlen, 0) then let
             val lead = crumb_leading_offset(rel, rlen)
@@ -938,7 +958,15 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         else if sl < n then let
             val sep_w = font_width(f, r, c_str_ptr(" / "), 3)
         in
-            crumb_hit_end_m(f, r, rel, arith_add(sl, 1), n, iadd(cur_x, iadd(sw, sep_w)), click_x)
+            crumb_hit_end_m(
+                f,
+                r,
+                rel,
+                arith_add(sl, 1),
+                n,
+                iadd(cur_x, arith_add(sw, sep_w)),
+                click_x
+            )
         end else
             ~1
     end
@@ -1026,15 +1054,15 @@ fun click_crumb_rel(
     pf: !Ingress | f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    pane_ox: int,
-    pw: int,
+    pane_ox: PxSumNat,
+    pw: Px,
     click_x: int,
     rel: !Buf,
     rel_file: !Buf
 ): void = let
     val rlen = buf_len(rel)
     val start0 = crumb_start_x(pane_ox, s.hdr_h)
-    val max_right = isub(split_btn_x(pane_ox, pw, s.hdr_h), 6)
+    val max_right = arith_sub(split_btn_x(pane_ox, pw, s.hdr_h), 6)
 in
     if igt(rlen, 0) andalso ige(click_x, start0) andalso ilt(click_x, max_right) then let
         val lead = crumb_leading_offset(rel, rlen)
@@ -1058,8 +1086,8 @@ fun handle_crumb_click(
     r: !Rend,
     s: &App_record >> _,
     ts: !Tabs,
-    pane_ox: int,
-    pw: int,
+    pane_ox: PxSumNat,
+    pw: Px,
     tab_idx: int,
     click_x: int
 ): void = let
@@ -1083,8 +1111,8 @@ fun handle_pane_header_click(
     ts: Tabs,
     pane: int,
     x: int,
-    pane_ox: int,
-    pw: int
+    pane_ox: PxSumNat,
+    pw: Px
 ): Tabs = let
     val () = s.focus := toggle_of(ieq(pane, 1))
     val () = s.editor_focused := Off
@@ -1099,11 +1127,11 @@ fun handle_pane_header_click(
         else
             s.active
 in
-    if ige(x, bx) andalso ilt(x, iadd(bx, bw)) then
+    if ige(x, bx) andalso ilt(x, arith_add(bx, bw)) then
         tabs_nav_step(pf | s, ts, pane, ~1)
-    else if ige(x, fx) andalso ilt(x, iadd(fx, bw)) then
+    else if ige(x, fx) andalso ilt(x, arith_add(fx, bw)) then
         tabs_nav_step(pf | s, ts, pane, 1)
-    else if ige(x, sbx) andalso ilt(x, iadd(sbx, sbw)) then
+    else if ige(x, sbx) andalso ilt(x, arith_add(sbx, sbw)) then
         (toggle_split_pane(pf | s); ts)
     else (
         handle_crumb_click(pf | f, r, s, ts, pane_ox, pw, tab_idx, x);

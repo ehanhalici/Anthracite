@@ -1,12 +1,28 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun draw_drop_target(f: !Font, r: !Rend, x: int, y: int, w: int, h: int, text: string): void = let
+fun draw_drop_target(
+    f: !Font,
+    r: !Rend,
+    x: PxSum,
+    y: PxSum,
+    w: PxSum,
+    h: PxSum,
+    text: string
+): void = let
     val () = rend_rect(r, x, y, w, h, col_side())
-    val () = ui_draw_border(r, iadd(x, 4), iadd(y, 4), isub(w, 8), isub(h, 8), 2, col_accent())
+    val () = ui_draw_border(
+        r,
+        arith_add(x, 4),
+        arith_add(y, 4),
+        arith_sub(w, 8),
+        arith_sub(h, 8),
+        2,
+        col_accent()
+    )
     val bw = 160
     val bh = 28
-    val cx = iadd(x, idiv(isub(w, bw), 2))
-    val cy = iadd(y, idiv(isub(h, bh), 2))
+    val cx = arith_add(x, px_half(arith_sub(w, bw)))
+    val cy = arith_add(y, px_half(arith_sub(h, bh)))
     val () = ui_badge(f, r, cx, cy, text, col_bg(), col_accent())
 in
 end
@@ -212,21 +228,36 @@ in
     tabs_free(ph)
 end
 
-fun draw_tab_tooltip_buf(f: !Font, r: !Rend, w: int, th: int, bx: int, tbuf: !Buf): void = let
+fun draw_tab_tooltip_buf(
+    f: !Font,
+    r: !Rend,
+    w: PxPos,
+    th: ChromeTopH,
+    bx: PxSum,
+    tbuf: !Buf
+): void = let
     val tlen = buf_len(tbuf)
 in
     if igt(tlen, 0) then let
         val tw = font_width_buf(f, r, tbuf, tlen)
-        val pw = imax(80, arith_add(tw, 20))
+        val pw = max(80, arith_add(tw, 20))
         val ph = arith_add(font_line_h(f), 10)
-        val px = imax(8, imin(isub(w, iadd(pw, 8)), bx))
-        val py = iadd(th, 4)
+        val px = max(8, min(arith_sub(w, arith_add(pw, 8)), bx))
+        val py = arith_add(th, 4)
         val () = ui_draw_shadow(r, px, py, pw, ph, 6)
         val () =
             rend_rrect_ex(r, px, py, pw, ph, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_line(), 1)
     in
         (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(f, r, iadd(px, 10), iadd(py, 5), tbuf, tlen, col_heading()))
+        seen_int(font_draw_buf(
+            f,
+            r,
+            arith_add(px, 10),
+            arith_add(py, 5),
+            tbuf,
+            tlen,
+            col_heading()
+        ))
     end else
         ()
 end
@@ -248,7 +279,7 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
         val @(st, _) = pane_strip(s, w, mid, pane, total)
         val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
         var ti: int = ~1;
-        var bx: int = 0;
+        var bx: PxSum = 0;
         var over: bool = false
         val () = tab_hover_run(f, r, s.tabs, run, s.hoverx, flt, s.tab_pane, ti, bx, over)
     in
@@ -262,23 +293,24 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
             ()
     end
 
-fun draw_file_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, nbuf: !Buf): void = let
+fun draw_file_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, nbuf: !Buf): void = let
     val nlen = buf_len(nbuf)
-    val tw =
+    val tw = (
         if igt(nlen, 0) then
             font_width_buf(f, r, nbuf, nlen)
         else
             0
-    val gw = imax(48, iadd(tw, 16))
-    val gx = imax(4, imin(isub(w, iadd(gw, 4)), iadd(hx, 12)))
-    val gy = imax(4, iadd(hy, 8))
+    ): PxNat
+    val gw = max(48, arith_add(tw, 16))
+    val gx = max(4, min(arith_sub(w, arith_add(gw, 4)), arith_add(hx, 12)))
+    val gy = max(4, arith_add(hy, 8))
     val () = ui_draw_shadow(r, gx, gy, gw, 24, 6)
     val () =
         rend_rrect_ex(r, gx, gy, gw, 24, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_accent(), 1)
 in
     if igt(nlen, 0) then
         (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(f, r, iadd(gx, 8), iadd(gy, 3), nbuf, nlen, col_heading()))
+        seen_int(font_draw_buf(f, r, arith_add(gx, 8), arith_add(gy, 3), nbuf, nlen, col_heading()))
     else
         ()
 end
@@ -289,7 +321,7 @@ fun draw_file_drag_name(s: &App_record, pbuf: !Buf, nbuf: &Buf >> Buf): void =
     else
         base_name(pbuf, nbuf)
 
-fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: int): void =
+fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
         var pbuf = buf_make(128);
         var nbuf = buf_make(64)
@@ -302,7 +334,7 @@ fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: int): void =
     end else
         ()
 
-fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: int): void = let
+fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: PxPos): void = let
     val row = tree_source_at_y(s, s.hovery)
     val valid = ige(row, 0) andalso ilt(row, s.tn) andalso ine(row, s.dragi)
     val top_y = tree_top_y_of(s)
@@ -322,7 +354,7 @@ in
             4,
             arith_add(s.tb_h, 2),
             arith_sub(s.sidew, 8),
-            isub(isub(h, s.tb_h), 4),
+            arith_sub(arith_sub(h, s.tb_h), 4),
             1,
             col_accent()
         )
