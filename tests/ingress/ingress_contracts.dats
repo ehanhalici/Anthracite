@@ -868,6 +868,39 @@ in
     test_miss(ieq(n, 2) andalso is_cmd(c, CMD_SAVE))
 end
 
+fun named_cmd(name: string): Cmd = let
+    var b = buf_make(32)
+    val () = push_s(b, name)
+    val n = buf_len(b)
+    val cmd = keymap_cmd_by_name(b, 0, n)
+    val () = buf_free(b)
+in
+    cmd
+end
+
+(* The commands of codes 1 to n, each by the name it is written with; a command without a name
+   (text_input, a code no command has) is read by none. *)
+fun command_name_misses{n:nat} .<n>. (n: int(n), misses: Nat): Nat =
+    if n = 0 then
+        misses
+    else let
+        val cmd = cmd_of_code(n)
+        val name = keymap_cmd_name(cmd)
+        val want = if c_strlen(name) = 0 then CMD_NONE else cmd
+    in
+        command_name_misses(n - 1, misses + test_miss(is_cmd(named_cmd(name), want)))
+    end
+
+(* Every command is read by its own name, in capitals too; a name that is not exactly one of them
+   names no command. *)
+fun command_name_cases(): Nat =
+    command_name_misses(70, 0)
+        + test_miss(is_cmd(named_cmd("Caret_LEFT"), CMD_CARET_LEFT)
+            andalso is_cmd(named_cmd(""), CMD_NONE)
+            andalso is_cmd(named_cmd("caret_lef"), CMD_NONE)
+            andalso is_cmd(named_cmd("caret_leftx"), CMD_NONE)
+            andalso is_cmd(named_cmd("text_input"), CMD_NONE))
+
 (* The default keymap: Shift held does not stop Delete / Backspace (a selection made with
    Shift+arrows is deleted while Shift is still down); Ctrl+Up / Down are the paragraph motions,
    named para_up / para_down in keybindings.json. *)
@@ -906,6 +939,7 @@ fun config_cases(pf: !Ingress | dir: string): Nat =
         + invalid_field_cases()
         + missing_session_case(pf | dir)
         + keybinding_case()
+        + command_name_cases()
         + keymap_default_cases()
 
 (* ---- Phase 4: arguments, environment, clock, instance lock ---- *)
