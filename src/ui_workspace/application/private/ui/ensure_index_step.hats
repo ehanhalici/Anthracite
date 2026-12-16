@@ -387,7 +387,7 @@ implement app_trace_frames(a) =
         end
 
 (* When the next autosave is due, 0 when none is (also with autosave off). *)
-fun autosave_next_at(s: &App_record >> _): lint =
+fun autosave_next_at(s: &App_record >> _): Deadline =
     if opt_on(s.run, OptAutosaveOn) then
         autosave_deadline(s.tabs, 0L, autosave_ns(s.run.autosave_s))
     else

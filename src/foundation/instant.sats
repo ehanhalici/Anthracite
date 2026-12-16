@@ -9,6 +9,8 @@
    The profile's phase timers (core_runtime/performance.sats: performance_mark) read the
    clock inside the perf layer; their marks are telemetry and decide nothing. *)
 typedef Instant = [n:nat] lint(n)
+(* When something is due, on the same clock: an Instant plus a span. 0 or less: nothing is set. *)
+typedef Deadline = [n:int] lint(n)
 (* The same reading as whole seconds and the nanoseconds past them, for the shell's own
    int arithmetic on short spans (application work_rate): no lint operation needed. *)
 stadef TICK_NANOS = 1000000000

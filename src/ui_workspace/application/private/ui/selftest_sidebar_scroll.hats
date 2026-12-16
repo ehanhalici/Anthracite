@@ -283,7 +283,7 @@ in
 end
 
 (* A press on the search panel, as the sidebar routes it. *)
-fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: Px, y: int): void = let
+fun selftest_search_press(pf: !Ingress | s: &App_record >> _, x: Px, y: Int): void = let
     val old = s.tabs
     val () = s.tabs := TNil()
     val next = handle_search_click(pf | s, old, x, y)

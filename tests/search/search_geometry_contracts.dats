@@ -15,8 +15,11 @@ fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
     val first = ieq(search_scope_hit(g, 8, g.buttonTop), SEARCH_SCOPE_VAULT)
     val second = ieq(search_scope_hit(g, g.secondX, g.secondY), SEARCH_SCOPE_DOCUMENT)
     val gap = ieq(search_scope_hit(g, 8, isub(g.queryTop, 1)), ~1)
-    val outside = ieq(search_visible_hit(g, isub(g.resultsTop, 1), 5), ~1)
-    val after = ieq(search_visible_hit(g, iadd(g.resultsTop, imul(g.rows, g.rowHeight)), 5), ~1)
+    val outside = ieq(search_visible_hit(g, arith_sub(g.resultsTop, 1), 5), ~1)
+    val after = ieq(
+        search_visible_hit(g, airlock_int(iadd(g.resultsTop, imul(g.rows, g.rowHeight))), 5),
+        ~1
+    )
     val hit =
         if igt(g.rows, 0) then
             ieq(search_visible_hit(g, g.resultsTop, 5), 5)

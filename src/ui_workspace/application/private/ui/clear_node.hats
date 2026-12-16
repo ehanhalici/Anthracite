@@ -120,7 +120,7 @@ fun open_hit_target(
     else
         open_hit_file(pf | ts, path, active, kept)
 
-fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: int, go: Toggle): Tabs =
+fun open_hit(pf: !Ingress | s: &App_record >> _, ts: Tabs, srow: Int, go: Toggle): Tabs =
     if is_on(go) then let
         var hitfile: Buf = buf_make(OPEN_HIT_HITFILE_INITIAL_BYTES)
         val found = find_hit_file(s.hmeta, s.hits, srow, hitfile)

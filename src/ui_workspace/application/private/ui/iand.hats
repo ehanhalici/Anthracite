@@ -98,7 +98,7 @@ datatype PeekGrip =
    press held in it (grip) and the offset and double-click time of the last press there. *)
 typedef LinkPeek = @{
     state = PeekState,
-    due_ns = lint,
+    due_ns = Deadline,
     tab = int,
     node = int,
     at_x = Px,
@@ -217,14 +217,14 @@ vtypedef App_record = @{
        at all; see tabs_link_press) *)
     click_link = Toggle,
     tree_flash_row = int,
-    tree_flash_until_ns = lint,
+    tree_flash_until_ns = Deadline,
     tab_pane = Buf,
     (* the tab strips' scroll: the left (or only) pane's and the right pane's *)
     strip_l = TabStripMemo,
     strip_r = TabStripMemo,
     open_dirs = Buf,
     selected_search_row = int,
-    flash_until_ns = lint,
+    flash_until_ns = Deadline,
     (* The time of the event or frame being handled (ingress_now when it began): flash
      deadlines, double clicks and the frame's drawing read it instead of the clock. *)
     now = Instant,
@@ -275,7 +275,7 @@ vtypedef App_record = @{
     answers_stale = bool,
     (* the cut name under the pointer (name_tip.hats) *)
     tip_key = int,
-    tip_deadline_ns = lint,
+    tip_deadline_ns = Deadline,
     (* the note preview of the link under the pointer (link_peek.hats): its state, the note it
        holds, and the link's target as written (kept for the frames it is looked for again) *)
     peek = LinkPeek,

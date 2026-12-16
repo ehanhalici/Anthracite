@@ -327,7 +327,7 @@ in
         ts
 end
 
-fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, x: Px): Tabs =
+fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: Int, x: Px): Tabs =
     if ilt(row, 0) orelse ige(row, s.hn) then
         ts
     else if search_row_is_header(s.hmeta, row) then (
@@ -351,9 +351,9 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: int, 
         open_hit(pf | s, ts, row, On)
     end
 
-(* x is the pointer column (DownHit); y stays int: the self-tests click rows of the search geometry
+(* x is the pointer column (DownHit); y is no Px: the self-tests click rows of the search geometry
    (SearchPx), which is no screen coordinate bound. *)
-fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: int): Tabs = let
+fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: Int): Tabs = let
     val () = s.editor_focused := Off
     val scope = search_scope_hit(s.search_layout, x, y)
     val on_bar =

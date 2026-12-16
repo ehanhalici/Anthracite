@@ -81,9 +81,9 @@ typedef TabSaved = @{
    the note is read first, and if it is neither the base nor the editor's text the tab is
    marked in conflict instead and the three-way merge asks the user. *)
 (* The pause after the last edit before a note is written, as the settings choose it. *)
-fun autosave_ns(seconds: OptValue): lint = g0int2int_int_lint(seconds) * 1000000000L
+fun autosave_ns(seconds: OptValue): Deadline = g1int2int_int_lint(seconds) * 1000000000L
 
-fun ms_ns(ms: OptValue): lint = g0int2int_int_lint(ms) * 1000000L
+fun ms_ns(ms: OptValue): Deadline = g1int2int_int_lint(ms) * 1000000L
 
 fun note_disk(pf: !Ingress | path: !Buf): FileRead =
     ingress_read_file(pf | buffer_c_string(path), INGRESS_NOTE_MAX_BYTES)
@@ -443,7 +443,7 @@ fun note_writable{n,t:nat}(doc: !DocOf(n, t), path: !Buf): bool =
     doc_unsaved_at(doc) > 0L andalso (igt(buf_len(path), 0) orelse igt(doc_text_len(doc), 0))
 
 (* The earliest time a tab's note is due to be written, 0 when none is. *)
-fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: lint, delay: lint): lint =
+fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Deadline): Deadline =
     case+ ts of
     | TNil() => due
     | TCons(doc, path, _, _, rest) => let
@@ -462,7 +462,7 @@ fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: lint, delay: lint): li
                     at + delay
                 else
                     due
-            ): lint
+            ): Deadline
         in
             autosave_deadline(rest, next, delay)
         end

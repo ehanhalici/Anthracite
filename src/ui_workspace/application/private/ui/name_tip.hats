@@ -146,7 +146,7 @@ fun name_tip_find(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): Nam
         name_tip_none()
 
 (* When a wait of ms milliseconds that begins now ends. *)
-fun due_after(s: &App_record, ms: OptValue): lint = s.now + ms_ns(ms)
+fun due_after(s: &App_record, ms: OptValue): Deadline = s.now + ms_ns(ms)
 
 (* A second press is a double click within window ms of the first (prev_ns > 0: one is tracked) and
    within tol pixels of it on each axis; a surface that tracks the place its own way uses
@@ -171,7 +171,7 @@ fun click_is_double(
         andalso ile(iabs(isub(y, prev_y)), tol)
 
 (* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. *)
-fun tip_due_at(s: &App_record): lint = due_after(s, s.run.tip_ms)
+fun tip_due_at(s: &App_record): Deadline = due_after(s, s.run.tip_ms)
 
 (* Another row restarts the wait; the same row's wait runs out at its deadline. *)
 fun name_tip_track(s: &App_record >> _, key: int): void =

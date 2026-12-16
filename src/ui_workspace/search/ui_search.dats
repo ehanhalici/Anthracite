@@ -44,23 +44,22 @@ fun hit_head_run{c,k:nat | 16 * (k + 1) <= c; c <= SZ_MAX} .<k>. (
         hit_head_run(hmeta, r - 1)
 
 fun hit_rows{c:nat | c <= SZ_MAX}(hmeta: !BufN(c)): [n:nat | 16 * n <= c] int(n) =
-    ndiv_g1int_int1(bufn_len(hmeta), 16)
+    bufn_len(hmeta) / 16
 
 fun hit_copy_file{c:nat | c <= SZ_MAX}(
     hmeta: !BufN(c),
     hits: !Buf,
-    row: int,
+    row: Int,
     dst: &Buf >> _
 ): bool = let
     val n = hit_rows(hmeta)
-    val r = airlock_int(row)
 in
-    if r < 0 then
+    if row < 0 then
         false
-    else if r >= n then
+    else if row >= n then
         false
     else let
-        val head = hit_head_run(hmeta, r)
+        val head = hit_head_run(hmeta, row)
     in
         if head >= 0 then let
             val off = bufn_get32(hmeta, 4 * head + 1)

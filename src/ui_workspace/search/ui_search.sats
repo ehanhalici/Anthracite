@@ -3,6 +3,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
 
 macdef SEARCH_SCOPE_VAULT = 0
@@ -34,7 +35,7 @@ typedef SearchGeometry = @{
     statusTop = SearchPx,
     resultsTop = SearchPx,
     rowHeight = SearchRowH,
-    rows = [r:nat] int(r)
+    rows = PxNat
 }
 
 fun search_geometry(line_height: PxSumNat, width: PxPos, height: PxNat): SearchGeometry
@@ -47,13 +48,13 @@ fun search_geometry_ex(
 (* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
 fun search_scope_hit(geometry: SearchGeometry, x: int, y: int): [r:int | r >= ~1; r <= 1] int(r)
 (* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows or the
-   scroll is negative (logged). *)
-fun search_visible_hit(geometry: SearchGeometry, y: int, scroll: int): [r:int | r >= ~1] int(r)
+   scroll is outside 0..SZ_MAX (logged). *)
+fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: int): [r:int | r >= ~1] int(r)
 (* Milliseconds until the flash ends (rounded up), 0 once it has ended, or ~1 when no flash is set. *)
-fun search_flash_wait(now: lint, deadline: lint): [r:int | r >= ~1] int(r)
+fun search_flash_wait(now: Instant, deadline: Deadline): [r:int | r >= ~1; r <= 1000] int(r)
 
 (* True when the row's file header was found: its path is then in dst (empty otherwise). *)
-fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: int, dst: &Buf >> _): bool
+fun find_hit_file(hmeta: &Buf >> _, hits: !Buf, row: Int, dst: &Buf >> _): bool
 (* Path of the generated case map literal patterns are compiled with, in the text data
    directory generated (core_runtime text_engine_startup workspace_text_location). *)
 fun search_case_map_path(generated: string, dst: &Buf >> _): void

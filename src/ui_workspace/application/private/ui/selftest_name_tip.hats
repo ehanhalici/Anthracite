@@ -81,7 +81,10 @@ in
 end
 
 (* What the loop is told while the box is due `ahead` nanoseconds from now. *)
-fun selftest_tip_wait(pf: !Ingress | state: App_record, ahead: lint): @(App_record, bool, int) = let
+fun selftest_tip_wait(
+    pf: !Ingress | state: App_record,
+    ahead: Deadline
+): @(App_record, bool, int) = let
     var app = APP(state)
     val () =
         case+ app of

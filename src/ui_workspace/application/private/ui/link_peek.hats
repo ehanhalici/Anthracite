@@ -79,7 +79,7 @@ fun peek_keeps(p: LinkPeek, x: int, y: int): bool =
     peek_on_link(p, x, y) orelse peek_on_box(p, x, y)
 
 (* When a wait or a closing that begins now ends. *)
-fun peek_due_at(s: &App_record): lint = due_after(s, PEEK_DELAY_MS)
+fun peek_due_at(s: &App_record): Deadline = due_after(s, PEEK_DELAY_MS)
 
 (* The pointer rests at (x, y) from now: the wait for the link under it starts again. *)
 fun link_peek_wait(s: &App_record >> _, x: Px, y: Px): void = let
@@ -138,7 +138,7 @@ in
 end
 
 (* When the wait or the closing ends (0 when none is set), and whether it has ended at now. *)
-fun link_peek_due_at(s: &App_record): lint =
+fun link_peek_due_at(s: &App_record): Deadline =
     if peek_is_timed(s.peek) then
         s.peek.due_ns
     else

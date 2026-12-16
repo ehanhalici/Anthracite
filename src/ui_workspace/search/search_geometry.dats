@@ -2,9 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 #include "foundation/quotient.hats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
@@ -13,7 +15,6 @@ macdef SEARCH_PADDING_PIXELS = 8
 macdef SEARCH_GAP_PIXELS = 6
 macdef SEARCH_HEADER_INSET_PIXELS = 4
 macdef SEARCH_BUTTON_LABEL_EMS = 6
-macdef NANOSECONDS_PER_MILLISECOND = 1000000L
 
 (* Half the room beside the buttons, truncated toward 0 as C divides: ~1 when the room is ~2. *)
 fun half_room{d:int | ~2 <= d; d <= PX_MAX}(d: int(d)): SearchButtonW =
@@ -102,46 +103,56 @@ implement search_scope_hit(g, x, y) =
     else
         ~1
 
-(* Above the results is no row. A scroll below 0 cannot name a row: it is rejected visibly, never
-   turned into some row. The row height is at least 15 (SearchRowH), so a row below the results top
-   is natural. *)
-implement search_visible_hit(g, y, scroll) = let
-    val sc = airlock_int(scroll)
-    val dy = airlock_int(isub(y, g.resultsTop))
+fun scroll_rejected(reason: string, scroll: int): int(~1) = let
+    val () =
+        println!("event=search_visible_hit status=rejected reason=", reason, " scroll=", scroll)
 in
-    if dy < 0 then
+    ~1
+end
+
+(* Above the results is no row. A scroll below 0 or above SZ_MAX cannot name a row: it is rejected
+   visibly, never turned into some row. This is the one gate of the scroll, which the scroll bar
+   hands over as a plain int. The row height is at least 15 (SearchRowH), and a row below the
+   results top is natural. *)
+implement search_visible_hit(g, y, scroll) = let
+    val top = g.resultsTop
+in
+    if y < top then
         ~1
-    else if sc < 0 then let
-        val () = println!(
-            "event=search_visible_hit status=rejected reason=negative_scroll scroll=",
-            scroll
-        )
+    else let
+        val sc = airlock_int(scroll)
+        val row = quotient(y - top, g.rowHeight)
+        val rows = g.rows
     in
-        ~1
-    end else let
-        val row = quotient(dy, g.rowHeight)
-    in
-        if row >= g.rows then ~1 else sc + row
+        if sc < 0 then
+            scroll_rejected("negative_scroll", scroll)
+        else if sc > SZ_MAX_VALUE then
+            scroll_rejected("scroll_above_limit", scroll)
+        else if row < rows then
+            sc + row
+        else
+            ~1
     end
 end
 
+(* The whole milliseconds that cover n nanoseconds, n at most a second. *)
+fun ms_covering{n:nat | n <= 1000000000}(n: llint(n)): [m:nat | m <= 1000] int(m) = let
+    prval [q:int,r:int] pdm = divmod_istot{n + 999999,1000000}()
+    prval () = divmod_mul_elim(pdm)
+in
+    int_of_llint(llint_ndiv(llint_add(n, 999999LL), 1000000LL))
+end
+
+(* A flash lasts SEARCH_FLASH_DURATION_NS, so a deadline further away than that waits as long as a
+   whole flash. The far case is tested first, against the deadline: the difference taken after it
+   is below a flash and fits. The subtraction of the test stays checked: the type of a Deadline
+   does not say that a lint is 64 bits. *)
 implement search_flash_wait(now, deadline) =
     if deadline <= 0L then
         ~1
     else if now >= deadline then
         0
-    else let
-        val ms = airlock_int(g0int2int_lint_int((min(deadline - now, SEARCH_FLASH_DURATION_NS)
-            + NANOSECONDS_PER_MILLISECOND
-            - 1L)
-            / NANOSECONDS_PER_MILLISECOND))
-    in
-        if ms >= 0 then
-            ms
-        else let
-            val () =
-                println!("event=search_flash_wait status=rejected reason=negative_wait value=", ms)
-        in
-            0
-        end
-    end
+    else if now <= deadline - SEARCH_FLASH_DURATION_NS then
+        1000
+    else
+        ms_covering(llint_sub(g1int2int_lint_llint(deadline), g1int2int_lint_llint(now)))
