@@ -1178,9 +1178,9 @@ in
             12,
             g.ch,
             Vertical,
-            total,
+            llint_of_any_int(total),
             g.ch,
-            s.settings_scroll,
+            llint_of_any_int(s.settings_scroll),
             Off,
             toggle_of(is_drag_settings_scroll(s.drag))
         )

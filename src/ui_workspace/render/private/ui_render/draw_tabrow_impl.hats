@@ -345,7 +345,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     oy: int,
     pw: PxNat,
     ph: PxPos,
-    sc: int,
+    sc: DocY,
     lh: PxNat,
     vault: !Buf,
     c: &Cache >> _,
@@ -355,11 +355,11 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     sdrag: Toggle,
     hovy: int,
     look: EditorLook,
-    out_h: &int >> _
-): int =
+    out_h: &DocY >> _
+): DocY =
     if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(c, path))
     then (
-        out_h := 0;
+        out_h := 0LL;
         draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch);
         sc
     ) else
@@ -394,17 +394,15 @@ fun pending_anchor_scroll{nD1,tD1:nat}(
     lh: PxNat,
     vault: !Buf,
     cache: &Cache >> _,
-    scroll: int,
+    scroll: DocY,
     mode: ViewMode,
-    scratch: &Buf >> _,
     cols: TextColumns
-): int = let
+): DocY = let
     val line = doc_take_jump(doc)
 in
     if ilt(line, 0) then
         scroll
     else let
-        val colx = editor_colx(f, r, ox, pw, cols)
         val width = editor_colw(f, r, ox, pw, cols)
         val line_height = font_pane_document_line_px(f, lh)
         (* Anchor the viewport on the target so a deferred document shapes the band
@@ -414,7 +412,7 @@ in
             active = state.enabled,
             document = doc_identity(doc),
             anchorLine = line,
-            scroll = arith_sub(arith_ndiv(line_height, 2), arith_ndiv(ph, 2)),
+            scroll = llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2)),
             height = ph,
             foreground = true,
             childDelta = 0,
@@ -423,14 +421,16 @@ in
         val () = work_set_scope(cache, scope)
         val raw_height = prepare_document_layout(f, doc, cache, r, vault, line_height, width, mode)
         val () = work_set_scope(cache, state.scope)
-        val target_y =
+        val target_y = (
             if visual_layout_refresh(f, r, doc) then let
-                val pt = visual_caret_point(f, doc, colx, 0, 0LL, line_height, scratch)
+                val row = visual_caret_row(doc)
             in
-                pt.y
+                row.y
             end else
-                doc_line_y(doc, line)
-        val centered = isub(iadd(target_y, idiv(line_height, 2)), idiv(ph, 2))
+                doc_line_top(doc, line)
+        ): DocY
+        val centered =
+            target_y + llint_of_int(arith_ndiv(line_height, 2)) - llint_of_int(arith_ndiv(ph, 2))
     in
         if cache_memo_unanswered(cache) then let
             (* The layout was made without an answer the shell has yet to give (an embed, an image):
@@ -439,8 +439,8 @@ in
         in
             scroll
         end else
-            (* clamp: a document shorter than a line has no scroll range, and a caret less than half a pane from the top centers at 0 *)
-            imin(imax(0, arith_sub(raw_height, line_height)), imax(0, centered))
+            (* a caret less than half a pane from the top centers at 0 *)
+            follow_clamp(centered, raw_height, line_height)
     end
 end
 
@@ -463,7 +463,7 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
     sdrag: Toggle,
     hovy: int,
     look: EditorLook,
-    out_h: &int >> _
+    out_h: &DocY >> _
 ): void =
     case+ ts of
     | TNil() => ()
@@ -505,7 +505,6 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
                 c,
                 sc,
                 viewmode,
-                scratch,
                 look.columns
             )
             val () =
@@ -587,7 +586,7 @@ in
 end
 
 implement draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) = let
-    var dummy_h: int = 0
+    var dummy_h: DocY = 0LL
 in
     draw_focus_pane(
         f,

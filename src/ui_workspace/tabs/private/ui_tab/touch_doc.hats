@@ -1,11 +1,10 @@
 fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
     case+ ts of
     | ~TNil() => ()
-    | ~TCons(doc, path, title, sc, rest) => let
+    | ~TCons(doc, path, title, _, rest) => let
             val () = doc_free(doc)
             val () = buf_free(path)
             val () = buf_free(title)
-            val () = seen_int(sc) (* a scroll offset owns nothing to release *)
         in
             tabs_free_walk(rest)
         end
@@ -67,11 +66,10 @@ in
     end
 end
 
-fun drop_head(doc: Doc, path: Buf, title: Buf, sc: int, rest: Tabs): Tabs = let
+fun drop_head(doc: Doc, path: Buf, title: Buf, rest: Tabs): Tabs = let
     val () = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)
-    val () = seen_int(sc) (* the closed tab's scroll offset is dropped with it *)
 in
     rest
 end
@@ -85,7 +83,7 @@ fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int(i
             prval () = fold@(ts)
         in
             case+ ts of
-            | ~TCons(doc, path, title, sc, tail) => ts := drop_head(doc, path, title, sc, tail)
+            | ~TCons(doc, path, title, _, tail) => ts := drop_head(doc, path, title, tail)
             | ~TNil() => ts := TNil()
         end else let
             val () = tabs_drop_at(rest, i - 1)
@@ -119,7 +117,7 @@ fun tabs_append_at{n:nat} .<n>. (
     doc: Doc,
     path: Buf,
     title: Buf,
-    sc: int
+    sc: DocY
 ): void =
     case+ ts of
     | ~TNil() => ts := TCons(doc, path, title, sc, TNil())
@@ -130,7 +128,7 @@ fun tabs_append_at{n:nat} .<n>. (
             ()
         end
 
-fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs = let
+fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs = let
     var cells = ts
     val () = tabs_append_at(cells, doc, path, title, sc)
 in
@@ -139,7 +137,7 @@ end
 
 implement tabs_append(ts, doc, path, title, sc) = tabs_append_impl(ts, doc, path, title, sc)
 
-implement tabs_add(ts, doc, path, title) = tabs_append_impl(ts, doc, path, title, 0)
+implement tabs_add(ts, doc, path, title) = tabs_append_impl(ts, doc, path, title, 0LL)
 
 (* Tab idx gets the new document (scroll 0); past the end it is appended. *)
 fun tabs_replace_at{n,i:nat} .<n>. (
@@ -150,7 +148,7 @@ fun tabs_replace_at{n,i:nat} .<n>. (
     title: Buf
 ): void =
     case+ ts of
-    | ~TNil() => ts := TCons(doc, path, title, 0, TNil())
+    | ~TNil() => ts := TCons(doc, path, title, 0LL, TNil())
     | @TCons(d, p, t, sc, rest) =>
         if idx = 0 then let
             val () = doc_free(d)
@@ -159,7 +157,7 @@ fun tabs_replace_at{n,i:nat} .<n>. (
             val () = d := doc
             val () = p := path
             val () = t := title
-            val () = sc := 0
+            val () = sc := 0LL
             prval () = fold@(ts)
         in
             ()

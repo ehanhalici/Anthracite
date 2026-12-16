@@ -6,6 +6,8 @@
 staload "mem.sats"
 staload "os/fs_buf.sats"
 staload "airlock.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
 staload "flag.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -25,6 +27,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tabs/ui_tab_history.sats"
+staload "ui_workspace/widgets/ui_widgets.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/commands/ui_menu.sats"
@@ -258,21 +261,22 @@ in
     (png + bmp) + jpeg + malformed + (png_malformed() + bmp_malformed()) + test_resize(root)
 end
 
-fun session_tab(name: string, rest: Tabs): Tabs = let
+fun session_tab(name: string, scroll: DocY, rest: Tabs): Tabs = let
     var path: Buf = buf_make(TEST_BUFFER_BYTES)
     val () = buffer_append_string(path, name)
 in
-    tabs_append(rest, doc_open(), path, buf_make(0), 0)
+    tabs_append(rest, doc_open(), path, buf_make(0), scroll)
 end
 
-(* Two tabs (the second in the right pane), so the saved indices are checked against them. *)
+(* Two tabs (the second in the right pane), so the saved indices are checked against them. The
+   second is scrolled further than the session file holds. *)
 fun save_session(pf: !Ingress | vault: string): void = let
     val () = config_set_active_vault(pf | vault)
     var panes: Buf = buf_make(4)
     val () = buf_push(panes, 0)
     val () = buf_push(panes, 1)
     var directories: Buf = buf_make(TEST_BUFFER_BYTES)
-    val tabs: Tabs = session_tab("b.md", session_tab("a.md", TNil()))
+    val tabs: Tabs = session_tab("b.md", 5000000000LL, session_tab("a.md", 7LL, TNil()))
     val () = buffer_append_string(directories, "folder\n")
     val () = config_save_session(
         pf | vault,
@@ -299,6 +303,16 @@ fun tab_count{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
       STabsNil() => acc
     | STabsCons(p, sc, pn, rest) => tab_count(rest, iadd(acc, 1))
 
+(* The scrolls save_session stored: kept as they were, the one past an int as the greatest int. *)
+fun tab_scrolls_ok{n:nat}(ts: !SessionTabs(n)): bool =
+    case+ ts of
+    | STabsNil() => false
+    | STabsCons(_, first, _, rest) => (
+            case+ rest of
+            | STabsNil() => false
+            | STabsCons(_, second, _, _) => first = 7LL andalso second = 2147483647LL
+        )
+
 fun session_ok(s: !Session): bool =
     case+ s of
     | SessionOf(
@@ -323,7 +337,7 @@ fun session_ok(s: !Session): bool =
                   Some_vt(i) => ieq(i, 1)
                 | None_vt() => false
             ): bool
-            val tabs_ok = ieq(tab_count(tabs, 0), 2)
+            val tabs_ok = ieq(tab_count(tabs, 0), 2) andalso tab_scrolls_ok(tabs)
         in
             ieq(pixels, SESSION_FONT_PIXELS)
                 andalso ieq(doc_pixels, SESSION_DOC_FONT_PIXELS)
@@ -928,7 +942,7 @@ fun cut_tab(): Tabs = let
     var d: Doc = doc_open()
     val () = doc_insert(d, c_str_ptr(CUT_TEXT), c_strlen(CUT_TEXT))
 in
-    tabs_append(TNil(), d, buf_make(0), buf_make(0), 0)
+    tabs_append(TNil(), d, buf_make(0), buf_make(0), 0LL)
 end
 
 fun buf_is(b: !Buf, want: string): bool = let
@@ -1149,16 +1163,23 @@ end
 fun history_back_check(hl0: TabHistList, err: &Nat >> _): TabHistList = let
     val p3 = make_path_buf("/v/dir/c.md");
     var out = buf_make(64)
-    var osc = 0: int;
+    var osc: DocY = 0LL;
     var oc = 0: int
-    val @(hl1, ok) = tab_hist_back(hl0, 0, p3, 45, 11, out, osc, oc)
+    val @(hl1, ok) = tab_hist_back(hl0, 0, p3, 45LL, 11, out, osc, oc)
     val out_ok = ieq(c_strcmp(buffer_c_string(out), "/v/dir/b.md"), 0)
-    val good = ok andalso out_ok andalso ieq(osc, 30) andalso ieq(oc, 9)
+    val good = ok andalso out_ok andalso osc = 30LL andalso ieq(oc, 9)
     val () = err := (err + (check(good)))
     val () = buf_free(p3);
     val () = buf_free(out)
 in
     hl1
+end
+
+(* Place i of a walk as the scroll it is kept with. *)
+fun place_scroll(i: int): DocY = let
+    val s = llint_of_any_int(i)
+in
+    if s > 0LL then s else 0LL
 end
 
 (* Place i in note p is left for place i + 1 in note q, n times. *)
@@ -1173,7 +1194,7 @@ fun history_walk_on{n:nat} .<n>. (
         hl
     else let
         val next = iadd(i, 1)
-        val hl1 = tab_hist_push(hl, 0, p, i, i, q, next, next)
+        val hl1 = tab_hist_push(hl, 0, p, place_scroll(i), i, q, place_scroll(next), next)
     in
         history_walk_on(hl1, p, q, next, n - 1)
     end
@@ -1190,20 +1211,20 @@ fun history_walk_back{n:nat} .<n>. (
         @(hl, steps, at)
     else let
         var out = buf_make(64)
-        var osc = 0: int;
+        var osc: DocY = 0LL;
         var oc = 0: int
-        val @(hl1, ok) = tab_hist_back(hl, 0, p, at, at, out, osc, oc)
+        val @(hl1, ok) = tab_hist_back(hl, 0, p, place_scroll(at), at, out, osc, oc)
         val () = buf_free(out)
     in
         if ok then
-            history_walk_back(hl1, p, osc, iadd(steps, 1), n - 1)
+            history_walk_back(hl1, p, docpx_offset(osc, 0LL), iadd(steps, 1), n - 1)
         else
             @(hl1, steps, at)
     end
 
 (* 71 places: the oldest seven went, 63 steps back reach place 7 and no further. *)
 fun history_limit_check(p: !Buf, q: !Buf): Nat = let
-    val hl = tab_hist_add(THNil(), p, 0, 0)
+    val hl = tab_hist_add(THNil(), p, 0LL, 0)
     val hl0 = history_walk_on(hl, p, q, 0, 70)
     val newest = not(tab_hist_can_forward(hl0, 0))
     val @(hl1, steps, at) = history_walk_back(hl0, p, 70, 0, 100)
@@ -1215,8 +1236,8 @@ end
 
 fun empty_history_replace_check(p1: !Buf): Nat = let
     var emp = buf_make(8)
-    val hl_e0 = tab_hist_add(THNil(), emp, 0, 0)
-    val hl_e1 = tab_hist_push(hl_e0, 0, emp, 0, 0, p1, 0, 0)
+    val hl_e0 = tab_hist_add(THNil(), emp, 0LL, 0)
+    val hl_e1 = tab_hist_push(hl_e0, 0, emp, 0LL, 0, p1, 0LL, 0)
     val ok = not(tab_hist_can_back(hl_e1, 0))
     val () = tab_hist_free(hl_e1)
     val () = buf_free(emp)
@@ -1281,6 +1302,46 @@ in
     text_filter_contracts() + check(min_ok andalso big_ok andalso r_sm andalso r_lg)
 end
 
+(* A thumb and the scroll its start is dragged back to. *)
+fun thumb_is(thumb: ScrollThumb, off: int, len: int): Nat =
+    check(ieq(thumb.off, off) andalso ieq(thumb.len, len))
+
+(* A scroll bar's thumb: as before on a short document, and by its share of the track on one whose
+   height times the track passes 32 bits, or whose height itself does. *)
+fun scroll_bar_contracts(): Nat = let
+    val short =
+        thumb_is(scroll_thumb(600, 2400LL, 600LL, 900LL), 225, 150)
+            + thumb_is(scroll_thumb(600, 2400LL, 600LL, ~5LL), 0, 150)
+            + thumb_is(scroll_thumb(600, 2400LL, 600LL, 9999LL), 450, 150)
+            + thumb_is(scroll_thumb(10, 2400LL, 600LL, 900LL), 0, 18)
+            + check(scroll_at_thumb(600, 2400LL, 600LL, 225LL) = 900LL)
+            + check(scroll_at_thumb(600, 2400LL, 600LL, ~1LL) = 0LL)
+            + check(scroll_at_thumb(600, 2400LL, 600LL, 451LL) = 1800LL)
+    val long =
+        thumb_is(scroll_thumb(800, 5400000LL, 800LL, 2699600LL), 391, 18)
+            + check(scroll_at_thumb(800, 5400000LL, 800LL, 391LL) = 2699600LL)
+            + thumb_is(scroll_thumb(818, 8000000800LL, 800LL, 4000000000LL), 400, 18)
+            + check(scroll_at_thumb(818, 8000000800LL, 800LL, 400LL) = 4000000000LL)
+in
+    short + long
+end
+
+(* A tab's scroll moves past an int and stays inside the document. *)
+fun tab_scroll_contracts(): Nat = let
+    val ts = tabs_append(TNil(), doc_open(), buf_make(0), buf_make(0), 2147483000LL)
+    val down = tabs_scroll(ts, 0, 1000, 9000000000LL)
+    val past = check(tabs_get_scroll(down, 0) = 2147484000LL)
+    val stopped = tabs_scroll(down, 0, 1000, 2147484500LL)
+    val end_ok = check(tabs_get_scroll(stopped, 0) = 2147484500LL)
+    val above = tabs_scroll(tabs_set_scroll(stopped, 0, 40LL), 0, ~41, 9000000000LL)
+    val top_ok = check(tabs_get_scroll(above, 0) = 0LL)
+    val set = tabs_set_scroll(above, 0, ~3LL)
+    val set_ok = check(tabs_get_scroll(set, 0) = 0LL andalso tabs_get_scroll(set, 1) = 0LL)
+    val () = tabs_free(set)
+in
+    past + end_ok + top_ok + set_ok
+end
+
 fun history_contracts(): Nat = let
     var err: Nat = 0
     val p1 = make_path_buf("/v/dir/a.md");
@@ -1291,12 +1352,12 @@ fun history_contracts(): Nat = let
     val new_p = make_path_buf("/v/moved")
     val err_e = empty_history_replace_check(p1) + history_limit_check(p1, p2)
     val err_c = chrome_and_readable_contracts()
-    val hl0 = tab_hist_add(THNil(), p1, 10, 5)
-    val hl1 = tab_hist_push(hl0, 0, p1, 20, 7, p2, 0, 0)
-    val hl2 = tab_hist_push(hl1, 0, p2, 30, 9, p3, 0, 0)
+    val hl0 = tab_hist_add(THNil(), p1, 10LL, 5)
+    val hl1 = tab_hist_push(hl0, 0, p1, 20LL, 7, p2, 0LL, 0)
+    val hl2 = tab_hist_push(hl1, 0, p2, 30LL, 9, p3, 0LL, 0)
     val hl3 = history_back_check(hl2, err)
     val mid_ok = tab_hist_can_back(hl3, 0) andalso tab_hist_can_forward(hl3, 0)
-    val hl4 = tab_hist_push(hl3, 0, p2, 31, 8, p4, 0, 0)
+    val hl4 = tab_hist_push(hl3, 0, p2, 31LL, 8, p4, 0LL, 0)
     val trunc_ok = tab_hist_can_back(hl4, 0) andalso not(tab_hist_can_forward(hl4, 0))
     val hl5 = tab_hist_rename_prefix(hl4, old_p, new_p)
     val hl6 = tab_hist_drop(tab_hist_move(tab_hist_clone(hl5, 0), 0, 1), 0)
@@ -1528,7 +1589,7 @@ fun run(pf: !Ingress | mode: string, root: string): Nat =
     else if ieq(c_strcmp(mode, "keymap"), 0) then
         keymap_contracts(pf | )
     else if ieq(c_strcmp(mode, "history"), 0) then
-        history_contracts()
+        history_contracts() + tab_scroll_contracts() + scroll_bar_contracts()
     else if ieq(c_strcmp(mode, "merge"), 0) then
         merge_contracts()
     else

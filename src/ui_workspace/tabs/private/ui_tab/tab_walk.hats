@@ -9,7 +9,7 @@ extern fun{a:vt@ype} tab_get$work(
     doc: &Doc >> Doc,
     path: &Buf >> _,
     title: &Buf >> _,
-    scroll: &int >> _
+    scroll: &DocY >> _
 ): a
 
 extern fun{a:vt@ype} tab_get$none(): a
@@ -43,7 +43,7 @@ extern fun{} tab_at$work(
     doc: &Doc >> Doc,
     path: &Buf >> _,
     title: &Buf >> _,
-    scroll: &int >> _
+    scroll: &DocY >> _
 ): void
 
 fun{} tabs_at(ts: Tabs, idx: int): Tabs = let

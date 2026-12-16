@@ -208,7 +208,7 @@ fun link_press_m{i:nat} .<i>. (
     | TNil() => false
     | TCons(doc, _, _, scroll, rest) =>
         if idx = 0 then
-            link_press_doc(f, r, doc, x, y, ox, oy, pw, llint_of_any_int(scroll), lh, scratch)
+            link_press_doc(f, r, doc, x, y, ox, oy, pw, scroll, lh, scratch)
         else
             link_press_m(f, r, rest, idx - 1, x, y, ox, oy, pw, lh, scratch)
 

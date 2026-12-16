@@ -847,9 +847,9 @@ in
             8,
             arith_sub(h, g.resultsTop),
             Vertical,
-            total,
+            llint_of_any_int(total),
             g.rows,
-            s.hscroll,
+            llint_of_any_int(s.hscroll),
             toggle_of(hover),
             toggle_of(dragged)
         )
@@ -1150,9 +1150,9 @@ in
             8,
             visible_h,
             Vertical,
-            total,
+            llint_of_any_int(total),
             rows,
-            s.treescroll,
+            llint_of_any_int(s.treescroll),
             toggle_of(shover),
             toggle_of(sdrag)
         )

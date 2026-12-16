@@ -4,6 +4,7 @@
    The loop is: refresh before a frame, draw, and while the frame made requests, answer them
    and draw it again; after an event, answer what the event asked. *)
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "mem.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -58,4 +59,4 @@ fun render_prepare{nD1,tD1:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): [h:nat] int(h)
+): DocPx

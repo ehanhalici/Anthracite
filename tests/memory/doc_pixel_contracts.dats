@@ -98,11 +98,28 @@ in
         + expect("offset_highest", llint_of_int(docpx_offset(0LL, top)), ~1073741824LL)
 end
 
+(* whole * part / unit is exact where the product itself passes 64 bits, and stays within whole. *)
+fun scalings{k:int | k == 1}(k: int(k)): Errors(6) = let
+    val one = llint_of_int(k)
+    val top = one * 1152921504606846976LL
+    val both = top + top
+    val half = one * 1073741824LL
+    val part = half + half
+in
+    expect("scaled_small", docpx_scaled(one * 700LL, one * 37LL, one * 1000LL), 25LL)
+        + expect("scaled_none", docpx_scaled(both, one - 1LL, part), 0LL)
+        + expect("scaled_whole", docpx_scaled(both, part, part), 2305843009213693952LL)
+        + expect("scaled_half", docpx_scaled(both, half, part), 1152921504606846976LL)
+        + expect("scaled_rest", docpx_scaled(both - one, part - one, part), 2305843008139952127LL)
+        + expect("scaled_long_unit", docpx_scaled(part, part, both), 2LL)
+end
+
 implement main0() = let
     val k = airlock_int(c_argc())
 in
     if k = 1 then let
-        val errors = heights(k) + words(k) + splits(k) + narrowings(k) + widenings(k) + distances(k)
+        val sizes = heights(k) + words(k) + splits(k) + scalings(k)
+        val errors = sizes + narrowings(k) + widenings(k) + distances(k)
     in
         println!("event=doc_pixel_contracts errors=", errors)
     end else

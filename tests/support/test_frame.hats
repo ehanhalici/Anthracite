@@ -7,8 +7,29 @@ staload "ingress/ingress.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
+staload "airlock.sats"
 
 macdef TEST_FRAME_PASSES = 64
+
+(* A test's own number as a scroll (0 for a negative one) and as a pane height (0 to PX_MAX). *)
+fun test_scroll(v: int): DocY = let
+    val s = llint_of_any_int(v)
+in
+    if s > 0LL then s else 0LL
+end
+
+fun test_pane(v: int): PxNat = let
+    val h = llint_of_any_int(v)
+in
+    if h <= 0LL then
+        0
+    else if h <= 16777216LL then
+        int_of_llint(h)
+    else
+        16777216
+end
 
 (* prepare_document_layout as a frame of the program makes it (the shell's render_prepare). *)
 fun test_prepare{nD1,tD1:nat}(
@@ -20,12 +41,12 @@ fun test_prepare{nD1,tD1:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): [h:nat] int(h) = let
+): int = let
     val (pf | ()) = ingress_open()
     val height = render_prepare(pf | f, d, cache, r, vault, lh, width, mode)
     prval () = ingress_close(pf)
 in
-    height
+    docpx_offset(height, 0LL)
 end
 
 fun test_draw_walk{nD1,tD1:nat}{n:nat} .<n>. (
@@ -36,8 +57,8 @@ fun test_draw_walk{nD1,tD1:nat}{n:nat} .<n>. (
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
-    scroll: int,
+    ph: PxNat,
+    scroll: DocY,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -97,8 +118,8 @@ fun test_draw_doc{nD1,tD1:nat}(
         ox,
         oy,
         pw,
-        ph,
-        scroll,
+        test_pane(ph),
+        test_scroll(scroll),
         lh,
         vault,
         cache,

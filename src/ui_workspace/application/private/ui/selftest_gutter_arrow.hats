@@ -54,7 +54,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
-    val ok = if igt(h, 0) then 1 else 0
+    val ok = if h > 0LL then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
     val () = buf_free(scratch)
@@ -110,7 +110,7 @@ fun selftest_error_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1)
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
-    val ok = if igt(h1, 0) andalso igt(h2, 0) then 1 else 0
+    val ok = if h1 > 0LL andalso h2 > 0LL then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
     val () = buf_free(scratch)
@@ -191,7 +191,7 @@ fun selftest_math_render{nD1,tD1:nat}(f: !Font, r: !Rend, doc: !DocOf(nD1, tD1))
         ViewEdit,
         TEXT_COLUMNS_DEFAULT
     )
-    val ok = if igt(h1, 0) andalso igt(h2, 0) then 1 else 0
+    val ok = if h1 > 0LL andalso h2 > 0LL then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
     val () = buf_free(scratch)
@@ -221,7 +221,7 @@ fun selftest_named_tab(tabs: Tabs, path: string, title: string): Tabs = let
     val () = buffer_append_string(path_buffer, path)
     val () = buffer_append_string(title_buffer, title)
 in
-    tabs_append(tabs, document, path_buffer, title_buffer, 0)
+    tabs_append(tabs, document, path_buffer, title_buffer, 0LL)
 end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
@@ -349,7 +349,10 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
     val @(iy, ih) = node_y_height(doc, ii)
     val checks = selftest_flow_checks(pf | r, root)
     val flow_ok =
-        if ige(ii, 0) andalso igt(ih, 8) andalso ige(height, iadd(iy, ih)) andalso ieq(checks, 1)
+        if ige(ii, 0)
+            andalso igt(ih, 8)
+            andalso height >= llint_of_any_int(iadd(iy, ih))
+            andalso ieq(checks, 1)
         then
             1
         else

@@ -1,4 +1,5 @@
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
@@ -60,8 +61,8 @@ typedef WrapBudget = [q:nat] int(q)
 (* Viewport in document coordinates: top = line_y(anchorLine) + offset (anchorLine < 0: top = offset). *)
 typedef VisualViewport = @{
     anchorLine = int,
-    offset = int,
-    height = int
+    offset = DocYD,
+    height = WindowH
 }
 
 (* Every line exact (embedded documents, callers without a viewport). *)
@@ -103,7 +104,7 @@ fun visual_layout_prepare_band{nD1,tD1:nat}(
     mode: ViewMode,
     lh: PxSumNat,
     view: VisualViewport
-): [h:nat] int(h)
+): DocPx
 (* One background step: shapes at most quota pending lines (the first one always) below, then
    above the viewport band, and returns how many it shaped; with worker threads it splices what
    they finished and queues more instead (0 shaped here). Lines still pending afterwards

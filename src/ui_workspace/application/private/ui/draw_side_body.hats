@@ -350,7 +350,7 @@ fun draw_editor_right_pane(
         val r_hov = draw_pane_scroll_hover(s, mid, rw)
         val r_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 1)
         val r_hy = pane_hover_y(s, mid, rw)
-        var rh: int = 0
+        var rh: DocY = 0LL
         val ts_out = draw_focus_pane(
             f,
             r,
@@ -375,7 +375,7 @@ fun draw_editor_right_pane(
     in
         ts_out
     end else
-        (s.doc_h_right := 0; ts)
+        (s.doc_h_right := 0LL; ts)
 
 fun draw_editor_left_pane(
     f: !Font,
@@ -399,7 +399,7 @@ fun draw_editor_left_pane(
     val l_hov = draw_pane_scroll_hover(s, ox, half)
     val l_drag = is_drag_doc_scroll(s.drag) andalso ieq(s.scroll_drag_pane, 0)
     val l_hy = pane_hover_y(s, ox, half)
-    var lh_total: int = 0
+    var lh_total: DocY = 0LL
     val ts3 = draw_focus_pane(
         f,
         r,

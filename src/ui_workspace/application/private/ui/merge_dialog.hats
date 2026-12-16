@@ -903,9 +903,9 @@ in
                         12,
                         g.body_h,
                         Vertical,
-                        total,
+                        llint_of_any_int(total),
                         g.body_h,
-                        scroll,
+                        llint_of_any_int(scroll),
                         Off,
                         Off
                     )

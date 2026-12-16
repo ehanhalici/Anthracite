@@ -180,12 +180,11 @@ fun stamp_drop(s: Option_vt(FileStamp)): void =
     | ~Some_vt(_) => ()
 
 (* Tab closing as in tabs_drop_saved: a failed save keeps the tab. The stamp of the saved
-   file (asked by tabs_keep_plan) names the kept document. *)
+   file (asked by tabs_keep_plan) names the kept document; its scroll offset is not kept. *)
 fun drop_head_kept(
     doc: Doc,
     path: Buf,
     title: Buf,
-    sc: int,
     rest: Tabs,
     kept: &ClosedDocs >> _,
     stamp: Option_vt(FileStamp)
@@ -193,7 +192,6 @@ fun drop_head_kept(
     val () = closed_keep(doc, path, kept, stamp)
     val () = buf_free(path)
     val () = buf_free(title)
-    val () = seen_int(sc) (* the scroll offset of a closed tab is not kept with its document *)
 in
     rest
 end
@@ -211,8 +209,8 @@ fun drop_kept_at{n,i:nat} .<n>. (
             prval () = fold@(ts)
         in
             case+ ts of
-            | ~TCons(doc, path, title, sc, tail) =>
-                ts := drop_head_kept(doc, path, title, sc, tail, kept, stamp)
+            | ~TCons(doc, path, title, _, tail) =>
+                ts := drop_head_kept(doc, path, title, tail, kept, stamp)
             | ~TNil() => let
                     val () = ts := TNil()
                 in

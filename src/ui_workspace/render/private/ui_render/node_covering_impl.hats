@@ -110,22 +110,7 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
         in
             ()
         end else let
-            val () = click_doc(
-                f,
-                r,
-                doc,
-                x,
-                y,
-                ox,
-                pw,
-                oy,
-                llint_of_any_int(sc),
-                lh,
-                scratch,
-                keep,
-                hitk,
-                hiti
-            )
+            val () = click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti)
             prval () = fold@(ts)
         in
             ()
@@ -160,7 +145,7 @@ fun point_was_raw_m{i:nat} .<i>. (
             if is_view_read(viewmode) orelse not(doc_cursor_active(doc)) then
                 false
             else let
-                val docy = llint_of_any_int(y) - llint_of_any_int(oy) + llint_of_any_int(sc)
+                val docy = llint_of_any_int(y) - llint_of_any_int(oy) + sc
                 val line = line_at_y_fast(doc, docy, lh)
             in
                 not(doc_line_is_preview(doc, 0, line))

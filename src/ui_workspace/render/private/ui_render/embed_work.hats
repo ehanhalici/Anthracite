@@ -18,7 +18,7 @@ fun work_scope_empty(): EmbedWorkScope =
         active = false,
         document = the_null_ptr,
         anchorLine = ~1,
-        scroll = 0,
+        scroll = 0LL,
         height = 0,
         foreground = true,
         childDelta = 0,
@@ -229,14 +229,11 @@ in
     end
 end
 
-fun work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope): int =
-    iadd(
-        if ilt(scope.anchorLine, 0) then
-            0
-        else
-            doc_line_y(d, scope.anchorLine),
+fun work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope): DocViewY =
+    if ilt(scope.anchorLine, 0) then
         scope.scroll
-    )
+    else
+        doc_line_top(d, scope.anchorLine) + scope.scroll
 
 fun work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
@@ -244,9 +241,9 @@ fun work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
     scope: EmbedWorkScope
 ): bool = let
     val top = work_top(d, scope)
-    val y = doc_node_y_at(d, node)
+    val y = doc_node_top_at(d, node)
 in
-    ilt(y, iadd(top, scope.height)) andalso igt(iadd(y, doc_node_height_at(d, node)), top)
+    y < top + llint_of_int(scope.height) andalso y + doc_node_extent_at(d, node) > top
 end
 
 fun work_in_band{nD1,tD1:nat}{k:nat | k < nD1}(
@@ -260,15 +257,16 @@ in
         true
     else let
         val top = work_top(d, scope)
-        val y = doc_node_y_at(d, node)
+        val y = doc_node_top_at(d, node)
+        val height = llint_of_int(scope.height)
         val visible = work_visible(d, node, scope)
     in
         case+ scope.band of
         | EmbedWorkVisible() => visible
         | EmbedWorkOverscan() =>
             not(visible)
-                andalso ilt(y, iadd(top, imul(scope.height, 2)))
-                andalso igt(iadd(y, doc_node_height_at(d, node)), isub(top, scope.height))
+                andalso y < top + height * 2LL
+                andalso y + doc_node_extent_at(d, node) > top - height
     end
 end
 
@@ -279,7 +277,7 @@ fun work_focus{nD1,tD1:nat}{k:nat | k < nD1}(
 ): void = let
     var scope: EmbedWorkScope = work_scope(cache)
     val foreground = scope.foreground andalso work_visible(d, node, scope)
-    val delta = isub(work_top(d, scope), doc_node_y_at(d, node))
+    val delta = docpx_offset(work_top(d, scope), doc_node_top_at(d, node))
     val () = scope.foreground := foreground
     val () = scope.childDelta := delta
 in
@@ -360,7 +358,7 @@ fun work_pin_add{n:nat}(
 extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
 extern fun work_promote_documents(cache: &Cache >> _): void
 
-fun work_paint_scope(cache: !Cache, delta: int, height: int): EmbedWorkScope = let
+fun work_paint_scope(cache: !Cache, delta: WindowY, height: WindowH): EmbedWorkScope = let
     val previous = work_scope(cache)
     var scope: EmbedWorkScope = previous
     val () = scope.childDelta := delta

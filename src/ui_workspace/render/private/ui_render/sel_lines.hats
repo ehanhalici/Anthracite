@@ -489,14 +489,14 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
-    top: int,
+    ph: PxNat,
+    scroll: DocY,
     lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode,
-    height: int,
+    height: DocY,
     column: TextColumn,
     shover: Toggle,
     sdrag: Toggle,
@@ -504,7 +504,6 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     look: EditorLook
 ): void = let
     val colx = column.x
-    val scroll = llint_of_any_int(top)
     val () = rend_clip_push(r, ox, oy, pw, ph)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
     val caret: GutterCaret =
@@ -534,8 +533,8 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
             ()
     val () = rend_clip_pop(r)
 in
-    if igt(height, ph) then
-        ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, top, shover, sdrag)
+    if height > llint_of_int(ph) then
+        ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, scroll, shover, sdrag)
     else
         ()
 end
@@ -546,13 +545,13 @@ end
 fun read_view_scope{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     enabled: bool,
-    scroll: int,
-    ph: int,
+    scroll: DocY,
+    ph: PxNat,
     lh: PxSumNat
 ): EmbedWorkScope = let
     val line =
-        if doc_layout_cache_height(d) > 0 then
-            line_at_y_fast(d, llint_of_any_int(scroll), lh)
+        if doc_layout_cache_extent(d) > 0LL then
+            line_at_y_fast(d, scroll, lh)
         else
             ~1
 in
@@ -560,7 +559,12 @@ in
         active = enabled,
         document = doc_identity(d),
         anchorLine = line,
-        scroll = isub(scroll, if ilt(line, 0) then 0 else doc_line_y(d, line)),
+        scroll = (
+            if ilt(line, 0) then
+                scroll
+            else
+                scroll - doc_line_top(d, line)
+        ): DocYD,
         height = ph,
         foreground = true,
         childDelta = 0,
@@ -575,8 +579,8 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
-    scroll: int,
+    ph: PxNat,
+    scroll: DocY,
     lh0: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
@@ -586,8 +590,8 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     sdrag: Toggle,
     hovy: int,
     look: EditorLook,
-    out_h: &int >> _
-): int = let
+    out_h: &DocY >> _
+): DocPx = let
     val lh: PxSumNat = font_pane_document_line_px(f, lh0)
     val colx = editor_colx(f, r, ox, pw, look.columns)
     val width = editor_colw(f, r, ox, pw, look.columns)
@@ -595,15 +599,11 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     val scope = read_view_scope(d, state.enabled, scroll, ph, lh)
     val () = work_set_scope(c, scope)
     val raw_height = prepare_document_layout(f, d, c, r, vault, lh, width, mode)
-    (* clamp: a document shorter than one line has no scroll range *)
-    val max_scroll = imax(0, isub(raw_height, lh))
-    val anchored =
+    val wanted: DocViewY =
         if state.enabled then
-            (* clamp: a scroll above the top (overscroll, or a deferred layout anchored above line 0) pins the view at 0 *)
-            imin(max_scroll, imax(0, work_top(d, scope)))
+            work_top(d, scope)
         else
-            (* clamp: a scroll above the top (overscroll, or a deferred layout anchored above line 0) pins the view at 0 *)
-            imin(max_scroll, imax(0, scroll))
+            scroll
     val view = follow_view(
         f,
         r,
@@ -615,11 +615,11 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
         mode,
         ph,
         scope,
-        @{top = anchored, height = raw_height}
+        @{top = follow_clamp(wanted, raw_height, lh), height = raw_height}
     )
     val adjusted = view.top
     (* clamp: a pane shorter than one line leaves no bottom padding *)
-    val total_height = iadd(view.height, imax(0, isub(ph, lh)))
+    val total_height = view.height + llint_of_int(max(0, ph - lh))
     val () = out_h := total_height
     val () = draw_document_prepared_ex(
         f,
@@ -654,15 +654,15 @@ fun draw_document_scrolled{nD1,tD1:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
-    scroll: int,
+    ph: PxNat,
+    scroll: DocY,
     lh0: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
     mode: ViewMode
-): int = let
-    var dummy_h: int = 0
+): DocPx = let
+    var dummy_h: DocY = 0LL
 in
     draw_document_scrolled_ex(
         f,
@@ -686,9 +686,11 @@ in
     )
 end
 
-implement draw_doc(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode) =
-    (* the drawn width is not needed here *)
-    seen_int(draw_document_scrolled(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode))
+implement draw_doc(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode) = let
+    (* where the view came to rest is not needed here *)
+    val _ = draw_document_scrolled(f, r, d, ox, oy, pw, ph, scroll, lh, vault, c, scratch, mode)
+in
+end
 
 (* How a tab frame is drawn: the active tab, the tab under the pointer, or a plain one. *)
 datatype TabLook =

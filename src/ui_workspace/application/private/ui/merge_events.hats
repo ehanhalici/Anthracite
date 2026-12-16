@@ -346,17 +346,18 @@ fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: int): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, total) => let
+            val extent = llint_of_any_int(total)
             val track = @{
                 top = g.body_y,
                 track_h = g.body_h,
-                total = total,
+                total = extent,
                 vis = g.body_h
-            }: ScrollTrack
-            val p = scrollbar_press(track, scroll, y)
+            }: ListTrack
+            val p = scrollbar_press(track, llint_of_any_int(scroll), y)
             val () =
                 case+ p.hit of
                 | ScrollOnThumb() => ()
-                | ScrollOffThumb() => scroll := p.scroll
+                | ScrollOffThumb() => scroll := list_drag(track, y, p.grab)
             prval () = fold@(s.merge)
         in
         end

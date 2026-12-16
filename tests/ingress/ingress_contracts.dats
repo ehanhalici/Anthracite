@@ -45,6 +45,8 @@ staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/commands/ui_keymap.sats"
 staload "foundation/instant.sats"
 staload "support/test_os_airlock.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
 
 fun path_in(dir: string, name: string): Buf = let
     var b = buf_make(256)
@@ -590,7 +592,7 @@ fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int) =
     | STabsCons(p, sc, pn, rest) => (
             case+ rest of
             | STabsNil() => @(~1, ~1)
-            | STabsCons(p2, sc2, pn2, rest2) => @(sc2, tab_pane_code(pn2))
+            | STabsCons(p2, sc2, pn2, rest2) => @(docpx_offset(sc2, 0LL), tab_pane_code(pn2))
         )
 
 fun sum_of(s: !Session): Sum =

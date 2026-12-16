@@ -19,7 +19,7 @@ implement session_fallback_sidew() = SIDE_MIN
 
 implement session_fallback_active(n, v) = if ilt(v, 0) then 0 else n - 1
 
-implement session_fallback_scroll() = 0
+implement session_fallback_scroll() = 0LL
 
 implement session_fallback_pane() = PaneLeft()
 
@@ -188,9 +188,9 @@ fun tab_scroll_in{n:nat}(
 ): TabScroll =
     case+ int_field_in(b, KEY_SCROLL, KEY_SCROLL_LEN, from, before) of
     | ~IntAt(v) => let
-            val s = airlock_int(v)
+            val s = llint_of_any_int(v)
         in
-            if s >= 0 then
+            if s >= 0LL then
                 s
             else let
                 val () =

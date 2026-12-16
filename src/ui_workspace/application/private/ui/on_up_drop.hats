@@ -69,12 +69,16 @@ fun scroll_document(s: &App_record >> _, delta: int): void = let
         else
             0
     val total_h = doc_pane_total_h(s, pane)
-    val lim =
-        if igt(total_h, 0) then
-            (* clamp: a document shorter than the view has no scroll range *)
-            imax(0, isub(total_h, imax(1, s.doc_vh)))
+    val most = total_h - doc_page(s.doc_vh)
+    val lim = (
+        if total_h <= 0LL then
+            100000LL
+        else if most > 0LL then
+            most
         else
-            100000
+            (* clamp: a document shorter than the view has no scroll range *)
+            0LL
+    ): DocY
     val ts = s.tabs
     val () = s.tabs := TNil()
     val ph = s.tabs

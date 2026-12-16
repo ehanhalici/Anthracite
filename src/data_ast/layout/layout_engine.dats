@@ -924,21 +924,33 @@ in
     | ~ReflowRejected() => ReflowRejected()
 end
 
-(* The height the layout faces return is an int: a document coordinate past it is rejected
-   visibly (the document then has no height) rather than narrowed silently. *)
-fun layout_height(what: string, h: DocPx): [n:nat] int(n) =
+(* What a layout ended with: the document's height and the way it was made (build, cache, update,
+   edit). *)
+typedef LaidOut = @{
+    source = string,
+    height = DocPx
+}
+
+fun laid_out(source: string, height: DocPx): LaidOut = @{source = source, height = height}
+
+(* The int faces: a document coordinate past an int is rejected visibly (the document then has no
+   height) rather than narrowed silently. *)
+fun layout_height(laid: LaidOut): [n:nat] int(n) = let
+    val h = laid.height
+in
     if h <= llint_of_int(LAYOUT_INT_MAX) then
         int_of_llint(h)
     else let
         val () = println!(
             "event=doc_layout status=rejected reason=beyond_int source=",
-            what,
+            laid.source,
             " value=",
             h
         )
     in
         0
     end
+end
 
 fun layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     d: !DocOf(nD1, tD1),
@@ -948,13 +960,13 @@ fun layout_rebuild{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     version: int,
     key: int,
     wrap: int
-): [n:nat] int(n) = let
+): LaidOut = let
     val () = performance_note(PERF_LAYOUT_BUILDS, 1)
     val height = doc_layout_calc(d, lh, doc_nnodes(d), is_read, colw)
     val () = doc_visual_index(d)
     val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
 in
-    layout_height("build", height)
+    laid_out("build", height)
 end
 
 (* The cache matches: re-lay out only the dirty rows, or keep the cached height. *)
@@ -966,13 +978,13 @@ fun layout_cached{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     version: int,
     key: int,
     wrap: int
-): [n:nat] int(n) = let
+): LaidOut = let
     val @(first, last) = doc_layout_dirty_rows(d)
 in
     if ilt(first, 0) then
-        layout_height("cache", doc_layout_cache_extent(d))
+        laid_out("cache", doc_layout_cache_extent(d))
     else if is_off(doc_is_md(d)) orelse ieq(doc_nnodes(d), 0) then
-        layout_height("cache", doc_layout_cache_extent(d))
+        laid_out("cache", doc_layout_cache_extent(d))
     else let
         val nlines = doc_nlines(d)
         val f = index_below(nlines, first)
@@ -985,7 +997,7 @@ in
                     val () = doc_visual_index(d)
                     val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
                 in
-                    layout_height("update", height)
+                    laid_out("update", height)
                 end
             | ~ReflowRejected() => layout_rebuild(d, lh, is_read, colw, version, key, wrap)
         end else let
@@ -1061,7 +1073,7 @@ fun layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     key: int,
     wrap: int,
     edited: DocLayoutEdited
-): [n:nat] int(n) = let
+): LaidOut = let
     val () = performance_note(PERF_LAYOUT_UPDATES, 1)
     val wc = doc_wrap_cols(colw)
     val () = doc_layout_ast_prepare_lines(d, lh, edited.first, edited.last)
@@ -1081,7 +1093,7 @@ in
             val () = doc_visual_index(d)
             val () = doc_layout_cache_keep(d, version, key, height, is_read, wrap)
         in
-            layout_height("edit", height)
+            laid_out("edit", height)
         end
     | ~ReflowRejected() => layout_rebuild(d, lh, is_read, colw, version, key, wrap)
 end
@@ -1108,7 +1120,7 @@ fun layout_changed{nD1,tD1:nat}(
     version: int,
     key: int,
     wrap: int
-): [n:nat] int(n) = let
+): LaidOut = let
     val edited = doc_layout_edited(d)
 in
     if edits_apply(d, edited, key, is_read) then
@@ -1117,26 +1129,32 @@ in
         layout_rebuild(d, lh, is_read, colw, version, key, wrap)
 end
 
-implement doc_layout_mode(d, line_height, is_read, colw) = let
+fun layout_laid{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line_height: PxSumNat,
+    is_read: int,
+    colw: int
+): LaidOut = let
     val [h:int] lh = (if line_height < 8 then 8 else line_height): PxSumNat
     val version = doc_layout_version(d)
     val wrap = doc_wrap_cols(colw)
     val key = iadd(lh, imul(wrap, 1000))
-    val result: [h:nat] int(h) =
-        if doc_layout_cache_match(d, version, key, is_read) then
-            layout_cached(d, lh, is_read, colw, version, key, wrap)
-        else
-            layout_changed(d, lh, is_read, colw, version, key, wrap)
 in
-    result
+    if doc_layout_cache_match(d, version, key, is_read) then
+        layout_cached(d, lh, is_read, colw, version, key, wrap)
+    else
+        layout_changed(d, lh, is_read, colw, version, key, wrap)
 end
+
+implement doc_layout_mode(d, line_height, is_read, colw) =
+    layout_height(layout_laid(d, line_height, is_read, colw))
 
 implement doc_layout_clocked(d, line_height, is_read, colw) = let
     val t0 = performance_mark()
-    val result = doc_layout_mode(d, line_height, is_read, colw)
+    val laid = layout_laid(d, line_height, is_read, colw)
     val () = performance_mark_end(PERF_PHASE_DOC_LAYOUT, t0)
 in
-    result
+    laid.height
 end
 
 implement doc_layout(d, line_height) = doc_layout_mode(d, line_height, 0, 800)

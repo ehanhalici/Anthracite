@@ -531,9 +531,10 @@ fun apply_op(
 (* ---- frames ---- *)
 fun view_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualViewport = let
     val y = doc_line_y(d, doc_line_of(d, doc_caret(d)))
-in
     (* clamp: a caret line within half a view of the top shows the view from the top *)
-    @{anchorLine = ~1, offset = imax(0, isub(y, VIEW_PIXELS / 2)), height = VIEW_PIXELS}
+    val offset = llint_of_any_int(imax(0, isub(y, VIEW_PIXELS / 2)))
+in
+    @{anchorLine = ~1, offset = offset, height = VIEW_PIXELS}
 end
 
 fun background{nD1,tD1:nat}(

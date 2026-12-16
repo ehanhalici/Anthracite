@@ -171,23 +171,21 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val () = font_set_px(f, settings_font_px(s, 800, 300))
     val g = settings_geo(f, r, 800, 300)
     val track = settings_scroll_track(f, r, g, s)
-    val max_sc = isub(track.total, track.vis)
+    val max_sc = isub(int_of_llint(track.total), track.vis)
     val mid = idiv(max_sc, 2)
     val () = s.settings_scroll := mid
-    var toff: int = 0;
-    var tlen: int = 0
-    val () = scrollbar_thumb_metrics(track, mid, toff, tlen)
+    val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val x = arith_sub(arith_add(g.mx, g.dw), 2)
-    val ty = iadd(track.top, toff)
+    val ty = iadd(track.top, thumb.off)
     val () = settings_press_content(pf | s, f, r, g, x, iadd(ty, 3))
     val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
     val () = settings_drag(f, r, s, x, iadd(ty, 13), 800, 300)
     val followed =
-        ieq(s.settings_scroll, scrollbar_drag(track, iadd(ty, 13), 3))
+        ieq(s.settings_scroll, list_drag(track, iadd(ty, 13), 3))
             andalso igt(s.settings_scroll, mid)
     val () = s.drag := DragNone
     val () = settings_press_content(pf | s, f, r, g, x, track.top)
-    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, idiv(tlen, 2))
+    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, idiv(thumb.len, 2))
     val () = s.drag := DragNone
     val () = s.settings_scroll := 0
     val () = font_set_px(f, s.fontpx)
@@ -263,14 +261,13 @@ fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = l
     var sc0: int = 0;
     var total: int = 0
     val () = selftest_merge_state(s, sc0, total)
-    val track = @{top = g.body_y, track_h = g.body_h, total = total, vis = g.body_h}: ScrollTrack
+    val extent = llint_of_any_int(total)
+    val track = @{top = g.body_y, track_h = g.body_h, total = extent, vis = g.body_h}: ListTrack
     val max_sc = isub(total, g.body_h)
     val mid = idiv(max_sc, 2)
     val () = selftest_merge_scroll_set(s, mid)
-    var toff: int = 0;
-    var tlen: int = 0
-    val () = scrollbar_thumb_metrics(track, mid, toff, tlen)
-    val () = merge_track_press(g, s, iadd(iadd(g.body_y, toff), 3))
+    val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
+    val () = merge_track_press(g, s, iadd(iadd(g.body_y, thumb.off), 3))
     val () = selftest_merge_state(s, sc0, total)
     val kept = ieq(sc0, mid)
     val () = merge_track_press(g, s, g.body_y)

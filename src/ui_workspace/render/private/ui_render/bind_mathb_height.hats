@@ -312,7 +312,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
     lh: PxSumNat,
     colw: PxNat,
     viewmode: ViewMode
-): [h:nat] int(h) =
+): DocPx =
     if deferred_wrap(d, c) then
         visual_layout_prepare_band(f, r, d, colw, viewmode, lh, scope_viewport(c))
     else let
@@ -433,7 +433,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): @([h:nat] int(h), bool) =
+): @(DocPx, bool) =
     if budget_left(passes) = 0 then
         @(prepare_layout_geometry(f, r, d, cache, lh, width, mode), false)
     else let
@@ -457,7 +457,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): @([h:nat] int(h), bool) =
+): @(DocPx, bool) =
     if budget_left(passes) = 0 then
         @(prepare_layout_geometry(f, r, d, cache, lh, width, mode), false)
     else let
@@ -507,7 +507,7 @@ fun prepare_scheduled{nD3,tD3:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): [h:nat] int(h) = let
+): DocPx = let
     val () = seed_media(d, lh)
     val initial = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     val @(height, converged) = prepare_nearby(
@@ -535,7 +535,7 @@ fun prepare_document_layout_now{nD4,tD4:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): [h:nat] int(h) = let
+): DocPx = let
     val scope = work_scope(cache)
 in
     if scope.active andalso scope.document = doc_identity(d) then

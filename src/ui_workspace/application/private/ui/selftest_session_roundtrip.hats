@@ -78,7 +78,7 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val () = font_free(f)
 in
     if loaded
-        andalso igt(h, 0)
+        andalso h > 0LL
         andalso igt(h_step, b_step)
         andalso l0_prev
         andalso l1_raw
@@ -93,7 +93,7 @@ fun selftest_tab_of(name: string, rest: Tabs): Tabs = let
     var path = buf_make(16)
     val () = buffer_append_string(path, name)
 in
-    tabs_append(rest, doc_open(), path, buf_make(0), 0)
+    tabs_append(rest, doc_open(), path, buf_make(0), 0LL)
 end
 
 fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =
@@ -232,7 +232,7 @@ fun selftest_draw_doc{nD1,tD1:nat}(
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
-    val () = draw_doc(fnt, r, doc, 0, 0, 800, 600, 0, 18, vault, cache, scratch, ViewRead)
+    val () = draw_doc(fnt, r, doc, 0, 0, 800, 600, 0LL, 18, vault, cache, scratch, ViewRead)
     val () = font_set_px(fnt, 80)
     var t = buf_make(16);
     val () = buffer_append_string(t, "Baslik")
@@ -245,11 +245,9 @@ in
 end
 
 fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
-    var off: int = 0;
-    var tlen: int = 0
-    val track = @{top = UI_DOC_TOP_Y, track_h = 500, total = 2000, vis = 500}: ScrollTrack
-    val () = scrollbar_thumb_metrics(track, 750, off, tlen)
-    val sc = scrollbar_drag(track, iadd(UI_DOC_TOP_Y, off), 0)
+    val track = @{top = UI_DOC_TOP_Y, track_h = 500, total = 2000LL, vis = 500}: ListTrack
+    val thumb = scrollbar_thumb(track, 750LL)
+    val sc = scrollbar_drag(track, iadd(UI_DOC_TOP_Y, thumb.off), 0)
     var p = buf_make(64);
     val () = buffer_append_string(p, "/sub/very_long_note_name_for_truncation.md")
     val dummy = app_tabs_open(pf | TNil(), p)
@@ -271,7 +269,7 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
         UI_SCROLLBAR_IDLE_WIDTH,
         400,
         Vertical,
-        2000,
+        2000LL,
         400,
         sc,
         On,
@@ -290,7 +288,8 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
             andalso ilt(cw_least, cw_wide)
             andalso igt(cw_most, cw_wide)
     val ok =
-        if ige(ti, 0) andalso igt(tlen, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok then
+        if ige(ti, 0) andalso igt(thumb.len, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok
+        then
             1
         else
             0
@@ -309,7 +308,7 @@ fun selftest_widgets_a(fnt: !Font, r: !Rend, scratch: !Buf): void = let
     val () = ui_button(fnt, r, 20, 70, 80, 24, "button", Off, Off)
     val () = ui_hover_label(fnt, r, 20, 100, 80, 20, "hover", Off)
     val () = ui_expander(fnt, r, 20, 125, On, Off)
-    val () = ui_scroll_bar(r, 20, 210, 8, 100, Vertical, 500, 100, 50, Off, Off)
+    val () = ui_scroll_bar(r, 20, 210, 8, 100, Vertical, 500LL, 100, 50LL, Off, Off)
     val () = ui_line_edit_draw(fnt, r, 20, 320, 120, 24, scratch, 0, 0, On, "test")
 in
 end

@@ -8,7 +8,7 @@ fun prepare_embed_hit_view{nD1,tD1:nat}(
     box: EmbedHitBox,
     vault: !Buf,
     cache: &Cache >> _
-): int = let
+): EmbedViewHeight = let
     val target = embedded_target(child, scope, anchor)
     val () = doc_set_view_range(child, target.start, target.finish)
     val restored: bool =
@@ -18,7 +18,7 @@ fun prepare_embed_hit_view{nD1,tD1:nat}(
             false
 in
     if restored then
-        doc_layout_cache_height(child)
+        doc_layout_cache_extent(child)
     else
         prepare_embedded_view(f, child, cache, r, vault, path, box.lh, box.textw, scope, anchor)
 end

@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "mem.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
@@ -308,7 +309,7 @@ fun prepare_walk{nD1,tD1:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): [h:nat] int(h) = let
+): DocPx = let
     val height = prepare_document_layout(f, d, cache, r, vault, lh, width, mode)
 in
     if left = 0 then

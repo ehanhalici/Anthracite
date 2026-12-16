@@ -81,7 +81,7 @@ fun scheduler_anchor(
     val changed = write_note(root, "depth-C.md", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
     val () = buf_free(changed)
     val scroll = iadd(doc_line_y(d, 3), 1)
-    val tabs = TCons(d, buf_make(0), buf_make(0), scroll, TNil())
+    val tabs = TCons(d, buf_make(0), buf_make(0), test_scroll(scroll), TNil())
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val drawn = test_draw_focus(
         f,
@@ -101,7 +101,7 @@ fun scheduler_anchor(
     val stable =
         case+ drawn of
         | TNil() => false
-        | TCons(doc, p, t, sc, rest) => ieq(sc, iadd(doc_line_y(doc, 3), 1))
+        | TCons(doc, p, t, sc, rest) => sc = test_scroll(iadd(doc_line_y(doc, 3), 1))
     val () = tabs_free(drawn)
 in
     stable
@@ -265,7 +265,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
         active = false,
         document = the_null_ptr,
         anchorLine = ~1,
-        scroll = 0,
+        scroll = 0LL,
         height = 0,
         foreground = true,
         childDelta = 0,
@@ -342,7 +342,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
         active = false,
         document = the_null_ptr,
         anchorLine = ~1,
-        scroll = 0,
+        scroll = 0LL,
         height = 0,
         foreground = true,
         childDelta = 0,

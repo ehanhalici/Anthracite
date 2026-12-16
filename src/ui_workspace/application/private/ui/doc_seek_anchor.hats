@@ -1,8 +1,8 @@
 fun doc_jump_anchor{nD1,tD1:nat}(
     pf: !Ingress | d: !DocOf(nD1, tD1),
     anchor: &Buf >> _,
-    cur_sc: int
-): int = let
+    cur_sc: DocY
+): DocY = let
     val alen = buf_len(anchor)
 in
     if ile(alen, 0) then
@@ -17,10 +17,10 @@ in
             val line = doc_line_of(d, pos)
             val () = doc_request_jump(d, line)
             val () = doc_set_flash(d, line, ingress_now(pf | ) + UI_NAVIGATION_FLASH_NS)
-            val ly = doc_line_y(d, line)
+            val top = doc_line_top(d, line)
         in
             (* clamp: a target line within 350 pixels of the document top scrolls to 0 *)
-            imax(0, arith_sub(ly, 350))
+            if top > 350LL then top - 350LL else 0LL
         end else
             cur_sc
     end
@@ -46,9 +46,9 @@ fun take_if{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), w: int, rel: &Buf >> _, go: Togg
 fun doc_jump_if{nD1,tD1:nat}(
     pf: !Ingress | d: !DocOf(nD1, tD1),
     anchor: &Buf >> _,
-    cur_sc: int,
+    cur_sc: DocY,
     go: Toggle
-): int =
+): DocY =
     if is_on(go) then
         doc_jump_anchor(pf | d, anchor, cur_sc)
     else let

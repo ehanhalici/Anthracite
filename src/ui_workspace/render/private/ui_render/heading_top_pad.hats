@@ -163,7 +163,8 @@ fun draw_embed_contents{nD1,tD1:nat}(
         x = x,
         y = top,
         w = width,
-        h = isub(bottom, top),
+        (* clamp: an embed outside the viewport has no row in it, and is not drawn *)
+        h = max(0, docpx_offset(llint_of_any_int(bottom), llint_of_any_int(top))),
         scroll = scroll,
         column = @{x = embed_text_x(f, x), w = colw},
         lh = lh
@@ -196,7 +197,8 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     val colx = embed_text_x(f, x)
     val width = box.textw
     val child_colw = box.colw
-    val previous = work_paint_scope(c, isub(view.y, box.contenty), view.h)
+    val above = docpx_offset(llint_of_any_int(view.y), llint_of_any_int(box.contenty))
+    val previous = work_paint_scope(c, above, view.h)
     val height = prepare_embedded_view(f, child, c, r, vault, path, view.lh, width, scope, anchor)
     val () = work_set_scope(c, previous)
     val target = embedded_target(child, scope, anchor)

@@ -412,6 +412,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 - **Çizimde kaydırma 64 bit (2026-12-16, kullanıcı onaylı):** Satırın, düğümün ve tıklamanın belge içi yeri
   `DocPx` üzerinde hesaplanır. Pencereye `docpx_offset` ile geçilir: görünüme uzaklığı 2^30 pikseli aşan bir yer
   o uzaklıkta kesilir. Yakın yerlerde sonuç aynıdır.
+- **Belge boyu, saklanan kaydırma ve kaydırma çubuğu 64 bit (2026-12-16, kullanıcı onaylı):** Yerleşim bandı,
+  sekmenin ve geçmişin kaydırması, önizleme kutusu ve çubuk `DocPx`/`DocY` tutar. Görünen farklar yalnız uçlarda:
+  - 2^31 pikseli aşan belgenin boyu ekranda artık 0 sayılmaz. `int` döndüren `doc_layout_mode` reddetmeyi
+    (`reason=beyond_int`) sürdürür; onu yalnız testler ve belge iç denetimi kullanır.
+  - Çubukta `ray * görünen` ve `kaydırma * yol` çarpımları 32 bitte taşıyordu (800 piksellik rayda yaklaşık
+    2,7 milyon pikselden sonra başparmak yanlış yerdeydi). `docpx_scaled` taşmadan aynı bölümü verir. 2^31 pikseli
+    aşan belgede iki uzunluk birlikte yarılanır; hata rayın bir pikselinden küçüktür.
+  - Oturum dosyası biçimini korur: 2^31 - 1'i aşan kaydırma o sayıyla yazılır.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

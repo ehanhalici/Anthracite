@@ -258,6 +258,9 @@ in
     embedded_target_height(d, target, lh)
 end
 
+(* The laid-out height of an embedded document, ~1 when it may not be laid out yet. *)
+typedef EmbedViewHeight = [h:int | ~1 <= h; h <= DOC_PX_MAX] llint(h)
+
 fun prepare_embedded_view{nD1,tD1:nat}(
     f: !Font,
     doc: !DocOf(nD1, tD1),
@@ -269,7 +272,7 @@ fun prepare_embedded_view{nD1,tD1:nat}(
     width: PxNat,
     scope: EmbedScope,
     anchor: !Buf
-): [h:int | h >= ~1] int(h) = let
+): EmbedViewHeight = let
     val target = embedded_target(doc, scope, anchor)
     val () = doc_set_view_range(doc, target.start, target.finish)
     val restored: bool =
@@ -284,7 +287,7 @@ in
         var scope: EmbedWorkScope = previous
         val () = scope.document := doc_identity(doc)
         val () = scope.anchorLine := doc_line_of(doc, target.start)
-        val () = scope.scroll := previous.childDelta
+        val () = scope.scroll := llint_of_int(previous.childDelta)
         val () = scope.band := EmbedWorkVisible()
         val () = work_set_scope(cache, scope)
         val height = prepare_document_layout(f, doc, cache, r, vault, lh, width, ViewRead)
@@ -292,7 +295,7 @@ in
     in
         height
     end else
-        ~1
+        llint_of_int(~1)
 end
 
 fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
@@ -323,7 +326,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
                 anchor
             )
             val content =
-                if ilt(height, 0) then
+                if height < 0LL then
                     ~1
                 else
                     iadd(

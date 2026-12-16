@@ -23,6 +23,7 @@ staload "foundation/arith.sats"
    number is parsed once (tab_ix) and every walk counts it down; a length counted up is in
    ui_tab_count.dats, where the list has no static bound. *)
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 
 (* The parse of a tab number or byte offset a caller holds: the one place a plain int becomes
    a proven one; a negative int names nothing (~1). *)

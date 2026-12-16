@@ -9,6 +9,7 @@ staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
+staload "foundation/doc_pixel.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/tabs/ui_tab_history.sats"
 
@@ -69,7 +70,7 @@ fun he_clone{n:nat}(es: !HistEntries(n)): HistEntries(n) =
 fun he_append_at{n:nat} .<n>. (
     es: &HistEntries(n) >> HistEntries(n + 1),
     p: Buf,
-    sc: int,
+    sc: DocY,
     c: int
 ): void =
     case+ es of
@@ -107,7 +108,7 @@ fun he_update_at{n,i:nat | i < n} .<n>. (
     es: &HistEntries(n) >> _,
     i: int(i),
     path: !Buf,
-    sc: int,
+    sc: DocY,
     c: int
 ): void = let
     val+ @HECons(ep, esc, ec, rest) = es
@@ -135,7 +136,7 @@ fun he_get_at_m{n,i:nat | i < n} .<n>. (
     es: !HistEntries(n),
     i: int(i),
     out_p: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_c: &int >> _
 ): void = let
     val+ HECons(ep, esc, ec, rest) = es
@@ -379,10 +380,10 @@ fun he_push_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}(
     es: &HistEntries(m) >> HistEntries(m2),
     cur: &int(c) >> int(c2),
     cur_p: !Buf,
-    cur_sc: int,
+    cur_sc: DocY,
     cur_c: int,
     next_p: !Buf,
-    next_sc: int,
+    next_sc: DocY,
     next_c: int
 ): #[m2,c2:nat | c2 < m2; m2 <= TAB_HISTORY_MAX] void =
     if cur = 0 andalso ieq(buf_len(cur_p), 0) then let
@@ -410,10 +411,10 @@ fun th_push_at{n,i:nat} .<n>. (
     hl: &TabHists(n) >> _,
     idx: int(i),
     cp: !Buf,
-    csc: int,
+    csc: DocY,
     cc: int,
     np: !Buf,
-    nsc: int,
+    nsc: DocY,
     nc: int
 ): void =
     case+ hl of
@@ -450,10 +451,10 @@ fun he_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}{d:int | d == ~1 || d == 1}(
     cur: int(c),
     dir: int(d),
     cp: !Buf,
-    csc: int,
+    csc: DocY,
     cc: int,
     out_p: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
 ): [k:nat | k < m] int(k) = let
@@ -477,10 +478,10 @@ fun th_step_at{n,i:nat}{d:int | d == ~1 || d == 1} .<n>. (
     idx: int(i),
     dir: int(d),
     cp: !Buf,
-    csc: int,
+    csc: DocY,
     cc: int,
     out_p: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
 ): void =
@@ -504,10 +505,10 @@ fun th_step{d:int | d == ~1 || d == 1}(
     idx: int,
     dir: int(d),
     cp: !Buf,
-    csc: int,
+    csc: DocY,
     cc: int,
     out_p: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
 ): TabHistList = let

@@ -43,9 +43,14 @@ typedef DocPxD = [v:int | ~DOC_PX_MAX <= v; v <= DOC_PX_MAX] llint(v)
 typedef DocY = [v:nat | v <= DOC_PX_MAX + DOC_PX_MAX] llint(v)
 (* A scroll offset a view is drawn at: any document y, or a step above the top. *)
 typedef DocYD = [v:int | ~(DOC_PX_MAX + DOC_PX_MAX) <= v; v <= DOC_PX_MAX + DOC_PX_MAX] llint(v)
+(* The top of a view in its document: a line's y and a scroll offset from it. *)
+stadef DOC_VIEW_MAX = DOC_PX_MAX + DOC_PX_MAX + DOC_PX_MAX
+typedef DocViewY = [v:int | ~DOC_VIEW_MAX <= v; v <= DOC_VIEW_MAX] llint(v)
 (* Where a document y is against another one (a scroll offset), as a window distance. *)
 stadef WINDOW_Y_MAX = 1073741824
 typedef WindowY = [v:int | ~WINDOW_Y_MAX <= v; v <= WINDOW_Y_MAX] int(v)
+(* The height of a view: such a distance, not negative. *)
+typedef WindowH = [v:nat | v <= WINDOW_Y_MAX] int(v)
 
 (* The no-overflow conditions of the 64-bit operations, as arith.sats states them for int. *)
 stadef ADD64_FITS(a:int,b:int) = I64_MIN <= a + b && a + b <= I64_MAX
@@ -58,8 +63,7 @@ fun{} llint_of_int{v:int}(v: int(v)):<> llint(v)
 (* y - from as a window distance: exact within WINDOW_Y_MAX, else that far off, which no window
    reaches. *)
 fun{} docpx_offset
-    {a:nat | a <= DOC_PX_MAX + DOC_PX_MAX}
-    {b:int | ~(DOC_PX_MAX + DOC_PX_MAX) <= b; b <= DOC_PX_MAX + DOC_PX_MAX}
+    {a,b:int | ~DOC_VIEW_MAX <= a; a <= DOC_VIEW_MAX; ~DOC_VIEW_MAX <= b; b <= DOC_VIEW_MAX}
 (y: llint(a), from: llint(b)):<> WindowY
 
 (* rows * line height for a row count of at most DOC_PX_ROWS and a line height of at most
@@ -68,6 +72,22 @@ fun{} docpx_rows{r,h:nat | r <= DOC_PX_ROWS; h <= DOC_PX_ROW}(
     rows: int(r),
     lh: int(h)
 ):<> [c:nat | c <= DOC_PX_ROWS * DOC_PX_ROW] llint(c)
+
+(* whole * part / unit rounded down: whole shrunk as part is to unit (a scroll bar's thumb in its
+   track, a thumb's place in the document). The product itself may not fit 64 bits, so it is taken
+   of the quotient and of the rest of whole / unit: the same value, with no step above whole but
+   rest * part, at most 2^62. *)
+stadef SCALE_PART_MAX = 2147483648
+
+fun{} docpx_scaled
+    {m,t:nat;
+        d:pos |
+        m <= DOC_PX_MAX + DOC_PX_MAX;
+        t <= d;
+        t <= SCALE_PART_MAX;
+        m <= SCALE_PART_MAX || d <= SCALE_PART_MAX
+    }
+(whole: llint(m), part: llint(t), unit: llint(d)):<> [v:nat | v <= m] llint(v)
 
 (* The two 32-bit words a document coordinate is stored in (a Buf holds 32-bit words): the high
    word is v / 2^30 (at most 2^30, since v <= 2^60), the low word v mod 2^30. Each word is a

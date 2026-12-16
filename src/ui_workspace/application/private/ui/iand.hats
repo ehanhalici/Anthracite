@@ -241,14 +241,14 @@ vtypedef App_record = @{
     chord_active = Toggle,
     chord_mods = KmMods,
     chord_key = KmKey,
-    doc_h_left = int,
-    doc_h_right = int,
+    doc_h_left = DocY,
+    doc_h_right = DocY,
     doc_vh = int,
     doc_top_y = int,
     scroll_drag_pane = int,
     scroll_drag_grab_y = int,
     pan_start_y = int,
-    pan_start_scroll = int,
+    pan_start_scroll = DocY,
     tree_drag_pending = Toggle,
     (* the window size of the last frame or event; a self-test sets a page height (a sum) *)
     last_w = PxPos,
@@ -624,7 +624,7 @@ fun tabs_fallback(ts: Tabs): Tabs =
    view mode, the split, the sidebar, the active and right tab. *)
 vtypedef Restored = @(Tabs, FontPx, FontPx, ViewMode, bool, bool, SideW, int, int)
 
-fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: int): Tabs = let
+fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: DocY): Tabs = let
     var title = buf_make(MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
     val owned = buffer_clone(path)
@@ -639,7 +639,7 @@ end
 fun restore_existing(
     pf: !Ingress | ts: Tabs,
     path: Buf,
-    sc: int,
+    sc: DocY,
     pane: int,
     tab_pane: &Buf >> Buf
 ): Tabs =

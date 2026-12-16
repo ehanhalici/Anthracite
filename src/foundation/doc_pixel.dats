@@ -11,7 +11,7 @@ staload "foundation/doc_pixel.sats"
 
 implement{} llint_of_int{v}(v) = g1int2int_int_llint(v)
 
-implement{} docpx_offset{a}{b}(y, from) = let
+implement{} docpx_offset{a,b}(y, from) = let
     val off = llint_sub(y, from)
 in
     (* clamp: a y more than 2^30 pixels above or below the view is outside every window *)
@@ -28,6 +28,42 @@ implement{} docpx_rows{r,h}(rows, lh) = let
     prval () = arith_mul_nat_bound{DOC_PX_ROWS,DOC_PX_ROW}(pf)
 in
     llint_mul(llint_of_int(rows), llint_of_int(lh))
+end
+
+(* whole = q * unit + rest. q * part <= q * unit, as part <= unit; and rest * part / unit <= rest,
+   as a quotient above rest would need a dividend of at least (rest + 1) * unit. *)
+implement{} docpx_scaled{m,t,d}(whole, part, unit) = let
+    prval [q:int,r:int] pdm = divmod_istot{m,d}()
+    prval () = divmod_mul_elim(pdm)
+    prval pqd = divmod_elim(pdm)
+    prval pqt = mul_make{q,t}()
+    prval pqs = mul_make{q,d - t}()
+    prval () = mul_nat_nat_nat(pqt)
+    prval () = mul_nat_nat_nat(pqs)
+    prval () = mul_isfun(mul_distribute(pqt, pqs), pqd)
+    prval () = mul_elim(pqd)
+    val high = llint_ndiv(whole, unit)
+    val rest = llint_sub(whole, llint_mul{q,d}(high, unit))
+    prval prt = mul_make{r,t}()
+    prval () = arith_mul_nat_bound{SCALE_PART_MAX,SCALE_PART_MAX}(prt)
+    prval prs = mul_make{r,d - t}()
+    prval () = mul_nat_nat_nat(prs)
+    prval prd = mul_distribute(prt, prs)
+    prval [k:int,e:int] pdk = divmod_istot{r * t,d}()
+    prval () = divmod_mul_elim(pdk)
+    prval pkd = divmod_elim(pdk)
+    prval () = (
+        sif k > r then let
+            prval pover = mul_make{k - r - 1,d}()
+            prval () = mul_nat_nat_nat(pover)
+            prval pone = mul_make{1,d}()
+            prval () = mul_isfun(mul_distribute2(mul_distribute2(prd, pone), pover), pkd)
+        in
+        end else
+            ()
+    ): [k <= r] void
+in
+    llint_add(llint_mul{q,t}(high, part), llint_ndiv{r * t,d}(llint_mul{r,t}(rest, part), unit))
 end
 
 (* v = q * 2^30 + r with 0 <= r < 2^30 (the prelude DIVMOD lemmas): q <= 2^30 since v <= 2^60. *)

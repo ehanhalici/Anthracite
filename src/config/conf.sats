@@ -11,6 +11,7 @@
    - keybindings.json: changes to the default keymap (conf_keybindings_apply). *)
 staload "mem.sats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "effect/need.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
@@ -27,7 +28,7 @@ staload "ui_workspace/commands/ui_keymap.sats"
 #define SIDE_MIN 160
 typedef FontPx = [p:int | FONT_MIN <= p; p <= FONT_MAX] int(p)
 typedef SideW = [w:int | w >= SIDE_MIN; w <= PX_MAX] int(w)
-typedef TabScroll = [s:nat] int(s)
+typedef TabScroll = DocY
 
 datatype TabPane =
       PaneLeft

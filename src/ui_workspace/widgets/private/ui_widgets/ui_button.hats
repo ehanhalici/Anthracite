@@ -66,6 +66,68 @@ in
     rend_rrect(r, tx, iadd(y, thumb_off), tw, thumb_len, rad, thumb_col)
 end
 
+(* The thumb's length on a track: vis of total of it. *)
+fn thumb_length{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int,
+    total: llint(t),
+    vis: llint(v)
+):<> [l:int | 18 <= l; l <= I32_MAX] int(l) = let
+    val room = llint_of_any_int(track)
+in
+    if room > 0LL then
+        max(18, int_of_llint(docpx_scaled(room, vis, total)))
+    else
+        18
+end
+
+(* Two lengths halved together until the longer one is at most 2^31, so that a product with a
+   track's length fits: below it they are exact, above it their ratio keeps 30 bits, far finer
+   than a pixel of the track. *)
+fun halved_pair{s,m:nat | s <= m; 0 < m; m <= DOC_PX_MAX + DOC_PX_MAX} .<m>. (
+    s: llint(s),
+    m: llint(m)
+):<> [a,b:nat | a <= b; 0 < b; b <= SCALE_PART_MAX] @(llint(a), llint(b)) =
+    if m <= 2147483648LL then
+        @(s, m)
+    else
+        halved_pair(s / 2LL, m / 2LL)
+
+implement scroll_thumb{t,v}(track, total, vis, scroll) = let
+    val len = thumb_length(track, total, vis)
+    val free = llint_of_any_int(track) - llint_of_int(len)
+    val most = total - vis
+    (* clamp: a scroll position above the top or past the end is clipped to [0, most] *)
+    val shown = (
+        if scroll <= 0LL then
+            0LL
+        else if scroll < most then
+            scroll
+        else
+            most
+    ): [s:nat | s <= t - v] llint(s)
+    val @(part, unit) = halved_pair(shown, most)
+in
+    (* clamp: a pane shorter than the minimum thumb leaves no travel; the thumb then sits at the start *)
+    if free > 0LL then
+        @{off = int_of_llint(docpx_scaled(free, part, unit)), len = len}
+    else
+        @{off = 0, len = len}
+end
+
+implement scroll_at_thumb{t,v}(track, total, vis, at) = let
+    val free = llint_of_any_int(track) - llint_of_int(thumb_length(track, total, vis))
+    val most = total - vis
+in
+    (* clamp: a drag above or below the track keeps the thumb on the track *)
+    if at <= 0LL then
+        0LL
+    else if free <= at then
+        (* a track the thumb fills has no travel but the press beside it: one step to the end *)
+        most
+    else
+        docpx_scaled(most, at, free)
+end
+
 implement ui_scroll_bar(
     r,
     x,
@@ -80,21 +142,20 @@ implement ui_scroll_bar(
     is_dragging
 ) = let
     val active = is_on(is_hover) orelse is_on(is_dragging)
+    val vis = llint_of_any_int(visible_len)
     val () =
         if active then
             rend_rrect(r, x, y, w, h, 3, col_press_overlay())
         else
             ()
     val () =
-        if igt(total_len, visible_len) andalso igt(visible_len, 0) then let
-            val travel = if is_vertical(is_vert) then h else w
-            val thumb_len = imax(SCROLLBAR_MIN_THUMB, idiv(imul(travel, visible_len), total_len))
-            val max_scroll = isub(total_len, visible_len)
-            (* clamp: a pane shorter than the minimum thumb leaves no travel; the thumb then sits at the start *)
-            val max_travel = imax(0, isub(travel, thumb_len))
-            val thumb_off =
-            (* clamp: a scroll position above the top (negative) or past the end is clipped to [0, max_scroll] *)
-            idiv(imul(imax(0, imin(scroll_pos, max_scroll)), max_travel), max_scroll)
+        if vis <= 0LL then
+            ()
+        else if total_len <= vis then
+            ()
+        else let
+            val thumb =
+                scroll_thumb(if is_vertical(is_vert) then h else w, total_len, vis, scroll_pos)
             val thumb_col = look_color(
                 widget_look(is_dragging, is_hover),
                 col_accent(),
@@ -104,19 +165,18 @@ implement ui_scroll_bar(
             val hth = imax(2, isub(h, 2))
         in
             if is_vertical(is_vert) then
-                scroll_thumb_draw_v(r, x, y, w, thumb_off, thumb_len, thumb_col, toggle_of(active))
+                scroll_thumb_draw_v(r, x, y, w, thumb.off, thumb.len, thumb_col, toggle_of(active))
             else
                 rend_rrect(
                     r,
-                    iadd(x, thumb_off),
+                    iadd(x, thumb.off),
                     iadd(y, 1),
-                    thumb_len,
+                    thumb.len,
                     hth,
                     idiv(hth, 2),
                     thumb_col
                 )
-        end else
-            ()
+        end
 in
 end
 

@@ -373,7 +373,7 @@ fun handle_editor_body_click(
         is_on(is_left)
             andalso ige(hit.y, doc_oy)
             andalso ige(hit.x, arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH))
-            andalso igt(doc_pane_total_h(s, pane), s.doc_vh)
+            andalso doc_pane_total_h(s, pane) > llint_of_any_int(s.doc_vh)
     val idx2 = pane_of(s.focus, s.active, s.righti)
 in
     if is_on(is_left) andalso ilt(hit.y, doc_oy) then

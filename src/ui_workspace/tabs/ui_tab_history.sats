@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "effect/need.sats"
+staload "foundation/doc_pixel.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
 
 macdef MAX_TAB_HISTORY_ENTRIES = 64
@@ -10,7 +11,7 @@ stadef TAB_HISTORY_MAX = 64
    existential TabHistList. *)
 datavtype HistEntries(n:int) =
     | HENil(0) of ()
-    | {n:nat} HECons(n + 1) of (Buf, int, int, HistEntries(n))
+    | {n:nat} HECons(n + 1) of (Buf, DocY, int, HistEntries(n))
 
 (* A tab's history holds m entries, at least one and at most TAB_HISTORY_MAX, and its cursor c
    stands on one of them. *)
@@ -27,7 +28,7 @@ vtypedef TabHistList = [n:nat] TabHists(n)
 fun tab_hist_free(hl: TabHistList): void
 fun tab_hist_len(hl: !TabHistList): [n:nat] int(n)
 fun tab_hist_sync(hl: TabHistList, ts: !Tabs): TabHistList
-fun tab_hist_add(hl: TabHistList, path: !Buf, sc: int, caret: int): TabHistList
+fun tab_hist_add(hl: TabHistList, path: !Buf, sc: DocY, caret: int): TabHistList
 fun tab_hist_drop(hl: TabHistList, idx: int): TabHistList
 fun tab_hist_move(hl: TabHistList, from_i: int, to_i: int): TabHistList
 fun tab_hist_clone(hl: TabHistList, idx: int): TabHistList
@@ -39,10 +40,10 @@ fun tab_hist_push(
     hl: TabHistList,
     idx: int,
     cur_path: !Buf,
-    cur_sc: int,
+    cur_sc: DocY,
     cur_caret: int,
     next_path: !Buf,
-    next_sc: int,
+    next_sc: DocY,
     next_caret: int
 ): TabHistList
 
@@ -50,10 +51,10 @@ fun tab_hist_back(
     hl: TabHistList,
     idx: int,
     cur_path: !Buf,
-    cur_sc: int,
+    cur_sc: DocY,
     cur_caret: int,
     out_path: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_caret: &int >> _
 ): @(TabHistList, bool)
 
@@ -61,10 +62,10 @@ fun tab_hist_forward(
     hl: TabHistList,
     idx: int,
     cur_path: !Buf,
-    cur_sc: int,
+    cur_sc: DocY,
     cur_caret: int,
     out_path: &Buf >> _,
-    out_sc: &int >> _,
+    out_sc: &DocY >> _,
     out_caret: &int >> _
 ): @(TabHistList, bool)
 

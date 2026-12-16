@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -64,7 +65,7 @@ staload "airlock.sats"
 staload "mem.sats"
 
 (* Viewport overscan above and below, in viewport heights / 2. *)
-macdef BAND_OVERSCAN_HALVES = 1
+macdef BAND_OVERSCAN_HALVES = 1LL
 macdef BAND_SETTLE_FUEL = 4
 macdef next_build() = visual_next_build()
 
@@ -368,9 +369,9 @@ fun band_range(band: Band): VisualLineRange = @{first = band.first, last = band.
 (* Binary search over the lines [lo, hi): hi - lo halves each step and is the measure; hi is a
    line count, below DOC_LINE_MAX + 1. A y above the first line (a view scrolled above the top)
    finds line 0: the line before lo = 0 is not taken. *)
-fun line_search{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>. (
+fun line_search{nD1,tD1:nat}{v:int}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>. (
     d: !DocOf(nD1, tD1),
-    y: int,
+    y: llint(v),
     lo: int(lo),
     hi: int(hi)
 ): BandLine =
@@ -379,32 +380,34 @@ fun line_search{nD1,tD1:nat}{lo,hi:nat | lo <= hi; hi <= DOC_LINE_MAX} .<hi-lo>.
     else let
         val mid = lo + (hi - lo) / 2
     in
-        if ile(doc_line_y(d, mid), y) then
+        if doc_line_top(d, mid) <= y then
             line_search(d, y, mid + 1, hi)
         else
             line_search(d, y, lo, mid)
     end
 
-fun line_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int): BandLine =
+fun line_at{nD1,tD1:nat}{v:int}(d: !DocOf(nD1, tD1), y: llint(v)): BandLine =
     line_search(d, y, 0, doc_nlines(d))
 
-fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): int =
-    iadd(
-        if ilt(view.anchorLine, 0) then
-            0
-        else
-            doc_line_y(d, view.anchorLine),
+fun view_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): DocViewY =
+    if ilt(view.anchorLine, 0) then
         view.offset
-    )
+    else
+        doc_line_top(d, view.anchorLine) + view.offset
 
 fun view_band{nD1,tD1:nat}(d: !DocOf(nD1, tD1), view: VisualViewport): Band = let
     val top = view_top(d, view)
-    val margin = imul(idiv(view.height, 2), BAND_OVERSCAN_HALVES)
+    val height = llint_of_int(view.height)
+    val margin = height / 2LL * BAND_OVERSCAN_HALVES
 in
     @{
         (* clamp: a band reaching above the document top (view offset above the top, margin) starts at y = 0 *)
-        first = line_at(d, imax(0, isub(top, margin))),
-        last = line_at(d, iadd(iadd(top, view.height), margin))
+        first =
+            if top > margin then
+                line_at(d, top - margin)
+            else
+                line_at(d, 0LL),
+        last = line_at(d, top + height + margin)
     }
 end
 
@@ -413,7 +416,7 @@ fun layout_height{nD1,tD1:nat}(
     mode: ViewMode,
     lh: PxSumNat,
     width: PxNat
-): [h:nat] int(h) = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
+): DocPx = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
 
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
@@ -426,7 +429,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     mode: ViewMode,
     lh: PxSumNat,
     view: VisualViewport
-): [h:nat] int(h) = let
+): DocPx = let
     val height = layout_height(d, mode, lh, width)
     val wrapped = visual_layout_wrap_range(f, r, d, width, mode, band_range(view_band(d, view)))
 in

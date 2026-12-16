@@ -74,6 +74,7 @@ macdef DRAIN_FRAMES = 4000
 macdef LARGE_DOWN_KEYS = 40
 macdef LARGE_PAGE_KEYS = 5
 macdef LINE_SEARCH_LIMIT = 100000
+macdef WHEEL_SCROLL_LIMIT = 100000LL
 (* Where the caret starts, relative to the view (the PLACE_ names) and in its line (COLUMN_ names). *)
 macdef PLACE_TOP = 0
 macdef PLACE_MIDDLE = 1
@@ -118,13 +119,13 @@ typedef Probe = @{
     pending = int
 }
 
-fun probe_doc{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), sc: int, e: &Env): Probe = let
+fun probe_doc{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), sc: DocY, e: &Env): Probe = let
     val row = visual_caret_row(d)
     val point = visual_caret_point(f, d, 0, 0, 0LL, e.lh, e.scratch)
 in
     @{
         found = row.found,
-        scroll = sc,
+        scroll = docpx_offset(sc, 0LL),
         line = row.line,
         y = docpx_offset(row.y, 0LL),
         height = row.height,
@@ -374,7 +375,7 @@ end
 
 fun place(f: !Font, r: !Rend, ts: Tabs, e: &Env, place: int, column: int): Tabs = let
     val top = base_scroll(ts, e)
-    val ts1 = tabs_set_scroll(ts, 0, top)
+    val ts1 = tabs_set_scroll(ts, 0, llint_of_any_int(top))
     val y = place_y(top, place)
     val line = line_at(ts1, if ilt(y, 0) then 0 else y)
 in
@@ -512,18 +513,18 @@ fun edit_prime(f: !Font, r: !Rend, ts: Tabs, e: &Env, kind: int): Tabs =
         val top = (probe(f, ts, e)).scroll
         val typed = frame(f, r, type_text(ts, "yz"), e)
     in
-        frame(f, r, tabs_set_scroll(typed, 0, top), e)
+        frame(f, r, tabs_set_scroll(typed, 0, llint_of_any_int(top)), e)
     end else if ieq(kind, EDIT_REDO) then let
         val top = (probe(f, ts, e)).scroll
         val typed = frame(f, r, type_text(ts, "yz"), e)
         val undone = frame(f, r, key(f, r, typed, CMD_UNDO, e), e)
     in
-        frame(f, r, tabs_set_scroll(undone, 0, top), e)
+        frame(f, r, tabs_set_scroll(undone, 0, llint_of_any_int(top)), e)
     end else if ieq(kind, EDIT_CUT) then let
         val top = (probe(f, ts, e)).scroll
         val selected = frame(f, r, key(f, r, ts, CMD_SELECT_LEFT, e), e)
     in
-        frame(f, r, tabs_set_scroll(selected, 0, top), e)
+        frame(f, r, tabs_set_scroll(selected, 0, llint_of_any_int(top)), e)
     end else
         ts
 
@@ -569,7 +570,7 @@ fun edit_matrix(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat =
 (* The caret at `offset` and the view's top at document y `top`. *)
 fun view_on_row(f: !Font, r: !Rend, ts: Tabs, e: &Env, offset: int, top: int): Tabs = let
     val placed = tabs_set_caret(ts, 0, offset)
-    val drawn = frame(f, r, tabs_set_scroll(placed, 0, top), e)
+    val drawn = frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(top)), e)
 in
     drawn
 end
@@ -664,11 +665,11 @@ fun wheel_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val before = probe(f, placed, e)
     val wanted = iadd(before.scroll, WHEEL_PIXELS)
-    val () = ts := frame(f, r, tabs_scroll(placed, 0, WHEEL_PIXELS, LINE_SEARCH_LIMIT), e)
+    val () = ts := frame(f, r, tabs_scroll(placed, 0, WHEEL_PIXELS, WHEEL_SCROLL_LIMIT), e)
     val wheeled = kept(f, ts, e, "wheel", 0, before, wanted)
     (* a key and a wheel notch in the same batch of events: the wheel wins *)
     val moved = key(f, r, ts, CMD_CARET_DOWN, e)
-    val () = ts := frame(f, r, tabs_scroll(moved, 0, WHEEL_PIXELS, LINE_SEARCH_LIMIT), e)
+    val () = ts := frame(f, r, tabs_scroll(moved, 0, WHEEL_PIXELS, WHEEL_SCROLL_LIMIT), e)
     (* the caret line's raw rows can change heights above the view (anchored on its top line),
        so the pixel scroll is only bounded: it went on down and the caret stayed out of view *)
     val batch = probe(f, ts, e)
@@ -694,7 +695,7 @@ fun click_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val p = probe(f, placed, e)
     val cut = isub(iadd(p.y, idiv(p.height, 2)), PANE_HEIGHT)
-    val () = ts := frame(f, r, tabs_set_scroll(placed, 0, cut), e)
+    val () = ts := frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(cut)), e)
     val before = probe(f, ts, e)
     var hitk: NodeKind = KNone
     var hiti: int = ~1
@@ -823,7 +824,7 @@ fun large_keys{n:nat} .<n>. (
     end
 
 fun large_type(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
-    val () = ts := frame(f, r, tabs_scroll(ts, 0, imul(PANE_HEIGHT, 10), LINE_SEARCH_LIMIT), e)
+    val () = ts := frame(f, r, tabs_scroll(ts, 0, imul(PANE_HEIGHT, 10), WHEEL_SCROLL_LIMIT), e)
     val before = probe(f, ts, e)
     val away = not(row_inside(before))
     val () = ts := frame(f, r, type_text(ts, "x"), e)
@@ -880,7 +881,14 @@ fun cost_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, name: string, cmd: Cm
     var followed: Work
     val () = ts := drain(f, r, place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START), e, DRAIN_FRAMES)
     val top = (probe(f, ts, e)).scroll
-    val () = ts := work_frame(f, r, tabs_set_scroll(key(f, r, ts, cmd, e), 0, top), e, plain)
+    val () =
+        ts := work_frame(
+            f,
+            r,
+            tabs_set_scroll(key(f, r, ts, cmd, e), 0, llint_of_any_int(top)),
+            e,
+            plain
+        )
     val () = ts := drain(f, r, place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START), e, DRAIN_FRAMES)
     val () = ts := work_frame(f, r, key(f, r, ts, cmd, e), e, followed)
 in
@@ -891,7 +899,7 @@ end
 fun on_bottom_row(f: !Font, r: !Rend, ts: Tabs, e: &Env): Tabs = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val p = probe(f, placed, e)
-    val moved = tabs_set_scroll(placed, 0, isub(iadd(p.y, p.height), PANE_HEIGHT))
+    val moved = tabs_set_scroll(placed, 0, llint_of_any_int(isub(iadd(p.y, p.height), PANE_HEIGHT)))
 in
     drain(f, r, moved, e, DRAIN_FRAMES)
 end
@@ -941,13 +949,19 @@ fun cost_scroll(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val () = ts := on_bottom_row(f, r, ts, e)
     val top = (probe(f, ts, e)).scroll
     val () =
-        ts := work_frame(f, r, tabs_set_scroll(key(f, r, ts, CMD_CARET_DOWN, e), 0, top), e, plain)
+        ts := work_frame(
+            f,
+            r,
+            tabs_set_scroll(key(f, r, ts, CMD_CARET_DOWN, e), 0, llint_of_any_int(top)),
+            e,
+            plain
+        )
     val p = probe(f, ts, e)
     val () =
         ts := work_frame(
             f,
             r,
-            tabs_set_scroll(ts, 0, isub(iadd(p.y, p.height), PANE_HEIGHT)),
+            tabs_set_scroll(ts, 0, llint_of_any_int(isub(iadd(p.y, p.height), PANE_HEIGHT))),
             e,
             scrolled
         )
@@ -997,7 +1011,7 @@ fun tab_of(dir: string, name: string): Tabs = let
     var title = buf_make(8)
     val () = buffer_append_string(title, name)
 in
-    TCons(d, path, title, 0, TNil())
+    TCons(d, path, title, 0LL, TNil())
 end
 
 fun small_runs(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, lines: @(int, int, int, int)): Nat = let

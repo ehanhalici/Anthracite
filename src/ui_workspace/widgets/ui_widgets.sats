@@ -4,6 +4,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "ui_workspace/common/ui_common.sats"
 
 (* A width or a height a widget is drawn with. The windows lay out in their own ranges, the widest
@@ -103,6 +104,32 @@ fun ui_hover_label(
     is_hover: Toggle
 ): void
 fun ui_expander(f: !Font, r: !Rend, x: UiIn, y: int, is_expanded: Toggle, is_hover: Toggle): void
+
+(* ---- Scroll bars ---- A track of track pixels stands for total (pixels or rows), of which vis
+   show. The thumb is as long as its share of the track, SCROLLBAR_MIN_THUMB at least, and its
+   start goes from 0 (scroll 0) to the track's end (the last page). *)
+typedef ScrollThumb = @{
+    off = int,
+    len = int
+}
+
+stadef SCROLL_SHOWS(t:int,v:int) =
+    0 < v && v < t && v <= SCALE_PART_MAX && t <= DOC_PX_MAX + DOC_PX_MAX
+
+(* The thumb with the content at scroll; one above the top or past the end is at that end. *)
+fun scroll_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int,
+    total: llint(t),
+    vis: llint(v),
+    scroll: DocYD
+):<> ScrollThumb
+(* The scroll that puts the thumb's start at pixels down the track (kept on the track). *)
+fun scroll_at_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int,
+    total: llint(t),
+    vis: llint(v),
+    at: DocYD
+):<> [s:nat | s <= t] llint(s)
 fun ui_scroll_bar(
     r: !Rend,
     x: UiX,
@@ -110,9 +137,9 @@ fun ui_scroll_bar(
     w: UiLen,
     h: int,
     is_vert: Axis,
-    total_len: int,
+    total_len: DocYD,
     visible_len: int,
-    scroll_pos: int,
+    scroll_pos: DocYD,
     is_hover: Toggle,
     is_dragging: Toggle
 ): void

@@ -28,6 +28,14 @@ in
     if i < m then bufn_get(tab_pane, i) else 0
 end
 
+(* A scroll as the session file holds it, a 32-bit number: one past its range is written as the
+   greatest one. *)
+fun session_scroll(sc: TabScroll): int =
+    if sc < 2147483647LL then
+        int_of_llint(sc)
+    else
+        2147483647
+
 fun tabs_to_json_walk{n,c,i:nat} .<n>. (
     ts: !TabList(n),
     tab_pane: !BufN(c),
@@ -45,7 +53,7 @@ fun tabs_to_json_walk{n,c,i:nat} .<n>. (
             val () = buffer_append_string(dst, "    {\"path\": \"")
             val () = buffer_append_all(dst, path)
             val () = buffer_append_string(dst, "\", \"scroll\": ")
-            val () = buffer_append_integer(dst, sc)
+            val () = buffer_append_integer(dst, session_scroll(sc))
             val pn = pane_at(tab_pane, i)
             val () = buffer_append_string(dst, ", \"pane\": ")
             val () = buffer_append_integer(dst, pn)

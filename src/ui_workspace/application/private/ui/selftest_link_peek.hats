@@ -248,7 +248,7 @@ fun selftest_peek_scrolled(a: !App): Nat =
             val scrolled = link_peek_scrolled(s.peek_note)
             prval () = fold@(a)
         in
-            scrolled
+            max(0, docpx_offset(scrolled, 0LL))
         end
 
 fun selftest_peek_step(a: !App): Nat =
@@ -468,7 +468,7 @@ fun peek_point_of(f: !Font, a: !App, at: int): @(Px, Px) =
                         at,
                         embed_text_x(f, box.x),
                         arith_add(box.y, 8),
-                        llint_of_any_int(laid.scroll),
+                        laid.scroll,
                         scratch
                     )
                 | PeekNoteImage(_, _, _, _) => @{x = 0, y = 0}
@@ -941,14 +941,14 @@ fun peek_seen_note(a: !App): PeekSeen =
                 | PeekNoteHeld(child, _, _, laid) => @{
                         shows = PeekShowsNote,
                         image = peek_image_height(child),
-                        laid = laid.height,
+                        laid = max(0, docpx_offset(laid.height, 0LL)),
                         w = box.w,
                         h = box.h
                     }
                 | PeekNoteImage(image, _, laid, _) => @{
                         shows = PeekShowsImage,
                         image = peek_image_height(image),
-                        laid = laid.height,
+                        laid = max(0, docpx_offset(laid.height, 0LL)),
                         w = box.w,
                         h = box.h
                     }
@@ -1512,15 +1512,15 @@ fun peek_rows_held{nD1,tD1:nat}(
     val apart = peek_rows_apart(f, d, row, 0, doc_nlines(d), scratch)
     val end_break = peek_line_break(doc_text_len(d))
     val last = peek_row_bottom(f, d, end_break, row, 0LL, scratch)
-    val shown = peek_row_bottom(f, d, end_break, row, llint_of_any_int(laid.scroll), scratch)
+    val shown = peek_row_bottom(f, d, end_break, row, laid.scroll, scratch)
     val () = buf_free(scratch)
 in
     @{
         apart = apart,
         last = last,
         shown = shown,
-        height = laid.height,
-        scroll = laid.scroll,
+        height = docpx_offset(laid.height, 0LL),
+        scroll = docpx_offset(laid.scroll, 0LL),
         inner = arith_sub(box.h, 16)
     }
 end

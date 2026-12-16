@@ -303,8 +303,11 @@ in
 end
 
 (* The scroll bar's track: the whole content area, the page the thumb stands for. *)
-fun settings_scroll_track(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): ScrollTrack =
-    @{top = g.cy, track_h = g.ch, total = settings_content_h(f, r, g, s), vis = g.ch}
+fun settings_scroll_track(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): ListTrack = let
+    val total = llint_of_any_int(settings_content_h(f, r, g, s))
+in
+    @{top = g.cy, track_h = g.ch, total = total, vis = g.ch}
+end
 
 (* A press on the scroll bar's column: the thumb is grabbed where it is held, a press beside it
    brings the thumb to the pointer. *)
@@ -315,17 +318,18 @@ fun settings_scroll_press(
     s: &App_record >> _,
     y: int
 ): void = let
-    val p = scrollbar_press(settings_scroll_track(f, r, g, s), s.settings_scroll, y)
+    val track = settings_scroll_track(f, r, g, s)
+    val p = scrollbar_press(track, llint_of_any_int(s.settings_scroll), y)
     val () = s.scroll_drag_grab_y := p.grab
 in
     case+ p.hit of
     | ScrollOnThumb() => ()
-    | ScrollOffThumb() => s.settings_scroll := p.scroll
+    | ScrollOffThumb() => s.settings_scroll := list_drag(track, y, p.grab)
 end
 
 (* A drag of the scroll bar keeps the grab the press took. *)
 fun settings_scroll_drag(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _, y: int): void =
-    s.settings_scroll := scrollbar_drag(settings_scroll_track(f, r, g, s), y, s.scroll_drag_grab_y)
+    s.settings_scroll := list_drag(settings_scroll_track(f, r, g, s), y, s.scroll_drag_grab_y)
 
 fun settings_press_content(
     pf: !Ingress | s: &App_record >> _,

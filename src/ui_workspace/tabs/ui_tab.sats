@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "flag.sats"
 staload "foundation/arith.sats"
+staload "foundation/doc_pixel.sats"
 staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
@@ -9,7 +10,7 @@ staload "ui_workspace/commands/ui_cmd.sats"
 (* The tab list, indexed by its length: every walker terminates on n. *)
 datavtype TabList(n:int) =
     | TNil(0) of ()
-    | {n,dn,dt:nat} TCons(n + 1) of (DocOf(dn, dt), Buf, Buf, int, TabList(n))
+    | {n,dn,dt:nat} TCons(n + 1) of (DocOf(dn, dt), Buf, Buf, DocY, TabList(n))
 
 vtypedef Tabs = [n:nat] TabList(n)
 
@@ -135,7 +136,7 @@ fun tabs_free(ts: Tabs): void
 fun tabs_len(ts: !Tabs): [n:nat] int(n)
 fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
-fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: int): Tabs
+fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs
 fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
 (* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
 fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int): Tabs
@@ -143,11 +144,11 @@ fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
 fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
 (* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)
 fun tabs_ins_bytes{n:nat}(ts: Tabs, idx: int, b: !BufN(n)): Tabs
-fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: int): Tabs
-(* The scroll offset of tab idx in pixels; 0 when there is no such tab. Every scroll writer clamps at 0 except
-   tabs_append, so a negative stored offset (a corrupt session file) is logged and read as 0. *)
-fun tabs_get_scroll(ts: !Tabs, idx: int): [s:nat] int(s)
-fun tabs_set_scroll(ts: Tabs, idx: int, sc: int): Tabs
+(* Tab idx scrolled by dv pixels (negative upward), inside 0..lim. *)
+fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: DocY): Tabs
+(* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
+fun tabs_get_scroll(ts: !Tabs, idx: int): DocY
+fun tabs_set_scroll(ts: Tabs, idx: int, sc: DocYD): Tabs
 fun tabs_set_caret(ts: Tabs, idx: int, c: int): Tabs
 fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _): void

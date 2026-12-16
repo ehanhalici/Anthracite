@@ -163,7 +163,7 @@ fun shaped(f: !Font, r: !Rend, path: string, lh: PxSumNat, parallel: string): Do
     var d: Doc = doc_open()
     val _ = doc_load(d, path)
     val () = doc_set_caret_move(d, 0)
-    val view: VisualViewport = @{anchorLine = ~1, offset = 0, height = VIEW_PIXELS}
+    val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = VIEW_PIXELS}
     val _ = visual_layout_prepare_band(f, r, d, WIDTH_PIXELS, ViewRead, lh, view)
     val _ = drain(DRAIN_STEPS, f, r, d, view, lh)
     val _ = doc_layout_mode(d, lh, 1, WIDTH_PIXELS)

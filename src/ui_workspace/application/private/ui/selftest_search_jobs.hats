@@ -20,7 +20,7 @@ fun selftest_search_state(pf: !Ingress | root: string): App_record = let
     val () = doc_insert_buf(doc, body, length)
     val wrote = ingress_write_file(pf | buf_cstr(path), body, length)
     val () = buf_free(body)
-    val tabs = TCons(doc, path, buf_make(0), 0, TNil())
+    val tabs = TCons(doc, path, buf_make(0), 0LL, TNil())
 in
     selftest_app_make(pf | vault, tabs, ViewEdit())
 end
@@ -123,7 +123,7 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
                 var fen: int = 0
                 val f_line = doc_get_flash_span(doc, ingress_now(pf | ), fst, fen)
             in
-                igt(scroll, 0)
+                scroll > 0LL
                     andalso ieq(doc_line_of(doc, doc_caret(doc)), line)
                     andalso ieq(isub(doc_caret(doc), doc_line_start(doc, line)), col)
                     andalso ieq(f_line, line)

@@ -292,7 +292,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
 "src" = 8
-"src/config" = 14
+"src/config" = 13
 "src/core_render" = 2
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 34
@@ -350,7 +350,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/utf8" = 1
 "src/foundation" = 1
 "src/os" = 10
-"src/ui_workspace/tabs" = 1
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
@@ -362,7 +361,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 4
 "src/os" = 1
 "src/search" = 2
-"src/ui_workspace/application" = 10
+"src/ui_workspace/application" = 9
 "src/ui_workspace/render" = 3
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
@@ -448,12 +447,12 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 173
+"src/ui_workspace/application" = 157
 "src/ui_workspace/common" = 3
-"src/ui_workspace/render" = 127
-"src/ui_workspace/tabs" = 13
-"src/ui_workspace/visual" = 23
-"src/ui_workspace/widgets" = 31
+"src/ui_workspace/render" = 108
+"src/ui_workspace/tabs" = 12
+"src/ui_workspace/visual" = 17
+"src/ui_workspace/widgets" = 25
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]

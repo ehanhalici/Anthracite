@@ -162,7 +162,7 @@ fun link_spot_m{i:nat} .<i>. (
                 ox,
                 oy,
                 pw,
-                llint_of_any_int(scroll),
+                scroll,
                 lh,
                 vault,
                 cache,
@@ -228,9 +228,9 @@ fun peek_laid_fresh(): PeekLaid =
         width = 0,
         lh = 0,
         most = 0,
-        height = 0,
-        limit = 0,
-        scroll = 0,
+        height = 0LL,
+        limit = 0LL,
+        scroll = 0LL,
         tallest = 0
     }
 
@@ -378,24 +378,20 @@ implement link_peek_note_free(note) =
 
 (* ---- Scrolling -------------------------------------------------------------------- *)
 
-(* step pixels up or down from scroll, inside 0..limit. Down, scroll + step is written as
-   limit - ((limit - scroll) - step), whose every step is a difference of naturals. *)
-fun peek_scroll_to{s,l,k:nat}(scroll: int(s), limit: int(l), way: PeekWay, step: int(k)): Nat =
+(* step pixels up or down from scroll, inside 0..limit. *)
+fun peek_scroll_to(scroll: DocPx, limit: DocPx, way: PeekWay, step: PxNat): DocPx = let
+    val by = llint_of_int(step)
+in
     case+ way of
-    | PeekWayUp() => if step >= scroll then 0 else scroll - step
+    | PeekWayUp() => if by >= scroll then 0LL else scroll - by
     | PeekWayDown() =>
-        if scroll >= limit then
+        if scroll + by >= limit then
             limit
-        else let
-            val room = limit - scroll
-        in
-            if step >= room then
-                limit
-            else
-                limit - (room - step)
-        end
+        else
+            scroll + by
+end
 
-fun peek_laid_scroll(laid: &PeekLaid >> _, way: PeekWay, step: Nat): void =
+fun peek_laid_scroll(laid: &PeekLaid >> _, way: PeekWay, step: PxNat): void =
     laid.scroll := peek_scroll_to(laid.scroll, laid.limit, way, step)
 
 implement link_peek_scroll(note, way, step) =
@@ -415,8 +411,8 @@ implement link_peek_scroll(note, way, step) =
 
 implement link_peek_scrolled(note) =
     case+ note of
-    | PeekNoteNone() => 0
-    | PeekNoteMissing() => 0
+    | PeekNoteNone() => 0LL
+    | PeekNoteMissing() => 0LL
     | PeekNoteHeld(_, _, _, laid) => laid.scroll
     | PeekNoteImage(_, _, laid, _) => laid.scroll
 
@@ -443,12 +439,7 @@ typedef PeekText = @{
 }
 
 fun peek_text_at(f: !Font, box: PeekFrame, laid: PeekLaid): PeekText =
-    @{
-        colx = embed_text_x(f, box.x),
-        top = box.y + PEEK_PAD,
-        scroll = llint_of_any_int(laid.scroll),
-        lh = laid.lh
-    }
+    @{colx = embed_text_x(f, box.x), top = box.y + PEEK_PAD, scroll = laid.scroll, lh = laid.lh}
 
 (* The caret moved to the offset under (x, y), the selection extended to it, or the word
    there selected (the caret alone where there is no word). *)
@@ -664,43 +655,30 @@ in
 end
 
 (* The y of the line the anchor names, 0 for none (the note is shown from its top). *)
-fun peek_anchor_y{nD1,tD1:nat}(child: !DocOf(nD1, tD1), anchor: !Buf): Nat =
+fun peek_anchor_y{nD1,tD1:nat}(child: !DocOf(nD1, tD1), anchor: !Buf): DocPx =
     if ieq(buf_len(anchor), 0) then
-        0
+        0LL
     else let
         val target = doc_resolve_anchor(child, anchor)
     in
         if target.found then
-            doc_line_y(child, doc_line_of(child, target.start))
+            doc_line_top(child, doc_line_of(child, target.start))
         else
-            0
+            0LL
     end
 
 (* The note's height to the bottom of its last line of text, at most the layout's height: an
    empty line after the text's last line break is not shown below it. *)
-fun peek_content_h{nD1,tD1:nat}{ht:nat}(
-    child: !DocOf(nD1, tD1),
-    height: int(ht)
-): [v:nat | v <= ht] int(v) = let
+fun peek_content_h{nD1,tD1:nat}(child: !DocOf(nD1, tD1), height: DocPx): DocPx = let
     val n = doc_text_len(child)
 in
     if n <= 0 then
         height
     else let
         val last = doc_line_of(child, n - 1)
-        val y = doc_line_y(child, last)
-        val step = doc_line_step(child, last)
+        val bottom = doc_line_top(child, last) + doc_line_extent(child, last)
     in
-        if y >= height then
-            height
-        else let
-            val room = height - y
-        in
-            if step >= room then
-                height
-            else
-                height - (room - step)
-        end
+        if bottom >= height then height else bottom
     end
 end
 
@@ -726,20 +704,31 @@ in
 end
 
 (* The text's height inside the box: the note's, at most most. *)
-fun peek_inner_h{ht,m:nat}(height: int(ht), most: int(m)): [v:nat | v <= ht; v <= m] int(v) =
-    if height <= most then height else most
+fun peek_inner_h{ht,m:nat | m <= PX_MAX}(
+    height: llint(ht),
+    most: int(m)
+): [v:nat | v <= ht; v <= m] int(v) =
+    if height <= llint_of_int(most) then
+        int_of_llint(height)
+    else
+        most
 
 (* What this frame's layout of the note (its height, to the bottom of its last line of text) and
    the answers it waited for make of the held layout: while the layout before still asked the
    shell for something, the line the anchor names is put at the box's top again; the scroll then
    stays inside the text the box leaves below it. *)
-fun peek_laid_record{nD1,tD1:nat}{wd:pos | wd <= PX_MAX}{ht:nat}{m:nat | m <= PX_MAX}(
+fun peek_laid_record
+    {nD1,tD1:nat}
+    {wd:pos | wd <= PX_MAX}
+    {ht:nat | ht <= DOC_PX_MAX}
+    {m:nat | m <= PX_MAX}
+(
     child: !DocOf(nD1, tD1),
     anchor: !Buf,
     laid: &PeekLaid >> _,
     width: int(wd),
     lh: PxSumNat,
-    height: int(ht),
+    height: llint(ht),
     most: int(m),
     now: PeekLaidState
 ): void = let
@@ -753,7 +742,7 @@ fun peek_laid_record{nD1,tD1:nat}{wd:pos | wd <= PX_MAX}{ht:nat}{m:nat | m <= PX
     val () = laid.most := most
     val () = laid.height := height
     (* the text a box shorter than the note leaves below it *)
-    val limit = height - peek_inner_h(height, most)
+    val limit = height - llint_of_int(peek_inner_h(height, most))
     val () = laid.limit := limit
     (* a scroll past the text's end (a wider window, a shorter layout) stops at its end *)
     val held = laid.scroll
@@ -801,7 +790,7 @@ fun peek_view(
     bx: Px,
     top: int,
     bw: PxNat,
-    inner: int,
+    inner: PxSumNat,
     width: PxNat,
     laid: PeekLaid
 ): ReadView =
@@ -810,7 +799,7 @@ fun peek_view(
         y = top,
         w = bw,
         h = inner,
-        scroll = llint_of_any_int(laid.scroll),
+        scroll = laid.scroll,
         column = @{x = embed_text_x(f, bx), w = width},
         lh = laid.lh
     }
@@ -943,7 +932,8 @@ end
    narrowed. *)
 fun peek_fit_step(fit: &PeekFit >> _, laid: &PeekLaid, lh: PxNat, c: !Cache): void = let
     val most = fit.most
-    val height = laid.height
+    (* an image is far below the cut of a window distance *)
+    val height = docpx_offset(laid.height, 0LL)
 in
     case+ laid.laid of
     | PeekAsking() => ()

@@ -978,10 +978,10 @@ fun run_nav_step(
     idx: int,
     dir: int,
     cp: !Buf,
-    csc: int,
+    csc: DocY,
     cc: int,
     np: &Buf >> Buf,
-    nsc: &int >> _,
+    nsc: &DocY >> _,
     nc: &int >> _
 ): bool = let
     val hl = app_take_tab_hists(s)
@@ -1006,7 +1006,7 @@ fun nav_open(
     ts: Tabs,
     idx: int,
     np: Buf,
-    nsc: int,
+    nsc: DocY,
     nc: int
 ): Tabs =
     if igt(buf_len(np), 0) then let
@@ -1028,7 +1028,7 @@ fun tabs_nav_step(pf: !Ingress | s: &App_record >> _, ts: Tabs, pane: int, dir: 
     val () = tabs_get_path(ts, idx, cp)
     val csc = tabs_get_scroll(ts, idx)
     val cc = tabs_caret(ts, idx)
-    var nsc: int = 0
+    var nsc: DocY = 0LL
     var nc: int = 0
     val ok = run_nav_step(s, idx, dir, cp, csc, cc, np, nsc, nc)
     val () = buf_free(cp)

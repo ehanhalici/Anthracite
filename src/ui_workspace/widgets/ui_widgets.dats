@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/quotient.hats"
+#include "foundation/doc_pixel_ops.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef CODE_DRAW_LINE_NUM_NUM_B_INITIAL_BYTES = 16

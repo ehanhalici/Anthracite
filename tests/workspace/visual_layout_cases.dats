@@ -340,7 +340,7 @@ fun navigation(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 90, ViewEdit)
     var scratch = buf_make(256)
     val height = doc_layout_mode(d, font_document_line_px(f, font_line_h(f)), 0, 170)
-    val ts = TCons(d, buf_make(1), buf_make(1), 0, TNil())
+    val ts = TCons(d, buf_make(1), buf_make(1), 0LL, TNil())
     val (down, left) = tabs_visual_vertical(f, r, ts, 0, CMD_SELECT_DOWN(), scratch)
     val moved = igt(tabs_caret(down, 0), 0) andalso is_cmd(left, CMD_NONE())
     val (up, left2) = tabs_visual_vertical(f, r, down, 0, CMD_CARET_UP(), scratch)
@@ -1347,7 +1347,7 @@ fun embed_selection_fixture(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = l
     var document: Doc = doc_open()
     val () = doc_insert_buf(document, parent, length)
     val () = buf_free(parent)
-    val tabs = TCons(document, buf_make(0), buf_make(0), 0, TNil())
+    val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
     var cache: Cache = cache_empty()
     var scratch = buf_make(256)
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
@@ -2090,7 +2090,7 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, full, width, ViewRead)
     val _ = doc_layout_mode(full, lh, 1, width)
-    val view: VisualViewport = @{anchorLine = ~1, offset = 0, height = imul(lh, 6)}
+    val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = test_pane(imul(lh, 6))}
     val _ = visual_layout_prepare_band(f, r, deferred, width, ViewRead, lh, view)
     val started = visual_layout_pending(deferred)
     val visible = band_checked(lines, deferred, view.height)

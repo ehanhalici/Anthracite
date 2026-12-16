@@ -62,10 +62,10 @@ typedef EmbedWorkScope = @{
     active = bool,
     document = ptr,
     anchorLine = int,
-    scroll = int,
-    height = int,
+    scroll = DocYD,
+    height = WindowH,
     foreground = bool,
-    childDelta = int,
+    childDelta = WindowY,
     band = EmbedWorkBand
 }
 
@@ -264,8 +264,8 @@ fun draw_doc{nD1,tD1:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
-    scroll: int,
+    ph: PxNat,
+    scroll: DocY,
     lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
@@ -352,7 +352,7 @@ fun draw_focus_pane(
     sdrag: Toggle,
     hovy: int,
     look: EditorLook,
-    out_h: &int >> _
+    out_h: &DocY >> _
 ): Tabs
 fun tabs_click_oy(
     f: !Font,
@@ -444,7 +444,7 @@ typedef ReadView = @{
     x = int,
     y = int,
     w = int,
-    h = int,
+    h = WindowH,
     scroll = DocYD,
     column = TextColumn,
     lh = PxSumNat
@@ -463,7 +463,7 @@ fun prepare_document_layout{nD1,tD1:nat}(
     lh: PxSumNat,
     colw: PxNat,
     viewmode: ViewMode
-): [h:nat] int(h)
+): DocPx
 (* The node covering y, scanning from the first node: None when no node covers it. *)
 fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: DocYD): Option_vt(int)
 fun draw_nodes{nD1,tD1:nat}{i:int}(
@@ -473,7 +473,7 @@ fun draw_nodes{nD1,tD1:nat}{i:int}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    ph: int,
+    ph: PxSumNat,
     scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
@@ -553,9 +553,9 @@ typedef PeekLaid = @{
     width = Nat,
     lh = PxSumNat,
     most = PxNat,
-    height = Nat,
-    limit = Nat,
-    scroll = Nat,
+    height = DocPx,
+    limit = DocPx,
+    scroll = DocPx,
     tallest = int
 }
 
@@ -659,9 +659,9 @@ fun link_peek_release(c: &Cache >> _, note: PeekNote): void
 (* The program ends: a held note is freed. *)
 fun link_peek_note_free(note: PeekNote): void
 (* A wheel notch over the box: the held note's text moves step pixels, inside its range. *)
-fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: Nat): void
+fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat): void
 (* How far the held note's text is scrolled up (0 when none is held). *)
-fun link_peek_scrolled(note: !PeekNote): Nat
+fun link_peek_scrolled(note: !PeekNote): DocPx
 (* The width the held note's rows were laid out at (0 when none is held). *)
 fun link_peek_laid_width(note: !PeekNote): Nat
 

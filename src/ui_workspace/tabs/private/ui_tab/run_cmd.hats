@@ -50,25 +50,30 @@ implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 
 implement tabs_ins_bytes(ts, idx, b) = tabs_ins(ts, idx, bufn_ptr(b), bufn_len(b))
 
+(* clamp: scrolling above the top stops at 0, past the limit at the limit *)
+fun tab_scroll_within{v:int}(v: llint(v), lim: DocY): DocY =
+    if v <= 0LL then
+        0LL
+    else if v < lim then
+        v
+    else
+        lim
+
 (* A wheel, pan or scrollbar scroll moves the view away from the caret on purpose: a follow
    still pending from a key in the same batch of events must not snap it back. *)
 implement tabs_scroll(ts, idx, dv, lim) = let
     implement tab_at$work<>(doc, path, title, scroll) =
-        (
-            doc_drop_follow(doc);
-            (* clamp: scrolling above the top stops at 0; a limit below 0 (short pane) pins the view at 0 *)
-            scroll := imax(0, imin(lim, iadd(scroll, dv)))
-        )
+        (doc_drop_follow(doc); scroll := tab_scroll_within(scroll + llint_of_any_int(dv), lim))
 in
     tabs_at<>(ts, idx)
 end
 
 implement tabs_get_scroll(ts, idx) = let
-    implement tab_get$work<int> (doc, path, title, scroll) = scroll
+    implement tab_get$work<DocY> (doc, path, title, scroll) = scroll
 
-    implement tab_get$none<int> () = 0
+    implement tab_get$none<DocY> () = 0LL
 in
-    checked_nat("tabs_get_scroll", tabs_get<int>(ts, idx))
+    tabs_get<DocY>(ts, idx)
 end
 
 implement tabs_set_scroll(ts, idx, sc) = let
@@ -76,7 +81,7 @@ implement tabs_set_scroll(ts, idx, sc) = let
         (
             doc_drop_follow(doc);
             (* clamp: a restored scroll above the top is clipped to 0 *)
-            scroll := imax(0, sc)
+            scroll := ((if sc > 0LL then sc else 0LL): DocY)
         )
 in
     tabs_at<>(ts, idx)

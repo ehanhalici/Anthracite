@@ -16,7 +16,7 @@ in
         val csc = tabs_get_scroll(ts, target)
         val cc = tabs_caret(ts, target)
         val hl = app_take_tab_hists(s)
-        val () = app_put_tab_hists(s, tab_hist_push(hl, target, cp, csc, cc, next_path, 0, 0))
+        val () = app_put_tab_hists(s, tab_hist_push(hl, target, cp, csc, cc, next_path, 0LL, 0))
     in
         buf_free(cp)
     end else

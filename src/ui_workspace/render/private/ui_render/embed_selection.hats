@@ -434,21 +434,7 @@ fun select_tab{n:nat} .<n>. (
     | TNil() => false
     | TCons(doc, path, title, scroll, rest) =>
         if ieq(index, 0) then
-            select_document(
-                f,
-                r,
-                doc,
-                x,
-                y,
-                ox,
-                width,
-                llint_of_any_int(scroll),
-                lh,
-                vault,
-                cache,
-                scratch,
-                extend
-            )
+            select_document(f, r, doc, x, y, ox, width, scroll, lh, vault, cache, scratch, extend)
         else
             select_tab(
                 f,

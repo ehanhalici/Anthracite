@@ -5,8 +5,8 @@
 
 (* The view a document frame shows: its top and the laid-out document height. *)
 typedef FollowView = @{
-    top = int,
-    height = int
+    top = DocPx,
+    height = DocPx
 }
 
 (* Where [row.y, row.y + row.height) is against the view [top, top + ph): inside, or past its
@@ -16,40 +16,33 @@ datatype FollowEdge =
     | EdgeTop
     | EdgeBottom
 
-fun follow_edge(top: int, ph: int, row: VisualRowSpan): FollowEdge =
-    if row.y < llint_of_any_int(top) then
+fun follow_edge(top: DocViewY, ph: PxNat, row: VisualRowSpan): FollowEdge =
+    if row.y < top then
         EdgeTop
-    else if row.y + llint_of_int(row.height) > llint_of_any_int(top) + llint_of_any_int(ph) then
+    else if row.y + llint_of_int(row.height) > top + llint_of_int(ph) then
         EdgeBottom
     else
         EdgeInside
 
 (* The least move that shows the row: on the edge it was past (a row taller than the pane
    shows its top). *)
-fun edge_top(edge: FollowEdge, top: int, ph: int, row: VisualRowSpan): DocYD =
+fun edge_top(edge: FollowEdge, top: DocViewY, ph: PxNat, row: VisualRowSpan): DocViewY =
     case+ edge of
-    | EdgeInside() => llint_of_any_int(top)
+    | EdgeInside() => top
     | EdgeTop() => row.y
     | EdgeBottom() => let
-            val bottom = row.y + llint_of_int(row.height) - llint_of_any_int(ph)
+            val bottom = row.y + llint_of_int(row.height) - llint_of_int(ph)
         in
             if row.y < bottom then row.y else bottom
         end
 
-(* The scroll range of the drawn document, as draw_document_scrolled_ex clamps it. *)
-fun follow_clamp(top: DocYD, height: int, lh: PxSumNat): int = let
-    val most = llint_of_any_int(height) - llint_of_int(lh)
+(* top inside the scroll range of a document height high. *)
+fun follow_clamp(top: DocViewY, height: DocPx, lh: PxSumNat): DocPx = let
+    val most = height - llint_of_int(lh)
 in
     (* clamp: a view above the document top shows the top; a document shorter than one line has no
        scroll range *)
-    if top <= 0LL then
-        0
-    else if most <= 0LL then
-        0
-    else if top < most then
-        int_of_llint(top)
-    else
-        int_of_llint(most)
+    if top <= 0LL then 0LL else if most <= 0LL then 0LL else if top < most then top else most
 end
 
 (* The work scope of a view whose top is `top`, anchored on `line` (embed_work.hats): the
@@ -58,11 +51,11 @@ fun follow_scope{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedWorkScope,
     line: int,
-    top: int
+    top: DocPx
 ): EmbedWorkScope = let
     var near: EmbedWorkScope = scope
     val () = near.anchorLine := line
-    val () = near.scroll := isub(top, doc_line_y(d, line))
+    val () = near.scroll := top - doc_line_top(d, line)
 in
     near
 end
@@ -80,11 +73,11 @@ fun follow_settled{nD1,tD1:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode,
-    ph: int,
+    ph: PxNat,
     scope: EmbedWorkScope,
     edge: FollowEdge,
     row: VisualRowSpan,
-    top: int
+    top: DocPx
 ): FollowView = let
     val near = follow_scope(d, scope, row.line, top)
     val () = work_set_scope(c, near)
@@ -95,7 +88,7 @@ fun follow_settled{nD1,tD1:nat}(
         if settled.found then
             edge_top(edge, shown, ph, settled)
         else
-            llint_of_any_int(shown)
+            shown
     val final = follow_clamp(wanted, height, lh)
     val () = work_set_scope(c, follow_scope(d, scope, row.line, final))
 in
@@ -111,7 +104,7 @@ fun follow_row{nD1,tD1:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode,
-    ph: int,
+    ph: PxNat,
     scope: EmbedWorkScope,
     view: FollowView,
     row: VisualRowSpan
@@ -119,7 +112,7 @@ fun follow_row{nD1,tD1:nat}(
     val edge = follow_edge(view.top, ph, row)
     val top = follow_clamp(edge_top(edge, view.top, ph, row), view.height, lh)
 in
-    if ieq(top, view.top) then
+    if top = view.top then
         view
     else
         follow_settled(f, r, d, c, vault, lh, width, mode, ph, scope, edge, row, top)
@@ -144,7 +137,7 @@ fun follow_view{nD1,tD1:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode,
-    ph: int,
+    ph: PxNat,
     scope: EmbedWorkScope,
     view: FollowView
 ): FollowView =

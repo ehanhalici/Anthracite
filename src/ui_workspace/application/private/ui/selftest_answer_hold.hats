@@ -39,7 +39,8 @@ fun selftest_hold_layout{nD1,tD1:nat}{n:nat} .<n>. (
     s: &App_record >> _,
     r: !Rend
 ): int = let
-    val height = prepare_document_layout(f, d, s.cache, r, s.vault, 18, 720, ViewRead)
+    val height =
+        docpx_offset(prepare_document_layout(f, d, s.cache, r, s.vault, 18, 720, ViewRead), 0LL)
 in
     if left = 0 then
         height
