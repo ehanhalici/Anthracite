@@ -49,12 +49,13 @@ fun emit_text{tD1:nat}(
     st: int,
     en: int
 ): void =
-    if igt(en, st) then let
+    if ile(en, st) then
+        ()
+    else let
         val node = doc_node_add(d, KText, st, en, parent, last_sib, 0, 0)
     in
         if ige(node, 0) then last_sib := node else ()
-    end else
-        ()
+    end
 
 (* Every scan below runs over a text range [p, e) with p <= e <= t as static
    indices (the entry takes them as static ints); a byte read is under p < e <= t. *)
@@ -188,12 +189,11 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e),
     ch: int
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if ieq(doc_byte_at(d, p), ch) then
-            run_end_at(d, pos_add(p, e, 1), e, ch)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if ieq(doc_byte_at(d, p), ch) then
+        run_end_at(d, pos_add(p, e, 1), e, ch)
+    else
         p
 
 (* The first backtick run of exactly len in [p, e): its start c, with c + len <= e,
@@ -491,12 +491,11 @@ fun scan_url_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if is_url_char(doc_byte_at(d, p)) then
-            scan_url_end_at(d, pos_add(p, e, 1), e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_url_char(doc_byte_at(d, p)) then
+        scan_url_end_at(d, pos_add(p, e, 1), e)
+    else
         p
 
 (* The length k (7 or 8) of the "http://" / "https://" prefix at p, which fits
@@ -506,26 +505,25 @@ fun check_url_prefix{n,t,p,e:nat | p <= e; e <= t}(
     p: int(p),
     e: int(e)
 ): Option_vt([k:nat | 7 <= k; k <= 8; p + k <= e] int(k)) =
-    if e - p > 7 then (
-        if is_byte_in(d, p, e, 104)
-            andalso is_byte_in(d, pos_add(p, e, 1), e, 116)
-            andalso is_byte_in(d, pos_add(p, e, 2), e, 116)
-            andalso is_byte_in(d, pos_add(p, e, 3), e, 112)
-        then (
-            if is_byte_in(d, pos_add(p, e, 4), e, 115)
-                andalso is_byte_in(d, pos_add(p, e, 5), e, CHAR_COLON)
-                andalso is_byte_in(d, pos_add(p, e, 6), e, CHAR_SLASH)
-                andalso is_byte_in(d, pos_add(p, e, 7), e, CHAR_SLASH)
-            then
-                Some_vt(8)
-            else if is_byte_in(d, pos_add(p, e, 4), e, CHAR_COLON)
-                andalso is_byte_in(d, pos_add(p, e, 5), e, CHAR_SLASH)
-                andalso is_byte_in(d, pos_add(p, e, 6), e, CHAR_SLASH)
-            then
-                Some_vt(7)
-            else
-                None_vt()
-        ) else
+    if e - p <= 7 then
+        None_vt()
+    else if is_byte_in(d, p, e, 104)
+        andalso is_byte_in(d, pos_add(p, e, 1), e, 116)
+        andalso is_byte_in(d, pos_add(p, e, 2), e, 116)
+        andalso is_byte_in(d, pos_add(p, e, 3), e, 112)
+    then (
+        if is_byte_in(d, pos_add(p, e, 4), e, 115)
+            andalso is_byte_in(d, pos_add(p, e, 5), e, CHAR_COLON)
+            andalso is_byte_in(d, pos_add(p, e, 6), e, CHAR_SLASH)
+            andalso is_byte_in(d, pos_add(p, e, 7), e, CHAR_SLASH)
+        then
+            Some_vt(8)
+        else if is_byte_in(d, pos_add(p, e, 4), e, CHAR_COLON)
+            andalso is_byte_in(d, pos_add(p, e, 5), e, CHAR_SLASH)
+            andalso is_byte_in(d, pos_add(p, e, 6), e, CHAR_SLASH)
+        then
+            Some_vt(7)
+        else
             None_vt()
     ) else
         None_vt()

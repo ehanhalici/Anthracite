@@ -257,12 +257,11 @@ fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
 ): [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
-    if p < e then (
-        if is_ascii_alpha(doc_byte_at(d, p)) then
-            scan_alpha_end_m(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_ascii_alpha(doc_byte_at(d, p)) then
+        scan_alpha_end_m(d, p + 1, e)
+    else
         p
 end
 
@@ -282,12 +281,11 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
 ): [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
-    if p < e then (
-        if is_space_tab(doc_byte_at(d, p)) then
-            math_skip_sp_m(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_space_tab(doc_byte_at(d, p)) then
+        math_skip_sp_m(d, p + 1, e)
+    else
         p
 end
 

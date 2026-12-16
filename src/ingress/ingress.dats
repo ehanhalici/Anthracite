@@ -347,14 +347,12 @@ fun tick_of(t: lint): Tick = let
         @{seconds = 0, nanos = 0}
     end
 in
-    if seconds >= 0 then
-        if nanoseconds >= 0 then
-            if nanoseconds < 1000000000 then
-                @{seconds = seconds, nanos = nanoseconds}
-            else
-                rejected()
-        else
-            rejected()
+    if seconds < 0 then
+        rejected()
+    else if nanoseconds < 0 then
+        rejected()
+    else if nanoseconds < 1000000000 then
+        @{seconds = seconds, nanos = nanoseconds}
     else
         rejected()
 end
@@ -385,15 +383,16 @@ in
 end
 
 implement ingress_pause(pf | microseconds) =
-    if microseconds > 0 then let
+    if microseconds <= 0 then
+        ()
+    else let
         val slept = os_pause_microseconds(microseconds)
     in
         if slept < 0 then
             println!("event=ingress_pause status=failed result=", slept)
         else
             ()
-    end else
-        ()
+    end
 
 implement ingress_open_url(pf | url) = fs_open_url(url)
 

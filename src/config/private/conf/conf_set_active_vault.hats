@@ -133,7 +133,9 @@ fun open_dirs_walk{n,m,c:nat | c <= m; m <= n} .<m-c>. (
     cur: int(c),
     idx: int
 ): void =
-    if cur < m then let
+    if cur >= m then
+        ()
+    else let
         val e = scan_char(open_dirs, m, cur, CHAR_LF)
         val is_nonempty = (e > cur)
         val () =
@@ -147,8 +149,7 @@ fun open_dirs_walk{n,m,c:nat | c <= m; m <= n} .<m-c>. (
             open_dirs_walk(open_dirs, m, dst, e + 1, nxt_idx)
         else
             ()
-    end else
-        ()
+    end
 
 fun open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf): void = let
     val n = buf_len(open_dirs)

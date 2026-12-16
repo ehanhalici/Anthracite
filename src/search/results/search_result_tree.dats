@@ -36,8 +36,10 @@ fun row_count(meta: !Buf): [n:nat | ROW_BYTES * n <= SZ_MAX] int(n) =
 fn row_ix{n:nat}(n: int(n), row: int): [k:int | ~1 <= k; k < n] int(k) = let
     val [r:int] r = airlock_int(row)
 in
-    if r >= 0 then
-        (if r < n then r else NO_ROW)
+    if r < 0 then
+        NO_ROW
+    else if r < n then
+        r
     else
         NO_ROW
 end

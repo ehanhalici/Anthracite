@@ -480,12 +480,11 @@ fun cff_dict_num{c,lim,p,b0:nat | lim <= c; p < lim; c <= SZ_MAX}(
         cff_num_real(b, lim, p)
     else if b0 >= 32 && b0 <= 246 then
         @{valid = true, at = p + 1, value = b0 - 139}
-    else if b0 >= 247 then (
-        if b0 <= 254 then
-            cff_num_pair(b, lim, p, b0)
-        else
-            cff_num_bad(p, lim)
-    ) else
+    else if b0 < 247 then
+        cff_num_bad(p, lim)
+    else if b0 <= 254 then
+        cff_num_pair(b, lim, p, b0)
+    else
         cff_num_bad(p, lim)
 
 fun cff_dict_bad(): CffDictVals =

@@ -110,25 +110,24 @@ fun absent(): FontTextMetricRead = @{found = false, value = 0}
 implement font_text_metrics_lookup(m, f, b, n0, px) = let
     val n = airlock_int(n0)
 in
-    if n >= 0 then (
-        if n <= buf_len(b) then let
-            val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
-            val k = font_text_metric_key(f, b, n, px)
-        in
-            case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
-            | @{found = true, at = i} => let
-                    val v = stored_width(table, nb, i)
-                in
-                    @{found = true, value = v}
-                end
-            | @{found = false, at = _} => let
-                    val () = trace(on, k)
-                in
-                    absent()
-                end
-        end else
-            absent()
-    ) else
+    if n < 0 then
+        absent()
+    else if n <= buf_len(b) then let
+        val+ FontTextMetrics(table, arena, nb, na, cursor, on) = m
+        val k = font_text_metric_key(f, b, n, px)
+    in
+        case+ find(4, table, nb, arena, na, b, k, base_of(k, nb)) of
+        | @{found = true, at = i} => let
+                val v = stored_width(table, nb, i)
+            in
+                @{found = true, value = v}
+            end
+        | @{found = false, at = _} => let
+                val () = trace(on, k)
+            in
+                absent()
+            end
+    end else
         absent()
 end
 

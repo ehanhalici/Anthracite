@@ -197,14 +197,13 @@ fun deq_scale{c,dq:int}(c: int(c), dq: int(dq)): DeqScaled =
         prval pm = mul_make{q,dq}()
         prval () = mul_isfun(pm, pq)
     in
-        if c <= lim then (
-            if c >= ~lim then let
-                val (pf | p) = arith_mul_bounded{q,dq}(c, dq)
-            in
-                @{fits = true, v = p}
-            end else
-                @{fits = false, v = 0}
-        ) else
+        if c > lim then
+            @{fits = false, v = 0}
+        else if c >= ~lim then let
+            val (pf | p) = arith_mul_bounded{q,dq}(c, dq)
+        in
+            @{fits = true, v = p}
+        end else
             @{fits = false, v = 0}
     end
 

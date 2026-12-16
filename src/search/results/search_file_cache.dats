@@ -77,12 +77,11 @@ fun hash_text{n:nat} .<n>. (left: int(n), text: string, i: int, h: int): int =
 fun bucket_ix{n:nat}(path: string, length: int(n)): [k:int | ~1 <= k; k < 128] int(k) = let
     val [j:int] j = airlock_int(imod(hash_text(length, path, 0, 7), SEARCH_FILE_CACHE_BUCKETS))
 in
-    if j >= 0 then (
-        if j < SEARCH_FILE_CACHE_BUCKETS then
-            j
-        else
-            NO_BUCKET
-    ) else
+    if j < 0 then
+        NO_BUCKET
+    else if j < SEARCH_FILE_CACHE_BUCKETS then
+        j
+    else
         NO_BUCKET
 end
 

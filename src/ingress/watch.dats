@@ -264,13 +264,14 @@ fun drop_watches{k:nat} .<k>. (left: int(k), fd: int, table: &Buf >> _, i: int):
     else let
         val wd = table_get(table, imul(i, ENTRY_WORDS))
         val () =
-            if ige(wd, 0) then let
+            if ilt(wd, 0) then
+                ()
+            else let
                 val removed = os_inotify_rm_watch(fd, wd)
                 (* a watch the kernel already dropped (its directory is gone) cannot be removed *)
             in
                 if ine(removed, 0) then () else ()
-            end else
-                ()
+            end
     in
         drop_watches(left - 1, fd, table, iadd(i, 1))
     end

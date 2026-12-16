@@ -240,15 +240,13 @@ implement native_text_analysis_window(a, start, finish) = let
     val s = airlock_int(start)
     val e = airlock_int(finish)
 in
-    if s >= 0 then (
-        if e >= s then (
-            if window_valid(a, start, finish, first, last) then
-                make_window(a, first, s, e, last - first)
-            else
-                window_rejected(start)
-        ) else
-            window_rejected(start)
-    ) else
+    if s < 0 then
+        window_rejected(start)
+    else if e < s then
+        window_rejected(start)
+    else if window_valid(a, start, finish, first, last) then
+        make_window(a, first, s, e, last - first)
+    else
         window_rejected(start)
 end
 

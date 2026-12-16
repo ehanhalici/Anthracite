@@ -57,8 +57,10 @@ fn tail_byte{n,t:nat}{o,a,k:nat | o <= t; a <= o}(
     size: int(a),
     k: int(k)
 ): [v:nat | v < 256] int(v) =
-    if k <= size then
-        (if k >= 1 then doc_byte_at(d, offset - k) else 0)
+    if k > size then
+        0
+    else if k >= 1 then
+        doc_byte_at(d, offset - k)
     else
         0
 

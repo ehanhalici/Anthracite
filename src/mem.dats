@@ -232,14 +232,13 @@ implement seen_buf(b) =
 fun length_put{n:nat}(cap: int(n), len: &([m:nat | m <= n] int(m)) >> _, v: int): bool = let
     val k = airlock_int(v)
 in
-    if k >= 0 then (
-        if k <= cap then let
-            val () = len := k
-        in
-            true
-        end else
-            false
-    ) else
+    if k < 0 then
+        false
+    else if k <= cap then let
+        val () = len := k
+    in
+        true
+    end else
         false
 end
 
@@ -858,12 +857,11 @@ fun peek_in{l:addr}{n:nat}{m:nat | m <= n}(
 ): [v:int | v >= ~1; v < 256] int(v) = let
     val k = airlock_int(i)
 in
-    if k >= 0 then (
-        if k < len then
-            byte_nat(arrayptr_get_at(A, g1int2uint_int_size(k)))
-        else
-            ~1
-    ) else
+    if k < 0 then
+        ~1
+    else if k < len then
+        byte_nat(arrayptr_get_at(A, g1int2uint_int_size(k)))
+    else
         ~1
 end
 
@@ -886,12 +884,11 @@ fun byte_is_in{l:addr}{n:nat}{m:nat | m <= n}(
 ): bool = let
     val k = airlock_int(i)
 in
-    if k >= 0 then (
-        if k < len then
-            byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) = c
-        else
-            false
-    ) else
+    if k < 0 then
+        false
+    else if k < len then
+        byte2int0(arrayptr_get_at(A, g1int2uint_int_size(k))) = c
+    else
         false
 end
 
@@ -1007,15 +1004,13 @@ fun range_eq_in{l1,l2:addr}{n1,n2:nat | n1 <= SZ_MAX; n2 <= SZ_MAX}{m1,m2:nat | 
     val @(ok1, @(o1, k1)) = fit(len1, ao, n)
     val @(ok2, @(o2, k2)) = fit(len2, bo, n)
 in
-    if ok1 then (
-        if ok2 then (
-            if k1 = k2 then
-                eq_loop{l1,l2}{n1,n2}{m1,m2}(A1, A2, o1, o2, k1)
-            else
-                false
-        ) else
-            false
-    ) else
+    if not(ok1) then
+        false
+    else if not(ok2) then
+        false
+    else if k1 = k2 then
+        eq_loop{l1,l2}{n1,n2}{m1,m2}(A1, A2, o1, o2, k1)
+    else
         false
 end
 
@@ -1043,12 +1038,11 @@ fun same_ascii_ci{x:nat | x < 256}(x: int(x), y: int): bool =
     else if x >= 65 then (
         if x <= 90 then
             y = x + ASCII_CASE_DELTA
-        else if x >= 97 then (
-            if x <= 122 then
-                y = x - ASCII_CASE_DELTA
-            else
-                false
-        ) else
+        else if x < 97 then
+            false
+        else if x <= 122 then
+            y = x - ASCII_CASE_DELTA
+        else
             false
     ) else
         false
@@ -1158,7 +1152,9 @@ fun push_str_loop{j,k:nat | j + k <= SZ_MAX} .<k>. (
 implement buf_push_cstr_range(b, s, from, to) = let
     val [sl:int] sl = airlock_int(c_strlen(s))
 in
-    if sl >= 0 then let
+    if sl < 0 then
+        ()
+    else let
         val [lo:int] lo = clamp_to(sl, from)
         val [hi:int] hi = clamp_to(sl, to)
     in
@@ -1169,6 +1165,5 @@ in
             push_str_loop(b, s, lo, hi - lo)
         end else
             ()
-    end else
-        ()
+    end
 end

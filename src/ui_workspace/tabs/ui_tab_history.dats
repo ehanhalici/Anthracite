@@ -281,7 +281,7 @@ fun th_insert_at{n,k,i:nat} .<n>. (
 fn ix_below{n:nat}(n: int(n), x: int): [k:int | ~1 <= k; k < n] int(k) = let
     val k = tab_ix(x)
 in
-    if k >= 0 then (if k < n then k else ~1) else ~1
+    if k < 0 then ~1 else if k < n then k else ~1
 end
 
 implement tab_hist_move(hl, from_i, to_i) =
@@ -292,16 +292,15 @@ implement tab_hist_move(hl, from_i, to_i) =
         val f = ix_below(n, from_i)
         val t = ix_below(n, to_i)
     in
-        if f >= 0 then (
-            if t >= 0 then let
-                var l = hl
-                val one = th_detach_at(l, f)
-                val () = th_insert_at(l, t, one)
-            in
-                l
-            end else
-                hl
-        ) else
+        if f < 0 then
+            hl
+        else if t >= 0 then let
+            var l = hl
+            val one = th_detach_at(l, f)
+            val () = th_insert_at(l, t, one)
+        in
+            l
+        end else
             hl
     end
 

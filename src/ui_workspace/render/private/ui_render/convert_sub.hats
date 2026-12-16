@@ -26,29 +26,28 @@ fun convert_frac{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     prval () = doc_bounds(d)
     val p0 = math_skip_sp_m(d, p, en)
 in
-    if p0 < en then (
-        if doc_byte_at(d, p0) = CHAR_LBRACE then let
-            val c1 = find_brace_close_m(d, p0 + 1, en, 1)
-            val p1 = math_skip_sp_m(d, brace_after(en, c1), en)
+    if p0 >= en then
+        p0
+    else if doc_byte_at(d, p0) <> CHAR_LBRACE then
+        p0
+    else let
+        val c1 = find_brace_close_m(d, p0 + 1, en, 1)
+        val p1 = math_skip_sp_m(d, brace_after(en, c1), en)
+    in
+        if p1 >= en then
+            p0
+        else if doc_byte_at(d, p1) = CHAR_LBRACE then let
+            val c2 = find_brace_close_m(d, p1 + 1, en, 1)
+            val () = buffer_append_string(out, "(")
+            val () = math_append_preview(d, p0 + 1, c1, out)
+            val () = buffer_append_string(out, ") / (")
+            val () = math_append_preview(d, p1 + 1, c2, out)
+            val () = buffer_append_string(out, ")")
         in
-            if p1 < en then (
-                if doc_byte_at(d, p1) = CHAR_LBRACE then let
-                    val c2 = find_brace_close_m(d, p1 + 1, en, 1)
-                    val () = buffer_append_string(out, "(")
-                    val () = math_append_preview(d, p0 + 1, c1, out)
-                    val () = buffer_append_string(out, ") / (")
-                    val () = math_append_preview(d, p1 + 1, c2, out)
-                    val () = buffer_append_string(out, ")")
-                in
-                    brace_after(en, c2)
-                end else
-                    p0
-            ) else
-                p0
+            brace_after(en, c2)
         end else
             p0
-    ) else
-        p0
+    end
 end
 
 fun convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
@@ -61,17 +60,16 @@ fun convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     val () = buffer_append_string(out, "√")
     val p0 = math_skip_sp_m(d, p, en)
 in
-    if p0 < en then (
-        if doc_byte_at(d, p0) = CHAR_LBRACE then let
-            val c = find_brace_close_m(d, p0 + 1, en, 1)
-            val () = buffer_append_string(out, "(")
-            val () = math_append_preview(d, p0 + 1, c, out)
-            val () = buffer_append_string(out, ")")
-        in
-            brace_after(en, c)
-        end else
-            p0
-    ) else
+    if p0 >= en then
+        p0
+    else if doc_byte_at(d, p0) = CHAR_LBRACE then let
+        val c = find_brace_close_m(d, p0 + 1, en, 1)
+        val () = buffer_append_string(out, "(")
+        val () = math_append_preview(d, p0 + 1, c, out)
+        val () = buffer_append_string(out, ")")
+    in
+        brace_after(en, c)
+    end else
         p0
 end
 
@@ -370,8 +368,10 @@ fun enclosing_item{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (
     else let
         val p = doc_node_parent_at(d, x)
     in
-        if p >= 0 then
-            (if p < x then enclosing_item(d, p) else ~1)
+        if p < 0 then
+            ~1
+        else if p < x then
+            enclosing_item(d, p)
         else
             ~1
     end
@@ -402,8 +402,10 @@ fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x
     else let
         val p = doc_node_parent_at(d, x)
     in
-        if p >= 0 then
-            (if p < x then in_strong(d, p) else false)
+        if p < 0 then
+            false
+        else if p < x then
+            in_strong(d, p)
         else
             false
     end

@@ -85,12 +85,11 @@ fn row_of{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{v:int}(
     p: int(p),
     cp: int(v)
 ):<> [k:int | k >= ~1; k < r] int(k) =
-    if cp >= 0 then (
-        if cp < UNICODE_DENSE_SCALARS then
-            dense_row(a, r, m, p, cp)
-        else
-            row_search(a, r, m, p, cp, 0, r)
-    ) else
+    if cp < 0 then
+        row_search(a, r, m, p, cp, 0, r)
+    else if cp < UNICODE_DENSE_SCALARS then
+        dense_row(a, r, m, p, cp)
+    else
         row_search(a, r, m, p, cp, 0, r)
 
 (* Pairs are sorted by (left, right). *)
@@ -375,12 +374,13 @@ implement normalization_mapping_read(data, index) = let
 in
     if index < 0 then
         ~1
-    else if index < m then let
+    else if index >= m then
+        ~1
+    else let
         val v = mapping_word(a, r, m, p, index)
     in
         if v >= 0 then v else ~1
-    end else
-        ~1
+    end
 end
 
 implement normalization_pair_at(data, i) = let

@@ -16,15 +16,16 @@ fun trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     st: int(s),
     en: int(e)
 ): [t:int | s <= t; t <= e] int(t) =
-    if en > st then let
+    if en <= st then
+        en
+    else let
         val b = doc_byte_at(d, en - 1)
     in
         if b = CHAR_RBRACKET orelse b = CHAR_RPAREN then
             en - 1
         else
             en
-    end else
-        en
+    end
 
 (* The end of [st, en) of the text before its closing "]]", "]" or ")". *)
 fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
@@ -32,13 +33,12 @@ fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     st: int(s),
     en: int(e)
 ): [t:int | s <= t; t <= e] int(t) =
-    if en - st >= 2 then (
-        if doc_byte_at(d, en - 1) = CHAR_RBRACKET andalso doc_byte_at(d, en - 2) = CHAR_RBRACKET
-        then
-            en - 2
-        else
-            trim_one_bracket(d, st, en)
-    ) else
+    if en - st < 2 then
+        trim_one_bracket(d, st, en)
+    else if doc_byte_at(d, en - 1) = CHAR_RBRACKET andalso doc_byte_at(d, en - 2) = CHAR_RBRACKET
+    then
+        en - 2
+    else
         trim_one_bracket(d, st, en)
 
 (* A node span that is not one of the text (span_in) has no size. *)
@@ -48,7 +48,9 @@ fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
 ): ImageRequest = let
     val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
-    if span.start >= 0 then let
+    if span.start < 0 then
+        image_request_none()
+    else let
         val nst = span.start
         val nen = trim_brackets(d, nst, span.finish)
         val pipe = find_last_pipe(d, nst, nen)
@@ -57,8 +59,7 @@ in
             image_slice_size(d, pipe + 1, nen)
         else
             image_request_none()
-    end else
-        image_request_none()
+    end
 end
 
 fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(

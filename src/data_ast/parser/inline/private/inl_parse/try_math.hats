@@ -6,12 +6,11 @@ fun try_math{t,p,en:nat | p < en; en <= t}(
     en: int(en),
     txt_st: int
 ): Option_vt(inl_end(p, en)) =
-    if en - p > 1 then (
-        if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_DOLLAR) then
-            try_mathb(d, parent, last_sib, p, en, txt_st)
-        else
-            try_math_single(d, parent, last_sib, p, en, txt_st)
-    ) else
+    if en - p <= 1 then
+        try_math_single(d, parent, last_sib, p, en, txt_st)
+    else if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_DOLLAR) then
+        try_mathb(d, parent, last_sib, p, en, txt_st)
+    else
         try_math_single(d, parent, last_sib, p, en, txt_st)
 
 fun is_tag_char(b: int): bool =
@@ -31,12 +30,11 @@ fun scan_tag_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if is_tag_char(doc_byte_at(d, p)) then
-            scan_tag_end_at(d, pos_add(p, e, 1), e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_tag_char(doc_byte_at(d, p)) then
+        scan_tag_end_at(d, pos_add(p, e, 1), e)
+    else
         p
 
 (* Does [p, e) hold a byte that is not a digit? A tag of digits only is no tag. *)
@@ -62,29 +60,31 @@ fun try_tag{t,p,en:nat | p < en; en <= t}(
     txt_st: int,
     orig_st: int
 ): Option_vt(inl_end(p, en)) =
-    if en - p > 1 then let
+    if en - p <= 1 then
+        None_vt()
+    else let
         val p1 = pos_add(p, en, 1)
     in
-        if is_tag_start(doc_byte_at(d, p1)) then (
-            if ieq(p, orig_st) orelse is_space_tab_in(d, p - 1, en) then let
-                val t_end = scan_tag_end_at(d, pos_add(p, en, 2), en)
-            in
-                if has_nondigit_at(d, p1, t_end) then let
-                    val () = emit_text(d, parent, last_sib, txt_st, p)
-                    val tag = doc_node_add(d, KTag, p, t_end, parent, last_sib, 0, 0)
-                in
-                    if ige(tag, 0) then
-                        (last_sib := tag; Some_vt(t_end))
-                    else
-                        None_vt()
-                end else
-                    None_vt()
-            end else
-                None_vt()
-        ) else
+        if not(is_tag_start(doc_byte_at(d, p1))) then
             None_vt()
-    end else
-        None_vt()
+        else if not(ieq(p, orig_st) orelse is_space_tab_in(d, p - 1, en)) then
+            None_vt()
+        else let
+            val t_end = scan_tag_end_at(d, pos_add(p, en, 2), en)
+        in
+            if not(has_nondigit_at(d, p1, t_end)) then
+                None_vt()
+            else let
+                val () = emit_text(d, parent, last_sib, txt_st, p)
+                val tag = doc_node_add(d, KTag, p, t_end, parent, last_sib, 0, 0)
+            in
+                if ige(tag, 0) then
+                    (last_sib := tag; Some_vt(t_end))
+                else
+                    None_vt()
+            end
+        end
+    end
 
 fun try_bare_url{t,p,en:nat | p < en; en <= t}(
     d: &DocText(t) >> DocText(t),
@@ -115,17 +115,16 @@ fun dispatch_escape{t,p,en:nat | p < en; en <= t}(
     en: int(en),
     txt_st: int
 ): Option_vt(inl_end(p, en)) =
-    if en - p > 1 then (
-        if is_ascii_punct(doc_byte_at(d, pos_add(p, en, 1))) then let
-            val () = emit_text(d, parent, last_sib, txt_st, p)
-            val p2 = pos_add(p, en, 2)
-            val esc = doc_node_add(d, KEscape, p, p2, parent, last_sib, 0, 0)
-            val () = if ige(esc, 0) then last_sib := esc else ()
-        in
-            Some_vt(p2)
-        end else
-            None_vt()
-    ) else
+    if en - p <= 1 then
+        None_vt()
+    else if is_ascii_punct(doc_byte_at(d, pos_add(p, en, 1))) then let
+        val () = emit_text(d, parent, last_sib, txt_st, p)
+        val p2 = pos_add(p, en, 2)
+        val esc = doc_node_add(d, KEscape, p, p2, parent, last_sib, 0, 0)
+        val () = if ige(esc, 0) then last_sib := esc else ()
+    in
+        Some_vt(p2)
+    end else
         None_vt()
 
 (* "!": "![[" embeds, "![" is an image, anything else is plain text. *)
@@ -194,12 +193,16 @@ in
     else
         case+ find_closer_triple_at(d, inner_st, en, ch) of
         | ~Some_vt(c_pos) =>
-            if c_pos > inner_st then let
+            if c_pos <= inner_st then
+                None_vt()
+            else let
                 val () = emit_text(d, parent, last_sib, txt_st, p)
                 val d_end = pos_add(c_pos, en, 3)
                 val it = doc_node_add(d, KItalic, p, d_end, parent, last_sib, 0, flags)
             in
-                if ige(it, 0) then let
+                if ilt(it, 0) then
+                    None_vt()
+                else let
                     val p1 = pos_add(p, en, 1)
                     val bd_end = pos_add(c_pos, en, 2)
                     val m1 = doc_node_add(d, KMark, p, p1, it, ~1, 0, 0)
@@ -220,10 +223,8 @@ in
                         Some_vt(d_end)
                     end else
                         None_vt()
-                end else
-                    None_vt()
-            end else
-                None_vt()
+                end
+            end
         | ~None_vt() => None_vt()
 end
 
@@ -446,12 +447,11 @@ fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
     s: int(s),
     e: int(e)
 ): [r:nat | s <= r; r <= e] int(r) =
-    if e > s then (
-        if blockid_ws(doc_byte_at(d, e - 1)) then
-            trail_ws_at(d, s, e - 1)
-        else
-            e
-    ) else
+    if e <= s then
+        e
+    else if blockid_ws(doc_byte_at(d, e - 1)) then
+        trail_ws_at(d, s, e - 1)
+    else
         e
 
 fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
@@ -459,12 +459,11 @@ fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
     s: int(s),
     e: int(e)
 ): [r:nat | s <= r; r <= e] int(r) =
-    if e > s then (
-        if blockid_byte(doc_byte_at(d, e - 1)) then
-            trail_id_at(d, s, e - 1)
-        else
-            e
-    ) else
+    if e <= s then
+        e
+    else if blockid_byte(doc_byte_at(d, e - 1)) then
+        trail_id_at(d, s, e - 1)
+    else
         e
 
 fun inl_parse_marked{t,s,c,w,e:nat | s < c; c < w; w <= e; e <= t}(

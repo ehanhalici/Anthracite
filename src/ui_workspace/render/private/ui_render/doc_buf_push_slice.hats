@@ -23,7 +23,9 @@ fun doc_buf_push_range{nD1,tD1:nat}(
 in
     if span.start >= 0 then
         doc_buf_push_range_m(d, span.start, span.finish, dst)
-    else if igt(en, tl) then let
+    else if ile(en, tl) then
+        ()
+    else let
         (* a span running past the text is copied up to its end *)
         val head = span_in(tl, i, tl)
     in
@@ -31,8 +33,7 @@ in
             doc_buf_push_range_m(d, head.start, head.finish, dst)
         else
             ()
-    end else
-        ()
+    end
 end
 
 (* An index outside the nodes names no node: the destination stays empty. *)
@@ -248,8 +249,10 @@ fun skip_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
     in
-        if c >= 48 then
-            (if c <= 57 then skip_digits_m(d, p + 1, e) else p)
+        if c < 48 then
+            p
+        else if c <= 57 then
+            skip_digits_m(d, p + 1, e)
         else
             p
     end else
@@ -267,17 +270,16 @@ fun parse_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
     in
-        if c >= 48 then (
-            if c <= 57 then let
-                val next = acc * 10 + (c - 48)
-            in
-                if next <= PX_MAX_VALUE then
-                    parse_digits_m(d, p + 1, e, next)
-                else
-                    @(skip_digits_m(d, p + 1, e), 0, 1)
-            end else
-                @(p, acc, 0)
-        ) else
+        if c < 48 then
+            @(p, acc, 0)
+        else if c <= 57 then let
+            val next = acc * 10 + (c - 48)
+        in
+            if next <= PX_MAX_VALUE then
+                parse_digits_m(d, p + 1, e, next)
+            else
+                @(skip_digits_m(d, p + 1, e), 0, 1)
+        end else
             @(p, acc, 0)
     end else
         @(e, acc, 0)

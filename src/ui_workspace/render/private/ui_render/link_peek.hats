@@ -77,7 +77,9 @@ fun link_spot_embed{n,t:nat}(
             case+ node_ix(doc_node_count(d), covering) of
             | @{found = false, at = _} => link_spot_none()
             | @{found = true, at = nx} =>
-                if is_kind(doc_node_kind_at(d, nx), KEmbed) then let
+                if not(is_kind(doc_node_kind_at(d, nx), KEmbed)) then
+                    link_spot_none()
+                else let
                     val hit = embed_point_link(
                         f,
                         r,
@@ -99,8 +101,7 @@ fun link_spot_embed{n,t:nat}(
                         link_spot_named(rel, hit.node, hit.left, hit.right, hit.top)
                     else
                         link_spot_none()
-                end else
-                    link_spot_none()
+                end
         )
 
 (* The link drawn under (x, y): in the page, or else inside the embed the point is on. *)
@@ -587,12 +588,11 @@ end
 typedef PeekTop = [v:int | PEEK_MARGIN <= v; v <= PX_MAX] int(v)
 
 fun peek_top_above{bh:nat | bh <= PX_SUM_MAX}(above: PxSum, bh: int(bh), h: PxPos): PeekTop =
-    if above <= h then (
-        if above - bh >= PEEK_MARGIN then
-            above - bh
-        else
-            PEEK_MARGIN
-    ) else
+    if above > h then
+        PEEK_MARGIN
+    else if above - bh >= PEEK_MARGIN then
+        above - bh
+    else
         PEEK_MARGIN
 
 (* The box's top: below the link, or above it when the window ends first; inside the window. *)
@@ -602,12 +602,11 @@ fun peek_top{bh:nat | bh <= PX_SUM_MAX}(
     bh: int(bh),
     h: PxPos
 ): PeekTop =
-    if below >= PEEK_MARGIN then (
-        if below + bh <= h - PEEK_MARGIN then
-            below
-        else
-            peek_top_above(above, bh, h)
-    ) else
+    if below < PEEK_MARGIN then
+        peek_top_above(above, bh, h)
+    else if below + bh <= h - PEEK_MARGIN then
+        below
+    else
         peek_top_above(above, bh, h)
 
 (* The preview's text column: exactly columns zero advances (the advance measure_cols_w counts

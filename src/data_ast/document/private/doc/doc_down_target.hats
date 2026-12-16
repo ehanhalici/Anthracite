@@ -106,12 +106,11 @@ fun blank_back{n,t:nat}{i:nat | i <= t} .<i>. (
     d: !DocOf(n, t),
     i: int(i)
 ): [r:nat | r <= i] int(r) =
-    if i > 0 then (
-        if is_class(class_of_byte(d, arith_sub(i, 1)), ClassBlank) then
-            blank_back(d, doc_cp_prev(d, i))
-        else
-            i
-    ) else
+    if i <= 0 then
+        i
+    else if is_class(class_of_byte(d, arith_sub(i, 1)), ClassBlank) then
+        blank_back(d, doc_cp_prev(d, i))
+    else
         i
 
 fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
@@ -119,12 +118,11 @@ fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
     i: int(i),
     cls: CharClass
 ): [r:nat | r <= i] int(r) =
-    if i > 0 then (
-        if is_class(class_of_byte(d, arith_sub(i, 1)), cls) then
-            class_back(d, doc_cp_prev(d, i), cls)
-        else
-            i
-    ) else
+    if i <= 0 then
+        i
+    else if is_class(class_of_byte(d, arith_sub(i, 1)), cls) then
+        class_back(d, doc_cp_prev(d, i), cls)
+    else
         i
 
 fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): int =
@@ -151,12 +149,11 @@ fun skip_class_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
     len: int(t),
     cls: CharClass
 ): [r:nat | i <= r; r <= t] int(r) =
-    if i < len then (
-        if is_class(class_of_byte(d, i), cls) then
-            skip_class_run(d, doc_cp_next(d, i), len, cls)
-        else
-            i
-    ) else
+    if i >= len then
+        i
+    else if is_class(class_of_byte(d, i), cls) then
+        skip_class_run(d, doc_cp_next(d, i), len, cls)
+    else
         i
 
 fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
@@ -164,15 +161,16 @@ fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
     i: int(i),
     len: int(t)
 ): [r:nat | i <= r; r <= t] int(r) =
-    if i < len then let
+    if i >= len then
+        i
+    else let
         val b = doc_byte_at(d, i)
     in
         if is_class(doc_char_class(b), ClassBlank) andalso b <> CHAR_LF then
             skip_blank_run(d, doc_cp_next(d, i), len)
         else
             i
-    end else
-        i
+    end
 
 (* A caret at or past the end goes to the end; a negative one too (it has no class). *)
 fun word_right_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int = let
@@ -298,25 +296,24 @@ in
     case+ text_ix(tl + 1, le0) of
     | @{found = false, at = _} => false
     | @{found = true, at = le} =>
-        if ls >= 0 then (
-            if wp >= ls then (
-                if wp < le then let
-                    val cls = doc_char_class(doc_byte_at(d, wp))
-                    val w_start = word_span_start(d, ls, wp, cls)
-                    val w_end = word_span_end(d, le, wp, cls)
-                in
-                    if igt(w_end, w_start) then (
-                        doc_set_caret_move(d, w_start);
-                        doc_set_caret_extend(d, w_end);
-                        true
-                    ) else
-                        false
-                end else
-                    false
+        if ls < 0 then
+            false
+        else if wp < ls then
+            false
+        else if wp >= le then
+            false
+        else let
+            val cls = doc_char_class(doc_byte_at(d, wp))
+            val w_start = word_span_start(d, ls, wp, cls)
+            val w_end = word_span_end(d, le, wp, cls)
+        in
+            if igt(w_end, w_start) then (
+                doc_set_caret_move(d, w_start);
+                doc_set_caret_extend(d, w_end);
+                true
             ) else
                 false
-        ) else
-            false
+        end
 end
 
 implement doc_select_word_at(d, pos) = let
@@ -440,14 +437,13 @@ fun para_span_blank{n,t:nat}{i:nat | i <= t} .<t-i>. (
     t: int(t),
     le: int
 ): bool =
-    if i < t then (
-        if i < le then (
-            if doc_byte_at(d, i) <= CHAR_SPACE then
-                para_span_blank(d, doc_cp_next(d, i), t, le)
-            else
-                false
-        ) else
-            true
+    if i >= t then
+        true
+    else if i < le then (
+        if doc_byte_at(d, i) <= CHAR_SPACE then
+            para_span_blank(d, doc_cp_next(d, i), t, le)
+        else
+            false
     ) else
         true
 
@@ -477,12 +473,11 @@ fun para_skip_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
     n: int(n),
     j: int(j)
 ): [r:nat | j <= r; r <= n] int(r) =
-    if j < n then (
-        if para_line_blank(d, j, n) then
-            para_skip_down(d, n, arith_add(j, 1))
-        else
-            j
-    ) else
+    if j >= n then
+        j
+    else if para_line_blank(d, j, n) then
+        para_skip_down(d, n, arith_add(j, 1))
+    else
         j
 
 fun para_find_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
@@ -505,12 +500,11 @@ fun para_skip_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
     n: int(n),
     i: int(i)
 ): [r:nat | r <= i] int(r) =
-    if i > 0 then (
-        if para_line_blank(d, arith_sub(i, 1), n) then
-            para_skip_up(d, n, arith_sub(i, 1))
-        else
-            i
-    ) else
+    if i <= 0 then
+        i
+    else if para_line_blank(d, arith_sub(i, 1), n) then
+        para_skip_up(d, n, arith_sub(i, 1))
+    else
         i
 
 fun para_find_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (

@@ -297,12 +297,11 @@ fun plain_first{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
 ): [q:nat | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
-    if p < e then (
-        if is_space_tab(doc_byte_at(d, p)) then
-            plain_first(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_space_tab(doc_byte_at(d, p)) then
+        plain_first(d, p + 1, e)
+    else
         p
 end
 
@@ -311,12 +310,11 @@ fun plain_last{n,t:nat}{a,e:nat | a <= e; e <= t} .<e-a>. (
     a: int(a),
     e: int(e)
 ): [q:nat | a <= q; q <= e] int(q) =
-    if e > a then (
-        if is_space_tab(doc_byte_at(d, e - 1)) then
-            plain_last(d, a, e - 1)
-        else
-            e
-    ) else
+    if e <= a then
+        e
+    else if is_space_tab(doc_byte_at(d, e - 1)) then
+        plain_last(d, a, e - 1)
+    else
         e
 
 (* The alignment of column col from the delimiter row segments of [p, e): 0 left,
@@ -357,12 +355,11 @@ fun delim_body{n,t:nat}{a,e:nat | a <= e; e <= t}(
 ): [b:nat | a <= b; b <= e] int(b) = let
     prval () = doc_bounds(d)
 in
-    if a < e then (
-        if ieq(doc_byte_at(d, a), CHAR_PIPE) then
-            a + 1
-        else
-            a
-    ) else
+    if a >= e then
+        a
+    else if ieq(doc_byte_at(d, a), CHAR_PIPE) then
+        a + 1
+    else
         a
 end
 
@@ -415,7 +412,7 @@ fun sibling_after{n,t:nat}{c:nat | c < n}(
 ): [r:int | r == ~1 || (c < r && r < n)] int(r) = let
     val s = doc_node_next_sib_at(d, c)
 in
-    if s > c then (if s < n then s else ~1) else ~1
+    if s <= c then ~1 else if s < n then s else ~1
 end
 
 (* One cell: its width counts toward the column. Rows on a raw line are left out. *)
@@ -427,7 +424,9 @@ fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
     ci: int(c)
 ): void = let
     val () = (
-        if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+        if not(is_kind(doc_node_kind_at(d, ci), KTableCell)) then
+            ()
+        else let
             val w = cell_width(d, mask, doc_node_start_at(d, ci), doc_node_end_at(d, ci))
             val col = doc_node_aux_at(d, ci)
         in
@@ -435,8 +434,7 @@ fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
                 widths_set(widths, col, w)
             else
                 ()
-        end else
-            ()
+        end
     )
     val next = sibling_after(d, n, ci)
 in
@@ -455,17 +453,18 @@ fun table_widths{n,t:nat}{r:nat | r < n}{l:addr} .<n-r>. (
     ri: int(r)
 ): void = let
     val () = (
-        if is_kind(doc_node_kind_at(d, ri), KTableRow)
-            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
-        then let
+        if not(is_kind(doc_node_kind_at(d, ri), KTableRow)
+            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))))
+        then
+            ()
+        else let
             val first = node_in(n, doc_node_first_child_at(d, ri))
         in
             if first >= 0 then
                 cell_width_row(d, n, mask, widths, first)
             else
                 ()
-        end else
-            ()
+        end
     )
     val next = sibling_after(d, n, ri)
 in
@@ -600,7 +599,9 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     ci: int(c)
 ): void = let
     val () = (
-        if is_kind(doc_node_kind_at(d, ci), KTableCell) then let
+        if not(is_kind(doc_node_kind_at(d, ci), KTableCell)) then
+            ()
+        else let
             val col = doc_node_aux_at(d, ci)
             val cw = widths_get(widths, col)
         in
@@ -617,8 +618,7 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
                 )
             else
                 ()
-        end else
-            ()
+        end
     )
     val next = sibling_after(d, n, ci)
 in
@@ -640,17 +640,18 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     ri: int(c)
 ): void = let
     val () = (
-        if is_kind(doc_node_kind_at(d, ri), KTableRow)
-            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri)))
-        then let
+        if not(is_kind(doc_node_kind_at(d, ri), KTableRow)
+            andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))))
+        then
+            ()
+        else let
             val first = node_in(n, doc_node_first_child_at(d, ri))
         in
             if first >= 0 then
                 pad_cells(d, n, mask, pad, widths, delim, first)
             else
                 ()
-        end else
-            ()
+        end
     )
     val next = sibling_after(d, n, ri)
 in
@@ -757,7 +758,9 @@ fun pad_table{n,t:nat}{i:nat | i < n}(
     val [lw:addr] widths = mem_array_make_elt<CellWidth>(i2sz(TABLE_COLUMNS), 0)
     val first = node_in(n, doc_node_first_child_at(d, i))
     val () =
-        if first >= 0 then let
+        if first < 0 then
+            ()
+        else let
             val delim = find_delim(d, n, first)
             val () = table_widths(d, n, key, mask, widths, first)
             val () = pad_rows(d, n, key, mask, pad, widths, delim, first)
@@ -774,8 +777,7 @@ fun pad_table{n,t:nat}{i:nat | i < n}(
                 )
             else
                 ()
-        end else
-            ()
+        end
 in
     mem_array_free<CellWidth>(widths, i2sz(TABLE_COLUMNS))
 end
@@ -922,15 +924,16 @@ fun callout_prefix_past{n,t:nat}(
     st: int,
     line: int
 ): void =
-    if is_kind(p_k, KCallout) andalso ige(st, 0) then let
+    if not(is_kind(p_k, KCallout) andalso ige(st, 0)) then
+        ()
+    else let
         val ls = doc_line_start(d, line)
     in
         if igt(st, ls) then
             mask_fill(mask, ls, st, 0)
         else
             ()
-    end else
-        ()
+    end
 
 (* Digits inside sub / sup text (and a footnote marker) are drawn as the subscript /
    superscript digit glyphs: MASK_SUP / MASK_SUB. *)
@@ -1039,7 +1042,9 @@ in
         mask_fill_at(mask, s, s + 1, MASK_CAPITAL)
     else if (is_kind(k, KText) orelse is_kind(k, KRaw)) andalso ilt(s, en) then
         mask_fill_script(d, mask, i, s, en)
-    else if is_kind(k, KQuote) then let
+    else if not(is_kind(k, KQuote)) then
+        ()
+    else let
         val cs = doc_node_cstart_at(d, i)
         val () =
             if igt(cs, s) then
@@ -1052,8 +1057,7 @@ in
             mask_fill_at(mask, s, s + 1, MASK_INDENT)
         else
             ()
-    end else
-        ()
+    end
 end
 
 (* The start st is parsed once: every mark needs it in the text. A negative start marks

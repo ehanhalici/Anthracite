@@ -173,7 +173,9 @@ fun press_strip_arrows(s: &App_record >> _, w: PxPos, hit: DownHit): void =
 (* A wheel notch over a strip that overflows scrolls it one tab (dir: back for a notch up);
    false when the notch is not over such a strip, which leaves it to the note as before. *)
 fun wheel_strip(s: &App_record >> _, b: Pointer, dir: TabStep): bool =
-    if b.y >= 0 andalso b.y < s.tb_h then let
+    if not(b.y >= 0 andalso b.y < s.tb_h) then
+        false
+    else let
         val w = s.last_w
         val mid = pane_mid(side_open_w(s), w)
         val pane = strip_pane_at(s, mid, b.x)
@@ -188,5 +190,4 @@ fun wheel_strip(s: &App_record >> _, b: Pointer, dir: TabStep): bool =
             | StripTabs() => (strip_scroll_step(s, pane, st, dir); true)
         ) else
             false
-    end else
-        false
+    end

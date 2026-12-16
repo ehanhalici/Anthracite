@@ -35,12 +35,11 @@ fun next_state{q,m,f,s,b:nat | m <= q; 4 * m <= f; q <= SZ_MAX; f <= SZ_MAX} .<s
     else let
         val w = bufn_get32(failure, state - 1)
     in
-        if w >= 0 then (
-            if w < state then
-                next_state(query, failure, m, w, byte)
-            else
-                0
-        ) else
+        if w < 0 then
+            0
+        else if w < state then
+            next_state(query, failure, m, w, byte)
+        else
             0
     end
 
@@ -160,10 +159,7 @@ fun after_match{f,m,i:nat | 4 * m <= f; i <= SZ_MAX; 1 <= m}(
 ): [r:nat | r <= i + 1] int(r) = let
     val w = bufn_get32(failure, m - 1)
 in
-    if w >= 0 then
-        (if w <= i + 1 then w else 0)
-    else
-        0
+    if w < 0 then 0 else if w <= i + 1 then w else 0
 end
 
 fun scan

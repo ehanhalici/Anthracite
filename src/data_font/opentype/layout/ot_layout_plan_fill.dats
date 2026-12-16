@@ -69,7 +69,9 @@ fun edges
     else let
         val lookup = ot_u16n(b, fs, 4 + 2 * i)
     in
-        if lookup < lookups then let
+        if lookup >= lookups then
+            false
+        else let
             val stamp = feature + 1
             val fresh = bufn_get32(seen, lookup) != stamp
             val placed =
@@ -83,8 +85,7 @@ fun edges
                 edges(r - 1, b, fs, cnt, lookups, cursors, seen, owners, capacity, feature, i + 1)
             else
                 false
-        end else
-            false
+        end
     end
 
 fun feature_edges

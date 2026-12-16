@@ -409,15 +409,16 @@ end
 fun link_from_root(vault: !Buf, rel: !Buf): Buf = let
     val root = root_length(vault)
     val below = (
-        if igt(buf_len(rel), root) andalso buf_byte_is(rel, root, CHAR_SLASH) then let
+        if not(igt(buf_len(rel), root) andalso buf_byte_is(rel, root, CHAR_SLASH)) then
+            false
+        else let
             val n = airlock_int(root)
         in
             if n >= 0 then
                 same_start(n, rel, vault, 0)
             else
                 false
-        end else
-            false
+        end
     ): bool
     var link = buf_make(NAME_BYTES)
     val () = append_from(link, rel, if below then iadd(root, 1) else 0)

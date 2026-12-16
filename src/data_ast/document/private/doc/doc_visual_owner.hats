@@ -192,12 +192,11 @@ fun media_word_in{c,w:nat | 4 * w <= c}(
 ): @{found = bool, value = int} = let
     val k = airlock_int(i)
 in
-    if k >= 0 then (
-        if k < w then
-            @{found = true, value = bufn_get32(index, k)}
-        else
-            @{found = false, value = 0}
-    ) else
+    if k < 0 then
+        @{found = false, value = 0}
+    else if k < w then
+        @{found = true, value = bufn_get32(index, k)}
+    else
         @{found = false, value = 0}
 end
 

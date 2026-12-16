@@ -36,32 +36,30 @@ fn isolate_overflow{i:nat | i < SZ_MAX}(counts: EmbeddingCountsOf(i)):<> Embeddi
 implement bidi_push_embedding{i}(status, counts, dir, override) = let
     val level = bidi_new_level(status, dir)
 in
-    if level <= 125 then (
-        if can_push{i}(counts) then let
-            val () = bidi_status_push(status, level, override, EmbeddingEntry())
-        in
-            counts
-        end else
-            embedding_overflow{i}(counts)
-    ) else
+    if level > 125 then
+        embedding_overflow{i}(counts)
+    else if can_push{i}(counts) then let
+        val () = bidi_status_push(status, level, override, EmbeddingEntry())
+    in
+        counts
+    end else
         embedding_overflow{i}(counts)
 end
 
 implement bidi_push_isolate{i}(status, counts, dir) = let
     val level = bidi_new_level(status, dir)
 in
-    if level <= 125 then (
-        if can_push{i}(counts) then let
-            val () = bidi_status_push(status, level, OverrideNone(), IsolateEntry())
-        in
-            @{
-                overflow_isolates = counts.overflow_isolates,
-                overflow_embeddings = counts.overflow_embeddings,
-                valid_isolates = counts.valid_isolates + 1
-            }
-        end else
-            isolate_overflow{i}(counts)
-    ) else
+    if level > 125 then
+        isolate_overflow{i}(counts)
+    else if can_push{i}(counts) then let
+        val () = bidi_status_push(status, level, OverrideNone(), IsolateEntry())
+    in
+        @{
+            overflow_isolates = counts.overflow_isolates,
+            overflow_embeddings = counts.overflow_embeddings,
+            valid_isolates = counts.valid_isolates + 1
+        }
+    end else
         isolate_overflow{i}(counts)
 end
 

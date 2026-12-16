@@ -79,20 +79,22 @@ fun transfer_dragged_tab_pane(s: &App_record >> _, target_pane: int): void = let
 in
     if ieq(target_pane, 1) then (
         s.righti := ti;
-        if ieq(s.active, ti) then (let
+        if ine(s.active, ti) then
+            ()
+        else (let
             val nxt = tab_pane_find_first(s.tab_pane, 0)
         in
             if ige(nxt, 0) then s.active := nxt else ()
-        end) else
-            ()
+        end)
     ) else (
         s.active := ti;
-        if ieq(s.righti, ti) then (let
+        if ine(s.righti, ti) then
+            ()
+        else (let
             val nxt = tab_pane_find_first(s.tab_pane, 1)
         in
             if ige(nxt, 0) then s.righti := nxt else ()
-        end) else
-            ()
+        end)
     )
 end
 
@@ -104,7 +106,9 @@ fun motion_tab_reorder(
     y: int,
     w: PxPos
 ): void =
-    if ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let
+    if not(ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs))) then
+        ()
+    else let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
         val p0 = tab_pane_at(s.tab_pane, s.dragi)
@@ -140,8 +144,7 @@ fun motion_tab_reorder(
             app_reorder_tab(pf | s, s.dragi, tgt)
         else
             ()
-    end else
-        ()
+    end
 
 fun motion_editor_drag(
     s: &App_record >> _,
@@ -234,12 +237,14 @@ fun motion_drag(
     | DragSettingsScroll() => settings_drag(f, r, s, x, y, w, s.last_h)
 
 fun hover_focus_pane(s: &App_record >> _, x: Px, y: Px, w: PxPos): void =
-    if is_on(s.split)
+    if not(is_on(s.split)
         andalso is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
-        andalso no_modal_open(s)
-    then let
+        andalso no_modal_open(s))
+    then
+        ()
+    else let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)
     in
@@ -247,8 +252,7 @@ fun hover_focus_pane(s: &App_record >> _, x: Px, y: Px, w: PxPos): void =
             s.focus := toggle_of(ige(x, mid))
         else
             ()
-    end else
-        ()
+    end
 
 (* The drag's part of a motion that needs no renderer; MotionDrag leaves the drags that measure
    (motion_drag takes them with the renderer). *)

@@ -85,12 +85,11 @@ implement ot_coverage_index_bound{n,m}(b, c, glyph) =
    is the validated running total. A row of a range that a font states past the total is a miss,
    never an index of a table: the rows are bytes of the image, which the type cannot bound. *)
 fun slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)): OtSlotOf(t) =
-    if r.found then (
-        if r.index < c.total then
-            @{found = true, at = r.index}
-        else
-            OT_SLOT_MISS
-    ) else
+    if not(r.found) then
+        OT_SLOT_MISS
+    else if r.index < c.total then
+        @{found = true, at = r.index}
+    else
         OT_SLOT_MISS
 
 implement ot_coverage_slot_bound{n,m}{t}(b, c, gid) =

@@ -221,32 +221,31 @@ fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911}(
     base: int(b),
     finish: int(j)
 ): bool =
-    if finish < bufn_capacity(flags) then (
-        if arith_add(arith_mul(4, finish), 4) <= bufn_capacity(advances) then let
-            val span = arith_sub(finish, base)
+    if finish >= bufn_capacity(flags) then
+        false
+    else if arith_add(arith_mul(4, finish), 4) > bufn_capacity(advances) then
+        false
+    else let
+        val span = arith_sub(finish, base)
+    in
+        if arith_add(span, 1) > bufn_capacity(local_flags) then
+            false
+        else if arith_add(arith_mul(4, span), 4) <= bufn_capacity(local_advances) then let
+            val () = merge(
+                span,
+                flags,
+                advances,
+                local_flags,
+                local_advances,
+                base,
+                bufn_get32(advances, base),
+                1
+            )
         in
-            if arith_add(span, 1) <= bufn_capacity(local_flags) then (
-                if arith_add(arith_mul(4, span), 4) <= bufn_capacity(local_advances) then let
-                    val () = merge(
-                        span,
-                        flags,
-                        advances,
-                        local_flags,
-                        local_advances,
-                        base,
-                        bufn_get32(advances, base),
-                        1
-                    )
-                in
-                    true
-                end else
-                    false
-            ) else
-                false
+            true
         end else
             false
-    ) else
-        false
+    end
 
 fun segment_tables{L:nat | L <= 536870910}(
     f: !Font,
@@ -504,15 +503,14 @@ fun active_metrics{L:nat | L <= 536870910}(
 implement font_text_wrap_metrics(f, b, length) = let
     val s = airlock_int(length)
 in
-    if s >= 0 then (
-        if s <= 536870910 then let
-            var state = font_text_take(f)
-            val result = active_metrics(f, state, b, s)
-            val () = font_text_put(f, state)
-        in
-            WrapMetricsReady(s, result)
-        end else
-            WrapMetricsRefused()
-    ) else
+    if s < 0 then
+        WrapMetricsRefused()
+    else if s <= 536870910 then let
+        var state = font_text_take(f)
+        val result = active_metrics(f, state, b, s)
+        val () = font_text_put(f, state)
+    in
+        WrapMetricsReady(s, result)
+    end else
         WrapMetricsRefused()
 end

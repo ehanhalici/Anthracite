@@ -287,7 +287,9 @@ in
         (* the predictor is kept within +-JPG_COEF_MAX, diff within +-32767 *)
         val dc = jpg_pred(hdr, c_idx) + diff
     in
-        if coef_fits(dc) then let
+        if not(coef_fits(dc)) then
+            false
+        else let
             val sc = deq_scale(dc, dequant_get(dqt, tq, 0))
         in
             if sc.fits then let
@@ -298,8 +300,7 @@ in
                 decode_block_ac_loop(src, nsrc, hf, hs, hl, fac, dqt, ha, tq, blk, 1, bst)
             end else
                 false
-        end else
-            false
+        end
     end
 end
 
@@ -341,7 +342,9 @@ in
        stays below 2^30 *)
         val dc = jpg_pred(hdr, c_idx) + diff
     in
-        if coef_fits(dc) then let
+        if not(coef_fits(dc)) then
+            false
+        else let
             val (_ | sh) = arith_mul_bounded{32767,32768}(dc, bit)
         in
             if coef_fits(sh) then let
@@ -351,8 +354,7 @@ in
                 true
             end else
                 false
-        end else
-            false
+        end
     end
 end
 
@@ -370,12 +372,11 @@ fun decode_prog_dc_refine{n:jpg_len}{c:nat}{nd,db:nat | 4 * db + 256 <= nd; nd <
      overflow however many refinement scans repeat); the dequantization at the
      end of the image then rejects it. *)
     val () =
-        if b = 1 then (
-            if coef_fits(cur) then
-                bufn_set32(data, dbase, cur + bit)
-            else
-                ()
-        ) else
+        if b <> 1 then
+            ()
+        else if coef_fits(cur) then
+            bufn_set32(data, dbase, cur + bit)
+        else
             ()
 in
     true
@@ -611,14 +612,13 @@ in
         (* Sticky bound: a coefficient already outside JPG_COEF_MAX is not grown any
        further (repeated refinement scans could otherwise walk it to INT_MAX);
        the end-of-image dequantization rejects it. bit <= 2^13. *)
-        if b = 1 andalso ieq(iand(p, bit), 0) then (
-            if coef_fits(p) then (
-                if p > 0 then
-                    bufn_set32(data, dbase + zig, p + bit)
-                else
-                    bufn_set32(data, dbase + zig, p - bit)
-            ) else
-                ()
+        if not(b = 1 andalso ieq(iand(p, bit), 0)) then
+            ()
+        else if coef_fits(p) then (
+            if p > 0 then
+                bufn_set32(data, dbase + zig, p + bit)
+            else
+                bufn_set32(data, dbase + zig, p - bit)
         ) else
             ()
     end else

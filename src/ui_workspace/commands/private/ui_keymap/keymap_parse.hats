@@ -210,15 +210,16 @@ end
 implement keymap_parse_sequence(src, st0, en0) = let
     val e = km_nat(en0)
 in
-    if e >= 0 then let
+    if e < 0 then
+        None_vt()
+    else let
         val s = km_start(e, st0)
     in
         if s >= 0 then
             km_parse_seq(src, s, e)
         else
             None_vt()
-    end else
-        None_vt()
+    end
 end
 
 fun km_append_extra_key(dst: &Buf >> _, key: KmKey): void =
@@ -230,22 +231,20 @@ fun km_append_extra_key(dst: &Buf >> _, key: KmKey): void =
         buffer_append_string(dst, "WheelDown")
     else if key = CHAR_SPACE then
         buffer_append_string(dst, "Space")
-    else if key >= CHAR_LOWER_A then (
-        if key <= CHAR_LOWER_Z then
-            buffer_push_byte(dst, key - 32)
-        else
-            km_append_printable(dst, key)
-    ) else
+    else if key < CHAR_LOWER_A then
+        km_append_printable(dst, key)
+    else if key <= CHAR_LOWER_Z then
+        buffer_push_byte(dst, key - 32)
+    else
         km_append_printable(dst, key)
 
 (* A printable ASCII key is its own character. *)
 and km_append_printable(dst: &Buf >> _, key: KmKey): void =
-    if key >= 33 then (
-        if key <= 126 then
-            buffer_push_byte(dst, key)
-        else
-            buffer_preserve(dst)
-    ) else
+    if key < 33 then
+        buffer_preserve(dst)
+    else if key <= 126 then
+        buffer_push_byte(dst, key)
+    else
         buffer_preserve(dst)
 
 fun km_append_key_name(dst: &Buf >> _, key: KmKey): void =

@@ -53,12 +53,11 @@ implement native_text_items_get(items, index) = let
     val+ NativeTextItems(rows, n) = items
     val k = airlock_int(index)
 in
-    if k >= 0 then (
-        if k < n then
-            Some_vt(arrayptr_get_at<NativeTextItem>(rows, i2sz(k)))
-        else
-            None_vt()
-    ) else
+    if k < 0 then
+        None_vt()
+    else if k < n then
+        Some_vt(arrayptr_get_at<NativeTextItem>(rows, i2sz(k)))
+    else
         None_vt()
 end
 

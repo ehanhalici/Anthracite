@@ -109,7 +109,9 @@ fun try_heading
     p: int(p),
     b: int
 ): Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_HASH) then let
+    if ine(b, CHAR_HASH) then
+        None_vt()
+    else let
         val hashes = count_char(d, p, le, 35)
     in
         if ige(hashes, 1)
@@ -120,8 +122,7 @@ fun try_heading
             Some_vt(nxt)
         ) else
             None_vt()
-    end else
-        None_vt()
+    end
 
 fun try_fence
     {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
@@ -135,15 +136,16 @@ fun try_fence
     p: int(p),
     b: int
 ): Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE) then let
+    if not(ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE)) then
+        None_vt()
+    else let
         val fence_n = count_char(d, p, le, b)
     in
         if ige(fence_n, 3) then
             Some_vt(parse_fenced_code(d, stk, cur, le, p, b, fence_n, nxt, len))
         else
             None_vt()
-    end else
-        None_vt()
+    end
 
 fun try_quote_callout
     {t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}
@@ -190,24 +192,24 @@ fun table_rows{t,s:nat | s <= t; t <= DOC_TEXT_MAX} .<t-s>. (
     len: int(t),
     last_le: int
 ): [q:nat | s <= q; q <= t] @(int, int(q)) =
-    if st < len then let
+    if st >= len then
+        @(last_le, st)
+    else let
         val le = line_end(d, st)
     in
-        if le > st then (
-            if has_byte_at(d, st, le, CHAR_PIPE) then let
-                val next = line_next_lt(d, st, len)
-                val r = parse_body_row(d, t_node, prev, st, le)
-            in
-                if ige(r, 0) then
-                    table_rows(d, t_node, r, next, len, le)
-                else
-                    @(le, next)
-            end else
-                @(last_le, st)
-        ) else
+        if le <= st then
             @(last_le, st)
-    end else
-        @(last_le, st)
+        else if has_byte_at(d, st, le, CHAR_PIPE) then let
+            val next = line_next_lt(d, st, len)
+            val r = parse_body_row(d, t_node, prev, st, le)
+        in
+            if ige(r, 0) then
+                table_rows(d, t_node, r, next, len, le)
+            else
+                @(le, next)
+        end else
+            @(last_le, st)
+    end
 
 fun table_block_end
     {t,cur,nxt,le,l2:nat |
@@ -253,29 +255,28 @@ fun try_list_or_table
     b: int
 ): Option_vt(blk_end(cur, t)) =
     if is_ul_bullet_byte(b) then (
-        if p + 1 < le then (
-            if is_space_tab(doc_byte_at(d, p + 1)) then
-                (parse_list_item(d, stk, cur, le, p); Some_vt(nxt))
-            else
-                None_vt()
-        ) else
+        if p + 1 >= le then
+            None_vt()
+        else if is_space_tab(doc_byte_at(d, p + 1)) then
+            (parse_list_item(d, stk, cur, le, p); Some_vt(nxt))
+        else
             None_vt()
     ) else if is_ascii_digit(b) then (
         case+ ordered_marker_width(d, p, le) of
         | ~Some_vt(mw) => (parse_list_line(d, stk, cur, le, p, KOl, mw); Some_vt(nxt))
         | ~None_vt() => None_vt()
-    ) else if ieq(b, CHAR_PIPE) then (
-        if nxt < len then let
-            val l2_le = line_end(d, nxt)
-        in
-            if igt(l2_le, 0) andalso is_table_delim_line(d, nxt, l2_le) then
-                Some_vt(table_block_end(d, stk, cur, le, nxt, len, l2_le))
-            else
-                None_vt()
-        end else
-            None_vt()
-    ) else
+    ) else if ine(b, CHAR_PIPE) then
         None_vt()
+    else if nxt >= len then
+        None_vt()
+    else let
+        val l2_le = line_end(d, nxt)
+    in
+        if igt(l2_le, 0) andalso is_table_delim_line(d, nxt, l2_le) then
+            Some_vt(table_block_end(d, stk, cur, le, nxt, len, l2_le))
+        else
+            None_vt()
+    end
 
 fun try_hr{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
@@ -414,15 +415,13 @@ fun try_fndef
     p: int(p),
     b: int
 ): Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_LBRACKET) then (
-        if p + 1 < le then (
-            if ieq(doc_byte_at(d, p + 1), CHAR_CARET) then
-                try_fndef_at(d, stk, cur, le, nxt, p)
-            else
-                None_vt()
-        ) else
-            None_vt()
-    ) else
+    if ine(b, CHAR_LBRACKET) then
+        None_vt()
+    else if p + 1 >= le then
+        None_vt()
+    else if ieq(doc_byte_at(d, p + 1), CHAR_CARET) then
+        try_fndef_at(d, stk, cur, le, nxt, p)
+    else
         None_vt()
 
 (* The end of [p, e) without its trailing blanks. *)
@@ -446,7 +445,9 @@ fun setext_level{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e)
 ): int =
-    if p < le then let
+    if p >= le then
+        0
+    else let
         val b = doc_byte_at(d, p)
         val run = count_char(d, p, le, b)
     in
@@ -459,8 +460,7 @@ fun setext_level{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
                 0
         ) else
             0
-    end else
-        0
+    end
 
 (* The text line [p, le) followed by an underline line is a heading of level 1 ("=")
    or 2 ("-"): the node spans both lines, the underline is its hidden mark. *)
@@ -475,7 +475,9 @@ fun try_setext
     len: int(t),
     p: int(p)
 ): Option_vt(blk_end(cur, t)) =
-    if nxt < len then let
+    if nxt >= len then
+        None_vt()
+    else let
         val l2_le = line_end(d, nxt)
         var cols: int = 0
         val p2 = indent_cols(d, nxt, l2_le, cols)
@@ -502,8 +504,7 @@ fun try_setext
             Some_vt(line_next_lt(d, nxt, len))
         end else
             None_vt()
-    end else
-        None_vt()
+    end
 
 fun is_id_byte(b: int): bool = is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
 
@@ -512,12 +513,11 @@ fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     p: int(p),
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if is_id_byte(doc_byte_at(d, p)) then
-            id_end_at(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_id_byte(doc_byte_at(d, p)) then
+        id_end_at(d, p + 1, e)
+    else
         p
 
 (* A block id alone on its line ("^name"): a paragraph holding only the hidden id. *)
@@ -532,7 +532,9 @@ fun try_block_id
     p: int(p),
     b: int
 ): Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_CARET) then let
+    if ine(b, CHAR_CARET) then
+        None_vt()
+    else let
         val q = id_end_at(d, p + 1, le)
     in
         if q > p + 1 andalso is_blank(d, q, le) then let
@@ -558,8 +560,7 @@ fun try_block_id
             Some_vt(nxt)
         end else
             None_vt()
-    end else
-        None_vt()
+    end
 
 (* Do the two bytes before e inside [p, e) repeat ch? Only when the range holds the two. *)
 fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
@@ -568,15 +569,13 @@ fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     e: int(e),
     ch: int
 ): [b:bool | ~b || p + 2 <= e] bool(b) =
-    if e >= p + 2 then (
-        if ieq(doc_byte_at(d, e - 2), ch) then (
-            if ieq(doc_byte_at(d, e - 1), ch) then
-                true
-            else
-                false
-        ) else
-            false
-    ) else
+    if e < p + 2 then
+        false
+    else if ine(doc_byte_at(d, e - 2), ch) then
+        false
+    else if ieq(doc_byte_at(d, e - 1), ch) then
+        true
+    else
         false
 
 (* The line found: its start cs, the position pr of the closing pair and the end en of its text,
@@ -614,30 +613,21 @@ fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t; t <= DOC_TEXT_MAX} .<
     len: int(t),
     flags: int
 ): NodeRef =
-    if from < len then (
-        if from < cs then let
-            val le = line_end_at(d, from, from, len)
-            val after = line_next_lt(d, from, len)
-            val te = trimmed_end_at(d, from, le)
-            val node = (
-                if te > from then
-                    doc_node_add(d, KRaw, from, te, parent, prev, 0, flags)
-                else
-                    ~1
-            )
-        in
-            block_raw_lines_at(
-                d,
-                parent,
-                (if ige(node, 0) then node else prev),
-                after,
-                cs,
-                len,
-                flags
-            )
-        end else
-            prev
-    ) else
+    if from >= len then
+        prev
+    else if from < cs then let
+        val le = line_end_at(d, from, from, len)
+        val after = line_next_lt(d, from, len)
+        val te = trimmed_end_at(d, from, le)
+        val node = (
+            if te > from then
+                doc_node_add(d, KRaw, from, te, parent, prev, 0, flags)
+            else
+                ~1
+        )
+    in
+        block_raw_lines_at(d, parent, (if ige(node, 0) then node else prev), after, cs, len, flags)
+    end else
         prev
 
 (* "%%" alone on a line opens a comment that ends at the next line ending in "%%";
@@ -739,15 +729,13 @@ fun try_marker_block
     p: int(p),
     b: int
 ): Option_vt(blk_end(cur, t)) =
-    if ieq(b, CHAR_PERCENT) orelse ieq(b, CHAR_DOLLAR) then (
-        if p + 2 <= le then (
-            if ieq(doc_byte_at(d, p + 1), b) then
-                marker_block(d, stk, cur, le, nxt, len, p, b)
-            else
-                None_vt()
-        ) else
-            None_vt()
-    ) else
+    if not(ieq(b, CHAR_PERCENT) orelse ieq(b, CHAR_DOLLAR)) then
+        None_vt()
+    else if p + 2 > le then
+        None_vt()
+    else if ieq(doc_byte_at(d, p + 1), b) then
+        marker_block(d, stk, cur, le, nxt, len, p, b)
+    else
         None_vt()
 
 (* Every line is some block: the paragraph is the last resort, so a dispatch

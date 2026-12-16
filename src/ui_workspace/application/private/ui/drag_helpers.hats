@@ -232,13 +232,15 @@ in
 end
 
 fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
-    if is_drag_none(s.drag)
+    if not(is_drag_none(s.drag)
         andalso is_menu_none(s.menu)
         andalso is_prompt_none(s.prompt)
         andalso no_modal_open(s)
         andalso ige(s.hovery, 0)
-        andalso ilt(s.hovery, s.tb_h)
-    then let
+        andalso ilt(s.hovery, s.tb_h))
+    then
+        ()
+    else let
         val mid = pane_mid(side_open_w(s), w)
         val pane = strip_pane_at(s, mid, s.hoverx)
         val flt = (if is_on(s.split) then pane else ~1): int
@@ -258,8 +260,7 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
             buf_free(tbuf)
         end else
             ()
-    end else
-        ()
+    end
 
 fun draw_file_drag_buf(f: !Font, r: !Rend, w: int, hx: int, hy: int, nbuf: !Buf): void = let
     val nlen = buf_len(nbuf)

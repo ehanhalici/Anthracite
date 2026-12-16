@@ -192,8 +192,10 @@ fn tree_depth_gate(depth: int): [d:int | ~1 <= d; d <= 6] int(d) =
 fn tree_rows_gate(n: int): [k:int | ~1 <= k; k <= 4000] int(k) = let
     val j = airlock_int(n)
 in
-    if j >= 0 then
-        (if j <= MAX_TREE_ITEMS then j else ~1)
+    if j < 0 then
+        ~1
+    else if j <= MAX_TREE_ITEMS then
+        j
     else
         ~1
 end
@@ -543,12 +545,11 @@ fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
 fun vault_len_no_slash(vault: !Buf): Sz = let
     val vlen0 = buf_len(vault)
 in
-    if vlen0 > 1 then (
-        if buf_byte_is(vault, vlen0 - 1, 47) then
-            vlen0 - 1
-        else
-            vlen0
-    ) else
+    if vlen0 <= 1 then
+        vlen0
+    else if buf_byte_is(vault, vlen0 - 1, 47) then
+        vlen0 - 1
+    else
         vlen0
 end
 
@@ -557,14 +558,13 @@ fun path_strictly_inside_vault(vault: !Buf, target: !Buf): bool = let
     val vlen = vault_len_no_slash(vault)
     val tlen = buf_len(target)
 in
-    if vlen > 0 then (
-        if tlen > vlen + 1 then
-            (buf_byte_is(target, vlen, 47)
-                andalso buf_range_eq(target, 0, vault, 0, vlen)
-                andalso not(has_dotdot_segment_m(target, vlen + 1, tlen, true, tlen - (vlen + 1))))
-        else
-            false
-    ) else
+    if vlen <= 0 then
+        false
+    else if tlen > vlen + 1 then
+        (buf_byte_is(target, vlen, 47)
+            andalso buf_range_eq(target, 0, vault, 0, vlen)
+            andalso not(has_dotdot_segment_m(target, vlen + 1, tlen, true, tlen - (vlen + 1))))
+    else
         false
 end
 

@@ -102,12 +102,13 @@ fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): 
             val () = font_set_px(f, s.fontpx)
             val () = ensure_chrome(f, r, s)
             val () =
-                if not(is_side_none(s.side)) then let
+                if is_side_none(s.side) then
+                    ()
+                else let
                     val max_sw = max(UI_SIDEBAR_MIN_WIDTH, arith_sub(w, 260))
                 in
                     if s.sidew > max_sw then s.sidew := max_sw else ()
-                end else
-                    ()
+                end
             val sidew = side_open_w(s)
             val ox = sidew
             val pw = max(1, arith_sub(w, sidew))
@@ -345,20 +346,18 @@ implement app_draw(pf | a, f, r, w, h) = let
                 (* The frame's time: the flashes expire against it and the panes draw at it. *)
                 val () = s.now := ingress_now(pf | )
                 val () =
-                    if s.flash_until_ns > 0L then (
-                        if s.now >= s.flash_until_ns then
-                            s.flash_until_ns := 0L
-                        else
-                            ()
-                    ) else
+                    if s.flash_until_ns <= 0L then
+                        ()
+                    else if s.now >= s.flash_until_ns then
+                        s.flash_until_ns := 0L
+                    else
                         ()
                 val () =
-                    if s.tree_flash_until_ns > 0L then (
-                        if s.now >= s.tree_flash_until_ns then (
-                            s.tree_flash_until_ns := 0L;
-                            s.tree_flash_row := ~1
-                        ) else
-                            ()
+                    if s.tree_flash_until_ns <= 0L then
+                        ()
+                    else if s.now >= s.tree_flash_until_ns then (
+                        s.tree_flash_until_ns := 0L;
+                        s.tree_flash_row := ~1
                     ) else
                         ()
                 val () = frame_answers(pf | s)

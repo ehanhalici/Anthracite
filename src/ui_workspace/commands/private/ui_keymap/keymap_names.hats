@@ -1,7 +1,9 @@
 (* The lower-case form of a byte: an ASCII capital moves 32 up. *)
 fun km_lower_byte{c:nat | c <= 255}(c: int(c)): [r:nat | r <= 255] int(r) =
-    if c >= CHAR_UPPER_A then
-        (if c <= CHAR_UPPER_Z then c + 32 else c)
+    if c < CHAR_UPPER_A then
+        c
+    else if c <= CHAR_UPPER_Z then
+        c + 32
     else
         c
 

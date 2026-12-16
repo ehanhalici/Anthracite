@@ -57,14 +57,13 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
 implement glyph_nominal_fill_bytes(dir, b, info, db, text, s, mask, count) = let
     val rows = count
 in
-    if rows <= glyph_storage_count(s) then (
-        if rows <= scalar_count(text) then let
-            val bound = sfnt_info_bind(info, bufn_len(b))
-            val () = fill(rows, dir, b, bound, db, text, s, mask, grapheme_initial(), 0, 0)
-        in
-            true
-        end else
-            false
-    ) else
+    if rows > glyph_storage_count(s) then
+        false
+    else if rows <= scalar_count(text) then let
+        val bound = sfnt_info_bind(info, bufn_len(b))
+        val () = fill(rows, dir, b, bound, db, text, s, mask, grapheme_initial(), 0, 0)
+    in
+        true
+    end else
         false
 end

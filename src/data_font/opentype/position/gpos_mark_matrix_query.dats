@@ -52,7 +52,9 @@ in
     let
         val s = ot_coverage_slot_bound{nb,m}(b, info.marks, mark)
     in
-        if s.found then let
+        if not(s.found) then
+            missing()
+        else let
             val t = ot_coverage_index_bound{nb,m}(b, info.targets, target)
         in
             if t.found then let
@@ -62,8 +64,7 @@ in
                 attached(marks, targets, s.at, class, iadd(imul(t.index, info.classes), class))
             end else
                 missing()
-        end else
-            missing()
+        end
     end
 end
 

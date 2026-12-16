@@ -27,17 +27,15 @@ fun part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
     val a = airlock_int(part.start)
     val b = airlock_int(part.finish)
 in
-    if a >= 0 then (
-        if a <= b then (
-            if b <= scalars then let
-                val () = scalar_rows(b - a, map, a, row)
-            in
-                true
-            end else
-                false
-        ) else
-            false
-    ) else
+    if a < 0 then
+        false
+    else if a > b then
+        false
+    else if b <= scalars then let
+        val () = scalar_rows(b - a, map, a, row)
+    in
+        true
+    end else
         false
 end
 

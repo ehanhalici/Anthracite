@@ -24,12 +24,11 @@ fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: 
     val ls = doc_line_start(d, doc_line_of(d, st))
     val width = airlock_int(isub(st, ls))
 in
-    if width > 0 then (
-        if ige(ls, 0) then
-            indent_cols_m(width, d, ls, st, 0)
-        else
-            0
-    ) else
+    if width <= 0 then
+        0
+    else if ige(ls, 0) then
+        indent_cols_m(width, d, ls, st, 0)
+    else
         0
 end
 

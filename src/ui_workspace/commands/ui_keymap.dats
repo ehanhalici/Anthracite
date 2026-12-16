@@ -21,8 +21,10 @@ staload "ui_workspace/commands/ui_menu.sats"
 fn km_nat(x: int): [k:int | ~1 <= k; k <= SZ_MAX] int(k) = let
     val [k:int] k = airlock_int(x)
 in
-    if k >= 0 then
-        (if k <= SZ_MAX_VALUE then k else ~1)
+    if k < 0 then
+        ~1
+    else if k <= SZ_MAX_VALUE then
+        k
     else
         ~1
 end

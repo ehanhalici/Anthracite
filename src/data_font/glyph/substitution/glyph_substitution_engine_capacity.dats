@@ -10,19 +10,17 @@ typedef LimitsRead = [b:bool][k:pos | k <= 65535] @{
 fun limits_read(limits: OtContextLimits): LimitsRead = let
     val input = airlock_int(limits.input)
 in
-    if input >= 1 then (
-        if input <= WORD16_MAX_VALUE then (
-            if ige(limits.back, 0)
-                andalso ile(limits.back, WORD16_MAX_VALUE)
-                andalso ige(limits.look, 0)
-                andalso ile(limits.look, WORD16_MAX_VALUE)
-            then
-                @{valid = true, input = input}
-            else
-                @{valid = false, input = 1}
-        ) else
-            @{valid = false, input = 1}
-    ) else
+    if input < 1 then
+        @{valid = false, input = 1}
+    else if input > WORD16_MAX_VALUE then
+        @{valid = false, input = 1}
+    else if ige(limits.back, 0)
+        andalso ile(limits.back, WORD16_MAX_VALUE)
+        andalso ige(limits.look, 0)
+        andalso ile(limits.look, WORD16_MAX_VALUE)
+    then
+        @{valid = true, input = input}
+    else
         @{valid = false, input = 1}
 end
 

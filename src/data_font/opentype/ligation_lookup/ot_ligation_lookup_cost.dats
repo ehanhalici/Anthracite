@@ -50,11 +50,10 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
         val child = gsub_ligature_set_at(b, info, i)
         val count = gsub_ligature_set_count_in(b, child)
     in
-        if ot_layout_charge(budget, count + 1) then
-            if rules(count, b, child.span, 0, budget) then
-                sets(left - 1, b, info, i + 1, budget)
-            else
-                false
+        if not(ot_layout_charge(budget, count + 1)) then
+            false
+        else if rules(count, b, child.span, 0, budget) then
+            sets(left - 1, b, info, i + 1, budget)
         else
             false
     end

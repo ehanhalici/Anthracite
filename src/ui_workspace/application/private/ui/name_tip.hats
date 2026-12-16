@@ -179,12 +179,11 @@ fun name_tip_track(s: &App_record >> _, key: int): void =
         val () = s.tip_key := key
     in
         s.tip_deadline_ns := (if ige(key, 0) then tip_due_at(s) else 0L)
-    end else if s.tip_deadline_ns > 0L then (
-        if s.now >= s.tip_deadline_ns then
-            s.tip_deadline_ns := 0L
-        else
-            ()
-    ) else
+    end else if s.tip_deadline_ns <= 0L then
+        ()
+    else if s.now >= s.tip_deadline_ns then
+        s.tip_deadline_ns := 0L
+    else
         ()
 
 (* A press hides the box until the pointer reaches another row. *)

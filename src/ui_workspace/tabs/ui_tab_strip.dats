@@ -134,15 +134,16 @@ fn follow_over{a,n,k:nat | 2 * TAB_ARROW_W <= a; a <= TAB_AVAIL_MAX; a < 88 * n;
 in
     if scroll_before(k, 0, f, s) then
         @{first = k, shift = 0}
-    else if vq < m then let
+    else if vq >= m then
+        @{first = f, shift = s}
+    else let
         val @(lf, ls) = offset_before(m, vq, vr)
     in
         if scroll_before(f, s, lf, ls) then
             @{first = lf, shift = ls}
         else
             @{first = f, shift = s}
-    end else
-        @{first = f, shift = s}
+    end
 end
 
 implement tab_scroll_follow(st, sc, k) = let

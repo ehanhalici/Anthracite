@@ -26,12 +26,11 @@ fun paragraph_end{c,i:nat | i < c; c <= SZ_MAX} .<c-i>. (
     val following = i + 1
 in
     if bidi_is_paragraph_separator(kind) then (
-        if following < c then (
-            if cp = 13 andalso scalar_value_at(text, following) = 10 then
-                following + 1
-            else
-                following
-        ) else
+        if following >= c then
+            following
+        else if cp = 13 andalso scalar_value_at(text, following) = 10 then
+            following + 1
+        else
             following
     ) else if following < c then
         paragraph_end(c, map, text, following)

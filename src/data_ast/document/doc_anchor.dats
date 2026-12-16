@@ -428,7 +428,9 @@ fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. 
                 doc_text_len(d)
         val (marker, labelFinish) = line_marker(d, start, finish)
         val () =
-            if ige(marker, 0) then let
+            if ilt(marker, 0) then
+                ()
+            else let
                 val target = block_target(d, stack, cursor, start, marker, finish, run)
             in
                 if target.found then
@@ -443,8 +445,7 @@ fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. 
                     )
                 else
                     ()
-            end else
-                ()
+            end
     in
         block_entries(d, index, stack, cursor, next, n, run)
     end
@@ -543,15 +544,16 @@ in
             case+ text_ix(tl + 1, start) of
             | @{found = false, at = _} => false
             | @{found = true, at = s} =>
-                if s <= f then (let
+                if s > f then
+                    false
+                else (let
                     val l = f - s
                 in
                     if l = m - offset then
                         label_equal(l, d, anchor, s, offset)
                     else
                         false
-                end) else
-                    false
+                end)
         )
 end
 

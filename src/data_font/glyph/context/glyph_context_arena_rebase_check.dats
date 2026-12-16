@@ -15,15 +15,14 @@ in
             @{valid = true, count = 0}
         else
             unnamed()
-    ) else if k > 0 then (
-        if k <= used
-            andalso glyph_context_arena_valid(arena, chain.head)
-            andalso glyph_context_arena_valid(arena, chain.tail)
-        then
-            @{valid = true, count = k}
-        else
-            unnamed()
-    ) else
+    ) else if k <= 0 then
+        unnamed()
+    else if k <= used
+        andalso glyph_context_arena_valid(arena, chain.head)
+        andalso glyph_context_arena_valid(arena, chain.tail)
+    then
+        @{valid = true, count = k}
+    else
         unnamed()
 end
 

@@ -172,12 +172,11 @@ fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opt
     | ~IntAt(v) => let
             val p = airlock_int(v)
         in
-            if p >= FONT_MIN then (
-                if p <= FONT_MAX then
-                    Some_vt(p)
-                else
-                    prefs_doc_rejected(rj, ConfOutOfRange())
-            ) else
+            if p < FONT_MIN then
+                prefs_doc_rejected(rj, ConfOutOfRange())
+            else if p <= FONT_MAX then
+                Some_vt(p)
+            else
                 prefs_doc_rejected(rj, ConfOutOfRange())
         end
     | ~IntBad(why) => (
@@ -203,12 +202,11 @@ fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opti
     | ~IntAt(v) => let
             val w = airlock_int(v)
         in
-            if w >= SIDE_MIN then (
-                if w <= PX_MAX_VALUE then
-                    Some_vt(w)
-                else
-                    prefs_sidew_rejected(rj, ConfOutOfRange())
-            ) else
+            if w < SIDE_MIN then
+                prefs_sidew_rejected(rj, ConfOutOfRange())
+            else if w <= PX_MAX_VALUE then
+                Some_vt(w)
+            else
                 prefs_sidew_rejected(rj, ConfOutOfRange())
         end
     | ~IntBad(why) => (

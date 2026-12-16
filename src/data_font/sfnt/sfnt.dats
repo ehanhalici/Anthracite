@@ -407,12 +407,11 @@ fun radix_pass{l1,l2,l3:addr}{n:nat | n <= SZ_MAX}{d:nat | d < 4}(
 ): bool = let
     val () = counts_zero(256, counts, count, 0)
 in
-    if radix_count(count, input, count, counts, 0, place) then (
-        if radix_prefix(256, counts, count, 0, 0) then
-            radix_scatter(count, input, output, count, counts, 0, place)
-        else
-            false
-    ) else
+    if not(radix_count(count, input, count, counts, 0, place)) then
+        false
+    else if radix_prefix(256, counts, count, 0, 0) then
+        radix_scatter(count, input, output, count, counts, 0, place)
+    else
         false
 end
 
@@ -675,12 +674,11 @@ in
         val at = c + off
         val fmt = sfnt_u16_at(b, at)
         val len = (
-            if fmt = 12 then (
-                if off <= cl - 16 then
-                    sfnt_u32_at(b, at + 4)
-                else
-                    sfnt_u16_at(b, at + 2)
-            ) else
+            if fmt <> 12 then
+                sfnt_u16_at(b, at + 2)
+            else if off <= cl - 16 then
+                sfnt_u32_at(b, at + 4)
+            else
                 sfnt_u16_at(b, at + 2)
         ): [r:int | r >= ~1] int(r)
     in

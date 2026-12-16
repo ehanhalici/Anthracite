@@ -692,21 +692,19 @@ implement visual_wrap_line_input(d, rows, line, cur) = let
     ): [s:nat] int(s)
     (* A line feed, then a carriage return, before the end belongs to the line break. *)
     val en0 = (
-        if raw > st then (
-            if byte_before_is(d, raw, CHAR_LF) then
-                raw - 1
-            else
-                raw
-        ) else
+        if raw <= st then
+            raw
+        else if byte_before_is(d, raw, CHAR_LF) then
+            raw - 1
+        else
             raw
     ): [s:nat] int(s)
     val en = (
-        if en0 > st then (
-            if byte_before_is(d, en0, CHAR_CR) then
-                en0 - 1
-            else
-                en0
-        ) else
+        if en0 <= st then
+            en0
+        else if byte_before_is(d, en0, CHAR_CR) then
+            en0 - 1
+        else
             en0
     ): [s:nat] int(s)
     val @(ok_a, a0) = visual_rows_offset(rows, st)
@@ -969,17 +967,18 @@ fun old_span(old: !VisualRows, first: int, next: int): OldLine = let
     val settled = ine(head.width, ROW_PENDING_WIDTH)
     val count = tab_ix(isub(next, first))
 in
-    if count > 0 then (
-        if ok_head andalso ok_tail andalso settled then
-            old_of(true, first, count, head, tail)
-        else
-            old_of(false, first, count, head, tail)
-    ) else
+    if count <= 0 then
+        old_of(false, first, count, head, tail)
+    else if ok_head andalso ok_tail andalso settled then
+        old_of(true, first, count, head, tail)
+    else
         old_of(false, first, count, head, tail)
 end
 
 fun old_line(old: !VisualRows, j: int): OldLine =
-    if ige(j, 0) andalso ilt(j, visual_rows_lines(old)) then let
+    if not(ige(j, 0) andalso ilt(j, visual_rows_lines(old))) then
+        no_old_line()
+    else let
         val @(ok_first, first) = visual_rows_first(old, j)
         val @(ok_next, next) = visual_rows_first(old, iadd(j, 1))
     in
@@ -987,8 +986,7 @@ fun old_line(old: !VisualRows, j: int): OldLine =
             old_span(old, first, next)
         else
             no_old_line()
-    end else
-        no_old_line()
+    end
 
 fun same_style(row: VisualRow, style: VisualRowStyle): bool =
     ieq(row.px, style.px)
@@ -1010,17 +1008,16 @@ fun same_input{k:bool}{c:int}(
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
-    if o.found then (
-        if stored
-            andalso ieq(target, line_target(input))
-            andalso same_style(o.head, input.style)
-            andalso ieq(isub(o.b, o.a), length)
-            andalso buf_range_eq(old_text, o.a, text, input.a, length)
-        then
-            true
-        else
-            false
-    ) else
+    if not(o.found) then
+        false
+    else if stored
+        andalso ieq(target, line_target(input))
+        andalso same_style(o.head, input.style)
+        andalso ieq(isub(o.b, o.a), length)
+        andalso buf_range_eq(old_text, o.a, text, input.a, length)
+    then
+        true
+    else
         false
 end
 
@@ -1044,15 +1041,16 @@ fun matched(
 in
     if same_input(old, rows, input.line, near, input) then
         @{equal = true, line = input.line, old = near}
-    else if ine(shift, 0) then let
+    else if ieq(shift, 0) then
+        @{equal = false, line = input.line, old = near}
+    else let
         val moved = old_line(old, far)
     in
         if same_input(old, rows, far, moved, input) then
             @{equal = true, line = far, old = moved}
         else
             @{equal = false, line = input.line, old = near}
-    end else
-        @{equal = false, line = input.line, old = near}
+    end
 end
 
 fun moved_row(row: VisualRow, delta: int, line: int): VisualRow =
@@ -1172,12 +1170,11 @@ fun carry_line_plans(old: !VisualRows, rows: !VisualRows, m: LineMatch, first: i
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
-    if m.equal then (
-        if ieq(isub(n, first), m.old.count) then
-            move_plans(m.old.count, old_plans, m.old.first, plans, first)
-        else
-            ()
-    ) else
+    if not(m.equal) then
+        ()
+    else if ieq(isub(n, first), m.old.count) then
+        move_plans(m.old.count, old_plans, m.old.first, plans, first)
+    else
         ()
 end
 

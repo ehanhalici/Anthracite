@@ -456,14 +456,13 @@ fun cff_walk_pts{n,a,b,i:nat | a <= b; b < 3200; i <= b} .<n>. (
                 emit_xy(f, pt_x(f, i), pt_y(f, i), pt_x(f, next), pt_y(f, next), minx, maxy, sc)
         in
             cff_walk_pts(arith_sub(rem, 1), f, a, b, next, minx, maxy, sc)
-        end else if kind = 2 then (
-            if arith_add(i, 3) <= b then let
-                val () = cff_emit_cubic(f, i, minx, maxy, sc)
-            in
-                cff_walk_pts(arith_sub(rem, 1), f, a, b, arith_add(i, 3), minx, maxy, sc)
-            end else
-                cff_close_xy(f, a, b, minx, maxy, sc)
-        ) else
+        end else if not(kind = 2) then
+            cff_close_xy(f, a, b, minx, maxy, sc)
+        else if arith_add(i, 3) <= b then let
+            val () = cff_emit_cubic(f, i, minx, maxy, sc)
+        in
+            cff_walk_pts(arith_sub(rem, 1), f, a, b, arith_add(i, 3), minx, maxy, sc)
+        end else
             cff_close_xy(f, a, b, minx, maxy, sc)
     end
 

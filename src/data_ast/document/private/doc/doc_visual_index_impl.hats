@@ -85,12 +85,11 @@ fun bottom_at{c:nat}(data: !BufN(c), at: int): @{found = bool, value = int} = le
     val len = bufn_len(data)
     val [a:int] a = airlock_int(at)
 in
-    if a >= 0 then (
-        if 4 * a + 4 <= len then
-            @{found = true, value = bufn_get32(data, a)}
-        else
-            @{found = false, value = 0}
-    ) else
+    if a < 0 then
+        @{found = false, value = 0}
+    else if 4 * a + 4 <= len then
+        @{found = true, value = bufn_get32(data, a)}
+    else
         @{found = false, value = 0}
 end
 

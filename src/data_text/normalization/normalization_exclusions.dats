@@ -121,12 +121,11 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
 
 (* A value outside 0..1114111 is no scalar, so it is not in the exclusion set. *)
 fun excluded_at{v:int}(mask: !BufN(1114112), cp: int(v)): bool =
-    if cp >= 0 then (
-        if cp < 1114112 then
-            igt(bufn_get(mask, cp), 0)
-        else
-            false
-    ) else
+    if cp < 0 then
+        false
+    else if cp < 1114112 then
+        igt(bufn_get(mask, cp), 0)
+    else
         false
 
 fun apply{n,i:nat | i + n <= SZ_MAX} .<n>. (

@@ -55,22 +55,22 @@ fun hit_copy_file{c:nat | c <= SZ_MAX}(
     val n = hit_rows(hmeta)
     val r = airlock_int(row)
 in
-    if r >= 0 then (
-        if r < n then let
-            val head = hit_head_run(hmeta, r)
+    if r < 0 then
+        false
+    else if r >= n then
+        false
+    else let
+        val head = hit_head_run(hmeta, r)
+    in
+        if head >= 0 then let
+            val off = bufn_get32(hmeta, 4 * head + 1)
+            val len = bufn_get32(hmeta, 4 * head + 2)
+            val () = buffer_append_sized(dst, hits, off, len)
         in
-            if head >= 0 then let
-                val off = bufn_get32(hmeta, 4 * head + 1)
-                val len = bufn_get32(hmeta, 4 * head + 2)
-                val () = buffer_append_sized(dst, hits, off, len)
-            in
-                true
-            end else
-                false
+            true
         end else
             false
-    ) else
-        false
+    end
 end
 
 (* True when row names a hit whose file header was found and copied into dst; dst is empty otherwise. *)

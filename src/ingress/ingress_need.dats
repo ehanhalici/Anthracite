@@ -153,12 +153,11 @@ end
 fun forget_base(path: string): void = let
     val bp = base_path_of(path)
     val () =
-        if igt(buf_len(bp), 0) andalso ieq(fs_exists(buf_cstr(bp)), 1) then (
-            if ine(fs_unlink(buf_cstr(bp)), 0) then
-                report_failure("vfs_unlink", buf_cstr(bp))
-            else
-                ()
-        ) else
+        if not(igt(buf_len(bp), 0) andalso ieq(fs_exists(buf_cstr(bp)), 1)) then
+            ()
+        else if ine(fs_unlink(buf_cstr(bp)), 0) then
+            report_failure("vfs_unlink", buf_cstr(bp))
+        else
             ()
 in
     buf_free(bp)

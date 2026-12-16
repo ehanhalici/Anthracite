@@ -112,8 +112,10 @@ stadef PX_REJECTED = ~16777217
 fun px_gate(v0: int): [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v) = let
     val v = airlock_int(v0)
 in
-    if v >= PX_MIN_VALUE then
-        (if v <= PX_MAX_VALUE then v else ~16777217)
+    if v < PX_MIN_VALUE then
+        ~16777217
+    else if v <= PX_MAX_VALUE then
+        v
     else
         ~16777217
 end
@@ -122,12 +124,11 @@ implement ingress_resize_of(w0, h0) = let
     val w = px_gate(w0)
     val h = px_gate(h0)
 in
-    if w > 0 then (
-        if h > 0 then
-            EvResize(w, h)
-        else
-            dropped("x11.resize", IngressOutOfRange())
-    ) else
+    if w <= 0 then
+        dropped("x11.resize", IngressOutOfRange())
+    else if h > 0 then
+        EvResize(w, h)
+    else
         dropped("x11.resize", IngressOutOfRange())
 end
 
@@ -162,15 +163,14 @@ fun placed(kind: PointerKind, button: int, x0: int, y0: int, mods: Mods): Event 
     val x = px_gate(x0)
     val y = px_gate(y0)
 in
-    if x >= PX_MIN_VALUE then (
-        if y >= PX_MIN_VALUE then (
-            case+ kind of
-            | PointerDown() => press_button(Pressed(), button, x, y, mods)
-            | PointerUp() => press_button(Released(), button, x, y, mods)
-            | PointerWheel() => wheel_button(button, x, y, mods)
-            | PointerMotion() => EvMotion(@{x = x, y = y, mods = mods})
-        ) else
-            dropped("x11.pointer", IngressOutOfRange())
+    if x < PX_MIN_VALUE then
+        dropped("x11.pointer", IngressOutOfRange())
+    else if y >= PX_MIN_VALUE then (
+        case+ kind of
+        | PointerDown() => press_button(Pressed(), button, x, y, mods)
+        | PointerUp() => press_button(Released(), button, x, y, mods)
+        | PointerWheel() => wheel_button(button, x, y, mods)
+        | PointerMotion() => EvMotion(@{x = x, y = y, mods = mods})
     ) else
         dropped("x11.pointer", IngressOutOfRange())
 end
@@ -198,12 +198,11 @@ end
 fun lone_escape_in{m:nat}(b: !BufN(m), n: int): bool = let
     val cap = bufn_capacity(b)
 in
-    if ieq(n, 1) then (
-        if cap > 0 then
-            ieq(bufn_get(b, 0), CHAR_ESC)
-        else
-            false
-    ) else
+    if ine(n, 1) then
+        false
+    else if cap > 0 then
+        ieq(bufn_get(b, 0), CHAR_ESC)
+    else
         false
 end
 

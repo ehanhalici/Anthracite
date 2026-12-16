@@ -37,15 +37,14 @@ end
 implement glyph_context_arena_row(arena, id) = let
     val+ GlyphContextArena(rows, used, maximum) = arena
 in
-    if id >= 0 then (
-        if id < used then let
-            val value = bufn_get32(rows, id + id)
-            val next = bufn_get32(rows, id + id + 1)
-        in
-            @{found = true, value = value, next = next}
-        end else
-            missing()
-    ) else
+    if id < 0 then
+        missing()
+    else if id < used then let
+        val value = bufn_get32(rows, id + id)
+        val next = bufn_get32(rows, id + id + 1)
+    in
+        @{found = true, value = value, next = next}
+    end else
         missing()
 end
 
@@ -53,16 +52,14 @@ implement glyph_context_arena_link(arena, id, next) = let
     val+ GlyphContextArena(rows, used, maximum) = arena
     val reachable = next = ~1 orelse (next >= 0 andalso next < used)
 in
-    if id >= 0 then (
-        if id < used then (
-            if reachable then let
-                val () = bufn_set32(rows, id + id + 1, next)
-            in
-                true
-            end else
-                false
-        ) else
-            false
-    ) else
+    if id < 0 then
+        false
+    else if id >= used then
+        false
+    else if reachable then let
+        val () = bufn_set32(rows, id + id + 1, next)
+    in
+        true
+    end else
         false
 end

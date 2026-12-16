@@ -295,8 +295,10 @@ fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): [l:nat] in
     else let
         val l = doc_line_of(d, en)
     in
-        if l > 0 then
-            (if ieq(doc_line_start(d, l), en) then l - 1 else l)
+        if l <= 0 then
+            l
+        else if ieq(doc_line_start(d, l), en) then
+            l - 1
         else
             l
     end
@@ -313,23 +315,23 @@ fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i
 ): void = let
     val k = doc_node_kind_at(d, i)
 in
-    if check_node_delimited(k) then let
+    if not(check_node_delimited(k)) then
+        ()
+    else let
         val st = doc_node_start_at(d, i)
         val l_st = doc_line_of(d, st)
         val l_en = last_line_of(d, st, doc_node_end_at(d, i))
     in
-        if l_en > l_st then (
-            if l_en < nlines then let
-                val fend = l_en + 1
-                val () = mark_lines(delim_buf, l_st + 1, fend)
-            in
-                fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
-            end else
-                ()
-        ) else
+        if l_en <= l_st then
             ()
-    end else
-        ()
+        else if l_en < nlines then let
+            val fend = l_en + 1
+            val () = mark_lines(delim_buf, l_st + 1, fend)
+        in
+            fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
+        end else
+            ()
+    end
 end
 
 (* Each step visits one node: node n - left, so the metric is the nodes left and

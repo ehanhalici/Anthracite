@@ -65,7 +65,9 @@ implement gpos_mark_ligature_query_bound{nb,m}(b, table, mark, target, component
     val+ GposMarkLigatureAt(info, marks, groups, targets) = table
     val s = ot_coverage_slot_bound{nb,m}(b, info.marks, mark)
 in
-    if s.found then let
+    if not(s.found) then
+        missing()
+    else let
         val t = ot_coverage_slot_bound{nb,m}(b, info.targets, target)
     in
         if t.found then let
@@ -88,8 +90,7 @@ in
             end
         end else
             missing()
-    end else
-        missing()
+    end
 end
 
 implement gpos_mark_ligature_dispose_of(table) = let

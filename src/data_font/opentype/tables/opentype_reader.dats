@@ -67,7 +67,7 @@ implement ot_glyph_domain_valid(glyphs) = igt(glyphs, 0) andalso ile(glyphs, WOR
 implement ot_glyph_domain_of(glyphs) = let
     val g = airlock_int(glyphs)
 in
-    if g > 0 then (if g <= 65535 then g else 0) else 0
+    if g <= 0 then 0 else if g <= 65535 then g else 0
 end
 
 implement ot_encoding_of(code) =
@@ -86,15 +86,13 @@ implement ot_child_valid(child) =
 
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 implement ot_span_in(m, s) =
-    if s.offset >= 0 then (
-        if s.length >= 0 then (
-            if s.offset <= m then
-                s.length <= m - s.offset
-            else
-                false
-        ) else
-            false
-    ) else
+    if s.offset < 0 then
+        false
+    else if s.length < 0 then
+        false
+    else if s.offset <= m then
+        s.length <= m - s.offset
+    else
         false
 
 implement ot_span_lift(s) = let

@@ -6,18 +6,17 @@ fun quad_in{n:nat}(m: !BufN(n), row: int): MetaWords = let
     val [r:int] r = airlock_int(row)
     val rows = ndiv_g1int_int1(bufn_capacity(m), 16)
 in
-    if r >= 0 then (
-        if r < rows then
-            @{
-                found = true,
-                w0 = bufn_get32(m, 4 * r),
-                w1 = bufn_get32(m, 4 * r + 1),
-                w2 = bufn_get32(m, 4 * r + 2),
-                w3 = bufn_get32(m, 4 * r + 3)
-            }
-        else
-            @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
-    ) else
+    if r < 0 then
+        @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
+    else if r < rows then
+        @{
+            found = true,
+            w0 = bufn_get32(m, 4 * r),
+            w1 = bufn_get32(m, 4 * r + 1),
+            w2 = bufn_get32(m, 4 * r + 2),
+            w3 = bufn_get32(m, 4 * r + 3)
+        }
+    else
         @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
 end
 
@@ -25,12 +24,11 @@ fun triple_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int)) = let
     val [r:int] r = airlock_int(row)
     val rows = ndiv_g1int_int1(bufn_capacity(m), 12)
 in
-    if r >= 0 then (
-        if r < rows then
-            Some_vt(@(bufn_get32(m, 3 * r), bufn_get32(m, 3 * r + 1), bufn_get32(m, 3 * r + 2)))
-        else
-            None_vt()
-    ) else
+    if r < 0 then
+        None_vt()
+    else if r < rows then
+        Some_vt(@(bufn_get32(m, 3 * r), bufn_get32(m, 3 * r + 1), bufn_get32(m, 3 * r + 2)))
+    else
         None_vt()
 end
 

@@ -59,12 +59,11 @@ fun line_rows_in{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
 ): [r:pos | r <= e - s + 1] int(r) = let
     prval () = doc_bounds(d)
     val [l:int] le = (
-        if st < en then (
-            if doc_byte_at(d, arith_sub(en, 1)) = CHAR_LF then
-                arith_sub(en, 1)
-            else
-                en
-        ) else
+        if st >= en then
+            en
+        else if doc_byte_at(d, arith_sub(en, 1)) = CHAR_LF then
+            arith_sub(en, 1)
+        else
             en
     ): [l:nat | s <= l; l <= e] int(l)
     val cols = doc_codepoints_span(d, st, le)
@@ -96,12 +95,11 @@ fun line_source_rows{nD1,tD1:nat}(
             t
     ): [e:nat] int(e)
 in
-    if lte_g1int_int(st, en) then (
-        if lte_g1int_int(en, t) then
-            line_rows_in(d, line, st, en, wc)
-        else
-            1
-    ) else
+    if not(lte_g1int_int(st, en)) then
+        1
+    else if lte_g1int_int(en, t) then
+        line_rows_in(d, line, st, en, wc)
+    else
         1
 end
 
@@ -435,15 +433,13 @@ fun line_span{nD1,tD1:nat}{b:nat | b <= tD1}(
             t
     ): [e:nat] int(e)
 in
-    if lte_g1int_int(b, st) then (
-        if lte_g1int_int(st, en) then (
-            if lte_g1int_int(en, t) then
-                @(true, st, en)
-            else
-                @(false, st, en)
-        ) else
-            @(false, st, en)
-    ) else
+    if not(lte_g1int_int(b, st)) then
+        @(false, st, en)
+    else if not(lte_g1int_int(st, en)) then
+        @(false, st, en)
+    else if lte_g1int_int(en, t) then
+        @(true, st, en)
+    else
         @(false, st, en)
 end
 

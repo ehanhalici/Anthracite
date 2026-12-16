@@ -1789,12 +1789,11 @@ in
 end
 
 fun stbi_jpeg_decode_entry{n:jpg_len}{c:nat}(src: !BufN(c), nsrc: int(n)): Decoded =
-    if nsrc > 3 then (
-        if ieq(byte_or_zero(src, 0), 255) andalso ieq(byte_or_zero(src, 1), 216) then
-            alloc_and_decode_jpg(src, nsrc)
-        else
-            jpg_rejected()
-    ) else
+    if nsrc <= 3 then
+        jpg_rejected()
+    else if ieq(byte_or_zero(src, 0), 255) andalso ieq(byte_or_zero(src, 1), 216) then
+        alloc_and_decode_jpg(src, nsrc)
+    else
         jpg_rejected()
 
 #endif

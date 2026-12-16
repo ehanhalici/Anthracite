@@ -346,15 +346,14 @@ fun parse_open_dirs_in{n,m,p:nat | p <= m; m <= n}(
     val lb = scan_char(content, m, p, CHAR_LBRACKET)
     val rb = scan_char(content, m, lb, CHAR_RBRACKET)
 in
-    if lb < rb then (
-        if rb < m then let
-            var tmp = buf_make(BUF_SZ_PATH)
-            val () = parse_open_dirs_rec(content, rb, lb + 1, open_dirs, tmp)
-            val () = buf_free(tmp)
-        in
-        end else
-            ()
-    ) else
+    if lb >= rb then
+        ()
+    else if rb < m then let
+        var tmp = buf_make(BUF_SZ_PATH)
+        val () = parse_open_dirs_rec(content, rb, lb + 1, open_dirs, tmp)
+        val () = buf_free(tmp)
+    in
+    end else
         ()
 end
 
@@ -365,13 +364,7 @@ fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = le
     val [p:int] p = airlock_int(od_pos)
 in
     (* p < 0: the key is not in the file, there are no open directories. *)
-    if p >= 0 then (
-        if p <= m then
-            parse_open_dirs_in(content, m, p, open_dirs)
-        else
-            ()
-    ) else
-        ()
+    if p < 0 then () else if p <= m then parse_open_dirs_in(content, m, p, open_dirs) else ()
 end
 
 fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = let
@@ -380,12 +373,11 @@ fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = le
     val m = bufn_len(content)
 in
     (* od_pos < 0: the key is not in the file, there are no open directories. *)
-    if od_pos >= 0 then (
-        if od_pos <= m then
-            parse_open_dirs_in(content, m, od_pos, open_dirs)
-        else
-            ()
-    ) else
+    if od_pos < 0 then
+        ()
+    else if od_pos <= m then
+        parse_open_dirs_in(content, m, od_pos, open_dirs)
+    else
         ()
 end
 

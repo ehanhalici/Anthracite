@@ -147,15 +147,16 @@ fun is_in_lines_run{c,n:nat | c <= n; n <= SZ_MAX} .<n-c>. (
 fun is_in_lines(lines: !Buf, p: !Buf): bool = is_in_lines_run(lines, p, 0, buf_len(lines))
 
 fun check_row_open(tree: !Buf, meta: &Buf >> _, open_dirs: !Buf, i: int): int =
-    if is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0) then let
+    if not(is_dir_mark(meta_dir(meta, i), DirYes) andalso igt(buf_len(open_dirs), 0)) then
+        0
+    else let
         var tmp = buf_make(CHECK_ROW_OPEN_TMP_INITIAL_BYTES)
         val () = row_path(tree, meta, i, tmp)
         val is_open = is_in_lines(open_dirs, tmp)
         val () = buf_free(tmp)
     in
         if is_open then 1 else 0
-    end else
-        0
+    end
 
 (* Row n - rem and the rows after it (the measure rem). *)
 fun tree_open_defaults_m{rem,n:nat | rem <= n} .<rem>. (
@@ -195,12 +196,11 @@ fun tree_open_at_in{c:nat}(b: !BufN(c), row: int): Toggle = let
     val [l:int] l = bufn_len(b)
     val k = tab_ix(row)
 in
-    if k >= 0 then (
-        if k < l then
-            tree_open_of_code(bufn_get(b, k))
-        else
-            Off
-    ) else
+    if k < 0 then
+        Off
+    else if k < l then
+        tree_open_of_code(bufn_get(b, k))
+    else
         Off
 end
 
@@ -216,8 +216,10 @@ fun tree_open_put_in{c:nat}(b: !BufN(c), row: int, code: int): void = let
     val [l:int] l = bufn_len(b)
     val k = tab_ix(row)
 in
-    if k >= 0 then
-        (if k < l then bufn_set(b, k, code) else ())
+    if k < 0 then
+        ()
+    else if k < l then
+        bufn_set(b, k, code)
     else
         ()
 end

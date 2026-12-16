@@ -50,15 +50,13 @@ fun path_range{n,c:nat | c <= SZ_MAX}{i:nat | i < n}(
     val o = ix_file_get(ixf, fid, IX_F_PATHOFF)
     val l = ix_file_get(ixf, fid, IX_F_PATHLEN)
 in
-    if o >= 0 then (
-        if l >= 0 then (
-            if l <= bufn_capacity(ixp) - o then
-                @(o, l)
-            else
-                @(~1, 0)
-        ) else
-            @(~1, 0)
-    ) else
+    if o < 0 then
+        @(~1, 0)
+    else if l < 0 then
+        @(~1, 0)
+    else if l <= bufn_capacity(ixp) - o then
+        @(o, l)
+    else
         @(~1, 0)
 end
 
@@ -85,12 +83,11 @@ fun same_path_at{n,c,pc:nat | c <= SZ_MAX; pc <= SZ_MAX}{i:nat | i < n}(
 ): bool = let
     val @(o, l) = path_range(ixf, ixp, fid)
 in
-    if o >= 0 then (
-        if l = bufn_len(path) then
-            path_match(ixp, o, path, l, 0)
-        else
-            false
-    ) else
+    if o < 0 then
+        false
+    else if l = bufn_len(path) then
+        path_match(ixp, o, path, l, 0)
+    else
         false
 end
 

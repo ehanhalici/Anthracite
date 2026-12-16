@@ -50,12 +50,13 @@ fn read_word{d,m:nat | 4 * m <= d; d <= SZ_MAX}{k:int}(
 ): [v:int | v >= ~1] int(v) =
     if k < 0 then
         ~1
-    else if k < m then let
+    else if k >= m then
+        ~1
+    else let
         val v = bufn_get32(maps, k)
     in
         if v >= 0 then v else ~1
-    end else
-        ~1
+    end
 
 implement normalization_draft_valid(draft) = let
     val+ NormalizationDraft(rows, maps, n, m, bad) = draft

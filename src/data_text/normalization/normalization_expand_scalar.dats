@@ -102,15 +102,14 @@ fn push_hangul
             @(q + 3, output)
         end else
             @(~1, output)
-    ) else if parts.count = 2 then (
-        if q + 2 <= sw then let
-            val () = bufn_set32(stack, q, parts.second)
-            val () = bufn_set32(stack, q + 1, parts.first)
-        in
-            @(q + 2, output)
-        end else
-            @(~1, output)
-    ) else
+    ) else if parts.count <> 2 then
+        @(~1, output)
+    else if q + 2 <= sw then let
+        val () = bufn_set32(stack, q, parts.second)
+        val () = bufn_set32(stack, q + 1, parts.first)
+    in
+        @(q + 2, output)
+    end else
         @(~1, output)
 
 fn expand_one

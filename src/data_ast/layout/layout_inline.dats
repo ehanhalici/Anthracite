@@ -38,12 +38,11 @@ fun skip_digits{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
     p: int(p),
     l: int(l)
 ): [q:nat | p <= q; q <= l] int(q) =
-    if p < l then (
-        if is_digit(doc_byte_at(d, p)) then
-            skip_digits(d, p + 1, l)
-        else
-            p
-    ) else
+    if p >= l then
+        p
+    else if is_digit(doc_byte_at(d, p)) then
+        skip_digits(d, p + 1, l)
+    else
         p
 
 (* A list marker: a bullet and a space, so that two bytes at p exist. *)
@@ -52,12 +51,11 @@ fn bullet_ahead{n,t,p,l:nat | p < l; l <= t; l <= SZ_MAX}(
     p: int(p),
     l: int(l)
 ): [b:bool | ~b || p + 2 <= l] bool(b) =
-    if p + 1 < l then (
-        if doc_byte_at(d, p + 1) = CHAR_SPACE then
-            true
-        else
-            false
-    ) else
+    if p + 1 >= l then
+        false
+    else if doc_byte_at(d, p + 1) = CHAR_SPACE then
+        true
+    else
         false
 
 (* A task box "[ ] ", "[x] " or "[X] " at p, so that four bytes at p exist. *)
@@ -66,7 +64,9 @@ fn task_box_ahead{n,t,p,l:nat | p < l; l <= t; l <= SZ_MAX}(
     p: int(p),
     l: int(l)
 ): [b:bool | ~b || p + 4 <= l] bool(b) =
-    if p + 3 < l then let
+    if p + 3 >= l then
+        false
+    else let
         val c1 = doc_byte_at(d, p + 1)
     in
         if doc_byte_at(d, p + 2) = CHAR_RBRACKET
@@ -76,8 +76,7 @@ fn task_box_ahead{n,t,p,l:nat | p < l; l <= t; l <= SZ_MAX}(
             true
         else
             false
-    end else
-        false
+    end
 
 (* An ordered marker "1. " or "1) " whose digits end at q: its width, or 0 for none. *)
 fn ordered_gap{n,t,q,l:nat | q <= l; l <= t; l <= SZ_MAX}(
@@ -85,15 +84,16 @@ fn ordered_gap{n,t,q,l:nat | q <= l; l <= t; l <= SZ_MAX}(
     q: int(q),
     l: int(l)
 ): [g:nat | g <= 2; q + g <= l] int(g) =
-    if q + 1 < l then let
+    if q + 1 >= l then
+        0
+    else let
         val m = doc_byte_at(d, q)
     in
         if (m = CHAR_DOT orelse m = CHAR_RPAREN) andalso doc_byte_at(d, q + 1) = CHAR_SPACE then
             2
         else
             0
-    end else
-        0
+    end
 
 (* The offset after the leading prefix marks, never past ns. *)
 fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
@@ -121,13 +121,14 @@ fun prefix_end{n,t,p,l:nat | p <= l; l <= t; l <= SZ_MAX} .<l-p>. (
                 prefix_end(d, p + 4, ns, l)
             else
                 p
-        ) else if is_digit(c) then let
+        ) else if not(is_digit(c)) then
+            p
+        else let
             val q = skip_digits(d, p, l)
             val g = ordered_gap(d, q, l)
         in
             if g > 0 then prefix_end(d, q + g, ns, l) else p
-        end else
-            p
+        end
     end
 
 fn is_text_byte(c: int): bool =

@@ -135,15 +135,14 @@ fun take_at{l:addr}{n:nat}(
 ): (array_v(VisualPlanSlot, l, n) | Option_vt(FontSpanLayout)) = let
     val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
-    if r >= 0 then (
-        if n > 0 then let
-            val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
-            val l = take_slot(!cell, row, bytes)
-        in
-            (restore(at) | l)
-        end else
-            (pf | None_vt())
-    ) else
+    if r < 0 then
+        (pf | None_vt())
+    else if n > 0 then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
+        val l = take_slot(!cell, row, bytes)
+    in
+        (restore(at) | l)
+    end else
         (pf | None_vt())
 end
 
@@ -272,15 +271,14 @@ fun lend_at{l:addr}{n:nat}(
 ): (array_v(VisualPlanSlot, l, n) | VisualPlanSlot) = let
     val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
-    if r >= 0 then (
-        if n > 0 then let
-            val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
-            val lent = lend_slot(!cell, row, bytes)
-        in
-            (restore(at) | lent)
-        end else
-            (pf | VisualPlanEmpty())
-    ) else
+    if r < 0 then
+        (pf | VisualPlanEmpty())
+    else if n > 0 then let
+        val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(slot_of(r, n)))
+        val lent = lend_slot(!cell, row, bytes)
+    in
+        (restore(at) | lent)
+    end else
         (pf | VisualPlanEmpty())
 end
 

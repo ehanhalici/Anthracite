@@ -40,14 +40,13 @@ fun consume{cap,k,i:nat | 4 * cap <= SZ_MAX; k <= i; i < cap}(
     i: int(i),
     previous: LineClass
 ): [m:nat | m <= k + 1] @(int(m), LineClass) =
-    if line_is_combining(t.kind) andalso line_accepts_marks(previous) then (
-        if count >= 1 then let
-            val () = line_tokens_mark(tokens, count - 1, t.zwj)
-        in
-            @(count, previous)
-        end else
-            append(tokens, t, count, i)
-    ) else
+    if not(line_is_combining(t.kind) andalso line_accepts_marks(previous)) then
+        append(tokens, t, count, i)
+    else if count >= 1 then let
+        val () = line_tokens_mark(tokens, count - 1, t.zwj)
+    in
+        @(count, previous)
+    end else
         append(tokens, t, count, i)
 
 fun build{cap,i,k:nat | 4 * cap <= SZ_MAX; i <= cap; k <= i} .<cap-i>. (

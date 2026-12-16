@@ -13,15 +13,13 @@ fun span_in{n:nat}(n: int(n), p: int, e: int): SpanIn(n) = let
     val s = airlock_int(p)
     val f = airlock_int(e)
 in
-    if s >= 0 then (
-        if s <= f then (
-            if f <= n then
-                @{start = s, finish = f}
-            else
-                @{start = ~1, finish = ~1}
-        ) else
-            @{start = ~1, finish = ~1}
-    ) else
+    if s < 0 then
+        @{start = ~1, finish = ~1}
+    else if s > f then
+        @{start = ~1, finish = ~1}
+    else if f <= n then
+        @{start = s, finish = f}
+    else
         @{start = ~1, finish = ~1}
 end
 

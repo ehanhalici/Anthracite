@@ -32,12 +32,11 @@ fun append_refused(): void =
 fun sized_in{m:nat}{o,l:int}(dst: &Buf >> Buf, src: !BufN(m), off: int(o), len: int(l)): void =
     if len <= 0 then
         buffer_preserve(dst)
-    else if off >= 0 then (
-        if len <= bufn_capacity(src) - off then
-            buf_append_range(dst, src, off, len)
-        else
-            append_refused()
-    ) else
+    else if off < 0 then
+        append_refused()
+    else if len <= bufn_capacity(src) - off then
+        buf_append_range(dst, src, off, len)
+    else
         append_refused()
 
 (* The range [i, n) of src is the n - i bytes at i; the difference of a natural i below n fits. *)
@@ -162,12 +161,11 @@ implement ends_ci(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, tr
 implement strip_md_ext(b) = let
     val n = buf_len(b)
 in
-    if n > 3 then (
-        if ends_ci(b, ".md") then
-            buf_truncate(b, n - 3)
-        else
-            ()
-    ) else
+    if n <= 3 then
+        ()
+    else if ends_ci(b, ".md") then
+        buf_truncate(b, n - 3)
+    else
         ()
 end
 

@@ -86,17 +86,15 @@ fun assign_checked{d:nat | 4 * 1114112 <= d}(
     last: SourceValue,
     value: int
 ): bool =
-    if first >= 0 then (
-        if last >= first then (
-            if last < 1114112 then let
-                val () = assign_range(last - first + 1, dense, first, value)
-            in
-                true
-            end else
-                false
-        ) else
-            false
-    ) else
+    if first < 0 then
+        false
+    else if last < first then
+        false
+    else if last < 1114112 then let
+        val () = assign_range(last - first + 1, dense, first, value)
+    in
+        true
+    end else
         false
 
 fn apply_row{kind:int}{d:nat | 4 * 1114112 <= d}{p,e:nat | p <= e; e <= SZ_MAX}(

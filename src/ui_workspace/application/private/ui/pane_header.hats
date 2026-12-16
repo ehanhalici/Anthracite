@@ -615,12 +615,11 @@ fun doc_title_skip_spaces{p,n:nat | p <= n} .<n-p>. (
     p: int(p),
     n: int(n)
 ): [q:nat | p <= q; q <= n] int(q) =
-    if p < n then (
-        if buf_byte_is(t, p, CHAR_SPACE) then
-            doc_title_skip_spaces(t, p + 1, n)
-        else
-            p
-    ) else
+    if p >= n then
+        p
+    else if buf_byte_is(t, p, CHAR_SPACE) then
+        doc_title_skip_spaces(t, p + 1, n)
+    else
         p
 
 (* Rows from st on, the row at st included: more than the rows counted before it. *)
@@ -868,7 +867,9 @@ in
 end
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
-    if ige(src_row, 0) then let
+    if ilt(src_row, 0) then
+        ()
+    else let
         val () = s.sel := src_row
         val () = s.tree_flash_row := src_row
         val () = s.tree_flash_until_ns := s.now + 1000000000L
@@ -878,8 +879,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
             tree_scroll_to_show(s, vi, s.last_h)
         else
             ()
-    end else
-        ()
+    end
 
 (* Open every directory of dirs (a vault-relative directory path, possibly
    empty), then select and flash the tree row of the vault-relative path rel. *)

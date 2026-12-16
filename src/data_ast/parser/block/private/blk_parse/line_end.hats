@@ -180,12 +180,11 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     e: int(e),
     ch: int
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if ieq(doc_byte_at(d, p), ch) then
-            run_end_at(d, p + 1, e, ch)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if ieq(doc_byte_at(d, p), ch) then
+        run_end_at(d, p + 1, e, ch)
+    else
         p
 
 (* The length c of the run of ch at p inside [p, le): the run ends at p + c <= le. *)
@@ -208,8 +207,10 @@ fun skip_byte{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     e: int(e),
     ch: int
 ): [q:nat | i <= q; q <= e] int(q) =
-    if i < e then
-        (if ieq(doc_byte_at(d, i), ch) then i + 1 else i)
+    if i >= e then
+        i
+    else if ieq(doc_byte_at(d, i), ch) then
+        i + 1
     else
         i
 
@@ -218,12 +219,11 @@ fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     i: int(i),
     e: int(e)
 ): [q:nat | i <= q; q <= e] int(q) =
-    if i < e then (
-        if is_space_tab(doc_byte_at(d, i)) then
-            i + 1
-        else
-            i
-    ) else
+    if i >= e then
+        i
+    else if is_space_tab(doc_byte_at(d, i)) then
+        i + 1
+    else
         i
 
 fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t; t <= DOC_TEXT_MAX}(
@@ -286,12 +286,11 @@ fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     p: int(p),
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if is_space_tab(doc_byte_at(d, p)) then
-            skip_spaces_at(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_space_tab(doc_byte_at(d, p)) then
+        skip_spaces_at(d, p + 1, e)
+    else
         p
 
 fun skip_spaces{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(

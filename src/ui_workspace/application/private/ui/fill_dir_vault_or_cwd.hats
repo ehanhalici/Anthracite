@@ -36,11 +36,10 @@ fun drop_if(pf: !Ingress | ts: Tabs, ti: int, go: Toggle, kept: &ClosedDocs >> _
         ts
 
 fun tab_keep_one(ts: Tabs, close: Toggle): Tabs =
-    if is_on(close) then
-        if ieq(tabs_len(ts), 0) then
-            new_empty_tab(ts)
-        else
-            ts
+    if not(is_on(close)) then
+        ts
+    else if ieq(tabs_len(ts), 0) then
+        new_empty_tab(ts)
     else
         ts
 

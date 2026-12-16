@@ -116,15 +116,13 @@ fun merge{n,c,d:nat}{gm:nat}(
     val k = airlock_int(count)
     val failed: GlyphLigatureStep(n) = rejected{n}(next, GlyphPassReference())
 in
-    if k >= 1 then (
-        if k <= bufn_capacity(nodes) / 4 then (
-            if k <= bufn_capacity(weights) / 4 then
-                merged(m, s, meta, nodes, weights, k, glyph, next)
-            else
-                failed
-        ) else
-            failed
-    ) else
+    if k < 1 then
+        failed
+    else if k > bufn_capacity(nodes) / 4 then
+        failed
+    else if k <= bufn_capacity(weights) / 4 then
+        merged(m, s, meta, nodes, weights, k, glyph, next)
+    else
         failed
 end
 

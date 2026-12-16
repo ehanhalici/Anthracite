@@ -37,8 +37,10 @@ implement ix_file_ix(ixf, fid) = let
     val n = ix_file_count(ixf)
     val [i:int] i = airlock_int(fid)
 in
-    if i >= 0 then
-        (if i < n then Some_vt(i) else None_vt())
+    if i < 0 then
+        None_vt()
+    else if i < n then
+        Some_vt(i)
     else
         None_vt()
 end

@@ -63,19 +63,15 @@ fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; i < n} .<n-i,0>. (
 in
     if not(ot_span_in(image, sp)) then
         reject(info, sets, table, cache)
-    else if s <= capacity then (
-        if 2 * c <= capacity - s then let
-            val () = gpos_pair_table_put(
-                table,
-                index,
-                @{span = sp, count = c, start = s, floor = set.floor}
-            )
-        in
-            (* the next index is written as the sets that are left less one: index < n *)
-            fill(sets_n - ((sets_n - index) - 1), b, image, info, sets, table, cache, capacity)
-        end else
-            reject(info, sets, table, cache)
-    ) else
+    else if s > capacity then
+        reject(info, sets, table, cache)
+    else if 2 * c <= capacity - s then let
+        val () =
+            gpos_pair_table_put(table, index, @{span = sp, count = c, start = s, floor = set.floor})
+    in
+        (* the next index is written as the sets that are left less one: index < n *)
+        fill(sets_n - ((sets_n - index) - 1), b, image, info, sets, table, cache, capacity)
+    end else
         reject(info, sets, table, cache)
 end
 and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m} .<n-i,1>. (

@@ -286,12 +286,11 @@ in
     | ScanSeek() => let
             val one = (if c = CHAR_LPAREN then ScanCopy() else ScanSeek()): PathScan
         in
-            if i0 + 1 < b0 then (
-                if c = CHAR_LBRACKET andalso doc_byte_at(d, i0 + 1) = CHAR_LBRACKET then
-                    @(ScanCopy(), i0 + 2)
-                else
-                    @(one, i0 + 1)
-            ) else
+            if i0 + 1 >= b0 then
+                @(one, i0 + 1)
+            else if c = CHAR_LBRACKET andalso doc_byte_at(d, i0 + 1) = CHAR_LBRACKET then
+                @(ScanCopy(), i0 + 2)
+            else
                 @(one, i0 + 1)
         end
     | ScanCopy() =>

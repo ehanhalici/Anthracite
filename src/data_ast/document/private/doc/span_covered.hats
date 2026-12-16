@@ -165,12 +165,11 @@ fun find_kind_node{n,t:nat}(
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
-    if i >= 0 then (
-        if i <= nn then
-            find_kind_node_left(d, k, i, nn)
-        else
-            ~1
-    ) else
+    if i < 0 then
+        ~1
+    else if i <= nn then
+        find_kind_node_left(d, k, i, nn)
+    else
         ~1
 end
 
@@ -195,12 +194,11 @@ fun find_heading_by_hashes{n,t:nat}(
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
-    if i >= 0 then (
-        if i <= nn then
-            find_heading_by_hashes_left(d, hcount, i, nn)
-        else
-            ~1
-    ) else
+    if i < 0 then
+        ~1
+    else if i <= nn then
+        find_heading_by_hashes_left(d, hcount, i, nn)
+    else
         ~1
 end
 
@@ -372,8 +370,10 @@ fun selftest_check_edit_shift(): int = let
     val () = folds_apply_edit(d, 0, 0, 10)
     val has_after_shifted = fold_has(d, iadd(off_before, 10))
     val ok = (
-        if has_before then
-            (if has_after_shifted then 1 else 0)
+        if not(has_before) then
+            0
+        else if has_after_shifted then
+            1
         else
             0
     ): int

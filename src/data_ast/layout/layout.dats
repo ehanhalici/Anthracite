@@ -317,7 +317,9 @@ implement layout_line_extent(layout, index, line_count) =
 implement layout_node_need(index, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        0
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then
@@ -328,14 +330,15 @@ in
                     + LAYOUT_RECORD_WORDS * i)
         else
             0
-    end else
-        0
+    end
 end
 
 implement layout_node_put_height(layout, index, height, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        reject_node(index, line_count)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -351,14 +354,15 @@ in
             end
         end else
             reject_node(index, line_count)
-    end else
-        reject_node(index, line_count)
+    end
 end
 
 implement layout_node_put_y(layout, index, y, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        reject_node(index, line_count)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -374,8 +378,7 @@ in
             end
         end else
             reject_node(index, line_count)
-    end else
-        reject_node(index, line_count)
+    end
 end
 
 (* The node record fields as document coordinates; an index or line count outside the table is
@@ -383,7 +386,9 @@ end
 implement layout_node_store_extent(layout, index, height, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        reject_node(index, line_count)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -393,14 +398,15 @@ in
             buf_unindex_var(layout)
         end else
             reject_node(index, line_count)
-    end else
-        reject_node(index, line_count)
+    end
 end
 
 implement layout_node_store_top(layout, index, y, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        reject_node(index, line_count)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -410,8 +416,7 @@ in
             buf_unindex_var(layout)
         end else
             reject_node(index, line_count)
-    end else
-        reject_node(index, line_count)
+    end
 end
 
 (* A node added since the last layout has no record yet: height and y are 0
@@ -419,7 +424,9 @@ end
 implement layout_node_extent(layout, index, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        llint_of_int(0)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -430,14 +437,15 @@ in
             v
         end else
             llint_of_int(0)
-    end else
-        llint_of_int(0)
+    end
 end
 
 implement layout_node_top(layout, index, line_count) = let
     val l = index_below(LAYOUT_RECORDS_BOUND, line_count)
 in
-    if l >= 0 then let
+    if l < 0 then
+        llint_of_int(0)
+    else let
         val i = index_below(LAYOUT_RECORDS_BOUND - l, index)
     in
         if i >= 0 then let
@@ -448,8 +456,7 @@ in
             v
         end else
             llint_of_int(0)
-    end else
-        llint_of_int(0)
+    end
 end
 
 fun cache_equal{c:nat | c >= 44}(b: !BufN(c), version: int, key: int, mode: int): bool =

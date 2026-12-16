@@ -20,12 +20,11 @@ fun check_resync_hit{c,n:nat | 8 * n <= c; c <= SZ_MAX}{cu:nat | cu <= DOC_TEXT_
     minpos: int,
     delta: EditDelta
 ): NodeRef =
-    if nres > 0 then (
-        if ige(cur, minpos) then
-            bsearch_resync(resync, nres, cur - delta)
-        else
-            ~1
-    ) else
+    if nres <= 0 then
+        ~1
+    else if ige(cur, minpos) then
+        bsearch_resync(resync, nres, cur - delta)
+    else
         ~1
 
 (* One line per step; the dispatch returns the start of the next line with the

@@ -25,12 +25,11 @@ fun line_word_in{c:nat}(lines: !BufN(c), i: int): [s:nat] int(s) = let
     val m = bufn_len(lines)
     val [k:int] k = airlock_int(i)
 in
-    if k >= 0 then (
-        if 4 * k + 4 <= m then
-            stored_nat("line_start", bufn_get32(lines, k))
-        else
-            0
-    ) else
+    if k < 0 then
+        0
+    else if 4 * k + 4 <= m then
+        stored_nat("line_start", bufn_get32(lines, k))
+    else
         0
 end
 

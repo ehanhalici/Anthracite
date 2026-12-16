@@ -157,21 +157,21 @@ fun draw_flash_line{nD1,tD1:nat}(
     var f_en: int = 0
     val fl = doc_get_flash_span(d, now, f_st, f_en)
 in
-    if ige(fl, 0) andalso ilt(fl, doc_nlines(d)) then let
+    if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
+        ()
+    else let
         val fy = isub(iadd(oy, doc_line_y(d, fl)), scroll)
         val fh = imax(lh, doc_line_step(d, fl))
         val () = rend_rect(r, colx, fy, colw, fh, col_flash_line())
         val wcol = col_flash_word()
     in
-        if igt(f_en, f_st) then (
-            if visual_layout_refresh(f, r, d) then
-                visual_draw_band(f, r, d, f_st, f_en, colx, oy, scroll, lh, ph, 0, 0, wcol, scratch)
-            else
-                ()
-        ) else
+        if ile(f_en, f_st) then
             ()
-    end else
-        ()
+        else if visual_layout_refresh(f, r, d) then
+            visual_draw_band(f, r, d, f_st, f_en, colx, oy, scroll, lh, ph, 0, 0, wcol, scratch)
+        else
+            ()
+    end
 end
 
 fun draw_doc_content{nD1,tD1:nat}(
@@ -342,7 +342,9 @@ fun draw_guides_m
     step: int,
     scratch: &Buf >> _
 ): void =
-    if p < t then let
+    if p >= t then
+        ()
+    else let
         prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
     in
@@ -364,8 +366,7 @@ fun draw_guides_m
             draw_guides_m(f, r, d, p + 1, t, next, indent, colx, oy, scroll, yy, step, scratch)
         end else
             ()
-    end else
-        ()
+    end
 
 (* The indent guides of a line with leading whitespace; a line without (a blank one too) has
    none. *)

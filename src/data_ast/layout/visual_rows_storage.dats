@@ -167,12 +167,11 @@ end
 fun word_at{c:nat | c <= SZ_MAX}(b: !BufN(c), w: int): @(bool, int) = let
     val k = index_below(VISUAL_TABLE_WORD_BOUND, w)
 in
-    if k >= 0 then (
-        if 4 * k + 4 <= bufn_capacity(b) then
-            @(true, bufn_get32(b, k))
-        else
-            @(false, 0)
-    ) else
+    if k < 0 then
+        @(false, 0)
+    else if 4 * k + 4 <= bufn_capacity(b) then
+        @(true, bufn_get32(b, k))
+    else
         @(false, 0)
 end
 

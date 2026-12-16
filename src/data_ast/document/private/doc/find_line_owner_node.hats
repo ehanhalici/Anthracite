@@ -57,12 +57,11 @@ fun find_line_owner_node{n,t:nat}(
 ): int = let
     val [i:int] i = airlock_int(cursor)
 in
-    if i >= 0 then (
-        if i <= nn then
-            find_line_owner_node_scan(d, line, cursor, lcur, i, nn, best_i, best_r)
-        else
-            best_i
-    ) else
+    if i < 0 then
+        best_i
+    else if i <= nn then
+        find_line_owner_node_scan(d, line, cursor, lcur, i, nn, best_i, best_r)
+    else
         best_i
 end
 

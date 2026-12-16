@@ -70,8 +70,10 @@ fun scalar_rank(c: Utf8Value): Rank =
     else if c >= 65 then (
         if c <= 90 then
             latin_rank(c + 32)
-        else if c >= 97 then
-            (if c <= 122 then latin_rank(c) else c)
+        else if c < 97 then
+            c
+        else if c <= 122 then
+            latin_rank(c)
         else
             c
     ) else
@@ -202,8 +204,10 @@ in
     case+ kind of
     | KindDir() => n
     | KindFile() =>
-        if n >= 3 then
-            (if ends_ci(b, ".md") then n - 3 else n)
+        if n < 3 then
+            n
+        else if ends_ci(b, ".md") then
+            n - 3
         else
             n
 end

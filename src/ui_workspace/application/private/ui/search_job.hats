@@ -233,7 +233,9 @@ fun search_drain{n:nat} .<n>. (
     end
 
 fun search_refresh_document(pf: !Ingress | s: &App_record >> _): void =
-    if ieq(s.scope, SEARCH_SCOPE_DOCUMENT) andalso igt(buf_len(s.query), 0) then let
+    if not(ieq(s.scope, SEARCH_SCOPE_DOCUMENT) andalso igt(buf_len(s.query), 0)) then
+        ()
+    else let
         val index = pane_of(s.focus, s.active, s.righti)
         val current = search_doc_stamp_of(s.tabs, index)
         val changed =
@@ -241,8 +243,7 @@ fun search_refresh_document(pf: !Ingress | s: &App_record >> _): void =
                 orelse ine(current.generation, s.search_source.generation)
     in
         if changed then search_job_begin(pf | s) else ()
-    end else
-        ()
+    end
 
 fun search_parallel_with{b:bool}(
     pf: !Ingress | slot: !option_vt(LiteralPattern, b),

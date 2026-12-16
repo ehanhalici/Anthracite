@@ -457,12 +457,11 @@ fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: lint, delay: lint): li
                 | DocPostponed() => false
             ): bool
             val next = (
-                if waits then (
-                    if due = 0L orelse at + delay < due then
-                        at + delay
-                    else
-                        due
-                ) else
+                if not(waits) then
+                    due
+                else if due = 0L orelse at + delay < due then
+                    at + delay
+                else
                     due
             ): lint
         in

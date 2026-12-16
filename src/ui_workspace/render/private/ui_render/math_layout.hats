@@ -253,15 +253,14 @@ fun math_is_over_at{nD1,tD1:nat}{p:nat}{b:int | p < b; b <= tD1}(
 ): bool = let
     prval () = doc_bounds(d)
 in
-    if doc_byte_at(d, p) = MATH_BACKSLASH then (
-        if scan_alpha_end_m(d, p + 1, b) = p + 5 then
-            doc_byte_at(d, p + 1) = 111
-                andalso doc_byte_at(d, p + 2) = 118
-                andalso doc_byte_at(d, p + 3) = 101
-                andalso doc_byte_at(d, p + 4) = 114
-        else
-            false
-    ) else
+    if doc_byte_at(d, p) <> MATH_BACKSLASH then
+        false
+    else if scan_alpha_end_m(d, p + 1, b) = p + 5 then
+        doc_byte_at(d, p + 1) = 111
+            andalso doc_byte_at(d, p + 2) = 118
+            andalso doc_byte_at(d, p + 3) = 101
+            andalso doc_byte_at(d, p + 4) = 114
+    else
         false
 end
 
@@ -363,12 +362,11 @@ fun sqrt_index_end{nD1,tD1:nat}{p:nat}{b:int | p <= b; b <= tD1}(
     prval () = doc_bounds(d)
     val q = math_skip_sp_m(d, p, b)
 in
-    if q < b then (
-        if doc_byte_at(d, q) = MATH_LBRACKET then
-            find_bracket_close_m(d, q, b) + 1
-        else
-            p
-    ) else
+    if q >= b then
+        p
+    else if doc_byte_at(d, q) = MATH_LBRACKET then
+        find_bracket_close_m(d, q, b) + 1
+    else
         p
 end
 
@@ -1126,21 +1124,19 @@ fun mathb_fenced{nD1,tD1:nat}{a:nat}{b:int | a <= b; b <= tD1}(
 ): @(int, int) = let
     prval () = doc_bounds(d)
     val st = (
-        if a + 2 < b then (
-            if doc_byte_at(d, a) = CHAR_DOLLAR andalso doc_byte_at(d, a + 1) = CHAR_DOLLAR then
-                a + 2
-            else
-                a
-        ) else
+        if a + 2 >= b then
+            a
+        else if doc_byte_at(d, a) = CHAR_DOLLAR andalso doc_byte_at(d, a + 1) = CHAR_DOLLAR then
+            a + 2
+        else
             a
     ): [s:int | a <= s; s < b || s == a] int(s)
     val en = (
-        if b - 2 > st then (
-            if doc_byte_at(d, b - 1) = CHAR_DOLLAR andalso doc_byte_at(d, b - 2) = CHAR_DOLLAR then
-                b - 2
-            else
-                b
-        ) else
+        if b - 2 <= st then
+            b
+        else if doc_byte_at(d, b - 1) = CHAR_DOLLAR andalso doc_byte_at(d, b - 2) = CHAR_DOLLAR then
+            b - 2
+        else
             b
     ): int
 in

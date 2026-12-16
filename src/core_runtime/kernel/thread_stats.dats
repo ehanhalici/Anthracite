@@ -76,8 +76,10 @@ fun to_ull(x: lint): ullint =
 fun clamp_slot(i: int): stats_slot = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i < STATS_SLOTS then i else SHARED_SLOT)
+    if i < 0 then
+        SHARED_SLOT
+    else if i < STATS_SLOTS then
+        i
     else
         SHARED_SLOT
 end
@@ -95,8 +97,10 @@ end
 implement thread_stats_slot() = let
     val v = airlock_int(k_tls_stats_slot())
 in
-    if v >= 1 then
-        (if v <= STATS_SLOTS then v - 1 else claim_slot())
+    if v < 1 then
+        claim_slot()
+    else if v <= STATS_SLOTS then
+        v - 1
     else
         claim_slot()
 end
@@ -246,8 +250,10 @@ in
 end
 
 implement performance_mark() =
-    if perf_on() then
-        (if thread_is_main() then k_clock_ns() else 0L)
+    if not(perf_on()) then
+        0L
+    else if thread_is_main() then
+        k_clock_ns()
     else
         0L
 
@@ -312,12 +318,11 @@ end
 fun owner_slot(self: stats_slot): stats_slot = let
     val tag = airlock_int(arena_freed_slot())
 in
-    if tag >= 1 then (
-        if tag <= STATS_SLOTS then
-            clamp_slot(tag - 1)
-        else
-            self
-    ) else
+    if tag < 1 then
+        self
+    else if tag <= STATS_SLOTS then
+        clamp_slot(tag - 1)
+    else
         self
 end
 

@@ -54,7 +54,9 @@ in
 end
 
 fun engine_started(pf: !Ingress | f: !Font, trace: bool): bool =
-    if workspace_arabic_font_start(pf | f) then let
+    if not(workspace_arabic_font_start(pf | f)) then
+        false
+    else let
         val () = workspace_symbol_font_start(pf | f)
         val () = workspace_emoji_font_start(pf | f)
     in
@@ -64,8 +66,7 @@ fun engine_started(pf: !Ingress | f: !Font, trace: bool): bool =
             else
                 false
         )
-    end else
-        false
+    end
 
 implement workspace_system_fallback(pf | f) =
     if font_has_fallback(f) then
@@ -159,12 +160,11 @@ implement workspace_worker_font(w | primary, fallback) = let
     val f = font_open()
     val loaded = igt(buf_len(primary), 0) andalso font_worker_load_file(w | f, buf_cstr(primary))
     val () =
-        if loaded andalso igt(buf_len(fallback), 0) then (
-            if font_worker_load_fallback_file(w | f, buf_cstr(fallback)) then
-                ()
-            else
-                ()
-        ) else
+        if not(loaded andalso igt(buf_len(fallback), 0)) then
+            ()
+        else if font_worker_load_fallback_file(w | f, buf_cstr(fallback)) then
+            ()
+        else
             ()
     val ready = loaded andalso workspace_worker_text_start(w | f)
 in

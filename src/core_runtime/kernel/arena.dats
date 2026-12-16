@@ -163,17 +163,16 @@ fun lmin(a: lint, b: lint): lint = if a < b then a else b
 fun clamp_hid(i: int): maybe_hid = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i < HEAPS then i else ~1)
-    else
-        ~1
+    if i < 0 then ~1 else if i < HEAPS then i else ~1
 end
 
 fun clamp_seg(i: int): maybe_seg = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i < SEGS_MAX then i else ~1)
+    if i < 0 then
+        ~1
+    else if i < SEGS_MAX then
+        i
     else
         ~1
 end
@@ -190,7 +189,7 @@ end
 fun clamp_page(i: int): pg = let
     val i = airlock_int(i)
 in
-    if i >= 0 then (if i < PAGES then i else 0) else 0
+    if i < 0 then 0 else if i < PAGES then i else 0
 end
 
 fun seg_offset(s: seg): lint = lint_of(s) * SEG_SIZE
@@ -216,12 +215,11 @@ fun fill_doublings{c:nat | c <= NCLASS} .<NCLASS-c>. (c: int c, p: int): void =
         ()
 
 fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int): cls =
-    if c < NCLASS - 1 then (
-        if k_class_size(c) < size then
-            smallest_fit(c + 1, size)
-        else
-            c
-    ) else
+    if c >= NCLASS - 1 then
+        c
+    else if k_class_size(c) < size then
+        smallest_fit(c + 1, size)
+    else
         c
 
 fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls): void =
@@ -487,10 +485,7 @@ fun exact_bucket(segments: lint): int =
 fun as_bucket(i: int): bucket = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i <= BUCKETS then i else 0)
-    else
-        0
+    if i < 0 then 0 else if i <= BUCKETS then i else 0
 end
 
 (* Reuse a cached span first: exact size, else (for large blocks) the
@@ -828,12 +823,11 @@ in
 end
 
 fun alloc_in(h: maybe_hid, size: lint): ptr =
-    if size <= SMALL_MAX then (
-        if h >= 0 then
-            small_alloc(h, class_for(size))
-        else
-            large_alloc(h, size)
-    ) else
+    if size > SMALL_MAX then
+        large_alloc(h, size)
+    else if h >= 0 then
+        small_alloc(h, class_for(size))
+    else
         large_alloc(h, size)
 
 fun alloc(size: lint): ptr = let
@@ -1036,23 +1030,22 @@ end
 implement arena_freed_slot() = k_tls_freed_slot()
 
 fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (i: int i, n: int, remote: bool, acc: lint): lint =
-    if i < HEAPS then (
-        if i < n then
-            heap_sum(
-                i + 1,
-                n,
-                remote,
-                acc
-                    + (
-                        if remote then
-                            k_heap_remote_frees(i)
-                        else
-                            k_heap_segments(i)
-                    )
-            )
-        else
+    if i >= HEAPS then
+        acc
+    else if i < n then
+        heap_sum(
+            i + 1,
+            n,
+            remote,
             acc
-    ) else
+                + (
+                    if remote then
+                        k_heap_remote_frees(i)
+                    else
+                        k_heap_segments(i)
+                )
+        )
+    else
         acc
 
 fun heaps_used(): int = let

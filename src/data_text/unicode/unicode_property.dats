@@ -137,14 +137,13 @@ fun dense_span{s:nat | s <= UNICODE_DENSE_SCALARS}{ld:addr} .<UNICODE_DENSE_SCAL
     last: PropertyScalar,
     value: PropertyStored
 ):<!wrt> void =
-    if s < UNICODE_DENSE_SCALARS then (
-        if s <= last then let
-            val () = arrayptr_set_at<PropertyStored>(dense, g1int2uint_int_size(s), value)
-        in
-            dense_span(dense, s + 1, last, value)
-        end else
-            ()
-    ) else
+    if s >= UNICODE_DENSE_SCALARS then
+        ()
+    else if s <= last then let
+        val () = arrayptr_set_at<PropertyStored>(dense, g1int2uint_int_size(s), value)
+    in
+        dense_span(dense, s + 1, last, value)
+    end else
         ()
 
 (* Ranges are contiguous from 0 and sorted, so every dense slot gets written and the first range

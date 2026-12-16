@@ -8,28 +8,26 @@ fun ancestor_list_line{n,t:nat}{i:nat | i < n} .<i>. (
 ): bool = let
     val p = doc_node_parent_at(d, i)
 in
-    if p >= 0 then (
-        if p < i then
-            (is_kind(doc_node_kind_at(d, p), KLi)
-                andalso ieq(doc_line_of(d, doc_node_start_at(d, p)), line))
-                orelse ancestor_list_line(d, p, line)
-        else
-            false
-    ) else
+    if p < 0 then
+        false
+    else if p < i then
+        (is_kind(doc_node_kind_at(d, p), KLi)
+            andalso ieq(doc_line_of(d, doc_node_start_at(d, p)), line))
+            orelse ancestor_list_line(d, p, line)
+    else
         false
 end
 
 fun ancestor_quoted{n,t:nat}{i:nat | i < n} .<i>. (d: !DocOf(n, t), i: int(i)): bool = let
     val p = doc_node_parent_at(d, i)
 in
-    if p >= 0 then (
-        if p < i then
-            is_kind(doc_node_kind_at(d, p), KQuote)
-                orelse is_kind(doc_node_kind_at(d, p), KCallout)
-                orelse ancestor_quoted(d, p)
-        else
-            false
-    ) else
+    if p < 0 then
+        false
+    else if p < i then
+        is_kind(doc_node_kind_at(d, p), KQuote)
+            orelse is_kind(doc_node_kind_at(d, p), KCallout)
+            orelse ancestor_quoted(d, p)
+    else
         false
 end
 

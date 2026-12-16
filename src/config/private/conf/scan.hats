@@ -99,12 +99,11 @@ fun scan_space{n,e,i:nat | i <= e; e <= n} .<e-i>. (
     e: int(e),
     i: int(i)
 ): [q:nat | i <= q; q <= e] int(q) =
-    if i < e then (
-        if space_char(bufn_get(b, i)) then
-            scan_space(b, e, i + 1)
-        else
-            i
-    ) else
+    if i >= e then
+        i
+    else if space_char(bufn_get(b, i)) then
+        scan_space(b, e, i + 1)
+    else
         i
 
 macdef CONF_INT_MAX_DIV10 = 214748364
@@ -118,7 +117,9 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
     i: int(i),
     acc: int
 ): int =
-    if i < e then (let
+    if i >= e then
+        acc
+    else (let
         val c = bufn_get(b, i)
     in
         if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then (
@@ -131,8 +132,7 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
                 scan_digits(b, e, i + 1, iadd(imul(acc, 10), isub(c, CHAR_ZERO)))
         ) else
             acc
-    end) else
-        acc
+    end)
 
 fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): bool =
     if i < m then (let

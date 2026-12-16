@@ -305,8 +305,10 @@ fun uint_of(i: int): uint = g0int2uint_int_uint(i)
 fun ring_index(x: uint): natLt(RING_SLOTS) = let
     val v = airlock_int(g0uint2int_uint_int(g0uint_land_uint(x, uint_of(RING_SLOTS - 1))))
 in
-    if v >= 0 then
-        (if v < RING_SLOTS then v else 0)
+    if v < 0 then
+        0
+    else if v < RING_SLOTS then
+        v
     else
         0
 end
@@ -316,10 +318,7 @@ fun ring_room(tail: uint, head: uint): bool = g0uint_sub_uint(tail, head) < uint
 fun clamp_wid(i: int): wid = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i < POOL_MAX then i else 0)
-    else
-        0
+    if i < 0 then 0 else if i < POOL_MAX then i else 0
 end
 
 fun result_ring(kind: int): rid = if kind = WORKER_JOB_SEARCH then 2 else 1
@@ -359,7 +358,7 @@ fun started_worker(i: int): maybe_wid = let
     val i = airlock_int(i)
     val n = pool_count()
 in
-    if i >= 0 then (if i < n then i else ~1) else ~1
+    if i < 0 then ~1 else if i < n then i else ~1
 end
 
 fun wstat_add{f:nat | f < WSTATS}(w: wid, f: int f, v: lint): void =
@@ -696,18 +695,18 @@ in
 end
 
 fun read_loop{n:nat | n <= TEXT_BYTES} .<TEXT_BYTES-n>. (fd: int, n: int n): natLte(TEXT_BYTES) =
-    if n < TEXT_BYTES then let
+    if n >= TEXT_BYTES then
+        n
+    else let
         val got = airlock_int(k_read_text(fd, n, TEXT_BYTES - n))
     in
-        if got > 0 then (
-            if got <= TEXT_BYTES - n then
-                read_loop(fd, n + got)
-            else
-                n
-        ) else
+        if got <= 0 then
             n
-    end else
-        n
+        else if got <= TEXT_BYTES - n then
+            read_loop(fd, n + got)
+        else
+            n
+    end
 
 (* Reads the file named by the path buffer into the text buffer: the byte
    count, or None for a file that cannot be opened (the error stays here). *)
@@ -727,8 +726,10 @@ end
 fun text_at{n:nat | n <= TEXT_BYTES}(len: int n, i: int): int = let
     val i = airlock_int(i)
 in
-    if i >= 0 then
-        (if i < len then k_text(i) else 0)
+    if i < 0 then
+        0
+    else if i < len then
+        k_text(i)
     else
         0
 end
@@ -768,8 +769,10 @@ fun skip_spaces{n:nat | n <= TEXT_BYTES}{k:nat} .<k>. (len: int n, i: int, left:
 fun cpu_word(c: cpu): natLt(CPU_WORDS) = let
     val q = airlock_int(airlock_int0(c) / 64)
 in
-    if q >= 0 then
-        (if q < CPU_WORDS then q else 0)
+    if q < 0 then
+        0
+    else if q < CPU_WORDS then
+        q
     else
         0
 end
@@ -793,12 +796,11 @@ end
 fun set_has(s: setid, c: int): bool = let
     val c = airlock_int(c)
 in
-    if c >= 0 then (
-        if c < MAX_CPUS then
-            g0uint_land_ullint(k_set_word(s, cpu_word(c)), cpu_bit(c)) <> g0int2uint_int_ullint(0)
-        else
-            false
-    ) else
+    if c < 0 then
+        false
+    else if c < MAX_CPUS then
+        g0uint_land_ullint(k_set_word(s, cpu_word(c)), cpu_bit(c)) <> g0int2uint_int_ullint(0)
+    else
         false
 end
 
@@ -866,8 +868,10 @@ fun clamp_cpu(v: lint): maybe_cpu =
     else let
         val c = airlock_int(int_of(v))
     in
-        if c >= 0 then
-            (if c < MAX_CPUS then c else ~1)
+        if c < 0 then
+            ~1
+        else if c < MAX_CPUS then
+            c
         else
             ~1
     end
@@ -1090,12 +1094,11 @@ fun list_cores(): natLte(POOL_MAX) = let
             set_first(SET_ALLOWED, 0)
     val c = clamp_cpu(lint_of(self))
     val () =
-        if c >= 0 then (
-            if cpu_list(c, "cache/index3/shared_cpu_list", SET_MAIN_L3) then
-                ()
-            else
-                set_copy(SET_MAIN_L3, SET_ALLOWED, 0)
-        ) else
+        if c < 0 then
+            set_copy(SET_MAIN_L3, SET_ALLOWED, 0)
+        else if cpu_list(c, "cache/index3/shared_cpu_list", SET_MAIN_L3) then
+            ()
+        else
             set_copy(SET_MAIN_L3, SET_ALLOWED, 0)
     val n = scan_cores(0, 0, self, 0)
 in
@@ -1103,45 +1106,42 @@ in
 end
 
 fun setup_worker{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int, cores: int): void =
-    if i < POOL_MAX then (
-        if i < wanted then let
-            (* More workers than free cores (forced by env): unassigned extras. *)
-            val core: int = if i < cores then worker_first_cpu(i, 0) else ~1
-            val () =
-                if i < cores then
-                    ()
-                else let
-                    val () = set_clear(SET_TMP, 0)
-                in
-                    set_to_worker(i, SET_TMP, 0)
-                end
-            val () = k_set_core(i, core)
-            val c = clamp_cpu(lint_of(if int_ge(core, 0) then core else 0))
-            val () =
-                if c >= 0 then
-                    k_set_chunk(i, l2_share(c) / 2)
-                else
-                    k_set_chunk(i, DEFAULT_L2_BYTES / 2)
-            val () = k_set_context(i, the_null_ptr)
-        in
-            setup_worker(i + 1, wanted, cores)
-        end else
-            ()
-    ) else
+    if i >= POOL_MAX then
+        ()
+    else if i < wanted then let
+        (* More workers than free cores (forced by env): unassigned extras. *)
+        val core: int = if i < cores then worker_first_cpu(i, 0) else ~1
+        val () =
+            if i < cores then
+                ()
+            else let
+                val () = set_clear(SET_TMP, 0)
+            in
+                set_to_worker(i, SET_TMP, 0)
+            end
+        val () = k_set_core(i, core)
+        val c = clamp_cpu(lint_of(if int_ge(core, 0) then core else 0))
+        val () =
+            if c >= 0 then
+                k_set_chunk(i, l2_share(c) / 2)
+            else
+                k_set_chunk(i, DEFAULT_L2_BYTES / 2)
+        val () = k_set_context(i, the_null_ptr)
+    in
+        setup_worker(i + 1, wanted, cores)
+    end else
         ()
 
 fun start_workers{i:nat | i <= POOL_MAX} .<POOL_MAX-i>. (i: int i, wanted: int): int =
-    if i < POOL_MAX then (
-        if i < wanted then (
-            if k_thread_start(i) = 0 then let
-                val () = k_thread_clock(i)
-            in
-                start_workers(i + 1, wanted)
-            end else
-                i
-        ) else
-            i
-    ) else
+    if i >= POOL_MAX then
+        i
+    else if i >= wanted then
+        i
+    else if k_thread_start(i) = 0 then let
+        val () = k_thread_clock(i)
+    in
+        start_workers(i + 1, wanted)
+    end else
         i
 
 fun pool_start(): void = let
@@ -1339,22 +1339,22 @@ fun parse_stat{n:nat | n <= TEXT_BYTES}{k:nat} .<k>. (len: int n, i: int, left: 
                 andalso text_at(len, i + 2) = 117
                 andalso is_digit(text_at(len, i + 3))
         val () =
-            if is_cpu then let
+            if not(is_cpu) then
+                ()
+            else let
                 val @(id, j) = parse_number(len, i + 3)
                 val @(fields, busy, total, _) = parse_ticks(len, j, 8, 0L, 0L, 0)
                 val c = clamp_cpu(id)
             in
-                if fields = 8 then (
-                    if c >= 0 then let
-                        val () = k_set_cpu_busy(SAMPLE_NOW, c, busy)
-                    in
-                        k_set_cpu_total(SAMPLE_NOW, c, total)
-                    end else
-                        ()
-                ) else
+                if fields <> 8 then
                     ()
-            end else
-                ()
+                else if c >= 0 then let
+                    val () = k_set_cpu_busy(SAMPLE_NOW, c, busy)
+                in
+                    k_set_cpu_total(SAMPLE_NOW, c, total)
+                end else
+                    ()
+            end
     in
         parse_stat(len, skip_line(len, i, len), left - 1)
     end
@@ -1635,15 +1635,16 @@ fun pick{i:nat | i <= POOL_MAX}{b:int | b >= ~1; b < POOL_MAX} .<POOL_MAX-i>. (
     depth: int
 ): [r:int | r >= ~1; r < POOL_MAX] int(r) =
     if i < n then (
-        if workers_is_active(i) andalso workers_has_room(i) then let
+        if not(workers_is_active(i) andalso workers_has_room(i)) then
+            pick(i + 1, n, cap, best, depth)
+        else let
             val q = workers_queued(i)
         in
             if q < cap andalso (best < 0 orelse q < depth) then
                 pick(i + 1, n, cap, i, q)
             else
                 pick(i + 1, n, cap, best, depth)
-        end else
-            pick(i + 1, n, cap, best, depth)
+        end
     ) else
         best
 
@@ -1679,7 +1680,7 @@ fun planned_chunk(chunk: int): maybe_chunk = let
     val c = airlock_int(chunk)
     val n = search_chunk_count()
 in
-    if c >= 0 then (if c < n then c else ~1) else ~1
+    if c < 0 then ~1 else if c < n then c else ~1
 end
 
 fun clear_parked{i:nat | i <= SEARCH_CHUNKS} .<SEARCH_CHUNKS-i>. (i: int i): void =
@@ -1713,14 +1714,13 @@ end
 implement search_plan_push(first_file) = let
     val n = search_chunk_count()
 in
-    if n < reg_int(REG_SEARCH_CAPACITY) then (
-        if n < SEARCH_CHUNKS then let
-            val () = k_set_search_first(n, first_file)
-        in
-            set_reg_int(REG_SEARCH_CHUNKS, n + 1)
-        end else
-            ()
-    ) else
+    if n >= reg_int(REG_SEARCH_CAPACITY) then
+        ()
+    else if n < SEARCH_CHUNKS then let
+        val () = k_set_search_first(n, first_file)
+    in
+        set_reg_int(REG_SEARCH_CHUNKS, n + 1)
+    end else
         ()
 end
 
@@ -1738,8 +1738,10 @@ implement search_first(chunk) = let
     val c = airlock_int(chunk)
     val n = search_chunk_count()
 in
-    if c >= 0 then
-        (if c <= n then k_search_first(c) else 0)
+    if c < 0 then
+        0
+    else if c <= n then
+        k_search_first(c)
     else
         0
 end

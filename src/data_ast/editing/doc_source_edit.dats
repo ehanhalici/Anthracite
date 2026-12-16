@@ -66,17 +66,16 @@ fun boundaries{nD1,tD1:nat}(
     val line = doc_line_of(d, at)
     val q = line_query(f, d, line, at, scratch)
 in
-    if q.0 andalso ieq(at, doc_line_start(d, line)) then (
-        if line > 0 then let
-            val prev = line_query(f, d, line - 1, at, scratch)
-        in
-            @(
-                prev.0,
-                @{previous = prev.1.previous, lower = q.1.lower, upper = q.1.upper, next = q.1.next}
-            )
-        end else
-            q
-    ) else
+    if not(q.0 andalso ieq(at, doc_line_start(d, line))) then
+        q
+    else if line > 0 then let
+        val prev = line_query(f, d, line - 1, at, scratch)
+    in
+        @(
+            prev.0,
+            @{previous = prev.1.previous, lower = q.1.lower, upper = q.1.upper, next = q.1.next}
+        )
+    end else
         q
 end
 

@@ -57,12 +57,11 @@ fun placed_row{n,d:nat | n <= d}(
     state: FontSpanOrderStateOf(n),
     total: int(n)
 ): FontSpanOrderStateOf(n) =
-    if word >= 0 then (
-        if word < total then
-            append(layout, seen, word, state)
-        else
-            font_span_order_broken{n}(state)
-    ) else
+    if word < 0 then
+        font_span_order_broken{n}(state)
+    else if word < total then
+        append(layout, seen, word, state)
+    else
         font_span_order_broken{n}(state)
 
 (* A visual position names a scalar: a natural number, parsed once against the scalar count. *)

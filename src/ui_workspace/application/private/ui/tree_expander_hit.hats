@@ -377,12 +377,11 @@ fun fit_suffix_start{s,e:nat | e <= SZ_MAX}(
     max_w: int,
     seg: &Buf >> _
 ): [k:nat | k <= e] int(k) =
-    if st < en then (
-        if igt(max_w, 0) then
-            fit_suffix_m(f, r, b, st, en, max_w, seg)
-        else
-            en
-    ) else
+    if st >= en then
+        en
+    else if igt(max_w, 0) then
+        fit_suffix_m(f, r, b, st, en, max_w, seg)
+    else
         en
 
 fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(

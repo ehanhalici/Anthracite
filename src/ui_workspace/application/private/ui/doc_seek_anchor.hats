@@ -5,7 +5,9 @@ fun doc_jump_anchor{nD1,tD1:nat}(
 ): int = let
     val alen = buf_len(anchor)
 in
-    if igt(alen, 0) then let
+    if ile(alen, 0) then
+        cur_sc
+    else let
         val target = doc_resolve_anchor(d, anchor)
         val pos = if target.found then target.start else ~1
     in
@@ -21,8 +23,7 @@ in
             imax(0, arith_sub(ly, 350))
         end else
             cur_sc
-    end else
-        cur_sc
+    end
 end
 
 fun take_anchor_if{nD1,tD1:nat}(

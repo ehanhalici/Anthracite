@@ -38,12 +38,11 @@ in
 end
 
 implement normalization_hangul_parts_of(cp) =
-    if cp >= HANGUL_SYLLABLE_BASE then (
-        if cp < HANGUL_SYLLABLE_LIMIT then
-            syllable_parts(cp - HANGUL_SYLLABLE_BASE)
-        else
-            @{first = cp, second = 0, third = 0, count = 0}
-    ) else
+    if cp < HANGUL_SYLLABLE_BASE then
+        @{first = cp, second = 0, third = 0, count = 0}
+    else if cp < HANGUL_SYLLABLE_LIMIT then
+        syllable_parts(cp - HANGUL_SYLLABLE_BASE)
+    else
         @{first = cp, second = 0, third = 0, count = 0}
 
 (* A leading jamo and a vowel jamo: the LV syllable. *)

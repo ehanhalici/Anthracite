@@ -101,7 +101,9 @@ in
     else
         case+ find_closer_pair_at(d, inner_st, en, ch) of
         | ~Some_vt(c_pos) =>
-            if c_pos > inner_st then let
+            if c_pos <= inner_st then
+                None_vt()
+            else let
                 val () = emit_text(d, parent, last_sib, txt_st, p)
                 val d_end = pos_add(c_pos, en, 2)
                 val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
@@ -118,8 +120,7 @@ in
                     Some_vt(d_end)
                 end else
                     None_vt()
-            end else
-                None_vt()
+            end
         | ~None_vt() => None_vt()
 end
 
@@ -142,7 +143,9 @@ in
     else
         case+ find_closer_at(d, inner_st, en, ch) of
         | ~Some_vt(c_pos) =>
-            if c_pos > inner_st then let
+            if c_pos <= inner_st then
+                None_vt()
+            else let
                 val () = emit_text(d, parent, last_sib, txt_st, p)
                 val d_end = pos_add(c_pos, en, 1)
                 val node = doc_node_add(d, kind, p, d_end, parent, last_sib, 0, flags)
@@ -159,8 +162,7 @@ in
                     Some_vt(d_end)
                 end else
                     None_vt()
-            end else
-                None_vt()
+            end
         | ~None_vt() => None_vt()
 end
 
@@ -337,24 +339,23 @@ in
             case+ find_char_at(d, url_st, en, CHAR_RBRACKET) of
             | ~None_vt() => None_vt()
             | ~Some_vt(r_q) =>
-                if r_q > url_st then (
-                    if scan_url_end_at(d, url_st, r_q) = r_q then
-                        link_closed(
-                            d,
-                            parent,
-                            last_sib,
-                            p,
-                            txt_st,
-                            depth,
-                            LinkOpenText(),
-                            l_st,
-                            r_b,
-                            r_q,
-                            en
-                        )
-                    else
-                        None_vt()
-                ) else
+                if r_q <= url_st then
+                    None_vt()
+                else if scan_url_end_at(d, url_st, r_q) = r_q then
+                    link_closed(
+                        d,
+                        parent,
+                        last_sib,
+                        p,
+                        txt_st,
+                        depth,
+                        LinkOpenText(),
+                        l_st,
+                        r_b,
+                        r_q,
+                        en
+                    )
+                else
                     None_vt()
         end
 end

@@ -114,12 +114,11 @@ in
         miss
     else if info.look >= count - start then
         miss
-    else if backtrack(info.back, bt, cache, input, start, 0) then (
-        if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then
-            output_of{nb,m,bb,l,i}{g}(bt, info, index, glyph)
-        else
-            miss
-    ) else
+    else if not(backtrack(info.back, bt, cache, input, start, 0)) then
+        miss
+    else if lookahead(info.look, bt, cache, input, start, info.back + 1, 0) then
+        output_of{nb,m,bb,l,i}{g}(bt, info, index, glyph)
+    else
         miss
 end
 

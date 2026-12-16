@@ -197,12 +197,11 @@ fun doc_find_child_at{n,t:nat}{c:nat | c < n} .<n-c>. (
     else let
         val next = doc_node_next_sib_at(d, c)
     in
-        if next > c then (
-            if next < n then
-                doc_find_child_at(d, n, next, kind)
-            else
-                ~1
-        ) else
+        if next <= c then
+            ~1
+        else if next < n then
+            doc_find_child_at(d, n, next, kind)
+        else
             ~1
     end
 

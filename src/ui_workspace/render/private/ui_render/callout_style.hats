@@ -3,8 +3,10 @@
    container from how many quotes and callouts hold it. *)
 
 fun lower_byte{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
-    if b >= CHAR_UPPER_A then
-        (if b <= CHAR_UPPER_Z then b + 32 else b)
+    if b < CHAR_UPPER_A then
+        b
+    else if b <= CHAR_UPPER_Z then
+        b + 32
     else
         b
 
@@ -128,8 +130,10 @@ fun container_depth_at{nD1,tD1:nat}{c,a:nat | a + c < nD1} .<c>. (
     ): [u:nat | u <= a + 1] int(u)
     val p = doc_node_parent_at(d, c)
 in
-    if p >= 0 then
-        (if p < c then container_depth_at(d, p, up) else up)
+    if p < 0 then
+        up
+    else if p < c then
+        container_depth_at(d, p, up)
     else
         up
 end
@@ -137,8 +141,10 @@ end
 fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
     val p = doc_node_parent_at(d, i)
 in
-    if p >= 0 then
-        (if p < i then container_depth_at(d, p, 0) else 0)
+    if p < 0 then
+        0
+    else if p < i then
+        container_depth_at(d, p, 0)
     else
         0
 end
@@ -150,18 +156,17 @@ fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     k: NodeKind
 ): @{found = bool, color = uint} =
-    if is_kind(k, KInfo) orelse is_kind(k, KText) then (
-        if is_kind(parent_kind(d, i), KCalloutHead) then let
-            val head = doc_node_parent_at(d, i)
-            val nn = doc_node_count(d)
-        in
-            case+ node_ix(nn, head) of
-            | @{found = false, at = _} => @{found = false, color = 0u}
-            | @{found = true, at = hi} => @{
-                    found = true,
-                    color = callout_color(d, doc_node_parent_at(d, hi))
-                }
-        end else
-            @{found = false, color = 0u}
-    ) else
+    if not(is_kind(k, KInfo) orelse is_kind(k, KText)) then
+        @{found = false, color = 0u}
+    else if is_kind(parent_kind(d, i), KCalloutHead) then let
+        val head = doc_node_parent_at(d, i)
+        val nn = doc_node_count(d)
+    in
+        case+ node_ix(nn, head) of
+        | @{found = false, at = _} => @{found = false, color = 0u}
+        | @{found = true, at = hi} => @{
+                found = true,
+                color = callout_color(d, doc_node_parent_at(d, hi))
+            }
+    end else
         @{found = false, color = 0u}

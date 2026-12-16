@@ -364,8 +364,10 @@ fun tab_pane_at_in{c:nat}(b: !BufN(c), i: int): int = let
     val [l:int] l = bufn_len(b)
     val [k:int] k = tab_ix(i)
 in
-    if k >= 0 then
-        (if k < l then bufn_get(b, k) else 0)
+    if k < 0 then
+        0
+    else if k < l then
+        bufn_get(b, k)
     else
         0
 end
@@ -383,8 +385,10 @@ fun tab_pane_put_in{c:nat}(b: !BufN(c), i: int, v: int): void = let
     val [l:int] l = bufn_len(b)
     val [k:int] k = tab_ix(i)
 in
-    if k >= 0 then
-        (if k < l then bufn_set(b, k, v) else ())
+    if k < 0 then
+        ()
+    else if k < l then
+        bufn_set(b, k, v)
     else
         ()
 end
@@ -460,8 +464,10 @@ fun tab_pane_set_in{m:nat}(b: !BufN(m), i0: int, v: int): void = let
     val i = tab_ix(i0)
     val len = bufn_len(b)
 in
-    if i >= 0 then
-        (if i < len then bufn_set(b, i, v) else ())
+    if i < 0 then
+        ()
+    else if i < len then
+        bufn_set(b, i, v)
     else
         ()
 end

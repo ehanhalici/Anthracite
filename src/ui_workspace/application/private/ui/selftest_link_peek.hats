@@ -1255,17 +1255,16 @@ fun peek_line_shape{nD1,tD1:nat}(
     val first = doc_line_start(d, k)
     val next = doc_line_start(d, k1)
 in
-    if next > first then
-        if arith_sub(next, first) > 1 then let
-            val last = arith_sub(next, 2)
-            val top = visual_offset_point(f, d, first, 0, 0, 0, scratch)
-            val bottom = visual_offset_point(f, d, last, 0, 0, 0, scratch)
-            val widest = peek_line_widest(f, d, first, last, 0, scratch)
-        in
-            @(top.y, bottom.y, widest)
-        end else
-            @(0, 0, 0)
-    else
+    if next <= first then
+        @(0, 0, 0)
+    else if arith_sub(next, first) > 1 then let
+        val last = arith_sub(next, 2)
+        val top = visual_offset_point(f, d, first, 0, 0, 0, scratch)
+        val bottom = visual_offset_point(f, d, last, 0, 0, 0, scratch)
+        val widest = peek_line_widest(f, d, first, last, 0, scratch)
+    in
+        @(top.y, bottom.y, widest)
+    end else
         @(0, 0, 0)
 end
 

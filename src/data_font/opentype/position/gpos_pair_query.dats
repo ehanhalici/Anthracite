@@ -60,12 +60,11 @@ fun classes{n:nat}(
     row: [i:int] int(i),
     progress: GposPairProgress
 ): GposPairView =
-    if row >= 0 then (
-        if row + 1 < ot_value_cache_count(cache) then
-            gpos_pair_view(cache, row, progress)
-        else
-            gpos_pair_missing()
-    ) else
+    if row < 0 then
+        gpos_pair_missing()
+    else if row + 1 < ot_value_cache_count(cache) then
+        gpos_pair_view(cache, row, progress)
+    else
         gpos_pair_missing()
 
 fun query{nb,m:nat | m <= nb}(

@@ -82,12 +82,11 @@ fun quote_nests{n,t,p,e,dp:nat | p < e; e <= t}(
     le: int(e),
     depth: int(dp)
 ): [b:bool | ~b || dp < BLOCK_DEPTH_MAX] bool(b) =
-    if depth < MAX_BLOCK_DEPTH then (
-        if ieq(doc_byte_at(d, p), CHAR_GT) then
-            true
-        else
-            false
-    ) else
+    if depth >= MAX_BLOCK_DEPTH then
+        false
+    else if ieq(doc_byte_at(d, p), CHAR_GT) then
+        true
+    else
         false
 
 (* One quote line at the marker p (a ">"): its content is a paragraph, or the next
@@ -175,25 +174,25 @@ fun callout_fold_code{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
     le: int(e),
     type_en: int(te)
 ): [c:nat | c <= 2] int(c) =
-    if type_en < le then (
-        if ieq(doc_byte_at(d, type_en), CHAR_RBRACKET) then let
-            val next_i = type_en + 1
+    if type_en >= le then
+        0
+    else if ine(doc_byte_at(d, type_en), CHAR_RBRACKET) then
+        0
+    else let
+        val next_i = type_en + 1
+    in
+        if next_i < le then let
+            val b = doc_byte_at(d, next_i)
         in
-            if next_i < le then let
-                val b = doc_byte_at(d, next_i)
-            in
-                if ieq(b, CHAR_MINUS) then
-                    2
-                else if ieq(b, CHAR_PLUS) then
-                    1
-                else
-                    0
-            end else
+            if ieq(b, CHAR_MINUS) then
+                2
+            else if ieq(b, CHAR_PLUS) then
+                1
+            else
                 0
         end else
             0
-    ) else
-        0
+    end
 
 (* The end of the mark after the type name: past "]" and its fold marker, or the type end. *)
 fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
@@ -201,24 +200,23 @@ fun callout_mark_end{n,t,te,e:nat | te <= e; e <= t; t <= DOC_TEXT_MAX}(
     le: int(e),
     type_en: int(te)
 ): [m:nat | te <= m; m <= e] int(m) =
-    if type_en < le then (
-        if ieq(doc_byte_at(d, type_en), CHAR_RBRACKET) then let
-            val next_i = type_en + 1
+    if type_en >= le then
+        type_en
+    else if ieq(doc_byte_at(d, type_en), CHAR_RBRACKET) then let
+        val next_i = type_en + 1
+    in
+        if next_i < le then let
+            val b = doc_byte_at(d, next_i)
         in
-            if next_i < le then let
-                val b = doc_byte_at(d, next_i)
-            in
-                if ieq(b, CHAR_MINUS) then
-                    type_en + 2
-                else if ieq(b, CHAR_PLUS) then
-                    type_en + 2
-                else
-                    next_i
-            end else
+            if ieq(b, CHAR_MINUS) then
+                type_en + 2
+            else if ieq(b, CHAR_PLUS) then
+                type_en + 2
+            else
                 next_i
         end else
-            type_en
-    ) else
+            next_i
+    end else
         type_en
 
 fun callout_add_head{t,m2,le:nat | m2 <= le; le <= t}(
@@ -255,7 +253,9 @@ fun callout_add_body{t,s,f:nat | s <= f; f <= t}(
     start: int(s),
     finish: int(f)
 ): NodeRef =
-    if start < finish then let
+    if start >= finish then
+        previous
+    else let
         val body_p = doc_node_add(d, KPara, start, finish, c_node, previous, 0, 0)
         val () =
             if ige(body_p, 0) then let
@@ -267,8 +267,7 @@ fun callout_add_body{t,s,f:nat | s <= f; f <= t}(
                 ()
     in
         if ige(body_p, 0) then body_p else previous
-    end else
-        previous
+    end
 
 (* The start of the quote line's content after level markers ">" (each with its
    optional space), or None when the line has fewer than level markers. *)
@@ -284,17 +283,11 @@ fun quote_content_at{n,t,s,f,k:nat | s <= f; f <= t; t <= DOC_TEXT_MAX} .<k>. (
         var columns: int = 0
         val position = indent_cols(d, start, finish, columns)
     in
-        if position < finish then (
-            if ieq(doc_byte_at(d, position), CHAR_GT) then
-                quote_content_at(
-                    d,
-                    skip_byte(d, position + 1, finish, CHAR_SPACE),
-                    finish,
-                    level - 1
-                )
-            else
-                None_vt()
-        ) else
+        if position >= finish then
+            None_vt()
+        else if ieq(doc_byte_at(d, position), CHAR_GT) then
+            quote_content_at(d, skip_byte(d, position + 1, finish, CHAR_SPACE), finish, level - 1)
+        else
             None_vt()
     end
 
@@ -326,12 +319,11 @@ fun marker_content{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e)
 ): Option_vt([c:nat | p + 1 <= c; c <= e] int(c)) =
-    if p < le then (
-        if ieq(doc_byte_at(d, p), CHAR_GT) then
-            Some_vt(skip_byte(d, p + 1, le, CHAR_SPACE))
-        else
-            None_vt()
-    ) else
+    if p >= le then
+        None_vt()
+    else if ieq(doc_byte_at(d, p), CHAR_GT) then
+        Some_vt(skip_byte(d, p + 1, le, CHAR_SPACE))
+    else
         None_vt()
 
 (* p when a callout head ("[!" and a type name) starts there. *)
@@ -340,12 +332,11 @@ fun callout_head_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e)
 ): Option_vt([m:nat | m == p; p + 4 <= e] int(m)) =
-    if p + 3 < le then (
-        if is_callout_head(d, p, le) then
-            Some_vt(p)
-        else
-            None_vt()
-    ) else
+    if p + 3 >= le then
+        None_vt()
+    else if is_callout_head(d, p, le) then
+        Some_vt(p)
+    else
         None_vt()
 
 (* The same inside a quote of nesting level k: the head opens a nested callout only while
@@ -491,15 +482,14 @@ fun task_box_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e)
 ): Option_vt([q:int | q == p + 4; q <= e] int(q)) =
-    if p + 3 < le then (
-        if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
-            andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET)
-            andalso ieq(doc_byte_at(d, p + 3), CHAR_SPACE)
-        then
-            Some_vt(p + 4)
-        else
-            None_vt()
-    ) else
+    if p + 3 >= le then
+        None_vt()
+    else if ieq(doc_byte_at(d, p), CHAR_LBRACKET)
+        andalso ieq(doc_byte_at(d, p + 2), CHAR_RBRACKET)
+        andalso ieq(doc_byte_at(d, p + 3), CHAR_SPACE)
+    then
+        Some_vt(p + 4)
+    else
         None_vt()
 
 (* The list item's paragraph from content_st, then the item itself closes. *)
@@ -577,12 +567,11 @@ fun digits_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     p: int(p),
     e: int(e)
 ): [q:nat | p <= q; q <= e] int(q) =
-    if p < e then (
-        if is_ascii_digit(doc_byte_at(d, p)) then
-            digits_end_at(d, p + 1, e)
-        else
-            p
-    ) else
+    if p >= e then
+        p
+    else if is_ascii_digit(doc_byte_at(d, p)) then
+        digits_end_at(d, p + 1, e)
+    else
         p
 
 (* Number of leading digits at p (the line ends at le): the digits end at p + c <= le. *)
@@ -611,14 +600,13 @@ in
         None_vt()
     else if n > 9 then
         None_vt()
-    else if q + 1 < le then (
-        if (ieq(doc_byte_at(d, q), CHAR_DOT) orelse ieq(doc_byte_at(d, q), CHAR_RPAREN))
-            andalso is_space_tab(doc_byte_at(d, q + 1))
-        then
-            Some_vt(n + 2)
-        else
-            None_vt()
-    ) else
+    else if q + 1 >= le then
+        None_vt()
+    else if (ieq(doc_byte_at(d, q), CHAR_DOT) orelse ieq(doc_byte_at(d, q), CHAR_RPAREN))
+        andalso is_space_tab(doc_byte_at(d, q + 1))
+    then
+        Some_vt(n + 2)
+    else
         None_vt()
 end
 
@@ -654,24 +642,23 @@ fun parse_table_cells_at{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; c
     prev: NodeRef,
     col: int(col)
 ): void =
-    if p < le then (
-        if ieq(doc_byte_at(d, p), CHAR_PIPE) then let
-            val m = doc_node_add(d, KMark, p, p + 1, row, prev, 0, 0)
-            val cell_st = p + 1
-            val cell_en = cell_end_at(d, cell_st, le)
+    if p >= le then
+        ()
+    else if ieq(doc_byte_at(d, p), CHAR_PIPE) then let
+        val m = doc_node_add(d, KMark, p, p + 1, row, prev, 0, 0)
+        val cell_st = p + 1
+        val cell_en = cell_end_at(d, cell_st, le)
+    in
+        if cell_en > cell_st then let
+            val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
+            var sib: NodeRef = ~1
+            val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
+            val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
         in
-            if cell_en > cell_st then let
-                val cell = doc_node_add(d, KTableCell, cell_st, cell_en, row, m, col, 0)
-                var sib: NodeRef = ~1
-                val () = inl_parse_depth(d, cell, cell_st, cell_en, 0, sib)
-                val () = doc_node_close(d, cell, cell_en, cell_st, cell_en)
-            in
-                parse_table_cells_at(d, row, cell_en, le, cell, col + 1)
-            end else
-                parse_table_cells_at(d, row, cell_en, le, m, col)
+            parse_table_cells_at(d, row, cell_en, le, cell, col + 1)
         end else
-            ()
-    ) else
+            parse_table_cells_at(d, row, cell_en, le, m, col)
+    end else
         ()
 
 fun parse_table_cells{t,p,le,col:nat | p <= le; le <= t; t <= DOC_TEXT_MAX; col <= p}(

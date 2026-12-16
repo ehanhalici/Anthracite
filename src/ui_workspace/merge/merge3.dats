@@ -324,12 +324,11 @@ fun first_row
     val @(x, y) = snake_from(a, b, pre, n, m, 0, 0)
     val row = mem_array_make_elt<Pt(MERGE_LINES)>(i2sz(1), @{x = x, y = y})
 in
-    if x >= n then (
-        if y >= m then
-            ExtendedOf(TraceFirst(row), 0)
-        else
-            ExtendedOf(TraceFirst(row), ~1)
-    ) else
+    if x < n then
+        ExtendedOf(TraceFirst(row), ~1)
+    else if y >= m then
+        ExtendedOf(TraceFirst(row), 0)
+    else
         ExtendedOf(TraceFirst(row), ~1)
 end
 
@@ -365,8 +364,10 @@ fun fill_row
     val @(x, y) = snake_from(a, b, pre, n, m, ox, oy)
     val () = arrayptr_set_at<Pt(MERGE_LINES+d+1)>(row, i2sz(t), @{x = x, y = y})
     val reached = (
-        if x >= n then
-            (if y >= m then true else false)
+        if x < n then
+            false
+        else if y >= m then
+            true
         else
             false
     ): bool
@@ -552,12 +553,11 @@ fun diff{na,La,nb,Lb:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb)}{lm:addr}(
     val n = (La - pre) - suf
     val m = (Lb - pre) - suf
 in
-    if n > 0 then (
-        if m > 0 then
-            myers(a, La, b, Lb, map, pre, n, m)
-        else
-            ()
-    ) else
+    if n <= 0 then
+        ()
+    else if m > 0 then
+        myers(a, La, b, Lb, map, pre, n, m)
+    else
         ()
 end
 
@@ -1172,7 +1172,7 @@ end
 fun below{n:nat}(n: int(n), v: int): [k:int | ~1 <= k; k < n] int(k) = let
     val [j:int] j = airlock_int(v)
 in
-    if j >= 0 then (if j < n then j else ~1) else ~1
+    if j < 0 then ~1 else if j < n then j else ~1
 end
 
 fun chunk_face{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)): MergeChunk =
@@ -1467,12 +1467,11 @@ fun append_run{n,L,i,k:nat | i + k <= L} .<k>. (
 
 (* The lines [lo, hi) of a text; a range that names no line of it appends nothing. *)
 fun append_lines{n,L:nat}(t: !TextOf(n, L), lo: Edge(L), hi: Edge(L), dst: &Buf >> _): void =
-    if lo >= 0 then (
-        if hi > lo then
-            append_run(t, lo, hi - lo, dst)
-        else
-            ()
-    ) else
+    if lo < 0 then
+        ()
+    else if hi > lo then
+        append_run(t, lo, hi - lo, dst)
+    else
         ()
 
 fun is_taken(c: MergeChoice): Toggle =

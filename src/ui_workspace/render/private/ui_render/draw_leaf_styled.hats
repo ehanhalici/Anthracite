@@ -119,7 +119,9 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
         rend_rect(r, x0, y, 3, hh, callout_color(d, i))
     end else if is_kind(k, KFm) then
         rend_rect(r, colx, y, colw, imax(h, lh), col_surface())
-    else if is_kind(k, KCode) orelse is_kind(k, KMathBlock) then let
+    else if not(is_kind(k, KCode) orelse is_kind(k, KMathBlock)) then
+        ()
+    else let
         val fl = doc_node_flags_at(d, i)
         val () = rend_rect(r, colx, y, colw, imax(h, lh), col_codebg())
     in
@@ -127,8 +129,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
             rend_rect(r, colx, y, 3, imax(h, lh), col_danger())
         else
             ()
-    end else
-        ()
+    end
 
 fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
@@ -172,7 +173,9 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     end else let
         val p_k = parent_kind(d, i)
     in
-        if is_kind(p_k, KCallout) then let
+        if not(is_kind(p_k, KCallout)) then
+            ()
+        else let
             val st = doc_node_start_at(d, i)
             val ls = doc_line_start(d, doc_line_of(d, st))
         in
@@ -196,8 +199,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 ))
             else
                 ()
-        end else
-            ()
+        end
     end
 
 fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(

@@ -32,14 +32,13 @@ fun advance_put{d,L:nat | 4 * L + 4 <= d; L <= 536870910}(
 ): bool = let
     val s = airlock_int(at)
 in
-    if s >= 0 then (
-        if s <= length then let
-            val () = bufn_set32(advances, s, value)
-        in
-            true
-        end else
-            false
-    ) else
+    if s < 0 then
+        false
+    else if s <= length then let
+        val () = bufn_set32(advances, s, value)
+    in
+        true
+    end else
         false
 end
 
@@ -168,11 +167,10 @@ end
 implement font_span_wrap_metrics(layout, length) = let
     val s = airlock_int(length)
 in
-    if s >= 0 then (
-        if s <= 536870910 then
-            WrapMetricsReady(s, font_span_wrap_tables(layout, s))
-        else
-            WrapMetricsRefused()
-    ) else
+    if s < 0 then
+        WrapMetricsRefused()
+    else if s <= 536870910 then
+        WrapMetricsReady(s, font_span_wrap_tables(layout, s))
+    else
         WrapMetricsRefused()
 end

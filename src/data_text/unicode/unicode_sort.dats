@@ -51,14 +51,13 @@ fun count_keys{n,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; c < w; o + r <= t} .<r
     else let
         val key = key_of(rows, o + column, divisor)
     in
-        if key >= 0 then (
-            if key < 256 then let
-                val () = bufn_set32(counters, key, iadd(bufn_get32(counters, key), w))
-            in
-                count_keys{n,t,w,c,o + w,r - w}(r - w, rows, counters, o + w, w, column, divisor)
-            end else
-                false
-        ) else
+        if key < 0 then
+            false
+        else if key < 256 then let
+            val () = bufn_set32(counters, key, iadd(bufn_get32(counters, key), w))
+        in
+            count_keys{n,t,w,c,o + w,r - w}(r - w, rows, counters, o + w, w, column, divisor)
+        end else
             false
     end
 
@@ -98,15 +97,14 @@ fun place{n,s,t,w,o:nat}{q:int | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; o + w <= t
     key: [k:nat | k < 256] int(k),
     target: int(q)
 ): bool =
-    if target >= 0 then (
-        if target <= t - w then let
-            val () = copy_words{n,s,t,o,q,w,0}(source, output, o, target, w, 0)
-            val () = bufn_set32(counters, key, target + w)
-        in
-            true
-        end else
-            false
-    ) else
+    if target < 0 then
+        false
+    else if target <= t - w then let
+        val () = copy_words{n,s,t,o,q,w,0}(source, output, o, target, w, 0)
+        val () = bufn_set32(counters, key, target + w)
+    in
+        true
+    end else
         false
 
 fun scatter{n,s,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w; o + r <= t} .<r>. (
@@ -125,15 +123,13 @@ fun scatter{n,s,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w; o + 
     else let
         val key = key_of(source, o + column, divisor)
     in
-        if key >= 0 then (
-            if key < 256 then (
-                if place(source, output, counters, t, o, w, key, bufn_get32(counters, key)) then
-                    scatter(t, r - w, source, output, counters, o + w, w, column, divisor)
-                else
-                    false
-            ) else
-                false
-        ) else
+        if key < 0 then
+            false
+        else if key >= 256 then
+            false
+        else if place(source, output, counters, t, o, w, key, bufn_get32(counters, key)) then
+            scatter(t, r - w, source, output, counters, o + w, w, column, divisor)
+        else
             false
     end
 

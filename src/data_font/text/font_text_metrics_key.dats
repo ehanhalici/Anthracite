@@ -74,15 +74,13 @@ fun arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
 ): bool = let
     val offset = word(t, nb, slot, 1)
 in
-    if offset >= 0 then (
-        if offset <= na then (
-            if length <= na - offset then
-                bytes(length, arena, b, offset, 0)
-            else
-                false
-        ) else
-            false
-    ) else
+    if offset < 0 then
+        false
+    else if offset > na then
+        false
+    else if length <= na - offset then
+        bytes(length, arena, b, offset, 0)
+    else
         false
 end
 

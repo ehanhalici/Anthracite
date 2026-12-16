@@ -97,8 +97,10 @@ fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (d: !DocOf(n, t), c: int(c), acc:
     val p = doc_node_parent_at(d, c)
     val n_acc = lor_int(acc, lor_int(bit, lor_int(err_bit, header_bit)))
 in
-    if p >= 0 then
-        (if p < c then ast_style_up(d, p, n_acc) else n_acc)
+    if p < 0 then
+        n_acc
+    else if p < c then
+        ast_style_up(d, p, n_acc)
     else
         n_acc
 end
@@ -121,8 +123,10 @@ in
                 lor_int(init_err, lor_int(flag_style(self_fl), style_bit(doc_node_kind_at(d, k))))
             val p = doc_node_parent_at(d, k)
         in
-            if p >= 0 then
-                (if p < k then ast_style_up(d, p, init) else init)
+            if p < 0 then
+                init
+            else if p < k then
+                ast_style_up(d, p, init)
             else
                 init
         end
@@ -290,24 +294,22 @@ implement doc_text_len(d) =
 implement node_ix(n, i) = let
     val [k:int] k = airlock_int(i)
 in
-    if k >= 0 then (
-        if k < n then
-            @{found = true, at = k}
-        else
-            @{found = false, at = 0}
-    ) else
+    if k < 0 then
+        @{found = false, at = 0}
+    else if k < n then
+        @{found = true, at = k}
+    else
         @{found = false, at = 0}
 end
 
 implement text_ix(t, p) = let
     val [k:int] k = airlock_int(p)
 in
-    if k >= 0 then (
-        if k < t then
-            @{found = true, at = k}
-        else
-            @{found = false, at = 0}
-    ) else
+    if k < 0 then
+        @{found = false, at = 0}
+    else if k < t then
+        @{found = true, at = k}
+    else
         @{found = false, at = 0}
 end
 
