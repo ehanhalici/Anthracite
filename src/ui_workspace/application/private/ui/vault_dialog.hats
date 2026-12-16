@@ -37,12 +37,14 @@ stadef VAULT_PX_MAX = 40 * PX_MAX
 (* The rows start below the heading: at most four line heights down in the window. *)
 stadef VAULT_ROWS_Y_MAX = 4 * PX_MAX
 typedef VaultPx = [v:int | ~VAULT_PX_MAX <= v; v <= VAULT_PX_MAX] int(v)
+(* The window's top: centred in the application window, so half of its own height above it at most. *)
+typedef VaultTopY = [v:int | ~20 * PX_MAX <= v; v <= PX_MAX] int(v)
 typedef VaultRows = [r:nat | r <= 8] int(r)
 
 typedef VaultGeo = @{
     lh = PxNat,
     mx = PxNat,
-    my = VaultPx,
+    my = VaultTopY,
     dw = Px,
     dh = VaultPx,
     rows = VaultRows,
@@ -301,9 +303,9 @@ fun vault_close_y(g: VaultGeo): UiLen =
     )
 
 (* A row's edge on the screen, and the texts in it. *)
-stadef VAULT_TEXT_MAX = 96 * PX_MAX
+stadef VAULT_TEXT_MAX = 44 * PX_MAX
 typedef VaultTop = [v:nat | v <= VAULT_ROWS_Y_MAX + 8 * VAULT_ROW_MAX] int(v)
-typedef VaultRowY = [v:int | ~VAULT_PX_MAX <= v; v <= 80 * PX_MAX] int(v)
+typedef VaultRowY = [v:int | ~20 * PX_MAX <= v; v <= 38 * PX_MAX] int(v)
 
 (* i. satırın üst kenarı (kart içi), önceki satırların kırılmış yükseklikleri toplanır. *)
 fun vault_row_top_loop{n,j,u:nat | n + j <= 8; u <= VAULT_ROWS_Y_MAX + j * VAULT_ROW_MAX} .<n>. (

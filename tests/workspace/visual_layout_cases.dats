@@ -407,7 +407,7 @@ fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
     val () = doc_free(d)
     val () = println!("event=scroll_past_int y=", point.y, " click=", click, " height=", height)
 in
-    test_miss(ieq(point.y, ~1073741804)) + test_miss(ieq(click, 8))
+    test_miss(ieq(point.y, ~1073741824)) + test_miss(ieq(click, 8))
 end
 
 fun folding_and_task(f: !Font, r: !Rend): Nat = let

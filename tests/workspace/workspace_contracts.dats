@@ -1303,7 +1303,7 @@ in
 end
 
 (* A thumb and the scroll its start is dragged back to. *)
-fun thumb_is(thumb: ScrollThumb, off: int, len: int): Nat =
+fun thumb_is(thumb: ScrollThumb(UI_PX_MAX), off: int, len: int): Nat =
     check(ieq(thumb.off, off) andalso ieq(thumb.len, len))
 
 (* A scroll bar's thumb: as before on a short document, and by its share of the track on one whose

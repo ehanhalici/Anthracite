@@ -100,6 +100,21 @@ in
         + expect("offset_highest", llint_of_int(docpx_offset(0LL, top)), ~1073741824LL)
 end
 
+(* A document y is placed in the window under its top, exact up to 2^30 either way and cut there
+   past it, also where the top itself is as far off as a place can be. *)
+fun places{k:int | k == 1}(k: int(k)): Errors(7) = let
+    val edge = 1073741823 + k
+    val top = docpx_rows(edge, 134217727 + k)
+in
+    expect("window_top", llint_of_int(docpx_window(72, 0LL, 0LL)), 72LL)
+        + expect("window_scrolled", llint_of_int(docpx_window(72, 500LL, 700LL)), ~128LL)
+        + expect("window_deep", llint_of_int(docpx_window(72, top, top - 5LL)), 77LL)
+        + expect("window_below", llint_of_int(docpx_window(edge - 1, 1LL, 0LL)), 1073741824LL)
+        + expect("window_below_cut", llint_of_int(docpx_window(edge, 1LL, 0LL)), 1073741824LL)
+        + expect("window_above_cut", llint_of_int(docpx_window(~edge, 0LL, 1LL)), ~1073741824LL)
+        + expect("window_far_top", llint_of_int(docpx_window(~edge, top, 0LL)), 1073741824LL)
+end
+
 (* whole * part / unit is exact where the product itself passes 64 bits, and stays within whole. *)
 fun scalings{k:int | k == 1}(k: int(k)): Errors(6) = let
     val one = llint_of_int(k)
@@ -121,7 +136,7 @@ implement main0() = let
 in
     if k = 1 then let
         val sizes = heights(k) + words(k) + splits(k) + scalings(k)
-        val errors = sizes + narrowings(k) + widenings(k) + distances(k)
+        val errors = sizes + narrowings(k) + widenings(k) + distances(k) + places(k)
     in
         println!("event=doc_pixel_contracts errors=", errors)
     end else

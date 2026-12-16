@@ -66,6 +66,19 @@ fun{} docpx_offset
     {a,b:int | ~DOC_VIEW_MAX <= a; a <= DOC_VIEW_MAX; ~DOC_VIEW_MAX <= b; b <= DOC_VIEW_MAX}
 (y: llint(a), from: llint(b)):<> WindowY
 
+(* Where a document y is in the window: the document's top, scrolled up by scroll, is at top. Exact
+   within WINDOW_Y_MAX, else that far off, which no window reaches. *)
+fun{} docpx_window
+    {t,a,b:int |
+        ~WINDOW_Y_MAX <= t;
+        t <= WINDOW_Y_MAX;
+        ~DOC_VIEW_MAX <= a;
+        a <= DOC_VIEW_MAX;
+        ~DOC_VIEW_MAX <= b;
+        b <= DOC_VIEW_MAX
+    }
+(top: int(t), y: llint(a), scroll: llint(b)):<> WindowY
+
 (* A height of the document as the height of a view: exact within WINDOW_Y_MAX, else cut there. *)
 fun{} docpx_height{h:nat | h <= DOC_PX_MAX + DOC_PX_MAX}(h: llint(h)):<> WindowH
 

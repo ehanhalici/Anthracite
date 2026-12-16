@@ -172,19 +172,20 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     colx: int,
-    y: int,
+    y: WindowY,
     lh: PxSumNat,
     colw: PxNat
 ): void = let
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
-    val bw = imin(colw, tw + 32)
+    val bw = min(colw, tw + 32)
     val bx = iadd(colx, idiv(isub(colw, bw), 2))
     val tx = iadd(bx, idiv(isub(bw, tw), 2))
     val bh = max(lh + 8, docpx_height(doc_node_extent_at(d, i)) - 4)
-    val by = isub(y, 4)
-    val base = iadd(by, iadd(idiv(isub(bh, mb.a + mb.d), 2), mb.a))
+    val by = y - 4
+    (* the baseline: the formula is centred in its box *)
+    val base = docpx_window(y, llint_of_int(px_half(bh - (mb.a + mb.d)) + mb.a - 4), 0LL)
     val fl = doc_node_flags_at(d, i)
     val () = rend_rect(r, bx, by, bw, bh, col_side())
     val () = ui_draw_border(
@@ -205,7 +206,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
-fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: PxSumNat, style: int): void =
+fun draw_leaf_effects(r: !Rend, x0: int, yy: WindowY, tw: int, lh: PxSumNat, style: int): void =
     if igt(tw, 0) then let
         val () =
             if iand(style, STYLE_HIGH) != 0 then
@@ -214,22 +215,22 @@ fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: PxSumNat, style: 
                 ()
         val () =
             if iand(style, STYLE_LINK) != 0 then
-                rend_rect(r, x0, iadd(yy, lh - 2), tw, 1, col_link())
+                rend_rect(r, x0, yy + (lh - 2), tw, 1, col_link())
             else
                 ()
         val () =
             if iand(style, STYLE_UNDER) != 0 then
-                rend_rect(r, x0, iadd(yy, lh - 2), tw, 1, col_text())
+                rend_rect(r, x0, yy + (lh - 2), tw, 1, col_text())
             else
                 ()
         val () =
             if iand(style, STYLE_STRIKE) != 0 then
-                rend_rect(r, x0, iadd(yy, quotient(lh, 2)), tw, 1, col_muted())
+                rend_rect(r, x0, yy + quotient(lh, 2), tw, 1, col_muted())
             else
                 ()
         val () =
             if iand(style, STYLE_ERROR) != 0 then
-                rend_rect(r, x0, iadd(yy, lh - 2), tw, 2, col_danger())
+                rend_rect(r, x0, yy + (lh - 2), tw, 2, col_danger())
             else
                 ()
     in
@@ -242,15 +243,17 @@ fun draw_math_text{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     span: SpanIn(tD1),
     x0: int,
-    yy: int,
-    oy: int,
-    ph: int,
+    yy: WindowY,
+    oy: WindowY,
+    ph: WindowH,
     lh: PxSumNat
 ): void =
-    if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then
+    if yy + lh < oy then
+        ()
+    else if llint_of_int(yy) > llint_of_int(oy) + llint_of_int(ph) then
         ()
     else
-        math_layout_paint(f, r, d, span, 0, x0, iadd(yy, font_asc(f)))
+        math_layout_paint(f, r, d, span, 0, x0, yy + font_asc(f))
 
 fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     f: !Font,
@@ -269,11 +272,12 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     val line = doc_line_of(d, st)
     val pt = visual_offset_point(f, d, st, view.column.x, view.y, view.scroll, scratch)
     val vis = visual_layout_refresh(f, r, d)
-    val yy =
+    val yy = (
         if vis then
             pt.y
         else
-            iadd(view.y, docpx_offset(doc_line_top(d, line), view.scroll))
+            docpx_window(view.y, doc_line_top(d, line), view.scroll)
+    ): WindowY
     val x0 = (
         if vis then
             pt.x
@@ -518,9 +522,9 @@ fun draw_leaf_text{nD1,tD1:nat}(
     scratch: &Buf >> _,
     pen_x: &int >> _,
     pen_line: &int >> _
-): @(int, int, int) = let
+): @(int, WindowY, int) = let
     val line = doc_line_of(d, st)
-    val yy = iadd(view.y, docpx_offset(doc_line_top(d, line), view.scroll))
+    val yy = docpx_window(view.y, doc_line_top(d, line), view.scroll)
     val x0 = (
         if ine(line, pen_line) then
             view.column.x
@@ -548,7 +552,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     en: int,
     style: int,
     scratch: &Buf >> _,
-    at: @(int, int, int)
+    at: @(int, WindowY, int)
 ): void =
     if visual_layout_refresh(f, r, d) then
         visual_leaf_rules(f, r, d, st, en, read_place(view), style, scratch)
@@ -618,26 +622,29 @@ macdef TASK_BOX_CORNER_PIXELS = 4
 
 (* The side of the box, and a place or a size inside it. *)
 typedef TaskBoxSide = [s:int | 10 <= s; s <= 28] int(s)
+(* The top of a box: its row's place in the window, and the box centred in the row. *)
+stadef TASK_BOX_Y_MAX = WINDOW_Y_MAX + PX_SUM_MAX
+typedef TaskBoxY = [v:int | ~TASK_BOX_Y_MAX <= v; v <= TASK_BOX_Y_MAX] int(v)
 typedef TaskBoxPart = [v:int | ~28 <= v; v <= 56] int(v)
 
 (* A rectangle dx right of and dy below the box's corner (x, y). *)
 fun task_rect(
     r: !Rend,
     x: int,
-    y: int,
+    y: TaskBoxY,
     dx: TaskBoxPart,
     dy: TaskBoxPart,
     w: TaskBoxPart,
     h: TaskBoxPart,
     c: uint
-): void = rend_rect(r, iadd(x, dx), iadd(y, dy), w, h, c)
+): void = rend_rect(r, iadd(x, dx), y + dy, w, h, c)
 
 (* A stair of k squares t wide, one column and step rows apart: the stroke of a check mark. *)
 fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k <= 56} .<k>. (
     left: int(k),
     r: !Rend,
     x: int,
-    y: int,
+    y: TaskBoxY,
     dx: int(a),
     dy: int(b),
     step: int(e),
@@ -654,7 +661,7 @@ fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k 
 
 (* The rounded corners are stairs of rects, not rend_rrect: the rects join the frame's batch,
    while a rounded rectangle flushes it, once per task on screen. *)
-fun draw_open_box_edges(r: !Rend, x: int, y: int, s: TaskBoxSide, c: uint): void = let
+fun draw_open_box_edges(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
     val k = TASK_BOX_CORNER_PIXELS
     val span = s - k * 2
     val far = s - 1
@@ -669,7 +676,7 @@ end
 fun draw_corner_pixels(
     r: !Rend,
     x: int,
-    y: int,
+    y: TaskBoxY,
     s: TaskBoxSide,
     dx: natLte(3),
     dy: natLte(3),
@@ -684,7 +691,7 @@ in
     task_rect(r, x, y, right, bottom, 1, 1, c)
 end
 
-fun draw_open_task_box(r: !Rend, x: int, y: int, s: TaskBoxSide): void = let
+fun draw_open_task_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide): void = let
     val c = col_fm()
     val () = draw_open_box_edges(r, x, y, s, c)
     val () = draw_corner_pixels(r, x, y, s, 0, 3, c)
@@ -696,7 +703,7 @@ in
 end
 
 (* A filled box with the outline's corners: three inset rows at the top and at the bottom. *)
-fun draw_filled_box(r: !Rend, x: int, y: int, s: TaskBoxSide, c: uint): void = let
+fun draw_filled_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
     val inset = TASK_BOX_CORNER_PIXELS - 1
     val () = task_rect(r, x, y, 0, 3, s, s - 6, c)
     val () = task_rect(r, x, y, inset, 0, s - inset * 2, 1, c)
@@ -707,7 +714,7 @@ in
 end
 
 (* The check mark: a short stair down to the right, then a longer one up to the right. *)
-fun draw_done_task_box(r: !Rend, x: int, y: int, s: TaskBoxSide): void = let
+fun draw_done_task_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide): void = let
     val () = draw_filled_box(r, x, y, s, col_task())
     val u = max(TASK_TICK_MIN_PIXELS, s / 12)
     val a = s * 17 / 100
@@ -728,7 +735,7 @@ fun draw_task_box{nD1,tD1:nat}(
     st: int,
     en: int,
     status: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     colx: int,
@@ -740,7 +747,7 @@ fun draw_task_box{nD1,tD1:nat}(
     val wanted = min(TASK_BOX_MAX_PIXELS, min(lh * 3 / 5, room))
     val s = max(TASK_BOX_MIN_PIXELS, wanted)
     val x = iadd(p0.x, TASK_BOX_LEFT_PIXELS)
-    val y = iadd(p0.y, px_half(lh - s))
+    val y = p0.y + px_half(lh - s)
 in
     if ieq(status, CHAR_SPACE) then
         draw_open_task_box(r, x, y, s)

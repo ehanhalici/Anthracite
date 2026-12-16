@@ -262,7 +262,7 @@ fun draw_doc{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     ph: PxNat,
     scroll: DocY,
@@ -325,7 +325,7 @@ fun draw_focus(
     ts: Tabs,
     idx: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     lh: PxNat,
@@ -340,7 +340,7 @@ fun draw_focus_pane(
     ts: Tabs,
     idx: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     lh: PxNat,
@@ -362,7 +362,7 @@ fun tabs_click_oy(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
@@ -370,13 +370,20 @@ fun tabs_click_oy(
     hitk: &NodeKind >> _,
     hiti: &int >> _
 ): Tabs
-fun tabs_point_was_raw(ts: !Tabs, idx: int, y: int, oy: int, lh: PxSumNat, viewmode: ViewMode): bool
+fun tabs_point_was_raw(
+    ts: !Tabs,
+    idx: int,
+    y: int,
+    oy: WindowY,
+    lh: PxSumNat,
+    viewmode: ViewMode
+): bool
 fun caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
@@ -442,7 +449,7 @@ datatype ReadSelection =
 
 typedef ReadView = @{
     x = int,
-    y = int,
+    y = WindowY,
     w = int,
     h = WindowH,
     scroll = DocYD,
@@ -465,13 +472,18 @@ fun prepare_document_layout{nD1,tD1:nat}(
     viewmode: ViewMode
 ): DocPx
 (* The node covering y, scanning from the first node: None when no node covers it. *)
-fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: DocYD): Option_vt(int)
+fun node_covering{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    y: int,
+    oy: WindowY,
+    scroll: DocYD
+): Option_vt(int)
 fun draw_nodes{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     ph: PxSumNat,
     scroll: DocYD,
@@ -490,7 +502,7 @@ fun draw_image_viewer(
     r: !Rend,
     path: !Buf,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     c: &Cache >> _,
@@ -610,7 +622,7 @@ fun tabs_link_spot(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     vault: !Buf,
@@ -628,7 +640,7 @@ fun tabs_link_press(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _

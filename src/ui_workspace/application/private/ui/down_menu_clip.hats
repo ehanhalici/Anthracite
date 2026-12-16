@@ -352,8 +352,8 @@ fun search_result_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, row: Int, 
     end
 
 (* x is the pointer column (DownHit); y is no Px: the self-tests click rows of the search geometry
-   (SearchPx), which is no screen coordinate bound. *)
-fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: Int): Tabs = let
+   (DragPos), which can lie below the window. *)
+fun handle_search_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, x: Px, y: DragPos): Tabs = let
     val () = s.editor_focused := Off
     val scope = search_scope_hit(s.search_layout, x, y)
     val on_bar =

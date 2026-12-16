@@ -107,7 +107,7 @@ fun bar_hovered(s: &App_record, x: TopbarX, bw: PxSumNat): bool =
 
 fun draw_topbar_side_buttons(f: !Font, r: !Rend, s: &App_record): void = let
     val bw = s.btnw
-    val iy = arith_div(arith_sub(s.tb_h, bw), 2)
+    val iy = px_half(arith_sub(s.tb_h, bw))
     val x1 = topbar_btn_x(0)
     val x2 = topbar_btn_x(1)
     val x3 = topbar_btn_x(2)

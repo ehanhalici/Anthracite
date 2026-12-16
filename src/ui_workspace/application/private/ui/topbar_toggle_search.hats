@@ -60,7 +60,7 @@ fun reading_link_opens(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     half: Px,
     idx: int,
     editor: Toggle,
@@ -80,7 +80,7 @@ fun editor_click_hit(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     half: Px,
     idx2: int,
     editor: Toggle
@@ -187,7 +187,7 @@ fun begin_embedded_selection(
     index: int,
     hit: DownHit,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     width: Px
 ): void = let
     val rel_y = isub(hit.y, isub(oy, s.tb_h))
@@ -292,7 +292,7 @@ fun handle_editor_normal_click(
     hit: DownHit,
     idx: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     half: Px,
     imgdel: Toggle,
     clear: Toggle,
@@ -326,7 +326,7 @@ fun begin_editor_body_click(
     ts: !Tabs,
     idx2: int,
     pane: int,
-    doc_oy: int,
+    doc_oy: WindowY,
     doc_lh: PxSumNat,
     hit_y: int,
     is_ctrl: bool

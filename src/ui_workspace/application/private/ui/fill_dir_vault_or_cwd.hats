@@ -51,7 +51,7 @@ fun click_go(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,

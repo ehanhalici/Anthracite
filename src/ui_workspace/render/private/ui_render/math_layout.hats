@@ -32,6 +32,11 @@ typedef MItem(s:int,b:int) = [e:int | s <= e; e <= b] @{
     k = int
 }
 
+(* The baseline of a formula in the window, and how far from it a piece of the formula is. *)
+stadef MATH_Y_MAX = WINDOW_Y_MAX + PX_SUM_MAX
+typedef MathY = [v:int | ~MATH_Y_MAX <= v; v <= MATH_Y_MAX] int(v)
+typedef MathDrop = [v:int | ~33 * PX_MAX <= v; v <= 33 * PX_MAX] int(v)
+
 (* A place of the formula: the size of its text (sn / sd of the note's) and the place (x, y) from
    the formula's origin (ox, oy) on screen. The nesting level is a static index: lvl is int(l), so
    the recursive group below has the lexicographic metric .<7 - l, rank, b - p>. (no fuel). *)
@@ -39,7 +44,7 @@ typedef MCtxAt(l:int,n:int,m:int,x:int,y:int) = @{
     sn = int(n),
     sd = int(m),
     ox = int,
-    oy = int,
+    oy = MathY,
     x = int(x),
     y = int(y),
     lh = PxNat,
@@ -242,8 +247,8 @@ in
 end
 
 (* A rectangle of the formula at (x, y) from its origin. *)
-fun math_rect(r: !Rend, ox: int, oy: int, x: int, y: int, w: int, h: int): void =
-    rend_rect(r, iadd(ox, x), iadd(oy, y), w, h, col_math())
+fun math_rect(r: !Rend, ox: int, oy: MathY, x: int, y: MathDrop, w: int, h: int): void =
+    rend_rect(r, iadd(ox, x), oy + y, w, h, col_math())
 
 (* ---- Atomlar ---- *)
 
@@ -259,7 +264,7 @@ fun matom_buf(f: !Font, r: !Rend, txt: !Buf, n: int, c: MAtomCtx, paint: Toggle)
                 f,
                 r,
                 iadd(c.ox, c.x),
-                iadd(c.oy, c.y - box.a),
+                c.oy + (c.y - box.a),
                 txt,
                 n,
                 col_math(),
@@ -475,14 +480,19 @@ in
     int_of_llint(llint_ndiv(llint_mul(llint_of_int(run), llint_of_int(i)), llint_of_int(rows)))
 end
 
-(* The rows from n - k on. *)
-fun mline_rows{k,n:nat | k <= n; n <= MATH_STROKE_MAX}{w:nat | w <= MATH_STROKE_MAX} .<k>. (
+(* The rows from n - k on; the last of them is still a place of the formula. *)
+fun mline_rows
+    {k,n:nat | k <= n; n <= MATH_STROKE_MAX}
+    {w:nat | w <= MATH_STROKE_MAX}
+    {y:int | ~32 * PX_MAX <= y; y + n <= 33 * PX_MAX}
+    .<k>.
+(
     left: int(k),
     r: !Rend,
     ox: int,
-    oy: int,
+    oy: MathY,
     x0: MPoint,
-    y0: MPoint,
+    y0: int(y),
     run: int(w),
     slant: MSlant,
     rows: int(n),
@@ -507,7 +517,7 @@ fun mline_rows{k,n:nat | k <= n; n <= MATH_STROKE_MAX}{w:nat | w <= MATH_STROKE_
 fun mstroke_down{ya,yb:int | ya <= yb; ~32 * PX_MAX <= ya; yb <= 32 * PX_MAX}(
     r: !Rend,
     ox: int,
-    oy: int,
+    oy: MathY,
     xa: MPoint,
     ya: int(ya),
     xb: MPoint,
@@ -525,7 +535,7 @@ end
 fun mstroke(
     r: !Rend,
     ox: int,
-    oy: int,
+    oy: MathY,
     x0: MPoint,
     y0: MPoint,
     x1: MPoint,
@@ -758,7 +768,7 @@ in
     end
 end
 
-fun mrule(r: !Rend, ox: int, oy: int, x: int, y: int, w: PxSumNat, h: int): void =
+fun mrule(r: !Rend, ox: int, oy: MathY, x: int, y: MathDrop, w: PxSumNat, h: int): void =
     if w > 0 then
         math_rect(r, ox, oy, x, y, w, h)
     else
@@ -1293,7 +1303,7 @@ end
 
 (* ---- Girişler ---- *)
 
-fun mctx_root(f: !Font, disp: int, x: int, y: int): MCtx(0) =
+fun mctx_root(f: !Font, disp: int, x: int, y: MathY): MCtx(0) =
     @{
         sn = 1,
         sd = 1,
@@ -1329,7 +1339,7 @@ fun math_layout_paint{nD1,tD1:nat}(
     span: SpanIn(tD1),
     disp: int,
     x: int,
-    base: int
+    base: MathY
 ): void = let
     val @{start = a, finish = b} = span
     val _bx =

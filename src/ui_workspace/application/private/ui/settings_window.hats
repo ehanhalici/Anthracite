@@ -50,7 +50,7 @@ typedef SettingsGeo = @{
     dh = SettingsPxNat,
     lh = PxPos,
     btn_h = SettingsPxNat,
-    row_h = SettingsPxNat,
+    row_h = PxSumNat,
     nav_w = SettingsPxNat,
     cx = SettingsPx,
     cy = SettingsPx,
@@ -457,6 +457,10 @@ in
     | LimitCores() => thread_limit()
 end
 
+(* The category's items as a count an int holds. *)
+fun settings_items(s: &App_record): [k:int | I32_MIN <= k; k <= I32_MAX] int(k) =
+    int_of_llint(llint_of_any_int(settings_count(s)))
+
 (* ---- Heights -------------------------------------------------------------------- *)
 
 (* An item: a wrapped text of at most SETTINGS_WRAP_FUEL lines, a button and a line. *)
@@ -509,28 +513,33 @@ fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): SettingsItemH 
     | ItemKeysButton() => arith_add(g.btn_h, 12)
     | ItemKeyRow() => arith_add(g.lh, 12)
 
-fun height_from{k:nat} .<k>. (
+(* A place in the content with left more items below it: every place to come is one too. *)
+stadef CONTENT_PLACE(a:int,k:int) = 0 <= a && a + k * SETTINGS_ITEM_H_MAX <= DOC_VIEW_MAX - PX_MAX
+
+fun height_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     s: &App_record,
     i: int,
-    sum: int
-): int =
+    sum: llint(a)
+): [t:nat | t <= DOC_VIEW_MAX - PX_MAX] llint(t) =
     if left = 0 then
         sum
     else let
         val it = settings_item(s, i)
+        val h = item_height(f, r, g, it)
     in
-        height_from(left - 1, f, r, g, s, iadd(i, 1), iadd(sum, item_height(f, r, g, it)))
+        height_from(left - 1, f, r, g, s, iadd(i, 1), sum + llint_of_int(h))
     end
 
-fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): int = let
-    val n = tab_ix(settings_count(s))
+(* The height of the content with its pad below, as far down as a window can reach. *)
+fun settings_content_h(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record): WindowY = let
+    val n = settings_items(s)
 in
     if n >= 0 then
-        iadd(height_from(n, f, r, g, s, 0, 0), 12)
+        docpx_offset(height_from(n, f, r, g, s, 0, 12LL), 0LL)
     else
         0
 end
@@ -542,9 +551,9 @@ fun settings_text(
     r: !Rend,
     text: string,
     x: int,
-    y: int,
+    y: WindowY,
     w: int,
-    lh: int,
+    lh: PxNat,
     col: uint
 ): void = let
     var b: Buf = buf_make(256)
@@ -597,13 +606,17 @@ in
     quotient(rise, span)
 end
 
-fun slider_track_y(g: SettingsGeo, y: int): int = iadd(y, iadd(g.lh, 27))
+(* The top of the slider's track, and of a control's hint: below the item's top y. *)
+fun slider_track_y(g: SettingsGeo, y: WindowY): UiIn = arith_add(y, arith_add(g.lh, 27))
+
+fun hint_y(g: SettingsGeo, y: WindowY): WindowY =
+    docpx_window(y, llint_of_int(arith_add(g.btn_h, 15)), 0LL)
 
 fun draw_slider_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     title: string,
     px: FontPx,
     active: Toggle
@@ -618,7 +631,7 @@ fun draw_slider_item(
         f,
         r,
         g.cx,
-        iadd(y, 6),
+        arith_add(y, 6),
         max(40, arith_sub(tw, bw)),
         g.lh,
         0,
@@ -631,7 +644,7 @@ fun draw_slider_item(
         f,
         r,
         arith_sub(arith_add(g.cx, tw), bw),
-        iadd(y, 3),
+        arith_add(y, 3),
         buffer_c_string(b),
         col_bar(),
         col_accent_hi()
@@ -676,7 +689,7 @@ in
     rend_rrect_ex(
         r,
         knob_x,
-        isub(sy, 6),
+        arith_sub(sy, 6),
         SETTINGS_SLIDER_KNOB,
         SETTINGS_SLIDER_KNOB,
         10,
@@ -711,14 +724,14 @@ fun draw_step_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     title: string,
     value: !Buf,
     hint: string,
     hx: int,
     hy: int
 ): void = let
-    val by = iadd(y, 6)
+    val by = arith_add(y, 6)
     val mx = step_minus_x(g)
     val px = step_plus_x(g)
     val () = ui_draw_fitted_text(
@@ -770,21 +783,21 @@ fun draw_step_item(
         Off
     )
 in
-    settings_text(f, r, hint, g.cx, iadd(by, iadd(g.btn_h, 9)), g.cw, g.lh, col_muted())
+    settings_text(f, r, hint, g.cx, hint_y(g, y), g.cw, g.lh, col_muted())
 end
 
 fun draw_switch_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     title: string,
     on: Toggle,
     hint: string,
     hx: int,
     hy: int
 ): void = let
-    val by = iadd(y, 6)
+    val by = arith_add(y, 6)
     val bx = switch_x(g)
     val () = ui_draw_fitted_text(
         f,
@@ -811,14 +824,14 @@ fun draw_switch_item(
         on
     )
 in
-    settings_text(f, r, hint, g.cx, iadd(by, iadd(g.btn_h, 9)), g.cw, g.lh, col_muted())
+    settings_text(f, r, hint, g.cx, hint_y(g, y), g.cw, g.lh, col_muted())
 end
 
 fun draw_number_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     title: string,
     v: int,
     unit: string,
@@ -838,7 +851,7 @@ fun draw_word_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     title: string,
     word: string,
     hint: string,
@@ -856,7 +869,7 @@ fun draw_choice_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     s: &App_record,
     it: SetItem
 ): void = let
@@ -888,7 +901,7 @@ fun draw_sort_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     s: &App_record,
     code: int
 ): void = let
@@ -920,7 +933,14 @@ in
     )
 end
 
-fun draw_key_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, idx: int): void = let
+fun draw_key_item(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    y: WindowY,
+    s: &App_record,
+    idx: int
+): void = let
     var line: Buf = buf_make(96)
     val () = keymap_format_entry(s.keymap, tab_ix(idx), line)
     val () =
@@ -950,7 +970,7 @@ fun draw_button_item(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    y: int,
+    y: WindowY,
     label: string,
     hx: int,
     hy: int
@@ -970,19 +990,19 @@ in
     )
 end
 
-fun draw_vault_path_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record): void =
+fun draw_vault_path_item(f: !Font, r: !Rend, g: SettingsGeo, y: WindowY, s: &App_record): void =
     if igt(buf_len(s.vault), 0) then
         ui_draw_fitted_buf(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, s.vault, col_muted())
     else
         ui_draw_fitted_text(f, r, g.cx, y, g.cw, g.lh, 0, 0, Off, "(Seçilmedi)", col_muted())
 
-fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: SetItem): void =
+fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: WindowY, s: &App_record, it: SetItem): void =
     case+ it.kind of
     | ItemHeading() => ui_draw_fitted_text(
             f,
             r,
             g.cx,
-            iadd(y, arith_ndiv(g.lh, 2)),
+            arith_add(y, quotient(g.lh, 2)),
             g.cw,
             g.lh,
             0,
@@ -1053,30 +1073,35 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
     | ItemKeysButton() => draw_button_item(f, r, g, y, "Yenile", s.hoverx, s.hovery)
     | ItemKeyRow() => draw_key_item(f, r, g, y, s, it.n)
 
-(* Items outside the window are measured, not drawn. *)
-fun draw_items_from{k:nat} .<k>. (
+(* The items from the one at at in the content on; items outside the window are measured, not
+   drawn. *)
+fun draw_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     s: &App_record,
     i: int,
-    y: int
+    at: llint(a)
 ): void =
     if left = 0 then
         ()
-    else if ige(y, arith_add(g.cy, g.ch)) then
-        ()
     else let
-        val it = settings_item(s, i)
-        val h = item_height(f, r, g, it)
-        val () =
-            if igt(iadd(y, h), g.cy) then
-                draw_item(f, r, g, y, s, it)
-            else
-                ()
+        val y = docpx_window(g.cy, at, llint_of_any_int(s.settings_scroll))
     in
-        draw_items_from(left - 1, f, r, g, s, iadd(i, 1), iadd(y, h))
+        if y >= arith_add(g.cy, g.ch) then
+            ()
+        else let
+            val it = settings_item(s, i)
+            val h = item_height(f, r, g, it)
+            val () =
+                if y > arith_sub(g.cy, h) then
+                    draw_item(f, r, g, y, s, it)
+                else
+                    ()
+        in
+            draw_items_from(left - 1, f, r, g, s, iadd(i, 1), at + llint_of_int(h))
+        end
     end
 
 fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
@@ -1091,7 +1116,8 @@ fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
         ()
     else let
         val x = arith_add(g.mx, 8)
-        val (_ | above) = arith_mul_bounded{7,SETTINGS_PX_MAX}(i, g.row_h)
+        val (pf | above) = arith_mul_bounded{6,PX_SUM_MAX}(i, g.row_h)
+        prval () = mul_nat_nat_nat(pf)
         val y = arith_add(g.cy, above)
         val w = arith_sub(g.nav_w, 16)
         val () = ui_cell(
@@ -1116,12 +1142,12 @@ fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
 
 (* The scroll is bounded where the content's height is known: nothing scrolls when it fits,
    and the last item is as far as it goes. *)
-fun settings_bound_scroll(g: SettingsGeo, total: int, s: &App_record >> _): void = let
+fun settings_bound_scroll(g: SettingsGeo, total: WindowY, s: &App_record >> _): void = let
     (* clamp: settings that fit the window have no scroll range *)
-    val limit = imax(0, isub(total, g.ch))
+    val limit = max(0, arith_sub(total, g.ch))
 in
     (* clamp: scrolling above the top stops there *)
-    s.settings_scroll := imax(0, imin(limit, s.settings_scroll))
+    s.settings_scroll := max(0, imin(limit, s.settings_scroll))
 end
 
 fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let
@@ -1162,10 +1188,10 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
     )
     val () = draw_nav_from(SETTINGS_TABS, f, r, g, s, 0)
     val () = rend_clip_push(r, arith_sub(g.cx, 9), g.cy, arith_add(g.cw, 18), g.ch)
-    val n = tab_ix(settings_count(s))
+    val n = settings_items(s)
     val () =
         if n >= 0 then
-            draw_items_from(n, f, r, g, s, 0, isub(g.cy, s.settings_scroll))
+            draw_items_from(n, f, r, g, s, 0, 0LL)
         else
             ()
     val () = rend_clip_pop(r)

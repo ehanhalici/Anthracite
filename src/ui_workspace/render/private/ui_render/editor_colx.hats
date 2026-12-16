@@ -123,14 +123,14 @@ fun doc_text_colx{nD1,tD1:nat}(
 fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    y: int,
-    lh: int,
+    y: WindowY,
+    lh: WindowH,
     hovy: int,
     viewmode: ViewMode
 ): bool =
     if not(is_view_read(viewmode)) then
         true
-    else if ige(hovy, y) andalso ilt(hovy, iadd(y, lh)) then
+    else if hovy >= y andalso hovy <= y + (lh - 1) then
         true
     else
         ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start_at(d, i)))
@@ -141,8 +141,8 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     colx: int,
-    y: int,
-    lh: int,
+    y: WindowY,
+    lh: WindowH,
     hovy: int,
     viewmode: ViewMode
 ): void =

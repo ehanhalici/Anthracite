@@ -369,8 +369,8 @@ fun merge_paint_wrapped{k:nat}{s:nat} .<k>. (
     w: int,
     seg: &Buf >> _,
     x: int,
-    y: int,
-    lh: int,
+    y: WindowY,
+    lh: PxNat,
     col: uint
 ): void = let
     val n = buf_len(text)
@@ -383,7 +383,19 @@ in
         val en = name_tip_line_end(f, r, text, st, n, w, seg)
         val () = draw_buf_range(f, r, text, st, en, x, y, col, seg)
     in
-        merge_paint_wrapped(left - 1, f, r, text, en, w, seg, x, iadd(y, lh), lh, col)
+        merge_paint_wrapped(
+            left - 1,
+            f,
+            r,
+            text,
+            en,
+            w,
+            seg,
+            x,
+            docpx_window(y, llint_of_int(lh), 0LL),
+            lh,
+            col
+        )
     end
 end
 
@@ -392,16 +404,16 @@ fun merge_draw_text_line(
     r: !Rend,
     text: &Buf >> _,
     x: int,
-    y: int,
+    y: WindowY,
     w: int,
-    lh: int,
+    lh: PxNat,
     col: uint,
     seg: &Buf >> _
-): int = let
+): [n:int | 1 <= n; n <= 4096] int(n) = let
     val @(rows, _) = name_tip_measure(MERGE_WRAP_FUEL, f, r, text, 0, w, seg, 0, 0)
     val () = merge_paint_wrapped(MERGE_WRAP_FUEL, f, r, text, 0, w, seg, x, y, lh, col)
 in
-    imax(1, rows)
+    max(1, rows)
 end
 
 (* The lines [line, hi) from y; lines outside the body are measured, not painted. *)
@@ -414,9 +426,9 @@ fun merge_draw_span{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h
     line: int(i),
     hi: int(h),
     x: int,
-    y: int,
+    y: WindowY,
     col: uint
-): int =
+): WindowY =
     if line >= hi then
         y
     else if ige(y, arith_add(g.body_y, g.body_h)) then
@@ -430,10 +442,28 @@ fun merge_draw_span{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h
         val () = buf_free(text)
         val () = buf_free(seg)
     in
-        merge_draw_span(f, r, g, m, side, arith_add(line, 1), hi, x, iadd(y, imul(rows, g.lh)), col)
+        merge_draw_span(
+            f,
+            r,
+            g,
+            m,
+            side,
+            arith_add(line, 1),
+            hi,
+            x,
+            docpx_window(y, docpx_rows(rows, g.lh), 0LL),
+            col
+        )
     end
 
-fun merge_draw_marker(f: !Font, r: !Rend, g: MergeGeo, x: int, y: int, folded: int): int = let
+fun merge_draw_marker(
+    f: !Font,
+    r: !Rend,
+    g: MergeGeo,
+    x: int,
+    y: WindowY,
+    folded: int
+): WindowY = let
     var b: Buf = buf_make(32)
     val () = buffer_append_string(b, "⋯ ")
     val () = buffer_append_integer(b, folded)
@@ -443,7 +473,7 @@ fun merge_draw_marker(f: !Font, r: !Rend, g: MergeGeo, x: int, y: int, folded: i
     val () = seen_int(font_draw_buf(f, r, x, y, b, n, col_muted()))
     val () = buf_free(b)
 in
-    iadd(y, g.lh)
+    docpx_window(y, llint_of_int(g.lh), 0LL)
 end
 
 fun merge_draw_column(
@@ -453,7 +483,7 @@ fun merge_draw_column(
     m: !Merge >> _,
     col: MergeColumn,
     x: PxSum,
-    y: int,
+    y: WindowY,
     color: uint
 ): void = let
     val tx = arith_add(x, MERGE_LINE_PAD)
@@ -465,7 +495,7 @@ fun merge_draw_column(
             merge_draw_marker(f, r, g, tx, y1, col.folded)
         else
             y1
-    ): int
+    ): WindowY
 in
     (* why: the second span ends the column; its lower edge is not needed *)
     seen_int(merge_draw_span(f, r, g, m, second.side, second.lo, second.hi, tx, y2, color))
@@ -476,7 +506,7 @@ fun merge_draw_button(
     r: !Rend,
     label: string,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     active: Toggle,
@@ -489,7 +519,7 @@ fun merge_draw_choice_button(
     r: !Rend,
     label: string,
     x: UiX,
-    y: int,
+    y: UiY,
     size: UiLen,
     active: Toggle,
     hover: Toggle
@@ -576,7 +606,7 @@ fun merge_draw_choice(
     c: Nat,
     kind: ChunkKind,
     side: MergeSide,
-    y: int,
+    y: WindowY,
     hx: int,
     hy: int
 ): void =
@@ -662,13 +692,13 @@ fun merge_draw_chunk(
     g: MergeGeo,
     m: !Merge >> _,
     c: Nat,
-    y: int,
+    y: WindowY,
     h: int,
     hx: int,
     hy: int
 ): void = let
     val k = merge_chunk(m, c)
-    val ty = iadd(y, MERGE_BLOCK_PAD)
+    val ty = docpx_window(y, llint_of_int(MERGE_BLOCK_PAD), 0LL)
     val () = merge_draw_tints(r, g, m, c, k.kind, y, isub(h, 2))
     val color = (
         case+ k.kind of
@@ -697,6 +727,18 @@ in
     merge_draw_choice(f, r, g, m, c, k.kind, MergeTheirs, ty, hx, hy)
 end
 
+(* The top of chunk c in the window: its stored place in the body, scrolled up. *)
+fun merge_chunk_y{c:nat | c < MERGE_CHUNKS}(
+    g: MergeGeo,
+    rows: &Buf >> _,
+    c: int(c),
+    scroll: int
+): WindowY = let
+    val stored = merge_word_get(rows, arith_mul(c, MERGE_ROW_WORDS))
+in
+    docpx_window(g.body_y, llint_of_any_int(stored), llint_of_any_int(scroll))
+end
+
 fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     left: int(k),
     f: !Font,
@@ -713,10 +755,12 @@ fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
         ()
     else let
         val at = arith_mul(c, MERGE_ROW_WORDS)
-        val y = iadd(g.body_y, isub(merge_word_get(rows, at), scroll))
+        val y = merge_chunk_y(g, rows, c, scroll)
         val h = merge_word_get(rows, arith_add(at, 1))
         val () =
-            if igt(iadd(y, h), g.body_y) andalso ilt(y, arith_add(g.body_y, g.body_h)) then
+            if llint_of_int(y) + llint_of_any_int(h) > llint_of_int(g.body_y)
+                andalso ilt(y, arith_add(g.body_y, g.body_h))
+            then
                 merge_draw_chunk(f, r, g, m, c, y, h, hx, hy)
             else
                 ()

@@ -126,7 +126,7 @@ fun ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     bx: int(x),
-    by: int,
+    by: UiY,
     bw: int(w),
     bh: UiLen,
     pad_l: UiPad,
@@ -145,7 +145,7 @@ fun ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
         else let
             val cx = bx + off
             val () = rend_clip_push(r, cx, by, cw, bh)
-            val ty = centered_from(by, bh, font_line_h(f))
+            val ty = centered_at(by, bh, font_line_h(f))
             val () = ui_draw_in_span(f, r, cx, ty, cw, centered, p, n, col)
         in
             rend_clip_pop(r)
@@ -175,7 +175,7 @@ implement ui_draw_fitted_buf(f, r, bx, by, bw, bh, pad_l, pad_r, centered, b, co
 fun ui_cell_bg(
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     is_selected: Toggle,
@@ -184,9 +184,9 @@ fun ui_cell_bg(
     val pad_h = max(1, h - 4)
 in
     if is_on(is_selected) then
-        rend_rrect(r, x, iadd(y, 2), w, pad_h, 6, col_accent_soft())
+        rend_rrect(r, x, y + 2, w, pad_h, 6, col_accent_soft())
     else if is_on(is_hover) then
-        rend_rrect(r, x, iadd(y, 2), w, pad_h, 6, col_surface())
+        rend_rrect(r, x, y + 2, w, pad_h, 6, col_surface())
     else
         ()
 end
@@ -221,7 +221,7 @@ fun ui_cell_value(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     lead: CellLead,
@@ -239,7 +239,7 @@ end
 fun draw_cell_guides_m{e:nat | e <= TREE_DEPTH_MAX}{m:nat | m <= e} .<m>. (
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     h: UiLen,
     depth: int(e),
     m: int(m)
@@ -273,7 +273,7 @@ implement ui_cell(
     val indent = cell_indent(depth)
     val () =
         if is_on(is_expandable) then
-            ui_expander(f, r, x + indent, centered_from(y, h, 8), is_expanded, is_hover)
+            ui_expander(f, r, x + indent, centered_at(y, h, 8), is_expanded, is_hover)
         else
             ()
     val icon_at = indent + CELL_EXPANDER_WIDTH
@@ -285,7 +285,7 @@ implement ui_cell(
                 r,
                 icon,
                 x + icon_at,
-                centered_from(y, h, 12),
+                centered_at(y, h, 12),
                 12,
                 if is_on(is_selected) then
                     col_accent()
@@ -322,7 +322,7 @@ in
         ()
 end
 
-fun ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: int): void = let
+fun ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: natLte(100)): void = let
     val track_x = arith_add(mx, LOADING_MARGIN)
     val track_y = arith_add(my, LOADING_TRACK_Y_OFFSET)
     val track_w = LOADING_MODAL_WIDTH - LOADING_MARGIN * 2
@@ -343,8 +343,7 @@ fun ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: int): void = le
         col_line(),
         1
     )
-    val clamped = imin(100, progress_pct)
-    val fill_w = idiv(imul(track_w, clamped), 100)
+    val fill_w = quotient(track_w * progress_pct, 100)
     val () =
         if igt(fill_w, 0) then
             rend_rrect(r, track_x, track_y, fill_w, LOADING_TRACK_HEIGHT, rad, col_accent())
@@ -402,7 +401,7 @@ end
 fun code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle): void =
     if is_on(has_bp) then let
         val dot_sz = CODE_BP_DOT_SIZE
-        val dot_y = centered_from(y, h, dot_sz)
+        val dot_y = centered_at(y, h, dot_sz)
         val () = rend_rect(r, arith_add(x, 6), dot_y, dot_sz, dot_sz, col_danger())
     in
     end else
@@ -413,7 +412,7 @@ fun code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int
     val () = format_line_num(line_num, num_b)
     val num_len = buf_len(num_b)
     val num_w = font_width_buf(f, r, num_b, num_len)
-    val ty = centered_from(y, h, font_line_h(f))
+    val ty = centered_at(y, h, font_line_h(f))
     val num_x = arith_sub(arith_add(x, CODE_GUTTER_WIDTH - 6), num_w)
     (* The drawn width carries no meaning here: the number is right-aligned by its measured width above. *)
     val () = seen_int(font_draw_buf(f, r, num_x, ty, num_b, num_len, col_muted()))
@@ -433,7 +432,7 @@ implement ui_code_slice(f, r, x, y, w, h, line_num, code_text, is_active, has_bp
     val () = rend_rect(r, arith_add(x, gutter_w), y, 1, h, col_line())
     val () = code_breakpoint_dot(r, x, y, h, has_bp)
     val () = code_draw_line_num(f, r, x, y, h, line_num)
-    val ty = centered_from(y, h, font_line_h(f))
+    val ty = centered_at(y, h, font_line_h(f))
     val tcol =
         if is_on(is_active) then
             col_white()

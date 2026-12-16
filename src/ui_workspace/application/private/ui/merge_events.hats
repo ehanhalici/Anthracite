@@ -309,10 +309,11 @@ fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     if left = 0 then
         @{chunk = ~1, side = MergeBase, take = false}
     else let
-        val top = iadd(g.body_y, isub(merge_word_get(rows, arith_mul(c, MERGE_ROW_WORDS)), scroll))
+        val top =
+            docpx_window(merge_chunk_y(g, rows, c, scroll), llint_of_int(MERGE_BLOCK_PAD), 0LL)
         val k = merge_chunk(m, c)
-        val a = merge_side_hit(g, k.kind, c, MergeOurs, iadd(top, MERGE_BLOCK_PAD), x, y)
-        val b = merge_side_hit(g, k.kind, c, MergeTheirs, iadd(top, MERGE_BLOCK_PAD), x, y)
+        val a = merge_side_hit(g, k.kind, c, MergeOurs, top, x, y)
+        val b = merge_side_hit(g, k.kind, c, MergeTheirs, top, x, y)
     in
         if ige(a.chunk, 0) then
             a
@@ -342,7 +343,7 @@ fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
 
 (* A press on the body's right edge: on the thumb nothing moves; beside it the thumb comes to the
    pointer, as a press on a bar's track. *)
-fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: int): void =
+fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: DragPos): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, total) => let

@@ -18,14 +18,21 @@ typedef UiLenPos = [v:pos | v <= UI_PX_MAX] int(v)
    five times its own width before its edge. *)
 stadef UI_X_MAX = 64 * PX_MAX
 typedef UiX = [v:int | ~UI_X_MAX <= v; v <= UI_X_MAX] int(v)
+(* Where a widget starts from the top: a place in the window (WindowY), or a few pixels inside a
+   widget that starts there. *)
+typedef UiY = [v:int | ~UI_X_MAX - PX_MAX <= v; v <= UI_X_MAX + PX_MAX] int(v)
 
 (* A place inside a widget: the widget's left edge and a width on. *)
-stadef UI_IN_MAX = 112 * PX_MAX
+stadef UI_IN_MAX = 113 * PX_MAX
 typedef UiIn = [v:int | ~UI_IN_MAX <= v; v <= UI_IN_MAX] int(v)
 
 (* The box [x, x + w) of a part of a widget ends inside the widget's reach. *)
 stadef UI_BOX(x:int,w:int) =
     ~UI_IN_MAX <= x && x <= UI_IN_MAX && ~UI_PX_MAX <= w && w <= UI_PX_MAX && x + w <= UI_IN_MAX
+
+(* How far from a widget's edge a part of it is drawn. *)
+stadef UI_STEP_MAX = 12 * PX_MAX
+typedef UiStep = [v:int | ~UI_STEP_MAX <= v; v <= UI_STEP_MAX] int(v)
 
 (* The free pixels a widget keeps between its edge and its text. *)
 typedef UiPad = natLte(40)
@@ -68,25 +75,25 @@ datatype WidgetLook =
 fun widget_look(active: Toggle, hover: Toggle): WidgetLook
 fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint): uint
 
-fun ui_draw_border(
+fun ui_draw_border{y,h:int | ~UI_IN_MAX <= y; ~WINDOW_Y_MAX <= h; y + h <= 2147483647}(
     r: !Rend,
     x: int,
-    y: int,
-    w: int,
-    h: int,
+    y: int(y),
+    w: UiLen,
+    h: int(h),
     th: [t:pos | t <= 2] int(t),
     col: uint
 ): void
-fun ui_draw_shadow(r: !Rend, x: int, y: int, w: int, h: int, rad: UiPad): void
-fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: int, sz: PxNat, col: uint): void
+fun ui_draw_shadow(r: !Rend, x: int, y: UiIn, w: int, h: int, rad: UiPad): void
+fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: UiIn, sz: PxNat, col: uint): void
 
 fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis): void
-fun ui_badge(f: !Font, r: !Rend, x: UiX, y: int, s: string, bg_col: uint, text_col: uint): void
+fun ui_badge(f: !Font, r: !Rend, x: UiX, y: UiY, s: string, bg_col: uint, text_col: uint): void
 fun ui_button(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     text: string,
@@ -103,26 +110,28 @@ fun ui_hover_label(
     text: string,
     is_hover: Toggle
 ): void
-fun ui_expander(f: !Font, r: !Rend, x: UiIn, y: int, is_expanded: Toggle, is_hover: Toggle): void
+fun ui_expander(f: !Font, r: !Rend, x: UiIn, y: UiIn, is_expanded: Toggle, is_hover: Toggle): void
 
 (* ---- Scroll bars ---- A track of track pixels stands for total (pixels or rows), of which vis
    show. The thumb is as long as its share of the track, SCROLLBAR_MIN_THUMB at least, and its
-   start goes from 0 (scroll 0) to the track's end (the last page). *)
-typedef ScrollThumb = @{
-    off = int,
-    len = int
+   start goes from 0 (scroll 0) to the track's end (the last page): it is never past the track. *)
+typedef ThumbOff(h:int) = [o:nat | o == 0 || o <= h] int(o)
+
+typedef ScrollThumb(h:int) = @{
+    off = ThumbOff(h),
+    len = [l:int | ~2147483647 <= l; l <= 2147483647] int(l)
 }
 
 stadef SCROLL_SHOWS(t:int,v:int) =
     0 < v && v < t && v <= SCALE_PART_MAX && t <= DOC_PX_MAX + DOC_PX_MAX
 
 (* The thumb with the content at scroll; one above the top or past the end is at that end. *)
-fun scroll_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
-    track: int,
+fun scroll_thumb{h:int | ~2147483647 <= h; h <= 2147483647}{t,v:int | SCROLL_SHOWS(t,v)}(
+    track: int(h),
     total: llint(t),
     vis: llint(v),
     scroll: DocYD
-):<> ScrollThumb
+):<> ScrollThumb(h)
 (* The scroll that puts the thumb's start at pixels down the track (kept on the track). *)
 fun scroll_at_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
     track: int,
@@ -133,9 +142,9 @@ fun scroll_at_thumb{t,v:int | SCROLL_SHOWS(t,v)}(
 fun ui_scroll_bar(
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
-    h: int,
+    h: UiLen,
     is_vert: Axis,
     total_len: DocYD,
     visible_len: int,
@@ -147,7 +156,7 @@ fun ui_line_edit_draw(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     b: !Buf,
@@ -156,7 +165,7 @@ fun ui_line_edit_draw(
     is_focused: Toggle,
     placeholder: string
 ): void
-fun ui_pane_begin(r: !Rend, x: int, y: int, w: int, h: int, bg_col: uint): void
+fun ui_pane_begin(r: !Rend, x: int, y: UiIn, w: int, h: int, bg_col: uint): void
 fun ui_pane_draw_header(
     f: !Font,
     r: !Rend,
@@ -195,7 +204,7 @@ fun ui_icon_only_button(
     r: !Rend,
     icon: int,
     x: UiX,
-    y: int,
+    y: UiY,
     sz: PxNat,
     is_active: Toggle,
     is_hover: Toggle
@@ -204,7 +213,7 @@ fun ui_segmented_pair(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: WindowY,
     w: UiLen,
     h: UiLen,
     left_lbl: string,
@@ -216,7 +225,7 @@ fun ui_search_input_draw(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     b: !Buf,
@@ -232,7 +241,7 @@ fun ui_cell(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     depth: TreeDepth,
@@ -249,7 +258,7 @@ fun ui_loading_overlay(
     r: !Rend,
     w: PxPos,
     h: PxPos,
-    progress_pct: int,
+    progress_pct: natLte(100),
     title: string,
     status_msg: string
 ): void
@@ -291,7 +300,7 @@ fun ui_draw_fitted_text{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     bx: int(x),
-    by: int,
+    by: UiY,
     bw: int(w),
     bh: UiLen,
     pad_l: UiPad,
@@ -305,7 +314,7 @@ fun ui_draw_fitted_buf{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     bx: int(x),
-    by: int,
+    by: UiY,
     bw: int(w),
     bh: UiLen,
     pad_l: UiPad,

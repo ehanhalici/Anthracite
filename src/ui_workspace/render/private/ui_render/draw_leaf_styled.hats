@@ -162,8 +162,8 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     k: NodeKind,
     view: ReadView,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -186,7 +186,7 @@ in
         draw_node_heading(d, i, y, py, pa)
     ) else if is_kind(k, KHr) andalso prev_line then (
         pen_x := view.column.x;
-        rend_rect(r, view.column.x, iadd(y, 4), view.column.w, 2, col_line())
+        rend_rect(r, view.column.x, y + 4, view.column.w, 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
         pen_x := view.column.x;
         (* the drawn width is not needed here *)
@@ -240,7 +240,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     hovy: int
 ): void = let
     val k = doc_node_kind_at(d, i)
-    val y = iadd(view.y, docpx_offset(doc_node_top_at(d, i), view.scroll))
+    val y = docpx_window(view.y, doc_node_top_at(d, i), view.scroll)
     val h = docpx_height(doc_node_extent_at(d, i))
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
@@ -258,7 +258,7 @@ in
     if skip then
         ()
     else let
-        val () = draw_arrow(f, r, d, i, view.column.x, y, imax(view.lh, h), hovy, viewmode)
+        val () = draw_arrow(f, r, d, i, view.column.x, y, max(view.lh, h), hovy, viewmode)
     in
         draw_node_content(
             f,
@@ -425,7 +425,7 @@ fun caret_xy{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
@@ -440,5 +440,5 @@ fun caret_xy{nD1,tD1:nat}(
     end else let
         val () = x := colx
     in
-        y := iadd(oy, docpx_offset(doc_line_top(d, doc_line_of(d, doc_caret(d))), scroll))
+        y := docpx_window(oy, doc_line_top(d, doc_line_of(d, doc_caret(d))), scroll)
     end

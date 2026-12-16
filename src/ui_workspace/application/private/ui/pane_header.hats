@@ -476,25 +476,23 @@ end
    UI_DOC_TITLE_SCALE_NUM / UI_DOC_TITLE_SCALE_DEN of the document size by the same
    scaled text path, so a row that measured as fitting is drawn as measured. Byte
    positions are indexed: every scan step moves right and stays inside the title. *)
-(* Rows are 7/4 of the document line; the line height of a font under 100 px times 7 stays far inside int. *)
-fun doc_title_row_h{l:nat}(doc_lh: int(l)): [h:nat] int(h) =
-    ndiv(doc_lh * UI_DOC_TITLE_SCALE_NUM, UI_DOC_TITLE_SCALE_DEN)
+(* The rows of a title: each takes a byte of it, and an untitled note has one. *)
+typedef TitleRows = [c:pos | c <= DOC_PX_ROWS] int(c)
 
-(* A few rows of a few dozen pixels: the product stays far inside int. *)
-fun doc_title_rows_h{c,h:nat}(rows: int(c), row_h: int(h)): [p:nat] int(p) = let
-    prval () = mul_gte_gte_gte{c,h}()
-in
-    rows * row_h
-end
+(* Rows are 7/4 of the document line. *)
+fun doc_title_row_h(doc_lh: PxNat): PxSumNat =
+    quotient(arith_mul(doc_lh, UI_DOC_TITLE_SCALE_NUM), UI_DOC_TITLE_SCALE_DEN)
 
-fun doc_title_block_height{l:nat}{c:pos}(doc_lh: int(l), rows: int(c)): [h:nat] int(h) =
-    UI_DOC_TITLE_TOP_PAD + doc_title_rows_h(rows, doc_title_row_h(doc_lh)) + UI_DOC_TITLE_BOTTOM_PAD
+(* The height of the rows with the pads above and below them. *)
+fun doc_title_extent(doc_lh: PxNat, rows: TitleRows): DocPx =
+    docpx_rows(rows, doc_title_row_h(doc_lh))
+        + llint_of_int(arith_add(UI_DOC_TITLE_TOP_PAD, UI_DOC_TITLE_BOTTOM_PAD))
 
-fun doc_content_top_y{t:int | t >= 72}{l:nat}{c:pos}(
+fun doc_content_top_y{t:nat | t <= PX_SUM_MAX}(
     doc_top: int(t),
-    doc_lh: int(l),
-    rows: int(c)
-): [y:int | y >= 72] int(y) = doc_top + doc_title_block_height(doc_lh, rows)
+    doc_lh: PxNat,
+    rows: TitleRows
+): WindowH = docpx_height(llint_of_int(doc_top) + doc_title_extent(doc_lh, rows))
 
 (* Copies title bytes [st, en) into tmp. *)
 fun doc_title_slice{s,e:nat | s <= e}(t: !Buf, st: int(s), en: int(e), tmp: &Buf >> _): void = let
@@ -640,7 +638,7 @@ fun doc_title_count{s,n,k:nat | s < n} .<n-s>. (
     max_w: int,
     rows: int(k),
     tmp: &Buf >> _
-): [c:nat | c > k] int(c) = let
+): [c:nat | c > k; c <= k + n - s] int(c) = let
     val next = doc_title_skip_spaces(t, doc_title_row_end(f, r, t, st, n, max_w, tmp), n)
 in
     if next < n then
@@ -650,7 +648,7 @@ in
 end
 
 (* Rows the title takes in a column max_w wide; an untitled note keeps one empty row. *)
-fun doc_title_rows(f: !Font, r: !Rend, t: !Buf, max_w: int): [c:pos] int(c) = let
+fun doc_title_rows(f: !Font, r: !Rend, t: !Buf, max_w: int): TitleRows = let
     val n = buf_len(t)
 in
     if n > 0 then let
@@ -740,7 +738,7 @@ fun pane_title_rows(
     tab_idx: int,
     ox: PxSumNat,
     pw: Px
-): [c:pos] int(c) = let
+): TitleRows = let
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
     val column = tab_text_column(f, r, ts, tab_idx, ox, pw)
@@ -751,7 +749,7 @@ in
 end
 
 (* The top of the document body in the pane at ox, pw wide, below its wrapped title. *)
-fun pane_content_top_y{t:int | t >= 72}{l:nat}(
+fun pane_content_top_y{t:nat | t <= PX_SUM_MAX}(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
@@ -759,11 +757,10 @@ fun pane_content_top_y{t:int | t >= 72}{l:nat}(
     ox: PxSumNat,
     pw: Px,
     doc_top: int(t),
-    doc_lh: int(l)
-): [y:int | y >= 72] int(y) =
-    doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
+    doc_lh: PxNat
+): WindowH = doc_content_top_y(doc_top, doc_lh, pane_title_rows(f, r, ts, tab_idx, ox, pw))
 
-fun draw_pane_doc_title{l:nat}(
+fun draw_pane_doc_title(
     f: !Font,
     r: !Rend,
     s: &App_record,
@@ -771,7 +768,7 @@ fun draw_pane_doc_title{l:nat}(
     ox: PxSumNat,
     pw: Px,
     tab_idx: int,
-    doc_lh: int(l)
+    doc_lh: PxNat
 ): void = let
     val doc_top = doc_top_y_of(s)
     var tbuf = buf_make(128)
@@ -780,7 +777,7 @@ fun draw_pane_doc_title{l:nat}(
     val colx = column.x
     val colw = column.w
     val rows = doc_title_rows(f, r, tbuf, colw)
-    val th = doc_title_block_height(doc_lh, rows)
+    val th = docpx_height(doc_title_extent(doc_lh, rows))
     val () = rend_rect(r, ox, doc_top, pw, th, col_bg())
     val () = rend_clip_push(r, ox, doc_top, pw, th)
     var tmp = buf_make(256)

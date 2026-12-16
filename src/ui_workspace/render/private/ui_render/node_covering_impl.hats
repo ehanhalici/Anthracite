@@ -1,7 +1,7 @@
 fun node_covering_impl{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     y: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD
 ): Option_vt(int) = let
     val sn = doc_node_count(d)
@@ -22,7 +22,7 @@ fun click_doc{nD1,tD1:nat}(
     y: int,
     ox: PxSumNat,
     pw: Px,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
@@ -78,7 +78,7 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
@@ -134,7 +134,7 @@ fun point_was_raw_m{i:nat} .<i>. (
     ts: !Tabs,
     idx: int(i),
     y: int,
-    oy: int,
+    oy: WindowY,
     lh: PxSumNat,
     viewmode: ViewMode
 ): bool =

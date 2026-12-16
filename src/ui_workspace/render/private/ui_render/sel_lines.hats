@@ -5,7 +5,7 @@ fun draw_selection{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ): void =
@@ -51,7 +51,7 @@ fun draw_caret{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     shape: CaretShape,
@@ -154,7 +154,7 @@ in
     if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
         ()
     else let
-        val fy = iadd(view.y, docpx_offset(doc_line_top(d, fl), view.scroll))
+        val fy = docpx_window(view.y, doc_line_top(d, fl), view.scroll)
         val fh = max(view.lh, docpx_height(doc_line_extent(d, fl)))
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
@@ -266,7 +266,7 @@ fun draw_guide_at{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     p: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     yy: int,
     step: int,
@@ -295,7 +295,7 @@ fun draw_guides_m
     k: int(k),
     indent: int(s),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     yy: int,
     step: int,
@@ -336,7 +336,7 @@ fun draw_line_guides{nD1,tD1:nat}(
     line: int,
     indent: IndentSpaces,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     yy: int,
     step: int,
@@ -377,9 +377,9 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     line: int(l),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
-    ph: int,
+    ph: PxNat,
     caret: GutterCaret,
     guides: GuideMode,
     indent: IndentSpaces,
@@ -388,11 +388,15 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     val step = docpx_height(doc_line_extent(d, line))
 in
     if step > 0 then let
-        val yy = iadd(oy, docpx_offset(doc_line_top(d, line), scroll))
+        (* how far the line is below the view's top *)
+        val below = docpx_offset(doc_line_top(d, line), scroll)
     in
-        if ilt(yy, isub(oy, step)) orelse igt(yy, iadd(oy, ph)) then
+        if below < 0 - step then
+            ()
+        else if below > ph then
             ()
         else let
+            val yy = docpx_window(oy, doc_line_top(d, line), scroll)
             val () =
                 case+ guides of
                 | GuidesOn() =>
@@ -412,9 +416,9 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     li: int(i),
     en: int(n),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
-    ph: int,
+    ph: PxNat,
     caret: GutterCaret,
     guides: GuideMode,
     indent: IndentSpaces,
@@ -446,8 +450,8 @@ fun draw_line_gutter{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
-    ph: int,
+    oy: WindowY,
+    ph: PxNat,
     scroll: DocYD,
     lh: PxSumNat,
     caret: GutterCaret,
@@ -487,7 +491,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     ph: PxNat,
     scroll: DocY,
@@ -577,7 +581,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     ph: PxNat,
     scroll: DocY,
@@ -652,7 +656,7 @@ fun draw_document_scrolled{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     ph: PxNat,
     scroll: DocY,

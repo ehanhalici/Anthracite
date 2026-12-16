@@ -17,7 +17,14 @@ end
 
 (* An image that is missing or cannot be decoded is named in its box, never
    left as a blank frame. *)
-fun draw_missing_image(f: !Font, r: !Rend, shown: !Buf, colx: int, y: int, dh: int): void = let
+fun draw_missing_image(
+    f: !Font,
+    r: !Rend,
+    shown: !Buf,
+    colx: int,
+    y: WindowY,
+    dh: WindowH
+): void = let
     var name = buf_make(64)
     val () = base_name(shown, name)
     var msg = buf_make(64)
@@ -27,11 +34,11 @@ fun draw_missing_image(f: !Font, r: !Rend, shown: !Buf, colx: int, y: int, dh: i
     val () = buffer_append_string(msg, "]")
     val n = buf_len(msg)
     val w = arith_add(font_width_buf(f, r, msg, n), 16)
-    val bh = imax(24, imin(dh, 48))
+    val bh = max(24, min(dh, 48))
     val () = rend_rect(r, colx, y, w, bh, col_side())
     val () = ui_draw_border(r, colx, y, w, bh, 1, col_line())
     val () = (* the drawn width is not needed here *)
-        seen_int(font_draw_buf(f, r, iadd(colx, 8), iadd(y, 4), msg, n, col_muted()))
+        seen_int(font_draw_buf(f, r, iadd(colx, 8), y + 4, msg, n, col_muted()))
 in
     buf_free(msg)
 end
@@ -43,8 +50,8 @@ fun draw_image_quad(
     shown: !Buf,
     colw: PxNat,
     colx: int,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     req_w: ImageSide,
     req_h: ImageSide,
     fit: ImageFit
@@ -56,7 +63,7 @@ fun draw_image_quad(
     (* sized as bind_image_size laid it out: fitted to a box, narrower by the same factor *)
     val boxed = image_box_size(column_w, calc_image_dh(ih, iw, req_h, column_w), fit)
     val dw = boxed.w
-    val dh = (if igt(h, 0) then h else boxed.h)
+    val dh = (if h > 0 then h else boxed.h): WindowH
 in
     if texture_is_valid(tex) then
         rend_quad(r, tex, ShadeRgba, colx, y, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
@@ -74,8 +81,8 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     i: int(ix),
     colw: PxNat,
     colx: int,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     vault: !Buf,
     c: &Cache >> _
 ): void = let
@@ -128,7 +135,7 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     node: int,
     child: !DocOf(nD2, tD2),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     ph: int,
@@ -144,33 +151,37 @@ fun draw_embed_contents{nD1,tD1:nat}(
     child: !DocOf(nD1, tD1),
     target: AnchorTarget,
     x: int,
-    y: int,
+    y: WindowY,
     width: PxNat,
     colw: PxNat,
-    height: int,
-    viewport_y: int,
-    viewport_h: int,
+    height: WindowH,
+    viewport_y: WindowY,
+    viewport_h: WindowH,
     lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    val top = imax(y, viewport_y)
-    val bottom = imin(iadd(y, height), iadd(viewport_y, viewport_h))
-    val scroll =
-        doc_line_top(child, doc_line_of(child, target.start)) + llint_of_any_int(isub(top, y))
+    val top = max(y, viewport_y)
+    val above = llint_of_int(top) - llint_of_int(y)
+    val scroll = doc_line_top(child, doc_line_of(child, target.start)) + above
+    (* what is left of the frame and of the viewport from that top down *)
+    val room = min(
+        llint_of_int(height) - above,
+        llint_of_int(viewport_y) + llint_of_int(viewport_h) - llint_of_int(top)
+    )
     val view = @{
         x = x,
         y = top,
         w = width,
         (* clamp: an embed outside the viewport has no row in it, and is not drawn *)
-        h = max(0, docpx_offset(llint_of_any_int(bottom), llint_of_any_int(top))),
+        h = max(0, docpx_offset(room, 0LL)),
         scroll = scroll,
         column = @{x = embed_text_x(f, x), w = colw},
         lh = lh
     }: ReadView
 in
-    if ile(bottom, top) then
+    if room <= 0LL then
         ()
     else if not(target.found) then
         draw_missing_embed(f, r, x, y)
@@ -197,14 +208,14 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     val colx = embed_text_x(f, x)
     val width = box.textw
     val child_colw = box.colw
-    val above = docpx_offset(llint_of_any_int(view.y), llint_of_any_int(box.contenty))
+    val above = docpx_offset(llint_of_int(view.y), llint_of_int(box.contenty))
     val previous = work_paint_scope(c, above, view.h)
     val height = prepare_embedded_view(f, child, c, r, vault, path, view.lh, width, scope, anchor)
     val () = work_set_scope(c, previous)
     val target = embedded_target(child, scope, anchor)
     val content_height = embedded_target_height(child, target, view.lh)
     val content_y = box.contenty
-    val content_h = imax(view.lh, isub(box.h, EMBED_FRAME_PADDING_PIXELS))
+    val content_h = max(view.lh, box.h - EMBED_FRAME_PADDING_PIXELS)
     val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(view.lh, content_height)))
     val () = rend_clip_push(r, x, content_y, box.w, content_h)
     val () = draw_embed_selection(
@@ -230,7 +241,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         content_y,
         child_colw,
         width,
-        imin(content_h, content_height),
+        min(content_h, content_height),
         view.y,
         view.h,
         view.lh,
@@ -328,8 +339,8 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     view: ReadView,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _

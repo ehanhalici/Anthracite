@@ -7,7 +7,7 @@ staload "data_font/resources/font.sats"
 
 typedef VisualPoint = @{
     x = int,
-    y = int
+    y = WindowY
 }
 
 (* The caret's visual row in document pixels: its top y (the line's y, the row's top pad and
@@ -29,7 +29,7 @@ fun visual_caret_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: int,
     scratch: &Buf >> _
@@ -39,7 +39,7 @@ fun visual_offset_point{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     offset: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ): VisualPoint
@@ -50,7 +50,7 @@ fun visual_click_source{nD1,tD1:nat}(
     x: int,
     y: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: int,
     scratch: &Buf >> _

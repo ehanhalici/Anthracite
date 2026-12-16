@@ -105,7 +105,7 @@ fun selection_node{nD1,tD1:nat}(
    laid out at textw. *)
 typedef EmbedHitBox = @{
     x = int,
-    y = int,
+    y = WindowY,
     width = int,
     textw = PxPos,
     scroll = DocYD,
@@ -147,7 +147,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
     val target = embedded_target(child, embed_scope(parent, node), anchor)
     val scroll = doc_line_top(child, doc_line_of(child, target.start))
     val content_h = embedded_target_height(child, target, box.lh)
-    val hit_y = imin(isub(iadd(box.y, content_h), 1), imax(box.y, y))
+    val hit_y = imin(box.y + (content_h - 1), imax(box.y, y))
     val raw = visual_click_source(
         f,
         child,
@@ -240,7 +240,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     nx: int(nx),
     ox: PxSumNat,
     width: Px,
-    top: int,
+    top: WindowY,
     scroll: DocYD,
     lh: PxSumNat
 ): EmbedHitBox =
@@ -253,7 +253,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             ox,
             width,
             doc_text_colx(f, r, parent, ox, width),
-            iadd(top, docpx_offset(doc_node_top_at(parent, nx), scroll)),
+            docpx_window(top, doc_node_top_at(parent, nx), scroll),
             docpx_height(doc_node_extent_at(parent, nx)),
             lh
         ),
@@ -338,7 +338,7 @@ fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     y: int,
     ox: PxSumNat,
     width: Px,
-    top: int,
+    top: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,

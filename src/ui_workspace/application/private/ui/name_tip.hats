@@ -331,17 +331,19 @@ fun name_tip_box{k:nat | k <= SZ_MAX}(
     val room = name_tip_text_room(w)
     val @(lines, widest) = name_tip_measure(bytes, f, r, text, 0, room, seg, 0, 0)
     val bw = arith_add(widest, arith_mul(NAME_TIP_PAD_X, 2))
-    val bh = iadd(imul(lines, font_line_h(f)), arith_mul(NAME_TIP_PAD_Y, 2))
+    val pads = arith_mul(NAME_TIP_PAD_Y, 2)
+    val bh = docpx_height(docpx_rows(lines, font_line_h(f)) + llint_of_int(pads))
     val px = max(
         NAME_TIP_MARGIN,
         min(arith_sub(tip.x, NAME_TIP_PAD_X), arith_sub(w, arith_add(bw, NAME_TIP_MARGIN)))
     )
     val below = arith_add(tip.bottom, 4)
-    val py =
-        if ile(iadd(below, bh), arith_sub(h, NAME_TIP_MARGIN)) then
+    val py = (
+        if below <= arith_sub(arith_sub(h, NAME_TIP_MARGIN), bh) then
             below
         else
-            imax(NAME_TIP_MARGIN, isub(tip.top, iadd(bh, 4)))
+            max(NAME_TIP_MARGIN, arith_sub(arith_sub(tip.top, bh), 4))
+    ): [v:nat | v <= 2 * SEARCH_PX_MAX + 8] int(v)
     val () = ui_draw_shadow(r, px, py, bw, bh, 6)
     val () = rend_rrect_ex(
         r,

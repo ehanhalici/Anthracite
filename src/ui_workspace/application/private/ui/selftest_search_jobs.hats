@@ -100,6 +100,15 @@ in
     finished andalso ieq(rows, 3) andalso stable andalso raw
 end
 
+(* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000). *)
+fun selftest_px{y:nat | y <= 1000} .<1000-y>. (v: int, y: int(y)): [p:nat | p <= 1000] int(p) =
+    if y >= 1000 then
+        0
+    else if ieq(y, v) then
+        y
+    else
+        selftest_px(v, arith_add(y, 1))
+
 fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend): bool = let
     val () = s.now := ingress_now(pf | )
     val () = rend_begin(r, 800, 600)
@@ -108,7 +117,7 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
     val second = arith_add(g.resultsTop, arith_mul(2, g.rowHeight))
     val old = s.tabs
     val () = s.tabs := TNil()
-    val clicked = handle_search_click(pf | s, old, 40, arith_add(second, 1))
+    val clicked = handle_search_click(pf | s, old, 40, selftest_px(arith_add(second, 1), 0))
     val empty = s.tabs
     val () = s.tabs := clicked
     val () = tabs_free(empty)

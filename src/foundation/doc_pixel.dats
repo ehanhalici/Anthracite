@@ -11,17 +11,21 @@ staload "foundation/doc_pixel.sats"
 
 implement{} llint_of_int{v}(v) = g1int2int_int_llint(v)
 
-implement{} docpx_offset{a,b}(y, from) = let
-    val off = llint_sub(y, from)
-in
-    (* clamp: a y more than 2^30 pixels above or below the view is outside every window *)
-    if off > 1073741824LL then
+(* clamp: a distance past 2^30 pixels either way is outside every window *)
+fn{} window_cut{v:int | I64_MIN + 1073741824 <= v; v <= I64_MAX - 1073741824}(
+    v: llint(v)
+):<> WindowY =
+    if v > 1073741824LL then
         1073741824
-    else if llint_add(off, 1073741824LL) < 0LL then
+    else if llint_add(v, 1073741824LL) < 0LL then
         arith_sub(0, 1073741824)
     else
-        int_of_llint(off)
-end
+        int_of_llint(v)
+
+implement{} docpx_offset{a,b}(y, from) = window_cut(llint_sub(y, from))
+
+implement{} docpx_window{t,a,b}(top, y, scroll) =
+    window_cut(llint_add(llint_of_int(top), llint_sub(y, scroll)))
 
 (* clamp: a height past 2^30 pixels reaches below every window *)
 implement{} docpx_height{h}(h) =

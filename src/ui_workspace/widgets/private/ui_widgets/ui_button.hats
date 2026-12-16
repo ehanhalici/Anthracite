@@ -52,9 +52,9 @@ fun scroll_thumb_width{w:int}(w: int(w), wide: Toggle): [t:int | t <= w; t == w 
 fun scroll_thumb_draw_v(
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
-    thumb_off: int,
+    thumb_off: ThumbOff(UI_PX_MAX),
     thumb_len: int,
     thumb_col: uint,
     wide: Toggle
@@ -63,7 +63,7 @@ fun scroll_thumb_draw_v(
     val tx = x + (w - tw - 2)
     val rad = max(1, arith_div(tw, 2))
 in
-    rend_rrect(r, tx, iadd(y, thumb_off), tw, thumb_len, rad, thumb_col)
+    rend_rrect(r, tx, y + thumb_off, tw, thumb_len, rad, thumb_col)
 end
 
 (* The thumb's length on a track: vis of total of it. *)
@@ -92,9 +92,9 @@ fun halved_pair{s,m:nat | s <= m; 0 < m; m <= DOC_PX_MAX + DOC_PX_MAX} .<m>. (
     else
         halved_pair(s / 2LL, m / 2LL)
 
-implement scroll_thumb{t,v}(track, total, vis, scroll) = let
+implement scroll_thumb{h}{t,v}(track, total, vis, scroll) = let
     val len = thumb_length(track, total, vis)
-    val free = llint_of_any_int(track) - llint_of_int(len)
+    val free = llint_of_int(track) - llint_of_int(len)
     val most = total - vis
     (* clamp: a scroll position above the top or past the end is clipped to [0, most] *)
     val shown = (
@@ -154,28 +154,20 @@ implement ui_scroll_bar(
         else if total_len <= vis then
             ()
         else let
-            val thumb =
-                scroll_thumb(if is_vertical(is_vert) then h else w, total_len, vis, scroll_pos)
+            val track = (if is_vertical(is_vert) then h else w): UiLen
+            val thumb = scroll_thumb(track, total_len, vis, scroll_pos)
             val thumb_col = look_color(
                 widget_look(is_dragging, is_hover),
                 col_accent(),
                 col_muted(),
                 col_scroll_thumb()
             )
-            val hth = imax(2, isub(h, 2))
+            val hth = max(2, h - 2)
         in
             if is_vertical(is_vert) then
                 scroll_thumb_draw_v(r, x, y, w, thumb.off, thumb.len, thumb_col, toggle_of(active))
             else
-                rend_rrect(
-                    r,
-                    iadd(x, thumb.off),
-                    iadd(y, 1),
-                    thumb.len,
-                    hth,
-                    idiv(hth, 2),
-                    thumb_col
-                )
+                rend_rrect(r, x + thumb.off, y + 1, thumb.len, hth, hth / 2, thumb_col)
         end
 in
 end
@@ -186,7 +178,7 @@ fun line_edit_selection(
     f: !Font,
     r: !Rend,
     x: UiIn,
-    y: int,
+    y: UiY,
     h: UiLen,
     pad_l: UiPad,
     b: !Buf,
@@ -229,7 +221,7 @@ fun line_edit_draw_box(
     f: !Font,
     r: !Rend,
     x: UiX,
-    y: int,
+    y: UiY,
     w: UiLen,
     h: UiLen,
     pad_l: UiPad,
@@ -240,10 +232,10 @@ fun line_edit_draw_box(
     placeholder: string
 ): void = let
     val n = buf_len(b)
-    val ty = centered_from(y, h, font_line_h(f))
+    val ty = centered_at(y, h, font_line_h(f))
     (* clamp: a box narrower than its padding still gets a one-pixel view *)
     val view_w = max(1, w - pad_l - 6)
-    val () = rend_clip_push(r, x + pad_l, iadd(y, 2), view_w, max(1, h - 4))
+    val () = rend_clip_push(r, x + pad_l, y + 2, view_w, max(1, h - 4))
     val caret_x = (
         if is_on(is_focused) then
             line_edit_caret_offset(f, r, b, cursor, n)
@@ -316,7 +308,7 @@ implement ui_search_input_draw(f, r, x, y, w, h, b, cursor, mark, is_focused, pl
             col_accent_hi()
         else
             col_muted()
-    val iy = centered_from(y, h, 12)
+    val iy = centered_at(y, h, 12)
     val () = ui_draw_icon(f, r, UI_ICON_SEARCH, x + 10, iy, 12, ic)
 in
     line_edit_draw_box(f, r, x, y, w, h, 28, b, cursor, mark, is_focused, placeholder)
@@ -334,7 +326,7 @@ implement ui_pane_draw_header(f, r, x, y, w, title, has_close) = let
     val () = rend_rect(r, x, arith_add(y, bar_h - 1), w, 1, col_line())
     val pr = (if is_on(has_close) then 26 else 10): UiPad
     val () = ui_draw_fitted_text(f, r, x, y, w, bar_h, 10, pr, Off, title, col_heading())
-    val ty = centered_from(y, bar_h, font_line_h(f))
+    val ty = centered_at(y, bar_h, font_line_h(f))
     val () =
         if is_on(has_close) then let
             val () = draw_s(f, r, arith_sub(arith_add(x, w), 18), ty, "x", col_muted())
@@ -390,7 +382,7 @@ implement ui_icon_button(f, r, icon, text, x, y, w, h, is_active, is_hover) = le
     val text_col = look_color(look, col_white(), col_heading(), col_text())
     val () =
         if igt(icon, 0) then
-            ui_draw_icon(f, r, icon, x + 8, centered_from(y, h, 12), 12, icon_col)
+            ui_draw_icon(f, r, icon, x + 8, centered_at(y, h, 12), 12, icon_col)
         else
             ()
     val pl = (if igt(icon, 0) then 26 else 8): UiPad
@@ -410,7 +402,7 @@ implement ui_icon_only_button(f, r, icon, x, y, sz, is_active, is_hover) = let
         look_color(widget_look(is_active, is_hover), col_accent_hi(), col_heading(), col_muted())
     val isz = max(10, sz / 2)
 in
-    ui_draw_icon(f, r, icon, centered_at(x, sz, isz), centered_from(y, sz, isz), isz, icol)
+    ui_draw_icon(f, r, icon, centered_at(x, sz, isz), centered_at(y, sz, isz), isz, icol)
 end
 
 (* What one half of the segmented pair shows: the active half wins over a hovered one. *)
@@ -418,7 +410,7 @@ fun draw_seg_half{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     sx: int(x),
-    sy: int,
+    sy: UiY,
     sw: int(w),
     sh: UiLen,
     lbl: string,
@@ -445,7 +437,7 @@ implement ui_segmented_pair(f, r, x, y, w, h, left_lbl, right_lbl, right_active,
     val sh = max(1, h - 6)
     val lx = x + 3
     val rx = lx + hw
-    val sy = iadd(y, 3)
+    val sy = y + 3
     val left_state =
         if is_on(right_active) then (
             if ieq(hover_idx, 0) then

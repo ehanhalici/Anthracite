@@ -60,7 +60,7 @@ fun link_spot_embed{n,t:nat}(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     scroll: DocYD,
     lh: PxSumNat,
@@ -110,7 +110,7 @@ fun link_spot_doc{n,t:nat}(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     scroll: DocYD,
     lh: PxSumNat,
@@ -140,7 +140,7 @@ fun link_spot_m{i:nat} .<i>. (
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     vault: !Buf,
@@ -433,7 +433,7 @@ fun peek_doc_selected{nD1,tD1:nat}(child: !DocOf(nD1, tD1)): bool =
    (below the box's pad), how far it is scrolled up and its line height. *)
 typedef PeekText = @{
     colx = int,
-    top = int,
+    top = WindowY,
     scroll = DocYD,
     lh = int
 }
@@ -788,7 +788,7 @@ end
 fun peek_view(
     f: !Font,
     bx: Px,
-    top: int,
+    top: WindowY,
     bw: PxNat,
     inner: PxSumNat,
     width: PxNat,

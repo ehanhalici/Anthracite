@@ -442,15 +442,6 @@ macdef PEEK_WORD_AT = 34
 macdef PEEK_WORD_END = 39
 macdef PEEK_LINK_AT = 12
 
-(* v as a window coordinate: the first y from y on that equals it (0 when none up to 1000). *)
-fun selftest_peek_px{y:nat | y <= 1000} .<1000-y>. (v: int, y: int(y)): [p:nat | p <= 1000] int(p) =
-    if y >= 1000 then
-        0
-    else if ieq(y, v) then
-        y
-    else
-        selftest_peek_px(v, arith_add(y, 1))
-
 (* The window point inside the glyph that starts at offset at of the held note, in the box drawn
    last (its text at the box's left plus the embed's inset, below the box's pad of 8, scrolled
    as the box is). *)
@@ -479,7 +470,7 @@ fun peek_point_of(f: !Font, a: !App, at: int): @(Px, Px) =
             val () = font_set_px(f, s.fontpx)
             prval () = fold@(a)
         in
-            @(arith_add(selftest_peek_px(p.x, 0), 2), arith_add(selftest_peek_px(p.y, 0), 6))
+            @(arith_add(selftest_px(p.x, 0), 2), arith_add(selftest_px(p.y, 0), 6))
         end
 
 fun peek_mods(ctrl: bool, shift: bool): Mods = @{ctrl = ctrl, shift = shift, alt = false}

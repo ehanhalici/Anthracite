@@ -78,8 +78,8 @@ typedef EmbedBox = @{
     x = int,
     y = int,
     w = int,
-    h = int,
-    contenty = int,
+    h = WindowH,
+    contenty = WindowY,
     colw = PxPos,
     textw = PxPos
 }
@@ -94,8 +94,8 @@ fun embed_box{nD1,tD1:nat}(
     ox: int,
     pw: int,
     colx: int,
-    y: int,
-    h: int,
+    y: WindowY,
+    h: WindowH,
     lh: PxSumNat
 ): EmbedBox = let
     val indent = embed_box_indent(f, r, d, i)
@@ -106,9 +106,9 @@ in
     in
         @{
             x = x,
-            y = isub(y, EMBED_FRAME_INSET_PIXELS),
+            y = y - EMBED_FRAME_INSET_PIXELS,
             w = w,
-            h = imax(lh + EMBED_FRAME_PADDING_PIXELS, h),
+            h = max(lh + EMBED_FRAME_PADDING_PIXELS, h),
             contenty = y,
             colw = w,
             textw = embed_text_width(f, r, w)
@@ -119,9 +119,9 @@ in
     in
         @{
             x = x,
-            y = isub(y, EMBED_FRAME_INSET_PIXELS),
+            y = y - EMBED_FRAME_INSET_PIXELS,
             w = w,
-            h = imax(lh + EMBED_FRAME_PADDING_PIXELS, h),
+            h = max(lh + EMBED_FRAME_PADDING_PIXELS, h),
             contenty = y,
             colw = textw,
             textw = textw

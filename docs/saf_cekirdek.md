@@ -392,7 +392,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     yok sayılır (tarama en çok 6 düzey yazar).
   - Bileşenler genişliği, yüksekliği, iç boşluğu ve simge boyunu tipli alır (`UiLen`, `UiPad`, `PxNat`);
     negatif iç boşluğun iki günlüğü (`ui_draw_fitted`) ve negatif uzunluğunki (`fit_str_bytes`) kalktı.
-    Metni olmayan ya da yeri kalmayan kutu bir şey çizmez. `x`/`y` çağıranlar tiplenene kadar düz `int`.
+    Metni olmayan ya da yeri kalmayan kutu bir şey çizmez. Yer de tipli: `UiX`, `UiY`, `UiIn`.
   - Görsel satır tablosu (`visual_rows`): satır sayısı, konumlar, yükseklik ve taban çizgisi tipli. Kayıt
     okunurken bir kez denetlenir; hiçbir yazıcının üretmediği bozuk kayıt `broken_record` ile günlüklenir ve
     satır yok sayılır. Birleştirmede tabloya sığmayan satır kopyalanmaz, `rows_full` günlüğü yazılır
@@ -400,7 +400,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 - **Matematik kutusunun üst sınırı (2026-12-16, kullanıcı onaylı):** Bir formülün ve içindeki her kutunun
   genişliği, üstü ve altı en çok `PX_MAX` (2^24 piksel). Aşan kutu bu sınırda kesilir (`mbox_make`); önceden
   toplam sürüyordu ve `int` taşabilirdi. Sınırın altında ölçü ve çizim aynı. Bu sınırla `math_layout.hats`in
-  bütün iç hesapları kanıtlı; yalnız formülün ekrandaki yerine eklenen dört toplam düz `int`.
+  bütün iç hesapları kanıtlı; yalnız formülün yatay yerine eklenen iki toplam düz `int`.
   Tipte imkânsız olan `math_stroke negative_rows` günlüğü kalktı.
 - **Görsel boyutunun üst sınırı (2026-12-16, kullanıcı onaylı):** En boy oranıyla hesaplanan kenar en çok
   `PX_MAX` (2^24 piksel); aşan kenar bu sınırda kesilir (`image_scaled`). Önceden çarpım `int` taşabilirdi.
@@ -428,6 +428,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     düğüm başına 4 bayt harcardı.
   - Bir satırın görsel satır sayısı baytlarının izin verdiğini aşarsa sayı reddedilir (`beyond_line_bytes`)
     ve boy metinden hesaplanır.
+- **Ekrandaki dikey yer tipli (2026-12-16, kullanıcı onaylı sınır):** Fare ve pencere koordinatları zaten
+  `px_gate` ile ±2^24 pikselde süzülüyordu (aşan olay günlüklenip atılır); sınır artık çizim ve tıklama
+  kodunda tiple taşınır.
+  - Bir belge ya da içerik yeri pencereye `docpx_window` ile geçer (`WindowY`, ±2^30). Daha uzağı o uzaklıkta
+    kesilir; iç içe gömmeler de bu aralıkta kalır. Yakın yerlerde sonuç aynıdır.
+    Önceden yalnız kaydırma farkı kesilir, belgenin üst kenarı sonra eklenirdi: 2^30'dan uzak bir satırın
+    yeri o kenar kadar kaydı (`scroll_past_int` beklentisi, kullanıcı onaylı).
+  - Ayarlar penceresinin içerik boyu 64 bitte toplanır, 2^30 pikselde kesilir. Birleştirme penceresinin
+    saklanan satır yerleri `int` kalır; yalnız ekrana geçişi `docpx_window` iledir.
+  - Not başlığının yüksekliği ve belgenin üst kenarı 2^30 pikselde kesilir (`docpx_height`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

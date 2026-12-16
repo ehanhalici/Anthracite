@@ -80,12 +80,17 @@ in
     s.vault_select := On
 end
 
-fun button_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
+fun button_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
     in_rect(x, y, g.cx, top, min(g.button_w, g.cw), g.btn_h)
 
 (* -1, 0 or 1: the stepper button under the press. *)
-fun step_pressed(g: SettingsGeo, top: int, x: int, y: int): [d:int | ~1 <= d; d <= 1] int(d) = let
-    val by = iadd(top, 6)
+fun step_pressed(
+    g: SettingsGeo,
+    top: WindowY,
+    x: int,
+    y: int
+): [d:int | ~1 <= d; d <= 1] int(d) = let
+    val by = arith_add(top, 6)
 in
     if in_rect(x, y, step_minus_x(g), by, g.btn_h, g.btn_h) then
         ~1
@@ -95,15 +100,15 @@ in
         0
 end
 
-fun switch_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
-    in_rect(x, y, switch_x(g), iadd(top, 6), g.switch_w, g.btn_h)
+fun switch_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
+    in_rect(x, y, switch_x(g), arith_add(top, 6), g.switch_w, g.btn_h)
 
-fun slider_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
+fun slider_pressed(g: SettingsGeo, top: WindowY, x: int, y: int): bool =
     in_rect(
         x,
         y,
         g.cx,
-        isub(slider_track_y(g, top), SETTINGS_SLIDER_HIT_PAD),
+        arith_sub(slider_track_y(g, top), SETTINGS_SLIDER_HIT_PAD),
         arith_add(settings_slider_w(g), 1),
         SETTINGS_SLIDER_HIT_H
     )
@@ -136,7 +141,7 @@ fun press_choice(
     pf: !Ingress | s: &App_record >> _,
     g: SettingsGeo,
     o: Opt,
-    top: int,
+    top: WindowY,
     x: SettingsSum,
     y: int
 ): void =
@@ -210,7 +215,7 @@ fun press_item(
     pf: !Ingress | s: &App_record >> _,
     g: SettingsGeo,
     it: SetItem,
-    top: int,
+    top: WindowY,
     x: SettingsSum,
     y: int
 ): void =
@@ -258,27 +263,28 @@ fun press_item(
             ()
     | ItemKeyRow() => ()
 
-fun press_items_from{k:nat} .<k>. (
+fun press_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     pf: !Ingress | left: int(k),
     s: &App_record >> _,
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     i: int,
-    top: int,
+    at: llint(a),
     x: SettingsSum,
-    y: int
+    y: DragPos
 ): void =
     if left = 0 then
         ()
     else let
         val it = settings_item(s, i)
         val h = item_height(f, r, g, it)
+        val top = docpx_window(g.cy, at, llint_of_any_int(s.settings_scroll))
     in
-        if ige(y, top) andalso ilt(y, iadd(top, h)) then
+        if y >= top andalso arith_sub(y, h) < top then
             press_item(pf | s, g, it, top, x, y)
         else
-            press_items_from(pf | left - 1, s, f, r, g, iadd(i, 1), iadd(top, h), x, y)
+            press_items_from(pf | left - 1, s, f, r, g, iadd(i, 1), at + llint_of_int(h), x, y)
     end
 
 (* The category of the left column under (x, y), ~1 when none. *)
@@ -316,7 +322,7 @@ fun settings_scroll_press(
     r: !Rend,
     g: SettingsGeo,
     s: &App_record >> _,
-    y: int
+    y: DragPos
 ): void = let
     val track = settings_scroll_track(f, r, g, s)
     val p = scrollbar_press(track, llint_of_any_int(s.settings_scroll), y)
@@ -337,7 +343,7 @@ fun settings_press_content(
     r: !Rend,
     g: SettingsGeo,
     x: SettingsSum,
-    y: int
+    y: DragPos
 ): void =
     if ige(x, arith_sub(arith_add(g.mx, g.dw), SETTINGS_BAR_W))
         andalso igt(settings_content_h(f, r, g, s), g.ch)
@@ -348,10 +354,10 @@ fun settings_press_content(
     end else if ilt(x, arith_sub(g.cx, 9)) then
         ()
     else let
-        val n = tab_ix(settings_count(s))
+        val n = settings_items(s)
     in
         if n >= 0 then
-            press_items_from(pf | n, s, f, r, g, 0, isub(g.cy, s.settings_scroll), x, y)
+            press_items_from(pf | n, s, f, r, g, 0, 0LL, x, y)
         else
             ()
     end

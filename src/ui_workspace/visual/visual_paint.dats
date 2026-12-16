@@ -53,9 +53,25 @@ fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey):
     | RuleUnder() => thicker(height, row, body)
     | RuleMiddle() => thicker(height, row, body)
 
-(* The top of a visual row in the window. *)
-fun row_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow, place: PaintPlace): int =
-    iadd(place.y, docpx_offset(visual_row_top(d, row), place.scroll))
+(* Where the rows are painted: the document's place, and how far below its row's top a band is. *)
+typedef RowPlace = @{
+    x = int,
+    y = WindowY,
+    scroll = DocYD,
+    h = int,
+    down = PxSumNat
+}
+
+fun rows_place(place: PaintPlace, down: PxSumNat): RowPlace =
+    @{x = place.x, y = place.y, scroll = place.scroll, h = place.h, down = down}
+
+(* The top of a visual row's paint in the window. *)
+fun row_y{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    row: VisualRow,
+    place: RowPlace
+): [v:int | ~WINDOW_Y_MAX <= v; v <= WINDOW_Y_MAX + PX_SUM_MAX] int(v) =
+    docpx_window(place.y, visual_row_top(d, row), place.scroll) + place.down
 
 (* The projected bytes a paint covers. *)
 typedef RowRange = @{
@@ -72,7 +88,7 @@ fun fixed_row{nD1,tD1:nat}(
     range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
-    place: PaintPlace,
+    place: RowPlace,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -98,8 +114,7 @@ in
             height = sel_h,
             style = paint.style
         }
-        val y = row_y(d, row, place)
-        val y = g0int_add(y, rule_offset(rule, row, body))
+        val y = row_y(d, row, place) + rule_offset(rule, row, body)
     in
         if ilt(a, b) then
             visual_plan_paint(f, r, rows, i, operation, place.x, y, c, scratch)
@@ -117,7 +132,7 @@ fun row_paint{nD1,tD1:nat}(
     range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
-    place: PaintPlace,
+    place: RowPlace,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -148,7 +163,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
     range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
-    place: PaintPlace,
+    place: RowPlace,
     c: uint,
     scratch: &Buf >> _,
     widest: [w:nat] int(w)
@@ -161,16 +176,17 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
         if not(ok) then
             widest
         else let
-            val y = row_y(d, row, place)
+            (* how far the row is below the view's top *)
+            val below = docpx_offset(visual_row_top(d, row), place.scroll)
         in
-            if ige(row.start, range.finish) orelse igt(y, iadd(place.y, place.h)) then
+            if ige(row.start, range.finish) orelse igt(below, place.h) then
                 widest
             else let
                 (* a hidden line (no height) or a row outside the view paints nothing *)
                 val width = (
                     if doc_line_extent(d, row.line) <= 0LL
-                        orelse ilt(iadd(y, row.height), place.y)
-                        orelse igt(y, iadd(place.y, place.h))
+                        orelse below + row.height < 0
+                        orelse igt(below, place.h)
                     then
                         0
                     else
@@ -205,7 +221,7 @@ fun paint_rule{nD1,tD1:nat}(
     b: int,
     operation: TextPaint,
     rule: VisualRule,
-    place: PaintPlace,
+    place: RowPlace,
     c: uint,
     scratch: &Buf >> _
 ): [r:nat] int(r) = let
@@ -232,7 +248,7 @@ fun paint{nD1,tD1:nat}(
     a: int,
     b: int,
     operation: TextPaint,
-    place: PaintPlace,
+    place: RowPlace,
     c: uint,
     scratch: &Buf >> _
 ): [r:nat] int(r) = paint_rule(f, r, d, rows, a, b, operation, RuleNone(), place, c, scratch)
@@ -251,7 +267,7 @@ implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
                 a,
                 b,
                 PaintGlyphsOf(@{start = a, finish = b}, face),
-                place,
+                rows_place(place, 0),
                 c,
                 scratch
             )
@@ -283,7 +299,7 @@ implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
                     a,
                     b,
                     PaintSelection(@{start = a, finish = b}, 0),
-                    @{x = colx, y = oy, scroll = scroll, h = WORD16_MODULUS},
+                    @{x = colx, y = oy, scroll = scroll, h = WORD16_MODULUS, down = 0},
                     col_sel(),
                     scratch
                 ))
@@ -309,7 +325,7 @@ implement visual_draw_band(f, r, d, a, b, place, offset, height, c, scratch) = l
                 a,
                 b,
                 PaintSelection(@{start = a, finish = b}, height),
-                @{x = place.x, y = iadd(place.y, offset), scroll = place.scroll, h = place.h},
+                rows_place(place, offset),
                 c,
                 scratch
             ))
@@ -347,7 +363,7 @@ fun leaf_rule{nD1,tD1:nat}(
                 b,
                 PaintSelection(@{start = a, finish = b}, thickness),
                 rule,
-                place,
+                rows_place(place, 0),
                 c,
                 scratch
             ))

@@ -75,7 +75,7 @@ fun link_drawn_at{n,t:nat}{k:nat | k < n}(
     x: int,
     top: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ): LinkUnder(n) = let
@@ -114,7 +114,7 @@ fun link_under_before{n,t:nat}(
     x: int,
     top: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
 ): LinkUnder(n) = let
@@ -134,7 +134,7 @@ fun link_under{n,t:nat}(
     x: int,
     y: int,
     colx: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     lh: int,
     scratch: &Buf >> _
@@ -168,7 +168,7 @@ fun link_press_doc{n,t:nat}(
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     scroll: DocYD,
     lh: PxSumNat,
@@ -199,7 +199,7 @@ fun link_press_m{i:nat} .<i>. (
     x: int,
     y: int,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _

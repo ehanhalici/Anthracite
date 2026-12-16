@@ -134,7 +134,7 @@ fun embed_link_probe{nD1,tD1:nat}(
             ige(x, box.x)
                 andalso ilt(x, iadd(box.x, box.width))
                 andalso ige(y, box.y)
-                andalso ilt(y, iadd(box.y, height))
+                andalso ile(y, box.y + (height - 1))
         val node =
             if inside then (
                 case+ node_covering(doc, y, box.y, scroll) of
@@ -179,7 +179,7 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             box.x,
             box.width,
             embed_text_x(f, box.x),
-            iadd(box.y, docpx_offset(doc_node_top_at(parent, node), scroll)),
+            docpx_window(box.y, doc_node_top_at(parent, node), scroll),
             docpx_height(doc_node_extent_at(parent, node)),
             box.lh
         ),

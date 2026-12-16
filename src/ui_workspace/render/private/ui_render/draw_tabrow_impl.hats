@@ -230,7 +230,7 @@ fun draw_image_viewer_info(
     r: !Rend,
     path: !Buf,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     iw: int,
@@ -247,7 +247,7 @@ fun draw_image_viewer_info(
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
     val tx = ox + px_half(pw - tw)
-    val ty = isub(iadd(oy, ph), 28)
+    val ty = oy + (ph - 28)
 in
     (* the drawn width is not needed here *)
     seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
@@ -258,7 +258,7 @@ fun draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX
     r: !Rend,
     path: !Buf,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     tex: uint,
@@ -269,7 +269,7 @@ fun draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX
     val fitted = img_fit_dims(iw, ih, max(32, pw - 64), max(32, ph - 80))
     val @(dw, dh) = @(fitted.w, fitted.h)
     val qx = ox + px_half(pw - dw)
-    val qy = iadd(oy, px_half(ph - dh))
+    val qy = oy + px_half(ph - dh)
     val () = rend_quad(r, tex, ShadeRgba, qx, qy, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
     val () = ui_draw_border(r, qx, qy, dw, dh, 1, col_line())
 in
@@ -281,7 +281,7 @@ fun draw_image_viewer_failed(
     r: !Rend,
     path: !Buf,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     scratch: &Buf >> _
@@ -300,7 +300,7 @@ fun draw_image_viewer_failed(
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
     val tx = ox + px_half(pw - tw)
-    val ty = iadd(oy, arith_ndiv(ph, 2))
+    val ty = oy + px_half(ph)
 in
     (* the drawn width is not needed here *)
     seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
@@ -342,7 +342,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     sc: DocY,
@@ -451,7 +451,7 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
     ts: &TabList(n) >> TabList(n),
     k: int(k),
     ox: PxSumNat,
-    oy: int,
+    oy: WindowY,
     pw: PxNat,
     ph: PxPos,
     lh: PxNat,
@@ -644,7 +644,7 @@ end
 fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
     y: int,
-    oy: int,
+    oy: WindowY,
     scroll: DocYD,
     i: int(i),
     nn: int(nD1),
@@ -658,17 +658,19 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         then
             node_covering_m(d, y, oy, scroll, i + 1, nn, best)
         else let
-            val sy = isub(
-                iadd(oy, docpx_offset(doc_node_top_at(d, i), scroll)),
-                if is_kind(k, KEmbed) then 4 else 0
-            )
-            val h =
+            val top = docpx_window(oy, doc_node_top_at(d, i), scroll)
+            val sy = (if is_kind(k, KEmbed) then top - 4 else top): [v:int |
+                ~WINDOW_Y_MAX - 4 <= v;
+                v <= WINDOW_Y_MAX
+            ] int(v)
+            val h = (
                 if is_kind(k, KTask) then
                     task_hit_height(d, i)
                 else
                     docpx_height(doc_node_extent_at(d, i))
+            ): WindowH
             val best2 =
-                if igt(h, 0) andalso ige(y, sy) andalso ilt(y, iadd(sy, h)) then
+                if igt(h, 0) andalso ige(y, sy) andalso ile(y, sy + (h - 1)) then
                     i
                 else
                     best
