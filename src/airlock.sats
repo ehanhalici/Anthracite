@@ -22,10 +22,7 @@ fun airlock_i32(value: llint): int = "mac#anth_airlock_i32"
 fun anth_die_void(): void = "mac#anth_die_void"
 fun anth_die_int(): int = "mac#anth_die_int"
 fun anth_die_bool(): bool = "mac#anth_die_bool"
-fun anth_die_dbl(): double = "mac#anth_die_dbl"
 fun anth_die_box{a:vtype}(): a = "mac#anth_die_box"
-(* Releases a linear value on the abort path: the process ends right after. *)
-fun anth_die_drop{a:vt@ype}(x: a): void = "mac#anth_die_void"
 
 (* Index lift without a run-time check: [i:int] int(i) carries no fact about
    the value, so callers must still test every bound they rely on (ATS004). The lift is the

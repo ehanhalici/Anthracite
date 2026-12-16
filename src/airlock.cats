@@ -46,7 +46,7 @@ static inline int anth_airlock_pos(int n)
 static inline int anth_int_of_llint(long long v) { return (int)v; }
 
 /* The only way out of an exhausted budget. _Noreturn is what makes the
-   polymorphic ATS primitives (anth_die_box{a}(): a, anth_die_drop) sound: no
+   polymorphic ATS primitive (anth_die_box{a}(): a) sound: no
    call ever produces the value its type claims. */
 static inline _Noreturn void anth_die_abort(void)
 {
@@ -101,7 +101,6 @@ ANTH_CHECKED_INT_KIND(long long, llint, LLONG_MIN)
 #define anth_die_void(...) (anth_die_abort())
 #define anth_die_int(...) (anth_die_abort(), 0)
 #define anth_die_bool(...) (anth_die_abort(), 0)
-#define anth_die_dbl(...) (anth_die_abort(), 0.0)
 #define anth_die_box(...) (anth_die_abort(), (void *)0)
 #define anth_airlock_int(x) (x)
 

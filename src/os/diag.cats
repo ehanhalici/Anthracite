@@ -30,16 +30,6 @@ static anth_log_entry_t anth_log_ring[ANTH_LOG_RING_SIZE];
 static int anth_log_ring_head = 0;
 static int anth_log_ring_count = 0;
 
-static inline void anth_diag_set_level(int lvl) {
-    if (lvl >= ANTH_LOG_LEVEL_DEBUG && lvl <= ANTH_LOG_LEVEL_SILENT) {
-        anth_log_level = lvl;
-    }
-}
-
-static inline int anth_diag_get_level(void) {
-    return anth_log_level;
-}
-
 static inline int anth_level_priority(const char *level) {
     if (!level) return ANTH_LOG_LEVEL_INFO;
     if (level[0] == 'D') return ANTH_LOG_LEVEL_DEBUG;

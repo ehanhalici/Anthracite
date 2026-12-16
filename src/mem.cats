@@ -2,15 +2,6 @@
 #define ANTH_MEM_CATS
 
 #include <string.h>
-static inline int anth_mem_byte(const void *p, int n, int i) {
-  if (!p || i < 0 || i >= n) return 0;
-  return ((const unsigned char *)p)[i];
-}
-
-static inline void anth_mem_set_byte(void *p, int n, int i, int v) {
-  if (!p || i < 0 || i >= n) return;
-  ((unsigned char *)p)[i] = (unsigned char)v;
-}
 
 /* An unsigned char widens to 0..255 (C11 6.2.5, 6.3.1.1); mem.sats states it as
    the result index of byte_nat. */

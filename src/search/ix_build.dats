@@ -322,7 +322,7 @@ fun register_file(
         table_put_path(table, path, fid)
     end
 
-(* A note's size and mtime as the walk registers them (os anth_size_mtime): -1 and -1 for a
+(* A note's size and mtime as the walk registers them: -1 and -1 for a
    file that is gone, size -1 above 2 GiB. *)
 fun stamp_size(st: !Option_vt(FileStamp)): int =
     case+ st of

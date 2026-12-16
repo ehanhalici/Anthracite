@@ -31,8 +31,6 @@ fun os_inotify_rm_watch(fd: int, wd: int): int = "mac#inotify_rm_watch"
 fun os_pause_microseconds(us: int): int = "mac#usleep"
 fun fs_size(path: string): int = "ext#anth_counted_size"
 fun fs_size_uncounted(path: string): int = "mac#anth_size"
-fun fs_mtime(path: string): int = "mac#anth_mtime"
-fun fs_size_mtime(path: string, mtime: &int >> _): int = "mac#anth_size_mtime"
 
 typedef FileStamp = @{
     exists = bool,

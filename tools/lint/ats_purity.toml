@@ -215,11 +215,6 @@ reason = "die_owner: noreturn die adapter, type-generic over the expected result
 
 [[c_macro_bindings]]
 file = "src/airlock.sats"
-name = "anth_die_dbl"
-reason = "die_owner: noreturn die adapter, type-generic over the expected result"
-
-[[c_macro_bindings]]
-file = "src/airlock.sats"
 name = "anth_die_box"
 reason = "die_owner: noreturn die adapter, type-generic over the expected result"
 

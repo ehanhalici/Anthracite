@@ -6,7 +6,7 @@ Ayrı `vfs.sats`/`vfs.dats` modülleri yoktur.
 
 ## Gerçek arayüz
 
-`fs_open_read`, `fs_read`, `fs_close`, `fs_size`, `fs_mtime`, `fs_exists`,
+`fs_open_read`, `fs_read`, `fs_close`, `fs_size`, `fs_exists`,
 `fs_isdir`, `fs_mkdir`, `fs_rename`, `fs_unlink`, `fs_rmdir` temel işlemlerdir.
 `fs_write_buf(path, buffer, bytes)` yol alır ve `fs_atomic_write` üzerinden yazar;
 ilk parametresi dosya tanıtıcısı değildir.

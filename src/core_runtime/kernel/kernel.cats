@@ -74,10 +74,8 @@ static inline void * anth_k_unpark_box(int c) { return anth_search_unpark((c)); 
 /* ---- SIGPROF sampler: developer tool, only with -DANTHRACITE_PROFILER=ON ---- */
 #ifdef ANTHRACITE_PROFILER
 void anth_perf_runtime_init(void);
-void anth_perf_runtime_dump(const char *tag);
 #else
 static inline void anth_perf_runtime_init(void) { ((void)0); }
-static inline void anth_perf_runtime_dump(const char *tag) { ((void)(tag)); }
 #endif
 #endif /* ANTH_KERNEL_CATS */
 

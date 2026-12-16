@@ -34,7 +34,6 @@ static int g_sampler_active = 0;
 static timer_t g_sampler_timer;
 static int g_sampler_timer_ok = 0;
 static int g_runtime_inited = 0;
-static int g_dumped = 0;
 static char g_profile_path[512];
 static char g_log_path[512];
 
@@ -236,8 +235,7 @@ static void anth_stop_sampler_and_dump(const char *tag) {
 }
 
 static void anth_perf_atexit(void) {
-  if (!g_dumped && (g_profile_path[0] != '\0' || g_log_path[0] != '\0')) {
-    g_dumped = 1;
+  if (g_profile_path[0] != '\0' || g_log_path[0] != '\0') {
     anth_stop_sampler_and_dump("exit");
   }
 }
@@ -288,14 +286,5 @@ void anth_perf_runtime_init(void) {
   }
   if (g_profile_path[0] != '\0' || g_log_path[0] != '\0') {
     atexit(anth_perf_atexit);
-  }
-}
-
-void anth_perf_runtime_dump(const char *tag) {
-  if (g_profile_path[0] != '\0' || g_log_path[0] != '\0') {
-    g_dumped = 1;
-    anth_stop_sampler_and_dump(tag);
-  } else if (anth_k_perf_enabled()) {
-    anth_write_metrics(stdout, tag);
   }
 }

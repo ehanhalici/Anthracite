@@ -179,8 +179,6 @@ fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: in
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
 fun byte_nat(b: byte): [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
-fun mem_byte(p: ptr, n: int, i: int): int = "mac#anth_mem_byte"
-fun mem_set_byte(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_byte"
 (* The word read by a C int: 32 bits (tools/lint/tcb.toml, c_int_is_32_bits), so an I32. *)
 fun mem_i32(p: ptr, n: int, i: int): I32 = "mac#anth_mem_i32"
 fun mem_set_i32(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_i32"

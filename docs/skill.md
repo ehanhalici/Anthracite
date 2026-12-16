@@ -124,7 +124,7 @@ Kurallar yorumları, dizeleri ve karakter sabitlerini yok sayar:
 | ATS010 | Bir döngüdeki (`fun`/`and` grubu) özyinelemede `.<…>.` metriğinin olmaması |
 | ATS011 | Listede olmayan C dosyası; döngüsüz boundary C'de döngü; dondurulmuş legacy C'nin döngü sayısının büyümesi |
 | ATS012 | Payload'lı nonlinear `datatype` (her kurucu GC'siz bir kutu sızdırır); `of ()` nullary sayılır |
-| ATS013 | Sahip modüller dışında `mem_byte`, `mem_i32`, `ptr_string` gibi ham C bellek erişimi |
+| ATS013 | Sahip modüller dışında `mem_i32`, `ptr_string` gibi ham C bellek erişimi |
 | ATS014 | Kuyruk olmayan özyineleme (yığın büyür) yasak; tek istisna `[[bounded_recursion]]` listesi: derinliği girdiden bağımsız küçük bir statik sabitle sınırlı ağaç özyinelemeleri (dosya, adlar, sınır, gerekçe). Doğrusal yürüyüşler biriktirici, yerinde `&T >> _` + `fold@` ya da sabit arena kullanır. Liste: `ats_purity.py --list-non-tail`. `val r = f(xs) prval () = fold@(l) in r end` ve `a andalso f(x)` kuyruk sayılır |
 | ATS015 | Dosya başına dondurulmuş sayının üstünde dinamik `Buf` ofseti (`buf_get`/`buf_set`/`buf_get32`...); yeni kod `BufN` + `bufn_*` kullanır; erişim başına denetimi yalnızca yeniden adlandıran sarmalayıcılar (`bv_*`, `field_*`) da dinamik ofset sayılır |
 | ATS016 | Çalışma zamanı indeks denetimi kapıları (`airlock_below`/`airlock_word`/`airlock_span`/`bufn_index`/`slot_check`) silindi; ad geri gelirse kapı reddeder (dondurulmuş sayı her dosyada 0). Dış indeks bir kez `Option` döndüren bir ayrıştırıcıdan geçer, ardından kanıtlı erişim |
@@ -393,9 +393,8 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   ayırmasız ve kuyruk özyinelemeli olarak işlem uygular. Not: yerel şablon
   örnekleri doğrusal (`!Buf`) değer yakalayamaz.
 - **Sonlanma primitifleri:** Tükenmiş yakıt yardımcıları sıradan ATS
-  fonksiyonlarıdır (`fun X_fuel_exhausted(...): T = anth_die_box()`). Doğrusal
-  argümanları `anth_die_drop` ile bırakırlar. C'ye bağlı tek bildirim
-  `airlock.sats` içindeki `anth_die_void/int/bool/dbl/box/drop` ailesidir.
+  fonksiyonlarıdır (`fun X_fuel_exhausted(...): T = anth_die_box()`). C'ye bağlı tek bildirim
+  `airlock.sats` içindeki `anth_die_void/int/bool/box` ailesidir.
 - **Kilitsiz yeniden deneme:** CAS döngüleri (`remote_push`, `job_claim_at`)
   `CAS_RETRY_LIMIT` çekişme sınırıyla kesilir (sonlanma yakıtı ya da kanıt
   değil; sayı diğer iş parçacıklarına bağlıdır). Art arda o kadar başarısız CAS, protokolün
