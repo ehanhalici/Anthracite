@@ -9,10 +9,7 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
 ): void = let
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
-    val dh = imax(
-        doc_math_block_height(lh),
-        iadd(iadd(mb.a, mb.d), MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
-    )
+    val dh = max(doc_math_block_height(lh), mb.a + mb.d + MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
     val old_h = doc_node_height_at(d, i)
     val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
 in

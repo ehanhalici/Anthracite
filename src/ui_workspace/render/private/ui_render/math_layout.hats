@@ -16,33 +16,68 @@ macdef MATH_RAW_BUFFER_BYTES = 256
 macdef MATH_NAME_BUFFER_BYTES = 32
 macdef MATH_BLOCK_VERTICAL_PADDING_PIXELS = 10
 
+(* A box laid out. Each measure is kept in the Px range where the box is made (mbox_make). *)
 typedef MBox = @{
-    w = int,
-    a = int,
-    d = int
+    w = PxNat,
+    a = Px,
+    d = Px
 }
 
 (* An item of the source laid out: the text after it starts at e, in [s, b]. *)
 typedef MItem(s:int,b:int) = [e:int | s <= e; e <= b] @{
     e = int(e),
-    w = int,
-    a = int,
-    d = int,
+    w = PxNat,
+    a = Px,
+    d = Px,
     k = int
 }
 
-(* The nesting level is a static index: lvl is int(l), so the recursive group below
-   has the lexicographic metric .<7 - l, rank, b - p>. (no fuel). *)
-typedef MCtx(l:int) = @{
-    sn = int,
-    sd = int,
-    x = int,
-    y = int,
-    lh = int,
-    asc = int,
+(* A place of the formula: the size of its text (sn / sd of the note's) and the place (x, y) from
+   the formula's origin (ox, oy) on screen. The nesting level is a static index: lvl is int(l), so
+   the recursive group below has the lexicographic metric .<7 - l, rank, b - p>. (no fuel). *)
+typedef MCtxAt(l:int,n:int,m:int,x:int,y:int) = @{
+    sn = int(n),
+    sd = int(m),
+    ox = int,
+    oy = int,
+    x = int(x),
+    y = int(y),
+    lh = PxNat,
+    asc = PxNat,
     disp = int,
     lvl = int(l)
 }
+
+(* A nested row starts at most MATH_STEP right of, above or below the row that holds it, so a row
+   of level l is within l steps of the origin. Inside a row an item is at most a width in, and its
+   base at most half a width further. The text of a row is never larger than the note's. *)
+stadef MATH_STEP = 3 * PX_MAX
+typedef MCtxIn(l:int,s:int) =
+    [n,m,x,y:int |
+        1 <= n;
+        n <= m;
+        m <= 10;
+        0 <= x;
+        x <= MATH_STEP * l + s;
+        ~MATH_STEP * l <= y;
+        y <= MATH_STEP * l
+    ] MCtxAt(l, n, m, x, y)
+typedef MCtx(l:int) = MCtxIn(l, 0)
+typedef MItemCtx(l:int) = MCtxIn(l, PX_MAX)
+typedef MBaseCtx(l:int) = MCtxIn(l, 2 * PX_MAX)
+
+(* Where one piece of text is drawn, at a row's size or at a large operator's. *)
+typedef MAtomCtx =
+    [l,n,m,x,y:int |
+        1 <= n;
+        n <= 50;
+        1 <= m;
+        m <= 40;
+        ~32 * PX_MAX <= x;
+        x <= 32 * PX_MAX;
+        ~32 * PX_MAX <= y;
+        y <= 32 * PX_MAX
+    ] MCtxAt(l, n, m, x, y)
 
 (* The scripts after an item: the superscript's contents [us, ue) and the subscript's [ds, de),
    each inside [0, b], or a start of ~1 when there is none; the text after them starts at nx. *)
@@ -68,38 +103,70 @@ typedef MScr(s:int,b:int) = [us,ue,ds,de,nx:int |
 typedef MOperand(p:int,b:int) =
     [s,e,nx:int | p <= s; s <= e; e <= nx; nx <= b] @(int(s), int(e), int(nx))
 
-typedef MPlace = @{
-    bx = int,
-    ux = int,
-    uy = int,
-    vx = int,
-    vy = int,
-    w = int,
-    a = int,
-    d = int
+(* The base (bx) and the scripts (ux, uy), (vx, vy) of an item of level l, and the item's box. *)
+typedef MStepX(l:int) = [v:nat | v <= MATH_STEP * (l + 1)] int(v)
+typedef MStepY(l:int) = [v:int | ~MATH_STEP * (l + 1) <= v; v <= MATH_STEP * (l + 1)] int(v)
+
+typedef MPlace(l:int) = @{
+    bx = [v:nat | v <= MATH_STEP * l + 2 * PX_MAX] int(v),
+    ux = MStepX(l),
+    uy = MStepY(l),
+    vx = MStepX(l),
+    vy = MStepY(l),
+    box = MBox
 }
 
-fun mbox_make(w: int, a: int, d: int): MBox = @{w = w, a = a, d = d}
+(* clamp: a formula wider or taller than PX_MAX is cut there (docs/saf_cekirdek.md, section 9) *)
+fun math_width(w: intGte(0)): PxNat = min(w, PX_MAX_VALUE)
+
+fun math_extent(v: Int): Px = max(0 - PX_MAX_VALUE, min(v, PX_MAX_VALUE))
+
+fun mbox_make(w: intGte(0), a: Int, d: Int): MBox =
+    @{w = math_width(w), a = math_extent(a), d = math_extent(d)}
+
+fun mbox_none(): MBox = @{w = 0, a = 0, d = 0}
 
 fun mitem_of{e:int}(e: int(e), bx: MBox, k: int): MItem(e, e) =
     @{e = e, w = bx.w, a = bx.a, d = bx.d, k = k}
 
 fun mitem_zero{e:int}(e: int(e)): MItem(e, e) = @{e = e, w = 0, a = 0, d = 0, k = 0}
 
-fun mpx{l:int}(c: MCtx(l), v: int): int = idiv(imul(v, c.sn), c.sd)
+(* A share n / m <= 1 of a natural v (x is v * n) is at most v. *)
+stadef SHARE_WITHIN(x:int,m:int,v:int) = 0 <= ndiv(x, m) && ndiv(x, m) <= v
 
-fun mctx_at{l:int}(c: MCtx(l), x: int, y: int): MCtx(l) =
-    @{sn = c.sn, sd = c.sd, x = x, y = y, lh = c.lh, asc = c.asc, disp = c.disp, lvl = c.lvl}
-
-(* Scaled copy at the same nesting level (an n-ary operator's limits size). *)
-fun mctx_scale{l:int}(c: MCtx(l), sn: int, sd: int, x: int, y: int): MCtx(l) = let
-    val n = imul(c.sn, sn)
-    val m = imul(c.sd, sd)
-    val small = ilt(imul(n, 2), m)
+prfn share_le{v,n,m:nat | n <= m; m >= 1}{x:int}(pf: MUL(v, n, x)): [SHARE_WITHIN(x,m,v)] void = let
+    prval () = mul_nat_nat_nat(pf)
+    prval prest = mul_make{v,m - n}()
+    prval () = mul_nat_nat_nat(prest)
+    prval pone = mul_make{1,m}()
+    prval pall = mul_distribute2(mul_distribute(pf, prest), pone)
+    prval () = quotient_le{x,m}()
+    prval () = quotient_lt{x}{m}(pall)
 in
+end
+
+(* v pixels of the note's text at the size of the place. *)
+fun mpx{l,n,m,x,y:int | 1 <= n; n <= m; m <= 10}{v:nat | v <= PX_MAX}(
+    c: MCtxAt(l, n, m, x, y),
+    v: int(v)
+): [r:nat | r <= v] int(r) = let
+    val (pf | scaled) = arith_mul_bounded{PX_MAX,10}(v, c.sn)
+    prval () = mul_nat_nat_nat(pf)
+    prval () = share_le{v,n,m}(pf)
+in
+    arith_ndiv(scaled, c.sd)
+end
+
+fun mctx_at{l,n,m,x0,y0,x,y:int}(
+    c: MCtxAt(l, n, m, x0, y0),
+    x: int(x),
+    y: int(y)
+): MCtxAt(l, n, m, x, y) =
     @{
-        sn = (if small then 1 else n),
-        sd = (if small then 2 else m),
+        sn = c.sn,
+        sd = c.sd,
+        ox = c.ox,
+        oy = c.oy,
         x = x,
         y = y,
         lh = c.lh,
@@ -107,31 +174,105 @@ in
         disp = c.disp,
         lvl = c.lvl
     }
-end
+
+(* A large operator of a display formula: five quarters of the text's size. *)
+fun mctx_operator{l:nat | l <= 6}(c: MBaseCtx(l)): MAtomCtx =
+    @{
+        sn = c.sn * 5,
+        sd = c.sd * 4,
+        ox = c.ox,
+        oy = c.oy,
+        x = c.x,
+        y = c.y,
+        lh = c.lh,
+        asc = c.asc,
+        disp = c.disp,
+        lvl = c.lvl
+    }
+
+(* The size of a nested row: its parent's, or a script's: seven tenths of the note's text, and half
+   of it for every deeper script. *)
+datatype MathSize =
+    | MathSizeSame
+    | MathSizeScript
+
+typedef MShare = [n,m:int | 1 <= n; n <= m; m <= 10] @{
+    num = int(n),
+    den = int(m)
+}
+
+fun math_share{n,m:int | 1 <= n; n <= m; m <= 10}(
+    num: int(n),
+    den: int(m),
+    size: MathSize
+): MShare =
+    case+ size of
+    | MathSizeSame() => @{num = num, den = den}
+    | MathSizeScript() =>
+        if num = den then
+            @{num = 7, den = 10}
+        else
+            @{num = 1, den = 2}
 
 (* A nested row: one level deeper. *)
-fun mctx_sub{l:nat | l <= 6}(c: MCtx(l), sn: int, sd: int, x: int, y: int): MCtx(l + 1) = let
-    val s = mctx_scale(c, sn, sd, x, y)
+fun mctx_sub
+    {l:nat | l <= 6}
+    {n,m,x0,y0:int | 1 <= n; n <= m; m <= 10}
+    {x,y:int |
+        0 <= x;
+        x <= MATH_STEP * (l + 1);
+        ~MATH_STEP * (l + 1) <= y;
+        y <= MATH_STEP * (l + 1)
+    }
+(c: MCtxAt(l, n, m, x0, y0), size: MathSize, x: int(x), y: int(y)): MCtx(l + 1) = let
+    val share = math_share(c.sn, c.sd, size)
 in
-    @{sn = s.sn, sd = s.sd, x = x, y = y, lh = c.lh, asc = c.asc, disp = c.disp, lvl = c.lvl + 1}
+    @{
+        sn = share.num,
+        sd = share.den,
+        ox = c.ox,
+        oy = c.oy,
+        x = x,
+        y = y,
+        lh = c.lh,
+        asc = c.asc,
+        disp = c.disp,
+        lvl = c.lvl + 1
+    }
 end
+
+(* A rectangle of the formula at (x, y) from its origin. *)
+fun math_rect(r: !Rend, ox: int, oy: int, x: int, y: int, w: int, h: int): void =
+    rend_rect(r, iadd(ox, x), iadd(oy, y), w, h, col_math())
 
 (* ---- Atomlar ---- *)
 
-fun matom_buf{l:int}(f: !Font, r: !Rend, txt: !Buf, n: int, c: MCtx(l), paint: Toggle): MBox = let
-    val w = idiv(imul(font_width_buf(f, r, txt, n), c.sn), c.sd)
-    val a = mpx(c, c.asc)
-    val dd = mpx(c, isub(c.lh, c.asc))
+fun matom_buf(f: !Font, r: !Rend, txt: !Buf, n: int, c: MAtomCtx, paint: Toggle): MBox = let
+    val (pf | wide) = arith_mul_bounded{PX_MAX,50}(font_width_buf(f, r, txt, n), c.sn)
+    prval () = mul_nat_nat_nat(pf)
+    val (_ | above) = arith_mul_bounded{PX_MAX,50}(c.asc, c.sn)
+    val (_ | below) = arith_mul_bounded{PX_MAX,50}(c.lh - c.asc, c.sn)
+    val box = mbox_make(quotient(wide, c.sd), arith_div(above, c.sd), arith_div(below, c.sd))
     val () =
         if is_on(paint) then (* the drawn width is not needed here *)
-            seen_int(font_draw_scaled_buf(f, r, c.x, isub(c.y, a), txt, n, col_math(), c.sn, c.sd))
+            seen_int(font_draw_scaled_buf(
+                f,
+                r,
+                iadd(c.ox, c.x),
+                iadd(c.oy, c.y - box.a),
+                txt,
+                n,
+                col_math(),
+                c.sn,
+                c.sd
+            ))
         else
             ()
 in
-    mbox_make(w, a, dd)
+    box
 end
 
-fun matom_str{l:int}(f: !Font, r: !Rend, s: string, c: MCtx(l), paint: Toggle): MBox = let
+fun matom_str(f: !Font, r: !Rend, s: string, c: MAtomCtx, paint: Toggle): MBox = let
     var tb: Buf = buf_make(MATH_ATOM_BUFFER_BYTES)
     val () = buffer_append_string(tb, s)
     val n = buf_len(tb)
@@ -148,13 +289,13 @@ fun math_is_binary_op(b: int): bool =
 fun math_buf_length_failed(): void =
     println!("event=buf_length status=failed reason=length_outside_capacity")
 
-fun matom_doc{nD1,tD1:nat}{l:int}{p,e:nat | p < e; e <= tD1}(
+fun matom_doc{nD1,tD1:nat}{l:nat | l <= 6}{p,e:nat | p < e; e <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MBox = let
     prval () = doc_bounds(d)
@@ -165,29 +306,33 @@ fun matom_doc{nD1,tD1:nat}{l:int}{p,e:nat | p < e; e <= tD1}(
         if not(fitted) then let
             val () = math_buf_length_failed()
         in
-            mbox_make(0, 0, 0)
+            mbox_none()
         end else let
-            val pad =
-                if e = p + 1 andalso math_is_binary_op(doc_byte_at(d, p)) then
-                    mpx(c, imax(2, idiv(c.lh, 6)))
-                else
+            val pad = (
+                if e = p + 1 then (
+                    if math_is_binary_op(doc_byte_at(d, p)) then
+                        mpx(c, max(2, c.lh / 6))
+                    else
+                        0
+                ) else
                     0
-            val box = matom_buf(f, r, tb, n, mctx_at(c, iadd(c.x, pad), c.y), paint)
+            ): PxNat
+            val box = matom_buf(f, r, tb, n, mctx_at(c, c.x + pad, c.y), paint)
         in
-            mbox_make(iadd(box.w, imul(pad, 2)), box.a, box.d)
+            mbox_make(box.w + pad * 2, box.a, box.d)
         end
     val () = buf_free(tb)
 in
     res
 end
 
-fun mraw_doc{nD1,tD1:nat}{l:int}(
+fun mraw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    c: MCtx(l),
+    c: MAtomCtx,
     paint: Toggle
 ): MBox = let
     var tb: Buf = buf_make(MATH_RAW_BUFFER_BYTES)
@@ -197,7 +342,7 @@ fun mraw_doc{nD1,tD1:nat}{l:int}(
         if not(fitted) then let
             val () = math_buf_length_failed()
         in
-            mbox_make(0, 0, 0)
+            mbox_none()
         end else
             matom_buf(f, r, tb, n, c, paint)
     val () = buf_free(tb)
@@ -309,40 +454,88 @@ fun find_over{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{k:int | ~p <= k; k <
 
 (* ---- Çizgiler ---- *)
 
-fun mline_rows{n:nat} .<n>. (
-    left: int(n),
+(* A stroke's height or run, at most the distance of two places of a formula. *)
+stadef MATH_STROKE_MAX = 64 * PX_MAX
+typedef MPoint = [v:int | ~32 * PX_MAX <= v; v <= 32 * PX_MAX] int(v)
+
+datatype MSlant =
+    | MSlantRight
+    | MSlantLeft
+
+(* How far along its run a stroke of the given number of rows is at row i. *)
+fun stroke_offset{w,i,n:nat | w <= MATH_STROKE_MAX; i < n; n <= MATH_STROKE_MAX}(
+    run: int(w),
+    i: int(i),
+    rows: int(n)
+): [o:nat | o <= w] int(o) = let
+    prval pf = mul_make{w,i}()
+    prval () = arith_mul_nat_bound{MATH_STROKE_MAX,MATH_STROKE_MAX}(pf)
+    prval () = share_le{w,i,n}(pf)
+in
+    int_of_llint(llint_ndiv(llint_mul(llint_of_int(run), llint_of_int(i)), llint_of_int(rows)))
+end
+
+(* The rows from n - k on. *)
+fun mline_rows{k,n:nat | k <= n; n <= MATH_STROKE_MAX}{w:nat | w <= MATH_STROKE_MAX} .<k>. (
+    left: int(k),
     r: !Rend,
-    x0: int,
-    y0: int,
-    dx: int,
-    dy: int,
-    i: int,
-    th: int,
-    col: uint
+    ox: int,
+    oy: int,
+    x0: MPoint,
+    y0: MPoint,
+    run: int(w),
+    slant: MSlant,
+    rows: int(n),
+    th: int
 ): void =
     if left = 0 then
         ()
     else let
-        val xx = iadd(x0, idiv(imul(dx, i), imax(1, dy)))
-        val () = rend_rect(r, xx, iadd(y0, i), th, 1, col)
+        val i = rows - left
+        val off = stroke_offset(run, i, rows)
+        val x = (
+            case+ slant of
+            | MSlantRight() => x0 + off
+            | MSlantLeft() => x0 - off
+        ): int
+        val () = math_rect(r, ox, oy, x, y0 + i, th, 1)
     in
-        mline_rows(left - 1, r, x0, y0, dx, dy, iadd(i, 1), th, col)
+        mline_rows(left - 1, r, ox, oy, x0, y0, run, slant, rows, th)
     end
 
-fun mstroke(r: !Rend, x0: int, y0: int, x1: int, y1: int, th: int): void = let
-    val up = ilt(y1, y0)
-    val ya = if up then y1 else y0
-    val xa = if up then x1 else x0
-    val yb = if up then y0 else y1
-    val xb = if up then x0 else x1
-    val dy = imax(1, isub(yb, ya))
-    val rows = airlock_int(dy)
+(* A stroke from the upper point (xa, ya) to (xb, yb), one rectangle a row. *)
+fun mstroke_down{ya,yb:int | ya <= yb; ~32 * PX_MAX <= ya; yb <= 32 * PX_MAX}(
+    r: !Rend,
+    ox: int,
+    oy: int,
+    xa: MPoint,
+    ya: int(ya),
+    xb: MPoint,
+    yb: int(yb),
+    th: int
+): void = let
+    val rows = max(1, yb - ya)
 in
-    if rows >= 0 then
-        mline_rows(rows, r, xa, ya, isub(xb, xa), dy, 0, th, col_math())
+    if xa <= xb then
+        mline_rows(rows, r, ox, oy, xa, ya, xb - xa, MSlantRight(), rows, th)
     else
-        println!("event=math_stroke status=rejected reason=negative_rows rows=", dy)
+        mline_rows(rows, r, ox, oy, xa, ya, xa - xb, MSlantLeft(), rows, th)
 end
+
+fun mstroke(
+    r: !Rend,
+    ox: int,
+    oy: int,
+    x0: MPoint,
+    y0: MPoint,
+    x1: MPoint,
+    y1: MPoint,
+    th: int
+): void =
+    if y1 < y0 then
+        mstroke_down(r, ox, oy, x1, y1, x0, y0, th)
+    else
+        mstroke_down(r, ox, oy, x0, y0, x1, y1, th)
 
 fun find_bracket_close_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
@@ -415,67 +608,67 @@ fun mscr_scan{nD1,tD1:nat}{q,b:nat | q <= b; b <= tD1}(
     q: int(q)
 ): MScr(q, b) = mscr_take{nD1,tD1}{q,b}(d, b, mscr_take{nD1,tD1}{q,b}(d, b, mscr_empty(q)))
 
-fun mscr_place{l:int}{s,b,q:int}(
-    c: MCtx(l),
+(* The widest of three boxes: no less than any of them. *)
+fun math_widest{a,b,c:nat | a <= PX_MAX; b <= PX_MAX; c <= PX_MAX}(
+    a: int(a),
+    b: int(b),
+    c: int(c)
+): [w:int | a <= w; b <= w; c <= w; w <= PX_MAX] int(w) = let
+    val ab = max(a, b)
+in
+    if ab >= c then ab else c
+end
+
+fun mscr_place{l:nat | l <= 6}{s,b,q:int}(
+    c: MItemCtx(l),
     bi: MItem(s, b),
     sc: MScr(q, b),
     sup: MBox,
     sub: MBox
-): MPlace = let
+): MPlace(l) = let
     val lh = mpx(c, c.lh)
-    val gap = iadd(idiv(lh, 10), 1)
+    val gap = lh / 10 + 1
     val has_u = ige(sc.us, 0)
     val has_v = ige(sc.ds, 0)
 in
     if ieq(bi.k, 1) andalso ieq(c.disp, 1) then let
-        val w = imax(bi.w, imax(sup.w, sub.w))
-        val uy = isub(isub(c.y, bi.a), iadd(gap, sup.d))
-        val vy = iadd(iadd(c.y, bi.d), iadd(gap, sub.a))
-        val a =
+        val @(bw, uw, vw) = @(bi.w, sup.w, sub.w)
+        val w = math_widest(bw, uw, vw)
+        val a = (
             if has_u then
-                iadd(iadd(bi.a, gap), iadd(sup.a, sup.d))
+                bi.a + gap + (sup.a + sup.d)
             else
                 bi.a
-        val dd =
+        ): I32
+        val dd = (
             if has_v then
-                iadd(iadd(bi.d, gap), iadd(sub.a, sub.d))
+                bi.d + gap + (sub.a + sub.d)
             else
                 bi.d
+        ): I32
     in
         @{
-            bx = iadd(c.x, idiv(isub(w, bi.w), 2)),
-            ux = iadd(c.x, idiv(isub(w, sup.w), 2)),
-            uy = uy,
-            vx = iadd(c.x, idiv(isub(w, sub.w), 2)),
-            vy = vy,
-            w = w,
-            a = a,
-            d = dd
+            bx = c.x + (w - bw) / 2,
+            ux = c.x + (w - uw) / 2,
+            uy = c.y - bi.a - (gap + sup.d),
+            vx = c.x + (w - vw) / 2,
+            vy = c.y + bi.d + (gap + sub.a),
+            box = mbox_make(w, a, dd)
         }
     end else let
-        val rise = imax(idiv(imul(lh, 2), 5), isub(bi.a, idiv(imul(lh, 3), 10)))
-        val drop = imax(idiv(lh, 4), bi.d)
-        val sx = iadd(c.x, bi.w)
-        val a =
-            if has_u then
-                imax(bi.a, iadd(rise, sup.a))
-            else
-                bi.a
-        val dd =
-            if has_v then
-                imax(bi.d, iadd(drop, sub.d))
-            else
-                bi.d
+        val rise = max(lh * 2 / 5, bi.a - lh * 3 / 10)
+        val drop = max(lh / 4, bi.d)
+        val sx = c.x + bi.w
+        val a = (if has_u then max(bi.a, rise + sup.a) else bi.a): I32
+        val dd = (if has_v then max(bi.d, drop + sub.d) else bi.d): I32
     in
         @{
             bx = c.x,
             ux = sx,
-            uy = isub(c.y, rise),
+            uy = c.y - rise,
             vx = sx,
-            vy = iadd(c.y, drop),
-            w = iadd(iadd(bi.w, imax(sup.w, sub.w)), 1),
-            a = a,
-            d = dd
+            vy = c.y + drop,
+            box = mbox_make(bi.w + max(sup.w, sub.w) + 1, a, dd)
         }
     end
 end
@@ -534,13 +727,13 @@ fun math_font_safe(sym: string): string =
         sym
 
 (* The symbol after the backslash at p. *)
-fun msymbol{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
+fun msymbol{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
@@ -553,11 +746,11 @@ in
         val e = doc_cp_end(d, ns, b)
     in
         if ieq(ch, 44) then
-            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 6)), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 6), 0, 0), 0)
         else if ieq(ch, 59) orelse ieq(ch, 58) then
-            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 4)), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 4), 0, 0), 0)
         else if ieq(ch, 32) then
-            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 3)), 0, 0), 0)
+            mitem_of(e, mbox_make(mpx(c, c.lh / 3), 0, 0), 0)
         else if ieq(ch, 33) orelse ieq(ch, MATH_BACKSLASH) then
             mitem_zero(e)
         else
@@ -565,14 +758,14 @@ in
     end
 end
 
-fun mrule(r: !Rend, x: int, y: int, w: int, h: int): void =
-    if igt(w, 0) then
-        rend_rect(r, x, y, w, h, col_math())
+fun mrule(r: !Rend, ox: int, oy: int, x: int, y: int, w: PxSumNat, h: int): void =
+    if w > 0 then
+        math_rect(r, ox, oy, x, y, w, h)
     else
         ()
 
 (* Non-recursive tail of a named command: n-ary operators, symbols and plain names. *)
-fun mnamed_flat{nD1,tD1:nat}{l:int}{ce:int}(
+fun mnamed_flat{nD1,tD1:nat}{l:nat | l <= 6}{ce:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -580,17 +773,13 @@ fun mnamed_flat{nD1,tD1:nat}{l:int}{ce:int}(
     sym: string,
     name: string,
     ce: int(ce),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(ce, ce) =
     if ieq(code, 11) then
         mitem_zero(ce)
     else if ige(code, 9) then let
-        val cs =
-            if ieq(c.disp, 1) then
-                mctx_scale(c, 5, 4, c.x, c.y)
-            else
-                c
+        val cs = (if ieq(c.disp, 1) then mctx_operator(c) else c): MAtomCtx
         val bx =
             if ieq(code, 9) andalso ieq(c_strcmp(name, "lim"), 0) then
                 matom_str(f, r, name, c, paint)
@@ -604,13 +793,13 @@ fun mnamed_flat{nD1,tD1:nat}{l:int}{ce:int}(
         mitem_of(ce, matom_str(f, r, name, c, paint), 0)
 
 (* One codepoint of source as an atom item. *)
-fun matom_item{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
+fun matom_item{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     val e = doc_cp_end(d, p, b)
@@ -620,13 +809,13 @@ end
 
 (* The delimiter after \left / \right is a symbol: a named delimiter looks its
    symbol up and never re-enters the structural commands (frac, sqrt, left, ...). *)
-fun mdelim_named{nD1,tD1:nat}{l:int}{ce:int}(
+fun mdelim_named{nD1,tD1:nat}{l:nat | l <= 6}{ce:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ns: int,
     ce: int(ce),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(ce, ce) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
@@ -652,13 +841,13 @@ in
     res
 end
 
-fun mdelim_command{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
+fun mdelim_command{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
@@ -670,6 +859,15 @@ in
     else
         msymbol(f, r, d, p, b, c, paint)
 end
+
+(* A third of a root sign's height h (none of a negative one) and eleven twentieths of it. *)
+fun sqrt_parts{h:int | ~3 * PX_MAX <= h; 4 * h <= 9 * PX_MAX}(
+    h: int(h)
+): @([t:nat | t < PX_MAX] int(t), [k:int | ~3 * PX_MAX <= k; k <= 3 * PX_MAX] int(k)) =
+    if h >= 0 then
+        @(h / 3, h * 11 / 20)
+    else
+        @(0, 0 - (0 - h) * 11 / 20)
 
 (* Recursive descent over TeX groups. Metric .<7 - l, rank, b - p>.: every
    nested row is laid out at level l + 1 (mctx_sub) and level 7 is raw text, so
@@ -705,9 +903,9 @@ and mseq{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,36,
     b: int(b),
     c: MCtx(l),
     paint: Toggle,
-    w: int,
-    a: int,
-    dd: int
+    w: PxNat,
+    a: PxNat,
+    dd: PxNat
 ): MBox = let
     prval () = doc_bounds(d)
     val q = math_skip_sp_m(d, p, b)
@@ -715,9 +913,9 @@ in
     if q >= b then
         mbox_make(w, a, dd)
     else let
-        val it = mitem(f, r, d, q, b, mctx_at(c, iadd(c.x, w), c.y), paint)
+        val it = mitem(f, r, d, q, b, mctx_at(c, c.x + w, c.y), paint)
     in
-        mseq(f, r, d, it.e, b, c, paint, iadd(w, it.w), imax(a, it.a), imax(dd, it.d))
+        mseq(f, r, d, it.e, b, c, paint, math_width(w + it.w), max(a, it.a), max(dd, it.d))
     end
 end
 
@@ -735,36 +933,39 @@ and mfrac
     ne: int(ne),
     ds: int(ds),
     de: int(de),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MBox = let
-    val cn =
+    val size = (
         if ieq(c.disp, 1) then
-            mctx_sub(c, 1, 1, 0, 0)
+            MathSizeSame()
         else
-            mctx_sub(c, 7, 10, 0, 0)
+            MathSizeScript()
+    ): MathSize
+    val cn = mctx_sub(c, size, 0, 0)
     val nb = mrow(f, r, d, ns, ne, cn, Off)
     val db = mrow(f, r, d, ds, de, cn, Off)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val gap = iadd(mpx(c, idiv(c.lh, 10)), 1)
-    val axis = mpx(c, idiv(imul(c.lh, 3), 10))
-    val fw = iadd(imax(nb.w, db.w), imul(mpx(c, 3), 2))
-    val rule_y = isub(c.y, iadd(axis, idiv(t, 2)))
-    val ny = isub(isub(rule_y, gap), nb.d)
-    val dy = iadd(iadd(iadd(rule_y, t), gap), db.a)
+    val t = max(1, mpx(c, c.lh) / 14)
+    val gap = mpx(c, c.lh / 10) + 1
+    val axis = mpx(c, c.lh * 3 / 10)
+    val @(nw, dw) = @(nb.w, db.w)
+    val fw = max(nw, dw) + mpx(c, 3) * 2
+    val rule_y = c.y - (axis + t / 2)
+    val ny = rule_y - gap - nb.d
+    val dy = rule_y + t + gap + db.a
     val () =
         if is_on(paint) then let
-            val () = mrule(r, c.x, rule_y, fw, t)
-            val _n = mrow(f, r, d, ns, ne, mctx_at(cn, iadd(c.x, idiv(isub(fw, nb.w), 2)), ny), On)
-            val _d = mrow(f, r, d, ds, de, mctx_at(cn, iadd(c.x, idiv(isub(fw, db.w), 2)), dy), On)
+            val () = mrule(r, c.ox, c.oy, c.x, rule_y, fw, t)
+            val _n = mrow(f, r, d, ns, ne, mctx_at(cn, c.x + (fw - nw) / 2, ny), On)
+            val _d = mrow(f, r, d, ds, de, mctx_at(cn, c.x + (fw - dw) / 2, dy), On)
         in
         end else
             ()
-    val up = isub(c.y, ny)
-    val dn = isub(iadd(dy, db.d), c.y)
+    val up = c.y - ny
+    val dn = dy + db.d - c.y
 in
     (* clamp: a denominator that ends above the fraction baseline (an empty one) has no depth below it *)
-    mbox_make(fw, iadd(up, nb.a), imax(0, dn))
+    mbox_make(fw, up + nb.a, max(0, dn))
 end
 
 and msqrt{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,20,0>. (
@@ -773,30 +974,31 @@ and msqrt{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,20
     d: !DocOf(nD1, tD1),
     s: int(s),
     e: int(e),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MBox = let
-    val cb = mctx_sub(c, 1, 1, 0, 0)
+    val cb = mctx_sub(c, MathSizeSame(), 0, 0)
     val body = mrow(f, r, d, s, e, cb, Off)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val gap = iadd(t, mpx(c, 2))
-    val h = iadd(iadd(body.a, body.d), iadd(gap, t))
-    val rw = imax(mpx(c, idiv(c.lh, 2)), idiv(h, 3))
-    val ytop = isub(c.y, iadd(iadd(body.a, gap), t))
-    val ybot = iadd(c.y, body.d)
-    val ymid = iadd(ytop, idiv(imul(isub(ybot, ytop), 55), 100))
-    val xk = iadd(c.x, idiv(imul(rw, 3), 10))
+    val t = max(1, mpx(c, c.lh) / 14)
+    val gap = t + mpx(c, 2)
+    val ytop = c.y - (body.a + gap + t)
+    val ybot = c.y + body.d
+    (* the sign's width and the height of its short stroke's start, from its whole height *)
+    val @(third, knee) = sqrt_parts(ybot - ytop)
+    val rw = max(mpx(c, c.lh / 2), third)
+    val ymid = ytop + knee
+    val xk = c.x + rw * 3 / 10
     val () =
         if is_on(paint) then let
-            val () = mstroke(r, c.x, ymid, xk, ybot, t)
-            val () = mstroke(r, xk, ybot, iadd(c.x, rw), ytop, iadd(t, 1))
-            val () = mrule(r, iadd(c.x, rw), ytop, iadd(body.w, 2), t)
-            val _b = mrow(f, r, d, s, e, mctx_at(cb, iadd(iadd(c.x, rw), 1), c.y), On)
+            val () = mstroke(r, c.ox, c.oy, c.x, ymid, xk, ybot, t)
+            val () = mstroke(r, c.ox, c.oy, xk, ybot, c.x + rw, ytop, t + 1)
+            val () = mrule(r, c.ox, c.oy, c.x + rw, ytop, body.w + 2, t)
+            val _b = mrow(f, r, d, s, e, mctx_at(cb, c.x + rw + 1, c.y), On)
         in
         end else
             ()
 in
-    mbox_make(iadd(iadd(rw, body.w), 2), iadd(iadd(body.a, gap), t), body.d)
+    mbox_make(rw + body.w + 2, body.a + gap + t, body.d)
 end
 
 and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,20,0>. (
@@ -806,17 +1008,17 @@ and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,
     code: int,
     s: int(s),
     e: int(e),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MBox = let
-    val cb = mctx_sub(c, 1, 1, c.x, c.y)
+    val cb = mctx_sub(c, MathSizeSame(), c.x, c.y)
     val body = mrow(f, r, d, s, e, cb, paint)
-    val t = imax(1, idiv(mpx(c, c.lh), 14))
-    val ytop = isub(c.y, iadd(body.a, mpx(c, 2)))
+    val t = max(1, mpx(c, c.lh) / 14)
+    val ytop = c.y - (body.a + mpx(c, 2))
     val () =
         if is_on(paint) then (
             if ieq(code, 3) then
-                mrule(r, c.x, ytop, body.w, t)
+                mrule(r, c.ox, c.oy, c.x, ytop, body.w, t)
             else let
                 val s_acc =
                     if ieq(code, 4) then
@@ -825,27 +1027,15 @@ and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,
                         "→"
                     else
                         "~"
-                val ca = mctx_sub(
-                    c,
-                    7,
-                    10,
-                    c.x,
-                    iadd(isub(c.y, body.a), mpx(c, idiv(imul(c.asc, 6), 10)))
-                )
+                val ca = mctx_sub(c, MathSizeScript(), c.x, c.y - body.a + mpx(c, c.asc * 6 / 10))
                 val aw = matom_str(f, r, s_acc, ca, Off)
-                val _a = matom_str(
-                    f,
-                    r,
-                    s_acc,
-                    mctx_at(ca, iadd(c.x, idiv(isub(body.w, aw.w), 2)), ca.y),
-                    On
-                )
+                val _a = matom_str(f, r, s_acc, mctx_at(ca, c.x + px_half(body.w - aw.w), ca.y), On)
             in
             end
         ) else
             ()
 in
-    mbox_make(body.w, iadd(body.a, iadd(t, mpx(c, 3))), body.d)
+    mbox_make(body.w, body.a + (t + mpx(c, 3)), body.d)
 end
 
 and mnamed{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,28,0>. (
@@ -855,7 +1045,7 @@ and mnamed{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,2
     ns: int,
     ce: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
@@ -886,7 +1076,7 @@ and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<
     name: string,
     ce: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) =
     if ieq(code, 1) then
@@ -910,7 +1100,7 @@ and mcmd_frac{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) = let
     val @(ns, ne, p1) = moperand(d, p, b)
@@ -925,7 +1115,7 @@ and mcmd_sqrt{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) = let
     val q2 = sqrt_index_end(d, p, b)
@@ -941,7 +1131,7 @@ and mcmd_accent{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<
     code: int,
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) = let
     val @(s, e, nx) = moperand(d, p, b)
@@ -956,9 +1146,10 @@ and mcmd_group{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e,nx:int | s <= e; e <= tD1} 
     s: int(s),
     e: int(e),
     nx: int(nx),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
-): MItem(nx, nx) = mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, 1, 1, c.x, c.y), paint), 0)
+): MItem(nx, nx) =
+    mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, MathSizeSame(), c.x, c.y), paint), 0)
 
 and mcmd_delim{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
@@ -966,7 +1157,7 @@ and mcmd_delim{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p, b) = let
     prval () = doc_bounds(d)
@@ -998,7 +1189,7 @@ and mbase{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,32,
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
@@ -1022,7 +1213,7 @@ and mcmd{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,30,0
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MBaseCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
@@ -1041,7 +1232,7 @@ and mitem{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,34,
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MItemCtx(l),
     paint: Toggle
 ): MItem(p + 1, b) = let
     val bi = mbase(f, r, d, p, b, c, Off)
@@ -1062,23 +1253,23 @@ and mitem_scripted{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} 
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b),
-    c: MCtx(l),
+    c: MItemCtx(l),
     paint: Toggle,
     bi: MItem(p + 1, b),
     sc: MScr(p + 1, b)
 ): MItem(p + 1, b) = let
     val @{us = us, ue = ue, ds = ds, de = de, nx = nx} = sc
-    val cs = mctx_sub(c, 7, 10, 0, 0)
+    val cs = mctx_sub(c, MathSizeScript(), 0, 0)
     val sup =
         if us >= 0 then
             mrow(f, r, d, us, ue, cs, Off)
         else
-            mbox_make(0, 0, 0)
+            mbox_none()
     val sub =
         if ds >= 0 then
             mrow(f, r, d, ds, de, cs, Off)
         else
-            mbox_make(0, 0, 0)
+            mbox_none()
     val pl = mscr_place{l}{p + 1,b,p + 1}(c, bi, sc, sup, sub)
     val () =
         if is_on(paint) then let
@@ -1087,23 +1278,34 @@ and mitem_scripted{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} 
                 if us >= 0 then
                     mrow(f, r, d, us, ue, mctx_at(cs, pl.ux, pl.uy), On)
                 else
-                    mbox_make(0, 0, 0)
+                    mbox_none()
             val _v =
                 if ds >= 0 then
                     mrow(f, r, d, ds, de, mctx_at(cs, pl.vx, pl.vy), On)
                 else
-                    mbox_make(0, 0, 0)
+                    mbox_none()
         in
         end else
             ()
 in
-    @{e = nx, w = pl.w, a = pl.a, d = pl.d, k = 0}
+    @{e = nx, w = pl.box.w, a = pl.box.a, d = pl.box.d, k = 0}
 end
 
 (* ---- Girişler ---- *)
 
 fun mctx_root(f: !Font, disp: int, x: int, y: int): MCtx(0) =
-    @{sn = 1, sd = 1, x = x, y = y, lh = font_line_h(f), asc = font_asc(f), disp = disp, lvl = 0}
+    @{
+        sn = 1,
+        sd = 1,
+        ox = x,
+        oy = y,
+        x = 0,
+        y = 0,
+        lh = font_line_h(f),
+        asc = font_asc(f),
+        disp = disp,
+        lvl = 0
+    }
 
 fun math_layout_measure{nD1,tD1:nat}(
     f: !Font,
@@ -1117,7 +1319,7 @@ in
     if a >= 0 then
         mrow(f, r, d, a, b, mctx_root(f, disp, 0, 0), Off)
     else
-        mbox_make(0, 0, 0)
+        mbox_none()
 end
 
 fun math_layout_paint{nD1,tD1:nat}(
@@ -1134,7 +1336,7 @@ fun math_layout_paint{nD1,tD1:nat}(
         if a >= 0 then
             mrow(f, r, d, a, b, mctx_root(f, disp, x, base), On)
         else
-            mbox_make(0, 0, 0)
+            mbox_none()
 in
 end
 

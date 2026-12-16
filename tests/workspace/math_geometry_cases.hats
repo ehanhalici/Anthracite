@@ -1,3 +1,5 @@
+#include "foundation/quotient.hats"
+
 fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
@@ -52,6 +54,31 @@ in
     correct andalso stable
 end
 
+fun push_math_spaces{n:nat} .<n>. (b: &Buf >> _, left: int(n)): void =
+    if left > 0 then let
+        val () = buffer_append_string(b, "\\ ")
+    in
+        push_math_spaces(b, left - 1)
+    end else
+        ()
+
+(* A fraction whose denominator is wider than PX_MAX (TeX spaces, each a third of a line wide): its
+   box is cut at that bound, and the block is laid out and drawn as any other. *)
+fun math_past_width_bound(f: !Font, r: !Rend): bool = let
+    var d: Doc = doc_open()
+    var text = bytes("$$\\frac{x}{")
+    val space = max(1, font_line_h(f) / 3)
+    val () = push_math_spaces(text, quotient(PX_MAX_VALUE, space) + 10)
+    val () = buffer_append_string(text, "}$$\n")
+    val length = buf_len(text)
+    val () = doc_insert_buf(d, text, length)
+    val () = buf_free(text)
+    val drawn = math_geometry_case(f, r, d, ViewRead, 640)
+    val () = doc_free(d)
+in
+    drawn
+end
+
 fun math_geometry(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val text = bytes("$$ x^{∞}+y_1 $$\n\n$$\\sqrt{x^2}$$\n")
@@ -66,6 +93,8 @@ fun math_geometry(f: !Font, r: !Rend): Nat = let
     val large = math_geometry_case(f, r, d, ViewRead, 480)
     val () = font_set_px(f, 28)
     val larger = math_geometry_case(f, r, d, ViewRead, 640)
+    val () = font_set_px(f, 96)
+    val wide = math_past_width_bound(f, r)
     val () = font_set_px(f, previous)
     val () = doc_free(d)
     val () = println!(
@@ -76,8 +105,10 @@ fun math_geometry(f: !Font, r: !Rend): Nat = let
         " large=",
         large,
         " larger=",
-        larger
+        larger,
+        " past_width_bound=",
+        wide
     )
 in
-    test_miss(read andalso edit andalso large andalso larger)
+    test_miss(read andalso edit andalso large andalso larger andalso wide)
 end

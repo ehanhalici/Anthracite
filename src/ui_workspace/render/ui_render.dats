@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 #include "foundation/ascii_scan.hats"
 #include "foundation/utf8_encoding.hats"
 

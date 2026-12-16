@@ -179,12 +179,12 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
-    val bw = imin(colw, iadd(tw, 32))
+    val bw = imin(colw, tw + 32)
     val bx = iadd(colx, idiv(isub(colw, bw), 2))
     val tx = iadd(bx, idiv(isub(bw, tw), 2))
     val bh = imax(lh + 8, isub(doc_node_height_at(d, i), 4))
     val by = isub(y, 4)
-    val base = iadd(by, iadd(idiv(isub(bh, iadd(mb.a, mb.d)), 2), mb.a))
+    val base = iadd(by, iadd(idiv(isub(bh, mb.a + mb.d), 2), mb.a))
     val fl = doc_node_flags_at(d, i)
     val () = rend_rect(r, bx, by, bw, bh, col_side())
     val () = ui_draw_border(

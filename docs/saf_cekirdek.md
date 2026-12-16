@@ -397,6 +397,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     okunurken bir kez denetlenir; hiçbir yazıcının üretmediği bozuk kayıt `broken_record` ile günlüklenir ve
     satır yok sayılır. Birleştirmede tabloya sığmayan satır kopyalanmaz, `rows_full` günlüğü yazılır
     (önceden `int` taşardı). İşçi sonucu, adlandırdığı satır, konum ve satır aralığı geçerliyse kaydedilir.
+- **Matematik kutusunun üst sınırı (2026-12-16, kullanıcı onaylı):** Bir formülün ve içindeki her kutunun
+  genişliği, üstü ve altı en çok `PX_MAX` (2^24 piksel). Aşan kutu bu sınırda kesilir (`mbox_make`); önceden
+  toplam sürüyordu ve `int` taşabilirdi. Sınırın altında ölçü ve çizim aynı. Bu sınırla `math_layout.hats`in
+  bütün iç hesapları kanıtlı; yalnız formülün ekrandaki yerine eklenen dört toplam düz `int`.
+  Tipte imkânsız olan `math_stroke negative_rows` günlüğü kalktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
