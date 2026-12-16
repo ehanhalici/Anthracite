@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
@@ -27,6 +28,11 @@ fun glyph_substitution_actions{nb:nat}(
     generation: int,
     remaining: &int >> int
 ): GlyphSubstitutionEvent
+(* The frame at depth of the workspace stack. *)
+fun glyph_substitution_frame_at(
+    w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
+    depth: int
+): GlyphSubstitutionFrame
 fun glyph_substitution_next(run: !GlyphRun(1), node: int, remaining: &int >> int): GlyphContextNode
 fun glyph_substitution_ready(status: GlyphPassStatus): bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(

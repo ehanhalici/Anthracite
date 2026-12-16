@@ -53,15 +53,6 @@ in
     | ~Some_vt(analysis) => from_paragraph(f, rows, row, analysis)
 end
 
-fun ready(status: FontRunStatus): bool =
-    case+ status of
-    | FontRunReady() => true
-    | FontRunFace() => false
-    | FontRunScale() => false
-    | FontRunOverflow() => false
-    | FontRunRaster() => false
-    | FontRunGraph() => false
-
 (* A cached plan is used in place when it still fits the font; otherwise it is disposed. *)
 fun borrowed(f: !Font, plans: !VisualPlans, index: int): VisualPlanSlot = let
     val slot = visual_plans_lend(plans, index)
@@ -69,7 +60,7 @@ fun borrowed(f: !Font, plans: !VisualPlans, index: int): VisualPlanSlot = let
         case+ slot of
         | VisualPlanEmpty() => false
         | @VisualPlanOwned(saved, layout, charge) => let
-                val ok = ready(font_span_check(f, layout))
+                val ok = font_run_ready(font_span_check(f, layout))
                 prval () = fold@(slot)
             in
                 ok
@@ -115,7 +106,7 @@ fun painted(
     val status = font_span_paint(f, r, layout, paint, n_i2d(x), n_i2d(baseline), color)
     val units = font_span_width(layout)
 in
-    if ready(status) then
+    if font_run_ready(status) then
         font_span_pixels_of(units)
     else
         0

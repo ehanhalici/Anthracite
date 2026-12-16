@@ -282,9 +282,6 @@ end
    is the line count). A range of lines is marked through mark_lines,
    which keeps it inside the table, so no line index is checked per access. *)
 
-fun check_node_delimited(k: NodeKind): bool =
-    is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
-
 (* The line holding the last byte of [st, en), or the line of st when the range
    holds at most one byte (the line of max(st, en - 1)): byte en - 1 sits on
    the line before l exactly when en starts line l > 0. Only comparisons touch
@@ -315,7 +312,7 @@ fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i
 ): void = let
     val k = doc_node_kind_at(d, i)
 in
-    if not(check_node_delimited(k)) then
+    if not(is_delimited_block(k)) then
         ()
     else let
         val st = doc_node_start_at(d, i)

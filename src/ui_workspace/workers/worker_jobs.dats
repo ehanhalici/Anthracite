@@ -16,11 +16,6 @@ staload "ui_workspace/workers/worker_context.sats"
 staload "ui_workspace/workers/worker_jobs.sats"
 staload "core_runtime/text_engine_startup.sats"
 
-fun font_release(slot: Option_vt(Font)): void =
-    case+ slot of
-    | ~None_vt() => ()
-    | ~Some_vt(f) => font_free(f)
-
 (* Whether the Font the worker holds was opened from the sources of the job at hand. *)
 datatype FontSources =
     | SourcesSame

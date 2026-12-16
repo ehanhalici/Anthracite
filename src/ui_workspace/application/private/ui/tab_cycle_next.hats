@@ -283,17 +283,6 @@ in
     switch_to_vault(pf | s, target)
 end
 
-fun topbar_toggle_view(pf: !Ingress | s: &App_record >> _): void = let
-    val () = s.viewmode := (
-        if is_view_edit(s.viewmode) then
-            ViewRead
-        else
-            ViewEdit
-    )
-in
-    save_app_session(pf | s)
-end
-
 fun topbar_toggle_files(pf: !Ingress | s: &App_record >> _): void = let
     val () = s.side := (
         if is_side_files(s.side) then

@@ -835,22 +835,3 @@ fun app_tabs_ensure_paths(pf: !Ingress | ts: Tabs, vault: !Buf): Tabs =
 
 fun app_tabs_flush_paths(pf: !Ingress | ts: Tabs, vault: !Buf): Tabs =
     app_tabs_flush(pf | ts, vault, Off)
-
-fun app_tabs_save_all_from{n,i:nat | i <= n} .<n-i>. (
-    pf: !Ingress | ts: !Tabs,
-    n: int(n),
-    i: int(i)
-): void =
-    if i >= n then
-        ()
-    else let
-        val r = app_tab_save(pf | ts, i)
-    in
-        if r.saved then
-            app_tabs_save_all_from(pf | ts, n, i + 1)
-        else
-            app_tabs_save_all_from(pf | ts, n, i + 1)
-    end
-
-fun app_tabs_save_all_physical(pf: !Ingress | ts: !Tabs): void =
-    app_tabs_save_all_from(pf | ts, tabs_len(ts), 0)

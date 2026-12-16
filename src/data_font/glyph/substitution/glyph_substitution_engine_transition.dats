@@ -18,10 +18,7 @@ fun dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     | SubstitutionActions() => glyph_substitution_actions(b, run, w, depth, generation, remaining)
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
 
-fun loaded(
-    w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int
-): GlyphSubstitutionFrame = let
+implement glyph_substitution_frame_at(w, depth) = let
     val+ @GlyphSubstitutionWorkspace(
         window,
         stack,
@@ -49,7 +46,7 @@ implement glyph_substitution_transition(
     generation,
     remaining
 ) = let
-    val frame = loaded(w, depth)
+    val frame = glyph_substitution_frame_at(w, depth)
 in
     dispatch(b, entries, m, run, o, w, frame, depth, generation, remaining)
 end

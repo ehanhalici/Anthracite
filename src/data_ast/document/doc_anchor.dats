@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/ascii_scan.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
@@ -32,18 +33,6 @@ typedef ParagraphRun = @{
     line = int
 }
 
-fun whitespace(byte: int): bool =
-    ieq(byte, CHAR_SPACE)
-        orelse ieq(byte, CHAR_TAB)
-        orelse ieq(byte, CHAR_LF)
-        orelse ieq(byte, CHAR_CR)
-
-fun id_byte(byte: int): bool =
-    (ige(byte, CHAR_LOWER_A) andalso ile(byte, CHAR_LOWER_Z))
-        orelse (ige(byte, CHAR_UPPER_A) andalso ile(byte, CHAR_UPPER_Z))
-        orelse (ige(byte, CHAR_ZERO) andalso ile(byte, CHAR_NINE))
-        orelse ieq(byte, CHAR_MINUS)
-
 (* Scan back from finish <= t while the byte before it is whitespace / an id
    byte: every byte read is below finish, so below t, and finish itself is the measure;
    finish <= start leaves finish unchanged. *)
@@ -59,7 +48,7 @@ fun trim_end{n,t:nat}{f:nat | f <= t} .<f>. (
     else let
         val f1 = arith_sub(finish, 1)
     in
-        if whitespace(doc_byte_at(d, f1)) then
+        if is_text_blank(doc_byte_at(d, f1)) then
             trim_end(d, start, f1)
         else
             finish
@@ -77,7 +66,7 @@ fun label_start{n,t:nat}{f:nat | f <= t} .<f>. (
     else let
         val f1 = arith_sub(finish, 1)
     in
-        if id_byte(doc_byte_at(d, f1)) then
+        if is_block_id_byte(doc_byte_at(d, f1)) then
             label_start(d, start, f1)
         else
             finish
@@ -106,7 +95,7 @@ fun marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
         else if marker < 1 then
             false
         else
-            whitespace(doc_byte_at(d, marker - 1))
+            is_text_blank(doc_byte_at(d, marker - 1))
     end
 
 (* start is a line start (a natural, doc_line_start). *)
@@ -615,21 +604,11 @@ in
     target
 end
 
-(* Append every byte of src (its whole length, inside its capacity); an empty src appends nothing. *)
-fun append_whole{c:nat}(dst: &Buf >> _, src: !BufN(c)): void = let
-    val n = bufn_len(src)
-in
-    if n > 0 then
-        buf_append_range(dst, src, 0, n)
-    else
-        ()
-end
-
 (* The borrowed anchor text is read through an owned copy that is indexed once. *)
 fun anchor_copy(anchor: !Buf): Buf = let
     val () = buf_index_borrow(anchor)
     var c: Buf = buf_make(arith_add(bufn_len(anchor), 1))
-    val () = append_whole(c, anchor)
+    val () = buf_append_whole(c, anchor)
     val () = buf_unindex_borrow(anchor)
 in
     c

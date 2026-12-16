@@ -13,6 +13,7 @@ staload "core_platform/input.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "ui_workspace/application/ui.sats"
+staload "core_runtime/platform_wait.sats"
 staload "core_runtime/event_loop.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/event_repaint.sats"
@@ -152,17 +153,6 @@ fun frame_draw_if_needed(
         | RepaintClean() => ()
         | RepaintNeeded() => frame_present(pf | p, a, f, r, trace)
 
-(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged,
-   the loop then simply re-checks the pending events on its next turn. *)
-fun wait_logged(p: !Plat, ms: int): void = let
-    val ready = plat_wait(p, ms)
-in
-    if ready < 0 then
-        println!("event=plat_wait status=failed result=", ready)
-    else
-        ()
-end
-
 fun frame_draw(
     pf: !Ingress | p: !Plat,
     a: !App,
@@ -178,7 +168,7 @@ fun frame_draw(
         else
             loaded
     val () = frame_draw_if_needed(pf | p, a, f, r, dirty, trace)
-    val () = wait_logged(
+    val () = platform_wait_logged(
         p,
         if app_work_pending(pf | a) then
             0
@@ -225,7 +215,7 @@ fun first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: boo
     val () = frame_present(pf | p, a, f, r, trace)
     val () = println!("event=workspace_frame status=presented")
 in
-    wait_logged(
+    platform_wait_logged(
         p,
         if app_work_pending(pf | a) then
             0

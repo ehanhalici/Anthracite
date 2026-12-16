@@ -83,6 +83,17 @@ fun glyph_position_lookup_graph_map_leave(
     lookup: int,
     node: GlyphLinkId
 ): bool
+
+(* Vacant is only the transient placeholder of an array_exch loan; it has no header and is reported as vacant. *)
+typedef GlyphPositionLookupGraphHeader = @{
+    vacant = bool,
+    header = OtLookupInfo(2)
+}
+
+fun glyph_position_lookup_graph_header{gp:nat}(
+    entry: !OtPositionGraphEntry(gp)
+): GlyphPositionLookupGraphHeader
+
 fun glyph_position_lookup_graph_validate{gp:nat}{gm:nat}(
     graph: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),

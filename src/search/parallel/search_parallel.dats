@@ -128,20 +128,9 @@ in
     buf_unindex_var(b)
 end
 
-(* All of src appended to dst: the range is src's own length, so the copy is proven. An
-   empty src copies nothing (dst is left as it was). *)
-fun append_indexed{m:nat}(dst: &Buf >> _, src: !BufN(m)): void = let
-    val n = bufn_len(src)
-in
-    if n > 0 then
-        buf_append_range(dst, src, 0, n)
-    else
-        ()
-end
-
 fun append_whole(dst: &Buf >> _, src: !Buf): void = let
     val () = buf_index_borrow(src)
-    val () = append_indexed(dst, src)
+    val () = buf_append_whole(dst, src)
 in
     buf_unindex_borrow(src)
 end

@@ -1,5 +1,9 @@
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
+(* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
+fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
+    ige(x, rx) andalso ilt(x, iadd(rx, w)) andalso ige(y, ry) andalso ilt(y, iadd(ry, h))
+
 typedef SearchDocumentStamp = @{
     document = ptr,
     generation = int

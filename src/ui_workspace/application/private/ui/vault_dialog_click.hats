@@ -56,7 +56,7 @@ fun vault_close_dialog(s: &App_record >> _): void =
 
 fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: int, y: int): void = let
     val cs = VAULT_DIALOG_CLOSE_SIZE
-    val on_open = vault_in_rect(
+    val on_open = in_rect(
         x,
         y,
         vault_button_x(g),
@@ -64,8 +64,8 @@ fun vault_click_buttons(pf: !Ingress | s: &App_record >> _, g: VaultGeo, x: int,
         VAULT_DIALOG_BUTTON_WIDTH,
         vault_input_h(g)
     )
-    val on_close = vault_in_rect(x, y, vault_close_x(g), vault_close_y(g), cs, cs)
-    val outside = not(vault_in_rect(x, y, g.mx, g.my, g.dw, g.dh))
+    val on_close = in_rect(x, y, vault_close_x(g), vault_close_y(g), cs, cs)
+    val outside = not(in_rect(x, y, g.mx, g.my, g.dw, g.dh))
 in
     if on_open andalso igt(buf_len(s.promptb), 0) then
         vault_open_from_prompt(pf | s)

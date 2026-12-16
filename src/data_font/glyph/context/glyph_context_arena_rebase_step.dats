@@ -44,18 +44,7 @@ implement glyph_context_arena_splice(arena, chain, id, next, inserted) =
         @{status = GlyphPassReference(), chain = chain}
 
 (* A failed link leaves the chain as it was and reports through the step status. *)
-fun removed{p:int}(
-    r: GlyphContextChainRead,
-    previous: int(p),
-    chain: GlyphContextChain
-): GlyphContextRebaseStep =
-    case+ r.status of
-    | GlyphPassApplied() => @{status = r.status, previous = previous, chain = r.chain}
-    | GlyphPassDomain() => @{status = r.status, previous = previous, chain = chain}
-    | GlyphPassReference() => @{status = r.status, previous = previous, chain = chain}
-    | GlyphPassCapacity() => @{status = r.status, previous = previous, chain = chain}
-
-fun spliced{p:int}(
+fun settled{p:int}(
     r: GlyphContextChainRead,
     previous: int(p),
     chain: GlyphContextChain
@@ -79,7 +68,7 @@ fun insert{a:nat}{i,j:int}(
 in
     case+ r.status of
     | GlyphPassApplied() =>
-        spliced(glyph_context_arena_splice(arena, chain, id, next, r.chain), r.chain.tail, chain)
+        settled(glyph_context_arena_splice(arena, chain, id, next, r.chain), r.chain.tail, chain)
     | GlyphPassDomain() => @{status = r.status, previous = id, chain = chain}
     | GlyphPassReference() => @{status = r.status, previous = id, chain = chain}
     | GlyphPassCapacity() => @{status = r.status, previous = id, chain = chain}
@@ -109,7 +98,7 @@ in
             val links = glyph_storage_links(s, stored.at)
         in
             case+ links.life of
-            | GlyphRemoved() => removed(
+            | GlyphRemoved() => settled(
                     glyph_context_arena_remove(arena, chain, id, previous, next),
                     previous,
                     chain

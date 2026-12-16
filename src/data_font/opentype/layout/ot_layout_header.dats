@@ -132,15 +132,6 @@ in
         Some_vt(@{span = s, header = h, count = c})
 end
 
-fun child_bind{n:nat}{m:nat | m <= n}(m: int(m), c: OtChild): Option_vt(OtChildOf(n)) = let
-    val s = ot_span_lift(c.span)
-in
-    if ot_span_in(m, s) then
-        Some_vt(@{kind = c.kind, span = s})
-    else
-        None_vt()
-end
-
 fun info_bind{n:nat}{m:nat | m <= n}(
     m: int(m),
     info: &OtLayoutInfo
@@ -160,7 +151,7 @@ in
                 case+ records_bind{n}{m}(m, info.features) of
                 | ~None_vt() => None_vt()
                 | ~Some_vt(fr) => (
-                        case+ child_bind{n}{m}(m, info.variations) of
+                        case+ ot_child_bind{n}{m}(m, info.variations) of
                         | ~None_vt() => None_vt()
                         | ~Some_vt(v) => Some_vt(@{
                                 span = s,

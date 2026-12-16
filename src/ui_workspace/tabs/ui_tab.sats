@@ -128,6 +128,9 @@ fun tab_ix(x: int): [k:int | ~1 <= k] int(k)
    by a slash), ~1 when pfx is not a prefix of p. *)
 fun tab_path_tail(p: !Buf, pfx: !Buf): [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 
+(* The path p under the prefix old_p (tab_path_tail gave the tail) moved under new_p. *)
+fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf): Buf
+
 fun tabs_free(ts: Tabs): void
 fun tabs_len(ts: !Tabs): [n:nat] int(n)
 fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs

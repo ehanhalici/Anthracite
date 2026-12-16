@@ -319,7 +319,7 @@ implement doc_clear_nodes(d) =
             fold@(d)
         end
 
-fun is_delimited_block(k: NodeKind): bool =
+implement is_delimited_block(k) =
     is_kind(k, KCode) orelse is_kind(k, KQuote) orelse is_kind(k, KCallout) orelse is_kind(k, KFm)
 
 implement doc_node_fold_body_start_at(d, i) = let

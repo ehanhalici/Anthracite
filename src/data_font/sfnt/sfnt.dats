@@ -1638,15 +1638,6 @@ in
             cmap12_rows(b, map.offset, map.groups)
 end
 
-fun word16_sum{a,b:nat | a <= 65535; b <= 65535}(
-    a: int(a),
-    b: int(b)
-): [r:nat | r <= 65535] int(r) =
-    if a + b >= WORD16_MODULUS then
-        a + b - WORD16_MODULUS
-    else
-        a + b
-
 (* The glyph of code c of a segment that holds it: by delta, or through its glyph word (0 stays the
    missing glyph). *)
 fun cmap4_glyph{t,c:nat | t <= 65536}{lw:addr}(

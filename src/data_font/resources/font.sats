@@ -51,6 +51,7 @@ absviewtype Font = ptr
 
 fun font_open(): Font
 fun font_free(f: Font): void
+fun font_release(slot: Option_vt(Font)): void
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (font_face_need is None), a file face is the shell's answer to font_face_need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or

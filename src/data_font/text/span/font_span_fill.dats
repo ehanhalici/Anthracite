@@ -35,7 +35,7 @@ fun ot_reason(result: !FontNativeRead): int =
     | FontNativeTextError(error) => error.detail
     | FontNativeRunError(error) => 0
 
-fun ready(status: FontRunStatus): bool =
+implement font_run_ready(status) =
     case+ status of
     | FontRunReady() => true
     | FontRunFace() => false
@@ -71,7 +71,7 @@ fun installed{n,i:nat | i < n}(
 in
     if not(fresh) then
         Some_vt(SpanItems())
-    else if not(ready(extent.status)) then
+    else if not(font_run_ready(extent.status)) then
         Some_vt(SpanOverflow())
     else if advance < 0 then
         Some_vt(SpanOverflow())

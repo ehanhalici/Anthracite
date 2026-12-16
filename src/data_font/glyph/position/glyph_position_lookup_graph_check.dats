@@ -1,13 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-(* Vacant is only the transient placeholder of an array_exch loan; it has no header and is reported as vacant. *)
-typedef GraphHeader = @{
-    vacant = bool,
-    header = OtLookupInfo(2)
-}
-
-fun header{gp:nat}(entry: !OtPositionGraphEntry(gp)): GraphHeader =
+implement glyph_position_lookup_graph_header(entry) =
     case+ entry of
     | PositionGraphDirect(t) => let
             val+ OtPositionLookupAt(h, a, glyphs, tables) = t
@@ -48,7 +42,7 @@ in
         val index = n - left
         var loan: OtPositionGraphEntry(gp) = PositionGraphVacant()
         val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(index), loan)
-        val info = header(loan)
+        val info = glyph_position_lookup_graph_header(loan)
         val h = info.header
         val status =
             if info.vacant then

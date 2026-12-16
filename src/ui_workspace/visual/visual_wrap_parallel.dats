@@ -44,11 +44,6 @@ macdef WRAP_INITIAL_BYTES = 256
 
 (* ---- worker side ---- *)
 
-fun font_release(slot: Option_vt(Font)): void =
-    case+ slot of
-    | ~None_vt() => ()
-    | ~Some_vt(f) => font_free(f)
-
 (* Record i of the n the table holds (36 * n <= c): its nine words are proven. *)
 fun record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
     records: !BufN(c),

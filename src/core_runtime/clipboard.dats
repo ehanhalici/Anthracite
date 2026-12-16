@@ -10,6 +10,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_platform/platform.sats"
 staload "core_platform/input.sats"
+staload "core_runtime/platform_wait.sats"
 staload "core_runtime/clipboard.sats"
 
 (* One round trip through our own CLIPBOARD selection. Every way it can end is
@@ -112,17 +113,6 @@ fun take_sel(pf: !Ingress | p: !Plat, ev: Event, data: &Buf >> _, matched: &int 
    wait or one handled event per step); an exhausted budget is a timeout. *)
 macdef CLIP_WAIT_STEPS = 1000000
 
-(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
-   and the step budget bounds the retries. *)
-fun clip_wait_logged(p: !Plat, ms: int): void = let
-    val ready = plat_wait(p, ms)
-in
-    if ready < 0 then
-        println!("event=plat_wait status=failed result=", ready)
-    else
-        ()
-end
-
 fun clip_wait_steps{k:nat} .<k>. (
     pf: !Ingress | left: int(k),
     p: !Plat,
@@ -135,7 +125,7 @@ fun clip_wait_steps{k:nat} .<k>. (
     else if ingress_now(pf | ) >= deadline then
         ClipTimedOut()
     else if plat_pending(p) = 0 then let
-        val () = clip_wait_logged(p, CLIP_WAIT_MS)
+        val () = platform_wait_logged(p, CLIP_WAIT_MS)
     in
         clip_wait_steps(pf | left - 1, p, data, matched, deadline)
     end else let
@@ -188,20 +178,6 @@ in
         outcome
 end
 
-(* One pending event per step; the step budget is the same as the wait's. *)
-fun drain_pending_steps{k:nat} .<k>. (pf: !Ingress | left: int(k), p: !Plat): void =
-    if left = 0 then
-        ()
-    else if plat_pending(p) = 0 then
-        ()
-    else let
-        val () = ingress_event_free(ingress_next_event(pf | p))
-    in
-        drain_pending_steps(pf | left - 1, p)
-    end
-
-fun drain_pending(pf: !Ingress | p: !Plat): void = drain_pending_steps(pf | CLIP_WAIT_STEPS, p)
-
 implement clipboard_selftest(pf | p) = let
     var text = buf_make(16)
     val () = buf_push_cstr_range(text, "anthracite", 0, c_strlen("anthracite"))
@@ -215,7 +191,7 @@ implement clipboard_selftest(pf | p) = let
         | ClipTimedOut() => 0
     )
     val () = buf_free(text)
-    val () = drain_pending(pf | p)
+    val () = platform_drain(pf | CLIP_WAIT_STEPS, p)
 in
     clip_ok
 end

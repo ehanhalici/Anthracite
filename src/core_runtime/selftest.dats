@@ -21,6 +21,7 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_image/image.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/application/ui.sats"
+staload "core_runtime/platform_wait.sats"
 staload "core_runtime/clipboard.sats"
 staload "core_runtime/selftest.sats"
 
@@ -213,28 +214,6 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
 in
 end
 
-fun drain_self_events{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat): void =
-    if left = 0 then
-        ()
-    else if plat_pending(p) = 0 then
-        ()
-    else let
-        val () = ingress_event_free(ingress_next_event(pf | p))
-    in
-        drain_self_events(pf | left - 1, p)
-    end
-
-(* plat_wait: events ready (>= 0) or a failed poll (< 0); a failure is logged
-   and the poll budget bounds the retries. *)
-fun self_wait_logged(p: !Plat, ms: int): void = let
-    val ready = plat_wait(p, ms)
-in
-    if ready < 0 then
-        println!("event=plat_wait status=failed result=", ready)
-    else
-        ()
-end
-
 fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
     val elapsed = anth_ms(started, ingress_now(pf | ))
 in
@@ -243,9 +222,9 @@ in
     else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then
         elapsed
     else let
-        val () = drain_self_events(pf | 64, p)
+        val () = platform_drain(pf | 64, p)
         val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
-        val () = self_wait_logged(p, rem)
+        val () = platform_wait_logged(p, rem)
     in
         wait_self_poll(pf | left - 1, p, started)
     end

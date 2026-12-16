@@ -61,22 +61,12 @@ implement doc_set_base(d, b) =
             fold@(d)
         end
 
-(* Append every byte of src (its whole length, inside its capacity); an empty src appends nothing. *)
-fun append_whole{c:nat}(dst: &Buf >> _, src: !BufN(c)): void = let
-    val n = bufn_len(src)
-in
-    if n > 0 then
-        buf_append_range(dst, src, 0, n)
-    else
-        ()
-end
-
 implement doc_base_copy(d, dst) =
     case+ d of
     | @DOC(s) => let
             val () = buf_clear(dst)
             val () = buf_index_var(s.base)
-            val () = append_whole(dst, s.base)
+            val () = buf_append_whole(dst, s.base)
             val () = buf_unindex_var(s.base)
         in
             fold@(d)

@@ -122,26 +122,6 @@ in
     event
 end
 
-fun loaded(
-    w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int
-): GlyphSubstitutionFrame = let
-    val+ @GlyphSubstitutionWorkspace(
-        window,
-        stack,
-        arena,
-        output,
-        glyphs,
-        nodes,
-        weights,
-        maximum
-    ) = w
-    val read = glyph_substitution_stack_get(stack, depth)
-    prval () = fold@(w)
-in
-    read
-end
-
 fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -153,7 +133,7 @@ fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     generation: &int >> int,
     remaining: &int >> int
 ): GlyphSubstitutionEvent = let
-    val frame = loaded(w, depth)
+    val frame = glyph_substitution_frame_at(w, depth)
 in
     case+ frame.state of
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())
@@ -192,7 +172,7 @@ in
 end
 
 implement glyph_substitution_enter(b, entries, m, run, o, w, depth, generation, remaining) = let
-    val frame = loaded(w, depth)
+    val frame = glyph_substitution_frame_at(w, depth)
 in
     case+ frame.state of
     | SubstitutionMissing() => glyph_substitution_event_fault(GlyphPassReference())

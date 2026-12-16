@@ -102,6 +102,15 @@ in
     @{offset = o, length = l}
 end
 
+implement ot_child_bind{n}{m}(m, c) = let
+    val s = ot_span_lift(c.span)
+in
+    if ot_span_in(m, s) then
+        Some_vt(@{kind = c.kind, span = s})
+    else
+        None_vt()
+end
+
 (* ---- the proven twins ---- *)
 
 implement ot_u16_at(b, s, relative) = sfnt_u16_at(b, s.offset + relative)

@@ -93,6 +93,8 @@ fun ot_child_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r,f:int}(
     relative: int(r),
     floor: int(f)
 ): OtChildSzOf(n)
+(* A stored child as a child of the image of n bytes, none when its span is not in the first m. *)
+fun ot_child_bind{n:nat}{m:nat | m <= n}(m: int(m), c: OtChild): Option_vt(OtChildOf(n))
 fun ot_midpoint_at{lo,hi:nat | lo < hi; hi <= SZ_MAX}(
     lo: int(lo),
     hi: int(hi)

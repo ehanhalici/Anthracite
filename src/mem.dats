@@ -637,6 +637,15 @@ end
 implement buf_append_range(dst, src, s_off, k) =
     buf_append(dst, ptr_add<byte>(bufn_ptr(src), s_off), k)
 
+implement buf_append_whole(dst, src) = let
+    val n = bufn_len(src)
+in
+    if n > 0 then
+        buf_append_range(dst, src, 0, n)
+    else
+        ()
+end
+
 (* ---- total range scans (see mem.sats) ---- *)
 
 (* x clamped into [0, m]; the result never lies below x unless x is past m

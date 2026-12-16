@@ -12,7 +12,7 @@
 #define PEEK_MARGIN 8
 #define PEEK_PAD 8
 
-fun link_spot_none(): LinkSpot = @{kind = LinkSpotNone, node = 0, left = 0, right = 0, top = 0}
+implement link_spot_none() = @{kind = LinkSpotNone, node = 0, left = 0, right = 0, top = 0}
 
 (* A link whose target as written is rel names a note: not its own note, not an outside
    address. *)

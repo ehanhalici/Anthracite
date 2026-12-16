@@ -112,32 +112,23 @@ in
     r
 end
 
-fun child_bind{n:nat}{m:nat | m <= n}(m: int(m), c: OtChild): Option_vt(OtChildOf(n)) = let
-    val s = ot_span_lift(c.span)
-in
-    if ot_span_in(m, s) then
-        Some_vt(@{kind = c.kind, span = s})
-    else
-        None_vt()
-end
-
 fun bind{n:nat}{m:nat | m <= n}(m: int(m), h: GdefHeaderInfo): Option_vt(GdefHeaderInfoOf(n)) =
-    case+ child_bind{n}{m}(m, h.classes) of
+    case+ ot_child_bind{n}{m}(m, h.classes) of
     | ~None_vt() => None_vt()
     | ~Some_vt(classes) =>
-        case+ child_bind{n}{m}(m, h.attach) of
+        case+ ot_child_bind{n}{m}(m, h.attach) of
         | ~None_vt() => None_vt()
         | ~Some_vt(attach) =>
-            case+ child_bind{n}{m}(m, h.carets) of
+            case+ ot_child_bind{n}{m}(m, h.carets) of
             | ~None_vt() => None_vt()
             | ~Some_vt(carets) =>
-                case+ child_bind{n}{m}(m, h.markAttach) of
+                case+ ot_child_bind{n}{m}(m, h.markAttach) of
                 | ~None_vt() => None_vt()
                 | ~Some_vt(markAttach) =>
-                    case+ child_bind{n}{m}(m, h.markSets) of
+                    case+ ot_child_bind{n}{m}(m, h.markSets) of
                     | ~None_vt() => None_vt()
                     | ~Some_vt(markSets) =>
-                        case+ child_bind{n}{m}(m, h.variations) of
+                        case+ ot_child_bind{n}{m}(m, h.variations) of
                         | ~None_vt() => None_vt()
                         | ~Some_vt(variations) => Some_vt(@{
                                 span = h.span,

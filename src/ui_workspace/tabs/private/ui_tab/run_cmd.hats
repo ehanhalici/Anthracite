@@ -160,21 +160,25 @@ in
         ~1
 end
 
-fun append_suffix_opt(np: &Buf >> _, path: !Buf, olen: int, plen: int): void =
-    if igt(plen, olen) then
-        buffer_append_range(np, path, olen, plen)
-    else
-        ()
+implement tab_path_moved(p, tail, old_p, new_p) = let
+    val plen = buf_len(p)
+    val olen = buf_len(old_p)
+    var moved: Buf = buf_make(imax(4, buf_len(new_p) + tail))
+    val () = buffer_append_all(moved, new_p)
+    val () =
+        if igt(plen, olen) then
+            buffer_append_range(moved, p, olen, plen)
+        else
+            ()
+in
+    moved
+end
 
 fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf): void = let
     val tail = tab_path_tail(path, old_p)
 in
     if tail >= 0 then let
-        val plen = buf_len(path)
-        val olen = buf_len(old_p)
-        var np = buf_make(buf_len(new_p) + tail)
-        val () = buffer_append_all(np, new_p)
-        val () = append_suffix_opt(np, path, olen, plen)
+        val np = tab_path_moved(path, tail, old_p, new_p)
         val () = buffer_clear(path)
         val () = buffer_append_all(path, np)
         val () = buf_free(np)

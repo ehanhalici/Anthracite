@@ -202,8 +202,6 @@ in
         @{tab = s.active, ox = sidew, pw = half}
 end
 
-fun link_spot_nothing(): LinkSpot = @{kind = LinkSpotNone, node = 0, left = 0, right = 0, top = 0}
-
 (* The link under (x, y) in the document of the pane there, its target as written left in
    peek_rel and peek_anchor; the font is at the document's size afterwards. *)
 fun link_peek_find(
@@ -221,7 +219,7 @@ fun link_peek_find(
     val oy = pane_content_top_y(f, r, s.tabs, pane.tab, pane.ox, pane.pw, top, lh)
     val spot =
         if ilt(y, oy) then
-            link_spot_nothing()
+            link_spot_none()
         else
             tabs_link_spot(
                 f,

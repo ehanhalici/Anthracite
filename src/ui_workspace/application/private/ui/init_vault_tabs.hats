@@ -18,7 +18,7 @@ fun switch_vault_tabs(
     tab_pane: &Buf >> Buf,
     open_dirs: &Buf >> Buf
 ): Restored = let
-    val () = app_tabs_save_all_physical(pf | old_tabs)
+    val () = app_save_unsaved(pf | old_tabs)
     val () = tabs_free(old_tabs)
 in
     load_vault_tabs(pf | target, tab_pane, open_dirs)

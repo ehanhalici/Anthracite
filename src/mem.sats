@@ -110,6 +110,8 @@ fun buf_append_range{m:nat}{s,k:nat | s + k <= m}(
     s_off: int(s),
     k: int(k)
 ): void
+(* Append every byte of src; an empty src appends nothing (dst keeps its storage). *)
+fun buf_append_whole{m:nat}(dst: &Buf >> _, src: !BufN(m)): void
 
 (* ---- typed arrays ----
    An arrayptr of n elements is charged to mem_live like a Buf payload: n * sizeof(a) bytes to

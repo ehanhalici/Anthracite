@@ -509,6 +509,9 @@ typedef LinkSpot = @{
     top = int
 }
 
+(* No link under the point. *)
+fun link_spot_none(): LinkSpot
+
 datatype PeekDrawn =
       PeekNothing
     | PeekBox

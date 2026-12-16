@@ -134,6 +134,11 @@ in
     bufn_free(s.cov)
 end
 
+implement font_release(slot) =
+    case+ slot of
+    | ~None_vt() => ()
+    | ~Some_vt(f) => font_free(f)
+
 implement font_get_px(f) =
     case+ f of
     | @FONT(s) => let

@@ -124,6 +124,8 @@ fun kind_of(n: int): NodeKind
 fun kind_code(k: NodeKind): [c:nat | c <= 90] int(c)
 fun heading_kind(hashes: int): NodeKind
 fun is_kind(k: NodeKind, expect: NodeKind): bool
+(* A block drawn inside its own frame: code, quote, callout, front matter. *)
+fun is_delimited_block(k: NodeKind): bool
 fun is_heading(k: NodeKind): bool
 fun is_inline(k: NodeKind): bool
 (* The style bits of node i (a bit set, 0 for an index outside the table): StoredWord, the bits mean what

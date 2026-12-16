@@ -289,9 +289,9 @@ fun merge_side_hit(
 in
     if not(merge_has_side(kind, side)) then
         none
-    else if merge_hover(x, y, merge_take_x(g, side), y0, g.choice, g.choice) then
+    else if in_rect(x, y, merge_take_x(g, side), y0, g.choice, g.choice) then
         @{chunk = c, side = side, take = true}
-    else if merge_hover(x, y, merge_reject_x(g, side), y0, g.choice, g.choice) then
+    else if in_rect(x, y, merge_reject_x(g, side), y0, g.choice, g.choice) then
         @{chunk = c, side = side, take = false}
     else
         none
@@ -377,13 +377,13 @@ fun merge_press(
 in
     if ige(hit.chunk, 0) then
         merge_decide(s, hit.chunk, hit.side, hit.take)
-    else if merge_hover(x, y, g.apply_x, arith_add(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then
+    else if in_rect(x, y, g.apply_x, arith_add(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then
         merge_apply_clean(s)
-    else if merge_hover(x, y, g.later_x, g.foot_y, g.later_w, g.btn_h) then
+    else if in_rect(x, y, g.later_x, g.foot_y, g.later_w, g.btn_h) then
         merge_postpone(s)
-    else if merge_hover(x, y, g.ok_x, g.foot_y, g.ok_w, g.btn_h) then
+    else if in_rect(x, y, g.ok_x, g.foot_y, g.ok_w, g.btn_h) then
         merge_confirm(pf | s)
-    else if merge_hover(
+    else if in_rect(
         x,
         y,
         arith_sub(arith_add(g.mx, g.dw), MERGE_BAR_W),

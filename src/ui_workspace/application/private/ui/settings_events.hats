@@ -81,25 +81,25 @@ in
 end
 
 fun button_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
-    settings_hover(x, y, g.cx, top, imin(g.button_w, g.cw), g.btn_h)
+    in_rect(x, y, g.cx, top, imin(g.button_w, g.cw), g.btn_h)
 
 (* -1, 0 or 1: the stepper button under the press. *)
 fun step_pressed(g: SettingsGeo, top: int, x: int, y: int): [d:int | ~1 <= d; d <= 1] int(d) = let
     val by = iadd(top, 6)
 in
-    if settings_hover(x, y, step_minus_x(g), by, g.btn_h, g.btn_h) then
+    if in_rect(x, y, step_minus_x(g), by, g.btn_h, g.btn_h) then
         ~1
-    else if settings_hover(x, y, step_plus_x(g), by, g.btn_h, g.btn_h) then
+    else if in_rect(x, y, step_plus_x(g), by, g.btn_h, g.btn_h) then
         1
     else
         0
 end
 
 fun switch_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
-    settings_hover(x, y, switch_x(g), iadd(top, 6), g.switch_w, g.btn_h)
+    in_rect(x, y, switch_x(g), iadd(top, 6), g.switch_w, g.btn_h)
 
 fun slider_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
-    settings_hover(
+    in_rect(
         x,
         y,
         g.cx,
@@ -145,7 +145,7 @@ fun press_choice(
         press_step(pf | s, o, step_pressed(g, top, x, y))
 
 (* The view, the split and the sidebar belong to the session. *)
-fun press_read_mode(pf: !Ingress | s: &App_record >> _): void = let
+fun topbar_toggle_view(pf: !Ingress | s: &App_record >> _): void = let
     val () = s.viewmode := (
         if is_view_edit(s.viewmode) then
             ViewRead
@@ -223,7 +223,7 @@ fun press_item(
     | ItemSortRow() => press_sort(pf | s, it.n)
     | ItemReadMode() =>
         if switch_pressed(g, top, x, y) then
-            press_read_mode(pf | s)
+            topbar_toggle_view(pf | s)
         else
             ()
     | ItemSplit() =>
@@ -280,7 +280,7 @@ fun press_items_from{k:nat} .<k>. (
 
 (* The category of the left column under (x, y), ~1 when none. *)
 fun settings_nav_at(g: SettingsGeo, x: int, y: int): int =
-    if settings_hover(
+    if in_rect(
         x,
         y,
         arith_add(g.mx, 8),
@@ -362,7 +362,7 @@ fun settings_press(
     val g = settings_geo(f, r, w, h)
     val tab = settings_nav_at(g, x, y)
     val () =
-        if settings_hover(x, y, g.close_x, g.close_y, g.btn_h, g.btn_h) then
+        if in_rect(x, y, g.close_x, g.close_y, g.btn_h, g.btn_h) then
             settings_close(pf | s)
         else if ige(tab, 0) then
             settings_select_tab(s, tab)

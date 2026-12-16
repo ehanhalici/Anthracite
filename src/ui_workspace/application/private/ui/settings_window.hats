@@ -188,9 +188,6 @@ in
     }
 end
 
-fun settings_hover(x: int, y: int, bx: int, by: int, bw: int, bh: int): bool =
-    ige(x, bx) andalso ilt(x, iadd(bx, bw)) andalso ige(y, by) andalso ilt(y, iadd(by, bh))
-
 (* ---- The categories and their items --------------------------------------------- *)
 
 fun settings_tab_at(i: int): SettingsTab =
@@ -686,7 +683,7 @@ fun draw_step_item(
         g.btn_h,
         g.btn_h,
         "-",
-        toggle_of(settings_hover(hx, hy, mx, by, g.btn_h, g.btn_h)),
+        toggle_of(in_rect(hx, hy, mx, by, g.btn_h, g.btn_h)),
         Off
     )
     val () = ui_draw_fitted_buf(
@@ -710,7 +707,7 @@ fun draw_step_item(
         g.btn_h,
         g.btn_h,
         "+",
-        toggle_of(settings_hover(hx, hy, px, by, g.btn_h, g.btn_h)),
+        toggle_of(in_rect(hx, hy, px, by, g.btn_h, g.btn_h)),
         Off
     )
 in
@@ -751,7 +748,7 @@ fun draw_switch_item(
         g.switch_w,
         g.btn_h,
         (if is_on(on) then "Açık" else "Kapalı"): string,
-        toggle_of(settings_hover(hx, hy, bx, by, g.switch_w, g.btn_h)),
+        toggle_of(in_rect(hx, hy, bx, by, g.switch_w, g.btn_h)),
         on
     )
 in
@@ -860,7 +857,7 @@ in
         label,
         "",
         toggle_of(chosen),
-        toggle_of(settings_hover(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h))
+        toggle_of(in_rect(s.hoverx, s.hovery, g.cx, y, g.cw, g.row_h))
     )
 end
 
@@ -909,7 +906,7 @@ in
         bw,
         g.btn_h,
         label,
-        toggle_of(settings_hover(hx, hy, g.cx, y, bw, g.btn_h)),
+        toggle_of(in_rect(hx, hy, g.cx, y, bw, g.btn_h)),
         On
     )
 end
@@ -1051,7 +1048,7 @@ fun draw_nav_from{k:nat} .<k>. (
             settings_tab_label(i),
             "",
             toggle_of(ieq(settings_tab_code(s.settings_tab), i)),
-            toggle_of(settings_hover(s.hoverx, s.hovery, x, y, w, g.row_h))
+            toggle_of(in_rect(s.hoverx, s.hovery, x, y, w, g.row_h))
         )
     in
         draw_nav_from(left - 1, f, r, g, s, iadd(i, 1))
@@ -1092,7 +1089,7 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
         g.btn_h,
         g.btn_h,
         "X",
-        toggle_of(settings_hover(s.hoverx, s.hovery, g.close_x, g.close_y, g.btn_h, g.btn_h)),
+        toggle_of(in_rect(s.hoverx, s.hovery, g.close_x, g.close_y, g.btn_h, g.btn_h)),
         Off
     )
     val () = ui_divider(r, g.mx, arith_sub(g.cy, 9), g.dw, Horizontal)

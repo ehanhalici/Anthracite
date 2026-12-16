@@ -435,12 +435,6 @@ fun inl_scan_depth{t,s,e,dp:nat | s <= e; e <= t; dp <= INLINE_DEPTH_MAX}(
 (* A block id: the block ends with "^id" (letters, digits, '-') that starts the
    block's text or follows a space or tab. Obsidian hides it when the block is
    read; here it becomes a mark, which preview hides and the caret line shows. *)
-fun blockid_ws(b: int): bool =
-    ieq(b, CHAR_SPACE) orelse ieq(b, CHAR_TAB) orelse ieq(b, CHAR_LF) orelse ieq(b, CHAR_CR)
-
-fun blockid_byte(b: int): bool =
-    is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
-
 (* The end of [s, e) without its trailing whitespace / the start of its trailing id bytes. *)
 fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
     d: !DocOf(n, t),
@@ -449,7 +443,7 @@ fun trail_ws_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
 ): [r:nat | s <= r; r <= e] int(r) =
     if e <= s then
         e
-    else if blockid_ws(doc_byte_at(d, e - 1)) then
+    else if is_text_blank(doc_byte_at(d, e - 1)) then
         trail_ws_at(d, s, e - 1)
     else
         e
@@ -461,7 +455,7 @@ fun trail_id_at{n,t,s,e:nat | s <= e; e <= t} .<e-s>. (
 ): [r:nat | s <= r; r <= e] int(r) =
     if e <= s then
         e
-    else if blockid_byte(doc_byte_at(d, e - 1)) then
+    else if is_block_id_byte(doc_byte_at(d, e - 1)) then
         trail_id_at(d, s, e - 1)
     else
         e
@@ -496,7 +490,7 @@ fun blockid_caret{n,t,s,l,w:nat | s <= l; l <= w; w <= t}(
         ~1
     else if not(ieq(doc_byte_at(d, ls - 1), CHAR_CARET)) then
         ~1
-    else if blockid_ws(doc_byte_at(d, ls - 2)) then
+    else if is_text_blank(doc_byte_at(d, ls - 2)) then
         ls - 1
     else
         ~1

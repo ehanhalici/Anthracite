@@ -339,16 +339,8 @@ fun draw_pane_nav_buttons(f: !Font, r: !Rend, s: &App_record, ox: int, tab_idx: 
     val bh = arith_sub(s.hdr_h, 6)
     val can_b = tab_hist_can_back(s.tab_hists, tab_idx)
     val can_f = tab_hist_can_forward(s.tab_hists, tab_idx)
-    val hb =
-        ige(s.hoverx, bx)
-            andalso ilt(s.hoverx, iadd(bx, bw))
-            andalso ige(s.hovery, by)
-            andalso ilt(s.hovery, iadd(by, bh))
-    val hf =
-        ige(s.hoverx, fx)
-            andalso ilt(s.hoverx, iadd(fx, bw))
-            andalso ige(s.hovery, by)
-            andalso ilt(s.hovery, iadd(by, bh))
+    val hb = in_rect(s.hoverx, s.hovery, bx, by, bw, bh)
+    val hf = in_rect(s.hoverx, s.hovery, fx, by, bw, bh)
     val cb =
         if not(can_b) then
             col_line()
@@ -389,11 +381,7 @@ fun draw_pane_split_button(r: !Rend, s: &App_record, ox: int, pw: int): void = l
     val bw = split_btn_w(s.hdr_h)
     val bx = split_btn_x(ox, pw, s.hdr_h)
     val by = arith_add(s.tb_h, 3)
-    val hov =
-        ige(s.hoverx, bx)
-            andalso ilt(s.hoverx, iadd(bx, bw))
-            andalso ige(s.hovery, by)
-            andalso ilt(s.hovery, iadd(by, bw))
+    val hov = in_rect(s.hoverx, s.hovery, bx, by, bw, bw)
     val fg = if hov then col_heading() else col_muted()
     val () =
         if hov then

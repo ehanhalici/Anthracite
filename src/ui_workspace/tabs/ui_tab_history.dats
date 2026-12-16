@@ -569,23 +569,13 @@ in
     @(hl2, ok)
 end
 
-fun th_append_suffix(np: &Buf >> _, p: !Buf, olen: int, plen: int): void =
-    if igt(plen, olen) then
-        buffer_append_range(np, p, olen, plen)
-    else
-        ()
-
 fun he_rename_one(p: Buf, old_p: !Buf, new_p: !Buf): Buf = let
     val tail = tab_path_tail(p, old_p)
 in
     if tail < 0 then
         p
     else let
-        val plen = buf_len(p)
-        val olen = buf_len(old_p)
-        var np = buf_make(imax(4, buf_len(new_p) + tail))
-        val () = buffer_append_all(np, new_p)
-        val () = th_append_suffix(np, p, olen, plen)
+        val np = tab_path_moved(p, tail, old_p, new_p)
         val () = buf_free(p)
     in
         np

@@ -60,9 +60,6 @@ typedef VaultFit = @{
     used = [u:nat | u <= 8 * VAULT_ROW_MAX] int(u)
 }
 
-fun vault_in_rect(x: int, y: int, rx: int, ry: int, rw: int, rh: int): bool =
-    ige(x, rx) andalso ilt(x, iadd(rx, rw)) andalso ige(y, ry) andalso ilt(y, iadd(ry, rh))
-
 fun vault_row_fill(s: &App_record, vi: int, name: &Buf >> _, path: &Buf >> _): void = let
 
 in
@@ -468,7 +465,7 @@ fun draw_vault_row(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): vo
     val y = iadd(g.my, vault_row_top(f, r, s, g, vi))
     val h = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     val is_current = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.vault)), 0)
-    val is_hover = vault_in_rect(s.hoverx, s.hovery, x, y, w, h)
+    val is_hover = in_rect(s.hoverx, s.hovery, x, y, w, h)
     val state = (
         if is_current then
             VaultRowCurrent
@@ -547,7 +544,7 @@ fun draw_vault_close(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
         val cx = vault_close_x(g)
         val cy = vault_close_y(g)
         val cs = VAULT_DIALOG_CLOSE_SIZE
-        val hov = vault_in_rect(s.hoverx, s.hovery, cx, cy, cs, cs)
+        val hov = in_rect(s.hoverx, s.hovery, cx, cy, cs, cs)
         val () =
             if hov then
                 rend_rrect(r, cx, cy, cs, cs, 6, col_surface())
@@ -588,7 +585,7 @@ fun draw_vault_new_field(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void 
         "/home/kullanici/Notlar"
     )
     val bx = vault_button_x(g)
-    val hov = vault_in_rect(s.hoverx, s.hovery, bx, py, VAULT_DIALOG_BUTTON_WIDTH, ih)
+    val hov = in_rect(s.hoverx, s.hovery, bx, py, VAULT_DIALOG_BUTTON_WIDTH, ih)
 in
     ui_button(f, r, bx, py, VAULT_DIALOG_BUTTON_WIDTH, ih, "Aç", toggle_of(hov), On)
 end

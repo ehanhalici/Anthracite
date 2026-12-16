@@ -475,9 +475,6 @@ in
         ()
 end
 
-fun merge_hover(s_x: int, s_y: int, x: int, y: int, w: int, h: int): bool =
-    ige(s_x, x) andalso ilt(s_x, iadd(x, w)) andalso ige(s_y, y) andalso ilt(s_y, iadd(y, h))
-
 fun merge_draw_button(
     f: !Font,
     r: !Rend,
@@ -603,7 +600,7 @@ fun merge_draw_choice(
             y,
             g.choice,
             toggle_of(merge_is_taken(m, c, side)),
-            toggle_of(merge_hover(hx, hy, tx, y, g.choice, g.choice))
+            toggle_of(in_rect(hx, hy, tx, y, g.choice, g.choice))
         )
     in
         merge_draw_choice_button(
@@ -614,7 +611,7 @@ fun merge_draw_choice(
             y,
             g.choice,
             toggle_of(merge_is_rejected(m, c, side)),
-            toggle_of(merge_hover(hx, hy, rx, y, g.choice, g.choice))
+            toggle_of(in_rect(hx, hy, rx, y, g.choice, g.choice))
         )
     end
 
@@ -815,7 +812,7 @@ fun merge_draw_footer(f: !Font, r: !Rend, g: MergeGeo, pending: int, hx: int, hy
         g.later_w,
         g.btn_h,
         Off,
-        toggle_of(merge_hover(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h))
+        toggle_of(in_rect(hx, hy, g.later_x, g.foot_y, g.later_w, g.btn_h))
     )
     val ready = ile(pending, 0)
 in
@@ -829,7 +826,7 @@ in
             g.ok_w,
             g.btn_h,
             On,
-            toggle_of(merge_hover(hx, hy, g.ok_x, g.foot_y, g.ok_w, g.btn_h))
+            toggle_of(in_rect(hx, hy, g.ok_x, g.foot_y, g.ok_w, g.btn_h))
         )
     else let
         val () = rend_rrect_ex(
@@ -883,7 +880,7 @@ in
                 g.apply_w,
                 g.btn_h,
                 Off,
-                toggle_of(merge_hover(
+                toggle_of(in_rect(
                     hx,
                     hy,
                     g.apply_x,

@@ -506,8 +506,6 @@ fun try_setext
             None_vt()
     end
 
-fun is_id_byte(b: int): bool = is_ascii_alpha(b) orelse is_ascii_digit(b) orelse ieq(b, CHAR_MINUS)
-
 fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
@@ -515,7 +513,7 @@ fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
 ): [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
-    else if is_id_byte(doc_byte_at(d, p)) then
+    else if is_block_id_byte(doc_byte_at(d, p)) then
         id_end_at(d, p + 1, e)
     else
         p
