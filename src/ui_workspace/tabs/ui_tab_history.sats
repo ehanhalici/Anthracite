@@ -4,17 +4,23 @@ staload "ui_workspace/tabs/ui_tab.sats"
 
 macdef MAX_TAB_HISTORY_ENTRIES = 64
 
+stadef TAB_HISTORY_MAX = 64
+
 (* The length is the termination measure of every walk; callers see the
-   existential HistEntryList / TabHistList. *)
+   existential TabHistList. *)
 datavtype HistEntries(n:int) =
     | HENil(0) of ()
     | {n:nat} HECons(n + 1) of (Buf, int, int, HistEntries(n))
 
-vtypedef HistEntryList = [n:nat] HistEntries(n)
-
+(* A tab's history holds m entries, at least one and at most TAB_HISTORY_MAX, and its cursor c
+   stands on one of them. *)
 datavtype TabHists(n:int) =
     | THNil(0) of ()
-    | {n:nat} THCons(n + 1) of (HistEntryList, int, TabHists(n))
+    | {n,m,c:nat | c < m; m <= TAB_HISTORY_MAX} THCons(n + 1) of (
+          HistEntries(m),
+          int(c),
+          TabHists(n)
+      )
 
 vtypedef TabHistList = [n:nat] TabHists(n)
 

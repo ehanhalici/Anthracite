@@ -1155,6 +1155,58 @@ in
     hl1
 end
 
+(* Place i in note p is left for place i + 1 in note q, n times. *)
+fun history_walk_on{n:nat} .<n>. (
+    hl: TabHistList,
+    p: !Buf,
+    q: !Buf,
+    i: int,
+    n: int(n)
+): TabHistList =
+    if n = 0 then
+        hl
+    else let
+        val next = iadd(i, 1)
+        val hl1 = tab_hist_push(hl, 0, p, i, i, q, next, next)
+    in
+        history_walk_on(hl1, p, q, next, n - 1)
+    end
+
+(* Steps back while there is an entry, at most n times: the steps taken and the last place. *)
+fun history_walk_back{n:nat} .<n>. (
+    hl: TabHistList,
+    p: !Buf,
+    at: int,
+    steps: int,
+    n: int(n)
+): @(TabHistList, int, int) =
+    if n = 0 then
+        @(hl, steps, at)
+    else let
+        var out = buf_make(64)
+        var osc = 0: int;
+        var oc = 0: int
+        val @(hl1, ok) = tab_hist_back(hl, 0, p, at, at, out, osc, oc)
+        val () = buf_free(out)
+    in
+        if ok then
+            history_walk_back(hl1, p, osc, iadd(steps, 1), n - 1)
+        else
+            @(hl1, steps, at)
+    end
+
+(* 71 places: the oldest seven went, 63 steps back reach place 7 and no further. *)
+fun history_limit_check(p: !Buf, q: !Buf): Nat = let
+    val hl = tab_hist_add(THNil(), p, 0, 0)
+    val hl0 = history_walk_on(hl, p, q, 0, 70)
+    val newest = not(tab_hist_can_forward(hl0, 0))
+    val @(hl1, steps, at) = history_walk_back(hl0, p, 70, 0, 100)
+    val ends = not(tab_hist_can_back(hl1, 0)) andalso tab_hist_can_forward(hl1, 0)
+    val () = tab_hist_free(hl1)
+in
+    check(newest andalso ieq(steps, 63) andalso ieq(at, 7) andalso ends)
+end
+
 fun empty_history_replace_check(p1: !Buf): Nat = let
     var emp = buf_make(8)
     val hl_e0 = tab_hist_add(THNil(), emp, 0, 0)
@@ -1231,7 +1283,7 @@ fun history_contracts(): Nat = let
     val p4 = make_path_buf("/v/dir/d.md")
     val old_p = make_path_buf("/v/dir");
     val new_p = make_path_buf("/v/moved")
-    val err_e = empty_history_replace_check(p1)
+    val err_e = empty_history_replace_check(p1) + history_limit_check(p1, p2)
     val err_c = chrome_and_readable_contracts()
     val hl0 = tab_hist_add(THNil(), p1, 10, 5)
     val hl1 = tab_hist_push(hl0, 0, p1, 20, 7, p2, 0, 0)
