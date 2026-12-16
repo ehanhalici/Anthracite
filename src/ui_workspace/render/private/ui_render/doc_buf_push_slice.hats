@@ -211,15 +211,6 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     end else
         e
 
-fun skip_spaces{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val span = span_in(doc_text_len(d), p, en)
-in
-    if span.start >= 0 then
-        skip_spaces_m(d, span.start, span.finish)
-    else
-        en
-end
-
 (* A requested image side read from the text, at most PX_MAX: a longer digit run is not a size. It
    is rejected (over = 1) and reads as absent (0), so the natural size is used for that side. *)
 typedef ImageSide = [v:nat | v <= PX_MAX] int(v)
@@ -244,7 +235,7 @@ fun skip_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): int =
+): [q:int | p <= q; q <= e] int(q) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -260,12 +251,12 @@ fun skip_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
 
 (* The digit run from p: its end, its value (at most PX_MAX) and whether it went past PX_MAX
    (then the value is 0). *)
-fun parse_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX_MAX} .<e-p>. (
+fun parse_digits{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX_MAX} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e),
     acc: int(a)
-): @(int, ImageSide, ImageOver) =
+): [q:int | p <= q; q <= e] @(int(q), ImageSide, ImageOver) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -276,100 +267,86 @@ fun parse_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX
             val next = acc * 10 + (c - 48)
         in
             if next <= PX_MAX_VALUE then
-                parse_digits_m(d, p + 1, e, next)
-            else
-                @(skip_digits_m(d, p + 1, e), 0, 1)
+                parse_digits(d, p + 1, e, next)
+            else let
+                val after = skip_digits_m(d, p + 1, e)
+            in
+                @(after, 0, 1)
+            end
         end else
             @(p, acc, 0)
     end else
         @(e, acc, 0)
 
-fun parse_digits{nD1,tD1:nat}(
+fun parse_image_dim{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
-    p: int,
-    en: int
-): @(int, ImageSide, ImageOver) = let
-    val span = span_in(doc_text_len(d), p, en)
-in
-    if span.start >= 0 then
-        parse_digits_m(d, span.start, span.finish, 0)
-    else
-        @(en, 0, 0)
-end
-
-fun parse_image_dim{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    p1: int,
-    en: int,
+    p1: int(p),
+    en: int(e),
     w: ImageSide,
     wo: ImageOver
 ): ImageRequest = let
-    val p2 = skip_spaces(d, p1, en)
+    prval () = doc_bounds(d)
+    val q = skip_spaces_m(d, p1, en)
 in
-    if ilt(p2, en) then (
-        case+ text_ix(doc_text_len(d), p2) of
-        | @{found = false, at = _} => image_request(0, 0, wo)
-        | @{found = true, at = q2} => let
-                val c = doc_byte_at(d, q2)
-                prval () = doc_bounds(d)
-            in
-                if ieq(c, 120) orelse ieq(c, 88) then let
-                    val p3 = skip_spaces(d, q2 + 1, en)
-                    val @(p4, h, ho) = parse_digits(d, p3, en)
-                    val p5 = skip_spaces(d, p4, en)
-                    val over = image_over_any(wo, ho)
-                in
-                    if ieq(p5, en) andalso h > 0 then
-                        image_request(w, h, over)
-                    else
-                        image_request(w, 0, over)
-                end else
-                    image_request(0, 0, wo)
-            end
-    ) else if ieq(p2, en) then
+    if q >= en then
         image_request(w, 0, wo)
-    else
-        image_request(0, 0, wo)
+    else let
+        val c = doc_byte_at(d, q)
+    in
+        if ieq(c, 120) orelse ieq(c, 88) then let
+            val p3 = skip_spaces_m(d, q + 1, en)
+            val @(p4, h, ho) = parse_digits(d, p3, en, 0)
+            val p5 = skip_spaces_m(d, p4, en)
+            val over = image_over_any(wo, ho)
+        in
+            if p5 = en andalso h > 0 then
+                image_request(w, h, over)
+            else
+                image_request(w, 0, over)
+        end else
+            image_request(0, 0, wo)
+    end
 end
 
 (* A side past PX_MAX is rejected and read as absent: of "WxH" with W rejected only the height
    is kept, as for "xH". *)
-fun parse_image_size_str{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): ImageRequest = let
-    val p0 = skip_spaces(d, st, en)
+fun parse_image_size_str{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e)
+): ImageRequest = let
+    prval () = doc_bounds(d)
+    val q = skip_spaces_m(d, st, en)
 in
-    if ilt(p0, en) then (
-        case+ text_ix(doc_text_len(d), p0) of
-        | @{found = false, at = _} => image_request_none()
-        | @{found = true, at = q0} => let
-                val c0 = doc_byte_at(d, q0)
-                prval () = doc_bounds(d)
-            in
-                if ieq(c0, 120) orelse ieq(c0, 88) then let
-                    val p1 = skip_spaces(d, q0 + 1, en)
-                    val @(p2, h, ho) = parse_digits(d, p1, en)
-                    val p3 = skip_spaces(d, p2, en)
-                in
-                    if ieq(p3, en) andalso h > 0 then
-                        image_request(0, h, ho)
-                    else
-                        image_request(0, 0, ho)
-                end else let
-                    val @(p1, w, wo) = parse_digits(d, p0, en)
-                in
-                    if w > 0 then
-                        parse_image_dim(d, p1, en, w, wo)
-                    else if wo > 0 then
-                        parse_image_dim(d, p1, en, 0, wo)
-                    else
-                        image_request_none()
-                end
-            end
-    ) else
+    if q >= en then
         image_request_none()
+    else let
+        val c0 = doc_byte_at(d, q)
+    in
+        if ieq(c0, 120) orelse ieq(c0, 88) then let
+            val p1 = skip_spaces_m(d, q + 1, en)
+            val @(p2, h, ho) = parse_digits(d, p1, en, 0)
+            val p3 = skip_spaces_m(d, p2, en)
+        in
+            if p3 = en andalso h > 0 then
+                image_request(0, h, ho)
+            else
+                image_request(0, 0, ho)
+        end else let
+            val @(p1, w, wo) = parse_digits(d, q, en, 0)
+        in
+            if w > 0 then
+                parse_image_dim(d, p1, en, w, wo)
+            else if wo > 0 then
+                parse_image_dim(d, p1, en, 0, wo)
+            else
+                image_request_none()
+        end
+    end
 end
 
 (* The last pipe of [s, e) of the text, searched from its end: its position, or ~1. *)
-fun find_last_pipe_m{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
+fun find_last_pipe{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
     d: !DocOf(nD1, tD1),
     st: int(s),
     q: int(q)
@@ -380,21 +357,6 @@ fun find_last_pipe_m{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
         if doc_byte_at(d, p) = CHAR_PIPE then
             p
         else
-            find_last_pipe_m(d, st, p)
+            find_last_pipe(d, st, p)
     end else
         ~1
-
-(* The span is the renderer's one parse (span_in): a span that is not one has no pipe. *)
-fun find_last_pipe{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    st: int,
-    en: int
-): [r:int | ~1 <= r; r < SZ_MAX] int(r) = let
-    prval () = doc_bounds(d)
-    val span = span_in(doc_text_len(d), st, en)
-in
-    if span.start >= 0 then
-        find_last_pipe_m(d, span.start, span.finish)
-    else
-        ~1
-end

@@ -22,8 +22,9 @@ typedef MBox = @{
     d = int
 }
 
-typedef MItem = @{
-    e = int,
+(* An item of the source laid out: the text after it starts at e, in [s, b]. *)
+typedef MItem(s:int,b:int) = [e:int | s <= e; e <= b] @{
+    e = int(e),
     w = int,
     a = int,
     d = int,
@@ -43,13 +44,29 @@ typedef MCtx(l:int) = @{
     lvl = int(l)
 }
 
-typedef MScr = @{
-    us = int,
-    ue = int,
-    ds = int,
-    de = int,
-    nx = int
+(* The scripts after an item: the superscript's contents [us, ue) and the subscript's [ds, de),
+   each inside [0, b], or a start of ~1 when there is none; the text after them starts at nx. *)
+typedef MScr(s:int,b:int) = [us,ue,ds,de,nx:int |
+    ~1 <= us;
+    us <= ue;
+    ue <= b;
+    ~1 <= ds;
+    ds <= de;
+    de <= b;
+    s <= nx;
+    nx <= b
+] @{
+    us = int(us),
+    ue = int(ue),
+    ds = int(ds),
+    de = int(de),
+    nx = int(nx)
 }
+
+(* An operand of the text: its contents [s, e) and the text after it from nx, in order in
+   [p, b]. *)
+typedef MOperand(p:int,b:int) =
+    [s,e,nx:int | p <= s; s <= e; e <= nx; nx <= b] @(int(s), int(e), int(nx))
 
 typedef MPlace = @{
     bx = int,
@@ -64,9 +81,10 @@ typedef MPlace = @{
 
 fun mbox_make(w: int, a: int, d: int): MBox = @{w = w, a = a, d = d}
 
-fun mitem_of(e: int, bx: MBox, k: int): MItem = @{e = e, w = bx.w, a = bx.a, d = bx.d, k = k}
+fun mitem_of{e:int}(e: int(e), bx: MBox, k: int): MItem(e, e) =
+    @{e = e, w = bx.w, a = bx.a, d = bx.d, k = k}
 
-fun mitem_zero(e: int): MItem = @{e = e, w = 0, a = 0, d = 0, k = 0}
+fun mitem_zero{e:int}(e: int(e)): MItem(e, e) = @{e = e, w = 0, a = 0, d = 0, k = 0}
 
 fun mpx{l:int}(c: MCtx(l), v: int): int = idiv(imul(v, c.sn), c.sd)
 
@@ -130,15 +148,16 @@ fun math_is_binary_op(b: int): bool =
 fun math_buf_length_failed(): void =
     println!("event=buf_length status=failed reason=length_outside_capacity")
 
-fun matom_doc{nD1,tD1:nat}{l:int}(
+fun matom_doc{nD1,tD1:nat}{l:int}{p,e:nat | p < e; e <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
-    e: int,
+    p: int(p),
+    e: int(e),
     c: MCtx(l),
     paint: Toggle
 ): MBox = let
+    prval () = doc_bounds(d)
     var tb: Buf = buf_make(MATH_ATOM_BUFFER_BYTES)
     val n = doc_slice_buf(d, p, e, tb, 31)
     val fitted = buf_set_len_checked(tb, n)
@@ -149,13 +168,7 @@ fun matom_doc{nD1,tD1:nat}{l:int}(
             mbox_make(0, 0, 0)
         end else let
             val pad =
-                if ieq(isub(e, p), 1)
-                    andalso (
-                        case+ text_ix(doc_text_len(d), p) of
-                          @{found = true, at = q} => math_is_binary_op(doc_byte_at(d, q))
-                        | @{found = false, at = _} => false
-                    )
-                then
+                if e = p + 1 andalso math_is_binary_op(doc_byte_at(d, p)) then
                     mpx(c, imax(2, idiv(c.lh, 6)))
                 else
                     0
@@ -200,49 +213,51 @@ fun mtoken_end{nD1,tD1:nat}{p:nat}{b:int | p < b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b)
-): int =
+): [e:int | p < e; e <= b] int(e) =
     if doc_byte_at(d, p) = MATH_BACKSLASH then let
         prval () = doc_bounds(d)
         val ce = scan_alpha_end_m(d, p + 1, b)
     in
         if ce > p + 1 then
             ce
+        else if p + 1 < b then
+            doc_cp_end(d, p + 1, b)
         else
-            imin(b, doc_advance_cps(d, p + 1, b, 1))
+            b
     end else
-        doc_advance_cps(d, p, b, 1)
+        doc_cp_end(d, p, b)
 
-(* (içerik başı, içerik sonu, sonraki konum) of the operand in [p, b) of the text. *)
-fun moperand_in{nD1,tD1:nat}{p:nat}{b:int | p <= b; b <= tD1}(
+(* The operand of the brace at p: what it holds, and the text after its closing brace. *)
+fun moperand_braced{nD1,tD1:nat}{p:nat}{b:int | p < b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b)
-): @(int, int, int) = let
+): MOperand(p + 1, b) = let
+    prval () = doc_bounds(d)
+    val close = find_brace_close_m(d, p + 1, b, 1)
+    val after = brace_after(b, close)
+in
+    @(p + 1, close, after)
+end
+
+(* (içerik başı, içerik sonu, sonraki konum) of the operand in [p, b) of the text. *)
+fun moperand{nD1,tD1:nat}{p:nat}{b:int | p <= b; b <= tD1}(
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    b: int(b)
+): MOperand(p, b) = let
     prval () = doc_bounds(d)
     val q = math_skip_sp_m(d, p, b)
 in
     if q >= b then
         @(q, q, q)
-    else if doc_byte_at(d, q) = CHAR_LBRACE then let
-        val close = find_brace_close_m(d, q + 1, b, 1)
-    in
-        @(q + 1, close, brace_after(b, close))
-    end else let
+    else if doc_byte_at(d, q) = CHAR_LBRACE then
+        moperand_braced(d, q, b)
+    else let
         val e = mtoken_end(d, q, b)
     in
         @(q, e, e)
     end
-end
-
-(* The span is the renderer's one parse (span_in); a span that is not one has no operand: it
-   ends where it starts. *)
-fun moperand{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, b: int): @(int, int, int) = let
-    val span = span_in(doc_text_len(d), p, b)
-in
-    if span.start >= 0 then
-        moperand_in(d, span.start, span.finish)
-    else
-        @(p, p, p)
 end
 
 (* "\over" at p: the letters after the backslash end at p + 5, so p + 4 < b. *)
@@ -250,54 +265,47 @@ fun math_is_over_at{nD1,tD1:nat}{p:nat}{b:int | p < b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b)
-): bool = let
+): [o:bool | ~o || p + 5 <= b] bool(o) = let
     prval () = doc_bounds(d)
 in
     if doc_byte_at(d, p) <> MATH_BACKSLASH then
         false
-    else if scan_alpha_end_m(d, p + 1, b) = p + 5 then
-        doc_byte_at(d, p + 1) = 111
+    else if scan_alpha_end_m(d, p + 1, b) = p + 5 then (
+        if doc_byte_at(d, p + 1) = 111
             andalso doc_byte_at(d, p + 2) = 118
             andalso doc_byte_at(d, p + 3) = 101
             andalso doc_byte_at(d, p + 4) = 114
-    else
+        then
+            true
+        else
+            false
+    ) else
         false
 end
 
 (* depth is the brace balance of the bytes before p (from 0), so |depth| <= p. *)
-fun find_over_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{k:int | ~p <= k; k <= p} .<e-p>. (
+fun find_over{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{k:int | ~p <= k; k <= p} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(e),
     depth: int(k)
-): [r:int | ~1 <= r; r < e] int(r) =
+): [r:int | r == ~1 || (p <= r && r + 5 <= e)] int(r) =
     if p < b then let
         prval () = doc_bounds(d)
         val ch = doc_byte_at(d, p)
     in
         if ieq(ch, CHAR_LBRACE) then
-            find_over_m(d, p + 1, b, depth + 1)
+            find_over(d, p + 1, b, depth + 1)
         else if ieq(ch, 125) then
-            find_over_m(d, p + 1, b, depth - 1)
-        else if depth = 0 andalso math_is_over_at(d, p, b) then
+            find_over(d, p + 1, b, depth - 1)
+        else if depth <> 0 then
+            find_over(d, p + 1, b, depth)
+        else if math_is_over_at(d, p, b) then
             p
         else
-            find_over_m(d, p + 1, b, depth)
+            find_over(d, p + 1, b, depth)
     end else
         ~1
-
-fun find_over{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    a: int,
-    b: int
-): [r:int | ~1 <= r; r < tD1] int(r) = let
-    val span = span_in(doc_text_len(d), a, b)
-in
-    if span.start >= 0 then
-        find_over_m(d, span.start, span.finish, 0)
-    else
-        ~1
-end
 
 (* ---- Çizgiler ---- *)
 
@@ -352,57 +360,68 @@ in
         b
 end
 
-(* After \sqrt at p: an optional [index] is skipped (to just past its bracket, or past b when
-   it is not closed); without one the operand starts at p. *)
+(* After \sqrt at p: an optional [index] is skipped (to just past its bracket, or to b when it is
+   not closed); without one the operand starts at p. *)
 fun sqrt_index_end{nD1,tD1:nat}{p:nat}{b:int | p <= b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b)
-): int = let
+): [q:int | p <= q; q <= b] int(q) = let
     prval () = doc_bounds(d)
     val q = math_skip_sp_m(d, p, b)
 in
     if q >= b then
         p
     else if doc_byte_at(d, q) = MATH_LBRACKET then
-        find_bracket_close_m(d, q, b) + 1
+        brace_after(b, find_bracket_close_m(d, q, b))
     else
         p
 end
 
 (* ---- Üst/alt simge tarama ve yerleştirme ---- *)
 
-fun mscr_empty(q: int): MScr = @{us = (~1), ue = (~1), ds = (~1), de = (~1), nx = q}
+fun mscr_empty{q:nat}(q: int(q)): MScr(q, q) = @{us = ~1, ue = ~1, ds = ~1, de = ~1, nx = q}
 
-fun mscr_take{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: int, sc: MScr): MScr = let
-    val q = math_skip_sp(d, sc.nx, b)
+fun mscr_take{nD1,tD1:nat}{s,b:nat | b <= tD1}(
+    d: !DocOf(nD1, tD1),
+    b: int(b),
+    sc: MScr(s, b)
+): MScr(s, b) = let
+    prval () = doc_bounds(d)
+    val @{us = us, ue = ue, ds = ds, de = de, nx = nx} = sc
+    val q = math_skip_sp_m(d, nx, b)
 in
-    if ige(q, b) then
+    if q >= b then
         sc
-    else
-        case+ text_ix(doc_text_len(d), q) of
-        | @{found = false, at = _} => sc
-        | @{found = true, at = qq} => let
-                val ch = doc_byte_at(d, qq)
-                prval () = doc_bounds(d)
-            in
-                if ieq(ch, MATH_CARET) andalso ilt(sc.us, 0) then let
-                    val @(s, e, nx) = moperand(d, qq + 1, b)
-                in
-                    @{us = s, ue = e, ds = sc.ds, de = sc.de, nx = nx}
-                end else if ieq(ch, MATH_UNDERSCORE) andalso ilt(sc.ds, 0) then let
-                    val @(s, e, nx) = moperand(d, qq + 1, b)
-                in
-                    @{us = sc.us, ue = sc.ue, ds = s, de = e, nx = nx}
-                end else
-                    sc
-            end
+    else let
+        val ch = doc_byte_at(d, q)
+    in
+        if ch = MATH_CARET andalso us < 0 then let
+            val @(s, e, after) = moperand(d, q + 1, b)
+        in
+            @{us = s, ue = e, ds = ds, de = de, nx = after}
+        end else if ch = MATH_UNDERSCORE andalso ds < 0 then let
+            val @(s, e, after) = moperand(d, q + 1, b)
+        in
+            @{us = us, ue = ue, ds = s, de = e, nx = after}
+        end else
+            sc
+    end
 end
 
-fun mscr_scan{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: int, q: int): MScr =
-    mscr_take(d, b, mscr_take(d, b, mscr_empty(q)))
+fun mscr_scan{nD1,tD1:nat}{q,b:nat | q <= b; b <= tD1}(
+    d: !DocOf(nD1, tD1),
+    b: int(b),
+    q: int(q)
+): MScr(q, b) = mscr_take{nD1,tD1}{q,b}(d, b, mscr_take{nD1,tD1}{q,b}(d, b, mscr_empty(q)))
 
-fun mscr_place{l:int}(c: MCtx(l), bi: MItem, sc: MScr, sup: MBox, sub: MBox): MPlace = let
+fun mscr_place{l:int}{s,b,q:int}(
+    c: MCtx(l),
+    bi: MItem(s, b),
+    sc: MScr(q, b),
+    sup: MBox,
+    sub: MBox
+): MPlace = let
     val lh = mpx(c, c.lh)
     val gap = iadd(idiv(lh, 10), 1)
     val has_u = ige(sc.us, 0)
@@ -514,39 +533,36 @@ fun math_font_safe(sym: string): string =
     else
         sym
 
-(* The symbol after the backslash at p (p < tD1, so p + 1 <= tD1). *)
-fun msymbol{nD1,tD1:nat}{l:int}{p:nat | p < tD1}(
+(* The symbol after the backslash at p. *)
+fun msymbol{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
     val ns = p + 1
 in
-    if ige(ns, b) then
+    if ns >= b then
         mitem_zero(b)
-    else
-        case+ text_ix(doc_text_len(d), ns) of
-        | @{found = false, at = _} => mitem_zero(b)
-        | @{found = true, at = pp} => let
-                val ch = doc_byte_at(d, pp)
-                val e = imin(b, doc_advance_cps(d, ns, b, 1))
-            in
-                if ieq(ch, 44) then
-                    mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 6)), 0, 0), 0)
-                else if ieq(ch, 59) orelse ieq(ch, 58) then
-                    mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 4)), 0, 0), 0)
-                else if ieq(ch, 32) then
-                    mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 3)), 0, 0), 0)
-                else if ieq(ch, 33) orelse ieq(ch, MATH_BACKSLASH) then
-                    mitem_zero(e)
-                else
-                    mitem_of(e, matom_doc(f, r, d, ns, e, c, paint), 0)
-            end
+    else let
+        val ch = doc_byte_at(d, ns)
+        val e = doc_cp_end(d, ns, b)
+    in
+        if ieq(ch, 44) then
+            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 6)), 0, 0), 0)
+        else if ieq(ch, 59) orelse ieq(ch, 58) then
+            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 4)), 0, 0), 0)
+        else if ieq(ch, 32) then
+            mitem_of(e, mbox_make(mpx(c, idiv(c.lh, 3)), 0, 0), 0)
+        else if ieq(ch, 33) orelse ieq(ch, MATH_BACKSLASH) then
+            mitem_zero(e)
+        else
+            mitem_of(e, matom_doc(f, r, d, ns, e, c, paint), 0)
+    end
 end
 
 fun mrule(r: !Rend, x: int, y: int, w: int, h: int): void =
@@ -556,17 +572,17 @@ fun mrule(r: !Rend, x: int, y: int, w: int, h: int): void =
         ()
 
 (* Non-recursive tail of a named command: n-ary operators, symbols and plain names. *)
-fun mnamed_flat{nD1,tD1:nat}{l:int}(
+fun mnamed_flat{nD1,tD1:nat}{l:int}{ce:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     code: int,
     sym: string,
     name: string,
-    ce: int,
+    ce: int(ce),
     c: MCtx(l),
     paint: Toggle
-): MItem =
+): MItem(ce, ce) =
     if ieq(code, 11) then
         mitem_zero(ce)
     else if ige(code, 9) then let
@@ -588,35 +604,35 @@ fun mnamed_flat{nD1,tD1:nat}{l:int}(
         mitem_of(ce, matom_str(f, r, name, c, paint), 0)
 
 (* One codepoint of source as an atom item. *)
-fun matom_item{nD1,tD1:nat}{l:int}(
+fun matom_item{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
-    b: int,
+    p: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
-    val e = imin(b, doc_advance_cps(d, p, b, 1))
+): MItem(p + 1, b) = let
+    val e = doc_cp_end(d, p, b)
 in
     mitem_of(e, matom_doc(f, r, d, p, e, c, paint), 0)
 end
 
 (* The delimiter after \left / \right is a symbol: a named delimiter looks its
    symbol up and never re-enters the structural commands (frac, sqrt, left, ...). *)
-fun mdelim_named{nD1,tD1:nat}{l:int}(
+fun mdelim_named{nD1,tD1:nat}{l:int}{ce:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ns: int,
-    ce: int,
+    ce: int(ce),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(ce, ce) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
     val clen = doc_slice_buf(d, ns, ce, cb, 31)
     val fitted = buf_set_len_checked(cb, clen)
-    val res =
+    val res: MItem(ce, ce) =
         if not(fitted) then let
             val () = math_buf_length_failed()
         in
@@ -636,20 +652,20 @@ in
     res
 end
 
-fun mdelim_command{nD1,tD1:nat}{l:int}{p:nat | p < tD1}(
+fun mdelim_command{nD1,tD1:nat}{l:int}{p:nat}{b:int | p < b; b <= tD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
     val ns = p + 1
-    val ce = scan_alpha_end(d, ns, b)
+    val ce = scan_alpha_end_m(d, ns, b)
 in
-    if igt(ce, ns) then
+    if ce > ns then
         mdelim_named(f, r, d, ns, ce, c, paint)
     else
         msymbol(f, r, d, p, b, c, paint)
@@ -660,12 +676,12 @@ end
    the first component falls on each descent; inside one level the rank falls
    along the call chain (mrow > mseq > mitem > mbase > mcmd > mnamed > ...) and
    mseq, the only same-rank recursion, consumes at least one byte of [p, b). *)
-fun mrow{nD1,tD1:nat}{l:nat | l <= 7} .<7-l,40,0>. (
+fun mrow{nD1,tD1:nat}{l:nat | l <= 7}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,40,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    a0: int,
-    b0: int,
+    a0: int(p),
+    b0: int(b),
     c: MCtx(l),
     paint: Toggle
 ): MBox =
@@ -673,15 +689,12 @@ fun mrow{nD1,tD1:nat}{l:nat | l <= 7} .<7-l,40,0>. (
         mraw_doc(f, r, d, a0, b0, c, paint)
     else let
         prval () = doc_bounds(d)
-        val ov = find_over(d, a0, b0)
-        val span = span_in(doc_text_len(d), a0, b0)
+        val ov = find_over(d, a0, b0, 0)
     in
         if ov >= 0 then
             mfrac(f, r, d, a0, ov, ov + 5, b0, c, paint)
-        else if span.start >= 0 then
-            mseq(f, r, d, span.start, span.finish, c, paint, 0, 0, 0)
         else
-            mbox_make(0, 0, 0)
+            mseq(f, r, d, a0, b0, c, paint, 0, 0, 0)
     end
 
 and mseq{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,36,b-p>. (
@@ -703,20 +716,25 @@ in
         mbox_make(w, a, dd)
     else let
         val it = mitem(f, r, d, q, b, mctx_at(c, iadd(c.x, w), c.y), paint)
-        val ne = cursor_next(q, b, it.e)
     in
-        mseq(f, r, d, ne, b, c, paint, iadd(w, it.w), imax(a, it.a), imax(dd, it.d))
+        mseq(f, r, d, it.e, b, c, paint, iadd(w, it.w), imax(a, it.a), imax(dd, it.d))
     end
 end
 
-and mfrac{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,20,0>. (
+and mfrac
+    {nD1,tD1:nat}
+    {l:nat | l <= 6}
+    {ns,ds:nat}
+    {ne,de:int | ns <= ne; ne <= tD1; ds <= de; de <= tD1}
+    .<7-l,20,0>.
+(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ns: int,
-    ne: int,
-    ds: int,
-    de: int,
+    ns: int(ns),
+    ne: int(ne),
+    ds: int(ds),
+    de: int(de),
     c: MCtx(l),
     paint: Toggle
 ): MBox = let
@@ -749,12 +767,12 @@ in
     mbox_make(fw, iadd(up, nb.a), imax(0, dn))
 end
 
-and msqrt{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,20,0>. (
+and msqrt{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,20,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    s: int,
-    e: int,
+    s: int(s),
+    e: int(e),
     c: MCtx(l),
     paint: Toggle
 ): MBox = let
@@ -781,13 +799,13 @@ in
     mbox_make(iadd(iadd(rw, body.w), 2), iadd(iadd(body.a, gap), t), body.d)
 end
 
-and maccent{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,20,0>. (
+and maccent{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e:int | s <= e; e <= tD1} .<7-l,20,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     code: int,
-    s: int,
-    e: int,
+    s: int(s),
+    e: int(e),
     c: MCtx(l),
     paint: Toggle
 ): MBox = let
@@ -830,20 +848,20 @@ in
     mbox_make(body.w, iadd(body.a, iadd(t, mpx(c, 3))), body.d)
 end
 
-and mnamed{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,28,0>. (
+and mnamed{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,28,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ns: int,
-    ce: int,
-    b: int,
+    ce: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p, b) = let
     var cb: Buf = buf_make(MATH_NAME_BUFFER_BYTES)
     val clen = doc_slice_buf(d, ns, ce, cb, 31)
     val fitted = buf_set_len_checked(cb, clen)
-    val res =
+    val res: MItem(p, b) =
         if not(fitted) then let
             val () = math_buf_length_failed()
         in
@@ -859,18 +877,18 @@ in
     res
 end
 
-and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,26,0>. (
+and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,26,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     code: int,
     sym: string,
     name: string,
-    ce: int,
-    b: int,
+    ce: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem =
+): MItem(p, b) =
     if ieq(code, 1) then
         mcmd_frac(f, r, d, ce, b, c, paint)
     else if ieq(code, 2) then
@@ -879,159 +897,153 @@ and mnamed_code{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,26,0>. (
         mcmd_accent(f, r, d, code, ce, b, c, paint)
     else if ieq(code, 7) then
         mcmd_delim(f, r, d, ce, b, c, paint)
-    else if ieq(code, 8) then
-        mcmd_group(f, r, d, ce, b, c, paint)
-    else
+    else if ieq(code, 8) then let
+        val @(s, e, nx) = moperand(d, ce, b)
+    in
+        mcmd_group(f, r, d, s, e, nx, c, paint)
+    end else
         mnamed_flat(f, r, d, code, sym, name, ce, c, paint)
 
-and mcmd_frac{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,24,0>. (
+and mcmd_frac{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
-    b: int,
+    p: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p, b) = let
     val @(ns, ne, p1) = moperand(d, p, b)
     val @(ds, de, p2) = moperand(d, p1, b)
 in
     mitem_of(p2, mfrac(f, r, d, ns, ne, ds, de, c, paint), 0)
 end
 
-and mcmd_sqrt{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,24,0>. (
+and mcmd_sqrt{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
-    b: int,
+    p: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
-    val span = span_in(doc_text_len(d), p, b)
-    val q2 = (
-        if span.start >= 0 then
-            sqrt_index_end(d, span.start, span.finish)
-        else
-            p
-    ): int
+): MItem(p, b) = let
+    val q2 = sqrt_index_end(d, p, b)
     val @(s, e, nx) = moperand(d, q2, b)
 in
     mitem_of(nx, msqrt(f, r, d, s, e, c, paint), 0)
 end
 
-and mcmd_accent{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,24,0>. (
+and mcmd_accent{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     code: int,
-    p: int,
-    b: int,
+    p: int(p),
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p, b) = let
     val @(s, e, nx) = moperand(d, p, b)
 in
     mitem_of(nx, maccent(f, r, d, code, s, e, c, paint), 0)
 end
 
-and mcmd_group{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,22,0>. (
+and mcmd_group{nD1,tD1:nat}{l:nat | l <= 6}{s:nat}{e,nx:int | s <= e; e <= tD1} .<7-l,22,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    p: int,
-    b: int,
+    s: int(s),
+    e: int(e),
+    nx: int(nx),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
-    val @(s, e, nx) = moperand(d, p, b)
-in
-    mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, 1, 1, c.x, c.y), paint), 0)
-end
+): MItem(nx, nx) = mitem_of(nx, mrow(f, r, d, s, e, mctx_sub(c, 1, 1, c.x, c.y), paint), 0)
 
-and mcmd_delim{nD1,tD1:nat}{l:nat | l <= 6} .<7-l,24,0>. (
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(nD1, tD1),
-    p: int,
-    b: int,
-    c: MCtx(l),
-    paint: Toggle
-): MItem = let
-    val q = math_skip_sp(d, p, b)
-in
-    if ige(q, b) then
-        mitem_zero(b)
-    else
-        case+ text_ix(doc_text_len(d), q) of
-        | @{found = false, at = _} => mitem_zero(b)
-        | @{found = true, at = qq} => let
-                val ch = doc_byte_at(d, qq)
-                prval () = doc_bounds(d)
-            in
-                if ieq(ch, MATH_DOT) then
-                    mitem_zero(qq + 1)
-                else if ieq(ch, CHAR_LBRACE) then
-                    mcmd_group(f, r, d, q, b, c, paint)
-                else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
-                    mitem_zero(qq + 1)
-                else if ieq(ch, MATH_BACKSLASH) then
-                    mdelim_command(f, r, d, qq, b, c, paint)
-                else
-                    matom_item(f, r, d, q, b, c, paint)
-            end
-end
-
-and mbase{nD1,tD1:nat}{l:nat | l <= 6}{p:nat | p < tD1} .<7-l,32,0>. (
+and mcmd_delim{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p <= b; b <= tD1} .<7-l,24,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p, b) = let
+    prval () = doc_bounds(d)
+    val [q:int] q = math_skip_sp_m(d, p, b)
+in
+    if q >= b then
+        mitem_zero(b)
+    else let
+        val ch = doc_byte_at(d, q)
+    in
+        if ieq(ch, MATH_DOT) then
+            mitem_zero(q + 1)
+        else if ieq(ch, CHAR_LBRACE) then let
+            val @(s, e, nx) = moperand_braced(d, q, b)
+        in
+            mcmd_group(f, r, d, s, e, nx, c, paint)
+        end else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
+            mitem_zero(q + 1)
+        else if ieq(ch, MATH_BACKSLASH) then
+            mdelim_command(f, r, d, q, b, c, paint)
+        else
+            matom_item(f, r, d, q, b, c, paint)
+    end
+end
+
+and mbase{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,32,0>. (
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    p: int(p),
+    b: int(b),
+    c: MCtx(l),
+    paint: Toggle
+): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
     val ch = doc_byte_at(d, p)
 in
     if ieq(ch, MATH_BACKSLASH) then
         mcmd(f, r, d, p, b, c, paint)
-    else if ieq(ch, CHAR_LBRACE) then
-        mcmd_group(f, r, d, p, b, c, paint)
-    else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
+    else if ieq(ch, CHAR_LBRACE) then let
+        val @(s, e, nx) = moperand_braced(d, p, b)
+    in
+        mcmd_group(f, r, d, s, e, nx, c, paint)
+    end else if ieq(ch, MATH_CARET) orelse ieq(ch, MATH_UNDERSCORE) then
         mitem_zero(p + 1)
     else
         matom_item(f, r, d, p, b, c, paint)
 end
 
-and mcmd{nD1,tD1:nat}{l:nat | l <= 6}{p:nat | p < tD1} .<7-l,30,0>. (
+and mcmd{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,30,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p + 1, b) = let
     prval () = doc_bounds(d)
     val ns = p + 1
-    val ce = scan_alpha_end(d, ns, b)
+    val ce = scan_alpha_end_m(d, ns, b)
 in
-    if igt(ce, ns) then
+    if ce > ns then
         mnamed(f, r, d, ns, ce, b, c, paint)
     else
         msymbol(f, r, d, p, b, c, paint)
 end
 
-and mitem{nD1,tD1:nat}{l:nat | l <= 6}{p:nat | p < tD1} .<7-l,34,0>. (
+and mitem{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,34,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle
-): MItem = let
+): MItem(p + 1, b) = let
     val bi = mbase(f, r, d, p, b, c, Off)
     val sc = mscr_scan(d, b, bi.e)
     val has = ige(sc.us, 0) orelse ige(sc.ds, 0)
@@ -1044,47 +1056,48 @@ in
         bi
 end
 
-and mitem_scripted{nD1,tD1:nat}{l:nat | l <= 6}{p:nat | p < tD1} .<7-l,33,0>. (
+and mitem_scripted{nD1,tD1:nat}{l:nat | l <= 6}{p:nat}{b:int | p < b; b <= tD1} .<7-l,33,0>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     p: int(p),
-    b: int,
+    b: int(b),
     c: MCtx(l),
     paint: Toggle,
-    bi: MItem,
-    sc: MScr
-): MItem = let
+    bi: MItem(p + 1, b),
+    sc: MScr(p + 1, b)
+): MItem(p + 1, b) = let
+    val @{us = us, ue = ue, ds = ds, de = de, nx = nx} = sc
     val cs = mctx_sub(c, 7, 10, 0, 0)
     val sup =
-        if ige(sc.us, 0) then
-            mrow(f, r, d, sc.us, sc.ue, cs, Off)
+        if us >= 0 then
+            mrow(f, r, d, us, ue, cs, Off)
         else
             mbox_make(0, 0, 0)
     val sub =
-        if ige(sc.ds, 0) then
-            mrow(f, r, d, sc.ds, sc.de, cs, Off)
+        if ds >= 0 then
+            mrow(f, r, d, ds, de, cs, Off)
         else
             mbox_make(0, 0, 0)
-    val pl = mscr_place(c, bi, sc, sup, sub)
+    val pl = mscr_place{l}{p + 1,b,p + 1}(c, bi, sc, sup, sub)
     val () =
         if is_on(paint) then let
             val _b = mbase(f, r, d, p, b, mctx_at(c, pl.bx, c.y), On)
             val _u =
-                if ige(sc.us, 0) then
-                    mrow(f, r, d, sc.us, sc.ue, mctx_at(cs, pl.ux, pl.uy), On)
+                if us >= 0 then
+                    mrow(f, r, d, us, ue, mctx_at(cs, pl.ux, pl.uy), On)
                 else
                     mbox_make(0, 0, 0)
             val _v =
-                if ige(sc.ds, 0) then
-                    mrow(f, r, d, sc.ds, sc.de, mctx_at(cs, pl.vx, pl.vy), On)
+                if ds >= 0 then
+                    mrow(f, r, d, ds, de, mctx_at(cs, pl.vx, pl.vy), On)
                 else
                     mbox_make(0, 0, 0)
         in
         end else
             ()
 in
-    @{e = sc.nx, w = pl.w, a = pl.a, d = pl.d, k = 0}
+    @{e = nx, w = pl.w, a = pl.a, d = pl.d, k = 0}
 end
 
 (* ---- Girişler ---- *)
@@ -1096,22 +1109,32 @@ fun math_layout_measure{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    st: int,
-    en: int,
+    span: SpanIn(tD1),
     disp: int
-): MBox = mrow(f, r, d, st, en, mctx_root(f, disp, 0, 0), Off)
+): MBox = let
+    val @{start = a, finish = b} = span
+in
+    if a >= 0 then
+        mrow(f, r, d, a, b, mctx_root(f, disp, 0, 0), Off)
+    else
+        mbox_make(0, 0, 0)
+end
 
 fun math_layout_paint{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    st: int,
-    en: int,
+    span: SpanIn(tD1),
     disp: int,
     x: int,
     base: int
 ): void = let
-    val _bx = mrow(f, r, d, st, en, mctx_root(f, disp, x, base), On)
+    val @{start = a, finish = b} = span
+    val _bx =
+        if a >= 0 then
+            mrow(f, r, d, a, b, mctx_root(f, disp, x, base), On)
+        else
+            mbox_make(0, 0, 0)
 in
 end
 
@@ -1121,9 +1144,9 @@ fun mathb_fenced{nD1,tD1:nat}{a:nat}{b:int | a <= b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     a: int(a),
     b: int(b)
-): @(int, int) = let
+): SpanIn(tD1) = let
     prval () = doc_bounds(d)
-    val st = (
+    val [s0:int] st = (
         if a + 2 >= b then
             a
         else if doc_byte_at(d, a) = CHAR_DOLLAR andalso doc_byte_at(d, a + 1) = CHAR_DOLLAR then
@@ -1138,22 +1161,18 @@ fun mathb_fenced{nD1,tD1:nat}{a:nat}{b:int | a <= b; b <= tD1}(
             b - 2
         else
             b
-    ): int
+    ): [e:int | s0 <= e; e <= b] int(e)
 in
-    @(st, en)
+    @{start = st, finish = en}
 end
 
-(* A node span that is not one of the text (span_in) is taken as it is. *)
+(* A node span that is not one of the text (span_in) stays none. *)
 fun mathb_slice_bounds{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): @(int, int) = let
-    val a = doc_node_start_at(d, i)
-    val b = doc_node_end_at(d, i)
-    val span = span_in(doc_text_len(d), a, b)
+): SpanIn(tD1) = let
+    val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
+    val @{start = a, finish = b} = span
 in
-    if span.start >= 0 then
-        mathb_fenced(d, span.start, span.finish)
-    else
-        @(a, b)
+    if a >= 0 then mathb_fenced(d, a, b) else span
 end

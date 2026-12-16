@@ -229,15 +229,6 @@ in
         p
 end
 
-fun scan_alpha_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val span = span_in(doc_text_len(d), p, en)
-in
-    if span.start >= 0 then
-        scan_alpha_end_m(d, span.start, span.finish)
-    else
-        p
-end
-
 fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
@@ -249,15 +240,6 @@ in
         p
     else if is_space_tab(doc_byte_at(d, p)) then
         math_skip_sp_m(d, p + 1, e)
-    else
-        p
-end
-
-fun math_skip_sp{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, en: int): int = let
-    val span = span_in(doc_text_len(d), p, en)
-in
-    if span.start >= 0 then
-        math_skip_sp_m(d, span.start, span.finish)
     else
         p
 end
@@ -305,8 +287,9 @@ fun math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
     en: int(e),
     out: &Buf >> _,
     script: MathScript
-): int = let
-    val finish = doc_advance_cps(d, p, en, 1)
+): [q:int | p < q; q <= e] int(q) = let
+    val finish = doc_cp_end(d, p, en)
+    prval () = doc_bounds(d)
     val byte = doc_byte_at(d, p)
     val symbol = (
         case+ script of
@@ -324,7 +307,7 @@ fun math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
                 | ScriptSub() => CHAR_UNDERSCORE
             )
         in
-            doc_buf_push_range(d, p, finish, out)
+            doc_buf_push_range_m(d, p, finish, out)
         end
 in
     finish
@@ -340,7 +323,7 @@ fun convert_sup_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSuper())
     in
-        convert_sup_run_m(d, cursor_next(p, e, next), e, out)
+        convert_sup_run_m(d, next, e, out)
     end else
         ()
 
@@ -349,7 +332,7 @@ fun convert_sup{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): int =
+): [q:int | p <= q; q <= e] int(q) =
     if p >= en then
         p
     else if doc_byte_at(d, p) = CHAR_LBRACE then let
@@ -371,6 +354,6 @@ fun convert_sub_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
         prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSub())
     in
-        convert_sub_run_m(d, cursor_next(p, e, next), e, out)
+        convert_sub_run_m(d, next, e, out)
     end else
         ()

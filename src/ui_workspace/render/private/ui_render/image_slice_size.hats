@@ -3,11 +3,31 @@
 fun block_height_rejected(what: string, reason: string, node: int, height: int): void =
     println!("event=", what, " status=rejected reason=", reason, " node=", node, " height=", height)
 
-fun image_slice_size{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): ImageRequest = let
-    val pipe = find_last_pipe(d, st, en)
-    val parse_st = if pipe >= 0 then pipe + 1 else st
+fun image_slice_size{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e)
+): ImageRequest = let
+    prval () = doc_bounds(d)
+    val [r:int] pipe = find_last_pipe(d, st, en)
+    val parse_st = (if pipe >= 0 then pipe + 1 else st): [q:int | s <= q; q <= e] int(q)
 in
     parse_image_size_str(d, parse_st, en)
+end
+
+(* The size the text of node i names; a node span that is not one of the text (span_in) names
+   none. *)
+fun image_node_text_size{nD1,tD1:nat}{k:nat | k < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(k)
+): ImageRequest = let
+    val @{start = a, finish = b} =
+        span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
+in
+    if a >= 0 then
+        image_slice_size(d, a, b)
+    else
+        image_request_none()
 end
 
 (* The end of [st, en) of the text before a closing "]" or ")". *)
@@ -46,13 +66,13 @@ fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
 ): ImageRequest = let
-    val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
+    val @{start = nst, finish = en} =
+        span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
-    if span.start < 0 then
+    if nst < 0 then
         image_request_none()
     else let
-        val nst = span.start
-        val nen = trim_brackets(d, nst, span.finish)
+        val nen = trim_brackets(d, nst, en)
         val pipe = find_last_pipe(d, nst, nen)
     in
         if pipe >= 0 then
@@ -70,14 +90,12 @@ fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
     val ka = doc_find_child(d, i, KWikiAlias)
 in
     case+ node_ix(nn, ka) of
-    | @{found = true, at = xa} =>
-        image_slice_size(d, doc_node_start_at(d, xa), doc_node_end_at(d, xa))
+    | @{found = true, at = xa} => image_node_text_size(d, xa)
     | @{found = false, at = _} => let
             val kt = doc_find_child(d, i, KText)
         in
             case+ node_ix(nn, kt) of
-            | @{found = true, at = xt} =>
-                image_slice_size(d, doc_node_start_at(d, xt), doc_node_end_at(d, xt))
+            | @{found = true, at = xt} => image_node_text_size(d, xt)
             | @{found = false, at = _} => image_node_size_fallback(d, i)
         end
 end

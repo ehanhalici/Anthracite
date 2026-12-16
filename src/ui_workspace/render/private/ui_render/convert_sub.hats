@@ -5,7 +5,7 @@ fun convert_sub{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): int =
+): [q:int | p <= q; q <= e] int(q) =
     if p >= en then
         p
     else if doc_byte_at(d, p) = CHAR_LBRACE then let
@@ -22,7 +22,7 @@ fun convert_frac{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): int = let
+): [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
     val p0 = math_skip_sp_m(d, p, en)
 in
@@ -55,7 +55,7 @@ fun convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): int = let
+): [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
     val () = buffer_append_string(out, "√")
     val p0 = math_skip_sp_m(d, p, en)
@@ -79,7 +79,7 @@ fun convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     cbuf: !Buf,
     en: int(e),
     out: &Buf >> _
-): int =
+): [q:int | p <= q; q <= e] int(q) =
     if ieq(c_strcmp(buffer_c_string(cbuf), "frac"), 0) then
         convert_frac(d, cmd_end, en, out)
     else if ieq(c_strcmp(buffer_c_string(cbuf), "sqrt"), 0) then
@@ -100,14 +100,14 @@ fun convert_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): int = let
+): [q:int | p <= q; q <= e] int(q) = let
     val cmd_end = scan_alpha_end_m(d, p, en)
 in
     if cmd_end > p then let
         var cbuf: Buf = buf_make(CONVERT_CMD_CBUF_INITIAL_BYTES)
         val clen = doc_slice_buf(d, p, cmd_end, cbuf, 31)
         val fitted = buf_set_len_checked(cbuf, clen)
-        val next_p =
+        val next_p: [q:int | p <= q; q <= e] int(q) =
             if fitted then
                 convert_named_cmd(d, cmd_end, cbuf, en, out)
             else let
@@ -143,11 +143,11 @@ fun math_append_preview_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. 
         val b = doc_byte_at(d, p)
     in
         if ieq(b, 92) then
-            math_append_preview_m(d, cursor_next(p, e, convert_cmd(d, p + 1, e, out)), e, out)
+            math_append_preview_m(d, convert_cmd(d, p + 1, e, out), e, out)
         else if ieq(b, 94) then
-            math_append_preview_m(d, cursor_next(p, e, convert_sup(d, p + 1, e, out)), e, out)
+            math_append_preview_m(d, convert_sup(d, p + 1, e, out), e, out)
         else if ieq(b, 95) then
-            math_append_preview_m(d, cursor_next(p, e, convert_sub(d, p + 1, e, out)), e, out)
+            math_append_preview_m(d, convert_sub(d, p + 1, e, out), e, out)
         else if ieq(b, 123) orelse ieq(b, 125) then
             math_append_preview_m(d, p + 1, e, out)
         else (
@@ -180,8 +180,8 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
 ): void = let
     val () = pen_line := ~1
     val () = pen_x := colx
-    val @(st, en) = mathb_slice_bounds(d, i)
-    val mb = math_layout_measure(f, r, d, st, en, 1)
+    val span = mathb_slice_bounds(d, i)
+    val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
     val bw = imin(colw, iadd(tw, 32))
     val bx = iadd(colx, idiv(isub(colw, bw), 2))
@@ -205,7 +205,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 col_line()
         )
     )
-    val () = math_layout_paint(f, r, d, st, en, 1, tx, base)
+    val () = math_layout_paint(f, r, d, span, 1, tx, base)
 in
 end
 
@@ -244,8 +244,7 @@ fun draw_math_text{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    st: int,
-    en: int,
+    span: SpanIn(tD1),
     x0: int,
     yy: int,
     oy: int,
@@ -255,7 +254,7 @@ fun draw_math_text{nD1,tD1:nat}(
     if ilt(iadd(yy, lh), oy) orelse igt(yy, iadd(oy, ph)) then
         ()
     else
-        math_layout_paint(f, r, d, st, en, 0, x0, iadd(yy, font_asc(f)))
+        math_layout_paint(f, r, d, span, 0, x0, iadd(yy, font_asc(f)))
 
 fun draw_leaf_math_inline{nD1,tD1:nat}(
     f: !Font,
@@ -269,7 +268,8 @@ fun draw_leaf_math_inline{nD1,tD1:nat}(
     pen_x: &int >> _,
     pen_line: &int >> _
 ): void = let
-    val mb = math_layout_measure(f, r, d, st, en, 0)
+    val span = span_in(doc_text_len(d), st, en)
+    val mb = math_layout_measure(f, r, d, span, 0)
     val line = doc_line_of(d, st)
     val pl_line = pen_unpack_line(pen_line)
     val cur_row = (
@@ -294,7 +294,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}(
             pen_x
     ): int
     val tw = mb.w
-    val () = draw_math_text(f, r, d, st, en, x0, yy, view.y, view.h, view.lh)
+    val () = draw_math_text(f, r, d, span, x0, yy, view.y, view.h, view.lh)
     val () = pen_x := iadd(x0, tw)
     val () = pen_line := pen_pack(line, cur_row)
     val () = draw_leaf_effects(r, x0, yy, tw, view.lh, ast_style(d, i))

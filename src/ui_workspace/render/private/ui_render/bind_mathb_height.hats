@@ -7,8 +7,8 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     i: int(k),
     lh: PxSumNat
 ): void = let
-    val @(st, en) = mathb_slice_bounds(d, i)
-    val mb = math_layout_measure(f, r, d, st, en, 1)
+    val span = mathb_slice_bounds(d, i)
+    val mb = math_layout_measure(f, r, d, span, 1)
     val dh = imax(
         doc_math_block_height(lh),
         iadd(iadd(mb.a, mb.d), imul(MATH_BLOCK_VERTICAL_PADDING_PIXELS, 2))

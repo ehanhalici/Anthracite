@@ -304,22 +304,6 @@ in
     | ScanDone() => @(ScanDone(), i0 + 1)
 end
 
-(* A cursor step proven to advance: a dynamic next position is clamped into (p, e]. *)
-fun cursor_next{p:nat}{e:int | p < e; e <= SZ_MAX}(
-    p: int(p),
-    e: int(e),
-    next: int
-): [q:int | p < q; q <= e] int(q) = let
-    val sn = airlock_int(next)
-in
-    if sn <= p then
-        p + 1
-    else if sn >= e then
-        e
-    else
-        sn
-end
-
 fun take_path_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     mode: PathScan,

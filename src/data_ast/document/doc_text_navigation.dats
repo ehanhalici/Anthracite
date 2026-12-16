@@ -44,6 +44,8 @@ in
     step.next
 end
 
+implement doc_cp_end(d, p, e) = next(d, p, e)
+
 implement doc_cp_next(d, i) = let
     val len = doc_text_len(d)
 in
