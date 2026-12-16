@@ -442,13 +442,10 @@ fun consume_editor_jump(s: &App_record >> _, ts0: Tabs): Tabs = let
                     1
                 else
                     0
-            )
+            );
+            s.jump_line := ~1;
+            s.jump_col := ~1
         ) else
-            ()
-    val () =
-        if ige(s.jump_line, 0) then
-            (s.jump_line := ~1; s.jump_col := ~1)
-        else
             ()
 in
     ts

@@ -61,32 +61,21 @@ fun compose
         val cp = bufn_get32(values, i)
         val entry = normalization_entry_of(data, cp)
         val ccc = entry.ccc
+        (* what the scalar makes with the last starter, when nothing between the two blocks it *)
+        val combined = (
+            if s < 0 then
+                ~1
+            else if ieq(previous, 0) orelse ilt(previous, ccc) then
+                normalization_compose_pair_of(data, bufn_get32(values, s), cp)
+            else
+                ~1
+        ): [c:int | c < 0 || s >= 0] int(c)
     in
-        if s >= 0 then (
-            if ieq(previous, 0) orelse ilt(previous, ccc) then let
-                val combined = normalization_compose_pair_of(data, bufn_get32(values, s), cp)
-            in
-                if combined >= 0 then let
-                    val () = merge(cols, i, s, combined)
-                in
-                    compose(data, cols, n, i + 1, o, s, previous)
-                end else let
-                    val () = append(cols, i, o, cp)
-                in
-                    if ieq(ccc, 0) then
-                        compose(data, cols, n, i + 1, o + 1, o, ccc)
-                    else
-                        compose(data, cols, n, i + 1, o + 1, s, ccc)
-                end
-            end else let
-                val () = append(cols, i, o, cp)
-            in
-                if ieq(ccc, 0) then
-                    compose(data, cols, n, i + 1, o + 1, o, ccc)
-                else
-                    compose(data, cols, n, i + 1, o + 1, s, ccc)
-            end
-        ) else let
+        if combined >= 0 then let
+            val () = merge(cols, i, s, combined)
+        in
+            compose(data, cols, n, i + 1, o, s, previous)
+        end else let
             val () = append(cols, i, o, cp)
         in
             if ieq(ccc, 0) then

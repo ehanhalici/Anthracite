@@ -510,17 +510,13 @@ fun th_step_at{n,i:nat} .<n>. (
             val t = tab_ix(target)
             val inside = (if t >= 0 then he_longer(es, t) else false)
             val () =
-                if inside then
-                    he_update(es, c, cp, csc, cc)
-                else
-                    ()
-            val () = ok := (
-                if inside then
-                    he_get_at_m(es, cursor_at(target), out_p, out_sc, out_c)
-                else
-                    false
-            )
-            val () = if inside then c := target else ()
+                if inside then let
+                    val () = he_update(es, c, cp, csc, cc)
+                    val () = ok := he_get_at_m(es, cursor_at(target), out_p, out_sc, out_c)
+                in
+                    c := target
+                end else
+                    ok := false
             prval () = fold@(hl)
         in
             ()
