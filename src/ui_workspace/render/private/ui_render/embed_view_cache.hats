@@ -121,7 +121,7 @@ fun cache_view_restore{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     cache: &Cache >> _,
     path: !Buf,
-    width: int
+    width: PxNat
 ): bool = let
     val stamp = memo_stamp(cache, path)
     val key = visual_layout_key(f, doc, width, ViewRead)

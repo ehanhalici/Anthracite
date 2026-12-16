@@ -26,7 +26,7 @@ fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     shown: !Buf
 ): void =
     if is_kind(k, KImage) then
@@ -53,7 +53,7 @@ fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): void =
     if not(media_in_view(d, i)) then
         ()
@@ -159,7 +159,7 @@ fun bind_media_node{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     node: int
 ): void = let
     val previous = work_scope(cc)
@@ -185,7 +185,7 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     index: !BufN(c),
     i: int(i),
     w: int(w)
@@ -207,7 +207,7 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     left: int(l),
     w: int(w)
 ): void =
@@ -237,7 +237,7 @@ fun bind_media_all{nD1,tD1:nat}{c:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     index: !BufN(c)
 ): void = let
     val w = bufn_len(index) / 4
@@ -255,7 +255,7 @@ fun bind_media_rebuilt{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): void = let
     var index = doc_media_take(d)
     val () = media_index_prepare(d, index)
@@ -274,7 +274,7 @@ fun bind_media{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): void =
     if media_current(d) then let
         val w = doc_media_words(d)
@@ -310,7 +310,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     c: !Cache,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     viewmode: ViewMode
 ): [h:nat] int(h) =
     if deferred_wrap(d, c) then
@@ -431,7 +431,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): @([h:nat] int(h), bool) =
     if budget_left(passes) = 0 then
@@ -455,7 +455,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): @([h:nat] int(h), bool) =
     if budget_left(passes) = 0 then
@@ -505,7 +505,7 @@ fun prepare_scheduled{nD3,tD3:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): [h:nat] int(h) = let
     val () = seed_media(d, lh)
@@ -533,7 +533,7 @@ fun prepare_document_layout_now{nD4,tD4:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): [h:nat] int(h) = let
     val scope = work_scope(cache)

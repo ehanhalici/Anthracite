@@ -103,7 +103,7 @@ fun doc_text_colw{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
     pw: Px
-): [w:nat] int(w) = let
+): PxNat = let
     val laid = doc_visual_width(d)
 in
     if laid > 0 then

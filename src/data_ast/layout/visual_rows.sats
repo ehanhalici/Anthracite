@@ -61,7 +61,7 @@ typedef RowLinePx = [h:nat | h <= ROW_LINE_PX_MAX] int(h)
 
 typedef VisualKey = @{
     version = int,
-    width = Nat,
+    width = PxNat,
     px = RowFontPx,
     height = RowLinePx,
     ascent = PxNat,

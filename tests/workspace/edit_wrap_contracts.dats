@@ -495,7 +495,13 @@ fun widget_edit(d: &Doc >> Doc, seed: &int >> _, kind: int): void =
     else
         far_edit(d, seed)
 
-fun apply_op(d: &Doc >> Doc, seed: &int >> _, width: &int >> _, read: &bool >> _, kind: int): void =
+fun apply_op(
+    d: &Doc >> Doc,
+    seed: &int >> _,
+    width: &PxNat >> _,
+    read: &bool >> _,
+    kind: int
+): void =
     if ige(kind, 20) then
         widget_edit(d, seed, kind)
     else if ige(kind, 16) then
@@ -534,7 +540,7 @@ fun background{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool
 ): void = let
     val view = view_of(d)
@@ -548,7 +554,7 @@ fun frame{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat
 ): void = let
@@ -563,7 +569,7 @@ fun background_step{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat
 ): void = let
@@ -579,7 +585,7 @@ fun partial{nD1,tD1:nat}{k:nat} .<k>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat
 ): void =
@@ -596,7 +602,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat
 ): Nat =
@@ -835,7 +841,7 @@ fun settled_errors{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     all: bool,
     scratch: &Buf >> Buf,
@@ -906,7 +912,7 @@ fun checkpoint{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat,
     scratch: &Buf >> Buf,
@@ -1129,7 +1135,7 @@ fun cursor_misses{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 fun layout_fresh_errors{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     read: bool,
     lh: PxSumNat
 ): Nat = let
@@ -1187,7 +1193,7 @@ fun step(
     r: !Rend,
     d: &Doc >> Doc,
     seed: &int >> _,
-    width: &int >> _,
+    width: &PxNat >> _,
     read: &bool >> _,
     lh: PxSumNat,
     index: int,
@@ -1250,7 +1256,7 @@ fun steps{n:nat} .<n>. (
     r: !Rend,
     d: &Doc >> Doc,
     seed: &int >> _,
-    width: &int >> _,
+    width: &PxNat >> _,
     read: &bool >> _,
     lh: PxSumNat,
     index: int,
@@ -1289,7 +1295,7 @@ fun steps_checked(
     r: !Rend,
     d: &Doc >> Doc,
     seed: &int >> _,
-    width: &int >> _,
+    width: &PxNat >> _,
     read: &bool >> _,
     lh: PxSumNat,
     scratch: &Buf >> Buf,
@@ -1319,7 +1325,7 @@ fun run(f: !Font, r: !Rend, path: string, start: int, count: int, edited: &int >
     val () = doc_set_cursor_active(d, true)
     val () = doc_set_caret_move(d, 0)
     var seed: int = start
-    var width: int = WIDTH_WIDE
+    var width: PxNat = WIDTH_WIDE
     var read: bool = false
     var scratch = buf_make(256)
     val a = image()

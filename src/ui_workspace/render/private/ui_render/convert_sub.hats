@@ -174,7 +174,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colx: int,
     y: int,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): void = let
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)

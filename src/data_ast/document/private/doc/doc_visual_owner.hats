@@ -112,13 +112,13 @@ implement doc_visual_active(d) =
             active
         end
 
-fun visual_width{b:bool}(slot: !option_vt(VisualRows, b)): [w:nat] int(w) =
+fun visual_width{b:bool}(slot: !option_vt(VisualRows, b)): PxNat =
     case+ slot of
     | None_vt() => 0
     | Some_vt(rows) => let
             val+ VisualRows(t, m, l, data, n, key, plans) = rows
         in
-            stored_nat("visual_width", key.width)
+            key.width
         end
 
 implement doc_visual_width(d) =

@@ -107,7 +107,7 @@ typedef EmbedHitBox = @{
     x = int,
     y = int,
     width = int,
-    textw = int,
+    textw = PxPos,
     scroll = int,
     lh = PxSumNat
 }

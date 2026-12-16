@@ -5,6 +5,7 @@ staload "foundation/pixel.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
+staload "data_image/img_common.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
@@ -155,12 +156,15 @@ fun memo_slot_free(slot: MemoSlot): void
 (* The folders searched for a media file, in order (index 0..2). *)
 fun memo_media_sub(index: int): string
 
+(* A side of a loaded image in pixels: 0 of a failed load, ~1 while its file is not read yet. *)
+typedef ImagePx = [v:int | ~1 <= v; v <= IMAGE_SIDE_MAX] int(v)
+
 (* The render cache: one list per kind of entry, each indexed by its length (every walker
    terminates on n) and walked by the operations of its own kind only. The order inside a list
    is its order of use (the newest entry first); the kinds have no order among them. *)
 datavtype TextList(n:int) =
     | TextNil(0) of ()
-    | {n:nat} TextCons(n + 1) of (Buf, uint, int, int, TextList(n))
+    | {n:nat} TextCons(n + 1) of (Buf, uint, ImagePx, ImagePx, TextList(n))
 
 datavtype EmbedList(n:int) =
     | EmbedNil(0) of ()
@@ -398,7 +402,7 @@ fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): Co
 fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PixelDelta
 fun embed_text_x(f: !Font, box_x: int): ScreenX
 (* The width the text of an embed is laid out at, for a box this wide. *)
-fun embed_text_width(f: !Font, r: !Rend, parent: int): [w:pos] int(w)
+fun embed_text_width{p:int | p <= PX_MAX}(f: !Font, r: !Rend, parent: int(p)): PxPos
 (* The width the text of embed node i of d is laid out at, in drawing and in clicks alike, when
    its parent's text column starts at colx in the pane at ox, pw wide. *)
 fun embed_box_text_width{nD1,tD1:nat}(
@@ -409,7 +413,7 @@ fun embed_box_text_width{nD1,tD1:nat}(
     ox: PxSumNat,
     pw: Px,
     colx: int
-): [w:pos] int(w)
+): PxPos
 (* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
 fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): PxPos
 
@@ -417,7 +421,7 @@ fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): Px
    (the default column before that): x its left edge, w its width. *)
 typedef TextColumn = @{
     x = int,
-    w = int
+    w = PxNat
 }
 
 fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px): TextColumn
@@ -456,7 +460,7 @@ fun prepare_document_layout{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     viewmode: ViewMode
 ): [h:nat] int(h)
 (* The node covering y, scanning from the first node: None when no node covers it. *)

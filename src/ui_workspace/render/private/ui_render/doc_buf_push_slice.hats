@@ -141,7 +141,7 @@ fun image_input(file: FileRead): TextFileResult =
     | ~FileMissing() => TextFileError(~1)
     | ~FileRejected(e) => TextFileError(~1)
 
-fun load_tex(file: FileRead, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
+fun load_tex(file: FileRead, path: !Buf, r: !Rend, w: &ImagePx >> _, h: &ImagePx >> _): uint = let
     val im = img_open()
     val p = buffer_c_string(path)
     val ok = img_load(im, p, image_input(file))
@@ -163,7 +163,13 @@ end
 
 (* The image is read by the shell (a request until then): a texture that is not loaded yet is
    not cached, and reads as none with a negative size (the size of a failed load is 0). *)
-fun ensure_tex_miss(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint =
+fun ensure_tex_miss(
+    c: &Cache >> _,
+    path: !Buf,
+    r: !Rend,
+    w: &ImagePx >> _,
+    h: &ImagePx >> _
+): uint =
     case+ memo_take_file(c, path, IMAGE_MAX_FILE_BYTES) of
     | ~None_vt() => let
             val () = w := ~1
@@ -179,10 +185,10 @@ fun ensure_tex_miss(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int 
             t
         end
 
-fun ensure_tex(c: &Cache >> _, path: !Buf, r: !Rend, w: &int >> _, h: &int >> _): uint = let
+fun ensure_tex(c: &Cache >> _, path: !Buf, r: !Rend, w: &ImagePx >> _, h: &ImagePx >> _): uint = let
     var tex: uint = 0u
-    var iw: int = 0
-    var ih: int = 0
+    var iw: ImagePx = 0
+    var ih: ImagePx = 0
     var hit: Toggle = Off
     val () = cache_lookup(c, path, tex, iw, ih, hit)
 in

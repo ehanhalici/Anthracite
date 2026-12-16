@@ -41,16 +41,16 @@ fun draw_image_quad(
     r: !Rend,
     c: &Cache >> _,
     shown: !Buf,
-    colw: int,
+    colw: PxNat,
     colx: int,
     y: int,
     h: int,
-    req_w: int,
-    req_h: int,
+    req_w: ImageSide,
+    req_h: ImageSide,
     fit: ImageFit
 ): void = let
-    var iw: int = 0
-    var ih: int = 0
+    var iw: ImagePx = 0
+    var ih: ImagePx = 0
     val tex = ensure_tex(c, shown, r, iw, ih)
     val column_w = calc_image_dw(iw, req_w, colw)
     (* sized as bind_image_size laid it out: fitted to a box, narrower by the same factor *)
@@ -72,7 +72,7 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    colw: int,
+    colw: PxNat,
     colx: int,
     y: int,
     h: int,
@@ -145,8 +145,8 @@ fun draw_embed_contents{nD1,tD1:nat}(
     target: AnchorTarget,
     x: int,
     y: int,
-    width: int,
-    colw: int,
+    width: PxNat,
+    colw: PxNat,
     height: int,
     viewport_y: int,
     viewport_h: int,

@@ -100,45 +100,64 @@ in
         end
 end
 
-fun calc_image_dw(iw: int, req_w: int, max_w: int): int = let
+(* A side of an image scaled as the other side is, by part / whole.
+   clamp: a side past PX_MAX is cut there (docs/saf_cekirdek.md, section 9) *)
+fun image_scaled{a,b:nat | a <= PX_MAX; b <= PX_MAX}{c:pos}(
+    side: int(a),
+    part: int(b),
+    whole: int(c)
+): PxNat = let
+    prval pf = mul_make{a,b}()
+    prval () = arith_mul_nat_bound{PX_MAX,PX_MAX}(pf)
+    prval () = quotient_le{a * b,c}()
+    val scaled = llint_ndiv(llint_mul(llint_of_int(side), llint_of_int(part)), llint_of_int(whole))
+in
+    if scaled <= 16777216LL then
+        int_of_llint(scaled)
+    else
+        PX_MAX_VALUE
+end
+
+(* An image's width in a column max_w wide: the width asked for, else its own. *)
+fun calc_image_dw(iw: ImagePx, req_w: ImageSide, max_w: PxNat): PxNat = let
     val base_w = (
-        if igt(req_w, 0) then
+        if req_w > 0 then
             req_w
-        else if ile(iw, 0) then
+        else if iw <= 0 then
             32
         else
             iw
-    )
+    ): PxNat
 in
-    imin(max_w, imax(base_w, 16))
+    min(max_w, max(base_w, 16))
 end
 
-fun calc_image_dh(ih: int, iw: int, req_h: int, dw: int): int =
-    if igt(req_h, 0) then
+(* Its height dw wide: the height asked for, else the one that keeps its aspect. *)
+fun calc_image_dh(ih: ImagePx, iw: ImagePx, req_h: ImageSide, dw: PxNat): PxNat =
+    if req_h > 0 then
         req_h
-    else if ile(iw, 0) then
+    else if iw <= 0 then
         32
     else
-        imax(9, idiv(imul(ih, dw), iw))
+        max(9, image_scaled(max(0, ih), dw, iw))
 
 (* An image's width, w, and height, h, as a box shows it. *)
 typedef ImageBoxSize = @{
-    w = int,
-    h = int
+    w = PxNat,
+    h = PxNat
 }
 
 (* An image dw wide and dh high as fit sizes it: as it is, unless the fit is the box's and the
-   image is higher than the box may be; then most high and narrower by the same factor:
-   dw most / dh, the proportion calc_image_dh takes of a height (dh is above most, so positive),
-   here of the width. *)
-fun image_box_size(dw: int, dh: int, fit: ImageFit): ImageBoxSize =
+   image is higher than the box may be; then most high and narrower by the same factor,
+   most / dh. *)
+fun image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit): ImageBoxSize =
     case+ fit.to of
     | ImageFitToColumn() => @{w = dw, h = dh}
     | ImageFitToBox() => let
             val most = fit.most
         in
-            if igt(dh, most) then
-                @{w = calc_image_dh(dw, dh, 0, most), h = most}
+            if dh > most then
+                @{w = max(9, image_scaled(dw, most, dh)), h = most}
             else
                 @{w = dw, h = dh}
         end
@@ -146,11 +165,11 @@ fun image_box_size(dw: int, dh: int, fit: ImageFit): ImageBoxSize =
 fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k),
-    colw: int,
+    colw: PxNat,
     fit: ImageFit,
-    iw: int,
-    ih: int
-): int = let
+    iw: ImagePx,
+    ih: ImagePx
+): PxNat = let
     val req = image_requested_size(d, i)
     val dw = calc_image_dw(iw, req.w, colw)
     val column_h = calc_image_dh(ih, iw, req.h, dw)
@@ -176,10 +195,10 @@ fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
     c: &Cache >> _,
     r: !Rend,
     shown: !Buf,
-    colw: int
+    colw: PxNat
 ): void = let
-    var iw: int = 0
-    var ih: int = 0
+    var iw: ImagePx = 0
+    var ih: ImagePx = 0
     val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *)
         seen_uint(ensure_tex(c, shown, r, iw, ih))
 in
@@ -247,7 +266,7 @@ fun prepare_embedded_view{nD1,tD1:nat}(
     vault: !Buf,
     path: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     scope: EmbedScope,
     anchor: !Buf
 ): [h:int | h >= ~1] int(h) = let
@@ -286,7 +305,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     scope: EmbedScope,
     outer: int(l),
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     stamp: EmbedSourceStamp
 ): int =
     case+ embed_take(c, shown, stamp, outer + 1) of
@@ -329,7 +348,7 @@ fun measure_embedded_height{l:nat}(
     scope: EmbedScope,
     outer: int(l),
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): int =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => lh + EMBED_FRAME_PADDING_PIXELS
@@ -351,7 +370,7 @@ fun embedded_height{nD1,tD1:nat}(
     vault: !Buf,
     shown: !Buf,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): int = let
     var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
     val () = take_anchor(d, i, anchor)
@@ -372,7 +391,7 @@ fun resolve_embed_height{nD1,tD1:nat}(
     vault: !Buf,
     shown: !Buf,
     lh: PxSumNat,
-    width: int
+    width: PxNat
 ): int = let
 
 in
@@ -388,7 +407,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     vault: !Buf,
     shown: !Buf,
     lh: PxSumNat,
-    colw: int
+    colw: PxNat
 ): void = let
     val width = embed_frame_width(colw, embed_box_indent(f, r, d, i))
     val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)

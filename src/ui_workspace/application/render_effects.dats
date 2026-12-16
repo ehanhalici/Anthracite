@@ -306,7 +306,7 @@ fun prepare_walk{nD1,tD1:nat}{n:nat} .<n>. (
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): [h:nat] int(h) = let
     val height = prepare_document_layout(f, d, cache, r, vault, lh, width, mode)

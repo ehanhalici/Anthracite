@@ -92,7 +92,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     y: int,
     h: int,
     lh: PxSumNat,
-    colw: int,
+    colw: PxNat,
     iw: int
 ): void =
     if is_kind(k, KQuote) then let

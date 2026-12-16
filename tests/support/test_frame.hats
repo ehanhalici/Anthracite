@@ -18,7 +18,7 @@ fun test_prepare{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): [h:nat] int(h) = let
     val (pf | ()) = ingress_open()

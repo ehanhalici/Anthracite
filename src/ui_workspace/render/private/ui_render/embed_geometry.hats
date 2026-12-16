@@ -46,20 +46,25 @@ implement embed_box_indent(f, r, d, i) =
 implement embed_text_x(f, box_x) = iadd(box_x, embed_inset(f))
 
 implement embed_text_width(f, r, parent) = let
-    val margin =
+    val margin = (
         if font_text_active(f) then
             embed_inset(f) + EMBED_RIGHT_PADDING_PIXELS
         else
             UI_GUTTER_WIDTH
-    val width = airlock_int(isub(parent, margin))
+    ): Nat
 in
-    (* clamp: a box narrower than its own margins still lays its text out in one pixel *)
-    if width >= 1 then width else 1
+    (* a box no wider than its own margins still lays its text out in one pixel *)
+    if parent > margin then parent - margin else 1
 end
 
 (* The width of an embed's frame inside a column colw wide, its left edge indent right of the
    column's. *)
-fun embed_frame_width(colw: int, indent: int): int = imax(1, isub(colw, indent))
+fun embed_frame_width(colw: PxNat, indent: int): PxPos = let
+    val room = airlock_int(isub(colw, indent))
+in
+    (* a frame is at least one pixel and at most its column *)
+    max(1, min(room, colw))
+end
 
 fun embed_box_width(ox: int, pw: int, box_x: int): int =
     imax(1, imin(column_w(pw), isub(iadd(ox, pw), box_x)))
@@ -75,8 +80,8 @@ typedef EmbedBox = @{
     w = int,
     h = int,
     contenty = int,
-    colw = int,
-    textw = [w:pos] int(w)
+    colw = PxPos,
+    textw = PxPos
 }
 
 (* The embed box of node i of d, whose row starts at y in the text column colx of a pane at ox,

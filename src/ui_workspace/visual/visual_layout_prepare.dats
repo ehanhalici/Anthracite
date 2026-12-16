@@ -30,14 +30,12 @@ implement visual_layout_key(f, d, width, mode) = let
     val e = font_native_current(f, GlyphEmojiFace())
     val metrics = font_document_metrics(f)
     val range = doc_view_range(d)
-    val w = tab_ix(width)
-    val shown = (if w >= 1 then w else 1): Nat
     val is_read = if is_view_read(mode) then 1 else 0
     val @(r0, r1) = doc_raw_lines(d, is_read)
 in
     @{
         version = doc_layout_version(d),
-        width = shown,
+        width = max(1, width),
         px = font_get_px(f),
         height = font_pane_document_line_px(f, font_line_h(f)),
         ascent = metrics.ascent,
@@ -97,7 +95,7 @@ fun with_build(k: VisualKey, build: int): VisualKey =
 fun built_key{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     build: int
 ): VisualKey = with_build(visual_layout_key(f, d, width, mode), build)
@@ -155,7 +153,7 @@ fun fresh{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     fill: RowsFill
 ): void = let
@@ -174,7 +172,7 @@ end
 fun stored_matches{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): bool = let
     val state = doc_visual_take(d)
@@ -215,7 +213,7 @@ fun wrap_stored{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     range: VisualLineRange,
     budget: WrapBudget
@@ -248,7 +246,7 @@ fun wrap_range_within{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     range: VisualLineRange,
     budget: WrapBudget
@@ -267,7 +265,7 @@ fun wrap_unbounded{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     range: VisualLineRange
 ): [n:nat] int(n) = wrap_stored(f, r, d, width, mode, range, doc_nlines(d))
@@ -302,7 +300,7 @@ implement visual_layout_prepare_deferred(f, r, d, width, mode) =
 
 (* Lines shaped around the caret by visual_layout_refresh (each side). *)
 #define REFRESH_CARET_LINES 64
-fun stored_view{b:bool}(state: !option_vt(VisualRows, b)): @(bool, int, ViewMode) =
+fun stored_view{b:bool}(state: !option_vt(VisualRows, b)): @(bool, PxNat, ViewMode) =
     case+ state of
     | None_vt() => @(false, 0, ViewEdit())
     | Some_vt(rows) => let
@@ -320,7 +318,7 @@ fun refresh_stored{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): bool = let
     val () = visual_layout_prepare_deferred(f, r, d, width, mode)
@@ -414,7 +412,7 @@ fun layout_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     mode: ViewMode,
     lh: PxSumNat,
-    width: int
+    width: PxNat
 ): [h:nat] int(h) = doc_layout_clocked(d, lh, if is_view_read(mode) then 1 else 0, width)
 
 (* Shaping a line changes heights below it, which can move other lines into the
@@ -424,7 +422,7 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     lh: PxSumNat,
     view: VisualViewport
@@ -479,7 +477,7 @@ fun background_above{nD1,tD1:nat}{q,b:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     band: Band,
     quota: int(q),
@@ -494,7 +492,7 @@ fun background_budget{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     band: Band,
     quota: WrapBudget

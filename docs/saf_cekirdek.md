@@ -402,6 +402,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   toplam sürüyordu ve `int` taşabilirdi. Sınırın altında ölçü ve çizim aynı. Bu sınırla `math_layout.hats`in
   bütün iç hesapları kanıtlı; yalnız formülün ekrandaki yerine eklenen dört toplam düz `int`.
   Tipte imkânsız olan `math_stroke negative_rows` günlüğü kalktı.
+- **Görsel boyutunun üst sınırı (2026-12-16, kullanıcı onaylı):** En boy oranıyla hesaplanan kenar en çok
+  `PX_MAX` (2^24 piksel); aşan kenar bu sınırda kesilir (`image_scaled`). Önceden çarpım `int` taşabilirdi.
+  Sınırın altında ölçü ve çizim aynı. Yüklenen görselin kenarı önbellekte `ImagePx` (−1..8192), yazı
+  sütununun genişliği yerleşim boyunca `PxNat`.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

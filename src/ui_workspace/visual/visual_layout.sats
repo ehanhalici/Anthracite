@@ -69,7 +69,7 @@ fun visual_layout_prepare{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): void
 (* Rows for a query between an edit and the next frame (the stored rows are
@@ -81,7 +81,7 @@ fun visual_layout_prepare_deferred{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): void
 (* Shapes every pending line in range; marks the shaped lines dirty so the next layout is
@@ -90,7 +90,7 @@ fun visual_layout_wrap_range{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     range: VisualLineRange
 ): [n:nat] int(n)
@@ -99,7 +99,7 @@ fun visual_layout_prepare_band{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     lh: PxSumNat,
     view: VisualViewport
@@ -113,7 +113,7 @@ fun visual_layout_background{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode,
     view: VisualViewport,
     quota: WrapBudget
@@ -123,7 +123,7 @@ fun visual_layout_pending{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat] int(n)
 fun visual_layout_key{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): VisualKey
 fun visual_projection_make{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey): VisualRows

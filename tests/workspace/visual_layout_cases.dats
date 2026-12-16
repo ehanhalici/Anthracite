@@ -38,6 +38,7 @@ staload "core_render/gl.sats"
 staload "core_runtime/performance.sats"
 staload "os/selftest_fixture.sats"
 staload "data_image/img_png.sats"
+staload "data_image/img_common.sats"
 #include "support/test_frame.hats"
 #include "support/test_text_scan.hats"
 
@@ -984,21 +985,21 @@ in
         + test_miss(ieq(wrote, 1) andalso ieq(wrote_shadow, 1) andalso ieq(removed, 0))
 end
 
-fun populate_views{nD1,tD1:nat}{n:nat} .<n>. (
+fun populate_views{nD1,tD1:nat}{n,k:nat | n + k <= 1000} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     cache: &Cache >> _,
     root: !Buf,
-    i: int
+    i: int(k)
 ): void =
     if left = 0 then
         ()
     else let
-        val height = test_prepare(f, d, cache, r, root, 24, iadd(340, imul(i, 7)), ViewRead)
+        val height = test_prepare(f, d, cache, r, root, 24, 340 + 7 * i, ViewRead)
     in
-        populate_views(left - 1, f, r, d, cache, root, iadd(i, 1))
+        populate_views(left - 1, f, r, d, cache, root, i + 1)
     end
 
 fun embed_widths{nD1,tD1:nat}(
@@ -1666,6 +1667,48 @@ in
     test_miss(ok)
 end
 
+(* A 24 bit BMP one pixel wide and two high. *)
+fun tall_bmp(): Buf = let
+    var digits = buf_make(0)
+    val () =
+        push_hex_row(digits, "424d3e0000000000000036000000280000000100000002000000010018000000")
+    val () = push_hex_row(digits, "000008000000130b0000130b00000000000000000000ffffff0000000000")
+in
+    hex_file(digits, 62)
+end
+
+(* An image twice as high as it is wide in a column PX_MAX wide: as wide as the column its height
+   would be 2 * PX_MAX and is cut at PX_MAX; 100 wide it is 200 high. *)
+fun image_past_bound_case(f: !Font, r: !Rend, root: !Buf): Nat = let
+    val path = selftest_fixture_path(buf_cstr(root), "tall.bmp")
+    val image = tall_bmp()
+    val length = buf_len(image)
+    val written = fs_write_buf(buf_cstr(path), image, length)
+    val () = buf_free(image)
+    val source = bytes("![a|16777216](tall.bmp)\n\n![b|100](tall.bmp)\n")
+    val text_length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, text_length)
+    val () = buf_free(source)
+    var cache: Cache = cache_empty()
+    val height = test_prepare(f, d, cache, r, root, 24, PX_MAX_VALUE, ViewRead)
+    var cut: int = ~1
+    var within: int = ~1
+    var third: int = ~1
+    val count = image_heights_all(d, cut, within, third)
+    val () = cache_free(cache)
+    val () = doc_free(d)
+    val removed = fs_unlink(buf_cstr(path))
+    val () = buf_free(path)
+    val () = println!("event=image_past_bound cut=", cut, " within=", within, " height=", height)
+in
+    test_miss(ieq(written, 1))
+        + test_miss(ieq(count, 2))
+        + test_miss(ieq(cut, PX_MAX_VALUE))
+        + test_miss(ieq(within, 200))
+        + test_miss(ieq(removed, 0))
+end
+
 fun embedded_documents(f: !Font, r: !Rend): Nat = let
     var root = buf_make(512)
     val created = selftest_fixture_open(root)
@@ -1686,6 +1729,7 @@ in
                 + inline_embed_case(f, r, root)
                 + task_embed_case(f, r, root)
                 + image_request_case(f, r, root)
+                + image_past_bound_case(f, r, root)
                 + huge_line_case()
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
@@ -1903,7 +1947,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     view: VisualViewport,
     lh: PxSumNat
 ): Nat =

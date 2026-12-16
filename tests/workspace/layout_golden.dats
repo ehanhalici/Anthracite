@@ -100,7 +100,7 @@ fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
 fun built_rows{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    width: int,
+    width: PxNat,
     mode: ViewMode
 ): VisualRows = let
     val key = visual_layout_key(f, d, width, mode)
@@ -252,7 +252,7 @@ fun is_read(mode: ViewMode): int =
     | ViewEdit() => 0
 
 (* One fixture at one width and mode, on a fresh document (no cached layout). *)
-fun laid_out(f: !Font, path: string, width: int, mode: ViewMode): void = let
+fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
     var d: Doc = doc_open()
     val loaded = doc_load(d, path)
     val () = doc_set_caret_move(d, 0)
@@ -291,7 +291,7 @@ fun row_sums{n:nat} .<n>. (
         row_sums(left - 1, rows, i + 1, starts + start, widths + width)
     end
 
-fun swept(f: !Font, path: string, width: int): void = let
+fun swept(f: !Font, path: string, width: PxNat): void = let
     var d: Doc = doc_open()
     val loaded = doc_load(d, path)
     val () = doc_set_caret_move(d, 0)
@@ -327,7 +327,12 @@ in
     doc_free(d)
 end
 
-fun sweep{r:nat} .<r>. (left: int(r), f: !Font, path: string, width: int): void =
+fun sweep{r,w:nat | r + w <= PX_MAX} .<r>. (
+    left: int(r),
+    f: !Font,
+    path: string,
+    width: int(w)
+): void =
     if left = 0 then
         ()
     else let
@@ -335,6 +340,23 @@ fun sweep{r:nat} .<r>. (left: int(r), f: !Font, path: string, width: int): void 
     in
         sweep(left - 1, f, path, width + 1)
     end
+
+(* A width written as a number; one that is no width is reported and reads as 0. *)
+fun width_written(spec: string): PxNat = let
+    val width = airlock_int(c_atoi(spec))
+in
+    if width < 0 then let
+        val () = println!("width ", spec, " rejected")
+    in
+        0
+    end else if width <= PX_MAX_VALUE then
+        width
+    else let
+        val () = println!("width ", spec, " rejected")
+    in
+        0
+    end
+end
 
 (* "all": the narrow, middle and wide widths; otherwise the one width written. *)
 fun widths(f: !Font, path: string, spec: string, mode: ViewMode): void =
@@ -344,7 +366,7 @@ fun widths(f: !Font, path: string, spec: string, mode: ViewMode): void =
     in
         laid_out(f, path, 700, mode)
     end else
-        laid_out(f, path, c_atoi(spec), mode)
+        laid_out(f, path, width_written(spec), mode)
 
 (* "sweep": read mode at every width from SWEEP_FIRST to SWEEP_LAST pixels, one summary line each,
    so a break that moves at any of these widths shows; otherwise both modes at `spec`. *)

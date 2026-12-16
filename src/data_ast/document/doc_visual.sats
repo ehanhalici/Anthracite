@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 
@@ -14,7 +15,7 @@ fun doc_visual_line_rows_upto{nD1,tD1:nat}{m:nat}(
 ): [c:nat | c <= m] int(c)
 fun doc_visual_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 (* The pixel width the rows were built for (0 when no rows exist). *)
-fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
+fun doc_visual_width{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): PxNat
 fun doc_visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_visual_node_bottom{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

@@ -206,18 +206,23 @@ in
         ()
 end
 
-fun img_fit_dims(iw: int, ih: int, mw: int, mh: int, out_w: &int >> _, out_h: &int >> _): void =
+(* A loaded image iw by ih in a room mw by mh: as it is when it fits, else the room's width or
+   height with the other side keeping its aspect. *)
+fun img_fit_dims{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
+    iw: int(iw),
+    ih: int(ih),
+    mw: PxPos,
+    mh: PxPos
+): ImageBoxSize =
     if iw <= mw andalso ih <= mh then
-        (out_w := iw; out_h := ih)
+        @{w = iw, h = ih}
     else let
-        val fit_h = imax(1, idiv(imul(ih, mw), iw))
+        val fit_h = max(1, image_scaled(ih, mw, iw))
     in
         if fit_h <= mh then
-            (out_w := mw; out_h := fit_h)
-        else (
-            out_h := mh;
-            out_w := imax(1, idiv(imul(iw, mh), ih))
-        )
+            @{w = mw, h = fit_h}
+        else
+            @{w = max(1, image_scaled(iw, mh, ih)), h = mh}
     end
 
 fun draw_image_viewer_info(
@@ -248,7 +253,7 @@ in
     seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
 end
 
-fun draw_image_viewer_tex(
+fun draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
     f: !Font,
     r: !Rend,
     path: !Buf,
@@ -257,17 +262,14 @@ fun draw_image_viewer_tex(
     pw: PxNat,
     ph: PxPos,
     tex: uint,
-    iw: int,
-    ih: int,
+    iw: int(iw),
+    ih: int(ih),
     scratch: &Buf >> _
 ): void = let
-    val mw = imax(32, arith_sub(pw, 64))
-    val mh = imax(32, arith_sub(ph, 80))
-    var dw: int = 0
-    var dh: int = 0
-    val () = img_fit_dims(iw, ih, mw, mh, dw, dh)
-    val qx = iadd(ox, idiv(isub(pw, dw), 2))
-    val qy = iadd(oy, idiv(isub(ph, dh), 2))
+    val fitted = img_fit_dims(iw, ih, max(32, pw - 64), max(32, ph - 80))
+    val @(dw, dh) = @(fitted.w, fitted.h)
+    val qx = ox + px_half(pw - dw)
+    val qy = iadd(oy, px_half(ph - dh))
     val () = rend_quad(r, tex, ShadeRgba, qx, qy, dw, dh, 0.0, 0.0, 1.0, 1.0, col_white())
     val () = ui_draw_border(r, qx, qy, dw, dh, 1, col_line())
 in
@@ -306,16 +308,20 @@ end
 
 implement draw_image_viewer(f, r, path, ox, oy, pw, ph, c, scratch) = let
     val () = rend_rect(r, ox, oy, pw, ph, col_bg())
-    var iw: int = 0
-    var ih: int = 0
+    var iw: ImagePx = 0
+    var ih: ImagePx = 0
     val tex = ensure_tex(c, path, r, iw, ih)
+    val @(wide, high) = @(iw, ih)
 in
-    if texture_is_valid(tex) andalso igt(iw, 0) andalso igt(ih, 0) then
-        draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, iw, ih, scratch)
     (* the image bytes are a request not answered yet: the frame is drawn again with them, not a failure *)
-    else if ilt(iw, 0) then
+    if wide < 0 then
         ()
-    else
+    else if min(wide, high) > 0 then (
+        if texture_is_valid(tex) then
+            draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, wide, high, scratch)
+        else
+            draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
+    ) else
         draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
 end
 

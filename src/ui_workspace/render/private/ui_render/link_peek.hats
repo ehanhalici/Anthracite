@@ -728,7 +728,7 @@ fun peek_inner_h{ht,m:nat}(height: int(ht), most: int(m)): [v:nat | v <= ht; v <
    the answers it waited for make of the held layout: while the layout before still asked the
    shell for something, the line the anchor names is put at the box's top again; the scroll then
    stays inside the text the box leaves below it. *)
-fun peek_laid_record{nD1,tD1:nat}{wd:pos}{ht:nat}{m:nat | m <= PX_MAX}(
+fun peek_laid_record{nD1,tD1:nat}{wd:pos | wd <= PX_MAX}{ht:nat}{m:nat | m <= PX_MAX}(
     child: !DocOf(nD1, tD1),
     anchor: !Buf,
     laid: &PeekLaid >> _,
@@ -766,7 +766,7 @@ fun peek_laid_current(laid: &PeekLaid, width: int, lh: PxSumNat, most: int): boo
 
 (* The note laid out by the reading view as a tab's page is: prepare_document_layout at the
    column's width and the document's line height, in the work scope the caller set. *)
-fun peek_lay_out{nD1,tD1:nat}{wd:pos}{m:nat | m <= PX_MAX}(
+fun peek_lay_out{nD1,tD1:nat}{wd:pos | wd <= PX_MAX}{m:nat | m <= PX_MAX}(
     f: !Font,
     r: !Rend,
     child: !DocOf(nD1, tD1),
@@ -797,7 +797,7 @@ fun peek_view(
     top: int,
     bw: PxNat,
     inner: int,
-    width: int,
+    width: PxNat,
     laid: PeekLaid
 ): ReadView =
     @{
@@ -821,7 +821,12 @@ fun peek_selection{nD1,tD1:nat}(child: !DocOf(nD1, tD1)): ReadSelection =
    or the highest inner height moves), the box as high as its text (no room is left below a
    short note), at most most and the window's room, and drawn by the reading view inside the
    box's inner rows. *)
-fun peek_view_box{nD1,tD1:nat}{bw:nat | bw <= PX_MAX}{wd:pos}{m:nat | m <= PX_MAX - 2 * PEEK_PAD}(
+fun peek_view_box
+    {nD1,tD1:nat}
+    {bw:nat | bw <= PX_MAX}
+    {wd:pos | wd <= PX_MAX}
+    {m:nat | m <= PX_MAX - 2 * PEEK_PAD}
+(
     f: !Font,
     r: !Rend,
     child: !DocOf(nD1, tD1),

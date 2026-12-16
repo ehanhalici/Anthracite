@@ -119,8 +119,8 @@ fun texts_lookup{n:nat} .<n>. (
     list: !TextList(n),
     path: !Buf,
     tex: &uint >> _,
-    w: &int >> _,
-    h: &int >> _,
+    w: &ImagePx >> _,
+    h: &ImagePx >> _,
     hit: &Toggle >> _
 ): void =
     case+ list of
@@ -135,12 +135,12 @@ fun cache_lookup(
     c: !Cache,
     path: !Buf,
     tex: &uint >> _,
-    w: &int >> _,
-    h: &int >> _,
+    w: &ImagePx >> _,
+    h: &ImagePx >> _,
     hit: &Toggle >> _
 ): void = texts_lookup(c.texts, path, tex, w, h, hit)
 
-fun cache_put(c: &Cache >> _, path: Buf, tex: uint, w: int, h: int): void =
+fun cache_put(c: &Cache >> _, path: Buf, tex: uint, w: ImagePx, h: ImagePx): void =
     c.texts := TextCons(path, tex, w, h, c.texts)
 
 #define MAX_EMBED_CACHE_ENTRIES 48
