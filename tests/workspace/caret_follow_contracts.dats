@@ -46,6 +46,7 @@ staload "data_font/resources/font_document_metrics.sats"
 staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/tabs/ui_tab.sats"
@@ -130,7 +131,7 @@ in
         y = docpx_offset(row.y, 0LL),
         height = row.height,
         paint = point.y,
-        documentHeight = doc_layout_cache_height(d),
+        documentHeight = test_layout_height(d),
         pending = visual_layout_pending(d)
     }
 end
@@ -286,12 +287,12 @@ end
 fun line_y_of{n:nat}(ts: !TabList(n), line: int): int =
     case+ ts of
     | TNil() => 0
-    | TCons(d, _, _, _, _) => doc_line_y(d, line)
+    | TCons(d, _, _, _, _) => test_line_y(d, line)
 
 fun line_step_of{n:nat}(ts: !TabList(n), line: int): int =
     case+ ts of
     | TNil() => 0
-    | TCons(d, _, _, _, _) => doc_line_step(d, line)
+    | TCons(d, _, _, _, _) => test_line_step(d, line)
 
 fun shown_line{nD1,tD1:nat}{k:nat} .<k>. (
     d: !DocOf(nD1, tD1),
@@ -303,7 +304,7 @@ fun shown_line{nD1,tD1:nat}{k:nat} .<k>. (
         line
     else if ige(iadd(line, 1), doc_nlines(d)) then
         line
-    else if ige(doc_line_y(d, line), y) andalso igt(doc_line_step(d, line), 0) then
+    else if ige(test_line_y(d, line), y) andalso igt(test_line_step(d, line), 0) then
         line
     else
         shown_line(d, y, iadd(line, 1), left - 1)
@@ -329,7 +330,7 @@ fun line_offset{n:nat}(ts: !TabList(n), line: int, column: int): int =
 fun document_height{n:nat}(ts: !TabList(n)): int =
     case+ ts of
     | TNil() => 0
-    | TCons(d, _, _, _, _) => doc_layout_cache_height(d)
+    | TCons(d, _, _, _, _) => test_layout_height(d)
 
 (* The view of a placement: a third into the document, its top line cut in half. *)
 fun base_scroll{n:nat}(ts: !TabList(n), e: &Env): int = let
@@ -658,7 +659,7 @@ fun fold_node{n:nat}(ts: !TabList(n), line: int): int =
 fun folded{n:nat}(ts: !TabList(n), line: int): bool =
     case+ ts of
     | TNil() => false
-    | TCons(d, _, _, _, _) => ieq(doc_line_step(d, iadd(line, 2)), 0)
+    | TCons(d, _, _, _, _) => ieq(test_line_step(d, iadd(line, 2)), 0)
 
 (* ---- Wheel and click ---- *)
 fun wheel_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let

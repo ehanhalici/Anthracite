@@ -80,7 +80,7 @@ fun scheduler_anchor(
 ): bool = let
     val changed = write_note(root, "depth-C.md", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
     val () = buf_free(changed)
-    val scroll = iadd(doc_line_y(d, 3), 1)
+    val scroll = iadd(test_line_y(d, 3), 1)
     val tabs = TCons(d, buf_make(0), buf_make(0), test_scroll(scroll), TNil())
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val drawn = test_draw_focus(
@@ -101,7 +101,7 @@ fun scheduler_anchor(
     val stable =
         case+ drawn of
         | TNil() => false
-        | TCons(doc, p, t, sc, rest) => sc = test_scroll(iadd(doc_line_y(doc, 3), 1))
+        | TCons(doc, p, t, sc, rest) => sc = test_scroll(iadd(test_line_y(doc, 3), 1))
     val () = tabs_free(drawn)
 in
     stable
@@ -290,7 +290,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var scratch: Buf = buf_make(256)
     val () = overscan_closure_frame(f, r, d, root, cache, scratch)
     val first = cache_embed_stats(cache)
-    val height = doc_layout_cache_height(d)
+    val height = test_layout_height(d)
     val ready = not(cache_work_pending(cache))
     val () = performance_enable(1)
     val () = performance_reset()
@@ -301,8 +301,7 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
     val after = cache_embed_stats(cache)
-    val stable =
-        ieq(height, doc_layout_cache_height(d)) andalso ieq(first.documents, after.documents)
+    val stable = ieq(height, test_layout_height(d)) andalso ieq(first.documents, after.documents)
     val () = performance_enable(0)
     val () = cache_free(cache)
     val () = buf_free(scratch)
@@ -376,7 +375,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     val ready = cache_embed_stats(cache)
     val limited = ilt(ready.documents, 5)
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
-    val chh = doc_layout_cache_height(d)
+    val chh = test_layout_height(d)
     val top = isub(chh, 120)
     val tall = ige(top, 0)
     val () =

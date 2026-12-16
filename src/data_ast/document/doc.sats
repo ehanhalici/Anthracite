@@ -165,7 +165,7 @@ fun task_mark_byte(m: TaskMark): [b:nat | b < 256] int(b)
    aux and flags stay plain int: they are stored words that callers write
    through doc_set_at unconstrained, so no range is provable at the read: the
    positions are ByteOffset and aux / flags StoredWord. The height and y come from
-   the layout table, whose puts reject a negative value, so they are naturals.
+   the layout table as document coordinates.
    The depth is a count, and parent / first child / next sibling are a node index or
    ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind
@@ -173,7 +173,6 @@ fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
 fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
 fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [c:nat] int(c)
 fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
-fun doc_node_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [h:nat] int(h)
 fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
@@ -181,7 +180,6 @@ fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Togg
 fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredWord
 fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
 fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
-fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [y:nat] int(y)
 (* The node's y and height as document coordinates (foundation/doc_pixel.sats). *)
 fun doc_node_top_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): DocPx
 fun doc_node_extent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): DocPx
@@ -375,13 +373,10 @@ fun doc_save_need{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string, target: WriteT
 fun doc_saved(a: Answer(nk_write)): bool
 fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(n)
 (* Line geometry: the start offset of line i (0 for a line outside the table; a
-   negative stored word is reported and read as 0), its y and its step (the layout
-   table rejects a negative put). doc_line_of is the line holding off (0 before the
+   negative stored word is reported and read as 0), its y and its step as document
+   coordinates. doc_line_of is the line holding off (0 before the
    first newline). *)
 fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
-fun doc_line_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [y:nat] int(y)
-fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
-(* The line's y and step as document coordinates. *)
 fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 (* The line holding the byte off: a line of the table, or 0. *)

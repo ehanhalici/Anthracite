@@ -175,8 +175,7 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     val column_h = calc_image_dh(ih, iw, req.h, dw)
     val boxed = image_box_size(dw, column_h, fit)
     val dh = boxed.h
-    val old_h = doc_node_height_at(d, i)
-    val changed = ine(old_h, dh)
+    val changed = doc_node_extent_at(d, i) != llint_of_int(dh)
     val () = if changed then doc_bump_ver(d) else ()
     val () =
         if changed andalso req.over > 0 then
@@ -237,14 +236,17 @@ fun embedded_target_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     target: AnchorTarget,
     lh: PxSumNat
-): int =
+): WindowH =
     if not(target.found) then
         lh
     else let
         val first = doc_line_of(d, target.start)
         val last = doc_line_of(d, imax(target.start, isub(target.finish, 1)))
     in
-        imax(lh, isub(iadd(doc_line_y(d, last), doc_line_step(d, last)), doc_line_y(d, first)))
+        max(
+            lh,
+            docpx_offset(doc_line_top(d, last) + doc_line_extent(d, last), doc_line_top(d, first))
+        )
     end
 
 fun embedded_content_height{nD1,tD1:nat}(
@@ -252,11 +254,14 @@ fun embedded_content_height{nD1,tD1:nat}(
     scope: EmbedScope,
     anchor: !Buf,
     lh: PxSumNat
-): int = let
+): WindowH = let
     val target = embedded_target(d, scope, anchor)
 in
     embedded_target_height(d, target, lh)
 end
+
+(* The height of an embed's box, ~1 when it is not measured yet. *)
+typedef EmbedHeight = [h:int | ~1 <= h; h <= WINDOW_Y_MAX + PX_MAX] int(h)
 
 (* The laid-out height of an embedded document, ~1 when it may not be laid out yet. *)
 typedef EmbedViewHeight = [h:int | ~1 <= h; h <= DOC_PX_MAX] llint(h)
@@ -310,7 +315,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     lh: PxSumNat,
     colw: PxNat,
     stamp: EmbedSourceStamp
-): int =
+): EmbedHeight =
     case+ embed_take(c, shown, stamp, outer + 1) of
     | ~EmbedTaken(child) => let
             val height = prepare_embedded_view(
@@ -325,14 +330,13 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
                 scope,
                 anchor
             )
-            val content =
+            val content = (
                 if height < 0LL then
                     ~1
                 else
-                    iadd(
-                        imax(lh, embedded_content_height(child, scope, anchor, lh)),
-                        EMBED_FRAME_PADDING_PIXELS
-                    )
+                    max(lh, embedded_content_height(child, scope, anchor, lh))
+                        + EMBED_FRAME_PADDING_PIXELS
+            ): EmbedHeight
             val () = save_embed_cache(c, shown, stamp, child, colw, lh)
         in
             content
@@ -352,7 +356,7 @@ fun measure_embedded_height{l:nat}(
     outer: int(l),
     lh: PxSumNat,
     colw: PxNat
-): int =
+): EmbedHeight =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => lh + EMBED_FRAME_PADDING_PIXELS
     (* an unanswered source keeps the height it had (not measured: ~1) *)
@@ -374,7 +378,7 @@ fun embedded_height{nD1,tD1:nat}(
     shown: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): int = let
+): EmbedHeight = let
     var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
     val () = take_anchor(d, i, anchor)
     val scope = embed_scope(d, i)
@@ -395,7 +399,7 @@ fun resolve_embed_height{nD1,tD1:nat}(
     shown: !Buf,
     lh: PxSumNat,
     width: PxNat
-): int = let
+): EmbedHeight = let
 
 in
     embedded_height(f, d, i, c, r, vault, shown, lh, width)
@@ -414,17 +418,17 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
 ): void = let
     val width = embed_frame_width(colw, embed_box_indent(f, r, d, i))
     val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
-    val old_h = doc_node_height_at(d, i)
-    val () =
-        if ige(dh, 0) andalso ine(old_h, dh) then
-            doc_bump_ver(d)
-        else
-            ()
 in
-    if ige(dh, 0) then (
-        doc_set_at(d, i, NF_HEIGHT, dh);
+    if dh >= 0 then let
+        val () =
+            if doc_node_extent_at(d, i) != llint_of_int(dh) then
+                doc_bump_ver(d)
+            else
+                ()
+        val () = doc_set_at(d, i, NF_HEIGHT, dh)
+    in
         doc_set_at(d, i, NF_AUX, dh)
-    ) else
+    end else
         ()
 end
 

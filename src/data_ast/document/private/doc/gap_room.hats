@@ -56,24 +56,6 @@ in
         end
 end
 
-implement doc_line_y(d, i) =
-    case+ d of
-    | @DOC(s) => let
-            val v = layout_line_y(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
-        in
-            fold@(d);
-            v
-        end
-
-implement doc_line_step(d, i) =
-    case+ d of
-    | @DOC(s) => let
-            val v = layout_line_step(s.lay, i, arith_ndiv(buf_len(s.lines), 4))
-        in
-            fold@(d);
-            v
-        end
-
 implement doc_line_top(d, i) =
     case+ d of
     | @DOC(s) => let

@@ -420,6 +420,7 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     2,7 milyon pikselden sonra başparmak yanlış yerdeydi). `docpx_scaled` taşmadan aynı bölümü verir. 2^31 pikseli
     aşan belgede iki uzunluk birlikte yarılanır; hata rayın bir pikselinden küçüktür.
   - Oturum dosyası biçimini korur: 2^31 - 1'i aşan kaydırma o sayıyla yazılır.
+  - Satırın, düğümün ve gömülü belgenin pencereye verilen boyu `docpx_height` ile 2^30 pikselde kesilir.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

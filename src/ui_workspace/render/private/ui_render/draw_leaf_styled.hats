@@ -241,7 +241,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
 ): void = let
     val k = doc_node_kind_at(d, i)
     val y = iadd(view.y, docpx_offset(doc_node_top_at(d, i), view.scroll))
-    val h = doc_node_height_at(d, i)
+    val h = docpx_height(doc_node_extent_at(d, i))
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
         d,

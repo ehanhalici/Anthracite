@@ -336,24 +336,6 @@ implement doc_node_subend_at(d, i) = node_get_at(d, i, 14)
 
 implement doc_node_flags_at(d, i) = node_get_at(d, i, 15)
 
-implement doc_node_height_at(d, i) =
-    case+ d of
-    | @DOC(s) => let
-            val h = layout_node_height(s.lay, i, idiv(buf_len(s.lines), 4))
-        in
-            fold@(d);
-            h
-        end
-
-implement doc_node_y_at(d, i) =
-    case+ d of
-    | @DOC(s) => let
-            val y = layout_node_y(s.lay, i, idiv(buf_len(s.lines), 4))
-        in
-            fold@(d);
-            y
-        end
-
 implement doc_node_extent_at(d, i) =
     case+ d of
     | @DOC(s) => let

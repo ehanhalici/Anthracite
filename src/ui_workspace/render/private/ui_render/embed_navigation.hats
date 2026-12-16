@@ -180,7 +180,7 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             box.width,
             embed_text_x(f, box.x),
             iadd(box.y, docpx_offset(doc_node_top_at(parent, node), scroll)),
-            doc_node_height_at(parent, node),
+            docpx_height(doc_node_extent_at(parent, node)),
             box.lh
         ),
         scroll,

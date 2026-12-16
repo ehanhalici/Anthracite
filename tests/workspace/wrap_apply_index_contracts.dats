@@ -32,6 +32,7 @@ staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -191,7 +192,7 @@ fun is_read(mode: ViewMode): int =
     | ViewEdit() => 0
 
 fun layout_full{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat, mode: ViewMode): void = let
-    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
     val height = doc_layout_mode(d, lh, is_read(mode), WIDTH_PIXELS)
 in (* height: compared through the node bottoms *)
     seen_int(height)

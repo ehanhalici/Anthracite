@@ -10,8 +10,11 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val dh = max(doc_math_block_height(lh), mb.a + mb.d + MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
-    val old_h = doc_node_height_at(d, i)
-    val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
+    val () =
+        if doc_node_extent_at(d, i) != llint_of_int(dh) then
+            doc_bump_ver(d)
+        else
+            ()
 in
     doc_set_at(d, i, NF_HEIGHT, dh);
     doc_set_at(d, i, NF_AUX, dh)
@@ -337,7 +340,7 @@ fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat): 
         in
             if media_in_view(d, nx)
                 andalso not(is_on(doc_node_hidden_at(d, nx)))
-                andalso ile(doc_node_height_at(d, nx), 0)
+                andalso doc_node_extent_at(d, nx) <= 0LL
             then (
                 doc_set_at(d, nx, NF_HEIGHT, estimate);
                 doc_set_at(d, nx, NF_AUX, estimate);

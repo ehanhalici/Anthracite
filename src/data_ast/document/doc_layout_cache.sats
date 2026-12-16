@@ -8,19 +8,9 @@ fun doc_layout_cache_match{nD1,tD1:nat}(
     key: int,
     mode: int
 ): bool
-(* The cached pixel height and wrap width: plain int, as doc_layout_cache_store
-   wrote them (0 before the first store). *)
-fun doc_layout_cache_height{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [h:nat] int(h)
+(* The cached pixel height and wrap width, as doc_layout_cache_keep wrote them (0 before the first
+   store). *)
 fun doc_layout_cache_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): DocPx
-fun doc_layout_cache_store{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    version: int,
-    key: int,
-    height: int,
-    mode: int,
-    wrap: int
-): void
-(* The same with the height as a document coordinate. *)
 fun doc_layout_cache_keep{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     version: int,

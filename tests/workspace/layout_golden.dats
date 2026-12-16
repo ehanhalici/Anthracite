@@ -27,6 +27,7 @@ staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_ast/syntax/ast_dump.sats"
@@ -174,9 +175,9 @@ fun line_dump{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows, line: int): v
         "line ",
         line,
         " y=",
-        doc_line_y(d, line),
+        test_line_y(d, line),
         " step=",
-        doc_line_step(d, line),
+        test_line_step(d, line),
         " target=",
         (if has_target then target else ~1): int,
         " rows=",
@@ -220,9 +221,9 @@ fun nodes_dump{n,t,i:nat | i <= n} .<n-i>. (d: !DocOf(n, t), n: int(n), i: int(i
             " depth=",
             doc_node_depth_at(d, i),
             " y=",
-            doc_node_y_at(d, i),
+            test_node_y(d, i),
             " height=",
-            doc_node_height_at(d, i)
+            test_node_height(d, i)
         )
     in
         nodes_dump(d, n, i + 1)
@@ -262,7 +263,7 @@ fun laid_out(f: !Font, path: string, width: PxNat, mode: ViewMode): void = let
     val rows = built_rows(f, d, width, mode)
     val () = doc_visual_put(d, Some_vt(rows))
     val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
+    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
     val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(d, lh, is_read(mode), width)
     val () = println!("layout height=", height, " line_height=", lh)
@@ -306,7 +307,7 @@ fun swept(f: !Font, path: string, width: PxNat): void = let
     ): @(int, int)
     val () = doc_visual_put(d, Some_vt(rows))
     val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
+    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
     val lh = font_document_line_px(f, font_line_h(f))
     val height = doc_layout_mode(d, lh, 1, width)
     val () = println!(

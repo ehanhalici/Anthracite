@@ -147,7 +147,7 @@ in
     if carried andalso edited.found then
         ()
     else
-        doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+        doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
 end
 
 fun fresh{nD1,tD1:nat}(

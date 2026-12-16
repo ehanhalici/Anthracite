@@ -568,7 +568,10 @@ fun find_img{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), i: int): [r:int | ~1 <= r] int(
 fun node_y_height{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int): @(int, int) =
     case+ node_ix(doc_node_count(doc), ni) of
     | @{found = false, at = _} => @(~1, 0)
-    | @{found = true, at = k} => @(doc_node_y_at(doc, k), doc_node_height_at(doc, k))
+    | @{found = true, at = k} => @(
+            docpx_offset(doc_node_top_at(doc, k), 0LL),
+            docpx_height(doc_node_extent_at(doc, k))
+        )
 
 fun selftest_write_notes(pf: !Ingress | root: string): int = let
     val f1 = selftest_fixture_path(root, "a.md")

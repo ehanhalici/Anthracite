@@ -27,6 +27,7 @@ staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -108,8 +109,8 @@ fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (
             b,
             (i + 1),
             (acc
-                + test_miss(ieq(doc_line_y(a, i), doc_line_y(b, i))
-                    andalso ieq(doc_line_step(a, i), doc_line_step(b, i))))
+                + test_miss(ieq(test_line_y(a, i), test_line_y(b, i))
+                    andalso ieq(test_line_step(a, i), test_line_step(b, i))))
         )
 
 fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(
@@ -122,8 +123,8 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(
     | @{found = true, at = ia} => (
             case+ node_ix(doc_node_count(b), i) of
             | @{found = false, at = _} => 1
-            | @{found = true, at = ib} => test_miss(ieq(doc_node_y_at(a, ia), doc_node_y_at(b, ib))
-                    andalso ieq(doc_node_height_at(a, ia), doc_node_height_at(b, ib)))
+            | @{found = true, at = ib} => test_miss(ieq(test_node_y(a, ia), test_node_y(b, ib))
+                    andalso ieq(test_node_height(a, ia), test_node_height(b, ib)))
         )
 
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (

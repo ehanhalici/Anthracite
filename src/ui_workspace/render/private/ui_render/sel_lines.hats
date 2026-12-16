@@ -155,7 +155,7 @@ in
         ()
     else let
         val fy = iadd(view.y, docpx_offset(doc_line_top(d, fl), view.scroll))
-        val fh = imax(view.lh, doc_line_step(d, fl))
+        val fh = max(view.lh, docpx_height(doc_line_extent(d, fl)))
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
     in
@@ -385,7 +385,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     indent: IndentSpaces,
     scratch: &Buf >> _
 ): void = let
-    val step = doc_line_step(d, line)
+    val step = docpx_height(doc_line_extent(d, line))
 in
     if step > 0 then let
         val yy = iadd(oy, docpx_offset(doc_line_top(d, line), scroll))

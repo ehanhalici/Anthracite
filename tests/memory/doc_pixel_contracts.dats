@@ -86,7 +86,7 @@ in
 end
 
 (* A window distance is exact up to 2^30 either way and cut there past it. *)
-fun distances{k:int | k == 1}(k: int(k)): Errors(6) = let
+fun distances{k:int | k == 1}(k: int(k)): Errors(8) = let
     val far = llint_of_int(1073741823 + k)
     val top = docpx_rows(1073741823 + k, 134217727 + k)
 in
@@ -94,6 +94,8 @@ in
         + expect("offset_below_cut", llint_of_int(docpx_offset(far + 1LL, 0LL)), 1073741824LL)
         + expect("offset_above", llint_of_int(docpx_offset(0LL, far)), ~1073741824LL)
         + expect("offset_above_cut", llint_of_int(docpx_offset(0LL, far + 1LL)), ~1073741824LL)
+        + expect("height_longest", llint_of_int(docpx_height(far)), 1073741824LL)
+        + expect("height_cut", llint_of_int(docpx_height(top)), 1073741824LL)
         + expect("offset_deep", llint_of_int(docpx_offset(top, top - far + 7LL)), 1073741817LL)
         + expect("offset_highest", llint_of_int(docpx_offset(0LL, top)), ~1073741824LL)
 end

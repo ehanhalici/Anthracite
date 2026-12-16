@@ -21,6 +21,7 @@ staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
@@ -150,7 +151,7 @@ fun jump_scroll(step: int, maximum: int): int =
 
 (* The document must be taller than the view for the scroll scenarios to mean anything: a shorter one is a broken fixture. *)
 fun scroll_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
-    val range = isub(doc_layout_cache_height(d), view_height())
+    val range = isub(test_layout_height(d), view_height())
 in
     if ige(range, 0) then
         range
@@ -312,7 +313,7 @@ fun sample{nD1,tD1:nat}(
     val stats = cache_embed_stats(cache)
     val () = println!(
         "event=document_geometry height=",
-        doc_layout_cache_height(d),
+        test_layout_height(d),
         " cached_documents=",
         stats.documents,
         " pending=",
@@ -571,7 +572,7 @@ fun type_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
     val () = doc_set_caret_move(d, iadd(doc_line_start(d, line), TYPE_CARET_COLUMN))
 in
     (* clamp: a caret line within a third of a page of the top scrolls to the top (offset 0) *)
-    imin(scroll_range(d), imax(0, isub(doc_line_y(d, line), idiv(view_height(), 3))))
+    imin(scroll_range(d), imax(0, isub(test_line_y(d, line), idiv(view_height(), 3))))
 end
 
 fun drained{nD1,tD1:nat}(

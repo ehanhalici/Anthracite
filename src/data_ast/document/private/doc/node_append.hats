@@ -234,15 +234,6 @@ in
         end
 end
 
-implement doc_layout_cache_height(d) =
-    case+ d of
-    | @DOC(s) => let
-            val height = layout_cache_height(s.lay)
-        in
-            fold@(d);
-            height
-        end
-
 implement doc_layout_cache_extent(d) =
     case+ d of
     | @DOC(s) => let
@@ -266,21 +257,6 @@ fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool)
         in
             fold@(d)
         end
-
-implement doc_layout_cache_store(d, version, key, height, mode, wrap) = let
-    val @(r0, r1) = doc_raw_lines(d, mode)
-    val visual = doc_visual_active(d)
-    val () =
-        case+ d of
-        | @DOC(s) => let
-                val () = layout_cache_store(s.lay, version, key, height, mode, wrap)
-                val () = layout_raw_store(s.lay, r0, r1)
-            in
-                fold@(d)
-            end
-in
-    edits_consumed(d, version, visual)
-end
 
 implement doc_layout_cache_keep(d, version, key, height, mode, wrap) = let
     val @(r0, r1) = doc_raw_lines(d, mode)

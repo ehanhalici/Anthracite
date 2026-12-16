@@ -66,6 +66,9 @@ fun{} docpx_offset
     {a,b:int | ~DOC_VIEW_MAX <= a; a <= DOC_VIEW_MAX; ~DOC_VIEW_MAX <= b; b <= DOC_VIEW_MAX}
 (y: llint(a), from: llint(b)):<> WindowY
 
+(* A height of the document as the height of a view: exact within WINDOW_Y_MAX, else cut there. *)
+fun{} docpx_height{h:nat | h <= DOC_PX_MAX + DOC_PX_MAX}(h: llint(h)):<> WindowH
+
 (* rows * line height for a row count of at most DOC_PX_ROWS and a line height of at most
    DOC_PX_ROW: at most DOC_PX_ROWS * DOC_PX_ROW = 2^57 by the product lemma of arith.sats. *)
 fun{} docpx_rows{r,h:nat | r <= DOC_PX_ROWS; h <= DOC_PX_ROW}(

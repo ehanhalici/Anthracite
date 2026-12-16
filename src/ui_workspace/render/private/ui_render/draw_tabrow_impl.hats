@@ -617,26 +617,28 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     i: int(i),
     nn: int(nD1),
     line: int
-): int =
+): WindowH =
     if i >= nn then
-        doc_line_step(d, line)
+        docpx_height(doc_line_extent(d, line))
     else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
-        doc_line_step(d, line)
+        docpx_height(doc_line_extent(d, line))
     else let
         prval () = doc_bounds(d)
-        val below = arith_sub(doc_node_y_at(d, i), doc_line_y(d, line))
+        val below = docpx_offset(doc_node_top_at(d, i), doc_line_top(d, line))
     in
-        if is_kind(doc_node_kind_at(d, i), KEmbed) andalso igt(below, 0) then
+        if below <= 0 then
+            line_text_height(d, i + 1, nn, line)
+        else if is_kind(doc_node_kind_at(d, i), KEmbed) then
             below
         else
             line_text_height(d, i + 1, nn, line)
     end
 
-fun task_hit_height{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
+fun task_hit_height{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): WindowH = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val height = line_text_height(d, i, doc_node_count(d), line)
 in
-    idiv(height, imax(1, doc_visual_line_rows(d, line)))
+    quotient(height, max(1, doc_visual_line_rows(d, line)))
 end
 
 fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
@@ -664,7 +666,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 if is_kind(k, KTask) then
                     task_hit_height(d, i)
                 else
-                    doc_node_height_at(d, i)
+                    docpx_height(doc_node_extent_at(d, i))
             val best2 =
                 if igt(h, 0) andalso ige(y, sy) andalso ilt(y, iadd(sy, h)) then
                     i

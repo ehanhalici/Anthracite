@@ -65,8 +65,8 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     var vault = buf_make(8);
     var scratch = buf_make(256)
     val h = prepare_document_layout(f, d, cache, r, vault, lh, 720, ViewEdit)
-    val h_step = doc_line_step(d, 0)
-    val b_step = doc_line_step(d, 1)
+    val h_step = doc_line_extent(d, 0)
+    val b_step = doc_line_extent(d, 1)
     val l0_prev = doc_line_is_preview(d, 0, 0)
     val l1_raw = not(doc_line_is_preview(d, 0, 1))
     val () = doc_set_cursor_active(d, false)
@@ -79,7 +79,7 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
 in
     if loaded
         andalso h > 0LL
-        andalso igt(h_step, b_step)
+        andalso h_step > b_step
         andalso l0_prev
         andalso l1_raw
         andalso blurred_all_prev

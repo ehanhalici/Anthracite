@@ -11,6 +11,7 @@ staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font_document_metrics.sats"
@@ -158,7 +159,7 @@ fun selection{nD1,tD1:nat}(
     val () = font_gl_read_pixels(image, 128, 128)
     var found: int = 0
     val pixels = buf_index_open(image)
-    val errors = pixel(16384, pixels, 0, doc_line_step(d, 0), found, 0)
+    val errors = pixel(16384, pixels, 0, test_line_step(d, 0), found, 0)
     val () = bufn_free(pixels)
     val () = buf_free(scratch)
 in
@@ -231,7 +232,7 @@ fun hard_lines(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 600, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
     val h = doc_layout_mode(d, lh, 0, 680)
-    val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(doc_line_step(d, 0), imul(3, lh))
+    val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(test_line_step(d, 0), imul(3, lh))
     val () = doc_free(d)
 in
     test_miss(expected)
@@ -361,9 +362,9 @@ fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val count = doc_visual_line_rows(d, 0)
     val geometry =
         igt(count, 1)
-            andalso ieq(doc_line_step(d, 0), imul(count, lh))
-            andalso ige(doc_line_y(d, 2), doc_line_step(d, 0))
-            andalso igt(h, doc_line_y(d, 2))
+            andalso ieq(test_line_step(d, 0), imul(count, lh))
+            andalso ige(test_line_y(d, 2), test_line_step(d, 0))
+            andalso igt(h, test_line_y(d, 2))
     val ls1 = doc_line_start(d, 1)
     val errors = snapshot(d) + font_scope(f, r, d, lh, isub(ls1, 1)) + caret(f, d, lh)
     val () = visual_layout_prepare(f, r, d, 260, ViewEdit)
@@ -428,14 +429,14 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val h_folded = doc_layout_mode(d, lh, 0, 280)
     val ok_fold =
         ilt(h_folded, h_orig)
-            andalso ieq(doc_line_step(d, 1), 0)
-            andalso ieq(doc_line_step(d, 2), 0)
-            andalso ieq(doc_line_step(d, 3), 0)
+            andalso ieq(test_line_step(d, 1), 0)
+            andalso ieq(test_line_step(d, 2), 0)
+            andalso ieq(test_line_step(d, 3), 0)
     val () = doc_toggle(d, n0)
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
     val h_restored = doc_layout_mode(d, lh, 0, 280)
-    val ok_unfold = ieq(h_restored, h_orig) andalso igt(doc_line_step(d, 1), 0)
-    val task_y = iadd(doc_line_y(d, 5), idiv(lh, 2))
+    val ok_unfold = ieq(h_restored, h_orig) andalso igt(test_line_step(d, 1), 0)
+    val task_y = iadd(test_line_y(d, 5), idiv(lh, 2))
     val n_task = (
         case+ node_covering(d, task_y, 0, 0LL) of
           ~Some_vt(x) => x
@@ -917,7 +918,7 @@ fun embed_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
         acc
     else let
         val embedded = is_kind(doc_node_kind_at(d, i), KEmbed)
-        val height = doc_node_height_at(d, i)
+        val height = test_node_height(d, i)
         val () =
             if embedded then (
                 small := imin(small, height);
@@ -1132,7 +1133,7 @@ fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (
         val embedded = is_kind(doc_node_kind_at(d, i), KEmbed)
     in
         if embedded andalso ieq(wanted, 0) then
-            iadd(UI_TOPBAR_HEIGHT, doc_node_y_at(d, i))
+            iadd(UI_TOPBAR_HEIGHT, test_node_y(d, i))
         else
             embed_top(d, n, if embedded then isub(wanted, 1) else wanted, i + 1)
     end
@@ -1508,11 +1509,11 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val count = embed_heights_all(d, small, large)
     val inline_y = embed_top_of(d, 0)
     val block_y = embed_top_of(d, 1)
-    val below = ige(isub(inline_y, UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 0), lh))
-    val inline_step = ige(doc_line_step(d, 0), iadd(lh, large))
+    val below = ige(isub(inline_y, UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 0), lh))
+    val inline_step = ige(test_line_step(d, 0), iadd(lh, large))
     val block_step =
-        ige(doc_line_step(d, 2), iadd(lh, small))
-            andalso ieq(isub(block_y, UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 2), lh))
+        ige(test_line_step(d, 2), iadd(lh, small))
+            andalso ieq(isub(block_y, UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 2), lh))
     val () = cache_free(cache)
     val () = doc_free(d)
     val () = println!(
@@ -1548,9 +1549,9 @@ fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var cache: Cache = cache_empty()
     val lh = 24
     val height = test_prepare(f, d, cache, r, root, lh, 300, ViewRead)
-    val listed = ieq(isub(embed_top_of(d, 0), UI_TOPBAR_HEIGHT), iadd(doc_line_y(d, 0), lh))
-    val alone = ieq(isub(embed_top_of(d, 1), UI_TOPBAR_HEIGHT), doc_line_y(d, 1))
-    val middle = iadd(doc_line_y(d, 0), idiv(lh, 2))
+    val listed = ieq(isub(embed_top_of(d, 0), UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 0), lh))
+    val alone = ieq(isub(embed_top_of(d, 1), UI_TOPBAR_HEIGHT), test_line_y(d, 1))
+    val middle = iadd(test_line_y(d, 0), idiv(lh, 2))
     val box_row = covering_kind(d, middle, KTask)
     val embed_row = covering_kind(d, iadd(middle, lh), KEmbed)
     val gap =
@@ -1587,7 +1588,7 @@ fun image_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         seen
     else if is_kind(doc_node_kind_at(d, i), KImage) then let
-        val h = doc_node_height_at(d, i)
+        val h = test_node_height(d, i)
         val () =
             if ieq(seen, 0) then
                 a := h
@@ -1992,7 +1993,7 @@ fun band_exact{nD1,tD1:nat}{n:nat} .<n>. (
 ): Nat =
     if left = 0 then
         acc
-    else if igt(doc_line_y(d, line), bottom) then
+    else if igt(test_line_y(d, line), bottom) then
         0
     else
         band_exact(
@@ -2019,8 +2020,8 @@ fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (
             b,
             iadd(i, 1),
             acc
-                + test_miss(ieq(doc_line_y(a, i), doc_line_y(b, i))
-                    andalso ieq(doc_line_step(a, i), doc_line_step(b, i)))
+                + test_miss(ieq(test_line_y(a, i), test_line_y(b, i))
+                    andalso ieq(test_line_step(a, i), test_line_step(b, i)))
         )
 
 fun same_lines_checked{nD1,tD1,nD2,tD2:nat}(
@@ -2043,8 +2044,8 @@ fun node_geometry_differs{nD1,tD1,nD2,tD2:nat}(
     | @{found = true, at = ia} => (
             case+ node_ix(doc_node_count(b), i) of
             | @{found = false, at = _} => 1
-            | @{found = true, at = ib} => test_miss(ieq(doc_node_y_at(a, ia), doc_node_y_at(b, ib))
-                    andalso ieq(doc_node_height_at(a, ia), doc_node_height_at(b, ib)))
+            | @{found = true, at = ib} => test_miss(ieq(test_node_y(a, ia), test_node_y(b, ib))
+                    andalso ieq(test_node_height(a, ia), test_node_height(b, ib)))
         )
 
 fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (

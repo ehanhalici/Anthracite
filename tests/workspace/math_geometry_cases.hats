@@ -12,7 +12,7 @@ fun math_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
         (* A display formula is at least one padded line and grows with its measured ink (bind_mathb_height). *)
         val matches =
             if is_kind(doc_node_kind_at(d, i), KMathb) then
-                ige(doc_node_height_at(d, i), doc_math_block_height(lh))
+                ige(test_node_height(d, i), doc_math_block_height(lh))
             else
                 true
     in
@@ -34,7 +34,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0LL, font_line_h(f), root, cache, scratch, mode)
     val lh = font_document_line_px(f, font_line_h(f))
     val version = doc_layout_version(d)
-    val height = doc_layout_cache_height(d)
+    val height = test_layout_height(d)
     val correct = math_heights(d, doc_node_count(d), 0, lh)
     val () = performance_enable(1)
     val () = performance_reset()
@@ -43,7 +43,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0LL, font_line_h(f), root, cache, scratch, mode)
     val stable =
         ieq(version, doc_layout_version(d))
-            andalso ieq(height, doc_layout_cache_height(d))
+            andalso ieq(height, test_layout_height(d))
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
     val () = performance_enable(0)

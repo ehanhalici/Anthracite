@@ -54,6 +54,7 @@ staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/document/doc_layout_cache.sats"
+#include "support/test_layout_px.hats"
 staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/common/ui_common.sats"
@@ -530,7 +531,7 @@ fun apply_op(
 
 (* ---- frames ---- *)
 fun view_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualViewport = let
-    val y = doc_line_y(d, doc_line_of(d, doc_caret(d)))
+    val y = test_line_y(d, doc_line_of(d, doc_caret(d)))
     (* clamp: a caret line within half a view of the top shows the view from the top *)
     val offset = llint_of_any_int(imax(0, isub(y, VIEW_PIXELS / 2)))
 in
@@ -876,8 +877,8 @@ fun line_words{nD1,tD1:nat}{n:nat} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = word(g, doc_line_y(d, i))
-        val () = word(g, doc_line_step(d, i))
+        val () = word(g, test_line_y(d, i))
+        val () = word(g, test_line_step(d, i))
     in
         line_words(left - 1, d, iadd(i, 1), g)
     end
@@ -891,8 +892,8 @@ fun node_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         ()
     else let
-        val () = word(g, doc_node_y_at(d, i))
-        val () = word(g, doc_node_height_at(d, i))
+        val () = word(g, test_node_y(d, i))
+        val () = word(g, test_node_height(d, i))
     in
         node_words(d, n, i + 1, g)
     end
@@ -925,7 +926,7 @@ fun checkpoint{nD1,tD1:nat}(
     val rows = settled_errors(f, r, d, width, read, true, scratch, a, b)
     val before = geometry(d)
     val wrap = doc_get_wrap(d)
-    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, wrap)
+    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, wrap)
     val _ = doc_layout_mode(d, lh, read_flag(read), width)
     val after = geometry(d)
     val same =
@@ -979,7 +980,7 @@ fun node_state_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun layout_state{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf = let
     var g = geometry(d)
     val () = word(g, doc_nlines(d))
-    val () = word(g, doc_layout_cache_height(d))
+    val () = word(g, test_layout_height(d))
     val () = node_state_words(d, doc_node_count(d), 0, g)
 in
     g
@@ -1036,7 +1037,7 @@ fun layout_parts{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): LayoutParts = let
     val () = node_words(d, doc_node_count(d), 0, nodes)
     var counts = buf_make(64)
     val () = word(counts, doc_nlines(d))
-    val () = word(counts, doc_layout_cache_height(d))
+    val () = word(counts, test_layout_height(d))
     var flags = buf_make(4096)
     val () = node_flag_words(d, doc_node_count(d), 0, flags)
     var bottoms = buf_make(4096)
@@ -1150,7 +1151,7 @@ fun layout_fresh_errors{nD1,tD1:nat}(
     val before = layout_state(d)
     val parts_before = layout_parts(d)
     val () = doc_compute_foldability(d)
-    val () = doc_layout_cache_store(d, ~1, 0, 0, ~1, doc_get_wrap(d))
+    val () = doc_layout_cache_keep(d, ~1, 0, 0LL, ~1, doc_get_wrap(d))
     val _ = doc_layout_mode(d, lh, read_flag(read), width)
     val after = layout_state(d)
     val parts_after = layout_parts(d)

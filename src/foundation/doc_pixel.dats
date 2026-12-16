@@ -23,6 +23,13 @@ in
         int_of_llint(off)
 end
 
+(* clamp: a height past 2^30 pixels reaches below every window *)
+implement{} docpx_height{h}(h) =
+    if h < 1073741824LL then
+        int_of_llint(h)
+    else
+        1073741824
+
 implement{} docpx_rows{r,h}(rows, lh) = let
     prval pf = mul_make{r,h}()
     prval () = arith_mul_nat_bound{DOC_PX_ROWS,DOC_PX_ROW}(pf)

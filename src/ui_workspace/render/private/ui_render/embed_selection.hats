@@ -254,7 +254,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             width,
             doc_text_colx(f, r, parent, ox, width),
             iadd(top, docpx_offset(doc_node_top_at(parent, nx), scroll)),
-            doc_node_height_at(parent, nx),
+            docpx_height(doc_node_extent_at(parent, nx)),
             lh
         ),
         scroll,
