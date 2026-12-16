@@ -10,7 +10,7 @@
 "src/config" = 54
 "src/core_platform" = 6
 "src/core_render" = 69
-"src/core_runtime" = 21
+"src/core_runtime" = 20
 "src/core_runtime/kernel" = 261
 "src/data_ast/document" = 231
 "src/data_ast/layout" = 29
@@ -34,7 +34,7 @@
 "src/data_text/bidi" = 1
 "src/ingress" = 50
 "src/os" = 23
-"src/ui_workspace/application" = 266
+"src/ui_workspace/application" = 264
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 7
