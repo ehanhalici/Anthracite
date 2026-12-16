@@ -11,13 +11,17 @@ macdef NAME_TIP_PAD_X = 10
 macdef NAME_TIP_PAD_Y = 6
 macdef NAME_TIP_MARGIN = 8
 
+(* A row's edge: a row starts at or above the pointer, or at the top of its list, and is at most
+   SEARCH_PX_MAX tall. *)
+typedef TipY = [v:nat | v <= 2 * SEARCH_PX_MAX] int(v)
+
 (* The cut row under the pointer: its key and its box on screen (left of the name, top and
    bottom of the row); key ~1 when there is none. *)
 typedef NameTip = @{
     key = int,
     x = PxSumNat,
-    top = int,
-    bottom = int
+    top = TipY,
+    bottom = TipY
 }
 
 fun name_tip_none(): NameTip = @{key = ~1, x = 0, top = 0, bottom = 0}
@@ -40,7 +44,7 @@ fun tree_name_tip_row(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    source: int,
+    hit: TreeHit,
     row: TreeRow,
     text: &Buf >> _
 ): NameTip = let
@@ -51,27 +55,26 @@ in
     if ile(font_width_buf(f, r, text, n), room) then
         name_tip_none()
     else let
-        val row_h = tree_row_h(s)
-        val top_y = tree_top_y_of(s)
-        val top = iadd(top_y, imul(idiv(isub(s.hovery, top_y), row_h), row_h))
+        val top = hit.top
     in
         @{
-            key = imul(source, 2),
+            key = arith_mul(hit.source, 2),
             x = arith_add(30, tree_indent_w(row.depth, s.run.tree_indent)),
             top = top,
-            bottom = iadd(top, row_h)
+            bottom = arith_add(top, tree_row_h(s))
         }
     end
 end
 
 fun tree_name_tip(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): NameTip = let
-    val source = tree_source_at_y(s, s.hovery)
+    val hit = tree_hit_at_y(s, s.hovery)
+    val source = hit.source
 in
     if ilt(source, 0) orelse ige(source, s.tn) then
         name_tip_none()
     else
         case+ tree_meta_row(s.tmeta, source) of
-        | ~Some_vt(row) => tree_name_tip_row(f, r, s, source, row, text)
+        | ~Some_vt(row) => tree_name_tip_row(f, r, s, hit, row, text)
         | ~None_vt() => name_tip_none()
 end
 
@@ -80,15 +83,15 @@ fun search_name_tip_row(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    source: int,
-    row_y: int,
+    source: [r:nat | r <= SZ_MAX] int(r),
+    row_y: SearchPx,
     hit: SearchRow,
     text: &Buf >> _
 ): NameTip = let
     val g = s.search_layout
     val row_h = g.rowHeight
     val hdr_h = min(row_h, arith_add(font_line_h(f), 10))
-    val top = iadd(row_y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
+    val top = arith_add(row_y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
     val () = search_header_label(s, hit.text_off, hit.length, text)
     var count: Buf = buf_make(16)
     val () = buffer_append_integer(count, hit.match_length)
@@ -101,16 +104,16 @@ fun search_name_tip_row(
     val () = buf_free(count)
     val n = buf_len(text)
 in
-    if ilt(s.hovery, top) orelse ige(s.hovery, iadd(top, hdr_h)) then
+    if ilt(s.hovery, top) orelse ige(s.hovery, arith_add(top, hdr_h)) then
         name_tip_none()
     else if ile(font_width_buf(f, r, text, n), room) then
         name_tip_none()
     else
         @{
-            key = iadd(imul(source, 2), 1),
+            key = arith_add(arith_mul(source, 2), 1),
             x = arith_add(SEARCH_LEFT_PIXELS, 24),
             top = top,
-            bottom = iadd(top, hdr_h)
+            bottom = arith_add(top, hdr_h)
         }
 end
 
@@ -118,23 +121,20 @@ fun search_name_tip(f: !Font, r: !Rend, s: &App_record >> _, text: &Buf >> _): N
     val g = s.search_layout
     val visible = search_visible_hit(g, s.hovery, s.hscroll)
     val source = (
-        if ige(visible, 0) then
+        if visible >= 0 then
             search_source_row(s.hmeta, s.ixq, visible)
         else
             ~1
-    ): int
+    ): [r:int | ~1 <= r; r <= SZ_MAX] int(r)
 in
-    if ilt(source, 0) then
+    if source < 0 then
         name_tip_none()
     else if not(search_row_is_header(s.hmeta, source)) then
         name_tip_none()
     else
         case+ search_result_row(s.hmeta, source) of
-        | ~Some_vt(hit) => let
-                val row_y = iadd(g.resultsTop, imul(isub(visible, s.hscroll), g.rowHeight))
-            in
-                search_name_tip_row(f, r, s, source, row_y, hit, text)
-            end
+        | ~Some_vt(hit) =>
+            search_name_tip_row(f, r, s, source, search_row_top(g, s.hovery), hit, text)
         | ~None_vt() => name_tip_none()
 end
 
@@ -336,7 +336,7 @@ fun name_tip_box{k:nat | k <= SZ_MAX}(
         NAME_TIP_MARGIN,
         min(arith_sub(tip.x, NAME_TIP_PAD_X), arith_sub(w, arith_add(bw, NAME_TIP_MARGIN)))
     )
-    val below = iadd(tip.bottom, 4)
+    val below = arith_add(tip.bottom, 4)
     val py =
         if ile(iadd(below, bh), arith_sub(h, NAME_TIP_MARGIN)) then
             below

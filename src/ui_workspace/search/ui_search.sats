@@ -5,6 +5,7 @@ staload "search/literal/literal_search.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "foundation/instant.sats"
 staload "foundation/pixel.sats"
+staload "foundation/arith.sats"
 
 macdef SEARCH_SCOPE_VAULT = 0
 macdef SEARCH_SCOPE_DOCUMENT = 1
@@ -50,6 +51,11 @@ fun search_scope_hit(geometry: SearchGeometry, x: int, y: int): [r:int | r >= ~1
 (* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows or the
    scroll is outside 0..SZ_MAX (logged). *)
 fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: int): [r:int | r >= ~1] int(r)
+(* The top of the result row's place under y, at or above y; the results top when y is above it. *)
+fun search_row_top{y:int | y <= I32_MAX}(
+    geometry: SearchGeometry,
+    y: int(y)
+): [t:nat | t <= y || t <= SEARCH_PX_MAX] int(t)
 (* Milliseconds until the flash ends (rounded up), 0 once it has ended, or ~1 when no flash is set. *)
 fun search_flash_wait(now: Instant, deadline: Deadline): [r:int | r >= ~1; r <= 1000] int(r)
 

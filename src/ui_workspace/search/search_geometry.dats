@@ -135,6 +135,15 @@ in
     end
 end
 
+implement search_row_top(g, y) = let
+    val top = g.resultsTop
+in
+    if y <= top then
+        top
+    else
+        top + step_start(y - top, g.rowHeight)
+end
+
 (* The whole milliseconds that cover n nanoseconds, n at most a second. *)
 fun ms_covering{n:nat | n <= 1000000000}(n: llint(n)): [m:nat | m <= 1000] int(m) = let
     prval [q:int,r:int] pdm = divmod_istot{n + 999999,1000000}()

@@ -36,6 +36,19 @@ in
         ()
 end
 
+(* The start of the h wide step that x lies in: the largest multiple of h at or below x. *)
+fun step_start{x:nat | x <= 2147483647}{h:pos}(
+    x: int(x),
+    h: int(h)
+): [p:nat | p <= x; x < p + h] int(p) = let
+    prval [q:int,r:int] pdm = divmod_istot{x,h}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval () = mul_elim(pq)
+in
+    arith_mul{q,h}(arith_ndiv(x, h), h)
+end
+
 (* Half of a screen difference rounded toward zero, as C divides. *)
 fun px_half{d:int | ~2147483647 <= d; d <= 2147483647}(
     d: int(d)

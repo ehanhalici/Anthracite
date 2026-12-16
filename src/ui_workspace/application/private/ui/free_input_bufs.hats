@@ -238,6 +238,9 @@ fun tree_next_hidden(s: &App_record, row: int, depth: int, hidden_depth: int): i
     else
         hidden_depth
 
+(* A row of the tree table, ~1 for none. *)
+typedef TreeSource = [r:int | ~1 <= r; r < TREE_ROWS_MAX] int(r)
+
 (* Row n - rem and the rows after it (the measure rem): the row shown at visible position wanted,
    or ~1 when the rows end first. *)
 fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
@@ -277,7 +280,7 @@ fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
         | ~None_vt() => ~1
     end
 
-fun tree_source_for_view(s: &App_record, wanted: int): [r:int | ~1 <= r] int(r) = let
+fun tree_source_for_view(s: &App_record, wanted: int): TreeSource = let
     val k = s.tn
 in
     if ilt(wanted, 0) then
@@ -425,17 +428,29 @@ fun side_grab_hit(s: &App_record, x: int, y: int): bool =
 
 fun side_divider_hovered(s: &App_record): bool = side_grab_hit(s, s.hoverx, s.hovery)
 
-fun tree_source_at_y(s: &App_record, y: int): [r:int | ~1 <= r] int(r) = let
+(* The row under y and the top of its place on screen; above the tree no row, and the tree's top. *)
+typedef TreeHit = @{
+    source = TreeSource,
+    top = [t:nat | t <= SEARCH_PX_MAX] int(t)
+}
+
+fun tree_hit_at_y(s: &App_record, y: DragPos): TreeHit = let
     val top_y = tree_top_y_of(s)
 in
-    if ilt(y, top_y) then
-        ~1
+    if y < top_y then
+        @{source = ~1, top = top_y}
     else let
         val row_h = tree_row_h(s)
+        val depth = arith_sub(y, top_y)
     in
-        tree_source_for_view(s, iadd(s.treescroll, idiv(isub(y, top_y), row_h)))
+        @{
+            source = tree_source_for_view(s, iadd(s.treescroll, quotient(depth, row_h))),
+            top = arith_add(top_y, step_start(depth, row_h))
+        }
     end
 end
+
+fun tree_source_at_y(s: &App_record, y: DragPos): TreeSource = (tree_hit_at_y(s, y)).source
 
 fun tree_toggle_source(pf: !Ingress | s: &App_record >> _, source: int): void =
     if ige(source, 0) andalso is_dir_mark(meta_dir(s.tmeta, source), DirYes) then let

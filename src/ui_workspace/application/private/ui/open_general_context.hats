@@ -231,7 +231,7 @@ fun press_zone(pf: !Ingress | s: &App_record >> _, f: !Font, w: PxPos, hit: Down
     | DownSidebar() => press_sidebar(pf | s, f, hit)
     | DownEditor() => PressTabs
 
-fun click_on_rename_row(s: &App_record, x: int, y: int): bool =
+fun click_on_rename_row(s: &App_record, x: int, y: DragPos): bool =
     is_prompt_rename(s.prompt)
         andalso is_side_files(s.side)
         andalso ilt(x, s.sidew)

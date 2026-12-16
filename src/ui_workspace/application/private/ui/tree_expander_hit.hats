@@ -1,16 +1,27 @@
 staload "data_font/text/font_text_draw.sats"
 
+(* The width depth levels of indent take: at most six of the widest indent. *)
+fun tree_indent_w(
+    depth: TreeDepth,
+    indent: OptValue
+): [v:nat | v <= TREE_DEPTH_MAX * OPT_VALUE_MAX] int(v) = let
+    val (pf | width) = arith_mul_bounded{TREE_DEPTH_MAX,OPT_VALUE_MAX}(depth, indent)
+    prval () = mul_nat_nat_nat(pf)
+in
+    width
+end
+
 fun tree_expander_hit(s: &App_record, source: int, x: int): bool =
     if ilt(source, 0) then
         false
     else
-        case+ meta_depth(s.tmeta, source) of
-        | ~Some_vt(depth) => let
-                val expander_x = iadd(14, imul(depth, s.run.tree_indent))
+        case+ tree_meta_row(s.tmeta, source) of
+        | ~Some_vt(row) => let
+                val expander_x = arith_add(14, tree_indent_w(row.depth, s.run.tree_indent))
             in
-                is_dir_mark(meta_dir(s.tmeta, source), DirYes)
+                is_dir_mark(row.dir, DirYes)
                     andalso ige(x, expander_x)
-                    andalso ilt(x, iadd(expander_x, 18))
+                    andalso ilt(x, arith_add(expander_x, 18))
             end
         | ~None_vt() => false
 
@@ -505,33 +516,36 @@ in
 end
 
 typedef SearchRow = @{
-    match_at = int,
-    text_off = int,
-    length = int,
-    match_length = int
+    match_at = I32,
+    text_off = I32,
+    length = I32,
+    match_length = I32
 }
 
 (* One checked row (SEARCH_RESULT_WORDS words), then four proven reads; None when
    the table holds no such row. *)
 fun search_result_row(hmeta: &Buf >> _, row: int): Option_vt(SearchRow) = let
-    fun pick(q: @(int, int, int, int), k: int): int =
+    fun pick(q: MetaWords, k: int): I32 =
         if ieq(k, 0) then
-            q.0
+            q.w0
         else if ieq(k, 1) then
-            q.1
+            q.w1
         else if ieq(k, 2) then
-            q.2
+            q.w2
         else
-            q.3
+            q.w3
+
+    val q = meta_words(hmeta, row)
 in
-    case+ meta_quad(hmeta, row) of
-    | ~Some_vt(q) => Some_vt(@{
+    if q.found then
+        Some_vt(@{
             match_at = pick(q, SEARCH_RESULT_MATCH),
             text_off = pick(q, SEARCH_RESULT_TEXT),
             length = pick(q, SEARCH_RESULT_LENGTH),
             match_length = pick(q, SEARCH_RESULT_MATCH_LENGTH)
         })
-    | ~None_vt() => None_vt()
+    else
+        None_vt()
 end
 
 (* The name a file header shows: its path inside the vault. *)
@@ -553,7 +567,7 @@ fun draw_search_header_row(
     r: !Rend,
     s: &App_record,
     row: int,
-    y: int,
+    y: SearchPx,
     hit: SearchRow
 ): void = let
     val match_cnt = hit.match_length
@@ -568,7 +582,7 @@ fun draw_search_header_row(
             true
     val row_h = (s.search_layout).rowHeight
     val hdr_h = min(row_h, arith_add(font_line_h(f), 10))
-    val hdr_y = iadd(y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
+    val hdr_y = arith_add(y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
     val is_sel = ieq(row, s.selected_search_row)
     val () = ui_cell(
         f,
@@ -591,7 +605,7 @@ in
     buf_free(label)
 end
 
-fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
+fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
     | ~Some_vt(hit) =>
         if ilt(hit.match_length, 0) then
@@ -666,18 +680,18 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     m_st: int(a),
     m_en: int(b),
     tx: [v:nat | v <= 20] int(v),
-    cy: int,
+    cy: [v:nat | v <= SEARCH_PX_MAX + 2] int(v),
     tw: CardW,
-    text_lh: int,
+    text_lh: [v:pos | v <= SEARCH_PX_MAX] int(v),
     seg: &Buf >> _
 ): void = let
     val kfit = fit_keyword_end(f, r, norm, m_st, m_en, tw, seg)
     val kw_w = slice_width(f, r, norm, m_st, kfit, seg)
     (* clamp: a keyword as wide as the card text (or wider, when one glyph does not fit) starts at the text origin *)
     val mx = arith_add(tx, arith_ndiv(max(0, arith_sub(tw, kw_w)), 2))
-    val ty0 = iadd(cy, 4)
-    val ty1 = iadd(ty0, text_lh)
-    val ty2 = iadd(ty1, text_lh)
+    val ty0 = arith_add(cy, 4)
+    val ty1 = arith_add(ty0, text_lh)
+    val ty2 = arith_add(ty1, text_lh)
     val () = draw_match_pre(f, r, norm, m_st, tx, ty0, ty1, tw, mx, seg)
     val nlen = buf_len(norm)
     val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, arith_add(mx, kw_w), seg)
@@ -697,7 +711,7 @@ fun draw_search_match_row(
     r: !Rend,
     s: &App_record,
     row: int,
-    y: int,
+    y: SearchPx,
     hit: SearchRow
 ): void = let
     val off = hit.text_off
@@ -706,7 +720,7 @@ fun draw_search_match_row(
     val count = imin(isub(length, match), hit.match_length)
     val g = s.search_layout
     val cx = arith_add(SEARCH_LEFT_PIXELS, 4)
-    val cy = iadd(y, 2)
+    val cy = arith_add(y, 2)
     val cw = max(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
     val ch = max(16, arith_sub(g.rowHeight, 4))
     val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
@@ -731,7 +745,7 @@ in
     buf_free(norm)
 end
 
-fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void =
+fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
     | ~Some_vt(hit) =>
         if ilt(hit.match_at, 0) orelse ilt(hit.length, 0) orelse ilt(hit.match_length, 0) then
@@ -749,7 +763,7 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: int): voi
             draw_search_match_row(f, r, s, row, y, hit)
     | ~None_vt() => ()
 
-fun draw_search_row(f: !Font, r: !Rend, s: &App_record, row: int, y: int): void = let
+fun draw_search_row(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void = let
     val () = rend_clip_push(
         r,
         SEARCH_LEFT_PIXELS,
@@ -766,12 +780,20 @@ in
     rend_clip_pop(r)
 end
 
-fun search_rows{n:nat} .<n>. (left: int(n), f: !Font, r: !Rend, s: &App_record, index: int): void =
-    if left = 0 then
+(* The rows from index on that fit whole in the room left below y; a row is row_h tall. *)
+fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_PX_MAX} .<m>. (
+    room: int(m),
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    index: int(i),
+    y: int(y),
+    row_h: int(h)
+): void =
+    if room < row_h then
         ()
     else let
         val source = search_source_row(s.hmeta, s.ixq, iadd(s.hscroll, index))
-        val y = iadd(s.search_layout.resultsTop, imul(index, s.search_layout.rowHeight))
         val () =
             if ige(source, 0) then
                 draw_search_row(f, r, s, source, y)
@@ -781,7 +803,15 @@ fun search_rows{n:nat} .<n>. (left: int(n), f: !Font, r: !Rend, s: &App_record, 
         if ilt(source, 0) then
             ()
         else
-            search_rows(left - 1, f, r, s, iadd(index, 1))
+            search_rows(
+                arith_sub(room, row_h),
+                f,
+                r,
+                s,
+                arith_add(index, 1),
+                arith_add(y, row_h),
+                row_h
+            )
     end
 
 fun search_status_text(state: int, hn: int, qlen: int, scope: int): string =
@@ -895,22 +925,15 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
             draw_s(f, r, SEARCH_LEFT_PIXELS, g.statusTop, st, col_muted())
         else
             ()
-    val k = tab_ix(g.rows)
-    (* No room for a result row (rows at or below 0) is the empty range: nothing to draw. *)
-    val () = if k > 0 then search_rows(k, f, r, s, 0) else ()
+    val top = g.resultsTop
+    (* a panel shorter than the results top has no room for a row: nothing to draw *)
+    val () =
+        if top <= h then
+            search_rows(arith_sub(h, top), f, r, s, 0, top, g.rowHeight)
+        else
+            ()
 in
     draw_search_scroll_bar(r, s, total, sidew, h)
-end
-
-(* The width depth levels of indent take: at most six of the widest indent. *)
-fun tree_indent_w(
-    depth: TreeDepth,
-    indent: OptValue
-): [v:nat | v <= TREE_DEPTH_MAX * OPT_VALUE_MAX] int(v) = let
-    val (pf | width) = arith_mul_bounded{TREE_DEPTH_MAX,OPT_VALUE_MAX}(depth, indent)
-    prval () = mul_nat_nat_nat(pf)
-in
-    width
 end
 
 (* left = guides still to draw (depth - d). *)

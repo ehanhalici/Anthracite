@@ -510,7 +510,7 @@ in
         false
 end
 
-fun resolve_file_drop_dir(s: &App_record, y: int, dstp: &Buf >> _): bool = let
+fun resolve_file_drop_dir(s: &App_record, y: DragPos, dstp: &Buf >> _): bool = let
     val row = tree_source_at_y(s, y)
 in
     if ige(row, 0) andalso ilt(row, s.tn) then (
@@ -615,13 +615,17 @@ in
     end
 end
 
-fun move_dragged_sidebar_buf(pf: !Ingress | s: &App_record >> _, y: int, dstp: &Buf >> Buf): void =
+fun move_dragged_sidebar_buf(
+    pf: !Ingress | s: &App_record >> _,
+    y: DragPos,
+    dstp: &Buf >> Buf
+): void =
     if resolve_file_drop_dir(s, y, dstp) then
         move_dragged_file_to_dir(pf | s, dstp)
     else
         ()
 
-fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: PxPos): void =
+fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: DragPos, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, s.tn) then let
         val sidew = side_open_w(s)
         val mid = pane_mid(sidew, w)

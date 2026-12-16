@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
@@ -55,7 +56,11 @@ fun search_append_read(
 (* Rows currently shown (headers and the matches of expanded groups). *)
 fun search_visible_count(metadata: !Buf, collapsed: !Buf): [n:nat] int(n)
 (* The metadata row shown at position visible; ~1 when there is none. *)
-fun search_source_row(metadata: !Buf, collapsed: !Buf, visible: int): [r:int | r >= ~1] int(r)
+fun search_source_row(
+    metadata: !Buf,
+    collapsed: !Buf,
+    visible: int
+): [r:int | ~1 <= r; r <= SZ_MAX] int(r)
 fun search_toggle_group(metadata: !Buf, collapsed: &Buf >> _, row: int): bool
 fun search_row_is_header(metadata: !Buf, row: int): bool
 (* The next (direction >= 0) or previous match row, skipping headers; ~1 when there is none. *)

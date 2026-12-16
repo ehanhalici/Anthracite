@@ -306,7 +306,7 @@ fun handle_tree_click(
     ts: Tabs,
     mods: Mods,
     x: int,
-    y: int
+    y: DragPos
 ): Tabs = let
     val () = s.editor_focused := Off
     val row = tree_source_at_y(s, y)
@@ -389,7 +389,7 @@ fun handle_files_click(
     ts: Tabs,
     mods: Mods,
     x: int,
-    y: int
+    y: DragPos
 ): Tabs = let
     val top_y = tree_top_y_of(s)
     val need_sb = tree_overflows(s, s.last_h)
