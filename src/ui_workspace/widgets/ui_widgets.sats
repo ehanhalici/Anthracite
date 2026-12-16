@@ -2,7 +2,19 @@ staload "mem.sats"
 staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "foundation/arith.sats"
 staload "foundation/pixel.sats"
+staload "ui_workspace/common/ui_common.sats"
+
+(* A width or a height a widget is drawn with. The windows lay out in their own ranges, the widest
+   of them 40 * PX_MAX; a room that came out negative is a legal length, and draws nothing. *)
+stadef UI_PX_MAX = 48 * PX_MAX
+typedef UiLen = [v:int | ~UI_PX_MAX <= v; v <= UI_PX_MAX] int(v)
+typedef UiLenNat = [v:nat | v <= UI_PX_MAX] int(v)
+typedef UiLenPos = [v:pos | v <= UI_PX_MAX] int(v)
+
+(* The free pixels a widget keeps between its edge and its text. *)
+typedef UiPad = natLte(40)
 
 #define UI_ICON_NONE 0
 #define UI_ICON_RIGHT_ARROW 1
@@ -31,10 +43,6 @@ datatype Axis =
       Horizontal
     | Vertical
 
-datatype Axis =
-      Horizontal
-    | Vertical
-
 fun is_vertical(a: Axis): bool
 
 (* How a widget looks by its state: the pressed or active one wins over a hovered one. *)
@@ -46,9 +54,17 @@ datatype WidgetLook =
 fun widget_look(active: Toggle, hover: Toggle): WidgetLook
 fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint): uint
 
-fun ui_draw_border(r: !Rend, x: int, y: int, w: int, h: int, th: int, col: uint): void
-fun ui_draw_shadow(r: !Rend, x: int, y: int, w: int, h: int, rad: int): void
-fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: int, col: uint): void
+fun ui_draw_border(
+    r: !Rend,
+    x: int,
+    y: int,
+    w: int,
+    h: int,
+    th: [t:pos | t <= 2] int(t),
+    col: uint
+): void
+fun ui_draw_shadow(r: !Rend, x: int, y: int, w: int, h: int, rad: UiPad): void
+fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: PxNat, col: uint): void
 
 fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis): void
 fun ui_badge(f: !Font, r: !Rend, x: int, y: int, s: string, bg_col: uint, text_col: uint): void
@@ -57,8 +73,8 @@ fun ui_button(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     text: string,
     is_hover: Toggle,
     is_active: Toggle
@@ -78,7 +94,7 @@ fun ui_scroll_bar(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
+    w: UiLen,
     h: int,
     is_vert: Axis,
     total_len: int,
@@ -92,8 +108,8 @@ fun ui_line_edit_draw(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     b: !Buf,
     cursor: int,
     mark: int,
@@ -140,7 +156,7 @@ fun ui_icon_only_button(
     icon: int,
     x: int,
     y: int,
-    sz: int,
+    sz: PxNat,
     is_active: Toggle,
     is_hover: Toggle
 ): void
@@ -149,8 +165,8 @@ fun ui_segmented_pair(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     left_lbl: string,
     right_lbl: string,
     right_active: Toggle,
@@ -161,8 +177,8 @@ fun ui_search_input_draw(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     b: !Buf,
     cursor: int,
     mark: int,
@@ -171,15 +187,15 @@ fun ui_search_input_draw(
 ): void
 (* The width a ui_cell without an icon gives its label: w and depth as for ui_cell, value_w
    the width of its value text (0 without one). A wider label is cut. *)
-fun ui_cell_label_room(w: int, depth: int, value_w: int): [n:nat] int(n)
+fun ui_cell_label_room(w: UiLen, depth: TreeDepth, value_w: PxNat): UiLenNat
 fun ui_cell(
     f: !Font,
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
-    depth: int,
+    w: UiLen,
+    h: UiLen,
+    depth: TreeDepth,
     is_expandable: Toggle,
     is_expanded: Toggle,
     icon: int,
@@ -212,8 +228,8 @@ fun ui_code_slice(
 ): void
 fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
 fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
-(* The count of leading bytes of p[0, n) that fit max_w pixels; a negative n is logged and fits 0. *)
-fun ui_fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): [k:nat] int(k)
+(* The count of leading bytes of p[0, n) that fit max_w pixels; without bytes or width it is 0. *)
+fun ui_fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: Int, max_w: int): [k:nat] int(k)
 
 dataprop SPAN_FITS(bw:int,off:int,cw:int) =
     | {bw,off,cw:nat | off + cw <= bw} SpanFits(bw, off, cw) of ()
@@ -236,10 +252,10 @@ fun ui_draw_fitted_text(
     r: !Rend,
     bx: int,
     by: int,
-    bw: int,
-    bh: int,
-    pad_l: int,
-    pad_r: int,
+    bw: UiLen,
+    bh: UiLen,
+    pad_l: UiPad,
+    pad_r: UiPad,
     centered: Toggle,
     text: string,
     col: uint
@@ -250,10 +266,10 @@ fun ui_draw_fitted_buf(
     r: !Rend,
     bx: int,
     by: int,
-    bw: int,
-    bh: int,
-    pad_l: int,
-    pad_r: int,
+    bw: UiLen,
+    bh: UiLen,
+    pad_l: UiPad,
+    pad_r: UiPad,
     centered: Toggle,
     b: !Buf,
     col: uint

@@ -562,9 +562,9 @@ fun draw_search_header_row(
             not(buf_byte_is(s.ixq, row, 1))
         else
             true
-    val g = s.search_layout
-    val hdr_h = imin(g.rowHeight, arith_add(font_line_h(f), 10))
-    val hdr_y = iadd(y, idiv(isub(g.rowHeight, hdr_h), 2))
+    val row_h = (s.search_layout).rowHeight
+    val hdr_h = min(row_h, arith_add(font_line_h(f), 10))
+    val hdr_y = iadd(y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
     val is_sel = ieq(row, s.selected_search_row)
     val () = ui_cell(
         f,
@@ -898,22 +898,33 @@ in
     draw_search_scroll_bar(r, s, total, sidew, h)
 end
 
+(* The width depth levels of indent take: at most six of the widest indent. *)
+fun tree_indent_w(
+    depth: TreeDepth,
+    indent: OptValue
+): [v:nat | v <= TREE_DEPTH_MAX * OPT_VALUE_MAX] int(v) = let
+    val (pf | width) = arith_mul_bounded{TREE_DEPTH_MAX,OPT_VALUE_MAX}(depth, indent)
+    prval () = mul_nat_nat_nat(pf)
+in
+    width
+end
+
 (* left = guides still to draw (depth - d). *)
-fun draw_inline_guides_m{n:nat} .<n>. (
+fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
     left: int(n),
     r: !Rend,
     y: int,
     h: int,
-    d: int,
-    indent: int
+    d: int(d),
+    indent: OptValue
 ): void =
     if left = 0 then
         ()
     else let
-        val gx = iadd(18, imul(d, indent))
+        val gx = arith_add(18, tree_indent_w(d, indent))
         val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
     in
-        draw_inline_guides_m(left - 1, r, y, h, iadd(d, 1), indent)
+        draw_inline_guides_m(left - 1, r, y, h, arith_add(d, 1), indent)
     end
 
 (* The name a tree row shows: the last part of its path, a note without ".md". *)
@@ -936,7 +947,7 @@ fun draw_tree_row_at(
     s: &App_record,
     source: int,
     viewrow: int,
-    sidew: int,
+    sidew: PxPos,
     row: TreeRow
 ): void = let
     val depth = row.depth
@@ -952,32 +963,28 @@ in
             r,
             6,
             iadd(row_y, 2),
-            imax(1, isub(sidew, 12)),
-            imax(1, isub(row_h, 4)),
+            max(1, arith_sub(sidew, 12)),
+            arith_sub(row_h, 4),
             6,
             col_accent_soft()
         )
-        val dk = tab_ix(depth)
-        val () =
-            if dk > 0 then
-                draw_inline_guides_m(dk, r, row_y, row_h, 0, s.run.tree_indent)
-            else
-                ()
-        val exp_x = iadd(14, imul(depth, s.run.tree_indent))
+        val indent = tree_indent_w(depth, s.run.tree_indent)
+        val () = draw_inline_guides_m(depth, r, row_y, row_h, 0, s.run.tree_indent)
+        val exp_x = arith_add(14, indent)
         val () =
             if is_dir_mark(mark, DirYes) then
                 ui_expander(
                     f,
                     r,
                     exp_x,
-                    iadd(row_y, idiv(isub(row_h, 8), 2)),
+                    iadd(row_y, arith_ndiv(arith_sub(row_h, 8), 2)),
                     toggle_of(tree_row_is_open(s, source)),
                     Off
                 )
             else
                 ()
-        val edit_x = iadd(22, imul(depth, s.run.tree_indent))
-        val edit_w = imax(48, isub(isub(sidew, 10), edit_x))
+        val edit_x = arith_add(22, indent)
+        val edit_w = max(48, arith_sub(arith_sub(sidew, 10), edit_x))
         val caret = edit_line_caret(s.promptb, s.line_sel)
         val mark = edit_line_mark(s.promptb, s.line_sel)
     in
@@ -987,7 +994,7 @@ in
             edit_x,
             iadd(row_y, 3),
             edit_w,
-            imax(20, isub(row_h, 6)),
+            arith_sub(row_h, 6),
             s.promptb,
             caret,
             mark,
@@ -999,7 +1006,7 @@ in
         val icon = UI_ICON_NONE
         val is_hov =
             ige(s.hoverx, 6)
-                andalso ilt(s.hoverx, isub(sidew, 6))
+                andalso ilt(s.hoverx, arith_sub(sidew, 6))
                 andalso ige(s.hovery, row_y)
                 andalso ilt(s.hovery, iadd(row_y, row_h))
         val () = ui_cell(
@@ -1007,7 +1014,7 @@ in
             r,
             6,
             row_y,
-            isub(sidew, 12),
+            arith_sub(sidew, 12),
             row_h,
             depth,
             toggle_of(is_dir_mark(mark, DirYes)),
@@ -1028,8 +1035,8 @@ in
                 r,
                 6,
                 iadd(row_y, 1),
-                isub(sidew, 12),
-                imax(1, isub(row_h, 2)),
+                arith_sub(sidew, 12),
+                arith_sub(row_h, 2),
                 col_row_flash()
             )
         else
@@ -1073,7 +1080,7 @@ fun file_rows_with_fuel{n:nat} .<n>. (
 fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSumPos): void = let
     val top_y = tree_top_y_of(s)
     (* clamp: a window shorter than the tree top leaves no height for rows *)
-    val visible_h = imax(0, arith_sub(h, top_y))
+    val visible_h = max(0, arith_sub(h, top_y))
     val () = tree_clamp_scroll(s, h)
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)

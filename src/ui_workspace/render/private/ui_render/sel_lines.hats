@@ -715,9 +715,9 @@ fun tab_edge_after(look: TabLook): TabEdge =
 
 fun draw_tab_bg_and_sep(
     r: !Rend,
-    bx: int,
-    tab_w: int,
-    tb_h: int,
+    bx: PxSum,
+    tab_w: TabBoxW,
+    tb_h: ChromeTopH,
     look: TabLook,
     edge: TabEdge
 ): void =
@@ -728,7 +728,7 @@ fun draw_tab_bg_and_sep(
                 bx,
                 4,
                 tab_w,
-                isub(tb_h, 4),
+                arith_sub(tb_h, 4),
                 8,
                 8,
                 0,
@@ -740,36 +740,37 @@ fun draw_tab_bg_and_sep(
                 1
             )
         in
-            rend_rect(r, iadd(bx, 1), isub(tb_h, 1), isub(tab_w, 2), 1, col_bg())
+            rend_rect(r, arith_add(bx, 1), arith_sub(tb_h, 1), arith_sub(tab_w, 2), 1, col_bg())
         end
     | TabLookHovered() => rend_rrect(
             r,
-            iadd(bx, 2),
+            arith_add(bx, 2),
             6,
-            imax(1, isub(tab_w, 4)),
-            imax(1, isub(tb_h, 12)),
+            max(1, arith_sub(tab_w, 4)),
+            max(1, arith_sub(tb_h, 12)),
             6,
             col_tab_hover()
         )
     | TabLookPlain() =>
         case+ edge of
-        | TabEdgeSeparated() => rend_rect(r, bx, idiv(isub(tb_h, 16), 2), 1, 16, col_line())
+        | TabEdgeSeparated() =>
+            rend_rect(r, bx, arith_ndiv(arith_sub(tb_h, 16), 2), 1, 16, col_line())
         | TabEdgeBare() => ()
 
 fun draw_tab_close_btn(
     f: !Font,
     r: !Rend,
-    bx: int,
-    tab_w: int,
-    tb_h: int,
+    bx: PxSum,
+    tab_w: TabBoxW,
+    tb_h: ChromeTopH,
     hx: int,
     hy: int
 ): void = let
-    val pill_x = isub(iadd(bx, tab_w), 22)
-    val pill_y = idiv(isub(tb_h, 18), 2)
+    val pill_x = arith_sub(arith_add(bx, tab_w), 22)
+    val pill_y = arith_ndiv(arith_sub(tb_h, 18), 2)
     val over_x =
-        ige(hx, isub(iadd(bx, tab_w), 24))
-            andalso ilt(hx, iadd(bx, tab_w))
+        ige(hx, arith_sub(arith_add(bx, tab_w), 24))
+            andalso ilt(hx, arith_add(bx, tab_w))
             andalso ige(hy, 0)
             andalso ilt(hy, tb_h)
     val () =
@@ -779,13 +780,29 @@ fun draw_tab_close_btn(
             ()
     val xcol = if over_x then col_heading() else col_muted()
 in
-    ui_draw_icon(f, r, UI_ICON_CLOSE, isub(iadd(bx, tab_w), 17), idiv(isub(tb_h, 8), 2), 8, xcol)
+    ui_draw_icon(
+        f,
+        r,
+        UI_ICON_CLOSE,
+        arith_sub(arith_add(bx, tab_w), 17),
+        arith_ndiv(arith_sub(tb_h, 8), 2),
+        8,
+        xcol
+    )
 end
 
-fun tab_is_hovered(bx: int, tab_w: int, tb_h: int, hx: int, hy: int): bool =
-    ige(hx, bx) andalso ilt(hx, iadd(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
+fun tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: int, hy: int): bool =
+    ige(hx, bx) andalso ilt(hx, arith_add(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
 
-fun tab_look(i: int, active: int, bx: int, tab_w: int, tb_h: int, hx: int, hy: int): TabLook =
+fun tab_look(
+    i: int,
+    active: int,
+    bx: PxSum,
+    tab_w: TabBoxW,
+    tb_h: ChromeTopH,
+    hx: int,
+    hy: int
+): TabLook =
     if ieq(i, active) then
         TabLookActive()
     else if tab_is_hovered(bx, tab_w, tb_h, hx, hy) then
@@ -797,16 +814,16 @@ fun draw_tab_frame_hover(
     f: !Font,
     r: !Rend,
     title: !Buf,
-    bx: int,
-    tab_w: int,
-    tb_h: int,
+    bx: PxSum,
+    tab_w: TabBoxW,
+    tb_h: ChromeTopH,
     hx: int,
     hy: int,
     look: TabLook,
     edge: TabEdge
 ): void = let
     val () = draw_tab_bg_and_sep(r, bx, tab_w, tb_h, look, edge)
-    val title_h = isub(tb_h, 8)
+    val title_h = arith_sub(tb_h, 8)
 in
     case+ look of
     | TabLookActive() => let

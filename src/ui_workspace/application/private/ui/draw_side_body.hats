@@ -177,7 +177,7 @@ fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: int): void = let
     val icon = if is_edit then UI_ICON_EDIT else UI_ICON_EYE
     val bx = topbar_mode_btn_x(w, s.modew)
     val by = 6
-    val bh = imax(20, arith_sub(s.tb_h, 12))
+    val bh = max(20, arith_sub(s.tb_h, 12))
     val hover = bar_hovered(s, bx, s.modew)
     val bg =
         if hover then
@@ -203,7 +203,15 @@ fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: int): void = let
             col_heading()
         else
             col_text()
-    val () = ui_draw_icon(f, r, icon, iadd(bx, 10), iadd(by, idiv(isub(bh, 12), 2)), 12, icol)
+    val () = ui_draw_icon(
+        f,
+        r,
+        icon,
+        iadd(bx, 10),
+        arith_add(by, arith_ndiv(arith_sub(bh, 12), 2)),
+        12,
+        icol
+    )
 in
     ui_draw_fitted_text(f, r, bx, by, s.modew, bh, 28, 8, Off, text, tcol)
 end

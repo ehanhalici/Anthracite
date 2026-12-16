@@ -147,8 +147,8 @@ vtypedef App_record = @{
     split = Toggle,
     focus = Toggle,
     side = Sidebar,
-    fontpx = int,
-    doc_fontpx = int,
+    fontpx = FontPx,
+    doc_fontpx = FontPx,
     clip = Buf,
     menu = MenuKind,
     menux = Px,
@@ -255,7 +255,7 @@ vtypedef App_record = @{
     settings_tab = SettingsTab,
     settings_scroll = int,
     (* the editor font size when its slider's drag began (settings_font_px) *)
-    settings_drag_px = int,
+    settings_drag_px = FontPx,
     menu_var = MenuVariant,
     menu_sub = SubmenuL1,
     menu_sub_x = Px,
@@ -783,7 +783,8 @@ fun menu_width_shown(s: &App_record): PxSumNat = if s.menuw > 0 then s.menuw els
 fun tree_top_y_of(s: &App_record): [y:int | y >= 80; y <= 2 * PX_MAX + 30] int(y) =
     arith_add(doc_top_y_of(s), 8)
 
-fun tree_row_h(s: &App_record): int = imax(s.run.tree_row, iadd(s.fontpx, 14))
+fun tree_row_h(s: &App_record): [h:int | 26 <= h; h <= OPT_VALUE_MAX] int(h) =
+    max(s.run.tree_row, arith_add(s.fontpx, 14))
 
 (* The store of closed tabs holds no more than the settings allow. *)
 fun trim_closed(s: &App_record >> _): void = let

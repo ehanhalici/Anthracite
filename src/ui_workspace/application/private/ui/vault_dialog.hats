@@ -278,20 +278,23 @@ in
     }
 end
 
-fun vault_input_h(g: VaultGeo): int = arith_add(g.lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
+fun vault_input_h(g: VaultGeo): VaultPx = arith_add(g.lh, arith_mul(VAULT_DIALOG_INPUT_PADDING, 2))
 
-fun vault_row_x(g: VaultGeo): int = arith_add(g.mx, arith_sub(g.list_x, VAULT_DIALOG_ROW_GAP))
+fun vault_row_x(g: VaultGeo): VaultPx = arith_add(g.mx, arith_sub(g.list_x, VAULT_DIALOG_ROW_GAP))
 
-fun vault_row_w(g: VaultGeo): int = arith_add(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
+fun vault_row_w(g: VaultGeo): PxSum = arith_add(g.list_w, arith_mul(VAULT_DIALOG_ROW_GAP, 2))
 
-fun vault_button_x(g: VaultGeo): int =
+fun vault_button_x(g: VaultGeo): VaultPx =
     arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_BUTTON_WIDTH))
 
-fun vault_close_x(g: VaultGeo): int =
+fun vault_close_x(g: VaultGeo): VaultPx =
     arith_sub(arith_add(g.mx, g.dw), arith_add(VAULT_DIALOG_PADDING, VAULT_DIALOG_CLOSE_SIZE))
 
-fun vault_close_y(g: VaultGeo): int =
-    iadd(g.my, isub(VAULT_DIALOG_PADDING, idiv(isub(VAULT_DIALOG_CLOSE_SIZE, g.lh), 2)))
+fun vault_close_y(g: VaultGeo): UiLen =
+    arith_add(
+        g.my,
+        arith_sub(VAULT_DIALOG_PADDING, vault_half(arith_sub(VAULT_DIALOG_CLOSE_SIZE, g.lh)))
+    )
 
 (* i. satırın üst kenarı (kart içi), önceki satırların kırılmış yükseklikleri toplanır. *)
 fun vault_row_top_loop{n:nat} .<n>. (
@@ -350,8 +353,8 @@ fun draw_vault_path_lines{n:nat} .<n>. (
     off: int,
     x: int,
     y: int,
-    text_w: int,
-    lh: int
+    text_w: VaultPx,
+    lh: PxNat
 ): void =
     if left = 0 then
         ()
@@ -393,14 +396,14 @@ fun draw_vault_row_texts(
     g: VaultGeo,
     x: int,
     y: int,
-    w: int,
+    w: PxSum,
     name: !Buf,
     path: !Buf,
     current: Toggle
 ): void = let
     val tx = iadd(x, VAULT_DIALOG_TEXT_INSET)
     val ty = iadd(y, VAULT_DIALOG_ROW_PADDING)
-    val tw = isub(w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET))
+    val tw = arith_sub(w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET))
     val icon_y = iadd(ty, idiv(isub(g.lh, VAULT_DIALOG_ICON_SIZE), 2))
     val () = ui_draw_icon(
         f,
@@ -555,8 +558,8 @@ fun draw_vault_close(f: !Font, r: !Rend, s: &App_record, g: VaultGeo): void =
             f,
             r,
             UI_ICON_CLOSE,
-            iadd(cx, 8),
-            iadd(cy, 8),
+            arith_add(cx, 8),
+            arith_add(cy, 8),
             12,
             (if hov then col_heading() else col_muted())
         )

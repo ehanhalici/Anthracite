@@ -28,7 +28,7 @@ fun fit_height(i: int): PxPos =
     | 6 => 1440
     | _ => 2160
 
-fun fit_font(i: int): int =
+fun fit_font(i: int): FontPx =
     if ieq(i, 0) then
         UI_FONT_PX_MIN
     else if ieq(i, 1) then
@@ -97,7 +97,14 @@ in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
 end
 
-fun fit_settings(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos, font: int): bool = let
+fun fit_settings(
+    f: !Font,
+    r: !Rend,
+    s: &App_record >> _,
+    w: PxPos,
+    h: PxPos,
+    font: FontPx
+): bool = let
     val () = s.fontpx := font
     val px = settings_font_px(s, w, h)
     val () = font_set_px(f, px)
@@ -162,7 +169,7 @@ fun fit_merge(
     s: &App_record >> _,
     w: PxPos,
     h: PxPos,
-    font: int,
+    font: FontPx,
     scale: OptValue
 ): bool = let
     val () = s.doc_fontpx := font

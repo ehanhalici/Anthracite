@@ -47,33 +47,22 @@ in
     fit
 end
 
-(* The number of leading bytes of p[0, n) that fit max_w pixels. A negative n is rejected visibly
-   (0 bytes); no width or no bytes fit nothing. *)
-fun fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: int, max_w: int): [k:nat] int(k) = let
-    val m = airlock_int(n)
-in
-    if m < 0 then let
-        val () = println!("event=fit_str_bytes status=rejected reason=negative_length length=", n)
-    in
+implement ui_fit_str_bytes(f, r, p, n, max_w) =
+    if n <= 0 then
         0
-    end else if ile(max_w, 0) then
+    else if ile(max_w, 0) then
         0
-    else if m = 0 then
-        0
-    else if ile(font_width(f, r, p, m), max_w) then
-        m
+    else if ile(font_width(f, r, p, n), max_w) then
+        n
     else let
         (* the bytes are read from a checked copy, never through the raw pointer *)
-        var copy = buf_make(m)
-        val () = buf_append(copy, p, m)
-        val fit = fit_in_copy(f, r, p, copy, m, max_w)
+        var copy = buf_make(n)
+        val () = buf_append(copy, p, n)
+        val fit = fit_in_copy(f, r, p, copy, n, max_w)
         val () = buf_free(copy)
     in
         fit
     end
-end
-
-implement ui_fit_str_bytes(f, r, p, n, max_w) = fit_str_bytes(f, r, p, n, max_w)
 
 (* pl + pr <= bw is tested as pr <= bw - pl, so no sum of two paddings is formed. *)
 implement ui_inner_span(bw, pl, pr) =
@@ -90,88 +79,78 @@ implement ui_align_in_span_of(cw, tw, centered) =
     | On() => (cw - tw) / 2
     | Off() => 0
 
-fun ui_draw_fitted_in{bwn,pl,pr:nat}(
+(* The n bytes at p drawn in a cw wide span from cx: whole when they fit, else cut with an ellipsis,
+   or only cut when even the ellipsis has no room. *)
+fun ui_draw_in_span{cw:nat | cw <= UI_PX_MAX}(
     f: !Font,
     r: !Rend,
-    bx: int,
-    by: int,
-    bw: int(bwn),
-    bh: int,
-    pad_l: int(pl),
-    pad_r: int(pr),
+    cx: int,
+    ty: int,
+    cw: int(cw),
     centered: Toggle,
     p: ptr,
-    n: int,
+    n: Int,
     col: uint
 ): void = let
-    val (pf_span | off, cw) = ui_inner_span(bw, pad_l, pad_r)
-    prval SpanFits() = pf_span
+    val tw_n = font_width(f, r, p, n)
 in
-    if ile(cw, 0) orelse ile(n, 0) orelse ile(bh, 0) then
-        ()
-    else let
-        val cx = iadd(bx, off)
-        val ty = iadd(by, idiv(isub(bh, font_line_h(f)), 2))
-        val () = rend_clip_push(r, cx, by, cw, bh)
-        val tw_n = font_width(f, r, p, n)
-        val () =
-            if tw_n <= cw then let
-                val dx = ui_align_in_span_of(cw, tw_n, centered)
-            in
-                (* The drawn width carries no meaning here: the text is placed from the box. *)
-                seen_int(font_draw(f, r, iadd(cx, dx), ty, p, n, col))
-            end else let
-                val ell_w = font_width(f, r, c_str_ptr("…"), 3)
-            in
-                if cw > ell_w then let
-                    val fit_n = fit_str_bytes(f, r, p, n, cw - ell_w)
-                    val adv =
-                        if igt(fit_n, 0) then
-                            font_draw(f, r, cx, ty, p, fit_n, col)
-                        else
-                            0
-                in
-                    draw_s(f, r, iadd(cx, adv), ty, "…", col)
-                end else let
-                    val fit_n = fit_str_bytes(f, r, p, n, cw)
-                in
-                    (* The drawn width carries no meaning here: nothing follows the cut text. *)
-                    if igt(fit_n, 0) then seen_int(font_draw(f, r, cx, ty, p, fit_n, col)) else ()
-                end
-            end
+    if tw_n <= cw then let
+        val dx = ui_align_in_span_of(cw, tw_n, centered)
     in
-        rend_clip_pop(r)
+        (* The drawn width carries no meaning here: the text is placed from the box. *)
+        seen_int(font_draw(f, r, iadd(cx, dx), ty, p, n, col))
+    end else let
+        val ell_w = font_width(f, r, c_str_ptr("…"), 3)
+    in
+        if cw > ell_w then let
+            val fit_n = ui_fit_str_bytes(f, r, p, n, cw - ell_w)
+            val adv =
+                if igt(fit_n, 0) then
+                    font_draw(f, r, cx, ty, p, fit_n, col)
+                else
+                    0
+        in
+            draw_s(f, r, iadd(cx, adv), ty, "…", col)
+        end else let
+            val fit_n = ui_fit_str_bytes(f, r, p, n, cw)
+        in
+            (* The drawn width carries no meaning here: nothing follows the cut text. *)
+            if igt(fit_n, 0) then seen_int(font_draw(f, r, cx, ty, p, fit_n, col)) else ()
+        end
     end
 end
 
-(* A box of no width draws nothing; a negative padding is rejected visibly, never clamped to 0. *)
+(* A box of no width or height, or no text, draws nothing. *)
 fun ui_draw_fitted_raw(
     f: !Font,
     r: !Rend,
     bx: int,
     by: int,
-    bw: int,
-    bh: int,
-    pad_l: int,
-    pad_r: int,
+    bw: UiLen,
+    bh: UiLen,
+    pad_l: UiPad,
+    pad_r: UiPad,
     centered: Toggle,
     p: ptr,
-    n: int,
+    n: Int,
     col: uint
-): void = let
-    val w = airlock_int(bw)
-    val pl = airlock_int(pad_l)
-    val pr = airlock_int(pad_r)
-in
-    if w <= 0 then
+): void =
+    if bw > 0 then let
+        val (pf_span | off, cw) = ui_inner_span(bw, pad_l, pad_r)
+        prval SpanFits() = pf_span
+    in
+        if ile(cw, 0) orelse ile(n, 0) orelse ile(bh, 0) then
+            ()
+        else let
+            val cx = iadd(bx, off)
+            val () = rend_clip_push(r, cx, by, cw, bh)
+            val ty = centered_from(by, bh, font_line_h(f))
+            val () = ui_draw_in_span(f, r, cx, ty, cw, centered, p, n, col)
+        in
+            rend_clip_pop(r)
+        end
+    end else
         ()
-    else if pl < 0 then
-        println!("event=ui_draw_fitted status=rejected reason=negative_pad_left value=", pad_l)
-    else if pr < 0 then
-        println!("event=ui_draw_fitted status=rejected reason=negative_pad_right value=", pad_r)
-    else
-        ui_draw_fitted_in(f, r, bx, by, w, bh, pl, pr, centered, p, n, col)
-end
 
 implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text, col) =
     ui_draw_fitted_raw(
@@ -185,7 +164,7 @@ implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text
         pad_r,
         centered,
         c_str_ptr(text),
-        c_strlen(text),
+        airlock_int(c_strlen(text)),
         col
     )
 
@@ -196,152 +175,77 @@ fun ui_cell_bg(
     r: !Rend,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     is_selected: Toggle,
     is_hover: Toggle
 ): void = let
-    val pad_y = iadd(y, 2)
-    val pad_h = imax(1, isub(h, 4))
+    val pad_h = max(1, h - 4)
 in
     if is_on(is_selected) then
-        rend_rrect(r, x, pad_y, w, pad_h, 6, col_accent_soft())
+        rend_rrect(r, x, iadd(y, 2), w, pad_h, 6, col_accent_soft())
     else if is_on(is_hover) then
-        rend_rrect(r, x, pad_y, w, pad_h, 6, col_surface())
+        rend_rrect(r, x, iadd(y, 2), w, pad_h, 6, col_surface())
     else
         ()
 end
 
-fun ui_cell_expander(
-    f: !Font,
-    r: !Rend,
-    x_cur: &int >> _,
-    y: int,
-    h: int,
-    is_expandable: Toggle,
-    is_expanded: Toggle,
-    is_hover: Toggle
-): void =
-    if is_on(is_expandable) then let
-        val () = ui_expander(f, r, x_cur, iadd(y, idiv(isub(h, 8), 2)), is_expanded, is_hover)
-        val () = x_cur := iadd(x_cur, 16)
-    in
-    end else let
-        val () = x_cur := iadd(x_cur, 16)
-    in
-    end
+(* A cell's parts from its left edge: the margin and the indent, the expander, then an icon if it has
+   one, then the label. *)
+stadef CELL_LEAD_MAX = 8 + 22 * TREE_DEPTH_MAX + 34
+typedef CellLead = [v:nat | v <= CELL_LEAD_MAX] int(v)
 
-fun ui_cell_icon(
-    f: !Font,
-    r: !Rend,
-    x_cur: &int >> _,
-    y: int,
-    h: int,
-    icon: int,
-    is_selected: Toggle
-): void =
-    if igt(icon, 0) then let
-        val icol =
-            if is_on(is_selected) then
-                col_accent()
-            else
-                col_muted()
-        val () = ui_draw_icon(f, r, icon, x_cur, iadd(y, idiv(isub(h, 12), 2)), 12, icol)
-        val () = x_cur := iadd(x_cur, 18)
-    in
-    end else
-        ()
+macdef CELL_EXPANDER_WIDTH = 16
+macdef CELL_ICON_WIDTH = 18
 
-(* Room kept at a cell's right edge: its value and a gap, or the plain margin. *)
-macdef CELL_PLAIN_MARGIN = 6
+fun cell_indent{d:nat | d <= TREE_DEPTH_MAX}(depth: int(d)): int(8 + 22 * d) =
+    8 + UI_TREE_INDENT_PIXELS * depth
 
-fun ui_cell_value_reserve(value_w: int): int = iadd(value_w, 14)
+(* Room kept at a cell's right edge: its value and a gap, or the plain margin without a value. *)
+fun cell_reserve(value_w: PxNat): PxSumNat = if value_w > 0 then value_w + 14 else 6
 
-implement ui_cell_label_room(w, depth, value_w) = let
-    val lead = iadd(iadd(8, imul(depth, UI_TREE_INDENT_PIXELS)), 16)
-    val reserve =
-        if igt(value_w, 0) then
-            ui_cell_value_reserve(value_w)
-        else
-            CELL_PLAIN_MARGIN
-    val room = airlock_int(isub(w, iadd(lead, reserve)))
-in
-    (* a cell narrower than its indent and value leaves no label room *)
-    if room >= 0 then room else 0
-end
+(* The room between the parts on the left and what is kept on the right. *)
+fun cell_room(w: UiLen, lead: CellLead, value_w: PxNat): UiLenNat =
+    (* clamp: a cell narrower than its indent, icon and value leaves no label room *)
+    max(0, w - lead - cell_reserve(value_w))
 
-fun ui_cell_label(
-    f: !Font,
-    r: !Rend,
-    x: int,
-    w: int,
-    y: int,
-    h: int,
-    x_cur: int,
-    lcol: uint,
-    label: string,
-    vlen: int,
-    vw: int
-): void = let
-    val res_r =
-        if igt(vlen, 0) then
-            ui_cell_value_reserve(vw)
-        else
-            CELL_PLAIN_MARGIN
-    (* clamp: a cell narrower than its indent, icon and value leaves no label room; the box is empty *)
-    val box_w = imax(0, isub(iadd(x, w), iadd(x_cur, res_r)))
-in
-    ui_draw_fitted_text(f, r, x_cur, y, box_w, h, 0, 0, Off, label, lcol)
-end
+implement ui_cell_label_room(w, depth, value_w) =
+    cell_room(w, cell_indent(depth) + CELL_EXPANDER_WIDTH, value_w)
 
 fun ui_cell_value(
     f: !Font,
     r: !Rend,
     x: int,
-    w: int,
     y: int,
-    h: int,
-    x_cur: int,
+    w: UiLen,
+    h: UiLen,
+    lead: CellLead,
     value_text: string,
-    vlen: int,
-    vw: int
-): void =
-    if igt(vlen, 0) then let
-        val right_x = iadd(x, w)
-        val vx = imax(x_cur, isub(right_x, iadd(vw, 12)))
-        (* clamp: a cell narrower than its indent leaves no value room; the box is empty *)
-        val bw = imax(0, isub(right_x, vx))
-    in
-        ui_draw_fitted_text(f, r, vx, y, bw, h, 2, 10, Off, value_text, col_muted())
-    end else
-        ()
+    value_w: PxNat
+): void = let
+    val left = max(lead, w - (value_w + 12))
+    (* clamp: a cell narrower than its indent leaves no value room; the box is empty *)
+    val bw = max(0, w - left)
+in
+    ui_draw_fitted_text(f, r, iadd(x, left), y, bw, h, 2, 10, Off, value_text, col_muted())
+end
 
 (* One guide line per depth level; m counts the levels left. *)
-fun draw_cell_guides_m{e:nat}{m:nat | m <= e} .<m>. (
+fun draw_cell_guides_m{e:nat | e <= TREE_DEPTH_MAX}{m:nat | m <= e} .<m>. (
     r: !Rend,
     x: int,
     y: int,
-    h: int,
+    h: UiLen,
     depth: int(e),
     m: int(m)
 ): void =
     if m > 0 then let
-        val d = depth - m
-        val gx = iadd(x, iadd(12, imul(d, UI_TREE_INDENT_PIXELS)))
-        val () = rend_rect(r, gx, y, 1, h, col_tree_guide())
+        val () =
+            rect_at(r, x, y, 12 + UI_TREE_INDENT_PIXELS * (depth - m), 0, 1, h, col_tree_guide())
     in
         draw_cell_guides_m(r, x, y, h, depth, m - 1)
     end else
         ()
-
-fun draw_cell_guides(r: !Rend, x: int, y: int, h: int, depth: int): void = let
-    val e = airlock_int(depth)
-in
-    if e > 0 then
-        draw_cell_guides_m(r, x, y, h, e, e)
-    else
-        ()
-end
 
 implement ui_cell(
     f,
@@ -360,25 +264,68 @@ implement ui_cell(
     is_hover
 ) = let
     val () = ui_cell_bg(r, x, y, w, h, is_selected, is_hover)
-    val () = draw_cell_guides(r, x, y, h, depth)
-    val x_indent = iadd(iadd(x, 8), imul(depth, UI_TREE_INDENT_PIXELS))
-    var x_cur: int = x_indent
-    val () = ui_cell_expander(f, r, x_cur, y, h, is_expandable, is_expanded, is_hover)
-    val () = ui_cell_icon(f, r, x_cur, y, h, icon, is_selected)
+    val () = draw_cell_guides_m(r, x, y, h, depth, depth)
+    val indent = cell_indent(depth)
+    val () =
+        if is_on(is_expandable) then
+            ui_expander(f, r, iadd(x, indent), centered_from(y, h, 8), is_expanded, is_hover)
+        else
+            ()
+    val icon_at = indent + CELL_EXPANDER_WIDTH
+    val has_icon = igt(icon, 0)
+    val () =
+        if has_icon then
+            ui_draw_icon(
+                f,
+                r,
+                icon,
+                iadd(x, icon_at),
+                centered_from(y, h, 12),
+                12,
+                if is_on(is_selected) then
+                    col_accent()
+                else
+                    col_muted()
+            )
+        else
+            ()
+    val lead = (
+        if has_icon then
+            icon_at + CELL_ICON_WIDTH
+        else
+            icon_at
+    ): CellLead
     val lcol =
         if is_on(is_selected) then
             col_white()
         else
             col_text()
     val vlen = c_strlen(value_text)
-    val vw =
-        if igt(vlen, 0) then
+    val has_value = igt(vlen, 0)
+    val vw = (
+        if has_value then
             font_width(f, r, c_str_ptr(value_text), vlen)
         else
             0
-    val () = ui_cell_label(f, r, x, w, y, h, x_cur, lcol, label, vlen, vw)
-    val () = ui_cell_value(f, r, x, w, y, h, x_cur, value_text, vlen, vw)
+    ): PxNat
+    val () = ui_draw_fitted_text(
+        f,
+        r,
+        iadd(x, lead),
+        y,
+        cell_room(w, lead, vw),
+        h,
+        0,
+        0,
+        Off,
+        label,
+        lcol
+    )
 in
+    if has_value then
+        ui_cell_value(f, r, x, y, w, h, lead, value_text, vw)
+    else
+        ()
 end
 
 fun ui_loading_track(r: !Rend, mx: int, my: int, progress_pct: int): void = let
@@ -416,8 +363,8 @@ implement ui_loading_overlay(f, r, w, h, progress_pct, title, status_msg) = let
     val () = rend_rect(r, 0, 0, w, h, col_overlay())
     val mw = LOADING_MODAL_WIDTH
     val mh = LOADING_MODAL_HEIGHT
-    val mx = idiv(isub(w, mw), 2)
-    val my = idiv(isub(h, mh), 2)
+    val mx = centered_from(0, w, mw)
+    val my = centered_from(0, h, mh)
     val () = ui_pane_begin(r, mx, my, mw, mh, col_side())
     val () = draw_s(f, r, iadd(mx, LOADING_MARGIN), iadd(my, LOADING_MARGIN), title, col_heading())
     val () = ui_loading_track(r, mx, my, progress_pct)
@@ -454,7 +401,7 @@ end
 fun code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle): void =
     if is_on(has_bp) then let
         val dot_sz = CODE_BP_DOT_SIZE
-        val dot_y = iadd(y, idiv(isub(h, dot_sz), 2))
+        val dot_y = centered_from(y, h, dot_sz)
         val () = rend_rect(r, arith_add(x, 6), dot_y, dot_sz, dot_sz, col_danger())
     in
     end else
@@ -465,7 +412,7 @@ fun code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int
     val () = format_line_num(line_num, num_b)
     val num_len = buf_len(num_b)
     val num_w = font_width_buf(f, r, num_b, num_len)
-    val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
+    val ty = centered_from(y, h, font_line_h(f))
     val num_x = arith_sub(arith_add(x, CODE_GUTTER_WIDTH - 6), num_w)
     (* The drawn width carries no meaning here: the number is right-aligned by its measured width above. *)
     val () = seen_int(font_draw_buf(f, r, num_x, ty, num_b, num_len, col_muted()))
@@ -485,7 +432,7 @@ implement ui_code_slice(f, r, x, y, w, h, line_num, code_text, is_active, has_bp
     val () = rend_rect(r, arith_add(x, gutter_w), y, 1, h, col_line())
     val () = code_breakpoint_dot(r, x, y, h, has_bp)
     val () = code_draw_line_num(f, r, x, y, h, line_num)
-    val ty = iadd(y, idiv(isub(h, font_line_h(f)), 2))
+    val ty = centered_from(y, h, font_line_h(f))
     val tcol =
         if is_on(is_active) then
             col_white()

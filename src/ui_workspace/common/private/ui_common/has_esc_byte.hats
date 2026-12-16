@@ -60,9 +60,17 @@ end
 implement tree_meta_row(meta, row) = let
     val q = meta_words(meta, row)
 in
-    if q.found then
-        Some_vt(@{depth = q.w0, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
-    else
+    if q.found then let
+        val depth = q.w0
+    in
+        if depth >= 0 then (
+            if depth <= MAX_TREE_DEPTH then
+                Some_vt(@{depth = depth, dir = dir_mark_of(q.w1), text_off = q.w2, text_len = q.w3})
+            else
+                None_vt()
+        ) else
+            None_vt()
+    end else
         None_vt()
 end
 

@@ -39,6 +39,10 @@ stadef SETTINGS_PX_MAX = 12 * PX_MAX + 64
 typedef SettingsPx = [v:int | ~SETTINGS_PX_MAX <= v; v <= SETTINGS_PX_MAX] int(v)
 typedef SettingsPxNat = [v:nat | v <= SETTINGS_PX_MAX] int(v)
 
+(* A place reached from the window's by a few of its own widths. *)
+stadef SETTINGS_SUM_MAX = 5 * SETTINGS_PX_MAX
+typedef SettingsSum = [v:int | ~SETTINGS_SUM_MAX <= v; v <= SETTINGS_SUM_MAX] int(v)
+
 typedef SettingsGeo = @{
     mx = SettingsPx,
     my = SettingsPx,
@@ -104,22 +108,22 @@ fun settings_nav_w{d:nat | d <= PX_MAX + 360}(
     min(arith_ndiv(arith_mul(dw, 2), 5), max(arith_ndiv(dw, 6), labels))
 
 (* The window's text size in a (w, h) application window. *)
-fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): int = let
+fun settings_font_px(s: &App_record, w: PxPos, h: PxSumPos): FontPx = let
     val chosen = (
         if is_drag_editor_font_slider(s.drag) then
             s.settings_drag_px
         else
             s.fontpx
-    ): int
+    ): FontPx
     val room_h = settings_room(h, 160)
-    val width = imin(
+    val width = min(
         settings_room(w, 360),
-        idiv(imul(imin(SETTINGS_MAX_H, room_h), SETTINGS_RATIO_W), SETTINGS_RATIO_H)
+        arith_ndiv(arith_mul(min(SETTINGS_MAX_H, room_h), SETTINGS_RATIO_W), SETTINGS_RATIO_H)
     )
-    val by_w = idiv(isub(width, 48), SETTINGS_FIT_COLS)
+    val by_w = arith_ndiv(arith_sub(width, 48), SETTINGS_FIT_COLS)
     val by_h = arith_ndiv(arith_sub(room_h, 34), SETTINGS_FIT_ROWS)
 in
-    imin(chosen, imax(UI_FONT_PX_MIN, imin(by_w, by_h)))
+    min(chosen, max(UI_FONT_PX_MIN, min(by_w, by_h)))
 end
 
 fun settings_tab_label(i: int): string =
@@ -534,15 +538,45 @@ in
     buf_free(seg)
 end
 
-fun settings_slider_w(g: SettingsGeo): int = imax(80, imin(SETTINGS_SLIDER_MAX_W, g.cw))
+stadef SLIDER_W_MAX = 630
+typedef SliderW = [w:int | 80 <= w; w <= SLIDER_W_MAX] int(w)
 
-fun settings_slider_px(x: int, g: SettingsGeo): int = let
-    val tw = settings_slider_w(g)
-    (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
-    val rel = imax(0, imin(tw, isub(x, g.cx)))
-    val span = arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+fun settings_slider_w(g: SettingsGeo): SliderW = max(80, min(SETTINGS_SLIDER_MAX_W, g.cw))
+
+(* The size the track's point rel sets, rounded: rel <= w keeps the quotient at most the span. *)
+fun slider_font_px{w:int | 80 <= w; w <= SLIDER_W_MAX}{e:nat | e <= w}(
+    tw: int(w),
+    rel: int(e)
+): FontPx = let
+    stadef SPAN = FONT_MAX - FONT_MIN
+    stadef RISE = e * SPAN + ndiv(w, 2)
+
+    prval () = quotient_le{RISE,w}()
+    prval () = quotient_lt{RISE}{w}{SPAN + 1,SPAN * w + w}(mul_make{SPAN + 1,w}())
 in
-    iadd(UI_FONT_PX_MIN, idiv(iadd(imul(rel, span), idiv(tw, 2)), tw))
+    arith_add(
+        UI_FONT_PX_MIN,
+        arith_ndiv(
+            arith_add(arith_mul(rel, arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)), arith_ndiv(tw, 2)),
+            tw
+        )
+    )
+end
+
+fun settings_slider_px(x: SettingsSum, g: SettingsGeo): FontPx = let
+    val tw = settings_slider_w(g)
+in
+    (* clamp: a press or drag left of the slider track (or past its end) sets the minimum (or maximum) *)
+    slider_font_px(tw, max(0, min(tw, arith_sub(x, g.cx))))
+end
+
+(* How much of the track lies left of the size px. *)
+fun slider_fill_w(tw: SliderW, px: FontPx): [v:nat | v <= 80 * SLIDER_W_MAX] int(v) = let
+    val span = arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
+    val (pf | rise) = arith_mul_bounded{68,SLIDER_W_MAX}(arith_sub(px, UI_FONT_PX_MIN), tw)
+    prval () = mul_nat_nat_nat(pf)
+in
+    quotient(rise, span)
 end
 
 fun slider_track_y(g: SettingsGeo, y: int): int = iadd(y, iadd(g.lh, 27))
@@ -553,7 +587,7 @@ fun draw_slider_item(
     g: SettingsGeo,
     y: int,
     title: string,
-    px: int,
+    px: FontPx,
     active: Toggle
 ): void = let
     val tw = settings_slider_w(g)
@@ -567,7 +601,7 @@ fun draw_slider_item(
         r,
         g.cx,
         iadd(y, 6),
-        imax(40, isub(tw, bw)),
+        max(40, arith_sub(tw, bw)),
         g.lh,
         0,
         0,
@@ -578,7 +612,7 @@ fun draw_slider_item(
     val () = ui_badge(
         f,
         r,
-        isub(iadd(g.cx, tw), bw),
+        arith_sub(arith_add(g.cx, tw), bw),
         iadd(y, 3),
         buffer_c_string(b),
         col_bar(),
@@ -586,14 +620,12 @@ fun draw_slider_item(
     )
     val () = buf_free(b)
     val sy = slider_track_y(g, y)
-    val clamped = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, px))
-    val span = arith_sub(UI_FONT_PX_MAX, UI_FONT_PX_MIN)
-    val fill_w = idiv(imul(isub(clamped, UI_FONT_PX_MIN), tw), span)
-    val knob_x = imax(
+    val fill_w = slider_fill_w(tw, px)
+    val knob_x = max(
         g.cx,
-        imin(
-            isub(iadd(g.cx, tw), SETTINGS_SLIDER_KNOB),
-            isub(iadd(g.cx, fill_w), idiv(SETTINGS_SLIDER_KNOB, 2))
+        min(
+            arith_sub(arith_add(g.cx, tw), SETTINGS_SLIDER_KNOB),
+            arith_sub(arith_add(g.cx, fill_w), arith_ndiv(SETTINGS_SLIDER_KNOB, 2))
         )
     )
     val () = rend_rrect_ex(
@@ -642,11 +674,20 @@ in
 end
 
 (* The "-" and "+" of a stepper, right aligned; the value sits between them. *)
-fun step_plus_x(g: SettingsGeo): int = arith_sub(arith_add(g.cx, g.cw), g.btn_h)
+fun step_plus_x(g: SettingsGeo): SettingsSum = arith_sub(arith_add(g.cx, g.cw), g.btn_h)
 
-fun step_minus_x(g: SettingsGeo): int = isub(step_plus_x(g), iadd(g.value_w, g.btn_h))
+(* How far from the content's left edge the "-" and the switch start: their titles end before it. *)
+fun step_minus_dx(
+    g: SettingsGeo
+): [v:int | ~4 * SETTINGS_PX_MAX <= v; v <= SETTINGS_PX_MAX] int(v) =
+    arith_sub(arith_sub(g.cw, g.btn_h), arith_add(g.value_w, g.btn_h))
 
-fun switch_x(g: SettingsGeo): int = arith_sub(arith_add(g.cx, g.cw), g.switch_w)
+fun switch_dx(g: SettingsGeo): [v:int | ~2 * SETTINGS_PX_MAX <= v; v <= SETTINGS_PX_MAX] int(v) =
+    arith_sub(g.cw, g.switch_w)
+
+fun step_minus_x(g: SettingsGeo): SettingsSum = arith_add(g.cx, step_minus_dx(g))
+
+fun switch_x(g: SettingsGeo): SettingsSum = arith_add(g.cx, switch_dx(g))
 
 fun draw_step_item(
     f: !Font,
@@ -667,7 +708,7 @@ fun draw_step_item(
         r,
         g.cx,
         by,
-        imax(40, isub(mx, iadd(g.cx, 8))),
+        max(40, arith_sub(step_minus_dx(g), 8)),
         g.btn_h,
         0,
         0,
@@ -689,7 +730,7 @@ fun draw_step_item(
     val () = ui_draw_fitted_buf(
         f,
         r,
-        iadd(mx, g.btn_h),
+        arith_add(mx, g.btn_h),
         by,
         g.value_w,
         g.btn_h,
@@ -732,7 +773,7 @@ fun draw_switch_item(
         r,
         g.cx,
         by,
-        imax(40, isub(bx, iadd(g.cx, 8))),
+        max(40, arith_sub(switch_dx(g), 8)),
         g.btn_h,
         0,
         0,
@@ -896,7 +937,7 @@ fun draw_button_item(
     hx: int,
     hy: int
 ): void = let
-    val bw = imin(g.button_w, g.cw)
+    val bw = min(g.button_w, g.cw)
 in
     ui_button(
         f,
@@ -1073,7 +1114,7 @@ fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void
         r,
         arith_add(g.mx, 27),
         g.close_y,
-        imax(40, arith_sub(g.close_x, arith_add(g.mx, 45))),
+        max(40, arith_sub(g.close_x, arith_add(g.mx, 45))),
         g.btn_h,
         0,
         0,

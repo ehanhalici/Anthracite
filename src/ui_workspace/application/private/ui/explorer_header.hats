@@ -79,7 +79,7 @@ fun draw_explorer_button(
 
 fun draw_explorer_header(f: !Font, r: !Rend, s: &App_record): void = let
     (* clamp: a sidebar narrower than the three buttons leaves the title no width *)
-    val title_w = imax(0, explorer_button_x(s, 0))
+    val title_w = max(0, explorer_button_x(s, 0))
     val () =
         ui_draw_fitted_text(f, r, 0, s.tb_h, title_w, s.hdr_h, 12, 4, Off, "Gezgin", col_heading())
     val note_on = is_prompt_newfile(s.prompt)

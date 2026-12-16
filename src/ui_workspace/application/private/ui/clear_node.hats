@@ -429,8 +429,11 @@ in
     line_selection_reset(s)
 end
 
-fun apply_doc_font_delta(pf: !Ingress | s: &App_record >> _, delta: int): void = let
-    val next = imax(UI_FONT_PX_MIN, imin(UI_FONT_PX_MAX, iadd(s.doc_fontpx, delta)))
+fun apply_doc_font_delta(
+    pf: !Ingress | s: &App_record >> _,
+    delta: [d:int | ~2 <= d; d <= 2] int(d)
+): void = let
+    val next = max(UI_FONT_PX_MIN, min(UI_FONT_PX_MAX, arith_add(s.doc_fontpx, delta)))
 in
     if ine(next, s.doc_fontpx) then
         (s.doc_fontpx := next; save_app_session(pf | s))

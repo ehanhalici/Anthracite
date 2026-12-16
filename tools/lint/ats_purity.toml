@@ -288,7 +288,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/tabs" = 9
 "src/ui_workspace/tree" = 3
 "src/ui_workspace/visual" = 34
-"src/ui_workspace/widgets" = 7
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
@@ -338,7 +337,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/visual" = 4
-"src/ui_workspace/widgets" = 7
+"src/ui_workspace/widgets" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
@@ -450,12 +449,12 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 482
+"src/ui_workspace/application" = 413
 "src/ui_workspace/common" = 3
-"src/ui_workspace/render" = 412
+"src/ui_workspace/render" = 390
 "src/ui_workspace/tabs" = 13
 "src/ui_workspace/visual" = 120
-"src/ui_workspace/widgets" = 276
+"src/ui_workspace/widgets" = 55
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]

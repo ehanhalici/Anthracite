@@ -81,7 +81,7 @@ in
 end
 
 fun button_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
-    in_rect(x, y, g.cx, top, imin(g.button_w, g.cw), g.btn_h)
+    in_rect(x, y, g.cx, top, min(g.button_w, g.cw), g.btn_h)
 
 (* -1, 0 or 1: the stepper button under the press. *)
 fun step_pressed(g: SettingsGeo, top: int, x: int, y: int): [d:int | ~1 <= d; d <= 1] int(d) = let
@@ -104,7 +104,7 @@ fun slider_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
         y,
         g.cx,
         isub(slider_track_y(g, top), SETTINGS_SLIDER_HIT_PAD),
-        iadd(settings_slider_w(g), 1),
+        arith_add(settings_slider_w(g), 1),
         SETTINGS_SLIDER_HIT_H
     )
 
@@ -137,7 +137,7 @@ fun press_choice(
     g: SettingsGeo,
     o: Opt,
     top: int,
-    x: int,
+    x: SettingsSum,
     y: int
 ): void =
     if opt_is_switch(o) then (
@@ -191,7 +191,7 @@ in
     save_app_prefs(pf | s)
 end
 
-fun press_editor_slider(s: &App_record >> _, g: SettingsGeo, x: int): void = let
+fun press_editor_slider(s: &App_record >> _, g: SettingsGeo, x: SettingsSum): void = let
     val () = s.settings_drag_px := s.fontpx
     val () = s.drag := DragEditorFontSlider
     val () = s.fontpx := settings_slider_px(x, g)
@@ -199,7 +199,7 @@ in
     s.btnw := 0
 end
 
-fun press_doc_slider(s: &App_record >> _, g: SettingsGeo, x: int): void = let
+fun press_doc_slider(s: &App_record >> _, g: SettingsGeo, x: SettingsSum): void = let
     val () = s.drag := DragDocFontSlider
 in
     s.doc_fontpx := settings_slider_px(x, g)
@@ -211,7 +211,7 @@ fun press_item(
     g: SettingsGeo,
     it: SetItem,
     top: int,
-    x: int,
+    x: SettingsSum,
     y: int
 ): void =
     case+ it.kind of
@@ -266,7 +266,7 @@ fun press_items_from{k:nat} .<k>. (
     g: SettingsGeo,
     i: int,
     top: int,
-    x: int,
+    x: SettingsSum,
     y: int
 ): void =
     if left = 0 then
@@ -332,7 +332,7 @@ fun settings_press_content(
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    x: int,
+    x: SettingsSum,
     y: int
 ): void =
     if ige(x, arith_sub(arith_add(g.mx, g.dw), SETTINGS_BAR_W))
@@ -385,7 +385,7 @@ fun settings_drag(
     f: !Font,
     r: !Rend,
     s: &App_record >> _,
-    x: int,
+    x: SettingsSum,
     y: int,
     w: PxPos,
     h: PxSumPos

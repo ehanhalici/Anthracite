@@ -57,7 +57,7 @@ in
     in
         @{
             key = imul(source, 2),
-            x = iadd(30, imul(row.depth, s.run.tree_indent)),
+            x = arith_add(30, tree_indent_w(row.depth, s.run.tree_indent)),
             top = top,
             bottom = iadd(top, row_h)
         }
@@ -86,8 +86,9 @@ fun search_name_tip_row(
     text: &Buf >> _
 ): NameTip = let
     val g = s.search_layout
-    val hdr_h = imin(g.rowHeight, arith_add(font_line_h(f), 10))
-    val top = iadd(row_y, idiv(isub(g.rowHeight, hdr_h), 2))
+    val row_h = g.rowHeight
+    val hdr_h = min(row_h, arith_add(font_line_h(f), 10))
+    val top = iadd(row_y, arith_ndiv(arith_sub(row_h, hdr_h), 2))
     val () = search_header_label(s, hit.text_off, hit.length, text)
     var count: Buf = buf_make(16)
     val () = buffer_append_integer(count, hit.match_length)

@@ -388,6 +388,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Arama panelinde kaydırma tek kapıdan geçer; sınırı aşan kaydırma `scroll_above_limit` nedeniyle reddedilir.
   - Tipte imkânsız olduğu için silinen günlükler: `tab_history_trim` (imleç düşen kayıtta) ve negatif ağaç
     satır sayısının üç günlüğü (`tree_row_store negative_row`, `reveal_in_tree`, `tree_visible_count`).
+  - Ağaç satırının derinliği okunurken 0..6 (`TreeDepth`) aralığında denetlenir; dışındaki satır tabloda
+    yok sayılır (tarama en çok 6 düzey yazar).
+  - Bileşenler genişliği, yüksekliği, iç boşluğu ve simge boyunu tipli alır (`UiLen`, `UiPad`, `PxNat`);
+    negatif iç boşluğun iki günlüğü (`ui_draw_fitted`) ve negatif uzunluğunki (`fit_str_bytes`) kalktı.
+    Metni olmayan ya da yeri kalmayan kutu bir şey çizmez. `x`/`y` çağıranlar tiplenene kadar düz `int`.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

@@ -18,3 +18,20 @@ fun quotient{x:nat}{y:pos}(x: int(x), y: int(y)): [q:nat | q <= x] int(q) = let
 in
     arith_ndiv(x, y)
 end
+
+(* A natural below b divisors has a quotient below b: from q >= b the dividend would be at least
+   b * y. *)
+prfn quotient_lt{x:nat}{y:pos}{b,p:int | x < p}(pbound: MUL(b, y, p)): [ndiv(x,y) < b] void = let
+    prval [q:int,r:int] pdm = divmod_istot{x,y}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+in
+    sif q >= b then let
+        prval pe = mul_make{q - b,y}()
+        prval () = mul_nat_nat_nat(pe)
+        prval pall = mul_distribute2(pbound, pe)
+        prval () = mul_isfun(pall, pq)
+    in
+    end else
+        ()
+end

@@ -52,11 +52,13 @@ typedef MergeGeo = @{
    the three columns of a w wide application window can hold. *)
 macdef MERGE_FIT_COLS = 40
 
-fun merge_font_px(s: &App_record, w: int): int = let
-    val chosen = idiv(imul(s.doc_fontpx, s.run.merge_scale), 100)
-    val fits = idiv(isub(w, arith_mul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
+fun merge_font_px(s: &App_record, w: PxPos): PxNat = let
+    val (pf | scaled) = arith_mul_bounded{FONT_MAX,OPT_VALUE_MAX}(s.doc_fontpx, s.run.merge_scale)
+    prval () = mul_nat_nat_nat(pf)
+    val chosen = quotient(scaled, 100)
+    val fits = arith_div(arith_sub(w, arith_mul(MERGE_MARGIN, 2)), MERGE_FIT_COLS)
 in
-    imin(chosen, imax(UI_FONT_PX_MIN, fits))
+    min(chosen, max(UI_FONT_PX_MIN, fits))
 end
 
 (* A third of the room left beside the gutters, at least 60: below 180 the third is below 60. *)
@@ -475,8 +477,8 @@ fun merge_draw_button(
     label: string,
     x: int,
     y: int,
-    w: int,
-    h: int,
+    w: UiLen,
+    h: UiLen,
     active: Toggle,
     hover: Toggle
 ): void = ui_button(f, r, x, y, w, h, label, hover, active)
@@ -488,7 +490,7 @@ fun merge_draw_choice_button(
     label: string,
     x: int,
     y: int,
-    size: int,
+    size: UiLen,
     active: Toggle,
     hover: Toggle
 ): void = let

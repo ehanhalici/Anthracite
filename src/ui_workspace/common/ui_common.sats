@@ -47,10 +47,14 @@ fun has_dot_char_at{i:int}(b: !Buf, i: int(i)): bool
 fun texture_is_valid(t: uint): bool
 fun scan_skip(name: !Buf): bool
 
+(* How deep a row sits in the tree: the scan lists at most this many directory levels. *)
+stadef TREE_DEPTH_MAX = 6
+typedef TreeDepth = [d:nat | d <= TREE_DEPTH_MAX] int(d)
+
 (* The words of a metadata row are 32-bit words as stored: I32, so a caller that proves with them
-   needs no lift. *)
+   needs no lift. A depth is in its range, or the table holds no such row. *)
 typedef TreeRow = @{
-    depth = I32,
+    depth = TreeDepth,
     dir = DirMark,
     text_off = I32,
     text_len = I32

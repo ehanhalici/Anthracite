@@ -481,7 +481,7 @@ in
 end
 
 fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool = let
-    val slen = c_strlen(s)
+    val slen = tab_ix(c_strlen(s))
     val fit_n = ui_fit_str_bytes(fnt, r, c_str_ptr(s), slen, max_w)
     val fw =
         if igt(fit_n, 0) then
@@ -510,7 +510,7 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
         val tw = tab_box_w(800, arith_sub(21, rem))
         val text_w = arith_sub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
-        val tlen = c_strlen(title)
+        val tlen = tab_ix(c_strlen(title))
         val ell_w = font_width(fnt, r, c_str_ptr("…"), 3)
         val fit_ok =
             if igt(text_w, ell_w) then let
