@@ -237,8 +237,7 @@ fun cache_put_embed_trimmed(
             var cur: int = 0
             var pinned: Buf = buf_make(0)
             val () = cache_pin_path(c, pinned)
-            val keep =
-                isub(isub(MAX_EMBED_CACHE_ENTRIES, 1), if igt(buf_len(pinned), 0) then 1 else 0)
+            val keep = isub(MAX_EMBED_CACHE_ENTRIES - 1, if igt(buf_len(pinned), 0) then 1 else 0)
             val () = trim_embeds_at(c.embeds, keep, pinned, cur)
         in
             buf_free(pinned)

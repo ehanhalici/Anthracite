@@ -30,7 +30,7 @@ in
 end
 
 (* From the bar to the text, and from the column of a list item or quote to the bar. *)
-fun embed_inset(f: !Font): int = font_line_h(f)
+fun embed_inset(f: !Font): PxSumNat = font_line_h(f)
 
 implement embed_box_indent(f, r, d, i) =
     case+ node_ix(doc_node_count(d), i) of
@@ -48,7 +48,7 @@ implement embed_text_x(f, box_x) = iadd(box_x, embed_inset(f))
 implement embed_text_width(f, r, parent) = let
     val margin =
         if font_text_active(f) then
-            iadd(embed_inset(f), EMBED_RIGHT_PADDING_PIXELS)
+            embed_inset(f) + EMBED_RIGHT_PADDING_PIXELS
         else
             UI_GUTTER_WIDTH
     val width = airlock_int(isub(parent, margin))
@@ -103,7 +103,7 @@ in
             x = x,
             y = isub(y, EMBED_FRAME_INSET_PIXELS),
             w = w,
-            h = imax(iadd(lh, EMBED_FRAME_PADDING_PIXELS), h),
+            h = imax(lh + EMBED_FRAME_PADDING_PIXELS, h),
             contenty = y,
             colw = w,
             textw = embed_text_width(f, r, w)
@@ -116,7 +116,7 @@ in
             x = x,
             y = isub(y, EMBED_FRAME_INSET_PIXELS),
             w = w,
-            h = imax(iadd(lh, EMBED_FRAME_PADDING_PIXELS), h),
+            h = imax(lh + EMBED_FRAME_PADDING_PIXELS, h),
             contenty = y,
             colw = textw,
             textw = textw

@@ -182,7 +182,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     val bw = imin(colw, iadd(tw, 32))
     val bx = iadd(colx, idiv(isub(colw, bw), 2))
     val tx = iadd(bx, idiv(isub(bw, tw), 2))
-    val bh = imax(iadd(lh, 8), isub(doc_node_height_at(d, i), 4))
+    val bh = imax(lh + 8, isub(doc_node_height_at(d, i), 4))
     val by = isub(y, 4)
     val base = iadd(by, iadd(idiv(isub(bh, iadd(mb.a, mb.d)), 2), mb.a))
     val fl = doc_node_flags_at(d, i)
@@ -214,22 +214,22 @@ fun draw_leaf_effects(r: !Rend, x0: int, yy: int, tw: int, lh: PxSumNat, style: 
                 ()
         val () =
             if iand(style, STYLE_LINK) != 0 then
-                rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 1, col_link())
+                rend_rect(r, x0, iadd(yy, lh - 2), tw, 1, col_link())
             else
                 ()
         val () =
             if iand(style, STYLE_UNDER) != 0 then
-                rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 1, col_text())
+                rend_rect(r, x0, iadd(yy, lh - 2), tw, 1, col_text())
             else
                 ()
         val () =
             if iand(style, STYLE_STRIKE) != 0 then
-                rend_rect(r, x0, iadd(yy, idiv(lh, 2)), tw, 1, col_muted())
+                rend_rect(r, x0, iadd(yy, quotient(lh, 2)), tw, 1, col_muted())
             else
                 ()
         val () =
             if iand(style, STYLE_ERROR) != 0 then
-                rend_rect(r, x0, iadd(yy, isub(lh, 2)), tw, 2, col_danger())
+                rend_rect(r, x0, iadd(yy, lh - 2), tw, 2, col_danger())
             else
                 ()
     in
@@ -596,7 +596,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 st,
                 en,
                 read_place(view),
-                idiv(view.lh, 2),
+                quotient(view.lh, 2),
                 1,
                 col_muted(),
                 scratch
@@ -605,34 +605,6 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
             ()
 in
     draw_leaf_rules(f, r, d, view, st, en, style, scratch, at)
-end
-
-(* A stair of n squares t wide, one column and dy rows apart: the stroke of a check mark. *)
-fun check_stroke{k:nat} .<k>. (
-    left: int(k),
-    r: !Rend,
-    x: int,
-    y: int,
-    dy: int,
-    t: int,
-    c: uint
-): void =
-    if left = 0 then
-        ()
-    else let
-        val () = rend_rect(r, x, y, t, t, c)
-    in
-        check_stroke(left - 1, r, iadd(x, 1), iadd(y, dy), dy, t, c)
-    end
-
-(* The stair length arrives as a computed size; the test makes it a natural, a negative one is rejected. *)
-fun check_stair(n: int, r: !Rend, x: int, y: int, dy: int, t: int, c: uint): void = let
-    val k = airlock_int(n)
-in
-    if k >= 0 then
-        check_stroke(k, r, x, y, dy, t, c)
-    else
-        println!("event=check_stroke status=rejected reason=negative_length length=", n)
 end
 
 macdef TASK_BOX_MIN_PIXELS = 10
@@ -644,31 +616,75 @@ macdef TASK_TICK_MIN_PIXELS = 2
 (* A rounded corner of the box: its edges stop this far short and a stair joins them. *)
 macdef TASK_BOX_CORNER_PIXELS = 4
 
+(* The side of the box, and a place or a size inside it. *)
+typedef TaskBoxSide = [s:int | 10 <= s; s <= 28] int(s)
+typedef TaskBoxPart = [v:int | ~28 <= v; v <= 56] int(v)
+
+(* A rectangle dx right of and dy below the box's corner (x, y). *)
+fun task_rect(
+    r: !Rend,
+    x: int,
+    y: int,
+    dx: TaskBoxPart,
+    dy: TaskBoxPart,
+    w: TaskBoxPart,
+    h: TaskBoxPart,
+    c: uint
+): void = rend_rect(r, iadd(x, dx), iadd(y, dy), w, h, c)
+
+(* A stair of k squares t wide, one column and step rows apart: the stroke of a check mark. *)
+fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k <= 56} .<k>. (
+    left: int(k),
+    r: !Rend,
+    x: int,
+    y: int,
+    dx: int(a),
+    dy: int(b),
+    step: int(e),
+    t: TaskBoxPart,
+    c: uint
+): void =
+    if left = 0 then
+        ()
+    else let
+        val () = task_rect(r, x, y, dx, dy, t, t, c)
+    in
+        check_stroke(left - 1, r, x, y, dx + 1, dy + step, step, t, c)
+    end
+
 (* The rounded corners are stairs of rects, not rend_rrect: the rects join the frame's batch,
    while a rounded rectangle flushes it, once per task on screen. *)
-fun draw_open_box_edges(r: !Rend, x: int, y: int, s: int, c: uint): void = let
+fun draw_open_box_edges(r: !Rend, x: int, y: int, s: TaskBoxSide, c: uint): void = let
     val k = TASK_BOX_CORNER_PIXELS
-    val span = isub(s, imul(k, 2))
-    val far = isub(s, 1)
-    val () = rend_rect(r, iadd(x, k), y, span, 1, c)
-    val () = rend_rect(r, iadd(x, k), iadd(y, far), span, 1, c)
-    val () = rend_rect(r, x, iadd(y, k), 1, span, c)
+    val span = s - k * 2
+    val far = s - 1
+    val () = task_rect(r, x, y, k, 0, span, 1, c)
+    val () = task_rect(r, x, y, k, far, span, 1, c)
+    val () = task_rect(r, x, y, 0, k, 1, span, c)
 in
-    rend_rect(r, iadd(x, far), iadd(y, k), 1, span, c)
+    task_rect(r, x, y, far, k, 1, span, c)
 end
 
 (* One pixel of a corner, mirrored into all four corners of the box. *)
-fun draw_corner_pixels(r: !Rend, x: int, y: int, s: int, dx: int, dy: int, c: uint): void = let
-    val right = iadd(x, isub(isub(s, 1), dx))
-    val bottom = iadd(y, isub(isub(s, 1), dy))
-    val () = rend_rect(r, iadd(x, dx), iadd(y, dy), 1, 1, c)
-    val () = rend_rect(r, right, iadd(y, dy), 1, 1, c)
-    val () = rend_rect(r, iadd(x, dx), bottom, 1, 1, c)
+fun draw_corner_pixels(
+    r: !Rend,
+    x: int,
+    y: int,
+    s: TaskBoxSide,
+    dx: natLte(3),
+    dy: natLte(3),
+    c: uint
+): void = let
+    val right = s - 1 - dx
+    val bottom = s - 1 - dy
+    val () = task_rect(r, x, y, dx, dy, 1, 1, c)
+    val () = task_rect(r, x, y, right, dy, 1, 1, c)
+    val () = task_rect(r, x, y, dx, bottom, 1, 1, c)
 in
-    rend_rect(r, right, bottom, 1, 1, c)
+    task_rect(r, x, y, right, bottom, 1, 1, c)
 end
 
-fun draw_open_task_box(r: !Rend, x: int, y: int, s: int): void = let
+fun draw_open_task_box(r: !Rend, x: int, y: int, s: TaskBoxSide): void = let
     val c = col_fm()
     val () = draw_open_box_edges(r, x, y, s, c)
     val () = draw_corner_pixels(r, x, y, s, 0, 3, c)
@@ -680,25 +696,26 @@ in
 end
 
 (* A filled box with the outline's corners: three inset rows at the top and at the bottom. *)
-fun draw_filled_box(r: !Rend, x: int, y: int, s: int, c: uint): void = let
-    val k = TASK_BOX_CORNER_PIXELS
-    val () = rend_rect(r, x, iadd(y, 3), s, isub(s, 6), c)
-    val () = rend_rect(r, iadd(x, k - 1), y, isub(s, imul(k - 1, 2)), 1, c)
-    val () = rend_rect(r, iadd(x, 1), iadd(y, 1), isub(s, 2), 2, c)
-    val () = rend_rect(r, iadd(x, 1), iadd(y, isub(s, 3)), isub(s, 2), 2, c)
+fun draw_filled_box(r: !Rend, x: int, y: int, s: TaskBoxSide, c: uint): void = let
+    val inset = TASK_BOX_CORNER_PIXELS - 1
+    val () = task_rect(r, x, y, 0, 3, s, s - 6, c)
+    val () = task_rect(r, x, y, inset, 0, s - inset * 2, 1, c)
+    val () = task_rect(r, x, y, 1, 1, s - 2, 2, c)
+    val () = task_rect(r, x, y, 1, s - 3, s - 2, 2, c)
 in
-    rend_rect(r, iadd(x, k - 1), iadd(y, isub(s, 1)), isub(s, imul(k - 1, 2)), 1, c)
+    task_rect(r, x, y, inset, s - 1, s - inset * 2, 1, c)
 end
 
-fun draw_done_task_box(r: !Rend, x: int, y: int, s: int): void = let
+(* The check mark: a short stair down to the right, then a longer one up to the right. *)
+fun draw_done_task_box(r: !Rend, x: int, y: int, s: TaskBoxSide): void = let
     val () = draw_filled_box(r, x, y, s, col_task())
-    val u = imax(TASK_TICK_MIN_PIXELS, idiv(s, 12))
-    val a = idiv(imul(s, 17), 100)
-    val x1 = iadd(x, idiv(imul(s, 22), 100))
-    val y1 = iadd(y, idiv(s, 2))
-    val () = check_stair(a, r, x1, y1, 1, u, col_bg())
+    val u = max(TASK_TICK_MIN_PIXELS, s / 12)
+    val a = s * 17 / 100
+    val dx = s * 22 / 100
+    val dy = s / 2
+    val () = check_stroke(a, r, x, y, dx, dy, 1, u, col_bg())
 in
-    check_stair(idiv(imul(s, 38), 100), r, iadd(x1, a), iadd(y1, a), ~1, u, col_bg())
+    check_stroke(s * 38 / 100, r, x, y, dx + a, dy + a, ~1, u, col_bg())
 end
 
 (* Read view draws the "[ ]" of a task as a small rounded box: a thin outline when the status is a
@@ -719,11 +736,11 @@ fun draw_task_box{nD1,tD1:nat}(
 ): void = let
     val p0 = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
     val p1 = visual_offset_point(f, d, en, colx, oy, scroll, scratch)
-    val room = isub(isub(p1.x, p0.x), TASK_BOX_MARGIN_PIXELS)
-    val wanted = imin(TASK_BOX_MAX_PIXELS, imin(idiv(imul(lh, 3), 5), room))
-    val s = imax(TASK_BOX_MIN_PIXELS, wanted)
+    val room = airlock_int(isub(isub(p1.x, p0.x), TASK_BOX_MARGIN_PIXELS))
+    val wanted = min(TASK_BOX_MAX_PIXELS, min(lh * 3 / 5, room))
+    val s = max(TASK_BOX_MIN_PIXELS, wanted)
     val x = iadd(p0.x, TASK_BOX_LEFT_PIXELS)
-    val y = iadd(p0.y, idiv(isub(lh, s), 2))
+    val y = iadd(p0.y, px_half(lh - s))
 in
     if ieq(status, CHAR_SPACE) then
         draw_open_task_box(r, x, y, s)

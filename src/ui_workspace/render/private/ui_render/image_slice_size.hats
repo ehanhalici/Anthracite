@@ -317,7 +317,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
         end
     (* a note not answered yet keeps the height it had (not measured: ~1); one that cannot be read is a box *)
     | ~EmbedAsked() => ~1
-    | ~EmbedUnread() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    | ~EmbedUnread() => lh + EMBED_FRAME_PADDING_PIXELS
 
 fun measure_embedded_height{l:nat}(
     f: !Font,
@@ -332,10 +332,10 @@ fun measure_embedded_height{l:nat}(
     colw: int
 ): int =
     case+ embed_source(c, shown, outer) of
-    | ~EmbedTooDeep() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    | ~EmbedTooDeep() => lh + EMBED_FRAME_PADDING_PIXELS
     (* an unanswered source keeps the height it had (not measured: ~1) *)
     | ~EmbedPending() => ~1
-    | ~EmbedMissing() => iadd(lh, EMBED_FRAME_PADDING_PIXELS)
+    | ~EmbedMissing() => lh + EMBED_FRAME_PADDING_PIXELS
     | ~EmbedReady(mtime) =>
         if not(work_has_document(c.embeds, shown, mtime)) andalso not(work_allow(c)) then
             ~1

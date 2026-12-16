@@ -11,7 +11,7 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     val mb = math_layout_measure(f, r, d, span, 1)
     val dh = imax(
         doc_math_block_height(lh),
-        iadd(iadd(mb.a, mb.d), imul(MATH_BLOCK_VERTICAL_PADDING_PIXELS, 2))
+        iadd(iadd(mb.a, mb.d), MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
     )
     val old_h = doc_node_height_at(d, i)
     val () = if ine(old_h, dh) then doc_bump_ver(d) else ()
@@ -332,11 +332,11 @@ fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat): 
             val k = doc_node_kind_at(d, nx)
             val estimate =
                 if is_kind(k, KEmbed) then
-                    iadd(imul(lh, EMBED_ESTIMATED_LINES), EMBED_FRAME_PADDING_PIXELS)
+                    iadd(lh * EMBED_ESTIMATED_LINES, EMBED_FRAME_PADDING_PIXELS)
                 else if is_kind(k, KMathb) then
                     doc_math_block_height(lh)
                 else
-                    imul(lh, EMBED_ESTIMATED_LINES)
+                    lh * EMBED_ESTIMATED_LINES
         in
             if media_in_view(d, nx)
                 andalso not(is_on(doc_node_hidden_at(d, nx)))
