@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+staload "foundation/pixel.sats"
 staload "airlock.sats"
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
@@ -49,18 +50,55 @@ fun record_get{c,i,f:nat | 36 * (i + 1) <= c; c <= SZ_MAX; f < 9}(
     records: !BufN(c),
     i: int(i),
     field: int(f)
-): int = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
+): I32 = bufn_get32(records, WRAP_JOB_LINE_WORDS * i + field)
 
-fun record_style{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
+(* A stored extent of a row, or ~1 for a word that is none (job_fill stores no such word). *)
+fun extent_of(v: I32): [k:int | ~1 <= k; k <= PX_SUM_MAX] int(k) =
+    if v < 0 then
+        ~1
+    else if v <= PX_SUM_MAX_VALUE then
+        v
+    else
+        ~1
+
+fun refused(complete: &bool >> _): Option_vt(VisualParagraph) = let
+    val () = complete := false
+in
+    None_vt()
+end
+
+(* The rows of record i, whose text is alone in scratch; complete = false: there are none. *)
+fun record_segment{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
+    f: !Font,
     records: !BufN(c),
-    i: int(i)
-): VisualRowStyle =
-    @{
-        px = record_get(records, i, WRAP_JOB_PX),
-        height = record_get(records, i, WRAP_JOB_HEIGHT),
-        ascent = record_get(records, i, WRAP_JOB_ASCENT),
-        top = record_get(records, i, WRAP_JOB_TOP)
-    }
+    i: int(i),
+    scratch: !Buf,
+    rows: &Buf >> _,
+    complete: &bool >> _
+): Option_vt(VisualParagraph) = let
+    val height = extent_of(record_get(records, i, WRAP_JOB_HEIGHT))
+    val ascent = extent_of(record_get(records, i, WRAP_JOB_ASCENT))
+in
+    if height < 0 then
+        refused(complete)
+    else if ascent < 0 then
+        refused(complete)
+    else
+        visual_wrap_segment(
+            f,
+            scratch,
+            buf_len(scratch),
+            record_get(records, i, WRAP_JOB_TARGET),
+            @{
+                px = record_get(records, i, WRAP_JOB_PX),
+                height = height,
+                ascent = ascent,
+                top = record_get(records, i, WRAP_JOB_TOP)
+            },
+            rows,
+            complete
+        )
+end
 
 fun row_total(rows: !Buf): Sz = buf_len(rows) / (VISUAL_ROW_WORDS * WORD32_BYTES)
 
@@ -97,15 +135,7 @@ fun shape_record{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_
     val () = buf_append_at(scratch, text, record_get(records, i, WRAP_JOB_TEXT), length)
     val first = row_total(rows)
     var complete: bool = true
-    val paragraph = visual_wrap_segment(
-        f,
-        scratch,
-        length,
-        record_get(records, i, WRAP_JOB_TARGET),
-        record_style(records, i),
-        rows,
-        complete
-    )
+    val paragraph = record_segment(f, records, i, scratch, rows, complete)
     val count: int = if complete then row_total(rows) - first else ~1
     val () = info_fill(
         info,
@@ -221,7 +251,7 @@ fun info_get{c,i,f:nat | 16 * (i + 1) <= c; c <= SZ_MAX; f < 4}(
     info: !BufN(c),
     i: int(i),
     field: int(f)
-): int = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + field)
+): I32 = bufn_get32(info, WRAP_RESULT_LINE_WORDS * i + field)
 
 (* Paragraphs are listed newest first: the head of a list of n is record n - 1. *)
 fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
@@ -346,7 +376,7 @@ fun append_record(
 ): void = let
     val at = buf_len(records)
     val bytes = WRAP_JOB_LINE_WORDS * WORD32_BYTES
-    val length = isub(input.b, input.a)
+    val length = input.b - input.a
     val () = buf_extend(records, at + bytes)
     val () = buf_index_var(records)
     val () = job_fill(records, (at / bytes) * WRAP_JOB_LINE_WORDS, input, length, buf_len(text))
@@ -528,7 +558,7 @@ end
 
 implement visual_wrap_parallel_available() = wrap_enabled()
 
-implement visual_wrap_parallel_step(f, d, rows, band) = let
+implement visual_wrap_parallel_step(f, d, rows, below) = let
     val stamp = stamp_of(f, d, rows)
     var shaped = visual_shaped_make(doc_nlines(d))
     val raw = workers_count()
@@ -536,7 +566,7 @@ implement visual_wrap_parallel_step(f, d, rows, band) = let
     val () = collect_workers(raw, workers, stamp, shaped)
     val wrapped = visual_wrap_apply(d, rows, shaped)
     val () = visual_shaped_dispose(shaped)
-    val cursor = wrap_plan(stamp.document, stamp.build, iadd(band.last, 1))
+    val cursor = wrap_plan(stamp.document, stamp.build, below)
     val sent =
         if workers < 0 then
             cursor

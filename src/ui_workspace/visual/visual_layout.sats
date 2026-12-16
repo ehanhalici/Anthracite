@@ -1,5 +1,6 @@
 staload "foundation/pixel.sats"
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
@@ -15,19 +16,19 @@ typedef VisualLineRange = @{
 (* Per-row font size and vertical metrics of one source line. *)
 typedef VisualRowStyle = @{
     px = int,
-    height = int,
-    ascent = int,
+    height = PxSumNat,
+    ascent = PxSumNat,
     top = int
 }
 
 (* Shaping inputs of one projected source line [a,b); shaped=false for lines
    that get one trivial row (empty or outside the view range). mapped=false: the line
    start or end lies outside the projection map; no row can be made for it (a,b are not meaningful). *)
-typedef VisualLineInput = @{
-    line = int,
-    a = int,
-    b = int,
-    target = int,
+typedef VisualLineInput = [a,b:nat | a <= b; b <= SZ_MAX] @{
+    line = [l:nat | l < DOC_LINE_MAX] int(l),
+    a = int(a),
+    b = int(b),
+    target = Nat,
     style = VisualRowStyle,
     shaped = bool,
     mapped = bool
@@ -167,10 +168,10 @@ fun visual_wrap_lines{nD1,tD1:nat}(
     range: VisualLineRange,
     budget: WrapBudget
 ): VisualWrapped
-fun visual_wrap_line_input{nD1,tD1:nat}(
+fun visual_wrap_line_input{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    line: int,
+    line: int(l),
     cur: &int >> _
 ): VisualLineInput
 (* Shapes one projected line held alone in `text` (offsets 0..length) without
@@ -180,7 +181,7 @@ fun visual_wrap_line_input{nD1,tD1:nat}(
 fun visual_wrap_segment(
     f: !Font,
     text: !Buf,
-    length: int,
+    length: Sz,
     target: int,
     style: VisualRowStyle,
     out: &Buf >> _,
@@ -193,10 +194,10 @@ fun visual_shaped_count(shaped: !VisualShaped): [n:nat] int(n)
 (* Records rows (relative to `a`) and the paragraph of `line`. *)
 fun visual_shaped_add(
     shaped: &VisualShaped >> _,
-    line: int,
-    a: int,
+    line: I32,
+    a: I32,
     rows: !Buf,
-    first: int,
+    first: I32,
     count: int,
     paragraph: Option_vt(VisualParagraph)
 ): void

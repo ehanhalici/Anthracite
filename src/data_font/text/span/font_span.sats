@@ -46,7 +46,10 @@ fun font_span_wrap_tables{n,L:nat | L <= 536870910}(
     length: int(L)
 ): WrapTablesOf(L)
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
-fun font_span_wrap_metrics{n:nat}(layout: !FontSpanLayoutOf(n), length: int): WrapMetrics
+fun font_span_wrap_metrics{n:nat}{k:int}(
+    layout: !FontSpanLayoutOf(n),
+    length: int(k)
+): WrapMetrics(k)
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
 fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): llint

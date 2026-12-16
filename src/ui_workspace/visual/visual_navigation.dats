@@ -74,7 +74,7 @@ in
             val caret_line = doc_line_of(d, doc_caret(d))
             val near: VisualLineRange = @{
                 first = caret_line - NAVIGATION_WRAP_LINES,
-                last = iadd(caret_line, NAVIGATION_WRAP_LINES)
+                last = caret_line + NAVIGATION_WRAP_LINES
             }
             (* lines shaped: the move only needs the rows to exist, not how many were shaped *)
             val () = seen_int(visual_layout_wrap_range(f, r, d, k.width, mode, near))

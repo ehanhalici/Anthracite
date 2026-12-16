@@ -3,8 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
-staload "airlock.sats"
 staload "mem.sats"
+staload "foundation/pixel.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -22,23 +22,25 @@ staload "data_ast/syntax/ast.sats"
 (* Where a rule sits in each visual row it crosses. Rows of a heading are taller than the body
    line, so the place follows the row's own baseline: an underline lies the body's distance
    below it (on a body row exactly where the body line puts it, 2 pixels above the line end),
-   a strike line crosses the row's middle. Glyph paints carry no rule. Row fields and key metrics
-   are plain ints of the row table (visual_rows.sats): their sums stay the checked ones. *)
+   a strike line crosses the row's middle. Glyph paints carry no rule. *)
 (* Nullary constructors only: the rule is an unboxed word (a non-linear Some box would be allocated per call and never freed). *)
 datatype VisualRule =
       RuleNone
     | RuleUnder
     | RuleMiddle
 
-fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): int =
+(* The sum of two extents, less two. *)
+typedef PxSum2 = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX + PX_SUM_MAX] int(v)
+
+fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): PxSum2 =
     case+ rule of
     | RuleNone() => 0
-    | RuleUnder() => g0int_sub(g0int_sub(g0int_add(row.ascent, body.height), 2), body.ascent)
+    | RuleUnder() => row.ascent + body.height - 2 - body.ascent
     | RuleMiddle() => half(row.height)
 
 (* A rule on a row at least half again the body size (a large heading) is one pixel thicker. *)
 fun thicker(height: int, row: VisualRow, body: VisualKey): int =
-    if row.px < g0int_add(body.px, half(body.px)) then
+    if row.px < body.px + half(body.px) then
         height
     else
         g0int_add(height, 1)
@@ -56,13 +58,19 @@ fun row_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow, place: PaintPlace): 
         place.scroll
     )
 
+(* The projected bytes a paint covers. *)
+typedef RowRange = @{
+    start = Sz,
+    finish = Sz
+}
+
 fun fixed_row{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     i: int,
-    range: TextRange,
+    range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
     place: PaintPlace,
@@ -75,9 +83,9 @@ in
     if not(ok) then
         0
     else let
-        val a = imax(range.start, row.start)
-        val b = imin(range.finish, row.finish)
-        val selected: TextRange = @{start = isub(a, row.start), finish = isub(b, row.start)}
+        val a = max(range.start, row.start)
+        val b = min(range.finish, row.finish)
+        val selected: TextRange = @{start = a - row.start, finish = b - row.start}
         val sel_h =
             if igt(paint.height, 0) then
                 paint.height
@@ -107,7 +115,7 @@ fun row_paint{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     i: int,
-    range: TextRange,
+    range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
     place: PaintPlace,
@@ -131,14 +139,14 @@ end
 fun wider{a,b:nat}(a: int(a), b: int(b)): [r:nat] int(r) = if ige(a, b) then a else b
 
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
-fun walk{nD1,tD1:nat}{n:nat} .<n>. (
+fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    i: int,
-    range: TextRange,
+    i: int(k),
+    range: RowRange,
     paint: TextPaint,
     rule: VisualRule,
     place: PaintPlace,
@@ -176,7 +184,7 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
                     r,
                     d,
                     rows,
-                    iadd(i, 1),
+                    i + 1,
                     range,
                     paint,
                     rule,
@@ -204,16 +212,15 @@ fun paint_rule{nD1,tD1:nat}(
 ): [r:nat] int(r) = let
     val @(ok_a, off_a) = visual_rows_offset(rows, a)
     val @(ok_b, off_b) = visual_rows_offset(rows, b)
-    val range: TextRange = @{start = off_a, finish = off_b}
+    val range: RowRange = @{start = off_a, finish = off_b}
     val @(ok_i, i) = visual_rows_find(rows, range.start)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
-    (* count - i rows are left to visit; i past the count leaves none. *)
-    val left = airlock_int(isub(count, i))
 in
     if not(ok_a andalso ok_b andalso ok_i) then
         0
-    else if left >= 0 then
-        walk(left, f, r, d, rows, i, range, operation, rule, place, c, scratch, 0)
+    else if i <= count then
+        (* count - i rows are left to visit; i past the count leaves none. *)
+        walk(count - i, f, r, d, rows, i, range, operation, rule, place, c, scratch, 0)
     else
         0
 end

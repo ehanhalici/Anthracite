@@ -500,17 +500,14 @@ fun active_metrics{L:nat | L <= 536870910}(
         end
 
 (* The tables address at most WRAP_PREFIX_MAX_SOURCE_BYTES: a longer (or negative) source is refused. *)
-implement font_text_wrap_metrics(f, b, length) = let
-    val s = airlock_int(length)
-in
-    if s < 0 then
+implement font_text_wrap_metrics(f, b, length) =
+    if length < 0 then
         WrapMetricsRefused()
-    else if s <= 536870910 then let
+    else if length <= 536870910 then let
         var state = font_text_take(f)
-        val result = active_metrics(f, state, b, s)
+        val result = active_metrics(f, state, b, length)
         val () = font_text_put(f, state)
     in
-        WrapMetricsReady(s, result)
+        WrapMetricsReady(length, result)
     end else
         WrapMetricsRefused()
-end

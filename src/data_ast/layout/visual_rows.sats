@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 
@@ -18,6 +19,11 @@ macdef VISUAL_ROW_INDENT = 9
 macdef VISUAL_ROW_MAX_COUNT = 53687091
 
 stadef VISUAL_ROW_MAX_S = 53687091
+
+(* A count of rows, or the index of one: 10 words and 40 bytes a row still fit an int. *)
+typedef RowCount = [n:nat | n <= VISUAL_ROW_MAX_S] int(n)
+(* The rows between two line words of the table. *)
+typedef RowGap = [v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MAX_S] int(v)
 
 (* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
 macdef VISUAL_LINE_COUNT_BOUND = 268435456
@@ -44,12 +50,21 @@ datatype VisualProjection =
       VisualSource
     | VisualRendered
 
+(* The font size of a row, and the line height of a document in pixels: the greater of the pane's
+   line height and the face's (font_pane_document_line_px). A height times a size fits an int, and
+   a heading at most doubles it. *)
+stadef ROW_PX_MAX = 96
+stadef ROW_LINE_PX_MAX = 20000000
+
+typedef RowFontPx = [p:nat | p <= ROW_PX_MAX] int(p)
+typedef RowLinePx = [h:nat | h <= ROW_LINE_PX_MAX] int(h)
+
 typedef VisualKey = @{
     version = int,
-    width = int,
-    px = int,
-    height = int,
-    ascent = int,
+    width = Nat,
+    px = RowFontPx,
+    height = RowLinePx,
+    ascent = PxNat,
     primary = int,
     fallback = int,
     symbol = int,
@@ -72,14 +87,14 @@ typedef VisualKey = @{
    edge of a right-to-left row): the hanging indent of a continuation row of a wrapped line that
    starts with blanks (the width of those blanks), 0 for every first row and for unwrapped lines. *)
 typedef VisualRow = @{
-    start = int,
-    finish = int,
+    start = Sz,
+    finish = Sz,
     width = int,
     line = int,
     ordinal = int,
     px = int,
-    height = int,
-    ascent = int,
+    height = PxSumNat,
+    ascent = PxSumNat,
     top = int,
     indent = int
 }
@@ -89,7 +104,7 @@ datavtype VisualPlanSlot =
     | VisualPlanOwned of (int, FontSpanLayout, llint)
 
 datavtype VisualParagraph =
-    VisualParagraph of (NativeTextAnalysis, int, int, llint)
+    VisualParagraph of (NativeTextAnalysis, Sz, int, llint)
 
 vtypedef VisualParagraphSlot = Option_vt(VisualParagraph)
 
@@ -109,7 +124,7 @@ datavtype VisualPlans =
     )
 
 datavtype VisualRows =
-    VisualRows of (Buf, Buf, Buf, Buf, int, VisualKey, VisualPlans)
+    VisualRows of (Buf, Buf, Buf, Buf, RowCount, VisualKey, VisualPlans)
 
 (* A negative count is rejected visibly and makes the table with no slots. *)
 fun visual_plans_make(count: int, lines: int): VisualPlans
@@ -142,15 +157,16 @@ fun visual_rows_matches(rows: !VisualRows, key: VisualKey): bool
 fun visual_key_context_matches(a: VisualKey, b: VisualKey): bool
 (* Table reads parse the caller's index once against the table's own size:
    @(true, v), or @(false, _) when the index is not in the table (no row, line or
-   source position of these rows); the caller handles the miss. *)
-fun visual_rows_count(rows: !VisualRows, line: int): @(bool, int)
+   source position of these rows); the caller handles the miss. A stored word that is not a value
+   of its type (no writer stores one) is a miss as well. *)
+fun visual_rows_count(rows: !VisualRows, line: int): @(bool, RowGap)
 fun visual_rows_at(rows: !VisualRows, index: int): @(bool, VisualRow)
-fun visual_rows_offset(rows: !VisualRows, source: int): @(bool, int)
+fun visual_rows_offset(rows: !VisualRows, source: int): @(bool, Sz)
 (* Line table: word `line` is the first row of that line. close_line stores the current row count there. *)
-fun visual_rows_first(rows: !VisualRows, line: int): @(bool, int)
+fun visual_rows_first(rows: !VisualRows, line: int): @(bool, RowCount)
 fun visual_rows_close_line(rows: !VisualRows, line: int): void
 (* false: the table has no rows. *)
-fun visual_rows_find(rows: !VisualRows, offset: int): @(bool, int)
+fun visual_rows_find(rows: !VisualRows, offset: int): @(bool, RowCount)
 (* False: the table already holds VISUAL_ROW_MAX_COUNT rows and the row was not stored. *)
 fun visual_rows_append(rows: &VisualRows >> VisualRows, row: VisualRow): bool
 
@@ -163,7 +179,7 @@ datatype LinePending =
 
 fun visual_rows_line_pending(rows: !VisualRows, line: int): LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
-fun visual_lines_pending(lines: &Buf >> _, data: &Buf >> _, n: int, line: int): LinePending
+fun visual_lines_pending(lines: &Buf >> _, data: &Buf >> _, n: RowCount, line: int): LinePending
 
 (* Line table (visual_projection_make): word l (l <= lines) is the first row of line l, word
    lines + 1 + l is the wrap target line l was shaped for (VISUAL_LINE_TARGET_NONE: the line
@@ -172,7 +188,7 @@ fun visual_lines_pending(lines: &Buf >> _, data: &Buf >> _, n: int, line: int): 
 macdef VISUAL_LINE_TARGET_NONE = ~1
 
 (* The lines of the table (0 for a table without target words). *)
-fun visual_rows_lines(rows: !VisualRows): [n:nat] int(n)
+fun visual_rows_lines(rows: !VisualRows): Sz
 (* @(false, _) for a line outside the table. *)
 fun visual_rows_target(rows: !VisualRows, line: int): @(bool, int)
 (* A line outside the table is rejected visibly and nothing is stored. *)

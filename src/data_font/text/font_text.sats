@@ -47,7 +47,7 @@ fun font_text_draw(
 (* Byte-indexed flags: 1 is an EGC boundary, 3 also permits a UAX #14 break. *)
 fun font_text_boundaries(f: !Font, b: !Buf, length: int): Buf
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
-fun font_text_wrap_metrics(f: !Font, b: !Buf, length: int): WrapMetrics
+fun font_text_wrap_metrics{k:int}(f: !Font, b: !Buf, length: int(k)): WrapMetrics(k)
 (* Transfer a measured cache plan, or shape once on a miss. Caller owns it. *)
 fun font_text_row_plan(f: !Font, b: !Buf, length: int): FontSpanRead
 fun font_text_paragraph_analysis(f: !Font, b: !Buf, length: int): NativeAnalysisRead

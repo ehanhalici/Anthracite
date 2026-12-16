@@ -17,6 +17,7 @@ staload "data_font/text/font_text.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 staload "ui_workspace/visual/visual_wrap_parallel.sats"
 staload "core_runtime/workers.sats"
@@ -29,12 +30,14 @@ implement visual_layout_key(f, d, width, mode) = let
     val e = font_native_current(f, GlyphEmojiFace())
     val metrics = font_document_metrics(f)
     val range = doc_view_range(d)
+    val w = tab_ix(width)
+    val shown = (if w >= 1 then w else 1): Nat
     val is_read = if is_view_read(mode) then 1 else 0
     val @(r0, r1) = doc_raw_lines(d, is_read)
 in
     @{
         version = doc_layout_version(d),
-        width = imax(1, width),
+        width = shown,
         px = font_get_px(f),
         height = font_pane_document_line_px(f, font_line_h(f)),
         ascent = metrics.ascent,
@@ -452,11 +455,7 @@ end
 (* Worker threads shape off-screen lines; this frame only splices what they
    finished and queues more. Without workers the main thread shapes at most
    quota lines: below the band first, then above. *)
-fun background_parallel{nD1,tD1:nat}(
-    f: !Font,
-    d: !DocOf(nD1, tD1),
-    band: VisualLineRange
-): void = let
+fun background_parallel{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), band: Band): void = let
     val state = doc_visual_take(d)
 in
     case+ state of
@@ -464,7 +463,7 @@ in
     | ~Some_vt(rows0) => let
             var rows = rows0
             val t0 = performance_mark()
-            val wrapped = visual_wrap_parallel_step(f, d, rows, band)
+            val wrapped = visual_wrap_parallel_step(f, d, rows, band.last + 1)
             val () = performance_mark_end(PERF_PHASE_VISUAL_PREPARE, t0)
             val () = doc_visual_put(d, Some_vt(rows))
         in
@@ -519,7 +518,7 @@ implement visual_layout_background(f, r, d, width, mode, view, quota) =
         0
     else if visual_wrap_parallel_available() then let
         (* the workers shaped what this step splices: no line of the quota is spent here *)
-        val () = background_parallel(f, d, band_range(view_band(d, view)))
+        val () = background_parallel(f, d, view_band(d, view))
     in
         0
     end else

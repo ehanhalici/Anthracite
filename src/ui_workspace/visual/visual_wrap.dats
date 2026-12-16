@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
@@ -14,6 +15,7 @@ macdef LINE_TARGET_NONE = ~1
 staload "airlock.sats"
 staload "os/diag.sats"
 staload "mem.sats"
+staload "foundation/pixel.sats"
 staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 staload "data_ast/document/doc.sats"
@@ -256,11 +258,11 @@ fun byte_before_is{n,t:nat}{s:nat}(d: !DocOf(n, t), stop: int(s), v: int): bool 
     | @{found = false, at = _} => false
     | @{found = true, at = p} => ieq(doc_byte_at(d, p), v)
 
-fun line_target_width_kind(k: NodeKind, default_w: int): int =
+fun line_target_width_kind(k: NodeKind, default_w: Nat): Nat =
     if is_kind(k, KQuote) orelse is_kind(k, KCallout) then
-        imax(32, isub(default_w, 24))
+        max(32, default_w - 24)
     else if is_kind(k, KCode) then
-        imax(32, isub(default_w, 16))
+        max(32, default_w - 16)
     else
         default_w
 
@@ -270,8 +272,8 @@ typedef RowStyle = VisualRowStyle
    row's hanging indent (VisualRow.indent). *)
 fun append_indented(
     rows: &VisualRows >> VisualRows,
-    a: int,
-    b: int,
+    a: Sz,
+    b: Sz,
     line: int,
     ordinal: int,
     width: int,
@@ -297,8 +299,8 @@ fun append_indented(
 (* A row that starts at the column edge: a first row, or the one row of a line. *)
 fun append_known(
     rows: &VisualRows >> VisualRows,
-    a: int,
-    b: int,
+    a: Sz,
+    b: Sz,
     line: int,
     ordinal: int,
     width: int,
@@ -414,12 +416,12 @@ end
    row_w and starts row_indent after the column edge; every row after it takes the hang. A row
    always ends past s, so L - s shrinks, and the rows before it (ordinal) are at most s. False:
    the row table filled up (rows already stored stay). *)
-fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
+fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o,a:nat | o <= s; a + L <= SZ_MAX} .<L-s>. (
     f: !Font,
     rows: &VisualRows >> VisualRows,
     analysis: !NativeTextAnalysis,
     t: !WrapTablesOf(L),
-    base: int,
+    base: int(a),
     s: int(s),
     e: int(L),
     line: int,
@@ -439,16 +441,8 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
             row_fit_measure(f, analysis, t, s, candidate, e, row_w)
         val () = put_opt_layout(plans, count, opt_layout)
         val next_s = progress(s, endpos, e)
-        val stored = append_indented(
-            rows,
-            iadd(base, s),
-            iadd(base, next_s),
-            line,
-            ordinal,
-            width,
-            rs,
-            row_indent
-        )
+        val stored =
+            append_indented(rows, base + s, base + next_s, line, ordinal, width, rs, row_indent)
     in
         if stored then
             line_rows(
@@ -472,7 +466,7 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o:nat | o <= s} .<L-s>. (
 
 (* The rows of a whole paragraph: the first one wraps to target at the column edge, the others
    take the paragraph's hang. *)
-fun paragraph_rows{L:nat | L < SZ_MAX}(
+fun paragraph_rows{L:nat | L < SZ_MAX}{a:nat | a + L <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> VisualRows,
     analysis: !NativeTextAnalysis,
@@ -480,7 +474,7 @@ fun paragraph_rows{L:nat | L < SZ_MAX}(
     source: !Buf,
     e: int(L),
     line: int,
-    a: int,
+    a: int(a),
     target: int,
     rs: RowStyle
 ): bool = let
@@ -512,8 +506,8 @@ fun wrap_one_row(
     rows: &VisualRows >> _,
     layout: FontSpanLayout,
     line: int,
-    a: int,
-    b: int,
+    a: Sz,
+    b: Sz,
     rs: RowStyle
 ): bool = let
     val width = span_pixels(layout)
@@ -523,7 +517,7 @@ in
     append_known(rows, a, b, line, 0, width, rs)
 end
 
-fun wrap_broken{L:nat | L < SZ_MAX}(
+fun wrap_broken{L:nat | L < SZ_MAX}{a:nat | a + L <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> _,
     analysis: !NativeTextAnalysis,
@@ -532,8 +526,8 @@ fun wrap_broken{L:nat | L < SZ_MAX}(
     source: !Buf,
     e: int(L),
     line: int,
-    a: int,
-    b: int,
+    a: int(a),
+    b: int(a + L),
     target: int,
     rs: RowStyle
 ): bool = let
@@ -555,19 +549,19 @@ end
 
 (* The break tables refused the length (the line is longer than they address): the line
    stays one unwrapped row, its plan kept, and the event is logged. *)
-fun wrap_single(
+fun wrap_single{a,b:nat | a <= b; b <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> _,
     analysis: !NativeTextAnalysis,
     layout: FontSpanLayout,
     source: !Buf,
     line: int,
-    a: int,
-    b: int,
+    a: int(a),
+    b: int(b),
     target: int,
     rs: RowStyle
 ): bool =
-    case+ font_span_wrap_metrics(layout, isub(b, a)) of
+    case+ font_span_wrap_metrics(layout, b - a) of
     | ~WrapMetricsReady(e, t) => let
             val () = tables_bounded(t)
             val ok = wrap_broken(f, rows, analysis, layout, t, source, e, line, a, b, target, rs)
@@ -586,18 +580,18 @@ fun wrap_single(
 
 (* No layout fallback: the break tables come from the source text. When they are refused
    the line is stored as one unwrapped row of width 0, like a rejected analysis. *)
-fun wrap_text(
+fun wrap_text{a,b:nat | a <= b; b <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> _,
     analysis: !NativeTextAnalysis,
     source: !Buf,
     line: int,
-    a: int,
-    b: int,
+    a: int(a),
+    b: int(b),
     target: int,
     rs: RowStyle
 ): bool =
-    case+ font_text_wrap_metrics(f, source, isub(b, a)) of
+    case+ font_text_wrap_metrics(f, source, b - a) of
     | ~WrapMetricsReady(e, t) => let
             val () = tables_bounded(t)
             val ok = paragraph_rows(f, rows, analysis, t, source, e, line, a, target, rs)
@@ -614,27 +608,77 @@ fun wrap_text(
             append_known(rows, a, b, line, 0, 0, rs)
         end
 
-fun wrap_analyzed(
+fun wrap_analyzed{a,b:nat | a <= b; b <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> _,
     analysis: NativeTextAnalysis,
     source: !Buf,
     line: int,
-    a: int,
-    b: int,
+    a: int(a),
+    b: int(b),
     target: int,
     rs: RowStyle
 ): bool = let
     val bytes = native_text_analysis_memory_bytes(analysis)
     val ok =
-        case+ font_text_line_plan(f, analysis, 0, isub(b, a)) of
+        case+ font_text_line_plan(f, analysis, 0, b - a) of
         | ~FontSpanAccepted(layout) =>
             wrap_single(f, rows, analysis, layout, source, line, a, b, target, rs)
         | ~FontSpanRejected(error) => wrap_text(f, rows, analysis, source, line, a, b, target, rs)
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
-    val () = visual_paragraph_put(plans, line, VisualParagraph(analysis, a, isub(b, a), bytes))
+    val () = visual_paragraph_put(plans, line, VisualParagraph(analysis, a, b - a, bytes))
 in
     ok
+end
+
+(* An extent of a heading row: the body's extent scaled as the size is, at least one pixel. The
+   size at most doubles (rpx <= 2 * px), so the extent does too. *)
+fun scaled_extent{v,p,x:nat | v <= ROW_LINE_PX_MAX; x <= ROW_PX_MAX; x <= 2 * p; p >= 1}(
+    v: int(v),
+    rpx: int(x),
+    px: int(p)
+): PxSumNat = let
+    val [c:int] (pf | product) = arith_mul_bounded{ROW_LINE_PX_MAX,ROW_PX_MAX}(v, rpx)
+    prval () = arith_mul_nat_bound{ROW_LINE_PX_MAX,ROW_PX_MAX}(pf)
+    (* product = v * x <= v * 2p < (2v + 1) * p *)
+    prval rest = mul_make{v,2 * p - x}()
+    prval () = mul_nat_nat_nat(rest)
+    prval doubled = mul_distribute(pf, rest)
+    prval bound = mul_make{2 * v + 1,p}()
+    prval half = mul_make{v,p}()
+    prval twice = mul_distribute2(half, half)
+    prval () = mul_isfun(mul_distribute(half, half), doubled)
+    prval () = mul_isfun(mul_distribute2(twice, mul_make{1,p}()), bound)
+    prval () = mul_elim(mul_make{1,p}())
+    prval () = quotient_lt{c}{p}(bound)
+    prval () = quotient_le{c,p}()
+in
+    max(1, product / px)
+end
+
+(* A heading's size: the body size times num / den (at most 2), at least 1 and at most
+   ROW_PX_MAX. *)
+fun heading_px{p:pos | p <= ROW_PX_MAX}{n,m:pos | n <= 2 * m; m <= 20}(
+    px: int(p),
+    num: int(n),
+    den: int(m)
+): [x:pos | x <= ROW_PX_MAX; x <= 2 * p] int(x) = let
+    val [c:int] (pf | product) = arith_mul_bounded{ROW_PX_MAX,40}(px, num)
+    prval () = arith_mul_nat_bound{ROW_PX_MAX,40}(pf)
+    (* product = p * n <= p * 2m < (2p + 1) * m *)
+    prval rest = mul_make{p,2 * m - n}()
+    prval () = mul_nat_nat_nat(rest)
+    prval doubled = mul_distribute(pf, rest)
+    prval bound = mul_make{2 * p + 1,m}()
+    prval half = mul_make{p,m}()
+    prval twice = mul_distribute2(half, half)
+    prval () = mul_isfun(mul_distribute(half, half), doubled)
+    prval () = mul_isfun(mul_distribute2(twice, mul_make{1,m}()), bound)
+    prval () = mul_elim(mul_make{1,m}())
+    prval () = quotient_lt{c}{m}(bound)
+    prval () = quotient_le{c,m}()
+in
+    max(1, min(96, product / den))
 end
 
 fun line_row_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey, line: int): RowStyle = let
@@ -645,34 +689,47 @@ fun line_row_style{nD1,tD1:nat}(d: !DocOf(nD1, tD1), key: VisualKey, line: int):
         else
             KNone
     val @(snum, sden) = doc_heading_scale_of(hk)
+    val px = key.px
 in
-    if prev andalso igt(snum, sden) then let
-        val rpx = imax(1, imin(96, idiv(imul(key.px, snum), sden)))
-        val rh = imax(1, idiv(imul(key.height, rpx), imax(1, key.px)))
-        val rasc = imax(1, idiv(imul(key.ascent, rpx), imax(1, key.px)))
-    in
-        @{px = rpx, height = rh, ascent = rasc, top = doc_heading_line_top_pad(line, hk)}
-    end else
-        @{px = key.px, height = key.height, ascent = key.ascent, top = 0}
+    if prev andalso igt(snum, sden) then (
+        if px >= 1 then let
+            val rpx = heading_px(px, snum, sden)
+        in
+            @{
+                px = rpx,
+                height = scaled_extent(key.height, rpx, px),
+                ascent = scaled_extent(key.ascent, rpx, px),
+                top = doc_heading_line_top_pad(line, hk)
+            }
+        end else
+        (* a size of 0 scales as one pixel *)
+        @{
+            px = 1,
+            height = max(1, key.height),
+            ascent = max(1, key.ascent),
+            top = doc_heading_line_top_pad(line, hk)
+        }
+    ) else
+        @{px = px, height = key.height, ascent = key.ascent, top = 0}
 end
 
-fun wrap_projected_line(
+fun wrap_projected_line{a,b:nat | a <= b; b <= SZ_MAX}(
     f: !Font,
     rows: &VisualRows >> _,
     line: int,
-    a: int,
-    b: int,
+    a: int(a),
+    b: int(b),
     target_w: int,
     rs: RowStyle,
     scratch: &Buf >> _
 ): bool = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, text, a, isub(b, a))
+    val () = buf_append_at(scratch, text, a, b - a)
     val old_px = font_get_px(f)
     val () = font_set_px_val(f, rs.px)
     val stored =
-        case+ font_text_paragraph_analysis(f, scratch, isub(b, a)) of
+        case+ font_text_paragraph_analysis(f, scratch, b - a) of
         | ~NativeAnalysisRejected(error) => append_known(rows, a, b, line, 0, 0, rs)
         | ~NativeAnalysisAccepted(analysis) =>
             wrap_analyzed(f, rows, analysis, scratch, line, a, b, target_w, rs)
@@ -684,8 +741,8 @@ end
 implement visual_wrap_line_input(d, rows, line, cur) = let
     val st = doc_line_start(d, line)
     val raw = (
-        if ilt(iadd(line, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(line, 1))
+        if line + 1 < doc_nlines(d) then
+            doc_line_start(d, line + 1)
         else
             doc_text_len(d)
     ): [s:nat] int(s)
@@ -710,8 +767,8 @@ implement visual_wrap_line_input(d, rows, line, cur) = let
     val @(ok_b, b0) = visual_rows_offset(rows, en)
     (* A source position outside the projection map is reported as mapped=false; a, b are then 0. *)
     val mapped = ok_a andalso ok_b
-    val a = (if mapped then a0 else 0)
-    val b = (if mapped then b0 else 0)
+    val a = (if mapped then a0 else 0): Sz
+    val b = (if mapped then b0 else 0): Sz
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val nn = doc_node_count(d)
     val () = cur := advance_wrap_cursor(d, nn, cur, st)
@@ -721,7 +778,7 @@ in
     @{
         line = line,
         a = a,
-        b = imax(a, b),
+        b = max(a, b),
         target = line_target_width_kind(k, key.width),
         style = line_row_style(d, key, line),
         shaped = mapped andalso igt(b, a) andalso in_scope,
@@ -791,11 +848,11 @@ fun one_input(
                 @(0, stored)
             end
 
-fun one{nD1,tD1:nat}(
+fun one{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
-    line: int,
+    line: int(l),
     cur: &int >> _,
     scratch: &Buf >> _,
     fill: RowsFill
@@ -832,16 +889,6 @@ fun no_lines(): VisualWrapped = let
     val z: [c:nat] int(c) = 0
 in
     @{count = z, first = 0, last = ~1}
-end
-
-(* Sets the length of b to n; a negative n is rejected visibly and the length stays. *)
-fun extend_to(b: &Buf >> _, n: int): void = let
-    val k = tab_ix(n)
-in
-    if k >= 0 then
-        buf_extend(b, k)
-    else
-        println!("event=visual_buffer status=rejected reason=negative_length length=", n)
 end
 
 (* No row could be stored (the row table is full, or a line lies outside the projection map): the
@@ -919,16 +966,16 @@ implement visual_wrap_build(f, r, d, rows, rows_fill) = fill(f, r, d, rows, rows
 (* Old line j: its rows [first, first + count), projected span [a, b) and first row; found = false
    when the line is outside the old table, has no rows or still holds a placeholder. A found line
    has rows: found implies count > 0. *)
-typedef OldLineOf(k:bool,c:int) = @{
+typedef OldLineOf(k:bool,f:int,c:int) = @{
     found = bool(k),
-    first = int,
+    first = int(f),
     count = int(c),
-    a = int,
-    b = int,
+    a = Sz,
+    b = Sz,
     head = VisualRow
 }
 
-typedef OldLine = [k:bool][c:int | ~k || c > 0] OldLineOf(k, c)
+typedef OldLine = [k:bool][f,c:nat | f + c <= VISUAL_ROW_MAX_S; ~k || c > 0] OldLineOf(k, f, c)
 
 fun no_old_line(): OldLine = let
     val row: VisualRow = @{
@@ -947,37 +994,41 @@ in
     @{found = false, first = 0, count = 0, a = 0, b = 0, head = row}
 end
 
-fun old_of{k:bool}{c:int | ~k || c > 0}(
-    found: bool(k),
-    first: int,
-    count: int(c),
-    head: VisualRow,
-    tail: VisualRow
+(* The rows first .. next - 1 of an old line: a line is found when it has rows, both its first and
+   its last row are stored and the first is not a placeholder. *)
+fun old_span{p,q:nat | p <= VISUAL_ROW_MAX_S; q <= VISUAL_ROW_MAX_S}(
+    old: !VisualRows,
+    first: int(p),
+    next: int(q)
 ): OldLine =
-    @{found = found, first = first, count = count, a = head.start, b = tail.finish, head = head}
+    if next <= first then
+        no_old_line()
+    else let
+        val @(ok_head, head) = visual_rows_at(old, first)
+        val @(ok_tail, tail) = visual_rows_at(old, next - 1)
+        val settled = ine(head.width, ROW_PENDING_WIDTH)
+    in
+        if ok_head andalso ok_tail andalso settled then
+            @{
+                found = true,
+                first = first,
+                count = next - first,
+                a = head.start,
+                b = tail.finish,
+                head = head
+            }
+        else
+            no_old_line()
+    end
 
-(* The row count next - first is parsed once: a line is found when it has rows, both its first
-   and its last row are stored and the first is not a placeholder. *)
-fun old_span(old: !VisualRows, first: int, next: int): OldLine = let
-    val @(ok_head, head) = visual_rows_at(old, first)
-    val @(ok_tail, tail) = visual_rows_at(old, isub(next, 1))
-    val settled = ine(head.width, ROW_PENDING_WIDTH)
-    val count = tab_ix(isub(next, first))
-in
-    if count <= 0 then
-        old_of(false, first, count, head, tail)
-    else if ok_head andalso ok_tail andalso settled then
-        old_of(true, first, count, head, tail)
-    else
-        old_of(false, first, count, head, tail)
-end
-
-fun old_line(old: !VisualRows, j: int): OldLine =
-    if not(ige(j, 0) andalso ilt(j, visual_rows_lines(old))) then
+fun old_line{j:int}(old: !VisualRows, j: int(j)): OldLine =
+    if j < 0 then
+        no_old_line()
+    else if j >= visual_rows_lines(old) then
         no_old_line()
     else let
         val @(ok_first, first) = visual_rows_first(old, j)
-        val @(ok_next, next) = visual_rows_first(old, iadd(j, 1))
+        val @(ok_next, next) = visual_rows_first(old, j + 1)
     in
         if ok_first andalso ok_next then
             old_span(old, first, next)
@@ -993,15 +1044,15 @@ fun same_style(row: VisualRow, style: VisualRowStyle): bool =
 
 (* Every input of the shaping is equal: wrap target, style and the projected bytes. Equal
    implies found. *)
-fun same_input{k:bool}{c:int}(
+fun same_input{k:bool}{f,c:int}(
     old: !VisualRows,
     rows: !VisualRows,
     j: int,
-    o: OldLineOf(k, c),
+    o: OldLineOf(k, f, c),
     input: VisualLineInput
 ): [e:bool | ~e || k] bool(e) = let
     val @(stored, target) = visual_rows_target(old, j)
-    val length = isub(input.b, input.a)
+    val length = input.b - input.a
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
@@ -1010,7 +1061,7 @@ in
     else if stored
         andalso ieq(target, line_target(input))
         andalso same_style(o.head, input.style)
-        andalso ieq(isub(o.b, o.a), length)
+        andalso ieq(o.b - o.a, length)
         andalso buf_range_eq(old_text, o.a, text, input.a, length)
     then
         true
@@ -1019,11 +1070,14 @@ in
 end
 
 (* equal implies the old line was found, so it has rows. *)
-typedef LineMatch = [e,k:bool][c:int | ~e || k; ~k || c > 0] @{
+typedef LineMatch = [e,k:bool][f,c:nat | f + c <= VISUAL_ROW_MAX_S; ~e || k; ~k || c > 0] @{
     equal = bool(e),
     line = int,
-    old = OldLineOf(k, c)
+    old = OldLineOf(k, f, c)
 }
+
+(* A difference of two sizes: of two positions, or of two line counts. *)
+typedef SizeShift = [v:int | ~SZ_MAX <= v; v <= SZ_MAX] int(v)
 
 (* The old line at the same index or, past inserted or removed lines, `shift` lines on. Equality
    of the inputs decides; the position only proposes a candidate. *)
@@ -1031,10 +1085,10 @@ fun matched(
     old: !VisualRows,
     rows: !VisualRows,
     input: VisualLineInput,
-    shift: int
+    shift: SizeShift
 ): LineMatch = let
     val near = old_line(old, input.line)
-    val far = iadd(input.line, shift)
+    val far = input.line + shift
 in
     if same_input(old, rows, input.line, near, input) then
         @{equal = true, line = input.line, old = near}
@@ -1050,27 +1104,57 @@ in
     end
 end
 
-fun moved_row(row: VisualRow, delta: int, line: int): VisualRow =
-    @{
-        start = iadd(row.start, delta),
-        finish = iadd(row.finish, delta),
-        width = row.width,
-        line = line,
-        ordinal = row.ordinal,
-        px = row.px,
-        height = row.height,
-        ascent = row.ascent,
-        top = row.top,
-        indent = row.indent
-    }
+(* The position delta further, or ~1 when that is no position. *)
+fun moved_to(p: Sz, delta: SizeShift): [k:int | ~1 <= k; k <= SZ_MAX] int(k) = let
+    val q = p + delta
+in
+    if q < 0 then
+        ~1
+    else if q <= SZ_MAX_VALUE then
+        q
+    else
+        ~1
+end
 
-(* False: the row table filled up (VISUAL_ROW_MAX_COUNT). *)
-fun carry_rows{n:nat} .<n>. (
+(* False: the row table is full, or the moved row lies outside the positions. *)
+fun append_moved(
+    rows: &VisualRows >> VisualRows,
+    row: VisualRow,
+    delta: SizeShift,
+    line: int
+): bool = let
+    val start = moved_to(row.start, delta)
+    val finish = moved_to(row.finish, delta)
+in
+    if start < 0 then
+        false
+    else if finish < 0 then
+        false
+    else
+        visual_rows_append(
+            rows,
+            @{
+                start = start,
+                finish = finish,
+                width = row.width,
+                line = line,
+                ordinal = row.ordinal,
+                px = row.px,
+                height = row.height,
+                ascent = row.ascent,
+                top = row.top,
+                indent = row.indent
+            }
+        )
+end
+
+(* False: a row could not be stored (append_moved). *)
+fun carry_rows{n,i:nat | i + n <= VISUAL_ROW_MAX_S} .<n>. (
     left: int(n),
     old: !VisualRows,
     rows: &VisualRows >> VisualRows,
-    r: int,
-    delta: int,
+    r: int(i),
+    delta: SizeShift,
     line: int
 ): bool =
     if left = 0 then
@@ -1078,37 +1162,53 @@ fun carry_rows{n:nat} .<n>. (
     else let
         val @(ok, row) = visual_rows_at(old, r)
     in
-        if ok andalso visual_rows_append(rows, moved_row(row, delta, line)) then
-            carry_rows(left - 1, old, rows, iadd(r, 1), delta, line)
+        if ok andalso append_moved(rows, row, delta, line) then
+            carry_rows(left - 1, old, rows, r + 1, delta, line)
         else
             false
     end
 
-(* The paragraph analysis moves with its line; its base is the projected line start. *)
-fun carry_paragraph(old: !VisualRows, rows: !VisualRows, j: int, line: int, delta: int): void = let
+(* A paragraph analysis whose base (the projected line start) is moved by delta; one moved outside
+   the positions is dropped, and its line is analysed again when it is needed. *)
+fun paragraph_moved(p: VisualParagraph, delta: SizeShift): Option_vt(VisualParagraph) = let
+    val+ ~VisualParagraph(analysis, base, length, bytes) = p
+    val at = moved_to(base, delta)
+in
+    if at >= 0 then
+        Some_vt(VisualParagraph(analysis, at, length, bytes))
+    else let
+        val () = visual_paragraph_dispose(VisualParagraph(analysis, base, length, bytes))
+    in
+        None_vt()
+    end
+end
+
+(* The paragraph analysis moves with its line. *)
+fun carry_paragraph(
+    old: !VisualRows,
+    rows: !VisualRows,
+    j: int,
+    line: int,
+    delta: SizeShift
+): void = let
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
     case+ visual_paragraph_take(old_plans, j) of
     | ~None_vt() => ()
-    | ~Some_vt(p) => let
-            val+ ~VisualParagraph(analysis, base, length, bytes) = p
-        in
-            visual_paragraph_put(
-                plans,
-                line,
-                VisualParagraph(analysis, iadd(base, delta), length, bytes)
-            )
-        end
+    | ~Some_vt(p) =>
+        case+ paragraph_moved(p, delta) of
+        | ~None_vt() => ()
+        | ~Some_vt(moved) => visual_paragraph_put(plans, line, moved)
 end
 
 (* A plan names its row by index: it moves with the row from index r of `from` to index `to`. *)
-fun move_plans{n:nat} .<n>. (
+fun move_plans{n,i,k:nat | i + n <= VISUAL_ROW_MAX_S; k + n <= VISUAL_ROW_MAX_S} .<n>. (
     left: int(n),
     from: !VisualPlans,
-    r: int,
+    r: int(i),
     into: !VisualPlans,
-    to: int
+    to: int(k)
 ): void =
     if left = 0 then
         ()
@@ -1118,23 +1218,8 @@ fun move_plans{n:nat} .<n>. (
             | ~None_vt() => ()
             | ~Some_vt(layout) => visual_plans_put(into, to, layout)
     in
-        move_plans(left - 1, from, iadd(r, 1), into, iadd(to, 1))
+        move_plans(left - 1, from, r + 1, into, to + 1)
     end
-
-fun move_plans_checked(
-    count: int,
-    from: !VisualPlans,
-    r: int,
-    into: !VisualPlans,
-    to: int
-): void = let
-    val n = tab_ix(count)
-in
-    if n >= 0 then
-        move_plans(n, from, r, into, to)
-    else
-        ()
-end
 
 fun carry_shaped(
     old: !VisualRows,
@@ -1143,7 +1228,7 @@ fun carry_shaped(
     m: LineMatch
 ): @(Placeholders, bool) =
     if m.equal then let
-        val delta = isub(input.a, m.old.a)
+        val delta = input.a - m.old.a
         val stored = carry_rows(m.old.count, old, rows, m.old.first, delta, input.line)
         val () = carry_paragraph(old, rows, m.line, input.line, delta)
     in
@@ -1155,7 +1240,7 @@ fun carry_shaped(
         @((if stored then 1 else 0): Placeholders, stored)
     end
 
-fun row_total(rows: !VisualRows): int = let
+fun row_total(rows: !VisualRows): RowCount = let
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
     n
@@ -1163,24 +1248,24 @@ end
 
 (* A line whose inputs are equal holds the same rows: when it got as many rows as before, the
    plan of each old row moves to the row at the same ordinal (any other line keeps none). *)
-fun carry_line_plans(old: !VisualRows, rows: !VisualRows, m: LineMatch, first: int): void = let
+fun carry_line_plans(old: !VisualRows, rows: !VisualRows, m: LineMatch, first: RowCount): void = let
     val+ VisualRows(old_text, old_map, old_lines, old_data, old_n, old_key, old_plans) = old
     val+ VisualRows(text, map, lines, data, n, key, plans) = rows
 in
     if not(m.equal) then
         ()
-    else if ieq(isub(n, first), m.old.count) then
+    else if n - first = m.old.count then
         move_plans(m.old.count, old_plans, m.old.first, plans, first)
     else
         ()
 end
 
-fun carry_line{nD1,tD1:nat}(
+fun carry_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     old: !VisualRows,
-    line: int,
-    shift: int,
+    line: int(l),
+    shift: SizeShift,
     cur: &int >> _
 ): @(Placeholders, bool) = let
     val input = visual_wrap_line_input(d, rows, line, cur)
@@ -1212,7 +1297,7 @@ fun carry_lines{nD1,tD1:nat}{N,l:nat | l <= N; N <= DOC_LINE_MAX}{p:nat | p + l 
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     old: !VisualRows,
-    shift: int,
+    shift: SizeShift,
     cur: &int >> _,
     pending: int(p)
 ): [q:nat | q <= N] int(q) =
@@ -1253,13 +1338,13 @@ end
 fun line_pair_in{c,k:nat | k < DOC_LINE_MAX}(
     lines: &BufN(c) >> BufN(c2),
     k: int(k)
-): #[c2:nat] @(int, int) = let
+): #[c2:nat] @(I32, I32) = let
     val () = bufn_reserve(lines, 4 * k + 8)
 in
     @(bufn_get32(lines, k), bufn_get32(lines, k + 1))
 end
 
-fun line_pair{k:nat | k < DOC_LINE_MAX}(lines: &Buf >> _, k: int(k)): @(int, int) = let
+fun line_pair{k:nat | k < DOC_LINE_MAX}(lines: &Buf >> _, k: int(k)): @(I32, I32) = let
     val () = buf_index_var(lines)
     val r = line_pair_in(lines, k)
     val () = buf_unindex_var(lines)
@@ -1267,31 +1352,79 @@ in
     r
 end
 
+(* The rows first .. first + count - 1 of a row table, as two stored words name them: count = ~1
+   when the words are no such range (no writer stores them so). *)
+typedef RowRange = [f:nat][c:int | ~1 <= c; f + c <= VISUAL_ROW_MAX_S] @{
+    first = int(f),
+    count = int(c)
+}
+
+fun no_range(): RowRange = @{first = 0, count = ~1}
+
+fun row_range{f,c:int}(first: int(f), count: int(c)): RowRange =
+    if first < 0 then
+        no_range()
+    else if count < 0 then
+        no_range()
+    else if first > VISUAL_ROW_MAX_COUNT then
+        no_range()
+    else if count > VISUAL_ROW_MAX_COUNT - first then
+        no_range()
+    else
+        @{first = first, count = count}
+
+(* The same from the first row and the row after the last. *)
+fun row_range_to(first: I32, next: I32): RowRange =
+    if first < 0 then
+        no_range()
+    else if next < first then
+        no_range()
+    else
+        row_range(first, next - first)
+
+(* The records first .. first + count - 1 of source, copied behind the n records of data. *)
+fun records_append{n,f,c:nat | n + c <= VISUAL_ROW_MAX_S; f + c <= VISUAL_ROW_MAX_S}(
+    data: &Buf >> _,
+    n: int(n),
+    source: !Buf,
+    first: int(f),
+    count: int(c)
+): void = let
+    val () = buf_ensure(data, 40 * (n + count))
+in
+    buf_copy_range(data, 40 * n, source, 40 * first, 40 * count)
+end
+
+(* Line `line` takes its old rows and their plans. False: they do not fit the table. *)
 fun copy_line{k:nat | k < DOC_LINE_MAX}(
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
     old_data: !Buf,
     old_slots: !VisualPlans,
     line: int(k)
-): void = let
+): bool = let
     val pair = line_pair(old_lines, line)
-    val first = pair.0
-    val count = isub(pair.1, first)
+    val span = row_range_to(pair.0, pair.1)
     val () = visual_rows_close_line(rows, line)
-    val+ ~VisualRows(t, m, l, data0, n, k, plans) = rows
-    var data: Buf = data0
-    val row_bytes = VISUAL_ROW_WORDS * WORD32_BYTES
-    val () = buf_ensure(data, imul(iadd(n, count), row_bytes))
-    val () = buf_copy_range(
-        data,
-        imul(n, row_bytes),
-        old_data,
-        imul(first, row_bytes),
-        imul(count, row_bytes)
-    )
-    val () = move_plans_checked(count, old_slots, first, plans, n)
+    val+ @VisualRows(t, m, l, data, n, k, plans) = rows
+    val at = n
 in
-    rows := VisualRows(t, m, l, data, iadd(n, count), k, plans)
+    if span.count < 0 then let
+        prval () = fold@(rows)
+    in
+        false
+    end else if span.count > VISUAL_ROW_MAX_COUNT - at then let
+        prval () = fold@(rows)
+    in
+        false
+    end else let
+        val () = records_append(data, at, old_data, span.first, span.count)
+        val () = move_plans(span.count, old_slots, span.first, plans, at)
+        val () = n := at + span.count
+        prval () = fold@(rows)
+    in
+        true
+    end
 end
 
 (* The first line is always shaped; the next ones while fewer than the budget were shaped. *)
@@ -1300,7 +1433,7 @@ fun within_budget(budget: WrapBudget, wrapped: int): bool =
 
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
-fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: int, line: int): bool =
+fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: RowCount, line: int): bool =
     case+ visual_lines_pending(old_lines, old_data, old_n, line) of
     | LinePending() => true
     | LineSettled() => false
@@ -1312,11 +1445,11 @@ fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: int, line
         end
 
 (* A chosen line is shaped in place (false: the row table filled up). *)
-fun shape_line{nD1,tD1:nat}(
+fun shape_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
-    line: int,
+    line: int(l),
     cur: &int >> _,
     scratch: &Buf >> _
 ): bool = let
@@ -1340,7 +1473,7 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
     old_lines: &Buf >> _,
     old_data: &Buf >> _,
     old_slots: !VisualPlans,
-    old_n: int,
+    old_n: RowCount,
     range: VisualLineRange,
     budget: WrapBudget,
     cur: &int >> _,
@@ -1365,11 +1498,8 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
         val stored: bool =
             if chosen then
                 shape_line(f, d, rows, line, cur, scratch)
-            else let
-                val () = copy_line(rows, old_lines, old_data, old_slots, line)
-            in
-                true
-            end
+            else
+                copy_line(rows, old_lines, old_data, old_slots, line)
         val () = if stored then () else rows_full()
         val full_next = if stored then full else true
     in
@@ -1545,32 +1675,27 @@ fun segment_key(): VisualKey =
         build = 0
     }
 
-fun append_words(out: &Buf >> _, data: !Buf, words: int): void = let
-    val at = buf_len(out)
-    val bytes = imul(words, WORD32_BYTES)
-    val () = buf_ensure(out, iadd(at, bytes))
-    val () = buf_copy_range(out, at, data, 0, bytes)
+(* The row records of the table, appended to out: the data table holds them (the reserve states it
+   and never grows). *)
+fun records_out(out: &Buf >> _, rows: &VisualRows >> VisualRows): void = let
+    val+ @VisualRows(t, m, l, data, count, key, plans) = rows
+    val bytes = 40 * count
+    val () = buf_index_var(data)
+    val () = bufn_reserve(data, bytes)
+    val () = buf_append_range(out, data, 0, bytes)
+    val () = buf_unindex_var(data)
+    prval () = fold@(rows)
 in
-    extend_to(out, iadd(at, bytes))
+    ()
 end
 
 implement visual_wrap_segment(f, text, length, target, style, out, complete) = let
-    val bad = ilt(length, 0)
-    val () =
-        if bad then
-            println!(
-                "event=visual_wrap_segment status=rejected reason=negative_length length=",
-                length
-            )
-        else
-            ()
-    val n = if bad then 0 else length
-    var copy = buf_make(imax(1, n))
-    val () = buf_append_at(copy, text, 0, n)
+    var copy = buf_make(max(1, length))
+    val () = buf_append_at(copy, text, 0, length)
     var lines = buf_make(3 * WORD32_BYTES)
     val () = buf_zero(lines)
     val () = buf_extend(lines, 12)
-    var rows = VisualRows(
+    var rows: VisualRows = VisualRows(
         copy,
         buf_make(WORD32_BYTES),
         lines,
@@ -1581,16 +1706,11 @@ implement visual_wrap_segment(f, text, length, target, style, out, complete) = l
     )
     var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
     val () = performance_note(PERF_WRAP_LINES, 1)
-    val shaped = wrap_projected_line(f, rows, 0, 0, n, target, style, scratch)
-    val stored = shaped andalso not(bad)
+    val shaped = wrap_projected_line(f, rows, 0, 0, length, target, style, scratch)
     val () = buf_free(scratch)
+    val () = complete := shaped
+    val () = if shaped then records_out(out, rows) else ()
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
-    val () = complete := stored
-    val () =
-        if stored then
-            append_words(out, data, imul(count, VISUAL_ROW_WORDS))
-        else
-            ()
     val paragraph = visual_paragraph_take(plans, 0)
     val () = visual_rows_dispose(rows)
 in
@@ -1655,89 +1775,83 @@ in
     count
 end
 
+(* A row word relative to the line, moved to the line's start a. A word that is no position (no
+   row is written with one) is reported and stays: the row is then rejected when it is read. *)
+fun lifted(v: I32, a: Sz): int =
+    if v < 0 then let
+        val () = println!("event=visual_shaped status=rejected reason=broken_row value=", v)
+    in
+        v
+    end else if v <= SZ_MAX_VALUE then
+        v + a
+    else
+        v
+
 (* Row r owns words 10r .. 10r + 9 (VISUAL_ROW_WORDS = 10, 40 bytes); the caller proved 40 * (r + left) <= c once for the span. *)
 fun shift_rows{c,n,r:nat | 40 * (r + n) <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     out: !BufN(c),
     row: int(r),
-    a: int,
+    a: Sz,
     line: int
 ): void =
     if left = 0 then
         ()
     else let
-        val () = bufn_set32(
-            out,
-            10 * row + VISUAL_ROW_START,
-            iadd(a, bufn_get32(out, 10 * row + VISUAL_ROW_START))
-        )
-        val () = bufn_set32(
-            out,
-            10 * row + VISUAL_ROW_FINISH,
-            iadd(a, bufn_get32(out, 10 * row + VISUAL_ROW_FINISH))
-        )
+        val start = 10 * row + VISUAL_ROW_START
+        val finish = 10 * row + VISUAL_ROW_FINISH
+        val () = bufn_set32(out, start, lifted(bufn_get32(out, start), a))
+        val () = bufn_set32(out, finish, lifted(bufn_get32(out, finish), a))
         val () = bufn_set32(out, 10 * row + VISUAL_ROW_LINE, line)
     in
         shift_rows(left - 1, out, row + 1, a, line)
     end
 
-(* The row count of a result has no static bound (visual_shaped_add's face): the end of the span
-   is the checked sum and product, and the reserve states it once. *)
-fun shift_span{c,r,n:nat}(
-    out: &BufN(c) >> BufN(c2),
+(* The span r .. r + n - 1 of the table just appended: the reserve states that it is held. *)
+fun shift_rows_at{r,n:nat | 40 * (r + n) <= SZ_MAX + SZ_MAX}(
+    out: &Buf >> _,
     r: int(r),
     n: int(n),
-    a: int,
+    a: Sz,
     line: int
-): #[c2:nat] void = let
-    val () = bufn_reserve(out, g1int_mul(40, g1int_add(r, n)))
-in
-    shift_rows(n, out, r, a, line)
-end
-
-fun shift_rows_at{r,n:nat}(out: &Buf >> _, r: int(r), n: int(n), a: int, line: int): void = let
+): void = let
     val () = buf_index_var(out)
-    val () = shift_span(out, r, n, a, line)
+    val () = bufn_reserve(out, 40 * (r + n))
+    val () = shift_rows(n, out, r, a, line)
 in
     buf_unindex_var(out)
 end
 
-(* Line record (first, count) of line l: words 2l and 2l + 1. The line of the face has no static
-   bound, so the record's end is the checked product and sum; the reserve states it once. *)
-fun shaped_note_in{c,l:nat}(
+(* Line record (first, count) of line l: words 2l and 2l + 1; the reserve states its end once. *)
+fun shaped_note_in{c,l:nat | l < DOC_LINE_MAX}(
     index: &BufN(c) >> BufN(c2),
     line: int(l),
     first: int,
     count: int
 ): #[c2:nat] void = let
-    val () = bufn_reserve(index, g1int_add(g1int_mul(8, line), 8))
+    val () = bufn_reserve(index, 8 * line + 8)
     val () = bufn_set32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_FIRST, first)
 in
     bufn_set32(index, SHAPED_LINE_WORDS * line + SHAPED_LINE_COUNT, count)
 end
 
-fun shaped_note_at{l:nat}(index: &Buf >> _, line: int(l), first: int, count: int): void = let
+fun shaped_note{l:nat | l < DOC_LINE_MAX}(
+    index: &Buf >> _,
+    line: int(l),
+    first: int,
+    count: int
+): void = let
     val () = buf_index_var(index)
     val () = shaped_note_in(index, line, first, count)
 in
     buf_unindex_var(index)
 end
 
-(* A negative line is rejected visibly: nothing is recorded, so the line keeps no result. *)
-fun shaped_note(index: &Buf >> _, line: int, first: int, count: int): void = let
-    val k = tab_ix(line)
-in
-    if k >= 0 then
-        shaped_note_at(index, k, first, count)
-    else
-        println!("event=visual_shaped status=rejected reason=negative_line line=", line)
-end
-
 (* Line l of a document (l < DOC_LINE_MAX): its record's end 8l + 8 fits. *)
 fun shaped_line_in{c,l:nat | l < DOC_LINE_MAX}(
     index: &BufN(c) >> BufN(c2),
     line: int(l)
-): #[c2:nat] @(int, int) = let
+): #[c2:nat] @(I32, I32) = let
     val () = bufn_reserve(index, 8 * line + 8)
 in
     @(
@@ -1746,7 +1860,7 @@ in
     )
 end
 
-fun shaped_line{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)): @(int, int) = let
+fun shaped_line{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)): @(I32, I32) = let
     val+ @VisualShaped(rows, index, paragraphs, count, order) = shaped
     val () = buf_index_var(index)
     val r = shaped_line_in(index, line)
@@ -1759,20 +1873,15 @@ end
 fun shaped_paragraph(
     paragraphs: !VisualParagraphs,
     line: int,
-    a: int,
+    a: Sz,
     paragraph: Option_vt(VisualParagraph)
 ): void =
     case+ paragraph of
     | ~None_vt() => ()
-    | ~Some_vt(p) => let
-            val+ ~VisualParagraph(analysis, base, length, bytes) = p
-        in
-            visual_paragraphs_put(
-                paragraphs,
-                line,
-                VisualParagraph(analysis, iadd(base, a), length, bytes)
-            )
-        end
+    | ~Some_vt(p) =>
+        case+ paragraph_moved(p, a) of
+        | ~None_vt() => ()
+        | ~Some_vt(moved) => visual_paragraphs_put(paragraphs, line, moved)
 
 fun paragraph_drop(paragraph: Option_vt(VisualParagraph)): void =
     case+ paragraph of
@@ -1796,42 +1905,79 @@ in
     buf_unindex_var(order)
 end
 
-(* The row count is a natural number (visual_shaped_add parsed it); the first new row is the
-   current row total of the result table, a size over 40. *)
-fun shaped_add_rows{n:nat}(
+(* The rows of a range of source, behind the rows recorded so far. False: source does not hold the
+   range, nothing is recorded. *)
+fun shaped_add_rows{l:nat | l < DOC_LINE_MAX}{f,c:nat | f + c <= VISUAL_ROW_MAX_S}(
+    shaped: &VisualShaped >> _,
+    line: int(l),
+    a: Sz,
+    source: !Buf,
+    first: int(f),
+    count: int(c)
+): bool = let
+    val () = buf_index_borrow(source)
+in
+    if 40 * (first + count) <= bufn_len(source) then let
+        val+ @VisualShaped(rows, index, paragraphs, lines, order) = shaped
+        val start = buf_len(rows) / (VISUAL_ROW_WORDS * WORD32_BYTES)
+        val () = buf_append_range(rows, source, 40 * first, 40 * count)
+        val () = buf_unindex_borrow(source)
+        val () = shift_rows_at(rows, start, count, a, line)
+        val () = shaped_note(index, line, start, count)
+        val () = shaped_order_put(order, lines, line)
+        val () = lines := lines + 1
+        prval () = fold@(shaped)
+    in
+        true
+    end else let
+        val () = buf_unindex_borrow(source)
+    in
+        false
+    end
+end
+
+fun shaped_put_paragraph(
     shaped: &VisualShaped >> _,
     line: int,
-    a: int,
-    source: !Buf,
-    first: int,
-    count: int(n),
+    a: Sz,
     paragraph: Option_vt(VisualParagraph)
 ): void = let
     val+ @VisualShaped(rows, index, paragraphs, lines, order) = shaped
-    val start = buf_len(rows) / (VISUAL_ROW_WORDS * WORD32_BYTES)
-    val at = buf_len(rows)
-    val bytes = imul(imul(count, VISUAL_ROW_WORDS), WORD32_BYTES)
-    val () = buf_ensure(rows, iadd(at, bytes))
-    val () =
-        buf_copy_range(rows, at, source, imul(imul(first, VISUAL_ROW_WORDS), WORD32_BYTES), bytes)
-    val () = extend_to(rows, iadd(at, bytes))
-    val () = shift_rows_at(rows, start, count, a, line)
-    val () = shaped_note(index, line, start, count)
     val () = shaped_paragraph(paragraphs, line, a, paragraph)
-    val () = shaped_order_put(order, lines, line)
-    val () = lines := lines + 1
+    prval () = fold@(shaped)
 in
-    fold@(shaped)
+    ()
 end
 
-(* count < 0: the worker's row table filled up, so the line has no result (it stays pending). *)
-implement visual_shaped_add(shaped, line, a, source, first, count, paragraph) = let
-    val n = tab_ix(count)
+(* A result that names no line or no position, or rows its table does not hold, is rejected visibly:
+   the line keeps no result. *)
+fun shaped_reject(reason: string, line: int, paragraph: Option_vt(VisualParagraph)): void = let
+    val () = println!("event=visual_shaped status=rejected reason=", reason, " line=", line)
 in
-    if n < 0 then
+    paragraph_drop(paragraph)
+end
+
+(* count < 0: the worker's row table filled up, so the line has no result (it stays pending). The
+   words of a result are parsed here, once. *)
+implement visual_shaped_add(shaped, line, a, source, first, count, paragraph) = let
+    val span = row_range(first, tab_ix(count))
+in
+    if ilt(count, 0) then
         paragraph_drop(paragraph)
+    else if line < 0 then
+        shaped_reject("negative_line", line, paragraph)
+    else if line >= VISUAL_LINE_COUNT_BOUND - 1 then
+        shaped_reject("beyond_lines", line, paragraph)
+    else if a < 0 then
+        shaped_reject("negative_position", line, paragraph)
+    else if a > SZ_MAX_VALUE then
+        shaped_reject("beyond_text", line, paragraph)
+    else if span.count < 0 then
+        shaped_reject("no_row_range", line, paragraph)
+    else if shaped_add_rows(shaped, line, a, source, span.first, span.count) then
+        shaped_put_paragraph(shaped, line, a, paragraph)
     else
-        shaped_add_rows(shaped, line, a, source, first, n, paragraph)
+        shaped_reject("rows_outside_result", line, paragraph)
 end
 
 (* A document line (a natural number) has a record when its two words lie inside the index. *)
@@ -1853,30 +1999,33 @@ fun take_shaped{l:nat | l < DOC_LINE_MAX}(
     rows: &VisualRows >> VisualRows,
     shaped: !VisualShaped,
     line: int(l)
-): void = let
+): bool = let
     val line_rec = shaped_line(shaped, line)
-    val first = line_rec.0
-    val rowcount = line_rec.1
+    val span = row_range(line_rec.0, line_rec.1)
     val () = visual_rows_close_line(rows, line)
     val+ VisualShaped(source, index, paragraphs, count, order) = shaped
-    val+ ~VisualRows(t, m, l, data0, n, k, plans) = rows
-    var data: Buf = data0
-    val row_bytes = VISUAL_ROW_WORDS * WORD32_BYTES
-    val () = buf_ensure(data, imul(iadd(n, rowcount), row_bytes))
-    val () = buf_copy_range(
-        data,
-        imul(n, row_bytes),
-        source,
-        imul(first, row_bytes),
-        imul(rowcount, row_bytes)
-    )
-    val paragraph = visual_paragraphs_take(paragraphs, line)
-    val () =
-        case+ paragraph of
-        | ~None_vt() => ()
-        | ~Some_vt(p) => visual_paragraph_put(plans, line, p)
+    val+ @VisualRows(t, m, l, data, n, k, plans) = rows
+    val at = n
 in
-    rows := VisualRows(t, m, l, data, iadd(n, rowcount), k, plans)
+    if span.count < 0 then let
+        prval () = fold@(rows)
+    in
+        false
+    end else if span.count > VISUAL_ROW_MAX_COUNT - at then let
+        prval () = fold@(rows)
+    in
+        false
+    end else let
+        val () = records_append(data, at, source, span.first, span.count)
+        val () = n := at + span.count
+        val () =
+            case+ visual_paragraphs_take(paragraphs, line) of
+            | ~None_vt() => ()
+            | ~Some_vt(p) => visual_paragraph_put(plans, line, p)
+        prval () = fold@(rows)
+    in
+        true
+    end
 end
 
 (* The lines nlines - left .. nlines - 1 are left; `count` lines were taken so far (at most the
@@ -1888,7 +2037,7 @@ fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
     old_lines: &Buf >> _,
     old_data: &Buf >> _,
     old_slots: !VisualPlans,
-    old_n: int,
+    old_n: RowCount,
     shaped: !VisualShaped,
     count: int(c),
     first: int,
@@ -1904,7 +2053,8 @@ fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
             old_line_pending(old_lines, old_data, old_n, line) andalso shaped_has(shaped, line)
     in
         if chosen then let
-            val () = take_shaped(rows, shaped, line)
+            val stored = take_shaped(rows, shaped, line)
+            val () = if stored then () else rows_full()
         in
             apply_lines(
                 left - 1,
@@ -1920,7 +2070,8 @@ fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
                 line
             )
         end else let
-            val () = copy_line(rows, old_lines, old_data, old_slots, line)
+            val stored = copy_line(rows, old_lines, old_data, old_slots, line)
+            val () = if stored then () else rows_full()
         in
             apply_lines(
                 left - 1,

@@ -66,12 +66,12 @@ in
     buf_free(out)
 end
 
-fun shape_pending{nD1,tD1:nat}{n:nat} .<n>. (
+fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     left: int(n),
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    line: int,
+    line: int(l),
     cur: &int >> _,
     scratch: &Buf >> _,
     shaped: &VisualShaped >> _

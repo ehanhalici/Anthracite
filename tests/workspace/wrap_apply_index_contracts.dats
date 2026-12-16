@@ -68,12 +68,12 @@ in
 end
 
 (* Every pending line of the `left` lines from `line` on, below `stop`, is shaped into `shaped`. *)
-fun shape_pending{nD1,tD1:nat}{n:nat} .<n>. (
+fun shape_pending{nD1,tD1:nat}{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
     left: int(n),
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
-    line: int,
+    line: int(l),
     stop: int,
     cur: &int >> _,
     scratch: &Buf >> _,

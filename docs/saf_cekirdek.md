@@ -393,6 +393,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Bileşenler genişliği, yüksekliği, iç boşluğu ve simge boyunu tipli alır (`UiLen`, `UiPad`, `PxNat`);
     negatif iç boşluğun iki günlüğü (`ui_draw_fitted`) ve negatif uzunluğunki (`fit_str_bytes`) kalktı.
     Metni olmayan ya da yeri kalmayan kutu bir şey çizmez. `x`/`y` çağıranlar tiplenene kadar düz `int`.
+  - Görsel satır tablosu (`visual_rows`): satır sayısı, konumlar, yükseklik ve taban çizgisi tipli. Kayıt
+    okunurken bir kez denetlenir; hiçbir yazıcının üretmediği bozuk kayıt `broken_record` ile günlüklenir ve
+    satır yok sayılır. Birleştirmede tabloya sığmayan satır kopyalanmaz, `rows_full` günlüğü yazılır
+    (önceden `int` taşardı). İşçi sonucu, adlandırdığı satır, konum ve satır aralığı geçerliyse kaydedilir.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

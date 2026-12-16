@@ -20,6 +20,9 @@ macdef PX_MIN_VALUE = ~16777216
    most 8 * PX_MAX in size, so two of them still add without overflow. *)
 stadef PX_SUM_MAX = 134217728
 
+(* The same bound as a value, for the one run-time test that admits a stored extent. *)
+macdef PX_SUM_MAX_VALUE = 134217728
+
 typedef PxSum = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX] int(v)
 typedef PxSumNat = [v:nat | v <= PX_SUM_MAX] int(v)
 typedef PxSumPos = [v:pos | v <= PX_SUM_MAX] int(v)

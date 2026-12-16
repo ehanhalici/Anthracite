@@ -25,9 +25,9 @@ macdef MAX_QUERY_PIXELS = 33554431
 fun fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _): FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, text, row.start, isub(row.finish, row.start))
+    val () = buf_append_at(scratch, text, row.start, row.finish - row.start)
 in
-    font_text_row_plan(f, scratch, isub(row.finish, row.start))
+    font_text_row_plan(f, scratch, row.finish - row.start)
 end
 
 fun from_paragraph(
@@ -37,7 +37,7 @@ fun from_paragraph(
     paragraph: VisualParagraph
 ): FontSpanRead = let
     val+ VisualParagraph(analysis, base, length, bytes) = paragraph
-    val result = font_text_line_plan(f, analysis, isub(row.start, base), isub(row.finish, base))
+    val result = font_text_line_plan(f, analysis, row.start - base, row.finish - base)
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = visual_paragraph_put(plans, row.line, paragraph)
 in
@@ -159,7 +159,7 @@ fun queried(
                 imin(MAX_QUERY_PIXELS, imax(0, isub(query.value, base))),
                 SHAPE_UNITS_PER_PIXEL
             ))
-    val value = font_span_text_hit(layout, local_query, isub(row.finish, row.start))
+    val value = font_span_text_hit(layout, local_query, row.finish - row.start)
 in
     @{base = base, value = value}
 end

@@ -57,7 +57,7 @@ in
         @{x = colx, y = oy}
     else let
         val () = font_set_px_val(f, row.px)
-        val hit = visual_plan_query(f, rows, i, colx, QueryCaret(isub(at, row.start)), scratch)
+        val hit = visual_plan_query(f, rows, i, colx, QueryCaret(at - row.start), scratch)
     in
         @{
             x = iadd(hit.base, hit.value),
@@ -173,7 +173,7 @@ fun click{nD1,tD1:nat}(
     (* clamp: a click above the first row of its line (y above the document top) lands on the first row *)
     val rel_y = imax(0, isub(isub(yy, doc_line_y(d, li)), row0.top))
     val @(ok_count, line_rows) = visual_rows_count(rows, li)
-    val ordinal = imin(isub(line_rows, 1), idiv(rel_y, imax(1, row0.height)))
+    val ordinal = imin(line_rows - 1, idiv(rel_y, imax(1, row0.height)))
     val index = iadd(base_i, ordinal)
     val @(ok_row, row) = visual_rows_at(rows, index)
 in

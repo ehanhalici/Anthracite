@@ -384,7 +384,8 @@ fun doc_line_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
 (* The line's y and step as document coordinates. *)
 fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
-fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat] int(l)
+(* The line holding the byte off: a line of the table, or 0. *)
+fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat | l < DOC_LINE_MAX] int(l)
 (* doc_line_of(d, off) found by walking forward from `line`: a sweep over offsets that do not
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
    search per offset. An offset before the start of `line`, or a line outside the table, is

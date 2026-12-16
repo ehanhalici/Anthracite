@@ -164,13 +164,10 @@ in
         unbroken(flags, advances, length)
 end
 
-implement font_span_wrap_metrics(layout, length) = let
-    val s = airlock_int(length)
-in
-    if s < 0 then
+implement font_span_wrap_metrics(layout, length) =
+    if length < 0 then
         WrapMetricsRefused()
-    else if s <= 536870910 then
-        WrapMetricsReady(s, font_span_wrap_tables(layout, s))
+    else if length <= 536870910 then
+        WrapMetricsReady(length, font_span_wrap_tables(layout, length))
     else
         WrapMetricsRefused()
-end

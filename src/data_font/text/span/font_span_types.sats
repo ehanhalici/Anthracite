@@ -94,10 +94,10 @@ datavtype FontSpanRead =
 datavtype WrapTablesOf(n:int) =
     {n,c,d:nat | n + 1 <= c; 4 * n + 4 <= d} WrapTables(n) of (BufN(c), BufN(d))
 
-(* Refused: the source is longer than the tables can address (or negative); the
+(* The tables of a source of k bytes. Refused: the source is longer than the tables can address (or negative); the
    caller lays the text out without a break table. *)
-datavtype WrapMetrics =
-      {n:nat} WrapMetricsReady of (int(n), WrapTablesOf(n))
-    | WrapMetricsRefused of ()
+datavtype WrapMetrics(k:int) =
+    | {n:nat} WrapMetricsReady(n) of (int(n), WrapTablesOf(n))
+    | WrapMetricsRefused(k) of ()
 
 macdef WRAP_PREFIX_MAX_SOURCE_BYTES = 536870910
