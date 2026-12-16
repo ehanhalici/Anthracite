@@ -2,14 +2,18 @@
 
 (* Row n - left and the rows after it (the measure left), y the top of that row: the row under
    py, or ~1 when none is. *)
-fun vault_row_at_loop{left,n:nat | left <= n} .<left>. (
+fun vault_row_at_loop
+    {left,n:nat | left <= n; n <= 8}
+    {t:int | ~VAULT_PX_MAX <= t; t <= VAULT_PX_MAX + VAULT_ROWS_Y_MAX + (n - left) * VAULT_ROW_MAX}
+    .<left>.
+(
     left: int(left),
     n: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
     g: VaultGeo,
-    y: int,
+    y: int(t),
     py: int
 ): [k:int | ~1 <= k; k < n] int(k) =
     if left = 0 then
@@ -18,7 +22,7 @@ fun vault_row_at_loop{left,n:nat | left <= n} .<left>. (
         val vi = arith_sub(n, left)
         val hgt = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     in
-        if ige(py, y) andalso ilt(py, iadd(y, hgt)) then
+        if ige(py, y) andalso ilt(py, arith_add(y, hgt)) then
             vi
         else
             vault_row_at_loop(
@@ -28,7 +32,7 @@ fun vault_row_at_loop{left,n:nat | left <= n} .<left>. (
                 r,
                 s,
                 g,
-                iadd(iadd(y, hgt), VAULT_DIALOG_ROW_GAP),
+                arith_add(arith_add(y, hgt), VAULT_DIALOG_ROW_GAP),
                 py
             )
     end
@@ -41,7 +45,7 @@ fun vault_row_at(
     x: int,
     y: int
 ): [k:int | ~1 <= k] int(k) =
-    if ige(x, vault_row_x(g)) andalso ilt(x, iadd(vault_row_x(g), vault_row_w(g))) then let
+    if ige(x, vault_row_x(g)) andalso ilt(x, arith_add(vault_row_x(g), vault_row_w(g))) then let
         val k = g.rows
     in
         vault_row_at_loop(k, k, f, r, s, g, arith_add(g.my, g.rows_y), y)

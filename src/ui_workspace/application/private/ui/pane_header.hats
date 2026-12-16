@@ -867,11 +867,13 @@ fun tree_view_index_of_source_m{k,left:nat | left <= k} .<left>. (
             tree_view_index_of_source_m(left - 1, k, s, wanted_src)
     end
 
-fun tree_view_index_of_source(s: &App_record, wanted_src: int): [r:int | ~1 <= r] int(r) = let
-    val k = tab_ix(tree_visible_count(s))
+fun tree_view_index_of_source(
+    s: &App_record,
+    wanted_src: int
+): [r:int | ~1 <= r; r <= TREE_ROWS_MAX] int(r) = let
+    val k = tree_visible_count(s)
 in
-    (* tree_visible_count is never negative (it rejects that case visibly), so this is a total test. *)
-    if k >= 0 then tree_view_index_of_source_m(k, k, s, wanted_src) else ~1
+    tree_view_index_of_source_m(k, k, s, wanted_src)
 end
 
 fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
@@ -883,7 +885,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
         val () = s.tree_flash_until_ns := s.now + 1000000000L
         val vi = tree_view_index_of_source(s, src_row)
     in
-        if ige(vi, 0) then
+        if vi >= 0 then
             tree_scroll_to_show(s, vi, s.last_h)
         else
             ()

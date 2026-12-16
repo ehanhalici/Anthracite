@@ -27,7 +27,8 @@ datavtype TreeFrames(int,int) =
 
 (* The rows already in the tables: at most MAX_TREE_ITEMS (ui_common.sats; ui_tree.dats proves
    the two agree where it compares with it). *)
-typedef TreeRows = [r:nat | r <= 4000] int(r)
+stadef TREE_ROWS_MAX = 4000
+typedef TreeRows = [r:nat | r <= TREE_ROWS_MAX] int(r)
 
 (* The walk so far, the directory (its depth and path) whose listing was asked for, and the number
    of rows there are (the walk is the only writer of the row count while it runs). *)

@@ -429,19 +429,23 @@ fun draw_buf_range(
     end else
         ()
 
+(* The text of a result card: its left edge and its width. *)
+typedef CardX = [v:nat | v <= 2 * PX_MAX] int(v)
+typedef CardW = [v:int | 24 <= v; v <= PX_MAX] int(v)
+
 fun draw_match_pre{m:nat | m <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     norm: &Buf >> _,
     m_st: int(m),
-    tx: int,
+    tx: CardX,
     ty0: int,
     ty1: int,
-    tw: int,
-    mx: int,
+    tw: CardW,
+    mx: CardX,
     seg: &Buf >> _
 ): void = let
-    val left_w = isub(mx, tx)
+    val left_w = arith_sub(mx, tx)
     val s1 = (
         if igt(m_st, 0) andalso igt(left_w, 4) then
             fit_suffix_start(f, r, norm, 0, m_st, left_w, seg)
@@ -449,7 +453,7 @@ fun draw_match_pre{m:nat | m <= SZ_MAX}(
             m_st
     ): natLte(m)
     val pw1 = slice_width(f, r, norm, s1, m_st, seg)
-    val () = draw_buf_range(f, r, norm, s1, m_st, imax(tx, isub(mx, pw1)), ty1, col_text(), seg)
+    val () = draw_buf_range(f, r, norm, s1, m_st, max(tx, arith_sub(mx, pw1)), ty1, col_text(), seg)
     val e0 = trim_sp_back(norm, 0, s1)
     val s0 = (
         if igt(e0, 0) then
@@ -470,15 +474,15 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
     norm: &Buf >> _,
     m_en: int(m),
     nlen: int(n),
-    tx: int,
+    tx: CardX,
     ty1: int,
     ty2: int,
-    tw: int,
-    rx: int,
+    tw: CardW,
+    rx: PxSumNat,
     seg: &Buf >> _
 ): void = let
     (* clamp: a keyword that fills the card width ends at or past the card edge and leaves no room after it *)
-    val rw = imax(0, isub(iadd(tx, tw), rx))
+    val rw = max(0, arith_sub(arith_add(tx, tw), rx))
     val e1 = (
         if ilt(m_en, nlen) andalso igt(rw, 4) then
             fit_prefix_end(f, r, norm, m_en, nlen, rw, seg)
@@ -621,19 +625,19 @@ fun draw_search_card_keyword(
     r: !Rend,
     kbuf: !Buf,
     klen: int,
-    tx: int,
+    tx: CardX,
     ty1: int,
-    tw: int,
+    tw: CardW,
     lh: int,
-    mx: int,
-    kw_w: int
+    mx: CardX,
+    kw_w: PxNat
 ): void =
     if igt(klen, 0) then let
         val () = rend_rrect(
             r,
-            imax(tx, isub(mx, 2)),
+            max(tx, arith_sub(mx, 2)),
             ty1,
-            imin(tw, iadd(kw_w, 4)),
+            min(tw, arith_add(kw_w, 4)),
             lh,
             3,
             col_match_badge()
@@ -661,22 +665,22 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     norm: &Buf >> _,
     m_st: int(a),
     m_en: int(b),
-    tx: int,
+    tx: [v:nat | v <= 20] int(v),
     cy: int,
-    tw: int,
+    tw: CardW,
     text_lh: int,
     seg: &Buf >> _
 ): void = let
     val kfit = fit_keyword_end(f, r, norm, m_st, m_en, tw, seg)
     val kw_w = slice_width(f, r, norm, m_st, kfit, seg)
     (* clamp: a keyword as wide as the card text (or wider, when one glyph does not fit) starts at the text origin *)
-    val mx = iadd(tx, idiv(imax(0, isub(tw, kw_w)), 2))
+    val mx = arith_add(tx, arith_ndiv(max(0, arith_sub(tw, kw_w)), 2))
     val ty0 = iadd(cy, 4)
     val ty1 = iadd(ty0, text_lh)
     val ty2 = iadd(ty1, text_lh)
     val () = draw_match_pre(f, r, norm, m_st, tx, ty0, ty1, tw, mx, seg)
     val nlen = buf_len(norm)
-    val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, iadd(mx, kw_w), seg)
+    val () = draw_match_post(f, r, norm, m_en, nlen, tx, ty1, ty2, tw, arith_add(mx, kw_w), seg)
     val () = buffer_clear(seg)
     val () =
         if ilt(m_st, kfit) then
@@ -703,10 +707,10 @@ fun draw_search_match_row(
     val g = s.search_layout
     val cx = arith_add(SEARCH_LEFT_PIXELS, 4)
     val cy = iadd(y, 2)
-    val cw = imax(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
-    val ch = imax(16, arith_sub(g.rowHeight, 4))
+    val cw = max(48, arith_sub(s.sidew, arith_add(arith_mul(2, SEARCH_LEFT_PIXELS), 8)))
+    val ch = max(16, arith_sub(g.rowHeight, 4))
     val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
-    val text_lh = imin(imax(1, font_line_h(f)), idiv(imax(12, isub(ch, 8)), 3))
+    val text_lh = min(max(1, font_line_h(f)), arith_ndiv(max(12, arith_sub(ch, 8)), 3))
     var norm: Buf = buf_make(imax(16, iadd(length, 8)))
     var seg: Buf = buf_make(imax(16, iadd(length, 8)))
     val @(m_st, m_en) = normalize_snippet(s.hits, off, length, match, count, norm)
@@ -718,7 +722,7 @@ fun draw_search_match_row(
         m_en,
         arith_add(cx, 8),
         cy,
-        imax(24, isub(cw, 16)),
+        max(24, arith_sub(cw, 16)),
         text_lh,
         seg
     )
@@ -928,9 +932,9 @@ fun draw_inline_guides_m{d,n:nat | d + n <= TREE_DEPTH_MAX} .<n>. (
     end
 
 (* The name a tree row shows: the last part of its path, a note without ".md". *)
-fun tree_row_label(tree: !Buf, off: int, n: int, mark: DirMark, dst: &Buf >> _): void = let
+fun tree_row_label(tree: !Buf, off: I32, n: I32, mark: DirMark, dst: &Buf >> _): void = let
     var base = buf_make(DRAW_TREE_ROW_BASE_INITIAL_BYTES)
-    val () = buffer_append_range(base, tree, off, iadd(off, n))
+    val () = buffer_append_sized(base, tree, off, n)
     val () = base_name(base, dst)
     val () =
         if is_dir_mark(mark, DirNo) then
@@ -1085,12 +1089,7 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSu
     val rows = tree_page_rows(s, h)
     val total = tree_visible_count(s)
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
-    val rk = tab_ix(iadd(rows, 1))
-    val () =
-        if rk >= 0 then
-            file_rows_with_fuel(rk, f, r, s, 0, sidew)
-        else
-            println!("event=draw_sidebar_files status=rejected reason=negative_row_count")
+    val () = file_rows_with_fuel(arith_add(rows, 1), f, r, s, 0, sidew)
     val shover =
         ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
             andalso ilt(s.hoverx, sidew)
@@ -1115,8 +1114,8 @@ in
         ()
 end
 
-fun draw_side_frame(r: !Rend, s: &App_record, h: int): void = let
-    val body_h = isub(h, s.tb_h)
+fun draw_side_frame(r: !Rend, s: &App_record, h: PxSumPos): void = let
+    val body_h = arith_sub(h, s.tb_h)
     val () = rend_clip_push(r, 0, s.tb_h, s.sidew, body_h)
     val () = rend_rect(r, 0, s.tb_h, s.sidew, body_h, col_side())
     val () =

@@ -150,18 +150,18 @@ in
 end
 
 (* The tree's bar: the thumb is sized by the rows a page shows, not by the track. *)
-fun tree_scroll_track(s: &App_record, h: int): ScrollTrack = let
+fun tree_scroll_track(s: &App_record, h: PxSumPos): ScrollTrack = let
     val top_y = tree_top_y_of(s)
 in
     @{
         top = top_y,
-        track_h = imax(1, isub(h, top_y)),
+        track_h = max(1, arith_sub(h, top_y)),
         total = tree_visible_count(s),
         vis = tree_page_rows(s, h)
     }
 end
 
-fun begin_tree_scroll_drag(s: &App_record >> _, y: int, h: int): void = let
+fun begin_tree_scroll_drag(s: &App_record >> _, y: int, h: PxSumPos): void = let
     val p = scrollbar_press(tree_scroll_track(s, h), s.treescroll, y)
     val () = s.drag := DragTreeScroll
     val () = s.scroll_drag_grab_y := p.grab
@@ -180,7 +180,7 @@ fun search_scroll_track(s: &App_record): ScrollTrack = let
 in
     @{
         top = top_y,
-        track_h = imax(1, arith_sub(s.last_h, top_y)),
+        track_h = max(1, arith_sub(s.last_h, top_y)),
         total = search_visible_count(s.hmeta, s.ixq),
         vis = s.search_layout.rows
     }

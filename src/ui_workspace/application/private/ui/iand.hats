@@ -4,6 +4,13 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
     ige(x, rx) andalso ilt(x, iadd(rx, w)) andalso ige(y, ry) andalso ilt(y, iadd(ry, h))
 
+(* A pointer position while something is dragged: the search panel is the tallest it reaches. *)
+typedef DragPos = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
+
+(* How far apart two screen positions are. *)
+fun px_apart(a: DragPos, b: DragPos): [d:nat] int(d) =
+    if a < b then arith_sub(b, a) else arith_sub(a, b)
+
 typedef SearchDocumentStamp = @{
     document = ptr,
     generation = int
@@ -190,8 +197,8 @@ vtypedef App_record = @{
     paste = Toggle,
     hitk = NodeKind,
     hiti = int,
-    downx = int,
-    downy = int,
+    downx = Px,
+    downy = PxSum,
     scratch = Buf,
     imgpath = Buf,
     viewmode = ViewMode,

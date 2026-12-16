@@ -58,8 +58,8 @@ in
     r
 end
 
-fun motion_tab_drag(s: &App_record >> _, x: int, y: int): void = let
-    val moved = igt(iabs(isub(x, s.downx)), 5) orelse igt(iabs(isub(y, s.downy)), 5)
+fun motion_tab_drag(s: &App_record >> _, x: Px, y: DragPos): void = let
+    val moved = igt(px_apart(x, s.downx), 5) orelse igt(px_apart(y, s.downy), 5)
 in
     if ige(s.downx, 0) andalso ige(s.dragi, 0) andalso moved then (
         if ilt(s.downy, s.tb_h) then
@@ -143,8 +143,8 @@ fun motion_editor_drag(
     s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    x: int,
-    y: int,
+    x: Px,
+    y: DragPos,
     w: PxPos
 ): void = let
     val () = font_set_px(f, s.doc_fontpx)
@@ -164,8 +164,8 @@ fun motion_editor_drag(
     var hitk: NodeKind = KNone
     var hiti: int = ~1
     val embedded = cache_embed_selection_active(s.cache)
-    val moved = ige(iabs(isub(x, s.downx)), 5) orelse ige(iabs(isub(y, s.downy)), 5)
-    val rel_y = isub(y, isub(doc_oy, s.tb_h))
+    val moved = ige(px_apart(x, s.downx), 5) orelse ige(px_apart(y, s.downy), 5)
+    val rel_y = isub(y, arith_sub(doc_oy, s.tb_h))
     val selected =
         if embedded andalso moved then
             tabs_embed_select(
@@ -198,7 +198,7 @@ fun motion_drag(
     f: !Font,
     r: !Rend,
     x: Px,
-    y: int,
+    y: DragPos,
     w: PxPos
 ): void =
     case+ s.drag of
@@ -307,8 +307,8 @@ fun app_motion_rest(
             end
 
 fun motion_changes(s: &App_record, m: Spot): bool = let
-    val sidew = if is_side_none(s.side) then 0 else s.sidew
-    val mid = iadd(sidew, idiv(isub(imax(s.last_w, sidew), sidew), 2))
+    val sidew = side_open_w(s)
+    val mid = arith_add(sidew, arith_ndiv(arith_sub(max(s.last_w, sidew), sidew), 2))
     val nx = m.x;
     val ny = m.y
     val old_editor = ige(s.hoverx, sidew) andalso ige(s.hovery, s.doc_top_y)
@@ -320,11 +320,11 @@ fun motion_changes(s: &App_record, m: Spot): bool = let
         ige(s.hoverx, arith_sub(s.last_w, 20))
             orelse ige(nx, arith_sub(s.last_w, 20))
             orelse (igt(sidew, 0)
-                andalso (ige(iabs(isub(s.hoverx, sidew)), 0)
-                    andalso ile(iabs(isub(s.hoverx, sidew)), 20)
-                    orelse ile(iabs(isub(nx, sidew)), 20)))
+                andalso (ige(px_apart(s.hoverx, sidew), 0)
+                    andalso ile(px_apart(s.hoverx, sidew), 20)
+                    orelse ile(px_apart(nx, sidew), 20)))
             orelse (is_on(s.split)
-                andalso (ile(iabs(isub(s.hoverx, mid)), 20) orelse ile(iabs(isub(nx, mid)), 20)))
+                andalso (ile(px_apart(s.hoverx, mid), 20) orelse ile(px_apart(nx, mid), 20)))
     (* Okuma modunda katlama oku satır hover'ına bağlı; satır değişince yeniden çizilmeli. *)
     val hover_row_moved = is_view_read(s.viewmode) andalso new_editor andalso ine(s.hovery, ny)
 in
@@ -646,9 +646,9 @@ fun on_up_move_file(pf: !Ingress | s: &App_record >> _, x: int, y: int, w: PxPos
     end else
         ()
 
-fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: int, y: int): void = let
-    val dx = iabs(isub(x, s.downx))
-    val dy = iabs(isub(y, s.downy))
+fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos): void = let
+    val dx = px_apart(x, s.downx)
+    val dy = px_apart(y, s.downy)
     val clicked_no_drag =
         ige(s.downx, 0)
             andalso ilt(dx, 5)

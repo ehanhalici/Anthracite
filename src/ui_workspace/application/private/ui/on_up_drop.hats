@@ -46,7 +46,7 @@ implement app_release(pf | a, b, w) =
             fold@(a)
         end
 
-fun scroll_tree(s: &App_record >> _, delta: int, h: int): void = let
+fun scroll_tree(s: &App_record >> _, delta: int, h: PxSumPos): void = let
     val () = s.treescroll := iadd(s.treescroll, delta)
 in
     tree_clamp_scroll(s, h)

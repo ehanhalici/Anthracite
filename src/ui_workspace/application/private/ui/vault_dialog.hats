@@ -34,6 +34,8 @@ macdef VAULT_DIALOG_MAX_HEIGHT_PERCENT = 70
    fuel): the window is at most VAULT_PX_MAX tall. *)
 stadef VAULT_ROW_MAX = 4 * PX_MAX + 26
 stadef VAULT_PX_MAX = 40 * PX_MAX
+(* The rows start below the heading: at most four line heights down in the window. *)
+stadef VAULT_ROWS_Y_MAX = 4 * PX_MAX
 typedef VaultPx = [v:int | ~VAULT_PX_MAX <= v; v <= VAULT_PX_MAX] int(v)
 typedef VaultRows = [r:nat | r <= 8] int(r)
 
@@ -47,7 +49,7 @@ typedef VaultGeo = @{
     overflow = int,
     list_x = PxNat,
     list_w = Px,
-    rows_y = PxSumNat,
+    rows_y = [v:nat | v <= VAULT_ROWS_Y_MAX] int(v),
     divider_y = VaultPx,
     label_y = VaultPx,
     input_y = VaultPx,
@@ -65,29 +67,39 @@ fun vault_row_fill(s: &App_record, vi: int, name: &Buf >> _, path: &Buf >> _): v
 in
     case+ path_meta_row(s.vmeta, vi) of
     | ~Some_vt(row) => let
-            val () =
-                buffer_append_range(path, s.vpaths, row.path_off, iadd(row.path_off, row.path_len))
+            val () = buffer_append_sized(path, s.vpaths, row.path_off, row.path_len)
         in
-            buffer_append_range(name, s.vnames, row.name_off, iadd(row.name_off, row.name_len))
+            buffer_append_sized(name, s.vnames, row.name_off, row.name_len)
         end
     | ~None_vt() => ()
 end
 
 (* ---- Yol kırma ---- *)
 
-fun vault_path_lines_loop{n,a:nat | a + n <= 3} .<n>. (
+(* Where the line after path[off, off + fit) starts: at least one byte on, plen at most. *)
+fun vault_path_next{p,o,k:nat | o < p; p <= SZ_MAX}(
+    plen: int(p),
+    off: int(o),
+    fit: int(k)
+): [e:int | o < e; e <= p] int(e) =
+    if fit >= arith_sub(plen, off) then
+        plen
+    else
+        arith_add(off, max(1, fit))
+
+fun vault_path_lines_loop{n,a:nat | a + n <= 3}{p,o:nat | p <= SZ_MAX} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     path: !Buf,
-    plen: int,
-    off: int,
+    plen: int(p),
+    off: int(o),
     text_w: int,
     acc: int(a)
 ): [v:nat | v <= a + n] int(v) =
     if left = 0 then
         acc
-    else if ige(off, plen) then
+    else if off >= plen then
         acc
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
@@ -95,27 +107,19 @@ fun vault_path_lines_loop{n,a:nat | a + n <= 3} .<n>. (
         val tn = buf_len(tmp)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val () = buf_free(tmp)
+        val next = vault_path_next(plen, off, fit)
     in
-        vault_path_lines_loop(
-            left - 1,
-            f,
-            r,
-            path,
-            plen,
-            iadd(off, imax(1, fit)),
-            text_w,
-            arith_add(acc, 1)
-        )
+        vault_path_lines_loop(left - 1, f, r, path, plen, next, text_w, arith_add(acc, 1))
     end
 
-fun vault_path_text_width(list_w: int): int =
-    imax(40, isub(list_w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET)))
+fun vault_path_text_width(list_w: Px): [v:int | 40 <= v; v <= PX_MAX] int(v) =
+    max(40, arith_sub(list_w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET)))
 
 fun vault_row_lines(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    list_w: int,
+    list_w: Px,
     vi: int
 ): [k:int | 1 <= k; k <= 3] int(k) = let
     var nbuf = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
@@ -156,7 +160,7 @@ fun vault_fit_rows{n,v,u:nat | n <= 8; v + n <= 8; u <= (8 - n) * VAULT_ROW_MAX}
     f: !Font,
     r: !Rend,
     s: &App_record,
-    list_w: int,
+    list_w: Px,
     lh: PxNat,
     vi: int(v),
     used: int(u),
@@ -192,7 +196,7 @@ fun vault_fit_visible(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    list_w: int,
+    list_w: Px,
     lh: PxNat,
     avail: int
 ): VaultFit =
@@ -296,36 +300,37 @@ fun vault_close_y(g: VaultGeo): UiLen =
         arith_sub(VAULT_DIALOG_PADDING, vault_half(arith_sub(VAULT_DIALOG_CLOSE_SIZE, g.lh)))
     )
 
+(* A row's edge on the screen, and the texts in it. *)
+stadef VAULT_TEXT_MAX = 96 * PX_MAX
+typedef VaultTop = [v:nat | v <= VAULT_ROWS_Y_MAX + 8 * VAULT_ROW_MAX] int(v)
+typedef VaultRowY = [v:int | ~VAULT_PX_MAX <= v; v <= 80 * PX_MAX] int(v)
+
 (* i. satırın üst kenarı (kart içi), önceki satırların kırılmış yükseklikleri toplanır. *)
-fun vault_row_top_loop{n:nat} .<n>. (
+fun vault_row_top_loop{n,j,u:nat | n + j <= 8; u <= VAULT_ROWS_Y_MAX + j * VAULT_ROW_MAX} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
     g: VaultGeo,
-    j: int,
-    y: int
-): int =
+    j: int(j),
+    y: int(u)
+): VaultTop =
     if left = 0 then
         y
     else let
         val lines = vault_row_lines(f, r, s, g.list_w, j)
-        val next = iadd(y, iadd(vault_row_height(g.lh, lines), VAULT_DIALOG_ROW_GAP))
+        val next = arith_add(y, arith_add(vault_row_height(g.lh, lines), VAULT_DIALOG_ROW_GAP))
     in
-        vault_row_top_loop(left - 1, f, r, s, g, iadd(j, 1), next)
+        vault_row_top_loop(left - 1, f, r, s, g, arith_add(j, 1), next)
     end
 
-fun vault_row_top(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): int = let
-    val [k:int] k = tab_ix(vi)
-in
-    if k >= 0 then
-        vault_row_top_loop(k, f, r, s, g, 0, g.rows_y)
-    else let
-        val () = println!("event=vault_row_top status=rejected reason=negative_row_index")
-    in
-        g.rows_y
-    end
-end
+fun vault_row_top(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    g: VaultGeo,
+    vi: [k:nat | k <= 8] int(k)
+): VaultTop = vault_row_top_loop(vi, f, r, s, g, 0, g.rows_y)
 
 (* ---- Çizim ---- *)
 
@@ -344,27 +349,33 @@ fun vault_row_background(r: !Rend, x: int, y: int, w: int, h: int, state: VaultR
     | VaultRowHover() => rend_rrect(r, x, y, w, h, VAULT_DIALOG_ROW_RADIUS, col_surface())
     | VaultRowPlain() => ()
 
-fun draw_vault_path_lines{n:nat} .<n>. (
+fun draw_vault_path_lines
+    {n:nat | n <= 3}
+    {p,o:nat | p <= SZ_MAX}
+    {t:int | ~VAULT_TEXT_MAX <= t; t <= VAULT_TEXT_MAX - n * PX_MAX}
+    .<n>.
+(
     left: int(n),
     f: !Font,
     r: !Rend,
     path: !Buf,
-    plen: int,
-    off: int,
+    plen: int(p),
+    off: int(o),
     x: int,
-    y: int,
+    y: int(t),
     text_w: VaultPx,
     lh: PxNat
 ): void =
     if left = 0 then
         ()
-    else if ige(off, plen) then
+    else if off >= plen then
         ()
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
         val () = buffer_append_range(tmp, path, off, plen)
         val tn = buf_len(tmp)
-        val fit = imax(1, ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w))
+        val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
+        val next = vault_path_next(plen, off, fit)
     in
         if ieq(left, 1) then let
             val () = ui_draw_fitted_buf(f, r, x, y, text_w, lh, 0, 0, Off, tmp, col_muted())
@@ -372,21 +383,10 @@ fun draw_vault_path_lines{n:nat} .<n>. (
             buf_free(tmp)
         end else let
             (* why: the drawn width is not needed after painting *)
-            val () = seen_int(font_draw(f, r, x, y, buf_ptr(tmp), fit, col_muted()))
+            val () = seen_int(font_draw(f, r, x, y, buf_ptr(tmp), max(1, fit), col_muted()))
             val () = buf_free(tmp)
         in
-            draw_vault_path_lines(
-                left - 1,
-                f,
-                r,
-                path,
-                plen,
-                iadd(off, fit),
-                x,
-                iadd(y, lh),
-                text_w,
-                lh
-            )
+            draw_vault_path_lines(left - 1, f, r, path, plen, next, x, arith_add(y, lh), text_w, lh)
         end
     end
 
@@ -394,22 +394,22 @@ fun draw_vault_row_texts(
     f: !Font,
     r: !Rend,
     g: VaultGeo,
-    x: int,
-    y: int,
+    x: VaultPx,
+    y: VaultRowY,
     w: PxSum,
     name: !Buf,
     path: !Buf,
     current: Toggle
 ): void = let
-    val tx = iadd(x, VAULT_DIALOG_TEXT_INSET)
-    val ty = iadd(y, VAULT_DIALOG_ROW_PADDING)
+    val tx = arith_add(x, VAULT_DIALOG_TEXT_INSET)
+    val ty = arith_add(y, VAULT_DIALOG_ROW_PADDING)
     val tw = arith_sub(w, arith_add(VAULT_DIALOG_TEXT_INSET, VAULT_DIALOG_CHECK_INSET))
-    val icon_y = iadd(ty, idiv(isub(g.lh, VAULT_DIALOG_ICON_SIZE), 2))
+    val icon_y = arith_add(ty, px_half(arith_sub(g.lh, VAULT_DIALOG_ICON_SIZE)))
     val () = ui_draw_icon(
         f,
         r,
         UI_ICON_FOLDER,
-        iadd(x, 16),
+        arith_add(x, 16),
         icon_y,
         VAULT_DIALOG_ICON_SIZE,
         (
@@ -440,7 +440,7 @@ fun draw_vault_row_texts(
         buf_len(path),
         0,
         tx,
-        iadd(ty, g.lh),
+        arith_add(ty, g.lh),
         tw,
         g.lh
     )
@@ -450,7 +450,7 @@ in
             f,
             r,
             UI_ICON_CHECK,
-            isub(iadd(x, w), VAULT_DIALOG_CHECK_INSET),
+            arith_sub(arith_add(x, w), VAULT_DIALOG_CHECK_INSET),
             icon_y,
             VAULT_DIALOG_ICON_SIZE,
             col_accent_hi()
@@ -459,13 +459,19 @@ in
         ()
 end
 
-fun draw_vault_row(f: !Font, r: !Rend, s: &App_record, g: VaultGeo, vi: int): void = let
+fun draw_vault_row(
+    f: !Font,
+    r: !Rend,
+    s: &App_record,
+    g: VaultGeo,
+    vi: [k:nat | k <= 8] int(k)
+): void = let
     var nbuf = buf_make(DRAW_VAULT_ITEM_NBUF_INITIAL_BYTES)
     var pbuf = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
     val () = vault_row_fill(s, vi, nbuf, pbuf)
     val x = vault_row_x(g)
     val w = vault_row_w(g)
-    val y = iadd(g.my, vault_row_top(f, r, s, g, vi))
+    val y = arith_add(g.my, vault_row_top(f, r, s, g, vi))
     val h = vault_row_height(g.lh, vault_row_lines(f, r, s, g.list_w, vi))
     val is_current = ieq(c_strcmp(buffer_c_string(pbuf), buffer_c_string(s.vault)), 0)
     val is_hover = in_rect(s.hoverx, s.hovery, x, y, w, h)
@@ -484,20 +490,20 @@ in
     buf_free(pbuf)
 end
 
-fun draw_vault_rows{n:nat} .<n>. (
+fun draw_vault_rows{n,i:nat | i + n <= 8} .<n>. (
     left: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
     g: VaultGeo,
-    vi: int
+    vi: int(i)
 ): void =
     if left = 0 then
         ()
     else let
         val () = draw_vault_row(f, r, s, g, vi)
     in
-        draw_vault_rows(left - 1, f, r, s, g, iadd(vi, 1))
+        draw_vault_rows(left - 1, f, r, s, g, arith_add(vi, 1))
     end
 
 fun draw_vault_overflow(f: !Font, r: !Rend, g: VaultGeo): void =

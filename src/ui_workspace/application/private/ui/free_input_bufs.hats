@@ -240,10 +240,10 @@ fun tree_next_hidden(s: &App_record, row: int, depth: int, hidden_depth: int): i
 
 (* Row n - rem and the rows after it (the measure rem): the row shown at visible position wanted,
    or ~1 when the rows end first. *)
-fun tree_source_m{rem,n:nat | rem <= n} .<rem>. (
+fun tree_source_m{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     s: &App_record,
     wanted: int,
-    visible: int,
+    visible: int(v),
     hidden_depth: int,
     rem: int(rem),
     n: int(n)
@@ -264,7 +264,14 @@ fun tree_source_m{rem,n:nat | rem <= n} .<rem>. (
                 else if ieq(visible, wanted) then
                     source
                 else
-                    tree_source_m(s, wanted, iadd(visible, 1), next_hidden, arith_sub(rem, 1), n)
+                    tree_source_m(
+                        s,
+                        wanted,
+                        arith_add(visible, 1),
+                        next_hidden,
+                        arith_sub(rem, 1),
+                        n
+                    )
             end
         (* The table ends before the row count says: no further visible row. *)
         | ~None_vt() => ~1
@@ -282,13 +289,13 @@ in
 end
 
 (* Row n - rem and the rows after it (the measure rem); visible counts the shown rows so far. *)
-fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
+fun tree_count_visible{rem,n,v:nat | rem + v <= n; n <= TREE_ROWS_MAX} .<rem>. (
     s: &App_record,
-    visible: int,
+    visible: int(v),
     hidden_depth: int,
     rem: int(rem),
     n: int(n)
-): int =
+): TreeRows =
     if rem = 0 then
         visible
     else let
@@ -298,7 +305,9 @@ fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
         | ~Some_vt(depth) => let
                 val hidden = tree_row_hidden(depth, hidden_depth)
                 val active_hidden = if not(hidden) then ~1 else hidden_depth
-                val next_visible = if hidden then visible else iadd(visible, 1)
+                val next_visible = (if hidden then visible else arith_add(visible, 1)): [w:nat |
+                    w <= v + 1
+                ] int(w)
                 val next_hidden =
                     if hidden then
                         active_hidden
@@ -310,7 +319,7 @@ fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
         | ~None_vt() => visible
     end
 
-fun tree_visible_count(s: &App_record): int = let
+fun tree_visible_count(s: &App_record): TreeRows = let
     val k = s.tn
 in
     tree_count_visible(s, 0, ~1, k, k)
@@ -324,14 +333,16 @@ end
    or a row has to be brought into view. *)
 
 (* The rows the tree area holds in full (at least one). *)
-fun tree_page_rows(s: &App_record, h: int): int =
-    imax(1, idiv(isub(h, tree_top_y_of(s)), tree_row_h(s)))
+fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) =
+    (* clamp: a window shorter than the tree's top still pages by one row *)
+    max(1, quotient(max(0, arith_sub(h, tree_top_y_of(s))), tree_row_h(s)))
 
-fun tree_overflows(s: &App_record, h: int): bool = igt(tree_visible_count(s), tree_page_rows(s, h))
+fun tree_overflows(s: &App_record, h: PxSumPos): bool =
+    igt(tree_visible_count(s), tree_page_rows(s, h))
 
-fun tree_clamp_scroll(s: &App_record >> _, h: int): void = let
+fun tree_clamp_scroll(s: &App_record >> _, h: PxSumPos): void = let
     (* clamp: a tree that fits the page has no scroll range *)
-    val limit = imax(0, isub(tree_visible_count(s), tree_page_rows(s, h)))
+    val limit = max(0, arith_sub(tree_visible_count(s), tree_page_rows(s, h)))
 in
     (* clamp: scrolling above the first row stops there *)
     s.treescroll := imax(0, imin(limit, s.treescroll))
@@ -339,14 +350,14 @@ end
 
 (* Brings visible row vi onto the page with up to two rows around it; a row already on the
    page moves nothing. *)
-fun tree_scroll_to_show(s: &App_record >> _, vi: int, h: int): void = let
+fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = let
     val rows = tree_page_rows(s, h)
-    val around = imin(2, idiv(isub(rows, 1), 2))
+    val around = min(2, arith_ndiv(arith_sub(rows, 1), 2))
     val () =
         if ilt(vi, s.treescroll) then
-            s.treescroll := isub(vi, around)
+            s.treescroll := arith_sub(vi, around)
         else if ige(vi, iadd(s.treescroll, rows)) then
-            s.treescroll := isub(iadd(vi, iadd(around, 1)), rows)
+            s.treescroll := arith_sub(arith_add(vi, arith_add(around, 1)), rows)
         else
             ()
 in

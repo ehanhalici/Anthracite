@@ -148,7 +148,7 @@ end
 fun side_split_hit(s: &App_record, button: Btn, x: int, y: int): bool =
     is_btn(button, BtnLeft) andalso side_grab_hit(s, x, y)
 
-fun begin_side_split(s: &App_record >> _, x: int, y: int): void = let
+fun begin_side_split(s: &App_record >> _, x: Px, y: Px): void = let
     val () = s.drag := DragSplit
     val () = s.dragi := ~1
     val () = s.downx := x

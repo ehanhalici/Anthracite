@@ -459,7 +459,7 @@ in
         )
 end
 
-fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: int, ti: int, pane: int): void = let
+fun down_pick_tab(pf: !Ingress | s: &App_record >> _, x: Px, ti: int, pane: int): void = let
     val () = s.drag := DragNone
     val () = s.dragi := ti
     val () = s.downx := x

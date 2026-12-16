@@ -362,7 +362,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 4
 "src/os" = 1
 "src/search" = 2
-"src/ui_workspace/application" = 11
+"src/ui_workspace/application" = 10
 "src/ui_workspace/render" = 3
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
@@ -448,7 +448,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 314
+"src/ui_workspace/application" = 246
 "src/ui_workspace/common" = 3
 "src/ui_workspace/render" = 361
 "src/ui_workspace/tabs" = 13
