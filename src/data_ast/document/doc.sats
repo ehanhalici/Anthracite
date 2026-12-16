@@ -421,9 +421,9 @@ fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)): [s:nat | s <= 3] int(s)
 (* Record a PARSE_ reason (the first one wins); a value outside 1..3 is reported and
    recorded as PARSE_NODE_INDEX. *)
 fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: int): void
-(* Write field f < 16 (NF_ constants) of node i < n; NF_HEIGHT and NF_Y go to the
-   layout table, every other field to the node table. *)
-fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
+(* Write field f < 16 (NF_ constants) of node i < n in the node table. NF_HEIGHT and NF_Y are the
+   layout table's, written by doc_layout_store_node_extent and doc_layout_store_node_top. *)
+fun doc_set_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16; f != 5; f != 13}(
     d: !DocOf(n, t),
     i: int(i),
     f: int(f),

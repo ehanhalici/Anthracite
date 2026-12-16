@@ -116,7 +116,7 @@ fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lin
 in
     if ieq(hid, 1) then let
         val () = doc_node_set_hidden_at(d, i, On)
-        val () = doc_node_set_height_at(d, i, 0)
+        val () = doc_layout_store_node_extent(d, i, llint_of_int(0))
     in
     end else
         doc_node_set_hidden_at(d, i, Off)
@@ -201,7 +201,7 @@ fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
 in
     if ieq(hid, 1) then let
         val () = doc_node_set_hidden_at(d, i, On)
-        val () = doc_node_set_height_at(d, i, 0)
+        val () = doc_layout_store_node_extent(d, i, llint_of_int(0))
     in
     end else let
         val () = doc_node_set_hidden_at(d, i, Off)

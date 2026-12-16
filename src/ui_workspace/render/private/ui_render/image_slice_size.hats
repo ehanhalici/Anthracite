@@ -162,6 +162,18 @@ fun image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit): I
                 @{w = dw, h = dh}
         end
 
+(* The height of an image, an embed or a formula: the layout's, and the copy in NF_AUX that the
+   geometry snapshot keeps. *)
+fun media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
+    d: !DocOf(nD1, tD1),
+    i: int(k),
+    h: int(h)
+): void = let
+    val () = doc_layout_store_node_extent(d, i, llint_of_int(h))
+in
+    doc_set_at(d, i, NF_AUX, h)
+end
+
 fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k),
@@ -182,8 +194,7 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
             block_height_rejected("image_size", "requested_over_px_max", i, dh)
         else
             ()
-    val () = doc_set_at(d, i, NF_HEIGHT, dh)
-    val () = doc_set_at(d, i, NF_AUX, dh)
+    val () = media_height_put(d, i, dh)
 in
     column_h
 end
@@ -425,9 +436,8 @@ in
                 doc_bump_ver(d)
             else
                 ()
-        val () = doc_set_at(d, i, NF_HEIGHT, dh)
     in
-        doc_set_at(d, i, NF_AUX, dh)
+        media_height_put(d, i, dh)
     end else
         ()
 end

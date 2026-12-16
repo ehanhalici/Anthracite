@@ -16,8 +16,7 @@ fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
         else
             ()
 in
-    doc_set_at(d, i, NF_HEIGHT, dh);
-    doc_set_at(d, i, NF_AUX, dh)
+    media_height_put(d, i, dh)
 end
 
 fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
@@ -330,20 +329,20 @@ fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat): 
     | @{found = false, at = _} => ()
     | @{found = true, at = nx} => let
             val k = doc_node_kind_at(d, nx)
-            val estimate =
+            val estimate = (
                 if is_kind(k, KEmbed) then
-                    iadd(lh * EMBED_ESTIMATED_LINES, EMBED_FRAME_PADDING_PIXELS)
+                    lh * EMBED_ESTIMATED_LINES + EMBED_FRAME_PADDING_PIXELS
                 else if is_kind(k, KMathb) then
                     doc_math_block_height(lh)
                 else
                     lh * EMBED_ESTIMATED_LINES
+            ): [h:nat | h <= I32_MAX] int(h)
         in
             if media_in_view(d, nx)
                 andalso not(is_on(doc_node_hidden_at(d, nx)))
                 andalso doc_node_extent_at(d, nx) <= 0LL
             then (
-                doc_set_at(d, nx, NF_HEIGHT, estimate);
-                doc_set_at(d, nx, NF_AUX, estimate);
+                media_height_put(d, nx, estimate);
                 doc_bump_ver(d)
             ) else
                 ()
