@@ -426,8 +426,8 @@ fun draw_pane_header(
     r: !Rend,
     s: &App_record,
     ts: !Tabs,
-    ox: int,
-    pw: int,
+    ox: PxSumNat,
+    pw: Px,
     tab_idx: int,
     is_active_pane: Toggle
 ): void = let
@@ -718,8 +718,8 @@ fun pane_title_rows(
     r: !Rend,
     ts: !Tabs,
     tab_idx: int,
-    ox: int,
-    pw: int
+    ox: PxSumNat,
+    pw: Px
 ): [c:pos] int(c) = let
     var tbuf = buf_make(128)
     val () = resolve_doc_header_name(ts, tab_idx, tbuf)
@@ -736,8 +736,8 @@ fun pane_content_top_y{t:int | t >= 72}{l:nat}(
     r: !Rend,
     ts: !Tabs,
     tab_idx: int,
-    ox: int,
-    pw: int,
+    ox: PxSumNat,
+    pw: Px,
     doc_top: int(t),
     doc_lh: int(l)
 ): [y:int | y >= 72] int(y) =
@@ -748,8 +748,8 @@ fun draw_pane_doc_title{l:nat}(
     r: !Rend,
     s: &App_record,
     ts: !Tabs,
-    ox: int,
-    pw: int,
+    ox: PxSumNat,
+    pw: Px,
     tab_idx: int,
     doc_lh: int(l)
 ): void = let

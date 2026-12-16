@@ -23,7 +23,11 @@ in
     gw + 16
 end
 
-fun editor_min_left(f: !Font, r: !Rend, ox: int): int = iadd(ox, editor_gutter_w(f, r))
+fun editor_min_left{o:nat | o <= PX_SUM_MAX}(
+    f: !Font,
+    r: !Rend,
+    ox: int(o)
+): [m:int | o < m; m <= o + PX_SUM_MAX] int(m) = ox + editor_gutter_w(f, r)
 
 (* The width of a zero: its glyph advance (below 2^24), or half the line height, at least 7, when
    the face has none. *)
@@ -59,28 +63,33 @@ in
 end
 
 implement editor_colw(f, r, ox, pw, cols) = let
-    val min_left = editor_min_left(f, r, ox)
-    val avail = imax(1, isub(iadd(ox, pw), iadd(min_left, 16)))
+    val room = pw - (editor_gutter_w(f, r) + 16)
     val text_w = measure_cols_w(f, r, cols)
-    val width = airlock_int(imin(text_w, avail))
 in
-    if width >= 0 then
-        width
-    else let
-        val () = println!("event=editor_colw status=rejected reason=negative_width width=", width)
-    in
+    if room < 1 then
         1
-    end
+    else if text_w < room then
+        text_w
+    else
+        room
 end
 
 (* The column's left edge for a text column colw wide: centred in the pane, kept right of the
-   gutter and left of the pane's right edge. *)
-fun editor_colx_of(f: !Font, r: !Rend, ox: int, pw: int, colw: int): int = let
+   gutter and left of the pane's right edge; at the gutter when the pane has no room for it. *)
+fun editor_colx_of(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, colw: Nat): ColumnX = let
     val min_left = editor_min_left(f, r, ox)
-    val ideal_x = iadd(ox, idiv(isub(pw, colw), 2))
-    val max_x = imax(min_left, isub(iadd(ox, pw), iadd(colw, 16)))
+    val last = ox + pw - 16
 in
-    imin(max_x, imax(min_left, ideal_x))
+    if colw <= last - min_left then let
+        val centred = ox + arith_ndiv(pw - colw, 2)
+        val most = last - colw
+        val x = (if centred < most then centred else most): [x:int |
+            x <= PX_SUM_MAX + PX_MAX
+        ] int(x)
+    in
+        if x > min_left then x else min_left
+    end else
+        min_left
 end
 
 implement editor_colx(f, r, ox, pw, cols) =
@@ -92,8 +101,8 @@ fun doc_text_colw{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
-    pw: int
+    ox: PxSumNat,
+    pw: Px
 ): [w:nat] int(w) = let
     val laid = doc_visual_width(d)
 in
@@ -103,8 +112,13 @@ in
         editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
 end
 
-fun doc_text_colx{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), ox: int, pw: int): int =
-    editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
+fun doc_text_colx{nD1,tD1:nat}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    ox: PxSumNat,
+    pw: Px
+): ColumnX = editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
 
 fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),

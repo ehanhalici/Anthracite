@@ -96,7 +96,6 @@ fun scheduler_anchor(
         root,
         cache,
         scratch,
-        0,
         ViewRead
     )
     val stable =

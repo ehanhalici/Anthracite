@@ -59,9 +59,9 @@ fun reading_link_opens(
     mods: Mods,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    half: int,
+    half: Px,
     idx: int,
     editor: Toggle,
     scratch: &Buf >> _
@@ -79,9 +79,9 @@ fun editor_click_hit(
     mods: Mods,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    half: int,
+    half: Px,
     idx2: int,
     editor: Toggle
 ): Tabs = let
@@ -186,9 +186,9 @@ fun begin_embedded_selection(
     tabs: !Tabs,
     index: int,
     hit: DownHit,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    width: int
+    width: Px
 ): void = let
     val rel_y = isub(hit.y, isub(oy, s.tb_h))
     val selected = tabs_embed_select(
@@ -285,9 +285,9 @@ fun handle_editor_normal_click(
     ts: Tabs,
     hit: DownHit,
     idx: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    half: int,
+    half: Px,
     imgdel: Toggle,
     clear: Toggle,
     editor: Toggle
@@ -342,8 +342,8 @@ fun handle_editor_body_click(
     ts: Tabs,
     hit: DownHit,
     idx: int,
-    ox: int,
-    half: int,
+    ox: PxSumNat,
+    half: Px,
     pane: int,
     is_left: Toggle,
     is_pan: Toggle,
@@ -366,7 +366,7 @@ fun handle_editor_body_click(
     val sb_hit =
         is_on(is_left)
             andalso ige(hit.y, doc_oy)
-            andalso ige(hit.x, isub(iadd(ox, half), UI_SCROLLBAR_HIT_WIDTH))
+            andalso ige(hit.x, arith_sub(arith_add(ox, half), UI_SCROLLBAR_HIT_WIDTH))
             andalso igt(doc_pane_total_h(s, pane), s.doc_vh)
     val idx2 = pane_of(s.focus, s.active, s.righti)
 in
@@ -405,7 +405,7 @@ fun handle_editor_click(
     f: !Font,
     r: !Rend,
     ts: Tabs,
-    w: int,
+    w: PxPos,
     hit: DownHit,
     idx: int,
     imgdel: Toggle,
@@ -415,26 +415,29 @@ fun handle_editor_click(
     val is_left = zone_ed andalso is_btn(hit.button, BtnLeft)
     val is_pan =
         zone_ed andalso (is_btn(hit.button, BtnMiddle) orelse (is_left andalso hit.mods.alt))
-    val pw0 = isub(w, hit.sidew)
-    val half = if is_on(s.split) then idiv(pw0, 2) else pw0
+    val sidew = hit.sidew
+    val pw0 = arith_sub(w, sidew)
+    val half = pane_half(s.split, pw0)
     val foc =
-        (is_left orelse is_pan) andalso is_on(s.split) andalso ige(hit.x, iadd(hit.sidew, half))
+        (is_left orelse is_pan) andalso is_on(s.split) andalso ige(hit.x, arith_add(sidew, half))
     val () =
         if is_left orelse is_pan then
             (s.focus := toggle_of(foc); s.qfocus := Off)
         else
             ()
-    val ox =
+    val ox = (
         if is_on(s.focus) then
-            iadd(hit.sidew, half)
+            arith_add(sidew, half)
         else
-            hit.sidew
+            sidew
+    ): PxSumNat
     val pane = if is_on(s.focus) then 1 else 0
-    val pw =
+    val pw = (
         if is_on(s.split) andalso is_on(s.focus) then
-            isub(pw0, half)
+            arith_sub(pw0, half)
         else
             half
+    ): Px
 in
     if is_left andalso ilt(hit.y, doc_top_y_of(s)) then
         handle_pane_header_click(pf | f, r, s, ts, pane, hit.x, ox, pw)

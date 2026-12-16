@@ -185,8 +185,8 @@ fun app_link_peek_wheel(a: !App, b: Pointer): bool =
 
 typedef PeekPane = @{
     tab = int,
-    ox = int,
-    pw = int
+    ox = PxSumNat,
+    pw = PxNat
 }
 
 (* The pane under x, as draw_editor_panes lays them out: its tab, left edge and width. *)

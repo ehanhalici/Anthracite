@@ -242,8 +242,8 @@ fun tabs_embed_select(
     index: int,
     x: int,
     y: int,
-    ox: int,
-    width: int,
+    ox: PxSumNat,
+    width: Px,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -256,9 +256,9 @@ fun draw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     ph: int,
     scroll: int,
     lh: PxSumNat,
@@ -327,7 +327,6 @@ fun draw_focus(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
     viewmode: ViewMode
 ): Tabs
 fun draw_focus_pane(
@@ -343,7 +342,6 @@ fun draw_focus_pane(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
     viewmode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
@@ -358,15 +356,14 @@ fun tabs_click_oy(
     idx: int,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
-    hiti: &int >> _,
-    i: int
+    hiti: &int >> _
 ): Tabs
 fun tabs_point_was_raw(ts: !Tabs, idx: int, y: int, oy: int, lh: PxSumNat, viewmode: ViewMode): bool
 fun caret_xy{nD1,tD1:nat}(
@@ -387,8 +384,12 @@ fun font_arrow_w(f: !Font, r: !Rend): PxPos
 (* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 fun arrow_pos_x(f: !Font, r: !Rend, colx: int): ScreenX
 fun gutter_num_end_x(f: !Font, r: !Rend, colx: int): ScreenX
+
+(* The left edge of a pane's text column: right of the pane's own left edge, a natural. *)
+typedef ColumnX = [x:nat | x <= PX_SUM_MAX + PX_SUM_MAX] int(x)
+
 (* The left edge of a text column of cols characters in the pane at ox, pw wide. *)
-fun editor_colx(f: !Font, r: !Rend, ox: int, pw: int, cols: TextColumns): ScreenX
+fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): ColumnX
 (* An embed's box (its left bar) starts this far right of the column of document d. *)
 fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PixelDelta
 fun embed_text_x(f: !Font, box_x: int): ScreenX
@@ -401,12 +402,12 @@ fun embed_box_text_width{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int,
-    ox: int,
-    pw: int,
+    ox: PxSumNat,
+    pw: Px,
     colx: int
 ): [w:pos] int(w)
 (* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
-fun editor_colw(f: !Font, r: !Rend, ox: int, pw: int, cols: TextColumns): [w:nat] int(w)
+fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): PxPos
 
 (* The text column of tab idx in the pane at ox, pw wide, as its document was last laid out
    (the default column before that): x its left edge, w its width. *)
@@ -415,7 +416,7 @@ typedef TextColumn = @{
     w = int
 }
 
-fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: int, pw: int): TextColumn
+fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px): TextColumn
 
 (* ---- The reading view -----------------------------------------------------------------
    One renderer draws a document as it is read: a tab's page, the note a link preview shows and
@@ -460,9 +461,9 @@ fun draw_nodes{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     ph: int,
     scroll: int,
     lh: PxSumNat,
@@ -599,9 +600,9 @@ fun tabs_link_spot(
     idx: int,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -617,9 +618,9 @@ fun tabs_link_press(
     idx: int,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _
 ): bool

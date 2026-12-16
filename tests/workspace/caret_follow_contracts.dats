@@ -162,7 +162,6 @@ fun frame(f: !Font, r: !Rend, ts: Tabs, e: &Env): Tabs = let
         e.vault,
         e.cache,
         e.scratch,
-        0,
         ViewEdit
     )
     val () = rend_flush(r)
@@ -698,23 +697,8 @@ fun click_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     var hitk: NodeKind = KNone
     var hiti: int = ~1
     val y = isub(iadd(PANE_Y, PANE_HEIGHT), 2)
-    val clicked = tabs_click_oy(
-        f,
-        r,
-        ts,
-        0,
-        120,
-        y,
-        PANE_X,
-        PANE_Y,
-        e.width,
-        e.lh,
-        e.scratch,
-        On,
-        hitk,
-        hiti,
-        0
-    )
+    val clicked =
+        tabs_click_oy(f, r, ts, 0, 120, y, PANE_X, PANE_Y, e.width, e.lh, e.scratch, On, hitk, hiti)
     val () = ts := frame(f, r, clicked, e)
     val after = probe(f, ts, e)
     val cut_row = igt(iadd(after.y, after.height), iadd(after.scroll, PANE_HEIGHT))

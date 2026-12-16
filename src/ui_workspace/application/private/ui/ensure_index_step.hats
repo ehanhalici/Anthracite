@@ -91,10 +91,6 @@ fun draw_tab_drag_overlay(
     end else
         ()
 
-(* The left pane's width: half the panes' width when split, all of it when not. *)
-fun pane_half{p:nat}(split: Toggle, pw: int(p)): [h:nat | h <= p] int(h) =
-    if is_on(split) then arith_ndiv(pw, 2) else pw
-
 fun draw_panes(pf: !Ingress | f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     case+ a of
     | @APP(s) => let

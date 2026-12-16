@@ -22,7 +22,7 @@ fun math_geometry_case{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     mode: ViewMode,
-    width: int
+    width: Px
 ): bool = let
     val root = buf_make(0)
     var cache: Cache = cache_empty()

@@ -150,12 +150,13 @@ fun motion_editor_drag(
     val () = font_set_px(f, s.doc_fontpx)
     val sidew = side_open_w(s)
     val pw0 = arith_sub(w, sidew)
-    val half = if is_on(s.split) then idiv(pw0, 2) else pw0
-    val ox =
+    val half = pane_half(s.split, pw0)
+    val ox = (
         if is_on(s.focus) then
-            iadd(sidew, half)
+            arith_add(sidew, half)
         else
             sidew
+    ): PxSumNat
     val idx = pane_of(s.focus, s.active, s.righti)
     val lh = font_line_h(f)
     val doc_top = doc_top_y_of(s)
@@ -188,23 +189,8 @@ in
     if embedded orelse not(moved) then
         ()
     else
-        s.tabs := tabs_click_oy(
-            f,
-            r,
-            s.tabs,
-            idx,
-            x,
-            y,
-            ox,
-            doc_oy,
-            half,
-            lh,
-            s.scratch,
-            On,
-            hitk,
-            hiti,
-            0
-        )
+        s.tabs :=
+            tabs_click_oy(f, r, s.tabs, idx, x, y, ox, doc_oy, half, lh, s.scratch, On, hitk, hiti)
 end
 
 fun motion_drag(

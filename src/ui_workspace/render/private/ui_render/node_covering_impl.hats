@@ -53,8 +53,8 @@ fun click_doc{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     x: int,
     y: int,
-    ox: int,
-    pw: int,
+    ox: PxSumNat,
+    pw: Px,
     oy: int,
     scroll: int,
     lh: PxSumNat,
@@ -103,109 +103,65 @@ in
         ()
 end
 
-fun click_if{nD1,tD1:nat}(
-    f: !Font,
-    r: !Rend,
-    doc: !DocOf(nD1, tD1),
-    x: int,
-    y: int,
-    ox: int,
-    oy: int,
-    pw: int,
-    sc: int,
-    lh: PxSumNat,
-    scratch: &Buf >> _,
-    keep: Toggle,
-    hitk: &NodeKind >> _,
-    hiti: &int >> _,
-    go: Toggle
-): void =
-    if is_on(go) then
-        click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti)
-    else
-        buffer_preserve(scratch)
-
-fun click_stop{k:nat}(rest: TabList(k), scratch: &Buf >> _): TabList(k) = let
-    val () = buffer_preserve(scratch)
-in
-    rest
-end
-
-(* In place: clicks every tab up to idx; the tabs after idx get click_stop. *)
-fun tabs_click_impl_walk{n:nat} .<n>. (
+(* In place: clicks tab k, counted down along the list (nothing past the end). *)
+fun tabs_click_impl_walk{n,k:nat} .<n>. (
     f: !Font,
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
-    idx: int,
+    k: int(k),
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
-    hiti: &int >> _,
-    i: int
+    hiti: &int >> _
 ): void =
     case+ ts of
     | TNil() => ()
-    | @TCons(doc, path, title, sc, rest) => let
-            val () = click_if(
+    | @TCons(doc, path, title, sc, rest) =>
+        if k > 0 then let
+            val () = tabs_click_impl_walk(
                 f,
                 r,
-                doc,
+                rest,
+                k - 1,
                 x,
                 y,
                 ox,
                 oy,
                 pw,
-                sc,
                 lh,
                 scratch,
                 keep,
                 hitk,
-                hiti,
-                toggle_of(ieq(i, idx))
+                hiti
             )
+            prval () = fold@(ts)
         in
-            if ieq(i, idx) then let
-                val tail = rest
-                val () = rest := click_stop(tail, scratch)
-                prval () = fold@(ts)
-            in
-                ()
-            end else let
-                val () = tabs_click_impl_walk(
-                    f,
-                    r,
-                    rest,
-                    idx,
-                    x,
-                    y,
-                    ox,
-                    oy,
-                    pw,
-                    lh,
-                    scratch,
-                    keep,
-                    hitk,
-                    hiti,
-                    iadd(i, 1)
-                )
-                prval () = fold@(ts)
-            in
-                ()
-            end
+            ()
+        end else let
+            val () = click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti)
+            prval () = fold@(ts)
+        in
+            ()
         end
 
-implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i) = let
-    var cells = ts
-    val () =
-        tabs_click_impl_walk(f, r, cells, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, i)
+(* A negative idx names no tab: nothing is clicked, as past the end. *)
+implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti) = let
+    val k = tab_ix(idx)
 in
-    cells
+    if k >= 0 then let
+        var cells = ts
+        val () =
+            tabs_click_impl_walk(f, r, cells, k, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti)
+    in
+        cells
+    end else
+        ts
 end
 
 fun point_was_raw_m{i:nat} .<i>. (

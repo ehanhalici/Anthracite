@@ -33,9 +33,9 @@ fun test_draw_walk{nD1,tD1:nat}{n:nat} .<n>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     ph: int,
     scroll: int,
     lh: PxSumNat,
@@ -76,9 +76,9 @@ fun test_draw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     ph: int,
     scroll: int,
     lh: PxSumNat,
@@ -124,10 +124,9 @@ fun test_focus_walk{n:nat} .<n>. (
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
     mode: ViewMode
 ): Tabs = let
-    val drawn = draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, cache, scratch, i, mode)
+    val drawn = draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, cache, scratch, mode)
 in
     if left = 0 then
         drawn
@@ -148,7 +147,6 @@ in
             vault,
             cache,
             scratch,
-            i,
             mode
         )
     end else
@@ -169,7 +167,6 @@ fun test_draw_focus(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
     mode: ViewMode
 ): Tabs = let
     val (pf | ()) = ingress_open()
@@ -188,7 +185,6 @@ fun test_draw_focus(
         vault,
         cache,
         scratch,
-        i,
         mode
     )
     prval () = ingress_close(pf)

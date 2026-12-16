@@ -760,14 +760,14 @@ fun doc_top_y_of(s: &App_record): [y:int | y >= 72; y <= 2 * PX_MAX + 22] int(y)
 (* The width the sidebar takes: its width when it is open, none when it is closed. *)
 fun side_open_w(s: &App_record): PxNat = if is_side_none(s.side) then 0 else s.sidew
 
-(* Half of d rounded toward zero, as C divides. *)
-fun px_half{d:int | ~PX_SUM_MAX <= d; d <= PX_SUM_MAX}(
+(* The width of the left pane (of the only one when the editor is not split) in the width d right
+   of the sidebar: between none and all of d, which is negative in a window narrower than the
+   sidebar. *)
+fun pane_half{d:int | ~PX_SUM_MAX <= d; d <= PX_SUM_MAX}(
+    split: Toggle,
     d: int(d)
-): [q:int | d - 1 <= 2 * q; 2 * q <= d + 1] int(q) =
-    if d >= 0 then
-        arith_ndiv(d, 2)
-    else
-        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
+): [q:int | (d >= 0 && 0 <= q && q <= d) || (d < 0 && d <= q && q <= 0)] int(q) =
+    if is_on(split) then px_half(d) else d
 
 (* The divider between split panes: halfway across the window right of the sidebar. *)
 fun pane_mid{s:nat | s <= PX_MAX}{w:pos | w <= PX_MAX}(sidew: int(s), w: int(w)): PxNat =

@@ -35,3 +35,12 @@ in
     end else
         ()
 end
+
+(* Half of a screen difference rounded toward zero, as C divides. *)
+fun px_half{d:int | ~2147483647 <= d; d <= 2147483647}(
+    d: int(d)
+): [q:int | d - 1 <= 2 * q; 2 * q <= d + 1] int(q) =
+    if d >= 0 then
+        arith_ndiv(d, 2)
+    else
+        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))

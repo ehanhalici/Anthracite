@@ -50,9 +50,9 @@ fun click_go(
     idx: int,
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
@@ -61,7 +61,7 @@ fun click_go(
     go: Toggle
 ): Tabs =
     if is_on(go) then
-        tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti, 0)
+        tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti)
     else let
         val () = buffer_preserve(scratch)
     in

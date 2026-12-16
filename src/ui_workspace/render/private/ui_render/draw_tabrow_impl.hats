@@ -206,9 +206,6 @@ in
         ()
 end
 
-(* the scratch buffer is only borrowed, the cache is untouched *)
-fun seal_cs(scratch: &Buf >> _): void = seen_buf(scratch)
-
 fun img_fit_dims(iw: int, ih: int, mw: int, mh: int, out_w: &int >> _, out_h: &int >> _): void =
     if iw <= mw andalso ih <= mh then
         (out_w := iw; out_h := ih)
@@ -244,7 +241,7 @@ fun draw_image_viewer_info(
     val () = buffer_append_string(scratch, ")")
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
-    val tx = iadd(ox, idiv(isub(pw, tw), 2))
+    val tx = ox + px_half(pw - tw)
     val ty = isub(iadd(oy, ph), 28)
 in
     (* the drawn width is not needed here *)
@@ -300,8 +297,8 @@ fun draw_image_viewer_failed(
     val () = base_name(path, scratch)
     val slen = buf_len(scratch)
     val tw = font_width_buf(f, r, scratch, slen)
-    val tx = iadd(ox, idiv(isub(pw, tw), 2))
-    val ty = iadd(oy, idiv(ph, 2))
+    val tx = ox + px_half(pw - tw)
+    val ty = iadd(oy, arith_ndiv(ph, 2))
 in
     (* the drawn width is not needed here *)
     seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
@@ -441,11 +438,12 @@ in
     end
 end
 
-fun draw_focus_impl_walk{n:nat} .<n>. (
+(* In place: draws tab k, counted down along the list, at its scroll (nothing past the end). *)
+fun draw_focus_impl_walk{n,k:nat} .<n>. (
     f: !Font,
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
-    idx: int,
+    k: int(k),
     ox: PxSumNat,
     oy: int,
     pw: PxNat,
@@ -454,7 +452,6 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
     viewmode: ViewMode,
     shover: Toggle,
     sdrag: Toggle,
@@ -463,58 +460,14 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
     out_h: &int >> _
 ): void =
     case+ ts of
-    | TNil() => seal_cs(scratch)
-    | @TCons(doc, path, title, sc, rest) => let
-            val scroll =
-                if ieq(i, idx) then
-                    pending_anchor_scroll(
-                        f,
-                        r,
-                        doc,
-                        ox,
-                        pw,
-                        ph,
-                        lh,
-                        vault,
-                        c,
-                        sc,
-                        viewmode,
-                        scratch,
-                        look.columns
-                    )
-                else
-                    sc
-            val adjusted =
-                if ieq(i, idx) then
-                    draw_tab_content_ex(
-                        f,
-                        r,
-                        doc,
-                        path,
-                        ox,
-                        oy,
-                        pw,
-                        ph,
-                        scroll,
-                        lh,
-                        vault,
-                        c,
-                        scratch,
-                        viewmode,
-                        shover,
-                        sdrag,
-                        hovy,
-                        look,
-                        out_h
-                    )
-                else
-                    scroll
-            val () = sc := adjusted
+    | TNil() => ()
+    | @TCons(doc, path, title, sc, rest) =>
+        if k > 0 then let
             val () = draw_focus_impl_walk(
                 f,
                 r,
                 rest,
-                idx,
+                k - 1,
                 ox,
                 oy,
                 pw,
@@ -523,7 +476,6 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
                 vault,
                 c,
                 scratch,
-                iadd(i, 1),
                 viewmode,
                 shover,
                 sdrag,
@@ -534,8 +486,50 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
             prval () = fold@(ts)
         in
             ()
+        end else let
+            val scroll = pending_anchor_scroll(
+                f,
+                r,
+                doc,
+                ox,
+                pw,
+                ph,
+                lh,
+                vault,
+                c,
+                sc,
+                viewmode,
+                scratch,
+                look.columns
+            )
+            val () =
+                sc := draw_tab_content_ex(
+                    f,
+                    r,
+                    doc,
+                    path,
+                    ox,
+                    oy,
+                    pw,
+                    ph,
+                    scroll,
+                    lh,
+                    vault,
+                    c,
+                    scratch,
+                    viewmode,
+                    shover,
+                    sdrag,
+                    hovy,
+                    look,
+                    out_h
+                )
+            prval () = fold@(ts)
+        in
+            ()
         end
 
+(* A negative idx names no tab: nothing is drawn, as past the end. *)
 implement draw_focus_pane(
     f,
     r,
@@ -549,7 +543,6 @@ implement draw_focus_pane(
     vault,
     c,
     scratch,
-    i,
     viewmode,
     shover,
     sdrag,
@@ -557,33 +550,37 @@ implement draw_focus_pane(
     look,
     out_h
 ) = let
-    var cells = ts
-    val () = draw_focus_impl_walk(
-        f,
-        r,
-        cells,
-        idx,
-        ox,
-        oy,
-        pw,
-        ph,
-        lh,
-        vault,
-        c,
-        scratch,
-        i,
-        viewmode,
-        shover,
-        sdrag,
-        hovy,
-        look,
-        out_h
-    )
+    val k = tab_ix(idx)
 in
-    cells
+    if k >= 0 then let
+        var cells = ts
+        val () = draw_focus_impl_walk(
+            f,
+            r,
+            cells,
+            k,
+            ox,
+            oy,
+            pw,
+            ph,
+            lh,
+            vault,
+            c,
+            scratch,
+            viewmode,
+            shover,
+            sdrag,
+            hovy,
+            look,
+            out_h
+        )
+    in
+        cells
+    end else
+        ts
 end
 
-implement draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, i, viewmode) = let
+implement draw_focus(f, r, ts, idx, ox, oy, pw, ph, lh, vault, c, scratch, viewmode) = let
     var dummy_h: int = 0
 in
     draw_focus_pane(
@@ -599,7 +596,6 @@ in
         vault,
         c,
         scratch,
-        i,
         viewmode,
         Off,
         Off,
@@ -679,7 +675,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         best
 
 (* The default text column, for a tab that is not there. *)
-fun default_text_column(f: !Font, r: !Rend, ox: int, pw: int): TextColumn = let
+fun default_text_column(f: !Font, r: !Rend, ox: PxSumNat, pw: Px): TextColumn = let
     val w = editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
 in
     @{x = editor_colx_of(f, r, ox, pw, w), w = w}
@@ -690,8 +686,8 @@ fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
     r: !Rend,
     ts: !TabList(n),
     k: int(k),
-    ox: int,
-    pw: int
+    ox: PxSumNat,
+    pw: Px
 ): TextColumn =
     case+ ts of
     | TNil() => default_text_column(f, r, ox, pw)

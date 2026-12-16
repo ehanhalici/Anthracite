@@ -124,7 +124,7 @@ fun press_sidebar_measured(
     pf: !Ingress | s: &App_record >> _,
     f: !Font,
     r: !Rend,
-    w: int,
+    w: PxPos,
     hit: DownHit,
     sort: Toggle
 ): void = let

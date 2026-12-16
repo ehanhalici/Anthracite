@@ -167,9 +167,9 @@ fun link_press_doc{n,t:nat}(
     d: !DocOf(n, t),
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     scroll: int,
     lh: PxSumNat,
     scratch: &Buf >> _
@@ -198,9 +198,9 @@ fun link_press_m{i:nat} .<i>. (
     idx: int(i),
     x: int,
     y: int,
-    ox: int,
+    ox: PxSumNat,
     oy: int,
-    pw: int,
+    pw: Px,
     lh: PxSumNat,
     scratch: &Buf >> _
 ): bool =
