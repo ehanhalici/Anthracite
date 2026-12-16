@@ -49,6 +49,13 @@ fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey):
     | RuleUnder() => thicker(height, row, body)
     | RuleMiddle() => thicker(height, row, body)
 
+(* The top of a visual row in the window. *)
+fun row_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow, place: PaintPlace): int =
+    isub(
+        iadd(place.y, iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))),
+        place.scroll
+    )
+
 fun fixed_row{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -58,9 +65,7 @@ fun fixed_row{nD1,tD1:nat}(
     range: TextRange,
     paint: TextPaint,
     rule: VisualRule,
-    colx: int,
-    oy: int,
-    scroll: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -86,14 +91,11 @@ in
             height = sel_h,
             style = paint.style
         }
-        val y = isub(
-            iadd(oy, iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))),
-            scroll
-        )
+        val y = row_y(d, row, place)
         val y = g0int_add(y, rule_offset(rule, row, body))
     in
         if ilt(a, b) then
-            visual_plan_paint(f, r, rows, i, operation, colx, y, c, scratch)
+            visual_plan_paint(f, r, rows, i, operation, place.x, y, c, scratch)
         else
             0
     end
@@ -108,9 +110,7 @@ fun row_paint{nD1,tD1:nat}(
     range: TextRange,
     paint: TextPaint,
     rule: VisualRule,
-    colx: int,
-    oy: int,
-    scroll: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -121,7 +121,7 @@ in
     else let
         val old = font_get_px(f)
         val () = font_set_px_val(f, row.px)
-        val result = fixed_row(f, r, d, rows, i, range, paint, rule, colx, oy, scroll, c, scratch)
+        val result = fixed_row(f, r, d, rows, i, range, paint, rule, place, c, scratch)
         val () = font_set_px_val(f, old)
     in
         result
@@ -141,11 +141,7 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
     range: TextRange,
     paint: TextPaint,
     rule: VisualRule,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _,
     widest: [w:nat] int(w)
@@ -158,40 +154,20 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
         if not(ok) then
             widest
         else let
-            val y = isub(
-                iadd(
-                    oy,
-                    iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))
-                ),
-                scroll
-            )
+            val y = row_y(d, row, place)
         in
-            if ige(row.start, range.finish) orelse igt(y, iadd(oy, ph)) then
+            if ige(row.start, range.finish) orelse igt(y, iadd(place.y, place.h)) then
                 widest
             else let
                 (* a hidden line (no height) or a row outside the view paints nothing *)
                 val width = (
                     if ile(doc_line_step(d, row.line), 0)
-                        orelse ilt(iadd(y, row.height), oy)
-                        orelse igt(y, iadd(oy, ph))
+                        orelse ilt(iadd(y, row.height), place.y)
+                        orelse igt(y, iadd(place.y, place.h))
                     then
                         0
                     else
-                        row_paint(
-                            f,
-                            r,
-                            d,
-                            rows,
-                            i,
-                            range,
-                            paint,
-                            rule,
-                            colx,
-                            oy,
-                            scroll,
-                            c,
-                            scratch
-                        )
+                        row_paint(f, r, d, rows, i, range, paint, rule, place, c, scratch)
                 ): [w:nat] int(w)
             in
                 walk(
@@ -204,11 +180,7 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
                     range,
                     paint,
                     rule,
-                    colx,
-                    oy,
-                    scroll,
-                    lh,
-                    ph,
+                    place,
                     c,
                     scratch,
                     wider(widest, width)
@@ -226,11 +198,7 @@ fun paint_rule{nD1,tD1:nat}(
     b: int,
     operation: TextPaint,
     rule: VisualRule,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
 ): [r:nat] int(r) = let
@@ -245,25 +213,7 @@ in
     if not(ok_a andalso ok_b andalso ok_i) then
         0
     else if left >= 0 then
-        walk(
-            left,
-            f,
-            r,
-            d,
-            rows,
-            i,
-            range,
-            operation,
-            rule,
-            colx,
-            oy,
-            scroll,
-            lh,
-            ph,
-            c,
-            scratch,
-            0
-        )
+        walk(left, f, r, d, rows, i, range, operation, rule, place, c, scratch, 0)
     else
         0
 end
@@ -276,17 +226,12 @@ fun paint{nD1,tD1:nat}(
     a: int,
     b: int,
     operation: TextPaint,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
-): [r:nat] int(r) =
-    paint_rule(f, r, d, rows, a, b, operation, RuleNone(), colx, oy, scroll, lh, ph, c, scratch)
+): [r:nat] int(r) = paint_rule(f, r, d, rows, a, b, operation, RuleNone(), place, c, scratch)
 
-implement visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, face, c, scratch) = let
+implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
     val width =
@@ -300,11 +245,7 @@ implement visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, face, c, s
                 a,
                 b,
                 PaintGlyphsOf(@{start = a, finish = b}, face),
-                colx,
-                oy,
-                scroll,
-                lh,
-                ph,
+                place,
                 c,
                 scratch
             )
@@ -314,10 +255,10 @@ in
     width
 end
 
-implement visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch) =
-    visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, FaceRegular(), c, scratch)
+implement visual_draw_slice(f, r, d, a, b, place, c, scratch) =
+    visual_draw_styled(f, r, d, a, b, place, FaceRegular(), c, scratch)
 
-implement visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch) = let
+implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
     val a = imin(doc_caret(d), doc_anchor(d))
@@ -336,11 +277,7 @@ implement visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch) = let
                     a,
                     b,
                     PaintSelection(@{start = a, finish = b}, 0),
-                    colx,
-                    oy,
-                    scroll,
-                    key.height,
-                    WORD16_MODULUS,
+                    @{x = colx, y = oy, scroll = scroll, h = WORD16_MODULUS},
                     col_sel(),
                     scratch
                 ))
@@ -350,22 +287,7 @@ in
     performance_mark_end(PERF_PHASE_VISUAL_PAINT, t0)
 end
 
-implement visual_draw_band(
-    f,
-    r,
-    d,
-    a,
-    b,
-    colx,
-    oy,
-    scroll,
-    lh,
-    ph,
-    offset,
-    height,
-    c,
-    scratch
-) = let
+implement visual_draw_band(f, r, d, a, b, place, offset, height, c, scratch) = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =
@@ -381,11 +303,7 @@ implement visual_draw_band(
                 a,
                 b,
                 PaintSelection(@{start = a, finish = b}, height),
-                colx,
-                iadd(oy, offset),
-                scroll,
-                lh,
-                ph,
+                @{x = place.x, y = iadd(place.y, offset), scroll = place.scroll, h = place.h},
                 c,
                 scratch
             ))
@@ -401,11 +319,7 @@ fun leaf_rule{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     rule: VisualRule,
     thickness: int,
     c: uint,
@@ -427,11 +341,7 @@ fun leaf_rule{nD1,tD1:nat}(
                 b,
                 PaintSelection(@{start = a, finish = b}, thickness),
                 rule,
-                colx,
-                oy,
-                scroll,
-                lh,
-                ph,
+                place,
                 c,
                 scratch
             ))
@@ -441,40 +351,25 @@ in
 end
 
 (* Each style bit that draws a rule: no rule for a style without the bit. *)
-implement visual_leaf_rules(f, r, d, a, b, colx, oy, scroll, lh, ph, style, scratch) = let
+implement visual_leaf_rules(f, r, d, a, b, place, style, scratch) = let
     val () =
         if ine(anth_iand(style, STYLE_LINK), 0) then
-            leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 1, col_link(), scratch)
+            leaf_rule(f, r, d, a, b, place, RuleUnder(), 1, col_link(), scratch)
         else
             ()
     val () =
         if ine(anth_iand(style, STYLE_UNDER), 0) then
-            leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 1, col_text(), scratch)
+            leaf_rule(f, r, d, a, b, place, RuleUnder(), 1, col_text(), scratch)
         else
             ()
     val () =
         if ine(anth_iand(style, STYLE_STRIKE), 0) then
-            leaf_rule(
-                f,
-                r,
-                d,
-                a,
-                b,
-                colx,
-                oy,
-                scroll,
-                lh,
-                ph,
-                RuleMiddle(),
-                1,
-                col_muted(),
-                scratch
-            )
+            leaf_rule(f, r, d, a, b, place, RuleMiddle(), 1, col_muted(), scratch)
         else
             ()
 in
     if ine(anth_iand(style, STYLE_ERROR), 0) then
-        leaf_rule(f, r, d, a, b, colx, oy, scroll, lh, ph, RuleUnder(), 2, col_danger(), scratch)
+        leaf_rule(f, r, d, a, b, place, RuleUnder(), 2, col_danger(), scratch)
     else
         ()
 end

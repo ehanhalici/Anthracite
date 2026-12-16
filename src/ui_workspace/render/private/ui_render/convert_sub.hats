@@ -547,20 +547,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     ): int
     val () =
         if visual_layout_refresh(f, r, d) then
-            visual_leaf_background(
-                f,
-                r,
-                d,
-                st,
-                en,
-                view.column.x,
-                view.y,
-                view.scroll,
-                view.lh,
-                view.h,
-                style,
-                scratch
-            )
+            visual_leaf_background(f, r, d, st, en, read_place(view), view.lh, style, scratch)
         else
             ()
     (* The leaf's face (strong, italic, light or regular) over the regular layout. *)
@@ -582,20 +569,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     at: @(int, int, int)
 ): void =
     if visual_layout_refresh(f, r, d) then
-        visual_leaf_rules(
-            f,
-            r,
-            d,
-            st,
-            en,
-            view.column.x,
-            view.y,
-            view.scroll,
-            view.lh,
-            view.h,
-            style,
-            scratch
-        )
+        visual_leaf_rules(f, r, d, st, en, read_place(view), style, scratch)
     else
         draw_leaf_effects(r, at.0, at.1, at.2, view.lh, style)
 
@@ -639,11 +613,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 d,
                 st,
                 en,
-                view.column.x,
-                view.y,
-                view.scroll,
-                view.lh,
-                view.h,
+                read_place(view),
                 idiv(view.lh, 2),
                 1,
                 col_muted(),

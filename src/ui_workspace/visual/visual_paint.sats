@@ -4,6 +4,15 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/font_paint.sats"
 staload "core_render/render.sats"
 
+(* Where a document is painted: the left edge of its text column, the top of its first line
+   before scrolling, the scroll, and the height of the view below that top. *)
+typedef PaintPlace = @{
+    x = int,
+    y = int,
+    scroll = int,
+    h = int
+}
+
 (* Returns the width of the widest row painted. *)
 fun visual_draw_slice{nD1,tD1:nat}(
     f: !Font,
@@ -11,11 +20,7 @@ fun visual_draw_slice{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w)
@@ -27,11 +32,7 @@ fun visual_draw_styled{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
@@ -43,7 +44,6 @@ fun visual_draw_selection{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
     scratch: &Buf >> _
 ): void
 fun visual_draw_band{nD1,tD1:nat}(
@@ -52,11 +52,7 @@ fun visual_draw_band{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     offset: int,
     height: int,
     c: uint,

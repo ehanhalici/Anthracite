@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "data_ast/document/doc.sats"
 staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
+staload "ui_workspace/visual/visual_paint.sats"
 
 fun visual_leaf_background{nD1,tD1:nat}(
     f: !Font,
@@ -9,11 +10,8 @@ fun visual_leaf_background{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
+    place: PaintPlace,
     lh: int,
-    ph: int,
     style: int,
     scratch: &Buf >> _
 ): void
@@ -23,11 +21,7 @@ fun visual_leaf_rules{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: int,
-    ph: int,
+    place: PaintPlace,
     style: int,
     scratch: &Buf >> _
 ): void

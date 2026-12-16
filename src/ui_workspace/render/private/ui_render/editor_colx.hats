@@ -156,6 +156,10 @@ fun pen_pack(line: int, row: int): int =
     else
         iadd(imul(line, 256), imin(255, row))
 
+(* Where the view's document is painted. *)
+fun read_place(view: ReadView): PaintPlace =
+    @{x = view.column.x, y = view.y, scroll = view.scroll, h = view.h}
+
 fun draw_view_styled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -168,21 +172,7 @@ fun draw_view_styled{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): int =
     if visual_layout_refresh(f, r, d) then
-        visual_draw_styled(
-            f,
-            r,
-            d,
-            a,
-            b,
-            view.column.x,
-            view.y,
-            view.scroll,
-            view.lh,
-            view.h,
-            style,
-            c,
-            scratch
-        )
+        visual_draw_styled(f, r, d, a, b, read_place(view), style, c, scratch)
     else
         0
 
@@ -197,19 +187,6 @@ fun draw_view_slice{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): int =
     if visual_layout_refresh(f, r, d) then
-        visual_draw_slice(
-            f,
-            r,
-            d,
-            a,
-            b,
-            view.column.x,
-            view.y,
-            view.scroll,
-            view.lh,
-            view.h,
-            c,
-            scratch
-        )
+        visual_draw_slice(f, r, d, a, b, read_place(view), c, scratch)
     else
         0

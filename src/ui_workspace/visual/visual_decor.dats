@@ -12,15 +12,15 @@ staload "core_render/gl.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_decor.sats"
 
-implement visual_leaf_background(f, r, d, a, b, colx, oy, scroll, lh, ph, style, scratch) = let
+implement visual_leaf_background(f, r, d, a, b, place, lh, style, scratch) = let
     val () =
         if ine(anth_iand(style, STYLE_HIGH), 0) then
-            visual_draw_band(f, r, d, a, b, colx, oy, scroll, lh, ph, 0, lh, col_highbg(), scratch)
+            visual_draw_band(f, r, d, a, b, place, 0, lh, col_highbg(), scratch)
         else
             ()
 in
     if ine(anth_iand(style, STYLE_CODE), 0) then
-        visual_draw_band(f, r, d, a, b, colx, oy, scroll, lh, ph, 0, lh, col_codebg(), scratch)
+        visual_draw_band(f, r, d, a, b, place, 0, lh, col_codebg(), scratch)
     else
         ()
 end

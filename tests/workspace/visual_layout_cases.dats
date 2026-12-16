@@ -41,6 +41,9 @@ staload "data_image/img_png.sats"
 #include "support/test_frame.hats"
 #include "support/test_text_scan.hats"
 
+(* Where these cases paint: the text at (20, 20) of a view 440 high. *)
+fun test_place(): PaintPlace = @{x = 20, y = 20, scroll = 0, h = 440}
+
 (* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
 fun sel_channel{s:nat | s < 32}(shift: int s): int =
     g0uint2int_uint_int(g0uint_land_uint(g0uint_lsr_uint(col_sel(), shift), 255u))
@@ -148,7 +151,7 @@ fun selection{nD1,tD1:nat}(
     val () = doc_set_caret_extend(d, endpos)
     val () = rend_begin(r, 640, 480)
     var scratch = buf_make(256)
-    val () = visual_draw_selection(f, r, d, 20, 20, 0, lh, scratch)
+    val () = visual_draw_selection(f, r, d, 20, 20, 0, scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)
     val () = font_gl_read_pixels(image, 128, 128)
@@ -594,12 +597,12 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     var scratch: Buf = buf_make(256)
     val () = rend_begin(r, 640, 480)
     val dlen1 = doc_text_len(d)
-    val first = visual_draw_slice(f, r, d, 0, dlen1, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val first = visual_draw_slice(f, r, d, 0, dlen1, test_place(), 0xFFFFFFFFu, scratch)
     val () = evict_font_cache(256, f, 0)
     val () = performance_enable(1)
     val () = performance_reset()
     val dlen2 = doc_text_len(d)
-    val second = visual_draw_slice(f, r, d, 0, dlen2, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val second = visual_draw_slice(f, r, d, 0, dlen2, test_place(), 0xFFFFFFFFu, scratch)
     val at = visual_click_source(f, d, 20, 20, 20, 20, 0, 24, scratch)
     val point = visual_caret_point(f, d, 20, 20, 0, 24, scratch)
     val shared = performance_value(PERF_SHAPE_CALLS) = 0ULL andalso ieq(first, second)
@@ -625,14 +628,14 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     var scratch: Buf = buf_make(256)
     val () = rend_begin(r, 640, 480)
     val dlen = doc_text_len(d)
-    val warm = visual_draw_slice(f, r, d, 0, dlen, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val warm = visual_draw_slice(f, r, d, 0, dlen, test_place(), 0xFFFFFFFFu, scratch)
     val () = performance_enable(1)
     val () = performance_reset()
-    val plain = visual_draw_slice(f, r, d, 0, dlen, 20, 20, 0, 24, 440, 0xFFFFFFFFu, scratch)
+    val plain = visual_draw_slice(f, r, d, 0, dlen, test_place(), 0xFFFFFFFFu, scratch)
     val plain_quads = performance_value(PERF_GL_QUADS)
     val () = performance_reset()
     val strong =
-        visual_draw_styled(f, r, d, 0, dlen, 20, 20, 0, 24, 440, FaceStrong(), 0xFFFFFFFFu, scratch)
+        visual_draw_styled(f, r, d, 0, dlen, test_place(), FaceStrong(), 0xFFFFFFFFu, scratch)
     val strong_quads = performance_value(PERF_GL_QUADS)
     val () = println!("event=strong_one_pass plain=", plain_quads, " strong=", strong_quads)
     val () = performance_enable(0)
@@ -1764,7 +1767,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_extend(d, 13)
     val () = rend_begin(r, 640, 480)
     var scratch = buf_make(256)
-    val () = visual_draw_selection(f, r, d, 20, 20, 0, lh, scratch)
+    val () = visual_draw_selection(f, r, d, 20, 20, 0, scratch)
     val () = buf_free(scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)

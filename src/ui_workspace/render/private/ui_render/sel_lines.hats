@@ -7,11 +7,10 @@ fun draw_selection{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: PxSumNat,
     scratch: &Buf >> _
 ): void =
     if visual_layout_refresh(f, r, d) then
-        visual_draw_selection(f, r, d, colx, oy, scroll, lh, scratch)
+        visual_draw_selection(f, r, d, colx, oy, scroll, scratch)
     else
         ()
 
@@ -161,22 +160,7 @@ in
         if ile(f_en, f_st) then
             ()
         else if visual_layout_refresh(f, r, d) then
-            visual_draw_band(
-                f,
-                r,
-                d,
-                f_st,
-                f_en,
-                view.column.x,
-                view.y,
-                view.scroll,
-                view.lh,
-                view.h,
-                0,
-                0,
-                wcol,
-                scratch
-            )
+            visual_draw_band(f, r, d, f_st, f_en, read_place(view), 0, 0, wcol, scratch)
         else
             ()
     end
@@ -227,11 +211,7 @@ in
             d,
             0,
             doc_text_len(d),
-            view.column.x,
-            view.y,
-            view.scroll,
-            view.lh,
-            view.h,
+            read_place(view),
             col_text(),
             scratch
         ))
@@ -247,8 +227,7 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
     var pen_line: int = ~1
     val () =
         case+ selection of
-        | ReadSelectionOwn() =>
-            draw_selection(f, r, d, view.column.x, view.y, view.scroll, view.lh, scratch)
+        | ReadSelectionOwn() => draw_selection(f, r, d, view.column.x, view.y, view.scroll, scratch)
         | ReadSelectionNone() => ()
     val () =
         draw_doc_content(f, r, d, view, vault, c, scratch, viewmode, py, pa, pen_x, pen_line, hovy)
