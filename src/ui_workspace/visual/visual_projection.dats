@@ -78,10 +78,7 @@ in
     buf_unindex_var(mask)
 end
 
-fun mask_fill(mask: &Buf >> _, lo: int, hi: int, v: int): void = let
-    val a = airlock_int(lo)
-    val b = airlock_int(hi)
-in
+fun mask_fill{a,b:int}(mask: &Buf >> _, a: int(a), b: int(b), v: int): void =
     if a >= 0 then (
         if b >= 0 then
             mask_fill_at(mask, a, b, v)
@@ -89,7 +86,6 @@ in
             reject_position("mask_end", b)
     ) else
         reject_position("mask_start", a)
-end
 
 (* Mask values beyond hide (0) and keep (1): a bullet (2), the first letter of a
    callout type as a capital (3), two spaces of nesting indent (4), a table's
@@ -137,14 +133,11 @@ fun pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int): void = let
 in
 end
 
-fun pad_set(pad: &Buf >> _, i: int, v: int): void = let
-    val k = airlock_int(i)
-in
+fun pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int): void =
     if k >= 0 then
         pad_set_any(pad, k, v)
     else
         reject_position("pad_set", k)
-end
 
 (* A column's width: the shown codepoints of a cell, at most the text length. *)
 typedef CellWidth = [w:nat | w <= SZ_MAX] int(w)
@@ -557,8 +550,8 @@ fun pad_cell_rejected{n,t:nat}{r:int | ~1 <= r; r < n}(
     pad: &Buf >> _,
     delim: int(r),
     cw: CellWidth,
-    cs: int,
-    ce: int
+    cs: I32,
+    ce: I32
 ): void = let
     val () = cell_rejected(cs, ce)
     val () = column_reports(d, delim)
@@ -578,8 +571,8 @@ fun pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
     delim: int(r),
     col: int,
     cw: CellWidth,
-    cs: int,
-    ce: int
+    cs: I32,
+    ce: I32
 ): void =
     case+ text_pos(d, ce) of
     | @{found = true, at = e} => (
@@ -920,7 +913,7 @@ fun callout_prefix_past{n,t:nat}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     p_k: NodeKind,
-    st: int,
+    st: I32,
     line: int
 ): void =
     if not(is_kind(p_k, KCallout) andalso ige(st, 0)) then
@@ -940,8 +933,8 @@ fun mask_fill_script{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
-    st: int,
-    en: int
+    st: I32,
+    en: I32
 ): void = let
     val sty = ast_style(d, i)
 in
@@ -994,7 +987,7 @@ fun hide_yaml_from{n,t:nat}{s:nat | s <= t}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     s: int(s),
-    en: int
+    en: I32
 ): void =
     case+ text_pos(d, en) of
     | @{found = true, at = q} =>
@@ -1004,6 +997,16 @@ fun hide_yaml_from{n,t:nat}{s:nat | s <= t}(
             ()
     | @{found = false, at = _} => ()
 
+(* "[^1]:" at [s, en) reads as "1.": a mark of at most three bytes stays. *)
+fun footnote_mark{s:nat | s <= SZ_MAX}(mask: &Buf >> _, s: int(s), en: I32): void =
+    if s + 3 < en then let
+        val () = mask_fill_at(mask, s, s + 2, 0)
+        val () = mask_fill_at(mask, en - 2, en - 1, 0)
+    in
+        mask_fill_at(mask, en - 1, en, MASK_DOT)
+    end else
+        ()
+
 (* The node's markup from its start s in the text (en is its end). *)
 fun preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
     d: !DocOf(n, t),
@@ -1012,7 +1015,7 @@ fun preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
     k: NodeKind,
     p_k: NodeKind,
     s: int(s),
-    en: int
+    en: I32
 ): void = let
     prval () = doc_bounds(d)
 in
@@ -1029,13 +1032,9 @@ in
         mask_fill_at(mask, s, s + 1, 0)
     else if is_kind(k, KRaw) andalso is_kind(p_k, KFm) andalso ilt(s, en) then
         hide_yaml_from(d, mask, s, en)
-    else if is_kind(k, KFn) andalso is_kind(p_k, KFndef) andalso ilt(s + 3, en) then let
-        (* "[^1]:" reads as "1.". *)
-        val () = mask_fill_at(mask, s, s + 2, 0)
-        val () = mask_fill(mask, isub(en, 2), isub(en, 1), 0)
-    in
-        mask_fill(mask, isub(en, 1), en, MASK_DOT)
-    end else if is_table_pipe_mark(k, p_k) andalso ilt(s, en) then
+    else if is_kind(k, KFn) andalso is_kind(p_k, KFndef) then
+        footnote_mark(mask, s, en)
+    else if is_table_pipe_mark(k, p_k) andalso ilt(s, en) then
         mask_fill_at(mask, s, s + 1, MASK_RULE)
     else if is_kind(k, KInfo) andalso is_kind(p_k, KCalloutHead) andalso ilt(s, en) then
         mask_fill_at(mask, s, s + 1, MASK_CAPITAL)
@@ -1066,8 +1065,8 @@ fun apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
-    st: int,
-    en: int,
+    st: I32,
+    en: I32,
     line: int
 ): void = let
     val k = doc_node_kind_at(d, i)
@@ -1422,9 +1421,10 @@ implement visual_projection_make(d, key) = let
        At DOC_LINE_MAX lines the byte count, 4 * (2 * DOC_LINE_MAX + 2) = 2^31, does not fit an
        int: the products stay the checked ones. *)
     val words = doc_nlines(d) * 2 + 2
-    var lines = buf_make(imul(words, WORD32_BYTES))
+    val bytes = g1int_mul(words, WORD32_BYTES)
+    var lines = buf_make(bytes)
     val () = buf_zero(lines)
-    val () = buf_extend(lines, g1int_mul(words, WORD32_BYTES))
+    val () = buf_extend(lines, bytes)
 in
     VisualRows(
         text,

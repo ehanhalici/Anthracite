@@ -169,8 +169,8 @@ fun task_mark_byte(m: TaskMark): [b:nat | b < 256] int(b)
    The depth is a count, and parent / first child / next sibling are a node index or
    ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind
-fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
-fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_start_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
+fun doc_node_end_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
 fun doc_node_depth_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [c:nat] int(c)
 fun doc_node_collapsed_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
 fun doc_node_height_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [h:nat] int(h)
@@ -179,8 +179,8 @@ fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):
 fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeRef
 fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): Toggle
 fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): StoredWord
-fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
-fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): ByteOffset
+fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
+fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): I32
 fun doc_node_y_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): [y:nat] int(y)
 (* The node's y and height as document coordinates (foundation/doc_pixel.sats). *)
 fun doc_node_top_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): DocPx

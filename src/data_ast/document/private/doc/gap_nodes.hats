@@ -324,7 +324,7 @@ in
     g := NODES(b, 0)
 end
 
-fun nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)): int =
+fun nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)): I32 =
     case+ g of
     | @NODES(b, _) => let
             val v = bufn_get32(b, 16 * i + f)

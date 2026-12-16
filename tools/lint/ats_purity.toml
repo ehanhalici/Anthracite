@@ -336,7 +336,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 8
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
-"src/ui_workspace/visual" = 3
 "src/ui_workspace/widgets" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
@@ -453,14 +452,14 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/common" = 3
 "src/ui_workspace/render" = 390
 "src/ui_workspace/tabs" = 13
-"src/ui_workspace/visual" = 48
+"src/ui_workspace/visual" = 44
 "src/ui_workspace/widgets" = 55
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]
 "src" = 1
 "src/core_platform" = 0
-"src/data_ast/document" = 16
+"src/data_ast/document" = 12
 "src/ui_workspace/render" = 5
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).

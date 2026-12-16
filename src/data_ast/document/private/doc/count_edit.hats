@@ -206,7 +206,7 @@ fun node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
     d: !DocOf(n, t),
     i: int(i),
     f: int(f)
-): int =
+): I32 =
     case+ d of
     | @DOC(s) => let
             val v = nodes_word(s.nodes, i, f)
