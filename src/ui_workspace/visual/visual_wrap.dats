@@ -509,7 +509,6 @@ fun has_mandatory{L:nat | L < SZ_MAX}(t: !WrapTablesOf(L), e: int(L)): bool =
 
 (* One row for the whole line, keeping the measured plan. *)
 fun wrap_one_row(
-    f: !Font,
     rows: &VisualRows >> _,
     layout: FontSpanLayout,
     line: int,
@@ -546,7 +545,7 @@ fun wrap_broken{L:nat | L < SZ_MAX}(
             false
 in
     if simple then
-        wrap_one_row(f, rows, layout, line, a, b, rs)
+        wrap_one_row(rows, layout, line, a, b, rs)
     else let
         val () = font_span_dispose(layout)
     in
@@ -582,7 +581,7 @@ fun wrap_single(
     | ~WrapMetricsRefused() => let
             val () = log_warn("visual_wrap", "line too long for break tables; kept as one row", "")
         in
-            wrap_one_row(f, rows, layout, line, a, b, rs)
+            wrap_one_row(rows, layout, line, a, b, rs)
         end
 
 (* No layout fallback: the break tables come from the source text. When they are refused
@@ -795,7 +794,6 @@ fun one_input(
 
 fun one{nD1,tD1:nat}(
     f: !Font,
-    r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     line: int,
@@ -885,7 +883,7 @@ fun lines{nD1,tD1:nat}{N,l:nat | l <= N; N <= DOC_LINE_MAX}{p:nat | p + l <= N} 
     in
         pending
     end else let
-        val p = one(f, r, d, rows, nlines - left, cur, scratch, fill)
+        val p = one(f, d, rows, nlines - left, cur, scratch, fill)
     in
         if p.1 then
             lines(left - 1, nlines, f, r, d, rows, cur, scratch, fill, pending + p.0)
@@ -1317,14 +1315,13 @@ fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: int, line
 (* A chosen line is shaped in place (false: the row table filled up). *)
 fun shape_line{nD1,tD1:nat}(
     f: !Font,
-    r: !Rend,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     line: int,
     cur: &int >> _,
     scratch: &Buf >> _
 ): bool = let
-    val p = one(f, r, d, rows, line, cur, scratch, RowsExact())
+    val p = one(f, d, rows, line, cur, scratch, RowsExact())
     (* p.0 counts placeholder rows, which an exact shaping never leaves *)
     val () = seen_int(p.0)
 in
@@ -1368,7 +1365,7 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
                 andalso within_budget(budget, count)
         val stored: bool =
             if chosen then
-                shape_line(f, r, d, rows, line, cur, scratch)
+                shape_line(f, d, rows, line, cur, scratch)
             else let
                 val () = copy_line(rows, old_lines, old_data, old_slots, line)
             in

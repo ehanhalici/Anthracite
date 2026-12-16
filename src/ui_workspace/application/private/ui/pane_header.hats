@@ -75,7 +75,7 @@ end
 fun validate_panes_len(s: &App_record >> _, n: int): void = let
     val () =
         if buf_len(s.tab_pane) < n then
-            sync_tab_pane(s.tab_pane, n, s.split, s.righti)
+            sync_tab_pane(s.tab_pane, n)
         else
             ()
     val has_right = tab_pane_has(s.tab_pane, 1)

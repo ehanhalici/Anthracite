@@ -24,7 +24,7 @@ in
     else if iadd(line, 1) >= n then
         d_len(d)
     else
-        next_line_target(d, n, iadd(line, 1), col_cps, wc)
+        next_line_target(d, n, iadd(line, 1), col_cps)
 end
 
 implement doc_up_move(d) = doc_set_caret_move(d, doc_up_target(d))

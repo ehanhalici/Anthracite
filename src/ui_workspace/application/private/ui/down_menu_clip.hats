@@ -109,7 +109,7 @@ fun tree_open_existing(pf: !Ingress | s: &App_record >> _, ts: Tabs, existing: i
             s.cursor_pane := 0
         )
     val () = sync_open_dirs_from_tree(s)
-    val () = sync_tab_pane(s.tab_pane, tabs_len(ts), s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, tabs_len(ts))
     val side_open = (if is_side_none(s.side) then 0 else 1)
     val () = save_session_impl(
         pf | s.vault,
@@ -197,7 +197,7 @@ fun capture_old_preview{k:int | ~1 <= k}(
 fun finish_tree_open_session(pf: !Ingress | s: &App_record >> _, res: !Tabs, act: int): void = let
     val () = app_sync_tab_hists(s, res)
     val () = sync_open_dirs_from_tree(s)
-    val () = sync_tab_pane(s.tab_pane, tabs_len(res), s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, tabs_len(res))
     val () = preview_focus_pane(s, act)
     val side_open = (if is_side_none(s.side) then 0 else 1)
 in
@@ -250,7 +250,7 @@ fun tree_open_new_tab(pf: !Ingress | s: &App_record >> _, ts: Tabs, path: Buf): 
     val () = app_sync_tab_hists(s, res)
     val n = tabs_len(res)
     val act = arith_sub(n, 1)
-    val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, n)
     val () = tab_pane_put(s.tab_pane, act, origin_pane)
     val () =
         if ieq(origin_pane, 1) andalso is_on(s.split) then (
@@ -409,12 +409,7 @@ in
         handle_tree_click(pf | s, ts, mods, x, y)
 end
 
-fun handle_down_sidebar_click(
-    pf: !Ingress | s: &App_record >> _,
-    f: !Font,
-    ts: Tabs,
-    hit: DownHit
-): Tabs =
+fun handle_down_sidebar_click(pf: !Ingress | s: &App_record >> _, ts: Tabs, hit: DownHit): Tabs =
     case+ hit.zone of
     | DownSidebar() => (
             case+ s.side of

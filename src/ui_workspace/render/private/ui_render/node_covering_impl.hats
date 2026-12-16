@@ -262,27 +262,15 @@ implement draw_nodes(
 ) = let
     var px: int = column_x(ox, pw)
     var pl: int = ~1
+    val view = @{
+        x = ox,
+        y = oy,
+        w = pw,
+        h = ph,
+        scroll = scroll,
+        column = @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)},
+        lh = lh
+    }: ReadView
 in
-    draw_nodes_impl(
-        f,
-        r,
-        d,
-        ox,
-        oy,
-        pw,
-        ph,
-        scroll,
-        lh,
-        vault,
-        c,
-        scratch,
-        i,
-        py,
-        pa,
-        px,
-        pl,
-        viewmode,
-        ~1,
-        @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)}
-    )
+    draw_nodes_impl(f, r, d, view, vault, c, scratch, i, py, pa, px, pl, viewmode, ~1)
 end

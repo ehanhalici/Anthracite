@@ -207,7 +207,7 @@ in
 end
 
 (* the scratch buffer is only borrowed, the cache is untouched *)
-fun seal_cs(c: &Cache >> _, scratch: &Buf >> _): void = seen_buf(scratch)
+fun seal_cs(scratch: &Buf >> _): void = seen_buf(scratch)
 
 fun img_fit_dims(iw: int, ih: int, mw: int, mh: int, out_w: &int >> _, out_h: &int >> _): void =
     if iw <= mw andalso ih <= mh then
@@ -464,7 +464,7 @@ fun draw_focus_impl_walk{n:nat} .<n>. (
     out_h: &int >> _
 ): void =
     case+ ts of
-    | TNil() => seal_cs(c, scratch)
+    | TNil() => seal_cs(scratch)
     | @TCons(doc, path, title, sc, rest) => let
             val scroll =
                 if ieq(i, idx) then

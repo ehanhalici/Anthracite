@@ -212,8 +212,7 @@ fun embedded_content_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
     anchor: !Buf,
-    lh: PxSumNat,
-    full_height: int
+    lh: PxSumNat
 ): int = let
     val target = embedded_target(d, scope, anchor)
 in
@@ -289,7 +288,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
                     ~1
                 else
                     iadd(
-                        imax(lh, embedded_content_height(child, scope, anchor, lh, height)),
+                        imax(lh, embedded_content_height(child, scope, anchor, lh)),
                         EMBED_FRAME_PADDING_PIXELS
                     )
             val () = save_embed_cache(c, shown, stamp, child, colw, lh)

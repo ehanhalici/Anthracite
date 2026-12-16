@@ -98,14 +98,7 @@ in
     )
 end
 
-fun motion_tab_reorder(
-    pf: !Ingress | s: &App_record >> _,
-    f: !Font,
-    r: !Rend,
-    x: Px,
-    y: int,
-    w: PxPos
-): void =
+fun motion_tab_reorder(pf: !Ingress | s: &App_record >> _, x: Px, y: int, w: PxPos): void =
     if not(ilt(y, s.tb_h) andalso ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs))) then
         ()
     else let
@@ -224,7 +217,7 @@ fun motion_drag(
 ): void =
     case+ s.drag of
     | DragNone() => motion_tab_drag(s, x, y)
-    | DragTab() => motion_tab_reorder(pf | s, f, r, x, y, w)
+    | DragTab() => motion_tab_reorder(pf | s, x, y, w)
     | DragFile() => ()
     | DragSplit() => resize_side(s, x, w)
     | DragEditor() => motion_editor_drag(s, f, r, x, y, w)
@@ -625,7 +618,7 @@ in
         val ph = s.tabs;
         val () = s.tabs := ts2;
         val () = tabs_free(ph)
-        val () = sync_tab_pane(s.tab_pane, ntabs, s.split, s.righti)
+        val () = sync_tab_pane(s.tab_pane, ntabs)
         val () = tab_pane_put(s.tab_pane, ni, target_pane)
         val () =
             if is_on(s.split) andalso ieq(target_pane, 1) then

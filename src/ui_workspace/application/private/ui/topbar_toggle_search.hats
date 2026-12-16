@@ -43,7 +43,7 @@ end
 fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): void = let
     val () = s.flash_until_ns := s.now + UI_NAVIGATION_FLASH_NS
     val () = sync_open_dirs_from_tree(s)
-    val () = sync_tab_pane(s.tab_pane, cur_len, s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, cur_len)
     val pane = tab_pane_at(s.tab_pane, target_act)
     val () =
         if ieq(pane, 1) then
@@ -479,8 +479,6 @@ end
 fun handle_down_tab_bar_selection{n:nat}(
     pf: !Ingress | s: &App_record >> _,
     ts: !TabList(n),
-    f: !Font,
-    r: !Rend,
     hit: DownHit,
     tab_x0: int,
     bx: int,

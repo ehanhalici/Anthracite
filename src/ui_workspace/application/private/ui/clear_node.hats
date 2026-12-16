@@ -201,7 +201,7 @@ fun focus_note_tab(s: &App_record >> _, ts: !Tabs, act: int): void = let
         else
             0
     val () = app_sync_tab_hists(s, ts)
-    val () = sync_tab_pane(s.tab_pane, tabs_len(ts), s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, tabs_len(ts))
     val () = tab_pane_put(s.tab_pane, act, pane)
 in
     if ieq(pane, 1) then (

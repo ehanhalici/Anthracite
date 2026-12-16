@@ -262,11 +262,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int,
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     st: int,
     en: int,
     scratch: &Buf >> _,
@@ -282,26 +278,26 @@ fun draw_leaf_math_inline{nD1,tD1:nat}(
         else
             0
     )
-    val pt = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
+    val pt = visual_offset_point(f, d, st, view.column.x, view.y, view.scroll, scratch)
     val vis = visual_layout_refresh(f, r, d)
     val yy =
         if vis then
             pt.y
         else
-            isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
+            isub(iadd(view.y, iadd(doc_line_y(d, line), imul(cur_row, view.lh))), view.scroll)
     val x0 = (
         if vis then
             pt.x
         else if ine(line, pl_line) then
-            colx
+            view.column.x
         else
             pen_x
     ): int
     val tw = mb.w
-    val () = draw_math_text(f, r, d, st, en, x0, yy, oy, ph, lh)
+    val () = draw_math_text(f, r, d, st, en, x0, yy, view.y, view.h, view.lh)
     val () = pen_x := iadd(x0, tw)
     val () = pen_line := pen_pack(line, cur_row)
-    val () = draw_leaf_effects(r, x0, yy, tw, lh, ast_style(d, i))
+    val () = draw_leaf_effects(r, x0, yy, tw, view.lh, ast_style(d, i))
 in
 end
 
@@ -524,11 +520,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     st: int,
     en: int,
     style: int,
@@ -546,15 +538,33 @@ fun draw_leaf_text{nD1,tD1:nat}(
         else
             0
     )
-    val yy = isub(iadd(oy, iadd(doc_line_y(d, line), imul(cur_row, lh))), scroll)
-    val x0 = (if ine(line, pl_line) then colx else pen_x): int
+    val yy = isub(iadd(view.y, iadd(doc_line_y(d, line), imul(cur_row, view.lh))), view.scroll)
+    val x0 = (
+        if ine(line, pl_line) then
+            view.column.x
+        else
+            pen_x
+    ): int
     val () =
         if visual_layout_refresh(f, r, d) then
-            visual_leaf_background(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
+            visual_leaf_background(
+                f,
+                r,
+                d,
+                st,
+                en,
+                view.column.x,
+                view.y,
+                view.scroll,
+                view.lh,
+                view.h,
+                style,
+                scratch
+            )
         else
             ()
     (* The leaf's face (strong, italic, light or regular) over the regular layout. *)
-    val tw = draw_view_styled(f, r, d, st, en, colx, oy, scroll, lh, ph, face, col, scratch)
+    val tw = draw_view_styled(f, r, d, st, en, view, face, col, scratch)
 in
     @(x0, yy, tw)
 end
@@ -564,11 +574,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     st: int,
     en: int,
     style: int,
@@ -576,9 +582,22 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     at: @(int, int, int)
 ): void =
     if visual_layout_refresh(f, r, d) then
-        visual_leaf_rules(f, r, d, st, en, colx, oy, scroll, lh, ph, style, scratch)
+        visual_leaf_rules(
+            f,
+            r,
+            d,
+            st,
+            en,
+            view.column.x,
+            view.y,
+            view.scroll,
+            view.lh,
+            view.h,
+            style,
+            scratch
+        )
     else
-        draw_leaf_effects(r, at.0, at.1, at.2, lh, style)
+        draw_leaf_effects(r, at.0, at.1, at.2, view.lh, style)
 
 (* A leaf: its text and effects in its look's colour and face; on a read line the strike band
    of a completed task goes between them. *)
@@ -589,11 +608,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     st: int,
     en: int,
     scratch: &Buf >> _,
@@ -606,11 +621,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
         f,
         r,
         d,
-        oy,
-        ph,
-        scroll,
-        lh,
-        colx,
+        view,
         st,
         en,
         style,
@@ -628,12 +639,12 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 d,
                 st,
                 en,
-                colx,
-                oy,
-                scroll,
-                lh,
-                ph,
-                idiv(lh, 2),
+                view.column.x,
+                view.y,
+                view.scroll,
+                view.lh,
+                view.h,
+                idiv(view.lh, 2),
                 1,
                 col_muted(),
                 scratch
@@ -641,7 +652,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
         else
             ()
 in
-    draw_leaf_rules(f, r, d, oy, ph, scroll, lh, colx, st, en, style, scratch, at)
+    draw_leaf_rules(f, r, d, view, st, en, style, scratch, at)
 end
 
 (* A stair of n squares t wide, one column and dy rows apart: the stroke of a check mark. *)

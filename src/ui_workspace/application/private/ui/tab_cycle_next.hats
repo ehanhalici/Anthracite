@@ -65,7 +65,6 @@ end
 fun resolve_search_enter(
     pf: !Ingress | s: &App_record >> _,
     ts0: Tabs,
-    qr: EditResult,
     hit_go: Toggle,
     step: int
 ): Tabs =
@@ -131,8 +130,7 @@ fun key_tabs_step{n:nat}(
     k: !KeyPress,
     text: !BufN(n),
     requested: Cmd,
-    hit_go: Toggle,
-    qr: EditResult
+    hit_go: Toggle
 ): void = let
     val cmd = embedded_key_command(s, fx, requested)
     val () = font_set_px(f, s.doc_fontpx)
@@ -140,7 +138,7 @@ fun key_tabs_step{n:nat}(
     val () = s.tabs := TNil()
     (* Shift+Enter steps back through the results, Enter forward. *)
     val step = (if key_press_shift(k) then ~1 else 1): int
-    val ts: Tabs = resolve_search_enter(pf | s, ts0, qr, hit_go, step)
+    val ts: Tabs = resolve_search_enter(pf | s, ts0, hit_go, step)
     val idx = pane_of(s.focus, s.active, s.righti)
     val edit_idx =
         if is_on(s.split) andalso ieq(s.cursor_pane, 1) then
@@ -216,7 +214,7 @@ fun key_editor_step{n:nat}(
         else
             ()
     val () = handle_sidebar_shortcut_cmd(pf | s, cmd, k)
-    val () = key_tabs_step(pf | s, fx, f, k, text, cmd, toggle_of(hit_go), qr)
+    val () = key_tabs_step(pf | s, fx, f, k, text, cmd, toggle_of(hit_go))
     val () =
         if is_cmd(cmd, CMD_SAVE) then let
             val () = (s.treedirty := On; s.search_catalog_ready := false)

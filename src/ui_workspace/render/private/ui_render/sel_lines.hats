@@ -142,16 +142,9 @@ fun draw_flash_line{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    oy: int,
-    scroll: int,
-    lh: PxSumNat,
-    ox: int,
-    colx: int,
-    pw: int,
-    ph: int,
+    view: ReadView,
     scratch: &Buf >> _,
-    now: Instant,
-    colw: int
+    now: Instant
 ): void = let
     var f_st: int = 0
     var f_en: int = 0
@@ -160,15 +153,30 @@ in
     if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
         ()
     else let
-        val fy = isub(iadd(oy, doc_line_y(d, fl)), scroll)
-        val fh = imax(lh, doc_line_step(d, fl))
-        val () = rend_rect(r, colx, fy, colw, fh, col_flash_line())
+        val fy = isub(iadd(view.y, doc_line_y(d, fl)), view.scroll)
+        val fh = imax(view.lh, doc_line_step(d, fl))
+        val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
     in
         if ile(f_en, f_st) then
             ()
         else if visual_layout_refresh(f, r, d) then
-            visual_draw_band(f, r, d, f_st, f_en, colx, oy, scroll, lh, ph, 0, 0, wcol, scratch)
+            visual_draw_band(
+                f,
+                r,
+                d,
+                f_st,
+                f_en,
+                view.column.x,
+                view.y,
+                view.scroll,
+                view.lh,
+                view.h,
+                0,
+                0,
+                wcol,
+                scratch
+            )
         else
             ()
     end
@@ -178,40 +186,28 @@ fun draw_doc_content{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode,
-    column: TextColumn,
     py: &int >> _,
     pa: &int >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
     hovy: int
 ): void = let
-    val colx = column.x
     val now = cache_frame_now(c)
-    val () = draw_flash_line(f, r, d, oy, scroll, lh, ox, colx, pw, ph, scratch, now, column.w)
+    val () = draw_flash_line(f, r, d, view, scratch, now)
 in
     if doc_nnodes(d) > 0 then let
-        val start_i = first_vis_node(d, scroll)
+        val start_i = first_vis_node(d, view.scroll)
     in
         draw_nodes_impl(
             f,
             r,
             d,
-            ox,
-            oy,
-            pw,
-            ph,
-            scroll,
-            lh,
+            view,
             vault,
             c,
             scratch,
@@ -221,8 +217,7 @@ in
             pen_x,
             pen_line,
             viewmode,
-            hovy,
-            column
+            hovy
         )
     end else if visual_layout_refresh(f, r, d) then
         (* the drawn width is not needed here *)
@@ -232,11 +227,11 @@ in
             d,
             0,
             doc_text_len(d),
-            colx,
-            oy,
-            scroll,
-            lh,
-            ph,
+            view.column.x,
+            view.y,
+            view.scroll,
+            view.lh,
+            view.h,
             col_text(),
             scratch
         ))
@@ -255,27 +250,8 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
         | ReadSelectionOwn() =>
             draw_selection(f, r, d, view.column.x, view.y, view.scroll, view.lh, scratch)
         | ReadSelectionNone() => ()
-    val () = draw_doc_content(
-        f,
-        r,
-        d,
-        view.x,
-        view.y,
-        view.w,
-        view.h,
-        view.scroll,
-        view.lh,
-        vault,
-        c,
-        scratch,
-        viewmode,
-        view.column,
-        py,
-        pa,
-        pen_x,
-        pen_line,
-        hovy
-    )
+    val () =
+        draw_doc_content(f, r, d, view, vault, c, scratch, viewmode, py, pa, pen_x, pen_line, hovy)
     val () = (* the last pen position after the final node is not needed *) seen_int(py)
     val () = seen_int(pa)
 in
@@ -488,7 +464,6 @@ fun draw_line_gutter{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    pw: int,
     ph: int,
     scroll: int,
     lh: PxSumNat,
@@ -560,7 +535,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
         else
             GuidesOff()
     val () =
-        draw_line_gutter(f, r, d, colx, oy, pw, ph, scroll, lh, caret, guides, look.indent, scratch)
+        draw_line_gutter(f, r, d, colx, oy, ph, scroll, lh, caret, guides, look.indent, scratch)
     val selection =
         if is_view_read(viewmode) orelse doc_cursor_active(d) then
             ReadSelectionOwn()

@@ -268,8 +268,7 @@ fun next_line_target{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     n: int,
     next_line: int,
-    col_cps: int,
-    wc: int
+    col_cps: int
 ): int = let
     val st = doc_line_start(d, next_line)
     val en =

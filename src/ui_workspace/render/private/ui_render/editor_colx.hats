@@ -126,7 +126,6 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    k: NodeKind,
     colx: int,
     y: int,
     lh: int,
@@ -163,17 +162,27 @@ fun draw_view_styled{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: PxSumNat,
-    ph: int,
+    view: ReadView,
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
 ): int =
     if visual_layout_refresh(f, r, d) then
-        visual_draw_styled(f, r, d, a, b, colx, oy, scroll, lh, ph, style, c, scratch)
+        visual_draw_styled(
+            f,
+            r,
+            d,
+            a,
+            b,
+            view.column.x,
+            view.y,
+            view.scroll,
+            view.lh,
+            view.h,
+            style,
+            c,
+            scratch
+        )
     else
         0
 
@@ -183,17 +192,24 @@ fun draw_view_slice{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
     b: int,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: PxSumNat,
-    ph: int,
+    view: ReadView,
     c: uint,
-    scratch: &Buf >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    scratch: &Buf >> _
 ): int =
     if visual_layout_refresh(f, r, d) then
-        visual_draw_slice(f, r, d, a, b, colx, oy, scroll, lh, ph, c, scratch)
+        visual_draw_slice(
+            f,
+            r,
+            d,
+            a,
+            b,
+            view.column.x,
+            view.y,
+            view.scroll,
+            view.lh,
+            view.h,
+            c,
+            scratch
+        )
     else
         0

@@ -277,8 +277,7 @@ fun bind_media{nD1,tD1:nat}(
     r: !Rend,
     vault: !Buf,
     lh: PxSumNat,
-    colw: int,
-    i: int
+    colw: int
 ): void =
     if media_current(d) then let
         val w = doc_media_words(d)
@@ -442,7 +441,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
         @(prepare_layout_geometry(f, r, d, cache, lh, width, mode), false)
     else let
         val version = doc_layout_version(d)
-        val () = bind_media(f, d, cache, r, vault, lh, width, 0)
+        val () = bind_media(f, d, cache, r, vault, lh, width)
         val height = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     in
         if ieq(version, doc_layout_version(d)) then
@@ -481,7 +480,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
         var overscan: EmbedWorkScope = previous
         val () = overscan.band := EmbedWorkOverscan()
         val () = work_set_scope(cache, overscan)
-        val () = bind_media(f, d, cache, r, vault, lh, width, 0)
+        val () = bind_media(f, d, cache, r, vault, lh, width)
         val background = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
         val () = work_set_scope(cache, previous)
         val @(height, c2) = prepare_visible(
@@ -545,7 +544,7 @@ in
     if scope.active andalso scope.document = doc_identity(d) then
         prepare_scheduled(f, d, cache, r, vault, lh, width, mode)
     else let
-        val () = bind_media(f, d, cache, r, vault, lh, width, 0)
+        val () = bind_media(f, d, cache, r, vault, lh, width)
     in
         prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     end

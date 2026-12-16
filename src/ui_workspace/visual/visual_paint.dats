@@ -61,7 +61,6 @@ fun fixed_row{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -112,7 +111,6 @@ fun row_paint{nD1,tD1:nat}(
     colx: int,
     oy: int,
     scroll: int,
-    lh: int,
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
@@ -123,8 +121,7 @@ in
     else let
         val old = font_get_px(f)
         val () = font_set_px_val(f, row.px)
-        val result =
-            fixed_row(f, r, d, rows, i, range, paint, rule, colx, oy, scroll, lh, c, scratch)
+        val result = fixed_row(f, r, d, rows, i, range, paint, rule, colx, oy, scroll, c, scratch)
         val () = font_set_px_val(f, old)
     in
         result
@@ -192,7 +189,6 @@ fun walk{nD1,tD1:nat}{n:nat} .<n>. (
                             colx,
                             oy,
                             scroll,
-                            lh,
                             c,
                             scratch
                         )

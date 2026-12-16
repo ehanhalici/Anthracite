@@ -195,11 +195,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     anchor: !Buf,
     scope: EmbedScope,
     box: EmbedBox,
-    viewport_x: int,
-    viewport_y: int,
-    viewport_w: int,
-    viewport_h: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -208,14 +204,14 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
     val colx = embed_text_x(f, x)
     val width = box.textw
     val child_colw = box.colw
-    val previous = work_paint_scope(c, isub(viewport_y, box.contenty), viewport_h)
-    val height = prepare_embedded_view(f, child, c, r, vault, path, lh, width, scope, anchor)
+    val previous = work_paint_scope(c, isub(view.y, box.contenty), view.h)
+    val height = prepare_embedded_view(f, child, c, r, vault, path, view.lh, width, scope, anchor)
     val () = work_set_scope(c, previous)
     val target = embedded_target(child, scope, anchor)
-    val content_height = embedded_target_height(child, target, lh)
+    val content_height = embedded_target_height(child, target, view.lh)
     val content_y = box.contenty
-    val content_h = imax(lh, isub(box.h, EMBED_FRAME_PADDING_PIXELS))
-    val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(lh, content_height)))
+    val content_h = imax(view.lh, isub(box.h, EMBED_FRAME_PADDING_PIXELS))
+    val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(view.lh, content_height)))
     val () = rend_clip_push(r, x, content_y, box.w, content_h)
     val () = draw_embed_selection(
         f,
@@ -227,7 +223,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         colx,
         content_y,
         doc_line_y(child, doc_line_of(child, target.start)),
-        lh,
+        view.lh,
         content_h,
         scratch
     )
@@ -241,9 +237,9 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         child_colw,
         width,
         imin(content_h, content_height),
-        viewport_y,
-        viewport_h,
-        lh,
+        view.y,
+        view.h,
+        view.lh,
         vault,
         c,
         scratch
@@ -263,11 +259,7 @@ fun draw_embedded_path{nD1,tD1:nat}{l:nat}(
     box: EmbedBox,
     f: !Font,
     r: !Rend,
-    vx: int,
-    vy: int,
-    vw: int,
-    vh: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
@@ -290,17 +282,13 @@ fun draw_embedded_path{nD1,tD1:nat}{l:nat}(
                         anchor,
                         scope,
                         box,
-                        vx,
-                        vy,
-                        vw,
-                        vh,
-                        lh,
+                        view,
                         vault,
                         c,
                         scratch
                     )
                 in
-                    save_embed_cache(c, shown, mt, child, box.colw, lh)
+                    save_embed_cache(c, shown, mt, child, box.colw, view.lh)
                 end
             | ~EmbedAsked() => ()
             | ~EmbedUnread() => draw_missing_embed(f, r, box.x, box.y)
@@ -346,15 +334,9 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    colx: int,
+    view: ReadView,
     y: int,
     h: int,
-    lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -362,8 +344,8 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_line: &int >> _
 ): void = let
     val () = pen_line := ~1
-    val () = pen_x := colx
-    val box = embed_box(f, r, d, i, ox, pw, colx, y, h, lh)
+    val () = pen_x := view.column.x
+    val box = embed_box(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
     val outer = doc_embed_level(d)
     val scope = embed_scope(d, i)
@@ -379,11 +361,7 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 box,
                 f,
                 r,
-                ox,
-                oy,
-                pw,
-                ph,
-                lh,
+                view,
                 vault,
                 c,
                 scratch

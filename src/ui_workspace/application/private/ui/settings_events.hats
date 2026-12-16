@@ -204,7 +204,6 @@ end
 (* The press fell inside the item whose top edge is at top. *)
 fun press_item(
     pf: !Ingress | s: &App_record >> _,
-    f: !Font,
     g: SettingsGeo,
     it: SetItem,
     top: int,
@@ -273,7 +272,7 @@ fun press_items_from{k:nat} .<k>. (
         val h = item_height(f, r, g, it)
     in
         if ige(y, top) andalso ilt(y, iadd(top, h)) then
-            press_item(pf | s, f, g, it, top, x, y)
+            press_item(pf | s, g, it, top, x, y)
         else
             press_items_from(pf | left - 1, s, f, r, g, iadd(i, 1), iadd(top, h), x, y)
     end

@@ -408,7 +408,6 @@ in
 end
 
 fun layout_height{nD1,tD1:nat}(
-    r: !Rend,
     d: !DocOf(nD1, tD1),
     mode: ViewMode,
     lh: PxSumNat,
@@ -427,13 +426,13 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     view: VisualViewport
 ): [h:nat] int(h) = let
-    val height = layout_height(r, d, mode, lh, width)
+    val height = layout_height(d, mode, lh, width)
     val wrapped = visual_layout_wrap_range(f, r, d, width, mode, band_range(view_band(d, view)))
 in
     if ieq(wrapped, 0) then
         height
     else if fuel = 0 then
-        layout_height(r, d, mode, lh, width)
+        layout_height(d, mode, lh, width)
     else
         settle(fuel - 1, f, r, d, width, mode, lh, view)
 end
@@ -455,7 +454,6 @@ end
    quota lines: below the band first, then above. *)
 fun background_parallel{nD1,tD1:nat}(
     f: !Font,
-    r: !Rend,
     d: !DocOf(nD1, tD1),
     band: VisualLineRange
 ): void = let
@@ -521,7 +519,7 @@ implement visual_layout_background(f, r, d, width, mode, view, quota) =
         0
     else if visual_wrap_parallel_available() then let
         (* the workers shaped what this step splices: no line of the quota is spent here *)
-        val () = background_parallel(f, r, d, band_range(view_band(d, view)))
+        val () = background_parallel(f, d, band_range(view_band(d, view)))
     in
         0
     end else

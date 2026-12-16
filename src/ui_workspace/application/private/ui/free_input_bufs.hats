@@ -60,7 +60,7 @@ implement app_free(pf | a) = let
         case+ app_val of
         | @APP(s) => let
                 val () = sync_open_dirs_from_tree(s)
-                val () = sync_tab_pane(s.tab_pane, tabs_len(s.tabs), s.split, s.righti)
+                val () = sync_tab_pane(s.tab_pane, tabs_len(s.tabs))
             in
                 fold@(app_val)
             end

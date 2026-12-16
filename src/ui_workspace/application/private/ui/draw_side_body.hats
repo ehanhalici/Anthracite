@@ -67,7 +67,7 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
 fun label_px(f: !Font, r: !Rend, text: string): PxNat =
     font_width(f, r, c_str_ptr(text), c_strlen(text))
 
-fun side_btn_width(f: !Font, r: !Rend): PxNat = UI_TOPBAR_ICON_SZ
+fun side_btn_width(): PxNat = UI_TOPBAR_ICON_SZ
 
 fun mode_slot(f: !Font, r: !Rend, text: string): PxSumNat = arith_add(label_px(f, r, text), 38)
 
@@ -84,7 +84,7 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
         val lh = font_line_h(f)
         val () = s.tb_h := chrome_topbar_h(lh)
         val () = s.hdr_h := chrome_hdr_h(lh)
-        val () = s.btnw := side_btn_width(f, r)
+        val () = s.btnw := side_btn_width()
         val () = s.modew := mode_btn_width(f, r)
     in
         s.menuw := menu_width(f, r)
@@ -469,7 +469,7 @@ fun draw_editor_panes(
     val mid = arith_add(ox, half)
     val right_w = max(1, arith_sub(w, mid))
     val total = tabs_len(ts)
-    val () = sync_tab_pane(s.tab_pane, total, s.split, s.righti)
+    val () = sync_tab_pane(s.tab_pane, total)
     val () = validate_panes_len(s, total)
     val () = app_sync_tab_hists(s, ts)
     val c_idx =

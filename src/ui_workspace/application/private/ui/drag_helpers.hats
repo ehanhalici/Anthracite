@@ -302,7 +302,7 @@ fun draw_file_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: int): void =
     end else
         ()
 
-fun draw_file_drag_sidebar_target(f: !Font, r: !Rend, s: &App_record, h: int): void = let
+fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: int): void = let
     val row = tree_source_at_y(s, s.hovery)
     val valid = ige(row, 0) andalso ilt(row, s.tn) andalso ine(row, s.dragi)
     val top_y = tree_top_y_of(s)
@@ -338,7 +338,7 @@ fun draw_file_drag_overlay(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPo
         val eh = arith_sub(h, th)
     in
         if ilt(s.hoverx, sidew) then
-            draw_file_drag_sidebar_target(f, r, s, h)
+            draw_file_drag_sidebar_target(r, s, h)
         else if is_on(s.split) then (
             if ige(s.hoverx, mid) then
                 draw_drop_target(f, r, mid, th, arith_sub(w, mid), eh, "Sag Bolmede Ac")

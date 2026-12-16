@@ -6,11 +6,7 @@ fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    oy: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     scratch: &Buf >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
@@ -45,24 +41,21 @@ in
         val p_k = parent_kind(d, i)
     in
         if is_read andalso is_kind(k, KTask) then
-            draw_task_box(f, r, d, st, en, task_status(d, i), oy, scroll, lh, colx, scratch)
-        else if is_read andalso is_kind(p_k, KMath) then
-            draw_leaf_math_inline(
+            draw_task_box(
                 f,
                 r,
                 d,
-                i,
-                oy,
-                ph,
-                scroll,
-                lh,
-                colx,
                 st,
                 en,
-                scratch,
-                pen_x,
-                pen_line
+                task_status(d, i),
+                view.y,
+                view.scroll,
+                view.lh,
+                view.column.x,
+                scratch
             )
+        else if is_read andalso is_kind(p_k, KMath) then
+            draw_leaf_math_inline(f, r, d, i, view, st, en, scratch, pen_x, pen_line)
         else
             draw_leaf(
                 if is_read then LeafRead() else LeafPlain(),
@@ -71,11 +64,7 @@ in
                 d,
                 i,
                 k,
-                oy,
-                ph,
-                scroll,
-                lh,
-                colx,
+                view,
                 st,
                 en,
                 scratch,
@@ -137,14 +126,8 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    colx: int,
-    oy: int,
-    scroll: int,
-    lh: PxSumNat,
-    ph: int,
-    scratch: &Buf >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    view: ReadView,
+    scratch: &Buf >> _
 ): void =
     if is_kind(k, KQuote) then let
         val st = doc_node_start_at(d, i)
@@ -152,22 +135,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     in
         if ige(st, 0) andalso igt(cs, st) then
             (* the drawn width is not needed here *)
-            seen_int(draw_view_slice(
-                f,
-                r,
-                d,
-                st,
-                cs,
-                colx,
-                oy,
-                scroll,
-                lh,
-                ph,
-                col_muted(),
-                scratch,
-                pen_x,
-                pen_line
-            ))
+            seen_int(draw_view_slice(f, r, d, st, cs, view, col_muted(), scratch))
         else
             ()
     end else let
@@ -181,22 +149,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
         in
             if ige(ls, 0) andalso igt(st, ls) then
                 (* the drawn width is not needed here *)
-                seen_int(draw_view_slice(
-                    f,
-                    r,
-                    d,
-                    ls,
-                    st,
-                    colx,
-                    oy,
-                    scroll,
-                    lh,
-                    ph,
-                    col_muted(),
-                    scratch,
-                    pen_x,
-                    pen_line
-                ))
+                seen_int(draw_view_slice(f, r, d, ls, st, view, col_muted(), scratch))
             else
                 ()
         end
@@ -208,13 +161,7 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
-    colx: int,
+    view: ReadView,
     y: int,
     h: int,
     vault: !Buf,
@@ -224,26 +171,25 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pa: &int >> _,
     pen_x: &int >> _,
     pen_line: &int >> _,
-    viewmode: ViewMode,
-    colw: int
+    viewmode: ViewMode
 ): void = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
     val () =
         if not(prev_line) then
-            draw_raw_block_prefix(f, r, d, i, k, colx, oy, scroll, lh, ph, scratch, pen_x, pen_line)
+            draw_raw_block_prefix(f, r, d, i, k, view, scratch)
         else
             ()
 in
     if is_heading(k) then
-        draw_node_heading(d, i, colx, y, py, pa, pen_x, pen_line)
+        draw_node_heading(d, i, view.column.x, y, py, pa, pen_x, pen_line)
     else if is_kind(k, KHr) andalso prev_line then (
         pen_line := ~1;
-        pen_x := colx;
-        rend_rect(r, colx, iadd(y, 4), colw, 2, col_line())
+        pen_x := view.column.x;
+        rend_rect(r, view.column.x, iadd(y, 4), view.column.w, 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
         pen_line := ~1;
-        pen_x := colx;
+        pen_x := view.column.x;
         (* the drawn width is not needed here *)
         seen_int(draw_view_slice(
             f,
@@ -251,58 +197,18 @@ in
             d,
             doc_node_start_at(d, i),
             doc_node_end_at(d, i),
-            colx,
-            oy,
-            scroll,
-            lh,
-            ph,
+            view,
             col_line(),
-            scratch,
-            pen_x,
-            pen_line
+            scratch
         ))
     ) else if is_kind(k, KImage) andalso prev_line then
-        draw_node_image(f, r, d, i, colw, colx, y, h, vault, c, pen_x, pen_line)
+        draw_node_image(f, r, d, i, view.column.w, view.column.x, y, h, vault, c, pen_x, pen_line)
     else if is_kind(k, KEmbed) andalso prev_line then
-        draw_node_embed(
-            f,
-            r,
-            d,
-            i,
-            ox,
-            oy,
-            pw,
-            ph,
-            scroll,
-            colx,
-            y,
-            h,
-            lh,
-            vault,
-            c,
-            scratch,
-            pen_x,
-            pen_line
-        )
+        draw_node_embed(f, r, d, i, view, y, h, vault, c, scratch, pen_x, pen_line)
     else if is_kind(k, KMathb) andalso prev_line then
-        draw_node_mathb(f, r, d, i, colx, y, lh, colw, pen_x, pen_line)
+        draw_node_mathb(f, r, d, i, view.column.x, y, view.lh, view.column.w, pen_x, pen_line)
     else if kind_is_leaf(k) then
-        draw_leaf_styled(
-            f,
-            r,
-            d,
-            i,
-            k,
-            oy,
-            ph,
-            scroll,
-            lh,
-            colx,
-            scratch,
-            pen_x,
-            pen_line,
-            viewmode
-        )
+        draw_leaf_styled(f, r, d, i, k, view, scratch, pen_x, pen_line, viewmode)
     else let
         val iw = (
             if is_kind(k, KQuote) orelse is_kind(k, KCallout) then
@@ -311,7 +217,7 @@ in
                 0
         )
     in
-        draw_container_box(r, d, i, k, colx, y, h, lh, colw, iw)
+        draw_container_box(r, d, i, k, view.column.x, y, h, view.lh, view.column.w, iw)
     end
 end
 
@@ -320,12 +226,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -334,13 +235,11 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int,
-    column: TextColumn
+    hovy: int
 ): void = let
     val k = doc_node_kind_at(d, i)
-    val y = isub(iadd(oy, doc_node_y_at(d, i)), scroll)
+    val y = isub(iadd(view.y, doc_node_y_at(d, i)), view.scroll)
     val h = doc_node_height_at(d, i)
-    val colx = column.x
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
         d,
@@ -357,7 +256,7 @@ in
     if skip then
         ()
     else let
-        val () = draw_arrow(f, r, d, i, k, colx, y, imax(lh, h), hovy, viewmode)
+        val () = draw_arrow(f, r, d, i, view.column.x, y, imax(view.lh, h), hovy, viewmode)
     in
         draw_node_content(
             f,
@@ -365,13 +264,7 @@ in
             d,
             i,
             k,
-            ox,
-            oy,
-            pw,
-            ph,
-            scroll,
-            lh,
-            colx,
+            view,
             y,
             h,
             vault,
@@ -381,8 +274,7 @@ in
             pa,
             pen_x,
             pen_line,
-            viewmode,
-            column.w
+            viewmode
         )
     end
 end
@@ -392,12 +284,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -408,14 +295,13 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int,
-    column: TextColumn
+    hovy: int
 ): void =
     if i < nn then let
         prval () = doc_bounds(d)
         val y = doc_node_y_at(d, i)
     in
-        if igt(y, iadd(scroll, iadd(ph, 64))) then
+        if igt(y, iadd(view.scroll, iadd(view.h, 64))) then
             ()
         else let
             val () = draw_node(
@@ -423,12 +309,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 r,
                 d,
                 i,
-                ox,
-                oy,
-                pw,
-                ph,
-                scroll,
-                lh,
+                view,
                 vault,
                 c,
                 scratch,
@@ -437,20 +318,14 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 pen_x,
                 pen_line,
                 viewmode,
-                hovy,
-                column
+                hovy
             )
         in
             draw_nodes_m(
                 f,
                 r,
                 d,
-                ox,
-                oy,
-                pw,
-                ph,
-                scroll,
-                lh,
+                view,
                 vault,
                 c,
                 scratch,
@@ -461,8 +336,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
                 pen_x,
                 pen_line,
                 viewmode,
-                hovy,
-                column
+                hovy
             )
         end
     end else
@@ -472,12 +346,7 @@ fun draw_nodes_impl{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    ox: int,
-    oy: int,
-    pw: int,
-    ph: int,
-    scroll: int,
-    lh: PxSumNat,
+    view: ReadView,
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
@@ -487,8 +356,7 @@ fun draw_nodes_impl{nD1,tD1:nat}(
     pen_x: &int >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
-    hovy: int,
-    column: TextColumn
+    hovy: int
 ): void = let
     val sn = doc_node_count(d)
     (* the first node drawn is parsed once against the node table (span_in) *)
@@ -499,12 +367,7 @@ in
             f,
             r,
             d,
-            ox,
-            oy,
-            pw,
-            ph,
-            scroll,
-            lh,
+            view,
             vault,
             c,
             scratch,
@@ -515,8 +378,7 @@ in
             pen_x,
             pen_line,
             viewmode,
-            hovy,
-            column
+            hovy
         )
     else
         ()

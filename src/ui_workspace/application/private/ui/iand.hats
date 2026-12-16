@@ -414,7 +414,7 @@ fun tab_pane_grow{k:nat} .<k>. (left: int(k), tab_pane: &Buf >> _): void =
         tab_pane_grow(left - 1, tab_pane)
     end
 
-fun sync_tab_pane(tab_pane: &Buf >> _, n: int, sp: Toggle, righti: int): void = let
+fun sync_tab_pane(tab_pane: &Buf >> _, n: int): void = let
     val [l:int] l = buf_len(tab_pane)
     val [m:int] m = tab_ix(n)
 in
@@ -484,7 +484,7 @@ in
 end
 
 fun tab_pane_init_split(b: &Buf >> _, n: int, right_i: int): void = let
-    val () = sync_tab_pane(b, n, On, right_i)
+    val () = sync_tab_pane(b, n)
     val () = tab_pane_fill_all(b, n, 0)
     val () = tab_pane_set_at(b, right_i, 1)
 in
@@ -582,7 +582,7 @@ fun save_app_session(pf: !Ingress | s: &App_record >> _): void = let
 in
     if n > 0 then let
         val () = sync_open_dirs_from_tree(s)
-        val () = sync_tab_pane(s.tab_pane, n, s.split, s.righti)
+        val () = sync_tab_pane(s.tab_pane, n)
         val side_open = (if is_side_none(s.side) then 0 else 1)
     in
         save_session_impl(
