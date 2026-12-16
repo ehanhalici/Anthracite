@@ -81,185 +81,40 @@ implement keymap_cmd_name(cmd) =
     | CMD_SELECT_PARA_UP() => "select_para_up"
     | CMD_SELECT_PARA_DOWN() => "select_para_down"
 
-fun km_cmd_match_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
-    if km_slice_eq(b, st, en, "caret_left") then
-        CMD_CARET_LEFT
-    else if km_slice_eq(b, st, en, "caret_right") then
-        CMD_CARET_RIGHT
-    else if km_slice_eq(b, st, en, "caret_up") then
-        CMD_CARET_UP
-    else if km_slice_eq(b, st, en, "caret_down") then
-        CMD_CARET_DOWN
-    else if km_slice_eq(b, st, en, "caret_line_start") then
-        CMD_CARET_LINE_START
-    else if km_slice_eq(b, st, en, "caret_line_end") then
-        CMD_CARET_LINE_END
-    else if km_slice_eq(b, st, en, "backspace") then
-        CMD_BACKSPACE
-    else if km_slice_eq(b, st, en, "delete") then
-        CMD_DELETE
-    else if km_slice_eq(b, st, en, "select_all") then
-        CMD_SELECT_ALL
-    else if km_slice_eq(b, st, en, "delete_selection") then
-        CMD_DELETE_SELECTION
-    else if km_slice_eq(b, st, en, "collapse_selection") then
-        CMD_COLLAPSE_SELECTION
-    else if km_slice_eq(b, st, en, "copy") then
-        CMD_COPY
-    else if km_slice_eq(b, st, en, "paste") then
-        CMD_PASTE
-    else if km_slice_eq(b, st, en, "cut") then
-        CMD_CUT
-    else if km_slice_eq(b, st, en, "save") then
-        CMD_SAVE
-    else if km_slice_eq(b, st, en, "undo") then
-        CMD_UNDO
-    else if km_slice_eq(b, st, en, "redo") then
-        CMD_REDO
-    else
-        CMD_NONE
-
-fun km_cmd_match_b{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
-    if km_slice_eq(b, st, en, "wrap_bold") then
-        CMD_WRAP_BOLD
-    else if km_slice_eq(b, st, en, "wrap_italic") then
-        CMD_WRAP_ITALIC
-    else if km_slice_eq(b, st, en, "wrap_wikilink") then
-        CMD_WRAP_WIKILINK
-    else if km_slice_eq(b, st, en, "select_left") then
-        CMD_SELECT_LEFT
-    else if km_slice_eq(b, st, en, "select_right") then
-        CMD_SELECT_RIGHT
-    else if km_slice_eq(b, st, en, "select_up") then
-        CMD_SELECT_UP
-    else if km_slice_eq(b, st, en, "select_down") then
-        CMD_SELECT_DOWN
-    else if km_slice_eq(b, st, en, "select_line_start") then
-        CMD_SELECT_LINE_START
-    else if km_slice_eq(b, st, en, "select_line_end") then
-        CMD_SELECT_LINE_END
-    else if km_slice_eq(b, st, en, "indent") then
-        CMD_INDENT
-    else if km_slice_eq(b, st, en, "newline") then
-        CMD_NEWLINE
-    else if km_slice_eq(b, st, en, "open_search") then
-        CMD_OPEN_SEARCH
-    else if km_slice_eq(b, st, en, "open_doc_search") then
-        CMD_OPEN_DOC_SEARCH
-    else if km_slice_eq(b, st, en, "close_tab") then
-        CMD_CLOSE_TAB
-    else if km_slice_eq(b, st, en, "new_tab") then
-        CMD_NEW_TAB
-    else if km_slice_eq(b, st, en, "new_file") then
-        CMD_NEW_FILE
-    else if km_slice_eq(b, st, en, "new_folder") then
-        CMD_NEW_FOLDER
-    else
-        CMD_NONE
-
-fun km_cmd_match_c{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
-    if km_slice_eq(b, st, en, "toggle_view") then
-        CMD_TOGGLE_VIEW
-    else if km_slice_eq(b, st, en, "escape") then
-        CMD_ESCAPE
-    else if km_slice_eq(b, st, en, "word_left") then
-        CMD_WORD_LEFT
-    else if km_slice_eq(b, st, en, "word_right") then
-        CMD_WORD_RIGHT
-    else if km_slice_eq(b, st, en, "select_word_left") then
-        CMD_SELECT_WORD_LEFT
-    else if km_slice_eq(b, st, en, "select_word_right") then
-        CMD_SELECT_WORD_RIGHT
-    else if km_slice_eq(b, st, en, "delete_word_left") then
-        CMD_DELETE_WORD_LEFT
-    else if km_slice_eq(b, st, en, "delete_word_right") then
-        CMD_DELETE_WORD_RIGHT
-    else if km_slice_eq(b, st, en, "doc_start") then
-        CMD_DOC_START
-    else if km_slice_eq(b, st, en, "doc_end") then
-        CMD_DOC_END
-    else if km_slice_eq(b, st, en, "select_doc_start") then
-        CMD_SELECT_DOC_START
-    else if km_slice_eq(b, st, en, "select_doc_end") then
-        CMD_SELECT_DOC_END
-    else if km_slice_eq(b, st, en, "page_up") then
-        CMD_PAGE_UP
-    else if km_slice_eq(b, st, en, "page_down") then
-        CMD_PAGE_DOWN
-    else if km_slice_eq(b, st, en, "select_page_up") then
-        CMD_SELECT_PAGE_UP
-    else if km_slice_eq(b, st, en, "select_page_down") then
-        CMD_SELECT_PAGE_DOWN
-    else if km_slice_eq(b, st, en, "para_up") then
-        CMD_PARA_UP
-    else if km_slice_eq(b, st, en, "para_down") then
-        CMD_PARA_DOWN
-    else if km_slice_eq(b, st, en, "select_para_up") then
-        CMD_SELECT_PARA_UP
-    else if km_slice_eq(b, st, en, "select_para_down") then
-        CMD_SELECT_PARA_DOWN
-    else
-        CMD_NONE
-
-fun km_cmd_match_d{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): Cmd =
-    if km_slice_eq(b, st, en, "next_tab") then
-        CMD_NEXT_TAB
-    else if km_slice_eq(b, st, en, "prev_tab") then
-        CMD_PREV_TAB
-    else if km_slice_eq(b, st, en, "nav_back") then
-        CMD_NAV_BACK
-    else if km_slice_eq(b, st, en, "nav_forward") then
-        CMD_NAV_FORWARD
-    else if km_slice_eq(b, st, en, "kill_line") then
-        CMD_KILL_LINE
-    else if km_slice_eq(b, st, en, "reload_keybindings") then
-        CMD_RELOAD_KEYBINDINGS
-    else if km_slice_eq(b, st, en, "doc_font_increase") then
-        CMD_DOC_FONT_INCREASE
-    else if km_slice_eq(b, st, en, "doc_font_decrease") then
-        CMD_DOC_FONT_DECREASE
-    else if km_slice_eq(b, st, en, "split_toggle") then
-        CMD_SPLIT_TOGGLE
-    else
-        CMD_NONE
-
-fun km_cmd_by_range{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+(* The command of code n or below that is named by the bytes [st, en): a command is read by the
+   very name it is written with. *)
+fun km_cmd_named{lo,hi:nat | lo < hi; hi <= SZ_MAX}{n:nat} .<n>. (
     b: !Buf,
     st: int(lo),
-    en: int(hi)
-): Cmd = let
-    val ca = km_cmd_match_a(b, st, en)
-in
-    if not(is_cmd(ca, CMD_NONE)) then
-        ca
+    en: int(hi),
+    n: int(n)
+): Cmd =
+    if n = 0 then
+        CMD_NONE
     else let
-        val cb = km_cmd_match_b(b, st, en)
+        val cmd = cmd_of_code(n)
     in
-        if not(is_cmd(cb, CMD_NONE)) then
-            cb
-        else let
-            val cc = km_cmd_match_c(b, st, en)
-        in
-            if not(is_cmd(cc, CMD_NONE)) then
-                cc
-            else
-                km_cmd_match_d(b, st, en)
-        end
+        if km_slice_eq(b, st, en, keymap_cmd_name(cmd)) then
+            cmd
+        else
+            km_cmd_named(b, st, en, n - 1)
     end
-end
 
-(* The range a caller names is parsed once: a range with a negative end, or a start past the
-   end, names no command. *)
+(* The range a caller names is parsed once: a range with a negative end, an empty one, or a start
+   past the end, names no command. *)
 implement keymap_cmd_by_name(b, st, en) = let
     val e = km_nat(en)
 in
-    if e >= 0 then let
+    if e < 0 then
+        CMD_NONE
+    else let
         val s = km_start(e, st)
     in
-        if s >= 0 then
-            km_cmd_by_range(b, s, e)
-        else
+        if s < 0 then
             CMD_NONE
-    end else
-        CMD_NONE
+        else if s >= e then
+            CMD_NONE
+        else
+            km_cmd_named(b, s, e, CMD_CODE_LAST)
+    end
 end

@@ -65,8 +65,9 @@ datatype Cmd =
     | CMD_SELECT_PARA_UP
     | CMD_SELECT_PARA_DOWN
 
-(* The stable number of a command: 0 (none) to 70. *)
-fun cmd_code(k: Cmd): [r:nat | r <= 70] int(r)
+(* The stable number of a command: 0 (none) to CMD_CODE_LAST. *)
+#define CMD_CODE_LAST 70
+fun cmd_code(k: Cmd): [r:nat | r <= CMD_CODE_LAST] int(r)
 fun cmd_of_code(n: int): Cmd
 fun is_cmd(a: Cmd, b: Cmd): bool
 
