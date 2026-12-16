@@ -160,16 +160,6 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     end else
         ()
 
-fun pen_unpack_line(pl: int): int = if pl < 0 then ~1 else idiv(pl, 256)
-
-fun pen_unpack_row(pl: int): int = if pl < 0 then 0 else imod(pl, 256)
-
-fun pen_pack(line: int, row: int): int =
-    if line < 0 then
-        ~1
-    else
-        iadd(imul(line, 256), imin(255, row))
-
 (* Where the view's document is painted. *)
 fun read_place(view: ReadView): PaintPlace =
     @{x = view.column.x, y = view.y, scroll = view.scroll, h = view.h}

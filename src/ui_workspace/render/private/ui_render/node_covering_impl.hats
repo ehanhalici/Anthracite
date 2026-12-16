@@ -215,8 +215,6 @@ implement draw_nodes(
     viewmode,
     cols
 ) = let
-    var px: int = column_x(ox, pw)
-    var pl: int = ~1
     val view = @{
         x = ox,
         y = oy,
@@ -226,6 +224,8 @@ implement draw_nodes(
         column = @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)},
         lh = lh
     }: ReadView
+    var pen_x: int = view.column.x
+    var pen_line: int = 0
 in
-    draw_nodes_impl(f, r, d, view, vault, c, scratch, i, py, pa, px, pl, viewmode, ~1)
+    draw_nodes_impl(f, r, d, view, vault, c, scratch, i, py, pa, pen_x, pen_line, viewmode, ~1)
 end

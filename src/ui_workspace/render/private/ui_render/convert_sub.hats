@@ -174,12 +174,8 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     colx: int,
     y: int,
     lh: PxSumNat,
-    colw: int,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    colw: int
 ): void = let
-    val () = pen_line := ~1
-    val () = pen_x := colx
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
@@ -271,24 +267,17 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     val span = span_in(doc_text_len(d), st, en)
     val mb = math_layout_measure(f, r, d, span, 0)
     val line = doc_line_of(d, st)
-    val pl_line = pen_unpack_line(pen_line)
-    val cur_row = (
-        if ieq(line, pl_line) then
-            pen_unpack_row(pen_line)
-        else
-            0
-    )
     val pt = visual_offset_point(f, d, st, view.column.x, view.y, view.scroll, scratch)
     val vis = visual_layout_refresh(f, r, d)
     val yy =
         if vis then
             pt.y
         else
-            isub(iadd(view.y, iadd(doc_line_y(d, line), imul(cur_row, view.lh))), view.scroll)
+            isub(iadd(view.y, doc_line_y(d, line)), view.scroll)
     val x0 = (
         if vis then
             pt.x
-        else if ine(line, pl_line) then
+        else if ine(line, pen_line) then
             view.column.x
         else
             pen_x
@@ -296,7 +285,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     val tw = mb.w
     val () = draw_math_text(f, r, d, span, x0, yy, view.y, view.h, view.lh)
     val () = pen_x := iadd(x0, tw)
-    val () = pen_line := pen_pack(line, cur_row)
+    val () = pen_line := line
     val () = draw_leaf_effects(r, x0, yy, tw, view.lh, ast_style(d, i))
 in
 end
@@ -531,16 +520,9 @@ fun draw_leaf_text{nD1,tD1:nat}(
     pen_line: &int >> _
 ): @(int, int, int) = let
     val line = doc_line_of(d, st)
-    val pl_line = pen_unpack_line(pen_line)
-    val cur_row = (
-        if ieq(line, pl_line) then
-            pen_unpack_row(pen_line)
-        else
-            0
-    )
-    val yy = isub(iadd(view.y, iadd(doc_line_y(d, line), imul(cur_row, view.lh))), view.scroll)
+    val yy = isub(iadd(view.y, doc_line_y(d, line)), view.scroll)
     val x0 = (
-        if ine(line, pl_line) then
+        if ine(line, pen_line) then
             view.column.x
         else
             pen_x

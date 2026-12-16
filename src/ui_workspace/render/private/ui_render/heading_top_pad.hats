@@ -1,23 +1,18 @@
 staload "data_font/text/font_text_draw.sats"
 
-(* A heading node only places the pen: its text is painted by its leaves, like every
+(* A heading node only gives its place: its text is painted by its leaves, like every
    other line, so a heading is drawn once and a link inside it is not painted twice. *)
 fun draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
-    colx: int,
     y: int,
     py: &int >> _,
-    pa: &int >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    pa: &int >> _
 ): void = let
     val () = py := y
     val a = doc_node_start_at(d, i)
     val () = pa := a
-    val () = pen_line := pen_pack(doc_line_of(d, a), 0)
 in
-    pen_x := colx
 end
 
 (* An image that is missing or cannot be decoded is named in its box, never
@@ -82,12 +77,8 @@ fun draw_node_image{nD1,tD1:nat}{ix:nat | ix < nD1}(
     y: int,
     h: int,
     vault: !Buf,
-    c: &Cache >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    c: &Cache >> _
 ): void = let
-    val () = pen_line := ~1
-    val () = pen_x := colx
     var rel = buf_make(DRAW_NODE_IMAGE_REL_INITIAL_BYTES)
     var full = buf_make(DRAW_NODE_IMAGE_FULL_INITIAL_BYTES)
     var shown: Buf = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
@@ -338,12 +329,8 @@ fun draw_node_embed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     h: int,
     vault: !Buf,
     c: &Cache >> _,
-    scratch: &Buf >> _,
-    pen_x: &int >> _,
-    pen_line: &int >> _
+    scratch: &Buf >> _
 ): void = let
-    val () = pen_line := ~1
-    val () = pen_x := view.column.x
     val box = embed_box(f, r, d, i, view.x, view.w, view.column.x, y, h, view.lh)
     val @(shown, rel, full, anchor) = resolve_embed_paths(d, i, vault, c)
     val outer = doc_embed_level(d)

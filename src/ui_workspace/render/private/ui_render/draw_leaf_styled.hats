@@ -181,14 +181,13 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
         else
             ()
 in
-    if is_heading(k) then
-        draw_node_heading(d, i, view.column.x, y, py, pa, pen_x, pen_line)
-    else if is_kind(k, KHr) andalso prev_line then (
-        pen_line := ~1;
+    if is_heading(k) then (
+        pen_x := view.column.x;
+        draw_node_heading(d, i, y, py, pa)
+    ) else if is_kind(k, KHr) andalso prev_line then (
         pen_x := view.column.x;
         rend_rect(r, view.column.x, iadd(y, 4), view.column.w, 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
-        pen_line := ~1;
         pen_x := view.column.x;
         (* the drawn width is not needed here *)
         seen_int(draw_view_slice(
@@ -201,13 +200,16 @@ in
             col_line(),
             scratch
         ))
-    ) else if is_kind(k, KImage) andalso prev_line then
-        draw_node_image(f, r, d, i, view.column.w, view.column.x, y, h, vault, c, pen_x, pen_line)
-    else if is_kind(k, KEmbed) andalso prev_line then
-        draw_node_embed(f, r, d, i, view, y, h, vault, c, scratch, pen_x, pen_line)
-    else if is_kind(k, KMathb) andalso prev_line then
-        draw_node_mathb(f, r, d, i, view.column.x, y, view.lh, view.column.w, pen_x, pen_line)
-    else if kind_is_leaf(k) then
+    ) else if is_kind(k, KImage) andalso prev_line then (
+        pen_x := view.column.x;
+        draw_node_image(f, r, d, i, view.column.w, view.column.x, y, h, vault, c)
+    ) else if is_kind(k, KEmbed) andalso prev_line then (
+        pen_x := view.column.x;
+        draw_node_embed(f, r, d, i, view, y, h, vault, c, scratch)
+    ) else if is_kind(k, KMathb) andalso prev_line then (
+        pen_x := view.column.x;
+        draw_node_mathb(f, r, d, i, view.column.x, y, view.lh, view.column.w)
+    ) else if kind_is_leaf(k) then
         draw_leaf_styled(f, r, d, i, k, view, scratch, pen_x, pen_line, viewmode)
     else let
         val iw = (

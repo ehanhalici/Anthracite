@@ -222,8 +222,10 @@ end
 implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, hovy) = let
     var py: int = view.y
     var pa: int = 0
+    (* Where the text of line pen_line goes on after an inline formula, when the document has no
+       rows yet to place it; the column's left edge when nothing was drawn before it. *)
     var pen_x: int = view.column.x
-    var pen_line: int = ~1
+    var pen_line: int = 0
     val () =
         case+ selection of
         | ReadSelectionOwn() => draw_selection(f, r, d, view.column.x, view.y, view.scroll, scratch)
