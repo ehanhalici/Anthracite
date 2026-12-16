@@ -46,19 +46,19 @@ implement app_release(pf | a, b, w) =
             fold@(a)
         end
 
-fun scroll_tree(s: &App_record >> _, delta: int, h: PxSumPos): void = let
-    val () = s.treescroll := iadd(s.treescroll, delta)
-in
-    tree_clamp_scroll(s, h)
-end
+(* The rows a wheel notch moves a sidebar list: up (negative) or down. *)
+typedef WheelRows = [d:int | 0 - OPT_VALUE_MAX <= d; d <= OPT_VALUE_MAX] int(d)
 
-fun scroll_search(s: &App_record >> _, delta: int): void = let
+fun scroll_tree(s: &App_record >> _, delta: WheelRows, h: PxSumPos): void =
+    tree_scroll_to(s, arith_add(s.treescroll, delta), h)
+
+fun scroll_search(s: &App_record >> _, delta: WheelRows): void = let
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
-    val max_scroll = imax(0, arith_sub(total, s.search_layout.rows))
+    val max_scroll = max(0, arith_sub(total, s.search_layout.rows))
 in
     (* clamp: scrolling above the first result stops at 0 *)
-    s.hscroll := imax(0, imin(max_scroll, iadd(s.hscroll, delta)))
+    s.hscroll := max(0, min(max_scroll, arith_add(s.hscroll, delta)))
 end
 
 fun scroll_document(s: &App_record >> _, delta: int): void = let
@@ -105,9 +105,8 @@ implement app_wheel(pf | a, b, h) =
             val upward = is_btn(b.btn, BtnWheelUp)
             val in_side =
                 not(is_side_none(s.side)) andalso ilt(b.x, s.sidew) andalso ige(b.y, s.tb_h)
-            (* The rows a wheel notch moves a sidebar list. *)
-            val rows: int = s.run.wheel_rows
-            val rows = (if upward then arith_sub(0, rows) else rows): int
+            val notch = s.run.wheel_rows
+            val rows = (if upward then arith_sub(0, notch) else notch): WheelRows
             (* The vault picker has no list that scrolls (it shows its first rows and counts the
                rest), so the wheel over it does nothing: not the page or the sidebar behind it. *)
             val () = (

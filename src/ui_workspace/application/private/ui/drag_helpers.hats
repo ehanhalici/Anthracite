@@ -109,7 +109,11 @@ in
 end
 
 (* The same in the rows or pixels of a list or a window, whose scroll is an int. *)
-fun list_drag(t: ListTrack, y: int, grab: int): int = int_of_llint(scrollbar_drag(t, y, grab))
+fun list_drag{t:int | t <= I32_MAX}(
+    t: ScrollTrack(t),
+    y: int,
+    grab: int
+): [s:nat | s == 0 || s <= t] int(s) = int_of_llint(scrollbar_drag(t, y, grab))
 
 (* The pixels of a document one page shows, one at least (a pane shorter than its header). *)
 fun doc_page(h: int): [p:pos | p <= I32_MAX] llint(p) = let
@@ -171,16 +175,19 @@ in
 end
 
 (* The tree's bar: the thumb is sized by the rows a page shows, not by the track. *)
-fun tree_scroll_track(s: &App_record, h: PxSumPos): ListTrack = let
+fun tree_scroll_track(
+    s: &App_record,
+    h: PxSumPos
+): [t:nat | t <= TREE_ROWS_MAX] ScrollTrack(t) = let
     val top_y = tree_top_y_of(s)
-    val total = llint_of_any_int(tree_visible_count(s))
+    val total = llint_of_int(tree_visible_count(s))
 in
     @{top = top_y, track_h = max(1, arith_sub(h, top_y)), total = total, vis = tree_page_rows(s, h)}
 end
 
 fun begin_tree_scroll_drag(s: &App_record >> _, y: DragPos, h: PxSumPos): void = let
     val track = tree_scroll_track(s, h)
-    val p = scrollbar_press(track, llint_of_any_int(s.treescroll), y)
+    val p = scrollbar_press(track, llint_of_int(s.treescroll), y)
     val () = s.drag := DragTreeScroll
     val () = s.scroll_drag_grab_y := p.grab
 in
@@ -193,9 +200,9 @@ fun motion_tree_scroll(s: &App_record >> _, y: int): void =
     s.treescroll := list_drag(tree_scroll_track(s, s.last_h), y, s.scroll_drag_grab_y)
 
 (* The results' bar: a press beside the thumb brings the thumb to the pointer, as the tree's. *)
-fun search_scroll_track(s: &App_record): ListTrack = let
+fun search_scroll_track(s: &App_record): [t:nat | t <= SZ_MAX] ScrollTrack(t) = let
     val top_y = s.search_layout.resultsTop
-    val total = llint_of_any_int(search_visible_count(s.hmeta, s.ixq))
+    val total = llint_of_int(search_visible_count(s.hmeta, s.ixq))
 in
     @{
         top = top_y,
@@ -210,7 +217,7 @@ fun motion_search_scroll(s: &App_record >> _, y: int): void =
 
 fun begin_search_scroll_drag(s: &App_record >> _, y: DragPos): void = let
     val track = search_scroll_track(s)
-    val p = scrollbar_press(track, llint_of_any_int(s.hscroll), y)
+    val p = scrollbar_press(track, llint_of_int(s.hscroll), y)
     val () = s.drag := DragSearchScroll
     val () = s.scroll_drag_grab_y := p.grab
 in
@@ -369,13 +376,11 @@ fun draw_file_drag_sidebar_target(r: !Rend, s: &App_record, h: PxPos): void = le
 in
     if valid andalso is_dir_mark(meta_dir(s.tmeta, row), DirYes) then let
         val row_h = tree_row_h(s)
-        val first = tab_ix(s.treescroll)
+        val first = s.treescroll
         val at = tree_view_index_of_source(s, row)
     in
         (* a row above the first one shown, or one that is not in the list, has no place *)
-        if first < 0 then
-            ()
-        else if at < first then
+        if at < first then
             ()
         else let
             val ry = docpx_window(top_y, docpx_rows(arith_sub(at, first), row_h), 0LL)

@@ -50,7 +50,7 @@ typedef SettingsGeo = @{
     dh = SettingsPxNat,
     lh = PxPos,
     btn_h = SettingsPxNat,
-    row_h = PxSumNat,
+    row_h = PxSumPos,
     nav_w = SettingsPxNat,
     cx = SettingsPx,
     cy = SettingsPx,
@@ -252,7 +252,7 @@ fun item_note(text: string): SetItem = item_of(ItemNote, text)
 
 macdef GENERAL_FIXED = 9
 
-fun general_item(i: int): SetItem =
+fun general_item(i: Nat): SetItem =
     case+ i of
     | 0 => item_heading("Kasa")
     | 1 => item_of(ItemVaultPath, "")
@@ -263,7 +263,7 @@ fun general_item(i: int): SetItem =
     | 6 => item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
     | 7 => item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
     | 8 => item_heading("Dosya sıralaması (dizinler her zaman üstte)")
-    | _ => item_row(ItemSortRow, isub(i, GENERAL_FIXED))
+    | _ => item_row(ItemSortRow, arith_sub(i, GENERAL_FIXED))
 
 macdef APPEARANCE_ITEMS = 10
 
@@ -349,13 +349,13 @@ fun advanced_item(i: int): SetItem =
             "ANTHRACITE_CONFIG_DIR, ANTHRACITE_ARENA, ANTHRACITE_ARENA_MAX, ANTHRACITE_ARENA_NO_PREFAULT, ANTHRACITE_PERF_PROFILE, ANTHRACITE_PERF_LOG"
         )
 
-fun shortcuts_item(i: int): SetItem =
+fun shortcuts_item(i: Nat): SetItem =
     if ieq(i, 0) then
         item_of(ItemKeysButton, "")
     else if ieq(i, 1) then
         item_note("Kısayollar yapılandırma dizinindeki keybindings.json dosyasından okunur.")
     else
-        item_row(ItemKeyRow, isub(i, 2))
+        item_row(ItemKeyRow, arith_sub(i, 2))
 
 fun settings_count(s: &App_record): int =
     case+ s.settings_tab of
@@ -367,7 +367,7 @@ fun settings_count(s: &App_record): int =
     | SetAdvanced() => 7
     | SetShortcuts() => iadd(2, keymap_count(s.keymap))
 
-fun settings_item(s: &App_record, i: int): SetItem =
+fun settings_item(s: &App_record, i: Nat): SetItem =
     case+ s.settings_tab of
     | SetGeneral() => general_item(i)
     | SetAppearance() => appearance_item(i)
@@ -516,13 +516,13 @@ fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): SettingsItemH 
 (* A place in the content with left more items below it: every place to come is one too. *)
 stadef CONTENT_PLACE(a:int,k:int) = 0 <= a && a + k * SETTINGS_ITEM_H_MAX <= DOC_VIEW_MAX - PX_MAX
 
-fun height_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
+fun height_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     s: &App_record,
-    i: int,
+    i: int(i),
     sum: llint(a)
 ): [t:nat | t <= DOC_VIEW_MAX - PX_MAX] llint(t) =
     if left = 0 then
@@ -531,7 +531,7 @@ fun height_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
         val it = settings_item(s, i)
         val h = item_height(f, r, g, it)
     in
-        height_from(left - 1, f, r, g, s, iadd(i, 1), sum + llint_of_int(h))
+        height_from(left - 1, f, r, g, s, arith_add(i, 1), sum + llint_of_int(h))
     end
 
 (* The height of the content with its pad below, as far down as a window can reach. *)
@@ -1075,13 +1075,13 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: WindowY, s: &App_record, it
 
 (* The items from the one at at in the content on; items outside the window are measured, not
    drawn. *)
-fun draw_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
+fun draw_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     s: &App_record,
-    i: int,
+    i: int(i),
     at: llint(a)
 ): void =
     if left = 0 then
@@ -1100,7 +1100,7 @@ fun draw_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
                 else
                     ()
         in
-            draw_items_from(left - 1, f, r, g, s, iadd(i, 1), at + llint_of_int(h))
+            draw_items_from(left - 1, f, r, g, s, arith_add(i, 1), at + llint_of_int(h))
         end
     end
 

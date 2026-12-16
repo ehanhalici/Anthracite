@@ -375,28 +375,32 @@ end
 fun tree_overflows(s: &App_record, h: PxSumPos): bool =
     igt(tree_visible_count(s), tree_page_rows(s, h))
 
-fun tree_clamp_scroll(s: &App_record >> _, h: PxSumPos): void = let
+(* The tree scrolled to the wanted first row, within its range. *)
+fun tree_scroll_to(s: &App_record >> _, wanted: Int, h: PxSumPos): void = let
     (* clamp: a tree that fits the page has no scroll range *)
     val limit = max(0, arith_sub(tree_visible_count(s), tree_page_rows(s, h)))
 in
     (* clamp: scrolling above the first row stops there *)
-    s.treescroll := imax(0, imin(limit, s.treescroll))
+    s.treescroll := max(0, min(limit, wanted))
 end
+
+fun tree_clamp_scroll(s: &App_record >> _, h: PxSumPos): void = tree_scroll_to(s, s.treescroll, h)
 
 (* Brings visible row vi onto the page with up to two rows around it; a row already on the
    page moves nothing. *)
 fun tree_scroll_to_show(s: &App_record >> _, vi: TreeRows, h: PxSumPos): void = let
     val rows = tree_page_rows(s, h)
     val around = min(2, arith_ndiv(arith_sub(rows, 1), 2))
-    val () =
+    val wanted = (
         if ilt(vi, s.treescroll) then
-            s.treescroll := arith_sub(vi, around)
-        else if ige(vi, iadd(s.treescroll, rows)) then
-            s.treescroll := arith_sub(arith_add(vi, arith_add(around, 1)), rows)
+            arith_sub(vi, around)
+        else if ige(vi, arith_add(s.treescroll, rows)) then
+            arith_sub(arith_add(vi, arith_add(around, 1)), rows)
         else
-            ()
+            s.treescroll
+    ): Int
 in
-    tree_clamp_scroll(s, h)
+    tree_scroll_to(s, wanted, h)
 end
 
 (* ---- The search results' scroll ---------------------------------------------------
@@ -444,7 +448,7 @@ in
         val depth = arith_sub(y, top_y)
     in
         @{
-            source = tree_source_for_view(s, iadd(s.treescroll, quotient(depth, row_h))),
+            source = tree_source_for_view(s, arith_add(s.treescroll, quotient(depth, row_h))),
             top = arith_add(top_y, step_start(depth, row_h))
         }
     end

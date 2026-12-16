@@ -86,7 +86,9 @@ fun selftest_scroll_reveal(pf: !Ingress | s: &App_record >> _): bool = let
     val () = selftest_reveal(pf | s, "big/n08.md")
     val vi = tree_view_index_of_source(s, s.sel)
     val shown =
-        igt(s.treescroll, 0) andalso ile(s.treescroll, vi) andalso ilt(vi, iadd(s.treescroll, 5))
+        igt(s.treescroll, 0)
+            andalso ile(s.treescroll, vi)
+            andalso ilt(vi, arith_add(s.treescroll, 5))
     val before = s.treescroll
     val () = selftest_reveal(pf | s, "big/n07.md")
     val still = ieq(s.treescroll, before)
@@ -152,7 +154,7 @@ fun selftest_scroll_settings(f: !Font, r: !Rend, s: &App_record >> _): bool = le
     val short = settings_geo(f, r, 800, 300)
     val () = settings_draw(f, r, short, s)
     val full = settings_content_h(f, r, short, s)
-    val bottom = igt(full, short.ch) andalso ieq(s.settings_scroll, isub(full, short.ch))
+    val bottom = igt(full, short.ch) andalso ieq(s.settings_scroll, arith_sub(full, short.ch))
     val () = s.settings_tab := SetSaving
     val () = settings_draw(f, r, settings_geo(f, r, 2400, 4000), s)
     val refit = ieq(s.settings_scroll, 0)
@@ -176,16 +178,16 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val () = s.settings_scroll := mid
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val x = arith_sub(arith_add(g.mx, g.dw), 2)
-    val ty = iadd(track.top, thumb.off)
-    val () = settings_press_content(pf | s, f, r, g, x, selftest_px(iadd(ty, 3), 0))
+    val ty = arith_add(track.top, thumb.off)
+    val () = settings_press_content(pf | s, f, r, g, x, selftest_px(arith_add(ty, 3), 0))
     val kept = ieq(s.settings_scroll, mid) andalso ieq(s.scroll_drag_grab_y, 3)
-    val () = settings_drag(f, r, s, x, iadd(ty, 13), 800, 300)
+    val () = settings_drag(f, r, s, x, arith_add(ty, 13), 800, 300)
     val followed =
-        ieq(s.settings_scroll, list_drag(track, iadd(ty, 13), 3))
+        ieq(s.settings_scroll, list_drag(track, arith_add(ty, 13), 3))
             andalso igt(s.settings_scroll, mid)
     val () = s.drag := DragNone
     val () = settings_press_content(pf | s, f, r, g, x, g.cy)
-    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, idiv(thumb.len, 2))
+    val jumped = ieq(s.settings_scroll, 0) andalso ieq(s.scroll_drag_grab_y, px_half(thumb.len))
     val () = s.drag := DragNone
     val () = s.settings_scroll := 0
     val () = font_set_px(f, s.fontpx)
@@ -267,7 +269,7 @@ fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = l
     val mid = idiv(max_sc, 2)
     val () = selftest_merge_scroll_set(s, mid)
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
-    val () = merge_track_press(g, s, selftest_px(iadd(iadd(g.body_y, thumb.off), 3), 0))
+    val () = merge_track_press(g, s, selftest_px(arith_add(arith_add(g.body_y, thumb.off), 3), 0))
     val () = selftest_merge_state(s, sc0, total)
     val kept = ieq(sc0, mid)
     val () = merge_track_press(g, s, g.body_y)

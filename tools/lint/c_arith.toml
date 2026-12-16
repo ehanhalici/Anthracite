@@ -34,7 +34,7 @@
 "src/data_text/bidi" = 1
 "src/ingress" = 50
 "src/os" = 23
-"src/ui_workspace/application" = 249
+"src/ui_workspace/application" = 248
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 7

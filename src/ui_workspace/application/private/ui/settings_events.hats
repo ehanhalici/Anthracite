@@ -263,13 +263,13 @@ fun press_item(
             ()
     | ItemKeyRow() => ()
 
-fun press_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
+fun press_items_from{k,i:nat | i + k <= I32_MAX}{a:int | CONTENT_PLACE(a,k)} .<k>. (
     pf: !Ingress | left: int(k),
     s: &App_record >> _,
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
-    i: int,
+    i: int(i),
     at: llint(a),
     x: SettingsSum,
     y: DragPos
@@ -284,23 +284,25 @@ fun press_items_from{k:nat}{a:int | CONTENT_PLACE(a,k)} .<k>. (
         if y >= top andalso arith_sub(y, h) < top then
             press_item(pf | s, g, it, top, x, y)
         else
-            press_items_from(pf | left - 1, s, f, r, g, iadd(i, 1), at + llint_of_int(h), x, y)
+            press_items_from(pf | left - 1, s, f, r, g, arith_add(i, 1), at + llint_of_int(h), x, y)
     end
 
 (* The category of the left column under (x, y), ~1 when none. *)
-fun settings_nav_at(g: SettingsGeo, x: int, y: int): int =
-    if in_rect(
-        x,
-        y,
-        arith_add(g.mx, 8),
-        g.cy,
-        arith_sub(g.nav_w, 16),
-        arith_mul(g.row_h, SETTINGS_TABS)
-    )
+fun settings_nav_at(g: SettingsGeo, x: int, y: DragPos): int = let
+    val left = arith_add(g.mx, 8)
+    (* how far y is below the column's top *)
+    val below = arith_sub(y, g.cy)
+in
+    if below < 0 then
+        arith_neg(1)
+    else if ige(x, left)
+        andalso ilt(x, arith_add(left, arith_sub(g.nav_w, 16)))
+        andalso ilt(below, arith_mul(g.row_h, SETTINGS_TABS))
     then
-        idiv(isub(y, g.cy), g.row_h)
+        quotient(below, g.row_h)
     else
-        ~1
+        arith_neg(1)
+end
 
 fun settings_select_tab(s: &App_record >> _, i: int): void = let
     val () = s.settings_tab := settings_tab_at(i)

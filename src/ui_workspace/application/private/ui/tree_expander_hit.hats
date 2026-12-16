@@ -260,15 +260,14 @@ fun skip_sp_fwd{s,e:nat}(
 fun normalize_snippet(
     src: &Buf >> _,
     off: int,
-    len: int,
-    match: int,
-    count: int,
+    len: Nat,
+    match: Nat,
+    count: Nat,
     norm: &Buf >> _
 ): @(Sz, Sz) = let
     val () = buffer_clear(norm)
-    (* match, count and len are never negative: draw_search_match rejects such a row before it gets here *)
-    val m_off = imin(match, len)
-    val m_cnt = imin(count, isub(len, m_off))
+    val m_off = min(match, len)
+    val m_cnt = min(count, arith_sub(len, m_off))
     val p0 = iadd(off, m_off)
     val p1 = iadd(p0, m_cnt)
     val p2 = iadd(off, len)
@@ -662,7 +661,7 @@ fun draw_search_card_keyword(
     end else
         ()
 
-fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, mw: int, seg: &Buf >> _): int =
+fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: Sz, en: int, mw: int, seg: &Buf >> _): Nat =
     if ige(st, en) then
         st
     else let
@@ -670,7 +669,7 @@ fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: int, en: int, mw: int, seg:
         val () = buffer_append_range(seg, b, st, en)
         val slen = buf_len(seg)
     in
-        iadd(st, ui_fit_str_bytes(f, r, buf_ptr(seg), slen, mw))
+        arith_add(st, ui_fit_str_bytes(f, r, buf_ptr(seg), slen, mw))
     end
 
 fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
@@ -712,12 +711,13 @@ fun draw_search_match_row(
     s: &App_record,
     row: int,
     y: SearchPx,
-    hit: SearchRow
+    off: int,
+    length: Nat,
+    match_at: Nat,
+    match_length: Nat
 ): void = let
-    val off = hit.text_off
-    val length = hit.length
-    val match = imin(length, hit.match_at)
-    val count = imin(isub(length, match), hit.match_length)
+    val match = min(length, match_at)
+    val count = min(arith_sub(length, match), match_length)
     val g = s.search_layout
     val cx = arith_add(SEARCH_LEFT_PIXELS, 4)
     val cy = arith_add(y, 2)
@@ -745,22 +745,34 @@ in
     buf_free(norm)
 end
 
+fun search_match_rejected(row: int, hit: SearchRow): void =
+    println!(
+        "event=search_match status=rejected reason=negative_row_field row=",
+        row,
+        " match_at=",
+        hit.match_at,
+        " length=",
+        hit.length,
+        " match_length=",
+        hit.match_length
+    )
+
 fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
-    | ~Some_vt(hit) =>
-        if ilt(hit.match_at, 0) orelse ilt(hit.length, 0) orelse ilt(hit.match_length, 0) then
-            println!(
-                "event=search_match status=rejected reason=negative_row_field row=",
-                row,
-                " match_at=",
-                hit.match_at,
-                " length=",
-                hit.length,
-                " match_length=",
-                hit.match_length
-            )
-        else
-            draw_search_match_row(f, r, s, row, y, hit)
+    | ~Some_vt(hit) => let
+            val match_at = hit.match_at
+            val length = hit.length
+            val match_length = hit.match_length
+        in
+            if match_at < 0 then
+                search_match_rejected(row, hit)
+            else if length < 0 then
+                search_match_rejected(row, hit)
+            else if match_length < 0 then
+                search_match_rejected(row, hit)
+            else
+                draw_search_match_row(f, r, s, row, y, hit.text_off, length, match_at, match_length)
+        end
     | ~None_vt() => ()
 
 fun draw_search_row(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void = let
@@ -793,7 +805,7 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
     if room < row_h then
         ()
     else let
-        val source = search_source_row(s.hmeta, s.ixq, iadd(s.hscroll, index))
+        val source = search_source_row(s.hmeta, s.ixq, arith_add(s.hscroll, index))
         val () =
             if ige(source, 0) then
                 draw_search_row(f, r, s, source, y)
@@ -849,7 +861,7 @@ in
             Vertical,
             llint_of_any_int(total),
             g.rows,
-            llint_of_any_int(s.hscroll),
+            llint_of_int(s.hscroll),
             toggle_of(hover),
             toggle_of(dragged)
         )
@@ -862,7 +874,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
     val () = s.search_layout := g
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
-    val () = s.hscroll := imin(s.hscroll, imax(0, arith_sub(total, g.rows)))
+    val () = s.hscroll := min(s.hscroll, max(0, arith_sub(total, g.rows)))
     val qn = buf_len(s.query)
     (* the query shows its caret and selection while it takes the keys (no prompt over it) *)
     val query_keys = is_on(s.qfocus) andalso is_prompt_none(s.prompt) andalso is_off(s.vault_select)
@@ -1108,7 +1120,7 @@ fun file_rows_with_fuel
     else let
         prval MULind(pf1) = pf
         prval () = mul_nat_nat_nat(pf1)
-        val source = tree_source_for_view(s, iadd(s.treescroll, viewrow))
+        val source = tree_source_for_view(s, arith_add(s.treescroll, viewrow))
     in
         if ige(source, 0) then (
             draw_tree_row(f, r, s, source, row_y, sidew);
@@ -1152,7 +1164,7 @@ in
             Vertical,
             llint_of_any_int(total),
             rows,
-            llint_of_any_int(s.treescroll),
+            llint_of_int(s.treescroll),
             toggle_of(shover),
             toggle_of(sdrag)
         )

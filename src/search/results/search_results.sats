@@ -54,7 +54,7 @@ fun search_append_read(
     r: FileRead
 ): SearchAppendResult
 (* Rows currently shown (headers and the matches of expanded groups). *)
-fun search_visible_count(metadata: !Buf, collapsed: !Buf): [n:nat] int(n)
+fun search_visible_count(metadata: !Buf, collapsed: !Buf): Sz
 (* The metadata row shown at position visible; ~1 when there is none. *)
 fun search_source_row(
     metadata: !Buf,

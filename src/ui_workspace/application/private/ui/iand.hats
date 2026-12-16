@@ -170,7 +170,7 @@ vtypedef App_record = @{
     tmeta = Buf,
     topen = Buf,
     tn = TreeRows,
-    treescroll = int,
+    treescroll = TreeRows,
     hits = Buf,
     hmeta = Buf,
     hn = int,
@@ -182,7 +182,8 @@ vtypedef App_record = @{
     jump_col = int,
     jump_fid = int,
     scope = int,
-    hscroll = int,
+    (* the first result row shown *)
+    hscroll = Sz,
     search_state = int,
     search_nfiles = int,
     search_pattern = Option_vt(LiteralPattern),
@@ -704,10 +705,10 @@ fun restore_tabs{n:nat} .<n>. (
 
 (* A saved index of the opened tabs: one past the last opened tab (tabs whose file is
    gone) is the last tab; n is at least 1 (tabs_fallback). *)
-fun opened_tab_index(n: int, o: Option_vt([i:nat] int(i))): int =
+fun opened_tab_index(n: Nat, o: Option_vt([i:nat] int(i))): int =
     case+ o of
     | ~None_vt() => 0
-    | ~Some_vt(i) => if ilt(i, n) then i else isub(n, 1)
+    | ~Some_vt(i) => if ilt(i, n) then i else arith_sub(n, 1)
 
 fun restore_session(
     pf: !Ingress | s: Session,

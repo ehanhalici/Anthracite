@@ -278,7 +278,13 @@ fun ui_code_slice(
 fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
 fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
 (* The count of leading bytes of p[0, n) that fit max_w pixels; without bytes or width it is 0. *)
-fun ui_fit_str_bytes(f: !Font, r: !Rend, p: ptr, n: Int, max_w: int): [k:nat] int(k)
+fun ui_fit_str_bytes{n:int}(
+    f: !Font,
+    r: !Rend,
+    p: ptr,
+    n: int(n),
+    max_w: int
+): [k:nat | k == 0 || k <= n] int(k)
 
 dataprop SPAN_FITS(bw:int,off:int,cw:int) =
     | {bw,off,cw:nat | off + cw <= bw} SpanFits(bw, off, cw) of ()
