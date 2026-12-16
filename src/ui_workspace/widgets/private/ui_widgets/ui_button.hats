@@ -43,14 +43,15 @@ implement ui_expander(f, r, x, y, is_expanded, is_hover) = let
 in
 end
 
-fun scroll_thumb_width(w: UiLen, wide: Toggle): UiLen =
+(* The thumb's width: never wider than its bar, and the whole of a bar of no width. *)
+fun scroll_thumb_width{w:int}(w: int(w), wide: Toggle): [t:int | t <= w; t == w || t >= 0] int(t) =
     case+ wide of
     | On() => min(w, UI_SCROLLBAR_DRAW_WIDTH)
     | Off() => min(w, UI_SCROLLBAR_IDLE_WIDTH)
 
 fun scroll_thumb_draw_v(
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     thumb_off: int,
@@ -59,7 +60,7 @@ fun scroll_thumb_draw_v(
     wide: Toggle
 ): void = let
     val tw = scroll_thumb_width(w, wide)
-    val tx = iadd(x, w - tw - 2)
+    val tx = x + (w - tw - 2)
     val rad = max(1, arith_div(tw, 2))
 in
     rend_rrect(r, tx, iadd(y, thumb_off), tw, thumb_len, rad, thumb_col)
@@ -124,7 +125,7 @@ macdef LINE_EDIT_CARET_WIDTH_PIXELS = 2
 fun line_edit_selection(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiIn,
     y: int,
     h: UiLen,
     pad_l: UiPad,
@@ -167,7 +168,7 @@ end
 fun line_edit_draw_box(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -182,7 +183,7 @@ fun line_edit_draw_box(
     val ty = centered_from(y, h, font_line_h(f))
     (* clamp: a box narrower than its padding still gets a one-pixel view *)
     val view_w = max(1, w - pad_l - 6)
-    val () = rend_clip_push(r, iadd(x, pad_l), iadd(y, 2), view_w, max(1, h - 4))
+    val () = rend_clip_push(r, x + pad_l, iadd(y, 2), view_w, max(1, h - 4))
     val caret_x = (
         if is_on(is_focused) then
             line_edit_caret_offset(f, r, b, cursor, n)
@@ -191,14 +192,15 @@ fun line_edit_draw_box(
     ): PxNat
     (* the text, its selection and the caret move left together when the caret is past the view;
        a box without the focus shows the start of its text *)
-    val tx =
+    val tx = (
         if is_on(is_focused) then
-            isub(x, line_edit_scroll(caret_x, view_w))
+            x - line_edit_scroll(caret_x, view_w)
         else
             x
+    ): UiIn
     val () =
         if ieq(n, 0) andalso is_off(is_focused) then
-            draw_s(f, r, iadd(x, pad_l), ty, placeholder, col_muted())
+            draw_s(f, r, x + pad_l, ty, placeholder, col_muted())
         else let
             val () =
                 if ine(mark, cursor) andalso igt(n, 0) then
@@ -208,7 +210,7 @@ fun line_edit_draw_box(
             (* The drawn width carries no meaning here: the caret is placed from the cursor, not from it. *)
             val () = seen_int(
                 if igt(n, 0) then
-                    font_draw_buf(f, r, iadd(tx, pad_l), ty, b, n, col_text())
+                    font_draw_buf(f, r, tx + pad_l, ty, b, n, col_text())
                 else
                     0
             )
@@ -255,7 +257,7 @@ implement ui_search_input_draw(f, r, x, y, w, h, b, cursor, mark, is_focused, pl
         else
             col_muted()
     val iy = centered_from(y, h, 12)
-    val () = ui_draw_icon(f, r, UI_ICON_SEARCH, iadd(x, 10), iy, 12, ic)
+    val () = ui_draw_icon(f, r, UI_ICON_SEARCH, x + 10, iy, 12, ic)
 in
     line_edit_draw_box(f, r, x, y, w, h, 28, b, cursor, mark, is_focused, placeholder)
 end
@@ -328,7 +330,7 @@ implement ui_icon_button(f, r, icon, text, x, y, w, h, is_active, is_hover) = le
     val text_col = look_color(look, col_white(), col_heading(), col_text())
     val () =
         if igt(icon, 0) then
-            ui_draw_icon(f, r, icon, iadd(x, 8), centered_from(y, h, 12), 12, icon_col)
+            ui_draw_icon(f, r, icon, x + 8, centered_from(y, h, 12), 12, icon_col)
         else
             ()
     val pl = (if igt(icon, 0) then 26 else 8): UiPad
@@ -348,16 +350,16 @@ implement ui_icon_only_button(f, r, icon, x, y, sz, is_active, is_hover) = let
         look_color(widget_look(is_active, is_hover), col_accent_hi(), col_heading(), col_muted())
     val isz = max(10, sz / 2)
 in
-    ui_draw_icon(f, r, icon, centered_from(x, sz, isz), centered_from(y, sz, isz), isz, icol)
+    ui_draw_icon(f, r, icon, centered_at(x, sz, isz), centered_from(y, sz, isz), isz, icol)
 end
 
 (* What one half of the segmented pair shows: the active half wins over a hovered one. *)
-fun draw_seg_half(
+fun draw_seg_half{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
-    sx: int,
+    sx: int(x),
     sy: int,
-    sw: UiLen,
+    sw: int(w),
     sh: UiLen,
     lbl: string,
     look: WidgetLook
@@ -372,13 +374,17 @@ in
     ui_draw_fitted_text(f, r, sx, sy, sw, sh, 6, 6, On, lbl, tc)
 end
 
+(* The left half's width in a segmented pair w pixels wide. *)
+fun seg_half_width{w:int}(w: int(w)): [v:pos | v == 1 || 2 * v <= w - 6] int(v) =
+    (* clamp: a pair too narrow for two halves still draws them one pixel wide *)
+    if w >= 8 then (w - 6) / 2 else 1
+
 implement ui_segmented_pair(f, r, x, y, w, h, left_lbl, right_lbl, right_active, hover_idx) = let
     val () = rend_rrect_ex(r, x, y, w, h, 7, 7, 7, 7, col_bg(), col_bg(), 1, col_line(), 1)
-    (* clamp: a pair too narrow for two halves still draws them one pixel wide *)
-    val hw = (if w >= 8 then (w - 6) / 2 else 1): UiLenPos
+    val hw = seg_half_width(w)
     val sh = max(1, h - 6)
-    val lx = iadd(x, 3)
-    val rx = iadd(lx, hw)
+    val lx = x + 3
+    val rx = lx + hw
     val sy = iadd(y, 3)
     val left_state =
         if is_on(right_active) then (

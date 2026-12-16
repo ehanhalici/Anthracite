@@ -361,7 +361,7 @@ fun draw_vault_path_lines
     path: !Buf,
     plen: int(p),
     off: int(o),
-    x: int,
+    x: UiX,
     y: int(t),
     text_w: VaultPx,
     lh: PxNat

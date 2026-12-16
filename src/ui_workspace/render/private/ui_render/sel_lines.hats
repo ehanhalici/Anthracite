@@ -531,19 +531,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     val () = rend_clip_pop(r)
 in
     if igt(height, ph) then
-        ui_scroll_bar(
-            r,
-            isub(iadd(ox, pw), 8),
-            oy,
-            8,
-            ph,
-            Vertical,
-            height,
-            ph,
-            scroll,
-            shover,
-            sdrag
-        )
+        ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, scroll, shover, sdrag)
     else
         ()
 end

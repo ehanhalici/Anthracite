@@ -81,10 +81,10 @@ implement ui_align_in_span_of(cw, tw, centered) =
 
 (* The n bytes at p drawn in a cw wide span from cx: whole when they fit, else cut with an ellipsis,
    or only cut when even the ellipsis has no room. *)
-fun ui_draw_in_span{cw:nat | cw <= UI_PX_MAX}(
+fun ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
     f: !Font,
     r: !Rend,
-    cx: int,
+    cx: int(x),
     ty: int,
     cw: int(cw),
     centered: Toggle,
@@ -98,19 +98,20 @@ in
         val dx = ui_align_in_span_of(cw, tw_n, centered)
     in
         (* The drawn width carries no meaning here: the text is placed from the box. *)
-        seen_int(font_draw(f, r, iadd(cx, dx), ty, p, n, col))
+        seen_int(font_draw(f, r, cx + dx, ty, p, n, col))
     end else let
         val ell_w = font_width(f, r, c_str_ptr("…"), 3)
     in
         if cw > ell_w then let
             val fit_n = ui_fit_str_bytes(f, r, p, n, cw - ell_w)
-            val adv =
+            val adv = (
                 if igt(fit_n, 0) then
                     font_draw(f, r, cx, ty, p, fit_n, col)
                 else
                     0
+            ): PxNat
         in
-            draw_s(f, r, iadd(cx, adv), ty, "…", col)
+            draw_s(f, r, cx + adv, ty, "…", col)
         end else let
             val fit_n = ui_fit_str_bytes(f, r, p, n, cw)
         in
@@ -121,12 +122,12 @@ in
 end
 
 (* A box of no width or height, or no text, draws nothing. *)
-fun ui_draw_fitted_raw(
+fun ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
-    bx: int,
+    bx: int(x),
     by: int,
-    bw: UiLen,
+    bw: int(w),
     bh: UiLen,
     pad_l: UiPad,
     pad_r: UiPad,
@@ -142,7 +143,7 @@ fun ui_draw_fitted_raw(
         if ile(cw, 0) orelse ile(n, 0) orelse ile(bh, 0) then
             ()
         else let
-            val cx = iadd(bx, off)
+            val cx = bx + off
             val () = rend_clip_push(r, cx, by, cw, bh)
             val ty = centered_from(by, bh, font_line_h(f))
             val () = ui_draw_in_span(f, r, cx, ty, cw, centered, p, n, col)
@@ -173,7 +174,7 @@ implement ui_draw_fitted_buf(f, r, bx, by, bw, bh, pad_l, pad_r, centered, b, co
 
 fun ui_cell_bg(
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -205,7 +206,11 @@ fun cell_indent{d:nat | d <= TREE_DEPTH_MAX}(depth: int(d)): int(8 + 22 * d) =
 fun cell_reserve(value_w: PxNat): PxSumNat = if value_w > 0 then value_w + 14 else 6
 
 (* The room between the parts on the left and what is kept on the right. *)
-fun cell_room(w: UiLen, lead: CellLead, value_w: PxNat): UiLenNat =
+fun cell_room{w,l:int | ~UI_PX_MAX <= w; w <= UI_PX_MAX; 0 <= l; l <= CELL_LEAD_MAX}(
+    w: int(w),
+    lead: int(l),
+    value_w: PxNat
+): [v:nat | v == 0 || l + v <= w] int(v) =
     (* clamp: a cell narrower than its indent, icon and value leaves no label room *)
     max(0, w - lead - cell_reserve(value_w))
 
@@ -215,7 +220,7 @@ implement ui_cell_label_room(w, depth, value_w) =
 fun ui_cell_value(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -227,13 +232,13 @@ fun ui_cell_value(
     (* clamp: a cell narrower than its indent leaves no value room; the box is empty *)
     val bw = max(0, w - left)
 in
-    ui_draw_fitted_text(f, r, iadd(x, left), y, bw, h, 2, 10, Off, value_text, col_muted())
+    ui_draw_fitted_text(f, r, x + left, y, bw, h, 2, 10, Off, value_text, col_muted())
 end
 
 (* One guide line per depth level; m counts the levels left. *)
 fun draw_cell_guides_m{e:nat | e <= TREE_DEPTH_MAX}{m:nat | m <= e} .<m>. (
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     h: UiLen,
     depth: int(e),
@@ -268,7 +273,7 @@ implement ui_cell(
     val indent = cell_indent(depth)
     val () =
         if is_on(is_expandable) then
-            ui_expander(f, r, iadd(x, indent), centered_from(y, h, 8), is_expanded, is_hover)
+            ui_expander(f, r, x + indent, centered_from(y, h, 8), is_expanded, is_hover)
         else
             ()
     val icon_at = indent + CELL_EXPANDER_WIDTH
@@ -279,7 +284,7 @@ implement ui_cell(
                 f,
                 r,
                 icon,
-                iadd(x, icon_at),
+                x + icon_at,
                 centered_from(y, h, 12),
                 12,
                 if is_on(is_selected) then
@@ -308,19 +313,8 @@ implement ui_cell(
         else
             0
     ): PxNat
-    val () = ui_draw_fitted_text(
-        f,
-        r,
-        iadd(x, lead),
-        y,
-        cell_room(w, lead, vw),
-        h,
-        0,
-        0,
-        Off,
-        label,
-        lcol
-    )
+    val () =
+        ui_draw_fitted_text(f, r, x + lead, y, cell_room(w, lead, vw), h, 0, 0, Off, label, lcol)
 in
     if has_value then
         ui_cell_value(f, r, x, y, w, h, lead, value_text, vw)
@@ -328,9 +322,9 @@ in
         ()
 end
 
-fun ui_loading_track(r: !Rend, mx: int, my: int, progress_pct: int): void = let
-    val track_x = iadd(mx, LOADING_MARGIN)
-    val track_y = iadd(my, LOADING_TRACK_Y_OFFSET)
+fun ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: int): void = let
+    val track_x = arith_add(mx, LOADING_MARGIN)
+    val track_y = arith_add(my, LOADING_TRACK_Y_OFFSET)
     val track_w = LOADING_MODAL_WIDTH - LOADING_MARGIN * 2
     val rad = LOADING_TRACK_HEIGHT / 2
     val () = rend_rrect_ex(
@@ -363,16 +357,23 @@ implement ui_loading_overlay(f, r, w, h, progress_pct, title, status_msg) = let
     val () = rend_rect(r, 0, 0, w, h, col_overlay())
     val mw = LOADING_MODAL_WIDTH
     val mh = LOADING_MODAL_HEIGHT
-    val mx = centered_from(0, w, mw)
-    val my = centered_from(0, h, mh)
+    val mx = centered_at(0, w, mw)
+    val my = centered_at(0, h, mh)
     val () = ui_pane_begin(r, mx, my, mw, mh, col_side())
-    val () = draw_s(f, r, iadd(mx, LOADING_MARGIN), iadd(my, LOADING_MARGIN), title, col_heading())
+    val () = draw_s(
+        f,
+        r,
+        arith_add(mx, LOADING_MARGIN),
+        arith_add(my, LOADING_MARGIN),
+        title,
+        col_heading()
+    )
     val () = ui_loading_track(r, mx, my, progress_pct)
     val () = draw_s(
         f,
         r,
-        iadd(mx, LOADING_MARGIN),
-        iadd(my, LOADING_STATUS_Y_OFFSET),
+        arith_add(mx, LOADING_MARGIN),
+        arith_add(my, LOADING_STATUS_Y_OFFSET),
         status_msg,
         col_muted()
     )

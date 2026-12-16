@@ -13,6 +13,19 @@ typedef UiLen = [v:int | ~UI_PX_MAX <= v; v <= UI_PX_MAX] int(v)
 typedef UiLenNat = [v:nat | v <= UI_PX_MAX] int(v)
 typedef UiLenPos = [v:pos | v <= UI_PX_MAX] int(v)
 
+(* Where a widget starts from the left: the settings window places its buttons the farthest, up to
+   five times its own width before its edge. *)
+stadef UI_X_MAX = 64 * PX_MAX
+typedef UiX = [v:int | ~UI_X_MAX <= v; v <= UI_X_MAX] int(v)
+
+(* A place inside a widget: the widget's left edge and a width on. *)
+stadef UI_IN_MAX = 112 * PX_MAX
+typedef UiIn = [v:int | ~UI_IN_MAX <= v; v <= UI_IN_MAX] int(v)
+
+(* The box [x, x + w) of a part of a widget ends inside the widget's reach. *)
+stadef UI_BOX(x:int,w:int) =
+    ~UI_IN_MAX <= x && x <= UI_IN_MAX && ~UI_PX_MAX <= w && w <= UI_PX_MAX && x + w <= UI_IN_MAX
+
 (* The free pixels a widget keeps between its edge and its text. *)
 typedef UiPad = natLte(40)
 
@@ -64,14 +77,14 @@ fun ui_draw_border(
     col: uint
 ): void
 fun ui_draw_shadow(r: !Rend, x: int, y: int, w: int, h: int, rad: UiPad): void
-fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: int, y: int, sz: PxNat, col: uint): void
+fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: int, sz: PxNat, col: uint): void
 
 fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis): void
-fun ui_badge(f: !Font, r: !Rend, x: int, y: int, s: string, bg_col: uint, text_col: uint): void
+fun ui_badge(f: !Font, r: !Rend, x: UiX, y: int, s: string, bg_col: uint, text_col: uint): void
 fun ui_button(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -89,10 +102,10 @@ fun ui_hover_label(
     text: string,
     is_hover: Toggle
 ): void
-fun ui_expander(f: !Font, r: !Rend, x: int, y: int, is_expanded: Toggle, is_hover: Toggle): void
+fun ui_expander(f: !Font, r: !Rend, x: UiIn, y: int, is_expanded: Toggle, is_hover: Toggle): void
 fun ui_scroll_bar(
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: int,
@@ -106,7 +119,7 @@ fun ui_scroll_bar(
 fun ui_line_edit_draw(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -154,7 +167,7 @@ fun ui_icon_only_button(
     f: !Font,
     r: !Rend,
     icon: int,
-    x: int,
+    x: UiX,
     y: int,
     sz: PxNat,
     is_active: Toggle,
@@ -163,7 +176,7 @@ fun ui_icon_only_button(
 fun ui_segmented_pair(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -175,7 +188,7 @@ fun ui_segmented_pair(
 fun ui_search_input_draw(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -191,7 +204,7 @@ fun ui_cell_label_room(w: UiLen, depth: TreeDepth, value_w: PxNat): UiLenNat
 fun ui_cell(
     f: !Font,
     r: !Rend,
-    x: int,
+    x: UiX,
     y: int,
     w: UiLen,
     h: UiLen,
@@ -247,12 +260,12 @@ fun ui_align_in_span_of{cw,tw:nat | tw <= cw}(
     centered: Toggle
 ): [dx:nat | dx + tw <= cw] int(dx)
 
-fun ui_draw_fitted_text(
+fun ui_draw_fitted_text{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
-    bx: int,
+    bx: int(x),
     by: int,
-    bw: UiLen,
+    bw: int(w),
     bh: UiLen,
     pad_l: UiPad,
     pad_r: UiPad,
@@ -261,12 +274,12 @@ fun ui_draw_fitted_text(
     col: uint
 ): void
 
-fun ui_draw_fitted_buf(
+fun ui_draw_fitted_buf{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
-    bx: int,
+    bx: int(x),
     by: int,
-    bw: UiLen,
+    bw: int(w),
     bh: UiLen,
     pad_l: UiPad,
     pad_r: UiPad,
