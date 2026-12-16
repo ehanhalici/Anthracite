@@ -16,7 +16,7 @@ in
     save_app_session(pf | s)
 end
 
-fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: int, x: int): void = let
+fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: PxPos, x: int): void = let
     val bw = s.btnw
     val x1 = topbar_btn_x(0)
     val x2 = topbar_btn_x(1)
@@ -24,13 +24,13 @@ fun handle_topbar_action(pf: !Ingress | s: &App_record >> _, w: int, x: int): vo
     val bx = topbar_mode_btn_x(w, s.modew)
     val () = s.editor_focused := Off
 in
-    if ige(x, bx) andalso ilt(x, iadd(bx, s.modew)) then
+    if ige(x, bx) andalso ilt(x, arith_add(bx, s.modew)) then
         topbar_toggle_view(pf | s)
-    else if ige(x, x1) andalso ilt(x, iadd(x1, bw)) then
+    else if ige(x, x1) andalso ilt(x, arith_add(x1, bw)) then
         topbar_toggle_files(pf | s)
-    else if ige(x, x2) andalso ilt(x, iadd(x2, bw)) then
+    else if ige(x, x2) andalso ilt(x, arith_add(x2, bw)) then
         topbar_toggle_search(pf | s)
-    else if ige(x, x3) andalso ilt(x, iadd(x3, bw)) then
+    else if ige(x, x3) andalso ilt(x, arith_add(x3, bw)) then
         settings_open_window(s)
     else
         ()
@@ -219,8 +219,8 @@ end
 fun record_single_click(
     s: &App_record >> _,
     idx: int,
-    x: int,
-    y: int,
+    x: DragPos,
+    y: DragPos,
     pos: int,
     now: lint
 ): void = let
@@ -254,7 +254,13 @@ in
 end
 
 (* A plain left click in the editor: a second one close in time and place selects the word. *)
-fun apply_editor_double_click(s: &App_record >> _, ts: Tabs, idx: int, x: int, y: int): Tabs = let
+fun apply_editor_double_click(
+    s: &App_record >> _,
+    ts: Tabs,
+    idx: int,
+    x: DragPos,
+    y: DragPos
+): Tabs = let
     val now = s.now
     val cur_pos = tabs_caret(ts, idx)
     val is_dbl =

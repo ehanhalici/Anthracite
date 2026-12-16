@@ -459,7 +459,11 @@ end
 
 (* ---- Heights -------------------------------------------------------------------- *)
 
-fun text_rows(f: !Font, r: !Rend, text: string, w: int): int = let
+(* An item: a wrapped text of at most SETTINGS_WRAP_FUEL lines, a button and a line. *)
+stadef SETTINGS_ITEM_H_MAX = 64 * PX_MAX + SETTINGS_PX_MAX + PX_MAX
+typedef SettingsItemH = [h:nat | h <= SETTINGS_ITEM_H_MAX] int(h)
+
+fun text_rows(f: !Font, r: !Rend, text: string, w: int): [r:int | 1 <= r; r <= 64] int(r) = let
     var b: Buf = buf_make(256)
     var seg: Buf = buf_make(256)
     val () = buffer_append_string(b, text)
@@ -467,17 +471,31 @@ fun text_rows(f: !Font, r: !Rend, text: string, w: int): int = let
     val () = buf_free(b)
     val () = buf_free(seg)
 in
-    imax(1, rows)
+    max(1, rows)
+end
+
+(* The height of a text wrapped in the content's width. *)
+fun text_h(
+    f: !Font,
+    r: !Rend,
+    g: SettingsGeo,
+    text: string
+): [h:nat | h <= 64 * PX_MAX] int(h) = let
+    val rows = text_rows(f, r, text, g.cw)
+    val (pf | h) = arith_mul_bounded{64,PX_MAX}(rows, g.lh)
+    prval () = mul_nat_nat_nat(pf)
+in
+    h
 end
 
 (* A control's row with its hint under it. *)
-fun control_height(f: !Font, r: !Rend, g: SettingsGeo, hint: string): int =
-    iadd(g.btn_h, iadd(imul(text_rows(f, r, hint, g.cw), g.lh), g.lh))
+fun control_height(f: !Font, r: !Rend, g: SettingsGeo, hint: string): SettingsItemH =
+    arith_add(g.btn_h, arith_add(text_h(f, r, g, hint), g.lh))
 
-fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): int =
+fun item_height(f: !Font, r: !Rend, g: SettingsGeo, it: SetItem): SettingsItemH =
     case+ it.kind of
     | ItemHeading() => arith_add(g.lh, g.lh)
-    | ItemNote() => iadd(imul(text_rows(f, r, it.text, g.cw), g.lh), 10)
+    | ItemNote() => arith_add(text_h(f, r, g, it.text), 10)
     | ItemVaultPath() => arith_add(g.lh, 10)
     | ItemVaultButton() => arith_add(g.btn_h, 12)
     | ItemSortRow() => g.row_h
@@ -964,7 +982,7 @@ fun draw_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, it: Se
             f,
             r,
             g.cx,
-            iadd(y, idiv(g.lh, 2)),
+            iadd(y, arith_ndiv(g.lh, 2)),
             g.cw,
             g.lh,
             0,
@@ -1061,19 +1079,20 @@ fun draw_items_from{k:nat} .<k>. (
         draw_items_from(left - 1, f, r, g, s, iadd(i, 1), iadd(y, h))
     end
 
-fun draw_nav_from{k:nat} .<k>. (
+fun draw_nav_from{k,i:nat | i + k <= 7} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: SettingsGeo,
     s: &App_record,
-    i: int
+    i: int(i)
 ): void =
     if left = 0 then
         ()
     else let
         val x = arith_add(g.mx, 8)
-        val y = iadd(g.cy, imul(i, g.row_h))
+        val (_ | above) = arith_mul_bounded{7,SETTINGS_PX_MAX}(i, g.row_h)
+        val y = arith_add(g.cy, above)
         val w = arith_sub(g.nav_w, 16)
         val () = ui_cell(
             f,
@@ -1092,7 +1111,7 @@ fun draw_nav_from{k:nat} .<k>. (
             toggle_of(in_rect(s.hoverx, s.hovery, x, y, w, g.row_h))
         )
     in
-        draw_nav_from(left - 1, f, r, g, s, iadd(i, 1))
+        draw_nav_from(left - 1, f, r, g, s, arith_add(i, 1))
     end
 
 (* The scroll is bounded where the content's height is known: nothing scrolls when it fits,

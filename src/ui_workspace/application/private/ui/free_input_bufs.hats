@@ -332,10 +332,42 @@ end
    new list never leaves rows above the page; it moves otherwise only when the user scrolls
    or a row has to be brought into view. *)
 
+(* Rows with a height have a row: the height of none is 0. *)
+prfn tree_page_holds{q,h,p:int | q >= 0; p > 0}(pf: MUL(q, h, p)): [q >= 1] void = let
+    prval pnone = mul_make{0,h}()
+in
+    sif q >= 1 then
+        ()
+    else let
+        prval () = mul_isfun(pf, pnone)
+    in
+    end
+end
+
+(* The rows of height h a room holds in full, with their height p together: one where the room is
+   shorter than a row, else within the room. *)
+fun tree_page{m:int | m <= PX_SUM_MAX}{h:pos}(
+    room: int(m),
+    row_h: int(h)
+): [r:pos | r <= PX_SUM_MAX] [p:int | p <= max(m,h)] (MUL(r, h, p) | int(r)) =
+    if room < row_h then
+        (mul_make{1,h}() | 1)
+    else let
+        prval () = quotient_le{m,h}()
+        prval [q:int,rest:int] pdm = divmod_istot{m,h}()
+        prval () = divmod_mul_elim(pdm)
+        prval pq = divmod_elim(pdm)
+        prval () = tree_page_holds(pq)
+    in
+        (pq | arith_ndiv(room, row_h))
+    end
+
 (* The rows the tree area holds in full (at least one). *)
-fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) =
-    (* clamp: a window shorter than the tree's top still pages by one row *)
-    max(1, quotient(max(0, arith_sub(h, tree_top_y_of(s))), tree_row_h(s)))
+fun tree_page_rows(s: &App_record, h: PxSumPos): [r:pos | r <= PX_SUM_MAX] int(r) = let
+    val (_ | rows) = tree_page(arith_sub(h, tree_top_y_of(s)), tree_row_h(s))
+in
+    rows
+end
 
 fun tree_overflows(s: &App_record, h: PxSumPos): bool =
     igt(tree_visible_count(s), tree_page_rows(s, h))

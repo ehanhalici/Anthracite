@@ -500,6 +500,8 @@ fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant)
 
 (* ---- Untitled tabs are named before they are written ------------------------------ *)
 
+stadef NAME_TRIES_MAX = 1000
+
 macdef UNTITLED_NAME_TRIES = 1000
 
 (* base, mark, " i" past the first, ".md": the i-th file name tried. *)
@@ -527,14 +529,19 @@ in
 end
 
 (* The first name from i on that no file has. *)
-fun free_path{k:nat} .<k>. (pf: !Ingress | left: int(k), base: !Buf, i: int, out: &Buf >> _): bool =
+fun free_path{k,i:nat | i + k <= NAME_TRIES_MAX} .<k>. (
+    pf: !Ingress | left: int(k),
+    base: !Buf,
+    i: int(i),
+    out: &Buf >> _
+): bool =
     if left = 0 then
         false
     else let
         val () = numbered_path(base, "", i, out)
     in
         if ingress_exists(pf | buffer_c_string(out)) then
-            free_path(pf | left - 1, base, iadd(i, 1), out)
+            free_path(pf | left - 1, base, arith_add(i, 1), out)
         else
             true
     end
@@ -701,11 +708,11 @@ fun note_holds{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), out: !Buf): bool =
     | ~FileMissing() => false
     | ~FileRejected(e) => false
 
-fun write_copy{k:nat}{n,t:nat} .<k>. (
+fun write_copy{k,i:nat | i + k <= NAME_TRIES_MAX}{n,t:nat} .<k>. (
     pf: !Ingress | left: int(k),
     doc: !DocOf(n, t),
     base: !Buf,
-    i: int,
+    i: int(i),
     out: &Buf >> _
 ): void =
     if left = 0 then
@@ -724,7 +731,7 @@ fun write_copy{k:nat}{n,t:nat} .<k>. (
         ) else if note_holds(pf | doc, out) then
             ()
         else
-            write_copy(pf | left - 1, doc, base, iadd(i, 1), out)
+            write_copy(pf | left - 1, doc, base, arith_add(i, 1), out)
     end
 
 fun copy_unwritten{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf): void = let

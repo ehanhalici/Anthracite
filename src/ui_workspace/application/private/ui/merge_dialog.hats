@@ -229,7 +229,7 @@ fun merge_line_rows(
     side: MergeSide,
     line: MergeLine,
     w: int
-): int = let
+): [r:int | 1 <= r; r <= 4096] int(r) = let
     var text: Buf = buf_make(128)
     var seg: Buf = buf_make(128)
     val () = merge_line(m, side, line, text)
@@ -237,7 +237,7 @@ fun merge_line_rows(
     val () = buf_free(text)
     val () = buf_free(seg)
 in
-    imax(1, rows)
+    max(1, rows)
 end
 
 (* The wrapped rows of the lines [line, hi), on top of rows. *)
@@ -269,7 +269,7 @@ in
     iadd(iadd(a, b), marker)
 end
 
-fun merge_text_w(g: MergeGeo): int = imax(20, arith_sub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
+fun merge_text_w(g: MergeGeo): PxPos = max(20, arith_sub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
 
 fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat): int = let
     val k = merge_chunk(m, c)
@@ -452,11 +452,11 @@ fun merge_draw_column(
     g: MergeGeo,
     m: !Merge >> _,
     col: MergeColumn,
-    x: int,
+    x: PxSum,
     y: int,
     color: uint
 ): void = let
-    val tx = iadd(x, MERGE_LINE_PAD)
+    val tx = arith_add(x, MERGE_LINE_PAD)
     val first = col.first
     val second = col.second
     val y1 = merge_draw_span(f, r, g, m, first.side, first.lo, first.hi, tx, y, color)
@@ -517,23 +517,27 @@ in
     )
 end
 
+(* A button's left edge: a column's, its width and a button on. *)
+typedef MergeX = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX + 2 * PX_MAX] int(v)
+
 (* The buttons of one side in its gutter: take (">" ours, "<" theirs) and reject "X". *)
-fun merge_side_buttons_x(g: MergeGeo, side: MergeSide): int =
+fun merge_side_buttons_x(g: MergeGeo, side: MergeSide): MergeX =
     case+ side of
     | MergeOurs() => arith_add(arith_add(g.x_ours, g.col_w), 3)
     | MergeTheirs() => arith_add(arith_add(g.x_mid, g.col_w), 3)
     | MergeBase() => 0
 
 (* Ours: ">" nearest the result is on the left, "X" after it; theirs mirrored. *)
-fun merge_take_x(g: MergeGeo, side: MergeSide): int =
+fun merge_take_x(g: MergeGeo, side: MergeSide): UiLen =
     case+ side of
     | MergeOurs() => merge_side_buttons_x(g, side)
-    | MergeTheirs() => iadd(merge_side_buttons_x(g, side), iadd(g.choice, MERGE_BUTTON_GAP))
+    | MergeTheirs() =>
+        arith_add(merge_side_buttons_x(g, side), arith_add(g.choice, MERGE_BUTTON_GAP))
     | MergeBase() => 0
 
-fun merge_reject_x(g: MergeGeo, side: MergeSide): int =
+fun merge_reject_x(g: MergeGeo, side: MergeSide): UiLen =
     case+ side of
-    | MergeOurs() => iadd(merge_side_buttons_x(g, side), iadd(g.choice, MERGE_BUTTON_GAP))
+    | MergeOurs() => arith_add(merge_side_buttons_x(g, side), arith_add(g.choice, MERGE_BUTTON_GAP))
     | MergeTheirs() => merge_side_buttons_x(g, side)
     | MergeBase() => 0
 
@@ -712,7 +716,7 @@ fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
         val y = iadd(g.body_y, isub(merge_word_get(rows, at), scroll))
         val h = merge_word_get(rows, arith_add(at, 1))
         val () =
-            if igt(iadd(y, h), g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h)) then
+            if igt(iadd(y, h), g.body_y) andalso ilt(y, arith_add(g.body_y, g.body_h)) then
                 merge_draw_chunk(f, r, g, m, c, y, h, hx, hy)
             else
                 ()

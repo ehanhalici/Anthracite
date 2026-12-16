@@ -945,12 +945,17 @@ in
     buf_free(base)
 end
 
+(* The top of a drawn row. The rows drawn are a page and one more; they end a page and two rows
+   below the tree's top at most. *)
+stadef TREE_ROWS_END = PX_SUM_MAX + 2 * PX_MAX + 30 + 2 * OPT_VALUE_MAX
+typedef TreeRowY = [y:nat | y <= TREE_ROWS_END] int(y)
+
 fun draw_tree_row_at(
     f: !Font,
     r: !Rend,
     s: &App_record,
     source: int,
-    viewrow: int,
+    row_y: TreeRowY,
     sidew: PxPos,
     row: TreeRow
 ): void = let
@@ -960,13 +965,12 @@ fun draw_tree_row_at(
     val n = row.text_len
     val is_sel = ieq(s.sel, source)
     val row_h = tree_row_h(s)
-    val row_y = iadd(tree_top_y_of(s), imul(viewrow, row_h))
 in
     if is_prompt_rename(s.prompt) andalso is_sel then let
         val () = rend_rrect(
             r,
             6,
-            iadd(row_y, 2),
+            arith_add(row_y, 2),
             max(1, arith_sub(sidew, 12)),
             arith_sub(row_h, 4),
             6,
@@ -981,7 +985,7 @@ in
                     f,
                     r,
                     exp_x,
-                    iadd(row_y, arith_ndiv(arith_sub(row_h, 8), 2)),
+                    arith_add(row_y, arith_ndiv(arith_sub(row_h, 8), 2)),
                     toggle_of(tree_row_is_open(s, source)),
                     Off
                 )
@@ -996,7 +1000,7 @@ in
             f,
             r,
             edit_x,
-            iadd(row_y, 3),
+            arith_add(row_y, 3),
             edit_w,
             arith_sub(row_h, 6),
             s.promptb,
@@ -1012,7 +1016,7 @@ in
             ige(s.hoverx, 6)
                 andalso ilt(s.hoverx, arith_sub(sidew, 6))
                 andalso ige(s.hovery, row_y)
-                andalso ilt(s.hovery, iadd(row_y, row_h))
+                andalso ilt(s.hovery, arith_add(row_y, row_h))
         val () = ui_cell(
             f,
             r,
@@ -1038,7 +1042,7 @@ in
             rend_rect(
                 r,
                 6,
-                iadd(row_y, 1),
+                arith_add(row_y, 1),
                 arith_sub(sidew, 12),
                 arith_sub(row_h, 2),
                 col_row_flash()
@@ -1053,30 +1057,48 @@ fun draw_tree_row(
     r: !Rend,
     s: &App_record,
     source: int,
-    viewrow: int,
+    row_y: TreeRowY,
     sidew: PxPos
 ): void =
     case+ tree_meta_row(s.tmeta, source) of
-    | ~Some_vt(row) => draw_tree_row_at(f, r, s, source, viewrow, sidew, row)
+    | ~Some_vt(row) => draw_tree_row_at(f, r, s, source, row_y, sidew, row)
     | ~None_vt() => ()
 
-(* left = rows still to draw (limit - viewrow). *)
-fun file_rows_with_fuel{n:nat} .<n>. (
-    left: int(n),
+(* left = rows still to draw, the next of them viewrow with its top at row_y: all of them end at
+   TREE_ROWS_END at most. *)
+fun file_rows_with_fuel
+    {n,v,h,y:nat | n + v <= PX_SUM_MAX + 1; h <= OPT_VALUE_MAX}
+    {b:int | y + b <= TREE_ROWS_END}
+    .<n>.
+(
+    pf: MUL(n, h, b) | left: int(n),
     f: !Font,
     r: !Rend,
     s: &App_record,
-    viewrow: int,
+    viewrow: int(v),
+    row_y: int(y),
+    row_h: int(h),
     sidew: PxPos
 ): void =
     if left = 0 then
         ()
     else let
+        prval MULind(pf1) = pf
+        prval () = mul_nat_nat_nat(pf1)
         val source = tree_source_for_view(s, iadd(s.treescroll, viewrow))
     in
         if ige(source, 0) then (
-            draw_tree_row(f, r, s, source, viewrow, sidew);
-            file_rows_with_fuel(left - 1, f, r, s, iadd(viewrow, 1), sidew)
+            draw_tree_row(f, r, s, source, row_y, sidew);
+            file_rows_with_fuel(
+                pf1 | left - 1,
+                f,
+                r,
+                s,
+                arith_add(viewrow, 1),
+                arith_add(row_y, row_h),
+                row_h,
+                sidew
+            )
         ) else
             ()
     end
@@ -1086,10 +1108,11 @@ fun draw_sidebar_files(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxSu
     (* clamp: a window shorter than the tree top leaves no height for rows *)
     val visible_h = max(0, arith_sub(h, top_y))
     val () = tree_clamp_scroll(s, h)
-    val rows = tree_page_rows(s, h)
+    val row_h = tree_row_h(s)
+    val (pf | rows) = tree_page(arith_sub(h, top_y), row_h)
     val total = tree_visible_count(s)
     (* one more than the page: the row the window edge cuts is drawn, as it can be clicked *)
-    val () = file_rows_with_fuel(arith_add(rows, 1), f, r, s, 0, sidew)
+    val () = file_rows_with_fuel(MULind(pf) | arith_add(rows, 1), f, r, s, 0, top_y, row_h, sidew)
     val shover =
         ige(s.hoverx, arith_sub(sidew, UI_SCROLLBAR_HIT_WIDTH))
             andalso ilt(s.hoverx, sidew)

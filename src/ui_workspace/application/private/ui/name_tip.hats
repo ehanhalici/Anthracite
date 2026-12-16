@@ -160,16 +160,16 @@ fun click_in_time(prev_ns: lint, now: lint, window: OptValue): bool =
 fun click_is_double(
     prev_ns: lint,
     now: lint,
-    prev_x: int,
-    prev_y: int,
-    x: int,
-    y: int,
+    prev_x: DragPos,
+    prev_y: DragPos,
+    x: DragPos,
+    y: DragPos,
     window: OptValue,
     tol: int
 ): bool =
     click_in_time(prev_ns, now, window)
-        andalso ile(iabs(isub(x, prev_x)), tol)
-        andalso ile(iabs(isub(y, prev_y)), tol)
+        andalso ile(px_apart(x, prev_x), tol)
+        andalso ile(px_apart(y, prev_y), tol)
 
 (* When a wait for a tip that begins now ends: the tip delay (OptTipMs) after now. *)
 fun tip_due_at(s: &App_record): Deadline = due_after(s, s.run.tip_ms)
@@ -267,7 +267,7 @@ fun name_tip_measure{k,l:nat | k + l <= SZ_MAX}{s:nat} .<k>. (
     seg: &Buf >> _,
     lines: int(l),
     widest: PxNat
-): @([r:nat | r <= SZ_MAX] int(r), PxNat) = let
+): @([r:nat | r <= l + k] int(r), PxNat) = let
     val n = buf_len(text)
 in
     if left = 0 then

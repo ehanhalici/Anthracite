@@ -90,14 +90,18 @@ fun ensure_chrome(f: !Font, r: !Rend, s: &App_record >> _): void =
         s.menuw := menu_width(f, r)
     end
 
-fun topbar_btn_x(idx: int): int =
-    iadd(UI_TOPBAR_LEFT_PAD, imul(idx, arith_add(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
+(* A place on the bar: the window's width less a text's. *)
+typedef TopbarX = [v:int | ~(PX_SUM_MAX + 10) <= v; v <= PX_MAX] int(v)
 
-fun topbar_mode_btn_x(w: int, modew: PxSumNat): int = isub(w, arith_add(modew, 10))
+(* The left edge of the bar's first three buttons. *)
+fun topbar_btn_x{i:nat | i <= 2}(idx: int(i)): PxNat =
+    arith_add(UI_TOPBAR_LEFT_PAD, arith_mul(idx, arith_add(UI_TOPBAR_ICON_SZ, UI_TOPBAR_ICON_GAP)))
 
-fun bar_hovered(s: &App_record, x: int, bw: int): bool =
+fun topbar_mode_btn_x(w: PxPos, modew: PxSumNat): TopbarX = arith_sub(w, arith_add(modew, 10))
+
+fun bar_hovered(s: &App_record, x: TopbarX, bw: PxSumNat): bool =
     ige(s.hoverx, x)
-        andalso ilt(s.hoverx, iadd(x, bw))
+        andalso ilt(s.hoverx, arith_add(x, bw))
         andalso ige(s.hovery, 0)
         andalso ilt(s.hovery, s.tb_h)
 
@@ -153,16 +157,23 @@ fun draw_topbar_chrome(f: !Font, r: !Rend, s: &App_record, w: int): void = let
 in
 end
 
-fun draw_chord_badge_buf(f: !Font, r: !Rend, th: int, bx: int, cb: !Buf): void = let
+fun draw_chord_badge_buf(f: !Font, r: !Rend, th: ChromeTopH, bx: TopbarX, cb: !Buf): void = let
     val cblen = buf_len(cb)
     val cw = arith_add(font_width_buf(f, r, cb, cblen), 14)
-    val cx = isub(bx, iadd(cw, 8))
-    val cy = imax(2, idiv(isub(th, imax(16, font_line_h(f))), 2))
+    val cx = arith_sub(bx, arith_add(cw, 8))
+    val cy = max(2, px_half(arith_sub(th, max(16, font_line_h(f)))))
 in
     ui_badge(f, r, cx, cy, buffer_c_string(cb), col_side(), col_accent_hi())
 end
 
-fun draw_chord_badge(f: !Font, r: !Rend, th: int, bx: int, mods: KmMods, key: KmKey): void = let
+fun draw_chord_badge(
+    f: !Font,
+    r: !Rend,
+    th: ChromeTopH,
+    bx: TopbarX,
+    mods: KmMods,
+    key: KmKey
+): void = let
     var cb = buf_make(32)
     val () = keymap_format_chord(mods, key, cb)
     val () = buffer_append_string(cb, " ...")
@@ -171,7 +182,7 @@ in
     buf_free(cb)
 end
 
-fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: int): void = let
+fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: PxPos): void = let
     val is_edit = is_view_edit(s.viewmode)
     val text = if is_edit then "Düzenle" else "Okuma"
     val icon = if is_edit then UI_ICON_EDIT else UI_ICON_EYE
@@ -207,7 +218,7 @@ fun draw_topbar_mode(f: !Font, r: !Rend, s: &App_record, w: int): void = let
         f,
         r,
         icon,
-        iadd(bx, 10),
+        arith_add(bx, 10),
         arith_add(by, arith_ndiv(arith_sub(bh, 12), 2)),
         12,
         icol
@@ -308,13 +319,13 @@ fun choose_tabrow(
     end else
         draw_pane_strip(f, r, ts, s, st_l, s.strip_l, pane_of(s.focus, s.active, s.righti), ~1)
 
-fun draw_pane_scroll_hover(s: &App_record, ox: int, pw: int): bool =
-    ige(s.hoverx, isub(iadd(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
-        andalso ilt(s.hoverx, iadd(ox, pw))
+fun draw_pane_scroll_hover(s: &App_record, ox: PxSumNat, pw: Px): bool =
+    ige(s.hoverx, arith_sub(arith_add(ox, pw), UI_SCROLLBAR_HIT_WIDTH))
+        andalso ilt(s.hoverx, arith_add(ox, pw))
         andalso ige(s.hovery, s.doc_top_y)
 
-fun pane_hover_y(s: &App_record, ox: int, pw: int): int =
-    if ige(s.hoverx, ox) andalso ilt(s.hoverx, iadd(ox, pw)) then
+fun pane_hover_y(s: &App_record, ox: PxSumNat, pw: Px): int =
+    if ige(s.hoverx, ox) andalso ilt(s.hoverx, arith_add(ox, pw)) then
         s.hovery
     else
         ~1
