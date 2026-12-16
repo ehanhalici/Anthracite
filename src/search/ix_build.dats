@@ -401,6 +401,46 @@ fun note_stamps{m,e,k:nat} .<m>. (
                     else
                         note_stamps(rest, e - 1, parent, acc)
 
+(* An entry the walk does not visit: a dot name, or a file that is not a note. *)
+fun passed_over(name: &Buf >> _, kind: FileKind): bool =
+    if is_dot_or_empty(name) then
+        true
+    else
+        case+ kind of
+        | KindDir() => false
+        | KindFile() => not(ends(name, ".md"))
+
+(* Registers the next visited note with its stamp answer; the answers that are left. *)
+fun register_note{k:nat}(
+    ixf: &IxFiles >> _,
+    ixp: &Buf >> _,
+    table: &Buf >> _,
+    answers: Answers(nk_stamp, k)
+): [j:nat] Answers(nk_stamp, j) =
+    case+ answers of
+    | ~AnswersCons(a, later) => let
+            val @(stamp, child) = answer_stamp_at(a)
+            val sz = stamp_size(stamp)
+            val mt = stamp_mtime(stamp)
+            val () = (
+                case+ stamp of
+                | ~Some_vt(_) => ()
+                | ~None_vt() => ()
+            )
+            var path = child
+            val () = register_file(ixf, ixp, table, path, sz, mt)
+            val () = buf_free(path)
+        in
+            later
+        end
+    | ~AnswersNil() => let
+            (* every visited note was asked for: a missing answer is a fault, logged *)
+            val () =
+                println!("event=ix_walk status=rejected reason=missing_stamp fallback=note_skipped")
+        in
+            AnswersNil()
+        end
+
 (* One step of the walk: the next entry of the top frame (a note registered with its stamp
    answer, a subdirectory listed in turn), or the frame done. *)
 fun advance{s,m:nat} .<s,m>. (
@@ -436,7 +476,7 @@ fun advance{s,m:nat} .<s,m>. (
             | ~DirListCons(name, kind, more) => let
                     var nm = name
                 in
-                    if is_dot_or_empty(nm) then let
+                    if passed_over(nm, kind) then let
                         val () = buf_free(nm)
                     in
                         advance(
@@ -451,78 +491,25 @@ fun advance{s,m:nat} .<s,m>. (
                         | KindDir() => let
                                 val child = join2(parent, nm)
                                 val () = buf_free(nm)
+                                val here = IxFramesCons(dl, parent, more, e - 1, st, rest)
                             in
-                                if dl > 0 then let
-                                    val here = IxFramesCons(dl, parent, more, e - 1, st, rest)
-                                in
+                                if dl > 0 then
                                     IxWalkDir(NeedDir(child), IxWalkOf(here, table, dl - 1))
-                                end else let
+                                else let
                                     val () = trunc := 1
                                     val () = buf_free(child)
                                 in
-                                    advance(
-                                        IxFramesCons(dl, parent, more, e - 1, st, rest),
-                                        table,
-                                        ixf,
-                                        ixp,
-                                        trunc
-                                    )
+                                    advance(here, table, ixf, ixp, trunc)
                                 end
                             end
-                        | KindFile() =>
-                            if ends(nm, ".md") then let
+                        | KindFile() => let
                                 val () = buf_free(nm)
-                            in
-                                case+ st of
-                                | ~AnswersCons(a, st2) => let
-                                        val @(stamp, child) = answer_stamp_at(a)
-                                        val sz = stamp_size(stamp)
-                                        val mt = stamp_mtime(stamp)
-                                        val () = (
-                                            case+ stamp of
-                                              ~Some_vt(_) => ()
-                                            | ~None_vt() => ()
-                                        )
-                                        var tb = table
-                                        var path = child
-                                        val () = register_file(ixf, ixp, tb, path, sz, mt)
-                                        val () = buf_free(path)
-                                    in
-                                        advance(
-                                            IxFramesCons(dl, parent, more, e - 1, st2, rest),
-                                            tb,
-                                            ixf,
-                                            ixp,
-                                            trunc
-                                        )
-                                    end
-                                | ~AnswersNil() => let
-                                        (* every visited note was asked for: a missing answer is a fault, logged *)
-                                        val () = println!(
-                                            "event=ix_walk status=rejected reason=missing_stamp fallback=note_skipped"
-                                        )
-                                    in
-                                        advance(
-                                            IxFramesCons(
-                                                dl,
-                                                parent,
-                                                more,
-                                                e - 1,
-                                                AnswersNil(),
-                                                rest
-                                            ),
-                                            table,
-                                            ixf,
-                                            ixp,
-                                            trunc
-                                        )
-                                    end
-                            end else let
-                                val () = buf_free(nm)
+                                var tb = table
+                                val later = register_note(ixf, ixp, tb, st)
                             in
                                 advance(
-                                    IxFramesCons(dl, parent, more, e - 1, st, rest),
-                                    table,
+                                    IxFramesCons(dl, parent, more, e - 1, later, rest),
+                                    tb,
                                     ixf,
                                     ixp,
                                     trunc

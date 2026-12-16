@@ -628,6 +628,27 @@ fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t; t <= DOC_TEXT_MAX} .<
     end else
         prev
 
+(* A block between two marker lines: its kind, and the flags of the node, of the opening mark,
+   and of the lines down to the closing mark. *)
+typedef MarkerLook = @{
+    kind = NodeKind,
+    node = int,
+    open_mark = int,
+    lines = int
+}
+
+(* "%%" is a comment, hidden in the reading view; "$$" is a formula. *)
+fun marker_look(ch: int): MarkerLook =
+    if ieq(ch, CHAR_PERCENT) then
+        @{
+            kind = KDirective,
+            node = FL_READ_HIDDEN,
+            open_mark = FL_LINE_HIDDEN + FL_READ_HIDDEN,
+            lines = FL_LINE_HIDDEN + FL_READ_HIDDEN
+        }
+    else
+        @{kind = KMathb, node = 0, open_mark = 0, lines = FL_LINE_HIDDEN}
+
 (* "%%" alone on a line opens a comment that ends at the next line ending in "%%";
    "$$" opens a display math block that ends at the next line ending in "$$" when
    the opening line holds no closing pair. Both are one node with a child per line. *)
@@ -646,65 +667,34 @@ fun marker_block
     val is_comment = ieq(ch, CHAR_PERCENT)
     val open_end = trimmed_end_at(d, p + 2, le)
     val alone = ieq(open_end, p + 2)
+    val look = marker_look(ch)
 in
-    if is_comment andalso not(alone) then
-        None_vt()
-    else if (not(is_comment)) andalso (not(alone)) andalso ends_with_pair(d, p + 2, open_end, ch)
-    then
+    (* text after the opening pair: not a comment block, and not a formula closed on its line *)
+    if not(alone) andalso (is_comment orelse ends_with_pair(d, p + 2, open_end, ch)) then
         None_vt()
     else
         case+ find_pair_line_at(d, nxt, len, ch) of
         | ~None_vt() => None_vt()
         | ~Some_vt(@(cs, c_pair, c_end)) => let
-                val hide = (
-                    if is_comment then
-                        FL_LINE_HIDDEN + FL_READ_HIDDEN
-                    else
-                        FL_LINE_HIDDEN
-                )
-                val body = (
-                    if is_comment then
-                        FL_LINE_HIDDEN + FL_READ_HIDDEN
-                    else
-                        FL_LINE_HIDDEN
-                )
-                val kind = (if is_comment then KDirective else KMathb)
-                val node = add_child_node(
-                    d,
-                    stk,
-                    kind,
-                    p,
-                    c_end,
-                    0,
-                    (if is_comment then FL_READ_HIDDEN else 0)
-                )
+                val node = add_child_node(d, stk, look.kind, p, c_end, 0, look.node)
                 val () =
                     if ige(node, 0) then let
-                        val m1 = doc_node_add(
-                            d,
-                            KMark,
-                            p,
-                            p + 2,
-                            node,
-                            ~1,
-                            0,
-                            (if is_comment then hide else 0)
-                        )
+                        val m1 = doc_node_add(d, KMark, p, p + 2, node, ~1, 0, look.open_mark)
                         val first = (
-                            if (not(is_comment)) andalso open_end > p + 2 then
+                            if open_end > p + 2 then
                                 doc_node_add(d, KRaw, p + 2, open_end, node, m1, 0, 0)
                             else
                                 m1
                         )
-                        val mid = block_raw_lines_at(d, node, first, nxt, cs, len, body)
+                        val mid = block_raw_lines_at(d, node, first, nxt, cs, len, look.lines)
                         val pre = (
                             if c_pair > cs then
-                                doc_node_add(d, KRaw, cs, c_pair, node, mid, 0, body)
+                                doc_node_add(d, KRaw, cs, c_pair, node, mid, 0, look.lines)
                             else
                                 mid
                         )
                         (* The last child: nothing links after it; a refusal is in doc_parse_status. *)
-                        val _ = doc_node_add(d, KMark, c_pair, c_end, node, pre, 0, hide)
+                        val _ = doc_node_add(d, KMark, c_pair, c_end, node, pre, 0, look.lines)
                     in
                         doc_node_close(d, node, c_end, p + 2, c_pair)
                     end else
