@@ -200,8 +200,8 @@ end
 (* The key is the copy command of the keymap (the chord state of the editor is not touched). *)
 fun peek_key_copies(s: &App_record, k: !KeyPress): bool = let
     var chord: Toggle = Off
-    var chord_mods: int = 0
-    var chord_key: int = 0
+    var chord_mods: KmMods = 0
+    var chord_key: KmKey = 0
     val cmd = keymap_resolve(
         s.keymap,
         chord,

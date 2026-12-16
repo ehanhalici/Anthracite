@@ -1012,14 +1012,20 @@ fun documents{remaining:nat} .<remaining>. (remaining: int(remaining), index: in
     else
         acc + undo_crash_regression() + menu_cut_contracts()
 
+(* A letter key is its lower-case byte. *)
+macdef TEST_KEY_G = 103
+macdef TEST_KEY_S = 115
+macdef TEST_KEY_X = 120
+macdef TEST_KEY_Z = 122
+
 fun check_chord_flow(km: !Keymap): Nat = let
     var ca = Off: Toggle;
-    var cm = 0: int;
-    var ck = 0: int
-    val kz = c_str_byte("z", 0);
-    val kx = c_str_byte("x", 0)
-    val ks = c_str_byte("s", 0);
-    val kg = c_str_byte("g", 0)
+    var cm: KmMods = 0
+    var ck: KmKey = 0
+    val kz = TEST_KEY_Z;
+    val kx = TEST_KEY_X
+    val ks = TEST_KEY_S;
+    val kg = TEST_KEY_G
     val c_def = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, kz, On)
     val c_pre = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, kx, On)
     val on1 = is_cmd(c_pre, CMD_NONE) andalso is_on(ca)
@@ -1048,11 +1054,11 @@ fun keymap_file_roundtrip(pf: !Ingress | ): Nat = let
     var km = keymap_empty()
     val () = config_load_keybindings(pf | km)
     var ca = Off: Toggle;
-    var cm = 0: int;
-    var ck = 0: int
-    val c_unb = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("z", 0), On)
-    val _ = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("x", 0), On)
-    val c_sav = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, c_str_byte("s", 0), On)
+    var cm: KmMods = 0
+    var ck: KmKey = 0
+    val c_unb = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, TEST_KEY_Z, On)
+    val _ = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, TEST_KEY_X, On)
+    val c_sav = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, TEST_KEY_S, On)
     val () = buf_free(kp);
     val () = buf_free(json);
     val () = keymap_free(km)
@@ -1074,8 +1080,8 @@ fun wheel_seq_ok(o: Option_vt(KmSeq)): bool =
 
 fun check_wheel_zoom_keymap(km: !Keymap): Nat = let
     var ca = Off: Toggle;
-    var cm = 0: int;
-    var ck = 0: int
+    var cm: KmMods = 0
+    var ck: KmKey = 0
     val c_up = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_UP, On)
     val c_dn = keymap_resolve(km, ca, cm, ck, KEYMOD_CTRL, KEYCODE_WHEEL_DOWN, On)
     var wseq = buf_make(32);
@@ -1311,14 +1317,14 @@ in
     b
 end
 
-fun choose_all{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: int, ours: bool, theirs: bool): void =
+fun choose_all{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: Nat, ours: bool, theirs: bool): void =
     if left = 0 then
         ()
     else let
         val () = merge_choose(m, c, MergeOurs, toggle_of(ours))
         val () = merge_choose(m, c, MergeTheirs, toggle_of(theirs))
     in
-        choose_all(left - 1, m, iadd(c, 1), ours, theirs)
+        choose_all(left - 1, m, c + 1, ours, theirs)
     end
 
 fun decided(m: !Merge >> _, ours: bool, theirs: bool): void = let
@@ -1360,14 +1366,14 @@ in
     ok
 end
 
-fun first_change{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: int): ChunkKind =
+fun first_change{k:nat} .<k>. (left: int(k), m: !Merge >> _, c: Nat): ChunkKind =
     if left = 0 then
         ChunkSame
     else let
         val chunk = merge_chunk(m, c)
     in
         case+ chunk.kind of
-        | ChunkSame() => first_change(left - 1, m, iadd(c, 1))
+        | ChunkSame() => first_change(left - 1, m, c + 1)
         | ChunkOurs() => ChunkOurs
         | ChunkTheirs() => ChunkTheirs
         | ChunkAgreed() => ChunkAgreed

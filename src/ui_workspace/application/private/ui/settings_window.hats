@@ -388,7 +388,7 @@ in
 end
 
 (* The step of a "+" press: the autosave pause grows faster the longer it is. *)
-fun opt_step_up(o: Opt, v: int): int = let
+fun opt_step_up(o: Opt, v: int): OptValue = let
     val sp = opt_spec(o)
 in
     case+ sp.stepping of
@@ -405,7 +405,7 @@ in
 end
 
 (* The step of a "-" press (the autosave pause shrinks the same way, its bounds included). *)
-fun opt_step_down(o: Opt, v: int): int = let
+fun opt_step_down(o: Opt, v: int): OptValue = let
     val sp = opt_spec(o)
 in
     case+ sp.stepping of
@@ -436,16 +436,16 @@ fun opt_is_switch(o: Opt): bool =
 fun caret_word(v: int): string = if ine(v, 0) then "Blok" else "Çizgi"
 
 (* The most threads a setting can choose: the machine's cores once the pool counted them. *)
-fun thread_limit(): int = let
-    val cores = workers_host_cores()
+fun thread_limit(): OptValue = let
+    val cores = tab_ix(workers_host_cores())
 in
-    if igt(cores, 0) then
-        imin(cores, THREAD_SETTING_MAX)
+    if cores > 0 then
+        min(cores, THREAD_SETTING_MAX)
     else
         THREAD_SETTING_MAX
 end
 
-fun opt_limit(o: Opt): int = let
+fun opt_limit(o: Opt): OptValue = let
     val sp = opt_spec(o)
 in
     case+ sp.limit of
@@ -863,7 +863,7 @@ end
 
 fun draw_key_item(f: !Font, r: !Rend, g: SettingsGeo, y: int, s: &App_record, idx: int): void = let
     var line: Buf = buf_make(96)
-    val () = keymap_format_entry(s.keymap, idx, line)
+    val () = keymap_format_entry(s.keymap, tab_ix(idx), line)
     val () =
         if igt(buf_len(line), 0) then let
             val () = rend_rrect(r, g.cx, y, g.cw, arith_add(g.lh, 6), 8, col_bar())

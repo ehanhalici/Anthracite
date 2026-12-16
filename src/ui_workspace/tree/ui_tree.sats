@@ -38,15 +38,19 @@ datavtype TreeScan =
     | TreeScanDone of ()
     | TreeScanAsk of (Need(nk_stamped), TreeWalk)
 
-(* The listing of path at depth; n rows are already there (nothing is listed past the limit
-   or outside depths 0..6; a negative n is rejected, logged, and lists nothing). *)
-fun tree_scan_start(path: !Buf, depth: int, n: int, sort: TreeSort): TreeScan
+(* The listing of path at depth; n rows are already there (nothing is listed past the limit). *)
+fun tree_scan_start(
+    path: !Buf,
+    depth: [d:nat | d <= 6] int(d),
+    n: TreeRows,
+    sort: TreeSort
+): TreeScan
 fun tree_scan_resume(
     w: TreeWalk,
     a: Answer(nk_stamped),
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &int >> _
+    n: &TreeRows >> _
 ): TreeScan
 fun tree_walk_free(w: TreeWalk): void
 

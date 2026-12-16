@@ -102,21 +102,9 @@ fun km_cmd_named{lo,hi:nat | lo < hi; hi <= SZ_MAX}{n:nat} .<n>. (
             km_cmd_named(b, st, en, n - 1)
     end
 
-(* The range a caller names is parsed once: a range with a negative end, an empty one, or a start
-   past the end, names no command. *)
-implement keymap_cmd_by_name(b, st, en) = let
-    val e = km_nat(en)
-in
-    if e < 0 then
+(* An empty range names no command. *)
+implement keymap_cmd_by_name(b, st, en) =
+    if st >= en then
         CMD_NONE
-    else let
-        val s = km_start(e, st)
-    in
-        if s < 0 then
-            CMD_NONE
-        else if s >= e then
-            CMD_NONE
-        else
-            km_cmd_named(b, s, e, CMD_CODE_LAST)
-    end
-end
+    else
+        km_cmd_named(b, st, en, CMD_CODE_LAST)

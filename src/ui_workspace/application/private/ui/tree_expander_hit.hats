@@ -38,15 +38,9 @@ fun find_tree_row_by_path_m{left,n:nat | left <= n} .<left>. (
     end
 
 fun find_tree_row_by_path(s: &App_record, target: !Buf): [r:int | ~1 <= r] int(r) = let
-    val rows = tab_ix(s.tn)
+    val rows = s.tn
 in
-    if rows >= 0 then
-        find_tree_row_by_path_m(s, target, rows, rows)
-    else let
-        val () = println!("event=reveal_in_tree status=rejected reason=negative_row_count")
-    in
-        ~1
-    end
+    find_tree_row_by_path_m(s, target, rows, rows)
 end
 
 (* The tree listed again; the selected row follows its path (rows move when the list or the

@@ -45,7 +45,7 @@ typedef MergeGeo = @{
     btn_h = PxSumNat,
     choice = PxPos,
     gutter = PxSumNat,
-    context = int (* unchanged lines kept on each side of a change *)
+    context = OptValue (* unchanged lines kept on each side of a change *)
 }
 
 (* The window's text: the document's size scaled as the settings choose, and no larger than
@@ -63,7 +63,7 @@ end
 fun merge_col_w{n:int | n <= PX_MAX}(room: int(n)): PxPos =
     if room < 180 then 60 else arith_ndiv(room, 3)
 
-fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: int): MergeGeo = let
+fun merge_geo(f: !Font, r: !Rend, w: PxPos, h: PxPos, context: OptValue): MergeGeo = let
     val lh = max(18, font_line_h(f))
     val mx = MERGE_MARGIN
     val my = MERGE_MARGIN
@@ -118,10 +118,14 @@ end
 
 (* ---- A column's lines: up to two runs of a text ---------------------------------- *)
 
+(* A line of a column: a chunk's edge, or one the context moves off an edge. *)
+typedef MergeLine = [v:int | ~1 <= v; v <= MERGE_LINES + OPT_VALUE_MAX] int(v)
+
+(* The lines [lo, hi) of a side; none when hi is not above lo. *)
 typedef MergeSpan = @{
     side = MergeSide,
-    lo = int,
-    hi = int
+    lo = MergeLine,
+    hi = MergeLine
 }
 
 typedef MergeColumn = @{
@@ -130,39 +134,43 @@ typedef MergeColumn = @{
     folded = int
 }
 
-fun merge_span(side: MergeSide, lo: int, hi: int): MergeSpan = @{side = side, lo = lo, hi = hi}
+fun merge_span(side: MergeSide, lo: MergeLine, hi: MergeLine): MergeSpan =
+    @{side = side, lo = lo, hi = hi}
 
 fun merge_column(first: MergeSpan, second: MergeSpan, folded: int): MergeColumn =
     @{first = first, second = second, folded = folded}
 
-fun merge_is_taken(m: !Merge >> _, c: int, side: MergeSide): bool =
+fun merge_is_taken(m: !Merge >> _, c: Nat, side: MergeSide): bool =
     case+ merge_choice(m, c, side) of
       ChoiceTaken() => true
     | ChoicePending() => false
     | ChoiceRejected() => false
 
-fun merge_is_rejected(m: !Merge >> _, c: int, side: MergeSide): bool =
+fun merge_is_rejected(m: !Merge >> _, c: Nat, side: MergeSide): bool =
     case+ merge_choice(m, c, side) of
       ChoiceRejected() => true
     | ChoicePending() => false
     | ChoiceTaken() => false
 
 (* An unchanged run: whole when short, else its first and last ctx lines. *)
-fun merge_same_column(k: MergeChunk, ctx: int): MergeColumn = let
-    val n = isub(k.bhi, k.blo)
+fun merge_same_column(k: MergeChunk, ctx: OptValue): MergeColumn = let
+    val lo = k.blo
+    val hi = k.bhi
+    val n = arith_sub(hi, lo)
+    val kept = arith_mul(ctx, 2)
 in
-    if ile(n, iadd(imul(ctx, 2), 1)) then
-        merge_column(merge_span(MergeBase, k.blo, k.bhi), merge_span(MergeBase, 0, 0), 0)
+    if n <= arith_add(kept, 1) then
+        merge_column(merge_span(MergeBase, lo, hi), merge_span(MergeBase, 0, 0), 0)
     else
         merge_column(
-            merge_span(MergeBase, k.blo, iadd(k.blo, ctx)),
-            merge_span(MergeBase, isub(k.bhi, ctx), k.bhi),
-            isub(n, imul(ctx, 2))
+            merge_span(MergeBase, lo, arith_add(lo, ctx)),
+            merge_span(MergeBase, arith_sub(hi, ctx), hi),
+            arith_sub(n, kept)
         )
 end
 
 (* The result column of a change: what the choices so far give. *)
-fun merge_result_column(m: !Merge >> _, c: int, k: MergeChunk, ctx: int): MergeColumn = let
+fun merge_result_column(m: !Merge >> _, c: Nat, k: MergeChunk, ctx: OptValue): MergeColumn = let
     val ours = merge_is_taken(m, c, MergeOurs)
     val theirs = merge_is_taken(m, c, MergeTheirs)
     val none = merge_span(MergeBase, 0, 0)
@@ -183,14 +191,26 @@ in
 end
 
 (* The three columns of chunk c: ours, result, theirs. *)
-fun merge_side_column(m: !Merge >> _, c: int, k: MergeChunk, column: int, ctx: int): MergeColumn =
+fun merge_side_column(
+    m: !Merge >> _,
+    c: Nat,
+    k: MergeChunk,
+    column: int,
+    ctx: OptValue
+): MergeColumn =
     case+ k.kind of
     | ChunkSame() => merge_same_column(k, ctx)
     | ChunkOurs() => merge_change_column(m, c, k, column, ctx)
     | ChunkTheirs() => merge_change_column(m, c, k, column, ctx)
     | ChunkAgreed() => merge_change_column(m, c, k, column, ctx)
     | ChunkConflict() => merge_change_column(m, c, k, column, ctx)
-and merge_change_column(m: !Merge >> _, c: int, k: MergeChunk, column: int, ctx: int): MergeColumn =
+and merge_change_column(
+    m: !Merge >> _,
+    c: Nat,
+    k: MergeChunk,
+    column: int,
+    ctx: OptValue
+): MergeColumn =
     if ieq(column, 0) then
         merge_column(merge_span(MergeOurs, k.olo, k.ohi), merge_span(MergeBase, 0, 0), 0)
     else if ieq(column, 2) then
@@ -205,7 +225,7 @@ fun merge_line_rows(
     r: !Rend,
     m: !Merge >> _,
     side: MergeSide,
-    line: int,
+    line: MergeLine,
     w: int
 ): int = let
     var text: Buf = buf_make(128)
@@ -218,47 +238,30 @@ in
     imax(1, rows)
 end
 
-fun merge_span_rows{k:nat} .<k>. (
-    left: int(k),
+(* The wrapped rows of the lines [line, hi), on top of rows. *)
+fun merge_span_rows{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h-i,0)>. (
     f: !Font,
     r: !Rend,
     m: !Merge >> _,
-    sp: MergeSpan,
-    line: int,
+    side: MergeSide,
+    line: int(i),
+    hi: int(h),
     w: int,
     rows: int
 ): int =
-    if left = 0 then
+    if line >= hi then
         rows
-    else if ige(line, sp.hi) then
-        rows
-    else
-        merge_span_rows(
-            left - 1,
-            f,
-            r,
-            m,
-            sp,
-            iadd(line, 1),
-            w,
-            iadd(rows, merge_line_rows(f, r, m, sp.side, line, w))
-        )
+    else let
+        val more = merge_line_rows(f, r, m, side, line, w)
+    in
+        merge_span_rows(f, r, m, side, arith_add(line, 1), hi, w, iadd(rows, more))
+    end
 
 fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): int = let
-    val n1 = tab_ix(isub(col.first.hi, col.first.lo))
-    val n2 = tab_ix(isub(col.second.hi, col.second.lo))
-    val a = (
-        if n1 > 0 then
-            merge_span_rows(n1, f, r, m, col.first, col.first.lo, w, 0)
-        else
-            0
-    ): int
-    val b = (
-        if n2 > 0 then
-            merge_span_rows(n2, f, r, m, col.second, col.second.lo, w, 0)
-        else
-            0
-    ): int
+    val first = col.first
+    val second = col.second
+    val a = merge_span_rows(f, r, m, first.side, first.lo, first.hi, w, 0)
+    val b = merge_span_rows(f, r, m, second.side, second.lo, second.hi, w, 0)
     val marker = (if igt(col.folded, 0) then 1 else 0): int
 in
     iadd(iadd(a, b), marker)
@@ -266,7 +269,7 @@ end
 
 fun merge_text_w(g: MergeGeo): int = imax(20, arith_sub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
 
-fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: int): int = let
+fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat): int = let
     val k = merge_chunk(m, c)
     val w = merge_text_w(g)
     val ours = merge_column_rows(f, r, m, merge_side_column(m, c, k, 0, g.context), w)
@@ -287,24 +290,25 @@ in
 end
 
 (* The y (from the top of the body) and height of every chunk, then the total. *)
-fun merge_layout_from{k:nat} .<k>. (
+fun merge_layout_from{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
     rows: &Buf >> _,
-    c: int,
+    c: int(c),
     y: int
 ): int =
     if left = 0 then
         y
     else let
         val h = merge_chunk_height(f, r, g, m, c)
-        val () = merge_word_set(rows, imul(c, MERGE_ROW_WORDS), y)
-        val () = merge_word_set(rows, iadd(imul(c, MERGE_ROW_WORDS), 1), h)
+        val at = arith_mul(c, MERGE_ROW_WORDS)
+        val () = merge_word_set(rows, at, y)
+        val () = merge_word_set(rows, arith_add(at, 1), h)
     in
-        merge_layout_from(left - 1, f, r, g, m, rows, iadd(c, 1), iadd(y, h))
+        merge_layout_from(left - 1, f, r, g, m, rows, arith_add(c, 1), iadd(y, h))
     end
 
 (* ---- The window's state ------------------------------------------------------------ *)
@@ -398,35 +402,33 @@ in
     imax(1, rows)
 end
 
-(* The span's lines from y; lines outside the body are measured, not painted. *)
-fun merge_draw_span{k:nat} .<k>. (
-    left: int(k),
+(* The lines [line, hi) from y; lines outside the body are measured, not painted. *)
+fun merge_draw_span{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h-i,0)>. (
     f: !Font,
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    sp: MergeSpan,
-    line: int,
+    side: MergeSide,
+    line: int(i),
+    hi: int(h),
     x: int,
     y: int,
     col: uint
 ): int =
-    if left = 0 then
-        y
-    else if ige(line, sp.hi) then
+    if line >= hi then
         y
     else if ige(y, arith_add(g.body_y, g.body_h)) then
         y
     else let
         var text: Buf = buf_make(128)
         var seg: Buf = buf_make(128)
-        val () = merge_line(m, sp.side, line, text)
+        val () = merge_line(m, side, line, text)
         val w = merge_text_w(g)
         val rows = merge_draw_text_line(f, r, text, x, y, w, g.lh, col, seg)
         val () = buf_free(text)
         val () = buf_free(seg)
     in
-        merge_draw_span(left - 1, f, r, g, m, sp, iadd(line, 1), x, iadd(y, imul(rows, g.lh)), col)
+        merge_draw_span(f, r, g, m, side, arith_add(line, 1), hi, x, iadd(y, imul(rows, g.lh)), col)
     end
 
 fun merge_draw_marker(f: !Font, r: !Rend, g: MergeGeo, x: int, y: int, folded: int): int = let
@@ -453,26 +455,18 @@ fun merge_draw_column(
     color: uint
 ): void = let
     val tx = iadd(x, MERGE_LINE_PAD)
-    val n1 = tab_ix(isub(col.first.hi, col.first.lo))
-    val y1 = (
-        if n1 > 0 then
-            merge_draw_span(n1, f, r, g, m, col.first, col.first.lo, tx, y, color)
-        else
-            y
-    ): int
+    val first = col.first
+    val second = col.second
+    val y1 = merge_draw_span(f, r, g, m, first.side, first.lo, first.hi, tx, y, color)
     val y2 = (
         if igt(col.folded, 0) then
             merge_draw_marker(f, r, g, tx, y1, col.folded)
         else
             y1
     ): int
-    val n2 = tab_ix(isub(col.second.hi, col.second.lo))
 in
-    if n2 > 0 then
-        (* why: the second span ends the column; its lower edge is not needed *)
-        seen_int(merge_draw_span(n2, f, r, g, m, col.second, col.second.lo, tx, y2, color))
-    else
-        ()
+    (* why: the second span ends the column; its lower edge is not needed *)
+    seen_int(merge_draw_span(f, r, g, m, second.side, second.lo, second.hi, tx, y2, color))
 end
 
 fun merge_draw_button(
@@ -573,7 +567,7 @@ fun merge_draw_choice(
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    c: int,
+    c: Nat,
     kind: ChunkKind,
     side: MergeSide,
     y: int,
@@ -614,7 +608,7 @@ fun merge_draw_choice(
         )
     end
 
-fun merge_tint(m: !Merge >> _, c: int, kind: ChunkKind, side: MergeSide): uint = let
+fun merge_tint(m: !Merge >> _, c: Nat, kind: ChunkKind, side: MergeSide): uint = let
     val decided = merge_is_taken(m, c, side) orelse merge_is_rejected(m, c, side)
 in
     if decided then
@@ -632,7 +626,7 @@ fun merge_draw_tints(
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    c: int,
+    c: Nat,
     kind: ChunkKind,
     y: int,
     h: int
@@ -661,7 +655,7 @@ fun merge_draw_chunk(
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
-    c: int,
+    c: Nat,
     y: int,
     h: int,
     hx: int,
@@ -697,14 +691,14 @@ in
     merge_draw_choice(f, r, g, m, c, k.kind, MergeTheirs, ty, hx, hy)
 end
 
-fun merge_draw_chunks{k:nat} .<k>. (
+fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
     g: MergeGeo,
     m: !Merge >> _,
     rows: &Buf >> _,
-    c: int,
+    c: int(c),
     scroll: int,
     hx: int,
     hy: int
@@ -712,15 +706,16 @@ fun merge_draw_chunks{k:nat} .<k>. (
     if left = 0 then
         ()
     else let
-        val y = iadd(g.body_y, isub(merge_word_get(rows, imul(c, MERGE_ROW_WORDS)), scroll))
-        val h = merge_word_get(rows, iadd(imul(c, MERGE_ROW_WORDS), 1))
+        val at = arith_mul(c, MERGE_ROW_WORDS)
+        val y = iadd(g.body_y, isub(merge_word_get(rows, at), scroll))
+        val h = merge_word_get(rows, arith_add(at, 1))
         val () =
             if igt(iadd(y, h), g.body_y) andalso ilt(y, iadd(g.body_y, g.body_h)) then
                 merge_draw_chunk(f, r, g, m, c, y, h, hx, hy)
             else
                 ()
     in
-        merge_draw_chunks(left - 1, f, r, g, m, rows, iadd(c, 1), scroll, hx, hy)
+        merge_draw_chunks(left - 1, f, r, g, m, rows, arith_add(c, 1), scroll, hx, hy)
     end
 
 (* A column's heading, its short form where the column is too narrow for the whole. *)

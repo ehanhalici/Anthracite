@@ -163,7 +163,7 @@ fun fit_merge(
     w: PxPos,
     h: PxPos,
     font: int,
-    scale: int
+    scale: OptValue
 ): bool = let
     val () = s.doc_fontpx := font
     val () = s.run := opt_set(s.run, OptMergeScale, scale)

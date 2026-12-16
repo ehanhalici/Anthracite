@@ -286,7 +286,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/render" = 12
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 9
-"src/ui_workspace/tree" = 4
+"src/ui_workspace/tree" = 3
 "src/ui_workspace/visual" = 34
 "src/ui_workspace/widgets" = 7
 
@@ -332,14 +332,11 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/literal" = 1
 "src/search/parallel" = 6
 "src/search/results" = 5
-"src/ui_workspace/application" = 6
-"src/ui_workspace/commands" = 1
-"src/ui_workspace/common" = 7
-"src/ui_workspace/merge" = 1
+"src/ui_workspace/application" = 4
+"src/ui_workspace/common" = 5
 "src/ui_workspace/render" = 8
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
-"src/ui_workspace/tree" = 1
 "src/ui_workspace/visual" = 4
 "src/ui_workspace/widgets" = 7
 
@@ -359,7 +356,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
-"src/config" = 1
 "src/core_render" = 1
 "src/core_runtime" = 1
 "src/core_runtime/kernel" = 5
@@ -425,7 +421,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
-"src/config" = 23
+"src/config" = 18
 "src/core_render" = 2
 "src/core_runtime" = 3
 "src/data_ast/document" = 116
@@ -454,8 +450,8 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 507
-"src/ui_workspace/common" = 4
+"src/ui_workspace/application" = 482
+"src/ui_workspace/common" = 3
 "src/ui_workspace/render" = 412
 "src/ui_workspace/tabs" = 13
 "src/ui_workspace/visual" = 120

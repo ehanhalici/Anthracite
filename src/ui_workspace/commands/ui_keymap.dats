@@ -16,33 +16,6 @@ staload "ui_workspace/commands/ui_menu.sats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-(* The numbers a caller names are parsed once, here: a negative one, or one past the largest
-   buffer (SZ_MAX), names nothing (~1). *)
-fn km_nat(x: int): [k:int | ~1 <= k; k <= SZ_MAX] int(k) = let
-    val [k:int] k = airlock_int(x)
-in
-    if k < 0 then
-        ~1
-    else if k <= SZ_MAX_VALUE then
-        k
-    else
-        ~1
-end
-
-(* A start that lies in [0, e], or ~1: the one parse above, tested against e. *)
-fn km_start{e:nat}(e: int(e), x: int): [k:int | ~1 <= k; k <= e] int(k) = let
-    val k = km_nat(x)
-in
-    if k <= e then k else ~1
-end
-
-(* A key code the keymap can hold, or ~1. *)
-fn km_key(x: int): [k:int | ~1 <= k; k <= KEYMAP_KEY_MAX] int(k) = let
-    val k = km_nat(x)
-in
-    if k <= KEYMAP_KEY_MAX then k else ~1
-end
-
 implement keymap_seq(m1, k1, m2, k2) = @{m1 = m1, k1 = k1, m2 = m2, k2 = k2}
 
 implement keymap_empty() = KmNil()
@@ -167,10 +140,10 @@ fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int): bool =
 fun km_resolve_second(
     km: !Keymap,
     ca: &Toggle >> _,
-    cm: &int >> _,
-    ck: &int >> _,
-    mods: int,
-    key: int
+    cm: &KmMods >> _,
+    ck: &KmKey >> _,
+    mods: KmMods,
+    key: KmKey
 ): Cmd = let
     val cancel =
         ieq(key, KEYCODE_ESCAPE) orelse (ine(anth_iand(mods, KEYMOD_CTRL), 0) andalso ieq(key, 103))
@@ -187,10 +160,10 @@ end
 fun km_resolve_first(
     km: !Keymap,
     ca: &Toggle >> _,
-    cm: &int >> _,
-    ck: &int >> _,
-    mods: int,
-    key: int
+    cm: &KmMods >> _,
+    ck: &KmKey >> _,
+    mods: KmMods,
+    key: KmKey
 ): Cmd =
     if km_has_prefix(km, mods, key) then let
         val () = (ca := On; cm := mods; ck := key)
@@ -250,11 +223,7 @@ fun km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _): void =
         ()
 
 (* Entry idx counted from the first; an index outside the table formats nothing. *)
-fun km_format_nth{n:nat}{i:int | ~1 <= i} .<n>. (
-    km: !KeymapOf(n),
-    idx: int(i),
-    dst: &Buf >> _
-): void =
+fun km_format_nth{n:nat}{i:int} .<n>. (km: !KeymapOf(n), idx: int(i), dst: &Buf >> _): void =
     case+ km of
     | KmNil() => ()
     | KmCons(e, cmd, rest) =>
@@ -268,5 +237,5 @@ fun km_format_nth{n:nat}{i:int | ~1 <= i} .<n>. (
 implement keymap_format_entry(km, idx, dst) = let
     val () = buffer_clear(dst)
 in
-    km_format_nth(km, km_nat(idx), dst)
+    km_format_nth(km, idx, dst)
 end

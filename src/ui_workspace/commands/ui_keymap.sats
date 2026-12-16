@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "flag.sats"
+staload "foundation/arith.sats"
 staload "core_platform/input.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
@@ -70,20 +71,25 @@ fun keymap_event_mods(m: Mods): [r:nat | r <= 7] int(r)
 fun keymap_resolve(
     km: !Keymap,
     chord_active: &Toggle >> _,
-    chord_mods: &int >> _,
-    chord_key: &int >> _,
-    mods: int,
-    key: int,
+    chord_mods: &KmMods >> _,
+    chord_key: &KmKey >> _,
+    mods: KmMods,
+    key: KmKey,
     act: Toggle
 ): Cmd
 fun keymap_resolve_wheel(km: !Keymap, w: Pointer): Cmd
 
 fun keymap_cmd_name(cmd: Cmd): string
-fun keymap_cmd_by_name(b: !Buf, st: int, en: int): Cmd
+fun keymap_cmd_by_name{s,e:nat | s <= e; e <= SZ_MAX}(b: !Buf, st: int(s), en: int(e)): Cmd
 (* The key sequence written in src[st, en) ("Ctrl+S", "C-x C-s"), or None_vt for a text
    that names no key or a modifier outside the three. *)
-fun keymap_parse_sequence(src: !Buf, st: int, en: int): Option_vt(KmSeq)
+fun keymap_parse_sequence{s,e:nat | s <= e; e <= SZ_MAX}(
+    src: !Buf,
+    st: int(s),
+    en: int(e)
+): Option_vt(KmSeq)
 
-fun keymap_format_chord(mods: int, key: int, dst: &Buf >> _): void
-fun keymap_format_entry(km: !Keymap, idx: int, dst: &Buf >> _): void
+fun keymap_format_chord(mods: KmMods, key: KmKey, dst: &Buf >> _): void
+(* Entry idx from 0; an index outside the table formats nothing. *)
+fun keymap_format_entry(km: !Keymap, idx: Int, dst: &Buf >> _): void
 fun keymap_default_json(dst: &Buf >> _): void

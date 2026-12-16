@@ -162,7 +162,7 @@ vtypedef App_record = @{
     tree = Buf,
     tmeta = Buf,
     topen = Buf,
-    tn = int,
+    tn = TreeRows,
     treescroll = int,
     hits = Buf,
     hmeta = Buf,
@@ -232,8 +232,8 @@ vtypedef App_record = @{
     tab_hists = TabHistList,
     keymap = Keymap,
     chord_active = Toggle,
-    chord_mods = int,
-    chord_key = int,
+    chord_mods = KmMods,
+    chord_key = KmKey,
     doc_h_left = int,
     doc_h_right = int,
     doc_vh = int,
@@ -555,16 +555,12 @@ fun collect_open_dirs(
     tree: !Buf,
     meta: &Buf >> _,
     topen: !Buf,
-    n: int,
+    n: TreeRows,
     open_dirs: &Buf >> Buf
 ): void = let
     val () = buffer_clear(open_dirs)
-    val [k:int] k = tab_ix(n)
 in
-    if k > 0 then
-        collect_open_dirs_m(tree, meta, topen, open_dirs, k, k)
-    else
-        buffer_preserve(open_dirs)
+    collect_open_dirs_m(tree, meta, topen, open_dirs, n, n)
 end
 
 fun sync_open_dirs_from_tree(s: &App_record >> _): void =

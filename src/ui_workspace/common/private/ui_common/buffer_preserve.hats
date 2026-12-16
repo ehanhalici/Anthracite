@@ -132,10 +132,14 @@ end
 implement buffer_equal_from(a, b, i) =
     if ine(buf_len(a), buf_len(b)) then
         false
-    else if ige(i, buf_len(a)) then
-        true
-    else
-        buf_range_eq(a, i, b, i, isub(buf_len(a), i))
+    else let
+        val n = buf_len(a)
+    in
+        if i >= n then
+            true
+        else
+            buf_range_eq(a, i, b, i, n - i)
+    end
 
 implement buffer_clone(src) = let
     val n = buf_len(src)
@@ -262,7 +266,5 @@ in
 end
 
 implement has_dot_char_at(b, i) = buf_find_byte(b, i, buf_len(b), CHAR_DOT) >= 0
-
-implement has_dot_char(b, i) = has_dot_char_at(b, airlock_int(i))
 
 implement texture_is_valid(t) = ine(anth_u2i(t), 0)

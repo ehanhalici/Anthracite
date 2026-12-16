@@ -7,7 +7,7 @@ fun prefs_fields_ok(s: !Session): bool =
 
 (* Every choice, each away from its default: the top of its range, or the bottom when the
    default is the top. *)
-fun test_choice(o: Opt): int =
+fun test_choice(o: Opt): OptValue =
     if ieq(opt_default(o), opt_max(o)) then
         opt_min(o)
     else

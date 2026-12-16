@@ -1169,15 +1169,14 @@ in
     cn
 end
 
-(* A chunk or line number parsed against the count of them: the one gate of the public faces
-   (a negative or too large number names none, ~1). *)
-fun below{n:nat}(n: int(n), v: int): [k:int | ~1 <= k; k < n] int(k) = let
-    val [j:int] j = airlock_int(v)
-in
-    if j < 0 then ~1 else if j < n then j else ~1
-end
+(* A chunk or line number against the count of them (a negative or too large number names none,
+   ~1). *)
+fun below{n:nat}{v:int}(n: int(n), v: int(v)): [k:int | ~1 <= k; k < n] int(k) =
+    if v < 0 then ~1 else if v < n then v else ~1
 
-fun chunk_face{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)): MergeChunk =
+fun chunk_face{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}(
+    ch: Chunk(lb, lo, lt)
+): MergeChunk =
     @{
         kind = ch.kind,
         blo = ch.blo,
@@ -1413,7 +1412,7 @@ fun bare_len{n,s,k:nat | n <= SZ_MAX; s + k <= n}(
     ) else
         0
 
-fun line_bare{n,L:nat}(t: !TextOf(n, L), line: int, dst: &Buf >> _): void = let
+fun line_bare{n,L:nat}(t: !TextOf(n, L), line: Int, dst: &Buf >> _): void = let
     val+ TextOf(b, spans, count) = t
     val k = below(count, line)
 in

@@ -238,7 +238,7 @@ in
 end
 
 (* A choice changes heights: the layout is made again. *)
-fun merge_decide(s: &App_record >> _, c: int, side: MergeSide, take: bool): void =
+fun merge_decide(s: &App_record >> _, c: Nat, side: MergeSide, take: bool): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, m, _, _, width, _) => let
@@ -270,7 +270,7 @@ fun merge_scroll_by(s: &App_record >> _, delta: int): void =
 
 (* The change button at (x, y): its chunk, side and whether it takes; c = ~1 when none. *)
 typedef MergeHit = @{
-    chunk = int,
+    chunk = [c:int | ~1 <= c; c <= MERGE_CHUNKS] int(c),
     side = MergeSide,
     take = bool
 }
@@ -278,13 +278,13 @@ typedef MergeHit = @{
 fun merge_side_hit(
     g: MergeGeo,
     kind: ChunkKind,
-    c: int,
+    c: [c:nat | c <= MERGE_CHUNKS] int(c),
     side: MergeSide,
     y0: int,
     x: int,
     y: int
 ): MergeHit = let
-    val none = @{chunk = ~1, side = MergeBase, take = false}
+    val none = @{chunk = ~1, side = MergeBase, take = false}: MergeHit
 in
     if not(merge_has_side(kind, side)) then
         none
@@ -296,12 +296,12 @@ in
         none
 end
 
-fun merge_hit_chunks{k:nat} .<k>. (
+fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     left: int(k),
     g: MergeGeo,
     m: !Merge >> _,
     rows: &Buf >> _,
-    c: int,
+    c: int(c),
     scroll: int,
     x: int,
     y: int
@@ -309,7 +309,7 @@ fun merge_hit_chunks{k:nat} .<k>. (
     if left = 0 then
         @{chunk = ~1, side = MergeBase, take = false}
     else let
-        val top = iadd(g.body_y, isub(merge_word_get(rows, imul(c, MERGE_ROW_WORDS)), scroll))
+        val top = iadd(g.body_y, isub(merge_word_get(rows, arith_mul(c, MERGE_ROW_WORDS)), scroll))
         val k = merge_chunk(m, c)
         val a = merge_side_hit(g, k.kind, c, MergeOurs, iadd(top, MERGE_BLOCK_PAD), x, y)
         val b = merge_side_hit(g, k.kind, c, MergeTheirs, iadd(top, MERGE_BLOCK_PAD), x, y)
@@ -319,7 +319,7 @@ fun merge_hit_chunks{k:nat} .<k>. (
         else if ige(b.chunk, 0) then
             b
         else
-            merge_hit_chunks(left - 1, g, m, rows, iadd(c, 1), scroll, x, y)
+            merge_hit_chunks(left - 1, g, m, rows, arith_add(c, 1), scroll, x, y)
     end
 
 fun merge_hit(g: MergeGeo, s: &App_record >> _, x: int, y: int): MergeHit =
@@ -373,9 +373,10 @@ fun merge_press(
     val () = font_set_px(f, merge_font_px(s, w))
     val g = merge_geo(f, r, w, h, s.run.merge_context)
     val hit = merge_hit(g, s, x, y)
+    val hit_chunk = hit.chunk
 in
-    if ige(hit.chunk, 0) then
-        merge_decide(s, hit.chunk, hit.side, hit.take)
+    if hit_chunk >= 0 then
+        merge_decide(s, hit_chunk, hit.side, hit.take)
     else if in_rect(x, y, g.apply_x, arith_add(g.my, MERGE_HEADER_Y), g.apply_w, g.btn_h) then
         merge_apply_clean(s)
     else if in_rect(x, y, g.later_x, g.foot_y, g.later_w, g.btn_h) then

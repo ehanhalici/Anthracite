@@ -24,7 +24,7 @@ fun scan_run{b:nat} .<b>. (
     step: TreeScan,
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &int >> _
+    n: &TreeRows >> _
 ): void =
     case+ step of
     | ~TreeScanDone() => ()

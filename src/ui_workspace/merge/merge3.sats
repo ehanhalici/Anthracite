@@ -28,17 +28,6 @@ datatype MergeChoice =
     | ChoiceTaken
     | ChoiceRejected
 
-(* The line ranges [lo, hi) of a chunk in the three texts. *)
-typedef MergeChunk = @{
-    kind = ChunkKind,
-    blo = int,
-    bhi = int,
-    olo = int,
-    ohi = int,
-    tlo = int,
-    thi = int
-}
-
 (* ---- The stored form (private to merge3.dats; the types stand here because the owner is a
    datavtype) ----
 
@@ -50,6 +39,19 @@ typedef MergeChunk = @{
 stadef MERGE_LINES = 8388607
 (* The chunk table: at most two chunks per hunk and one more, over the hunks of both sides. *)
 stadef MERGE_CHUNKS = 67108863
+(* The line ranges [lo, hi) of a chunk in the three texts; ~1 for a coordinate no line has. *)
+typedef MergeEdge = [v:int | ~1 <= v; v <= MERGE_LINES] int(v)
+
+typedef MergeChunk = @{
+    kind = ChunkKind,
+    blo = MergeEdge,
+    bhi = MergeEdge,
+    olo = MergeEdge,
+    ohi = MergeEdge,
+    tlo = MergeEdge,
+    thi = MergeEdge
+}
+
 (* What a text of capacity n and L lines satisfies. *)
 stadef TEXT_OK(n:int,L:int) = n <= SZ_MAX && L <= MERGE_LINES
 
@@ -92,17 +94,19 @@ datavtype Merge =
 (* Takes the three texts. *)
 fun merge_open(base: Buf, ours: Buf, theirs: Buf): Merge
 fun merge_free(m: Merge): void
-fun merge_chunks(m: !Merge): [n:nat] int(n)
-fun merge_chunk(m: !Merge >> _, c: int): MergeChunk
-fun merge_choice(m: !Merge >> _, c: int, side: MergeSide): MergeChoice
+fun merge_chunks(m: !Merge): [n:nat | n <= MERGE_CHUNKS] int(n)
+(* A chunk number past the table names none: an empty unchanged chunk, a pending choice. *)
+fun merge_chunk(m: !Merge >> _, c: Nat): MergeChunk
+fun merge_choice(m: !Merge >> _, c: Nat, side: MergeSide): MergeChoice
 (* Takes (On) or rejects (Off) a side of chunk c; a change both sides made alike is decided for
    both at once. A side the chunk did not change is left alone. *)
-fun merge_choose(m: !Merge >> _, c: int, side: MergeSide, take: Toggle): void
+fun merge_choose(m: !Merge >> _, c: Nat, side: MergeSide, take: Toggle): void
 (* The sides still to decide. *)
 fun merge_pending(m: !Merge >> _): [n:nat] int(n)
 (* Takes every pending change that is not a conflict. *)
 fun merge_take_clean(m: !Merge >> _): void
-(* Line `line` of a text, without its newline, appended to dst. *)
-fun merge_line(m: !Merge >> _, side: MergeSide, line: int, dst: &Buf >> _): void
+(* Line `line` of a text, without its newline, appended to dst; nothing when the text has no such
+   line. *)
+fun merge_line(m: !Merge >> _, side: MergeSide, line: Int, dst: &Buf >> _): void
 (* The merged text of the choices so far. *)
 fun merge_result(m: !Merge >> _, dst: &Buf >> _): void

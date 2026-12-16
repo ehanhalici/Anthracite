@@ -107,8 +107,7 @@ fun scan_space{n,e,i:nat | i <= e; e <= n} .<e-i>. (
     else
         i
 
-macdef CONF_INT_MAX_DIV10 = 214748364
-macdef CONF_INT_MAX_LAST_DIGIT = 7
+macdef CONF_INT_MAX = 2147483647
 
 (* The digits from i on as a number; ~1 when the number does not fit an int
    (the caller rejects it: ConfOutOfRange). *)
@@ -116,23 +115,27 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i),
-    acc: int
-): int =
+    acc: Nat
+): [v:int | ~1 <= v] int(v) =
     if i >= e then
         acc
     else let
         val c = bufn_get(b, i)
     in
-        if ige(c, CHAR_ZERO) andalso ile(c, CHAR_NINE) then (
-            if igt(acc, CONF_INT_MAX_DIV10)
-                orelse (ieq(acc, CONF_INT_MAX_DIV10)
-                    andalso igt(isub(c, CHAR_ZERO), CONF_INT_MAX_LAST_DIGIT))
-            then
-                ~1
-            else
-                scan_digits(b, e, i + 1, iadd(imul(acc, 10), isub(c, CHAR_ZERO)))
-        ) else
+        if c < CHAR_ZERO then
             acc
+        else if c > CHAR_NINE then
+            acc
+        else let
+            val digit = arith_sub(c, CHAR_ZERO)
+            (* the largest acc that takes this digit inside an int *)
+            val most = arith_ndiv(arith_sub(CONF_INT_MAX, digit), 10)
+        in
+            if acc <= most then
+                scan_digits(b, e, i + 1, arith_add(arith_mul(acc, 10), digit))
+            else
+                ~1
+        end
     end
 
 fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): bool =
@@ -148,7 +151,7 @@ fun past_colon{m,c:nat | c <= m}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) 
 
 (* A number field: its value, absent, or why it cannot be read. *)
 datavtype ConfInt =
-      IntAt of (int)
+      IntAt of (Int)
     | IntBad of (ConfReason)
 
 fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s)): ConfInt =
@@ -161,10 +164,10 @@ fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s))
         else let
             val v = scan_digits(b, m, first, 0)
         in
-            if ilt(v, 0) then
+            if v < 0 then
                 IntBad(ConfOutOfRange())
             else
-                IntAt(if neg then isub(0, v) else v)
+                IntAt(if neg then arith_neg(v) else v)
         end
     end) else
         IntBad(ConfAbsent())

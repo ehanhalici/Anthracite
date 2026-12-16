@@ -66,7 +66,7 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
     | OptPeekLines() => ()
     | OptPeekColumns() => ()
 
-fun settings_choose(pf: !Ingress | s: &App_record >> _, o: Opt, v: int): void = let
+fun settings_choose(pf: !Ingress | s: &App_record >> _, o: Opt, v: Int): void = let
     val () = s.run := opt_set(s.run, o, v)
     val () = settings_apply(pf | s, o)
 in
@@ -108,19 +108,23 @@ fun slider_pressed(g: SettingsGeo, top: int, x: int, y: int): bool =
         SETTINGS_SLIDER_HIT_H
     )
 
-fun press_step(pf: !Ingress | s: &App_record >> _, o: Opt, step: int): void =
-    if ieq(step, 0) then
+fun press_step(
+    pf: !Ingress | s: &App_record >> _,
+    o: Opt,
+    step: [d:int | ~1 <= d; d <= 1] int(d)
+): void =
+    if step = 0 then
         ()
     else let
-        val v: int = opt_get(s.run, o)
+        val v = opt_get(s.run, o)
         val next = (
-            if igt(step, 0) then
-                iadd(v, opt_step_up(o, v))
+            if step > 0 then
+                arith_add(v, opt_step_up(o, v))
             else
-                isub(v, opt_step_down(o, v))
-        ): int
+                arith_sub(v, opt_step_down(o, v))
+        ): Int
         (* clamp: a step past an end of the range stops there *)
-        val bounded = imax(opt_min(o), imin(opt_limit(o), next))
+        val bounded = max(opt_min(o), min(opt_limit(o), next))
     in
         if ine(bounded, v) then
             settings_choose(pf | s, o, bounded)

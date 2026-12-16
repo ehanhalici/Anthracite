@@ -157,11 +157,7 @@ fun km_seq_of_chords(c1: Chord, c2: Chord): KmSeq = keymap_seq(c1.mods, c1.key, 
 
 (* The sequence of [st0, en0): one chord, or two split by blanks; a text that is no chord, or
    whose second chord is none, names no sequence. *)
-fun km_parse_seq{s,e:nat | s <= e; e <= SZ_MAX}(
-    src: !Buf,
-    st0: int(s),
-    en0: int(e)
-): Option_vt(KmSeq) = let
+implement keymap_parse_sequence(src, st0, en0) = let
     val st = km_skip_ws(src, st0, en0)
     val sp = km_find_ws(src, st, en0)
 in
@@ -190,23 +186,6 @@ in
                     None_vt()
             end
         ) else
-            None_vt()
-    end
-end
-
-(* The range a caller names is parsed once: a negative end, or a start outside [0, end], names
-   no sequence. *)
-implement keymap_parse_sequence(src, st0, en0) = let
-    val e = km_nat(en0)
-in
-    if e < 0 then
-        None_vt()
-    else let
-        val s = km_start(e, st0)
-    in
-        if s >= 0 then
-            km_parse_seq(src, s, e)
-        else
             None_vt()
     end
 end
@@ -280,10 +259,6 @@ implement keymap_format_chord(mods, key, dst) = let
             buffer_append_string(dst, "Shift+")
         else
             ()
-    val k = km_key(key)
 in
-    if k >= 0 then
-        km_append_key_name(dst, k)
-    else
-        buffer_preserve(dst)
+    km_append_key_name(dst, key)
 end

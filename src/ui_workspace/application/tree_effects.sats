@@ -4,14 +4,15 @@
 staload "mem.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/tree/ui_tree.sats"
 
 (* The tree rows of path at depth (ui_tree.sats: tree_scan_start). *)
 fun app_tree_scan(
     pf: !Ingress | path: !Buf,
-    depth: int,
+    depth: [d:nat | d <= 6] int(d),
     meta: &Buf >> _,
     text: &Buf >> _,
-    n: &int >> _,
+    n: &TreeRows >> _,
     sort: TreeSort
 ): void
 (* A new note or folder named name in dir (nothing for an empty name; a failure is reported).

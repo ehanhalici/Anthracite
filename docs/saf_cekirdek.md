@@ -384,6 +384,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Bütçe istisnası (kullanıcı onaylı): ilk karede `gl_flush_calls` 85 → 120 (ölçülen 119); `warm_scroll_wheel`
     p95 `heap_allocs` 750 → 800 (temiz koşuda 678). Neden: üç biçem yüzünün glifleri atlasa yükleniyor ve
     her yükleme `rend_tex_sub_r8` içinde boşaltma yapıyor.
+- **A7 küçük dizinler (2026-12-16):**
+  - Arama panelinde kaydırma tek kapıdan geçer; sınırı aşan kaydırma `scroll_above_limit` nedeniyle reddedilir.
+  - Tipte imkânsız olduğu için silinen günlükler: `tab_history_trim` (imleç düşen kayıtta) ve negatif ağaç
+    satır sayısının üç günlüğü (`tree_row_store negative_row`, `reveal_in_tree`, `tree_visible_count`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

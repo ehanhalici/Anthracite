@@ -504,7 +504,7 @@ in
     r
 end
 
-implement opt_set(run, o, v) = opt_store(run, o, airlock_int(v))
+implement opt_set(run, o, v) = opt_store(run, o, v)
 
 implement opt_on(run, o) = opt_get(run, o) <> 0
 

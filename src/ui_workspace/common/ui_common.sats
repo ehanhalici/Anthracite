@@ -21,7 +21,7 @@ fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: i
 fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32): void
 fun buffer_append_all(dst: &Buf >> Buf, src: !Buf): void
 fun buffer_append_integer(b: &Buf >> Buf, n: int): void
-fun buffer_equal_from(a: !Buf, b: !Buf, i: int): bool
+fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)): bool
 fun buffer_clone(src: !Buf): Buf
 fun buffer_c_string(b: !Buf): string
 fun ends(b: !Buf, s: string): bool
@@ -43,7 +43,6 @@ fun base_name_no_md(path: !Buf, dst: &Buf >> Buf): void
 fun dirname_of(path: !Buf, dst: &Buf >> Buf): void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf): void
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf): void
-fun has_dot_char(b: !Buf, i: int): bool
 fun has_dot_char_at{i:int}(b: !Buf, i: int(i)): bool
 fun texture_is_valid(t: uint): bool
 fun scan_skip(name: !Buf): bool
@@ -124,8 +123,11 @@ datatype TreeSort =
 
 (* The settings window's choices, kept in config.json beside the fonts, the sizes and the
    tree order. Each is a number inside its own range (a switch is 0 or 1); opt_* describe
-   one, so that reading, writing, drawing and stepping all walk the same list. *)
-typedef OptValue = [v:nat] int(v)
+   one, so that reading, writing, drawing and stepping all walk the same list. No range goes past
+   OPT_VALUE_MAX, so a step from a choice, or twice one, stays inside an int. *)
+stadef OPT_VALUE_MAX = 3000
+
+typedef OptValue = [v:nat | v <= OPT_VALUE_MAX] int(v)
 
 datatype Opt =
     | OptAutosaveOn
@@ -243,7 +245,7 @@ fun run_prefs_default(): RunPrefs
 fun opt_at(i: int): Opt
 fun opt_get(run: RunPrefs, o: Opt): OptValue
 (* v brought into the range of o. *)
-fun opt_set(run: RunPrefs, o: Opt, v: int): RunPrefs
+fun opt_set(run: RunPrefs, o: Opt, v: Int): RunPrefs
 fun opt_on(run: RunPrefs, o: Opt): bool
 (* The name in config.json, quoted; and the name a rejected value is logged under. *)
 fun opt_key(o: Opt): string

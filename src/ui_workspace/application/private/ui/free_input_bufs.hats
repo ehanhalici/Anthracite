@@ -180,15 +180,8 @@ fun tree_open_defaults(
     meta: &Buf >> _,
     open_dirs: !Buf,
     open_rows: &Buf >> Buf,
-    n: int
-): void = let
-    val k = tab_ix(n)
-in
-    if k > 0 then
-        tree_open_defaults_m(tree, meta, open_dirs, open_rows, k, k)
-    else
-        buffer_preserve(open_rows)
-end
+    n: TreeRows
+): void = tree_open_defaults_m(tree, meta, open_dirs, open_rows, n, n)
 
 (* Open state of tree row `row`: one code byte per row; a row beyond the table is
    closed (explicit), the read is proven by bufn_len <= capacity. *)
@@ -278,7 +271,7 @@ fun tree_source_m{rem,n:nat | rem <= n} .<rem>. (
     end
 
 fun tree_source_for_view(s: &App_record, wanted: int): [r:int | ~1 <= r] int(r) = let
-    val k = tab_ix(s.tn)
+    val k = s.tn
 in
     if ilt(wanted, 0) then
         ~1
@@ -318,15 +311,9 @@ fun tree_count_visible{rem,n:nat | rem <= n} .<rem>. (
     end
 
 fun tree_visible_count(s: &App_record): int = let
-    val k = tab_ix(s.tn)
+    val k = s.tn
 in
-    if k >= 0 then
-        tree_count_visible(s, 0, ~1, k, k)
-    else let
-        val () = println!("event=tree_visible_count status=rejected reason=negative_row_count")
-    in
-        0
-    end
+    tree_count_visible(s, 0, ~1, k, k)
 end
 
 (* ---- The tree's scroll -----------------------------------------------------------

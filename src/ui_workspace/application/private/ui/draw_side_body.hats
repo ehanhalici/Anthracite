@@ -162,7 +162,7 @@ in
     ui_badge(f, r, cx, cy, buffer_c_string(cb), col_side(), col_accent_hi())
 end
 
-fun draw_chord_badge(f: !Font, r: !Rend, th: int, bx: int, mods: int, key: int): void = let
+fun draw_chord_badge(f: !Font, r: !Rend, th: int, bx: int, mods: KmMods, key: KmKey): void = let
     var cb = buf_make(32)
     val () = keymap_format_chord(mods, key, cb)
     val () = buffer_append_string(cb, " ...")

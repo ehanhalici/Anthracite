@@ -166,62 +166,16 @@ fun advance{s,m:nat} .<s,m>. (
                     end
                 end
 
-(* The depth of a listing, 0..6: the walk holds a depth as a proven number, so a caller's int is
-   parsed here, against the seven depths there are; anything else is ~1. *)
-fn tree_depth_gate(depth: int): [d:int | ~1 <= d; d <= 6] int(d) =
-    case+ depth of
-    | 0 => 0
-    | 1 => 1
-    | 2 => 2
-    | 3 => 3
-    | 4 => 4
-    | 5 => 5
-    | 6 => 6
-    | _ => ~1
-
-(* The row count a caller holds, parsed once against the rows there can be (0..MAX_TREE_ITEMS);
-   ~1 for a count outside them. *)
-fn tree_rows_gate(n: int): [k:int | ~1 <= k; k <= 4000] int(k) = let
-    val j = airlock_int(n)
-in
-    if j < 0 then
-        ~1
-    else if j <= MAX_TREE_ITEMS then
-        j
-    else
-        ~1
-end
-
-(* A walk at row count k, listing path (a copy is kept) at depth d. *)
-fun tree_scan_at(path: !Buf, d: [d:nat | d <= 6] int(d), k: TreeRows, sort: TreeSort): TreeScan =
-    TreeScanAsk(
-        NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
-        TreeWalkOf(TreeFramesNil(), d, need_path_of(path), sort, k)
-    )
-
-(* A depth above MAX_TREE_DEPTH (or below 0) lists nothing, nor does a table already holding
-   MAX_TREE_ITEMS rows. A negative row count is rejected visibly and lists nothing. *)
-implement tree_scan_start(path, depth, n, sort) = let
-    val d = tree_depth_gate(depth)
-in
-    if d >= 0 then (
-        if ige(n, MAX_TREE_ITEMS) then
-            TreeScanDone()
-        else let
-            val k = tree_rows_gate(n)
-        in
-            if k >= 0 then
-                tree_scan_at(path, d, k, sort)
-            else let
-                val () =
-                    println!("event=tree_row_store status=rejected reason=negative_row row=", n)
-            in
-                TreeScanDone()
-            end
-        end
-    ) else
+(* A table already holding MAX_TREE_ITEMS rows lists nothing. *)
+implement tree_scan_start(path, depth, n, sort) =
+    if n >= MAX_TREE_ITEMS then
         TreeScanDone()
-end
+    else
+        (* the walk keeps its own copy of path *)
+        TreeScanAsk(
+            NeedStampedDir(need_path_of(path), tree_sort_stamp(sort)),
+            TreeWalkOf(TreeFramesNil(), depth, need_path_of(path), sort, n)
+        )
 
 (* A directory that cannot be opened lists nothing. The walk holds the row count; the caller's
    count follows it. *)
@@ -266,7 +220,7 @@ implement tree_create_note_op(dir, name) =
     else let
         var path: Buf = buf_make(DO_CREATE_PATH_INITIAL_BYTES)
         val () = child_path(dir, name, path)
-        val has_dot = has_dot_char(name, 0)
+        val has_dot = has_dot_char_at(name, 0)
         val () = buffer_append_string_if(path, toggle_of(not(has_dot)), ".md")
     in
         TreeOpAsk(NeedOp(FsCreateEmpty(need_path_of(path))), path, "create_file")
