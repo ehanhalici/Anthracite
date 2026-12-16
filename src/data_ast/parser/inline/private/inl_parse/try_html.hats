@@ -102,6 +102,59 @@ fun find_html_close{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
         end
     | ~None_vt() => None_vt()
 
+(* A node [st, en) after the last child of its parent; a node the document has no room for is not a
+   child. *)
+fun add_child{t:nat}(
+    d: &DocText(t) >> DocText(t),
+    kind: NodeKind,
+    st: int,
+    en: int,
+    parent: int,
+    last_sib: &NodeRef >> _,
+    flags: int
+): void = let
+    val child = doc_node_add(d, kind, st, en, parent, last_sib, 0, flags)
+in
+    if ige(child, 0) then last_sib := child else ()
+end
+
+(* The summary tags at the start of the body [s, q) of a details: "<summary>" is [s, open),
+   "</summary>" is [close, rest). *)
+typedef summary_tags(s:int,q:int) = [o,c,r:int | s < o; o <= c; c < r; r <= q] @{
+    open = int(o),
+    close = int(c),
+    rest = int(r)
+}
+
+fun find_summary{n,t,s,q:nat | s <= q; q <= t}(
+    d: !DocOf(n, t),
+    s: int(s),
+    q: int(q)
+): Option_vt(summary_tags(s, q)) =
+    if s >= q then
+        None_vt()
+    else if not(ieq(doc_byte_at(d, s), CHAR_LT)) then
+        None_vt()
+    else
+        case+ find_char_at(d, s, q, CHAR_GT) of
+        | ~None_vt() => None_vt()
+        | ~Some_vt(gt) => let
+                val name = pos_add(s, q, 1)
+                val open = pos_add(gt, q, 1)
+            in
+                if not(ieq(html_name_code(d, name, scan_alpha_end_at(d, name, q)), 8)) then
+                    None_vt()
+                else
+                    case+ find_html_close(d, open, q, 8) of
+                    | ~None_vt() => None_vt()
+                    | ~Some_vt(close) => (
+                            case+ find_char_at(d, pos_add(close, q, 2), q, CHAR_GT) of
+                            | ~None_vt() => None_vt()
+                            | ~Some_vt(gt2) =>
+                                Some_vt(@{open = open, close = close, rest = pos_add(gt2, q, 1)})
+                        )
+            end
+
 (* The body [s, q) of a details: "<summary>text</summary>" shows its text and
    hides the rest of the body; a body without a summary is shown as is. *)
 fun details_summary{t,s,q,dp:nat | s <= q; q <= t; dp < INLINE_DEPTH_MAX}(
@@ -112,51 +165,18 @@ fun details_summary{t,s,q,dp:nat | s <= q; q <= t; dp < INLINE_DEPTH_MAX}(
     depth: int(dp),
     ch_sib: &NodeRef >> _
 ): void =
-    if s < q then (
-        if ieq(doc_byte_at(d, s), CHAR_LT) then (
-            case+ find_char_at(d, s, q, CHAR_GT) of
-            | ~Some_vt(g1) => let
-                    val ne = scan_alpha_end_at(d, pos_add(s, q, 1), q)
-                    val g1_next = pos_add(g1, q, 1)
-                in
-                    if ieq(html_name_code(d, pos_add(s, q, 1), ne), 8) then (
-                        case+ find_html_close(d, g1_next, q, 8) of
-                        | ~Some_vt(c) => (
-                                case+ find_char_at(d, pos_add(c, q, 2), q, CHAR_GT) of
-                                | ~Some_vt(g2) => let
-                                        val g2_next = pos_add(g2, q, 1)
-                                        val o =
-                                            doc_node_add(d, KMark, s, g1_next, node, ch_sib, 0, 0)
-                                        val () = if ige(o, 0) then ch_sib := o else ()
-                                        val () =
-                                            inl_parse_nested(d, node, g1_next, c, depth + 1, ch_sib)
-                                        val cl =
-                                            doc_node_add(d, KMark, c, g2_next, node, ch_sib, 0, 0)
-                                        val () = if ige(cl, 0) then ch_sib := cl else ()
-                                        val rest = doc_node_add(
-                                            d,
-                                            KRaw,
-                                            g2_next,
-                                            q,
-                                            node,
-                                            ch_sib,
-                                            0,
-                                            FL_READ_HIDDEN
-                                        )
-                                        val () = if ige(rest, 0) then ch_sib := rest else ()
-                                    in
-                                    end
-                                | ~None_vt() => inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
-                            )
-                        | ~None_vt() => inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
-                    ) else
-                        inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
-                end
-            | ~None_vt() => inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
-        ) else
-            inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
-    ) else
+    if s >= q then
         ()
+    else
+        case+ find_summary(d, s, q) of
+        | ~None_vt() => inl_parse_nested(d, node, s, q, depth + 1, ch_sib)
+        | ~Some_vt(tags) => let
+                val () = add_child(d, KMark, s, tags.open, node, ch_sib, 0)
+                val () = inl_parse_nested(d, node, tags.open, tags.close, depth + 1, ch_sib)
+                val () = add_child(d, KMark, tags.close, tags.rest, node, ch_sib, 0)
+            in
+                add_child(d, KRaw, tags.rest, q, node, ch_sib, FL_READ_HIDDEN)
+            end
 
 (* The pair that opens with the tag [p, gt] and closes with the tag [q, g]. *)
 fun html_attach

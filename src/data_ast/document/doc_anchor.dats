@@ -90,26 +90,24 @@ fun marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
     label: int(l),
     endpos: int(e)
 ): bool =
-    if endpos > label then (
-        if label >= 1 then let
-            val marker = label - 1
-        in
-            if marker >= start then (
-                if ieq(doc_byte_at(d, marker), CHAR_CARET) then (
-                    if marker = start then
-                        true
-                    else if marker >= 1 then
-                        whitespace(doc_byte_at(d, marker - 1))
-                    else
-                        false
-                ) else
-                    false
-            ) else
-                false
-        end else
-            false
-    ) else
+    if endpos <= label then
         false
+    else if label < 1 then
+        false
+    else let
+        val marker = label - 1
+    in
+        if marker < start then
+            false
+        else if not(ieq(doc_byte_at(d, marker), CHAR_CARET)) then
+            false
+        else if marker = start then
+            true
+        else if marker < 1 then
+            false
+        else
+            whitespace(doc_byte_at(d, marker - 1))
+    end
 
 (* start is a line start (a natural, doc_line_start). *)
 fun line_marker{n,t:nat}{s:nat}(d: !DocOf(n, t), start: int(s), finish: int): @(int, int) = let

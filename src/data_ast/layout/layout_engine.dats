@@ -223,6 +223,29 @@ in
     end
 end
 
+(* The height of node i as a widget (image, embed, display math): 0 when it is none or is hidden.
+   Display math not measured yet stands a text line high. *)
+fun visible_widget_height{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
+    d: !DocOf(n, t),
+    i: int(i),
+    k: NodeKind,
+    lh: int(h)
+): [w:nat | w <= WIDGET_MAX] int(w) =
+    if not(is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)) then
+        0
+    else if not(is_off(doc_node_hidden_at(d, i))) then
+        0
+    else let
+        val measured = widget_extent(d, i)
+    in
+        if measured > 0 then
+            measured
+        else if is_kind(k, KMathb) then
+            doc_math_block_height(lh)
+        else
+            0
+    end
+
 (* The tallest visible widget (image, embed, display math) of the nodes starting in [st, en) and
    the largest heading extra of the read view. *)
 fun line_scan_extras_at
@@ -251,24 +274,8 @@ fun line_scan_extras_at
             @(acc_w, acc_h)
         else let
             val k = doc_node_kind_at(d, i)
-            val is_widget = is_kind(k, KImage) orelse is_kind(k, KEmbed) orelse is_kind(k, KMathb)
-            val use_w = (
-                if is_widget then (
-                    if is_off(doc_node_hidden_at(d, i)) then let
-                        val h = widget_extent(d, i)
-                        val wh = (
-                            if is_kind(k, KMathb) then
-                                (if h = 0 then doc_math_block_height(lh) else h)
-                            else
-                                h
-                        ): [w:nat | w <= WIDGET_MAX] int(w)
-                    in
-                        if wh > acc_w then wh else acc_w
-                    end else
-                        acc_w
-                ) else
-                    acc_w
-            ): [w:nat | w <= WIDGET_MAX] int(w)
+            val wh = visible_widget_height(d, i, k, lh)
+            val use_w = (if wh > acc_w then wh else acc_w): [w:nat | w <= WIDGET_MAX] int(w)
             val ex = (
                 if ieq(is_read, 1) then
                     line_heading_extra(k, lh)

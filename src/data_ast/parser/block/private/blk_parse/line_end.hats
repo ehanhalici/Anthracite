@@ -17,18 +17,15 @@ fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     p: int(p),
     e: int(t)
 ): [le:nat | ls <= le; le <= t] int(le) =
-    if p < e then (
-        if ieq(doc_byte_at(d, p), CHAR_LF) then (
-            if p > ls then (
-                if ieq(doc_byte_at(d, p - 1), CHAR_CR) then
-                    p - 1
-                else
-                    p
-            ) else
-                p
-        ) else
-            line_end_at(d, ls, p + 1, e)
-    ) else
+    if p >= e then
+        p
+    else if not(ieq(doc_byte_at(d, p), CHAR_LF)) then
+        line_end_at(d, ls, p + 1, e)
+    else if p <= ls then
+        p
+    else if ieq(doc_byte_at(d, p - 1), CHAR_CR) then
+        p - 1
+    else
         p
 
 implement line_end(d, ls) = line_end_at(d, ls, ls, doc_text_len(d))

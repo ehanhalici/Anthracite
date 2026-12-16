@@ -138,19 +138,16 @@ fun dispatch_bang{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
     txt_st: int,
     depth: int(dp)
 ): Option_vt(inl_end(p, en)) =
-    if en - p > 1 then (
-        if ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET) then (
-            if en - p > 2 then (
-                if ieq(doc_byte_at(d, pos_add(p, en, 2)), CHAR_LBRACKET) then
-                    try_wiki(d, parent, last_sib, p, en, txt_st, WikiOpenEmbed())
-                else
-                    try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
-            ) else
-                try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
-        ) else
-            None_vt()
-    ) else
+    if en - p <= 1 then
         None_vt()
+    else if not(ieq(doc_byte_at(d, pos_add(p, en, 1)), CHAR_LBRACKET)) then
+        None_vt()
+    else if en - p <= 2 then
+        try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
+    else if ieq(doc_byte_at(d, pos_add(p, en, 2)), CHAR_LBRACKET) then
+        try_wiki(d, parent, last_sib, p, en, txt_st, WikiOpenEmbed())
+    else
+        try_link_or_image(d, parent, last_sib, p, en, txt_st, depth, LinkOpenImage())
 
 (* "[": "[[" is a wiki link, "[" a link. *)
 fun dispatch_lbracket{t,p,en,dp:nat | p < en; en <= t; dp < INLINE_DEPTH_MAX}(
@@ -486,23 +483,34 @@ in
     emit_text(d, parent, last_sib, we, en)
 end
 
+(* The caret of a block id that ends the text [st, we), its letters being [ls, we): a blank and a
+   caret stand before them; ~1 when there is no block id. *)
+fun blockid_caret{n,t,s,l,w:nat | s <= l; l <= w; w <= t}(
+    d: !DocOf(n, t),
+    st: int(s),
+    ls: int(l),
+    we: int(w)
+): [c:int | c == ~1 || (s < c && c < w)] int(c) =
+    if ls >= we then
+        ~1
+    else if ls - st < 2 then
+        ~1
+    else if not(ieq(doc_byte_at(d, ls - 1), CHAR_CARET)) then
+        ~1
+    else if blockid_ws(doc_byte_at(d, ls - 2)) then
+        ls - 1
+    else
+        ~1
+
 (* A line of block text (depth 0) may end with a block id. *)
 implement inl_parse_depth(d, parent, st, en, depth, last_sib) = let
     val we = trail_ws_at(d, st, en)
     val ls = trail_id_at(d, st, we)
+    val caret = blockid_caret(d, st, ls, we)
 in
-    if ls < we then (
-        if ls - st >= 2 then (
-            if ieq(doc_byte_at(d, ls - 1), CHAR_CARET) then (
-                if blockid_ws(doc_byte_at(d, ls - 2)) then
-                    inl_parse_marked(d, parent, st, ls - 1, we, en, last_sib)
-                else
-                    inl_scan_depth(d, parent, st, en, depth, last_sib)
-            ) else
-                inl_scan_depth(d, parent, st, en, depth, last_sib)
-        ) else
-            inl_scan_depth(d, parent, st, en, depth, last_sib)
-    ) else
+    if caret >= 0 then
+        inl_parse_marked(d, parent, st, caret, we, en, last_sib)
+    else
         inl_scan_depth(d, parent, st, en, depth, last_sib)
 end
 

@@ -108,32 +108,37 @@ fun word_before{n,t,p:nat | p <= t}(d: !DocOf(n, t), p: int(p)): bool =
     else
         false
 
-(* The first closer ch (single, or the pair ch ch when two) in [p, e); for '_'
-   a closer followed by a word byte inside the range is skipped. *)
+(* A run of ch that ends at p may close: a '_' run may not before a word byte of [p, e). *)
+fun run_may_close{n,t,p,e:nat | p <= e; e <= t}(
+    d: !DocOf(n, t),
+    p: int(p),
+    e: int(e),
+    ch: int
+): bool =
+    if not(ieq(ch, CHAR_UNDERSCORE)) then
+        true
+    else if p >= e then
+        true
+    else
+        not(word_byte(doc_byte_at(d, p)))
+
+(* The first run of one, two or three ch in [p, e) that may close. *)
 fun find_closer_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
     ch: int
 ): Option_vt([q:int | p <= q; q < e] int(q)) =
-    if p < e then let
+    if p >= e then
+        None_vt()
+    else let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), ch) then (
-            if ieq(ch, CHAR_UNDERSCORE) then (
-                if p1 < e then (
-                    if word_byte(doc_byte_at(d, p1)) then
-                        find_closer_at(d, p1, e, ch)
-                    else
-                        Some_vt(p)
-                ) else
-                    Some_vt(p)
-            ) else
-                Some_vt(p)
-        ) else
+        if ieq(doc_byte_at(d, p), ch) andalso run_may_close(d, p1, e, ch) then
+            Some_vt(p)
+        else
             find_closer_at(d, p1, e, ch)
-    end else
-        None_vt()
+    end
 
 fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
@@ -141,53 +146,40 @@ fun find_closer_pair_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     e: int(e),
     ch: int
 ): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
-    if e - p > 1 then let
+    if e - p < 2 then
+        None_vt()
+    else let
         val p1 = pos_add(p, e, 1)
     in
-        if ieq(doc_byte_at(d, p), ch) andalso ieq(doc_byte_at(d, p1), ch) then (
-            if ieq(ch, CHAR_UNDERSCORE) then (
-                if e - p > 2 then (
-                    if word_byte(doc_byte_at(d, pos_add(p, e, 2))) then
-                        find_closer_pair_at(d, p1, e, ch)
-                    else
-                        Some_vt(p)
-                ) else
-                    Some_vt(p)
-            ) else
-                Some_vt(p)
-        ) else
+        if ieq(doc_byte_at(d, p), ch)
+            andalso ieq(doc_byte_at(d, p1), ch)
+            andalso run_may_close(d, pos_add(p, e, 2), e, ch)
+        then
+            Some_vt(p)
+        else
             find_closer_pair_at(d, p1, e, ch)
-    end else
-        None_vt()
+    end
 
-(* The first run of three ch in [p, e), for '_' not followed by a word byte. *)
 fun find_closer_triple_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e),
     ch: int
 ): Option_vt([q:int | p <= q; q + 3 <= e] int(q)) =
-    if e - p > 2 then let
+    if e - p < 3 then
+        None_vt()
+    else let
         val p1 = pos_add(p, e, 1)
     in
         if ieq(doc_byte_at(d, p), ch)
             andalso ieq(doc_byte_at(d, p1), ch)
             andalso ieq(doc_byte_at(d, pos_add(p, e, 2)), ch)
-        then (
-            if ieq(ch, CHAR_UNDERSCORE) then (
-                if e - p > 3 then (
-                    if word_byte(doc_byte_at(d, pos_add(p, e, 3))) then
-                        find_closer_triple_at(d, p1, e, ch)
-                    else
-                        Some_vt(p)
-                ) else
-                    Some_vt(p)
-            ) else
-                Some_vt(p)
-        ) else
+            andalso run_may_close(d, pos_add(p, e, 3), e, ch)
+        then
+            Some_vt(p)
+        else
             find_closer_triple_at(d, p1, e, ch)
-    end else
-        None_vt()
+    end
 
 (* The end of the run of ch starting at p. *)
 fun run_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
