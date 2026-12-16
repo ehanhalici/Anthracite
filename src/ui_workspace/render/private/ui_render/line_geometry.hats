@@ -319,11 +319,11 @@ fun take_path_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     end else
         ()
 
-fun take_path_run{nD1,tD1:nat}(
+fun take_path_run{nD1,tD1:nat}{i,b:int}(
     d: !DocOf(nD1, tD1),
     mode: PathScan,
-    i0: int,
-    b0: int,
+    i0: int(i),
+    b0: int(b),
     dst: &Buf >> _
 ): void = let
     val span = span_in(doc_text_len(d), i0, b0)

@@ -12,10 +12,10 @@ fun doc_buf_push_range_m{nD1,tD1:nat}{i:nat}{e:int | i <= e; e <= tD1} .<e-i>. (
     end else
         ()
 
-fun doc_buf_push_range{nD1,tD1:nat}(
+fun doc_buf_push_range{nD1,tD1:nat}{i,e:int}(
     d: !DocOf(nD1, tD1),
-    i: int,
-    en: int,
+    i: int(i),
+    en: int(e),
     dst: &Buf >> _
 ): void = let
     val tl = doc_text_len(d)
@@ -97,7 +97,7 @@ in
                     | @{found = false, at = _} => cs0
                 ) else
                     cs0
-            ): int
+            ): I32
         in
             doc_buf_push_range(d, cs, ce, dst)
         end

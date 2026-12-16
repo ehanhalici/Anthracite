@@ -114,7 +114,7 @@ in
     draw_s(f, r, embed_text_x(f, x), y, "[Icerik bulunamadi]", col_muted())
 end
 
-extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: int): int
+extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: int): [i:nat] int(i)
 (* The document's selection (when the view draws it) and its blocks, rows, images and embeds,
    from the first node in view to the clip's bottom; the caller holds the clip (sel_lines.hats). *)
 extern fun draw_read_view{nD1,tD1:nat}(

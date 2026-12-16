@@ -256,14 +256,14 @@ fun draw_math_text{nD1,tD1:nat}(
     else
         math_layout_paint(f, r, d, span, 0, x0, iadd(yy, font_asc(f)))
 
-fun draw_leaf_math_inline{nD1,tD1:nat}(
+fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int,
     view: ReadView,
-    st: int,
-    en: int,
+    st: int(s),
+    en: int(e),
     scratch: &Buf >> _,
     pen_x: &int >> _,
     pen_line: &int >> _

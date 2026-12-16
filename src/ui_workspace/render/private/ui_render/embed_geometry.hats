@@ -22,12 +22,9 @@ fun indent_cols_m{k:nat} .<k>. (left: int(k), d: !Doc, p: int, e: int, col: int)
 fun line_indent_columns{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
     val st = doc_node_start_at(d, i)
     val ls = doc_line_start(d, doc_line_of(d, st))
-    val width = airlock_int(isub(st, ls))
 in
-    if width <= 0 then
-        0
-    else if ige(ls, 0) then
-        indent_cols_m(width, d, ls, st, 0)
+    if st > ls then
+        indent_cols_m(st - ls, d, ls, st, 0)
     else
         0
 end

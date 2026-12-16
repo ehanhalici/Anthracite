@@ -103,7 +103,7 @@ fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
     d: !DocOf(nD1, tD1),
     idx: int(i),
     target_line: int
-): int =
+): [r:nat | r <= i] int(r) =
     if idx <= 0 then
         0
     else let

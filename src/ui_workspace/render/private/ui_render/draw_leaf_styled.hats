@@ -55,7 +55,7 @@ in
                 scratch
             )
         else if is_read andalso is_kind(p_k, KMath) then
-            draw_leaf_math_inline(f, r, d, i, view, st, en, scratch, pen_x, pen_line)
+            draw_leaf_math_inline(f, r, d, i, view, st0, en, scratch, pen_x, pen_line)
         else
             draw_leaf(
                 if is_read then LeafRead() else LeafPlain(),
@@ -342,7 +342,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     end else
         ()
 
-fun draw_nodes_impl{nD1,tD1:nat}(
+fun draw_nodes_impl{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -350,7 +350,7 @@ fun draw_nodes_impl{nD1,tD1:nat}(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
+    i: int(i),
     py: &int >> _,
     pa: &int >> _,
     pen_x: &int >> _,

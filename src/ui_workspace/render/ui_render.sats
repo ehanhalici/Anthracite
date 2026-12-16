@@ -209,10 +209,10 @@ fun cache_memo_put(cache: &Cache >> _, m: Memo): void
 (* Some request of the memo has no answer yet. *)
 fun cache_memo_unanswered(cache: &Cache >> _): bool
 (* Limited Unicode math preview, not a full TeX/MathJax layout engine. Appends. *)
-fun math_append_preview{nD1,tD1:nat}(
+fun math_append_preview{nD1,tD1:nat}{s,f:int}(
     d: !DocOf(nD1, tD1),
-    start: int,
-    finish: int,
+    start: int(s),
+    finish: int(f),
     destination: &Buf >> _
 ): void
 
@@ -378,7 +378,11 @@ fun caret_xy{nD1,tD1:nat}(
     cx: &int >> _,
     cy: &int >> _
 ): void
-fun line_quote_prefix{nD1,tD1:nat}(d: !DocOf(nD1, tD1), ls: int, le: int): [w:nat] int(w)
+fun line_quote_prefix{nD1,tD1:nat}{s,e:int}(
+    d: !DocOf(nD1, tD1),
+    ls: int(s),
+    le: int(e)
+): [w:nat] int(w)
 (* The advance of the fold arrow's glyph, 8 when the face has none: a glyph advance, a screen coordinate. *)
 fun font_arrow_w(f: !Font, r: !Rend): PxPos
 (* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
@@ -457,7 +461,7 @@ fun prepare_document_layout{nD1,tD1:nat}(
 ): [h:nat] int(h)
 (* The node covering y, scanning from the first node: None when no node covers it. *)
 fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int): Option_vt(int)
-fun draw_nodes{nD1,tD1:nat}(
+fun draw_nodes{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -470,7 +474,7 @@ fun draw_nodes{nD1,tD1:nat}(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _,
-    i: int,
+    i: int(i),
     py: &int >> _,
     pa: &int >> _,
     viewmode: ViewMode,
