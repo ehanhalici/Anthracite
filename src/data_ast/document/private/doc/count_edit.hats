@@ -220,130 +220,62 @@ fun node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
             v
         end
 
-fun kind_of_v2_tail(n: int): NodeKind =
-    if ieq(n, 44) then
-        KCalloutHead
-    else if ieq(n, 45) then
-        KTableRow
-    else if ieq(n, 46) then
-        KTableCell
-    else if ieq(n, 47) then
-        KTableDelim
-    else if ieq(n, 48) then
-        KLinkDest
-    else if ieq(n, 49) then
-        KLinkTitle
-    else if ieq(n, 50) then
-        KWikiTarget
-    else if ieq(n, 51) then
-        KWikiHeading
-    else if ieq(n, 52) then
-        KWikiBlock
-    else if ieq(n, 53) then
-        KWikiAlias
-    else if ieq(n, 54) then
-        KFnInline
-    else if ieq(n, 55) then
-        KMathBlock
-    else if ieq(n, 90) then
-        KDirective
-    else
-        KNone
-
-fun kind_of_v2(n: int): NodeKind =
-    if ieq(n, 32) then
-        KMark
-    else if ieq(n, 33) then
-        KRaw
-    else if ieq(n, 34) then
-        KInfo
-    else if ieq(n, 35) then
-        KEscape
-    else if ieq(n, 36) then
-        KCodeSpan
-    else if ieq(n, 37) then
-        KUrl
-    else if ieq(n, 38) then
-        KHtmlBlock
-    else if ieq(n, 39) then
-        KHtmlInline
-    else if ieq(n, 40) then
-        KBreak
-    else if ieq(n, 41) then
-        KComment
-    else if ieq(n, 42) then
-        KBlockId
-    else if ieq(n, 43) then
-        KCallout
-    else
-        kind_of_v2_tail(n)
-
-fun kind_of_tail(n: int): NodeKind =
-    if ieq(n, 17) then
-        KEmbed
-    else if ieq(n, 18) then
-        KTag
-    else if ieq(n, 19) then
-        KTask
-    else if ieq(n, 20) then
-        KFn
-    else if ieq(n, 21) then
-        KFndef
-    else if ieq(n, 22) then
-        KHigh
-    else if ieq(n, 23) then
-        KMath
-    else if ieq(n, 24) then
-        KMathb
-    else if ieq(n, 25) then
-        KFm
-    else if ieq(n, 26) then
-        KImage
-    else if ieq(n, 27) then
-        KTd
-    else if ieq(n, 28) then
-        KBold
-    else if ieq(n, 29) then
-        KItalic
-    else if ieq(n, 30) then
-        KStrike
-    else if ieq(n, 31) then
-        KLink
-    else
-        kind_of_v2(n)
-
 implement kind_of(n) =
-    if ieq(n, 1) then
-        KPara
-    else if ieq(n, 2) then
-        KH1
-    else if ieq(n, 3) then
-        KH2
-    else if ieq(n, 4) then
-        KH3
-    else if ieq(n, 5) then
-        KH4
-    else if ieq(n, 6) then
-        KH5
-    else if ieq(n, 7) then
-        KH6
-    else if ieq(n, 8) then
-        KUl
-    else if ieq(n, 9) then
-        KOl
-    else if ieq(n, 10) then
-        KLi
-    else if ieq(n, 11) then
-        KQuote
-    else if ieq(n, 12) then
-        KCode
-    else if ieq(n, 13) then
-        KHr
-    else if ieq(n, 14) then
-        KTable
-    else if ieq(n, 15) then
-        KText
-    else if ieq(n, 16) then
-        KWiki
-    else
-        kind_of_tail(n)
+    case+ n of
+    | 1 => KPara
+    | 2 => KH1
+    | 3 => KH2
+    | 4 => KH3
+    | 5 => KH4
+    | 6 => KH5
+    | 7 => KH6
+    | 8 => KUl
+    | 9 => KOl
+    | 10 => KLi
+    | 11 => KQuote
+    | 12 => KCode
+    | 13 => KHr
+    | 14 => KTable
+    | 15 => KText
+    | 16 => KWiki
+    | 17 => KEmbed
+    | 18 => KTag
+    | 19 => KTask
+    | 20 => KFn
+    | 21 => KFndef
+    | 22 => KHigh
+    | 23 => KMath
+    | 24 => KMathb
+    | 25 => KFm
+    | 26 => KImage
+    | 27 => KTd
+    | 28 => KBold
+    | 29 => KItalic
+    | 30 => KStrike
+    | 31 => KLink
+    | 32 => KMark
+    | 33 => KRaw
+    | 34 => KInfo
+    | 35 => KEscape
+    | 36 => KCodeSpan
+    | 37 => KUrl
+    | 38 => KHtmlBlock
+    | 39 => KHtmlInline
+    | 40 => KBreak
+    | 41 => KComment
+    | 42 => KBlockId
+    | 43 => KCallout
+    | 44 => KCalloutHead
+    | 45 => KTableRow
+    | 46 => KTableCell
+    | 47 => KTableDelim
+    | 48 => KLinkDest
+    | 49 => KLinkTitle
+    | 50 => KWikiTarget
+    | 51 => KWikiHeading
+    | 52 => KWikiBlock
+    | 53 => KWikiAlias
+    | 54 => KFnInline
+    | 55 => KMathBlock
+    | 90 => KDirective
+    | _ => KNone

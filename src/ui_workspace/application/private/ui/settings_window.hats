@@ -123,20 +123,14 @@ in
 end
 
 fun settings_tab_label(i: int): string =
-    if ieq(i, 1) then
-        "Görünüm"
-    else if ieq(i, 2) then
-        "Editör"
-    else if ieq(i, 3) then
-        "Kaydetme"
-    else if ieq(i, 4) then
-        "Performans"
-    else if ieq(i, 5) then
-        "Gelişmiş"
-    else if ieq(i, 6) then
-        "Kısayollar"
-    else
-        "Genel"
+    case+ i of
+    | 1 => "Görünüm"
+    | 2 => "Editör"
+    | 3 => "Kaydetme"
+    | 4 => "Performans"
+    | 5 => "Gelişmiş"
+    | 6 => "Kısayollar"
+    | _ => "Genel"
 
 fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS-k>. (
     f: !Font,
@@ -200,20 +194,14 @@ fun settings_hover(x: int, y: int, bx: int, by: int, bw: int, bh: int): bool =
 (* ---- The categories and their items --------------------------------------------- *)
 
 fun settings_tab_at(i: int): SettingsTab =
-    if ieq(i, 1) then
-        SetAppearance
-    else if ieq(i, 2) then
-        SetEditor
-    else if ieq(i, 3) then
-        SetSaving
-    else if ieq(i, 4) then
-        SetPerformance
-    else if ieq(i, 5) then
-        SetAdvanced
-    else if ieq(i, 6) then
-        SetShortcuts
-    else
-        SetGeneral
+    case+ i of
+    | 1 => SetAppearance
+    | 2 => SetEditor
+    | 3 => SetSaving
+    | 4 => SetPerformance
+    | 5 => SetAdvanced
+    | 6 => SetShortcuts
+    | _ => SetGeneral
 
 fun settings_tab_code(t: SettingsTab): int =
     case+ t of
@@ -264,145 +252,99 @@ fun item_note(text: string): SetItem = item_of(ItemNote, text)
 macdef GENERAL_FIXED = 9
 
 fun general_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("Kasa")
-    else if ieq(i, 1) then
-        item_of(ItemVaultPath, "")
-    else if ieq(i, 2) then
-        item_of(ItemVaultButton, "")
-    else if ieq(i, 3) then
-        item_heading("Pencere düzeni")
-    else if ieq(i, 4) then
-        item_of(ItemReadMode, "Notu biçimlenmiş gösterir; kapalıyken düzenlenir.")
-    else if ieq(i, 5) then
-        item_of(ItemSplit, "İki notu yan yana gösterir.")
-    else if ieq(i, 6) then
-        item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
-    else if ieq(i, 7) then
-        item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
-    else if ieq(i, 8) then
-        item_heading("Dosya sıralaması (dizinler her zaman üstte)")
-    else
-        item_row(ItemSortRow, isub(i, GENERAL_FIXED))
+    case+ i of
+    | 0 => item_heading("Kasa")
+    | 1 => item_of(ItemVaultPath, "")
+    | 2 => item_of(ItemVaultButton, "")
+    | 3 => item_heading("Pencere düzeni")
+    | 4 => item_of(ItemReadMode, "Notu biçimlenmiş gösterir; kapalıyken düzenlenir.")
+    | 5 => item_of(ItemSplit, "İki notu yan yana gösterir.")
+    | 6 => item_of(ItemSidebar, "Dosya gezgini ve arama paneli.")
+    | 7 => item_of(ItemSidebarWidth, "Kenarından sürükleyerek de değişir.")
+    | 8 => item_heading("Dosya sıralaması (dizinler her zaman üstte)")
+    | _ => item_row(ItemSortRow, isub(i, GENERAL_FIXED))
 
 macdef APPEARANCE_ITEMS = 10
 
 fun appearance_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("Yazı boyutu")
-    else if ieq(i, 1) then
-        item_of(ItemEditorSize, "")
-    else if ieq(i, 2) then
-        item_of(ItemDocSize, "")
-    else if ieq(i, 3) then
-        item_heading("Dosya gezgini")
-    else if ieq(i, 4) then
-        item_choice(OptTreeRow, "Büyük yazı boyutunda satır yazıya göre uzar.")
-    else if ieq(i, 5) then
-        item_choice(OptTreeIndent, "Alt klasörlerin içeri kayma miktarı.")
-    else if ieq(i, 6) then
-        item_choice(OptTipMs, "Kesilen adın tamamını gösteren kutudan önceki bekleme.")
-    else if ieq(i, 7) then
-        item_heading("Fark penceresi")
-    else if ieq(i, 8) then
-        item_choice(OptMergeScale, "Dosya içeriği boyutuna göre yazı ölçeği.")
-    else
+    case+ i of
+    | 0 => item_heading("Yazı boyutu")
+    | 1 => item_of(ItemEditorSize, "")
+    | 2 => item_of(ItemDocSize, "")
+    | 3 => item_heading("Dosya gezgini")
+    | 4 => item_choice(OptTreeRow, "Büyük yazı boyutunda satır yazıya göre uzar.")
+    | 5 => item_choice(OptTreeIndent, "Alt klasörlerin içeri kayma miktarı.")
+    | 6 => item_choice(OptTipMs, "Kesilen adın tamamını gösteren kutudan önceki bekleme.")
+    | 7 => item_heading("Fark penceresi")
+    | 8 => item_choice(OptMergeScale, "Dosya içeriği boyutuna göre yazı ölçeği.")
+    | _ =>
         item_choice(OptMergeContext, "Her değişikliğin iki yanında gösterilen aynı satır sayısı.")
 
 fun editor_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("Yazma")
-    else if ieq(i, 1) then
-        item_choice(OptIndent, "Tab tuşunun eklediği boşluk sayısı.")
-    else if ieq(i, 2) then
-        item_choice(OptPageLines, "Page Up / Page Down ile atlanan satır sayısı.")
-    else if ieq(i, 3) then
-        item_heading("Görünüm")
-    else if ieq(i, 4) then
-        item_choice(
+    case+ i of
+    | 0 => item_heading("Yazma")
+    | 1 => item_choice(OptIndent, "Tab tuşunun eklediği boşluk sayısı.")
+    | 2 => item_choice(OptPageLines, "Page Up / Page Down ile atlanan satır sayısı.")
+    | 3 => item_heading("Görünüm")
+    | 4 => item_choice(
             OptCursorShape,
             "Çizgi ince bir imleçtir; blok üstündeki karakter kadar geniştir."
         )
-    else if ieq(i, 5) then
-        item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
-    else if ieq(i, 6) then
-        item_choice(
+    | 5 => item_choice(OptWrapColumns, "Metin sütununun en çok genişliği; satırlar burada sarılır.")
+    | 6 => item_choice(
             OptPeekLines,
             "Okuma görünümünde bağlantının üstünde beklenince açılan önizleme kutusunun yüksekliği."
         )
-    else if ieq(i, 7) then
-        item_choice(
+    | 7 => item_choice(
             OptPeekColumns,
             "Önizleme kutusundaki metnin genişliği; satırlar burada sarılır."
         )
-    else if ieq(i, 8) then
-        item_heading("Fare")
-    else if ieq(i, 9) then
-        item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
-    else if ieq(i, 10) then
-        item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
-    else
-        item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
+    | 8 => item_heading("Fare")
+    | 9 => item_choice(OptWheelPx, "Tekerleğin bir adımında not bu kadar kayar.")
+    | 10 => item_choice(OptWheelRows, "Dosya gezgini ve arama sonuçları için.")
+    | _ => item_choice(OptDoubleClick, "İki tıklamanın çift tıklama sayılacağı en uzun ara.")
 
 fun saving_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("Otomatik kayıt")
-    else if ieq(i, 1) then
-        item_choice(OptAutosaveOn, "Kapalıyken yalnız aşağıdaki durumlarda yazılır.")
-    else if ieq(i, 2) then
-        item_choice(OptAutosave, "Yazmayı bıraktıktan bu kadar sonra değişen notlar kaydedilir.")
-    else if ieq(i, 3) then
-        item_heading("Her zaman")
-    else if ieq(i, 4) then
-        item_note("Ctrl+S değişen her notu anında kaydeder.")
-    else if ieq(i, 5) then
-        item_note(
+    case+ i of
+    | 0 => item_heading("Otomatik kayıt")
+    | 1 => item_choice(OptAutosaveOn, "Kapalıyken yalnız aşağıdaki durumlarda yazılır.")
+    | 2 => item_choice(OptAutosave, "Yazmayı bıraktıktan bu kadar sonra değişen notlar kaydedilir.")
+    | 3 => item_heading("Her zaman")
+    | 4 => item_note("Ctrl+S değişen her notu anında kaydeder.")
+    | 5 => item_note(
             "Sekmeyi kapatırken, kasa değiştirirken ve çıkarken kaydedilmemiş her şey yazılır."
         )
-    else
-        item_note(
+    | _ => item_note(
             "Başka bir programın değiştirdiği notun üstüne yazılmaz: fark penceresi açılır; karar verilmeden çıkılırsa sizin metniniz \"(kaydedilmemiş)\" kopyasına yazılır."
         )
 
 fun performance_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("İşlemci")
-    else if ieq(i, 1) then
-        item_choice(
+    case+ i of
+    | 0 => item_heading("İşlemci")
+    | 1 => item_choice(
             OptWorkers,
             "Satır sarma ve çizim hazırlığı için iş parçacığı. Yeniden başlatınca uygulanır."
         )
-    else if ieq(i, 2) then
-        item_choice(
+    | 2 => item_choice(
             OptSearch,
             "Kasa aramasının kullandığı çekirdek. 1: yalnız ana çekirdek (çoğu kasada en hızlısı)."
         )
-    else if ieq(i, 3) then
-        item_choice(OptWrap, "Uzun notların satırlarını arka planda sarar.")
-    else if ieq(i, 4) then
-        item_heading("Bellek")
-    else if ieq(i, 5) then
+    | 3 => item_choice(OptWrap, "Uzun notların satırlarını arka planda sarar.")
+    | 4 => item_heading("Bellek")
+    | 5 =>
         item_choice(OptTabCache, "Kapanan sekmeler bellekte tutulur, yeniden açılışları anındadır.")
-    else if ieq(i, 6) then
-        item_choice(OptClosedMax, "Bellekte tutulan kapalı sekme sayısı.")
-    else
-        item_choice(OptClosedMb, "Kapalı sekmelerin kullanabileceği en çok bellek (tahmini).")
+    | 6 => item_choice(OptClosedMax, "Bellekte tutulan kapalı sekme sayısı.")
+    | _ => item_choice(OptClosedMb, "Kapalı sekmelerin kullanabileceği en çok bellek (tahmini).")
 
 fun advanced_item(i: int): SetItem =
-    if ieq(i, 0) then
-        item_heading("Tanılama (yeniden başlatınca uygulanır, çıktılar terminale yazılır)")
-    else if ieq(i, 1) then
-        item_choice(OptTraceFrames, "Her karenin süresini yazar.")
-    else if ieq(i, 2) then
-        item_choice(OptTraceMetrics, "Yazı ölçüsü önbelleğinde bulunamayanları yazar.")
-    else if ieq(i, 3) then
-        item_choice(OptCounters, "İş parçacıklarının donanım sayaçlarını tutar.")
-    else if ieq(i, 4) then
-        item_choice(OptJitter, "İşlerden önce rastgele kısa beklemeler ekler (hata arama).")
-    else if ieq(i, 5) then
-        item_heading("Yalnız ortam değişkeniyle")
-    else
-        item_note(
+    case+ i of
+    | 0 => item_heading("Tanılama (yeniden başlatınca uygulanır, çıktılar terminale yazılır)")
+    | 1 => item_choice(OptTraceFrames, "Her karenin süresini yazar.")
+    | 2 => item_choice(OptTraceMetrics, "Yazı ölçüsü önbelleğinde bulunamayanları yazar.")
+    | 3 => item_choice(OptCounters, "İş parçacıklarının donanım sayaçlarını tutar.")
+    | 4 => item_choice(OptJitter, "İşlerden önce rastgele kısa beklemeler ekler (hata arama).")
+    | 5 => item_heading("Yalnız ortam değişkeniyle")
+    | _ => item_note(
             "ANTHRACITE_CONFIG_DIR, ANTHRACITE_ARENA, ANTHRACITE_ARENA_MAX, ANTHRACITE_ARENA_NO_PREFAULT, ANTHRACITE_PERF_PROFILE, ANTHRACITE_PERF_LOG"
         )
 

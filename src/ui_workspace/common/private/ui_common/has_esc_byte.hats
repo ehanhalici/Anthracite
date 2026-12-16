@@ -262,18 +262,13 @@ implement tree_sort_code(s) =
     | SortCreatedOld() => 5
 
 implement tree_sort_of_code(n) =
-    if ieq(n, 1) then
-        SortNameDesc
-    else if ieq(n, 2) then
-        SortModifiedNew
-    else if ieq(n, 3) then
-        SortModifiedOld
-    else if ieq(n, 4) then
-        SortCreatedNew
-    else if ieq(n, 5) then
-        SortCreatedOld
-    else
-        SortNameAsc
+    case+ n of
+    | 1 => SortNameDesc
+    | 2 => SortModifiedNew
+    | 3 => SortModifiedOld
+    | 4 => SortCreatedNew
+    | 5 => SortCreatedOld
+    | _ => SortNameAsc
 
 implement chrome_topbar_h(line_h) = let
     val want = line_h + 14

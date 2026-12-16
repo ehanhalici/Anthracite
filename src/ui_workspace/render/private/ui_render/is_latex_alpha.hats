@@ -170,84 +170,48 @@ in
 end
 
 fun math_char_to_sup(c: int): string =
-    if ieq(c, 48) then
-        "⁰"
-    else if ieq(c, 49) then
-        "¹"
-    else if ieq(c, 50) then
-        "²"
-    else if ieq(c, 51) then
-        "³"
-    else if ieq(c, 52) then
-        "⁴"
-    else if ieq(c, 53) then
-        "⁵"
-    else if ieq(c, 54) then
-        "⁶"
-    else if ieq(c, 55) then
-        "⁷"
-    else if ieq(c, 56) then
-        "⁸"
-    else if ieq(c, 57) then
-        "⁹"
-    else if ieq(c, 43) then
-        "⁺"
-    else if ieq(c, 45) then
-        "⁻"
-    else if ieq(c, 61) then
-        "⁼"
-    else if ieq(c, 40) then
-        "⁽"
-    else if ieq(c, 41) then
-        "⁾"
-    else if ieq(c, 110) then
-        "ⁿ"
-    else if ieq(c, 105) then
-        "ⁱ"
-    else if ieq(c, 120) then
-        "ˣ"
-    else
-        ""
+    case+ c of
+    | 48 => "⁰"
+    | 49 => "¹"
+    | 50 => "²"
+    | 51 => "³"
+    | 52 => "⁴"
+    | 53 => "⁵"
+    | 54 => "⁶"
+    | 55 => "⁷"
+    | 56 => "⁸"
+    | 57 => "⁹"
+    | 43 => "⁺"
+    | 45 => "⁻"
+    | 61 => "⁼"
+    | 40 => "⁽"
+    | 41 => "⁾"
+    | 110 => "ⁿ"
+    | 105 => "ⁱ"
+    | 120 => "ˣ"
+    | _ => ""
 
 fun math_char_to_sub(c: int): string =
-    if ieq(c, 48) then
-        "₀"
-    else if ieq(c, 49) then
-        "₁"
-    else if ieq(c, 50) then
-        "₂"
-    else if ieq(c, 51) then
-        "₃"
-    else if ieq(c, 52) then
-        "₄"
-    else if ieq(c, 53) then
-        "₅"
-    else if ieq(c, 54) then
-        "₆"
-    else if ieq(c, 55) then
-        "₇"
-    else if ieq(c, 56) then
-        "₈"
-    else if ieq(c, 57) then
-        "₉"
-    else if ieq(c, 43) then
-        "₊"
-    else if ieq(c, 45) then
-        "₋"
-    else if ieq(c, 61) then
-        "₌"
-    else if ieq(c, 105) then
-        "ᵢ"
-    else if ieq(c, 106) then
-        "ⱼ"
-    else if ieq(c, 107) then
-        "ₖ"
-    else if ieq(c, 110) then
-        "ₙ"
-    else if ieq(c, 109) then
-        "ₘ"
-    else
-        ""
+    case+ c of
+    | 48 => "₀"
+    | 49 => "₁"
+    | 50 => "₂"
+    | 51 => "₃"
+    | 52 => "₄"
+    | 53 => "₅"
+    | 54 => "₆"
+    | 55 => "₇"
+    | 56 => "₈"
+    | 57 => "₉"
+    | 43 => "₊"
+    | 45 => "₋"
+    | 61 => "₌"
+    | 105 => "ᵢ"
+    | 106 => "ⱼ"
+    | 107 => "ₖ"
+    | 110 => "ₙ"
+    | 109 => "ₘ"
+    | _ => ""
 
 (* The end of the letters from p: the first non-letter of [p, e), or e. *)
 fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (

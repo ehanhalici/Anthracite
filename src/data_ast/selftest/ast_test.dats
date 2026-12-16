@@ -74,22 +74,15 @@ in
 end
 
 fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
-    if ieq(k, 0) then
-        put_str(d, "```\nx\n```\n")
-    else if ieq(k, 1) then
-        put_str(d, "$$x$$\n")
-    else if ieq(k, 2) then
-        put_str(d, "---\n")
-    else if ieq(k, 3) then
-        put_str(d, "> q\n")
-    else if ieq(k, 4) then
-        put_str(d, "- [ ] t\n")
-    else if ieq(k, 5) then
-        put_str(d, "|a|b|\n|-|-|\n|1|2|\n")
-    else if ieq(k, 6) then
-        put_str(d, "[[w]] ")
-    else
-        put_str(d, "**b** ")
+    case+ k of
+    | 0 => put_str(d, "```\nx\n```\n")
+    | 1 => put_str(d, "$$x$$\n")
+    | 2 => put_str(d, "---\n")
+    | 3 => put_str(d, "> q\n")
+    | 4 => put_str(d, "- [ ] t\n")
+    | 5 => put_str(d, "|a|b|\n|-|-|\n|1|2|\n")
+    | 6 => put_str(d, "[[w]] ")
+    | _ => put_str(d, "**b** ")
 
 fun fuzz_step_edit(d: &Doc >> Doc, s: &int >> _): void = let
     val opk = anth_iand(fuzz_rand(s), 7)

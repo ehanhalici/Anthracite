@@ -1,155 +1,75 @@
 #ifndef ANTHRACITE_STB_JPG_TABLES_HATS
 #define ANTHRACITE_STB_JPG_TABLES_HATS
 
-fun dezigzag_0_15(k: int): [z:nat | z < 64] int(z) =
-    if ieq(k, 0) then
-        0
-    else if ieq(k, 1) then
-        1
-    else if ieq(k, 2) then
-        8
-    else if ieq(k, 3) then
-        16
-    else if ieq(k, 4) then
-        9
-    else if ieq(k, 5) then
-        2
-    else if ieq(k, 6) then
-        3
-    else if ieq(k, 7) then
-        10
-    else if ieq(k, 8) then
-        17
-    else if ieq(k, 9) then
-        24
-    else if ieq(k, 10) then
-        32
-    else if ieq(k, 11) then
-        25
-    else if ieq(k, 12) then
-        18
-    else if ieq(k, 13) then
-        11
-    else if ieq(k, 14) then
-        4
-    else
-        5
-
-fun dezigzag_16_31(k: int): [z:nat | z < 64] int(z) =
-    if ieq(k, 16) then
-        12
-    else if ieq(k, 17) then
-        19
-    else if ieq(k, 18) then
-        26
-    else if ieq(k, 19) then
-        33
-    else if ieq(k, 20) then
-        40
-    else if ieq(k, 21) then
-        48
-    else if ieq(k, 22) then
-        41
-    else if ieq(k, 23) then
-        34
-    else if ieq(k, 24) then
-        27
-    else if ieq(k, 25) then
-        20
-    else if ieq(k, 26) then
-        13
-    else if ieq(k, 27) then
-        6
-    else if ieq(k, 28) then
-        7
-    else if ieq(k, 29) then
-        14
-    else if ieq(k, 30) then
-        21
-    else
-        28
-
-fun dezigzag_32_47(k: int): [z:nat | z < 64] int(z) =
-    if ieq(k, 32) then
-        35
-    else if ieq(k, 33) then
-        42
-    else if ieq(k, 34) then
-        49
-    else if ieq(k, 35) then
-        56
-    else if ieq(k, 36) then
-        57
-    else if ieq(k, 37) then
-        50
-    else if ieq(k, 38) then
-        43
-    else if ieq(k, 39) then
-        36
-    else if ieq(k, 40) then
-        29
-    else if ieq(k, 41) then
-        22
-    else if ieq(k, 42) then
-        15
-    else if ieq(k, 43) then
-        23
-    else if ieq(k, 44) then
-        30
-    else if ieq(k, 45) then
-        37
-    else if ieq(k, 46) then
-        44
-    else
-        51
-
-fun dezigzag_48_63(k: int): [z:nat | z < 64] int(z) =
-    if ieq(k, 48) then
-        58
-    else if ieq(k, 49) then
-        59
-    else if ieq(k, 50) then
-        52
-    else if ieq(k, 51) then
-        45
-    else if ieq(k, 52) then
-        38
-    else if ieq(k, 53) then
-        31
-    else if ieq(k, 54) then
-        39
-    else if ieq(k, 55) then
-        46
-    else if ieq(k, 56) then
-        53
-    else if ieq(k, 57) then
-        60
-    else if ieq(k, 58) then
-        61
-    else if ieq(k, 59) then
-        54
-    else if ieq(k, 60) then
-        47
-    else if ieq(k, 61) then
-        55
-    else if ieq(k, 62) then
-        62
-    else
-        63
-
+(* The place in its 8x8 block, row by row, of entry k of the zigzag order; a k before the block is
+   its first place, one past it its last. *)
 fun dezigzag(k: int): [z:nat | z < 64] int(z) =
-    if ilt(k, 0) then
-        0
-    else if ilt(k, 16) then
-        dezigzag_0_15(k)
-    else if ilt(k, 32) then
-        dezigzag_16_31(k)
-    else if ilt(k, 48) then
-        dezigzag_32_47(k)
-    else if ilt(k, 64) then
-        dezigzag_48_63(k)
-    else
-        63
+    case+ k of
+    | 0 => 0
+    | 1 => 1
+    | 2 => 8
+    | 3 => 16
+    | 4 => 9
+    | 5 => 2
+    | 6 => 3
+    | 7 => 10
+    | 8 => 17
+    | 9 => 24
+    | 10 => 32
+    | 11 => 25
+    | 12 => 18
+    | 13 => 11
+    | 14 => 4
+    | 15 => 5
+    | 16 => 12
+    | 17 => 19
+    | 18 => 26
+    | 19 => 33
+    | 20 => 40
+    | 21 => 48
+    | 22 => 41
+    | 23 => 34
+    | 24 => 27
+    | 25 => 20
+    | 26 => 13
+    | 27 => 6
+    | 28 => 7
+    | 29 => 14
+    | 30 => 21
+    | 31 => 28
+    | 32 => 35
+    | 33 => 42
+    | 34 => 49
+    | 35 => 56
+    | 36 => 57
+    | 37 => 50
+    | 38 => 43
+    | 39 => 36
+    | 40 => 29
+    | 41 => 22
+    | 42 => 15
+    | 43 => 23
+    | 44 => 30
+    | 45 => 37
+    | 46 => 44
+    | 47 => 51
+    | 48 => 58
+    | 49 => 59
+    | 50 => 52
+    | 51 => 45
+    | 52 => 38
+    | 53 => 31
+    | 54 => 39
+    | 55 => 46
+    | 56 => 53
+    | 57 => 60
+    | 58 => 61
+    | 59 => 54
+    | 60 => 47
+    | 61 => 55
+    | 62 => 62
+    | 63 => 63
+    | _ => if ilt(k, 0) then 0 else 63
 
 (* The quantization tables: four tables of 64 entries (table t at 64 * t),
    each entry one or two bytes of a DQT segment; a table no DQT defined reads

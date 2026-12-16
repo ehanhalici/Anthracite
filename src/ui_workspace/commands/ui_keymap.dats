@@ -138,22 +138,11 @@ fun km_unbind{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), seq: KmSeq): void =
 implement keymap_unbind(km, seq) = km_unbind(km, seq)
 
 implement keymap_event_mods(m) = let
-    val c = m.ctrl
-    val a = m.alt
-    val s = m.shift
+    val ctrl = (if m.ctrl then 1 else 0): natLte(1)
+    val alt = (if m.alt then 2 else 0): natLte(2)
+    val shift = (if m.shift then 4 else 0): natLte(4)
 in
-    (* the eight KEYMOD_CTRL (1) / KEYMOD_ALT (2) / KEYMOD_SHIFT (4) combinations *)
-    if c then (
-        if a then
-            (if s then 7 else 3)
-        else
-            (if s then 5 else 1)
-    ) else (
-        if a then
-            (if s then 6 else 2)
-        else
-            (if s then 4 else 0)
-    )
+    ctrl + alt + shift
 end
 
 fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2: int): Cmd =

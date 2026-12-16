@@ -109,17 +109,7 @@ fun km_add_mod(set: ModSet, name: ModName): ModSet =
 
 (* The KEYMOD_* bits of the set, 0 to 7. *)
 fun km_set_mods(set: ModSet): KmMods =
-    if is_on(set.ctrl) then (
-        if is_on(set.alt) then
-            (if is_on(set.shift) then 7 else 3)
-        else
-            (if is_on(set.shift) then 5 else 1)
-    ) else (
-        if is_on(set.alt) then
-            (if is_on(set.shift) then 6 else 2)
-        else
-            (if is_on(set.shift) then 4 else 0)
-    )
+    keymap_event_mods(@{ctrl = is_on(set.ctrl), shift = is_on(set.shift), alt = is_on(set.alt)})
 
 (* A chord read: its key is 0 when the text is no chord. *)
 typedef Chord = @{

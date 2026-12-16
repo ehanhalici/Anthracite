@@ -31,58 +31,33 @@ implement run_prefs_default() =
     }
 
 implement opt_at(i) =
-    if ieq(i, 0) then
-        OptAutosaveOn
-    else if ieq(i, 1) then
-        OptAutosave
-    else if ieq(i, 2) then
-        OptWorkers
-    else if ieq(i, 3) then
-        OptSearch
-    else if ieq(i, 4) then
-        OptWrap
-    else if ieq(i, 5) then
-        OptTabCache
-    else if ieq(i, 6) then
-        OptClosedMax
-    else if ieq(i, 7) then
-        OptClosedMb
-    else if ieq(i, 8) then
-        OptTreeRow
-    else if ieq(i, 9) then
-        OptTreeIndent
-    else if ieq(i, 10) then
-        OptTipMs
-    else if ieq(i, 11) then
-        OptMergeScale
-    else if ieq(i, 12) then
-        OptMergeContext
-    else if ieq(i, 13) then
-        OptIndent
-    else if ieq(i, 14) then
-        OptPageLines
-    else if ieq(i, 15) then
-        OptWheelPx
-    else if ieq(i, 16) then
-        OptWheelRows
-    else if ieq(i, 17) then
-        OptDoubleClick
-    else if ieq(i, 18) then
-        OptTraceFrames
-    else if ieq(i, 19) then
-        OptTraceMetrics
-    else if ieq(i, 20) then
-        OptJitter
-    else if ieq(i, 21) then
-        OptCounters
-    else if ieq(i, 22) then
-        OptWrapColumns
-    else if ieq(i, 23) then
-        OptCursorShape
-    else if ieq(i, 24) then
-        OptPeekLines
-    else
-        OptPeekColumns
+    case+ i of
+    | 0 => OptAutosaveOn
+    | 1 => OptAutosave
+    | 2 => OptWorkers
+    | 3 => OptSearch
+    | 4 => OptWrap
+    | 5 => OptTabCache
+    | 6 => OptClosedMax
+    | 7 => OptClosedMb
+    | 8 => OptTreeRow
+    | 9 => OptTreeIndent
+    | 10 => OptTipMs
+    | 11 => OptMergeScale
+    | 12 => OptMergeContext
+    | 13 => OptIndent
+    | 14 => OptPageLines
+    | 15 => OptWheelPx
+    | 16 => OptWheelRows
+    | 17 => OptDoubleClick
+    | 18 => OptTraceFrames
+    | 19 => OptTraceMetrics
+    | 20 => OptJitter
+    | 21 => OptCounters
+    | 22 => OptWrapColumns
+    | 23 => OptCursorShape
+    | 24 => OptPeekLines
+    | _ => OptPeekColumns
 
 implement opt_get(run, o) =
     case+ o of

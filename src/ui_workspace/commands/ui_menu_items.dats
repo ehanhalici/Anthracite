@@ -119,36 +119,24 @@ implement menu_sub_count(sub) =
     | SubInsert() => 6
 
 fun edit_text_action(i: int): ContextAction =
-    if ieq(i, 0) then
-        CtxWrap(WrapWikiLink())
-    else if ieq(i, 1) then
-        CtxWrap(WrapExtLink())
-    else if ieq(i, 5) then
-        CtxClip(ClipCut())
-    else if ieq(i, 6) then
-        CtxClip(ClipCopy())
-    else if ieq(i, 7) then
-        CtxClip(ClipPaste())
-    else if ieq(i, 8) then
-        CtxClip(ClipPastePlain())
-    else if ieq(i, 9) then
-        CtxClip(ClipSelectAll())
-    else
-        CtxNone()
+    case+ i of
+    | 0 => CtxWrap(WrapWikiLink())
+    | 1 => CtxWrap(WrapExtLink())
+    | 5 => CtxClip(ClipCut())
+    | 6 => CtxClip(ClipCopy())
+    | 7 => CtxClip(ClipPaste())
+    | 8 => CtxClip(ClipPastePlain())
+    | 9 => CtxClip(ClipSelectAll())
+    | _ => CtxNone()
 
 fun tree_item_action(i: int): ContextAction =
-    if ieq(i, 0) then
-        CtxTree(TreeActNewNote())
-    else if ieq(i, 1) then
-        CtxTree(TreeActNewDir())
-    else if ieq(i, 2) then
-        CtxTree(TreeActDuplicate())
-    else if ieq(i, 3) then
-        CtxTree(TreeActRename())
-    else if ieq(i, 4) then
-        CtxTree(TreeActDelete())
-    else
-        CtxNone()
+    case+ i of
+    | 0 => CtxTree(TreeActNewNote())
+    | 1 => CtxTree(TreeActNewDir())
+    | 2 => CtxTree(TreeActDuplicate())
+    | 3 => CtxTree(TreeActRename())
+    | 4 => CtxTree(TreeActDelete())
+    | _ => CtxNone()
 
 implement menu_var_action(mv, idx) =
     case+ mv of
@@ -184,42 +172,27 @@ implement menu_var_action(mv, idx) =
             CtxNone()
 
 fun sub_para_action(i: int): ContextAction =
-    if ieq(i, 0) then
-        CtxPrefix(PrefixBulletList())
-    else if ieq(i, 1) then
-        CtxPrefix(PrefixNumberList())
-    else if ieq(i, 2) then
-        CtxPrefix(PrefixTaskList())
-    else if ieq(i, 3) then
-        CtxPrefix(PrefixHeading1())
-    else if ieq(i, 4) then
-        CtxPrefix(PrefixHeading2())
-    else if ieq(i, 5) then
-        CtxPrefix(PrefixHeading3())
-    else if ieq(i, 6) then
-        CtxPrefix(PrefixHeading4())
-    else if ieq(i, 7) then
-        CtxPrefix(PrefixHeading5())
-    else if ieq(i, 8) then
-        CtxPrefix(PrefixHeading6())
-    else
-        CtxNone()
+    case+ i of
+    | 0 => CtxPrefix(PrefixBulletList())
+    | 1 => CtxPrefix(PrefixNumberList())
+    | 2 => CtxPrefix(PrefixTaskList())
+    | 3 => CtxPrefix(PrefixHeading1())
+    | 4 => CtxPrefix(PrefixHeading2())
+    | 5 => CtxPrefix(PrefixHeading3())
+    | 6 => CtxPrefix(PrefixHeading4())
+    | 7 => CtxPrefix(PrefixHeading5())
+    | 8 => CtxPrefix(PrefixHeading6())
+    | _ => CtxNone()
 
 fun sub_insert_action(i: int): ContextAction =
-    if ieq(i, 0) then
-        CtxWrap(WrapFootnote())
-    else if ieq(i, 1) then
-        CtxInsert(InsertTable())
-    else if ieq(i, 2) then
-        CtxInsert(InsertCallout())
-    else if ieq(i, 3) then
-        CtxInsert(InsertHr())
-    else if ieq(i, 4) then
-        CtxWrap(WrapCodeBlock())
-    else if ieq(i, 5) then
-        CtxWrap(WrapMathBlock())
-    else
-        CtxNone()
+    case+ i of
+    | 0 => CtxWrap(WrapFootnote())
+    | 1 => CtxInsert(InsertTable())
+    | 2 => CtxInsert(InsertCallout())
+    | 3 => CtxInsert(InsertHr())
+    | 4 => CtxWrap(WrapCodeBlock())
+    | 5 => CtxWrap(WrapMathBlock())
+    | _ => CtxNone()
 
 implement menu_sub_action(sub, idx) =
     case+ sub of
@@ -256,26 +229,17 @@ implement menu_var_submenu(mv, idx) =
     | MenuVarSort() => SubNone
 
 fun edit_text_label(i: int): string =
-    if ieq(i, 0) then
-        "Bağlantı ekle"
-    else if ieq(i, 1) then
-        "Dış bağlantı ekle"
-    else if ieq(i, 2) then
-        "Biçimlendirme"
-    else if ieq(i, 3) then
-        "Paragraf"
-    else if ieq(i, 4) then
-        "Ekle"
-    else if ieq(i, 5) then
-        "Kes"
-    else if ieq(i, 6) then
-        "Kopyala"
-    else if ieq(i, 7) then
-        "Yapıştır"
-    else if ieq(i, 8) then
-        "Düz metin olarak yapıştır"
-    else
-        "Tümünü seç"
+    case+ i of
+    | 0 => "Bağlantı ekle"
+    | 1 => "Dış bağlantı ekle"
+    | 2 => "Biçimlendirme"
+    | 3 => "Paragraf"
+    | 4 => "Ekle"
+    | 5 => "Kes"
+    | 6 => "Kopyala"
+    | 7 => "Yapıştır"
+    | 8 => "Düz metin olarak yapıştır"
+    | _ => "Tümünü seç"
 
 fun tree_item_label(i: int): string =
     if ieq(i, 0) then
@@ -290,18 +254,13 @@ fun tree_item_label(i: int): string =
         "Sil"
 
 fun sort_label(i: int): string =
-    if ieq(i, 0) then
-        "İsme göre sırala (A'dan Z'ye)"
-    else if ieq(i, 1) then
-        "İsme göre sırala (Z'den A'ya)"
-    else if ieq(i, 2) then
-        "Değiştirilme zamanına göre sırala (yeniden eskiye)"
-    else if ieq(i, 3) then
-        "Değiştirilme zamanına göre sırala (eskiden yeniye)"
-    else if ieq(i, 4) then
-        "Oluşturma tarihi (yeniden eskiye)"
-    else
-        "Oluşturma tarihi (eskiden yeniye)"
+    case+ i of
+    | 0 => "İsme göre sırala (A'dan Z'ye)"
+    | 1 => "İsme göre sırala (Z'den A'ya)"
+    | 2 => "Değiştirilme zamanına göre sırala (yeniden eskiye)"
+    | 3 => "Değiştirilme zamanına göre sırala (eskiden yeniye)"
+    | 4 => "Oluşturma tarihi (yeniden eskiye)"
+    | _ => "Oluşturma tarihi (eskiden yeniye)"
 
 implement menu_var_label(mv, idx) =
     case+ mv of
@@ -319,38 +278,25 @@ implement menu_var_label(mv, idx) =
     | MenuVarSort() => sort_label(idx)
 
 fun sub_para_label(i: int): string =
-    if ieq(i, 0) then
-        "Madde işaretli liste"
-    else if ieq(i, 1) then
-        "Numaralı liste"
-    else if ieq(i, 2) then
-        "[x] İşaretli liste"
-    else if ieq(i, 3) then
-        "Başlık 1"
-    else if ieq(i, 4) then
-        "Başlık 2"
-    else if ieq(i, 5) then
-        "Başlık 3"
-    else if ieq(i, 6) then
-        "Başlık 4"
-    else if ieq(i, 7) then
-        "Başlık 5"
-    else
-        "Başlık 6"
+    case+ i of
+    | 0 => "Madde işaretli liste"
+    | 1 => "Numaralı liste"
+    | 2 => "[x] İşaretli liste"
+    | 3 => "Başlık 1"
+    | 4 => "Başlık 2"
+    | 5 => "Başlık 3"
+    | 6 => "Başlık 4"
+    | 7 => "Başlık 5"
+    | _ => "Başlık 6"
 
 fun sub_insert_label(i: int): string =
-    if ieq(i, 0) then
-        "Dipnot"
-    else if ieq(i, 1) then
-        "Tablo"
-    else if ieq(i, 2) then
-        "Çağrı"
-    else if ieq(i, 3) then
-        "Yatay çizgi"
-    else if ieq(i, 4) then
-        "Kod bloğu"
-    else
-        "Matematik bloğu"
+    case+ i of
+    | 0 => "Dipnot"
+    | 1 => "Tablo"
+    | 2 => "Çağrı"
+    | 3 => "Yatay çizgi"
+    | 4 => "Kod bloğu"
+    | _ => "Matematik bloğu"
 
 implement menu_sub_label(sub, idx) =
     case+ sub of

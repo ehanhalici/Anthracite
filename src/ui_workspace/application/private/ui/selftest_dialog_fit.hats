@@ -7,40 +7,26 @@
 macdef FIT_MERGE_SCALE_MAX = 300
 
 fun fit_width(i: int): PxPos =
-    if ieq(i, 0) then
-        800
-    else if ieq(i, 1) then
-        1024
-    else if ieq(i, 2) then
-        1280
-    else if ieq(i, 3) then
-        1366
-    else if ieq(i, 4) then
-        1600
-    else if ieq(i, 5) then
-        1920
-    else if ieq(i, 6) then
-        2560
-    else
-        3840
+    case+ i of
+    | 0 => 800
+    | 1 => 1024
+    | 2 => 1280
+    | 3 => 1366
+    | 4 => 1600
+    | 5 => 1920
+    | 6 => 2560
+    | _ => 3840
 
 fun fit_height(i: int): PxPos =
-    if ieq(i, 0) then
-        600
-    else if ieq(i, 1) then
-        768
-    else if ieq(i, 2) then
-        720
-    else if ieq(i, 3) then
-        768
-    else if ieq(i, 4) then
-        900
-    else if ieq(i, 5) then
-        1080
-    else if ieq(i, 6) then
-        1440
-    else
-        2160
+    case+ i of
+    | 0 => 600
+    | 1 => 768
+    | 2 => 720
+    | 3 => 768
+    | 4 => 900
+    | 5 => 1080
+    | 6 => 1440
+    | _ => 2160
 
 fun fit_font(i: int): int =
     if ieq(i, 0) then

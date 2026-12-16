@@ -888,24 +888,16 @@ fun fast_ac_halve{x:nat | x < 512}{r:nat} .<r>. (x: int(x), r: int(r)): [y:nat |
 
 (* 2^m for a value width of 1..9 bits. *)
 fun fast_ac_pow2{m:int | 1 <= m; m <= 9}(m: int(m)): [w:int | 2 <= w; w <= 512] int(w) =
-    if m = 1 then
-        2
-    else if m = 2 then
-        4
-    else if m = 3 then
-        8
-    else if m = 4 then
-        16
-    else if m = 5 then
-        32
-    else if m = 6 then
-        64
-    else if m = 7 then
-        128
-    else if m = 8 then
-        256
-    else
-        512
+    case+ m of
+    | 1 => 2
+    | 2 => 4
+    | 3 => 8
+    | 4 => 16
+    | 5 => 32
+    | 6 => 64
+    | 7 => 128
+    | 8 => 256
+    | _ => 512
 
 (* The value of the magbits bits that follow a code of length len in the
    lookahead index i, extended to a signed coefficient (len + magbits <= 9):

@@ -9,34 +9,21 @@ fun load(files: &AssetFiles >> _): NativeTextAssetsRead =
 
 (* The kinds in the order of the requests (and of the answers). *)
 fun kind_at(i: int): NativeAssetKind =
-    if ieq(i, 0) then
-        AssetGrapheme()
-    else if ieq(i, 1) then
-        AssetCategory()
-    else if ieq(i, 2) then
-        AssetIgnorable()
-    else if ieq(i, 3) then
-        AssetJoining()
-    else if ieq(i, 4) then
-        AssetNormalization()
-    else if ieq(i, 5) then
-        AssetModifierMarks()
-    else if ieq(i, 6) then
-        AssetScripts()
-    else if ieq(i, 7) then
-        AssetExtensions()
-    else if ieq(i, 8) then
-        AssetBidi()
-    else if ieq(i, 9) then
-        AssetBrackets()
-    else if ieq(i, 10) then
-        AssetMirrors()
-    else if ieq(i, 11) then
-        AssetWords()
-    else if ieq(i, 12) then
-        AssetLines()
-    else
-        AssetEastAsian()
+    case+ i of
+    | 0 => AssetGrapheme()
+    | 1 => AssetCategory()
+    | 2 => AssetIgnorable()
+    | 3 => AssetJoining()
+    | 4 => AssetNormalization()
+    | 5 => AssetModifierMarks()
+    | 6 => AssetScripts()
+    | 7 => AssetExtensions()
+    | 8 => AssetBidi()
+    | 9 => AssetBrackets()
+    | 10 => AssetMirrors()
+    | 11 => AssetWords()
+    | 12 => AssetLines()
+    | _ => AssetEastAsian()
 
 fun needs_from{k:nat | k <= NATIVE_ASSET_FILES} .<NATIVE_ASSET_FILES-k>. (
     location: NativeAssetLocation,

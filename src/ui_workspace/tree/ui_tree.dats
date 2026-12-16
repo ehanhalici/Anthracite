@@ -170,22 +170,15 @@ fun advance{s,m:nat} .<s,m>. (
 (* The depth of a listing, 0..6: the walk holds a depth as a proven number, so a caller's int is
    parsed here, against the seven depths there are; anything else is ~1. *)
 fn tree_depth_gate(depth: int): [d:int | ~1 <= d; d <= 6] int(d) =
-    if depth = 0 then
-        0
-    else if depth = 1 then
-        1
-    else if depth = 2 then
-        2
-    else if depth = 3 then
-        3
-    else if depth = 4 then
-        4
-    else if depth = 5 then
-        5
-    else if depth = 6 then
-        6
-    else
-        ~1
+    case+ depth of
+    | 0 => 0
+    | 1 => 1
+    | 2 => 2
+    | 3 => 3
+    | 4 => 4
+    | 5 => 5
+    | 6 => 6
+    | _ => ~1
 
 (* The row count a caller holds, parsed once against the rows there can be (0..MAX_TREE_ITEMS);
    ~1 for a count outside them. *)

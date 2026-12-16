@@ -73,22 +73,15 @@ implement font_span_candidate_code(c) =
     | SpanLineEndCandidate() => 7
 
 implement font_span_candidate_of_code(code) =
-    if ieq(code, 1) then
-        @(true, SpanPrimaryCandidate())
-    else if ieq(code, 2) then
-        @(true, SpanFallbackCandidate())
-    else if ieq(code, 3) then
-        @(true, SpanSymbolCandidate())
-    else if ieq(code, 4) then
-        @(true, SpanEmojiCandidate())
-    else if ieq(code, 5) then
-        @(true, SpanMissingCandidate())
-    else if ieq(code, 6) then
-        @(true, SpanTabCandidate())
-    else if ieq(code, 7) then
-        @(true, SpanLineEndCandidate())
-    else
-        @(false, SpanMissingCandidate())
+    case+ code of
+    | 1 => @(true, SpanPrimaryCandidate())
+    | 2 => @(true, SpanFallbackCandidate())
+    | 3 => @(true, SpanSymbolCandidate())
+    | 4 => @(true, SpanEmojiCandidate())
+    | 5 => @(true, SpanMissingCandidate())
+    | 6 => @(true, SpanTabCandidate())
+    | 7 => @(true, SpanLineEndCandidate())
+    | _ => @(false, SpanMissingCandidate())
 
 fun hard_end(cp: int): bool =
     ieq(cp, 10)

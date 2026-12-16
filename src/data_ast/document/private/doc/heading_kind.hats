@@ -1,18 +1,13 @@
 #define HEADING_SECTION_GAP_PIXELS 24
 
 implement heading_kind(hashes) =
-    if ieq(hashes, 1) then
-        KH1
-    else if ieq(hashes, 2) then
-        KH2
-    else if ieq(hashes, 3) then
-        KH3
-    else if ieq(hashes, 4) then
-        KH4
-    else if ieq(hashes, 5) then
-        KH5
-    else
-        KH6
+    case+ hashes of
+    | 1 => KH1
+    | 2 => KH2
+    | 3 => KH3
+    | 4 => KH4
+    | 5 => KH5
+    | _ => KH6
 
 implement task_mark_of(c) =
     if ieq(c, 32) then

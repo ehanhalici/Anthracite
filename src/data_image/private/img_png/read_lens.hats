@@ -179,44 +179,26 @@ end
 
 (* The order the code-length alphabet's lengths are stored in. *)
 fun cl_order{i:nat | i < 19}(i: int(i)): [v:nat | v < 19] int(v) =
-    if i = 0 then
-        16
-    else if i = 1 then
-        17
-    else if i = 2 then
-        18
-    else if i = 3 then
-        0
-    else if i = 4 then
-        8
-    else if i = 5 then
-        7
-    else if i = 6 then
-        9
-    else if i = 7 then
-        6
-    else if i = 8 then
-        10
-    else if i = 9 then
-        5
-    else if i = 10 then
-        11
-    else if i = 11 then
-        4
-    else if i = 12 then
-        12
-    else if i = 13 then
-        3
-    else if i = 14 then
-        13
-    else if i = 15 then
-        2
-    else if i = 16 then
-        14
-    else if i = 17 then
-        1
-    else
-        15
+    case+ i of
+    | 0 => 16
+    | 1 => 17
+    | 2 => 18
+    | 3 => 0
+    | 4 => 8
+    | 5 => 7
+    | 6 => 9
+    | 7 => 6
+    | 8 => 10
+    | 9 => 5
+    | 10 => 11
+    | 11 => 4
+    | 12 => 12
+    | 13 => 3
+    | 14 => 13
+    | 15 => 2
+    | 16 => 14
+    | 17 => 1
+    | _ => 15
 
 fun read_cl_loop{c:nat}{n,i:nat | i <= n; n <= 19} .<n-i>. (
     src: !BufN(c),

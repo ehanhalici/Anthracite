@@ -73,42 +73,25 @@ fun lsr_int{k:nat | k < 32}(a: int, k: int(k)): int =
     g0uint2int_uint_int(g0uint_lsr_uint(g0int2uint_int_uint(a), k))
 
 fun bmask(n: int): int =
-    if ieq(n, 0) then
-        0
-    else if ieq(n, 1) then
-        1
-    else if ieq(n, 2) then
-        3
-    else if ieq(n, 3) then
-        7
-    else if ieq(n, 4) then
-        15
-    else if ieq(n, 5) then
-        31
-    else if ieq(n, 6) then
-        63
-    else if ieq(n, 7) then
-        127
-    else if ieq(n, 8) then
-        255
-    else if ieq(n, 9) then
-        511
-    else if ieq(n, 10) then
-        1023
-    else if ieq(n, 11) then
-        2047
-    else if ieq(n, 12) then
-        4095
-    else if ieq(n, 13) then
-        8191
-    else if ieq(n, 14) then
-        16383
-    else if ieq(n, 15) then
-        32767
-    else if ieq(n, 16) then
-        65535
-    else
-        0
+    case+ n of
+    | 0 => 0
+    | 1 => 1
+    | 2 => 3
+    | 3 => 7
+    | 4 => 15
+    | 5 => 31
+    | 6 => 63
+    | 7 => 127
+    | 8 => 255
+    | 9 => 511
+    | 10 => 1023
+    | 11 => 2047
+    | 12 => 4095
+    | 13 => 8191
+    | 14 => 16383
+    | 15 => 32767
+    | 16 => 65535
+    | _ => 0
 
 (* Every read position of the input is a natural below this: a stream position
    (at most the input length, an Sz) plus a marker length or a fixed header

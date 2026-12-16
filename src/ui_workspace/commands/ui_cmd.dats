@@ -75,153 +75,73 @@ implement cmd_code(k) =
     | CMD_SELECT_PARA_UP() => 69
     | CMD_SELECT_PARA_DOWN() => 70
 
-fun cmd_of_code_a(n: int): Cmd =
-    if n = 1 then
-        CMD_CARET_LEFT
-    else if n = 2 then
-        CMD_CARET_RIGHT
-    else if n = 3 then
-        CMD_CARET_UP
-    else if n = 4 then
-        CMD_CARET_DOWN
-    else if n = 5 then
-        CMD_CARET_LINE_START
-    else if n = 6 then
-        CMD_CARET_LINE_END
-    else if n = 7 then
-        CMD_BACKSPACE
-    else if n = 8 then
-        CMD_DELETE
-    else if n = 9 then
-        CMD_SELECT_ALL
-    else if n = 10 then
-        CMD_DELETE_SELECTION
-    else if n = 11 then
-        CMD_COLLAPSE_SELECTION
-    else if n = 12 then
-        CMD_COPY
-    else if n = 13 then
-        CMD_PASTE
-    else if n = 14 then
-        CMD_CUT
-    else if n = 15 then
-        CMD_SAVE
-    else if n = 16 then
-        CMD_UNDO
-    else if n = 17 then
-        CMD_REDO
-    else if n = 18 then
-        CMD_WRAP_BOLD
-    else if n = 19 then
-        CMD_WRAP_ITALIC
-    else
-        CMD_NONE
-
-fun cmd_of_code_b(n: int): Cmd =
-    if n = 20 then
-        CMD_WRAP_WIKILINK
-    else if n = 21 then
-        CMD_SELECT_LEFT
-    else if n = 22 then
-        CMD_SELECT_RIGHT
-    else if n = 23 then
-        CMD_SELECT_UP
-    else if n = 24 then
-        CMD_SELECT_DOWN
-    else if n = 25 then
-        CMD_SELECT_LINE_START
-    else if n = 26 then
-        CMD_SELECT_LINE_END
-    else if n = 28 then
-        CMD_INDENT
-    else if n = 30 then
-        CMD_NEWLINE
-    else if n = 31 then
-        CMD_TEXT_INPUT
-    else if n = 35 then
-        CMD_OPEN_SEARCH
-    else if n = 36 then
-        CMD_CLOSE_TAB
-    else if n = 37 then
-        CMD_NEW_TAB
-    else if n = 38 then
-        CMD_NEW_FILE
-    else if n = 39 then
-        CMD_NEW_FOLDER
-    else if n = 40 then
-        CMD_TOGGLE_VIEW
-    else if n = 41 then
-        CMD_ESCAPE
-    else
-        CMD_NONE
-
-fun cmd_of_code_c(n: int): Cmd =
-    if n = 43 then
-        CMD_WORD_LEFT
-    else if n = 44 then
-        CMD_WORD_RIGHT
-    else if n = 45 then
-        CMD_SELECT_WORD_LEFT
-    else if n = 46 then
-        CMD_SELECT_WORD_RIGHT
-    else if n = 47 then
-        CMD_DELETE_WORD_LEFT
-    else if n = 48 then
-        CMD_DELETE_WORD_RIGHT
-    else if n = 49 then
-        CMD_DOC_START
-    else if n = 50 then
-        CMD_DOC_END
-    else if n = 51 then
-        CMD_SELECT_DOC_START
-    else if n = 52 then
-        CMD_SELECT_DOC_END
-    else if n = 53 then
-        CMD_PAGE_UP
-    else if n = 54 then
-        CMD_PAGE_DOWN
-    else if n = 55 then
-        CMD_SELECT_PAGE_UP
-    else if n = 56 then
-        CMD_SELECT_PAGE_DOWN
-    else if n = 57 then
-        CMD_NEXT_TAB
-    else if n = 58 then
-        CMD_PREV_TAB
-    else if n = 59 then
-        CMD_NAV_BACK
-    else if n = 60 then
-        CMD_NAV_FORWARD
-    else if n = 61 then
-        CMD_OPEN_DOC_SEARCH
-    else if n = 62 then
-        CMD_KILL_LINE
-    else if n = 63 then
-        CMD_RELOAD_KEYBINDINGS
-    else if n = 64 then
-        CMD_DOC_FONT_INCREASE
-    else if n = 65 then
-        CMD_DOC_FONT_DECREASE
-    else if n = 66 then
-        CMD_SPLIT_TOGGLE
-    else if n = 67 then
-        CMD_PARA_UP
-    else if n = 68 then
-        CMD_PARA_DOWN
-    else if n = 69 then
-        CMD_SELECT_PARA_UP
-    else if n = 70 then
-        CMD_SELECT_PARA_DOWN
-    else
-        CMD_NONE
-
 implement cmd_of_code(n) =
-    if n < 20 then
-        cmd_of_code_a(n)
-    else if n < 42 then
-        cmd_of_code_b(n)
-    else
-        cmd_of_code_c(n)
+    case+ n of
+    | 1 => CMD_CARET_LEFT
+    | 2 => CMD_CARET_RIGHT
+    | 3 => CMD_CARET_UP
+    | 4 => CMD_CARET_DOWN
+    | 5 => CMD_CARET_LINE_START
+    | 6 => CMD_CARET_LINE_END
+    | 7 => CMD_BACKSPACE
+    | 8 => CMD_DELETE
+    | 9 => CMD_SELECT_ALL
+    | 10 => CMD_DELETE_SELECTION
+    | 11 => CMD_COLLAPSE_SELECTION
+    | 12 => CMD_COPY
+    | 13 => CMD_PASTE
+    | 14 => CMD_CUT
+    | 15 => CMD_SAVE
+    | 16 => CMD_UNDO
+    | 17 => CMD_REDO
+    | 18 => CMD_WRAP_BOLD
+    | 19 => CMD_WRAP_ITALIC
+    | 20 => CMD_WRAP_WIKILINK
+    | 21 => CMD_SELECT_LEFT
+    | 22 => CMD_SELECT_RIGHT
+    | 23 => CMD_SELECT_UP
+    | 24 => CMD_SELECT_DOWN
+    | 25 => CMD_SELECT_LINE_START
+    | 26 => CMD_SELECT_LINE_END
+    | 28 => CMD_INDENT
+    | 30 => CMD_NEWLINE
+    | 31 => CMD_TEXT_INPUT
+    | 35 => CMD_OPEN_SEARCH
+    | 36 => CMD_CLOSE_TAB
+    | 37 => CMD_NEW_TAB
+    | 38 => CMD_NEW_FILE
+    | 39 => CMD_NEW_FOLDER
+    | 40 => CMD_TOGGLE_VIEW
+    | 41 => CMD_ESCAPE
+    | 43 => CMD_WORD_LEFT
+    | 44 => CMD_WORD_RIGHT
+    | 45 => CMD_SELECT_WORD_LEFT
+    | 46 => CMD_SELECT_WORD_RIGHT
+    | 47 => CMD_DELETE_WORD_LEFT
+    | 48 => CMD_DELETE_WORD_RIGHT
+    | 49 => CMD_DOC_START
+    | 50 => CMD_DOC_END
+    | 51 => CMD_SELECT_DOC_START
+    | 52 => CMD_SELECT_DOC_END
+    | 53 => CMD_PAGE_UP
+    | 54 => CMD_PAGE_DOWN
+    | 55 => CMD_SELECT_PAGE_UP
+    | 56 => CMD_SELECT_PAGE_DOWN
+    | 57 => CMD_NEXT_TAB
+    | 58 => CMD_PREV_TAB
+    | 59 => CMD_NAV_BACK
+    | 60 => CMD_NAV_FORWARD
+    | 61 => CMD_OPEN_DOC_SEARCH
+    | 62 => CMD_KILL_LINE
+    | 63 => CMD_RELOAD_KEYBINDINGS
+    | 64 => CMD_DOC_FONT_INCREASE
+    | 65 => CMD_DOC_FONT_DECREASE
+    | 66 => CMD_SPLIT_TOGGLE
+    | 67 => CMD_PARA_UP
+    | 68 => CMD_PARA_DOWN
+    | 69 => CMD_SELECT_PARA_UP
+    | 70 => CMD_SELECT_PARA_DOWN
+    | _ => CMD_NONE
 
 implement is_cmd(a, b) = cmd_code(a) = cmd_code(b)
 

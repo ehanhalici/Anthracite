@@ -1034,38 +1034,23 @@ fun parse_sos_comps
 (* 2^sl, the bit a refinement scan with successive approximation low sl
    refines. *)
 fun succ_bit_of(sl: JpgNibble): JpgSuccBit =
-    if sl = 0 then
-        1
-    else if sl = 1 then
-        2
-    else if sl = 2 then
-        4
-    else if sl = 3 then
-        8
-    else if sl = 4 then
-        16
-    else if sl = 5 then
-        32
-    else if sl = 6 then
-        64
-    else if sl = 7 then
-        128
-    else if sl = 8 then
-        256
-    else if sl = 9 then
-        512
-    else if sl = 10 then
-        1024
-    else if sl = 11 then
-        2048
-    else if sl = 12 then
-        4096
-    else if sl = 13 then
-        8192
-    else if sl = 14 then
-        16384
-    else
-        32768
+    case+ sl of
+    | 0 => 1
+    | 1 => 2
+    | 2 => 4
+    | 3 => 8
+    | 4 => 16
+    | 5 => 32
+    | 6 => 64
+    | 7 => 128
+    | 8 => 256
+    | 9 => 512
+    | 10 => 1024
+    | 11 => 2048
+    | 12 => 4096
+    | 13 => 8192
+    | 14 => 16384
+    | _ => 32768
 
 (* The spectral selection and successive approximation bytes at p_spec; the
    stream moves to the end of the segment (checked by parse_sos). *)
