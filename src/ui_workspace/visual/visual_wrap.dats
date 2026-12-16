@@ -275,7 +275,7 @@ fun append_indented(
     a: Sz,
     b: Sz,
     line: int,
-    ordinal: int,
+    ordinal: Sz,
     width: int,
     rs: RowStyle,
     indent: int
@@ -302,7 +302,7 @@ fun append_known(
     a: Sz,
     b: Sz,
     line: int,
-    ordinal: int,
+    ordinal: Sz,
     width: int,
     rs: RowStyle
 ): bool = append_indented(rows, a, b, line, ordinal, width, rs, 0)

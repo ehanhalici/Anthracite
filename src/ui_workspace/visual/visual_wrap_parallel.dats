@@ -78,10 +78,13 @@ fun record_segment{c,i:nat | 36 * (i + 1) <= c; c <= SZ_MAX}(
 ): Option_vt(VisualParagraph) = let
     val height = extent_of(record_get(records, i, WRAP_JOB_HEIGHT))
     val ascent = extent_of(record_get(records, i, WRAP_JOB_ASCENT))
+    val top = extent_of(record_get(records, i, WRAP_JOB_TOP))
 in
     if height < 0 then
         refused(complete)
     else if ascent < 0 then
+        refused(complete)
+    else if top < 0 then
         refused(complete)
     else
         visual_wrap_segment(
@@ -93,7 +96,7 @@ in
                 px = record_get(records, i, WRAP_JOB_PX),
                 height = height,
                 ascent = ascent,
-                top = record_get(records, i, WRAP_JOB_TOP)
+                top = top
             },
             rows,
             complete

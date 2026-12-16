@@ -18,7 +18,7 @@ typedef VisualRowStyle = @{
     px = int,
     height = PxSumNat,
     ascent = PxSumNat,
-    top = int
+    top = PxSumNat
 }
 
 (* Shaping inputs of one projected source line [a,b); shaped=false for lines

@@ -120,6 +120,8 @@ fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     val finish = index_below(SIZE_BOUND, row_word(d, b, 1))
     val height = index_below(ROW_EXTENT_BOUND, row_word(d, b, 6))
     val ascent = index_below(ROW_EXTENT_BOUND, row_word(d, b, 7))
+    val ordinal = index_below(SIZE_BOUND, row_word(d, b, 4))
+    val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
 
     fun broken(word: int): @(bool, VisualRow) = let
         val () = println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
@@ -135,6 +137,10 @@ in
         broken(b)
     else if ascent < 0 then
         broken(b)
+    else if ordinal < 0 then
+        broken(b)
+    else if top < 0 then
+        broken(b)
     else
         @(
             true,
@@ -143,11 +149,11 @@ in
                 finish = finish,
                 width = row_word(d, b, 2),
                 line = row_word(d, b, 3),
-                ordinal = row_word(d, b, 4),
+                ordinal = ordinal,
                 px = row_word(d, b, 5),
                 height = height,
                 ascent = ascent,
-                top = row_word(d, b, 8),
+                top = top,
                 indent = row_word(d, b, 9)
             }
         )

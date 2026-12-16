@@ -91,11 +91,11 @@ typedef VisualRow = @{
     finish = Sz,
     width = int,
     line = int,
-    ordinal = int,
+    ordinal = Sz,
     px = int,
     height = PxSumNat,
     ascent = PxSumNat,
-    top = int,
+    top = PxSumNat,
     indent = int
 }
 
