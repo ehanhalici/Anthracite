@@ -2,9 +2,9 @@ staload "data_font/text/font_text_draw.sats"
 staload "data_font/atlas/font_glyph.sats"
 
 (* A line of the document (0 when it has at most one): below DOC_LINE_MAX. *)
-fun line_at_y_fast{nD1,tD1:nat}(
+fun line_at_y_fast{nD1,tD1:nat}{v:int}(
     d: !DocOf(nD1, tD1),
-    docy: int,
+    docy: llint(v),
     lh: PxSumNat
 ): [r:nat | r < DOC_LINE_MAX] int(r) = let
     val n = doc_nlines(d)

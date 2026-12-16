@@ -92,14 +92,16 @@ fun move{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): void = let
     val lh = font_pane_document_line_px(f, font_line_h(f))
-    val p = visual_caret_point(f, d, 0, 0, 0, lh, scratch)
+    val p = visual_caret_point(f, d, 0, 0, 0LL, lh, scratch)
+    (* the view starts at the caret's row: the row is at y = 0, its neighbours one line away *)
+    val caret_row = visual_caret_row(d)
     val y =
         case+ m of
-        | MoveUp() => isub(p.y, lh)
-        | SelectUp() => isub(p.y, lh)
-        | MoveDown() => iadd(p.y, lh)
-        | SelectDown() => iadd(p.y, lh)
-    val target = visual_click_source(f, d, p.x, y, 0, 0, 0, lh, scratch)
+        | MoveUp() => 0 - lh
+        | SelectUp() => 0 - lh
+        | MoveDown() => lh
+        | SelectDown() => lh
+    val target = visual_click_source(f, d, p.x, y, 0, 0, caret_row.y, lh, scratch)
 in
     case+ m of
     | MoveUp() => doc_set_caret_move(d, target)

@@ -76,11 +76,33 @@ in
         + expect("narrow_min", llint_of_int(int_of_llint(bottom)), ~2147483648LL)
 end
 
+(* The widening of an unindexed int at both int32 ends. *)
+fun widenings{k:int | k == 1}(k: int(k)): Errors(2) = let
+    val top: int = 2147483646 + k
+    val bottom: int = ~2147483647 - k
+in
+    expect("widen_max", llint_of_any_int(top), 2147483647LL)
+        + expect("widen_min", llint_of_any_int(bottom), ~2147483648LL)
+end
+
+(* A window distance is exact up to 2^30 either way and cut there past it. *)
+fun distances{k:int | k == 1}(k: int(k)): Errors(6) = let
+    val far = llint_of_int(1073741823 + k)
+    val top = docpx_rows(1073741823 + k, 134217727 + k)
+in
+    expect("offset_below", llint_of_int(docpx_offset(far, 0LL)), 1073741824LL)
+        + expect("offset_below_cut", llint_of_int(docpx_offset(far + 1LL, 0LL)), 1073741824LL)
+        + expect("offset_above", llint_of_int(docpx_offset(0LL, far)), ~1073741824LL)
+        + expect("offset_above_cut", llint_of_int(docpx_offset(0LL, far + 1LL)), ~1073741824LL)
+        + expect("offset_deep", llint_of_int(docpx_offset(top, top - far + 7LL)), 1073741817LL)
+        + expect("offset_highest", llint_of_int(docpx_offset(0LL, top)), ~1073741824LL)
+end
+
 implement main0() = let
     val k = airlock_int(c_argc())
 in
     if k = 1 then let
-        val errors = heights(k) + words(k) + splits(k) + narrowings(k)
+        val errors = heights(k) + words(k) + splits(k) + narrowings(k) + widenings(k) + distances(k)
     in
         println!("event=doc_pixel_contracts errors=", errors)
     end else

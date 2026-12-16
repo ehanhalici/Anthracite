@@ -273,7 +273,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
         if vis then
             pt.y
         else
-            isub(iadd(view.y, doc_line_y(d, line)), view.scroll)
+            iadd(view.y, docpx_offset(doc_line_top(d, line), view.scroll))
     val x0 = (
         if vis then
             pt.x
@@ -520,7 +520,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     pen_line: &int >> _
 ): @(int, int, int) = let
     val line = doc_line_of(d, st)
-    val yy = isub(iadd(view.y, doc_line_y(d, line)), view.scroll)
+    val yy = iadd(view.y, docpx_offset(doc_line_top(d, line), view.scroll))
     val x0 = (
         if ine(line, pen_line) then
             view.column.x
@@ -729,7 +729,7 @@ fun draw_task_box{nD1,tD1:nat}(
     en: int,
     status: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     colx: int,
     scratch: &Buf >> _

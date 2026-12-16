@@ -73,6 +73,12 @@ fun arith_mod{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspr
 fun int_of_llint{v:int | I32_MIN <= v; v <= I32_MAX}(
     v: llint(v)
 ):<> int(v) = "mac#anth_int_of_llint"
+(* The widening of any int, indexed or not: the identity macro (no new C), whose int result C
+   converts to the long long it is stored in or passed as, the value unchanged. Its range is the
+   assumption c_int_is_32_bits (tools/lint/tcb.toml): every dynamic int value is a 32-bit int. *)
+fun llint_of_any_int(
+    v: int
+):<> [r:int | I32_MIN <= r; r <= I32_MAX] llint(r) = "mac#anth_airlock_int"
 fun llint_add{a,b:int | ADD64_FITS(a,b)}(
     a: llint(a),
     b: llint(b)

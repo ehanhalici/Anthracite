@@ -11,6 +11,18 @@ staload "foundation/doc_pixel.sats"
 
 implement{} llint_of_int{v}(v) = g1int2int_int_llint(v)
 
+implement{} docpx_offset{a}{b}(y, from) = let
+    val off = llint_sub(y, from)
+in
+    (* clamp: a y more than 2^30 pixels above or below the view is outside every window *)
+    if off > 1073741824LL then
+        1073741824
+    else if llint_add(off, 1073741824LL) < 0LL then
+        arith_sub(0, 1073741824)
+    else
+        int_of_llint(off)
+end
+
 implement{} docpx_rows{r,h}(rows, lh) = let
     prval pf = mul_make{r,h}()
     prval () = arith_mul_nat_bound{DOC_PX_ROWS,DOC_PX_ROW}(pf)

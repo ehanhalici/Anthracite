@@ -2,7 +2,7 @@ fun node_covering_impl{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     y: int,
     oy: int,
-    scroll: int
+    scroll: DocYD
 ): Option_vt(int) = let
     val sn = doc_node_count(d)
     val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
@@ -14,39 +14,6 @@ end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
 
-fun clicked_source_row{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
-    d: !DocOf(nD1, tD1),
-    line: int(l),
-    docy: int,
-    lh: PxSumNat
-): @(int, int) = let
-    val start = doc_line_start(d, line)
-    val finish =
-        if line + 1 < doc_nlines(d) then
-            doc_line_start(d, line + 1)
-        else
-            doc_text_len(d)
-    val width = doc_get_wrap(d)
-    val row =
-        if width > 0 andalso igt(lh, 0) then
-            (* clamp: a click above the document top (y above the first row of line 0) lands on the first row *)
-            idiv(imax(0, isub(docy, doc_line_y(d, line))), lh)
-        else
-            0
-    val row_start =
-        if width > 0 then
-            doc_advance_cps(d, start, finish, imul(row, width))
-        else
-            start
-    val row_finish =
-        if width > 0 then
-            doc_advance_cps(d, row_start, finish, width)
-        else
-            finish
-in
-    @(row_start, row_finish)
-end
-
 fun click_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -56,14 +23,14 @@ fun click_doc{nD1,tD1:nat}(
     ox: PxSumNat,
     pw: Px,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
     hitk: &NodeKind >> _,
     hiti: &int >> _
 ): void = let
-    val docy = iadd(isub(y, oy), scroll)
+    val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val line = line_at_y_fast(d, docy, lh)
     val colx = doc_text_colx(f, r, d, ox, pw)
     val arr_min = gutter_num_end_x(f, r, colx)
@@ -85,7 +52,6 @@ fun click_doc{nD1,tD1:nat}(
     val hk = link_kind(d, ni)
     val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))
     val () = (hitk := hk; hiti := ni)
-    val @(rst, ren) = clicked_source_row(d, line, docy, lh)
 in
     if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw)
     then (
@@ -144,7 +110,22 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
         in
             ()
         end else let
-            val () = click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti)
+            val () = click_doc(
+                f,
+                r,
+                doc,
+                x,
+                y,
+                ox,
+                pw,
+                oy,
+                llint_of_any_int(sc),
+                lh,
+                scratch,
+                keep,
+                hitk,
+                hiti
+            )
             prval () = fold@(ts)
         in
             ()
@@ -179,7 +160,7 @@ fun point_was_raw_m{i:nat} .<i>. (
             if is_view_read(viewmode) orelse not(doc_cursor_active(doc)) then
                 false
             else let
-                val docy = iadd(isub(y, oy), sc)
+                val docy = llint_of_any_int(y) - llint_of_any_int(oy) + llint_of_any_int(sc)
                 val line = line_at_y_fast(doc, docy, lh)
             in
                 not(doc_line_is_preview(doc, 0, line))

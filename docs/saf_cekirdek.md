@@ -406,6 +406,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `PX_MAX` (2^24 piksel); aşan kenar bu sınırda kesilir (`image_scaled`). Önceden çarpım `int` taşabilirdi.
   Sınırın altında ölçü ve çizim aynı. Yüklenen görselin kenarı önbellekte `ImagePx` (−1..8192), yazı
   sütununun genişliği yerleşim boyunca `PxNat`.
+- **Herhangi bir `int`'in 64 bite genişletilmesi (2026-12-16, kullanıcı onaylı):** `airlock.sats`
+  `llint_of_any_int`, sonucun 32 bit aralığında olduğunu söyler; dayanağı var olan `c_int_is_32_bits`
+  varsayımıdır (`tcb.toml`), yeni C yoktur. Fare, pencere ve bölme koordinatları belge hesabına böyle girer.
+- **Çizimde kaydırma 64 bit (2026-12-16, kullanıcı onaylı):** Satırın, düğümün ve tıklamanın belge içi yeri
+  `DocPx` üzerinde hesaplanır. Pencereye `docpx_offset` ile geçilir: görünüme uzaklığı 2^30 pikseli aşan bir yer
+  o uzaklıkta kesilir. Yakın yerlerde sonuç aynıdır.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

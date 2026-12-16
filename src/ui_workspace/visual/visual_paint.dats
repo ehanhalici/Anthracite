@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "core_runtime/performance.sats"
@@ -16,6 +17,7 @@ staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "ui_workspace/visual/visual_paint.sats"
 staload "ui_workspace/visual/visual_plan.sats"
+staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_decor.sats"
 staload "data_ast/syntax/ast.sats"
 
@@ -53,10 +55,7 @@ fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey):
 
 (* The top of a visual row in the window. *)
 fun row_y{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow, place: PaintPlace): int =
-    isub(
-        iadd(place.y, iadd(doc_line_y(d, row.line), iadd(row.top, imul(row.ordinal, row.height)))),
-        place.scroll
-    )
+    iadd(place.y, docpx_offset(visual_row_top(d, row), place.scroll))
 
 (* The projected bytes a paint covers. *)
 typedef RowRange = @{

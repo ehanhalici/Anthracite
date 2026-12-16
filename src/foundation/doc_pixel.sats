@@ -38,6 +38,15 @@ typedef DocPx = [v:nat | v <= DOC_PX_MAX] llint(v)
 (* A difference of two of them (a y relative to the scroll offset, a scroll step). *)
 typedef DocPxD = [v:int | ~DOC_PX_MAX <= v; v <= DOC_PX_MAX] llint(v)
 
+(* The y of a row or a block inside a document: its line's y and an offset inside that line, each a
+   document coordinate. *)
+typedef DocY = [v:nat | v <= DOC_PX_MAX + DOC_PX_MAX] llint(v)
+(* A scroll offset a view is drawn at: any document y, or a step above the top. *)
+typedef DocYD = [v:int | ~(DOC_PX_MAX + DOC_PX_MAX) <= v; v <= DOC_PX_MAX + DOC_PX_MAX] llint(v)
+(* Where a document y is against another one (a scroll offset), as a window distance. *)
+stadef WINDOW_Y_MAX = 1073741824
+typedef WindowY = [v:int | ~WINDOW_Y_MAX <= v; v <= WINDOW_Y_MAX] int(v)
+
 (* The no-overflow conditions of the 64-bit operations, as arith.sats states them for int. *)
 stadef ADD64_FITS(a:int,b:int) = I64_MIN <= a + b && a + b <= I64_MAX
 stadef SUB64_FITS(a:int,b:int) = I64_MIN <= a - b && a - b <= I64_MAX
@@ -45,6 +54,13 @@ stadef MUL64_FITS(a:int,b:int) = I64_MIN <= a * b && a * b <= I64_MAX
 
 (* The widening of an int: the same value as an llint (the prelude's g1int2int_int_llint). *)
 fun{} llint_of_int{v:int}(v: int(v)):<> llint(v)
+
+(* y - from as a window distance: exact within WINDOW_Y_MAX, else that far off, which no window
+   reaches. *)
+fun{} docpx_offset
+    {a:nat | a <= DOC_PX_MAX + DOC_PX_MAX}
+    {b:int | ~(DOC_PX_MAX + DOC_PX_MAX) <= b; b <= DOC_PX_MAX + DOC_PX_MAX}
+(y: llint(a), from: llint(b)):<> WindowY
 
 (* rows * line height for a row count of at most DOC_PX_ROWS and a line height of at most
    DOC_PX_ROW: at most DOC_PX_ROWS * DOC_PX_ROW = 2^57 by the product lemma of arith.sats. *)

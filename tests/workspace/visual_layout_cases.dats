@@ -43,7 +43,7 @@ staload "data_image/img_common.sats"
 #include "support/test_text_scan.hats"
 
 (* Where these cases paint: the text at (20, 20) of a view 440 high. *)
-fun test_place(): PaintPlace = @{x = 20, y = 20, scroll = 0, h = 440}
+fun test_place(): PaintPlace = @{x = 20, y = 20, scroll = 0LL, h = 440}
 
 (* Selection fill as read back from GL: RGB bytes of col_sel() (RGBA, red in the top byte). *)
 fun sel_channel{s:nat | s < 32}(shift: int s): int =
@@ -152,7 +152,7 @@ fun selection{nD1,tD1:nat}(
     val () = doc_set_caret_extend(d, endpos)
     val () = rend_begin(r, 640, 480)
     var scratch = buf_make(256)
-    val () = visual_draw_selection(f, r, d, 20, 20, 0, scratch)
+    val () = visual_draw_selection(f, r, d, 20, 20, 0LL, scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)
     val () = font_gl_read_pixels(image, 128, 128)
@@ -168,8 +168,8 @@ end
 fun caret{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): Nat = let
     var scratch = buf_make(256)
     val () = doc_set_caret_move(d, 0)
-    val click = visual_click_source(f, d, 20, 20, 20, 20, 0, lh, scratch)
-    val point = visual_caret_point(f, d, 20, 20, 0, lh, scratch)
+    val click = visual_click_source(f, d, 20, 20, 20, 20, 0LL, lh, scratch)
+    val point = visual_caret_point(f, d, 20, 20, 0LL, lh, scratch)
     val () = buf_free(scratch)
 in
     test_miss(ieq(click, 0) andalso ieq(point.x, 20) andalso ieq(point.y, 20))
@@ -185,9 +185,9 @@ fun font_scope{nD1,tD1:nat}(
     var scratch = buf_make(256)
     val old = font_get_px(f)
     val () = doc_set_caret_move(d, 2)
-    val expected = visual_caret_point(f, d, 20, 20, 0, lh, scratch)
+    val expected = visual_caret_point(f, d, 20, 20, 0LL, lh, scratch)
     val () = font_set_px(f, 48)
-    val actual = visual_caret_point(f, d, 20, 20, 0, font_line_h(f), scratch)
+    val actual = visual_caret_point(f, d, 20, 20, 0LL, font_line_h(f), scratch)
     val restored =
         ieq(font_get_px(f), 48) andalso ieq(expected.x, actual.x) andalso ieq(expected.y, actual.y)
     val pixels = selection(f, r, d, font_line_h(f), endpos)
@@ -389,6 +389,26 @@ fun byte_at_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
 
+(* A view scrolled further than an int holds: the caret's row is far above it, and a click, below
+   the text, lands on the last line. *)
+fun scroll_past_int_case(f: !Font, r: !Rend): Nat = let
+    var d: Doc = doc_open()
+    val b = bytes("bir\niki\n")
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = buf_free(b)
+    val () = doc_set_caret_move(d, 0)
+    val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
+    val height = doc_layout_mode(d, font_document_line_px(f, font_line_h(f)), 0, 280)
+    var scratch = buf_make(64)
+    val point = visual_caret_point(f, d, 0, 20, 5000000000LL, 24, scratch)
+    val click = visual_click_source(f, d, 0, 20, 0, 20, 5000000000LL, 24, scratch)
+    val () = buf_free(scratch)
+    val () = doc_free(d)
+    val () = println!("event=scroll_past_int y=", point.y, " click=", click, " height=", height)
+in
+    test_miss(ieq(point.y, ~1073741804)) + test_miss(ieq(click, 8))
+end
+
 fun folding_and_task(f: !Font, r: !Rend): Nat = let
     var d: Doc = doc_open()
     val b = bytes("# Baslik 1\nParagraf 1\n\nParagraf 2\n# Baslik 2\n- [ ] Gorev 1\n")
@@ -398,7 +418,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
     val h_orig = doc_layout_mode(d, lh, 0, 280)
     val n0 = (
-        case+ node_covering(d, 5, 0, 0) of
+        case+ node_covering(d, 5, 0, 0LL) of
           ~Some_vt(x) => x
         | ~None_vt() => ~1
     )
@@ -417,7 +437,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val ok_unfold = ieq(h_restored, h_orig) andalso igt(doc_line_step(d, 1), 0)
     val task_y = iadd(doc_line_y(d, 5), idiv(lh, 2))
     val n_task = (
-        case+ node_covering(d, task_y, 0, 0) of
+        case+ node_covering(d, task_y, 0, 0LL) of
           ~Some_vt(x) => x
         | ~None_vt() => ~1
     )
@@ -604,8 +624,8 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val () = performance_reset()
     val dlen2 = doc_text_len(d)
     val second = visual_draw_slice(f, r, d, 0, dlen2, test_place(), 0xFFFFFFFFu, scratch)
-    val at = visual_click_source(f, d, 20, 20, 20, 20, 0, 24, scratch)
-    val point = visual_caret_point(f, d, 20, 20, 0, 24, scratch)
+    val at = visual_click_source(f, d, 20, 20, 20, 20, 0LL, 24, scratch)
+    val point = visual_caret_point(f, d, 20, 20, 0LL, 24, scratch)
     val shared = performance_value(PERF_SHAPE_CALLS) = 0ULL andalso ieq(first, second)
     val calls = performance_value(PERF_SHAPE_CALLS)
     val () = println!("event=owned_row_plans first=", first, " second=", second, " shapes=", calls)
@@ -783,10 +803,10 @@ fun hang_points{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): Nat = let
     val colx = 20
-    val start = visual_offset_point(f, d, row.start, colx, 20, 0, scratch)
-    val after = visual_offset_point(f, d, blanks, colx, 20, 0, scratch)
+    val start = visual_offset_point(f, d, row.start, colx, 20, 0LL, scratch)
+    val after = visual_offset_point(f, d, blanks, colx, 20, 0LL, scratch)
     val hit =
-        visual_click_source(f, d, iadd(start.x, 1), iadd(start.y, 2), colx, 20, 0, 24, scratch)
+        visual_click_source(f, d, iadd(start.x, 1), iadd(start.y, 2), colx, 20, 0LL, 24, scratch)
     val () = println!(
         "event=hanging_indent_points indent=",
         row.indent,
@@ -1509,7 +1529,7 @@ end
 
 fun covering_kind{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, k: NodeKind): bool = let
     val node = (
-        case+ node_covering(d, y, 0, 0) of
+        case+ node_covering(d, y, 0, 0LL) of
           ~Some_vt(x) => x
         | ~None_vt() => ~1
     )
@@ -1811,7 +1831,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = doc_set_caret_extend(d, 13)
     val () = rend_begin(r, 640, 480)
     var scratch = buf_make(256)
-    val () = visual_draw_selection(f, r, d, 20, 20, 0, scratch)
+    val () = visual_draw_selection(f, r, d, 20, 20, 0LL, scratch)
     val () = buf_free(scratch)
     val () = rend_flush(r)
     val image = buf_make(WORD16_MODULUS)
@@ -2134,7 +2154,7 @@ implement native_visual_layout_cases(f, r) = let
     val markup = markdown(f, r)
     val hard = hard_lines(f, r) + crlf_and_guards(f, r)
     val nav = navigation(f, r)
-    val fold = folding_and_task(f, r) + math_geometry(f, r)
+    val fold = folding_and_task(f, r) + scroll_past_int_case(f, r) + math_geometry(f, r)
     val lp = live_preview_heading_selection(f, r)
     val errors = body + markup + hard + nav + fold + lp
     val () = doc_free(d)

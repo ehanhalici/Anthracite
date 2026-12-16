@@ -2,6 +2,7 @@ staload "mem.sats"
 staload "foundation/instant.sats"
 staload "foundation/int_kinds.sats"
 staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "flag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
@@ -376,7 +377,7 @@ fun caret_xy{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
     cx: &int >> _,
@@ -444,7 +445,7 @@ typedef ReadView = @{
     y = int,
     w = int,
     h = int,
-    scroll = int,
+    scroll = DocYD,
     column = TextColumn,
     lh = PxSumNat
 }
@@ -464,7 +465,7 @@ fun prepare_document_layout{nD1,tD1:nat}(
     viewmode: ViewMode
 ): [h:nat] int(h)
 (* The node covering y, scanning from the first node: None when no node covers it. *)
-fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: int): Option_vt(int)
+fun node_covering{nD1,tD1:nat}(d: !DocOf(nD1, tD1), y: int, oy: int, scroll: DocYD): Option_vt(int)
 fun draw_nodes{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
@@ -473,7 +474,7 @@ fun draw_nodes{nD1,tD1:nat}{i:int}(
     oy: int,
     pw: Px,
     ph: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,

@@ -6,7 +6,7 @@ fun draw_selection{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     scratch: &Buf >> _
 ): void =
     if visual_layout_refresh(f, r, d) then
@@ -52,7 +52,7 @@ fun draw_caret{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     shape: CaretShape,
     scratch: &Buf >> _
@@ -71,17 +71,20 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
     d: !DocOf(nD1, tD1),
     lo: int(l),
     hi: int(h),
-    target_y: int
+    target_y: DocYD
 ): [r:int | l <= r; r <= h] int(r) =
     if lo < hi then let
         prval () = doc_bounds(d)
         val mid = bsearch_mid_lt(lo, hi)
-        val y = doc_node_y_at(d, mid)
-        val h = doc_node_height_at(d, mid)
         val known = doc_visual_node_bottom(d, mid)
-        val bottom = if known.found then known.value else iadd(y, h)
+        val bottom = (
+            if known.found then
+                llint_of_any_int(known.value)
+            else
+                doc_node_top_at(d, mid) + doc_node_extent_at(d, mid)
+        ): DocYD
     in
-        if ilt(bottom, target_y) then
+        if bottom < target_y then
             find_first_vis_m(d, mid + 1, hi, target_y)
         else
             find_first_vis_m(d, lo, mid, target_y)
@@ -92,7 +95,7 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
 fun find_first_vis{nD1,tD1:nat}{h:nat}(
     d: !DocOf(nD1, tD1),
     hi: int(h),
-    target_y: int
+    target_y: DocYD
 ): [r:nat | r <= h] int(r) =
     if hi <= doc_node_count(d) then
         find_first_vis_m(d, 0, hi, target_y)
@@ -121,7 +124,7 @@ implement first_vis_node(d, scroll) = let
 in
     if ile(n, 0) then
         0
-    else if ile(scroll, 0) then
+    else if scroll <= 0LL then
         0
     else let
         val raw_idx = find_first_vis(d, n, scroll)
@@ -151,7 +154,7 @@ in
     if not(ige(fl, 0) andalso ilt(fl, doc_nlines(d))) then
         ()
     else let
-        val fy = isub(iadd(view.y, doc_line_y(d, fl)), view.scroll)
+        val fy = iadd(view.y, docpx_offset(doc_line_top(d, fl), view.scroll))
         val fh = imax(view.lh, doc_line_step(d, fl))
         val () = rend_rect(r, view.column.x, fy, view.column.w, fh, col_flash_line())
         val wcol = col_flash_word()
@@ -264,7 +267,7 @@ fun draw_guide_at{nD1,tD1:nat}(
     p: int,
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     yy: int,
     step: int,
     scratch: &Buf >> _
@@ -293,7 +296,7 @@ fun draw_guides_m
     indent: int(s),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     yy: int,
     step: int,
     scratch: &Buf >> _
@@ -334,7 +337,7 @@ fun draw_line_guides{nD1,tD1:nat}(
     indent: IndentSpaces,
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     yy: int,
     step: int,
     scratch: &Buf >> _
@@ -375,7 +378,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     line: int(l),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     ph: int,
     caret: GutterCaret,
     guides: GuideMode,
@@ -385,7 +388,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     val step = doc_line_step(d, line)
 in
     if step > 0 then let
-        val yy = isub(iadd(oy, doc_line_y(d, line)), scroll)
+        val yy = iadd(oy, docpx_offset(doc_line_top(d, line), scroll))
     in
         if ilt(yy, isub(oy, step)) orelse igt(yy, iadd(oy, ph)) then
             ()
@@ -410,7 +413,7 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     en: int(n),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     ph: int,
     caret: GutterCaret,
     guides: GuideMode,
@@ -445,7 +448,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     colx: int,
     oy: int,
     ph: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     caret: GutterCaret,
     guides: GuideMode,
@@ -456,7 +459,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
     val first = line_at_y_fast(d, scroll, lh)
     val start_li = (if first > 0 then first - 1 else 0): [k:nat | k < DOC_LINE_MAX] int(k)
-    val past = line_at_y_fast(d, iadd(scroll, ph), lh) + 2
+    val past = line_at_y_fast(d, scroll + llint_of_any_int(ph), lh) + 2
     val end_li = (if n < past then n else past): [k:nat | k <= DOC_LINE_MAX] int(k)
 in
     if start_li <= end_li then
@@ -487,7 +490,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     oy: int,
     pw: Px,
     ph: int,
-    scroll: int,
+    top: int,
     lh: PxSumNat,
     vault: !Buf,
     c: &Cache >> _,
@@ -501,6 +504,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     look: EditorLook
 ): void = let
     val colx = column.x
+    val scroll = llint_of_any_int(top)
     val () = rend_clip_push(r, ox, oy, pw, ph)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
     val caret: GutterCaret =
@@ -531,7 +535,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     val () = rend_clip_pop(r)
 in
     if igt(height, ph) then
-        ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, scroll, shover, sdrag)
+        ui_scroll_bar(r, ox + pw - 8, oy, 8, ph, Vertical, height, ph, top, shover, sdrag)
     else
         ()
 end
@@ -548,7 +552,7 @@ fun read_view_scope{nD1,tD1:nat}(
 ): EmbedWorkScope = let
     val line =
         if doc_layout_cache_height(d) > 0 then
-            line_at_y_fast(d, scroll, lh)
+            line_at_y_fast(d, llint_of_any_int(scroll), lh)
         else
             ~1
 in

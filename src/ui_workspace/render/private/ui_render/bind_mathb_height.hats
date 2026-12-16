@@ -620,9 +620,14 @@ fun bsearch_mid_lt{l:nat}{h:int | l < h; h <= SZ_MAX}(
 ): [m:int | l <= m; m < h] int(m) = l + half(h - l)
 
 (* The last line at or above docy among [lo, hi], or best: at most hi, or best itself. *)
-fun line_y_bsearch_m{nD1,tD1:nat}{l,h,b:int | l >= 0; b >= 0; l <= h + 1; h <= SZ_MAX} .<h-l+1>. (
+fun line_y_bsearch_m
+    {nD1,tD1:nat}
+    {v:int}
+    {l,h,b:int | l >= 0; b >= 0; l <= h + 1; h <= SZ_MAX}
+    .<h-l+1>.
+(
     d: !DocOf(nD1, tD1),
-    docy: int,
+    docy: llint(v),
     lo: int(l),
     hi: int(h),
     best: int(b)
@@ -631,9 +636,8 @@ fun line_y_bsearch_m{nD1,tD1:nat}{l,h,b:int | l >= 0; b >= 0; l <= h + 1; h <= S
         best
     else let
         val mid = bsearch_mid(lo, hi)
-        val ly = doc_line_y(d, mid)
     in
-        if ile(ly, docy) then
+        if doc_line_top(d, mid) <= docy then
             line_y_bsearch_m(d, docy, mid + 1, hi, mid)
         else
             line_y_bsearch_m(d, docy, lo, mid - 1, best)

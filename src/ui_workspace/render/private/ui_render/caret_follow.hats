@@ -17,28 +17,39 @@ datatype FollowEdge =
     | EdgeBottom
 
 fun follow_edge(top: int, ph: int, row: VisualRowSpan): FollowEdge =
-    if ilt(row.y, top) then
+    if row.y < llint_of_any_int(top) then
         EdgeTop
-    else if igt(iadd(row.y, row.height), iadd(top, ph)) then
+    else if row.y + llint_of_int(row.height) > llint_of_any_int(top) + llint_of_any_int(ph) then
         EdgeBottom
     else
         EdgeInside
 
 (* The least move that shows the row: on the edge it was past (a row taller than the pane
    shows its top). *)
-fun edge_top(edge: FollowEdge, top: int, ph: int, row: VisualRowSpan): int =
+fun edge_top(edge: FollowEdge, top: int, ph: int, row: VisualRowSpan): DocYD =
     case+ edge of
-    | EdgeInside() => top
+    | EdgeInside() => llint_of_any_int(top)
     | EdgeTop() => row.y
-    | EdgeBottom() => imin(row.y, isub(iadd(row.y, row.height), ph))
+    | EdgeBottom() => let
+            val bottom = row.y + llint_of_int(row.height) - llint_of_any_int(ph)
+        in
+            if row.y < bottom then row.y else bottom
+        end
 
 (* The scroll range of the drawn document, as draw_document_scrolled_ex clamps it. *)
-fun follow_clamp(top: int, height: int, lh: PxSumNat): int = let
-    (* clamp: a document shorter than one line has no scroll range *)
-    val most = imax(0, isub(height, lh))
+fun follow_clamp(top: DocYD, height: int, lh: PxSumNat): int = let
+    val most = llint_of_any_int(height) - llint_of_int(lh)
 in
-    (* clamp: a view above the document top shows the top *)
-    imin(most, imax(0, top))
+    (* clamp: a view above the document top shows the top; a document shorter than one line has no
+       scroll range *)
+    if top <= 0LL then
+        0
+    else if most <= 0LL then
+        0
+    else if top < most then
+        int_of_llint(top)
+    else
+        int_of_llint(most)
 end
 
 (* The work scope of a view whose top is `top`, anchored on `line` (embed_work.hats): the
@@ -84,7 +95,7 @@ fun follow_settled{nD1,tD1:nat}(
         if settled.found then
             edge_top(edge, shown, ph, settled)
         else
-            shown
+            llint_of_any_int(shown)
     val final = follow_clamp(wanted, height, lh)
     val () = work_set_scope(c, follow_scope(d, scope, row.line, final))
 in

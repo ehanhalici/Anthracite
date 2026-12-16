@@ -240,7 +240,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     hovy: int
 ): void = let
     val k = doc_node_kind_at(d, i)
-    val y = isub(iadd(view.y, doc_node_y_at(d, i)), view.scroll)
+    val y = iadd(view.y, docpx_offset(doc_node_top_at(d, i), view.scroll))
     val h = doc_node_height_at(d, i)
     val p_k = parent_kind(d, i)
     val in_read = doc_line_is_preview(
@@ -301,9 +301,9 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
 ): void =
     if i < nn then let
         prval () = doc_bounds(d)
-        val y = doc_node_y_at(d, i)
+        val bottom = view.scroll + llint_of_any_int(view.h) + 64LL
     in
-        if igt(y, iadd(view.scroll, iadd(view.h, 64))) then
+        if doc_node_top_at(d, i) > bottom then
             ()
         else let
             val () = draw_node(
@@ -426,7 +426,7 @@ fun caret_xy{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _,
     x: &int >> _,
@@ -440,5 +440,5 @@ fun caret_xy{nD1,tD1:nat}(
     end else let
         val () = x := colx
     in
-        y := isub(iadd(oy, doc_line_y(d, doc_line_of(d, doc_caret(d)))), scroll)
+        y := iadd(oy, docpx_offset(doc_line_top(d, doc_line_of(d, doc_caret(d))), scroll))
     end

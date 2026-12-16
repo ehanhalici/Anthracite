@@ -425,7 +425,7 @@ in
         val () = work_set_scope(cache, state.scope)
         val target_y =
             if visual_layout_refresh(f, r, doc) then let
-                val pt = visual_caret_point(f, doc, colx, 0, 0, line_height, scratch)
+                val pt = visual_caret_point(f, doc, colx, 0, 0LL, line_height, scratch)
             in
                 pt.y
             end else
@@ -644,7 +644,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
     y: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     i: int(i),
     nn: int(nD1),
     best: int
@@ -658,7 +658,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
             node_covering_m(d, y, oy, scroll, i + 1, nn, best)
         else let
             val sy = isub(
-                isub(iadd(oy, doc_node_y_at(d, i)), scroll),
+                iadd(oy, docpx_offset(doc_node_top_at(d, i), scroll)),
                 if is_kind(k, KEmbed) then 4 else 0
             )
             val h =

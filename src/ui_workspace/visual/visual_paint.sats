@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/doc_pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_paint.sats"
@@ -9,7 +10,7 @@ staload "core_render/render.sats"
 typedef PaintPlace = @{
     x = int,
     y = int,
-    scroll = int,
+    scroll = DocYD,
     h = int
 }
 
@@ -43,7 +44,7 @@ fun visual_draw_selection{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     scratch: &Buf >> _
 ): void
 fun visual_draw_band{nD1,tD1:nat}(

@@ -105,7 +105,7 @@ in
     draw_s(f, r, embed_text_x(f, x), y, "[Icerik bulunamadi]", col_muted())
 end
 
-extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: int): [i:nat] int(i)
+extern fun first_vis_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scroll: DocYD): [i:nat] int(i)
 (* The document's selection (when the view draws it) and its blocks, rows, images and embeds,
    from the first node in view to the clip's bottom; the caller holds the clip (sel_lines.hats). *)
 extern fun draw_read_view{nD1,tD1:nat}(
@@ -129,7 +129,7 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     child: !DocOf(nD2, tD2),
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     ph: int,
     scratch: &Buf >> _
@@ -157,7 +157,8 @@ fun draw_embed_contents{nD1,tD1:nat}(
 ): void = let
     val top = imax(y, viewport_y)
     val bottom = imin(iadd(y, height), iadd(viewport_y, viewport_h))
-    val scroll = iadd(doc_line_y(child, doc_line_of(child, target.start)), isub(top, y))
+    val scroll =
+        doc_line_top(child, doc_line_of(child, target.start)) + llint_of_any_int(isub(top, y))
     val view = @{
         x = x,
         y = top,
@@ -213,7 +214,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}(
         child,
         colx,
         content_y,
-        doc_line_y(child, doc_line_of(child, target.start)),
+        doc_line_top(child, doc_line_of(child, target.start)),
         view.lh,
         content_h,
         scratch

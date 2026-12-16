@@ -30,6 +30,8 @@
 #include "support/test_errors.hats"
 #include "common.hats"
 staload "airlock.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
 staload "foundation/pixel.sats"
 staload "mem.sats"
 staload "os/cstr.sats"
@@ -118,13 +120,13 @@ typedef Probe = @{
 
 fun probe_doc{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), sc: int, e: &Env): Probe = let
     val row = visual_caret_row(d)
-    val point = visual_caret_point(f, d, 0, 0, 0, e.lh, e.scratch)
+    val point = visual_caret_point(f, d, 0, 0, 0LL, e.lh, e.scratch)
 in
     @{
         found = row.found,
         scroll = sc,
         line = row.line,
-        y = row.y,
+        y = docpx_offset(row.y, 0LL),
         height = row.height,
         paint = point.y,
         documentHeight = doc_layout_cache_height(d),

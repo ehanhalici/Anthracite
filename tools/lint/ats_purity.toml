@@ -450,9 +450,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 9
 "src/ui_workspace/application" = 173
 "src/ui_workspace/common" = 3
-"src/ui_workspace/render" = 153
+"src/ui_workspace/render" = 127
 "src/ui_workspace/tabs" = 13
-"src/ui_workspace/visual" = 44
+"src/ui_workspace/visual" = 23
 "src/ui_workspace/widgets" = 31
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.

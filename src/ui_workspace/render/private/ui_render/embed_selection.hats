@@ -108,11 +108,11 @@ typedef EmbedHitBox = @{
     y = int,
     width = int,
     textw = PxPos,
-    scroll = int,
+    scroll = DocYD,
     lh = PxSumNat
 }
 
-fun embed_hit_box_of(box: EmbedBox, scroll: int, lh: PxSumNat): EmbedHitBox =
+fun embed_hit_box_of(box: EmbedBox, scroll: DocYD, lh: PxSumNat): EmbedHitBox =
     @{x = box.x, y = box.contenty, width = box.colw, textw = box.textw, scroll = scroll, lh = lh}
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
@@ -145,7 +145,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
         cache
     )
     val target = embedded_target(child, embed_scope(parent, node), anchor)
-    val scroll = doc_line_y(child, doc_line_of(child, target.start))
+    val scroll = doc_line_top(child, doc_line_of(child, target.start))
     val content_h = embedded_target_height(child, target, box.lh)
     val hit_y = imin(isub(iadd(box.y, content_h), 1), imax(box.y, y))
     val raw = visual_click_source(
@@ -241,7 +241,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     ox: PxSumNat,
     width: Px,
     top: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat
 ): EmbedHitBox =
     embed_hit_box_of(
@@ -253,7 +253,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             ox,
             width,
             doc_text_colx(f, r, parent, ox, width),
-            isub(iadd(top, doc_node_y_at(parent, nx)), scroll),
+            iadd(top, docpx_offset(doc_node_top_at(parent, nx), scroll)),
             doc_node_height_at(parent, nx),
             lh
         ),
@@ -339,7 +339,7 @@ fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     ox: PxSumNat,
     width: Px,
     top: int,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -368,7 +368,7 @@ fun select_document{nD1,tD1:nat}(
     y: int,
     ox: PxSumNat,
     width: Px,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -434,7 +434,21 @@ fun select_tab{n:nat} .<n>. (
     | TNil() => false
     | TCons(doc, path, title, scroll, rest) =>
         if ieq(index, 0) then
-            select_document(f, r, doc, x, y, ox, width, scroll, lh, vault, cache, scratch, extend)
+            select_document(
+                f,
+                r,
+                doc,
+                x,
+                y,
+                ox,
+                width,
+                llint_of_any_int(scroll),
+                lh,
+                vault,
+                cache,
+                scratch,
+                extend
+            )
         else
             select_tab(
                 f,

@@ -76,7 +76,7 @@ fun link_drawn_at{n,t:nat}{k:nat | k < n}(
     top: int,
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     scratch: &Buf >> _
 ): LinkUnder(n) = let
     val first = visual_offset_point(f, d, doc_node_start_at(d, k), colx, oy, scroll, scratch)
@@ -115,7 +115,7 @@ fun link_under_before{n,t:nat}(
     top: int,
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     scratch: &Buf >> _
 ): LinkUnder(n) = let
     val k = link_before_run(d, doc_node_count(d), offset, 0, ~1)
@@ -135,7 +135,7 @@ fun link_under{n,t:nat}(
     y: int,
     colx: int,
     oy: int,
-    scroll: int,
+    scroll: DocYD,
     lh: int,
     scratch: &Buf >> _
 ): LinkUnder(n) = let
@@ -170,7 +170,7 @@ fun link_press_doc{n,t:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     scratch: &Buf >> _
 ): bool = let
@@ -208,7 +208,7 @@ fun link_press_m{i:nat} .<i>. (
     | TNil() => false
     | TCons(doc, _, _, scroll, rest) =>
         if idx = 0 then
-            link_press_doc(f, r, doc, x, y, ox, oy, pw, scroll, lh, scratch)
+            link_press_doc(f, r, doc, x, y, ox, oy, pw, llint_of_any_int(scroll), lh, scratch)
         else
             link_press_m(f, r, rest, idx - 1, x, y, ox, oy, pw, lh, scratch)
 

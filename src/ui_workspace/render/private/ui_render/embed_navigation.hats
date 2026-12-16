@@ -90,13 +90,13 @@ fun prefer_nested_link{nD1,tD1:nat}(
 typedef EmbedProbe(n:int) = [k:int | ~1 <= k; k < n] @{
     node = int(k),
     hit = EmbedLinkHit,
-    scroll = int
+    scroll = DocYD
 }
 
 fun embed_probe_hit(
     hit: EmbedLinkHit,
-    scroll: int
-): @{node = int(~1), hit = EmbedLinkHit, scroll = int} = @{node = ~1, hit = hit, scroll = scroll}
+    scroll: DocYD
+): @{node = int(~1), hit = EmbedLinkHit, scroll = DocYD} = @{node = ~1, hit = hit, scroll = scroll}
 
 fun embed_link_inline{nD1,tD1:nat}(
     f: !Font,
@@ -105,7 +105,7 @@ fun embed_link_inline{nD1,tD1:nat}(
     box: EmbedHitBox,
     x: int,
     y: int,
-    scroll: int,
+    scroll: DocYD,
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
@@ -126,9 +126,9 @@ fun embed_link_probe{nD1,tD1:nat}(
     scratch: &Buf >> _
 ): EmbedProbe(nD1) =
     if not(target.found) then
-        embed_probe_hit(link_hit_none(), 0)
+        embed_probe_hit(link_hit_none(), 0LL)
     else let
-        val scroll = doc_line_y(doc, doc_line_of(doc, target.start))
+        val scroll = doc_line_top(doc, doc_line_of(doc, target.start))
         val height = embedded_target_height(doc, target, box.lh)
         val inside =
             ige(x, box.x)
@@ -168,7 +168,7 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     parent: !DocOf(nD1, tD1),
     node: int(nx),
     box: EmbedHitBox,
-    scroll: int
+    scroll: DocYD
 ): EmbedHitBox =
     embed_hit_box_of(
         embed_box(
@@ -179,7 +179,7 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
             box.x,
             box.width,
             embed_text_x(f, box.x),
-            isub(iadd(box.y, doc_node_y_at(parent, node)), scroll),
+            iadd(box.y, docpx_offset(doc_node_top_at(parent, node), scroll)),
             doc_node_height_at(parent, node),
             box.lh
         ),

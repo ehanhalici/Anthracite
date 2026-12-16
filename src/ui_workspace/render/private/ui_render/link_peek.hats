@@ -62,7 +62,7 @@ fun link_spot_embed{n,t:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -112,7 +112,7 @@ fun link_spot_doc{n,t:nat}(
     ox: PxSumNat,
     oy: int,
     pw: Px,
-    scroll: int,
+    scroll: DocYD,
     lh: PxSumNat,
     vault: !Buf,
     cache: &Cache >> _,
@@ -162,7 +162,7 @@ fun link_spot_m{i:nat} .<i>. (
                 ox,
                 oy,
                 pw,
-                scroll,
+                llint_of_any_int(scroll),
                 lh,
                 vault,
                 cache,
@@ -438,12 +438,17 @@ fun peek_doc_selected{nD1,tD1:nat}(child: !DocOf(nD1, tD1)): bool =
 typedef PeekText = @{
     colx = int,
     top = int,
-    scroll = int,
+    scroll = DocYD,
     lh = int
 }
 
 fun peek_text_at(f: !Font, box: PeekFrame, laid: PeekLaid): PeekText =
-    @{colx = embed_text_x(f, box.x), top = box.y + PEEK_PAD, scroll = laid.scroll, lh = laid.lh}
+    @{
+        colx = embed_text_x(f, box.x),
+        top = box.y + PEEK_PAD,
+        scroll = llint_of_any_int(laid.scroll),
+        lh = laid.lh
+    }
 
 (* The caret moved to the offset under (x, y), the selection extended to it, or the word
    there selected (the caret alone where there is no word). *)
@@ -805,7 +810,7 @@ fun peek_view(
         y = top,
         w = bw,
         h = inner,
-        scroll = laid.scroll,
+        scroll = llint_of_any_int(laid.scroll),
         column = @{x = embed_text_x(f, bx), w = width},
         lh = laid.lh
     }

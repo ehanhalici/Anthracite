@@ -468,7 +468,7 @@ fun peek_point_of(f: !Font, a: !App, at: int): @(Px, Px) =
                         at,
                         embed_text_x(f, box.x),
                         arith_add(box.y, 8),
-                        laid.scroll,
+                        llint_of_any_int(laid.scroll),
                         scratch
                     )
                 | PeekNoteImage(_, _, _, _) => @{x = 0, y = 0}
@@ -1233,7 +1233,7 @@ fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a} .<a-b>. (
     widest: int,
     scratch: &Buf >> _
 ): int = let
-    val p = visual_offset_point(f, d, at, 0, 0, 0, scratch)
+    val p = visual_offset_point(f, d, at, 0, 0, 0LL, scratch)
     val far = imax(widest, p.x)
 in
     if at <= first then
@@ -1258,8 +1258,8 @@ in
         @(0, 0, 0)
     else if arith_sub(next, first) > 1 then let
         val last = arith_sub(next, 2)
-        val top = visual_offset_point(f, d, first, 0, 0, 0, scratch)
-        val bottom = visual_offset_point(f, d, last, 0, 0, 0, scratch)
+        val top = visual_offset_point(f, d, first, 0, 0, 0LL, scratch)
+        val bottom = visual_offset_point(f, d, last, 0, 0, 0LL, scratch)
         val widest = peek_line_widest(f, d, first, last, 0, scratch)
     in
         @(top.y, bottom.y, widest)
@@ -1443,7 +1443,7 @@ fun peek_row_bottom{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     p: int,
     row: PxNat,
-    scroll: int,
+    scroll: DocYD,
     scratch: &Buf >> _
 ): int = let
     val point = visual_offset_point(f, d, p, 0, row, scroll, scratch)
@@ -1468,8 +1468,8 @@ fun peek_rows_apart{nD1,tD1:nat}{k,n:nat | k <= n; n <= DOC_LINE_MAX} .<n-k>. (
         true
     else let
         val next = doc_line_start(d, arith_add(k, 1))
-        val bottom = peek_row_bottom(f, d, peek_line_break(next), row, 0, scratch)
-        val top = visual_offset_point(f, d, next, 0, 0, 0, scratch)
+        val bottom = peek_row_bottom(f, d, peek_line_break(next), row, 0LL, scratch)
+        val top = visual_offset_point(f, d, next, 0, 0, 0LL, scratch)
     in
         if igt(bottom, top.y) then let
             val () = println!(
@@ -1511,8 +1511,8 @@ fun peek_rows_held{nD1,tD1:nat}(
     var scratch = buf_make(256)
     val apart = peek_rows_apart(f, d, row, 0, doc_nlines(d), scratch)
     val end_break = peek_line_break(doc_text_len(d))
-    val last = peek_row_bottom(f, d, end_break, row, 0, scratch)
-    val shown = peek_row_bottom(f, d, end_break, row, laid.scroll, scratch)
+    val last = peek_row_bottom(f, d, end_break, row, 0LL, scratch)
+    val shown = peek_row_bottom(f, d, end_break, row, llint_of_any_int(laid.scroll), scratch)
     val () = buf_free(scratch)
 in
     @{
