@@ -421,6 +421,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     aşan belgede iki uzunluk birlikte yarılanır; hata rayın bir pikselinden küçüktür.
   - Oturum dosyası biçimini korur: 2^31 - 1'i aşan kaydırma o sayıyla yazılır.
   - Satırın, düğümün ve gömülü belgenin pencereye verilen boyu `docpx_height` ile 2^30 pikselde kesilir.
+- **Yerleşimin bozuk ya da sınır dışı kayıtları (2026-12-16):**
+  - Yeniden yerleşim sınır dışı bir kayda rastlarsa kısmi sonucu bırakır, belgeyi baştan yerleştirir.
+  - Görsel dizin (düğüm altları) `int` tutar: 2^31 - 1'i geçen düğümden sonrası dizine girmez
+    (`visual_index ... beyond_int`), arama o düğümlerde 64 bitlik tabloyu okur. Dizini büyütmek her belgede
+    düğüm başına 4 bayt harcardı.
+  - Bir satırın görsel satır sayısı baytlarının izin verdiğini aşarsa sayı reddedilir (`beyond_line_bytes`)
+    ve boy metinden hesaplanır.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

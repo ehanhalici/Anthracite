@@ -1644,6 +1644,64 @@ in
     test_miss(ok)
 end
 
+(* The row copied n times at the end of the table. *)
+fun row_copies{n:nat} .<n>. (n: int(n), rows: &VisualRows >> _, row: VisualRow): bool =
+    if n = 0 then
+        true
+    else if visual_rows_append(rows, row) then
+        row_copies(n - 1, rows, row)
+    else
+        false
+
+(* A row table that gives the one-byte line five rows: more than its bytes can fill, so layout
+   rejects the count (beyond_line_bytes) and the line keeps the one row its text needs. *)
+fun rows_beyond_bytes_case(f: !Font, r: !Rend): Nat = let
+    var d: Doc = doc_open()
+    val b = bytes("a")
+    val () = doc_insert_buf(d, b, buf_len(b))
+    val () = buf_free(b)
+    val () = visual_layout_prepare(f, r, d, 400, ViewEdit)
+    val stored = (
+        case+ doc_visual_take(d) of
+        | ~None_vt() => false
+        | ~Some_vt(rows0) => let
+                var rows = rows0
+                val @(found, row) = visual_rows_at(rows, 0)
+                val copied = row_copies(4, rows, row)
+                val () = visual_rows_close_line(rows, 1)
+                val () = doc_visual_put(d, Some_vt(rows))
+            in
+                found andalso copied
+            end
+    ): bool
+    val count = doc_visual_line_rows(d, 0)
+    val within = doc_visual_line_rows_upto(d, 0, 5)
+    val beyond = doc_visual_line_rows_upto(d, 0, 2)
+    val _ = doc_layout_mode(d, 24, 0, 400)
+    val step = test_line_step(d, 0)
+    val ok =
+        stored
+            andalso ieq(count, 5)
+            andalso ieq(within, 5)
+            andalso ieq(beyond, 0)
+            andalso ieq(step, 24)
+    val () = println!(
+        "event=rows_beyond_bytes count=",
+        count,
+        " within=",
+        within,
+        " beyond=",
+        beyond,
+        " step=",
+        step,
+        " ok=",
+        ok
+    )
+    val () = doc_free(d)
+in
+    test_miss(ok)
+end
+
 (* A requested image side past PX_MAX (2^24) is rejected: the image keeps its natural height for
    that side (as with no height asked), a side within it is used as before. *)
 fun image_request_case(f: !Font, r: !Rend, root: !Buf): Nat = let
@@ -1752,6 +1810,7 @@ in
                 + image_request_case(f, r, root)
                 + image_past_bound_case(f, r, root)
                 + huge_line_case()
+                + rows_beyond_bytes_case(f, r)
         val removed = fs_unlink(buf_cstr(path))
         val closed = fs_rmdir(buf_cstr(root))
         val () = buf_free(path)
