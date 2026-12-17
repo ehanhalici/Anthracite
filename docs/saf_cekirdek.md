@@ -421,6 +421,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     aşan belgede iki uzunluk birlikte yarılanır; hata rayın bir pikselinden küçüktür.
   - Oturum dosyası biçimini korur: 2^31 - 1'i aşan kaydırma o sayıyla yazılır.
   - Satırın, düğümün ve gömülü belgenin pencereye verilen boyu `docpx_height` ile 2^30 pikselde kesilir.
+- **Sekme sayısının üst sınırı (2026-12-17, kullanıcı onaylı):** En çok `TABS_MAX` = 65 536 sekme açık
+  olur; sınır `TabList`'in `TCons` yapıcısında tiplidir. Sınırdayken yeni sekme, kopya ya da dolu listeye
+  yapılan açılış açılmaz, `event=tab_open status=rejected reason=tab_limit limit=65536` yazılır ve belge
+  bırakılır. Taşıma ve yerinde değiştirme sayıyı korur. Bu sınırla sekme sayacı ve sekme şeridinin sıra
+  yürüyüşleri kanıtlı. Aynı metni yazan iki `buf_length` günlüğü tek yardımcıdan geçer (metin aynı).
 - **Yerleşimin bozuk ya da sınır dışı kayıtları (2026-12-16):**
   - Yeniden yerleşim sınır dışı bir kayda rastlarsa kısmi sonucu bırakır, belgeyi baştan yerleştirir.
   - Görsel dizin (düğüm altları) `int` tutar: 2^31 - 1'i geçen düğümden sonrası dizine girmez

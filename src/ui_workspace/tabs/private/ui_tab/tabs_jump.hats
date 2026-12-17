@@ -66,7 +66,7 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (
                 if fitted then
                     ()
                 else
-                    println!("event=buf_length status=failed reason=length_outside_capacity")
+                    report_length_outside_capacity()
         in
             if fitted then 1 else 0
         end else

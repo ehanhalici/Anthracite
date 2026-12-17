@@ -1342,6 +1342,45 @@ in
     past + end_ok + top_ok + set_ok
 end
 
+(* A list of k tabs grown to TABS_MAX, each new tab in front. *)
+fun full_tabs{k:nat | k <= TABS_MAX} .<TABS_MAX-k>. (k: int(k), ts: TabList(k)): TabList(TABS_MAX) =
+    if k < TABS_MAX then
+        full_tabs(k + 1, TCons(doc_open(), buf_make(0), buf_make(0), 0LL, ts))
+    else
+        ts
+
+fun tab_path_is(ts: !Tabs, idx: int, want: string): bool = let
+    var path = buf_make(0)
+    val () = tabs_get_path(ts, idx, path)
+    val same = ieq(c_strcmp(buffer_c_string(path), want), 0)
+    val () = buf_free(path)
+in
+    same
+end
+
+(* TABS_MAX tabs fill the list: one more (added, or a copy) is not opened and the count stays;
+   a tab replaced in place or moved keeps the count, and after a close a tab opens again. *)
+fun tab_limit_contracts(): Nat = let
+    val full = full_tabs(0, TNil())
+    val first = tabs_replace(full, 0, doc_open(), make_path_buf("ilk.md"), buf_make(0))
+    val first_ok = check(ieq(tabs_len(first), 65536) andalso tab_path_is(first, 0, "ilk.md"))
+    val added = tabs_add(first, doc_open(), make_path_buf("fazla.md"), buf_make(0))
+    val add_ok =
+        check(ieq(tabs_len(added), 65536) andalso not(tab_path_is(added, 65535, "fazla.md")))
+    val copied = tabs_clone_tab(added, 0)
+    val copy_ok =
+        check(ieq(tabs_len(copied), 65536) andalso not(tab_path_is(copied, 65535, "ilk.md")))
+    val moved = tabs_move(copied, 0, 65535)
+    val move_ok = check(ieq(tabs_len(moved), 65536) andalso tab_path_is(moved, 65535, "ilk.md"))
+    val dropped = tabs_drop_saved(moved, 0, On)
+    val reopened = tabs_add(dropped, doc_open(), make_path_buf("yeni.md"), buf_make(0))
+    val reopen_ok =
+        check(ieq(tabs_len(reopened), 65536) andalso tab_path_is(reopened, 65535, "yeni.md"))
+    val () = tabs_free(reopened)
+in
+    first_ok + add_ok + copy_ok + move_ok + reopen_ok
+end
+
 fun history_contracts(): Nat = let
     var err: Nat = 0
     val p1 = make_path_buf("/v/dir/a.md");
@@ -1589,7 +1628,10 @@ fun run(pf: !Ingress | mode: string, root: string): Nat =
     else if ieq(c_strcmp(mode, "keymap"), 0) then
         keymap_contracts(pf | )
     else if ieq(c_strcmp(mode, "history"), 0) then
-        history_contracts() + tab_scroll_contracts() + scroll_bar_contracts()
+        history_contracts()
+            + tab_scroll_contracts()
+            + scroll_bar_contracts()
+            + tab_limit_contracts()
     else if ieq(c_strcmp(mode, "merge"), 0) then
         merge_contracts()
     else

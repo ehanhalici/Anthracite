@@ -66,7 +66,7 @@ in
     end
 end
 
-fun drop_head(doc: Doc, path: Buf, title: Buf, rest: Tabs): Tabs = let
+fun drop_head{n:nat}(doc: Doc, path: Buf, title: Buf, rest: TabList(n)): TabList(n) = let
     val () = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)
@@ -75,7 +75,7 @@ in
 end
 
 (* In place: the cell at i is replaced by the rest. *)
-fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int(i)): void =
+fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat | m <= n] TabList(m), i: int(i)): void =
     case+ ts of
     | TNil() => ()
     | @TCons(_, _, _, _, rest) =>
@@ -112,7 +112,7 @@ in
             end
 end
 
-fun tabs_append_at{n:nat} .<n>. (
+fun tabs_append_at{n:nat | n < TABS_MAX} .<n>. (
     ts: &TabList(n) >> TabList(n + 1),
     doc: Doc,
     path: Buf,
@@ -128,27 +128,31 @@ fun tabs_append_at{n:nat} .<n>. (
             ()
         end
 
-fun tabs_append_impl(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs = let
-    var cells = ts
-    val () = tabs_append_at(cells, doc, path, title, sc)
-in
-    cells
-end
+fun tabs_append_impl{n:nat}(ts: TabList(n), doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs =
+    if tabs_len(ts) < TABS_MAX then let
+        var cells = ts
+        val () = tabs_append_at(cells, doc, path, title, sc)
+    in
+        cells
+    end else let
+        val () = tabs_full_drop(doc, path, title)
+    in
+        ts
+    end
 
 implement tabs_append(ts, doc, path, title, sc) = tabs_append_impl(ts, doc, path, title, sc)
 
 implement tabs_add(ts, doc, path, title) = tabs_append_impl(ts, doc, path, title, 0LL)
 
-(* Tab idx gets the new document (scroll 0); past the end it is appended. *)
-fun tabs_replace_at{n,i:nat} .<n>. (
-    ts: &TabList(n) >> [m:nat] TabList(m),
+(* Tab idx gets the new document (scroll 0). *)
+fun tabs_replace_at{n,i:nat | i < n} .<n>. (
+    ts: &TabList(n) >> TabList(n),
     idx: int(i),
     doc: Doc,
     path: Buf,
     title: Buf
 ): void =
     case+ ts of
-    | ~TNil() => ts := TCons(doc, path, title, 0LL, TNil())
     | @TCons(d, p, t, sc, rest) =>
         if idx = 0 then let
             val () = doc_free(d)
@@ -168,10 +172,13 @@ fun tabs_replace_at{n,i:nat} .<n>. (
             ()
         end
 
+(* Past the end (or before the start) the document is appended. *)
 implement tabs_replace(ts, idx, doc, path, title) = let
     val i = tab_ix(idx)
 in
-    if i >= 0 then let
+    if i < 0 then
+        tabs_add(ts, doc, path, title)
+    else if i < tabs_len(ts) then let
         var cells = ts
         val () = tabs_replace_at(cells, i, doc, path, title)
     in

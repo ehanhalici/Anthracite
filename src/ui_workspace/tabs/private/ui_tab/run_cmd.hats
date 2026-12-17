@@ -342,7 +342,7 @@ in
     if fitted then
         ()
     else
-        println!("event=buf_length status=failed reason=length_outside_capacity")
+        report_length_outside_capacity()
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)
@@ -564,7 +564,7 @@ end
 
 (* In place: matching cells are unlinked and freed, the others kept. *)
 fun tabs_discard_at{n:nat} .<n>. (
-    ts: &TabList(n) >> [m:nat] TabList(m),
+    ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
     target: !Buf,
     kind: DiscardTarget
 ): void =

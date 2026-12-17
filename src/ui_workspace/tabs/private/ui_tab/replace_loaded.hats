@@ -60,10 +60,12 @@ in
     end
 end
 
-(* In place: unlinks cell i and returns it as a one-element list (TNil() past the end). *)
-fun tabs_detach_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int(i)): Tabs =
+(* In place: unlinks cell i (i < n) and returns it as a one-element list. *)
+fun tabs_detach_at{n,i:nat | i < n} .<n>. (
+    ts: &TabList(n) >> TabList(n - 1),
+    i: int(i)
+): TabList(1) =
     case+ ts of
-    | TNil() => TNil()
     | @TCons(_, _, _, _, rest) =>
         if i = 0 then let
             val tail = rest
@@ -80,90 +82,50 @@ fun tabs_detach_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), i: int
             one
         end
 
-implement tabs_detach(ts, i) = let
-    val k = tab_ix(i)
-in
-    if k >= 0 then let
-        var cells = ts
-        val one = tabs_detach_at(cells, k)
-    in
-        PAIR(one, cells)
-    end else
-        PAIR(TNil(), ts)
-end
-
-implement tabs_link(one, ts) =
-    case+ one of
-    | ~TNil() => ts
-    | ~TCons(doc, path, title, sc, rest) => let
-            val () = tabs_free(rest)
-        in
-            TCons(doc, path, title, sc, ts)
-        end
-
-(* In place: links one in front of position i (at the end past it), as tabs_link. *)
-fun tabs_insert_at{n,k,i:nat} .<n>. (
-    ts: &TabList(n) >> [m:nat] TabList(m),
+(* In place: one goes in front of position i (i <= n). *)
+fun tabs_insert_at{n,i:nat | i <= n; n < TABS_MAX} .<n>. (
+    ts: &TabList(n) >> TabList(n + 1),
     i: int(i),
-    one: TabList(k)
+    one: TabList(1)
 ): void =
     if i = 0 then let
+        val+ ~TCons(doc, path, title, sc, none) = one
+        val+ ~TNil() = none
         val cells = ts
     in
-        ts := tabs_link(one, cells)
-    end else
-        case+ ts of
-        | ~TNil() => ts := one
-        | @TCons(_, _, _, _, rest) => let
-                val () = tabs_insert_at(rest, i - 1, one)
-                prval () = fold@(ts)
-            in
-                ()
-            end
-
-(* In place: one goes after the last cell. *)
-fun tabs_insert_end{n,k:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), one: TabList(k)): void =
-    case+ ts of
-    | ~TNil() => ts := one
-    | @TCons(_, _, _, _, rest) => let
-            val () = tabs_insert_end(rest, one)
-            prval () = fold@(ts)
-        in
-            ()
-        end
-
-fun tabs_insert_last(ts: Tabs, one: Tabs): Tabs = let
-    var cells = ts
-    val () = tabs_insert_end(cells, one)
-in
-    cells
-end
-
-(* A negative i names no place before a tab: one goes at the end. *)
-implement tabs_insert(ts, i, one) = let
-    val k = tab_ix(i)
-in
-    if k >= 0 then let
-        var cells = ts
-        val () = tabs_insert_at(cells, k, one)
+        ts := TCons(doc, path, title, sc, cells)
+    end else let
+        val+ @TCons(_, _, _, _, rest) = ts
+        val () = tabs_insert_at(rest, i - 1, one)
+        prval () = fold@(ts)
     in
-        cells
-    end else
-        tabs_insert_last(ts, one)
-end
+        ()
+    end
 
+(* Tab from_i moves to to_i: the others keep their order, the count stays. *)
 implement tabs_move(ts, from_i, to_i) =
     if ieq(from_i, to_i) then
         ts
     else let
         val n = tabs_len(ts)
+        val f = tab_ix(from_i)
+        val t = tab_ix(to_i)
     in
-        if from_i >= 0 andalso from_i < n andalso to_i >= 0 andalso to_i < n then let
-            val+ ~PAIR(one, rest) = tabs_detach(ts, from_i)
-        in
-            tabs_insert(rest, to_i, one)
-        end else
+        if f < 0 then
             ts
+        else if t < 0 then
+            ts
+        else if f >= n then
+            ts
+        else if t >= n then
+            ts
+        else let
+            var cells = ts
+            val one = tabs_detach_at(cells, f)
+            val () = tabs_insert_at(cells, t, one)
+        in
+            cells
+        end
     end
 
 fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
@@ -187,10 +149,12 @@ in
     res
 end
 
-(* A copy of tab idx is appended after the last tab. *)
-fun tabs_clone_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: int(i)): void =
+(* A copy of tab idx (idx < n) is appended after the last tab. *)
+fun tabs_clone_at{n,i:nat | i < n; n < TABS_MAX} .<n>. (
+    ts: &TabList(n) >> TabList(n + 1),
+    idx: int(i)
+): void =
     case+ ts of
-    | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
         if idx = 0 then let
             val () = tabs_append_at(rest, clone_doc(doc), clone_buf(path), clone_buf(title), sc)
@@ -204,16 +168,25 @@ fun tabs_clone_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat] TabList(m), idx: in
             ()
         end
 
+(* No copy past the end; none past TABS_MAX either (reported). *)
 implement tabs_clone_tab(ts, idx) = let
     val i = tab_ix(idx)
+    val n = tabs_len(ts)
 in
-    if i >= 0 then let
+    if i < 0 then
+        ts
+    else if i >= n then
+        ts
+    else if n < TABS_MAX then let
         var cells = ts
         val () = tabs_clone_at(cells, i)
     in
         cells
-    end else
+    end else let
+        val () = report_tabs_full()
+    in
         ts
+    end
 end
 
 implement tabs_toggle(ts, idx, ni) = let

@@ -4,11 +4,11 @@ staload "data_font/text/font_text_draw.sats"
    skipped without drawing, the tabs in view are drawn left to right from left - shift, and the
    walk stops at the first tab that starts at or past the view's right edge. x stays below
    right + TAB_W_MAX, a sum of screen coordinates. *)
-fun draw_tab_run_walk{n:nat}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
+fun draw_tab_run_walk{n,i:nat | i + n <= TABS_MAX}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
     f: !Font,
     r: !Rend,
     ts: &TabList(n) >> TabList(n),
-    i: int,
+    i: int(i),
     skip: intGte(0),
     x: PxSum,
     right: int(rt),
@@ -28,7 +28,7 @@ fun draw_tab_run_walk{n:nat}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
                 f,
                 r,
                 rest,
-                iadd(i, 1),
+                i + 1,
                 skip,
                 x,
                 right,
@@ -48,7 +48,7 @@ fun draw_tab_run_walk{n:nat}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
                 f,
                 r,
                 rest,
-                iadd(i, 1),
+                i + 1,
                 skip - 1,
                 x,
                 right,
@@ -75,7 +75,7 @@ fun draw_tab_run_walk{n:nat}{rt:int | rt <= TAB_RIGHT_MAX} .<n>. (
                 f,
                 r,
                 rest,
-                iadd(i, 1),
+                i + 1,
                 0,
                 x + box_w,
                 right,
@@ -105,6 +105,7 @@ fun run_hover_x(run: TabRun, hx: Px): Px =
 implement draw_tabrow_run(f, r, ts, run, active, filter, tab_pane, hx, hy) = let
     val left = run.left
     var cells = ts
+    val () = tabs_bounded(cells)
     val () = draw_tab_run_walk(
         f,
         r,
@@ -127,9 +128,9 @@ end
 
 (* The index of the pane tab at walk place `at` after the skip pane tabs left of the view; ~1
    when the list ends before it. *)
-fun tab_run_index_walk{n:nat} .<n>. (
+fun tab_run_index_walk{n,i:nat | i + n <= TABS_MAX} .<n>. (
     ts: !TabList(n),
-    i: int,
+    i: int(i),
     skip: intGte(0),
     at: intGte(0),
     filter: int,
@@ -139,13 +140,13 @@ fun tab_run_index_walk{n:nat} .<n>. (
     | TNil() => ~1
     | TCons(_, _, _, _, rest) =>
         if not(tab_pane_match(filter, tab_pane, i)) then
-            tab_run_index_walk(rest, iadd(i, 1), skip, at, filter, tab_pane)
+            tab_run_index_walk(rest, i + 1, skip, at, filter, tab_pane)
         else if skip > 0 then
-            tab_run_index_walk(rest, iadd(i, 1), skip - 1, at, filter, tab_pane)
+            tab_run_index_walk(rest, i + 1, skip - 1, at, filter, tab_pane)
         else if at > 0 then
-            tab_run_index_walk(rest, iadd(i, 1), 0, at - 1, filter, tab_pane)
+            tab_run_index_walk(rest, i + 1, 0, at - 1, filter, tab_pane)
         else
-            tab_ix(i)
+            i
 
 (* The tab under x: its index, ~1 when x is outside the view or past the last tab. *)
 fun tab_run_index(
@@ -157,9 +158,11 @@ fun tab_run_index(
 ): [r:int | r >= ~1] int(r) = let
     val at = hit.at
 in
-    if at >= 0 then
+    if at >= 0 then let
+        val () = tabs_bounded(ts)
+    in
         tab_run_index_walk(ts, 0, run.skip, at, filter, tab_pane)
-    else
+    end else
         ~1
 end
 

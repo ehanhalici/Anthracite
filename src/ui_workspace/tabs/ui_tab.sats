@@ -7,15 +7,17 @@ staload "effect/need.sats"
 staload "data_ast/document/doc.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
-(* The tab list, indexed by its length: every walker terminates on n. *)
+(* At most TABS_MAX tabs are open: a tab past it is not opened. The bound keeps every tab index
+   and every index walk inside an int. *)
+#define TABS_MAX 65536
+stadef TABS_MAX = 65536
+
+(* The tab list, indexed by its length: every walker terminates on n, and n <= TABS_MAX. *)
 datavtype TabList(n:int) =
     | TNil(0) of ()
-    | {n,dn,dt:nat} TCons(n + 1) of (DocOf(dn, dt), Buf, Buf, DocY, TabList(n))
+    | {n,dn,dt:nat | n < TABS_MAX} TCons(n + 1) of (DocOf(dn, dt), Buf, Buf, DocY, TabList(n))
 
 vtypedef Tabs = [n:nat] TabList(n)
-
-datavtype Pair =
-    PAIR of (Tabs, Tabs)
 
 (* Documents of closed tabs, kept whole (text, AST, rows, layout), newest first.
    A tab is saved before it closes, so the file stamp taken right after closing
@@ -139,7 +141,9 @@ fun tab_path_tail(p: !Buf, pfx: !Buf): [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf): Buf
 
 fun tabs_free(ts: Tabs): void
-fun tabs_len(ts: !Tabs): [n:nat] int(n)
+fun tabs_len{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] int(n)
+(* The bound of a list, read off its first cell (no walk). *)
+fun tabs_bounded{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] void
 fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
 fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs
@@ -160,9 +164,6 @@ fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs
 fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _): void
-fun tabs_detach(ts: Tabs, i: int): Pair
-fun tabs_link(one: Tabs, ts: Tabs): Tabs
-fun tabs_insert(ts: Tabs, i: int, one: Tabs): Tabs
 fun tabs_move(ts: Tabs, from_i: int, to_i: int): Tabs
 fun tabs_clone_tab(ts: Tabs, idx: int): Tabs
 fun tabs_toggle(ts: Tabs, idx: int, ni: int): Tabs

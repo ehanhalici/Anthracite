@@ -56,3 +56,19 @@ fun{} tabs_at(ts: Tabs, idx: int): Tabs = let
 in
     ts
 end
+
+(* A slice that did not fit the buffer it was read into: the one report of the module. *)
+fun report_length_outside_capacity(): void =
+    println!("event=buf_length status=failed reason=length_outside_capacity")
+
+(* A tab past TABS_MAX is not opened: the one report of it, and the cells it would have held. *)
+fun report_tabs_full(): void =
+    println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
+
+fun tabs_full_drop(doc: Doc, path: Buf, title: Buf): void = let
+    val () = report_tabs_full()
+    val () = doc_free(doc)
+    val () = buf_free(path)
+in
+    buf_free(title)
+end

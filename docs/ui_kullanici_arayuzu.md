@@ -153,7 +153,8 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
 - **Sekme başlığı, geçmiş ve sabit sekmeler:** Her sekme `UI_TAB_FIXED_WIDTH = 160`
   genişliğindedir; taşan başlıklar `"..."` ile kısaltılır ve üzerine gelince tam
   isim açılır kutuda gösterilir. Sekmeleri doğrudan karşı bölmenin sekme şeridine
-  sürüklemek canlı olarak taşır. `UI_PANE_HEADER_HEIGHT = 28` yüksekliğindeki
+  sürüklemek canlı olarak taşır. En çok 65 536 sekme açık olur; sınırdayken yeni
+  sekme açılmaz ve günlüğe yazılır. `UI_PANE_HEADER_HEIGHT = 28` yüksekliğindeki
   bölme üst şeridinde `<` / `>` geçmiş düğmeleri ve tıklanabilir sağ-hizalı path
   breadcrumb yer alır.
 - **Klavye kısayolları ve geri alma düzeltmesi:** Çok satırlı geri almada oluşan

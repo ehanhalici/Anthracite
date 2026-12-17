@@ -34,6 +34,28 @@ in
     if k >= 0 then k else ~1
 end
 
+(* The count is at most TABS_MAX (the bound of TCons), so it is counted up in strict
+   arithmetic: acc + n stays the count of the whole list. *)
+fun tabs_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (ts: !TabList(n), acc: int(a)): int(n + a) =
+    case+ ts of
+    | TNil() => acc
+    | TCons(doc, _p, _t, _s, rest) => let
+            val () = doc_touch(doc)
+        in
+            tabs_len_walk(rest, acc + 1)
+        end
+
+implement tabs_bounded(ts) =
+    case+ ts of
+    | TNil() => ()
+    | TCons(_, _, _, _, _) => ()
+
+implement tabs_len(ts) = let
+    val () = tabs_bounded(ts)
+in
+    tabs_len_walk(ts, 0)
+end
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef OPEN_LOADED_TITLE_INITIAL_BYTES = 8
 macdef REPLACE_LOADED_TITLE_INITIAL_BYTES = 8
