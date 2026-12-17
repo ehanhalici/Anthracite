@@ -255,6 +255,8 @@ in
     count
 end
 
+implement render_embed_view_count(cache) = cache_embed_view_count(cache)
+
 fun answer_asked(pf: !Ingress | cache: &Cache >> _): void = let
     var m: Memo = cache_memo_take(cache)
     val () = answer_walk(pf | m)

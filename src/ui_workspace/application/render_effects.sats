@@ -31,6 +31,8 @@ fun render_copies_changed{n:nat}(
 ): [k:nat] int(k)
 (* The number of entries the memo holds. *)
 fun render_memo_count(cache: &Cache >> _): [k:nat] int(k)
+(* The number of embed views the cache holds (at most VIEWS_MAX). *)
+fun render_embed_view_count(cache: &Cache >> _): [n:nat | n <= VIEWS_MAX] int(n)
 (* Answers every request nothing answered yet. *)
 fun render_answer(pf: !Ingress | cache: &Cache >> _): void
 (* true when the frame made requests: they are answered now and the frame is to be drawn again. *)

@@ -331,7 +331,8 @@ macdef ANSWER_MEMO_LIMIT = 512
    those again itself). While a watcher cannot tell of every change, each frame asks, as a
    read at its start would. A memo grown past its limit is refreshed in two frames running:
    the first keeps what was shown since the last refresh, the second what is shown now. A full
-   memo (MEMO_MAX entries) made no request this frame: it is reported. *)
+   memo (MEMO_MAX entries) made no request this frame: it is reported, as is a full list of embed
+   views (VIEWS_MAX), which takes no new view. *)
 fun frame_answers(pf: !Ingress | s: &App_record >> _): void = let
     val watched = ingress_watch_complete(s.watch) andalso ingress_watch_complete(s.copies)
     val count = render_memo_count(s.cache)
@@ -339,6 +340,11 @@ fun frame_answers(pf: !Ingress | s: &App_record >> _): void = let
     val () =
         if count >= MEMO_MAX then
             println!("event=memo_ask status=rejected reason=memo_limit limit=", MEMO_MAX)
+        else
+            ()
+    val () =
+        if render_embed_view_count(s.cache) >= VIEWS_MAX then
+            println!("event=embed_view status=rejected reason=view_limit limit=", VIEWS_MAX)
         else
             ()
 in

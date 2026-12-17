@@ -182,9 +182,19 @@ datavtype SelectList(n:int) =
     | SelectNil(0) of ()
     | {n:nat} SelectCons(n + 1) of (EmbeddedSelection, Buf, SelectList(n))
 
+(* The embed views: at most VIEWS_MAX of them (user-approved, 2026-12-17). A full list takes no
+   new view: a pending one is not marked (the embed is still loaded and drawn) and a ready one is
+   not kept (its geometry goes back to its document). The shell reports the full list. *)
+#define VIEWS_MAX 65536
+
 datavtype ViewList(n:int) =
     | ViewNil(0) of ()
-    | {n:nat} ViewCons(n + 1) of (Buf, EmbedSourceStamp, EmbedViewState, ViewList(n))
+    | {n:nat | n < VIEWS_MAX} ViewCons(n + 1) of (
+          Buf,
+          EmbedSourceStamp,
+          EmbedViewState,
+          ViewList(n)
+      )
 
 datavtype WorkList(n:int) =
     | WorkNil(0) of ()
@@ -194,7 +204,7 @@ vtypedef Cache = @{
     texts = [n:nat] TextList(n),
     embeds = [n:nat] EmbedList(n),
     selections = [n:nat] SelectList(n),
-    views = [n:nat] ViewList(n),
+    views = [n:nat | n <= VIEWS_MAX] ViewList(n),
     work = [n:nat] WorkList(n),
     memo = Memo
 }
@@ -241,12 +251,14 @@ fun cache_embed_navigation(
 
 typedef EmbedCacheStats = @{
     documents = int,
-    views = int,
-    pending = int,
+    views = [v:nat | v <= VIEWS_MAX] int(v),
+    pending = [v:nat | v <= VIEWS_MAX] int(v),
     viewBytes = llint
 }
 
 fun cache_embed_stats(cache: !Cache): EmbedCacheStats
+(* The number of embed views the cache holds, pending ones included. *)
+fun cache_embed_view_count(cache: !Cache): [n:nat | n <= VIEWS_MAX] int(n)
 fun tabs_embed_select(
     f: !Font,
     r: !Rend,

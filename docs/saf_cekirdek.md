@@ -436,6 +436,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     (`keymap_full`) yazar.
   - Yanıt belleği (`MEMO_MAX`): dolu bellek yeni istek açmaz (arama yok okunur); kabuk her karede
     `event=memo_ask status=rejected reason=memo_limit limit=65536` yazar.
+- **Gömü görünüm listesinin üst sınırı (2026-12-17, kullanıcı onaylı):** Liste (`ViewList`) en çok
+  65 536 görünüm tutar (`VIEWS_MAX`); sınır yapıcının ve `Cache.views` alanının tipindedir, bekleyen ve
+  hazır sayaçları kanıtlıdır.
+  - Dolu listeye bekleyen görünüm işaretlenmez (gömü yine yüklenir ve çizilir); hazır görünüm saklanmaz,
+    geometrisi belgesine geri konur.
+  - Kabuk her karede `event=embed_view status=rejected reason=view_limit limit=65536` yazar.
+  - Bayt toplamları hâlâ denetimli: `doc_geometry_bytes` görünüm planlarının tipsiz bayt alanlarına
+    (`VisualPlans`, `sizeof` çarpımları) dayanıyor.
 - **Zaman değerlerinin üst sınırı (2026-12-17, kullanıcı onaylı):** `Instant` en çok 2^62 ns (~146 yıl
   açık kalma), `Duration` en çok 2^60 ns, `Deadline` ~1 ile `INSTANT_MAX + SPAN_MAX` arası; üçü de
   `llint` (`foundation/instant.sats`). Toplamlar `doc_pixel_ops`'un kanıtlı 64 bit işlemleriyle

@@ -30,15 +30,7 @@ fun promote_visible_view(
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void = let
-    val geometry = cache_view_take_at(cache, path, stamp, key)
-in
-    case+ geometry of
-    | ~None_vt() => ()
-    | ~Some_vt(snapshot) =>
-        cache.views :=
-            ViewCons(view_path_copy(path), stamp, EmbedViewReady(key, snapshot), cache.views)
-end
+): void = views_promote(cache.views, path, stamp, key)
 
 fun promote_visible_document(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp): void = let
     val doc = cache_take_embed(cache, path, stamp)
