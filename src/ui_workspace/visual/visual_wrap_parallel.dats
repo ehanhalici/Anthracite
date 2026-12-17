@@ -333,19 +333,6 @@ fun collect{w,n:nat | n <= w} .<n>. (
         collect(left - 1, workers, stamp, shaped)
     end
 
-(* A negative worker count (raw, as the runtime reported it) is rejected visibly: no result is
-   collected. *)
-fun collect_workers{w:int | w >= ~1}(
-    raw: int,
-    workers: int(w),
-    stamp: WrapStamp,
-    shaped: &VisualShaped >> _
-): void =
-    if workers >= 0 then
-        collect(workers, workers, stamp, shaped)
-    else
-        println!("event=wrap_parallel status=rejected reason=negative_workers workers=", raw)
-
 (* ---- main side: dispatch ---- *)
 (* The job record at word k (9 words, 4 * k <= SZ_MAX): its nine writes are proven against the
    reserve. *)
@@ -563,17 +550,12 @@ implement visual_wrap_parallel_available() = wrap_enabled()
 implement visual_wrap_parallel_step(f, d, rows, below) = let
     val stamp = stamp_of(f, d, rows)
     var shaped = visual_shaped_make(doc_nlines(d))
-    val raw = workers_count()
-    val workers = tab_ix(raw)
-    val () = collect_workers(raw, workers, stamp, shaped)
+    val workers = workers_count()
+    val () = collect(workers, workers, stamp, shaped)
     val wrapped = visual_wrap_apply(d, rows, shaped)
     val () = visual_shaped_dispose(shaped)
     val cursor = wrap_plan(stamp.document, stamp.build, below)
-    val sent =
-        if workers < 0 then
-            cursor
-        else
-            dispatch_from(workers, f, d, rows, stamp, cursor)
+    val sent = dispatch_from(workers, f, d, rows, stamp, cursor)
     (* Every line visited and nothing in flight, yet lines still pending (their
      results were for an older build): sweep again from the start. *)
     val again =

@@ -72,7 +72,8 @@ macdef WORKER_JOB_WRAP = 0
 macdef WORKER_JOB_SEARCH = 1
 
 fun workers_ensure(): int = "ext#anth_workers_ensure"
-fun workers_count(): int = "ext#anth_workers_count"
+(* The workers of the pool: at most POOL_MAX = 32 (kernel/workers.dats, pool_count). *)
+fun workers_count(): [n:nat | n <= 32] int(n) = "ext#anth_workers_count"
 fun workers_active(): int = "ext#anth_workers_active"
 fun workers_is_active(worker: int): bool = "ext#anth_workers_is_active"
 fun workers_chunk_bytes(): int = "ext#anth_workers_chunk_bytes"

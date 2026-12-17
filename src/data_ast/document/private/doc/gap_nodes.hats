@@ -266,6 +266,30 @@ fun gap_text_out{t,lo:nat}{m:nat | t <= m}(g: !GapOf(t, lo), dst: !BufN(m)): voi
             fold@(g)
         end
 
+(* The bytes [a, e) of the text in order at dst[0, e - a): those before the gap at their place,
+   those after it moved by the gap's width; both lie inside the gap's capacity. *)
+fun gap_range_out{t,lo:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
+    g: !GapOf(t, lo),
+    a: int(a),
+    e: int(e),
+    dst: !BufN(m)
+): void =
+    case+ g of
+    | @GAP(b, lo, hi, len) => let
+            val () =
+                if e <= lo then
+                    bufn_copy(dst, 0, b, a, arith_sub(e, a))
+                else if a >= lo then
+                    bufn_copy(dst, 0, b, arith_add(hi, arith_sub(a, lo)), arith_sub(e, a))
+                else let
+                    val () = bufn_copy(dst, 0, b, a, arith_sub(lo, a))
+                in
+                    bufn_copy(dst, arith_sub(lo, a), b, hi, arith_sub(e, lo))
+                end
+        in
+            fold@(g)
+        end
+
 fun gap_copy_ptr{t,lo:nat}(
     g: !GapOf(t, lo),
     src_off: int,

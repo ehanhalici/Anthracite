@@ -130,6 +130,31 @@ end
 
 implement doc_slice_buf(d, a, b, dst, cap) = doc_slice(d, a, b, buf_ptr(dst), cap)
 
+fun doc_range_out{n,t:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
+    d: !DocOf(n, t),
+    a: int(a),
+    e: int(e),
+    dst: !BufN(m)
+): void =
+    case+ d of
+    | @DOC(s) => let
+            val () = gap_range_out(s.gap, a, e, dst)
+        in
+            fold@(d)
+        end
+
+(* The bytes [a, e) as the whole of dst: its capacity only grows (bufn_reserve), its length is
+   e - a, nothing is written past it. *)
+implement doc_text_range(d, a, e, dst) = let
+    val k = arith_sub(e, a)
+    val () = buf_index_var(dst)
+    val () = bufn_reserve(dst, k)
+    val () = doc_range_out(d, a, e, dst)
+    val () = bufn_set_len(dst, k)
+in
+    buf_unindex_var(dst)
+end
+
 (* The text and its NUL terminator at byte n of the n+1 bytes just resized: the capacity is
    restated as a static index (a no-op after the resize), so both copies and the terminator
    are proven. *)

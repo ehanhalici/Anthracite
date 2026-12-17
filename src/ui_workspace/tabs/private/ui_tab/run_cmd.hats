@@ -335,14 +335,8 @@ fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
     prval () = doc_bounds(doc)
     val sel = doc_selection(doc)
     val () = buf_ensure(dst, sel.finish - sel.start + 2)
-    val cap = buf_cap(dst)
-    val n = doc_slice_buf(doc, sel.start, sel.finish, dst, cap)
-    val fitted = buf_set_len_checked(dst, n)
 in
-    if fitted then
-        ()
-    else
-        report_length_outside_capacity()
+    doc_text_range(doc, sel.start, sel.finish, dst)
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)

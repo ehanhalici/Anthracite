@@ -353,6 +353,13 @@ fun doc_slice_buf{nD1,tD1:nat}(
     cap: int
 ): [n:nat] int(n)
 fun doc_text{nD1,tD1:nat}(d: !DocOf(nD1, tD1), dst: &Buf >> _): void
+(* dst becomes the bytes [a, e) of the text: the length is e - a, the capacity only grows. *)
+fun doc_text_range{nD1,tD1:nat}{a,e:nat | a <= e; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    a: int(a),
+    e: int(e),
+    dst: &Buf >> _
+): void
 (* Note bytes enter a document as a NoteText (effect/need.sats), admitted once here. *)
 fun doc_note_admit(b: Buf): NoteAdmit
 fun doc_note_free(note: NoteText): void

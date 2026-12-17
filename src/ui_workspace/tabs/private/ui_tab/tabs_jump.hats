@@ -47,16 +47,9 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (
         if ieq(c_strcmp(buffer_c_string(path), buffer_c_string(p)), 0) then let
             val dlen = doc_text_len(doc)
             val () = buf_ensure(dst, dlen + 2)
-            val cap = buf_cap(dst)
-            val n = doc_slice_buf(doc, 0, dlen, dst, cap)
-            val fitted = buf_set_len_checked(dst, n)
-            val () =
-                if fitted then
-                    ()
-                else
-                    report_length_outside_capacity()
+            val () = doc_text_range(doc, 0, dlen, dst)
         in
-            if fitted then 1 else 0
+            1
         end else
             tabs_copy_doc_text_walk(rest, p, dst)
 
