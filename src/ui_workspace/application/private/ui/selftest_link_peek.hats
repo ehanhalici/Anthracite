@@ -541,7 +541,7 @@ fun selftest_peek_selected(a: !App): bool =
         end
 
 (* Tab 0 shows the note whose path ends with tail. *)
-fun selftest_peek_tab_is(a: !App, tail: string): bool =
+fun selftest_peek_tab_is{m:nat}(a: !App, tail: string(m)): bool =
     case+ a of
     | @APP(s) => let
             var path = buf_make(64)

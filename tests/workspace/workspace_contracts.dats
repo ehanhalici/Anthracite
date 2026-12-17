@@ -617,7 +617,7 @@ in
 end
 
 (* Row i of the scan is the entry whose path ends in tail. *)
-fun row_is(x: !Scanned, i: int, tail: string): bool =
+fun row_is{m:nat}(x: !Scanned, i: int, tail: string(m)): bool =
     case+ x of
     | @ScannedOf(meta, text, n) => let
             var path: Buf = buf_make(256)

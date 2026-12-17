@@ -158,9 +158,25 @@ in
     buf_cstr(b)
 end
 
-implement ends(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, false)
+implement ends{m}(b, s) = let
+    val n = buf_len(b)
+    val m = sz2i(string1_length(s))
+in
+    if m <= n then
+        buf_has_str_at(b, n - m, s, false)
+    else
+        false
+end
 
-implement ends_ci(b, s) = buf_has_str_at(b, isub(buf_len(b), c_strlen(s)), s, true)
+implement ends_ci{m}(b, s) = let
+    val n = buf_len(b)
+    val m = sz2i(string1_length(s))
+in
+    if m <= n then
+        buf_has_str_at(b, n - m, s, true)
+    else
+        false
+end
 
 implement strip_md_ext(b) = let
     val n = buf_len(b)

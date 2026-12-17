@@ -24,8 +24,10 @@ fun buffer_append_integer(b: &Buf >> Buf, n: int): void
 fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)): bool
 fun buffer_clone(src: !Buf): Buf
 fun buffer_c_string(b: !Buf): string
-fun ends(b: !Buf, s: string): bool
-fun ends_ci(b: !Buf, s: string): bool
+(* Whether the bytes of b end with s (ends_ci: ASCII case ignored); a suffix longer than b does
+   not end it. *)
+fun ends{m:nat}(b: !Buf, s: string(m)): bool
+fun ends_ci{m:nat}(b: !Buf, s: string(m)): bool
 fun strip_md_ext(b: &Buf >> Buf): void
 fun is_image_path(path: !Buf): bool
 (* An image by its extension, or (not a .md file) by its first bytes: a PNG, JPEG or BMP
