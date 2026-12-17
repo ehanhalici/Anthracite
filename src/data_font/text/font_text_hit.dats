@@ -61,25 +61,30 @@ fun bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int):
         )
     }
 
-(* The hit offsets and widths come from non-negative layout rows, so the logged branch is a defensive fallback only. *)
-fun hit_nat(value: int): [h:nat] int(h) = let
+fun hit_rejected(reason: string): [h:nat | h <= SZ_MAX] int(h) = let
+    val () = println!("event=font_span_text_hit status=rejected reason=", reason)
+in
+    0
+end
+
+(* The hit offsets and widths come from layout rows, so the logged branches are a defensive fallback only. *)
+fun hit_size(value: int): [h:nat | h <= SZ_MAX] int(h) = let
     val v = airlock_int(value)
 in
-    if v >= 0 then
+    if v < 0 then
+        hit_rejected("negative_hit")
+    else if v <= SZ_MAX_VALUE then
         v
-    else let
-        val () = println!("event=font_span_text_hit status=rejected reason=negative_hit")
-    in
-        0
-    end
+    else
+        hit_rejected("hit_past_sizes")
 end
 
 implement font_span_text_hit(layout, query, length) = let
     val raw = font_span_hit(layout, bounded(layout, query, length))
 in
     if query.caret then
-        rounded(raw)
+        hit_size(rounded(raw))
     else
         (* clamp: the hit offset is clipped to the text window [0, length] *)
-        hit_nat(click_offset(layout, imin(length, imax(0, raw)), length))
+        hit_size(click_offset(layout, imin(length, imax(0, raw)), length))
 end

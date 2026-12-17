@@ -1,12 +1,17 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
+staload "ui_workspace/visual/visual_plan.sats"
+
+(* The x of a caret: a size right of its row's start. *)
+typedef CaretX = [x:int | COLX_MIN <= x; x <= BASE_X_MAX + SZ_MAX] int(x)
 
 typedef VisualPoint = @{
-    x = int,
+    x = CaretX,
     y = WindowY
 }
 
@@ -28,7 +33,7 @@ fun visual_caret_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualRowSpan
 fun visual_caret_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: int,
@@ -38,7 +43,7 @@ fun visual_offset_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     offset: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -49,7 +54,7 @@ fun visual_click_source{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     x: int,
     y: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: int,

@@ -134,7 +134,7 @@ extern fun draw_embed_selection{nD1,tD1,nD2,tD2:nat}(
     parent: !DocOf(nD1, tD1),
     node: int,
     child: !DocOf(nD2, tD2),
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,

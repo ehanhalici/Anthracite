@@ -627,23 +627,26 @@ stadef TASK_BOX_Y_MAX = WINDOW_Y_MAX + PX_SUM_MAX
 typedef TaskBoxY = [v:int | ~TASK_BOX_Y_MAX <= v; v <= TASK_BOX_Y_MAX] int(v)
 typedef TaskBoxPart = [v:int | ~28 <= v; v <= 56] int(v)
 
+(* The left edge of a box: just right of the caret position its row draws the task at. *)
+typedef TaskBoxX = [v:int | COLX_MIN <= v; v <= BASE_X_MAX + SZ_MAX + 2] int(v)
+
 (* A rectangle dx right of and dy below the box's corner (x, y). *)
 fun task_rect(
     r: !Rend,
-    x: int,
+    x: TaskBoxX,
     y: TaskBoxY,
     dx: TaskBoxPart,
     dy: TaskBoxPart,
     w: TaskBoxPart,
     h: TaskBoxPart,
     c: uint
-): void = rend_rect(r, iadd(x, dx), y + dy, w, h, c)
+): void = rend_rect(r, x + dx, y + dy, w, h, c)
 
 (* A stair of k squares t wide, one column and step rows apart: the stroke of a check mark. *)
 fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k <= 56} .<k>. (
     left: int(k),
     r: !Rend,
-    x: int,
+    x: TaskBoxX,
     y: TaskBoxY,
     dx: int(a),
     dy: int(b),
@@ -661,7 +664,7 @@ fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k 
 
 (* The rounded corners are stairs of rects, not rend_rrect: the rects join the frame's batch,
    while a rounded rectangle flushes it, once per task on screen. *)
-fun draw_open_box_edges(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
+fun draw_open_box_edges(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
     val k = TASK_BOX_CORNER_PIXELS
     val span = s - k * 2
     val far = s - 1
@@ -675,7 +678,7 @@ end
 (* One pixel of a corner, mirrored into all four corners of the box. *)
 fun draw_corner_pixels(
     r: !Rend,
-    x: int,
+    x: TaskBoxX,
     y: TaskBoxY,
     s: TaskBoxSide,
     dx: natLte(3),
@@ -691,7 +694,7 @@ in
     task_rect(r, x, y, right, bottom, 1, 1, c)
 end
 
-fun draw_open_task_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide): void = let
+fun draw_open_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide): void = let
     val c = col_fm()
     val () = draw_open_box_edges(r, x, y, s, c)
     val () = draw_corner_pixels(r, x, y, s, 0, 3, c)
@@ -703,7 +706,7 @@ in
 end
 
 (* A filled box with the outline's corners: three inset rows at the top and at the bottom. *)
-fun draw_filled_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
+fun draw_filled_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
     val inset = TASK_BOX_CORNER_PIXELS - 1
     val () = task_rect(r, x, y, 0, 3, s, s - 6, c)
     val () = task_rect(r, x, y, inset, 0, s - inset * 2, 1, c)
@@ -714,7 +717,7 @@ in
 end
 
 (* The check mark: a short stair down to the right, then a longer one up to the right. *)
-fun draw_done_task_box(r: !Rend, x: int, y: TaskBoxY, s: TaskBoxSide): void = let
+fun draw_done_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide): void = let
     val () = draw_filled_box(r, x, y, s, col_task())
     val u = max(TASK_TICK_MIN_PIXELS, s / 12)
     val a = s * 17 / 100
@@ -738,15 +741,15 @@ fun draw_task_box{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
-    colx: int,
+    colx: ColX,
     scratch: &Buf >> _
 ): void = let
     val p0 = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
     val p1 = visual_offset_point(f, d, en, colx, oy, scroll, scratch)
-    val room = airlock_int(isub(isub(p1.x, p0.x), TASK_BOX_MARGIN_PIXELS))
+    val room = p1.x - p0.x - TASK_BOX_MARGIN_PIXELS
     val wanted = min(TASK_BOX_MAX_PIXELS, min(lh * 3 / 5, room))
     val s = max(TASK_BOX_MIN_PIXELS, wanted)
-    val x = iadd(p0.x, TASK_BOX_LEFT_PIXELS)
+    val x = p0.x + TASK_BOX_LEFT_PIXELS
     val y = p0.y + px_half(lh - s)
 in
     if ieq(status, CHAR_SPACE) then

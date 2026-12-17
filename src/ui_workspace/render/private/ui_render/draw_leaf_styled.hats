@@ -424,7 +424,7 @@ fun caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,

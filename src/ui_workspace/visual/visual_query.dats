@@ -50,7 +50,7 @@ fun caret{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     offset: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -65,7 +65,7 @@ in
         val () = font_set_px_val(f, row.px)
         val hit = visual_plan_query(f, rows, i, colx, QueryCaret(at - row.start), scratch)
     in
-        @{x = iadd(hit.base, hit.value), y = docpx_window(oy, visual_row_top(d, row), scroll)}
+        @{x = hit.base + hit.value, y = docpx_window(oy, visual_row_top(d, row), scroll)}
     end
 end
 
@@ -74,7 +74,7 @@ fun fixed_caret{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     offset: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -175,7 +175,7 @@ fun click{nD1,tD1:nat}(
     rows: !VisualRows,
     x: int,
     y: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -195,7 +195,7 @@ in
         val () = font_set_px_val(f, row.px)
         val hit = visual_plan_query(f, rows, index, colx, QueryClick(x), scratch)
     in
-        source(rows, iadd(row.start, hit.value), 0, doc_text_len(d) + 1)
+        source(rows, row.start + hit.value, 0, doc_text_len(d) + 1)
     end
 end
 
@@ -205,7 +205,7 @@ fun fixed_click{nD1,tD1:nat}(
     rows: !VisualRows,
     x: int,
     y: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _

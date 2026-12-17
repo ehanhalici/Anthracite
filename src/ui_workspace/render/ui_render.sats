@@ -4,6 +4,7 @@ staload "foundation/int_kinds.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "flag.sats"
+staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
 staload "data_image/img_common.sats"
@@ -382,7 +383,7 @@ fun caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,

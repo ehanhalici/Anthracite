@@ -55,7 +55,7 @@ fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey):
 
 (* Where the rows are painted: the document's place, and how far below its row's top a band is. *)
 typedef RowPlace = @{
-    x = int,
+    x = ColX,
     y = WindowY,
     scroll = DocYD,
     h = int,

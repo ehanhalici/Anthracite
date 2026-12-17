@@ -1,3 +1,4 @@
+staload "ui_workspace/visual/visual_plan.sats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
@@ -9,7 +10,7 @@ staload "core_render/render.sats"
 (* Where a document is painted: the left edge of its text column, the top of its first line
    before scrolling, the scroll, and the height of the view below that top. *)
 typedef PaintPlace = @{
-    x = int,
+    x = ColX,
     y = WindowY,
     scroll = DocYD,
     h = int
@@ -43,7 +44,7 @@ fun visual_draw_selection{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _

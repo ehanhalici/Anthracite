@@ -74,7 +74,7 @@ fun link_drawn_at{n,t:nat}{k:nat | k < n}(
     k: int(k),
     x: int,
     top: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -113,7 +113,7 @@ fun link_under_before{n,t:nat}(
     offset: int,
     x: int,
     top: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
@@ -133,7 +133,7 @@ fun link_under{n,t:nat}(
     d: !DocOf(n, t),
     x: int,
     y: int,
-    colx: int,
+    colx: ColX,
     oy: WindowY,
     scroll: DocYD,
     lh: int,

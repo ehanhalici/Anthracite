@@ -333,7 +333,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 5
 "src/ui_workspace/application" = 2
 "src/ui_workspace/common" = 5
-"src/ui_workspace/render" = 1
+"src/ui_workspace/render" = 0
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/widgets" = 1
@@ -449,9 +449,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 9
 "src/ui_workspace/application" = 69
 "src/ui_workspace/common" = 3
-"src/ui_workspace/render" = 26
+"src/ui_workspace/render" = 22
 "src/ui_workspace/tabs" = 6
-"src/ui_workspace/visual" = 5
+"src/ui_workspace/visual" = 2
 "src/ui_workspace/widgets" = 1
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.

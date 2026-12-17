@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
@@ -11,6 +12,15 @@ staload "core_render/render.sats"
 stadef PAINT_Y_MAX = WINDOW_Y_MAX + 3 * PX_SUM_MAX
 typedef PaintY = [v:int | ~PAINT_Y_MAX <= v; v <= PAINT_Y_MAX] int(v)
 
+(* The left edge of a text column: the deepest embed's (TEXT_X_MAX of ui_render.sats), or a little
+   left of the window. *)
+stadef COLX_MIN = ~134217728
+stadef COLX_MAX = 536870912
+typedef ColX = [x:int | COLX_MIN <= x; x <= COLX_MAX] int(x)
+(* Where a row's text starts: the column and the row's inset in it. *)
+stadef BASE_X_MAX = COLX_MAX + ROW_WIDTH_MAX
+typedef BaseX = [x:int | COLX_MIN <= x; x <= BASE_X_MAX] int(x)
+
 (* The painted width in pixels, rounded up (0 when nothing was painted). *)
 fun visual_plan_paint(
     f: !Font,
@@ -18,16 +28,24 @@ fun visual_plan_paint(
     rows: !VisualRows,
     index: int,
     paint: TextPaint,
-    colx: int,
+    colx: ColX,
     y: PaintY,
     color: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w)
+
+(* The start of the row's text and, from it, the caret's pixels or, for a click, the byte offset
+   in the row. *)
+typedef VisualHit = @{
+    base = BaseX,
+    value = Sz
+}
+
 fun visual_plan_query(
     f: !Font,
     rows: !VisualRows,
     index: int,
-    colx: int,
+    colx: ColX,
     query: TextQuery,
     scratch: &Buf >> _
-): @{base = int, value = int}
+): VisualHit

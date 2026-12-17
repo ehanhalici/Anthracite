@@ -81,15 +81,15 @@ end
 
 (* A row starts row.indent after the column's leading edge (its hanging indent): the left edge,
    or for a right-to-left row the right edge, whose rows end row.indent before it. *)
-fun row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat): PxSumNat =
+fun row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat): RowPixels =
     if font_span_direction(layout) = 1 then
         (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
         max(0, width - (row.width + row.indent))
     else
         row.indent
 
-fun base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: int): int =
-    iadd(colx, row_inset(layout, row, width))
+fun base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: ColX): BaseX =
+    colx + row_inset(layout, row, width)
 
 (* A click at x in the units of a row whose text starts at base. *)
 fun click_units(x: int, base: int): int = let
@@ -111,7 +111,7 @@ fun painted(
     row: VisualRow,
     layout: !FontSpanLayout,
     paint: TextPaint,
-    colx: int,
+    colx: ColX,
     y: PaintY,
     color: uint
 ): [w:nat] int(w) = let
@@ -161,9 +161,9 @@ fun queried(
     rows: !VisualRows,
     row: VisualRow,
     layout: !FontSpanLayout,
-    colx: int,
+    colx: ColX,
     query: TextQuery
-): @{base = int, value = int} = let
+): VisualHit = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val base = base_x(layout, row, key.width, colx)
     val local_query: TextQuery =
