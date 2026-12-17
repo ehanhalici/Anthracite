@@ -70,6 +70,9 @@ yerleşir (görev kutusu varsa onun altındaki satıra). Bir gömmenin satırın
 görev öneklerinden sonra başka içerik varsa gömme satır içi sayılır ve kutusu metnin altına
 yerleşir; `- ![[x]]` gibi satırlar blok gömme olarak kalır (Obsidian düzeni). İlk satır dışındaki H1–H5 başlıkların üstünde ek bölüm aralığı vardır.
 
+Satır numaraları yalnız düzenleme modunda çizilir; okuma modunda yerleri boş kalır, mod
+değişince metin kaymaz.
+
 Sayfaya basınca tek soru sorulur: noktada ne çizili (`tabs_point_on`: bağlantı, gömü, görsel,
 görev kutusu ya da hiçbiri)? Açma, görevi işaretleme ve görselin sağ tık menüsü bu cevabı okur;
 bunların yanındaki boşluk, aynı yükseklikte olsa da, onlardan sayılmaz. Kaynağı görünen satırın

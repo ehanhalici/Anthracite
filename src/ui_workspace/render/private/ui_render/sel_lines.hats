@@ -521,8 +521,13 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
             GuidesOn()
         else
             GuidesOff()
+    (* the line numbers are the edit view's; the read view leaves their room blank, so the text
+       stays in place when the view changes *)
     val () =
-        draw_line_gutter(f, r, d, colx, oy, ph, scroll, lh, caret, guides, look.indent, scratch)
+        if is_view_edit(viewmode) then
+            draw_line_gutter(f, r, d, colx, oy, ph, scroll, lh, caret, guides, look.indent, scratch)
+        else
+            ()
     val selection =
         if is_view_read(viewmode) orelse doc_cursor_active(d) then
             ReadSelectionOwn()
