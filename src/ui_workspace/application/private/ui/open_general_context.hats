@@ -400,7 +400,7 @@ fun tab_pane_shift_r{c,k,cur:nat | k <= cur; cur < c} .<k>. (
     end
 
 (* Moves the pane entry of tab from_i to to_i, shifting the entries between. *)
-fun tab_pane_move_in{c:nat}(b: !BufN(c), from_i: int, to_i: int): void = let
+fun tab_pane_move_in{c:nat | c <= SZ_MAX}(b: !BufN(c), from_i: int, to_i: int): void = let
     val len = bufn_len(b)
     val f = tab_ix(from_i)
     val t = tab_ix(to_i)

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef MAKE_EMPTY_TABS_TITLE_INITIAL_BYTES = 16

@@ -56,6 +56,29 @@ in
     tabs_len_walk(ts, 0)
 end
 
+(* The position of the tab whose path is p, or ~1; positions count up to TABS_MAX. *)
+fun tabs_find_path_walk{n,c:nat | n + c <= TABS_MAX} .<n>. (
+    ts: !TabList(n),
+    p: !Buf,
+    cur: int(c)
+): [r:int | r >= ~1] int(r) =
+    case+ ts of
+    | TNil() => ~1
+    | TCons(doc, path, title, sc, rest) => let
+            val found = c_strcmp(buffer_c_string(path), buffer_c_string(p)) = 0
+        in
+            if found then
+                cur
+            else
+                tabs_find_path_walk(rest, p, cur + 1)
+        end
+
+implement tabs_find_path(ts, p) = let
+    val () = tabs_bounded(ts)
+in
+    tabs_find_path_walk(ts, p, 0)
+end
+
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef OPEN_LOADED_TITLE_INITIAL_BYTES = 8
 macdef REPLACE_LOADED_TITLE_INITIAL_BYTES = 8

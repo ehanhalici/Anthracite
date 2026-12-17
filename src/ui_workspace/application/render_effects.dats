@@ -315,7 +315,7 @@ in
     if left = 0 then
         height
     else if render_settle(pf | cache) then
-        prepare_walk(pf | left - 1, f, d, cache, r, vault, lh, width, mode)
+        prepare_walk(pf | arith_sub(left, 1), f, d, cache, r, vault, lh, width, mode)
     else
         height
 end

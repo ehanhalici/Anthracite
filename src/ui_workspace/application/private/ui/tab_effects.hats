@@ -610,7 +610,7 @@ in
         ()
 end
 
-fun name_untitled_from{n,i:nat | i <= n} .<n-i>. (
+fun name_untitled_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
     n: int(n),
     i: int(i),
@@ -638,7 +638,7 @@ fun tab_named{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
         else
             igt(buf_len(path), 0)
 
-fun autosave_from{n,i:nat | i <= n} .<n-i>. (
+fun autosave_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
     n: int(n),
     i: int(i),
@@ -669,7 +669,7 @@ fun app_autosave(pf: !Ingress | ts: !Tabs, now: Instant, delay: lint, vault: !Bu
 
 (* Writes every tab with unwritten edits now (before the tree renames, moves, copies or
    deletes: the unsaved copies are named by path). *)
-fun save_unsaved_from{n,i:nat | i <= n} .<n-i>. (
+fun save_unsaved_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
     n: int(n),
     i: int(i)
@@ -762,7 +762,7 @@ fun tab_unwritten{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
         else
             doc_unsaved_at(doc) > 0L andalso igt(buf_len(path), 0)
 
-fun save_everything_from{n,i:nat | i <= n} .<n-i>. (
+fun save_everything_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
     n: int(n),
     i: int(i)
@@ -808,7 +808,7 @@ in
     tabs_drop_kept_saved(ts, i, toggle_of(r.saved), kept, stamp)
 end
 
-fun app_tabs_flush_from{n,i:nat | i <= n} .<n-i>. (
+fun app_tabs_flush_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,
     n: int(n),
     i: int(i),

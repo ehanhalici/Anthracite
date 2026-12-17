@@ -528,7 +528,7 @@ in
 end
 
 (* The last space p in (st, n), or n, before which [st, p) still fits; best when none does. *)
-fun doc_title_word_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n-p>. (
+fun doc_title_word_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n; n <= SZ_MAX} .<n-p>. (
     f: !Font,
     r: !Rend,
     t: !Buf,
@@ -553,7 +553,7 @@ fun doc_title_word_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n-p>. (
         doc_title_word_end(f, r, t, st, p + 1, n, max_w, best, tmp)
 
 (* The last code point boundary p in (st, n] before which [st, p) still fits; best when none does. *)
-fun doc_title_cp_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n-p>. (
+fun doc_title_cp_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n; n <= SZ_MAX} .<n-p>. (
     f: !Font,
     r: !Rend,
     t: !Buf,
@@ -578,7 +578,7 @@ fun doc_title_cp_end{s,p,n,b:nat | s <= p; p <= n; s <= b; b <= n} .<n-p>. (
         doc_title_cp_end(f, r, t, st, p + 1, n, max_w, best, tmp)
 
 (* The first code point boundary at or after p: a row holds at least one code point. *)
-fun doc_title_first_cp{p,n:nat | p <= n} .<n-p>. (
+fun doc_title_first_cp{p,n:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     t: !Buf,
     p: int(p),
     n: int(n)
@@ -592,7 +592,7 @@ fun doc_title_first_cp{p,n:nat | p <= n} .<n-p>. (
 
 (* End of the row starting at st: past st, so every row consumes title bytes. *)
 
-fun doc_title_row_end{s,n:nat | s < n}(
+fun doc_title_row_end{s,n:nat | s < n; n <= SZ_MAX}(
     f: !Font,
     r: !Rend,
     t: !Buf,
@@ -616,7 +616,7 @@ in
 end
 
 (* The start of the next row: the spaces a break stands on are not drawn. *)
-fun doc_title_skip_spaces{p,n:nat | p <= n} .<n-p>. (
+fun doc_title_skip_spaces{p,n:nat | p <= n; n <= SZ_MAX} .<n-p>. (
     t: !Buf,
     p: int(p),
     n: int(n)
@@ -628,8 +628,9 @@ fun doc_title_skip_spaces{p,n:nat | p <= n} .<n-p>. (
     else
         p
 
-(* Rows from st on, the row at st included: more than the rows counted before it. *)
-fun doc_title_count{s,n,k:nat | s < n} .<n-s>. (
+(* Rows from st on, the row at st included: more than the rows counted before it. Every row
+   takes at least one byte, so the rows counted before st are at most st. *)
+fun doc_title_count{s,n,k:nat | s < n; k <= s; n <= SZ_MAX} .<n-s>. (
     f: !Font,
     r: !Rend,
     t: !Buf,
@@ -662,7 +663,7 @@ in
 end
 
 (* Paints the rows from st on, row after row from y; left is the number of rows still to paint. *)
-fun doc_title_paint{k,s,n:nat | s <= n} .<k>. (
+fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
     left: int(k),
     f: !Font,
     r: !Rend,
@@ -705,7 +706,7 @@ fun doc_title_paint{k,s,n:nat | s <= n} .<k>. (
             n,
             max_w,
             x,
-            y + row_h,
+            iadd(y, row_h),
             row_h,
             tmp
         )

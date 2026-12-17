@@ -91,58 +91,6 @@ fun ensure_tree_fresh(pf: !Ingress | s: &App_record >> _): void =
 macdef SEARCH_LEFT_PIXELS = 8
 macdef SEARCH_CHILD_INDENT_PIXELS = 20
 
-(* text[o, o + left) against vault[i, i + left); both ranges are tested once at the entry. *)
-fun relative_prefix_in{c1,c2,o,i,n:nat | o + n <= c1; i + n <= c2} .<n>. (
-    text: !BufN(c1),
-    o: int(o),
-    vault: !BufN(c2),
-    i: int(i),
-    left: int(n)
-): bool =
-    if left = 0 then
-        true
-    else if ieq(bufn_get(text, o), bufn_get(vault, i)) then
-        relative_prefix_in(text, o + 1, vault, i + 1, left - 1)
-    else
-        false
-
-(* Both buffers hold the compared range (bufn_reserve states the capacities as
-   static indices; it is a no-op while the lengths are inside the buffers). *)
-fun relative_prefix_checked{c1,c2,m:nat}(
-    text: &BufN(c1) >> BufN(c1b),
-    off: int,
-    vault: &BufN(c2) >> BufN(c2b),
-    n: int(m)
-): #[c1b,c2b:nat] bool = let
-    val o = tab_ix(off)
-in
-    if o < 0 then let
-        val () = println!("event=relative_prefix status=rejected reason=negative_offset")
-    in
-        false
-    end else let
-        val () = bufn_reserve(text, o + n)
-        val () = bufn_reserve(vault, n)
-    in
-        relative_prefix_in(text, o, vault, 0, n)
-    end
-end
-
-fun search_relative_prefix{m:nat}(
-    n: int(m),
-    text: &Buf >> _,
-    off: int,
-    vault: &Buf >> _
-): bool = let
-    val () = buf_index_var(text)
-    val () = buf_index_var(vault)
-    val r = relative_prefix_checked(text, off, vault, n)
-    val () = buf_unindex_var(vault)
-    val () = buf_unindex_var(text)
-in
-    r
-end
-
 fun norm_search_char(b: int): int =
     if ieq(b, 9) orelse ieq(b, 10) orelse ieq(b, 13) then
         32
@@ -150,7 +98,7 @@ fun norm_search_char(b: int): int =
         b
 
 (* src[i, e) is inside the capacity (stated once by bufn_reserve), so every read is proven. *)
-fun norm_range_in{c,i,e:nat | i <= e; e <= c} .<e-i>. (
+fun norm_range_in{c,i,e:nat | i <= e; e <= c; c <= SZ_MAX} .<e-i>. (
     src: !BufN(c),
     i: int(i),
     e: int(e),
@@ -550,7 +498,7 @@ end
 (* The name a file header shows: its path inside the vault. *)
 fun search_header_label(s: &App_record, off: int, length: int, label: &Buf >> _): void = let
     val root = buf_len(s.vault)
-    val relative = igt(length, root) andalso search_relative_prefix(root, s.hits, off, s.vault)
+    val relative = igt(length, root) andalso buf_range_eq(s.hits, off, s.vault, 0, root)
     val skip = if relative then arith_add(root, 1) else 0
     val () = buffer_clear(label)
     val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))

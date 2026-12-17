@@ -150,7 +150,7 @@ implement app_wheel(pf | a, b, h) =
         end
 
 (* Compacts b[0, n) in place: j <= i < i + rem <= c keeps the read and the write proven. *)
-fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c} .<rem>. (
+fun sanitize_plain_paste_in{c,i,j,rem:nat | j <= i; i + rem <= c; i + rem <= SZ_MAX} .<rem>. (
     b: !BufN(c),
     i: int(i),
     j: int(j),
@@ -546,7 +546,7 @@ in
 end
 
 (* The first KImage node from i, or ~1; each step visits one of the n nodes. *)
-fun find_img_run{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun find_img_run{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     doc: !DocOf(n, t),
     n: int(n),
     i: int(i)

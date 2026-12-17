@@ -438,7 +438,7 @@ end
 
 (* The first k bytes of the indexed pane table are set: k <= length <= capacity
    are static facts, so every write is proven in range. *)
-fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m} .<k>. (
+fun tab_pane_fill_run{m:nat}{k,i:nat | i + k <= m; i + k <= SZ_MAX} .<k>. (
     b: !BufN(m),
     k: int(k),
     v: int,

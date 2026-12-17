@@ -117,13 +117,13 @@ in
     buf_free(shown)
 end
 
-fun copy_node_file_walk{n:nat} .<n>. (
+fun copy_node_file_walk{n,i:nat | n + i <= TABS_MAX} .<n>. (
     pf: !Ingress | ts: !TabList(n),
     idx: int,
     ni: int,
     vault: !Buf,
     clip: &Buf >> _,
-    i: int
+    i: int(i)
 ): void =
     case+ ts of
     | TNil() => buffer_preserve(clip)
@@ -131,16 +131,19 @@ fun copy_node_file_walk{n:nat} .<n>. (
         if ieq(i, idx) then
             copy_node_here(pf | doc, ni, vault, clip)
         else
-            copy_node_file_walk(pf | rest, idx, ni, vault, clip, iadd(i, 1))
+            copy_node_file_walk(pf | rest, idx, ni, vault, clip, i + 1)
 
 fun copy_node_file(
     pf: !Ingress | ts: !Tabs,
     idx: int,
     ni: int,
     vault: !Buf,
-    clip: &Buf >> _,
-    i: int
-): void = copy_node_file_walk(pf | ts, idx, ni, vault, clip, i)
+    clip: &Buf >> _
+): void = let
+    val () = tabs_bounded(ts)
+in
+    copy_node_file_walk(pf | ts, idx, ni, vault, clip, 0)
+end
 
 fun clip_image(
     pf: !Ingress | ts: !Tabs,
@@ -151,7 +154,7 @@ fun clip_image(
     go: Toggle
 ): void =
     if is_on(go) then
-        copy_node_file(pf | ts, idx, ni, vault, clip, 0)
+        copy_node_file(pf | ts, idx, ni, vault, clip)
     else
         buffer_preserve(clip)
 

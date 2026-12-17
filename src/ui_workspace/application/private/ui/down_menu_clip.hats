@@ -1,5 +1,5 @@
 (* b[i] := b[i + 1] for `left` positions; i + left + 1 <= c proves both accesses. *)
-fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (
+fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c; c <= SZ_MAX} .<k>. (
     b: !BufN(c),
     i: int(i),
     left: int(k)
@@ -14,7 +14,7 @@ fun tab_pane_shift_down{c,k,i:nat | i + k + 1 <= c} .<k>. (
 
 (* The shifted range [i, len) lies inside the table: bufn_len is bounded by the
    capacity (a static index). *)
-fun tab_pane_shift_span{c,a:nat}(b: !BufN(c), a: int(a)): void = let
+fun tab_pane_shift_span{c,a:nat | c <= SZ_MAX}(b: !BufN(c), a: int(a)): void = let
     val [l:int] l = bufn_len(b)
 in
     if a < l - 1 then

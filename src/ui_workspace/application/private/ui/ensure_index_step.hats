@@ -466,7 +466,7 @@ implement app_idle_wait(pf | a) =
 
 (* The first KWiki/KEmbed node from k whose span holds the caret, or ~1; each
    step visits one of the n nodes. *)
-fun find_wiki_run{n,t:nat}{k:nat | k <= n} .<n-k>. (
+fun find_wiki_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n} .<n-k>. (
     doc: !DocOf(n, t),
     n: int(n),
     caret: int,

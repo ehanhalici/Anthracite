@@ -379,7 +379,7 @@ in
     )
 end
 
-fun chk_var_rows_m{n,j:nat} .<n>. (
+fun chk_var_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
     rem: int(n),
     fnt: !Font,
     r: !Rend,
@@ -416,7 +416,7 @@ in
     chk_var_rows_m(n, fnt, r, mv, mw, 0)
 end
 
-fun chk_sub_rows_m{n,j:nat} .<n>. (
+fun chk_sub_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
     rem: int(n),
     fnt: !Font,
     r: !Rend,
