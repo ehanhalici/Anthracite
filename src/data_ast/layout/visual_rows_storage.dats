@@ -16,6 +16,8 @@ macdef VISUAL_TABLE_WORD_BOUND = 268435456
 (* The first value past the sizes (Sz), past the row extents (PxSumNat). *)
 macdef SIZE_BOUND = 1073741824
 macdef ROW_EXTENT_BOUND = 134217729
+(* The first value past the widths (ROW_WIDTH_MAX). *)
+macdef ROW_WIDTH_BOUND = 33554433
 
 implement visual_rows_dispose(rows) = let
     val+ ~VisualRows(text, map, lines, data, n, key, plans) = rows
@@ -122,6 +124,7 @@ fun row_read_at{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}(
     val ascent = index_below(ROW_EXTENT_BOUND, row_word(d, b, 7))
     val ordinal = index_below(SIZE_BOUND, row_word(d, b, 4))
     val top = index_below(ROW_EXTENT_BOUND, row_word(d, b, 8))
+    val indent = index_below(ROW_WIDTH_BOUND, row_word(d, b, 9))
 
     fun broken(word: int): @(bool, VisualRow) = let
         val () = println!("event=visual_rows_at status=rejected reason=broken_record word=", word)
@@ -141,22 +144,24 @@ in
         broken(b)
     else if top < 0 then
         broken(b)
-    else
-        @(
-            true,
-            @{
-                start = start,
-                finish = finish,
-                width = row_word(d, b, 2),
-                line = row_word(d, b, 3),
-                ordinal = ordinal,
-                px = row_word(d, b, 5),
-                height = height,
-                ascent = ascent,
-                top = top,
-                indent = row_word(d, b, 9)
-            }
-        )
+    else if indent < 0 then
+        broken(b)
+    else @(
+        true,
+        @{
+            start = start,
+            finish = finish,
+            (* A width outside the widths is the pending one (VISUAL_ROW_PENDING_WIDTH). *)
+            width = index_below(ROW_WIDTH_BOUND, row_word(d, b, 2)),
+            line = row_word(d, b, 3),
+            ordinal = ordinal,
+            px = row_word(d, b, 5),
+            height = height,
+            ascent = ascent,
+            top = top,
+            indent = indent
+        }
+    )
 end
 
 fun row_read{c,n:nat | c <= SZ_MAX; 40 * n <= c}(

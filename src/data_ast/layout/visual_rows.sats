@@ -81,6 +81,13 @@ typedef VisualKey = @{
     build = int
 }
 
+(* The pixels of a run of text, rounded up: a run measures an int of 26.6 units. *)
+stadef ROW_WIDTH_MAX = 33554432
+
+typedef RowPixels = [w:nat | w <= ROW_WIDTH_MAX] int(w)
+(* The width of a row in pixels, or VISUAL_ROW_PENDING_WIDTH. *)
+typedef RowWidth = [w:int | ~1 <= w; w <= ROW_WIDTH_MAX] int(w)
+
 (* `build` identifies one VisualRows construction (not compared by visual_rows_matches):
    results shaped by workers for an older build are discarded. *)
 (* indent: pixels between the column's leading edge and the row (the left edge, or the right
@@ -89,14 +96,14 @@ typedef VisualKey = @{
 typedef VisualRow = @{
     start = Sz,
     finish = Sz,
-    width = int,
+    width = RowWidth,
     line = int,
     ordinal = Sz,
     px = int,
     height = PxSumNat,
     ascent = PxSumNat,
     top = PxSumNat,
-    indent = int
+    indent = RowPixels
 }
 
 datavtype VisualPlanSlot =

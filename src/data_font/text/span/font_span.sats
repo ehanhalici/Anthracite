@@ -32,7 +32,7 @@ fun font_span_from_analysis(
 (* Total advance in 26.6 units, a width (a layout wider than SPAN_WIDTH_MAX is rejected when built). *)
 fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): FontSpanWidth
 (* The whole pixels covering a width in 26.6 units: 0 for 0, else ceil(units / 64). *)
-fun font_span_pixels_of{w:nat}(units: int(w)): [p:nat | p <= w] int(p)
+fun font_span_pixels_of{w:nat}(units: int(w)): [p:nat | p <= w; 64 * p <= w + 63] int(p)
 (* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
 fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): [d:int | d >= 0; d <= 1] int(d)
 fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void

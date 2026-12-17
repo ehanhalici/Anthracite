@@ -3,8 +3,11 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/doc_pixel_ops.hats"
 staload "mem.sats"
 staload "os/cstr.sats"
+staload "foundation/pixel.sats"
+staload "foundation/doc_pixel.sats"
 staload "data_ast/layout/visual_rows.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/span/font_span_paint.sats"
@@ -78,15 +81,28 @@ end
 
 (* A row starts row.indent after the column's leading edge (its hanging indent): the left edge,
    or for a right-to-left row the right edge, whose rows end row.indent before it. *)
-fun base_x(layout: !FontSpanLayout, row: VisualRow, width: int, colx: int): int =
-    iadd(
-        colx,
-        if ieq(font_span_direction(layout), 1) then
-            (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
-            imax(0, isub(width, iadd(row.width, row.indent)))
-        else
-            row.indent
-    )
+fun row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat): PxSumNat =
+    if font_span_direction(layout) = 1 then
+        (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
+        max(0, width - (row.width + row.indent))
+    else
+        row.indent
+
+fun base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: int): int =
+    iadd(colx, row_inset(layout, row, width))
+
+(* A click at x in the units of a row whose text starts at base. *)
+fun click_units(x: int, base: int): int = let
+    val off = llint_of_any_int(x) - llint_of_any_int(base)
+in
+    if off <= 0LL then
+        (* clamp: a click left of the text origin hits the row start *)
+        0
+    else if off < llint_of_int(MAX_QUERY_PIXELS) then
+        int_of_llint(off) * SHAPE_UNITS_PER_PIXEL
+    else
+        MAX_QUERY_PIXELS * SHAPE_UNITS_PER_PIXEL
+end
 
 fun painted(
     f: !Font,
@@ -154,11 +170,7 @@ fun queried(
         if query.caret then
             query
         else
-            QueryClick(imul(
-                (* clamp: a click left of the text origin hits the row start *)
-                imin(MAX_QUERY_PIXELS, imax(0, isub(query.value, base))),
-                SHAPE_UNITS_PER_PIXEL
-            ))
+            QueryClick(click_units(query.value, base))
     val value = font_span_text_hit(layout, local_query, row.finish - row.start)
 in
     @{base = base, value = value}

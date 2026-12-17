@@ -4,6 +4,7 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/quotient.hats"
+#include "foundation/doc_pixel_ops.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
@@ -35,16 +36,19 @@ staload "ui_workspace/visual/visual_layout.sats"
    source length the wrap tables were sized for (WrapTablesOf(L): break flags and
    prefix advances for the positions 0..L), so every table read is proven. *)
 datavtype ExactRow(L:int) =
-    {r:nat | r <= L} ExactRow of (int(r), int, Option_vt(FontSpanLayout))
+    {r:nat | r <= L} ExactRow of (int(r), RowPixels, Option_vt(FontSpanLayout))
 
 (* A width of no units or less covers no pixel. *)
-fun units_to_pixels(units: int): [p:nat] int(p) = let
-    val k = tab_ix(units)
+fun units_to_pixels(units: int): RowPixels = let
+    val k = llint_of_any_int(units)
 in
-    if k > 0 then font_span_pixels_of(k) else 0
+    if k > 0LL then
+        font_span_pixels_of(int_of_llint(k))
+    else
+        0
 end
 
-fun span_pixels(layout: !FontSpanLayout): int = font_span_pixels_of(font_span_width(layout))
+fun span_pixels(layout: !FontSpanLayout): RowPixels = font_span_pixels_of(font_span_width(layout))
 
 fun flag_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): [v:nat | v < 256] int(v) = let
     val+ WrapTables(flags, advances) = t
@@ -78,7 +82,7 @@ fun span_extent_pixels{L,a,b:nat | a <= b; b <= L}(
     t: !WrapTablesOf(L),
     a: int(a),
     b: int(b)
-): [p:nat] int(p) = units_to_pixels(isub(advance_at(t, b), advance_at(t, a)))
+): RowPixels = units_to_pixels(isub(advance_at(t, b), advance_at(t, a)))
 
 (* The first position j in [i, e] that is a boundary (flag > 0), or e. *)
 fun boundary{L,i,e:nat | i <= e; e <= L; L < SZ_MAX} .<e-i>. (
@@ -276,9 +280,9 @@ fun append_indented(
     b: Sz,
     line: int,
     ordinal: Sz,
-    width: int,
+    width: RowWidth,
     rs: RowStyle,
-    indent: int
+    indent: RowPixels
 ): bool =
     visual_rows_append(
         rows,
@@ -303,7 +307,7 @@ fun append_known(
     b: Sz,
     line: int,
     ordinal: Sz,
-    width: int,
+    width: RowWidth,
     rs: RowStyle
 ): bool = append_indented(rows, a, b, line, ordinal, width, rs, 0)
 
@@ -351,7 +355,7 @@ fun progress{L,s,r:nat | s < L; r <= L; L < SZ_MAX}(
    (indent 0). *)
 typedef RowHang = @{
     width = int,
-    indent = int
+    indent = RowPixels
 }
 
 (* Blanks (spaces and tabs) at the start of a paragraph of L bytes held in b: positions i..j-1
@@ -427,7 +431,7 @@ fun line_rows{L,s:nat | s <= L; L < SZ_MAX}{o,a:nat | o <= s; a + L <= SZ_MAX} .
     line: int,
     ordinal: int(o),
     row_w: int,
-    row_indent: int,
+    row_indent: RowPixels,
     hang: RowHang,
     rs: RowStyle
 ): bool =
