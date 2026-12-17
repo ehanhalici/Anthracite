@@ -23,8 +23,10 @@ fun apply_parsed_keybinding(
         in
             if is_cmd(cmd, CMD_NONE) then
                 binding_skipped(rj)
+            else if keymap_bind(km, seq, cmd) then
+                ()
             else
-                keymap_bind(km, seq, cmd)
+                reject_push(rj, "config.keybinding", ConfOutOfRange(), "keymap_full")
         end
 
 fun extract_cmd_before{n:nat}(

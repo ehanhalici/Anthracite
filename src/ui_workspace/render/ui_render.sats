@@ -145,14 +145,20 @@ datavtype MemoSlot =
     | SlotNote of (NoteRead)
     | SlotFile of (FileRead)
 
-(* The used flag: the entry was looked up since the shell last refreshed the memo. *)
+(* The used flag: the entry was looked up since the shell last refreshed the memo. The memo
+   holds at most MEMO_MAX entries: past it a request is not made (it reads as absent), and the
+   shell reports the full memo. *)
+#define MEMO_MAX 65536
+
 datavtype MemoList(n:int) =
     | MemoNil(0) of ()
-    | {n:nat} MemoCons(n + 1) of (MemoKey, MemoSlot, bool, MemoList(n))
+    | {n:nat | n < MEMO_MAX} MemoCons(n + 1) of (MemoKey, MemoSlot, bool, MemoList(n))
 
 vtypedef Memo = [n:nat] MemoList(n)
 
 fun memo_free{n:nat}(m: MemoList(n)): void
+fun memo_bounded{n:nat}(m: !MemoList(n)): [n <= MEMO_MAX] void
+fun memo_count{n:nat}(m: !MemoList(n)): [n <= MEMO_MAX] int(n)
 fun memo_key_free(key: MemoKey): void
 fun memo_slot_free(slot: MemoSlot): void
 (* The folders searched for a media file, in order (index 0..2). *)

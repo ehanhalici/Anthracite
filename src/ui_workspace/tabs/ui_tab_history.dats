@@ -152,7 +152,25 @@ end
 
 (* ---- tab lists, in place ---- *)
 
-fun th_append_at{n,m,c:nat | c < m; m <= TAB_HISTORY_MAX} .<n>. (
+fun th_bounded{n:nat}(hl: !TabHists(n)): [n <= TABS_MAX] void =
+    case+ hl of
+    | THNil() => ()
+    | THCons(_, _, _) => ()
+
+(* The count is at most TABS_MAX (the bound of THCons), so it is counted up in strict
+   arithmetic: acc + n stays the count of the whole list. *)
+fun th_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (hl: !TabHists(n), acc: int(a)): int(n + a) =
+    case+ hl of
+    | THNil() => acc
+    | THCons(_, _, rest) => th_len_walk(rest, acc + 1)
+
+implement tab_hist_len(hl) = let
+    val () = th_bounded(hl)
+in
+    th_len_walk(hl, 0)
+end
+
+fun th_append_at{n,m,c:nat | c < m; m <= TAB_HISTORY_MAX; n < TABS_MAX} .<n>. (
     hl: &TabHists(n) >> TabHists(n + 1),
     es: HistEntries(m),
     cur: int(c)
@@ -166,14 +184,21 @@ fun th_append_at{n,m,c:nat | c < m; m <= TAB_HISTORY_MAX} .<n>. (
             ()
         end
 
-implement tab_hist_add(hl, path, sc, caret) = let
-    var l = hl
-    val () = th_append_at(l, HECons(th_clone_buf(path), sc, caret, HENil()), 0)
-in
-    l
-end
+fun th_add_last{n:nat}(hl: TabHists(n), path: !Buf, sc: DocY, caret: int): TabHistList =
+    if tab_hist_len(hl) < TABS_MAX then let
+        var l = hl
+        val () = th_append_at(l, HECons(th_clone_buf(path), sc, caret, HENil()), 0)
+    in
+        l
+    end else
+        hl
 
-fun th_drop_at{n,i:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), idx: int(i)): void =
+implement tab_hist_add(hl, path, sc, caret) = th_add_last(hl, path, sc, caret)
+
+fun th_drop_at{n,i:nat} .<n>. (
+    hl: &TabHists(n) >> [m:nat | m <= n] TabHists(m),
+    idx: int(i)
+): void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, c, rest) =>
@@ -203,7 +228,10 @@ in
 end
 
 (* Unlinks cell i (returned as a one-element list); THNil() when i is past the end. *)
-fun th_detach_at{n,i:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), i: int(i)): TabHistList =
+fun th_detach_at{n,i:nat} .<n>. (
+    hl: &TabHists(n) >> TabHists(n - j),
+    i: int(i)
+): #[j:nat | j <= 1; j <= n] TabHists(j) =
     case+ hl of
     | THNil() => THNil()
     | @THCons(es, c, rest) =>
@@ -223,8 +251,8 @@ fun th_detach_at{n,i:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), i: int
         end
 
 (* Links a one-element list in front of position i (at the end when i is past it). *)
-fun th_insert_at{n,k,i:nat} .<n>. (
-    hl: &TabHists(n) >> [m:nat] TabHists(m),
+fun th_insert_at{n,k,i:nat | k <= 1; n + k <= TABS_MAX} .<n>. (
+    hl: &TabHists(n) >> TabHists(n + k),
     i: int(i),
     one: TabHists(k)
 ): void =
@@ -276,7 +304,10 @@ implement tab_hist_move(hl, from_i, to_i) =
     end
 
 (* A copy of tab idx's history is appended for the cloned tab, which tabs_clone_tab puts last. *)
-fun th_clone_at{n,i:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), idx: int(i)): void =
+fun th_clone_at{n,i:nat | n < TABS_MAX} .<n>. (
+    hl: &TabHists(n) >> [m:nat | m <= n + 1] TabHists(m),
+    idx: int(i)
+): void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, c, rest) =>
@@ -292,10 +323,12 @@ fun th_clone_at{n,i:nat} .<n>. (hl: &TabHists(n) >> [m:nat] TabHists(m), idx: in
             ()
         end
 
-implement tab_hist_clone(hl, idx) = let
+fun th_clone_last{n:nat}(hl: TabHists(n), idx: int): TabHistList = let
     val i = tab_ix(idx)
 in
-    if i >= 0 then let
+    if i < 0 then
+        hl
+    else if tab_hist_len(hl) < TABS_MAX then let
         var l = hl
         val () = th_clone_at(l, i)
     in
@@ -304,9 +337,14 @@ in
         hl
 end
 
+implement tab_hist_clone(hl, idx) = th_clone_last(hl, idx)
+
 (* One history per tab: extra histories are freed, missing ones start at the tab.
    The tab list length is the termination measure. *)
-fun th_sync_at{n,m:nat} .<n>. (hl: &TabHists(m) >> [k:nat] TabHists(k), ts: !TabList(n)): void =
+fun th_sync_at{n,m:nat} .<n>. (
+    hl: &TabHists(m) >> [k:nat | k <= n] TabHists(k),
+    ts: !TabList(n)
+): void =
     case+ ts of
     | TNil() => let
             val () = tab_hist_free(hl)

@@ -65,22 +65,46 @@ fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: 
             ()
         end
 
-(* The first entry holding seq takes cmd; without one, a new last entry is added. *)
-fun km_put{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(m), seq: KmSeq, code: Cmd): #[m:nat] void =
+(* The first entry holding seq takes cmd; false when there is none. *)
+fun km_set{n:nat} .<n>. (km: !KeymapOf(n), seq: KmSeq, code: Cmd): bool =
     case+ km of
-    | ~KmNil() => km := KmCons(seq, code, KmNil())
+    | KmNil() => false
     | @KmCons(e, cmd, rest) =>
         if km_same(e, seq) then let
             val () = cmd := code
             prval () = fold@(km)
         in
-            ()
+            true
         end else let
-            val () = km_put(rest, seq, code)
+            val found = km_set(rest, seq, code)
+            prval () = fold@(km)
+        in
+            found
+        end
+
+fun km_append{n:nat | n < KEYMAP_MAX} .<n>. (
+    km: &KeymapOf(n) >> KeymapOf(n + 1),
+    seq: KmSeq,
+    code: Cmd
+): void =
+    case+ km of
+    | ~KmNil() => km := KmCons(seq, code, KmNil())
+    | @KmCons(e, cmd, rest) => let
+            val () = km_append(rest, seq, code)
             prval () = fold@(km)
         in
             ()
         end
+
+fun km_put{n:nat}(km: &KeymapOf(n) >> [m:nat] KeymapOf(m), seq: KmSeq, code: Cmd): bool =
+    if km_set(km, seq, code) then
+        true
+    else if keymap_count(km) < KEYMAP_MAX then let
+        val () = km_append(km, seq, code)
+    in
+        true
+    end else
+        false
 
 implement keymap_bind(km, seq, cmd) = let
     val () =
@@ -90,6 +114,24 @@ implement keymap_bind(km, seq, cmd) = let
             km_clear_prefix(km, seq.m1, seq.k1)
 in
     km_put(km, seq, cmd)
+end
+
+(* The count is at most KEYMAP_MAX (the bound of KmCons), so it is counted up in strict
+   arithmetic: acc + n stays the count of the whole table. *)
+fun km_bounded{n:nat}(km: !KeymapOf(n)): [n <= KEYMAP_MAX] void =
+    case+ km of
+    | KmNil() => ()
+    | KmCons(_, _, _) => ()
+
+fun km_count{n,a:nat | n + a <= KEYMAP_MAX} .<n>. (km: !KeymapOf(n), acc: int(a)): int(n + a) =
+    case+ km of
+    | KmNil() => acc
+    | KmCons(seq, cmd, rest) => km_count(rest, acc + 1)
+
+implement keymap_count(km) = let
+    val () = km_bounded(km)
+in
+    km_count(km, 0)
 end
 
 fun km_unbind{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), seq: KmSeq): void =

@@ -42,11 +42,13 @@ typedef KmSeq = @{
     k2 = KmKey
 }
 
-(* The entries in binding order. An unbound entry keeps its place with CMD_NONE
-   (the settings list shows it as an empty row, as before). *)
+(* The entries in binding order, at most KEYMAP_MAX. An unbound entry keeps its place with
+   CMD_NONE (the settings list shows it as an empty row, as before). *)
+#define KEYMAP_MAX 65536
+
 datavtype KeymapOf(int) =
     | KmNil(0) of ()
-    | {n:nat} KmCons(n + 1) of (KmSeq, Cmd, KeymapOf(n))
+    | {n:nat | n < KEYMAP_MAX} KmCons(n + 1) of (KmSeq, Cmd, KeymapOf(n))
 
 vtypedef Keymap = [n:nat] KeymapOf(n)
 
@@ -60,8 +62,10 @@ fun keymap_seq
 (m1: int(m1), k1: int(k1), m2: int(m2), k2: int(k2)): KmSeq
 fun keymap_empty(): Keymap
 fun keymap_free(km: Keymap): void
-fun keymap_count(km: !Keymap): [n:nat] int(n)
-fun keymap_bind(km: &Keymap >> Keymap, seq: KmSeq, cmd: Cmd): void
+fun keymap_count{n:nat}(km: !KeymapOf(n)): [n <= KEYMAP_MAX] int(n)
+(* seq takes cmd: the entry holding it, else a new last entry. False when there is none and the
+   table already holds KEYMAP_MAX entries: then nothing changes. *)
+fun keymap_bind(km: &Keymap >> Keymap, seq: KmSeq, cmd: Cmd): bool
 fun keymap_unbind(km: &Keymap >> Keymap, seq: KmSeq): void
 (* km becomes the default table. *)
 fun keymap_load_defaults(km: &Keymap >> Keymap): void

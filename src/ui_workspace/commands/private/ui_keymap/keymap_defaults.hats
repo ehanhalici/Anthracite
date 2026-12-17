@@ -4,7 +4,11 @@ fun km_def{m,k:nat | m <= KEYMAP_MODS_MAX; k <= KEYMAP_KEY_MAX}(
     m: int(m),
     k: int(k),
     cmd: Cmd
-): void = keymap_bind(km, keymap_seq(m, k, 0, 0), cmd)
+): void = let
+    (* the defaults are a few dozen entries bound into an empty table, far below KEYMAP_MAX *)
+    val _ = keymap_bind(km, keymap_seq(m, k, 0, 0), cmd)
+in
+end
 
 fun km_defaults_edit(km: &Keymap >> Keymap): void = let
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_Z, CMD_UNDO)

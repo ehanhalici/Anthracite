@@ -713,7 +713,7 @@ fun case_rebound_key(): int = let
     var sel: LineSelection = line_selection_end(line)
     var km: Keymap = keymap_empty()
     val () = keymap_load_defaults(km)
-    val () = keymap_bind(km, keymap_seq(KEYMOD_CTRL, CHAR_LOWER_B, 0, 0), CMD_WORD_LEFT)
+    val bound = keymap_bind(km, keymap_seq(KEYMOD_CTRL, CHAR_LOWER_B, 0, 0), CMD_WORD_LEFT)
     val _ = press_under(line, sel, clip, km, chord(CHAR_LOWER_B), "")
     val moved = caret_is(line, sel, 4)
     val s = press_under(line, sel, clip, km, chord(CHAR_LOWER_S), "")
@@ -722,7 +722,7 @@ fun case_rebound_key(): int = let
     val () = buf_free(line)
     val () = buf_free(clip)
 in
-    expect("rebound_key", moved andalso is_edit_none(s) andalso still)
+    expect("rebound_key", bound andalso moved andalso is_edit_none(s) andalso still)
 end
 
 (* Left on the screen: beside Arabic it goes on in the text when the caret is drawn at its glyph,

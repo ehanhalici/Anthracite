@@ -1126,11 +1126,7 @@ end
 
 fun bind_parsed(km: &Keymap >> Keymap, o: Option_vt(KmSeq), cmd: Cmd): bool =
     case+ o of
-    | ~Some_vt(seq) => let
-            val () = keymap_bind(km, seq, cmd)
-        in
-            true
-        end
+    | ~Some_vt(seq) => keymap_bind(km, seq, cmd)
     | ~None_vt() => false
 
 fun keymap_contracts(pf: !Ingress | ): Nat = let
@@ -1379,6 +1375,55 @@ fun tab_limit_contracts(): Nat = let
     val () = tabs_free(reopened)
 in
     first_ok + add_ok + copy_ok + move_ok + reopen_ok
+end
+
+fun full_hists{k:nat | k <= TABS_MAX} .<TABS_MAX-k>. (
+    k: int(k),
+    hl: TabHists(k)
+): TabHists(TABS_MAX) =
+    if k < TABS_MAX then
+        full_hists(k + 1, THCons(HECons(make_path_buf("h.md"), 0LL, 0, HENil()), 0, hl))
+    else
+        hl
+
+(* One history per tab, so at most TABS_MAX: one more (added, or a copy) is not kept and the
+   count stays; after a drop one is added again. *)
+fun history_full_contracts(): Nat = let
+    val p = make_path_buf("fazla.md")
+    val added = tab_hist_add(full_hists(0, THNil()), p, 0LL, 0)
+    val add_ok = check(ieq(tab_hist_len(added), 65536))
+    val copied = tab_hist_clone(added, 0)
+    val copy_ok = check(ieq(tab_hist_len(copied), 65536))
+    val dropped = tab_hist_drop(copied, 0)
+    val drop_ok = check(ieq(tab_hist_len(dropped), 65535))
+    val readded = tab_hist_add(dropped, p, 0LL, 0)
+    val readd_ok = check(ieq(tab_hist_len(readded), 65536))
+    val () = tab_hist_free(readded)
+    val () = buf_free(p)
+in
+    add_ok + copy_ok + drop_ok + readd_ok
+end
+
+fun full_keymap{k:nat | k <= KEYMAP_MAX} .<KEYMAP_MAX-k>. (
+    k: int(k),
+    km: KeymapOf(k)
+): KeymapOf(KEYMAP_MAX) =
+    if k < KEYMAP_MAX then
+        full_keymap(k + 1, KmCons(keymap_seq(KEYMOD_CTRL, CHAR_LOWER_B, 0, 0), CMD_UNDO, km))
+    else
+        km
+
+(* KEYMAP_MAX entries fill the table: a new sequence is refused and the count stays; a bound
+   sequence still takes its new command. *)
+fun keymap_full_contracts(): Nat = let
+    var km: Keymap = full_keymap(0, KmNil())
+    val fresh = keymap_bind(km, keymap_seq(KEYMOD_CTRL, CHAR_LOWER_Z, 0, 0), CMD_REDO)
+    val fresh_ok = check(not(fresh) andalso ieq(keymap_count(km), 65536))
+    val again = keymap_bind(km, keymap_seq(KEYMOD_CTRL, CHAR_LOWER_B, 0, 0), CMD_REDO)
+    val again_ok = check(again andalso ieq(keymap_count(km), 65536))
+    val () = keymap_free(km)
+in
+    fresh_ok + again_ok
 end
 
 fun history_contracts(): Nat = let
@@ -1632,6 +1677,8 @@ fun run(pf: !Ingress | mode: string, root: string): Nat =
             + tab_scroll_contracts()
             + scroll_bar_contracts()
             + tab_limit_contracts()
+            + history_full_contracts()
+            + keymap_full_contracts()
     else if ieq(c_strcmp(mode, "merge"), 0) then
         merge_contracts()
     else

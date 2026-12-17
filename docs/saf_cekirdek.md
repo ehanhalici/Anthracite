@@ -426,6 +426,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   yapılan açılış açılmaz, `event=tab_open status=rejected reason=tab_limit limit=65536` yazılır ve belge
   bırakılır. Taşıma ve yerinde değiştirme sayıyı korur. Bu sınırla sekme sayacı ve sekme şeridinin sıra
   yürüyüşleri kanıtlı. Aynı metni yazan iki `buf_length` günlüğü tek yardımcıdan geçer (metin aynı).
+- **Sekme geçmişi, tuş tablosu ve yanıt belleğinin üst sınırı (2026-12-17, kullanıcı onaylı):** Üç
+  liste de en çok 65 536 kayıt tutar; sınır yapıcının tipindedir, sayaçları kanıtlıdır ve
+  `ui_tab_count.dats`, `ui_keymap_count.dats` kalktı, `render_effects.dats` strict.
+  - Sekme geçmişi sekme başına birdir (`TABS_MAX`): dolu listeye ekleme ve kopya yapılmaz; sekmenin
+    kendisi zaten açılmadığından ret `tab_open` günlüğünde görünür.
+  - Tuş tablosu (`KEYMAP_MAX`): `keymap_bind` dolu tabloya yeni diziyi eklemez ve `false` döner (var
+    olan dizi yine bağlanır); `keybindings.json` okuyucusu bunu `config.keybinding` reddi olarak
+    (`keymap_full`) yazar.
+  - Yanıt belleği (`MEMO_MAX`): dolu bellek yeni istek açmaz (arama yok okunur); kabuk her karede
+    `event=memo_ask status=rejected reason=memo_limit limit=65536` yazar.
 - **Yerleşimin bozuk ya da sınır dışı kayıtları (2026-12-16):**
   - Yeniden yerleşim sınır dışı bir kayda rastlarsa kısmi sonucu bırakır, belgeyi baştan yerleştirir.
   - Görsel dizin (düğüm altları) `int` tutar: 2^31 - 1'i geçen düğümden sonrası dizine girmez

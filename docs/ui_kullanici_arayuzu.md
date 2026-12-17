@@ -161,7 +161,8 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   çökme `replace_all_raw` içinde `nlines`, AST düğümleri ve görsel durumun
   yeniden kurulmasıyla giderildi. [ui_keymap.sats](../src/ui_workspace/commands/ui_keymap.sats)
   `keybindings.json` üzerinden tek tuş ve Emacs tarzı iki adımlı chord dizilerini
-  (`C-x C-s`, `M-...`, `unbind`) destekler.
+  (`C-x C-s`, `M-...`, `unbind`) destekler. Tablo en çok 65 536 kayıt tutar; dolu tabloya yeni
+  bir dizi eklenmez ve yapılandırma reddi olarak (`keymap_full`) günlüğe yazılır.
 - **Tek satırlı alanlar:** Dosya ağacındaki yeniden adlandırma alanı, yeni dosya/klasör
   adı, kasa yolu ve arama kutusu aynı satır düzenleyicisini (`edit_line`,
   [ui_menu.sats](../src/ui_workspace/commands/ui_menu.sats)) paylaşır. Seçim modeli imleç ve

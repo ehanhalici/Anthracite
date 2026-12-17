@@ -330,10 +330,17 @@ macdef ANSWER_MEMO_LIMIT = 512
    watcher of the vault (the answers are stale), or of the unsaved copies (watch_poll asked
    those again itself). While a watcher cannot tell of every change, each frame asks, as a
    read at its start would. A memo grown past its limit is refreshed in two frames running:
-   the first keeps what was shown since the last refresh, the second what is shown now. *)
+   the first keeps what was shown since the last refresh, the second what is shown now. A full
+   memo (MEMO_MAX entries) made no request this frame: it is reported. *)
 fun frame_answers(pf: !Ingress | s: &App_record >> _): void = let
     val watched = ingress_watch_complete(s.watch) andalso ingress_watch_complete(s.copies)
-    val crowded = render_memo_count(s.cache) > ANSWER_MEMO_LIMIT
+    val count = render_memo_count(s.cache)
+    val crowded = count > ANSWER_MEMO_LIMIT
+    val () =
+        if count >= MEMO_MAX then
+            println!("event=memo_ask status=rejected reason=memo_limit limit=", MEMO_MAX)
+        else
+            ()
 in
     if s.answers_stale orelse not(watched) orelse crowded then let
         val () =

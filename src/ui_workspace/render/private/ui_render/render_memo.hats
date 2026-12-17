@@ -43,6 +43,24 @@ fun memo_free_walk{n:nat} .<n>. (m: MemoList(n)): void =
 
 implement memo_free(m) = memo_free_walk(m)
 
+implement memo_bounded(m) =
+    case+ m of
+    | MemoNil() => ()
+    | MemoCons(_, _, _, _) => ()
+
+(* The count is at most MEMO_MAX (the bound of MemoCons), so it is counted up in strict
+   arithmetic: acc + n stays the count of the whole memo. *)
+fun memo_count_walk{n,a:nat | n + a <= MEMO_MAX} .<n>. (m: !MemoList(n), acc: int(a)): int(n + a) =
+    case+ m of
+    | MemoNil() => acc
+    | MemoCons(_, _, _, rest) => memo_count_walk(rest, acc + 1)
+
+implement memo_count(m) = let
+    val () = memo_bounded(m)
+in
+    memo_count_walk(m, 0)
+end
+
 (* The shell and the lookups take the memo out of the cache and put it back: the cache holds
    no memo meanwhile. *)
 implement cache_memo_take(cache) = let
@@ -182,15 +200,22 @@ fun memo_find_path{n:nat} .<n>. (m: !MemoList(n), kind: int, a: !Buf, arg: int):
             hit
         end
 
-fun memo_ask(m: &Memo >> _, kind: int, a: !Buf, b: !Buf, arg: int): void =
-    m := MemoCons(MemoKey(kind, buffer_clone(a), buffer_clone(b), arg), SlotAsked(), true, m)
+(* A full memo makes no request: the lookup reads as absent. *)
+fun memo_ask{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, b: !Buf, arg: int): void =
+    if memo_count(m) < MEMO_MAX then
+        m := MemoCons(MemoKey(kind, buffer_clone(a), buffer_clone(b), arg), SlotAsked(), true, m)
+    else
+        ()
 
-fun memo_ask_path(m: &Memo >> _, kind: int, a: !Buf, arg: int): void =
-    m := MemoCons(MemoKey(kind, buffer_clone(a), buf_make(0), arg), SlotAsked(), true, m)
+fun memo_ask_path{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, arg: int): void =
+    if memo_count(m) < MEMO_MAX then
+        m := MemoCons(MemoKey(kind, buffer_clone(a), buf_make(0), arg), SlotAsked(), true, m)
+    else
+        ()
 
 (* Unlinks the answered note or file of (kind, a, arg) in place and returns its slot. *)
 fun memo_take_at{n:nat} .<n>. (
-    m: &MemoList(n) >> [k:nat] MemoList(k),
+    m: &MemoList(n) >> [k:nat | k <= n] MemoList(k),
     kind: int,
     a: !Buf,
     arg: int

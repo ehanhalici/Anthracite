@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "mem.sats"
@@ -140,7 +141,7 @@ fun is_asked(slot: !MemoSlot): bool =
 
 (* changed: something told that files changed, so even a held note or file is read again. *)
 fun refresh_walk{n:nat} .<n>. (
-    pf: !Ingress | m: &MemoList(n) >> [k:nat] MemoList(k),
+    pf: !Ingress | m: &MemoList(n) >> [k:nat | k <= n] MemoList(k),
     changed: bool
 ): void =
     case+ m of
@@ -211,12 +212,12 @@ fun copy_changed{n:nat} .<n>. (path: !Buf, xs: !Changes(n)): bool =
     | ChangesNil() => false
     | ChangesCons(p, rest) => ingress_copy_of(path, p) orelse copy_changed(path, rest)
 
-fun copies_walk{m,n,a:nat} .<m>. (
+fun copies_walk{m,n,a:nat | a + m <= MEMO_MAX} .<m>. (
     pf: !Ingress | memo: !MemoList(m),
     xs: !Changes(n),
     lost: bool,
     asked: int(a)
-): [r:nat] int(r) =
+): [r:nat | r <= a + m] int(r) =
     case+ memo of
     | MemoNil() => asked
     | @MemoCons(key, slot, used, rest) => let
@@ -231,7 +232,7 @@ fun copies_walk{m,n,a:nat} .<m>. (
                     copies_walk(pf | rest, xs, lost, asked + 1)
                 else
                     copies_walk(pf | rest, xs, lost, asked)
-            ): [r:nat] int(r)
+            ): [r:nat | r <= a + m] int(r)
             prval () = fold@(memo)
         in
             r
@@ -239,20 +240,16 @@ fun copies_walk{m,n,a:nat} .<m>. (
 
 implement render_copies_changed(pf | cache, xs, lost) = let
     var m: Memo = cache_memo_take(cache)
+    val () = memo_bounded(m)
     val asked = copies_walk(pf | m, xs, lost, 0)
     val () = cache_memo_put(cache, m)
 in
     asked
 end
 
-fun memo_length{n,c:nat} .<n>. (memo: !MemoList(n), count: int(c)): [r:nat] int(r) =
-    case+ memo of
-    | MemoNil() => count
-    | MemoCons(key, slot, used, rest) => memo_length(rest, count + 1)
-
 implement render_memo_count(cache) = let
     var m: Memo = cache_memo_take(cache)
-    val count = memo_length(m, 0)
+    val count = memo_count(m)
     val () = cache_memo_put(cache, m)
 in
     count
@@ -315,7 +312,7 @@ in
     if left = 0 then
         height
     else if render_settle(pf | cache) then
-        prepare_walk(pf | arith_sub(left, 1), f, d, cache, r, vault, lh, width, mode)
+        prepare_walk(pf | left - 1, f, d, cache, r, vault, lh, width, mode)
     else
         height
 end

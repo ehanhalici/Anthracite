@@ -14,10 +14,10 @@ datavtype HistEntries(n:int) =
     | {n:nat} HECons(n + 1) of (Buf, DocY, int, HistEntries(n))
 
 (* A tab's history holds m entries, at least one and at most TAB_HISTORY_MAX, and its cursor c
-   stands on one of them. *)
+   stands on one of them. There is one history per tab, so there are at most TABS_MAX. *)
 datavtype TabHists(n:int) =
     | THNil(0) of ()
-    | {n,m,c:nat | c < m; m <= TAB_HISTORY_MAX} THCons(n + 1) of (
+    | {n,m,c:nat | c < m; m <= TAB_HISTORY_MAX; n < TABS_MAX} THCons(n + 1) of (
           HistEntries(m),
           int(c),
           TabHists(n)
@@ -26,8 +26,10 @@ datavtype TabHists(n:int) =
 vtypedef TabHistList = [n:nat] TabHists(n)
 
 fun tab_hist_free(hl: TabHistList): void
-fun tab_hist_len(hl: !TabHistList): [n:nat] int(n)
+fun tab_hist_len{n:nat}(hl: !TabHists(n)): [n <= TABS_MAX] int(n)
 fun tab_hist_sync(hl: TabHistList, ts: !Tabs): TabHistList
+(* A history for a new last tab; at TABS_MAX histories the list is kept as it is (the tab
+   itself was not opened: tabs_add reports it). The same holds for tab_hist_clone. *)
 fun tab_hist_add(hl: TabHistList, path: !Buf, sc: DocY, caret: int): TabHistList
 fun tab_hist_drop(hl: TabHistList, idx: int): TabHistList
 fun tab_hist_move(hl: TabHistList, from_i: int, to_i: int): TabHistList
