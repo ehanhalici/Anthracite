@@ -42,15 +42,6 @@ staload "data_ast/folding/fold_region.sats"
 
 #define AST_NODE_WORDS 16
 
-#define DOC_FIELD_LO 0
-#define DOC_FIELD_HI 1
-#define DOC_FIELD_LEN 2
-#define DOC_FIELD_CARET 3
-#define DOC_FIELD_ANCHOR 4
-#define DOC_FIELD_NLINES 5
-#define DOC_FIELD_NNODES 6
-#define DOC_FIELD_SPAN 7
-
 #define DOC_OP_NONE 0
 #define DOC_OP_TYPING 1
 #define DOC_OP_BATCH 2

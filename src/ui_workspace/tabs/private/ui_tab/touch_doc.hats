@@ -218,15 +218,14 @@ fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
 
 fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
     val c = doc_caret(d)
-    val cx = tab_ix(c)
     val len = doc_text_len(d)
 in
     if len <= 0 then
         false
     else let
         val b0 = if c < len then ar_byte_at(d, c) else false
-        val b1 = if cx > 0 then ar_byte_at(d, cx - 1) else false
-        val b2 = if cx > 1 then ar_byte_at(d, cx - 2) else false
+        val b1 = if c > 0 then ar_byte_at(d, c - 1) else false
+        val b2 = if c > 1 then ar_byte_at(d, c - 2) else false
     in
         b0 orelse b1 orelse b2
     end

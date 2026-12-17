@@ -10,28 +10,42 @@ in
     edit_note(d, lines0, nodes0, hidden0)
 end
 
-fun doc_insert_at(d: &Doc >> Doc, src: !Buf, n: int): void = let
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
-    val () = if igt(b, a) then remove_between(d, a, b) else ()
+(* Insert the n bytes of src at the caret; the caret and the anchor go after them. *)
+fun doc_insert_here{nn,tt,k:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n: int(k)): void = let
     val at = d_caret(d)
     val () = gap_move(d, at)
     val () = gap_put(d, src, n)
-    val () = d_set_caret(d, iadd(at, n))
-    val () = d_set_anchor(d, iadd(at, n))
+    prval () = doc_bounds(d)
+    val after = arith_add(at, n)
+    val () = d_set_caret(d, after)
+    val () = d_set_anchor(d, after)
     val () = d_bump_ver(d)
     val () = fold_shift(d, at, n)
 in
     doc_insert_reparse(d, at, n)
 end
 
+(* The bytes replace the selection. *)
+fun doc_insert_at{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+    val sel = doc_selection(d)
+    val () =
+        if sel.start < sel.finish then
+            remove_cut(d, sel.start, sel.finish)
+        else
+            ()
+in
+    doc_insert_here(d, src, n)
+end
+
 (* A negative length inserts nothing and is reported. *)
-fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void =
-    if ige(n, 0) then
-        doc_insert_at(d, src, n)
+fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void = let
+    val k = airlock_int(n)
+in
+    if k >= 0 then
+        doc_insert_at(d, src, k)
     else
         println!("event=doc_insert status=rejected reason=negative_length length=", n)
+end
 
 (* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
    past its length, so byte 0 exists). *)
@@ -92,16 +106,10 @@ fun byte_before_is{n,t:nat}(d: !DocOf(n, t), e: int, b: int): bool =
             false
     | @{found = false, at = _} => false
 
-(* The previous / next character boundary of a position; a position outside
-   the text does not move. *)
+(* The previous character boundary of a position; a position outside the text does not move. *)
 fun prev_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
     case+ text_ix(doc_text_len(d) + 1, c) of
     | @{found = true, at = p} => doc_cp_prev(d, p)
-    | @{found = false, at = _} => c
-
-fun next_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
-    case+ text_ix(doc_text_len(d) + 1, c) of
-    | @{found = true, at = p} => doc_cp_next(d, p)
     | @{found = false, at = _} => c
 
 implement doc_delete_range(d, start, finish) = let
@@ -119,74 +127,66 @@ end
 
 implement doc_backspace(d) = let
     val () = doc_record(d, OpBreak)
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
+    val sel = doc_selection(d)
 in
-    if igt(b, a) then
-        remove_between(d, a, b)
+    if sel.start < sel.finish then
+        remove_cut(d, sel.start, sel.finish)
     else let
         val c = d_caret(d)
+        val p = doc_cp_prev(d, c)
     in
-        if c <= 0 then
-            ()
-        else let
-            val pv = prev_pos(d, c)
-        in
-            remove_between(d, pv, c)
-        end
+        if p < c then remove_cut(d, p, c) else ()
     end
 end
 
 implement doc_delete(d) = let
     val () = doc_record(d, OpBreak)
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
+    val sel = doc_selection(d)
 in
-    if igt(b, a) then
-        remove_between(d, a, b)
+    if sel.start < sel.finish then
+        remove_cut(d, sel.start, sel.finish)
     else let
         val c = d_caret(d)
-        val n = next_pos(d, c)
+        val n = doc_cp_next(d, c)
     in
-        if ile(n, c) then () else remove_between(d, c, n)
+        if c < n then remove_cut(d, c, n) else ()
     end
 end
 
+(* The position of the text nearest to i. *)
+fun text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int): [c:nat | c <= t] int(c) =
+    if i < 0 then
+        0
+    else
+        case+ text_ix(len + 1, i) of
+        | @{found = true, at = c} => c
+        | @{found = false, at = _} => len
+
 implement doc_set_caret_move(d, i) = let
-    val len = d_len(d)
-    val c = if i < 0 then 0 else if i > len then len else i
+    val c = text_pos(doc_text_len(d), i)
     val () = d_set_caret(d, c)
 in
     d_set_anchor(d, c)
 end
 
-implement doc_set_caret_extend(d, i) = let
-    val len = d_len(d)
-    val c = if i < 0 then 0 else if i > len then len else i
-in
-    d_set_caret(d, c)
-end
+implement doc_set_caret_extend(d, i) = d_set_caret(d, text_pos(doc_text_len(d), i))
 
 fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
-    val c = d_caret(d)
-    val a = d_anchor(d)
+    val sel = doc_selection(d)
 in
-    if is_off(keep) andalso ine(c, a) then
-        imin(c, a)
+    if is_off(keep) andalso sel.start < sel.finish then
+        sel.start
     else
-        prev_pos(d, c)
+        doc_cp_prev(d, d_caret(d))
 end
 
 fun doc_right_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
-    val c = d_caret(d)
-    val a = d_anchor(d)
+    val sel = doc_selection(d)
 in
-    if is_off(keep) andalso ine(c, a) then
-        imax(c, a)
+    if is_off(keep) andalso sel.start < sel.finish then
+        sel.finish
     else
-        next_pos(d, c)
+        doc_cp_next(d, d_caret(d))
 end
 
 implement doc_left_move(d) = doc_set_caret_move(d, doc_left_target(d, Off))

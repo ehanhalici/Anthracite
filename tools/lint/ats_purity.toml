@@ -250,7 +250,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
 [pure_effect_calls]
 "src/config" = 6
-"src/data_ast/document" = 43
+"src/data_ast/document" = 40
 "src/data_ast/folding" = 1
 "src/data_ast/layout" = 19
 "src/data_ast/parser/block" = 8
@@ -296,7 +296,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 2
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 34
-"src/data_ast/document" = 33
+"src/data_ast/document" = 31
 "src/data_ast/layout" = 1
 "src/data_ast/selftest" = 2
 "src/data_font/atlas" = 1
@@ -421,7 +421,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config" = 18
 "src/core_render" = 2
 "src/core_runtime" = 3
-"src/data_ast/document" = 114
+"src/data_ast/document" = 109
 "src/data_ast/editing" = 5
 "src/data_ast/layout" = 15
 "src/data_ast/parser/block" = 10
@@ -447,10 +447,10 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 62
+"src/ui_workspace/application" = 58
 "src/ui_workspace/common" = 3
 "src/ui_workspace/render" = 17
-"src/ui_workspace/tabs" = 6
+"src/ui_workspace/tabs" = 4
 "src/ui_workspace/visual" = 2
 "src/ui_workspace/widgets" = 1
 
@@ -458,7 +458,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [int_kind_uses]
 "src" = 1
 "src/core_platform" = 0
-"src/data_ast/document" = 12
+"src/data_ast/document" = 10
 "src/ui_workspace/render" = 0
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).

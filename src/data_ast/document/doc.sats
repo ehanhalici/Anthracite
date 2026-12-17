@@ -275,10 +275,18 @@ fun doc_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [l:nat] int(l)
 fun doc_set_embed_level{nD1,tD1:nat}(d: !DocOf(nD1, tD1), level: int): void
 fun doc_free(d: Doc): void
 fun doc_touch{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-(* The caret and anchor are byte offsets (ByteOffset): doc_set_caret_* clamp
-   them into the text, but a text edit moves them without re-proving the bound. *)
-fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
-fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
+(* The caret and the anchor are byte positions of the text: doc_set_caret_* clamp into it and
+   every edit keeps them inside. *)
+fun doc_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [c:nat | c <= tD1] int(c)
+fun doc_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [a:nat | a <= tD1] int(a)
+
+(* The selection: the bytes between the caret and the anchor, in order. *)
+typedef SelSpan(t:int) = [a,b:nat | a <= b; b <= t] @{
+    start = int(a),
+    finish = int(b)
+}
+
+fun doc_selection{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): SelSpan(tD1)
 fun doc_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool
 fun doc_set_cursor_active{nD1,tD1:nat}(d: !DocOf(nD1, tD1), active: bool): void
 fun doc_raw_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), is_read: int): @(int, int)

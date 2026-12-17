@@ -14,35 +14,26 @@ in
     edit_note(d, lines0, nodes0, hidden0)
 end
 
-(* Insert the n0 bytes of src at the gap: the text grows by n0. *)
-fun gap_put{nn,tt:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n0: int): void =
+(* Insert the n bytes of src at the gap: the text grows by n. *)
+fun gap_put{nn,tt,k:nat}(d: &DocOf(nn, tt) >> DocOf(nn, tt + k), src: !Buf, n: int(k)): void =
     case+ d of
     | @DOC(s) => let
-            val [k:int] k = airlock_int(n0)
+            val () = gap_insert(s.gap, src, n)
         in
-            if k >= 0 then let
-                val () = gap_insert(s.gap, src, k)
-            in
-                fold@(d)
-            end else let
-                val () =
-                    println!("event=gap_put status=rejected reason=negative_length length=", n0)
-            in
-                fold@(d)
-            end
+            fold@(d)
         end
 
-fun sel_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: &int >> _, b: &int >> _): void = let
+implement doc_selection(d) = let
     val c = d_caret(d)
     val k = d_anchor(d)
 in
     if c < k then
-        (a := c; b := k)
+        @{start = c, finish = k}
     else
-        (a := k; b := c)
+        @{start = k, finish = c}
 end
 
-(* Drop the bytes [a, e) of a text of length tt. *)
+(* Drop the bytes [a, e) of a text of length tt; the caret and the anchor go to a. *)
 fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(
     d: &DocOf(nn, tt) >> Doc,
     a: int(a),
@@ -50,6 +41,8 @@ fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(
 ): void =
     case+ d of
     | @DOC(s) => let
+            val () = s.caret := a
+            val () = s.anchor := a
             val () = gap_remove(s.gap, a, e)
         in
             fold@(d)
@@ -62,10 +55,8 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
 ): void = let
     val old = d_len(d)
     val () = cut_span(d, a, b)
-    val () = d_set_caret(d, a)
-    val () = d_set_anchor(d, a)
     val () = d_bump_ver(d)
-    val () = fold_shift(d, a, isub(a, b))
+    val () = fold_shift(d, a, arith_sub(a, b))
 in
     reparse(d, a, old)
 end

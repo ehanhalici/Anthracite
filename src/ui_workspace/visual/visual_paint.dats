@@ -283,8 +283,7 @@ implement visual_draw_slice(f, r, d, a, b, place, c, scratch) =
 implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
-    val a = imin(doc_caret(d), doc_anchor(d))
-    val b = imax(doc_caret(d), doc_anchor(d))
+    val sel = doc_selection(d)
     val () =
         case+ state of
         | None_vt() => ()
@@ -296,9 +295,9 @@ implement visual_draw_selection(f, r, d, colx, oy, scroll, scratch) = let
                     r,
                     d,
                     rows,
-                    a,
-                    b,
-                    PaintSelection(@{start = a, finish = b}, 0),
+                    sel.start,
+                    sel.finish,
+                    PaintSelection(@{start = sel.start, finish = sel.finish}, 0),
                     @{x = colx, y = oy, scroll = scroll, h = WORD16_MODULUS, down = 0},
                     col_sel(),
                     scratch

@@ -88,8 +88,9 @@ datavtype Doc_(int,int) =
         anchors = Buf,
         uhist = Hist,
         rhist = Hist,
-        caret = int,
-        anchor = int,
+        (* byte positions of the text: every step that shortens it moves them first *)
+        caret = natLte(t),
+        anchor = natLte(t),
         cursor_active = int,
         span = int,
         (* the text offset the last parse started from: it parsed [span_from, span_from + span) *)

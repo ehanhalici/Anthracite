@@ -36,7 +36,8 @@ in
     if room > 256 then room else 256
 end
 
-(* An empty text with room for n bytes (and the gap that follows it). *)
+(* An empty text with room for n bytes (and the gap that follows it); the caret and the anchor
+   are at its start. *)
 fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void =
     case+ d of
     | @DOC(s) => let
@@ -44,19 +45,19 @@ fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void
             val old = s.gap
             val () = gap_free(old)
             val () = s.gap := gap_make(w)
+            val () = s.caret := 0
+            val () = s.anchor := 0
         in
             fold@(d)
         end
 
-fun replace_all_raw(d: &Doc >> Doc, src: !Buf, n: int): void = let
+fun replace_all_raw{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
     val () = doc_gap_reset(d, n)
-    val () = d_set_caret(d, 0)
-    val () = d_set_anchor(d, 0)
     val () = d_set_nlines(d, 1)
     val () = d_line_set(d, 0, 0)
     val () = doc_clear_nodes(d)
     val () = doc_visual_put(d, None_vt())
-    val () = if igt(n, 0) then gap_put(d, src, n) else ()
+    val () = gap_put(d, src, n)
     val () = d_bump_ver(d)
     val () = rebuild_lines(d)
     val () = ast_parse_all(d)
@@ -86,7 +87,7 @@ fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)): void =
     fold_closed_callouts(d, doc_node_count(d), 0)
 
-fun replace_all(d: &Doc >> Doc, src: !Buf, n: int): void = let
+fun replace_all{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
     val () = put_uhist(d, HNil())
     val () = put_rhist(d, HNil())
     val () = fold_clear(d)
@@ -132,43 +133,35 @@ in
         end
 end
 
-fun wrap_selection(
-    d: &Doc >> Doc,
-    a: int,
-    b: int,
+fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
+    d: &DocOf(nn, tt) >> Doc,
+    a: int(a),
+    b: int(b),
     pre: string,
     plen: int,
     suf: string,
     suflen: int
 ): void = let
-    val slen = airlock_int(isub(b, a))
+    prval () = doc_bounds(d)
+    val slen = arith_sub(b, a)
+    var sel_buf = buf_make(slen + 1)
+    val got = doc_slice_buf(d, a, b, sel_buf, slen)
 in
-    if slen < 0 then
-        println!("event=wrap status=rejected reason=inverted_selection start=", a, " finish=", b)
-    else let
-        var sel_buf = buf_make(iadd(slen, 1))
-        val got = doc_slice_buf(d, a, b, sel_buf, slen)
+    if got < slen then let
+        val () =
+            println!("event=wrap status=rejected reason=short_slice wanted=", slen, " got=", got)
     in
-        if got < slen then let
-            val () = println!(
-                "event=wrap status=rejected reason=short_slice wanted=",
-                slen,
-                " got=",
-                got
-            )
-        in
-            buf_free(sel_buf)
-        end else let
-            val () = buf_extend(sel_buf, slen)
-            val () = remove_between(d, a, b)
-            val () = doc_insert_core_str(d, pre, plen)
-            val () = doc_insert_core(d, sel_buf, slen)
-            val () = doc_insert_core_str(d, suf, suflen)
-            val () = buf_free(sel_buf)
-            val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
-        in
-            doc_set_caret_move(d, new_pos)
-        end
+        buf_free(sel_buf)
+    end else let
+        val () = buf_extend(sel_buf, slen)
+        val () = remove_cut(d, a, b)
+        val () = doc_insert_core_str(d, pre, plen)
+        val () = doc_insert_at(d, sel_buf, slen)
+        val () = doc_insert_core_str(d, suf, suflen)
+        val () = buf_free(sel_buf)
+        val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
+    in
+        doc_set_caret_move(d, new_pos)
     end
 end
 
@@ -189,14 +182,12 @@ end
 
 implement doc_wrap(d, pre, plen, suf, suflen) = let
     val () = doc_record(d, OpBreak)
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
+    val sel = doc_selection(d)
 in
-    if igt(b, a) then
-        wrap_selection(d, a, b, pre, plen, suf, suflen)
+    if sel.start < sel.finish then
+        wrap_selection(d, sel.start, sel.finish, pre, plen, suf, suflen)
     else
-        wrap_at_caret(d, a, pre, plen, suf, suflen)
+        wrap_at_caret(d, sel.start, pre, plen, suf, suflen)
 end
 
 fun is_markdown_path(path: string): bool = let

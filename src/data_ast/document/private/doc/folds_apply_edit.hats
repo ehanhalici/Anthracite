@@ -12,35 +12,6 @@ implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
 
 fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = d_folds_clear(d)
 
-fun document_field_get{nD1,tD1:nat}(d: !DocOf(nD1, tD1), w: int): int =
-    case+ d of
-    | @DOC(s) => let
-            val v =
-                if w = DOC_FIELD_CARET then
-                    s.caret
-                else if w = DOC_FIELD_ANCHOR then
-                    s.anchor
-                else
-                    s.span
-        in
-            fold@(d);
-            v
-        end
-
-fun document_field_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), w: int, v: int): void =
-    case+ d of
-    | @DOC(s) => let
-            val () =
-                if w = DOC_FIELD_CARET then
-                    s.caret := v
-                else if w = DOC_FIELD_ANCHOR then
-                    s.anchor := v
-                else
-                    s.span := v
-        in
-            fold@(d)
-        end
-
 fun d_lo{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
     case+ d of
     | @DOC(s) => let
@@ -68,9 +39,23 @@ fun d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int(tD1) =
             n
         end
 
-fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_CARET)
+fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [c:nat | c <= tD1] int(c) =
+    case+ d of
+    | @DOC(s) => let
+            val c = s.caret
+        in
+            fold@(d);
+            c
+        end
 
-fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_ANCHOR)
+fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [a:nat | a <= tD1] int(a) =
+    case+ d of
+    | @DOC(s) => let
+            val a = s.anchor
+        in
+            fold@(d);
+            a
+        end
 
 (* The counts are the logical lengths of their tables (see lines_buf_make). *)
 fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(n) =
@@ -94,13 +79,30 @@ fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(
             n
         end
 
-fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = document_field_get(d, DOC_FIELD_SPAN)
+fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+    case+ d of
+    | @DOC(s) => let
+            val v = s.span
+        in
+            fold@(d);
+            v
+        end
 
-fun d_set_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
-    document_field_set(d, DOC_FIELD_CARET, v)
+fun d_set_caret{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)): void =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.caret := c
+        in
+            fold@(d)
+        end
 
-fun d_set_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
-    document_field_set(d, DOC_FIELD_ANCHOR, v)
+fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)): void =
+    case+ d of
+    | @DOC(s) => let
+            val () = s.anchor := a
+        in
+            fold@(d)
+        end
 
 (* Declare that the first v line starts / v nodes are in their table (the words
    were stored before; the length stays within the capacity). *)
@@ -124,7 +126,12 @@ fun d_set_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
         end
 
 fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
-    document_field_set(d, DOC_FIELD_SPAN, v)
+    case+ d of
+    | @DOC(s) => let
+            val () = s.span := v
+        in
+            fold@(d)
+        end
 
 (* doc_touch only borrows the owner: the length it reads carries no meaning. *)
 implement doc_touch(d) = seen_int(doc_text_len(d))
@@ -226,22 +233,12 @@ implement doc_byte_at(d, p) =
 fun copy_bytes_forward(src: !Buf, so: int, dst: !Buf, dst0: int, n: int): void =
     buf_copy_range(dst, dst0, src, so, n)
 
-(* Move the gap to the logical position at (a position past the end is the end
-   of the text; a negative one moves nothing and is reported). The text length
-   is kept, so the owner keeps its type. *)
-fun gap_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int): void =
+(* Move the gap to a position of the text. The text length is kept, so the owner keeps its
+   type. *)
+fun gap_move{nD1,tD1:nat}{p:nat | p <= tD1}(d: !DocOf(nD1, tD1), at: int(p)): void =
     case+ d of
     | @DOC(s) => let
-            val len = gap_len(s.gap)
-            val [p:int] p = airlock_int(at)
+            val () = gap_move_to(s.gap, at)
         in
-            if p >= 0 then let
-                val () = gap_move_to(s.gap, clamp_le(len, p))
-            in
-                fold@(d)
-            end else let
-                val () = println!("event=gap_move status=rejected reason=negative_position at=", at)
-            in
-                fold@(d)
-            end
+            fold@(d)
         end

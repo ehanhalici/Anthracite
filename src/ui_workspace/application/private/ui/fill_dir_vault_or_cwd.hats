@@ -252,9 +252,14 @@ in
     strip_into_run(n, src, dst, n)
 end
 
-fun clear_span_stripped(doc: &Doc >> Doc, lo: int, hi: int): void = let
-    var raw: Buf = buf_make(iadd(isub(hi, lo), 2))
-    var out: Buf = buf_make(iadd(isub(hi, lo), 2))
+fun clear_span_stripped{a,b:nat | a <= b; b <= SZ_MAX}(
+    doc: &Doc >> Doc,
+    lo: int(a),
+    hi: int(b)
+): void = let
+    val room = arith_add(arith_sub(hi, lo), 2)
+    var raw: Buf = buf_make(room)
+    var out: Buf = buf_make(room)
     val cap = buf_cap(raw)
     val n = doc_slice_buf(doc, lo, hi, raw, cap)
     val fitted = buf_set_len_checked(raw, n)
@@ -273,15 +278,11 @@ in
 end
 
 fun clear_doc(doc: &Doc >> Doc): void = let
-    val a0 = doc_anchor(doc)
-    val c0 = doc_caret(doc)
-    val lo = imin(a0, c0)
-    val hi = imax(a0, c0)
+    val sel = doc_selection(doc)
+    prval () = doc_bounds(doc)
 in
-    if ieq(lo, hi) then let
-        val () = doc_touch(doc)
-    in
-        ()
-    end else
-        clear_span_stripped(doc, lo, hi)
+    if sel.start = sel.finish then
+        doc_touch(doc)
+    else
+        clear_span_stripped(doc, sel.start, sel.finish)
 end

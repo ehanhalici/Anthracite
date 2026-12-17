@@ -484,12 +484,11 @@ implement link_peek_selected(note) =
 (* The selected bytes of the held note's text, as the editor copies a selection: dst becomes
    them; false (dst untouched) when nothing is selected. *)
 fun peek_doc_copy{nD1,tD1:nat}(child: !DocOf(nD1, tD1), dst: &Buf >> _): bool = let
-    val a = doc_anchor(child)
-    val c = doc_caret(child)
+    val sel = doc_selection(child)
     val n = doc_text_len(child)
     var out: Buf = buf_make(n + 1)
     val room = buf_cap(out)
-    val got = doc_slice_buf(child, imin(a, c), imax(a, c), out, room)
+    val got = doc_slice_buf(child, sel.start, sel.finish, out, room)
     val () = buf_extend(out, got)
     val copied = got > 0
     val () =

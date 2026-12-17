@@ -125,7 +125,7 @@ fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
     else
         i
 
-fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): int =
+fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): [r:nat | r <= c] int(r) =
     if c0 <= 0 then
         0
     else let
@@ -136,12 +136,6 @@ fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): int =
         else
             i
     end
-
-(* A caret outside the text does not move (a negative one goes to 0). *)
-fun word_left_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int =
-    case+ text_ix(doc_text_len(d) + 1, cur) of
-    | @{found = true, at = c0} => word_left_at(d, c0)
-    | @{found = false, at = _} => if cur <= 0 then 0 else cur
 
 fun skip_class_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
     d: !DocOf(n, t),
@@ -172,46 +166,49 @@ fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
             i
     end
 
-(* A caret at or past the end goes to the end; a negative one too (it has no class). *)
-fun word_right_pos{n,t:nat}(d: !DocOf(n, t), cur: int): int = let
+(* A caret at the end stays there. *)
+fun word_right_at{n,t:nat}{c:nat | c <= t}(
+    d: !DocOf(n, t),
+    c: int(c)
+): [r:nat | c <= r; r <= t] int(r) = let
     val len = d_len(d)
 in
-    case+ text_ix(len, cur) of
-    | @{found = false, at = _} => len
-    | @{found = true, at = p} => let
-            val cls = class_of_byte(d, p)
-        in
-            if is_class(cls, ClassBlank) then
-                skip_class_run(d, p, len, ClassBlank)
-            else
-                skip_blank_run(d, skip_class_run(d, p, len, cls), len)
-        end
+    if c >= len then
+        len
+    else let
+        val cls = class_of_byte(d, c)
+    in
+        if is_class(cls, ClassBlank) then
+            skip_class_run(d, c, len, ClassBlank)
+        else
+            skip_blank_run(d, skip_class_run(d, c, len, cls), len)
+    end
 end
 
 implement doc_word_left_move(d) = let
     val c = d_caret(d)
-    val target = word_left_pos(d, c)
+    val target = word_left_at(d, c)
 in
     doc_set_caret_move(d, target)
 end
 
 implement doc_word_left_select(d) = let
     val c = d_caret(d)
-    val target = word_left_pos(d, c)
+    val target = word_left_at(d, c)
 in
     doc_set_caret_extend(d, target)
 end
 
 implement doc_word_right_move(d) = let
     val c = d_caret(d)
-    val target = word_right_pos(d, c)
+    val target = word_right_at(d, c)
 in
     doc_set_caret_move(d, target)
 end
 
 implement doc_word_right_select(d) = let
     val c = d_caret(d)
-    val target = word_right_pos(d, c)
+    val target = word_right_at(d, c)
 in
     doc_set_caret_extend(d, target)
 end
@@ -330,18 +327,16 @@ end
 
 implement doc_del_word_left(d) = let
     val () = doc_record(d, OpBreak)
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
+    val sel = doc_selection(d)
 in
-    if igt(b, a) then
-        remove_between(d, a, b)
+    if sel.start < sel.finish then
+        remove_cut(d, sel.start, sel.finish)
     else let
         val c = d_caret(d)
-        val target = word_left_pos(d, c)
+        val target = word_left_at(d, c)
     in
         if target < c then
-            remove_between(d, target, c)
+            remove_cut(d, target, c)
         else
             ()
     end
@@ -349,18 +344,16 @@ end
 
 implement doc_del_word_right(d) = let
     val () = doc_record(d, OpBreak)
-    var a: int = 0
-    var b: int = 0
-    val () = sel_span(d, a, b)
+    val sel = doc_selection(d)
 in
-    if igt(b, a) then
-        remove_between(d, a, b)
+    if sel.start < sel.finish then
+        remove_cut(d, sel.start, sel.finish)
     else let
         val c = d_caret(d)
-        val target = word_right_pos(d, c)
+        val target = word_right_at(d, c)
     in
         if target > c then
-            remove_between(d, c, target)
+            remove_cut(d, c, target)
         else
             ()
     end

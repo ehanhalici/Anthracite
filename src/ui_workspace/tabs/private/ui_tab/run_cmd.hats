@@ -332,13 +332,11 @@ implement tabs_flush_checked(ts, idx, all, a) =
     | Off() => flush_scope_checked(ts, idx, FlushDirty(), answer_note_state(a))
 
 fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
-    val a = doc_anchor(doc)
-    val c = doc_caret(doc)
-    val lo = imin(a, c)
-    val hi = imax(a, c)
-    val () = buf_ensure(dst, iadd(isub(hi, lo), 2))
+    prval () = doc_bounds(doc)
+    val sel = doc_selection(doc)
+    val () = buf_ensure(dst, sel.finish - sel.start + 2)
     val cap = buf_cap(dst)
-    val n = doc_slice_buf(doc, lo, hi, dst, cap)
+    val n = doc_slice_buf(doc, sel.start, sel.finish, dst, cap)
     val fitted = buf_set_len_checked(dst, n)
 in
     if fitted then
@@ -504,7 +502,7 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
             end
 
 fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
-    val c = tab_ix(doc_caret(d))
+    val c = doc_caret(d)
     val line = doc_line_of(d, c)
     val ls = doc_line_start(d, line)
     val n = doc_text_len(d)
