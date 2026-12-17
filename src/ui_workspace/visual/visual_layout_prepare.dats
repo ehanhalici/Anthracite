@@ -130,7 +130,7 @@ fun rebuilt{nD1,tD1:nat}(
     | ~None_vt() => (visual_wrap_build(f, r, d, rows, fill); false)
     | ~Some_vt(previous) =>
         if carries(rows, previous, fill) then let
-            val () = visual_wrap_carry(d, rows, previous)
+            val () = visual_wrap_carry(f, d, rows, previous)
         in
             visual_rows_dispose(previous);
             true

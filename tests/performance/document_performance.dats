@@ -1,3 +1,4 @@
+staload "core_runtime/work_publish.sats"
 (* Usage: document_performance VAULT FILE [read|edit] [jump|wheel|page|type|caret]
    type / caret (edit view): after the background drain, one inserted character / one caret
    move down per frame in the middle of the document, then the drain and idle frames. *)
@@ -213,6 +214,7 @@ fun paint{nD1,tD1:nat}(
     )
     val () = rend_flush(r)
     val t1 = mono_ns()
+    val () = font_work_publish(f)
     (* Untag driver waits: NVIDIA spins in glFinish, which would otherwise swamp
      the profile of the tagged phase with [vdso]/libnvidia samples. *)
     val () = performance_set_sample_tag(0)
@@ -279,6 +281,7 @@ fun sample{nD1,tD1:nat}(
     index: int,
     scroll: int
 ): void = let
+    val () = font_work_publish(f)
     val () = performance_reset()
     val () = performance_set_sample_tag(sample_tag(index))
     val started = mono_ns()
@@ -640,6 +643,7 @@ fun benchmark(
     val () = buffer_append_string(vault, root)
     var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(4096)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val () = performance_set_sample_tag(TAG_LOAD)
     val started = mono_ns()

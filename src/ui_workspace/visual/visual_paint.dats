@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "core_runtime/performance.sats"
+staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -92,7 +93,7 @@ fun fixed_row{nD1,tD1:nat}(
     c: uint,
     scratch: &Buf >> _
 ): [w:nat] int(w) = let
-    val () = performance_note(PERF_PAINT_ROWS, 1)
+    val () = font_count(f, CountPaintRows)
     val @(ok, row) = visual_rows_at(rows, i)
 in
     if not(ok) then

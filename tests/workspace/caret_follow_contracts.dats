@@ -1,3 +1,4 @@
+staload "core_runtime/work_publish.sats"
 (* Usage: caret_follow_contracts DIR WRAP_LINE HEADING_LINE IMAGE_LINE FOLD_LINE
    (caret_follow_driver.py writes DIR/small.md, short.md, large.md and resim.png.)
    Keyboard caret motions and text edits, run the way a key runs them (tabs_source_edit,
@@ -853,8 +854,10 @@ fun work_now(): Work =
     }
 
 fun work_frame(f: !Font, r: !Rend, ts: Tabs, e: &Env, w: &Work? >> Work): Tabs = let
+    val () = font_work_publish(f)
     val () = performance_reset()
     val drawn = frame(f, r, ts, e)
+    val () = font_work_publish(f)
     val () = w := work_now()
 in
     drawn
@@ -1097,6 +1100,7 @@ fun checked(f: !Font, r: !Rend): Nat = let
         lh = font_line_h(f)
     }
     val () = buffer_append_string(e.vault, dir)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
     val wide = with_tab(f, r, e, dir, "small.md", PANE_WIDE, lines)
     val narrow = with_tab(f, r, e, dir, "small.md", PANE_NARROW, lines)

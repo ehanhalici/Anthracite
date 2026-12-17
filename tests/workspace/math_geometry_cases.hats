@@ -36,11 +36,13 @@ fun math_geometry_case{nD1,tD1:nat}(
     val version = doc_layout_version(d)
     val height = test_layout_height(d)
     val correct = math_heights(d, doc_node_count(d), 0, lh)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
     val () = performance_reset()
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, 640, 480)
     val () = draw_doc(f, r, d, 0, 36, width, 400, 0LL, font_line_h(f), root, cache, scratch, mode)
+    val () = font_work_publish(f)
     val stable =
         ieq(version, doc_layout_version(d))
             andalso ieq(height, test_layout_height(d))

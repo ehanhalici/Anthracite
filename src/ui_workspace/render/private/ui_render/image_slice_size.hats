@@ -368,7 +368,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     colw: PxNat,
     stamp: EmbedSourceStamp
 ): EmbedHeight =
-    case+ embed_take(c, shown, stamp, outer + 1) of
+    case+ embed_take(f, c, shown, stamp, outer + 1) of
     | ~EmbedTaken(child) => let
             val height = prepare_embedded_view(
                 f,

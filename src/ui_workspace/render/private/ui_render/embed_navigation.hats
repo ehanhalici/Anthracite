@@ -325,7 +325,7 @@ in
         val node = probe.node
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(cur, node, vault, cache)
     in
-        case+ embed_open(cache, cpath, level) of
+        case+ embed_open(f, cache, cpath, level) of
         | ~EmbedOpened(child, cstamp) => let
                 val clevel = level + 1
                 val nested = embed_child_box(f, r, cur, node, box, probe.scroll)
@@ -420,7 +420,7 @@ in
         val (cpath, crel, cfull, canchor) = resolve_embed_paths(doc, node, vault, cache)
         val outer = box.level
     in
-        case+ embed_open(cache, cpath, outer) of
+        case+ embed_open(f, cache, cpath, outer) of
         | ~EmbedOpened(child, cstamp) => let
                 val clevel = outer + 1
                 val nested = embed_child_box(f, r, doc, node, box, probe.scroll)

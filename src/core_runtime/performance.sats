@@ -9,6 +9,9 @@
 fun performance_enable(enabled: int): void = "ext#anth_performance_enable"
 fun performance_reset(): void = "ext#anth_performance_reset"
 fun performance_note(key: int, amount: int): void = "ext#anth_performance_note"
+(* amount more of a counter in one step: the shell publishing a tally counted elsewhere
+   (core_runtime/work_publish.sats); 0 adds nothing. *)
+fun performance_note_total(key: int, amount: uint): void
 fun performance_value(key: int): ullint = "ext#anth_performance_value"
 (* The calling thread's own count of a counter (its row only; no other thread writes it). *)
 fun performance_here(key: int): [n:nat] int(n) = "ext#anth_performance_here"

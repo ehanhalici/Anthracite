@@ -143,11 +143,11 @@ fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         media_index_fill(nn, d, index, i + 1)
     end
 
-fun media_index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: &Buf >> _): void =
+fun media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), index: &Buf >> _): void =
     if media_index_current(index, doc_parse_generation(d)) then
         ()
     else let
-        val () = performance_note(PERF_MEDIA_INDEX_BUILDS, 1)
+        val () = font_count(f, CountMediaIndexBuilds)
         val () = buf_extend(index, WORD32_BYTES)
         val () = media_index_fill(doc_node_count(d), d, index, 0)
     in
@@ -260,7 +260,7 @@ fun bind_media_rebuilt{nD1,tD1:nat}(
     colw: PxNat
 ): void = let
     var index = doc_media_take(d)
-    val () = media_index_prepare(d, index)
+    val () = media_index_prepare(f, d, index)
     val () = buf_index_var(index)
     val () = bind_media_all(f, d, c, r, vault, lh, colw, index)
     val () = buf_unindex_var(index)
@@ -396,9 +396,9 @@ in
         ()
 end
 
-fun seed_media_rebuilt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): void = let
+fun seed_media_rebuilt{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): void = let
     var index = doc_media_take(d)
-    val () = media_index_prepare(d, index)
+    val () = media_index_prepare(f, d, index)
     val () = buf_index_var(index)
     val () = seed_media_all(d, index, lh)
     val () = buf_unindex_var(index)
@@ -406,7 +406,7 @@ in
     doc_media_put(d, index)
 end
 
-fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): void =
+fun seed_media{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): void =
     if media_current(d) then let
         val w = doc_media_words(d)
     in
@@ -415,7 +415,7 @@ fun seed_media{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lh: PxSumNat): void =
         else
             ()
     end else
-        seed_media_rebuilt(d, lh)
+        seed_media_rebuilt(f, d, lh)
 
 (* Convergence loops (layout stabilises when no media height changes). A pass
    binds the media in view and re-lays out; the loop ends when the layout version
@@ -510,7 +510,7 @@ fun prepare_scheduled{nD3,tD3:nat}(
     width: PxNat,
     mode: ViewMode
 ): DocPx = let
-    val () = seed_media(d, lh)
+    val () = seed_media(f, d, lh)
     val initial = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     val @(height, converged) = prepare_nearby(
         budget_make(MEDIA_CONVERGENCE_PASSES),

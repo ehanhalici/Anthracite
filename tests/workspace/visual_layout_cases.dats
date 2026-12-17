@@ -1,3 +1,4 @@
+staload "core_runtime/work_publish.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 staload "os/fs.sats"
@@ -492,7 +493,9 @@ fun wrap_scale(f: !Font, r: !Rend, words: int): Nat = let
     val length = buf_len(source)
     val () = doc_insert_buf(d, source, length)
     val () = buf_free(source)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val () = visual_layout_prepare(f, r, d, 240, ViewEdit)
     val count = doc_visual_line_rows(d, 0)
@@ -509,6 +512,7 @@ fun wrap_scale(f: !Font, r: !Rend, words: int): Nat = let
         " limit=",
         limit
     )
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = doc_free(d)
 in
@@ -563,9 +567,12 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
     var cache: Cache = cache_empty()
     val vault = buf_make(0)
     val first = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val second = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
+    val () = font_work_publish(f)
     val hit =
         ieq(first, second)
             andalso performance_value(PERF_MEDIA_INDEX_BUILDS) = 0ULL
@@ -573,11 +580,14 @@ fun warm_layout(f: !Font, r: !Rend): Nat = let
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
             andalso performance_value(PERF_WRAP_BUILDS) = 0ULL
     val () = doc_insert_buf(d, source, length)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val changed = test_prepare(f, d, cache, r, vault, 24, 240, ViewRead)
+    val () = font_work_publish(f)
     val invalidated =
         performance_value(PERF_MEDIA_INDEX_BUILDS) = 1ULL
             andalso performance_value(PERF_VISUAL_INDEX_BUILDS) = 1ULL
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = buf_free(source)
     val () = buf_free(vault)
@@ -621,7 +631,9 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val dlen1 = doc_text_len(d)
     val first = visual_draw_slice(f, r, d, 0, dlen1, test_place(), 0xFFFFFFFFu, scratch)
     val () = evict_font_cache(256, f, 0)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val dlen2 = doc_text_len(d)
     val second = visual_draw_slice(f, r, d, 0, dlen2, test_place(), 0xFFFFFFFFu, scratch)
@@ -630,6 +642,7 @@ fun owned_row_plans(f: !Font, r: !Rend): Nat = let
     val shared = performance_value(PERF_SHAPE_CALLS) = 0ULL andalso ieq(first, second)
     val calls = performance_value(PERF_SHAPE_CALLS)
     val () = println!("event=owned_row_plans first=", first, " second=", second, " shapes=", calls)
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = buf_free(scratch)
     val () = doc_free(d)
@@ -651,15 +664,19 @@ fun strong_one_pass(f: !Font, r: !Rend): Nat = let
     val () = rend_begin(r, 640, 480)
     val dlen = doc_text_len(d)
     val warm = visual_draw_slice(f, r, d, 0, dlen, test_place(), 0xFFFFFFFFu, scratch)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val plain = visual_draw_slice(f, r, d, 0, dlen, test_place(), 0xFFFFFFFFu, scratch)
     val plain_quads = performance_value(PERF_GL_QUADS)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val strong =
         visual_draw_styled(f, r, d, 0, dlen, test_place(), FaceStrong(), 0xFFFFFFFFu, scratch)
     val strong_quads = performance_value(PERF_GL_QUADS)
     val () = println!("event=strong_one_pass plain=", plain_quads, " strong=", strong_quads)
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = buf_free(scratch)
     val () = doc_free(d)
@@ -806,6 +823,7 @@ fun hang_points{nD1,tD1:nat}(
     val colx = 20
     val start = visual_offset_point(f, d, row.start, colx, 20, 0LL, scratch)
     val after = visual_offset_point(f, d, blanks, colx, 20, 0LL, scratch)
+    val () = font_work_publish(f)
     val hit =
         visual_click_source(f, d, iadd(start.x, 1), iadd(start.y, 2), colx, 20, 0LL, 24, scratch)
     val () = println!(
@@ -957,6 +975,7 @@ fun embed_reload{nD1,tD1:nat}(
     root: !Buf,
     expected: int
 ): Nat = let
+    val () = font_work_publish(f)
     val () = performance_reset()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val first = cached_first_byte(cache)
@@ -1032,8 +1051,10 @@ fun embed_widths{nD1,tD1:nat}(
 ): Nat = let
     val narrow = test_prepare(f, d, cache, r, root, 24, 240, ViewRead)
     val wide = test_prepare(f, d, cache, r, root, 24, 480, ViewRead)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val restored = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
+    val () = font_work_publish(f)
     val reused =
         performance_value(PERF_DOCUMENT_LOADS) = 0ULL
             andalso performance_value(PERF_WRAP_BUILDS) = 1ULL
@@ -1059,7 +1080,9 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val length = buf_len(parent)
     val () = doc_insert_buf(d, parent, length)
     var cache: Cache = cache_empty()
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val total = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val loaded =
@@ -1070,14 +1093,17 @@ fun embed_fixture_test(f: !Font, r: !Rend, root: !Buf, path: !Buf): Nat = let
     val count = embed_heights_all(d, small, large)
     val files = embed_file_cache(cache)
     val ranged = ieq(count, 7) andalso igt(large, small) andalso ieq(files, 1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val warm = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL andalso ieq(total, warm)
+    val () = font_work_publish(f)
     val no_layout =
         performance_value(PERF_WRAP_BUILDS) = 0ULL
             andalso performance_value(PERF_LAYOUT_BUILDS) = 0ULL
     val widths = embed_widths(f, r, d, cache, root)
     val refresh = embed_refresh(f, r, d, cache, root, path, child)
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = cache_free(cache)
     val () = doc_free(d)
@@ -1379,7 +1405,9 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val () = buf_free(source)
     var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(256)
+    val () = font_work_publish(f)
     val () = performance_enable(1)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val height = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val loaded = performance_value(PERF_DOCUMENT_LOADS) = g0int2uint_int_ullint(expected)
@@ -1402,9 +1430,11 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
     val stats = cache_embed_stats(cache)
     val bounded =
         ieq(stats.documents, expected) andalso ieq(stats.pending, 0) andalso ilt(height, 5000)
+    val () = font_work_publish(f)
     val () = performance_reset()
     val warm = test_prepare(f, d, cache, r, root, 24, 300, ViewRead)
     val reused = performance_value(PERF_DOCUMENT_LOADS) = 0ULL
+    val () = font_work_publish(f)
     val () = performance_enable(0)
     val () = cache_free(cache)
     val () = doc_free(d)

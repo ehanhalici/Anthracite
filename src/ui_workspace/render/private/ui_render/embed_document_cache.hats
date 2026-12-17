@@ -27,6 +27,7 @@ fun embed_source{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedSource
     end
 
 fun obtain_embed_doc(
+    f: !Font,
     c: &Cache >> _,
     shown: !Buf,
     path: string,
@@ -42,7 +43,7 @@ in
     in
         case+ cached of
         | ~Some_vt(child) => let
-                val () = performance_note(PERF_EMBED_HITS, 1)
+                val () = font_count(f, CountEmbedHits)
                 val () = doc_set_embed_level(child, level)
                 val () = cache_view_begin(c, shown, mtime)
             in
@@ -53,7 +54,7 @@ in
             case+ memo_take_note(c, shown) of
             | ~None_vt() => @(doc_open(), false)
             | ~Some_vt(note) => let
-                    val () = performance_note(PERF_EMBED_MISSES, 1)
+                    val () = font_count(f, CountEmbedMisses)
                     var child: Doc = doc_open()
                     val loaded = embedded_doc_load(child, path, level, note)
                     val () =
@@ -91,8 +92,14 @@ datavtype EmbedTake =
     | EmbedAsked of ()
     | EmbedUnread of ()
 
-fun embed_take(c: &Cache >> _, shown: !Buf, stamp: EmbedSourceStamp, level: int): EmbedTake = let
-    val @(child, loaded) = obtain_embed_doc(c, shown, buf_cstr(shown), stamp, level)
+fun embed_take(
+    f: !Font,
+    c: &Cache >> _,
+    shown: !Buf,
+    stamp: EmbedSourceStamp,
+    level: int
+): EmbedTake = let
+    val @(child, loaded) = obtain_embed_doc(f, c, shown, buf_cstr(shown), stamp, level)
 in
     if loaded then
         EmbedTaken(child)
@@ -110,13 +117,13 @@ datavtype EmbedOpen(int) =
     | {l:int | l < MAX_EMBED_DEPTH} EmbedOpened(l) of (Doc, EmbedSourceStamp)
     | {l:int} EmbedShut(l)
 
-fun embed_open{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedOpen(l) =
+fun embed_open{l:int}(f: !Font, c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedOpen(l) =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => EmbedShut()
     | ~EmbedPending() => EmbedShut()
     | ~EmbedMissing() => EmbedShut()
     | ~EmbedReady(stamp) =>
-        case+ embed_take(c, shown, stamp, outer + 1) of
+        case+ embed_take(f, c, shown, stamp, outer + 1) of
         | ~EmbedTaken(child) => EmbedOpened(child, stamp)
         | ~EmbedAsked() => EmbedShut()
         | ~EmbedUnread() => EmbedShut()

@@ -13,6 +13,7 @@ staload "core_runtime/event_loop.sats"
 staload "core_runtime/application.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/performance.sats"
+staload "core_runtime/work_publish.sats"
 
 (* The first argument is a vault only when it names an existing directory;
    anything else (an option such as --help, a missing path) is reported and the
@@ -39,6 +40,7 @@ fun run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string): [r:nat | r <
             event_loop_run(pf | p, app, font, r, ready)
         else
             println!("event=workspace status=failed reason=text_engine")
+    val () = font_work_publish(font)
     val () = font_free(font)
     val () = app_free(pf | app)
 in

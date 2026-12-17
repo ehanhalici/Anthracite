@@ -4,6 +4,7 @@ staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/pixel.sats"
+staload "foundation/work_tally.sats"
 
 (* A glyph's advance in pixels: the face's advance (a uint16 in font units) times the size (at most
    FONT_PX_MAX = 96) over the units per em, rounded half up, so at most 65535 * 96 = 6291360; the bound
@@ -52,6 +53,11 @@ absviewtype Font = ptr
 fun font_open(): Font
 fun font_free(f: Font): void
 fun font_release(slot: Option_vt(Font)): void
+(* One more of k in the work this Font's thread counted (foundation/work_tally.sats). *)
+fun font_count(f: !Font, k: WorkCount): void
+(* The counted work, the Font's tally left empty: the shell publishes it
+   (core_runtime/work_publish.sats). *)
+fun font_tally_take(f: !Font): WorkTally
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (font_face_need is None), a file face is the shell's answer to font_face_need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or

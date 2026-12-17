@@ -18,7 +18,7 @@ staload "os/diag.sats"
 staload "mem.sats"
 staload "foundation/pixel.sats"
 staload "foundation/instant.sats"
-staload "core_runtime/performance.sats"
+staload "foundation/work_tally.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast.sats"
 staload "data_ast/layout/visual_rows.sats"
@@ -836,7 +836,7 @@ fun one_input(
                 @((if stored then 1 else 0): Placeholders, stored)
             end
         | RowsExact() => let
-                val () = performance_note(PERF_WRAP_LINES, 1)
+                val () = font_count(f, CountWrapLines)
                 val line = input.line
                 val stored = wrap_projected_line(
                     f,
@@ -952,7 +952,7 @@ fun fill{nD1,tD1:nat}(
     rows: &VisualRows >> VisualRows,
     fill: RowsFill
 ): void = let
-    val () = performance_note(PERF_WRAP_BUILDS, 1)
+    val () = font_count(f, CountWrapBuilds)
     var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
     var cur: int = 0
     val nlines = doc_nlines(d)
@@ -1323,8 +1323,8 @@ fun carry_lines{nD1,tD1:nat}{N,l:nat | l <= N; N <= DOC_LINE_MAX}{p:nat | p + l 
         end
     end
 
-implement visual_wrap_carry(d, rows, old) = let
-    val () = performance_note(PERF_WRAP_BUILDS, 1)
+implement visual_wrap_carry(f, d, rows, old) = let
+    val () = font_count(f, CountWrapBuilds)
     var cur: int = 0
     val nlines = doc_nlines(d)
     val shift = visual_rows_lines(old) - nlines
@@ -1714,7 +1714,7 @@ fun segment_wrap(
     style: VisualRowStyle
 ): bool = let
     var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
-    val () = performance_note(PERF_WRAP_LINES, 1)
+    val () = font_count(f, CountWrapLines)
     val shaped = wrap_projected_line(f, rows, 0, 0, length, target, style, scratch)
     val () = buf_free(scratch)
 in

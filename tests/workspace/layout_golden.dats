@@ -106,7 +106,7 @@ fun built_rows{nD1,tD1:nat}(
     val key = visual_layout_key(f, d, width, mode)
     var rows = visual_projection_make(d, key)
     val previous = visual_projection_make(d, key)
-    val () = visual_wrap_carry(d, rows, previous)
+    val () = visual_wrap_carry(f, d, rows, previous)
     val () = visual_rows_dispose(previous)
     var shaped = visual_shaped_make(doc_nlines(d))
     var cur: int = 0

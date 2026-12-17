@@ -197,6 +197,20 @@ implement performance_note(key, amount) =
             row_add(thread_stats_slot(), k, g0int2int_int_lint(amount))
     end
 
+implement performance_note_total(key, amount) =
+    if not(perf_on()) then
+        ()
+    else if amount = 0u then
+        ()
+    else let
+        val k = counter_ix(key)
+    in
+        if k < 0 then
+            ()
+        else
+            row_add(thread_stats_slot(), k, g0uint2int_uint_lint(amount))
+    end
+
 implement performance_sum(key) = let
     val k = counter_ix(key)
 in

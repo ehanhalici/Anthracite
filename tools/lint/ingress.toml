@@ -23,9 +23,9 @@
 "src/data_image" = 1
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
-"src/ui_workspace/render" = 3
+"src/ui_workspace/render" = 2
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/tree" = 1
-"src/ui_workspace/visual" = 7
+"src/ui_workspace/visual" = 6
 "src/ui_workspace/widgets" = 1

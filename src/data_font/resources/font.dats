@@ -17,6 +17,7 @@ staload "core_render/gl.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/pixel.sats"
+staload "foundation/work_tally.sats"
 staload "data_font/resources/font_owner.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
@@ -124,7 +125,9 @@ datavtype Font_ =
         ,
         source_id = [n:nat] int(n),
         primary_path = Buf,
-        fallback_path = Buf
+        fallback_path = Buf,
+        (* the work counted on this Font's thread, until the shell publishes it *)
+        tally = WorkTally
     }
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)

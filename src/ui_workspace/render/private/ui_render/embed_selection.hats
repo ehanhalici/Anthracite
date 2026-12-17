@@ -228,7 +228,7 @@ fun select_path{nD1,tD1:nat}(
 ): bool = let
     val outer = doc_embed_level(parent)
 in
-    case+ embed_open(cache, path, outer) of
+    case+ embed_open(f, cache, path, outer) of
     | ~EmbedOpened(child, stamp) => let
             val selected = select_child(
                 f,
@@ -325,7 +325,7 @@ fun embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
 ): EmbedLinkHit = let
     val outer = doc_embed_level(parent)
 in
-    case+ embed_open(cache, path, outer) of
+    case+ embed_open(f, cache, path, outer) of
     | ~EmbedOpened(child, stamp) => let
             val hit = embed_child_link(
                 f,

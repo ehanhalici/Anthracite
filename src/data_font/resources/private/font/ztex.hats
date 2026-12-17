@@ -79,7 +79,8 @@ implement font_open() =
         registry = font_registry_next(),
         source_id = 0,
         primary_path = buf_make(0),
-        fallback_path = buf_make(0)
+        fallback_path = buf_make(0),
+        tally = work_tally_zero()
     })
 
 fun release_fallback(file: Option_vt(Buf)): void =
@@ -133,6 +134,24 @@ implement font_free(f) = let
 in
     bufn_free(s.cov)
 end
+
+implement font_count(f, k) =
+    case+ f of
+    | @FONT(s) => let
+            val () = s.tally := work_tally_count(s.tally, k)
+        in
+            fold@(f)
+        end
+
+implement font_tally_take(f) =
+    case+ f of
+    | @FONT(s) => let
+            val t = s.tally
+            val () = s.tally := work_tally_zero()
+        in
+            fold@(f);
+            t
+        end
 
 implement font_release(slot) =
     case+ slot of

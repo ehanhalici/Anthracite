@@ -488,6 +488,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `merge_rows_add`); sınırdan sonraki satırlara kaydırılamaz. Önceden toplam 2^31'i aşınca süreç duruyordu.
   Sınırın altında yerleşim, çizim ve kaydırma aynı.
 
+- **İş sayaçları kabukta, aşama süreleri çekirdekte (2026-12-17, kullanıcı kararı):** visual ve render artık
+  `performance_note` çağırmaz; saydıkları işi (`wrap_builds`, `wrap_lines`, `paint_rows`, `embed_hits`,
+  `embed_misses`, `media_index_builds`) o iş parçacığının `Font`'undaki `WorkTally`'ye yazar
+  (`font_count`, `foundation/work_tally.sats`). Kabuk bu kaydı `font_work_publish` ile sayaçlara aktarır
+  (`core_runtime/work_publish.sats`):
+  - Ana iş parçacığı olay boşaltmasının ve her karenin sonunda, işçi her satır kaydırma işinin sonunda aktarır.
+    Toplamlar ve her iş parçacığının payı (`main_wrap_lines`) önceki gibidir.
+  - Bu sayaçları okuyan testler okumadan, `performance_reset` ve `performance_enable`'dan önce aktarır;
+    beklenen değerler aynıdır.
+  - Aşama süreleri (`performance_mark`/`performance_mark_end`, `visual_prepare` ve `visual_paint`) çekirdekte
+    kalır: bu fonksiyonları çağıranların hepsi render'dadır ve kabuk aynı sınırları ölçemez. Saat yalnız profil
+    açıkken okunur ve hiçbir karar ona bağlı değildir. `pure_effect_calls` tablosunda visual'ın 16 çağrısı bu
+    yüzden kalır.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

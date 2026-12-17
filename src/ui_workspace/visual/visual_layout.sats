@@ -159,6 +159,7 @@ fun visual_wrap_build{nD1,tD1:nat}(
    new row indices); any other shaped line gets a placeholder. Shapes nothing; `old` is left
    to dispose. *)
 fun visual_wrap_carry{nD1,tD1:nat}(
+    f: !Font,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     old: !VisualRows

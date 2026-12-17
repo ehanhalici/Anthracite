@@ -7,6 +7,7 @@ staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "core_runtime/workers.sats"
+staload "core_runtime/work_publish.sats"
 staload "data_font/resources/font.sats"
 staload "search/literal/literal_search.sats"
 staload "search/results/search_file_cache.sats"
@@ -71,6 +72,8 @@ fun run_wrap(context: !WorkerContext, job: WrapJob): WrapResult = let
     val () = font := job_font(w | font, font_sources(source, job), job)
     val () = source := wrap_job_source(job)
     val result = wrap_job_run(font, job)
+    (* the lines this job shaped, in this thread's counters *)
+    val () = font_work_publish_slot(font)
     prval () = fold@(context)
 in
     result

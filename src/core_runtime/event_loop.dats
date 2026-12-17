@@ -12,6 +12,7 @@ staload "core_platform/platform.sats"
 staload "core_platform/input.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
+staload "core_runtime/work_publish.sats"
 staload "ui_workspace/application/ui.sats"
 staload "core_runtime/platform_wait.sats"
 staload "core_runtime/event_loop.sats"
@@ -116,6 +117,8 @@ fun drain(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend): Repaint = let
     val t0 = performance_mark()
     val dirty = drain_batch(pf | EVENT_DRAIN_BATCH_LIMIT, p, a, f, r, RepaintClean())
     val () = performance_mark_end(PERF_PHASE_EVENT_DISPATCH, t0)
+    (* the work the events counted on f, in the counters before the frame draws *)
+    val () = font_work_publish(f)
 in
     dirty
 end
@@ -134,6 +137,7 @@ fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: b
     val () = plat_swap(p)
     val () = performance_mark_end(PERF_PHASE_PLAT_SWAP, ps0)
     val () = performance_mark_end(PERF_PHASE_FRAME_TOTAL, pf0)
+    val () = font_work_publish(f)
 in
     frame_trace(trace, started, ingress_now(pf | ))
 end

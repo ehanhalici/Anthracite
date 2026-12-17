@@ -237,8 +237,8 @@ fun peek_laid_fresh(): PeekLaid =
 fun peek_fit_fresh(): PeekFit = @{column = 0, most = 0, box = 0}
 
 (* The note at shown, whose source is there: taken from the cache or read through the memo. *)
-fun peek_take_source(shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekNote =
-    case+ embed_take(c, shown, stamp, 1) of
+fun peek_take_source(f: !Font, shown: Buf, stamp: EmbedSourceStamp, c: &Cache >> _): PeekNote =
+    case+ embed_take(f, c, shown, stamp, 1) of
     | ~EmbedTaken(child) => let
             val () = cache_view_end_at(c, shown)
             (* the box shows the whole note, as a tab does (an embed of it may have shown a part) *)
@@ -277,7 +277,7 @@ in
 end
 
 (* The resolved path of the link: its source's stamp says whether the note (or image) is there. *)
-fun peek_take_resolved(rel: !Buf, full: !Buf, c: &Cache >> _): PeekNote = let
+fun peek_take_resolved(f: !Font, rel: !Buf, full: !Buf, c: &Cache >> _): PeekNote = let
     var path: Buf = buf_make(buf_len(full))
     val () = with_md(full, path)
     val shown = path
@@ -297,12 +297,12 @@ in
         if is_image_path(shown) then
             peek_take_image(rel, shown)
         else
-            peek_take_source(shown, stamp, c)
+            peek_take_source(f, shown, stamp, c)
 end
 
 (* The link resolved through the memo; a link that may not be used resolves to no path: it
    names no note. *)
-fun peek_take(rel: !Buf, vault: !Buf, c: &Cache >> _): PeekNote = let
+fun peek_take(f: !Font, rel: !Buf, vault: !Buf, c: &Cache >> _): PeekNote = let
     var full: Buf = buf_make(64)
     val known = memo_resolve(c, vault, rel, full)
     val note = (
@@ -311,7 +311,7 @@ fun peek_take(rel: !Buf, vault: !Buf, c: &Cache >> _): PeekNote = let
         else if ieq(buf_len(full), 0) then
             PeekNoteMissing()
         else
-            peek_take_resolved(rel, full, c)
+            peek_take_resolved(f, rel, full, c)
     ): PeekNote
     val () = buf_free(full)
 in
@@ -326,10 +326,10 @@ fun peek_note_none(note: !PeekNote): bool =
     | PeekNoteImage(_, _, _, _) => false
 
 (* A note not looked for yet is looked for (the frames until the request is answered too). *)
-fun peek_note_look(rel: !Buf, vault: !Buf, note: &PeekNote >> _, c: &Cache >> _): void =
+fun peek_note_look(f: !Font, rel: !Buf, vault: !Buf, note: &PeekNote >> _, c: &Cache >> _): void =
     if peek_note_none(note) then let
         val old = note
-        val () = note := peek_take(rel, vault, c)
+        val () = note := peek_take(f, rel, vault, c)
     in
         link_peek_note_free(old)
     end else
@@ -1036,7 +1036,7 @@ in
     if room < PEEK_NARROWEST then
         peek_nothing()
     else let
-        val () = peek_note_look(rel, vault, note, c)
+        val () = peek_note_look(f, rel, vault, note, c)
     in
         peek_note_box(f, r, anchor, note, at, look, room, vault, c, scratch)
     end

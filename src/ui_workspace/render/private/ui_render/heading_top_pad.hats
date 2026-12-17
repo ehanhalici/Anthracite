@@ -287,7 +287,7 @@ fun draw_embedded_path{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
     | ~EmbedPending() => ()
     | ~EmbedMissing() => draw_missing_embed(f, r, box.x, box.y)
     | ~EmbedReady(mt) =>
-        case+ embed_take(c, shown, mt, view.level + 1) of
+        case+ embed_take(f, c, shown, mt, view.level + 1) of
         | ~EmbedTaken(child) => let
                 val () = draw_embedded_doc(
                     f,
