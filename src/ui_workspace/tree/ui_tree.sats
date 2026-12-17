@@ -14,7 +14,7 @@ staload "ui_workspace/common/ui_common.sats"
    files, ui_tree_order.sats), each
    subdirectory listed right after its row, down to MAX_TREE_DEPTH (6) levels and at most
    MAX_TREE_ITEMS rows; dot entries are skipped. Each directory is one NeedStampedDir; a directory
-   with more than MAX_TREE_ENTRIES entries is cut (logged). *)
+   with more than MAX_TREE_ENTRIES entries is cut (TreeScanCut: the shell logs it). *)
 datavtype TreeFrames(int,int) =
     | TreeFramesNil(0, 0) of ()
     | {s,m,m2:nat} TreeFramesCons(s + 1, m) of (
@@ -35,9 +35,16 @@ typedef TreeRows = [r:nat | r <= TREE_ROWS_MAX] int(r)
 datavtype TreeWalk =
     {s,m:nat} TreeWalkOf of (TreeFrames(s, m), [d:nat | d <= 6] int(d), Buf, TreeSort, TreeRows)
 
+(* The walk left after a listing was cut: its frames and its sort. *)
+datavtype TreeRest =
+    {s,m:nat} TreeRestOf of (TreeFrames(s, m), TreeSort)
+
+(* TreeScanCut: the listing of the directory at the path held more than MAX_TREE_ENTRIES entries
+   and the rest was dropped; the walk goes on (tree_scan_continue) once the cut is logged. *)
 datavtype TreeScan =
     | TreeScanDone of ()
     | TreeScanAsk of (Need(nk_stamped), TreeWalk)
+    | TreeScanCut of (Buf, TreeRest)
 
 (* The listing of path at depth; n rows are already there (nothing is listed past the limit). *)
 fun tree_scan_start(
@@ -54,6 +61,8 @@ fun tree_scan_resume(
     n: &TreeRows >> _
 ): TreeScan
 fun tree_walk_free(w: TreeWalk): void
+fun tree_scan_continue(r: TreeRest, meta: &Buf >> _, text: &Buf >> _, n: &TreeRows >> _): TreeScan
+fun tree_rest_free(r: TreeRest): void
 
 (* ---- Changes --------------------------------------------------------------------
 

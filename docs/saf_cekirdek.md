@@ -524,6 +524,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `TABS_MAX` sekmeyi tuttuğu için `TabsPutFull`. Kabuk `app_tabs_put` ile açar ve reddi eski metinle
   (`event=tab_open status=rejected reason=tab_limit limit=65536`) basar; günlük çağrının hemen
   ardından, eskisiyle aynı yerde çıkar. Testler yanıtı sessizce açar, reddi sekme sayısından okur.
+- **Ağaç listeleme kesmesi tarama yanıtında (2026-12-18, kullanıcı kararı):** `MAX_TREE_ENTRIES`
+  (1 000 000) girdiyi aşan bir dizin listesi kesilince ağaç `TreeScanCut(yol, kalan yürüyüş)` döndürür.
+  Kabuğun tarama döngüsü (`tree_effects.dats`) uyarıyı eski metinle basar ve `tree_scan_continue` ile
+  sürdürür; uyarı aynı tarama adımında, eskisiyle aynı sırada çıkar.
+  - Döngünün bütçesi kesmeye de bir birim harcar; `TREE_SCAN_BUDGET` 4002'den 8004'e çıktı. En çok
+    `MAX_TREE_ITEMS + 1` listeleme ve listeleme başına en çok bir kesme olduğundan bütçe ulaşılabilir
+    hiçbir durumda tükenmez, eskisi gibi.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

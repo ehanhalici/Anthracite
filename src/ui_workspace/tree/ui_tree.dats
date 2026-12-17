@@ -14,7 +14,6 @@ staload "airlock.sats"
 staload "flag.sats"
 staload "effect/need.sats"
 staload "os/cstr.sats"
-staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/tree/ui_tree_order.sats"
@@ -62,16 +61,9 @@ end
 
 (* The walk is bounded by static metrics: the frames on the stack (each a directory at depth
    d <= MAX_TREE_DEPTH (6)) and the entries left in the top frame's listing; a listing read
-   past MAX_TREE_ENTRIES entries is truncated, which is logged ("ui_tree" warning). The rows
+   past MAX_TREE_ENTRIES entries is truncated (TreeScanCut, logged by the shell). The rows
    are capped by MAX_TREE_ITEMS. *)
 macdef MAX_TREE_ENTRIES = 1000000
-
-fun tree_entries_exhausted(path: !Buf): void =
-    log_warn(
-        "ui_tree",
-        "directory has more entries than MAX_TREE_ENTRIES; listing truncated",
-        buffer_c_string(path)
-    )
 
 fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
     case+ fs of
@@ -82,6 +74,12 @@ fun frames_free{s,m:nat} .<s>. (fs: TreeFrames(s, m)): void =
         in
             frames_free(rest)
         end
+
+implement tree_rest_free(r) = let
+    val+ ~TreeRestOf(fs, _) = r
+in
+    frames_free(fs)
+end
 
 implement tree_walk_free(w) = let
     val+ ~TreeWalkOf(fs, d, path, _, _) = w
@@ -109,11 +107,9 @@ fun advance{s,m:nat} .<s,m>. (
     | ~TreeFramesNil() => TreeScanDone()
     | ~TreeFramesCons(d, path, xs, left, rest) =>
         if left = 0 then let
-            val () = tree_entries_exhausted(path)
-            val () = buf_free(path)
             val () = stamped_list_free(xs)
         in
-            advance(rest, sort, meta, text, n)
+            TreeScanCut(path, TreeRestOf(rest, sort))
         end else
             case+ xs of
             | ~StampedNil() => let
@@ -165,6 +161,12 @@ fun advance{s,m:nat} .<s,m>. (
                         advance(here, sort, meta, text, n)
                     end
                 end
+
+implement tree_scan_continue(r, meta, text, n) = let
+    val+ ~TreeRestOf(fs, sort) = r
+in
+    advance(fs, sort, meta, text, n)
+end
 
 (* A table already holding MAX_TREE_ITEMS rows lists nothing. *)
 implement tree_scan_start(path, depth, n, sort) =

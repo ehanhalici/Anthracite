@@ -15,10 +15,10 @@ staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
 
 (* Every listing the walk asks for adds a row first (its directory's), so a listing beyond
-   MAX_TREE_ITEMS + 1 cannot be asked. TreeScan carries no count of the rows left
-   (ui_tree.sats), so the walk spends a work budget of that many listings; an exhausted
-   budget cuts the listing (logged). *)
-macdef TREE_SCAN_BUDGET = 4002
+   MAX_TREE_ITEMS + 1 cannot be asked, and each listing is cut at most once. TreeScan carries no
+   count of the rows left (ui_tree.sats), so the walk spends a work budget of one unit per
+   listing and per cut, twice MAX_TREE_ITEMS + 2; an exhausted budget cuts the listing (logged). *)
+macdef TREE_SCAN_BUDGET = 8004
 
 fun scan_run{b:nat} .<b>. (
     pf: !Ingress | budget: Budget(b),
@@ -29,24 +29,50 @@ fun scan_run{b:nat} .<b>. (
 ): void =
     case+ step of
     | ~TreeScanDone() => ()
-    | ~TreeScanAsk(need, w) =>
-        case+ budget_check(budget) of
-        | BudgetExhausted() => let
-                val () = need_free(need)
-                val () = tree_walk_free(w)
-                val () = println!(
-                    "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
+    | ~TreeScanAsk(need, w) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = need_free(need)
+                    val () = tree_walk_free(w)
+                    val () = println!(
+                        "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
+                    )
+                in
+                    ()
+                end
+            | BudgetLeft() => scan_run(
+                    pf | budget_spend(budget),
+                    tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
+                    meta,
+                    text,
+                    n
                 )
-            in
-                ()
-            end
-        | BudgetLeft() => scan_run(
-                pf | budget_spend(budget),
-                tree_scan_resume(w, ingress_answer(pf | need), meta, text, n),
-                meta,
-                text,
-                n
+        )
+    | ~TreeScanCut(path, rest) => let
+            val () = log_warn(
+                "ui_tree",
+                "directory has more entries than MAX_TREE_ENTRIES; listing truncated",
+                buffer_c_string(path)
             )
+            val () = buf_free(path)
+        in
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = tree_rest_free(rest)
+                    val () = println!(
+                        "event=tree_scan status=rejected reason=more_listings_than_rows fallback=listing_cut"
+                    )
+                in
+                    ()
+                end
+            | BudgetLeft() => scan_run(
+                    pf | budget_spend(budget),
+                    tree_scan_continue(rest, meta, text, n),
+                    meta,
+                    text,
+                    n
+                )
+        end
 
 implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
     scan_run(
