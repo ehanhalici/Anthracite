@@ -162,6 +162,22 @@ fun image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit): I
                 @{w = dw, h = dh}
         end
 
+(* An image's size in a column colw wide: box as it is drawn, column_h its height before the box's
+   fit. The layout, the drawing and the point's hit test all take it from here. *)
+fun image_fitted_size(
+    iw: ImagePx,
+    ih: ImagePx,
+    req_w: ImageSide,
+    req_h: ImageSide,
+    colw: PxNat,
+    fit: ImageFit
+): @{column_h = PxNat, box = ImageBoxSize} = let
+    val dw = calc_image_dw(iw, req_w, colw)
+    val column_h = calc_image_dh(ih, iw, req_h, dw)
+in
+    @{column_h = column_h, box = image_box_size(dw, column_h, fit)}
+end
+
 (* The height of an image, an embed or a formula: the layout's, and the copy in NF_AUX that the
    geometry snapshot keeps. *)
 fun media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
@@ -183,10 +199,9 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     ih: ImagePx
 ): PxNat = let
     val req = image_requested_size(d, i)
-    val dw = calc_image_dw(iw, req.w, colw)
-    val column_h = calc_image_dh(ih, iw, req.h, dw)
-    val boxed = image_box_size(dw, column_h, fit)
-    val dh = boxed.h
+    val size = image_fitted_size(iw, ih, req.w, req.h, colw, fit)
+    val column_h = size.column_h
+    val dh = size.box.h
     val changed = doc_node_extent_at(d, i) != llint_of_int(dh)
     val () = if changed then doc_bump_ver(d) else ()
     val () =

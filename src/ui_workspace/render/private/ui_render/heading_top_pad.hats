@@ -17,6 +17,22 @@ end
 
 (* An image that is missing or cannot be decoded is named in its box, never
    left as a blank frame. *)
+(* The note drawn in place of an image that is not there. *)
+fun missing_image_text(shown: !Buf): Buf = let
+    var name = buf_make(64)
+    val () = base_name(shown, name)
+    var msg = buf_make(64)
+    val () = buffer_append_string(msg, "[Gorsel bulunamadi: ")
+    val () = buffer_append_all(msg, name)
+    val () = buf_free(name)
+    val () = buffer_append_string(msg, "]")
+in
+    msg
+end
+
+fun missing_image_width(f: !Font, r: !Rend, msg: !Buf): PxSumNat =
+    arith_add(font_width_buf(f, r, msg, buf_len(msg)), 16)
+
 fun draw_missing_image(
     f: !Font,
     r: !Rend,
@@ -25,15 +41,9 @@ fun draw_missing_image(
     y: WindowY,
     dh: WindowH
 ): void = let
-    var name = buf_make(64)
-    val () = base_name(shown, name)
-    var msg = buf_make(64)
-    val () = buffer_append_string(msg, "[Gorsel bulunamadi: ")
-    val () = buffer_append_all(msg, name)
-    val () = buf_free(name)
-    val () = buffer_append_string(msg, "]")
+    val msg = missing_image_text(shown)
     val n = buf_len(msg)
-    val w = arith_add(font_width_buf(f, r, msg, n), 16)
+    val w = missing_image_width(f, r, msg)
     val bh = max(24, min(dh, 48))
     val () = rend_rect(r, colx, y, w, bh, col_side())
     val () = ui_draw_border(r, colx, y, w, bh, 1, col_line())
@@ -59,9 +69,8 @@ fun draw_image_quad(
     var iw: ImagePx = 0
     var ih: ImagePx = 0
     val tex = ensure_tex(c, shown, r, iw, ih)
-    val column_w = calc_image_dw(iw, req_w, colw)
-    (* sized as bind_image_size laid it out: fitted to a box, narrower by the same factor *)
-    val boxed = image_box_size(column_w, calc_image_dh(ih, iw, req_h, column_w), fit)
+    val size = image_fitted_size(iw, ih, req_w, req_h, colw, fit)
+    val boxed = size.box
     val dw = boxed.w
     val dh = (if h > 0 then h else boxed.h): WindowH
 in

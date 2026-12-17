@@ -196,7 +196,6 @@ vtypedef App_record = @{
     sel = int,
     treedirty = Toggle,
     paste = Toggle,
-    hitk = NodeKind,
     hiti = int,
     downx = Px,
     downy = PxSum,
@@ -219,11 +218,11 @@ vtypedef App_record = @{
     hdr_h = ChromeHdrH,
     editor_focused = Toggle,
     cursor_pane = int,
-    click_was_raw = Toggle,
+    (* what the last press in the editor found drawn under its point (tabs_point_on) *)
+    press_on = PointOn,
     click_ctrl = Toggle,
-    (* reading mode: the last press may open a link on release (it was on one, or on no link
-       at all; see tabs_link_press) *)
-    click_link = Toggle,
+    (* the release opens what the last press was on (press_opens) *)
+    click_opens = Toggle,
     tree_flash_row = int,
     tree_flash_until_ns = Deadline,
     tab_pane = Buf,

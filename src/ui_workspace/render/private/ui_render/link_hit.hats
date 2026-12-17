@@ -7,7 +7,7 @@
    inside the hidden opening of the link beside it (`[q](x)[k](y)`). So the links the point may
    be on are the one holding that offset and the last one ending at or before it; the point is
    on one when its x lies in the span the link is drawn in on the point's row. The hover
-   preview, a click in reading mode and a click inside an embed all ask here. *)
+   preview, a press (point_hit.hats) and a click inside an embed all ask here. *)
 
 (* A link node (a wiki or a markdown link) under a point, its span on the point's row (left,
    right) and that row's top; node = ~1 when the point is on no link. *)
@@ -66,9 +66,9 @@ fun link_before_run{n,t:nat | n <= DOC_NODE_MAX}{k:nat | k <= n}{b:int | ~1 <= b
             link_before_run(d, n, offset, k + 1, best)
     end
 
-(* Link node k as drawn on the row whose top is top: from its start (or the row's left) to its
-   end (or past the row's right); x must lie there. *)
-fun link_drawn_at{n,t:nat}{k:nat | k < n}(
+(* Node k (a link, a task's box) as drawn on the row whose top is top: from its start (or the
+   row's left) to its end (or past the row's right); x must lie there. *)
+fun span_drawn_at{n,t:nat}{k:nat | k < n}(
     f: !Font,
     d: !DocOf(n, t),
     k: int(k),
@@ -121,7 +121,7 @@ fun link_under_before{n,t:nat}(
     val k = link_before_run(d, doc_node_count(d), offset, 0, ~1)
 in
     if k >= 0 then
-        link_drawn_at(f, d, k, x, top, colx, oy, scroll, scratch)
+        span_drawn_at(f, d, k, x, top, colx, oy, scroll, scratch)
     else
         link_under_none{n}()
 end
@@ -147,7 +147,7 @@ in
         if is_kind(doc_node_kind_at(d, held), KEmbed) then
             link_under_none{n}()
         else let
-            val on = link_drawn_at(f, d, held, x, top, colx, oy, scroll, scratch)
+            val on = span_drawn_at(f, d, held, x, top, colx, oy, scroll, scratch)
         in
             if on.node >= 0 then
                 on
@@ -156,67 +156,4 @@ in
         end
     else
         link_under_before(f, d, offset, x, top, colx, oy, scroll, scratch)
-end
-
-(* A press in reading mode at (x, y) on d drawn at ox, oy in a pane pw wide: on a link the caret
-   goes to the link's start (the link is opened from there) and it may open; off every link it
-   may open only when the caret is in no link either (an embed's note still opens). *)
-fun link_press_doc{n,t:nat}(
-    f: !Font,
-    r: !Rend,
-    d: !DocOf(n, t),
-    x: int,
-    y: int,
-    ox: PxSumNat,
-    oy: WindowY,
-    pw: Px,
-    scroll: DocYD,
-    lh: PxSumNat,
-    scratch: &Buf >> _
-): bool = let
-    val colx = doc_text_colx(f, r, d, ox, pw)
-    val under = link_under(f, d, x, y, colx, oy, scroll, lh, scratch)
-in
-    if under.node >= 0 then let
-        val () = doc_set_caret_move(d, doc_node_start_at(d, under.node))
-    in
-        true
-    end else let
-        val held = link_held_run(d, doc_node_count(d), doc_caret(d), 0)
-    in
-        if held < doc_node_count(d) then
-            not(is_link_kind(doc_node_kind_at(d, held)))
-        else
-            true
-    end
-end
-
-fun link_press_m{i:nat} .<i>. (
-    f: !Font,
-    r: !Rend,
-    ts: !Tabs,
-    idx: int(i),
-    x: int,
-    y: int,
-    ox: PxSumNat,
-    oy: WindowY,
-    pw: Px,
-    lh: PxSumNat,
-    scratch: &Buf >> _
-): bool =
-    case+ ts of
-    | TNil() => false
-    | TCons(doc, _, _, scroll, rest) =>
-        if idx = 0 then
-            link_press_doc(f, r, doc, x, y, ox, oy, pw, scroll, lh, scratch)
-        else
-            link_press_m(f, r, rest, idx - 1, x, y, ox, oy, pw, lh, scratch)
-
-implement tabs_link_press(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch) = let
-    val i = tab_ix(idx)
-in
-    if i >= 0 then
-        link_press_m(f, r, ts, i, x, y, ox, oy, pw, lh, scratch)
-    else
-        false
 end

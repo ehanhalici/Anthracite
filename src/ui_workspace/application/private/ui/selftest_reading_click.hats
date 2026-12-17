@@ -501,6 +501,312 @@ in
         andalso peeked
 end
 
+(* ---- On a thing, and in the blank space level with it --------------------------------
+
+   An embed, a link, a task's box and an image answer a press only where they are drawn
+   (tabs_point_on). A press is at x from SPOT_LEFT pixels left of the text column (so below
+   SPOT_LEFT it is in the margin), on the row-th line of the note. *)
+macdef SPOT_LEFT = 100
+
+typedef SpotPress = @{
+    btn = Btn,
+    x = natLte(1000),
+    row = natLt(4)
+}
+
+fun selftest_spot_row{k:nat} .<k>. (y: Px, lh: PxNat, k: int(k)): Px =
+    if k = 0 then
+        y
+    else
+        selftest_spot_row(selftest_click_reach(0, arith_add(y, lh)), lh, arith_sub(k, 1))
+
+fun selftest_spot_pointer(f: !Font, r: !Rend, s: &App_record >> _, p: SpotPress): Pointer = let
+    val () = font_set_px(f, s.doc_fontpx)
+    val sidew = side_open_w(s)
+    val pw = arith_sub(CLICK_TEST_W, sidew)
+    val column = tab_text_column(f, r, s.tabs, s.active, sidew, pw)
+    val x = selftest_click_reach(0, arith_sub(arith_add(column.x, p.x), SPOT_LEFT))
+    val lh = selftest_click_reach(0, font_pane_document_line_px(f, font_line_h(f)))
+    val y = selftest_spot_row(selftest_peek_row(s, 0), lh, p.row)
+    val () = font_set_px(f, s.fontpx)
+in
+    @{btn = p.btn, x = x, y = y, mods = @{ctrl = false, shift = false, alt = false}}
+end
+
+fun selftest_spot_press(pf: !Ingress | a: !App, f: !Font, r: !Rend, p: SpotPress): void = let
+    val b = (
+        case+ a of
+        | @APP(s) => let
+                val b = selftest_spot_pointer(f, r, s, p)
+                prval () = fold@(a)
+            in
+                b
+            end
+    ): Pointer
+    val rest = app_press(pf | a, f, b, CLICK_TEST_W, CLICK_TEST_H)
+    val fx = app_press_rest(pf | a, f, r, b, CLICK_TEST_W, CLICK_TEST_H, rest)
+    val () = app_release(pf | a, b, CLICK_TEST_W)
+in
+    selftest_peek_frame(pf | a, f, r)
+end
+
+(* What the press did. *)
+datatype SpotSeen =
+      SpotOpened
+    | SpotTicked
+    | SpotImageMenu
+    | SpotNothing
+
+fun spot_seen_name(seen: SpotSeen): string =
+    case+ seen of
+    | SpotOpened() => "opened"
+    | SpotTicked() => "ticked"
+    | SpotImageMenu() => "image_menu"
+    | SpotNothing() => "nothing"
+
+(* The status byte of the task on the third row of SPOT_TASKS. *)
+macdef SPOT_TASKS = "- [ ] a\n  - [ ] b\n    - [ ] c\n"
+macdef SPOT_TASK_MARK = 25
+macdef SPOT_TASK_MARK_END = 26
+
+fun selftest_spot_ticked(ts: !Tabs): bool =
+    case+ ts of
+    | TNil() => false
+    | TCons(doc, _, _, _, _) =>
+        case+ doc_byte_in(doc, SPOT_TASK_MARK, SPOT_TASK_MARK_END) of
+        | @{found = true, at = b} => ieq(b, CHAR_LOWER_X)
+        | @{found = false, at = _} => false
+
+fun spot_menu_is_image(m: MenuKind): bool =
+    case+ m of
+    | MenuImage() => true
+    | MenuNone() => false
+    | MenuText() => false
+    | MenuFileTree() => false
+
+fun selftest_spot_seen(a: !App, own: !Buf): SpotSeen = let
+    val stayed = selftest_click_opened(a, own)
+in
+    case+ a of
+    | @APP(s) => let
+            val ticked = selftest_spot_ticked(s.tabs)
+            val menu = spot_menu_is_image(s.menu)
+            prval () = fold@(a)
+        in
+            if not(stayed) then
+                SpotOpened
+            else if ticked then
+                SpotTicked
+            else if menu then
+                SpotImageMenu
+            else
+                SpotNothing
+        end
+end
+
+(* Three frames lay the note out, then the presses. *)
+fun selftest_spot_run(
+    pf: !Ingress | a: !App,
+    f: !Font,
+    r: !Rend,
+    first: Option_vt(SpotPress),
+    last: SpotPress
+): void = let
+    val () = selftest_peek_frames(pf | a, f, r, 3)
+in
+    case+ first of
+    | ~Some_vt(p) => let
+            val () = selftest_spot_press(pf | a, f, r, p)
+        in
+            selftest_spot_press(pf | a, f, r, last)
+        end
+    | ~None_vt() => selftest_spot_press(pf | a, f, r, last)
+end
+
+(* The note text, pressed at first (when there is one) and then at last, does want. *)
+fun selftest_spot_case(
+    pf: !Ingress | r: !Rend,
+    root: string,
+    label: string,
+    name: string,
+    mode: ViewMode,
+    text: string,
+    first: Option_vt(SpotPress),
+    last: SpotPress,
+    want: string
+): bool = let
+    val () = selftest_peek_text(pf | root, name, text)
+    val vault = selftest_fixture_path(root, "click-vault")
+    val own = selftest_fixture_path(root, name)
+    val source = selftest_fixture_path(root, name)
+    val state = selftest_app_make(pf | vault, app_tabs_open(pf | TNil(), source), mode)
+    val f = font_open()
+    val native = workspace_font_start(pf | f)
+    var app = APP(state)
+    val () = selftest_spot_run(pf | app, f, r, first, last)
+    val seen = spot_seen_name(selftest_spot_seen(app, own))
+    val ok = ieq(c_strcmp(seen, want), 0)
+    (* saving the note again removes the unsaved copy a tick left *)
+    val () = selftest_peek_text(pf | root, name, text)
+    val () = println!("event=point_press case=", label, " did=", seen, " ok=", ok)
+    val () = buf_free(own)
+    val () = font_free(f)
+    val+ ~APP(s) = app
+    val () = selftest_search_release(s)
+in
+    native andalso ok
+end
+
+fun selftest_point_press(pf: !Ingress | r: !Rend, root: string): bool = let
+    val () = selftest_peek_text(pf | root, "click-vault/uzun.md", "# Uzun\n\nbir\n\niki\n\nüç\n")
+    val () = selftest_peek_bitmap(pf | root, "click-vault/resim.bmp", 100, 60)
+    val embed_read_on = selftest_spot_case(
+        pf | r,
+        root,
+        "embed_read_on",
+        "click-vault/n1.md",
+        ViewRead,
+        "![[uzun]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 300, row = 1},
+        "opened"
+    )
+    val embed_read_beside = selftest_spot_case(
+        pf | r,
+        root,
+        "embed_read_beside",
+        "click-vault/n2.md",
+        ViewRead,
+        "![[uzun]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 80, row = 1},
+        "nothing"
+    )
+    val embed_edit_on = selftest_spot_case(
+        pf | r,
+        root,
+        "embed_edit_on",
+        "click-vault/n3.md",
+        ViewEdit,
+        "![[uzun]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 300, row = 1},
+        "opened"
+    )
+    val embed_edit_beside = selftest_spot_case(
+        pf | r,
+        root,
+        "embed_edit_beside",
+        "click-vault/n4.md",
+        ViewEdit,
+        "![[uzun]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 80, row = 1},
+        "nothing"
+    )
+    val embed_source_gap = selftest_spot_case(
+        pf | r,
+        root,
+        "embed_source_gap",
+        "click-vault/n5.md",
+        ViewEdit,
+        "![[uzun]]\n\nson\n",
+        Some_vt(@{btn = BtnLeft, x = 80, row = 1}),
+        @{btn = BtnLeft, x = 300, row = 2},
+        "nothing"
+    )
+    val link_edit_on = selftest_spot_case(
+        pf | r,
+        root,
+        "link_edit_on",
+        "click-vault/n6.md",
+        ViewEdit,
+        "[[din/okunuş/dad]] son\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 120, row = 0},
+        "opened"
+    )
+    val link_edit_beside = selftest_spot_case(
+        pf | r,
+        root,
+        "link_edit_beside",
+        "click-vault/n7.md",
+        ViewEdit,
+        "[[din/okunuş/dad]] son\n",
+        None_vt(),
+        @{btn = BtnLeft, x = 80, row = 0},
+        "nothing"
+    )
+    val task_nested_on = selftest_spot_case(
+        pf | r,
+        root,
+        "task_nested_on",
+        "click-vault/n8.md",
+        ViewRead,
+        SPOT_TASKS,
+        None_vt(),
+        @{btn = BtnLeft, x = 152, row = 2},
+        "ticked"
+    )
+    val task_nested_beside = selftest_spot_case(
+        pf | r,
+        root,
+        "task_nested_beside",
+        "click-vault/n9.md",
+        ViewRead,
+        SPOT_TASKS,
+        None_vt(),
+        @{btn = BtnLeft, x = 110, row = 2},
+        "nothing"
+    )
+    val image_menu_on = selftest_spot_case(
+        pf | r,
+        root,
+        "image_menu_on",
+        "click-vault/n10.md",
+        ViewEdit,
+        "![[resim.bmp]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnRight, x = 120, row = 1},
+        "image_menu"
+    )
+    val image_menu_beside = selftest_spot_case(
+        pf | r,
+        root,
+        "image_menu_beside",
+        "click-vault/n11.md",
+        ViewEdit,
+        "![[resim.bmp]]\n\nson\n",
+        None_vt(),
+        @{btn = BtnRight, x = 400, row = 1},
+        "nothing"
+    )
+    val image_menu_after_left = selftest_spot_case(
+        pf | r,
+        root,
+        "image_menu_after_left",
+        "click-vault/n12.md",
+        ViewEdit,
+        "![[resim.bmp]]\n\nson\n",
+        Some_vt(@{btn = BtnLeft, x = 120, row = 1}),
+        @{btn = BtnRight, x = 400, row = 0},
+        "nothing"
+    )
+in
+    embed_read_on
+        andalso embed_read_beside
+        andalso embed_edit_on
+        andalso embed_edit_beside
+        andalso embed_source_gap
+        andalso link_edit_on
+        andalso link_edit_beside
+        andalso task_nested_on
+        andalso task_nested_beside
+        andalso image_menu_on
+        andalso image_menu_beside
+        andalso image_menu_after_left
+end
+
 fun selftest_reading_click(pf: !Ingress | r: !Rend, root: string): int = let
     val () = selftest_click_vault(pf | root)
     val plain = selftest_click_case(
@@ -621,6 +927,7 @@ fun selftest_reading_click(pf: !Ingress | r: !Rend, root: string): int = let
         "click-vault/din/okunuş/dad.md"
     )
     val letters = selftest_click_letters(pf | r, root)
+    val points = selftest_point_press(pf | r, root)
     val missing = selftest_click_case(
         pf | r,
         root,
@@ -646,6 +953,7 @@ in
         andalso y1
         andalso y2
         andalso letters
+        andalso points
     then
         1
     else

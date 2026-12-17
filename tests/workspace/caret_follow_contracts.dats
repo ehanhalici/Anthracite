@@ -698,11 +698,10 @@ fun click_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val cut = isub(iadd(p.y, idiv(p.height, 2)), PANE_HEIGHT)
     val () = ts := frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(cut)), e)
     val before = probe(f, ts, e)
-    var hitk: NodeKind = KNone
     var hiti: int = ~1
     val y = isub(iadd(PANE_Y, PANE_HEIGHT), 2)
     val clicked =
-        tabs_click_oy(f, r, ts, 0, 120, y, PANE_X, PANE_Y, e.width, e.lh, e.scratch, On, hitk, hiti)
+        tabs_click_oy(f, r, ts, 0, 120, y, PANE_X, PANE_Y, e.width, e.lh, e.scratch, On, hiti)
     val () = ts := frame(f, r, clicked, e)
     val after = probe(f, ts, e)
     val cut_row = igt(iadd(after.y, after.height), iadd(after.scroll, PANE_HEIGHT))

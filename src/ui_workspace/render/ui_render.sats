@@ -368,7 +368,6 @@ fun tabs_click_oy(
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hitk: &NodeKind >> _,
     hiti: &int >> _
 ): Tabs
 fun tabs_point_was_raw(
@@ -552,10 +551,7 @@ fun draw_image_viewer(
    (render link_hit.hats), in the page or inside an embed shown in it (its embeds too).
    LinkSpotNote is a wiki or markdown link to a note (an outside address, an embed and a link
    to its own note are not): its node, its span on the point's row (left, right) and that
-   row's top; rel and anchor are its target as written.
-   tabs_link_press: a press in reading mode at (x, y), found the same way: on a link (an
-   outside address too) the caret goes to the link's start, where a release opens it from;
-   false when the press is on no link but the caret is in one (the release opens nothing). *)
+   row's top; rel and anchor are its target as written. *)
 datatype LinkSpotKind =
       LinkSpotNone
     | LinkSpotNote
@@ -669,7 +665,29 @@ fun tabs_link_spot(
     anchor: &Buf >> _
 ): LinkSpot
 
-fun tabs_link_press(
+(* What a press finds drawn under its point (render point_hit.hats): a link, the frame of an embed,
+   an image, a task's box, or none of these (text, the blank space beside any of them, and
+   the source of an image or an embed).
+   node is the node's index and at its start in the source (~1 and 0 for PointNothing). *)
+datatype PointKind =
+      PointNothing
+    | PointLink
+    | PointEmbed
+    | PointImage
+    | PointTask
+
+typedef PointOn = @{
+    what = PointKind,
+    node = int,
+    at = int
+}
+
+fun point_on_none(): PointOn
+fun point_is_image(on: PointOn): bool
+
+(* What is drawn under (x, y) in tab idx's document, drawn at ox, oy in a pane pw wide; no caret
+   moves. *)
+fun tabs_point_on(
     f: !Font,
     r: !Rend,
     ts: !Tabs,
@@ -680,8 +698,11 @@ fun tabs_link_press(
     oy: WindowY,
     pw: Px,
     lh: PxSumNat,
+    viewmode: ViewMode,
+    vault: !Buf,
+    cache: &Cache >> _,
     scratch: &Buf >> _
-): bool
+): PointOn
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
    resolved and read through the frame's memo first. It is laid out and drawn by the reading

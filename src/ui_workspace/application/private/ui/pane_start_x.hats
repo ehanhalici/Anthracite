@@ -161,7 +161,6 @@ fun motion_editor_drag(
     val lh = font_line_h(f)
     val doc_top = doc_top_y_of(s)
     val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
-    var hitk: NodeKind = KNone
     var hiti: int = ~1
     val embedded = cache_embed_selection_active(s.cache)
     val moved = ige(px_apart(x, s.downx), 5) orelse ige(px_apart(y, s.downy), 5)
@@ -189,8 +188,7 @@ in
     if embedded orelse not(moved) then
         ()
     else
-        s.tabs :=
-            tabs_click_oy(f, r, s.tabs, idx, x, y, ox, doc_oy, half, lh, s.scratch, On, hitk, hiti)
+        s.tabs := tabs_click_oy(f, r, s.tabs, idx, x, y, ox, doc_oy, half, lh, s.scratch, On, hiti)
 end
 
 fun motion_drag(
@@ -659,14 +657,8 @@ fun on_up_editor(pf: !Ingress | s: &App_record >> _, x: Px, y: DragPos): void = 
             andalso ilt(dy, 5)
             andalso not(cache_embed_selection_dragged(s.cache))
     val use_new = s.click_ctrl
-    (* reading mode: only a press found on a link (or on no link at all) opens on release *)
-    val can_nav =
-        if is_view_read(s.viewmode) then
-            is_on(s.click_link)
-        else
-            not(is_on(s.click_was_raw)) orelse is_kind(s.hitk, KEmbed)
-    val () = s.click_was_raw := Off
-    val () = s.click_link := Off
+    val can_nav = is_on(s.click_opens)
+    val () = s.click_opens := Off
     val () = s.click_ctrl := Off
 in
     if clicked_no_drag andalso can_nav then let
@@ -680,7 +672,9 @@ in
         var target_act: int = ~1
         val ts0 = s.tabs
         val () = s.tabs := TNil()
-        val ts2 = app_wiki_go(pf | s, ts0, idx, use_new, target_act)
+        (* what opens is found from the caret: it goes to the start of what was pressed *)
+        val ts1 = tabs_set_caret(ts0, idx, s.press_on.at)
+        val ts2 = app_wiki_go(pf | s, ts1, idx, use_new, target_act)
         val () = cache_clear_embed_selection(s.cache)
         val ph = s.tabs
         val () = s.tabs := ts2

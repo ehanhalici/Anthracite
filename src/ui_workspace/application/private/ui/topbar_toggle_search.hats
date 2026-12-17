@@ -49,27 +49,35 @@ fun editor_wiki_focus_act(s: &App_record >> _, cur_len: int, target_act: int): v
 in
 end
 
-(* Reading mode: a plain left press on a link puts the caret where the release opens it from;
-   true when the release may open (tabs_link_press). *)
-fun reading_link_opens(
-    f: !Font,
-    r: !Rend,
-    mode: ViewMode,
-    ts: !Tabs,
-    mods: Mods,
-    x: int,
-    y: int,
-    ox: PxSumNat,
-    oy: WindowY,
-    half: Px,
-    idx: int,
-    editor: Toggle,
-    scratch: &Buf >> _
-): bool =
-    if is_view_read(mode) andalso is_on(editor) andalso not(mods.shift) then
-        tabs_link_press(f, r, ts, idx, x, y, ox, oy, half, font_line_h(f), scratch)
-    else
+fun point_is_task(on: PointOn): bool =
+    case+ on.what of
+    | PointTask() => true
+    | PointNothing() => false
+    | PointLink() => false
+    | PointEmbed() => false
+    | PointImage() => false
+
+fun point_is_embed(on: PointOn): bool =
+    case+ on.what of
+    | PointEmbed() => true
+    | PointNothing() => false
+    | PointLink() => false
+    | PointImage() => false
+    | PointTask() => false
+
+(* Whether the release of a press opens what the press was on. In a line shown as source (raw) a
+   link takes the caret instead. An image opens the link it stands in, if any. In reading mode a
+   press with shift selects. *)
+fun press_opens(mode: ViewMode, mods: Mods, raw: bool, on: PointOn): bool =
+    if is_view_read(mode) andalso mods.shift then
         false
+    else
+        case+ on.what of
+        | PointNothing() => false
+        | PointTask() => false
+        | PointEmbed() => true
+        | PointLink() => not(raw)
+        | PointImage() => true
 
 fun editor_click_hit(
     pf: !Ingress | f: !Font,
@@ -102,26 +110,17 @@ fun editor_click_hit(
         doc_lh,
         s.scratch,
         toggle_of(keep),
-        s.hitk,
         s.hiti,
         editor
     )
-    val opens =
-        reading_link_opens(f, r, s.viewmode, ts4, mods, x, y, ox, oy, half, idx2, editor, s.scratch)
-    val () = s.click_link := toggle_of(opens)
     val column = tab_text_column(f, r, ts4, idx2, ox, half)
     val colx_hit = column.x
     val arr_min = gutter_num_end_x(f, r, colx_hit)
     val on_arrow =
         is_on(editor) andalso ige(x, arr_min) andalso ilt(x, colx_hit) andalso ige(s.hiti, 0)
-    val on_task =
-        is_on(editor)
-            andalso is_kind(s.hitk, KTask)
-            andalso ige(x, colx_hit)
-            andalso ilt(x, iadd(colx_hit, 36))
-            andalso ige(s.hiti, 0)
+    val on_task = is_on(editor) andalso point_is_task(s.press_on)
     val ts4_a = toggle_go(ts4, idx2, s.hiti, is_alt, toggle_of(on_arrow))
-    val ts4_b = toggle_task_go(pf | ts4_a, idx2, s.hiti, toggle_of(on_task))
+    val ts4_b = toggle_task_go(pf | ts4_a, idx2, s.press_on.node, toggle_of(on_task))
 in
     ts4_b
 end
@@ -309,7 +308,7 @@ fun handle_editor_normal_click(
     val idx2 = pane_of(s.focus, s.active, s.righti)
     val ts4 = editor_click_hit(pf | f, r, s, ts, hit.mods, hit.x, hit.y, ox, oy, half, idx2, editor)
     val () =
-        if is_on(editor) then
+        if is_on(editor) andalso point_is_embed(s.press_on) then
             begin_embedded_selection(s, f, r, ts4, idx2, hit, ox, oy, half)
         else
             ()
@@ -328,18 +327,23 @@ fun begin_editor_body_click(
     pane: int,
     doc_oy: WindowY,
     doc_lh: PxSumNat,
-    hit_y: int,
-    is_ctrl: bool
+    hit: DownHit
 ): void = let
-    val raw_hit = tabs_point_was_raw(ts, idx2, hit_y, doc_oy, doc_lh, s.viewmode)
+    val raw_hit = tabs_point_was_raw(ts, idx2, hit.y, doc_oy, doc_lh, s.viewmode)
     val was_raw = is_on(s.editor_focused) andalso ieq(pane, s.cursor_pane) andalso raw_hit
-    val () = s.click_was_raw := toggle_of(was_raw)
-    val () = s.click_ctrl := toggle_of(is_ctrl)
+    val () = s.click_opens := toggle_of(press_opens(s.viewmode, hit.mods, was_raw, s.press_on))
+    val () = s.click_ctrl := toggle_of(hit.mods.ctrl)
     val () = s.editor_focused := On
     val () = s.cursor_pane := pane
 in
     tabs_sync_cursor_focus(ts, true, idx2)
 end
+
+(* A left press (it opens, ticks or selects) or a right one (the menu) on the page itself. *)
+fun press_asks_point(hit: DownHit, doc_oy: WindowY): bool =
+    is_zone_editor(hit.zone)
+        andalso ige(hit.y, doc_oy)
+        andalso (is_btn(hit.button, BtnLeft) orelse is_btn(hit.button, BtnRight))
 
 fun handle_editor_body_click(
     pf: !Ingress | s: &App_record >> _,
@@ -383,9 +387,31 @@ in
     else if sb_hit then
         begin_doc_scroll_drag_tabs(s, ts, pane, hit.y, s.last_h)
     else let
+        (* asked before the press moves anything: the page is as it is drawn *)
+        val () = s.press_on := (
+            if press_asks_point(hit, doc_oy) then
+                tabs_point_on(
+                    f,
+                    r,
+                    ts,
+                    idx2,
+                    hit.x,
+                    hit.y,
+                    ox,
+                    doc_oy,
+                    half,
+                    doc_lh,
+                    s.viewmode,
+                    s.vault,
+                    s.cache,
+                    s.scratch
+                )
+            else
+                point_on_none()
+        )
         val () =
             if is_on(is_left) then
-                begin_editor_body_click(s, ts, idx2, pane, doc_oy, doc_lh, hit.y, hit.mods.ctrl)
+                begin_editor_body_click(s, ts, idx2, pane, doc_oy, doc_lh, hit)
             else
                 ()
     in

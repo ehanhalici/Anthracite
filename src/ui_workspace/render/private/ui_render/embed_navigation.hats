@@ -116,6 +116,7 @@ end
 
 fun embed_link_probe{nD1,tD1:nat}(
     f: !Font,
+    r: !Rend,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     target: AnchorTarget,
@@ -148,7 +149,18 @@ fun embed_link_probe{nD1,tD1:nat}(
         else
             case+ node_ix(doc_node_count(doc), node) of
             | @{found = true, at = nx} =>
-                if is_kind(doc_node_kind_at(doc, nx), KEmbed) then
+                if is_kind(doc_node_kind_at(doc, nx), KEmbed)
+                    andalso embed_frame_holds{..}{EMBED_LEVEL_MAX}(
+                        f,
+                        r,
+                        doc,
+                        nx,
+                        box.x,
+                        box.width,
+                        embed_text_x(f, box.x),
+                        x
+                    )
+                then
                     @{node = nx, hit = link_hit_none(), scroll = scroll}
                 else
                     embed_probe_hit(
@@ -299,7 +311,7 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
-    val probe = embed_link_probe(f, cur, path, target, box, x, y, cache, scratch)
+    val probe = embed_link_probe(f, r, cur, path, target, box, x, y, cache, scratch)
 in
     if probe.node < 0 then
         embed_held_unwind(
@@ -399,7 +411,7 @@ fun embed_link_hit{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): EmbedLinkHit = let
-    val probe = embed_link_probe(f, doc, path, target, box, x, y, cache, scratch)
+    val probe = embed_link_probe(f, r, doc, path, target, box, x, y, cache, scratch)
 in
     if probe.node < 0 then
         probe.hit

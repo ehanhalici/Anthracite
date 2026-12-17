@@ -27,7 +27,6 @@ fun click_doc{nD1,tD1:nat}(
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hitk: &NodeKind >> _,
     hiti: &int >> _
 ): void = let
     val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
@@ -51,7 +50,7 @@ fun click_doc{nD1,tD1:nat}(
     ): int
     val hk = link_kind(d, ni)
     val was_raw = doc_cursor_active(d) andalso not(doc_line_is_preview(d, 0, line))
-    val () = (hitk := hk; hiti := ni)
+    val () = hiti := ni
 in
     if ige(ni, 0) andalso (is_kind(hk, KImage) orelse is_kind(hk, KEmbed)) andalso not(was_raw)
     then (
@@ -83,52 +82,54 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
     lh: PxSumNat,
     scratch: &Buf >> _,
     keep: Toggle,
-    hitk: &NodeKind >> _,
     hiti: &int >> _
 ): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
         if k > 0 then let
-            val () = tabs_click_impl_walk(
-                f,
-                r,
-                rest,
-                k - 1,
-                x,
-                y,
-                ox,
-                oy,
-                pw,
-                lh,
-                scratch,
-                keep,
-                hitk,
-                hiti
-            )
+            val () =
+                tabs_click_impl_walk(f, r, rest, k - 1, x, y, ox, oy, pw, lh, scratch, keep, hiti)
             prval () = fold@(ts)
         in
             ()
         end else let
-            val () = click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hitk, hiti)
+            val () = click_doc(f, r, doc, x, y, ox, pw, oy, sc, lh, scratch, keep, hiti)
             prval () = fold@(ts)
         in
             ()
         end
 
 (* A negative idx names no tab: nothing is clicked, as past the end. *)
-implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti) = let
+implement tabs_click_oy(f, r, ts, idx, x, y, ox, oy, pw, lh, scratch, keep, hiti) = let
     val k = tab_ix(idx)
 in
     if k >= 0 then let
         var cells = ts
-        val () =
-            tabs_click_impl_walk(f, r, cells, k, x, y, ox, oy, pw, lh, scratch, keep, hitk, hiti)
+        val () = tabs_click_impl_walk(f, r, cells, k, x, y, ox, oy, pw, lh, scratch, keep, hiti)
     in
         cells
     end else
         ts
 end
+
+(* Whether the line at y shows its source: the line being edited, in edit mode. Its images and
+   embeds are not drawn. *)
+fun point_is_raw{n,t:nat}(
+    d: !DocOf(n, t),
+    y: int,
+    oy: WindowY,
+    scroll: DocYD,
+    lh: PxSumNat,
+    viewmode: ViewMode
+): bool =
+    if is_view_read(viewmode) orelse not(doc_cursor_active(d)) then
+        false
+    else let
+        val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
+    in
+        not(doc_line_is_preview(d, 0, line_at_y_fast(d, docy, lh)))
+    end
 
 fun point_was_raw_m{i:nat} .<i>. (
     ts: !Tabs,
@@ -141,16 +142,9 @@ fun point_was_raw_m{i:nat} .<i>. (
     case+ ts of
     | TNil() => false
     | TCons(doc, _, _, sc, rest) =>
-        if idx = 0 then (
-            if is_view_read(viewmode) orelse not(doc_cursor_active(doc)) then
-                false
-            else let
-                val docy = llint_of_any_int(y) - llint_of_any_int(oy) + sc
-                val line = line_at_y_fast(doc, docy, lh)
-            in
-                not(doc_line_is_preview(doc, 0, line))
-            end
-        ) else
+        if idx = 0 then
+            point_is_raw(doc, y, oy, sc, lh, viewmode)
+        else
             point_was_raw_m(rest, idx - 1, y, oy, lh, viewmode)
 
 implement tabs_point_was_raw(ts, idx, y, oy, lh, viewmode) = let

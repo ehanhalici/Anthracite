@@ -146,6 +146,23 @@ in
     end
 end
 
+(* Whether x lies in the frame of embed node i of d, d drawn as for embed_box. The blank space of
+   the pane beside a frame is no part of the embed. *)
+fun embed_frame_holds{nD1,tD1:nat}{l:nat | l <= EMBED_LEVEL_MAX}(
+    f: !Font,
+    r: !Rend,
+    d: !DocOf(nD1, tD1),
+    i: int,
+    ox: BoxX,
+    pw: Px,
+    colx: TextXAt(l),
+    x: int
+): bool = let
+    val box = embed_box{..}{l}(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
+in
+    ige(x, box.x) andalso x < box.x + box.w
+end
+
 implement embed_box_text_width(f, r, d, i, ox, pw, colx) = let
     val box = embed_box{..}{EMBED_LEVEL_MAX}(f, r, d, i, ox, pw, colx, 0, 0, font_line_h(f))
 in

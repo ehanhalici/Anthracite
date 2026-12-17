@@ -99,5 +99,6 @@ macdef UI_WRAP_CELL_WIDTH = 9
 #include "ui_workspace/render/private/ui_render/draw_tabrow_impl.hats"
 #include "ui_workspace/render/private/ui_render/node_covering_impl.hats"
 #include "ui_workspace/render/private/ui_render/link_hit.hats"
+#include "ui_workspace/render/private/ui_render/point_hit.hats"
 #include "ui_workspace/render/private/ui_render/embed_selection.hats"
 #include "ui_workspace/render/private/ui_render/link_peek.hats"

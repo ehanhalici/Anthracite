@@ -1,7 +1,9 @@
 fun open_general_context(s: &App_record >> _, f: !Font, r: !Rend, hit: DownHit): void = let
     val () = place_context(s, hit)
     val is_read = is_view_read(s.viewmode)
-    val is_img = not(is_read) andalso is_kind(s.hitk, KImage)
+    val is_img = not(is_read) andalso point_is_image(s.press_on)
+    (* the image's menu acts on the image under the press *)
+    val () = if is_img then s.hiti := s.press_on.node else ()
     val m = (if is_img then MenuImage else MenuText)
     val mv = (
         if is_read then
