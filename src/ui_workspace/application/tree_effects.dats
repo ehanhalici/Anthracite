@@ -9,6 +9,7 @@ staload _ = "foundation/budget.dats"
 staload "effect/need.sats"
 staload "flag.sats"
 staload "ingress/ingress.sats"
+staload "os/diag.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/tree/ui_tree.sats"
 staload "ui_workspace/application/tree_effects.sats"
@@ -56,6 +57,19 @@ implement app_tree_scan(pf | path, depth, meta, text, n, sort) =
         n
     )
 
+(* Whether the change took effect; a failure is reported here. *)
+fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool = let
+    val ok = answer_done(a)
+    val () =
+        if ok then
+            ()
+        else
+            report_failure(event, buffer_c_string(path))
+    val () = buf_free(path)
+in
+    ok
+end
+
 fun op_run(pf: !Ingress | t: TreeOp): bool =
     case+ t of
     | ~TreeOpNone() => false
@@ -68,9 +82,13 @@ in
     | ~TreeOpNone() => false
     | ~TreeOpAsk(need, path, event) => let
             val () = buffer_append_all(out_path, path)
-            val taken = tree_create_taken(path, ingress_answer(pf | NeedStat(need_path_of(path))))
+            val taken = tree_create_taken(ingress_answer(pf | NeedStat(need_path_of(path))))
         in
             if taken then let
+                val () = println!(
+                    "event=tree_create status=rejected reason=exists fallback=open_existing path=",
+                    buffer_c_string(path)
+                )
                 val () = need_free(need)
                 val () = buf_free(path)
             in

@@ -227,10 +227,28 @@ in
     ui_draw_fitted_text(f, r, bx, by, s.modew, bh, 28, 8, Off, text, tcol)
 end
 
+(* A refused jump is reported here, the text the tabs module wrote before (S1). *)
+fun report_tab_jump(j: TabJump): void =
+    case+ j of
+    | ~TabJumpDone() => ()
+    | ~TabJumpNegative(line, col, mlen) => println!(
+            "event=tab_jump status=rejected reason=negative_argument line=",
+            line,
+            " col=",
+            col,
+            " mlen=",
+            mlen
+        )
+    | ~TabJumpNoLines() => println!("event=tab_jump status=rejected reason=document_without_lines")
+    | ~TabJumpLineEndBeforeStart(line) =>
+        println!("event=tab_jump status=rejected reason=line_end_before_start line=", line)
+
 fun apply_jump_if(ts: Tabs, act: int, jline: int, jcol: int, jlen: int, now: Instant): Tabs =
-    if ige(jline, 0) then
-        tabs_jump_span(ts, act, jline, jcol, jlen, now)
-    else
+    if ige(jline, 0) then let
+        val () = report_tab_jump(tabs_jump_span(ts, act, jline, jcol, jlen, now))
+    in
+        ts
+    end else
         ts
 
 (* An arrow of a strip that overflows: live when a step that way moves the strip, lit under the

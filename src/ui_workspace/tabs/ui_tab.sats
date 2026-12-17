@@ -101,8 +101,6 @@ datavtype TabSave =
 
 fun tabs_save_plan(ts: !Tabs, idx: int): TabSave
 fun tabs_save_checked(ts: !Tabs, idx: int, a: Answer(nk_state)): TabSave
-(* Whether the write took effect; a failed write is reported (doc_save) here. *)
-fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool
 (* The flush of tab idx before it is written: its path is first resolved under the vault
    (an untitled tab becomes vault/title.md); all: every tab is written (an explicit save),
    else only one whose file is missing or has an unsaved copy (on exit), and an untitled
@@ -111,7 +109,7 @@ fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: Toggle): TabSave
 fun tabs_flush_checked(ts: !Tabs, idx: int, all: Toggle, a: Answer(nk_state)): TabSave
 
 (* Closing tab i after its save: a tab whose save failed stays open (no data is lost). *)
-fun tabs_drop_saved(ts: Tabs, i: int, saved: Toggle): Tabs
+fun tabs_drop_saved(ts: Tabs, i: Nat, saved: Toggle): Tabs
 (* Closing tab i into the store: the stamp of its saved file is asked first (none for an
    image, a failed save or a store that keeps nothing); the document is kept under it. *)
 fun tabs_keep_plan(
@@ -169,7 +167,16 @@ fun tabs_clone_tab(ts: Tabs, idx: int): Tabs
 fun tabs_toggle(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_deep(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_task(ts: Tabs, idx: int, ni: int): Tabs
-fun tabs_jump_span(ts: Tabs, idx: int, line: int, col: int, mlen: int, now: Instant): Tabs
+
+(* What a jump to a search result did: done (also when there is no tab idx or the line is
+   negative), or why it was refused; the shell reports a refusal. *)
+datavtype TabJump =
+    | TabJumpDone of ()
+    | TabJumpNegative of (int, int, int) (* line, col, mlen *)
+    | TabJumpNoLines of ()
+    | TabJumpLineEndBeforeStart of (int) (* line *)
+
+fun tabs_jump_span(ts: !Tabs, idx: int, line: int, col: int, mlen: int, now: Instant): TabJump
 fun tabs_select_word_at(ts: Tabs, idx: int, pos: int): Tabs
 (* The index of the tab whose path is p, or ~1 when no tab has it. *)
 fun tabs_find_path(ts: !Tabs, p: !Buf): [r:int | r >= ~1] int(r)
@@ -181,5 +188,9 @@ fun tabs_anchor(ts: !Tabs, idx: int): [p:nat] int(p)
 fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): [r:nat | r <= 1] int(r)
 fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int): void
 fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int): Tabs
-fun tabs_set_line_prefix(ts: Tabs, idx: int, pre: string, plen: int): Tabs
+
+(* A line prefix is a short literal ("- ", "### "…): its length is the string's static length. *)
+stadef LINE_PREFIX_MAX = 8
+
+fun tabs_set_line_prefix{n:nat | n <= LINE_PREFIX_MAX}(ts: Tabs, idx: int, pre: string(n)): Tabs
 fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: Toggle): Tabs

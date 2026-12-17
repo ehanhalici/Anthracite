@@ -62,16 +62,13 @@ datavtype TreeOp =
     | TreeOpNone of ()
     | TreeOpAsk of (Need(nk_op), Buf, string)
 
-(* Whether the change took effect; a failure is reported here. *)
-fun tree_op_done(path: Buf, event: string, a: Answer(nk_op)): bool
-
 (* A new note (name.md unless the name has a dot) or folder in dir; none for an empty name. *)
 fun tree_create_op(dir: !Buf, name: !Buf, isdir: Toggle): TreeOp
 fun tree_create_note_op(dir: !Buf, name: !Buf): TreeOp
 fun tree_create_dir_op(dir: !Buf, name: !Buf): TreeOp
 (* Creating never replaces what is already there: when the stat of the target finds
-   something, the change is dropped (logged) and the caller opens what exists. *)
-fun tree_create_taken(path: !Buf, a: Answer(nk_stat)): bool
+   something, the change is dropped (the shell logs it) and the caller opens what exists. *)
+fun tree_create_taken(a: Answer(nk_stat)): bool
 
 (* Renaming old to name (trimmed) in the same directory, keeping .md on a note: first the
    kind of old is asked (a directory never gets .md), none for an empty, "." / ".." or

@@ -1,11 +1,13 @@
 implement tabs_jump_span(ts, idx, line, col, mlen, now) = let
-    implement tab_at$work<>(doc, path, title, scroll) =
+    implement tab_get$work<TabJump> (doc, path, title, scroll) =
         if ige(line, 0) then
             doc_jump_loc(doc, line, col, mlen, now)
         else
-            ()
+            TabJumpDone()
+
+    implement tab_get$none<TabJump> () = TabJumpDone()
 in
-    tabs_at<>(ts, idx)
+    tabs_get<TabJump>(ts, idx)
 end
 
 implement tabs_select_word_at(ts, idx, pos) = let
@@ -18,34 +20,20 @@ in
     tabs_at<>(ts, idx)
 end
 
-(* A byte offset is never negative; a negative value from the document is rejected visibly and reads 0. *)
-fun offset_nat(what: string, v: int): [p:nat] int(p) = let
-    val p = tab_ix(v)
-in
-    if p >= 0 then
-        p
-    else let
-        val () =
-            println!("event=tab_offset status=rejected reason=negative what=", what, " value=", v)
-    in
-        0
-    end
-end
-
 implement tabs_caret(ts, idx) = let
-    implement tab_get$work<int> (doc, path, title, scroll) = doc_caret(doc)
+    implement tab_get$work<Nat> (doc, path, title, scroll) = doc_caret(doc)
 
-    implement tab_get$none<int> () = 0
+    implement tab_get$none<Nat> () = 0
 in
-    offset_nat("caret", tabs_get<int>(ts, idx))
+    tabs_get<Nat>(ts, idx)
 end
 
 implement tabs_anchor(ts, idx) = let
-    implement tab_get$work<int> (doc, path, title, scroll) = doc_anchor(doc)
+    implement tab_get$work<Nat> (doc, path, title, scroll) = doc_anchor(doc)
 
-    implement tab_get$none<int> () = 0
+    implement tab_get$none<Nat> () = 0
 in
-    offset_nat("anchor", tabs_get<int>(ts, idx))
+    tabs_get<Nat>(ts, idx)
 end
 
 fun tabs_copy_doc_text_walk{n:nat} .<n>. (

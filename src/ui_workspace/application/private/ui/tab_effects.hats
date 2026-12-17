@@ -791,7 +791,7 @@ in
 end
 
 (* Closing tab i saves it first; a tab whose save failed stays open. *)
-fun app_tabs_drop(pf: !Ingress | ts: Tabs, i: int): Tabs = let
+fun app_tabs_drop(pf: !Ingress | ts: Tabs, i: Nat): Tabs = let
     val r = app_tab_save(pf | ts, i)
 in
     tabs_drop_saved(ts, i, toggle_of(r.saved))

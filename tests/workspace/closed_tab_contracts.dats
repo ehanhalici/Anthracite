@@ -16,6 +16,7 @@ staload "flag.sats"
 staload "os/fs_buf.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
+staload "os/diag.sats"
 staload "os/selftest_fixture.sats"
 staload "data_ast/document/doc.sats"
 staload "core_runtime/performance.sats"
@@ -57,6 +58,21 @@ fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): 
 in
     open_run(pf | ts, path, step, kept)
 end
+
+(* Whether the write took effect; a failed write is reported (doc_save), as the shell does. *)
+fun tabs_save_done(ts: !Tabs, idx: int, a: Answer(nk_write)): bool =
+    if answer_written(a) then
+        true
+    else if ilt(idx, 0) orelse ige(idx, tabs_len(ts)) then
+        false
+    else let
+        var path = buf_make(0)
+        val () = tabs_get_path(ts, idx, path)
+        val () = report_failure("doc_save", buffer_c_string(path))
+        val () = buf_free(path)
+    in
+        false
+    end
 
 fun save_run(pf: !Ingress | ts: !Tabs, i: int, step: TabSave): @(bool, bool) =
     case+ step of
@@ -151,8 +167,14 @@ in
 end
 
 (* tabs_set_line_prefix on text with the caret at c: the new text and the new caret. *)
-fun prefix_is(text: string, c: int, pre: string, wanted: string, wanted_caret: int): bool = let
-    val ts = tabs_set_line_prefix(note_tabs(text, c), 0, pre, c_strlen(pre))
+fun prefix_is{p:nat | p <= LINE_PREFIX_MAX}(
+    text: string,
+    c: int,
+    pre: string(p),
+    wanted: string,
+    wanted_caret: int
+): bool = let
+    val ts = tabs_set_line_prefix(note_tabs(text, c), 0, pre)
     var got = buf_make(0)
     var want = buf_make(0)
     val () = buffer_append_string(want, wanted)
@@ -199,7 +221,14 @@ end
 (* tabs_jump_span in "abc\ndef" from caret 2: the new caret and the flashed bytes
    (0 and 0 when the jump is refused). *)
 fun jump_is(line: int, col: int, mlen: int, caret: int, flash_st: int, flash_en: int): bool = let
-    val ts = tabs_jump_span(note_tabs("abc\ndef", 2), 0, line, col, mlen, 0LL)
+    val ts = note_tabs("abc\ndef", 2)
+    val () = (
+        case+ tabs_jump_span(ts, 0, line, col, mlen, 0LL) of
+        | ~TabJumpDone() => ()
+        | ~TabJumpNegative(_, _, _) => ()
+        | ~TabJumpNoLines() => ()
+        | ~TabJumpLineEndBeforeStart(_) => ()
+    ): void
     var st: int = ~1
     var en: int = ~1
     val () =

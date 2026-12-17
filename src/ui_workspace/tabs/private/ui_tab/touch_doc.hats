@@ -49,23 +49,6 @@ in
     tabs_get<TabSave>(ts, idx)
 end
 
-implement tabs_save_done(ts, idx, a) = let
-    val ok = answer_written(a)
-
-    implement tab_get$work<void> (doc, path, title, scroll) =
-        report_failure("doc_save", buffer_c_string(path))
-
-    implement tab_get$none<void> () = ()
-in
-    if ok then
-        true
-    else let
-        val () = tabs_get<void>(ts, idx)
-    in
-        false
-    end
-end
-
 fun drop_head{n:nat}(doc: Doc, path: Buf, title: Buf, rest: TabList(n)): TabList(n) = let
     val () = doc_free(doc)
     val () = buf_free(path)
@@ -92,25 +75,16 @@ fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
             ()
         end
 
-(* A negative index names no tab: it is rejected visibly and nothing is dropped. Kayit
-   basarisiz olursa sekme korunur: veri kaybi olmaz. *)
-implement tabs_drop_saved(ts, i, saved) = let
-    val k = tab_ix(i)
-in
-    if k < 0 then let
-        val () = println!("event=tabs_drop status=rejected reason=negative_index index=", i)
-    in
-        ts
-    end else
-        case+ saved of
-        | Off() => ts
-        | On() => let
-                var cells = ts
-                val () = tabs_drop_at(cells, k)
-            in
-                cells
-            end
-end
+(* Kayit basarisiz olursa sekme korunur: veri kaybi olmaz. *)
+implement tabs_drop_saved(ts, i, saved) =
+    case+ saved of
+    | Off() => ts
+    | On() => let
+            var cells = ts
+            val () = tabs_drop_at(cells, i)
+        in
+            cells
+        end
 
 fun tabs_append_at{n:nat | n < TABS_MAX} .<n>. (
     ts: &TabList(n) >> TabList(n + 1),

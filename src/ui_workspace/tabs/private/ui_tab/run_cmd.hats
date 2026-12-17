@@ -501,7 +501,29 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
                     0
             end
 
-fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
+(* The caret after a prefix of plen bytes replaced the old one, ls..body, of its line: it keeps its
+   place in the body (or sits after the new prefix), never past the text end dl. *)
+fun caret_after_prefix{s,p,c,b:nat | p <= LINE_PREFIX_MAX; c <= SZ_MAX}{l:nat | l <= SZ_MAX}(
+    ls: int(s),
+    plen: int(p),
+    c: int(c),
+    body: int(b),
+    dl: int(l)
+): [r:nat | r <= l] int(r) =
+    if ls >= dl then
+        dl
+    else if ls + plen >= dl then
+        dl
+    else if c >= body then
+        min(dl, (ls + plen) + (c - body))
+    else
+        ls + plen
+
+fun doc_apply_line_prefix{p:nat | p <= LINE_PREFIX_MAX}(
+    d: &Doc >> Doc,
+    pre: string(p),
+    plen: int(p)
+): void = let
     val c = doc_caret(d)
     val line = doc_line_of(d, c)
     val ls = doc_line_start(d, line)
@@ -515,28 +537,20 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
         else
             ()
     val () =
-        if igt(plen, 0) then
+        if plen > 0 then
             doc_insert(d, c_str_ptr(pre), plen)
         else
             ()
-    val after =
-        if c >= body then
-            iadd(ls, iadd(plen, c - body))
-        else
-            iadd(ls, plen)
     val dl = doc_text_len(d)
 in
-    doc_set_caret_move(d, imin(dl, after))
+    doc_set_caret_move(d, caret_after_prefix(ls, plen, c, body, dl))
 end
 
-implement tabs_set_line_prefix(ts, idx, pre, plen) = let
+implement tabs_set_line_prefix(ts, idx, pre) = let
+    val plen = g1uint2int_size_int(string_length(pre))
+
     implement tab_at$work<>(doc, path, title, scroll) =
-        if ilt(plen, 0) then
-            println!("event=tab_line_prefix status=rejected reason=negative_length plen=", plen)
-        else (
-            doc_apply_line_prefix(doc, pre, plen);
-            doc_request_follow(doc)
-        )
+        (doc_apply_line_prefix(doc, pre, plen); doc_request_follow(doc))
 in
     tabs_at<>(ts, idx)
 end

@@ -202,18 +202,6 @@ in
     step
 end
 
-implement tree_op_done(path, event, a) = let
-    val ok = answer_done(a)
-    val () =
-        if ok then
-            ()
-        else
-            report_failure(event, buffer_c_string(path))
-    val () = buf_free(path)
-in
-    ok
-end
-
 implement tree_create_note_op(dir, name) =
     if buf_len(name) <= 0 then
         TreeOpNone()
@@ -241,18 +229,10 @@ implement tree_create_op(dir, name, isdir) =
     | On() => tree_create_dir_op(dir, name)
     | Off() => tree_create_note_op(dir, name)
 
-implement tree_create_taken(path, a) = let
+implement tree_create_taken(a) = let
     val r = answer_stat(a)
     val taken = stat_exists(r)
     val () = stat_read_free(r)
-    val () =
-        if taken then
-            println!(
-                "event=tree_create status=rejected reason=exists fallback=open_existing path=",
-                buffer_c_string(path)
-            )
-        else
-            ()
 in
     taken
 end
