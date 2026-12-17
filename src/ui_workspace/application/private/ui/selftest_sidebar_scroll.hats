@@ -225,7 +225,7 @@ in
     buffer_append_string(b, " six\n")
 end
 
-fun selftest_merge_scroll_set(s: &App_record >> _, v: int): void =
+fun selftest_merge_scroll_set(s: &App_record >> _, v: WindowH): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, _) => let
@@ -235,7 +235,11 @@ fun selftest_merge_scroll_set(s: &App_record >> _, v: int): void =
         end
 
 (* The merge window's scroll and the height of its layout; both stay as they were when none is open. *)
-fun selftest_merge_state(s: &App_record >> _, out_scroll: &int >> _, out_total: &int >> _): void =
+fun selftest_merge_state(
+    s: &App_record >> _,
+    out_scroll: &WindowH >> _,
+    out_total: &WindowH >> _
+): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, total) => let
@@ -244,6 +248,38 @@ fun selftest_merge_state(s: &App_record >> _, out_scroll: &int >> _, out_total: 
             prval () = fold@(s.merge)
         in
         end
+
+(* A layout is cut at 2^30 pixels: rows, places and the scroll stop there instead of overflowing,
+   below it they are exact, and the next drawing brings the scroll back to the layout's end. *)
+fun selftest_merge_cut(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): bool = let
+    val rows =
+        ieq(merge_rows_add(1073741823, 4096), 1073741824)
+            andalso ieq(merge_rows_add(1073737728, 4095), 1073741823)
+    val places =
+        ieq(merge_place_after(1073741824, 1073741824), 1073741824)
+            andalso ieq(merge_place_after(1073741800, 23), 1073741823)
+    var scroll: WindowH = 0
+    var total: WindowH = 0
+    val () = selftest_merge_scroll_set(s, 1073741800)
+    val () = merge_scroll_by(s, MERGE_SCROLL_STEP)
+    val () = selftest_merge_state(s, scroll, total)
+    val stopped = ieq(scroll, 1073741824)
+    val () = merge_relayout(f, r, g, s)
+    val () = selftest_merge_state(s, scroll, total)
+    val ended = ieq(scroll, arith_sub(total, g.body_h))
+    val () = println!(
+        "event=merge_cut rows=",
+        rows,
+        " places=",
+        places,
+        " stopped=",
+        stopped,
+        " ended=",
+        ended
+    )
+in
+    rows andalso places andalso stopped andalso ended
+end
 
 (* The merge window's bar: a press on the thumb leaves the scroll, a press beside it brings the
    thumb to the pointer. *)
@@ -260,13 +296,14 @@ fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = l
     val () = buf_free(path)
     val g = merge_geo(f, r, 800, 300, 3)
     val () = merge_relayout(f, r, g, s)
-    var sc0: int = 0;
-    var total: int = 0
+    val cut = selftest_merge_cut(f, r, g, s)
+    var sc0: WindowH = 0
+    var total: WindowH = 0
     val () = selftest_merge_state(s, sc0, total)
     val extent = llint_of_any_int(total)
     val track = @{top = g.body_y, track_h = g.body_h, total = extent, vis = g.body_h}: ListTrack
-    val max_sc = isub(total, g.body_h)
-    val mid = idiv(max_sc, 2)
+    val max_sc = max(0, arith_sub(total, g.body_h))
+    val mid = min(total, quotient(max_sc, 2))
     val () = selftest_merge_scroll_set(s, mid)
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val () = merge_track_press(g, s, selftest_px(arith_add(arith_add(g.body_y, thumb.off), 3), 0))
@@ -278,7 +315,7 @@ fun selftest_scroll_merge_bar(f: !Font, r: !Rend, s: &App_record >> _): bool = l
     val () = merge_close(s)
     val () = println!("event=sidebar_scroll_merge_bar kept=", kept, " jumped=", jumped)
 in
-    igt(max_sc, 0) andalso kept andalso jumped
+    cut andalso igt(max_sc, 0) andalso kept andalso jumped
 end
 
 (* A press on the search panel, as the sidebar routes it. *)

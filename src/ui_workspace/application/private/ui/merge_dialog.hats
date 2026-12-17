@@ -240,6 +240,16 @@ in
     max(1, rows)
 end
 
+(* A count of wrapped rows with more on top, cut at WINDOW_Y_MAX: so many rows are already higher
+   than the layout may be (merge_place_after). *)
+fun merge_rows_add(rows: WindowH, more: natLte(4096)): WindowH =
+    docpx_height(llint_of_int(rows) + llint_of_int(more))
+
+(* Where the chunk after one at y, h high, starts; also the height of all up to there. Exact within
+   WINDOW_Y_MAX, else cut there: the chunks past it lie below the last scroll. *)
+fun merge_place_after(y: WindowH, h: WindowH): WindowH =
+    docpx_height(llint_of_int(y) + llint_of_int(h))
+
 (* The wrapped rows of the lines [line, hi), on top of rows. *)
 fun merge_span_rows{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h-i,0)>. (
     f: !Font,
@@ -249,36 +259,35 @@ fun merge_span_rows{i,h:int | ~1 <= i; h <= MERGE_LINES + OPT_VALUE_MAX} .<max(h
     line: int(i),
     hi: int(h),
     w: int,
-    rows: int
-): int =
+    rows: WindowH
+): WindowH =
     if line >= hi then
         rows
     else let
         val more = merge_line_rows(f, r, m, side, line, w)
     in
-        merge_span_rows(f, r, m, side, arith_add(line, 1), hi, w, iadd(rows, more))
+        merge_span_rows(f, r, m, side, arith_add(line, 1), hi, w, merge_rows_add(rows, more))
     end
 
-fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): int = let
+fun merge_column_rows(f: !Font, r: !Rend, m: !Merge >> _, col: MergeColumn, w: int): WindowH = let
     val first = col.first
     val second = col.second
-    val a = merge_span_rows(f, r, m, first.side, first.lo, first.hi, w, 0)
-    val b = merge_span_rows(f, r, m, second.side, second.lo, second.hi, w, 0)
-    val marker = (if igt(col.folded, 0) then 1 else 0): int
+    val marker = (if igt(col.folded, 0) then 1 else 0): natLte(1)
+    val above = merge_span_rows(f, r, m, first.side, first.lo, first.hi, w, marker)
 in
-    iadd(iadd(a, b), marker)
+    merge_span_rows(f, r, m, second.side, second.lo, second.hi, w, above)
 end
 
 fun merge_text_w(g: MergeGeo): PxPos = max(20, arith_sub(g.col_w, arith_mul(MERGE_LINE_PAD, 2)))
 
-fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat): int = let
+fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat): WindowH = let
     val k = merge_chunk(m, c)
     val w = merge_text_w(g)
     val ours = merge_column_rows(f, r, m, merge_side_column(m, c, k, 0, g.context), w)
     val mid = merge_column_rows(f, r, m, merge_side_column(m, c, k, 1, g.context), w)
     val theirs = merge_column_rows(f, r, m, merge_side_column(m, c, k, 2, g.context), w)
-    val rows = imax(1, imax(ours, imax(mid, theirs)))
-    val text_h = imul(rows, g.lh)
+    val rows = max(1, max(ours, max(mid, theirs)))
+    val text_h = docpx_height(docpx_rows(rows, g.lh))
     val change = (
         case+ k.kind of
         | ChunkSame() => false
@@ -288,7 +297,10 @@ fun merge_chunk_height(f: !Font, r: !Rend, g: MergeGeo, m: !Merge >> _, c: Nat):
         | ChunkConflict() => true
     ): bool
 in
-    iadd(if change then imax(text_h, g.choice) else text_h, arith_mul(MERGE_BLOCK_PAD, 2))
+    merge_place_after(
+        (if change then max(text_h, g.choice) else text_h): WindowH,
+        arith_mul(MERGE_BLOCK_PAD, 2)
+    )
 end
 
 (* The y (from the top of the body) and height of every chunk, then the total. *)
@@ -300,8 +312,8 @@ fun merge_layout_from{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     m: !Merge >> _,
     rows: &Buf >> _,
     c: int(c),
-    y: int
-): int =
+    y: WindowH
+): WindowH =
     if left = 0 then
         y
     else let
@@ -310,7 +322,7 @@ fun merge_layout_from{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
         val () = merge_word_set(rows, at, y)
         val () = merge_word_set(rows, arith_add(at, 1), h)
     in
-        merge_layout_from(left - 1, f, r, g, m, rows, arith_add(c, 1), iadd(y, h))
+        merge_layout_from(left - 1, f, r, g, m, rows, arith_add(c, 1), merge_place_after(y, h))
     end
 
 (* ---- The window's state ------------------------------------------------------------ *)
@@ -342,18 +354,18 @@ fun merge_relayout(f: !Font, r: !Rend, g: MergeGeo, s: &App_record >> _): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, m, scroll, rows, width, total) => let
-            val () =
-                if ine(width, g.col_w) then let
-                    val n = merge_chunks(m)
-                    val () = total := merge_layout_from(n, f, r, g, m, rows, 0, 0)
-                in
-                    width := g.col_w
-                end else
-                    ()
+            val laid = (
+                if ine(width, g.col_w) then
+                    merge_layout_from(merge_chunks(m), f, r, g, m, rows, 0, 0)
+                else
+                    total
+            ): WindowH
+            val () = total := laid
+            val () = width := g.col_w
             (* clamp: a merge that fits the window has no scroll range *)
-            val limit = imax(0, isub(total, g.body_h))
-            (* clamp: scrolling above the first line stops there *)
-            val () = scroll := imax(0, imin(limit, scroll))
+            val limit = max(0, arith_sub(total, g.body_h))
+            (* clamp: a scroll past the last line (a shorter layout) stops there *)
+            val () = scroll := min(limit, scroll)
             prval () = fold@(s.merge)
         in
         end
@@ -699,7 +711,7 @@ fun merge_draw_chunk(
 ): void = let
     val k = merge_chunk(m, c)
     val ty = docpx_window(y, llint_of_int(MERGE_BLOCK_PAD), 0LL)
-    val () = merge_draw_tints(r, g, m, c, k.kind, y, isub(h, 2))
+    val () = merge_draw_tints(r, g, m, c, k.kind, y, docpx_offset(llint_of_any_int(h), 2LL))
     val color = (
         case+ k.kind of
         | ChunkSame() => col_muted()
@@ -732,11 +744,11 @@ fun merge_chunk_y{c:nat | c < MERGE_CHUNKS}(
     g: MergeGeo,
     rows: &Buf >> _,
     c: int(c),
-    scroll: int
+    scroll: WindowH
 ): WindowY = let
     val stored = merge_word_get(rows, arith_mul(c, MERGE_ROW_WORDS))
 in
-    docpx_window(g.body_y, llint_of_any_int(stored), llint_of_any_int(scroll))
+    docpx_window(g.body_y, llint_of_any_int(stored), llint_of_int(scroll))
 end
 
 fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
@@ -747,7 +759,7 @@ fun merge_draw_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     m: !Merge >> _,
     rows: &Buf >> _,
     c: int(c),
-    scroll: int,
+    scroll: WindowH,
     hx: int,
     hy: int
 ): void =
@@ -947,9 +959,9 @@ in
                         12,
                         g.body_h,
                         Vertical,
-                        llint_of_any_int(total),
+                        llint_of_int(total),
                         g.body_h,
-                        llint_of_any_int(scroll),
+                        llint_of_int(scroll),
                         Off,
                         Off
                     )

@@ -28,10 +28,10 @@ datatype SettingsTab =
 
 (* The merge window: the note's path, the merge, its scroll, each chunk's place (words, see
    merge_dialog.hats), the width they were laid out for (~1 to lay out again) and the
-   height of them all. *)
+   height of them all, cut at WINDOW_Y_MAX (2^30 pixels: the scroll goes no further). *)
 datavtype MergeSlot =
     | MergeClosed of ()
-    | MergeShown of (Buf, Merge, int, Buf, int, int)
+    | MergeShown of (Buf, Merge, WindowH, Buf, int, WindowH)
 
 fun merge_slot_open(slot: !MergeSlot): bool =
     case+ slot of

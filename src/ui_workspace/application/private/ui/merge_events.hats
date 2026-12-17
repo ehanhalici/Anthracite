@@ -263,7 +263,8 @@ fun merge_scroll_by(s: &App_record >> _, delta: int): void =
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, _) => let
             (* clamp: scrolling above the top stops there; the drawing bounds the end *)
-            val () = scroll := imax(0, iadd(scroll, delta))
+            val () =
+                scroll := max(0, docpx_offset(llint_of_int(scroll) + llint_of_any_int(delta), 0LL))
             prval () = fold@(s.merge)
         in
         end
@@ -302,7 +303,7 @@ fun merge_hit_chunks{k,c:nat | k + c <= MERGE_CHUNKS} .<k>. (
     m: !Merge >> _,
     rows: &Buf >> _,
     c: int(c),
-    scroll: int,
+    scroll: WindowH,
     x: int,
     y: int
 ): MergeHit =
@@ -347,18 +348,20 @@ fun merge_track_press(g: MergeGeo, s: &App_record >> _, y: DragPos): void =
     case+ s.merge of
     | MergeClosed() => ()
     | @MergeShown(_, _, scroll, _, _, total) => let
-            val extent = llint_of_any_int(total)
+            val extent = llint_of_int(total)
             val track = @{
                 top = g.body_y,
                 track_h = g.body_h,
                 total = extent,
                 vis = g.body_h
-            }: ListTrack
-            val p = scrollbar_press(track, llint_of_any_int(scroll), y)
-            val () =
+            }: [t:nat | t <= WINDOW_Y_MAX] ScrollTrack(t)
+            val p = scrollbar_press(track, llint_of_int(scroll), y)
+            val next = (
                 case+ p.hit of
-                | ScrollOnThumb() => ()
-                | ScrollOffThumb() => scroll := list_drag(track, y, p.grab)
+                | ScrollOnThumb() => scroll
+                | ScrollOffThumb() => list_drag(track, y, p.grab)
+            ): WindowH
+            val () = scroll := next
             prval () = fold@(s.merge)
         in
         end
