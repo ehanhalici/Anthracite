@@ -4,7 +4,6 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
 #include "foundation/quotient.hats"
@@ -89,35 +88,18 @@ implement search_scope_hit(g, x, y) =
     else
         ~1
 
-fun scroll_rejected(reason: string, scroll: int): int(~1) = let
-    val () =
-        println!("event=search_visible_hit status=rejected reason=", reason, " scroll=", scroll)
-in
-    ~1
-end
-
-(* Above the results is no row. A scroll below 0 or above SZ_MAX cannot name a row: it is rejected
-   visibly, never turned into some row. This is the one gate of the scroll, which the scroll bar
-   hands over as a plain int. The row height is at least 15 (SearchRowH), and a row below the
-   results top is natural. *)
+(* Above the results is no row. The scroll is a size (0..SZ_MAX, the shell's hscroll). The row
+   height is at least 15 (SearchRowH), and a row below the results top is natural. *)
 implement search_visible_hit(g, y, scroll) = let
     val top = g.resultsTop
 in
     if y < top then
         ~1
     else let
-        val sc = airlock_int(scroll)
         val row = quotient(y - top, g.rowHeight)
         val rows = g.rows
     in
-        if sc < 0 then
-            scroll_rejected("negative_scroll", scroll)
-        else if sc > SZ_MAX_VALUE then
-            scroll_rejected("scroll_above_limit", scroll)
-        else if row < rows then
-            sc + row
-        else
-            ~1
+        if row < rows then scroll + row else ~1
     end
 end
 

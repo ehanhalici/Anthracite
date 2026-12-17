@@ -107,12 +107,8 @@ fun timeout_cases(): int = let
     val rounded = ieq(search_flash_wait(1000000LL, 1000001LL), 1)
     val exact = ieq(search_flash_wait(1000001LL, 1000001LL), 0)
     val expired = ieq(search_flash_wait(1000002LL, 1000001LL), 0)
-    (* a negative scroll names no row: rejected visibly (one log line), not turned into a row *)
-    val g = search_geometry(12, 160, 800)
-    val scroll_rejected = ieq(search_visible_hit(g, g.resultsTop, ~1), ~1)
 in
-    if idle andalso initial andalso rounded andalso exact andalso expired andalso scroll_rejected
-    then
+    if idle andalso initial andalso rounded andalso exact andalso expired then
         0
     else
         1

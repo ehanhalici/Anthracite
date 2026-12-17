@@ -61,9 +61,8 @@ fun search_geometry_ex(
 ): SearchGeometry
 (* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
 fun search_scope_hit(geometry: SearchGeometry, x: int, y: int): [r:int | r >= ~1; r <= 1] int(r)
-(* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows or the
-   scroll is outside 0..SZ_MAX (logged). *)
-fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: int): [r:int | r >= ~1] int(r)
+(* The result row (scroll + visible row) under y, or ~1 when y is outside the visible rows. *)
+fun search_visible_hit(geometry: SearchGeometry, y: Int, scroll: Sz): [r:int | r >= ~1] int(r)
 (* The top of the result row's place under y, at or above y; the results top when y is above it. *)
 fun search_row_top{y:int | y <= I32_MAX}(
     geometry: SearchGeometry,

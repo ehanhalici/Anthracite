@@ -531,6 +531,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Döngünün bütçesi kesmeye de bir birim harcar; `TREE_SCAN_BUDGET` 4002'den 8004'e çıktı. En çok
     `MAX_TREE_ITEMS + 1` listeleme ve listeleme başına en çok bir kesme olduğundan bütçe ulaşılabilir
     hiçbir durumda tükenmez, eskisi gibi.
+- **Arama sonucu kaydırması tipte (2026-12-18, kullanıcı kararı):** `search_visible_hit` kaydırmayı
+  `Sz` (0..SZ_MAX) olarak alır; kabuğun `hscroll`'u zaten bu tipte. Negatif ve SZ_MAX üstü ret
+  dalları, günlükleri ve `airlock_int` kalktı. `search_geometry_contracts`'taki negatif kaydırma
+  girdisi artık yazılamadığı için testten çıktı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
