@@ -30,24 +30,47 @@ in
     end
 end
 
+(* The walks over [st, en) with both ends parsed against the text; ~1 for an end outside it. *)
+fun cps{n,t:nat}(d: !DocOf(n, t), st: int, en: int): int = let
+    val t1 = doc_text_len(d) + 1
+in
+    case+ text_ix(t1, st) of
+    | @{found = false, at = _} => ~1
+    | @{found = true, at = s} =>
+        case+ text_ix(t1, en) of
+        | @{found = false, at = _} => ~1
+        | @{found = true, at = e} => doc_codepoints(d, s, e)
+end
+
+fun after_cps{n,t:nat}(d: !DocOf(n, t), st: int, en: int, k: int): int = let
+    val t1 = doc_text_len(d) + 1
+in
+    case+ text_ix(t1, st) of
+    | @{found = false, at = _} => ~1
+    | @{found = true, at = s} =>
+        case+ text_ix(t1, en) of
+        | @{found = false, at = _} => ~1
+        | @{found = true, at = e} => doc_advance_cps(d, s, e, k)
+end
+
 fun valid(): Nat = let
     var d: Doc = doc_open()
     val b = bytes("Aİب😀Z")
     val () = doc_insert_buf(d, b, buf_len(b))
     val ok =
-        ieq(doc_codepoints(d, 0, 10), 5)
-            andalso ieq(doc_advance_cps(d, 0, 10, 1), 1)
-            andalso ieq(doc_advance_cps(d, 0, 10, 2), 3)
-            andalso ieq(doc_advance_cps(d, 0, 10, 3), 5)
-            andalso ieq(doc_advance_cps(d, 0, 10, 4), 9)
-            andalso ieq(doc_advance_cps(d, 0, 10, 5), 10)
+        ieq(cps(d, 0, 10), 5)
+            andalso ieq(after_cps(d, 0, 10, 1), 1)
+            andalso ieq(after_cps(d, 0, 10, 2), 3)
+            andalso ieq(after_cps(d, 0, 10, 3), 5)
+            andalso ieq(after_cps(d, 0, 10, 4), 9)
+            andalso ieq(after_cps(d, 0, 10, 5), 10)
     val () = doc_set_caret_move(d, 3)
     val space = bytes(" ")
     val () = doc_insert_buf(d, space, 1)
     val gap_ok =
-        ieq(doc_codepoints(d, 0, 11), 6)
-            andalso ieq(doc_advance_cps(d, 0, 11, 4), 6)
-            andalso ieq(doc_advance_cps(d, 4, 11, 1), 6)
+        ieq(cps(d, 0, 11), 6)
+            andalso ieq(after_cps(d, 0, 11, 4), 6)
+            andalso ieq(after_cps(d, 4, 11, 1), 6)
     val () = buf_free(space)
     val () = buf_free(b)
     val () = doc_free(d)
@@ -62,7 +85,7 @@ fun malformed(): Nat = let
     val () = bufn_set(bn, 1, 130)
     val b = buf_index_close(bn)
     val () = doc_insert_buf(d, b, 2)
-    val ok = ieq(doc_codepoints(d, 0, 2), 1) andalso ieq(doc_advance_cps(d, 0, 2, 1), 2)
+    val ok = ieq(cps(d, 0, 2), 1) andalso ieq(after_cps(d, 0, 2, 1), 2)
     val () = buf_free(b)
     val () = doc_free(d)
 in

@@ -296,7 +296,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 2
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 34
-"src/data_ast/document" = 31
+"src/data_ast/document" = 29
 "src/data_ast/layout" = 1
 "src/data_ast/selftest" = 2
 "src/data_font/atlas" = 1
@@ -356,7 +356,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 1
 "src/core_runtime" = 1
 "src/core_runtime/kernel" = 5
-"src/data_ast/document" = 3
+"src/data_ast/document" = 2
 "src/data_font/resources" = 1
 "src/ingress" = 4
 "src/os" = 1
@@ -421,7 +421,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config" = 18
 "src/core_render" = 2
 "src/core_runtime" = 3
-"src/data_ast/document" = 109
+"src/data_ast/document" = 84
 "src/data_ast/editing" = 5
 "src/data_ast/layout" = 15
 "src/data_ast/parser/block" = 10
@@ -458,7 +458,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [int_kind_uses]
 "src" = 1
 "src/core_platform" = 0
-"src/data_ast/document" = 10
+"src/data_ast/document" = 9
 "src/ui_workspace/render" = 0
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).

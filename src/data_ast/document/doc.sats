@@ -491,20 +491,25 @@ fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, new
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)
-fun doc_codepoints{nD1,tD1:nat}(
+fun doc_codepoints{nD1,tD1:nat}{s,e:nat | s <= tD1; e <= tD1}(
     d: !DocOf(nD1, tD1),
-    st: int,
-    en: int
-): [c:nat | c <= DOC_TEXT_MAX] int(c)
+    st: int(s),
+    en: int(e)
+): [c:nat | c <= e] int(c)
 (* The code points of [st, en) of the text: at most its bytes. *)
 fun doc_codepoints_span{nD1,tD1:nat}{s,e:nat | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
 ): [c:nat | c <= e - s] int(c)
-(* The offset k code points after st, stopping at en or the end of the text; st
-   itself when k <= 0. ByteOffset: it echoes a caller's arbitrary start, which can be negative. *)
-fun doc_advance_cps{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int, k: int): ByteOffset
+(* The position k code points after st, stopping at en; st itself when k <= 0 or en is not
+   after it. *)
+fun doc_advance_cps{nD1,tD1:nat}{s,e:nat | s <= tD1; e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    st: int(s),
+    en: int(e),
+    k: int
+): [r:nat | s <= r; r <= tD1] int(r)
 (* The end of the character at p inside [p, e): a sequence cut by e ends there. *)
 fun doc_cp_end{nD1,tD1:nat}{p,e:nat | p < e; e <= tD1}(
     d: !DocOf(nD1, tD1),

@@ -96,22 +96,6 @@ fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int): bool =
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), b)
     | @{found = false, at = _} => false
 
-(* Is byte b right before position e (the byte at e - 1)? *)
-fun byte_before_is{n,t:nat}(d: !DocOf(n, t), e: int, b: int): bool =
-    case+ text_ix(doc_text_len(d) + 1, e) of
-    | @{found = true, at = q} =>
-        if q >= 1 then
-            ieq(doc_byte_at(d, q - 1), b)
-        else
-            false
-    | @{found = false, at = _} => false
-
-(* The previous character boundary of a position; a position outside the text does not move. *)
-fun prev_pos{n,t:nat}(d: !DocOf(n, t), c: int): int =
-    case+ text_ix(doc_text_len(d) + 1, c) of
-    | @{found = true, at = p} => doc_cp_prev(d, p)
-    | @{found = false, at = _} => c
-
 implement doc_delete_range(d, start, finish) = let
     (* clamp: the delete start is clipped to the text window [0, length] *)
     val a = imax(0, imin(doc_text_len(d), start))
@@ -162,16 +146,62 @@ fun text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int): [c:nat | c <= t] i
         | @{found = true, at = c} => c
         | @{found = false, at = _} => len
 
-implement doc_set_caret_move(d, i) = let
-    val c = text_pos(doc_text_len(d), i)
+(* The start of line i, a word of the line table, as a position of the text: a word past the text
+   is reported and read as its end. *)
+fun line_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [p:nat | p <= tD1] int(p) = let
+    val t = doc_text_len(d)
+    val s = doc_line_start(d, i)
+in
+    if s <= t then
+        s
+    else let
+        val () = stored_rejected("past_text", "line_start", s)
+    in
+        t
+    end
+end
+
+(* Where line i of n ends, its line feed included: the start of the next one, or the end of the
+   text. *)
+fun line_finish{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
+    d: !DocOf(nD1, tD1),
+    n: int(n),
+    i: int(i)
+): [p:nat | p <= tD1] int(p) = let
+    val next = arith_add(i, 1)
+in
+    if next < n then
+        line_pos(d, next)
+    else
+        doc_text_len(d)
+end
+
+(* The end of [from, e) without its last byte when that byte is b. *)
+fun drop_last{nD1,tD1:nat}{s,e:nat | e <= tD1}(
+    d: !DocOf(nD1, tD1),
+    from: int(s),
+    e: int(e),
+    b: int
+): [r:nat | r <= e] int(r) =
+    if from < e then (
+        if ieq(doc_byte_at(d, arith_sub(e, 1)), b) then
+            arith_sub(e, 1)
+        else
+            e
+    ) else
+        e
+
+fun caret_move_to{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)): void = let
     val () = d_set_caret(d, c)
 in
     d_set_anchor(d, c)
 end
 
+implement doc_set_caret_move(d, i) = caret_move_to(d, text_pos(doc_text_len(d), i))
+
 implement doc_set_caret_extend(d, i) = d_set_caret(d, text_pos(doc_text_len(d), i))
 
-fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
+fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): [p:nat | p <= tD1] int(p) = let
     val sel = doc_selection(d)
 in
     if is_off(keep) andalso sel.start < sel.finish then
@@ -180,7 +210,10 @@ in
         doc_cp_prev(d, d_caret(d))
 end
 
-fun doc_right_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): int = let
+fun doc_right_target{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    keep: Toggle
+): [p:nat | p <= tD1] int(p) = let
     val sel = doc_selection(d)
 in
     if is_off(keep) andalso sel.start < sel.finish then
@@ -189,100 +222,82 @@ in
         doc_cp_next(d, d_caret(d))
 end
 
-implement doc_left_move(d) = doc_set_caret_move(d, doc_left_target(d, Off))
+implement doc_left_move(d) = caret_move_to(d, doc_left_target(d, Off))
 
-implement doc_left_select(d) = doc_set_caret_extend(d, doc_left_target(d, On))
+implement doc_left_select(d) = d_set_caret(d, doc_left_target(d, On))
 
-implement doc_right_move(d) = doc_set_caret_move(d, doc_right_target(d, Off))
+implement doc_right_move(d) = caret_move_to(d, doc_right_target(d, Off))
 
-implement doc_right_select(d) = doc_set_caret_extend(d, doc_right_target(d, On))
+implement doc_right_select(d) = d_set_caret(d, doc_right_target(d, On))
 
-fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
-    doc_line_start(d, doc_line_of(d, d_caret(d)))
+fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) =
+    line_pos(d, doc_line_of(d, d_caret(d)))
 
-fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
-    val line = doc_line_of(d, d_caret(d))
+fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
-    val e =
-        if iadd(line, 1) >= n then
-            d_len(d)
-        else
-            doc_line_start(d, iadd(line, 1))
+    val line = doc_line_of(d, d_caret(d))
 in
-    if igt(e, 0) andalso byte_before_is(d, e, CHAR_LF) then
-        isub(e, 1)
-    else
-        e
+    drop_last(d, 0, line_finish(d, n, line), CHAR_LF)
 end
 
-implement doc_home_move(d) = doc_set_caret_move(d, doc_home_target(d))
+implement doc_home_move(d) = caret_move_to(d, doc_home_target(d))
 
-implement doc_home_select(d) = doc_set_caret_extend(d, doc_home_target(d))
+implement doc_home_select(d) = d_set_caret(d, doc_home_target(d))
 
-implement doc_end_move(d) = doc_set_caret_move(d, doc_end_target(d))
+implement doc_end_move(d) = caret_move_to(d, doc_end_target(d))
 
-implement doc_end_select(d) = doc_set_caret_extend(d, doc_end_target(d))
+implement doc_end_select(d) = d_set_caret(d, doc_end_target(d))
 
-fun prev_line_target{nD1,tD1:nat}(
+(* The last wrapped row of line prev (the line before ls), col code points into it. *)
+fun prev_line_target{nD1,tD1:nat}{l,c:nat | l <= tD1; c <= DOC_TEXT_MAX}{w:pos}(
     d: !DocOf(nD1, tD1),
     prev: int,
-    ls: int,
-    col_cps: int,
-    wc: int
-): int = let
-    val st = doc_line_start(d, prev)
-    val stop =
-        if igt(ls, st) andalso byte_before_is(d, ls, CHAR_LF) then
-            isub(ls, 1)
-        else
-            ls
-    val plen_cps = doc_codepoints(d, st, stop)
-    val prow = (
-        if wc > 0 andalso igt(plen_cps, wc) then
-            idiv(isub(plen_cps, 1), wc)
-        else
+    ls: int(l),
+    col: int(c),
+    wc: int(w)
+): [p:nat | p <= tD1] int(p) = let
+    prval () = doc_bounds(d)
+    val st = line_pos(d, prev)
+    val stop = drop_last(d, st, ls, CHAR_LF)
+    val cps = doc_codepoints(d, st, stop)
+    val row_start = (
+        if cps > wc then let
+            val last = arith_sub(cps, 1)
+        in
+            arith_sub(last, arith_nmod(last, wc))
+        end else
             0
-    ): int
-    val target_cps = imin(plen_cps, iadd(imul(prow, wc), col_cps))
+    ): [r:nat | r <= DOC_TEXT_MAX] int(r)
 in
-    doc_advance_cps(d, st, stop, target_cps)
+    doc_advance_cps(d, st, stop, min(cps, arith_add(row_start, col)))
 end
 
-fun doc_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+fun doc_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+    prval () = doc_bounds(d)
     val c = d_caret(d)
     val line = doc_line_of(d, c)
-    val ls = doc_line_start(d, line)
-    val cur_cps = doc_codepoints(d, ls, c)
+    val ls = line_pos(d, line)
+    val col = doc_codepoints(d, ls, c)
     val wc = doc_get_wrap(d)
-    val col_cps = (if wc > 0 then imod(cur_cps, wc) else cur_cps): int
 in
-    if wc > 0 andalso ige(cur_cps, wc) then
-        doc_advance_cps(d, ls, c, isub(cur_cps, wc))
+    if col >= wc then
+        doc_advance_cps(d, ls, c, arith_sub(col, wc))
     else if line <= 0 then
         0
     else
-        prev_line_target(d, isub(line, 1), ls, col_cps, wc)
+        prev_line_target(d, arith_sub(line, 1), ls, col, wc)
 end
 
-fun next_line_target{nD1,tD1:nat}(
+(* Line i of n, col code points into it. *)
+fun next_line_target{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
-    n: int,
-    next_line: int,
-    col_cps: int
-): int = let
-    val st = doc_line_start(d, next_line)
-    val en =
-        if iadd(next_line, 1) >= n then
-            d_len(d)
-        else
-            doc_line_start(d, iadd(next_line, 1))
-    val stop =
-        if igt(en, st) andalso byte_before_is(d, en, CHAR_LF) then
-            isub(en, 1)
-        else
-            en
-    val nlen_cps = doc_codepoints(d, st, stop)
-    val target_cps = imin(nlen_cps, col_cps)
+    n: int(n),
+    i: int(i),
+    col: int
+): [p:nat | p <= tD1] int(p) = let
+    val st = line_pos(d, i)
+    val stop = drop_last(d, st, line_finish(d, n, i), CHAR_LF)
+    val cps = doc_codepoints(d, st, stop)
 in
-    doc_advance_cps(d, st, stop, target_cps)
+    doc_advance_cps(d, st, stop, imin(cps, col))
 end

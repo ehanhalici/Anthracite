@@ -91,7 +91,7 @@ fun advance{n,t:nat}{l,p,k:nat | p <= l; l <= t; k <= p} .<l-p>. (
     p: int(p),
     k: int(k),
     count: int
-): int = let
+): [r:nat | p <= r; r <= l] int(r) = let
     prval () = doc_bounds(d)
 in
     if ige(k, count) then
@@ -119,47 +119,15 @@ in
         total
 end
 
-(* A start outside [0, l) is not walked: it is answered as it stands (advance) or counts
-   nothing (count). *)
-fun advance_to{n,t:nat}{l:nat | l <= t}(d: !DocOf(n, t), l: int(l), start: int, n: int): int =
-    if ile(n, 0) then
-        start
+implement doc_advance_cps(d, st, en, k) =
+    if k <= 0 then
+        st
+    else if st < en then
+        advance(d, en, st, 0, k)
     else
-        case+ text_ix(l, start) of
-        | @{found = true, at = p} => advance(d, l, p, 0, n)
-        | @{found = false, at = _} => start
+        st
 
-fun count_to{n,t:nat}{l:nat | l <= t}(
-    d: !DocOf(n, t),
-    l: int(l),
-    start: int
-): [r:nat | r <= l] int(r) =
-    case+ text_ix(l, start) of
-    | @{found = true, at = p} => count(d, p, l, p, 0)
-    | @{found = false, at = _} => 0
-
-(* The limit is parsed once against [0, t]: a limit inside is used, one past the text is the
-   end of the text, a negative one walks nothing. *)
-implement doc_advance_cps(d, start, limit, n) = let
-    val t = doc_text_len(d)
-in
-    case+ text_ix(t + 1, limit) of
-    | @{found = true, at = l} => advance_to(d, l, start, n)
-    | @{found = false, at = _} =>
-        if ilt(limit, 0) then
-            start
-        else
-            advance_to(d, t, start, n)
-end
-
-implement doc_codepoints(d, start, limit) = let
-    prval () = doc_bounds(d)
-    val t = doc_text_len(d)
-in
-    case+ text_ix(t + 1, limit) of
-    | @{found = true, at = l} => count_to(d, l, start)
-    | @{found = false, at = _} => if ilt(limit, 0) then 0 else count_to(d, t, start)
-end
+implement doc_codepoints(d, st, en) = if st < en then count(d, st, en, st, 0) else 0
 
 implement doc_codepoints_span(d, st, en) = let
     prval () = doc_bounds(d)
