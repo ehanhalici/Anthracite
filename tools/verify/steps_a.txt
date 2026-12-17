@@ -1,0 +1,83 @@
+shot start
+wheel down 6 700 400
+shot scroll_read_1
+wheel down 8 700 400
+shot scroll_read_2_image
+wheel up 14 700 400
+click 1130 20
+shot edit_mode
+click 700 300
+key ctrl+Home
+type Merhaba dünya, 
+shot typed
+key shift+Right shift+Right shift+Right shift+Right shift+Right
+shot select_chars
+key ctrl+a
+shot select_all
+key Right
+key ctrl+z ctrl+z
+shot undo
+key ctrl+y
+shot redo
+key ctrl+Home
+key ctrl+f
+type layout
+shot docsearch_open
+key Return
+shot docsearch_next
+key Escape
+key ctrl+e
+shot toggle_view
+click 1130 20
+wheel down 10 700 400
+shot scroll_edit
+click 95 19
+shot settings_general
+click 99 252
+shot settings_appearance
+click 90 288
+shot settings_editor
+click 108 321
+shot settings_saving
+click 129 357
+shot settings_performance
+click 108 390
+shot settings_advanced
+click 114 426
+shot settings_shortcuts
+click 1140 171
+shot settings_closed
+click 25 19
+shot explorer
+click 31 160
+shot open_heavy
+wheel down 30 700 400
+shot heavy_scrolled
+key ctrl+t
+shot new_tab
+key ctrl+Tab
+shot next_tab
+click 31 192
+shot open_links
+key ctrl+backslash
+shot split
+key ctrl+p
+type note
+shot search_panel
+click 25 19
+click 31 128
+shot notes_expanded
+click 45 160
+shot note_opened
+ctrlwheel up 3
+shot font_bigger
+ctrlwheel down 3
+key ctrl+s
+key ctrl+w
+shot close_tab
+key alt+Left
+shot nav_back
+click 15 96
+shot sidebar_expand_img
+drag 100 20 900 300
+shot tab_drag

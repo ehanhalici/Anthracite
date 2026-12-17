@@ -485,7 +485,8 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
 
 - `check-build` bütün yürütücüleri derler, `check` ardından CTest'i çalıştırır.
 - Grafik testlerde geçerli ekran gerekir. Testler yalnız Xephyr `:5` ekranında (`:5.0`, i3'te
-  3. çalışma alanı) koşar; kullanıcının masaüstü `:0`'da asla koşmaz. Sonlu durum matrislerini tamamen
+  3. çalışma alanı), ekran görüntüsü turları `:6.0` ve `:7.0`'da koşar; kullanıcının masaüstü
+  `:0`'da asla koşmaz. Sonlu durum matrislerini tamamen
   tarayın; parametreli/büyük uzaylarda sınır, özellik, uyumluluk ve negatif
   tip testlerini birleştirin.
 - `selftest_fixture_open`, varsayılan olarak geçici fixture dizinini
@@ -510,6 +511,19 @@ olmalıdır. İkisinden biri yoksa denetim uyarıyla atlanır (eksik araç commi
   (`ctest -L perf --parallel 1`) her atlamada düşer. Bilerek kabul:
   `ANTHRACITE_ALLOW_SKIPS=all` ya da `=ad1,ad2` (yine listelenir). Kuralların testi
   `ctest_strict_rules`.
+- Tam doğrulama `tools/verify/verify.sh` ile, her zaman paralel koşar; derlemeyi yalnız bir kez bekler:
+  - `SONUC TEMIZ` yazarsa her şey geçti; `SONUC FARKLI` yazarsa başarısız işi ve günlük klasörünü gösterir.
+  - Girdiler, referans çıktılar ve karşılaştırma araçları `.cache/verify/{in,ref,harness}` altındadır (1,9 GB,
+    git'te değil; `git clean -x` siler). Araçlar `src` yüzlerini çağırır: değişen imza onlara da işlenir. Referans ağaç `8190bd06`; bilerek değişen davranış dışında referans yenilenmez.
+  - Temiz derleme bitince şu işler aynı anda başlar: lint'ler, testler ve golden (`:5.0`);
+    iz, resim ve matematik karşılaştırmaları (`:5.0`); iki ekran görüntüsü turu (`:6.0` ve `:7.0`).
+  - İki ekran turu aynı ekranı paylaşmaz: birbirinin odağını ve görüntüsünü bozar.
+  - Performans bütçesi en sonda, tek başına koşar; `RUN_SERIAL` testlerin ayarı değişmez.
+  - Bütün işler toplam 12 çekirdekte kalır (0–11). Ekran turlarının çekirdekleri ayrıdır (8–11): yük
+    altında pencere görüntü alınana kadar çizilemez ve sahte fark çıkar.
+  - Aynı `build/` üzerinde aynı anda yalnız bir doğrulama koşar.
+  - `:5`, `:6` ve `:7` açık kalır, koşu bitince kapatılmaz; yalnız kapalıysa yeniden açılır.
+  - Tam doğrulamadan önceki ön kontrol derleme, lint ve ilgili testtir; bütün testler iki kez koşmaz.
 - Davranış parmak izi (`golden` etiketi; `face_raster_golden` dışında ekran gerekmez): `shape_golden` (metin kümesi ×
   vendor yüzleri; glif başına gid, kaynak, küme, ilerleme, ofset, bağ, ligatür bileşeni),
   `outline_golden` (vendor yüzlerinin bütün glifleri; her 64. glif açık + yüz başına
