@@ -387,17 +387,17 @@ fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat | l < DOC_LI
    search per offset. An offset before the start of `line`, or a line outside the table, is
    answered by doc_line_of itself, so the result never depends on the cursor. *)
 fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int): [l:nat] int(l)
-fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: lint): void
+fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: Deadline): void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: int,
     start: int,
     finish: int,
-    until: lint
+    until: Deadline
 ): void
 fun doc_get_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    now: lint,
+    now: Instant,
     out_st: &int >> _,
     out_en: &int >> _
 ): NodeRef

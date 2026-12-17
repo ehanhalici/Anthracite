@@ -458,23 +458,6 @@ implement anth_bit(a, m) =
     else
         0
 
-(* The difference of b > a as an unsigned word is exact (it lies below 2^64), so no signed
-   subtraction can overflow; the quotient is compared before it narrows to an int. *)
-fun elapsed_ms(a: lint, b: lint): ulint =
-    if b > a then
-        (g0int2uint_lint_ulint(b) - g0int2uint_lint_ulint(a)) / 1000000ul
-    else
-        0ul
-
-implement anth_ms(a, b) = let
-    val d = elapsed_ms(a, b)
-in
-    if d > 2147483647ul then
-        SIGNED_INT_MAX_VALUE
-    else
-        checked_nat("anth_ms", g0uint2int_uint_int(g0uint2uint_ulint_uint(d)))
-end
-
 implement anth_i2lint(n) = g0int2int_int_lint(n)
 
 implement anth_d2f(d) = g0float2float_double_float(d)

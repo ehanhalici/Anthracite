@@ -199,14 +199,14 @@ end
 (* tabs_jump_span in "abc\ndef" from caret 2: the new caret and the flashed bytes
    (0 and 0 when the jump is refused). *)
 fun jump_is(line: int, col: int, mlen: int, caret: int, flash_st: int, flash_en: int): bool = let
-    val ts = tabs_jump_span(note_tabs("abc\ndef", 2), 0, line, col, mlen, 0L)
+    val ts = tabs_jump_span(note_tabs("abc\ndef", 2), 0, line, col, mlen, 0LL)
     var st: int = ~1
     var en: int = ~1
     val () =
         case+ ts of
         | TNil() => ()
         | TCons(doc, _, _, _, _) => let
-                val _ = doc_get_flash_span(doc, 0L, st, en)
+                val _ = doc_get_flash_span(doc, 0LL, st, en)
             in
             end
     val got = tabs_caret(ts, 0)

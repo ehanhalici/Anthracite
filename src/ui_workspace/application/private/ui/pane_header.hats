@@ -880,7 +880,7 @@ fun tree_reveal_focus_row(s: &App_record >> _, src_row: int): void =
     else let
         val () = s.sel := src_row
         val () = s.tree_flash_row := src_row
-        val () = s.tree_flash_until_ns := s.now + 1000000000L
+        val () = s.tree_flash_until_ns := s.now + 1000000000LL
         val vi = tree_view_index_of_source(s, src_row)
     in
         if vi >= 0 then

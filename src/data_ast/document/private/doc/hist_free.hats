@@ -116,7 +116,7 @@ datavtype Doc_(int,int) =
         flash_line = int,
         flash_start = int,
         flash_end = int,
-        flash_time = lint,
+        flash_time = Deadline,
         embed_level = int,
         pending_jump = int,
         (* a keyboard caret motion or text edit asks the next drawn frame to bring the caret
@@ -185,7 +185,7 @@ implement doc_open() =
         flash_line = ~1,
         flash_start = 0,
         flash_end = 0,
-        flash_time = 0L,
+        flash_time = 0LL,
         embed_level = 0,
         pending_jump = ~1,
         follow_caret = false,
@@ -196,7 +196,7 @@ implement doc_open() =
         regions = buf_make(64 * 16),
         hidden = buf_make(DOC_OPEN_HIDDEN_INITIAL_BYTES),
         adopted = false,
-        unsaved_at = 0L,
+        unsaved_at = 0LL,
         conflict = DocInSync,
         base = buf_make(0)
     })

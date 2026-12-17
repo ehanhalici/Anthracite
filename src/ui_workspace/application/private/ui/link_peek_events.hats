@@ -71,7 +71,7 @@ in
         if double then let
             val () = s.peek.grip := PeekGripDragged
         in
-            s.peek.click_ns := 0L
+            s.peek.click_ns := 0LL
         end else let
             val () = s.peek.grip := (
                 if b.mods.shift then

@@ -190,8 +190,6 @@ fun u_of(n: int): uint
 fun anth_iand(a: int, n: int): StoredWord
 (* 1 when any bit of m is set in a, else 0. *)
 fun anth_bit(a: int, m: int): [r:nat | r <= 1] int(r)
-(* Milliseconds between two nanosecond stamps: 0 when b is before a, saturating at the largest int. *)
-fun anth_ms(a: lint, b: lint): [r:nat] int(r)
 fun anth_i2lint(n: int): lint
 fun anth_d2f(d: double): float
 (* The uint as an int; 0 when it does not fit. *)

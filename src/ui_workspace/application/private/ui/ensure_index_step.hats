@@ -363,17 +363,17 @@ implement app_draw(pf | a, f, r, w, h) = let
                 (* The frame's time: the flashes expire against it and the panes draw at it. *)
                 val () = s.now := ingress_now(pf | )
                 val () =
-                    if s.flash_until_ns <= 0L then
+                    if s.flash_until_ns <= 0LL then
                         ()
                     else if s.now >= s.flash_until_ns then
-                        s.flash_until_ns := 0L
+                        s.flash_until_ns := 0LL
                     else
                         ()
                 val () =
-                    if s.tree_flash_until_ns <= 0L then
+                    if s.tree_flash_until_ns <= 0LL then
                         ()
                     else if s.now >= s.tree_flash_until_ns then (
-                        s.tree_flash_until_ns := 0L;
+                        s.tree_flash_until_ns := 0LL;
                         s.tree_flash_row := ~1
                     ) else
                         ()
@@ -406,9 +406,9 @@ implement app_trace_frames(a) =
 (* When the next autosave is due, 0 when none is (also with autosave off). *)
 fun autosave_next_at(s: &App_record >> _): Deadline =
     if opt_on(s.run, OptAutosaveOn) then
-        autosave_deadline(s.tabs, 0L, autosave_ns(s.run.autosave_s))
+        autosave_deadline(s.tabs, 0LL, autosave_ns(s.run.autosave_s))
     else
-        0L
+        0LL
 
 implement app_work_pending(pf | a) =
     case+ a of
@@ -417,22 +417,22 @@ implement app_work_pending(pf | a) =
             val searching = is_side_search(s.side) andalso ieq(s.search_state, SEARCH_RUNNING)
             val now = ingress_now(pf | )
             val expired: bool =
-                if s.flash_until_ns > 0L then
+                if s.flash_until_ns > 0LL then
                     now >= s.flash_until_ns
                 else
                     false
             val tree_expired: bool =
-                if s.tree_flash_until_ns > 0L then
+                if s.tree_flash_until_ns > 0LL then
                     now >= s.tree_flash_until_ns
                 else
                     false
             val tip_due: bool =
-                if s.tip_deadline_ns > 0L then
+                if s.tip_deadline_ns > 0LL then
                     now >= s.tip_deadline_ns
                 else
                     false
             val write_at = autosave_next_at(s)
-            val write_due: bool = if write_at > 0L then now >= write_at else false
+            val write_due: bool = if write_at > 0LL then now >= write_at else false
             val peek_due = link_peek_due(s, now)
         in
             fold@(a);

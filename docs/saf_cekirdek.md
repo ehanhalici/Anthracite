@@ -436,6 +436,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     (`keymap_full`) yazar.
   - Yanıt belleği (`MEMO_MAX`): dolu bellek yeni istek açmaz (arama yok okunur); kabuk her karede
     `event=memo_ask status=rejected reason=memo_limit limit=65536` yazar.
+- **Zaman değerlerinin üst sınırı (2026-12-17, kullanıcı onaylı):** `Instant` en çok 2^62 ns (~146 yıl
+  açık kalma), `Duration` en çok 2^60 ns, `Deadline` ~1 ile `INSTANT_MAX + SPAN_MAX` arası; üçü de
+  `llint` (`foundation/instant.sats`). Toplamlar `doc_pixel_ops`'un kanıtlı 64 bit işlemleriyle
+  yapılır; yeni güven eklenmedi (`c_long_long_is_64_bits`).
+  - Saat okuması `Tick`'ten kurulur; `tick_of` 2^31 - 1 saniyeyi (~68 yıl) aşan okumayı negatif okuma
+    gibi reddeder (`clock_zero`).
+  - `mem.dats`'taki `anth_ms` kalktı; yerine `selftest.dats`'ta tipli `elapsed_ms` var. `frame_trace` ve
+    pano bekleme süresi de tipli.
 - **Dikey gezinme penceresinin satır 0'da kırpılması geri geldi (2026-12-17):** `352f0a1a`
   `visual_wrap_lines`'ın negatif ilk satırı 0'a kırpmasını reddine çevirmişti; imleç ilk 8 satırdayken
   dikey hareket komşu satırları sarmıyor, `visual_wrap_lines ... negative_first` basıyordu. Pencere

@@ -81,9 +81,9 @@ typedef TabSaved = @{
    the note is read first, and if it is neither the base nor the editor's text the tab is
    marked in conflict instead and the three-way merge asks the user. *)
 (* The pause after the last edit before a note is written, as the settings choose it. *)
-fun autosave_ns(seconds: OptValue): Deadline = g1int2int_int_lint(seconds) * 1000000000L
+fun autosave_ns(seconds: OptValue): Duration = llint_of_int(seconds) * 1000000000LL
 
-fun ms_ns(ms: OptValue): Deadline = g1int2int_int_lint(ms) * 1000000L
+fun ms_ns(ms: OptValue): Duration = llint_of_int(ms) * 1000000LL
 
 fun note_disk(pf: !Ingress | path: !Buf): FileRead =
     ingress_read_file(pf | buffer_c_string(path), INGRESS_NOTE_MAX_BYTES)
@@ -175,7 +175,7 @@ fun note_edited{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), path: !Buf, now: Inst
     else let
         val () = note_adopt(pf | doc, path, now)
         val () =
-            if doc_unsaved_at(doc) = 0L then
+            if doc_unsaved_at(doc) = 0LL then
                 note_begin_unsaved(pf | doc, path)
             else
                 ()
@@ -249,7 +249,7 @@ in
     end else if removed andalso is_write_guarded(mode) then let
         val () = need_free(n)
     in
-        doc_unsaved_at(doc) = 0L
+        doc_unsaved_at(doc) = 0LL
     end else
         case+ note_disk(pf | path) of
         | ~FileMissing() => let
@@ -273,7 +273,7 @@ in
                 false
             end
         | ~FileBytes(b) => let
-                val clean = doc_unsaved_at(doc) = 0L
+                val clean = doc_unsaved_at(doc) = 0LL
                 val same = doc_text_equals(doc, b)
                 val based = doc_base_equals(doc, b)
                 val () = buf_free(b)
@@ -440,10 +440,10 @@ fun app_adopt_tabs(pf: !Ingress | ts: !Tabs, now: Instant): void = adopt_from(pf
 (* A tab with unwritten edits that has something to write: a path, or the text of an
    untitled tab (it is named first). *)
 fun note_writable{n,t:nat}(doc: !DocOf(n, t), path: !Buf): bool =
-    doc_unsaved_at(doc) > 0L andalso (igt(buf_len(path), 0) orelse igt(doc_text_len(doc), 0))
+    doc_unsaved_at(doc) > 0LL andalso (igt(buf_len(path), 0) orelse igt(doc_text_len(doc), 0))
 
 (* The earliest time a tab's note is due to be written, 0 when none is. *)
-fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Deadline): Deadline =
+fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Duration): Deadline =
     case+ ts of
     | TNil() => due
     | TCons(doc, path, _, _, rest) => let
@@ -458,7 +458,7 @@ fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Deadl
             val next = (
                 if not(waits) then
                     due
-                else if due = 0L orelse at + delay < due then
+                else if due = 0LL orelse at + delay < due then
                     at + delay
                 else
                     due
@@ -467,7 +467,7 @@ fun autosave_deadline{k:nat} .<k>. (ts: !TabList(k), due: Deadline, delay: Deadl
             autosave_deadline(rest, next, delay)
         end
 
-fun note_due{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant, delay: lint): bool =
+fun note_due{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant, delay: Duration): bool =
     case+ ts of
     | TNil() => false
     | TCons(doc, path, _, _, rest) =>
@@ -490,7 +490,7 @@ fun note_retry_later{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i), now: Instant)
         else
             case+ doc_conflict(doc) of
             | DocInSync() =>
-                if doc_unsaved_at(doc) > 0L then
+                if doc_unsaved_at(doc) > 0LL then
                     doc_set_unsaved(doc, now)
                 else
                     ()
@@ -643,7 +643,7 @@ fun autosave_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     n: int(n),
     i: int(i),
     now: Instant,
-    delay: lint,
+    delay: Duration,
     vault: !Buf
 ): void =
     if i >= n then
@@ -664,7 +664,7 @@ fun autosave_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
         autosave_from(pf | ts, n, i + 1, now, delay, vault)
     end
 
-fun app_autosave(pf: !Ingress | ts: !Tabs, now: Instant, delay: lint, vault: !Buf): void =
+fun app_autosave(pf: !Ingress | ts: !Tabs, now: Instant, delay: Duration, vault: !Buf): void =
     autosave_from(pf | ts, tabs_len(ts), 0, now, delay, vault)
 
 (* Writes every tab with unwritten edits now (before the tree renames, moves, copies or
@@ -760,7 +760,7 @@ fun tab_unwritten{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): bool =
         if idx > 0 then
             tab_unwritten(rest, arith_sub(idx, 1))
         else
-            doc_unsaved_at(doc) > 0L andalso igt(buf_len(path), 0)
+            doc_unsaved_at(doc) > 0LL andalso igt(buf_len(path), 0)
 
 fun save_everything_from{n,i:nat | i <= n; n <= TABS_MAX} .<n-i>. (
     pf: !Ingress | ts: !Tabs,

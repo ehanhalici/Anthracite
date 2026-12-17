@@ -9,6 +9,7 @@ staload "os/fs_buf.sats"
 staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
+#include "foundation/doc_pixel_ops.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 
@@ -333,9 +334,9 @@ implement ingress_env_path(pf | name, fallback) =
         end
 
 (* A reading of the monotonic clock: its whole seconds and the nanoseconds past them pass
-   the airlock as natural numbers below their ranges, so the Instant rebuilt from them is
-   proven not negative. A reading outside them cannot be a time: it is rejected and read as
-   0 (fallback clock_zero). *)
+   the airlock as natural numbers below their ranges (at most 2^31 - 1 seconds, about 68 years
+   of uptime), so the Instant rebuilt from them is proven to lie in 0..INSTANT_MAX. A reading
+   outside them cannot be a time: it is rejected and read as 0 (fallback clock_zero). *)
 fun tick_of(t: lint): Tick = let
     val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
     val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
@@ -348,6 +349,8 @@ fun tick_of(t: lint): Tick = let
 in
     if seconds < 0 then
         rejected()
+    else if seconds > 2147483647 then
+        rejected()
     else if nanoseconds < 0 then
         rejected()
     else if nanoseconds < 1000000000 then
@@ -356,11 +359,7 @@ in
         rejected()
 end
 
-fun instant_of(k: Tick): Instant = let
-    val whole: [w:nat] lint(w) = g1int2int_int_lint(k.seconds) * g1int2int_int_lint(1000000000)
-in
-    whole + g1int2int_int_lint(k.nanos)
-end
+fun instant_of(k: Tick): Instant = llint_of_int(k.seconds) * 1000000000LL + llint_of_int(k.nanos)
 
 fun clock_read(): Instant = instant_of(tick_of(mono_ns()))
 

@@ -140,14 +140,13 @@ end
 
 (* A flash lasts SEARCH_FLASH_DURATION_NS, so a deadline further away than that waits as long as a
    whole flash. The far case is tested first, against the deadline: the difference taken after it
-   is below a flash and fits. The subtraction of the test stays checked: the type of a Deadline
-   does not say that a lint is 64 bits. *)
+   is below a flash. *)
 implement search_flash_wait(now, deadline) =
-    if deadline <= 0L then
+    if deadline <= 0LL then
         ~1
     else if now >= deadline then
         0
-    else if now <= deadline - SEARCH_FLASH_DURATION_NS then
+    else if now <= llint_sub(deadline, SEARCH_FLASH_DURATION_NS) then
         1000
     else
-        ms_covering(llint_sub(g1int2int_lint_llint(deadline), g1int2int_lint_llint(now)))
+        ms_covering(llint_sub(deadline, now))

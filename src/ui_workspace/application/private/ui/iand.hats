@@ -120,13 +120,13 @@ typedef LinkPeek = @{
     box = PeekFrame,
     grip = PeekGrip,
     click_at = Nat,
-    click_ns = lint
+    click_ns = Instant
 }
 
 fun link_peek_none(): LinkPeek =
     @{
         state = PeekIdle,
-        due_ns = 0L,
+        due_ns = 0LL,
         tab = 0,
         node = 0,
         at_x = 0,
@@ -141,7 +141,7 @@ fun link_peek_none(): LinkPeek =
         box = @{drawn = PeekNothing, x = 0, y = 0, w = 0, h = 0},
         grip = PeekGripFree,
         click_at = 0,
-        click_ns = 0L
+        click_ns = 0LL
     }
 
 vtypedef App_record = @{
@@ -253,7 +253,7 @@ vtypedef App_record = @{
     (* the window size of the last frame or event; a self-test sets a page height (a sum) *)
     last_w = PxPos,
     last_h = PxSumPos,
-    last_click_ns = lint,
+    last_click_ns = Instant,
     last_click_x = DragPos,
     last_click_y = DragPos,
     last_click_pos = int,

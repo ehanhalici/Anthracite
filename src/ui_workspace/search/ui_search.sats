@@ -13,7 +13,7 @@ macdef SEARCH_IDLE = 0
 macdef SEARCH_RUNNING = 1
 macdef SEARCH_PARTIAL = 2
 macdef SEARCH_UNAVAILABLE = 3
-macdef SEARCH_WORK_BUDGET_NS = 4000000L
+macdef SEARCH_WORK_BUDGET_NS = 4000000LL
 macdef SEARCH_FLASH_DURATION_NS = UI_NAVIGATION_FLASH_NS
 
 (* Screen coordinates of the search panel: from a line height (PxSumNat), a top bar height

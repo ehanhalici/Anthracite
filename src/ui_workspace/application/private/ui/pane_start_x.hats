@@ -683,7 +683,7 @@ in
         val () =
             if ige(target_act, 0) then (
                 s.editor_focused := Off;
-                s.last_click_ns := 0L;
+                s.last_click_ns := 0LL;
                 s.last_click_pos := ~1;
                 editor_wiki_focus_act(s, cur_len, target_act);
                 assign_new_tab_pane(s, origin_pane, old_len, cur_len, target_act);

@@ -107,7 +107,7 @@ end
 (* A fresh load: the shell has not yet looked at the note's unsaved copy. *)
 fun doc_disk_forget{n,t:nat}(d: !DocOf(n, t)): void = let
     val () = doc_set_base(d, buf_make(0))
-    val () = doc_set_unsaved(d, 0L)
+    val () = doc_set_unsaved(d, 0LL)
     val () = doc_set_conflict(d, DocInSync)
 in
     case+ d of
@@ -120,7 +120,7 @@ end
 
 implement doc_mark_saved(d) = let
     val () = doc_set_base(d, buf_make(0))
-    val () = doc_set_unsaved(d, 0L)
+    val () = doc_set_unsaved(d, 0LL)
     val () = doc_set_conflict(d, DocInSync)
 in
     doc_set_adopted(d)

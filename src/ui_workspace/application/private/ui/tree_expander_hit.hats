@@ -1028,7 +1028,7 @@ in
         )
         val flashing =
             ieq(source, s.tree_flash_row)
-                andalso s.tree_flash_until_ns > 0L
+                andalso s.tree_flash_until_ns > 0LL
                 andalso s.now < s.tree_flash_until_ns
     in
         if flashing then

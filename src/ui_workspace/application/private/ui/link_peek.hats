@@ -142,9 +142,9 @@ fun link_peek_due_at(s: &App_record): Deadline =
     if peek_is_timed(s.peek) then
         s.peek.due_ns
     else
-        0L
+        0LL
 
-fun link_peek_due(s: &App_record, now: lint): bool =
+fun link_peek_due(s: &App_record, now: Instant): bool =
     peek_is_timed(s.peek) andalso now >= s.peek.due_ns
 
 (* A press or a key closes the box (app_event). *)

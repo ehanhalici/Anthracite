@@ -8,6 +8,8 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+staload "foundation/instant.sats"
+#include "foundation/doc_pixel_ops.hats"
 staload "core_platform/platform.sats"
 staload "core_platform/input.sats"
 staload "core_runtime/platform_wait.sats"
@@ -37,7 +39,7 @@ fun outcome_retry(o: ClipOutcome): bool =
 
 (* Time budget per attempt and attempts: unrelated events (motion, expose,
    focus) no longer use up the budget. *)
-#define CLIP_ATTEMPT_NS 2000000000L
+#define CLIP_ATTEMPT_NS 2000000000LL
 #define CLIP_WAIT_MS 20
 #define CLIP_ATTEMPTS 3
 
@@ -118,7 +120,7 @@ fun clip_wait_steps{k:nat} .<k>. (
     p: !Plat,
     data: &Buf >> _,
     matched: &int >> _,
-    deadline: lint
+    deadline: Deadline
 ): ClipOutcome =
     if left = 0 then
         ClipTimedOut()

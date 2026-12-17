@@ -1139,11 +1139,11 @@ in
 end
 
 (* The tick as nanoseconds, to compare with ingress_now. *)
-fun tick_ns(t: Tick): lint =
-    g0int2int_int_lint(t.seconds) * 1000000000L + g0int2int_int_lint(t.nanos)
+fun tick_ns(t: Tick): llint =
+    g0int2int_int_llint(t.seconds) * 1000000000LL + g0int2int_int_llint(t.nanos)
 
 (* The clock never runs backwards: ingress_now and the Tick the shell times passes with agree. *)
-fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: lint): bool =
+fun clock_steps{n:nat} .<n>. (pf: !Ingress | left: int(n), last: llint): bool =
     if left = 0 then
         true
     else let

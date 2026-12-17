@@ -184,7 +184,7 @@ fun selftest_search_expired(pf: !Ingress | state: App_record): @(App_record, boo
         case+ app of
         | @APP(s) => let
                 val () = s.search_state := SEARCH_IDLE
-                val () = s.flash_until_ns := ingress_now(pf | ) - 1L
+                val () = s.flash_until_ns := ingress_now(pf | ) - 1LL
             in
                 fold@(app)
             end

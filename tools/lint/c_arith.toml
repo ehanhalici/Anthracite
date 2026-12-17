@@ -10,7 +10,7 @@
 "src/config" = 54
 "src/core_platform" = 6
 "src/core_render" = 69
-"src/core_runtime" = 20
+"src/core_runtime" = 18
 "src/core_runtime/kernel" = 261
 "src/data_ast/document" = 225
 "src/data_ast/layout" = 29
@@ -32,11 +32,8 @@
 "src/data_font/text/run" = 13
 "src/data_font/text/span" = 17
 "src/data_text/bidi" = 1
-"src/ingress" = 50
+"src/ingress" = 48
 "src/os" = 23
-"src/ui_workspace/application" = 17
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 7
-"src/ui_workspace/search" = 1
-"src/ui_workspace/tabs" = 1
 "src/ui_workspace/visual" = 8

@@ -6,6 +6,8 @@
 staload "mem.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+staload "foundation/instant.sats"
+#include "foundation/doc_pixel_ops.hats"
 staload "airlock.sats"
 staload "core_runtime/text_engine_startup.sats"
 staload "os/cstr.sats"
@@ -214,8 +216,20 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
 in
 end
 
-fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: lint): int = let
-    val elapsed = anth_ms(started, ingress_now(pf | ))
+(* Milliseconds from a to b: 0 when b is before a, saturating at the largest int. *)
+fun elapsed_ms(a: Instant, b: Instant): [r:nat] int(r) =
+    if b > a then let
+        val ms = (b - a) / 1000000LL
+    in
+        if ms > 2147483647LL then
+            SIGNED_INT_MAX_VALUE
+        else
+            int_of_llint(ms)
+    end else
+        0
+
+fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: Instant): int = let
+    val elapsed = elapsed_ms(started, ingress_now(pf | ))
 in
     if left = 0 then
         elapsed
@@ -257,7 +271,7 @@ implement runtime_selftest(pf | p, r, started_at) = let
     val f = font_open()
     val _ = workspace_font_start(pf | f)
     val () = draw_self_frame(p, r, f)
-    val elapsed = anth_ms(started_at, ingress_now(pf | ))
+    val elapsed = elapsed_ms(started_at, ingress_now(pf | ))
     val core_ok = run_core_selftests(pf | r)
     val clip_result = clipboard_selftest(pf | p)
     val waited = self_poll_ms(pf | p)

@@ -487,7 +487,7 @@ fun external_tab(pf: !Ingress | doc: &Doc >> Doc, path: !Buf, notice: &Buf >> _)
         | ~FileBytes(b) => let
                 val same = doc_text_equals(doc, b)
                 val based = doc_base_equals(doc, b)
-                val clean = doc_unsaved_at(doc) = 0L
+                val clean = doc_unsaved_at(doc) = 0LL
                 val () = buf_free(b)
             in
                 if same then (

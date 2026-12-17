@@ -210,7 +210,7 @@ in
 end
 
 fun reset_click_track(s: &App_record >> _): void = let
-    val () = s.last_click_ns := 0L
+    val () = s.last_click_ns := 0LL
     val () = s.last_click_pos := ~1
 in
 end
@@ -221,7 +221,7 @@ fun record_single_click(
     x: DragPos,
     y: DragPos,
     pos: int,
-    now: lint
+    now: Instant
 ): void = let
     val () = s.last_click_ns := now
     val () = s.last_click_x := x

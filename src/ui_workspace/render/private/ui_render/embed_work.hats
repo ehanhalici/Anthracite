@@ -87,7 +87,7 @@ fun work_state_at{n:nat}(list: !WorkList(n)): EmbedWorkState =
             quota = work_quota_none(),
             pending = false,
             scope = work_scope_empty(),
-            now = 0L,
+            now = 0LL,
             fit = image_fit_column()
         }
     | WorkCons(state, pins, rest) => state

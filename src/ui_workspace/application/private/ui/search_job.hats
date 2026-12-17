@@ -213,7 +213,7 @@ fun search_total(s: &App_record >> _): int =
 fun search_drain{n:nat} .<n>. (
     pf: !Ingress | left: int(n),
     s: &App_record >> _,
-    deadline: lint
+    deadline: Deadline
 ): void =
     if left = 0 then
         ()

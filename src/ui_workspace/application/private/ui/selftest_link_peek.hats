@@ -166,7 +166,7 @@ fun selftest_peek_rest(pf: !Ingress | a: !App, f: !Font, r: !Rend, x: Px, y: Px)
         case+ a of
         | @APP(s) => let
                 (* the wait is over *)
-                val () = s.peek.due_ns := 1L
+                val () = s.peek.due_ns := 1LL
             in
                 fold@(a)
             end
@@ -345,7 +345,7 @@ fun selftest_peek_leave(pf: !Ingress | a: !App, f: !Font, r: !Rend): @(bool, boo
                 val back = peek_shown_box(s) andalso not(peek_is_timed(s.peek))
                 val () = link_peek_motion(s, 5, 5)
                 (* the time is up *)
-                val () = s.peek.due_ns := 1L
+                val () = s.peek.due_ns := 1LL
                 prval () = fold@(a)
             in
                 back

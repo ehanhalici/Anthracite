@@ -102,11 +102,11 @@ in
 end
 
 fun timeout_cases(): int = let
-    val idle = ieq(search_flash_wait(0L, 0L), ~1)
-    val initial = ieq(search_flash_wait(7L, 7L + SEARCH_FLASH_DURATION_NS), 1000)
-    val rounded = ieq(search_flash_wait(1000000L, 1000001L), 1)
-    val exact = ieq(search_flash_wait(1000001L, 1000001L), 0)
-    val expired = ieq(search_flash_wait(1000002L, 1000001L), 0)
+    val idle = ieq(search_flash_wait(0LL, 0LL), ~1)
+    val initial = ieq(search_flash_wait(7LL, 7LL + SEARCH_FLASH_DURATION_NS), 1000)
+    val rounded = ieq(search_flash_wait(1000000LL, 1000001LL), 1)
+    val exact = ieq(search_flash_wait(1000001LL, 1000001LL), 0)
+    val expired = ieq(search_flash_wait(1000002LL, 1000001LL), 0)
     (* a negative scroll names no row: rejected visibly (one log line), not turned into a row *)
     val g = search_geometry(12, 160, 800)
     val scroll_rejected = ieq(search_visible_hit(g, g.resultsTop, ~1), ~1)

@@ -5,7 +5,7 @@
    after NAME_TIP_DELAY_NS, broken into lines when it is too long for one. tip_key names the
    row under the pointer (~1 none); tip_deadline_ns is when its box appears: positive while
    waiting, 0 once shown, negative after a press dismissed it. *)
-macdef NAME_TIP_DELAY_NS = 500000000L
+macdef NAME_TIP_DELAY_NS = 500000000LL
 macdef NAME_TIP_MAX_W = 520
 macdef NAME_TIP_PAD_X = 10
 macdef NAME_TIP_PAD_Y = 6
@@ -154,12 +154,12 @@ fun due_after(s: &App_record, ms: OptValue): Deadline = s.now + ms_ns(ms)
    click_in_time alone. *)
 val CLICK_TOL_PX = 8
 
-fun click_in_time(prev_ns: lint, now: lint, window: OptValue): bool =
-    prev_ns > 0L andalso now - prev_ns <= ms_ns(window)
+fun click_in_time(prev_ns: Instant, now: Instant, window: OptValue): bool =
+    prev_ns > 0LL andalso now - prev_ns <= ms_ns(window)
 
 fun click_is_double(
-    prev_ns: lint,
-    now: lint,
+    prev_ns: Instant,
+    now: Instant,
     prev_x: DragPos,
     prev_y: DragPos,
     x: DragPos,
@@ -179,18 +179,18 @@ fun name_tip_track(s: &App_record >> _, key: int): void =
     if ine(key, s.tip_key) then let
         val () = s.tip_key := key
     in
-        s.tip_deadline_ns := (if ige(key, 0) then tip_due_at(s) else 0L)
-    end else if s.tip_deadline_ns <= 0L then
+        s.tip_deadline_ns := (if ige(key, 0) then tip_due_at(s) else 0LL)
+    end else if s.tip_deadline_ns <= 0LL then
         ()
     else if s.now >= s.tip_deadline_ns then
-        s.tip_deadline_ns := 0L
+        s.tip_deadline_ns := 0LL
     else
         ()
 
 (* A press hides the box until the pointer reaches another row. *)
 fun name_tip_dismiss(s: &App_record >> _): void =
     if ige(s.tip_key, 0) then
-        s.tip_deadline_ns := 0L - 1L
+        s.tip_deadline_ns := llint_of_int(~1)
     else
         ()
 
@@ -391,7 +391,7 @@ fun name_tip_frame(f: !Font, r: !Rend, s: &App_record >> _, w: PxPos, h: PxPos):
     val tip = name_tip_find(f, r, s, text)
     val () = name_tip_track(s, tip.key)
     val () =
-        if ige(tip.key, 0) andalso s.tip_deadline_ns = 0L then
+        if ige(tip.key, 0) andalso s.tip_deadline_ns = 0LL then
             name_tip_show(f, r, text, tip, w, h)
         else
             ()
