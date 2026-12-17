@@ -1274,6 +1274,12 @@ fun text_filter_contracts(): Nat = let
             andalso int_text_is(1205, "1205")
             andalso int_text_is(~42, "-42")
             andalso int_text_is(2147483647, "2147483647")
+            andalso int_text_is(~1, "-1")
+            andalso int_text_is(~9, "-9")
+            andalso int_text_is(~10, "-10")
+            andalso int_text_is(~19, "-19")
+            andalso int_text_is(~2147483647, "-2147483647")
+            andalso int_text_is(~2147483647 - 1, "-2147483648")
     val kept_ok = ieq(filter_case(97, 9, 3), 3) andalso ieq(filter_case(97, 1, 3), 2)
     val reject_ok =
         ieq(filter_case(97, 27, 3), 0)

@@ -101,10 +101,34 @@ fun bytes_reverse{n:nat | n <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; j < n} .<j-
     end else
         ()
 
-(* The digits of v, most significant first; 0 is "0". *)
-fun digits_of{v:nat}(b: &Buf >> Buf, v: int(v)): void = let
-    val start = buf_len(b)
-    val () = digits_low(b, v)
+(* The digits of m + 1, least significant first, with no sum that could pass the int range (m may
+   be INT_MAX: the magnitude of INT_MIN is m + 1). *)
+fun digits_succ_low{m:nat} .<m>. (b: &Buf >> Buf, m: int(m)): void =
+    if m < 9 then
+        buffer_push_byte(b, CHAR_ZERO + m + 1)
+    else if m < 10 then let
+        val () = buffer_push_byte(b, CHAR_ZERO)
+    in
+        buffer_push_byte(b, CHAR_ZERO + 1)
+    end else let
+        val d = m % 10
+        val q = m / 10
+    in
+        if d < 9 then let
+            val () = buffer_push_byte(b, CHAR_ZERO + d + 1)
+        in
+            digits_low(b, q)
+        end else let
+            val () = buffer_push_byte(b, CHAR_ZERO)
+        in
+            (* a last digit 9 carries: the rest is q + 1 *)
+            digits_succ_low(b, q)
+        end
+    end
+
+(* The bytes from start to the end of b, written least significant digit first, turned most
+   significant first. *)
+fun digits_turn(b: &Buf >> Buf, start: Sz): void = let
     val () = buf_index_var(b)
     val last = bufn_len(b) - 1
 in
@@ -116,17 +140,28 @@ in
         buf_unindex_var(b)
 end
 
+(* The digits of v, most significant first; 0 is "0". *)
+fun digits_of{v:nat}(b: &Buf >> Buf, v: int(v)): void = let
+    val start = buf_len(b)
+    val () = digits_low(b, v)
+in
+    digits_turn(b, start)
+end
+
+(* n0 widened and narrowed back: the same value, its range I32_MIN..I32_MAX now in its type. *)
 implement buffer_append_integer(b, n0) = let
-    val [n:int] n = airlock_int(n0)
+    val n = int_of_llint(llint_of_any_int(n0))
 in
     if n >= 0 then
         digits_of(b, n)
-    else if n >= ~2147483647 then let
+    else let
+        (* the magnitude is ~(n + 1) + 1: INT_MIN is written too, with no negation of it *)
         val () = buffer_push_byte(b, CHAR_MINUS)
+        val start = buf_len(b)
+        val () = digits_succ_low(b, ~(n + 1))
     in
-        digits_of(b, ~n)
-    end else
-        println!("event=buffer_append_integer status=rejected reason=negation_overflow value=", n0)
+        digits_turn(b, start)
+    end
 end
 
 implement buffer_equal_from(a, b, i) =

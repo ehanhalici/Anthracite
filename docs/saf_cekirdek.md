@@ -535,6 +535,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `Sz` (0..SZ_MAX) olarak alır; kabuğun `hscroll`'u zaten bu tipte. Negatif ve SZ_MAX üstü ret
   dalları, günlükleri ve `airlock_int` kalktı. `search_geometry_contracts`'taki negatif kaydırma
   girdisi artık yazılamadığı için testten çıktı.
+- **`buffer_append_integer` en küçük int'i yazar (2026-12-18, kullanıcı kararı, davranış değişikliği):**
+  −2147483648 artık reddedilmez (eskiden tampona bir şey yazılmaz, `negation_overflow` günlüğü basılırdı);
+  `-2147483648` yazılır. Büyüklük `~(n + 1) + 1` olarak, eksi alınmadan basamaklara çevrilir; değerin
+  aralığı `int_of_llint(llint_of_any_int(n))` ile tipte. Öbür değerlerin baytları aynı;
+  `workspace_contracts` negatif kenar durumlarını da sınar.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
