@@ -39,9 +39,10 @@ typedef VisualLineInput = [a,b:nat | a <= b; b <= SZ_MAX] @{
 (* Rows shaped away from the document (worker threads), indexed by source
    line: rows (VISUAL_ROW_WORDS each, absolute projected offsets), per line
    first row and row count (count ~1 = no result), paragraph analyses, the n
-   lines recorded and those lines in the order they were recorded (n words). *)
+   lines recorded and those lines in the order they were recorded (n words, so 4 * n bytes:
+   the order's reserve bounds them). *)
 datavtype VisualShaped =
-    {n:nat} VisualShaped of (Buf, Buf, VisualParagraphs, int(n), Buf)
+    {n:nat | 4 * n <= SZ_MAX} VisualShaped of (Buf, Buf, VisualParagraphs, int(n), Buf)
 
 (* Lines shaped (visual_wrap_lines) or taken (visual_wrap_apply) by one splice; first > last when
    count = 0. A splice rebuilds the row table only when count > 0, and the rebuilt row data does

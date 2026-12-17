@@ -1922,15 +1922,15 @@ fun paragraph_drop(paragraph: Option_vt(VisualParagraph)): void =
     | ~None_vt() => ()
     | ~Some_vt(p) => visual_paragraph_dispose(p)
 
-(* The n-th line added with rows is word n of the order. The count of the face has no static
-   bound: the order's new length is the checked product and sum, and the reserve that holds it
-   states 4 * n + 4 <= SZ_MAX for the caller. *)
-fun shaped_order_put{n:nat}(
+(* The n-th line added with rows is word n of the order. The order holds n words (4 * n <= SZ_MAX),
+   so its new length fits an int; the reserve that holds it states 4 * n + 4 <= SZ_MAX for the
+   caller. *)
+fun shaped_order_put{n:nat | 4 * n <= SZ_MAX}(
     order: &Buf >> _,
     n: int(n),
     line: int
 ): [4 * n + 4 <= SZ_MAX] void = let
-    val length = g1int_add(g1int_mul(4, n), 4)
+    val length = 4 * n + 4
     val () = buf_index_var(order)
     val () = bufn_reserve(order, length)
     val () = bufn_set32(order, n, line)
@@ -2149,15 +2149,15 @@ fun takes_from{nD1,tD1:nat}{n,c,i:nat | i <= n; 4 * n <= c; c <= SZ_MAX} .<n-i>.
     else
         takes_from(d, rows, order, n, i + 1)
 
-(* The count of the face has no static bound: the order's length is the checked product. *)
-fun order_takes{nD1,tD1:nat}{n:nat}(
+(* The order holds the n words of the face (4 * n <= SZ_MAX). *)
+fun order_takes{nD1,tD1:nat}{n:nat | 4 * n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
     order: &Buf >> _,
     n: int(n)
 ): bool = let
     val () = buf_index_var(order)
-    val () = bufn_reserve(order, g1int_mul(4, n))
+    val () = bufn_reserve(order, 4 * n)
     val taken = takes_from(d, rows, order, n, 0)
 in
     buf_unindex_var(order);
