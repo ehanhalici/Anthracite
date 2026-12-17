@@ -1681,11 +1681,15 @@ in
     ()
 end
 
-(* A row table of one line, holding a copy of the text's first length bytes and no rows yet; width is
-   the column the rows will be placed in, slots how many row plans are kept. *)
-fun segment_rows(text: !Buf, length: Sz, width: PxNat, slots: int): VisualRows = let
+(* A row table of one line, holding a copy of the text and no rows yet; width is the column the
+   rows will be placed in, slots how many row plans are kept. The text's length is at most its
+   capacity, so the copy is proven. *)
+fun segment_rows(text: !Buf, width: PxNat, slots: int): VisualRows = let
+    val () = buf_index_borrow(text)
+    val length = bufn_len(text)
     var copy = buf_make(max(1, length))
-    val () = buf_append_at(copy, text, 0, length)
+    val () = buf_append_range(copy, text, 0, length)
+    val () = buf_unindex_borrow(text)
     var lines = buf_make(3 * WORD32_BYTES)
     val () = buf_zero(lines)
     val () = buf_extend(lines, 12)
@@ -1717,9 +1721,9 @@ in
     shaped
 end
 
-implement visual_wrap_segment(f, text, length, target, style, out, complete) = let
-    var rows: VisualRows = segment_rows(text, length, 0, 0)
-    val shaped = segment_wrap(f, rows, length, target, style)
+implement visual_wrap_segment(f, text, target, style, out, complete) = let
+    var rows: VisualRows = segment_rows(text, 0, 0)
+    val shaped = segment_wrap(f, rows, buf_len(text), target, style)
     val () = complete := shaped
     val () = if shaped then records_out(out, rows) else ()
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
@@ -1734,7 +1738,7 @@ macdef TEXT_ROW_PLANS = 8
 
 implement visual_text_rows(f, text, width) = let
     val length = buf_len(text)
-    var rows: VisualRows = segment_rows(text, length, width, TEXT_ROW_PLANS)
+    var rows: VisualRows = segment_rows(text, width, TEXT_ROW_PLANS)
     val style: VisualRowStyle = @{
         px = font_get_px(f),
         height = font_line_h(f),

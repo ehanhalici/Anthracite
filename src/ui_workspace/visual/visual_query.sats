@@ -16,13 +16,18 @@ typedef VisualPoint = @{
 }
 
 (* The caret's visual row in document pixels: its top y (the line's y, the row's top pad and
-   the rows above it in the line, as painting places it) and its height; found = false when
-   the document has no rows. Reads the stored rows only: no shaping, no layout. *)
-typedef VisualRowSpan = @{
-    found = bool,
+   the rows above it in the line, as painting places it) and its height; found = false when the
+   document has no rows. Reads the stored rows only: no shaping, no layout. The flag is the index:
+   a miss carries y 0 and height 0 (and line 0). *)
+typedef VisualRowSpan = [b:bool][y,h:nat |
+    y <= DOC_PX_MAX + DOC_PX_MAX;
+    h <= PX_SUM_MAX;
+    b || (y == 0 && h == 0)
+] @{
+    found = bool(b),
     line = int,
-    y = DocY,
-    height = PxSumNat
+    y = llint(y),
+    height = int(h)
 }
 
 (* The top of a visual row in document pixels: its line's y, the row's top pad and the rows

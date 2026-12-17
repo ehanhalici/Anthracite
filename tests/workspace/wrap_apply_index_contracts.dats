@@ -60,8 +60,7 @@ fun shape_line(
     val () = buf_append_at(scratch, source, input.a, length)
     var out: Buf = buf_make(SCRATCH_BYTES)
     var complete: bool = true
-    val paragraph =
-        visual_wrap_segment(f, scratch, length, input.target, input.style, out, complete)
+    val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
     val count = if complete then row_total(out) else ~1
     val () = visual_shaped_add(shaped, input.line, input.a, out, 0, count, paragraph)
 in

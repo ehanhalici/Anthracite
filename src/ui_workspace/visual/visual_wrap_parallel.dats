@@ -90,7 +90,6 @@ in
         visual_wrap_segment(
             f,
             scratch,
-            buf_len(scratch),
             record_get(records, i, WRAP_JOB_TARGET),
             @{
                 px = record_get(records, i, WRAP_JOB_PX),

@@ -177,14 +177,13 @@ fun visual_wrap_line_input{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     line: int(l),
     cur: &int >> _
 ): VisualLineInput
-(* Shapes one projected line held alone in `text` (offsets 0..length) without
+(* Shapes one projected line held alone in `text` (offsets 0..its length) without
    any document: appends its rows to `out` (offsets relative to the line,
    line field 0) and returns its paragraph analysis. Used by workers.
    complete=false: the row table filled up; nothing was appended to `out`. *)
 fun visual_wrap_segment(
     f: !Font,
     text: !Buf,
-    length: Sz,
     target: int,
     style: VisualRowStyle,
     out: &Buf >> _,

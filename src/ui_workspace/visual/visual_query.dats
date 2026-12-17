@@ -104,8 +104,12 @@ fun caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows): VisualR
 in
     if not(ok_at andalso ok_i andalso ok_row) then
         @{found = false, line = 0, y = 0LL, height = 0}
-    else
-        @{found = true, line = row.line, y = visual_row_top(d, row), height = row.height}
+    else let
+        val y = visual_row_top(d, row)
+        val height = row.height
+    in
+        @{found = true, line = row.line, y = y, height = height}
+    end
 end
 
 implement visual_caret_row(d) = let

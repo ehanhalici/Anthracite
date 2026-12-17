@@ -4,6 +4,8 @@
 #include "common.hats"
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"
+staload "foundation/budget.sats"
+staload _ = "foundation/budget.dats"
 staload "foundation/pixel.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/document/doc_visual.sats"
@@ -66,7 +68,9 @@ staload "mem.sats"
 
 (* Viewport overscan above and below, in viewport heights / 2. *)
 macdef BAND_OVERSCAN_HALVES = 1LL
-macdef BAND_SETTLE_FUEL = 4
+(* The re-layouts one band may spend settling: each shapes at least one line, and more is left to
+   the next frame. *)
+macdef BAND_SETTLE_STEPS = 4
 macdef next_build() = visual_next_build()
 
 (* Copies every field (record updates through `var` miscompile in patsopt). *)
@@ -425,7 +429,7 @@ fun layout_height{nD1,tD1:nat}(
 (* Shaping a line changes heights below it, which can move other lines into the
    band, so re-lay out until the band has no placeholders (bounded). *)
 fun settle{nD1,tD1:nat}{n:nat} .<n>. (
-    fuel: int(n),
+    budget: Budget(n),
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -439,10 +443,10 @@ fun settle{nD1,tD1:nat}{n:nat} .<n>. (
 in
     if ieq(wrapped, 0) then
         height
-    else if fuel = 0 then
-        layout_height(d, mode, lh, width)
     else
-        settle(fuel - 1, f, r, d, width, mode, lh, view)
+        case+ budget_check(budget) of
+        | BudgetExhausted() => layout_height(d, mode, lh, width)
+        | BudgetLeft() => settle(budget_spend(budget), f, r, d, width, mode, lh, view)
 end
 
 implement visual_layout_prepare_band(f, r, d, width, mode, lh, view) = let
@@ -454,7 +458,7 @@ implement visual_layout_prepare_band(f, r, d, width, mode, lh, view) = let
             ()
     val () = visual_layout_prepare_deferred(f, r, d, width, mode)
 in
-    settle(BAND_SETTLE_FUEL, f, r, d, width, mode, lh, view)
+    settle(budget_make(BAND_SETTLE_STEPS), f, r, d, width, mode, lh, view)
 end
 
 (* Worker threads shape off-screen lines; this frame only splices what they

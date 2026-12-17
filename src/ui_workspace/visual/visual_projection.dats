@@ -5,6 +5,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 #include "foundation/ascii_scan.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
@@ -467,9 +468,18 @@ in
         ()
 end
 
+(* Half of a gap, truncated toward zero as the C division: a natural gap halves to a natural at
+   most itself, a negative one (a cell wider than its column) is the negation of that. *)
+fun half_gap{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
+    gap: int(g)
+): [h:int | ~SZ_MAX <= h; h <= SZ_MAX] int(h) =
+    if gap >= 0 then
+        quotient(gap, 2)
+    else
+        ~quotient(~gap, 2)
+
 (* The space before the content and the space after it: one blank gap each side
-   plus the alignment share of the column's slack. The centred share of a negative gap (a cell
-   wider than its column) has no static value, so its two sums stay the checked ones. *)
+   plus the alignment share of the column's slack. *)
 fun cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     gap: int(g),
     align: int,
@@ -479,10 +489,10 @@ fun cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     if ieq(align, 2) then
         (left := 1 + gap; right := 1)
     else if ieq(align, 1) then let
-        val half = arith_div(gap, 2)
+        val half = half_gap(gap)
     in
-        left := g0int_add(1, half);
-        right := g0int_sub(1 + gap, half)
+        left := 1 + half;
+        right := 1 + gap - half
     end else
         (left := 1; right := 1 + gap)
 
