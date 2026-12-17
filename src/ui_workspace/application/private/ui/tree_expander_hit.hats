@@ -898,18 +898,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
             edit_line_mark(s.query, s.line_sel)
         else
             qn
-    val in_bar =
-        ige(s.hovery, g.buttonTop) andalso ilt(s.hovery, arith_add(g.buttonTop, g.buttonHeight))
-    val hov_seg =
-        if not(in_bar) then
-            ~1
-        else if ige(s.hoverx, SEARCH_LEFT_PIXELS) andalso ilt(s.hoverx, g.secondX) then
-            0
-        else if ige(s.hoverx, g.secondX) andalso ilt(s.hoverx, arith_sub(sidew, SEARCH_LEFT_PIXELS))
-        then
-            1
-        else
-            ~1
+    val hov_seg = search_scope_hit(g, s.hoverx, s.hovery)
     val () = ui_segmented_pair(
         f,
         r,

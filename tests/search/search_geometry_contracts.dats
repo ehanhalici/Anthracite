@@ -10,11 +10,17 @@ staload "ui_workspace/search/ui_search.sats"
 fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
     val g = search_geometry(lh, width, height)
     val controls =
-        ige(g.queryTop, iadd(g.secondY, g.buttonHeight))
+        ige(g.queryTop, iadd(g.buttonTop, g.buttonHeight))
             andalso ige(g.statusTop, iadd(g.queryTop, g.queryHeight))
             andalso ige(g.resultsTop, iadd(g.statusTop, lh))
     val first = ieq(search_scope_hit(g, 8, g.buttonTop), SEARCH_SCOPE_VAULT)
-    val second = ieq(search_scope_hit(g, g.secondX, g.secondY), SEARCH_SCOPE_DOCUMENT)
+    val second = ieq(search_scope_hit(g, g.secondX, g.buttonTop), SEARCH_SCOPE_DOCUMENT)
+    (* the halves meet: no column of the bar is dead, and the bar ends before the panel's edge *)
+    val meet = ieq(search_scope_hit(g, isub(g.secondX, 1), g.buttonTop), SEARCH_SCOPE_VAULT)
+    val last = ieq(search_scope_hit(g, isub(width, 9), g.buttonTop), SEARCH_SCOPE_DOCUMENT)
+    val past = ieq(search_scope_hit(g, isub(width, 8), g.buttonTop), ~1)
+    val halves = ile(iabs(isub(isub(g.secondX, 8), isub(g.buttonsEnd, g.secondX))), 1)
+    val bar = meet andalso last andalso past andalso halves
     val gap = ieq(search_scope_hit(g, 8, isub(g.queryTop, 1)), ~1)
     val outside = ieq(search_visible_hit(g, arith_sub(g.resultsTop, 1), 5), ~1)
     val after = ieq(
@@ -27,7 +33,14 @@ fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
         else
             true
 in
-    if controls andalso first andalso second andalso gap andalso outside andalso after andalso hit
+    if controls
+        andalso bar
+        andalso first
+        andalso second
+        andalso gap
+        andalso outside
+        andalso after
+        andalso hit
     then
         0
     else

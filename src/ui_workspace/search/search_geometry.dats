@@ -14,42 +14,6 @@ staload "ui_workspace/search/ui_search.sats"
 macdef SEARCH_PADDING_PIXELS = 8
 macdef SEARCH_GAP_PIXELS = 6
 macdef SEARCH_HEADER_INSET_PIXELS = 4
-macdef SEARCH_BUTTON_LABEL_EMS = 6
-
-(* Half the room beside the buttons, truncated toward 0 as C divides: ~1 when the room is ~2. *)
-fun half_room{d:int | ~2 <= d; d <= PX_MAX}(d: int(d)): SearchButtonW =
-    if d >= 0 then
-        arith_ndiv(d, 2)
-    else
-        arith_sub(0, arith_ndiv(arith_sub(0, d), 2))
-
-(* The scope buttons side by side, or stacked when the panel is narrower than their labels (six
-   line heights): their width, the left and the top of the second button. Side by side the room is
-   at least 6, so a half of it is at least ~1. *)
-fun scope_buttons
-    {a,l,t,g:int |
-        1 <= a;
-        a <= PX_MAX;
-        1 <= l;
-        l <= PX_SUM_MAX;
-        0 <= t;
-        t <= PX_MAX + 18;
-        0 <= g;
-        g <= PX_SUM_MAX + 14
-    }
-(
-    available: int(a),
-    line: int(l),
-    top: int(t),
-    ctrl_gap: int(g)
-): [y:nat | y <= t + g] @(SearchButtonW, SearchPx, int(y)) =
-    if available < arith_mul(line, SEARCH_BUTTON_LABEL_EMS) then
-        @(available, SEARCH_PADDING_PIXELS, arith_add(top, ctrl_gap))
-    else let
-        val bw = half_room(arith_sub(available, SEARCH_PADDING_PIXELS))
-    in
-        @(bw, arith_add(arith_mul(2, SEARCH_PADDING_PIXELS), bw), top)
-    end
 
 (* How many more rows, up to left, fit the room, and their height; rows and height are those
    counted so far. *)
@@ -83,8 +47,7 @@ implement search_geometry_ex(lh0, topbar_h, width, height, query_rows) = let
     val res_row = arith_add(arith_mul(lh, 3), 12)
     val available = max(1, arith_sub(width, arith_mul(2, SEARCH_PADDING_PIXELS)))
     val ctrl_gap = arith_add(ctrl_row, SEARCH_GAP_PIXELS)
-    val @(bw, second_x, second_y) = scope_buttons(available, lh, top, ctrl_gap)
-    val query = arith_add(second_y, ctrl_gap)
+    val query = arith_add(top, ctrl_gap)
     val below = arith_add(ctrl_gap, arith_add(lh, SEARCH_GAP_PIXELS))
     (* clamp: a panel too short for a result row has no room for the box to grow *)
     val room = max(0, arith_sub(arith_sub(height, arith_add(query, below)), res_row))
@@ -95,9 +58,8 @@ in
     @{
         buttonTop = top,
         buttonHeight = ctrl_row,
-        buttonWidth = bw,
-        secondX = second_x,
-        secondY = second_y,
+        secondX = arith_add(SEARCH_PADDING_PIXELS, arith_ndiv(available, 2)),
+        buttonsEnd = arith_add(SEARCH_PADDING_PIXELS, available),
         queryTop = query,
         queryHeight = arith_add(ctrl_row, grown),
         queryRows = arith_add(more, 1),
@@ -113,23 +75,16 @@ end
 implement search_geometry(lh0, width, height) =
     search_geometry_ex(lh0, UI_TOPBAR_HEIGHT, width, height, 1)
 
-fun inside(
-    x: int,
-    y: int,
-    left: SearchPx,
-    top: SearchPx,
-    width: SearchButtonW,
-    height: SearchPx
-): bool =
-    ige(x, left)
-        andalso ilt(x, arith_add(left, width))
-        andalso ige(y, top)
-        andalso ilt(y, arith_add(top, height))
-
 implement search_scope_hit(g, x, y) =
-    if inside(x, y, SEARCH_PADDING_PIXELS, g.buttonTop, g.buttonWidth, g.buttonHeight) then
+    if y < g.buttonTop then
+        ~1
+    else if y >= arith_add(g.buttonTop, g.buttonHeight) then
+        ~1
+    else if x < SEARCH_PADDING_PIXELS then
+        ~1
+    else if x < g.secondX then
         SEARCH_SCOPE_VAULT
-    else if inside(x, y, g.secondX, g.secondY, g.buttonWidth, g.buttonHeight) then
+    else if x < g.buttonsEnd then
         SEARCH_SCOPE_DOCUMENT
     else
         ~1

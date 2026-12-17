@@ -19,11 +19,10 @@ macdef SEARCH_FLASH_DURATION_NS = UI_NAVIGATION_FLASH_NS
 (* Screen coordinates of the search panel: from a line height (PxSumNat), a top bar height
    (ChromeTopH) and the panel size (PxPos wide, PxNat tall) each offset is at most the top bar plus
    four line heights and their paddings, below SEARCH_PX_MAX. A result row is at least 15 pixels
-   tall. A button is ~1 wide only when the panel is narrower than its paddings. *)
+   tall. *)
 stadef SEARCH_PX_MAX = 5 * PX_SUM_MAX
 typedef SearchPx = [v:nat | v <= SEARCH_PX_MAX] int(v)
 typedef SearchRowH = [v:int | 15 <= v; v <= SEARCH_PX_MAX] int(v)
-typedef SearchButtonW = [v:int | ~1 <= v; v <= PX_MAX] int(v)
 
 (* The query box shows at most this many rows of its text; it grows by rows that fit the panel,
    so by less than the panel's height. *)
@@ -32,12 +31,13 @@ macdef QUERY_ROWS_MAX = 5
 typedef QueryRowsShown = [n:pos | n <= 5] int(n)
 typedef SearchBoxH = [v:nat | v <= PX_SUM_MAX + PX_MAX + 8] int(v)
 
+(* The two scope buttons are the halves of one bar (ui_segmented_pair): the second starts where the
+   first ends, at secondX, and ends at buttonsEnd. *)
 typedef SearchGeometry = @{
     buttonTop = SearchPx,
     buttonHeight = SearchPx,
-    buttonWidth = SearchButtonW,
     secondX = SearchPx,
-    secondY = SearchPx,
+    buttonsEnd = SearchPx,
     queryTop = SearchPx,
     queryHeight = SearchBoxH,
     queryRows = QueryRowsShown,
