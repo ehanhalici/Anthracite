@@ -1576,29 +1576,17 @@ fun has_pending_in{n,l:nat | l + n <= DOC_LINE_MAX} .<n>. (
 fun line_min{a,b:int}(a: int(a), b: int(b)): [m:int | m <= a; m <= b] int(m) =
     if a < b then a else b
 
-(* The range's ends are parsed once: a negative first line is rejected, a negative last line
-   leaves the range empty. *)
+(* The range's last line is parsed once: a negative one leaves the range empty. *)
 (* The table is rebuilt only when a line of the range is pending (has_pending_in); the first such
    line is then always chosen (full is false and within_budget passes at count 0, even when its
    shaping does not fit the table), so a rebuild returns count > 0 and the caller marks it. *)
 implement visual_wrap_lines(f, r, d, rows, range, budget) = let
     val nlines = doc_nlines(d)
-    val first = tab_ix(range.first)
+    val first = range.first
     val last = line_min(nlines - 1, tab_ix(range.last))
     val nothing = no_lines()
-    val negative = first < 0
-    val () =
-        if negative then
-            println!(
-                "event=visual_wrap_lines status=rejected reason=negative_first first=",
-                range.first
-            )
-        else
-            ()
 in
-    if negative then
-        nothing
-    else if ile(visual_rows_pending(rows), 0) then
+    if ile(visual_rows_pending(rows), 0) then
         nothing
     else if first > last then
         nothing

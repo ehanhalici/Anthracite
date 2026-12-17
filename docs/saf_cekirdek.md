@@ -436,6 +436,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     (`keymap_full`) yazar.
   - Yanıt belleği (`MEMO_MAX`): dolu bellek yeni istek açmaz (arama yok okunur); kabuk her karede
     `event=memo_ask status=rejected reason=memo_limit limit=65536` yazar.
+- **Dikey gezinme penceresinin satır 0'da kırpılması geri geldi (2026-12-17):** `352f0a1a`
+  `visual_wrap_lines`'ın negatif ilk satırı 0'a kırpmasını reddine çevirmişti; imleç ilk 8 satırdayken
+  dikey hareket komşu satırları sarmıyor, `visual_wrap_lines ... negative_first` basıyordu. Pencere
+  artık çağıranda (`window_first`) kırpılır, `VisualLineRange.first` doğal sayıdır ve ret günlüğü kalktı.
 - **Yerleşimin bozuk ya da sınır dışı kayıtları (2026-12-16):**
   - Yeniden yerleşim sınır dışı bir kayda rastlarsa kısmi sonucu bırakır, belgeyi baştan yerleştirir.
   - Görsel dizin (düğüm altları) `int` tutar: 2^31 - 1'i geçen düğümden sonrası dizine girmez

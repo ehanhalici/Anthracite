@@ -22,6 +22,14 @@ staload "ui_workspace/visual/visual_navigation.sats"
 
 macdef NAVIGATION_WRAP_LINES = 8
 
+(* The first line of the window around the caret line: clamp, a caret within 8 lines of the
+   document start has a window clipped to line 0. *)
+fun window_first{l:nat}(line: int(l)): [f:nat | f <= l] int(f) =
+    if line >= NAVIGATION_WRAP_LINES then
+        line - NAVIGATION_WRAP_LINES
+    else
+        0
+
 implement visual_vertical_of(cmd) =
     if is_cmd(cmd, CMD_CARET_UP) then
         Some_vt(MoveUp())
@@ -67,7 +75,7 @@ in
      between can still land on a placeholder row, which maps to row 0 of its line. *)
             val caret_line = doc_line_of(d, doc_caret(d))
             val near: VisualLineRange = @{
-                first = caret_line - NAVIGATION_WRAP_LINES,
+                first = window_first(caret_line),
                 last = caret_line + NAVIGATION_WRAP_LINES
             }
             (* lines shaped: the move only needs the rows to exist, not how many were shaped *)

@@ -8,9 +8,10 @@ staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
 staload "ui_workspace/common/ui_common.sats"
 
-(* Inclusive source-line range. *)
+(* Inclusive source-line range. The first line is a line index or the line count (a range that
+   starts after the last line is empty); the last is any int, a negative one leaves it empty. *)
 typedef VisualLineRange = @{
-    first = int,
+    first = [f:nat | f <= DOC_LINE_MAX] int(f),
     last = int
 }
 

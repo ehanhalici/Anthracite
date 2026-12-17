@@ -327,7 +327,11 @@ fun refresh_stored{nD1,tD1:nat}(
     val nlines = doc_nlines(d)
     val near = @{
         (* clamp: a caret within 64 lines of the document start has a window clipped to line 0 *)
-        first = imax(0, line - REFRESH_CARET_LINES),
+        first =
+            if line >= REFRESH_CARET_LINES then
+                line - REFRESH_CARET_LINES
+            else
+                0,
         (* one within 64 lines of its end has a window clipped to the line count *)
         last =
             if line < nlines - REFRESH_CARET_LINES then
