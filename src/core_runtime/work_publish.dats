@@ -6,6 +6,7 @@ staload "mem.sats"
 staload "foundation/work_tally.sats"
 staload "data_font/resources/font.sats"
 staload "core_runtime/performance.sats"
+staload "os/diag.sats"
 staload "core_runtime/work_publish.sats"
 
 implement work_publish(t) = let
@@ -18,7 +19,38 @@ in
     performance_note_total(PERF_MEDIA_INDEX_BUILDS, t.media_index_builds)
 end
 
-implement font_work_publish(f) = work_publish(font_tally_take(f))
+fun report_print(x: WorkReport): void =
+    case+ x of
+    | ~ReportWrapKeptOneRow() =>
+        log_warn("visual_wrap", "line too long for break tables; kept as one row", "")
+    | ~ReportWrapStoredUnwrapped() =>
+        log_warn("visual_wrap", "line too long for break tables; stored unwrapped", "")
+    | ~ReportRowsFull() => log_error(
+            "visual_wrap",
+            "row table full or line outside the projection; the remaining lines have no rows",
+            ""
+        )
+    | ~ReportBrokenRow(v) =>
+        println!("event=visual_shaped status=rejected reason=broken_row value=", v)
+    | ~ReportShapedRefused(reason, line) =>
+        println!("event=visual_shaped status=rejected reason=", reason, " line=", line)
+
+fun reports_print{n:nat} .<n>. (xs: WorkReportList(n)): void =
+    case+ xs of
+    | ~WorkReportsNil() => ()
+    | ~WorkReportsCons(x, rest) => let
+            val () = report_print(x)
+        in
+            reports_print(rest)
+        end
+
+implement work_reports_print(xs) = reports_print(xs)
+
+implement font_work_publish(f) = let
+    val () = work_publish(font_tally_take(f))
+in
+    work_reports_print(font_reports_take(f))
+end
 
 implement font_work_publish_slot(slot) =
     case+ slot of

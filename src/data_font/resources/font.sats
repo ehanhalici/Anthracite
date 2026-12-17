@@ -58,6 +58,10 @@ fun font_count(f: !Font, k: WorkCount): void
 (* The counted work, the Font's tally left empty: the shell publishes it
    (core_runtime/work_publish.sats). *)
 fun font_tally_take(f: !Font): WorkTally
+(* One more report of the work on this Font's thread; the reports in the order they were made,
+   the Font left with none (the shell logs them, core_runtime/work_publish.sats). *)
+fun font_report(f: !Font, x: WorkReport): void
+fun font_reports_take(f: !Font): WorkReports
 (* A face reads no file: a face built into the program (an embedded reference) needs no
    request (font_face_need is None), a file face is the shell's answer to font_face_need
    (core_runtime/font_files.sats). A face file outside the accepted size window, missing or

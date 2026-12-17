@@ -511,6 +511,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     rapor bir sonraki karenin sonunda basılır.
   - Uygulamanın kendi `Cache`'i dışındaki önbellekler (öz testler, testler) raporlarını basmaz;
     `cache_free` onları siler.
+- **Satır kırmanın günlükleri Font'un rapor listesinde (2026-12-18, kullanıcı kararı):** `visual_wrap`'ın
+  beş günlüğü (iki `line too long for break tables`, `row table full ...`, `visual_shaped ... broken_row`,
+  `visual_shaped ... reason=<neden>`) artık çalışan iş parçacığının `Font`'una `WorkReport` olarak yazılır
+  (`font_report`). Kabuk sayaçları aktardığı yerde (`font_work_publish`: işçide iş bitince, ana iş
+  parçacığında olay boşaltmanın ve karenin sonunda) aynı metinle, oluştukları sırayla basar.
+  - Günlükteki yerleri değişti: oluştukları anda değil, o aktarma noktasında görünürler.
+  - Aktarma çağırmayan testlerin raporları basılmaz; `font_free` onları siler.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

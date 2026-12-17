@@ -27,3 +27,23 @@ fun work_tally_zero():<> WorkTally
 
 (* The tally with one more of k. *)
 fun work_tally_count(t: WorkTally, k: WorkCount):<> WorkTally
+
+(* What a pure module found wrong while it worked, kept on the Font of its thread with the tally
+   (font_report, font_reports_take) until the shell logs it (core_runtime/work_publish.sats) with
+   the text the module logged itself before. *)
+datavtype WorkReport =
+    | ReportWrapKeptOneRow of ()
+    | ReportWrapStoredUnwrapped of ()
+    | ReportRowsFull of ()
+    | ReportBrokenRow of (int)
+    | ReportShapedRefused of (string, int)
+
+datavtype WorkReportList(int) =
+    | WorkReportsNil(0) of ()
+    | {n:nat} WorkReportsCons(n + 1) of (WorkReport, WorkReportList(n))
+
+vtypedef WorkReports = [n:nat] WorkReportList(n)
+
+fun work_reports_free{n:nat}(xs: WorkReportList(n)): void
+(* xs, newest first, turned to the order the reports were made. *)
+fun work_reports_in_order{n:nat}(xs: WorkReportList(n)): WorkReportList(n)

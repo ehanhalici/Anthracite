@@ -201,6 +201,7 @@ fun visual_shaped_dispose(shaped: VisualShaped): void
 fun visual_shaped_count(shaped: !VisualShaped): [n:nat] int(n)
 (* Records rows (relative to `a`) and the paragraph of `line`. *)
 fun visual_shaped_add(
+    f: !Font,
     shaped: &VisualShaped >> _,
     line: I32,
     a: I32,
@@ -213,6 +214,7 @@ fun visual_shaped_add(
    rebuilt only when a line takes rows (count > 0; the caller marks first..last): when every
    result is for a settled line the rows, with the visual node index after them, stay. *)
 fun visual_wrap_apply{nD1,tD1:nat}(
+    f: !Font,
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     shaped: &VisualShaped >> _

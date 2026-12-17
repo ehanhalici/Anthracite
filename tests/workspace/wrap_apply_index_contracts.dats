@@ -62,7 +62,7 @@ fun shape_line(
     var complete: bool = true
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)
     val count = if complete then row_total(out) else ~1
-    val () = visual_shaped_add(shaped, input.line, input.a, out, 0, count, paragraph)
+    val () = visual_shaped_add(f, shaped, input.line, input.a, out, 0, count, paragraph)
 in
     buf_free(out)
 end
@@ -200,6 +200,7 @@ end
 (* The second result set spliced in as background_parallel does: rows marked only when a
    line took rows, then the next frame's layout under the same key. *)
 fun background_apply{nD1,tD1:nat}(
+    f: !Font,
     d: !DocOf(nD1, tD1),
     lh: PxSumNat,
     mode: ViewMode,
@@ -215,7 +216,7 @@ in
         end
     | ~Some_vt(rows0) => let
             var rows = rows0
-            val wrapped = visual_wrap_apply(d, rows, shaped)
+            val wrapped = visual_wrap_apply(f, d, rows, shaped)
             val () = doc_visual_put(d, Some_vt(rows))
             val () =
                 if wrapped.count > 0 then
@@ -270,14 +271,14 @@ fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = l
     val () = visual_rows_dispose(previous)
     var first = first_half(f, d, rows)
     var again = first_half(f, d, rows)
-    val placed = visual_wrap_apply(d, rows, first)
+    val placed = visual_wrap_apply(f, d, rows, first)
     val () = visual_shaped_dispose(first)
     val pending = visual_rows_pending(rows)
     val () = doc_visual_put(d, Some_vt(rows))
     val lh = font_document_line_px(f, font_line_h(f))
     val () = layout_full(d, lh, mode)
     val built = doc_visual_node_bottom(d, 0)
-    val applied = background_apply(d, lh, mode, again)
+    val applied = background_apply(f, d, lh, mode, again)
     val () = visual_shaped_dispose(again)
     (* the case needs lines taken first, lines still pending and an index to keep *)
     val setup = test_miss(placed.count > 0) + test_miss(pending > 0) + test_miss(built.found)
@@ -296,7 +297,7 @@ fun checked{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), mode: ViewMode): Nat = l
     val kept = index_errors(d, lh, mode, applied)
     (* then the lines still pending take rows: the rows are marked and the index rebuilt *)
     var rest = rest_shaped(f, d)
-    val taken = background_apply(d, lh, mode, rest)
+    val taken = background_apply(f, d, lh, mode, rest)
     val () = visual_shaped_dispose(rest)
     val rebuilt = test_miss(taken > 0) + index_errors(d, lh, mode, taken)
     val errors = setup + kept + rebuilt

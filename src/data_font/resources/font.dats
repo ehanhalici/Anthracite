@@ -127,7 +127,9 @@ datavtype Font_ =
         primary_path = Buf,
         fallback_path = Buf,
         (* the work counted on this Font's thread, until the shell publishes it *)
-        tally = WorkTally
+        tally = WorkTally,
+        (* the reports of the same work, newest first *)
+        reports = WorkReports
     }
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)

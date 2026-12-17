@@ -257,6 +257,7 @@ fun info_get{c,i,f:nat | 16 * (i + 1) <= c; c <= SZ_MAX; f < 4}(
 
 (* Paragraphs are listed newest first: the head of a list of n is record n - 1. *)
 fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
+    f: !Font,
     count: int(n),
     rows: !Buf,
     info: !BufN(c),
@@ -268,6 +269,7 @@ fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
     | ~WrapParagraphsCons(paragraph, rest) => let
             val i = count - 1
             val () = visual_shaped_add(
+                f,
                 shaped,
                 info_get(info, i, WRAP_RESULT_LINE),
                 info_get(info, i, WRAP_RESULT_START),
@@ -277,13 +279,13 @@ fun add_records{c,n:nat | 16 * n <= c; c <= SZ_MAX} .<n>. (
                 paragraph
             )
         in
-            add_records(i, rows, info, rest, shaped)
+            add_records(f, i, rows, info, rest, shaped)
         end
 
 fun same_stamp(a: WrapStamp, b: WrapStamp): bool =
     a.document = b.document andalso ieq(a.build, b.build)
 
-fun absorb(result: WrapResult, stamp: WrapStamp, shaped: &VisualShaped >> _): void = let
+fun absorb(f: !Font, result: WrapResult, stamp: WrapStamp, shaped: &VisualShaped >> _): void = let
     val+ ~WrapResult(made, rows, info, paragraphs, count, status) = result
     val () =
         if ine(status, WRAP_STATUS_OK) then
@@ -292,7 +294,7 @@ fun absorb(result: WrapResult, stamp: WrapStamp, shaped: &VisualShaped >> _): vo
             ()
     val () =
         if same_stamp(made, stamp) then
-            add_records(count, rows, info, paragraphs, shaped)
+            add_records(f, count, rows, info, paragraphs, shaped)
         else
             paragraphs_dispose(paragraphs)
     val () = buf_free(rows)
@@ -301,6 +303,7 @@ in
 end
 
 fun drain{n:nat} .<n>. (
+    f: !Font,
     left: int(n),
     worker: int,
     stamp: WrapStamp,
@@ -313,13 +316,14 @@ fun drain{n:nat} .<n>. (
     else let
         val result = wrap_result_take(worker)
         val () = wrap_received(worker)
-        val () = absorb(result, stamp, shaped)
+        val () = absorb(f, result, stamp, shaped)
     in
-        drain(left - 1, worker, stamp, shaped)
+        drain(f, left - 1, worker, stamp, shaped)
     end
 
 (* Workers w - left .. w - 1 are left to drain, in order. *)
 fun collect{w,n:nat | n <= w} .<n>. (
+    f: !Font,
     left: int(n),
     workers: int(w),
     stamp: WrapStamp,
@@ -328,9 +332,9 @@ fun collect{w,n:nat | n <= w} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = drain(WRAP_RESULTS_PER_FRAME, workers - left, stamp, shaped)
+        val () = drain(f, WRAP_RESULTS_PER_FRAME, workers - left, stamp, shaped)
     in
-        collect(left - 1, workers, stamp, shaped)
+        collect(f, left - 1, workers, stamp, shaped)
     end
 
 (* ---- main side: dispatch ---- *)
@@ -551,8 +555,8 @@ implement visual_wrap_parallel_step(f, d, rows, below) = let
     val stamp = stamp_of(f, d, rows)
     var shaped = visual_shaped_make(doc_nlines(d))
     val workers = workers_count()
-    val () = collect(workers, workers, stamp, shaped)
-    val wrapped = visual_wrap_apply(d, rows, shaped)
+    val () = collect(f, workers, workers, stamp, shaped)
+    val wrapped = visual_wrap_apply(f, d, rows, shaped)
     val () = visual_shaped_dispose(shaped)
     val cursor = wrap_plan(stamp.document, stamp.build, below)
     val sent = dispatch_from(workers, f, d, rows, stamp, cursor)

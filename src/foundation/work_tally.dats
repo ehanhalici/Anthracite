@@ -64,3 +64,32 @@ implement work_tally_count(t, k) =
             embed_misses = t.embed_misses,
             media_index_builds = t.media_index_builds + 1u
         }
+
+fun report_free(x: WorkReport): void =
+    case+ x of
+    | ~ReportWrapKeptOneRow() => ()
+    | ~ReportWrapStoredUnwrapped() => ()
+    | ~ReportRowsFull() => ()
+    | ~ReportBrokenRow(v) => ()
+    | ~ReportShapedRefused(reason, line) => ()
+
+fun reports_free{n:nat} .<n>. (xs: WorkReportList(n)): void =
+    case+ xs of
+    | ~WorkReportsNil() => ()
+    | ~WorkReportsCons(x, rest) => let
+            val () = report_free(x)
+        in
+            reports_free(rest)
+        end
+
+implement work_reports_free{n}(xs) = reports_free(xs)
+
+fun reports_reverse{n,m:nat} .<n>. (
+    rest: WorkReportList(n),
+    done: WorkReportList(m)
+): WorkReportList(n + m) =
+    case+ rest of
+    | ~WorkReportsNil() => done
+    | ~WorkReportsCons(x, more) => reports_reverse(more, WorkReportsCons(x, done))
+
+implement work_reports_in_order{n}(xs) = reports_reverse(xs, WorkReportsNil())

@@ -80,7 +80,8 @@ implement font_open() =
         source_id = 0,
         primary_path = buf_make(0),
         fallback_path = buf_make(0),
-        tally = work_tally_zero()
+        tally = work_tally_zero(),
+        reports = WorkReportsNil()
     })
 
 fun release_fallback(file: Option_vt(Buf)): void =
@@ -131,6 +132,7 @@ implement font_free(f) = let
     val () = bufn_free(s.ends)
     val () = bufn_free(s.edges)
     val () = bufn_free(s.cff_stk)
+    val () = work_reports_free(s.reports)
 in
     bufn_free(s.cov)
 end
@@ -151,6 +153,25 @@ implement font_tally_take(f) =
         in
             fold@(f);
             t
+        end
+
+implement font_report(f, x) =
+    case+ f of
+    | @FONT(s) => let
+            val held = s.reports
+            val () = s.reports := WorkReportsCons(x, held)
+        in
+            fold@(f)
+        end
+
+implement font_reports_take(f) =
+    case+ f of
+    | @FONT(s) => let
+            val held = s.reports
+            val () = s.reports := WorkReportsNil()
+        in
+            fold@(f);
+            work_reports_in_order(held)
         end
 
 implement font_release(slot) =
