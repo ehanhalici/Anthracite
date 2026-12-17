@@ -1,5 +1,16 @@
 staload "data_font/text/font_text_draw.sats"
 
+(* The text of an escape starts after its backslash; a node that starts outside the text keeps
+   its start. *)
+fun escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32): I32 =
+    case+ text_ix(doc_text_len(d), st) of
+    | @{found = false, at = _} => st
+    | @{found = true, at = q} => let
+            prval () = doc_bounds(d)
+        in
+            q + 1
+        end
+
 fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
@@ -33,10 +44,10 @@ in
     else let
         val st = (
             if is_read andalso is_kind(k, KEscape) then
-                iadd(st0, 1)
+                escape_text_start(d, st0)
             else
                 st0
-        )
+        ): I32
         val en = doc_node_end_at(d, i)
         val p_k = parent_kind(d, i)
     in

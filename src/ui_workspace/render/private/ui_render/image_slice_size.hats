@@ -258,6 +258,29 @@ fun embedded_target{nD1,tD1:nat}(
     | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
     | EmbedAnchored() => doc_resolve_anchor(d, anchor)
 
+(* The line of the last byte of [start, finish), or of start when that is empty. *)
+fun target_last_line{nD1,tD1:nat}{s,f:nat}(
+    d: !DocOf(nD1, tD1),
+    start: int(s),
+    finish: int(f)
+): [l:nat | l < DOC_LINE_MAX] int(l) =
+    if finish > start then
+        doc_line_of(d, finish - 1)
+    else
+        doc_line_of(d, start)
+
+fun target_height{nD1,tD1:nat}{s,f:nat}(
+    d: !DocOf(nD1, tD1),
+    start: int(s),
+    finish: int(f),
+    lh: PxSumNat
+): WindowH = let
+    val first = doc_line_of(d, start)
+    val last = target_last_line(d, start, finish)
+in
+    max(lh, docpx_offset(doc_line_top(d, last) + doc_line_extent(d, last), doc_line_top(d, first)))
+end
+
 fun embedded_target_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     target: AnchorTarget,
@@ -266,13 +289,16 @@ fun embedded_target_height{nD1,tD1:nat}(
     if not(target.found) then
         lh
     else let
-        val first = doc_line_of(d, target.start)
-        val last = doc_line_of(d, imax(target.start, isub(target.finish, 1)))
+        prval () = doc_bounds(d)
+        val reach = doc_text_len(d) + 1
     in
-        max(
-            lh,
-            docpx_offset(doc_line_top(d, last) + doc_line_extent(d, last), doc_line_top(d, first))
-        )
+        (* a target that does not lie in the text spans no lines *)
+        case+ text_ix(reach, target.start) of
+        | @{found = false, at = _} => lh
+        | @{found = true, at = a} =>
+            case+ text_ix(reach, target.finish) of
+            | @{found = false, at = _} => lh
+            | @{found = true, at = b} => target_height(d, a, b, lh)
     end
 
 fun embedded_content_height{nD1,tD1:nat}(

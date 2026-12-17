@@ -105,16 +105,8 @@ fun convert_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
 in
     if cmd_end > p then let
         var cbuf: Buf = buf_make(CONVERT_CMD_CBUF_INITIAL_BYTES)
-        val clen = doc_slice_buf(d, p, cmd_end, cbuf, 31)
-        val fitted = buf_set_len_checked(cbuf, clen)
-        val next_p: [q:int | p <= q; q <= e] int(q) =
-            if fitted then
-                convert_named_cmd(d, cmd_end, cbuf, en, out)
-            else let
-                val () = println!("event=convert_cmd status=failed reason=length_outside_capacity")
-            in
-                cmd_end
-            end
+        val () = doc_slice_head(d, p, cmd_end, 31, cbuf)
+        val next_p = convert_named_cmd(d, cmd_end, cbuf, en, out)
         val () = buf_free(cbuf)
     in
         next_p
@@ -340,9 +332,16 @@ fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
     | @{found = true, at = x} => let
             val st = doc_node_start_at(d, x)
         in
-            case+ doc_byte_in(d, iadd(st, 1), iadd(st, 3)) of
-            | @{found = true, at = b} => b
+            (* a box that starts outside the text has no status byte *)
+            case+ text_ix(doc_text_len(d), st) of
             | @{found = false, at = _} => CHAR_SPACE
+            | @{found = true, at = q} => let
+                    prval () = doc_bounds(d)
+                in
+                    case+ doc_byte_in(d, q + 1, q + 3) of
+                    | @{found = true, at = b} => b
+                    | @{found = false, at = _} => CHAR_SPACE
+                end
         end
 
 (* The list item a node sits in: the node itself or its nearest ancestor KLi, or ~1. A parent

@@ -158,13 +158,18 @@ in
     px_cut(docpx_rows(container_depth(d, i), step))
 end
 
-(* The colour of a callout title leaf (the type shown as the title, or the title
-   text); found=false for any other leaf. *)
+(* The colour of a callout title leaf (the type shown as the title, or the title text); found
+   is false for any other leaf. *)
+typedef TitleColor = [b:bool] @{
+    found = bool(b),
+    color = uint
+}
+
 fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind
-): @{found = bool, color = uint} =
+): TitleColor =
     if not(is_kind(k, KInfo) orelse is_kind(k, KText)) then
         @{found = false, color = 0u}
     else if is_kind(parent_kind(d, i), KCalloutHead) then let

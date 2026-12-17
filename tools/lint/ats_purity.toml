@@ -283,7 +283,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/parallel" = 3
 "src/search/results" = 2
 "src/ui_workspace/common" = 2
-"src/ui_workspace/render" = 9
+"src/ui_workspace/render" = 7
 "src/ui_workspace/search" = 1
 "src/ui_workspace/tabs" = 2
 "src/ui_workspace/tree" = 1
@@ -362,7 +362,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 1
 "src/search" = 2
 "src/ui_workspace/application" = 8
-"src/ui_workspace/render" = 1
+"src/ui_workspace/render" = 0
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
@@ -371,7 +371,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/tables" = 2
 "src/data_text/bidi" = 1
 "src/ingress" = 2
-"src/ui_workspace/render" = 3
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of), typed in the
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
@@ -411,7 +410,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 1
 "src/ui_workspace/application" = 3
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 5
+"src/ui_workspace/render" = 0
 "src/ui_workspace/tabs" = 2
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
@@ -447,7 +446,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 9
 "src/ui_workspace/application" = 57
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 8
+"src/ui_workspace/render" = 4
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/visual" = 2
 "src/ui_workspace/widgets" = 1

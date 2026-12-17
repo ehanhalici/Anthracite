@@ -82,24 +82,29 @@ in
     end
 end
 
+(* The node a click picks: the one under it, or with extend on the node the selection
+   already holds, when that is a node of this parent. *)
 fun selection_node{nD1,tD1:nat}(
     cache: !Cache,
     parent: !DocOf(nD1, tD1),
     fallback: int,
     extend: Toggle
-): int =
+): NodeIxRead(nD1) = let
+    val nn = doc_node_count(parent)
+in
     if is_off(extend) then
-        fallback
+        node_ix(nn, fallback)
     else
         case+ selection_info(cache) of
-        | ~None_vt() => ~1
+        | ~None_vt() => node_ix(nn, ~1)
         | ~Some_vt(info) =>
             if info.parent = doc_identity(parent)
                 andalso ieq(info.parentVersion, doc_parse_generation(parent))
             then
-                info.node
+                node_ix(nn, info.node)
             else
-                ~1
+                node_ix(nn, ~1)
+end
 
 (* An embed box as clicks see it: the text starts at y, the child document is cached at width and
    laid out at textw. *)
@@ -398,23 +403,22 @@ fun select_document{nD1,tD1:nat}(
           ~Some_vt(x) => x
         | ~None_vt() => ~1
     )
-    val node = selection_node(cache, parent, hit, extend)
 in
-    case+ node_ix(doc_node_count(parent), node) of
+    case+ selection_node(cache, parent, hit, extend) of
     | @{found = false, at = _} => false
     | @{found = true, at = nx} =>
         if not(is_kind(doc_node_kind_at(parent, nx), KEmbed)) then
             false
         else let
             val box = embed_hit_box(f, r, parent, nx, ox, width, UI_TOPBAR_HEIGHT, scroll, lh)
-            val (shown, relative, full, anchor) = resolve_embed_paths(parent, node, vault, cache)
+            val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
             val selected =
                 if igt(buf_len(shown), 0) then
                     select_path(
                         f,
                         r,
                         parent,
-                        node,
+                        nx,
                         anchor,
                         shown,
                         box,
