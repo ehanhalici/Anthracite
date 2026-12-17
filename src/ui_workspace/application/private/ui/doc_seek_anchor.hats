@@ -59,9 +59,9 @@ fun doc_jump_if{nD1,tD1:nat}(
 
 (* In place: the jump lands on cell idx (its scroll is updated); past the end
    nothing happens. *)
-fun tabs_jump_anchor_at{n:nat} .<n>. (
+fun tabs_jump_anchor_at{n,i:nat} .<n>. (
     pf: !Ingress | ts: &TabList(n) >> TabList(n),
-    idx: int,
+    idx: int(i),
     anchor: &Buf >> _
 ): void =
     case+ ts of
@@ -69,14 +69,14 @@ fun tabs_jump_anchor_at{n:nat} .<n>. (
     | @TCons(doc, path, title, sc, rest) => let
             val nsc = doc_jump_if(pf | doc, anchor, sc, toggle_of(ieq(idx, 0)))
         in
-            if ieq(idx, 0) then let
+            if idx = 0 then let
                 val () = buffer_preserve(anchor)
                 val () = sc := nsc
                 prval () = fold@(ts)
             in
                 ()
             end else let
-                val () = tabs_jump_anchor_at(pf | rest, isub(idx, 1), anchor)
+                val () = tabs_jump_anchor_at(pf | rest, arith_sub(idx, 1), anchor)
                 prval () = fold@(ts)
             in
                 ()
@@ -84,10 +84,16 @@ fun tabs_jump_anchor_at{n:nat} .<n>. (
         end
 
 fun tabs_jump_anchor(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _): Tabs = let
-    var cells = ts
-    val () = tabs_jump_anchor_at(pf | cells, idx, anchor)
+    val i = tab_ix(idx)
 in
-    cells
+    if i < 0 then
+        ts
+    else let
+        var cells = ts
+        val () = tabs_jump_anchor_at(pf | cells, i, anchor)
+    in
+        cells
+    end
 end
 
 fun wiki_target_prep{nD1,tD1:nat}(
@@ -226,9 +232,9 @@ in
     end
 end
 
-fun tabs_wiki_prep_walk{n:nat} .<n>. (
+fun tabs_wiki_prep_walk{n,i:nat} .<n>. (
     pf: !Ingress | ts: !TabList(n),
-    idx: int,
+    idx: int(i),
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
@@ -236,10 +242,10 @@ fun tabs_wiki_prep_walk{n:nat} .<n>. (
     case+ ts of
     | TNil() => ~1
     | TCons(doc, path, title, sc, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             tabs_wiki_prep_here(pf | doc, vault, anchor, shown)
         else
-            tabs_wiki_prep_walk(pf | rest, isub(idx, 1), vault, anchor, shown)
+            tabs_wiki_prep_walk(pf | rest, arith_sub(idx, 1), vault, anchor, shown)
 
 fun tabs_wiki_prep(
     pf: !Ingress | ts: !Tabs,
@@ -247,7 +253,14 @@ fun tabs_wiki_prep(
     vault: !Buf,
     anchor: &Buf >> _,
     shown: &Buf >> _
-): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = tabs_wiki_prep_walk(pf | ts, idx, vault, anchor, shown)
+): [r:int | ~2 <= r; r <= SZ_MAX] int(r) = let
+    val i = tab_ix(idx)
+in
+    if i >= 0 then
+        tabs_wiki_prep_walk(pf | ts, i, vault, anchor, shown)
+    else
+        arith_neg(1)
+end
 
 fun tabs_jump_anchor_if(pf: !Ingress | ts: Tabs, idx: int, anchor: &Buf >> _, alen: int): Tabs =
     if igt(alen, 0) then

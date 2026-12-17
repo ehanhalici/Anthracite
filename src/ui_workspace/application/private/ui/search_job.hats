@@ -95,9 +95,10 @@ in
             end
 end
 
-fun append_search_document{n:nat} .<n>. (
+(* The document of tab index. *)
+fun append_search_document{n,i:nat} .<n>. (
     tabs: !TabList(n),
-    index: int,
+    index: int(i),
     pattern: !LiteralPattern,
     hits: &Buf >> _,
     meta: &Buf >> _,
@@ -107,8 +108,8 @@ fun append_search_document{n:nat} .<n>. (
     case+ tabs of
     | TNil() => @{matches = 0, truncated = false}
     | TCons(doc, path, title, scroll, rest) =>
-        if igt(index, 0) then
-            append_search_document(rest, isub(index, 1), pattern, hits, meta, jumps, rows)
+        if index > 0 then
+            append_search_document(rest, arith_sub(index, 1), pattern, hits, meta, jumps, rows)
         else let
             var source: Buf = buf_make(doc_text_len(doc))
             val length = doc_text_len(doc)
@@ -167,9 +168,12 @@ fun search_with_pattern{b:bool}(
     case+ slot of
     | None_vt() => @{matches = 0, truncated = true}
     | Some_vt(pattern) =>
-        if ieq(scope, SEARCH_SCOPE_DOCUMENT) then
-            append_search_document(tabs, document, pattern, hits, meta, jumps, rows)
-        else
+        if ieq(scope, SEARCH_SCOPE_DOCUMENT) then let
+            val i = tab_ix(document)
+            val index = (if i >= 0 then i else 0): intGte(0)
+        in
+            append_search_document(tabs, index, pattern, hits, meta, jumps, rows)
+        end else
             append_search_file(pf | files, paths, tabs, pattern, file, hits, meta, jumps, rows)
 
 fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let

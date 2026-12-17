@@ -116,9 +116,12 @@ end
 fun exec_copy(s: &App_record >> _, fx: &MouseEffects >> _, ts: Tabs, idx: int): Tabs = let
     val () = copy_if(ts, idx, s.clip, On)
     val fallback = ieq(buf_len(s.clip), 0) andalso ige(s.hiti, 0)
+    val i = tab_ix(idx)
     val () =
-        if fallback then
-            copy_fallback_node_walk(ts, idx, s.hiti, s.clip)
+        if not(fallback) then
+            ()
+        else if i >= 0 then
+            copy_fallback_node_walk(ts, i, s.hiti, s.clip)
         else
             ()
     val () = fx.own_selection := On

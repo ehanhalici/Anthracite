@@ -103,32 +103,38 @@ in
     note_edited(pf | doc, path, ingress_now(pf | ))
 end
 
-fun merge_apply_at{k:nat} .<k>. (
+fun merge_apply_at{k,i:nat} .<k>. (
     pf: !Ingress | ts: &TabList(k) >> TabList(k),
-    idx: int,
+    idx: int(i),
     result: !Buf
 ): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, _, _, rest) =>
-        if ieq(idx, 0) then let
+        if idx = 0 then let
             val () = merge_apply_doc(pf | doc, path, result)
             prval () = fold@(ts)
         in
             ()
         end else let
             val () = doc_touch(doc)
-            val () = merge_apply_at(pf | rest, isub(idx, 1), result)
+            val () = merge_apply_at(pf | rest, arith_sub(idx, 1), result)
             prval () = fold@(ts)
         in
             ()
         end
 
 fun merge_apply_tabs(pf: !Ingress | ts: Tabs, idx: int, result: !Buf): Tabs = let
-    var cells = ts
-    val () = merge_apply_at(pf | cells, idx, result)
+    val i = tab_ix(idx)
 in
-    cells
+    if i < 0 then
+        ts
+    else let
+        var cells = ts
+        val () = merge_apply_at(pf | cells, i, result)
+    in
+        cells
+    end
 end
 
 fun merge_tab_postpone{k,i:nat} .<k>. (ts: !TabList(k), idx: int(i)): void =

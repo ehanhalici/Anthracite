@@ -537,16 +537,16 @@ fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >
                 println!("event=copy_node_span status=failed reason=length_outside_capacity")
         end
 
-fun copy_fallback_node_walk{n:nat} .<n>. (
+fun copy_fallback_node_walk{n,i:nat} .<n>. (
     ts: !TabList(n),
-    idx: int,
+    idx: int(i),
     ni: int,
     dst: &Buf >> _
 ): void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) =>
-        if ieq(idx, 0) then
+        if idx = 0 then
             copy_node_span_here(doc, ni, dst)
         else
-            copy_fallback_node_walk(rest, isub(idx, 1), ni, dst)
+            copy_fallback_node_walk(rest, arith_sub(idx, 1), ni, dst)

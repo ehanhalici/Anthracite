@@ -188,18 +188,18 @@ fun erase_or_touch(doc: &Doc >> Doc, idx: int, ni: int): void =
         touch_here(doc)
 
 (* In place: deletes node ni of tab idx; the tabs before it are touched. *)
-fun del_node_walk{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, ni: int): void =
+fun del_node_walk{n,i:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int(i), ni: int): void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) => let
             val () = erase_or_touch(doc, idx, ni)
         in
-            if ieq(idx, 0) then let
+            if idx = 0 then let
                 prval () = fold@(ts)
             in
                 ()
             end else let
-                val () = del_node_walk(rest, isub(idx, 1), ni)
+                val () = del_node_walk(rest, arith_sub(idx, 1), ni)
                 prval () = fold@(ts)
             in
                 ()
@@ -207,10 +207,16 @@ fun del_node_walk{n:nat} .<n>. (ts: &TabList(n) >> TabList(n), idx: int, ni: int
         end
 
 fun del_node(ts: Tabs, idx: int, ni: int): Tabs = let
-    var cells = ts
-    val () = del_node_walk(cells, idx, ni)
+    val i = tab_ix(idx)
 in
-    cells
+    if i < 0 then
+        ts
+    else let
+        var cells = ts
+        val () = del_node_walk(cells, i, ni)
+    in
+        cells
+    end
 end
 
 fun del_go(ts: Tabs, idx: int, ni: int, go: Toggle): Tabs =
