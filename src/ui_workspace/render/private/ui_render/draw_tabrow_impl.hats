@@ -287,16 +287,10 @@ fun draw_image_viewer_failed(
     oy: WindowY,
     pw: PxNat,
     ph: PxPos,
+    c: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    val p = buffer_c_string(path)
-    val () = log_warn_at(
-        "src/ui_workspace/render/ui_render.dats",
-        1108,
-        "VIEWER",
-        "Gorsel yuklenemedi",
-        p
-    )
+    val () = cache_report(c, ReportViewerFailed(buffer_clone(path)))
     val () = buffer_clear(scratch)
     val () = buffer_append_string(scratch, "Gorsel yuklenemedi: ")
     val () = base_name(path, scratch)
@@ -323,9 +317,9 @@ in
         if texture_is_valid(tex) then
             draw_image_viewer_tex(f, r, path, ox, oy, pw, ph, tex, wide, high, scratch)
         else
-            draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
+            draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, c, scratch)
     ) else
-        draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, scratch)
+        draw_image_viewer_failed(f, r, path, ox, oy, pw, ph, c, scratch)
 end
 
 (* The image sniff of a tab whose name does not tell: the first bytes the shell read

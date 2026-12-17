@@ -502,6 +502,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
     açıkken okunur ve hiçbir karar ona bağlı değildir. `pure_effect_calls` tablosunda visual'ın 16 çağrısı bu
     yüzden kalır.
 
+- **Render'ın çizim günlükleri kare sonunda (2026-12-17, kullanıcı kararı):** Çizim sırasında basılan dört
+  günlük (`image_upload ... no_texture`, `image_size ... requested_over_px_max`,
+  `view_geometry ... node_count_changed`, `VIEWER Gorsel yuklenemedi`) artık `Cache`'in `reports` listesine
+  `RenderReport` olarak yazılır. Kabuk `app_draw`'ın sonunda `cache_reports_take` ile alır ve aynı metinle,
+  oluştukları sırayla basar.
+  - Günlükteki yerleri değişti: çizim sırasında değil, karenin sonunda görünürler. Olay işlenirken oluşan bir
+    rapor bir sonraki karenin sonunda basılır.
+  - Uygulamanın kendi `Cache`'i dışındaki önbellekler (öz testler, testler) raporlarını basmaz;
+    `cache_free` onları siler.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

@@ -141,15 +141,22 @@ fun image_input(file: FileRead): TextFileResult =
     | ~FileMissing() => TextFileError(~1)
     | ~FileRejected(e) => TextFileError(~1)
 
-fun load_tex(file: FileRead, path: !Buf, r: !Rend, w: &ImagePx >> _, h: &ImagePx >> _): uint = let
+fun load_tex(
+    c: &Cache >> _,
+    file: FileRead,
+    path: !Buf,
+    r: !Rend,
+    w: &ImagePx >> _,
+    h: &ImagePx >> _
+): uint = let
     val im = img_open()
     val p = buffer_c_string(path)
     val ok = img_load(im, p, image_input(file))
-    (* a failed load is logged by img_load; an upload that yields no texture is logged here *)
+    (* a failed load is logged by img_load; an upload that yields no texture is reported here *)
     val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
     val tex =
         if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let
-            val () = println!("event=image_upload status=failed reason=no_texture")
+            val () = cache_report(c, ReportImageNoTexture())
         in
             uploaded
         end else
@@ -178,7 +185,7 @@ fun ensure_tex_miss(
             0u
         end
     | ~Some_vt(file) => let
-            val t = load_tex(file, path, r, w, h)
+            val t = load_tex(c, file, path, r, w, h)
             val owned = buffer_clone(path)
             val () = cache_put(c, owned, t, w, h)
         in

@@ -200,18 +200,38 @@ datavtype WorkList(n:int) =
     | WorkNil(0) of ()
     | {n:nat} WorkCons(n + 1) of (EmbedWorkState, EmbedPinsAll, WorkList(n))
 
+(* What a draw found wrong, kept in the cache until the shell logs it after the frame
+   (app_draw): the texts are the ones the draw logged itself before. *)
+datavtype RenderReport =
+    | ReportImageNoTexture of ()
+    | ReportImageSizeOver of (int, int)
+    | ReportViewNodeCount of ()
+    | ReportViewerFailed of (Buf)
+
+datavtype RenderReportList(int) =
+    | ReportsNil(0) of ()
+    | {n:nat} ReportsCons(n + 1) of (RenderReport, RenderReportList(n))
+
+vtypedef RenderReports = [n:nat] RenderReportList(n)
+
 vtypedef Cache = @{
     texts = [n:nat] TextList(n),
     embeds = [n:nat] EmbedList(n),
     selections = [n:nat] SelectList(n),
     views = [n:nat | n <= VIEWS_MAX] ViewList(n),
     work = [n:nat] WorkList(n),
-    memo = Memo
+    memo = Memo,
+    (* the newest first *)
+    reports = RenderReports
 }
 
 fun cache_empty(): Cache
 (* Frees every entry and leaves the cache as cache_empty makes it, in place. *)
 fun cache_reset(c: &Cache >> _): void
+(* The reports of the draws since the last take, in the order they were made; the cache keeps
+   none. *)
+fun cache_reports_take(c: &Cache >> _): RenderReports
+fun render_reports_free{n:nat}(xs: RenderReportList(n)): void
 
 (* A draw pass begins: now is its frame's time (read by the shell through ingress), quota its
    share of the background work (one step of the frame's embed and shaping work). *)

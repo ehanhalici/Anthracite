@@ -387,7 +387,7 @@ in
             if restored then
                 ()
             else
-                println!("event=view_geometry status=rejected reason=node_count_changed")
+                cache_report(cache, ReportViewNodeCount())
         end
     | ~Some_vt(context) =>
         case+ views_store(cache.views, path, stamp, context, geometry) of

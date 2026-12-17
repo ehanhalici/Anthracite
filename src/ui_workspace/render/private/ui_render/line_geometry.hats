@@ -65,6 +65,46 @@ fun work_free{n:nat} .<n>. (list: WorkList(n)): void =
             work_free(rest)
         end
 
+fun report_free(x: RenderReport): void =
+    case+ x of
+    | ~ReportImageNoTexture() => ()
+    | ~ReportImageSizeOver(node, height) => ()
+    | ~ReportViewNodeCount() => ()
+    | ~ReportViewerFailed(path) => buf_free(path)
+
+fun reports_free_walk{n:nat} .<n>. (xs: RenderReportList(n)): void =
+    case+ xs of
+    | ~ReportsNil() => ()
+    | ~ReportsCons(x, rest) => let
+            val () = report_free(x)
+        in
+            reports_free_walk(rest)
+        end
+
+implement render_reports_free{n}(xs) = reports_free_walk(xs)
+
+(* rest in front of done, its order turned: the newest-first list comes out oldest first. *)
+fun reports_reverse{n,m:nat} .<n>. (
+    rest: RenderReportList(n),
+    done: RenderReportList(m)
+): RenderReportList(n + m) =
+    case+ rest of
+    | ~ReportsNil() => done
+    | ~ReportsCons(x, more) => reports_reverse(more, ReportsCons(x, done))
+
+fun cache_report(c: &Cache >> _, x: RenderReport): void = let
+    val held = c.reports
+in
+    c.reports := ReportsCons(x, held)
+end
+
+implement cache_reports_take(c) = let
+    val held = c.reports
+    val () = c.reports := ReportsNil()
+in
+    reports_reverse(held, ReportsNil())
+end
+
 implement cache_empty() =
     @{
         texts = TextNil(),
@@ -72,7 +112,8 @@ implement cache_empty() =
         selections = SelectNil(),
         views = ViewNil(),
         work = WorkNil(),
-        memo = MemoNil()
+        memo = MemoNil(),
+        reports = ReportsNil()
     }
 
 implement cache_reset(c) = let
@@ -103,8 +144,10 @@ implement cache_free(c) = let
         selections = selections,
         views = views,
         work = work,
-        memo = memo
+        memo = memo,
+        reports = reports
     } = c
+    val () = render_reports_free(reports)
     val () = texts_free(texts)
     val () = embeds_free(embeds)
     val () = selections_free(selections)

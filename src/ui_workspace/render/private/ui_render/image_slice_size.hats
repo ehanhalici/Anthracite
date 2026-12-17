@@ -1,8 +1,3 @@
-(* A block (image, embed, math) whose height or requested size is past its bound: what is drawn
-   instead, logged once each time the bound height of node changes. *)
-fun block_height_rejected(what: string, reason: string, node: int, height: int): void =
-    println!("event=", what, " status=rejected reason=", reason, " node=", node, " height=", height)
-
 fun image_slice_size{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
@@ -191,6 +186,7 @@ in
 end
 
 fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
+    c: &Cache >> _,
     d: !DocOf(nD1, tD1),
     i: int(k),
     colw: PxNat,
@@ -206,7 +202,9 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     val () = if changed then doc_bump_ver(d) else ()
     val () =
         if changed andalso req.over > 0 then
-            block_height_rejected("image_size", "requested_over_px_max", i, dh)
+            (* an image whose requested size is past its bound: reported once each time the
+               bound height of the node changes *)
+            cache_report(c, ReportImageSizeOver(i, dh))
         else
             ()
     val () = media_height_put(d, i, dh)
@@ -232,7 +230,7 @@ in
         ()
     else let
         val fit = image_fit_for(c, d)
-        val column_h = bind_image_size(d, i, colw, fit, iw, ih)
+        val column_h = bind_image_size(c, d, i, colw, fit, iw, ih)
     in
         work_image_fit_saw(c, column_h)
     end

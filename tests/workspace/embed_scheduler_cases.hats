@@ -287,7 +287,8 @@ fun overscan_closure_case(f: !Font, r: !Rend, root: !Buf): Nat = let
         selections = SelectNil(),
         views = ViewNil(),
         work = WorkCons(state, EmbedPinsNil(), WorkNil()),
-        memo = MemoNil()
+        memo = MemoNil(),
+        reports = ReportsNil()
     }
     var scratch: Buf = buf_make(256)
     val () = overscan_closure_frame(f, r, d, root, cache, scratch)
@@ -365,7 +366,8 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
         selections = SelectNil(),
         views = ViewNil(),
         work = WorkCons(state, EmbedPinsNil(), WorkNil()),
-        memo = MemoNil()
+        memo = MemoNil(),
+        reports = ReportsNil()
     }
     var scratch: Buf = buf_make(256)
     val () = scheduler_frame(f, r, d, root, cache, scratch, 0)
