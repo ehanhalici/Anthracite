@@ -138,7 +138,10 @@ in
         up
 end
 
-fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): int = let
+fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+): [r:nat | r <= nD1] int(r) = let
     val p = doc_node_parent_at(d, i)
 in
     if p < 0 then
@@ -147,6 +150,12 @@ in
         container_depth_at(d, p, 0)
     else
         0
+end
+
+implement container_indent(d, i, step) = let
+    prval () = doc_bounds(d)
+in
+    px_cut(docpx_rows(container_depth(d, i), step))
 end
 
 (* The colour of a callout title leaf (the type shown as the title, or the title

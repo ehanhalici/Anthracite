@@ -1804,6 +1804,7 @@ in
             nested_link_fixture(f, r, root)
                 + unshaped_width_fixture(r)
                 + indent_cut_fixture(f, r)
+                + container_cut_fixture()
                 + nested_embeds(f, r, root)
                 + scheduler_fixture(f, r, root)
                 + inline_embed_case(f, r, root)

@@ -429,6 +429,13 @@ fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): Co
 (* An embed's box (its left bar) starts this far right of the column of document d: the width of
    the spaces before it on its line, cut at PX_MAX (farther right than any window reaches). *)
 fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PxNat
+(* The box of a quote or callout starts this far right of the text column: one step for each quote
+   or callout around node i, cut at PX_MAX (farther right than any window reaches). *)
+fun container_indent{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix),
+    step: PxNat
+): PxNat
 fun embed_text_x{x:int | x <= TEXT_X_MAX(EMBED_LEVEL_MAX) + PX_MAX}(
     f: !Font,
     box_x: int(x)

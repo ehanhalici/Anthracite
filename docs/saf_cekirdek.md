@@ -444,6 +444,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - İç içe gömmede her düzey x'i en çok 2 * `PX_MAX` sağa taşır. Düzey (`EMBED_LEVEL_MAX` = 8) görünümün ve isabet
     kutusunun tipindedir (`ReadViewAt(l)`, `EmbedHitBoxAt(l)`), bu yüzden başka kesme gerekmez.
   - Düzey artık belgeden okunmaz, çizimle birlikte taşınır: sekme 0, önizleme 1, gömülü not bir fazlası.
+- **Alıntı ve callout kutusunun girintisi 2^24 pikselde kesilir (2026-12-17, kullanıcı onaylı sınır):** Kutu,
+  kendisini saran her alıntı ve callout için bir girinti kadar sağa kayar; bu kayma en çok `PX_MAX`
+  (`container_indent`). Önceden derinlik çarpı girintinin `int`'e sığdığı kanıtlı değildi. Sınırın altında
+  çizim aynı.
 - **Birleştirme penceresinin içeriği 2^30 pikselde kesilir (2026-12-17, kullanıcı onaylı sınır):** Satır sayısı,
   parçaların yeri ve boyu, toplam ve kaydırma `WindowH`. Aşan yer o sınırda durur (`merge_place_after`,
   `merge_rows_add`); sınırdan sonraki satırlara kaydırılamaz. Önceden toplam 2^31'i aşınca süreç duruyordu.

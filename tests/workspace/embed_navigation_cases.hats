@@ -208,6 +208,38 @@ in
     indent
 end
 
+(* The widest container_indent of the nodes of d from i on. *)
+fun widest_container{n,t:nat}{i:nat | i <= n} .<n-i>. (
+    d: !DocOf(n, t),
+    n: int(n),
+    i: int(i),
+    step: PxNat,
+    widest: int
+): int =
+    if i >= n then
+        widest
+    else
+        widest_container(d, n, i + 1, step, imax(widest, container_indent(d, i, step)))
+
+(* The text inside four quotes is four steps in: 4 * 10 px, just PX_MAX at a quarter of it per
+   step, and cut there when the steps are wider. *)
+fun container_cut_fixture(): Nat = let
+    var source: Buf = buf_make(64)
+    val () = buffer_append_string(source, "> > > > deep\n")
+    val length = buf_len(source)
+    var d: Doc = doc_open()
+    val () = doc_insert_buf(d, source, length)
+    val () = buf_free(source)
+    val n = doc_node_count(d)
+    val near = widest_container(d, n, 0, 10, 0)
+    val edge = widest_container(d, n, 0, 4194304, 0)
+    val far = widest_container(d, n, 0, 16777216, 0)
+    val () = doc_free(d)
+    val () = println!("event=container_indent near=", near, " edge=", edge, " far=", far)
+in
+    test_miss(ieq(far, PX_MAX_VALUE) andalso ieq(edge, PX_MAX_VALUE) andalso ieq(near, 40))
+end
+
 (* A box's indent is the width of the tabs and spaces before it (a tab is four columns), cut at
    PX_MAX however many there are: at this size half a million tabs are wider than that. *)
 fun indent_cut_fixture(f: !Font, r: !Rend): Nat = let

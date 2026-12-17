@@ -75,7 +75,7 @@ in
 end
 
 (* The width of two spaces: the indent a nested quote or callout is drawn at. *)
-fun indent_width(f: !Font, r: !Rend, scratch: &Buf >> _): int = let
+fun indent_width(f: !Font, r: !Rend, scratch: &Buf >> _): PxNat = let
     val () = buffer_clear(scratch)
     val () = buffer_append_string(scratch, "  ")
     val slen = buf_len(scratch)
@@ -93,17 +93,17 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     h: int,
     lh: PxSumNat,
     colw: PxNat,
-    iw: int
+    iw: PxNat
 ): void =
     if is_kind(k, KQuote) then let
-        val x0 = iadd(colx - 8, imul(container_depth(d, i), iw))
+        val x0 = colx - 8 + container_indent(d, i, iw)
     in
         rend_rect(r, x0, y, 3, imax(h, lh), col_quote())
     end else if is_kind(k, KCallout) then let
-        val x0 = iadd(colx - 8, imul(container_depth(d, i), iw))
+        val x0 = colx - 8 + container_indent(d, i, iw)
         val hh = imax(h, lh)
         (* clamp: in a narrow pane a deeply nested callout starts past the column end and has no width *)
-        val () = rend_rect(r, x0, y, imax(0, isub(colx + colw, x0)), hh, callout_tint(d, i))
+        val () = rend_rect(r, x0, y, max(0, colx + colw - x0), hh, callout_tint(d, i))
     in
         rend_rect(r, x0, y, 3, hh, callout_color(d, i))
     end else if is_kind(k, KFm) then
@@ -217,7 +217,7 @@ in
                 indent_width(f, r, scratch)
             else
                 0
-        )
+        ): PxNat
     in
         draw_container_box(r, d, i, k, view.column.x, y, h, view.lh, view.column.w, iw)
     end
