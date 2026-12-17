@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 
+staload "data_text/caret/caret_step.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
@@ -216,3 +217,43 @@ implement cmd_caret_effect(k) =
     | CMD_PARA_DOWN() => CaretFollows()
     | CMD_SELECT_PARA_UP() => CaretFollows()
     | CMD_SELECT_PARA_DOWN() => CaretFollows()
+
+implement cmd_caret_motion(k) =
+    if is_cmd(k, CMD_CARET_LEFT) then
+        Some_vt(move_by(StepLeft))
+    else if is_cmd(k, CMD_CARET_RIGHT) then
+        Some_vt(move_by(StepRight))
+    else if is_cmd(k, CMD_WORD_LEFT) then
+        Some_vt(move_by(StepWordLeft))
+    else if is_cmd(k, CMD_WORD_RIGHT) then
+        Some_vt(move_by(StepWordRight))
+    else if is_cmd(k, CMD_DOC_START) then
+        Some_vt(move_by(StepTextStart))
+    else if is_cmd(k, CMD_DOC_END) then
+        Some_vt(move_by(StepTextEnd))
+    else if is_cmd(k, CMD_SELECT_LEFT) then
+        Some_vt(select_by(StepLeft))
+    else if is_cmd(k, CMD_SELECT_RIGHT) then
+        Some_vt(select_by(StepRight))
+    else if is_cmd(k, CMD_SELECT_WORD_LEFT) then
+        Some_vt(select_by(StepWordLeft))
+    else if is_cmd(k, CMD_SELECT_WORD_RIGHT) then
+        Some_vt(select_by(StepWordRight))
+    else if is_cmd(k, CMD_SELECT_DOC_START) then
+        Some_vt(select_by(StepTextStart))
+    else if is_cmd(k, CMD_SELECT_DOC_END) then
+        Some_vt(select_by(StepTextEnd))
+    else
+        None_vt()
+
+implement cmd_caret_cut(k) =
+    if is_cmd(k, CMD_BACKSPACE) then
+        Some_vt(StepLeft)
+    else if is_cmd(k, CMD_DELETE) then
+        Some_vt(StepRight)
+    else if is_cmd(k, CMD_DELETE_WORD_LEFT) then
+        Some_vt(StepWordLeft)
+    else if is_cmd(k, CMD_DELETE_WORD_RIGHT) then
+        Some_vt(StepWordRight)
+    else
+        None_vt()

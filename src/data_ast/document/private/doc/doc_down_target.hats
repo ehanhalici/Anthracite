@@ -26,148 +26,9 @@ implement doc_down_move(d) = caret_move_to(d, doc_down_target(d))
 
 implement doc_down_select(d) = d_set_caret(d, doc_down_target(d))
 
-datatype CharClass =
-      ClassBlank
-    | ClassWord
-    | ClassOther
-
-fun class_code(c: CharClass): int =
-    case+ c of
-    | ClassBlank() => 0
-    | ClassWord() => 1
-    | ClassOther() => 2
-
-fun is_class(a: CharClass, b: CharClass): bool = class_code(a) = class_code(b)
-
-fun doc_char_class(b: int): CharClass =
-    if b <= 32 then
-        ClassBlank()
-    else if (b >= 97 andalso b <= 122)
-        orelse (b >= 65 andalso b <= 90)
-        orelse (b >= 48 andalso b <= 57)
-        orelse (b >= 128)
-    then
-        ClassWord()
-    else
-        ClassOther()
-
-(* The class of the byte at p < t / right before 0 < e <= t: the byte exists by the type. *)
+(* The class of the byte at p < t. *)
 fun class_of_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): CharClass =
-    doc_char_class(doc_byte_at(d, p))
-
-(* The walks below move a position i <= t by character boundaries: back toward 0 (i is the
-   measure, doc_cp_prev moves back at least one byte) or forward toward t (t - i is the measure,
-   doc_cp_next moves forward at least one byte below t). *)
-fun blank_back{n,t:nat}{i:nat | i <= t} .<i>. (
-    d: !DocOf(n, t),
-    i: int(i)
-): [r:nat | r <= i] int(r) =
-    if i <= 0 then
-        i
-    else if is_class(class_of_byte(d, arith_sub(i, 1)), ClassBlank) then
-        blank_back(d, doc_cp_prev(d, i))
-    else
-        i
-
-fun class_back{n,t:nat}{i:nat | i <= t} .<i>. (
-    d: !DocOf(n, t),
-    i: int(i),
-    cls: CharClass
-): [r:nat | r <= i] int(r) =
-    if i <= 0 then
-        i
-    else if is_class(class_of_byte(d, arith_sub(i, 1)), cls) then
-        class_back(d, doc_cp_prev(d, i), cls)
-    else
-        i
-
-fun word_left_at{n,t:nat}{c:nat | c <= t}(d: !DocOf(n, t), c0: int(c)): [r:nat | r <= c] int(r) =
-    if c0 <= 0 then
-        0
-    else let
-        val i = blank_back(d, c0)
-    in
-        if i > 0 then
-            class_back(d, i, class_of_byte(d, arith_sub(i, 1)))
-        else
-            i
-    end
-
-fun skip_class_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
-    d: !DocOf(n, t),
-    i: int(i),
-    len: int(t),
-    cls: CharClass
-): [r:nat | i <= r; r <= t] int(r) =
-    if i >= len then
-        i
-    else if is_class(class_of_byte(d, i), cls) then
-        skip_class_run(d, doc_cp_next(d, i), len, cls)
-    else
-        i
-
-fun skip_blank_run{n,t:nat}{i:nat | i <= t} .<t-i>. (
-    d: !DocOf(n, t),
-    i: int(i),
-    len: int(t)
-): [r:nat | i <= r; r <= t] int(r) =
-    if i >= len then
-        i
-    else let
-        val b = doc_byte_at(d, i)
-    in
-        if is_class(doc_char_class(b), ClassBlank) andalso b <> CHAR_LF then
-            skip_blank_run(d, doc_cp_next(d, i), len)
-        else
-            i
-    end
-
-(* A caret at the end stays there. *)
-fun word_right_at{n,t:nat}{c:nat | c <= t}(
-    d: !DocOf(n, t),
-    c: int(c)
-): [r:nat | c <= r; r <= t] int(r) = let
-    val len = d_len(d)
-in
-    if c >= len then
-        len
-    else let
-        val cls = class_of_byte(d, c)
-    in
-        if is_class(cls, ClassBlank) then
-            skip_class_run(d, c, len, ClassBlank)
-        else
-            skip_blank_run(d, skip_class_run(d, c, len, cls), len)
-    end
-end
-
-implement doc_word_left_move(d) = let
-    val c = d_caret(d)
-    val target = word_left_at(d, c)
-in
-    caret_move_to(d, target)
-end
-
-implement doc_word_left_select(d) = let
-    val c = d_caret(d)
-    val target = word_left_at(d, c)
-in
-    d_set_caret(d, target)
-end
-
-implement doc_word_right_move(d) = let
-    val c = d_caret(d)
-    val target = word_right_at(d, c)
-in
-    caret_move_to(d, target)
-end
-
-implement doc_word_right_select(d) = let
-    val c = d_caret(d)
-    val target = word_right_at(d, c)
-in
-    d_set_caret(d, target)
-end
+    byte_class(doc_byte_at(d, p))
 
 (* The character the word selection at p starts from, in the line [ls, le): the one at p when it
    is a word, else the one before it when that is a word, else either that is not blank; ~1 when
@@ -212,7 +73,7 @@ fun word_span_start{n,t:nat}{ls,i:nat | ls <= i; i <= t} .<i-ls>. (
 ): [r:nat | r <= i] int(r) =
     if i <= ls then
         i
-    else if is_class(doc_char_class(doc_byte_at(d, i - 1)), cls) then let
+    else if is_class(byte_class(doc_byte_at(d, i - 1)), cls) then let
         val p = doc_cp_prev(d, i)
     in
         if p <= ls then
@@ -232,7 +93,7 @@ fun word_span_end{n,t:nat}{le,i:nat | i <= le; le <= t} .<le-i>. (
 ): [r:nat | r <= t] int(r) =
     if i >= le then
         i
-    else if is_class(doc_char_class(doc_byte_at(d, i)), cls) then let
+    else if is_class(byte_class(doc_byte_at(d, i)), cls) then let
         val nx = doc_cp_next(d, i)
     in
         if nx >= le then
@@ -272,48 +133,6 @@ in
             false
     end
 end
-
-implement doc_del_word_left(d) = let
-    val () = doc_record(d, OpBreak)
-    val sel = doc_selection(d)
-in
-    if sel.start < sel.finish then
-        remove_cut(d, sel.start, sel.finish)
-    else let
-        val c = d_caret(d)
-        val target = word_left_at(d, c)
-    in
-        if target < c then
-            remove_cut(d, target, c)
-        else
-            ()
-    end
-end
-
-implement doc_del_word_right(d) = let
-    val () = doc_record(d, OpBreak)
-    val sel = doc_selection(d)
-in
-    if sel.start < sel.finish then
-        remove_cut(d, sel.start, sel.finish)
-    else let
-        val c = d_caret(d)
-        val target = word_right_at(d, c)
-    in
-        if target > c then
-            remove_cut(d, c, target)
-        else
-            ()
-    end
-end
-
-implement doc_doc_start_move(d) = caret_move_to(d, 0)
-
-implement doc_doc_start_select(d) = d_set_caret(d, 0)
-
-implement doc_doc_end_move(d) = caret_move_to(d, d_len(d))
-
-implement doc_doc_end_select(d) = d_set_caret(d, d_len(d))
 
 (* nlines caret motions: the motions left are the measure. *)
 fun page_up_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =

@@ -22,9 +22,9 @@ fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
 fun selftest_delete_mid(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
-    val () = doc_left_move(d)
-    val () = doc_left_move(d)
-    val () = doc_left_move(d)
+    val () = doc_caret_step(d, move_by(StepLeft))
+    val () = doc_caret_step(d, move_by(StepLeft))
+    val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_delete(d)
     val ok = (
         if ieq(mid_bytes(d), 1) andalso ieq(span_covered(d), 1) then
@@ -55,7 +55,7 @@ fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
 fun selftest_delete_tail(): int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
-    val () = doc_left_move(d)
+    val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_delete(d)
     val ok = (
         if ieq(tail_bytes(d), 1) andalso ieq(span_covered(d), 1) then

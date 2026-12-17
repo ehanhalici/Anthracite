@@ -109,34 +109,6 @@ in
         ()
 end
 
-implement doc_backspace(d) = let
-    val () = doc_record(d, OpBreak)
-    val sel = doc_selection(d)
-in
-    if sel.start < sel.finish then
-        remove_cut(d, sel.start, sel.finish)
-    else let
-        val c = d_caret(d)
-        val p = doc_cp_prev(d, c)
-    in
-        if p < c then remove_cut(d, p, c) else ()
-    end
-end
-
-implement doc_delete(d) = let
-    val () = doc_record(d, OpBreak)
-    val sel = doc_selection(d)
-in
-    if sel.start < sel.finish then
-        remove_cut(d, sel.start, sel.finish)
-    else let
-        val c = d_caret(d)
-        val n = doc_cp_next(d, c)
-    in
-        if c < n then remove_cut(d, c, n) else ()
-    end
-end
-
 (* The position of the text nearest to i. *)
 fun text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int): [c:nat | c <= t] int(c) =
     if i < 0 then
@@ -201,34 +173,52 @@ implement doc_set_caret_move(d, i) = caret_move_to(d, text_pos(doc_text_len(d), 
 
 implement doc_set_caret_extend(d, i) = d_set_caret(d, text_pos(doc_text_len(d), i))
 
-fun doc_left_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1), keep: Toggle): [p:nat | p <= tD1] int(p) = let
-    val sel = doc_selection(d)
+(* How the caret rules read a note. *)
+fun note_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): int = doc_byte_at(d, p)
+
+fun note_back{n,t:nat}{p:nat | p <= t}(
+    d: !DocOf(n, t),
+    p: int(p)
+): [r:nat | r <= p; r == 0 || r < p] int(r) = doc_cp_prev(d, p)
+
+fun note_next{n,t:nat}{p:nat | p <= t}(
+    d: !DocOf(n, t),
+    length: int(t),
+    p: int(p)
+): [r:nat | p <= r; r <= t; p == t || p < r] int(r) = doc_cp_next(d, p)
+
+fun note_reader{n,t:nat}(d: !DocOf(n, t)): TextReader(DocOf(n, t), t) =
+    @{length = d_len(d), byte = note_byte{n,t}, back = note_back{n,t}, next = note_next{n,t}}
+
+implement doc_caret_step(d, motion) = let
+    prval () = doc_bounds(d)
+    val read = note_reader(d)
+    val caret = d_caret(d)
+    val mark = d_anchor(d)
+    val target = caret_target(d, read, motion, caret, mark)
 in
-    if is_off(keep) andalso sel.start < sel.finish then
-        sel.start
-    else
-        doc_cp_prev(d, d_caret(d))
+    case+ motion.reach of
+    | CaretMoves() => caret_move_to(d, target)
+    | CaretSelects() => d_set_caret(d, target)
 end
 
-fun doc_right_target{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    keep: Toggle
-): [p:nat | p <= tD1] int(p) = let
-    val sel = doc_selection(d)
+implement doc_cut_step(d, step) = let
+    val () = doc_record(d, OpBreak)
+    prval () = doc_bounds(d)
+    val read = note_reader(d)
+    val caret = d_caret(d)
+    val mark = d_anchor(d)
+    val cut = caret_cut(d, read, step, caret, mark)
 in
-    if is_off(keep) andalso sel.start < sel.finish then
-        sel.finish
+    if cut.start < cut.finish then
+        remove_cut(d, cut.start, cut.finish)
     else
-        doc_cp_next(d, d_caret(d))
+        ()
 end
 
-implement doc_left_move(d) = caret_move_to(d, doc_left_target(d, Off))
+implement doc_backspace(d) = doc_cut_step(d, StepLeft)
 
-implement doc_left_select(d) = d_set_caret(d, doc_left_target(d, On))
-
-implement doc_right_move(d) = caret_move_to(d, doc_right_target(d, Off))
-
-implement doc_right_select(d) = d_set_caret(d, doc_right_target(d, On))
+implement doc_delete(d) = doc_cut_step(d, StepRight)
 
 fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) =
     line_pos(d, doc_line_of(d, d_caret(d)))

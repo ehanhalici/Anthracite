@@ -295,7 +295,7 @@ end
 
 fun selftest_gap_check(d: &Doc >> Doc): int = let
     val () = put_str(d, "ab")
-    val () = doc_left_move(d)
+    val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_backspace(d)
 in
     (
@@ -307,7 +307,7 @@ in
 end
 
 fun selftest_fill_markdown(d: &Doc >> Doc): void = let
-    val () = doc_right_move(d)
+    val () = doc_caret_step(d, move_by(StepRight))
     val () = put_str(
         d,
         "\n# Baslik\n\n- madde\n- [ ] gorev\n- [x] bitti\n\n> alinti\n\n```\nkod\n```\n\n| a | b |\n| --- | --- |\n| 1 | 2 |\n\n[[Sayfa|ad]] ![[Resim.png]] #etiket/alt ==vurgu== $x$ $$y$$\n\n[^1]: not\n"

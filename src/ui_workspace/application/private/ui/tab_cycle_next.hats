@@ -191,12 +191,12 @@ fun key_editor_step{n:nat}(
     val act = is_prompt_none(s.prompt) andalso is_off(s.qfocus)
     val pr =
         if not(is_prompt_none(s.prompt)) then
-            edit_line(s.promptb, s.line_sel, s.clip, k, text)
+            edit_line(s.promptb, s.line_sel, s.clip, s.keymap, k, text)
         else
             EditNone
     val qr =
         if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then
-            edit_line(s.query, s.line_sel, s.clip, k, text)
+            edit_line(s.query, s.line_sel, s.clip, s.keymap, k, text)
         else
             EditNone
     val () = line_edit_clipboard(s, fx, pr)

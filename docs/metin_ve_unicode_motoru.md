@@ -8,6 +8,7 @@ Veri sürümü güncellemesi bu refactoring'in kapsamı dışındadır.
 |---|---|---|
 | [source](../src/data_text/source) | Kaynak akışı ve alanlar | Metin/Unicode sözleşmeleri |
 | [utf8](../src/data_text/utf8) | Katı çözümleme ve kaynak bayt aralığı | `utf8_conformance`, `utf8_flat_step` |
+| [caret](../src/data_text/caret) | İmleç adımı, kelime sınırı ve silme aralığı: not ve tek satırlık kutular için ortak | `line_edit_contracts`, `doc_text_navigation_cases` |
 | [unicode](../src/data_text/unicode) | Özellik verisi, semboller ve sıralama | `unicode_contracts`, alan retleri |
 | [grapheme](../src/data_text/grapheme) | UAX #29 grafem sınırları | `text_conformance` |
 | [word_break](../src/data_text/word_break) | Kelime sınırları | `word_conformance` |

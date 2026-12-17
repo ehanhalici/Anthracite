@@ -1,3 +1,5 @@
+staload "data_text/caret/caret_step.sats"
+
 datatype Cmd =
     | CMD_NONE
     | CMD_CARET_LEFT
@@ -70,6 +72,11 @@ datatype Cmd =
 fun cmd_code(k: Cmd): [r:nat | r <= CMD_CODE_LAST] int(r)
 fun cmd_of_code(n: int): Cmd
 fun is_cmd(a: Cmd, b: Cmd): bool
+
+(* The commands that mean the same in the note and in a one-line box: a caret motion, and a delete
+   key (what it removes when nothing is selected). *)
+fun cmd_caret_motion(k: Cmd): Option_vt(CaretMotion)
+fun cmd_caret_cut(k: Cmd): Option_vt(CaretStep)
 
 (* What a command does to the view of the document it runs on (cmd_caret_effect). *)
 datatype CaretEffect =

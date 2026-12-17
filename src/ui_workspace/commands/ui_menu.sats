@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_platform/input.sats"
+staload "ui_workspace/commands/ui_keymap.sats"
 staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/pixel.sats"
@@ -8,17 +9,18 @@ staload "foundation/pixel.sats"
 fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
 (* One key press on a line editor (prompt, query, vault path): text is what it typed (after
    the ingress text filter), empty for a key that typed nothing; sel is the editor's caret and
-   selection. Left / Right step one UTF-8 character, Home / End go to the start / end; without
-   Shift they end a selection (Left at its start, Right at its end), with Shift they move the
-   caret and keep the mark. Up / Down end a selection where the caret is. Typing and a paste go
-   in at the caret, Backspace removes the character before it, Delete the one after it; with a
-   selection all three replace or remove the selection. Ctrl+A selects all; Ctrl+C / Ctrl+X put
-   the selection in clip (EditCopied / EditCut, nothing without a selection); Ctrl+V answers
-   EditPaste. Moving the caret answers EditNone. *)
+   selection; km is the note's keymap. Caret motions (character, word, start / end), selecting
+   with them, and the delete keys (character, word) are the note's commands under the note's
+   rules (caret_step.sats, cmd_caret_motion / cmd_caret_cut); the start and end of the line are
+   those of the text. Up / Down end a selection where the caret is; Return answers EditSubmit and
+   Escape EditCancel. Typing and a paste go in at the caret in place of the selection. Select all,
+   copy and cut are commands too (EditCopied / EditCut, nothing without a selection); paste
+   answers EditPaste. Moving the caret answers EditNone. *)
 fun edit_line{n:nat}(
     b: &Buf >> Buf,
     sel: &LineSelection >> _,
     clip: &Buf >> Buf,
+    km: !Keymap,
     k: !KeyPress,
     text: !BufN(n)
 ): EditResult

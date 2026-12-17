@@ -50,6 +50,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/resources/font_paint.sats"
 staload "data_font/resources/font_document_metrics.sats"
+staload "data_text/caret/caret_step.sats"
 staload "data_ast/document/doc.sats"
 #include "support/test_doc_load.hats"
 staload "data_ast/document/doc_visual.sats"
@@ -123,7 +124,7 @@ fun rights{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1)): void =
     if left = 0 then
         ()
     else let
-        val () = doc_right_move(d)
+        val () = doc_caret_step(d, move_by(StepRight))
     in
         rights(left - 1, d)
     end

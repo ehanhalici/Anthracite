@@ -1,0 +1,168 @@
+#define ATS_DYNLOADFLAG 0
+#include "share/atspre_define.hats"
+#include "share/atspre_staload.hats"
+
+staload "data_text/caret/caret_step.sats"
+
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
+
+macdef LINE_FEED = 10
+
+implement text_span(caret, mark) =
+    if caret < mark then
+        @{start = caret, finish = mark}
+    else
+        @{start = mark, finish = caret}
+
+fun class_code(c: CharClass): int =
+    case+ c of
+    | ClassBlank() => 0
+    | ClassWord() => 1
+    | ClassOther() => 2
+
+implement is_class(a, b) = class_code(a) = class_code(b)
+
+implement byte_class(b) =
+    if b <= 32 then
+        ClassBlank()
+    else if (b >= 97 andalso b <= 122)
+        orelse (b >= 65 andalso b <= 90)
+        orelse (b >= 48 andalso b <= 57)
+        orelse (b >= 128)
+    then
+        ClassWord()
+    else
+        ClassOther()
+
+(* The walks move a position i <= t by character boundaries: back toward 0 (i is the measure) or
+   forward toward t (t - i is the measure). *)
+fun class_back{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<i>. (
+    s: !src,
+    read: TextReader(src, t),
+    i: int(i),
+    cls: CharClass
+): [r:nat | r <= i] int(r) =
+    if i <= 0 then
+        i
+    else if is_class(byte_class(read.byte(s, i - 1)), cls) then
+        class_back(s, read, read.back(s, i), cls)
+    else
+        i
+
+fun word_left{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    c: int(c)
+): [r:nat | r <= c] int(r) = let
+    val i = class_back(s, read, c, ClassBlank)
+in
+    if i > 0 then
+        class_back(s, read, i, byte_class(read.byte(s, i - 1)))
+    else
+        i
+end
+
+fun class_on{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<t-i>. (
+    s: !src,
+    read: TextReader(src, t),
+    i: int(i),
+    cls: CharClass
+): [r:nat | i <= r; r <= t] int(r) =
+    if i >= read.length then
+        i
+    else if is_class(byte_class(read.byte(s, i)), cls) then
+        class_on(s, read, read.next(s, read.length, i), cls)
+    else
+        i
+
+(* The blanks from i on, stopping at a line feed. *)
+fun blank_on{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<t-i>. (
+    s: !src,
+    read: TextReader(src, t),
+    i: int(i)
+): [r:nat | i <= r; r <= t] int(r) =
+    if i >= read.length then
+        i
+    else let
+        val b = read.byte(s, i)
+    in
+        if is_class(byte_class(b), ClassBlank) andalso b <> LINE_FEED then
+            blank_on(s, read, read.next(s, read.length, i))
+        else
+            i
+    end
+
+fun word_right{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    c: int(c)
+): [r:nat | c <= r; r <= t] int(r) =
+    if c >= read.length then
+        c
+    else let
+        val cls = byte_class(read.byte(s, c))
+        val after = class_on(s, read, c, cls)
+    in
+        if is_class(cls, ClassBlank) then
+            after
+        else
+            blank_on(s, read, after)
+    end
+
+fun step_from{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    step: CaretStep,
+    c: int(c)
+): [p:nat | p <= t] int(p) =
+    case+ step of
+    | StepLeft() => read.back(s, c)
+    | StepRight() => read.next(s, read.length, c)
+    | StepWordLeft() => word_left(s, read, c)
+    | StepWordRight() => word_right(s, read, c)
+    | StepTextStart() => 0
+    | StepTextEnd() => read.length
+
+(* A step that keeps nothing selected: Left and Right end a selection at that end of it. *)
+fun step_move{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    step: CaretStep,
+    caret: int(c),
+    mark: int(m)
+): [p:nat | p <= t] int(p) = let
+    val span = text_span(caret, mark)
+in
+    if span.start = span.finish then
+        step_from(s, read, step, caret)
+    else
+        case+ step of
+        | StepLeft() => span.start
+        | StepRight() => span.finish
+        | StepWordLeft() => word_left(s, read, caret)
+        | StepWordRight() => word_right(s, read, caret)
+        | StepTextStart() => 0
+        | StepTextEnd() => read.length
+end
+
+implement move_by(step) = @{step = step, reach = CaretMoves()}
+
+implement select_by(step) = @{step = step, reach = CaretSelects()}
+
+implement caret_target(s, read, motion, caret, mark) =
+    case+ motion.reach of
+    | CaretSelects() => step_from(s, read, motion.step, caret)
+    | CaretMoves() => step_move(s, read, motion.step, caret, mark)
+
+implement caret_cut(s, read, step, caret, mark) = let
+    val span = text_span(caret, mark)
+in
+    if span.start < span.finish then
+        span
+    else let
+        val to = step_from(s, read, step, caret)
+    in
+        text_span(caret, to)
+    end
+end

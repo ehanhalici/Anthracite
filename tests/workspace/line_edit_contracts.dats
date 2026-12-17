@@ -2,7 +2,7 @@
    the vault path field and the search query (ui_menu.sats edit_line): Ctrl+A / C / X / V,
    a selection replaced or removed by typing, Backspace and Delete, a paste that keeps the line
    one line, the caret moved by Left / Right / Home / End over UTF-8 characters, editing at the
-   caret and a partial selection made with Shift. Each case starts from its own text with the
+   caret and a partial selection made with Shift, the word steps of Ctrl and the keymap. Each case starts from its own text with the
    caret at its end (a field that just took the keys); a failed case prints its name. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
@@ -13,6 +13,8 @@ staload "os/cstr.sats"
 staload "core_platform/input.sats"
 staload "data_text/source/text_source.sats"
 staload "ui_workspace/common/ui_common.sats"
+staload "ui_workspace/commands/ui_cmd.sats"
+staload "ui_workspace/commands/ui_keymap.sats"
 staload "ui_workspace/commands/ui_menu.sats"
 #include "support/test_text_scan.hats"
 
@@ -31,6 +33,12 @@ fun chord(c: KeyChar): KeyPress = KeyPressOf(c, Some_vt(c), ctrl_mods())
 fun letter(c: KeyChar): KeyPress = KeyPressOf(c, Some_vt(c), no_mods())
 
 fun named(k: Key): KeyPress = KeyPressOf(key_code(k), None_vt(), no_mods())
+
+(* A named key with Ctrl, and with Ctrl and Shift. *)
+fun ctrl_key(k: Key): KeyPress = KeyPressOf(key_code(k), None_vt(), ctrl_mods())
+
+fun ctrl_shift_key(k: Key): KeyPress =
+    KeyPressOf(key_code(k), None_vt(), @{ctrl = true, shift = true, alt = false})
 
 (* A named key with Shift held. *)
 fun shifted(k: Key): KeyPress = KeyPressOf(key_code(k), None_vt(), shift_mods())
@@ -53,7 +61,24 @@ in
     ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
 end
 
-(* One key press on the line; typed is what the key typed. *)
+(* One key press on the line under the keymap km; typed is what the key typed. *)
+fun press_under(
+    line: &Buf >> Buf,
+    sel: &LineSelection >> _,
+    clip: &Buf >> Buf,
+    km: !Keymap,
+    k: KeyPress,
+    typed: string
+): EditResult = let
+    val text = bytes_of(typed)
+    val r = edit_line(line, sel, clip, km, k, text)
+    val () = bufn_free(text)
+    val () = key_press_free(k)
+in
+    r
+end
+
+(* The same under the default keymap. *)
 fun press(
     line: &Buf >> Buf,
     sel: &LineSelection >> _,
@@ -61,10 +86,10 @@ fun press(
     k: KeyPress,
     typed: string
 ): EditResult = let
-    val text = bytes_of(typed)
-    val r = edit_line(line, sel, clip, k, text)
-    val () = bufn_free(text)
-    val () = key_press_free(k)
+    var km: Keymap = keymap_empty()
+    val () = keymap_load_defaults(km)
+    val r = press_under(line, sel, clip, km, k, typed)
+    val () = keymap_free(km)
 in
     r
 end
@@ -579,6 +604,127 @@ in
     expect("selection_beyond_text", at_end andalso appended)
 end
 
+(* Ctrl with Left / Right passes a word and its blanks as in the note: to the left the blanks then
+   the word, to the right the word then the blanks; a multi-byte word is one word. *)
+fun case_word_motion(): int = let
+    var line = line_with("bir iki-üç  dört")
+    var clip = buf_make(8)
+    var sel: LineSelection = line_selection_end(line)
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val l1 = caret_is(line, sel, 14)
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val l2 = caret_is(line, sel, 8)
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val l3 = caret_is(line, sel, 7)
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val start = caret_is(line, sel, 0)
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val r1 = caret_is(line, sel, 4)
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val r4 = caret_is(line, sel, 14)
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val _ = press(line, sel, clip, ctrl_key(KeyRight), "")
+    val finish = caret_is(line, sel, 19)
+    val _ = press(line, sel, clip, ctrl_key(KeyHome), "")
+    val home = caret_is(line, sel, 0)
+    val _ = press(line, sel, clip, ctrl_key(KeyEnd), "")
+    val to_end = caret_is(line, sel, 19)
+    val unchanged = is_text(line, "bir iki-üç  dört")
+    val () = buf_free(line)
+    val () = buf_free(clip)
+in
+    expect(
+        "word_motion",
+        l1
+            andalso l2
+            andalso l3
+            andalso start
+            andalso r1
+            andalso r4
+            andalso finish
+            andalso home
+            andalso to_end
+            andalso unchanged
+    )
+end
+
+(* With Shift the same steps select; a plain word step drops the selection and goes on from the
+   caret. *)
+fun case_word_selection(): int = let
+    var line = line_with("bir iki")
+    var clip = buf_make(8)
+    var sel: LineSelection = line_selection_end(line)
+    val _ = press(line, sel, clip, ctrl_shift_key(KeyLeft), "")
+    val one = selection_is(line, sel, 4, 7)
+    val _ = press(line, sel, clip, ctrl_key(KeyLeft), "")
+    val dropped = caret_is(line, sel, 0)
+    val _ = press(line, sel, clip, ctrl_shift_key(KeyRight), "")
+    val on = selection_is(line, sel, 4, 0)
+    val _ = press(line, sel, clip, ctrl_shift_key(KeyEnd), "")
+    val to_end = selection_is(line, sel, 7, 0)
+    val _ = press(line, sel, clip, named(KeyRight), "")
+    val _ = press(line, sel, clip, ctrl_shift_key(KeyHome), "")
+    val to_home = selection_is(line, sel, 0, 7)
+    val () = buf_free(line)
+    val () = buf_free(clip)
+in
+    expect("word_selection", one andalso dropped andalso on andalso to_end andalso to_home)
+end
+
+(* Ctrl with Backspace / Delete removes the word before / after the caret, or the selection;
+   nothing at the end it goes to. *)
+fun case_word_delete(): int = let
+    var line = line_with("bir iki üç")
+    var clip = buf_make(8)
+    var sel: LineSelection = line_selection_end(line)
+    val b = press(line, sel, clip, ctrl_key(KeyBackspace), "")
+    val back = line_is(line, sel, "bir iki ", 8)
+    val _ = press(line, sel, clip, named(KeyHome), "")
+    val none = press(line, sel, clip, ctrl_key(KeyBackspace), "")
+    val d = press(line, sel, clip, ctrl_key(KeyDelete), "")
+    val ahead = line_is(line, sel, "iki ", 0)
+    val _ = press(line, sel, clip, shifted(KeyRight), "")
+    val s = press(line, sel, clip, ctrl_key(KeyDelete), "")
+    val selection = line_is(line, sel, "ki ", 0)
+    val () = buf_free(line)
+    val () = buf_free(clip)
+in
+    expect(
+        "word_delete",
+        is_edit_changed(b)
+            andalso back
+            andalso is_edit_none(none)
+            andalso is_edit_changed(d)
+            andalso ahead
+            andalso is_edit_changed(s)
+            andalso selection
+    )
+end
+
+(* A rebound key means the same in the box as in the note; a key bound to a command a line does
+   not have does nothing. *)
+fun case_rebound_key(): int = let
+    var line = line_with("bir iki")
+    var clip = buf_make(8)
+    var sel: LineSelection = line_selection_end(line)
+    var km: Keymap = keymap_empty()
+    val () = keymap_load_defaults(km)
+    val () = keymap_bind(km, keymap_seq(KEYMOD_CTRL, CHAR_LOWER_B, 0, 0), CMD_WORD_LEFT)
+    val _ = press_under(line, sel, clip, km, chord(CHAR_LOWER_B), "")
+    val moved = caret_is(line, sel, 4)
+    val s = press_under(line, sel, clip, km, chord(CHAR_LOWER_S), "")
+    val still = line_is(line, sel, "bir iki", 4)
+    val () = keymap_free(km)
+    val () = buf_free(line)
+    val () = buf_free(clip)
+in
+    expect("rebound_key", moved andalso is_edit_none(s) andalso still)
+end
+
 implement main0() = let
     val before = mem_live()
     val errors =
@@ -603,8 +749,12 @@ implement main0() = let
             + case_arrow_ends_selection()
             + case_empty_text()
             + case_selection_beyond_text()
+            + case_word_motion()
+            + case_word_selection()
+            + case_word_delete()
+            + case_rebound_key()
     val balanced = ieq(before, mem_live())
-    val () = println!("event=line_edit_contracts cases=21 errors=", errors, " balanced=", balanced)
+    val () = println!("event=line_edit_contracts cases=25 errors=", errors, " balanced=", balanced)
 in
     if igt(errors, 0) orelse not(balanced) then
         exit(1)

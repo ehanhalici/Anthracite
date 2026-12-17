@@ -194,6 +194,9 @@ implement keymap_resolve(km, ca, cm, ck, mods, key, act) =
     else
         km_resolve_first(km, ca, cm, ck, mods, key)
 
+implement keymap_key_cmd(km, k) =
+    km_lookup_cmd(km, keymap_event_mods(key_press_mods(k)), key_press_key(k), 0, 0)
+
 implement keymap_resolve_wheel(km, w) = let
     val mods = keymap_event_mods(w.mods)
     val key =

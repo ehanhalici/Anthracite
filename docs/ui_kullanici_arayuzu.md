@@ -160,12 +160,18 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   işaretin bayt konumlarıdır (`LineSelection = @{caret, mark}`, UTF-8 karakter başlarında;
   işaret imlece eşitse seçim yoktur). Buf uzunluğu tipte taşınmadığı için konumların
   `<= uzunluk` olduğu tiple kanıtlanamaz: metnin dışına düşen konum okunurken metnin sonu
-  sayılır (`edit_line_caret` / `edit_line_mark`). Sol/Sağ imleci bir UTF-8 karakter kaydırır
-  (başta Sol, sonda Sağ bir şey yapmaz), Home/End başa/sona götürür; Shift ile aynı tuşlar
-  işareti yerinde bırakıp kısmi seçim yapar. Shift'siz ok seçimi bırakır: Sol seçimin başına,
-  Sağ sonuna; Yukarı/Aşağı seçimi imlecin olduğu yerde bırakır. Yazma ve yapıştırma imlece
-  eklenir, Backspace imleçten önceki, Delete sonraki karakteri siler; seçim varken üçü de
-  seçilen aralığın yerine geçer ya da onu siler. Ctrl+A tümünü seçer; Ctrl+C / Ctrl+X seçimi
+  sayılır (`edit_line_caret` / `edit_line_mark`). Tuşlar editörün tuş haritasından geçer
+  (`keymap_key_cmd`; `keybindings.json` değişiklikleri kutuda da geçerlidir) ve hareket, seçim
+  ve silme kuralları editörle ortaktır: ikisi de aynı komutları (`cmd_caret_motion`,
+  `cmd_caret_cut`) aynı çekirdekle ([caret_step.sats](../src/data_text/caret/caret_step.sats))
+  çalıştırır, yalnız baytların okunduğu yer (`Doc` ya da `Buf`) ayrıdır. Sol/Sağ imleci bir UTF-8
+  karakter, Ctrl+Sol/Sağ bir kelime kaydırır; Home/End ve Ctrl+Home/End başa/sona götürür; Shift
+  ile aynı tuşlar işareti yerinde bırakıp kısmi seçim yapar. Shift'siz Sol seçimin başına, Sağ
+  sonuna gider; Yukarı/Aşağı seçimi imlecin olduğu yerde bırakır. Yazma ve yapıştırma imlece
+  eklenir, Backspace imleçten önceki, Delete sonraki karakteri, Ctrl ile önceki/sonraki kelimeyi
+  siler; seçim varken hepsi seçilen aralığın yerine geçer ya da onu siler. Editördeki tek fark
+  Arapçadır: orada Sol/Sağ ekrandaki yöne göre yer değiştirir, kutuda metin sırasını izler.
+  Ctrl+A tümünü seçer; Ctrl+C / Ctrl+X seçimi
   panoya koyar (seçim yokken bir şey yapmaz; kesme metni de siler); Ctrl+V panoyu ister,
   gelen metin imlece, seçimin yerine yazılır (`edit_line_paste`): baştaki ve sondaki satır
   sonları atılır, aradaki her satır sonu (CR, LF, CR LF) bir boşluk olur, öbür denetim

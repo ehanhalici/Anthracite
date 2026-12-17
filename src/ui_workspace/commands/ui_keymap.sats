@@ -77,6 +77,8 @@ fun keymap_resolve(
     key: KmKey,
     act: Toggle
 ): Cmd
+(* The command of one key press on its own, outside a chord; CMD_NONE for an unbound key. *)
+fun keymap_key_cmd(km: !Keymap, k: !KeyPress): Cmd
 fun keymap_resolve_wheel(km: !Keymap, w: Pointer): Cmd
 
 fun keymap_cmd_name(cmd: Cmd): string

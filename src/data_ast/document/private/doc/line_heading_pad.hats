@@ -23,15 +23,7 @@ fun gap_put{nn,tt,k:nat}(d: &DocOf(nn, tt) >> DocOf(nn, tt + k), src: !Buf, n: i
             fold@(d)
         end
 
-implement doc_selection(d) = let
-    val c = d_caret(d)
-    val k = d_anchor(d)
-in
-    if c < k then
-        @{start = c, finish = k}
-    else
-        @{start = k, finish = c}
-end
+implement doc_selection(d) = text_span(d_caret(d), d_anchor(d))
 
 (* Drop the bytes [a, e) of a text of length tt; the caret and the anchor go to a. *)
 fun cut_span{nn,tt:nat}{a,e:nat | a < e; e <= tt}(

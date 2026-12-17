@@ -5,6 +5,7 @@ staload "flag.sats"
 staload "foundation/int_kinds.sats"
 staload "foundation/instant.sats"
 staload "foundation/arith.sats"
+staload "data_text/caret/caret_step.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
    function that cannot change them borrows it (d: !Doc, or !DocOf(n, t) when
@@ -310,16 +311,16 @@ fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): void
 fun doc_insert(d: &Doc >> Doc, p: ptr, n: int): void
 fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: int): void
+(* The caret motions and the delete keys a note shares with the one-line boxes: the rules are
+   caret_step.sats's. A cut records an undo step. *)
+fun doc_caret_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), motion: CaretMotion): void
+fun doc_cut_step(d: &Doc >> Doc, step: CaretStep): void
 fun doc_backspace(d: &Doc >> Doc): void
 fun doc_delete(d: &Doc >> Doc): void
 fun doc_delete_range(d: &Doc >> Doc, start: int, finish: int): void
 fun doc_undo(d: &Doc >> Doc): void
 fun doc_redo(d: &Doc >> Doc): void
 fun doc_wrap(d: &Doc >> Doc, pre: string, plen: int, suf: string, suflen: int): void
-fun doc_left_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_left_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_right_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_right_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
@@ -328,17 +329,7 @@ fun doc_home_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_home_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_word_left_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_word_left_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_word_right_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_word_right_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 fun doc_select_word_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pos: int): bool
-fun doc_del_word_left(d: &Doc >> Doc): void
-fun doc_del_word_right(d: &Doc >> Doc): void
-fun doc_doc_start_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_doc_start_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_doc_end_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
-fun doc_doc_end_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void
 (* The caret to the start of the nearest blank (empty or whitespace-only) line above / below
    the caret line, skipping the blank run it stands in (paragraph motion); the start / end of
    the text when there is none. *)

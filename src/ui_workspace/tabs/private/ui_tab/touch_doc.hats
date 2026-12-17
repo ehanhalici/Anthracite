@@ -231,36 +231,28 @@ in
     end
 end
 
-fun caret_move_left{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
-    if doc_caret_is_ar(d) then
-        doc_right_move(d)
-    else
-        doc_left_move(d)
+(* Left and Right go the way they point on the screen: beside Arabic the text runs the other way,
+   so the two change places. *)
+fun step_on_screen{nD1,tD1:nat}(d: !DocOf(nD1, tD1), step: CaretStep): CaretStep =
+    case+ step of
+    | StepLeft() =>
+        if doc_caret_is_ar(d) then
+            StepRight()
+        else
+            StepLeft()
+    | StepRight() =>
+        if doc_caret_is_ar(d) then
+            StepLeft()
+        else
+            StepRight()
+    | StepWordLeft() => step
+    | StepWordRight() => step
+    | StepTextStart() => step
+    | StepTextEnd() => step
 
-fun caret_move_right{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
-    if doc_caret_is_ar(d) then
-        doc_left_move(d)
-    else
-        doc_right_move(d)
-
-fun caret_select_left{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
-    if doc_caret_is_ar(d) then
-        doc_right_select(d)
-    else
-        doc_left_select(d)
-
-fun caret_select_right{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
-    if doc_caret_is_ar(d) then
-        doc_left_select(d)
-    else
-        doc_right_select(d)
-
-fun run_caret_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
-    if is_cmd(cmd, CMD_CARET_LEFT) then
-        caret_move_left(d)
-    else if is_cmd(cmd, CMD_CARET_RIGHT) then
-        caret_move_right(d)
-    else if is_cmd(cmd, CMD_CARET_UP) then
+(* The motions over the note's lines. *)
+fun run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+    if is_cmd(cmd, CMD_CARET_UP) then
         doc_up_move(d)
     else if is_cmd(cmd, CMD_CARET_DOWN) then
         doc_down_move(d)
@@ -268,14 +260,6 @@ fun run_caret_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
         doc_home_move(d)
     else if is_cmd(cmd, CMD_CARET_LINE_END) then
         doc_end_move(d)
-    else if is_cmd(cmd, CMD_WORD_LEFT) then
-        doc_word_left_move(d)
-    else if is_cmd(cmd, CMD_WORD_RIGHT) then
-        doc_word_right_move(d)
-    else if is_cmd(cmd, CMD_DOC_START) then
-        doc_doc_start_move(d)
-    else if is_cmd(cmd, CMD_DOC_END) then
-        doc_doc_end_move(d)
     else if is_cmd(cmd, CMD_PAGE_UP) then
         doc_page_up_move(d, PAGE_STEP_LINES)
     else if is_cmd(cmd, CMD_PAGE_DOWN) then
@@ -287,15 +271,11 @@ fun run_caret_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     else
         ()
 
-fun run_select_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+fun run_line_select_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     if is_cmd(cmd, CMD_SELECT_ALL) then
         select_all(d)
     else if is_cmd(cmd, CMD_COLLAPSE_SELECTION) then
         doc_set_caret_move(d, doc_caret(d))
-    else if is_cmd(cmd, CMD_SELECT_LEFT) then
-        caret_select_left(d)
-    else if is_cmd(cmd, CMD_SELECT_RIGHT) then
-        caret_select_right(d)
     else if is_cmd(cmd, CMD_SELECT_UP) then
         doc_up_select(d)
     else if is_cmd(cmd, CMD_SELECT_DOWN) then
@@ -304,14 +284,6 @@ fun run_select_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
         doc_home_select(d)
     else if is_cmd(cmd, CMD_SELECT_LINE_END) then
         doc_end_select(d)
-    else if is_cmd(cmd, CMD_SELECT_WORD_LEFT) then
-        doc_word_left_select(d)
-    else if is_cmd(cmd, CMD_SELECT_WORD_RIGHT) then
-        doc_word_right_select(d)
-    else if is_cmd(cmd, CMD_SELECT_DOC_START) then
-        doc_doc_start_select(d)
-    else if is_cmd(cmd, CMD_SELECT_DOC_END) then
-        doc_doc_end_select(d)
     else if is_cmd(cmd, CMD_SELECT_PAGE_UP) then
         doc_page_up_select(d, PAGE_STEP_LINES)
     else if is_cmd(cmd, CMD_SELECT_PAGE_DOWN) then
@@ -323,11 +295,15 @@ fun run_select_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     else
         ()
 
-fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void = let
-    val () = run_caret_motion_cmd(d, cmd)
-in
-    run_select_motion_cmd(d, cmd)
-end
+fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+    case+ cmd_caret_motion(cmd) of
+    | ~Some_vt(motion) =>
+        doc_caret_step(d, @{step = step_on_screen(d, motion.step), reach = motion.reach})
+    | ~None_vt() => let
+            val () = run_line_motion_cmd(d, cmd)
+        in
+            run_line_select_cmd(d, cmd)
+        end
 
 fun doc_kill_line(d: &Doc >> Doc): void = let
     val c = doc_caret(d)
@@ -354,17 +330,9 @@ end
 
 (* Cut deletes the selection like delete selection; its caller has copied it first (the
    context menu's exec_cut, BUG-048). *)
-fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
-    if is_cmd(cmd, CMD_BACKSPACE) then
-        doc_backspace(d)
-    else if is_cmd(cmd, CMD_DELETE) then
-        doc_delete(d)
-    else if is_cmd(cmd, CMD_DELETE_SELECTION) orelse is_cmd(cmd, CMD_CUT) then
+fun run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
+    if is_cmd(cmd, CMD_DELETE_SELECTION) orelse is_cmd(cmd, CMD_CUT) then
         delete_selection(d)
-    else if is_cmd(cmd, CMD_DELETE_WORD_LEFT) then
-        doc_del_word_left(d)
-    else if is_cmd(cmd, CMD_DELETE_WORD_RIGHT) then
-        doc_del_word_right(d)
     else if is_cmd(cmd, CMD_KILL_LINE) then
         doc_kill_line(d)
     else if is_cmd(cmd, CMD_UNDO) then
@@ -381,3 +349,8 @@ fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
         doc_insert(d, c_str_ptr(INDENT_TEXT), c_strlen(INDENT_TEXT))
     else
         ()
+
+fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
+    case+ cmd_caret_cut(cmd) of
+    | ~Some_vt(step) => doc_cut_step(d, step)
+    | ~None_vt() => run_note_edit_cmd(d, cmd)
