@@ -176,7 +176,7 @@ fun handle_vault_select_key{n:nat}(
     k: !KeyPress,
     text: !BufN(n)
 ): void = let
-    val vr = edit_line(s.promptb, s.line_sel, s.clip, s.keymap, k, text)
+    val vr = edit_line(s.promptb, s.line_sel, s.clip, s.keymap, ArrowsByText, k, text)
     val () = line_edit_clipboard(s, fx, vr)
 in
     if is_edit_submit(vr) andalso igt(buf_len(s.promptb), 0) then let

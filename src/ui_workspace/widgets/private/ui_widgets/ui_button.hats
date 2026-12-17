@@ -296,7 +296,7 @@ in
     line_edit_draw_box(f, r, x, y, w, h, 8, b, cursor, mark, is_focused, placeholder)
 end
 
-implement ui_search_input_draw(f, r, x, y, w, h, b, cursor, mark, is_focused, placeholder) = let
+implement ui_search_input_frame(f, r, x, y, w, h, icon_h, is_focused) = let
     val border =
         if is_on(is_focused) then
             col_accent()
@@ -308,10 +308,9 @@ implement ui_search_input_draw(f, r, x, y, w, h, b, cursor, mark, is_focused, pl
             col_accent_hi()
         else
             col_muted()
-    val iy = centered_at(y, h, 12)
-    val () = ui_draw_icon(f, r, UI_ICON_SEARCH, x + 10, iy, 12, ic)
+    val iy = centered_at(y, icon_h, 12)
 in
-    line_edit_draw_box(f, r, x, y, w, h, 28, b, cursor, mark, is_focused, placeholder)
+    ui_draw_icon(f, r, UI_ICON_SEARCH, x + 10, iy, 12, ic)
 end
 
 implement ui_pane_begin(r, x, y, w, h, bg_col) = let

@@ -7,6 +7,13 @@ staload "data_font/resources/font.sats"
 staload "foundation/pixel.sats"
 
 fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
+
+(* What Left and Right mean on a line: the text's order, where the caret is drawn by the width of
+   the text before it, or the way they point, where it is drawn at its glyph (step_on_screen). *)
+datatype LineArrows =
+    | ArrowsByText
+    | ArrowsOnScreen
+
 (* One key press on a line editor (prompt, query, vault path): text is what it typed (after
    the ingress text filter), empty for a key that typed nothing; sel is the editor's caret and
    selection; km is the note's keymap. Caret motions (character, word, start / end), selecting
@@ -21,6 +28,7 @@ fun edit_line{n:nat}(
     sel: &LineSelection >> _,
     clip: &Buf >> Buf,
     km: !Keymap,
+    arrows: LineArrows,
     k: !KeyPress,
     text: !BufN(n)
 ): EditResult

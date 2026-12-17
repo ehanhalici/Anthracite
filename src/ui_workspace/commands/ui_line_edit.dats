@@ -124,12 +124,22 @@ in
 end
 
 (* The caret moves; the mark comes along or stays (the selection grows or shrinks). *)
-fun edit_caret_step(b: !Buf, sel: &LineSelection >> _, motion: CaretMotion): EditResult = let
+fun edit_caret_step(
+    b: !Buf,
+    sel: &LineSelection >> _,
+    arrows: LineArrows,
+    motion: CaretMotion
+): EditResult = let
     val n = buf_len(b)
     val read = line_reader(n)
     val caret = line_pos_within(sel.caret, n)
     val mark = line_pos_within(sel.mark, n)
-    val target = caret_target(b, read, motion, caret, mark)
+    val step =
+        case+ arrows of
+        | ArrowsByText() => motion.step
+        | ArrowsOnScreen() => step_on_screen(b, read, motion.step, caret)
+    val shown: CaretMotion = @{step = step, reach = motion.reach}
+    val target = caret_target(b, read, shown, caret, mark)
     val other = (
         case+ motion.reach of
         | CaretMoves() => target
@@ -259,6 +269,7 @@ fun edit_line_key{n:nat}(
     sel: &LineSelection >> _,
     clip: &Buf >> Buf,
     cmd: Cmd,
+    arrows: LineArrows,
     k: !KeyPress,
     text: !BufN(n)
 ): EditResult =
@@ -266,13 +277,13 @@ fun edit_line_key{n:nat}(
     | ~Some_vt(step) => edit_cut_step(b, sel, step)
     | ~None_vt() =>
         case+ line_motion(cmd) of
-        | ~Some_vt(motion) => edit_caret_step(b, sel, motion)
+        | ~Some_vt(motion) => edit_caret_step(b, sel, arrows, motion)
         | ~None_vt() => edit_line_cmd(b, sel, clip, cmd, k, text)
 
 (* A line has no line above or below: Up and Down only end the selection. *)
 fun key_leaves_line(k: !KeyPress): bool = key_press_is(k, KeyUp) orelse key_press_is(k, KeyDown)
 
-implement edit_line(b, sel, clip, km, k, text) = let
+implement edit_line(b, sel, clip, km, arrows, k, text) = let
     val bare = not(key_press_ctrl(k))
 in
     if bare andalso key_press_is(k, KeyReturn) then
@@ -282,7 +293,7 @@ in
     else if bare andalso key_leaves_line(k) then
         edit_collapse(b, sel, EditNone)
     else
-        edit_line_key(b, sel, clip, keymap_key_cmd(km, k), k, text)
+        edit_line_key(b, sel, clip, keymap_key_cmd(km, k), arrows, k, text)
 end
 
 (* [s, e) of the pasted bytes without their leading and trailing line breaks. *)

@@ -1656,10 +1656,10 @@ in
 end
 
 (* ---- shaping away from the document (workers) ---- *)
-fun segment_key(): VisualKey =
+fun segment_key(width: PxNat): VisualKey =
     @{
         version = 0,
-        width = 0,
+        width = width,
         px = 0,
         height = 0,
         ascent = 0,
@@ -1693,25 +1693,45 @@ in
     ()
 end
 
-implement visual_wrap_segment(f, text, length, target, style, out, complete) = let
+(* A row table of one line, holding a copy of the text's first length bytes and no rows yet; width is
+   the column the rows will be placed in, slots how many row plans are kept. *)
+fun segment_rows(text: !Buf, length: Sz, width: PxNat, slots: int): VisualRows = let
     var copy = buf_make(max(1, length))
     val () = buf_append_at(copy, text, 0, length)
     var lines = buf_make(3 * WORD32_BYTES)
     val () = buf_zero(lines)
     val () = buf_extend(lines, 12)
-    var rows: VisualRows = VisualRows(
+in
+    VisualRows(
         copy,
         buf_make(WORD32_BYTES),
         lines,
         buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),
         0,
-        segment_key(),
-        visual_plans_make(0, 1)
+        segment_key(width),
+        visual_plans_make(slots, 1)
     )
+end
+
+(* Wraps the text of a segment_rows table; false when the row table filled up. *)
+fun segment_wrap(
+    f: !Font,
+    rows: &VisualRows >> _,
+    length: Sz,
+    target: int,
+    style: VisualRowStyle
+): bool = let
     var scratch = buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)
     val () = performance_note(PERF_WRAP_LINES, 1)
     val shaped = wrap_projected_line(f, rows, 0, 0, length, target, style, scratch)
     val () = buf_free(scratch)
+in
+    shaped
+end
+
+implement visual_wrap_segment(f, text, length, target, style, out, complete) = let
+    var rows: VisualRows = segment_rows(text, length, 0, 0)
+    val shaped = segment_wrap(f, rows, length, target, style)
     val () = complete := shaped
     val () = if shaped then records_out(out, rows) else ()
     val+ VisualRows(t, m, l, data, count, key, plans) = rows
@@ -1719,6 +1739,28 @@ implement visual_wrap_segment(f, text, length, target, style, out, complete) = l
     val () = visual_rows_dispose(rows)
 in
     paragraph
+end
+
+(* Row plans a text's table keeps: a box shows a handful of rows. *)
+macdef TEXT_ROW_PLANS = 8
+
+implement visual_text_rows(f, text, width) = let
+    val length = buf_len(text)
+    var rows: VisualRows = segment_rows(text, length, width, TEXT_ROW_PLANS)
+    val style: VisualRowStyle = @{
+        px = font_get_px(f),
+        height = font_line_h(f),
+        ascent = font_asc(f),
+        top = 0
+    }
+    (* false only for a table of VISUAL_ROW_MAX_COUNT rows: the rows it holds are the result *)
+    val _ =
+        if length > 0 then
+            segment_wrap(f, rows, length, width, style)
+        else
+            true
+in
+    rows
 end
 
 macdef SHAPED_LINE_WORDS = 2

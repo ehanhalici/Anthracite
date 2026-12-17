@@ -25,6 +25,13 @@ typedef SearchPx = [v:nat | v <= SEARCH_PX_MAX] int(v)
 typedef SearchRowH = [v:int | 15 <= v; v <= SEARCH_PX_MAX] int(v)
 typedef SearchButtonW = [v:int | ~1 <= v; v <= PX_MAX] int(v)
 
+(* The query box shows at most this many rows of its text; it grows by rows that fit the panel,
+   so by less than the panel's height. *)
+macdef QUERY_ROWS_MAX = 5
+
+typedef QueryRowsShown = [n:pos | n <= 5] int(n)
+typedef SearchBoxH = [v:nat | v <= PX_SUM_MAX + PX_MAX + 8] int(v)
+
 typedef SearchGeometry = @{
     buttonTop = SearchPx,
     buttonHeight = SearchPx,
@@ -32,7 +39,9 @@ typedef SearchGeometry = @{
     secondX = SearchPx,
     secondY = SearchPx,
     queryTop = SearchPx,
-    queryHeight = SearchPx,
+    queryHeight = SearchBoxH,
+    queryRows = QueryRowsShown,
+    queryLine = PxSumPos,
     statusTop = SearchPx,
     resultsTop = SearchPx,
     rowHeight = SearchRowH,
@@ -40,11 +49,15 @@ typedef SearchGeometry = @{
 }
 
 fun search_geometry(line_height: PxSumNat, width: PxPos, height: PxNat): SearchGeometry
+(* query_rows: the rows the query wraps to. The box is as many rows tall, at least one and at most
+   QUERY_ROWS_MAX, and no taller than leaves one result row in the panel; everything below it
+   moves down with it. search_geometry is the panel of a one-row query. *)
 fun search_geometry_ex(
     line_height: PxSumNat,
     topbar_h: ChromeTopH,
     width: PxPos,
-    height: PxNat
+    height: PxNat,
+    query_rows: Nat
 ): SearchGeometry
 (* SEARCH_SCOPE_VAULT or SEARCH_SCOPE_DOCUMENT for the scope button under (x, y), or ~1 when there is none. *)
 fun search_scope_hit(geometry: SearchGeometry, x: int, y: int): [r:int | r >= ~1; r <= 1] int(r)

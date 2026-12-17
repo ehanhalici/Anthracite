@@ -169,8 +169,9 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   ile aynı tuşlar işareti yerinde bırakıp kısmi seçim yapar. Shift'siz Sol seçimin başına, Sağ
   sonuna gider; Yukarı/Aşağı seçimi imlecin olduğu yerde bırakır. Yazma ve yapıştırma imlece
   eklenir, Backspace imleçten önceki, Delete sonraki karakteri, Ctrl ile önceki/sonraki kelimeyi
-  siler; seçim varken hepsi seçilen aralığın yerine geçer ya da onu siler. Editördeki tek fark
-  Arapçadır: orada Sol/Sağ ekrandaki yöne göre yer değiştirir, kutuda metin sırasını izler.
+  siler; seçim varken hepsi seçilen aralığın yerine geçer ya da onu siler. Arapçada Sol/Sağ
+  editörde ve arama kutusunda ekrandaki yöne göre yer değiştirir (`ArrowsOnScreen`), imlecini düz
+  önek genişliğiyle çizen öbür kutularda metin sırasını izler (`ArrowsByText`).
   Ctrl+A tümünü seçer; Ctrl+C / Ctrl+X seçimi
   panoya koyar (seçim yokken bir şey yapmaz; kesme metni de siler); Ctrl+V panoyu ister,
   gelen metin imlece, seçimin yerine yazılır (`edit_line_paste`): baştaki ve sondaki satır
@@ -184,3 +185,11 @@ testlerinden otomatik olarak kanıtlanmış sayılmaz.
   dolu gelir, imleç sonda). Fareyle imleç konumlama ve sürükleyerek seçim yoktur. Yapıştırma
   isteği beklerken (`line_paste`) gelen pano metni belgeye değil o anda klavyeyi alan alana
   gider; arama kutusunda arama yenilenir. Sözleşme: `line_edit_contracts`.
+- **Arama kutusu büyür** ([query_box.sats](../src/ui_workspace/search/query_box.sats)): sorgu notun
+  satır kaydırmasıyla bölünür (`visual_text_rows`: aynı kırılma noktaları, satır planları, imleç
+  yeri, sağa yaslı Arapça satır) ve kutu satır sayısı kadar aşağı büyür, altındaki her şey onunla
+  iner. En çok 5 satır görünür (`QUERY_ROWS_MAX`) ve panelde bir sonuç satırına yer kalmayacaksa daha
+  erken durur (`search_geometry_ex`); fazlası imleç görünecek kadar kayar, odaksız kutu metnin
+  başını gösterir. Yukarı/Aşağı (Shift ile seçerek) imleci aynı hizada komşu satıra götürür, ilk ve
+  son satırda yerinde bırakır (`query_vertical`). Enter satır açmaz, arar. Öbür kutular tek satırdır.
+  Sözleşme: `query_box_contracts`, `search_geometry_contracts`.

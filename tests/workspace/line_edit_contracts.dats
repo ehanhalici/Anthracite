@@ -71,7 +71,7 @@ fun press_under(
     typed: string
 ): EditResult = let
     val text = bytes_of(typed)
-    val r = edit_line(line, sel, clip, km, k, text)
+    val r = edit_line(line, sel, clip, km, ArrowsByText, k, text)
     val () = bufn_free(text)
     val () = key_press_free(k)
 in
@@ -725,6 +725,36 @@ in
     expect("rebound_key", moved andalso is_edit_none(s) andalso still)
 end
 
+(* Left on the screen: beside Arabic it goes on in the text when the caret is drawn at its glyph,
+   and back where it is drawn by the width before it; beside latin both go back. *)
+fun left_goes(text: string, arrows: LineArrows, from: Nat, at: int): bool = let
+    var line = line_with(text)
+    var clip = buf_make(8)
+    var sel: LineSelection = @{caret = from, mark = from}
+    var km: Keymap = keymap_empty()
+    val () = keymap_load_defaults(km)
+    val none = bytes_of("")
+    val k = named(KeyLeft)
+    val _ = edit_line(line, sel, clip, km, arrows, k, none)
+    val () = key_press_free(k)
+    val ok = caret_is(line, sel, at)
+    val () = bufn_free(none)
+    val () = keymap_free(km)
+    val () = buf_free(line)
+    val () = buf_free(clip)
+in
+    ok
+end
+
+fun case_arrows(): int = let
+    val arabic = "\330\250\330\252\330\253"
+    val on = left_goes(arabic, ArrowsOnScreen, 2, 4)
+    val back = left_goes(arabic, ArrowsByText, 2, 0)
+    val latin = left_goes("abc", ArrowsOnScreen, 2, 1) andalso left_goes("abc", ArrowsByText, 2, 1)
+in
+    expect("arrows", on andalso back andalso latin)
+end
+
 implement main0() = let
     val before = mem_live()
     val errors =
@@ -753,8 +783,9 @@ implement main0() = let
             + case_word_selection()
             + case_word_delete()
             + case_rebound_key()
+            + case_arrows()
     val balanced = ieq(before, mem_live())
-    val () = println!("event=line_edit_contracts cases=25 errors=", errors, " balanced=", balanced)
+    val () = println!("event=line_edit_contracts cases=26 errors=", errors, " balanced=", balanced)
 in
     if igt(errors, 0) orelse not(balanced) then
         exit(1)

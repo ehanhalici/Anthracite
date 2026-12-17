@@ -188,6 +188,11 @@ fun visual_wrap_segment(
     out: &Buf >> _,
     complete: &bool >> _
 ): Option_vt(VisualParagraph)
+(* The rows of a text of one line held without a document, in a column of this width and in the
+   font's size, for visual_rows_find / visual_rows_at and visual_plan_paint / visual_plan_query
+   (offsets are the text's). An empty text has no rows, and rows beyond
+   VISUAL_ROW_MAX_COUNT are left out; the caller disposes them. *)
+fun visual_text_rows(f: !Font, text: !Buf, width: PxPos): VisualRows
 (* lines: the document's line count (doc_nlines). *)
 fun visual_shaped_make{n:nat | n <= DOC_LINE_MAX}(lines: int(n)): VisualShaped
 fun visual_shaped_dispose(shaped: VisualShaped): void

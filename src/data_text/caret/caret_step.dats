@@ -146,6 +146,52 @@ in
         | StepTextEnd() => read.length
 end
 
+fun is_arabic_lead(b: int): bool = b >= 216 andalso b <= 219
+
+(* Whether the character at c, or one of the two bytes before it, is an Arabic letter. *)
+fun beside_arabic{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    c: int(c)
+): bool =
+    if (
+        if c < read.length then
+            is_arabic_lead(read.byte(s, c))
+        else
+            false
+    )
+    then
+        true
+    else if (
+        if c > 0 then
+            is_arabic_lead(read.byte(s, c - 1))
+        else
+            false
+    )
+    then
+        true
+    else if c > 1 then
+        is_arabic_lead(read.byte(s, c - 2))
+    else
+        false
+
+implement step_on_screen(s, read, step, caret) =
+    case+ step of
+    | StepLeft() =>
+        if beside_arabic(s, read, caret) then
+            StepRight()
+        else
+            StepLeft()
+    | StepRight() =>
+        if beside_arabic(s, read, caret) then
+            StepLeft()
+        else
+            StepRight()
+    | StepWordLeft() => step
+    | StepWordRight() => step
+    | StepTextStart() => step
+    | StepTextEnd() => step
+
 implement move_by(step) = @{step = step, reach = CaretMoves()}
 
 implement select_by(step) = @{step = step, reach = CaretSelects()}

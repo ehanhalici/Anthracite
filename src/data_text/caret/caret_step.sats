@@ -53,6 +53,15 @@ fun text_span{c,m:nat}(caret: int(c), mark: int(m)): [a,b:nat |
     (a == c && b == m) || (a == m && b == c)
 ] @{start = int(a), finish = int(b)}
 
+(* Left and Right go the way they point on the screen: beside Arabic the text runs the other way,
+   so the two change places. For a text whose caret is drawn at its glyph. *)
+fun step_on_screen{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+    s: !src,
+    read: TextReader(src, t),
+    step: CaretStep,
+    caret: int(c)
+): CaretStep
+
 (* The caret after the step: to the left / right without Select, a selection ends at its start /
    end instead. *)
 fun caret_target{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(

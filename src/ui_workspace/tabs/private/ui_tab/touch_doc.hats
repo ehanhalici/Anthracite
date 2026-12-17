@@ -202,53 +202,11 @@ fun delete_selection(d: &Doc >> Doc): void =
 fun wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string): void =
     doc_wrap(d, open_mark, c_strlen(open_mark), close_mark, c_strlen(close_mark))
 
-fun is_ar_byte(b: int): bool = b >= 216 andalso b <= 219
-
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
 fun byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
     case+ text_ix(doc_text_len(d), p) of
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
-
-(* Whether the text holds an Arabic lead byte at p (false when p is not in the text). *)
-fun ar_byte_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int): bool =
-    case+ text_ix(doc_text_len(d), p) of
-    | @{found = false, at = _} => false
-    | @{found = true, at = q} => is_ar_byte(doc_byte_at(d, q))
-
-fun doc_caret_is_ar{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
-    val c = doc_caret(d)
-    val len = doc_text_len(d)
-in
-    if len <= 0 then
-        false
-    else let
-        val b0 = if c < len then ar_byte_at(d, c) else false
-        val b1 = if c > 0 then ar_byte_at(d, c - 1) else false
-        val b2 = if c > 1 then ar_byte_at(d, c - 2) else false
-    in
-        b0 orelse b1 orelse b2
-    end
-end
-
-(* Left and Right go the way they point on the screen: beside Arabic the text runs the other way,
-   so the two change places. *)
-fun step_on_screen{nD1,tD1:nat}(d: !DocOf(nD1, tD1), step: CaretStep): CaretStep =
-    case+ step of
-    | StepLeft() =>
-        if doc_caret_is_ar(d) then
-            StepRight()
-        else
-            StepLeft()
-    | StepRight() =>
-        if doc_caret_is_ar(d) then
-            StepLeft()
-        else
-            StepRight()
-    | StepWordLeft() => step
-    | StepWordRight() => step
-    | StepTextStart() => step
-    | StepTextEnd() => step
 
 (* The motions over the note's lines. *)
 fun run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
@@ -298,7 +256,7 @@ fun run_line_select_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
 fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     case+ cmd_caret_motion(cmd) of
     | ~Some_vt(motion) =>
-        doc_caret_step(d, @{step = step_on_screen(d, motion.step), reach = motion.reach})
+        doc_caret_step(d, @{step = doc_step_on_screen(d, motion.step), reach = motion.reach})
     | ~None_vt() => let
             val () = run_line_motion_cmd(d, cmd)
         in

@@ -181,6 +181,16 @@ fun key_tabs_step{n:nat}(
 in
 end
 
+(* A key on the query: up and down go through its rows, every other key edits its text. *)
+fun query_key{n:nat}(s: &App_record >> _, f: !Font, k: !KeyPress, text: !BufN(n)): EditResult =
+    case+ visual_vertical_of(keymap_key_cmd(s.keymap, k)) of
+    | ~Some_vt(edit) => let
+            val () = query_vertical(f, s.query, s.line_sel, s.sidew, edit, s.scratch)
+        in
+            EditNone
+        end
+    | ~None_vt() => edit_line(s.query, s.line_sel, s.clip, s.keymap, ArrowsOnScreen, k, text)
+
 fun key_editor_step{n:nat}(
     pf: !Ingress | s: &App_record >> _,
     fx: &KeyEffects >> _,
@@ -191,12 +201,12 @@ fun key_editor_step{n:nat}(
     val act = is_prompt_none(s.prompt) andalso is_off(s.qfocus)
     val pr =
         if not(is_prompt_none(s.prompt)) then
-            edit_line(s.promptb, s.line_sel, s.clip, s.keymap, k, text)
+            edit_line(s.promptb, s.line_sel, s.clip, s.keymap, ArrowsByText, k, text)
         else
             EditNone
     val qr =
         if is_on(s.qfocus) andalso is_prompt_none(s.prompt) then
-            edit_line(s.query, s.line_sel, s.clip, s.keymap, k, text)
+            query_key(s, f, k, text)
         else
             EditNone
     val () = line_edit_clipboard(s, fx, pr)

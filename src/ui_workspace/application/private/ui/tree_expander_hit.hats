@@ -869,8 +869,18 @@ in
         ()
 end
 
+fun query_ink(): QueryInk =
+    @{text = col_text(), selection = col_sel(), caret = col_caret(), placeholder = col_muted()}
+
 fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxPos): void = let
-    val g = search_geometry_ex(font_pane_document_line_px(f, font_line_h(f)), s.tb_h, sidew, h)
+    val qrows = query_rows(f, s.query, sidew)
+    val g = search_geometry_ex(
+        font_pane_document_line_px(f, font_line_h(f)),
+        s.tb_h,
+        sidew,
+        h,
+        query_row_count(qrows)
+    )
     val () = s.search_layout := g
     val total = search_visible_count(s.hmeta, s.ixq)
     (* clamp: fewer results than rows fit in the panel have no scroll range *)
@@ -918,19 +928,30 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
         else
             "Kasada ara..."
     ): string
-    val () = ui_search_input_draw(
+    val () = ui_search_input_frame(
         f,
         r,
         SEARCH_LEFT_PIXELS,
         g.queryTop,
         arith_sub(sidew, arith_mul(2, SEARCH_LEFT_PIXELS)),
         g.queryHeight,
-        s.query,
-        qcaret,
-        qmark,
-        s.qfocus,
-        ph
+        g.buttonHeight,
+        s.qfocus
     )
+    val () = query_box_draw(
+        f,
+        r,
+        qrows,
+        @{caret = qcaret, mark = qmark},
+        g,
+        query_ink(),
+        sidew,
+        h,
+        s.qfocus,
+        ph,
+        s.scratch
+    )
+    val () = visual_rows_dispose(qrows)
     val st = search_status_text(s.search_state, s.hn, qn, s.scope)
     val () =
         if igt(c_strlen(st), 0) then

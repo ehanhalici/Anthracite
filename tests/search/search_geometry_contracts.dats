@@ -4,6 +4,7 @@
 #include "common.hats"
 staload "airlock.sats"
 staload "foundation/pixel.sats"
+staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
 
 fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
@@ -50,6 +51,43 @@ fun sizes{n:nat | n <= 49} .<n>. (left: int(n), lh: int(61 - n), acc: int): int 
             )
         )
 
+(* A query of several rows: the box grows by whole rows and moves the rest down by as much, up to
+   five rows and never over the last result row that fits. *)
+fun grown(lh: PxSumNat, height: PxNat, asked: Nat, shown: int): bool = let
+    val one = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, 1)
+    val g = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, asked)
+    val more = imul(isub(shown, 1), lh)
+in
+    ieq(g.queryRows, shown)
+        andalso ieq(g.queryTop, one.queryTop)
+        andalso ieq(g.queryHeight, iadd(one.queryHeight, more))
+        andalso ieq(g.statusTop, iadd(one.statusTop, more))
+        andalso ieq(g.resultsTop, iadd(one.resultsTop, more))
+end
+
+fun growth_cases(): int = let
+    val rows =
+        grown(20, 800, 0, 1)
+            andalso grown(20, 800, 1, 1)
+            andalso grown(20, 800, 3, 3)
+            andalso grown(20, 800, 5, 5)
+            andalso grown(20, 800, 900, 5)
+    val one = search_geometry_ex(20, UI_TOPBAR_HEIGHT, 280, 800, 1)
+    (* room for the first result row and 45 pixels: two rows more, not three *)
+    val fits = airlock_int(iadd(iadd(one.resultsTop, one.rowHeight), 45))
+    val short =
+        if fits >= 0 then (
+            if fits <= 800 then
+                grown(20, fits, 5, 3)
+            else
+                false
+        ) else
+            false
+    val none = grown(20, 60, 5, 1)
+in
+    if rows andalso short andalso none then 0 else 1
+end
+
 fun timeout_cases(): int = let
     val idle = ieq(search_flash_wait(0L, 0L), ~1)
     val initial = ieq(search_flash_wait(7L, 7L + SEARCH_FLASH_DURATION_NS), 1000)
@@ -68,7 +106,7 @@ in
 end
 
 implement main0() =
-    if igt(iadd(sizes(49, 12, 0), timeout_cases()), 0) then
+    if igt(iadd(iadd(sizes(49, 12, 0), growth_cases()), timeout_cases()), 0) then
         exit(1)
     else
         ()

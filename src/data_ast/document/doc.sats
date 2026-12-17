@@ -314,6 +314,8 @@ fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: int): void
 (* The caret motions and the delete keys a note shares with the one-line boxes: the rules are
    caret_step.sats's. A cut records an undo step. *)
 fun doc_caret_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), motion: CaretMotion): void
+(* The step an arrow key means beside the caret (step_on_screen). *)
+fun doc_step_on_screen{nD1,tD1:nat}(d: !DocOf(nD1, tD1), step: CaretStep): CaretStep
 fun doc_cut_step(d: &Doc >> Doc, step: CaretStep): void
 fun doc_backspace(d: &Doc >> Doc): void
 fun doc_delete(d: &Doc >> Doc): void

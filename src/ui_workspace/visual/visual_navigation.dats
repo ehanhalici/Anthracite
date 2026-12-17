@@ -22,13 +22,7 @@ staload "ui_workspace/visual/visual_navigation.sats"
 
 macdef NAVIGATION_WRAP_LINES = 8
 
-datatype VerticalEdit =
-      MoveUp
-    | MoveDown
-    | SelectUp
-    | SelectDown
-
-fun vertical_of(cmd: Cmd): Option_vt(VerticalEdit) =
+implement visual_vertical_of(cmd) =
     if is_cmd(cmd, CMD_CARET_UP) then
         Some_vt(MoveUp())
     else if is_cmd(cmd, CMD_CARET_DOWN) then
@@ -120,7 +114,7 @@ fun command{nD1,tD1:nat}(
     if not(font_text_active(f)) then
         cmd
     else
-        case+ vertical_of(cmd) of
+        case+ visual_vertical_of(cmd) of
         | ~None_vt() => cmd
         | ~Some_vt(m) =>
             if not(refresh(f, r, d)) then

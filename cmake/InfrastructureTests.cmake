@@ -389,6 +389,20 @@ add_test(NAME wrap_apply_index_contracts COMMAND wrap_apply_index_contracts
   "${CMAKE_SOURCE_DIR}/tests/folds/ic_ice_liste.md")
 set_tests_properties(wrap_apply_index_contracts PROPERTIES LABELS document TIMEOUT 120
   ENVIRONMENT_MODIFICATION "DISPLAY=unset:")
+# The wrapped search query: its rows and the caret over them (no display, the same faces).
+anthracite_contract_test(query_box_contracts tests/search/query_box_contracts.dats)
+add_dependencies(query_box_contracts unicode_data unicode_properties normalization_data
+  script_data)
+target_link_libraries(query_box_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME query_box_contracts COMMAND query_box_contracts
+  "${CMAKE_CURRENT_BINARY_DIR}" "${UCD_SOURCE}"
+  "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/notonaskh-arabic/NotoNaskhArabic-Regular.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/dejavu-sans-mono/DejaVuSansMono.ttf"
+  "${WRAP_APPLY_INDEX_FONTS}/noto-emoji/NotoEmoji.ttf")
+set_tests_properties(query_box_contracts PROPERTIES LABELS search TIMEOUT 120
+  ENVIRONMENT_MODIFICATION "DISPLAY=unset:")
 # Keyboard caret motions and edits scroll the least amount that shows the caret row.
 anthracite_contract_test(caret_follow_contracts tests/workspace/caret_follow_contracts.dats)
 target_link_libraries(caret_follow_contracts PRIVATE anthracite_host native_text_engine

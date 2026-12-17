@@ -190,6 +190,14 @@ fun note_next{n,t:nat}{p:nat | p <= t}(
 fun note_reader{n,t:nat}(d: !DocOf(n, t)): TextReader(DocOf(n, t), t) =
     @{length = d_len(d), byte = note_byte{n,t}, back = note_back{n,t}, next = note_next{n,t}}
 
+implement doc_step_on_screen(d, step) = let
+    prval () = doc_bounds(d)
+    val read = note_reader(d)
+    val caret = d_caret(d)
+in
+    step_on_screen(d, read, step, caret)
+end
+
 implement doc_caret_step(d, motion) = let
     prval () = doc_bounds(d)
     val read = note_reader(d)

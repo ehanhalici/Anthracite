@@ -221,18 +221,17 @@ fun ui_segmented_pair(
     right_active: Toggle,
     hover_idx: int
 ): void
-fun ui_search_input_draw(
+(* The search box without its text: the frame, and the magnifier centered in the top icon_h
+   pixels (the first row of a box of several). *)
+fun ui_search_input_frame(
     f: !Font,
     r: !Rend,
     x: UiX,
     y: UiY,
     w: UiLen,
     h: UiLen,
-    b: !Buf,
-    cursor: int,
-    mark: int,
-    is_focused: Toggle,
-    placeholder: string
+    icon_h: UiLen,
+    is_focused: Toggle
 ): void
 (* The width a ui_cell without an icon gives its label: w and depth as for ui_cell, value_w
    the width of its value text (0 without one). A wider label is cut. *)
