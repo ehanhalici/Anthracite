@@ -285,7 +285,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 0
 "src/ui_workspace/search" = 1
-"src/ui_workspace/tabs" = 1
+"src/ui_workspace/tabs" = 0
 "src/ui_workspace/tree" = 1
 "src/ui_workspace/visual" = 21
 

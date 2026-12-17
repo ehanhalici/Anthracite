@@ -2,6 +2,17 @@
    tab list returns is answered through the door and handed back to it. The tab list
    decides what to read or write; this file only runs the requests. *)
 
+(* The tab list after a put; a tab refused at TABS_MAX is logged here, with the text the tab
+   list logged itself before. *)
+fun app_tabs_put(r: TabsPut): Tabs =
+    case+ r of
+    | ~TabsPutDone(ts) => ts
+    | ~TabsPutFull(ts) => let
+            val () = println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
+        in
+            ts
+        end
+
 (* Image or note: by the name, or by the file's first bytes when the name cannot tell. *)
 fun app_is_image(pf: !Ingress | path: !Buf): bool =
     case+ image_by_name(path) of
@@ -28,15 +39,15 @@ fun app_tab_open_run{s:nat} .<s>. (
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
-            | ~TabOpenedDone(ts2) => ts2
+            | ~TabOpenedDone(r) => app_tabs_put(r)
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
     | ~TabOpenKept(n) => (
             case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
-            | ~TabOpenedDone(ts2) => ts2
+            | ~TabOpenedDone(r) => app_tabs_put(r)
             | ~TabOpenedAsk(ts2, path2, next) => app_tab_open_run(pf | ts2, idx, path2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_open_note(ts, idx, path, ingress_answer(pf | n))
+    | ~TabOpenNote(n) => app_tabs_put(tabs_open_note(ts, idx, path, ingress_answer(pf | n)))
 
 (* Opens path in a tab at idx (replacing tab idx, appended past the end); a store that keeps
    closed documents lends one when its file is unchanged. *)

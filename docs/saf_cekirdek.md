@@ -518,6 +518,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   parçacığında olay boşaltmanın ve karenin sonunda) aynı metinle, oluştukları sırayla basar.
   - Günlükteki yerleri değişti: oluştukları anda değil, o aktarma noktasında görünürler.
   - Aktarma çağırmayan testlerin raporları basılmaz; `font_free` onları siler.
+- **Sekme tavanı reddi tipli yanıtla (2026-12-18, kullanıcı kararı):** Sekme koyan yedi fonksiyon
+  (`tabs_add`, `tabs_append`, `tabs_replace`, `tabs_clone_tab`, `tabs_open_note` ve `TabOpenedDone`
+  ile `tabs_open_checked`, `tabs_open_kept_stamped`) `TabsPut` döndürür: `TabsPutDone` ya da liste
+  `TABS_MAX` sekmeyi tuttuğu için `TabsPutFull`. Kabuk `app_tabs_put` ile açar ve reddi eski metinle
+  (`event=tab_open status=rejected reason=tab_limit limit=65536`) basar; günlük çağrının hemen
+  ardından, eskisiyle aynı yerde çıkar. Testler yanıtı sessizce açar, reddi sekme sayısından okur.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

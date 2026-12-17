@@ -57,14 +57,12 @@ in
     ts
 end
 
-(* A tab past TABS_MAX is not opened: the one report of it, and the cells it would have held. *)
-fun report_tabs_full(): void =
-    println!("event=tab_open status=rejected reason=tab_limit limit=", TABS_MAX)
-
-fun tabs_full_drop(doc: Doc, path: Buf, title: Buf): void = let
-    val () = report_tabs_full()
+(* A tab past TABS_MAX is not opened: the cells it would have held are freed and the refusal is
+   handed to the caller. *)
+fun tabs_full_drop(ts: Tabs, doc: Doc, path: Buf, title: Buf): TabsPut = let
     val () = doc_free(doc)
     val () = buf_free(path)
+    val () = buf_free(title)
 in
-    buf_free(title)
+    TabsPutFull(ts)
 end

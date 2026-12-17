@@ -221,7 +221,7 @@ fun selftest_named_tab(tabs: Tabs, path: string, title: string): Tabs = let
     val () = buffer_append_string(path_buffer, path)
     val () = buffer_append_string(title_buffer, title)
 in
-    tabs_append(tabs, document, path_buffer, title_buffer, 0LL)
+    app_tabs_put(tabs_append(tabs, document, path_buffer, title_buffer, 0LL))
 end
 
 (* The first three bytes of a pane table, read after one capacity test. *)
@@ -258,7 +258,7 @@ end
 
 fun selftest_tab_drag_split_reorder(): int = let
     val ts0 = selftest_named_tab(TNil(), "note1.md", "note1")
-    val ts1 = tabs_clone_tab(ts0, 0)
+    val ts1 = app_tabs_put(tabs_clone_tab(ts0, 0))
     val l1 = tabs_len(ts1)
     val ts2 = selftest_named_tab(ts1, "note2.md", "note2")
     val l2 = tabs_len(ts2)
@@ -292,7 +292,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
     val rend_raw_ok = selftest_error_render(f, r, doc)
     var p = buf_make(4)
     var t = buf_make(4)
-    val ts0 = tabs_add(TNil(), doc, p, t)
+    val ts0 = app_tabs_put(tabs_add(TNil(), doc, p, t))
     val ts1 = tabs_select_word_at(ts0, 0, 4)
     val dbl_ok = ieq(tabs_anchor(ts1, 0), 2) andalso ieq(tabs_caret(ts1, 0), 7)
     val () = tabs_free(ts1)
@@ -380,11 +380,11 @@ fun selftest_tabs(pf: !Ingress | d1: !Buf): int = let
     val () = doc_set_caret_move(docA, 2)
     var ta = buf_make(4);
     var pa = buf_make(4)
-    val tsA = tabs_add(TNil(), docA, pa, ta)
+    val tsA = app_tabs_put(tabs_add(TNil(), docA, pa, ta))
     var docB: Doc = doc_open()
     var tb = buf_make(4);
     var pb = buf_make(4)
-    val tsB = tabs_add(tsA, docB, pb, tb)
+    val tsB = app_tabs_put(tabs_add(tsA, docB, pb, tb))
     val n2 = tabs_len(tsB)
     val tsC = app_tabs_drop(pf | tsB, 1)
     val n1 = tabs_len(tsC)

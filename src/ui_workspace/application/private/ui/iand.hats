@@ -612,7 +612,7 @@ fun make_empty_tabs(): Tabs = let
     var path = buf_make(MAKE_EMPTY_TABS_PATH_INITIAL_BYTES)
     val doc: Doc = doc_open()
 in
-    tabs_add(TNil(), doc, path, title)
+    app_tabs_put(tabs_add(TNil(), doc, path, title))
 end
 
 fun tabs_fallback(ts: Tabs): Tabs =
@@ -630,7 +630,7 @@ fun open_tab_with(ts: Tabs, d: Doc, path: Buf, sc: DocY): Tabs = let
     val owned = buffer_clone(path)
     val () = buf_free(path)
 in
-    tabs_append(ts, d, owned, title, sc)
+    app_tabs_put(tabs_append(ts, d, owned, title, sc))
 end
 
 (* A saved tab whose file is still there: an image holds no text (as tabs_open opens it),

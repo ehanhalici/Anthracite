@@ -64,8 +64,15 @@ datavtype TabOpen(int) =
     | TabOpenKept(1) of (Need(nk_stamp))
     | TabOpenNote(0) of (Need(nk_note))
 
+(* A tab put in the list (added, appended, copied, replaced in place), or one refused because the
+   list already holds TABS_MAX tabs: the list is kept as it was and the tab's cells are freed. The
+   shell logs a refusal (event=tab_open status=rejected reason=tab_limit). *)
+datavtype TabsPut =
+    | TabsPutDone of (Tabs)
+    | TabsPutFull of (Tabs)
+
 datavtype TabOpened(int) =
-    | {s:nat} TabOpenedDone(s) of (Tabs)
+    | {s:nat} TabOpenedDone(s) of (TabsPut)
     | {s,r:nat | r < s} TabOpenedAsk(s) of (Tabs, Buf, TabOpen(r))
 
 (* use_kept: look for a kept document first (closed_docs_on of the store, false for an
@@ -89,7 +96,7 @@ fun tabs_open_kept_stamped(
 ): TabOpened(1)
 (* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
    an empty document for the new file. *)
-fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): Tabs
+fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): TabsPut
 
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)
@@ -142,9 +149,9 @@ fun tabs_free(ts: Tabs): void
 fun tabs_len{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] int(n)
 (* The bound of a list, read off its first cell (no walk). *)
 fun tabs_bounded{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] void
-fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): Tabs
-fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): Tabs
-fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs
+fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): TabsPut
+fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): TabsPut
+fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): TabsPut
 fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
 (* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
 fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int): Tabs
@@ -163,7 +170,7 @@ fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs
 fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _): void
 fun tabs_move(ts: Tabs, from_i: int, to_i: int): Tabs
-fun tabs_clone_tab(ts: Tabs, idx: int): Tabs
+fun tabs_clone_tab(ts: Tabs, idx: int): TabsPut
 fun tabs_toggle(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_deep(ts: Tabs, idx: int, ni: int): Tabs
 fun tabs_toggle_task(ts: Tabs, idx: int, ni: int): Tabs

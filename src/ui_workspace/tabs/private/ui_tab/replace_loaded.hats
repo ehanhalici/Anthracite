@@ -1,4 +1,4 @@
-fun replace_loaded(ts: Tabs, idx: int, doc: Doc, path: Buf): Tabs = let
+fun replace_loaded(ts: Tabs, idx: int, doc: Doc, path: Buf): TabsPut = let
     var title = buf_make(REPLACE_LOADED_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
 in
@@ -6,7 +6,7 @@ in
 end
 
 (* A tab opened at idx replaces tab idx when there is one, else it is appended. *)
-fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): Tabs =
+fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): TabsPut =
     if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
         replace_loaded(ts, idx, doc, path)
     else
@@ -36,7 +36,7 @@ in
         else let
             val () = buf_free(path)
         in
-            TabOpenedDone(ts)
+            TabOpenedDone(TabsPutDone(ts))
         end
     ) else let
         val next = note_plan(path, use_kept)
@@ -56,7 +56,7 @@ in
         val () = doc_free(dd)
         val () = buf_free(path)
     in
-        ts
+        TabsPutDone(ts)
     end
 end
 
@@ -174,19 +174,16 @@ implement tabs_clone_tab(ts, idx) = let
     val n = tabs_len(ts)
 in
     if i < 0 then
-        ts
+        TabsPutDone(ts)
     else if i >= n then
-        ts
+        TabsPutDone(ts)
     else if n < TABS_MAX then let
         var cells = ts
         val () = tabs_clone_at(cells, i)
     in
-        cells
-    end else let
-        val () = report_tabs_full()
-    in
-        ts
-    end
+        TabsPutDone(cells)
+    end else
+        TabsPutFull(ts)
 end
 
 implement tabs_toggle(ts, idx, ni) = let

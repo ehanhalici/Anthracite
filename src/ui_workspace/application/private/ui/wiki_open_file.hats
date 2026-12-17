@@ -241,7 +241,7 @@ in
         var t = buf_make(CLOSE_ACTIVE_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
         val () = buffer_append_string(t, "Yeni Not")
     in
-        tabs_add(ts2, d, p, t)
+        app_tabs_put(tabs_add(ts2, d, p, t))
     end else
         ts2
 end
@@ -252,7 +252,7 @@ fun new_empty_tab(ts: Tabs): Tabs = let
     var t = buf_make(NEW_EMPTY_TAB_BUFFER_ALTERNATE_INITIAL_BYTES)
     val () = buffer_append_string(t, "Yeni Not")
 in
-    tabs_add(ts, d, p, t)
+    app_tabs_put(tabs_add(ts, d, p, t))
 end
 
 fun key_code_mapped(s: &App_record >> _, k: !KeyPress, act: Toggle): Cmd =

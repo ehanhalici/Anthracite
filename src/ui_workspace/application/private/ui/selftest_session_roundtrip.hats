@@ -93,7 +93,7 @@ fun selftest_tab_of(name: string, rest: Tabs): Tabs = let
     var path = buf_make(16)
     val () = buffer_append_string(path, name)
 in
-    tabs_append(rest, doc_open(), path, buf_make(0), 0LL)
+    app_tabs_put(tabs_append(rest, doc_open(), path, buf_make(0), 0LL))
 end
 
 fun second_pane_right{n:nat}(ts: !SessionTabs(n)): bool =

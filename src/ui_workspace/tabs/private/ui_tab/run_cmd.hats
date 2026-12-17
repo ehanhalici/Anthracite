@@ -356,7 +356,7 @@ in
 end
 
 (* Var olan ama okunamayan dosya acilmaz: bos belge kaydedilip dosya ezilmesin. *)
-fun open_loaded(ts: Tabs, doc: Doc, path: Buf): Tabs = let
+fun open_loaded(ts: Tabs, doc: Doc, path: Buf): TabsPut = let
     var title = buf_make(OPEN_LOADED_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
 in

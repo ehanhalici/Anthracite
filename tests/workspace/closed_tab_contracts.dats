@@ -28,6 +28,12 @@ staload "ingress/ingress.sats"
 
 (* The shell's side of the tab list's requests (as src/ui_workspace/application/private/ui/
    tab_effects.hats runs them): each request answered through the door. *)
+(* The tab list after a put; these contracts read a refusal off the tab count. *)
+fun tabs_of(r: TabsPut): Tabs =
+    case+ r of
+    | ~TabsPutDone(ts) => ts
+    | ~TabsPutFull(ts) => ts
+
 fun open_run{s:nat} .<s>. (
     pf: !Ingress | ts: Tabs,
     path: Buf,
@@ -43,15 +49,15 @@ fun open_run{s:nat} .<s>. (
                 toggle_of(closed_docs_on(kept)),
                 ingress_answer(pf | n)
             ) of
-            | ~TabOpenedDone(ts2) => ts2
+            | ~TabOpenedDone(r) => tabs_of(r)
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
         )
     | ~TabOpenKept(n) => (
             case+ tabs_open_kept_stamped(ts, path, kept, ingress_answer(pf | n)) of
-            | ~TabOpenedDone(ts2) => ts2
+            | ~TabOpenedDone(r) => tabs_of(r)
             | ~TabOpenedAsk(ts2, p2, next) => open_run(pf | ts2, p2, next, kept)
         )
-    | ~TabOpenNote(n) => tabs_open_note(ts, ~1, path, ingress_answer(pf | n))
+    | ~TabOpenNote(n) => tabs_of(tabs_open_note(ts, ~1, path, ingress_answer(pf | n)))
 
 fun tabs_open_kept(pf: !Ingress | ts: Tabs, path: Buf, kept: &ClosedDocs >> _): Tabs = let
     val step = tab_open_plan(path, toggle_of(closed_docs_on(kept)))
@@ -159,7 +165,7 @@ fun note_tabs(text: string, c: int): Tabs = let
     var b = buf_make(0)
     val () = buffer_append_string(b, text)
     val n = buf_len(b)
-    val ts = tabs_add(TNil(), doc_open(), buf_make(0), buf_make(0))
+    val ts = tabs_of(tabs_add(TNil(), doc_open(), buf_make(0), buf_make(0)))
     val ts = tabs_ins_buf(ts, 0, b, n)
     val () = buf_free(b)
 in

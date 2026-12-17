@@ -48,6 +48,12 @@ datatype Codec =
 
 fun check(ok: bool): Nat = test_miss(ok)
 
+(* The tab list after a put; these contracts read a refusal off the tab count. *)
+fun tabs_of(r: TabsPut): Tabs =
+    case+ r of
+    | ~TabsPutDone(ts) => ts
+    | ~TabsPutFull(ts) => ts
+
 fun fixture(codec: Codec): Buf =
     case+ codec of
     | Png() => make_png()
@@ -265,7 +271,7 @@ fun session_tab(name: string, scroll: DocY, rest: Tabs): Tabs = let
     var path: Buf = buf_make(TEST_BUFFER_BYTES)
     val () = buffer_append_string(path, name)
 in
-    tabs_append(rest, doc_open(), path, buf_make(0), scroll)
+    tabs_of(tabs_append(rest, doc_open(), path, buf_make(0), scroll))
 end
 
 (* Two tabs (the second in the right pane), so the saved indices are checked against them. The
@@ -942,7 +948,7 @@ fun cut_tab(): Tabs = let
     var d: Doc = doc_open()
     val () = doc_insert(d, c_str_ptr(CUT_TEXT), c_strlen(CUT_TEXT))
 in
-    tabs_append(TNil(), d, buf_make(0), buf_make(0), 0LL)
+    tabs_of(tabs_append(TNil(), d, buf_make(0), buf_make(0), 0LL))
 end
 
 fun buf_is(b: !Buf, want: string): bool = let
@@ -1324,7 +1330,7 @@ end
 
 (* A tab's scroll moves past an int and stays inside the document. *)
 fun tab_scroll_contracts(): Nat = let
-    val ts = tabs_append(TNil(), doc_open(), buf_make(0), buf_make(0), 2147483000LL)
+    val ts = tabs_of(tabs_append(TNil(), doc_open(), buf_make(0), buf_make(0), 2147483000LL))
     val down = tabs_scroll(ts, 0, 1000, 9000000000LL)
     val past = check(tabs_get_scroll(down, 0) = 2147484000LL)
     val stopped = tabs_scroll(down, 0, 1000, 2147484500LL)
@@ -1358,18 +1364,18 @@ end
    a tab replaced in place or moved keeps the count, and after a close a tab opens again. *)
 fun tab_limit_contracts(): Nat = let
     val full = full_tabs(0, TNil())
-    val first = tabs_replace(full, 0, doc_open(), make_path_buf("ilk.md"), buf_make(0))
+    val first = tabs_of(tabs_replace(full, 0, doc_open(), make_path_buf("ilk.md"), buf_make(0)))
     val first_ok = check(ieq(tabs_len(first), 65536) andalso tab_path_is(first, 0, "ilk.md"))
-    val added = tabs_add(first, doc_open(), make_path_buf("fazla.md"), buf_make(0))
+    val added = tabs_of(tabs_add(first, doc_open(), make_path_buf("fazla.md"), buf_make(0)))
     val add_ok =
         check(ieq(tabs_len(added), 65536) andalso not(tab_path_is(added, 65535, "fazla.md")))
-    val copied = tabs_clone_tab(added, 0)
+    val copied = tabs_of(tabs_clone_tab(added, 0))
     val copy_ok =
         check(ieq(tabs_len(copied), 65536) andalso not(tab_path_is(copied, 65535, "ilk.md")))
     val moved = tabs_move(copied, 0, 65535)
     val move_ok = check(ieq(tabs_len(moved), 65536) andalso tab_path_is(moved, 65535, "ilk.md"))
     val dropped = tabs_drop_saved(moved, 0, On)
-    val reopened = tabs_add(dropped, doc_open(), make_path_buf("yeni.md"), buf_make(0))
+    val reopened = tabs_of(tabs_add(dropped, doc_open(), make_path_buf("yeni.md"), buf_make(0)))
     val reopen_ok =
         check(ieq(tabs_len(reopened), 65536) andalso tab_path_is(reopened, 65535, "yeni.md"))
     val () = tabs_free(reopened)

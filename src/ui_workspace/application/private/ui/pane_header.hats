@@ -112,7 +112,7 @@ end
 fun split_pane_single(pf: !Ingress | s: &App_record >> _): void = let
     val ts = s.tabs
     val () = s.tabs := TNil()
-    val ts2 = tabs_clone_tab(ts, 0)
+    val ts2 = app_tabs_put(tabs_clone_tab(ts, 0))
     val ph = s.tabs
     val () = s.tabs := ts2
     val () = tabs_free(ph)

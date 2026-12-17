@@ -102,17 +102,14 @@ fun tabs_append_at{n:nat | n < TABS_MAX} .<n>. (
             ()
         end
 
-fun tabs_append_impl{n:nat}(ts: TabList(n), doc: Doc, path: Buf, title: Buf, sc: DocY): Tabs =
+fun tabs_append_impl{n:nat}(ts: TabList(n), doc: Doc, path: Buf, title: Buf, sc: DocY): TabsPut =
     if tabs_len(ts) < TABS_MAX then let
         var cells = ts
         val () = tabs_append_at(cells, doc, path, title, sc)
     in
-        cells
-    end else let
-        val () = tabs_full_drop(doc, path, title)
-    in
-        ts
-    end
+        TabsPutDone(cells)
+    end else
+        tabs_full_drop(ts, doc, path, title)
 
 implement tabs_append(ts, doc, path, title, sc) = tabs_append_impl(ts, doc, path, title, sc)
 
@@ -156,7 +153,7 @@ in
         var cells = ts
         val () = tabs_replace_at(cells, i, doc, path, title)
     in
-        cells
+        TabsPutDone(cells)
     end else
         tabs_add(ts, doc, path, title)
 end
