@@ -547,12 +547,13 @@ fun copy_projected{nD1,tD1:nat}(
         val @(ok_a, a) = visual_rows_offset(rows, imin(info.anchor, info.caret))
         val @(ok_b, b) = visual_rows_offset(rows, imax(info.anchor, info.caret))
         val () = buffer_clear(destination)
-        val copied = ok_a andalso ok_b andalso ilt(a, b)
-        val () =
-            if copied then
-                buffer_append_range(destination, text, a, isub(b, a))
-            else
-                ()
+        val copied = (
+            if ok_a andalso ok_b andalso a < b then (
+                buffer_append_range_of(destination, text, a, b - a);
+                true
+            ) else
+                false
+        ): bool
         val () = visual_rows_dispose(rows)
     in
         copied
