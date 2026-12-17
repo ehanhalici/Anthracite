@@ -1,4 +1,8 @@
 macdef MAX_EMBED_VIEW_ENTRIES = 128
+
+(* Ready views kept by one trim. *)
+typedef ViewCount = natLte(128)
+
 macdef MAX_EMBED_VIEW_BYTES = 67108864LL
 macdef EMBED_VIEW_OBJECT_ALLOWANCE_BYTES = 2048LL
 
@@ -182,32 +186,48 @@ fun view_retained{b:bool}(
     stamp: EmbedSourceStamp,
     key: VisualKey,
     geometry: !DocGeometry,
-    count: &int >> _,
+    count: &ViewCount >> _,
     bytes: &llint >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
 ): bool = let
     val charge = view_charge(path, geometry)
-    val selected = reserved andalso view_pin_matches(path, stamp, key, pinned, selection)
-    val retain =
-        selected
-            orelse (ilt(count, MAX_EMBED_VIEW_ENTRIES)
-                andalso bytes + charge <= MAX_EMBED_VIEW_BYTES)
-    val () =
-        if not(retain) then
-            ()
-        else if selected then
-            reserved := false
-        else
-            (count := iadd(count, 1); bytes := bytes + charge)
 in
-    retain
+    if reserved andalso view_pin_matches(path, stamp, key, pinned, selection) then let
+        val () = reserved := false
+    in
+        true
+    end else if count >= MAX_EMBED_VIEW_ENTRIES then
+        false
+    else if bytes + charge <= MAX_EMBED_VIEW_BYTES then let
+        val () = count := count + 1
+        val () = bytes := bytes + charge
+    in
+        true
+    end else
+        false
 end
+
+(* A pending view holds no geometry: it is kept and not counted. *)
+fun view_kept{b:bool}(
+    path: !Buf,
+    stamp: EmbedSourceStamp,
+    state: !EmbedViewState,
+    count: &ViewCount >> _,
+    bytes: &llint >> _,
+    pinned: !Buf,
+    selection: !option_vt(EmbeddedSelection, b),
+    reserved: &bool >> _
+): bool =
+    case+ state of
+    | EmbedViewPending() => true
+    | EmbedViewReady(key, geometry) =>
+        view_retained(path, stamp, key, geometry, count, bytes, pinned, selection, reserved)
 
 fun views_trim_at{n:nat}{b:bool} .<n>. (
     list: &ViewList(n) >> [m:nat] ViewList(m),
-    count: &int >> _,
+    count: &ViewCount >> _,
     bytes: &llint >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
@@ -216,12 +236,7 @@ fun views_trim_at{n:nat}{b:bool} .<n>. (
     case+ list of
     | ViewNil() => ()
     | @ViewCons{k}(p, s, state, rest) => let
-            val keep = (
-                case+ state of
-                | EmbedViewPending() => true
-                | EmbedViewReady(key, geometry) =>
-                    view_retained(p, s, key, geometry, count, bytes, pinned, selection, reserved)
-            ): bool
+            val keep = view_kept(p, s, state, count, bytes, pinned, selection, reserved)
         in
             if keep then let
                 val () = views_trim_at(rest, count, bytes, pinned, selection, reserved)
@@ -254,7 +269,7 @@ fun trim_selected_views{b:bool}(
             0LL
     var bytes: llint = reserve
     var reserved: bool = g0int_gt_llint(reserve, 0LL)
-    var count: int = if reserved then 1 else 0
+    var count: ViewCount = if reserved then 1 else 0
     val () = views_trim_at(cache.views, count, bytes, pinned, selection, reserved)
     val () = selection_info_dispose(selection)
 in

@@ -184,22 +184,28 @@ fun count_embeds{n:nat} .<n>. (list: !EmbedList(n), acc: int): int =
     | EmbedNil() => acc
     | EmbedCons(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
 
-fun retain_embed_position(path: !Buf, pinned: !Buf, keep: int, position: &int >> _): bool =
+(* position: the embeds kept so far, at most keep. *)
+fun retain_embed_position{k:nat | k <= 47}(
+    path: !Buf,
+    pinned: !Buf,
+    keep: int(k),
+    position: &natLte(k) >> _
+): bool =
     if igt(buf_len(pinned), 0) andalso buffer_equal_from(path, pinned, 0) then
         true
-    else let
-        val retain = ilt(position, keep)
-        val () = position := iadd(position, 1)
+    else if position < keep then let
+        val () = position := position + 1
     in
-        retain
-    end
+        true
+    end else
+        false
 
 (* Keeps the pinned embed and the first keep others; frees the remaining embeds in place. *)
-fun trim_embeds_at{n:nat} .<n>. (
+fun trim_embeds_at{n,k:nat | k <= 47} .<n>. (
     list: &EmbedList(n) >> [m:nat] EmbedList(m),
-    keep: int,
+    keep: int(k),
     pinned: !Buf,
-    cur: &int >> _
+    cur: &natLte(k) >> _
 ): void =
     case+ list of
     | EmbedNil() => ()
@@ -223,6 +229,13 @@ extern fun cache_pin_path(cache: !Cache, path: &Buf >> _): void
 extern fun cache_pin_info(cache: !Cache): Option_vt(EmbeddedSelection)
 extern fun selection_info_dispose(info: Option_vt(EmbeddedSelection)): void
 
+(* The embeds a trim keeps besides the pinned one, with room left for the embed being stored. *)
+fun embeds_kept(pinned: !Buf): natLte(47) =
+    if buf_len(pinned) > 0 then
+        MAX_EMBED_CACHE_ENTRIES - 2
+    else
+        MAX_EMBED_CACHE_ENTRIES - 1
+
 fun cache_put_embed_trimmed(
     c: &Cache >> _,
     path: Buf,
@@ -234,10 +247,10 @@ fun cache_put_embed_trimmed(
     val n = count_embeds(c.embeds, 0)
     val () =
         if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
-            var cur: int = 0
             var pinned: Buf = buf_make(0)
             val () = cache_pin_path(c, pinned)
-            val keep = isub(MAX_EMBED_CACHE_ENTRIES - 1, if igt(buf_len(pinned), 0) then 1 else 0)
+            val [k:int] keep = embeds_kept(pinned)
+            var cur: natLte(k) = 0
             val () = trim_embeds_at(c.embeds, keep, pinned, cur)
         in
             buf_free(pinned)

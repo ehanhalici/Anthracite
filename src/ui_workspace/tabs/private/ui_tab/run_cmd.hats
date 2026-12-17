@@ -378,6 +378,9 @@ in
     tabs_at<>(ts, idx)
 end
 
+(* A line prefix of at most 10 bytes from ls that ends by n; 0 for none. *)
+typedef MdPrefix(ls:int,n:int) = [r:nat | r <= 10; r == 0 || ls + r <= n] int(r)
+
 (* The digits of a numbered item from i (cnt of them so far, rem steps left): its prefix length
    (digits, the dot and the blank), 0 when it is not one. *)
 fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<rem>. (
@@ -386,7 +389,7 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
     n: int(n),
     cnt: int(c),
     rem: int(rem)
-): [r:nat | r <= 10] int(r) =
+): MdPrefix(i - c, n) =
     if rem = 0 then
         0
     else if i >= n then
@@ -401,8 +404,9 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
             in
                 if ige(c, 48) andalso ile(c, 57) then
                     md_digit_prefix_m(d, i + 1, n, cnt + 1, rem - 1)
-                else if cnt > 0 andalso ieq(c, 46) andalso i + 1 < n andalso byte_is(d, i + 1, 32)
-                then
+                else if i + 1 >= n then
+                    0
+                else if cnt > 0 andalso ieq(c, 46) andalso byte_is(d, i + 1, 32) then
                     cnt + 2
                 else
                     0
@@ -415,7 +419,7 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
     n: int(n),
     cnt: int(c),
     rem: int(rem)
-): [r:nat | r <= 10] int(r) =
+): MdPrefix(i - c, n) =
     if rem = 0 then
         0
     else if i >= n then
@@ -436,11 +440,44 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
                     0
             end
 
+(* The prefix "- [x] " of a task whose dash is at ls (any status byte), 0 when it is not one. *)
+fun md_task_prefix{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
+    d: !DocOf(nD1, tD1),
+    ls: int(ls),
+    n: int(n)
+): MdPrefix(ls, n) =
+    if ls >= n then
+        0
+    else if ls + 5 >= n then
+        0
+    else if byte_is(d, ls + 1, 32)
+        andalso byte_is(d, ls + 2, 91)
+        andalso byte_is(d, ls + 4, 93)
+        andalso byte_is(d, ls + 5, 32)
+    then
+        6
+    else
+        0
+
+(* The prefix of a bullet or quote whose mark is at ls (mark and blank), 0 when no blank
+   follows. *)
+fun md_mark_prefix{nD1,tD1:nat}{ls,n:nat | ls < n; n <= SZ_MAX}(
+    d: !DocOf(nD1, tD1),
+    ls: int(ls),
+    n: int(n)
+): MdPrefix(ls, n) =
+    if ls + 1 >= n then
+        0
+    else if byte_is(d, ls + 1, 32) then
+        2
+    else
+        0
+
 fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     ls: int(ls),
     n: int(n)
-): [r:nat | r <= 10] int(r) =
+): MdPrefix(ls, n) =
     if ls >= n then
         0
     else
@@ -451,19 +488,15 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
             in
                 if ieq(b0, 35) then
                     md_hash_prefix_m(d, ls, n, 0, 8)
-                else if ieq(b0, 45)
-                    andalso p0 + 5 < n
-                    andalso byte_is(d, p0 + 1, 32)
-                    andalso byte_is(d, p0 + 2, 91)
-                    andalso byte_is(d, p0 + 4, 93)
-                    andalso byte_is(d, p0 + 5, 32)
-                then
-                    6
-                else if (ieq(b0, 45) orelse ieq(b0, 42) orelse ieq(b0, 62))
-                    andalso p0 + 1 < n
-                    andalso byte_is(d, p0 + 1, 32)
-                then
-                    2
+                else if ieq(b0, 45) then let
+                    val task = md_task_prefix(d, ls, n)
+                in
+                    if task > 0 then
+                        task
+                    else
+                        md_mark_prefix(d, ls, n)
+                end else if ieq(b0, 42) orelse ieq(b0, 62) then
+                    md_mark_prefix(d, ls, n)
                 else if ige(b0, 48) andalso ile(b0, 57) then
                     md_digit_prefix_m(d, ls, n, 0, 8)
                 else
@@ -471,12 +504,12 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
             end
 
 fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
-    val c = doc_caret(d)
+    val c = tab_ix(doc_caret(d))
     val line = doc_line_of(d, c)
     val ls = doc_line_start(d, line)
     val n = doc_text_len(d)
     val old_len = md_line_prefix_len(d, ls, n)
-    val body = iadd(ls, old_len)
+    val body = ls + old_len
     val () = doc_set_caret_move(d, ls)
     val () =
         if igt(old_len, 0) then
@@ -489,8 +522,8 @@ fun doc_apply_line_prefix(d: &Doc >> Doc, pre: string, plen: int): void = let
         else
             ()
     val after =
-        if ige(c, body) then
-            iadd(ls, iadd(plen, isub(c, body)))
+        if c >= body then
+            iadd(ls, iadd(plen, c - body))
         else
             iadd(ls, plen)
     val dl = doc_text_len(d)

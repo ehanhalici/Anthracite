@@ -249,8 +249,8 @@ fun doc_jump_at{nD1,tD1:nat}{t,n:nat | t < n; n <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     target: int(t),
     nl: int(n),
-    col: int,
-    mlen: int,
+    col: intGte(0),
+    mlen: intGte(0),
     now: Instant
 ): void = let
     val ls = doc_line_start(d, target)
@@ -265,8 +265,10 @@ in
     if room < 0 then
         println!("event=tab_jump status=rejected reason=line_end_before_start line=", target)
     else let
-        val caret = iadd(ls, imin(room, col))
-        val mend = iadd(caret, imin(isub(finish, caret), mlen))
+        (* The bytes of the line after the caret, and after the match: both stop at the line end. *)
+        val after = max(0, room - col)
+        val caret = finish - after
+        val mend = finish - max(0, after - mlen)
         val () = doc_reveal(d, caret)
         val () = doc_set_caret_move(d, caret)
         val () = doc_request_jump(d, target)
@@ -294,15 +296,19 @@ fun doc_jump_loc{nD1,tD1:nat}(
 ): void = let
     val nl = doc_nlines(d)
     val l = tab_ix(line)
+    val at = tab_ix(col)
+    val len = tab_ix(mlen)
 in
     if l < 0 then
         jump_rejected_negative(line, col, mlen)
-    else if ilt(col, 0) orelse ilt(mlen, 0) then
+    else if at < 0 then
+        jump_rejected_negative(line, col, mlen)
+    else if len < 0 then
         jump_rejected_negative(line, col, mlen)
     else if nl = 0 then
         println!("event=tab_jump status=rejected reason=document_without_lines")
     else if l < nl then
-        doc_jump_at(d, l, nl, col, mlen, now)
+        doc_jump_at(d, l, nl, at, len, now)
     else
-        doc_jump_at(d, nl - 1, nl, col, mlen, now)
+        doc_jump_at(d, nl - 1, nl, at, len, now)
 end

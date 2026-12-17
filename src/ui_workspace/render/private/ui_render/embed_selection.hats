@@ -433,11 +433,12 @@ in
         end
 end
 
-fun select_tab{n:nat} .<n>. (
+(* The tab index names (nothing past the end). *)
+fun select_tab{n,i:nat} .<n>. (
     f: !Font,
     r: !Rend,
     tabs: !TabList(n),
-    index: int,
+    index: int(i),
     x: int,
     y: int,
     ox: PxSumNat,
@@ -451,41 +452,47 @@ fun select_tab{n:nat} .<n>. (
     case+ tabs of
     | TNil() => false
     | TCons(doc, path, title, scroll, rest) =>
-        if ieq(index, 0) then
+        if index = 0 then
             select_document(f, r, doc, x, y, ox, width, scroll, lh, vault, cache, scratch, extend)
         else
-            select_tab(
-                f,
-                r,
-                rest,
-                isub(index, 1),
-                x,
-                y,
-                ox,
-                width,
-                lh,
-                vault,
-                cache,
-                scratch,
-                extend
-            )
+            select_tab(f, r, rest, index - 1, x, y, ox, width, lh, vault, cache, scratch, extend)
 
-implement tabs_embed_select(f, r, tabs, index, x, y, ox, width, lh, vault, cache, scratch, extend) =
-    select_tab(
-        f,
-        r,
-        tabs,
-        index,
-        x,
-        y,
-        ox,
-        width,
-        font_pane_document_line_px(f, lh),
-        vault,
-        cache,
-        scratch,
-        extend
-    )
+implement tabs_embed_select(
+    f,
+    r,
+    tabs,
+    index,
+    x,
+    y,
+    ox,
+    width,
+    lh,
+    vault,
+    cache,
+    scratch,
+    extend
+) = let
+    val i = tab_ix(index)
+in
+    if i < 0 then
+        false
+    else
+        select_tab(
+            f,
+            r,
+            tabs,
+            i,
+            x,
+            y,
+            ox,
+            width,
+            font_pane_document_line_px(f, lh),
+            vault,
+            cache,
+            scratch,
+            extend
+        )
+end
 
 implement draw_embed_selection(
     f,

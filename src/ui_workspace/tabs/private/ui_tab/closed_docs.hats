@@ -59,14 +59,14 @@ in
     ClosedNone()
 end
 
-(* Keeps the first entries while both limits hold; frees the rest (in place). *)
+(* Keeps the first entries while both limits hold (room: the bytes still free); frees the rest
+   (in place). *)
 fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
     left: int(n),
     kept: &ClosedDocs >> _,
     count: int(c),
-    used: int,
     max_count: int,
-    max_bytes: int
+    room: intGte(0)
 ): void =
     if left = 0 then
         kept := closed_drop_all(kept)
@@ -74,19 +74,20 @@ fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
         case+ kept of
         | ClosedNone() => ()
         | ClosedOff() => ()
-        | @ClosedKept(path, stamp, bytes, doc, rest) => let
-                val total = iadd(used, bytes)
+        | @ClosedKept(path, stamp, bytes, doc, rest) =>
+            if ige(count, max_count) then let
+                prval () = fold@(kept)
             in
-                if ige(count, max_count) orelse igt(total, max_bytes) then let
-                    prval () = fold@(kept)
-                in
-                    kept := closed_drop_all(kept)
-                end else let
-                    val () = closed_trim_at(left - 1, rest, count + 1, total, max_count, max_bytes)
-                    prval () = fold@(kept)
-                in
-                    ()
-                end
+                kept := closed_drop_all(kept)
+            end else if bytes > room then let
+                prval () = fold@(kept)
+            in
+                kept := closed_drop_all(kept)
+            end else let
+                val () = closed_trim_at(left - 1, rest, count + 1, max_count, room - bytes)
+                prval () = fold@(kept)
+            in
+                ()
             end
 
 (* Removes the entry for `path`; returns its document when the file is unchanged. *)
@@ -160,14 +161,20 @@ fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(F
                 CLOSED_DOCS_WALK_FUEL,
                 kept,
                 0,
-                0,
                 CLOSED_DOCS_MAX_ENTRIES,
                 CLOSED_DOCS_BUDGET_BYTES
             )
         end
 
-implement closed_docs_trim(kept, count, bytes) =
-    closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, count, bytes)
+(* A negative byte limit keeps nothing. *)
+implement closed_docs_trim(kept, count, bytes) = let
+    val limit = tab_ix(bytes)
+in
+    if limit >= 0 then
+        closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, count, limit)
+    else
+        closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, 0)
+end
 
 fun stamp_of(a: Option_vt(Answer(nk_stamp))): Option_vt(FileStamp) =
     case+ a of

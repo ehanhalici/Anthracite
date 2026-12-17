@@ -3,7 +3,9 @@
      returns the kept document (same identity, same text);
    - a file changed on disk after closing is loaded again;
    - ANTHRACITE_TAB_CACHE=0 keeps nothing;
-   - clearing the cache frees everything (main-thread live bytes balance). *)
+   - a trim keeps an entry whose bytes just fit and drops it one byte below;
+   - clearing the cache frees everything (main-thread live bytes balance).
+   Also the two tab operations that count bytes within a line: the line prefix and the jump. *)
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
@@ -136,6 +138,107 @@ in
     @(loads, identity, length)
 end
 
+(* A tab list of one untitled note holding text, its caret at c. *)
+fun note_tabs(text: string, c: int): Tabs = let
+    var b = buf_make(0)
+    val () = buffer_append_string(b, text)
+    val n = buf_len(b)
+    val ts = tabs_add(TNil(), doc_open(), buf_make(0), buf_make(0))
+    val ts = tabs_ins_buf(ts, 0, b, n)
+    val () = buf_free(b)
+in
+    tabs_set_caret(ts, 0, c)
+end
+
+(* tabs_set_line_prefix on text with the caret at c: the new text and the new caret. *)
+fun prefix_is(text: string, c: int, pre: string, wanted: string, wanted_caret: int): bool = let
+    val ts = tabs_set_line_prefix(note_tabs(text, c), 0, pre, c_strlen(pre))
+    var got = buf_make(0)
+    var want = buf_make(0)
+    val () = buffer_append_string(want, wanted)
+    var no_path = buf_make(0)
+    val found = tabs_copy_doc_text(ts, no_path, got)
+    val caret = tabs_caret(ts, 0)
+    val same = buffer_equal_from(got, want, 0)
+    val ok = ieq(found, 1) andalso same andalso ieq(caret, wanted_caret)
+    val () =
+        if ok then
+            ()
+        else
+            println!("event=line_prefix status=failed text=", text, " caret=", caret)
+    val () = buf_free(got)
+    val () = buf_free(want)
+    val () = buf_free(no_path)
+    val () = tabs_free(ts)
+in
+    ok
+end
+
+fun line_prefixes_ok(): bool = let
+    val heading = prefix_is("## ab", 4, "- ", "- ab", 3)
+    val task = prefix_is("- [x] ab", 2, "# ", "# ab", 2)
+    val bullet = prefix_is("* ab", 4, "", "ab", 2)
+    val numbered = prefix_is("12. ab", 6, "> ", "> ab", 4)
+    val no_blank = prefix_is("-ab", 3, "# ", "# -ab", 5)
+    val task_cut = prefix_is("- [x]", 5, "# ", "# [x]", 5)
+    val number_cut = prefix_is("x\n1.", 4, "- ", "x\n- 1.", 6)
+    val hash_cut = prefix_is("#", 1, "- ", "- #", 3)
+    val mark_only = prefix_is("- ", 2, "> ", "> ", 2)
+in
+    heading
+        andalso task
+        andalso bullet
+        andalso numbered
+        andalso no_blank
+        andalso task_cut
+        andalso number_cut
+        andalso hash_cut
+        andalso mark_only
+end
+
+(* tabs_jump_span in "abc\ndef" from caret 2: the new caret and the flashed bytes
+   (0 and 0 when the jump is refused). *)
+fun jump_is(line: int, col: int, mlen: int, caret: int, flash_st: int, flash_en: int): bool = let
+    val ts = tabs_jump_span(note_tabs("abc\ndef", 2), 0, line, col, mlen, 0L)
+    var st: int = ~1
+    var en: int = ~1
+    val () =
+        case+ ts of
+        | TNil() => ()
+        | TCons(doc, _, _, _, _) => let
+                val _ = doc_get_flash_span(doc, 0L, st, en)
+            in
+            end
+    val got = tabs_caret(ts, 0)
+    val ok = ieq(got, caret) andalso ieq(st, flash_st) andalso ieq(en, flash_en)
+    val () =
+        if ok then
+            ()
+        else
+            println!("event=tab_jump_case status=failed caret=", got, " st=", st, " en=", en)
+    val () = tabs_free(ts)
+in
+    ok
+end
+
+fun jumps_ok(): bool = let
+    val inside = jump_is(0, 1, 1, 1, 1, 2)
+    val match_cut = jump_is(0, 1, 99, 1, 1, 4)
+    val col_cut = jump_is(0, 99, 1, 4, 4, 4)
+    val last_line = jump_is(9, 1, 1, 5, 5, 6)
+    val negative = jump_is(0, ~1, 1, 2, 0, 0)
+in
+    inside andalso match_cut andalso col_cut andalso last_line andalso negative
+end
+
+(* The entries left after a trim of a store that holds the note at path . *)
+fun trim_left(pf: !Ingress | path: !Buf, kept: &ClosedDocs >> _, count: int, bytes: int): int = let
+    val _ = cycle(pf | path, kept)
+    val () = closed_docs_trim(kept, count, bytes)
+in
+    closed_docs_count(kept)
+end
+
 implement main0() = let
     val (pf | ()) = ingress_open()
     var root = buf_make(0)
@@ -152,6 +255,14 @@ implement main0() = let
     val () = write_text(path, "# Changed\nsecond, longer version of the same note\n")
     val @(loads3, id3, len3) = cycle(pf | path, kept)
     val reloaded = ieq(loads3, 1) andalso igt(len3, len2)
+    val charge = imul(len3, 16)
+    val fits = trim_left(pf | path, kept, 1, charge)
+    val over = trim_left(pf | path, kept, 1, isub(charge, 1))
+    val negative = trim_left(pf | path, kept, 1, ~1)
+    val none = trim_left(pf | path, kept, 0, charge)
+    val trimmed = ieq(fits, 1) andalso ieq(over, 0) andalso ieq(negative, 0) andalso ieq(none, 0)
+    val prefixes = line_prefixes_ok()
+    val jumps = jumps_ok()
     (* ANTHRACITE_TAB_CACHE=0 reaches the store as closed_docs_make(false) (read once by the shell). *)
     val () = closed_docs_free(kept)
     val () = kept := closed_docs_make(Off)
@@ -167,6 +278,12 @@ implement main0() = let
         reloaded,
         " disabled=",
         disabled,
+        " trimmed=",
+        trimmed,
+        " prefixes=",
+        prefixes,
+        " jumps=",
+        jumps,
         " balanced=",
         balanced,
         " loads=",
@@ -181,7 +298,15 @@ implement main0() = let
     val () = buf_free(root)
     prval () = ingress_close(pf)
 in
-    if ok andalso reused andalso reloaded andalso disabled andalso balanced then
+    if ok
+        andalso reused
+        andalso reloaded
+        andalso disabled
+        andalso trimmed
+        andalso prefixes
+        andalso jumps
+        andalso balanced
+    then
         ()
     else
         exit(1)

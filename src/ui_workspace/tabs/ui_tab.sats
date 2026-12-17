@@ -26,7 +26,13 @@ datavtype ClosedDocList(n:int) =
     | ClosedNone(0) of ()
     (* A store that keeps nothing: closing frees the document, opening reads the file. *)
     | ClosedOff(0) of ()
-    | {n,dn,dt:nat} ClosedKept(n + 1) of (Buf, FileStamp, int, DocOf(dn, dt), ClosedDocList(n))
+    | {n,dn,dt:nat} ClosedKept(n + 1) of (
+          Buf,
+          FileStamp,
+          intGte(0),
+          DocOf(dn, dt),
+          ClosedDocList(n)
+      )
 
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 
