@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef AST_EXPECT_DST_INITIAL_BYTES = 256
@@ -47,8 +49,8 @@ typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
 
 (* The next state, x -> x * 1103515245 + 12345 modulo 2^31, exact in 64 bits. *)
 fun fuzz_rand(s: &FuzzState >> _): FuzzState = let
-    val x = llint_of_int(s) * llint_of_int(1103515245) + llint_of_int(12345)
-    val r = int_of_llint(x % (llint_of_int(65536) * llint_of_int(32768)))
+    val x = llint_add(llint_mul(llint_of_int(s), 1103515245LL), 12345LL)
+    val r = int_of_llint(llint_nmod(x, 2147483648LL))
     val () = s := r
 in
     r
@@ -143,9 +145,7 @@ fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
     end
 
 (* A negative step count is rejected visibly (the fuzz run fails), not run as zero steps. *)
-implement ast_fuzz(seed, steps) = let
-    val [n:int] n = airlock_int(steps)
-in
+implement ast_fuzz(seed, n) =
     if n < 0 then let
         val () = println!("event=ast_fuzz status=rejected reason=negative_steps steps=", n)
     in
@@ -158,14 +158,13 @@ in
     in
         ok
     end
-end
 
 (* left = seeds still to try (20 in all); the seeds grow by 777 each, so cur_seed + 777 * left
    stays below a million. *)
-fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000} .<left>. (
+fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000}{st:int} .<left>. (
     left: int(left),
     cur_seed: int(seed),
-    steps: int
+    steps: int(st)
 ): bool =
     if left = 0 then
         true
