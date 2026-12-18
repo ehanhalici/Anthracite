@@ -363,12 +363,16 @@ fun app_key_vertical(pf: !Ingress | a: !App, f: !Font, r: !Rend, fx: &KeyEffects
    CLIPBOARD. *)
 fun app_selection_apply(p: !Plat, own: Toggle, paste: Toggle): void = let
     val () =
-        if is_on(own) then
-            (plat_own(p, false); plat_own(p, true))
-        else
+        if is_on(own) then (
+            plat_own(p, SelClipboard());
+            plat_own(p, SelPrimary())
+        ) else
             ()
 in
-    if is_on(paste) then plat_paste(p, false) else ()
+    if is_on(paste) then
+        plat_paste(p, SelClipboard())
+    else
+        ()
 end
 
 fun app_key_selection(p: !Plat, fx: KeyEffects): void =

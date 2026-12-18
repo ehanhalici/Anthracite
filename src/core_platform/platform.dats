@@ -473,19 +473,25 @@ implement plat_swap(p) =
             fold@(p)
         end
 
-implement plat_own(p, primary) =
+(* The atom of a selection. *)
+fun selection_atom(prim: ulint, clip: ulint, which: Selection): ulint =
+    case+ which of
+    | SelPrimary() => prim
+    | SelClipboard() => clip
+
+implement plat_own(p, which) =
     case+ p of
     | @PLAT(r) => let
-            val sel = (if primary then r.prim else r.clip): ulint
+            val sel = selection_atom(r.prim, r.clip, which)
             val () = x_sel_own(r.dpy, sel, r.win)
         in
             fold@(p)
         end
 
-implement plat_owns(p, primary) =
+implement plat_owns(p, which) =
     case+ p of
     | @PLAT(r) => let
-            val sel = (if primary then r.prim else r.clip): ulint
+            val sel = selection_atom(r.prim, r.clip, which)
             val owner = x_sel_owner(r.dpy, sel)
             val mine = owner = r.win
         in
@@ -493,10 +499,10 @@ implement plat_owns(p, primary) =
             mine
         end
 
-implement plat_paste(p, primary) =
+implement plat_paste(p, which) =
     case+ p of
     | @PLAT(r) => let
-            val sel = (if primary then r.prim else r.clip): ulint
+            val sel = selection_atom(r.prim, r.clip, which)
             val () = x_sel_convert(r.dpy, r.win, sel, r.utf8, r.prop)
         in
             fold@(p)

@@ -30,7 +30,13 @@ fun plat_also_wake(p: !Plat, fd: int): void
    a raw face: only src/ingress decodes events (tools/lint/ats_modules.py M005). *)
 fun plat_ensure_im(p: !Plat): void
 fun plat_swap(p: !Plat): void
-fun plat_own(p: !Plat, primary: bool): void
-fun plat_paste(p: !Plat, primary: bool): void
+
+(* Which X selection: CLIPBOARD (copy and paste) or PRIMARY (the last selected text). *)
+datatype Selection =
+    | SelClipboard of ()
+    | SelPrimary of ()
+
+fun plat_own(p: !Plat, sel: Selection): void
+fun plat_paste(p: !Plat, sel: Selection): void
 (* The X server reports this window as the selection owner (after plat_own). *)
-fun plat_owns(p: !Plat, primary: bool): bool
+fun plat_owns(p: !Plat, sel: Selection): bool

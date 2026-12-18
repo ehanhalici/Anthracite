@@ -377,7 +377,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [flag_params]
 "src" = 1
 "src/config" = 0
-"src/core_platform" = 3
+"src/core_platform" = 0
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 5
 "src/data_ast/document" = 1

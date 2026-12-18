@@ -141,12 +141,12 @@ fun clip_wait_steps{k:nat} .<k>. (
     end
 
 fun clip_attempt(pf: !Ingress | p: !Plat, data: &Buf >> _, matched: &int >> _): ClipOutcome = let
-    val () = plat_own(p, false)
+    val () = plat_own(p, SelClipboard())
 in
-    if not(plat_owns(p, false)) then
+    if not(plat_owns(p, SelClipboard())) then
         ClipLost()
     else let
-        val () = plat_paste(p, false)
+        val () = plat_paste(p, SelClipboard())
     in
         clip_wait_steps(
             pf | CLIP_WAIT_STEPS,
