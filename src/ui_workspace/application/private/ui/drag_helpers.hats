@@ -313,12 +313,12 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
         val total = tabs_len(s.tabs)
         val @(st, _) = pane_strip(s, w, mid, pane, total)
         val run = tab_strip_run(st, (strip_memo(s, pane)).scroll)
-        var ti: int = ~1;
+        var ti: int = 0;
         var bx: PxSum = 0;
         var over: bool = false
         val () = tab_hover_run(f, r, s.tabs, run, s.hoverx, flt, s.tab_pane, ti, bx, over)
     in
-        if ige(ti, 0) andalso over then let
+        if over then let
             var tbuf = buf_make(128)
             val () = tabs_get_title(s.tabs, ti, tbuf)
             val () = draw_tab_tooltip_buf(f, r, w, s.tb_h, bx, tbuf)

@@ -183,7 +183,7 @@ in
 end
 
 fun wiki_open(pf: !Ingress | ts: Tabs, idx: int, vault: !Buf, kept: &ClosedDocs >> _): Tabs = let
-    var dummy: int = ~1
+    var dummy: int = 0
 in
     app_wiki_open(pf | ts, idx, vault, dummy, kept)
 end

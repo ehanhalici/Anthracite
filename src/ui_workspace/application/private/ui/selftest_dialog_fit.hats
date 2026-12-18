@@ -43,9 +43,9 @@ fun fit_font(i: int): FontPx =
 fun fit_text(f: !Font, r: !Rend, text: string): int =
     font_width(f, r, c_str_ptr(text), c_strlen(text))
 
-fun fit_check(ok: bool, what: string, w: PxPos, h: PxPos, px: int): bool = let
+fun fit_check(ok: Toggle, what: string, w: PxPos, h: PxPos, px: int): bool = let
     val () =
-        if ok then
+        if is_on(ok) then
             ()
         else
             println!(
@@ -59,7 +59,7 @@ fun fit_check(ok: bool, what: string, w: PxPos, h: PxPos, px: int): bool = let
                 px
             )
 in
-    ok
+    is_on(ok)
 end
 
 fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
@@ -67,32 +67,40 @@ fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
 
 fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: int): bool = let
     val right = arith_add(g.mx, g.dw)
-    val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "settings_window", w, h, px)
+    val inside =
+        fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "settings_window", w, h, px)
     val rows = fit_check(
-        ile(arith_add(g.cy, arith_mul(g.row_h, SETTINGS_TABS)), arith_add(g.my, g.dh)),
+        toggle_of(ile(arith_add(g.cy, arith_mul(g.row_h, SETTINGS_TABS)), arith_add(g.my, g.dh))),
         "settings_column",
         w,
         h,
         px
     )
     val labels = fit_check(
-        ile(arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(g.lh, 2)), g.nav_w),
+        toggle_of(ile(arith_add(settings_widest_tab(f, r, 0, 0), arith_mul(g.lh, 2)), g.nav_w)),
         "settings_labels",
         w,
         h,
         px
     )
-    val content = fit_check(ige(g.ch, arith_mul(g.row_h, 3)), "settings_content", w, h, px)
+    val content =
+        fit_check(toggle_of(ige(g.ch, arith_mul(g.row_h, 3))), "settings_content", w, h, px)
     val control = fit_check(
-        gap_at_least(step_minus_x(g), g.cx, fit_text(f, r, "Kaydetme öncesi bekleme")),
+        toggle_of(gap_at_least(step_minus_x(g), g.cx, fit_text(f, r, "Kaydetme öncesi bekleme"))),
         "settings_control",
         w,
         h,
         px
     )
-    val slider =
-        fit_check(sum_at_most(g.cx, settings_slider_w(g), right), "settings_slider", w, h, px)
-    val close = fit_check(ile(arith_add(g.close_x, g.btn_h), right), "settings_close", w, h, px)
+    val slider = fit_check(
+        toggle_of(sum_at_most(g.cx, settings_slider_w(g), right)),
+        "settings_slider",
+        w,
+        h,
+        px
+    )
+    val close =
+        fit_check(toggle_of(ile(arith_add(g.close_x, g.btn_h), right)), "settings_close", w, h, px)
 in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
 end
@@ -115,43 +123,56 @@ end
 
 fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int): bool = let
     val right = arith_add(g.mx, g.dw)
-    val inside = fit_check(fit_inside(g.mx, g.my, g.dw, g.dh, w, h), "merge_window", w, h, px)
-    val columns = fit_check(ile(arith_add(g.x_theirs, g.col_w), right), "merge_columns", w, h, px)
-    val room =
-        fit_check(ige(g.col_w, fit_text(f, r, "0123456789ab")), "merge_column_text", w, h, px)
+    val inside =
+        fit_check(toggle_of(fit_inside(g.mx, g.my, g.dw, g.dh, w, h)), "merge_window", w, h, px)
+    val columns =
+        fit_check(toggle_of(ile(arith_add(g.x_theirs, g.col_w), right)), "merge_columns", w, h, px)
+    val room = fit_check(
+        toggle_of(ige(g.col_w, fit_text(f, r, "0123456789ab"))),
+        "merge_column_text",
+        w,
+        h,
+        px
+    )
     val heads = fit_check(
-        sum_at_most(fit_text(f, r, "Dışarıdaki"), arith_mul(MERGE_LINE_PAD, 2), g.col_w),
+        toggle_of(sum_at_most(fit_text(f, r, "Dışarıdaki"), arith_mul(MERGE_LINE_PAD, 2), g.col_w)),
         "merge_heading",
         w,
         h,
         px
     )
     val title = fit_check(
-        ige(arith_sub(g.apply_x, g.mx), fit_text(f, r, "Dışarıda değişti:")),
+        toggle_of(ige(arith_sub(g.apply_x, g.mx), fit_text(f, r, "Dışarıda değişti:"))),
         "merge_title",
         w,
         h,
         px
     )
     val status = fit_check(
-        ige(
+        toggle_of(ige(
             arith_sub(g.later_x, arith_add(g.mx, arith_mul(MERGE_PAD, 2))),
             fit_text(f, r, "3 karar bekliyor")
-        ),
+        )),
         "merge_status",
         w,
         h,
         px
     )
     val footer = fit_check(
-        ile(arith_add(g.ok_x, g.ok_w), right) andalso ile(arith_add(g.later_x, g.later_w), g.ok_x),
+        toggle_of(ile(arith_add(g.ok_x, g.ok_w), right)
+            andalso ile(arith_add(g.later_x, g.later_w), g.ok_x)),
         "merge_footer",
         w,
         h,
         px
     )
-    val body =
-        fit_check(ige(arith_sub(g.foot_y, g.body_y), arith_mul(g.lh, 3)), "merge_body", w, h, px)
+    val body = fit_check(
+        toggle_of(ige(arith_sub(g.foot_y, g.body_y), arith_mul(g.lh, 3))),
+        "merge_body",
+        w,
+        h,
+        px
+    )
 in
     inside
         andalso columns

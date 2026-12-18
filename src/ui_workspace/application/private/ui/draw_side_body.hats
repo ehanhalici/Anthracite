@@ -342,7 +342,7 @@ fun draw_pane_scroll_hover(s: &App_record, ox: PxSumNat, pw: Px): bool =
         andalso ilt(s.hoverx, arith_add(ox, pw))
         andalso ige(s.hovery, s.doc_top_y)
 
-fun pane_hover_y(s: &App_record, ox: PxSumNat, pw: Px): int =
+fun pane_hover_y(s: &App_record, ox: PxSumNat, pw: Px): PxSum =
     if ige(s.hoverx, ox) andalso ilt(s.hoverx, arith_add(ox, pw)) then
         s.hovery
     else

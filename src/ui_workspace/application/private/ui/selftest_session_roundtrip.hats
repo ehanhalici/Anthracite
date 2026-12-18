@@ -254,7 +254,7 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
     val dummy = app_tabs_open(pf | TNil(), p)
     var tp = buf_make(4);
     val () = buf_push(tp, 0)
-    var ti: int = ~1;
+    var ti: int = 0;
     var bx: int = 0;
     var ov: bool = false
     (* one tab at x 80 in a strip one full tab wide *)
@@ -289,7 +289,7 @@ fun selftest_nav_and_scroll(pf: !Ingress | fnt: !Font, r: !Rend): int = let
             andalso ilt(cw_least, cw_wide)
             andalso igt(cw_most, cw_wide)
     val ok =
-        if ige(ti, 0) andalso igt(thumb.len, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok
+        if igt(bx, 0) andalso igt(thumb.len, 0) andalso igt(UI_TAB_FIXED_WIDTH, 0) andalso col_ok
         then
             1
         else

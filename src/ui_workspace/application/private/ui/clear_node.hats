@@ -49,11 +49,16 @@ fun toggle_task_go(pf: !Ingress | ts: Tabs, idx: int, ni: int, go: Toggle): Tabs
     end else
         ts
 
+(* The last word of row srow's jump record lies inside the nwords words of the table (64 bits: the
+   row may be any int). *)
+fun jump_row_inside(srow: int, nwords: int): bool =
+    llint_add(llint_mul(llint_of_any_int(srow), llint_of_int(SEARCH_JUMP_WORDS)), 2LL)
+        < llint_of_any_int(nwords)
+
 fun open_hit_jump(s: &App_record >> _, srow: int): void = let
     val nwords = arith_ndiv(buf_len(s.hjump), WORD32_BYTES)
-    val base = imul(srow, SEARCH_JUMP_WORDS)
 in
-    if ilt(iadd(base, 2), nwords) then (
+    if jump_row_inside(srow, nwords) then (
         case+ meta_triple(s.hjump, srow) of
         | ~Some_vt(j) => let
                 val () = s.jump_fid := (
