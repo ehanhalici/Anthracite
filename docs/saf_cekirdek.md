@@ -551,6 +551,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   Kenarlığın sağ çizgisi `(x + w) - th`; bütün çağıranların toplamı derlemede sığıyor. `join2` ve
   kaydetme yolu iki boyutun toplamına yedek baytı `SZ_MAX`'ın altında ekler; üstünde `buf_make` süreci
   zaten durdurur (eskiden `iadd` durdururdu).
+- **Boyanan bant ve çizgi yüksekliği `PaintHeight` (≤ 2^30) (2026-12-18, kullanıcı onaylı sınır türü):**
+  `TextPaint.height`, `visual_draw_band` ve `visual_leaf_background` yüksekliği tipte sınırlı; büyük
+  başlıkta çizginin bir piksel kalınlaşması 2^30'da durur. Tablo dolgusu `SZ_MAX`'ın ötesindeki konumda
+  ve satır tablosu `SZ_MAX` baytı aşan satır sayısında `SZ_MAX + 1` ister: süreç, eskiden denetimli
+  toplama/çarpmada durduğu gibi, şimdi tampon ayırmada durur (C-ARITH common 2 → 0, visual 3 → 0).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

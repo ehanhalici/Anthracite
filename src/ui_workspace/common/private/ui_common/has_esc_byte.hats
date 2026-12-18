@@ -4,7 +4,7 @@ implement scan_skip(name) = ieq(buf_len(name), 0) orelse buf_byte_is(name, 0, CH
    words of a row below it are proven; a row the table does not hold is not found. *)
 fun quad_in{n:nat}(m: !BufN(n), row: int): MetaWords = let
     val [r:int] r = airlock_int(row)
-    val rows = ndiv_g1int_int1(bufn_capacity(m), 16)
+    val rows = arith_ndiv(bufn_capacity(m), 16)
 in
     if r < 0 then
         @{found = false, w0 = 0, w1 = 0, w2 = 0, w3 = 0}
@@ -22,7 +22,7 @@ end
 
 fun triple_in{n:nat}(m: !BufN(n), row: int): Option_vt(@(int, int, int)) = let
     val [r:int] r = airlock_int(row)
-    val rows = ndiv_g1int_int1(bufn_capacity(m), 12)
+    val rows = arith_ndiv(bufn_capacity(m), 12)
 in
     if r < 0 then
         None_vt()

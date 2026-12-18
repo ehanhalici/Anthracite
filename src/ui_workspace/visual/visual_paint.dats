@@ -42,13 +42,21 @@ fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): PxSum2 =
     | RuleMiddle() => half(row.height)
 
 (* A rule on a row at least half again the body size (a large heading) is one pixel thicker. *)
-fun thicker(height: int, row: VisualRow, body: VisualKey): int =
+(* At PAINT_HEIGHT_MAX the rule is not made thicker: a height there is no row's. *)
+fun thicker(height: PaintHeight, row: VisualRow, body: VisualKey): PaintHeight =
     if row.px < body.px + half(body.px) then
         height
+    else if height < 1073741824 then
+        height + 1
     else
-        g0int_add(height, 1)
+        height
 
-fun rule_height(rule: VisualRule, height: int, row: VisualRow, body: VisualKey): int =
+fun rule_height(
+    rule: VisualRule,
+    height: PaintHeight,
+    row: VisualRow,
+    body: VisualKey
+): PaintHeight =
     case+ rule of
     | RuleNone() => height
     | RuleUnder() => thicker(height, row, body)
@@ -343,7 +351,7 @@ fun leaf_rule{nD1,tD1:nat}(
     b: int,
     place: PaintPlace,
     rule: VisualRule,
-    thickness: int,
+    thickness: PaintHeight,
     c: uint,
     scratch: &Buf >> _
 ): void = let

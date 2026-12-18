@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "data_font/resources/font_paint.sats"
 staload "data_ast/document/doc.sats"
 staload "data_font/resources/font.sats"
 staload "core_render/render.sats"
@@ -11,7 +12,7 @@ fun visual_leaf_background{nD1,tD1:nat}(
     a: int,
     b: int,
     place: PaintPlace,
-    lh: int,
+    lh: PaintHeight,
     style: int,
     scratch: &Buf >> _
 ): void

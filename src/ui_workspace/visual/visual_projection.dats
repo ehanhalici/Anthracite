@@ -125,14 +125,18 @@ fun pad_set_k{k:nat | k <= SZ_MAX}(pad: &Buf >> _, k: int(k), v: int): void = le
 in
 end
 
-(* A position of a rejected cell range (any int): a negative one is reported. *)
-fun pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int): void = let
-    val () = buf_index_var(pad)
-    val () = bufn_reserve(pad, g1int_add(k, 1))
-    val () = bufn_set(pad, k, v)
-    val () = buf_unindex_var(pad)
-in
-end
+(* A position of a rejected cell range (any natural I32). Past SZ_MAX the reserve ends the process,
+   as the reserve of k + 1 did before; below it the pad is set at k. *)
+fun pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int): void =
+    if k < SZ_MAX_VALUE then
+        pad_set_k(pad, k, v)
+    else let
+        val () = buf_index_var(pad)
+        val () = bufn_reserve(pad, SZ_MAX_VALUE + 1)
+        val () = bufn_set(pad, k, v)
+        val () = buf_unindex_var(pad)
+    in
+    end
 
 fun pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int): void =
     if k >= 0 then
@@ -1429,9 +1433,15 @@ implement visual_projection_make(d, key) = let
     val () = buf_free(pad)
     (* nlines+1 row offsets, nlines wrap targets, then the pending-line count (visual_rows.sats).
        At DOC_LINE_MAX lines the byte count, 4 * (2 * DOC_LINE_MAX + 2) = 2^31, does not fit an
-       int: the products stay the checked ones. *)
+       int; a count past SZ_MAX bytes ends the process in buf_make, so past it SZ_MAX + 1 is asked
+       for instead (the product itself was checked before and ended it too). *)
     val words = doc_nlines(d) * 2 + 2
-    val bytes = g1int_mul(words, WORD32_BYTES)
+    val bytes = (
+        if words <= SZ_MAX_VALUE / 4 then
+            words * WORD32_BYTES
+        else
+            SZ_MAX_VALUE + 1
+    ): [k:nat] int(k)
     var lines = buf_make(bytes)
     val () = buf_zero(lines)
     val () = buf_extend(lines, bytes)

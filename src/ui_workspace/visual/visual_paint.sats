@@ -57,7 +57,7 @@ fun visual_draw_band{nD1,tD1:nat}(
     b: int,
     place: PaintPlace,
     offset: PxSumNat,
-    height: int,
+    height: PaintHeight,
     c: uint,
     scratch: &Buf >> _
 ): void
