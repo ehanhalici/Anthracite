@@ -648,11 +648,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `arith_strict.hats` ile (C-ARITH os 23 → 6, kalan 6 fs_buf'ın düz `int` uzunlukları ve `~1` değerleri).
 
 - A8 `src/ingress`: tüm dosyalar `arith_strict`. Tek tamsayı kapısı `ingress_door.hats`'teki
-  `ingress_int` (`airlock_int_calls` ingress 18 → 1): okunan bayt sayısı, tanıtıcı, `Watcher`
-  yüzünün düz `int` tuttuğu kayıt sayısı, `fs_size`, saat, RSS, pid, karakter ve X11 alanları oraya
-  girer. `watch.dats`'te sayı alanı `WATCH_LIMIT` ile, tablo sözcükleri tutulan baytlarla
-  denetlenir (`(* clamp: *)` yorumlu; ulaşılabilir değerlerde aynı: sayı yalnız sınırın altında
-  artar, sözcükleri yalnız biz yazarız). Okuma tamponu bir kez ayrıştırılır: kayıtlar tipli
+  `ingress_int` (`airlock_int_calls` ingress 18 → 1): okunan bayt sayısı, tanıtıcı, `fs_size`,
+  saat, RSS, pid, karakter ve X11 alanları, yani yalnız sistemden ya da kütüphaneden gelen sayılar
+  oraya girer. `Watcher`'ın kayıt sayısı `WatchCount` (`0..WATCH_LIMIT`) olarak tiplidir, kapıdan
+  geçmez. Tablo sözcükleri tutulan baytlarla denetlenir: sözcükleri yalnız biz yazarız, tutulan
+  baytların dışını gösteren sözcük yol vermez (ulaşılamaz). Okuma tamponu bir kez ayrıştırılır: kayıtlar tipli
   ofset ve uzunlukla, uzunluğu tamponun sonunu aşan kayıt son kayıt sayılır (eskiden sonraki
   başlık denetimi aynı yerde dururdu); ad doğrudan tampondan yola kopyalanır. `missed` artık
   taşmayan bir bayrak (0/1; yalnız `= 0` sorulur). Ağaç yürüyüşü ve ağaç kopyası yakıt yerine

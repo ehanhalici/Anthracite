@@ -8,10 +8,15 @@ staload "ingress/ingress.sats"
    appeared. Nothing here reads a file: the shell asks for what it needs.
 
    The watcher owns its descriptor, a table of the watched directories (wd and path) and
-   their paths. The last field counts what escaped it: a directory it could not watch, or
-   changes the kernel dropped. *)
+   their paths. The last field is 1 once something escaped it (a directory it could not
+   watch, or changes the kernel dropped), else 0. *)
+stadef WATCH_LIMIT = 20000
+
+(* How many directories the table holds: at most WATCH_LIMIT. *)
+typedef WatchCount = [c:nat | c <= WATCH_LIMIT] int(c)
+
 datavtype Watcher =
-    WatcherOf of (int, Buf, Buf, int, int)
+    WatcherOf of (int, Buf, Buf, WatchCount, int)
 
 (* The changed paths of one poll (the entry that was written, created, removed or moved),
    and whether the kernel dropped changes (then anything may have changed). *)

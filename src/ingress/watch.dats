@@ -41,18 +41,9 @@ macdef READS_PER_POLL = 64
 
 (* The changes of one poll: READS_PER_POLL reads of RECORDS_PER_READ records. *)
 stadef CHANGES_MAX = 65536
-stadef WATCH_LIMIT = 20000
 
 macdef WATCH_LIMIT = 20000
 macdef TREE_WALK_BUDGET = 1000000
-
-(* The entries the table holds: only watch_one raises the count, and only below WATCH_LIMIT. *)
-fun entry_count(count: int): [c:nat | c <= WATCH_LIMIT] int(c) = let
-    val n = ingress_int(count)
-in
-    (* clamp: the count is raised only below WATCH_LIMIT, so it never leaves 0..WATCH_LIMIT *)
-    if n < 0 then 0 else if n <= WATCH_LIMIT then n else WATCH_LIMIT
-end
 
 implement changes_free(xs) = let
     fun walk{n:nat} .<n>. (xs: Changes(n)): void =
@@ -126,7 +117,7 @@ end
 fun note_entry{n:nat | n < WATCH_LIMIT}(
     table: &Buf >> _,
     paths: &Buf >> _,
-    count: &int >> _,
+    count: &WatchCount >> _,
     n: int(n),
     wd: int,
     dir: !Buf
@@ -146,7 +137,7 @@ fun add_watch{n:nat | n < WATCH_LIMIT}(
     fd: int,
     table: &Buf >> _,
     paths: &Buf >> _,
-    count: &int >> _,
+    count: &WatchCount >> _,
     n: int(n),
     dir: !Buf
 ): bool = let
@@ -163,11 +154,12 @@ end
 (* Watches the directory dir (a terminated path); a wd already known gets its new path. *)
 fun watch_one(w: !Watcher >> _, dir: !Buf): void = let
     val+ @WatcherOf(fd, table, paths, count, missed) = w
-    val n = entry_count(count)
+    val n = count
+    var held: WatchCount = n
     val added = (
         if ige(fd, 0) then (
             if n < WATCH_LIMIT then
-                add_watch(fd, table, paths, count, n, dir)
+                add_watch(fd, table, paths, held, n, dir)
             else
                 false
         ) else
@@ -181,6 +173,7 @@ fun watch_one(w: !Watcher >> _, dir: !Buf): void = let
         in
             println!("event=watch status=failed path=", buf_cstr(dir))
         end
+    val () = count := held
     prval () = fold@(w)
 in
 end
@@ -352,7 +345,7 @@ end
 
 implement ingress_watch_tree(pf | w, root) = let
     val+ @WatcherOf(fd, table, paths, count, missed) = w
-    val n = entry_count(count)
+    val n = count
     val () = drop_watches(n, fd, table, 0)
     val () = buf_clear(paths)
     val () = count := 0
@@ -411,7 +404,7 @@ end
 (* The directory of wd as a new terminated path, or None for an unknown or dropped wd. *)
 fun dir_of_watch(w: !Watcher >> _, wd: int): Option_vt(Buf) = let
     val+ @WatcherOf(_, table, paths, count, _) = w
-    val n = entry_count(count)
+    val n = count
     val i = entry_of(table, n, wd)
     val r = (
         if i >= 0 then
@@ -428,7 +421,7 @@ end
    the tree: without it nothing more would be told. *)
 fun forget_watch(w: !Watcher >> _, wd: int): void = let
     val+ @WatcherOf(_, table, _, count, missed) = w
-    val n = entry_count(count)
+    val n = count
     val i = entry_of(table, n, wd)
     val () = if i >= 0 then table_set(table, i, 0, ~1) else ()
     val () = if i = 0 then missed := 1 else ()
