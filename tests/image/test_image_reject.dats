@@ -12,21 +12,21 @@ staload "data_image/img_png.sats"
    defensive clamp inside the loops. *)
 
 fun push_le32(b: &Buf >> _, v: int): void = let
-    val () = buf_push(b, imod(v, 256))
-    val () = buf_push(b, imod(idiv(v, 256), 256))
-    val () = buf_push(b, imod(idiv(v, 65536), 256))
+    val () = buf_push(b, v % 256)
+    val () = buf_push(b, (v / 256) % 256)
+    val () = buf_push(b, (v / 65536) % 256)
 in
-    buf_push(b, imod(idiv(v, 16777216), 256))
+    buf_push(b, (v / 16777216) % 256)
 end
 
 fun push_le32_neg(b: &Buf >> _, v: int): void = let
     (* v < 0: two's complement as four little-endian bytes *)
-    val u = iadd(v, 2147483647)
-    val () = buf_push(b, imod(iadd(u, 1), 256))
-    val () = buf_push(b, imod(idiv(iadd(u, 1), 256), 256))
-    val () = buf_push(b, imod(idiv(iadd(u, 1), 65536), 256))
+    val u = v + 2147483647
+    val () = buf_push(b, (u + 1) % 256)
+    val () = buf_push(b, ((u + 1) / 256) % 256)
+    val () = buf_push(b, ((u + 1) / 65536) % 256)
 in
-    buf_push(b, iadd(imod(idiv(iadd(u, 1), 16777216), 128), 128))
+    buf_push(b, (((u + 1) / 16777216) % 128) + 128)
 end
 
 fun push_signed(b: &Buf >> _, v: int): void =
@@ -57,7 +57,7 @@ fun make_bmp_with(w: int, h: int, off: int, bpp: int): Buf = let
     val () = push_signed(b, h)
     val () = buf_push(b, 1)
     val () = buf_push(b, 0)
-    val () = buf_push(b, imod(bpp, 256))
+    val () = buf_push(b, bpp % 256)
     val () = buf_push(b, 0)
     val () = push_zero_pad(b, 24)
     val () = push_zero_pad(b, 16)
@@ -121,10 +121,7 @@ implement main0() = let
     val e8 = expect_reject_bmp("bmp_huge_width", make_bmp_with(70000, 1, 54, 24))
     val e9 = expect_reject_png("png_truncated_chunk", truncated_png(40))
     val e10 = expect_reject_png("png_truncated_ihdr", truncated_png(20))
-    val total = iadd(
-        iadd(iadd(e1, e2), iadd(e3, e4)),
-        iadd(iadd(e5, e6), iadd(iadd(e7, e8), iadd(e9, e10)))
-    )
+    val total = ((e1 + e2) + (e3 + e4)) + ((e5 + e6) + ((e7 + e8) + (e9 + e10)))
 in
     if igt(total, 0) then exit(1) else ()
 end

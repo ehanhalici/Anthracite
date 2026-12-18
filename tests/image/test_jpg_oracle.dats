@@ -41,7 +41,7 @@ fun compare_decoded_output{c:nat}(
     hc: int
 ): Nat = let
     val dimensions_ok = ieq(wa, wc) andalso ieq(ha, hc) andalso igt(wa, 0) andalso igt(ha, 0)
-    val total_bytes = imul(imul(wa, ha), JPEG_TEST_RGBA_CHANNELS)
+    val total_bytes = (wa * ha) * JPEG_TEST_RGBA_CHANNELS
     val storage_ok =
         ieq(bufn_len(px_ats), total_bytes) andalso ige(bufn_capacity(px_ats), total_bytes)
 in
