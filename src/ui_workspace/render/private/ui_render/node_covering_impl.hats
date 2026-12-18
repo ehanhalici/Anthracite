@@ -185,7 +185,7 @@ implement draw_nodes(
         column = @{x = editor_colx(f, r, ox, pw, cols), w = editor_colw(f, r, ox, pw, cols)},
         lh = lh
     }: ReadViewAt(0)
-    var pen_x: int = view.column.x
+    var pen_x: MathX = math_x(view.column.x)
     var pen_line: int = 0
 in
     draw_nodes_impl(f, r, d, view, vault, c, scratch, i, py, pa, pen_x, pen_line, viewmode, ~1)

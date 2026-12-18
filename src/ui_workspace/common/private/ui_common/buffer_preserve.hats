@@ -248,12 +248,19 @@ implement draw_s(f, r, x, y, s, c) =
     (* The drawn width carries no meaning for draw_s: no caller uses it. *)
     seen_int(font_draw(f, r, x, y, c_str_ptr(s), c_strlen(s), c))
 
+implement buffer_make_for(a, b, spare) = let
+    val sum = a + b
+in
+    if sum <= SZ_MAX_VALUE then
+        buf_make(sum + spare)
+    else
+        buf_make(sum)
+end
+
 implement join2(a, b) = let
     val na = buf_len(a)
     val nb = buf_len(b)
-    (* Both are sizes, but two of them and the spare byte of the slash do not fit an int in
-       general: the capacity is the one checked sum. *)
-    var d = buf_make(iadd(na + nb, 2))
+    var d = buffer_make_for(na, nb, 2)
     val slash = na > 0 andalso not(buf_byte_is(a, na - 1, CHAR_SLASH))
     val () = buffer_append_range_of(d, a, 0, na)
     val () = push_if(d, toggle_of(slash), CHAR_SLASH)

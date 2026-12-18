@@ -540,6 +540,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `-2147483648` yazılır. Büyüklük `~(n + 1) + 1` olarak, eksi alınmadan basamaklara çevrilir; değerin
   aralığı `int_of_llint(llint_of_any_int(n))` ile tipte. Öbür değerlerin baytları aynı;
   `workspace_contracts` negatif kenar durumlarını da sınar.
+- **Formül başlangıcı ve kalem x'i 2^28 pikselde kesilir (2026-12-18, kullanıcı onaylı sınır türü):**
+  Satır içi ve blok formülün pencere x'i ile satır içi formülden sonraki kalem x'i (`pen_x`) `MathX`
+  (±16 * `PX_MAX`); ötesi `math_x` ile o sınırda durur. Formül içindeki yer (çizgiler 96 * `PX_MAX`'a
+  kadar) eklendiğinde toplam `int`'e sığar; `iadd` kalktı. Sınırın altında çizim aynı.
+- **Satır kırmada genişlik farkı 64 bitte (2026-12-18, kullanıcı onaylı sınır türü):** İki önek ilerlemesinin
+  farkı `int` taşarsa eskiden süreç duruyordu; artık fark 64 bitte alınır, `int`'i aşan fark (şekillendirme
+  böyle bir sözcük yazmaz) `int`'in en büyüğü, yani `ROW_WIDTH_MAX` piksel sayılır.
+- **`ui_draw_border` x + w toplamını tipte ister; iki boyutluk tampon `buffer_make_for` ile (2026-12-18):**
+  Kenarlığın sağ çizgisi `(x + w) - th`; bütün çağıranların toplamı derlemede sığıyor. `join2` ve
+  kaydetme yolu iki boyutun toplamına yedek baytı `SZ_MAX`'ın altında ekler; üstünde `buf_make` süreci
+  zaten durdurur (eskiden `iadd` durdururdu).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

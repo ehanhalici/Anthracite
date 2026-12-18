@@ -38,6 +38,9 @@ fun image_by_name(path: !Buf): Option_vt(bool)
 fun image_by_state(path: !Buf, s: NoteState): bool
 fun draw_s(f: !Font, r: !Rend, x: int, y: int, s: string, c: uint): void
 fun join2(a: !Buf, b: !Buf): Buf
+(* A buffer for a bytes, b bytes and spare more: the sum of two sizes fits an int; past SZ_MAX
+   buf_make ends the process whether the spare is added or not, so it is added below it only. *)
+fun buffer_make_for(a: Sz, b: Sz, spare: [k:nat | k <= 8] int(k)): Buf
 (* The offset just after the last "/", or 0 when the path holds no slash. *)
 fun last_slash(path: !Buf): [r:nat] int(r)
 fun base_name(path: !Buf, dst: &Buf >> Buf): void

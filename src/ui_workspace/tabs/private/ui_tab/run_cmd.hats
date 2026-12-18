@@ -213,7 +213,7 @@ end
 
 fun resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int): Buf =
     if ieq(idx, 0) andalso ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
-        var nb = buf_make(iadd(buf_len(vault) + buf_len(title), 8))
+        var nb = buffer_make_for(buf_len(vault), buf_len(title), 8)
         val () = child_path(vault, title, nb)
         val need_md = not(ends(nb, ".md"))
         val () = buffer_append_string_if(nb, toggle_of(need_md), ".md")

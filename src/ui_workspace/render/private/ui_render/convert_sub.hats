@@ -194,7 +194,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
                 col_line()
         )
     )
-    val () = math_layout_paint(f, r, d, span, 1, tx, base)
+    val () = math_layout_paint(f, r, d, span, 1, math_x(tx), base)
 in
 end
 
@@ -234,7 +234,7 @@ fun draw_math_text{nD1,tD1:nat}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     span: SpanIn(tD1),
-    x0: int,
+    x0: MathX,
     yy: WindowY,
     oy: WindowY,
     ph: WindowH,
@@ -256,7 +256,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     st: int(s),
     en: int(e),
     scratch: &Buf >> _,
-    pen_x: &int >> _,
+    pen_x: &MathX >> _,
     pen_line: &int >> _
 ): void = let
     val span = span_in(doc_text_len(d), st, en)
@@ -272,15 +272,15 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     ): WindowY
     val x0 = (
         if vis then
-            pt.x
+            math_x(pt.x)
         else if ine(line, pen_line) then
-            view.column.x
+            math_x(view.column.x)
         else
             pen_x
-    ): int
+    ): MathX
     val tw = mb.w
     val () = draw_math_text(f, r, d, span, x0, yy, view.y, view.h, view.lh)
-    val () = pen_x := iadd(x0, tw)
+    val () = pen_x := math_x(x0 + tw)
     val () = pen_line := line
     val () = draw_leaf_effects(r, x0, yy, tw, view.lh, ast_style(d, i))
 in
@@ -519,7 +519,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     face: FaceStyle,
     col: uint,
     scratch: &Buf >> _,
-    pen_x: &int >> _,
+    pen_x: &MathX >> _,
     pen_line: &int >> _
 ): @(int, WindowY, int) = let
     val line = doc_line_of(d, st)
@@ -571,7 +571,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     st: int,
     en: int,
     scratch: &Buf >> _,
-    pen_x: &int >> _,
+    pen_x: &MathX >> _,
     pen_line: &int >> _
 ): void = let
     val style = ast_style(d, i)

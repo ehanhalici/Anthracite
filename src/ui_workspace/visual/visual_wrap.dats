@@ -37,16 +37,6 @@ staload "ui_workspace/visual/visual_layout.sats"
 datavtype ExactRow(L:int) =
     {r:nat | r <= L} ExactRow of (int(r), RowPixels, Option_vt(FontSpanLayout))
 
-(* A width of no units or less covers no pixel. *)
-fun units_to_pixels(units: int): RowPixels = let
-    val k = llint_of_any_int(units)
-in
-    if k > 0LL then
-        font_span_pixels_of(int_of_llint(k))
-    else
-        0
-end
-
 fun span_pixels(layout: !FontSpanLayout): RowPixels = font_span_pixels_of(font_span_width(layout))
 
 fun flag_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): [v:nat | v < 256] int(v) = let
@@ -55,7 +45,7 @@ in
     bufn_get(flags, i)
 end
 
-fun advance_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): int = let
+fun advance_at{L,i:nat | i <= L}(t: !WrapTablesOf(L), i: int(i)): I32 = let
     val+ WrapTables(flags, advances) = t
 in
     bufn_get32(advances, i)
@@ -77,11 +67,25 @@ in
     bufn_free(advances)
 end
 
+(* The pixels of the units from prefix a to prefix b: no units or less cover no pixel. The difference
+   of two words is taken in 64 bits; one past the int range (no shaping writes it) is measured at
+   the int's largest, ROW_WIDTH_MAX pixels (user-approved bound kind, 2026-12-18). *)
+fun prefix_pixels(b: I32, a: I32): RowPixels = let
+    val k = g1int2int_int_llint(b) - g1int2int_int_llint(a)
+in
+    if k <= 0LL then
+        0
+    else if k <= 2147483647LL then
+        font_span_pixels_of(int_of_llint(k))
+    else
+        font_span_pixels_of(2147483647)
+end
+
 fun span_extent_pixels{L,a,b:nat | a <= b; b <= L}(
     t: !WrapTablesOf(L),
     a: int(a),
     b: int(b)
-): RowPixels = units_to_pixels(isub(advance_at(t, b), advance_at(t, a)))
+): RowPixels = prefix_pixels(advance_at(t, b), advance_at(t, a))
 
 (* The first position j in [i, e] that is a boundary (flag > 0), or e. *)
 fun boundary{L,i,e:nat | i <= e; e <= L; L < SZ_MAX} .<e-i>. (
@@ -108,7 +112,7 @@ fun fit{L,s,e,p:nat | s <= p; p <= e; e <= L; L < SZ_MAX} .<e-p>. (
     allowed: [x:nat | s <= x; x <= e] int(x),
     width: int
 ): [r:nat | s <= r; r <= e] int(r) = let
-    val pixels = units_to_pixels(isub(advance_at(t, p), advance_at(t, s)))
+    val pixels = prefix_pixels(advance_at(t, p), advance_at(t, s))
 in
     if igt(pixels, width) then (
         if allowed > s then

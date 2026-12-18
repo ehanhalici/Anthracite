@@ -75,15 +75,20 @@ datatype WidgetLook =
 fun widget_look(active: Toggle, hover: Toggle): WidgetLook
 fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint): uint
 
-fun ui_draw_border{y,h:int | ~UI_IN_MAX <= y; ~WINDOW_Y_MAX <= h; y + h <= 2147483647}(
-    r: !Rend,
-    x: int,
-    y: int(y),
-    w: UiLen,
-    h: int(h),
-    th: [t:pos | t <= 2] int(t),
-    col: uint
-): void
+(* The right side is drawn at x + w - th: the caller's x and w have a sum that fits. *)
+fun ui_draw_border
+    {x,w,y,h:int |
+        ~UI_IN_MAX <= x;
+        x <= UI_IN_MAX;
+        ~UI_PX_MAX <= w;
+        w <= UI_PX_MAX;
+        ~2147483646 <= x + w;
+        x + w <= 2147483647;
+        ~UI_IN_MAX <= y;
+        ~WINDOW_Y_MAX <= h;
+        y + h <= 2147483647
+    }
+(r: !Rend, x: int(x), y: int(y), w: int(w), h: int(h), th: [t:pos | t <= 2] int(t), col: uint): void
 fun ui_draw_shadow(r: !Rend, x: int, y: UiIn, w: int, h: int, rad: UiPad): void
 fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: UiIn, sz: PxNat, col: uint): void
 

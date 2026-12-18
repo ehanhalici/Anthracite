@@ -41,7 +41,7 @@ implement ui_draw_border(r, x, y, w, h, th, col) =
         if side_h > 0 then let
             val () = rend_rect(r, x, y + th, th, side_h, col)
         in
-            rend_rect(r, iadd(x, w - th), y + th, th, side_h, col)
+            rend_rect(r, (x + w) - th, y + th, th, side_h, col)
         end else
             ()
     end
