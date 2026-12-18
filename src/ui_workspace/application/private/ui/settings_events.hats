@@ -30,11 +30,11 @@ fun settings_apply(pf: !Ingress | s: &App_record >> _, o: Opt): void =
     case+ o of
     | OptSearch() => let
             val n: int = s.run.search_threads
-            val () = workers_set_search(igt(n, 1))
+            val () = workers_set_search(toggle_of(igt(n, 1)))
         in
             workers_set_search_limit(if igt(n, 1) then n else 0)
         end
-    | OptWrap() => workers_set_wrap(opt_on(s.run, OptWrap))
+    | OptWrap() => workers_set_wrap(toggle_of(opt_on(s.run, OptWrap)))
     | OptTabCache() => let
             (* The store of closed tabs starts again, empty: what it held is released. *)
             val old = s.closed

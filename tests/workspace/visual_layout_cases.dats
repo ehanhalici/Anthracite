@@ -2225,7 +2225,7 @@ end
 
 (* The parallel wrap switch of the worker configuration: "0" is the main-thread budget path,
    anything else the workers. *)
-fun set_wrap_mode(mode: string): void = workers_set_wrap(c_strcmp(mode, "0") <> 0)
+fun set_wrap_mode(mode: string): void = workers_set_wrap(toggle_of(c_strcmp(mode, "0") <> 0))
 
 (* The switch is read per step: "0" = main-thread budget path, "1" = workers. *)
 fun deferred_in_mode(f: !Font, r: !Rend, mode: string): Nat = let

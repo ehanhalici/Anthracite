@@ -32,6 +32,8 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
+staload "flag.sats"
+
 (* The pool's configuration. The pool size, jitter and counters take effect only when
    the pool has not started yet (workers_ensure starts it once); wrap and search may be
    switched at any time from the main thread. Not configured: the pool size is
@@ -51,8 +53,8 @@ typedef WorkerConfig = @{
 
 fun workers_configure(config: WorkerConfig): void
 (* Switch only the parallel wrap / search of the current configuration (main thread). *)
-fun workers_set_wrap(on: bool): void
-fun workers_set_search(on: bool): void
+fun workers_set_wrap(on: Toggle): void
+fun workers_set_search(on: Toggle): void
 (* How many search jobs may run at once (main thread): 0 sets no limit. *)
 fun workers_set_search_limit(limit: int): void = "ext#anth_workers_set_search_limit"
 fun search_worker_limit(): int = "ext#anth_search_worker_limit"

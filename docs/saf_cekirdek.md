@@ -684,6 +684,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   reddine gider (eskiden aynı ret 32 bit taşmasıyla gelirdi). `sfnt_be16/32`,
   `font_text_slice_source`, `glyph_context_arena_make`, `doc_is_line_hidden` düz `int`'i girişte
   bir kez indeksler (`llint_of_any_int`; yüzleri test çağıranlarıyla birlikte sonra tiplenir).
+- A8 `core_runtime/kernel/workers`: dosya strict (`arith_strict.hats`), sistem çağrısı sonucu,
+  yazmaç ve `pthread_create` indeksi aralık denetleyen `below`/`maybe_below`/`clamp_to` ile ya da
+  çağrı yerinde `airlock_int` ile girer; süreci durduran tek yer `contract_halt_die` (ham halka API'sinin
+  sözleşmesini bozan çağrı, tavanı aşan CAS çekişmesi, C test sürücüsünün havuz sınırını aşan
+  boyutu; günlük metinleri aynı). CAS tavanı `Budget`, `pass`/`stolen`/`on`/`enabled`/`measured`
+  bayrakları nullary veri türleri (`ScanPass`, `ClaimedFrom`, `CounterSwitch`, `CoreSample`; ayırma
+  yok). CPU numarası yolu 1024 altı CPU için aynı baytları yazar. `sched_getcpu` 1024 ve üstünü
+  dönerse ana CPU "yok" sayılır (eskiden sayı taşınır ama hiçbir kümede bulunmazdı; sonuç aynı).
+  `lint` yazmaçları, sayaçları ve saatleri C'de tipsiz hücre: lint aritmetiği (35 çağrı) kontrollü
+  kalır; kalkması için `kernel.cats`'te sınırlı hücre erişimcisi gerekir.
+  `workers_set_wrap` ve `workers_set_search` bayrağı `Toggle` (çağıranlar `toggle_of` ile).
 
 - A8 `core_runtime` ve `src` kökü: `event_loop_run` artık `loaded` almaz (tek çağıranı yazı motorunu
   başlatmış olarak çağırıyordu; ulaşılamaz yazı motoru başlatma kolu gitti), `trace` Toggle,

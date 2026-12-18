@@ -17,6 +17,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "core_runtime/performance.sats"
 staload "core_runtime/text_engine_startup.sats"
+staload "flag.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
 staload "core_platform/platform.sats"
@@ -160,7 +161,7 @@ fun drain{nD1,tD1:nat}{n:nat} .<n>. (
     end
 
 fun shaped(f: !Font, r: !Rend, path: string, lh: PxSumNat, parallel: string): Doc = let
-    val () = workers_set_wrap(c_strcmp(parallel, "0") <> 0)
+    val () = workers_set_wrap(toggle_of(c_strcmp(parallel, "0") <> 0))
     var d: Doc = doc_open()
     val _ = doc_load(d, path)
     val () = doc_set_caret_move(d, 0)

@@ -15,6 +15,7 @@ staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/search/ui_search.sats"
+staload "flag.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
 staload "support/test_os_airlock.sats"
@@ -78,11 +79,11 @@ end
 fun one_query(pf: !Ingress | vault: !Buf, text: string, repeat: int): int = let
     var query = buf_make(0)
     val () = buffer_append_string(query, text)
-    val () = workers_set_search(false)
+    val () = workers_set_search(Off())
     var hits = buf_make(0)
     var meta = buf_make(0)
     val rows = search(pf | vault, query, hits, meta)
-    val () = workers_set_search(true)
+    val () = workers_set_search(On())
     val started = mono_ns()
     val mismatches = parallel_runs_checked(pf | repeat, vault, query, hits, meta, rows)
     val elapsed = mono_ns() - started
