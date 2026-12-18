@@ -1,6 +1,8 @@
 #include "data_font/private/native_text_analysis_internal.hats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
+staload "foundation/mem_bytes.sats"
+staload _ = "foundation/mem_bytes.dats"
 
 macdef ANALYSIS_BUFFER_ALLOWANCE_BYTES = 64LL
 macdef ANALYSIS_OBJECT_ALLOWANCE_BYTES = 1024LL
@@ -250,11 +252,11 @@ in
         window_rejected(start)
 end
 
-fun buffer_bytes(buffer: !Buf): llint =
-    g0int2int_int_llint(buf_cap(buffer)) + ANALYSIS_BUFFER_ALLOWANCE_BYTES
+fun buffer_bytes(buffer: !Buf): MemBytes =
+    mem_bytes_add(mem_bytes_of_size(buf_cap(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
-fun buffer_bytes_n{n:nat}(buffer: !BufN(n)): llint =
-    g0int2int_int_llint(bufn_capacity(buffer)) + ANALYSIS_BUFFER_ALLOWANCE_BYTES
+fun buffer_bytes_n{n:nat}(buffer: !BufN(n)): MemBytes =
+    mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
 implement native_text_analysis_memory_bytes(analysis) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = analysis
@@ -263,14 +265,17 @@ implement native_text_analysis_memory_bytes(analysis) = let
     val+ ScriptItems(items, ni) = scripts
     val+ LineBreakMap(flags, nf) = breaks
 in
-    buffer_bytes_n(values)
-        + buffer_bytes_n(starts)
-        + buffer_bytes_n(ends)
-        + buffer_bytes_n(levels)
-        + buffer_bytes_n(bases)
-        + buffer_bytes_n(paragraphs)
-        + buffer_bytes(items)
-        + buffer_bytes_n(flags)
-        + buffer_bytes_n(graphemes)
-        + ANALYSIS_OBJECT_ALLOWANCE_BYTES
+    mem_bytes_add(
+        mem_bytes_add(
+            mem_bytes_add(buffer_bytes_n(values), buffer_bytes_n(starts)),
+            mem_bytes_add(buffer_bytes_n(ends), buffer_bytes_n(levels))
+        ),
+        mem_bytes_add(
+            mem_bytes_add(
+                mem_bytes_add(buffer_bytes_n(bases), buffer_bytes_n(paragraphs)),
+                mem_bytes_add(buffer_bytes(items), buffer_bytes_n(flags))
+            ),
+            mem_bytes_add(buffer_bytes_n(graphemes), ANALYSIS_OBJECT_ALLOWANCE_BYTES)
+        )
+    )
 end

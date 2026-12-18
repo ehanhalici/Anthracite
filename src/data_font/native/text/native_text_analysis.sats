@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "foundation/mem_bytes.sats"
 staload "data_font/native/text/native_text_assets_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -42,4 +43,4 @@ fun native_text_analysis_dispose(a: NativeTextAnalysis): void
    window-local; bidi levels/base and resolved scripts are inherited. No new
    decoding/normalization errors are introduced by copying normalized scalars. *)
 fun native_text_analysis_window(a: !NativeTextAnalysis, start: int, finish: int): NativeAnalysisRead
-fun native_text_analysis_memory_bytes(a: !NativeTextAnalysis): llint
+fun native_text_analysis_memory_bytes(a: !NativeTextAnalysis): MemBytes

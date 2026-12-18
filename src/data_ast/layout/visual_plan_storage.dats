@@ -11,6 +11,8 @@ staload "data_font/text/span/font_span.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+staload "foundation/mem_bytes.sats"
+staload _ = "foundation/mem_bytes.dats"
 #include "data_ast/layout/layout_gate.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
@@ -94,7 +96,7 @@ in
     mem_array_ptr_free<VisualPlanSlot>(uninitialized, gc | p, i2sz(n))
 end
 
-fun slot_memory(slot: !VisualPlanSlot): llint =
+fun slot_memory(slot: !VisualPlanSlot): MemBytes =
     case+ slot of
     | VisualPlanEmpty() => 0LL
     | VisualPlanOwned(row, layout, bytes) => bytes
@@ -102,9 +104,9 @@ fun slot_memory(slot: !VisualPlanSlot): llint =
 fun take_slot(
     slot: &VisualPlanSlot >> _,
     row: int,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): Option_vt(FontSpanLayout) = let
-    val () = bytes := bytes - slot_memory(slot)
+    val () = bytes := mem_bytes_less(bytes, slot_memory(slot))
     val old = slot
     val () = slot := VisualPlanEmpty()
 in
@@ -131,7 +133,7 @@ fun take_at{l:addr}{n:nat}(
     pf: array_v(VisualPlanSlot, l, n) | p: ptr(l),
     n: int(n),
     row: int,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): (array_v(VisualPlanSlot, l, n) | Option_vt(FontSpanLayout)) = let
     val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
@@ -159,10 +161,10 @@ fun put_slot(
     slot: &VisualPlanSlot >> _,
     row: int,
     layout: FontSpanLayout,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): void = let
     val charge = font_span_memory_bytes(layout)
-    val () = bytes := bytes - slot_memory(slot) + charge
+    val () = bytes := mem_bytes_add(mem_bytes_less(bytes, slot_memory(slot)), charge)
     val old = slot
     val () = release(old)
 in
@@ -174,7 +176,7 @@ fun put_at{l:addr}{n:nat}(
     n: int(n),
     row: int,
     layout: FontSpanLayout,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): (array_v(VisualPlanSlot, l, n) | void) = let
     val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
@@ -198,7 +200,7 @@ end
 
 implement visual_plans_put(plans, row, layout) = let
     val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
-    val over = bytes + font_span_memory_bytes(layout) > VISUAL_ROW_PLAN_BUDGET_BYTES
+    val over = mem_bytes_add(bytes, font_span_memory_bytes(layout)) > VISUAL_ROW_PLAN_BUDGET_BYTES
 in
     if over then let
         val () = font_span_dispose(layout)
@@ -218,12 +220,16 @@ implement visual_plans_bytes(plans) = let
     val+ VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
     val+ VisualParagraphs(ppf, pgc | ptr, count, paragraph_bytes) = paragraphs
 in
-    bytes
-        + paragraph_bytes
-        + g0int2int_int_llint(n) * g0int2int_int_llint(g0uint2int_size_int(sizeof<VisualPlanSlot>))
-        + g0int2int_int_llint(count)
-            * g0int2int_int_llint(g0uint2int_size_int(sizeof<VisualParagraphSlot>))
-        + 128LL
+    mem_bytes_add(
+        mem_bytes_add(bytes, paragraph_bytes),
+        mem_bytes_add(
+            mem_bytes_add(
+                mem_bytes_array(n, sizeof<VisualPlanSlot>),
+                mem_bytes_array(count, sizeof<VisualParagraphSlot>)
+            ),
+            128LL
+        )
+    )
 end
 
 implement visual_plans_detach(plans) = let
@@ -249,8 +255,8 @@ fun slot_index(slot: !VisualPlanSlot): [r:int | ~1 <= r; r < VISUAL_ROW_INDEX_BO
 
 implement visual_plan_slot_release(slot) = release(slot)
 
-fun lend_slot(slot: &VisualPlanSlot >> _, row: int, bytes: &llint >> _): VisualPlanSlot = let
-    val () = bytes := bytes - slot_memory(slot)
+fun lend_slot(slot: &VisualPlanSlot >> _, row: int, bytes: &MemBytes >> _): VisualPlanSlot = let
+    val () = bytes := mem_bytes_less(bytes, slot_memory(slot))
     val old = slot
     val () = slot := VisualPlanEmpty()
 in
@@ -267,7 +273,7 @@ fun lend_at{l:addr}{n:nat}(
     pf: array_v(VisualPlanSlot, l, n) | p: ptr(l),
     n: int(n),
     row: int,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): (array_v(VisualPlanSlot, l, n) | VisualPlanSlot) = let
     val r = index_below(VISUAL_ROW_INDEX_BOUND, row)
 in
@@ -292,7 +298,7 @@ in
 end
 
 (* The layout may have grown while it was lent (paint caches), so its charge is read again. *)
-fun recharge(slot: !VisualPlanSlot): llint =
+fun recharge(slot: !VisualPlanSlot): MemBytes =
     case+ slot of
     | VisualPlanEmpty() => 0LL
     | @VisualPlanOwned(saved, layout, charge) => let
@@ -306,10 +312,10 @@ fun recharge(slot: !VisualPlanSlot): llint =
 fun return_slot(
     slot: &VisualPlanSlot >> _,
     back: VisualPlanSlot,
-    charge: llint,
-    bytes: &llint >> _
+    charge: MemBytes,
+    bytes: &MemBytes >> _
 ): void = let
-    val () = bytes := bytes - slot_memory(slot) + charge
+    val () = bytes := mem_bytes_add(mem_bytes_less(bytes, slot_memory(slot)), charge)
     val old = slot
     val () = release(old)
 in
@@ -320,8 +326,8 @@ fun return_at{l:addr}{n:nat}(
     pf: array_v(VisualPlanSlot, l, n) | p: ptr(l),
     n: int(n),
     back: VisualPlanSlot,
-    charge: llint,
-    bytes: &llint >> _
+    charge: MemBytes,
+    bytes: &MemBytes >> _
 ): (array_v(VisualPlanSlot, l, n) | void) = let
     val r = slot_index(back)
 in
@@ -346,7 +352,7 @@ end
 implement visual_plans_return(plans, slot) = let
     val charge = recharge(slot)
     val+ @VisualPlans(pf, gc | p, n, paragraphs, bytes) = plans
-    val over = bytes + charge > VISUAL_ROW_PLAN_BUDGET_BYTES
+    val over = mem_bytes_add(bytes, charge) > VISUAL_ROW_PLAN_BUDGET_BYTES
 in
     if over then let
         val () = release(slot)

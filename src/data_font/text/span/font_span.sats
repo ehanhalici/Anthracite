@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/mem_bytes.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/text/span/font_span_types.sats"
@@ -52,4 +53,4 @@ fun font_span_wrap_metrics{n:nat}{k:int}(
 ): WrapMetrics(k)
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
-fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): llint
+fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): MemBytes

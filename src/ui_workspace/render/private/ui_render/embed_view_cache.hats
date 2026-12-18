@@ -197,10 +197,11 @@ in
     | ~Some_vt(snapshot) => doc_geometry_put(doc, snapshot)
 end
 
-fun view_charge(path: !Buf, geometry: !DocGeometry): llint =
-    doc_geometry_bytes(geometry)
-        + g0int2int_int_llint(buf_cap(path))
-        + EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
+fun view_charge(path: !Buf, geometry: !DocGeometry): MemBytes =
+    mem_bytes_add(
+        mem_bytes_add(doc_geometry_bytes(geometry), mem_bytes_of_size(buf_cap(path))),
+        EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
+    )
 
 fun view_pin_matches{b:bool}(
     path: !Buf,
@@ -220,11 +221,11 @@ fun view_pin_charge{n:nat}{b:bool} .<n>. (
     list: !ViewList(n),
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b)
-): llint =
+): MemBytes =
     case+ list of
     | ViewNil() => 0LL
     | ViewCons(p, s, state, rest) => let
-            val charge: llint =
+            val charge: MemBytes =
                 case+ state of
                 | EmbedViewPending() => 0LL
                 | EmbedViewReady(key, geometry) =>
@@ -248,7 +249,7 @@ fun view_retained{b:bool}(
     key: VisualKey,
     geometry: !DocGeometry,
     count: &ViewCount >> _,
-    bytes: &llint >> _,
+    bytes: &MemBytes >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
@@ -261,9 +262,9 @@ in
         true
     end else if count >= MAX_EMBED_VIEW_ENTRIES then
         false
-    else if bytes + charge <= MAX_EMBED_VIEW_BYTES then let
+    else if mem_bytes_add(bytes, charge) <= MAX_EMBED_VIEW_BYTES then let
         val () = count := count + 1
-        val () = bytes := bytes + charge
+        val () = bytes := mem_bytes_add(bytes, charge)
     in
         true
     end else
@@ -276,7 +277,7 @@ fun view_kept{b:bool}(
     stamp: EmbedSourceStamp,
     state: !EmbedViewState,
     count: &ViewCount >> _,
-    bytes: &llint >> _,
+    bytes: &MemBytes >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
@@ -289,7 +290,7 @@ fun view_kept{b:bool}(
 fun views_trim_at{n:nat}{b:bool} .<n>. (
     list: &ViewList(n) >> [m:nat | m <= n] ViewList(m),
     count: &ViewCount >> _,
-    bytes: &llint >> _,
+    bytes: &MemBytes >> _,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
@@ -323,12 +324,12 @@ fun trim_selected_views{b:bool}(
     pinned: Buf,
     selection: option_vt(EmbeddedSelection, b)
 ): void = let
-    val reserve: llint =
+    val reserve: MemBytes =
         if igt(buf_len(pinned), 0) then
             view_pin_charge(cache.views, pinned, selection)
         else
             0LL
-    var bytes: llint = reserve
+    var bytes: MemBytes = reserve
     var reserved: bool = g0int_gt_llint(reserve, 0LL)
     var count: ViewCount = if reserved then 1 else 0
     val () = views_trim_at(cache.views, count, bytes, pinned, selection, reserved)
@@ -412,7 +413,7 @@ fun view_cache_stats{n,a,b:nat | n + a + b <= VIEWS_MAX} .<n>. (
     list: !ViewList(n),
     views: int(a),
     pending: int(b),
-    bytes: llint
+    bytes: MemBytes
 ): EmbedCacheStats =
     case+ list of
     | ViewNil() => @{documents = 0, views = views, pending = pending, viewBytes = bytes}
@@ -423,10 +424,7 @@ fun view_cache_stats{n,a,b:nat | n + a + b <= VIEWS_MAX} .<n>. (
                 rest,
                 views + 1,
                 pending,
-                bytes
-                    + doc_geometry_bytes(geometry)
-                    + g0int2int_int_llint(buf_cap(p))
-                    + EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
+                mem_bytes_add(bytes, view_charge(p, geometry))
             )
 
 implement cache_embed_stats(cache) = let

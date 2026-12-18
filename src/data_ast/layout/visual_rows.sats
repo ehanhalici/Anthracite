@@ -1,5 +1,6 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
+staload "foundation/mem_bytes.sats"
 staload "foundation/pixel.sats"
 staload "data_font/text/span/font_span_types.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
@@ -108,10 +109,10 @@ typedef VisualRow = @{
 
 datavtype VisualPlanSlot =
       VisualPlanEmpty
-    | VisualPlanOwned of (int, FontSpanLayout, llint)
+    | VisualPlanOwned of (int, FontSpanLayout, MemBytes)
 
 datavtype VisualParagraph =
-    VisualParagraph of (NativeTextAnalysis, Sz, int, llint)
+    VisualParagraph of (NativeTextAnalysis, Sz, int, MemBytes)
 
 vtypedef VisualParagraphSlot = Option_vt(VisualParagraph)
 
@@ -119,7 +120,7 @@ datavtype VisualParagraphs =
     {n:nat | n <= SZ_MAX}{l:addr} VisualParagraphs of (
         array_v(VisualParagraphSlot, l, n), mfree_gc_v(l) | ptr(l),
         int(n),
-        llint
+        MemBytes
     )
 
 datavtype VisualPlans =
@@ -127,7 +128,7 @@ datavtype VisualPlans =
         array_v(VisualPlanSlot, l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         VisualParagraphs,
-        llint
+        MemBytes
     )
 
 datavtype VisualRows =
@@ -145,7 +146,7 @@ fun visual_plans_lend(plans: !VisualPlans, row: int): VisualPlanSlot
 fun visual_plans_return(plans: !VisualPlans, slot: VisualPlanSlot): void
 fun visual_plan_slot_release(slot: VisualPlanSlot): void
 fun visual_plans_dispose(plans: VisualPlans): void
-fun visual_plans_bytes(plans: !VisualPlans): llint
+fun visual_plans_bytes(plans: !VisualPlans): MemBytes
 fun visual_paragraphs_make(
     count: int
 ): VisualParagraphs (* a negative count: rejected visibly, no slots *)

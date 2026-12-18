@@ -110,25 +110,31 @@ in
         end
 end
 
-fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)): llint =
+fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)): MemBytes =
     case+ visual of
     | None_vt() => 0LL
     | Some_vt(rows) => let
             val+ VisualRows(t, m, l, data, n, key, plans) = rows
         in
-            g0int2int_int_llint(buf_cap(t))
-                + g0int2int_int_llint(buf_cap(m))
-                + g0int2int_int_llint(buf_cap(l))
-                + g0int2int_int_llint(buf_cap(data))
-                + visual_plans_bytes(plans)
+            mem_bytes_add(
+                mem_bytes_add(mem_bytes_of_size(buf_cap(t)), mem_bytes_of_size(buf_cap(m))),
+                mem_bytes_add(
+                    mem_bytes_add(mem_bytes_of_size(buf_cap(l)), mem_bytes_of_size(buf_cap(data))),
+                    visual_plans_bytes(plans)
+                )
+            )
         end
 
 implement doc_geometry_bytes(geometry) = let
     val+ DocGeometry(layout, visual, snapshot, count, version) = geometry
 in
-    g0int2int_int_llint(buf_cap(layout))
-        + g0int2int_int_llint(bufn_capacity(snapshot))
-        + visual_geometry_bytes(visual)
+    mem_bytes_add(
+        mem_bytes_add(
+            mem_bytes_of_size(buf_cap(layout)),
+            mem_bytes_of_size(bufn_capacity(snapshot))
+        ),
+        visual_geometry_bytes(visual)
+    )
 end
 
 implement doc_set_view_range(d, start, finish) =

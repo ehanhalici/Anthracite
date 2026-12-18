@@ -11,6 +11,8 @@ staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "mem.sats"
 #include "mem_array.hats"
+staload "foundation/mem_bytes.sats"
+staload _ = "foundation/mem_bytes.dats"
 #include "data_ast/layout/layout_gate.hats"
 
 (* Tail recursive: done covers the i slots already written, rest the n-i left. *)
@@ -108,7 +110,7 @@ in
     mem_array_ptr_free<VisualParagraphSlot>(uninitialized, gc | p, i2sz(n))
 end
 
-fun slot_bytes(slot: !VisualParagraphSlot): llint =
+fun slot_bytes(slot: !VisualParagraphSlot): MemBytes =
     case+ slot of
     | None_vt() => 0LL
     | Some_vt(paragraph) => let
@@ -117,9 +119,9 @@ fun slot_bytes(slot: !VisualParagraphSlot): llint =
             bytes
         end
 
-fun take_slot(slot: &VisualParagraphSlot >> _, bytes: &llint >> _): VisualParagraphSlot = let
+fun take_slot(slot: &VisualParagraphSlot >> _, bytes: &MemBytes >> _): VisualParagraphSlot = let
     val old = slot
-    val () = bytes := bytes - slot_bytes(old)
+    val () = bytes := mem_bytes_less(bytes, slot_bytes(old))
     val () = slot := None_vt()
 in
     old
@@ -130,7 +132,7 @@ fun take_at{l:addr}{n:nat}(
     pf: array_v(VisualParagraphSlot, l, n) | p: ptr(l),
     n: int(n),
     line: int,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): (array_v(VisualParagraphSlot, l, n) | VisualParagraphSlot) = let
     val s = index_below(n, line)
 in
@@ -155,13 +157,13 @@ end
 fun put_slot(
     slot: &VisualParagraphSlot >> _,
     paragraph: VisualParagraph,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): void = let
     val old = slot
-    val () = bytes := bytes - slot_bytes(old)
+    val () = bytes := mem_bytes_less(bytes, slot_bytes(old))
     val () = release(old)
     val+ VisualParagraph(a, b, n, charge) = paragraph
-    val () = bytes := bytes + charge
+    val () = bytes := mem_bytes_add(bytes, charge)
 in
     slot := Some_vt(paragraph)
 end
@@ -171,7 +173,7 @@ fun put_at{l:addr}{n:nat}(
     n: int(n),
     line: int,
     paragraph: VisualParagraph,
-    bytes: &llint >> _
+    bytes: &MemBytes >> _
 ): (array_v(VisualParagraphSlot, l, n) | void) = let
     val s = index_below(n, line)
 in

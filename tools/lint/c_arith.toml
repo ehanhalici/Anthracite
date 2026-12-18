@@ -12,14 +12,14 @@
 "src/core_render" = 69
 "src/core_runtime" = 18
 "src/core_runtime/kernel" = 261
-"src/data_ast/document" = 225
-"src/data_ast/layout" = 29
+"src/data_ast/document" = 219
+"src/data_ast/layout" = 12
 "src/data_ast/selftest" = 7
 "src/data_ast/syntax" = 7
 "src/data_font/glyph/position" = 70
 "src/data_font/glyph/run" = 4
 "src/data_font/glyph/substitution" = 21
-"src/data_font/native/text" = 22
+"src/data_font/native/text" = 11
 "src/data_font/opentype/position" = 10
 "src/data_font/opentype/position_lookup" = 16
 "src/data_font/opentype/reverse_lookup" = 2
@@ -30,8 +30,7 @@
 "src/data_font/sfnt" = 2
 "src/data_font/text" = 5
 "src/data_font/text/run" = 13
-"src/data_font/text/span" = 17
+"src/data_font/text/span" = 4
 "src/data_text/bidi" = 1
 "src/ingress" = 48
 "src/os" = 23
-"src/ui_workspace/render" = 7

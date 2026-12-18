@@ -580,6 +580,15 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   için satır her çizimde bir kez yazılır. `EvRejected` kollarına günlük eklenmedi: `ingress` olayı
   reddederken zaten bir kez yazar.
 
+- **Bellek hesabı `MemBytes` (kullanıcı kararı, 2026-12-18, onaylı tavan türü):** Önbelleklerin
+  bayt hesabı (`native_text_analysis_memory_bytes`, `font_span_memory_bytes`, `VisualPlans`/
+  `VisualParagraphs` toplamları, `doc_geometry_bytes`, gömü görünüm önbelleği) yeni
+  `foundation/mem_bytes.sats`'teki `MemBytes` (0..2^62 llint) ile tipli; toplama 2^62'de durur,
+  geri verilen pay toplamı 0'ın altına indirmez, dizi baytı 32 bitlik sayı × öğe boyu (çarpım
+  lemmasıyla kanıtlı). Bütçeler 2^26 bayt olduğundan ulaşılabilir değerlerde sonuç aynı; eskiden
+  taşma süreci durdururdu. C-ARITH render 7 → 0, `document` 225 → 219, `layout` 29 → 12,
+  `native/text` 22 → 11, `text/span` 17 → 4.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
