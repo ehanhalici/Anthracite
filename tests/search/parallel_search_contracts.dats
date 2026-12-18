@@ -46,15 +46,16 @@ fun parallel_runs{n:nat} .<n>. (
         val r = search(pf | vault, query, h, m)
         val same_hits = same(h, hits)
         val same_meta = same(m, meta)
-        val bad =
+        val bad = (
             if ieq(r, rows) andalso same_hits andalso same_meta then
                 0
             else
                 1
+        ): int
         val () = buf_free(h)
         val () = buf_free(m)
     in
-        parallel_runs(pf | left - 1, vault, query, hits, meta, rows, iadd(acc, bad))
+        parallel_runs(pf | left - 1, vault, query, hits, meta, rows, acc + bad)
     end
 
 fun parallel_runs_checked(
@@ -122,13 +123,7 @@ fun queries{n:nat} .<n>. (
     if left = 0 then
         acc
     else
-        queries(
-            pf | left - 1,
-            vault,
-            iadd(i, 1),
-            repeat,
-            iadd(acc, one_query(pf | vault, c_argv(i), repeat))
-        )
+        queries(pf | left - 1, vault, i + 1, repeat, acc + one_query(pf | vault, c_argv(i), repeat))
 
 fun queries_checked(pf: !Ingress | count: int, vault: !Buf, repeat: int): int = let
     val n = airlock_int(count)
@@ -148,8 +143,8 @@ fun main_with(pf: !Ingress | ): void =
         var vault = buf_make(0)
         val () = buffer_append_string(vault, c_argv(1))
         val before = mem_live()
-        val errors = queries_checked(pf | isub(c_argc(), 3), vault, c_atoi(c_argv(2)))
-        val leaked = isub(mem_live(), before)
+        val errors = queries_checked(pf | (c_argc() - 3), vault, c_atoi(c_argv(2)))
+        val leaked = mem_live() - before
         val () = println!("event=parallel_search_contracts errors=", errors, " live_delta=", leaked)
         val () = buf_free(vault)
     in

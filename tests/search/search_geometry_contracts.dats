@@ -10,23 +10,21 @@ staload "ui_workspace/search/ui_search.sats"
 fun geometry(lh: PxSumNat, width: PxPos, height: PxNat): int = let
     val g = search_geometry(lh, width, height)
     val controls =
-        ige(g.queryTop, iadd(g.buttonTop, g.buttonHeight))
-            andalso ige(g.statusTop, iadd(g.queryTop, g.queryHeight))
-            andalso ige(g.resultsTop, iadd(g.statusTop, lh))
+        ige(g.queryTop, (g.buttonTop) + (g.buttonHeight))
+            andalso ige(g.statusTop, (g.queryTop) + (g.queryHeight))
+            andalso ige(g.resultsTop, (g.statusTop) + lh)
     val first = ieq(search_scope_hit(g, 8, g.buttonTop), SEARCH_SCOPE_VAULT)
     val second = ieq(search_scope_hit(g, g.secondX, g.buttonTop), SEARCH_SCOPE_DOCUMENT)
     (* the halves meet: no column of the bar is dead, and the bar ends before the panel's edge *)
-    val meet = ieq(search_scope_hit(g, isub(g.secondX, 1), g.buttonTop), SEARCH_SCOPE_VAULT)
-    val last = ieq(search_scope_hit(g, isub(width, 9), g.buttonTop), SEARCH_SCOPE_DOCUMENT)
-    val past = ieq(search_scope_hit(g, isub(width, 8), g.buttonTop), ~1)
-    val halves = ile(iabs(isub(isub(g.secondX, 8), isub(g.buttonsEnd, g.secondX))), 1)
+    val meet = ieq(search_scope_hit(g, (g.secondX) - 1, g.buttonTop), SEARCH_SCOPE_VAULT)
+    val last = ieq(search_scope_hit(g, width - 9, g.buttonTop), SEARCH_SCOPE_DOCUMENT)
+    val past = ieq(search_scope_hit(g, width - 8, g.buttonTop), ~1)
+    val halves = ile(iabs(((g.secondX) - 8) - ((g.buttonsEnd) - (g.secondX))), 1)
     val bar = meet andalso last andalso past andalso halves
-    val gap = ieq(search_scope_hit(g, 8, isub(g.queryTop, 1)), ~1)
+    val gap = ieq(search_scope_hit(g, 8, (g.queryTop) - 1), ~1)
     val outside = ieq(search_visible_hit(g, arith_sub(g.resultsTop, 1), 5), ~1)
-    val after = ieq(
-        search_visible_hit(g, airlock_int(iadd(g.resultsTop, imul(g.rows, g.rowHeight))), 5),
-        ~1
-    )
+    val after =
+        ieq(search_visible_hit(g, airlock_int((g.resultsTop) + ((g.rows) * (g.rowHeight))), 5), ~1)
     val hit =
         if igt(g.rows, 0) then
             ieq(search_visible_hit(g, g.resultsTop, 5), 5)
@@ -55,13 +53,11 @@ fun sizes{n:nat | n <= 49} .<n>. (left: int(n), lh: int(61 - n), acc: int): int 
         sizes(
             left - 1,
             arith_add(lh, 1),
-            iadd(
-                acc,
-                geometry(lh, 160, 0)
+            acc
+                + (geometry(lh, 160, 0)
                     + geometry(lh, 160, 800)
                     + geometry(lh, 280, 480)
-                    + geometry(lh, 800, 800)
-            )
+                    + geometry(lh, 800, 800))
         )
 
 (* A query of several rows: the box grows by whole rows and moves the rest down by as much, up to
@@ -69,13 +65,13 @@ fun sizes{n:nat | n <= 49} .<n>. (left: int(n), lh: int(61 - n), acc: int): int 
 fun grown(lh: PxSumNat, height: PxNat, asked: Nat, shown: int): bool = let
     val one = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, 1)
     val g = search_geometry_ex(lh, UI_TOPBAR_HEIGHT, 280, height, asked)
-    val more = imul(isub(shown, 1), lh)
+    val more = (shown - 1) * lh
 in
     ieq(g.queryRows, shown)
         andalso ieq(g.queryTop, one.queryTop)
-        andalso ieq(g.queryHeight, iadd(one.queryHeight, more))
-        andalso ieq(g.statusTop, iadd(one.statusTop, more))
-        andalso ieq(g.resultsTop, iadd(one.resultsTop, more))
+        andalso ieq(g.queryHeight, (one.queryHeight) + more)
+        andalso ieq(g.statusTop, (one.statusTop) + more)
+        andalso ieq(g.resultsTop, (one.resultsTop) + more)
 end
 
 fun growth_cases(): int = let
@@ -87,7 +83,7 @@ fun growth_cases(): int = let
             andalso grown(20, 800, 900, 5)
     val one = search_geometry_ex(20, UI_TOPBAR_HEIGHT, 280, 800, 1)
     (* room for the first result row and 45 pixels: two rows more, not three *)
-    val fits = airlock_int(iadd(iadd(one.resultsTop, one.rowHeight), 45))
+    val fits = airlock_int(((one.resultsTop) + (one.rowHeight)) + 45)
     val short =
         if fits >= 0 then (
             if fits <= 800 then
@@ -115,7 +111,7 @@ in
 end
 
 implement main0() =
-    if igt(iadd(iadd(sizes(49, 12, 0), growth_cases()), timeout_cases()), 0) then
+    if igt((sizes(49, 12, 0) + growth_cases()) + timeout_cases(), 0) then
         exit(1)
     else
         ()

@@ -43,8 +43,8 @@ end
 
 fun offsets(meta: &Buf >> _, jumps: &Buf >> _): bool =
     search_row_is_header(meta, 0)
-        andalso ieq(read_word(jumps, iadd(SEARCH_JUMP_WORDS, SEARCH_JUMP_LINE)), 1)
-        andalso ieq(read_word(jumps, iadd(imul(2, SEARCH_JUMP_WORDS), SEARCH_JUMP_COLUMN)), 7)
+        andalso ieq(read_word(jumps, SEARCH_JUMP_WORDS + SEARCH_JUMP_LINE), 1)
+        andalso ieq(read_word(jumps, (2 * SEARCH_JUMP_WORDS) + SEARCH_JUMP_COLUMN), 7)
 
 fun result_case(pf: !Ingress | pattern: LiteralPattern): int = let
     val source = bytes("İLK\nİĞNE iğne\nson")
