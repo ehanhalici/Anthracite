@@ -26,3 +26,12 @@ macdef PX_SUM_MAX_VALUE = 134217728
 typedef PxSum = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX] int(v)
 typedef PxSumNat = [v:nat | v <= PX_SUM_MAX] int(v)
 typedef PxSumPos = [v:pos | v <= PX_SUM_MAX] int(v)
+
+(* The place of a pen that walks over drawn pieces (x along a crumb trail or after an inline
+   formula, a formula's origin, y down the lines of a tip): at most 16 * PX_MAX (2^28) pixels
+   either way; a place past it is cut there (pen_of, foundation/doc_pixel.sats; user-approved bound
+   kind, 2026-12-18). A pen place plus a few window extents, or plus a place inside a formula (up
+   to 96 * PX_MAX), fits an int. *)
+stadef PEN_MAX = 16 * PX_MAX
+
+typedef PenPos = [v:int | ~PEN_MAX <= v; v <= PEN_MAX] int(v)

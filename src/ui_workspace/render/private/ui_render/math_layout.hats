@@ -37,27 +37,13 @@ stadef MATH_Y_MAX = WINDOW_Y_MAX + PX_SUM_MAX
 typedef MathY = [v:int | ~MATH_Y_MAX <= v; v <= MATH_Y_MAX] int(v)
 typedef MathDrop = [v:int | ~33 * PX_MAX <= v; v <= 33 * PX_MAX] int(v)
 
-(* The window x of a formula's origin, and of the pen after an inline formula: at most 16 * PX_MAX
-   (2^28) pixels either way, a place past it is cut there (user-approved bound kind, 2026-12-18).
-   An origin plus a place inside the formula (a stroke reaches 96 * PX_MAX) then fits an int. *)
-stadef MATH_X_MAX = 16 * PX_MAX
-typedef MathX = [v:int | ~MATH_X_MAX <= v; v <= MATH_X_MAX] int(v)
-
-fun math_x{v:int}(x: int(v)): MathX =
-    if x > 16 * PX_MAX_VALUE then
-        16 * PX_MAX_VALUE
-    else if x < ~16 * PX_MAX_VALUE then
-        ~16 * PX_MAX_VALUE
-    else
-        x
-
 (* A place of the formula: the size of its text (sn / sd of the note's) and the place (x, y) from
    the formula's origin (ox, oy) on screen. The nesting level is a static index: lvl is int(l), so
    the recursive group below has the lexicographic metric .<7 - l, rank, b - p>. (no fuel). *)
 typedef MCtxAt(l:int,n:int,m:int,x:int,y:int) = @{
     sn = int(n),
     sd = int(m),
-    ox = MathX,
+    ox = PenPos,
     oy = MathY,
     x = int(x),
     y = int(y),
@@ -263,7 +249,7 @@ end
 (* A rectangle of the formula at (x, y) from its origin. *)
 fun math_rect{x:int | ~96 * PX_MAX <= x; x <= 96 * PX_MAX}(
     r: !Rend,
-    ox: MathX,
+    ox: PenPos,
     oy: MathY,
     x: int(x),
     y: MathDrop,
@@ -491,7 +477,7 @@ fun mline_rows
 (
     left: int(k),
     r: !Rend,
-    ox: MathX,
+    ox: PenPos,
     oy: MathY,
     x0: MPoint,
     y0: int(y),
@@ -516,7 +502,7 @@ fun mline_rows
 (* A stroke from the upper point (xa, ya) to (xb, yb), one rectangle a row. *)
 fun mstroke_down{ya,yb:int | ya <= yb; ~32 * PX_MAX <= ya; yb <= 32 * PX_MAX}(
     r: !Rend,
-    ox: MathX,
+    ox: PenPos,
     oy: MathY,
     xa: MPoint,
     ya: int(ya),
@@ -534,7 +520,7 @@ end
 
 fun mstroke(
     r: !Rend,
-    ox: MathX,
+    ox: PenPos,
     oy: MathY,
     x0: MPoint,
     y0: MPoint,
@@ -770,7 +756,7 @@ end
 
 fun mrule{x:int | ~96 * PX_MAX <= x; x <= 96 * PX_MAX}(
     r: !Rend,
-    ox: MathX,
+    ox: PenPos,
     oy: MathY,
     x: int(x),
     y: MathDrop,
@@ -1301,7 +1287,7 @@ end
 
 (* ---- Girişler ---- *)
 
-fun mctx_root(f: !Font, disp: int, x: MathX, y: MathY): MCtx(0) =
+fun mctx_root(f: !Font, disp: int, x: PenPos, y: MathY): MCtx(0) =
     @{
         sn = 1,
         sd = 1,
@@ -1336,7 +1322,7 @@ fun math_layout_paint{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     span: SpanIn(tD1),
     disp: int,
-    x: MathX,
+    x: PenPos,
     base: MathY
 ): void = let
     val @{start = a, finish = b} = span

@@ -365,7 +365,7 @@ fun settings_count(s: &App_record): int =
     | SetSaving() => 7
     | SetPerformance() => 8
     | SetAdvanced() => 7
-    | SetShortcuts() => iadd(2, keymap_count(s.keymap))
+    | SetShortcuts() => 2 + keymap_count(s.keymap)
 
 fun settings_item(s: &App_record, i: Nat): SetItem =
     case+ s.settings_tab of

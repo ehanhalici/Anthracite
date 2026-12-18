@@ -274,8 +274,8 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     rel: !Buf,
     i: int(i),
     n: int(n),
-    cur_x: int,
-    ty: int,
+    cur_x: PenPos,
+    ty: PxSum,
     tb_h: int,
     doc_top: int,
     hx: int,
@@ -292,7 +292,7 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
             ige(hy, tb_h)
                 andalso ilt(hy, doc_top)
                 andalso ige(hx, cur_x)
-                andalso ilt(hx, iadd(cur_x, sw))
+                andalso ilt(hx, cur_x + sw)
         val col =
             if hov then
                 col_accent()
@@ -300,17 +300,18 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
                 col_heading()
             else
                 col_muted()
-        val adv =
+        val adv = (
             if slen > 0 then
                 font_draw_at(f, r, cur_x, ty, rel, i, slen, col)
             else
                 0
+        ): PxNat
         val () =
             if hov then
-                rend_rect(r, cur_x, iadd(ty, font_line_h(f)), sw, 1, col_accent())
+                rend_rect(r, cur_x, ty + font_line_h(f), sw, 1, col_accent())
             else
                 ()
-        val sep_x = iadd(cur_x, adv)
+        val sep_x = pen_of(cur_x + adv)
     in
         if sl < n then let
             val sep_adv = font_draw(f, r, sep_x, ty, c_str_ptr(" / "), 3, col_muted())
@@ -321,7 +322,7 @@ fun draw_crumb_segs_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
                 rel,
                 arith_add(sl, 1),
                 n,
-                iadd(sep_x, sep_adv),
+                pen_of(sep_x + sep_adv),
                 ty,
                 tb_h,
                 doc_top,
@@ -672,8 +673,8 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
     n: int(n),
     max_w: int,
     x: int,
-    y: int,
-    row_h: int,
+    y: PenPos,
+    row_h: PxSumNat,
     tmp: &Buf >> _
 ): void =
     if left = 0 then
@@ -706,7 +707,7 @@ fun doc_title_paint{k,s,n:nat | s <= n; n <= SZ_MAX} .<k>. (
             n,
             max_w,
             x,
-            iadd(y, row_h),
+            pen_of(y + row_h),
             row_h,
             tmp
         )
@@ -792,7 +793,7 @@ fun draw_pane_doc_title(
         tlen,
         colw,
         colx,
-        doc_top + UI_DOC_TITLE_TOP_PAD,
+        pen_of(doc_top + UI_DOC_TITLE_TOP_PAD),
         doc_title_row_h(doc_lh),
         tmp
     )
@@ -944,7 +945,7 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     rel: !Buf,
     i: int(i),
     n: int(n),
-    cur_x: int,
+    cur_x: PenPos,
     click_x: int
 ): [e:int | ~1 <= e; e <= n] int(e) =
     if i >= n then
@@ -953,20 +954,12 @@ fun crumb_hit_end_m{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
         val sl = next_slash(rel, i, n)
         val sw = crumb_seg_width(f, r, rel, i, sl)
     in
-        if ige(click_x, cur_x) andalso ilt(click_x, iadd(cur_x, sw)) then
+        if ige(click_x, cur_x) andalso ilt(click_x, cur_x + sw) then
             sl
         else if sl < n then let
             val sep_w = font_width(f, r, c_str_ptr(" / "), 3)
         in
-            crumb_hit_end_m(
-                f,
-                r,
-                rel,
-                arith_add(sl, 1),
-                n,
-                iadd(cur_x, arith_add(sw, sep_w)),
-                click_x
-            )
+            crumb_hit_end_m(f, r, rel, arith_add(sl, 1), n, pen_of(cur_x + (sw + sep_w)), click_x)
         end else
             ~1
     end

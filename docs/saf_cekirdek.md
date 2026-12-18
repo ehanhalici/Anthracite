@@ -556,6 +556,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   başlıkta çizginin bir piksel kalınlaşması 2^30'da durur. Tablo dolgusu `SZ_MAX`'ın ötesindeki konumda
   ve satır tablosu `SZ_MAX` baytı aşan satır sayısında `SZ_MAX + 1` ister: süreç, eskiden denetimli
   toplama/çarpmada durduğu gibi, şimdi tampon ayırmada durur (C-ARITH common 2 → 0, visual 3 → 0).
+- **Yürüyen kalem yeri `PenPos` (±2^28) ortak; uygulamada denetimli toplamlar azaldı (2026-12-18, kullanıcı
+  onaylı sınır türü):** Formülün `MathX`'i `foundation/pixel.sats`'teki `PenPos`/`pen_of` oldu; aynı
+  tip yol izinin x'ini, belge başlığı ve ad ipucu satırlarının y'sini taşır (ötesi sınırda kesilir).
+  `in_rect` kenar toplamını 64 bitte alır (eskiden `int` taşınca süreç dururdu). Kapalı sekme belleği
+  ayarı 256 MB'ta durur; tipteki 3000 MB'ın 2047 MB'ı aşan kısmı (hiçbir ayar tutmaz) 2047 MB sayılır.
+  `buffer_make_spare` arama yolu/özet tamponlarına yedek baytı `SZ_MAX` altında ekler; düğüm aralığı
+  kopyasının yer ayırması 64 bitte. Öz testlerde yazı tipi açılışı sonucu artık yargıya katılır;
+  bilerek atılan sonuçlara gerekçe yorumu yazıldı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

@@ -16,6 +16,7 @@ fun selftest_hold_write{n:nat}(pf: !Ingress | root: string, lines: int(n)): void
     val path = selftest_fixture_path(root, "hold-vault/kid.md")
     var body = buf_make(256)
     val () = selftest_hold_lines(body, lines)
+    (* why: a write that failed shows in the frames that read the file back *)
     val _ = app_write_text(pf | path, body)
     val () = buf_free(body)
 in
@@ -218,6 +219,7 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): int = let
     val () = selftest_hold_write(pf | root, 22)
     (* why: the test draws its own frames; the redraw hint is not needed *)
     val _ = watch_poll(pf | s)
+    (* why: this frame only takes the 22 lines back in; the checks after it measure *)
     val _ = selftest_hold_frame(pf | f, doc, s, r)
     (* the watched root goes away: the watcher can tell no more *)
     val lost_root = selftest_hold_lost_root(pf | root)

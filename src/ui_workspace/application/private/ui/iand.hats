@@ -1,8 +1,12 @@
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
+(* p lies before the edge at a + w, the sum taken in 64 bits (it may pass the int range). *)
+fun before_edge(p: int, a: int, w: int): bool =
+    llint_of_any_int(p) < llint_add(llint_of_any_int(a), llint_of_any_int(w))
+
 (* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
 fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
-    ige(x, rx) andalso ilt(x, iadd(rx, w)) andalso ige(y, ry) andalso ilt(y, iadd(ry, h))
+    ige(x, rx) andalso before_edge(x, rx, w) andalso ige(y, ry) andalso before_edge(y, ry, h)
 
 (* A pointer position while something is dragged: the search panel is the tallest it reaches. *)
 typedef DragPos = [v:int | ~SEARCH_PX_MAX <= v; v <= SEARCH_PX_MAX] int(v)
@@ -796,7 +800,14 @@ fun tree_row_h(s: &App_record): [h:int | 26 <= h; h <= OPT_VALUE_MAX] int(h) =
 (* The store of closed tabs holds no more than the settings allow. *)
 fun trim_closed(s: &App_record >> _): void = let
     val count: int = s.run.closed_max
-    val bytes: int = imul(s.run.closed_mb, 1048576)
+    (* The setting stops at 256 MB (options.hats); a value past 2047 MB, which no setting holds,
+       is taken as 2047 MB, the most an int counts in bytes. *)
+    val mb = s.run.closed_mb
+    val bytes: int =
+        if mb <= 2047 then
+            mb * 1048576
+        else
+            2047 * 1048576
 in
     closed_docs_trim(s.closed, count, bytes)
 end

@@ -673,8 +673,8 @@ fun draw_search_match_row(
     val ch = max(16, arith_sub(g.rowHeight, 4))
     val () = draw_search_card_box(r, cx, cy, cw, ch, toggle_of(ieq(row, s.selected_search_row)))
     val text_lh = min(max(1, font_line_h(f)), arith_ndiv(max(12, arith_sub(ch, 8)), 3))
-    var norm: Buf = buf_make(imax(16, iadd(length, 8)))
-    var seg: Buf = buf_make(imax(16, iadd(length, 8)))
+    var norm: Buf = buffer_make_spare(length, 8, 16)
+    var seg: Buf = buffer_make_spare(length, 8, 16)
     val @(m_st, m_en) = normalize_snippet(s.hits, off, length, match, count, norm)
     val () = draw_search_card_lines(
         f,

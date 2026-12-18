@@ -257,6 +257,14 @@ in
         buf_make(sum)
 end
 
+implement buffer_make_spare(n, spare, least) =
+    if n < 0 then
+        buf_make(least)
+    else if n <= SZ_MAX_VALUE then
+        buf_make(max(least, n + spare))
+    else
+        buf_make(n)
+
 implement join2(a, b) = let
     val na = buf_len(a)
     val nb = buf_len(b)

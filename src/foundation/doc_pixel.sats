@@ -58,6 +58,9 @@ stadef SUB64_FITS(a:int,b:int) = I64_MIN <= a - b && a - b <= I64_MAX
 stadef MUL64_FITS(a:int,b:int) = I64_MIN <= a * b && a * b <= I64_MAX
 
 (* The widening of an int: the same value as an llint (the prelude's g1int2int_int_llint). *)
+(* A pen place (foundation/pixel.sats): x itself within 16 * PX_MAX, else the bound on its side. *)
+fun{} pen_of{v:int}(x: int(v)):<> PenPos
+
 fun{} llint_of_int{v:int}(v: int(v)):<> llint(v)
 
 (* y - from as a window distance: exact within WINDOW_Y_MAX, else that far off, which no window

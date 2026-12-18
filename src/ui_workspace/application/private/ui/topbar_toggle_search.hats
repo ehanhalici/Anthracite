@@ -552,7 +552,16 @@ fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >
     | @{found = true, at = k} => let
             val st = doc_node_start_at(doc, k)
             val en = doc_node_end_at(doc, k)
-            val () = buf_ensure(dst, iadd(isub(en, st), 2))
+            (* the span and its two spare bytes, taken in 64 bits: none is nothing to make room
+               for, past SZ_MAX bytes buf_ensure ends the process for SZ_MAX + 1 as for the sum *)
+            val need = llint_of_int(en) - llint_of_int(st) + 2LL
+            val () =
+                if need <= 0LL then
+                    ()
+                else if need <= 1073741824LL then
+                    buf_ensure(dst, int_of_llint(need))
+                else
+                    buf_ensure(dst, SZ_MAX_VALUE + 1)
             val cap = buf_cap(dst)
             val n = doc_slice_buf(doc, st, en, dst, cap)
             val fitted = buf_set_len_checked(dst, if n > 0 then n else 0)

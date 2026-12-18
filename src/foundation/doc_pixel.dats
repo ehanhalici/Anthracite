@@ -11,6 +11,15 @@ staload "foundation/doc_pixel.sats"
 
 implement{} llint_of_int{v}(v) = g1int2int_int_llint(v)
 
+implement{} pen_of{v}(x) =
+    (* 16 * PX_MAX = 2^28 *)
+    if x > 268435456 then
+        268435456
+    else if x < arith_neg(268435456) then
+        arith_neg(268435456)
+    else
+        x
+
 (* clamp: a distance past 2^30 pixels either way is outside every window *)
 fn{} window_cut{v:int | I64_MIN + 1073741824 <= v; v <= I64_MAX - 1073741824}(
     v: llint(v)

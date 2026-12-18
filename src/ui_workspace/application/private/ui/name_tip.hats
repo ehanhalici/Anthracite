@@ -291,7 +291,7 @@ fun name_tip_paint{k:nat}{s:nat} .<k>. (
     max_w: int,
     seg: &Buf >> _,
     x: int,
-    y: int
+    y: PenPos
 ): void = let
     val n = buf_len(text)
 in
@@ -303,7 +303,7 @@ in
         val en = name_tip_line_end(f, r, text, st, n, max_w, seg)
         val () = draw_buf_range(f, r, text, st, en, x, y, col_white(), seg)
     in
-        name_tip_paint(left - 1, f, r, text, en, max_w, seg, x, iadd(y, font_line_h(f)))
+        name_tip_paint(left - 1, f, r, text, en, max_w, seg, x, pen_of(y + font_line_h(f)))
     end
 end
 
@@ -371,7 +371,7 @@ in
         room,
         seg,
         arith_add(px, NAME_TIP_PAD_X),
-        iadd(py, NAME_TIP_PAD_Y)
+        pen_of(py + NAME_TIP_PAD_Y)
     )
 end
 

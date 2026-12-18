@@ -19,7 +19,7 @@ fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     k: NodeKind,
     view: ReadView,
     scratch: &Buf >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode
 ): void = let
@@ -180,7 +180,7 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     scratch: &Buf >> _,
     py: &int >> _,
     pa: &int >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode
 ): void = let
@@ -193,13 +193,13 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
             ()
 in
     if is_heading(k) then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         draw_node_heading(d, i, y, py, pa)
     ) else if is_kind(k, KHr) andalso prev_line then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         rend_rect(r, view.column.x, y + 4, view.column.w, 2, col_line())
     ) else if is_kind(k, KTableDelim) andalso prev_line then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         (* the drawn width is not needed here *)
         seen_int(draw_view_slice(
             f,
@@ -212,13 +212,13 @@ in
             scratch
         ))
     ) else if is_kind(k, KImage) andalso prev_line then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         draw_node_image(f, r, d, i, view.column.w, view.column.x, y, h, vault, c)
     ) else if is_kind(k, KEmbed) andalso prev_line then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         draw_node_embed(f, r, d, i, view, y, h, vault, c, scratch)
     ) else if is_kind(k, KMathb) andalso prev_line then (
-        pen_x := math_x(view.column.x);
+        pen_x := pen_of(view.column.x);
         draw_node_mathb(f, r, d, i, view.column.x, y, view.lh, view.column.w)
     ) else if kind_is_leaf(k) then
         draw_leaf_styled(f, r, d, i, k, view, scratch, pen_x, pen_line, viewmode)
@@ -245,7 +245,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     scratch: &Buf >> _,
     py: &int >> _,
     pa: &int >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int
@@ -305,7 +305,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     nn: int(nD1),
     py: &int >> _,
     pa: &int >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int
@@ -366,7 +366,7 @@ fun draw_nodes_impl{nD1,tD1:nat}{i:int}(
     i: int(i),
     py: &int >> _,
     pa: &int >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int

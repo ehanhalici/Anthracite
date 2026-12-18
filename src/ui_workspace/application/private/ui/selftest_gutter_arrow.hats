@@ -1,6 +1,6 @@
 fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     val aw = font_arrow_w(f, r)
     val colx = editor_colx(f, r, 0, 800, TEXT_COLUMNS_DEFAULT)
@@ -16,7 +16,11 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
             1
         else
             0
-    val ok = if ieq(ok1, 1) andalso ieq(ok2, 1) then 1 else 0
+    val ok =
+        if native andalso ieq(ok1, 1) andalso ieq(ok2, 1) then
+            1
+        else
+            0
     val () = font_free(f)
 in
     ok
@@ -27,7 +31,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
     val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
     val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
@@ -54,7 +58,7 @@ fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
         ViewRead,
         TEXT_COLUMNS_DEFAULT
     )
-    val ok = if h > 0LL then 1 else 0
+    val ok = if native andalso h > 0LL then 1 else 0
     val () = cache_free(cache)
     val () = buf_free(vault)
     val () = buf_free(scratch)
@@ -132,14 +136,14 @@ fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): int = let
     val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
     val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     val rend_ok = selftest_error_render(f, r, doc)
     val err_ok = selftest_error_has_err(doc)
     val () = font_free(f)
     val () = doc_free(doc)
 in
-    if ieq(rend_ok, 1) andalso ieq(err_ok, 1) then
+    if native andalso ieq(rend_ok, 1) andalso ieq(err_ok, 1) then
         1
     else
         0
@@ -205,13 +209,13 @@ fun selftest_math_visualizer(pf: !Ingress | r: !Rend): int = let
         "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
     val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     val rend_ok = selftest_math_render(f, r, doc)
     val () = font_free(f)
     val () = doc_free(doc)
 in
-    rend_ok
+    if native then rend_ok else 0
 end
 
 fun selftest_named_tab(tabs: Tabs, path: string, title: string): Tabs = let
@@ -285,7 +289,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
         "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
     val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
     val rend_ok = selftest_error_render(f, r, doc)
     val () = doc_set_caret_move(doc, 0)
@@ -298,7 +302,7 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
     val () = tabs_free(ts1)
     val () = font_free(f)
 in
-    if ieq(rend_ok, 1) andalso ieq(rend_raw_ok, 1) andalso dbl_ok then
+    if native andalso ieq(rend_ok, 1) andalso ieq(rend_raw_ok, 1) andalso dbl_ok then
         1
     else
         0
@@ -332,7 +336,7 @@ end
 
 fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache, Buf, Buf) = let
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     var doc: Doc = doc_open()
     val () = doc_insert(
         doc,
@@ -349,7 +353,8 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
     val @(iy, ih) = node_y_height(doc, ii)
     val checks = selftest_flow_checks(pf | r, root)
     val flow_ok =
-        if ige(ii, 0)
+        if native
+            andalso ige(ii, 0)
             andalso igt(ih, 8)
             andalso height >= llint_of_any_int(iadd(iy, ih))
             andalso ieq(checks, 1)

@@ -179,7 +179,7 @@ fun draw_doc_content{nD1,tD1:nat}(
     viewmode: ViewMode,
     py: &int >> _,
     pa: &int >> _,
-    pen_x: &MathX >> _,
+    pen_x: &PenPos >> _,
     pen_line: &int >> _,
     hovy: int
 ): void = let
@@ -227,7 +227,7 @@ implement draw_read_view(f, r, d, view, selection, vault, c, scratch, viewmode, 
     var pa: int = 0
     (* Where the text of line pen_line goes on after an inline formula, when the document has no
        rows yet to place it; the column's left edge when nothing was drawn before it. *)
-    var pen_x: MathX = math_x(view.column.x)
+    var pen_x: PenPos = pen_of(view.column.x)
     var pen_line: int = 0
     val () =
         case+ selection of

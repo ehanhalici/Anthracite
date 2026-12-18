@@ -40,6 +40,7 @@ fun selftest_tip_rows(f: !Font, r: !Rend, s: &App_record >> _): bool = let
     val shown = selftest_tip_frame(f, r, s, 61, 0, 1000000000LL + NAME_TIP_DELAY_NS)
     val short = not(selftest_tip_frame(f, r, s, 60, 1, 3000000000LL)) andalso ilt(s.tip_key, 0)
     val away = not(selftest_tip_frame(f, r, s, 400, 0, 4000000000LL)) andalso ilt(s.tip_key, 0)
+    (* why: this frame only arms the tip again for the dismissal checked next *)
     val _ = selftest_tip_frame(f, r, s, 60, 0, 5000000000LL)
     val () = name_tip_dismiss(s)
     val dismissed = not(selftest_tip_frame(f, r, s, 60, 0, 7000000000LL))

@@ -41,6 +41,13 @@ fun join2(a: !Buf, b: !Buf): Buf
 (* A buffer for a bytes, b bytes and spare more: the sum of two sizes fits an int; past SZ_MAX
    buf_make ends the process whether the spare is added or not, so it is added below it only. *)
 fun buffer_make_for(a: Sz, b: Sz, spare: [k:nat | k <= 8] int(k)): Buf
+(* A buffer for n bytes and spare more, at least least bytes: what buf_make(max(least, n + spare))
+   asked for when the sum fits; past SZ_MAX buf_make ends the process for n alone. *)
+fun buffer_make_spare{v:int}{k,m:nat | k <= m; m <= 16}(
+    n: int(v),
+    spare: int(k),
+    least: int(m)
+): Buf
 (* The offset just after the last "/", or 0 when the path holds no slash. *)
 fun last_slash(path: !Buf): [r:nat] int(r)
 fun base_name(path: !Buf, dst: &Buf >> Buf): void

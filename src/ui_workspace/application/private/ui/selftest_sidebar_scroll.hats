@@ -8,6 +8,7 @@ fun selftest_scroll_note(pf: !Ingress | root: string, name: string): void = let
     val path = selftest_fixture_path(root, name)
     var body = buf_make(4)
     val () = buffer_append_string(body, "x\n")
+    (* why: a note that was not written shows in the rows the scroll checks count *)
     val _ = app_write_text(pf | path, body)
     val () = buf_free(body)
 in

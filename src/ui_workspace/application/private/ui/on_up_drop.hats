@@ -610,18 +610,19 @@ end
 
 fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
     val f = font_open()
-    val _ = workspace_font_start(pf | f)
+    val native = workspace_font_start(pf | f)
     var doc: Doc = doc_open()
     val s = "![[anth-t.png|68x90]]\n"
     val () = doc_insert(doc, c_str_ptr(s), c_strlen(s))
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
     val () = buffer_append_string(vault, root)
+    (* why: the document height is not what the test checks; the image node's height is *)
     val _ = render_prepare(pf | f, doc, cache, r, vault, 18, 720, ViewEdit)
     val () = font_free(f)
     val ii = find_img(doc, 0)
     val @(_, ih) = node_y_height(doc, ii)
-    val ok = if ieq(ih, 90) then 1 else 0
+    val ok = if native andalso ieq(ih, 90) then 1 else 0
     val () = doc_free(doc)
     val () = buf_free(vault)
     val () = cache_free(cache)

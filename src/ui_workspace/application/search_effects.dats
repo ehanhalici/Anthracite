@@ -211,8 +211,7 @@ fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     else let
         val off = ix_file_get(files, file, IX_F_PATHOFF)
         val length = ix_file_get(files, file, IX_F_PATHLEN)
-        (* the catalog row's length is a plain I32 word (ix_store.sats): no bound proves + 1 *)
-        var path = buf_make(iadd(length, 1))
+        var path = buffer_make_spare(length, 1, 1)
         val () = buffer_append_sized(path, paths, off, length)
         val result = app_search_append_file(pf | path, tabs, pattern, file, hits, meta, jumps, rows)
     in

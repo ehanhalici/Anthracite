@@ -12,6 +12,7 @@ end
 
 implement tabs_select_word_at(ts, idx, pos) = let
     implement tab_at$work<>(doc, path, title, scroll) = let
+        (* whether a word was selected: the caller reads it back from the caret and the anchor *)
         val _ = doc_select_word_at(doc, pos)
     in
         ()
