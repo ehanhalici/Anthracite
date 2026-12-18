@@ -247,9 +247,8 @@ fun count_entries{k:nat} .<k>. (
     in
         case+ entry of
         | DirEnd() => @(files, subs)
-        | DirFile() =>
-            count_entries(pf | left - 1, d, (if dot then files else iadd(files, 1)), subs)
-        | DirSub() => count_entries(pf | left - 1, d, files, (if dot then subs else iadd(subs, 1)))
+        | DirFile() => count_entries(pf | left - 1, d, (if dot then files else (files + 1)), subs)
+        | DirSub() => count_entries(pf | left - 1, d, files, (if dot then subs else (subs + 1)))
     end
 
 fun effect_cases(pf: !Ingress | dir: string): Nat = let
@@ -293,11 +292,11 @@ end
 #define X_ALT 8
 
 fun mods_bits(m: Mods): int = let
-    val c: int = if m.ctrl then 1 else 0
-    val a: int = if m.alt then 2 else 0
-    val s: int = if m.shift then 4 else 0
+    val c = (if m.ctrl then 1 else 0): int
+    val a = (if m.alt then 2 else 0): int
+    val s = (if m.shift then 4 else 0): int
 in
-    iadd(iadd(c, a), s)
+    ((c + a) + s)
 end
 
 fun btn_num(b: Btn): int =
@@ -583,7 +582,7 @@ typedef Sum = @{
 fun tabs_len_of{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
     case+ ts of
       STabsNil() => acc
-    | STabsCons(p, sc, pn, rest) => tabs_len_of(rest, iadd(acc, 1))
+    | STabsCons(p, sc, pn, rest) => tabs_len_of(rest, acc + 1)
 
 (* The scroll and pane of the second tab (~1 when there is none). *)
 fun second_tab{n:nat}(ts: !SessionTabs(n)): @(int, int) =
@@ -630,7 +629,7 @@ fun sum_of(s: !Session): Sum =
 fun rejects_len{n:nat} .<n>. (r: !ConfRejects(n), acc: int): int =
     case+ r of
       ConfRejectsNil() => acc
-    | ConfRejectsCons(k, w, f, rest) => rejects_len(rest, iadd(acc, 1))
+    | ConfRejectsCons(k, w, f, rest) => rejects_len(rest, acc + 1)
 
 fun first_kind(r: !ConfRejectList): string =
     case+ r of
