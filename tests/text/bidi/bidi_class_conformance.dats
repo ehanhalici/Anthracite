@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -30,9 +31,9 @@ typedef TestState = @{
 }
 
 fun line_kind_of(source: !Buf, start: int, finish: int): TestLine =
-    if ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#") then
+    if ige(start, finish) orelse test_text_token_is(source, start, start + 1, "#") then
         IgnoredLine()
-    else if not(test_text_token_is(source, start, iadd(start, 1), "@")) then
+    else if not(test_text_token_is(source, start, start + 1, "@")) then
         DataLine()
     else let
         val colon = test_text_find_byte(source, start, finish, 58)
@@ -69,7 +70,7 @@ fun record_failure(
         else
             ()
 in
-    @{cases = iadd(scores.cases, 1), errors = iadd(scores.errors, if bad then 1 else 0)}
+    @{cases = (scores.cases + 1), errors = (scores.errors + test_miss(not bad))}
 end
 
 fun test_direction(
@@ -95,7 +96,7 @@ fun test_data(
     state: TestState
 ): TestState = let
     val semicolon = test_text_find_byte(source, start, finish, 59)
-    var position: int = test_text_skip_space(source, iadd(semicolon, 1), finish)
+    var position: int = test_text_skip_space(source, semicolon + 1, finish)
     val bitset = test_text_hex(source, position, finish)
     val auto =
         if igt(anth_bit(bitset, 1), 0) then
@@ -150,13 +151,13 @@ fun process_line(
     | LevelLine() => update_expected(
             state,
             LevelLine(),
-            iadd(test_text_find_byte(source, start, finish, 58), 1),
+            test_text_find_byte(source, start, finish, 58) + 1,
             finish
         )
     | OrderLine() => update_expected(
             state,
             OrderLine(),
-            iadd(test_text_find_byte(source, start, finish, 58), 1),
+            test_text_find_byte(source, start, finish, 58) + 1,
             finish
         )
 
@@ -176,7 +177,7 @@ fun lines{n:nat} .<n>. (
         val start = test_text_skip_space(source, p, finish)
         val next = process_line(source, start, finish, brackets, state)
     in
-        lines(n - 1, source, brackets, iadd(finish, 1), next)
+        lines(n - 1, source, brackets, finish + 1, next)
     end
 
 fun test_file(brackets: !BidiBrackets): int =
@@ -186,7 +187,7 @@ fun test_file(brackets: !BidiBrackets): int =
             val expected = @{level_start = 0, level_end = 0, order_start = 0, order_end = 0}
             val state =
                 (let
-                    val fuel = airlock_int(iadd(buf_len(source), 1))
+                    val fuel = airlock_int(buf_len(source) + 1)
                 in
                     if fuel >= 0 then
                         lines(
@@ -207,7 +208,7 @@ fun test_file(brackets: !BidiBrackets): int =
                 state.scores.errors
             )
         in
-            iadd(state.scores.errors, if ieq(state.scores.cases, 770241) then 0 else 1)
+            (state.scores.errors + test_miss(ieq(state.scores.cases, 770241)))
         end
 
 fun run(): int =

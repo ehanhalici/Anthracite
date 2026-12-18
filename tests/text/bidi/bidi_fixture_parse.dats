@@ -54,8 +54,8 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
     end
 
 implement bidi_fixture_text(source, start, finish) = let
-    val capacity = (isub(finish, start) + 1)
-    val [m:int] cap = airlock_pos(imax(capacity, 1))
+    val capacity = ((finish - start) + 1)
+    val [m:int] cap = airlock_pos(max(capacity, 1))
     val cps = bufn_make(4 * cap)
     val starts = bufn_make(4 * cap)
     val ends = bufn_make(4 * cap)
@@ -101,7 +101,7 @@ end
 implement bidi_fixture_decimal(source, position, finish) = let
     val () = position := test_text_skip_space(source, position, finish)
 in
-    digits_checked((isub(finish, position) + 1), source, position, finish)
+    digits_checked(((finish - position) + 1), source, position, finish)
 end
 
 implement bidi_fixture_fields(source, start, finish) = let

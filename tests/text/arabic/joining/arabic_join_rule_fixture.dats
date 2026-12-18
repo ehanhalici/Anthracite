@@ -28,25 +28,33 @@ fun scalar_of(code: int): int =
 implement arabic_test_rule_kind(index, i) =
     arabic_joining_of(
         if ieq(i, 0) then
-            idiv(index, 36)
+            (index / 36)
         else if ieq(i, 1) then
-            imod(idiv(index, 6), 6)
+            ((index / 6) % 6)
         else
-            imod(index, 6)
+            (index % 6)
     )
+
+fun append_encoded{m,c:nat}(b: &Buf >> Buf, scratch: !BufN(m), count: int(c)): void =
+    if count <= bufn_capacity(scratch) then
+        buf_append_range(b, scratch, 0, count)
+    else
+        ()
 
 fun append(b: &Buf >> _, scratch: &Buf >> _, code: int): void = let
     val count = utf8_test_write(scratch, scalar_of(code))
+    val () = buf_index_var(scratch)
+    val () = append_encoded(b, scratch, count)
 in
-    buf_append_at(b, scratch, 0, count)
+    buf_unindex_var(scratch)
 end
 
 implement arabic_test_rule_source(index) = let
     var b = buf_make(12)
     var scratch: Buf = buf_make(4)
-    val () = append(b, scratch, idiv(index, 36))
-    val () = append(b, scratch, imod(idiv(index, 6), 6))
-    val () = append(b, scratch, imod(index, 6))
+    val () = append(b, scratch, index / 36)
+    val () = append(b, scratch, (index / 6) % 6)
+    val () = append(b, scratch, index % 6)
     val () = buf_free(scratch)
 in
     b
@@ -59,7 +67,7 @@ fun prior{n:nat} .<n>. (n: int(n), index: int, i: int): ArabicJoining =
         val k = arabic_test_rule_kind(index, i)
     in
         case+ k of
-        | JoinTransparent() => prior(n - 1, index, isub(i, 1))
+        | JoinTransparent() => prior(n - 1, index, i - 1)
         | JoinNone() => k
         | JoinRight() => k
         | JoinLeft() => k
@@ -74,7 +82,7 @@ fun next{n:nat} .<n>. (n: int(n), index: int, i: int): ArabicJoining =
         val k = arabic_test_rule_kind(index, i)
     in
         case+ k of
-        | JoinTransparent() => next(n - 1, index, iadd(i, 1))
+        | JoinTransparent() => next(n - 1, index, i + 1)
         | JoinNone() => k
         | JoinRight() => k
         | JoinLeft() => k
@@ -84,14 +92,14 @@ fun next{n:nat} .<n>. (n: int(n), index: int, i: int): ArabicJoining =
 
 fun output(index: int, i: int): int = let
     val before = airlock_int(i)
-    val after = airlock_int(isub(2, i))
+    val after = airlock_int(2 - i)
 in
     if before >= 0 then (
         if after >= 0 then
             arabic_test_form_code(arabic_test_model(
                 arabic_test_rule_kind(index, i),
-                prior(before, index, isub(i, 1)),
-                next(after, index, iadd(i, 1))
+                prior(before, index, i - 1),
+                next(after, index, i + 1)
             ))
         else let
             val () = println!("event=test_fixture status=rejected reason=negative_count")

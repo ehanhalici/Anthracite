@@ -24,14 +24,14 @@ fun cp_of(test: Stress, i: int, n: int): int =
     | StressSpaces() =>
         if ieq(i, 0) then
             40
-        else if ieq(i, isub(n, 1)) then
+        else if ieq(i, n - 1) then
             97
         else
             32
     | StressMarks() =>
-        if ieq(i, 0) orelse ieq(i, isub(n, 1)) then
+        if ieq(i, 0) orelse ieq(i, n - 1) then
             97
-        else if ieq(i, isub(n, 2)) then
+        else if ieq(i, n - 2) then
             32
         else
             776
@@ -43,9 +43,9 @@ fun boundary_of(test: Stress, i: int, n: int): int =
         0
     else
         case+ test of
-        | StressRegional() => if ieq(imod(i, 2), 0) then 1 else 0
+        | StressRegional() => if ieq(i % 2, 0) then 1 else 0
         | StressSpaces() => 0
-        | StressMarks() => if ieq(i, isub(n, 1)) then 1 else 0
+        | StressMarks() => if ieq(i, n - 1) then 1 else 0
 
 fun fill
     {a,b,c,fuel,i:nat | 4 * (fuel + i) <= a; 4 * (fuel + i) <= b; 4 * (fuel + i) <= c}
@@ -63,8 +63,8 @@ fun fill
         ()
     else let
         val () = bufn_set32(cps, i, cp_of(test, i, n))
-        val () = bufn_set32(starts, i, imul(i, 4))
-        val () = bufn_set32(ends, i, imul((i + 1), 4))
+        val () = bufn_set32(starts, i, i * 4)
+        val () = bufn_set32(ends, i, (i + 1) * 4)
     in
         fill(fuel - 1, test, cps, starts, ends, i + 1, n)
     end
@@ -94,7 +94,7 @@ fun differences{fuel,k:nat}{i:int} .<fuel>. (
             if found then
                 line_break_code(boundary)
             else
-                isub(0, 1)
+                (0 - 1)
         val want = boundary_of(test, i, n)
     in
         differences(fuel - 1, test, result, (i + 1), n, (errors + test_miss(ieq(actual, want))))

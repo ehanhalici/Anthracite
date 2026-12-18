@@ -84,7 +84,7 @@ implement normalization_fixture_stable(data, mask) = let
         "event=normalization_stable scalars=",
         scores.scalars,
         " checks=",
-        imul(scores.scalars, 4),
+        scores.scalars * 4,
         " errors=",
         scores.errors,
         " balanced=",

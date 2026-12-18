@@ -40,7 +40,7 @@ fun count_values{n:nat} .<n>. (n: int(n), source: !Buf, p: int, finish: int, cou
         val start = test_text_skip_space(source, p, finish)
         val en = test_text_find_byte(source, start, finish, 32)
     in
-        count_values(n - 1, source, en, finish, iadd(count, 1))
+        count_values(n - 1, source, en, finish, count + 1)
     end
 
 fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
@@ -72,7 +72,7 @@ fun class_values{a,b,n,i:nat | i + n <= a; i + n <= b} .<n>. (
     end
 
 implement bidi_class_fixture(source, start, finish) = let
-    val capacity = iadd(isub(finish, start), 1)
+    val capacity = ((finish - start) + 1)
     val fuel = airlock_int(capacity)
 in
     if fuel >= 0 then let

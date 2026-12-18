@@ -12,7 +12,7 @@ fun compare{n:nat} .<n>. (
         errors
     else let
         val actual = script_items_code(items, index)
-        val code = script_source_tag(expected, imul(index, 5), buf_len(expected))
+        val code = script_source_tag(expected, index * 5, buf_len(expected))
     in
         compare(
             left - 1,
@@ -25,7 +25,7 @@ fun compare{n:nat} .<n>. (
 
 fun checked(items: ScriptItems, expected: string): Nat = let
     val b = script_items_test_bytes(expected)
-    val count = idiv((buf_len(b) + 1), 5)
+    val count = ((buf_len(b) + 1) / 5)
     val errors: Nat =
         if ieq(script_items_count(items), count) then (let
             val n = airlock_int(count)

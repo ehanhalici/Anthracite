@@ -8,7 +8,7 @@ fun points{n:nat} .<n>. (left: int(n), s: !PropertyMap(7), cp: int, code: int, e
     if left = 0 then
         errors
     else
-        points(left - 1, s, iadd(cp, 1), code, errors + test_miss(ieq(property_value(s, cp), code)))
+        points(left - 1, s, cp + 1, code, errors + test_miss(ieq(property_value(s, cp), code)))
 
 fun row(
     a: !ScriptAliases,
@@ -18,12 +18,12 @@ fun row(
     en: int,
     c: ScriptTestCounts
 ): ScriptTestCounts =
-    if ige(p, en) orelse test_text_token_is(b, p, iadd(p, 1), "#") then
+    if ige(p, en) orelse test_text_token_is(b, p, p + 1, "#") then
         c
     else let
         val r = script_source_range(b, p, en)
         val code = script_aliases_find(a, b, r.field, en)
-        val size = iadd(isub(r.last, r.first), 1)
+        val size = ((r.last - r.first) + 1)
         val errors =
             (let
                 val k = airlock_int(size)
@@ -34,7 +34,7 @@ fun row(
                     c.errors + 1
             end): Nat
     in
-        @{errors = errors, rows = iadd(c.rows, 1), points = iadd(c.points, size)}
+        @{errors = errors, rows = (c.rows + 1), points = (c.points + size)}
     end
 
 fun lines{n:nat} .<n>. (
@@ -54,7 +54,7 @@ fun lines{n:nat} .<n>. (
         val finish = test_text_line_end(b, p, en)
         val next = row(a, s, b, test_text_skip_space(b, p, finish), finish, c)
     in
-        lines(left - 1, a, s, b, iadd(finish, 1), en, next)
+        lines(left - 1, a, s, b, finish + 1, en, next)
     end
 
 implement script_test_scripts(a, s, path) =

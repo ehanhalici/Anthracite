@@ -23,7 +23,7 @@ fun fill{c,n,i:nat} .<n>. (n: int(n), source: !BufN(c), expected: !Buf, i: int(i
         val () = bufn_set(source, 2 * i + 1, if edge then 168 else 142)
         val () = ot_fixture_put16(
             expected,
-            imul(i, 2),
+            i * 2,
             if ieq(i, 0) then
                 1
             else if ieq(i, 32767) then

@@ -40,7 +40,7 @@ fun row(b: !Buf, dense: !BufN(1114112), p: int, en: int): void =
         val r = script_source_range(b, p, en)
     in
         if test_text_token_is(b, r.field, en, "Default_Ignorable_Code_Point") then
-            assign_checked((isub(r.last, r.first) + 1), dense, r.first)
+            assign_checked(((r.last - r.first) + 1), dense, r.first)
         else
             ()
     end

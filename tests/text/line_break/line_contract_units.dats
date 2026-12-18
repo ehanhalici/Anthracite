@@ -27,7 +27,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), b: !BufN(c), s: string, i: int(i)): void =
 
 fun fixture(s: string): DecodeResult = let
     val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 in
     if n >= 0 then let
         val () = copy(n, bn, s, 0)
@@ -60,8 +60,8 @@ fun differences{n,k:nat}{i:int} .<n>. (
             if found then
                 line_break_code(boundary)
             else
-                isub(0, 1)
-        val expected = isub(c_str_byte(want, i), 48)
+                (0 - 1)
+        val expected = (c_str_byte(want, i) - 48)
     in
         differences(n - 1, map, want, (i + 1), (errors + test_miss(ieq(got, expected))))
     end

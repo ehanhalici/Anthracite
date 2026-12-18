@@ -19,9 +19,9 @@ in
 end
 
 fun mark{e,k:nat | k < e}(source: !Buf, p: int, expected: !BufN(e), index: int(k)): void = let
-    val breaks = test_text_token_is(source, p, iadd(p, 2), "÷")
+    val breaks = test_text_token_is(source, p, p + 2, "÷")
 in
-    if not(breaks orelse test_text_token_is(source, p, iadd(p, 2), "×")) then let
+    if not(breaks orelse test_text_token_is(source, p, p + 2, "×")) then let
         val code = fixture_exhausted()
     in
         seen_int(code) (* the call aborts; the code only types the branch *)
@@ -53,10 +53,10 @@ fun parse
     else let
         val p = test_text_skip_space(source, pos, en)
         val () = mark(source, p, expected, count)
-        var next: int = test_text_skip_space(source, iadd(p, 2), en)
+        var next: int = test_text_skip_space(source, p + 2, en)
         val token_start = next
     in
-        if ige(next, en) orelse test_text_token_is(source, next, iadd(next, 1), "#") then
+        if ige(next, en) orelse test_text_token_is(source, next, next + 1, "#") then
             count
         else let
             val cp = test_text_hex(source, next, en)
@@ -69,8 +69,8 @@ fun parse
     end
 
 implement line_fixture_parse(source, start, en) = let
-    val capacity = iadd(isub(en, start), 1)
-    val [m:int] cap = airlock_pos(imax(capacity, 1))
+    val capacity = ((en - start) + 1)
+    val [m:int] cap = airlock_pos(max(capacity, 1))
     val cps = bufn_make(4 * cap)
     val starts = bufn_make(4 * cap)
     val ends = bufn_make(4 * cap)

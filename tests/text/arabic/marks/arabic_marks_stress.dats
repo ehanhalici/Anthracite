@@ -17,13 +17,13 @@ fun fill{a,b,c,n,i:nat | 4 * n + 4 * i <= a; 4 * n + 4 * i <= b; 4 * n + 4 * i <
                 1576
             else if ieq(index, 1) then
                 1614
-            else if ieq(index, isub(total, 1)) then
+            else if ieq(index, total - 1) then
                 1617
             else
                 1620
         val () = bufn_set32(values, index, cp)
-        and () = bufn_set32(starts, index, imul(index, 4))
-        and () = bufn_set32(ends, index, imul((index + 1), 4))
+        and () = bufn_set32(starts, index, index * 4)
+        and () = bufn_set32(ends, index, (index + 1) * 4)
     in
         fill(left - 1, values, starts, ends, index + 1, total)
     end
@@ -61,7 +61,8 @@ fun check{n:nat} .<n>. (left: int(n), text: !ScalarText, index: int, acc: Nat): 
             else
                 (index + 1)
         val ok =
-            scalar_value_is(text, index, cp) andalso scalar_start_is(text, index, imul(original, 4))
+            scalar_value_is(text, index, cp)
+                andalso scalar_start_is(text, index, g0int_mul(original, 4))
     in
         check(left - 1, text, (index + 1), (acc + test_miss(ok)))
     end

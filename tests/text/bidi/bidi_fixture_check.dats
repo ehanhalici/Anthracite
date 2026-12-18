@@ -57,7 +57,7 @@ in
 end
 
 implement bidi_fixture_check_levels(source, start, finish, work) =
-    levels_checked((isub(finish, start) + 1), source, start, finish, work)
+    levels_checked(((finish - start) + 1), source, start, finish, work)
 
 fun indices{n:nat} .<n>. (
     n: int(n),
@@ -91,4 +91,4 @@ in
 end
 
 implement bidi_fixture_check_order(source, start, finish, order) =
-    indices_checked((isub(finish, start) + 1), source, start, finish, order)
+    indices_checked(((finish - start) + 1), source, start, finish, order)

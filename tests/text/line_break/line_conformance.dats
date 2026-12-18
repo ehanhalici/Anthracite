@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -19,7 +20,7 @@ fun with_emoji(map: !PropertyMap(4), width: !PropertyMap(5), category: !Property
             val () =
                 println!("event=line_conformance cases=", summary.cases, " errors=", summary.errors)
         in
-            iadd(summary.errors, if ieq(summary.cases, 19346) then 0 else 1)
+            (summary.errors + test_miss(ieq(summary.cases, 19346)))
         end
 
 fun with_category(map: !PropertyMap(4), width: !PropertyMap(5)): int =

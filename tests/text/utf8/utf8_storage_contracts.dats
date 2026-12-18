@@ -64,7 +64,7 @@ in
     case+ text_decode(b, 15) of
     | ~InvalidTextSpan() => 1
     | ~DecodedText(t) => let
-            val ok = values(t) andalso spans(t) andalso ieq(isub(mem_live(), baseline), 84)
+            val ok = values(t) andalso spans(t) andalso ieq(mem_live() - baseline, 84)
             val () = scalar_dispose(t)
         in
             if ok andalso ieq(mem_live(), baseline) then

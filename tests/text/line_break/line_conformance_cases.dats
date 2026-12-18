@@ -42,7 +42,7 @@ fun compare{e,fuel,i,k:nat} .<fuel>. (
     else let
         val want = bufn_get(expected, i)
         val @(found, boundary) = line_break_opt(actual, i)
-        val got: int = if found then allowed(boundary) else isub(0, 1)
+        val got: int = if found then allowed(boundary) else (0 - 1)
         val error = test_miss(ieq(want, got))
         val () =
             if igt(error, 0) then
@@ -54,7 +54,7 @@ fun compare{e,fuel,i,k:nat} .<fuel>. (
                     " expected=",
                     want,
                     " actual=",
-                    iadd(got, 0)
+                    g0int_add(got, 0)
                 )
             else
                 ()
@@ -82,7 +82,7 @@ fun check(
         | ~LineBoundariesMade(actual) => let
                 val errors =
                     (let
-                        val fuel = airlock_int(iadd(n, 2))
+                        val fuel = airlock_int(n + 2)
                     in
                         if fuel >= 0 then
                             compare(fuel, actual, expected, 0, n, 0, line)
@@ -119,7 +119,7 @@ fun lines{fuel:nat} .<fuel>. (
     else let
         val finish = test_text_line_end(source, pos, en)
         val p = test_text_skip_space(source, pos, finish)
-        val valid = ilt(p, finish) andalso not(test_text_token_is(source, p, iadd(p, 1), "#"))
+        val valid = ilt(p, finish) andalso not(test_text_token_is(source, p, p + 1, "#"))
         val errors = (
             if valid then
                 check(map, width, category, emoji, source, p, finish, line)
@@ -129,25 +129,14 @@ fun lines{fuel:nat} .<fuel>. (
         val next = @{
             cases = (
                 if valid then
-                    iadd(summary.cases, 1)
+                    (summary.cases + 1)
                 else
                     summary.cases
             ): int,
             errors = summary.errors + errors
         }
     in
-        lines(
-            fuel - 1,
-            map,
-            width,
-            category,
-            emoji,
-            source,
-            iadd(finish, 1),
-            en,
-            iadd(line, 1),
-            next
-        )
+        lines(fuel - 1, map, width, category, emoji, source, finish + 1, en, line + 1, next)
     end
 
 implement line_check_file(map, width, category, emoji, path) =
@@ -157,7 +146,7 @@ implement line_check_file(map, width, category, emoji, path) =
             val n = buf_len(source)
             val summary =
                 (let
-                    val fuel = airlock_int(iadd(n, 1))
+                    val fuel = airlock_int(n + 1)
                 in
                     if fuel >= 0 then
                         lines(

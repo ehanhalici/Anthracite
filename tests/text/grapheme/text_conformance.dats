@@ -184,7 +184,7 @@ fun check_line(db: !UnicodeDb, source: !Buf, pos: int, en: int, line: int): Nat 
     else let
         val errors =
             (let
-                val fuel = airlock_int((isub(en, pos) + 1))
+                val fuel = airlock_int(((en - pos) + 1))
             in
                 if fuel >= 0 then
                     check_sequence(fuel, db, source, pos, en, grapheme_initial(), 0)
@@ -221,7 +221,7 @@ fun check_lines{fuel:nat} .<fuel>. (
                 1
             else
                 0
-        val next = @{errors = summary.errors + failed, cases = iadd(summary.cases, cases)}
+        val next = @{errors = summary.errors + failed, cases = g0int_add(summary.cases, cases)}
     in
         check_lines(fuel - 1, db, source, (finish + 1), en, (line + 1), next)
     end else

@@ -49,8 +49,8 @@ fun cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
     end
 
 implement scalar_fixture_parse(source, start, finish) = let
-    val capacity = (isub(finish, start) + 1)
-    val [m:int] cap = airlock_pos(imax(capacity, 1))
+    val capacity = ((finish - start) + 1)
+    val [m:int] cap = airlock_pos(max(capacity, 1))
     val values = bufn_make(4 * cap)
     val starts = bufn_make(4 * cap)
     val ends = bufn_make(4 * cap)

@@ -47,13 +47,13 @@ fun corrupt_fixed{n:nat | n >= 68}(bytes: !BufN(n), kind: Corruption): void =
     | ExpansionCorruption() => bufn_set32(bytes, 15, 2)
     | ScalarCorruption() => let
             val base =
-                (NORMALIZATION_HEADER_WORDS + imul(bufn_get32(bytes, 2), NORMALIZATION_ROW_WORDS))
+                (NORMALIZATION_HEADER_WORDS + (bufn_get32(bytes, 2) * NORMALIZATION_ROW_WORDS))
         in
             corrupt_row(bytes, base, UNICODE_SURROGATE_START)
         end
     | CycleCorruption() => let
             val base =
-                (NORMALIZATION_HEADER_WORDS + imul(bufn_get32(bytes, 2), NORMALIZATION_ROW_WORDS))
+                (NORMALIZATION_HEADER_WORDS + (bufn_get32(bytes, 2) * NORMALIZATION_ROW_WORDS))
         in
             corrupt_row(bytes, base, bufn_get32(bytes, NORMALIZATION_HEADER_WORDS))
         end

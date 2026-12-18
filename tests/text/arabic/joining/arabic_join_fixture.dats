@@ -31,7 +31,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): v
 
 implement arabic_test_bytes(source) = let
     val size = airlock_int(c_strlen(source))
-    val b = bufn_make(airlock_pos(imax(size, 1)))
+    val b = bufn_make(airlock_pos(max(size, 1)))
 in
     if size >= 0 then let
         val () = copy(size, source, b, 0)
@@ -48,7 +48,7 @@ in
 end
 
 fun glyph_cycle(i: int): natLte(65535) = let
-    val g = airlock_int(imod(i, 16))
+    val g = airlock_int(i % 16)
 in
     if g < 0 then
         10

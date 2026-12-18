@@ -16,25 +16,25 @@ in
 end
 
 fun two{n:nat | n >= 2}(b: !BufN(n), cp: int): int(2) = let
-    val () = bufn_set(b, 0, iadd(192, idiv(cp, 64)))
-    val () = bufn_set(b, 1, iadd(128, imod(cp, 64)))
+    val () = bufn_set(b, 0, 192 + (cp / 64))
+    val () = bufn_set(b, 1, 128 + (cp % 64))
 in
     2
 end
 
 fun three{n:nat | n >= 3}(b: !BufN(n), cp: int): int(3) = let
-    val () = bufn_set(b, 0, iadd(224, idiv(cp, 4096)))
-    val () = bufn_set(b, 1, iadd(128, imod(idiv(cp, 64), 64)))
-    val () = bufn_set(b, 2, iadd(128, imod(cp, 64)))
+    val () = bufn_set(b, 0, 224 + (cp / 4096))
+    val () = bufn_set(b, 1, 128 + ((cp / 64) % 64))
+    val () = bufn_set(b, 2, 128 + (cp % 64))
 in
     3
 end
 
 fun four{n:nat | n >= 4}(b: !BufN(n), cp: int): int(4) = let
-    val () = bufn_set(b, 0, iadd(240, idiv(cp, 262144)))
-    val () = bufn_set(b, 1, iadd(128, imod(idiv(cp, 4096), 64)))
-    val () = bufn_set(b, 2, iadd(128, imod(idiv(cp, 64), 64)))
-    val () = bufn_set(b, 3, iadd(128, imod(cp, 64)))
+    val () = bufn_set(b, 0, 240 + (cp / 262144))
+    val () = bufn_set(b, 1, 128 + ((cp / 4096) % 64))
+    val () = bufn_set(b, 2, 128 + ((cp / 64) % 64))
+    val () = bufn_set(b, 3, 128 + (cp % 64))
 in
     4
 end

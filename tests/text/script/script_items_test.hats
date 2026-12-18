@@ -24,7 +24,7 @@ end
 
 fun script_items_test_bytes(value: string): Buf = let
     val count = c_strlen(value)
-    var b: Buf = buf_make(airlock_int(iadd(count, 1)))
+    var b: Buf = buf_make(airlock_int(count + 1))
     val () = script_items_test_append(b, value, count)
 in
     b

@@ -36,15 +36,15 @@ fun words{d,n,i:nat} .<n>. (
 
 implement marks_test_words(source) = let
     val length = airlock_int(c_strlen(source))
-    val bn = bufn_make(airlock_pos(imax(length, 1)))
+    val bn = bufn_make(airlock_pos(max(length, 1)))
 in
     if length >= 0 then let
         val () = copy(length, source, bn, 0)
         var b = buf_index_close(bn)
         val () = buf_extend(b, length)
-        val output = bufn_make(airlock_pos(imax(imul(length, 4), 1)))
+        val output = bufn_make(airlock_pos(max(length * 4, 1)))
         val count = words(length + 1, b, 0, length, output, 0)
-        val total = airlock_int(imul(count, 4))
+        val total = airlock_int(count * 4)
     in
         if total >= 0 then let
             var output = buf_index_close(output)
@@ -72,8 +72,8 @@ fun spans{c,d,n,i:nat} .<n>. (left: int(n), starts: !BufN(c), ends: !BufN(d), in
         ()
     else if 4 * index + 4 <= bufn_capacity(starts) then (
         if 4 * index + 4 <= bufn_capacity(ends) then let
-            val () = bufn_set32(starts, index, imul(index, 4))
-            val () = bufn_set32(ends, index, imul(iadd(index, 1), 4))
+            val () = bufn_set32(starts, index, index * 4)
+            val () = bufn_set32(ends, index, (index + 1) * 4)
         in
             spans(left - 1, starts, ends, index + 1)
         end else

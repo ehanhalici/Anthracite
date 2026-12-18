@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -55,8 +56,8 @@ fun test_case(
         else
             ()
     val scores = @{
-        cases = iadd(state.scores.cases, 1),
-        errors = iadd(state.scores.errors, if bad then 1 else 0)
+        cases = (state.scores.cases + 1),
+        errors = (state.scores.errors + test_miss(not bad))
     }
 in
     @{part = state.part, scores = scores}
@@ -70,10 +71,10 @@ fun process_line(
     finish: int,
     state: NormalizationTestState
 ): NormalizationTestState =
-    if ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#") then
+    if ige(start, finish) orelse test_text_token_is(source, start, start + 1, "#") then
         state
-    else if test_text_token_is(source, start, iadd(start, 1), "@") then
-        @{part = part_of(buf_peek(source, airlock_int(iadd(start, 5)))), scores = state.scores}
+    else if test_text_token_is(source, start, start + 1, "@") then
+        @{part = part_of(buf_peek(source, airlock_int(start + 5))), scores = state.scores}
     else
         test_case(data, source, mask, start, finish, state)
 
@@ -94,7 +95,7 @@ fun lines{n:nat} .<n>. (
         val start = test_text_skip_space(source, p, finish)
         val next = process_line(data, source, mask, start, finish, state)
     in
-        lines(n - 1, data, source, mask, iadd(finish, 1), next)
+        lines(n - 1, data, source, mask, finish + 1, next)
     end
 
 fun test_source(data: !NormalizationData, source: !Buf): int = let
@@ -102,7 +103,7 @@ fun test_source(data: !NormalizationData, source: !Buf): int = let
     val initial = @{part = SpecificPart(), scores = @{cases = 0, errors = 0}}
     val state =
         (let
-            val fuel = airlock_int(iadd(buf_len(source), 1))
+            val fuel = airlock_int(buf_len(source) + 1)
         in
             if fuel >= 0 then
                 lines(fuel, data, source, mask, 0, initial)
@@ -113,14 +114,14 @@ fun test_source(data: !NormalizationData, source: !Buf): int = let
         "event=normalization_conformance cases=",
         state.scores.cases,
         " checks=",
-        imul(state.scores.cases, 20),
+        state.scores.cases * 20,
         " errors=",
         state.scores.errors
     )
     val stable_errors = normalization_fixture_stable(data, mask)
     val () = bufn_free(mask)
 in
-    iadd(stable_errors, iadd(state.scores.errors, if ieq(state.scores.cases, 20171) then 0 else 1))
+    (stable_errors + (state.scores.errors + test_miss(ieq(state.scores.cases, 20171))))
 end
 
 fun test_file(data: !NormalizationData): int =

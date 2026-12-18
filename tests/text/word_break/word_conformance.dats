@@ -42,15 +42,15 @@ fun parse_sequence
         ~1
     else let
         val p = test_text_skip_space(source, pos, en)
-        val breaks = test_text_token_is(source, p, iadd(p, 2), "÷")
-        val valid = breaks orelse test_text_token_is(source, p, iadd(p, 2), "×")
+        val breaks = test_text_token_is(source, p, p + 2, "÷")
+        val valid = breaks orelse test_text_token_is(source, p, p + 2, "×")
         val () = bufn_set(expected, count, if breaks then 1 else 0)
-        var next: int = test_text_skip_space(source, iadd(p, 2), en)
+        var next: int = test_text_skip_space(source, p + 2, en)
         val token_start = next
     in
         if not(valid) then
             ~1
-        else if ige(next, en) orelse test_text_token_is(source, next, iadd(next, 1), "#") then
+        else if ige(next, en) orelse test_text_token_is(source, next, next + 1, "#") then
             count
         else let
             val cp = test_text_hex(source, next, en)
@@ -105,7 +105,7 @@ fun check_result{a,b,c,e:nat}{n:int | 4 * n <= a; 4 * n <= b; 4 * n <= c}(
         val [a:int] actual = buf_index_open(word_boundaries(map, db, text))
         val errors =
             (let
-                val fuel = airlock_int(iadd(n, 1))
+                val fuel = airlock_int(n + 1)
             in
                 if fuel >= 0 then
                     differences(fuel, actual, expected, 0, 0)
@@ -119,8 +119,8 @@ fun check_result{a,b,c,e:nat}{n:int | 4 * n <= a; 4 * n <= b; 4 * n <= c}(
     end
 
 fun check_line(map: !PropertyMap(1), db: !UnicodeDb, source: !Buf, pos: int, en: int): Nat = let
-    val capacity = iadd(isub(en, pos), 1)
-    val [m:int] cap = airlock_pos(imax(capacity, 1))
+    val capacity = ((en - pos) + 1)
+    val [m:int] cap = airlock_pos(max(capacity, 1))
     val cps = bufn_make(4 * cap)
     val starts = bufn_make(4 * cap)
     val ends = bufn_make(4 * cap)
@@ -155,7 +155,7 @@ fun check_lines{fuel:nat} .<fuel>. (
     else let
         val finish = test_text_line_end(source, pos, en)
         val p = test_text_skip_space(source, pos, finish)
-        val valid_case = ilt(p, finish) andalso not(test_text_token_is(source, p, iadd(p, 1), "#"))
+        val valid_case = ilt(p, finish) andalso not(test_text_token_is(source, p, p + 1, "#"))
         val errors = (
             if valid_case then
                 check_line(map, db, source, p, finish)
@@ -166,14 +166,14 @@ fun check_lines{fuel:nat} .<fuel>. (
         val next = @{
             cases = (
                 if valid_case then
-                    iadd(summary.cases, 1)
+                    (summary.cases + 1)
                 else
                     summary.cases
             ): int,
             errors = summary.errors + errors
         }
     in
-        check_lines(fuel - 1, map, db, source, iadd(finish, 1), en, iadd(line, 1), next)
+        check_lines(fuel - 1, map, db, source, finish + 1, en, line + 1, next)
     end
 
 fun check_file(map: !PropertyMap(1), db: !UnicodeDb, path: string): test_summary =

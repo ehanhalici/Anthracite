@@ -34,7 +34,7 @@ end
 
 fun fixture(value: string): ScalarText = let
     val size = c_strlen(value)
-    var source = buf_make(airlock_int(iadd(size, 1)))
+    var source = buf_make(airlock_int(size + 1))
     val () = append_checked(source, value, size)
     val text = bidi_fixture_text(source, 0, size)
     val () = buf_free(source)

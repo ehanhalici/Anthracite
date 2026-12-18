@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -29,7 +30,7 @@ fun check_case(
     brackets: !BidiBrackets
 ): int = let
     val fields = bidi_fixture_fields(source, start, finish)
-    val text = bidi_fixture_text(source, start, isub(fields.direction, 1))
+    val text = bidi_fixture_text(source, start, fields.direction - 1)
     val [wn:int] work = bidi_make(map, text)
     var position: int = fields.direction
     val parsed = bidi_direction_of(bidi_fixture_decimal(source, position, finish))
@@ -47,16 +48,16 @@ fun check_case(
     val expected = bidi_fixture_decimal(source, position, finish)
     val order = bidi_line_whole(work, base)
     val base_error: int = if ieq(base, expected) then 0 else 1
-    val level_errors = bidi_fixture_check_levels(source, fields.levels, isub(fields.order, 1), work)
+    val level_errors = bidi_fixture_check_levels(source, fields.levels, fields.order - 1, work)
     val order_errors = bidi_fixture_check_order(source, fields.order, finish, order)
     val resolve_error: int =
         if bidi_links_sound(resolution.links) then
             0
         else
             1
-    val errors = iadd(
+    val errors: int = g0int_add(
         direction_error,
-        iadd(resolve_error, iadd(base_error, iadd(level_errors, order_errors)))
+        g0int_add(resolve_error, g0int_add(base_error, g0int_add(level_errors, order_errors)))
     )
     val () = bidi_order_dispose(order)
     val () = bidi_dispose(work)
@@ -92,7 +93,7 @@ fun run_case(
         else
             ()
 in
-    @{cases = iadd(scores.cases, 1), errors = iadd(scores.errors, if bad then 1 else 0)}
+    @{cases = (scores.cases + 1), errors = (scores.errors + test_miss(not bad))}
 end
 
 fun lines{n:nat} .<n>. (
@@ -110,15 +111,14 @@ fun lines{n:nat} .<n>. (
     else let
         val finish = test_text_line_end(source, p, buf_len(source))
         val start = test_text_skip_space(source, p, finish)
-        val comment =
-            ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#")
+        val comment = ige(start, finish) orelse test_text_token_is(source, start, start + 1, "#")
         val next =
             if comment then
                 scores
             else
                 run_case(source, start, finish, map, brackets, scores)
     in
-        lines(n - 1, source, map, brackets, iadd(finish, 1), next)
+        lines(n - 1, source, map, brackets, finish + 1, next)
     end
 
 fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int =
@@ -127,7 +127,7 @@ fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int =
     | ~TextFile(source) => let
             val scores =
                 (let
-                    val fuel = airlock_int(iadd(buf_len(source), 1))
+                    val fuel = airlock_int(buf_len(source) + 1)
                 in
                     if fuel >= 0 then
                         lines(fuel, source, map, brackets, 0, @{cases = 0, errors = 0})
@@ -142,7 +142,7 @@ fun test_file(map: !PropertyMap(2), brackets: !BidiBrackets): int =
                 scores.errors
             )
         in
-            iadd(scores.errors, if ieq(scores.cases, 91707) then 0 else 1)
+            (scores.errors + test_miss(ieq(scores.cases, 91707)))
         end
 
 fun test_brackets(map: !PropertyMap(2)): int =

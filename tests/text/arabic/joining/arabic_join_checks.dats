@@ -26,10 +26,10 @@ fun check{n,a:nat} .<n>. (
         acc
     else let
         val v = glyph_run_query(run, i)
-        val mask = 2147483648u lor u_of(ot_fixture_read16(expected, imul(i, 2)))
+        val mask = 2147483648u lor u_of(ot_fixture_read16(expected, i * 2))
         val ok =
             v.core.mask = mask
-                andalso ieq(v.core.glyph, (10 + imod(i, 16)))
+                andalso ieq(v.core.glyph, (10 + (i % 16)))
                 andalso scalar_value_is(text, i, v.core.scalar)
                 andalso scalar_start_is(text, i, v.core.sourceStart)
                 andalso scalar_end_is(text, i, v.core.sourceEnd)
@@ -40,7 +40,7 @@ fun check{n,a:nat} .<n>. (
     end
 
 implement arabic_test_check(run, text, expected) =
-    if ine(isub(buf_len(expected), 8), imul(scalar_count(text), 2)) then
+    if ine(buf_len(expected) - 8, scalar_count(text) * 2) then
         1
     else let
         val n = airlock_int(scalar_count(text))

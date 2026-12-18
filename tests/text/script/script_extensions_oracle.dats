@@ -40,17 +40,17 @@ fun expected{n,k:nat} .<n>. (
 ): int = let
     val at = test_text_skip_space(b, p, en)
 in
-    if ige(at, en) orelse test_text_token_is(b, at, iadd(at, 1), "#") then
+    if ige(at, en) orelse test_text_token_is(b, at, at + 1, "#") then
         count
     else if left = 0 then
         ~1
     else let
         val code = script_source_tag(b, at, en)
-        val () = buf_ensure(tags, airlock_int(imul(iadd(count, 1), 4)))
+        val () = buf_ensure(tags, airlock_int((count + 1) * 4))
         val () = buf_index_var(tags)
         val () = store_tag(tags, count, code)
         val () = buf_unindex_var(tags)
-        val next = iadd(at, 4)
+        val next = (at + 4)
     in
         expected(left - 1, b, tags, next, en, count + 1)
     end
@@ -67,7 +67,7 @@ fun members{n:nat} .<n>. (
         true
     else
         script_set_contains(e, set, @{code = tag_at(tags, index)})
-            andalso members(left - 1, e, set, tags, iadd(index, 1))
+            andalso members(left - 1, e, set, tags, index + 1)
 
 fun members_checked(count: int, e: !ScriptExtensions, set: ScriptSet, tags: &Buf >> Buf): bool = let
     val n = airlock_int(count)
@@ -93,7 +93,7 @@ fun points{n:nat} .<n>. (
         val set = script_set(e, s, cp)
         val ok = ieq(set.count, count) andalso members_checked(count, e, set, tags)
     in
-        points(left - 1, s, e, tags, iadd(cp, 1), count, errors + test_miss(ok))
+        points(left - 1, s, e, tags, cp + 1, count, errors + test_miss(ok))
     end
 
 fun expected_checked(limit: int, b: !Buf, tags: &Buf >> Buf, p: int, en: int): int = let
@@ -131,15 +131,15 @@ fun row(
     en: int,
     c: ScriptTestCounts
 ): ScriptTestCounts =
-    if ige(p, en) orelse test_text_token_is(b, p, iadd(p, 1), "#") then
+    if ige(p, en) orelse test_text_token_is(b, p, p + 1, "#") then
         c
     else let
         val r = script_source_range(b, p, en)
-        val count = expected_checked(isub(en, r.field), b, tags, r.field, en)
-        val size = iadd(isub(r.last, r.first), 1)
+        val count = expected_checked(en - r.field, b, tags, r.field, en)
+        val size = ((r.last - r.first) + 1)
         val errors: Nat = points_checked(size, s, e, tags, r.first, count, c.errors)
     in
-        @{errors = errors, rows = iadd(c.rows, 1), points = iadd(c.points, size)}
+        @{errors = errors, rows = (c.rows + 1), points = (c.points + size)}
     end
 
 fun lines{n:nat} .<n>. (
@@ -160,7 +160,7 @@ fun lines{n:nat} .<n>. (
         val finish = test_text_line_end(b, p, en)
         val start = test_text_skip_space(b, p, finish)
         val next = row(s, e, b, tags, start, finish, c)
-        val nextp = iadd(finish, 1)
+        val nextp = (finish + 1)
     in
         lines(left - 1, s, e, b, tags, nextp, en, next)
     end

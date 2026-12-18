@@ -130,7 +130,7 @@ fun long_bytes{c,n,i:nat | 1 + 2 * (i + n) <= c} .<n>. (
         ()
     else let
         val () = bufn_set(bytes, 1 + 2 * i, 204)
-        val () = bufn_set(bytes, 2 + 2 * i, if ieq(imod(i, 2), 0) then 149 else 128)
+        val () = bufn_set(bytes, 2 + 2 * i, if ieq(i % 2, 0) then 149 else 128)
     in
         long_bytes(n - 1, bytes, i + 1)
     end

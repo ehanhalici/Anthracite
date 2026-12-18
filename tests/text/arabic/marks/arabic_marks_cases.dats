@@ -14,8 +14,8 @@ fun rows{c,n,i:nat} .<n>. (
         val original = bufn_get32(want, 2 * index + 1)
         val ok =
             scalar_value_is(source, index, bufn_get32(want, 2 * index))
-                andalso scalar_start_is(source, index, imul(original, 4))
-                andalso scalar_end_is(source, index, imul((original + 1), 4))
+                andalso scalar_start_is(source, index, original * 4)
+                andalso scalar_end_is(source, index, (original + 1) * 4)
     in
         rows(left - 1, source, want, index + 1, (acc + test_miss(ok)))
     end else
@@ -24,7 +24,7 @@ fun rows{c,n,i:nat} .<n>. (
 implement marks_test_case(data, mcm, words, want) = let
     val source = marks_test_source(words)
     val expected = marks_test_words(want)
-    val count = idiv(buf_len(expected), 8)
+    val count = (buf_len(expected) / 8)
     val [w:int] wanted = buf_index_open(expected)
     val errors = (
         case+ arabic_marks_apply(data, mcm, source) of

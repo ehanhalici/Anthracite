@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -32,7 +33,7 @@ fun run_loaded(data: !NormalizationData): int = let
     val () = print_int(dense)
     val () = print_newline()
 in
-    iadd(dense, iadd(source, iadd(provenance, iadd(blob, if balanced then 0 else 1))))
+    g0int_add(dense, g0int_add(source, g0int_add(provenance, g0int_add(blob, test_miss(balanced)))))
 end
 
 fun run(): int =

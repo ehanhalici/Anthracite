@@ -24,7 +24,7 @@ fun with_emoji(map: !PropertyMap(4), width: !PropertyMap(5), category: !Property
                     0
                 else
                     1
-            val dense = iadd(iadd(d1, d2), iadd(d3, d4))
+            val dense: int = g0int_add(g0int_add(d1, d2), g0int_add(d3, d4))
             val () = unicode_dispose(db)
             val () = println!(
                 "event=line_contracts units=15 errors=",
@@ -33,7 +33,7 @@ fun with_emoji(map: !PropertyMap(4), width: !PropertyMap(5), category: !Property
                 dense
             )
         in
-            units + stress + dense
+            g0int_add(g0int_add(units, stress), dense)
         end
 
 fun with_category(map: !PropertyMap(4), width: !PropertyMap(5)): int =
