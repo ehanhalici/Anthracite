@@ -7,6 +7,7 @@ staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 #include "foundation/arith_strict.hats"
 #include "foundation/quotient.hats"
+#include "foundation/saturating.hats"
 staload "mem.sats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
@@ -49,28 +50,6 @@ fun table_alloc{k:nat | k <= SZ_MAX}(bytes: int(k)): [c:nat | k <= c; c <= SZ_MA
         bufn_make(1)
 
 fun word_append(b: &Buf >> _, value: int): void = ix_push32(b, value)
-
-(* An llint kept within the int range (clamp: a sum or difference of two ints, taken in 64 bits,
-   is no int past I32_MIN / I32_MAX, where the plain operation would wrap). *)
-fun int_within{t:int}(total: llint(t)): I32 = let
-    val lowest = llint_sub(0LL, 2147483648LL)
-in
-    if total < lowest then
-        int_of_llint(lowest)
-    else if total > 2147483647LL then
-        2147483647
-    else
-        int_of_llint(total)
-end
-
-(* The sum of two ints, taken in 64 bits and kept at the ends of the int range: the counters,
-   offsets and byte counts it adds grow by a row or a file and never reach them. *)
-fun saturating_sum(a: int, b: int): I32 =
-    int_within(llint_add(llint_of_any_int(a), llint_of_any_int(b)))
-
-(* The difference of two ints, the same way. *)
-fun saturating_diff(a: int, b: int): I32 =
-    int_within(llint_sub(llint_of_any_int(a), llint_of_any_int(b)))
 
 fun row_rejected(what: string, row: int): void =
     println!(
@@ -583,7 +562,7 @@ implement search_parallel_available() = search_parallel_enabled()
 
 (* The chunks the active workers are given in all. *)
 fun chunks_wanted(workers: int): I32 =
-    int_within(llint_mul(llint_of_any_int(workers), SEARCH_CHUNKS_PER_WORKER))
+    i32_clamped(llint_mul(llint_of_any_int(workers), SEARCH_CHUNKS_PER_WORKER))
 
 (* The bytes of one chunk when the total is spread over the wanted chunks (a count below one
    is one chunk); a total below zero is no bytes. *)

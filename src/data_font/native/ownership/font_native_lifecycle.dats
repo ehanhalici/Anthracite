@@ -1,7 +1,7 @@
 #include "data_font/native/ownership/font_native_slot_internal.hats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
-#include "data_font/private/font_i32.hats"
+#include "foundation/saturating.hats"
 
 (* The generation is an epoch counter compared only for equality with the token a run was shaped under; it
    advances modulo 2^31. A token aliases a current generation only after 2^31 font replacements while that
@@ -10,7 +10,7 @@ implement font_native_generation_next(value) =
     if ige(value, SIGNED_INT_MAX_VALUE) then
         0
     else
-        i32_sum(value, 1)
+        saturating_sum(value, 1)
 
 implement font_native_cache_release(slot) =
     case+ slot of

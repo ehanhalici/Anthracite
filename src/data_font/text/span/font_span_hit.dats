@@ -6,7 +6,7 @@ staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 #include "data_font/text/span/font_span_fold.hats"
 #include "foundation/checked_ix.hats"
-#include "data_font/private/font_i32.hats"
+#include "foundation/saturating.hats"
 
 (* The hit value is a plain int on the hit record: read once against 0 <= x; a negative one is
    logged under the site name and read as 0. *)
@@ -64,7 +64,7 @@ fun placed{n,i:nat | i < n}(
     | SpanTabPart() => font_hit_edge(
             query,
             p.sourceEnd,
-            i32_sum(p.x, p.width),
+            saturating_sum(p.x, p.width),
             font_hit_edge(query, p.sourceStart, p.x, best)
         )
     | SpanLineEndPart() => best

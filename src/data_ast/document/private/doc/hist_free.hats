@@ -424,16 +424,31 @@ fun folds_shift_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
     delta: DocDelta
 ): void =
     if 4 * i + 4 <= m then let
-        val v = stored_size("fold_offset", bufn_get32(b, i))
-        val () =
-            if v >= at then
-                bufn_set32(b, i, arith_add(v, delta))
-            else
+        val () = let
+            (* A word below 0 lies before every edit (at is never below 0): it stays. *)
+            val raw = bufn_get32(b, i)
+        in
+            if raw >= 0 then let
+                val v = stored_size("fold_offset", raw)
+            in
+                if v >= at then
+                    bufn_set32(b, i, arith_add(v, delta))
+                else
+                    ()
+            end else
                 ()
+        end
     in
         folds_shift_at(b, m, i + 1, at, delta)
     end else
         ()
+
+(* The size a stored fold word holds; a word below 0 holds none (it is kept as it is). *)
+fun fold_offset_of(raw: I32): Sz =
+    if raw >= 0 then
+        stored_size("fold_offset", raw)
+    else
+        0
 
 (* One pass over the words with a read cursor r and a write cursor w <= r: words
    before the edit stay, words inside the deleted span [at, at + del) are
@@ -448,16 +463,20 @@ fun folds_edit_at{c,m,r,w:nat | m <= c; 4 * r <= m; w <= r} .<m-4*r>. (
     ins: Sz
 ): [k:nat | 4 * k <= m] int(k) =
     if 4 * r + 4 <= m then let
-        val off = stored_size("fold_offset", bufn_get32(b, r))
+        (* A word below 0 lies before every edit (at is never below 0): it is kept as it is. *)
+        val raw = bufn_get32(b, r)
+        val off = fold_offset_of(raw)
     in
-        if off < at then let
-            val () = bufn_set32(b, w, off)
-        in
-            folds_edit_at(b, m, r + 1, w + 1, at, del, ins)
-        end else if off < arith_add(at, del) then
+        if raw >= 0 andalso off >= at andalso off < arith_add(at, del) then
             folds_edit_at(b, m, r + 1, w, at, del, ins)
         else let
-            val () = bufn_set32(b, w, arith_add(off, arith_sub(ins, del)))
+            val () =
+                if raw < 0 then
+                    bufn_set32(b, w, raw)
+                else if off < at then
+                    bufn_set32(b, w, off)
+                else
+                    bufn_set32(b, w, arith_add(off, arith_sub(ins, del)))
         in
             folds_edit_at(b, m, r + 1, w + 1, at, del, ins)
         end

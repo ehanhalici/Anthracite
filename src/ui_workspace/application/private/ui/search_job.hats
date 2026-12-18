@@ -1,17 +1,4 @@
-(* The sum of two ints taken in 64 bits, kept at the ends of the int range: the counters and the
-   scroll this adds to grow by a row or a step and never reach them (clamp: the sum of two ints
-   is no int past I32_MIN / I32_MAX, where the plain sum would wrap). *)
-fun saturating_sum(a: int, b: int): int = let
-    val total = llint_add(llint_of_any_int(a), llint_of_any_int(b))
-    val lowest = llint_sub(0LL, 2147483648LL)
-in
-    if total < lowest then
-        int_of_llint(lowest)
-    else if total > 2147483647LL then
-        2147483647
-    else
-        int_of_llint(total)
-end
+#include "foundation/saturating.hats"
 
 implement search_job_clear(s) = let
     val () =

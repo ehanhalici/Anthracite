@@ -13,7 +13,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/private/font_run_work.sats"
 #include "data_font/raster/font_run_fold.hats"
-#include "data_font/private/font_i32.hats"
+#include "foundation/saturating.hats"
 
 implement font_hit_edge(query, source, x, best) = let
     val gap =
@@ -38,8 +38,8 @@ fun edges(
     if ile(v.position.xAdvance, 0) then
         best
     else let
-        val left = i32_sum(offset, origin.x)
-        val right = i32_sum(left, v.position.xAdvance)
+        val left = saturating_sum(offset, origin.x)
+        val right = saturating_sum(left, v.position.xAdvance)
         val start =
             case+ d of
             | PositionLTR() => left

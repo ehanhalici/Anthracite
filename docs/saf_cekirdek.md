@@ -770,6 +770,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   Kalan: `visual/visual_wrap.dats` `records_append`'in `buf_copy_range`'i (kaynak kapasite sınaması `capacity_branches`
   sayacını 0'dan yükseltirdi).
 
+- A9 taşma politikası (kullanıcı kararı, 2026-12-19): eski sarmalayıcılar taşmada süreci durduruyordu;
+  yerlerine geçen toplam ve farklar 64 bitte tam alınıp int aralığının ucunda tutulur
+  (`foundation/saturating.hats`: `saturating_sum`, `saturating_diff`, `half_sum_toward_zero`,
+  `i32_clamped`). Bozuk bir yazı tipi artık editörü durdurmaz, koordinatı uçta kalır; arama toplamı
+  2 GiB'te `I32_MAX`'ta durur. Dört ayrı kopya (`font_i32.hats`, `text_i32.hats`, `search_parallel`,
+  `search_job.hats`) bu tek dosyaya indi.
+- Kıvrım sözcükleri (`folds_shift_at`, `folds_edit_at`): 0'ın altındaki bir sözcük eskisi gibi dokunulmadan
+  kalır (düzenleme ofseti 0'ın altına inmez, sözcük her düzenlemenin önündedir); aralık kapısı
+  (`stored_size`) yalnız 0 ve üstüne uygulanır. A9 ilk sürümü bu sözcükleri reddedip 0 okuyordu
+  (iz farkı: `event=stored_value ... field=fold_offset value=-3`); düzeltildi, izler referansla aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

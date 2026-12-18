@@ -13,7 +13,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
-#include "data_font/private/font_i32.hats"
+#include "foundation/saturating.hats"
 
 (* Type 2 CFF CharString VM and path point recording. *)
 staload "data_font/private/font_storage.sats"
@@ -184,8 +184,8 @@ fun cff_moveto{n,o,l,p,ns:nat | p < l}(
     dy16: int
 ): CffVmOf(n, o, l, p + 1, ns) = let
     val () = close_contour(f, v.cur_start)
-    val nx = i32_sum(v.x16, dx16)
-    val ny = i32_sum(v.y16, dy16)
+    val nx = saturating_sum(v.x16, dx16)
+    val ny = saturating_sum(v.y16, dy16)
     val cs = font_get_point_count(f)
     val () = push_pt(f, nx, ny, 1)
 in
@@ -203,12 +203,12 @@ fun emit_cubic(
     dx3: int,
     dy3: int
 ): @(int, int) = let
-    val c1x = i32_sum(x16, dx1)
-    val c1y = i32_sum(y16, dy1)
-    val c2x = i32_sum(c1x, dx2)
-    val c2y = i32_sum(c1y, dy2)
-    val p3x = i32_sum(c2x, dx3)
-    val p3y = i32_sum(c2y, dy3)
+    val c1x = saturating_sum(x16, dx1)
+    val c1y = saturating_sum(y16, dy1)
+    val c2x = saturating_sum(c1x, dx2)
+    val c2y = saturating_sum(c1y, dy2)
+    val p3x = saturating_sum(c2x, dx3)
+    val p3y = saturating_sum(c2y, dy3)
     val () = push_pt(f, c1x, c1y, 2)
     val () = push_pt(f, c2x, c2y, 3)
     val () = push_pt(f, p3x, p3y, 1)
@@ -239,8 +239,8 @@ fun run_rlineto{n,i,sp:nat | sp <= 48} .<n>. (
     else if sp - i < 2 then
         @(x16, y16)
     else let
-        val nx = i32_sum(x16, font_cff_stk_get(f, i))
-        val ny = i32_sum(y16, font_cff_stk_get(f, i + 1))
+        val nx = saturating_sum(x16, font_cff_stk_get(f, i))
+        val ny = saturating_sum(y16, font_cff_stk_get(f, i + 1))
         val () = push_pt(f, nx, ny, 1)
     in
         run_rlineto(rem - 1, f, i + 2, sp, nx, ny)
@@ -263,12 +263,12 @@ fun run_alt_lineto{n,i,sp:nat | sp <= 48} .<n>. (
         val d = font_cff_stk_get(f, i)
         val nx =
             case+ axis of
-            | CffAlongX() => i32_sum(x16, d)
+            | CffAlongX() => saturating_sum(x16, d)
             | CffAlongY() => x16
         val ny =
             case+ axis of
             | CffAlongX() => y16
-            | CffAlongY() => i32_sum(y16, d)
+            | CffAlongY() => saturating_sum(y16, d)
         val () = push_pt(f, nx, ny, 1)
     in
         run_alt_lineto(rem - 1, f, i + 1, sp, axis_other(axis), nx, ny)
@@ -525,10 +525,10 @@ fun run_flex1{n,o,l,p,ns:nat | p + 2 <= l}(
             if horizontal then
                 d6
             else
-                i32_of_llint_clamped(llint_sub(0LL, sdx))
+                i32_clamped(llint_sub(0LL, sdx))
         val dy6 =
             if horizontal then
-                i32_of_llint_clamped(llint_sub(0LL, sdy))
+                i32_clamped(llint_sub(0LL, sdy))
             else
                 d6
         val @(nx, ny) = run_flex_pair(
@@ -607,14 +607,14 @@ fun run_op2{n,o,l,p,ns:nat | o + l <= n; p < l}(
                 sk(f, 4),
                 0,
                 sk(f, 5),
-                i32_diff(0, sk(f, 2)),
+                saturating_diff(0, sk(f, 2)),
                 sk(f, 6),
                 0
             )
         in
             vm_with_cursor(v, 0, offset_in(v.len, v.pc, 2), nx, ny, v.cur_start, v.have_width)
         end else if op2 = 36 && v.sp >= 9 then let
-            val dy6 = i32_of_llint_clamped(llint_sub(
+            val dy6 = i32_clamped(llint_sub(
                 0LL,
                 llint_add(sk64(f, 1), llint_add(sk64(f, 3), sk64(f, 7)))
             ))

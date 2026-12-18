@@ -14,7 +14,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
-#include "data_font/private/font_i32.hats"
+#include "foundation/saturating.hats"
 
 #define FONT_OUTLINE_INITIAL_POINTS 3200
 
@@ -140,8 +140,8 @@ fun push_mid{a,c:nat | a < POINT_CAP; c < POINT_CAP}(
     prev_i: int(a),
     curr_i: int(c)
 ): ExpCount = let
-    val mx = i32_half_sum(pt_x(f, prev_i), pt_x(f, curr_i))
-    val my = i32_half_sum(pt_y(f, prev_i), pt_y(f, curr_i))
+    val mx = half_sum_toward_zero(pt_x(f, prev_i), pt_x(f, curr_i))
+    val my = half_sum_toward_zero(pt_y(f, prev_i), pt_y(f, curr_i))
 in
     push_out(f, n, mx, my, 1)
 end
