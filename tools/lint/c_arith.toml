@@ -12,7 +12,6 @@
 "src/data_ast/document" = 215
 "src/data_ast/layout" = 12
 "src/data_ast/selftest" = 3
-"src/data_ast/syntax" = 7
 "src/data_font/glyph/position" = 70
 "src/data_font/glyph/substitution" = 21
 "src/data_font/native/text" = 11

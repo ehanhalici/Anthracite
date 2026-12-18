@@ -10,6 +10,7 @@ staload "airlock.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_dump.sats"
+#include "foundation/quotient.hats"
 
 implement kind_name(k) =
     case+ k of
@@ -93,55 +94,41 @@ in
     dump_str_m(dst, s, n, n)
 end
 
-(* Largest power of ten whose leading digit of v is nonzero (k bounds the steps). The sums and
-   quotients are exact in 64 bits: v is a positive int and place stays at most 10^9. *)
-fun dump_place{k:nat} .<k>. (k: int(k), v: llint, place: llint): llint =
-    if k = 0 then
+(* The quotient of p >= 1 by ten is below p: ten times p exceeds it. *)
+prfn tenth_below{p:pos}(): [ndiv(p,10) < p] void = quotient_lt{p}{10}{p,10 * p}(mul_make{p,10}())
+
+(* The largest of the places p, p / 10, ..., 1 at which v has a nonzero digit (1 when none). *)
+fun dump_lead{v:nat}{p:pos} .<p>. (v: llint(v), place: llint(p)): [q:pos] llint(q) =
+    if place = 1LL then
         place
-    else if v / place >= 10LL then
-        dump_place(k - 1, v, place * 10LL)
-    else
+    else if llint_ndiv(v, place) > 0LL then
         place
-
-(* The byte of the character of a decimal digit d (0..9; llint has no narrowing to int). *)
-fun digit_byte(d: llint): int =
-    if d < 5LL then (
-        if d < 2LL then
-            (if d < 1LL then 48 else 49)
-        else if d < 3LL then
-            50
-        else if d < 4LL then
-            51
-        else
-            52
-    ) else if d < 7LL then
-        (if d < 6LL then 53 else 54)
-    else if d < 8LL then
-        55
-    else if d < 9LL then
-        56
-    else
-        57
-
-(* The digit of v at the power of ten place. *)
-fun dump_digit_byte(v: llint, place: llint): int = digit_byte((v / place) % 10LL)
-
-fun dump_places{k:nat} .<k>. (k: int(k), dst: &Buf >> _, v: llint, place: llint): void =
-    if k = 0 then
-        ()
-    else if place <= 0LL then
-        ()
     else let
-        val () = dump_char(dst, dump_digit_byte(v, place))
+        prval () = tenth_below{p}()
+        val next = llint_ndiv(place, 10LL)
     in
-        dump_places(k - 1, dst, v, place / 10LL)
+        if next > 0LL then dump_lead(v, next) else place
     end
 
-(* Most significant digit first; v is positive. *)
-fun dump_digits(dst: &Buf >> _, v: llint): void = dump_places(11, dst, v, dump_place(10, v, 1LL))
+(* The digits of v at the places p, p / 10, ..., 1, most significant first. *)
+fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: llint(v), place: llint(p)): void =
+    if place = 0LL then
+        ()
+    else let
+        prval () = tenth_below{p}()
+        prval () = quotient_le{v,p}()
+        val digit = int_of_llint(llint_nmod(llint_ndiv(v, place), 10LL))
+        val () = dump_char(dst, 48 + digit)
+    in
+        dump_places(dst, v, llint_ndiv(place, 10LL))
+    end
+
+(* Most significant digit first; v is positive and below 10^10. *)
+fun dump_digits{v:pos}(dst: &Buf >> _, v: llint(v)): void =
+    dump_places(dst, v, dump_lead(v, 1000000000LL))
 
 fun dump_int(dst: &Buf >> _, v: int): void = let
-    val m = g0int2int_int_llint(v)
+    val m = llint_of_any_int(v)
 in
     if m > 0LL then
         dump_digits(dst, m)
@@ -151,8 +138,8 @@ in
         val () = dump_char(dst, 126) (* ~ *)
     in
         (* 0 - m is positive for every negative m except the most negative int. *)
-        if m > ~2147483648LL then
-            dump_digits(dst, 0LL - m)
+        if m > llint_sub(0LL, 2147483648LL) then
+            dump_digits(dst, llint_sub(0LL, m))
         else
             println!("event=ast_dump status=rejected reason=int_not_negatable")
     end
