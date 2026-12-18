@@ -431,7 +431,7 @@ implement cache_embed_stats(cache) = let
     val counted = view_cache_stats(cache.views, 0, 0, 0LL)
 in
     @{
-        documents = count_embeds(cache.embeds, counted.documents),
+        documents = count_embeds(cache.embeds, 0),
         views = counted.views,
         pending = counted.pending,
         viewBytes = counted.viewBytes

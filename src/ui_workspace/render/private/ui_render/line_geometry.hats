@@ -222,10 +222,18 @@ fun embeds_take_at{n:nat} .<n>. (
 fun cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
     embeds_take_at(c.embeds, path, cur_mt)
 
-fun count_embeds{n:nat} .<n>. (list: !EmbedList(n), acc: int): int =
+(* clamp: a list of SZ_MAX documents cannot be held in memory; the count stops there *)
+fun count_embeds{n:nat}{a:nat | a <= SZ_MAX} .<n>. (
+    list: !EmbedList(n),
+    acc: int(a)
+): [r:nat | r <= SZ_MAX] int(r) =
     case+ list of
     | EmbedNil() => acc
-    | EmbedCons(_, _, _, _, _, rest) => count_embeds(rest, iadd(acc, 1))
+    | EmbedCons(_, _, _, _, _, rest) =>
+        if acc < SZ_MAX_VALUE then
+            count_embeds(rest, acc + 1)
+        else
+            acc
 
 (* position: the embeds kept so far, at most keep. *)
 fun retain_embed_position{k:nat | k <= 47}(
