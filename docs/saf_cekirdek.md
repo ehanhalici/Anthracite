@@ -589,6 +589,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   taşma süreci durdururdu. C-ARITH render 7 → 0, `document` 225 → 219, `layout` 29 → 12,
   `native/text` 22 → 11, `text/span` 17 → 4.
 
+- A7 `ui_workspace/visual`: dört `buf_append_at` (`fallback`, `wrap_projected_line`, iş kaydı metin kopyası ve
+  `shape_record`) ui_common'ın `buffer_append_range_of` / `buffer_append_sized` kapısına taşındı; kapasite dışı
+  (ulaşılamaz) aralıkta eskiden `event=buf_append_at status=rejected` basılırdı, şimdi ui_common'ın
+  `buffer_append_range` günlük satırı basılır. `range_copies` 5 → 1 (`records_append`'in `buf_copy_range`'i kaldı).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

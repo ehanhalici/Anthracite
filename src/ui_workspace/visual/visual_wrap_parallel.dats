@@ -134,7 +134,7 @@ fun shape_record{c1,c2,i:nat | 36 * (i + 1) <= c1; 16 * (i + 1) <= c2; c1 <= SZ_
 ): WrapParagraphList(i + 1) = let
     val length = record_get(records, i, WRAP_JOB_LENGTH)
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, text, record_get(records, i, WRAP_JOB_TEXT), length)
+    val () = buffer_append_sized(scratch, text, record_get(records, i, WRAP_JOB_TEXT), length)
     val first = row_total(rows)
     var complete: bool = true
     val paragraph = record_segment(f, records, i, scratch, rows, complete)
@@ -375,7 +375,7 @@ fun append_record(
     val () = job_fill(records, (at / bytes) * WRAP_JOB_LINE_WORDS, input, length, buf_len(text))
     val () = buf_unindex_var(records)
 in
-    buf_append_at(text, source, input.a, length)
+    buffer_append_range_of(text, source, input.a, input.b)
 end
 
 fun job_full(records: !Buf, text: !Buf): bool =

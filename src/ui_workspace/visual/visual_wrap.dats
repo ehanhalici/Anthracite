@@ -15,6 +15,7 @@ macdef LINE_TARGET_NONE = ~1
 
 staload "airlock.sats"
 staload "mem.sats"
+staload "ui_workspace/common/ui_common.sats"
 staload "foundation/pixel.sats"
 staload "foundation/instant.sats"
 staload "foundation/work_tally.sats"
@@ -732,7 +733,7 @@ fun wrap_projected_line{a,b:nat | a <= b; b <= SZ_MAX}(
 ): bool = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, text, a, b - a)
+    val () = buffer_append_range_of(scratch, text, a, b)
     val old_px = font_get_px(f)
     val () = font_set_px_val(f, rs.px)
     val stored =

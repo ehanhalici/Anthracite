@@ -5,6 +5,7 @@
 #include "foundation/arith_strict.hats"
 #include "foundation/doc_pixel_ops.hats"
 staload "mem.sats"
+staload "ui_workspace/common/ui_common.sats"
 staload "os/cstr.sats"
 staload "foundation/pixel.sats"
 staload "foundation/doc_pixel.sats"
@@ -45,7 +46,7 @@ fun unshaped(f: !Font, error: FontSpanFailure, row: VisualRow): void =
 fun fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _): FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, text, row.start, row.finish - row.start)
+    val () = buffer_append_range_of(scratch, text, row.start, row.finish)
 in
     font_text_row_plan(f, scratch, row.finish - row.start)
 end
