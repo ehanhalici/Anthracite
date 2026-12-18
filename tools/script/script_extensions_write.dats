@@ -12,7 +12,7 @@ fun offsets{n,c,i:nat | 16 * c <= n; i <= c} .<c-i>. (
         val size = bufn_get32(rows, 4 * index + 3)
         val () = bufn_set32(rows, 4 * index + 2, total)
     in
-        offsets(rows, count, index + 1, iadd(total, size))
+        offsets(rows, count, index + 1, total + size)
     end else
         total
 
@@ -53,6 +53,13 @@ in
     buf_unindex_var(tags)
 end
 
+(* The 16 byte rows of the count rows in rows, when they fit its capacity. *)
+fun append_rows{m,c:nat}(output: &Buf >> Buf, rows: !BufN(m), count: int(c)): void =
+    if 16 * count <= bufn_capacity(rows) then
+        buf_append_range(output, rows, 0, 16 * count)
+    else
+        ()
+
 fun assembled{c,t:nat}(
     rows: &Buf >> Buf,
     tags: &Buf >> Buf,
@@ -66,7 +73,9 @@ fun assembled{c,t:nat}(
     val () = word_put(output, 2, count)
     and () = word_put(output, 3, total)
     val () = buf_extend(output, 16)
-    val () = buf_append_at(output, rows, 0, 16 * count)
+    val () = buf_index_var(rows)
+    val () = append_rows(output, rows, count)
+    val () = buf_unindex_var(rows)
     val () = tags_emit(tags, total, count, output)
     val () = buf_extend(output, 16 + 16 * count + 4 * total)
 in

@@ -150,7 +150,7 @@ fun fill_range{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
 ): void =
     if n > 0 then let
         val old = bufn_get32(dense, cp)
-        val () = bufn_set32(dense, cp, iadd(old, value))
+        val () = bufn_set32(dense, cp, old + value)
     in
         fill_range(n - 1, dense, cp + 1, value)
     end else
@@ -194,7 +194,7 @@ in
         else
             false
     ) else
-        fill_span(dense, first, last, imul(code.value, property_factor(kind)))
+        fill_span(dense, first, last, code.value * property_factor(kind))
 end
 
 fun parse_row{n,e,p,c:nat | p <= e; e <= n; 4456448 <= c}(
@@ -263,11 +263,11 @@ fun load_property{c:nat | 4456448 <= c}(kind: PropertySource, path: string, dens
         end
 
 fun emit_range(output: &Buf >> Buf, first: int, last: int, value: int, count: int): void = let
-    val at = iadd(3, imul(count, 3))
+    val at = (3 + (count * 3))
     val () = word_put(output, at, first)
-    val () = word_put(output, iadd(at, 1), last)
+    val () = word_put(output, at + 1, last)
 in
-    word_put(output, iadd(at, 2), value)
+    word_put(output, at + 2, value)
 end
 
 fun compress{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
@@ -280,18 +280,18 @@ fun compress{c,n,cp:nat | cp + n <= 1114112; 4456448 <= c} .<n>. (
     count: int
 ): int =
     if n = 0 then let
-        val () = emit_range(output, start, isub(cp, 1), previous, count)
+        val () = emit_range(output, start, cp - 1, previous, count)
     in
-        iadd(count, 1)
+        (count + 1)
     end else let
         val value = bufn_get32(dense, cp)
     in
         if ieq(value, previous) then
             compress(n - 1, dense, cp + 1, start, previous, output, count)
         else let
-            val () = emit_range(output, start, isub(cp, 1), previous, count)
+            val () = emit_range(output, start, cp - 1, previous, count)
         in
-            compress(n - 1, dense, cp + 1, cp, value, output, iadd(count, 1))
+            compress(n - 1, dense, cp + 1, cp, value, output, count + 1)
         end
     end
 
@@ -301,7 +301,7 @@ fun save_database{c:nat | 4456448 <= c}(dense: !BufN(c), path: string): bool = l
     val () = word_put(output, 0, 1096106837)
     val () = word_put(output, 1, 180000)
     val () = word_put(output, 2, count)
-    val size = imul(iadd(3, imul(count, 3)), 4)
+    val size = ((3 + (count * 3)) * 4)
     val sized = buf_set_len_checked(output, int_of_llint(llint_of_any_int(size)))
     val () =
         if sized then

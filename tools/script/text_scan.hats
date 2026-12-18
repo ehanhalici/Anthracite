@@ -35,11 +35,11 @@ fun scan_blank{n,m,p:nat | p <= m; m <= n} .<m-p>. (
 
 fun hex_digit(c: int): int =
     if ige(c, 48) andalso ile(c, 57) then
-        isub(c, 48)
+        (c - 48)
     else if ige(c, 65) andalso ile(c, 70) then
-        isub(c, 55)
+        (c - 55)
     else if ige(c, 97) andalso ile(c, 102) then
-        isub(c, 87)
+        (c - 87)
     else
         ~1
 
@@ -57,7 +57,7 @@ fun scan_hex{n,m,p:nat | p <= m; m <= n} .<m-p>. (
         else if igt(value, 134217727) then
             @(~1, p)
         else
-            scan_hex(b, m, p + 1, iadd(imul(value, 16), digit))
+            scan_hex(b, m, p + 1, (value * 16) + digit)
     end else
         @(value, p)
 

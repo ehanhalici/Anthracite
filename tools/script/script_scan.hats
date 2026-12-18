@@ -80,13 +80,10 @@ fun tag_bytes{n,p:nat | p + 4 <= n}(b: !BufN(n), p: int(p)): bool =
         andalso lower_letter(bufn_get(b, p + 3))
 
 fun tag_code{n,p:nat | p + 4 <= n}(b: !BufN(n), p: int(p)): int = let
-    val code = iadd(
-        imul(bufn_get(b, p), 16777216),
-        iadd(
-            imul(bufn_get(b, p + 1), WORD16_MODULUS),
-            iadd(imul(bufn_get(b, p + 2), 256), bufn_get(b, p + 3))
-        )
-    )
+    val code =
+        ((bufn_get(b, p) * 16777216)
+            + ((bufn_get(b, p + 1) * WORD16_MODULUS)
+                + ((bufn_get(b, p + 2) * 256) + bufn_get(b, p + 3))))
 in
     if script_code_valid(code) then code else ~1
 end
@@ -98,14 +95,40 @@ fun source_tag{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p)): i
     else
         ~1
 
+(* The k bytes at p of src copied to the start of dst; a range outside either capacity copies
+   nothing. *)
+fun copy_indexed{n,m:nat}{p,k:int}(dst: !BufN(n), src: !BufN(m), p: int(p), k: int(k)): void =
+    if p >= 0 then (
+        if k >= 0 then (
+            if p + k <= bufn_capacity(src) then (
+                if k <= bufn_capacity(dst) then
+                    bufn_copy(dst, 0, src, p, k)
+                else
+                    ()
+            ) else
+                ()
+        ) else
+            ()
+    ) else
+        ()
+
+fun copy_slice{p,k:int}(dst: &Buf >> Buf, src: !Buf, p: int(p), k: int(k)): void = let
+    val () = buf_index_var(dst)
+    val () = buf_index_borrow(src)
+    val () = copy_indexed(dst, src, p, k)
+    val () = buf_unindex_borrow(src)
+in
+    buf_unindex_var(dst)
+end
+
 (* A borrowed Buf is read through an owned copy of the bytes [p, en): one copy
    per call, then the scanners above see a capacity they can prove against. *)
 fun slice_copy(b: !Buf, p: int, en: int): Buf = let
-    val len = airlock_int(isub(en, p))
+    val len = airlock_int(en - p)
 in
     if len >= 0 then let
-        var s: Buf = buf_make(airlock_int(iadd(len, 1)))
-        val () = buf_copy_range(s, 0, b, p, len)
+        var s: Buf = buf_make(airlock_int(len + 1))
+        val () = copy_slice(s, b, airlock_int(p), len)
         val () = buf_extend(s, len)
     in
         s

@@ -28,10 +28,10 @@ in
             val code = source_tag(b, e, at)
         in
             if tag_boundary(b, e, at + 4) andalso script_aliases_contains(aliases, code) then let
-                val () = word_put(output, imul(total, 2), row)
-                val () = word_put(output, iadd(imul(total, 2), 1), code)
+                val () = word_put(output, total * 2, row)
+                val () = word_put(output, (total * 2) + 1, code)
             in
-                tags(aliases, b, e, at + 4, output, row, iadd(total, 1))
+                tags(aliases, b, e, at + 4, output, row, total + 1)
             end else
                 ~1
         end else
@@ -48,12 +48,12 @@ fun append(
     tag_first: int,
     tag_count: int
 ): void = let
-    val at = imul(count, 4)
+    val at = (count * 4)
     val () = word_put(rows, at, first)
-    val () = word_put(rows, iadd(at, 1), last)
-    val () = word_put(rows, iadd(at, 2), tag_first)
+    val () = word_put(rows, at + 1, last)
+    val () = word_put(rows, at + 2, tag_first)
 in
-    word_put(rows, iadd(at, 3), tag_count)
+    word_put(rows, at + 3, tag_count)
 end
 
 fun row_tags{n,e,f:nat | f <= e; e <= n}(
@@ -72,11 +72,11 @@ fun row_tags{n,e,f:nat | f <= e; e <= n}(
     val ok = igt(finish, total)
     val () =
         if ok then
-            append(rows, first, last, count, total, isub(finish, total))
+            append(rows, first, last, count, total, finish - total)
         else
             ()
 in
-    @{valid = ok, rows = if ok then iadd(count, 1) else count, total = finish}
+    @{valid = ok, rows = if ok then (count + 1) else count, total = finish}
 end
 
 fun row{n,e,p:nat | p <= e; e <= n}(
