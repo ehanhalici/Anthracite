@@ -62,13 +62,12 @@ fn value_valid{kind:int}{v:nat}(domain: PropertyDomain(kind), value: int(v)):<> 
         | EastAsianProperty() => true
         | CategoryProperty() => true
 
-(* The one lift of a value from outside the module (script codes the caller holds as plain ints):
-   the comparison with 0 is the bound the checks below rely on. *)
-implement property_serialized_value_valid(domain, value) = let
-    val v = airlock_int(value)
-in
-    if v < 0 then false else value_valid(domain, v)
-end
+(* The comparison with 0 is the bound the checks below rely on. *)
+implement property_serialized_value_valid(domain, value) =
+    if value < 0 then
+        false
+    else
+        value_valid(domain, value)
 
 vtypedef Scalars(l:addr,n:int) = arrayptr(PropertyScalar, l, n)
 vtypedef Values(l:addr,n:int) = arrayptr(PropertyStored, l, n)

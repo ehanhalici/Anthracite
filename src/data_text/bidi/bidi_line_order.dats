@@ -207,16 +207,6 @@ in
         offset + arrayptr_get_at_gint(output, i)
 end
 
-(* The plain-int face for callers whose index is not typed yet: lifted once, then read typed. *)
-implement bidi_order_opt{t}(order, i) = let
-    val scalar = bidi_order_read(order, airlock_int(i))
-in
-    if scalar >= 0 then
-        @(true, scalar)
-    else
-        @(false, 0)
-end
-
 implement bidi_order_dispose(order) = let
     val+ ~BidiOrder(output, size, total, offset) = order
 in

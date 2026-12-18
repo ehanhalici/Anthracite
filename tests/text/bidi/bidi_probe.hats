@@ -56,9 +56,9 @@ in
 end
 
 fun probe_order{t:nat}(order: !BidiOrderOf(t), i: int): int = let
-    val @(found, value) = bidi_order_opt(order, i)
+    val value = bidi_order_read(order, airlock_int(i))
 in
-    if found then value else ~99
+    if value >= 0 then value else ~99
 end
 
 fun probe_doc_level{n:nat}(document: !BidiDocumentOf(n), i: int): int = let

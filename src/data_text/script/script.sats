@@ -4,7 +4,7 @@ staload "foundation/arith.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/script/script_types.sats"
 
-fun script_code_valid(code: int):<> bool
+fun script_code_valid{v:int}(code: int(v)):<> bool
 fun script_code_implicit(code: ScriptCode):<> bool
 (* The gate of the Script_Extensions file: the header, then every row and tag, read once into
    the typed table; the bytes stay the caller's. *)

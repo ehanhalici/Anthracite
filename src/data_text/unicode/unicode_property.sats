@@ -56,8 +56,11 @@ fun property_domain_code{kind:int}(domain: PropertyDomain(kind)):<> int(kind)
 (* The largest value a table of this domain may hold. *)
 fun property_domain_max{kind:int}(domain: PropertyDomain(kind)):<> [m:nat] int(m)
 (* A value of the domain: 0..property_domain_max, and for scripts four letters (an ISO 15924 tag,
-   uppercase first). The value comes from outside the module as a plain int. *)
-fun property_serialized_value_valid{kind:int}(domain: PropertyDomain(kind), value: int):<> bool
+   uppercase first). *)
+fun property_serialized_value_valid{kind:int}{v:int}(
+    domain: PropertyDomain(kind),
+    value: int(v)
+):<> bool
 fun property_load{kind:int}(input: TextFileResult, domain: PropertyDomain(kind)): PropertyLoad(kind)
 fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): PropertyLoad(kind)
 (* The stored value of cp (0 for a scalar in no range). *)

@@ -71,9 +71,7 @@ fun made_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
     finish: int(f)
 ): BidiLineOrdered = ordered_line{k,s,f}(document, bidi_make_span(map, text, start, finish), start)
 
-implement bidi_document_line(document, map, text, start, finish) = let
-    val s = airlock_int(start)
-    val f = airlock_int(finish)
+implement bidi_document_line(document, map, text, s, f) = let
     val count = bidi_document_count(document)
 in
     if s < 0 then

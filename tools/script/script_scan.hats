@@ -85,7 +85,10 @@ fun tag_code{n,p:nat | p + 4 <= n}(b: !BufN(n), p: int(p)): int = let
             + ((bufn_get(b, p + 1) * WORD16_MODULUS)
                 + ((bufn_get(b, p + 2) * 256) + bufn_get(b, p + 3))))
 in
-    if script_code_valid(code) then code else ~1
+    if script_code_valid(airlock_int(code)) then
+        code
+    else
+        ~1
 end
 
 (* A four-letter script tag at p inside the text [0, e), or ~1. *)

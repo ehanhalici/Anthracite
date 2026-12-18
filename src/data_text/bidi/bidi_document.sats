@@ -19,7 +19,7 @@ datavtype BidiDocumentOf(n:int) =
 vtypedef BidiDocument = [n:nat] BidiDocumentOf(n)
 
 (* Zeroed columns for n scalars, filled by bidi_document_store. *)
-fun bidi_document_blank{n:nat}(count: int(n)): BidiDocumentOf(n)
+fun bidi_document_blank{n:nat | 4 * n <= SZ_MAX}(count: int(n)): BidiDocumentOf(n)
 fun bidi_document_store_at{n:nat}{i:nat | i < n}(
     document: !BidiDocumentOf(n),
     i: int(i),
@@ -60,10 +60,10 @@ datavtype BidiLineOrdered =
     | LineRejected of ()
 
 (* LineRejected unless the line lies inside one paragraph of the document of this text. *)
-fun bidi_document_line{k:nat}(
+fun bidi_document_line{k:nat}{s,f:int}(
     document: !BidiDocumentOf(k),
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
-    start: int,
-    finish: int
+    start: int(s),
+    finish: int(f)
 ): BidiLineOrdered

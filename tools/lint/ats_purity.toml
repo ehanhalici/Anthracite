@@ -308,11 +308,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 9
 "src/data_font/text/run" = 2
 "src/data_font/text/span" = 6
-"src/data_image" = 0
-"src/data_text/bidi" = 3
 "src/data_text/normalization" = 2
 "src/data_text/script" = 1
-"src/data_text/unicode" = 3
+"src/data_text/unicode" = 2
 "src/data_text/utf8" = 2
 "src/foundation" = 4
 "src/ingress" = 1
@@ -343,7 +341,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/document" = 10
 "src/data_ast/layout" = 5
 "src/data_font/opentype/tables" = 2
-"src/data_text/bidi" = 1
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of), typed in the
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
@@ -457,7 +454,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text" = 2
 "src/data_text/arabic/joining" = 15
 "src/data_text/arabic/marks" = 25
-"src/data_text/bidi" = 191
+"src/data_text/bidi" = 190
 "src/data_text/caret" = 18
 "src/data_text/grapheme" = 26
 "src/data_text/line_break" = 31

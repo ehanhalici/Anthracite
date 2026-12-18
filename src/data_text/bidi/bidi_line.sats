@@ -29,7 +29,4 @@ fun bidi_order_count{t:nat}(order: !BidiOrderOf(t)): int(t)
 fun bidi_order_at{t:nat}{i:nat | i < t}(order: !BidiOrderOf(t), i: int(i)): [s:nat] int(s)
 (* The same for a position that is data: the document index inside 0..t, ~1 outside. *)
 fun bidi_order_read{t:nat}{i:int}(order: !BidiOrderOf(t), i: int(i)): [s:int | s >= ~1] int(s)
-(* The plain-int form for callers whose position is not typed yet: @(true, scalar) inside 0..t,
-   @(false, 0) outside; the caller tests the flag. *)
-fun bidi_order_opt{t:nat}(order: !BidiOrderOf(t), i: int): @(bool, int)
 fun bidi_order_dispose(order: BidiOrder): void
