@@ -29,8 +29,8 @@ typedef Ix(n:int) = [k:nat | k < n] int(k)
 fun mem_live(): [n:nat] int(n)
 fun buf_make{k:int}(n: int(k)): Buf
 fun buf_free(b: Buf): void
-fun buf_cap(b: !Buf): Sz
-fun buf_len(b: !Buf): Sz
+fun buf_cap(b: !Buf):<> Sz
+fun buf_len(b: !Buf):<> Sz
 fun seen_buf(b: !Buf): void
 fun seen_int(x: int): void
 fun seen_uint(x: uint): void
@@ -52,30 +52,30 @@ fun buf_extend{k:nat}(b: &Buf >> _, n: int(k)): void
 
 fun bufn_make{n:pos}(n: int(n)): BufN(n)
 fun bufn_free{n:nat}(b: BufN(n)): void
-fun buf_index_open(b: Buf): [n:nat | n <= SZ_MAX] BufN(n)
-fun buf_index_close{n:nat}(b: BufN(n)): Buf
-fun bufn_capacity{n:nat}(b: !BufN(n)): [n <= SZ_MAX] int(n)
-fun bufn_len{n:nat}(b: !BufN(n)): [m:nat | m <= n; m <= SZ_MAX] int(m)
-fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)): void
+fun buf_index_open(b: Buf):<> [n:nat | n <= SZ_MAX] BufN(n)
+fun buf_index_close{n:nat}(b: BufN(n)):<> Buf
+fun bufn_capacity{n:nat}(b: !BufN(n)):<> [n <= SZ_MAX] int(n)
+fun bufn_len{n:nat}(b: !BufN(n)):<> [m:nat | m <= n; m <= SZ_MAX] int(m)
+fun bufn_set_len{n:nat}(b: !BufN(n), len: natLte(n)):<!wrt> void
 (* A byte is 0..255: the value is a static fact for the caller. *)
-fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)): [v:nat | v < 256] int(v)
-fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int): void
+fun bufn_get{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i)):<> [v:nat | v < 256] int(v)
+fun bufn_set{n:nat}{i:nat | i < n}(b: !BufN(n), i: int(i), v: int):<!wrt> void
 (* The 32-bit word as stored (bytes written by bufn_set32 or by C): one load through mem_i32, whose
    C int is a 32-bit int (tools/lint/tcb.toml, c_int_is_32_bits), so the word is an I32 by its type.
    A word with the top bit set reads negative; what it means belongs to the caller. *)
-fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)): I32
-fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int): void
-fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float): void
+fun bufn_get32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i)):<> I32
+fun bufn_set32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: int):<!wrt> void
+fun bufn_set_f32{n:nat}{i:nat | 4 * i + 4 <= n}(b: !BufN(n), i: int(i), v: float):<!wrt> void
 (* C ABI exit for C functions that fill the buffer (capacity passed with it). *)
-fun bufn_ptr{n:nat}(b: !BufN(n)): ptr
+fun bufn_ptr{n:nat}(b: !BufN(n)):<> ptr
 (* Switch a buffer variable to its indexed view in place and back, so code that
    holds &Buf can use proven indices for a scope: no copy, no allocation. *)
-fun buf_index_var(b: &Buf >> BufN(n)): #[n:nat | n <= SZ_MAX] void
-fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf): void
+fun buf_index_var(b: &Buf >> BufN(n)):<> #[n:nat | n <= SZ_MAX] void
+fun buf_unindex_var{n:nat}(b: &BufN(n) >> Buf):<> void
 (* The same switch on a borrowed owner (a !Buf argument): a function that borrows the
    buffer indexes it for a scope and hands it back as it got it. *)
-fun buf_index_borrow(b: !Buf >> BufN(n)): #[n:nat | n <= SZ_MAX] void
-fun buf_unindex_borrow{n:nat}(b: !BufN(n) >> Buf): void
+fun buf_index_borrow(b: !Buf >> BufN(n)):<> #[n:nat | n <= SZ_MAX] void
+fun buf_unindex_borrow{n:nat}(b: !BufN(n) >> Buf):<> void
 (* Grow an indexed owner so that need <= its new capacity m (never below the
    old one); the length and the bytes are kept. A need past SZ_MAX ends the process. *)
 fun bufn_reserve{n,k:nat}(
@@ -178,11 +178,16 @@ fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): vo
 fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
-fun byte_nat(b: byte): [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
+fun byte_nat(b: byte):<> [v:nat | v < 256] int(v) = "mac#anth_byte_nat"
+(* The low byte of an int / of a uint: the prelude's own C cast (atspre_int2byte, atspre_uint2byte, the
+   functions behind int2byte0 / uint2byte0), declared without effects here because the prelude's
+   int2byte0 / uint2byte0 carry no effect annotation; the writers below are :<!wrt> through them. *)
+fun byte_of_int(v: int):<> byte = "mac#atspre_int2byte"
+fun byte_of_uint(u: uint):<> byte = "mac#atspre_uint2byte"
 (* The word read by a C int: 32 bits (tools/lint/tcb.toml, c_int_is_32_bits), so an I32. *)
-fun mem_i32(p: ptr, n: int, i: int): I32 = "mac#anth_mem_i32"
+fun mem_i32(p: ptr, n: int, i: int):<> I32 = "mac#anth_mem_i32"
 fun mem_set_i32(p: ptr, n: int, i: int, v: int): void = "mac#anth_mem_set_i32"
-fun mem_set_f32(p: ptr, n: int, i: int, v: float): void = "mac#anth_mem_set_f32"
+fun mem_set_f32(p: ptr, n: int, i: int, v: float):<!wrt> void = "mac#anth_mem_set_f32"
 fun ptr_string(p: ptr): string = "mac#anth_ptr_string"
 fun u_zero(): uint
 fun u_of(n: int): uint

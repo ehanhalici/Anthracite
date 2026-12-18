@@ -37,17 +37,17 @@ assume BufN(n) = Buf_(n)
 
 (* little-endian 32-bit word at byte offset 4*i (x86 native layout) *)
 
-fun word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
+fn word_put_at{l:addr}{n:nat | n <= SZ_MAX}{i:nat | 4 * i + 4 <= n}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     i: int(i),
     v: int
-): void = let
+):<!wrt> void = let
     val u = g0int2uint_int_uint(v)
-    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i), uint2byte0(u))
-    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 1), uint2byte0(g0uint_lsr(u, 8)))
-    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 2), uint2byte0(g0uint_lsr(u, 16)))
-    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 3), uint2byte0(g0uint_lsr(u, 24)))
+    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i), byte_of_uint(u))
+    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 1), byte_of_uint(g0uint_lsr(u, 8)))
+    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 2), byte_of_uint(g0uint_lsr(u, 16)))
+    val () = arrayptr_set_at(A, g1int2uint_int_size(4 * i + 3), byte_of_uint(g0uint_lsr(u, 24)))
 in
 end
 
@@ -523,7 +523,7 @@ implement bufn_get(b, i) =
 implement bufn_set(b, i, v) =
     case+ b of
     | @BUF(A, cap, len) => let
-            val () = arrayptr_set_at(A, g1int2uint_int_size(i), int2byte0(v))
+            val () = arrayptr_set_at(A, g1int2uint_int_size(i), byte_of_int(v))
         in
             fold@(b)
         end
