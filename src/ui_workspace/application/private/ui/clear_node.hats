@@ -31,12 +31,16 @@ end
 
 fun clear_go(ts: Tabs, idx: int, go: Toggle): Tabs = if is_on(go) then clear_node(ts, idx) else ts
 
-fun toggle_go(ts: Tabs, idx: int, ni: int, is_alt: bool, go: Toggle): Tabs =
+(* How far a fold toggle reaches: the node alone, or the node and every node below it. *)
+datatype ToggleDepth =
+    | ToggleShallow
+    | ToggleDeep
+
+fun toggle_go(ts: Tabs, idx: int, ni: int, depth: ToggleDepth, go: Toggle): Tabs =
     if is_on(go) then (
-        if is_alt then
-            tabs_toggle_deep(ts, idx, ni)
-        else
-            tabs_toggle(ts, idx, ni)
+        case+ depth of
+        | ToggleDeep() => tabs_toggle_deep(ts, idx, ni)
+        | ToggleShallow() => tabs_toggle(ts, idx, ni)
     ) else
         ts
 

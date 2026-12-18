@@ -161,10 +161,11 @@ fun motion_editor_drag(
     val lh = font_line_h(f)
     val doc_top = doc_top_y_of(s)
     val doc_oy = pane_content_top_y(f, r, s.tabs, idx, ox, half, doc_top, lh)
-    var hiti: int = ~1
+    (* why: written by the click walk only; nothing reads it here *)
+    var hiti: int = 0
     val embedded = cache_embed_selection_active(s.cache)
     val moved = ige(px_apart(x, s.downx), 5) orelse ige(px_apart(y, s.downy), 5)
-    val rel_y = isub(y, arith_sub(doc_oy, s.tb_h))
+    val rel_y = arith_sub(y, arith_sub(doc_oy, px_nat_of_any(s.tb_h)))
     val selected =
         if embedded andalso moved then
             tabs_embed_select(
@@ -669,7 +670,8 @@ in
             else
                 0
         val old_len = tabs_len(s.tabs)
-        var target_act: int = ~1
+        (* why: every navigation path writes the target (~1 when no tab opens) *)
+        var target_act: int = 0
         val ts0 = s.tabs
         val () = s.tabs := TNil()
         (* what opens is found from the caret: it goes to the start of what was pressed *)

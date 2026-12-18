@@ -612,6 +612,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   Sekme döngüsü (`cycle_next`/`cycle_prev`) ve yeniden sıralama (`reorder_index`) adımları,
   onları koruyan karşılaştırma 64 bitte alınarak kanıtlı; kırpma yok.
 
+- A7 application (bayraklar): `toggle_go`'nun `is_alt` bool'u `ToggleDepth` (ToggleShallow |
+  ToggleDeep) verisi, `app_record_make`'in `sp`/`side_open` bool'ları `Toggle`/`Sidebar` oldu.
+  Tıklama yürüyüşünün yazıp kimsenin okumadığı `hiti` ve her gezinme yolunun yazdığı `target_act`
+  0 ile başlar; `pane_start_x`'te göreli y `px_nat_of_any(s.tb_h)` ile tipli çıkarma. Davranış aynı.
+  `flag_params` application 2 → 0, `untyped_local_sentinels` 3 → 1, `plain_arith_calls` 1 → 0.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
