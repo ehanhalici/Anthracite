@@ -12,8 +12,14 @@ fun fresh{n:nat | n <= SZ_MAX}(
     case+ font_span_make(f, assets, b, length, options) of
     | ~FontSpanRejected(error) => Some_vt(error)
     | ~FontSpanAccepted(layout) => let
-            var key = buf_make(length)
-            val () = buf_append_at(key, b, 0, length)
+            var key: Buf = buf_make(length)
+            val () = buf_index_borrow(b)
+            val () =
+                if length <= bufn_capacity(b) then
+                    buf_append_range(key, b, 0, length)
+                else
+                    ()
+            val () = buf_unindex_borrow(b)
             val old = slot
             val tail = font_text_cache_retain_sized(old, 127, 262144 - length)
             val () = slot := Some_vt(FontTextCache(key, layout, options.scale.yPpem, tail))

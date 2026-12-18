@@ -377,7 +377,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
-"src/data_font/text" = 2
 "src/ui_workspace/visual" = 1
 
 # ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors

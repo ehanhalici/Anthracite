@@ -210,10 +210,10 @@ fun merge
         )
     end
 
-(* The segment [base, finish) must lie inside all four tables: the flags (finish < their count), the advances
-   (4 * finish + 4 <= their bytes) and the local tables of its own length; a range that does not fit is a broken
-   segmentation (false). *)
-fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911}(
+(* The segment [base, finish) must lie inside the whole tables: the flags (finish < their count) and the advances
+   (4 * finish + 4 <= their bytes); a range that does not fit is a broken segmentation (false). The local tables
+   are the segment's own, of its length (their type). *)
+fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911; j - b + 1 <= e; 4 * (j - b) + 4 <= g}(
     flags: !BufN(c),
     advances: !BufN(d),
     local_flags: !BufN(e),
@@ -227,27 +227,23 @@ fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911}(
         false
     else let
         val span = arith_sub(finish, base)
+        val () = merge(
+            span,
+            flags,
+            advances,
+            local_flags,
+            local_advances,
+            base,
+            bufn_get32(advances, base),
+            1
+        )
     in
-        if arith_add(span, 1) > bufn_capacity(local_flags) then
-            false
-        else if arith_add(arith_mul(4, span), 4) <= bufn_capacity(local_advances) then let
-            val () = merge(
-                span,
-                flags,
-                advances,
-                local_flags,
-                local_advances,
-                base,
-                bufn_get32(advances, base),
-                1
-            )
-        in
-            true
-        end else
-            false
+        true
     end
 
-fun segment_tables{L,s:nat | L <= 536870910}(
+(* The segment's bytes are copied from the source only when they lie inside its capacity (the test the
+   unindexed copy made); a range past it copies nothing, as that copy did. *)
+fun segment_tables{L,s:nat | L <= 536870910; s <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -256,8 +252,15 @@ fun segment_tables{L,s:nat | L <= 536870910}(
     seg_len: int(L),
     options: FontSpanOptions
 ): WrapTablesOf(L) = let
-    var segment = buf_make(max(1, seg_len))
-    val () = buf_append_at(segment, source, start, seg_len)
+    var segment: Buf = buf_make(max(1, seg_len))
+    val () = buf_index_borrow(source)
+    val () =
+        if arith_add(start, seg_len) <= bufn_capacity(source) then let
+            val () = buf_append_range(segment, source, start, seg_len)
+        in
+            buf_unindex_borrow(source)
+        end else
+            buf_unindex_borrow(source)
     val error = font_text_cache_prepare(cache, f, assets, segment, seg_len, options)
     val result = (
         case+ error of
@@ -269,7 +272,7 @@ in
     result
 end
 
-fun merged_segment{c,d,L,b,j:nat | b < j; c <= 536870911}(
+fun merged_segment{c,d,b,j:nat | b < j; c <= 536870911}{L:nat | L == j - b}(
     flags: !BufN(c),
     advances: !BufN(d),
     part: WrapTablesOf(L),
@@ -286,7 +289,7 @@ end
 
 (* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false).
    The segment ends past its start (the scan starts at base + 1), so its length is positive. *)
-fun segment_step{c,d,b,j:nat | b < j; c <= 536870911}(
+fun segment_step{c,d,b,j:nat | b < j; c <= 536870911; b <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
