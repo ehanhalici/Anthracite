@@ -68,6 +68,7 @@ RULES = {
     "ATS033": "use of a plain-int kind name of foundation/int_kinds.sats above the frozen per-module count",
     "ATS034": "buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C) above the frozen per-module count",
     "ATS036": "unjustified val _ = discard, run-time abort/narrowing call or error constructor mapped to a constant above the frozen per-module count",
+    "ATS038": "fun/fn declaration in the pure core without an effect annotation (:<> when pure, else its effects named, :<!wrt> ...) above the frozen per-module count",
     "ATS037": "prelude arrayptr_* storage call (make/free/encode/copy...) outside src/mem_array.hats and the Buf owner src/mem.dats (typed arrays go through mem_array_*)",
     "ATS035": "exception/ratchet table grew against HEAD (--staged only; a new table comes only with its rule code, frozen at the real count; an existing ratchet table re-freezes upward only in a commit that changes the rule code and no ATS source)",
 }
@@ -823,7 +824,7 @@ def rule_ratchets(src: Source, cfg: Config, report: Report) -> None:
             report.add_at(src.path, 1, rule, f"{count} > frozen {frozen} ({RULES[rule]})")
 
 
-# Per-module ratchets (ATS024-ATS034, ATS036) ---------------------------------
+# Per-module ratchets (ATS024-ATS034, ATS036, ATS038) ---------------------------
 # Counted over src/ only, comments and strings blanked, summed per module (ats_modules.module_of:
 # the directory, cut at private/). The table holds today's count of each module; a count above
 # it fails, and a count below it fails too until the row is lowered, so every table equals the
@@ -1205,6 +1206,47 @@ def _ignored_signals(src: Source, ctx: dict) -> int:
     return _justified(src, DISCARD, "(*") + len(ABORT_CALL.findall(src.code)) + len(error_to_constant(src))
 
 
+# ATS038: a function declared without an effect annotation. ATS2 checks every declared effect
+# set (a :<> body that logs, allocates or calls an unannotated function is a type error), so the
+# annotation is a proof of purity; a declaration without one has every effect. Counted: fun / fn /
+# fnx / and declarations with a parameter list (column 0 or local, extern fun included, .sats
+# faces and C bindings too) whose result annotation `(...):` is not followed by `<` (or that has
+# no result annotation). Not counted: implement (it takes the effects of its declaration), proof
+# functions (prfun / prfn are total and pure by kind), lambdas.
+EFFECT_DECL = re.compile(r"(?m)^[ \t]*(?:extern[ \t]+)?(?:fun|fn|fnx|and)\b\s*(?:\{[^{}]*\}\s*)*"
+                         r"[A-Za-z_][A-Za-z0-9_']*")
+EFFECT_STOP = re.compile(r"(?m)^[ \t]*(?:extern[ \t]+)?(?:fun|fn|fnx|and|implement|implmnt|prfun|prfn|val|var"
+                         r"|typedef|vtypedef|datatype|datavtype|dataprop|dataview|staload|#include|#define"
+                         r"|macdef|local|in|end|absvtype|abstype|stadef|overload|symintr)\b")
+
+
+def effect_annotated(code: str, start: int) -> bool:
+    """The header from start (just after a declaration's name) carries `:<...>` after its last
+    parameter list: the first depth-0 `:` that follows a `)`, before the body's `=` or the next
+    declaration."""
+    eol = code.find("\n", start)
+    stop = EFFECT_STOP.search(code, eol + 1) if eol >= 0 else None
+    end = stop.start() if stop else len(code)
+    depth = 0
+    for k in range(start, end):
+        ch = code[k]
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif depth == 0 and ch == "=" and code[k - 1] not in "<>=!:-" and code[k + 1:k + 2] not in ("<", ">", "="):
+            return False
+        elif depth == 0 and ch == ":" and code[start:k].rstrip().endswith(")"):
+            return code[k + 1:].lstrip(" \t").startswith("<")
+    return False
+
+
+def _unannotated_effects(src: Source, ctx: dict) -> int:
+    code = src.code
+    return sum(1 for m in EFFECT_DECL.finditer(code)
+               if PARAMS.match(code, m.end()) and not effect_annotated(code, m.end()))
+
+
 def dir_context(files: dict, sources: list) -> dict:
     """Per-check facts the counters share: the plain-int kind names of int_kinds.sats and the
     implements' branches on their parameters (ATS029, declared half)."""
@@ -1227,6 +1269,7 @@ DIR_RATCHETS = [
     DirRatchet("ATS033", "int_kind_uses", _int_kind_uses),
     DirRatchet("ATS034", "range_copies", _calls("ATS034")),
     DirRatchet("ATS036", "ignored_signals", _ignored_signals, _not_airlock),
+    DirRatchet("ATS038", "unannotated_effects", _unannotated_effects, _pure),
 ]
 
 

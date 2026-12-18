@@ -414,6 +414,26 @@ class Rules(unittest.TestCase):
         self.assertEqual(mods("val () = buf_copy_range(d, 0, s, 0, n)\n", "ATS034"), ["src/zz"])
         self.assertEqual(mods("fun buf_copy_range(d: !Buf, n: int): void\nval () = bufn_copy(d, s)\n", "ATS034"), [])
 
+    def test_unannotated_effects(self):
+        # ATS038: a pure-core declaration without an effect annotation (none, or no result type).
+        for bare in ("fun f(x: int): int = x\n", "fn f(x: int) = x\n", "extern fun f(x: int): int\n",
+                     "fun f{n:nat}(\n    x: int(n)\n): int(n) =\n    x\n", "fun{a:t@ype} f(x: a): a = x\n",
+                     "implement g() = let\n    fn h(x: int): int = x\nin\n    h(1)\nend\n"):
+            self.assertEqual(mods(bare, "ATS038"), ["src/zz"], bare)
+        self.assertEqual(mods('fun c(x: int): int = "mac#c"\nfun d(): void\n', "ATS038", path="src/zz/a.sats"),
+                         ["src/zz"])
+        # :<> and named effects are annotations; implement, proofs and lambdas are not declarations here.
+        for ok in ("fun f(x: int):<> int = x\n", "fn f(x: int):<!wrt> void = ()\n",
+                   "fun f{n:nat}(\n    x: int(n)\n):<> int(n) =\n    x\n", "implement f(x) = x\n",
+                   "prfn lemma(): void = ()\n", "fun g(f: int -<cloref1> int):<> int = f(0)\n",
+                   "val k = lam (x: int): int => x\n", "fun f(x: int)\n:<> int = x\n"):
+            self.assertEqual(mods(ok, "ATS038"), [], ok)
+        self.assertEqual(mods('fun c(x: int):<> int = "mac#c"\nfun d():<> void\n', "ATS038",
+                              path="src/zz/a.sats"), [])
+        # Only the pure core: the shell and the capability owners have effects by design.
+        self.assertEqual(mods("fun f(x: int): int = x\n", "ATS038", path="src/core_runtime/kernel/k.dats"), [])
+        self.assertEqual(mods("fun f(x: int): int = x\n", "ATS038", path="src/m.dats"), [])
+
     def test_dir_ratchet_lowering_is_required(self):
         # A frozen module whose count fell must lower its row (the table equals the tree).
         frozen = dict(CFG.dir_ratchets["ignored_signals"])
