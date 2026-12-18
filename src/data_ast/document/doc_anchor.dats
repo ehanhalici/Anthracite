@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 #include "foundation/ascii_scan.hats"
 #include "data_ast/span_last_byte.hats"
 staload "mem.sats"
@@ -151,8 +153,8 @@ in
     v
 end
 
-(* The stack length in bytes, as a natural number: read from the indexed view. *)
-fun stack_len(stack: &Buf >> _): [l:nat] int(l) = let
+(* The stack length in bytes, a size: read from the indexed view. *)
+fun stack_len(stack: &Buf >> _): Sz = let
     val () = buf_index_var(stack)
     val [l:int] l = bufn_len(stack)
     val () = buf_unindex_var(stack)
@@ -266,7 +268,7 @@ fun owner_advance_from{n,t:nat}(
 
 (* Walk the n stack words: word i < n is proven (4*n <= c is checked once in
    owner_choose_open). A stored node that is not in the table is ~2 (no owner). *)
-fun owner_choose{n,t:nat}{c,k:nat | 4 * k <= c}{i:nat | i <= k} .<k-i>. (
+fun owner_choose{n,t:nat}{c,k:nat | 4 * k <= c; c <= SZ_MAX}{i:nat | i <= k} .<k-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     stack: !BufN(c),
@@ -376,7 +378,7 @@ in
 end
 
 (* Entry words at..at+5 (6 words = 24 bytes); capacity c holds them. *)
-fun put_entry{c,a:nat | 4 * a + 24 <= c}(
+fun put_entry{c,a:nat | 4 * a + 24 <= c; c <= SZ_MAX}(
     index: !BufN(c),
     at: int(a),
     entry: AnchorEntry
@@ -456,6 +458,7 @@ fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= nn then
         ()
     else let
+        prval () = doc_bounds(d)
         val () =
             if is_heading(doc_node_kind_at(d, i)) then let
                 val start = doc_node_cstart_at(d, i)
@@ -502,7 +505,7 @@ fun index_prepare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), index: &Buf >> _): void =
 
 (* The label occupies l bytes of the anchor text at offset o (o + l <= its length m);
    the document bytes s..s+l-1 are below its length t. *)
-fun label_equal{n,t:nat}{a,o,l,s:nat | o + l <= a; s + l <= t} .<l>. (
+fun label_equal{n,t:nat}{a,o,l,s:nat | o + l <= a; s + l <= t; a <= SZ_MAX} .<l>. (
     left: int(l),
     d: !DocOf(n, t),
     anchor: !BufN(a),
@@ -511,20 +514,23 @@ fun label_equal{n,t:nat}{a,o,l,s:nat | o + l <= a; s + l <= t} .<l>. (
 ): bool =
     if left = 0 then
         true
-    else
+    else let
+        prval () = doc_bounds(d)
+    in
         ieq(doc_byte_at(d, source), bufn_get(anchor, query))
             andalso label_equal(left - 1, d, anchor, source + 1, query + 1)
+    end
 
 (* Entry e of count: words 1+6e..6+6e (header word first); 4*(1+6*count) <= c is
    checked once in index_find_open, so every entry word is proven. *)
-fun entry_word{c,n:nat | 4 * (1 + 6 * n) <= c}{e:nat | e < n}{f:nat | f < 6}(
+fun entry_word{c,n:nat | 4 * (1 + 6 * n) <= c; c <= SZ_MAX}{e:nat | e < n}{f:nat | f < 6}(
     index: !BufN(c),
     count: int(n),
     e: int(e),
     field: int(f)
 ): int = bufn_get32(index, 1 + 6 * e + field)
 
-fun label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m}(
+fun label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(n, t),
     anchor: !BufN(a),
     m: int(m),
@@ -554,7 +560,7 @@ end
 
 fun index_find
     {nD1,tD1:nat}
-    {c,n,a,m,o:nat | 4 * (1 + 6 * n) <= c; m <= a; o <= m}
+    {c,n,a,m,o:nat | 4 * (1 + 6 * n) <= c; c <= SZ_MAX; m <= a; o <= m; a <= SZ_MAX}
     {e:nat | e <= n}
     .<n-e>.
 (
@@ -589,10 +595,28 @@ fun index_find
 
 (* The entries behind the header word of an index of w words (none when the
    header is absent). *)
-fun index_entries{w:nat}(w: int(w)): [c:nat] int(c) =
-    if w >= 1 then (w - 1) / ANCHOR_ENTRY_WORDS else 0
+fn index_entries{w:nat}(w: int(w)): [c:nat | 6 * c < w || c == 0] int(c) =
+    if w >= 1 then let
+        prval [q:int,r:int] pdm = divmod_istot{w - 1,6}()
+        prval () = divmod_mul_elim(pdm)
+        prval pq = divmod_elim(pdm)
+        prval () = mul_elim(pq)
+    in
+        arith_ndiv(w - 1, ANCHOR_ENTRY_WORDS)
+    end else
+        0
 
-fun index_find_open{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m}(
+(* The whole words of a length of l bytes. *)
+fn index_words{l:nat}(l: int(l)): [w:nat | 4 * w <= l] int(w) = let
+    prval [q:int,r:int] pdm = divmod_istot{l,4}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval () = mul_elim(pq)
+in
+    arith_ndiv(l, WORD32_BYTES)
+end
+
+fun index_find_open{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     index: &Buf >> _,
     anchor: !BufN(a),
@@ -602,7 +626,7 @@ fun index_find_open{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m}(
 ): AnchorTarget = let
     val () = buf_index_var(index)
     val [l:int] l = bufn_len(index)
-    val count = index_entries(l / WORD32_BYTES)
+    val count = index_entries(index_words(l))
     val () = bufn_reserve(index, 4 * (1 + 6 * count))
     val target = index_find(d, index, count, anchor, m, offset, kind, 0)
     val () = buf_unindex_var(index)
@@ -620,7 +644,7 @@ in
     c
 end
 
-fun find_with{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m}(
+fun find_with{nD1,tD1:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     anchor: !BufN(a),
     m: int(m),
@@ -635,7 +659,7 @@ in
     target
 end
 
-fun resolve_nonempty{nD1,tD1:nat}{a,m:pos | m <= a}(
+fun resolve_nonempty{nD1,tD1:nat}{a,m:pos | m <= a; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     anchor: !BufN(a),
     m: int(m)
@@ -645,7 +669,7 @@ fun resolve_nonempty{nD1,tD1:nat}{a,m:pos | m <= a}(
     else
         find_with(d, anchor, m, 0, ANCHOR_HEADING)
 
-fun resolve_text{nD1,tD1:nat}{a,m:nat | m <= a}(
+fun resolve_text{nD1,tD1:nat}{a,m:nat | m <= a; a <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     anchor: !BufN(a),
     m: int(m)
