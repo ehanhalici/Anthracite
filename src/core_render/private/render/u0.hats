@@ -1,6 +1,6 @@
 fun u0(): uint = u_zero()
 
-fun gl_batch_bind(vao: uint, vbo: uint, nbytes: int): void = let
+fun gl_batch_bind(vao: uint, vbo: uint, nbytes: Sz): void = let
     val () = glBindVertexArray(vao)
     val () = glBindBuffer(GL_ARRAY_BUFFER, vbo)
     val () = glBufferData(GL_ARRAY_BUFFER, anth_i2lint(nbytes), the_null_ptr, GL_DYNAMIC_DRAW)
@@ -109,7 +109,7 @@ in
     buf_free(s.batch)
 end
 
-fun shade_code(m: Shade): int =
+fun shade_code(m: Shade): [r:int | ~1 <= r; r <= 2] int(r) =
     case+ m of
     | ShadeNone() => ~1
     | ShadeSolid() => 0
@@ -118,7 +118,7 @@ fun shade_code(m: Shade): int =
 
 fun is_shade(a: Shade, b: Shade): bool = shade_code(a) = shade_code(b)
 
-fun gl_airlock_upload_batch(vao: uint, vbo: uint, batch: !Buf, nvert: int): void = let
+fun gl_airlock_upload_batch(vao: uint, vbo: uint, batch: !Buf, nvert: VertexCount): void = let
     val () = glBindVertexArray(vao)
     val () = glBindBuffer(GL_ARRAY_BUFFER, vbo)
 in
@@ -192,7 +192,7 @@ fun bind_mode(r: !Rend, mode: Shade, tex: uint): void =
 
 (* Vertex number v occupies words 8v .. 8v+7: the batch grew to 32 * (v + 1)
    bytes (bufn_reserve), so every word is proven inside the capacity. *)
-fun put_vertex{c,v:nat | 32 * (v + 1) <= c}(
+fun put_vertex{c,v:nat | v < RENDER_BATCH_MAX_VERTICES; 32 * (v + 1) <= c}(
     b: !BufN(c),
     vi: int(v),
     x: float,
@@ -215,11 +215,9 @@ fun put_vertex{c,v:nat | 32 * (v + 1) <= c}(
 in
 end
 
-(* nvert only starts at 0 and grows by one, so a negative count is a broken
-   renderer invariant: the vertex is dropped with a visible reject line. *)
 fun put_vertex_open(
     b: &Buf >> _,
-    n: int,
+    vi: VertexCount,
     x: float,
     y: float,
     cr: float,
@@ -229,27 +227,27 @@ fun put_vertex_open(
     u: float,
     v: float
 ): void = let
-    val vi = airlock_int(n)
+    val () = buf_index_var(b)
+    val () = bufn_reserve(b, 32 * (vi + 1))
+    val () = put_vertex(b, vi, x, y, cr, cg, cb, ca, u, v)
 in
-    if vi >= 0 then let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, 32 * (vi + 1))
-        val () = put_vertex(b, vi, x, y, cr, cg, cb, ca, u, v)
-    in
-        buf_unindex_var(b)
-    end else
-        println!("event=render_push status=rejected reason=negative_vertex_count")
+    buf_unindex_var(b)
 end
 
-(* A full batch is flushed first (nvert is 0 afterwards), then the vertex is
-   written at the current count: no retry, so no recursion. *)
-fun push_full(r: !Rend): void =
+(* Where the next vertex goes: a full batch is flushed first (nvert is 0 afterwards), then the
+   vertex is written at the current count: no retry, so no recursion. *)
+fun push_slot(r: !Rend): [v:nat | v < RENDER_BATCH_MAX_VERTICES - 1] int(v) =
     case+ r of
     | @REND(s) => let
-            val full = s.nvert >= RENDER_BATCH_MAX_VERTICES - 1
+            val n = s.nvert
             val () = fold@(r)
         in
-            if full then rend_flush(r) else ()
+            if n >= RENDER_BATCH_MAX_VERTICES - 1 then let
+                val () = rend_flush(r)
+            in
+                0
+            end else
+                n
         end
 
 fun push(
@@ -263,17 +261,24 @@ fun push(
     u: float,
     v: float
 ): void = let
-    val () = push_full(r)
+    val slot = push_slot(r)
 in
     case+ r of
     | @REND(s) => let
-            val n = s.nvert
-            val () = put_vertex_open(s.batch, n, x, y, cr, cg, cb, ca, u, v)
-            val () = s.nvert := n + 1
+            val () = put_vertex_open(s.batch, slot, x, y, cr, cg, cb, ca, u, v)
+            val () = s.nvert := slot + 1
         in
             fold@(r)
         end
 end
+
+(* The float of an integer sum or difference, taken in double: both operands are exact in a
+   double, so the result is the one of the int operation without its overflow. *)
+fun f_sum(a: int, b: int): float = anth_d2f(n_i2d(a) + n_i2d(b))
+
+fun f_sum3(a: int, b: int, c: int): float = anth_d2f(n_i2d(a) + n_i2d(b) + n_i2d(c))
+
+fun f_diff(a: int, b: int): float = anth_d2f(n_i2d(a) - n_i2d(b))
 
 fun i2f(i: int): float = anth_d2f(n_i2d(i))
 
@@ -337,8 +342,8 @@ in
         r,
         i2f(x),
         i2f(y),
-        i2f(x + w),
-        i2f(y + h),
+        f_sum(x, w),
+        f_sum(y, h),
         gl_rf(c_top),
         gl_gf(c_top),
         gl_bf(c_top),

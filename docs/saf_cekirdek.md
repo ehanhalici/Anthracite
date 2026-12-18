@@ -695,6 +695,22 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `flag.sats toggle_of(bool)` (bool→Toggle dönüştürücüsünün kendisi), `workers.sats` iki bayrak (uygulama
   kernel/workers.dats'ta), `mem_live` (kernel `thread_stats_live` düz `int`), `anth_iand` StoredWord,
   `main0` `exit(1)` (bilinçli, tek çıkış).
+- A8 `src/core_platform`, `src/core_render`, `src/effect`: `platform.dats` strict. X11 ve poll(2)
+  sayıları (`XPending`, `poll`, seçim özelliği uzunluğu) `x_answer` kapısından bir kez okunur
+  (`int_of_llint(llint_of_any_int(..))`, `checked_*` ve `airlock_int` yok); aralık dışı değer eskisi gibi
+  `event=int_range` günlüğüyle en yakın değere iner. Sonucu işe yaramayan Xlib çağrıları
+  (`x_close`, `x_destroy`, `x_free`, `x_flush`, `x_store_name`, `x_map`, `x_sync`,
+  `x_make_current_drop`; C yüzü `int` kalır, `c_bindings` void'i reddeder) `x_done` ile adıyla
+  tüketilir: `val _ =` kalmadı. `open_display` yeniden deneme sayısını tipte
+  taşır (`k + a == OPEN_ATTEMPTS + 1`). `core_render` strict: toplu çizimdeki köşe sayısı
+  `VertexCount` (`< 4096`; `push_slot` dolu partiyi boşaltıp 0 verir, `nvert` negatif günlüğü
+  ulaşılamaz olduğundan kalktı), `render_clip_intersection` kesişim uzunluğu 64 bitte kanıtlı
+  (`clip_overlap`: sonuç iki uzunluktan küçüktür, `airlock_i32` yok), float dönüşümlerindeki int
+  toplam ve farklar double'da alınır (`f_sum`, `f_diff`; iki operand da double'da tam, sonuç int
+  taşmasından arındırılmış aynı değer). `need_path_of` `buf_append_whole` ile kopyalar. Kalanlar:
+  bayrak parametreleri `plat_own/plat_owns/plat_paste` çağıranları core_runtime ve application'da,
+  `clip_apply`'in iki `isub`'ı için `rend_begin`/`rend_clip_push` sınırlı `Px` ister,
+  `ingress_reject_in` günlüğü `effect`'ten ingress'e taşınmalı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

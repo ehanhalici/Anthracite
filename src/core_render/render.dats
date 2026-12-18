@@ -2,11 +2,14 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 #include "core_render/render_layout.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"
@@ -14,6 +17,11 @@ staload "foundation/instant.sats"
 staload "core_runtime/performance.sats"
 
 #define RENDER_BATCH_MAX_VERTICES 4096
+
+(* The vertices waiting in the batch: fewer than a full batch, because push flushes before the
+   last slot is taken. *)
+typedef VertexCount = [n:nat | n < RENDER_BATCH_MAX_VERTICES] int(n)
+
 #define RENDER_CLIP_INITIAL_BYTES 256
 
 datavtype Rend_ =
@@ -37,7 +45,7 @@ datavtype Rend_ =
         rect_loc_params = int,
         batch = Buf,
         clips = Buf,
-        nvert = int,
+        nvert = VertexCount,
         mode = Shade,
         tex = uint,
         vw = int,

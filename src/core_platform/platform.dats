@@ -11,7 +11,60 @@ staload "foundation/pixel.sats"
 staload "core_platform/x11_events.sats"
 staload "airlock.sats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 #include "foundation/checked_ix.hats"
+staload "foundation/arith.sats"
+
+(* The one gate of the numbers X11 and poll(2) answer: an int is read here, once, where it
+   enters typed code, and the caller's face states the range it needs. A value outside that
+   range is a broken producer, logged as event=int_range (checked_ix.hats) and answered with
+   the nearest value inside it. *)
+fn x_answer(x: int):<> I32 = int_of_llint(llint_of_any_int(x))
+
+(* The int status of an Xlib call that has no outcome to act on (XDestroyWindow, XFree, XFlush,
+   XCloseDisplay and the like answer success; a failed request arrives through the error handler,
+   x_err_install): consumed here, by name. *)
+fn x_done(status: int): void = (* no outcome in the status: errors arrive by the handler *)
+    seen_int(status)
+
+(* 0 <= x. *)
+fn x_count(site: string, x: int): [r:nat] int(r) = let
+    val i = x_answer(x)
+in
+    if i >= 0 then
+        i
+    else let
+        val () = int_range_rejected(site, x)
+    in
+        0
+    end
+end
+
+(* 0 <= x <= k. *)
+fn x_count_upto{k:nat}(site: string, x: int, k: int(k)): [r:nat | r <= k] int(r) = let
+    val i = x_count(site, x)
+in
+    if i <= k then
+        i
+    else let
+        val () = int_range_rejected(site, x)
+    in
+        k
+    end
+end
+
+(* ~1 <= x: the failure sentinel ~1 or a natural count. *)
+fn x_poll_ready(x: int): [r:int | r >= ~1] int(r) = let
+    val i = x_answer(x)
+in
+    if i >= ~1 then
+        i
+    else let
+        val () = int_range_rejected("plat_wait", x)
+    in
+        ~1
+    end
+end
 
 implement event_of(n) =
     if n = EV_CLOSE then
@@ -89,7 +142,7 @@ fun plat_dead(): Plat =
     })
 
 fun plat_close_dead(dpy: ptr): Plat = let
-    val _ = x_close(dpy)
+    val () = x_done(x_close(dpy))
 in
     plat_dead()
 end
@@ -105,10 +158,18 @@ fun plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr): Plat = l
             x_destroy_ctx(dpy, ctx)
         else
             ()
-    val _ = x_destroy(dpy, win)
-    val _ = if ptr_isnot_null(vi) then x_free(vi) else 0
-    val _ = if ptr_isnot_null(list) then x_free(list) else 0
-    val _ = x_close(dpy)
+    val () = x_done(x_destroy(dpy, win))
+    val () =
+        if ptr_isnot_null(vi) then
+            x_done(x_free(vi))
+        else
+            ()
+    val () =
+        if ptr_isnot_null(list) then
+            x_done(x_free(list))
+        else
+            ()
+    val () = x_done(x_close(dpy))
 in
     plat_dead()
 end
@@ -122,7 +183,7 @@ fun plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint): 
     val targets = x_intern(dpy, "TARGETS", 0)
     val prop = x_intern(dpy, "ANTHRACITE_SEL", 0)
     val png = x_intern(dpy, "image/png", 0)
-    val _ = x_flush(dpy)
+    val () = x_done(x_flush(dpy))
 in
     PLAT(@{
         dpy = dpy,
@@ -158,11 +219,11 @@ fun plat_open_window(
     val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
     val win =
         x_create_window(dpy, root, visual, depth, 80, 60, PLAT_DEFAULT_W, PLAT_DEFAULT_H, cmap)
-    val _ = x_store_name(dpy, win, "Anthracite")
+    val () = x_done(x_store_name(dpy, win, "Anthracite"))
     val wm = x_intern(dpy, "WM_DELETE_WINDOW", 0)
     val () = x_wm(dpy, win, wm)
-    val _ = x_map(dpy, win)
-    val _ = x_sync(dpy, 0)
+    val () = x_done(x_map(dpy, win))
+    val () = x_done(x_sync(dpy, 0))
     val ctx = x_create_ctx(dpy, fb)
     val made = x_make_current(dpy, win, ctx)
 in
@@ -192,9 +253,12 @@ end
    a fraction of connections before sending the setup reply (EOF/ECONNRESET), which Xlib
    reports as a plain NULL. Each failed attempt and the final rejection are logged; the
    delay grows 25 ms per attempt, so a dead display is rejected after ~0.9 s. *)
-macdef OPEN_ATTEMPTS = 6
+#define OPEN_ATTEMPTS 6
 
-fun open_display{k:nat} .<k>. (left: int(k), attempt: int): ptr = let
+fun open_display{k:nat}{a:pos | k + a == OPEN_ATTEMPTS + 1} .<k>. (
+    left: int(k),
+    attempt: int(a)
+): ptr = let
     val dpy = x_open(the_null_ptr)
 in
     if ptr_isnot_null(dpy) then let
@@ -245,17 +309,21 @@ in
     if ptr_is_null(r.dpy) then
         ()
     else let
-        val _ = x_make_current_drop(r.dpy, zuli(), the_null_ptr)
+        val () = x_done(x_make_current_drop(r.dpy, zuli(), the_null_ptr))
         val () = x_close_im(r.im, r.ic)
         val () = x_destroy_ctx(r.dpy, r.ctx)
-        val _ = x_destroy(r.dpy, r.win)
-        val _ = if ptr_isnot_null(r.vi) then x_free(r.vi) else 0
-        val _ =
-            if ptr_isnot_null(r.list) then
-                x_free(r.list)
+        val () = x_done(x_destroy(r.dpy, r.win))
+        val () =
+            if ptr_isnot_null(r.vi) then
+                x_done(x_free(r.vi))
             else
-                0
-        val _ = x_close(r.dpy)
+                ()
+        val () =
+            if ptr_isnot_null(r.list) then
+                x_done(x_free(r.list))
+            else
+                ()
+        val () = x_done(x_close(r.dpy))
     in
         ()
     end
@@ -312,7 +380,7 @@ implement plat_pending(p) =
                 if x_sig_exit() = 1 then
                     0
                 else
-                    checked_nat("plat_pending", x_pending(r.dpy))
+                    x_count("plat_pending", x_pending(r.dpy))
             )
         in
             fold@(p);
@@ -322,14 +390,14 @@ implement plat_pending(p) =
 implement plat_wait(p, ms) =
     case+ p of
     | @PLAT(r) => let
-            val _ = x_flush(r.dpy)
+            val () = x_done(x_flush(r.dpy))
             val n: [r:int | r >= ~1] int(r) = (
                 if x_sig_exit() = 1 then
                     0
                 else if x_pending(r.dpy) > 0 then
                     1
                 else
-                    checked_or_neg1("plat_wait", x_poll(r.fd, ms))
+                    x_poll_ready(x_poll(r.fd, ms))
             )
         in
             fold@(p);
@@ -445,7 +513,7 @@ implement plat_reply(p, ev, data, n) =
 implement plat_read(p, ev, dst, cap) =
     case+ p of
     | @PLAT(r) => let
-            val n = checked_upto("plat_read", x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap), cap)
+            val n = x_count_upto("plat_read", x_sel_read(r.dpy, r.win, ev_atom2(ev), dst, cap), cap)
         in
             fold@(p);
             n

@@ -131,7 +131,7 @@ fun blur_restore(r: !Rend): void =
             fold@(r)
         end
 
-fun ratio(n: int, d: int): double = if d <= 0 then 0.0 else n_i2d(n) / n_i2d(d)
+fun ratio(n: double, d: int): double = if d <= 0 then 0.0 else n / n_i2d(d)
 
 implement rend_blur_rect(r, x, y, w, h, radius) =
     if w <= 0 orelse h <= 0 orelse radius <= 0 then
@@ -143,8 +143,8 @@ implement rend_blur_rect(r, x, y, w, h, radius) =
         val () = blur_info(r, tex, vw, vh)
         (* blur_draw draws the whole batch with the blur program: it holds the blur quad alone *)
         val () = rend_flush(r)
-        val vtop = ratio(vh - y, vh)
-        val vbottom = ratio(vh - (y + h), vh)
+        val vtop = ratio(n_i2d(vh) - n_i2d(y), vh)
+        val vbottom = ratio(n_i2d(vh) - (n_i2d(y) + n_i2d(h)), vh)
         val () = rend_quad(
             r,
             tex,
@@ -153,9 +153,9 @@ implement rend_blur_rect(r, x, y, w, h, radius) =
             y,
             w,
             h,
-            ratio(x, vw),
+            ratio(n_i2d(x), vw),
             vtop,
-            ratio(x + w, vw),
+            ratio(n_i2d(x) + n_i2d(w), vw),
             vbottom,
             col_white()
         )
@@ -177,10 +177,10 @@ fun rect_push_quad(
 ): void =
     push_quad(
         r,
-        i2f(x - pad),
-        i2f(y - pad),
-        i2f(x + w + pad),
-        i2f(y + h + pad),
+        f_diff(x, pad),
+        f_diff(y, pad),
+        f_sum3(x, w, pad),
+        f_sum3(y, h, pad),
         gl_rf(c_top),
         gl_gf(c_top),
         gl_bf(c_top),
@@ -189,10 +189,10 @@ fun rect_push_quad(
         gl_gf(c_bot),
         gl_bf(c_bot),
         gl_af(c_bot),
-        i2f(~pad),
-        i2f(~pad),
-        i2f(w + pad),
-        i2f(h + pad)
+        f_diff(0, pad),
+        f_diff(0, pad),
+        f_sum(w, pad),
+        f_sum(h, pad)
     )
 
 fun rect_draw(

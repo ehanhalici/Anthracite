@@ -293,7 +293,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [airlock_int_calls]
 "src" = 0
 "src/config" = 0
-"src/core_render" = 2
+"src/core_render" = 0
 "src/core_runtime" = 0
 "src/core_runtime/kernel" = 34
 "src/data_ast/document" = 29
@@ -342,7 +342,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [checked_narrowing]
 "src" = 1
 "src/config" = 0
-"src/core_platform" = 3
+"src/core_platform" = 0
 "src/data_font/opentype/position" = 2
 "src/data_font/text/span" = 1
 "src/data_text/bidi" = 3
@@ -353,7 +353,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
-"src/core_render" = 1
+"src/core_render" = 0
 "src/core_runtime" = 0
 "src/core_runtime/kernel" = 5
 "src/data_ast/document" = 2
@@ -463,7 +463,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config" = 0
 "src/data_ast/document" = 4
 "src/data_font/text" = 3
-"src/effect" = 1
+"src/effect" = 0
 "src/ingress" = 0
 "src/os" = 0
 "src/search/parallel" = 4
@@ -475,7 +475,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [ignored_signals]
 "src" = 1
 "src/config" = 0
-"src/core_platform" = 15
+"src/core_platform" = 0
 "src/core_runtime" = 0
 "src/core_runtime/kernel" = 25
 "src/data_ast/document" = 2

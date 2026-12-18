@@ -196,7 +196,9 @@ end
 
 implement need_path_of(src) = let
     var b = buf_make(arith_add(buf_len(src), 1))
-    val () = buf_append_at(b, src, 0, buf_len(src))
+    val () = buf_index_borrow(src)
+    val () = buf_append_whole(b, src)
+    val () = buf_unindex_borrow(src)
     val () = buf_terminate(b)
 in
     b

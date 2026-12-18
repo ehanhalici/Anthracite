@@ -28,8 +28,8 @@ fun x_open(name: ptr): ptr = "mac#XOpenDisplay"
 fun x_default_screen(dpy: ptr): int = "mac#XDefaultScreen"
 fun x_root(dpy: ptr, screen: int): ulint = "mac#XRootWindow"
 fun x_create_colormap(dpy: ptr, w: ulint, vis: ptr, alloc: int): ulint = "mac#XCreateColormap"
-(* Xlib status results are returned; callers that do not branch on them
-   discard them explicitly (val _ = ...). *)
+(* Xlib status results are returned (the C face has them); the calls whose status carries no
+   outcome are consumed by x_done in platform.dats. *)
 fun x_store_name(dpy: ptr, w: ulint, name: string): int = "mac#XStoreName"
 fun x_intern(dpy: ptr, name: string, only: int): ulint = "mac#XInternAtom"
 fun x_map(dpy: ptr, w: ulint): int = "mac#XMapWindow"

@@ -5,26 +5,65 @@ macdef RENDER_CLIP_Y = 1
 macdef RENDER_CLIP_WIDTH = 2
 macdef RENDER_CLIP_HEIGHT = 3
 
-fun clip_end(start: int, extent: int): llint =
-    (* clamp: a negative extent draws nothing: the clip end never precedes its start *)
-    g0int2int_int_llint(start) + g0int2int_int_llint(imax(0, extent))
+(* A plain int of a clip, indexed by its 32-bit range: the same value, read once where it enters
+   the typed intersection. *)
+fn clip_word(v: int):<> I32 = int_of_llint(llint_of_any_int(v))
 
-fun clip_extent(start: int, a: llint, b: llint): int = let
-    val finish = if a < b then a else b
-    val extent = finish - g0int2int_int_llint(start)
+(* The end of a clip along an axis, start + extent, in 64 bits. A negative extent draws nothing:
+   the clip end never precedes its start. *)
+fn clip_end{s,e:int | I32_MIN <= s; s <= I32_MAX; e <= I32_MAX}(
+    start: int(s),
+    extent: int(e)
+):<> [r:int | r == s + max(0,e)] llint(r) =
+    (* clamp: a negative extent draws nothing: the clip end never precedes its start *)
+    llint_add(llint_of_int(start), llint_of_int(max(0, extent)))
+
+(* The earlier of two ends. *)
+fn llint_earlier{a,b:int}(
+    a: llint(a),
+    b: llint(b)
+):<> [f:int | f <= a; f <= b; f == a || f == b] llint(f) = if a < b then a else b
+
+(* The length of the overlap of two clips along an axis, from the later start to the earlier end;
+   0 when they do not meet. It is at most either extent, so it is an int. *)
+fn clip_overlap
+    {ps,pe,cs,ce:int |
+        I32_MIN <= ps;
+        ps <= I32_MAX;
+        I32_MIN <= cs;
+        cs <= I32_MAX;
+        pe <= I32_MAX;
+        ce <= I32_MAX
+    }
+(
+    parent_start: int(ps),
+    parent_extent: int(pe),
+    child_start: int(cs),
+    child_extent: int(ce)
+):<> [r:nat | r <= I32_MAX] int(r) = let
+    val a = clip_end(parent_start, parent_extent)
+    val b = clip_end(child_start, child_extent)
+    val finish = llint_earlier(a, b)
+    val extent = llint_sub(finish, llint_of_int(max(parent_start, child_start)))
 in
-    if extent <= 0LL then 0 else airlock_i32(extent)
+    if extent <= 0LL then 0 else int_of_llint(extent)
 end
 
 implement render_clip_intersection(parent, child) = let
-    val x = imax(parent.x, child.x)
-    val y = imax(parent.y, child.y)
+    val px = clip_word(parent.x)
+    val py = clip_word(parent.y)
+    val pw = clip_word(parent.width)
+    val ph = clip_word(parent.height)
+    val cx = clip_word(child.x)
+    val cy = clip_word(child.y)
+    val cw = clip_word(child.width)
+    val ch = clip_word(child.height)
 in
     @{
-        x = x,
-        y = y,
-        width = clip_extent(x, clip_end(parent.x, parent.width), clip_end(child.x, child.width)),
-        height = clip_extent(y, clip_end(parent.y, parent.height), clip_end(child.y, child.height))
+        x = max(px, cx),
+        y = max(py, cy),
+        width = clip_overlap(px, pw, cx, cw),
+        height = clip_overlap(py, ph, cy, ch)
     }
 end
 
@@ -107,7 +146,7 @@ implement rend_clip_pop(r) = let
     val+ @REND(s) = r
     val () = clip_drop(s.clips)
     val () =
-        if igt(buf_len(s.clips), 0) then
+        if buf_len(s.clips) > 0 then
             clip_apply(s.vh, clip_top(s.clips, @{x = 0, y = 0, width = s.vw, height = s.vh}))
         else
             glDisable(GL_SCISSOR_TEST)
