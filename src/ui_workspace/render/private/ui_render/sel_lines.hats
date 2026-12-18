@@ -862,7 +862,7 @@ in
         ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, 8, Off, title, col_muted())
 end
 
-fun tab_pane_match(filter: int, tab_pane: !Buf, i: int): bool =
+fun tab_pane_match{i:int}(filter: int, tab_pane: !Buf, i: int(i)): bool =
     if filter < 0 then
         true
     else if i < buf_len(tab_pane) then

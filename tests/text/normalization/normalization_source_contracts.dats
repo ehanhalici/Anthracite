@@ -30,7 +30,7 @@ end
 
 fun bytes(value: string): Buf = let
     val size = c_strlen(value)
-    var result = buf_make((size + 1))
+    var result = buf_make(airlock_int(size + 1))
     val () = append_checked(result, value, size)
 in
     result

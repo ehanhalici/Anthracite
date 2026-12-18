@@ -12,7 +12,7 @@ staload "data_text/bidi/bidi_bracket_data.sats"
 #include "data_text/private/buf_slot.hats"
 
 (* The kind code of a row: 1 open, 2 close, ~1 for any other byte. *)
-fun kind_at(source: !Buf, p: int): [k:int | ~1 <= k; k <= 2] int(k) =
+fun kind_at{p:int}(source: !Buf, p: int(p)): [k:int | ~1 <= k; k <= 2] int(k) =
     case+ buf_peek(source, p) of
     | 111 => 1
     | 99 => 2

@@ -20,7 +20,7 @@ fun append_buffer(b: &Buf >> Buf, child: !Buf, index: int): void = let
     val at = isub(buf_len(b), 8)
     val () = ot_fixture_put16(b, iadd(16, imul(index, 2)), isub(at, 14))
 in
-    buf_append_at(b, child, 8, isub(buf_len(child), 8))
+    buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
 end
 
 fun append(b: &Buf >> Buf, words: string, index: int): void = let
@@ -44,7 +44,7 @@ fun finish(b: Buf, classes: PositionTestClasses): Buf = let
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
-    val () = buf_append_at(b, g, 8, isub(buf_len(g), 8))
+    val () = buf_append_at(b, g, 8, arith_sub(buf_len(g), 8))
     val () = buf_free(g)
 in
     b
@@ -81,7 +81,7 @@ implement position_context_program(which) = let
         | ContextPlain() => "0007 0000 0001 0008"
         | ContextChained() => "0008 0000 0001 0008"
     var root: Buf = ot_fixture_words(words)
-    val () = buf_append_at(root, child, 8, isub(buf_len(child), 8))
+    val () = buf_append_at(root, child, 8, arith_sub(buf_len(child), 8))
     val b = build(
         root,
         "0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005",

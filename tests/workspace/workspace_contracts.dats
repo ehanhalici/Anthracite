@@ -180,7 +180,7 @@ end
 
 fun png_truncated_rejected(len: int): Nat = let
     val source = make_png()
-    val sized = buf_set_len_checked(source, len)
+    val sized = buf_set_len_checked(source, airlock_int(len))
     val r =
         if sized then
             crafted_rejected(Png(), source)

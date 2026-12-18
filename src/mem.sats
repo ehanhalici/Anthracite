@@ -27,7 +27,7 @@ typedef Ix(n:int) = [k:nat | k < n] int(k)
 
 (* The calling thread's live bytes: never negative (its frees only lower what it allocated). *)
 fun mem_live(): [n:nat] int(n)
-fun buf_make(n: int): Buf
+fun buf_make{k:int}(n: int(k)): Buf
 fun buf_free(b: Buf): void
 fun buf_cap(b: !Buf): Sz
 fun buf_len(b: !Buf): Sz
@@ -36,7 +36,7 @@ fun seen_int(x: int): void
 fun seen_uint(x: uint): void
 (* Set the length when 0 <= n <= capacity (true); otherwise the length is
    unchanged and the result is false. *)
-fun buf_set_len_checked(b: !Buf, n: int): bool
+fun buf_set_len_checked{k:int}(b: !Buf, n: int(k)): bool
 fun buf_clear(b: !Buf): void
 (* length := capacity *)
 fun buf_fill(b: !Buf): void
@@ -46,7 +46,7 @@ fun buf_trim_nul(b: !Buf): void
 (* Shorten to n bytes; a length already at most n is kept (never grows). *)
 fun buf_truncate{k:nat}(b: !Buf, n: int(k)): void
 (* An owned copy of src: same length, same bytes, capacity max(cap(src), floor). *)
-fun buf_clone(src: !Buf, floor: int): Buf
+fun buf_clone{k:int}(src: !Buf, floor: int(k)): Buf
 (* Grow to hold n bytes and set the length to n; n is a natural number by its type. *)
 fun buf_extend{k:nat}(b: &Buf >> _, n: int(k)): void
 
@@ -159,8 +159,8 @@ fun mem_array_refused(n: size_t, elt: size_t): Sz
    Call buf_ptr only when a C function needs an address. *)
 fun buf_ptr(b: !Buf): ptr
 fun buf_cstr(b: !Buf): string
-fun buf_ensure(b: &Buf >> _, n: int): void
-fun buf_resize(b: &Buf >> _, n: int): void
+fun buf_ensure{k:int}(b: &Buf >> _, n: int(k)): void
+fun buf_resize{k:int}(b: &Buf >> _, n: int(k)): void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)): void
 fun buf_push(b: &Buf >> _, v: int): void
 fun buf_zero(b: !Buf): void
@@ -173,7 +173,7 @@ fun buf_zero(b: !Buf): void
    earlier-written bytes of the allocation). Any other range copies nothing, leaves dst as
    it was and logs event=buf_append_at status=rejected reason=negative_start|negative_count|
    past_capacity fallback=nothing_copied; n = 0 is a no-op wherever st lies. *)
-fun buf_append_at(dst: &Buf >> _, src: !Buf, st: int, n: int): void
+fun buf_append_at{s,k:int}(dst: &Buf >> _, src: !Buf, st: int(s), n: int(k)): void
 fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int): void
 fun buf_copy_to_ptr(src: !Buf, src_off: int, dst: ptr, dst_cap: int, dst_off: int, n: int): void
 
@@ -239,18 +239,24 @@ fun buf_rskip_either{f,t:int}(
 ): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The byte at i, or ~1 when i is outside [0, len): the absent case is a value
    the caller must handle, never a silent 0. *)
-fun buf_peek(b: !Buf, i: int): [v:int | v >= ~1; v < 256] int(v)
+fun buf_peek{i:int}(b: !Buf, i: int(i)): [v:int | v >= ~1; v < 256] int(v)
 (* True iff 0 <= i < len and the byte at i is c (false outside the length: the
    byte does not exist, so it is not c). *)
-fun buf_byte_is(b: !Buf, i: int, c: int): bool
+fun buf_byte_is{i:int}(b: !Buf, i: int(i), c: int): bool
 (* True iff both ranges [ao, ao+n) of a and [bo, bo+n) of b lie inside the
    lengths and hold the same bytes; false when either range does not fit. *)
-fun buf_range_eq(a: !Buf, ao: int, b: !Buf, bo: int, n: int): bool
+fun buf_range_eq{x,y,k:int}(a: !Buf, ao: int(x), b: !Buf, bo: int(y), n: int(k)): bool
 (* True iff the whole string s lies inside the length at offset off and equals
-   the bytes there; ci compares ASCII letters without case. *)
-fun buf_has_str_at(b: !Buf, off: int, s: string, ci: bool): bool
+   the bytes there; the _ci form compares ASCII letters without case. *)
+fun buf_has_str_at{o:int}(b: !Buf, off: int(o), s: string): bool
+fun buf_has_str_at_ci{o:int}(b: !Buf, off: int(o), s: string): bool
 (* Store the NUL terminator at index len (inside the allocation: the
    allocation holds capacity + 1 bytes), so buf_cstr reads the logical bytes. *)
 fun buf_terminate(b: !Buf): void
 (* Append the bytes of s in [from, min(to, strlen s)) (clamped like the scans). *)
-fun buf_push_cstr_range(b: &Buf >> _, s: string, from: int, to: int): void
+fun buf_push_cstr_range{f,t:int}(b: &Buf >> _, s: string, from: int(f), to: int(t)): void
+(* Append the bytes of s before its NUL. *)
+fun buf_push_cstr(b: &Buf >> _, s: string): void
+(* The bytes of s before its NUL, counted by walking s (no length is taken from C); a string
+   longer than SZ_MAX counts as SZ_MAX (clamp: no C string the program reads is that long). *)
+fun cstr_len(s: string): [n:nat | n <= SZ_MAX] int(n)

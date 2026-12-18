@@ -168,7 +168,7 @@ end
 implement tab_path_moved(p, tail, old_p, new_p) = let
     val plen = buf_len(p)
     val olen = buf_len(old_p)
-    var moved: Buf = buf_make(imax(4, buf_len(new_p) + tail))
+    var moved: Buf = buf_make(max(4, buf_len(new_p) + tail))
     val () = buffer_append_all(moved, new_p)
     val () =
         if igt(plen, olen) then

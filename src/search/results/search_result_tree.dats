@@ -60,7 +60,7 @@ datatype GroupState =
     | GroupShown of ()
     | GroupHidden of ()
 
-fun group_state(collapsed: !Buf, row: int): GroupState =
+fun group_state{r:int}(collapsed: !Buf, row: int(r)): GroupState =
     if buf_byte_is(collapsed, row, 1) then
         GroupHidden()
     else

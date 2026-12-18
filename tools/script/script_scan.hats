@@ -104,7 +104,7 @@ fun slice_copy(b: !Buf, p: int, en: int): Buf = let
     val len = airlock_int(isub(en, p))
 in
     if len >= 0 then let
-        var s: Buf = buf_make(iadd(len, 1))
+        var s: Buf = buf_make(airlock_int(iadd(len, 1)))
         val () = buf_copy_range(s, 0, b, p, len)
         val () = buf_extend(s, len)
     in

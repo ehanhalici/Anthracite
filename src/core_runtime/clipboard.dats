@@ -182,7 +182,7 @@ end
 
 implement clipboard_selftest(pf | p) = let
     var text = buf_make(16)
-    val () = buf_push_cstr_range(text, "anthracite", 0, c_strlen("anthracite"))
+    val () = buf_push_cstr(text, "anthracite")
     var matched: int = 0
     val outcome = clip_attempts(pf | CLIP_ATTEMPTS, p, text, matched)
     val clip_ok: [r:nat | r <= 1] int(r) = (

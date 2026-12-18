@@ -28,7 +28,7 @@ end
 
 fun fixture(value: string): ScalarText = let
     val size = c_strlen(value)
-    var bytes = buf_make((size + 1))
+    var bytes = buf_make(airlock_int(size + 1))
     val () = append_checked(bytes, value, size)
     val result = text_decode(bytes, size)
     val () = buf_free(bytes)

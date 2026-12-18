@@ -50,9 +50,9 @@ staload _ = "foundation/doc_pixel.dats"
 
 fun path_in(dir: string, name: string): Buf = let
     var b = buf_make(256)
-    val () = buf_push_cstr_range(b, dir, 0, c_strlen(dir))
+    val () = buf_push_cstr(b, dir)
     val () = buf_push(b, 47)
-    val () = buf_push_cstr_range(b, name, 0, c_strlen(name))
+    val () = buf_push_cstr(b, name)
     val () = buf_terminate(b)
 in
     b
@@ -60,7 +60,7 @@ end
 
 fun bytes_of(s: string): Buf = let
     var b = buf_make(64)
-    val () = buf_push_cstr_range(b, s, 0, c_strlen(s))
+    val () = buf_push_cstr(b, s)
 in
     b
 end
@@ -120,7 +120,7 @@ in
 end
 
 fun same_text(b: !Buf, s: string): bool =
-    ieq(buf_len(b), c_strlen(s)) andalso buf_has_str_at(b, 0, s, false)
+    ieq(buf_len(b), c_strlen(s)) andalso buf_has_str_at(b, 0, s)
 
 fun valid_cases(pf: !Ingress | dir: string): Nat = let
     val text = "# Başlık\nçalışma notu\n"
@@ -381,7 +381,7 @@ end
 
 fun text_of(s: string): Buf = let
     var b = buf_make(64)
-    val () = buf_push_cstr_range(b, s, 0, c_strlen(s))
+    val () = buf_push_cstr(b, s)
 in
     b
 end
@@ -511,7 +511,7 @@ fun event_cases(): Nat = resize_cases() + pointer_cases() + key_cases() + filter
    record with ingress_reject, as the shell does, and the runner checks the line); a
    missing session.json is session_missing(). *)
 
-fun push_s(b: &Buf >> _, s: string): void = buf_push_cstr_range(b, s, 0, c_strlen(s))
+fun push_s(b: &Buf >> _, s: string): void = buf_push_cstr(b, s)
 
 (* A session text with two tabs: fp is a whole line before font_px (an earlier version's font_path
    key, which is not read, or nothing), every other argument the raw text of one value. *)

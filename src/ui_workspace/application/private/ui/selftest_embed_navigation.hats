@@ -168,7 +168,7 @@ in
 end
 
 fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
-    var vault = buf_make(c_strlen(root))
+    var vault = buf_make(cstr_len(root))
     val () = buffer_append_string(vault, root)
     val path = selftest_fixture_path(root, "embed-navigation.md")
     var child = buf_make(64)

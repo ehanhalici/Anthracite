@@ -6,7 +6,7 @@ fun count_edit_nls_in{n,t:nat}{e:nat | e <= t}{j,c:nat | c <= j; j < e} .<e-j>. 
     j: int(j),
     en: int(e),
     cnt: int(c)
-): [r:nat] int(r) = let
+): [r:nat | r <= c + e - j] int(r) = let
     prval () = doc_bounds(d)
     val b = doc_byte_at(d, j)
     val j1 = arith_add(j, 1)
@@ -26,7 +26,7 @@ fun count_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e)
-): [r:nat] int(r) =
+): [r:nat | r <= e] int(r) =
     if j < en then
         count_edit_nls_in(d, j, en, 0)
     else
@@ -124,25 +124,30 @@ fun lines_apply_splice
     {e:nat | e <= t}
     {a:nat}
     {k,l,nl:nat | k <= l; l <= nl; nl <= DOC_LINE_MAX}
+    {ad:nat | ad <= SZ_MAX}
 (
     d: !DocOf(n, t),
     keep: int(k),
     tail: int(l),
     old_n: int(nl),
-    added: int,
+    added: int(ad),
     delta: int,
     at: int(a),
     en: int(e)
 ): void = let
     val deleted = arith_sub(tail, keep)
-    val new_n = isub(iadd(old_n, added), deleted)
-    var new_b = buf_make(imax(4096, imul(iadd(new_n, 4), 4)))
-    val () = copy_keep_lines(d, new_b, 0, keep)
-    val after_nl = scan_add_edit_nls(d, at, en, new_b, keep)
-    val () = copy_tail_shifted(d, tail, old_n, new_b, after_nl, delta)
-    val () = d_lines_replace(d, new_b)
+    val new_n = arith_sub(arith_add(old_n, added), deleted)
 in
-    d_set_nlines(d, new_n)
+    if new_n <= DOC_LINE_LIMIT then let
+        var new_b = buf_make(max(4096, arith_mul(arith_add(new_n, 4), 4)))
+        val () = copy_keep_lines(d, new_b, 0, keep)
+        val after_nl = scan_add_edit_nls(d, at, en, new_b, keep)
+        val () = copy_tail_shifted(d, tail, old_n, new_b, after_nl, delta)
+        val () = d_lines_replace(d, new_b)
+    in
+        d_set_nlines(d, new_n)
+    end else
+        lines_outside_capacity()
 end
 
 fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}{nl:pos | nl <= DOC_LINE_MAX}(
@@ -158,6 +163,7 @@ fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}{nl:pos | nl <= DOC_LINE_MA
     val keep = find_keep_lines(d, at, l0, old_n)
     val max_del = iadd(at, oldlen)
     val tail = find_tail_line(d, max_del, keep, old_n)
+    prval () = doc_bounds(d)
     val added = count_edit_nls(d, at, en)
     val deleted = arith_sub(tail, keep)
 in

@@ -20,7 +20,7 @@ staload "ui_workspace/tabs/ui_tab_history.sats"
 
 fun th_clone_buf(src: !Buf): Buf = let
     val n = buf_len(src)
-    var dst = buf_make(imax(4, n + 4))
+    var dst = buf_make(max(4, n + 4))
     val () = buffer_append_range_of(dst, src, 0, n)
 in
     dst

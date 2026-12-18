@@ -1419,14 +1419,14 @@ fun projected_bytes{t:nat}(t: int(t)): [k:nat | k <= PROJECTION_MAX] int(k) =
 implement visual_projection_make(d, key) = let
     val n = projected_bytes(doc_text_len(d))
     var vkey: VisualKey = key
-    var mask = buf_make(imax(1, n))
+    var mask = buf_make(max(1, n))
     val () = buf_zero(mask)
-    var pad = buf_make(imax(1, n))
+    var pad = buf_make(max(1, n))
     val () = buf_zero(pad)
     val () = mask_fill_at(mask, 0, n, 1)
     val () = nodes(d, doc_node_count(d), vkey, mask, 0, 0)
     val () = table_pads(d, doc_node_count(d), vkey, mask, pad, 0)
-    var text = buf_make(imax(1, n * 3))
+    var text = buf_make(max(1, n * 3))
     var map = buf_make((n + 1) * 4)
     val () = project_buffers(d, mask, pad, text, map, n)
     val () = buf_free(mask)

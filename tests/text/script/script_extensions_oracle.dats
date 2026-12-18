@@ -46,7 +46,7 @@ in
         ~1
     else let
         val code = script_source_tag(b, at, en)
-        val () = buf_ensure(tags, imul(iadd(count, 1), 4))
+        val () = buf_ensure(tags, airlock_int(imul(iadd(count, 1), 4)))
         val () = buf_index_var(tags)
         val () = store_tag(tags, count, code)
         val () = buf_unindex_var(tags)

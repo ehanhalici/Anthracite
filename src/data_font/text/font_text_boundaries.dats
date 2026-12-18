@@ -247,16 +247,16 @@ fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911}(
             false
     end
 
-fun segment_tables{L:nat | L <= 536870910}(
+fun segment_tables{L,s:nat | L <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
-    start: int,
+    start: int(s),
     seg_len: int(L),
     options: FontSpanOptions
 ): WrapTablesOf(L) = let
-    var segment = buf_make(imax(1, seg_len))
+    var segment = buf_make(max(1, seg_len))
     val () = buf_append_at(segment, source, start, seg_len)
     val error = font_text_cache_prepare(cache, f, assets, segment, seg_len, options)
     val result = (

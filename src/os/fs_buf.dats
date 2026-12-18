@@ -111,8 +111,6 @@ implement c_fc_font_buf(dst, n) = checked_flag("c_fc_font_buf", c_fc_font(buf_pt
 implement c_fc_arabic_font_buf(dst, n) =
     checked_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
 
-(* The whole file in one owner of size + 1 bytes (room for a C terminator), its
-   length the size. A short read is an error: no caller sees half a file. *)
 (* The buffer with its length set to n (n bytes of it are the contents). *)
 fun with_length{k:nat}(b: Buf, n: int(k)): Buf = let
     var c: Buf = b
@@ -121,8 +119,14 @@ in
     c
 end
 
-fun read_owned(fd: int, size: int): TextFileResult = let
-    val b = buf_make(size + 1)
+(* Room for n bytes and a C terminator. n = I32_MAX is past SZ_MAX, so buf_make refuses that
+   capacity whether or not the terminator is counted. *)
+fun with_terminator{n:nat}(n: int(n)): [c:int | c >= n] int(c) = if n < 2147483647 then n + 1 else n
+
+(* The whole file in one owner of size + 1 bytes (room for a C terminator), its
+   length the size. A short read is an error: no caller sees half a file. *)
+fun read_owned{s:nat}(fd: int, size: int(s)): TextFileResult = let
+    val b = buf_make(with_terminator(size))
     val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): [r:int | r >= ~1] int(r)
     val () = fs_close(fd)
 in
@@ -142,8 +146,9 @@ in
     end
 end
 
+(* The size the OS reports enters typed code here, once (any int is a 32-bit int). *)
 implement text_file_read_max(path, limit) = let
-    val size = fs_size(path)
+    val size = int_of_llint(llint_of_any_int(fs_size(path)))
 in
     if size < 0 then
         TextFileError(~1)
@@ -171,7 +176,7 @@ in
     in
         TextFile(buf_make(1))
     end else let
-        val b = buf_make(count + 1)
+        val b = buf_make(with_terminator(count))
         val n = fs_read_buf(fd, b, count)
         val () = fs_close(fd)
     in

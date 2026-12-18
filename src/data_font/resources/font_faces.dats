@@ -56,7 +56,7 @@ fun face_used(note: SfntNote, bind: SfntBind): FaceUse = @{used = true, note = n
 (* A face is either an embedded reference or the bytes of a file the shell read. *)
 macdef FACE_READ_LIMIT_BYTES = 2147483647
 
-fun face_need(path: string, limit: int): Option_vt(Need(nk_file)) =
+fun face_need{l:int}(path: string, limit: int(l)): Option_vt(Need(nk_file)) =
     if embedded_font_is_ref(path) then
         None_vt()
     else

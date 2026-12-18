@@ -187,15 +187,15 @@ implement answer_free(a) =
     | ~AnswerSourceFile(r, p) => (buf_free(p); file_read_free(r))
 
 implement need_path(s) = let
-    var b = buf_make(iadd(c_strlen(s), 1))
-    val () = buf_push_cstr_range(b, s, 0, c_strlen(s))
+    var b = buf_make(arith_add(cstr_len(s), 1))
+    val () = buf_push_cstr(b, s)
     val () = buf_terminate(b)
 in
     b
 end
 
 implement need_path_of(src) = let
-    var b = buf_make(iadd(buf_len(src), 1))
+    var b = buf_make(arith_add(buf_len(src), 1))
     val () = buf_append_at(b, src, 0, buf_len(src))
     val () = buf_terminate(b)
 in

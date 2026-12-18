@@ -120,7 +120,7 @@ end
 
 fun path_copy(path: !Buf): Buf = let
     val n = buf_len(path)
-    var c = buf_make(imax(1, n))
+    var c = buf_make(airlock_int(imax(1, n)))
     val () = buf_append_at(c, path, 0, n)
 in
     c

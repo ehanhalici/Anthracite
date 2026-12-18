@@ -17,7 +17,7 @@ implement fixture_put16(b, p, v) = let
     val () = buf_copy_range(b, p, sb, 0, 2)
     val used = buf_len(b)
     val () = buf_fill(b) (* the copy is capacity-checked: compare over the whole capacity *)
-    val stored = buf_range_eq(b, p, sb, 0, 2)
+    val stored = buf_range_eq(b, airlock_int(p), sb, 0, 2)
     val restored = buf_set_len_checked(b, used)
     val () = buf_free(sb)
 in

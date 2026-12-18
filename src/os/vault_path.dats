@@ -49,7 +49,7 @@ end
 fun append_from(dst: &Buf >> _, src: !Buf, start: Sz): void =
     append_between(dst, src, start, buf_len(src))
 
-fun append_text(dst: &Buf >> _, s: string): void = buf_push_cstr_range(dst, s, 0, c_strlen(s))
+fun append_text(dst: &Buf >> _, s: string): void = buf_push_cstr(dst, s)
 
 fun lead_slash(b: !Buf): [r:nat | r <= 1] int(r) = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
 

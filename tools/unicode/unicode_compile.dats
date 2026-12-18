@@ -302,7 +302,7 @@ fun save_database{c:nat | 4456448 <= c}(dense: !BufN(c), path: string): bool = l
     val () = word_put(output, 1, 180000)
     val () = word_put(output, 2, count)
     val size = imul(iadd(3, imul(count, 3)), 4)
-    val sized = buf_set_len_checked(output, size)
+    val sized = buf_set_len_checked(output, int_of_llint(llint_of_any_int(size)))
     val () =
         if sized then
             ()

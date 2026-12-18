@@ -43,7 +43,7 @@ fun make_rend(
     rect_prog: uint,
     vao: uint,
     vbo: uint,
-    nbytes: int
+    nbytes: Sz
 ): Rend =
     REND(@{
         prog = prog,

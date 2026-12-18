@@ -12,7 +12,7 @@ fun test_asset_read(n: Need(nk_file)): Answer(nk_file) =
     case+ n of
     | ~NeedFile(p, limit) => let
             val r = (
-                case+ text_file_read_max(buf_cstr(p), limit) of
+                case+ text_file_read_max(buf_cstr(p), airlock_int(limit)) of
                 | ~TextFile(b) => FileBytes(b)
                 | ~TextFileError(code) =>
                     if fs_exists(buf_cstr(p)) != 1 then

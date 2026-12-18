@@ -11,9 +11,9 @@ staload "data_text/source/text_source.sats"
    directly. TextFileError carries ~1 when the file is missing or its size is
    unknown, ~2 when it is larger than limit, else the short read count. *)
 fun text_file_read(path: string): TextFileResult
-fun text_file_read_max(path: string, limit: int): TextFileResult
+fun text_file_read_max{l:int}(path: string, limit: int(l)): TextFileResult
 (* The first bytes of a file, at most count (fewer when the file is shorter): a signature sniff. *)
-fun text_file_read_head(path: string, count: int): TextFileResult
+fun text_file_read_head{k:int}(path: string, count: int(k)): TextFileResult
 
 fun fs_open_read(path: string): int = "mac#anth_open_read"
 fun fs_read(fd: int, buf: ptr, n: int): int = "mac#anth_read"

@@ -24,6 +24,11 @@ datatype Session =
       SessionNormal
     | SessionSelfTest
 
+(* How the run ended: a failure ends the process with status 1, once, at the end of main0. *)
+datatype RunOutcome =
+      RunSucceeded
+    | RunFailed
+
 typedef VaultArgument = @{
     given = bool,
     path = string
@@ -34,7 +39,7 @@ fun run_display(
     started_at: Instant,
     mode: Session,
     vault: VaultArgument
-): void = let
+): RunOutcome = let
     val before = mem_live()
     val r = rend_open()
     val selftest = (
@@ -56,12 +61,12 @@ fun run_display(
     val () = plat_close(p)
 in
     if ieq(ok, 0) orelse ieq(memory_ok, 0) then
-        exit(1)
+        RunFailed()
     else
-        ()
+        RunSucceeded()
 end
 
-fun start_application(pf: !Ingress | mode: Session, vault: VaultArgument): void = let
+fun start_application(pf: !Ingress | mode: Session, vault: VaultArgument): RunOutcome = let
     val t0 = ingress_now(pf | )
     val p = plat_open()
 in
@@ -69,7 +74,7 @@ in
         val () = println!("event=display_error status=failed error=cannot_open_display")
         val () = plat_close(p)
     in
-        exit(1)
+        RunFailed()
     end else
         run_display(pf | p, t0, mode, vault)
 end
@@ -93,23 +98,26 @@ fun lock_reported(lock: !InstanceLock, path: string): void =
     | LockHeld(_) => ()
     | LockUnavailable() => ()
 
-fun lock_dir_path(pf: !Ingress | base: &Buf >> Buf, ok: bool): InstanceLock =
-    if not(ok) then
+fun lock_dir_path(pf: !Ingress | base: &Buf >> Buf): InstanceLock = let
+    val lock_suf = "/instance.lock"
+    val () = buf_append(base, c_str_ptr(lock_suf), sz2i(string1_length(lock_suf)))
+    val path = buf_cstr(base)
+    val lock = ingress_instance_lock(pf | path)
+    val () = lock_reported(lock, path)
+in
+    lock
+end
+
+(* The lock in the configuration directory; none when there is no such directory. *)
+fun config_dir_lock(pf: !Ingress | base: &Buf >> Buf): InstanceLock =
+    if ingress_config_dir(pf | base) then
+        lock_dir_path(pf | base)
+    else
         LockUnavailable()
-    else let
-        val lock_suf = "/instance.lock"
-        val () = buf_append(base, c_str_ptr(lock_suf), sz2i(string1_length(lock_suf)))
-        val path = buf_cstr(base)
-        val lock = ingress_instance_lock(pf | path)
-        val () = lock_reported(lock, path)
-    in
-        lock
-    end
 
 fun acquire_instance_lock(pf: !Ingress | ): InstanceLock = let
     var base = buf_make(256)
-    val ok = ingress_config_dir(pf | base)
-    val lock = lock_dir_path(pf | base, ok)
+    val lock = config_dir_lock(pf | base)
     val () = buf_free(base)
 in
     lock
@@ -131,7 +139,9 @@ fun isolated_selftest(pf: !Ingress | mode: Session): bool =
         | ~EnvEmpty() => true
         | ~EnvUnset() => true
 
-fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument): void =
+(* A busy lock is released and the run fails; a held lock is released after the run (the
+   release is the unlock and close the process exit would do). *)
+fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument): RunOutcome =
     if isolated_selftest(pf | mode) then
         start_application(pf | mode, vault)
     else let
@@ -140,11 +150,12 @@ fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument):
         if is_busy(lock) then let
             val () = ingress_instance_release(pf | lock)
         in
-            exit(1)
+            RunFailed()
         end else let
-            val () = start_application(pf | mode, vault)
+            val outcome = start_application(pf | mode, vault)
+            val () = ingress_instance_release(pf | lock)
         in
-            ingress_instance_release(pf | lock)
+            outcome
         end
     end
 
@@ -159,9 +170,13 @@ fun run_fold_dump(pf: !Ingress | path: string): void =
             println!("fold_dump: cannot open ", path)
         end
 
-fun run_mode(pf: !Ingress | mode: RunMode): void =
+fun run_mode(pf: !Ingress | mode: RunMode): RunOutcome =
     case+ mode of
-    | ~RunFoldDump(path) => run_fold_dump(pf | path)
+    | ~RunFoldDump(path) => let
+            val () = run_fold_dump(pf | path)
+        in
+            RunSucceeded()
+        end
     | ~RunSelfTest() => run_with_instance_guard(pf | SessionSelfTest(), @{given = false, path = ""})
     | ~RunNormal(vault) =>
         case+ vault of
@@ -179,8 +194,10 @@ implement main0() = let
     val () = performance_runtime_init()
     val () = workers_configure(worker_config_read(ingress | ))
     val () = workers_set_search_limit(worker_search_limit(ingress | ))
-    val () = run_mode(ingress | ingress_args(ingress | ))
+    val outcome = run_mode(ingress | ingress_args(ingress | ))
     prval () = ingress_close(ingress)
 in
-    ()
+    case+ outcome of
+    | RunSucceeded() => ()
+    | RunFailed() => exit(1)
 end

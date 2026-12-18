@@ -51,7 +51,7 @@ implement position_test_fixture(words, classes) = let
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
-    val () = buf_append_at(b, g, 8, isub(buf_len(g), 8))
+    val () = buf_append_at(b, g, 8, arith_sub(buf_len(g), 8))
     val () = buf_free(g)
 in
     b

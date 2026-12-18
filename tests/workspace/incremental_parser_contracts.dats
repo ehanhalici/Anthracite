@@ -123,7 +123,7 @@ end
 
 fun compare{nD1,tD1:nat}(d: !DocOf(nD1, tD1), position: int, mode: int): int = let
     val length = doc_text_len(d)
-    val source = buf_make(length)
+    val source = buf_make(airlock_int(length))
     val copied = doc_slice_buf(d, 0, length, source, length)
     var reference: Doc = doc_open()
     val () = doc_insert_buf(reference, source, copied)
@@ -160,9 +160,9 @@ end
 fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
     if igt(length, 0) then let
         val total = c_strlen(text)
-        var whole = buf_make(total)
+        var whole = buf_make(airlock_int(total))
         val () = append_checked(whole, text, total)
-        val slice = buf_make(length)
+        val slice = buf_make(airlock_int(length))
         val () = buf_copy_range(slice, 0, whole, start, length)
         val () = doc_insert_buf(d, slice, length)
         val () = buf_free(slice)

@@ -108,16 +108,18 @@ fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)):
    were stored before; the length stays within the capacity). *)
 (* A line count is the table's length / 4: a length outside the capacity is
    reported, never stored. *)
-fun lines_len_set(lines: !Buf, v: int): void = let
-    val fitted = buf_set_len_checked(lines, imul(v, 4))
-in
-    if fitted then
-        ()
-    else
-        println!("event=lines_length status=failed reason=outside_capacity")
-end
+fun lines_outside_capacity(): void =
+    println!("event=lines_length status=failed reason=outside_capacity")
 
-fun d_set_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
+fun lines_len_set{v:nat}(lines: !Buf, v: int(v)): void =
+    if v <= DOC_LINE_LIMIT then let
+        val fitted = buf_set_len_checked(lines, arith_mul(v, 4))
+    in
+        if fitted then () else lines_outside_capacity()
+    end else
+        lines_outside_capacity()
+
+fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)): void =
     case+ d of
     | @DOC(s) => let
             val () = lines_len_set(s.lines, v)

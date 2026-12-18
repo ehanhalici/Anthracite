@@ -59,7 +59,7 @@ fun words{fuel:nat} .<fuel>. (
 implement ot_fixture_words(s) = let
     val n = airlock_int(c_strlen(s))
     val sn = bufn_make(airlock_pos(imax(n, 1)))
-    var b = buf_make(iadd(n, 8))
+    var b = buf_make(airlock_int(iadd(n, 8)))
 in
     if n >= 0 then let
         val () = copy(n, s, sn, 0)

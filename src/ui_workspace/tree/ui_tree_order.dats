@@ -89,7 +89,7 @@ fun sign_of(a: int, b: int): Cmp =
 
 (* ---- Digit runs ----------------------------------------------------------------- *)
 
-fun is_digit_at(b: !Buf, i: int): bool = let
+fun is_digit_at{i:int}(b: !Buf, i: int(i)): bool = let
     val c = buf_peek(b, i)
 in
     ige(c, 48) andalso ile(c, 57)

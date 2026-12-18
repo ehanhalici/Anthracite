@@ -26,7 +26,7 @@ fun truncated{n:nat} .<n>. (n: int(n), b: !Buf, test: Check, size: int, errors: 
     if n = 0 then
         errors
     else let
-        val sized = buf_set_len_checked(b, (8 + size))
+        val sized = buf_set_len_checked(b, airlock_int(8 + size))
         val next = (
             if sized then
                 rejected(b, ot_fixture_span(b), test, WORD16_MAX_VALUE)

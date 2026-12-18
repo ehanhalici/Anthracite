@@ -529,11 +529,11 @@ in
         ()
 end
 
-fun draw_search_header_row(
+fun draw_search_header_row{w:nat}(
     f: !Font,
     r: !Rend,
     s: &App_record,
-    row: int,
+    row: int(w),
     y: SearchPx,
     hit: SearchRow
 ): void = let
@@ -572,7 +572,7 @@ in
     buf_free(label)
 end
 
-fun draw_search_header(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
+fun draw_search_header{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
     | ~Some_vt(hit) =>
         if ilt(hit.match_length, 0) then
@@ -769,7 +769,7 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx)
         end
     | ~None_vt() => ()
 
-fun draw_search_row(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void = let
+fun draw_search_row{w:nat}(f: !Font, r: !Rend, s: &App_record, row: int(w), y: SearchPx): void = let
     val () = rend_clip_push(
         r,
         SEARCH_LEFT_PIXELS,
@@ -801,7 +801,7 @@ fun search_rows{m,y,i,h:nat | 15 <= h; y + m <= SEARCH_PX_MAX; i + m <= SEARCH_P
     else let
         val source = search_source_row(s.hmeta, s.ixq, arith_add(s.hscroll, index))
         val () =
-            if ige(source, 0) then
+            if source >= 0 then
                 draw_search_row(f, r, s, source, y)
             else
                 ()

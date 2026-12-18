@@ -43,7 +43,7 @@ end
 
 (* The one reader (os/fs_buf.dats text_file_read_max) under the capability: absent is not a
    failure; a file above limit is TooLarge; anything else that fails is IoFailed. *)
-fun read_checked(path: string, limit: int): FileRead =
+fun read_checked{l:int}(path: string, limit: int(l)): FileRead =
     case+ text_file_read_max(path, limit) of
     | ~TextFile(b) => FileBytes(b)
     | ~TextFileError(code) =>
@@ -113,7 +113,7 @@ in
         None_vt()
     else let
         var parent = buf_make(64)
-        val () = buf_push_cstr_range(parent, path, 0, c_strlen(path))
+        val () = buf_push_cstr(parent, path)
     in
         Some_vt(IngressDirOf(d, parent))
     end
@@ -171,7 +171,7 @@ fun ensure_dir_at(path: string): bool =
 implement ingress_ensure_dir(pf | path) = ensure_dir_at(path)
 
 fun push_str(b: &Buf >> Buf, s: string): void = let
-    val () = buf_push_cstr_range(b, s, 0, c_strlen(s))
+    val () = buf_push_cstr(b, s)
 in
     buf_terminate(b)
 end

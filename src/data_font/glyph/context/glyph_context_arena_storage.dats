@@ -5,10 +5,17 @@ fun missing(): GlyphContextRow = @{found = false, value = ~1, next = ~1}
 (* A maximum outside 0..limit leaves a zero-slot arena: glyph_context_arena_append then answers
    GlyphPassCapacity for every slot, so the caller sees the refusal. *)
 implement glyph_context_arena_make(maximum) = let
-    val allowed = not(ilt(maximum, 0) orelse igt(maximum, GLYPH_ALLOCATION_BYTES_LIMIT / 16))
-    val slots = if allowed then maximum else 0
+    val m = int_of_llint(llint_of_any_int(maximum))
+    val slots = (
+        if m < 0 then
+            0
+        else if m > GLYPH_ALLOCATION_BYTES_LIMIT / 16 then
+            0
+        else
+            m
+    ): [s:nat | s <= 16777216] int(s)
 in
-    GlyphContextArena(buf_index_open(buf_make(imul(imin(slots, 64), 8))), 0, slots)
+    GlyphContextArena(buf_index_open(buf_make(arith_mul(min(slots, 64), 8))), 0, slots)
 end
 
 implement glyph_context_arena_dispose(arena) = let

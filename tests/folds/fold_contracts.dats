@@ -25,7 +25,8 @@ fun check_lines{n:nat} .<n>. (
                 1
             else
                 0
-        val error: Nat = test_miss(ieq(fold_region_line_hidden(hidden, line), expected))
+        val error: Nat =
+            test_miss(ieq(fold_region_line_hidden(hidden, airlock_int(line)), expected))
     in
         check_lines(remaining - 1, hidden, iadd(line, 1), owner, finish, acc + error)
     end else

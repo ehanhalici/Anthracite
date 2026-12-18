@@ -39,7 +39,7 @@ fun truncated{n:nat} .<n>. (left: int(n), size: int, acc: Nat): Nat =
         acc
     else let
         val b = buf_index_close(fixture())
-        val sized = buf_set_len_checked(b, size)
+        val sized = buf_set_len_checked(b, airlock_int(size))
         val r = (
             if sized then
                 reject(b)

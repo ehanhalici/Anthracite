@@ -116,7 +116,7 @@ fun truncated{n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): Nat =
     if n = 0 then
         errors
     else let
-        val sized = buf_set_len_checked(b, length)
+        val sized = buf_set_len_checked(b, airlock_int(length))
         val failed = (if sized then rejects(b) else 1): Nat
     in
         truncated(n - 1, b, iadd(length, 1), errors + failed)
@@ -177,7 +177,7 @@ fun wrap_in_ttc(src: !Buf): Buf = let
 in
     if total >= 0 then (
         if nt >= 0 then let
-            var dst = buf_make(iadd(n, 16))
+            var dst = buf_make(airlock_int(iadd(n, 16)))
             val () = buf_extend(dst, total)
             val () = fixture_put32(dst, 0, 1953784678)
             val () = fixture_put16(dst, 4, 1)

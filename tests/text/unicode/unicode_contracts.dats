@@ -26,7 +26,7 @@ end
 
 fun fixture_bytes(value: string): Buf = let
     val size = c_strlen(value)
-    var bytes = buf_make((size + 1))
+    var bytes = buf_make(airlock_int(size + 1))
     val () = append_checked(bytes, value, size)
 in
     bytes
@@ -96,7 +96,7 @@ fun truncations{n:nat} .<n>. (n: int(n), size: int, found: Nat): Nat =
         found
     else let
         val bytes = buf_index_close(map_fixture())
-        val sized = buf_set_len_checked(bytes, size)
+        val sized = buf_set_len_checked(bytes, airlock_int(size))
         val errors = (
             if sized then
                 rejected(bytes, WordProperty())

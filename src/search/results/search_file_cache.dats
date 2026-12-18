@@ -102,7 +102,7 @@ fun is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string)
 fun copy_of(b: !Buf): Buf = let
     val () = buf_index_borrow(b)
     val n = bufn_len(b)
-    var c = buf_make(imax(1, n))
+    var c = buf_make(max(1, n))
     val () = buf_append_range(c, b, 0, n)
     val () = buf_unindex_borrow(b)
 in
@@ -110,7 +110,7 @@ in
 end
 
 fun path_bytes{n:nat}(path: string, n: int(n)): Buf = let
-    var b = buf_make(imax(1, n))
+    var b = buf_make(max(1, n))
 
     fun fill{k:nat} .<k>. (left: int(k), b: &Buf >> _, i: int): void =
         if left = 0 then

@@ -52,7 +52,8 @@ end
 (* The prefix "xy" is still at the start of the destination. *)
 fun prefix_from{k:nat} .<k>. (dst: !Buf, at: int, c: int, k: int(k)): bool =
     if k > 0 then
-        buf_byte_is(dst, at, c) andalso prefix_from(dst, iadd(at, 1), iadd(c, 1), k - 1)
+        buf_byte_is(dst, airlock_int(at), c)
+            andalso prefix_from(dst, iadd(at, 1), iadd(c, 1), k - 1)
     else
         true
 
@@ -65,7 +66,7 @@ fun source_byte(len: int, i: int): int = if ilt(i, len) then iadd(LETTER_A, i) e
 (* The destination holds source bytes i, i+1, ... from at on. *)
 fun copied_from{k:nat} .<k>. (dst: !Buf, at: int, len: int, i: int, k: int(k)): bool =
     if k > 0 then
-        buf_byte_is(dst, at, source_byte(len, i))
+        buf_byte_is(dst, airlock_int(at), source_byte(len, i))
             andalso copied_from(dst, iadd(at, 1), len, iadd(i, 1), k - 1)
     else
         true
@@ -76,7 +77,7 @@ fun case_ok{k,w:nat}(name: string, len: int(k), st: int, n: int, want: int(w)): 
     val () = prerrln!("event=buf_append_at_case name=", name, " st=", st, " n=", n)
     val src = source_of(len)
     var dst = dest_prefixed()
-    val () = buf_append_at(dst, src, st, n)
+    val () = buf_append_at(dst, src, airlock_int(st), airlock_int(n))
     val got = buf_len(dst)
     val kept = prefix_kept(dst)
     val copied = copied_from(dst, DEST_PREFIX_BYTES, len, st, want)

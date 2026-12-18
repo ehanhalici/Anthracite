@@ -89,7 +89,8 @@ fun hidden_flag{v:nat | v < 256}(k: int(v)): [h:nat | h <= 1] int(h) =
 implement doc_is_line_hidden(d, line) =
     case+ d of
     | @DOC(s) => let
-            val h = hidden_flag(fold_region_line_hidden(s.hidden, line))
+            val l = int_of_llint(llint_of_any_int(line))
+            val h = hidden_flag(fold_region_line_hidden(s.hidden, l))
         in
             fold@(d);
             h

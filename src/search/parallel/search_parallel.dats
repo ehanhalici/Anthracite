@@ -3,6 +3,8 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "airlock.sats"
+staload "foundation/doc_pixel.sats"
+staload _ = "foundation/doc_pixel.dats"
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "search/ix_store.sats"
@@ -303,7 +305,7 @@ fun job_path{c,i:nat | 12 * i + 12 <= c; c <= SZ_MAX}(
     i: int(i)
 ): Buf = let
     val length = job_get(records, i, SEARCH_JOB_PATH_LENGTH)
-    var path = buf_make(iadd(imax(1, length), 1))
+    var path = buf_make(max(1, length))
     val () = buf_append_at(path, paths, job_get(records, i, SEARCH_JOB_PATH), length)
 in
     path
@@ -612,7 +614,7 @@ fun add_files
     end
 
 fun copy_of(b: !Buf): Buf = let
-    var c = buf_make(imax(1, buf_len(b)))
+    var c = buf_make(max(1, buf_len(b)))
     val () = append_whole(c, b)
 in
     c
@@ -782,6 +784,21 @@ fun jump_get{cj,i,f:nat | 12 * i + 12 <= cj; cj <= SZ_MAX; f < 3}(
     field: int(f)
 ): I32 = bufn_get32(jumps, SEARCH_JUMP_WORDS * row + field)
 
+(* The bytes from start to the end of a row's text (at + length): the three are words of a row,
+   so the 64-bit sum and difference cannot overflow. A span that is no natural number within an
+   int is no span of any buffer (a row lies inside the text it was cut from), so it copies
+   nothing (clamp: 0). *)
+fun span_length(start: I32, at: I32, length: I32): I32 = let
+    val d = llint_sub(llint_add(llint_of_int(at), llint_of_int(length)), llint_of_int(start))
+in
+    if d < 0LL then
+        0
+    else if d > 2147483647LL then
+        0
+    else
+        int_of_llint(d)
+end
+
 (* left rows remain from row on, row + left <= r; they are written from row at on, below
    SEARCH_RESULT_LIMIT (200). *)
 fun copy_meta{cm,k,i,a:nat | 16 * (i + k) <= cm; cm <= SZ_MAX; a + k <= 200} .<k>. (
@@ -857,10 +874,10 @@ fun take_checked
     val k = min_pos(count, SEARCH_RESULT_LIMIT - used)
     val start = meta_get(meta, first, SEARCH_RESULT_TEXT)
     val last = first + (k - 1)
-    val finish =
-        iadd(meta_get(meta, last, SEARCH_RESULT_TEXT), meta_get(meta, last, SEARCH_RESULT_LENGTH))
+    val at = meta_get(meta, last, SEARCH_RESULT_TEXT)
+    val length = meta_get(meta, last, SEARCH_RESULT_LENGTH)
     val shift = isub(buf_len(hits), start)
-    val () = buf_append_at(hits, text, start, isub(finish, start))
+    val () = buf_append_at(hits, text, start, span_length(start, at, length))
     val () = copy_meta(k, meta, first, shift, hmeta, used)
     val taken = k - 1
     val () = meta_put(hmeta, used, SEARCH_RESULT_MATCH_LENGTH, taken)
@@ -922,7 +939,7 @@ fun catalog_path{n:nat}(files: !IxFilesOf(n), paths: !Buf, file: int): Option_vt
     | ~Some_vt(i) => let
             val offset = ix_file_get(files, i, IX_F_PATHOFF)
             val length = ix_file_get(files, i, IX_F_PATHLEN)
-            var path = buf_make(imax(1, length))
+            var path = buf_make(max(1, length))
             val () = buf_append_at(path, paths, offset, length)
         in
             Some_vt(path)

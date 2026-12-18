@@ -73,7 +73,7 @@ fun process_line(
     if ige(start, finish) orelse test_text_token_is(source, start, iadd(start, 1), "#") then
         state
     else if test_text_token_is(source, start, iadd(start, 1), "@") then
-        @{part = part_of(buf_peek(source, iadd(start, 5))), scores = state.scores}
+        @{part = part_of(buf_peek(source, airlock_int(iadd(start, 5)))), scores = state.scores}
     else
         test_case(data, source, mask, start, finish, state)
 

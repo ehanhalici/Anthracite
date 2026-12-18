@@ -115,7 +115,7 @@ in
         if fd < 0 then
             buf_make(4)
         else let
-            val b = buf_make(sz)
+            val b = buf_make(airlock_int(sz))
             val n = fs_read_buf(fd, b, sz)
             val () = fs_close(fd)
             val ok = buf_set_len_checked(b, n)

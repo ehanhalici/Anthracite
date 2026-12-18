@@ -32,7 +32,7 @@ macdef VFS_PATH_BYTES = 512
    It is far above every reader's own limit, so no reader sees a cut listing. *)
 macdef DIR_LIST_MAX_ENTRIES = 1048576
 
-fun head_of(path: string, count: int): FileRead =
+fun head_of{k:int}(path: string, count: int(k)): FileRead =
     case+ text_file_read_head(path, count) of
     | ~TextFile(b) => FileBytes(b)
     | ~TextFileError(code) =>
@@ -156,7 +156,7 @@ fun base_path_of(path: string): Buf = let
     val vfs = buf_make(VFS_PATH_BYTES)
     val vp = vfs_of(path, vfs)
     var out: Buf = buf_make(VFS_PATH_BYTES)
-    val () = buf_push_cstr_range(out, vp, 0, c_strlen(vp))
+    val () = buf_push_cstr(out, vp)
     val () =
         if igt(c_strlen(vp), 0) then
             buf_push_cstr_range(out, ".base", 0, 5)
@@ -635,7 +635,7 @@ end
 
 (* The source search reads (as search_results read it): the unsaved copy when it is not empty
    (or as the stamp named it), else the note; a file above limit is not read. *)
-fun source_read(effective: string, limit: int): FileRead =
+fun source_read{l:int}(effective: string, limit: int(l)): FileRead =
     if igt(fs_size(effective), limit) then
         FileRejected(IngressTooLarge())
     else
@@ -647,7 +647,7 @@ fun source_read(effective: string, limit: int): FileRead =
             else
                 FileRejected(IngressIoFailed())
 
-fun source_file_of(path: string, limit: int, which: SourceWhich): FileRead =
+fun source_file_of{l:int}(path: string, limit: int(l), which: SourceWhich): FileRead =
     case+ which of
     | SourceNote() => source_read(path, limit)
     | SourceShadow() => let

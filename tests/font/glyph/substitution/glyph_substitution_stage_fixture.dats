@@ -50,7 +50,7 @@ fun append(b: &Buf >> Buf, words: string, index: int): void = let
     val child = ot_fixture_words(words)
     val offset = isub(buf_len(b), 8)
     val () = ot_fixture_put16(b, iadd(50, imul(index, 2)), isub(offset, 48))
-    val () = buf_append_at(b, child, 8, isub(buf_len(child), 8))
+    val () = buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
 in
     buf_free(child)
 end

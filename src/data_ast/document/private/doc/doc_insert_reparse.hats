@@ -66,24 +66,37 @@ in
     doc_insert_core(d, src, n)
 end
 
-(* Copy a C address range into an owned Buf once at the boundary. *)
-fun doc_fill_ptr_buf(tmp: &Buf >> _, p: ptr, n: int): void = let
-    val k = airlock_int(n)
-in
+(* Room for the n bytes and a terminator (a negative n holds none). n = I32_MAX is past SZ_MAX,
+   so buf_make refuses that capacity whether or not the terminator is counted. *)
+fun ptr_buf_room{k:int}(k: int(k)): [c:int] int(c) =
+    if k < 0 then
+        1
+    else if k < 2147483647 then
+        arith_add(k, 1)
+    else
+        k
+
+fun doc_fill_ptr_buf{k:int}(tmp: &Buf >> _, p: ptr, k: int(k)): void =
     if k > 0 then buf_append(tmp, p, k) else ()
+
+(* Copy a C address range into an owned Buf once at the boundary. *)
+fun doc_ptr_buf(p: ptr, n: int): Buf = let
+    val k = airlock_int(n)
+    var tmp = buf_make(ptr_buf_room(k))
+    val () = doc_fill_ptr_buf(tmp, p, k)
+in
+    tmp
 end
 
 implement doc_insert(d, p, n) = let
-    var tmp = buf_make(iadd(imax(n, 0), 1))
-    val () = doc_fill_ptr_buf(tmp, p, n)
+    var tmp = doc_ptr_buf(p, n)
     val () = doc_insert_buf(d, tmp, n)
 in
     buf_free(tmp)
 end
 
 fun doc_insert_core_str(d: &Doc >> Doc, s: string, n: int): void = let
-    var tmp = buf_make(iadd(imax(n, 0), 1))
-    val () = doc_fill_ptr_buf(tmp, c_str_ptr(s), n)
+    var tmp = doc_ptr_buf(c_str_ptr(s), n)
     val () = doc_insert_core(d, tmp, n)
 in
     buf_free(tmp)

@@ -555,7 +555,7 @@ fun png_pixels{w,h,x:nat | w <= PNG_SIDE; h <= PNG_SIDE; x <= 3}(
     prval () = mul_nat_nat_nat(pfa)
     val (pfb | nr) = arith_mul_bounded{PNG_SIDE,PNG_STRIDE}(h, s)
     prval () = mul_nat_nat_nat(pfb)
-    var raw = buf_make(if nr < 16 then 16 else nr)
+    var raw = buf_make(max(16, nr))
     val () = buf_index_var(raw)
     val () = bufn_reserve(raw, nr)
     val () = buf_index_var(inf)
@@ -566,7 +566,7 @@ in
     if oku then let
         val (pfp | px) = arith_mul_bounded{PNG_SIDE,PNG_SIDE}(h, w)
         prval () = mul_nat_nat_nat(pfp)
-        var dst = buf_make(if 4 * px < 16 then 16 else 4 * px)
+        var dst = buf_make(max(16, 4 * px))
         val () = buf_index_var(dst)
         val () = bufn_reserve(dst, 4 * px)
         val () = expand_rows(pfb, pfp, pfa | raw, dst, h, nr, px, w, s, bpp, 0, 0)

@@ -6,6 +6,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "os/cstr.sats"
 staload "core_render/gl.sats"
 staload "core_render/render.sats"

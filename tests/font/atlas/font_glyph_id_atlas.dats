@@ -73,7 +73,7 @@ in
 end
 
 fun reference(f: !Font, r: !Rend, g: gmet, errors: &Nat >> _): Buf = let
-    val b = buf_make(imul(imul(g.bw, g.bh), 4))
+    val b = buf_make(airlock_int(imul(imul(g.bw, g.bh), 4)))
     val background = buf_make(4)
     val () = rend_begin(r, 640, 480)
     and () = font_gl_read_pixels(background, 1, 1)
@@ -90,7 +90,7 @@ in
 end
 
 fun overflow(f: !Font, r: !Rend, g: gmet, errors: &Nat >> _): Buf = let
-    val b = buf_make(imul(imul(g.bw, g.bh), 4))
+    val b = buf_make(airlock_int(imul(imul(g.bw, g.bh), 4)))
     val () = rend_begin(r, 640, 480)
     and () = draw(f, r, g)
     val () = font_set_pen_x(f, font_atlas_w(f) - 1)

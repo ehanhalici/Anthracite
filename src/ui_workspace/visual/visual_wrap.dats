@@ -1605,7 +1605,7 @@ in
             t,
             m,
             fresh_lines,
-            buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
+            buf_make(max(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
             0,
             k,
             plans
@@ -2217,7 +2217,7 @@ in
             t,
             m,
             fresh_lines,
-            buf_make(imax(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
+            buf_make(max(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
             0,
             k,
             plans

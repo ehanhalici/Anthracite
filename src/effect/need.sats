@@ -223,9 +223,9 @@ datavtype Need(int) =
     (* A note through doc_note_admit (its unsaved copy when there is one). *)
     | NeedNote(nk_note) of (Buf)
     (* A whole file of at most limit bytes. *)
-    | NeedFile(nk_file) of (Buf, int)
+    | NeedFile(nk_file) of (Buf, [l:int] int(l))
     (* The first count bytes of a file (fewer when it is shorter). *)
-    | NeedHead(nk_head) of (Buf, int)
+    | NeedHead(nk_head) of (Buf, [k:int] int(k))
     | NeedStat(nk_stat) of (Buf)
     | NeedStamp(nk_stamp) of (Buf)
     | NeedSourceStamp(nk_source) of (Buf)
@@ -245,7 +245,7 @@ datavtype Need(int) =
     (* vault/sub + rel when that file exists (os/vault_path vault_media_file): vault, sub, rel. *)
     | NeedMedia(nk_media) of (Buf, string, Buf)
     (* A note's source for search, raw (not checked as UTF-8): path, limit, which file. *)
-    | NeedSourceFile(nk_srcfile) of (Buf, int, SourceWhich)
+    | NeedSourceFile(nk_srcfile) of (Buf, [l:int] int(l), SourceWhich)
 
 datavtype Answer(int) =
     | AnswerNote(nk_note) of (NoteRead)

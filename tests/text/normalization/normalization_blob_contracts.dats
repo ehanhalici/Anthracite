@@ -107,7 +107,7 @@ fun truncated{n:nat} .<n>. (
         errors
     end else let
         var b: Buf = bytes
-        val sized = buf_set_len_checked(b, size)
+        val sized = buf_set_len_checked(b, airlock_int(size))
         val accepted = (
             if sized then let
                 val () = buf_index_var(b)

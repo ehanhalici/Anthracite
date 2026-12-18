@@ -88,7 +88,7 @@ fun domain_of(name: string): Option_vt(AnyPropertyDomain) =
         None_vt()
 
 fun compile{kind:int}(domain: PropertyDomain(kind)): bool = let
-    var dense: Buf = buf_make(imul(UNICODE_SCALAR_LIMIT, 4))
+    var dense: Buf = buf_make(UNICODE_SCALAR_LIMIT * 4)
     val read = loaded(domain, text_file_read(c_argv(2)), dense)
     val ok =
         if read then

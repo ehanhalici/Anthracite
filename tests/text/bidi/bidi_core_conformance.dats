@@ -63,7 +63,7 @@ end
 
 fun fixture(value: string): ScalarText = let
     val size = c_strlen(value)
-    var input = buf_make(iadd(size, 1))
+    var input = buf_make(airlock_int(iadd(size, 1)))
     val () = append_checked(input, value, size)
     val [m:int] cap = airlock_pos(iadd(size, 1))
     val cps = bufn_make(4 * cap)

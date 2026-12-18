@@ -289,7 +289,7 @@ in
     else if ige(st, en) then
         buffer_clear(b)
     else let
-        var tmp = buf_make(imax(16, arith_sub(en, st)))
+        var tmp = buf_make(max(16, arith_sub(en, st)))
         val () = buffer_append_range_of(tmp, b, st, en)
         val () = buffer_clear(b)
         val () = buffer_append_all(b, tmp)

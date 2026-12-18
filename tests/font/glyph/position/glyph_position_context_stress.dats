@@ -21,7 +21,7 @@ fun append{n:nat} .<n>. (left: int(n), b: &Buf >> Buf, index: int, count: int): 
         val child = child(index, count)
         val offset = isub(isub(buf_len(b), 8), 14)
         val () = ot_fixture_put16(b, (16 + imul(index, 2)), offset)
-        val () = buf_append_at(b, child, 8, isub(buf_len(child), 8))
+        val () = buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
         val () = buf_free(child)
     in
         append(left - 1, b, (index + 1), count)
@@ -43,7 +43,7 @@ fun fixture{c:nat}(count: int(c)): Buf = let
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
-    val () = buf_append_at(b, g, 8, isub(buf_len(g), 8))
+    val () = buf_append_at(b, g, 8, arith_sub(buf_len(g), 8))
     val () = buf_free(g)
 in
     b

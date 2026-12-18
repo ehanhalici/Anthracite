@@ -24,6 +24,8 @@ stadef DOC_TEXT_MAX = SZ_MAX
 stadef DOC_NODE_MAX = 16777215
 stadef DOC_LINE_MAX = 268435455
 
+macdef DOC_LINE_LIMIT = 268435455 (* the same limit as a value, for the comparison that proves it *)
+
 (* Any held document: its text length and node count are within those bounds. A proof, erased:
    it opens the representation and costs nothing at run time. *)
 prfun doc_bounds{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX; n <= DOC_NODE_MAX] void

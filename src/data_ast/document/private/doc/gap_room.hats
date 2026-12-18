@@ -1,12 +1,12 @@
-fun ensure_layout_capacity{nD1,tD1:nat}(d: !DocOf(nD1, tD1), need: int): void =
+fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)): void =
     case+ d of
     | @DOC(s) => let
             val cap = buf_cap(s.lay)
         in
-            if ige(cap, need) then
+            if cap >= need then
                 fold@(d)
             else let
-                val want = imax(need, arith_mul(cap, 2))
+                val want = max(need, arith_mul(cap, 2))
                 val fresh = buf_make(want)
                 val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
                 val old = s.lay
@@ -78,13 +78,20 @@ implement doc_line_extent(d, i) =
    already does) and rejects a negative ln visibly. *)
 fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = word_store(lines, ln, off)
 
-fun store_line_start(lines: &Buf >> Buf, ln: int, off: int): void = let
-    val need = imul(iadd(ln, 1), 4)
-    val () =
+fun room_for_line{l:nat}(lines: &Buf >> Buf, ln: int(l)): void =
+    if ln < DOC_LINE_LIMIT then let
+        val need = arith_mul(arith_add(ln, 1), 4)
+    in
         if buf_cap(lines) < need then
-            buf_resize(lines, imax(imul(need, 2), 4096))
+            buf_resize(lines, max(arith_mul(need, 2), 4096))
         else
             ()
+    end else
+        (* The table of that many lines is past SZ_MAX bytes: mem refuses the request. *)
+        buf_resize(lines, 1073741824)
+
+fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int): void = let
+    val () = room_for_line(lines, ln)
     val () = lines_put(lines, ln, off)
 in
 end
@@ -134,14 +141,17 @@ fun rebuild_scan{lo,hi,t:nat | lo <= hi; lo <= t; t + hi - lo <= SZ_MAX}(
     lo: int(lo),
     hi: int(hi),
     n: int(t)
-): int = let
+): [r:nat | r <= SZ_MAX + 1] int(r) = let
     val ln1 = rebuild_phys_left(lines, gap, 0, lo, 0, 1)
     val after = arith_add(hi, arith_sub(n, lo))
 in
     rebuild_phys_left(lines, gap, hi, after, arith_sub(lo, hi), ln1)
 end
 
-fun gap_rebuild_scan{t,lo:nat}(lines: &Buf >> _, g: !GapOf(t, lo)): int =
+fun gap_rebuild_scan{t,lo:nat}(
+    lines: &Buf >> _,
+    g: !GapOf(t, lo)
+): [r:nat | r <= SZ_MAX + 1] int(r) =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () = buf_unindex_var(b)

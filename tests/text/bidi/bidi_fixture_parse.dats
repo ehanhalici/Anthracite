@@ -76,7 +76,7 @@ fun digits{n,v:nat} .<n>. (
     else if n = 0 then
         fixture_parse_exhausted_at(value)
     else let
-        val byte = buf_peek(source, p)
+        val byte = buf_peek(source, airlock_int(p))
     in
         if byte < 48 then
             value

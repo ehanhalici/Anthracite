@@ -10,7 +10,6 @@ fun buffer_preserve(b: &Buf >> Buf): void
 fun buffer_clear(b: &Buf >> Buf): void
 fun buffer_push_byte(b: &Buf >> Buf, v: int): void
 fun push_if(b: &Buf >> Buf, go: Toggle, v: int): void
-fun buffer_append_string_range(b: &Buf >> Buf, s: string, i: int, n: int): void
 fun buffer_append_string(b: &Buf >> Buf, s: string): void
 fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string): void
 (* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range

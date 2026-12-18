@@ -659,6 +659,32 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `Budget`; `copy_steps` ikiye ayrıldı. Okunamayan başlık koklaması `Sniffed` verisi olarak
   döner (davranış aynı: görüntü değil). Davranış ve günlük metinleri aynı.
 
+- A8 `mem`: `mem.dats`'teki 8 airlock kalktı; yüzler indeksli (`buf_make`, `buf_ensure`,
+  `buf_resize`, `buf_clone`, `buf_set_len_checked`, `buf_append_at`, `buf_peek`, `buf_byte_is`,
+  `buf_range_eq`, `buf_has_str_at`, `buf_push_cstr_range` sayıları `int(k)` alır). Negatif ya da
+  sınır dışı değerler eskisi gibi içeride reddedilir; çağıran yalnız sayının adını taşır.
+  `cstr_len` C dizgisini NUL'a kadar kendisi yürür (`c_strlen`'e güven yok), `SZ_MAX`'ta durur
+  (`(* clamp: *)`: o boyda dizgi bellekte tutulamaz). Yeni `buf_push_cstr` bütün dizgiyi ekler;
+  `buffer_append_string_range` kalktı. `buf_has_str_at`'in `ci` bayrağı iki yüze ayrıldı
+  (`buf_has_str_at`, `buf_has_str_at_ci`).
+- A8 `main`: tek çıkış. Koşu `RunSucceeded | RunFailed` döner, `exit(1)` yalnız `main0`'da.
+  Başarısız koşuda örnek kilidi çıkıştan önce bırakılır (kilit kapanışı süreç çıkışının yaptığının
+  aynısı). `lock_dir_path`'in bayrağı kalktı: dizin hazırlığı `config_dir_lock`'ta.
+- A8 `os/fs_buf`: `text_file_read_max`/`text_file_read_head` sınırı indeksli alır; dosya boyu
+  `fs_size`'tan bir kez `llint` üzerinden tiplenir; sonlandırıcı payı `with_terminator`'da
+  (`I32_MAX`'ta pay eklenmez, okuma zaten sınırın üstündedir). `NeedFile`, `NeedHead`,
+  `NeedSourceFile` sınır alanları indeksli; `MemoKey`'in düz `arg`'ı kullanıldığı yerde bir kez
+  indekslenir.
+- A8 `mem` çağıranları: `imax`/`iadd` ile kurulan kapasiteler prelude `max` ve `arith_*` ile;
+  `job_path` ilk kapasitesi bir bayt küçüldü (tampon zaten `kapasite + 1` ayırır, yeniden ayırma
+  olmaz). Arama sonucu kopyasının uzunluğu `span_length` ile 64 bitte hesaplanır; `int` dışına
+  çıkan (ulaşılamaz) aralık eskiden `buf_append_at`'in "rejected" günlüğünü yazardı, şimdi hiçbir
+  şey kopyalamaz. Satır tablosu `DOC_LINE_LIMIT`'i (2^28 − 1) aşarsa (ulaşılamaz) tablo kurulmaz,
+  aynı `outside_capacity` günlüğü yazılır; `store_line_start` o sınırda `mem`'in `SZ_MAX`
+  reddine gider (eskiden aynı ret 32 bit taşmasıyla gelirdi). `sfnt_be16/32`,
+  `font_text_slice_source`, `glyph_context_arena_make`, `doc_is_line_hidden` düz `int`'i girişte
+  bir kez indeksler (`llint_of_any_int`; yüzleri test çağıranlarıyla birlikte sonra tiplenir).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

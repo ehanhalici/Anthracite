@@ -12,9 +12,7 @@ implement push_if(b, go, v) =
     else
         buffer_preserve(b)
 
-implement buffer_append_string_range(b, s, i, n) = buf_push_cstr_range(b, s, i, n)
-
-implement buffer_append_string(b, s) = buffer_append_string_range(b, s, 0, c_strlen(s))
+implement buffer_append_string(b, s) = buf_push_cstr(b, s)
 
 implement buffer_append_string_if(b, go, s) =
     if is_on(go) then
@@ -191,7 +189,7 @@ implement ends{m}(b, s) = let
     val m = sz2i(string1_length(s))
 in
     if m <= n then
-        buf_has_str_at(b, n - m, s, false)
+        buf_has_str_at(b, n - m, s)
     else
         false
 end
@@ -201,7 +199,7 @@ implement ends_ci{m}(b, s) = let
     val m = sz2i(string1_length(s))
 in
     if m <= n then
-        buf_has_str_at(b, n - m, s, true)
+        buf_has_str_at_ci(b, n - m, s)
     else
         false
 end

@@ -65,13 +65,13 @@ in
     SlotNote(answer_note(r))
 end
 
-fun answer_file_slot(pf: !Ingress | a: !Buf, limit: int): MemoSlot = let
+fun answer_file_slot{l:int}(pf: !Ingress | a: !Buf, limit: int(l)): MemoSlot = let
     val r = ingress_answer(pf | NeedFile(need_path_of(a), limit))
 in
     SlotFile(answer_file(r))
 end
 
-fun answer_head_slot(pf: !Ingress | a: !Buf, count: int): MemoSlot = let
+fun answer_head_slot{k:int}(pf: !Ingress | a: !Buf, count: int(k)): MemoSlot = let
     val r = ingress_answer(pf | NeedHead(need_path_of(a), count))
 in
     SlotFlat(flag_stamp(head_is_image(answer_head(r))))
@@ -103,9 +103,9 @@ fun answer_key(pf: !Ingress | key: !MemoKey): MemoSlot =
         else if ieq(kind, MEMO_NOTE) then
             answer_note_slot(pf | a)
         else if ieq(kind, MEMO_FILE) then
-            answer_file_slot(pf | a, arg)
+            answer_file_slot(pf | a, int_of_llint(llint_of_any_int(arg)))
         else if ieq(kind, MEMO_HEAD) then
-            answer_head_slot(pf | a, arg)
+            answer_head_slot(pf | a, int_of_llint(llint_of_any_int(arg)))
         else if ieq(kind, MEMO_STAT) then
             answer_stat_slot(pf | a)
         else if ieq(kind, MEMO_RESOLVE) then

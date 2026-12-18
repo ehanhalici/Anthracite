@@ -257,7 +257,7 @@ in
     if slen = 0 then
         0
     else let
-        var seg = buf_make(imax(4, slen))
+        var seg = buf_make(max(4, slen))
         val () = buffer_append_range_of(seg, rel, i, sl)
         val w = font_width_buf(f, r, seg, slen)
         val () = buf_free(seg)
@@ -522,7 +522,7 @@ end
 
 (* A code point starts at an ASCII byte or a lead byte (>= 0xC0), never at a UTF-8
    continuation byte (0x80..0xBF); past the end counts as a start. *)
-fun doc_title_cp_start(t: !Buf, p: int): bool = let
+fun doc_title_cp_start{p:int}(t: !Buf, p: int(p)): bool = let
     val b = buf_peek(t, p)
 in
     ilt(b, 0x80) orelse ige(b, 0xC0)

@@ -639,7 +639,7 @@ fun benchmark(
     scenario: int
 ): bool = let
     var d: Doc = doc_open()
-    var vault: Buf = buf_make(c_strlen(root))
+    var vault: Buf = buf_make(cstr_len(root))
     val () = buffer_append_string(vault, root)
     var cache: Cache = cache_empty()
     var scratch: Buf = buf_make(4096)

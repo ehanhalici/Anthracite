@@ -26,17 +26,37 @@ fun join16{h,l:int | h >= ~1; h < 256; l >= ~1; l < 256}(
     else
         arith_add(arith_mul(hi, 256), lo)
 
-implement sfnt_be16(b, p) = join16(buf_peek(b, p), buf_peek(b, iadd(p, 1)))
+(* The byte after p; p = I32_MAX has none (it is outside the file, like any read past it). *)
+fun peek_next{p:int}(b: !Buf, p: int(p)): [v:int | v >= ~1; v < 256] int(v) =
+    if p < 2147483647 then
+        buf_peek(b, arith_add(p, 1))
+    else
+        NO_WORD
 
-implement sfnt_be32(b, p) = let
-    val hi = sfnt_be16(b, p)
+fun be16_at{p:int}(b: !Buf, p: int(p)): [r:int | r >= ~1; r <= 65535] int(r) =
+    join16(buf_peek(b, p), peek_next(b, p))
+
+(* The word two bytes on; past I32_MAX it is outside the file, and so is the word at p (hi is
+   then ~1 and this is not reached). *)
+fun be16_at_next2{p:int}(b: !Buf, p: int(p)): [r:int | r >= ~1; r <= 65535] int(r) =
+    if p < 2147483646 then
+        be16_at(b, arith_add(p, 2))
+    else
+        NO_WORD
+
+(* The raw offset from outside enters typed code here, once (any int is a 32-bit int). *)
+implement sfnt_be16(b, p) = be16_at(b, int_of_llint(llint_of_any_int(p)))
+
+implement sfnt_be32(b, p0) = let
+    val p = int_of_llint(llint_of_any_int(p0))
+    val hi = be16_at(b, p)
 in
     if hi < 0 then
         NO_WORD
     else if hi > 32767 then
         NO_WORD
     else let
-        val lo = sfnt_be16(b, iadd(p, 2))
+        val lo = be16_at_next2(b, p)
     in
         if lo < 0 then
             NO_WORD

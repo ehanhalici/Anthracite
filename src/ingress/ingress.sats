@@ -45,7 +45,7 @@ prfun ingress_worker_close(w: WorkerIngress): void
    ingress_reject under the name of the fallback it chooses. *)
 
 (* A whole file (FileRead, effect/need.sats). *)
-fun ingress_read_file(pf: !Ingress | path: string, limit: int): FileRead
+fun ingress_read_file{l:int}(pf: !Ingress | path: string, limit: int(l)): FileRead
 
 (* A note (NoteRead, effect/need.sats): valid UTF-8 checked here at the door. *)
 fun ingress_read_note(pf: !Ingress | path: string): NoteRead

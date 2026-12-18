@@ -30,8 +30,7 @@ end
    name grows the buffer. *)
 macdef FIXTURE_PATH_CAPACITY_BYTES = 512
 
-fun append_c_text(dst: &Buf >> _, text: string): void =
-    buf_push_cstr_range(dst, text, 0, c_strlen(text))
+fun append_c_text(dst: &Buf >> _, text: string): void = buf_push_cstr(dst, text)
 
 implement selftest_fixture_path(root, relative) = let
     var path = buf_make(FIXTURE_PATH_CAPACITY_BYTES)
