@@ -494,9 +494,9 @@ fun tab_select_close_or_new(
             (s.active := max_i; s.editor_focused := Off)
         else
             (* clamp: closing tabs leaves the active index past the last tab (or no tab at all, max_i = ~1) *)
-            s.active := imax(0, imin(max_i, s.active))
+            s.active := max(0, min(max_i, s.active))
     (* clamp: closing tabs leaves the right pane index past the last tab (or no tab at all) *)
-    val () = s.righti := imax(0, imin(max_i, s.righti))
+    val () = s.righti := max(0, min(max_i, s.righti))
 in
     save_app_session(pf | s)
 end

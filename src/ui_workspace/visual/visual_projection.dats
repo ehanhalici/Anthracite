@@ -500,7 +500,7 @@ fun cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     end else
         (left := 1; right := 1 + gap)
 
-fun cap_pad(n: int): int = imin(n, PAD_MAX)
+fun cap_pad(n: int): int = min(n, PAD_MAX)
 
 fun cap_pad_k{x:int}(
     x: int(x)

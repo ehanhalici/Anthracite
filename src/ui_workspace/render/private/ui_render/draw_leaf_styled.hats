@@ -109,24 +109,24 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     if is_kind(k, KQuote) then let
         val x0 = colx - 8 + container_indent(d, i, iw)
     in
-        rend_rect(r, x0, y, 3, imax(h, lh), col_quote())
+        rend_rect(r, x0, y, 3, max(h, lh), col_quote())
     end else if is_kind(k, KCallout) then let
         val x0 = colx - 8 + container_indent(d, i, iw)
-        val hh = imax(h, lh)
+        val hh = max(h, lh)
         (* clamp: in a narrow pane a deeply nested callout starts past the column end and has no width *)
         val () = rend_rect(r, x0, y, max(0, colx + colw - x0), hh, callout_tint(d, i))
     in
         rend_rect(r, x0, y, 3, hh, callout_color(d, i))
     end else if is_kind(k, KFm) then
-        rend_rect(r, colx, y, colw, imax(h, lh), col_surface())
+        rend_rect(r, colx, y, colw, max(h, lh), col_surface())
     else if not(is_kind(k, KCode) orelse is_kind(k, KMathBlock)) then
         ()
     else let
         val fl = doc_node_flags_at(d, i)
-        val () = rend_rect(r, colx, y, colw, imax(h, lh), col_codebg())
+        val () = rend_rect(r, colx, y, colw, max(h, lh), col_codebg())
     in
         if iand(fl, FL_ERROR) != 0 then
-            rend_rect(r, colx, y, 3, imax(h, lh), col_danger())
+            rend_rect(r, colx, y, 3, max(h, lh), col_danger())
         else
             ()
     end

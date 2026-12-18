@@ -6,6 +6,7 @@ staload "airlock.sats"
 staload "foundation/doc_pixel.sats"
 staload _ = "foundation/doc_pixel.dats"
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 staload "mem.sats"
 staload "search/ix_store.sats"
 staload "search/literal/literal_search.sats"
@@ -36,7 +37,7 @@ macdef SEARCH_DONE_MATCHES = 3
 macdef SEARCH_DONE_TRUNCATED = 4
 macdef SEARCH_NOT_SEARCHED = ~1
 macdef SEARCH_JOBS_PER_WORKER = 2
-macdef SEARCH_CHUNKS_PER_WORKER = 2
+macdef SEARCH_CHUNKS_PER_WORKER = 2LL
 macdef SEARCH_RESULTS_PER_STEP = 256
 macdef SEARCH_INITIAL_BYTES = 256
 
@@ -48,6 +49,28 @@ fun table_alloc{k:nat | k <= SZ_MAX}(bytes: int(k)): [c:nat | k <= c; c <= SZ_MA
         bufn_make(1)
 
 fun word_append(b: &Buf >> _, value: int): void = ix_push32(b, value)
+
+(* An llint kept within the int range (clamp: a sum or difference of two ints, taken in 64 bits,
+   is no int past I32_MIN / I32_MAX, where the plain operation would wrap). *)
+fun int_within{t:int}(total: llint(t)): I32 = let
+    val lowest = llint_sub(0LL, 2147483648LL)
+in
+    if total < lowest then
+        int_of_llint(lowest)
+    else if total > 2147483647LL then
+        2147483647
+    else
+        int_of_llint(total)
+end
+
+(* The sum of two ints, taken in 64 bits and kept at the ends of the int range: the counters,
+   offsets and byte counts it adds grow by a row or a file and never reach them. *)
+fun saturating_sum(a: int, b: int): I32 =
+    int_within(llint_add(llint_of_any_int(a), llint_of_any_int(b)))
+
+(* The difference of two ints, the same way. *)
+fun saturating_diff(a: int, b: int): I32 =
+    int_within(llint_sub(llint_of_any_int(a), llint_of_any_int(b)))
 
 fun row_rejected(what: string, row: int): void =
     println!(
@@ -206,7 +229,7 @@ fun append_meta{c,n,i:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
         val () = word_append(
             meta,
             if field = SEARCH_RESULT_TEXT then
-                iadd(value, text_base)
+                saturating_sum(value, text_base)
             else
                 value
         )
@@ -292,7 +315,7 @@ fun search_source{cd,i:nat | 20 * i + 20 <= cd; cd <= SZ_MAX}(
     val result = search_append_matches(source, path, pattern, file, lt, lm, lj, own)
     val () = append_local(text, meta, jumps, lt, lm, lj, own)
     val () = done_put(done, i, file, rows, own, result.matches, bool2int0(result.truncated))
-    val () = rows := iadd(rows, own)
+    val () = rows := saturating_sum(rows, own)
     val () = buf_free(lt)
     val () = buf_free(lm)
 in
@@ -306,7 +329,7 @@ fun job_path{c,i:nat | 12 * i + 12 <= c; c <= SZ_MAX}(
 ): Buf = let
     val length = job_get(records, i, SEARCH_JOB_PATH_LENGTH)
     var path = buf_make(max(1, length))
-    val () = buf_append_at(path, paths, job_get(records, i, SEARCH_JOB_PATH), length)
+    val () = buffer_append_sized(path, paths, job_get(records, i, SEARCH_JOB_PATH), length)
 in
     path
 end
@@ -531,12 +554,12 @@ fun total_bytes{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     left: int(k),
     files: !IxFilesOf(n),
     i: int(i),
-    sum: int
-): int =
+    sum: I32
+): I32 =
     if left = 0 then
         sum
     else
-        total_bytes(left - 1, files, i + 1, iadd(sum, file_bytes(files, i)))
+        total_bytes(left - 1, files, i + 1, saturating_sum(sum, file_bytes(files, i)))
 
 (* Chunks never split a file; a file bigger than the target is its own chunk. *)
 fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
@@ -550,21 +573,35 @@ fun plan{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
         ()
     else let
         val size = file_bytes(files, i)
-        val fresh = (i = 0) orelse (igt(used, 0) andalso igt(iadd(used, size), target))
+        val fresh = (i = 0) orelse (igt(used, 0) andalso igt(saturating_sum(used, size), target))
         val () = if fresh then search_plan_push(i) else ()
     in
-        plan(left - 1, files, i + 1, iadd(if fresh then 0 else used, size), target)
+        plan(left - 1, files, i + 1, saturating_sum(if fresh then 0 else used, size), target)
     end
 
 implement search_parallel_available() = search_parallel_enabled()
+
+(* The chunks the active workers are given in all. *)
+fun chunks_wanted(workers: int): I32 =
+    int_within(llint_mul(llint_of_any_int(workers), SEARCH_CHUNKS_PER_WORKER))
+
+(* The bytes of one chunk when the total is spread over the wanted chunks (a count below one
+   is one chunk); a total below zero is no bytes. *)
+fun chunk_spread(total: I32, wanted: I32): I32 =
+    if total < 0 then
+        0
+    else if wanted < 1 then
+        total
+    else
+        quotient(total, wanted)
 
 fun begin_in{n:nat}(files: !IxFilesOf(n)): void = let
     val count = ix_file_count(files)
     (* the new generation: chunk_job reads it again with search_generation() *)
     val _ = search_begin(count)
     val total = total_bytes(count, files, 0, 0)
-    val spread = idiv(total, imax(1, imul(workers_active(), SEARCH_CHUNKS_PER_WORKER)))
-    val target = imax(1, imin(workers_chunk_bytes(), spread))
+    val spread = chunk_spread(total, chunks_wanted(workers_active()))
+    val target = max(1, min(workers_chunk_bytes(), spread))
     val () = plan(count, files, 0, 0, target)
 in
     search_plan_close(count)
@@ -590,7 +627,7 @@ fun add_file{nf,c,f,j:nat | f + j < nf; nf <= SZ_MAX; 12 * j + 12 <= c; c <= SZ_
     val () = bufn_set32(records, SEARCH_JOB_FILE_WORDS * j + SEARCH_JOB_PATH, buf_len(text))
     val () = bufn_set32(records, SEARCH_JOB_FILE_WORDS * j + SEARCH_JOB_PATH_LENGTH, length)
 in
-    buf_append_at(text, paths, offset, length)
+    buffer_append_sized(text, paths, offset, length)
 end
 
 fun add_files
@@ -630,7 +667,7 @@ fun chunk_job{nf:nat}(
     chunk: int
 ): Option_vt(SearchJob) = let
     val [f:int] first = airlock_int(search_first(chunk))
-    val [l:int] last = airlock_int(search_first(iadd(chunk, 1)))
+    val [l:int] last = airlock_int(search_first(saturating_sum(chunk, 1)))
     val count = ix_file_count(files)
 in
     if first < 0 then
@@ -653,9 +690,15 @@ end
 (* Chunk c goes to worker c mod count when that worker can take it, so the
    same files meet the same worker's file cache on every search; otherwise any
    available worker (idle workers steal queued chunks anyway). *)
+fun home_worker{n:nat | n <= 32}(chunk: int, count: int(n)): [h:nat | h < 32] int(h) = let
+    val c = runtime_count("dispatched", chunk)
+in
+    if count > 0 then arith_nmod(c, count) else 0
+end
+
 fun sticky_worker(chunk: int): int = let
     val count = workers_count()
-    val home = imod(chunk, imax(1, count))
+    val home = home_worker(chunk, count)
 in
     if igt(count, 0)
         andalso workers_has_room(home)
@@ -707,7 +750,7 @@ fun dispatch{m,n,w,nf:nat} .<m,n>. (
             | ~Some_vt(job) => let
                     val () = search_job_submit(worker, job)
                     val () = search_sent()
-                    val () = search_set_dispatched(iadd(chunk, 1))
+                    val () = search_set_dispatched(saturating_sum(chunk, 1))
                 in
                     dispatch(rounds, left - 1, workers, files, paths, query, map)
                 end
@@ -816,7 +859,7 @@ fun copy_meta{cm,k,i,a:nat | 16 * (i + k) <= cm; cm <= SZ_MAX; a + k <= 200} .<k
             meta,
             at,
             meta_get(source, row, SEARCH_RESULT_MATCH),
-            iadd(meta_get(source, row, SEARCH_RESULT_TEXT), shift),
+            saturating_sum(meta_get(source, row, SEARCH_RESULT_TEXT), shift),
             meta_get(source, row, SEARCH_RESULT_LENGTH),
             meta_get(source, row, SEARCH_RESULT_MATCH_LENGTH)
         )
@@ -876,8 +919,8 @@ fun take_checked
     val last = first + (k - 1)
     val at = meta_get(meta, last, SEARCH_RESULT_TEXT)
     val length = meta_get(meta, last, SEARCH_RESULT_LENGTH)
-    val shift = isub(buf_len(hits), start)
-    val () = buf_append_at(hits, text, start, span_length(start, at, length))
+    val shift = saturating_diff(buf_len(hits), start)
+    val () = buffer_append_sized(hits, text, start, span_length(start, at, length))
     val () = copy_meta(k, meta, first, shift, hmeta, used)
     val taken = k - 1
     val () = meta_put(hmeta, used, SEARCH_RESULT_MATCH_LENGTH, taken)
@@ -940,7 +983,7 @@ fun catalog_path{n:nat}(files: !IxFilesOf(n), paths: !Buf, file: int): Option_vt
             val offset = ix_file_get(files, i, IX_F_PATHOFF)
             val length = ix_file_get(files, i, IX_F_PATHLEN)
             var path = buf_make(max(1, length))
-            val () = buf_append_at(path, paths, offset, length)
+            val () = buffer_append_sized(path, paths, offset, length)
         in
             Some_vt(path)
         end
@@ -1007,8 +1050,8 @@ end
 
 fun merged_add(acc: SearchMerged, out: SearchAppendResult): SearchMerged =
     @{
-        files = iadd(acc.files, 1),
-        matched = iadd(acc.matched, if igt(out.matches, 0) then 1 else 0),
+        files = saturating_sum(acc.files, 1),
+        matched = saturating_sum(acc.matched, if igt(out.matches, 0) then 1 else 0),
         truncated = acc.truncated orelse out.truncated,
         done = acc.done
     }
@@ -1145,7 +1188,7 @@ fun merge_chunks{nf,tn,n:nat} .<n>. (
     else let
         val chunk = search_merged()
         val result = search_result_unpark(chunk)
-        val () = search_set_merged(iadd(chunk, 1))
+        val () = search_set_merged(saturating_sum(chunk, 1))
     in
         case+ merge_files(
             result_count(result),

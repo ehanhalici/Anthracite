@@ -1147,7 +1147,7 @@ fun settings_bound_scroll(g: SettingsGeo, total: WindowY, s: &App_record >> _): 
     val limit = max(0, arith_sub(total, g.ch))
 in
     (* clamp: scrolling above the top stops there *)
-    s.settings_scroll := max(0, imin(limit, s.settings_scroll))
+    s.settings_scroll := max(0, min(limit, s.settings_scroll))
 end
 
 fun settings_draw(f: !Font, r: !Rend, g: SettingsGeo, s: &App_record >> _): void = let

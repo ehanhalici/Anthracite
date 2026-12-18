@@ -87,14 +87,14 @@ fun span_drawn_at{n,t:nat}{k:nat | k < n}(
     (* a link on one row of right-to-left text starts at its right *)
     val left =
         if starts andalso ends then
-            imin(first.x, last.x)
+            min(first.x, last.x)
         else if starts then
             first.x
         else
             0
     val right =
         if starts andalso ends then
-            imax(first.x, last.x)
+            max(first.x, last.x)
         else if ends then
             last.x
         else

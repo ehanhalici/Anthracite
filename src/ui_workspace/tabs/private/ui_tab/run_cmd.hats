@@ -300,7 +300,7 @@ implement tabs_flush_plan(ts, idx, vault, all) =
     | Off() => flush_scope_plan(ts, idx, vault, FlushDirty())
 
 (* A note is flushed on exit when its file is missing or it has an unsaved copy. *)
-fun flush_checked_cell{nD1,tD1:nat}(
+fun flush_scoped_cell{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     scope: FlushScope,
@@ -319,7 +319,7 @@ fun flush_checked_cell{nD1,tD1:nat}(
 
 fun flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState): TabSave = let
     implement tab_get$work<TabSave> (doc, path, title, scroll) =
-        flush_checked_cell(doc, path, scope, s)
+        flush_scoped_cell(doc, path, scope, s)
 
     implement tab_get$none<TabSave> () = TabSaveNothing(false)
 in
@@ -527,7 +527,7 @@ fun doc_apply_line_prefix{p:nat | p <= LINE_PREFIX_MAX}(
     val () = doc_set_caret_move(d, ls)
     val () =
         if igt(old_len, 0) then
-            doc_delete_range(d, ls, imin(n, body))
+            doc_delete_range(d, ls, min(n, body))
         else
             ()
     val () =

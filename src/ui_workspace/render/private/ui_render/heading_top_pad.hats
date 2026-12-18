@@ -228,7 +228,7 @@ fun draw_embedded_doc{nD1,tD1,nD2,tD2:nat}{l:nat | l < EMBED_LEVEL_MAX}(
     val content_height = embedded_target_height(child, target, view.lh)
     val content_y = box.contenty
     val content_h = max(view.lh, box.h - EMBED_FRAME_PADDING_PIXELS)
-    val () = draw_embed_bar(r, x, content_y, imin(content_h, imax(view.lh, content_height)))
+    val () = draw_embed_bar(r, x, content_y, min(content_h, max(view.lh, content_height)))
     val () = rend_clip_push(r, x, content_y, box.w, content_h)
     val () = draw_embed_selection(
         f,

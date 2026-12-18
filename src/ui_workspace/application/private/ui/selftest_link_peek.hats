@@ -1225,7 +1225,7 @@ fun peek_line_widest{nD1,tD1:nat}{b,a:nat | b <= a} .<a-b>. (
     scratch: &Buf >> _
 ): int = let
     val p = visual_offset_point(f, d, at, 0, 0, 0LL, scratch)
-    val far = imax(widest, p.x)
+    val far = max(widest, p.x)
 in
     if at <= first then
         far

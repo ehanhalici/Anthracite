@@ -748,6 +748,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kullanılır. `source_grapheme_query` `nat_ix` yerine aynı kapıdan tipler; `font_text_slice_source` kaynağı
   indeksleyip kapasite karşılaştırmasıyla kanıtlı `buf_append_range` ile kopyalar (kapasite dalı sayısı aynı).
   `clip_apply`'in alt kenarı `scissor_bottom` ile 64 bitte alınır (`(* clamp: *)`).
+- A9 `search` ve `ui_workspace`: eski sarmalayıcılar sökülüyor. `search/results/search_file_cache`:
+  yol karması `PathHash` (`< 16777213`) ve `path_byte` (C baytı, tek airlock 0..255) üzerinden kanıtlı;
+  kova doğal sayıdır (`arith_nmod`), ulaşılamaz `~1` nöbetçisi ve kova airlock'u kalktı; önbellek bayt sayısı `Sz`
+  (`held_after`: bütçe aşılınca tüm önbellek düşer, yalnız yeni giriş sayılır; `released`: sayı hiçbir girişin boyutunun
+  altına inmez, tabana 0). Yol uzunluğu kapısı `Sz` üstünü de reddeder (aynı günlük satırı). `search/parallel`: int toplamları
+  64 bitte alınır ve int uçlarında tutulur (`saturating_sum/diff`, `chunks_wanted`; uç: iki int toplamı I32 dışında
+  sarmazdı, süreç dururdu), `chunk_spread` `quotient` ile; `home_worker` kovası `runtime_count` + `arith_nmod`.
+  `buf_append_at` yerine ui_common'ın `buffer_append_sized` kapısı: kapasite dışı (ulaşılamaz) aralıkta ui_common'ın
+  günlük satırı basılır. `ui_workspace`: `imin/imax` prelude `min/max` oldu; `flush_checked_cell` adı `flush_scoped_cell`.
+  Kalan: `visual/visual_wrap.dats` `records_append`'in `buf_copy_range`'i (kaynak kapasite sınaması `capacity_branches`
+  sayacını 0'dan yükseltirdi).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

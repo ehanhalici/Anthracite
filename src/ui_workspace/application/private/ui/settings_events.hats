@@ -419,7 +419,7 @@ end
 
 fun settings_scroll_by(s: &App_record >> _, delta: int): void =
     (* clamp: scrolling above the top stops there; the drawing bounds the end *)
-    s.settings_scroll := imax(0, saturating_sum(s.settings_scroll, delta))
+    s.settings_scroll := max(0, saturating_sum(s.settings_scroll, delta))
 
 fun settings_key(pf: !Ingress | s: &App_record >> _, k: !KeyPress): void =
     if key_press_is(k, KeyEscape) then

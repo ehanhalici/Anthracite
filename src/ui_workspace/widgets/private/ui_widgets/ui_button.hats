@@ -186,22 +186,22 @@ fun line_edit_selection(
     mark: int,
     n: int
 ): void = let
-    val sel_st = imin(cursor, mark)
-    val sel_en = imax(cursor, mark)
+    val sel_st = min(cursor, mark)
+    val sel_en = max(cursor, mark)
     val x_st = (
         if igt(sel_st, 0) then
             font_width_buf(f, r, b, sel_st)
         else
             0
     ): PxNat
-    val x_en = font_width_buf(f, r, b, imin(sel_en, n))
+    val x_en = font_width_buf(f, r, b, min(sel_en, n))
 in
     rect_at(r, x, y, pad_l + x_st, 3, x_en - x_st, max(1, h - 6), col_sel())
 end
 
 (* How far the caret is from the start of the text, in pixels. *)
 fun line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int): PxNat = let
-    val cur_clamped = imin(cursor, n)
+    val cur_clamped = min(cursor, n)
 in
     if igt(cur_clamped, 0) then
         font_width_buf(f, r, b, cur_clamped)

@@ -78,7 +78,7 @@ fun ui_draw_notice(f: !Font, r: !Rend, a: !App, w: PxPos, h: PxPos): void =
     | @APP(s) => let
             val () =
                 if igt(buf_len(s.notice), 0) then let
-                    val bw = imin(NOTICE_MAX_W, arith_sub(w, arith_mul(NOTICE_X, 2)))
+                    val bw = min(NOTICE_MAX_W, arith_sub(w, arith_mul(NOTICE_X, 2)))
                     val y = arith_sub(h, arith_add(NOTICE_H, NOTICE_X))
                     val () = ui_pane_begin(r, NOTICE_X, y, bw, NOTICE_H, col_danger_soft())
                 in

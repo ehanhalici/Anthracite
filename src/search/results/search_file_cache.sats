@@ -34,7 +34,7 @@ datavtype FileBuckets(int) =
     | {n:nat} FileBucketsCons(n + 1) of (FileChain, FileBuckets(n))
 
 datavtype FileCache =
-    FileCache of (FileBuckets(128), int)
+    FileCache of (FileBuckets(128), Sz)
 
 fun search_file_cache_make(): FileCache
 fun search_file_cache_free(cache: FileCache): void

@@ -169,7 +169,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
     val target = embedded_target(child, embed_scope(parent, node), anchor)
     val scroll = doc_line_top(child, doc_line_of(child, target.start))
     val content_h = embedded_target_height(child, target, box.lh)
-    val hit_y = imin(box.y + (content_h - 1), imax(box.y, y))
+    val hit_y = min(box.y + (content_h - 1), max(box.y, y))
     val raw = visual_click_source(
         f,
         child,
@@ -181,7 +181,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
         box.lh,
         scratch
     )
-    val offset = imin(target.finish, imax(target.start, raw))
+    val offset = min(target.finish, max(target.start, raw))
     var link: EmbedLinkHit = link_hit_none()
     val () = (
         case+ extend of
@@ -528,8 +528,8 @@ implement draw_embed_selection(
                 f,
                 r,
                 child,
-                imin(info.anchor, info.caret),
-                imax(info.anchor, info.caret),
+                min(info.anchor, info.caret),
+                max(info.anchor, info.caret),
                 @{x = colx, y = oy, scroll = scroll, h = ph},
                 0,
                 lh,
@@ -548,8 +548,8 @@ fun copy_projected{nD1,tD1:nat}(
     else let
         val rows = visual_projection_make(child, info.view)
         val+ VisualRows(text, map, lines, data, n, key, plans) = rows
-        val @(ok_a, a) = visual_rows_offset(rows, imin(info.anchor, info.caret))
-        val @(ok_b, b) = visual_rows_offset(rows, imax(info.anchor, info.caret))
+        val @(ok_a, a) = visual_rows_offset(rows, min(info.anchor, info.caret))
+        val @(ok_b, b) = visual_rows_offset(rows, max(info.anchor, info.caret))
         val () = buffer_clear(destination)
         val copied = (
             if ok_a andalso ok_b andalso a < b then (

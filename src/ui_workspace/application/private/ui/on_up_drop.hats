@@ -22,7 +22,7 @@ fun on_up_clamp_active(s: &App_record >> _): void = let
     val () =
         if ige(s.active, n) then
             (* clamp: closing the last tab leaves no tab to select (n = 0), so the active index stays 0 *)
-            s.active := imax(0, arith_sub(n, 1))
+            s.active := max(0, arith_sub(n, 1))
         else
             ()
     val () = if ilt(s.active, 0) then s.active := 0 else ()
