@@ -594,6 +594,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (ulaşılamaz) aralıkta eskiden `event=buf_append_at status=rejected` basılırdı, şimdi ui_common'ın
   `buffer_append_range` günlük satırı basılır. `range_copies` 5 → 1 (`records_append`'in `buf_copy_range`'i kaldı).
 
+- A7 application (ikinci dilim): `buf_set_len_checked` üç yerde (`clear_span_stripped`,
+  `append_search_document`, `copy_node_span_here`) `doc_slice_buf` sonucuyla `buf_extend`e
+  döndü; "uzunluk kapasitenin dışında" günlük dalları ulaşılamazdı, kalktı. Arama sayaçları ve
+  ayar kaydırması için `saturating_sum` (64 bitte toplam, int uçlarında durur: eskiden taşma
+  tanımsızdı); üst bar yüksekliği `px_nat_of_any` ile 0..PX_MAX'e (`(* clamp: *)`, ulaşılabilir
+  değerlerde aynı). Kasa penceresinde taşan satır sayısı 64 bitte karşılaştırılıyor (sayıyı
+  aşan satır artık taşma 0 sayılır, günlük aynı). Arama sonucu satırının metin aralığı 0..SZ_MAX
+  dışındaysa çizilmez ve `reason=range_outside_limit` günlüğü yazılır (eskiden aralık tamponun
+  dışına taşan satır tampon denetiminde reddedilirdi). Öz test kaydırma ortası 64 bitte;
+  kaydırılamayan içerikte 0. `norm_range_*` önceki bayt durumunu `PrevByte` ile taşır.
+  `plain_arith_calls` application 22 → 7, `airlock_int_calls` 2 → 0, `flag_params` 4 → 3,
+  `capacity_branches` 3 → 0.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

@@ -248,17 +248,21 @@ fun vault_geo(f: !Font, r: !Rend, s: &App_record, w: PxPos, h: PxPos): VaultGeo 
     val fit = vault_fit_visible(f, r, s, list_w, lh, avail)
     val rows = fit.rows
     (* the shown rows never exceed the stored vault count (vault_fit_rows stops at it) *)
-    val overflow = isub(s.vcnt, rows)
-    val () =
-        if ilt(overflow, 0) then
+    (* the count and the rows compared in 64 bits: past the count there is no overflow to show *)
+    val count = llint_of_any_int(s.vcnt)
+    val shown = llint_of_int(rows)
+    val overflow = (
+        if count < shown then (
             println!(
                 "event=vault_dialog status=rejected reason=rows_exceed_count rows=",
                 rows,
                 " count=",
                 s.vcnt
-            )
-        else
-            ()
+            );
+            0
+        ) else
+            int_of_llint(llint_sub(count, shown))
+    ): int
     val list_end = arith_add(rows_y, fit.used)
     val label_y = arith_add(list_end, gap)
     val input_y = arith_add(label_y, arith_add(lh, VAULT_DIALOG_LINE_GAP))

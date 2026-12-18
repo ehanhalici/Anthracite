@@ -264,16 +264,11 @@ fun clear_span_stripped{a,b:nat | a <= b; b <= SZ_MAX}(
     var out: Buf = buf_make(room)
     val cap = buf_cap(raw)
     val n = doc_slice_buf(doc, lo, hi, raw, cap)
-    val fitted = buf_set_len_checked(raw, n)
-    val () =
-        if fitted then let
-            val () = strip_into(raw, out)
-            val () = erase_span(doc, lo, hi)
-            val m = buf_len(out)
-        in
-            doc_insert_buf(doc, out, m)
-        end else
-            println!("event=clear_span status=failed reason=length_outside_capacity")
+    val () = buf_extend(raw, n)
+    val () = strip_into(raw, out)
+    val () = erase_span(doc, lo, hi)
+    val m = buf_len(out)
+    val () = doc_insert_buf(doc, out, m)
     val () = buf_free(raw)
 in
     buf_free(out)

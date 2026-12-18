@@ -1,3 +1,18 @@
+(* The sum of two ints taken in 64 bits, kept at the ends of the int range: the counters and the
+   scroll this adds to grow by a row or a step and never reach them (clamp: the sum of two ints
+   is no int past I32_MIN / I32_MAX, where the plain sum would wrap). *)
+fun saturating_sum(a: int, b: int): int = let
+    val total = llint_add(llint_of_any_int(a), llint_of_any_int(b))
+    val lowest = llint_sub(0LL, 2147483648LL)
+in
+    if total < lowest then
+        int_of_llint(lowest)
+    else if total > 2147483647LL then
+        2147483647
+    else
+        int_of_llint(total)
+end
+
 implement search_job_clear(s) = let
     val () =
         if search_active() then
@@ -114,13 +129,8 @@ fun append_search_document{n,i:nat} .<n>. (
             var source: Buf = buf_make(doc_text_len(doc))
             val length = doc_text_len(doc)
             val copied = doc_slice_buf(doc, 0, length, source, length)
-            val fitted = buf_set_len_checked(source, copied)
-            val result = (
-                if fitted then
-                    search_append_matches(source, path, pattern, 0, hits, meta, jumps, rows)
-                else
-                    @{matches = 0, truncated = true}
-            ): SearchAppendResult
+            val () = buf_extend(source, copied)
+            val result = search_append_matches(source, path, pattern, 0, hits, meta, jumps, rows)
             val () = buf_free(source)
         in
             result
@@ -197,11 +207,11 @@ fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let
             ()
     val () =
         if igt(result.matches, 0) then
-            s.search_nfiles := iadd(s.search_nfiles, 1)
+            s.search_nfiles := saturating_sum(s.search_nfiles, 1)
         else
             ()
 in
-    s.search_cursor := iadd(s.search_cursor, 1)
+    s.search_cursor := saturating_sum(s.search_cursor, 1)
 end
 
 fun search_total(s: &App_record >> _): int =
@@ -297,8 +307,8 @@ fun search_parallel_frame(pf: !Ingress | s: &App_record >> _): void = let
         s.hn
     )
     val () = buf_free(map)
-    val () = s.search_cursor := iadd(s.search_cursor, step.files)
-    val () = s.search_nfiles := iadd(s.search_nfiles, step.matched)
+    val () = s.search_cursor := saturating_sum(s.search_cursor, step.files)
+    val () = s.search_nfiles := saturating_sum(s.search_nfiles, step.matched)
     val () =
         if step.truncated then
             s.search_skipped := true

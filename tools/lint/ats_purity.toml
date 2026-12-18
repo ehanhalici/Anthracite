@@ -331,7 +331,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/literal" = 1
 "src/search/parallel" = 6
 "src/search/results" = 5
-"src/ui_workspace/application" = 2
+"src/ui_workspace/application" = 0
 "src/ui_workspace/common" = 4
 "src/ui_workspace/render" = 0
 "src/ui_workspace/search" = 0
@@ -384,7 +384,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/resources" = 1
 "src/data_font/text" = 1
 "src/ingress" = 1
-"src/ui_workspace/application" = 3
+"src/ui_workspace/application" = 2
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
@@ -408,7 +408,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/ingress" = 3
 "src/os" = 4
 "src/search" = 1
-"src/ui_workspace/application" = 3
+"src/ui_workspace/application" = 0
 "src/ui_workspace/common" = 1
 "src/ui_workspace/render" = 0
 "src/ui_workspace/tabs" = 0
@@ -444,7 +444,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/os" = 19
 "src/search/parallel" = 18
 "src/search/results" = 9
-"src/ui_workspace/application" = 16
+"src/ui_workspace/application" = 1
 "src/ui_workspace/common" = 0
 "src/ui_workspace/render" = 0
 "src/ui_workspace/tabs" = 0

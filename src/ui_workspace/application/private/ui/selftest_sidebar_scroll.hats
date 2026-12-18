@@ -174,8 +174,15 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
     val () = font_set_px(f, settings_font_px(s, 800, 300))
     val g = settings_geo(f, r, 800, 300)
     val track = settings_scroll_track(f, r, g, s)
-    val max_sc = isub(int_of_llint(track.total), track.vis)
-    val mid = idiv(max_sc, 2)
+    (* the largest scroll the track allows; a content shorter than the page has none *)
+    val visible = llint_of_any_int(track.vis)
+    val scrolls = visible < track.total
+    val mid = (
+        if not(scrolls) then
+            0
+        else
+            int_of_llint(llint_ndiv(llint_sub(track.total, visible), 2LL))
+    ): int
     val () = s.settings_scroll := mid
     val thumb = scrollbar_thumb(track, llint_of_any_int(mid))
     val x = arith_sub(arith_add(g.mx, g.dw), 2)
@@ -201,7 +208,7 @@ fun selftest_scroll_settings_bar(pf: !Ingress | f: !Font, r: !Rend, s: &App_reco
         jumped
     )
 in
-    igt(max_sc, 0) andalso kept andalso followed andalso jumped
+    scrolls andalso kept andalso followed andalso jumped
 end
 
 (* Forty-eight changed lines in all, so the merge's layout overflows a short window. *)

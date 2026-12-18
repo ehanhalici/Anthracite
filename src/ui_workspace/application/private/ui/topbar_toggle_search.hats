@@ -178,6 +178,19 @@ fun is_zone_topbar(z: DownZone): bool =
     | DownSidebar() => false
     | DownEditor() => false
 
+(* A stored pixel size as the natural number it is: (clamp: a height below 0 or past PX_MAX, 2^24
+   pixels, is no height the window has; the plain value passes unchanged inside). *)
+fun px_nat_of_any(v: int): PxNat = let
+    val wide = llint_of_any_int(v)
+in
+    if wide < 0LL then
+        0
+    else if wide > 16777216LL then
+        PX_MAX_VALUE
+    else
+        int_of_llint(wide)
+end
+
 fun begin_embedded_selection(
     s: &App_record >> _,
     f: !Font,
@@ -189,7 +202,7 @@ fun begin_embedded_selection(
     oy: WindowY,
     width: Px
 ): void = let
-    val rel_y = isub(hit.y, isub(oy, s.tb_h))
+    val rel_y = arith_sub(hit.y, arith_sub(oy, px_nat_of_any(s.tb_h)))
     val selected = tabs_embed_select(
         f,
         r,
@@ -564,12 +577,8 @@ fun copy_node_span_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), ni: int, dst: &Buf >
                     buf_ensure(dst, SZ_MAX_VALUE + 1)
             val cap = buf_cap(dst)
             val n = doc_slice_buf(doc, st, en, dst, cap)
-            val fitted = buf_set_len_checked(dst, if n > 0 then n else 0)
         in
-            if fitted then
-                ()
-            else
-                println!("event=copy_node_span status=failed reason=length_outside_capacity")
+            buf_extend(dst, n)
         end
 
 fun copy_fallback_node_walk{n,i:nat} .<n>. (

@@ -97,58 +97,60 @@ fun norm_search_char(b: int): int =
     else
         b
 
+(* Whether the byte written last before a range is a space. *)
+datatype PrevByte =
+    | PrevSpace
+    | PrevOther
+
 (* src[i, e) is inside the capacity (stated once by bufn_reserve), so every read is proven. *)
 fun norm_range_in{c,i,e:nat | i <= e; e <= c; c <= SZ_MAX} .<e-i>. (
     src: !BufN(c),
     i: int(i),
     e: int(e),
     dst: &Buf >> _,
-    prev_sp: bool,
+    prev: PrevByte,
     collapse: bool
-): bool =
+): PrevByte =
     if i >= e then
-        prev_sp
+        prev
     else let
         val c = norm_search_char(bufn_get(src, i))
         val is_sp = ieq(c, 32)
         val next_sp =
             if collapse andalso is_sp then (
-                if prev_sp then
-                    true
-                else
-                    (buf_push(dst, 32); true)
-            ) else
-                (buf_push(dst, c); is_sp)
+                case+ prev of
+                | PrevSpace() => PrevSpace()
+                | PrevOther() => (buf_push(dst, 32); PrevSpace())
+            ) else (
+                buf_push(dst, c);
+                if is_sp then PrevSpace() else PrevOther()
+            )
     in
         norm_range_in(src, i + 1, e, dst, next_sp, collapse)
     end
 
-fun norm_range_loop(
+fun norm_range_loop{s,e:int}(
     src: &Buf >> _,
-    i: int,
-    en: int,
+    i: int(s),
+    en: int(e),
     dst: &Buf >> _,
-    prev_sp: bool,
+    prev: PrevByte,
     collapse: bool
-): bool = let
-    val [s:int] s = airlock_int(i)
-    val [e:int] e = airlock_int(en)
-in
-    if s >= e then
-        prev_sp
-    else if s < 0 then let
+): PrevByte =
+    if i >= en then
+        prev
+    else if i < 0 then let
         val () = println!("event=norm_range status=rejected reason=negative_start")
     in
-        prev_sp
+        prev
     end else let
         val () = buf_index_var(src)
-        val () = bufn_reserve(src, e)
-        val r = norm_range_in(src, s, e, dst, prev_sp, collapse)
+        val () = bufn_reserve(src, en)
+        val r = norm_range_in(src, i, en, dst, prev, collapse)
         val () = buf_unindex_var(src)
     in
         r
     end
-end
 
 (* The end of b[st, en) without its trailing spaces; st when the range is empty. *)
 fun trim_back_in{c,s,e:nat | e <= c} .<e>. (
@@ -207,8 +209,8 @@ fun skip_sp_fwd{s,e:nat}(
    The two ends are lengths of norm at the moment they are taken. *)
 fun normalize_snippet(
     src: &Buf >> _,
-    off: int,
-    len: Nat,
+    off: Sz,
+    len: Sz,
     match: Nat,
     count: Nat,
     norm: &Buf >> _
@@ -216,29 +218,29 @@ fun normalize_snippet(
     val () = buffer_clear(norm)
     val m_off = min(match, len)
     val m_cnt = min(count, arith_sub(len, m_off))
-    val p0 = iadd(off, m_off)
-    val p1 = iadd(p0, m_cnt)
-    val p2 = iadd(off, len)
+    val p0 = arith_add(off, m_off)
+    val p1 = arith_add(p0, m_cnt)
+    val p2 = arith_add(off, len)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if igt(m_off, 0) then
-            norm_range_loop(src, off, p0, norm, true, true)
+            norm_range_loop(src, off, p0, norm, PrevSpace(), true)
         else
-            false
+            PrevOther()
     val m_st = buf_len(norm)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if igt(m_cnt, 0) then
-            norm_range_loop(src, p0, p1, norm, false, false)
+            norm_range_loop(src, p0, p1, norm, PrevOther(), false)
         else
-            false
+            PrevOther()
     val m_en = buf_len(norm)
     (* why: each range states its own leading space state; the state a range ends in is not needed *)
     val _ =
         if ilt(p1, p2) then
-            norm_range_loop(src, p1, p2, norm, false, true)
+            norm_range_loop(src, p1, p2, norm, PrevOther(), true)
         else
-            false
+            PrevOther()
     val nlen = buf_len(norm)
     val trimmed = trim_sp_back(norm, m_en, nlen)
     val () = buf_truncate(norm, trimmed)
@@ -496,12 +498,23 @@ in
 end
 
 (* The name a file header shows: its path inside the vault. *)
-fun search_header_label(s: &App_record, off: int, length: int, label: &Buf >> _): void = let
+fun search_header_label(s: &App_record, off: I32, length: I32, label: &Buf >> _): void = let
     val root = buf_len(s.vault)
     val relative = igt(length, root) andalso buf_range_eq(s.hits, off, s.vault, 0, root)
-    val skip = if relative then arith_add(root, 1) else 0
+    val skip = (if relative then arith_add(root, 1) else 0): [k:nat | k <= SZ_MAX + 1] int(k)
     val () = buffer_clear(label)
-    val () = buffer_append_range(label, s.hits, iadd(off, skip), iadd(off, length))
+    (* the range is a place in the hits: both words lie in 0..SZ_MAX, or no range is read *)
+    val () =
+        if off < 0 then
+            println!("event=search_header status=rejected reason=range_outside_limit")
+        else if off > SZ_MAX_VALUE then
+            println!("event=search_header status=rejected reason=range_outside_limit")
+        else if length < 0 then
+            println!("event=search_header status=rejected reason=range_outside_limit")
+        else if length > SZ_MAX_VALUE then
+            println!("event=search_header status=rejected reason=range_outside_limit")
+        else
+            buffer_append_range_of(label, s.hits, arith_add(off, skip), arith_add(off, length))
 in
     if ieq(length, 0) then
         buffer_append_string(label, "Adsız belge")
@@ -659,8 +672,8 @@ fun draw_search_match_row(
     s: &App_record,
     row: int,
     y: SearchPx,
-    off: int,
-    length: Nat,
+    off: Sz,
+    length: Sz,
     match_at: Nat,
     match_length: Nat
 ): void = let
@@ -705,12 +718,24 @@ fun search_match_rejected(row: int, hit: SearchRow): void =
         hit.match_length
     )
 
+(* The text range of a row is a place in the hits, whose size is at most SZ_MAX. *)
+fun search_match_out_of_range(row: int, hit: SearchRow): void =
+    println!(
+        "event=search_match status=rejected reason=range_outside_limit row=",
+        row,
+        " text_off=",
+        hit.text_off,
+        " length=",
+        hit.length
+    )
+
 fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx): void =
     case+ search_result_row(s.hmeta, row) of
     | ~Some_vt(hit) => let
             val match_at = hit.match_at
             val length = hit.length
             val match_length = hit.match_length
+            val text_off = hit.text_off
         in
             if match_at < 0 then
                 search_match_rejected(row, hit)
@@ -718,8 +743,14 @@ fun draw_search_match(f: !Font, r: !Rend, s: &App_record, row: int, y: SearchPx)
                 search_match_rejected(row, hit)
             else if match_length < 0 then
                 search_match_rejected(row, hit)
+            else if text_off < 0 then
+                search_match_rejected(row, hit)
+            else if text_off > SZ_MAX_VALUE then
+                search_match_out_of_range(row, hit)
+            else if length > SZ_MAX_VALUE then
+                search_match_out_of_range(row, hit)
             else
-                draw_search_match_row(f, r, s, row, y, hit.text_off, length, match_at, match_length)
+                draw_search_match_row(f, r, s, row, y, text_off, length, match_at, match_length)
         end
     | ~None_vt() => ()
 
