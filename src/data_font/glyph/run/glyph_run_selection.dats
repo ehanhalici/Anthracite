@@ -20,7 +20,7 @@ fun walk{n,c,k,l:nat}{r:int | 4 * k <= c; l <= k; r >= ~1} .<r+1>. (
     count: int(k),
     cursor: GlyphLink(n),
     left: int(l),
-    components: int
+    components: GlyphComponents
 ): GlyphEditStatus =
     if left = 0 then
         GlyphUpdated()
@@ -36,17 +36,12 @@ fun walk{n,c,k,l:nat}{r:int | 4 * k <= c; l <= k; r >= ~1} .<r+1>. (
             walk(remaining - 1, s, nodes, count, links.next, left, components)
         else let
             val core = glyph_storage_core(s, cursor)
-            val weight =
-                case+ core.association of
-                | Unassociated() => 1
-                | LigatureMark() => 1
-                | LigatureOwner() => core.components
-                | LigatureForward() => 1
+            val weight = glyph_component_weight(core)
         in
-            if igt(weight, isub(GLYPH_COMPONENT_LIMIT, components)) then
+            if weight > GLYPH_COMPONENT_LIMIT - components then
                 GlyphOverflow()
             else
-                walk(remaining - 1, s, nodes, count, links.next, left - 1, iadd(components, weight))
+                walk(remaining - 1, s, nodes, count, links.next, left - 1, components + weight)
         end
     end
 

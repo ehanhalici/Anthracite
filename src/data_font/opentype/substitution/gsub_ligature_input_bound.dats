@@ -22,7 +22,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     s: OtSpan,
     i: int(i),
     maximum: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureInputBound =
     if left = 0 then
         @{maximum = maximum, status = LigationInputReady()}
@@ -31,7 +31,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     else let
         val rule = gsub_ligature_rule_in(b, s, i)
     in
-        rules(left - 1, b, s, i + 1, imax(maximum, gsub_ligature_rule_size_in(b, rule)), remaining)
+        rules(left - 1, b, s, i + 1, max(maximum, gsub_ligature_rule_size_in(b, rule)), remaining)
     end
 
 implement gsub_ligature_info_input_in{nb,m}(b, info, glyph, remaining) = let

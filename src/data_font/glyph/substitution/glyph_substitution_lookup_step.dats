@@ -20,7 +20,7 @@ fun dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     maximum: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
     case+ e of
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
@@ -49,7 +49,7 @@ fun selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     maximum: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val info = glyph_substitution_entry_info(e)
     and current = glyph_run_query(run, node)
@@ -68,27 +68,32 @@ in
         ))
     then
         glyph_substitution_unchanged(current.links.next)
-    else if igt(h.count, remaining) then
-        glyph_substitution_fault(GlyphPassCapacity())
     else let
-        val () = remaining := isub(remaining, h.count)
+        val steps = remaining
+        val count = h.count
     in
-        dispatch(
-            b,
-            e,
-            m,
-            run,
-            o,
-            node,
-            w,
-            arena,
-            output,
-            glyphs,
-            nodes,
-            weights,
-            maximum,
-            remaining
-        )
+        if count > steps then
+            glyph_substitution_fault(GlyphPassCapacity())
+        else let
+            val () = remaining := steps - count
+        in
+            dispatch(
+                b,
+                e,
+                m,
+                run,
+                o,
+                node,
+                w,
+                arena,
+                output,
+                glyphs,
+                nodes,
+                weights,
+                maximum,
+                remaining
+            )
+        end
     end
 end
 

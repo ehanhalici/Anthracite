@@ -11,12 +11,12 @@ fun matched(
     result: OtContextMatch(1),
     arena: &GlyphContextArena >> GlyphContextArena,
     next: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
     if not(result.matched) then
         glyph_substitution_unchanged(next)
     else let
-        val last = glyph_window_node(w, span, isub(result.inputCount, 1))
+        val last = glyph_window_node(w, span, result.inputCount - 1)
         val row = glyph_run_query(run, last)
         val chain = glyph_context_arena_capture(arena, w, span, result.inputCount, remaining)
     in
@@ -45,7 +45,7 @@ fun windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     node: int,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
@@ -97,7 +97,7 @@ fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     current: GlyphView,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
     case+ p of
     | ContextSlotVacant() => glyph_substitution_fault(GlyphPassReference())
@@ -124,32 +124,36 @@ fun tables{nb,im:nat | im <= nb}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
     current: GlyphView,
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
         glyph_substitution_unchanged(current.links.next)
-    else if ile(remaining, 0) then
-        glyph_substitution_fault(GlyphPassCapacity())
     else let
-        val () = remaining := isub(remaining, 1)
-        val index = n - left
-        var loan: OtContextSlotOf(1, im) = ContextSlotVacant()
-        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
-        val result = query(b, loan, m, run, h, o, node, current, w, arena, remaining)
-        val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
-        val () = ot_context_slot_dispose(loan)
+        val steps = remaining
     in
-        case+ result.status of
-        | GlyphPassDomain() => result
-        | GlyphPassReference() => result
-        | GlyphPassCapacity() => result
-        | GlyphPassApplied() =>
-            if result.matched then
-                result
-            else
-                tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
+        if steps <= 0 then
+            glyph_substitution_fault(GlyphPassCapacity())
+        else let
+            val () = remaining := steps - 1
+            val index = n - left
+            var loan: OtContextSlotOf(1, im) = ContextSlotVacant()
+            val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
+            val result = query(b, loan, m, run, h, o, node, current, w, arena, remaining)
+            val () = array_exch_at<OtContextSlotOf(1,im)>(!rows, i2sz(index), loan)
+            val () = ot_context_slot_dispose(loan)
+        in
+            case+ result.status of
+            | GlyphPassDomain() => result
+            | GlyphPassReference() => result
+            | GlyphPassCapacity() => result
+            | GlyphPassApplied() =>
+                if result.matched then
+                    result
+                else
+                    tables(left - 1, b, t, m, run, h, o, node, current, w, arena, remaining)
+        end
     end
 end
 

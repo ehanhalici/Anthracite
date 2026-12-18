@@ -1,4 +1,5 @@
 #include "font/glyph/core/glyph_window_test.hats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 
 fun glyph_window_gather_t_bound{n:nat}{nb:nat}(
@@ -9,7 +10,7 @@ fun glyph_window_gather_t_bound{n:nat}{nb:nat}(
     options: GlyphWindowSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
@@ -34,7 +35,7 @@ fun glyph_window_gather_t{n:nat}(
     options: GlyphWindowSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val () = buf_index_borrow(b)
     val r = glyph_window_gather_t_bound(b, m, s, meta, options, node, w, remaining)

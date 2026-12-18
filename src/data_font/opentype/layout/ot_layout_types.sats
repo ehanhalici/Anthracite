@@ -158,10 +158,6 @@ typedef OtPlanEntry(m:int) = [k,s,c:nat | s + c <= m] @{
 (* The feature that owns one slot of the owner table: an index into the feature table (a uint16). *)
 typedef OtPlanOwner = natLte(65535)
 
-(* The work budget (OT_WORK_BUDGET of opentype_types.sats) as a static bound: the owner edges of a
-   plan never exceed the reference work its selection was charged. *)
-stadef OT_WORK_MAX = 268435456
-
 datavtype OtStagePlan(kind:int,n:int,m:int) =
     {n,m:nat | n <= 65535; m <= OT_WORK_MAX}{l,lo:addr} OtStagePlan(kind, n, m) of (
         arrayptr(OtPlanEntry(m), l, n),

@@ -22,7 +22,7 @@ fun transaction{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     source: GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult = let
     var run: GlyphRun(1) = glyph_run_clone(source)
     val result = glyph_substitution_schedule_walk(b, entries, s, m, run, w, remaining)
@@ -61,7 +61,7 @@ fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult =
     case+ slot of
     | @SubSlotReady(w) => let
@@ -85,7 +85,7 @@ fun slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult = let
     val capacity = glyph_substitution_capacity(run, limits)
 in
@@ -138,7 +138,7 @@ in
 end
 
 implement glyph_substitution_schedule_slot_bound(b, g, s, m, run, slot) = let
-    var remaining: int = GLYPH_WORK_BUDGET
+    var remaining: WorkLeft = GLYPH_WORK_BUDGET
 in
     glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaining)
 end

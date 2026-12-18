@@ -1,4 +1,5 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "font/glyph/substitution/glyph_substitution_apply_contracts.sats"
 
@@ -8,7 +9,7 @@ fun slotted{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     s: !OtShapeSchedule(1, n),
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult = let
     var slot: GlyphSubstitutionSlot = glyph_substitution_slot_open_of(g)
     val result = glyph_substitution_schedule_slot_budget(b, g, s, m, run, slot, remaining)
@@ -24,7 +25,7 @@ fun scheduled{nb:nat}{n:nat}(
     s: !OtShapeSchedule(1, n),
     m: !GlyphMetadata,
     run: GlyphRun(1),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult = let
     val size = bufn_capacity(b)
     val+ OtSubstitutionGraph(bytes, graph) = g
@@ -52,7 +53,7 @@ in
 end
 
 implement substitution_test_schedule(b, g, s, m, run) = let
-    var remaining: int = GLYPH_WORK_BUDGET
+    var remaining: WorkLeft = GLYPH_WORK_BUDGET
 in
     substitution_test_schedule_budget(b, g, s, m, run, remaining)
 end
@@ -97,7 +98,7 @@ fun walk_lookup{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     source: GlyphRun(1),
     lookup: int,
     options: GlyphSubstitutionOptions,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1) = let
     val+ OtSubstitutionGraphAt(font, glyphs, limits, entries) = g
 in
@@ -121,7 +122,7 @@ fun walked{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     lookup: int,
     selection: GlyphSelection
 ): int = let
-    var remaining: int = GLYPH_WORK_BUDGET
+    var remaining: WorkLeft = GLYPH_WORK_BUDGET
     val+ ~GlyphPassResult(run, status, nodes, matches) = walk_lookup(
         b,
         g,
@@ -196,7 +197,7 @@ in
 end
 
 implement substitution_test_lookup(b, g, m, run, lookup, selection) = let
-    var remaining: int = GLYPH_WORK_BUDGET
+    var remaining: WorkLeft = GLYPH_WORK_BUDGET
 in
     substitution_test_lookup_budget(b, g, m, run, lookup, selection, remaining)
 end
@@ -207,7 +208,7 @@ fun scheduled_entry{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1) = let
     val nodes = walked(b, g, m, run, 0, selection)
     val s = one_row(g, 0, selection)

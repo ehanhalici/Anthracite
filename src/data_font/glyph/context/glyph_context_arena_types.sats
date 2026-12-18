@@ -16,7 +16,7 @@ datavtype GlyphContextArena =
 typedef GlyphContextChain = [h,t:int] @{
     head = int(h),
     tail = int(t),
-    count = int
+    count = I32
 }
 
 (* One slot row: the value and next words of slot id; outside the arena found is false and
@@ -46,6 +46,6 @@ typedef GlyphContextNode = @{
 
 typedef GlyphContextInsertion = @{
     node = int,
-    first = int,
+    first = I32,
     added = int
 }

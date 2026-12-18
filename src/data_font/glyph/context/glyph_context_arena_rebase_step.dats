@@ -1,4 +1,5 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
 (* The slot an end of the chain moves to when it is the slot id: the replacement, else itself. *)
@@ -15,7 +16,7 @@ fun without{i,p,j:int}(
     val head = moved(chain.head, id, next)
     val tail = moved(chain.tail, id, previous)
 in
-    @{head = head, tail = tail, count = isub(chain.count, 1)}
+    @{head = head, tail = tail, count = glyph_context_pred(chain.count)}
 end
 
 implement glyph_context_arena_remove(arena, chain, id, previous, next) =
@@ -32,7 +33,7 @@ fun with_inserted{i:int}(
 ): GlyphContextChain = let
     val tail = moved(chain.tail, id, inserted.tail)
 in
-    @{head = chain.head, tail = tail, count = iadd(chain.count, inserted.count)}
+    @{head = chain.head, tail = tail, count = glyph_context_sum(chain.count, inserted.count)}
 end
 
 implement glyph_context_arena_splice(arena, chain, id, next, inserted) =
@@ -62,7 +63,7 @@ fun insert{a:nat}{i,j:int}(
     next: int(j),
     insertion: GlyphContextInsertion,
     added: int(a),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextRebaseStep = let
     val r = glyph_context_arena_insert(arena, insertion, added, remaining)
 in

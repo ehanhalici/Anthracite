@@ -14,7 +14,7 @@ implement glyph_position_lookup_graph_event_continue(depth) =
 fun cleared(
     stack: !GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     result: GlyphPairStep
 ): GlyphPositionLookupGraphEvent = let
     val frame = glyph_position_lookup_graph_stack_get(stack, depth)
@@ -23,10 +23,10 @@ in
         glyph_position_lookup_graph_event_fault(PositionReference())
     else if not(glyph_position_lookup_graph_map_leave(map, frame.lookup, frame.node)) then
         glyph_position_lookup_graph_event_fault(PositionReference())
-    else if ieq(depth, 0) then
+    else if depth = 0 then
         @{kind = GraphReturned(), depth = 0, result = result}
     else
-        glyph_position_lookup_graph_event_continue(isub(depth, 1))
+        glyph_position_lookup_graph_event_continue(depth - 1)
 end
 
 implement glyph_position_lookup_graph_event_done(stack, map, depth, result) =

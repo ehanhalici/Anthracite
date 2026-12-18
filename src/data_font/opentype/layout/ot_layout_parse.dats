@@ -20,7 +20,7 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 fun scripts{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtLayoutBoundRead(kind, n) =
     case+ ot_scripts_work_n(b, info, remaining) of
     | ~Some_vt(e) => LayoutBoundRejected(e)
@@ -29,7 +29,7 @@ fun scripts{kind:int}{n:nat}(
 fun features{kind:int}{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtLayoutBoundRead(kind, n) =
     case+ ot_features_work_n(b, info, remaining) of
     | ~Some_vt(e) => LayoutBoundRejected(e)
@@ -41,7 +41,7 @@ fun structure{kind:int}{n:nat}(
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities
 ): OtLayoutBoundRead(kind, n) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
 in
     case+ ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) of
     | ~Some_vt(e) => LayoutBoundRejected(e)

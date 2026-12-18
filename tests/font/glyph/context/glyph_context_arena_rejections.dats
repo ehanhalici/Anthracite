@@ -9,7 +9,7 @@ fun rejected(s: GlyphPassStatus): bool =
     | GlyphPassApplied() => false
 
 fun append(arena: &GlyphContextArena >> GlyphContextArena): Nat = let
-    var remaining: int = 4
+    var remaining: WorkLeft = 4
     val a = glyph_context_arena_append(arena, 2, remaining)
     val c = glyph_context_arena_append(arena, 3, remaining)
     val overflow = glyph_context_arena_append(arena, 4, remaining)
@@ -33,7 +33,7 @@ end
 
 fun reference(arena: &GlyphContextArena >> GlyphContextArena): Nat = let
     var errors: Nat = 0
-    and remaining: int = 32
+    and remaining: WorkLeft = 32
     val r = reverse_pass_run(2, errors)
     val+ GlyphRun(phase, meta, s) = r
     val bad = glyph_context_arena_rebase(
@@ -74,7 +74,7 @@ implement context_arena_rejections() = let
     var arena: GlyphContextArena = glyph_context_arena_make(2)
     val errors = append(arena) + reference(arena)
     val () = glyph_context_arena_reset(arena)
-    var remaining: int = 1
+    var remaining: WorkLeft = 1
     val first = glyph_context_arena_append(arena, 9, remaining)
     val reset = reverse_pass_ready(first.status) andalso ieq(first.id, 0) andalso ieq(remaining, 0)
     val () = glyph_context_arena_dispose(arena)

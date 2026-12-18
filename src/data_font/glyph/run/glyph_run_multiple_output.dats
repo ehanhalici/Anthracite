@@ -28,7 +28,7 @@ end
    u + (k - 1 - remaining), a sum written as n - ((n - u) - slot) because u + k - 1 <= n bounds it. Each row is
    written as its word is accepted and stays unreachable (beyond meta.used) until the whole table is accepted;
    a rejected word ends the walk without any change to a node of the run. *)
-fun rest{n,c,k,r,u:nat | 4 * k <= c; r + 1 <= k; u + k - 1 <= n} .<r>. (
+fun rest{n,c,k,r,u:nat | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; r + 1 <= k; u + k - 1 <= n} .<r>. (
     remaining: int(r),
     s: !GlyphStorage(n),
     total: int(n),
@@ -58,7 +58,7 @@ fun rest{n,c,k,r,u:nat | 4 * k <= c; r + 1 <= k; u + k - 1 <= n} .<r>. (
     end
 
 (* The first new node is row u; it is linked after the node only once every word is accepted. *)
-fun first{n,c,k,u:nat | 4 * k <= c; 2 <= k; u + k - 1 <= n}(
+fun first{n,c,k,u:nat | 4 * k <= c; 2 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     core: &GlyphCore,
@@ -79,7 +79,7 @@ in
         @(false, node)
 end
 
-fun place{n,c,k,u:nat | 4 * k <= c; 1 <= k; u + k - 1 <= n}(
+fun place{n,c,k,u:nat | 4 * k <= c; 1 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     core: &GlyphCore,

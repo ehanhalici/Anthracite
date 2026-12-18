@@ -1,14 +1,14 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 
 (* The node of the step with left still to take is count - left: the window is read in order. *)
-fun capture{c,l:nat | l <= c} .<l>. (
+fun capture{c,l:nat | l <= c; c <= SZ_MAX} .<l>. (
     left: int(l),
     count: int(c),
     arena: &GlyphContextArena >> GlyphContextArena,
     w: !GlyphContextWindow,
     span: GlyphWindowSpan,
     chain: GlyphContextChain,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead =
     if left = 0 then
         @{status = GlyphPassApplied(), chain = chain}
@@ -39,7 +39,7 @@ in
         val () = println!("event=glyph_context_capture status=rejected reason=count_below_one")
     in
         @{status = GlyphPassReference(), chain = glyph_context_chain_empty()}
-    end else if igt(count, span.input) then let
+    end else if c > span.input then let
         val () = println!("event=glyph_context_capture status=rejected reason=count_above_input")
     in
         @{status = GlyphPassReference(), chain = glyph_context_chain_empty()}
@@ -51,22 +51,25 @@ fun walk{n:nat}{i:int} .<n>. (
     left: int(n),
     arena: !GlyphContextArena,
     id: int(i),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextNode = let
     val row = glyph_context_arena_row(arena, id)
 in
     if not(row.found) then
         @{status = GlyphPassReference(), node = ~1}
-    else if ile(remaining, 0) then
-        @{status = GlyphPassCapacity(), node = ~1}
-    else if left = 0 then let
-        val () = remaining := isub(remaining, 1)
+    else let
+        val steps = remaining
     in
-        @{status = GlyphPassApplied(), node = row.value}
-    end else let
-        val () = remaining := isub(remaining, 1)
-    in
-        walk(left - 1, arena, row.next, remaining)
+        if steps <= 0 then
+            @{status = GlyphPassCapacity(), node = ~1}
+        else let
+            val () = remaining := steps - 1
+        in
+            if left = 0 then
+                @{status = GlyphPassApplied(), node = row.value}
+            else
+                walk(left - 1, arena, row.next, remaining)
+        end
     end
 end
 

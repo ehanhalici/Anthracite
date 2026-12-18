@@ -29,7 +29,7 @@ fun forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     nodes: !BufN(c),
     limits: OtContextLimits,
     back: GlyphWindowRows(c),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val rows = glyph_window_forward(
         b,
@@ -38,7 +38,7 @@ fun forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
         meta,
         o,
         node,
-        iadd(limits.input, limits.look),
+        limits.input + limits.look,
         limits.input,
         back.count,
         glyphs,
@@ -50,7 +50,7 @@ in
         status = rows.status,
         start = back.count,
         count = back.count + rows.count,
-        input = imin(limits.input, rows.input)
+        input = min(limits.input, rows.input)
     }
 end
 
@@ -63,7 +63,7 @@ fun gathered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     limits: OtContextLimits,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val+ GlyphContextWindow(glyphs, nodes, maximum, capacity) = w
     val back = glyph_window_back(b, m, s, meta, o, node, limits.back, glyphs, nodes, remaining)
@@ -90,12 +90,16 @@ in
         @{status = status, start = 0, count = 0, input = 0}
     else if not(fits(limits, maximum)) then
         @{status = WindowReference(), start = 0, count = 0, input = 0}
-    else if ile(remaining, 0) then
-        @{status = WindowCapacity(), start = 0, count = 0, input = 0}
     else let
-        val () = remaining := isub(remaining, 1)
+        val steps = remaining
     in
-        gathered(b, m, s, meta, o, node, w, limits, remaining)
+        if steps <= 0 then
+            @{status = WindowCapacity(), start = 0, count = 0, input = 0}
+        else let
+            val () = remaining := steps - 1
+        in
+            gathered(b, m, s, meta, o, node, w, limits, remaining)
+        end
     end
 end
 

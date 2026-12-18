@@ -142,7 +142,7 @@ fun glyph_pass_multiple{nb:nat}{gm:nat | gm <= nb}(
     val+ @OtSequenceLookup(image, inner) = lookup
 in
     if image <= bufn_capacity(b) then let
-        var remaining: int = GLYPH_WORK_BUDGET
+        var remaining: WorkLeft = GLYPH_WORK_BUDGET
         val+ OtSequenceLookupAt(head, glyphs, _) = inner
         var entry = SubstitutionGraphMultiple(head, inner)
         val result = substitution_test_entry(
@@ -176,7 +176,7 @@ fun glyph_pass_alternate{nb:nat}{gm:nat | gm <= nb}(
     val+ @OtSequenceLookup(image, inner) = lookup
 in
     if image <= bufn_capacity(b) then let
-        var remaining: int = GLYPH_WORK_BUDGET
+        var remaining: WorkLeft = GLYPH_WORK_BUDGET
         val+ OtSequenceLookupAt(head, glyphs, _) = inner
         var entry = SubstitutionGraphAlternate(head, inner)
         val result = substitution_test_entry(

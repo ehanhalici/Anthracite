@@ -16,7 +16,7 @@ fun matched{n:nat}(
             matched = false
         })
     else let
-        val last = glyph_window_node(w, span, isub(result.inputCount, 1))
+        val last = glyph_window_node(w, span, result.inputCount - 1)
     in
         case+ glyph_storage_node(s, last) of
         | @{found = false, at = _} => glyph_position_lookup_graph_failed(PositionReference(), next)
@@ -43,7 +43,7 @@ fun query{nb,im:nat | im <= nb}{n:nat}{gm:nat | gm <= nb}(
     selection: GlyphSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep =
     case+ slot of
     | ContextSlotVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
@@ -78,7 +78,7 @@ fun tables{nb,im:nat | im <= nb}{n,k,f:nat | f <= k}{gm:nat | gm <= nb} .<f>. (
     selection: GlyphSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep = let
     val+ OtContextSlots(pf, gc | rows, k, filled) = t
     val links = glyph_storage_links(s, node)
@@ -89,21 +89,25 @@ in
             next = links.next,
             matched = false
         })
-    else if ile(remaining, 0) then
-        glyph_position_lookup_graph_failed(PositionCapacity(), links.next)
     else let
-        val () = remaining := isub(remaining, 1)
-        val index = k - left
-        var loan: OtContextSlotOf(2, im) = ContextSlotVacant()
-        val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
-        val result = query(b, loan, m, s, meta, h, selection, node, w, remaining)
-        val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
-        val () = ot_context_slot_dispose(loan)
+        val steps = remaining
     in
-        if result.matched orelse not(glyph_position_ready(result.status)) then
-            result
-        else
-            tables(left - 1, b, t, m, s, meta, h, selection, node, w, remaining)
+        if steps <= 0 then
+            glyph_position_lookup_graph_failed(PositionCapacity(), links.next)
+        else let
+            val () = remaining := steps - 1
+            val index = k - left
+            var loan: OtContextSlotOf(2, im) = ContextSlotVacant()
+            val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
+            val result = query(b, loan, m, s, meta, h, selection, node, w, remaining)
+            val () = array_exch_at<OtContextSlotOf(2,im)>(!rows, i2sz(index), loan)
+            val () = ot_context_slot_dispose(loan)
+        in
+            if result.matched orelse not(glyph_position_ready(result.status)) then
+                result
+            else
+                tables(left - 1, b, t, m, s, meta, h, selection, node, w, remaining)
+        end
     end
 end
 

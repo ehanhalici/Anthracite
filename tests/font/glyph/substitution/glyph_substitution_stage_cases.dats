@@ -57,7 +57,7 @@ fun quota(m: !GlyphMetadata): Nat = let
     val b = substitution_stage_fixture("0001 0000 0000")
     val g = substitution_engine_parse(b)
     var errors: Nat = 0
-    and remaining: int = 4096
+    and remaining: WorkLeft = 4096
     val first = substitution_engine_take(
         substitution_test_lookup_budget(
             b,
@@ -71,7 +71,8 @@ fun quota(m: !GlyphMetadata): Nat = let
         1,
         errors
     )
-    val limit = (isub(4096, remaining) + 1)
+    (* clamp: the lookup spends at most the 4096 it started with, so the max keeps the type honest *)
+    val limit = max(4096 - remaining, 0) + 1
     val () = glyph_run_dispose(first)
     and () = ot_substitution_graph_dispose(g)
     val+ ~SubstitutionTestStage(graph, s) = substitution_stage_build(b, m, "ccmp")
@@ -103,7 +104,7 @@ fun empty(m: !GlyphMetadata): Nat = let
     val b = substitution_stage_fixture("0001 0000 0000")
     val+ ~SubstitutionTestStage(graph, s) = substitution_stage_build(b, m, "kern")
     var errors: Nat = 0
-    and remaining: int = 0
+    and remaining: WorkLeft = 0
     val+ ~SubStageResult(r, status, applied, matches) = substitution_test_schedule_budget(
         b,
         graph,

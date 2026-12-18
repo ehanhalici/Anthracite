@@ -1,4 +1,5 @@
 #include "share/atspre_staload.hats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
@@ -15,6 +16,6 @@ fun illegal{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
     glyph_substitution_ligature(b, entry, m, run, options, 0, glyphs, nodes, weights, remaining)

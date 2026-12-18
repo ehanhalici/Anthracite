@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun expand{n,c,u:nat}{k:pos | 4 * k <= c; u + k - 1 <= n}(
+fun expand{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -26,7 +26,7 @@ fun expand{n,c,u:nat}{k:pos | 4 * k <= c; u + k - 1 <= n}(
 in
     if done.0 then let
         val () = glyph_run_previous(s, links.next, done.1)
-        val added: Nat = count - 1
+        val added: Sz = count - 1
         val next = glyph_run_expansion_meta(meta, node, done.1, added)
     in
         GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())

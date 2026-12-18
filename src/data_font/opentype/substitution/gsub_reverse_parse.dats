@@ -20,13 +20,15 @@ datavtype Header(m:int) =
       HeaderBad(m) of OtError
     | {bb,ll:nat} HeaderOk(m) of GsubReverseInfoOf(m, bb, ll)
 
-fun outputs{n,o,l,back,look:nat | o + l <= n; o + l <= SZ_MAX; 10 + 2 * (back + look) <= l}(
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    glyphs: int,
-    back: int(back),
-    look: int(look)
-): Header(n) = let
+fun outputs
+    {n,o,l,back,look:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        back <= 65535;
+        look <= 65535;
+        10 + 2 * (back + look) <= l
+    }
+(b: !BufN(n), s: OtSpanAt(o, l), glyphs: int, back: int(back), look: int(look)): Header(n) = let
     val at = 10 + 2 * (back + look)
     val count = ot_u16n(b, s, at - 2)
 in
@@ -38,7 +40,7 @@ in
         HeaderOk(@{span = s, back = back, look = look, output = at, count = count, glyphs = glyphs})
 end
 
-fun lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; 10 + 2 * back <= l}(
+fun lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; back <= 65535; 10 + 2 * back <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,

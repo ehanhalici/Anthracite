@@ -1,4 +1,5 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/shape/ot_shape_work.sats"
 staload "font/glyph/position/glyph_position_contracts.sats"
 
@@ -88,7 +89,7 @@ fun masked_walk{nb:nat}{gp:nat | gp <= nb}{gm:nat | gm <= nb}(
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, total, capacity)
     var matches: int = 0
-    and remaining: int = GLYPH_WORK_BUDGET
+    and remaining: WorkLeft = GLYPH_WORK_BUDGET
     val prepared = glyph_position_lookup_workspace_prepare(b, g, m, s, meta, selection, workspace)
     val status =
         if glyph_position_ready(prepared) then

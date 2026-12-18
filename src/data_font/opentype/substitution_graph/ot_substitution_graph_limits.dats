@@ -3,7 +3,7 @@
 #include "foundation/arith_strict.hats"
 
 implement ot_substitution_graph_limits(a, b) =
-    @{back = imax(a.back, b.back), input = imax(a.input, b.input), look = imax(a.look, b.look)}
+    @{back = max(a.back, b.back), input = max(a.input, b.input), look = max(a.look, b.look)}
 
 fun context_limits{m:nat}(slot: !OtContextSlotOf(1, m)): OtContextLimits =
     case+ slot of
@@ -49,7 +49,7 @@ implement ot_substitution_graph_entry_limits(entry) =
     | SubstitutionGraphAlternate(h, t) => @{back = 0, input = 1, look = 0}
     | SubstitutionGraphLigature(h, t) => @{
             back = 0,
-            input = imax(1, ot_ligation_lookup_maximum_of(t)),
+            input = max(1, ot_ligation_lookup_maximum_of(t)),
             look = 0
         }
     | SubstitutionGraphReverse(h, t) => let

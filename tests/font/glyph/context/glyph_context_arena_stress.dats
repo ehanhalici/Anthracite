@@ -5,7 +5,7 @@ fun append{n:nat} .<n>. (
     arena: &GlyphContextArena >> GlyphContextArena,
     chain: GlyphContextChain,
     node: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead =
     if left = 0 then
         @{status = GlyphPassApplied(), chain = chain}
@@ -21,7 +21,7 @@ fun append{n:nat} .<n>. (
 
 implement context_arena_stress() = let
     var arena: GlyphContextArena = glyph_context_arena_make(WORD16_SIGN_BIT)
-    var remaining: int = WORD16_MODULUS
+    var remaining: WorkLeft = WORD16_MODULUS
     val chain = append(WORD16_SIGN_BIT, arena, glyph_context_chain_empty(), 0, remaining)
     val last = glyph_context_arena_node(arena, chain.chain, 32767, remaining)
     val ok =

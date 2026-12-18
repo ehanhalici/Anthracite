@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -26,7 +27,7 @@ fun ot_position_context_tables{nb:nat}(
 ): OtContextTablesRead(2, nb)
 fun ot_position_graph_entry_dispose{m:int}(entry: OtPositionGraphEntry(m)): void
 fun ot_position_graph_list_dispose{m,n:nat}(xs: list_vt(OtPositionGraphEntry(m), n)): void
-fun ot_position_graph_entries_make{m,n:nat}(
+fun ot_position_graph_entries_make{m,n:nat | n <= SZ_MAX}(
     xs: list_vt(OtPositionGraphEntry(m), n),
     n: int(n)
 ): OtPositionGraphEntries(m, n, n)

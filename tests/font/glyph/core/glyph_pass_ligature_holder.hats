@@ -29,7 +29,7 @@ fun glyph_pass_ligature{nb:nat}{gm:nat | gm <= nb}(
     val+ GsubLigatures(info) = t
 in
     if info.image <= bufn_capacity(b) then let
-        var remaining: int = GLYPH_WORK_BUDGET
+        var remaining: WorkLeft = GLYPH_WORK_BUDGET
         val head: OtLookupInfo(1) = @{
             span = info.span,
             action = SubLigature(),

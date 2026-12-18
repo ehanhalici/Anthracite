@@ -85,7 +85,7 @@ datavtype OtContextBoundRead(kind:int,m:int) =
 typedef OtContextMatchOf(kind:int,n:int) = [0 <= n; n <= 65535] @{
     domain = OtLayoutDomain(kind),
     matched = bool,
-    inputCount = int,
+    inputCount = natLte(65535),
     actions = OtSpan,
     actionCount = int(n),
     rule = int
@@ -106,7 +106,7 @@ datavtype OtContextActionRead(kind:int) =
     | ContextActionOutside(kind)
 
 typedef OtContextLimits = @{
-    back = int,
-    input = int,
-    look = int
+    back = natLte(65535),
+    input = natLte(65535),
+    look = natLte(65535)
 }

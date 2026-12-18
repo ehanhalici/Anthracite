@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+staload "foundation/arith.sats"
 
 fun ot_context_parse_t{kind:int}(
     b: !Buf,
@@ -40,7 +41,7 @@ fun allocation(limits: OtContextLimits): Nat =
 
 fun capacity(mb: !Buf, m: !GlyphMetadata): Nat = let
     var errors: Nat = 0
-    and remaining: int = 2
+    and remaining: WorkLeft = 2
     val r = ligation_test_run("0005 000C 0006", errors)
     val w = window_test_make(@{back = 0, input = 2, look = 0})
     val o: GlyphWindowSelection = @{
@@ -76,14 +77,14 @@ fun malformed(b: !Buf, p: !OtContextProgram(1), w: !GlyphContextWindow): Nat = l
     val beyond: GlyphWindowSpan = @{
         status = WindowReady(),
         start = 0,
-        count = SIGNED_INT_MAX_VALUE,
+        count = SZ_MAX_VALUE,
         input = 2
     }
     val input: GlyphWindowSpan = @{
         status = WindowReady(),
         start = 0,
         count = 2,
-        input = SIGNED_INT_MAX_VALUE
+        input = SZ_MAX_VALUE
     }
     val a = glyph_window_match_t(b, p, w, beyond)
     and c = glyph_window_match_t(b, p, w, input)
@@ -118,15 +119,7 @@ end
 implement window_test_rejections() = let
     val b = ligation_test_metadata_bytes()
     val m = ligation_test_metadata(b)
-    val errors =
-        capacity(b, m)
-            + spans()
-            + allocation(@{back = 0, input = 0, look = 0})
-            + allocation(@{
-                back = SIGNED_INT_MAX_VALUE,
-                input = SIGNED_INT_MAX_VALUE,
-                look = SIGNED_INT_MAX_VALUE
-            })
+    val errors = capacity(b, m) + spans() + allocation(@{back = 0, input = 0, look = 0})
     val () = glyph_metadata_dispose(m)
     and () = buf_free(b)
 in

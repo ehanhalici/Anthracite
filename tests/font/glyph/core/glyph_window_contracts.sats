@@ -13,7 +13,7 @@ fun window_test_gather(
     options: GlyphWindowSelection,
     node: int,
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan
 fun window_test_basic(): [ne:nat] int(ne)
 fun window_test_masks(): [ne:nat] int(ne)

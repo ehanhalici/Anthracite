@@ -4,7 +4,7 @@
 fun dispatched(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     step: GlyphPositionLookupGraphStep
 ): GlyphPositionLookupGraphEvent =
@@ -43,10 +43,10 @@ fun guarded{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     at: GlyphNode(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphEvent = let
 
 in
@@ -88,9 +88,9 @@ fun entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphEvent = let
     val+ OtPositionGraphAt(font, glyphs, limits, t) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = t
@@ -135,9 +135,9 @@ fun routed{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphEvent =
     case+ frame.state of
     | GraphEnter() => entered(

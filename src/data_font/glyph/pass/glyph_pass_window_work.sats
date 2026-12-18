@@ -39,7 +39,7 @@ fun glyph_window_back{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     maximum: int,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowRows(c)
 (* The window slot the node is written to is the first free one: start, the back rows already filled. *)
 fun glyph_window_forward{nb:nat}{n,c:nat | c <= SZ_MAX}{s:nat | 4 * s <= c}{gm:nat | gm <= nb}(
@@ -54,7 +54,7 @@ fun glyph_window_forward{nb:nat}{n,c:nat | c <= SZ_MAX}{s:nat | 4 * s <= c}{gm:n
     start: int(s),
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowRows(c)
 fun glyph_window_check{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),

@@ -23,7 +23,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     b: !BufN(nb),
     s: OtSpan,
     i: int(i),
-    budget: &int >> _
+    budget: &WorkLeft >> WorkLeft
 ): bool =
     if left = 0 then
         true
@@ -42,7 +42,7 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     b: !BufN(nb),
     info: GsubLigatureInfoAt(m, c),
     i: int(i),
-    budget: &int >> _
+    budget: &WorkLeft >> WorkLeft
 ): bool =
     if left = 0 then
         true
@@ -63,7 +63,7 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
 fun cost_in{nb,m:nat | m <= nb; nb <= SZ_MAX}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
-    budget: &int >> _
+    budget: &WorkLeft >> WorkLeft
 ): bool = let
     val coverage = info.coverage
     val floor = info.count + (coverage.list + coverage.ranges) + 1024
@@ -77,7 +77,7 @@ end
 (* A cost the remaining budget cannot pay leaves the budget as it was. *)
 implement ot_ligation_charge{nb,m}(b, info, remaining) = let
     val capacity = bufn_capacity(b)
-    var left: int = remaining
+    var left: WorkLeft = remaining
     val paid = cost_in(b, info, left)
 in
     if paid then let

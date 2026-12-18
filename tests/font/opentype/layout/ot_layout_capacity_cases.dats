@@ -24,7 +24,7 @@ fun ot_language_work_t(
     b: !Buf,
     span: OtSpan,
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val () = buf_index_borrow(b)
     val r = ot_language_work(b, span, features, remaining)
@@ -33,7 +33,11 @@ in
     r
 end
 
-fun ot_features_work_t(b: !Buf, info: OtLayoutInfo, remaining: &int >> _): Option_vt(OtError) = let
+fun ot_features_work_t(
+    b: !Buf,
+    info: OtLayoutInfo,
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) = let
     val () = buf_index_borrow(b)
     var li: OtLayoutInfo = info
     val r = ot_features_work(b, li, remaining)
@@ -42,7 +46,11 @@ in
     r
 end
 
-fun ot_scripts_work_t(b: !Buf, info: OtLayoutInfo, remaining: &int >> _): Option_vt(OtError) = let
+fun ot_scripts_work_t(
+    b: !Buf,
+    info: OtLayoutInfo,
+    remaining: &WorkLeft >> WorkLeft
+): Option_vt(OtError) = let
     val () = buf_index_borrow(b)
     var li: OtLayoutInfo = info
     val r = ot_scripts_work(b, li, remaining)
@@ -56,7 +64,7 @@ fun ot_lookups_work_t{kind:int}(
     info: OtLayoutInfo,
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val () = buf_index_borrow(b)
     var li: OtLayoutInfo = info
@@ -89,7 +97,7 @@ fun accepted(result: Option_vt(OtError)): Nat =
     | ~Some_vt(e) => 1
 
 fun charge(): Nat = let
-    var remaining: int = 3
+    var remaining: WorkLeft = 3
     val exact = ot_layout_charge(remaining, 3)
     val empty = ot_layout_charge(remaining, 0)
     val over = ot_layout_charge(remaining, 1)
@@ -102,7 +110,7 @@ in
 end
 
 fun shared(b: !Buf, info: OtLayoutInfo): Nat = let
-    var remaining: int = 27
+    var remaining: WorkLeft = 27
     val first = accepted(ot_lookups_work_t(
         b,
         info,

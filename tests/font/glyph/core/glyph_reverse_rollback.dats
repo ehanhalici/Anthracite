@@ -42,7 +42,7 @@ fun glyph_pass_reverse_budget_t_bound{nb:nat}(
     m: !GlyphMetadata,
     run: GlyphRun(1),
     selection: GlyphSelection,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1) = let
     val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
@@ -64,7 +64,7 @@ fun glyph_pass_reverse_budget_t(
     m: !GlyphMetadata,
     run: GlyphRun(1),
     selection: GlyphSelection,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1) = let
     val () = buf_index_borrow(b)
     val r = glyph_pass_reverse_budget_t_bound(b, t, m, run, selection, remaining)
@@ -75,7 +75,7 @@ end
 
 fun budget(b: !Buf, t: !OtReverseLookup, m: !GlyphMetadata): Nat = let
     var errors: Nat = 0
-    and remaining: int = 5
+    and remaining: WorkLeft = 5
     val+ ~GlyphPassResult(r, status, visited, matches) = glyph_pass_reverse_budget_t(
         b,
         t,

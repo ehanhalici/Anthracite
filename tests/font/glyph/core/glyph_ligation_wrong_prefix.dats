@@ -10,5 +10,5 @@ fun illegal{m,c,nb:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(m, 2, 1),
     input: !BufN(c),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = ot_ligation_tables_query_n(b, t, input, 2, 0, remaining)

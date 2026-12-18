@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -17,7 +18,7 @@ datavtype OtPositionGraphEntryRead(m:int) =
     | GraphEntryRejected(m) of OtError
 
 datavtype OtPositionGraphEntries(int,int,int) =
-    {m,n,i:nat | i <= n}{l:addr} OtPositionGraphEntries(m, n, i) of (
+    {m,n,i:nat | i <= n; n <= SZ_MAX}{l:addr} OtPositionGraphEntries(m, n, i) of (
         array_v(OtPositionGraphEntry(m), l, n), mfree_gc_v(l) | ptr(l),
         int(n),
         int(i)

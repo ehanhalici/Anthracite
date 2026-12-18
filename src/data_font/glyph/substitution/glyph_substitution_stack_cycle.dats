@@ -6,25 +6,29 @@ fun check{n:nat} .<n>. (
     lookup: int,
     node: int,
     generation: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()
-    else if ile(remaining, 0) then
-        GlyphPassCapacity()
     else let
-        val () = remaining := isub(remaining, 1)
-        val frame = glyph_substitution_stack_get(stack, left - 1)
+        val steps = remaining
     in
-        if not(glyph_substitution_frame_present(frame.state)) then
-            GlyphPassReference()
-        else if ieq(frame.lookup, lookup)
-            andalso ieq(frame.node, node)
-            andalso ieq(frame.generation, generation)
-        then
-            GlyphPassReference()
-        else
-            check(left - 1, stack, lookup, node, generation, remaining)
+        if steps <= 0 then
+            GlyphPassCapacity()
+        else let
+            val () = remaining := steps - 1
+            val frame = glyph_substitution_stack_get(stack, left - 1)
+        in
+            if not(glyph_substitution_frame_present(frame.state)) then
+                GlyphPassReference()
+            else if ieq(frame.lookup, lookup)
+                andalso ieq(frame.node, node)
+                andalso ieq(frame.generation, generation)
+            then
+                GlyphPassReference()
+            else
+                check(left - 1, stack, lookup, node, generation, remaining)
+        end
     end
 
 implement glyph_substitution_stack_cycle(stack, depth, lookup, node, generation, remaining) = let

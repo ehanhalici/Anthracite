@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
@@ -36,6 +37,6 @@ fun glyph_run_ligate{c:nat}(
     count: int,
     glyph: natLte(65535)
 ): GlyphRunEdit(1)
-fun glyph_run_bind_mark(run: GlyphRun(1), node: int, owner: int, component: int): GlyphRunEdit(1)
+fun glyph_run_bind_mark(run: GlyphRun(1), node: int, owner: int, component: I32): GlyphRunEdit(1)
 fun glyph_run_mark_association{phase:int}(run: !GlyphRun(phase), node: int): GlyphAssociationView
 fun glyph_run_set_position(run: GlyphRun(2), node: int, position: GlyphPosition): GlyphRunEdit(2)

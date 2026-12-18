@@ -20,7 +20,7 @@ fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if i >= r.count then
         None_vt()
@@ -37,7 +37,7 @@ fun default_language{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <
     r: OtRecordsAt(o, l, h, c),
     tag: OtTag,
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val child = ot_child_n{n,o,l}(r.span, ot_u16n(b, r.span, 0), 4 + 6 * r.count)
     val default = ot_tag_default()
@@ -57,7 +57,7 @@ fun script{n,o,l:nat | o + l <= n}(
     s: OtSpanAt(o, l),
     tag: OtTag,
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
@@ -81,7 +81,7 @@ fun scripts{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i 
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if i >= r.count then
         None_vt()

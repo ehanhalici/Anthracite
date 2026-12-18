@@ -31,31 +31,35 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     set: int,
     node: GlyphLink(n),
     owner: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureAffinity =
     if node < 0 then
         LigatureIncompatible()
-    else if ile(remaining, 0) then
-        LigatureAffinityCapacity()
-    else if left = 0 then
-        LigatureIncompatible()
     else let
-        val () = remaining := isub(remaining, 1)
-        val core = glyph_storage_core(s, node)
-        and links = glyph_storage_links(s, node)
+        val steps = remaining
     in
-        if ieq(node, owner) then (
-            if glyph_metadata_allows_glyph(b, m, f, set, core.glyph, core.unicodeKind) then
-                LigatureIncompatible()
-            else
-                LigatureCompatible()
-        ) else let
-            val a = glyph_run_association(s, meta, node)
+        if steps <= 0 then
+            LigatureAffinityCapacity()
+        else if left = 0 then
+            LigatureIncompatible()
+        else let
+            val () = remaining := steps - 1
+            val core = glyph_storage_core(s, node)
+            and links = glyph_storage_links(s, node)
         in
-            if a.found andalso ieq(a.owner, owner) then
-                skipped(left - 1, b, m, s, meta, f, set, links.previous, owner, remaining)
-            else
-                LigatureIncompatible()
+            if ieq(node, owner) then (
+                if glyph_metadata_allows_glyph(b, m, f, set, core.glyph, core.unicodeKind) then
+                    LigatureIncompatible()
+                else
+                    LigatureCompatible()
+            ) else let
+                val a = glyph_run_association(s, meta, node)
+            in
+                if a.found andalso ieq(a.owner, owner) then
+                    skipped(left - 1, b, m, s, meta, f, set, links.previous, owner, remaining)
+                else
+                    LigatureIncompatible()
+            end
         end
     end
 

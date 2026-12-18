@@ -27,7 +27,7 @@ implement glyph_window_span_valid(span, limits, capacity) =
         andalso ilt(span.start, span.count)
         andalso ige(span.input, 1)
         andalso ile(span.input, limits.input)
-        andalso ile(span.input, isub(span.count, span.start))
+        andalso span.input <= span.count - span.start
 
 (* A span that is not valid for the window has no input: the match answers a no-match. *)
 fun window_count(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int): int =
@@ -43,20 +43,8 @@ in
     ot_context_match_bounded_at(b, p, glyphs, count, span.start, span.input)
 end
 
-implement glyph_window_node(w, span, sequence) = let
-    val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
-    val at = airlock_int(iadd(span.start, sequence))
-in
-    if not(glyph_window_span_valid(span, limits, capacity))
-        orelse ilt(sequence, 0)
-        orelse ige(sequence, span.input)
-    then
-        ~1
-    else if at < 0 then let
-        val () = println!("event=glyph_window_node status=rejected reason=negative_slot")
-    in
-        ~1
-    end else if at < bufn_capacity(nodes) / 4 then let
+fun glyph_window_slot{c,a:nat}(nodes: !BufN(c), at: int(a)): GlyphLinkId =
+    if at < bufn_capacity(nodes) / 4 then let
         val id = bufn_get32(nodes, at)
     in
         (* Columns are written only by glyph_window_write with a stored node id (>= 0); the guard is a logged fallback. *)
@@ -71,5 +59,20 @@ in
         val () = println!("event=glyph_window_node status=rejected reason=slot_beyond_capacity")
     in
         ~1
+    end
+
+implement glyph_window_node(w, span, sequence) = let
+    val+ GlyphContextWindow(glyphs, nodes, limits, capacity) = w
+in
+    if not(glyph_window_span_valid(span, limits, capacity)) then
+        ~1
+    else if sequence < 0 then
+        ~1
+    else if sequence >= span.input then
+        ~1
+    else let
+        val at = span.start + sequence
+    in
+        glyph_window_slot(nodes, at)
     end
 end

@@ -36,7 +36,7 @@ fun ot_ligation_lookup_query_t{c:nat}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = let
     val () = buf_index_borrow(b)
     val r = ot_ligation_lookup_query(b, t, input, count, start, remaining)
@@ -86,7 +86,7 @@ fun checked(b: !Buf, m: !GlyphMetadata, expected: int, live: int): Nat =
     | ~LigationLookupAccepted(t) => let
             var errors: Nat = 0
             val input = run_test_indices(10, 11)
-            var remaining: int = 1024
+            var remaining: WorkLeft = 1024
             val q = ot_ligation_lookup_query_t(b, t, input, 2, 0, remaining)
             val+ ~GlyphPassResult(run, status, visited, matches) = glyph_pass_ligation_t(
                 b,

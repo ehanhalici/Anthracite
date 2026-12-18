@@ -10,7 +10,7 @@ fun glyph_window_gather_limits_t_bound{n:nat}{nb:nat}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     limits: OtContextLimits,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val len_ = bufn_capacity(b)
     val+ GlyphMetadataBox(inner_) = m
@@ -36,7 +36,7 @@ fun glyph_window_gather_limits_t{n:nat}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     limits: OtContextLimits,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowSpan = let
     val () = buf_index_borrow(b)
     val r = glyph_window_gather_limits_t_bound(b, m, s, meta, options, node, w, limits, remaining)
@@ -53,8 +53,8 @@ fun captured{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     at: GlyphNode(n),
-    count: int,
-    remaining: &int >> int
+    count: natLte(65535),
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead = let
     val span = glyph_window_gather_limits_t(
         b,
@@ -78,8 +78,8 @@ fun capture(
     b: !Buf,
     run: !GlyphRun(1),
     node: int,
-    count: int,
-    remaining: &int >> int
+    count: natLte(65535),
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead = let
     val+ GlyphRun(phase, meta, s) = run
 in
@@ -96,7 +96,7 @@ fun rebase(
     chain: GlyphContextChain,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead = let
     val+ GlyphRun(phase, meta, s) = run
 in
@@ -107,7 +107,7 @@ fun sequence(
     arena: !GlyphContextArena,
     r: GlyphContextChainRead,
     ids: string,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): Nat = let
     val expected = ot_fixture_words(ids)
 
@@ -117,7 +117,7 @@ fun sequence(
         chain: GlyphContextChain,
         expected: !Buf,
         index: int,
-        remaining: &int >> int,
+        remaining: &WorkLeft >> WorkLeft,
         acc: Nat
     ): Nat =
         if left = 0 then
@@ -149,7 +149,7 @@ fun expanded(
     a: GlyphContextChainRead,
     c: GlyphContextChainRead,
     source: !GlyphRun(1),
-    remaining: &int >> int,
+    remaining: &WorkLeft >> WorkLeft,
     errors: &Nat >> _
 ): GlyphRun(1) = let
     val clone = glyph_run_clone(source)
@@ -184,7 +184,7 @@ end
 
 implement context_arena_edits() = let
     var errors: Nat = 0
-    and remaining: int = 4096
+    and remaining: WorkLeft = 4096
     val b = ligation_test_metadata_bytes()
     val m = ligation_test_metadata(b)
     val run = ligation_test_run("0005 0006 0007 0008", errors)

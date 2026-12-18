@@ -1,7 +1,7 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
 
 fun merged(a: OtContextLimits, b: OtContextLimits): OtContextLimits =
-    @{back = imax(a.back, b.back), input = 1, look = imax(a.look, b.look)}
+    @{back = max(a.back, b.back), input = 1, look = max(a.look, b.look)}
 
 fun read{nb:nat}{n,k:nat | k + n <= 65535}{r:nat | r <= OT_WORK_MAX} .<n>. (
     left: int(n),

@@ -10,11 +10,11 @@ fun gsub_ligature_info_query_in{nb,c,m:nat | m <= nb}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch
 fun gsub_ligature_info_input_in{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     glyph: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureInputBound

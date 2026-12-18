@@ -1,5 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 #include "mem_array.hats"
 
 (* A nesting maximum outside 1..limit leaves a one-frame stack that admits no nesting: glyph_substitution_stack_reserve
@@ -11,15 +12,23 @@ fun sized{n:pos}(size: int(n), maximum: int): GlyphSubstitutionStack =
         maximum
     )
 
-implement glyph_substitution_stack_make(maximum) = let
-    val bytes = g0uint2int_size_int(sizeof<GlyphSubstitutionFrame>)
-    val limit = idiv(GLYPH_ALLOCATION_BYTES_LIMIT, imul(bytes, 2))
+(* clamp: a frame has a size; a zero one admits no stack, as an exhausted limit does *)
+fun admitted(maximum: int): bool = let
+    val per = sizeof<GlyphSubstitutionFrame> +sizeof<GlyphSubstitutionFrame>
 in
-    if ilt(maximum, 1) orelse igt(maximum, limit) then
+    if per > 0 then
+        g0int2uint_int_size(maximum) <= i2sz(GLYPH_ALLOCATION_BYTES_LIMIT) / per
+    else
+        false
+end
+
+implement glyph_substitution_stack_make(maximum) =
+    if ilt(maximum, 1) then
+        sized(1, 0)
+    else if not(admitted(maximum)) then
         sized(1, 0)
     else
-        sized(airlock_pos(imin(maximum, 64)), maximum)
-end
+        sized(airlock_pos(min(maximum, 64)), maximum)
 
 (* A depth of the stack of n frames: present, with its proven row, or absent. *)
 typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)] @{

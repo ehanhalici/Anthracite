@@ -5,7 +5,7 @@ fun walk{n,f:nat} .<f>. (
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: GlyphLink(n),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextNode =
     if node < 0 then
         @{status = GlyphPassApplied(), node = ~1}
@@ -19,13 +19,16 @@ fun walk{n,f:nat} .<f>. (
         case+ links.life of
         | GlyphLive() => @{status = GlyphPassApplied(), node = node}
         | GlyphVacant() => @{status = GlyphPassReference(), node = ~1}
-        | GlyphRemoved() =>
-            if ile(remaining, 0) then
-                @{status = GlyphPassCapacity(), node = ~1}
-            else let
-                val () = remaining := isub(remaining, 1)
+        | GlyphRemoved() => let
+                val steps = remaining
             in
-                walk(left - 1, s, meta, links.next, remaining)
+                if steps <= 0 then
+                    @{status = GlyphPassCapacity(), node = ~1}
+                else let
+                    val () = remaining := steps - 1
+                in
+                    walk(left - 1, s, meta, links.next, remaining)
+                end
             end
     end
 

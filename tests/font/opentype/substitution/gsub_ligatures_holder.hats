@@ -28,7 +28,7 @@ fun gsub_ligatures_queried{nb,c,m:nat}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch =
     if info.image <= bufn_capacity(b) then
         gsub_ligature_info_query_in{nb,c,m}(b, info, input, count, start, remaining)
@@ -41,7 +41,7 @@ fun gsub_ligatures_query{c:nat}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = let
     val+ GsubLigatures(info) = table
     val () = buf_index_borrow(b)
@@ -61,7 +61,7 @@ fun gsub_ligatures_match{c:nat}(
     count: int,
     start: int
 ): GsubLigatureResult = let
-    var remaining: int = OT_LIGATURE_MATCH_BUDGET
+    var remaining: WorkLeft = OT_LIGATURE_MATCH_BUDGET
     val query = gsub_ligatures_query(b, table, input, count, start, remaining)
 in
     case+ query.status of

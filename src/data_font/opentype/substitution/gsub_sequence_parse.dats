@@ -18,7 +18,7 @@ fun accepted{kind:int}{n:nat}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(n),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, n) =
     case+ gsub_sequences_validate_in{n,n}(b, info, domain, remaining) of
     | ~Some_vt(e) => SequencesBoundRejected(e)
@@ -33,7 +33,7 @@ fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     glyphs: int,
     count: int(c),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, n) =
     case+ ot_coverage_bind(bufn_capacity(b), c) of
     | ~None_vt() => SequencesBoundRejected(ot_error(OtBounds(), s))
@@ -61,7 +61,7 @@ fun covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}
     glyphs: int,
     count: int(c),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, n) = let
     val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), 6 + 2 * count)
 in
@@ -79,7 +79,7 @@ fun parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, n) =
     if s.length < 6 then
         SequencesBoundRejected(ot_error(OtBounds(), s))
@@ -103,7 +103,7 @@ fun parse_in{kind:int}{n:nat}(
     s0: OtSpan,
     glyphs: int,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, n) = let
     val s = ot_span_lift(s0)
 in
@@ -117,7 +117,7 @@ implement gsub_sequences_parse_work(b, s, glyphs, domain, remaining) =
     parse_in(b, s, glyphs, domain, remaining)
 
 implement gsub_sequences_parse_bound(b, s, glyphs, domain) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
 in
     gsub_sequences_parse_work(b, s, glyphs, domain, remaining)
 end

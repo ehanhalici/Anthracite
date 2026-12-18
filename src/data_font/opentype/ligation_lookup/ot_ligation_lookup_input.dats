@@ -20,7 +20,7 @@ fun walk{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
     t: !OtLigationTables(m, n, n),
     glyph: int,
     maximum: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureInputBound = let
     val+ OtLigationTables(rows, count, filled) = t
 in
@@ -34,7 +34,7 @@ in
     in
         case+ r.status of
         | LigationInputBudget() => r
-        | LigationInputReady() => walk(index + 1, b, t, glyph, imax(maximum, r.maximum), remaining)
+        | LigationInputReady() => walk(index + 1, b, t, glyph, max(maximum, r.maximum), remaining)
     end
 end
 

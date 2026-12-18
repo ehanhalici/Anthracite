@@ -1,3 +1,5 @@
+staload "foundation/arith.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -36,8 +38,8 @@ fun glyph_position_lookup_workspace_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:na
     lookup: int,
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),
-    remaining: &int >> int,
-    matches: &int >> int
+    remaining: &WorkLeft >> WorkLeft,
+    matches: &Sz >> Sz
 ): GlyphPositionStatus
 fun glyph_position_lookup_workspace_commit{n:nat}(
     workspace: !GlyphPositionLookupWorkspace(n),

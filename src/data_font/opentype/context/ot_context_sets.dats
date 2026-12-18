@@ -32,7 +32,7 @@ fun rules
     domain: OtLayoutDomain(kind),
     set: OtSpanAt(o, l),
     count: int(c),
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     i: int(i)
 ): Option_vt(OtError) =
     if m = 0 then
@@ -65,7 +65,7 @@ fun set{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     s: OtSpanAt(o, l),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
@@ -86,7 +86,7 @@ fun sets{m,i,n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n; i + m <= 65535
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     i: int(i)
 ): Option_vt(OtError) =
     if m = 0 then
@@ -108,7 +108,7 @@ fun all_sets{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val count = info.setCount
 in
@@ -116,7 +116,7 @@ in
 end
 
 implement ot_context_validate{kind}{n,o,l,m}(b, sp, info, domain) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
 in
     case+ info.encoding of
     | ContextCoverages() => ot_context_rule_validate{kind}{n,m}(

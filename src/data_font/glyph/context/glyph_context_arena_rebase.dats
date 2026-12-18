@@ -11,7 +11,7 @@ fun walk{n,k,a:nat}{i,p:int} .<k>. (
     previous: int(p),
     insertion: GlyphContextInsertion,
     added: int(a),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead =
     if left = 0 then @{
         status =
@@ -25,40 +25,44 @@ fun walk{n,k,a:nat}{i,p:int} .<k>. (
     in
         if not(row.found) then
             @{status = GlyphPassReference(), chain = chain}
-        else if ile(remaining, 0) then
-            @{status = GlyphPassCapacity(), chain = chain}
         else let
-            val () = remaining := isub(remaining, 1)
-            val next = row.next
-            val r = glyph_context_arena_rebase_step(
-                arena,
-                chain,
-                s,
-                meta,
-                id,
-                previous,
-                next,
-                insertion,
-                added,
-                remaining
-            )
+            val steps = remaining
         in
-            case+ r.status of
-            | GlyphPassApplied() => walk(
-                    left - 1,
+            if steps <= 0 then
+                @{status = GlyphPassCapacity(), chain = chain}
+            else let
+                val () = remaining := steps - 1
+                val next = row.next
+                val r = glyph_context_arena_rebase_step(
                     arena,
-                    r.chain,
+                    chain,
                     s,
                     meta,
+                    id,
+                    previous,
                     next,
-                    r.previous,
                     insertion,
                     added,
                     remaining
                 )
-            | GlyphPassDomain() => @{status = r.status, chain = r.chain}
-            | GlyphPassReference() => @{status = r.status, chain = r.chain}
-            | GlyphPassCapacity() => @{status = r.status, chain = r.chain}
+            in
+                case+ r.status of
+                | GlyphPassApplied() => walk(
+                        left - 1,
+                        arena,
+                        r.chain,
+                        s,
+                        meta,
+                        next,
+                        r.previous,
+                        insertion,
+                        added,
+                        remaining
+                    )
+                | GlyphPassDomain() => @{status = r.status, chain = r.chain}
+                | GlyphPassReference() => @{status = r.status, chain = r.chain}
+                | GlyphPassCapacity() => @{status = r.status, chain = r.chain}
+            end
         end
     end
 

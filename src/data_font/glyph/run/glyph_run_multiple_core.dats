@@ -16,7 +16,7 @@ fun expanded_kind(kind: GdefGlyphKind): GdefGlyphKind =
     | GlyphComponent() => kind
     | GlyphUnclassified() => kind
 
-fun component(core: GlyphCore, index: int): int =
+fun component(core: GlyphCore, index: GlyphComponents): GlyphComponents =
     case+ core.association of
     | Unassociated() => index
     | LigatureMark() => core.component

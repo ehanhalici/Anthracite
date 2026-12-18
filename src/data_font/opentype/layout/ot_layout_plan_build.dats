@@ -265,7 +265,7 @@ fun validate_language{nb,m:nat | m <= nb}{io,il:nat | io + il <= m}(
             if not(language_inside(sp, ip)) then
                 Some_vt(ot_error(OtBounds(), language.span))
             else let
-                var remaining: int = OT_WORK_BUDGET
+                var remaining: WorkLeft = OT_WORK_BUDGET
                 val head = fr
             in
                 ot_language_work_n(b, sp, head.count, remaining)

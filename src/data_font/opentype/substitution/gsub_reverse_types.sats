@@ -9,6 +9,8 @@ staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 typedef GsubReverseInfoOf(m:int,b:int,l:int) = [o,ln,oc,c:nat |
     b >= 0;
     l >= 0;
+    b <= 65535;
+    l <= 65535;
     o + ln <= m;
     o + ln <= SZ_MAX;
     oc == 10 + 2 * (b + l);

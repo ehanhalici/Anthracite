@@ -23,9 +23,9 @@ datatype GlyphWindowStatus =
 
 typedef GlyphWindowSpan = @{
     status = GlyphWindowStatus,
-    start = int,
-    count = int,
-    input = int
+    start = Sz,
+    count = Sz,
+    input = Sz
 }
 
 datavtype GlyphWindowRead =

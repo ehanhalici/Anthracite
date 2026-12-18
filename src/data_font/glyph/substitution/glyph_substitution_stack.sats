@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -45,7 +46,7 @@ fun glyph_substitution_stack_cycle(
     lookup: int,
     node: int,
     generation: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus
 fun glyph_substitution_stack_rebase(
     stack: !GlyphSubstitutionStack,
@@ -53,5 +54,5 @@ fun glyph_substitution_stack_rebase(
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus

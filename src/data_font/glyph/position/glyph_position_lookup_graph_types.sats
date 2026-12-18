@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/context/ot_context_types.sats"
@@ -81,7 +82,7 @@ datatype GlyphPositionLookupGraphEventKind =
 
 typedef GlyphPositionLookupGraphEvent = @{
     kind = GlyphPositionLookupGraphEventKind,
-    depth = int,
+    depth = Sz,
     result = GlyphPairStep
 }
 

@@ -6,6 +6,13 @@ staload "foundation/arith.sats"
    against a remaining counter and an exhausted budget rejects the table with OtCapacity;
    it is a limit on untrusted work, not a recursion measure. *)
 macdef OT_WORK_BUDGET = 268435456
+
+(* The work budget as a static bound: the owner edges of a plan never exceed the reference work its
+   selection was charged. What is left of a budget is a natural at most that, so spending a step of a
+   budget proven non-empty subtracts without a check (the glyph passes use the same size, 2^28). *)
+stadef OT_WORK_MAX = 268435456
+typedef WorkLeft = [r:nat | r <= OT_WORK_MAX] int(r)
+
 (* Work budget of one gsub_ligatures_match call: rule and component comparisons a hostile
    font's ligature sets may cost before the query answers LigatureBudget (a miss). It is an
    honestly named limit on untrusted work, not a termination proof: the recursions it feeds

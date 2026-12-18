@@ -1,5 +1,6 @@
 #include "font/glyph/core/glyph_window_test.hats"
 #include "support/test_errors.hats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 
 fun ot_context_parse_t{kind:int}(
@@ -54,7 +55,7 @@ fun selected(
     r: !GlyphRun(1),
     expected: int
 ): Nat = let
-    var remaining: int = 32
+    var remaining: WorkLeft = 32
     val w = window_test_make(ot_context_limits(b, p))
     val o: GlyphWindowSelection = @{
         flags = ligation_test_flags(0),

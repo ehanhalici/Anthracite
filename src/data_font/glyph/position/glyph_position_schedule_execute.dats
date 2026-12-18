@@ -1,5 +1,21 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
 #include "foundation/arith_strict.hats"
+staload "airlock.sats"
+
+(* The work the budget keeps once every live node has walked every row of the lookup graph (and once
+   more for the graph itself): a cost past the budget leaves none. *)
+fn work_after{l,t:nat | l <= SZ_MAX; t <= SZ_MAX}(live: int(l), rows: int(t)): WorkLeft = let
+    val a = g1int2int_int_llint(live)
+    val b = llint_add(g1int2int_int_llint(rows), 1LL)
+    prval pf = mul_make{l,t + 1}()
+    prval () = arith_mul_nat_bound{SZ_MAX,SZ_MAX + 1}(pf)
+    val cost = llint_mul(a, b)
+in
+    if cost < 268435456LL then
+        int_of_llint(llint_sub(268435456LL, cost))
+    else
+        0
+end
 
 (* The positioned run is updated in place: its boxes are kept, not unboxed and rebuilt. *)
 implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) = let
@@ -10,8 +26,8 @@ implement glyph_position_schedule_execute(b, g, schedule, m, p, d, w, capacity) 
     val+ OtPositionGraphEntries(pf, gc | rows, total, filled) = entries
     val workspace =
         glyph_position_lookup_workspace_make(glyph_storage_count(s), meta.used, total, capacity)
-    var matches: int = 0
-    and remaining: int = isub(GLYPH_WORK_BUDGET, imul(meta.live, iadd(total, 1)))
+    var matches: Sz = 0
+    and remaining: WorkLeft = work_after(meta.live, total)
     val prepared = glyph_position_lookup_workspace_prepare(
         b,
         g,

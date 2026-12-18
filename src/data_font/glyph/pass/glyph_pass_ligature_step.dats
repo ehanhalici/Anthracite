@@ -137,7 +137,7 @@ fun queried{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     next: GlyphLink(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureStep(n) =
     case+ input.status of
     | GlyphPassApplied() => let
@@ -167,7 +167,7 @@ fun prepared{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureStep(n) = let
     val links = glyph_storage_links(s, node)
 in

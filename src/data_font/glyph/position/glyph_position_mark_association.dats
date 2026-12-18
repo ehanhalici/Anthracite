@@ -20,18 +20,21 @@ typedef Affinity = @{
     component = int
 }
 
+(* clamp: a node id is a row of the storage, far below SZ_MAX; the id after it stops there *)
+fun after{i:nat}(id: int(i)): Sz = if id < SZ_MAX_VALUE then id + 1 else SZ_MAX_VALUE
+
 fun affinity{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, node: GlyphNode(n)): Affinity = let
     val core = glyph_storage_core(s, node)
 in
     case+ core.association of
     | Unassociated() => @{id = 0, component = 0}
     | LigatureForward() => @{id = 0, component = 0}
-    | LigatureOwner() => @{id = iadd(node, 1), component = 0}
+    | LigatureOwner() => @{id = after(node), component = 0}
     | LigatureMark() => let
             val a = glyph_run_association(s, meta, node)
         in
             if a.found then
-                @{id = iadd(a.owner, 1), component = iadd(a.component, 1)}
+                @{id = after(a.owner), component = a.component + 1}
             else
                 @{id = 0, component = 0}
         end

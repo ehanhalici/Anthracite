@@ -18,7 +18,7 @@ fun extended{nb:nat}{kind:int}(
     s: OtSpan,
     glyphs: int,
     d: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, nb) =
     case+ ot_extension_parse(b, s, OtSubstitution()) of
     | ~ExtensionRejected(e) => SequencesBoundRejected(e)

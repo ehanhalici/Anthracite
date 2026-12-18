@@ -39,7 +39,7 @@ fun parse_target{n:nat}(
     s: OtSpan,
     target: OtChild,
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtCoverageRead =
     case+ target.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
@@ -53,7 +53,7 @@ fun fill{n,i,k,c:nat | i <= k; k <= SZ_MAX; 4 * k <= c} .<k-i>. (
     floor: int,
     glyphs: int,
     cache: OtCoverageCache(n, k, i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtCoverageCacheReadOf(n) = let
     val count = ot_cov_cache_count(cache)
     val index = ot_cov_cache_filled(cache)
@@ -101,7 +101,7 @@ in
     else if not(ot_glyph_domain_valid(glyphs)) then
         CoverageCacheBoundRejected(ot_error(OtGlyphDomain(), s))
     else let
-        var remaining: int = OT_WORK_BUDGET
+        var remaining: WorkLeft = OT_WORK_BUDGET
     in
         fill(b, s, fields, floor, glyphs, ot_cov_cache_make{n}(len / 4), remaining)
     end

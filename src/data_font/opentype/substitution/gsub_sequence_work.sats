@@ -8,7 +8,7 @@ fun gsub_sequences_parse_work{kind:int}{nb:nat}(
     span: OtSpan,
     glyphs: int,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, nb)
 fun gsub_alternate_select_info_in{n,m:nat | m <= n}(
     b: !BufN(n),
@@ -20,7 +20,7 @@ fun gsub_sequences_validate{kind:int}(
     b: !Buf,
     info: GsubSequenceInfo,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)
 (* The same over the indexed image: a bound subtable is read with no comparison against it, and a
    slot below the count (the slot of a covered glyph: the coverage total is the count) is a proven read. *)
@@ -38,5 +38,5 @@ fun gsub_sequences_validate_in{n,m:nat | m <= n}{kind:int}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)

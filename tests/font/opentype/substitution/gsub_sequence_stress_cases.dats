@@ -50,7 +50,7 @@ end
 
 fun capacity(b: !Buf, t: !GsubSequences(2)): Nat = let
     val+ GsubSequences(info) = t
-    var remaining: int = 2
+    var remaining: WorkLeft = 2
 in
     case+ gsub_sequences_validate(b, info, GsubMultiple(), remaining) of
     | ~None_vt() => 1

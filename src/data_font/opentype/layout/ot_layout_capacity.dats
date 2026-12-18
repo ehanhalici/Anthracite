@@ -6,13 +6,17 @@ staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
-(* The counter and the count are the plain numbers of the validators outside this directory, so the
-   subtraction stays the checked one of common.hats; the test above it keeps it from underflowing. *)
-implement ot_layout_charge(remaining, count) =
-    if ilt(count, 0) orelse ilt(remaining, count) then
+(* A negative count, or one the budget left does not cover, charges nothing. *)
+implement ot_layout_charge(remaining, count) = let
+    val left = remaining
+in
+    if count < 0 then
+        false
+    else if left < count then
         false
     else let
-        val () = remaining := isub(remaining, count)
+        val () = remaining := left - count
     in
         true
     end
+end

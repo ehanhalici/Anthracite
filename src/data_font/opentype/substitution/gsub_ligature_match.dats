@@ -42,7 +42,7 @@ fun components
     input: !BufN(c),
     start: int(s),
     i: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatchStatus =
     if n = 0 then
         LigatureHit()
@@ -61,7 +61,7 @@ fun checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c
     count: int(k),
     start: int(s),
     size: int(z),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatchStatus =
     if size < 1 then
         LigatureMiss()
@@ -91,7 +91,7 @@ fun rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= 
     count: int(k),
     start: int(s),
     index: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch =
     if rule.length < 4 then
         @{status = rule_bad(), result = missing()}
@@ -111,7 +111,7 @@ fun rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
     count: int(k),
     start: int(s),
     index: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = let
     val rs = ot_span_lift(child.span)
 in
@@ -129,7 +129,7 @@ fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX; i + n <= 65535
     count: int(k),
     start: int(s),
     index: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch =
     if n = 0 then
         @{status = LigatureMiss(), result = missing()}
@@ -157,7 +157,7 @@ fun looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = let
     val slot = ot_coverage_slot_bound{nb,m}(b, info.coverage, bufn_get32(input, start))
 in
@@ -178,7 +178,7 @@ fun gated{nb,c,m:nat | m <= nb}{k,s:int}(
     input: !BufN(c),
     count: int(k),
     start: int(s),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch =
     if count < 0 then
         @{status = LigatureMiss(), result = missing()}

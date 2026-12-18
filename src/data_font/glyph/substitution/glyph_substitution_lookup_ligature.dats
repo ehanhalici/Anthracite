@@ -13,7 +13,7 @@ fun stepped{nb:nat}{n,c,d,j:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep =
     case+ glyph_storage_node(s, node) of
     | @{found = false, at = _} => glyph_substitution_fault(GlyphPassReference())
@@ -48,7 +48,7 @@ fun apply{nb:nat}{n,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val+ @GlyphRun(phase, meta, s) = run
     val r = stepped(b, h, t, m, s, meta, o, node, glyphs, nodes, weights, remaining)

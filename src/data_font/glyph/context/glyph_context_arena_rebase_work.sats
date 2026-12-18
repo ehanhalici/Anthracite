@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -47,7 +48,7 @@ fun glyph_context_arena_rebase_step{n,a:nat}{i,p,j:int}(
     next: int(j),
     insertion: GlyphContextInsertion,
     added: int(a),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextRebaseStep
 fun glyph_context_arena_chain_count(
     arena: !GlyphContextArena,
@@ -57,5 +58,5 @@ fun glyph_context_arena_insertion_valid{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextInsertionRead

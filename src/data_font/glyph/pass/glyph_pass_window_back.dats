@@ -31,7 +31,7 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
     glyphs: !BufN(c),
     nodes: !BufN(c),
     count: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphWindowRows(c) =
     if node < 0 then
         @{status = WindowReady(), count = count, input = 0}
@@ -39,47 +39,52 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
         @{status = WindowReady(), count = count, input = 0}
     else if left = 0 then
         @{status = WindowReference(), count = 0, input = 0}
-    else if ile(remaining, 0) then
-        @{status = WindowCapacity(), count = 0, input = 0}
     else let
-        val () = remaining := isub(remaining, 1)
-        val core = glyph_storage_core(s, node)
-        and links = glyph_storage_links(s, node)
+        val steps = remaining
     in
-        if not(glyph_metadata_allows_glyph(b, m, o.flags, o.set, core.glyph, core.unicodeKind)) then
-            walk(
-                left - 1,
-                b,
-                m,
-                s,
-                meta,
-                o,
-                links.previous,
-                maximum,
-                glyphs,
-                nodes,
-                count,
-                remaining
-            )
-        else if count < bufn_capacity(glyphs) / 4 then let
-            val () = glyph_window_write(s, node, glyphs, nodes, count)
-        in
-            walk(
-                left - 1,
-                b,
-                m,
-                s,
-                meta,
-                o,
-                links.previous,
-                maximum,
-                glyphs,
-                nodes,
-                count + 1,
-                remaining
-            )
-        end else
+        if steps <= 0 then
             @{status = WindowCapacity(), count = 0, input = 0}
+        else let
+            val () = remaining := steps - 1
+            val core = glyph_storage_core(s, node)
+            and links = glyph_storage_links(s, node)
+        in
+            if not(glyph_metadata_allows_glyph(b, m, o.flags, o.set, core.glyph, core.unicodeKind))
+            then
+                walk(
+                    left - 1,
+                    b,
+                    m,
+                    s,
+                    meta,
+                    o,
+                    links.previous,
+                    maximum,
+                    glyphs,
+                    nodes,
+                    count,
+                    remaining
+                )
+            else if count < bufn_capacity(glyphs) / 4 then let
+                val () = glyph_window_write(s, node, glyphs, nodes, count)
+            in
+                walk(
+                    left - 1,
+                    b,
+                    m,
+                    s,
+                    meta,
+                    o,
+                    links.previous,
+                    maximum,
+                    glyphs,
+                    nodes,
+                    count + 1,
+                    remaining
+                )
+            end else
+                @{status = WindowCapacity(), count = 0, input = 0}
+        end
     end
 
 implement glyph_window_back(b, m, s, meta, o, node, maximum, glyphs, nodes, remaining) = let

@@ -1,11 +1,17 @@
 (* Stable numeric node IDs and source byte spans. Dead nodes never relocate
    their neighbours; the three native columns hold flat, allocation-free rows. *)
+staload "foundation/arith.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
 (* Size caps for hostile font input. They bound allocations and sums so the signed int arithmetic of the callers
    cannot overflow; they are not recursion fuel and never feed a decreasing metric. All equal 2^28. *)
 macdef GLYPH_STORAGE_BYTES_LIMIT = 268435456 (* total bytes of one storage's three column sets *)
 macdef GLYPH_COMPONENT_LIMIT = 268435456 (* sum of ligature components a node may accumulate *)
+
+stadef GLYPH_COMPONENT_MAX =
+    268435456 (* the same limit as a static: a component count is at most it *)
+typedef GlyphComponents = [c:nat | c <= GLYPH_COMPONENT_MAX] int(c)
+
 macdef GLYPH_RUN_OUTPUT_LIMIT = 268435456 (* glyph ids one multiple substitution may emit *)
 
 stadef GLYPH_RUN_OUTPUT_MAX =
@@ -54,8 +60,8 @@ typedef GlyphCore = @{
     mask = uint,
     association = GlyphAssociation,
     ligature = Nat,
-    component = int,
-    components = int,
+    component = GlyphComponents,
+    components = GlyphComponents,
     multiplied = bool,
     unicodeKind = GdefGlyphKind,
     ignorable = bool
@@ -84,14 +90,14 @@ typedef GlyphPosition = @{
 
 (* head and tail are node ids of the live list, or -1 while the run is empty; nothing below -1 exists. *)
 typedef GlyphRunMeta = @{
-    used = Nat,
-    live = Nat,
+    used = Sz,
+    live = Sz,
     head = GlyphLinkId,
     tail = GlyphLinkId,
     font = int,
     glyphs = natLte(65535),
     sourceLength = int,
-    nextLigature = int,
+    nextLigature = Sz,
     properties = GlyphSourceProperties
 }
 
@@ -182,8 +188,8 @@ typedef GlyphSeed = @{
 typedef GlyphAssociationView = [b:bool][o:int | (b && o >= 0) || (~b && o == ~1)] @{
     found = bool(b),
     owner = int(o),
-    component = int,
-    components = int
+    component = GlyphComponents,
+    components = GlyphComponents
 }
 
 datatype GlyphAttachmentCheck =

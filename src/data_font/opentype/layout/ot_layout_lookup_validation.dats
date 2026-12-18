@@ -46,7 +46,7 @@ fun checked
     floor: int(f),
     set: natLte(65535),
     caps: OtGdefCapabilities,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if not(ot_layout_charge(remaining, count + 1)) then
         Some_vt(ot_error(OtCapacity(), s))
@@ -63,7 +63,7 @@ fun flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     action: OtLookupKind(kind),
     f: OtLookupFlags,
     caps: OtGdefCapabilities,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val count = ot_u16n(b, s, 4)
 in
@@ -93,7 +93,7 @@ fun lookup{kind:int}{n,o,l:nat | o + l <= n}(
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 6 then
         Some_vt(ot_error(OtBounds(), s))
@@ -112,7 +112,7 @@ fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i 
     domain: OtLayoutDomain(kind),
     caps: OtGdefCapabilities,
     i: int(i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if i >= count then
         None_vt()

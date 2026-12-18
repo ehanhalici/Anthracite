@@ -24,5 +24,5 @@ fun ot_context_rule_validate{kind:int}{n,m:nat | m <= n}(
     glyphs: int,
     lookups: int,
     domain: OtLayoutDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)

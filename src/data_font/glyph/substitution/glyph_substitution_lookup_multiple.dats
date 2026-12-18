@@ -28,7 +28,7 @@ fun expand{c,k:pos}(
     output: !BufN(c),
     count: int(k),
     next: int,
-    used: int
+    used: Sz
 ): GlyphSubstitutionStep = let
     val+ ~GlyphRunEdited(result, status) = glyph_run_multiple(run, node, output, count)
     val () = run := result
@@ -49,11 +49,11 @@ fun staged{nb:nat}{c,k:pos | 4 * k <= c}(
     view: GsubSequenceViewOf(k),
     output: !BufN(c),
     next: int,
-    used: int,
-    added: int
+    used: Sz,
+    added: SzLte(65535)
 ): GlyphSubstitutionStep = let
     val () = outputs(view.count, b, view, output, 0)
-    val status = reserve(run, iadd(used, added))
+    val status = reserve(run, used + added)
 in
     case+ status of
     | GlyphPassApplied() => expand(run, node, output, view.count, next, used)
@@ -70,8 +70,8 @@ fun reserved{nb:nat}{k:pos}(
     view: GsubSequenceViewOf(k),
     output: &Buf >> Buf,
     next: int,
-    used: int,
-    added: int
+    used: Sz,
+    added: SzLte(65535)
 ): GlyphSubstitutionStep = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 4 * view.count)
@@ -88,7 +88,7 @@ fun execute{nb:nat}(
     view: GsubSequenceView,
     output: &Buf >> Buf,
     maximum: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val current = glyph_run_query(run, node)
     and meta = glyph_run_meta(run)
@@ -98,16 +98,19 @@ in
         glyph_substitution_fault(GlyphPassReference())
     else let
         val added = v.count - 1
+        val steps = remaining
+        val used = meta.used
     in
-        if igt(v.count, remaining)
-            orelse igt(added, isub(maximum, meta.used))
-            orelse not(glyph_storage_capacity(iadd(meta.used, added)))
-        then
+        if v.count > steps then
+            glyph_substitution_fault(GlyphPassCapacity())
+        else if ilt(maximum, used + added) then
+            glyph_substitution_fault(GlyphPassCapacity())
+        else if not(glyph_storage_capacity(used + added)) then
             glyph_substitution_fault(GlyphPassCapacity())
         else let
-            val () = remaining := isub(remaining, v.count)
+            val () = remaining := steps - v.count
         in
-            reserved(b, run, node, v, output, current.links.next, meta.used, added)
+            reserved(b, run, node, v, output, current.links.next, used, added)
         end
     end
 end

@@ -1,11 +1,15 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/opentype/context/ot_context.sats"
+
+(* clamp: a stack of SZ_MAX frames cannot be held in memory; the depth stops there *)
+fun deeper(depth: Sz): Sz = if depth < SZ_MAX_VALUE then depth + 1 else depth
 
 fun pushed{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
     index: int(i),
-    depth: int,
+    depth: Sz,
     lookup: int,
     node: int,
     generation: int
@@ -17,26 +21,30 @@ fun pushed{i:nat | i < 65535}(
     ))
     then
         glyph_substitution_event_fault(GlyphPassReference())
-    else if glyph_substitution_stack_set(
-        stack,
-        iadd(depth, 1),
-        glyph_substitution_frame_enter(lookup, node, generation)
-    )
-    then
-        glyph_substitution_event_continue(iadd(depth, 1))
-    else
-        glyph_substitution_event_fault(GlyphPassReference())
+    else let
+        val next = deeper(depth)
+    in
+        if glyph_substitution_stack_set(
+            stack,
+            next,
+            glyph_substitution_frame_enter(lookup, node, generation)
+        )
+        then
+            glyph_substitution_event_continue(next)
+        else
+            glyph_substitution_event_fault(GlyphPassReference())
+    end
 
 fun push{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
     index: int(i),
-    depth: int,
+    depth: Sz,
     lookup: int,
     node: int,
     generation: int
 ): GlyphSubstitutionEvent = let
-    val status = glyph_substitution_stack_reserve(stack, iadd(depth, 2))
+    val status = glyph_substitution_stack_reserve(stack, depth + 2)
 in
     if not(glyph_substitution_ready(status)) then
         glyph_substitution_event_fault(status)
@@ -51,9 +59,9 @@ fun action{nb:nat}{n,i:nat | i < n}(
     index: int(i),
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     arena: !GlyphContextArena,
-    depth: int,
+    depth: Sz,
     generation: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
 
 in
@@ -83,8 +91,8 @@ end
 fun advance(
     run: !GlyphRun(1),
     frame: GlyphSubstitutionFrame,
-    depth: int,
-    remaining: &int >> int
+    depth: Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
     val next = glyph_substitution_next(run, frame.next, remaining)
 in
@@ -101,9 +109,9 @@ fun stepped{nb:nat}(
     frame: GlyphSubstitutionFrame,
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     arena: &GlyphContextArena >> GlyphContextArena,
-    depth: int,
+    depth: Sz,
     generation: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
     val context = frame.context
     and index = frame.action

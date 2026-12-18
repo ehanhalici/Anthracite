@@ -56,7 +56,7 @@ fun look(mb: !Buf, m: !GlyphMetadata, r: !GlyphRun(1)): Nat = let
         ) of
         | ~ContextRejected(e) => 1
         | ~ContextAccepted(p) => let
-                var remaining: int = 2
+                var remaining: WorkLeft = 2
                 val w = window_test_make(ot_context_limits(b, p))
                 val o: GlyphWindowSelection = @{
                     flags = ligation_test_flags(0),
@@ -83,7 +83,7 @@ in
 end
 
 fun input(mb: !Buf, m: !GlyphMetadata, r: !GlyphRun(1)): Nat = let
-    var remaining: int = 16
+    var remaining: WorkLeft = 16
     val w = window_test_make(@{back = 0, input = 2, look = 0})
     val o: GlyphWindowSelection = @{
         flags = ligation_test_flags(0),

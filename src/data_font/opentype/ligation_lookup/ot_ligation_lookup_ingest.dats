@@ -33,7 +33,7 @@ end
 fun append{m,n,i:nat | i < n}(
     info: GsubLigatureInfoOf(m),
     t: OtLigationTables(m, n, i),
-    maximum: &Sz >> Sz
+    maximum: &natLte(65535) >> natLte(65535)
 ): OtLigationTables(m, n, i + 1) = let
     val larger: Sz =
         if info.maximum > maximum then
@@ -50,8 +50,8 @@ fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     h: OtLookupInfo(1),
     glyphs: int,
     t: OtLigationTables(nb, n, i),
-    remaining: &int >> _,
-    maximum: &Sz >> Sz
+    remaining: &WorkLeft >> WorkLeft,
+    maximum: &natLte(65535) >> natLte(65535)
 ): OtLigationTablesRead(nb) = let
     val+ OtLigationTables(rows, count, filled) = t
 in
@@ -76,7 +76,7 @@ end
 
 (* The subtable count is a uint16 in the header's type, so a size. *)
 implement ot_ligation_tables_read{nb}(b, h, glyphs, maximum) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
     val capacity = bufn_capacity(b)
     val n = h.count
 in

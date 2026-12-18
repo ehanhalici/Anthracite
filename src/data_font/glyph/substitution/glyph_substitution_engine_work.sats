@@ -1,3 +1,5 @@
+staload "foundation/arith.sats"
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -16,24 +18,28 @@ fun glyph_substitution_enter{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent
 fun glyph_substitution_actions{nb:nat}(
     b: !BufN(nb),
     run: !GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int,
+    depth: Sz,
     generation: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent
 (* The frame at depth of the workspace stack. *)
 fun glyph_substitution_frame_at(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int
+    depth: Sz
 ): GlyphSubstitutionFrame
-fun glyph_substitution_next(run: !GlyphRun(1), node: int, remaining: &int >> int): GlyphContextNode
+fun glyph_substitution_next(
+    run: !GlyphRun(1),
+    node: int,
+    remaining: &WorkLeft >> WorkLeft
+): GlyphContextNode
 fun glyph_substitution_ready(status: GlyphPassStatus): bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(
     font: int,
@@ -60,8 +66,8 @@ fun glyph_substitution_workspace_reset(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace
 ): void
 fun glyph_substitution_event_fault(status: GlyphPassStatus): GlyphSubstitutionEvent
-fun glyph_substitution_event_continue(depth: int): GlyphSubstitutionEvent
-fun glyph_substitution_event_done(depth: int, next: int, matched: bool): GlyphSubstitutionEvent
+fun glyph_substitution_event_continue(depth: Sz): GlyphSubstitutionEvent
+fun glyph_substitution_event_done(depth: Sz, next: int, matched: bool): GlyphSubstitutionEvent
 fun glyph_substitution_transition{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -69,9 +75,9 @@ fun glyph_substitution_transition{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     run: &GlyphRun(1) >> GlyphRun(1),
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent
 fun glyph_substitution_nested{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -82,8 +88,8 @@ fun glyph_substitution_nested{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     node: int,
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    generation: &int >> int,
-    remaining: &int >> int
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent
 fun glyph_substitution_walk{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -93,5 +99,5 @@ fun glyph_substitution_walk{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     lookup: int,
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionCounts

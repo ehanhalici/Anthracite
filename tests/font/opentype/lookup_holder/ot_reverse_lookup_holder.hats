@@ -44,7 +44,7 @@ fun glyph_pass_reverse_budget{nb:nat}{gm:nat | gm <= nb}(
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     selection: GlyphSelection,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1) = let
     val+ @OtReverseLookup(image, inner) = lookup
 in
@@ -78,7 +78,7 @@ fun glyph_pass_reverse{nb:nat}{gm:nat | gm <= nb}(
     run: GlyphRun(1),
     selection: GlyphSelection
 ): GlyphPassResult(1) = let
-    var remaining: int = GLYPH_WORK_BUDGET
+    var remaining: WorkLeft = GLYPH_WORK_BUDGET
 in
     glyph_pass_reverse_budget(b, lookup, metadata, run, selection, remaining)
 end

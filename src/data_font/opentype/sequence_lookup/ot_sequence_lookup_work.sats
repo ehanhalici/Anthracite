@@ -35,5 +35,5 @@ fun ot_sequence_payload{kind:int}{nb:nat}(
     action: OtLookupKind(1),
     glyphs: int,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, nb)

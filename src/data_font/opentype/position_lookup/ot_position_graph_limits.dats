@@ -3,7 +3,7 @@
 #include "foundation/arith_strict.hats"
 
 implement ot_position_graph_limits(a, b) =
-    @{back = imax(a.back, b.back), input = imax(a.input, b.input), look = imax(a.look, b.look)}
+    @{back = max(a.back, b.back), input = max(a.input, b.input), look = max(a.look, b.look)}
 
 fun context_limits{m:int}(slot: !OtContextSlotOf(2, m)): OtContextLimits =
     case+ slot of

@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
@@ -12,13 +13,13 @@ fun glyph_context_arena_capture(
     w: !GlyphContextWindow,
     span: GlyphWindowSpan,
     count: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead
 fun glyph_context_arena_node(
     arena: !GlyphContextArena,
     chain: GlyphContextChain,
     index: int,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextNode
 (* Reconcile a completed child edit with each active parent's matched sequence.
    Surviving nodes retain their slot, removed nodes disappear, and Multiple's
@@ -30,5 +31,5 @@ fun glyph_context_arena_rebase{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphContextChainRead

@@ -6,13 +6,13 @@ fun reconcile(
     step: GlyphSubstitutionStep,
     stack: !GlyphSubstitutionStack,
     arena: &GlyphContextArena >> GlyphContextArena,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus = let
     val after = glyph_run_meta(run)
     val structural = ine(before.used, after.used) orelse ine(before.live, after.live)
-    val () = generation := iadd(generation, 1)
+    val () = generation := glyph_count_sum(generation, 1)
 in
     if structural then
         glyph_substitution_stack_rebase(stack, depth, arena, run, step.insertion, remaining)
@@ -28,9 +28,9 @@ fun result(
     frame: GlyphSubstitutionFrame,
     stack: !GlyphSubstitutionStack,
     arena: &GlyphContextArena >> GlyphContextArena,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent =
     if not(glyph_substitution_ready(step.status)) then
         glyph_substitution_event_fault(step.status)
@@ -72,9 +72,9 @@ fun stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     o: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     frame: GlyphSubstitutionFrame,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
     val+ @GlyphSubstitutionWorkspace(
         window,
@@ -129,9 +129,9 @@ fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
     val frame = glyph_substitution_frame_at(w, depth)
 in
@@ -150,9 +150,9 @@ fun checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     o: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     frame: GlyphSubstitutionFrame,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent = let
     val+ GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, maximum) =
         w

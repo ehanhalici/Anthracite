@@ -11,11 +11,18 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 
 fun missing(): GlyphAssociationView = @{found = false, owner = ~1, component = 0, components = 0}
 
-fun found{n:nat}(core: &GlyphCore, node: GlyphNode(n), component: int): GlyphAssociationView =
-    if ige(component, core.components) then
+fun found{n:nat}(
+    core: &GlyphCore,
+    node: GlyphNode(n),
+    component: GlyphComponents
+): GlyphAssociationView = let
+    val components = core.components
+in
+    if component >= components then
         missing()
     else
-        @{found = true, owner = node, component = component, components = core.components}
+        @{found = true, owner = node, component = component, components = components}
+end
 
 (* The hops left are remaining + 1: the walk takes at most meta.used + 1 of them, so it starts at
    meta.used and ends below zero. *)
@@ -24,7 +31,7 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: int,
-    component: int
+    component: GlyphComponents
 ): GlyphAssociationView =
     if remaining < 0 then
         missing()
@@ -39,17 +46,14 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
                 case+ core.association of
                 | Unassociated() => missing()
                 | LigatureMark() => missing()
-                | LigatureForward() =>
-                    if igt(core.component, isub(GLYPH_COMPONENT_LIMIT, component)) then
-                        missing()
-                    else
-                        owner(
-                            remaining - 1,
-                            s,
-                            meta,
-                            core.ligature,
-                            iadd(component, core.component)
-                        )
+                | LigatureForward() => let
+                        val step = core.component
+                    in
+                        if step > GLYPH_COMPONENT_LIMIT - component then
+                            missing()
+                        else
+                            owner(remaining - 1, s, meta, core.ligature, component + step)
+                    end
                 | LigatureOwner() =>
                     case+ glyph_run_live(s, meta, node) of
                     | @{found = false, at = _} => missing()

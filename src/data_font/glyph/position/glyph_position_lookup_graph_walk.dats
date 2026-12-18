@@ -7,7 +7,13 @@ fun contribution(step: GlyphPairStep): GlyphBit = if step.matched then 1 else 0
 (* Every node visited takes at most one from the unmatched count, which starts at live and is never below the
    hops left; the match count is live - unmatched, so no counter is ever incremented. A walk that fails reports
    no matches. *)
-fun walk{nb:nat}{gp:nat | gp <= nb}{n,live,u,f:nat | f <= u; u <= live}{gm:nat | gm <= nb} .<f>. (
+fun walk
+    {nb:nat}
+    {gp:nat | gp <= nb}
+    {n,live,u,f:nat | f <= u; u <= live; live <= SZ_MAX}
+    {gm:nat | gm <= nb}
+    .<f>.
+(
     live: int(live),
     left: int(f),
     b: !BufN(nb),
@@ -25,7 +31,7 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,live,u,f:nat | f <= u; u <= live}{gm:nat |
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     unmatched: int(u)
 ): GlyphPositionWalk =
     if node = ~1 then

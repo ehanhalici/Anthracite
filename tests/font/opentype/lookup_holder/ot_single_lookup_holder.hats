@@ -98,7 +98,7 @@ fun glyph_pass_lookup{nb:nat}{gm:nat | gm <= nb}(
     val+ @OtSingleLookup(image, inner) = lookup
 in
     if image <= bufn_capacity(b) then let
-        var remaining: int = GLYPH_WORK_BUDGET
+        var remaining: WorkLeft = GLYPH_WORK_BUDGET
         val+ OtSingleLookupAt(head, glyphs, _) = inner
         var entry = SubstitutionGraphSingle(
             @{

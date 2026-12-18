@@ -70,7 +70,7 @@ fun work_bound{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
     features: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val s = ot_span_lift(s0)
 in

@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
@@ -22,7 +23,7 @@ fun glyph_substitution_schedule_walk{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | g
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionCounts
 (* The body of glyph_substitution_schedule_slot_bound over the work left in remaining: a schedule that runs out
    of it is answered as a capacity fault with the source run unchanged. *)
@@ -33,5 +34,5 @@ fun glyph_substitution_schedule_slot_budget{nb,im:nat | im <= nb}{sq:nat}{gm:nat
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult

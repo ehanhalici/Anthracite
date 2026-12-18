@@ -1,5 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
 staload "mem.sats"
+#include "foundation/arith_strict.hats"
 #include "mem_array.hats"
 
 (* The new table is at least as long as the old one, so every old row has a proven slot. *)
@@ -8,7 +9,9 @@ fun atleast{n,w:nat}(wanted: int(w), old: int(n)): [m:nat | m >= n] int(m) =
 
 fun grow(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack, needed: int): void = let
     val+ ~GlyphSubstitutionStack(rows, n, maximum) = stack
-    val size = atleast(airlock_pos(imin(maximum, imax(needed, imul(n, 2)))), n)
+    (* clamp: a stack of more than SZ_MAX rows cannot exist, so doubling stops there *)
+    val twice: [t:nat] int(t) = if n <= SZ_MAX_VALUE then n + n else n
+    val size = atleast(airlock_pos(min(maximum, max(needed, twice))), n)
     val target = mem_array_grow<GlyphSubstitutionFrame>(
         rows,
         i2sz(n),

@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
@@ -22,7 +23,7 @@ fun substitution_test_schedule_budget{n:nat}(
     s: !OtShapeSchedule(1, n),
     m: !GlyphMetadata,
     run: GlyphRun(1),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStageResult
 (* One lookup as a schedule of one row. *)
 fun substitution_test_lookup(
@@ -40,7 +41,7 @@ fun substitution_test_lookup_budget(
     run: GlyphRun(1),
     lookup: int,
     selection: GlyphSelection,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1)
 (* One cached lookup as the only entry of a graph of the font of the run; the entry is lent for the pass.
    A schedule asks every lookup for its first alternate: another choice runs the same walk without one. *)
@@ -51,5 +52,5 @@ fun substitution_test_entry{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     m: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     options: GlyphSubstitutionOptions,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassResult(1)

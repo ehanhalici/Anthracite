@@ -12,7 +12,9 @@ fun grow(
     needed: int
 ): void = let
     val+ ~GlyphPositionLookupGraphStack(rows, n, maximum) = stack
-    val size = atleast(airlock_pos(imin(maximum, imax(needed, imul(n, 2)))), n)
+    (* clamp: a stack of more than SZ_MAX rows cannot exist, so doubling stops there *)
+    val twice: [t:nat] int(t) = if n <= SZ_MAX_VALUE then n + n else n
+    val size = atleast(airlock_pos(min(maximum, max(needed, twice))), n)
     val target = mem_array_grow<GlyphPositionLookupGraphFrame>(
         rows,
         i2sz(n),

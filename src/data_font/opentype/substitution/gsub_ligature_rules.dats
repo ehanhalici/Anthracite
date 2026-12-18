@@ -18,7 +18,7 @@ fun rule_in{nb,o,l:nat | o + l <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
@@ -43,7 +43,7 @@ fun rule{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val s = ot_span_lift(child)
 in
@@ -58,7 +58,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     i: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
@@ -79,7 +79,7 @@ fun set_in{nb,o,l:nat | o + l <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
@@ -98,7 +98,7 @@ fun set{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val s = ot_span_lift(child)
 in
@@ -112,7 +112,7 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     n: int(n),
     b: !BufN(nb),
     info: GsubLigatureInfoAt(m, c),
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     i: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
@@ -143,7 +143,7 @@ end
 fun validated{n,m:nat}(
     b: !BufN(n),
     info: GsubLigatureInfoOf(m),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if info.image <= bufn_capacity(b) then
         gsub_ligatures_validate_in{n,m}(b, info, remaining)

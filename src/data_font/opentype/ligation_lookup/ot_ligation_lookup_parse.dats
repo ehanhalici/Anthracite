@@ -21,7 +21,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup.sats"
 fun finished{m,n,g:nat | n <= SZ_MAX}(
     h: OtLookupInfo(1),
     glyphs: int(g),
-    maximum: Sz,
+    maximum: natLte(65535),
     t: OtLigationTables(m, n, n)
 ): OtLigationLookupBoundRead(m) =
     LigationLookupBoundAccepted(OtLigationLookupAt(h, glyphs, maximum, t))
@@ -31,7 +31,7 @@ fun cache{nb:nat}{g:nat | g <= 65535}(
     h: OtLookupInfo(1),
     glyphs: int(g)
 ): OtLigationLookupBoundRead(nb) = let
-    var maximum: Sz = 0
+    var maximum: natLte(65535) = 0
 in
     case+ ot_ligation_tables_read(b, h, glyphs, maximum) of
     | ~LigationTablesRejected(e) => LigationLookupBoundRejected(e)

@@ -10,24 +10,37 @@ fun walk{nb,im,en:nat | im <= nb}{n:nat}{gm:nat | gm <= nb} .<n>. (
     run: &GlyphRun(1) >> GlyphRun(1),
     o: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent =
     if left = 0 then
         glyph_substitution_event_fault(GlyphPassCapacity())
-    else if ile(remaining, 0) then
-        glyph_substitution_event_fault(GlyphPassCapacity())
     else let
-        val () = remaining := isub(remaining, 1)
-        val event =
-            glyph_substitution_transition(b, entries, m, run, o, w, depth, generation, remaining)
+        val steps = remaining
     in
-        case+ event.kind of
-        | SubReturned() => event
-        | SubFault() => event
-        | SubContinue() =>
-            walk(left - 1, b, entries, m, run, o, w, event.depth, generation, remaining)
+        if steps <= 0 then
+            glyph_substitution_event_fault(GlyphPassCapacity())
+        else let
+            val () = remaining := steps - 1
+            val event = glyph_substitution_transition(
+                b,
+                entries,
+                m,
+                run,
+                o,
+                w,
+                depth,
+                generation,
+                remaining
+            )
+        in
+            case+ event.kind of
+            | SubReturned() => event
+            | SubFault() => event
+            | SubContinue() =>
+                walk(left - 1, b, entries, m, run, o, w, event.depth, generation, remaining)
+        end
     end
 
 fun prepare(

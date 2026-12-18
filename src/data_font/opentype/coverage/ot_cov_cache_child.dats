@@ -16,7 +16,7 @@ fun present_in{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtCoverageRead =
     if s.length < 4 then
         CoverageRejected(ot_error(OtBounds(), s))

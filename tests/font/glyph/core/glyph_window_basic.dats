@@ -37,7 +37,7 @@ fun queried{kind:int}(
     which: ContextFixture
 ): Nat = let
     var errors: Nat = 0
-    and remaining: int = 32
+    and remaining: WorkLeft = 32
     val r = ligation_test_run("0001 0002 0005 000C 0006 0007 0008", errors)
     val w = window_test_make(ot_context_limits(b, p))
     val o: GlyphWindowSelection = @{

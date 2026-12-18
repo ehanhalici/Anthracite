@@ -11,7 +11,7 @@ fun queried{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     o: GlyphSubstitutionOptions,
     at: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val links = glyph_storage_links(s, at)
     val r = glyph_reverse_query_bound{nb,lm}(b, t, m, s, meta, o.selection, at, w, remaining)
@@ -34,7 +34,7 @@ fun apply{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     o: GlyphSubstitutionOptions,
     node: int,
     w: !GlyphContextWindow,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0

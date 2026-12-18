@@ -34,7 +34,7 @@ fun walk{nb:nat}{m:nat | m <= nb}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
     meta: &GlyphRunMeta,
     node: GlyphLink(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphMarkParent =
     if node < 0 then
         @{status = PositionReady(), node = ~1}
@@ -43,28 +43,31 @@ fun walk{nb:nat}{m:nat | m <= nb}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
     else
         case+ glyph_run_live(s, meta, node) of
         | @{found = false, at = _} => @{status = PositionReference(), node = ~1}
-        | @{found = true, at = at} =>
-            if ile(remaining, 0) then
-                @{status = PositionCapacity(), node = ~1}
-            else let
-                val () = remaining := isub(remaining, 1)
-                var core: GlyphCore = glyph_storage_core(s, at)
-                val links = glyph_storage_links(s, at)
+        | @{found = true, at = at} => let
+                val steps = remaining
             in
-                if accepted(b, p, m, s, core, links.previous) then
-                    @{status = PositionReady(), node = node}
-                else
-                    walk(
-                        left - 1,
-                        b,
-                        p,
-                        m,
-                        s,
-                        meta,
-                        glyph_position_parents_get(parents, at),
-                        parents,
-                        remaining
-                    )
+                if steps <= 0 then
+                    @{status = PositionCapacity(), node = ~1}
+                else let
+                    val () = remaining := steps - 1
+                    var core: GlyphCore = glyph_storage_core(s, at)
+                    val links = glyph_storage_links(s, at)
+                in
+                    if accepted(b, p, m, s, core, links.previous) then
+                        @{status = PositionReady(), node = node}
+                    else
+                        walk(
+                            left - 1,
+                            b,
+                            p,
+                            m,
+                            s,
+                            meta,
+                            glyph_position_parents_get(parents, at),
+                            parents,
+                            remaining
+                        )
+                end
             end
 
 fun required{m:nat}(p: !OtPositionPayloadOf(m)): bool =

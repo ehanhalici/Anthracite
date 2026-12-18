@@ -1,4 +1,5 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
 fun unnamed(): GlyphContextChainCount = @{valid = false, count = 0}
@@ -30,21 +31,25 @@ fun check{n,k:nat} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
-    node: int,
-    remaining: &int >> int
+    node: I32,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()
-    else if ile(remaining, 0) then
-        GlyphPassCapacity()
     else let
-        val () = remaining := isub(remaining, 1)
-        val live = glyph_run_live(s, meta, node)
+        val steps = remaining
     in
-        if live.found then
-            check(left - 1, s, meta, iadd(node, 1), remaining)
-        else
-            GlyphPassReference()
+        if steps <= 0 then
+            GlyphPassCapacity()
+        else let
+            val () = remaining := steps - 1
+            val live = glyph_run_live(s, meta, node)
+        in
+            if live.found then
+                check(left - 1, s, meta, glyph_context_succ(node), remaining)
+            else
+                GlyphPassReference()
+        end
     end
 
 (* The inserted nodes lie inside the run and are all live; the first one's anchor too. *)
@@ -53,14 +58,16 @@ fun insertion_range{n,a:nat}(
     meta0: GlyphRunMeta,
     insertion: GlyphContextInsertion,
     added: int(a),
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus = let
     var meta: GlyphRunMeta = meta0
+    val first = insertion.first
 in
-    if ilt(insertion.first, 0)
-        orelse igt(insertion.first, meta.used)
-        orelse igt(added, isub(meta.used, insertion.first))
-    then
+    if first < 0 then
+        GlyphPassReference()
+    else if first > meta.used then
+        GlyphPassReference()
+    else if added > meta.used - first then
         GlyphPassReference()
     else if added <= 0 then
         check(added, s, meta, insertion.first, remaining)

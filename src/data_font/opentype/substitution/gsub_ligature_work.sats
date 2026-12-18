@@ -5,7 +5,7 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 fun gsub_ligatures_validate(
     b: !Buf,
     info: GsubLigatureInfo,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)
 (* Largest ligature component count over all rules; always a natural number. *)
 (* The same over the indexed image: a stored descriptor is bound to it once per call; a child outside
@@ -22,7 +22,7 @@ fun gsub_ligature_rule_size_in{n:nat}(b: !BufN(n), rule: OtChild): [r:nat | r <=
 fun gsub_ligatures_validate_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubLigatureInfoOf(m),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)
 fun gsub_ligature_maximum_in{n,m:nat | m <= n}(
     b: !BufN(n),

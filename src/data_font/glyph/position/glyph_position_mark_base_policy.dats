@@ -25,5 +25,5 @@ implement glyph_position_mark_base_accept(m, s, c, previous) =
         glyph_position_is_mark(m, p)
             orelse not(p.multiplied)
             orelse ine(c.ligature, p.ligature)
-            orelse ine(c.component, iadd(p.component, 1))
+            orelse ine(c.component, p.component + 1)
     end

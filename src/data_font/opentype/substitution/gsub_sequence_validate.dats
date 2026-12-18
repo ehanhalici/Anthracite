@@ -33,7 +33,7 @@ fun sequence{kind:int}{n,o,l:nat | o + l <= n}(
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
@@ -57,7 +57,7 @@ fun sequence_child{nb,m:nat | m <= nb}{kind:int}(
     child: OtChild,
     info: GsubSequenceInfoOf(m),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) = let
     val s = ot_span_lift(child.span)
 in
@@ -72,7 +72,7 @@ fun sequences{nb,n,m,c,i:nat | m <= nb; i + n == c}{kind:int} .<n>. (
     b: !BufN(nb),
     info: GsubSequenceInfoAt(m, c),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _,
+    remaining: &WorkLeft >> WorkLeft,
     index: int(i)
 ): Option_vt(OtError) =
     if n = 0 then
@@ -100,7 +100,7 @@ fun validated{n,m:nat}{kind:int}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     domain: GsubSequenceDomain(kind),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if info.image <= bufn_capacity(b) then
         gsub_sequences_validate_in{n,m}(b, info, domain, remaining)

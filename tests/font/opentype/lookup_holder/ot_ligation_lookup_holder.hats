@@ -37,7 +37,7 @@ fun ot_ligation_lookup_query{nb,c:nat}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch = let
     val+ OtLigationLookup(m, inner) = t
 in
@@ -98,7 +98,7 @@ fun glyph_pass_ligation{nb:nat}{gm:nat | gm <= nb}(
     val+ @OtLigationLookup(image, inner) = lookup
 in
     if image <= bufn_capacity(b) then let
-        var remaining: int = GLYPH_WORK_BUDGET
+        var remaining: WorkLeft = GLYPH_WORK_BUDGET
         val+ OtLigationLookupAt(head, glyphs, _, _) = inner
         var entry = SubstitutionGraphLigature(head, inner)
         val result = substitution_test_entry(

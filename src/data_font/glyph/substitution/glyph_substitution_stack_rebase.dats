@@ -7,7 +7,7 @@ fun chained(
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus = let
     val+ GlyphRun(phase, meta, s) = run
     val result = glyph_context_arena_rebase(arena, frame.chain, s, meta, insertion, remaining)
@@ -29,7 +29,7 @@ fun rebase(
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus = let
     val frame = glyph_substitution_stack_get(stack, index)
 in
@@ -45,7 +45,7 @@ fun frames{n:nat} .<n>. (
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()

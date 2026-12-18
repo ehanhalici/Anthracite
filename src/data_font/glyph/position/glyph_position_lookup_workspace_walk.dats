@@ -37,7 +37,7 @@ implement glyph_position_lookup_workspace_walk(
         remaining
     )
     prval () = fold@(workspace)
-    val () = matches := iadd(matches, walked.matches)
+    val () = matches := glyph_count_sum(matches, walked.matches)
 in
     walked.status
 end

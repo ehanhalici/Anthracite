@@ -28,7 +28,7 @@ end
 
 fun work(b: !Buf, t: !GsubLigatures): Nat = let
     val+ GsubLigatures(info) = t
-    var remaining: int = 1
+    var remaining: WorkLeft = 1
 in
     case+ gsub_ligatures_validate(b, info, remaining) of
     | ~None_vt() => 1
@@ -62,7 +62,7 @@ in
 end
 
 fun budget{n:nat}(b: !Buf, t: !GsubLigatures, input: !BufN(n)): Nat = let
-    var remaining: int = 1
+    var remaining: WorkLeft = 1
     val r = gsub_ligatures_query(b, t, input, WORD16_MAX_VALUE, 0, remaining)
     val exhausted =
         case+ r.status of

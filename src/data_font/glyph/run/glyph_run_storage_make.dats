@@ -41,14 +41,17 @@ implement glyph_position_empty() =
         anchorY = 0
     }
 
-implement glyph_storage_capacity(count) = let
-    val core = g0uint2int_size_int(sizeof<GlyphCore>)
-    val links = g0uint2int_size_int(sizeof<GlyphLinks>)
-    val position = g0uint2int_size_int(sizeof<GlyphPosition>)
-    val bytes = iadd(core, iadd(links, position))
+(* clamp: a row has a size; a zero one holds no rows, as an exhausted limit does *)
+fun rows_fit(count: int): bool = let
+    val bytes = sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>
 in
-    ige(count, 0) andalso ile(count, idiv(GLYPH_STORAGE_BYTES_LIMIT, bytes))
+    if bytes > 0 then
+        g0int2uint_int_size(count) <= i2sz(GLYPH_STORAGE_BYTES_LIMIT) / bytes
+    else
+        false
 end
+
+implement glyph_storage_capacity(count) = ige(count, 0) andalso rows_fit(count)
 
 implement glyph_storage_make{n}(count) = let
     val size = g1int2uint_int_size(count)

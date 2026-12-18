@@ -47,7 +47,7 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{gm:nat | gm <= nb}(
     maximum: int,
     glyphs: !BufN(c),
     nodes: !BufN(c),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureInput
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
     m: !GlyphMetadataOf(gm),
@@ -64,7 +64,7 @@ fun glyph_ligature_affinity{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     set: int,
     first: GlyphNode(n),
     candidate: GlyphNode(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureAffinity
 fun glyph_ligature_weights{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
@@ -102,5 +102,5 @@ fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     weights: !BufN(d),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphLigatureStep(n)

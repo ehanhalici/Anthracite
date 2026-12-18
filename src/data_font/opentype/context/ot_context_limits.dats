@@ -15,9 +15,9 @@ staload "data_font/opentype/context/ot_context_pattern.sats"
 
 fun merged{m:nat}(p: OtContextPatternOf(m), old: OtContextLimits): OtContextLimits =
     @{
-        back = imax(p.backCount, old.back),
-        input = imax(p.inputCount, old.input),
-        look = imax(p.lookCount, old.look)
+        back = max(p.backCount, old.back),
+        input = max(p.inputCount, old.input),
+        look = max(p.lookCount, old.look)
     }
 
 (* ContextAccepted validated every set and rule child; a child that is absent or invalid

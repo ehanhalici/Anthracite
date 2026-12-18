@@ -14,19 +14,12 @@ typedef MergeSummary = @{
     start = Nat,
     limit = Nat,
     cluster = Nat,
-    components = int,
+    components = GlyphComponents,
     tail = GlyphLinkId,
     ignorable = bool
 }
 
-fun component_weight(core: GlyphCore): int =
-    case+ core.association of
-    | Unassociated() => 1
-    | LigatureMark() => 1
-    | LigatureOwner() => core.components
-    | LigatureForward() => 1
-
-fun forward(core: GlyphCore, owner: Nat, component: int): GlyphCore =
+fun forward(core: GlyphCore, owner: Nat, component: GlyphComponents): GlyphCore =
     @{
         glyph = core.glyph,
         scalar = core.scalar,
@@ -43,7 +36,12 @@ fun forward(core: GlyphCore, owner: Nat, component: int): GlyphCore =
         ignorable = core.ignorable
     }
 
-fun remove{n:nat}(s: !GlyphStorage(n), node: GlyphNode(n), owner: Nat, component: int): void = let
+fun remove{n:nat}(
+    s: !GlyphStorage(n),
+    node: GlyphNode(n),
+    owner: Nat,
+    component: GlyphComponents
+): void = let
     val links = glyph_storage_links(s, node)
     and core = glyph_storage_core(s, node)
     val () = glyph_run_next(s, links.previous, links.next)
@@ -106,8 +104,10 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
                                 summary.cluster
                             else
                                 core.cluster,
-                        components =
-                            iadd(summary.components, bufn_get32(weights, count - remaining)),
+                        components = glyph_components_sum(
+                            summary.components,
+                            glyph_components_of(bufn_get32(weights, count - remaining))
+                        ),
                         tail = tail,
                         ignorable = summary.ignorable andalso core.ignorable
                     }
@@ -163,7 +163,7 @@ fun merged_meta{k:pos}(
     count: int(k),
     kind: GlyphMergeKind
 ): GlyphMetaOutcome = let
-    val added: Nat =
+    val added: Sz =
         case+ kind of
         | MergeAssociation() => 0
         | MergeLigature() => 1
@@ -180,7 +180,7 @@ in
             font = meta.font,
             glyphs = meta.glyphs,
             sourceLength = meta.sourceLength,
-            nextLigature = iadd(meta.nextLigature, added),
+            nextLigature = glyph_count_sum(meta.nextLigature, added),
             properties = meta.properties
         })
 end
@@ -207,7 +207,7 @@ fun finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
             start = old.sourceStart,
             limit = old.sourceEnd,
             cluster = old.cluster,
-            components = bufn_get32(weights, 0),
+            components = glyph_components_of(bufn_get32(weights, 0)),
             tail = meta.tail,
             ignorable = old.ignorable
         }
@@ -244,7 +244,7 @@ fun weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
         | @{found = false, at = _} => false
         | @{found = true, at = node} => let
                 val core = glyph_storage_core(s, node)
-                val () = bufn_set32(values, i, component_weight(core))
+                val () = bufn_set32(values, i, glyph_component_weight(core))
             in
                 weights(left - 1, s, nodes, values, count)
             end

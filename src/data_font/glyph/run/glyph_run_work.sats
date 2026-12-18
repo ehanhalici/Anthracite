@@ -2,11 +2,19 @@ staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
+(* The sum of two counts, held at SZ_MAX. *)
+fun glyph_count_sum(a: Sz, b: Sz): Sz
+(* A component count read from a table of weights, held to 0 .. GLYPH_COMPONENT_LIMIT. *)
+fun glyph_components_of(v: I32): GlyphComponents
+(* The components a node weighs in a ligature: its own count when it owns one, else one. *)
+fun glyph_component_weight(core: GlyphCore): GlyphComponents
+(* The sum of two component counts, held at GLYPH_COMPONENT_LIMIT. *)
+fun glyph_components_sum(a: GlyphComponents, b: GlyphComponents): GlyphComponents
 fun glyph_run_expansion_meta(
     meta: &GlyphRunMeta,
     node: int,
     last: GlyphLinkId,
-    added: Nat
+    added: Sz
 ): GlyphRunMeta
 (* The counters of a run after the row node was appended and linked last. *)
 fun glyph_run_meta_appended(
@@ -23,7 +31,7 @@ fun glyph_run_new_glyph(core: &GlyphCore, glyph: natLte(65535)): GlyphCore
 fun glyph_run_multiple_core(
     core: &GlyphCore,
     glyph: natLte(65535),
-    index: int,
+    index: GlyphComponents,
     count: int
 ): GlyphCore
 fun glyph_run_new_mask(core: &GlyphCore, mask: uint): GlyphCore
@@ -49,7 +57,7 @@ fun glyph_run_initial{n:nat}(
    count-1 fresh nodes after it, at rows start .. start+count-2 (they must fit: start+count-1 <= n), from the
    other words; answers the last node of the sequence. A rejected word answers false and leaves every node of the
    run unchanged (the rows already written lie beyond meta.used and are unreachable). *)
-fun glyph_run_insert{n,c,u:nat}{k:pos | 4 * k <= c; u + k - 1 <= n}(
+fun glyph_run_insert{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     core: &GlyphCore,

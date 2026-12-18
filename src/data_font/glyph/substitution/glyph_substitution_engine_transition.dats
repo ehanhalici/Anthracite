@@ -8,9 +8,9 @@ fun dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     o: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     frame: GlyphSubstitutionFrame,
-    depth: int,
-    generation: &int >> int,
-    remaining: &int >> int
+    depth: Sz,
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent =
     case+ frame.state of
     | SubstitutionEnter() =>

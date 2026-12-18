@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
@@ -114,7 +115,7 @@ fun glyph_position_lookup_graph_parent{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | 
     meta: &GlyphRunMeta,
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphMarkParent
 fun glyph_position_lookup_graph_direct{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -128,7 +129,7 @@ fun glyph_position_lookup_graph_direct{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat 
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep
 fun glyph_position_lookup_graph_context{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -139,7 +140,7 @@ fun glyph_position_lookup_graph_context{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat
     selection: GlyphSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep
 fun glyph_position_lookup_graph_step{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -155,7 +156,7 @@ fun glyph_position_lookup_graph_step{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | 
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep
 fun glyph_position_lookup_graph_completed(result: GlyphPairStep): GlyphPositionLookupGraphStep
 fun glyph_position_lookup_graph_failed(
@@ -166,18 +167,18 @@ fun glyph_position_lookup_graph_window_status(status: GlyphWindowStatus): GlyphP
 fun glyph_position_lookup_graph_event_fault(
     status: GlyphPositionStatus
 ): GlyphPositionLookupGraphEvent
-fun glyph_position_lookup_graph_event_continue(depth: int): GlyphPositionLookupGraphEvent
+fun glyph_position_lookup_graph_event_continue(depth: Sz): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_event_done(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
+    depth: Sz,
     result: GlyphPairStep
 ): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_actions{nb:nat}(
     b: !BufN(nb),
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int
+    depth: Sz
 ): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_transition{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -193,8 +194,8 @@ fun glyph_position_lookup_graph_transition{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
-    remaining: &int >> _
+    depth: Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphEvent
 fun glyph_position_lookup_graph_nested{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -212,7 +213,7 @@ fun glyph_position_lookup_graph_nested{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat 
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep
 fun glyph_position_lookup_graph_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -229,5 +230,5 @@ fun glyph_position_lookup_graph_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | 
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionWalk

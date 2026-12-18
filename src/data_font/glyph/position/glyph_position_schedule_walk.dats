@@ -16,8 +16,8 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,q,f:nat | f <= q}{gm:nat | gm <= nb} .<f>.
     d: GlyphPositionDirection,
     w: !GlyphContextWindow,
     workspace: !GlyphPositionLookupWorkspace(n),
-    remaining: &int >> int,
-    matches: &int >> int
+    remaining: &WorkLeft >> WorkLeft,
+    matches: &Sz >> Sz
 ): GlyphPositionStatus =
     if left = 0 then
         PositionReady()

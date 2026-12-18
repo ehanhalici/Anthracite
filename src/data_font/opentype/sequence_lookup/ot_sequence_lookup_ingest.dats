@@ -21,7 +21,7 @@ fun payload{nb:nat}{kind:int}(
     glyphs: int,
     d: GsubSequenceDomain(kind),
     i: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubSequenceBoundRead(kind, nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
@@ -37,7 +37,7 @@ fun read{nb:nat}{n,i:nat | i <= n}{kind:int} .<n-i>. (
     glyphs: int,
     d: GsubSequenceDomain(kind),
     t: OtSequenceTables(nb, n, i),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): OtSequenceTablesRead(nb) = let
     val+ OtSequenceTables(rows, count, filled) = t
 in
@@ -55,7 +55,7 @@ in
 end
 
 implement ot_sequence_tables_read{kind}{nb}(b, h, glyphs, d) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
     val charged = ot_layout_charge(remaining, h.count + 1)
 in
     if not(charged) then

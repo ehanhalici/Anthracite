@@ -17,7 +17,7 @@ datavtype OtLigationTablesRead(m:int) =
     | LigationTablesRejected(m) of OtError
 
 datavtype OtLigationLookupOf(m:int) =
-    {n,g,mx:nat | n <= SZ_MAX} OtLigationLookupAt(m) of (
+    {n,g,mx:nat | n <= SZ_MAX; mx <= 65535} OtLigationLookupAt(m) of (
         OtLookupInfo(1),
         int(g),
         int(mx),

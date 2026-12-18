@@ -17,38 +17,19 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     w: !GlyphContextWindow,
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
-    depth: int,
-    remaining: &int >> _
+    depth: Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep =
     if left = 0 then
         @{status = PositionCapacity(), next = ~1, matched = false}
-    else if ile(remaining, 0) then
-        @{status = PositionCapacity(), next = ~1, matched = false}
     else let
-        val () = remaining := isub(remaining, 1)
-        val event = glyph_position_lookup_graph_transition(
-            b,
-            g,
-            m,
-            s,
-            meta,
-            scale,
-            c,
-            selection,
-            d,
-            parents,
-            w,
-            stack,
-            map,
-            depth,
-            remaining
-        )
+        val steps = remaining
     in
-        case+ event.kind of
-        | GraphReturned() => event.result
-        | GraphFault() => event.result
-        | GraphContinue() => walk(
-                left - 1,
+        if steps <= 0 then
+            @{status = PositionCapacity(), next = ~1, matched = false}
+        else let
+            val () = remaining := steps - 1
+            val event = glyph_position_lookup_graph_transition(
                 b,
                 g,
                 m,
@@ -62,9 +43,32 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
                 w,
                 stack,
                 map,
-                event.depth,
+                depth,
                 remaining
             )
+        in
+            case+ event.kind of
+            | GraphReturned() => event.result
+            | GraphFault() => event.result
+            | GraphContinue() => walk(
+                    left - 1,
+                    b,
+                    g,
+                    m,
+                    s,
+                    meta,
+                    scale,
+                    c,
+                    selection,
+                    d,
+                    parents,
+                    w,
+                    stack,
+                    map,
+                    event.depth,
+                    remaining
+                )
+        end
     end
 
 implement glyph_position_lookup_graph_nested(

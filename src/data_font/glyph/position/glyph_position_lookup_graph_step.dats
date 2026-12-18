@@ -14,7 +14,7 @@ fun entry{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep =
     case+ e of
     | PositionGraphVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
@@ -49,7 +49,7 @@ fun applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPositionLookupGraphStep = let
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = entries
@@ -59,17 +59,22 @@ in
         glyph_position_lookup_graph_failed(PositionReference(), ~1)
     else if k >= count then
         glyph_position_lookup_graph_failed(PositionReference(), ~1)
-    else if ile(remaining, 0) then
-        glyph_position_lookup_graph_failed(PositionCapacity(), ~1)
     else let
-        val () = remaining := isub(remaining, 1)
-        var loan: OtPositionGraphEntry(gp) = PositionGraphVacant()
-        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(k), loan)
-        val result = entry(b, loan, m, s, meta, scale, c, selection, d, node, parents, w, remaining)
-        val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(k), loan)
-        val () = ot_position_graph_entry_dispose(loan)
+        val steps = remaining
     in
-        result
+        if steps <= 0 then
+            glyph_position_lookup_graph_failed(PositionCapacity(), ~1)
+        else let
+            val () = remaining := steps - 1
+            var loan: OtPositionGraphEntry(gp) = PositionGraphVacant()
+            val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(k), loan)
+            val result =
+                entry(b, loan, m, s, meta, scale, c, selection, d, node, parents, w, remaining)
+            val () = array_exch_at<OtPositionGraphEntry(gp)>(!rows, i2sz(k), loan)
+            val () = ot_position_graph_entry_dispose(loan)
+        in
+            result
+        end
     end
 end
 

@@ -22,7 +22,7 @@ fun ot_ligation_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
-    maximum: &Sz >> Sz
+    maximum: &natLte(65535) >> natLte(65535)
 ): OtLigationTablesRead(nb)
 fun ot_ligation_payload{nb:nat}(
     b: !BufN(nb),
@@ -33,7 +33,7 @@ fun ot_ligation_payload{nb:nat}(
 fun ot_ligation_charge{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): bool
 fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}(
     b: !BufN(nb),
@@ -41,11 +41,11 @@ fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}(
     input: !BufN(c),
     count: int,
     start: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureMatch
 fun ot_ligation_tables_input_n{m,n,nb:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
     glyph: int,
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GsubLigatureInputBound

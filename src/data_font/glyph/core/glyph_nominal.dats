@@ -13,7 +13,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_font/glyph/core/glyph_nominal.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
 
-fun populate{nb:nat}{k:nat}(
+fun populate{nb:nat}{k:nat | k <= SZ_MAX}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,

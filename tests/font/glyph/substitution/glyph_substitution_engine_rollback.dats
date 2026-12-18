@@ -1,9 +1,9 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
 
-fun check(m: !GlyphMetadata, quota: int): Nat = let
+fun check(m: !GlyphMetadata, quota: WorkLeft): Nat = let
     var errors: Nat = 0
-    and remaining: int = quota
+    and remaining: WorkLeft = quota
     val b = substitution_engine_fixture(
         "0005 0000 0001 0008 0003 0002 0002 0012 0018 0000 0001 0003 0002 0001 0001 0005 0001 0001 0006",
         "0002 0000 0001 0008 0001 0008 0001 000E 0001 0001 0005 0003 0007 0008 0009",

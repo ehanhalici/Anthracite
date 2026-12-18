@@ -67,7 +67,7 @@ fun feature_validate{n,o,l:nat | o + l <= n}(
     tag: OtTag,
     s: OtSpanAt(o, l),
     lookups: natLte(65535),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
@@ -92,7 +92,7 @@ fun validate{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     lookups: natLte(65535),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError) =
     if i >= r.count then
         None_vt()
@@ -130,7 +130,7 @@ implement ot_features_work{n}(b, info, remaining) =
     | ~Some_vt(bound) => ot_features_work_n(b, bound, remaining)
 
 implement ot_features_validate{n}(b, info) = let
-    var remaining: int = OT_WORK_BUDGET
+    var remaining: WorkLeft = OT_WORK_BUDGET
 in
     ot_features_work(b, info, remaining)
 end

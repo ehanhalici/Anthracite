@@ -20,7 +20,7 @@ fun bind{n:nat}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     owner: GlyphNode(n),
-    component: int
+    component: I32
 ): bool = let
     val core = glyph_storage_core(s, node)
     and target = glyph_storage_core(s, owner)
@@ -33,7 +33,9 @@ in
         | LigatureMark() => false
         | LigatureForward() => false
         | LigatureOwner() =>
-            if ilt(component, 0) orelse ige(component, target.components) then
+            if component < 0 then
+                false
+            else if component >= target.components then
                 false
             else let
                 val updated: GlyphCore = @{

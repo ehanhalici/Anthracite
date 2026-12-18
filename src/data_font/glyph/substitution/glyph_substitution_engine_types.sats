@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
@@ -33,7 +34,7 @@ datatype GlyphSubstitutionEventKind =
 
 typedef GlyphSubstitutionEvent = @{
     kind = GlyphSubstitutionEventKind,
-    depth = int,
+    depth = Sz,
     status = GlyphPassStatus,
     next = int,
     matched = bool
@@ -46,7 +47,7 @@ datatype GlyphSubstitutionTraversal =
 typedef GlyphSubstitutionCounts = @{
     status = GlyphPassStatus,
     visited = Nat,
-    matches = int
+    matches = Sz
 }
 
 (* input is the longest input sequence of the graph, 1 .. 65535, the size of the ligature scratch tables; it is 1

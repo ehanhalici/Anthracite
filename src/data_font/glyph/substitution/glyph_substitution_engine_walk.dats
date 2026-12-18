@@ -14,8 +14,8 @@ fun visit{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     node: int,
     before: GlyphView,
-    generation: &int >> int,
-    remaining: &int >> int
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionEvent =
     if glyph_substitution_context_closed(b, entries, lookup, before) then
         glyph_substitution_event_done(0, before.links.next, false)
@@ -35,9 +35,9 @@ fun walk{nb,im,en:nat | im <= nb}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     d: GlyphSubstitutionTraversal,
     node: int,
-    generation: &int >> int,
-    remaining: &int >> int,
-    matches: int
+    generation: &Sz >> Sz,
+    remaining: &WorkLeft >> WorkLeft,
+    matches: Sz
 ): GlyphSubstitutionCounts =
     if ieq(node, ~1) then
         @{status = GlyphPassApplied(), visited = live - left, matches = matches}
@@ -70,7 +70,7 @@ fun walk{nb,im,en:nat | im <= nb}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n
                     next,
                     generation,
                     remaining,
-                    iadd(matches, if event.matched then 1 else 0)
+                    glyph_count_sum(matches, if event.matched then 1 else 0)
                 )
             end
     end
@@ -82,7 +82,7 @@ implement glyph_substitution_walk(b, entries, m, run, lookup, o, w, remaining) =
         case+ d of
         | SubForward() => meta.head
         | SubReverse() => meta.tail
-    var generation: int = 0
+    var generation: Sz = 0
     val live = meta.live
 in
     walk(live, live, b, entries, m, run, lookup, o, w, d, first, generation, remaining, 0)

@@ -11,8 +11,8 @@ fun walk{nb,im,en:nat | im <= nb}{q,l:nat | l <= q}{gm:nat | gm <= nb} .<l>. (
     m: !GlyphMetadataOf(gm),
     run: &GlyphRun(1) >> GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
-    matches: int,
-    remaining: &int >> int
+    matches: Sz,
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphSubstitutionCounts =
     if left = 0 then
         @{status = GlyphPassApplied(), visited = count, matches = matches}
@@ -39,7 +39,7 @@ fun walk{nb,im,en:nat | im <= nb}{q,l:nat | l <= q}{gm:nat | gm <= nb} .<l>. (
                 m,
                 run,
                 w,
-                iadd(matches, result.matches),
+                glyph_count_sum(matches, result.matches),
                 remaining
             )
         | GlyphPassDomain() => @{status = result.status, visited = 0, matches = 0}

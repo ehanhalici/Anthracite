@@ -722,6 +722,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   bayrak parametreleri `plat_own/plat_owns/plat_paste` çağıranları core_runtime ve application'da,
   `clip_apply`'in iki `isub`'ı için `rend_begin`/`rend_clip_push` sınırlı `Px` ister,
   `ingress_reject_in` günlüğü `effect`'ten ingress'e taşınmalı.
+- A9 data_font/glyph ve opentype: iş bütçesi `remaining` artık `WorkLeft` (0 .. 2^28) tipli;
+  `ot_layout_charge` ve kopyaları bütçeyi tipten alır. Sayaçlar (`matches`, `generation`, derinlik,
+  `GlyphRunMeta.used/live/nextLigature`) `Sz` olur; toplamlar `glyph_count_sum` ile SZ_MAX'ta,
+  bileşen toplamları `glyph_components_sum` ile GLYPH_COMPONENT_LIMIT'te, zincir sayacı
+  `glyph_context_succ/pred/sum` ile int tavanında, yığın derinliği `deeper` ile SZ_MAX'ta durur
+  (tavan sıkıştırması; ulaşılabilir girdide değer aynı). Depo, yığın ve çerçeve boyutu
+  hesapları size_t'te yapılır. `glyph_window_node` içindeki ulaşılamaz `negative_slot` günlüğü
+  tip gereği kalktı. Test girdileri tip sınırlarına çekildi: `glyph_window_rejections` içindeki
+  INT_MAX aralık sayıları SZ_MAX oldu (aynı ret); pencere sınırları uint16 tipli olduğundan
+  INT_MAX sınırlı pencere ayırma denemesi tipten ulaşılamaz oldu, test satırı kalktı.
 
 - A9 data_ast: eski sarmalayıcı (`iadd isub imul idiv imod imax imin`, `buf_copy_range`,
   `buf_copy_to_ptr`) çağrısı kalmadı. Davranışı değişen yerler: sürüm ve ayrıştırma sayaçları

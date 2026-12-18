@@ -14,7 +14,7 @@ fun payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep = let
     val parent = glyph_position_lookup_graph_parent(b, p, m, s, meta, node, parents, remaining)
     val links = glyph_storage_links(s, node)
@@ -54,29 +54,48 @@ fun tables{nb:nat}{m:nat | m <= nb}{n,z,f:nat | f <= z}{gm:nat | gm <= nb} .<f>.
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep = let
     val+ OtPositionTables(pf, gc | rows, z, filled) = t
     val links = glyph_storage_links(s, node)
 in
     if left = 0 then
         @{status = PositionReady(), next = links.next, matched = false}
-    else if ile(remaining, 0) then
-        @{status = PositionCapacity(), next = links.next, matched = false}
     else let
-        val () = remaining := isub(remaining, 1)
-        val index = z - left
-        var loan: OtPositionPayloadOf(m) = PositionPayloadVacant()
-        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
-        val result =
-            payload(b, loan, m, s, meta, scale, c, h, selection, d, node, parents, remaining)
-        val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
-        val () = ot_position_payload_dispose(loan)
+        val steps = remaining
     in
-        if result.matched orelse not(glyph_position_ready(result.status)) then
-            result
-        else
-            tables(left - 1, b, t, m, s, meta, scale, c, h, selection, d, node, parents, remaining)
+        if steps <= 0 then
+            @{status = PositionCapacity(), next = links.next, matched = false}
+        else let
+            val () = remaining := steps - 1
+            val index = z - left
+            var loan: OtPositionPayloadOf(m) = PositionPayloadVacant()
+            val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
+            val result =
+                payload(b, loan, m, s, meta, scale, c, h, selection, d, node, parents, remaining)
+            val () = array_exch_at<OtPositionPayloadOf(m)>(!rows, i2sz(index), loan)
+            val () = ot_position_payload_dispose(loan)
+        in
+            if result.matched orelse not(glyph_position_ready(result.status)) then
+                result
+            else
+                tables(
+                    left - 1,
+                    b,
+                    t,
+                    m,
+                    s,
+                    meta,
+                    scale,
+                    c,
+                    h,
+                    selection,
+                    d,
+                    node,
+                    parents,
+                    remaining
+                )
+        end
     end
 end
 
@@ -93,7 +112,7 @@ fun direct_at{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphPairStep = let
     val+ OtPositionLookupAt(h, a, glyphs, tables0) = t
     var core: GlyphCore = glyph_storage_core(s, node)

@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
 datatype GlyphPositionStatus =
@@ -28,7 +29,7 @@ typedef GlyphPositionChange = @{
    pass matched. A walk that fails reports 0 matches. *)
 typedef GlyphPositionWalk = @{
     status = GlyphPositionStatus,
-    matches = Nat
+    matches = Sz
 }
 
 datatype GlyphPositionDirection =

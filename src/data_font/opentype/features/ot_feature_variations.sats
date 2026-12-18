@@ -11,7 +11,7 @@ fun ot_feature_variations_parse{n:nat}(b: !BufN(n), span: OtSpan): OtFeatureVari
 fun ot_feature_variations_validate_n{n:nat}(
     b: !BufN(n),
     info: OtLayoutInfoOf(n),
-    remaining: &int >> _
+    remaining: &WorkLeft >> WorkLeft
 ): Option_vt(OtError)
 
 (* The same over the indexed image: a span proven inside it is read with every offset proven. *)

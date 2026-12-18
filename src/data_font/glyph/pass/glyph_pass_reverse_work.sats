@@ -1,3 +1,4 @@
+staload "data_font/opentype/tables/opentype_types.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
@@ -22,5 +23,5 @@ fun glyph_reverse_query_bound{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     selection: GlyphSelection,
     node: GlyphNode(n),
     w: !GlyphContextWindow,
-    remaining: &int >> int
+    remaining: &WorkLeft >> WorkLeft
 ): GlyphReverseMatch

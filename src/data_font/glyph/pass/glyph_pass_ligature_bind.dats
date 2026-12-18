@@ -13,22 +13,25 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
+(* The component of the mark inside its own ligature: the one after its old component, at most the weight. *)
+fun first_component(a: GlyphAssociationView, weight: GlyphComponents): GlyphComponents =
+    if a.found then
+        min(a.component + 1, weight)
+    else
+        weight
+
 (* The bound nodes were collected from this list in order (glyph_run_selection); a walk that does not meet all of them is reported as false. *)
 fun bound{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: GlyphNode(n),
     owner: Nat,
-    offset: int,
-    weight: int
+    offset: GlyphComponents,
+    weight: GlyphComponents
 ): void = let
     val core = glyph_storage_core(s, node)
     val a = glyph_run_association(s, meta, node)
-    val component =
-        if a.found then
-            imin(iadd(a.component, 1), weight)
-        else
-            weight
+    val component = first_component(a, weight)
     val updated: GlyphCore = @{
         glyph = core.glyph,
         scalar = core.scalar,
@@ -38,7 +41,7 @@ fun bound{n:nat}(
         mask = core.mask,
         association = LigatureMark(),
         ligature = owner,
-        component = isub(iadd(offset, component), 1),
+        component = glyph_components_of(offset + component - 1),
         components = 1,
         multiplied = core.multiplied,
         unicodeKind = core.unicodeKind,
@@ -59,8 +62,8 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     owner: Nat,
     node: GlyphLink(n),
     entries: int(e),
-    offset: int,
-    weight: int
+    offset: GlyphComponents,
+    weight: GlyphComponents
 ): bool =
     if entries = 0 then
         true
@@ -82,8 +85,8 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
                 owner,
                 links.next,
                 entries - 1,
-                iadd(offset, weight),
-                bufn_get32(weights, count - entries)
+                glyph_components_sum(offset, weight),
+                glyph_components_of(bufn_get32(weights, count - entries))
             )
         else let
             val () = bound(s, meta, node, owner, offset, weight)
@@ -106,7 +109,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
 
 implement glyph_ligature_bind(s, meta, nodes, weights, count) = let
     val first = bufn_get32(nodes, 0)
-    and weight = bufn_get32(weights, 0)
+    and weight = glyph_components_of(bufn_get32(weights, 0))
 in
     case+ glyph_storage_node(s, first) of
     | @{found = false, at = _} => false
