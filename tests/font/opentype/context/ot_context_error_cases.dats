@@ -16,7 +16,6 @@ staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/resources/font_fixture.sats"
 staload "font/opentype/context/ot_context_contracts.sats"
 #include "font/opentype/context/ot_context_holder.hats"
-#include "foundation/nat_ix.hats"
 
 fun ot_context_parse_t{kind:int}(
     b: !Buf,
@@ -56,11 +55,12 @@ fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, mode: OtContextMode, length: int, acc
 
 fun truncated(which: ContextFixture): Nat = let
     val b = context_fixture(which)
-    val errors: Nat = (
-        case+ nat_ix(isub(buf_len(b), 8)) of
-        | ~Some_vt(n) => cuts(n, b, context_fixture_mode(which), 0, 0)
-        | ~None_vt() => 0
-    )
+    val n = buf_len(b) - 8
+    val errors: Nat =
+        if n >= 0 then
+            cuts(n, b, context_fixture_mode(which), 0, 0)
+        else
+            0
     val () = buf_free(b)
 in
     errors

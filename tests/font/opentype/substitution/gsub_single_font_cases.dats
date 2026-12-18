@@ -5,7 +5,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -41,7 +40,7 @@ fun subtable(
     output: int
 ): Nat = let
     val count = ot_fixture_word16(b, s, 4)
-    val floor = iadd((6 + imul(count, 2)), if flags.useMarkSet then 2 else 0)
+    val floor = ((6 + (count * 2)) + (2 * test_miss(not flags.useMarkSet)))
 in
     if ieq(count, 0) orelse igt(floor, s.length) then
         1
@@ -88,7 +87,7 @@ fun rows{n:nat} .<n>. (
     if n = 0 then
         total
     else let
-        val at = (2 + imul(i, 6))
+        val at = (2 + (i * 6))
         val index = ot_fixture_read16(oracle, at)
         val input = ot_fixture_read16(oracle, (at + 2))
         val output = ot_fixture_read16(oracle, (at + 4))
@@ -97,10 +96,17 @@ fun rows{n:nat} .<n>. (
         rows(n - 1, b, info, glyphs, oracle, (i + 1), (total + error))
     end
 
-fun oracle_rows(count: int, b: !Buf, info: OtLayoutInfo, glyphs: int, reference: !Buf): Nat =
-    case+ nat_ix(count) of
-    | ~Some_vt(n) => rows(n, b, info, glyphs, reference, 0, 0)
-    | ~None_vt() => 1
+fun oracle_rows{c:int}(
+    count: int(c),
+    b: !Buf,
+    info: OtLayoutInfo,
+    glyphs: int,
+    reference: !Buf
+): Nat =
+    if count >= 0 then
+        rows(count, b, info, glyphs, reference, 0, 0)
+    else
+        1
 
 fun oracle(b: !Buf, info: OtLayoutInfo, glyphs: int, font: SingleTestFont): Nat = let
     val reference = single_font_oracle(font)

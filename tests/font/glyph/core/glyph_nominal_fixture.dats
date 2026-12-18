@@ -31,7 +31,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), source: string, b: !BufN(c), i: int(i))
 
 implement nominal_test_bytes(source) = let
     val length = airlock_int(c_strlen(source))
-    val bn = bufn_make(airlock_pos(imax(length, 1)))
+    val bn = bufn_make(airlock_pos(max(length, 1)))
 in
     if length >= 0 then let
         val () = copy(length, source, bn, 0)

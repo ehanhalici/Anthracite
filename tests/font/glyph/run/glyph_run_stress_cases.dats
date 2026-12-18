@@ -31,8 +31,8 @@ fun traversal{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), node: int, index: int,
         val ok =
             found
                 andalso ieq(v.core.glyph, 7)
-                andalso ieq(v.core.sourceStart, imul(index, 2))
-                andalso ieq(v.core.sourceEnd, imul((index + 1), 2))
+                andalso ieq(v.core.sourceStart, index * 2)
+                andalso ieq(v.core.sourceEnd, (index + 1) * 2)
                 andalso ieq(v.core.cluster, index)
     in
         traversal(n - 1, run, v.links.next, (index + 1), (errors + test_miss(ok)))

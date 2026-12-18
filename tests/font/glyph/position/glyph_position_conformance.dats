@@ -132,10 +132,7 @@ implement main0() = let
     and normalized_errors = normalized()
     val native_errors = native_tests()
     val ownership = buffer_errors(baseline)
-    val errors = iadd(
-        iadd(total(cases), font_errors),
-        iadd(normalized_errors, iadd(ownership, native_errors))
-    )
+    val errors = ((total(cases) + font_errors) + (normalized_errors + (ownership + native_errors)))
     val () = report(cases, font_errors, normalized_errors, ownership)
     val () = println!("event=native_shape errors=", native_errors)
 in

@@ -59,7 +59,7 @@ in
 end
 
 fun glyph_cycle(i: int): natLte(65535) = let
-    val g = airlock_int(imod(i, 16))
+    val g = airlock_int(i % 16)
 in
     if g < 0 then
         10
@@ -92,7 +92,7 @@ in
     if n < 0 then
         run_test_failed()
     else
-        case+ glyph_run_make(3, 128, imax(64, imul(count, 2)), capacity) of
+        case+ glyph_run_make(3, 128, max(64, count * 2), capacity) of
         | ~GlyphRunRejected(status) => run_test_failed()
         | ~GlyphRunCreated(run) => append(n, run, 0, errors)
 end

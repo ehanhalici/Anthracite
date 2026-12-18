@@ -81,7 +81,7 @@ fun rows{n:nat} .<n>. (
         acc + test_miss(ieq(node, ~1))
     else let
         val v = glyph_run_query(run, node)
-        and at = imul(i, 10)
+        and at = (i * 10)
         val mask: uint =
             if ilt(i, 2) then
                 2147483649u

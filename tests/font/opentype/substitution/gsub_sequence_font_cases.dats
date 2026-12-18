@@ -5,7 +5,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "os/fs.sats"
@@ -73,13 +72,13 @@ fun view_glyphs{n:nat} .<n>. (
     if n = 0 then
         acc
     else let
-        val expected = ot_fixture_read16(oracle, (at + imul(i, 2)))
+        val expected = ot_fixture_read16(oracle, (at + (i * 2)))
         val actual = seq_glyph(b, v, i)
     in
         view_glyphs(n - 1, b, v, oracle, at, (i + 1), (acc + test_miss(ieq(expected, actual))))
     end
 
-fun payload{kind:int}(
+fun payload{kind,c:int}(
     b: !Buf,
     s: OtSpan,
     glyphs: int,
@@ -87,7 +86,7 @@ fun payload{kind:int}(
     oracle: !Buf,
     at: int,
     input: int,
-    count: int
+    count: int(c)
 ): Nat =
     case+ gsub_sequences_parse_t(b, s, glyphs, domain) of
     | ~SequencesRejected(e) => 1
@@ -96,17 +95,16 @@ fun payload{kind:int}(
             val errors: Nat =
                 if not(v.matched) orelse ine(v.count, count) then
                     1
-                else (
-                    case+ nat_ix(count) of
-                    | ~Some_vt(n) => view_glyphs(n, b, v, oracle, at, 0, 0)
-                    | ~None_vt() => 1
-                )
+                else if count >= 0 then
+                    view_glyphs(count, b, v, oracle, at, 0, 0)
+                else
+                    1
             val () = gsub_sequences_dispose(t)
         in
             errors
         end
 
-fun payload_of(
+fun payload_of{c:int}(
     b: !Buf,
     s: OtSpan,
     glyphs: int,
@@ -114,7 +112,7 @@ fun payload_of(
     oracle: !Buf,
     at: int,
     input: int,
-    count: int
+    count: int(c)
 ): Nat =
     case+ raw of
     | 2 => payload(b, s, glyphs, GsubMultiple(), oracle, at, input, count)
@@ -171,7 +169,7 @@ fun rows{n:nat} .<n>. (
         val count = ot_fixture_read16(oracle, (at + 6))
         val errors: Nat = lookup(b, info, glyphs, oracle, at)
     in
-        rows(n - 1, b, info, glyphs, oracle, (at + (8 + imul(count, 2))), (acc + errors))
+        rows(n - 1, b, info, glyphs, oracle, (at + (8 + (count * 2))), (acc + errors))
     end
 
 fun reference(b: !Buf, info: OtLayoutInfo, glyphs: int): Nat = let

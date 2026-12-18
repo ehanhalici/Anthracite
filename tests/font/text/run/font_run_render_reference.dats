@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
@@ -42,8 +43,8 @@ in
         n_i2d(g.bh),
         n_i2d(g.x0) / aw,
         n_i2d(g.y0) / ah,
-        n_i2d(iadd(g.x0, g.bw)) / aw,
-        n_i2d(iadd(g.y0, g.bh)) / ah,
+        n_i2d(g.x0 + g.bw) / aw,
+        n_i2d(g.y0 + g.bh) / ah,
         col_white()
     )
 end
@@ -65,22 +66,16 @@ fun ink{c,n,i,j:nat | j < 4} .<n>. (
         acc
     else if i < bufn_capacity(a) then (
         if j < bufn_capacity(a) then let
-            val next = iadd(
-                acc,
-                if ieq(bufn_get(a, i), bufn_get(a, j)) then
-                    0
-                else
-                    1
-            )
+            val next = (acc + test_miss(ieq(bufn_get(a, i), bufn_get(a, j))))
         in
             if j = 3 then
                 ink(left - 1, a, i + 1, 0, next)
             else
                 ink(left - 1, a, i + 1, j + 1, next)
         end else
-            iadd(acc, 1)
+            (acc + 1)
     ) else
-        iadd(acc, 1)
+        (acc + 1)
 
 (* Both images are WORD16_MODULUS bytes (128 x 128 x 4): one total range comparison replaces the
    per-byte dynamic reads; the result is 0 (equal) or 1 (some byte differs). *)

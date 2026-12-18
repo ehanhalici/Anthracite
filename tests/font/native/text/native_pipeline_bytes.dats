@@ -12,7 +12,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
 
 implement pipeline_bytes(text) = let
     val n = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 in
     if n >= 0 then let
         val () = copy(n, text, bn, 0)

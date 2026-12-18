@@ -87,7 +87,7 @@ fun filter_table_failed(): OtSequenceLookup(2) = anth_die_box()
 fun table(b: !Buf): OtSequenceLookup(2) =
     case+ ot_sequence_lookup_parse_t(
         b,
-        @{offset = 68, length = isub(buf_len(b), 68)},
+        @{offset = 68, length = (buf_len(b) - 68)},
         128,
         GsubMultiple()
     ) of
@@ -123,7 +123,7 @@ fun rows{n:nat} .<n>. (
     if left = 0 then
         (acc + test_miss(ieq(node, ~1)))
     else let
-        val matched = ine(imod(read_bits, 2), 0)
+        val matched = ine(read_bits % 2, 0)
         val first = glyph_run_query(run, i)
         and second = glyph_run_query(run, newId)
         val a = seq_test_core(run, i, if matched then 20 else (10 + i), i)
@@ -148,9 +148,9 @@ fun rows{n:nat} .<n>. (
         rows(
             left - 1,
             run,
-            idiv(read_bits, 2),
+            read_bits / 2,
             (i + 1),
-            iadd(newId, if matched then 1 else 0),
+            newId + test_miss(not matched),
             next,
             prev,
             acc + a + c + test_miss(linked)

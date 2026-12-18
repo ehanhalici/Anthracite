@@ -31,7 +31,7 @@ fun reason_code(r: OtErrorReason): int =
 fun reason_is(a: OtErrorReason, b: OtErrorReason): bool = ieq(reason_code(a), reason_code(b))
 
 fun pack4(a: int, b: int, c: int, d: int): int =
-    iadd(iadd(imul(a, 16777216), imul(b, WORD16_MODULUS)), iadd(imul(c, 256), d))
+    (((a * 16777216) + (b * WORD16_MODULUS)) + ((c * 256) + d))
 
 fun tag_size(): OtTag = @{code = pack4(115, 105, 122, 101)}
 

@@ -51,11 +51,11 @@ fun inspect{n:nat} .<n>. (
         val d: int =
             case+ selection.kind of
             | GlyphAll() => delta
-            | GlyphMasked() => if ieq(imod(i, 2), 1) then delta else 0
+            | GlyphMasked() => if ieq(i % 2, 1) then delta else 0
         val ok =
-            ieq(v.core.glyph, iadd(iadd(10, i), d))
-                andalso ieq(v.core.sourceStart, imul(i, 2))
-                andalso ieq(v.core.sourceEnd, imul((i + 1), 2))
+            ieq(v.core.glyph, g0int_add(10 + i, d))
+                andalso ieq(v.core.sourceStart, i * 2)
+                andalso ieq(v.core.sourceEnd, (i + 1) * 2)
                 andalso ieq(v.core.cluster, i)
     in
         inspect(n - 1, run, (i + 1), selection, delta, (acc + test_miss(ok)))

@@ -13,7 +13,7 @@ staload "font/glyph/pass/glyph_pass_contracts.sats"
 fun pass_test_failed(): GlyphRun(1) = anth_die_box()
 
 fun glyph_cycle(i: int): natLte(65535) = let
-    val g = airlock_int(imod(i, 16))
+    val g = airlock_int(i % 16)
 in
     if g < 0 then
         10
@@ -33,7 +33,7 @@ fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _)
             sourceStart = i * 2,
             sourceEnd = (i + 1) * 2,
             cluster = i,
-            mask = if ieq(imod(i, 2), 0) then 1u else 2u
+            mask = if ieq(i % 2, 0) then 1u else 2u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
@@ -41,7 +41,7 @@ fun append{n:nat} .<n>. (n: int(n), run: GlyphRun(0), i: Nat, errors: &Nat >> _)
     end
 
 implement pass_test_run(count) =
-    case+ glyph_run_make(3, 128, imul(count, 2), iadd(count, 4)) of
+    case+ glyph_run_make(3, 128, count * 2, count + 4) of
     | ~GlyphRunRejected(status) => pass_test_failed()
     | ~GlyphRunCreated(run) => let
             val n = airlock_int(count)

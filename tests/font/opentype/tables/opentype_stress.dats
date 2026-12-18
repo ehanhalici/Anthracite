@@ -41,7 +41,7 @@ fun header(b: !Buf, test: Stress, count: int): void =
     | ClassRanges() => (ot_fixture_put16(b, 0, 2); ot_fixture_put16(b, 2, count))
 
 fun range_row(b: !Buf, index: int, value: int): void = let
-    val at = (4 + imul(index, 6))
+    val at = (4 + (index * 6))
 in
     ot_fixture_put16(b, at, index);
     ot_fixture_put16(b, (at + 2), index);
@@ -50,10 +50,10 @@ end
 
 fun row(b: !Buf, test: Stress, index: int): void =
     case+ test of
-    | CoverageList() => ot_fixture_put16(b, (4 + imul(index, 2)), index)
+    | CoverageList() => ot_fixture_put16(b, (4 + (index * 2)), index)
     | CoverageRanges() => range_row(b, index, index)
-    | ClassList() => ot_fixture_put16(b, (6 + imul(index, 2)), imod(index, 7))
-    | ClassRanges() => range_row(b, index, imod(index, 7))
+    | ClassList() => ot_fixture_put16(b, (6 + (index * 2)), index % 7)
+    | ClassRanges() => range_row(b, index, index % 7)
 
 fun fill{n:nat} .<n>. (n: int(n), b: !Buf, test: Stress, index: int): void =
     if n = 0 then
@@ -65,7 +65,7 @@ fun fill{n:nat} .<n>. (n: int(n), b: !Buf, test: Stress, index: int): void =
     end
 
 fun fixture(test: Stress, count: int): Buf = let
-    val size = airlock_int((8 + (header_size(test) + imul(row_size(test), count))))
+    val size = airlock_int((8 + (header_size(test) + (row_size(test) * count))))
     val rows = airlock_int(count)
     var b = buf_make(size)
 in
@@ -138,7 +138,7 @@ fun class_query{n:nat} .<n>. (n: int(n), b: !Buf, c: OtClassInfo, gid: int, erro
         val got = ot_classdef_value_t(b, c, gid)
         val want =
             if ige(gid, 0) andalso ilt(gid, WORD16_MAX_VALUE) then
-                imod(gid, 7)
+                (gid % 7)
             else
                 0
     in

@@ -119,7 +119,7 @@ fun truncated{n:nat} .<n>. (n: int(n), b: &Buf, length: int, errors: Nat): Nat =
         val sized = buf_set_len_checked(b, airlock_int(length))
         val failed = (if sized then rejects(b) else 1): Nat
     in
-        truncated(n - 1, b, iadd(length, 1), errors + failed)
+        truncated(n - 1, b, length + 1, errors + failed)
     end
 
 fun truncation_cases(): Nat = let
@@ -164,27 +164,46 @@ fun shift_ttc_tables{n:nat} .<n>. (rem: int(n), b: !Buf, rec_off: int, delta: in
     if rem = 0 then
         ()
     else let
-        val off = sfnt_be32(b, iadd(rec_off, 8))
-        val () = fixture_put32(b, iadd(rec_off, 8), iadd(off, delta))
+        val off = sfnt_be32(b, rec_off + 8)
+        val () = fixture_put32(b, rec_off + 8, off + delta)
     in
-        shift_ttc_tables(rem - 1, b, iadd(rec_off, 16), delta)
+        shift_ttc_tables(rem - 1, b, rec_off + 16, delta)
     end
+
+(* The bytes of src copied after the 16 byte header; a destination too small takes nothing. *)
+fun copy_indexed{n,m:nat}(dst: !BufN(n), src: !BufN(m)): void = let
+    val len = bufn_len(src)
+in
+    if bufn_capacity(dst) >= len + 16 then
+        bufn_copy(dst, 16, src, 0, len)
+    else
+        ()
+end
+
+fun copy_after_header(dst: &Buf >> Buf, src: !Buf): void = let
+    val () = buf_index_var(dst)
+    val () = buf_index_borrow(src)
+    val () = copy_indexed(dst, src)
+    val () = buf_unindex_borrow(src)
+in
+    buf_unindex_var(dst)
+end
 
 fun wrap_in_ttc(src: !Buf): Buf = let
     val n = buf_len(src)
-    val total = airlock_int(iadd(n, 16))
+    val total = airlock_int(n + 16)
     val nt = airlock_int(sfnt_be16(src, 4))
 in
     if total >= 0 then (
         if nt >= 0 then let
-            var dst = buf_make(airlock_int(iadd(n, 16)))
+            var dst = buf_make(airlock_int(n + 16))
             val () = buf_extend(dst, total)
             val () = fixture_put32(dst, 0, 1953784678)
             val () = fixture_put16(dst, 4, 1)
             val () = fixture_put16(dst, 6, 0)
             val () = fixture_put32(dst, 8, 1)
             val () = fixture_put32(dst, 12, 16)
-            val () = buf_copy_range(dst, 16, src, 0, n)
+            val () = copy_after_header(dst, src)
             val () = shift_ttc_tables(nt, dst, 28, 16)
         in
             dst

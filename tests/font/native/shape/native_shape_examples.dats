@@ -39,13 +39,13 @@ end
 
 fun signed(value: int): int =
     if ige(value, WORD16_SIGN_BIT) then
-        isub(value, WORD16_MODULUS)
+        (value - WORD16_MODULUS)
     else
         value
 
 fun row(p: !GlyphPositioned(1), node: int, expected: !Buf, index: int): Nat = let
     val v = glyph_position_query(p, node)
-    and at = imul(index, 8)
+    and at = (index * 8)
     val ok =
         ieq(v.core.glyph, ot_fixture_read16(expected, at))
             andalso ieq(v.position.xAdvance, ot_fixture_read16(expected, (at + 2)))
@@ -96,7 +96,7 @@ fun rows{n:nat} .<n>. (
 
 fun check(p: !GlyphPositioned(1), words: string): Nat = let
     val expected = ot_fixture_words(words)
-    val count = idiv(isub(buf_len(expected), 8), 8)
+    val count = ((buf_len(expected) - 8) / 8)
     val meta = glyph_position_meta(p)
     val n = airlock_int(count)
     val errors = (

@@ -19,7 +19,7 @@ staload "data_font/sfnt/sfnt.sats"
 fun metrics(face: !SfntFace, g: gmet, glyph: int, ppem: int): Nat = let
     val info = sfnt_info(face)
     and m = sfnt_glyph_metrics(face, glyph)
-    val expected = idiv((imul(m.advance, ppem) + idiv(info.units, 2)), info.units)
+    val expected = ((m.advance * ppem) + (info.units / 2)) / info.units
 in
     if ieq(g.ax, expected) then 0 else 1
 end

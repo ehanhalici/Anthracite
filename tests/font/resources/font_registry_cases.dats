@@ -37,7 +37,7 @@ implement native_font_registry_cases() = let
             andalso igt(allocated, 0)
             andalso igt(other, allocated)
             andalso igt(fourth, third)
-    val () = println!("event=native_font_registry unique=", ok, " allocated=", iadd(allocated, 0))
+    val () = println!("event=native_font_registry unique=", ok, " allocated=", allocated + 0)
 in
     if ok then 0 else 1
 end

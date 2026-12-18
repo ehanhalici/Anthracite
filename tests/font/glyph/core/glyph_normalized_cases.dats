@@ -28,7 +28,7 @@ fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(0), oracle: !Buf, i: int, acc:
     if left = 0 then
         acc
     else let
-        val at = imul(i, 8)
+        val at = (i * 8)
         and v = glyph_run_query(r, i)
         val ok =
             ieq(v.core.scalar, ot_fixture_read16(oracle, at))
@@ -55,7 +55,7 @@ fun normalized(
         | ~NormalizedText(view) => let
                 val r = nominal_test_run(face, db, view)
                 and oracle = ot_fixture_words(want)
-                val count = idiv(isub(buf_len(oracle), 8), 8)
+                val count = ((buf_len(oracle) - 8) / 8)
                 and meta = glyph_run_meta(r)
                 val rows_n = airlock_int(count)
                 val listed = (

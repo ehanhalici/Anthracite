@@ -14,7 +14,7 @@ fun append{n:nat} .<n>. (
         val pushed = glyph_context_chain_push(arena, chain, slot.id)
     in
         if reverse_pass_ready(pushed.status) then
-            append(left - 1, arena, pushed.chain, iadd(node, 1), remaining)
+            append(left - 1, arena, pushed.chain, node + 1, remaining)
         else
             @{status = pushed.status, chain = chain}
     end

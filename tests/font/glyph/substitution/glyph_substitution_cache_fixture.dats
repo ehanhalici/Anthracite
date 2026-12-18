@@ -15,10 +15,10 @@ in
 end
 
 fun append(b: &Buf >> Buf, child: !Buf, index: int): void = let
-    val offset = isub(buf_len(b), 8)
-    val () = ot_fixture_put16(b, iadd(16, imul(index, 2)), isub(offset, 14))
+    val offset = (buf_len(b) - 8)
+    val () = ot_fixture_put16(b, 16 + (index * 2), offset - 14)
 in
-    buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
+    ot_fixture_append_tail(b, child)
 end
 
 implement substitution_cache_fixture(first, second, third) = let

@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -48,7 +49,7 @@ fun run(mode: TestMode): int = let
         balanced
     )
 in
-    iadd(matches + malformed + stress + font_errors, if balanced then 0 else 1)
+    ((matches + malformed + stress + font_errors) + test_miss(balanced))
 end
 
 implement main0() = let

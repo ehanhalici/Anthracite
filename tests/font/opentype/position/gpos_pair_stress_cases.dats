@@ -24,7 +24,7 @@ fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
         ()
     else let
-        val () = ot_fixture_put16(b, (20 + imul(i, 2)), i)
+        val () = ot_fixture_put16(b, (20 + (i * 2)), i)
     in
         rows(n - 1, b, (i + 1))
     end

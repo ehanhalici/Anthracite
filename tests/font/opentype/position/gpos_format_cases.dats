@@ -16,17 +16,13 @@ fun expected(code: int, mask: int): int = let
     val raw = g0int2uint_int_uint(code)
     val bit = g0int2uint_int_uint(mask)
     val on = g0uint_land(raw, bit) != 0u
-    val below = g0uint_land(raw, g0int2uint_int_uint(isub(mask, 1)))
+    val below = g0uint_land(raw, g0int2uint_int_uint(mask - 1))
 
     fun read_bits{n:nat} .<n>. (n: int(n), v: uint, total: int): int =
         if n = 0 then
             total
         else
-            read_bits(
-                n - 1,
-                g0uint_lsr(v, 1),
-                iadd(total, if g0uint_land(v, 1u) != 0u then 2 else 0)
-            )
+            read_bits(n - 1, g0uint_lsr(v, 1), total + (2 * test_miss(g0uint_land(v, 1u) = 0u)))
 in
     if on then read_bits(8, below, 0) else ~1
 end
@@ -41,7 +37,7 @@ fun valid(code: int, f: OtValueFormat): Nat = let
             andalso ieq(f.yd, expected(code, 32))
             andalso ieq(f.xad, expected(code, 64))
             andalso ieq(f.yad, expected(code, 128))
-    val size = expected(iadd(code, 256), 256)
+    val size = expected(code + 256, 256)
 in
     if ok andalso ieq(f.size, size) then 0 else 1
 end

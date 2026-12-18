@@ -42,9 +42,9 @@ fun inspect{n:nat} .<n>. (n: int(n), run: !GlyphRun(1), i: int, acc: Nat): Nat =
     else let
         val v = glyph_run_query(run, i)
         val ok =
-            ieq(v.core.glyph, (11 + imod(i, 16)))
-                andalso ieq(v.core.sourceStart, imul(i, 2))
-                andalso ieq(v.core.sourceEnd, imul((i + 1), 2))
+            ieq(v.core.glyph, (11 + (i % 16)))
+                andalso ieq(v.core.sourceStart, i * 2)
+                andalso ieq(v.core.sourceEnd, (i + 1) * 2)
                 andalso ieq(v.core.cluster, i)
     in
         inspect(n - 1, run, (i + 1), (acc + test_miss(ok)))

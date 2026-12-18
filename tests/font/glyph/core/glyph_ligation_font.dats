@@ -117,7 +117,7 @@ fun run(glyphs: int, o: !Buf, at: int, count: int, errors: &Nat >> _): GlyphRun(
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), imul(count, 2), count) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), count * 2, count) of
         | ~GlyphRunRejected(e) => ligation_font_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, o, at, 0, errors))
     ) else let
@@ -159,7 +159,7 @@ fun applied(
             andalso ieq(meta.live, 1)
             andalso ieq(v.core.glyph, expected)
             andalso ieq(v.core.sourceStart, 0)
-            andalso ieq(v.core.sourceEnd, imul(count, 2))
+            andalso ieq(v.core.sourceEnd, count * 2)
             andalso ieq(v.core.cluster, 0)
     val () = glyph_run_dispose(r)
 in
@@ -200,7 +200,7 @@ fun rows{n:nat} .<n>. (
         val errors = row(b, h, m, glyphs, o, at)
         val count = ot_fixture_read16(o, (at + 4))
     in
-        rows(left - 1, b, h, m, glyphs, o, (at + (6 + imul(count, 2))), (acc + errors))
+        rows(left - 1, b, h, m, glyphs, o, (at + (6 + (count * 2))), (acc + errors))
     end
 
 fun gdef(b: !Buf, info: SfntInfo): OtChild =

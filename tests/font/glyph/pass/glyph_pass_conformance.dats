@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -249,8 +250,8 @@ implement main0() = let
     val c = synthetic()
     val balanced = ieq(before, mem_live())
     val () = report(c, balanced)
-    val errors = iadd(
-        c.basic
+    val errors =
+        ((c.basic
             + c.sparse
             + c.stress
             + c.fonts
@@ -260,9 +261,8 @@ implement main0() = let
             + c.sequence
             + c.ligation
             + c.window
-            + c.reverse,
-        if balanced then 0 else 1
-    )
+            + c.reverse)
+            + test_miss(balanced))
 in
     if igt(errors, 0) then exit(errors) else ()
 end

@@ -41,8 +41,8 @@ fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
         ()
     else let
-        val () = fixture_put16(b, (14 + imul(i, 2)), isub(32763, i))
-        val () = fixture_put16(b, (65546 + imul(i, 2)), i)
+        val () = fixture_put16(b, (14 + (i * 2)), 32763 - i)
+        val () = fixture_put16(b, (65546 + (i * 2)), i)
     in
         rows(n - 1, b, (i + 1))
     end

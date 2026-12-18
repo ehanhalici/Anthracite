@@ -8,16 +8,29 @@ staload "font/resources/font_fixture.sats"
 
 (* Fixture bytes are stored through a 2-byte indexed scratch owner and the total
    buf_copy_range; a write outside the buffer is a broken fixture and stops loudly. *)
+(* The two bytes of s stored at a when they fit the capacity of b; otherwise nothing. *)
+fun store_word{n:nat}{a:int}(b: !BufN(n), a: int(a), s: !BufN(2)): void =
+    if a >= 0 then (
+        if a + 2 <= bufn_capacity(b) then
+            bufn_copy(b, a, s, 0, 2)
+        else
+            ()
+    ) else
+        ()
+
 implement fixture_put16(b, p, v) = let
     val s = bufn_make(2)
-    val () = bufn_set(s, 0, imod(idiv(v, 256), 256))
-    val () = bufn_set(s, 1, imod(v, 256))
+    val () = bufn_set(s, 0, (v / 256) % 256)
+    val () = bufn_set(s, 1, v % 256)
     val () = bufn_set_len(s, 2)
+    val at = airlock_int(p)
+    val () = buf_index_borrow(b)
+    val () = store_word(b, at, s)
+    val () = buf_unindex_borrow(b)
     val sb = buf_index_close(s)
-    val () = buf_copy_range(b, p, sb, 0, 2)
     val used = buf_len(b)
     val () = buf_fill(b) (* the copy is capacity-checked: compare over the whole capacity *)
-    val stored = buf_range_eq(b, airlock_int(p), sb, 0, 2)
+    val stored = buf_range_eq(b, at, sb, 0, 2)
     val restored = buf_set_len_checked(b, used)
     val () = buf_free(sb)
 in
@@ -28,17 +41,17 @@ in
 end
 
 implement fixture_put32(b, p, v) = let
-    val () = fixture_put16(b, p, idiv(v, WORD16_MODULUS))
+    val () = fixture_put16(b, p, v / WORD16_MODULUS)
 in
-    fixture_put16(b, iadd(p, 2), imod(v, WORD16_MODULUS))
+    fixture_put16(b, p + 2, v % WORD16_MODULUS)
 end
 
 fun directory_record(b: !Buf, i: int, table: SfntTable, at: int, bytes: int): void = let
-    val p = iadd(12, imul(i, 16))
+    val p = (12 + (i * 16))
     val () = fixture_put32(b, p, sfnt_table_code(table))
-    val () = fixture_put32(b, iadd(p, 8), at)
+    val () = fixture_put32(b, p + 8, at)
 in
-    fixture_put32(b, iadd(p, 12), bytes)
+    fixture_put32(b, p + 12, bytes)
 end
 
 fun fixture_directory(b: !Buf): void = let

@@ -64,10 +64,10 @@ fun added(
 in
     @{
         items = stats.items,
-        glyphs = iadd(stats.glyphs, 1),
+        glyphs = (stats.glyphs + 1),
         missing = stats.missing + test_miss(not(missing)),
         spans = stats.spans + test_miss(not(invalid)),
-        marks = iadd(stats.marks, if marked then 1 else 0),
+        marks = (stats.marks + test_miss(not marked)),
         advances = stats.advances + test_miss(not(marked andalso ine(v.position.xAdvance, 0))),
         failures = stats.failures
     }

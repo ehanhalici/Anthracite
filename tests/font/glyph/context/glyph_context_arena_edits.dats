@@ -125,12 +125,12 @@ fun sequence(
         else let
             val node = glyph_context_arena_node(arena, chain, index, remaining)
             val error = test_miss(reverse_pass_ready(node.status)
-                andalso ieq(node.node, ot_fixture_read16(expected, imul(index, 2))))
+                andalso ieq(node.node, ot_fixture_read16(expected, index * 2)))
         in
             check(left - 1, arena, chain, expected, (index + 1), remaining, (acc + error))
         end
 
-    val count = idiv(isub(buf_len(expected), 8), 2)
+    val count = ((buf_len(expected) - 8) / 2)
     val check_n = airlock_int(count)
     val errors = (
         if check_n >= 0 then

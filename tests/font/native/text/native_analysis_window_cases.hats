@@ -11,8 +11,8 @@ fun window_order{n,t,u:nat} .<n>. (
     if left = 0 then
         true
     else
-        ieq(probe_order(whole, index), iadd(first, probe_order(window, index)))
-            andalso window_order(left - 1, whole, window, first, iadd(index, 1))
+        ieq(probe_order(whole, index), first + probe_order(window, index))
+            andalso window_order(left - 1, whole, window, first, index + 1)
 
 fun window_levels{n,p,w:nat} .<n>. (
     left: int(n),
@@ -24,15 +24,15 @@ fun window_levels{n,p,w:nat} .<n>. (
     if left = 0 then
         true
     else let
-        val script = native_text_analysis_script(parent, iadd(first, index))
+        val script = native_text_analysis_script(parent, first + index)
         val window_script = native_text_analysis_script(window, index)
     in
         ieq(script.code, window_script.code)
             andalso ieq(
-                probe_analysis_level(parent, iadd(first, index)),
+                probe_analysis_level(parent, first + index),
                 probe_analysis_level(window, index)
             )
-            andalso window_levels(left - 1, parent, window, first, iadd(index, 1))
+            andalso window_levels(left - 1, parent, window, first, index + 1)
     end
 
 fun window_levels_checked{p,w:nat}(
@@ -91,7 +91,7 @@ fun window_orders{a,b:nat}(
     first: int,
     count: int
 ): bool =
-    case+ bidi_document_line(old_bidi, map, old, first, iadd(first, count)) of
+    case+ bidi_document_line(old_bidi, map, old, first, first + count) of
     | ~LineRejected() => false
     | ~LineOrdered(whole_order) => let
             val ok = window_orders_local(whole_order, bidi, text, map, first, count)
@@ -143,7 +143,7 @@ fun window_accept(
                     case+ native_text_analysis_window(parent, start, finish) of
                     | ~NativeAnalysisRejected(e) => 1
                     | ~NativeAnalysisAccepted(window) =>
-                        window_examined(assets, parent, window, first, base, isub(finish, start))
+                        window_examined(assets, parent, window, first, base, finish - start)
                 val () = native_text_analysis_dispose(parent)
             in
                 errors

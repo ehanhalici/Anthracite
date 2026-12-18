@@ -64,16 +64,16 @@ fun subr_bias(count: int): int =
 fun put8(b: &Buf >> _, v: int): void = buf_push(b, v)
 
 fun put16(b: &Buf >> _, v: int): void = let
-    val u = if v < 0 then v + 65536 else v
-    val () = buf_push(b, idiv(u, 256))
+    val u: int = if v < 0 then v + 65536 else v
+    val () = buf_push(b, g0int_div(u, 256))
 in
-    buf_push(b, imod(u, 256))
+    buf_push(b, g0int_mod(u, 256))
 end
 
 fun put32(b: &Buf >> _, v: int): void = let
-    val () = put16(b, idiv(v, 65536))
+    val () = put16(b, v / 65536)
 in
-    put16(b, imod(v, 65536))
+    put16(b, v % 65536)
 end
 
 fun put_zeros{r:nat} .<r>. (left: int(r), b: &Buf >> _): void =
@@ -86,7 +86,9 @@ fun put_zeros{r:nat} .<r>. (left: int(r), b: &Buf >> _): void =
     end
 
 fun append_owned(dst: &Buf >> _, src: Buf): void = let
-    val () = buf_append_at(dst, src, 0, buf_len(src))
+    val () = buf_index_borrow(src)
+    val () = buf_append_whole(dst, src)
+    val () = buf_unindex_borrow(src)
 in
     buf_free(src)
 end
@@ -693,7 +695,7 @@ fun bench_glyphs{r,g:nat} .<r>. (left: int(r), f: !Font, scan: bool, gid: int(g)
         val npts = font_get_point_count(f)
         val () = if scan then raster_points(f, npts) else ()
     in
-        bench_glyphs(left - 1, f, scan, gid + 1, imod(acc + npts + 1, 1000003))
+        bench_glyphs(left - 1, f, scan, gid + 1, (acc + npts + 1) % 1000003)
     end
 
 fun bench_reps{r,n:nat} .<r>. (left: int(r), f: !Font, scan: bool, n: int(n), acc: int): int =

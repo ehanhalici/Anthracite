@@ -130,7 +130,7 @@ fun rows{n:nat} .<n>. (
         val errors = row(b, h, m, glyphs, oracle, at)
         val count = ot_fixture_read16(oracle, (at + 6))
     in
-        rows(left - 1, b, h, m, glyphs, oracle, (at + (8 + imul(count, 2))), (acc + errors))
+        rows(left - 1, b, h, m, glyphs, oracle, (at + (8 + (count * 2))), (acc + errors))
     end
 
 fun reference(b: !Buf, h: OtLayoutInfo, m: !GlyphMetadata, glyphs: int): Nat = let

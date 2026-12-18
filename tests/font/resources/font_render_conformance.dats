@@ -149,11 +149,14 @@ fun test_faces(r: !Rend): int = let
     val leak_errors: int = if ieq(before, mem_live()) then 0 else 1
     val () = report_result(outlines, marks, isolated, leak_errors)
 in
-    iadd(
+    g0int_add(
         owned,
-        iadd(
-            iadd(outlines, marks),
-            iadd(isolated, iadd(native, iadd(positioned, iadd(numeric, leak_errors))))
+        g0int_add(
+            g0int_add(outlines, marks),
+            g0int_add(
+                isolated,
+                g0int_add(native, g0int_add(positioned, g0int_add(numeric, leak_errors)))
+            )
         )
     )
 end

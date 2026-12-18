@@ -51,7 +51,7 @@ end
 fun loaded(r: !Rend, assets: !NativeTextAssets): Nat = let
     val text = "Ş İ بَّ"
     val size = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(size, 1)))
+    val bn = bufn_make(airlock_pos(max(size, 1)))
 in
     if size >= 0 then let
         val () = copy(size, text, bn, 0)

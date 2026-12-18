@@ -5,7 +5,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
@@ -79,14 +78,11 @@ fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
         cuts(n - 1, b, (length + 1), (acc + single_reject(b, @{offset = 8, length = length}, 8)))
 
 (* The window length comes from the fixture size: a negative one is a counted failure, not zero. *)
-fun cuts_of(x: int, b: !Buf): Nat =
-    case+ nat_ix(x) of
-    | ~Some_vt(n) => cuts(n, b, 0, 0)
-    | ~None_vt() => 1
+fun cuts_of{x:int}(x: int(x), b: !Buf): Nat = if x >= 0 then cuts(x, b, 0, 0) else 1
 
 fun truncations(s: string): Nat = let
     val b = ot_fixture_words(s)
-    val errors: Nat = cuts_of(isub(buf_len(b), 8), b)
+    val errors: Nat = cuts_of(buf_len(b) - 8, b)
     val () = buf_free(b)
 in
     errors

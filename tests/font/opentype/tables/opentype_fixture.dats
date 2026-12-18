@@ -51,15 +51,31 @@ fun words{fuel:nat} .<fuel>. (
                 seen_int(failed) (* exhausted() aborts; the int exists only to type the branch *)
             end else
                 ()
-        val () = fixture_put16(b, iadd(8, imul(count, 2)), value)
+        val () = fixture_put16(b, 8 + (count * 2), value)
     in
-        words(fuel - 1, source, next, en, b, iadd(count, 1))
+        words(fuel - 1, source, next, en, b, count + 1)
     end
+
+fun append_after_header{m:nat}(dst: &Buf >> Buf, src: !BufN(m)): void = let
+    val len = bufn_len(src)
+in
+    if len >= 8 then
+        buf_append_range(dst, src, 8, len - 8)
+    else
+        ()
+end
+
+implement ot_fixture_append_tail(dst, src) = let
+    val () = buf_index_borrow(src)
+    val () = append_after_header(dst, src)
+in
+    buf_unindex_borrow(src)
+end
 
 implement ot_fixture_words(s) = let
     val n = airlock_int(c_strlen(s))
-    val sn = bufn_make(airlock_pos(imax(n, 1)))
-    var b = buf_make(airlock_int(iadd(n, 8)))
+    val sn = bufn_make(airlock_pos(max(n, 1)))
+    var b = buf_make(airlock_int(n + 8))
 in
     if n >= 0 then let
         val () = copy(n, s, sn, 0)
@@ -67,7 +83,7 @@ in
         val () = buf_extend(source, n)
         val count = words(n + 1, source, 0, n, b, 0)
         val () = buf_free(source)
-        val total = airlock_int(iadd(8, imul(count, 2)))
+        val total = airlock_int(8 + (count * 2))
     in
         if total >= 0 then let
             val () = buf_extend(b, total)
@@ -88,9 +104,9 @@ in
     end
 end
 
-implement ot_fixture_span(b) = @{offset = 8, length = isub(buf_len(b), 8)}
+implement ot_fixture_span(b) = @{offset = 8, length = (buf_len(b) - 8)}
 
-implement ot_fixture_put16(b, p, v) = fixture_put16(b, iadd(8, p), v)
+implement ot_fixture_put16(b, p, v) = fixture_put16(b, 8 + p, v)
 
 implement ot_fixture_word16(b, s, at) = let
     val w = ot_word16(b, s, at)

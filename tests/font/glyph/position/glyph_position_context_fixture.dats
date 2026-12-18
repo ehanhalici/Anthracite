@@ -17,10 +17,10 @@ end
 fun position_context_failed(): OtPositionGraph = anth_die_box()
 
 fun append_buffer(b: &Buf >> Buf, child: !Buf, index: int): void = let
-    val at = isub(buf_len(b), 8)
-    val () = ot_fixture_put16(b, iadd(16, imul(index, 2)), isub(at, 14))
+    val at = (buf_len(b) - 8)
+    val () = ot_fixture_put16(b, 16 + (index * 2), at - 14)
 in
-    buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
+    ot_fixture_append_tail(b, child)
 end
 
 fun append(b: &Buf >> Buf, words: string, index: int): void = let
@@ -39,12 +39,12 @@ fun put_length{n:nat}(b: !BufN(n), value: int): void =
 (* The table's length and its glyph definitions follow the table. *)
 fun finish(b: Buf, classes: PositionTestClasses): Buf = let
     var b: Buf = b
-    val length = isub(buf_len(b), 8)
+    val length = (buf_len(b) - 8)
     val g = position_test_fixture("", classes)
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
-    val () = buf_append_at(b, g, 8, arith_sub(buf_len(g), 8))
+    val () = ot_fixture_append_tail(b, g)
     val () = buf_free(g)
 in
     b
@@ -81,7 +81,7 @@ implement position_context_program(which) = let
         | ContextPlain() => "0007 0000 0001 0008"
         | ContextChained() => "0008 0000 0001 0008"
     var root: Buf = ot_fixture_words(words)
-    val () = buf_append_at(root, child, 8, arith_sub(buf_len(child), 8))
+    val () = ot_fixture_append_tail(root, child)
     val b = build(
         root,
         "0001 0000 0001 0008 0001 0008 0001 0020 0001 0001 0005",

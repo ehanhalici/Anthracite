@@ -16,9 +16,9 @@ fun append{n:nat} .<n>. (left: int(n), b: &Buf >> Buf, index: int, count: int): 
         ()
     else let
         val payload = child(index, count)
-        val offset = isub(isub(buf_len(b), 8), 14)
-        val () = ot_fixture_put16(b, (16 + imul(index, 2)), offset)
-        val () = buf_append_at(b, payload, 8, arith_sub(buf_len(payload), 8))
+        val offset = ((buf_len(b) - 8) - 14)
+        val () = ot_fixture_put16(b, (16 + (index * 2)), offset)
+        val () = ot_fixture_append_tail(b, payload)
         val () = buf_free(payload)
     in
         append(left - 1, b, (index + 1), count)

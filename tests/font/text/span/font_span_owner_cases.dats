@@ -9,7 +9,7 @@ staload "data_font/text/span/private/font_span_work.sats"
 
 fun bytes(text: string): Buf = let
     val n = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), index: int(j)): void =
         if left = 0 then

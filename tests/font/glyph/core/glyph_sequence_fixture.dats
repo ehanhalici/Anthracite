@@ -83,11 +83,11 @@ fun append{n:nat} .<n>. (
     else let
         val seed: GlyphSeed = @{
             glyph = input,
-            scalar = if ieq(imod(i, 2), 0) then 1576 else 305,
+            scalar = if ieq(i % 2, 0) then 1576 else 305,
             sourceStart = i * 2,
             sourceEnd = (i + 1) * 2,
             cluster = i,
-            mask = if ieq(imod(i, 2), 0) then 1u else 2u
+            mask = if ieq(i % 2, 0) then 1u else 2u
         }
         val next = run_test_take(glyph_run_append(run, seed), run_test_updated, errors)
     in
@@ -98,7 +98,7 @@ implement seq_test_nominal(glyphs, input, count, errors) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), imul(count, 2), count) of
+        case+ glyph_run_make(3, ot_fixture_glyph(glyphs), count * 2, count) of
         | ~GlyphRunRejected(status) => seq_run_failed()
         | ~GlyphRunCreated(run) =>
             glyph_run_substitute(append(n, run, ot_fixture_glyph(input), 0, errors))
@@ -115,14 +115,14 @@ implement seq_test_core_cluster(run, node, glyph, source, cluster) = let
         case+ v.kind of
         | GlyphPresent() => true
         | GlyphMissing() => false
-    val mask: uint = if ieq(imod(source, 2), 0) then 1u else 2u
+    val mask: uint = if ieq(source % 2, 0) then 1u else 2u
     val ok =
         found
             andalso ieq(v.core.glyph, glyph)
-            andalso ieq(v.core.sourceStart, imul(source, 2))
-            andalso ieq(v.core.sourceEnd, imul((source + 1), 2))
+            andalso ieq(v.core.sourceStart, source * 2)
+            andalso ieq(v.core.sourceEnd, (source + 1) * 2)
             andalso ieq(v.core.cluster, cluster)
-            andalso ieq(v.core.scalar, if ieq(imod(source, 2), 0) then 1576 else 305)
+            andalso ieq(v.core.scalar, if ieq(source % 2, 0) then 1576 else 305)
             andalso g0uint_eq_uint(v.core.mask, mask)
 in
     if ok then 0 else 1
@@ -155,7 +155,7 @@ fun list{n:nat} .<n>. (
             | GlyphMissing() => false
         val ok =
             found
-                andalso ieq(v.core.glyph, ot_fixture_read16(expected, imul(i, 2)))
+                andalso ieq(v.core.glyph, ot_fixture_read16(expected, i * 2))
                 andalso ieq(v.links.previous, previous)
     in
         list(left - 1, run, expected, v.links.next, node, (i + 1), (acc + test_miss(ok)))
@@ -163,7 +163,7 @@ fun list{n:nat} .<n>. (
 
 implement seq_test_list(run, s) = let
     val expected = ot_fixture_words(s)
-    val count = idiv(isub(buf_len(expected), 8), 2)
+    val count = ((buf_len(expected) - 8) / 2)
     and meta = glyph_run_meta(run)
     val list_n = airlock_int(count)
     val errors = (

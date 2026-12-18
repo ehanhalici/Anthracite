@@ -23,7 +23,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
 
 fun bytes(text: string): Buf = let
     val n = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 in
     if n >= 0 then let
         val () = copy(n, text, bn, 0)
@@ -89,7 +89,7 @@ in
         andalso ieq(item.script.code, script.code)
         andalso ilt(item.sourceStart, item.sourceEnd)
         andalso (let
-            val len = airlock_int(isub(item.finish, item.start))
+            val len = airlock_int(item.finish - item.start)
         in
             if len >= 0 then
                 members(len, a, item, item.start)

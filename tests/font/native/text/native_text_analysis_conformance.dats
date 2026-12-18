@@ -15,7 +15,7 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
 
 fun bytes(text: string): Buf = let
     val size = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(size, 1)))
+    val bn = bufn_make(airlock_pos(max(size, 1)))
 in
     if size >= 0 then let
         val () = copy(size, text, bn, 0)
@@ -114,7 +114,7 @@ end
 fun invalid(assets: !NativeTextAssets): int = let
     val source = buf_make(1)
     val errors =
-        case+ native_text_analyze(assets, source, iadd(buf_cap(source), 1), AutoLtr()) of
+        case+ native_text_analyze(assets, source, buf_cap(source) + 1, AutoLtr()) of
         | ~NativeAnalysisRejected(e) => 0
         | ~NativeAnalysisAccepted(a) => let
                 val () = native_text_analysis_dispose(a)

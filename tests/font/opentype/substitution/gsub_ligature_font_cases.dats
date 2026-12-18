@@ -5,7 +5,6 @@
 #include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "os/fs.sats"
@@ -43,7 +42,7 @@ fun input{c,n,i:nat} .<n>. (n: int(n), v: !BufN(c), oracle: !Buf, at: int, i: in
     if n = 0 then
         ()
     else if 4 * i + 4 <= bufn_capacity(v) then let
-        val () = bufn_set32(v, i, ot_fixture_read16(oracle, (at + imul(i, 2))))
+        val () = bufn_set32(v, i, ot_fixture_read16(oracle, (at + (i * 2))))
     in
         input(n - 1, v, oracle, at, i + 1)
     end else
@@ -55,11 +54,11 @@ fun payload(b: !Buf, s: OtSpan, glyphs: int, oracle: !Buf, at: int): Nat =
     | ~LigaturesAccepted(t) => let
             val size = ot_fixture_read16(oracle, (at + 4))
             val expected = ot_fixture_read16(oracle, (at + 2))
-            val vn = bufn_make(airlock_pos(imax(imul(size, 4), 1)))
+            val vn = bufn_make(airlock_pos(max(size * 4, 1)))
             val () = (
-                case+ nat_ix(size) of
-                | ~Some_vt(n) => input(n, vn, oracle, (at + 6), 0)
-                | ~None_vt() =>
+                if size >= 0 then
+                    input(size, vn, oracle, (at + 6), 0)
+                else
                     println!("event=gsub_ligature_font status=rejected reason=negative_size")
             )
             val r = gsub_ligatures_match(b, t, vn, size, 0)
@@ -116,7 +115,7 @@ fun rows{n:nat} .<n>. (
         val size = ot_fixture_read16(oracle, (at + 4))
         val error: Nat = lookup(b, info, glyphs, oracle, at)
     in
-        rows(n - 1, b, info, glyphs, oracle, (at + (6 + imul(size, 2))), (acc + error))
+        rows(n - 1, b, info, glyphs, oracle, (at + (6 + (size * 2))), (acc + error))
     end
 
 fun reference(font: LigatureTestFont): Buf =
@@ -130,11 +129,12 @@ fun reference(font: LigatureTestFont): Buf =
 
 fun oracle(b: !Buf, info: OtLayoutInfo, glyphs: int, font: LigatureTestFont): Nat = let
     val o = reference(font)
-    val errors: Nat = (
-        case+ nat_ix(ot_fixture_read16(o, 0)) of
-        | ~Some_vt(n) => rows(n, b, info, glyphs, o, 2, 0)
-        | ~None_vt() => 1
-    )
+    val count = ot_fixture_read16(o, 0)
+    val errors: Nat =
+        if count >= 0 then
+            rows(count, b, info, glyphs, o, 2, 0)
+        else
+            1
     val () = buf_free(o)
 in
     errors

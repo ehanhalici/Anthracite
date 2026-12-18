@@ -25,9 +25,9 @@ fun offsets{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
         ()
     else let
-        val () = ot_fixture_put16(b, iadd(6, imul(i, 2)), 65534)
+        val () = ot_fixture_put16(b, 6 + (i * 2), 65534)
     in
-        offsets(n - 1, b, iadd(i, 1))
+        offsets(n - 1, b, i + 1)
     end
 
 implement pass_test_large_lookup() = let

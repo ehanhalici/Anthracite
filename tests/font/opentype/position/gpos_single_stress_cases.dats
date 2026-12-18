@@ -23,7 +23,7 @@ fun rows{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
     if n = 0 then
         ()
     else let
-        val () = ot_fixture_put16(b, (8 + imul(i, 2)), imod(i, WORD16_MODULUS))
+        val () = ot_fixture_put16(b, (8 + (i * 2)), i % WORD16_MODULUS)
     in
         rows(n - 1, b, (i + 1))
     end
@@ -37,7 +37,7 @@ fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestSingle, i: int, acc: Nat):
             if ilt(i, WORD16_SIGN_BIT) then
                 i
             else
-                isub(i, WORD16_MODULUS)
+                (i - WORD16_MODULUS)
     in
         queries(
             n - 1,

@@ -36,7 +36,7 @@ in
 end
 
 fun line(f: !Font, r: !Rend, source: !Buf, start: int, finish: int, index: int): Nat = let
-    val n = isub(finish, start)
+    val n = (finish - start)
 in
     case+ font_text_slice_source(source, start, n) of
     | ~FontTextSourceRejected() => 1

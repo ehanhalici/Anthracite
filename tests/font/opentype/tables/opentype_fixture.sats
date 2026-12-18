@@ -3,6 +3,8 @@ staload "data_font/opentype/tables/opentype_types.sats"
 
 fun ot_fixture_words(words: string): Buf
 fun ot_fixture_span(b: !Buf): OtSpan
+(* The bytes of src after its 8 byte header appended to dst (nothing for a src shorter than the header). *)
+fun ot_fixture_append_tail(dst: &Buf >> Buf, src: !Buf): void
 fun ot_fixture_put16(b: !Buf, relative: int, value: int): void
 fun ot_fixture_read16(b: !Buf, relative: int): [r:int | r >= ~1; r <= 65535] int(r)
 (* A fixture value as a glyph id; one outside 0..65535 becomes 65535, which no fixture run holds (a failing

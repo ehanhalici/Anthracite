@@ -28,7 +28,7 @@ fun rows{n:nat} .<n>. (
         acc
     else let
         val v = glyph_run_query(run, i)
-        and at = imul(i, 8)
+        and at = (i * 8)
         val cp = ot_fixture_read16(expected, at)
         and start = ot_fixture_read16(expected, at + 2)
         val finish = ot_fixture_read16(expected, at + 4)
@@ -45,7 +45,7 @@ fun rows{n:nat} .<n>. (
                 andalso ieq(v.core.sourceEnd, finish)
                 andalso ieq(v.core.cluster, cluster)
                 andalso g0uint_eq_uint(v.core.mask, 2147483663u)
-                andalso ieq(v.links.previous, isub(i, 1))
+                andalso ieq(v.links.previous, i - 1)
                 andalso ieq(v.links.next, if left = 1 then ~1 else (i + 1))
     in
         rows(left - 1, face, run, expected, (i + 1), (acc + test_miss(ok)))

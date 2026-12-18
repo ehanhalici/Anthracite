@@ -113,7 +113,7 @@ end
 
 implement seq_test_cache() = let
     val b = seq_test_fixture()
-    val cut_n = airlock_int(isub(buf_len(b), 8))
+    val cut_n = airlock_int(buf_len(b) - 8)
     val cut_e = (if cut_n >= 0 then cuts(cut_n, b, 0, 0) else 1): Nat
     val errors = ((multiple(b) + cut_e) + reject(b, ot_fixture_span(b), GsubAlternate()))
     val () = buf_free(b)

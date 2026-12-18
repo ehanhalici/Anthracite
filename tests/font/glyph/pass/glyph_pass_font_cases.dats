@@ -109,7 +109,7 @@ fun subtable(
         | ~FlagsRejected(e) => 1
         | ~FlagsAccepted(f) => let
                 val floor =
-                    iadd((6 + imul(ot_fixture_word16(b, s, 4), 2)), if f.useMarkSet then 2 else 0)
+                    ((6 + (ot_fixture_word16(b, s, 4) * 2)) + (2 * test_miss(not f.useMarkSet)))
                 val child = ot_optional_child(s, ot_fixture_word16(b, s, 6), floor)
             in
                 case+ child.kind of
@@ -133,7 +133,7 @@ fun rows{n:nat} .<n>. (
     if n = 0 then
         acc
     else let
-        val at = (2 + imul(i, 6))
+        val at = (2 + (i * 6))
         val child = ot_lookup_span_t(b, info, ot_fixture_read16(reference, at))
         val errors = (
             case+ child.kind of
@@ -152,7 +152,7 @@ fun rows{n:nat} .<n>. (
         rows(n - 1, b, info, metadata, glyphs, reference, (i + 1), (acc + errors))
     end
 
-fun checked_rows(
+fun verified_rows(
     count: int,
     b: !Buf,
     info: OtLayoutInfo,
@@ -177,7 +177,7 @@ fun oracle(
 ): Nat = let
     val reference = single_font_oracle(font)
     val count = ot_fixture_read16(reference, 0)
-    val errors = checked_rows(count, b, info, metadata, glyphs, reference)
+    val errors = verified_rows(count, b, info, metadata, glyphs, reference)
     val () = buf_free(reference)
     val () = println!("event=glyph_pass_font oracle_rows=", count, " oracle_errors=", errors)
 in

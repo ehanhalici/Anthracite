@@ -15,20 +15,20 @@ fun scalar(b: !Buf, at: int, field: int, value: int): void =
     if ilt(field, 0) then
         ()
     else
-        ot_fixture_put16(b, iadd(at, field), value)
+        ot_fixture_put16(b, at + field, value)
 
 fun device(b: !Buf, at: int, field: int, floor: int, index: int): void = let
-    val d = iadd(floor, imul(index, 8))
+    val d = (floor + (index * 8))
     val () = scalar(b, at, field, d)
     val () = ot_fixture_put16(b, d, if ieq(index, 3) then WORD16_MAX_VALUE else 5)
-    val () = ot_fixture_put16(b, iadd(d, 2), if ieq(index, 3) then 65534 else 6)
+    val () = ot_fixture_put16(b, d + 2, if ieq(index, 3) then 65534 else 6)
     val () = ot_fixture_put16(
         b,
-        iadd(d, 4),
+        d + 4,
         if ieq(index, 3) then
             WORD16_SIGN_BIT
         else
-            iadd(index, 1)
+            (index + 1)
     )
     val word =
         case+ index of
@@ -37,13 +37,13 @@ fun device(b: !Buf, at: int, field: int, floor: int, index: int): void = let
         | 2 => 32640
         | _ => 0
 in
-    ot_fixture_put16(b, iadd(d, 6), word)
+    ot_fixture_put16(b, d + 6, word)
 end
 
 implement gpos_fixture_value(f) = let
     val b = buf_make(80)
     val () = buf_fill(b)
-    val floor = iadd(8, f.size)
+    val floor = (8 + f.size)
     val () = scalar(b, 8, f.xp, WORD16_SIGN_BIT)
     and () = scalar(b, 8, f.yp, 32767)
     val () = scalar(b, 8, f.xa, WORD16_MAX_VALUE)

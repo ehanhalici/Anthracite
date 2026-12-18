@@ -12,7 +12,6 @@ staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "data_font/opentype/single_lookup/ot_single_lookup.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/glyph/pass/glyph_pass_contracts.sats"
-#include "foundation/nat_ix.hats"
 #include "font/opentype/lookup_holder/ot_single_lookup_holder.hats"
 
 fun ot_single_lookup_parse_t(b: !Buf, span: OtSpan, glyphs: int): OtSingleLookupRead = let
@@ -80,10 +79,11 @@ fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
     else
         cuts(n - 1, b, (length + 1), (acc + rejected(b, @{offset = 8, length = length}, 128)))
 
-fun truncated(b: !Buf): Nat =
-    case+ nat_ix(isub(buf_len(b), 8)) of
-    | ~Some_vt(n) => cuts(n, b, 0, 0)
-    | ~None_vt() => 1
+fun truncated(b: !Buf): Nat = let
+    val n = buf_len(b) - 8
+in
+    if n >= 0 then cuts(n, b, 0, 0) else 1
+end
 
 fun special(delta: int, output: int): Nat = let
     val b = fixture()

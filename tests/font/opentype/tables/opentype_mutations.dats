@@ -39,7 +39,7 @@ fun truncated{n:nat} .<n>. (n: int(n), b: !Buf, test: Check, size: int, errors: 
 
 fun prefixes(s: string, test: Check): Nat = let
     val b = ot_fixture_words(s)
-    val size = isub(buf_len(b), 8)
+    val size = (buf_len(b) - 8)
     val n = airlock_int(size)
     val errors = (if n >= 0 then truncated(n, b, test, 0, 0) else 1): Nat
     val () = buf_free(b)

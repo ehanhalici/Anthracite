@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/fs.sats"
@@ -43,7 +44,7 @@ fun run(mode: TestMode): int = let
         balanced
     )
 in
-    iadd(metadata + flags + marks + attach + font_errors, if balanced then 0 else 1)
+    ((metadata + flags + marks + attach + font_errors) + test_miss(balanced))
 end
 
 implement main0() = let

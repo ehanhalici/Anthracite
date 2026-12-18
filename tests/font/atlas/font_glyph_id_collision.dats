@@ -22,7 +22,7 @@ fun fill{n,i:nat | i + n <= 25} .<n>. (left: int(n), f: !Font, i: int(i)): void 
             f,
             @{
                 kind = CachePrimaryGlyph(),
-                value = (65 + imul(i, 1024)),
+                value = (65 + (i * 1024)),
                 ppem = 16,
                 style = FaceRegular()
             },
@@ -36,12 +36,7 @@ fun one(f: !Font, i: int, expected: int): Nat = let
     var g: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
     val found = cache_get_key(
         f,
-        @{
-            kind = CachePrimaryGlyph(),
-            value = (65 + imul(i, 1024)),
-            ppem = 16,
-            style = FaceRegular()
-        },
+        @{kind = CachePrimaryGlyph(), value = (65 + (i * 1024)), ppem = 16, style = FaceRegular()},
         g
     )
 in

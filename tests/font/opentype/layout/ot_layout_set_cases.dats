@@ -76,7 +76,7 @@ in
 end
 
 fun stress_tag_of(index: int): OtTag =
-    case+ imod(index, 3) of
+    case+ (index % 3) of
     | 0 => layout_tag("zern")
     | 1 => layout_tag("aern")
     | _ => layout_tag("kern")
@@ -86,7 +86,7 @@ fun tags{n:nat} .<n>. (n: int(n), b: !Buf, i: int): void =
         ()
     else let
         val tag = stress_tag_of(i)
-        val () = fixture_put32(b, imul(i, 4), tag.code)
+        val () = fixture_put32(b, i * 4, tag.code)
     in
         tags(n - 1, b, (i + 1))
     end

@@ -58,7 +58,7 @@ fun rows{n:nat} .<n>. (
         (acc + test_miss(ieq(node, ~1)))
     else let
         val row = glyph_run_query(r, node)
-        val ok = ieq(row.core.glyph, ot_fixture_read16(o, imul(index, 2)))
+        val ok = ieq(row.core.glyph, ot_fixture_read16(o, index * 2))
     in
         rows(left - 1, r, o, row.links.next, (index + 1), (acc + test_miss(ok)))
     end
@@ -95,7 +95,7 @@ fun example{sq:nat}(
         | GlyphPassCapacity() => false
     val live = airlock_int(meta.live)
     val errors: Nat =
-        if ready andalso ieq(meta.live, idiv(isub(buf_len(expected), 8), 2)) then (
+        if ready andalso ieq(meta.live, (buf_len(expected) - 8) / 2) then (
             if live >= 0 then
                 rows(live, r, expected, meta.head, 0, 0)
             else

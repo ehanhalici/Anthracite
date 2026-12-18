@@ -52,7 +52,7 @@ fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, length: int, acc: Nat): Nat =
 
 implement layout_test_extensions() = let
     val b = fixture()
-    val room = airlock_int(isub(buf_len(b), 8))
+    val room = airlock_int(buf_len(b) - 8)
     val truncated = (if room >= 0 then cuts(room, b, 0, 0) else 1): Nat
     val () = buf_free(b)
 in

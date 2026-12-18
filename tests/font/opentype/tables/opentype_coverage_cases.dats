@@ -78,7 +78,7 @@ fun expected(test: CoverageCase, gid: int): int =
         else if ieq(gid, 3) then
             2
         else if ieq(gid, UNICODE_REPLACEMENT_SCALAR) orelse ieq(gid, 65534) then
-            isub(gid, 65530)
+            (gid - 65530)
         else
             ~1
     | CovFull() =>

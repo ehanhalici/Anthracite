@@ -43,7 +43,7 @@ datatype TestFace =
 
 fun signed16(raw: int): int =
     if ige(raw, WORD16_SIGN_BIT) then
-        isub(raw, WORD16_MODULUS)
+        (raw - WORD16_MODULUS)
     else
         raw
 

@@ -20,8 +20,8 @@ fun bytes{c,n,i:nat | 2 * (n + i) <= c} .<n>. (left: int(n), b: !BufN(c), i: int
     if left = 0 then
         ()
     else let
-        val () = bufn_set(b, 2 * i, if ieq(imod(i, 2), 0) then 216 else 217)
-        val () = bufn_set(b, 2 * i + 1, if ieq(imod(i, 2), 0) then 168 else 142)
+        val () = bufn_set(b, 2 * i, if ieq(i % 2, 0) then 216 else 217)
+        val () = bufn_set(b, 2 * i + 1, if ieq(i % 2, 0) then 168 else 142)
     in
         bytes(left - 1, b, i + 1)
     end
@@ -31,13 +31,13 @@ fun rows{n:nat} .<n>. (left: int(n), face: !SfntFace, run: !GlyphRun(0), i: int,
         acc
     else let
         val v = glyph_run_query(run, i)
-        val cp = if ieq(imod(i, 2), 0) then 1576 else 1614
+        val cp = if ieq(i % 2, 0) then 1576 else 1614
         val ok =
             ieq(v.core.scalar, cp)
                 andalso ieq(v.core.glyph, sfnt_glyph(face, cp))
-                andalso ieq(v.core.sourceStart, imul(i, 2))
-                andalso ieq(v.core.sourceEnd, imul((i + 1), 2))
-                andalso ieq(v.core.cluster, imul(idiv(i, 2), 4))
+                andalso ieq(v.core.sourceStart, i * 2)
+                andalso ieq(v.core.sourceEnd, (i + 1) * 2)
+                andalso ieq(v.core.cluster, (i / 2) * 4)
                 andalso g0uint_eq_uint(v.core.mask, 2147483663u)
     in
         rows(left - 1, face, run, (i + 1), (acc + test_miss(ok)))

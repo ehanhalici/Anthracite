@@ -30,7 +30,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), s: string, b: !BufN(c), i: int(i)): void =
         ()
 
 fun filled{n:nat}(s: string, n: int(n)): Buf = let
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
     val () = copy(n, s, bn, 0)
     var b = buf_index_close(bn)
     val () = buf_extend(b, n)

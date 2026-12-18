@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "support/test_errors.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -30,7 +31,7 @@ implement main0() = let
         " ownership_balanced=",
         balanced
     )
-    val errors = iadd(formats + values + anchors + malformed, if balanced then 0 else 1)
+    val errors = ((formats + values + anchors + malformed) + test_miss(balanced))
 in
     if igt(errors, 0) then exit(errors) else ()
 end

@@ -146,7 +146,7 @@ fun run(b: !Buf, count: int, errors: &Nat >> _): GlyphRun(1) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, 128, imul(count, 2), count) of
+        case+ glyph_run_make(3, 128, count * 2, count) of
         | ~GlyphRunRejected(e) => ligation_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, b, 0, errors))
     ) else let
@@ -158,7 +158,7 @@ end
 
 implement ligation_test_run(s, errors) = let
     val b = ot_fixture_words(s)
-    val r = run(b, idiv(isub(buf_len(b), 8), 2), errors)
+    val r = run(b, (buf_len(b) - 8) / 2, errors)
     val () = buf_free(b)
 in
     r

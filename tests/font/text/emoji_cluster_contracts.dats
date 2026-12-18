@@ -36,7 +36,7 @@ typedef Cluster = @{
 
 fun bytes(s: string): Buf = let
     val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
         if left = 0 then

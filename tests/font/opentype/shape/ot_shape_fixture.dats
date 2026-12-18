@@ -21,14 +21,14 @@ fun shape_test_failed(): [n:nat] OtShapeSchedule(1, n) = anth_die_box()
 
 fun append_words(b: &Buf >> Buf, words: string): void = let
     val child = ot_fixture_words(words)
-    val () = buf_append_at(b, child, 8, arith_sub(buf_len(child), 8))
+    val () = ot_fixture_append_tail(b, child)
 in
     buf_free(child)
 end
 
 fun lookup(b: &Buf >> Buf, words: string, index: int): void = let
-    val relative = isub(buf_len(b), 108)
-    val () = ot_fixture_put16(b, iadd(102, imul(index, 2)), relative)
+    val relative = (buf_len(b) - 108)
+    val () = ot_fixture_put16(b, 102 + (index * 2), relative)
 in
     append_words(b, words)
 end

@@ -76,7 +76,7 @@ fun parsed(b: !Buf, h: GdefHeaderInfo): Nat =
             val errors: Nat = compare(18, b, sets, ~1, 0)
             (* The sets were bound to the image they were parsed from: read with another length they find nothing. *)
             val full = buf_len(b)
-            val shrunk = buf_set_len_checked(b, airlock_int(isub(full, 2)))
+            val shrunk = buf_set_len_checked(b, airlock_int(full - 2))
             val moved = gdef_mark_contains_t(b, sets, 0, 1)
             val restored = buf_set_len_checked(b, full)
             val () = gdef_marks_dispose(sets)

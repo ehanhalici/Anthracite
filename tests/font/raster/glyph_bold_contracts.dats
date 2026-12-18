@@ -97,8 +97,8 @@ fun ink_cols{n:nat} .<n>. (
                 sum = acc.sum + w,
                 mx = acc.mx + w * (n_i2d(px) + 0.5),
                 my = acc.my + w * (n_i2d(py) - 0.5),
-                full = iadd(acc.full, (if full then 1 else 0)),
-                kept = iadd(acc.kept, (if kept then 1 else 0))
+                full = (acc.full + test_miss(not full)),
+                kept = (acc.kept + test_miss(not kept))
             }
         )
     end
@@ -171,10 +171,10 @@ fun show_rows{n:nat} .<n>. (
     end
 
 fun show(f: !Font, a: gmet, b: gmet): void = let
-    val x0 = imin(0, b.bx)
-    and x1 = imax(a.ax, b.bx + b.bw)
-    val top = imax(a.top, b.top) + 1
-    val bottom = imin(a.top - a.bh, b.top - b.bh) - 1
+    val x0 = min(0, b.bx)
+    and x1 = max(a.ax, b.bx + b.bw)
+    val top = max(a.top, b.top) + 1
+    val bottom = min(a.top - a.bh, b.top - b.bh) - 1
     val rows = airlock_int(top - bottom)
 in
     if rows >= 0 then

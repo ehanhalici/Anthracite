@@ -36,7 +36,7 @@ fun cuts{n:nat} .<n>. (n: int(n), b: !Buf, len: int, acc: Nat): Nat =
 
 (* A fixture shorter than its 8-byte header is itself a test fault: counted as one error, never clamped. *)
 fun truncations(b: !Buf): Nat = let
-    val n = airlock_int(isub(buf_len(b), 8))
+    val n = airlock_int(buf_len(b) - 8)
 in
     if n >= 0 then cuts(n, b, 0, 0) else 1
 end

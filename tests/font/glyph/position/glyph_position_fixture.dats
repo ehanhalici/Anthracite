@@ -46,12 +46,12 @@ fun put_length{n:nat}(b: !BufN(n), value: int): void =
 
 implement position_test_fixture(words, classes) = let
     var b = ot_fixture_words(words)
-    val length = isub(buf_len(b), 8)
+    val length = (buf_len(b) - 8)
     and g = ot_fixture_words(class_words(classes))
     val () = buf_index_var(b)
     val () = put_length(b, length)
     val () = buf_unindex_var(b)
-    val () = buf_append_at(b, g, 8, arith_sub(buf_len(g), 8))
+    val () = ot_fixture_append_tail(b, g)
     val () = buf_free(g)
 in
     b
@@ -60,19 +60,17 @@ end
 (* The fixture length word 0 (native little-endian 32-bit, written by put_length), read with the
    total byte peek (the fixture is always longer than 4 bytes). *)
 fun length_word(b: !Buf): int =
-    iadd(
-        iadd(buf_peek(b, 0), imul(buf_peek(b, 1), 256)),
-        iadd(imul(buf_peek(b, 2), 65536), imul(buf_peek(b, 3), 16777216))
-    )
+    ((buf_peek(b, 0) + (buf_peek(b, 1) * 256))
+        + ((buf_peek(b, 2) * 65536) + (buf_peek(b, 3) * 16777216)))
 
 implement position_test_span(b) = @{offset = 8, length = length_word(b)}
 
 implement position_test_metadata(b) = let
-    val start = iadd(8, length_word(b))
+    val start = (8 + length_word(b))
 in
     case+ glyph_metadata_parse_t(
         b,
-        @{kind = ChildPresent(), span = @{offset = start, length = isub(buf_len(b), start)}},
+        @{kind = ChildPresent(), span = @{offset = start, length = (buf_len(b) - start)}},
         3,
         128
     ) of
@@ -139,7 +137,7 @@ in
     in
         position_fixture_failed()
     end else
-        case+ glyph_run_make(3, 128, imul(size, 2), size) of
+        case+ glyph_run_make(3, 128, size * 2, size) of
         | ~GlyphRunRejected(status) => position_fixture_failed()
         | ~GlyphRunCreated(run) => PositionAccumulating(
                 glyph_run_position(glyph_run_substitute(append(n, run, b, 0, errors))),
@@ -149,7 +147,7 @@ end
 
 implement position_test_run(words, errors) = let
     val b = ot_fixture_words(words)
-    val size = idiv(isub(buf_len(b), 8), 2)
+    val size = ((buf_len(b) - 8) / 2)
     val p = create(b, size, errors)
     val () =
         if igt(size, 0) then

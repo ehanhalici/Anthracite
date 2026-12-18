@@ -46,8 +46,8 @@ end
 fun bounds(f: !Font, r: !Rend, errors: &Nat >> _): Nat = let
     val primary = font_get_glyph_count(f)
     and fallback = font_get_fallback_glyph_count(f)
-    val a = id_test_read(f, r, GlyphPrimaryFace(), isub(primary, 1), errors)
-    val b = id_test_read(f, r, GlyphFallbackFace(), isub(fallback, 1), errors)
+    val a = id_test_read(f, r, GlyphPrimaryFace(), primary - 1, errors)
+    val b = id_test_read(f, r, GlyphFallbackFace(), fallback - 1, errors)
 in
     domain(f, r, GlyphPrimaryFace(), primary) + domain(f, r, GlyphFallbackFace(), fallback)
 end

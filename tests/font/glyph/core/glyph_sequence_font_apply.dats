@@ -110,7 +110,7 @@ fun outputs{n:nat} .<n>. (
         (acc + test_miss(ieq(node, ~1)))
     else let
         val v = glyph_run_query(run, node)
-        val expected = ot_fixture_read16(oracle, (at + imul(i, 2)))
+        val expected = ot_fixture_read16(oracle, (at + (i * 2)))
         val errors = seq_test_core(run, node, expected, 0)
     in
         outputs(left - 1, b, run, oracle, at, v.links.next, (i + 1), (acc + errors))
@@ -218,7 +218,7 @@ fun choices{n:nat} .<n>. (
                     glyphs,
                     input,
                     (i + 1),
-                    ot_fixture_read16(oracle, (at + imul(i, 2)))
+                    ot_fixture_read16(oracle, (at + (i * 2)))
                 ))
         )
 

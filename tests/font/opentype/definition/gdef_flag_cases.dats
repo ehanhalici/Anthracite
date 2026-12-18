@@ -19,7 +19,7 @@ fun mark_expected(code: int, attachment: int, member: bool): bool =
     else if masked(code, 16) then
         not(member)
     else
-        igt(idiv(code, 256), 0) andalso ine(idiv(code, 256), attachment)
+        igt(code / 256, 0) andalso ine(code / 256, attachment)
 
 fun expected(code: int, k: GdefGlyphKind, attachment: int, member: bool): bool =
     case+ k of
@@ -46,10 +46,10 @@ fun kinds(code: int, f: OtLookupFlags, attachment: int, member: bool): Nat =
 fun accepted(code: int, f: OtLookupFlags): Nat =
     kinds(code, f, 0, false)
         + kinds(code, f, 0, true)
-        + kinds(code, f, idiv(code, 256), false)
-        + kinds(code, f, idiv(code, 256), true)
-        + kinds(code, f, (idiv(code, 256) + 1), false)
-        + kinds(code, f, (idiv(code, 256) + 1), true)
+        + kinds(code, f, code / 256, false)
+        + kinds(code, f, code / 256, true)
+        + kinds(code, f, ((code / 256) + 1), false)
+        + kinds(code, f, ((code / 256) + 1), true)
 
 fun check(code: int): Nat =
     case+ ot_lookup_flags_of(code) of

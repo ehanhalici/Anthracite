@@ -20,8 +20,8 @@ fun rows{n:nat} .<n>. (left: int(n), r: !GlyphRun(1), index: int, errors: Nat): 
                 1
         val ok =
             ieq(row.core.glyph, expected)
-                andalso ieq(row.core.sourceStart, imul(index, 4))
-                andalso ieq(row.core.sourceEnd, imul((index + 1), 4))
+                andalso ieq(row.core.sourceStart, index * 4)
+                andalso ieq(row.core.sourceEnd, (index + 1) * 4)
     in
         rows(left - 1, r, (index + 1), (errors + test_miss(ok)))
     end

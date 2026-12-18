@@ -71,10 +71,9 @@ fun rows{n:nat} .<n>. (
         (acc + test_miss(ieq(node, ~1)))
     else let
         val v = glyph_run_query(run, node)
-        val expected = if ieq(imod(i, 3), 1) then 0 else 11
+        val expected = if ieq(i % 3, 1) then 0 else 11
         val errors =
-            (seq_test_core(run, node, expected, idiv(i, 3))
-                + test_miss(ieq(v.links.previous, previous)))
+            (seq_test_core(run, node, expected, i / 3) + test_miss(ieq(v.links.previous, previous)))
     in
         rows(left - 1, run, v.links.next, node, (i + 1), (acc + errors))
     end
@@ -115,7 +114,7 @@ fun aliases{n:nat} .<n>. (left: int(n), b: !Buf, i: int): void =
     if left = 0 then
         ()
     else let
-        val () = ot_fixture_put16(b, (6 + imul(i, 2)), 65534)
+        val () = ot_fixture_put16(b, (6 + (i * 2)), 65534)
     in
         aliases(left - 1, b, (i + 1))
     end
@@ -124,8 +123,7 @@ fun copy{n:nat} .<n>. (left: int(n), b: !Buf, source: !Buf, i: int): void =
     if left = 0 then
         ()
     else let
-        val () =
-            ot_fixture_put16(b, (65534 + imul(i, 2)), ot_fixture_read16(source, (10 + imul(i, 2))))
+        val () = ot_fixture_put16(b, (65534 + (i * 2)), ot_fixture_read16(source, (10 + (i * 2))))
     in
         copy(left - 1, b, source, (i + 1))
     end
@@ -174,9 +172,7 @@ fun capacity(b: Buf, count: int): Nat = let
             errors := errors + 1
     val () =
         errors :=
-            errors
-                + seq_test_core(run, 0, 10, 0)
-                + seq_test_core(run, isub(count, 1), 10, isub(count, 1))
+            errors + seq_test_core(run, 0, 10, 0) + seq_test_core(run, count - 1, 10, count - 1)
     val () = glyph_run_dispose(run)
     and () = ot_sequence_lookup_dispose(t)
     and () = glyph_metadata_dispose(m)

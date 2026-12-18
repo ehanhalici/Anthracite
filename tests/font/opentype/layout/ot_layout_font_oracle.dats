@@ -70,7 +70,7 @@ fun rows{n:nat}{kind:int}{pn,pm:nat} .<n>. (
         val lookup = ot_fixture_read16(b, cursor)
         val size = ot_fixture_read16(b, (cursor + 2))
         val start = (cursor + 4)
-        val rest = (start + imul(size, 2))
+        val rest = (start + (size * 2))
         val error = (
             if ine(probe_lookup(p, i), lookup) orelse ine(probe_count(p, i), size) then
                 1

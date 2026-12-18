@@ -59,10 +59,10 @@ fun pair{n,i:nat}(b: !BufN(n), i: int(i), choice: int): void =
         ()
 
 fun pairs{n:nat}(b: !BufN(n), i: int): void = let
-    val () = pair(b, 0, imod(i, 2))
-    val () = pair(b, 2, imod(idiv(i, 2), 2))
+    val () = pair(b, 0, i % 2)
+    val () = pair(b, 2, (i / 2) % 2)
 in
-    pair(b, 4, imod(idiv(i, 4), 2))
+    pair(b, 4, (i / 4) % 2)
 end
 
 fun collision_key(b: &Buf >> _, i: int): void = let
@@ -83,9 +83,9 @@ fun populate{n:nat} .<n>. (
         ()
     else let
         val () = collision_key(b, i)
-        val () = font_text_metrics_insert(m, f, b, 6, 16, iadd(100, i))
+        val () = font_text_metrics_insert(m, f, b, 6, 16, 100 + i)
     in
-        populate(left - 1, m, f, b, iadd(i, 1))
+        populate(left - 1, m, f, b, i + 1)
     end
 
 fun check{n:nat} .<n>. (
@@ -100,9 +100,9 @@ fun check{n:nat} .<n>. (
         acc
     else let
         val () = collision_key(b, i)
-        val error = test_miss(hit(font_text_metrics_lookup(m, f, b, 6, 16), iadd(100, i)))
+        val error = test_miss(hit(font_text_metrics_lookup(m, f, b, 6, 16), 100 + i))
     in
-        check(left - 1, m, f, b, iadd(i, 1), acc + error)
+        check(left - 1, m, f, b, i + 1, acc + error)
     end
 
 fun ways(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let

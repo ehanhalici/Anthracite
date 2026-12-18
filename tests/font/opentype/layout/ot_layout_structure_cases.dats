@@ -63,7 +63,7 @@ end
 
 implement layout_test_structure() = let
     val b = layout_fixture()
-    val room = airlock_int(isub(buf_len(b), 8))
+    val room = airlock_int(buf_len(b) - 8)
     val swept = (if room >= 0 then cuts(room, b, 0, 0) else 1): Nat
     val errors: Nat =
         ((layout_accept(b, OtSubstitution(), caps) + layout_accept(b, OtPositioning(), caps))

@@ -52,7 +52,7 @@ fun expected(row: NativeTextItem): string =
 
 fun signed(value: int): int =
     if ige(value, WORD16_SIGN_BIT) then
-        isub(value, WORD16_MODULUS)
+        (value - WORD16_MODULUS)
     else
         value
 
@@ -64,7 +64,7 @@ fun matches(
     item: NativeTextItem
 ): bool = let
     val v = glyph_position_query(run, node)
-    val at = imul(index, 8)
+    val at = (index * 8)
 in
     ieq(v.core.glyph, ot_fixture_read16(words, at))
         andalso ieq(v.position.xAdvance, ot_fixture_read16(words, (at + 2)))

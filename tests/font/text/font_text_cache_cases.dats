@@ -11,7 +11,7 @@ fun exhausted(): int = anth_die_int()
 fun links{n:nat} .<n>. (chain: !FontTextChain(n), acc: int): int =
     case+ chain of
     | FontTextEnd() => acc
-    | FontTextLink(key, layout, px, tail) => links(tail, iadd(acc, 1))
+    | FontTextLink(key, layout, px, tail) => links(tail, acc + 1)
 
 fun count{b:bool}(slot: !option_vt(FontTextCache, b)): int =
     case+ slot of
@@ -46,7 +46,7 @@ fun put_pair{n:nat}(b: !BufN(n), x: int, y: int): void =
 fun fill{n:nat} .<n>. (left: int(n), f: !Font, b: &Buf >> _, i: int): void =
     if left > 0 then let
         val () = buf_index_var(b)
-        val () = put_pair(b, iadd(65, imod(i, 26)), iadd(65, idiv(i, 26)))
+        val () = put_pair(b, 65 + (i % 26), 65 + (i / 26))
         val () = buf_unindex_var(b)
         val () = buf_fill(b)
         val read = font_text_open(font_text_width(f, b, 2))
@@ -56,7 +56,7 @@ fun fill{n:nat} .<n>. (left: int(n), f: !Font, b: &Buf >> _, i: int): void =
             | FontTextInactive() => exhausted()
             | FontTextFailed() => exhausted()
     in
-        fill(left - 1, f, b, iadd(i, 1))
+        fill(left - 1, f, b, i + 1)
     end else
         ()
 
