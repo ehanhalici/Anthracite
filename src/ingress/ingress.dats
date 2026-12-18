@@ -2,7 +2,11 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "airlock.sats"
+staload "foundation/arith.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/fs_buf.sats"
@@ -12,6 +16,7 @@ staload "foundation/instant.sats"
 #include "foundation/doc_pixel_ops.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+#include "ingress/ingress_door.hats"
 
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absview). Kanit disi cast veya ham C yoktur:
    yetki yalnizca bir tip duzeyi isarettir, calisma zamaninda hicbir sey tasimaz. *)
@@ -88,7 +93,7 @@ in
     else if ine(fs_exists(path), 1) then
         StatMissing()
     else let
-        val [n:int] n = airlock_int(size)
+        val n = ingress_int(size)
     in
         if n >= 0 then
             Stat(KindFile(), n)
@@ -121,11 +126,7 @@ fun entry_kind(parent: !Buf, name: !Buf, isdir: int): DirEntry =
     else if ieq(isdir, 0) then
         DirFile()
     else let
-        var full = buf_make(iadd(iadd(buf_len(parent), buf_len(name)), 2))
-        val () = buf_append_at(full, parent, 0, buf_len(parent))
-        val () = buf_push(full, 47)
-        val () = buf_append_at(full, name, 0, buf_len(name))
-        val () = buf_terminate(full)
+        val full = child_of_name(parent, name)
         val sub = ieq(fs_isdir(buf_cstr(full)), 1)
         val () = buf_free(full)
     in
@@ -134,7 +135,8 @@ fun entry_kind(parent: !Buf, name: !Buf, isdir: int): DirEntry =
 
 implement ingress_dir_next(pf | d, name) = let
     val+ @IngressDirOf(handle, parent) = d
-    var isdir: int = ~1
+    (* written by the listing whenever it reports an entry, the only case it is read *)
+    var isdir: int = 0
     val () = buf_ensure(name, INGRESS_NAME_MAX + 1)
     val got = dir_next_buf(handle, name, INGRESS_NAME_MAX, isdir)
     val () = buf_trim_nul(name)
@@ -263,14 +265,19 @@ end
 
 typedef ByteCount = [b:nat] lint(b)
 
-(* The outcome of reading a count: ok with its bytes, or why it is not one (bytes 0). *)
+(* How reading a count ended: with its digits, or why it is no count. *)
+datatype ScanEnd =
+    | ScanDigits
+    | ScanNotDigits
+    | ScanTooBig
+
+(* The outcome of reading a count: how it ended and the bytes it holds (0 when it is none). *)
 typedef BytesScan = @{
-    ok = bool,
-    why = IngressError,
+    how = ScanEnd,
     bytes = ByteCount
 }
 
-fun no_count(why: IngressError): BytesScan = @{ok = false, why = why, bytes = g1int2int_int_lint(0)}
+fun no_count(how: ScanEnd): BytesScan = @{how = how, bytes = g1int2int_int_lint(0)}
 
 (* acc followed by the digits of s[i..n): one character per step, so the walk ends at the
    string end. A character that is not a digit is malformed; a count that would pass
@@ -282,36 +289,45 @@ fun bytes_scan{n:nat}{i:nat | i <= n} .<n-i>. (
     acc: ByteCount
 ): BytesScan =
     if i < n then let
-        val d = airlock_int(char2int0(string_get_at(s, i)) - 48)
+        val c = ingress_int(char2int0(string_get_at(s, i)))
     in
-        if d < 0 then
-            no_count(IngressMalformed())
-        else if d > 9 then
-            no_count(IngressMalformed())
-        else if acc > (INGRESS_ENV_BYTES_MAX - g0int2int_int_lint(d)) / 10L then
-            no_count(IngressOutOfRange())
-        else
-            bytes_scan(s, n, succ(i), acc * g1int2int_int_lint(10) + g1int2int_int_lint(d))
+        if c < 48 then
+            no_count(ScanNotDigits())
+        else if c > 57 then
+            no_count(ScanNotDigits())
+        else let
+            val d = c - 48
+        in
+            if acc > (INGRESS_ENV_BYTES_MAX - g0int2int_int_lint(d)) / 10L then
+                no_count(ScanTooBig())
+            else
+                bytes_scan(s, n, succ(i), acc * g1int2int_int_lint(10) + g1int2int_int_lint(d))
+        end
     end else
-        @{ok = true, why = IngressMalformed(), bytes = acc}
+        @{how = ScanDigits(), bytes = acc}
 
 fun bytes_not_given(): EnvBytes = @{given = false, bytes = g1int2int_int_lint(0)}
 
 fun bytes_value{n:nat}(pf: !Ingress | name: string, v: string(n), fallback: string): EnvBytes = let
     val scan = (
         if string_is_empty(v) then
-            no_count(IngressMalformed())
+            no_count(ScanNotDigits())
         else
             bytes_scan(v, string1_length(v), i2sz(0), g1int2int_int_lint(0))
     ): BytesScan
 in
-    if scan.ok then
-        @{given = true, bytes = scan.bytes}
-    else let
-        val () = env_reject(name, scan.why, fallback)
-    in
-        bytes_not_given()
-    end
+    case+ scan.how of
+    | ScanDigits() => @{given = true, bytes = scan.bytes}
+    | ScanNotDigits() => let
+            val () = env_reject(name, IngressMalformed(), fallback)
+        in
+            bytes_not_given()
+        end
+    | ScanTooBig() => let
+            val () = env_reject(name, IngressOutOfRange(), fallback)
+        in
+            bytes_not_given()
+        end
 end
 
 implement ingress_env_bytes(pf | name, fallback) = let
@@ -338,8 +354,8 @@ implement ingress_env_path(pf | name, fallback) =
    of uptime), so the Instant rebuilt from them is proven to lie in 0..INSTANT_MAX. A reading
    outside them cannot be a time: it is rejected and read as 0 (fallback clock_zero). *)
 fun tick_of(t: lint): Tick = let
-    val seconds = airlock_int(g0int2int_lint_int(t / 1000000000L))
-    val nanoseconds = airlock_int(g0int2int_lint_int(t mod 1000000000L))
+    val seconds = ingress_int(g0int2int_lint_int(t / 1000000000L))
+    val nanoseconds = ingress_int(g0int2int_lint_int(t mod 1000000000L))
 
     fun rejected(): Tick = let
         val () = ingress_reject("clock", IngressOutOfRange(), "clock_zero")
@@ -370,7 +386,7 @@ implement ingress_now(pf | ) = clock_read()
 (* /proc/self/status reports 0 when it has no VmRSS line; a negative count is no size: it is
    rejected and read as 0 (fallback rss_zero). *)
 implement ingress_rss_kb(pf | ) = let
-    val k = airlock_int(rss_kb())
+    val k = ingress_int(rss_kb())
 in
     if k < 0 then let
         val () = ingress_reject("process.rss_kb", IngressOutOfRange(), "rss_zero")
@@ -398,7 +414,8 @@ implement ingress_cwd(pf | ) = let
     val b = buf_make(4096)
     val ok = c_cwd_buf(b, 4095)
 in
-    if ieq(ok, 1) andalso buf_set_len_checked(b, c_strlen(buf_cstr(b))) then let
+    if ieq(ok, 1) then let
+        val () = buf_trim_nul(b)
         val () = buf_terminate(b)
     in
         Some_vt(b)
@@ -412,7 +429,7 @@ end
 implement ingress_instance_lock(pf | path) = let
     var owner: int = 0
     val fd = fs_instance_lock(path, owner)
-    val pid = airlock_int(owner)
+    val pid = ingress_int(owner)
 in
     if fd >= 0 then
         LockHeld(fd)

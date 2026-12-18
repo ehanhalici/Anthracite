@@ -13,6 +13,7 @@ staload "core_platform/platform.sats"
 staload "core_platform/x11_events.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+#include "ingress/ingress_door.hats"
 staload "foundation/pixel.sats"
 
 (* ---- Text filter ----------------------------------------------------------- *)
@@ -58,7 +59,7 @@ fun compact_loop{m:nat | m <= SZ_MAX}{n,r,w:nat | n <= m; w <= r; r <= n} .<n-r>
 (* A rejected text (negative or beyond the capacity, or an escape byte) is logged
    and yields the empty result 0, never a clamped count. *)
 fun compact_in{m:nat}(b: !BufN(m), n0: int): [w:nat | w <= m] int(w) = let
-    val n = airlock_int(n0)
+    val n = ingress_int(n0)
     val cap = bufn_capacity(b)
 in
     if n >= 0 then (
@@ -110,7 +111,7 @@ end
 stadef PX_REJECTED = ~16777217
 
 fun px_gate(v0: int): [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v) = let
-    val v = airlock_int(v0)
+    val v = ingress_int(v0)
 in
     if v < PX_MIN_VALUE then
         ~16777217
@@ -206,40 +207,35 @@ in
         false
 end
 
-fun lone_escape(b: &Buf >> _, n: int): bool = let
-    val () = buf_index_var(b)
-    val r = lone_escape_in(b, n)
-    val () = buf_unindex_var(b)
-in
-    r
-end
-
-fun typed_text(b: &Buf >> _, n: int): [w:nat] int(w) =
-    if lone_escape(b, n) then
+(* The text the key typed, n raw bytes the C side wrote: none for the key's own control code,
+   else what the text filter keeps. Its length is set while the buffer is indexed, so it is
+   at most the capacity. *)
+fun typed_text_in{m:nat}(b: !BufN(m), n: int): [w:nat | w <= m] int(w) =
+    if lone_escape_in(b, n) then
         0
     else
-        ingress_filter_text(b, n)
+        compact_in(b, n)
 
-fun key_event(k: KeyPress, b: Buf, n: int): Event =
-    if n > 0 then let
-        val ok = buf_set_len_checked(b, n)
-    in
-        if ok then
-            EvText(k, buf_index_open(b))
-        else let
-            val () = buf_free(b)
-            val () = key_press_free(k)
-        in
-            dropped("x11.text", IngressTooLarge())
-        end
-    end else let
+fun typed_text(b: &Buf >> _, n: int): [w:nat] int(w) = let
+    val () = buf_index_var(b)
+    val w = typed_text_in(b, n)
+    val () = bufn_set_len(b, w)
+    val () = buf_unindex_var(b)
+in
+    w
+end
+
+fun key_event(k: KeyPress, b: Buf, n: Nat): Event =
+    if n > 0 then
+        EvText(k, buf_index_open(b))
+    else let
         val () = buf_free(b)
     in
         EvKey(k)
     end
 
 fun key_with(key: KeyId, ch: int, mods: Mods, text: Buf, n: int): Event = let
-    val [c:int] c = airlock_int(ch)
+    val [c:int] c = ingress_int(ch)
 in
     if c >= 0 then (
         if c <= 122 then let
@@ -262,7 +258,7 @@ in
 end
 
 implement ingress_key_of(code, ch, state, text, n) = let
-    val k = airlock_int(code)
+    val k = ingress_int(code)
 in
     if k >= 0 then (
         if k <= 283 then

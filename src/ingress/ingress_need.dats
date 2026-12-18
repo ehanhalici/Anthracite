@@ -7,7 +7,13 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "airlock.sats"
+staload "foundation/arith.sats"
+staload "foundation/budget.sats"
+staload _ = "foundation/budget.dats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "os/fs_buf.sats"
@@ -18,6 +24,7 @@ staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
+#include "ingress/ingress_door.hats"
 
 (* Room of a virtual-file path (os fs_vfs_path), as the core's readers sized it. *)
 macdef VFS_PATH_BYTES = 512
@@ -36,7 +43,7 @@ fun head_of(path: string, count: int): FileRead =
 
 (* The virtual file of path into vfs: empty when the path is. *)
 fun vfs_of(path: string, vfs: !Buf): string = let
-    val () = fs_vfs_buf(path, vfs, isub(VFS_PATH_BYTES, 1))
+    val () = fs_vfs_buf(path, vfs, VFS_PATH_BYTES - 1)
 in
     buf_cstr(vfs)
 end
@@ -69,23 +76,47 @@ in
     }
 end
 
+(* What the first bytes of a file say. A file that cannot be read says nothing: no image. *)
+datatype Sniffed =
+    | SniffedImage
+    | SniffedNothing
+
 (* The image sniff of ui_common's is_image_file: the first four bytes. *)
-fun sniff_image(path: string): bool =
+fun sniff_image(path: string): Sniffed =
     case+ text_file_read_head(path, 4) of
-    | ~TextFileError(code) => false
+    | ~TextFileError(code) => SniffedNothing()
     | ~TextFile(h) => let
             val ok = image_signature(h)
             val () = buf_free(h)
         in
-            ok
+            if ok then SniffedImage() else SniffedNothing()
         end
 
-fun note_state_of(path: string, sniff: bool): NoteState = let
+(* Whether the note has an unsaved copy of its own (not empty): the virtual file of path. *)
+fun has_shadow(path: string): bool = let
     val vfs = buf_make(VFS_PATH_BYTES)
     val vp = vfs_of(path, vfs)
     val shadow = igt(c_strlen(vp), 0) andalso ieq(fs_exists(vp), 1)
     val () = buf_free(vfs)
-    val image = (if sniff then sniff_image(path) else false): bool
+in
+    shadow
+end
+
+(* The state of a note on disk, its image kind not asked. *)
+fun note_state_plain(path: string): NoteState = let
+    val shadow = has_shadow(path)
+in
+    @{exists = ieq(fs_exists(path), 1), shadow = shadow, image = false}
+end
+
+(* The state of a note on disk with the sniff of its first bytes. *)
+fun note_state_sniffed(path: string): NoteState = let
+    val shadow = has_shadow(path)
+    val image = (
+        case+ sniff_image(path) of
+        | SniffedImage() => true
+        | SniffedNothing() => false
+    ): bool
 in
     @{exists = ieq(fs_exists(path), 1), shadow = shadow, image = image}
 end
@@ -255,25 +286,28 @@ macdef COPY_TREE_ENTRIES = 65536
 macdef COPY_TREE_NAME_BYTES = 256
 
 fun path_join(a: !Buf, name: !Buf): Buf = let
-    var b: Buf = buf_make(iadd(iadd(buf_len(a), buf_len(name)), 2))
     val na = buf_len(a)
-    val () = buf_append_at(b, a, 0, na)
+    var b: Buf = buf_make(na + buf_len(name) + 1)
+    val () = append_whole(b, a)
     val () =
-        if igt(na, 0) andalso not(buf_byte_is(a, isub(na, 1), 47)) then
+        if na > 0 andalso not(buf_byte_is(a, na - 1, 47)) then
             buf_push(b, 47)
         else
             ()
-    val () = buf_append_at(b, name, 0, buf_len(name))
+    val () = append_whole(b, name)
     val () = buf_terminate(b)
 in
     b
 end
 
+(* How many levels a directory may still copy (at least one: itself). *)
+typedef Levels = [d:pos] int(d)
+
 (* The open directories of the copy, innermost first: handle, source, destination, the
    levels still allowed below it, the entries it may still read. *)
 datavtype CopyStack(int) =
     | CopyStackNil(0) of ()
-    | {s:nat} CopyStackCons(s + 1) of (ptr, Buf, Buf, int, int, CopyStack(s))
+    | {s:nat} CopyStackCons(s + 1) of (ptr, Buf, Buf, Levels, Nat, CopyStack(s))
 
 fun copy_stack_close{s:nat} .<s>. (st: CopyStack(s)): void =
     case+ st of
@@ -288,12 +322,12 @@ fun copy_stack_close{s:nat} .<s>. (st: CopyStack(s)): void =
 
 (* A directory at depth levels left: made at dst, opened at src. *)
 fun copy_open{s:nat}(
-    depth: int,
+    depth: Nat,
     src: Buf,
     dst: Buf,
     below: CopyStack(s)
 ): Option_vt(CopyStack(s + 1)) =
-    if ile(depth, 0) then let
+    if depth <= 0 then let
         val () = buf_free(src)
         val () = buf_free(dst)
         val () = copy_stack_close(below)
@@ -318,79 +352,96 @@ fun copy_open{s:nat}(
             Some_vt(CopyStackCons(dp, src, dst, depth, COPY_TREE_ENTRIES, below))
     end
 
-(* One entry of the innermost directory per step; fuel bounds the steps of one copy (a cut
-   is logged and the copy fails). *)
-fun copy_steps{f,s:nat} .<f>. (fuel: int(f), st: CopyStack(s)): bool =
+(* One entry of the innermost directory per step; the budget bounds the steps of one copy (a
+   cut is logged and the copy fails). *)
+fun copy_steps{b,s:nat} .<b,1>. (budget: Budget(b), st: CopyStack(s)): bool =
     case+ st of
     | ~CopyStackNil() => true
-    | ~CopyStackCons(dp, src, dst, depth, rem, rest) =>
-        if fuel = 0 then let
-            val () = println!(
-                "event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied"
-            )
+    | ~CopyStackCons(dp, src, dst, depth, rem, rest) => (
+            case+ budget_check(budget) of
+            | BudgetExhausted() => let
+                    val () = println!(
+                        "event=ingress kind=copy_tree status=rejected reason=too_large fallback=not_copied"
+                    )
+                in
+                    copy_stack_close(CopyStackCons(dp, src, dst, depth, rem, rest));
+                    false
+                end
+            | BudgetLeft() =>
+                if rem <= 0 then let
+                    val () = dir_close(dp)
+                    val () = buf_free(src)
+                    val () = buf_free(dst)
+                in
+                    copy_steps(budget_spend(budget), rest)
+                end else
+                    copy_entry(budget, dp, src, dst, depth, rem, rest)
+        )
+
+(* The next entry of the innermost directory (dp, with a step and an entry left): the end of
+   the directory, a dot entry, a file copied or a subdirectory opened below it. *)
+and copy_entry{b,s:nat | b > 0}{r:pos} .<b,0>. (
+    budget: Budget(b),
+    dp: ptr,
+    src: Buf,
+    dst: Buf,
+    depth: Levels,
+    rem: int(r),
+    rest: CopyStack(s)
+): bool = let
+    var name = buf_make(COPY_TREE_NAME_BYTES)
+    var isdir: int = 0
+    val has_next = dir_next_buf(dp, name, 255, isdir)
+in
+    if ieq(has_next, 0) then let
+        val () = buf_free(name)
+        val () = dir_close(dp)
+        val () = buf_free(src)
+        val () = buf_free(dst)
+    in
+        copy_steps(budget_spend(budget), rest)
+    end else let
+        val () = buf_trim_nul(name)
+        val () = buf_terminate(name)
+        val ns = buf_cstr(name)
+    in
+        if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
+            val () = buf_free(name)
         in
-            copy_stack_close(CopyStackCons(dp, src, dst, depth, rem, rest));
-            false
-        end else if ile(rem, 0) then let
-            val () = dir_close(dp)
-            val () = buf_free(src)
-            val () = buf_free(dst)
-        in
-            copy_steps(fuel - 1, rest)
+            copy_steps(budget_spend(budget), CopyStackCons(dp, src, dst, depth, rem - 1, rest))
         end else let
-            var name = buf_make(COPY_TREE_NAME_BYTES)
-            var isdir: int = 0
-            val has_next = dir_next_buf(dp, name, 255, isdir)
+            val c_src = path_join(src, name)
+            val c_dst = path_join(dst, name)
+            val () = buf_free(name)
+            val is_d = ieq(fs_isdir(buf_cstr(c_src)), 1) orelse ieq(isdir, 1)
+            val here = CopyStackCons(dp, src, dst, depth, rem - 1, rest)
         in
-            if ieq(has_next, 0) then let
-                val () = buf_free(name)
-                val () = dir_close(dp)
-                val () = buf_free(src)
-                val () = buf_free(dst)
+            if is_d then (
+                case+ copy_open(depth - 1, c_src, c_dst, here) of
+                | ~Some_vt(st2) => copy_steps(budget_spend(budget), st2)
+                | ~None_vt() => false
+            ) else let
+                val ok = ieq(fs_copy_file(buf_cstr(c_src), buf_cstr(c_dst)), 0)
+                val () = buf_free(c_src)
+                val () = buf_free(c_dst)
             in
-                copy_steps(fuel - 1, rest)
-            end else let
-                val () = buf_trim_nul(name)
-                val () = buf_terminate(name)
-                val ns = buf_cstr(name)
-            in
-                if ieq(c_strcmp(ns, "."), 0) orelse ieq(c_strcmp(ns, ".."), 0) then let
-                    val () = buf_free(name)
+                if ok then
+                    copy_steps(budget_spend(budget), here)
+                else let
+                    val () = copy_stack_close(here)
                 in
-                    copy_steps(fuel - 1, CopyStackCons(dp, src, dst, depth, isub(rem, 1), rest))
-                end else let
-                    val c_src = path_join(src, name)
-                    val c_dst = path_join(dst, name)
-                    val () = buf_free(name)
-                    val is_d = ieq(fs_isdir(buf_cstr(c_src)), 1) orelse ieq(isdir, 1)
-                    val here = CopyStackCons(dp, src, dst, depth, isub(rem, 1), rest)
-                in
-                    if is_d then (
-                        case+ copy_open(isub(depth, 1), c_src, c_dst, here) of
-                        | ~Some_vt(st2) => copy_steps(fuel - 1, st2)
-                        | ~None_vt() => false
-                    ) else let
-                        val ok = ieq(fs_copy_file(buf_cstr(c_src), buf_cstr(c_dst)), 0)
-                        val () = buf_free(c_src)
-                        val () = buf_free(c_dst)
-                    in
-                        if ok then
-                            copy_steps(fuel - 1, here)
-                        else let
-                            val () = copy_stack_close(here)
-                        in
-                            false
-                        end
-                    end
+                    false
                 end
             end
         end
+    end
+end
 
-macdef COPY_TREE_FUEL = 16777216
+macdef COPY_TREE_BUDGET = 16777216
 
-fun copy_tree(depth: int, src: !Buf, dst: !Buf): bool =
+fun copy_tree(depth: Nat, src: !Buf, dst: !Buf): bool =
     case+ copy_open(depth, need_path_of(src), need_path_of(dst), CopyStackNil()) of
-    | ~Some_vt(st) => copy_steps(COPY_TREE_FUEL, st)
+    | ~Some_vt(st) => copy_steps(budget_make(COPY_TREE_BUDGET), st)
     | ~None_vt() => false
 
 fun run_op(pf: !Ingress | fop: FsOp): bool =
@@ -659,7 +710,12 @@ implement ingress_answer(pf | n) =
             AnswerSourceStamp(r, p)
         end
     | ~NeedNoteState(p, sniff) => let
-            val r = note_state_of(buf_cstr(p), sniff)
+            val r = (
+                if sniff then
+                    note_state_sniffed(buf_cstr(p))
+                else
+                    note_state_plain(buf_cstr(p))
+            ): NoteState
             val () = buf_free(p)
         in
             AnswerNoteState(r)

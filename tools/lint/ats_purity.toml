@@ -325,7 +325,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/unicode" = 3
 "src/data_text/utf8" = 2
 "src/foundation" = 4
-"src/ingress" = 11
+"src/ingress" = 1
 "src/os" = 0
 "src/search" = 1
 "src/search/literal" = 1
@@ -358,7 +358,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_runtime/kernel" = 5
 "src/data_ast/document" = 2
 "src/data_font/resources" = 1
-"src/ingress" = 1
+"src/ingress" = 0
 "src/os" = 0
 "src/search" = 2
 "src/ui_workspace/application" = 1
@@ -370,7 +370,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/layout" = 5
 "src/data_font/opentype/tables" = 2
 "src/data_text/bidi" = 1
-"src/ingress" = 2
+"src/ingress" = 0
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of), typed in the
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
@@ -383,13 +383,13 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/document" = 1
 "src/data_font/resources" = 1
 "src/data_font/text" = 1
-"src/ingress" = 1
+"src/ingress" = 0
 "src/ui_workspace/application" = 0
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
 "src/core_runtime/kernel" = 1
-"src/ingress" = 1
+"src/ingress" = 0
 
 # ATS031: run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked.
 [capacity_branches]
@@ -405,7 +405,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_image" = 3
 "src/data_text/grapheme" = 1
 "src/data_text/script" = 1
-"src/ingress" = 2
+"src/ingress" = 0
 "src/os" = 0
 "src/search" = 1
 "src/ui_workspace/application" = 0
@@ -440,7 +440,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text/span" = 1
 "src/data_text/unicode" = 2
 "src/effect" = 2
-"src/ingress" = 9
+"src/ingress" = 0
 "src/os" = 0
 "src/search/parallel" = 18
 "src/search/results" = 9
@@ -464,7 +464,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/document" = 4
 "src/data_font/text" = 3
 "src/effect" = 1
-"src/ingress" = 4
+"src/ingress" = 0
 "src/os" = 0
 "src/search/parallel" = 4
 "src/ui_workspace/render" = 0
@@ -490,7 +490,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/grapheme" = 1
 "src/data_text/source" = 1
 "src/effect" = 6
-"src/ingress" = 2
+"src/ingress" = 1
 "src/os" = 0
 "src/ui_workspace/application" = 3
 "src/ui_workspace/visual" = 0
