@@ -11,7 +11,7 @@
 "src/core_platform" = 0
 "src/core_render" = 0
 "src/core_runtime" = 14
-"src/core_runtime/kernel" = 261
+"src/core_runtime/kernel" = 197
 "src/data_ast/document" = 219
 "src/data_ast/layout" = 12
 "src/data_ast/selftest" = 7

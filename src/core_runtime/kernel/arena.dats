@@ -12,6 +12,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "core_runtime/kernel/arena.sats"
 staload "core_runtime/performance.sats"
@@ -51,6 +52,32 @@ typedef bucket = natLte(BUCKETS)
 (* Unboxed results: ~1 is "none". *)
 typedef maybe_hid = [i:int | i >= ~1; i < HEAPS] int i
 typedef maybe_seg = [i:int | i >= ~1; i < SEGS_MAX] int i
+
+(* How a span request is met: a cached span of exactly the size, or else the smallest bigger one. *)
+datatype SpanFit =
+      SpanExact
+    | SpanAtLeast
+
+(* What a heap statistic counts. *)
+datatype HeapTally =
+      TallySegments
+    | TallyRemoteFrees
+
+(* The invariants the arena checks on addresses and links it reads back from memory; a violated
+   one is heap corruption, which no type can exclude. arena_fault_die is their one place. *)
+datatype ArenaFault =
+    | FaultCachedHeader
+    | FaultCachedLink
+    | FaultUnclassedPage
+    | FaultSmallOutside
+    | FaultSmallKind
+    | FaultRemoteListEnds
+    | FaultFreeLink
+    | FaultPushRetryLimit
+    | FaultFreeOutside
+    | FaultFreeNoHeader
+    | FaultFreeKind
+    | FaultNoOwner
 
 extern fun k_seg_reset(s: seg): void = "mac#anth_k_seg_reset"
 extern fun k_seg_magic(s: seg): int = "mac#anth_k_seg_magic"
@@ -152,31 +179,59 @@ extern fun k_lint_size(n: lint): size_t = "mac#anth_k_lint_size"
 extern fun k_size_max(): lint = "mac#anth_k_size_max"
 extern fun k_die(msg: string): void = "mac#anth_k_arena_die"
 
+fun fault_text(f: ArenaFault): string =
+    case+ f of
+    | FaultCachedHeader() => "cached span header"
+    | FaultCachedLink() => "cached span link"
+    | FaultUnclassedPage() => "small block in an unclassed page"
+    | FaultSmallOutside() => "small block outside the arena"
+    | FaultSmallKind() => "small block in a non-small segment"
+    | FaultRemoteListEnds() => "remote free list does not end"
+    | FaultFreeLink() => "free list link outside the arena"
+    | FaultPushRetryLimit() => "remote_push retry limit"
+    | FaultFreeOutside() => "free outside the arena"
+    | FaultFreeNoHeader() => "free of a block without a segment header"
+    | FaultFreeKind() => "free of a block in a segment of unknown kind"
+    | FaultNoOwner() => "small segment without an owner heap"
+
+fun arena_fault_die(f: ArenaFault): void = k_die(fault_text(f))
+
 fun lint_of(i: int): lint = g0int2int_int_lint(i)
 
 fun int_of(x: lint): int = g0int2int_lint_int(x)
 
-fun int_ge(a: int, b: int): bool = a >= b
-
 fun lmin(a: lint, b: lint): lint = if a < b then a else b
 
-fun clamp_hid(i: int): maybe_hid = let
-    val i = airlock_int(i)
+(* The heap an index names; an index outside the heap table names none (~1). A range test, not a
+   clamp. *)
+fun hid_in{i:int}(i: int i): maybe_hid = if i < 0 then ~1 else if i < HEAPS then i else ~1
+
+(* The heap a C cell holds. *)
+fun maybe_hid_of(i: int): maybe_hid = hid_in(airlock_int(i))
+
+(* The heap a link (heap + 1; 0 or less names none) points at. *)
+fun link_hid(v: int): maybe_hid = let
+    val v = airlock_int(v)
 in
-    if i < 0 then ~1 else if i < HEAPS then i else ~1
+    if v > 0 then hid_in(v - 1) else ~1
 end
 
-fun clamp_seg(i: int): maybe_seg = let
-    val i = airlock_int(i)
-in
+(* The segment an index names; an index outside the segment table names none (~1). A range test,
+   not a clamp. *)
+fun seg_in{i:int}(i: int i): maybe_seg =
     if i < 0 then
         ~1
     else if i < SEGS_MAX then
         i
     else
         ~1
-end
 
+(* The segment a C cell or a computed index holds. *)
+fun maybe_seg_of(i: int): maybe_seg = seg_in(airlock_int(i))
+
+(* A class index held in a page header or a lookup table. An index past the last class is the last
+   class and a negative one the first: a real clamp, reached only by a corrupted table (the page
+   class and the free lists are validated before they are trusted, validate_small). *)
 fun clamp_cls(i: int): cls = let
     val i = airlock_int(i)
 in
@@ -186,6 +241,8 @@ in
         0
 end
 
+(* The page of a segment offset is always below PAGES (the offset is taken modulo the segment
+   size); this keeps the type total and maps anything else to the header page 0. *)
 fun clamp_page(i: int): pg = let
     val i = airlock_int(i)
 in
@@ -203,16 +260,26 @@ fun fill_linear{c:nat | c <= 8} .<8-c>. (c: int c): void =
     end else
         ()
 
-fun fill_doublings{c:nat | c <= NCLASS} .<NCLASS-c>. (c: int c, p: int): void =
-    if c + 4 <= NCLASS then let
-        val () = k_set_class_size(c, p + p / 4)
-        val () = k_set_class_size(c + 1, p + p / 2)
-        val () = k_set_class_size(c + 2, p + 3 * p / 4)
-        val () = k_set_class_size(c + 3, p * 2)
-    in
-        fill_doublings(c + 4, p * 2)
-    end else
-        ()
+(* The four classes between p and 2p. *)
+fun fill_doubling{c:nat | c + 3 < NCLASS}{p:pos | p <= 16384}(c: int c, p: int p): void = let
+    val () = k_set_class_size(c, p + p / 4)
+    val () = k_set_class_size(c + 1, p + p / 2)
+    val () = k_set_class_size(c + 2, p + 3 * p / 4)
+in
+    k_set_class_size(c + 3, p * 2)
+end
+
+fun fill_doublings(): void = let
+    val () = fill_doubling(8, 128)
+    val () = fill_doubling(12, 256)
+    val () = fill_doubling(16, 512)
+    val () = fill_doubling(20, 1024)
+    val () = fill_doubling(24, 2048)
+    val () = fill_doubling(28, 4096)
+    val () = fill_doubling(32, 8192)
+in
+    fill_doubling(36, 16384)
+end
 
 fun smallest_fit{c:nat | c < NCLASS} .<NCLASS-c>. (c: int c, size: int): cls =
     if c >= NCLASS - 1 then
@@ -233,7 +300,7 @@ fun fill_class_of{i:nat | i <= CLASS_INDEX} .<CLASS_INDEX-i>. (i: int i, c: cls)
 
 fun build_classes(): void = let
     val () = fill_linear(0)
-    val () = fill_doublings(8, 128)
+    val () = fill_doublings()
 in
     fill_class_of(0, 0)
 end
@@ -357,7 +424,7 @@ fun seg_of(off: lint): maybe_seg =
     else if off >= k_reserve() then
         ~1
     else
-        clamp_seg(int_of(off / SEG_SIZE))
+        maybe_seg_of(int_of(off / SEG_SIZE))
 
 fun page_of(off: lint): pg = clamp_page(int_of((off mod SEG_SIZE) / PAGE_SIZE))
 
@@ -394,43 +461,44 @@ fun commit_to(target: lint): bool =
     end
 
 (* ---- span cache (large blocks and fresh segments), under LOCK_LARGE ---- *)
+(* The segment a span-cache link (segment + 1) names; 0 and less name none. *)
+fun link_seg{v:int}(v: int v): maybe_seg = if v > 0 then seg_in(v - 1) else ~1
+
 (* Span-cache links are segment + 1, so the zeroed root table reads as empty. *)
-fun list_seg(v: int): maybe_seg =
+fun list_seg(v: int): maybe_seg = let
+    val v = airlock_int(v)
+in
     if v = 0 then
         ~1
     else let
-        val s = clamp_seg(v - 1)
+        val s = link_seg(v)
     in
-        if s >= 0 then (
-            if k_seg_magic(s) = SEG_MAGIC then
-                s
-            else let
-                val () = k_die("cached span header")
-            in
-                ~1
-            end
-        ) else let
-            val () = k_die("cached span link")
+        if s >= 0 andalso k_seg_magic(s) = SEG_MAGIC then
+            s
+        else let
+            val () = arena_fault_die(
+                if s >= 0 then
+                    FaultCachedHeader
+                else
+                    FaultCachedLink
+            )
         in
             ~1
         end
     end
+end
 
 (* (best, its predecessor) among spans of at least `want` bytes. *)
-fun span_of(s: int): lint = let
-    val s = clamp_seg(s)
-in
-    if s >= 0 then k_seg_span(s) else 0L
-end
+fun span_of(s: maybe_seg): lint = if s >= 0 then k_seg_span(s) else 0L
 
 fun best_span{k:nat} .<k>. (
     cur: maybe_seg,
-    prev: int,
+    prev: maybe_seg,
     want: lint,
-    best: int,
-    best_prev: int,
+    best: maybe_seg,
+    best_prev: maybe_seg,
     left: int k
-): @(int, int) =
+): @(maybe_seg, maybe_seg) =
     if left = 0 then
         @(best, best_prev)
     else if cur < 0 then
@@ -443,24 +511,22 @@ fun best_span{k:nat} .<k>. (
             list_seg(k_seg_next(cur)),
             cur,
             want,
-            if better then airlock_int0(cur) else best,
+            if better then cur else best,
             if better then prev else best_prev,
             left - 1
         )
     end
 
-fun pop_span(b: bucket, want: lint): int = let
-    val @(best, prev) = best_span(list_seg(k_large_free(b)), ~1, want, ~1, ~1, SEGS_MAX)
-    val found = clamp_seg(best)
+fun pop_span(b: bucket, want: lint): maybe_seg = let
+    val @(found, prev) = best_span(list_seg(k_large_free(b)), ~1, want, ~1, ~1, SEGS_MAX)
 in
     if found < 0 then
         ~1
     else let
         val rest = k_seg_next(found)
-        val p = clamp_seg(prev)
         val () =
-            if p >= 0 then
-                k_seg_set_next(p, rest)
+            if prev >= 0 then
+                k_seg_set_next(prev, rest)
             else
                 k_set_large_free(b, rest)
     in
@@ -468,7 +534,7 @@ in
     end
 end
 
-fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (b: int b, want: lint): int =
+fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (b: int b, want: lint): maybe_seg =
     if b <= BUCKETS then let
         val s = pop_span(b, want)
     in
@@ -476,43 +542,63 @@ fun pop_bigger{b:nat | b <= BUCKETS + 1} .<BUCKETS+1-b>. (b: int b, want: lint):
     end else
         ~1
 
-fun exact_bucket(segments: lint): int =
-    if segments <= lint_of(BUCKETS) then
-        int_of(segments)
-    else
-        0
-
 fun as_bucket(i: int): bucket = let
     val i = airlock_int(i)
 in
     if i < 0 then 0 else if i <= BUCKETS then i else 0
 end
 
+fun exact_bucket(segments: lint): bucket =
+    if segments <= lint_of(BUCKETS) then
+        as_bucket(int_of(segments))
+    else
+        0
+
+(* The bucket of the next bigger span size; the unsorted bucket 0 at the top of the buckets (pop_larger
+   asks only for sizes below it). *)
+fun bigger_bucket(segments: lint): bucket = let
+    val b = exact_bucket(segments)
+in
+    if b < BUCKETS then b + 1 else 0
+end
+
+fun pop_exact(segments: lint, want: lint): maybe_seg =
+    if segments <= lint_of(BUCKETS) then
+        pop_span(exact_bucket(segments), want)
+    else
+        ~1
+
+fun pop_larger(segments: lint, want: lint): maybe_seg =
+    if segments < lint_of(BUCKETS) then
+        pop_bigger(bigger_bucket(segments), want)
+    else
+        ~1
+
+(* The cached span for a request: the exact size, and for SpanAtLeast the smallest bigger one,
+   then the unsorted bucket. *)
+fun pop_cached(segments: lint, fit: SpanFit, want: lint): maybe_seg = let
+    val first = pop_exact(segments, want)
+in
+    if first >= 0 then
+        first
+    else
+        case+ fit of
+        | SpanExact() => first
+        | SpanAtLeast() => let
+                val more = pop_larger(segments, want)
+            in
+                if more >= 0 then more else pop_span(0, want)
+            end
+end
+
 (* Reuse a cached span first: exact size, else (for large blocks) the
    smallest bigger one, keeping its full span so it returns to its own bucket
    later; otherwise bump the reservation. (segment, span bytes), segment ~1 on failure. *)
-fun span_take(segments: lint, exact: bool): @(int, lint) = let
+fun span_take(segments: lint, fit: SpanFit): @(maybe_seg, lint) = let
     val want = segments * SEG_SIZE
     val () = k_lock(LOCK_LARGE)
-    val first =
-        if segments <= lint_of(BUCKETS) then
-            pop_span(as_bucket(exact_bucket(segments)), want)
-        else
-            ~1
-    val more =
-        if int_ge(first, 0) orelse exact then
-            first
-        else if segments < lint_of(BUCKETS) then
-            pop_bigger(as_bucket(int_of(segments) + 1), want)
-        else
-            ~1
-    val found =
-        if int_ge(more, 0) orelse exact then
-            more
-        else
-            pop_span(0, want)
+    val s = pop_cached(segments, fit, want)
     val () = k_unlock(LOCK_LARGE)
-    val s = clamp_seg(found)
 in
     if s >= 0 then
         @(s, k_seg_span(s))
@@ -524,12 +610,12 @@ in
         else if not(commit_to(offset + want)) then
             @(~1, 0L)
         else
-            @(int_of(offset / SEG_SIZE), want)
+            @(seg_of(offset), want)
     end
 end
 
 fun large_release(s: seg): void = let
-    val b = as_bucket(exact_bucket(k_seg_span(s) / SEG_SIZE))
+    val b = exact_bucket(k_seg_span(s) / SEG_SIZE)
     val () = k_lock(LOCK_LARGE)
     val () = k_seg_set_next(s, k_large_free(b))
     val () = k_set_large_free(b, s + 1)
@@ -538,15 +624,14 @@ in
 end
 
 (* ---- heaps ---- *)
-fun adopt_abandoned(): int = let
+fun adopt_abandoned(): maybe_hid = let
     val () = k_lock(LOCK_ABANDONED)
-    val n = k_abandoned_count()
-    val i = clamp_hid(n - 1)
+    val i = link_hid(k_abandoned_count())
     val h =
         if i >= 0 then let
             val () = k_set_abandoned_count(i)
         in
-            k_abandoned(i)
+            maybe_hid_of(k_abandoned(i))
         end else
             ~1
     val () = k_unlock(LOCK_ABANDONED)
@@ -557,13 +642,13 @@ end
 (* A finished thread leaves its heap (free lists, segments, pending remote
    frees) to the next thread that starts. *)
 implement arena_heap_abandon(value) = let
-    val h = clamp_hid(k_key_value(value) - 1)
+    val h = link_hid(k_key_value(value))
 in
     if h < 0 then
         ()
     else let
         val () = k_lock(LOCK_ABANDONED)
-        val n = clamp_hid(k_abandoned_count())
+        val n = maybe_hid_of(k_abandoned_count())
         val () =
             if n >= 0 then let
                 val () = k_set_abandoned(n, h)
@@ -577,7 +662,7 @@ in
 end
 
 fun fresh_heap(): maybe_hid = let
-    val fresh = clamp_hid(k_heap_count_add())
+    val fresh = maybe_hid_of(k_heap_count_add())
 in
     if fresh >= 0 then let
         val () = k_heap_set_index(fresh, fresh)
@@ -592,28 +677,27 @@ end
 fun heap_source(adopted: maybe_hid): maybe_hid = if adopted >= 0 then adopted else fresh_heap()
 
 fun heap_create(): maybe_hid = let
-    val h = heap_source(clamp_hid(adopt_abandoned()))
+    val h = heap_source(adopt_abandoned())
     val () = if h >= 0 then k_key_set(h + 1) else ()
 in
     h
 end
 
-fun current_heap(): maybe_hid = clamp_hid(k_tls_heap() - 1)
+fun current_heap(): maybe_hid = link_hid(k_tls_heap())
 
-implement arena_first_heap() = let
+fun first_heap(): maybe_hid = let
     val created = heap_create()
     val () = k_tls_set_heap(created + 1)
 in
     created
 end
 
+implement arena_first_heap() = first_heap()
+
 fun heap(): maybe_hid = let
     val h = current_heap()
 in
-    if h >= 0 then
-        h
-    else
-        clamp_hid(arena_first_heap())
+    if h >= 0 then h else first_heap()
 end
 
 (* A small block's class, after checking that `p` lies in a small segment
@@ -622,27 +706,27 @@ fun page_class(s: seg, off: lint): cls = let
     val c = k_seg_class(s, page_of(off))
 in
     if c >= NCLASS then let
-        val () = k_die("small block in an unclassed page")
+        val () = arena_fault_die(FaultUnclassedPage)
     in
         0
     end else
         clamp_cls(c)
 end
 
-fun validate_small(p: ptr): @(int, cls) = let
+fun validate_small(p: ptr): cls = let
     val off = k_ptr_off(p)
     val s = seg_of(off)
 in
     if s < 0 then let
-        val () = k_die("small block outside the arena")
+        val () = arena_fault_die(FaultSmallOutside)
     in
-        @(~1, 0)
+        0
     end else if k_seg_kind(s) <> SEG_SMALL then let
-        val () = k_die("small block in a non-small segment")
+        val () = arena_fault_die(FaultSmallKind)
     in
-        @(~1, 0)
+        0
     end else
-        @(s, page_class(s, off))
+        page_class(s, off)
 end
 
 fun push_free(h: hid, c: cls, p: ptr): void = let
@@ -652,17 +736,17 @@ in
 end
 
 (* A remote free list longer than this is not one the arena can hold: it loops (a block
-   freed twice). Reaching it is a visible k_die, never a list cut short in silence. *)
+   freed twice). Reaching it is a visible arena_fault_die, never a list cut short in silence. *)
 macdef DRAIN_BLOCK_LIMIT = 1073741824
 
 fun drain_list_with_limit{f:nat} .<f>. (left: int f, h: hid, p: ptr): void =
     if ptr_is_null(p) then
         ()
     else if left = 0 then
-        k_die("remote free list does not end")
+        arena_fault_die(FaultRemoteListEnds)
     else let
         val next = k_block_next(p)
-        val @(_, c) = validate_small(p)
+        val c = validate_small(p)
         val () = push_free(h, c, p)
     in
         drain_list_with_limit(left - 1, h, next)
@@ -683,7 +767,7 @@ in
             if ptr_is_null(next) then
                 ()
             else if seg_of(k_ptr_off(next)) < 0 then
-                k_die("free list link outside the arena")
+                arena_fault_die(FaultFreeLink)
             else
                 ()
         val () = k_heap_set_free(h, c, next)
@@ -701,8 +785,7 @@ fun mark_pages{i:nat | i <= PAGES} .<PAGES-i>. (s: seg, i: int i): void =
         ()
 
 fun fresh_segment(h: hid): bool = let
-    val @(found, _) = span_take(1L, true)
-    val s = clamp_seg(found)
+    val @(s, _) = span_take(1L, SpanExact)
 in
     if s < 0 then
         false
@@ -726,8 +809,8 @@ fun new_page(h: hid, c: cls): bool =
     if k_heap_next_page(h) >= PAGES andalso not(fresh_segment(h)) then
         false
     else let
-        val s = clamp_seg(k_heap_segment(h))
-        val page = airlock_int(k_heap_next_page(h))
+        val s = maybe_seg_of(k_heap_segment(h))
+        val page = clamp_page(k_heap_next_page(h))
     in
         if s < 0 then
             false
@@ -787,8 +870,7 @@ end
 
 fun large_alloc(h: maybe_hid, size: lint): ptr = let
     val segments = (PAGE_SIZE + size + SEG_SIZE - 1L) / SEG_SIZE
-    val @(found, span) = span_take(segments, false)
-    val s = clamp_seg(found)
+    val @(s, span) = span_take(segments, SpanAtLeast)
 in
     if s < 0 then
         the_null_ptr
@@ -860,7 +942,7 @@ fun usable(p: ptr): lint =
         else if k_seg_kind(s) = SEG_LARGE then
             k_seg_usable(s)
         else let
-            val @(_, c) = validate_small(p)
+            val c = validate_small(p)
         in
             lint_of(k_class_size(c))
         end
@@ -868,13 +950,13 @@ fun usable(p: ptr): lint =
 
 (* Lock-free push: a CAS fails only when another thread's push succeeded.
    CAS_RETRY_LIMIT is a contention cap, not termination fuel and not a proof:
-   the retry count depends on other threads. Reaching it is a visible k_die
+   the retry count depends on other threads. Reaching it is a visible arena_fault_die
    (a broken protocol), never a silent result. *)
 macdef CAS_RETRY_LIMIT = 268435456
 
 fun remote_push_with_limit{f:nat} .<f>. (left: int f, owner: hid, p: ptr): void =
     if left = 0 then
-        k_die("remote_push retry limit")
+        arena_fault_die(FaultPushRetryLimit)
     else let
         val seen = k_heap_remote_load(owner)
         val () = k_block_set_next(p, seen)
@@ -897,6 +979,34 @@ fun foreign_slot(owner: maybe_hid, self: maybe_hid): int =
     else
         k_heap_owner_slot(owner)
 
+(* A block of a large segment goes back to the span cache. *)
+fun release_large(s: seg, owner: maybe_hid): void = let
+    val () = k_tls_set_freed_slot(foreign_slot(owner, current_heap()))
+in
+    large_release(s)
+end
+
+(* A block of a small segment goes back to its owner heap: onto its free list when the owner is the
+   calling thread, else onto the owner's remote stack. *)
+fun release_small(s: seg, off: lint, p: ptr, owner: maybe_hid): void = let
+    val c = page_class(s, off)
+    val self = current_heap()
+    val () = k_tls_set_freed_slot(foreign_slot(owner, self))
+in
+    if owner < 0 then
+        arena_fault_die(FaultNoOwner)
+    else if owner = self then
+        push_free(owner, c, p)
+    else let
+        val () = remote_push(owner, p)
+    in
+        if self >= 0 then
+            k_heap_set_remote_frees(self, k_heap_remote_frees(self) + 1L)
+        else
+            ()
+    end
+end
+
 fun release(p: ptr): void =
     if ptr_is_null(p) then
         k_tls_set_freed_slot(0)
@@ -909,33 +1019,18 @@ fun release(p: ptr): void =
         val s = seg_of(off)
     in
         if s < 0 then
-            k_die("free outside the arena")
+            arena_fault_die(FaultFreeOutside)
         else if k_seg_magic(s) <> SEG_MAGIC then
-            k_die("free of a block without a segment header")
-        else if k_seg_kind(s) = SEG_LARGE then let
-            val () = k_tls_set_freed_slot(foreign_slot(clamp_hid(k_seg_owner(s)), current_heap()))
-        in
-            large_release(s)
-        end else if k_seg_kind(s) <> SEG_SMALL then
-            k_die("free of a block in a segment of unknown kind")
+            arena_fault_die(FaultFreeNoHeader)
         else let
-            val c = page_class(s, off)
-            val owner = clamp_hid(k_seg_owner(s))
-            val self = current_heap()
-            val () = k_tls_set_freed_slot(foreign_slot(owner, self))
+            val owner = maybe_hid_of(k_seg_owner(s))
         in
-            if owner < 0 then
-                k_die("small segment without an owner heap")
-            else if owner = self then
-                push_free(owner, c, p)
-            else let
-                val () = remote_push(owner, p)
-            in
-                if self >= 0 then
-                    k_heap_set_remote_frees(self, k_heap_remote_frees(self) + 1L)
-                else
-                    ()
-            end
+            if k_seg_kind(s) = SEG_LARGE then
+                release_large(s, owner)
+            else if k_seg_kind(s) <> SEG_SMALL then
+                arena_fault_die(FaultFreeKind)
+            else
+                release_small(s, off, p, owner)
         end
     end
 
@@ -1029,22 +1124,16 @@ end
 
 implement arena_freed_slot() = k_tls_freed_slot()
 
-fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (i: int i, n: int, remote: bool, acc: lint): lint =
+fun heap_tally(tally: HeapTally, i: hid): lint =
+    case+ tally of
+    | TallySegments() => k_heap_segments(i)
+    | TallyRemoteFrees() => k_heap_remote_frees(i)
+
+fun heap_sum{i:nat | i <= HEAPS} .<HEAPS-i>. (tally: HeapTally, i: int i, n: int, acc: lint): lint =
     if i >= HEAPS then
         acc
     else if i < n then
-        heap_sum(
-            i + 1,
-            n,
-            remote,
-            acc
-                + (
-                    if remote then
-                        k_heap_remote_frees(i)
-                    else
-                        k_heap_segments(i)
-                )
-        )
+        heap_sum(tally, i + 1, n, acc + heap_tally(tally, i))
     else
         acc
 
@@ -1062,11 +1151,11 @@ in
     else if field = 1 then
         k_committed_acquire()
     else if field = 2 then
-        heap_sum(0, heaps_used(), false, 0L)
+        heap_sum(TallySegments, 0, heaps_used(), 0L)
     else if field = 3 then
         lint_of(heaps_used())
     else if field = 4 then
-        heap_sum(0, heaps_used(), true, 0L)
+        heap_sum(TallyRemoteFrees, 0, heaps_used(), 0L)
     else if field = 5 then
         k_libc_fallback()
     else
@@ -1074,7 +1163,7 @@ in
 end
 
 implement arena_heap_address(heap) = let
-    val h = clamp_hid(heap)
+    val h = maybe_hid_of(heap)
 in
     if h >= 0 then k_heap_address(h) else the_null_ptr
 end
