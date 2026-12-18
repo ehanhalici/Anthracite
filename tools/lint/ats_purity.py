@@ -1273,6 +1273,26 @@ DIR_RATCHETS = [
 ]
 
 
+# Stop at 0: a row that reached 0 leaves its table, and from then on the module (file) may not
+# bring the pattern back: a count above the missing row fails, and ATS035 refuses a row that HEAD
+# does not hold (even when the rule's code changes, see refreeze_refusal). A row kept at 0 would
+# be a row a re-freeze could raise again, so it is refused here: delete it.
+def zero_rows(cfg: Config) -> list:
+    """(table, rule, key) of every ratchet row of ats_purity.toml that holds 0."""
+    tables = [(t, rule, cfg.ratchets[key]) for key, (t, rule) in RATCHETS.items()]
+    tables += [("dynamic_buf_offsets", "ATS015", cfg.dynamic_offsets),
+               ("runtime_index_checks", "ATS016", cfg.runtime_checks)]
+    tables += [(r.table, r.rule, cfg.dir_ratchets.get(r.table, {})) for r in DIR_RATCHETS]
+    return [(t, rule, key) for t, rule, rows in tables for key, n in sorted(rows.items()) if n == 0]
+
+
+def rule_zero_rows(cfg: Config, report: Report) -> None:
+    for table, rule, key in zero_rows(cfg):
+        report.add_at(str(CONFIG.relative_to(ROOT)), 1, rule,
+                      f"[{table}] \"{key}\" = 0: a row that reached 0 is deleted (stop at 0: the pattern may "
+                      f"not come back there)")
+
+
 def rule_dir_ratchets(sources: list, cfg: Config, report: Report, files: dict) -> None:
     full_tree = "src/main.dats" in files
     ctx = dir_context(files, sources)
@@ -1294,7 +1314,7 @@ def rule_dir_ratchets(sources: list, cfg: Config, report: Report, files: dict) -
             if n > limit:
                 report.add_at(mod, 1, r.rule, f"{n} > frozen {limit} in module {mod} ({RULES[r.rule]})")
             elif n < limit and (mod in seen or full_tree):
-                report.add_at(mod, 1, r.rule, f"{n} < frozen {limit} in module {mod}: lower "
+                report.add_at(mod, 1, r.rule, f"{n} < frozen {limit} in module {mod}: {'delete' if n == 0 else 'lower'} "
                                               f"[{r.table}] \"{mod}\" in tools/lint/ats_purity.toml")
 
 
@@ -1375,6 +1395,10 @@ def rule_c_sources(files: dict, cfg: Config, report: Report) -> None:
 # c_arith.toml is C-ARITH's table (tools/lint/c_arith.py counts generated C, so its real
 # count needs a build; it was born with its rule and from then on only shrinks here).
 GATE_TABLES = ("tools/lint/ats_purity.toml", "tools/lint/ingress.toml", "tools/lint/c_arith.toml")
+# The honest boundary (tools/lint/tcb.toml): every assumption the proofs rest on, by name. Frozen
+# at the close of the pure-core plan (A9): an assumption may leave the list or be reworded (its
+# what / where / checked_by), but no new name enters it; a renamed entry is a new name.
+TCB = "tools/lint/tcb.toml"
 FREE_TEXT = {"reason", "bound"}
 
 
@@ -1423,7 +1447,29 @@ def new_table_counts(table: str) -> tuple | None:
     return None
 
 
+def tcb_names(text: str) -> list:
+    return [e.get("name") for e in tomllib.loads(text).get("assumption", [])]
+
+
+def rule_tcb_frozen(report: Report) -> None:
+    head_text, new_text = git_show(f"HEAD:{TCB}"), git_show(f":{TCB}")
+    if head_text is None or new_text is None:
+        return
+    try:
+        head, new = tcb_names(head_text), tcb_names(new_text)
+    except tomllib.TOMLDecodeError as e:
+        report.add_at(TCB, 1, "ATS035", f"staged list does not parse: {e}")
+        return
+    for name in new:
+        if name not in head:
+            report.add_at(TCB, 1, "ATS035", f"new assumption {name!r}: the trusted base is frozen (only removals "
+                                            f"and rewording)")
+    for name in sorted({n for n in new if new.count(n) > 1}):
+        report.add_at(TCB, 1, "ATS035", f"assumption {name!r} listed twice")
+
+
 def rule_table_growth(report: Report) -> None:
+    rule_tcb_frozen(report)
     for path in GATE_TABLES:
         head_text, new_text = git_show(f"HEAD:{path}"), git_show(f":{path}")
         if head_text is None or new_text is None:
@@ -1436,7 +1482,7 @@ def rule_table_growth(report: Report) -> None:
         for table, value in new.items():
             if table in head:
                 grown = table_growth(head[table], value, f"[{table}] ")
-                refusal = refreeze_refusal(path, table, value) if grown else None
+                refusal = refreeze_refusal(path, table, value, head[table]) if grown else None
                 if grown and refusal is None:
                     continue
                 for g in grown:
@@ -1460,12 +1506,19 @@ def rule_table_growth(report: Report) -> None:
 #   4. the staged table equals the real count of the staged tree, row for row.
 # With 3 and 4 a table whose counter did not change cannot move (its real count is HEAD's
 # table), so the door opens only for the table the changed rule owns, and only to its count.
-def refreeze_refusal(path: str, table: str, value) -> str | None:
+#   5. every row it raises is a row HEAD holds above 0 (stop at 0: a module that left the table
+#      never comes back, not even with a rule change).
+def refreeze_refusal(path: str, table: str, value, head_value=None) -> str | None:
     if path != str(CONFIG.relative_to(ROOT)):
         return "only the ratchet tables of tools/lint/ats_purity.toml are re-frozen with their rule"
     known = new_table_counts(table)
     if known is None or known[0] != "tools/lint/ats_purity.py":
         return "not a ratchet table of tools/lint/ats_purity.py (exception lists do not grow)"
+    locked = sorted(k for k, n in value.items() if n and not (head_value or {}).get(k)) \
+        if isinstance(value, dict) else []
+    if locked:
+        return (f"{', '.join(locked[:3])}{' ...' if len(locked) > 3 else ''} at 0 in HEAD: a row that reached 0 "
+                f"is locked (stop at 0)")
     tool, real = known
     if git_show(f"HEAD:{tool}") == git_show(f":{tool}"):
         return f"{tool} is unchanged: a table grows only in the commit that changes its rule"
@@ -1576,6 +1629,7 @@ def check(files: dict, cfg: Config, enabled: set) -> list[Violation]:
             report.add_at(cfg.assume[name], 1, "ATS003", f"approved owner {name} has no assume")
     rule_ingress_open(sources, report)
     rule_dir_ratchets(sources, cfg, report, files)
+    rule_zero_rows(cfg, report)
     rule_c_sources(files, cfg, report)
     return sorted(set(report.items), key=lambda v: (v.path, v.line, v.col, v.rule))
 

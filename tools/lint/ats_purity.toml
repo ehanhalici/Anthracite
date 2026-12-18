@@ -249,7 +249,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
 [pure_effect_calls]
-"src/config" = 0
 "src/data_ast/document" = 40
 "src/data_ast/folding" = 1
 "src/data_ast/layout" = 19
@@ -276,25 +275,16 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 11
 "src/data_font/text/span" = 12
 "src/data_image" = 5
-"src/effect" = 0
 "src/foundation" = 1
 "src/search" = 1
 "src/search/literal" = 5
 "src/search/parallel" = 3
 "src/search/results" = 2
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 0
-"src/ui_workspace/search" = 0
-"src/ui_workspace/tabs" = 0
-"src/ui_workspace/tree" = 0
 "src/ui_workspace/visual" = 21
 
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
-"src" = 0
-"src/config" = 0
-"src/core_render" = 0
-"src/core_runtime" = 0
 "src/core_runtime/kernel" = 24
 "src/data_ast/document" = 25
 "src/data_ast/layout" = 1
@@ -326,43 +316,27 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/utf8" = 2
 "src/foundation" = 4
 "src/ingress" = 1
-"src/os" = 0
 "src/search" = 1
 "src/search/literal" = 1
 "src/search/parallel" = 6
 "src/search/results" = 5
-"src/ui_workspace/application" = 0
 "src/ui_workspace/common" = 2
-"src/ui_workspace/render" = 0
-"src/ui_workspace/search" = 0
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/widgets" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
 "src" = 1
-"src/config" = 0
-"src/core_platform" = 0
 "src/data_font/opentype/position" = 2
-"src/data_font/text/span" = 0
-"src/data_text/bidi" = 0
-"src/data_text/grapheme" = 0
-"src/data_text/utf8" = 0
 "src/foundation" = 1
 "src/os" = 1
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
-"src/core_render" = 0
-"src/core_runtime" = 0
-"src/core_runtime/kernel" = 0
 "src/data_ast/document" = 2
 "src/data_font/resources" = 1
-"src/ingress" = 0
-"src/os" = 0
 "src/search" = 2
 "src/ui_workspace/application" = 1
-"src/ui_workspace/render" = 0
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
@@ -370,26 +344,17 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/layout" = 5
 "src/data_font/opentype/tables" = 2
 "src/data_text/bidi" = 1
-"src/ingress" = 0
 
 # ATS029: bool flag parameter that selects behaviour (if flag / case+ flag of), typed in the
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
 [flag_params]
 "src" = 1
-"src/config" = 0
-"src/core_platform" = 0
-"src/core_runtime" = 0
-"src/core_runtime/kernel" = 0
 "src/data_ast/document" = 1
 "src/data_font/resources" = 1
 "src/data_font/text" = 1
-"src/ingress" = 0
-"src/ui_workspace/application" = 0
 
 # ATS030: fuel parameter or fuel metric instead of a real measure.
 [fuel_functions]
-"src/core_runtime/kernel" = 0
-"src/ingress" = 0
 
 # ATS031: run-time capacity branch (bufn_capacity/buf_cap in an if) or buf_set_len_checked.
 [capacity_branches]
@@ -405,78 +370,29 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_image" = 3
 "src/data_text/grapheme" = 1
 "src/data_text/script" = 1
-"src/ingress" = 0
-"src/os" = 0
 "src/search" = 1
-"src/ui_workspace/application" = 0
 "src/ui_workspace/common" = 1
-"src/ui_workspace/render" = 0
-"src/ui_workspace/tabs" = 0
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
-"src/config" = 0
-"src/core_render" = 0
-"src/core_runtime" = 0
-"src/data_ast/document" = 0
-"src/data_ast/editing" = 0
-"src/data_ast/layout" = 0
-"src/data_ast/parser/block" = 0
-"src/data_ast/selftest" = 0
-"src/data_font/glyph/context" = 0
-"src/data_font/glyph/pass" = 0
-"src/data_font/glyph/position" = 0
-"src/data_font/glyph/run" = 0
-"src/data_font/glyph/substitution" = 0
-"src/data_font/native/ownership" = 0
 "src/data_font/opentype/layout" = 6
 "src/data_font/opentype/position" = 22
 "src/data_font/opentype/tables" = 2
-"src/data_font/raster" = 0
-"src/data_font/resources" = 0
-"src/data_font/sfnt" = 0
-"src/data_font/text" = 0
-"src/data_font/text/run" = 0
-"src/data_font/text/span" = 0
-"src/data_text/unicode" = 0
-"src/effect" = 0
-"src/ingress" = 0
-"src/os" = 0
-"src/search/parallel" = 0
-"src/search/results" = 0
-"src/ui_workspace/application" = 0
-"src/ui_workspace/common" = 0
-"src/ui_workspace/render" = 0
-"src/ui_workspace/tabs" = 0
-"src/ui_workspace/visual" = 0
-"src/ui_workspace/widgets" = 0
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]
 "src" = 1
-"src/core_platform" = 0
 "src/data_ast/document" = 6
-"src/ui_workspace/render" = 0
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
-"src/config" = 0
-"src/data_ast/document" = 0
 "src/data_font/text" = 2
-"src/effect" = 0
-"src/ingress" = 0
-"src/os" = 0
-"src/search/parallel" = 0
-"src/ui_workspace/render" = 0
 "src/ui_workspace/visual" = 1
 
 # ATS036: unjustified `val _ =`, run-time abort/narrowing (ats_paranoid PX13) and error constructors
 # answered with a constant.
 [ignored_signals]
 "src" = 1
-"src/config" = 0
-"src/core_platform" = 0
-"src/core_runtime" = 0
 "src/core_runtime/kernel" = 25
 "src/data_ast/document" = 2
 "src/data_font/glyph/position" = 1
@@ -487,13 +403,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/resources" = 4
 "src/data_font/text" = 2
 "src/data_font/text/span" = 8
-"src/data_text/grapheme" = 0
-"src/data_text/source" = 0
 "src/effect" = 6
 "src/ingress" = 1
-"src/os" = 0
 "src/ui_workspace/application" = 3
-"src/ui_workspace/visual" = 0
 
 # ATS038: fun/fn declarations of the pure core without an effect annotation (:<> when pure, else the
 # effects named, :<!wrt> ...). ATS2 checks a declared effect set, so the annotation is the proof.

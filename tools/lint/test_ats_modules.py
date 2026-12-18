@@ -106,6 +106,10 @@ CASES = [
         "src/os/diag.sats": "fun log_warn(s: string): void\n",
         "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 2\n',
         "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "lower"),
+    ("an effect row that reached 0 is deleted (stop at 0)", {
+        "src/os/diag.sats": "fun log_warn(s: string): void\n",
+        "tools/lint/ingress.toml": '[effect_face_importers]\n"src/data" = 1\n"src/other" = 0\n',
+        "src/data/d.dats": 'staload "os/diag.sats"\n'}, 1, "row holds 0"),
     ("comments are ignored", {
         "src/a/private/x.sats": "\n",
         "src/b/b.dats": '(* staload "a/private/x.sats" *)\n'}, 0, ""),

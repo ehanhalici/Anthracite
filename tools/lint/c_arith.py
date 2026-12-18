@@ -123,8 +123,11 @@ def check(per_module: dict, frozen: dict) -> list:
             errors.append(f"{mod}: {n} checked arithmetic calls > frozen {limit}: prove the new "
                           f"arithmetic (foundation/arith_strict.hats)")
         elif n < limit:
-            errors.append(f"{mod}: {n} < frozen {limit}: lower [{TABLE}] \"{mod}\" in "
+            errors.append(f"{mod}: {n} < frozen {limit}: {'delete' if n == 0 else 'lower'} [{TABLE}] \"{mod}\" in "
                           f"tools/lint/c_arith.toml")
+        elif mod in frozen and limit == 0:
+            # Stop at 0: a module that reached 0 leaves the table (and ATS035 keeps it out).
+            errors.append(f"{mod}: [{TABLE}] row holds 0: delete it from tools/lint/c_arith.toml")
     return errors
 
 

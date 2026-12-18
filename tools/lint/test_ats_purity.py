@@ -439,8 +439,19 @@ class Rules(unittest.TestCase):
         frozen = dict(CFG.dir_ratchets["ignored_signals"])
         mod, n = next(iter(frozen.items()))
         found = gate.check({f"{mod}/zz_probe.dats": "val x = 1\n"}, CFG, {"ATS036"})
-        self.assertTrue(any(v.path == mod and "lower" in v.message for v in found))
+        self.assertTrue(any(v.path == mod and ("lower" in v.message or "delete" in v.message) for v in found))
         self.assertEqual(n, frozen[mod])
+
+    def test_zero_rows_are_deleted(self):
+        # Stop at 0: a ratchet row that holds 0 is refused (it is deleted, and the module is locked).
+        toml = gate.CONFIG.read_text().replace("[flag_params]\n", '[flag_params]\n"src/zz" = 0\n', 1)
+        toml = toml.replace("[silent_clamps]\n", '[silent_clamps]\n"src/zz/a.dats" = 0\n', 1)
+        cfg = gate.Config.loads(toml)
+        self.assertEqual(sorted(gate.zero_rows(cfg)), [("flag_params", "ATS029", "src/zz"),
+                                                      ("silent_clamps", "ATS017", "src/zz/a.dats")])
+        found = gate.check({"src/zz/a.dats": "val x = 1\n"}, cfg, {"ATS029", "ATS017"})
+        self.assertTrue(any("reached 0" in v.message for v in found))
+        self.assertEqual(gate.zero_rows(CFG), [])
 
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
@@ -504,6 +515,18 @@ class TableGrowth(unittest.TestCase):
         self.assertEqual(g(listed, [{"file": "f", "names": ["a"], "reason": "reworded", "bound": "3"}], ""), [])
         self.assertTrue(g(listed, [{"file": "f", "names": ["a", "c"], "reason": "r"}], ""))
         self.assertTrue(g(listed, listed + [{"file": "g", "names": ["x"], "reason": "r"}], ""))
+
+    def test_tcb_is_frozen(self):
+        tcb = gate.TCB
+        head = subprocess.check_output(["git", "show", f"HEAD:{tcb}"], cwd=gate.ROOT, text=True)
+        extra = head + '\n[[assumption]]\nname = "zz_new_trust"\nwhat = "w"\nwhere = []\nchecked_by = "c"\n'
+        self.assertIn("trusted base is frozen", staged_ats035({tcb: extra}))
+        self.assertIn("trusted base is frozen", staged_ats035({tcb: head.replace('"liveness"', '"live"')}))
+        self.assertIn("listed twice", staged_ats035({tcb: head + head[head.index("[[assumption]]"):]}))
+        first = head.index("[[assumption]]")
+        second = head.index("[[assumption]]", first + 1)
+        self.assertEqual(staged_ats035({tcb: head[:first] + head[second:]}), "")
+        self.assertEqual(staged_ats035({tcb: head.replace("gcc compiles", "gcc builds")}), "")
 
     def test_staged_table_growth_blocks_and_shrink_passes(self):
         path = "tools/lint/ats_purity.toml"
@@ -575,16 +598,22 @@ class TableRefreeze(unittest.TestCase):
     def head(self, path: str) -> str:
         return subprocess.check_output(["git", "show", f"HEAD:{path}"], cwd=gate.ROOT, text=True)
 
-    def staged(self, row: int, real: int, tool_changes: bool, extra: dict = None) -> str:
+    def staged(self, row: int, real: int, tool_changes: bool, extra: dict = None, key: str = None) -> str:
+        """The table with one row raised by row over HEAD's value (key: a row HEAD holds above 0, or
+        a new one at row) and real the counter's value for it."""
         head = self.head(self.TOML)
-        header = f"[{self.TABLE}]\n"
-        self.assertIn(header, head)
-        blobs = {self.TOML: head.replace(header, f'{header}"src/zz" = {row}\n', 1), **(extra or {})}
+        frozen = dict(tomllib.loads(head)[self.TABLE])
+        key = key or next(k for k, n in sorted(frozen.items()) if n > 0)
+        base = frozen.get(key, 0)
+        table = {**frozen, key: base + row}
+        start = head.index(f"[{self.TABLE}]\n")
+        end = head.find("\n[", start + 1)
+        rows = "".join(f'"{k}" = {n}\n' for k, n in sorted(table.items()))
+        blobs = {self.TOML: head[:start] + f"[{self.TABLE}]\n" + rows + head[end:], **(extra or {})}
         if tool_changes:
             blobs[self.TOOL] = self.head(self.TOOL) + "# counts more\n"
-        frozen = dict(tomllib.loads(head)[self.TABLE])
         before = gate.new_table_counts
-        gate.new_table_counts = lambda t: (self.TOOL, {**frozen, "src/zz": real}) if t == self.TABLE else before(t)
+        gate.new_table_counts = lambda t: (self.TOOL, {**frozen, key: base + real}) if t == self.TABLE else before(t)
         try:
             return staged_ats035(blobs, from_head=True)
         finally:
@@ -598,6 +627,10 @@ class TableRefreeze(unittest.TestCase):
 
     def test_refreeze_above_the_real_count_is_refused(self):
         self.assertIn("must equal the real staged count", self.staged(3, 2, True))
+
+    def test_refreeze_cannot_bring_back_a_row_at_0(self):
+        # Stop at 0: a module HEAD does not hold (it reached 0) is locked, even with the rule's code.
+        self.assertIn("is locked", self.staged(2, 2, True, key="src/zz"))
 
     def test_refreeze_with_ats_source_changes_is_refused(self):
         src = {"src/zz/new_probe.dats": "val x = 1\n"}

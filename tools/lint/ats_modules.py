@@ -269,8 +269,11 @@ def effect_rules(tree, texts, errors):
             errors.append(f"{mod}: M007 {n} imports of an effect face ({', '.join(EFFECT_FACES)}) "
                           f"> frozen {frozen}: the pure core returns data, the shell logs/counts/draws")
         elif n < frozen:
-            errors.append(f"{mod}: M007 {n} imports of an effect face < frozen {frozen}: lower "
-                          f"[effect_face_importers] in tools/lint/ingress.toml")
+            errors.append(f"{mod}: M007 {n} imports of an effect face < frozen {frozen}: "
+                          f"{'delete the row' if n == 0 else 'lower'} [effect_face_importers] in tools/lint/ingress.toml")
+        elif mod in table and frozen == 0:
+            # Stop at 0: a module that reached 0 leaves the table (and ATS035 keeps it out).
+            errors.append(f"{mod}: M007 [effect_face_importers] row holds 0: delete it from tools/lint/ingress.toml")
     return current
 
 

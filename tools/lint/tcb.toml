@@ -2,7 +2,8 @@
 # but cannot prove, by name. Nothing here is proven; each entry says what checks
 # it instead. The ATS core adds no unproven assumption of its own (no praxi,
 # castfn, $UN); a new trust goes into this list with a name, never silently.
-# The list is frozen when the pure-core plan closes (stage A9).
+# Frozen at the close of the pure-core plan (stage A9): ATS035 (ats_purity.py --staged) refuses
+# a new name against HEAD; an entry may only leave the list or be reworded.
 
 [[assumption]]
 name = "compiler_and_prelude"
