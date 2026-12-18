@@ -1,10 +1,8 @@
 fun tab_cycle_next(pf: !Ingress | s: &App_record >> _, ts_inter: !Tabs): void = let
     val ntabs = tabs_len(ts_inter)
 in
-    if igt(ntabs, 1) then let
-        val next_i = iadd(s.active, 1)
-        val cur_i = if ige(next_i, ntabs) then 0 else next_i
-        val () = s.active := cur_i
+    if ntabs > 1 then let
+        val () = s.active := cycle_next(s.active, ntabs)
     in
         save_app_session(pf | s)
     end else
@@ -14,14 +12,8 @@ end
 fun tab_cycle_prev(pf: !Ingress | s: &App_record >> _, ts_inter: !Tabs): void = let
     val ntabs = tabs_len(ts_inter)
 in
-    if igt(ntabs, 1) then let
-        val prev_i = isub(s.active, 1)
-        val cur_i =
-            if ilt(prev_i, 0) then
-                arith_sub(ntabs, 1)
-            else
-                prev_i
-        val () = s.active := cur_i
+    if ntabs > 1 then let
+        val () = s.active := cycle_prev(s.active, ntabs)
     in
         save_app_session(pf | s)
     end else

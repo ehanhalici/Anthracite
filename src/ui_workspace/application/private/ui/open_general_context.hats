@@ -434,18 +434,29 @@ in
     buf_unindex_var(b)
 end
 
-fun reorder_index(idx: int, from_i: int, to_i: int): int =
-    if ieq(idx, from_i) then
+(* The comparisons are taken in 64 bits: a step down is above from_i and a step up below it, so
+   both fit. *)
+fun reorder_index(idx: int, from_i: int, to_i: int): int = let
+    val i = llint_of_any_int(idx)
+    val f = llint_of_any_int(from_i)
+    val t = llint_of_any_int(to_i)
+in
+    if i = f then
         to_i
-    else if from_i < to_i then (
-        if idx > from_i andalso idx <= to_i then
-            isub(idx, 1)
+    else if f < t then (
+        if i <= f then
+            idx
+        else if i <= t then
+            int_of_llint(llint_sub(i, 1LL))
         else
             idx
-    ) else if idx >= to_i andalso idx < from_i then
-        iadd(idx, 1)
+    ) else if i < t then
+        idx
+    else if i < f then
+        int_of_llint(llint_add(i, 1LL))
     else
         idx
+end
 
 fun app_reorder_tab(pf: !Ingress | s: &App_record >> _, from_i: int, to_i: int): void = let
     val ts = s.tabs

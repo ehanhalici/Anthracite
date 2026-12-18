@@ -18,6 +18,23 @@ fun gap_at_least(a: int, b: int, c: int): bool =
 fun gap_is(a: int, b: int, c: int): bool =
     llint_sub(llint_of_any_int(a), llint_of_any_int(b)) = llint_of_any_int(c)
 
+(* The steps of a cycle over n tabs, taken in 64 bits: x + 1 when it is below n, else 0; x - 1
+   when it is not negative, else n - 1. A step kept is between 0 and n, so it fits. *)
+fun cycle_next{n:nat | n <= TABS_MAX}(x: int, n: int(n)): int = let
+    val a = llint_add(llint_of_any_int(x), 1LL)
+in
+    if a >= llint_of_int(n) then
+        0
+    else
+        int_of_llint(a)
+end
+
+fun cycle_prev{n:pos | n <= TABS_MAX}(x: int, n: int(n)): int = let
+    val a = llint_sub(llint_of_any_int(x), 1LL)
+in
+    if a < 0LL then n - 1 else int_of_llint(a)
+end
+
 (* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
 fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
     ige(x, rx) andalso before_edge(x, rx, w) andalso ige(y, ry) andalso before_edge(y, ry, h)
