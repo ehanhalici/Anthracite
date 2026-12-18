@@ -296,9 +296,9 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_render" = 0
 "src/core_runtime" = 0
 "src/core_runtime/kernel" = 24
-"src/data_ast/document" = 29
+"src/data_ast/document" = 25
 "src/data_ast/layout" = 1
-"src/data_ast/selftest" = 2
+"src/data_ast/selftest" = 1
 "src/data_font/atlas" = 1
 "src/data_font/glyph/context" = 4
 "src/data_font/glyph/pass" = 5
@@ -418,11 +418,11 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/config" = 0
 "src/core_render" = 2
 "src/core_runtime" = 0
-"src/data_ast/document" = 73
-"src/data_ast/editing" = 5
-"src/data_ast/layout" = 15
-"src/data_ast/parser/block" = 10
-"src/data_ast/selftest" = 4
+"src/data_ast/document" = 0
+"src/data_ast/editing" = 0
+"src/data_ast/layout" = 0
+"src/data_ast/parser/block" = 0
+"src/data_ast/selftest" = 0
 "src/data_font/glyph/context" = 11
 "src/data_font/glyph/pass" = 13
 "src/data_font/glyph/position" = 18
@@ -455,13 +455,13 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [int_kind_uses]
 "src" = 1
 "src/core_platform" = 0
-"src/data_ast/document" = 9
+"src/data_ast/document" = 6
 "src/ui_workspace/render" = 0
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
 "src/config" = 0
-"src/data_ast/document" = 4
+"src/data_ast/document" = 0
 "src/data_font/text" = 3
 "src/effect" = 0
 "src/ingress" = 0

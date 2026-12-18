@@ -87,19 +87,20 @@ end
 
 fun selftest_fill_d3(d3: &Doc >> Doc): void = let
     val () = fill_paras(d3, 100)
-    val mid = idiv(doc_text_len(d3), 2)
+    val mid = arith_ndiv(doc_text_len(d3), 2)
     val () = doc_set_caret_move(d3, mid)
     val () = put_str(d3, "Z")
 in
 end
 
 fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int): int = let
+    prval () = doc_bounds(d)
     val nn = doc_node_count(d)
 in
     case+ node_ix(nn, hi) of
     | @{found = false, at = _} => 0
     | @{found = true, at = a} =>
-        case+ node_ix(nn, iadd(hi, 1)) of
+        case+ node_ix(nn, arith_add(a, 1)) of
         | @{found = false, at = _} => 0
         | @{found = true, at = b} =>
             if is_on(doc_node_collapsed_at(d, a)) andalso doc_node_extent_at(d, b) = llint_of_int(0)
@@ -231,7 +232,7 @@ fun selftest_multiline_undo_check(): int = let
     val r1 = ieq(doc_nlines(d), 3) andalso ieq(doc_text_len(d), 11)
     val () = selftest_undo_push_n(40, d)
     val () = doc_undo(d)
-    val nl_last = isub(doc_nlines(d), 1)
+    val nl_last = arith_sub(doc_nlines(d), 1)
     val dlen = doc_text_len(d)
     val trim_ok = ile(doc_line_start(d, nl_last), dlen)
     val () = doc_free(d)

@@ -60,6 +60,10 @@ fun style_bit(k: NodeKind): int =
 fun lor_int(a: int, b: int): int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
+(* The bits of a that are not set in b. *)
+fun land_not_int(a: int, b: int): int =
+    g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0uint_lnot(g0int2uint_int_uint(b))))
+
 fun iand(a: int, n: int): int = anth_iand(a, n)
 
 (* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
@@ -184,8 +188,8 @@ implement doc_raw_lines(d, is_read) =
     else let
         val c = doc_caret(d)
         val a = doc_anchor(d)
-        val l0 = doc_line_of(d, imin(c, a))
-        val l1 = doc_line_of(d, imax(c, a))
+        val l0 = doc_line_of(d, min(c, a))
+        val l1 = doc_line_of(d, max(c, a))
     in
         @(l0, l1)
     end
@@ -243,19 +247,20 @@ implement doc_line_heading_kind(d, line) = let
 in
     if n <= 0 then
         KNone
-    else if ilt(line, 0) orelse ige(line, nlines) then
-        KNone
-    else let
-        val st = doc_line_start(d, line)
-        val en =
-            if ilt(iadd(line, 1), nlines) then
-                doc_line_start(d, iadd(line, 1))
-            else
-                doc_text_len(d)
-        val i0 = find_line_first_node(d, 0, n, st)
-    in
-        find_line_heading_scan(d, i0, n, st, en)
-    end
+    else
+        case+ node_ix(nlines, line) of
+        | @{found = false, at = _} => KNone
+        | @{found = true, at = k} => let
+                val st = doc_line_start(d, k)
+                val en =
+                    if arith_add(k, 1) < nlines then
+                        doc_line_start(d, arith_add(k, 1))
+                    else
+                        doc_text_len(d)
+                val i0 = find_line_first_node(d, 0, n, st)
+            in
+                find_line_heading_scan(d, i0, n, st, en)
+            end
 end
 
 primplement doc_bounds(d) =

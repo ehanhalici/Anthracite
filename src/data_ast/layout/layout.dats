@@ -609,9 +609,9 @@ fun dirty_merge{c:nat | c >= 44}(b: !BufN(c), first: int, last: int): void = let
     val old0 = hdr_get(b, LH_DIRTY0)
     val old1 = hdr_get(b, LH_DIRTY1)
     val empty = ilt(old0, 0)
-    val () = hdr_set(b, LH_DIRTY0, if empty then first else imin(old0, first))
+    val () = hdr_set(b, LH_DIRTY0, if empty then first else min(old0, first))
 in
-    hdr_set(b, LH_DIRTY1, if empty then last else imax(old1, last))
+    hdr_set(b, LH_DIRTY1, if empty then last else max(old1, last))
 end
 
 implement layout_mark_dirty(layout, first, last) =

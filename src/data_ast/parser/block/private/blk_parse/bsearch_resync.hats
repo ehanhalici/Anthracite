@@ -229,6 +229,23 @@ fun saved_word{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i < t}{f:nat | 
     field: int(f)
 ): I32 = bufn_get32(old_b, 18 * i + field)
 
+(* The change of a node index by a splice: a new index minus an old one, both node indexes. *)
+typedef IdxDelta = [d:int | ~DOC_NODE_MAX <= d; d <= DOC_NODE_MAX] int(d)
+
+(* A saved link or position that is not negative, moved by a delta: the stored word is read as a size
+   (one outside the sizes is rejected visibly and read as 0); a negative word has no target and stays. *)
+fun shifted_word(what: string, word: I32, delta: EditDelta, keep: I32): I32 =
+    if word >= 0 then
+        arith_add(doc_stored_size(what, word), delta)
+    else
+        keep
+
+fun shifted_link(what: string, word: I32, idxdelta: IdxDelta, keep: I32): I32 =
+    if word >= 0 then
+        arith_add(doc_stored_size(what, word), idxdelta)
+    else
+        keep
+
 fun set_node_extra1
     {nD1,tD1:nat}
     {c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}
@@ -240,7 +257,7 @@ fun set_node_extra1
     total: int(t),
     i: int(i),
     new_i: int(k),
-    idxdelta: int
+    idxdelta: IdxDelta
 ): void = let
     val dep = saved_word(old_b, total, i, NF_DEPTH)
     val col = saved_word(old_b, total, i, NF_COLLAPSED)
@@ -250,9 +267,9 @@ fun set_node_extra1
         saved_word(old_b, total, i, NF_HEIGHT)
     )
     val sib0 = saved_word(old_b, total, i, NF_NEXT_SIB)
-    val sib = (if ige(sib0, 0) then iadd(sib0, idxdelta) else ~1)
+    val sib = shifted_link("saved_next_sib", sib0, idxdelta, ~1)
     val fc0 = saved_word(old_b, total, i, NF_FIRST_CHILD)
-    val fc = (if ige(fc0, 0) then iadd(fc0, idxdelta) else ~1)
+    val fc = shifted_link("saved_first_child", fc0, idxdelta, ~1)
 in
     doc_set_at(d, new_i, NF_DEPTH, dep);
     doc_set_at(d, new_i, NF_COLLAPSED, col);
@@ -272,26 +289,21 @@ fun set_node_extra2
     total: int(t),
     i: int(i),
     new_i: int(k),
-    delta: int,
-    idxdelta: int
+    delta: EditDelta,
+    idxdelta: IdxDelta
 ): void = let
     val hid = saved_word(old_b, total, i, NF_HIDDEN)
     val cs0 = saved_word(old_b, total, i, NF_CSTART)
-    val cs = (if ige(cs0, 0) then iadd(cs0, delta) else cs0)
+    val cs = shifted_word("saved_cstart", cs0, delta, cs0)
     val ce0 = saved_word(old_b, total, i, NF_CEND)
-    val ce = (if ige(ce0, 0) then iadd(ce0, delta) else ce0)
+    val ce = shifted_word("saved_cend", ce0, delta, ce0)
     val y = layout_docpx_of_words(
         "saved_node_y",
         saved_word(old_b, total, i, SAVED_Y_HIGH),
         saved_word(old_b, total, i, NF_Y)
     )
     val sub0 = saved_word(old_b, total, i, NF_SUBEND)
-    val sub = (
-        if ige(sub0, 0) then
-            iadd(sub0, idxdelta)
-        else
-            sub0
-    )
+    val sub = shifted_link("saved_subend", sub0, idxdelta, sub0)
 in
     doc_set_at(d, new_i, NF_HIDDEN, hid);
     doc_set_at(d, new_i, NF_CSTART, cs);
@@ -309,20 +321,16 @@ fun restore_copied_parent{nD1,tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}
     old_b: !BufN(c),
     total: int(t),
     parent: NodeRef,
-    idxdelta: int
+    idxdelta: IdxDelta
 ): void =
     case+ node_ix(total, parent) of
     | @{found = false, at = _} => ()
     | @{found = true, at = i} => let
             val first = saved_word(old_b, total, i, NF_FIRST_CHILD)
-            val shifted =
-                if ige(first, 0) then
-                    iadd(first, idxdelta)
-                else
-                    ~1
+            val shifted = shifted_link("saved_first_child", first, idxdelta, ~1)
             val n = doc_node_count(d)
         in
-            case+ node_ix(n, iadd(parent, idxdelta)) of
+            case+ node_ix(n, arith_add(i, idxdelta)) of
             | @{found = false, at = _} => ()
             | @{found = true, at = k} => doc_set_at(d, k, NF_FIRST_CHILD, shifted)
         end
@@ -332,15 +340,16 @@ fun copy_one_node{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i <
     old_b: !BufN(c),
     total: int(t),
     i: int(i),
-    delta: int,
-    idxdelta: int
+    delta: EditDelta,
+    idxdelta: IdxDelta
 ): void = let
     val k_code = saved_word(old_b, total, i, NF_KIND)
     val k = kind_of(k_code)
-    val st = iadd(saved_word(old_b, total, i, NF_START), delta)
-    val en = iadd(saved_word(old_b, total, i, NF_END), delta)
-    val par0 = node_ref_of(saved_word(old_b, total, i, NF_PARENT))
-    val par = (if ige(par0, 0) then iadd(par0, idxdelta) else ~1)
+    val st = arith_add(doc_stored_size("saved_start", saved_word(old_b, total, i, NF_START)), delta)
+    val en = arith_add(doc_stored_size("saved_end", saved_word(old_b, total, i, NF_END)), delta)
+    val parent_word = saved_word(old_b, total, i, NF_PARENT)
+    val par0 = node_ref_of(parent_word)
+    val par = shifted_link("saved_parent", parent_word, idxdelta, ~1)
     val aux = saved_word(old_b, total, i, NF_AUX)
     val flg = saved_word(old_b, total, i, NF_FLAGS)
     val new_i = doc_node_add(d, k, st, en, par, ~1, aux, flg)
@@ -363,8 +372,8 @@ fun copy_tail_nodes{tD1:nat}{c,t:nat | 72 * t <= c; t <= DOC_NODE_MAX}{i:nat | i
     old_b: !BufN(c),
     total: int(t),
     cur: int(i),
-    delta: int,
-    idxdelta: int
+    delta: EditDelta,
+    idxdelta: IdxDelta
 ): void =
     if cur >= total then
         ()

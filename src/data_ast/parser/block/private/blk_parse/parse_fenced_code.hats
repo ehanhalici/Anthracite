@@ -409,7 +409,7 @@ fun callout_body_lines_at
                                     )
                                     val () =
                                         doc_node_close(d, nested, nested_end, head_at, nested_end)
-                                    val () = finish := imax(finish, nested_end)
+                                    val () = finish := max(finish, nested_end)
                                 in
                                     callout_body_lines_at(
                                         d,

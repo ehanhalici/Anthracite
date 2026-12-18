@@ -17,12 +17,14 @@ staload "data_text/grapheme/source_grapheme.sats"
    stop: the edit is not applied and the caller falls back. *)
 typedef Queried = @(bool, SourceBoundaries)
 
-fun absolute(b: SourceBoundaries, start: int): SourceBoundaries =
+(* A boundary is an offset inside the queried span, so a size: one outside the sizes is rejected
+   visibly and read as 0. Moved by the start of the span it stays in 32 bits. *)
+fun absolute(b: SourceBoundaries, start: Sz): SourceBoundaries =
     @{
-        previous = iadd(start, b.previous),
-        lower = iadd(start, b.lower),
-        upper = iadd(start, b.upper),
-        next = iadd(start, b.next)
+        previous = arith_add(start, doc_stored_offset("boundary_previous", b.previous)),
+        lower = arith_add(start, doc_stored_offset("boundary_lower", b.lower)),
+        upper = arith_add(start, doc_stored_offset("boundary_upper", b.upper)),
+        next = arith_add(start, doc_stored_offset("boundary_next", b.next))
     }
 
 (* The end of line `line`: the start of the next one, or the end of the text for the last. *)
@@ -39,7 +41,7 @@ fun line_query{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     line: Nat,
-    at: int,
+    at: Nat,
     scratch: &Buf >> _
 ): Queried = let
     val start = doc_line_start(d, line)
@@ -50,7 +52,7 @@ fun line_query{nD1,tD1:nat}(
     val fitted = buf_set_len_checked(scratch, copied)
 in
     if fitted then (
-        case+ font_source_grapheme_query(f, scratch, n, isub(at, start)) of
+        case+ font_source_grapheme_query(f, scratch, n, at - start) of
         | ~None_vt() => @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
         | ~Some_vt(b) => @(true, absolute(b, start))
     ) else
@@ -60,7 +62,7 @@ end
 fun boundaries{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
-    at: int,
+    at: Nat,
     scratch: &Buf >> _
 ): Queried = let
     val line = doc_line_of(d, at)
@@ -112,8 +114,8 @@ end
 fun erase(f: !Font, d: &Doc >> Doc, direction: EraseDirection, scratch: &Buf >> _): bool = let
     val c = doc_caret(d)
     val a = doc_anchor(d)
-    val lo = boundaries(f, d, imin(c, a), scratch)
-    val hi = boundaries(f, d, imax(c, a), scratch)
+    val lo = boundaries(f, d, min(c, a), scratch)
+    val hi = boundaries(f, d, max(c, a), scratch)
 in
     if lo.0 andalso hi.0 then let
         val () = erase_range(d, direction, lo.1, hi.1)
@@ -145,12 +147,12 @@ fun apply(f: !Font, d: &Doc >> Doc, edit: SourceEdit, scratch: &Buf >> _): bool 
 in
     case+ edit of
     | SourceLeft() => let
-            val b = boundaries(f, d, imin(c, a), scratch)
+            val b = boundaries(f, d, min(c, a), scratch)
         in
             move_caret(d, b, if ine(c, a) then b.1.lower else b.1.previous)
         end
     | SourceRight() => let
-            val b = boundaries(f, d, imax(c, a), scratch)
+            val b = boundaries(f, d, max(c, a), scratch)
         in
             move_caret(d, b, if ine(c, a) then b.1.upper else b.1.next)
         end

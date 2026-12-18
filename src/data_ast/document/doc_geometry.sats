@@ -5,7 +5,7 @@ staload "foundation/mem_bytes.sats"
 
 (* The snapshot is an owner whose capacity c holds the aux words of k nodes. *)
 datavtype DocGeometry =
-    {c,k:nat | 4 * k <= c} DocGeometry of (Buf, Option_vt(VisualRows), BufN(c), int(k), int)
+    {c,k:nat | 4 * k <= c} DocGeometry of (Buf, Option_vt(VisualRows), BufN(c), int(k), DocCounter)
 
 (* Transfer view state, never AST/source ownership. Layout owns Y/height;
    the node snapshot holds per-view aux fields. Text/AST/anchors stay canonical. *)

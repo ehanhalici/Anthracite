@@ -9,7 +9,7 @@ fun doc_layout_ast_prepare_lines{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line_height: PxSumNat,
     first: int,
-    last: int
+    last: DocLine
 ): void
 fun doc_layout_line_hidden{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),

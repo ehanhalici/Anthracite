@@ -5,6 +5,7 @@ staload "flag.sats"
 staload "foundation/int_kinds.sats"
 staload "foundation/instant.sats"
 staload "foundation/arith.sats"
+staload "foundation/pixel.sats"
 staload "data_text/caret/caret_step.sats"
 
 (* The document owner, indexed by its node count n and its text length t. A
@@ -30,6 +31,17 @@ macdef DOC_LINE_LIMIT = 268435455 (* the same limit as a value, for the comparis
    it opens the representation and costs nothing at run time. *)
 prfun doc_bounds{n,t:nat}(d: !DocOf(n, t)): [t <= DOC_TEXT_MAX; n <= DOC_NODE_MAX] void
 
+(* A line of the table: the lines are fewer than DOC_LINE_MAX. *)
+typedef DocLine = [l:nat | l < DOC_LINE_MAX] int(l)
+
+(* The change of a length by an edit: bytes inserted minus bytes removed. *)
+typedef DocDelta = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
+
+(* A count that only grows by one step at a time: a version, a generation, a history length. *)
+typedef DocCounter = [c:nat | c <= SZ_MAX] int(c)
+
+(* One past the largest size: the bound of a gate that reads a plain word as a size. *)
+macdef SZ_BOUND = 1073741824
 macdef AST_NODE_WORDS = 16
 
 (* A node index below the count n / a byte position below the text length t:
@@ -346,7 +358,6 @@ fun doc_page_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 fun doc_page_down_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1), nlines: int): void
 (* The bytes copied (0 for an empty range or a capacity below one). *)
-fun doc_slice{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, b: int, dst: ptr, cap: int): [n:nat] int(n)
 fun doc_slice_buf{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     a: int,
@@ -386,7 +397,7 @@ fun doc_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] in
    negative stored word is reported and read as 0), its y and its step as document
    coordinates. doc_line_of is the line holding off (0 before the
    first newline). *)
-fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [s:nat] int(s)
+fun doc_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): Sz
 fun doc_line_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 fun doc_line_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): DocPx
 (* The line holding the byte off: a line of the table, or 0. *)
@@ -395,7 +406,11 @@ fun doc_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): [l:nat | l < DOC_LI
    fall (nodes in order) passes its last answer as `line` and pays O(lines passed) instead of a
    search per offset. An offset before the start of `line`, or a line outside the table, is
    answered by doc_line_of itself, so the result never depends on the cursor. *)
-fun doc_line_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, off: int): [l:nat] int(l)
+fun doc_line_from{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    line: int,
+    off: int
+): [l:nat | l < DOC_LINE_MAX] int(l)
 fun doc_set_flash{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, until: Deadline): void
 fun doc_set_flash_span{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
@@ -476,20 +491,21 @@ typedef DocRegion = @{
 (* The record idx, or None when the table holds no such record: the caller owns
    the miss. *)
 fun doc_region_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1), idx: int): Option_vt(DocRegion)
-fun folds_apply_edit{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    at: int,
-    del_bytes: int,
-    ins_bytes: int
-): void
-(* The parsed span in bytes (ByteOffset: stored by the parser through doc_set_span unchecked, 0 before a parse). *)
-fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
-fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
-(* Where the last parse started (ByteOffset, unchecked like doc_span): doc_clear_nodes resets it to
-   0, a reparse stores its first parsed offset; the parse covered [from, from + doc_span). *)
-fun doc_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): ByteOffset
-fun doc_set_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void
-fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, oldlen: int, newlen: int): void
+fun folds_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, del_bytes: Sz, ins_bytes: Sz): void
+(* The parsed span in bytes (0 before a parse). *)
+fun doc_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Sz
+fun doc_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz): void
+(* Where the last parse started: doc_clear_nodes resets it to 0, a reparse stores its first parsed
+   offset; the parse covered [from, from + doc_span). *)
+fun doc_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Sz
+fun doc_set_span_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz): void
+fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, oldlen: Sz, newlen: Sz): void
+(* A size word read back from a table the document or the parser wrote (a line start, a fold
+   offset, a saved node position or index): a word outside 0 .. SZ_MAX is rejected visibly and
+   read as 0, never passed on as a size. *)
+fun doc_stored_size(what: string, v: I32): Sz
+(* The same for a word of a plain int (a boundary a text query answered). *)
+fun doc_stored_offset(what: string, v: int): Sz
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)
@@ -530,14 +546,13 @@ fun doc_cp_prev{nD1,tD1,i:nat | i <= tD1}(
     d: !DocOf(nD1, tD1),
     i: int(i)
 ): [r:nat | r <= i; r == 0 || r < i] int(r)
-(* Pixel geometry of the text column, arithmetic on the caller's plain-int sizes. The width is at most 850
-   (the avail itself below 720); the x is ScreenX (the pane x plus half the slack, negative when the pane is
-   left of the screen) and readable_col_w is a PixelDelta (a width that follows a possibly negative avail and
-   the unbounded line height lh, so no bound is provable). *)
-fun column_w(avail: int): [w:int | w <= 850] int(w)
-fun column_x(pane: int, avail: int): ScreenX
-fun readable_col_w(avail: int, lh: int): PixelDelta
-fun readable_col_x(pane: int, avail: int, lh: int): ScreenX
+(* Pixel geometry of the text column, arithmetic on screen coordinates. The width is at most 850
+   (the avail itself below 720); the x is ScreenX (the pane x plus half the slack, negative when the
+   pane is left of the screen) and readable_col_w a width that follows a possibly negative avail. *)
+fun column_w(avail: Px): [w:int | ~PX_MAX <= w; w <= 850] int(w)
+fun column_x(pane: Px, avail: Px): ScreenX
+fun readable_col_w(avail: Px, lh: PxNat): Px
+fun readable_col_x(pane: Px, avail: Px, lh: PxNat): ScreenX
 (* 1 when every self-test check passed, else 0. *)
 (* The pure part: the shell adds the note save checks (core_runtime/selftest.dats). *)
 fun doc_selftest(): [r:nat | r <= 1] int(r)

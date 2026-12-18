@@ -10,6 +10,9 @@ macdef FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES = 4
 
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
+staload "foundation/doc_pixel.sats"
+#include "foundation/doc_pixel_ops.hats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_dump.sats"
@@ -39,11 +42,13 @@ in
     ok
 end
 
-fun fuzz_rand(s: &int >> _): int = let
-    (* Exact product in 64 bits, reduced modulo 2^31: the old 32-bit wrap is now an overflow abort. *)
-    val x = g0int2int_int_llint(s) * 1103515245LL + 12345LL
-    val m = x mod 2147483648LL
-    val r = airlock_i32(if m < 0LL then m + 2147483648LL else m)
+(* The generator state: a number below 2^31. *)
+typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
+
+(* The next state, x -> x * 1103515245 + 12345 modulo 2^31, exact in 64 bits. *)
+fun fuzz_rand(s: &FuzzState >> _): FuzzState = let
+    val x = llint_of_int(s) * llint_of_int(1103515245) + llint_of_int(12345)
+    val r = int_of_llint(x % (llint_of_int(65536) * llint_of_int(32768)))
     val () = s := r
 in
     r
@@ -84,22 +89,22 @@ fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
     | 6 => put_str(d, "[[w]] ")
     | _ => put_str(d, "**b** ")
 
-fun fuzz_step_edit(d: &Doc >> Doc, s: &int >> _): void = let
+fun fuzz_step_edit(d: &Doc >> Doc, s: &FuzzState >> _): void = let
     val opk = anth_iand(fuzz_rand(s), 7)
     val len = doc_text_len(d)
 in
     if ieq(opk, 0) then let
-        val ch = iadd(97, imod(fuzz_rand(s), 26))
+        val ch = arith_add(97, arith_nmod(fuzz_rand(s), 26))
         var b = buf_make(FUZZ_STEP_EDIT_BUFFER_INITIAL_BYTES)
         val () = buf_push(b, ch)
         val () = doc_insert_buf(d, b, 1)
         val () = buf_free(b)
     in
     end else if ieq(opk, 1) then
-        fuzz_insert_tok(d, imod(fuzz_rand(s), 8))
+        fuzz_insert_tok(d, arith_nmod(fuzz_rand(s), 8))
     else if ieq(opk, 2) then (
         if len > 0 then
-            doc_set_caret_move(d, imod(fuzz_rand(s), arith_add(len, 1)))
+            doc_set_caret_move(d, arith_nmod(fuzz_rand(s), arith_add(len, 1)))
         else
             ()
     ) else if ieq(opk, 3) then
@@ -121,7 +126,7 @@ fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
     total: int(total),
     left: int(left),
     d: &Doc >> Doc,
-    s: &int >> _
+    s: &FuzzState >> _
 ): bool =
     if left = 0 then
         true
@@ -146,7 +151,7 @@ in
     in
         false
     end else let
-        var s: int = (if ieq(seed, 0) then 12345 else seed)
+        var s: FuzzState = (if seed = 0 then 12345 else seed)
         var d: Doc = doc_open()
         val ok = fuzz_loop_left(n, n, d, s)
         val () = doc_free(d)

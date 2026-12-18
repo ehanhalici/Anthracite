@@ -1,8 +1,8 @@
-fun reparse(d: &Doc >> Doc, at: int, oldlen: int): void = let
-    val curlen = d_len(d)
-    val delta = isub(curlen, oldlen)
-    val del_bytes = (if ilt(delta, 0) then isub(0, delta) else 0)
-    val ins_bytes = (if igt(delta, 0) then delta else 0)
+fun reparse(d: &Doc >> Doc, at: Sz, oldlen: Sz): void = let
+    val curlen = doc_text_len(d)
+    val delta = arith_sub(curlen, oldlen)
+    val del_bytes = (if delta < 0 then arith_sub(0, delta) else 0): Sz
+    val ins_bytes = (if delta > 0 then delta else 0): Sz
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)
@@ -45,6 +45,7 @@ fun remove_cut{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     a: int(a),
     b: int(b)
 ): void = let
+    prval () = doc_bounds(d)
     val old = d_len(d)
     val () = cut_span(d, a, b)
     val () = d_bump_ver(d)
@@ -68,21 +69,6 @@ in
         | @{found = true, at = e} => if a < e then remove_cut(d, a, e) else ()
 end
 
-fun doc_gap_copy_to_ptr{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
-    src_off: int,
-    dst: ptr,
-    dst_cap: int,
-    dst_off: int,
-    n: int
-): void =
-    case+ d of
-    | @DOC(s) => let
-            val () = gap_copy_ptr(s.gap, src_off, dst, dst_cap, dst_off, n)
-        in
-            fold@(d)
-        end
-
 fun doc_text_out{n,t:nat}{m:nat | t <= m}(d: !DocOf(n, t), dst: !BufN(m)): void =
     case+ d of
     | @DOC(s) => let
@@ -90,45 +76,6 @@ fun doc_text_out{n,t:nat}{m:nat | t <= m}(d: !DocOf(n, t), dst: !BufN(m)): void 
         in
             fold@(d)
         end
-
-fun doc_slice_calc{nD1,tD1:nat}(d: !DocOf(nD1, tD1), a: int, n: int, dst: ptr, cap: int): void = let
-    val lo = d_lo(d)
-    val hi = d_hi(d)
-in
-    if ilt(a, lo) then let
-        val l1 = imin(n, isub(lo, a))
-        val () = doc_gap_copy_to_ptr(d, a, dst, cap, 0, l1)
-        val () =
-            if igt(n, l1) then let
-                val l2 = isub(n, l1)
-                val () = doc_gap_copy_to_ptr(d, hi, dst, cap, l1, l2)
-            in
-            end else
-                ()
-    in
-    end else let
-        val s2 = iadd(hi, isub(a, lo))
-        val () = doc_gap_copy_to_ptr(d, s2, dst, cap, 0, n)
-    in
-    end
-end
-
-(* The bytes copied: none for an empty range or a capacity below one. *)
-implement doc_slice(d, a0, b0, dst, cap) = let
-    val len = d_len(d)
-    val a = if a0 < 0 then 0 else a0
-    val b = if b0 > len then len else b0
-    val [n:int] n = airlock_int(if igt(isub(b, a), cap) then cap else isub(b, a))
-in
-    if n > 0 then let
-        val () = doc_slice_calc(d, a, n, dst, cap)
-    in
-        n
-    end else
-        0
-end
-
-implement doc_slice_buf(d, a, b, dst, cap) = doc_slice(d, a, b, buf_ptr(dst), cap)
 
 fun doc_range_out{n,t:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
     d: !DocOf(n, t),
@@ -142,6 +89,89 @@ fun doc_range_out{n,t:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
         in
             fold@(d)
         end
+
+(* The n bytes at a of the text copied to the start of dst: they lie inside the capacity of dst,
+   or nothing is copied and it is reported. The length of dst is not changed. *)
+fun slice_copy_to{nD1,tD1,m,a,n:nat | a + n <= tD1}(
+    d: !DocOf(nD1, tD1),
+    a: int(a),
+    n: int(n),
+    dst: !BufN(m)
+): [r:nat | r <= n] int(r) = let
+    val room = bufn_capacity(dst)
+in
+    if n <= room then let
+        prval () = doc_bounds(d)
+        val () = doc_range_out(d, a, arith_add(a, n), dst)
+    in
+        n
+    end else let
+        val () = stored_rejected("past_capacity", "slice_dest", n)
+    in
+        0
+    end
+end
+
+fun slice_copy{nD1,tD1,a,n:nat | a + n <= tD1}(
+    d: !DocOf(nD1, tD1),
+    a: int(a),
+    n: int(n),
+    dst: !Buf
+): [r:nat | r <= n] int(r) = let
+    val () = buf_index_borrow(dst)
+    val copied = slice_copy_to(d, a, n, dst)
+in
+    buf_unindex_borrow(dst);
+    copied
+end
+
+(* The bytes [a, b) of the text, at most cap of them. *)
+fun slice_span{nD1,tD1,a,b:nat | a <= b; b <= tD1}(
+    d: !DocOf(nD1, tD1),
+    a: int(a),
+    b: int(b),
+    dst: !Buf,
+    cap: Sz
+): Sz = let
+    prval () = doc_bounds(d)
+    val avail = arith_sub(b, a)
+    val n = (if avail > cap then cap else avail): [n:nat | a + n <= b] int(n)
+in
+    if n > 0 then slice_copy(d, a, n, dst) else 0
+end
+
+(* clamp: a capacity past the largest size cannot take more than the text holds, so the bytes
+   copied are the same for SZ_MAX as for it. A capacity below one copies nothing. *)
+fun slice_capped{nD1,tD1,a,b:nat | a <= b; b <= tD1}(
+    d: !DocOf(nD1, tD1),
+    a: int(a),
+    b: int(b),
+    dst: !Buf,
+    cap: int
+): Sz =
+    case+ text_ix(SZ_BOUND, if cap > SZ_MAX_VALUE then SZ_MAX_VALUE else cap) of
+    | @{found = false, at = _} => 0
+    | @{found = true, at = c} => slice_span(d, a, b, dst, c)
+
+(* The bytes copied: none for an empty range or a capacity below one. A start past the text and an
+   end before it leave an empty range; a start before the text is the text start and an end past it
+   the text end. *)
+implement doc_slice_buf(d, a0, b0, dst, cap) = let
+    val len = doc_text_len(d)
+    prval () = doc_bounds(d)
+    val t1 = arith_add(len, 1)
+in
+    case+ text_ix(t1, if a0 < 0 then 0 else a0) of
+    | @{found = false, at = _} => 0
+    | @{found = true, at = a} =>
+        case+ text_ix(t1, if b0 > len then len else b0) of
+        | @{found = false, at = _} => 0
+        | @{found = true, at = b} =>
+            if a >= b then
+                0
+            else
+                slice_capped(d, a, b, dst, cap)
+end
 
 (* The bytes [a, e) as the whole of dst: its capacity only grows (bufn_reserve), its length is
    e - a, nothing is written past it. *)
@@ -188,7 +218,7 @@ fun get_last_op{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): EditOp =
             o
         end
 
-fun get_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun get_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): TypingCount =
     case+ d of
     | @DOC(s) => let
             val c = s.typing_cnt
@@ -197,7 +227,7 @@ fun get_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             c
         end
 
-fun set_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: int): void =
+fun set_typing_cnt{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: TypingCount): void =
     case+ d of
     | @DOC(s) => let
             val () = s.typing_cnt := c
@@ -234,12 +264,14 @@ in
     put_rhist(d, r3)
 end
 
+fun typing_cnt_next(tc: TypingCount): TypingCount = if tc < 8 then arith_add(tc, 1) else tc
+
 fun doc_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), opk: EditOp): void = let
     val lo = get_last_op(d)
     val tc = get_typing_cnt(d)
 in
     if is_op(opk, OpChar) andalso is_op(lo, OpChar) andalso ilt(tc, 8) then
-        set_typing_cnt(d, iadd(tc, 1))
+        set_typing_cnt(d, typing_cnt_next(tc))
     else let
         val () = push_undo_current(d)
         val () = put_rhist(d, HNil())

@@ -14,6 +14,10 @@ in
         println!("event=word_store status=rejected reason=negative_index index=", i)
 end
 
+(* clamp: 2^30 - 1 steps are never reached by a session (every edit allocates), so the count stops
+   there. *)
+fun counter_next(c: DocCounter): DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
+
 fun hist_free_n{n:nat} .<n>. (h: HistN(n)): void =
     case+ h of
     | ~HNil() => ()
@@ -52,12 +56,12 @@ in
     cells
 end
 
-fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: int): int =
+fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: DocCounter): DocCounter =
     case+ h of
     | HNil() => acc
-    | HCons(_, _, rest) => hist_len_n(rest, iadd(acc, 1))
+    | HCons(_, _, rest) => hist_len_n(rest, counter_next(acc))
 
-fun hist_len(h: !Hist): int = hist_len_n(h, 0)
+fun hist_len(h: !Hist): DocCounter = hist_len_n(h, 0)
 
 fun hist_trim(h: Hist): Hist =
     case+ ige(hist_len(h), 35) of
@@ -77,6 +81,9 @@ fun op_code(k: EditOp): int =
 
 fun is_op(a: EditOp, b: EditOp): bool = ieq(op_code(a), op_code(b))
 
+(* The characters typed into one undo step, at most 8. *)
+typedef TypingCount = [c:nat | c <= 8] int(c)
+
 datavtype Doc_(int,int) =
     {n,t:nat} DOC(n, t) of @{
         gap = GapAt(t),
@@ -92,13 +99,13 @@ datavtype Doc_(int,int) =
         caret = natLte(t),
         anchor = natLte(t),
         cursor_active = int,
-        span = int,
+        span = Sz,
         (* the text offset the last parse started from: it parsed [span_from, span_from + span) *)
-        span_from = int,
+        span_from = Sz,
         last_op = EditOp,
-        typing_cnt = int,
+        typing_cnt = TypingCount,
         is_md = Toggle,
-        ver = int,
+        ver = DocCounter,
         (* the version doc_compute_foldability last ran at (~1: never) *)
         fold_ver = int,
         (* Text edits since the layout of version edit_base, the last at edit_ver (~1: none):
@@ -106,8 +113,8 @@ datavtype Doc_(int,int) =
            line count, the node count or the folded lines (edit_damage.hats). *)
         edit_base = int,
         edit_ver = int,
-        edit_first = int,
-        edit_last = int,
+        edit_first = DocLine,
+        edit_last = DocLine,
         edit_whole = bool,
         (* the visual rows were current at the last layout of the current version, so its node
            heights were stamped from the line table *)
@@ -124,7 +131,7 @@ datavtype Doc_(int,int) =
         follow_caret = bool,
         view_start = int,
         view_finish = int,
-        parse_generation = int,
+        parse_generation = DocCounter,
         parse_status = int,
         regions = Buf,
         hidden = Buf
@@ -303,7 +310,7 @@ end
 fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v) =
     case+ d of
     | @DOC(s) => let
-            val v = stored_nat("version", s.ver)
+            val v = s.ver
         in
             fold@(d);
             v
@@ -312,7 +319,7 @@ fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v) =
 fun d_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
     case+ d of
     | @DOC(s) => let
-            val () = s.ver := iadd(s.ver, 1)
+            val () = s.ver := counter_next(s.ver)
         in
             fold@(d)
         end
@@ -413,14 +420,14 @@ fun folds_shift_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
-    at: int,
-    delta: int
+    at: Sz,
+    delta: DocDelta
 ): void =
     if 4 * i + 4 <= m then let
-        val v = bufn_get32(b, i)
+        val v = stored_size("fold_offset", bufn_get32(b, i))
         val () =
             if v >= at then
-                bufn_set32(b, i, iadd(v, delta))
+                bufn_set32(b, i, arith_add(v, delta))
             else
                 ()
     in
@@ -436,21 +443,21 @@ fun folds_edit_at{c,m,r,w:nat | m <= c; 4 * r <= m; w <= r} .<m-4*r>. (
     m: int(m),
     r: int(r),
     w: int(w),
-    at: int,
-    del: int,
-    ins: int
+    at: Sz,
+    del: Sz,
+    ins: Sz
 ): [k:nat | 4 * k <= m] int(k) =
     if 4 * r + 4 <= m then let
-        val off = bufn_get32(b, r)
+        val off = stored_size("fold_offset", bufn_get32(b, r))
     in
-        if ilt(off, at) then let
+        if off < at then let
             val () = bufn_set32(b, w, off)
         in
             folds_edit_at(b, m, r + 1, w + 1, at, del, ins)
-        end else if ilt(off, iadd(at, del)) then
+        end else if off < arith_add(at, del) then
             folds_edit_at(b, m, r + 1, w, at, del, ins)
         else let
-            val () = bufn_set32(b, w, iadd(off, isub(ins, del)))
+            val () = bufn_set32(b, w, arith_add(off, arith_sub(ins, del)))
         in
             folds_edit_at(b, m, r + 1, w + 1, at, del, ins)
         end

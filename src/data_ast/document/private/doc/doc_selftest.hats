@@ -9,9 +9,10 @@ fun selftest_word_select_at(): int = let
     val ok3 = doc_select_word_at(dw, 10)
     val r3 = ok3 andalso ieq(doc_anchor(dw), 8) andalso ieq(doc_caret(dw), 13)
     val line2 = doc_line_start(dw, 2)
-    val igne_st = iadd(line2, 5)
-    val ok4 = doc_select_word_at(dw, iadd(igne_st, 2))
-    val r4 = ok4 andalso ieq(doc_anchor(dw), igne_st) andalso ieq(doc_caret(dw), iadd(igne_st, 5))
+    val igne_st = arith_add(line2, 5)
+    val ok4 = doc_select_word_at(dw, arith_add(igne_st, 2))
+    val r4 =
+        ok4 andalso ieq(doc_anchor(dw), igne_st) andalso ieq(doc_caret(dw), arith_add(igne_st, 5))
     val ok_sp = doc_select_word_at(dw, 6)
     val ok_empty = doc_select_word_at(dw, 14)
     val () = doc_free(dw)
@@ -98,7 +99,7 @@ fun dump_lines_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>
     end else
         ()
 
-fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
+fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: [l:nat | l <= DOC_LINE_MAX] int(l)): void =
     case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
     | @{found = false, at = _} => ()
     | @{found = true, at = ni} => let
@@ -109,7 +110,7 @@ fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
             val () =
                 println!("After fold: L", line, " coll=", toggle_int(doc_node_collapsed_at(d, ni)))
             val () = dump_one_line(d, line)
-            val () = dump_one_line(d, iadd(line, 1))
+            val () = dump_one_line(d, arith_add(line, 1))
             val () = doc_toggle(d, ni)
             (* Stamps the line steps and folds the dump prints; the height is unused. *)
             val _ = doc_layout(d, 18)
@@ -120,7 +121,7 @@ fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: int): void =
                 toggle_int(doc_node_collapsed_at(d, ni))
             )
             val () = dump_one_line(d, line)
-            val () = dump_one_line(d, iadd(line, 1))
+            val () = dump_one_line(d, arith_add(line, 1))
         in
         end
 

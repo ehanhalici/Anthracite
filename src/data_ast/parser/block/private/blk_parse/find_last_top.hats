@@ -119,7 +119,7 @@ fun reparse_splice{tD1:nat | tD1 <= DOC_TEXT_MAX}{c,t,h:nat | 72 * t <= c; t <= 
     total: int(t),
     p_top: NodeRef,
     head_end: int(h),
-    delta: int,
+    delta: EditDelta,
     matched_old: NodeRef
 ): void = let
     val first_new_top = head_end
@@ -142,7 +142,7 @@ end
 (* p0 is a line start or a stored node start; one gate narrows it to a position in [0, t]. A
    negative one or one beyond the text is rejected visibly (PARSE_TEXT_RANGE), parses nothing
    and leaves the span 0. *)
-fun parse_span_from{tD1,n:nat | n <= DOC_NODE_MAX}(
+fun parse_span_from{tD1,n:nat | tD1 <= DOC_TEXT_MAX; n <= DOC_NODE_MAX}(
     d: &DocText(tD1) >> DocText(tD1),
     p0: int,
     resync: &Buf >> _,
@@ -151,7 +151,8 @@ fun parse_span_from{tD1,n:nat | n <= DOC_NODE_MAX}(
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
-): [s:nat] int(s) = let
+): [s:nat | s <= DOC_TEXT_MAX] int(s) = let
+    prval () = doc_bounds(d)
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl + 1, p0) of
@@ -183,7 +184,7 @@ fun reparse_saved_body
     delta: EditDelta,
     p_top: NodeRef,
     head_end: int(h),
-    p0: int
+    p0: I32
 ): void = let
     val () = copy_head_nodes(d, old_b, total, 0, head_end)
     var stk = buf_make(64 * 20)
@@ -191,7 +192,7 @@ fun reparse_saved_body
     val span = parse_span_from(d, p0, resync, nres, delta, at + newlen, stk, matched_old)
     val () = reparse_splice(d, old_b, total, p_top, head_end, delta, matched_old)
     val () = doc_set_span(d, span)
-    val () = doc_set_span_from(d, p0)
+    val () = doc_set_span_from(d, doc_stored_size("parse_from", p0))
     val () = parse_report(d)
 in
     buf_free(stk)
@@ -207,11 +208,11 @@ fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}{a,o,w:nat | a + w <
     delta: EditDelta,
     p_top: NodeRef,
     c_top: int(k),
-    c_st: int
+    c_st: I32
 ): void = let
     val at_line = doc_line_of(d, at)
     val at_ls = doc_line_start(d, at_line)
-    val P0 = imin(at_ls, c_st)
+    val P0 = min(at_ls, c_st)
     var resync = buf_make(AST_REPARSE_DO_RESYNC_INITIAL_BYTES)
     val nres = collect_res(d, resync, at + oldlen)
     val total = doc_node_count(d)

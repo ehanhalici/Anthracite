@@ -30,15 +30,15 @@ implement doc_saved(a) =
 
 (* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
    64 spare, and at least 256. *)
-fun gap_want(want: int): [w:nat] int(w) = let
-    val room = airlock_int(iadd(want, 64))
+fun gap_want(want: Sz): [w:nat] int(w) = let
+    val room = arith_add(want, 64)
 in
     if room > 256 then room else 256
 end
 
 (* An empty text with room for n bytes (and the gap that follows it); the caret and the anchor
    are at its start. *)
-fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void =
+fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz): void =
     case+ d of
     | @DOC(s) => let
             val w = gap_want(want)
@@ -51,7 +51,7 @@ fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: int): void
             fold@(d)
         end
 
-fun replace_all_raw{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
     val () = doc_gap_reset(d, n)
     val () = d_set_nlines(d, 1)
     val () = d_line_set(d, 0, 0)
@@ -87,7 +87,7 @@ fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
 fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)): void =
     fold_closed_callouts(d, doc_node_count(d), 0)
 
-fun replace_all{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
     val () = put_uhist(d, HNil())
     val () = put_rhist(d, HNil())
     val () = fold_clear(d)
@@ -138,9 +138,9 @@ fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     a: int(a),
     b: int(b),
     pre: string,
-    plen: int,
+    plen: Sz,
     suf: string,
-    suflen: int
+    suflen: Sz
 ): void = let
     prval () = doc_bounds(d)
     val slen = arith_sub(b, a)
@@ -159,29 +159,27 @@ in
         val () = doc_insert_at(d, sel_buf, slen)
         val () = doc_insert_core_str(d, suf, suflen)
         val () = buf_free(sel_buf)
-        val new_pos = iadd(a, iadd(plen, iadd(slen, suflen)))
+        (* The caret goes to the end of the wrapped text; each step stops at the new text length,
+           which is where the move itself would stop. *)
+        val t2 = doc_text_len(d)
+        val p1 = min(t2, arith_add(a, plen))
+        val p2 = min(t2, arith_add(p1, slen))
+        val new_pos = min(t2, arith_add(p2, suflen))
     in
         doc_set_caret_move(d, new_pos)
     end
 end
 
-fun wrap_at_caret(
-    d: &Doc >> Doc,
-    a: int,
-    pre: string,
-    plen: int,
-    suf: string,
-    suflen: int
-): void = let
+fun wrap_at_caret(d: &Doc >> Doc, a: Sz, pre: string, plen: Sz, suf: string, suflen: Sz): void = let
     val () = doc_insert_core_str(d, pre, plen)
     val () = doc_insert_core_str(d, suf, suflen)
-    val mid = iadd(a, plen)
+    val mid = arith_add(a, plen)
 in
     doc_set_caret_move(d, mid)
 end
 
-implement doc_wrap(d, pre, plen, suf, suflen) = let
-    val () = doc_record(d, OpBreak)
+fun wrap_sized(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz): void = let
+    prval () = doc_bounds(d)
     val sel = doc_selection(d)
 in
     if sel.start < sel.finish then
@@ -190,20 +188,35 @@ in
         wrap_at_caret(d, sel.start, pre, plen, suf, suflen)
 end
 
-fun is_markdown_path(path: string): bool = let
-    val plen = c_strlen(path)
+implement doc_wrap(d, pre, plen, suf, suflen) = let
+    val () = doc_record(d, OpBreak)
 in
+    case+ text_ix(SZ_BOUND, plen) of
+    | @{found = false, at = _} => stored_rejected("beyond_size", "wrap_prefix", plen)
+    | @{found = true, at = pl} =>
+        case+ text_ix(SZ_BOUND, suflen) of
+        | @{found = false, at = _} => stored_rejected("beyond_size", "wrap_suffix", suflen)
+        | @{found = true, at = sl} => wrap_sized(d, pre, pl, suf, sl)
+end
+
+fun is_markdown_sized(path: string, plen: Sz): bool =
     if plen >= 3
-        andalso c_str_byte(path, isub(plen, 3)) = 46
-        andalso (c_str_byte(path, isub(plen, 2)) = 109 orelse c_str_byte(path, isub(plen, 2)) = 77)
-        andalso (c_str_byte(path, isub(plen, 1)) = 100 orelse c_str_byte(path, isub(plen, 1)) = 68)
+        andalso c_str_byte(path, arith_sub(plen, 3)) = 46
+        andalso (c_str_byte(path, arith_sub(plen, 2)) = 109
+            orelse c_str_byte(path, arith_sub(plen, 2)) = 77)
+        andalso (c_str_byte(path, arith_sub(plen, 1)) = 100
+            orelse c_str_byte(path, arith_sub(plen, 1)) = 68)
     then
         true
-    else if plen >= 9 andalso c_str_byte(path, isub(plen, 9)) = 46 then
+    else if plen >= 9 andalso c_str_byte(path, arith_sub(plen, 9)) = 46 then
         true
     else
         false
-end
+
+fun is_markdown_path(path: string): bool =
+    case+ text_ix(SZ_BOUND, c_strlen(path)) of
+    | @{found = false, at = _} => false
+    | @{found = true, at = plen} => is_markdown_sized(path, plen)
 
 implement doc_note_admit(b) = let
     val [l:int] l = buf_len(b)

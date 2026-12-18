@@ -30,8 +30,8 @@ fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
 typedef DocLayoutEdited = @{
     found = bool,
     base = int,
-    first = int,
-    last = int
+    first = DocLine,
+    last = DocLine
 }
 
 fun doc_layout_edited{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): DocLayoutEdited

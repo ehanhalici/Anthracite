@@ -141,7 +141,7 @@ implement fold_del(d, off) =
             fold@(d)
         end
 
-fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: int, delta: int): void =
+fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, delta: DocDelta): void =
     case+ d of
     | @DOC(s) => let
             val () = buf_index_var(s.folds)

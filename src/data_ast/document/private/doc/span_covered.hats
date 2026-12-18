@@ -161,7 +161,8 @@ fun find_kind_node{n,t:nat}(
     d: !DocOf(n, t),
     k: NodeKind,
     i0: int
-): [r:int | r >= ~1; r < n] int(r) = let
+): [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
+    prval () = doc_bounds(d)
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
@@ -190,7 +191,8 @@ fun find_heading_by_hashes{n,t:nat}(
     d: !DocOf(n, t),
     hcount: int,
     i0: int
-): [r:int | r >= ~1; r < n] int(r) = let
+): [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
+    prval () = doc_bounds(d)
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
@@ -208,9 +210,9 @@ fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle): bool =
     | @{found = true, at = k} => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
     | @{found = false, at = _} => false
 
-fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(int) =
+fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(Sz) =
     case+ node_ix(doc_node_count(d), i) of
-    | @{found = true, at = k} => Some_vt(doc_node_start_at(d, k))
+    | @{found = true, at = k} => Some_vt(doc_stored_size("node_start", doc_node_start_at(d, k)))
     | @{found = false, at = _} => None_vt()
 
 fun selftest_check_head_preserve(): int = let
@@ -245,14 +247,14 @@ fun selftest_check_list_leaf(): int = let
     val _ = doc_layout(d, 18)
     val p_i = find_kind_node(d, KLi, 0)
     val c_i = (
-        if ige(p_i, 0) then
-            find_kind_node(d, KLi, iadd(p_i, 1))
+        if p_i >= 0 then
+            find_kind_node(d, KLi, arith_add(p_i, 1))
         else
             ~1
-    )
+    ): [r:int | r >= ~1; r < DOC_NODE_MAX] int(r)
     val s_i = (
-        if ige(c_i, 0) then
-            find_kind_node(d, KLi, iadd(c_i, 1))
+        if c_i >= 0 then
+            find_kind_node(d, KLi, arith_add(c_i, 1))
         else
             ~1
     )
@@ -308,9 +310,9 @@ fun selftest_check_delimited(): int = let
         case+ node_start_of(d, code_i) of
           ~Some_vt(v) => v
         | ~None_vt() => 0
-    ): int
+    ): Sz
     val nn_all = doc_nnodes(d)
-    val first_line_hid = doc_layout_line_hidden(d, st, iadd(st, 5), nn_all)
+    val first_line_hid = doc_layout_line_hidden(d, st, arith_add(st, 5), nn_all)
     val ok = (
         if fold_ok then
             (if ieq(first_line_hid, 0) then 1 else 0)
@@ -360,7 +362,7 @@ fun selftest_check_edit_shift(): int = let
         case+ node_start_of(d, h_target) of
           ~Some_vt(v) => v
         | ~None_vt() => 0
-    ): int
+    ): Sz
     val () =
         if ige(h_target, 0) then
             doc_toggle(d, h_target)
@@ -368,7 +370,7 @@ fun selftest_check_edit_shift(): int = let
             ()
     val has_before = fold_has(d, off_before)
     val () = folds_apply_edit(d, 0, 0, 10)
-    val has_after_shifted = fold_has(d, iadd(off_before, 10))
+    val has_after_shifted = fold_has(d, arith_add(off_before, 10))
     val ok = (
         if not(has_before) then
             0

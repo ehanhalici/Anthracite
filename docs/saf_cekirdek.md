@@ -723,6 +723,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `clip_apply`'in iki `isub`'ı için `rend_begin`/`rend_clip_push` sınırlı `Px` ister,
   `ingress_reject_in` günlüğü `effect`'ten ingress'e taşınmalı.
 
+- A9 data_ast: eski sarmalayıcı (`iadd isub imul idiv imod imax imin`, `buf_copy_range`,
+  `buf_copy_to_ptr`) çağrısı kalmadı. Davranışı değişen yerler: sürüm ve ayrıştırma sayaçları
+  (`counter_next`) `SZ_MAX`'ta durur, yazı sayacı da; kayıtlı bir sözcük (satır başı, kıvrım
+  ofseti, kayıtlı düğüm konumu/bağı, kaynak sınırı) boyut aralığı dışındaysa `stored_value
+  status=rejected` günlüğüyle 0 okunur (`doc_stored_size`, `doc_stored_offset`); `gap_copy_in` ve
+  `slice_copy_to` kaynağın kapasitesini aşan kopyayı yapmaz ve aynı günlükle bildirir;
+  `doc_wrap` boyut dışı önek/sonek uzunluğunu reddeder; `doc_slice_buf` kapasiteyi `SZ_MAX`'a
+  indirir (aralık zaten `SZ_MAX`'ı aşamaz); `ast_fuzz` tohumu artık `0..I32_MAX` (negatif tohum
+  yok); `doc_slice` (işaretçi yüzü) kalktı, çağıranı yoktu; `column_*`/`readable_col_*` `Px`
+  alır. Ulaşılabilir girdilerde sonuçlar aynıdır.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

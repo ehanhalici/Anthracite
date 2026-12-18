@@ -28,21 +28,21 @@ fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf): bool =
 (* The lines of the span the last parse covered. Every node outside it was copied unchanged: the
    reparse starts one top-level block before the edit (step_back_top, for setext underlines) and
    stops at a top-level block boundary, so no node reaches across either end of the span. *)
-fun edit_parsed_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): @(int, int) = let
+fun edit_parsed_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): @(DocLine, DocLine) = let
     val from = doc_span_from(d)
 in
-    @(doc_line_of(d, from), doc_line_of(d, iadd(from, doc_span(d))))
+    @(doc_line_of(d, from), doc_line_of(d, arith_add(from, doc_span(d))))
 end
 
 (* The edit made version ver of ver - 1: it extends the run that ended at ver - 1, or starts one. *)
-fun edit_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: int, last: int, kept: bool): void =
+fun edit_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: DocLine, last: DocLine, kept: bool): void =
     case+ d of
     | @DOC(s) => let
-            val previous = isub(s.ver, 1)
+            val previous = arith_sub(s.ver, 1)
             val () =
                 if ige(s.edit_base, 0) andalso ieq(s.edit_ver, previous) then (
-                    s.edit_first := imin(s.edit_first, first);
-                    s.edit_last := imax(s.edit_last, last);
+                    s.edit_first := min(s.edit_first, first);
+                    s.edit_last := max(s.edit_last, last);
                     s.edit_whole := s.edit_whole orelse not(kept)
                 ) else (
                     s.edit_base := previous;

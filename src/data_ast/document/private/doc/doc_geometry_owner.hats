@@ -55,7 +55,7 @@ fun geometry_install{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     layout: Buf,
     visual: Option_vt(VisualRows),
-    version: int
+    version: DocCounter
 ): void = let
     val+ @DOC(s) = d
     val old_layout = s.lay
@@ -142,8 +142,8 @@ implement doc_set_view_range(d, start, finish) =
     | @DOC(s) => let
             val len = gap_len(s.gap)
             (* clamp: the view start is clipped to the text window [0, length] *)
-            val () = s.view_start := imax(0, imin(start, len))
-            val () = s.view_finish := imax(s.view_start, imin(finish, len))
+            val () = s.view_start := max(0, min(start, len))
+            val () = s.view_finish := max(s.view_start, min(finish, len))
         in
             fold@(d)
         end

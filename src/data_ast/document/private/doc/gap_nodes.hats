@@ -80,6 +80,30 @@ in
     end
 end
 
+(* A stored word read back as a size: a word outside 0 .. SZ_MAX is reported and read as 0. *)
+fun stored_size(what: string, v: I32): Sz =
+    if v < 0 then let
+        val () = stored_rejected("negative", what, v)
+    in
+        0
+    end else if v > SZ_MAX_VALUE then let
+        val () = stored_rejected("beyond_size", what, v)
+    in
+        0
+    end else
+        v
+
+implement doc_stored_size(what, v) = stored_size(what, v)
+
+implement doc_stored_offset(what, v) =
+    case+ text_ix(SZ_BOUND, v) of
+    | @{found = true, at = o} => o
+    | @{found = false, at = _} => let
+            val () = stored_rejected("beyond_size", what, v)
+        in
+            0
+        end
+
 fun stored_ref(what: string, v: int): [r:int | r >= ~1] int(r) = let
     val k = airlock_int(v)
 in
@@ -190,6 +214,35 @@ in
         g := GAP(b, lo, hi, len)
 end
 
+(* The n bytes of src put at lo of the gap's buffer: the range lies inside the buffer (lo + n <= m,
+   by the caller's proof) and inside the capacity of src; a range outside the capacity of src
+   copies nothing and is reported. *)
+fun gap_copy_from{m,k,lo,n:nat | lo + n <= m}(
+    b: !BufN(m),
+    lo: int(lo),
+    src: !BufN(k),
+    n: int(n)
+): void = let
+    val room = bufn_capacity(src)
+in
+    if n <= room then
+        bufn_copy(b, lo, src, 0, n)
+    else
+        stored_rejected("past_capacity", "gap_source", n)
+end
+
+fun gap_copy_in{m,lo,n:nat | lo + n <= m}(
+    b: !BufN(m),
+    lo: int(lo),
+    src: !Buf,
+    n: int(n)
+): void = let
+    val () = buf_index_borrow(src)
+    val () = gap_copy_from(b, lo, src, n)
+in
+    buf_unindex_borrow(src)
+end
+
 (* The gap, widened so that at least n + 64 bytes are free, with src (n bytes)
    put at lo. *)
 fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
@@ -203,16 +256,15 @@ fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
     val cap = bufn_capacity(b)
     val w = max_ge(cap + cap, len + n + 64)
     val nb = bufn_make(w)
+    val cap_nb = bufn_capacity(nb)
     val () = bufn_set_len(nb, w)
     val tail = arith_sub(len, lo)
     val () = bufn_copy(nb, 0, b, 0, lo)
     val () = bufn_copy(nb, arith_sub(w, tail), b, hi, tail)
     val () = bufn_free(b)
-    val bn = buf_index_close(nb)
-    val () = buf_copy_range(bn, lo, src, 0, n)
-    val nb2 = bn_reopen(bn, w)
+    val () = gap_copy_in(nb, lo, src, n)
 in
-    GAP(nb2, lo + n, w - tail, len + n)
+    GAP(nb, lo + n, w - tail, len + n)
 end
 
 fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; n <= hi - lo}(
@@ -223,11 +275,10 @@ fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; n <= hi -
     src: !Buf,
     n: int(n)
 ): GapAt(t + n) = let
-    val bb = buf_index_close(b)
-    val () = buf_copy_range(bb, lo, src, 0, n)
-    val b2 = bn_reopen(bb, len + hi - lo)
+    val cap_b = bufn_capacity(b)
+    val () = gap_copy_in(b, lo, src, n)
 in
-    GAP(b2, lo + n, hi, len + n)
+    GAP(b, lo + n, hi, len + n)
 end
 
 (* Insert the n bytes of src at the gap (the caller moved the gap to the
@@ -286,23 +337,6 @@ fun gap_range_out{t,lo:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
                 in
                     bufn_copy(dst, arith_sub(lo, a), b, hi, arith_sub(e, lo))
                 end
-        in
-            fold@(g)
-        end
-
-fun gap_copy_ptr{t,lo:nat}(
-    g: !GapOf(t, lo),
-    src_off: int,
-    dst: ptr,
-    dst_cap: int,
-    dst_off: int,
-    n: int
-): void =
-    case+ g of
-    | @GAP(b, lo, hi, len) => let
-            val () = buf_unindex_var(b)
-            val () = buf_copy_to_ptr(b, src_off, dst, dst_cap, dst_off, n)
-            val () = bn_back(b, len + hi - lo)
         in
             fold@(g)
         end

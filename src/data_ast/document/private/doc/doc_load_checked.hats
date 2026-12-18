@@ -141,6 +141,9 @@ in
         task_box_find_in(d, tl, en, arith_add(p, 1))
 end
 
+(* The position of a task box: a byte of the text, so below its size limit. *)
+typedef BoxPos = [p:nat | p < DOC_TEXT_MAX] int(p)
+
 (* A start outside the text has no box. *)
 fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): [r:int | r >= ~1] int(r) = let
     prval () = doc_bounds(d)
@@ -157,11 +160,11 @@ end
 
 fun task_next_state(cur: int): int = task_mark_byte(task_next_mark(task_mark_of(cur)))
 
-fun replace_task_mark(d: &Doc >> Doc, pos: int, nxt: int): void = let
+fun replace_task_mark(d: &Doc >> Doc, pos: BoxPos, nxt: int): void = let
     var nb = buf_make(REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES)
     val () = buf_push(nb, nxt)
     val () = doc_set_caret_move(d, pos)
-    val () = doc_set_caret_extend(d, iadd(pos, 1))
+    val () = doc_set_caret_extend(d, arith_add(pos, 1))
     val () = doc_delete(d)
     val () = doc_insert_buf(d, nb, 1)
 in
@@ -169,7 +172,8 @@ in
 end
 
 (* The task box position and the byte in it; none when the node is not a task or has no box. *)
-fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(int, int)) = let
+fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(BoxPos, int)) = let
+    prval () = doc_bounds(d)
     val n = doc_node_count(d)
 in
     case+ node_ix(n, i0) of
@@ -186,7 +190,7 @@ in
             in
                 case+ text_ix(doc_text_len(d), pos) of
                 | @{found = false, at = _} => None_vt()
-                | @{found = true, at = q} => Some_vt(@(pos, doc_byte_at(d, q)))
+                | @{found = true, at = q} => Some_vt(@(q, doc_byte_at(d, q)))
             end
 end
 
@@ -199,28 +203,30 @@ implement doc_toggle_task(d, i0) =
             replace_task_mark(d, pos, task_next_state(cur))
         end
 
-implement column_w(avail) = let
-    val a = airlock_int(avail)
-in
-    if a < 720 then a else if a > 850 then 850 else a
-end
+implement column_w(avail) =
+    if avail < 720 then
+        avail
+    else if avail > 850 then
+        850
+    else
+        avail
 
-implement column_x(pane, avail) = iadd(pane, idiv(isub(avail, column_w(avail)), 2))
+implement column_x(pane, avail) = arith_add(pane, px_half(arith_sub(avail, column_w(avail))))
 
 implement readable_col_w(avail, lh) =
-    if ilt(avail, 720) then
+    if avail < 720 then
         avail
-    else if ile(lh, 26) then
-        imin(850, avail)
+    else if lh <= 26 then
+        min(850, avail)
     else let
-        val target = imax(850, imul(lh, 32))
-        val max_fit = imax(imin(850, avail), isub(avail, 64))
+        val target = max(850, arith_mul(lh, 32))
+        val max_fit = max(min(850, avail), arith_sub(avail, 64))
     in
-        imin(target, max_fit)
+        min(target, max_fit)
     end
 
 implement readable_col_x(pane, avail, lh) =
-    iadd(pane, idiv(isub(avail, readable_col_w(avail, lh)), 2))
+    arith_add(pane, px_half(arith_sub(avail, readable_col_w(avail, lh))))
 
 fun has_kind_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),

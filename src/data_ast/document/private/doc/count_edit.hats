@@ -38,13 +38,13 @@ fun shift_lines_inplace{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<n
     d: !DocOf(nD1, tD1),
     cur: int(c),
     n: int(nl),
-    delta: int
+    delta: DocDelta
 ): void =
     if cur >= n then
         ()
     else let
         val st = doc_line_start(d, cur)
-        val () = d_line_set(d, cur, iadd(st, delta))
+        val () = d_line_set(d, cur, arith_add(st, delta))
     in
         shift_lines_inplace(d, arith_add(cur, 1), n, delta)
     end
@@ -64,14 +64,24 @@ fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
         copy_keep_lines(d, dst, arith_add(cur, 1), n)
     end
 
+(* The line index of a scan: at most the lines before it plus one per byte scanned, so it stays
+   below LINE_SCAN_MAX (a sum of two limits, a size). *)
+stadef LINE_SCAN_MAX = 1342177278
+stadef LINE_COPY_MAX = 1610612733
+
 (* Every newline at j in [j, en), j < en, starts a line at j + 1: its word goes to cur_idx. *)
-fun scan_add_edit_nls_in{n,t:nat}{e:nat | e <= t}{j:nat | j < e} .<e-j>. (
+fun scan_add_edit_nls_in
+    {n,t:nat}
+    {e:nat | e <= t}
+    {j,c:nat | j < e; c + e - j <= LINE_SCAN_MAX}
+    .<e-j>.
+(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     dst: &Buf >> _,
-    cur_idx: int
-): int = let
+    cur_idx: int(c)
+): [r:nat | r <= c + e - j] int(r) = let
     prval () = doc_bounds(d)
     val b = doc_byte_at(d, j)
     val j1 = arith_add(j, 1)
@@ -80,42 +90,46 @@ in
         val () = word_store(dst, cur_idx, j1)
     in
         if j1 < en then
-            scan_add_edit_nls_in(d, j1, en, dst, iadd(cur_idx, 1))
+            scan_add_edit_nls_in(d, j1, en, dst, arith_add(cur_idx, 1))
         else
-            iadd(cur_idx, 1)
+            arith_add(cur_idx, 1)
     end else if j1 < en then
         scan_add_edit_nls_in(d, j1, en, dst, cur_idx)
     else
         cur_idx
 end
 
-fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
+fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c:nat | c + e <= LINE_SCAN_MAX}(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e),
     dst: &Buf >> _,
-    cur_idx: int
-): int =
+    cur_idx: int(c)
+): [r:nat | r <= c + e] int(r) =
     if j < en then
         scan_add_edit_nls_in(d, j, en, dst, cur_idx)
     else
         cur_idx
 
-fun copy_tail_shifted{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>. (
+fun copy_tail_shifted
+    {nD1,tD1:nat}
+    {c,nl,ci:nat | c <= nl; nl <= DOC_LINE_MAX; ci + nl - c <= LINE_COPY_MAX}
+    .<nl-c>.
+(
     d: !DocOf(nD1, tD1),
     cur: int(c),
     n: int(nl),
     dst: &Buf >> _,
-    cur_idx: int,
-    delta: int
+    cur_idx: int(ci),
+    delta: DocDelta
 ): void =
     if cur >= n then
         ()
     else let
         val st = doc_line_start(d, cur)
-        val () = word_store(dst, cur_idx, iadd(st, delta))
+        val () = word_store(dst, cur_idx, arith_add(st, delta))
     in
-        copy_tail_shifted(d, arith_add(cur, 1), n, dst, iadd(cur_idx, 1), delta)
+        copy_tail_shifted(d, arith_add(cur, 1), n, dst, arith_add(cur_idx, 1), delta)
     end
 
 (* The lines [keep, tail) are replaced: keep <= tail <= old_n. *)
@@ -131,10 +145,11 @@ fun lines_apply_splice
     tail: int(l),
     old_n: int(nl),
     added: int(ad),
-    delta: int,
+    delta: DocDelta,
     at: int(a),
     en: int(e)
 ): void = let
+    prval () = doc_bounds(d)
     val deleted = arith_sub(tail, keep)
     val new_n = arith_sub(arith_add(old_n, added), deleted)
 in
@@ -150,20 +165,20 @@ in
         lines_outside_capacity()
 end
 
-fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat}{nl:pos | nl <= DOC_LINE_MAX}(
+fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat | a <= t}{nl:pos | nl <= DOC_LINE_MAX}(
     d: !DocOf(n, t),
     old_n: int(nl),
     at: int(a),
-    oldlen: int,
-    newlen: int,
+    oldlen: Sz,
+    newlen: Sz,
     en: int(e)
 ): void = let
-    val delta = isub(newlen, oldlen)
+    prval () = doc_bounds(d)
+    val delta = arith_sub(newlen, oldlen)
     val l0 = line_of_n(d, old_n, at)
     val keep = find_keep_lines(d, at, l0, old_n)
-    val max_del = iadd(at, oldlen)
+    val max_del = arith_add(at, oldlen)
     val tail = find_tail_line(d, max_del, keep, old_n)
-    prval () = doc_bounds(d)
     val added = count_edit_nls(d, at, en)
     val deleted = arith_sub(tail, keep)
 in
@@ -186,7 +201,7 @@ in
     else let
         val t1 = doc_text_len(d) + 1
     in
-        case+ text_ix(t1, iadd(at, newlen)) of
+        case+ text_ix(t1, arith_add(at, newlen)) of
         | @{found = false, at = _} => rebuild_lines(d)
         | @{found = true, at = e} =>
             case+ text_ix(t1, at) of

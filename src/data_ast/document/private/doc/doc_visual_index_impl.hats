@@ -22,7 +22,7 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; i <= n} .<n-i>. (
         val reach = doc_node_top_at(d, i) + doc_node_extent_at(d, i)
     in
         if reach <= llint_of_int(VISUAL_BOTTOM_MAX) then let
-            val bottom = imax(previous, int_of_llint(reach))
+            val bottom = max(previous, int_of_llint(reach))
             val () = bufn_set32(data, base + i, bottom)
         in
             visual_prefix(d, data, nn, base, i + 1, bottom)
@@ -52,7 +52,7 @@ end
 
 fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: VisualRows): VisualRows = let
     val+ VisualRows(t, m, l, data, n, k, plans) = rows
-    val words = iadd(imul(n, VISUAL_ROW_WORDS), doc_nnodes(d))
+    val words = arith_add(arith_mul(n, VISUAL_ROW_WORDS), doc_nnodes(d))
 in
     if igt(words, 268435455) then
         visual_index_capacity(rows)
@@ -81,14 +81,24 @@ in
     doc_visual_put(d, updated)
 end
 
-fun bottom_at{c:nat}(data: !BufN(c), at: int): @{found = bool, value = int} = let
+(* The index words of the rows start at word base: the word of node index is base + index, a word
+   of the table when 4 * (base + index) + 4 <= len; a node index past 2^28 words is no word. *)
+fun bottom_at{c:nat}(data: !BufN(c), base: int, index: int): @{found = bool, value = int} = let
     val len = bufn_len(data)
-    val [a:int] a = airlock_int(at)
+    val word = (
+        case+ text_ix(268435456, index) of
+        | @{found = false, at = _} => ~1
+        | @{found = true, at = i} =>
+            case+ text_ix(268435456, base) of
+            | @{found = false, at = _} => ~1
+            | @{found = true, at = bs} => arith_add(bs, i)
+    ): [w:int | ~1 <= w; w <= 536870911] int(w)
 in
-    if a < 0 then
-        @{found = false, value = 0}
-    else if 4 * a + 4 <= len then
-        @{found = true, value = bufn_get32(data, a)}
+    if word >= 0 then
+        if 4 * word + 4 <= len then
+            @{found = true, value = bufn_get32(data, word)}
+        else
+            @{found = false, value = 0}
     else
         @{found = false, value = 0}
 end
@@ -101,9 +111,9 @@ fun visual_bottom{b:bool}(
     | None_vt() => @{found = false, value = 0}
     | Some_vt(rows) => let
             val+ @VisualRows(t, m, l, data, n, k, plans) = rows
-            val at = iadd(imul(n, VISUAL_ROW_WORDS), index)
+            val base = arith_mul(n, VISUAL_ROW_WORDS)
             val () = buf_index_var(data)
-            val r = bottom_at(data, at)
+            val r = bottom_at(data, base, index)
             val () = buf_unindex_var(data)
             prval () = fold@(rows)
         in

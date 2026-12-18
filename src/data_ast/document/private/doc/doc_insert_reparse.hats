@@ -1,4 +1,4 @@
-fun doc_insert_reparse(d: &Doc >> Doc, at: int, n: int): void = let
+fun doc_insert_reparse(d: &Doc >> Doc, at: Sz, n: Sz): void = let
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)
@@ -111,8 +111,8 @@ fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int): bool =
 
 implement doc_delete_range(d, start, finish) = let
     (* clamp: the delete start is clipped to the text window [0, length] *)
-    val a = imax(0, imin(doc_text_len(d), start))
-    val b = imax(a, imin(doc_text_len(d), finish))
+    val a = max(0, min(doc_text_len(d), start))
+    val b = max(a, min(doc_text_len(d), finish))
 in
     if igt(b, a) then let
         val () = doc_record(d, OpBreak)
@@ -310,5 +310,5 @@ fun next_line_target{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
     val stop = drop_last(d, st, line_finish(d, n, i), CHAR_LF)
     val cps = doc_codepoints(d, st, stop)
 in
-    doc_advance_cps(d, st, stop, imin(cps, col))
+    doc_advance_cps(d, st, stop, min(cps, col))
 end

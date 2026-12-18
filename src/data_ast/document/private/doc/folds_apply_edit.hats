@@ -79,7 +79,7 @@ fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(
             n
         end
 
-fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Sz =
     case+ d of
     | @DOC(s) => let
             val v = s.span
@@ -127,7 +127,7 @@ fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)): void =
             fold@(d)
         end
 
-fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: int): void =
+fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz): void =
     case+ d of
     | @DOC(s) => let
             val () = s.span := v
@@ -231,9 +231,6 @@ implement doc_byte_at(d, p) =
             fold@(d);
             v
         end
-
-fun copy_bytes_forward(src: !Buf, so: int, dst: !Buf, dst0: int, n: int): void =
-    buf_copy_range(dst, dst0, src, so, n)
 
 (* Move the gap to a position of the text. The text length is kept, so the owner keeps its
    type. *)

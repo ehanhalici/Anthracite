@@ -286,7 +286,7 @@ implement doc_clear_nodes(d) =
     case+ d of
     | @DOC(s) => let
             val () = buf_clear(s.anchors)
-            val () = s.parse_generation := iadd(s.parse_generation, 1)
+            val () = s.parse_generation := counter_next(s.parse_generation)
             val () = s.parse_status := PARSE_OK
             val () = s.span_from := 0
             val () = nodes_clear(s.nodes)
@@ -300,7 +300,7 @@ implement is_delimited_block(k) =
 implement doc_node_fold_body_start_at(d, i) = let
     val st = doc_node_start_at(d, i)
     val line = doc_line_of(d, st)
-    val next_line = iadd(line, 1)
+    val next_line = arith_add(line, 1)
 in
     if ilt(next_line, doc_nlines(d)) then
         doc_line_start(d, next_line)
@@ -386,7 +386,7 @@ fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
         val fl = doc_node_flags_at(d, i)
         val new_fl = (
             if ine(iand(fl, FL_FOLDABLE), 0) then
-                isub(fl, FL_FOLDABLE)
+                land_not_int(fl, FL_FOLDABLE)
             else
                 fl
         )

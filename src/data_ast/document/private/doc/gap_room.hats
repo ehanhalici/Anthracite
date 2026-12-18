@@ -1,3 +1,17 @@
+(* A buffer of at least want bytes that begins with the bytes of the layout table. *)
+fun layout_grown{k:pos}(lay: &Buf >> Buf, want: int(k)): Buf = let
+    var fresh = buf_make(want)
+    val () = buf_index_var(lay)
+    val () = buf_index_var(fresh)
+    val used = bufn_capacity(lay)
+    val () = bufn_reserve(fresh, used)
+    val () = bufn_copy(fresh, 0, lay, 0, used)
+    val () = buf_unindex_var(fresh)
+    val () = buf_unindex_var(lay)
+in
+    fresh
+end
+
 fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)): void =
     case+ d of
     | @DOC(s) => let
@@ -7,8 +21,7 @@ fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)
                 fold@(d)
             else let
                 val want = max(need, arith_mul(cap, 2))
-                val fresh = buf_make(want)
-                val () = copy_bytes_forward(s.lay, 0, fresh, 0, cap)
+                val fresh = layout_grown(s.lay, want)
                 val old = s.lay
                 val () = s.lay := fresh
                 val () = fold@(d)
@@ -21,14 +34,14 @@ fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)
    count, which is the table's logical length / 4) has no start: 0, as the
    interface documents. The word is read under 4*i + 4 <= the logical length,
    which the owner type bounds by the capacity. *)
-fun line_word_in{c:nat}(lines: !BufN(c), i: int): [s:nat] int(s) = let
+fun line_word_in{c:nat}(lines: !BufN(c), i: int): Sz = let
     val m = bufn_len(lines)
     val [k:int] k = airlock_int(i)
 in
     if k < 0 then
         0
     else if 4 * k + 4 <= m then
-        stored_nat("line_start", bufn_get32(lines, k))
+        stored_size("line_start", bufn_get32(lines, k))
     else
         0
 end
@@ -226,7 +239,7 @@ fun line_forward{nD1,tD1:nat}{l,nl:nat | l < nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     n: int(nl),
     line: int(l),
     off: int
-): [r:nat] int(r) = let
+): [r:nat | r < nl] int(r) = let
     val next = arith_add(line, 1)
 in
     if next >= n then

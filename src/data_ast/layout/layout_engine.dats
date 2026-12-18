@@ -17,9 +17,13 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_ast/layout/layout_inline.sats"
 #include "data_ast/layout/layout_gate.hats"
 #include "foundation/quotient.hats"
+#include "data_ast/span_last_byte.hats"
 staload "data_ast/document/doc_layout_cache.sats"
 staload "data_ast/document/doc_layout_input.sats"
 staload "data_ast/document/doc_visual.sats"
+
+(* A line of the table, or the count of lines: the walk may step one past the last. *)
+typedef LineNo = [l:nat | l <= DOC_LINE_MAX] int(l)
 
 macdef MATH_BLOCK_PADDING_PIXELS = 12
 (* The row of a list item's marker, which its embed is placed below. *)
@@ -82,15 +86,15 @@ end
    or past the text) has no bytes to wrap: the line is one row. *)
 fun line_source_rows{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: LineNo,
     wc: WrapCols
 ): [r:pos | r <= DOC_PX_ROWS] int(r) = let
     prval () = doc_bounds(d)
     val t = doc_text_len(d)
     val [s:int] st = doc_line_start(d, line)
     val [e:int] en = (
-        if iadd(line, 1) < doc_nlines(d) then
-            doc_line_start(d, iadd(line, 1))
+        if arith_add(line, 1) < doc_nlines(d) then
+            doc_line_start(d, arith_add(line, 1))
         else
             t
     ): [e:nat] int(e)
@@ -141,9 +145,9 @@ fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int):
     | @{found = false, at = _} => n
     | @{found = true, at = c} => advance_node_cursor_at(d, n, c, st)
 
-fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: int): int =
-    if ilt(iadd(line, 1), doc_nlines(d)) then
-        doc_line_start(d, iadd(line, 1))
+fun line_end_of{n,t:nat}(d: !DocOf(n, t), line: LineNo): int =
+    if arith_add(line, 1) < doc_nlines(d) then
+        doc_line_start(d, arith_add(line, 1))
     else
         doc_text_len(d)
 
@@ -421,14 +425,14 @@ end
    triple, the flag's index the condition, so a line costs no allocation. *)
 fun line_span{nD1,tD1:nat}{b:nat | b <= tD1}(
     d: !DocOf(nD1, tD1),
-    line: int,
+    line: LineNo,
     b: int(b)
 ): [s,e:int] @(bool(b <= s && s <= e && e <= tD1), int(s), int(e)) = let
     val t = doc_text_len(d)
     val [s:int] st = doc_line_start(d, line)
     val [e:int] en = (
-        if iadd(line, 1) < doc_nlines(d) then
-            doc_line_start(d, iadd(line, 1))
+        if arith_add(line, 1) < doc_nlines(d) then
+            doc_line_start(d, arith_add(line, 1))
         else
             t
     ): [e:nat] int(e)
@@ -457,7 +461,7 @@ fun docpx_max(): llint(DOC_PX_MAX) =
    y < 2^60 (b < 2^30, DOC_LINE_MAX < 2^28). *)
 fun assign_lines_left
     {n,t:nat}
-    {k:nat | k <= DOC_LINE_MAX}
+    {k,l:nat | k <= DOC_LINE_MAX; l + k <= DOC_LINE_MAX}
     {b:nat | b <= t}
     {v:nat | v <= WALK(b,k)}
     {h:nat | h <= PX_SUM_MAX}
@@ -466,7 +470,7 @@ fun assign_lines_left
     left: int(k),
     d: !DocOf(n, t),
     lh: int(h),
-    line: int,
+    line: int(l),
     b: int(b),
     y: llint(v),
     is_read: int,
@@ -489,7 +493,7 @@ in
                 arith_sub(left, 1),
                 d,
                 lh,
-                iadd(line, 1),
+                arith_add(line, 1),
                 en,
                 llint_add(y, step),
                 is_read,
@@ -514,7 +518,7 @@ in
                 arith_sub(left, 1),
                 d,
                 lh,
-                iadd(line, 1),
+                arith_add(line, 1),
                 b,
                 llint_add(y, step),
                 is_read,
@@ -549,7 +553,7 @@ fun stamp_height{n,t:nat}{i:nat | i < n}(
         ()
     else let
         val finish =
-            doc_line_from(d, first, imax(doc_node_start_at(d, i), isub(doc_node_end_at(d, i), 1)))
+            doc_line_from(d, first, span_last_byte(doc_node_start_at(d, i), doc_node_end_at(d, i)))
         val height = llint_sub(
             llint_add(doc_line_top(d, finish), doc_line_extent(d, finish)),
             doc_line_top(d, first)
@@ -577,7 +581,7 @@ fun stamp_y{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     wc: WrapCols,
     i: int(i),
     k: NodeKind,
-    line: int
+    line: LineNo
 ): DocPx = let
     val ly = doc_line_top(d, line)
     val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
@@ -611,7 +615,7 @@ fun stamp_node{n,t:nat}{i:nat | i < n}{h:nat | h <= PX_SUM_MAX}(
     is_read: int,
     wc: WrapCols,
     i: int(i),
-    line: int
+    line: LineNo
 ): void = let
     val k = doc_node_kind_at(d, i)
     val () = doc_layout_store_node_top(d, i, stamp_y(d, lh, is_read, wc, i, k, line))
@@ -643,7 +647,7 @@ fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
    bound of the layout walk (assign_lines_left). *)
 fun fill_liney_left
     {nD1,tD1:nat}
-    {k:nat | k <= DOC_LINE_MAX}
+    {k,l:nat | k <= DOC_LINE_MAX; l + k <= DOC_LINE_MAX}
     {b:nat | b <= tD1}
     {v:nat | v <= WALK(b,k)}
     {h:nat | h <= PX_SUM_MAX}
@@ -651,7 +655,7 @@ fun fill_liney_left
 (
     left: int(k),
     d: !DocOf(nD1, tD1),
-    i: int,
+    i: int(l),
     lh: int(h),
     b: int(b),
     y: llint(v),
@@ -668,12 +672,12 @@ in
             val step = rows_times_lh(line_rows_in(d, i, st, en, wc), lh)
             val () = doc_layout_store_line_px(d, i, y, step)
         in
-            fill_liney_left(arith_sub(left, 1), d, iadd(i, 1), lh, en, llint_add(y, step), wc)
+            fill_liney_left(arith_sub(left, 1), d, arith_add(i, 1), lh, en, llint_add(y, step), wc)
         end else let
             val step = rows_times_lh(1, lh)
             val () = doc_layout_store_line_px(d, i, y, step)
         in
-            fill_liney_left(arith_sub(left, 1), d, iadd(i, 1), lh, b, llint_add(y, step), wc)
+            fill_liney_left(arith_sub(left, 1), d, arith_add(i, 1), lh, b, llint_add(y, step), wc)
         end
     end
 end
@@ -711,7 +715,7 @@ fun line_restep{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     lh: int(h),
     is_read: int,
     wc: WrapCols,
-    line: int,
+    line: LineNo,
     cur: &int >> _
 ): DocPx = let
     prval () = doc_bounds(d)
@@ -750,7 +754,13 @@ end
    document version unchanged: node visibility and widget heights are as the
    last full layout left them, so only those line steps, the y of every later
    line, and nodes reaching past the first changed line need recomputing. *)
-fun restep{nD1,tD1:nat}{l,e:int | l <= e + 1}{h:nat | h <= PX_SUM_MAX} .<e+1-l>. (
+fun restep
+    {nD1,tD1:nat}
+    {l:nat}
+    {e:int | l <= e + 1; e < DOC_LINE_MAX}
+    {h:nat | h <= PX_SUM_MAX}
+    .<e+1-l>.
+(
     d: !DocOf(nD1, tD1),
     lh: int(h),
     is_read: int,
@@ -1037,16 +1047,19 @@ in
         ()
 end
 
-(* The y of every line from `line` on, after the steps before it: the document height. A line
-   past the table has no lines to move: the height is the end of the line before it. *)
-fun reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): Reflowed = let
-    val nlines = doc_nlines(d)
-    val l = index_below(nlines, line)
+(* The line right after the last one (the only line past the table that has a line before it in the
+   table) is the end of the last line; every other line outside the table (negative, or further
+   past) has no line before it in the table, so the height is 0 as the line geometry reads it. *)
+fun reflow_past{nD1,tD1:nat}{n:nat | n <= DOC_LINE_MAX}(
+    d: !DocOf(nD1, tD1),
+    nlines: int(n),
+    line: int
+): Reflowed = let
+    val after = index_below(arith_add(nlines, 1), line)
 in
-    if l >= 0 then
-        reflow_at(d, nlines, l)
-    else if igt(line, 0) then let
-        val y = llint_add(doc_line_top(d, isub(line, 1)), doc_line_extent(d, isub(line, 1)))
+    if after >= 1 then let
+        val y =
+            llint_add(doc_line_top(d, arith_sub(after, 1)), doc_line_extent(d, arith_sub(after, 1)))
     in
         if y <= docpx_max() then
             ReflowedTo(y)
@@ -1057,6 +1070,18 @@ in
         end
     end else
         ReflowedTo(llint_of_int(0))
+end
+
+(* The y of every line from `line` on, after the steps before it: the document height. A line
+   past the table has no lines to move: the height is the end of the line before it. *)
+fun reflow_from{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): Reflowed = let
+    val nlines = doc_nlines(d)
+    val l = index_below(nlines, line)
+in
+    if l >= 0 then
+        reflow_at(d, nlines, l)
+    else
+        reflow_past(d, nlines, line)
 end
 
 (* Text edits since the cached layout changed lines [first, last] only (doc_layout_edited): those
@@ -1082,7 +1107,7 @@ fun layout_edited{nD1,tD1:nat}{h:nat | h <= PX_SUM_MAX}(
     val () = restep_lines(d, lh, is_read, wc, rows_first, rows_last)
     val from =
         if ige(rows_first, 0) then
-            imin(edited.first, rows_first)
+            min(edited.first, rows_first)
         else
             edited.first
 in
@@ -1138,7 +1163,7 @@ fun layout_laid{nD1,tD1:nat}(
     val [h:int] lh = (if line_height < 8 then 8 else line_height): PxSumNat
     val version = doc_layout_version(d)
     val wrap = doc_wrap_cols(colw)
-    val key = iadd(lh, imul(wrap, 1000))
+    val key = arith_add(lh, arith_mul(wrap, 1000))
 in
     if doc_layout_cache_match(d, version, key, is_read) then
         layout_cached(d, lh, is_read, colw, version, key, wrap)

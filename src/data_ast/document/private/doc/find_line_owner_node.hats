@@ -72,7 +72,7 @@ fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n
             val fl = doc_node_flags_at(d, k)
             val new_fl = (
                 if ieq(iand(fl, FL_FOLDABLE), 0) then
-                    iadd(fl, FL_FOLDABLE)
+                    lor_int(fl, FL_FOLDABLE)
                 else
                     fl
             )
@@ -274,8 +274,8 @@ implement doc_layout_ast_prepare_lines(d, line_height, first, last) = let
             doc_compute_foldability(d)
     val from = doc_line_start(d, first)
     val upto =
-        if ilt(iadd(last, 1), doc_nlines(d)) then
-            doc_line_start(d, iadd(last, 1))
+        if arith_add(last, 1) < doc_nlines(d) then
+            doc_line_start(d, arith_add(last, 1))
         else
             doc_text_len(d)
 in

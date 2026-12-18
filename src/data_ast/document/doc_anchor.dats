@@ -3,6 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 #include "foundation/ascii_scan.hats"
+#include "data_ast/span_last_byte.hats"
 staload "mem.sats"
 staload "airlock.sats"
 staload "data_ast/document/doc.sats"
@@ -26,11 +27,14 @@ typedef AnchorEntry = @{
     target = AnchorTarget
 }
 
+(* The line of the last paragraph seen, or ~2 before the first. *)
+typedef RunLine = [l:int | ~2 <= l; l < DOC_LINE_MAX] int(l)
+
 typedef ParagraphRun = @{
     parent = int,
     start = int,
     finish = int,
-    line = int
+    line = RunLine
 }
 
 (* Scan back from finish <= t while the byte before it is whitespace / an id
@@ -99,7 +103,11 @@ fun marker_valid{n,t:nat}{s:int}{e,l:nat | l <= e; e <= t}(
     end
 
 (* start is a line start (a natural, doc_line_start). *)
-fun line_marker{n,t:nat}{s:nat}(d: !DocOf(n, t), start: int(s), finish: int): @(int, int) = let
+fun line_marker{n,t:nat}{s:nat}(
+    d: !DocOf(n, t),
+    start: int(s),
+    finish: int
+): @([m:int | ~1 <= m; m <= t] int(m), int) = let
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl + 1, finish) of
@@ -200,13 +208,13 @@ fun paragraph_extend{n,t:nat}{i:nat | i < n}(
         val finish = doc_node_end_at(d, node)
         val parent = doc_node_parent_at(d, node)
         val line = doc_line_of(d, start)
-        val connected = ieq(parent, run.parent) andalso ieq(line, iadd(run.line, 1))
+        val connected = ieq(parent, run.parent) andalso ieq(line, arith_add(run.line, 1))
     in
         run := @{
             parent = parent,
             start = if connected then run.start else start,
             finish = finish,
-            line = doc_line_of(d, imax(start, isub(finish, 1)))
+            line = doc_line_of(d, span_last_byte(start, finish))
         }
     end
 
@@ -290,7 +298,7 @@ fun owner_choose{n,t:nat}{c,k:nat | 4 * k <= c}{i:nat | i <= k} .<k-i>. (
                         marker,
                         i + 1,
                         if ige(candidate, rank) then node else best,
-                        imax(rank, candidate)
+                        max(rank, candidate)
                     )
             end
     end
@@ -333,7 +341,7 @@ in
                     if igt(content, start) then
                         marker
                     else
-                        isub(trim_end(d, 0, s), 1)
+                        arith_sub(trim_end(d, 0, s), 1)
                 val () = owner_advance_from(d, nn, stack, cursor, point, run)
                 val length = stack_len(stack)
                 val () = stack_trim(d, nn, stack, point, length)
@@ -406,6 +414,7 @@ fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. 
     if line >= n then
         ()
     else let
+        prval () = doc_bounds(d)
         val next = arith_add(line, 1)
         val start = doc_line_start(d, line)
         val finish =
@@ -425,7 +434,7 @@ fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. 
                         index,
                         @{
                             kind = ANCHOR_BLOCK,
-                            labelStart = iadd(marker, 1),
+                            labelStart = arith_add(marker, 1),
                             labelFinish = labelFinish,
                             target = target
                         }
@@ -457,7 +466,7 @@ fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
                         val target: AnchorTarget = @{
                             found = true,
                             start = doc_node_start_at(d, i),
-                            finish = imax(doc_node_end_at(d, i), doc_node_fold_end_at(d, i)),
+                            finish = max(doc_node_end_at(d, i), doc_node_fold_end_at(d, i)),
                             marker = doc_node_start_at(d, i)
                         }
                     in
