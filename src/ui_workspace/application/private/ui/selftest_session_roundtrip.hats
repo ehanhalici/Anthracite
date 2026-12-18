@@ -394,12 +394,13 @@ fun chk_var_rows_m{n,j:nat | n + j <= SZ_MAX} .<n>. (
         val lbl = menu_var_label(mv, i)
         val tw = font_width(fnt, r, c_str_ptr(lbl), c_strlen(lbl))
         val has_sub = not(is_sub_none(menu_var_submenu(mv, i)))
-        val pr =
+        val pr = (
             if has_sub then
                 UI_MENU_SUB_PAD_R
             else
                 UI_MENU_PAD_R
-        val fits = ile(iadd(UI_MENU_PAD_L, iadd(tw, pr)), mw)
+        ): PxNat
+        val fits = ile(arith_add(UI_MENU_PAD_L, arith_add(tw, pr)), mw)
         val ry = arith_add(40, menu_var_row_y(mv, i))
         val mid_y = arith_add(ry, arith_ndiv(UI_MENU_ITEM_HEIGHT, 2))
         val hit_ok = ieq(menu_hit_root(mv, 40, 40, mw, 50, mid_y), i)
@@ -522,10 +523,11 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
                     else
                         0
             in
-                ile(iadd(fw, ell_w), text_w)
+                sum_at_most(fw, ell_w, text_w)
             end else
                 true
-        val sep_ok = ile(iadd(8, text_w), isub(tw, 22))
+        (* 8 + text_w <= tw - 22 *)
+        val sep_ok = sum_at_most(text_w, 30, tw)
     in
         if fit_ok andalso sep_ok then
             chk_tabs_width_m(rem - 1, fnt, r)
@@ -538,7 +540,7 @@ fun chk_span_proof_one{bw,pl,pr:nat}(bw: int(bw), pl: int(pl), pr: int(pr)): boo
     prval SpanFits() = pf_span
     val dx = ui_align_in_span_of(cw, cw, On)
 in
-    ige(off, 0) andalso ige(cw, 0) andalso ile(iadd(off, cw), bw) andalso ieq(dx, 0)
+    ige(off, 0) andalso ige(cw, 0) andalso sum_at_most(off, cw, bw) andalso ieq(dx, 0)
 end
 
 fun selftest_ui_containment_px(fnt: !Font, r: !Rend, px: int): bool = let

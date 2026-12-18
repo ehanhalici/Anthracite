@@ -63,7 +63,7 @@ in
 end
 
 fun fit_inside(x: int, y: int, dw: int, dh: int, w: PxPos, h: PxPos): bool =
-    ige(x, 0) andalso ige(y, 0) andalso ile(iadd(x, dw), w) andalso ile(iadd(y, dh), h)
+    ige(x, 0) andalso ige(y, 0) andalso sum_at_most(x, dw, w) andalso sum_at_most(y, dh, h)
 
 fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px: int): bool = let
     val right = arith_add(g.mx, g.dw)
@@ -84,14 +84,14 @@ fun fit_settings_geo(f: !Font, r: !Rend, g: SettingsGeo, w: PxPos, h: PxPos, px:
     )
     val content = fit_check(ige(g.ch, arith_mul(g.row_h, 3)), "settings_content", w, h, px)
     val control = fit_check(
-        ige(isub(step_minus_x(g), g.cx), fit_text(f, r, "Kaydetme öncesi bekleme")),
+        gap_at_least(step_minus_x(g), g.cx, fit_text(f, r, "Kaydetme öncesi bekleme")),
         "settings_control",
         w,
         h,
         px
     )
     val slider =
-        fit_check(ile(iadd(g.cx, settings_slider_w(g)), right), "settings_slider", w, h, px)
+        fit_check(sum_at_most(g.cx, settings_slider_w(g), right), "settings_slider", w, h, px)
     val close = fit_check(ile(arith_add(g.close_x, g.btn_h), right), "settings_close", w, h, px)
 in
     inside andalso rows andalso labels andalso content andalso control andalso slider andalso close
@@ -120,7 +120,7 @@ fun fit_merge_geo(f: !Font, r: !Rend, g: MergeGeo, w: PxPos, h: PxPos, px: int):
     val room =
         fit_check(ige(g.col_w, fit_text(f, r, "0123456789ab")), "merge_column_text", w, h, px)
     val heads = fit_check(
-        ige(g.col_w, iadd(fit_text(f, r, "Dışarıdaki"), arith_mul(MERGE_LINE_PAD, 2))),
+        sum_at_most(fit_text(f, r, "Dışarıdaki"), arith_mul(MERGE_LINE_PAD, 2), g.col_w),
         "merge_heading",
         w,
         h,

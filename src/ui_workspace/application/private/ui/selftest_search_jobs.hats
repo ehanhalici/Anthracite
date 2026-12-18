@@ -134,9 +134,9 @@ fun selftest_search_click(pf: !Ingress | s: &App_record >> _, f: !Font, r: !Rend
             in
                 scroll > 0LL
                     andalso ieq(doc_line_of(doc, doc_caret(doc)), line)
-                    andalso ieq(isub(doc_caret(doc), doc_line_start(doc, line)), col)
+                    andalso gap_is(doc_caret(doc), doc_line_start(doc, line), col)
                     andalso ieq(f_line, line)
-                    andalso ieq(isub(fen, fst), 6)
+                    andalso gap_is(fen, fst, 6)
             end
     val timed = search_flash_wait(ingress_now(pf | ), s.flash_until_ns) > 0
 in

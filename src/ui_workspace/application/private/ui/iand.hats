@@ -4,6 +4,20 @@ fun iand(a: int, n: int): int = anth_iand(a, n)
 fun before_edge(p: int, a: int, w: int): bool =
     llint_of_any_int(p) < llint_add(llint_of_any_int(a), llint_of_any_int(w))
 
+(* a + b < c, a + b <= c, a - b >= c and a - b = c, taken in 64 bits (a sum or difference of two ints
+   may pass the int range). *)
+fun sum_below(a: int, b: int, c: int): bool =
+    llint_add(llint_of_any_int(a), llint_of_any_int(b)) < llint_of_any_int(c)
+
+fun sum_at_most(a: int, b: int, c: int): bool =
+    llint_add(llint_of_any_int(a), llint_of_any_int(b)) <= llint_of_any_int(c)
+
+fun gap_at_least(a: int, b: int, c: int): bool =
+    llint_sub(llint_of_any_int(a), llint_of_any_int(b)) >= llint_of_any_int(c)
+
+fun gap_is(a: int, b: int, c: int): bool =
+    llint_sub(llint_of_any_int(a), llint_of_any_int(b)) = llint_of_any_int(c)
+
 (* (x, y) lies in the w by h rectangle at (rx, ry); its right and bottom edges are outside. *)
 fun in_rect(x: int, y: int, rx: int, ry: int, w: int, h: int): bool =
     ige(x, rx) andalso before_edge(x, rx, w) andalso ige(y, ry) andalso before_edge(y, ry, h)

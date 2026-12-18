@@ -12,7 +12,7 @@ fun selftest_gutter_arrow(pf: !Ingress | r: !Rend): int = let
         else
             0
     val ok2 =
-        if ilt(iadd(arr_x, aw), colx) andalso ige(isub(arr_x, num_end), 6) then
+        if sum_below(arr_x, aw, colx) andalso gap_at_least(arr_x, num_end, 6) then
             1
         else
             0
@@ -356,7 +356,7 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
         if native
             andalso ige(ii, 0)
             andalso igt(ih, 8)
-            andalso height >= llint_of_any_int(iadd(iy, ih))
+            andalso height >= llint_add(llint_of_any_int(iy), llint_of_any_int(ih))
             andalso ieq(checks, 1)
         then
             1
