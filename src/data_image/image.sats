@@ -18,6 +18,6 @@ fun image_width(im: !Image): [w:nat | w <= IMAGE_SIDE_MAX] int(w)
 fun image_height(im: !Image): [h:nat | h <= IMAGE_SIDE_MAX] int(h)
 fun img_upload(im: !Image, r: !Rend): uint
 (* 1 when the pixels were resampled to target_w x target_h, 0 for an empty image or a size below 1 (logged when negative). *)
-fun img_resize(im: !Image, target_w: int, target_h: int): [r:nat | r <= 1] int(r)
+fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)): [r:nat | r <= 1] int(r)
 (* 1 when every image self-test check passed, else 0. *)
 fun img_selftest(): [r:nat | r <= 1] int(r)

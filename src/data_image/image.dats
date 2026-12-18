@@ -498,10 +498,7 @@ fun img_present(im: !Image): [r:nat | r <= 1] int(r) =
 
 (* The gate of the public sizes: a target below one pixel or above IMAGE_SIDE_MAX, or an empty
    image, resizes nothing. *)
-implement img_resize(im, tw, th) = let
-    val [w2:int] w2 = airlock_int(tw)
-    val [h2:int] h2 = airlock_int(th)
-in
+implement img_resize(im, w2, h2) =
     if w2 < 1 then
         0
     else if h2 < 1 then
@@ -516,7 +513,6 @@ in
     in
         r
     end
-end
 
 (* The byte at i of the stored pixels, or ~1 outside them. *)
 fun pix_byte_of{i:nat}(p: !ImagePix, i: int(i)): [v:int | ~1 <= v; v < 256] int(v) =
