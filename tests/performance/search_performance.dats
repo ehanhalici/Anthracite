@@ -80,7 +80,7 @@ fun repeat{n:nat} .<n>. (pf: !Ingress | left: int(n), vault: !Buf, query: !Buf, 
     else let
         val () = run_once(pf | vault, query, index)
     in
-        repeat(pf | left - 1, vault, query, iadd(index, 1))
+        repeat(pf | left - 1, vault, query, index + 1)
     end
 
 fun repeat_checked(pf: !Ingress | count: int, vault: !Buf, query: !Buf): void = let
@@ -100,12 +100,13 @@ fun main_with(pf: !Ingress | ): void =
         exit(2)
     else let
         val () = performance_runtime_init()
-        val requested =
+        val requested = (
             if c_argc() = 4 then
                 c_atoi(c_argv(3))
             else
                 DEFAULT_REPEAT
-        val count = imin(MAX_REPEAT, requested)
+        ): int
+        val count = min(MAX_REPEAT, requested)
         var vault = buf_make(0)
         var query = buf_make(0)
         val () = buffer_append_string(vault, c_argv(1))
@@ -123,7 +124,7 @@ fun main_with(pf: !Ingress | ): void =
             " live_after=",
             after,
             " live_delta=",
-            isub(after, before)
+            after - before
         )
         val () = performance_enable(0)
         val () = buf_free(vault)

@@ -124,7 +124,7 @@ macdef TAG_SCROLL = 5
 macdef TAG_BACKGROUND = 6
 macdef TAG_TYPE = 7
 
-fun view_height(): int = isub(VIEW_HEIGHT_PIXELS, UI_TOPBAR_HEIGHT)
+fun view_height(): int = VIEW_HEIGHT_PIXELS - UI_TOPBAR_HEIGHT
 
 fun scenario_name(s: int): string =
     if ieq(s, SCENARIO_WHEEL) then
@@ -145,14 +145,14 @@ fun scenario_frames(s: int): int =
         SCROLL_FRAME_SAMPLES
 
 fun jump_scroll(step: int, maximum: int): int =
-    if ieq(step, isub(SCROLL_FRAME_SAMPLES / 2, 1)) then
+    if ieq(step, (SCROLL_FRAME_SAMPLES / 2) - 1) then
         maximum
     else
-        imul(idiv(maximum, isub(SCROLL_FRAME_SAMPLES / 2, 1)), step)
+        ((maximum / ((SCROLL_FRAME_SAMPLES / 2) - 1)) * step)
 
 (* The document must be taller than the view for the scroll scenarios to mean anything: a shorter one is a broken fixture. *)
 fun scroll_range{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
-    val range = isub(test_layout_height(d), view_height())
+    val range = test_layout_height(d) - view_height()
 in
     if ige(range, 0) then
         range
@@ -169,17 +169,18 @@ end
 fun scroll_at(s: int, k: int, maximum: int): int =
     if ieq(s, SCENARIO_WHEEL) then let
         val half = WHEEL_FRAME_SAMPLES / 2
-        val offset =
+        val offset = (
             if ilt(k, half) then
-                iadd(k, 1)
+                (k + 1)
             else
-                isub(WHEEL_FRAME_SAMPLES, k)
+                (WHEEL_FRAME_SAMPLES - k)
+        ): int
     in
-        imin(maximum, iadd(idiv(maximum, 2), imul(WHEEL_STEP_PIXELS, offset)))
+        min(maximum, (maximum / 2) + (WHEEL_STEP_PIXELS * offset))
     end else if ieq(s, SCENARIO_PAGE) then
-        imin(maximum, imul(iadd(k, 1), view_height()))
+        min(maximum, (k + 1) * view_height())
     else
-        jump_scroll(imod(k, SCROLL_FRAME_SAMPLES / 2), maximum)
+        jump_scroll(k % (SCROLL_FRAME_SAMPLES / 2), maximum)
 
 (* Returns CPU submit time (draw + rend_flush), GPU wait (glFinish) and swap separately
    so frame totals that are VSync-locked do not hide CPU cost. *)
@@ -398,7 +399,7 @@ fun prewarm{nD1,tD1:nat}{n:nat} .<n>. (
             scroll
         )
     in
-        prewarm(left - 1, f, r, p, d, vault, cache, scratch, mode, iadd(index, 1))
+        prewarm(left - 1, f, r, p, d, vault, cache, scratch, mode, index + 1)
     end
 
 fun scrolling{nD1,tD1:nat}{n:nat} .<n>. (
@@ -419,22 +420,9 @@ fun scrolling{nD1,tD1:nat}{n:nat} .<n>. (
         ()
     else let
         val scroll = scroll_at(scenario, index, maximum)
-        val () = sample(f, r, p, d, vault, cache, scratch, mode, scenario, iadd(index, 3), scroll)
+        val () = sample(f, r, p, d, vault, cache, scratch, mode, scenario, index + 3, scroll)
     in
-        scrolling(
-            left - 1,
-            f,
-            r,
-            p,
-            d,
-            vault,
-            cache,
-            scratch,
-            mode,
-            scenario,
-            iadd(index, 1),
-            maximum
-        )
+        scrolling(left - 1, f, r, p, d, vault, cache, scratch, mode, scenario, index + 1, maximum)
     end
 
 fun scrolling_checked{nD1,tD1:nat}(
@@ -513,8 +501,8 @@ in
 end
 
 fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
-    if ilt(iadd(line, 1), doc_nlines(d)) then
-        doc_line_start(d, iadd(line, 1))
+    if ilt(line + 1, doc_nlines(d)) then
+        doc_line_start(d, line + 1)
     else
         doc_text_len(d)
 
@@ -522,10 +510,10 @@ fun line_end{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int): int =
 fun long_line_from{nD1,tD1:nat}{k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), line: int): int =
     if left = 0 then
         line
-    else if igt(isub(line_end(d, line), doc_line_start(d, line)), TYPE_LINE_MIN_BYTES) then
+    else if igt(line_end(d, line) - doc_line_start(d, line), TYPE_LINE_MIN_BYTES) then
         line
     else
-        long_line_from(left - 1, d, iadd(line, 1))
+        long_line_from(left - 1, d, line + 1)
 
 fun edit_once(d: &Doc >> Doc, scenario: int, key: !Buf): void =
     if ieq(scenario, SCENARIO_CARET) then
@@ -570,12 +558,12 @@ fun edits{n:nat} .<n>. (
 (* Caret on a mid-document paragraph, the view a third of a page above it, settled. *)
 fun type_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
     val n = doc_nlines(d)
-    val line = long_line_from(n, d, idiv(n, 2))
+    val line = long_line_from(n, d, n / 2)
     val () = doc_set_cursor_active(d, true)
-    val () = doc_set_caret_move(d, iadd(doc_line_start(d, line), TYPE_CARET_COLUMN))
+    val () = doc_set_caret_move(d, doc_line_start(d, line) + TYPE_CARET_COLUMN)
 in
     (* clamp: a caret line within a third of a page of the top scrolls to the top (offset 0) *)
-    imin(scroll_range(d), imax(0, isub(test_line_y(d, line), idiv(view_height(), 3))))
+    min(scroll_range(d), max(0, test_line_y(d, line) - (view_height() / 3)))
 end
 
 fun drained{nD1,tD1:nat}(

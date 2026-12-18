@@ -20,7 +20,7 @@ fun fill{n:nat} .<n>. (remaining: int(n), text: &Buf >> Buf): void =
 
 fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), index: int): bool =
     if remaining > 0 then let
-        val line = imul(index, 2)
+        val line = index * 2
         val node = doc_line_node_foldable(d, line)
         val ok = (
             case+ node_ix(doc_node_count(d), node) of
@@ -28,7 +28,7 @@ fun owners{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), in
             | @{found = true, at = k} => is_kind(doc_node_kind_at(d, k), KH1)
         )
     in
-        ok andalso owners(remaining - 1, d, iadd(index, 1))
+        ok andalso owners(remaining - 1, d, index + 1)
     end else
         true
 
@@ -59,7 +59,7 @@ fun check_count(count: int): int = let
     val length = buf_len(text)
     val () = doc_insert_buf(d, text, length)
     val visits = performance_value(PERF_FOLD_NODE_VISITS)
-    val bound = g0int2uint_int_ullint(iadd(doc_nnodes(d), doc_region_count(d)))
+    val bound = g0int2uint_int_ullint(doc_nnodes(d) + doc_region_count(d))
     val linear = visits <= bound andalso performance_value(PERF_FOLD_PREPARES) = 1ULL
     val ok = linear andalso ieq(doc_region_count(d), count) andalso owners_checked(count, d)
     val () = doc_free(d)
@@ -83,7 +83,7 @@ end
 
 implement main0() = let
     val () = performance_enable(1)
-    val errors = iadd(check_count(32), iadd(check_count(256), check_count(2048)))
+    val errors = check_count(32) + (check_count(256) + check_count(2048))
 in
     if igt(errors, 0) then exit(1) else ()
 end
