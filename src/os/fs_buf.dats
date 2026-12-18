@@ -113,14 +113,23 @@ implement c_fc_arabic_font_buf(dst, n) =
 
 (* The whole file in one owner of size + 1 bytes (room for a C terminator), its
    length the size. A short read is an error: no caller sees half a file. *)
+(* The buffer with its length set to n (n bytes of it are the contents). *)
+fun with_length{k:nat}(b: Buf, n: int(k)): Buf = let
+    var c: Buf = b
+    val () = buf_extend(c, n)
+in
+    c
+end
+
 fun read_owned(fd: int, size: int): TextFileResult = let
     val b = buf_make(size + 1)
-    val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): int
+    val count = (if size = 0 then 0 else fs_read_buf(fd, b, size)): [r:int | r >= ~1] int(r)
     val () = fs_close(fd)
 in
-    if count = size then (
-        if buf_set_len_checked(b, size) then
-            TextFile(b)
+    (* size is not negative (the caller refused it), so a count equal to it is a natural *)
+    if count >= 0 then (
+        if count = size then
+            TextFile(with_length(b, count))
         else let
             val () = buf_free(b)
         in
@@ -166,15 +175,9 @@ in
         val n = fs_read_buf(fd, b, count)
         val () = fs_close(fd)
     in
-        if n >= 0 then (
-            if buf_set_len_checked(b, n) then
-                TextFile(b)
-            else let
-                val () = buf_free(b)
-            in
-                TextFileError(n)
-            end
-        ) else let
+        if n >= 0 then
+            TextFile(with_length(b, n))
+        else let
             val () = buf_free(b)
         in
             TextFileError(n)

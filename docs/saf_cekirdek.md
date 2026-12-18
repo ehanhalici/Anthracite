@@ -635,6 +635,18 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   - Anahtar uzunluğu çağıranın verdiği sabittir (`KEY_*_LEN`); ayarlar penceresinin anahtarlarının
     uzunluğu metnin kendi uzunluğuyla sınırlı tipli taramayla bulunur (`key_len_upto`).
 
+- A8 os (vault_path, selftest_fixture, fs_buf): düz aritmetik ve `airlock_int` kalktı. `buf_len` zaten
+  `Sz` olduğundan uzunluklar tipli kalır; pencere kopyaları `buf_append_range` (BufN, kanıtlı), metin
+  eklemek `buf_push_cstr_range`. Ulaşılamaz iptaller (negatif `strlen`, negatif alt dizin sayısı,
+  negatif tampon uzunluğu: üç `event=vault_path|vault_search` günlük satırı) ile onların `nat_ix`'i
+  gitti. Dizin girdisi adı `BufN(NAME_BYTES)` olarak özelleşti (kapasite karşılaştırması yok);
+  `take_path` kalan yol yoksa `at` yerine `n` döner (aynı davranış: `at >= n` boş alan). Fixture yol
+  tamponu 512 baytla açılır (uzunlukların toplamı yok; tampon büyür). `read_owned` / `read_head`
+  uzunluğu `buf_extend` ile verir (kapasite denetimi yok). `airlock_int_calls` os 6 → 0,
+  `plain_arith_calls` 19 → 0, `checked_narrowing` 10 → 6, `capacity_branches` 4 → 0,
+  `range_copies` 2 → 0, `ignored_signals` 4 → 0, `untyped_local_sentinels` 1 → 0; `vault_path.dats`
+  `arith_strict.hats` ile (C-ARITH os 23 → 6, kalan 6 fs_buf'ın düz `int` uzunlukları ve `~1` değerleri).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

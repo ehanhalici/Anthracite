@@ -2,7 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-#include "foundation/nat_ix.hats"
+#include "foundation/arith_strict.hats"
+staload "foundation/arith.sats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -12,35 +13,50 @@ staload "os/vault_path.sats"
 #define MD_SUFFIX_BYTES 3
 
 (* ---- byte strings in Buf (length = buf_len, NUL kept past the end) ---- *)
+(* A directory entry name is read into NAME_BYTES bytes; its length is a natural up to that. *)
+typedef EntryLength = natLte(NAME_BYTES)
+(* The subdirectories remembered while one directory is read: at most the fan-out. *)
+typedef Remembered = natLte(VAULT_SEARCH_FANOUT)
+
 fun cstring(b: &Buf >> _): string = let
     val () = buf_terminate(b)
 in
     buf_cstr(b)
 end
 
-fun append_from(dst: &Buf >> _, src: !Buf, start: int): void =
-    (* clamp: an offset at or past the end leaves an empty byte window; the window is clipped to the text *)
-    buf_append_at(dst, src, start, imax(0, isub(buf_len(src), start)))
-
-fun append_string{k:nat} .<k>. (left: int k, dst: &Buf >> _, s: string, i: int): void =
-    if left = 0 then
+(* The bytes [start, stop) of src when the window is non-empty and inside its length (the
+   proven copy of buf_append_range); an empty window appends nothing. *)
+fun append_window{m:nat}(dst: &Buf >> _, src: !BufN(m), start: Sz, stop: Sz): void = let
+    val n = bufn_len(src)
+in
+    if start < stop then (
+        if stop <= n then
+            buf_append_range(dst, src, start, stop - start)
+        else
+            ()
+    ) else
         ()
-    else let
-        val () = buf_push(dst, c_str_byte(s, i))
-    in
-        append_string(left - 1, dst, s, iadd(i, 1))
-    end
+end
 
-fun append_text(dst: &Buf >> _, s: string): void =
-    case+ nat_ix(c_strlen(s)) of
-    | ~Some_vt(length) => append_string(length, dst, s, 0)
-    | ~None_vt() => println!("event=vault_path status=rejected reason=negative_text_length")
+fun append_between(dst: &Buf >> _, src: !Buf, start: Sz, stop: Sz): void = let
+    val () = buf_index_borrow(src)
+    val () = append_window(dst, src, start, stop)
+in
+    buf_unindex_borrow(src)
+end
 
-fun lead_slash(b: !Buf): int = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
+(* The bytes of src from start to its end; a start at or past the end appends nothing. *)
+fun append_from(dst: &Buf >> _, src: !Buf, start: Sz): void =
+    append_between(dst, src, start, buf_len(src))
+
+fun append_text(dst: &Buf >> _, s: string): void = buf_push_cstr_range(dst, s, 0, c_strlen(s))
+
+fun lead_slash(b: !Buf): [r:nat | r <= 1] int(r) = if buf_byte_is(b, 0, CHAR_SLASH) then 1 else 0
 
 (* Byte after the last '/'; the scan's typed range is ~1 (no slash) or an index, and no slash starts at 0. *)
-fun last_slash(b: !Buf): int = let
-    val r = buf_rfind_byte(b, 0, airlock_int(buf_len(b)), CHAR_SLASH)
+fun last_slash(b: !Buf): Sz = let
+    val n = buf_len(b)
+    val r = buf_rfind_byte(b, 0, n, CHAR_SLASH)
 in
     if r < 0 then 0 else r + 1
 end
@@ -62,8 +78,11 @@ end
 
 (* ---- directory entry names: an indexed BufN(NAME_BYTES), every read proven ---- *)
 (* Bytes before the terminator dir_next wrote (or the capacity). *)
-fun entry_length{n:nat}{i:nat | i <= n} .<n-i>. (name: !BufN(n), i: int(i)): natLte(n) =
-    if i < bufn_capacity(name) then (
+fun entry_length{i:nat | i <= NAME_BYTES} .<NAME_BYTES-i>. (
+    name: !BufN(NAME_BYTES),
+    i: int(i)
+): EntryLength =
+    if i < NAME_BYTES then (
         if ieq(bufn_get(name, i), 0) then
             i
         else
@@ -71,9 +90,9 @@ fun entry_length{n:nat}{i:nat | i <= n} .<n-i>. (name: !BufN(n), i: int(i)): nat
     ) else
         i
 
-fun append_entry{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (
+fun append_entry{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
     dst: &Buf >> _,
-    name: !BufN(n),
+    name: !BufN(NAME_BYTES),
     i: int(i),
     k: int(k)
 ): void =
@@ -84,7 +103,7 @@ fun append_entry{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (
     end else
         ()
 
-fun join_name{n:nat}(dst: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
+fun join_name(dst: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength): void = let
     val () = buf_clear(dst)
     val () = append_from(dst, dir, 0)
     val () = buf_push(dst, CHAR_SLASH)
@@ -93,10 +112,18 @@ in
 end
 
 (* ---- case-insensitive name match (ASCII), target or target + ".md" ---- *)
-fun lower(c: int): int = if c >= 65 andalso c <= 90 then iadd(c, 32) else c
+typedef Peeked = [v:int | ~1 <= v; v < 256] int(v)
 
-fun same_prefix{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (
-    name: !BufN(n),
+fun lower(c: Peeked): Peeked =
+    if c < 65 then
+        c
+    else if c <= 90 then
+        c + 32
+    else
+        c
+
+fun same_prefix{i,k:nat | i <= k; k <= NAME_BYTES} .<k-i>. (
+    name: !BufN(NAME_BYTES),
     target: !Buf,
     i: int(i),
     k: int(k)
@@ -107,18 +134,16 @@ fun same_prefix{n:nat}{i,k:nat | i <= k; k <= n} .<k-i>. (
     else
         true
 
-(* name[t, t+3) = ".md": the length check t + 3 = length <= n proves the reads. *)
-fun md_suffix{n:nat}{t:nat | t + 3 <= n}(name: !BufN(n), t: int(t)): bool =
+(* name[t, t+3) = ".md": the length check t + 3 = length <= NAME_BYTES proves the reads. *)
+fun md_suffix{t:nat | t + 3 <= NAME_BYTES}(name: !BufN(NAME_BYTES), t: int(t)): bool =
     ieq(bufn_get(name, t), CHAR_DOT)
         andalso ieq(lower(bufn_get(name, t + 1)), 109)
         andalso ieq(lower(bufn_get(name, t + 2)), 100)
 
-fun name_matches{n:nat}(name: !BufN(n), length: natLte(n), target: !Buf): bool = let
-    val t = airlock_int(buf_len(target))
+fun name_matches(name: !BufN(NAME_BYTES), length: EntryLength, target: !Buf): bool = let
+    val t = buf_len(target)
 in
-    if t < 0 then
-        false
-    else if t = length then
+    if t = length then
         same_prefix(name, target, 0, length)
     else if t + MD_SUFFIX_BYTES = length then
         same_prefix(name, target, 0, t) andalso md_suffix(name, t)
@@ -127,14 +152,7 @@ in
 end
 
 (* ---- one directory: entries, then remembered subdirectories ---- *)
-(* First NUL at or after `at`, else the end of the bytes (never before `at`). *)
-fun nul_length(b: !Buf, at: int): int = let
-    val r = buf_find_byte(b, airlock_int(at), airlock_int(buf_len(b)), 0)
-in
-    if r < 0 then imax(at, buf_len(b)) else r
-end
-
-fun remember{n:nat}(subs: &Buf >> _, dir: !Buf, name: !BufN(n), length: natLte(n)): void = let
+fun remember(subs: &Buf >> _, dir: !Buf, name: !BufN(NAME_BYTES), length: EntryLength): void = let
     val () = append_from(subs, dir, 0)
     val () = buf_push(subs, CHAR_SLASH)
     val () = append_entry(subs, name, 0, length)
@@ -142,49 +160,54 @@ in
     buf_push(subs, 0)
 end
 
-fun keep_subdir{n:nat}(
+(* The remembered count after one more entry: a subdirectory is kept while the fan-out has room. *)
+fun keep_subdir(
     isdir: int,
-    count: &int >> _,
+    count: Remembered,
     subs: &Buf >> _,
     dir: !Buf,
-    name: !BufN(n),
-    length: natLte(n)
-): void =
-    if ieq(isdir, 1) andalso ilt(count, VAULT_SEARCH_FANOUT) then let
-        val () = remember(subs, dir, name, length)
-    in
-        count := iadd(count, 1)
-    end else
-        ()
+    name: !BufN(NAME_BYTES),
+    length: EntryLength
+): Remembered =
+    if ieq(isdir, 1) then (
+        if count < VAULT_SEARCH_FANOUT then let
+            val () = remember(subs, dir, name, length)
+        in
+            count + 1
+        end else
+            count
+    ) else
+        count
 
-fun hidden{n:nat}(name: !BufN(n)): bool =
-    if bufn_capacity(name) > 0 then
-        ieq(bufn_get(name, 0), CHAR_DOT)
-    else
-        true
+fun hidden(name: !BufN(NAME_BYTES)): bool = ieq(bufn_get(name, 0), CHAR_DOT)
 
 (* One directory is read for at most VAULT_SEARCH_ENTRIES entries (a natural
    counter, not a fuel budget); a larger directory is not searched past that. *)
 macdef VAULT_SEARCH_ENTRIES = 1000000
 
-fun scan_entries{f:nat}{n:nat} .<f>. (
+(* The end of one directory read: a match was found, or the count of subdirectories remembered. *)
+datavtype Scanned =
+    | Matched
+    | Unmatched of Remembered
+
+fun scan_entries{f:nat} .<f>. (
     left: int f,
     dp: ptr,
     dir: !Buf,
     target: !Buf,
-    name: !BufN(n),
+    name: !BufN(NAME_BYTES),
     subs: &Buf >> _,
-    count: &int >> _,
+    count: Remembered,
     found: &Buf >> _
-): bool =
+): Scanned =
     if left = 0 then
-        false
+        Unmatched(count)
     else let
         var isdir: int = 0
         val got = dir_next(dp, bufn_ptr(name), bufn_capacity(name), isdir)
     in
         if ieq(got, 0) then
-            false
+            Unmatched(count)
         else let
             val length = entry_length(name, 0)
         in
@@ -193,44 +216,47 @@ fun scan_entries{f:nat}{n:nat} .<f>. (
             else if name_matches(name, length, target) then let
                 val () = join_name(found, dir, name, length)
             in
-                true
+                Matched()
             end else let
-                val () = keep_subdir(isdir, count, subs, dir, name, length)
+                val kept = keep_subdir(isdir, count, subs, dir, name, length)
             in
-                scan_entries(left - 1, dp, dir, target, name, subs, count, found)
+                scan_entries(left - 1, dp, dir, target, name, subs, kept, found)
             end
         end
     end
 
-fun scan_dir(
-    dir: &Buf >> _,
-    target: !Buf,
-    subs: &Buf >> _,
-    count: &int >> _,
-    found: &Buf >> _
-): bool = let
+fun scan_dir(dir: &Buf >> _, target: !Buf, subs: &Buf >> _, found: &Buf >> _): Scanned = let
     val dp = dir_open(cstring(dir))
 in
     if ptr_is_null(dp) then
-        false
+        Unmatched(0)
     else let
         val name = bufn_make(NAME_BYTES)
-        val hit = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, count, found)
+        val scanned = scan_entries(VAULT_SEARCH_ENTRIES, dp, dir, target, name, subs, 0, found)
         val () = dir_close(dp)
         val () = bufn_free(name)
     in
-        hit
+        scanned
     end
 end
 
 (* ---- depth-bounded search (levels left = d; subdirectories left = k) ---- *)
-fun take_path(subs: !Buf, at: int, dst: &Buf >> _): int = let
+(* The next remembered path (the bytes from at up to the NUL that ends it) into dst, and where
+   the one after it starts. A start at or past the end of the bytes takes nothing. *)
+fun take_path(subs: !Buf, at: Sz, dst: &Buf >> _): Sz = let
     val () = buf_clear(dst)
-    val stop = nul_length(subs, at)
-    (* clamp: the window [at, stop) is empty when stop does not pass at; the byte window is clipped to the text *)
-    val () = buf_append_at(dst, subs, at, imax(0, isub(stop, at)))
+    val n = buf_len(subs)
+    val r = buf_find_byte(subs, at, n, 0)
 in
-    iadd(stop, 1)
+    if r < 0 then let
+        val () = append_between(dst, subs, at, n)
+    in
+        n
+    end else let
+        val () = append_between(dst, subs, at, r)
+    in
+        r + 1
+    end
 end
 
 fun search_dir{d:nat} .<d,1>. (depth: int d, dir: &Buf >> _, target: !Buf, found: &Buf >> _): bool =
@@ -238,35 +264,28 @@ fun search_dir{d:nat} .<d,1>. (depth: int d, dir: &Buf >> _, target: !Buf, found
         false
     else let
         var subs = buf_make(NAME_BYTES)
-        var count: int = 0
-        val hit = scan_dir(dir, target, subs, count, found)
-        val pending = if hit then 0 else count
-        val deeper = search_after(depth, nat_ix(pending), subs, target, found)
+        val scanned = scan_dir(dir, target, subs, found)
+        val hit = search_after(depth, scanned, subs, target, found)
         val () = buf_free(subs)
     in
-        hit orelse deeper
+        hit
     end
-(* The remembered-subdirectory count enters indexed code once; a negative one is rejected visibly. *)
+(* A match ends the search; otherwise the remembered subdirectories are searched one level down. *)
 and search_after{d:pos} .<d,0>. (
     depth: int d,
-    pending: Option_vt([k:nat] int(k)),
+    scanned: Scanned,
     subs: !Buf,
     target: !Buf,
     found: &Buf >> _
 ): bool =
-    case+ pending of
-    | ~Some_vt(remembered) => search_subs(depth - 1, remembered, subs, 0, target, found)
-    | ~None_vt() => let
-            val () =
-                println!("event=vault_search status=rejected reason=negative_subdirectory_count")
-        in
-            false
-        end
+    case+ scanned of
+    | ~Matched() => true
+    | ~Unmatched(pending) => search_subs(depth - 1, pending, subs, 0, target, found)
 and search_subs{d,k:nat} .<d,k+2>. (
     depth: int d,
     left: int k,
     subs: !Buf,
-    at: int,
+    at: Sz,
     target: !Buf,
     found: &Buf >> _
 ): bool =
@@ -297,19 +316,11 @@ fun try_md(dst: &Buf >> _): bool = let
 in
     if exists(dst) then
         true
-    else
-        case+ nat_ix(n) of
-        | ~Some_vt(keep) => let
-                val () = buf_truncate(dst, keep)
-            in
-                false
-            end
-        | ~None_vt() => let
-                val () = println!("event=vault_path status=rejected reason=negative_length")
-                val () = buf_clear(dst)
-            in
-                false
-            end
+    else let
+        val () = buf_truncate(dst, n)
+    in
+        false
+    end
 end
 
 fun in_vault(vault: !Buf, rel: !Buf, dst: &Buf >> _): bool = let
@@ -346,81 +357,98 @@ end
 
 (* ---- what a link may name ---- *)
 (* How deep below the vault the path is after the component [start, stop) of rel, from
-   depth before it; ~1 when that component leaves the vault or is a hidden name. *)
-fun component_depth(rel: !Buf, start: int, stop: int, depth: int): int = let
-    val length = isub(stop, start)
+   depth before it (a depth never passes the component's start); ~1 when that component
+   leaves the vault or is a hidden name. *)
+fun component_depth{d,s,e:nat | d <= s; s <= e; e <= SZ_MAX}(
+    rel: !Buf,
+    start: int(s),
+    stop: int(e),
+    depth: int(d)
+): [r:int | ~1 <= r; r <= e] int(r) = let
+    val length = stop - start
 in
-    if ieq(length, 0) then
+    if length = 0 then
         depth
     else if not(buf_byte_is(rel, start, CHAR_DOT)) then
-        iadd(depth, 1)
-    else if ieq(length, 1) then
+        depth + 1
+    else if length = 1 then
         depth
-    else if ieq(length, 2) andalso buf_byte_is(rel, iadd(start, 1), CHAR_DOT) then
+    else if length = 2 andalso buf_byte_is(rel, start + 1, CHAR_DOT) then (
         (* "..": one level up, and ~1 from the root *)
-        isub(depth, 1)
-    else
+        if depth = 0 then ~1 else depth - 1
+    ) else
         ~1
 end
 
-fun stays_inside{k:nat} .<k>. (left: int(k), rel: !Buf, i: int, start: int, depth: int): bool =
-    if left = 0 then
-        ige(component_depth(rel, start, i, depth), 0)
+(* The n bytes of rel from i on are checked a component at a time; start is where the
+   current one began and depth how far below the vault it started. *)
+fun stays_inside{n,i,s,d:nat | d <= s; s <= i; i <= n; n <= SZ_MAX} .<n-i>. (
+    rel: !Buf,
+    n: int(n),
+    i: int(i),
+    start: int(s),
+    depth: int(d)
+): bool =
+    if i = n then
+        component_depth(rel, start, i, depth) >= 0
     else if buf_byte_is(rel, i, CHAR_SLASH) then let
         val below = component_depth(rel, start, i, depth)
     in
-        if ilt(below, 0) then
+        if below < 0 then
             false
         else
-            stays_inside(left - 1, rel, iadd(i, 1), iadd(i, 1), below)
+            stays_inside(rel, n, i + 1, i + 1, below)
     end else
-        stays_inside(left - 1, rel, iadd(i, 1), start, depth)
+        stays_inside(rel, n, i + 1, start, depth)
 
 fun link_allowed(rel: !Buf): bool = let
-    val n = airlock_int(buf_len(rel))
+    val n = buf_len(rel)
 in
-    if n >= 0 then
-        stays_inside(n, rel, 0, 0, 0)
-    else
-        false
+    stays_inside(rel, n, 0, 0, 0)
 end
 
 (* The first n bytes of rel are those of vault. *)
-fun same_start{k:nat} .<k>. (left: int(k), rel: !Buf, vault: !Buf, i: int): bool =
+fun same_start{k,i:nat | i + k <= SZ_MAX} .<k>. (
+    left: int(k),
+    rel: !Buf,
+    vault: !Buf,
+    i: int(i)
+): bool =
     if left = 0 then
         true
     else if ieq(buf_peek(rel, i), buf_peek(vault, i)) then
-        same_start(left - 1, rel, vault, iadd(i, 1))
+        same_start(left - 1, rel, vault, i + 1)
     else
         false
 
 (* The vault's path without a trailing '/'. *)
-fun root_length(vault: !Buf): int = let
+fun root_length(vault: !Buf): Sz = let
     val n = buf_len(vault)
 in
-    if igt(n, 1) andalso buf_byte_is(vault, isub(n, 1), CHAR_SLASH) then
-        isub(n, 1)
-    else
+    if n > 1 then (
+        if buf_byte_is(vault, n - 1, CHAR_SLASH) then
+            n - 1
+        else
+            n
+    ) else
         n
 end
 
 (* rel from the vault's root: a full path below the vault loses the vault's own part. *)
 fun link_from_root(vault: !Buf, rel: !Buf): Buf = let
     val root = root_length(vault)
-    val below = (
-        if not(igt(buf_len(rel), root) andalso buf_byte_is(rel, root, CHAR_SLASH)) then
-            false
-        else let
-            val n = airlock_int(root)
-        in
-            if n >= 0 then
-                same_start(n, rel, vault, 0)
+    val length = buf_len(rel)
+    val start = (
+        if root < length then (
+            if buf_byte_is(rel, root, CHAR_SLASH) andalso same_start(root, rel, vault, 0) then
+                root + 1
             else
-                false
-        end
-    ): bool
+                0
+        ) else
+            0
+    ): Sz
     var link = buf_make(NAME_BYTES)
-    val () = append_from(link, rel, if below then iadd(root, 1) else 0)
+    val () = append_from(link, rel, start)
 in
     link
 end

@@ -2,7 +2,6 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
-#include "foundation/nat_ix.hats"
 staload "mem.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
@@ -27,14 +26,15 @@ in
     ieq(ok, 1)
 end
 
-(* A C string's length enters indexed code once; a negative length is rejected visibly and nothing is appended. *)
+(* The path is a root of at most FIXTURE_ROOT_CAPACITY_BYTES, a '/' and a short name; a longer
+   name grows the buffer. *)
+macdef FIXTURE_PATH_CAPACITY_BYTES = 512
+
 fun append_c_text(dst: &Buf >> _, text: string): void =
-    case+ nat_ix(c_strlen(text)) of
-    | ~Some_vt(length) => buf_append(dst, c_str_ptr(text), length)
-    | ~None_vt() => println!("event=selftest_fixture_path status=rejected reason=negative_length")
+    buf_push_cstr_range(dst, text, 0, c_strlen(text))
 
 implement selftest_fixture_path(root, relative) = let
-    var path = buf_make(iadd(iadd(c_strlen(root), c_strlen(relative)), 2))
+    var path = buf_make(FIXTURE_PATH_CAPACITY_BYTES)
     val () = append_c_text(path, root)
     val () = buf_push(path, CHAR_SLASH)
     val () = append_c_text(path, relative)
