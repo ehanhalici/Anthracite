@@ -294,7 +294,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src" = 0
 "src/config" = 0
 "src/core_render" = 2
-"src/core_runtime" = 2
+"src/core_runtime" = 0
 "src/core_runtime/kernel" = 34
 "src/data_ast/document" = 29
 "src/data_ast/layout" = 1
@@ -340,7 +340,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
-"src" = 2
+"src" = 1
 "src/config" = 0
 "src/core_platform" = 3
 "src/data_font/opentype/position" = 2
@@ -354,7 +354,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
 "src/core_render" = 1
-"src/core_runtime" = 1
+"src/core_runtime" = 0
 "src/core_runtime/kernel" = 5
 "src/data_ast/document" = 2
 "src/data_font/resources" = 1
@@ -378,7 +378,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src" = 1
 "src/config" = 0
 "src/core_platform" = 3
-"src/core_runtime" = 8
+"src/core_runtime" = 2
 "src/core_runtime/kernel" = 5
 "src/data_ast/document" = 1
 "src/data_font/resources" = 1
@@ -417,7 +417,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [plain_arith_calls]
 "src/config" = 0
 "src/core_render" = 2
-"src/core_runtime" = 3
+"src/core_runtime" = 0
 "src/data_ast/document" = 73
 "src/data_ast/editing" = 5
 "src/data_ast/layout" = 15
@@ -476,7 +476,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src" = 1
 "src/config" = 0
 "src/core_platform" = 15
-"src/core_runtime" = 4
+"src/core_runtime" = 0
 "src/core_runtime/kernel" = 25
 "src/data_ast/document" = 2
 "src/data_font/glyph/position" = 1
@@ -488,7 +488,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 2
 "src/data_font/text/span" = 8
 "src/data_text/grapheme" = 1
-"src/data_text/source" = 1
+"src/data_text/source" = 0
 "src/effect" = 6
 "src/ingress" = 1
 "src/os" = 0

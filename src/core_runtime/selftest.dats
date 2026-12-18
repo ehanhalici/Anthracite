@@ -44,7 +44,14 @@ fun selftest_big_load(pf: !Ingress | ): void = let
         doc_load_read(d_big, path, answer_note(ingress_answer(pf | NeedNote(need_path(path)))))
     val big_lines = doc_nlines(d_big)
     val big_h = doc_layout(d_big, 18)
-    val big_tail = isub(doc_text_len(d_big), 10)
+    val big_len = doc_text_len(d_big)
+    (* the last 10 bytes; a shorter text starts at 0 (doc_line_of answers 0 for 0 and below) *)
+    val big_tail = (
+        if big_len >= 10 then
+            arith_sub(big_len, 10)
+        else
+            0
+    ): int
     val big_c_line = doc_line_of(d_big, big_tail)
     val () = doc_free(d_big)
     val big_digit = (if big_ok then 1 else 0): int
@@ -233,11 +240,12 @@ fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started:
 in
     if left = 0 then
         elapsed
-    else if ige(elapsed, SELFTEST_POLL_TIMEOUT_MS) then
+    else if elapsed >= SELFTEST_POLL_TIMEOUT_MS then
         elapsed
     else let
         val () = platform_drain(pf | 64, p)
-        val rem = imax(1, isub(SELFTEST_POLL_TIMEOUT_MS, elapsed))
+        (* elapsed is below the timeout here, so the remainder is at least 1 *)
+        val rem = arith_sub(SELFTEST_POLL_TIMEOUT_MS, elapsed)
         val () = platform_wait_logged(p, rem)
     in
         wait_self_poll(pf | left - 1, p, started)
@@ -254,7 +262,7 @@ implement runtime_selftest_memory_check(before) = let
     val () = print(" after_bytes=")
     val () = print_int(after)
     val () = print(" delta_bytes=")
-    val () = print_int(isub(after, before))
+    val () = print_int(arith_sub(after, before))
     val () = print(" memory_ok=")
     val () = print_int(ok)
     val () = print_newline()
@@ -269,6 +277,7 @@ end
 
 implement runtime_selftest(pf | p, r, started_at) = let
     val f = font_open()
+    (* a failed start is logged by workspace_font_start itself; the frame is drawn without text *)
     val _ = workspace_font_start(pf | f)
     val () = draw_self_frame(p, r, f)
     val elapsed = elapsed_ms(started_at, ingress_now(pf | ))

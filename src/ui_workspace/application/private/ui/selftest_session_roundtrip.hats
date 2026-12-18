@@ -40,7 +40,7 @@ fun selftest_prefs_roundtrip(pf: !Ingress | ): int = let
     var s = session_missing()
     val loaded = config_load_prefs(pf | s)
     val sort = config_load_tree_sort(pf | )
-    val @(_, run) = config_load_choices(pf | true)
+    val @(_, run) = config_load_choices(pf | )
     val ok =
         prefs_fields_ok(s)
             andalso ieq(tree_sort_code(sort), tree_sort_code(SortModifiedNew))

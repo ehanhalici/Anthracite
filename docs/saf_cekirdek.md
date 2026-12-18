@@ -685,6 +685,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `font_text_slice_source`, `glyph_context_arena_make`, `doc_is_line_hidden` düz `int`'i girişte
   bir kez indeksler (`llint_of_any_int`; yüzleri test çağıranlarıyla birlikte sonra tiplenir).
 
+- A8 `core_runtime` ve `src` kökü: `event_loop_run` artık `loaded` almaz (tek çağıranı yazı motorunu
+  başlatmış olarak çağırıyordu; ulaşılamaz yazı motoru başlatma kolu gitti), `trace` Toggle,
+  `frame_trace` Toggle alır. Reddedilen olay `EventRoute` ile (RouteDropped) adlandırıldı.
+  `config_load_choices` günlüklü, `config_load_choices_quiet` günlüksüz (bayrak yerine iki işlev).
+  `application_run` vault'u `Option_vt(string)` alır, `Session` doğrusal veri oldu. `anth_u2i` silindi
+  (`u_is_positive_int`: sıfırdan büyük ve int'e sığan uint, aynı sonuç). `ANTHRACITE_WORKERS` rakamları
+  tipli okunur (`DigitCount`). `text_file_free` hata kolu `seen_int` ile gerekçeli tüketir. Kalanlar:
+  `flag.sats toggle_of(bool)` (bool→Toggle dönüştürücüsünün kendisi), `workers.sats` iki bayrak (uygulama
+  kernel/workers.dats'ta), `mem_live` (kernel `thread_stats_live` düz `int`), `anth_iand` StoredWord,
+  `main0` `exit(1)` (bilinçli, tek çıkış).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

@@ -1,7 +1,6 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
-staload "airlock.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "mem.sats"
@@ -13,29 +12,30 @@ staload "core_runtime/config_io.sats"
 staload "core_runtime/workers.sats"
 staload "core_runtime/worker_config.sats"
 
-(* The value of ANTHRACITE_WORKERS: decimal digits only, read one per step. *)
-fun digits{n:nat}{k:nat} .<k>. (s: string n, left: int k, i: int, acc: int): int =
-    if left = 0 then
-        acc
-    else let
-        val i = airlock_int(i)
+(* The count the digits of ANTHRACITE_WORKERS spell, or ~1 when a character is no digit. Growth
+   stops past 100000 (the pool limit is far below it), so the count stays at most 1000009. *)
+typedef DigitCount = [r:int | ~1 <= r; r <= 1000009] int(r)
+
+(* acc followed by the digits of s[i..n): one character per step. *)
+fun digits{n:nat}{i:nat | i <= n} .<n-i>. (
+    s: string(n),
+    len: size_t(n),
+    i: size_t(i),
+    acc: [a:nat | a <= 1000009] int(a)
+): DigitCount =
+    if i < len then let
+        val c = char2int1(string_get_at(s, i))
     in
-        if i >= 0 then (
-            if i < sz2i(string1_length(s)) then let
-                val c = char2int0(string_get_at(s, i2sz(i)))
-            in
-                if c >= 48 andalso c <= 57 then (
-                    if acc <= 100000 then
-                        digits(s, left - 1, i + 1, acc * 10 + (c - 48))
-                    else
-                        digits(s, left - 1, i + 1, acc)
-                ) else
-                    ~1
-            end else
-                acc
-        ) else
+        if c < 48 then
             ~1
-    end
+        else if c > 57 then
+            ~1
+        else if acc <= 100000 then
+            digits(s, len, succ(i), acc * 10 + (c - 48))
+        else
+            digits(s, len, succ(i), acc)
+    end else
+        acc
 
 typedef PoolCount = [k:nat | k <= 32] int(k)
 
@@ -44,9 +44,7 @@ typedef SizeRead = @{
     count = PoolCount
 }
 
-fun count_limited(n: int): SizeRead = let
-    val k = airlock_int(n)
-in
+fun count_limited(k: DigitCount): SizeRead =
     if k >= 0 then (
         if k <= WORKER_POOL_LIMIT then
             @{automatic = false, count = k}
@@ -60,7 +58,6 @@ in
     in
         @{automatic = true, count = 0}
     end
-end
 
 (* (size_auto, size) *)
 fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
@@ -70,7 +67,7 @@ fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
             @{automatic = false, count = (if chosen <= 32 then chosen else 32): PoolCount}
         else
             @{automatic = true, count = 0}
-    | ~EnvSet(v) => count_limited(digits(v, sz2i(string1_length(v)), 0, 0))
+    | ~EnvSet(v) => count_limited(digits(v, string1_length(v), i2sz(0), 0))
     | ~EnvEmpty() => let
             val () = ingress_reject("env.ANTHRACITE_WORKERS", IngressMalformed(), "workers_auto")
         in
@@ -79,7 +76,7 @@ fun read_size(pf: !Ingress | chosen: OptValue): SizeRead =
 
 fun chosen_prefs(pf: !Ingress | ): RunPrefs = let
     (* why: the sort is the application's concern; its read also logs rejected fields *)
-    val @(_, run) = config_load_choices(pf | false)
+    val @(_, run) = config_load_choices_quiet(pf | )
 in
     run
 end

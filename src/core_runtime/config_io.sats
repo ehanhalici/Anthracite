@@ -61,9 +61,10 @@ fun config_save_prefs(
 (* The file tree's order from config.json (SortNameAsc without one). *)
 fun config_load_tree_sort(pf: !Ingress | ): TreeSort
 (* The file tree's order and the settings window's choices from config.json, read once;
-   the defaults without one. log: whether rejected fields are logged (the application
-   logs them; the earlier read that configures the workers does not). *)
-fun config_load_choices(pf: !Ingress | log: bool): @(TreeSort, RunPrefs)
+   the defaults without one. The application's read logs the rejected fields; the earlier
+   read that configures the workers (config_load_choices_quiet) does not. *)
+fun config_load_choices(pf: !Ingress | ): @(TreeSort, RunPrefs)
+fun config_load_choices_quiet(pf: !Ingress | ): @(TreeSort, RunPrefs)
 
 (* keybindings.json: km becomes the defaults with the file's changes; a missing file is
    written with the default bindings. *)

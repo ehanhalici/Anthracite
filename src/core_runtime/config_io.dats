@@ -4,6 +4,7 @@
 #include "common.hats"
 
 staload "mem.sats"
+staload "flag.sats"
 staload "os/diag.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
@@ -58,23 +59,23 @@ fun write_checked(pf: !Ingress | event: string, path: string, b: !Buf): void =
     else
         report_failure(event, path)
 
-(* <config dir>/<name> into dst; false when the directory cannot be made (dst empty). *)
-fun config_path(pf: !Ingress | name: string, dst: &Buf >> Buf): bool = let
+(* <config dir>/<name> into dst; Off when the directory cannot be made (dst empty). *)
+fun config_path(pf: !Ingress | name: string, dst: &Buf >> Buf): Toggle = let
     val ok = ingress_config_dir(pf | dst)
 in
     if ok then let
         val () = buffer_append_string(dst, name)
     in
-        true
+        On()
     end else let
         val () = buffer_clear(dst)
     in
-        false
+        Off()
     end
 end
 
-fun read_if(pf: !Ingress | ok: bool, path: !Buf): ConfigRead =
-    if ok then
+fun read_if(pf: !Ingress | ok: Toggle, path: !Buf): ConfigRead =
+    if is_on(ok) then
         config_read(pf | buffer_c_string(path))
     else
         ConfigMissing()
@@ -125,7 +126,7 @@ implement config_set_active_vault(pf | vault) = let
     val ok = config_path(pf | "/vaults.json", path)
     val p = buffer_c_string(path)
     val () =
-        if ok then
+        if is_on(ok) then
             write_vaults_json(pf | p, vault)
         else
             ()
@@ -134,11 +135,11 @@ in
 end
 
 (* <config dir>/<vault dir>/session.json; the vault directory is made when it is new.
-   false without a configuration directory (nothing is read or written then). *)
-fun session_path(pf: !Ingress | vault: string, dst: &Buf >> Buf): bool = let
+   Off without a configuration directory (nothing is read or written then). *)
+fun session_path(pf: !Ingress | vault: string, dst: &Buf >> Buf): Toggle = let
     val ok = config_path(pf | "/", dst)
 in
-    if ok then let
+    if is_on(ok) then let
         val b = buf_index_open(vaults_bytes(pf | ))
         val () = conf_vault_dir_name(b, vault, dst)
         val () = bufn_free(b)
@@ -149,9 +150,9 @@ in
                 report_failure("vault_dir_create", buffer_c_string(dst))
         val () = buffer_append_string(dst, "/session.json")
     in
-        true
+        On()
     end else
-        false
+        Off()
 end
 
 implement config_load_session(pf | vault) = let
@@ -190,7 +191,7 @@ implement config_save_session(
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = session_path(pf | vault, path)
 in
-    if ok then let
+    if is_on(ok) then let
         val json = conf_session_json(
             font_px,
             doc_font_px,
@@ -253,40 +254,49 @@ in
     | ~ConfigBytes(bytes) => tree_sort_in(bytes)
 end
 
-fun settle_rejects(found: ConfRejectList, log: bool): void =
-    if log then
-        config_log_rejects(found)
-    else
-        conf_rejects_free(found)
-
-fun choices_in(bytes: Buf, log: bool): @(TreeSort, RunPrefs) = let
+(* The choices of config.json with the rejected fields found while reading them (none when there
+   is no file): the caller logs them or lets them go. *)
+fun choices_in(bytes: Buf): @(TreeSort, RunPrefs, ConfRejectList) = let
     val b = buf_index_open(bytes)
     var rj: ConfRejectList = ConfRejectsNil()
     val sort = prefs_tree_sort(b, rj)
     val run = prefs_run(b, rj)
     val () = bufn_free(b)
     val found: ConfRejectList = rj
-    val () = settle_rejects(found, log)
 in
-    @(sort, run)
+    @(sort, run, found)
 end
 
-implement config_load_choices(pf | log) = let
+fun choices_read(pf: !Ingress | ): @(TreeSort, RunPrefs, ConfRejectList) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = config_path(pf | "/config.json", path)
     val r = read_if(pf | ok, path)
     val () = buf_free(path)
 in
     case+ r of
-    | ~ConfigMissing() => @(SortNameAsc, run_prefs_default())
-    | ~ConfigBytes(bytes) => choices_in(bytes, log)
+    | ~ConfigMissing() => @(SortNameAsc, run_prefs_default(), ConfRejectsNil())
+    | ~ConfigBytes(bytes) => choices_in(bytes)
+end
+
+implement config_load_choices(pf | ) = let
+    val @(sort, run, found) = choices_read(pf | )
+    val () = config_log_rejects(found)
+in
+    @(sort, run)
+end
+
+implement config_load_choices_quiet(pf | ) = let
+    val @(sort, run, found) = choices_read(pf | )
+    val () = conf_rejects_free(found)
+in
+    @(sort, run)
 end
 
 implement config_save_prefs(pf | font_px, doc_font_px, sidew, sort, run) = let
     var path = buf_make(CONFIG_PATH_BYTES)
     val ok = config_path(pf | "/config.json", path)
 in
-    if ok then let
+    if is_on(ok) then let
         val json = conf_prefs_json(font_px, doc_font_px, sidew, sort, run)
         val () = write_checked(pf | "prefs_save", buffer_c_string(path), json)
         val () = buf_free(json)
@@ -297,7 +307,7 @@ in
 end
 
 implement config_keybindings_path(pf | dst) =
-    if config_path(pf | "/keybindings.json", dst) then
+    if is_on(config_path(pf | "/keybindings.json", dst)) then
         ()
     else
         buffer_clear(dst)
@@ -327,7 +337,7 @@ implement config_load_keybindings(pf | km) = let
                 config_log_rejects(rj)
             end
         | ~ConfigMissing() =>
-            if ok andalso not(ingress_exists(pf | p)) then
+            if is_on(ok) andalso not(ingress_exists(pf | p)) then
                 write_default_keybindings(pf | p)
             else
                 ()

@@ -16,7 +16,6 @@ staload "core_runtime/work_publish.sats"
 staload "ui_workspace/application/ui.sats"
 staload "core_runtime/platform_wait.sats"
 staload "core_runtime/event_loop.sats"
-staload "core_runtime/text_engine_startup.sats"
 staload "core_runtime/event_repaint.sats"
 staload "core_runtime/frame_trace.sats"
 staload "core_runtime/performance.sats"
@@ -33,59 +32,68 @@ in
         event_repaint(k)
 end
 
+(* Where an event goes after its window effect: on to the application, or nowhere. *)
+datatype EventRoute =
+    | RouteDelivered
+    | RouteDropped
+
 (* The window effects of an event: the input method on a key, the stop on a close
-   or a termination signal, the new size on a resize (ingress proved it positive). *)
-fun plat_effects(p: !Plat, ev: !Event): void =
+   or a termination signal, the new size on a resize (ingress proved it positive). A
+   rejected event was logged by ingress when it was read; the loop drops it. *)
+fun plat_route(p: !Plat, ev: !Event): EventRoute =
     case+ ev of
-    | EvKey(_) => plat_ensure_im(p)
-    | EvText(_, _) => plat_ensure_im(p)
-    | EvClose() => plat_stop(p)
-    | EvSignalExit() => plat_stop(p)
-    | EvResize(w, h) => plat_set_wh(p, w, h)
-    | EvNone() => ()
-    | EvExpose() => ()
-    | EvButton(_, _) => ()
-    | EvMotion(_) => ()
-    | EvWheel(_) => ()
-    | EvSelRequest(_) => ()
-    | EvPaste(_) => ()
-    | EvSelLost() => ()
-    | EvRejected(_) => ()
+    | EvKey(_) => let
+            val () = plat_ensure_im(p)
+        in
+            RouteDelivered()
+        end
+    | EvText(_, _) => let
+            val () = plat_ensure_im(p)
+        in
+            RouteDelivered()
+        end
+    | EvClose() => let
+            val () = plat_stop(p)
+        in
+            RouteDelivered()
+        end
+    | EvSignalExit() => let
+            val () = plat_stop(p)
+        in
+            RouteDelivered()
+        end
+    | EvResize(w, h) => let
+            val () = plat_set_wh(p, w, h)
+        in
+            RouteDelivered()
+        end
+    | EvNone() => RouteDelivered()
+    | EvExpose() => RouteDelivered()
+    | EvButton(_, _) => RouteDelivered()
+    | EvMotion(_) => RouteDelivered()
+    | EvWheel(_) => RouteDelivered()
+    | EvSelRequest(_) => RouteDelivered()
+    | EvPaste(_) => RouteDelivered()
+    | EvSelLost() => RouteDelivered()
+    | EvRejected(_) => RouteDropped()
 
-fun is_rejected(ev: !Event): bool =
-    case+ ev of
-    | EvRejected(_) => true
-    | EvNone() => false
-    | EvClose() => false
-    | EvExpose() => false
-    | EvResize(_, _) => false
-    | EvKey(_) => false
-    | EvText(_, _) => false
-    | EvButton(_, _) => false
-    | EvMotion(_) => false
-    | EvWheel(_) => false
-    | EvSelRequest(_) => false
-    | EvPaste(_) => false
-    | EvSelLost() => false
-    | EvSignalExit() => false
-
-(* A rejected event was logged by ingress when it was read; the loop drops it. *)
 fun dispatch(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, ev: Event): Repaint = let
     var w: int = 0
     var h: int = 0
     val () = platform_dimensions(p, w, h)
     val changed = damage(a, ev)
-    val () = plat_effects(p, ev)
 in
-    if is_rejected(ev) then let
-        val () = ingress_event_free(ev)
-    in
-        changed
-    end else let
-        val () = app_event(pf | a, p, f, r, ev, w, h)
-    in
-        changed
-    end
+    case+ plat_route(p, ev) of
+    | RouteDropped() => let
+            val () = ingress_event_free(ev)
+        in
+            changed
+        end
+    | RouteDelivered() => let
+            val () = app_event(pf | a, p, f, r, ev, w, h)
+        in
+            changed
+        end
 end
 
 fun drain_batch{batch:nat} .<batch>. (
@@ -124,7 +132,7 @@ in
 end
 
 (* trace: the switch ANTHRACITE_TRACE_FRAMES, read once when the loop starts. *)
-fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: bool): void = let
+fun frame_present(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void = let
     val started = ingress_now(pf | )
     val pf0 = performance_mark()
     var w: int = 0
@@ -148,7 +156,7 @@ fun frame_draw_if_needed(
     f: !Font,
     r: !Rend,
     dirty: Repaint,
-    trace: bool
+    trace: Toggle
 ): void =
     if app_work_pending(pf | a) then
         frame_present(pf | p, a, f, r, trace)
@@ -162,38 +170,24 @@ fun frame_draw(
     a: !App,
     f: !Font,
     r: !Rend,
-    loaded: bool,
     dirty: Repaint,
-    trace: bool
-): bool = let
-    val loaded2 =
-        if not(loaded) then
-            workspace_font_start(pf | f)
-        else
-            loaded
+    trace: Toggle
+): void = let
     val () = frame_draw_if_needed(pf | p, a, f, r, dirty, trace)
-    val () = platform_wait_logged(
+in
+    platform_wait_logged(
         p,
         if app_work_pending(pf | a) then
             0
         else
             app_idle_wait(pf | a)
     )
-in
-    loaded2
 end
 
 (* The session loop runs until the window closes; it is the one place a frame
    budget would be wrong: 2^28 frames is days of input events (BUG-038). It is
    a tail call, so it compiles to a jump and uses no stack per frame. *)
-fun frame_loop(
-    pf: !Ingress | p: !Plat,
-    a: !App,
-    f: !Font,
-    r: !Rend,
-    loaded: bool,
-    trace: bool
-): void =
+fun frame_loop(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void =
     if is_off(plat_running(p)) then
         ()
     else let
@@ -211,11 +205,14 @@ fun frame_loop(
     in
         if is_off(plat_running(p)) then
             ()
-        else
-            frame_loop(pf | p, a, f, r, frame_draw(pf | p, a, f, r, loaded, dirty, trace), trace)
+        else let
+            val () = frame_draw(pf | p, a, f, r, dirty, trace)
+        in
+            frame_loop(pf | p, a, f, r, trace)
+        end
     end
 
-fun first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: bool): void = let
+fun first_frame(pf: !Ingress | p: !Plat, a: !App, f: !Font, r: !Rend, trace: Toggle): void = let
     val () = frame_present(pf | p, a, f, r, trace)
     val () = println!("event=workspace_frame status=presented")
 in
@@ -228,23 +225,21 @@ in
     )
 end
 
-implement event_loop_run(pf | p, a, f, r, loaded) = let
+implement event_loop_run(pf | p, a, f, r) = let
     val initial = drain(pf | p, a, f, r)
     (* The frame trace switch is read once, here: an unset one is off. *)
-    val trace =
-        ingress_env_switch(pf | "ANTHRACITE_TRACE_FRAMES", app_trace_frames(a), "trace_frames_off")
+    val trace = toggle_of(ingress_env_switch(
+        pf | "ANTHRACITE_TRACE_FRAMES",
+        app_trace_frames(a),
+        "trace_frames_off"
+    ))
 in
     if is_off(plat_running(p)) then
         ()
     else let
-        val ready =
-            if loaded then
-                loaded
-            else
-                workspace_font_start(pf | f)
         val () = plat_also_wake(p, app_watch_fd(a))
         val () = first_frame(pf | p, a, f, r, trace)
     in
-        frame_loop(pf | p, a, f, r, ready, trace)
+        frame_loop(pf | p, a, f, r, trace)
     end
 end

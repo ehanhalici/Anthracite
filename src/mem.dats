@@ -215,9 +215,7 @@ implement buf_len(b) =
 implement seen_int(x) = if x >= 0 then () else ()
 
 (* marker definition *)
-implement seen_uint(x) =
-    (* forwards to seen_int: the same marker, no result *)
-    seen_int(anth_u2i(x))
+implement seen_uint(x) = ()
 
 (* marker definition *)
 implement seen_buf(b) =
@@ -444,6 +442,8 @@ implement buf_copy_to_ptr(src, src_off, dst, dst_cap, dst_off, n) =
 
 implement mem_live() = checked_nat("mem_live", thread_stats_live())
 
+implement u_is_positive_int(v) = v > 0u andalso v <= 2147483647u
+
 implement u_zero() = g0int2uint_int_uint(0)
 
 implement u_of(n) =
@@ -464,12 +464,6 @@ implement anth_bit(a, m) =
 implement anth_i2lint(n) = g0int2int_int_lint(n)
 
 implement anth_d2f(d) = g0float2float_double_float(d)
-
-implement anth_u2i(v) =
-    if v > 2147483647u then
-        0
-    else
-        checked_nat("anth_u2i", g0uint2int_uint_int(v))
 
 (* ---- indexed owner (BufN) ---- *)
 

@@ -192,8 +192,8 @@ fun anth_iand(a: int, n: int): StoredWord
 fun anth_bit(a: int, m: int): [r:nat | r <= 1] int(r)
 fun anth_i2lint(n: int): lint
 fun anth_d2f(d: double): float
-(* The uint as an int; 0 when it does not fit. *)
-fun anth_u2i(v: uint): [r:nat] int(r)
+(* A uint that is nonzero and fits an int: a valid GL object name (texture_is_valid). *)
+fun u_is_positive_int(v: uint): bool
 
 (* ---- total range scans over the logical bytes [0, len) ----
    The bounds are clamped, never trusted: a range that is empty, negative or

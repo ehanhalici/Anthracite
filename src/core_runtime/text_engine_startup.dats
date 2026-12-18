@@ -115,7 +115,7 @@ fun system_primary(pf: !Ingress | f: !Font): bool =
 
 implement workspace_font_start(pf | f) = let
     (* why: the sort is the application's concern; it also logs rejected fields *)
-    val @(_, run) = config_load_choices(pf | false)
+    val @(_, run) = config_load_choices_quiet(pf | )
     val trace = ingress_env_switch(
         pf | "ANTHRACITE_TRACE_METRIC_MISSES",
         opt_on(run, OptTraceMetrics),
@@ -134,11 +134,17 @@ in
         engine_started(pf | f, trace)
 end
 
-fun enabled_quietly(result: FontTextEnable): void =
+(* Whether the worker's text engine is there after its start. The failure is logged once, by the
+   main thread's own start (activated); the worker stays quiet and runs without the engine. *)
+datatype WorkerText =
+    | WorkerTextReady
+    | WorkerTextAbsent
+
+fun worker_text_of(result: FontTextEnable): WorkerText =
     case+ result of
-    | ~FontTextEnabled() => ()
-    | ~FontTextAlreadyEnabled() => ()
-    | ~FontTextAssetsFailed(error) => ()
+    | ~FontTextEnabled() => WorkerTextReady()
+    | ~FontTextAlreadyEnabled() => WorkerTextReady()
+    | ~FontTextAssetsFailed(error) => WorkerTextAbsent()
 
 implement workspace_worker_text_start(w | f) = let
     val () =
@@ -151,9 +157,11 @@ implement workspace_worker_text_start(w | f) = let
             ()
         else
             ()
-    val () = enabled_quietly(font_worker_text_start(w | f, workspace_text_location_worker(w | )))
+    val text = worker_text_of(font_worker_text_start(w | f, workspace_text_location_worker(w | )))
 in
-    font_text_active(f)
+    case+ text of
+    | WorkerTextReady() => font_text_active(f)
+    | WorkerTextAbsent() => false
 end
 
 implement workspace_worker_font(w | primary, fallback) = let

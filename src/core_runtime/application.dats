@@ -18,8 +18,9 @@ staload "core_runtime/work_publish.sats"
 (* The first argument is a vault only when it names an existing directory;
    anything else (an option such as --help, a missing path) is reported and the
    last active vault is used, so it is never registered as a vault. *)
-fun vault_at(pf: !Ingress | given: bool, arg: string): string =
-    if given then
+fun vault_at(pf: !Ingress | vault: Option_vt(string)): string =
+    case+ vault of
+    | ~Some_vt(arg) =>
         if ingress_is_dir(pf | arg) then
             arg
         else let
@@ -28,8 +29,7 @@ fun vault_at(pf: !Ingress | given: bool, arg: string): string =
         in
             ""
         end
-    else
-        ""
+    | ~None_vt() => ""
 
 fun run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string): [r:nat | r <= 1] int(r) = let
     val app = app_open(pf | path)
@@ -37,7 +37,7 @@ fun run_workspace(pf: !Ingress | p: !Plat, r: !Rend, path: string): [r:nat | r <
     val ready = workspace_font_start(pf | font)
     val () =
         if ready then
-            event_loop_run(pf | p, app, font, r, ready)
+            event_loop_run(pf | p, app, font, r)
         else
             println!("event=workspace status=failed reason=text_engine")
     val () = font_work_publish(font)
@@ -48,8 +48,8 @@ in
 end
 
 (* 1: the session ran; 0: the text engine could not start. *)
-implement application_run(pf | p, r, given, vault) = let
+implement application_run(pf | p, r, vault) = let
     val () = performance_runtime_init()
 in
-    run_workspace(pf | p, r, vault_at(pf | given, vault))
+    run_workspace(pf | p, r, vault_at(pf | vault))
 end

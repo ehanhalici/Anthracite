@@ -324,4 +324,4 @@ end
 
 implement has_dot_char_at(b, i) = buf_find_byte(b, i, buf_len(b), CHAR_DOT) >= 0
 
-implement texture_is_valid(t) = ine(anth_u2i(t), 0)
+implement texture_is_valid(t) = u_is_positive_int(t)

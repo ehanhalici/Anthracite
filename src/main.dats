@@ -18,65 +18,66 @@ staload "foundation/instant.sats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 
-(* How the session runs, from the arguments (ingress_args). The vault argument is the
-   first argument when one was given (VaultGiven: given is true). *)
-datatype Session =
-      SessionNormal
-    | SessionSelfTest
+(* How the session runs, from the arguments (ingress_args): a normal session with the vault
+   named by the first argument (when one was given), or the self test. *)
+datavtype Session =
+      SessionNormal of (Option_vt(string))
+    | SessionSelfTest of ()
 
 (* How the run ended: a failure ends the process with status 1, once, at the end of main0. *)
 datatype RunOutcome =
       RunSucceeded
     | RunFailed
 
-typedef VaultArgument = @{
-    given = bool,
-    path = string
-}
+fun session_free(mode: Session): void =
+    case+ mode of
+    | ~SessionNormal(vault) => (
+            case+ vault of
+            | ~Some_vt(_) => ()
+            | ~None_vt() => ()
+        )
+    | ~SessionSelfTest() => ()
 
-fun run_display(
-    pf: !Ingress | p: Plat,
-    started_at: Instant,
-    mode: Session,
-    vault: VaultArgument
-): RunOutcome = let
-    val before = mem_live()
-    val r = rend_open()
-    val selftest = (
-        case+ mode of
-          SessionSelfTest() => true
-        | SessionNormal() => false
-    ): bool
-    val ok =
-        if selftest then
-            runtime_selftest(pf | p, r, started_at)
-        else
-            application_run(pf | p, r, vault.given, vault.path)
-    val () = rend_close(r)
-    val memory_ok =
-        if selftest then
-            runtime_selftest_memory_check(before)
-        else
-            1
-    val () = plat_close(p)
-in
+fun outcome_of(ok: int, memory_ok: int): RunOutcome =
     if ieq(ok, 0) orelse ieq(memory_ok, 0) then
         RunFailed()
     else
         RunSucceeded()
+
+fun run_display(pf: !Ingress | p: Plat, started_at: Instant, mode: Session): RunOutcome = let
+    val before = mem_live()
+    val r = rend_open()
+in
+    case+ mode of
+    | ~SessionSelfTest() => let
+            val ok = runtime_selftest(pf | p, r, started_at)
+            val () = rend_close(r)
+            val memory_ok = runtime_selftest_memory_check(before)
+            val () = plat_close(p)
+        in
+            outcome_of(ok, memory_ok)
+        end
+    | ~SessionNormal(vault) => let
+            val ok = application_run(pf | p, r, vault)
+            val () = rend_close(r)
+            val () = plat_close(p)
+        in
+            outcome_of(ok, 1)
+        end
 end
 
-fun start_application(pf: !Ingress | mode: Session, vault: VaultArgument): RunOutcome = let
+fun start_application(pf: !Ingress | mode: Session): RunOutcome = let
     val t0 = ingress_now(pf | )
     val p = plat_open()
 in
     if not(plat_ok(p)) then let
         val () = println!("event=display_error status=failed error=cannot_open_display")
         val () = plat_close(p)
+        val () = session_free(mode)
     in
         RunFailed()
     end else
-        run_display(pf | p, t0, mode, vault)
+        run_display(pf | p, t0, mode)
 end
 
 fun lock_reported(lock: !InstanceLock, path: string): void =
@@ -130,9 +131,9 @@ fun is_busy(lock: !InstanceLock): bool =
     | LockUnavailable() => false
 
 (* A self test without its own configuration directory runs isolated: no lock. *)
-fun isolated_selftest(pf: !Ingress | mode: Session): bool =
+fun isolated_selftest(pf: !Ingress | mode: !Session): bool =
     case+ mode of
-    | SessionNormal() => false
+    | SessionNormal(_) => false
     | SessionSelfTest() =>
         case+ ingress_env(pf | "ANTHRACITE_CONFIG_DIR") of
         | ~EnvSet(_) => false
@@ -141,18 +142,19 @@ fun isolated_selftest(pf: !Ingress | mode: Session): bool =
 
 (* A busy lock is released and the run fails; a held lock is released after the run (the
    release is the unlock and close the process exit would do). *)
-fun run_with_instance_guard(pf: !Ingress | mode: Session, vault: VaultArgument): RunOutcome =
+fun run_with_instance_guard(pf: !Ingress | mode: Session): RunOutcome =
     if isolated_selftest(pf | mode) then
-        start_application(pf | mode, vault)
+        start_application(pf | mode)
     else let
         val lock = acquire_instance_lock(pf | )
     in
         if is_busy(lock) then let
             val () = ingress_instance_release(pf | lock)
+            val () = session_free(mode)
         in
             RunFailed()
         end else let
-            val outcome = start_application(pf | mode, vault)
+            val outcome = start_application(pf | mode)
             val () = ingress_instance_release(pf | lock)
         in
             outcome
@@ -177,12 +179,8 @@ fun run_mode(pf: !Ingress | mode: RunMode): RunOutcome =
         in
             RunSucceeded()
         end
-    | ~RunSelfTest() => run_with_instance_guard(pf | SessionSelfTest(), @{given = false, path = ""})
-    | ~RunNormal(vault) =>
-        case+ vault of
-        | ~Some_vt(arg) =>
-            run_with_instance_guard(pf | SessionNormal(), @{given = true, path = arg})
-        | ~None_vt() => run_with_instance_guard(pf | SessionNormal(), @{given = false, path = ""})
+    | ~RunSelfTest() => run_with_instance_guard(pf | SessionSelfTest())
+    | ~RunNormal(vault) => run_with_instance_guard(pf | SessionNormal(vault))
 
 (* The process opens its one Ingress capability here and closes it on the way out;
    readers of outside input receive it from here (src/ingress/ingress.sats). The

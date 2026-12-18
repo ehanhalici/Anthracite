@@ -10,7 +10,7 @@
 "src/config" = 0
 "src/core_platform" = 6
 "src/core_render" = 69
-"src/core_runtime" = 18
+"src/core_runtime" = 14
 "src/core_runtime/kernel" = 261
 "src/data_ast/document" = 219
 "src/data_ast/layout" = 12

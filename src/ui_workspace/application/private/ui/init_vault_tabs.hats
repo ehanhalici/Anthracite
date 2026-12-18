@@ -330,7 +330,7 @@ implement app_open(pf | vault) = let
     val () = config_load_keybindings(pf | km)
     (* The file tree's order and the settings window's choices, from the preferences of
      every vault. *)
-    val @(sort, run) = config_load_choices(pf | true)
+    val @(sort, run) = config_load_choices(pf | )
     val r = app_record_make(
         vb,
         tabs,
