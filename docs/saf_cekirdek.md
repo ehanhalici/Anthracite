@@ -607,6 +607,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `plain_arith_calls` application 22 → 7, `airlock_int_calls` 2 → 0, `flag_params` 4 → 3,
   `capacity_branches` 3 → 0.
 
+- A7 render: gömü önbelleği istatistiğinde belge sayısı `count_embeds` ile tipli sayılır ve SZ_MAX'ta
+  durur (`(* clamp: *)`: bu kadar gömü bellekte tutulamaz; ulaşılabilir değerlerde sonuç aynı).
+  Sekme döngüsü (`cycle_next`/`cycle_prev`) ve yeniden sıralama (`reorder_index`) adımları,
+  onları koruyan karşılaştırma 64 bitte alınarak kanıtlı; kırpma yok.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
