@@ -13,18 +13,26 @@ staload "data_font/text/font_text.sats"
 staload "data_font/native/ownership/font_source_grapheme.sats"
 staload "data_text/grapheme/source_grapheme.sats"
 
+(* The boundaries of the text: offsets of the document. *)
+typedef Edges = @{
+    previous = Nat,
+    lower = Nat,
+    upper = Nat,
+    next = Nat
+}
+
 (* A boundary query the font cannot answer is a rejection (ok = false), not a
    stop: the edit is not applied and the caller falls back. *)
-typedef Queried = @(bool, SourceBoundaries)
+typedef Queried = @(bool, Edges)
 
-(* A boundary is an offset inside the queried span, so a size: one outside the sizes is rejected
-   visibly and read as 0. Moved by the start of the span it stays in 32 bits. *)
-fun absolute(b: SourceBoundaries, start: Sz): SourceBoundaries =
+(* A boundary is an offset inside the queried span, so a size; moved by the start of the span it
+   stays in 32 bits. *)
+fun absolute(b: SourceBoundaries, start: Sz): Edges =
     @{
-        previous = arith_add(start, doc_stored_offset("boundary_previous", b.previous)),
-        lower = arith_add(start, doc_stored_offset("boundary_lower", b.lower)),
-        upper = arith_add(start, doc_stored_offset("boundary_upper", b.upper)),
-        next = arith_add(start, doc_stored_offset("boundary_next", b.next))
+        previous = arith_add(start, b.previous),
+        lower = arith_add(start, b.lower),
+        upper = arith_add(start, b.upper),
+        next = arith_add(start, b.next)
     }
 
 (* The end of line `line`: the start of the next one, or the end of the text for the last. *)
@@ -85,12 +93,7 @@ datatype EraseDirection =
       EraseBefore
     | EraseAfter
 
-fun erase_range(
-    d: &Doc >> Doc,
-    direction: EraseDirection,
-    lo: SourceBoundaries,
-    hi: SourceBoundaries
-): void = let
+fun erase_range(d: &Doc >> Doc, direction: EraseDirection, lo: Edges, hi: Edges): void = let
     val c = doc_caret(d)
     val a = doc_anchor(d)
     val start =

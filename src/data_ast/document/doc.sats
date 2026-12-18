@@ -504,8 +504,6 @@ fun lines_apply_edit{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, oldlen: Sz, newle
    offset, a saved node position or index): a word outside 0 .. SZ_MAX is rejected visibly and
    read as 0, never passed on as a size. *)
 fun doc_stored_size(what: string, v: I32): Sz
-(* The same for a word of a plain int (a boundary a text query answered). *)
-fun doc_stored_offset(what: string, v: int): Sz
 (* The wrap width in columns: the cached one, or 80 when none is cached. *)
 fun doc_get_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:pos] int(w)
 (* The code points in [st, en) (0 for an empty range). *)

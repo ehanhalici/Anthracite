@@ -95,15 +95,6 @@ fun stored_size(what: string, v: I32): Sz =
 
 implement doc_stored_size(what, v) = stored_size(what, v)
 
-implement doc_stored_offset(what, v) =
-    case+ text_ix(SZ_BOUND, v) of
-    | @{found = true, at = o} => o
-    | @{found = false, at = _} => let
-            val () = stored_rejected("beyond_size", what, v)
-        in
-            0
-        end
-
 fun stored_ref(what: string, v: int): [r:int | r >= ~1] int(r) = let
     val k = airlock_int(v)
 in
