@@ -2,6 +2,8 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 staload "airlock.sats"
 staload "foundation/arith.sats"
@@ -135,9 +137,11 @@ fun advance_node_cursor_at{n,t:nat}{i:nat | i <= n} .<n-i>. (
 ): int =
     if i >= n then
         n
-    else if doc_node_start_at(d, i) < st then
+    else if doc_node_start_at(d, i) < st then let
+        prval () = doc_bounds(d)
+    in
         advance_node_cursor_at(d, n, i + 1, st)
-    else
+    end else
         i
 
 fun advance_node_cursor{n,t:nat}(d: !DocOf(n, t), n: int(n), cur: int, st: int): int =
@@ -181,6 +185,7 @@ fun line_widget_rows_at{n,t:nat}{i:nat | i <= n}{r:pos} .<n-i>. (
     else if doc_node_start_at(d, i) >= en then
         0
     else let
+        prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)
         val widget = is_kind(k, KImage) orelse is_kind(k, KEmbed)
         val above = (
@@ -275,6 +280,7 @@ fun line_scan_extras_at
         if ns >= en then
             @(acc_w, acc_h)
         else let
+            prval () = doc_bounds(d)
             val k = doc_node_kind_at(d, i)
             val wh = visible_widget_height(d, i, k, lh)
             val use_w = (if wh > acc_w then wh else acc_w): [w:nat | w <= WIDGET_MAX] int(w)
@@ -318,8 +324,11 @@ fun line_hidden_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
         false
     else if ine(anth_iand(doc_node_flags_at(d, i), FL_LINE_HIDDEN), 0) then
         true
-    else
+    else let
+        prval () = doc_bounds(d)
+    in
         line_hidden_scan(d, n, i + 1, en)
+    end
 
 fun line_hidden_flag{n,t:nat}(d: !DocOf(n, t), n: int(n), i: int, en: int): bool =
     case+ node_ix(n, i) of
@@ -637,6 +646,7 @@ fun stamp_nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         ()
     else let
+        prval () = doc_bounds(d)
         val here = doc_line_from(d, line, doc_node_start_at(d, i))
         val () = stamp_node(d, lh, is_read, wc, i, here)
     in
@@ -878,12 +888,16 @@ fun restamp{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         ()
     else if igt(doc_node_end_at(d, i), from) then let
+        prval () = doc_bounds(d)
         val here = doc_line_from(d, line, doc_node_start_at(d, i))
         val () = stamp_node(d, lh, is_read, wc, i, here)
     in
         restamp(d, n, lh, is_read, wc, i + 1, from, here)
-    end else
+    end else let
+        prval () = doc_bounds(d)
+    in
         restamp(d, n, lh, is_read, wc, i + 1, from, line)
+    end
 
 (* The last line of a dirty range cut to the lines of the document: the last line itself when it
    is one, the final line when it lies past them, and ~1 (before every line) when it is negative. *)
