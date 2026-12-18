@@ -9,6 +9,7 @@ Exceptions live only in tools/lint/ats_purity.toml, each with a reason.
                                the exception/ratchet tables may not grow against HEAD
   ats_purity.py --rule ATS006  run a single rule
   ats_purity.py --list-rules   print the rule table
+  ats_purity.py --list-narrowing  report every conversion into int (size_t, uint, long, double, C casts)
 
 Output: path:line:col RULE message.  Exit code 1 when anything is reported.
 """
@@ -1557,6 +1558,62 @@ def bootstrap_refusal(path: str, table: str, value, head_toml: str) -> str | Non
     return None
 
 
+# --list-narrowing ---------------------------------------------------------
+# The implicit invariant of proven arithmetic: every dynamic int value lies in I32_MIN..I32_MAX
+# (tools/lint/tcb.toml, c_int_is_32_bits; the sign cases of ADD_FITS / SUB_FITS and the range of
+# llint_of_any_int rest on it). A C int cannot hold anything else, but a value converted into an
+# int from a wider or unsigned type (size_t, uint, long, long long, double, a C expression) is cut
+# to 32 bits by that conversion, silently: each such place is where the value must already be
+# known to fit. Listed, not counted: ATS conversion calls in src/, and C casts to int in the C
+# sources of src/ (int_of_llint is the proven narrowing and is listed apart).
+NARROWING_ATS = {
+    "size_t->int": r"g[01]uint2int_size_int|sz2i|size2int",
+    "uint->int": r"g[01]uint2int_uint_int|u2i",
+    "lint/llint->int": r"g[01]int2int_(?:lint|llint|ssize|intptr)_int|airlock_i32",
+    "double->int": r"g[01]float2int_\w+|n_d2i",
+    "llint->int (proven)": r"int_of_llint",
+}
+NARROWING_CALL = re.compile(r"\b(?<!fun )(?<!fn )(?<!implement )(?<!macdef )(?:"
+                            + "|".join(f"(?P<k{i}>{n})" for i, n in enumerate(NARROWING_ATS.values()))
+                            + r")\s*\(")
+NARROWING_C = re.compile(r"\(\s*(?:int|atstype_int|int32_t|atstype_int32)\s*\)\s*[\w(]")
+
+
+def narrowing_sites(files: dict) -> list:
+    """(path, line, kind, line text) of every conversion into int in src/."""
+    kinds = list(NARROWING_ATS)
+    out = []
+    for path, text in sorted(files.items()):
+        if not path.startswith("src/"):
+            continue
+        if path.endswith(ATS_SUFFIXES):
+            src = lex(path, text)
+            for m in NARROWING_CALL.finditer(src.code):
+                line, _ = src.position(m.start())
+                kind = kinds[int(m.lastgroup[1:])]
+                out.append((path, line, kind, text.split("\n")[line - 1].strip()))
+        elif path.endswith(C_SUFFIXES):
+            code = strip_c(text)
+            for m in NARROWING_C.finditer(code):
+                line = code.count("\n", 0, m.start()) + 1
+                here = text.split("\n")[line - 1].strip()
+                if "_Static_assert" not in here:
+                    out.append((path, line, "C cast to int", here))
+    return out
+
+
+def print_narrowing(files: dict) -> int:
+    sites = narrowing_sites(files)
+    for path, line, kind, text in sites:
+        print(f"{path}:{line} [{kind}] {text}")
+    counts: dict = {}
+    for _, _, kind, _ in sites:
+        counts[kind] = counts.get(kind, 0) + 1
+    detail = " ".join(f"{k.replace(' ', '_')}={n}" for k, n in sorted(counts.items()))
+    print(f"event=int_narrowing sites={len(sites)} {detail}", file=sys.stderr)
+    return 0
+
+
 # --------------------------------------------------------------------------
 # Driver
 # --------------------------------------------------------------------------
@@ -1644,6 +1701,8 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--summary", action="store_true", help="print counts per rule")
     ap.add_argument("--list-non-tail", action="store_true",
                     help="print every non-tail recursive function (path, name, calls)")
+    ap.add_argument("--list-narrowing", action="store_true",
+                    help="print every conversion into int in src/ (the int32 range invariant; a report)")
     ap.add_argument("--freeze-offsets", action="store_true",
                     help="print the [dynamic_buf_offsets] table for the current tree")
     ap.add_argument("--freeze-checks", action="store_true",
@@ -1655,6 +1714,8 @@ def main(argv: list[str]) -> int:
         for rule, text in RULES.items():
             print(f"{rule}  {text}")
         return 0
+    if args.list_narrowing:
+        return print_narrowing(read_tree(False))
     # --staged judges the index with the index copy of the tables (an unstaged edit of the
     # toml must not loosen the commit it is not part of).
     staged_cfg = git_show(f":{CONFIG.relative_to(ROOT)}") if args.staged else None

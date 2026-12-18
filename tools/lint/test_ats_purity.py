@@ -453,6 +453,19 @@ class Rules(unittest.TestCase):
         self.assertTrue(any("reached 0" in v.message for v in found))
         self.assertEqual(gate.zero_rows(CFG), [])
 
+    def test_narrowing_report(self):
+        # --list-narrowing: conversions into int in src/ (ATS calls and C casts); a report, not a count.
+        files = {"src/zz/a.dats": "val n = sz2i(string1_length(s))\nval m = int_of_llint(x)\n"
+                                  "(* g0uint2int_size_int(z) *)\nfun sz2i(x: size_t): int\n"
+                                  "val u = g0uint2int_uint_int(w)\nval l = airlock_i32(v)\n",
+                 "src/zz/a.cats": "static inline int f(long v) { return (int)v; }\n/* (int)x */\n"
+                                  "_Static_assert(sizeof(int) == (int)4, \"x\");\n",
+                 "tests/zz/t.dats": "val n = sz2i(k)\n"}
+        kinds = [(p, line, kind) for p, line, kind, _ in gate.narrowing_sites(files)]
+        self.assertEqual(kinds, [("src/zz/a.cats", 1, "C cast to int"), ("src/zz/a.dats", 1, "size_t->int"),
+                                 ("src/zz/a.dats", 2, "llint->int (proven)"), ("src/zz/a.dats", 5, "uint->int"),
+                                 ("src/zz/a.dats", 6, "lint/llint->int")])
+
     def test_dynamic_offsets(self):
         self.assertIn("ATS015", one("val v = buf_get(b, i)\n", "ATS015"))
         self.assertEqual(one("val v = bufn_get(b, i)\n", "ATS015"), [])
