@@ -25,7 +25,7 @@ implement main0() = let
     val caller_owned = buf_make(FIXTURE_BYTES)
     val occupied_boundary = check_boundary()
     val () = buf_free(caller_owned)
-    val errors = iadd(empty_boundary, occupied_boundary)
+    val errors = empty_boundary + occupied_boundary
     val () = println!("event=selftest_memory_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()

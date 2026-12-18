@@ -40,13 +40,14 @@ fun needed(r: Repaint): bool =
 fun events{n:nat} .<n>. (remaining: int(n), i: int, acc: int): int =
     if remaining > 0 then let
         val expected = ine(i, 0) andalso ine(i, 1) andalso ine(i, 9)
-        val error =
+        val error = (
             if needed(event_repaint(event_at(i))) = expected then
                 0
             else
                 1
+        ): int
     in
-        events(remaining - 1, iadd(i, 1), iadd(acc, error))
+        events(remaining - 1, i + 1, acc + error)
     end else
         acc
 
@@ -66,8 +67,8 @@ fun drain_sim{batch:nat} .<batch>. (
     else if not(event_batch_has_budget(batch_left, pending)) then
         dirty
     else let
-        val k = event_at(imod(pending, EVENT_VARIANTS))
-        val () = pending := isub(pending, 1)
+        val k = event_at(pending % EVENT_VARIANTS)
+        val () = pending := (pending - 1)
     in
         drain_sim(batch_left - 1, pending, repaint_merge(dirty, event_repaint(k)))
     end
@@ -75,7 +76,7 @@ fun drain_sim{batch:nat} .<batch>. (
 fun batch_burst(): int = let
     var pending: int = 100
     val r1 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
-    val f1_ok = needed(r1) andalso ieq(pending, isub(100, EVENT_DRAIN_BATCH_LIMIT))
+    val f1_ok = needed(r1) andalso ieq(pending, 100 - EVENT_DRAIN_BATCH_LIMIT)
     val r2 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
     val f2_ok = needed(r2) andalso ieq(pending, 0)
     val r3 = drain_sim(EVENT_DRAIN_BATCH_LIMIT, pending, RepaintClean())
@@ -85,7 +86,7 @@ in
 end
 
 implement main0() = let
-    val errors = iadd(events(EVENT_VARIANTS, 0, 0), iadd(if merges() then 0 else 1, batch_burst()))
+    val errors = events(EVENT_VARIANTS, 0, 0) + (((if merges() then 0 else 1): int) + batch_burst())
     val () = println!("event=event_repaint_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()
