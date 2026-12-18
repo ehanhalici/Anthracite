@@ -512,7 +512,7 @@ end
 (* A catalog size is a byte count; a negative one (the stat failed) is logged and
    counts as no bytes for the plan. *)
 fun file_bytes{n,i:nat | i < n}(files: !IxFilesOf(n), i: int(i)): int = let
-    val size = airlock_int(ix_file_get(files, i, IX_F_SIZE))
+    val size = ix_file_get(files, i, IX_F_SIZE)
 in
     if size >= 0 then
         size

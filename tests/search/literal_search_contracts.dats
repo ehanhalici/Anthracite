@@ -98,7 +98,7 @@ fun rejected(pf: !Ingress | limit: int): int = let
         | ~None_vt() => 1
         | ~Some_vt(pattern) => let
                 var ranges = buf_make(0)
-                val found = literal_collect(pattern, text, ranges, limit)
+                val found = literal_collect(pattern, text, ranges, airlock_int(limit))
                 val () = literal_pattern_free(pattern)
                 val () = buf_free(ranges)
             in

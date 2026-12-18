@@ -317,9 +317,8 @@ in
     count
 end
 
-implement literal_collect(p, source, ranges, limit) = let
+implement literal_collect(p, source, ranges, l) = let
     val () = buf_clear(ranges)
-    val l = airlock_int(limit)
 in
     if buf_len(source) > LITERAL_SOURCE_LIMIT_BYTES then let
         val () = println!("event=literal_collect status=rejected reason=source_too_large")

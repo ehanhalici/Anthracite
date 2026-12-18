@@ -49,9 +49,9 @@ fun literal_pattern_release(pattern: Option_vt(LiteralPattern)): void
    ~1 for a rejected request (logged): a source over the size limit, a limit
    outside 0..4096, or ranges that do not fit. Ranges are original UTF8 bytes;
    overlapping matches are retained. *)
-fun literal_collect(
+fun literal_collect{l:int}(
     pattern: !LiteralPattern,
     source: !Buf,
     ranges: &Buf >> _,
-    limit: int
+    limit: int(l)
 ): [r:int | r >= ~1; r <= 4096] int(r)
