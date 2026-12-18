@@ -36,7 +36,7 @@ checked_by = "unicode, normalization and script table contract and golden tests 
 name = "checked_int_routing"
 what = "Until stage A9 every prelude int/lint/llint operation outside proven files is routed to anth_checked_* (abort on overflow); C-ARITH counts what is left."
 where = ["src/checked_int.cats", "src/airlock.cats"]
-checked_by = "int_overflow_abort, tools/lint/c_arith.py (C-ARITH)"
+checked_by = "tools/lint/c_arith.py (C-ARITH); int_overflow_abort shows the proven files reject the overflowing operations at compile time"
 
 [[assumption]]
 name = "c_compiler"

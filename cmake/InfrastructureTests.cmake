@@ -108,12 +108,15 @@ anthracite_contract_test(word_boundary_contracts tests/memory/word_boundary_cont
 target_compile_options(word_boundary_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
 target_link_options(word_boundary_contracts PRIVATE -fsanitize=undefined)
 add_test(NAME word_boundary_contracts COMMAND word_boundary_contracts)
+# Signed int overflow is a type error (foundation/arith_strict.hats), not a run-time stop: the
+# overflowing add, mul and INT_MIN / -1 are each rejected by patsopt (int_overflow_abort), and the
+# same operations at the edge where they fit compute exactly under UBSan (int_overflow_contracts).
 anthracite_contract_test(int_overflow_contracts tests/memory/int_overflow_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
+target_compile_options(int_overflow_contracts PRIVATE -fno-wrapv -fsanitize=undefined -fno-sanitize-recover=undefined)
+target_link_options(int_overflow_contracts PRIVATE -fsanitize=undefined)
 add_test(NAME int_overflow_contracts COMMAND int_overflow_contracts)
-add_test(NAME int_overflow_abort COMMAND "${CMAKE_COMMAND}" "-DEXECUTABLE=$<TARGET_FILE:int_overflow_contracts>"
-  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_int_overflow_abort.cmake")
-set_tests_properties(int_overflow_abort PROPERTIES LABELS negative)
+set_tests_properties(int_overflow_contracts PROPERTIES PASS_REGULAR_EXPRESSION "event=int_overflow_contracts ok=true")
 anthracite_contract_test(bufn_contracts tests/memory/bufn_contracts.dats
   "${CMAKE_CURRENT_BINARY_DIR}/mem_dats.c")
 add_test(NAME bufn_contracts COMMAND bufn_contracts)
@@ -179,6 +182,10 @@ anthracite_arith_type_error(add "S2Ecst\\(ADD_FITS\\)")
 anthracite_arith_type_error(div "S2Ecst\\(DIV_FITS\\)")
 anthracite_arith_type_error(mul "S2Ecst\\(MUL_FITS\\)")
 anthracite_arith_type_error(plain "S2Ecst\\(<\\)[^\n]*S2Eintinf\\(0\\)")
+add_test(NAME int_overflow_abort COMMAND "${CMAKE_COMMAND}"
+  "-DPATSOPT=${ANTHRACITE_BUFN_PATSOPT}" "-DSOURCE_DIR=${CMAKE_SOURCE_DIR}"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_int_overflow_rejected.cmake")
+set_tests_properties(int_overflow_abort PROPERTIES LABELS negative)
 # The work budget (foundation/budget.sats): a budgeted walk ends at its end mark or in a typed
 # rejection, and spending an empty or unchecked budget is a type error (n > 0).
 anthracite_contract_test(budget_contracts tests/memory/budget_contracts.dats
