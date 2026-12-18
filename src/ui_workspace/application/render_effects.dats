@@ -37,7 +37,11 @@ fun head_is_image(file: FileRead): bool =
             image
         end
     | ~FileMissing() => false
-    | ~FileRejected(e) => false
+    | ~FileRejected(e) => let
+            val () = ingress_reject("image_head", e, "not_image")
+        in
+            false
+        end
 
 fun stat_flag(r: StatRead): bool = let
     val found = stat_exists(r)

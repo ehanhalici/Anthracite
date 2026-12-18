@@ -569,6 +569,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kullanıcının parçayı almama seçimi bir hata değil; eski ad ATS036'nın hata→sabit kalıbına
   takılıyordu. Yalnız ad değişti, davranış aynı.
 
+- **Sessiz okuma hataları ve şekillendirme reddi artık günlükte (kullanıcı onayı, 2026-12-18,
+  davranış değişikliği):** Okunamayan dosya üç yerde sessizce `false` oluyordu; şimdi kabuk
+  `ingress_reject` satırını yazar: kayıtsız kopya karşılaştırması (`note_copy_check`, `next_copy`),
+  görüntü başlığı koklaması (`image_head`, `not_image`) ve `note_open` öz testi (`note`,
+  `selftest_failed`). Seçilen yol değişmedi. `visual_plan`'da şekillendirilemeyen satır yine 0 piksel
+  çizilir ve tıklama sorgusu satır başını verir; ret artık `ReportShapedRefused` ile
+  `event=visual_shaped status=rejected reason=plan_<neden> line=<satır>` olarak raporlanır (var olan
+  kurucu yeterli olduğu için yeni kurucu eklenmedi). Reddedilen satır her çizimde yeniden denendiği
+  için satır her çizimde bir kez yazılır. `EvRejected` kollarına günlük eklenmedi: `ingress` olayı
+  reddederken zaten bir kez yazar.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

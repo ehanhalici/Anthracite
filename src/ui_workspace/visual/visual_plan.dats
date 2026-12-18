@@ -21,9 +21,26 @@ staload "data_font/text/run/font_run.sats"
 staload "core_render/render.sats"
 staload "core_render/gl.sats"
 staload "ui_workspace/visual/visual_plan.sats"
+staload "foundation/work_tally.sats"
 
 macdef SHAPE_UNITS_PER_PIXEL = 64
 macdef MAX_QUERY_PIXELS = 33554431
+
+(* A row the font could not shape is drawn as nothing and named once in the work report. *)
+fun unshaped_reason(error: FontSpanFailure): string =
+    case+ error of
+    | SpanAnalysis() => "plan_analysis"
+    | SpanItems() => "plan_items"
+    | SpanContext() => "plan_context"
+    | SpanShaping() => "plan_shaping"
+    | SpanCapacity() => "plan_capacity"
+    | SpanOverflow() => "plan_overflow"
+    | SpanParagraph() => "plan_paragraph"
+    | SpanMissing() => "plan_missing"
+    | SpanUnsupported() => "plan_unsupported"
+
+fun unshaped(f: !Font, error: FontSpanFailure, row: VisualRow): void =
+    font_report(f, ReportShapedRefused(unshaped_reason(error), row.line))
 
 fun fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _): FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
@@ -147,7 +164,11 @@ in
             end
         | ~VisualPlanEmpty() =>
             case+ fresh(f, rows, row, scratch) of
-            | ~FontSpanRejected(error) => 0
+            | ~FontSpanRejected(error) => let
+                    val () = unshaped(f, error, row)
+                in
+                    0
+                end
             | ~FontSpanAccepted(layout) => let
                     val w = painted(f, r, rows, row, layout, paint, colx, y, color)
                     val () = visual_plans_put(plans, index, layout)
@@ -195,7 +216,11 @@ in
             end
         | ~VisualPlanEmpty() =>
             case+ fresh(f, rows, row, scratch) of
-            | ~FontSpanRejected(error) => @{base = colx, value = 0}
+            | ~FontSpanRejected(error) => let
+                    val () = unshaped(f, error, row)
+                in
+                    @{base = colx, value = 0}
+                end
             | ~FontSpanAccepted(layout) => let
                     val v = queried(rows, row, layout, colx, query)
                     val () = visual_plans_put(plans, index, layout)

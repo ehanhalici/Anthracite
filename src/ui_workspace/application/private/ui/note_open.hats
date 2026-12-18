@@ -128,7 +128,11 @@ fun selftest_invalid_note(pf: !Ingress | root: string): [r:nat | r <= 1] int(r) 
                 same
             end
         | ~FileMissing() => false
-        | ~FileRejected(e) => false
+        | ~FileRejected(e) => let
+                val () = ingress_reject("note", e, "selftest_failed")
+            in
+                false
+            end
     ): bool
     val removed = ingress_unlink(pf | buf_cstr(path))
     val () = buf_free(path)

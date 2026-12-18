@@ -717,7 +717,11 @@ fun note_holds{n,t:nat}(pf: !Ingress | doc: !DocOf(n, t), out: !Buf): bool =
             same
         end
     | ~FileMissing() => false
-    | ~FileRejected(e) => false
+    | ~FileRejected(e) => let
+            val () = ingress_reject("note_copy_check", e, "next_copy")
+        in
+            false
+        end
 
 fun write_copy{k,i:nat | i + k <= NAME_TRIES_MAX}{n,t:nat} .<k>. (
     pf: !Ingress | left: int(k),
