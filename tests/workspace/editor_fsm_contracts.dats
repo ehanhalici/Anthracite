@@ -129,7 +129,7 @@ fun payload_ok(s: EditorState, action: int): bool =
 
 fun check_transition(state: int, action: int): Nat = let
     val next = editor_fsm_step(state_of(state), action_of(action))
-    val expected = isub(c_str_byte(expected_row(state), action), CHAR_ZERO)
+    val expected = c_str_byte(expected_row(state), action) - CHAR_ZERO
     val code = state_code(next)
     val named = ieq(c_strcmp(editor_fsm_name(next), expected_name(expected)), 0)
     val flags =
@@ -141,9 +141,9 @@ end
 
 fun transitions{n:nat} .<n>. (remaining: int(n), index: int, acc: Nat): Nat =
     if remaining > 0 then let
-        val errors: Nat = check_transition(idiv(index, ACTION_COUNT), imod(index, ACTION_COUNT))
+        val errors: Nat = check_transition(index / ACTION_COUNT, index % ACTION_COUNT)
     in
-        transitions(remaining - 1, iadd(index, 1), acc + errors)
+        transitions(remaining - 1, index + 1, acc + errors)
     end else
         acc
 
@@ -164,7 +164,7 @@ end
 
 fun boundary_value(index: int): int =
     if ieq(index, 0) then
-        isub(~2147483647, 1)
+        (~2147483647 - 1)
     else if ieq(index, 1) then
         ~1
     else if ieq(index, 2) then
@@ -173,9 +173,9 @@ fun boundary_value(index: int): int =
         2147483647
 
 fun check_payload_boundary(index: int): Nat = let
-    val anchor = boundary_value(imod(index, PAYLOAD_BOUNDARY_COUNT))
-    val focus = boundary_value(imod(idiv(index, PAYLOAD_BOUNDARY_COUNT), PAYLOAD_BOUNDARY_COUNT))
-    val updated = boundary_value(idiv(index, imul(PAYLOAD_BOUNDARY_COUNT, PAYLOAD_BOUNDARY_COUNT)))
+    val anchor = boundary_value(index % PAYLOAD_BOUNDARY_COUNT)
+    val focus = boundary_value((index / PAYLOAD_BOUNDARY_COUNT) % PAYLOAD_BOUNDARY_COUNT)
+    val updated = boundary_value(index / (PAYLOAD_BOUNDARY_COUNT * PAYLOAD_BOUNDARY_COUNT))
     val selection = editor_fsm_step(StateIdle(), ActStartSelect(anchor, focus))
     val unchanged = editor_fsm_step(selection, ActNone())
     val next = editor_fsm_step(unchanged, ActUpdateSelect(updated))
@@ -199,7 +199,7 @@ fun payload_boundaries{n:nat} .<n>. (left: int(n), index: int, acc: Nat): Nat =
     if left = 0 then
         acc
     else
-        payload_boundaries(left - 1, iadd(index, 1), acc + check_payload_boundary(index))
+        payload_boundaries(left - 1, index + 1, acc + check_payload_boundary(index))
 
 fun transitions_checked(count: int): Nat = let
     val n = airlock_int(count)
@@ -248,9 +248,9 @@ fun menu_number(menu: MenuKind): int =
     | MenuFileTree() => 3
 
 fun check_modal_payload(index: int): Nat = let
-    val action = imod(index, ACTION_COUNT)
-    val variant = imod(idiv(index, ACTION_COUNT), MODAL_PAYLOAD_COUNT)
-    val prompt = ilt(index, imul(ACTION_COUNT, MODAL_PAYLOAD_COUNT))
+    val action = index % ACTION_COUNT
+    val variant = (index / ACTION_COUNT) % MODAL_PAYLOAD_COUNT
+    val prompt = ilt(index, ACTION_COUNT * MODAL_PAYLOAD_COUNT)
     val state =
         if prompt then
             StatePrompt(prompt_value(variant))
@@ -273,14 +273,13 @@ fun modal_payloads{n:nat} .<n>. (left: int(n), index: int, acc: Nat): Nat =
     if left = 0 then
         acc
     else
-        modal_payloads(left - 1, iadd(index, 1), acc + check_modal_payload(index))
+        modal_payloads(left - 1, index + 1, acc + check_modal_payload(index))
 
 implement main0() = let
     val before = mem_live()
-    val cases = imul(STATE_COUNT, ACTION_COUNT)
-    val boundaries =
-        imul(PAYLOAD_BOUNDARY_COUNT, imul(PAYLOAD_BOUNDARY_COUNT, PAYLOAD_BOUNDARY_COUNT))
-    val modal = imul(MODAL_KIND_COUNT, imul(MODAL_PAYLOAD_COUNT, ACTION_COUNT))
+    val cases = STATE_COUNT * ACTION_COUNT
+    val boundaries = PAYLOAD_BOUNDARY_COUNT * (PAYLOAD_BOUNDARY_COUNT * PAYLOAD_BOUNDARY_COUNT)
+    val modal = MODAL_KIND_COUNT * (MODAL_PAYLOAD_COUNT * ACTION_COUNT)
     val matrix: Nat = repeated_matrix(MATRIX_REPETITIONS, cases, 0)
     val bounded =
         (let

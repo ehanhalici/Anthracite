@@ -33,8 +33,8 @@ fun is_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, e: int, v: int): bool =
 (* Line k of the text is "#\n" at bytes 2k and 2k + 1. *)
 fun text_intact{nD1,tD1,k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int, len: int): bool =
     if left > 0 then (
-        if is_byte(d, i, len, 35) andalso is_byte(d, iadd(i, 1), len, 10) then
-            text_intact(left - 1, d, iadd(i, 2), len)
+        if is_byte(d, i, len, 35) andalso is_byte(d, i + 1, len, 10) then
+            text_intact(left - 1, d, i + 2, len)
         else
             false
     ) else
@@ -43,7 +43,7 @@ fun text_intact{nD1,tD1,k:nat} .<k>. (left: int(k), d: !DocOf(nD1, tD1), i: int,
 implement main0() = let
     val before = mem_live()
     val lines = LINE_COUNT
-    val total = imul(2, LINE_COUNT)
+    val total = 2 * LINE_COUNT
     var src = buf_make(airlock_int(total))
     val () = fill(lines, src)
     var d: Doc = doc_open()

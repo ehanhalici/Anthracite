@@ -16,7 +16,7 @@ fun failed(): int = anth_die_int()
 
 fun bytes(s: string): Buf = let
     val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), i: int(j), b: !BufN(c), s: string): void =
         if left = 0 then
@@ -89,7 +89,7 @@ fun cluster{fuel:nat} .<fuel>. (
         val () = edit(f, d, SourceRight(), scratch)
         val right = caret(d, stop, stop)
     in
-        cluster(fuel - 1, f, d, b, start, stop, iadd(i, 1), scratch, acc + errors + left + right)
+        cluster(fuel - 1, f, d, b, start, stop, i + 1, scratch, acc + errors + left + right)
     end
 
 fun cluster_checked(
@@ -104,7 +104,7 @@ fun cluster_checked(
     val n = airlock_int(count)
 in
     (* the stop position is never before the start: an inverted pair (count below one) is a failure *)
-    if n > 0 then cluster(n, f, d, b, start, stop, iadd(start, 1), scratch, 0) else 1
+    if n > 0 then cluster(n, f, d, b, start, stop, start + 1, scratch, 0) else 1
 end
 
 fun steps{fuel:nat} .<fuel>. (
@@ -134,8 +134,7 @@ fun steps{fuel:nat} .<fuel>. (
                 val shifted = caret(d, stop, start)
                 val () = edit(f, d, SourceSelectLeft(), scratch)
                 val reversed = caret(d, start, start)
-                val inside =
-                    cluster_checked(iadd(isub(stop, start), 1), f, d, b, start, stop, scratch)
+                val inside = cluster_checked((stop - start) + 1, f, d, b, start, stop, scratch)
             in
                 steps(
                     fuel - 1,
@@ -173,7 +172,7 @@ fun sample(f: !Font, s: string, positions: List0_vt(int)): Nat = let
     var d: Doc = doc_open()
     var scratch = buf_make(1)
     val () = doc_insert_buf(d, b, buf_len(b))
-    val errors: Nat = steps_checked(iadd(list_vt_length(positions), 1), f, d, b, positions, scratch)
+    val errors: Nat = steps_checked(list_vt_length(positions) + 1, f, d, b, positions, scratch)
     val () = doc_set_caret_move(d, 0)
     val () = edit(f, d, SourceLeft(), scratch)
     val first = caret(d, 0, 0)
@@ -202,8 +201,7 @@ fun erased(f: !Font, s: string, at: int, e: SourceEdit, start: int, stop: int): 
     val () = doc_insert_buf(d, b, buf_len(b))
     val () = doc_set_caret_move(d, at)
     val () = edit(f, d, e, scratch)
-    val deleted =
-        caret(d, start, start) + score(ieq(doc_text_len(d), isub(buf_len(b), isub(stop, start))))
+    val deleted = caret(d, start, start) + score(ieq(doc_text_len(d), buf_len(b) - (stop - start)))
     val () = doc_undo(d)
     val undone = caret(d, at, at) + score(ieq(doc_text_len(d), buf_len(b)))
     val () = doc_redo(d)

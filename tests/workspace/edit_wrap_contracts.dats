@@ -104,10 +104,7 @@ fun rand_next(seed: &int >> _, bound: int): int = let
     val v = g0int2int_lint_int(n)
     val () = seed := v
 in
-    if igt(bound, 0) then
-        imod(idiv(v, 16), bound)
-    else
-        0
+    if igt(bound, 0) then ((v / 16) % bound) else 0
 end
 
 (* ---- document operations ---- *)
@@ -137,7 +134,7 @@ in
 end
 
 fun random_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), seed: &int >> _): int =
-    rand_next(seed, imax(1, doc_nlines(d)))
+    rand_next(seed, max(1, doc_nlines(d)))
 
 (* The first line from `line` on (wrapping) that starts with byte c, or ~1. *)
 fun line_starting{nD1,tD1:nat}{k:nat} .<k>. (
@@ -151,7 +148,7 @@ fun line_starting{nD1,tD1:nat}{k:nat} .<k>. (
     else if ieq(byte_at(d, doc_line_start(d, line)), c) then
         line
     else
-        line_starting(left - 1, d, imod(iadd(line, 1), imax(1, doc_nlines(d))), c)
+        line_starting(left - 1, d, (line + 1) % max(1, doc_nlines(d)), c)
 
 fun put_text(d: &Doc >> Doc, s: string): void = doc_insert(d, c_str_ptr(s), c_strlen(s))
 
@@ -215,7 +212,7 @@ in
 end
 
 fun caret_line_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), seed: &int >> _, lowest: int): void = let
-    val line = imax(lowest, random_line(d, seed))
+    val line = max(lowest, random_line(d, seed))
 in
     caret_at(d, line, 0)
 end
@@ -244,7 +241,7 @@ fun block_edit(d: &Doc >> Doc, seed: &int >> _, kind: int): void =
 fun caret_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = doc_line_of(d, doc_caret(d))
 
 fun caret_lines_on{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int, count: int): void =
-    caret_at(d, imin(iadd(line, count), isub(doc_nlines(d), 1)), 0)
+    caret_at(d, min(line + count, doc_nlines(d) - 1), 0)
 
 fun span_pair(d: &Doc >> Doc, seed: &int >> _, opening: string, closing: string): void = let
     val () = caret_line_start(d, seed, 0)
@@ -293,7 +290,7 @@ fun neighbour_edit(d: &Doc >> Doc, seed: &int >> _, kind: int): void =
 fun folded_edit(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = random_line(d, seed)
     val node = doc_line_node_foldable(d, line)
-    val body = imin(iadd(line, 1), isub(doc_nlines(d), 1))
+    val body = min(line + 1, doc_nlines(d) - 1)
 in
     if ilt(node, 0) then
         ()
@@ -322,7 +319,7 @@ in
 end
 
 fun last_line_edit(d: &Doc >> Doc): void = let
-    val last = isub(doc_nlines(d), 1)
+    val last = doc_nlines(d) - 1
 in
     line_edit(d, last, 0)
 end
@@ -332,7 +329,7 @@ end
    not folded is folded instead, for a later step. *)
 fun level_change(d: &Doc >> Doc, line: int): void = let
     val () = caret_at(d, line, 0)
-    val second = iadd(doc_line_start(d, line), 1)
+    val second = doc_line_start(d, line) + 1
     val deeper = ieq(byte_at(d, second), BYTE_HASH)
 in
     if deeper then doc_delete(d) else put_text(d, "#")
@@ -347,7 +344,7 @@ fun heading_level(d: &Doc >> Doc, seed: &int >> _): void = let
         else
             doc_line_node_foldable(d, line)
     ): int
-    val body = imin(iadd(line, 1), isub(doc_nlines(d), 1))
+    val body = min(line + 1, doc_nlines(d) - 1)
 in
     if ilt(node, 0) then
         ()
@@ -383,10 +380,10 @@ end
 (* Typing on a widget line, the line above it or the line below it. *)
 fun widget_near_edit(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = widget_line(d, seed)
-    val shift = isub(rand_next(seed, 3), 1)
-    val last = isub(doc_nlines(d), 1)
+    val shift = rand_next(seed, 3) - 1
+    val last = doc_nlines(d) - 1
     (* clamp: the line above the first line or below the last one is the line itself *)
-    val target = imax(0, imin(iadd(line, shift), last))
+    val target = max(0, min(line + shift, last))
 in
     if ilt(line, 0) then
         ()
@@ -460,8 +457,8 @@ fun math_level(d: &Doc >> Doc, seed: &int >> _): void = let
         else
             doc_line_start(d, line)
     ): int
-    val single = byte_at(d, iadd(at, 3))
-    val double = byte_at(d, iadd(at, 4))
+    val single = byte_at(d, at + 3)
+    val double = byte_at(d, at + 4)
 in
     if ilt(line, 0) then
         ()
@@ -479,8 +476,8 @@ fun far_edit(d: &Doc >> Doc, seed: &int >> _): void = let
     val line = random_line(d, seed)
     val () =
         line_edit_text(d, line, 0, "uzak satıra yazılan uzun metin, bir sarma genişliğini aşar; ")
-    val count = imax(1, doc_nlines(d))
-    val other = imod(iadd(line, idiv(count, 2)), count)
+    val count = max(1, doc_nlines(d))
+    val other = (line + (count / 2)) % count
 in
     line_edit(d, other, 0)
 end
@@ -534,7 +531,7 @@ fun apply_op(
 fun view_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualViewport = let
     val y = test_line_y(d, doc_line_of(d, doc_caret(d)))
     (* clamp: a caret line within half a view of the top shows the view from the top *)
-    val offset = llint_of_any_int(imax(0, isub(y, VIEW_PIXELS / 2)))
+    val offset = llint_of_any_int(max(0, y - (VIEW_PIXELS / 2)))
 in
     @{anchorLine = ~1, offset = offset, height = VIEW_PIXELS}
 end
@@ -658,7 +655,7 @@ fun row_pixels(
     scratch: &Buf >> Buf
 ): void = let
     val @(ok, row) = visual_rows_at(rows, i)
-    val glyphs: TextRange = @{start = 0, finish = isub(row.finish, row.start)}
+    val glyphs: TextRange = @{start = 0, finish = ((row.finish) - (row.start))}
     val () = rend_begin(r, 640, 480)
     val _ = visual_plan_paint(f, r, rows, i, PaintGlyphs(glyphs), 20, 20, PAINT_COLOR, scratch)
     val () = rend_flush(r)
@@ -746,20 +743,7 @@ fun rows_equal{n:nat} .<n>. (
         val same = test_miss(ok_a andalso ok_b andalso same_row(ra, rb))
         val plan = plan_check(f, r, rows, ref, i, j, all, scratch, a, b)
     in
-        rows_equal(
-            left - 1,
-            f,
-            r,
-            rows,
-            ref,
-            iadd(i, 1),
-            iadd(j, 1),
-            all,
-            scratch,
-            a,
-            b,
-            acc + same + plan
-        )
+        rows_equal(left - 1, f, r, rows, ref, i + 1, j + 1, all, scratch, a, b, acc + same + plan)
     end
 
 fun line_rows_check(
@@ -774,12 +758,12 @@ fun line_rows_check(
     b: !Buf
 ): Nat = let
     val @(ok0, first) = visual_rows_first(rows, line)
-    val @(ok1, next) = visual_rows_first(rows, iadd(line, 1))
+    val @(ok1, next) = visual_rows_first(rows, line + 1)
     val @(ok2, rfirst) = visual_rows_first(ref, line)
-    val @(ok3, rnext) = visual_rows_first(ref, iadd(line, 1))
-    val count = airlock_int(isub(next, first))
+    val @(ok3, rnext) = visual_rows_first(ref, line + 1)
+    val count = airlock_int(next - first)
 in
-    if not(ok0 andalso ok1 andalso ok2 andalso ok3) orelse ine(count, isub(rnext, rfirst)) then
+    if not(ok0 andalso ok1 andalso ok2 andalso ok3) orelse ine(count, rnext - rfirst) then
         1
     else if count >= 0 then
         rows_equal(count, f, r, rows, ref, first, rfirst, all, scratch, a, b, 0)
@@ -821,7 +805,7 @@ fun lines_check{n:nat} .<n>. (
     else let
         val e = line_check(f, r, rows, ref, line, all, scratch, a, b)
     in
-        lines_check(left - 1, f, r, rows, ref, iadd(line, 1), all, scratch, a, b, acc + e)
+        lines_check(left - 1, f, r, rows, ref, line + 1, all, scratch, a, b, acc + e)
     end
 
 fun stored_check{b:bool}{n:nat}(
@@ -881,7 +865,7 @@ fun line_words{nD1,tD1:nat}{n:nat} .<n>. (
         val () = word(g, test_line_y(d, i))
         val () = word(g, test_line_step(d, i))
     in
-        line_words(left - 1, d, iadd(i, 1), g)
+        line_words(left - 1, d, i + 1, g)
     end
 
 fun node_words{n,t:nat}{i:nat | i <= n} .<n-i>. (
@@ -1128,12 +1112,12 @@ fun cursor_misses{n,t:nat}{i:nat | i <= n} .<n-i>. (
         acc
     else let
         val st = doc_node_start_at(d, i)
-        val last = imax(st, isub(doc_node_end_at(d, i), 1))
+        val last = max(st, doc_node_end_at(d, i) - 1)
         val here = doc_line_from(d, line, st)
         val start_miss = test_miss(ieq(here, doc_line_of(d, st)))
         val last_miss = test_miss(ieq(doc_line_from(d, here, last), doc_line_of(d, last)))
     in
-        cursor_misses(d, n, i + 1, here, iadd(acc, start_miss + last_miss))
+        cursor_misses(d, n, i + 1, here, acc + (start_miss + last_miss))
     end
 
 fun layout_fresh_errors{nD1,tD1:nat}(
@@ -1220,16 +1204,16 @@ fun step(
             ()
     (* Every row is painted on even steps: the plans that creates are moved by the next edits
        and checked again by the stored-plan check of the next steps. *)
-    val all = ieq(imod(index, 2), 0)
+    val all = ieq(index % 2, 0)
     val () =
         if laid_out_edit(version, doc_ver(d), builds, updates) then
-            edited := iadd(edited, 1)
+            edited := (edited + 1)
         else
             ()
     val settled = settled_errors(f, r, d, width, read, all, scratch, a, b)
     val layout = layout_fresh_errors(d, width, read, lh)
     val drained = (
-        if ieq(imod(iadd(index, 1), CHECKPOINT_STEPS), 0) then
+        if ieq((index + 1) % CHECKPOINT_STEPS, 0) then
             checkpoint(f, r, d, width, read, lh, scratch, a, b)
         else
             0
@@ -1274,22 +1258,7 @@ fun steps{n:nat} .<n>. (
     else let
         val e = step(f, r, d, seed, width, read, lh, index, scratch, a, b, edited)
     in
-        steps(
-            left - 1,
-            f,
-            r,
-            d,
-            seed,
-            width,
-            read,
-            lh,
-            iadd(index, 1),
-            scratch,
-            a,
-            b,
-            edited,
-            acc + e
-        )
+        steps(left - 1, f, r, d, seed, width, read, lh, index + 1, scratch, a, b, edited, acc + e)
     end
 
 fun steps_checked(
@@ -1363,7 +1332,7 @@ fun checked(f: !Font, r: !Rend): Nat = let
     var edited: int = 0
     val before = mem_live()
     val run_errors = run(f, r, c_argv(1), seed, count, edited)
-    val leaked = isub(mem_live(), before)
+    val leaked = mem_live() - before
     (* The incremental layout of edits must have been exercised, or the comparison proves nothing. *)
     val errors = run_errors + test_miss(igt(edited, 0) orelse ieq(count, 0))
     val () = println!(

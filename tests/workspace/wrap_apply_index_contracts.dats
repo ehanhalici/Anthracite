@@ -55,9 +55,8 @@ fun shape_line(
     scratch: &Buf >> _,
     shaped: &VisualShaped >> _
 ): void = let
-    val length = input.b - input.a
     val () = buf_clear(scratch)
-    val () = buf_append_at(scratch, source, input.a, length)
+    val () = buffer_append_range_of(scratch, source, input.a, input.b)
     var out: Buf = buf_make(SCRATCH_BYTES)
     var complete: bool = true
     val paragraph = visual_wrap_segment(f, scratch, input.target, input.style, out, complete)

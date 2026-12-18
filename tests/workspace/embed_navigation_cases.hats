@@ -26,8 +26,8 @@ fun nested_link_check(
     external: bool
 ): bool = let
     val () = selection_parent_draw(f, r, tabs, root, cache, scratch)
-    val x = iadd(nested_link_x(f, r, tabs), 1)
-    val y = iadd(selection_top(tabs, 0), 1)
+    val x = nested_link_x(f, r, tabs) + 1
+    val y = selection_top(tabs, 0) + 1
     val selected =
         tabs_embed_select(f, r, tabs, 0, x, y, 0, 640, font_line_h(f), root, cache, scratch, Off)
     var path: Buf = buf_make(0)
@@ -43,7 +43,7 @@ fun nested_link_check(
         r,
         tabs,
         0,
-        iadd(x, 12),
+        x + 12,
         y,
         0,
         640,
@@ -145,7 +145,7 @@ fun unshaped_width_check(f: !Font, r: !Rend): Nat = let
     val () = buf_free(source)
     val tabs = TCons(d, buf_make(0), buf_make(0), 0LL, TNil())
     val width = unshaped_width_of(f, r, tabs)
-    val expected = isub(column_w(640), 44)
+    val expected = column_w(640) - 44
     val () = println!("event=embed_unshaped_width width=", width, " expected=", expected)
     val () = tabs_free(tabs)
 in
@@ -179,7 +179,7 @@ fun widest_indent{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         widest
     else
-        widest_indent(f, r, d, n, i + 1, imax(widest, embed_box_indent(f, r, d, i)))
+        widest_indent(f, r, d, n, i + 1, max(widest, embed_box_indent(f, r, d, i)))
 
 fun doc_widest_indent{n,t:nat}(f: !Font, r: !Rend, d: !DocOf(n, t)): int =
     widest_indent(f, r, d, doc_node_count(d), 0, 0)
@@ -219,7 +219,7 @@ fun widest_container{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         widest
     else
-        widest_container(d, n, i + 1, step, imax(widest, container_indent(d, i, step)))
+        widest_container(d, n, i + 1, step, max(widest, container_indent(d, i, step)))
 
 (* The text inside four quotes is four steps in: 4 * 10 px, just PX_MAX at a quarter of it per
    step, and cut there when the steps are wider. *)
@@ -251,5 +251,5 @@ fun indent_cut_fixture(f: !Font, r: !Rend): Nat = let
     val () = font_set_px(f, old)
     val () = println!("event=embed_indent space=", space, " near=", near, " far=", far)
 in
-    test_miss(igt(space, 0) andalso ieq(near, imul(12, space)) andalso ieq(far, PX_MAX_VALUE))
+    test_miss(igt(space, 0) andalso ieq(near, 12 * space) andalso ieq(far, PX_MAX_VALUE))
 end

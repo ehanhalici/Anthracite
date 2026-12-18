@@ -211,15 +211,15 @@ fun document_line_height(f: !Font, e: &Env): int = font_document_line_height(f, 
    document's scroll range (draw_document_scrolled_ex). Written from the contract, not from
    the implementation's helpers. *)
 fun expected_scroll(top: int, p: Probe, line_height: int): int = let
-    val bottom = iadd(p.y, p.height)
+    val bottom = (p.y) + (p.height)
     val wanted =
         if ilt(p.y, top) then
             p.y
-        else if igt(bottom, iadd(top, PANE_HEIGHT)) then
-            imin(p.y, isub(bottom, PANE_HEIGHT))
+        else if igt(bottom, top + PANE_HEIGHT) then
+            min(p.y, bottom - PANE_HEIGHT)
         else
             top
-    val most = isub(p.documentHeight, line_height)
+    val most = (p.documentHeight) - line_height
 in
     if igt(wanted, most) then
         (if igt(most, 0) then most else 0)
@@ -231,7 +231,7 @@ fun row_inside(p: Probe): bool =
     if igt(p.height, PANE_HEIGHT) then
         ieq(p.y, p.scroll)
     else
-        ige(p.y, p.scroll) andalso ile(iadd(p.y, p.height), iadd(p.scroll, PANE_HEIGHT))
+        ige(p.y, p.scroll) andalso ile((p.y) + (p.height), (p.scroll) + PANE_HEIGHT)
 
 fun report(name: string, k: int, before: Probe, after: Probe, expect: int): void = let
     val () = print!("event=caret_follow_failure case=", name, " k=", k)
@@ -303,12 +303,12 @@ fun shown_line{nD1,tD1:nat}{k:nat} .<k>. (
 ): int =
     if left = 0 then
         line
-    else if ige(iadd(line, 1), doc_nlines(d)) then
+    else if ige(line + 1, doc_nlines(d)) then
         line
     else if ige(test_line_y(d, line), y) andalso igt(test_line_step(d, line), 0) then
         line
     else
-        shown_line(d, y, iadd(line, 1), left - 1)
+        shown_line(d, y, line + 1, left - 1)
 
 (* The first shown line starting at or below document y. *)
 fun line_at{n:nat}(ts: !TabList(n), y: int): int =
@@ -320,13 +320,13 @@ fun line_offset{n:nat}(ts: !TabList(n), line: int, column: int): int =
     case+ ts of
     | TNil() => 0
     | TCons(d, _, _, _, _) =>
-        if ieq(column, COLUMN_START) orelse ige(iadd(line, 1), doc_nlines(d)) then (
+        if ieq(column, COLUMN_START) orelse ige(line + 1, doc_nlines(d)) then (
             if ieq(column, COLUMN_START) then
                 doc_line_start(d, line)
             else
                 doc_text_len(d)
         ) else
-            isub(doc_line_start(d, iadd(line, 1)), 1)
+            (doc_line_start(d, line + 1) - 1)
 
 fun document_height{n:nat}(ts: !TabList(n)): int =
     case+ ts of
@@ -335,22 +335,22 @@ fun document_height{n:nat}(ts: !TabList(n)): int =
 
 (* The view of a placement: a third into the document, its top line cut in half. *)
 fun base_scroll{n:nat}(ts: !TabList(n), e: &Env): int = let
-    val line = line_at(ts, idiv(document_height(ts), 3))
+    val line = line_at(ts, document_height(ts) / 3)
 in
-    iadd(line_y_of(ts, line), idiv(e.lh, 2))
+    (line_y_of(ts, line) + ((e.lh) / 2))
 end
 
 fun place_y(top: int, place: int): int =
     if ieq(place, PLACE_TOP) then
         top
     else if ieq(place, PLACE_MIDDLE) then
-        iadd(top, idiv(PANE_HEIGHT, 2))
+        (top + (PANE_HEIGHT / 2))
     else if ieq(place, PLACE_ABOVE) then
-        isub(top, imul(PANE_HEIGHT, 2))
+        (top - (PANE_HEIGHT * 2))
     else if ieq(place, PLACE_BELOW) then
-        iadd(top, imul(PANE_HEIGHT, 3))
+        (top + (PANE_HEIGHT * 3))
     else
-        isub(iadd(top, PANE_HEIGHT), 1)
+        ((top + PANE_HEIGHT) - 1)
 
 (* The caret line of a bottom placement: the last line whose caret row fits (looked at after a
    frame, a step up at a time). *)
@@ -369,10 +369,10 @@ fun bottom_fit{k:nat} .<k>. (
 in
     if left = 0 then
         drawn
-    else if ile(iadd(p.y, p.height), iadd(p.scroll, PANE_HEIGHT)) then
+    else if ile((p.y) + (p.height), (p.scroll) + PANE_HEIGHT) then
         drawn
     else
-        bottom_fit(f, r, drawn, e, isub(line, 1), column, left - 1)
+        bottom_fit(f, r, drawn, e, line - 1, column, left - 1)
 end
 
 fun place(f: !Font, r: !Rend, ts: Tabs, e: &Env, place: int, column: int): Tabs = let
@@ -382,7 +382,7 @@ fun place(f: !Font, r: !Rend, ts: Tabs, e: &Env, place: int, column: int): Tabs 
     val line = line_at(ts1, if ilt(y, 0) then 0 else y)
 in
     if ieq(place, PLACE_BOTTOM) then
-        bottom_fit(f, r, ts1, e, isub(line, 1), column, 8)
+        bottom_fit(f, r, ts1, e, line - 1, column, 8)
     else let
         val offset = line_offset(ts1, line, column)
     in
@@ -444,7 +444,7 @@ fun motion(k: int): Cmd =
     else if ieq(k, 11) then
         CMD_PAGE_DOWN
     else
-        select_motion(isub(k, 12))
+        select_motion(k - 12)
 
 macdef MOTIONS = 24
 
@@ -463,7 +463,7 @@ fun motion_case(
     val before = probe(f, ts, e)
     val () = ts := frame(f, r, key(f, r, ts, motion(k), e), e)
 in
-    least(f, ts, e, name, imul(iadd(imul(k, PLACES), spot), 2) + column, before)
+    least(f, ts, e, name, (((k * PLACES) + spot) * 2) + column, before)
 end
 
 fun motions{n:nat} .<n>. (
@@ -478,10 +478,10 @@ fun motions{n:nat} .<n>. (
     if left = 0 then
         errors
     else let
-        val i = isub(MOTION_CASES, left)
-        val k = idiv(i, imul(PLACES, 2))
-        val spot = imod(idiv(i, 2), PLACES)
-        val column = imod(i, 2)
+        val i = MOTION_CASES - left
+        val k = i / (PLACES * 2)
+        val spot = (i / 2) % PLACES
+        val column = i % 2
         val miss = motion_case(f, r, ts, e, name, k, spot, column)
     in
         motions(f, r, ts, e, name, left - 1, errors + miss)
@@ -544,7 +544,7 @@ fun edit_case(
     val before = probe(f, ts, e)
     val () = ts := frame(f, r, edit_apply(f, r, ts, e, kind), e)
 in
-    least(f, ts, e, name, iadd(imul(kind, PLACES), spot), before)
+    least(f, ts, e, name, (kind * PLACES) + spot, before)
 end
 
 fun edits{n:nat} .<n>. (
@@ -559,8 +559,8 @@ fun edits{n:nat} .<n>. (
     if left = 0 then
         errors
     else let
-        val i = isub(EDIT_CASES, left)
-        val miss = edit_case(f, r, ts, e, name, idiv(i, PLACES), imod(i, PLACES))
+        val i = EDIT_CASES - left
+        val miss = edit_case(f, r, ts, e, name, i / PLACES, i % PLACES)
     in
         edits(f, r, ts, e, name, left - 1, errors + miss)
     end
@@ -584,7 +584,7 @@ fun wrapped_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, line: int): Nat = 
     val top = line_y_of(ts, line)
     val () = ts := view_on_row(f, r, ts, e, start, top)
     val row = probe(f, ts, e)
-    val () = ts := view_on_row(f, r, ts, e, start, isub(iadd(row.y, row.height), PANE_HEIGHT))
+    val () = ts := view_on_row(f, r, ts, e, start, ((row.y) + (row.height)) - PANE_HEIGHT)
     val before = probe(f, ts, e)
     val () = ts := frame(f, r, key(f, r, ts, CMD_CARET_DOWN, e), e)
     val after = probe(f, ts, e)
@@ -613,7 +613,7 @@ fun up_onto_case(
     line: int,
     taller: int
 ): Nat = let
-    val next = iadd(line, 1)
+    val next = line + 1
     val offset = line_offset(ts, next, COLUMN_START)
     val top = line_y_of(ts, next)
     val () = ts := view_on_row(f, r, ts, e, offset, top)
@@ -660,13 +660,13 @@ fun fold_node{n:nat}(ts: !TabList(n), line: int): int =
 fun folded{n:nat}(ts: !TabList(n), line: int): bool =
     case+ ts of
     | TNil() => false
-    | TCons(d, _, _, _, _) => ieq(test_line_step(d, iadd(line, 2)), 0)
+    | TCons(d, _, _, _, _) => ieq(test_line_step(d, line + 2), 0)
 
 (* ---- Wheel and click ---- *)
 fun wheel_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val before = probe(f, placed, e)
-    val wanted = iadd(before.scroll, WHEEL_PIXELS)
+    val wanted = (before.scroll) + WHEEL_PIXELS
     val () = ts := frame(f, r, tabs_scroll(placed, 0, WHEEL_PIXELS, WHEEL_SCROLL_LIMIT), e)
     val wheeled = kept(f, ts, e, "wheel", 0, before, wanted)
     (* a key and a wheel notch in the same batch of events: the wheel wins *)
@@ -675,12 +675,12 @@ fun wheel_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     (* the caret line's raw rows can change heights above the view (anchored on its top line),
        so the pixel scroll is only bounded: it went on down and the caret stayed out of view *)
     val batch = probe(f, ts, e)
-    val went_on = ige(batch.scroll, iadd(wanted, WHEEL_PIXELS)) andalso not(row_inside(batch))
+    val went_on = ige(batch.scroll, wanted + WHEEL_PIXELS) andalso not(row_inside(batch))
     val () =
         if went_on then
             ()
         else
-            report("wheel_batch", 0, before, batch, iadd(wanted, WHEEL_PIXELS))
+            report("wheel_batch", 0, before, batch, wanted + WHEEL_PIXELS)
     val batched = test_miss(went_on)
     (* the next key brings the caret back *)
     val away = probe(f, ts, e)
@@ -696,16 +696,16 @@ end
 fun click_case(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val p = probe(f, placed, e)
-    val cut = isub(iadd(p.y, idiv(p.height, 2)), PANE_HEIGHT)
+    val cut = ((p.y) + ((p.height) / 2)) - PANE_HEIGHT
     val () = ts := frame(f, r, tabs_set_scroll(placed, 0, llint_of_any_int(cut)), e)
     val before = probe(f, ts, e)
     var hiti: int = ~1
-    val y = isub(iadd(PANE_Y, PANE_HEIGHT), 2)
+    val y = (PANE_Y + PANE_HEIGHT) - 2
     val clicked =
         tabs_click_oy(f, r, ts, 0, 120, y, PANE_X, PANE_Y, e.width, e.lh, e.scratch, On, hiti)
     val () = ts := frame(f, r, clicked, e)
     val after = probe(f, ts, e)
-    val cut_row = igt(iadd(after.y, after.height), iadd(after.scroll, PANE_HEIGHT))
+    val cut_row = igt((after.y) + (after.height), (after.scroll) + PANE_HEIGHT)
     val () =
         if cut_row then
             ()
@@ -728,8 +728,8 @@ fun short_keys{n:nat} .<n>. (
         errors
     else let
         val before = probe(f, ts, e)
-        val () = ts := frame(f, r, key(f, r, ts, motion(isub(MOTIONS, left)), e), e)
-        val miss = kept(f, ts, e, "short", isub(MOTIONS, left), before, 0)
+        val () = ts := frame(f, r, key(f, r, ts, motion(MOTIONS - left), e), e)
+        val miss = kept(f, ts, e, "short", MOTIONS - left, before, 0)
     in
         short_keys(f, r, ts, e, left - 1, errors + miss)
     end
@@ -747,7 +747,7 @@ in
         drain(f, r, drawn, e, left - 1)
 end
 
-fun on_bottom_edge(p: Probe): bool = ieq(iadd(p.y, p.height), iadd(p.scroll, PANE_HEIGHT))
+fun on_bottom_edge(p: Probe): bool = ieq((p.y) + (p.height), (p.scroll) + PANE_HEIGHT)
 
 fun on_top_edge(p: Probe): bool = ieq(p.y, p.scroll)
 
@@ -766,13 +766,13 @@ end
 fun settled_same(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, name: string, shown: Probe): Nat = let
     val () = ts := drain(f, r, ts, e, DRAIN_FRAMES)
     val after = probe(f, ts, e)
-    val same = ieq(isub(after.y, after.scroll), isub(shown.y, shown.scroll))
+    val same = ieq((after.y) - (after.scroll), (shown.y) - (shown.scroll))
     val ok = same andalso row_inside(after) andalso ieq(after.pending, 0)
     val () =
         if ok then
             ()
         else
-            report(name, 1, shown, after, isub(after.y, isub(shown.y, shown.scroll)))
+            report(name, 1, shown, after, (after.y) - ((shown.y) - (shown.scroll)))
 in
     test_miss(ok)
 end
@@ -825,7 +825,7 @@ fun large_keys{n:nat} .<n>. (
     end
 
 fun large_type(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
-    val () = ts := frame(f, r, tabs_scroll(ts, 0, imul(PANE_HEIGHT, 10), WHEEL_SCROLL_LIMIT), e)
+    val () = ts := frame(f, r, tabs_scroll(ts, 0, PANE_HEIGHT * 10, WHEEL_SCROLL_LIMIT), e)
     val before = probe(f, ts, e)
     val away = not(row_inside(before))
     val () = ts := frame(f, r, type_text(ts, "x"), e)
@@ -902,7 +902,7 @@ end
 fun on_bottom_row(f: !Font, r: !Rend, ts: Tabs, e: &Env): Tabs = let
     val placed = place(f, r, ts, e, PLACE_MIDDLE, COLUMN_START)
     val p = probe(f, placed, e)
-    val moved = tabs_set_scroll(placed, 0, llint_of_any_int(isub(iadd(p.y, p.height), PANE_HEIGHT)))
+    val moved = tabs_set_scroll(placed, 0, llint_of_any_int(((p.y) + (p.height)) - PANE_HEIGHT))
 in
     drain(f, r, moved, e, DRAIN_FRAMES)
 end
@@ -964,7 +964,7 @@ fun cost_scroll(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env): Nat = let
         ts := work_frame(
             f,
             r,
-            tabs_set_scroll(ts, 0, llint_of_any_int(isub(iadd(p.y, p.height), PANE_HEIGHT))),
+            tabs_set_scroll(ts, 0, llint_of_any_int(((p.y) + (p.height)) - PANE_HEIGHT)),
             e,
             scrolled
         )
@@ -1024,7 +1024,7 @@ fun small_runs(f: !Font, r: !Rend, ts: &Tabs >> _, e: &Env, lines: @(int, int, i
     val wrapped = wrapped_case(f, r, ts, e, lines.0)
     val plain_row = document_line_height(f, e)
     val heading = up_onto_case(f, r, ts, e, "heading", lines.1, plain_row)
-    val image = up_onto_case(f, r, ts, e, "image", lines.2, imul(plain_row, 2))
+    val image = up_onto_case(f, r, ts, e, "image", lines.2, plain_row * 2)
     val wheel = wheel_case(f, r, ts, e)
     val click = click_case(f, r, ts, e)
     val cost =

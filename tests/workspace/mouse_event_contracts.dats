@@ -183,11 +183,11 @@ fun row_y(a: !App, row: int): int = let
     val top = number_of(a, TreeTop)
     val rh = number_of(a, TreeRowHeight)
 in
-    iadd(iadd(top, imul(row, rh)), idiv(rh, 2))
+    ((top + (row * rh)) + (rh / 2))
 end
 
 (* A point inside the sidebar, left of its scroll bar. *)
-fun side_x(a: !App): int = idiv(number_of(a, SidebarWidth), 3)
+fun side_x(a: !App): int = number_of(a, SidebarWidth) / 3
 
 (* ---- The cases --------------------------------------------------------------------------- *)
 
@@ -232,10 +232,10 @@ fun wheel_scroll(pf: !Ingress | a: !App): int = let
     val () = app_wheel(pf | a, pointer(BtnWheelUp, x, y), WIN_H)
     val top = number_is(a, TreeScroll, 0, "wheel_up_stops_at_first_row")
     val px = number_of(a, DocFontPx)
-    val note_x = iadd(number_of(a, SidebarWidth), 200)
+    val note_x = number_of(a, SidebarWidth) + 200
     val grow = @{btn = BtnWheelUp, x = case_px(note_x), y = 300, mods = ctrl_mods()}: Pointer
     val () = app_wheel(pf | a, grow, WIN_H)
-    val larger = number_is(a, DocFontPx, iadd(px, 2), "ctrl_wheel_up_enlarges_note")
+    val larger = number_is(a, DocFontPx, px + 2, "ctrl_wheel_up_enlarges_note")
     val shrink = @{btn = BtnWheelDown, x = case_px(note_x), y = 300, mods = ctrl_mods()}: Pointer
     val () = app_wheel(pf | a, shrink, WIN_H)
     val back = number_is(a, DocFontPx, px, "ctrl_wheel_down_restores_note")
@@ -250,12 +250,12 @@ fun divider_drag(pf: !Ingress | a: !App, f: !Font): int = let
     val w0 = number_of(a, SidebarWidth)
     val y = row_y(a, 3)
     val grab = press(pf | a, f, pointer(BtnLeft, w0, y), PressDone, "divider_press_done")
-    val moved = motion(pf | a, spot(iadd(w0, 40), y), MotionDone, "divider_motion_done")
-    val wider = number_is(a, SidebarWidth, iadd(w0, 40), "divider_drag_widens")
-    val () = app_release(pf | a, pointer(BtnLeft, iadd(w0, 40), y), WIN_W)
-    val kept = number_is(a, SidebarWidth, iadd(w0, 40), "divider_release_keeps_width")
-    val after = motion(pf | a, spot(iadd(w0, 80), y), MotionDone, "motion_after_release_done")
-    val same = number_is(a, SidebarWidth, iadd(w0, 40), "motion_after_release_no_resize")
+    val moved = motion(pf | a, spot(w0 + 40, y), MotionDone, "divider_motion_done")
+    val wider = number_is(a, SidebarWidth, w0 + 40, "divider_drag_widens")
+    val () = app_release(pf | a, pointer(BtnLeft, w0 + 40, y), WIN_W)
+    val kept = number_is(a, SidebarWidth, w0 + 40, "divider_release_keeps_width")
+    val after = motion(pf | a, spot(w0 + 80, y), MotionDone, "motion_after_release_done")
+    val same = number_is(a, SidebarWidth, w0 + 40, "motion_after_release_no_resize")
 in
     grab + moved + wider + kept + after + same
 end
@@ -265,7 +265,7 @@ end
    the tree's menu (placed at its measured width). *)
 fun measured_presses(pf: !Ingress | a: !App, f: !Font): int = let
     val active = number_of(a, ActiveTab)
-    val note_x = iadd(number_of(a, SidebarWidth), 60)
+    val note_x = number_of(a, SidebarWidth) + 60
     val bar = press(pf | a, f, pointer(BtnLeft, note_x, 4), PressTabs, "tab_bar_left_to_renderer")
     val () = app_release(pf | a, pointer(BtnLeft, note_x, 4), WIN_W)
     val same = number_is(a, ActiveTab, active, "tab_bar_press_keeps_tab")
@@ -309,14 +309,14 @@ fun tab_strip_scroll(pf: !Ingress | a: !App, f: !Font): int = let
     val () = new_tabs(pf | a, f, 15)
     val start = number_is(a, TabFirst, 0, "strip_starts_at_first_tab")
     val x0 = number_of(a, SidebarWidth)
-    val over = iadd(x0, 100)
+    val over = x0 + 100
     val () = app_wheel(pf | a, pointer(BtnWheelDown, over, 4), WIN_H)
     val one = number_is(a, TabFirst, 1, "strip_wheel_down_one_tab")
     val () = app_wheel(pf | a, pointer(BtnWheelDown, over, 4), WIN_H)
     val two = number_is(a, TabFirst, 2, "strip_wheel_down_again")
     val () = app_wheel(pf | a, pointer(BtnWheelUp, over, 4), WIN_H)
     val back = number_is(a, TabFirst, 1, "strip_wheel_up_one_tab")
-    val arrow_x = iadd(x0, 5)
+    val arrow_x = x0 + 5
     val arrow =
         press(pf | a, f, pointer(BtnLeft, arrow_x, 4), PressTabs, "strip_arrow_press_tabs_rest")
     val () = app_release(pf | a, pointer(BtnLeft, arrow_x, 4), WIN_W)
@@ -374,13 +374,13 @@ fun write_fillers{n:nat} .<n>. (vault: !Buf, left: int(n), k: int, failed: int):
     else let
         var name = buf_make(8)
         val () = buffer_append_string(name, "n")
-        val () = buf_push(name, iadd(48, idiv(k, 10)))
-        val () = buf_push(name, iadd(48, imod(k, 10)))
+        val () = buf_push(name, 48 + (k / 10))
+        val () = buf_push(name, 48 + (k % 10))
         val () = buffer_append_string(name, ".md")
         val missed = write_note(vault, buffer_c_string(name), "filler\n")
         val () = buf_free(name)
     in
-        write_fillers(vault, left - 1, iadd(k, 1), iadd(failed, missed))
+        write_fillers(vault, left - 1, k + 1, failed + missed)
     end
 
 fun make_vault(root: string): Buf = let

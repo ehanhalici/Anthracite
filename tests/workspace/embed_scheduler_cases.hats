@@ -28,7 +28,7 @@ fun scheduler_pages{n:nat} .<n>. (
         scheduler_pages(
             left - 1,
             root,
-            iadd(index, 1),
+            index + 1,
             remove,
             contents,
             acc + test_miss(ieq(result, 0))
@@ -80,7 +80,7 @@ fun scheduler_anchor(
 ): bool = let
     val changed = write_note(root, "depth-C.md", "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n")
     val () = buf_free(changed)
-    val scroll = iadd(test_line_y(d, 3), 1)
+    val scroll = test_line_y(d, 3) + 1
     val tabs = TCons(d, buf_make(0), buf_make(0), test_scroll(scroll), TNil())
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val drawn = test_draw_focus(
@@ -101,7 +101,7 @@ fun scheduler_anchor(
     val stable =
         case+ drawn of
         | TNil() => false
-        | TCons(doc, p, t, sc, rest) => sc = test_scroll(iadd(test_line_y(doc, 3), 1))
+        | TCons(doc, p, t, sc, rest) => sc = test_scroll(test_line_y(doc, 3) + 1)
     val () = tabs_free(drawn)
 in
     stable
@@ -161,7 +161,7 @@ fun scheduled_pins_saved{n:nat} .<n>. (pins: !EmbedPins(n), cache: !Cache, count
     case+ pins of
     | EmbedPinsNil() => true
     | EmbedPinsCons(path, stamp, key, rest) => let
-            val () = count := iadd(count, 1)
+            val () = count := (count + 1)
         in
             scheduled_view_exists(cache.views, path, stamp, key)
                 andalso scheduled_pins_saved(rest, cache, count)
@@ -246,7 +246,7 @@ in
         0,
         36,
         640,
-        imul(iadd(lh, 8), 2),
+        (lh + 8) * 2,
         0,
         font_line_h(f),
         root,
@@ -382,7 +382,7 @@ fun scheduler_fixture(f: !Font, r: !Rend, root: !Buf): Nat = let
     val limited = ilt(ready.documents, 5)
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val chh = test_layout_height(d)
-    val top = isub(chh, 120)
+    val top = chh - 120
     val tall = ige(top, 0)
     val () =
         if tall then

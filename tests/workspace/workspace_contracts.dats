@@ -68,9 +68,9 @@ fun decode(codec: Codec, source: !Buf, width: &int >> _, height: &int >> _): Buf
 
 fun fixture_color{n:nat}(pixels: !BufN(n), red: int, green: int, blue: int, tolerance: int): bool =
     if bufn_capacity(pixels) >= 4 then
-        ile(iabs(isub(bufn_get(pixels, 0), red)), tolerance)
-            andalso ile(iabs(isub(bufn_get(pixels, 1), green)), tolerance)
-            andalso ile(iabs(isub(bufn_get(pixels, 2), blue)), tolerance)
+        ile(iabs(bufn_get(pixels, 0) - red), tolerance)
+            andalso ile(iabs(bufn_get(pixels, 1) - green), tolerance)
+            andalso ile(iabs(bufn_get(pixels, 2) - blue), tolerance)
             andalso ieq(bufn_get(pixels, 3), 255)
     else
         false
@@ -307,7 +307,7 @@ end
 fun tab_count{n:nat} .<n>. (ts: !SessionTabs(n), acc: int): int =
     case+ ts of
       STabsNil() => acc
-    | STabsCons(p, sc, pn, rest) => tab_count(rest, iadd(acc, 1))
+    | STabsCons(p, sc, pn, rest) => tab_count(rest, acc + 1)
 
 (* The scrolls save_session stored: kept as they were, the one past an int as the greatest int. *)
 fun tab_scrolls_ok{n:nat}(ts: !SessionTabs(n)): bool =
@@ -399,8 +399,8 @@ fun hit_all_root_m{n,j:nat} .<n>. (rem: int(n), mv: MenuVariant, i: int(j)): boo
     if rem = 0 then
         true
     else let
-        val ry = iadd(20, menu_var_row_y(mv, i))
-        val mid_y = ry + idiv(UI_MENU_ITEM_HEIGHT, 2)
+        val ry = 20 + menu_var_row_y(mv, i)
+        val mid_y = ry + (UI_MENU_ITEM_HEIGHT / 2)
     in
         if ieq(menu_hit_root(mv, 20, 20, 260, 40, mid_y), i) then
             hit_all_root_m(rem - 1, mv, i + 1)
@@ -412,8 +412,8 @@ fun hit_all_sub_m{n,j:nat} .<n>. (rem: int(n), sub: SubmenuL1, i: int(j)): bool 
     if rem = 0 then
         true
     else let
-        val ry = iadd(30, menu_sub_row_y(sub, i))
-        val mid_y = ry + idiv(UI_MENU_ITEM_HEIGHT, 2)
+        val ry = 30 + menu_sub_row_y(sub, i)
+        val mid_y = ry + (UI_MENU_ITEM_HEIGHT / 2)
     in
         if ieq(menu_hit_sub(sub, 30, 30, 240, 50, mid_y), i) then
             hit_all_sub_m(rem - 1, sub, i + 1)
@@ -445,8 +445,8 @@ fun menu_contract_checks(): Nat = let
         hit_all_root_m(menu_var_count(MenuVarEditText), MenuVarEditText, 0)
             andalso hit_all_root_m(menu_var_count(MenuVarTreeItem), MenuVarTreeItem, 0)
             andalso hit_all_sub_m(menu_sub_count(SubParagraph), SubParagraph, 0)
-            andalso igt(menu_var_height(MenuVarEditText), imul(10, UI_MENU_ITEM_HEIGHT))
-            andalso igt(menu_sub_height(SubParagraph), imul(9, UI_MENU_ITEM_HEIGHT))
+            andalso igt(menu_var_height(MenuVarEditText), 10 * UI_MENU_ITEM_HEIGHT)
+            andalso igt(menu_sub_height(SubParagraph), 9 * UI_MENU_ITEM_HEIGHT)
 in
     check(counts_ok andalso read_ok andalso empty_ok andalso hl_ok andalso hit_ok)
 end
@@ -870,7 +870,7 @@ fun insert_bytes{remaining:nat} .<remaining>. (
         val () = doc_insert(document, bufn_ptr(byte), 1)
         val () = bufn_free(byte)
     in
-        insert_bytes(remaining - 1, document, text, iadd(index, 1))
+        insert_bytes(remaining - 1, document, text, index + 1)
     end else
         ()
 
@@ -1028,7 +1028,7 @@ fun menu_cut_contracts(): Nat = menu_cut_selection() + menu_cut_no_selection()
 
 fun documents{remaining:nat} .<remaining>. (remaining: int(remaining), index: int, acc: Nat): Nat =
     if remaining > 0 then
-        documents(remaining - 1, iadd(index, 1), acc + compare_document(document_case(index)))
+        documents(remaining - 1, index + 1, acc + compare_document(document_case(index)))
     else
         acc + undo_crash_regression() + menu_cut_contracts()
 
@@ -1195,7 +1195,7 @@ fun history_walk_on{n:nat} .<n>. (
     if n = 0 then
         hl
     else let
-        val next = iadd(i, 1)
+        val next = i + 1
         val hl1 = tab_hist_push(hl, 0, p, place_scroll(i), i, q, place_scroll(next), next)
     in
         history_walk_on(hl1, p, q, next, n - 1)
@@ -1219,7 +1219,7 @@ fun history_walk_back{n:nat} .<n>. (
         val () = buf_free(out)
     in
         if ok then
-            history_walk_back(hl1, p, docpx_offset(osc, 0LL), iadd(steps, 1), n - 1)
+            history_walk_back(hl1, p, docpx_offset(osc, 0LL), steps + 1, n - 1)
         else
             @(hl1, steps, at)
     end
@@ -1609,7 +1609,7 @@ end
 
 (* A pseudo random text of up to 40 short lines over a small alphabet (so lines repeat). *)
 fun next_random(x: int): int = let
-    val y = iadd(imul(anth_iand(x, 32767), 25173), 13849)
+    val y = (anth_iand(x, 32767) * 25173) + 13849
 in
     anth_iand(y, 65535)
 end
@@ -1619,7 +1619,7 @@ fun random_lines{k:nat} .<k>. (left: int(k), b: &Buf >> _, x: int): int =
         x
     else let
         val y = next_random(x)
-        val () = buf_push(b, iadd(97, imod(idiv(y, 7), 5)))
+        val () = buf_push(b, 97 + ((y / 7) % 5))
         val () = buf_push(b, 10)
     in
         random_lines(left - 1, b, y)
@@ -1627,7 +1627,7 @@ fun random_lines{k:nat} .<k>. (left: int(k), b: &Buf >> _, x: int): int =
 
 fun random_text(seed: int, b: &Buf >> _): int = let
     val y = next_random(seed)
-    val n = airlock_int(imod(idiv(y, 3), 40))
+    val n = airlock_int((y / 3) % 40)
 in
     if n >= 0 then random_lines(n, b, y) else y
 end
@@ -1659,12 +1659,12 @@ fun roundtrips{k:nat} .<k>. (left: int(k), seed: int, bad: int): int =
         var a: Buf = buf_make(128)
         var b: Buf = buf_make(128)
         val s1 = random_text(seed, a)
-        val s2 = random_text(iadd(s1, left), b)
+        val s2 = random_text(s1 + left, b)
         val ok = roundtrip_once(a, b)
         val () = buf_free(a)
         val () = buf_free(b)
     in
-        roundtrips(left - 1, s2, (if ok then bad else iadd(bad, 1)))
+        roundtrips(left - 1, s2, (if ok then bad else (bad + 1)))
     end
 
 fun merge_contracts(): Nat = let

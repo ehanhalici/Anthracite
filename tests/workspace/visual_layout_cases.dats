@@ -64,7 +64,7 @@ extern fun native_visual_layout_cases(f: !Font, r: !Rend): Nat = "ext#native_vis
 
 fun bytes(s: string): Buf = let
     val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(imax(n, 1)))
+    val bn = bufn_make(airlock_pos(max(n, 1)))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
         if left = 0 then
@@ -99,7 +99,7 @@ fun rows{n:nat} .<n>. (left: int(n), snapshot: !VisualRows, i: int, acc: Nat): N
         val starts = ilt(row.start, row.finish) orelse ieq(row.width, 0)
         val bounded = ile(row.width, key.width)
     in
-        rows(left - 1, snapshot, iadd(i, 1), acc + test_miss(ok andalso starts andalso bounded))
+        rows(left - 1, snapshot, i + 1, acc + test_miss(ok andalso starts andalso bounded))
     end
 
 fun rows_checked(count: int, snapshot: !VisualRows): Nat = let
@@ -135,9 +135,9 @@ fun pixel{c,n,i:nat} .<n>. (
         acc
     else let
         val blue = is_selection_rgb(image, i)
-        val x = imod(i, 128)
-        val y = isub(127, idiv(i, 128))
-        val () = if blue then found := iadd(found, 1) else ()
+        val x = i % 128
+        val y = 127 - (i / 128)
+        val () = if blue then found := (found + 1) else ()
         val error = test_miss(not(blue andalso (ige(x, 90) orelse ige(y, height))))
     in
         pixel(left - 1, image, i + 1, height, found, acc + error)
@@ -233,7 +233,7 @@ fun hard_lines(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 600, ViewEdit)
     val lh = font_document_line_px(f, font_line_h(f))
     val h = doc_layout_mode(d, lh, 0, 680)
-    val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(test_line_step(d, 0), imul(3, lh))
+    val expected = ieq(doc_visual_line_rows(d, 0), 3) andalso ieq(test_line_step(d, 0), 3 * lh)
     val () = doc_free(d)
 in
     test_miss(expected)
@@ -363,11 +363,11 @@ fun test(f: !Font, r: !Rend, d: &Doc >> Doc): Nat = let
     val count = doc_visual_line_rows(d, 0)
     val geometry =
         igt(count, 1)
-            andalso ieq(test_line_step(d, 0), imul(count, lh))
+            andalso ieq(test_line_step(d, 0), count * lh)
             andalso ige(test_line_y(d, 2), test_line_step(d, 0))
             andalso igt(h, test_line_y(d, 2))
     val ls1 = doc_line_start(d, 1)
-    val errors = snapshot(d) + font_scope(f, r, d, lh, isub(ls1, 1)) + caret(f, d, lh)
+    val errors = snapshot(d) + font_scope(f, r, d, lh, ls1 - 1) + caret(f, d, lh)
     val () = visual_layout_prepare(f, r, d, 260, ViewEdit)
     val resized = doc_layout_mode(d, lh, 0, 340)
     val fewer = ilt(doc_visual_line_rows(d, 0), count)
@@ -437,7 +437,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     val () = visual_layout_prepare(f, r, d, 200, ViewEdit)
     val h_restored = doc_layout_mode(d, lh, 0, 280)
     val ok_unfold = ieq(h_restored, h_orig) andalso igt(test_line_step(d, 1), 0)
-    val task_y = iadd(test_line_y(d, 5), idiv(lh, 2))
+    val task_y = test_line_y(d, 5) + (lh / 2)
     val n_task = (
         case+ node_covering(d, task_y, 0, 0LL) of
           ~Some_vt(x) => x
@@ -445,7 +445,7 @@ fun folding_and_task(f: !Font, r: !Rend): Nat = let
     )
     val ok_task_node = node_is_kind(d, n_task, KTask)
     val () = doc_toggle_task(d, n_task)
-    val mark_pos = iadd(doc_line_start(d, 5), 3)
+    val mark_pos = doc_line_start(d, 5) + 3
     val ok_task_toggle = byte_at_is(d, mark_pos, 120)
     val () = doc_free(d)
     val ok = ok_h0 andalso ok_fold andalso ok_unfold andalso ok_task_node andalso ok_task_toggle
@@ -500,7 +500,7 @@ fun wrap_scale(f: !Font, r: !Rend, words: int): Nat = let
     val () = visual_layout_prepare(f, r, d, 240, ViewEdit)
     val count = doc_visual_line_rows(d, 0)
     val calls = performance_value(PERF_SHAPE_CALLS)
-    val limit = g0int2uint_int_ullint(iadd(imul(count, 2), 2))
+    val limit = g0int2uint_int_ullint((count * 2) + 2)
     val errors = snapshot(d) + test_miss(calls <= limit)
     val () = println!(
         "event=wrap_scale words=",
@@ -523,8 +523,8 @@ fun clip_pixels{c,n,i:nat} .<n>. (left: int(n), pixels: !BufN(c), i: int(i), acc
     if left = 0 then
         acc
     else let
-        val x = imod(i, 128)
-        val y = isub(127, idiv(i, 128))
+        val x = i % 128
+        val y = 127 - (i / 128)
         val white =
             if 4 * i + 3 <= bufn_capacity(pixels) then
                 ieq(bufn_get(pixels, 4 * i), 255)
@@ -603,8 +603,8 @@ fun evict_font_cache{n:nat} .<n>. (left: int(n), f: !Font, i: int): void =
     else let
         var source = buf_make(32)
         val () = buffer_append_string(source, "eviction ")
-        val () = buf_push(source, iadd(CHAR_UPPER_A, idiv(i, 16)))
-        val () = buf_push(source, iadd(CHAR_UPPER_A, imod(i, 16)))
+        val () = buf_push(source, CHAR_UPPER_A + (i / 16))
+        val () = buf_push(source, CHAR_UPPER_A + (i % 16))
         val length = buf_len(source)
         val read = font_text_open(font_text_width(f, source, length))
         val width =
@@ -614,7 +614,7 @@ fun evict_font_cache{n:nat} .<n>. (left: int(n), f: !Font, i: int): void =
             | FontTextFailed() => ~1
         val () = buf_free(source)
     in
-        evict_font_cache(left - 1, f, iadd(i, 1))
+        evict_font_cache(left - 1, f, i + 1)
     end
 
 fun owned_row_plans(f: !Font, r: !Rend): Nat = let
@@ -707,14 +707,14 @@ fun rtl_row_plans{n:nat} .<n>. (
                         row_ok
                             andalso (ieq(row.line, 1)
                                 orelse (ieq(font_span_direction(layout), 1)
-                                    andalso ieq(hit.base, iadd(20, isub(key.width, row.width)))))
+                                    andalso ieq(hit.base, 20 + ((key.width) - (row.width)))))
                     val () = visual_plans_put(plans, index, layout)
                 in
                     test_miss(correct)
                 end
         ): Nat
     in
-        rtl_row_plans(left - 1, f, rows, iadd(index, 1), scratch, acc + errors)
+        rtl_row_plans(left - 1, f, rows, index + 1, scratch, acc + errors)
     end
 
 fun rtl_checked(count: int, f: !Font, rows: !VisualRows, scratch: &Buf >> Buf): Nat = let
@@ -760,7 +760,7 @@ fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, 
         val @(ok, row) = visual_rows_at(rows, i)
         val+ VisualRows(t, m, l, data, count, key, plans) = rows
         val indent = (if ieq(row.ordinal, 0) then 0 else hang): int
-        val fits = ile(iadd(row.width, row.indent), key.width)
+        val fits = ile((row.width) + (row.indent), key.width)
         val correct = ok andalso ieq(row.indent, indent) andalso fits
         val () =
             if correct then
@@ -779,7 +779,7 @@ fun hang_rows{n:nat} .<n>. (left: int(n), rows: !VisualRows, i: int, hang: int, 
                     row.width
                 )
     in
-        hang_rows(left - 1, rows, iadd(i, 1), hang, acc + test_miss(correct))
+        hang_rows(left - 1, rows, i + 1, hang, acc + test_miss(correct))
     end
 
 (* Line `line` wraps (two rows or more) and its rows hang by `hang`. *)
@@ -804,7 +804,7 @@ end
 (* The hang of a line: the indent of its second row (0 when it has none). *)
 fun second_row(rows: !VisualRows, line: int): VisualRow = let
     val @(ok_first, first) = visual_rows_first(rows, line)
-    val @(ok, row) = visual_rows_at(rows, iadd(first, 1))
+    val @(ok, row) = visual_rows_at(rows, first + 1)
 in
     row
 end
@@ -824,8 +824,7 @@ fun hang_points{nD1,tD1:nat}(
     val start = visual_offset_point(f, d, row.start, colx, 20, 0LL, scratch)
     val after = visual_offset_point(f, d, blanks, colx, 20, 0LL, scratch)
     val () = font_work_publish(f)
-    val hit =
-        visual_click_source(f, d, iadd(start.x, 1), iadd(start.y, 2), colx, 20, 0LL, 24, scratch)
+    val hit = visual_click_source(f, d, (start.x) + 1, (start.y) + 2, colx, 20, 0LL, 24, scratch)
     val () = println!(
         "event=hanging_indent_points indent=",
         row.indent,
@@ -840,8 +839,8 @@ fun hang_points{nD1,tD1:nat}(
     )
 in
     test_miss(igt(row.indent, 0))
-        + test_miss(ieq(start.x, iadd(colx, row.indent)))
-        + test_miss(ile(iabs(isub(after.x, start.x)), 1))
+        + test_miss(ieq(start.x, colx + (row.indent)))
+        + test_miss(ile(iabs((after.x) - (start.x)), 1))
         + test_miss(ieq(hit, row.start))
 end
 
@@ -913,15 +912,15 @@ fun embed_fixture_fill{n:nat} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = repeat_words_checked(imul(iadd(i, 1), 4), child)
+        val () = repeat_words_checked((i + 1) * 4, child)
         val () = buffer_append_string(child, " ^")
-        val () = buf_push(child, iadd(CHAR_LOWER_A, i))
+        val () = buf_push(child, CHAR_LOWER_A + i)
         val () = buffer_append_string(child, "\n\n")
         val () = buffer_append_string(parent, "![[child#^")
-        val () = buf_push(parent, iadd(CHAR_LOWER_A, i))
+        val () = buf_push(parent, CHAR_LOWER_A + i)
         val () = buffer_append_string(parent, "]]\n")
     in
-        embed_fixture_fill(left - 1, child, parent, iadd(i, 1))
+        embed_fixture_fill(left - 1, child, parent, i + 1)
     end
 
 fun embed_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
@@ -939,12 +938,12 @@ fun embed_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
         val height = test_node_height(d, i)
         val () =
             if embedded then (
-                small := imin(small, height);
-                large := imax(large, height)
+                small := min(small, height);
+                large := max(large, height)
             ) else
                 ()
     in
-        embed_heights(d, n, i + 1, small, large, iadd(acc, if embedded then 1 else 0))
+        embed_heights(d, n, i + 1, small, large, acc + ((if embedded then 1 else 0): int))
     end
 
 fun embed_heights_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1), small: &int >> _, large: &int >> _): int =
@@ -1135,7 +1134,7 @@ fun selection_parent_draw(
                 0,
                 UI_TOPBAR_HEIGHT,
                 640,
-                isub(480, UI_TOPBAR_HEIGHT),
+                480 - UI_TOPBAR_HEIGHT,
                 0,
                 font_line_h(f),
                 root,
@@ -1159,9 +1158,9 @@ fun embed_top{n,t:nat}{i:nat | i <= n} .<n-i>. (
         val embedded = is_kind(doc_node_kind_at(d, i), KEmbed)
     in
         if embedded andalso ieq(wanted, 0) then
-            iadd(UI_TOPBAR_HEIGHT, test_node_y(d, i))
+            (UI_TOPBAR_HEIGHT + test_node_y(d, i))
         else
-            embed_top(d, n, if embedded then isub(wanted, 1) else wanted, i + 1)
+            embed_top(d, n, if embedded then (wanted - 1) else wanted, i + 1)
     end
 
 fun selection_top(tabs: !Tabs, wanted: int): int =
@@ -1209,8 +1208,8 @@ fun selection_pixels{c,n,i:nat} .<n>. (
         errors
     else let
         val selected = is_selection_rgb(pixels, i)
-        val y = isub(479, idiv(i, 640))
-        val () = if selected then found := iadd(found, 1) else ()
+        val y = 479 - (i / 640)
+        val () = if selected then found := (found + 1) else ()
         val error = test_miss(not(selected andalso ige(y, bottom)))
     in
         selection_pixels(left - 1, pixels, i + 1, bottom, found, errors + error)
@@ -1229,7 +1228,7 @@ fun selection_ink(
     val () = font_gl_read_raw(0, 0, 640, 480, GL_RGBA, GL_UNSIGNED_BYTE, bufn_ptr(pixels))
     val bottom = selection_top(tabs, 1)
     var found: int = 0
-    val errors = selection_pixels(307200, pixels, 0, isub(bottom, 4), found, 0)
+    val errors = selection_pixels(307200, pixels, 0, bottom - 4, found, 0)
     val () = bufn_free(pixels)
 in
     (errors + test_miss(igt(found, 0)))
@@ -1288,7 +1287,7 @@ fun selection_drag(
         tabs,
         0,
         x,
-        iadd(top, 1),
+        top + 1,
         0,
         640,
         font_line_h(f),
@@ -1303,8 +1302,8 @@ fun selection_drag(
         r,
         tabs,
         0,
-        iadd(x, width),
-        iadd(top, 1),
+        x + width,
+        top + 1,
         0,
         640,
         font_line_h(f),
@@ -1325,7 +1324,7 @@ fun selection_drag(
         tabs,
         0,
         x,
-        iadd(top, 1),
+        top + 1,
         0,
         640,
         font_line_h(f),
@@ -1419,7 +1418,7 @@ fun nested_embed_case(f: !Font, r: !Rend, root: !Buf, text: string, expected: in
         0,
         UI_TOPBAR_HEIGHT,
         640,
-        isub(480, UI_TOPBAR_HEIGHT),
+        480 - UI_TOPBAR_HEIGHT,
         0,
         font_line_h(f),
         root,
@@ -1455,7 +1454,7 @@ end
 
 fun depth_path(root: !Buf, index: int): Buf = let
     var path = selftest_fixture_path(buf_cstr(root), "depth-")
-    val () = buf_push(path, iadd(CHAR_UPPER_A, index))
+    val () = buf_push(path, CHAR_UPPER_A + index)
     val () = buffer_append_string(path, ".md")
 in
     path
@@ -1472,7 +1471,7 @@ fun write_depth_chain{n:nat} .<n>. (left: int(n), root: !Buf, index: int): void 
                 buffer_append_string(source, "bottom\n")
             else let
                 val () = buffer_append_string(source, "![[depth-")
-                val () = buf_push(source, iadd(CHAR_UPPER_A, iadd(index, 1)))
+                val () = buf_push(source, CHAR_UPPER_A + (index + 1))
             in
                 buffer_append_string(source, "]]\n")
             end
@@ -1482,7 +1481,7 @@ fun write_depth_chain{n:nat} .<n>. (left: int(n), root: !Buf, index: int): void 
         val () = buf_free(source)
         val () = buf_free(path)
     in
-        write_depth_chain(left - 1, root, iadd(index, 1))
+        write_depth_chain(left - 1, root, index + 1)
     end
 
 fun remove_depth_chain{n:nat} .<n>. (left: int(n), root: !Buf, index: int, acc: Nat): Nat =
@@ -1493,7 +1492,7 @@ fun remove_depth_chain{n:nat} .<n>. (left: int(n), root: !Buf, index: int, acc: 
         val removed = fs_unlink(buf_cstr(path))
         val () = buf_free(path)
     in
-        remove_depth_chain(left - 1, root, iadd(index, 1), acc + test_miss(ieq(removed, 0)))
+        remove_depth_chain(left - 1, root, index + 1, acc + test_miss(ieq(removed, 0)))
     end
 
 #include "support/test_clock.hats"
@@ -1539,11 +1538,11 @@ fun inline_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     val count = embed_heights_all(d, small, large)
     val inline_y = embed_top_of(d, 0)
     val block_y = embed_top_of(d, 1)
-    val below = ige(isub(inline_y, UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 0), lh))
-    val inline_step = ige(test_line_step(d, 0), iadd(lh, large))
+    val below = ige(inline_y - UI_TOPBAR_HEIGHT, test_line_y(d, 0) + lh)
+    val inline_step = ige(test_line_step(d, 0), lh + large)
     val block_step =
-        ige(test_line_step(d, 2), iadd(lh, small))
-            andalso ieq(isub(block_y, UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 2), lh))
+        ige(test_line_step(d, 2), lh + small)
+            andalso ieq(block_y - UI_TOPBAR_HEIGHT, test_line_y(d, 2) + lh)
     val () = cache_free(cache)
     val () = doc_free(d)
     val () = println!(
@@ -1579,11 +1578,11 @@ fun task_embed_case(f: !Font, r: !Rend, root: !Buf): Nat = let
     var cache: Cache = cache_empty()
     val lh = 24
     val height = test_prepare(f, d, cache, r, root, lh, 300, ViewRead)
-    val listed = ieq(isub(embed_top_of(d, 0), UI_TOPBAR_HEIGHT), iadd(test_line_y(d, 0), lh))
-    val alone = ieq(isub(embed_top_of(d, 1), UI_TOPBAR_HEIGHT), test_line_y(d, 1))
-    val middle = iadd(test_line_y(d, 0), idiv(lh, 2))
+    val listed = ieq(embed_top_of(d, 0) - UI_TOPBAR_HEIGHT, test_line_y(d, 0) + lh)
+    val alone = ieq(embed_top_of(d, 1) - UI_TOPBAR_HEIGHT, test_line_y(d, 1))
+    val middle = test_line_y(d, 0) + (lh / 2)
     val box_row = covering_kind(d, middle, KTask)
-    val embed_row = covering_kind(d, iadd(middle, lh), KEmbed)
+    val embed_row = covering_kind(d, middle + lh, KEmbed)
     val gap =
         igt(doc_heading_line_top_pad(2, KH1), doc_heading_top_pad_of(KH1))
             andalso ieq(doc_heading_line_top_pad(0, KH1), doc_heading_top_pad_of(KH1))
@@ -1629,7 +1628,7 @@ fun image_heights{n,t:nat}{i:nat | i <= n} .<n-i>. (
             else
                 ()
     in
-        image_heights(d, n, i + 1, iadd(seen, 1), a, b, c)
+        image_heights(d, n, i + 1, seen + 1, a, b, c)
     end else
         image_heights(d, n, i + 1, seen, a, b, c)
 
@@ -1863,10 +1862,10 @@ fun blue_y_span{c,n,i:nat} .<n>. (
         ()
     else let
         val blue = is_selection_rgb(image, i)
-        val y = isub(127, idiv(i, 128))
+        val y = 127 - (i / 128)
         val () =
             if blue then
-                (min_y := imin(min_y, y); max_y := imax(max_y, y))
+                (min_y := min(min_y, y); max_y := max(max_y, y))
             else
                 ()
     in
@@ -1933,7 +1932,7 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val pixels = buf_index_open(image)
     val () = blue_y_span(16384, pixels, 0, min_y, max_y)
     val () = bufn_free(pixels)
-    val ok_sel_h = ige(max_y, min_y) andalso igt(iadd(isub(max_y, min_y), 1), lh)
+    val ok_sel_h = ige(max_y, min_y) andalso igt((max_y - min_y) + 1, lh)
     val () = doc_free(d)
     val () = font_set_px(f, old_px)
 in
@@ -1992,7 +1991,7 @@ fun same_rows{n:nat} .<n>. (left: int(n), a: !VisualRows, b: !VisualRows, i: int
                 show_row("event=visual_row_mismatch deferred=", rb)
             )
     in
-        same_rows(left - 1, a, b, iadd(i, 1), acc + test_miss(same))
+        same_rows(left - 1, a, b, i + 1, acc + test_miss(same))
     end
 
 fun same_rows_checked(count: int, a: !VisualRows, b: !VisualRows): Nat = let
@@ -2024,17 +2023,17 @@ fun deferred_text(d: &Doc >> Doc, lines: int): void = let
             ()
         else let
             val s =
-                if ieq(imod(i, 7), 0) then
+                if ieq(i % 7, 0) then
                     "## Başlık bölümü\n"
-                else if ieq(imod(i, 5), 0) then
+                else if ieq(i % 5, 0) then
                     "kısa satır\n"
-                else if ieq(imod(i, 3), 0) then
+                else if ieq(i % 3, 0) then
                     "\t    Girintili uzun bir paragraf satırı **kalın** sözcüklerle sarıldığında alt satırları aynı girintiden başlamalıdır ki işçi yolu da denensin.\n"
                 else
                     "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
             val () = doc_insert(d, c_str_ptr(s), c_strlen(s))
         in
-            go(left - 1, d, iadd(i, 1))
+            go(left - 1, d, i + 1)
         end
 in
     (let
@@ -2090,7 +2089,7 @@ fun band_exact{nD1,tD1:nat}{n:nat} .<n>. (
         band_exact(
             left - 1,
             d,
-            iadd(line, 1),
+            line + 1,
             bottom,
             acc + test_miss(igt(doc_visual_line_rows(d, line), 0))
         )
@@ -2109,7 +2108,7 @@ fun same_lines{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (
             left - 1,
             a,
             b,
-            iadd(i, 1),
+            i + 1,
             acc
                 + test_miss(ieq(test_line_y(a, i), test_line_y(b, i))
                     andalso ieq(test_line_step(a, i), test_line_step(b, i)))
@@ -2149,7 +2148,7 @@ fun same_nodes{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (
     if left = 0 then
         acc
     else
-        same_nodes(left - 1, a, b, iadd(i, 1), acc + node_geometry_differs(a, b, i))
+        same_nodes(left - 1, a, b, i + 1, acc + node_geometry_differs(a, b, i))
 
 fun same_nodes_checked{nD1,tD1,nD2,tD2:nat}(
     count: int,
@@ -2182,7 +2181,7 @@ fun deferred_rows_match_full(f: !Font, r: !Rend): Nat = let
     val lh = font_document_line_px(f, font_line_h(f))
     val () = visual_layout_prepare(f, r, full, width, ViewRead)
     val _ = doc_layout_mode(full, lh, 1, width)
-    val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = test_pane(imul(lh, 6))}
+    val view: VisualViewport = @{anchorLine = ~1, offset = 0LL, height = test_pane(lh * 6)}
     val _ = visual_layout_prepare_band(f, r, deferred, width, ViewRead, lh, view)
     val started = visual_layout_pending(deferred)
     val visible = band_checked(lines, deferred, view.height)
@@ -2250,7 +2249,7 @@ implement native_visual_layout_cases(f, r) = let
     val lp = live_preview_heading_selection(f, r)
     val errors = body + markup + hard + nav + fold + lp
     val () = doc_free(d)
-    val delta = isub(mem_live(), before)
+    val delta = mem_live() - before
     val scale = wrap_scale(f, r, 64) + wrap_scale(f, r, 256) + wrap_scale(f, r, 1024)
     val clipping =
         paragraph_bidi_rows(f, r)

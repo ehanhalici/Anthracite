@@ -4,6 +4,9 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
+#include "foundation/saturating.hats"
+staload "ui_workspace/common/ui_common.sats"
 staload "os/fs.sats"
 staload "os/cstr.sats"
 staload "data_ast/document/doc.sats"
@@ -107,7 +110,7 @@ fun nodes_equal{nD1,tD1,nD2,tD2:nat}{n:nat} .<n>. (
     index: int
 ): bool =
     if left > 0 then
-        node_equal(a, b, index) andalso nodes_equal(left - 1, a, b, iadd(index, 1))
+        node_equal(a, b, index) andalso nodes_equal(left - 1, a, b, index + 1)
     else
         true
 
@@ -162,8 +165,13 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
         val total = c_strlen(text)
         var whole = buf_make(airlock_int(total))
         val () = append_checked(whole, text, total)
-        val slice = buf_make(airlock_int(length))
-        val () = buf_copy_range(slice, 0, whole, start, length)
+        var slice = buf_make(airlock_int(length))
+        val () = buffer_append_sized(
+            slice,
+            whole,
+            i32_clamped(llint_of_any_int(start)),
+            i32_clamped(llint_of_any_int(length))
+        )
         val () = doc_insert_buf(d, slice, length)
         val () = buf_free(slice)
         val () = buf_free(whole)
@@ -174,7 +182,7 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
 fun split_case(text: string, split: int): int = let
     var d: Doc = doc_open()
     val () = insert_range(d, text, 0, split)
-    val () = insert_range(d, text, split, isub(c_strlen(text), split))
+    val () = insert_range(d, text, split, c_strlen(text) - split)
     val errors = compare(d, split, 0)
     val () = doc_free(d)
 in
@@ -187,9 +195,9 @@ in
     case+ mode of
     | InsertText() => doc_insert(d, c_str_ptr("x"), 1)
     | InsertLine() => doc_insert(d, c_str_ptr("\n"), 1)
-    | DeleteByte() => doc_delete_range(d, position, iadd(position, 1))
+    | DeleteByte() => doc_delete_range(d, position, position + 1)
     | ReplaceByte() => let
-            val () = doc_set_caret_extend(d, iadd(position, 1))
+            val () = doc_set_caret_extend(d, position + 1)
         in
             doc_insert(d, c_str_ptr("x"), 1)
         end
@@ -208,21 +216,12 @@ end
 fun positions{n:nat} .<n>. (left: int(n), text: string, position: int, acc: int): int =
     if left > 0 then let
         val split = split_case(text, position)
-        val inserted = iadd(
-            edit_case(text, position, InsertText(), 1),
-            edit_case(text, position, InsertLine(), 2)
-        )
-        val removed = iadd(
-            edit_case(text, position, DeleteByte(), 3),
-            edit_case(text, position, ReplaceByte(), 4)
-        )
+        val inserted =
+            edit_case(text, position, InsertText(), 1) + edit_case(text, position, InsertLine(), 2)
+        val removed =
+            edit_case(text, position, DeleteByte(), 3) + edit_case(text, position, ReplaceByte(), 4)
     in
-        positions(
-            left - 1,
-            text,
-            iadd(position, 1),
-            iadd(acc, iadd(split, iadd(inserted, removed)))
-        )
+        positions(left - 1, text, position + 1, acc + (split + (inserted + removed)))
     end else
         acc
 
@@ -231,13 +230,13 @@ fun fixtures{n:nat} .<n>. (left: int(n), index: int, acc: int): int =
         val text = fixture(index)
         val errors =
             (let
-                val n = airlock_int(iadd(c_strlen(text), 1))
+                val n = airlock_int(c_strlen(text) + 1)
             in
                 if n >= 0 then positions(n, text, 0, 0) else 1
             end): int
         val () = println!("event=incremental_fixture index=", index, " errors=", errors)
     in
-        fixtures(left - 1, iadd(index, 1), iadd(acc, errors))
+        fixtures(left - 1, index + 1, acc + errors)
     end else
         acc
 

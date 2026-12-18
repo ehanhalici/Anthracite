@@ -10,7 +10,7 @@ staload "data_ast/document/doc_anchor.sats"
 
 fun bytes(text: string): Buf = let
     val length = airlock_int(c_strlen(text))
-    val bn = bufn_make(airlock_pos(imax(length, 1)))
+    val bn = bufn_make(airlock_pos(max(length, 1)))
 
     fun fill{c,n,i:nat} .<n>. (left: int(n), b: !BufN(c), i: int(i)): void =
         if left = 0 then
@@ -50,7 +50,7 @@ fun expect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), label: string, first: int, last: in
         target.found
             andalso ieq(target.start, start)
             andalso ile(target.finish, finish)
-            andalso igt(target.finish, doc_line_start(d, isub(last, 1)))
+            andalso igt(target.finish, doc_line_start(d, last - 1))
     val actual_start: int = target.start
     val actual_finish: int = target.finish
     val found: bool = target.found

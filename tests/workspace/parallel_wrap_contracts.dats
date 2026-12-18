@@ -270,7 +270,7 @@ fun checked(f: !Font, r: !Rend): Nat = let
     val sequential = mono_ns() - started
     val before = mem_live()
     val errors: Nat = runs_checked(c_atoi(c_argv(2)), f, r, c_argv(1), lh, reference)
-    val leaked = isub(mem_live(), before)
+    val leaked = mem_live() - before
     val () = println!(
         "event=parallel_wrap_contracts workers=",
         workers_count(),

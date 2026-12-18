@@ -120,8 +120,8 @@ end
 
 fun path_copy(path: !Buf): Buf = let
     val n = buf_len(path)
-    var c = buf_make(airlock_int(imax(1, n)))
-    val () = buf_append_at(c, path, 0, n)
+    var c = buf_make(airlock_int(max(1, n)))
+    val () = buffer_append_all(c, path)
 in
     c
 end
@@ -290,9 +290,9 @@ implement main0() = let
     val () = write_text(path, "# Changed\nsecond, longer version of the same note\n")
     val @(loads3, id3, len3) = cycle(pf | path, kept)
     val reloaded = ieq(loads3, 1) andalso igt(len3, len2)
-    val charge = imul(len3, 16)
+    val charge = len3 * 16
     val fits = trim_left(pf | path, kept, 1, charge)
-    val over = trim_left(pf | path, kept, 1, isub(charge, 1))
+    val over = trim_left(pf | path, kept, 1, charge - 1)
     val negative = trim_left(pf | path, kept, 1, ~1)
     val none = trim_left(pf | path, kept, 0, charge)
     val trimmed = ieq(fits, 1) andalso ieq(over, 0) andalso ieq(negative, 0) andalso ieq(none, 0)
