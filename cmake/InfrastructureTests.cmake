@@ -50,6 +50,10 @@ anthracite_contract_test(anchor_contracts tests/workspace/anchor_contracts.dats)
 target_link_libraries(anchor_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME anchor_contracts COMMAND anchor_contracts)
+anthracite_contract_test(take_path_contracts tests/workspace/take_path_contracts.dats)
+target_link_libraries(take_path_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME take_path_contracts COMMAND take_path_contracts)
 anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_contracts.dats)
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
