@@ -780,6 +780,18 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kalır (düzenleme ofseti 0'ın altına inmez, sözcük her düzenlemenin önündedir); aralık kapısı
   (`stored_size`) yalnız 0 ve üstüne uygulanır. A9 ilk sürümü bu sözcükleri reddedip 0 okuyordu
   (iz farkı: `event=stored_value ... field=fold_offset value=-3`); düzeltildi, izler referansla aynı.
+- A9 `data_font/opentype` (ikinci dalga): eski sarmalayıcı çağrısı kalmadı. GPOS işaret tablolarında
+  sınıf × hedef (ve sınıf × bileşen) çarpımı 64 bitte tam alınır ve satırların tablo içinde bitmesiyle
+  (`gpos_mark_rows`, `ot_rows_fit` ile aynı karşılaştırma) tipte kanıtlanır; ligatür grubu kayıtta
+  bileşen başına çapa sayısını taşır (`floor` alanının yerinde, boyut aynı). Sorguda satır
+  (`hedef*sınıf+sınıf`, `başlangıç+bileşen*sınıf+sınıf`, çift sınıfında `(c1*n+c2)*2`) 64 bitte tam
+  alınıp int ucunda tutulur (`i32_clamped`): int dışına çıkan satır önceden süreci durdururdu, şimdi
+  her önbelleğin ötesinde olduğundan eşleşmez (ulaşılabilir girdide değer aynı). `ot_optional_child`
+  toplam ve farkı `saturating_sum/diff`. Ligatür grup toplamı `saturating_sum` (kapasite denetimi her
+  gruptan sonra 2^28 altında tutar). Tip gereği ulaşılamaz iki günlük kalktı
+  (`gpos_mark_anchors reason=negative_count`, `gpos_ligature_group reason=negative_anchor_count`).
+  `ot_tag_of_string` C dizesi baytını bir kez tipler (`int_of_llint(llint_of_any_int(..))`), aralığı
+  var olan yazdırılabilir sınamasından gelir; C sınırına güven eklenmedi.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

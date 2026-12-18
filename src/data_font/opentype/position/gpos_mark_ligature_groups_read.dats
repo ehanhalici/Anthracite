@@ -37,16 +37,17 @@ fun append
     array: OtSpanAt(o, l),
     s: OtSpanAt(so, sl),
     cache: GposLigatureGroups(n, i),
-    total: int
+    total: I32
 ): GposLigatureGroupsRead(n) = let
     val components = ot_u16_at(b, s, 0)
+    val anchors = gpos_mark_rows(components, classes, s.length)
 in
-    if not(ot_rows_fit(s, 2, components, classes * 2)) then let
+    if anchors < 0 then let
         val () = gpos_ligature_groups_dispose(cache)
     in
         LigatureGroupsRejected(ot_error(OtBounds(), s))
     end else let
-        val row = gpos_ligature_group_row(s, components, classes, total)
+        val row = gpos_ligature_group_row(s, components, anchors, total)
     in
         if not(ot_anchor_cache_capacity(row.next)) then let
             val () = gpos_ligature_groups_dispose(cache)
@@ -61,7 +62,7 @@ and step{bn,n,i,o,l:nat | o + l <= bn; o + l <= SZ_MAX; 2 + 2 * n <= l; i < n} .
     classes: GposClasses,
     array: OtSpanAt(o, l),
     cache: GposLigatureGroups(n, i),
-    total: int
+    total: I32
 ): GposLigatureGroupsRead(n) = let
     val count = gpos_ligature_groups_count(cache)
     and index = gpos_ligature_groups_filled(cache)
@@ -91,7 +92,7 @@ and fill{bn,n,i,o,l:nat | o + l <= bn; o + l <= SZ_MAX; 2 + 2 * n <= l; i <= n} 
     classes: GposClasses,
     array: OtSpanAt(o, l),
     cache: GposLigatureGroups(n, i),
-    total: int
+    total: I32
 ): GposLigatureGroupsRead(n) = let
     val count = gpos_ligature_groups_count(cache)
     and index = gpos_ligature_groups_filled(cache)

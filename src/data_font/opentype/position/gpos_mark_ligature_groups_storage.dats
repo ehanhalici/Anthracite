@@ -22,7 +22,7 @@ implement gpos_ligature_groups_make(count) = let
         span = @{offset = 0, length = 0},
         components = 0,
         start = 0,
-        floor = 0
+        anchors = 0
     }
     val rows = mem_array_make_elt<GposLigatureGroup>(g1int2uint_int_size(count), zero)
 in

@@ -4,6 +4,8 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
+#include "foundation/saturating.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -41,16 +43,23 @@ in
         gpos_pair_missing()
 end
 
+(* (c1*secondCount+c2)*2 of three uint16, exact in 64 bits and held to the int range: a row past it
+   is past every cache: a miss. *)
 fun class_index{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfo(m),
     first: int,
     second: int
-): int = let
-    val a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
+): I32 = let
+    val [a:int] a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
     and c = ot_classdef_value_bound{nb,m}(b, info.secondClass, second)
+    val [k:int] k = info.secondCount
+    prval pf = mul_make{a,k}()
+    prval () = arith_mul_nat_bound{65535,65535}(pf)
+    val cells =
+        llint_add(llint_mul(g1int2int_int_llint(a), g1int2int_int_llint(k)), g1int2int_int_llint(c))
 in
-    imul(iadd(imul(a, info.secondCount), c), 2)
+    i32_clamped(llint_add(cells, cells))
 end
 
 (* The row of a class pair is (c1*secondCount+c2)*2, a product of the font's class values; the
@@ -62,7 +71,7 @@ fun classes{n:nat}(
 ): GposPairView =
     if row < 0 then
         gpos_pair_missing()
-    else if row + 1 < ot_value_cache_count(cache) then
+    else if row < arith_sub(ot_value_cache_count(cache), 1) then
         gpos_pair_view(cache, row, progress)
     else
         gpos_pair_missing()
@@ -81,11 +90,7 @@ fun query{nb,m:nat | m <= nb}(
             if not(c.found) then
                 gpos_pair_missing()
             else
-                classes(
-                    cache,
-                    airlock_int(class_index{nb,m}(b, info, first, second)),
-                    info.formats.progress
-                )
+                classes(cache, class_index{nb,m}(b, info, first, second), info.formats.progress)
         end
     | PairNoOpClassesAt(info) => let
             val c = ot_coverage_index_bound{nb,m}(b, info.coverage, first)

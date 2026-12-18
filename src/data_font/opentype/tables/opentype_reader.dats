@@ -4,12 +4,16 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
+#include "foundation/saturating.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 
 (* ---- the faces that serve callers whose spans and offsets carry no SZ_MAX bound: their sums are
-   the checked ones. They go with those callers; the twins of the strict part below replace them. ---- *)
+   taken in 64 bits and held to the int range (foundation/saturating.hats; a span of a real image
+   never reaches an end). They go with those callers; the twins of the strict part below replace
+   them. ---- *)
 
 implement ot_optional_child(parent, relative, floor) =
     if ieq(relative, 0) then
@@ -19,7 +23,10 @@ implement ot_optional_child(parent, relative, floor) =
     else
         @{
             kind = ChildPresent(),
-            span = @{offset = iadd(parent.offset, relative), length = isub(parent.length, relative)}
+            span = @{
+                offset = saturating_sum(parent.offset, relative),
+                length = saturating_diff(parent.length, relative)
+            }
         }
 
 implement ot_u16n(b, s, relative) = sfnt_u16(b, s.offset + relative)

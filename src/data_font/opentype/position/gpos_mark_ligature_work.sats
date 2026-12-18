@@ -8,23 +8,22 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 (* A group and the running anchor total after it. *)
 typedef GposLigatureRow = @{
     group = GposLigatureGroup,
-    next = int
+    next = I32
 }
 
-(* The group of a ligature attach table: its component rows end at the floor after the component
-   count word and the offsets of every component's anchors, and its anchors take components*classes
-   rows of the cache after the total so far. Products of two uint16 and a running total: the type
-   cannot bound them, so they are the plain arithmetic of the parse. *)
-fun gpos_ligature_group_row{c:nat | c <= 65535}(
+(* The group of a ligature attach table: its anchors take the p = components*classes rows of the
+   cache after the total so far (rows proven to end inside the span by gpos_mark_rows). The running
+   total is held to the int range (foundation/saturating.hats): the capacity test after each group
+   rejects any total past the work budget long before. *)
+fun gpos_ligature_group_row{c:nat | c <= 65535}{p:nat | 2 + 2 * p <= SZ_MAX}(
     span: OtSpan,
     components: int(c),
-    classes: GposClasses,
-    total: int
+    anchors: int(p),
+    total: I32
 ): GposLigatureRow
 fun gpos_ligature_group_anchors{bn,n,i:nat | i <= n}(
     b: !BufN(bn),
     group: GposLigatureGroup,
-    classes: GposClasses,
     cache: OtAnchorCache(n, i)
 ): GposLigatureAnchorPartial(n)
 fun gpos_ligature_anchors{bn,m,a,g,t:nat | m <= bn}(

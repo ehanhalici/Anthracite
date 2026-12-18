@@ -17,17 +17,16 @@ staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared.sats"
 
-(* The target rows are the classes' attachment offsets of every target glyph: a product of two
-   uint16 the type cannot bound, so its count and floor stay plain (tested in the array's reader). *)
-fun targets{kind:int}{n,m,a,g:nat | m <= n}(
+(* The target rows are the classes' attachment offsets of every target glyph: the header's row
+   count (tested against the array in the array's reader). *)
+fun targets{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
     b: !BufN(n),
     info: GposMarkInfoOf(m, a, g),
+    rows: int(p),
     domain: GposMarkMatrixDomain(kind),
     marks: OtAnchorCache(a, a)
-): GposMarkMatrixBoundRead(kind, m) = let
-    val count = imul(info.classes, info.targets.total)
-in
-    case+ gpos_attachment_anchors{n,m,g}(b, info.targetArray, count, iadd(2, imul(count, 2))) of
+): GposMarkMatrixBoundRead(kind, m) =
+    case+ gpos_attachment_anchors{n,m,g}(b, info.targetArray, rows) of
     | ~AnchorCacheRejected(e) => let
             val () = ot_anchor_cache_dispose(marks)
         in
@@ -35,12 +34,12 @@ in
         end
     | ~AnchorCacheAccepted(cache) =>
         MarkMatrixBoundAccepted(GposMarkMatrixAt(domain, info, marks, cache))
-end
 
 (* The mark rows are the mark coverage's glyphs: one check at parse links the cache to the coverage total. *)
-fun marks_of{kind:int}{n,m,a,g:nat | m <= n}(
+fun marks_of{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
     b: !BufN(n),
     info: GposMarkInfoOf(m, a, g),
+    rows: int(p),
     domain: GposMarkMatrixDomain(kind)
 ): GposMarkMatrixBoundRead(kind, m) = let
     val array = info.markArray
@@ -49,7 +48,7 @@ in
     | ~AnchorCacheRejected(e) => MarkMatrixBoundRejected(e)
     | ~AnchorCacheAccepted(cache) =>
         if ot_anchor_cache_count(cache) = info.marks.total then
-            targets(b, info, domain, cache)
+            targets(b, info, rows, domain, cache)
         else let
             val () = ot_anchor_cache_dispose(cache)
         in
@@ -66,7 +65,7 @@ fun parse_at{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
 ): GposMarkMatrixBoundRead(kind, m) =
     case+ gpos_mark_matrix_header(b, image, s, glyphs) of
     | ~MarkMatrixHeaderRejected(e) => MarkMatrixBoundRejected(e)
-    | ~MarkMatrixHeaderAccepted(info) => marks_of(b, info, domain)
+    | ~MarkMatrixHeaderAccepted(info, rows) => marks_of(b, info, rows, domain)
 
 implement gpos_mark_matrix_parse_bound{kind}{nb}(b, s0, glyphs, domain) = let
     val s = ot_span_lift(s0)

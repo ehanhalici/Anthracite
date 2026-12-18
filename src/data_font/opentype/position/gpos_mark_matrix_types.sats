@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
@@ -7,8 +8,13 @@ datatype GposMarkMatrixDomain(int) =
       MarkToBase(4)
     | MarkToMark(6)
 
+(* An accepted header carries its target row count: classes * target glyphs, rows inside the target
+   array. *)
 datavtype GposMarkMatrixHeader(m:int) =
-    | {a,g:nat} MarkMatrixHeaderAccepted(m) of GposMarkInfoOf(m, a, g)
+    | {a,g:nat}{p:nat | 2 + 2 * p <= SZ_MAX} MarkMatrixHeaderAccepted(m) of (
+          GposMarkInfoOf(m, a, g),
+          int(p)
+      )
     | MarkMatrixHeaderRejected(m) of OtError
 
 (* The table bound to the first m bytes of its image: its spans and both coverages lie in them, so its

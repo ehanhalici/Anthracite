@@ -23,21 +23,35 @@ implement ot_tag_valid(code) =
             andalso byte_valid((code / 256) % 256)
             andalso byte_valid(code % 256)
 
-(* The bytes of a C string are unindexed numbers (os/cstr.sats): the word of four validated bytes
-   is composed on the checked operations of common.hats until the string reader states their range. *)
+(* A byte of a C string is an unindexed number (os/cstr.sats, no range is trusted): it is typed
+   once, as any 32-bit int, and the printable test (byte_valid's) gives the range; any other byte is
+   ~1. *)
+fn printable(value: int):<> [v:int | v == ~1 || (32 <= v && v <= 126)] int(v) = let
+    val v = int_of_llint(llint_of_any_int(value))
+in
+    if v < 32 then ~1 else if v > 126 then ~1 else v
+end
+
+(* The word of four printable bytes: at most 126 * 2^24 + ... < 2^31, a proven sum. *)
 implement ot_tag_of_string(text) =
     if c_strlen(text) != 4 then
         None_vt()
     else let
-        val a = c_str_byte(text, 0)
-        and b = c_str_byte(text, 1)
-        val c = c_str_byte(text, 2)
-        and d = c_str_byte(text, 3)
+        val a = printable(c_str_byte(text, 0))
+        and b = printable(c_str_byte(text, 1))
+        val c = printable(c_str_byte(text, 2))
+        and d = printable(c_str_byte(text, 3))
     in
-        if not(byte_valid(a) andalso byte_valid(b) andalso byte_valid(c) andalso byte_valid(d)) then
+        if a < 0 then
+            None_vt()
+        else if b < 0 then
+            None_vt()
+        else if c < 0 then
+            None_vt()
+        else if d < 0 then
             None_vt()
         else
-            Some_vt(@{code = iadd(imul(iadd(imul(iadd(imul(a, 256), b), 256), c), 256), d)})
+            Some_vt(@{code = ((a * 256 + b) * 256 + c) * 256 + d})
     end
 
 implement ot_tag_code_n(b, s, p) = ot_u32n(b, s, p)

@@ -5,7 +5,6 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
-#include "foundation/nat_ix.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -23,7 +22,7 @@ fun marks{bn,m,a,g:nat | m <= bn}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g),
     groups: GposLigatureGroups(g, g),
-    count: int
+    count: I32
 ): GposMarkLigatureBoundRead(m) = let
     val array = info.markArray
 in
@@ -36,17 +35,17 @@ in
     | ~AnchorCacheAccepted(cache) =>
         (* One check at parse: the mark rows are exactly the mark coverage's glyphs. *)
         if ot_anchor_cache_count(cache) = info.marks.total then (
-            case+ nat_ix(count) of
-            | ~Some_vt(n) => gpos_ligature_anchors(b, info, cache, groups, n)
-            | ~None_vt() => let
-                    val () = println!(
-                        "event=gpos_mark_ligature status=rejected reason=negative_anchor_count"
-                    )
-                    val () = ot_anchor_cache_dispose(cache)
-                    and () = gpos_ligature_groups_dispose(groups)
-                in
-                    MarkLigatureBoundRejected(ot_error(OtBounds(), info.targetArray))
-                end
+            if count >= 0 then
+                gpos_ligature_anchors(b, info, cache, groups, count)
+            else let
+                val () = println!(
+                    "event=gpos_mark_ligature status=rejected reason=negative_anchor_count"
+                )
+                val () = ot_anchor_cache_dispose(cache)
+                and () = gpos_ligature_groups_dispose(groups)
+            in
+                MarkLigatureBoundRejected(ot_error(OtBounds(), info.targetArray))
+            end
         ) else let
             val () = ot_anchor_cache_dispose(cache)
             and () = gpos_ligature_groups_dispose(groups)

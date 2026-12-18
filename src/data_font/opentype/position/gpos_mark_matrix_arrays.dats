@@ -15,12 +15,16 @@ staload "data_font/opentype/position/gpos_mark_shared.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_work.sats"
 
-(* A target row is the classes' attachment offsets, 2 bytes each: the stride is a uint16 times 2.
-   The row count is a product of two uint16 the type cannot bound, so its capacity test stays plain. *)
-implement gpos_mark_matrix_validate(info) =
-    if not(ot_rows_fit(info.targetArray, 2, info.targets.total, arith_mul(info.classes, 2))) then
-        MarkMatrixHeaderRejected(ot_error(OtBounds(), info.targetArray))
-    else if not(ot_anchor_cache_capacity(imul(info.targets.total, info.classes))) then
-        MarkMatrixHeaderRejected(ot_error(OtCapacity(), info.targetArray))
+(* A target row is the classes' attachment offsets, 2 bytes each: the row count is the product of
+   two uint16, proven to fit by the rows' end inside the target array (gpos_mark_rows). *)
+implement gpos_mark_matrix_validate(info) = let
+    val array = info.targetArray
+    val rows = gpos_mark_rows(info.targets.total, info.classes, array.length)
+in
+    if rows < 0 then
+        MarkMatrixHeaderRejected(ot_error(OtBounds(), array))
+    else if not(ot_anchor_cache_capacity(rows)) then
+        MarkMatrixHeaderRejected(ot_error(OtCapacity(), array))
     else
-        MarkMatrixHeaderAccepted(info)
+        MarkMatrixHeaderAccepted(info, rows)
+end

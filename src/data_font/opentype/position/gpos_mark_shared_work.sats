@@ -27,5 +27,6 @@ fun gpos_mark_records{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * c <= l;
 ): bool
 (* The Offset16 field locations of the k mark records' anchors. *)
 fun gpos_mark_record_fields{k:nat | k <= 65535}(count: int(k)): Buf
-(* The same for the k attachment rows of a target array (k a count the font fixes by a product). *)
-fun gpos_attachment_fields{k:nat}(count: int(k)): Buf
+(* The same for the k attachment rows of a target array (k a count the font fixes by a product, its
+   rows inside an image). *)
+fun gpos_attachment_fields{k:nat | 2 + 2 * k <= SZ_MAX}(count: int(k)): Buf

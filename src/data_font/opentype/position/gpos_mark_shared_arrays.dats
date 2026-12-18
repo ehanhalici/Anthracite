@@ -128,3 +128,14 @@ implement gpos_mark_arrays{n,m,o,l,a,g}(b, image, s, marks, targets, classes, gl
         case+ ot_coverage_bind(image, targets) of
         | ~None_vt() => MarkHeaderRejected(ot_error(OtBounds(), s))
         | ~Some_vt(tb) => bound(b, image, s, mb, tb, classes, glyphs)
+
+implement gpos_mark_rows{g,c,l}(g, c, l) = let
+    prval pf = mul_make{g,c}()
+    prval () = arith_mul_nat_bound{65535,65535}(pf)
+    val rows = llint_mul(g1int2int_int_llint(g), g1int2int_int_llint(c))
+in
+    if llint_add(llint_add(rows, rows), 2LL) <= g1int2int_int_llint(l) then
+        int_of_llint(rows)
+    else
+        ~1
+end

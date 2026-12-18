@@ -1,13 +1,17 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 
-typedef GposLigatureGroup = @{
+(* The ligature attach table of one target: its components, the first row of its anchors in the
+   cache (the running total before it) and its anchor count p = components * classes, whose rows end
+   inside its span at 2 + 2 * p. *)
+typedef GposLigatureGroup = [p:nat | 2 + 2 * p <= SZ_MAX] @{
     span = OtSpan,
-    components = Nat,
-    start = int,
-    floor = int
+    components = natLte(65535),
+    start = I32,
+    anchors = int(p)
 }
 
 datavtype GposLigatureGroups(int,int) =
@@ -18,7 +22,7 @@ datavtype GposLigatureGroups(int,int) =
       )
 
 datavtype GposLigatureGroupsRead(n:int) =
-    | LigatureGroupsAccepted(n) of (GposLigatureGroups(n, n), int)
+    | LigatureGroupsAccepted(n) of (GposLigatureGroups(n, n), I32)
     | LigatureGroupsRejected(n) of OtError
 
 datavtype GposLigatureAnchorPartial(n:int) =

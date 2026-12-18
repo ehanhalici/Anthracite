@@ -4,6 +4,8 @@
 #include "common.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/arith.sats"
+#include "foundation/saturating.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -28,16 +30,14 @@ fun missing(): GposMarkLigatureView =
 
 (* The anchor row is start+component*classes+class: component and class are read from the font at
    query time, so the one run-time check is this row against the target cache; a miss is a visible no-match. *)
-fun attached{a,t,i:nat | i < a}(
+fun attached{a,t,i:nat | i < a}{r:int}(
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
     class: int,
     components: int,
-    row0: int
-): GposMarkLigatureView = let
-    val row = airlock_int(row0)
-in
+    row: int(r)
+): GposMarkLigatureView =
     if row < 0 then
         missing()
     else if row >= ot_anchor_cache_count(targets) then
@@ -57,6 +57,20 @@ in
             components = components
         }
     end
+
+(* start+component*classes+class: the component is below the group's (a uint16), so the sum is
+   exact in 64 bits; it is held to the int range, where a row past it is past every cache: a miss. *)
+fn anchor_row{s:int}{k,c:nat | k <= 65535; c <= 65535}{v:nat | v <= 65535}(
+    start: int(s),
+    component: int(k),
+    classes: int(c),
+    class: int(v)
+):<> I32 = let
+    prval pf = mul_make{k,c}()
+    prval () = arith_mul_nat_bound{65535,65535}(pf)
+    val within = llint_mul(g1int2int_int_llint(component), g1int2int_int_llint(classes))
+in
+    i32_clamped(llint_add(llint_add(llint_of_any_int(start), within), g1int2int_int_llint(class)))
 end
 
 (* The mark's record lies inside the mark array (its type), and the array lies in the first m bytes
@@ -72,8 +86,12 @@ in
     in
         if t.found then let
             val group = gpos_ligature_groups_get(groups, t.at)
+            val k = int_of_llint(llint_of_any_int(component))
+            val components = group.components
         in
-            if ilt(component, 0) orelse ige(component, group.components) then
+            if k < 0 then
+                missing()
+            else if k >= components then
                 missing()
             else let
                 val array = info.markArray
@@ -84,8 +102,8 @@ in
                     targets,
                     s.at,
                     class,
-                    group.components,
-                    iadd(group.start, iadd(imul(component, info.classes), class))
+                    components,
+                    anchor_row(group.start, k, info.classes, class)
                 )
             end
         end else

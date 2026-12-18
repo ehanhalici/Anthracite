@@ -47,7 +47,7 @@ fun fill{bn,m,a,g,i:nat | m <= bn; g <= 65535; i <= g}{t,j:nat | j <= t} .<g-i>.
     else let
         val group = gpos_ligature_groups_get(groups, index)
     in
-        case+ gpos_ligature_group_anchors(b, group, info.classes, cache) of
+        case+ gpos_ligature_group_anchors(b, group, cache) of
         | ~LigatureAnchorsRejected(e) => let
                 val () = ot_anchor_cache_dispose(marks)
                 val () = gpos_ligature_groups_dispose(groups)

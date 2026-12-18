@@ -266,7 +266,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/context" = 5
 "src/data_font/opentype/definition" = 2
 "src/data_font/opentype/layout" = 9
-"src/data_font/opentype/position" = 4
+"src/data_font/opentype/position" = 2
 "src/data_font/opentype/sequence_lookup" = 1
 "src/data_font/opentype/substitution" = 7
 "src/data_font/opentype/tables" = 6
@@ -288,7 +288,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/core_runtime/kernel" = 24
 "src/data_ast/document" = 25
 "src/data_ast/layout" = 1
-"src/data_ast/selftest" = 0
 "src/data_font/atlas" = 1
 "src/data_font/glyph/context" = 4
 "src/data_font/glyph/pass" = 4
@@ -299,7 +298,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/opentype/context" = 2
 "src/data_font/opentype/definition" = 1
 "src/data_font/opentype/layout" = 3
-"src/data_font/opentype/position" = 10
+"src/data_font/opentype/position" = 4
 "src/data_font/opentype/substitution" = 5
 "src/data_font/opentype/tables" = 23
 "src/data_font/raster" = 1
@@ -315,7 +314,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/foundation" = 4
 "src/ingress" = 1
 "src/search" = 1
-"src/search/literal" = 0
 "src/search/parallel" = 5
 "src/search/results" = 5
 "src/ui_workspace/common" = 2
@@ -325,7 +323,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
 "src" = 1
-"src/data_font/opentype/position" = 2
 "src/foundation" = 1
 "src/os" = 1
 
@@ -372,9 +369,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
-"src/data_font/opentype/layout" = 6
-"src/data_font/opentype/position" = 22
-"src/data_font/opentype/tables" = 2
 
 # ATS033: use of a plain-int kind name of foundation/int_kinds.sats.
 [int_kind_uses]
@@ -395,7 +389,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/glyph/position" = 1
 "src/data_font/native/text" = 1
 "src/data_font/opentype/layout" = 5
-"src/data_font/opentype/position" = 2
 "src/data_font/opentype/tables" = 3
 "src/data_font/resources" = 4
 "src/data_font/text" = 2
@@ -417,7 +410,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/parser/block" = 143
 "src/data_ast/parser/inline" = 90
 "src/data_ast/selftest" = 34
-"src/data_ast/syntax" = 43
+"src/data_ast/syntax" = 41
 "src/data_font" = 133
 "src/data_font/atlas" = 32
 "src/data_font/glyph/context" = 38
