@@ -51,13 +51,13 @@ end
 fun bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int): TextQuery =
     @{
         caret = query.caret,
-        value = imin(
+        value = min(
             if query.caret then
                 length
             else
                 font_span_width(layout),
             (* clamp: the query offset is clipped to the text window [0, length] (or the layout width) *)
-            imax(0, query.value)
+            max(0, query.value)
         )
     }
 
@@ -86,5 +86,5 @@ in
         hit_size(rounded(raw))
     else
         (* clamp: the hit offset is clipped to the text window [0, length] *)
-        hit_size(click_offset(layout, imin(length, imax(0, raw)), length))
+        hit_size(click_offset(layout, min(length, max(0, raw)), length))
 end

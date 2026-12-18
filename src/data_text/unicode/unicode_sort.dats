@@ -7,6 +7,7 @@
 
 staload "mem.sats"
 staload "airlock.sats"
+#include "data_text/private/text_i32.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/unicode/unicode_sort.sats"
 
@@ -54,7 +55,7 @@ fun count_keys{n,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; c < w; o + r <= t} .<r
         if key < 0 then
             false
         else if key < 256 then let
-            val () = bufn_set32(counters, key, iadd(bufn_get32(counters, key), w))
+            val () = bufn_set32(counters, key, i32_sum(bufn_get32(counters, key), w))
         in
             count_keys{n,t,w,c,o + w,r - w}(r - w, rows, counters, o + w, w, column, divisor)
         end else
@@ -73,7 +74,7 @@ fun prefixes{n:nat}{i:nat | i + n <= 256} .<n>. (
         val size = bufn_get32(counters, i)
         val () = bufn_set32(counters, i, total)
     in
-        prefixes(n - 1, counters, i + 1, iadd(total, size))
+        prefixes(n - 1, counters, i + 1, i32_sum(total, size))
     end
 
 fun copy_words

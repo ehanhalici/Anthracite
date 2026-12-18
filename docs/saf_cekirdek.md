@@ -733,6 +733,21 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   indirir (aralık zaten `SZ_MAX`'ı aşamaz); `ast_fuzz` tohumu artık `0..I32_MAX` (negatif tohum
   yok); `doc_slice` (işaretçi yüzü) kalktı, çağıranı yoktu; `column_*`/`readable_col_*` `Px`
   alır. Ulaşılabilir girdilerde sonuçlar aynıdır.
+- A9 `src/data_font` (raster, text, resources, native), `src/data_text`, `src/os`, `src/core_render`:
+  eski sarmalayıcı çağrıları (`iadd isub imul idiv imod imax imin`, `checked_*`, `nat_ix`,
+  `buf_append_at`) kalktı; yalnız `font_text_boundaries` ve `font_text_cache_build`'in iki
+  `buf_append_at`'ı kaldı (uzunluğun kaynak kapasitesine sığması başka bir kapasite dalı ister,
+  `capacity_branches` büyüyemez). Düz `int` toplam ve farklar 64 bitte tam alınır, sonra int aralığına
+  tutulur (`data_font/private/font_i32.hats`, `data_text/private/text_i32.hats`: `i32_sum`, `i32_diff`,
+  `i32_half_sum`; `(* clamp: *)`): int taşmasında eskiden süreç duruyordu, şimdi uca iner; gerçek bir yazı
+  tipi bu uçlara ulaşmaz (CFF konumu 16.16 sabit noktada ±2^31, ±32768 birimin ötesi). `TextHit.distance`
+  `llint` oldu (iki int'in farkı int'e sığmaz). `fx_round` 64 bitte tam (eski `ile(v, ~2147450880)` kolu
+  aynı değeri verdiğinden kalktı). Ulaşılamaz bir değer aralığı kontrolü (`checked_nat/upto/flag`) yerinde,
+  adlı ve günlükle kalır (`stored_nat`, `paragraph_end`, `text_nat_of`, `hit_nat`, `external_flag`;
+  `event=int_range` metni aynı); düz int'i bir kez 32 bit olarak tipleyen `int_of_llint(llint_of_any_int(..))`
+  kullanılır. `source_grapheme_query` `nat_ix` yerine aynı kapıdan tipler; `font_text_slice_source` kaynağı
+  indeksleyip kapasite karşılaştırmasıyla kanıtlı `buf_append_range` ile kopyalar (kapasite dalı sayısı aynı).
+  `clip_apply`'in alt kenarı `scissor_bottom` ile 64 bitte alınır (`(* clamp: *)`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

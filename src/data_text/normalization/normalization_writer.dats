@@ -28,8 +28,8 @@ fun limits{n,i:nat | i <= n} .<n-i>. (
             n,
             draft,
             normalization_next_index(i, n),
-            imax(max_depth, row.depth),
-            imax(max_expansion, row.compatibility)
+            max(max_depth, row.depth),
+            max(max_expansion, row.compatibility)
         )
     end
 

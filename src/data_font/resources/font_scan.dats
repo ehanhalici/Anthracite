@@ -14,6 +14,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
+#include "data_font/private/font_i32.hats"
 
 (* 4x vertical sub-scanline + 1/16px horizontal analytical coverage rasterizer. *)
 staload "data_font/private/font_storage.sats"
@@ -221,7 +222,7 @@ fun wind_sub_walk{k,i:nat | i + k <= 250}{w:nat | w <= 1024} .<k>. (
             else
                 ()
     in
-        wind_sub_walk(left - 1, f, bw, i + 1, iadd(w, d), x)
+        wind_sub_walk(left - 1, f, bw, i + 1, i32_sum(w, d), x)
     end
 
 fun zero_row_cov{n,i:nat | i + n <= COVERAGE_CAP} .<n>. (left: int(n), f: !Font, px: int(i)): void =
@@ -320,7 +321,7 @@ fun scan_atlas_rows
     end
 
 (* The rounded size is the one value of a box side that enters as a plain int: parsed once into its
-   range, then 2 more than it, held to 2 .. 254 (the clamp of imax(2, imin(254, size + 2))). *)
+   range, then 2 more than it, held to 2 .. 254 (the clamp of max(2, min(254, size + 2))). *)
 implement glyph_box_side(d) = let
     val size = airlock_int(iround(d))
 in

@@ -20,15 +20,23 @@ in
         @{usable = false, size = 0}
 end
 
-fun slice_copy{s,l:nat}(b: !Buf, start: int(s), length: int(l)): FontTextSource = let
+fun slice_copy{m,s,l:nat | s + l <= m}(
+    b: !BufN(m),
+    start: int(s),
+    length: int(l)
+): FontTextSource = let
     var source = buf_make(length)
-    val () = buf_append_at(source, b, start, length)
+    val () = buf_append_range(source, b, start, length)
 in
     FontTextSourceReady(source)
 end
 
-fun slice_bounded{s,l:int | s >= 0}(b: !Buf, start: int(s), length: int(l)): FontTextSource = let
-    val remaining = arith_sub(buf_cap(b), start)
+fun slice_bounded{m,s,l:int | s >= 0; s <= m}(
+    b: !BufN(m),
+    start: int(s),
+    length: int(l)
+): FontTextSource = let
+    val remaining = arith_sub(bufn_capacity(b), start)
 in
     if length < 0 then
         FontTextSourceRejected()
@@ -38,15 +46,21 @@ in
         slice_copy(b, start, length)
 end
 
+fun slice_source{m:nat}{s,l:int}(b: !BufN(m), start: int(s), length: int(l)): FontTextSource =
+    if start < 0 then
+        FontTextSourceRejected()
+    else if start > bufn_capacity(b) then
+        FontTextSourceRejected()
+    else
+        slice_bounded(b, start, length)
+
 (* The raw start and length from outside enter typed code here, once (any int is a 32-bit int). *)
 implement font_text_slice_source(b, start, length) = let
     val s = int_of_llint(llint_of_any_int(start))
     val l = int_of_llint(llint_of_any_int(length))
+    val () = buf_index_borrow(b)
+    val result = slice_source(b, s, l)
+    val () = buf_unindex_borrow(b)
 in
-    if s < 0 then
-        FontTextSourceRejected()
-    else if s > buf_cap(b) then
-        FontTextSourceRejected()
-    else
-        slice_bounded(b, s, l)
+    result
 end

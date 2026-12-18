@@ -31,7 +31,7 @@ in
 end
 
 fun united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int): ArabicMarkUnit =
-    @{scalar = cp, start = imin(a.start, b.start), finish = imax(a.finish, b.finish)}
+    @{scalar = cp, start = min(a.start, b.start), finish = max(a.finish, b.finish)}
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
    previous one (o stays) or it is appended at o <= i (o+1). Every access is proven. *)

@@ -20,9 +20,9 @@ fn merge{n,i,s:nat | i < n; s < n}(
 ): void = let
     val+ ScalarCols(values, starts, ends) = cols
     val () = bufn_set32(values, s, combined)
-    val () = bufn_set32(starts, s, imin(bufn_get32(starts, s), bufn_get32(starts, i)))
+    val () = bufn_set32(starts, s, min(bufn_get32(starts, s), bufn_get32(starts, i)))
 in
-    bufn_set32(ends, s, imax(bufn_get32(ends, s), bufn_get32(ends, i)))
+    bufn_set32(ends, s, max(bufn_get32(ends, s), bufn_get32(ends, i)))
 end
 
 fn append{n,i,o:nat | i < n; o <= i}(

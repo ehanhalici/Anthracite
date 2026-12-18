@@ -196,7 +196,7 @@ fun second_min{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat 
     if k >= p then
         acc
     else
-        second_min(a, r, m, p, k + 1, imin(acc, pair_word(a, r, m, p, k, 1)))
+        second_min(a, r, m, p, k + 1, min(acc, pair_word(a, r, m, p, k, 1)))
 
 (* The b = norm_body(r,m,p) words of a table whose length holds them, with the dense index and an
    array of r default rows (the structure validator decodes the real ones into it). *)

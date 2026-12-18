@@ -1,5 +1,6 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
+#include "data_font/private/font_i32.hats"
 staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
@@ -36,7 +37,7 @@ fun shaped(
     case+ native_text_analysis_window(parent, start, finish) of
     | ~NativeAnalysisRejected(error) => FontSpanRejected(SpanParagraph())
     | ~NativeAnalysisAccepted(window) =>
-        font_span_from_analysis(f, assets, window, isub(finish, start), options)
+        font_span_from_analysis(f, assets, window, i32_diff(finish, start), options)
 
 fun line{b:bool}(
     f: !Font,

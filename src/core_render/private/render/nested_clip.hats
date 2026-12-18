@@ -106,10 +106,27 @@ in
     buf_unindex_var(clips)
 end
 
+(* The scissor's bottom edge from the bottom of the surface: height - y - extent, in 64 bits. A value
+   past an end of the int range stops there (clamp: the edge of a clip outside every surface). *)
+fn scissor_bottom(height: int, clip: RenderClip):<> I32 = let
+    val edge = llint_sub(
+        llint_sub(llint_of_any_int(height), llint_of_any_int(clip.y)),
+        llint_of_any_int(clip.height)
+    )
+    val lowest = llint_sub(0LL, 2147483648LL)
+in
+    if edge < lowest then
+        int_of_llint(lowest)
+    else if edge > 2147483647LL then
+        2147483647
+    else
+        int_of_llint(edge)
+end
+
 fun clip_apply(height: int, clip: RenderClip): void = let
     val () = glEnable(GL_SCISSOR_TEST)
 in
-    glScissor(clip.x, isub(isub(height, clip.y), clip.height), clip.width, clip.height)
+    glScissor(clip.x, scissor_bottom(height, clip), clip.width, clip.height)
 end
 
 implement rend_clip_push(r, x, y, width, height) = let

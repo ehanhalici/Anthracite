@@ -33,7 +33,17 @@ fn stored_nat{c,i:nat | 4 * i + 4 <= c}(
     site: string,
     column: !BufN(c),
     index: int(i)
-): [v:nat] int(v) = checked_nat(site, bufn_get32(column, index))
+): [v:nat] int(v) = let
+    val word = bufn_get32(column, index)
+in
+    if word >= 0 then
+        word
+    else let
+        val () = int_range_rejected(site, word)
+    in
+        0
+    end
+end
 
 implement scalar_value_at(text, index) = let
     val+ ScalarText(values, starts, ends, count, errors) = text

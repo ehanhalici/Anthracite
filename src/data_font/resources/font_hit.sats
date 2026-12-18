@@ -12,7 +12,8 @@ typedef TextQuery = @{
 macdef QueryCaret(byte) = @{caret = true, value = ,(byte)}
 macdef QueryClick(pixel) = @{caret = false, value = ,(pixel)}
 
+(* The distance is 64 bits wide: the difference of two ints does not fit an int. *)
 typedef TextHit = @{
-    distance = int,
+    distance = llint,
     value = int
 }

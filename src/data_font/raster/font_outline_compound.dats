@@ -13,6 +13,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "data_text/source/text_source.sats"
+#include "data_font/private/font_i32.hats"
 
 (* Composing TrueType component outlines. *)
 staload "data_font/private/font_storage.sats"
@@ -31,7 +32,7 @@ fun translate_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
     if n = 0 then
         ()
     else let
-        val () = pt_set(f, i, iadd(pt_x(f, i), dx), iadd(pt_y(f, i), dy), pt_on(f, i))
+        val () = pt_set(f, i, i32_sum(pt_x(f, i), dx), i32_sum(pt_y(f, i), dy), pt_on(f, i))
     in
         translate_points(n - 1, f, i + 1, dx, dy)
     end
@@ -59,8 +60,8 @@ fun align_points{pa,pb,c,fin,par:nat | c <= fin; fin <= POINT_LIMIT}(
             finish - child,
             f,
             child,
-            isub(pt_x(f, pa), pt_x(f, pb)),
-            isub(pt_y(f, pa), pt_y(f, pb))
+            i32_diff(pt_x(f, pa), pt_x(f, pb)),
+            i32_diff(pt_y(f, pa), pt_y(f, pb))
         )
 
 (* The placement arguments are 16-bit values: the matching points parent + first and child + second

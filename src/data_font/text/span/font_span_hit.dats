@@ -6,6 +6,21 @@ staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 #include "data_font/text/span/font_span_fold.hats"
 #include "foundation/checked_ix.hats"
+#include "data_font/private/font_i32.hats"
+
+(* The hit value is a plain int on the hit record: read once against 0 <= x; a negative one is
+   logged under the site name and read as 0. *)
+fn hit_nat(x: int): [r:nat] int(r) = let
+    val i = int_of_llint(llint_of_any_int(x))
+in
+    if i >= 0 then
+        i
+    else let
+        val () = int_range_rejected("font_span_hit", x)
+    in
+        0
+    end
+end
 
 fun queried{b:bool}(
     slot: !option_vt(FontNativeRun, b),
@@ -49,7 +64,7 @@ fun placed{n,i:nat | i < n}(
     | SpanTabPart() => font_hit_edge(
             query,
             p.sourceEnd,
-            iadd(p.x, p.width),
+            i32_sum(p.x, p.width),
             font_hit_edge(query, p.sourceStart, p.x, best)
         )
     | SpanLineEndPart() => best
@@ -78,8 +93,8 @@ implement font_span_hit(layout, query) = let
         none,
         q,
         layout,
-        @{distance = SIGNED_INT_MAX_VALUE, value = 0}
+        @{distance = 2147483647LL, value = 0}
     )
 in
-    checked_nat("font_span_hit", result.value)
+    hit_nat(result.value)
 end

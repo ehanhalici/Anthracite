@@ -13,6 +13,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 staload "data_font/private/font_math.sats"
+#include "data_font/private/font_i32.hats"
 
 fun quad(
     f: !Font,
@@ -43,8 +44,8 @@ fun quad(
             box.h,
             font_ratio(g.x0, font_atlas_w(f)),
             font_ratio(g.y0, font_atlas_h(f)),
-            font_ratio(iadd(g.x0, g.bw), font_atlas_w(f)),
-            font_ratio(iadd(g.y0, g.bh), font_atlas_h(f)),
+            font_ratio(i32_sum(g.x0, g.bw), font_atlas_w(f)),
+            font_ratio(i32_sum(g.y0, g.bh), font_atlas_h(f)),
             c
         )
     end

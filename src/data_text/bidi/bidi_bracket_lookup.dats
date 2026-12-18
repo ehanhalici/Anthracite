@@ -6,7 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/checked_ix.hats"
+#include "data_text/private/text_nat.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
@@ -33,7 +33,7 @@ implement bidi_bracket_canonical(cp) =
     if cp = 9002 then
         12297
     else
-        checked_nat("bidi_bracket_canonical", cp)
+        text_nat_of("bidi_bracket_canonical", cp)
 
 fun row_word{c,n:nat | 12 * n <= c; c <= SZ_MAX}{r:nat | r < n}{f:nat | f < 3}(
     rows: !BufN(c),

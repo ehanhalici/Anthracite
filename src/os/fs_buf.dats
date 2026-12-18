@@ -10,6 +10,24 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 #include "foundation/checked_ix.hats"
 
+(* A status word of a C call (0 or 1): the 32-bit int it is typed here, once; a word outside 0 .. 1
+   is logged under the call's name and read as the near end, never silently. *)
+fn external_flag(site: string, x: int): [r:nat | r <= 1] int(r) = let
+    val word = int_of_llint(llint_of_any_int(x))
+in
+    if word < 0 then let
+        val () = int_range_rejected(site, x)
+    in
+        0
+    end else if word <= 1 then
+        word
+    else let
+        val () = int_range_rejected(site, x)
+    in
+        1
+    end
+end
+
 implement fs_read_buf(fd, b, n) = let
     val bytes = checked_or_neg1("fs_read_buf", fs_read(fd, buf_ptr(b), n))
     val () = performance_note(PERF_FILE_READS, 1)
@@ -19,7 +37,7 @@ in
 end
 
 implement fs_write_buf(path, b, n) =
-    checked_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
+    external_flag("fs_write_buf", fs_atomic_write(path, buf_ptr(b), n))
 
 (* ---- Counted system calls (fs.sats): one count per call, nothing when counters are off. *)
 fun note_metadata_call(): void = performance_note(PERF_FS_METADATA, 1)
@@ -82,7 +100,7 @@ in
 end
 
 implement dir_next_buf(d, name, namemax, isdir) =
-    checked_flag("dir_next_buf", dir_next(d, buf_ptr(name), namemax, isdir))
+    external_flag("dir_next_buf", dir_next(d, buf_ptr(name), namemax, isdir))
 
 implement fs_vfs_buf(path, dst, dstmax) = fs_vfs_path(path, buf_ptr(dst), dstmax)
 
@@ -104,12 +122,12 @@ in
     }
 end
 
-implement c_cwd_buf(dst, n) = checked_flag("c_cwd_buf", c_cwd(buf_ptr(dst), n))
+implement c_cwd_buf(dst, n) = external_flag("c_cwd_buf", c_cwd(buf_ptr(dst), n))
 
-implement c_fc_font_buf(dst, n) = checked_flag("c_fc_font_buf", c_fc_font(buf_ptr(dst), n))
+implement c_fc_font_buf(dst, n) = external_flag("c_fc_font_buf", c_fc_font(buf_ptr(dst), n))
 
 implement c_fc_arabic_font_buf(dst, n) =
-    checked_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
+    external_flag("c_fc_arabic_font_buf", c_fc_arabic_font(buf_ptr(dst), n))
 
 (* The buffer with its length set to n (n bytes of it are the contents). *)
 fun with_length{k:nat}(b: Buf, n: int(k)): Buf = let

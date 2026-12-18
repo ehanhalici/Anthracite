@@ -6,7 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
-#include "foundation/checked_ix.hats"
+#include "data_text/private/text_nat.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 
@@ -45,7 +45,7 @@ fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel): int =
     end
 
 implement bidi_mirror_codepoint(data, cp, level) =
-    checked_nat("bidi_mirror_codepoint", mirrored(data, cp, level))
+    text_nat_of("bidi_mirror_codepoint", mirrored(data, cp, level))
 
 implement bidi_mirrors_dispose(data) = let
     val+ ~BidiMirrors(rows, count) = data

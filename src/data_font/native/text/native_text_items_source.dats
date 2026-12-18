@@ -21,8 +21,8 @@ fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
         val first = scalar_start_at(text, index)
         and stop = scalar_end_at(text, index)
         val next: SourceEnvelope = @{
-            start = imin(span.start, first),
-            finish = imax(span.finish, stop)
+            start = min(span.start, first),
+            finish = max(span.finish, stop)
         }
     in
         envelope(left - 1, text, last, next)
