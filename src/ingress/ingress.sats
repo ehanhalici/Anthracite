@@ -44,6 +44,14 @@ prfun ingress_worker_close(w: WorkerIngress): void
    rejection; a file that cannot be used is a FileRejected that the caller logs with
    ingress_reject under the name of the fallback it chooses. *)
 
+(* The one log line of a rejection: kind is the input (config.font_px, note, resize ...),
+   fallback the name of the behaviour chosen instead (none when it is dropped). *)
+fun ingress_reject(kind: string, e: IngressError, fallback: string): void
+(* The same line for a kind written in two parts, group and name (env. + the variable's
+   name), so the kind is never built as a new string: the line is written without
+   allocating (the arena's settings are read with it before the first allocation). *)
+fun ingress_reject_in(group: string, name: string, e: IngressError, fallback: string): void
+
 (* A whole file (FileRead, effect/need.sats). *)
 fun ingress_read_file{l:int}(pf: !Ingress | path: string, limit: int(l)): FileRead
 

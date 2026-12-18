@@ -15,19 +15,6 @@ implement ingress_error_name(e) =
     | IngressOutOfRange() => "out_of_range"
     | IngressMalformed() => "malformed"
 
-implement ingress_reject(kind, e, fallback) = ingress_reject_in("", kind, e, fallback)
-
-implement ingress_reject_in(group, name, e, fallback) =
-    println!(
-        "event=ingress kind=",
-        group,
-        name,
-        " status=rejected reason=",
-        ingress_error_name(e),
-        " fallback=",
-        fallback
-    )
-
 implement file_read_free(r) =
     case+ r of
     | ~FileBytes(b) => buf_free(b)

@@ -121,6 +121,22 @@ in
     @{exists = ieq(fs_exists(path), 1), shadow = shadow, image = image}
 end
 
+(* ---- Rejection lines -------------------------------------------------------------- *)
+
+(* The one log line of a rejected outside value (effect/need.sats): the shell writes it. *)
+implement ingress_reject(kind, e, fallback) = ingress_reject_in("", kind, e, fallback)
+
+implement ingress_reject_in(group, name, e, fallback) =
+    println!(
+        "event=ingress kind=",
+        group,
+        name,
+        " status=rejected reason=",
+        ingress_error_name(e),
+        " fallback=",
+        fallback
+    )
+
 (* ---- A note's creation time ------------------------------------------------------
 
    A save writes a new file and renames it over the note, so the file system's birth time
