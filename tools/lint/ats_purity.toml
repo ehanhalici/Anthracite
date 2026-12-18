@@ -249,7 +249,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS024: effect call in the pure core (println!/print!/prerr/fprint, log_*, performance_*, gl*, ingress_reject*).
 [pure_effect_calls]
-"src/config" = 6
+"src/config" = 0
 "src/data_ast/document" = 40
 "src/data_ast/folding" = 1
 "src/data_ast/layout" = 19
@@ -292,7 +292,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS025: airlock_int / airlock_int0 / airlock_pos / airlock_i32 (a type forgotten and taken back at run time).
 [airlock_int_calls]
 "src" = 8
-"src/config" = 13
+"src/config" = 0
 "src/core_render" = 2
 "src/core_runtime" = 2
 "src/core_runtime/kernel" = 34
@@ -341,7 +341,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
 "src" = 2
-"src/config" = 4
+"src/config" = 0
 "src/core_platform" = 3
 "src/data_font/opentype/position" = 2
 "src/data_font/text/span" = 1
@@ -376,7 +376,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # definition's own header or in a .sats / extern fun declaration whose implement branches on it.
 [flag_params]
 "src" = 3
-"src/config" = 3
+"src/config" = 0
 "src/core_platform" = 3
 "src/core_runtime" = 8
 "src/core_runtime/kernel" = 5
@@ -415,7 +415,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
-"src/config" = 16
+"src/config" = 0
 "src/core_render" = 2
 "src/core_runtime" = 3
 "src/data_ast/document" = 84
@@ -460,7 +460,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS034: buf_append_at/buf_copy_range/buf_move_within/buf_copy_to_ptr (range checked in C).
 [range_copies]
-"src/config" = 1
+"src/config" = 0
 "src/data_ast/document" = 4
 "src/data_font/text" = 3
 "src/effect" = 1
@@ -474,7 +474,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # answered with a constant.
 [ignored_signals]
 "src" = 3
-"src/config" = 4
+"src/config" = 0
 "src/core_platform" = 15
 "src/core_runtime" = 4
 "src/core_runtime/kernel" = 25

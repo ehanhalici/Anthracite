@@ -1,9 +1,9 @@
 (* The scanners read an indexed view of the text (BufN): it holds m bytes inside
-   its capacity n and every position below is a static index <= m, so each byte
-   read is proven. A dynamic position is parsed once per call (nat_ix); a negative
-   one is rejected with a log line, never clamped. *)
-fun match_n{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
+   its capacity n and every position below is a static index <= m <= SZ_MAX, so each byte
+   read and each sum of positions is proven. *)
+fun match_n{n,m,p,i,k:nat | p + k <= m; m <= n; m <= SZ_MAX; i <= k} .<k-i>. (
     b: !BufN(n),
+    m: int(m),
     p: int(p),
     s: string,
     i: int(i),
@@ -11,53 +11,58 @@ fun match_n{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
 ): bool =
     if i < k then (
         if ieq(bufn_get(b, p + i), c_str_byte(s, i)) then
-            match_n(b, p, s, i + 1, k)
+            match_n(b, m, p, s, i + 1, k)
         else
             false
     ) else
         true
 
 (* Start positions p .. m-sl-1 are tried. *)
-fun search_n{n,m,p,sl:nat | p <= m; m <= n} .<m-p>. (
+fun search_n{n,m,p,sl:nat | p <= m; m <= n; m <= SZ_MAX; sl <= SZ_MAX} .<m-p>. (
     b: !BufN(n),
     m: int(m),
     p: int(p),
     sl: int(sl),
     s: string
-): [r:int | r >= ~1] int(r) =
+): [r:int | ~1 <= r; r + sl <= SZ_MAX] int(r) =
     if p + sl < m then (
-        if match_n(b, p, s, 0, sl) then
+        if match_n(b, m, p, s, 0, sl) then
             p
         else
             search_n(b, m, p + 1, sl, s)
     ) else
         ~1
 
-(* The position of s at or after from_i, or ~1 when it is not there (also for a
-   rejected, negative from_i or key length: logged). *)
-fun find_substr{n:nat}(b: !BufN(n), s: string, from_i: int): [r:int | r >= ~1] int(r) = let
+(* The position of s (klen bytes) at or after from_i, or ~1 when it is not there. A hit leaves
+   at least one byte after the key, so the position past the key is a position of the text. *)
+fun find_substr{n,k,f:nat | k <= SZ_MAX}(
+    b: !BufN(n),
+    s: string,
+    klen: int(k),
+    from_i: int(f)
+): [r:int | ~1 <= r; r + k <= SZ_MAX] int(r) = let
     val m = bufn_len(b)
 in
-    case+ nat_ix(c_strlen(s)) of
-    | ~None_vt() => let
-            val () = println!("event=conf_parse status=rejected reason=negative_key_length")
-        in
-            ~1
-        end
-    | ~Some_vt(sl) =>
-        case+ nat_ix(from_i) of
-        | ~None_vt() => let
-                val () = println!(
-                    "event=conf_parse status=rejected reason=negative_start value=",
-                    from_i
-                )
-            in
-                ~1
-            end
-        | ~Some_vt(p) => if p <= m then search_n(b, m, p, sl, s) else ~1
+    if from_i <= m then
+        search_n(b, m, from_i, klen, s)
+    else
+        ~1
 end
 
-fun scan_char{n,e,i:nat | i <= e; e <= n} .<e-i>. (
+(* The bytes of s before its NUL, at most c of them: a key as long as the text cannot be in it. *)
+fun key_len_upto{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
+    s: string,
+    c: int(c),
+    i: int(i)
+): [k:nat | i <= k; k <= c] int(k) =
+    if i >= c then
+        i
+    else if ieq(c_str_byte(s, i), 0) then
+        i
+    else
+        key_len_upto(s, c, i + 1)
+
+fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i),
@@ -71,31 +76,16 @@ fun scan_char{n,e,i:nat | i <= e; e <= n} .<e-i>. (
     ) else
         i
 
-(* The scan end never passes the text: every caller gives buf_len or a position found inside it. *)
-fun skip_in{n,m:nat | m <= n}(b: !BufN(n), m: int(m), i: int, n_end: int, ch: int): int = let
-    val [p:int] p = airlock_int(i)
-    val [e:int] e = airlock_int(n_end)
+(* The first ch at or after p, the end of the text when there is none; a p past the text stays. *)
+fun skip_to_char{n,p:nat}(b: !BufN(n), p: int(p), ch: int): [q:nat | p <= q] int(q) = let
+    val m = bufn_len(b)
 in
-    if p < 0 then let
-        val () = println!("event=conf_parse status=rejected reason=negative_start value=", p)
-    in
-        m
-    end else if e < 0 then
-        p
-    else if e <= m then
-        (if p <= e then scan_char(b, e, p, ch) else p)
-    else if p <= m then
-        scan_char(b, m, p, ch)
-    else
-        p
+    if p <= m then scan_char(b, m, p, ch) else p
 end
-
-fun skip_to_char{n:nat}(b: !BufN(n), i: int, n_end: int, ch: int): int =
-    skip_in(b, bufn_len(b), i, n_end, ch)
 
 fun space_char(c: int): bool = ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
 
-fun scan_space{n,e,i:nat | i <= e; e <= n} .<e-i>. (
+fun scan_space{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i)
@@ -111,12 +101,12 @@ macdef CONF_INT_MAX = 2147483647
 
 (* The digits from i on as a number; ~1 when the number does not fit an int
    (the caller rejects it: ConfOutOfRange). *)
-fun scan_digits{n,e,i:nat | i <= e; e <= n} .<e-i>. (
+fun scan_digits{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i),
-    acc: Nat
-): [v:int | ~1 <= v] int(v) =
+    acc: [a:nat | a <= I32_MAX] int(a)
+): [v:int | ~1 <= v; v <= I32_MAX] int(v) =
     if i >= e then
         acc
     else let
@@ -146,15 +136,19 @@ fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): boo
     end) else
         false
 
-fun past_colon{m,c:nat | c <= m}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) =
+fun past_colon{m,c:nat | c <= m; m <= SZ_MAX}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) =
     if c < m then c + 1 else c
 
 (* A number field: its value, absent, or why it cannot be read. *)
 datavtype ConfInt =
-      IntAt of (Int)
+      IntAt of (I32)
     | IntBad of (ConfReason)
 
-fun signed_at{n,m,s:nat | s <= m; m <= n}(b: !BufN(n), m: int(m), start: int(s)): ConfInt =
+fun signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
+    b: !BufN(n),
+    m: int(m),
+    start: int(s)
+): ConfInt =
     if start < m then (let
         val neg = ieq(bufn_get(b, start), CHAR_MINUS)
         val first = (if neg then start + 1 else start): [f:nat | f <= m] int(f)
@@ -182,26 +176,41 @@ in
         IntBad(ConfAbsent())
 end
 
-(* The number of the first key in [from, before): before < 0 is the end of the text. *)
-fun int_field_in{n,k:nat}(
+(* The number of the key from the position from on. *)
+fun int_field_from{n,k,f:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
-    from: int,
-    before: int
+    from: int(f)
 ): ConfInt = let
-    val pos = find_substr(b, key, from)
+    val pos = find_substr(b, key, klen, from)
 in
     if pos < 0 then
-        IntBad(ConfAbsent())
-    else if ige(before, 0) andalso ige(pos, before) then
         IntBad(ConfAbsent())
     else
         int_after(b, pos + klen)
 end
 
-fun int_field{n,k:nat}(b: !BufN(n), key: string, klen: int(k)): ConfInt =
-    int_field_in(b, key, klen, 0, ~1)
+(* The number of the first key in [from, before): a key at or past before is absent. *)
+fun int_field_in{n,k,f,w:nat | k <= SZ_MAX}(
+    b: !BufN(n),
+    key: string,
+    klen: int(k),
+    from: int(f),
+    before: int(w)
+): ConfInt = let
+    val pos = find_substr(b, key, klen, from)
+in
+    if pos < 0 then
+        IntBad(ConfAbsent())
+    else if pos >= before then
+        IntBad(ConfAbsent())
+    else
+        int_after(b, pos + klen)
+end
+
+fun int_field{n,k:nat | k <= SZ_MAX}(b: !BufN(n), key: string, klen: int(k)): ConfInt =
+    int_field_from(b, key, klen, 0)
 
 (* Appends one rejection at the end, so the log keeps the order of the file. *)
 fun reject_push_in{n:nat} .<n>. (
@@ -233,7 +242,7 @@ fun rejects_free{n:nat} .<n>. (r: ConfRejects(n)): void =
 
 implement conf_rejects_free(r) = rejects_free(r)
 
-fun push_range{n,i,j:nat | i <= j; j <= n} .<j-i>. (
+fun push_range{n,i,j:nat | i <= j; j <= n; j <= SZ_MAX} .<j-i>. (
     dst: &Buf >> Buf,
     src: !BufN(n),
     i: int(i),
@@ -246,7 +255,7 @@ fun push_range{n,i,j:nat | i <= j; j <= n} .<j-i>. (
     end else
         ()
 
-fun string_from{n,m,s:nat | s <= m; m <= n}(
+fun string_from{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
     b: !BufN(n),
     m: int(m),
     start: int(s),
@@ -264,34 +273,26 @@ in
     end
 end
 
-fun extract_str_after{n:nat}(b: !BufN(n), pos: int, dst: &Buf >> Buf): bool = let
+fun extract_str_after{n,p:nat}(b: !BufN(n), pos: int(p), dst: &Buf >> Buf): bool = let
     val m = bufn_len(b)
 in
-    case+ nat_ix(pos) of
-    | ~None_vt() => let
-            val () =
-                println!("event=conf_parse status=rejected reason=negative_position value=", pos)
-        in
+    if pos <= m then let
+        val i = scan_char(b, m, pos, CHAR_QUOTE)
+    in
+        if i >= m then
             false
-        end
-    | ~Some_vt(p) =>
-        if p <= m then let
-            val i = scan_char(b, m, p, CHAR_QUOTE)
-        in
-            if i >= m then
-                false
-            else
-                string_from(b, m, i + 1, dst)
-        end else
-            false
+        else
+            string_from(b, m, i + 1, dst)
+    end else
+        false
 end
 
 implement conf_active_vault(content, dst) = let
     val () = buffer_clear(dst)
-    val pos = find_substr(content, KEY_ACTIVE_VAULT, 0)
+    val pos = find_substr(content, KEY_ACTIVE_VAULT, KEY_ACTIVE_VAULT_LEN, 0)
 in
-    if ige(pos, 0) then
-        extract_str_after(content, iadd(pos, KEY_ACTIVE_VAULT_LEN), dst)
+    if pos >= 0 then
+        extract_str_after(content, pos + KEY_ACTIVE_VAULT_LEN, dst)
     else
         false
 end

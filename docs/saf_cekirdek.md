@@ -624,6 +624,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `buffer_append_range(dst, src, i: int, n: int)` sarmalayıcısı kaldırıldı (`airlock_int_calls`
   common 4 → 2).
 
+- A8 config: `conf.dats` strict aritmetik. Anahtar bulma, sayı ayrıştırma, oturum ve vault tabloları
+  tipli konumlarla çalışır; `ConfInt` taşıdığı sayının 32 bit aralığını tipte tutar, ayrıştırma
+  kapısı yok ve `airlock_int`, `nat_ix` ya da `llint_of_any_int` kullanılmıyor.
+  - Vault tablosu en çok `VAULTS_MAX` = 67 108 863 kayıt tutar (`(* clamp: ... *)`; 16 bayt kayıt
+    tablosu `SZ_MAX`'ı aşmasın diye; ötesinde süreç zaten sonlanırdı). Ötesindeki kayıtlar yok sayılır.
+  - Tipte imkânsız olduğu için silinen günlükler: `negative_key_length`, `negative_start`,
+    `negative_position`, `negative_count`, `negative_vault_count`. `conf_vaults_json` artık hep `Some_vt`
+    döner (`.sats` yüzü `Option_vt` kalır).
+  - Anahtar uzunluğu çağıranın verdiği sabittir (`KEY_*_LEN`); ayarlar penceresinin anahtarlarının
+    uzunluğu metnin kendi uzunluğuyla sınırlı tipli taramayla bulunur (`key_len_upto`).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

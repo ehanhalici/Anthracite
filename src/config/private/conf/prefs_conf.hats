@@ -53,7 +53,7 @@ end
 
 (* One choice of the settings window: absent keeps the default; not a number, malformed or
    outside its range is recorded and keeps it too. *)
-fun prefs_choice{n,k:nat}(
+fun prefs_choice{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
@@ -100,15 +100,9 @@ fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     else let
         val o = opt_at(i)
         val key = opt_key(o)
-        val [len:int] len = airlock_int(c_strlen(key))
-        val next = (
-            if len >= 0 then
-                prefs_choice(b, key, len, o, run, rj)
-            else
-                run
-        ): RunPrefs
+        val len = key_len_upto(key, bufn_len(b), 0)
     in
-        prefs_choices(b, i + 1, next, rj)
+        prefs_choices(b, i + 1, prefs_choice(b, key, len, o, run, rj), rj)
     end
 
 implement prefs_run(b, rj) = prefs_choices(b, 0, run_prefs_default(), rj)
@@ -134,7 +128,7 @@ implement prefs_tree_sort(b, rj) =
         | ConfMalformed() => rejected_tree_sort(rj, why)
 
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
-fun prefs_px{n,k:nat}(
+fun prefs_px{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
@@ -166,16 +160,13 @@ end
 (* An absent or invalid document size follows the editor size (session_with_prefs). *)
 fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(FontPx) =
     case+ int_field(b, KEY_DOC_FONT_PX, KEY_DOC_FONT_PX_LEN) of
-    | ~IntAt(v) => let
-            val p = airlock_int(v)
-        in
-            if p < FONT_MIN then
-                prefs_doc_rejected(rj, ConfOutOfRange())
-            else if p <= FONT_MAX then
-                Some_vt(p)
-            else
-                prefs_doc_rejected(rj, ConfOutOfRange())
-        end
+    | ~IntAt(v) =>
+        if v < FONT_MIN then
+            prefs_doc_rejected(rj, ConfOutOfRange())
+        else if v <= FONT_MAX then
+            Some_vt(v)
+        else
+            prefs_doc_rejected(rj, ConfOutOfRange())
     | ~IntBad(why) =>
         case+ why of
         | ConfAbsent() => None_vt()
@@ -195,16 +186,13 @@ end
 (* An invalid width leaves the session's width (prefs_keep_sidew). *)
 fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(SideW) =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
-    | ~IntAt(v) => let
-            val w = airlock_int(v)
-        in
-            if w < SIDE_MIN then
-                prefs_sidew_rejected(rj, ConfOutOfRange())
-            else if w <= PX_MAX_VALUE then
-                Some_vt(w)
-            else
-                prefs_sidew_rejected(rj, ConfOutOfRange())
-        end
+    | ~IntAt(v) =>
+        if v < SIDE_MIN then
+            prefs_sidew_rejected(rj, ConfOutOfRange())
+        else if v <= PX_MAX_VALUE then
+            Some_vt(v)
+        else
+            prefs_sidew_rejected(rj, ConfOutOfRange())
     | ~IntBad(why) =>
         case+ why of
         | ConfAbsent() => None_vt()

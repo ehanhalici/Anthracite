@@ -7,7 +7,7 @@
 
 [checked_calls]
 "src" = 3630
-"src/config" = 54
+"src/config" = 0
 "src/core_platform" = 6
 "src/core_render" = 69
 "src/core_runtime" = 18

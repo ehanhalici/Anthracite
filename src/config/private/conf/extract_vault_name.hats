@@ -1,13 +1,13 @@
-fun extract_vault_name{n:nat}(
+fun extract_vault_name{n,p:nat}(
     content: !BufN(n),
-    p_pos: int,
+    p_pos: int(p),
     tmp_p: !Buf,
     tmp_n: &Buf >> Buf
 ): void = let
-    val n_pos = find_substr(content, KEY_NAME, p_pos)
+    val n_pos = find_substr(content, KEY_NAME, KEY_NAME_LEN, p_pos)
     val () =
-        if ige(n_pos, 0) then (
-            if extract_str_after(content, iadd(n_pos, KEY_NAME_LEN), tmp_n) then
+        if n_pos >= 0 then (
+            if extract_str_after(content, n_pos + KEY_NAME_LEN, tmp_n) then
                 ()
             else
                 ()
@@ -16,21 +16,25 @@ fun extract_vault_name{n:nat}(
 in
 end
 
+(* clamp: at most VAULTS_MAX vaults are recorded (the table of 16 bytes each stays within SZ_MAX,
+   past it the process would end as for any buffer past SZ_MAX); a file listing more is read
+   up to that many. Unreachable in practice: every entry is at least KEY_PATH_LEN bytes. *)
+#define VAULTS_MAX 67108863
+typedef VaultCnt = [c:nat | c <= VAULTS_MAX] int(c)
+
 (* The record table grows to hold record idx (bufn_reserve proves the four
    words fit), so the writes carry no run-time index check. *)
 fun record_vault_meta(
     meta: &Buf >> Buf,
-    cnt: &int >> int,
+    cnt: &VaultCnt >> VaultCnt,
     poff: int,
     plen: int,
     noff: int,
     nlen: int
 ): void = let
-    val idx = airlock_int(cnt)
+    val idx = cnt
 in
-    if idx < 0 then
-        println!("event=conf_vaults status=rejected reason=negative_count value=", idx)
-    else let
+    if idx < VAULTS_MAX then let
         val () = buf_index_var(meta)
         val () = bufn_reserve(meta, VAULT_META_STRIDE_BYTES * (idx + 1))
         val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_POFF, poff)
@@ -38,22 +42,23 @@ in
         val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_NOFF, noff)
         val () = bufn_set32(meta, VAULT_META_STRIDE_WORDS * idx + VAULT_META_FIELD_NLEN, nlen)
         val () = buf_unindex_var(meta)
-        val () = cnt := iadd(cnt, 1)
+        val () = cnt := idx + 1
     in
-    end
+    end else
+        ()
 end
 
-fun scan_one_vault{n:nat}(
+fun scan_one_vault{n,p:nat | p + KEY_PATH_LEN <= SZ_MAX}(
     content: !BufN(n),
-    p_pos: int,
+    p_pos: int(p),
     paths: &Buf >> Buf,
     names: &Buf >> Buf,
     meta: &Buf >> Buf,
-    cnt: &int >> int,
+    cnt: &VaultCnt >> VaultCnt,
     tmp_p: &Buf >> Buf,
     tmp_n: &Buf >> Buf
 ): void = let
-    val ok_p = extract_str_after(content, iadd(p_pos, KEY_PATH_LEN), tmp_p)
+    val ok_p = extract_str_after(content, p_pos + KEY_PATH_LEN, tmp_p)
     val () = if ok_p then () else ()
     val () = extract_vault_name(content, p_pos, tmp_p, tmp_n)
     val poff = buf_len(paths)
@@ -68,23 +73,23 @@ end
 
 (* left bounds the bytes still to scan (len - cursor); every vault entry moves
    the cursor forward by at least KEY_PATH_LEN. *)
-fun scan_vaults_rec_left{n,k:nat} .<k>. (
+fun scan_vaults_rec_left{n,k,c:nat} .<k>. (
     left: int(k),
     content: !BufN(n),
-    cursor: int,
+    cursor: int(c),
     paths: &Buf >> Buf,
     names: &Buf >> Buf,
     meta: &Buf >> Buf,
-    cnt: &int >> int,
+    cnt: &VaultCnt >> VaultCnt,
     tmp_p: &Buf >> Buf,
     tmp_n: &Buf >> Buf
 ): void =
     if left = 0 then
         ()
     else let
-        val p_pos = find_substr(content, KEY_PATH, cursor)
+        val p_pos = find_substr(content, KEY_PATH, KEY_PATH_LEN, cursor)
     in
-        if ilt(p_pos, 0) then
+        if p_pos < 0 then
             ()
         else let
             val () = scan_one_vault(content, p_pos, paths, names, meta, cnt, tmp_p, tmp_n)
@@ -92,7 +97,7 @@ fun scan_vaults_rec_left{n,k:nat} .<k>. (
             scan_vaults_rec_left(
                 left - 1,
                 content,
-                iadd(p_pos, KEY_PATH_LEN),
+                p_pos + KEY_PATH_LEN,
                 paths,
                 names,
                 meta,
@@ -104,105 +109,114 @@ fun scan_vaults_rec_left{n,k:nat} .<k>. (
     end
 
 (* A cursor at or past the end leaves no bytes to scan: nothing to do. *)
-fun scan_vaults_rec{n:nat}(
+fun scan_vaults_rec{n,c:nat}(
     content: !BufN(n),
-    cursor: int,
+    cursor: int(c),
     paths: &Buf >> Buf,
     names: &Buf >> Buf,
     meta: &Buf >> Buf,
-    cnt: &int >> int,
+    cnt: &VaultCnt >> VaultCnt,
     tmp_p: &Buf >> Buf,
     tmp_n: &Buf >> Buf
 ): void = let
-    val rest = airlock_int(isub(bufn_len(content), cursor))
+    val m = bufn_len(content)
 in
-    if rest > 0 then
-        scan_vaults_rec_left(rest, content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
+    if cursor < m then
+        scan_vaults_rec_left(m - cursor, content, cursor, paths, names, meta, cnt, tmp_p, tmp_n)
     else
         ()
 end
 
-implement conf_vaults(content, paths, names, meta, cnt) = let
+(* The vaults of the table into paths/names, their records into meta; how many there are. *)
+fun vaults_collect{n:nat}(
+    content: !BufN(n),
+    paths: &Buf >> Buf,
+    names: &Buf >> Buf,
+    meta: &Buf >> Buf
+): VaultCnt = let
     val () = buffer_clear(paths)
     val () = buffer_clear(names)
     val () = buffer_clear(meta)
-    val () = cnt := 0
+    var cnt: VaultCnt = 0
     var tmp_p = buf_make(BUF_SZ_PATH)
     var tmp_n = buf_make(BUF_SZ_NAME)
     val () = scan_vaults_rec(content, 0, paths, names, meta, cnt, tmp_p, tmp_n)
     val () = buf_free(tmp_p)
+    val () = buf_free(tmp_n)
 in
-    buf_free(tmp_n)
+    cnt
+end
+
+implement conf_vaults(content, paths, names, meta, cnt) = let
+    val found = vaults_collect(content, paths, names, meta)
+in
+    cnt := found
+end
+
+(* The conf_dir of the entry that starts at p_pos. *)
+fun conf_dir_of_entry{n,p:nat}(content: !BufN(n), p_pos: int(p), dst: &Buf >> Buf): bool = let
+    val cd_pos = find_substr(content, KEY_CONF_DIR, KEY_CONF_DIR_LEN, p_pos)
+in
+    if cd_pos >= 0 then
+        extract_str_after(content, cd_pos + KEY_CONF_DIR_LEN, dst)
+    else
+        false
 end
 
 (* left bounds the bytes still to scan (len - cur); every vault entry moves the
    cursor forward by at least KEY_PATH_LEN. *)
-fun search_conf_dir_rec_left{n,k:nat} .<k>. (
+fun search_conf_dir_rec_left{n,k,c:nat} .<k>. (
     left: int(k),
     content: !BufN(n),
-    cur: int,
+    cur: int(c),
     vault: string,
     dst: &Buf >> Buf,
     pbuf: &Buf >> Buf
-): int =
+): bool =
     if left = 0 then
-        0
+        false
     else let
-        val p_pos = find_substr(content, KEY_PATH, cur)
+        val p_pos = find_substr(content, KEY_PATH, KEY_PATH_LEN, cur)
     in
-        if ilt(p_pos, 0) then
-            0
+        if p_pos < 0 then
+            false
         else let
-            val ok_p = extract_str_after(content, iadd(p_pos, KEY_PATH_LEN), pbuf)
+            val ok_p = extract_str_after(content, p_pos + KEY_PATH_LEN, pbuf)
             val matches = ok_p andalso ieq(c_strcmp(buffer_c_string(pbuf), vault), 0)
         in
-            if matches then let
-                val cd_pos = find_substr(content, KEY_CONF_DIR, p_pos)
-                val ok_cd =
-                    if ige(cd_pos, 0) then
-                        extract_str_after(content, iadd(cd_pos, KEY_CONF_DIR_LEN), dst)
-                    else
-                        false
-            in
-                if ok_cd then 1 else 0
-            end else
-                search_conf_dir_rec_left(
-                    left - 1,
-                    content,
-                    iadd(p_pos, KEY_PATH_LEN),
-                    vault,
-                    dst,
-                    pbuf
-                )
+            if matches then
+                conf_dir_of_entry(content, p_pos, dst)
+            else
+                search_conf_dir_rec_left(left - 1, content, p_pos + KEY_PATH_LEN, vault, dst, pbuf)
         end
     end
 
-(* A cursor at or past the end leaves no bytes to scan: no entry, 0. *)
-fun search_conf_dir_rec{n:nat}(
+(* A cursor at or past the end leaves no bytes to scan: no entry. *)
+fun search_conf_dir_rec{n,c:nat}(
     content: !BufN(n),
-    cur: int,
+    cur: int(c),
     vault: string,
     dst: &Buf >> Buf,
     pbuf: &Buf >> Buf
-): int = let
-    val rest = airlock_int(isub(bufn_len(content), cur))
+): bool = let
+    val m = bufn_len(content)
 in
-    if rest > 0 then
-        search_conf_dir_rec_left(rest, content, cur, vault, dst, pbuf)
+    if cur < m then
+        search_conf_dir_rec_left(m - cur, content, cur, vault, dst, pbuf)
     else
-        0
+        false
 end
 
 fun find_vault_conf_dir_impl{n:nat}(content: !BufN(n), vault: string, dst: &Buf >> Buf): bool = let
     var pbuf = buf_make(BUF_SZ_PATH)
-    val res = search_conf_dir_rec(content, 0, vault, dst, pbuf)
+    val found = search_conf_dir_rec(content, 0, vault, dst, pbuf)
     val () = buf_free(pbuf)
 in
-    ieq(res, 1)
+    found
 end
 
 (* Record vi of nv: words 4vi..4vi+3 of a table grown to 16nv bytes, so the four reads are proven. *)
-fun load_vault_strings{c,vi:nat | 16 * vi + 16 <= c}(
+fun load_vault_strings{c,vi:nat | 16 * vi + 16 <= c; c <= SZ_MAX}(
     paths: !Buf,
     names: !Buf,
     meta: !BufN(c),
@@ -221,9 +235,9 @@ fun load_vault_strings{c,vi:nat | 16 * vi + 16 <= c}(
 in
 end
 
-fun mark_existing_vault(p_cur: !Buf, vault: string, already_in: &int >> int): void =
+fun mark_existing_vault(p_cur: !Buf, vault: string, already_in: &bool >> bool): void =
     if ieq(c_strcmp(buffer_c_string(p_cur), vault), 0) then
-        already_in := 1
+        already_in := true
     else
         ()
 
@@ -244,7 +258,7 @@ in
 end
 
 (* vi counts the entries written so far; the measure is the entries still to write. *)
-fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; vi <= nv} .<nv-vi>. (
+fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; c <= SZ_MAX; vi <= nv} .<nv-vi>. (
     vi: int(vi),
     nvaults: int(nv),
     paths: !Buf,
@@ -254,7 +268,7 @@ fun write_existing_vaults_rec{c,nv,vi:nat | 16 * nv <= c; vi <= nv} .<nv-vi>. (
     p_cur: &Buf >> Buf,
     n_cur: &Buf >> Buf,
     vault: string,
-    already_in: &int >> int
+    already_in: &bool >> bool
 ): void =
     if vi < nvaults then let
         val () = load_vault_strings(paths, names, meta, vi, p_cur, n_cur)
@@ -286,7 +300,7 @@ fun append_new_vault_entry(new_json: &Buf >> Buf, vault: string, nvaults: int): 
     val () = buffer_append_string(new_json, vault)
     val () = buffer_append_string(new_json, "\",\n      \"name\": \"")
     var bname = buf_make(BUF_SZ_NAME)
-    var vbuf = buf_make(iadd(c_strlen(vault), 1))
+    var vbuf = buf_make(BUF_SZ_PATH)
     val () = buffer_append_string(vbuf, vault)
     val () = base_name(vbuf, bname)
     val () = buf_free(vbuf)
@@ -311,7 +325,7 @@ fun append_new_vault_if_needed(
     in
     end
 
-fun build_vaults_json{c,nv:nat | 16 * nv <= c}(
+fun build_vaults_json{c,nv:nat | 16 * nv <= c; c <= SZ_MAX}(
     vault: string,
     paths: !Buf,
     names: !Buf,
@@ -322,7 +336,7 @@ fun build_vaults_json{c,nv:nat | 16 * nv <= c}(
     val () = buffer_append_string(new_json, "{\n  \"active_vault\": \"")
     val () = buffer_append_string(new_json, vault)
     val () = buffer_append_string(new_json, "\",\n  \"vaults\": [\n")
-    var already_in: int = 0
+    var already_in: bool = false
     var p_cur = buf_make(BUF_SZ_PATH)
     var n_cur = buf_make(BUF_SZ_NAME)
     val () = write_existing_vaults_rec(
@@ -339,18 +353,13 @@ fun build_vaults_json{c,nv:nat | 16 * nv <= c}(
     )
     val () = buf_free(p_cur)
     val () = buf_free(n_cur)
-    val () = append_new_vault_if_needed(
-        new_json,
-        toggle_of(ieq(already_in, 1)),
-        vault,
-        airlock_int0(nvaults)
-    )
+    val () = append_new_vault_if_needed(new_json, toggle_of(already_in), vault, nvaults)
     val () = buffer_append_string(new_json, "  ]\n}\n")
 in
     new_json
 end
 
-fun vaults_json_of{nv:nat}(vault: string, paths: Buf, names: Buf, meta: Buf, nv: int(nv)): Buf = let
+fun vaults_json_of(vault: string, paths: Buf, names: Buf, meta: Buf, nv: VaultCnt): Buf = let
     var m = meta
     val () = buf_index_var(m)
     val () = bufn_reserve(m, VAULT_META_STRIDE_BYTES * nv)
@@ -367,20 +376,7 @@ implement conf_vaults_json(content, vault) = let
     var paths = buf_make(BUF_SZ_PATHS)
     var names = buf_make(BUF_SZ_PATH)
     var meta = buf_make(BUF_SZ_PATH)
-    var nvaults: int = 0
-    val () = conf_vaults(content, paths, names, meta, nvaults)
+    val nvaults = vaults_collect(content, paths, names, meta)
 in
-    case+ nat_ix(nvaults) of
-    | ~Some_vt(nv) => Some_vt(vaults_json_of(vault, paths, names, meta, nv))
-    | ~None_vt() => let
-            val () = println!(
-                "event=vault_config_save status=rejected reason=negative_vault_count value=",
-                nvaults
-            )
-            val () = buf_free(paths)
-            val () = buf_free(names)
-            val () = buf_free(meta)
-        in
-            None_vt()
-        end
+    Some_vt(vaults_json_of(vault, paths, names, meta, nvaults))
 end
