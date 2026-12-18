@@ -172,7 +172,7 @@ fun copy_pins_into{n:nat} .<n>. (pins: !EmbedPins(n), dst: &EmbedPins(n)? >> Emb
     | EmbedPinsNil() => dst := EmbedPinsNil()
     | EmbedPinsCons(path, stamp, key, rest) => let
             var copy: Buf = buf_make(buf_len(path))
-            val () = buffer_append_range(copy, path, 0, buf_len(path))
+            val () = buffer_append_all(copy, path)
             val () = dst := EmbedPinsCons{0}(copy, stamp, key, _)
             val+ EmbedPinsCons(_, _, _, tail) = dst
             val () = copy_pins_into(rest, tail)

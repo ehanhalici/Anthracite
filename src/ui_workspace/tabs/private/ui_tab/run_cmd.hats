@@ -172,7 +172,7 @@ implement tab_path_moved(p, tail, old_p, new_p) = let
     val () = buffer_append_all(moved, new_p)
     val () =
         if igt(plen, olen) then
-            buffer_append_range(moved, p, olen, plen)
+            buffer_append_range_of(moved, p, olen, plen)
         else
             ()
 in

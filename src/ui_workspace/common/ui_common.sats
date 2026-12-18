@@ -15,7 +15,6 @@ fun buffer_append_string(b: &Buf >> Buf, s: string): void
 fun buffer_append_string_if(b: &Buf >> Buf, go: Toggle, s: string): void
 (* The bytes [i, n) of src (capacity-addressed) after the logical bytes of dst; an empty range
    appends nothing, a range outside the source capacity appends nothing and is logged. *)
-fun buffer_append_range(dst: &Buf >> Buf, src: !Buf, i: int, n: int): void
 fun buffer_append_range_of{i,n:int}(dst: &Buf >> Buf, src: !Buf, i: int(i), n: int(n)): void
 (* The len bytes at off of src: the same as the range [off, off + len), without forming the sum. *)
 fun buffer_append_sized(dst: &Buf >> Buf, src: !Buf, off: I32, len: I32): void

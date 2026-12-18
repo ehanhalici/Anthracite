@@ -117,14 +117,14 @@ end
 fun rejected_link_path(vault: !Buf, shown: &Buf >> Buf): void = let
     val () = buffer_clear(shown)
     val length = buf_len(vault)
-    val () = buffer_append_range(shown, vault, 0, length)
+    val () = buffer_append_range_of(shown, vault, 0, length)
 in
     buffer_append_string(shown, "/.rejected-link.md")
 end
 
 implement with_md(path, dst) = let
     val () = buffer_clear(dst)
-    val () = buffer_append_range(dst, path, 0, buf_len(path))
+    val () = buffer_append_all(dst, path)
 in
     buffer_append_string_if(
         dst,

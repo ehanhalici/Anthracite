@@ -58,10 +58,10 @@ fun scan_one_vault{n:nat}(
     val () = extract_vault_name(content, p_pos, tmp_p, tmp_n)
     val poff = buf_len(paths)
     val plen = buf_len(tmp_p)
-    val () = buffer_append_range(paths, tmp_p, 0, plen)
+    val () = buffer_append_range_of(paths, tmp_p, 0, plen)
     val noff = buf_len(names)
     val nlen = buf_len(tmp_n)
-    val () = buffer_append_range(names, tmp_n, 0, nlen)
+    val () = buffer_append_range_of(names, tmp_n, 0, nlen)
 in
     record_vault_meta(meta, cnt, poff, plen, noff, nlen)
 end
@@ -215,9 +215,9 @@ fun load_vault_strings{c,vi:nat | 16 * vi + 16 <= c}(
     val noff = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_NOFF)
     val nlen = bufn_get32(meta, VAULT_META_STRIDE_WORDS * vi + VAULT_META_FIELD_NLEN)
     val () = buffer_clear(p_cur)
-    val () = buffer_append_range(p_cur, paths, poff, iadd(poff, plen))
+    val () = buffer_append_sized(p_cur, paths, poff, plen)
     val () = buffer_clear(n_cur)
-    val () = buffer_append_range(n_cur, names, noff, iadd(noff, nlen))
+    val () = buffer_append_sized(n_cur, names, noff, nlen)
 in
 end
 

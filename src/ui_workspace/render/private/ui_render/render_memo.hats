@@ -128,7 +128,7 @@ fun memo_slot_hit(slot: !MemoSlot, dst: &Buf >> Buf): MemoHit =
     | SlotPath(found) => (
             case+ found of
             | Some_vt(b) => let
-                    val () = buffer_append_range(dst, b, 0, buf_len(b))
+                    val () = buffer_append_all(dst, b)
                 in
                     memo_hit(true, true, memo_some_stamp(true))
                 end

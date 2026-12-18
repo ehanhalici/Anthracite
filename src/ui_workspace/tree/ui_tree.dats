@@ -54,7 +54,7 @@ fun tree_add{k:nat | k < 4000}(
     path: !Buf
 ): void = let
     val () = tree_row_store(meta, k, depth, isdir, buf_len(text), buf_len(path))
-    val () = buffer_append_range(text, path, 0, buf_len(path))
+    val () = buffer_append_all(text, path)
 in
     n := k + 1
 end
@@ -295,7 +295,7 @@ in
         None_vt()
     else let
         var trimmed = buf_make(DO_RENAME_PATH_INITIAL_BYTES)
-        val () = buffer_append_range(trimmed, name, st, en)
+        val () = buffer_append_range_of(trimmed, name, st, en)
     in
         if rn_valid(trimmed) then
             Some_vt(trimmed)
@@ -348,10 +348,10 @@ fun split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf
     val () = buffer_clear(ext)
 in
     if igt(dot, 0) then (
-        buffer_append_range(stem, name, 0, dot);
-        buffer_append_range(ext, name, dot, n)
+        buffer_append_range_of(stem, name, 0, dot);
+        buffer_append_range_of(ext, name, dot, n)
     ) else
-        buffer_append_range(stem, name, 0, n)
+        buffer_append_range_of(stem, name, 0, n)
 end
 
 fun make_dup_candidate(dir: !Buf, stem: !Buf, ext: !Buf, n: int, dst: &Buf >> Buf): void = let

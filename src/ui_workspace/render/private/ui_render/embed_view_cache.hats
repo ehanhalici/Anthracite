@@ -8,7 +8,7 @@ macdef EMBED_VIEW_OBJECT_ALLOWANCE_BYTES = 2048LL
 
 fun view_path_copy(path: !Buf): Buf = let
     var copy = buf_make(buf_len(path))
-    val () = buffer_append_range(copy, path, 0, buf_len(path))
+    val () = buffer_append_all(copy, path)
 in
     copy
 end

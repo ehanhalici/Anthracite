@@ -618,6 +618,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   0 ile başlar; `pane_start_x`'te göreli y `px_nat_of_any(s.tb_h)` ile tipli çıkarma. Davranış aynı.
   `flag_params` application 2 → 0, `untyped_local_sentinels` 3 → 1, `plain_arith_calls` 1 → 0.
 
+- A7 buffer_append_range: application dışındaki çağıranlar tipli değerlerle `buffer_append_range_of`
+  (ya da `buffer_append_all` / `buffer_append_sized`) kapısına taşındı; davranış aynı, kırpma ve yeni
+  airlock yok. application'ın 15 çağıranı da taşındıktan sonra iki `airlock_int`'li
+  `buffer_append_range(dst, src, i: int, n: int)` sarmalayıcısı kaldırıldı (`airlock_int_calls`
+  common 4 → 2).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

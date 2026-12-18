@@ -513,11 +513,11 @@ fun embed_link_finish(
     val length = buf_len(relative)
 in
     if external then let
-        val () = buffer_append_range(path, relative, 0, length)
+        val () = buffer_append_range_of(path, relative, 0, length)
     in
         EmbedNavigationExternal()
     end else if ieq(length, 0) then let
-        val () = buffer_append_range(path, current, 0, buf_len(current))
+        val () = buffer_append_all(path, current)
     in
         EmbedNavigationFile()
     end else let
@@ -547,7 +547,7 @@ fun embed_link_leave(
     anchor: &Buf >> Buf
 ): EmbedNavigationKind = let
     val () = buffer_clear(anchor)
-    val () = buffer_append_range(anchor, target_anchor, 0, buf_len(target_anchor))
+    val () = buffer_append_all(anchor, target_anchor)
 in
     embed_link_finish(cache, cell, relative, vault, path)
 end

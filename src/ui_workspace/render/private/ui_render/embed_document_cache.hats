@@ -79,7 +79,7 @@ fun save_embed_cache(
     val () = cache_view_store(c, shown, mtime, child)
     val () = cache_view_end_at(c, shown)
     var path = buf_make(buf_len(shown))
-    val () = buffer_append_range(path, shown, 0, buf_len(shown))
+    val () = buffer_append_all(path, shown)
 in
     cache_put_embed(c, path, mtime, child, width, height)
 end

@@ -55,13 +55,6 @@ in
     buf_unindex_borrow(src)
 end
 
-implement buffer_append_range(dst, src, i, n) = let
-    val [i1:int] i1 = airlock_int(i)
-    val [n1:int] n1 = airlock_int(n)
-in
-    buffer_append_range_of(dst, src, i1, n1)
-end
-
 (* The words of a metadata row are the offset and the length of the range. *)
 implement buffer_append_sized(dst, src, off, len) = let
     val () = buf_index_borrow(src)

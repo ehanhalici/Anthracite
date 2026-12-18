@@ -69,7 +69,7 @@ in
         val () = updated.anchor := anchor
         val () = updated.dragged := is_on(extend)
         var copy: Buf = buf_make(buf_len(path))
-        val () = buffer_append_range(copy, path, 0, buf_len(path))
+        val () = buffer_append_all(copy, path)
         val () = cache_clear_embed_selection(cache)
         val () = cache.selections := SelectCons(updated, copy, cache.selections)
         val () = selection_info_dispose(old)
@@ -590,7 +590,7 @@ fun selection_path_at{n:nat}(
     case+ list of
     | SelectNil() => None_vt()
     | SelectCons(info, path, rest) => let
-            val () = buffer_append_range(destination, path, 0, buf_len(path))
+            val () = buffer_append_all(destination, path)
         in
             Some_vt(info)
         end

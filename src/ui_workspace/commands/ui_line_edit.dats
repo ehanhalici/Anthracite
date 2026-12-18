@@ -76,7 +76,7 @@ fun line_split{n,lo,hi:nat | n <= SZ_MAX; lo <= hi; hi <= n}(
     hi: int(hi)
 ): Buf = let
     var tail = buf_make(n - hi + 1)
-    val () = buffer_append_range(tail, b, hi, n)
+    val () = buffer_append_range_of(tail, b, hi, n)
     val () = buf_truncate(b, lo)
 in
     tail
@@ -209,7 +209,7 @@ fun edit_copy(b: !Buf, sel: LineSelection, clip: &Buf >> Buf): EditResult = let
 in
     if span.start < span.finish then let
         val () = buffer_clear(clip)
-        val () = buffer_append_range(clip, b, span.start, span.finish)
+        val () = buffer_append_range_of(clip, b, span.start, span.finish)
     in
         EditCopied
     end else

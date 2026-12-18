@@ -315,7 +315,7 @@ fun register_file(
     else let
         val poff = buf_len(ixp)
         val plen = buf_len(path)
-        val () = buffer_append_range(ixp, path, 0, plen)
+        val () = buffer_append_range_of(ixp, path, 0, plen)
         val fid = ix_file_add(ixf, poff, plen, sz, mt, 1, 0, 0, 0)
         val () = table_reserve(table, ixf, ixp)
     in

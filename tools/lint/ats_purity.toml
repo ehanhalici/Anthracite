@@ -332,7 +332,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/parallel" = 6
 "src/search/results" = 5
 "src/ui_workspace/application" = 0
-"src/ui_workspace/common" = 4
+"src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 0
 "src/ui_workspace/search" = 0
 "src/ui_workspace/tabs" = 1
@@ -415,7 +415,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS032: iadd/isub/imul/idiv/imod (index-dropping plain arithmetic).
 [plain_arith_calls]
-"src/config" = 18
+"src/config" = 16
 "src/core_render" = 2
 "src/core_runtime" = 3
 "src/data_ast/document" = 84

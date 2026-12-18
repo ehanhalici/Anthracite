@@ -333,7 +333,7 @@ fun work_pins_add(
         ()
     else let
         var copy: Buf = buf_make(buf_len(path))
-        val () = buffer_append_range(copy, path, 0, buf_len(path))
+        val () = buffer_append_all(copy, path)
     in
         work_pins_push(pins, copy, stamp, key)
     end
