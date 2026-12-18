@@ -105,7 +105,7 @@ fun vault_path_lines_loop{n,a:nat | a + n <= 3}{p,o:nat | p <= SZ_MAX} .<n>. (
         acc
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
-        val () = buffer_append_range(tmp, path, off, plen)
+        val () = buffer_append_range_of(tmp, path, off, plen)
         val tn = buf_len(tmp)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val () = buf_free(tmp)
@@ -378,7 +378,7 @@ fun draw_vault_path_lines
         ()
     else let
         var tmp = buf_make(DRAW_VAULT_ITEM_PBUF_INITIAL_BYTES)
-        val () = buffer_append_range(tmp, path, off, plen)
+        val () = buffer_append_range_of(tmp, path, off, plen)
         val tn = buf_len(tmp)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(tmp), tn, text_w)
         val next = vault_path_next(plen, off, fit)

@@ -463,7 +463,7 @@ fun fill_dir_from_dirname(dir: &Buf >> _, cur: !Buf, vault: !Buf): void = let
     val () = dirname_of(cur, dir)
     val () =
         if ieq(buf_len(dir), 0) andalso igt(buf_len(vault), 0) then
-            buffer_append_range(dir, vault, 0, buf_len(vault))
+            buffer_append_range_of(dir, vault, 0, buf_len(vault))
         else
             ()
 in

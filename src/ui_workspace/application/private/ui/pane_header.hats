@@ -212,7 +212,7 @@ fun pane_rel_file(vault: !Buf, path: !Buf, dst: &Buf >> _): void = let
             andalso buf_byte_is(path, vlen, CHAR_SLASH)
             andalso buf_range_eq(path, 0, vault, 0, vlen)
         then
-            buffer_append_range(dst, path, arith_add(vlen, 1), plen)
+            buffer_append_range_of(dst, path, arith_add(vlen, 1), plen)
         else if igt(plen, 0) then
             buffer_append_all(dst, path)
         else

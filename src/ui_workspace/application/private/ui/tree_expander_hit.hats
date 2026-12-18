@@ -248,12 +248,19 @@ in
     @(m_st, m_en)
 end
 
-fun slice_width(f: !Font, r: !Rend, b: !Buf, st: int, en: int, seg: &Buf >> _): PxNat =
+fun slice_width{s,e:int}(
+    f: !Font,
+    r: !Rend,
+    b: !Buf,
+    st: int(s),
+    en: int(e),
+    seg: &Buf >> _
+): PxNat =
     if ige(st, en) then
         0
     else let
         val () = buffer_clear(seg)
-        val () = buffer_append_range(seg, b, st, en)
+        val () = buffer_append_range_of(seg, b, st, en)
         val slen = buf_len(seg)
     in
         font_width_buf(f, r, seg, slen)
@@ -352,7 +359,7 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
         st
     else let
         val () = buffer_clear(seg)
-        val () = buffer_append_range(seg, b, st, en)
+        val () = buffer_append_range_of(seg, b, st, en)
         val slen = buf_len(seg)
         val fit = ui_fit_str_bytes(f, r, buf_ptr(seg), slen, max_w)
     in
@@ -368,12 +375,12 @@ fun fit_prefix_end{s,e:nat | e <= SZ_MAX}(
         end
     end
 
-fun draw_buf_range(
+fun draw_buf_range{s,e:int}(
     f: !Font,
     r: !Rend,
     b: !Buf,
-    st: int,
-    en: int,
+    st: int(s),
+    en: int(e),
     x: int,
     y: int,
     col: uint,
@@ -381,7 +388,7 @@ fun draw_buf_range(
 ): void =
     if ilt(st, en) then let
         val () = buffer_clear(seg)
-        val () = buffer_append_range(seg, b, st, en)
+        val () = buffer_append_range_of(seg, b, st, en)
         val slen = buf_len(seg)
     in
         (* why: the drawn width is not needed after painting *)
@@ -420,7 +427,7 @@ fun draw_match_pre{m:nat | m <= SZ_MAX}(
             fit_suffix_start(f, r, norm, 0, e0, tw, seg)
         else
             0
-    ): int
+    ): [k:int] int(k)
 in
     if ilt(s0, e0) then
         draw_buf_range(f, r, norm, s0, e0, tx, ty0, col_muted(), seg)
@@ -456,7 +463,7 @@ fun draw_match_post{m,n:nat | n <= SZ_MAX}(
             fit_prefix_end(f, r, norm, s2, nlen, tw, seg)
         else
             s2
-    ): int
+    ): [k:int] int(k)
 in
     if ilt(s2, e2) then
         draw_buf_range(f, r, norm, s2, e2, tx, ty2, col_muted(), seg)
@@ -622,12 +629,20 @@ fun draw_search_card_keyword(
     end else
         ()
 
-fun fit_keyword_end(f: !Font, r: !Rend, b: !Buf, st: Sz, en: int, mw: int, seg: &Buf >> _): Nat =
+fun fit_keyword_end{e:int}(
+    f: !Font,
+    r: !Rend,
+    b: !Buf,
+    st: Sz,
+    en: int(e),
+    mw: int,
+    seg: &Buf >> _
+): Nat =
     if ige(st, en) then
         st
     else let
         val () = buffer_clear(seg)
-        val () = buffer_append_range(seg, b, st, en)
+        val () = buffer_append_range_of(seg, b, st, en)
         val slen = buf_len(seg)
     in
         arith_add(st, ui_fit_str_bytes(f, r, buf_ptr(seg), slen, mw))
@@ -658,7 +673,7 @@ fun draw_search_card_lines{a,b:nat | a <= SZ_MAX}(
     val () = buffer_clear(seg)
     val () =
         if ilt(m_st, kfit) then
-            buffer_append_range(seg, norm, m_st, kfit)
+            buffer_append_range_of(seg, norm, m_st, kfit)
         else
             ()
     val klen = buf_len(seg)

@@ -290,7 +290,7 @@ in
         buffer_clear(b)
     else let
         var tmp = buf_make(imax(16, arith_sub(en, st)))
-        val () = buffer_append_range(tmp, b, st, en)
+        val () = buffer_append_range_of(tmp, b, st, en)
         val () = buffer_clear(b)
         val () = buffer_append_all(b, tmp)
     in
@@ -362,7 +362,7 @@ fun reveal_path_in_tree(pf: !Ingress | s: &App_record >> _, path: !Buf): void = 
 in
     if inside andalso is_side_files(s.side) then let
         var rel = buf_make(256)
-        val () = buffer_append_range(rel, path, arith_add(root, 1), len)
+        val () = buffer_append_range_of(rel, path, arith_add(root, 1), len)
         val () = app_reveal_file_in_tree(pf | s, rel)
     in
         buf_free(rel)

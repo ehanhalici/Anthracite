@@ -2,7 +2,7 @@ fun fill_dir_vault_or_cwd(pf: !Ingress | dir: &Buf >> _, vault: !Buf): void = le
     val n = buf_len(vault)
 in
     if igt(n, 0) then
-        buffer_append_range(dir, vault, 0, n)
+        buffer_append_range_of(dir, vault, 0, n)
     else
         fill_dir_cwd(pf | dir)
 end
@@ -17,7 +17,7 @@ fun fill_dir(
     if is_on(use_dir) andalso igt(buf_len(cur), 0) then let
         val n = buf_len(cur)
     in
-        buffer_append_range(dir, cur, 0, n)
+        buffer_append_range_of(dir, cur, 0, n)
     end else if ige(sel, 0) andalso igt(buf_len(cur), 0) then
         fill_dir_from_dirname(dir, cur, vault)
     else
