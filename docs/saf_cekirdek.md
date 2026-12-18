@@ -565,6 +565,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kopyasının yer ayırması 64 bitte. Öz testlerde yazı tipi açılışı sonucu artık yargıya katılır;
   bilerek atılan sonuçlara gerekçe yorumu yazıldı.
 
+- **`ChoiceRejected` → `ChoiceDeclined` (kullanıcı kararı, 2026-12-18):** Birleştirme parçasında
+  kullanıcının parçayı almama seçimi bir hata değil; eski ad ATS036'nın hata→sabit kalıbına
+  takılıyordu. Yalnız ad değişti, davranış aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

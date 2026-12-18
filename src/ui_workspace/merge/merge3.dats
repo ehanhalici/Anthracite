@@ -1294,7 +1294,7 @@ in
             if is_on(take) then
                 ChoiceTaken()
             else
-                ChoiceRejected()
+                ChoiceDeclined()
         ): MergeChoice
         val ch = decided{lb,lo,lt}(chunk_at{lb,lo,lt}(chunks, k), side, v)
         val () = chunk_put{lb,lo,lt}(chunks, k, ch)
@@ -1314,7 +1314,7 @@ fun pending_choice{a:nat | a <= 2 * MERGE_CHUNKS + 1}(
     case+ c of
     | ChoicePending() => acc + 1
     | ChoiceTaken() => acc
-    | ChoiceRejected() => acc
+    | ChoiceDeclined() => acc
 
 fun pending_of{lb,lo,lt:nat}{a:nat | a <= 2 * MERGE_CHUNKS}(
     ch: Chunk(lb, lo, lt),
@@ -1360,19 +1360,19 @@ fun clean_taken{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)): Chunk(lb, lo, lt) =
             case+ ch.oc of
             | ChoicePending() => with_ours{lb,lo,lt}(ch, ChoiceTaken())
             | ChoiceTaken() => ch
-            | ChoiceRejected() => ch
+            | ChoiceDeclined() => ch
         )
     | ChunkTheirs() => (
             case+ ch.tc of
             | ChoicePending() => with_theirs{lb,lo,lt}(ch, ChoiceTaken())
             | ChoiceTaken() => ch
-            | ChoiceRejected() => ch
+            | ChoiceDeclined() => ch
         )
     | ChunkAgreed() =>
         case+ ch.oc of
         | ChoicePending() => with_both{lb,lo,lt}(ch, ChoiceTaken())
         | ChoiceTaken() => ch
-        | ChoiceRejected() => ch
+        | ChoiceDeclined() => ch
 
 fun take_clean_from
     {lb,lo,lt:nat}
@@ -1477,7 +1477,7 @@ fun is_taken(c: MergeChoice): Toggle =
     case+ c of
     | ChoiceTaken() => On()
     | ChoicePending() => Off()
-    | ChoiceRejected() => Off()
+    | ChoiceDeclined() => Off()
 
 fun chunk_result{cb,co,ct,lb,lo,lt:nat}(
     tb: !TextOf(cb, lb),
@@ -1499,19 +1499,19 @@ in
             case+ ch.oc of
             | ChoiceTaken() => append_lines(to, olo, ohi, dst)
             | ChoicePending() => append_lines(tb, blo, bhi, dst)
-            | ChoiceRejected() => append_lines(tb, blo, bhi, dst)
+            | ChoiceDeclined() => append_lines(tb, blo, bhi, dst)
         )
     | ChunkOurs() => (
             case+ ch.oc of
             | ChoiceTaken() => append_lines(to, olo, ohi, dst)
             | ChoicePending() => append_lines(tb, blo, bhi, dst)
-            | ChoiceRejected() => append_lines(tb, blo, bhi, dst)
+            | ChoiceDeclined() => append_lines(tb, blo, bhi, dst)
         )
     | ChunkTheirs() => (
             case+ ch.tc of
             | ChoiceTaken() => append_lines(tt, tlo, thi, dst)
             | ChoicePending() => append_lines(tb, blo, bhi, dst)
-            | ChoiceRejected() => append_lines(tb, blo, bhi, dst)
+            | ChoiceDeclined() => append_lines(tb, blo, bhi, dst)
         )
     | ChunkConflict() =>
         case+ (is_taken(ch.oc), is_taken(ch.tc)) of

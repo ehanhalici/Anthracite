@@ -146,11 +146,11 @@ fun merge_is_taken(m: !Merge >> _, c: Nat, side: MergeSide): bool =
     case+ merge_choice(m, c, side) of
       ChoiceTaken() => true
     | ChoicePending() => false
-    | ChoiceRejected() => false
+    | ChoiceDeclined() => false
 
 fun merge_is_rejected(m: !Merge >> _, c: Nat, side: MergeSide): bool =
     case+ merge_choice(m, c, side) of
-      ChoiceRejected() => true
+      ChoiceDeclined() => true
     | ChoicePending() => false
     | ChoiceTaken() => false
 

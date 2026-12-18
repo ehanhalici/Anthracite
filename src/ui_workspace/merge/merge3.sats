@@ -26,7 +26,7 @@ datatype ChunkKind =
 datatype MergeChoice =
       ChoicePending
     | ChoiceTaken
-    | ChoiceRejected
+    | ChoiceDeclined
 
 (* ---- The stored form (private to merge3.dats; the types stand here because the owner is a
    datavtype) ----
