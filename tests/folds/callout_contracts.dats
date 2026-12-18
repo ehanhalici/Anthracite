@@ -47,7 +47,7 @@ implement main0() = let
     val no_final_lf = verify("> [!NOTE] title\n> one\n> two", 2, 3)
     val empty_body = verify("> [!NOTE] title\n>\n> two\n>\nnormal\n", 3, 4)
     val indented = verify("  > [!NOTE] title\n  > one\n\t> two\nnormal\n", 2, 3)
-    val errors = iadd(iadd(no_body, one), iadd(iadd(many, no_final_lf), iadd(empty_body, indented)))
+    val errors = (no_body + one) + ((many + no_final_lf) + (empty_body + indented))
     val () = println!("event=callout_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()

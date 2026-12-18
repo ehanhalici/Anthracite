@@ -14,14 +14,14 @@ macdef SIGNED_OWNER_MIN = ~2147483647 - 1
 
 fun owner_fixture(index: int, count: int, code: int): int =
     if ieq(code, ~2) then (
-        if ieq(imod(index, 2), 0) then
+        if ieq(index % 2, 0) then
             SIGNED_OWNER_MAX
         else
             SIGNED_OWNER_MIN
     ) else if ilt(code, 0) then
-        isub(count, index)
+        (count - index)
     else
-        isub(imod(code, 3), 1)
+        ((code % 3) - 1)
 
 (* Record i occupies FR_ENTRY_WORDS words; the guard 16*i+16 <= capacity proves all four fields. *)
 fun fill{c,n,i:nat | 16 * (n + i) <= c} .<n>. (
@@ -36,9 +36,9 @@ fun fill{c,n,i:nat | 16 * (n + i) <= c} .<n>. (
         val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_OWNER, owner)
         val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_END, index + 1)
         val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_OFFSET, index)
-        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_KIND, imod(index, 3))
+        val () = bufn_set32(b, FR_ENTRY_WORDS * index + FR_KIND, index % 3)
     in
-        fill(left - 1, b, index + 1, count, if ilt(code, 0) then code else idiv(code, 3))
+        fill(left - 1, b, index + 1, count, if ilt(code, 0) then code else (code / 3))
     end else
         ()
 
@@ -85,7 +85,7 @@ in
                 andalso fresh
                 andalso source
                 andalso ieq(bufn_get32(b, FR_ENTRY_WORDS * index + FR_END), ident + 1)
-                andalso ieq(bufn_get32(b, FR_ENTRY_WORDS * index + FR_KIND), imod(ident, 3))
+                andalso ieq(bufn_get32(b, FR_ENTRY_WORDS * index + FR_KIND), ident % 3)
         end else
             false
     ) else
@@ -129,18 +129,27 @@ in
         1
 end
 
+(* As many bytes as both capacities hold, from the start of src to the start of dst. *)
+fun copy_capacity{n,m:nat}(dst: !BufN(n), src: !BufN(m)): void =
+    if bufn_capacity(dst) <= bufn_capacity(src) then
+        bufn_copy(dst, 0, src, 0, bufn_capacity(dst))
+    else
+        bufn_copy(dst, 0, src, 0, bufn_capacity(src))
+
 fun check_sorted(b: &Buf >> _, count: int): Nat = let
     val size = buf_len(b)
     val original = buf_make(size)
-    val () = buf_copy_range(original, 0, b, 0, size)
+    val bs = buf_index_open(b)
+    and os = buf_index_open(original)
+    val () = copy_capacity(os, bs)
+    val () = b := buf_index_close(bs)
     val () = regions_sort_in_place(b)
     val seen = buf_make(airlock_int(count))
     val bi = buf_index_open(b)
-    and oi = buf_index_open(original)
     and si = buf_index_open(seen)
-    val errors: Nat = verify_checked(count, bi, oi, si)
+    val errors: Nat = verify_checked(count, bi, os, si)
     val () = bufn_free(si)
-    val () = bufn_free(oi)
+    val () = bufn_free(os)
     val () = b := buf_index_close(bi)
 in
     errors
@@ -175,7 +184,7 @@ end
 
 fun exhaustive{n:nat} .<n>. (left: int(n), code: int, acc: Nat): Nat =
     if left > 0 then
-        exhaustive(left - 1, iadd(code, 1), acc + run_case(8, code))
+        exhaustive(left - 1, code + 1, acc + run_case(8, code))
     else
         acc
 
@@ -184,7 +193,7 @@ fun growth{n:nat} .<n>. (left: int(n), count: int, acc: Nat): Nat =
         val errors: Nat = run_case(count, ~1)
         val () = println!("event=region_sort count=", count, " errors=", errors)
     in
-        growth(left - 1, imul(count, 2), acc + errors)
+        growth(left - 1, count * 2, acc + errors)
     end else
         acc
 

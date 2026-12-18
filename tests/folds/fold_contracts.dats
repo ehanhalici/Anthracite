@@ -28,7 +28,7 @@ fun check_lines{n:nat} .<n>. (
         val error: Nat =
             test_miss(ieq(fold_region_line_hidden(hidden, airlock_int(line)), expected))
     in
-        check_lines(remaining - 1, hidden, iadd(line, 1), owner, finish, acc + error)
+        check_lines(remaining - 1, hidden, line + 1, owner, finish, acc + error)
     end else
         acc
 
@@ -79,7 +79,7 @@ fun check_regions{nD1,tD1:nat}{n:nat} .<n>. (
     if remaining > 0 then let
         val errors: Nat = check_one(d, regions, index)
     in
-        check_regions(remaining - 1, d, regions, iadd(index, 1), acc + errors)
+        check_regions(remaining - 1, d, regions, index + 1, acc + errors)
     end else
         acc
 

@@ -23,9 +23,9 @@ fun fill_text{n:nat} .<n>. (remaining: int(n), d: &Doc >> Doc): void =
 
 fun add_all{nD1,tD1:nat}{n:nat} .<n>. (remaining: int(n), d: !DocOf(nD1, tD1), k: int): void =
     if remaining > 0 then let
-        val () = fold_add(d, imul(10, k))
+        val () = fold_add(d, 10 * k)
     in
-        add_all(remaining - 1, d, iadd(k, 1))
+        add_all(remaining - 1, d, k + 1)
     end else
         ()
 
@@ -36,9 +36,9 @@ fun del_step{nD1,tD1:nat}{n:nat} .<n>. (
     shift: int
 ): void =
     if remaining > 0 then let
-        val () = fold_del(d, iadd(imul(10, k), shift))
+        val () = fold_del(d, (10 * k) + shift)
     in
-        del_step(remaining - 1, d, iadd(k, 2), shift)
+        del_step(remaining - 1, d, k + 2, shift)
     end else
         ()
 
@@ -52,12 +52,12 @@ fun bad_has{nD1,tD1:nat}{n:nat} .<n>. (
     acc: int
 ): int =
     if remaining > 0 then let
-        val odd = ieq(imod(k, 2), 1)
+        val odd = ieq(k % 2, 1)
         val want = if only_odd then odd else true
-        val got = fold_has(d, iadd(imul(10, k), shift))
-        val bad = if got = want then 0 else 1
+        val got = fold_has(d, (10 * k) + shift)
+        val bad = (if got = want then 0 else 1): int
     in
-        bad_has(remaining - 1, d, iadd(k, 1), shift, only_odd, iadd(acc, bad))
+        bad_has(remaining - 1, d, k + 1, shift, only_odd, acc + bad)
     end else
         acc
 
@@ -71,24 +71,18 @@ implement main0() = let
     val e2 = bad_has(NFOLDS, d, 0, 0, false, 0)
     val e3 = if fold_has(d, 3) then 1 else 0
     val () = del_step(NFOLDS / 2, d, 0, 0)
-    val e4 =
-        if ieq(fold_count(d), idiv(NFOLDS, 2)) then
-            0
-        else
-            1
+    val e4 = if ieq(fold_count(d), NFOLDS / 2) then 0 else 1
     val e5 = bad_has(NFOLDS, d, 0, 0, true, 0)
     val () = folds_apply_edit(d, 0, 0, 5)
     val e6 = bad_has(NFOLDS, d, 0, 5, true, 0)
-    val e7 =
-        if ieq(fold_count(d), idiv(NFOLDS, 2)) then
-            0
-        else
-            1
+    val e7 = if ieq(fold_count(d), NFOLDS / 2) then 0 else 1
     val () = del_step(NFOLDS / 2, d, 1, 5)
     val e8 = if ieq(fold_count(d), 0) then 0 else 1
     val () = doc_free(d)
     val e9 = if ieq(before, mem_live()) then 0 else 1
-    val errors = iadd(iadd(iadd(e1, e2), iadd(e3, e4)), iadd(iadd(e5, e6), iadd(iadd(e7, e8), e9)))
+    val errors =
+        (((e1: int) + e2) + ((e3: int) + (e4: int)))
+            + (((e5: int) + e6) + (((e7: int) + (e8: int)) + (e9: int)))
     val () = println!("event=fold_many_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()
