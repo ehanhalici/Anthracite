@@ -72,19 +72,19 @@ end
 fun fill_layout{n:nat} .<n>. (remaining: int(n), b: &Buf >> _, i: int): void =
     if remaining > 0 then let
         val () = buf_ensure(b, layout_line_need(i))
-        val () = layout_line_put(b, i, imul(i, 3), iadd(i, 1), RECORD_COUNT)
+        val () = layout_line_put(b, i, i * 3, i + 1, RECORD_COUNT)
     in
-        fill_layout(remaining - 1, b, iadd(i, 1))
+        fill_layout(remaining - 1, b, i + 1)
     end else
         ()
 
 fun check_layout{n:nat} .<n>. (remaining: int(n), b: &Buf >> _, i: int, acc: int): int =
     if remaining > 0 then let
         val ok =
-            ieq(layout_line_y(b, i, RECORD_COUNT), imul(i, 3))
-                andalso ieq(layout_line_step(b, i, RECORD_COUNT), iadd(i, 1))
+            ieq(layout_line_y(b, i, RECORD_COUNT), i * 3)
+                andalso ieq(layout_line_step(b, i, RECORD_COUNT), i + 1)
     in
-        check_layout(remaining - 1, b, iadd(i, 1), iadd(acc, check(ok)))
+        check_layout(remaining - 1, b, i + 1, acc + check(ok))
     end else
         acc
 
@@ -161,10 +161,10 @@ end
 
 implement main0() = let
     val before = mem_live()
-    val memory = iadd(test_word_bytes(), test_resize_zero())
-    val records = iadd(test_layout_records(), test_index_records())
+    val memory = test_word_bytes() + test_resize_zero()
+    val records = test_layout_records() + test_index_records()
     val ownership = check(ieq(before, mem_live()))
-    val errors = iadd(iadd(memory, records), ownership)
+    val errors = (memory + records) + ownership
     val () = println!("event=core_contracts errors=", errors)
 in
     if igt(errors, 0) then exit(1) else ()

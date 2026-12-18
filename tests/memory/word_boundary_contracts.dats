@@ -59,19 +59,18 @@ fun capacities{k:nat}{c:pos} .<k>. (left: int(k), capacity: int(c), acc: int): i
         val ok = probe_capacity(b)
         val () = bufn_free(b)
     in
-        capacities(left - 1, capacity + 1, iadd(acc, if ok then 0 else 1))
+        capacities(left - 1, capacity + 1, acc + ((if ok then 0 else 1): int))
     end else
         acc
 
 implement main0() = let
     val before = mem_live()
-    val extremes = iadd(rejected_index(TEST_INT_MAX), rejected_index(TEST_INT_MIN))
-    val multiply = iadd(
-        rejected_index(idiv(TEST_INT_MAX, WORD32_BYTES)),
-        rejected_index(iadd(idiv(TEST_INT_MAX, WORD32_BYTES), 1))
-    )
-    val near_end = iadd(rejected_index(2), rejected_index(~1))
-    val errors = iadd(iadd(extremes, multiply), iadd(near_end, capacities(12, 1, 0)))
+    val extremes = rejected_index(TEST_INT_MAX) + rejected_index(TEST_INT_MIN)
+    val multiply =
+        rejected_index(TEST_INT_MAX / WORD32_BYTES)
+            + rejected_index((TEST_INT_MAX / WORD32_BYTES) + 1)
+    val near_end = rejected_index(2) + rejected_index(~1)
+    val errors = (extremes + multiply) + (near_end + capacities(12, 1, 0))
     val ok = ieq(errors, 0) andalso ieq(before, mem_live())
     val () = println!("event=word_boundary_contracts ok=", ok)
 in

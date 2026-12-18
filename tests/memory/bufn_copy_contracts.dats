@@ -37,7 +37,7 @@ fun expect(name: string, got: int, want: int): Errors(1) =
 (* Byte i holds i + 1, for every i of the capacity. *)
 fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
     if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, iadd(i, 1))
+        val () = bufn_set(b, i, i + 1)
     in
         fill(b, i + 1)
     end else
@@ -46,7 +46,7 @@ fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
 (* The sum of the bytes [i, n) weighted by their index, so a misplaced byte changes it. *)
 fun digest{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i), acc: int): int =
     if i < bufn_capacity(b) then
-        digest(b, i + 1, iadd(acc, imul(iadd(i, 1), bufn_get(b, i))))
+        digest(b, i + 1, acc + ((i + 1) * bufn_get(b, i)))
     else
         acc
 

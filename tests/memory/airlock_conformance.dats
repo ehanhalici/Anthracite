@@ -26,8 +26,7 @@ fun mode_of(): BoundaryTest =
 fun valid_i32(): int = let
     val maximum32 = airlock_i32(2147483647LL)
     and minimum32 = airlock_i32(~2147483648LL)
-    val ok =
-        ieq(maximum32, SIGNED_INT_MAX_VALUE) andalso ieq(minimum32, isub(~SIGNED_INT_MAX_VALUE, 1))
+    val ok = ieq(maximum32, SIGNED_INT_MAX_VALUE) andalso ieq(minimum32, ~SIGNED_INT_MAX_VALUE - 1)
 in
     if ok then 0 else 1
 end

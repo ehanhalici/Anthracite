@@ -30,7 +30,7 @@ fun push_letters{k:nat} .<k>. (b: &Buf >> _, c: int, k: int(k)): void =
     if k > 0 then let
         val () = buf_push(b, c)
     in
-        push_letters(b, iadd(c, 1), k - 1)
+        push_letters(b, c + 1, k - 1)
     end else
         ()
 
@@ -52,8 +52,7 @@ end
 (* The prefix "xy" is still at the start of the destination. *)
 fun prefix_from{k:nat} .<k>. (dst: !Buf, at: int, c: int, k: int(k)): bool =
     if k > 0 then
-        buf_byte_is(dst, airlock_int(at), c)
-            andalso prefix_from(dst, iadd(at, 1), iadd(c, 1), k - 1)
+        buf_byte_is(dst, airlock_int(at), c) andalso prefix_from(dst, at + 1, c + 1, k - 1)
     else
         true
 
@@ -61,13 +60,13 @@ fun prefix_kept(dst: !Buf): bool = prefix_from(dst, 0, LETTER_X, DEST_PREFIX_BYT
 
 (* Source byte i as source_of wrote it: a letter below the length, the zeroed allocation
    past it. *)
-fun source_byte(len: int, i: int): int = if ilt(i, len) then iadd(LETTER_A, i) else 0
+fun source_byte(len: int, i: int): int = if ilt(i, len) then (LETTER_A + i) else 0
 
 (* The destination holds source bytes i, i+1, ... from at on. *)
 fun copied_from{k:nat} .<k>. (dst: !Buf, at: int, len: int, i: int, k: int(k)): bool =
     if k > 0 then
         buf_byte_is(dst, airlock_int(at), source_byte(len, i))
-            andalso copied_from(dst, iadd(at, 1), len, iadd(i, 1), k - 1)
+            andalso copied_from(dst, at + 1, len, i + 1, k - 1)
     else
         true
 
@@ -81,7 +80,7 @@ fun case_ok{k,w:nat}(name: string, len: int(k), st: int, n: int, want: int(w)): 
     val got = buf_len(dst)
     val kept = prefix_kept(dst)
     val copied = copied_from(dst, DEST_PREFIX_BYTES, len, st, want)
-    val ok = ieq(got, iadd(DEST_PREFIX_BYTES, want)) andalso kept andalso copied
+    val ok = ieq(got, DEST_PREFIX_BYTES + want) andalso kept andalso copied
     val () = prerrln!("event=buf_append_at_case name=", name, " length=", got, " ok=", ok)
     val () = buf_free(src)
     val () = buf_free(dst)

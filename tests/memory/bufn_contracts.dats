@@ -9,7 +9,7 @@ staload "mem.sats"
 (* Fills every byte with its index: the loop bound is the static capacity. *)
 fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
     if i < bufn_capacity(b) then let
-        val () = bufn_set(b, i, iadd(i, 1))
+        val () = bufn_set(b, i, i + 1)
     in
         fill(b, i + 1)
     end else
@@ -17,7 +17,7 @@ fun fill{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i)): void =
 
 fun sum{n:nat}{i:nat | i <= n} .<n-i>. (b: !BufN(n), i: int(i), acc: int): int =
     if i < bufn_capacity(b) then
-        sum(b, i + 1, iadd(acc, bufn_get(b, i)))
+        sum(b, i + 1, acc + bufn_get(b, i))
     else
         acc
 
