@@ -21,7 +21,6 @@ fun airlock_i32(value: llint): int = "mac#anth_airlock_i32"
    Exhausted-budget helpers are ordinary ATS functions over these. *)
 fun anth_die_void(): void = "mac#anth_die_void"
 fun anth_die_int(): int = "mac#anth_die_int"
-fun anth_die_bool(): bool = "mac#anth_die_bool"
 fun anth_die_box{a:vtype}():<!wrt> a = "mac#anth_die_box"
 
 (* Index lift without a run-time check: [i:int] int(i) carries no fact about
