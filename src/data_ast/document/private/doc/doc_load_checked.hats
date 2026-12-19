@@ -28,7 +28,7 @@ fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (
     if is_kind(doc_node_kind_at(d, i), KTask) then
         i
     else let
-        val [p:int] p = airlock_int(doc_node_parent_at(d, i))
+        val [p:int] p = doc_node_parent_at(d, i)
     in
         if p < 0 then
             ~1
@@ -252,16 +252,10 @@ fun has_kind_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
         if hit then 1 else has_kind_left(d, nn, k, i + 1)
     end
 
-fun has_kind{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int):<1> int = let
+fun has_kind{n,t:nat}{i:nat}(d: !DocOf(n, t), k: NodeKind, i: int(i)):<1> int = let
     val nn = doc_node_count(d)
-    val [i:int] i = airlock_int(i0)
 in
-    if i < 0 then
-        0
-    else if i <= nn then
-        has_kind_left(d, nn, k, i)
-    else
-        0
+    if i <= nn then has_kind_left(d, nn, k, i) else 0
 end
 
 fun put_str(d: &Doc >> Doc, s: string):<1> void = let
@@ -294,13 +288,13 @@ fun first_heading_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     else
         first_heading_left(d, nn, i + 1)
 
-fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int):<1> [r:int | r >= ~1; r < n] int(r) = let
+fun first_heading{n,t:nat}{i:nat}(
+    d: !DocOf(n, t),
+    i: int(i)
+):<1> [r:int | r >= ~1; r < n] int(r) = let
     val nn = doc_node_count(d)
-    val [i:int] i = airlock_int(i0)
 in
-    if i < 0 then
-        ~1
-    else if i <= nn then
+    if i <= nn then
         first_heading_left(d, nn, i)
     else
         ~1
