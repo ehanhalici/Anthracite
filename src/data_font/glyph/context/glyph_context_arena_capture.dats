@@ -73,17 +73,10 @@ in
     end
 end
 
-implement glyph_context_arena_node(arena, chain, index, remaining) = let
-    val i = airlock_int(index)
-in
-    if i < 0 then let
-        val () = println!("event=glyph_context_node status=rejected reason=negative_index")
-    in
-        @{status = GlyphPassReference(), node = ~1}
-    end else if ige(index, chain.count) then let
+implement glyph_context_arena_node(arena, chain, index, remaining) =
+    if ige(index, chain.count) then let
         val () = println!("event=glyph_context_node status=rejected reason=index_past_chain")
     in
         @{status = GlyphPassReference(), node = ~1}
     end else
-        walk(i, arena, chain.head, remaining)
-end
+        walk(index, arena, chain.head, remaining)

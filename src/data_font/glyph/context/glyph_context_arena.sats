@@ -18,7 +18,7 @@ fun glyph_context_arena_capture(
 fun glyph_context_arena_node(
     arena: !GlyphContextArena,
     chain: GlyphContextChain,
-    index: int,
+    index: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextNode
 (* Reconcile a completed child edit with each active parent's matched sequence.

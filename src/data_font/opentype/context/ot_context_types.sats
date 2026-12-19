@@ -95,7 +95,7 @@ typedef OtContextMatch(kind:int) = [n:nat] OtContextMatchOf(kind, n)
 
 typedef OtContextAction(kind:int) = @{
     domain = OtLayoutDomain(kind),
-    position = int,
+    position = natLte(65535),
     lookup = int
 }
 

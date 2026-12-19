@@ -958,6 +958,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   uzunluk `size_t` olarak okunur ve `SZ_MAX` ile karşılaştırılır; sınırı aşan dize görünür biçimde reddedilir
   (günlük satırı + çağıranın ret yolu), sığan uzunluk tipte `[n:nat | n <= SZ_MAX] int(n)` döner. Yeni C değer
   güveni yok: C yalnız `strlen`'i verir, sınır ATS tarafında sınanır. Ulaşılabilir girdide davranış aynı.
+- **Bağlam eylemi konumu tipli (A9, 2026-12-19):** `OtContextAction.position` `natLte(65535)`
+  (değer `ot_u16_row` ile okunan 16 bitlik sözcük); `glyph_context_arena_node` dizini `Nat` alıyor.
+  Kalkan `reason=negative_index` günlüğü ulaşılamazdı: tek kaynak çağıran
+  (`glyph_substitution_engine_actions`) konumu 0..65535 sözcükten veriyordu, testler sabit ya da
+  0'dan artan dizin veriyordu. Ulaşılabilir her girdide davranış aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

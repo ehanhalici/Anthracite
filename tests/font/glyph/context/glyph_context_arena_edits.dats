@@ -116,7 +116,7 @@ fun sequence(
         arena: !GlyphContextArena,
         chain: GlyphContextChain,
         expected: !Buf,
-        index: int,
+        index: Nat,
         remaining: &WorkLeft >> WorkLeft,
         acc: Nat
     ): Nat =
