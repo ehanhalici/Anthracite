@@ -48,7 +48,7 @@ end
 typedef FuzzState = [n:nat | n <= I32_MAX] int(n)
 
 (* The next state, x -> x * 1103515245 + 12345 modulo 2^31, exact in 64 bits. *)
-fun fuzz_rand(s: &FuzzState >> _): FuzzState = let
+fn fuzz_rand(s: &FuzzState >> _):<!wrt> FuzzState = let
     val x = llint_add(llint_mul(llint_of_int(s), 1103515245LL), 12345LL)
     val r = int_of_llint(llint_nmod(x, 2147483648LL))
     val () = s := r
@@ -56,9 +56,9 @@ in
     r
 end
 
-fun put_str(d: &Doc >> Doc, str: string): void = doc_insert(d, c_str_ptr(str), c_strlen(str))
+fn put_str(d: &Doc >> Doc, str: string):<1> void = doc_insert(d, c_str_ptr(str), c_strlen(str))
 
-fun fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)): bool = let
+fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)):<1> bool = let
     var b1 = buf_make(FUZZ_CHECK_EQ_BUFFER_INITIAL_BYTES)
     val () = ast_dump(d1, b1)
     val s1 = buf_cstr(b1)
@@ -80,7 +80,7 @@ in
     eq andalso (v1 = 0)
 end
 
-fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
+fn fuzz_insert_tok(d: &Doc >> Doc, k: int):<1> void =
     case+ k of
     | 0 => put_str(d, "```\nx\n```\n")
     | 1 => put_str(d, "$$x$$\n")
@@ -91,7 +91,7 @@ fun fuzz_insert_tok(d: &Doc >> Doc, k: int): void =
     | 6 => put_str(d, "[[w]] ")
     | _ => put_str(d, "**b** ")
 
-fun fuzz_step_edit(d: &Doc >> Doc, s: &FuzzState >> _): void = let
+fn fuzz_step_edit(d: &Doc >> Doc, s: &FuzzState >> _):<1> void = let
     val opk = anth_iand(fuzz_rand(s), 7)
     val len = doc_text_len(d)
 in
@@ -129,7 +129,7 @@ fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
     left: int(left),
     d: &Doc >> Doc,
     s: &FuzzState >> _
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -165,7 +165,7 @@ fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000}{st:i
     left: int(left),
     cur_seed: int(seed),
     steps: int(st)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -177,86 +177,86 @@ fun test_fuzz_seeds_left{left:nat}{seed:nat | seed + 777 * left <= 1000000}{st:i
             test_fuzz_seeds_left(left - 1, arith_add(cur_seed, 777), steps)
     end
 
-fun test_atx1(): bool = ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])")
+fn test_atx1():<1> bool = ast_expect("# Hi", "H1[0,4](Mark[0,2] Text[2,4])")
 
-fun test_atx2(): bool = ast_expect("## Title", "H2[0,8](Mark[0,3] Text[3,8])")
+fn test_atx2():<1> bool = ast_expect("## Title", "H2[0,8](Mark[0,3] Text[3,8])")
 
-fun test_hr1(): bool = ast_expect("---", "Hr[0,3]")
+fn test_hr1():<1> bool = ast_expect("---", "Hr[0,3]")
 
-fun test_para1(): bool = ast_expect("hello", "Para[0,5](Text[0,5])")
+fn test_para1():<1> bool = ast_expect("hello", "Para[0,5](Text[0,5])")
 
-fun test_gold_code(): bool =
+fn test_gold_code():<1> bool =
     ast_expect("```js\nx\n```", "Code[0,11](Mark[0,3] Info[3,5] Raw[6,7] Mark[8,11])")
 
-fun test_gold_quote(): bool = ast_expect("> a", "Quote[0,3](Para[2,3](Text[2,3]))")
+fn test_gold_quote():<1> bool = ast_expect("> a", "Quote[0,3](Para[2,3](Text[2,3]))")
 
-fun test_gold_table(): bool =
+fn test_gold_table():<1> bool =
     ast_expect(
         "|a|b|\n|-|-|\n|1|2|",
         "Table[0,17](Row[0,5](Mark[0,1] Cell[1,2](Text[1,2]) Mark[2,3] Cell[3,4](Text[3,4]) Mark[4,5]) Delim[6,11] Row[12,17](Mark[12,13] Cell[13,14](Text[13,14]) Mark[14,15] Cell[15,16](Text[15,16]) Mark[16,17]))"
     )
 
-fun test_gold_callout(): bool =
+fn test_gold_callout():<1> bool =
     ast_expect(
         "> [!note]- T\n> body",
         "Callout[0,19](CalloutHead[2,12](Mark[2,4] Info[4,8] Mark[8,11] Text[11,12]) Para[15,19](Text[15,19]))"
     )
 
-fun test_gold_task(): bool =
+fn test_gold_task():<1> bool =
     ast_expect("- [ ] x", "Ul[0,7](Li[0,7](Mark[0,2] Task[2,6] Para[6,7](Text[6,7])))")
 
-fun test_gold_bold(): bool =
+fn test_gold_bold():<1> bool =
     ast_expect("**a**", "Para[0,5](Bold[0,5](Mark[0,2] Text[2,3] Mark[3,5]))")
 
-fun test_gold_wiki(): bool =
+fn test_gold_wiki():<1> bool =
     ast_expect(
         "[[a|b]]",
         "Para[0,7](Wiki[0,7](Mark[0,2] WikiTarget[2,3] Mark[3,4] WikiAlias[4,5] Mark[5,7]))"
     )
 
-fun test_gold_codespan(): bool =
+fn test_gold_codespan():<1> bool =
     ast_expect("`x`", "Para[0,3](CodeSpan[0,3](Mark[0,1] Raw[1,2] Mark[2,3]))")
 
-fun test_gold_link(): bool =
+fn test_gold_link():<1> bool =
     ast_expect(
         "[x](y)",
         "Para[0,6](Link[0,6](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,5] Mark[5,6]))"
     )
 
 (* "[text][http(s)://url]": an external link like "[text](url)" (Obsidian renders it so). *)
-fun test_gold_link_url_ref(): bool =
+fn test_gold_link_url_ref():<1> bool =
     ast_expect(
         "[a][https://x.y]",
         "Para[0,16](Link[0,16](Mark[0,1] Text[1,2] Mark[2,4] LinkDest[4,15] Mark[15,16]))"
     )
 
 (* A reference label that is not a URL keeps its plain-text reading. *)
-fun test_gold_link_label_ref(): bool = ast_expect("[a][ref]", "Para[0,8](Text[0,8])")
+fn test_gold_link_label_ref():<1> bool = ast_expect("[a][ref]", "Para[0,8](Text[0,8])")
 
 (* A scheme with no address is not a link target: the bare-URL reading stays. *)
-fun test_gold_link_scheme_only(): bool =
+fn test_gold_link_scheme_only():<1> bool =
     ast_expect("[a][https://]", "Para[0,13](Text[0,4] Url[4,13])")
 
-fun test_gold_link_url_ref_heading(): bool =
+fn test_gold_link_url_ref_heading():<1> bool =
     ast_expect(
         "# [a][http://x]",
         "H1[0,15](Mark[0,2] Link[2,15](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,14] Mark[14,15]))"
     )
 
-fun test_gold_link_url_ref_in_bold(): bool =
+fn test_gold_link_url_ref_in_bold():<1> bool =
     ast_expect(
         "**[a][https://x]**",
         "Para[0,18](Bold[0,18](Mark[0,2] Link[2,16](Mark[2,3] Text[3,4] Mark[4,6] LinkDest[6,15] Mark[15,16]) Mark[16,18]))"
     )
 
-fun test_gold_link_url_ref_bold_text(): bool =
+fn test_gold_link_url_ref_bold_text():<1> bool =
     ast_expect(
         "[**b**][https://x]",
         "Para[0,18](Link[0,18](Mark[0,1] Bold[1,6](Mark[1,3] Text[3,4] Mark[4,6]) Mark[6,8] LinkDest[8,17] Mark[17,18]))"
     )
 
 (* Every case runs, so each failing one is reported. *)
-fun tests_link_url_ref(): bool = let
+fn tests_link_url_ref():<1> bool = let
     val url = test_gold_link_url_ref()
     val label = test_gold_link_label_ref()
     val scheme = test_gold_link_scheme_only()
@@ -267,7 +267,7 @@ in
     url andalso label andalso scheme andalso heading andalso in_bold andalso bold_text
 end
 
-fun test_crlf(): bool = let
+fn test_crlf():<1> bool = let
     var d1: Doc = doc_open()
     val () = doc_insert(d1, c_str_ptr("# Hi\r\nHello\r\n"), c_strlen("# Hi\r\nHello\r\n"))
     val () = ast_parse_all(d1)
@@ -279,9 +279,9 @@ in
 end
 
 (* A negative step count is a rejection (logged), never a run of zero steps. *)
-fun test_fuzz_rejects(): bool = not(ast_fuzz(7, ~1))
+fn test_fuzz_rejects():<1> bool = not(ast_fuzz(7, ~1))
 
-fun tests_basic(): bool =
+fn tests_basic():<1> bool =
     test_atx1()
         andalso test_atx2()
         andalso test_hr1()
@@ -289,7 +289,7 @@ fun tests_basic(): bool =
         andalso test_crlf()
         andalso test_fuzz_rejects()
 
-fun tests_gold(): bool =
+fn tests_gold():<1> bool =
     test_gold_code()
         andalso test_gold_quote()
         andalso test_gold_table()
