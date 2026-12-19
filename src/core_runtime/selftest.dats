@@ -67,7 +67,7 @@ fun note_state(pf: !Ingress | path: string): NoteState =
 fun selftest_note_saves(pf: !Ingress | root: string): int = let
     var dvfs: Doc = doc_open()
     val text = "vfs test content\n"
-    val () = doc_insert(dvfs, c_str_ptr(text), c_strlen(text))
+    val () = doc_insert(dvfs, c_str_ptr(text), strlen_sz(text))
     val disk_path = selftest_fixture_path(root, "vfs.txt")
     val p = buf_cstr(disk_path)
     val shadow_ok = doc_saved(ingress_answer(pf | doc_save_need(dvfs, p, WriteNoteShadow())))
@@ -266,7 +266,7 @@ fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
         SELFTEST_TITLE_X,
         SELFTEST_TITLE_Y,
         c_str_ptr(SELFTEST_TITLE),
-        c_strlen(SELFTEST_TITLE),
+        strlen_sz(SELFTEST_TITLE),
         col_text()
     ))
     val () = rend_flush(r)
