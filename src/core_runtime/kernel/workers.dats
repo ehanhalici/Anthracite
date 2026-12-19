@@ -803,18 +803,22 @@ in
 end
 
 (* ---- paths and reads (main thread, before or outside the workers) ---- *)
+(* The length is compared as the size_t it is before it becomes an int: an int index below
+   PATH_BYTES, never a longer length cut to 32 bits. *)
 fun path_add{o:nat | o < PATH_BYTES}(off: int o, s: string): natLt(PATH_BYTES) = let
     val s1 = airlock_string(s)
-    val n = sz2i(string1_length(s1))
+    val len = string1_length(s1)
 in
-    if n < PATH_BYTES then (
+    if len < i2sz(PATH_BYTES) then let
+        val n = sz2i(len)
+    in
         if off + n < PATH_BYTES then let
             val () = k_path_put(off, s1)
         in
             off + n
         end else
             off
-    ) else
+    end else
         off
 end
 
