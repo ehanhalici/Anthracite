@@ -9,11 +9,11 @@
    silently. airlock_int carries no claim; the tests here establish the bound. *)
 
 (* The one log line of a broken producer: the value x that site read outside its range. *)
-fn int_range_rejected(site: string, x: int): void =
+fn int_range_rejected(site: string, x: int):<1> void =
     println!("event=int_range status=rejected op=", site, " value=", x)
 
 (* 0 <= x <= k; a value below 0 gives 0, above k gives k. *)
-fn checked_upto{k:nat}(site: string, x: int, k: int(k)): [r:nat | r <= k] int(r) = let
+fn checked_upto{k:nat}(site: string, x: int, k: int(k)):<1> [r:nat | r <= k] int(r) = let
     val i = airlock_int(x)
 in
     if i < 0 then let
@@ -30,7 +30,7 @@ in
 end
 
 (* 0 <= x. *)
-fn checked_nat(site: string, x: int): [r:nat] int(r) = let
+fn checked_nat(site: string, x: int):<1> [r:nat] int(r) = let
     val i = airlock_int(x)
 in
     if i >= 0 then
@@ -45,7 +45,7 @@ end
 (* ~1 <= x (the failure sentinel ~1 or a natural count). The sentinel is the proven negation
    arith_neg(1) (airlock.sats), so this header adds no checked arithmetic to a unit that is
    not strict (foundation/arith_strict.hats). *)
-fn checked_or_neg1(site: string, x: int): [r:int | r >= ~1] int(r) = let
+fn checked_or_neg1(site: string, x: int):<1> [r:int | r >= ~1] int(r) = let
     val i = airlock_int(x)
 in
     if i >= arith_neg(1) then
@@ -58,6 +58,6 @@ in
 end
 
 (* 0 or 1. *)
-fn checked_flag(site: string, x: int): [r:nat | r <= 1] int(r) = checked_upto(site, x, 1)
+fn checked_flag(site: string, x: int):<1> [r:nat | r <= 1] int(r) = checked_upto(site, x, 1)
 
 #endif

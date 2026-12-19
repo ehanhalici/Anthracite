@@ -44,7 +44,7 @@ extern fun{env,aux:vt@ype}{fit:int -> prop} bsearch_rows$order{n,i:nat | i < n}(
     aux: !aux,
     i: int(i),
     x: int
-):<> SortedOrder
+):<1> SortedOrder
 
 (* The row of [lo, hi) that holds x, ~1 when none does (a table holds at most SZ_MAX rows). *)
 fun{env,aux:vt@ype}{fit:int -> prop} bsearch_rows
@@ -57,7 +57,7 @@ fun{env,aux:vt@ype}{fit:int -> prop} bsearch_rows
     x: int,
     lo: int(lo),
     hi: int(hi)
-):<> [k:int | ~1 <= k; k < n] int(k) =
+):<1> [k:int | ~1 <= k; k < n] int(k) =
     if lo >= hi then
         arith_neg(1)
     else let

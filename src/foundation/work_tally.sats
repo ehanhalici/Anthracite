@@ -44,6 +44,6 @@ datavtype WorkReportList(int) =
 
 vtypedef WorkReports = [n:nat] WorkReportList(n)
 
-fun work_reports_free{n:nat}(xs: WorkReportList(n)): void
+fun work_reports_free{n:nat}(xs: WorkReportList(n)):<> void
 (* xs, newest first, turned to the order the reports were made. *)
-fun work_reports_in_order{n:nat}(xs: WorkReportList(n)): WorkReportList(n)
+fun work_reports_in_order{n:nat}(xs: WorkReportList(n)):<> WorkReportList(n)
