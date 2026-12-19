@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun bit(value: uint): bool =
+fn bit(value: uint):<1> bool =
     g0uint_gt_uint(value, 0u) andalso g0uint_eq_uint(value land (value - 1u), 0u)
 
 implement ot_shape_masks_valid(m) =
@@ -17,7 +17,7 @@ implement ot_shape_masks_valid(m) =
         andalso g0uint_eq_uint(m.medial land (m.final lor m.isolated), 0u)
         andalso g0uint_eq_uint(m.final land m.isolated, 0u)
 
-fun selection_of(tag: OtTag, m: OtShapeMasks): GlyphSelection = let
+fn selection_of(tag: OtTag, m: OtShapeMasks):<> GlyphSelection = let
     val mask: uint =
         case+ tag.code of
         | 1768843636 => m.initial

@@ -1,20 +1,20 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun ready{n:nat | n <= SZ_MAX}(count: int(n)): OtShapeCount =
+fn ready{n:nat | n <= SZ_MAX}(count: int(n)):<> OtShapeCount =
     @{
         kind = ShapeCountReady(),
         count = count,
         error = ot_error(OtCapacity(), @{offset = 0, length = 0})
     }
 
-fun rejected(e: OtError): OtShapeCount = @{kind = ShapeCountRejected(), count = 0, error = e}
+fn rejected(e: OtError):<> OtShapeCount = @{kind = ShapeCountRejected(), count = 0, error = e}
 
 (* The rows of all stages fit the work budget in bytes: the limit is a count of rows, an exact
    quotient (an unsigned division does not overflow). *)
-fun rows_fit{n:nat}(count: int(n)): bool =
+fn rows_fit{n:nat}(count: int(n)):<> bool =
     g0uint_lte_size(i2sz(count), g0uint_div_size(i2sz(OT_WORK_BUDGET), sizeof<OtShapeLookup>))
 
-fun refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)): OtShapeCount = let
+fn refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)):<> OtShapeCount = let
     val info = ot_layout_table_info(t)
 in
     rejected(ot_error(OtCapacity(), info.span))
@@ -30,7 +30,7 @@ fun walk{kind:int}{nb,m:nat | m <= nb}{n,c,i:nat | c <= SZ_MAX; i + n <= 9} .<n>
     index: int(i),
     count: int(c),
     remaining: &OtShapeBudget >> OtShapeBudget
-): OtShapeCount =
+):<1> OtShapeCount =
     if left = 0 then
         ready(count)
     else let

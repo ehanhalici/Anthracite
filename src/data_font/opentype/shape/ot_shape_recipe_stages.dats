@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun arabic_stage_of{i:nat | i <= 9}(index: int(i)): OtShapeStage =
+fn arabic_stage_of{i:nat | i <= 9}(index: int(i)):<> OtShapeStage =
     case+ index of
     | 0 => ShapeVariation()
     | 1 => ShapeComposition()
@@ -32,7 +32,7 @@ implement ot_shape_stage_of(domain, profile, index) =
                 ShapeComposition()
         | ShapeArabicHorizontal() => arabic_stage_of(index)
 
-fun stage_code(stage: OtShapeStage): int =
+fn stage_code(stage: OtShapeStage):<> int =
     case+ stage of
     | ShapeVariation() => 0
     | ShapeComposition() => 1

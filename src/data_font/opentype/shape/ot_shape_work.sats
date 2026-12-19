@@ -33,52 +33,52 @@ typedef OtShapeCount = [n:nat | n <= SZ_MAX] @{
     error = OtError
 }
 
-fun ot_shape_stage_equal(a: OtShapeStage, b: OtShapeStage): bool
+fun ot_shape_stage_equal(a: OtShapeStage, b: OtShapeStage):<1> bool
 fun ot_shape_context{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     domain: OtLayoutDomain(kind),
     r: OtShapeRequest,
     masks: OtShapeMasks
-): OtShapeContext(kind, m)
+):<1> OtShapeContext(kind, m)
 fun ot_shape_plan{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     stage: OtShapeStage
-): OtPlanRead(kind)
+):<1> OtPlanRead(kind)
 fun ot_shape_measure{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     remaining: &OtShapeBudget >> OtShapeBudget
-): OtShapeCount
+):<1> OtShapeCount
 fun ot_shape_fill{kind:int}{n:nat}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     s: !OtShapeSchedule(kind, n),
     remaining: &OtShapeBudget >> OtShapeBudget
-): Option_vt(OtError)
+):<1> Option_vt(OtError)
 fun ot_shape_schedule_make{kind:int}{n:nat}(
     count: int(n),
     font: int,
     glyphs: int
-): OtShapeSchedule(kind, n)
+):<1> OtShapeSchedule(kind, n)
 (* A slot outside the schedule is not written: false. *)
 fun ot_shape_schedule_set{kind:int}{n,i:nat}(
     s: !OtShapeSchedule(kind, n),
     index: int(i),
     row: OtShapeLookup
-): bool
+):<!wrt> bool
 fun ot_shape_plan_cost{kind:int}{n,m:nat}(
     plan: !OtStagePlan(kind, n, m),
     remaining: &OtShapeBudget >> OtShapeBudget
-): bool
+):<!wrt> bool
 fun ot_shape_plan_selection{kind:int}{n,m,i:nat}{nb,im:nat | im <= nb; i < n}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, im),
     p: !OtStagePlan(kind, n, m),
     c: &OtShapeContext(kind, im),
     index: int(i)
-): GlyphSelection
+):<1> GlyphSelection

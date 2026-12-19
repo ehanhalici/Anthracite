@@ -12,7 +12,7 @@ fun rows{kind:int}{nb,im:nat | im <= nb}{n,m,i,r,q,s:nat | i + r == n; s + n <= 
     stage: OtShapeStage,
     index: int(i),
     start: int(s)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -28,7 +28,7 @@ fun rows{kind:int}{nb,im:nat | im <= nb}{n,m,i,r,q,s:nat | i + r == n; s + n <= 
             false
     end
 
-fun refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)): Option_vt(OtError) = let
+fn refused{kind:int}{m:nat}(t: !OtLayoutTableOf(kind, m)):<> Option_vt(OtError) = let
     val info = ot_layout_table_info(t)
 in
     Some_vt(ot_error(OtCapacity(), info.span))
@@ -45,7 +45,7 @@ fun walk{kind:int}{nb,m:nat | m <= nb}{n,q,i,s:nat | s <= SZ_MAX; i + n <= 9} .<
     index: int(i),
     start: int(s),
     remaining: &OtShapeBudget >> OtShapeBudget
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if left = 0 then
         None_vt()
     else let

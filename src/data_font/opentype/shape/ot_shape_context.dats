@@ -8,7 +8,7 @@ fun copy{c,i,n:nat | i + n <= c; i + n <= 64} .<n>. (
     text: string,
     b: !BufN(c),
     index: int(i)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -18,10 +18,10 @@ fun copy{c,i,n:nat | i + n <= c; i + n <= 64} .<n>. (
     end
 
 (* n bytes; one spare byte keeps an empty table allocated. *)
-fun bytes_store{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
+fn bytes_store{n:nat}(n: int(n)):<1> [c:nat | n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(n)
 
-fun feature_set_of{n:nat | n <= 64}(text: string(n), size: int(n)): OtFeatureSetRead = let
+fn feature_set_of{n:nat | n <= 64}(text: string(n), size: int(n)):<1> OtFeatureSetRead = let
     val b = bytes_store(size)
     val () = copy(size, text, b, 0)
     val () = bufn_set_len(b, size)
@@ -30,7 +30,7 @@ in
 end
 
 (* The text is a literal of the recipe: its length is the index of its type. *)
-fun feature_set{n:nat | n <= 64}(text: string(n)): OtFeatureSetRead =
+fn feature_set{n:nat | n <= 64}(text: string(n)):<1> OtFeatureSetRead =
     feature_set_of(text, g1uint2int_size_int(string1_length(text)))
 
 (* The first stage whose tag list names the required feature; a list that does not parse names
@@ -41,7 +41,7 @@ fun required_stage{kind:int}{n,i:nat | i + n <= 9} .<n>. (
     r: OtShapeRequest,
     tag: OtTag,
     index: int(i)
-): OtShapeStage =
+):<1> OtShapeStage =
     if left = 0 then
         ot_shape_stage_of(domain, r.profile, 0)
     else let
@@ -60,15 +60,15 @@ fun required_stage{kind:int}{n,i:nat | i + n <= 9} .<n>. (
             end
     end
 
-fun language{nb,m:nat | m <= nb}(
+fn language{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     script: OtChildOf(m),
     request: OtShapeLanguage
-): OtChildOf(m) =
+):<1> OtChildOf(m) =
     case+ request of
     | ShapeDefaultLanguage() => ot_language_default_of{nb,m}(b, script)
 
-fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)): OtIndexOf =
+fun required{nb,m:nat | m <= nb}(b: !BufN(nb), l: OtChildOf(m)):<1> OtIndexOf =
     case+ l.kind of
     | ChildPresent() => let
             val info = ot_language_info_in{nb,m}(b, l.span)
@@ -107,13 +107,13 @@ in
     }
 end
 
-fun selected{kind:int}{nb,m:nat | m <= nb}(
+fn selected{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     stage: OtShapeStage,
     set: !OtFeatureSet
-): OtPlanRead(kind) =
+):<1> OtPlanRead(kind) =
     if ot_shape_stage_equal(stage, c.requiredStage) then
         ot_stage_plan_of{kind}{nb,m}(b, t, c.language, set)
     else

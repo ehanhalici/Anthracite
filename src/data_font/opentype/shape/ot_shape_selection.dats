@@ -1,6 +1,6 @@
 #include "data_font/opentype/shape/ot_shape_internal.hats"
 
-fun merge(a: GlyphSelection, b: GlyphSelection): GlyphSelection =
+fn merge(a: GlyphSelection, b: GlyphSelection):<> GlyphSelection =
     case+ a.kind of
     | GlyphAll() => a
     | GlyphMasked() =>
@@ -8,12 +8,12 @@ fun merge(a: GlyphSelection, b: GlyphSelection): GlyphSelection =
         | GlyphAll() => b
         | GlyphMasked() => @{kind = GlyphMasked(), mask = a.mask lor b.mask}
 
-fun owner{kind:int}{nb,m:nat | m <= nb}(
+fn owner{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
     index: int
-): GlyphSelection =
+):<1> GlyphSelection =
     if c.required.found andalso ieq(index, c.required.index) then
         @{kind = GlyphAll(), mask = 0u}
     else let
@@ -34,7 +34,7 @@ fun walk{kind:int}{nb,im:nat | im <= nb}{n,m,s,r:nat | s + r <= m} .<r>. (
     c: &OtShapeContext(kind, im),
     start: int(s),
     selection: GlyphSelection
-): GlyphSelection =
+):<1> GlyphSelection =
     if left = 0 then
         selection
     else let

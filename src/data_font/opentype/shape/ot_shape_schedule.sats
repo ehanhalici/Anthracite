@@ -13,11 +13,11 @@ fun ot_shape_schedule_parse_of{kind:int}{nb,m:nat | m <= nb}(
     masks: OtShapeMasks,
     font: int,
     glyphs: int
-): OtShapeRead(kind)
-fun ot_shape_schedule_info{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)): OtShapeInfo
-fun ot_shape_schedule_count{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)): int(n)
+):<1> OtShapeRead(kind)
+fun ot_shape_schedule_info{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> OtShapeInfo
+fun ot_shape_schedule_count{kind:int}{n:nat}(s: !OtShapeSchedule(kind, n)):<> int(n)
 fun ot_shape_schedule_at{kind:int}{n,i:nat | i < n}(
     s: !OtShapeSchedule(kind, n),
     index: int(i)
-): OtShapeLookup
-fun ot_shape_schedule_dispose{kind:int}{n:nat}(s: OtShapeSchedule(kind, n)): void
+):<> OtShapeLookup
+fun ot_shape_schedule_dispose{kind:int}{n:nat}(s: OtShapeSchedule(kind, n)):<1> void
