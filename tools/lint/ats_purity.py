@@ -662,7 +662,7 @@ def _on_cycle(start: str, edges: dict) -> bool:
 def rule_payload_datatypes(src: Source, cfg: Config, report: Report) -> None:
     heads = list(re.finditer(r"(?m)^[ \t]*datatype\s+([A-Za-z_]\w*)", src.code))
     for k, m in enumerate(heads):
-        stop = re.compile(r"(?m)^[ \t]*(?:datatype|datavtype|dataviewtype|fun|typedef|vtypedef|implement|"
+        stop = re.compile(r"(?m)^[ \t]*(?:datatype|datavtype|dataviewtype|fun|fn|fnx|typedef|vtypedef|implement|"
                           r"staload|macdef|extern|abstype|absvtype|absviewtype|#)").search(src.code, m.end())
         body = src.code[m.end():stop.start() if stop else len(src.code)]
         payload = re.search(r"\bof\s+(?!\(\s*\))", body)   # `of ()` is nullary: no box
@@ -734,12 +734,12 @@ def rule_runtime_checks(src: Source, cfg: Config, report: Report) -> None:
 SILENT_CLAMP = re.compile(r"(?<!fun )\bairlock_nat\s*\(\s*imax\s*\(\s*0\s*,")
 AIRLOCK_NAT = re.compile(r"(?<!fun )\bairlock_nat\s*\(")
 SEEN_CALL = re.compile(r"(?<!fun )\bseen_(?:int|uint|buf)\s*\(")
-SATS_FUN = re.compile(r"^[ \t]*fun\b[^\n]*?\)\s*:\s*int\s*(?:=\s*\"[^\"]*\")?\s*$", re.M)
+SATS_FUN = re.compile(r"^[ \t]*fun\b[^\n]*?\)\s*:\s*(?:<[^<>]*>\s*)?int\s*(?:=\s*\"[^\"]*\")?\s*$", re.M)
 SENTINEL_DOC = re.compile(r"~1|-1\b")
 PLAIN_CLAMP = re.compile(r"(?<!fun )\bimax\s*\(\s*0\s*,")
 # A public declaration ending in ": int", possibly spread over several lines; C-bound
 # declarations (= "mac#..."/"ext#...") are the frozen C boundary and are not counted.
-BARE_INT_FUN = re.compile(r"^[ \t]*fun\b[^=;]*?\)\s*:\s*int\s*$", re.M)
+BARE_INT_FUN = re.compile(r"^[ \t]*fun\b[^=;]*?\)\s*:\s*(?:<[^<>]*>\s*)?int\s*$", re.M)
 
 # key -> (toml table, rule)
 RATCHETS = {
@@ -943,7 +943,7 @@ def _declarations(src: Source, attr: str, boundary: re.Pattern) -> list:
 
 
 # ATS027: a ~1 sentinel produced by a function typed plain int, or held in a plain int var.
-RETURNS_INT = re.compile(r"\)\s*:\s*int\s*$")
+RETURNS_INT = re.compile(r"\)\s*:\s*(?:<[^<>]*>\s*)?int\s*$")
 PRODUCES_SENTINEL = re.compile(r"(?:^|\bthen|\belse|=>|\bin)\s*~1\b(?!\s*[-+*/<>=])")
 SENTINEL_VAR = re.compile(r"\bvar\s+\w+\s*:\s*int\s*=\s*~1\b")
 # ATS028: a found/ok flag beside an unindexed value, and its "not found" value.
