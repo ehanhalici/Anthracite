@@ -589,12 +589,9 @@ in
     end
 end
 
-(* The rejection: the line, and the empty buffer the caller frees. *)
-fun png_rejected(pixels: Buf):<1> Decoded = let
-    val () = println!("event=png_decode status=rejected reason=invalid_stream")
-in
-    DecodedRejected(pixels)
-end
+(* The rejection: the reason (its line is written by the caller) and the empty buffer the caller
+   frees. *)
+fn png_rejected(pixels: Buf):<> Decoded = DecodedRejectedFor(LinePngStream(), pixels)
 
 (* The accepted image's size on success; the rejection otherwise (the buffer is then the empty
    rejection buffer). *)
@@ -656,17 +653,4 @@ in
 end
 
 (* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_png(src, wout, hout) =
-    case+ decode_png_sized(src) of
-    | ~DecodedPixels(w, h, px) => let
-            val () = wout := w
-            val () = hout := h
-        in
-            px
-        end
-    | ~DecodedRejected(px) => let
-            val () = wout := 0
-            val () = hout := 0
-        in
-            px
-        end
+implement decode_png(src, wout, hout) = decoded_sizes(decode_png_sized(src), wout, hout)

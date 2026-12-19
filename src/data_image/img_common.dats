@@ -16,6 +16,36 @@ in
     buf_push(b, a)
 end
 
+(* The text is the decoder's as before. *)
+fn decode_reject_line(r: RejectLine):<> string =
+    case+ r of
+    | LineBmpHeader() => "event=bmp_decode status=rejected reason=invalid_header_field"
+    | LinePngStream() => "event=png_decode status=rejected reason=invalid_stream"
+
+implement decode_reject_log(r) = println!(decode_reject_line(r))
+
+implement decoded_sizes(dec, wout, hout) =
+    case+ dec of
+    | ~DecodedPixels(w, h, px) => let
+            val () = wout := w
+            val () = hout := h
+        in
+            px
+        end
+    | ~DecodedRejected(px) => let
+            val () = wout := 0
+            val () = hout := 0
+        in
+            px
+        end
+    | ~DecodedRejectedFor(r, px) => let
+            val () = decode_reject_log(r)
+            val () = wout := 0
+            val () = hout := 0
+        in
+            px
+        end
+
 macdef HEX_ROW_DIGITS = 64
 
 (* The C side stops at the end of a shorter row. *)

@@ -40,17 +40,4 @@ in
 end
 
 (* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_jpg(src, wout, hout) =
-    case+ decode_jpg_sized(src) of
-    | ~DecodedPixels(w, h, px) => let
-            val () = wout := w
-            val () = hout := h
-        in
-            px
-        end
-    | ~DecodedRejected(px) => let
-            val () = wout := 0
-            val () = hout := 0
-        in
-            px
-        end
+implement decode_jpg(src, wout, hout) = decoded_sizes(decode_jpg_sized(src), wout, hout)

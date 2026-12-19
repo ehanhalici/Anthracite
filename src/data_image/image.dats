@@ -421,26 +421,25 @@ in
     PixSome(pf | w, h, held)
 end
 
-(* Why a load stored nothing; the text is the one logged for it. *)
-datatype ImageFault =
-    | FaultRead
-    | FaultDecode
-
+(* What a load did: stored the pixels, read nothing, or had its bytes rejected by the decoder
+   (with the reason the decoder logs, when it has one). *)
 datavtype ImageOutcome =
     | OutcomeStored
-    | OutcomeFailed of ImageFault
-
-fn img_fault_text(why: ImageFault):<> string =
-    case+ why of
-    | FaultRead() => "file open/read failed"
-    | FaultDecode() => "decode failed"
+    | OutcomeUnread
+    | OutcomeRejected
+    | OutcomeRejectedFor of RejectLine
 
 fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
     case+ dec of
     | ~DecodedRejected(px) => let
             val () = buf_free(px)
         in
-            OutcomeFailed(FaultDecode())
+            OutcomeRejected()
+        end
+    | ~DecodedRejectedFor(why, px) => let
+            val () = buf_free(px)
+        in
+            OutcomeRejectedFor(why)
         end
     | ~DecodedPixels(w, h, px) => let
             val () = img_store(im, img_pix_of(w, h, px))
@@ -452,7 +451,7 @@ fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
 (* The load without its log line: what was stored, or why nothing was. *)
 fn img_load_outcome(im: !Image, input: TextFileResult):<1> ImageOutcome =
     case+ img_bytes(input) of
-    | ~None_vt() => OutcomeFailed(FaultRead())
+    | ~None_vt() => OutcomeUnread()
     | ~Some_vt(bytes) => let
             var raw: Buf = bytes
             val ty = img_detect_type(raw)
@@ -462,7 +461,15 @@ fn img_load_outcome(im: !Image, input: TextFileResult):<1> ImageOutcome =
             img_apply_decoded(im, dec)
         end
 
-(* The one place a load is logged. *)
+(* The line of a load that stored nothing. *)
+fn img_failed(f: string, l: int, why: string, path: string):<1> [r:nat | r <= 1] int(r) = let
+    val () = log_error_at(f, l, "IMAGE", why, path)
+in
+    0
+end
+
+(* The one place a load is logged: a rejection's own line (if it has one) comes first, as the
+   decoder wrote it before. *)
 fn img_report(outcome: ImageOutcome, path: string, f: string, l: int):<1> [r:nat | r <= 1] int(r) =
     case+ outcome of
     | ~OutcomeStored() => let
@@ -470,10 +477,12 @@ fn img_report(outcome: ImageOutcome, path: string, f: string, l: int):<1> [r:nat
         in
             1
         end
-    | ~OutcomeFailed(why) => let
-            val () = log_error_at(f, l, "IMAGE", img_fault_text(why), path)
+    | ~OutcomeUnread() => img_failed(f, l, "file open/read failed", path)
+    | ~OutcomeRejected() => img_failed(f, l, "decode failed", path)
+    | ~OutcomeRejectedFor(why) => let
+            val () = decode_reject_log(why)
         in
-            0
+            img_failed(f, l, "decode failed", path)
         end
 
 fn img_load_impl(

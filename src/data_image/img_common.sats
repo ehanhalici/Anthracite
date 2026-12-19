@@ -5,13 +5,26 @@ staload "foundation/arith.sats"
    most this (the BMP, PNG and JPEG gates admit no more), so width * height * 4 fits a size. *)
 stadef IMAGE_SIDE_MAX = 8192
 
+(* The reason a rejection is logged with (decode_reject_log): a BMP header field or a PNG stream.
+   A JPEG and an unknown format are rejected without a line. *)
+datatype RejectLine =
+    | LineBmpHeader
+    | LinePngStream
+
 (* A decoder's verdict, built once at the decoder's header gate. The pixels' arm carries the
    accepted size as a static fact: both sides are positive and at most IMAGE_SIDE_MAX; the
-   buffer holds width * height * 4 RGBA bytes. The rejection arm carries the empty buffer. The
-   caller frees the buffer of either arm. *)
+   buffer holds width * height * 4 RGBA bytes. The rejection arms carry the empty buffer, one of
+   them with the reason it is logged with. The caller frees the buffer of every arm. *)
 datavtype Decoded =
     | {w,h:pos | w <= IMAGE_SIDE_MAX; h <= IMAGE_SIDE_MAX} DecodedPixels of (int(w), int(h), Buf)
     | DecodedRejected of (Buf)
+    | DecodedRejectedFor of (RejectLine, Buf)
+
+(* The one place a rejection's line is written. *)
+fun decode_reject_log(r: RejectLine):<1> void
+(* The size faces of a verdict: the pixels with their size, or 0 x 0 and the empty buffer for a
+   rejection (its line written). The caller frees the buffer. *)
+fun decoded_sizes(dec: Decoded, wout: &int >> _, hout: &int >> _):<1> Buf
 
 (* A file written as hex digits, two per byte, in rows of at most 32 bytes: push_hex_row gathers the
    rows, hex_file releases them and gives the bytes in a buffer of the given capacity. *)

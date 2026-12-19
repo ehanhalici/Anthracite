@@ -181,11 +181,9 @@ in
     4 * area
 end
 
-fn bmp_rejected():<1> Decoded = let
-    val () = println!("event=bmp_decode status=rejected reason=invalid_header_field")
-in
-    DecodedRejected(buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES))
-end
+(* The rejection: the reason (its line is written by the caller) and the empty buffer. *)
+fn bmp_rejected():<1> Decoded =
+    DecodedRejectedFor(LineBmpHeader(), buf_make(DECODE_BMP_BUFFER_INITIAL_BYTES))
 
 (* An accepted header: every bound the row arithmetic needs is a static fact. *)
 fn bmp_decode_fit{n:nat}{w,h:pos | w <= BMP_SIDE_MAX; h <= BMP_SIDE_MAX}{o:nat | o <= SZ_MAX}(
@@ -267,20 +265,7 @@ in
 end
 
 (* The size faces of the verdict: 0 x 0 for a rejection. *)
-implement decode_bmp(src, wout, hout) =
-    case+ decode_bmp_sized(src) of
-    | ~DecodedPixels(w, h, px) => let
-            val () = wout := w
-            val () = hout := h
-        in
-            px
-        end
-    | ~DecodedRejected(px) => let
-            val () = wout := 0
-            val () = hout := 0
-        in
-            px
-        end
+implement decode_bmp(src, wout, hout) = decoded_sizes(decode_bmp_sized(src), wout, hout)
 
 (* The fixture's fields are single bytes: a 32-bit little-endian word with the other bytes zero. *)
 fn push_le32_byte(b: &Buf >> _, v: int):<1> void = let
