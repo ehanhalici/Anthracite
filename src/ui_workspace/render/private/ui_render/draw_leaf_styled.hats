@@ -2,7 +2,7 @@ staload "data_font/text/font_text_draw.sats"
 
 (* The text of an escape starts after its backslash; a node that starts outside the text keeps
    its start. *)
-fn escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32):<1> I32 =
+fn escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32):<!ntm> I32 =
     case+ text_ix(doc_text_len(d), st) of
     | @{found = false, at = _} => st
     | @{found = true, at = q} => let

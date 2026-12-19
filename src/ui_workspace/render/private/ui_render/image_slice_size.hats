@@ -30,7 +30,7 @@ fn trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-):<1> [t:int | s <= t; t <= e] int(t) =
+):<!ntm> [t:int | s <= t; t <= e] int(t) =
     if en <= st then
         en
     else let
@@ -47,7 +47,7 @@ fn trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-):<1> [t:int | s <= t; t <= e] int(t) =
+):<!ntm> [t:int | s <= t; t <= e] int(t) =
     if en - st < 2 then
         trim_one_bracket(d, st, en)
     else if doc_byte_at(d, en - 1) = CHAR_RBRACKET andalso doc_byte_at(d, en - 2) = CHAR_RBRACKET

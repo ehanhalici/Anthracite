@@ -83,7 +83,7 @@ end
    column's: at least one pixel. *)
 fn embed_frame_width(colw: PxNat, indent: PxNat):<> PxPos = max(1, colw - indent)
 
-fn embed_box_width(ox: BoxX, pw: Px, box_x: BoxX):<1> PxPos =
+fn embed_box_width(ox: BoxX, pw: Px, box_x: BoxX):<> PxPos =
     max(1, min(column_w(pw), ox + pw - box_x))
 
 (* Where an embed node is drawn and hit: the frame (x, y, w, h), the row its text starts at

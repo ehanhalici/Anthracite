@@ -1,6 +1,6 @@
 staload "data_font/text/font_text_draw.sats"
 
-fn iand(a: int, n: int):<1> int = anth_iand(a, n)
+fn iand(a: int, n: int):<> int = anth_iand(a, n)
 
 fn cache_view_release(state: EmbedViewState):<1> void =
     case+ state of

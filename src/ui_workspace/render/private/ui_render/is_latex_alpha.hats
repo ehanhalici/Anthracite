@@ -252,7 +252,7 @@ fun find_brace_close_m
     {e:int | p <= e; e <= tD1}
     {k:int | 1 <= k; k <= p + 1}
     .<e-p>.
-(d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int(k)):<1> [r:int | p <= r; r <= e] int(r) =
+(d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int(k)):<!ntm> [r:int | p <= r; r <= e] int(r) =
     if p < e then let
         prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)

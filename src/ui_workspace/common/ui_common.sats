@@ -7,7 +7,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 
 fun buffer_preserve(b: &Buf >> Buf):<> void
-fun buffer_clear(b: &Buf >> Buf):<1> void
+fun buffer_clear(b: &Buf >> Buf):<!wrt> void
 fun buffer_push_byte(b: &Buf >> Buf, v: int):<1> void
 fun push_if(b: &Buf >> Buf, go: Toggle, v: int):<1> void
 fun buffer_append_string(b: &Buf >> Buf, s: string):<1> void
@@ -21,7 +21,7 @@ fun buffer_append_all(dst: &Buf >> Buf, src: !Buf):<1> void
 fun buffer_append_integer(b: &Buf >> Buf, n: int):<1> void
 fun buffer_equal_from{i:nat}(a: !Buf, b: !Buf, i: int(i)):<1> bool
 fun buffer_clone(src: !Buf):<1> Buf
-fun buffer_c_string(b: !Buf):<1> string
+fun buffer_c_string(b: !Buf):<!wrt> string
 (* Whether the bytes of b end with s (ends_ci: ASCII case ignored); a suffix longer than b does
    not end it. *)
 fun ends{m:nat}(b: !Buf, s: string(m)):<1> bool
@@ -47,14 +47,14 @@ fun buffer_make_spare{v:int}{k,m:nat | k <= m; m <= 16}(
     least: int(m)
 ):<1> Buf
 (* The offset just after the last "/", or 0 when the path holds no slash. *)
-fun last_slash(path: !Buf):<1> [r:nat] int(r)
+fun last_slash(path: !Buf):<> [r:nat] int(r)
 fun base_name(path: !Buf, dst: &Buf >> Buf):<1> void
 fun base_name_no_md(path: !Buf, dst: &Buf >> Buf):<1> void
 fun dirname_of(path: !Buf, dst: &Buf >> Buf):<1> void
 fun child_path(dir: !Buf, name: !Buf, dst: &Buf >> Buf):<1> void
 fun row_path(text: !Buf, meta: &Buf >> _, row: int, dst: &Buf >> Buf):<1> void
-fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<1> bool
-fun texture_is_valid(t: uint):<1> bool
+fun has_dot_char_at{i:int}(b: !Buf, i: int(i)):<> bool
+fun texture_is_valid(t: uint):<> bool
 fun scan_skip(name: !Buf):<1> bool
 
 (* How deep a row sits in the tree: the scan lists at most this many directory levels. *)

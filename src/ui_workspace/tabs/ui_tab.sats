@@ -140,7 +140,7 @@ fun tab_ix(x: int):<> [k:int | ~1 <= k] int(k)
 
 (* The bytes of p after the prefix pfx (a whole path segment: the prefix is p itself or is followed
    by a slash), ~1 when pfx is not a prefix of p. *)
-fun tab_path_tail(p: !Buf, pfx: !Buf):<1> [k:int | ~1 <= k; k <= SZ_MAX] int(k)
+fun tab_path_tail(p: !Buf, pfx: !Buf):<> [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 
 (* The path p under the prefix old_p (tab_path_tail gave the tail) moved under new_p. *)
 fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf):<1> Buf
@@ -193,7 +193,7 @@ fun tabs_caret(ts: !Tabs, idx: int):<1> [p:nat] int(p)
 fun tabs_anchor(ts: !Tabs, idx: int):<1> [p:nat] int(p)
 (* 1 when a tab with path p is open and its text was copied into dst, else 0. *)
 fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _):<1> [r:nat | r <= 1] int(r)
-fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int):<1> void
+fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int):<!wrt> void
 fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int):<1> Tabs
 
 (* A line prefix is a short literal ("- ", "### "…): its length is the string's static length. *)

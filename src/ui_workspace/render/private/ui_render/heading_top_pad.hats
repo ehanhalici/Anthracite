@@ -8,7 +8,7 @@ fn draw_node_heading{nD1,tD1:nat}{ix:nat | ix < nD1}(
     y: int,
     py: &int >> _,
     pa: &int >> _
-):<1> void = let
+):<!ntm,!wrt> void = let
     val () = py := y
     val a = doc_node_start_at(d, i)
     val () = pa := a

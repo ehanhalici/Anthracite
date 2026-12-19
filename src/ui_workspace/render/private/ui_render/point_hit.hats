@@ -7,8 +7,11 @@
 
 implement point_on_none() = @{what = PointNothing, node = ~1, at = 0}
 
-fn point_on_node{n,t:nat}{k:nat | k < n}(d: !DocOf(n, t), what: PointKind, k: int(k)):<1> PointOn =
-    @{what = what, node = k, at = doc_node_start_at(d, k)}
+fn point_on_node{n,t:nat}{k:nat | k < n}(
+    d: !DocOf(n, t),
+    what: PointKind,
+    k: int(k)
+):<!ntm> PointOn = @{what = what, node = k, at = doc_node_start_at(d, k)}
 
 (* The width image node k is drawn in (draw_image_quad): 0 while its file is still asked for. *)
 fn image_drawn_width{n,t:nat}{k:nat | k < n}(

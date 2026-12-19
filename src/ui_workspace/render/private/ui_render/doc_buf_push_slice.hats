@@ -254,7 +254,7 @@ fun skip_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-):<1> [q:int | p <= q; q <= e] int(q) =
+):<!ntm> [q:int | p <= q; q <= e] int(q) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -275,7 +275,7 @@ fun parse_digits{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX_M
     p: int(p),
     e: int(e),
     acc: int(a)
-):<1> [q:int | p <= q; q <= e] @(int(q), ImageSide, ImageOver) =
+):<!ntm> [q:int | p <= q; q <= e] @(int(q), ImageSide, ImageOver) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -369,7 +369,7 @@ fun find_last_pipe{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
     d: !DocOf(nD1, tD1),
     st: int(s),
     q: int(q)
-):<1> [r:int | r == ~1 || (s <= r && r < q)] int(r) =
+):<!ntm> [r:int | r == ~1 || (s <= r && r < q)] int(r) =
     if q > st then let
         val p = q - 1
     in

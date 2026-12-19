@@ -976,7 +976,7 @@ end
 fn peek_image_fit{nD1,tD1:nat}{m:nat | m <= PX_MAX}(
     child: !DocOf(nD1, tD1),
     most: int(m)
-):<1> ImageFit =
+):<!ntm> ImageFit =
     if most > 0 then
         @{to = ImageFitToBox(), doc = doc_identity(child), most = most, tallest = 0}
     else

@@ -12,7 +12,7 @@ extern fun{a:vt@ype} tab_get$work(
     scroll: &DocY >> _
 ): a
 
-extern fun{a:vt@ype} tab_get$none(): a
+extern fun{a:vt@ype} tab_get$none():<1> a
 
 fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)):<1> a =
     case+ ts of

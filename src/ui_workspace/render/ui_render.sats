@@ -771,7 +771,7 @@ fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat):<!wrt> voi
 (* How far the held note's text is scrolled up (0 when none is held). *)
 fun link_peek_scrolled(note: !PeekNote):<> DocPx
 (* The width the held note's rows were laid out at (0 when none is held). *)
-fun link_peek_laid_width(note: !PeekNote):<1> Nat
+fun link_peek_laid_width(note: !PeekNote):<!ntm> Nat
 
 (* The box is a read-only view of the held note with a caret and a selection of its own (the
    note's document's, emptied when the note is taken and given back). A press puts the caret at

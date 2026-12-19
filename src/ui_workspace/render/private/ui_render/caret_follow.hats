@@ -120,7 +120,7 @@ end
 
 (* An image or embed in view whose size the shell has not answered yet lays out at an
    estimate: the follow is asked again for the frame drawn with the answer. *)
-fn follow_answered{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: &Cache >> _):<1> void =
+fn follow_answered{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: &Cache >> _):<!ntm,!wrt> void =
     if cache_memo_unanswered(c) then
         doc_request_follow(d)
     else

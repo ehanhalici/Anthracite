@@ -130,7 +130,7 @@ end
 
 (* How the images of d are sized this pass: the box's height when the pass names d, else the
    column. *)
-fn image_fit_for{nD1,tD1:nat}(cache: !Cache, d: !DocOf(nD1, tD1)):<1> ImageFit = let
+fn image_fit_for{nD1,tD1:nat}(cache: !Cache, d: !DocOf(nD1, tD1)):<!ntm> ImageFit = let
     val fit = work_image_fit(cache)
 in
     case+ fit.to of

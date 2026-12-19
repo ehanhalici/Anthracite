@@ -41,7 +41,7 @@ fn line_sel_range{n:nat}(sel: LineSelection, n: int(n)):<1> TextSpan(n) =
     text_span(line_pos_within(sel.caret, n), line_pos_within(sel.mark, n))
 
 (* How the caret rules read a line. *)
-fn line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)):<1> int = buf_peek(b, p)
+fn line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)):<> int = buf_peek(b, p)
 
 fn line_back{n:nat}{p:nat | p <= n}(
     b: !Buf,

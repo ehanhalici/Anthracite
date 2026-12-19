@@ -26,7 +26,7 @@ fun slice_copy{nD1,tD1,m:nat}{p,k,i:nat | i <= k; k <= m; p + k <= tD1} .<k-i>. 
     k: int(k),
     i: int(i),
     tb: !BufN(m)
-):<1> void =
+):<!ntm,!wrt> void =
     if i < k then let
         prval () = doc_bounds(d)
         val () = bufn_set(tb, i, doc_byte_at(d, p + i))

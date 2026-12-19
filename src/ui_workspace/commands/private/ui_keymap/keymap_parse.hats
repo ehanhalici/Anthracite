@@ -3,7 +3,7 @@ fn km_skip_ws{i,e:nat | i <= e; e <= SZ_MAX}(
     b: !Buf,
     i: int(i),
     en: int(e)
-):<1> [r:nat | i <= r; r <= e] int(r) = let
+):<> [r:nat | i <= r; r <= e] int(r) = let
     val r = buf_skip_either(b, i, en, CHAR_SPACE, CHAR_TAB)
 in
     if r >= 0 then r else en
@@ -14,7 +14,7 @@ fn km_find_ws{i,e:nat | i <= e; e <= SZ_MAX}(
     b: !Buf,
     i: int(i),
     en: int(e)
-):<1> [r:nat | i <= r; r <= e] int(r) = let
+):<> [r:nat | i <= r; r <= e] int(r) = let
     val r = buf_find_either(b, i, en, CHAR_SPACE, CHAR_TAB)
 in
     if r >= 0 then r else en

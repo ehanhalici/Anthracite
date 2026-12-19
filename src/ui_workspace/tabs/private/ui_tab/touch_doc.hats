@@ -168,7 +168,7 @@ macdef ITALIC_MARK = "*"
 macdef WIKILINK_OPEN = "[["
 macdef WIKILINK_CLOSE = "]]"
 
-fn select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
+fn select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void = let
     val () = doc_set_caret_move(d, 0)
 in
     doc_set_caret_extend(d, doc_text_len(d))

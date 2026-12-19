@@ -239,7 +239,7 @@ in
     taken
 end
 
-fn rn_trim_left{n:nat}(b: !Buf, n: int(n)):<1> [k:nat | k <= n] int(k) = let
+fn rn_trim_left{n:nat}(b: !Buf, n: int(n)):<> [k:nat | k <= n] int(k) = let
     val r = buf_skip_either(b, 0, n, 32, 9)
 in
     if r >= 0 then r else n
@@ -249,13 +249,13 @@ fn rn_trim_right{st,n:nat | st <= n; n <= SZ_MAX}(
     b: !Buf,
     st: int(st),
     n: int(n)
-):<1> [k:nat | k <= n] int(k) = let
+):<> [k:nat | k <= n] int(k) = let
     val r = buf_rskip_either(b, st, n, 32, 9)
 in
     if r >= 0 then r + 1 else st
 end
 
-fn rn_has_slash{en:nat}(b: !Buf, en: int(en)):<1> bool = buf_find_byte(b, 0, en, 47) >= 0
+fn rn_has_slash{en:nat}(b: !Buf, en: int(en)):<> bool = buf_find_byte(b, 0, en, 47) >= 0
 
 fn rename_target(old: !Buf, trimmed: !Buf, out_new: &Buf >> Buf, old_is_dir: bool):<1> TreeOp = let
     var dir = buf_make(DO_RENAME_DIR_INITIAL_BYTES)
@@ -334,7 +334,7 @@ in
         end
 end
 
-fn last_dot{n:nat}(b: !Buf, n: int(n)):<1> [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
+fn last_dot{n:nat}(b: !Buf, n: int(n)):<> [k:int | ~1 <= k] int(k) = buf_rfind_byte(b, 1, n, 46)
 
 fn split_stem_ext(name: !Buf, is_dir: bool, stem: &Buf >> Buf, ext: &Buf >> Buf):<1> void = let
     val n = buf_len(name)
@@ -470,7 +470,7 @@ fun has_dotdot_segment_m{i,en,rem:nat | i + rem == en; en <= SZ_MAX} .<rem>. (
     end
 
 (* The vault length without one trailing slash. *)
-fn vault_len_no_slash(vault: !Buf):<1> Sz = let
+fn vault_len_no_slash(vault: !Buf):<> Sz = let
     val vlen0 = buf_len(vault)
 in
     if vlen0 <= 1 then

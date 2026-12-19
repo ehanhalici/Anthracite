@@ -370,7 +370,7 @@ fn moperand_braced{nD1,tD1:nat}{p:nat}{b:int | p < b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     b: int(b)
-):<1> MOperand(p + 1, b) = let
+):<!ntm> MOperand(p + 1, b) = let
     prval () = doc_bounds(d)
     val close = find_brace_close_m(d, p + 1, b, 1)
     val after = brace_after(b, close)
@@ -1340,7 +1340,7 @@ fn mathb_fenced{nD1,tD1:nat}{a:nat}{b:int | a <= b; b <= tD1}(
     d: !DocOf(nD1, tD1),
     a: int(a),
     b: int(b)
-):<1> SpanIn(tD1) = let
+):<!ntm> SpanIn(tD1) = let
     prval () = doc_bounds(d)
     val [s0:int] st = (
         if a + 2 >= b then
@@ -1366,7 +1366,7 @@ end
 fn mathb_slice_bounds{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-):<1> SpanIn(tD1) = let
+):<!ntm> SpanIn(tD1) = let
     val span = span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
     val @{start = a, finish = b} = span
 in

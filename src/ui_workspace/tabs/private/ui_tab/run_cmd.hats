@@ -1,5 +1,5 @@
 (* A caret motion or an edit asks the next frame to bring the caret row into view. *)
-fn follow_effect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), effect: CaretEffect):<1> void =
+fn follow_effect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), effect: CaretEffect):<!ntm,!wrt> void =
     case+ effect of
     | CaretFollows() => doc_request_follow(d)
     | CaretStays() => ()
@@ -99,7 +99,7 @@ fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (
     ts: !TabList(n),
     focused: bool,
     until: int(u)
-):<1> void =
+):<!wrt> void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) => let
