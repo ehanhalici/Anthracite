@@ -102,7 +102,7 @@ fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
         true
 
 fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool =
-    ieq(m, c_strlen(path)) andalso same_text(b, m, path, 0)
+    ieq(m, strlen_sz(path)) andalso same_text(b, m, path, 0)
 
 fn copy_of(b: !Buf):<1> Buf = let
     val () = buf_index_borrow(b)
@@ -303,42 +303,28 @@ in
     r
 end
 
-(* A path length is a size: a length below 0 (C reports none) or past the size class is no path
-   of any buffer, so it is rejected with the one log line (the value tells which). *)
-fn reject_length(length: int):<1> Option_vt([n:nat | n <= SZ_MAX] int(n)) = let
-    val () = println!(
-        "event=search_file_cache status=rejected reason=negative_path_length value=",
-        length
-    )
-in
-    None_vt()
-end
-
-fn path_length(path: string):<1> Option_vt([n:nat | n <= SZ_MAX] int(n)) = let
-    val length = airlock_int(c_strlen(path))
-in
-    if length < 0 then
-        reject_length(length)
-    else if length > SZ_MAX_VALUE then
-        reject_length(length)
-    else
-        Some_vt(length)
-end
-
 implement search_file_cache_lookup(cache, path, now, limit) =
     if not(now.exists) then
         CacheSkip()
     else if now.length > g0int2int_int_lint(limit) then
         CacheSkip()
-    else
-        case+ path_length(path) of
-        | ~None_vt() => CacheSkip()
-        | ~Some_vt(length) =>
-            case+ cached(cache, path, length, now) of
+    else let
+        (* a path too long to be a size (os/cstr.sats) is no path of any buffer *)
+        val measured = strlen_fit(path)
+    in
+        if measured.fits then (
+            case+ cached(cache, path, measured.length, now) of
             | ~Some_vt(data) => CacheHit(data)
             | ~None_vt() => CacheMiss()
+        ) else
+            CacheSkip()
+    end
 
-implement search_file_cache_keep(cache, path, now, data) =
-    case+ path_length(path) of
-    | ~None_vt() => ()
-    | ~Some_vt(length) => keep(cache, path, length, now, data)
+implement search_file_cache_keep(cache, path, now, data) = let
+    val measured = strlen_fit(path)
+in
+    if measured.fits then
+        keep(cache, path, measured.length, now, data)
+    else
+        ()
+end

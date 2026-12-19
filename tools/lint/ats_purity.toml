@@ -275,7 +275,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search" = 1
 "src/search/literal" = 5
 "src/search/parallel" = 2
-"src/search/results" = 1
 "src/ui_workspace/common" = 1
 "src/ui_workspace/visual" = 21
 
@@ -308,7 +307,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/foundation" = 1
 "src/ingress" = 1
 "src/search/parallel" = 3
-"src/search/results" = 4
+"src/search/results" = 3
 "src/ui_workspace/common" = 2
 "src/ui_workspace/tabs" = 1
 "src/ui_workspace/widgets" = 1
