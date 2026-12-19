@@ -11,12 +11,12 @@ fun ot_context_rule_info{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     mode: OtContextMode
-): OtContextPatternOf(n)
+):<1> OtContextPatternOf(n)
 fun ot_context_rule_parse{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     mode: OtContextMode
-): OtContextPatternRead(n)
+):<1> OtContextPatternRead(n)
 fun ot_context_rule_validate{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),
     pattern: OtContextPatternOf(m),
@@ -25,4 +25,4 @@ fun ot_context_rule_validate{kind:int}{n,m:nat | m <= n}(
     lookups: int,
     domain: OtLayoutDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError)
+):<1> Option_vt(OtError)

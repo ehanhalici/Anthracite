@@ -11,7 +11,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
-fun empty_class{m:nat}(image: int(m)): OtClassDefBoundOf(m) = ot_classdef_vacant(image)
+fn empty_class{m:nat}(image: int(m)):<> OtClassDefBoundOf(m) = ot_classdef_vacant(image)
 
 implement ot_context_empty_pattern{m,o,l}(s) =
     @{

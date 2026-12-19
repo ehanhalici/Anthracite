@@ -39,7 +39,7 @@ fun rules
     inputLimit: int,
     i: int(i),
     atom: OtContextAtom
-): OtContextMatch(kind) =
+):<1> OtContextMatch(kind) =
     if m = 0 then
         ot_context_missing(domain)
     else let
@@ -53,7 +53,7 @@ fun rules
             rules(m - 1, b, info, domain, set, rc, input, count, start, inputLimit, i + 1, atom)
     end
 
-fun outside{kind:int}(domain: OtLayoutDomain(kind)): OtContextMatch(kind) = let
+fn outside{kind:int}(domain: OtLayoutDomain(kind)):<1> OtContextMatch(kind) = let
     val () = println!("event=context_set_match status=rejected reason=set_outside_image")
 in
     ot_context_missing(domain)
@@ -74,7 +74,7 @@ fun in_set
     start: int(s),
     inputLimit: int,
     atom: OtContextAtom
-): OtContextMatch(kind) =
+):<1> OtContextMatch(kind) =
     if set.length < 2 then
         outside(domain)
     else let

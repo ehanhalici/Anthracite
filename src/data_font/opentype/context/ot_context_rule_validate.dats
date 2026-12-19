@@ -13,7 +13,7 @@ staload "data_font/opentype/context/ot_context_pattern.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 #include "foundation/arith_strict.hats"
 
-fun position_valid{kind:int}(domain: OtLayoutDomain(kind), position: int, count: int): bool =
+fn position_valid{kind:int}(domain: OtLayoutDomain(kind), position: int, count: int):<1> bool =
     case+ domain of
     | OtSubstitution() => true (* Multiple may grow the matched input before this action. *)
     | OtPositioning() => ilt(position, count)
@@ -32,7 +32,7 @@ fun actions
     lookups: int,
     domain: OtLayoutDomain(kind),
     i: int(i)
-): bool =
+):<1> bool =
     if m = 0 then
         true
     else let
@@ -50,12 +50,12 @@ fun actions
             actions(m - 1, b, sp, actionsAt, inputCount, lookups, domain, i + 1)
     end
 
-fun atoms{n,m:nat | m <= n}(
+fn atoms{n,m:nat | m <= n}(
     b: !BufN(n),
     p: OtContextPatternOf(m),
     glyphs: int,
     encoding: OtContextEncoding
-): bool =
+):<1> bool =
     case+ encoding of
     | ContextClasses() => true
     | ContextCoverages() => true
@@ -64,14 +64,14 @@ fun atoms{n,m:nat | m <= n}(
             andalso ot_glyph_array_valid_in(b, p.span, p.inputAt, p.inputCount - 1, glyphs)
             andalso ot_glyph_array_valid_in(b, p.span, p.lookAt, p.lookCount, glyphs)
 
-fun checked{kind:int}{n,m:nat | m <= n}(
+fn checked{kind:int}{n,m:nat | m <= n}(
     b: !BufN(n),
     p: OtContextPatternOf(m),
     encoding: OtContextEncoding,
     glyphs: int,
     lookups: int,
     domain: OtLayoutDomain(kind)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if not(atoms{n,m}(b, p, glyphs, encoding)) then
         Some_vt(ot_error(OtGlyphDomain(), p.span))
     else let

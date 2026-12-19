@@ -24,10 +24,14 @@ datavtype OtContextTablesRead(kind:int,m:int) =
       {n:nat} ContextTablesAccepted(kind, m) of OtContextSlots(kind, m, n, n)
     | ContextTablesRejected(kind, m) of OtError
 
-fun ot_context_slot_dispose{kind:int}{m:int}(slot: OtContextSlotOf(kind, m)): void
-fun ot_context_slot_list_dispose{kind:int}{m,n:nat}(xs: list_vt(OtContextSlotOf(kind, m), n)): void
+fun ot_context_slot_dispose{kind:int}{m:int}(slot: OtContextSlotOf(kind, m)):<1> void
+fun ot_context_slot_list_dispose{kind:int}{m,n:nat}(
+    xs: list_vt(OtContextSlotOf(kind, m), n)
+):<1> void
 fun ot_context_slots_make{kind:int}{m,n:nat}(
     xs: list_vt(OtContextSlotOf(kind, m), n),
     n: int(n)
-): OtContextSlots(kind, m, n, n)
-fun ot_context_slots_dispose{kind:int}{m,n,i:nat | i <= n}(t: OtContextSlots(kind, m, n, i)): void
+):<1> OtContextSlots(kind, m, n, n)
+fun ot_context_slots_dispose{kind:int}{m,n,i:nat | i <= n}(
+    t: OtContextSlots(kind, m, n, i)
+):<1> void

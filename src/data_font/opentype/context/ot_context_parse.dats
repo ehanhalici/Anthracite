@@ -15,12 +15,12 @@ staload "data_font/opentype/context/ot_context_work.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
-fun consume_bound{kind:int}{n:nat}(
+fn consume_bound{kind:int}{n:nat}(
     info: &OtContextInfoOf(n),
     domain: OtLayoutDomain(kind),
     fields: Buf,
     result: OtCoverageCacheReadOf(n)
-): OtContextBoundRead(kind, n) = let
+):<1> OtContextBoundRead(kind, n) = let
     val () = buf_free(fields)
 in
     case+ result of
@@ -35,35 +35,35 @@ in
         end
 end
 
-fun coverages_bound{kind:int}{n:nat}(
+fn coverages_bound{kind:int}{n:nat}(
     b: !BufN(n),
     info: &OtContextInfoOf(n),
     domain: OtLayoutDomain(kind)
-): OtContextBoundRead(kind, n) = let
+):<1> OtContextBoundRead(kind, n) = let
     var fields: Buf = ot_context_fields(info)
     val result = ot_cov_cache_read_n(b, info.span, fields, info.floor, info.glyphs)
 in
     consume_bound(info, domain, fields, result)
 end
 
-fun validated_bound{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn validated_bound{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),
     domain: OtLayoutDomain(kind)
-): OtContextBoundRead(kind, n) =
+):<1> OtContextBoundRead(kind, n) =
     case+ ot_context_validate(b, sp, info, domain) of
     | ~Some_vt(e) => ContextBoundRejected(e)
     | ~None_vt() => coverages_bound(b, info, domain)
 
-fun parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     lookups: int,
     domain: OtLayoutDomain(kind),
     mode: OtContextMode
-): OtContextBoundRead(kind, n) =
+):<1> OtContextBoundRead(kind, n) =
     case+ ot_context_header_parse(b, s, glyphs, lookups, mode) of
     | ~ContextHeaderRejected(e) => ContextBoundRejected(e)
     | ~ContextHeaderAccepted(info0) => let

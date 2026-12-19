@@ -41,18 +41,18 @@ in
     }
 end
 
-fun outside{kind:int}(): OtContextActionRead(kind) = let
+fn outside{kind:int}():<1> OtContextActionRead(kind) = let
     val () = println!("event=context_action status=rejected reason=record_outside_span")
 in
     ContextActionOutside()
 end
 
-fun found{kind:int}{bn,o,l,a:nat | o + l <= bn; a <= 262140}(
+fn found{kind:int}{bn,o,l,a:nat | o + l <= bn; a <= 262140}(
     b: !BufN(bn),
     sp: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
     at: int(a)
-): OtContextActionRead(kind) = let
+):<1> OtContextActionRead(kind) = let
     val pw = ot_u16_row(b, sp, at)
     and lw = ot_u16_row(b, sp, at + 2)
 in

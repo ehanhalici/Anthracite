@@ -12,12 +12,12 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 #include "foundation/arith_strict.hats"
 
-fun value{nb,m:nat}{g:int | m <= nb}(
+fn value{nb,m:nat}{g:int | m <= nb}(
     b: !BufN(nb),
     glyph: int(g),
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom
-): int =
+):<1> int =
     case+ atom of
     | LiteralGlyph() => glyph
     | LiteralClass() => ot_classdef_value_bound_at{nb,m}(b, c, glyph)
@@ -44,7 +44,7 @@ fun forward
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom,
     i: int(i)
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else let
@@ -79,7 +79,7 @@ fun backtrack
     c: &OtClassDefBoundOf(m),
     atom: OtContextAtom,
     i: int(i)
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else let
@@ -94,7 +94,7 @@ fun backtrack
 
 (* The pattern's three word runs lie inside its span (its type): the window and the input limit are
    the only comparisons a match makes. *)
-fun matched_in{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fn matched_in{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: &OtContextInfoOf(m),
     p: OtContextPatternOf(nb),
@@ -103,7 +103,7 @@ fun matched_in{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     start: int(s),
     inputLimit: int,
     atom: OtContextAtom
-): bool = let
+):<1> bool = let
     val ps = p.span
     and back = p.backCount
     and inp = p.inputCount

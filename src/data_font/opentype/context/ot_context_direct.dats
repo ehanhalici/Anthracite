@@ -11,14 +11,14 @@ staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
 (* The pattern's action records are the last words the table needs: its floor is where they end. *)
-fun accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     p: OtContextPatternOf(n),
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtContextHeaderRead(n) = let
+):<> OtContextHeaderRead(n) = let
     val floor = p.actionsAt + 4 * p.actionCount
     val info = ot_context_info(
         bufn_capacity(b),
@@ -36,12 +36,12 @@ in
     ContextHeaderAccepted(info)
 end
 
-fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     lookups: int
-): OtContextHeaderRead(n) =
+):<1> OtContextHeaderRead(n) =
     if s.length < 6 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else let
@@ -99,7 +99,7 @@ fun actions
     lookCount: int(lc),
     glyphs: int,
     lookups: int
-): OtContextHeaderRead(n) = let
+):<1> OtContextHeaderRead(n) = let
     val actionsAt = lookAt + 2 * lookCount + 2
 in
     if actionsAt > s.length then
@@ -149,7 +149,7 @@ fun look
     inputCount: int(ic),
     glyphs: int,
     lookups: int
-): OtContextHeaderRead(n) = let
+):<1> OtContextHeaderRead(n) = let
     val lookAt = inputAt + 2 * inputCount + 2
     val lookCount = ot_u16_at(b, s, lookAt - 2)
 in
@@ -159,13 +159,13 @@ in
         actions(b, s, back, inputAt, inputCount, lookAt, lookCount, glyphs, lookups)
 end
 
-fun input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 6 + 2 * bc <= l}(
+fn input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 6 + 2 * bc <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     back: int(bc),
     glyphs: int,
     lookups: int
-): OtContextHeaderRead(n) = let
+):<1> OtContextHeaderRead(n) = let
     val at = 6 + 2 * back
     val count = ot_u16_at(b, s, at - 2)
 in
@@ -177,12 +177,12 @@ in
         look(b, s, back, at, count, glyphs, lookups)
 end
 
-fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     lookups: int
-): OtContextHeaderRead(n) =
+):<1> OtContextHeaderRead(n) =
     if s.length < 4 then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else let

@@ -13,18 +13,18 @@ staload "data_font/opentype/context/ot_context_header.sats"
 
 (* A rule whose words lie outside its span (never a validated one) is logged and read as the empty
    pattern, which no match can satisfy. *)
-fun unreadable{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn unreadable{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     s: OtSpanAt(o, l)
-): OtContextPatternOf(n) = let
+):<1> OtContextPatternOf(n) = let
     val () = println!("event=context_rule status=rejected reason=pattern_outside_span")
 in
     ot_context_empty_pattern{n,o,l}(s)
 end
 
-fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtContextPatternOf(n) =
+):<1> OtContextPatternOf(n) =
     if s.length < 4 then
         unreadable{n,o,l}(s)
     else let
@@ -59,7 +59,7 @@ fun look
         ic <= 65535;
         4 + 2 * bc + 2 * ic <= l
     }
-(b: !BufN(n), s: OtSpanAt(o, l), back: int(bc), inputCount: int(ic)): OtContextPatternOf(n) = let
+(b: !BufN(n), s: OtSpanAt(o, l), back: int(bc), inputCount: int(ic)):<1> OtContextPatternOf(n) = let
     val inputAt = 4 + 2 * back
     val lookAt = inputAt + 2 * inputCount
     val lookCount = ot_u16_at(b, s, lookAt - 2)
@@ -84,11 +84,11 @@ in
     end
 end
 
-fun input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 4 + 2 * bc <= l}(
+fn input{n,o,l,bc:nat | o + l <= n; o + l <= SZ_MAX; bc <= 65535; 4 + 2 * bc <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     back: int(bc)
-): OtContextPatternOf(n) = let
+):<1> OtContextPatternOf(n) = let
     val inputCount = ot_u16_at(b, s, 2 + 2 * back)
 in
     if inputCount = 0 then
@@ -99,10 +99,10 @@ in
         look(b, s, back, inputCount)
 end
 
-fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtContextPatternOf(n) =
+):<1> OtContextPatternOf(n) =
     if s.length < 2 then
         unreadable{n,o,l}(s)
     else let

@@ -10,7 +10,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
-fun sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
+fn sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -18,7 +18,7 @@ fun sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
     mode: OtContextMode,
     encoding: OtContextEncoding,
     header: int(h)
-): OtContextHeaderRead(n) =
+):<1> OtContextHeaderRead(n) =
     if s.length < header then
         ContextHeaderRejected(ot_error(OtBounds(), s))
     else let
@@ -48,7 +48,7 @@ fun sets{n,o,l,h:nat | o + l <= n; o + l <= SZ_MAX; 2 <= h; h <= 12}(
         end
     end
 
-fun classes_header(mode: OtContextMode): [h:nat | h == 8 || h == 12] int(h) =
+fn classes_header(mode: OtContextMode):<> [h:nat | h == 8 || h == 12] int(h) =
     case+ mode of
     | ContextPlain() => 8
     | ContextChained() => 12

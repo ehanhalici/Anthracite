@@ -14,12 +14,12 @@ staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 staload "data_font/opentype/context/ot_context_match_work.sats"
 #include "foundation/arith_strict.hats"
 
-fun member{nb,m,n,s:nat}{g:int | s < n; m <= nb}(
+fn member{nb,m,n,s:nat}{g:int | s < n; m <= nb}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
     glyph: int(g)
-): bool = let
+):<1> bool = let
     val result = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, slot), glyph)
 in
     result.found
@@ -44,7 +44,7 @@ fun forward
     start: int(s),
     slot: int(sl),
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if not(member(b, cache, slot + i, bufn_get32(input, start + i))) then
@@ -64,7 +64,7 @@ fun backtrack
     input: !BufN(c),
     start: int(s),
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if not(member(b, cache, i, bufn_get32(input, start - 1 - i))) then
@@ -93,7 +93,7 @@ fun matched
     back: int(back),
     inp: int(inp),
     look: int(look)
-): bool =
+):<1> bool =
     if back + inp + look <= ot_cov_cache_count(cache) then
         (backtrack(back, b, cache, input, start, 0)
             andalso forward(inp, b, cache, input, start, back, 0)
@@ -101,7 +101,7 @@ fun matched
     else
         false
 
-fun fits{nb,m,c,k,s,mp:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
+fn fits{nb,m,c,k,s,mp:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
     b: !BufN(nb),
     p: OtContextPatternOf(mp),
     cache: !OtCoverageCache(m, n, n),
@@ -109,7 +109,7 @@ fun fits{nb,m,c,k,s,mp:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{n:nat}(
     count: int(k),
     start: int(s),
     inputLimit: int
-): bool = let
+):<1> bool = let
     val back = p.backCount
     and inp = p.inputCount
     and look = p.lookCount

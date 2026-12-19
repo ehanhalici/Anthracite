@@ -34,7 +34,7 @@ fun rules
     count: int(c),
     remaining: &WorkLeft >> WorkLeft,
     i: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if m = 0 then
         None_vt()
     else let
@@ -60,13 +60,13 @@ fun rules
                 | ~None_vt() => rules(m - 1, b, info, domain, set, count, remaining, i + 1)
     end
 
-fun set{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
+fn set{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     b: !BufN(n),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     s: OtSpanAt(o, l),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -88,7 +88,7 @@ fun sets{m,i,n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n; i + m <= 65535
     domain: OtLayoutDomain(kind),
     remaining: &WorkLeft >> WorkLeft,
     i: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if m = 0 then
         None_vt()
     else let
@@ -103,13 +103,13 @@ fun sets{m,i,n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n; i + m <= 65535
             | ~None_vt() => sets(m - 1, b, sp, info, domain, remaining, i + 1)
     end
 
-fun all_sets{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
+fn all_sets{kind:int}{n,o,l,im:nat | o + l <= n; o + l <= SZ_MAX; im <= n}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(im),
     domain: OtLayoutDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val count = info.setCount
 in
     sets(count, b, sp, info, domain, remaining, 0)

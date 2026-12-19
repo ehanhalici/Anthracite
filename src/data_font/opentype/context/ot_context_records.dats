@@ -10,7 +10,7 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_work.sats"
 #include "foundation/arith_strict.hats"
 
-fun bad_child{n:nat}(): OtChildSzOf(n) = let
+fn bad_child{n:nat}():<1> OtChildSzOf(n) = let
     val () = println!("event=ot_context status=rejected reason=offset_outside_span")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}

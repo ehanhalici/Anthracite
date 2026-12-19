@@ -10,11 +10,11 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/context/ot_context_pattern.sats"
 #include "foundation/arith_strict.hats"
 
-fun actions{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn actions{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     mode: OtContextMode
-): OtContextPatternRead(n) = let
+):<1> OtContextPatternRead(n) = let
     val p = ot_context_rule_info(b, s, mode)
 in
     if p.actionsAt + 4 * p.actionCount > s.length then
@@ -23,10 +23,10 @@ in
         PatternAccepted(p)
 end
 
-fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtContextPatternRead(n) =
+):<1> OtContextPatternRead(n) =
     if s.length < 4 then
         PatternRejected(ot_error(OtBounds(), s))
     else let
@@ -42,11 +42,11 @@ fun plain{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
 
 (* The look count word is at lookAt - 2 and its run starts two bytes further than the walk reads it
    (the validation stays as strict as the format 2 header it replaced). *)
-fun lookahead{n,o,l,la:nat | o + l <= n; o + l <= SZ_MAX; 2 <= la; la <= l}(
+fn lookahead{n,o,l,la:nat | o + l <= n; o + l <= SZ_MAX; 2 <= la; la <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(la)
-): OtContextPatternRead(n) = let
+):<1> OtContextPatternRead(n) = let
     val count = ot_u16_at(b, s, at - 2)
 in
     if at + 2 + 2 * count > s.length then
@@ -55,11 +55,11 @@ in
         actions(b, s, ContextChained())
 end
 
-fun input{n,o,l,at:nat | o + l <= n; o + l <= SZ_MAX; 2 <= at; at <= l; at <= 140000}(
+fn input{n,o,l,at:nat | o + l <= n; o + l <= SZ_MAX; 2 <= at; at <= l; at <= 140000}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(at)
-): OtContextPatternRead(n) = let
+):<1> OtContextPatternRead(n) = let
     val count = ot_u16_at(b, s, at - 2)
 in
     if count = 0 then
@@ -70,10 +70,10 @@ in
         lookahead(b, s, at + 2 * count)
 end
 
-fun chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn chained{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtContextPatternRead(n) =
+):<1> OtContextPatternRead(n) =
     if s.length < 2 then
         PatternRejected(ot_error(OtBounds(), s))
     else let

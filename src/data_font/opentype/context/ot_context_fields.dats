@@ -21,7 +21,7 @@ fun fields{c,n,s,a:nat | 4 * (s + n) <= c; c <= SZ_MAX; a + 2 * n <= SZ_MAX + 2}
     output: !BufN(c),
     slot: int(s),
     at: int(a)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -48,7 +48,7 @@ fun direct_table
     input: int(i),
     lookAt: int(la),
     look: int(l)
-): Buf = let
+):<1> Buf = let
     val output = bufn_make(4 * (back + input + look))
     val () = fields(back, output, 0, backAt)
     val () = fields(input, output, back, inputAt)
@@ -58,7 +58,7 @@ in
     buf_index_close(output)
 end
 
-fun direct{m:nat}(p: OtContextPatternOf(m)): Buf = let
+fn direct{m:nat}(p: OtContextPatternOf(m)):<1> Buf = let
     val backAt = p.backAt
     and back = p.backCount
     and inputAt = p.inputAt
@@ -72,7 +72,7 @@ in
         direct_table(backAt, back, inputAt, input, lookAt, look)
 end
 
-fun first(): Buf = let
+fn first():<1> Buf = let
     val output = bufn_make(FIRST_OUTPUT_INITIAL_BYTES)
     val () = bufn_set32(output, 0, 2)
     val () = bufn_set_len(output, 4)

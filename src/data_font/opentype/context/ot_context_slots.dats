@@ -24,7 +24,7 @@ implement ot_context_slot_dispose(slot) =
 
 implement ot_context_slot_list_dispose{kind}{m,n}(xs) = dispose(xs) where
 {
-    fun dispose{k:nat} .<k>. (xs: list_vt(OtContextSlotOf(kind, m), k)): void =
+    fun dispose{k:nat} .<k>. (xs: list_vt(OtContextSlotOf(kind, m), k)):<1> void =
         case+ xs of
         | ~list_vt_nil() => ()
         | ~list_vt_cons(x, tail) => let

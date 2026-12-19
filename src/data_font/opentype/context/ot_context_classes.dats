@@ -11,12 +11,12 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/context/ot_context_header.sats"
 #include "foundation/arith_strict.hats"
 
-fun read_class{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn read_class{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),
     field: int
-): OtClassRead = let
+):<1> OtClassRead = let
     val w = ot_u16_row(b, sp, field)
     val child = ot_child_dyn{n,o,l}(sp, w.value, info.floor)
 in
@@ -30,7 +30,7 @@ in
 end
 
 (* Each class definition is bound to the image once, as it is read. *)
-fun with_input{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+fn with_input{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
         span = info.span,
@@ -47,7 +47,7 @@ fun with_input{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtCo
         pattern = info.pattern
     }
 
-fun with_back{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+fn with_back{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
         span = info.span,
@@ -64,7 +64,7 @@ fun with_back{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtCon
         pattern = info.pattern
     }
 
-fun with_look{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtContextInfoOf(n) =
+fn with_look{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)):<> OtContextInfoOf(n) =
     @{
         image = info.image,
         span = info.span,
@@ -81,14 +81,14 @@ fun with_look{n:nat}(info: &OtContextInfoOf(n), c: &OtClassDefBoundOf(n)): OtCon
         pattern = info.pattern
     }
 
-fun bound_class{n:nat}(b: !BufN(n), c: OtClassInfo): Option_vt(OtClassDefBoundOf(n)) =
+fn bound_class{n:nat}(b: !BufN(n), c: OtClassInfo):<!ntm> Option_vt(OtClassDefBoundOf(n)) =
     ot_classdef_bind(bufn_capacity(b), c)
 
-fun look{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn look{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n)
-): OtContextHeaderRead(n) =
+):<1> OtContextHeaderRead(n) =
     case+ read_class(b, sp, info, 8) of
     | ~ClassRejected(e) => ContextHeaderRejected(e)
     | ~ClassAccepted(c) =>
@@ -100,11 +100,11 @@ fun look{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
                 ContextHeaderAccepted(with_look(info, c2))
             end
 
-fun back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n)
-): OtContextHeaderRead(n) =
+):<1> OtContextHeaderRead(n) =
     case+ read_class(b, sp, info, 4) of
     | ~ClassRejected(e) => ContextHeaderRejected(e)
     | ~ClassAccepted(c) =>
@@ -117,7 +117,7 @@ fun back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
                 look(b, sp, nb)
             end
 
-fun input_field(mode: OtContextMode): int =
+fn input_field(mode: OtContextMode):<> int =
     case+ mode of
     | ContextPlain() => 4
     | ContextChained() => 6

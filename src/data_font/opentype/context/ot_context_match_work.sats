@@ -9,12 +9,12 @@ datatype OtContextAtom =
       LiteralGlyph
     | LiteralClass
 
-fun ot_context_missing{kind:int}(domain: OtLayoutDomain(kind)): OtContextMatch(kind)
+fun ot_context_missing{kind:int}(domain: OtLayoutDomain(kind)):<> OtContextMatch(kind)
 fun ot_context_result{kind:int}{m:nat}(
     domain: OtLayoutDomain(kind),
     pattern: OtContextPatternOf(m),
     rule: int
-): OtContextMatch(kind)
+):<> OtContextMatch(kind)
 (* The pattern's runs lie inside its span (its type); against the proven window (s < k, 4*k <= c) a
    pattern that does not fit it, or is not inside inputLimit, is a no-match (false). *)
 fun ot_context_atoms_match{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
@@ -26,7 +26,7 @@ fun ot_context_atoms_match{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <=
     start: int(s),
     inputLimit: int,
     atom: OtContextAtom
-): bool
+):<1> bool
 fun ot_context_direct_match
     {kind:int}
     {nb,m:nat | m <= nb}
@@ -41,7 +41,7 @@ fun ot_context_direct_match
     count: int(k),
     start: int(s),
     inputLimit: int
-): OtContextMatch(kind)
+):<1> OtContextMatch(kind)
 fun ot_context_sets_match
     {kind:int}
     {nb,o,l,m:nat | o + l <= nb; o + l <= SZ_MAX; m <= nb}
@@ -58,4 +58,4 @@ fun ot_context_sets_match
     inputLimit: int,
     index: int(i),
     atom: OtContextAtom
-): OtContextMatch(kind)
+):<1> OtContextMatch(kind)
