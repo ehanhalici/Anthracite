@@ -76,10 +76,9 @@ in
     record_child_bound{nb,m}(b, r.span, r.header, r.count, index)
 end
 
-(* The plain index is lifted here and tested as a uint16; one outside is a row outside the list. *)
-implement ot_record_tag{nb,m}(b, r, index) = let
+(* The index is tested as a uint16; one outside is a row outside the list. *)
+implement ot_record_tag{nb,m}(b, r, i) = let
     val cap = bufn_capacity(b)
-    val i = airlock_int(index)
 in
     if i < 0 then
         bad_tag()

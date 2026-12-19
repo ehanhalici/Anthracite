@@ -12,7 +12,7 @@ typedef OtSingleHeader = @{
     envelope = OtSingleEnvelope,
     flags = OtLookupFlags,
     count = natLte(65535),
-    floor = int,
+    floor = Int,
     markSet = natLte(65535)
 }
 

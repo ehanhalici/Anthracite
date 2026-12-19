@@ -29,5 +29,5 @@ fun ot_lookup_subtable_child_in{n:nat}(
     b: !BufN(n),
     span: OtSpan,
     floor: int,
-    index: int
+    index: Int
 ):<1> OtChild

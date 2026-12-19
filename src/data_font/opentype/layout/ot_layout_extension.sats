@@ -27,7 +27,7 @@ fun ot_extension_lookup_validate{kind:int}{nb:nat}(
     span: OtSpan,
     domain: OtLayoutDomain(kind),
     count: natLte(65535),
-    floor: int
+    floor: Int
 ):<1> Option_vt(OtError)
 (* The same for a floor the caller holds as a size (the first byte past the subtable offsets). *)
 fun ot_extension_lookup_validate_at{kind:int}{nb:nat}(

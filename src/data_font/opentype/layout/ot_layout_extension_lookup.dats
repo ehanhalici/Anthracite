@@ -93,14 +93,11 @@ end
 implement ot_extension_lookup_validate_at(b, s, domain, count, floor) =
     validate_bound(b, s, domain, count, floor)
 
-(* The floor of a caller that stores it as a plain number is lifted here and tested as a size. *)
-implement ot_extension_lookup_validate(b, s, domain, count, floor) = let
-    val f = airlock_int(floor)
-in
+(* The floor of a caller that stores it as a number of its own is tested here as a size. *)
+implement ot_extension_lookup_validate(b, s, domain, count, f) =
     if f < 0 then
         Some_vt(ot_error(OtBounds(), s))
     else if f > SZ_MAX_VALUE then
         Some_vt(ot_error(OtBounds(), s))
     else
         validate_bound(b, s, domain, count, f)
-end

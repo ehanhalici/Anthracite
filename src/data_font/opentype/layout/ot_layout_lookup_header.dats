@@ -86,9 +86,8 @@ in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
 end
 
-implement ot_lookup_subtable_child_in(b, span, floor, index) = let
+implement ot_lookup_subtable_child_in(b, span, floor, i) = let
     val s = ot_span_lift(span)
-    val i = airlock_int(index)
 in
     if not(ot_span_in(bufn_len(b), s)) then
         subtable_unbound()

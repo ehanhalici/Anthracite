@@ -60,7 +60,7 @@ fun ot_record_child_at{nb,m:nat | m <= nb}(
 fun ot_record_tag{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     records: OtRecordListOf(m),
-    index: int
+    index: Int
 ):<1> OtTag
 fun ot_record_find_in{nb,m:nat | m <= nb}(
     b: !BufN(nb),

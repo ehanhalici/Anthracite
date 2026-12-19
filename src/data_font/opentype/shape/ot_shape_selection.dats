@@ -12,7 +12,7 @@ fn owner{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLayoutTableOf(kind, m),
     c: &OtShapeContext(kind, m),
-    index: int
+    index: Int
 ):<1> GlyphSelection =
     if c.required.found andalso ieq(index, c.required.index) then
         @{kind = GlyphAll(), mask = 0u}

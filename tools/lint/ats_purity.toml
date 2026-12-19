@@ -279,7 +279,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/native/text" = 6
 "src/data_font/opentype/context" = 2
 "src/data_font/opentype/definition" = 1
-"src/data_font/opentype/layout" = 3
 "src/data_font/opentype/substitution" = 3
 "src/data_font/opentype/tables" = 5
 "src/data_font/sfnt" = 2

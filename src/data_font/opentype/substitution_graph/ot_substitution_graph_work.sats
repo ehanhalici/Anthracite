@@ -10,7 +10,7 @@ staload "data_font/opentype/substitution_graph/ot_substitution_graph_types.sats"
 fun ot_substitution_graph_child{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
-    index: int
+    index: Int
 ):<1> OtExtensionRead(1)
 fun ot_substitution_graph_entry{nb:nat}(
     b: !BufN(nb),

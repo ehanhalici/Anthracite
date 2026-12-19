@@ -11,7 +11,7 @@ staload "data_font/opentype/position_lookup/ot_position_graph_types.sats"
 fun ot_position_graph_child{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
-    index: int
+    index: Int
 ):<1> OtExtensionRead(2)
 fun ot_position_graph_entry{nb:nat}(
     b: !BufN(nb),

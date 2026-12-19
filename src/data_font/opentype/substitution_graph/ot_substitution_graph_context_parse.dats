@@ -8,7 +8,7 @@ fn slot{nb:nat}(
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
-    index: int
+    index: Int
 ):<1> OtContextSlotRead(1, nb) =
     case+ ot_substitution_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => ContextSlotRejected(e)

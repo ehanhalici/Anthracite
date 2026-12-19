@@ -20,7 +20,7 @@ fn payload{nb:nat}{kind:int}(
     h: OtLookupInfo(1),
     glyphs: int,
     d: GsubSequenceDomain(kind),
-    i: int,
+    i: Int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
