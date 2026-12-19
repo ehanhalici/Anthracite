@@ -823,6 +823,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   satırı: `event=cgroup_quota status=rejected reason=malformed fallback=no_limit` (cpu.max ne "max" ne
   pozitif kota/dönem: eskiden sessizce sınırsız). `sched_getaffinity` hatası artık atılmıyor, küme
   açıkça boşaltılıyor (davranış aynı).
+- A9 `core_runtime/kernel` (arena): ofset, boyut, açıklık ve sayaç aritmetiği kanıtlı 64 bit
+  (`arith64_strict`); yığın tablosu hücreleri (bump, bump sonu, segment, sonraki sayfa, sayaçlar, sınıf
+  tablosu, terk edilmiş yığın yığıtı, iş parçacığının yığını) tipli (`c_cells_hold_their_writes`), okuma
+  aralık denetimi istemez. Sınıf boyutları artık C tablosundan okunmuyor, ATS'te hesaplanıyor (değerler
+  aynı). Bir adresin ofseti tek kapıda (`arena_off`) ayrılır. Davranış farkları (yalnız ulaşılmaz ya da
+  bozuk girdide): 64 GiB'tan büyük ya da size_t 2^63 ve üstü (long olarak 0'ın altı) istek doğrudan libc'ye
+  gider (eskiden büyük istek ayırma imlecini boşa ilerletip sonra libc'ye düşüyordu, 0'ın altı küçük
+  sınıf 0 bloğu alıyordu); `calloc`'ta 2^63 ve üstü sayı ya da boyut NULL döner (eskiden denetimli çarpım
+  ya da garip blok); önbellekteki bir segment başlığının açıklığı 0'ın altında ya da `SPAN_MAX`'ın üstündeyse
+  mevcut `cached span header` durması (eskiden sessizce kullanılıyordu); serbest bırakılan büyük
+  segmentin açıklığı 0'ın altındaysa kova 0 (eskiden de). Sayfa başlığındaki 0'ın altı sınıf baytı
+  `(* clamp: *)` ile ilk sınıf okunur (eskiden de). Rezervasyon boyutu ve işleme düzeyi `lint` kalır
+  (`ArenaConfig.reserve_cap` düz `lint`): kalan denetimli işlemler `reserve_bytes`, `arena_init`,
+  `commit_steps` ve `arena_stat` toplamı (8).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
