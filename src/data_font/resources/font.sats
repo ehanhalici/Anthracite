@@ -4,6 +4,7 @@ staload "flag.sats"
 staload "core_render/render.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "foundation/pixel.sats"
+staload "foundation/arith.sats"
 staload "foundation/work_tally.sats"
 
 (* A glyph's advance in pixels: the face's advance (a uint16 in font units) times the size (at most
@@ -125,13 +126,13 @@ fun font_atlas_w(f: !Font):<> int(FONT_ATLAS_SIDE)
 fun font_atlas_h(f: !Font):<> int(FONT_ATLAS_SIDE)
 (* Lists the embedded faces in name order. paths holds "embedded:<name>" references,
    names the bare face names; meta has four words per face: path offset and bytes,
-   name offset and bytes. *)
+   name offset and bytes. meta comes back indexed by a capacity that holds the cnt records. *)
 fun font_list_embedded(
     paths: &Buf >> _,
     names: &Buf >> _,
-    meta: &Buf >> _,
-    cnt: &int >> [n:nat | n <= EMBEDDED_FONTS_MAX] int(n)
-):<1> void
+    meta: &Buf >> BufN(m),
+    cnt: &int >> int(n)
+):<1> #[n,m:nat | n <= EMBEDDED_FONTS_MAX; 16 * n <= m; m <= SZ_MAX] void
 (* 1 when every self check passed, 0 otherwise. *)
 fun font_selftest(r: !Rend):<1> [r:int | r >= 0; r <= 1] int(r)
 (* Which face files the Font was loaded from (0 = none yet). Appends copies of

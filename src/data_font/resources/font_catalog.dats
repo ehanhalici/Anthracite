@@ -53,27 +53,25 @@ end
 
 (* Record i of meta: path offset, path bytes, name offset, name bytes. The table grows to hold
    16 bytes for each of the i + 1 records first; bufn_reserve states the capacity it reached. *)
-fn meta_put{i:nat | i < EMBEDDED_FONTS_MAX}(
-    meta: &Buf >> _,
+fn meta_put{i,c:nat | i < EMBEDDED_FONTS_MAX}(
+    meta: &BufN(c) >> BufN(m),
     i: int(i),
     poff: int,
     plen: int,
     noff: int,
     nlen: int
-):<1> void = let
-    val () = buf_index_var(meta)
+):<1> #[m:nat | c <= m; 16 * i + 16 <= m; m <= SZ_MAX] void = let
     val () = bufn_reserve(meta, (i + 1) * META_RECORD_BYTES)
-    val () = meta_words(meta, i, poff, plen, noff, nlen)
 in
-    buf_unindex_var(meta)
+    meta_words(meta, i, poff, plen, noff, nlen)
 end
 
-fn list_one{i:nat | i < EMBEDDED_FONTS_MAX}(
+fn list_one{i,c:nat | i < EMBEDDED_FONTS_MAX}(
     index: int(i),
     paths: &Buf >> _,
     names: &Buf >> _,
-    meta: &Buf >> _
-):<1> void = let
+    meta: &BufN(c) >> BufN(m)
+):<1> #[m:nat | c <= m; 16 * i + 16 <= m; m <= SZ_MAX] void = let
     val face_ref = embedded_font_ref(index)
     val name = embedded_font_name(index)
     val poff = buf_len(paths)
@@ -84,14 +82,15 @@ in
     meta_put(meta, index, poff, embedded_length(face_ref), noff, embedded_length(name))
 end
 
-(* The records of the n faces from index on. *)
-fun list_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
+(* The records of the n faces from index on: meta holds 16 bytes for each record before index,
+   and for each after it on return. *)
+fun list_from{n,i,c:nat | i + n <= EMBEDDED_FONTS_MAX; 16 * i <= c; c <= SZ_MAX} .<n>. (
     rem: int(n),
     index: int(i),
     paths: &Buf >> _,
     names: &Buf >> _,
-    meta: &Buf >> _
-):<1> void =
+    meta: &BufN(c) >> BufN(m)
+):<1> #[m:nat | 16 * (i + n) <= m; m <= SZ_MAX] void =
     if rem = 0 then
         ()
     else let
@@ -105,6 +104,7 @@ implement font_list_embedded(paths, names, meta, cnt) = let
     val () = buf_clear(names)
     val () = buf_clear(meta)
     val total = embedded_font_count()
+    val () = buf_index_var(meta)
     val () = list_from(total, 0, paths, names, meta)
 in
     cnt := total

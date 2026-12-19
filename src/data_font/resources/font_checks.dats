@@ -188,22 +188,15 @@ fun chk_entries_m
             false
     end
 
-(* The listing (possibly empty) is ordered and the default face, when set, is listed. The
-   records are checked only when the meta table holds 16 bytes for each: cnt <= cap / 16. *)
-fn embedded_records_ok{cn,cm,c:nat | cn <= SZ_MAX; cm <= SZ_MAX}(
-    names: !BufN(cn),
-    meta: !BufN(cm),
-    cnt: int(c)
-):<> bool =
-    if cnt <= bufn_capacity(meta) / 16 then
-        chk_entries_m(cnt, names, meta, 0, cnt)
-    else
-        false
-
-fn embedded_entries_ok{c:nat}(names: &Buf >> _, meta: &Buf >> _, c: int(c)):<1> bool = let
+(* The listing (possibly empty) is ordered and the default face, when set, is listed. The meta
+   table holds 16 bytes for each record (font_list_embedded). *)
+fn embedded_entries_ok{c,cm:nat | 16 * c <= cm; cm <= SZ_MAX}(
+    names: &Buf >> _,
+    meta: &BufN(cm) >> Buf,
+    c: int(c)
+):<1> bool = let
     val () = buf_index_var(names)
-    val () = buf_index_var(meta)
-    val records = embedded_records_ok(names, meta, c)
+    val records = chk_entries_m(c, names, meta, 0, c)
     val () = buf_unindex_var(meta)
     val () = buf_unindex_var(names)
 in
