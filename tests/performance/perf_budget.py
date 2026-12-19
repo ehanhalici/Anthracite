@@ -58,7 +58,7 @@ DOCUMENT_BUDGETS = [
     # characters (user request); wider rows shape more glyphs per scrolled frame. At 80 columns the
     # counters are unchanged (229 / 615); at 100: 262 / 678.
     ("warm_scroll_wheel", "counter.alloc_calls", "p95", 290),    # 262 today at 100 columns (229 at 80; was 465 before the shape-plan cache)
-    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 750),     # 290 today at 100 columns (789 while the style faces' atlas uploads flushed; 678 before them; 615 at 80; 730 before the per-face workspace; was 51,108)
+    ("warm_scroll_wheel", "counter.heap_allocs", "p95", 320),     # 290 today at 100 columns (789 while the style faces' atlas uploads flushed; 678 before them; 615 at 80; 730 before the per-face workspace; was 51,108)
 ]
 # links.md: an inline link on many single letters between embeds, so underlines alternate
 # with text all down the page. Solid quads must stay in the text batch.
