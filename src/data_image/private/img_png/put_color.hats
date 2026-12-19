@@ -481,10 +481,12 @@ fn tag_ends(t: PngTag):<> bool =
     | TagIdat() => false
     | TagOther() => false
 
-(* A chunk spans at least 12 bytes, so the cursor strictly advances; it stays within the buffer
-   capacity c, and c - p is the measure. The chunk is inside the stream when its data and the four
-   bytes after it fit before the stream length; a chunk that does not fit ends the walk unread. *)
-fun png_chunks_loop{c:nat | c <= SZ_MAX}{p:nat | p <= c} .<c-p>. (
+(* A chunk spans at least 12 bytes, so the cursor strictly advances. The first check puts it inside
+   the stream length, hence inside the capacity c, before anything is read; c + 8 - p is the measure
+   (p starts at 8, which may be past a shorter buffer: that ends the walk at once). The chunk is
+   inside the stream when its data and the four bytes after it fit before the stream length; a chunk
+   that does not fit ends the walk unread. *)
+fun png_chunks_loop{c:nat | c <= SZ_MAX}{p:nat | p <= c + 8} .<c+8-p>. (
     src: !BufN(c),
     idat: &Buf,
     p: int(p),
@@ -519,10 +521,7 @@ end
 
 (* The chunks after the 8-byte signature: true when the walk reached IEND. *)
 fun png_chunks{c:nat | c <= SZ_MAX}(src: !BufN(c), idat: &Buf, hdr: &PngHdr):<1> bool =
-    if 8 <= bufn_capacity(src) then
-        png_chunks_loop(src, idat, 8, hdr)
-    else
-        false
+    png_chunks_loop(src, idat, 8, hdr)
 
 (* ---- the pixels of the inflated stream ---- *)
 
