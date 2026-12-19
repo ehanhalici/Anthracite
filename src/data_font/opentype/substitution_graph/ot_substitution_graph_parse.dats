@@ -43,7 +43,7 @@ fun read
     xs: list_vt(OtSubstitutionGraphEntryOf(nb), k),
     total: int(total),
     limits: OtContextLimits,
-    remaining: llint
+    remaining: MemBytes
 ):<1> OtSubstitutionGraphBoundRead(nb) =
     if left = 0 then
         SubstitutionGraphBoundAccepted(OtSubstitutionGraphAt(
@@ -76,7 +76,7 @@ fun read
                         list_vt_cons(e, xs),
                         total,
                         next,
-                        remaining - cost
+                        llint_sub(remaining, cost)
                     )
             end
 
@@ -98,7 +98,7 @@ fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
         list_vt_nil(),
         lc,
         @{back = 0, input = 1, look = 0},
-        g0int2int_int_llint(OT_WORK_BUDGET)
+        g1int2int_int_llint(OT_WORK_BUDGET)
     )
 
 (* The one gate of the plain glyph count of the graph: a count outside 1..65535 is a glyph-domain

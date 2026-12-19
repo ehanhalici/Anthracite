@@ -5,6 +5,8 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+staload "foundation/mem_bytes.sats"
+staload _ = "foundation/mem_bytes.dats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
@@ -21,30 +23,29 @@ staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 
-fn values{n:nat}(c: !OtValueCache(n, n)):<> llint =
-    g0int2int_int_llint(ot_value_cache_count(c))
-        * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtValueInfo>))
+(* Every charge is a natural count of elements of a fixed size (foundation/mem_bytes.sats): the
+   counts the caches hold are naturals, so the clamps of mem_bytes_array never apply, and no sum
+   comes near MEM_BYTES_MAX. *)
+fn values{n:nat}(c: !OtValueCache(n, n)):<> MemBytes =
+    mem_bytes_array(ot_value_cache_count(c), sizeof<OtValueInfo>)
 
-fn anchors{n:nat}(c: !OtAnchorCache(n, n)):<> llint =
-    g0int2int_int_llint(ot_anchor_cache_count(c))
-        * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtAnchorSlot>))
+fn anchors{n:nat}(c: !OtAnchorCache(n, n)):<> MemBytes =
+    mem_bytes_array(ot_anchor_cache_count(c), sizeof<OtAnchorSlot>)
 
-fn pairs_of{m:nat}(t: !GposPairsOf(m)):<> llint =
+fn pairs_of{m:nat}(t: !GposPairsOf(m)):<> MemBytes =
     case+ t of
     | PairGlyphsAt(info, sets, c) => let
             val+ GposPairTable(rows, n) = sets
         in
-            values(c)
-                + g0int2int_int_llint(n)
-                    * g0int2int_int_llint(g0uint2int_size_int(sizeof<GposPairSet>))
+            mem_bytes_add(values(c), mem_bytes_array(n, sizeof<GposPairSet>))
         end
     | PairClassesAt(info, c) => values(c)
     | PairNoOpClassesAt(info) => 0LL
 
-fn matrix{kind:int}{m:nat}(t: !GposMarkMatrixOf(kind, m)):<> llint = let
+fn matrix{kind:int}{m:nat}(t: !GposMarkMatrixOf(kind, m)):<> MemBytes = let
     val+ GposMarkMatrixAt(d, info, a, c) = t
 in
-    anchors(a) + anchors(c)
+    mem_bytes_add(anchors(a), anchors(c))
 end
 
 implement ot_position_payload_bytes{m}(p) =
@@ -67,19 +68,19 @@ implement ot_position_payload_bytes{m}(p) =
             val+ GposMarkLigatureAt(info, a, groups, c) = t
             val n = gpos_ligature_groups_count(groups)
         in
-            anchors(a)
-                + anchors(c)
-                + g0int2int_int_llint(n)
-                    * g0int2int_int_llint(g0uint2int_size_int(sizeof<GposLigatureGroup>))
+            mem_bytes_add(
+                mem_bytes_add(anchors(a), anchors(c)),
+                mem_bytes_array(n, sizeof<GposLigatureGroup>)
+            )
         end
 
 implement ot_position_payload_charge{m}(p, remaining) = let
-    val cost = ot_position_payload_bytes(p) + 1024LL
+    val cost = mem_bytes_add(ot_position_payload_bytes(p), 1024LL)
 in
     if cost > remaining then
         false
     else let
-        val () = remaining := remaining - cost
+        val () = remaining := llint_sub(remaining, cost)
     in
         true
     end

@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
@@ -38,8 +39,8 @@ fun ot_reverse_slot_of_charge{m:nat}{r:nat | r <= OT_WORK_MAX}(
     slot: !OtReverseSlotOf(m),
     remaining: int(r)
 ):<> [q:int | q == ~1 || (0 <= q && q <= r)] int(q)
-(* The same as a llint, for the substitution graph's byte total. *)
-fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)):<> llint
+(* The same as a byte count, for the substitution graph's byte total. *)
+fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)):<> MemBytes
 fun ot_reverse_slots_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),

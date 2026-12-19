@@ -5,6 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+staload "foundation/mem_bytes.sats"
 staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -36,7 +37,7 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     glyphs: int,
     xs: list_vt(OtPositionPayloadOf(nb), k),
     total: int(total),
-    remaining: &llint >> _
+    remaining: &MemBytes >> MemBytes
 ):<1> OtPositionTablesRead(nb) =
     if left = 0 then
         PositionTablesAccepted(ot_position_tables_make(xs, total))
@@ -59,7 +60,7 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
 
 (* The lookup header stores the subtable count as a uint16 in its type: no narrowing here. *)
 implement ot_position_tables_read(b, h, glyphs) = let
-    var remaining: llint = g0int2int_int_llint(OT_WORK_BUDGET)
+    var remaining: MemBytes = g1int2int_int_llint(OT_WORK_BUDGET)
     val n = h.count
 in
     read(n, b, h, glyphs, list_vt_nil(), n, remaining)

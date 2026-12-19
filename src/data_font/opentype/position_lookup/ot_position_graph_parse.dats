@@ -42,7 +42,7 @@ fun read
     xs: list_vt(OtPositionGraphEntry(nb), k),
     total: int(total),
     limits: OtContextLimits,
-    remaining: llint
+    remaining: MemBytes
 ):<1> OtPositionGraphBoundRead(nb) =
     if left = 0 then
         PositionGraphBoundAccepted(OtPositionGraphAt(
@@ -74,7 +74,7 @@ fun read
                         list_vt_cons(e, xs),
                         total,
                         next,
-                        remaining - cost
+                        llint_sub(remaining, cost)
                     )
             end
 
@@ -96,7 +96,7 @@ fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
         list_vt_nil(),
         lc,
         @{back = 0, input = 1, look = 0},
-        g0int2int_int_llint(OT_WORK_BUDGET)
+        g1int2int_int_llint(OT_WORK_BUDGET)
     )
 
 implement ot_position_graph_parse_bound{nb,m}(b, table, font, glyphs) = let

@@ -1,4 +1,6 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
+staload "foundation/mem_bytes.sats"
+staload _ = "foundation/mem_bytes.dats"
 
 fn table_limits{m:nat}(t: !GsubReverseOf(m)):<> OtContextLimits = let
     val+ GsubReverseAt(info, c) = t
@@ -42,15 +44,10 @@ implement ot_reverse_slot_of_charge(slot, remaining) =
     | ReverseSlotVacantAt() => remaining
     | ReverseSlotAt(t) => charge(table_rows(t), remaining)
 
-(* The llint form for the substitution graph's byte total, which sums llint: the llint product stays the
-   checked operation it was, until that caller takes a proven total. *)
+(* The byte form for the substitution graph's total (foundation/mem_bytes.sats): a natural row count
+   times the row size, so no clamp of mem_bytes_array or mem_bytes_add ever applies. *)
 implement ot_reverse_slot_of_bytes(slot) =
     case+ slot of
     | ReverseSlotVacantAt() => 0LL
-    | ReverseSlotAt(t) => let
-            val n = table_rows(t)
-        in
-            g0int2int_int_llint(n)
-                * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtCoverageInfo>))
-                + 1024LL
-        end
+    | ReverseSlotAt(t) =>
+        mem_bytes_add(mem_bytes_array(table_rows(t), sizeof<OtCoverageInfo>), 1024LL)

@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
@@ -44,5 +45,5 @@ fun ot_substitution_graph_entries_dispose{m,n,i:nat | i <= n}(
 fun ot_substitution_graph_entry_limits{m:nat}(
     entry: !OtSubstitutionGraphEntryOf(m)
 ):<1> OtContextLimits
-fun ot_substitution_graph_entry_bytes{m:nat}(entry: !OtSubstitutionGraphEntryOf(m)):<1> llint
+fun ot_substitution_graph_entry_bytes{m:nat}(entry: !OtSubstitutionGraphEntryOf(m)):<1> MemBytes
 fun ot_substitution_graph_limits(first: OtContextLimits, second: OtContextLimits):<> OtContextLimits

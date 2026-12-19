@@ -1,5 +1,6 @@
 staload "foundation/arith.sats"
 staload "mem.sats"
+staload "foundation/mem_bytes.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
@@ -35,5 +36,5 @@ fun ot_position_graph_entries_dispose{m,n,i:nat | i <= n}(
     t: OtPositionGraphEntries(m, n, i)
 ):<1> void
 fun ot_position_graph_entry_limits{m:int}(entry: !OtPositionGraphEntry(m)):<1> OtContextLimits
-fun ot_position_graph_entry_bytes{m:nat}(entry: !OtPositionGraphEntry(m)):<1> llint
+fun ot_position_graph_entry_bytes{m:nat}(entry: !OtPositionGraphEntry(m)):<1> MemBytes
 fun ot_position_graph_limits(first: OtContextLimits, second: OtContextLimits):<> OtContextLimits
