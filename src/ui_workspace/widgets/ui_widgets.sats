@@ -64,7 +64,7 @@ datatype Axis =
       Horizontal
     | Vertical
 
-fun is_vertical(a: Axis): bool
+fun is_vertical(a: Axis):<> bool
 
 (* How a widget looks by its state: the pressed or active one wins over a hovered one. *)
 datatype WidgetLook =
@@ -72,8 +72,8 @@ datatype WidgetLook =
     | LookHover
     | LookIdle
 
-fun widget_look(active: Toggle, hover: Toggle): WidgetLook
-fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint): uint
+fun widget_look(active: Toggle, hover: Toggle):<1> WidgetLook
+fun look_color(look: WidgetLook, active: uint, hover: uint, idle: uint):<> uint
 
 (* The right side is drawn at x + w - th: the caller's x and w have a sum that fits. *)
 fun ui_draw_border
@@ -88,12 +88,20 @@ fun ui_draw_border
         ~WINDOW_Y_MAX <= h;
         y + h <= 2147483647
     }
-(r: !Rend, x: int(x), y: int(y), w: int(w), h: int(h), th: [t:pos | t <= 2] int(t), col: uint): void
-fun ui_draw_shadow(r: !Rend, x: int, y: UiIn, w: int, h: int, rad: UiPad): void
-fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: UiIn, sz: PxNat, col: uint): void
+(
+    r: !Rend,
+    x: int(x),
+    y: int(y),
+    w: int(w),
+    h: int(h),
+    th: [t:pos | t <= 2] int(t),
+    col: uint
+):<1> void
+fun ui_draw_shadow(r: !Rend, x: int, y: UiIn, w: int, h: int, rad: UiPad):<1> void
+fun ui_draw_icon(f: !Font, r: !Rend, icon: int, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void
 
-fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis): void
-fun ui_badge(f: !Font, r: !Rend, x: UiX, y: UiY, s: string, bg_col: uint, text_col: uint): void
+fun ui_divider(r: !Rend, x: int, y: int, len: int, is_vert: Axis):<1> void
+fun ui_badge(f: !Font, r: !Rend, x: UiX, y: UiY, s: string, bg_col: uint, text_col: uint):<1> void
 fun ui_button(
     f: !Font,
     r: !Rend,
@@ -104,7 +112,7 @@ fun ui_button(
     text: string,
     is_hover: Toggle,
     is_active: Toggle
-): void
+):<1> void
 fun ui_hover_label(
     f: !Font,
     r: !Rend,
@@ -114,8 +122,15 @@ fun ui_hover_label(
     h: PxNat,
     text: string,
     is_hover: Toggle
-): void
-fun ui_expander(f: !Font, r: !Rend, x: UiIn, y: UiIn, is_expanded: Toggle, is_hover: Toggle): void
+):<1> void
+fun ui_expander(
+    f: !Font,
+    r: !Rend,
+    x: UiIn,
+    y: UiIn,
+    is_expanded: Toggle,
+    is_hover: Toggle
+):<1> void
 
 (* ---- Scroll bars ---- A track of track pixels stands for total (pixels or rows), of which vis
    show. The thumb is as long as its share of the track, SCROLLBAR_MIN_THUMB at least, and its
@@ -156,7 +171,7 @@ fun ui_scroll_bar(
     scroll_pos: DocYD,
     is_hover: Toggle,
     is_dragging: Toggle
-): void
+):<1> void
 fun ui_line_edit_draw(
     f: !Font,
     r: !Rend,
@@ -169,8 +184,8 @@ fun ui_line_edit_draw(
     mark: int,
     is_focused: Toggle,
     placeholder: string
-): void
-fun ui_pane_begin(r: !Rend, x: int, y: UiIn, w: int, h: int, bg_col: uint): void
+):<1> void
+fun ui_pane_begin(r: !Rend, x: int, y: UiIn, w: int, h: int, bg_col: uint):<1> void
 fun ui_pane_draw_header(
     f: !Font,
     r: !Rend,
@@ -179,7 +194,7 @@ fun ui_pane_draw_header(
     w: PxNat,
     title: string,
     has_close: Toggle
-): void
+):<1> void
 
 fun ui_menu_bar_button(
     f: !Font,
@@ -191,7 +206,7 @@ fun ui_menu_bar_button(
     text: string,
     is_active: Toggle,
     is_hover: Toggle
-): void
+):<1> void
 fun ui_icon_button(
     f: !Font,
     r: !Rend,
@@ -203,7 +218,7 @@ fun ui_icon_button(
     h: PxNat,
     is_active: Toggle,
     is_hover: Toggle
-): void
+):<1> void
 fun ui_icon_only_button(
     f: !Font,
     r: !Rend,
@@ -213,7 +228,7 @@ fun ui_icon_only_button(
     sz: PxNat,
     is_active: Toggle,
     is_hover: Toggle
-): void
+):<1> void
 fun ui_segmented_pair(
     f: !Font,
     r: !Rend,
@@ -225,7 +240,7 @@ fun ui_segmented_pair(
     right_lbl: string,
     right_active: Toggle,
     hover_idx: int
-): void
+):<1> void
 (* The search box without its text: the frame, and the magnifier centered in the top icon_h
    pixels (the first row of a box of several). *)
 fun ui_search_input_frame(
@@ -237,10 +252,10 @@ fun ui_search_input_frame(
     h: UiLen,
     icon_h: UiLen,
     is_focused: Toggle
-): void
+):<1> void
 (* The width a ui_cell without an icon gives its label: w and depth as for ui_cell, value_w
    the width of its value text (0 without one). A wider label is cut. *)
-fun ui_cell_label_room(w: UiLen, depth: TreeDepth, value_w: PxNat): UiLenNat
+fun ui_cell_label_room(w: UiLen, depth: TreeDepth, value_w: PxNat):<> UiLenNat
 fun ui_cell(
     f: !Font,
     r: !Rend,
@@ -256,7 +271,7 @@ fun ui_cell(
     value_text: string,
     is_selected: Toggle,
     is_hover: Toggle
-): void
+):<1> void
 fun ui_loading_overlay(
     f: !Font,
     r: !Rend,
@@ -265,7 +280,7 @@ fun ui_loading_overlay(
     progress_pct: natLte(100),
     title: string,
     status_msg: string
-): void
+):<1> void
 fun ui_code_slice(
     f: !Font,
     r: !Rend,
@@ -278,9 +293,9 @@ fun ui_code_slice(
     is_active: Toggle,
     has_bp: Toggle,
     is_hover: Toggle
-): void
-fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
-fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string): void
+):<1> void
+fun ui_error_label(f: !Font, r: !Rend, x: Px, y: Px, text: string):<1> void
+fun ui_help_label(f: !Font, r: !Rend, x: Px, y: Px, text: string):<1> void
 (* The count of leading bytes of p[0, n) that fit max_w pixels; without bytes or width it is 0. *)
 fun ui_fit_str_bytes{n:int}(
     f: !Font,
@@ -288,7 +303,7 @@ fun ui_fit_str_bytes{n:int}(
     p: ptr,
     n: int(n),
     max_w: int
-): [k:nat | k == 0 || k <= n] int(k)
+):<1> [k:nat | k == 0 || k <= n] int(k)
 
 dataprop SPAN_FITS(bw:int,off:int,cw:int) =
     | {bw,off,cw:nat | off + cw <= bw} SpanFits(bw, off, cw) of ()
@@ -297,14 +312,14 @@ fun ui_inner_span{bw,pl,pr:nat}(
     bw: int(bw),
     pl: int(pl),
     pr: int(pr)
-): [off,cw:nat | off + cw <= bw] (SPAN_FITS(bw, off, cw) | int(off), int(cw))
+):<> [off,cw:nat | off + cw <= bw] (SPAN_FITS(bw, off, cw) | int(off), int(cw))
 
 (* The offset of a tw wide text in a cw wide span: its middle when centered, else the start. *)
 fun ui_align_in_span_of{cw,tw:nat | tw <= cw}(
     cw: int(cw),
     tw: int(tw),
     centered: Toggle
-): [dx:nat | dx + tw <= cw] int(dx)
+):<> [dx:nat | dx + tw <= cw] int(dx)
 
 fun ui_draw_fitted_text{x,w:int | UI_BOX(x,w)}(
     f: !Font,
@@ -318,7 +333,7 @@ fun ui_draw_fitted_text{x,w:int | UI_BOX(x,w)}(
     centered: Toggle,
     text: string,
     col: uint
-): void
+):<1> void
 
 fun ui_draw_fitted_buf{x,w:int | UI_BOX(x,w)}(
     f: !Font,
@@ -332,4 +347,4 @@ fun ui_draw_fitted_buf{x,w:int | UI_BOX(x,w)}(
     centered: Toggle,
     b: !Buf,
     col: uint
-): void
+):<1> void

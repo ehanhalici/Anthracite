@@ -44,12 +44,12 @@ in
 end
 
 (* The thumb's width: never wider than its bar, and the whole of a bar of no width. *)
-fun scroll_thumb_width{w:int}(w: int(w), wide: Toggle): [t:int | t <= w; t == w || t >= 0] int(t) =
+fn scroll_thumb_width{w:int}(w: int(w), wide: Toggle):<> [t:int | t <= w; t == w || t >= 0] int(t) =
     case+ wide of
     | On() => min(w, UI_SCROLLBAR_DRAW_WIDTH)
     | Off() => min(w, UI_SCROLLBAR_IDLE_WIDTH)
 
-fun scroll_thumb_draw_v(
+fn scroll_thumb_draw_v(
     r: !Rend,
     x: UiX,
     y: UiY,
@@ -58,7 +58,7 @@ fun scroll_thumb_draw_v(
     thumb_len: int,
     thumb_col: uint,
     wide: Toggle
-): void = let
+):<1> void = let
     val tw = scroll_thumb_width(w, wide)
     val tx = x + (w - tw - 2)
     val rad = max(1, arith_div(tw, 2))
@@ -174,7 +174,7 @@ end
 
 macdef LINE_EDIT_CARET_WIDTH_PIXELS = 2
 
-fun line_edit_selection(
+fn line_edit_selection(
     f: !Font,
     r: !Rend,
     x: UiIn,
@@ -185,7 +185,7 @@ fun line_edit_selection(
     cursor: int,
     mark: int,
     n: int
-): void = let
+):<1> void = let
     val sel_st = min(cursor, mark)
     val sel_en = max(cursor, mark)
     val x_st = (
@@ -200,7 +200,7 @@ in
 end
 
 (* How far the caret is from the start of the text, in pixels. *)
-fun line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int): PxNat = let
+fn line_edit_caret_offset(f: !Font, r: !Rend, b: !Buf, cursor: int, n: int):<1> PxNat = let
     val cur_clamped = min(cursor, n)
 in
     if igt(cur_clamped, 0) then
@@ -211,13 +211,13 @@ end
 
 (* How far left the text is drawn so the caret stays in a view of view_w pixels: nothing while
    the caret fits, else the caret sits at the right edge of the view. *)
-fun line_edit_scroll(caret_x: PxNat, view_w: UiLenPos): PxSumNat = let
+fn line_edit_scroll(caret_x: PxNat, view_w: UiLenPos):<> PxSumNat = let
     val room = view_w - LINE_EDIT_CARET_WIDTH_PIXELS
 in
     if caret_x > room then caret_x - room else 0
 end
 
-fun line_edit_draw_box(
+fn line_edit_draw_box(
     f: !Font,
     r: !Rend,
     x: UiX,
@@ -230,7 +230,7 @@ fun line_edit_draw_box(
     mark: int,
     is_focused: Toggle,
     placeholder: string
-): void = let
+):<1> void = let
     val n = buf_len(b)
     val ty = centered_at(y, h, font_line_h(f))
     (* clamp: a box narrower than its padding still gets a one-pixel view *)
@@ -335,7 +335,7 @@ implement ui_pane_draw_header(f, r, x, y, w, title, has_close) = let
 in
 end
 
-fun menu_bar_button_bg(
+fn menu_bar_button_bg(
     r: !Rend,
     x: Px,
     y: Px,
@@ -343,7 +343,7 @@ fun menu_bar_button_bg(
     h: PxNat,
     is_active: Toggle,
     is_hover: Toggle
-): void =
+):<1> void =
     if is_on(is_active) then let
         val () = rend_rect(r, x, y, w, h, col_side())
         val () = rend_rect(r, x, arith_sub(arith_add(y, h), 2), w, 2, col_accent())
@@ -362,7 +362,7 @@ in
     ui_draw_fitted_text(f, r, x, y, w, h, 8, 8, On, text, tcol)
 end
 
-fun icon_button_frame(r: !Rend, x: Px, y: Px, w: PxNat, h: PxNat, look: WidgetLook): void = let
+fn icon_button_frame(r: !Rend, x: Px, y: Px, w: PxNat, h: PxNat, look: WidgetLook):<1> void = let
     val bg = look_color(look, col_side(), col_bar(), col_bg())
     val border = look_color(look, col_accent(), col_line(), col_bg())
     val () = rend_rect(r, x, y, w, h, bg)
@@ -405,7 +405,7 @@ in
 end
 
 (* What one half of the segmented pair shows: the active half wins over a hovered one. *)
-fun draw_seg_half{x,w:int | UI_BOX(x,w)}(
+fn draw_seg_half{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     sx: int(x),
@@ -414,7 +414,7 @@ fun draw_seg_half{x,w:int | UI_BOX(x,w)}(
     sh: UiLen,
     lbl: string,
     look: WidgetLook
-): void = let
+):<1> void = let
     val () =
         case+ look of
         | LookActive() => rend_rrect(r, sx, sy, sw, sh, 5, col_surface_hi())
@@ -426,7 +426,7 @@ in
 end
 
 (* The left half's width in a segmented pair w pixels wide. *)
-fun seg_half_width{w:int}(w: int(w)): [v:pos | v == 1 || 2 * v <= w - 6] int(v) =
+fn seg_half_width{w:int}(w: int(w)):<> [v:pos | v == 1 || 2 * v <= w - 6] int(v) =
     (* clamp: a pair too narrow for two halves still draws them one pixel wide *)
     if w >= 8 then (w - 6) / 2 else 1
 
@@ -457,7 +457,10 @@ in
     draw_seg_half(f, r, rx, sy, max(1, w - 6 - hw), sh, right_lbl, right_state)
 end
 
-fun fit_step{c:nat}{i:nat | i < c}(src: !BufN(c), i: int(i)): [k:int | 1 <= k; k <= 4] int(k) = let
+fn fit_step{c:nat}{i:nat | i < c}(
+    src: !BufN(c),
+    i: int(i)
+):<1> [k:int | 1 <= k; k <= 4] int(k) = let
     val b = bufn_get(src, i)
 in
     if ilt(b, 128) then

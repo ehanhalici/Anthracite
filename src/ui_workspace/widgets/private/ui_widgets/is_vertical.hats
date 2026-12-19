@@ -21,12 +21,12 @@ macdef LOADING_TRACK_Y_OFFSET = 54
 macdef LOADING_STATUS_Y_OFFSET = 76
 
 (* A rectangle placed at an offset (dx, dy) from the origin (x, y) of the thing it is part of. *)
-fun rect_at(r: !Rend, x: UiIn, y: UiIn, dx: UiStep, dy: UiStep, w: int, h: int, col: uint): void =
+fn rect_at(r: !Rend, x: UiIn, y: UiIn, dx: UiStep, dy: UiStep, w: int, h: int, col: uint):<1> void =
     rend_rect(r, x + dx, y + dy, w, h, col)
 
 (* Where a part of the given size starts so that it is centered in room pixels from at: the part
    starts at most half the room on. *)
-fun centered_at(at: UiY, room: UiLen, size: UiLen): UiIn = at + px_half(room - size)
+fn centered_at(at: UiY, room: UiLen, size: UiLen):<1> UiIn = at + px_half(room - size)
 
 implement ui_draw_border(r, x, y, w, h, th, col) =
     if w <= 0 then
@@ -96,7 +96,7 @@ fun arrow_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, i, i, 1, sz - i - i, col)
@@ -106,7 +106,7 @@ fun arrow_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m
         ()
 
 (* The stroke width of a chevron: two pixels from a 12 pixel icon up. *)
-fun chevron_width(sz: PxNat): [t:int | 1 <= t; t <= 2] int(t) = if sz >= 12 then 2 else 1
+fn chevron_width(sz: PxNat):<> [t:int | 1 <= t; t <= 2] int(t) = if sz >= 12 then 2 else 1
 
 fun chevron_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. (
     r: !Rend,
@@ -116,7 +116,7 @@ fun chevron_right_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val t = chevron_width(sz)
@@ -135,7 +135,7 @@ fun chevron_down_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val t = chevron_width(sz)
@@ -154,7 +154,7 @@ fun arrow_down_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, i, i, sz - i - i, 1, col)
@@ -172,7 +172,7 @@ fun arrow_left_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, m - 1, i, 1, sz - i - i, col)
@@ -189,7 +189,7 @@ fun chevron_left_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, m - 1, i, 2, 2, col)
@@ -207,7 +207,7 @@ fun arrow_up_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. 
     col: uint,
     n: int(n),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, i, sz - i, sz - i - i, 1, col)
@@ -217,7 +217,7 @@ fun arrow_up_m{s,n:int | 0 <= n; 2 * n <= s; s <= PX_MAX}{m:nat | m <= n} .<m>. 
         ()
 
 (* The half-size count is the number of strokes. *)
-fun draw_arrow_right(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_arrow_right(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     if sz >= 8 then
@@ -226,7 +226,7 @@ in
         arrow_right_m(r, x, y, sz, col, n, n)
 end
 
-fun draw_arrow_down(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_arrow_down(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     if sz >= 8 then
@@ -235,7 +235,7 @@ in
         arrow_down_m(r, x, y, sz, col, n, n)
 end
 
-fun draw_arrow_left(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_arrow_left(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     if sz >= 12 then
@@ -244,13 +244,13 @@ in
         arrow_left_m(r, x, y, sz, col, n, n)
 end
 
-fun draw_arrow_up(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_arrow_up(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     arrow_up_m(r, x, y, sz, col, n, n)
 end
 
-fun draw_check(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_check(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val h2 = sz / 2
     val h3 = sz / 3
     val () = rect_at(r, x, y, 1, h2, 2, h3, col)
@@ -268,7 +268,7 @@ fun close_icon_m{s:nat | s <= PX_MAX}{m:nat | m <= s} .<m>. (
     sz: int(s),
     col: uint,
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val i = sz - m
         val () = rect_at(r, x, y, i, i, 1, 1, col)
@@ -278,17 +278,17 @@ fun close_icon_m{s:nat | s <= PX_MAX}{m:nat | m <= s} .<m>. (
     end else
         ()
 
-fun draw_close_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void =
+fn draw_close_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void =
     close_icon_m(r, x, y, sz, col, sz)
 
-fun draw_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val () = rend_rect(r, x, y, sz / 2, 2, col)
     val () = rect_at(r, x, y, 0, 2, sz, sz - 2, col)
     val () = rect_at(r, x, y, 2, 4, sz - 4, sz - 6, col_bg())
 in
 end
 
-fun draw_file_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_file_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val () = rect_at(r, x, y, 1, 0, sz - 2, sz, col)
     val () = rect_at(r, x, y, 3, 3, sz - 6, 1, col_bg())
     val () = rect_at(r, x, y, 3, 6, sz - 6, 1, col_bg())
@@ -306,7 +306,7 @@ fun slant_down_m{n:nat | n <= PX_MAX}{m:nat | m <= n} .<m>. (
     n: int(n),
     m: int(m),
     col: uint
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, dx + i, dy + i, 2, 2, col)
@@ -324,7 +324,7 @@ fun slant_up_m{n:nat | n <= PX_MAX}{m:nat | m <= n} .<m>. (
     n: int(n),
     m: int(m),
     col: uint
-): void =
+):<1> void =
     if m > 0 then let
         val i = n - m
         val () = rect_at(r, x, y, dx + i, dy - i, 2, 2, col)
@@ -333,7 +333,7 @@ fun slant_up_m{n:nat | n <= PX_MAX}{m:nat | m <= n} .<m>. (
     end else
         ()
 
-fun draw_search_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_search_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val ring = max(6, sz - 3)
     val rad = ring / 2
     val tr = col_clear()
@@ -342,7 +342,7 @@ in
     slant_down_m(r, x, y, ring - 2, ring - 2, 4, 4, col)
 end
 
-fun draw_settings_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_settings_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val mid = sz / 2
     val () = rect_at(r, x, y, 0, 2, sz, 1, col)
     val () = rect_at(r, x, y, 3, 1, 2, 3, col)
@@ -353,21 +353,21 @@ fun draw_settings_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void =
 in
 end
 
-fun draw_plus_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_plus_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val mid = sz / 2
     val () = rect_at(r, x, y, mid, 0, 1, sz, col)
     val () = rect_at(r, x, y, 0, mid, sz, 1, col)
 in
 end
 
-fun draw_split_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_split_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
     val () = rend_rrect_ex(r, x, y, sz, sz, 2, 2, 2, 2, tr, tr, 1, col, 1)
     val () = rect_at(r, x, y, sz / 2, 1, 1, sz - 2, col)
 in
 end
 
-fun draw_sidebar_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_sidebar_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
     val h = max(6, sz - 2)
     val divider = max(4, sz / 3)
@@ -379,7 +379,7 @@ in
     rect_at(r, x, y, 2, 8, line_w, 1, col)
 end
 
-fun draw_edit_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_edit_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
     (* the pencil's strokes *)
     val steps = max(4, sz - 5)
@@ -389,7 +389,7 @@ in
     rect_at(r, x, y, 2, sz - 3, 2, 1, col)
 end
 
-fun draw_eye_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_eye_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
     val eh = max(6, sz / 2)
     val rad = eh / 2
@@ -402,7 +402,7 @@ in
 end
 
 (* An outlined folder with a plus inside: it sits on any background. *)
-fun draw_new_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_new_folder_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val tr = col_clear()
     val body_h = max(6, sz - 3)
     val mid_x = sz / 2
@@ -415,7 +415,7 @@ in
 end
 
 (* An upward arrow beside three lines of growing length. *)
-fun draw_sort_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_sort_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val room = max(4, sz - 8)
     val () = rect_at(r, x, y, 3, 1, 1, sz - 2, col)
     val () = rect_at(r, x, y, 2, 2, 3, 1, col)
@@ -427,7 +427,7 @@ in
 end
 
 (* A thin tick, two strokes: down to the right, then up to the right (the menu mark). *)
-fun draw_tick_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_tick_icon(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     (* the short stroke: a third of the size, at least 3 *)
     val short = max(3, sz / 3)
     val foot_y = sz - 3
@@ -439,7 +439,7 @@ in
         ()
 end
 
-fun draw_chevron_thin_r(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint): void = let
+fn draw_chevron_thin_r(r: !Rend, x: UiIn, y: UiIn, sz: PxNat, col: uint):<1> void = let
     val n = sz / 2
 in
     chevron_right_m(r, x, y, sz, col, n, n)

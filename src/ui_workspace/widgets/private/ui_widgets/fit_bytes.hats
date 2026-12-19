@@ -11,7 +11,7 @@ fun fit_bytes_m{c:nat | c <= SZ_MAX}{i,n:int | 0 <= i; i <= n; n <= c} .<n-i>. (
     max_w: int,
     i: int(i),
     last_fit: [l:nat | l <= n] int(l)
-): [k:nat | k <= n] int(k) =
+):<1> [k:nat | k <= n] int(k) =
     if i < n then let
         val e = i + fit_step(src, i)
     in
@@ -31,14 +31,14 @@ fun fit_bytes_m{c:nat | c <= SZ_MAX}{i,n:int | 0 <= i; i <= n; n <= c} .<n-i>. (
         last_fit
 
 (* The copy was made for n bytes; bufn_reserve states n <= capacity as a static index. *)
-fun fit_in_copy{n:nat}(
+fn fit_in_copy{n:nat}(
     f: !Font,
     r: !Rend,
     p: ptr,
     copy: &Buf >> _,
     n: int(n),
     max_w: int
-): [k:nat | k <= n] int(k) = let
+):<1> [k:nat | k <= n] int(k) = let
     val () = buf_index_var(copy)
     val () = bufn_reserve(copy, n)
     val fit = fit_bytes_m(f, r, p, copy, n, max_w, 0, 0)
@@ -81,7 +81,7 @@ implement ui_align_in_span_of(cw, tw, centered) =
 
 (* The n bytes at p drawn in a cw wide span from cx: whole when they fit, else cut with an ellipsis,
    or only cut when even the ellipsis has no room. *)
-fun ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
+fn ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
     f: !Font,
     r: !Rend,
     cx: int(x),
@@ -91,7 +91,7 @@ fun ui_draw_in_span{x:int}{cw:nat | UI_BOX(x,cw)}(
     p: ptr,
     n: Int,
     col: uint
-): void = let
+):<1> void = let
     val tw_n = font_width(f, r, p, n)
 in
     if tw_n <= cw then let
@@ -122,7 +122,7 @@ in
 end
 
 (* A box of no width or height, or no text, draws nothing. *)
-fun ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
+fn ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
     f: !Font,
     r: !Rend,
     bx: int(x),
@@ -135,7 +135,7 @@ fun ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
     p: ptr,
     n: Int,
     col: uint
-): void =
+):<1> void =
     if bw > 0 then let
         val (pf_span | off, cw) = ui_inner_span(bw, pad_l, pad_r)
         prval SpanFits() = pf_span
@@ -172,7 +172,7 @@ implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text
 implement ui_draw_fitted_buf(f, r, bx, by, bw, bh, pad_l, pad_r, centered, b, col) =
     ui_draw_fitted_raw(f, r, bx, by, bw, bh, pad_l, pad_r, centered, buf_ptr(b), buf_len(b), col)
 
-fun ui_cell_bg(
+fn ui_cell_bg(
     r: !Rend,
     x: UiX,
     y: UiY,
@@ -180,7 +180,7 @@ fun ui_cell_bg(
     h: UiLen,
     is_selected: Toggle,
     is_hover: Toggle
-): void = let
+):<1> void = let
     val pad_h = max(1, h - 4)
 in
     if is_on(is_selected) then
@@ -199,25 +199,25 @@ typedef CellLead = [v:nat | v <= CELL_LEAD_MAX] int(v)
 macdef CELL_EXPANDER_WIDTH = 16
 macdef CELL_ICON_WIDTH = 18
 
-fun cell_indent{d:nat | d <= TREE_DEPTH_MAX}(depth: int(d)): int(8 + 22 * d) =
+fn cell_indent{d:nat | d <= TREE_DEPTH_MAX}(depth: int(d)):<> int(8 + 22 * d) =
     8 + UI_TREE_INDENT_PIXELS * depth
 
 (* Room kept at a cell's right edge: its value and a gap, or the plain margin without a value. *)
-fun cell_reserve(value_w: PxNat): PxSumNat = if value_w > 0 then value_w + 14 else 6
+fn cell_reserve(value_w: PxNat):<> PxSumNat = if value_w > 0 then value_w + 14 else 6
 
 (* The room between the parts on the left and what is kept on the right. *)
-fun cell_room{w,l:int | ~UI_PX_MAX <= w; w <= UI_PX_MAX; 0 <= l; l <= CELL_LEAD_MAX}(
+fn cell_room{w,l:int | ~UI_PX_MAX <= w; w <= UI_PX_MAX; 0 <= l; l <= CELL_LEAD_MAX}(
     w: int(w),
     lead: int(l),
     value_w: PxNat
-): [v:nat | v == 0 || l + v <= w] int(v) =
+):<> [v:nat | v == 0 || l + v <= w] int(v) =
     (* clamp: a cell narrower than its indent, icon and value leaves no label room *)
     max(0, w - lead - cell_reserve(value_w))
 
 implement ui_cell_label_room(w, depth, value_w) =
     cell_room(w, cell_indent(depth) + CELL_EXPANDER_WIDTH, value_w)
 
-fun ui_cell_value(
+fn ui_cell_value(
     f: !Font,
     r: !Rend,
     x: UiX,
@@ -227,7 +227,7 @@ fun ui_cell_value(
     lead: CellLead,
     value_text: string,
     value_w: PxNat
-): void = let
+):<1> void = let
     val left = max(lead, w - (value_w + 12))
     (* clamp: a cell narrower than its indent leaves no value room; the box is empty *)
     val bw = max(0, w - left)
@@ -243,7 +243,7 @@ fun draw_cell_guides_m{e:nat | e <= TREE_DEPTH_MAX}{m:nat | m <= e} .<m>. (
     h: UiLen,
     depth: int(e),
     m: int(m)
-): void =
+):<1> void =
     if m > 0 then let
         val () =
             rect_at(r, x, y, 12 + UI_TREE_INDENT_PIXELS * (depth - m), 0, 1, h, col_tree_guide())
@@ -322,7 +322,7 @@ in
         ()
 end
 
-fun ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: natLte(100)): void = let
+fn ui_loading_track(r: !Rend, mx: UiIn, my: UiIn, progress_pct: natLte(100)):<1> void = let
     val track_x = arith_add(mx, LOADING_MARGIN)
     val track_y = arith_add(my, LOADING_TRACK_Y_OFFSET)
     val track_w = LOADING_MODAL_WIDTH - LOADING_MARGIN * 2
@@ -382,7 +382,7 @@ end
 macdef CODE_GUTTER_WIDTH = 44
 macdef CODE_BP_DOT_SIZE = 8
 
-fun format_line_num(n: int, b: &Buf >> Buf): void = let
+fn format_line_num(n: int, b: &Buf >> Buf):<1> void = let
     val () = buffer_clear(b)
     val s0 =
         if ilt(n, 10) then
@@ -398,7 +398,7 @@ fun format_line_num(n: int, b: &Buf >> Buf): void = let
 in
 end
 
-fun code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle): void =
+fn code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle):<1> void =
     if is_on(has_bp) then let
         val dot_sz = CODE_BP_DOT_SIZE
         val dot_y = centered_at(y, h, dot_sz)
@@ -407,7 +407,7 @@ fun code_breakpoint_dot(r: !Rend, x: Px, y: Px, h: PxNat, has_bp: Toggle): void 
     end else
         ()
 
-fun code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int): void = let
+fn code_draw_line_num(f: !Font, r: !Rend, x: Px, y: Px, h: PxNat, line_num: int):<1> void = let
     var num_b = buf_make(CODE_DRAW_LINE_NUM_NUM_B_INITIAL_BYTES)
     val () = format_line_num(line_num, num_b)
     val num_len = buf_len(num_b)
