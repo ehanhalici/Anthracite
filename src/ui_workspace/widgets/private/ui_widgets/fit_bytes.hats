@@ -165,7 +165,7 @@ implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text
         pad_r,
         centered,
         c_str_ptr(text),
-        airlock_int(c_strlen(text)),
+        strlen_sz(text),
         col
     )
 
@@ -305,7 +305,7 @@ implement ui_cell(
             col_white()
         else
             col_text()
-    val vlen = c_strlen(value_text)
+    val vlen = strlen_sz(value_text)
     val has_value = igt(vlen, 0)
     val vw = (
         if has_value then

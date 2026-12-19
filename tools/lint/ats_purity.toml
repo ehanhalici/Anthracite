@@ -310,7 +310,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/results" = 3
 "src/ui_workspace/common" = 2
 "src/ui_workspace/tabs" = 1
-"src/ui_workspace/widgets" = 1
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]

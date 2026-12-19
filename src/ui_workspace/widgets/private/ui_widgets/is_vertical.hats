@@ -496,7 +496,7 @@ implement ui_divider(r, x, y, len, is_vert) =
         rend_rect(r, x, y, len, 1, col_line())
 
 implement ui_badge(f, r, x, y, s, bg_col, text_col) = let
-    val n = c_strlen(s)
+    val n = strlen_sz(s)
     val tw = font_width(f, r, c_str_ptr(s), n)
     val bw = arith_add(tw, 14)
     val bh = font_line_h(f) + 2
