@@ -954,6 +954,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `core_platform`, `os`, `main.dats`, `effect`, `core_render`) başka (c) yok (`main.dats` kilit
   soneki dize sabiti: `string(14)`, (a)).
 
+- **`c_strlen` tipli uzunluk yüzü (kullanıcı kararı 2026-12-19):** `c_strlen`'in düz `int` dönüşü yerine
+  uzunluk `size_t` olarak okunur ve `SZ_MAX` ile karşılaştırılır; sınırı aşan dize görünür biçimde reddedilir
+  (günlük satırı + çağıranın ret yolu), sığan uzunluk tipte `[n:nat | n <= SZ_MAX] int(n)` döner. Yeni C değer
+  güveni yok: C yalnız `strlen`'i verir, sınır ATS tarafında sınanır. Ulaşılabilir girdide davranış aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
