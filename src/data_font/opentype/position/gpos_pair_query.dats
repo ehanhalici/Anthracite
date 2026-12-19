@@ -5,6 +5,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "foundation/arith.sats"
+#include "foundation/arith_strict.hats"
 #include "foundation/mul_wide.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -20,7 +21,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 
 (* The search of the set is a proven read: the set was bound to the first m bytes of the image once, at parse. *)
-fn explicit_in{nb,m,n,r:nat | m <= nb}(
+fn explicit_in{nb,m,n,r:nat | m <= nb; r <= SZ_MAX}(
     b: !BufN(nb),
     info: GposPairInfoOf(m, n),
     sets: !GposPairTable(m, n, r),
@@ -60,7 +61,7 @@ end
 
 (* The row of a class pair is (c1*secondCount+c2)*2, a product of the font's class values; the
    class tables were validated against the counts at parse and the row is checked once per query. *)
-fn classes{n:nat}(
+fn classes{n:nat | n <= SZ_MAX}(
     cache: !OtValueCache(n, n),
     row: [i:int] int(i),
     progress: GposPairProgress

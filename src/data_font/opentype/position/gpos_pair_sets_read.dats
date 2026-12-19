@@ -16,7 +16,7 @@ staload "data_font/opentype/position/gpos_pair_work.sats"
 
 (* One PairSet: its record count, then count records of a glyph word and the two values. The set
    ends at the floor of its records, inside the set; the rows it adds to the cache are two for each
-   record (the work budget bounds the total). *)
+   record: the total is within the rows the work budget holds (the capacity test of the sum). *)
 fun append
     {bn,o,l,so,sl,n,i,x,y:nat |
         bn <= SZ_MAX;
@@ -37,13 +37,13 @@ fun append
     f: GposPairFormatOf(x, y),
     glyphs: int,
     cache: GposPairSets(n, i),
-    total: Nat
+    total: OtValueRows
 ):<1> GposPairSetRead(n) = let
     val count = ot_u16_at(b, set, 0)
     val stride = f.stride + 2
     val (pf | rows) = arith_mul_bounded{65535,34}(count, stride)
     prval () = mul_nat_nat_nat(pf)
-    val next = gpos_pair_total_next(total, count)
+    val next = total + 2 * count
     val floor = 2 + rows
 in
     if floor > set.length then let
@@ -81,7 +81,7 @@ and fill
     f: GposPairFormatOf(x, y),
     glyphs: int,
     cache: GposPairSets(n, i),
-    total: Nat
+    total: OtValueRows
 ):<1> GposPairSetRead(n) = let
     val count = gpos_pair_sets_count(cache)
     and index = gpos_pair_sets_filled(cache)

@@ -48,6 +48,18 @@ fun queries{n:nat} .<n>. (n: int(n), b: !Buf, t: !TestPair, i: int, acc: Nat): N
         queries(n - 1, b, t, (i + 1), (acc + test_miss(ok)))
     end
 
+(* The value rows the work budget holds (OT_VALUE_ROWS_MAX in gpos_value_cache_types.sats) are the
+   budget in bytes over the 176-byte row of OtValueInfo, an exact quotient: the limit follows the
+   layout. *)
+fun row_limit(): Nat =
+    if sizeof<OtValueInfo> = i2sz(176)
+        andalso g0uint_div_size(i2sz(OT_WORK_BUDGET), sizeof<OtValueInfo>)
+            = i2sz(OT_VALUE_ROWS_LIMIT)
+    then
+        0
+    else
+        1
+
 implement gpos_pair_test_stress() = let
     val b = fixture()
     val errors = (
@@ -62,5 +74,5 @@ implement gpos_pair_test_stress() = let
     ): Nat
     val () = buf_free(b)
 in
-    errors
+    errors + row_limit()
 end

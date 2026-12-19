@@ -17,7 +17,7 @@ typedef GposLigatureGroup = [p:nat | 2 + 2 * p <= SZ_MAX] @{
 
 vtypedef GposLigatureGroups(n:int,i:int) = OtFilledTable(GposLigatureGroup, n, i)
 
-typedef AnchorTotal = [t:nat | t <= I32_MAX] int(t)
+typedef AnchorTotal = [t:nat | t <= OT_ANCHOR_SLOTS_MAX] int(t)
 
 (* The groups and their anchor total: a sum of natural counts that the capacity test accepted
    after every group, so a natural by the type. *)

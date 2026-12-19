@@ -13,12 +13,15 @@ staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_value_cache_types.sats"
 staload "data_font/opentype/position/gpos_value_cache.sats"
 
-(* The rows fit the work budget in bytes: the limit is a count of rows, an exact quotient (an
-   unsigned division does not overflow). *)
-implement ot_value_cache_capacity(count) =
-    count >= 0
-        andalso g0int2uint_int_size(count)
-            <= g0uint_div_size(g0int2uint_int_size(OT_WORK_BUDGET), sizeof<OtValueInfo>)
+(* The rows fit the work budget in bytes: the limit is a count of rows, OT_VALUE_ROWS_LIMIT (the
+   exact quotient of the budget by the row size, tested in gpos_pair_stress_cases). *)
+implement ot_value_cache_capacity{c}(count) =
+    if count < 0 then
+        false
+    else if count <= OT_VALUE_ROWS_LIMIT then
+        true
+    else
+        false
 
 implement ot_value_cache_make(count) = ot_filled_table_make<OtValueInfo>(count, ot_value_zero())
 

@@ -4,8 +4,10 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 
 fun ot_anchor_missing():<> OtAnchorSlot
-(* A count the work budget holds is never negative: an accepted count is a natural by the type. *)
-fun ot_anchor_cache_capacity{c:int}(count: int(c)):<> [r:bool | ~r || c >= 0] bool(r)
+(* A count the work budget holds is a natural within OT_ANCHOR_SLOTS_MAX, by the type. *)
+fun ot_anchor_cache_capacity{c:int}(
+    count: int(c)
+):<> [r:bool | ~r || (0 <= c && c <= OT_ANCHOR_SLOTS_MAX)] bool(r)
 (* A floor the caller does not bound: one inside the parent is accepted, any other is the bounds
    error. Only the conformance tests call it (they hold the floor as a plain int). *)
 fun ot_anchor_slot_parse{r:int}(
@@ -23,7 +25,7 @@ fun ot_anchor_slot_parse_at{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}{r
     floor: int(f),
     presence: OtAnchorPresence
 ):<1> OtAnchorSlotRead
-fun ot_anchor_cache_make{n:nat}(count: int(n)):<1> OtAnchorCache(n, 0)
+fun ot_anchor_cache_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> OtAnchorCache(n, 0)
 fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(n)
 fun ot_anchor_cache_filled{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(i)
 fun ot_anchor_cache_append{n,i:nat | i < n}(

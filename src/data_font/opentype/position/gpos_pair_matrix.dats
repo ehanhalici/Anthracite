@@ -35,6 +35,7 @@ fun cells
         a <= fl;
         fl <= l;
         k <= q;
+        2 * q <= SZ_MAX;
         x <= 16;
         y <= 16
     }

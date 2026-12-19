@@ -9,6 +9,7 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
+staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "font/opentype/tables/opentype_fixture.sats"
 staload "font/opentype/position/gpos_value_contracts.sats"
 
@@ -68,7 +69,20 @@ in
     errors
 end
 
+(* The anchor slots the work budget holds (OT_ANCHOR_SLOTS_MAX in gpos_anchor_cache_types.sats) are
+   the budget in bytes over the 112-byte slot of OtAnchorSlot, an exact quotient: the limit follows
+   the layout. *)
+fun slot_limit(): Nat =
+    if sizeof<OtAnchorSlot> = i2sz(112)
+        andalso g0uint_div_size(i2sz(OT_WORK_BUDGET), sizeof<OtAnchorSlot>)
+            = i2sz(OT_ANCHOR_SLOTS_LIMIT)
+    then
+        0
+    else
+        1
+
 implement gpos_test_anchors() =
-    check("0001 8000 7FFF", AnchorCoordinates(), 0)
+    slot_limit()
+        + check("0001 8000 7FFF", AnchorCoordinates(), 0)
         + check("0002 8000 7FFF FFFF", AnchorContour(), WORD16_MAX_VALUE)
         + check("0003 8000 7FFF 000A 0012 0005 0006 0001 B000 FFFF FFFE 8000", AnchorDevices(), 0)

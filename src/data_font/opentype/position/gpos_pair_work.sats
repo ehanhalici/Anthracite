@@ -58,9 +58,6 @@ fun gpos_pair_matrix
     cells: int(q),
     floor: int(fl)
 ):<1> GposPairBoundRead(m)
-(* The value-row total after one more set of count records: the one sum of the sets' row total, which
-   no type bounds (the capacity test that follows is a run-time one), so it stays checked. *)
-fun gpos_pair_total_next(total: Nat, count: natLte(65535)):<> Nat
 fun gpos_pair_set_glyphs{bn,o,l,c,z:nat | o + l <= bn; o + l <= SZ_MAX; z <= 34}(
     b: !BufN(bn),
     s: OtSpanAt(o, l),
@@ -74,7 +71,7 @@ fun gpos_pair_set_values{bn,n,i:nat | i <= n}(
     f: GposPairFormat,
     cache: OtValueCache(n, i)
 ):<1> GposPairPartial(n)
-fun gpos_pair_set_ingest{bn,im,n,m:nat | im <= bn; im <= SZ_MAX}(
+fun gpos_pair_set_ingest{bn,im,n,m:nat | im <= bn; im <= SZ_MAX; m <= SZ_MAX}(
     b: !BufN(bn),
     image: int(im),
     info: GposPairInfoOf(im, n),
@@ -95,7 +92,7 @@ fun gpos_pair_search
     count: int(c)
 ):<1> [i:int | ~1 <= i; i < c] int(i)
 fun gpos_pair_missing():<> GposPairView
-fun gpos_pair_view{n,i:nat | i + 1 < n}(
+fun gpos_pair_view{n,i:nat | i + 1 < n; n <= SZ_MAX}(
     cache: !OtValueCache(n, n),
     index: int(i),
     progress: GposPairProgress

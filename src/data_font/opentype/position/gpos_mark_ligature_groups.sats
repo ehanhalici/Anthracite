@@ -1,8 +1,9 @@
 staload "mem.sats"
+staload "foundation/arith.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 
-fun gpos_ligature_groups_make{n:nat}(count: int(n)):<1> GposLigatureGroups(n, 0)
+fun gpos_ligature_groups_make{n:nat | n <= SZ_MAX}(count: int(n)):<1> GposLigatureGroups(n, 0)
 fun gpos_ligature_groups_count{n,i:nat}(groups: !GposLigatureGroups(n, i)):<> int(n)
 fun gpos_ligature_groups_filled{n,i:nat}(groups: !GposLigatureGroups(n, i)):<> int(i)
 fun gpos_ligature_groups_append{n,i:nat | i < n}(

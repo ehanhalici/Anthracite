@@ -26,7 +26,7 @@ fun gpos_ligature_group_anchors{bn,n,i:nat | i <= n}(
     group: GposLigatureGroup,
     cache: OtAnchorCache(n, i)
 ):<1> GposLigatureAnchorPartial(n)
-fun gpos_ligature_anchors{bn,m,a,g,t:nat | m <= bn}(
+fun gpos_ligature_anchors{bn,m,a,g,t:nat | m <= bn; t <= SZ_MAX}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g),
     marks: OtAnchorCache(a, a),

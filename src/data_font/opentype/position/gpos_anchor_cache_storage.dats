@@ -13,14 +13,12 @@ staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 
-(* The slots fit the work budget in bytes: the limit is a count of slots, an exact quotient (an
-   unsigned division does not overflow). *)
+(* The slots fit the work budget in bytes: the limit is a count of slots, OT_ANCHOR_SLOTS_LIMIT (the
+   exact quotient of the budget by the slot size, tested in gpos_anchor_cases). *)
 implement ot_anchor_cache_capacity{c}(count) =
     if count < 0 then
         false
-    else if g0int2uint_int_size(count)
-        <= g0uint_div_size(g0int2uint_int_size(OT_WORK_BUDGET), sizeof<OtAnchorSlot>)
-    then
+    else if count <= OT_ANCHOR_SLOTS_LIMIT then
         true
     else
         false

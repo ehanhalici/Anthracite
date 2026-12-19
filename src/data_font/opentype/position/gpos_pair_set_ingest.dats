@@ -27,7 +27,7 @@ in
     PairBoundRejected(ot_error(OtReference(), info.span))
 end
 
-fn complete{im,n,m,j:nat | j <= m}(
+fn complete{im,n,m,j:nat | j <= m; m <= SZ_MAX}(
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
     table: GposPairTable(im, n, m),
@@ -45,7 +45,7 @@ fn complete{im,n,m,j:nat | j <= m}(
    is tested against the rows first so that the sum is never formed past them. The set's span is bound
    to the image here too (once per set, at parse): the search of a set at query time reads it with no
    comparison. *)
-fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; i < n} .<n-i,0>. (
+fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; m <= SZ_MAX; i < n} .<n-i,0>. (
     index: int(i),
     b: !BufN(bn),
     image: int(im),
@@ -74,7 +74,7 @@ in
     end else
         reject(info, sets, table, cache)
 end
-and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m} .<n-i,1>. (
+and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m; m <= SZ_MAX} .<n-i,1>. (
     index: int(i),
     b: !BufN(bn),
     image: int(im),

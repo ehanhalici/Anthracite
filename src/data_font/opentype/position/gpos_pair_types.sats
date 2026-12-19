@@ -35,7 +35,7 @@ typedef GposPairSet = @{
 vtypedef GposPairSets(n:int,i:int) = OtFilledTable(GposPairSet, n, i)
 
 datavtype GposPairSetRead(n:int) =
-    | PairSetsAccepted(n) of (GposPairSets(n, n), Nat)
+    | PairSetsAccepted(n) of (GposPairSets(n, n), OtValueRows)
     | PairSetsRejected(n) of OtError
 
 (* A checked set lies in the first m bytes of the image it was parsed from and owns the value rows
@@ -79,12 +79,12 @@ typedef GposPairInfo(m:int) = [t:nat] GposPairInfoOf(m, t)
 
 (* The subtable bound to the first m bytes of its image. *)
 datavtype GposPairsOf(m:int) =
-    | {n,r:nat} PairGlyphsAt(m) of (
+    | {n,r:nat | r <= SZ_MAX} PairGlyphsAt(m) of (
           GposPairInfoOf(m, n),
           GposPairTable(m, n, r),
           OtValueCache(r, r)
       )
-    | {n:nat} PairClassesAt(m) of (GposPairInfo(m), OtValueCache(n, n))
+    | {n:nat | n <= SZ_MAX} PairClassesAt(m) of (GposPairInfo(m), OtValueCache(n, n))
     | PairNoOpClassesAt(m) of GposPairInfo(m)
 
 datavtype GposPairBoundRead(m:int) =
