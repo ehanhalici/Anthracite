@@ -335,7 +335,7 @@ fun scan_atlas_rows
 (* The rounded size is the one value of a box side that enters as a plain int: parsed once into its
    range, then 2 more than it, held to 2 .. 254 (the clamp of max(2, min(254, size + 2))). *)
 implement glyph_box_side(d) = let
-    val size = airlock_int(iround(d))
+    val size = int_of_llint(llint_of_any_int(iround(d)))
 in
     if size < 0 then
         2

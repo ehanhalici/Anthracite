@@ -14,7 +14,7 @@ staload "data_font/resources/font_registry.sats"
 (* The stored counter starts at 0 and only ever holds ids this function returned, so it is never
    negative; a negative value is rejected visibly and numbering restarts at 1. *)
 fn next_id(current: int):<1> [n:pos] int(n) = let
-    val c = airlock_int(current)
+    val c = int_of_llint(llint_of_any_int(current))
 in
     if c >= SIGNED_INT_MAX_VALUE then
         1

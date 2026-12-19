@@ -60,12 +60,15 @@ fun atlas_sum_rows
         atlas_sum_rows(left - 1, f, x, y, w, h, row + 1, acc + acc2)
     end
 
+(* A side of the glyph box as the plain int the glyph metrics hold, read once as a 32-bit int. *)
+fn box_side(v: int):<> I32 = int_of_llint(llint_of_any_int(v))
+
 (* The box is parsed once; one that leaves the atlas sums to 0. *)
 fn atlas_sum(f: !Font, x0: int, y0: int, w0: int, h0: int):<> int = let
-    val x = airlock_int(x0)
-    and y = airlock_int(y0)
-    and w = airlock_int(w0)
-    and h = airlock_int(h0)
+    val x = box_side(x0)
+    and y = box_side(y0)
+    and w = box_side(w0)
+    and h = box_side(h0)
 in
     if x < 0 then
         0

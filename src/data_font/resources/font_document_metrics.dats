@@ -12,7 +12,7 @@ staload "data_font/text/font_text.sats"
 implement font_document_line_height(f, minimum) = let
     val metrics = font_document_metrics(f)
     val height = metrics.height
-    val floor = airlock_int(minimum)
+    val floor = int_of_llint(llint_of_any_int(minimum))
 in
     if floor > height then floor else height
 end

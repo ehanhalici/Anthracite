@@ -21,7 +21,7 @@ in
 end
 
 implement embedded_font_count() = let
-    val n = airlock_int(embedded_total_c())
+    val n = int_of_llint(llint_of_any_int(embedded_total_c()))
 in
     if n < 0 then
         count_refused()
@@ -54,7 +54,7 @@ fun find_from{n,i:nat | i + n <= EMBEDDED_FONTS_MAX} .<n>. (
 implement embedded_font_find(face_ref) = find_from(embedded_font_count(), face_ref, 0)
 
 fn copy_face(index: int):<1> TextFileResult = let
-    val size = airlock_int(embedded_bytes_at_c(index))
+    val size = int_of_llint(llint_of_any_int(embedded_bytes_at_c(index)))
 in
     if size >= 0 then let
         var image = buf_make(size)

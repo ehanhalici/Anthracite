@@ -24,7 +24,7 @@ end
 (* The process-wide counter starts at 0 and counts up; it goes negative only after 2^31 loads. That
    is rejected visibly and the id reads 0 (no source recorded), never a stale positive one. *)
 fun next_source_id():<1> [n:nat] int(n) = let
-    val v = airlock_int(font_source_next())
+    val v = int_of_llint(llint_of_any_int(font_source_next()))
 in
     if v >= 0 then
         v

@@ -128,7 +128,7 @@ fn configured_px{i:int}(p: int(i)):<> [n:int | 8 <= n; n <= 80] int(n) =
 
 (* The configured or zoomed size is parsed once, here. *)
 implement font_set_px(f, px0) = let
-    val px = configured_px(airlock_int(px0))
+    val px = configured_px(int_of_llint(llint_of_any_int(px0)))
 in
     if font_get_px(f) = px then
         ()
