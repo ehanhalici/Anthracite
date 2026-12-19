@@ -569,7 +569,9 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
   `event=int_overflow status=failed op=... a=... b=...` yazar ve `abort()`
   eder; sarmalama sessizce olmaz. Kasıtlı mod-2^n aritmetiği 64 bitte
   hesaplanıp `airlock_i32` ile daraltılmalı ya da işaretsiz türde yazılmalıdır.
-  Sözleşme testi: `int_overflow_abort`.
+  Sözleşme testleri: `int_overflow_abort` artık bir derleme reddi testidir (kanıtlı dosyada taşan
+  toplama, çarpma ve `INT_MIN / -1` patsopt'ta reddedilir: `tests/memory/int_overflow_reject_*.dats`);
+  `int_overflow_contracts` aynı işlemlerin sığdığı uçta UBSan altında tam hesaplandığını sınar.
 - **Kanıtlı aritmetik (geçiş):** `#include "foundation/arith_strict.hats"` içeren dosyada
   `int` üzerindeki `+ - * / %` ve tekli `~`, `foundation/arith.sats`'ın kanıtlı işlemleridir:
   sonucun int32'ye sığdığı (`ADD_FITS`, `SUB_FITS`, `MUL_FITS`; çarpanlardan biri sabit),

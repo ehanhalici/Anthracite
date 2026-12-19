@@ -151,7 +151,9 @@ saf ve tipte kanıtlıdır.
 
 ## 5. Sayaç kuralları
 
-Sayaçlar dizin başına dondurulmuştur ve yalnız iner. Bir sayaç düşünce lint "tabloyu indir" der. Gerçek
+Sayaçlar dizin başına dondurulmuştur ve yalnız iner. Bir sayaç düşünce lint "tabloyu indir" der; 0'a
+inen satır silinir ("0'da durdur": satırı silinmiş dizinde kalıp geri gelemez, 0 yazılı satır lint
+hatasıdır). `tcb.toml` donuktur: yalnız silme ve yeniden ifade. Gerçek
 değer şu komutlarla alınır:
 - `python3 tools/lint/ats_purity.py --freeze TABLO`
 - `python3 tools/lint/c_arith.py --build-dir build --freeze`
@@ -171,6 +173,7 @@ değer şu komutlarla alınır:
 | ATS034 | `range_copies` | Sessiz kırpan C aralık kopyaları |
 | ATS035 | — | Tablo ya da muafiyet büyümesi commit'i durdurur |
 | ATS036 | `ignored_signals` | Atılan sonuç; hata kurucusunun sabite çevrilmesi |
+| ATS038 | `unannotated_effects` | Saf çekirdekte etki açıklaması olmayan `fun`/`fn` bildirimi (`:<>`, adlı etki ya da `:<1>`) |
 | ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
 | C-ARITH | `checked_calls` | Üretilmiş C'de sınamalı aritmetik çağrısı |
 
