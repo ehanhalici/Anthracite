@@ -22,13 +22,20 @@ in
         false
 end
 
+(* The stack starts with min(maximum, 64) frames: a maximum below 65 is its own size, a larger one 64. *)
+fn started{k:int | ~1 <= k; k < 65}(first: int(k), maximum: int):<1> GlyphSubstitutionStack =
+    if first > 0 then
+        sized(first, maximum)
+    else
+        sized(64, maximum)
+
 implement glyph_substitution_stack_make(maximum) =
     if ilt(maximum, 1) then
         sized(1, 0)
     else if not(admitted(maximum)) then
         sized(1, 0)
     else
-        sized(airlock_pos(min(maximum, 64)), maximum)
+        started(glyph_substitution_index_below(65, maximum), maximum)
 
 (* A depth of the stack of n frames: present, with its proven row, or absent. *)
 typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)] @{
@@ -36,13 +43,11 @@ typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)]
     at = int(i)
 }
 
-(* The one gate of a plain depth into the rows: negative or past the last frame is absent. *)
+(* A plain depth into the rows: negative or past the last frame is absent. *)
 fn slot{n:nat}(n: int(n), index: int):<> Slot(n) = let
-    val k = airlock_int(index)
+    val k = glyph_substitution_index_below(n, index)
 in
-    if k < 0 then
-        @{present = false, at = 0}
-    else if k < n then
+    if k >= 0 then
         @{present = true, at = k}
     else
         @{present = false, at = 0}

@@ -82,6 +82,12 @@ fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphSubstitutionStep
+(* The one gate of a plain index (a lookup id into the n graph entries, a stack depth or size) below a proven
+   bound n: the index, or ~1 when it is negative or not below n. *)
+fun glyph_substitution_index_below{n:nat}(
+    count: int(n),
+    index: int
+):<> [k:int | ~1 <= k; k < n] int(k)
 (* True when lookup is a chain-context lookup none of whose subtables can open at the present glyph
    of current (ot_context_may_start_at): glyph_substitution_step there answers "unchanged", whatever the
    lookup flags, so a walk may pass the glyph without entering a frame. False in every other case. *)

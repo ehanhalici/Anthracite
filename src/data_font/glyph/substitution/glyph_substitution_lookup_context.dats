@@ -226,11 +226,9 @@ fn lookup_closed{nb,im,n:nat | im <= nb}(
     glyph: int
 ):<1> bool = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
-    val l = airlock_int(lookup)
+    val l = glyph_substitution_index_below(count, lookup)
 in
     if l < 0 then
-        false
-    else if l >= count then
         false
     else let
         var loan: OtSubstitutionGraphEntryOf(im) = SubstitutionGraphVacant()

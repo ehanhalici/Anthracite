@@ -110,6 +110,12 @@ in
     end
 end
 
+implement glyph_substitution_index_below(count, index) = let
+    val l = airlock_int(index)
+in
+    if l < 0 then ~1 else if l >= count then ~1 else l
+end
+
 implement glyph_substitution_step{nb,im,n}{c,d}{q}{gm}(
     b,
     entries,
@@ -130,11 +136,9 @@ implement glyph_substitution_step{nb,im,n}{c,d}{q}{gm}(
 ) = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
     val current = glyph_run_query(run, node)
-    val l = airlock_int(lookup)
+    val l = glyph_substitution_index_below(count, lookup)
 in
     if l < 0 then
-        glyph_substitution_fault(GlyphPassReference())
-    else if l >= count then
         glyph_substitution_fault(GlyphPassReference())
     else if not(present(current.kind)) then
         glyph_substitution_fault(GlyphPassReference())

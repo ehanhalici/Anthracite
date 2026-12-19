@@ -81,11 +81,9 @@ end
 
 implement glyph_substitution_traversal(entries, lookup) = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, n, filled) = entries
-    val l = airlock_int(lookup)
+    val l = glyph_substitution_index_below(n, lookup)
 in
     if l < 0 then
-        SubForward()
-    else if l >= n then
         SubForward()
     else
         traversal_at(!rows, l)
