@@ -3,7 +3,7 @@
 fn finish{m,n,k:nat}(
     w: ScriptItemsWorkspace(m, n, k),
     status: ScriptItemsStatus,
-    count: [c:nat] int(c)
+    count: int(m)
 ):<1> ScriptItemsRead = let
     val+ ~ScriptItemsWorkspace(output, bounds, stack, heads, candidates) = w
     val () = bufn_free(bounds)
@@ -12,7 +12,7 @@ fn finish{m,n,k:nat}(
     and () = bufn_free(candidates)
 in
     case+ status of
-    | ScriptItemsReady() => ScriptItemsAccepted(ScriptItems(buf_index_close(output), count))
+    | ScriptItemsReady() => ScriptItemsAccepted(ScriptItems(output, count))
     | ScriptItemsCapacity() => let
             val () = bufn_free(output)
         in

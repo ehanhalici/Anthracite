@@ -16,8 +16,9 @@ datatype ScriptItemsStatus =
       ScriptItemsReady
     | ScriptItemsCapacity
 
+(* n codes, one word each, in a buffer of c bytes: every index below n is a stored word. *)
 datavtype ScriptItems =
-    ScriptItems of (Buf, [n:nat] int(n))
+    {c,n:nat | 4 * n <= c} ScriptItems of (BufN(c), int(n))
 
 datavtype ScriptItemsRead =
       ScriptItemsAccepted of ScriptItems

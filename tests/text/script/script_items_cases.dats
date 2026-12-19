@@ -5,13 +5,13 @@ fun compare{n:nat} .<n>. (
     left: int(n),
     items: !ScriptItems,
     expected: !Buf,
-    index: int,
+    index: Int,
     errors: Nat
 ): Nat =
     if left = 0 then
         errors
     else let
-        val actual = script_items_code(items, index)
+        val actual = script_items_code_at(items, index)
         val code = script_source_tag(expected, index * 5, buf_len(expected))
     in
         compare(

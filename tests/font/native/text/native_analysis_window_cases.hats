@@ -24,8 +24,8 @@ fun window_levels{n,p,w:nat} .<n>. (
     if left = 0 then
         true
     else let
-        val script = native_text_analysis_script(parent, first + index)
-        val window_script = native_text_analysis_script(window, index)
+        val script = probe_analysis_script(parent, first + index)
+        val window_script = probe_analysis_script(window, index)
     in
         ieq(script.code, window_script.code)
             andalso ieq(

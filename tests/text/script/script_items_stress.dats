@@ -10,11 +10,11 @@ fun append{n:nat} .<n>. (left: int(n), b: &Buf >> Buf, byte: int): void =
         append(left - 1, b, byte)
     end
 
-fun rows{n:nat} .<n>. (left: int(n), items: !ScriptItems, index: int, code: int, errors: Nat): Nat =
+fun rows{n:nat} .<n>. (left: int(n), items: !ScriptItems, index: Int, code: int, errors: Nat): Nat =
     if left = 0 then
         errors
     else let
-        val actual = script_items_code(items, index)
+        val actual = script_items_code_at(items, index)
     in
         rows(left - 1, items, (index + 1), code, (errors + test_miss(ieq(actual.code, code))))
     end
@@ -40,7 +40,7 @@ in
     | ~ScriptItemsRejected(e) => 1
     | ~ScriptItemsAccepted(items) => let
             val errors: Nat = rows(65537, items, 0, 1098015074, 0)
-            val last = script_items_code(items, 65537)
+            val last = script_items_code_at(items, 65537)
             val ok = ieq(last.code, 1281455214) andalso ieq(script_items_count(items), 65538)
             val () = script_items_dispose(items)
         in

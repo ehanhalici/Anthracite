@@ -17,7 +17,7 @@ end
 implement native_text_analysis_script(a, index) = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
 in
-    script_items_code(scripts, index)
+    script_items_code_at(scripts, index)
 end
 
 implement native_text_analysis_script_at(a, index) = let

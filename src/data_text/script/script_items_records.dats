@@ -48,42 +48,27 @@ in
     n
 end
 
-(* The public contract: an index outside the stored codes reads as zero. The owner (this module
-   or the native analysis that builds ScriptItems) keeps no tie between n and the capacity, so
-   the word is compared with the capacity once, here. *)
-fn code_in{c:nat | c <= SZ_MAX}{i:int}(b: !BufN(c), n: int, i: int(i)):<> ScriptCode =
+(* The public contract: an index outside the stored codes reads as zero; every index below n is a
+   stored word (4 * n <= c, the type of ScriptItems). *)
+fn code_in{c,n:nat | 4 * n <= c}{i:int}(b: !BufN(c), n: int(n), i: int(i)):<> ScriptCode =
     if i < 0 then
         @{code = 0}
     else if i >= n then
         @{code = 0}
-    else if i >= bufn_capacity(b) / 4 then
-        @{code = 0}
     else
         @{code = bufn_get32(b, i)}
-
-fn code_at{i:int}(b: &Buf >> _, n: int, index: int(i)):<> ScriptCode = let
-    val () = buf_index_var(b)
-    val r = code_in(b, n, index)
-    val () = buf_unindex_var(b)
-in
-    r
-end
 
 implement script_items_code_at(items, index) =
     case+ items of
     | @ScriptItems(b, n) => let
-            val r = code_at(b, n, index)
+            val r = code_in(b, n, index)
             prval () = fold@(items)
         in
             r
         end
 
-(* The plain-int face for callers that hold the index unindexed (the native text analysis): the
-   one lift of this module, kept until they hold an indexed one. *)
-implement script_items_code(items, index) = script_items_code_at(items, airlock_int(index))
-
 implement script_items_dispose(items) = let
     val+ ~ScriptItems(b, n) = items
 in
-    buf_free(b)
+    bufn_free(b)
 end

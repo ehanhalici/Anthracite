@@ -21,7 +21,7 @@ fun native_text_analysis_level{n,i:nat | i < n}(
     index: int(i)
 ):<1> [l:nat | l < 256] int(l)
 (* The resolved script of scalar index; 0 outside the stored codes. *)
-fun native_text_analysis_script(a: !NativeTextAnalysis, index: int):<1> ScriptCode
+fun native_text_analysis_script{i:int}(a: !NativeTextAnalysis, index: int(i)):<1> ScriptCode
 (* The same for an index proven below the scalar count: no parse of the index. *)
 fun native_text_analysis_script_at{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),

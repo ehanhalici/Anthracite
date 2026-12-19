@@ -190,7 +190,7 @@ fn assembled{n,a,b,c,d,g:nat | 4 * n <= a; 4 * n <= b; 4 * n <= c; 4 * n <= d; n
     NativeAnalysisAccepted(NativeTextAnalysis(
         scalar_text_of(values, starts, ends, count, 0),
         bidi,
-        ScriptItems(buf_index_close(codes), count),
+        ScriptItems(codes, count),
         breaks,
         flags,
         source_length
@@ -253,9 +253,6 @@ in
         window_rejected(start)
 end
 
-fn buffer_bytes(buffer: !Buf):<> MemBytes =
-    mem_bytes_add(mem_bytes_of_size(buf_cap(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
-
 fn buffer_bytes_n{n:nat}(buffer: !BufN(n)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), ANALYSIS_BUFFER_ALLOWANCE_BYTES)
 
@@ -274,7 +271,7 @@ in
         mem_bytes_add(
             mem_bytes_add(
                 mem_bytes_add(buffer_bytes_n(bases), buffer_bytes_n(paragraphs)),
-                mem_bytes_add(buffer_bytes(items), buffer_bytes_n(flags))
+                mem_bytes_add(buffer_bytes_n(items), buffer_bytes_n(flags))
             ),
             mem_bytes_add(buffer_bytes_n(graphemes), ANALYSIS_OBJECT_ALLOWANCE_BYTES)
         )

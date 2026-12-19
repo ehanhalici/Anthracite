@@ -305,7 +305,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text/run" = 2
 "src/data_font/text/span" = 6
 "src/data_text/normalization" = 2
-"src/data_text/script" = 1
 "src/data_text/unicode" = 2
 "src/data_text/utf8" = 2
 "src/foundation" = 1
@@ -358,7 +357,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/text" = 9
 "src/data_image" = 3
 "src/data_text/grapheme" = 1
-"src/data_text/script" = 1
 "src/search" = 1
 "src/ui_workspace/common" = 1
 

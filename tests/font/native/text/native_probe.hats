@@ -13,6 +13,11 @@ in
         native_text_analysis_level(a, k)
 end
 
+(* The script of an index that is data: native_text_analysis_script answers 0 outside the stored
+   codes, as the plain face did before. *)
+fun probe_analysis_script(a: !NativeTextAnalysis, index: int): ScriptCode =
+    native_text_analysis_script(a, airlock_int(index))
+
 fun probe_mandatory{n:nat}(a: !NativeTextAnalysisOf(n), index: int): bool = let
     val c = native_text_analysis_count(a)
     val k = airlock_int(index)

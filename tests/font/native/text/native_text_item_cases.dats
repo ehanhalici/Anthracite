@@ -50,7 +50,7 @@ fun boundary{n:nat}(a: !NativeTextAnalysisOf(n), index: int): bool =
 
 fun member{n:nat}(a: !NativeTextAnalysisOf(n), item: NativeTextItem, index: int): bool = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
-    val script = native_text_analysis_script(a, index)
+    val script = probe_analysis_script(a, index)
     val @(known, flag) = native_text_analysis_grapheme_opt(a, index)
     val key =
         not(flag)
@@ -79,7 +79,7 @@ fun members{c,n:nat} .<n>. (
         member(a, item, index) andalso members(left - 1, a, item, (index + 1))
 
 fun covered_item{n:nat}(a: !NativeTextAnalysisOf(n), item: NativeTextItem, start: int): bool = let
-    val script = native_text_analysis_script(a, item.start)
+    val script = probe_analysis_script(a, item.start)
 in
     ieq(item.start, start)
         andalso igt(item.finish, start)
