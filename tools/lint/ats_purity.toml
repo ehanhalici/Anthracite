@@ -286,7 +286,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/unicode" = 2
 "src/data_text/utf8" = 1
 "src/search/parallel" = 3
-"src/search/results" = 3
 "src/ui_workspace/common" = 2
 "src/ui_workspace/tabs" = 1
 

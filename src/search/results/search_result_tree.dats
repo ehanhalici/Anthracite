@@ -34,7 +34,7 @@ fn row_count(meta: !Buf):<1> [n:nat | ROW_BYTES * n <= SZ_MAX] int(n) =
    is the row itself when 0 <= row < n and the typed sentinel ~1 otherwise, so a reader below
    it holds a proven row and tests nothing more. *)
 fn row_ix{n:nat}(n: int(n), row: int):<> [k:int | ~1 <= k; k < n] int(k) = let
-    val [r:int] r = airlock_int(row)
+    val r = int_of_llint(llint_of_any_int(row))
 in
     if r < 0 then
         NO_ROW
@@ -204,7 +204,7 @@ fn first_row{rows,s:int | 0 < rows; ROW_BYTES * rows <= SZ_MAX; s == 1 || s == ~
     current: int,
     step: int(s)
 ):<> [k:int | 0 <= k; k < rows] int(k) = let
-    val [c:int] c = airlock_int(current)
+    val c = int_of_llint(llint_of_any_int(current))
 in
     if c < ~step then
         count - 1

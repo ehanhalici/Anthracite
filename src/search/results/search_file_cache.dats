@@ -64,7 +64,7 @@ typedef PathHash = [h:nat | h < PATH_HASH_MODULUS_S] int(h)
 (* The byte of the path at i as C reads it (an unsigned char, 0 past the end): the one gate of
    the hash, so the hash step below works on a proven 0..255. *)
 fn path_byte(text: string, i: int):<1> [b:nat | b < 256] int(b) = let
-    val [b:int] b = airlock_int(c_str_byte(text, i))
+    val b = int_of_llint(llint_of_any_int(c_str_byte(text, i)))
 in
     if b < 0 then 0 else if b < 256 then b else 0
 end
