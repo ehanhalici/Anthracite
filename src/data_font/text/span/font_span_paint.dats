@@ -6,7 +6,7 @@ staload "data_font/raster/font_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 #include "data_font/text/span/font_span_fold.hats"
 
-fun paint_slot{b:bool}(
+fn paint_slot{b:bool}(
     slot: !option_vt(FontNativeRun, b),
     f: !Font,
     r: !Rend,
@@ -14,7 +14,7 @@ fun paint_slot{b:bool}(
     x: double,
     y: double,
     c: uint
-): FontRunStatus =
+):<1> FontRunStatus =
     case+ slot of
     | None_vt() => FontRunGraph()
     | Some_vt(run) => let
@@ -28,7 +28,7 @@ fun paint_slot{b:bool}(
                 font_position_paint(f, r, p, token, paint.range, paint.style, x, y, c)
         end
 
-fun slot{n,i:nat | i < n}(
+fn slot{n,i:nat | i < n}(
     runs: !FontSpanRunsOf(n),
     i: int(i),
     f: !Font,
@@ -37,7 +37,7 @@ fun slot{n,i:nat | i < n}(
     x: double,
     y: double,
     c: uint
-): FontRunStatus = let
+):<1> FontRunStatus = let
     val+ @FontSpanRuns(pf, gc | p, n) = runs
     val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(i))
     val result = paint_slot(!cell, f, r, paint, x, y, c)
@@ -47,7 +47,7 @@ in
     result
 end
 
-fun tab(r: !Rend, part: FontSpanPart, paint: TextPaint, x: double, y: double, c: uint): void =
+fn tab(r: !Rend, part: FontSpanPart, paint: TextPaint, x: double, y: double, c: uint):<1> void =
     if paint.selection
         andalso igt(part.sourceEnd, paint.range.start)
         andalso ilt(part.sourceStart, paint.range.finish)
@@ -69,7 +69,7 @@ fun tab(r: !Rend, part: FontSpanPart, paint: TextPaint, x: double, y: double, c:
     else
         ()
 
-fun part{n,i:nat | i < n}(
+fn part{n,i:nat | i < n}(
     f: !Font,
     r: !Rend,
     runs: !FontSpanRunsOf(n),
@@ -79,7 +79,7 @@ fun part{n,i:nat | i < n}(
     x: double,
     y: double,
     c: uint
-): FontRunStatus =
+):<1> FontRunStatus =
     case+ p.kind of
     | SpanLineEndPart() => FontRunReady()
     | SpanSkipPart() => FontRunReady()

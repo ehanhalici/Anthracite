@@ -9,12 +9,12 @@ implement font_span_order_broken{n}(state) = @{count = state.count, x = state.x,
    state alone. A part that finds the order table full (count = n) breaks the order, and the table stays as it is.
    The running advance is a width: a part that would take it past one breaks the order (the fill already refused a
    line whose parts add up to more, so no accepted fill reaches it). *)
-fun append{n,i,d:nat | i < n; n <= d}(
+fn append{n,i,d:nat | i < n; n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
     index: int(i),
     state: FontSpanOrderStateOf(n)
-): FontSpanOrderStateOf(n) =
+):<1> FontSpanOrderStateOf(n) =
     if not(state.ok) then
         state
     else if ine(bufn_get(seen, index), 0) then
@@ -50,13 +50,13 @@ fun append{n,i,d:nat | i < n; n <= d}(
 
 (* A part named by the map word: a word of the order table is an I32, parsed once against the part count; out of
    range is a broken order. *)
-fun placed_row{n,d:nat | n <= d}(
+fn placed_row{n,d:nat | n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
     word: I32,
     state: FontSpanOrderStateOf(n),
     total: int(n)
-): FontSpanOrderStateOf(n) =
+):<1> FontSpanOrderStateOf(n) =
     if word < 0 then
         font_span_order_broken{n}(state)
     else if word < total then
@@ -65,7 +65,7 @@ fun placed_row{n,d:nat | n <= d}(
         font_span_order_broken{n}(state)
 
 (* A visual position names a scalar: a natural number, parsed once against the scalar count. *)
-fun mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
+fn mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
     layout: !FontSpanLayoutOf(n),
     map: !BufN(c),
     seen: !BufN(d),
@@ -73,7 +73,7 @@ fun mapped{n,s,c,d:nat | 4 * s <= c; n <= d}(
     scalar: [k:nat] int(k),
     state: FontSpanOrderStateOf(n),
     total: int(n)
-): FontSpanOrderStateOf(n) =
+):<1> FontSpanOrderStateOf(n) =
     if scalar < scalars then
         placed_row(layout, seen, bufn_get32(map, scalar), state, total)
     else
@@ -90,7 +90,7 @@ fun visual{m,t,n,s,c,d:nat | m <= t; 4 * s <= c; n <= d} .<m>. (
     total: int(n),
     count: int(t),
     state: FontSpanOrderStateOf(n)
-): FontSpanOrderStateOf(n) =
+):<1> FontSpanOrderStateOf(n) =
     if left = 0 then
         state
     else
@@ -113,7 +113,7 @@ fun tail{m,n,d:nat | m <= n; n <= d} .<m>. (
     seen: !BufN(d),
     total: int(n),
     state: FontSpanOrderStateOf(n)
-): FontSpanOrderStateOf(n) =
+):<1> FontSpanOrderStateOf(n) =
     if left = 0 then
         state
     else

@@ -1,7 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun break_code(b: LineBreak): int =
+fn break_code(b: LineBreak):<> int =
     case+ b of
     | BreakForbidden() => 1
     | BreakOptional() => 3
@@ -9,12 +9,12 @@ fun break_code(b: LineBreak): int =
 
 (* A scalar start comes from the analysis (a natural number): inside 0..length it names a flag of the table, which holds
    exactly length + 1 bytes; any other is reported as false (the caller falls back). *)
-fun flag_put{c,L:nat | L + 1 <= c}(
+fn flag_put{c,L:nat | L + 1 <= c}(
     flags: !BufN(c),
     length: int(L),
     at: [o:nat] int(o),
     code: int
-): bool =
+):<!wrt> bool =
     if at <= length then let
         val () = bufn_set(flags, at, code)
     in
@@ -24,12 +24,12 @@ fun flag_put{c,L:nat | L + 1 <= c}(
 
 (* A tab end comes from a part (a plain int): parsed once, then it names an advance word of the table (length + 1
    words) or is reported as false. *)
-fun advance_put{d,L:nat | 4 * L + 4 <= d; L <= 536870910}(
+fn advance_put{d,L:nat | 4 * L + 4 <= d; L <= 536870910}(
     advances: !BufN(d),
     length: int(L),
     at: int,
     value: int
-): bool = let
+):<!wrt> bool = let
     val s = airlock_int(at)
 in
     if s < 0 then
@@ -49,7 +49,7 @@ fun flags_fill{n,m,c,L:nat | m <= n; L + 1 <= c} .<m>. (
     count: int(n),
     flags: !BufN(c),
     length: int(L)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -83,7 +83,7 @@ fun parts_fill
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -114,7 +114,7 @@ fun prefix_fill{n,i,d,L:nat | 4 * L + 4 <= d; i + n <= L + 1; L <= 536870910} .<
     i: int(i),
     length: int(L),
     total: llint
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -125,11 +125,11 @@ fun prefix_fill{n,i,d,L:nat | 4 * L + 4 <= d; i + n <= L + 1; L <= 536870910} .<
     end
 
 (* An analysis whose indices do not fit the tables is a broken layout: no break opportunities and zero advances. *)
-fun unbroken{L,c,d:nat | L <= 536870910}(
+fn unbroken{L,c,d:nat | L <= 536870910}(
     flags: BufN(c),
     advances: BufN(d),
     length: int(L)
-): WrapTablesOf(L) = let
+):<1> WrapTablesOf(L) = let
     val () = bufn_free(flags)
     val () = bufn_free(advances)
     val plain = bufn_make(length + 1)

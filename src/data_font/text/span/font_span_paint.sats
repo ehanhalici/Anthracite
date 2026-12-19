@@ -12,4 +12,4 @@ fun font_span_paint{n:nat}(
     x: double,
     y: double,
     color: uint
-): FontRunStatus
+):<1> FontRunStatus

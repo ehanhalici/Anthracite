@@ -32,7 +32,7 @@ fun{a,f,r,x:vt@ype} font_span_fold_part{n:nat}(
     layout: !FontSpanLayoutOf(n),
     word: I32,
     acc: a
-): a = let
+):<1> a = let
     val+ FontSpanLayout(held, items, runs, rows, unused, count, width, direction) = layout
 in
     if word >= 0 then (
@@ -61,7 +61,7 @@ fun{a,f,r,x:vt@ype} font_span_fold_from{m,n,i,c:nat | 4 * (i + m) <= c; c <= SZ_
     order: !BufN(c),
     index: int(i),
     acc: a
-): a =
+):<1> a =
     if left = 0 then
         acc
     else let
@@ -79,7 +79,7 @@ fun{a,f,r,x:vt@ype} font_span_fold{n:nat}(
     xe: !x,
     layout: !FontSpanLayoutOf(n),
     acc: a
-): a = let
+):<1> a = let
     val+ FontSpanLayout(held, items, runs, rows, order, n, width, direction) = layout
 in
     font_span_fold_from<a,f,r,x>(n, fe, re, xe, layout, order, 0, acc)

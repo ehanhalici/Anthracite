@@ -7,7 +7,7 @@ staload "foundation/arith.sats"
 
 (* The layout of the items: its part rows are empty until the fill places them, and its order table is a zeroed word per
    part. The direction is the paragraph base level, already known to be 0 or 1. *)
-fun laid_out{n:nat | 4 * n <= SZ_MAX}(
+fn laid_out{n:nat | 4 * n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
@@ -16,7 +16,7 @@ fun laid_out{n:nat | 4 * n <= SZ_MAX}(
     faces: arrayptr(FontSpanCandidate, n),
     options: FontSpanOptions,
     direction: FontSpanDirectionOf
-): FontSpanRead = let
+):<1> FontSpanRead = let
     val n = native_text_items_count(items)
     val empty: FontSpanPart = @{
         kind = SpanTextPart(),
@@ -64,14 +64,14 @@ in
         end
 end
 
-fun base_level{n:nat}(text: !ScalarTextOf(n), bidi: !BidiDocumentOf(n)): BidiLevel =
+fn base_level{n:nat}(text: !ScalarTextOf(n), bidi: !BidiDocumentOf(n)):<1> BidiLevel =
     if scalar_count(text) = 0 then
         0
     else
         bidi_document_base_at(bidi, 0)
 
 (* The paragraph base direction is read once from the first scalar: 0 or 1 builds the layout, any other level rejects. *)
-fun allocated{n:nat | 4 * n <= SZ_MAX}(
+fn allocated{n:nat | 4 * n <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
@@ -79,7 +79,7 @@ fun allocated{n:nat | 4 * n <= SZ_MAX}(
     items: NativeTextItemsOf(n),
     faces: arrayptr(FontSpanCandidate, n),
     options: FontSpanOptions
-): FontSpanRead = let
+):<1> FontSpanRead = let
     val n = native_text_items_count(items)
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val base = base_level(text, bidi)
@@ -98,13 +98,13 @@ in
     end
 end
 
-fun itemized(
+fn itemized(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     contexts: !NativeTextContexts,
     options: FontSpanOptions
-): FontSpanRead =
+):<1> FontSpanRead =
     case+ font_span_items_make(f, assets, a) of
     | ~FontSpanItemsRejected(e) => let
             val () = native_text_analysis_dispose(a)
@@ -114,12 +114,12 @@ fun itemized(
     | ~FontSpanItemsAccepted(items, faces) =>
         allocated(f, assets, a, contexts, items, faces, options)
 
-fun contextual(
+fn contextual(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     options: FontSpanOptions
-): FontSpanRead = let
+):<1> FontSpanRead = let
     val contexts = native_text_context_make(assets, a)
     val result = itemized(f, assets, a, contexts, options)
     val () = native_text_context_dispose(contexts)
@@ -127,12 +127,12 @@ in
     result
 end
 
-fun paragraph(
+fn paragraph(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     options: FontSpanOptions
-): FontSpanRead = let
+):<1> FontSpanRead = let
     val+ NativeTextAnalysis(text, bidi, scripts, breaks, graphemes, source_length) = a
     val n = scalar_count(text)
     val single =
@@ -151,7 +151,7 @@ in
 end
 
 (* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after. *)
-fun shape_allocs_since(start: int): void =
+fn shape_allocs_since(start: int):<1> void =
     performance_note(PERF_SHAPE_HEAP_ALLOCS, performance_here(PERF_HEAP_ALLOCS) - start)
 
 implement font_span_make(f, assets, source, length, options) = let

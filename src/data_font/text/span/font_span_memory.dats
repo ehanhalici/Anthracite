@@ -8,13 +8,13 @@ staload _ = "foundation/mem_bytes.dats"
 macdef SPAN_ALLOCATION_ALLOWANCE_BYTES = 64LL
 macdef SPAN_RUN_OBJECT_ALLOWANCE_BYTES = 1024LL
 
-fun order_bytes{c:nat}(buffer: !BufN(c)): MemBytes =
+fn order_bytes{c:nat}(buffer: !BufN(c)):<> MemBytes =
     mem_bytes_add(mem_bytes_of_size(bufn_capacity(buffer)), SPAN_ALLOCATION_ALLOWANCE_BYTES)
 
-fun array_bytes(count: int, element: size_t): MemBytes =
+fn array_bytes(count: int, element: size_t):<> MemBytes =
     mem_bytes_add(mem_bytes_array(count, element), SPAN_ALLOCATION_ALLOWANCE_BYTES)
 
-fun native_run_bytes(run: !FontNativeRun): MemBytes = let
+fn native_run_bytes(run: !FontNativeRun):<> MemBytes = let
     val+ FontNativeRun(positioned, token) = run
     val+ PositionFrozen(glyphs, scale, direction) = positioned
     val+ GlyphRun(phase, meta, storage) = glyphs
@@ -29,7 +29,7 @@ in
     )
 end
 
-fun slot_bytes(slot: !FontSpanSlot): MemBytes =
+fn slot_bytes(slot: !FontSpanSlot):<> MemBytes =
     case+ slot of
     | None_vt() => 0LL
     | Some_vt(run) => native_run_bytes(run)
@@ -39,7 +39,7 @@ fun runs_bytes{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     runs: !FontSpanRunsOf(n),
     i: int(i),
     acc: MemBytes
-): MemBytes =
+):<1> MemBytes =
     if left = 0 then
         acc
     else let

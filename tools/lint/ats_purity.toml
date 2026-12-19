@@ -397,4 +397,3 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [unannotated_effects]
 "src/data_font" = 133
 "src/data_font/text" = 133
-"src/data_font/text/span" = 141

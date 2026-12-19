@@ -10,7 +10,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 
 (* The hit value is a plain int on the hit record: read once against 0 <= x; a negative one is
    logged under the site name and read as 0. *)
-fn hit_nat(x: int): [r:nat] int(r) = let
+fn hit_nat(x: int):<1> [r:nat] int(r) = let
     val i = int_of_llint(llint_of_any_int(x))
 in
     if i >= 0 then
@@ -22,12 +22,12 @@ in
     end
 end
 
-fun queried{b:bool}(
+fn queried{b:bool}(
     slot: !option_vt(FontNativeRun, b),
     offset: int,
     query: TextQuery,
     best: TextHit
-): TextHit =
+):<1> TextHit =
     case+ slot of
     | None_vt() => best
     | Some_vt(run) => let
@@ -36,13 +36,13 @@ fun queried{b:bool}(
             font_position_hit(p, offset, query, best)
         end
 
-fun text{n,i:nat | i < n}(
+fn text{n,i:nat | i < n}(
     runs: !FontSpanRunsOf(n),
     i: int(i),
     offset: int,
     query: TextQuery,
     best: TextHit
-): TextHit = let
+):<1> TextHit = let
     val+ @FontSpanRuns(pf, gc | p, n) = runs
     val (at, restore | cell) = array_ptr_takeout(pf | p, i2sz(i))
     val result = queried(!cell, offset, query, best)
@@ -52,13 +52,13 @@ in
     result
 end
 
-fun placed{n,i:nat | i < n}(
+fn placed{n,i:nat | i < n}(
     runs: !FontSpanRunsOf(n),
     i: int(i),
     p: FontSpanPart,
     query: TextQuery,
     best: TextHit
-): TextHit =
+):<1> TextHit =
     case+ p.kind of
     | SpanTextPart() => text(runs, i, p.x, query, best)
     | SpanTabPart() => font_hit_edge(

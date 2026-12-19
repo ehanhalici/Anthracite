@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/text/span/private/font_span_partition.sats"
 
-fun primary(c: FontSpanCandidate): bool =
+fn primary(c: FontSpanCandidate):<> bool =
     case+ c of
     | SpanPrimaryCandidate() => true
     | SpanFallbackCandidate() => false
@@ -12,7 +12,7 @@ fun primary(c: FontSpanCandidate): bool =
     | SpanTabCandidate() => false
     | SpanLineEndCandidate() => false
 
-fun fallback(c: FontSpanCandidate): bool =
+fn fallback(c: FontSpanCandidate):<> bool =
     case+ c of
     | SpanPrimaryCandidate() => false
     | SpanFallbackCandidate() => true
@@ -22,7 +22,7 @@ fun fallback(c: FontSpanCandidate): bool =
     | SpanTabCandidate() => false
     | SpanLineEndCandidate() => false
 
-fun symbol(c: FontSpanCandidate): bool =
+fn symbol(c: FontSpanCandidate):<> bool =
     case+ c of
     | SpanPrimaryCandidate() => false
     | SpanFallbackCandidate() => false
@@ -32,7 +32,7 @@ fun symbol(c: FontSpanCandidate): bool =
     | SpanTabCandidate() => false
     | SpanLineEndCandidate() => false
 
-fun emoji(c: FontSpanCandidate): bool =
+fn emoji(c: FontSpanCandidate):<> bool =
     case+ c of
     | SpanPrimaryCandidate() => false
     | SpanFallbackCandidate() => false
@@ -42,7 +42,7 @@ fun emoji(c: FontSpanCandidate): bool =
     | SpanTabCandidate() => false
     | SpanLineEndCandidate() => false
 
-fun missing(c: FontSpanCandidate): bool =
+fn missing(c: FontSpanCandidate):<> bool =
     case+ c of
     | SpanPrimaryCandidate() => false
     | SpanFallbackCandidate() => false
@@ -83,7 +83,7 @@ implement font_span_candidate_of_code(code) =
     | 7 => @(true, SpanLineEndCandidate())
     | _ => @(false, SpanMissingCandidate())
 
-fun hard_end(cp: int): bool =
+fn hard_end(cp: int):<1> bool =
     ieq(cp, 10)
         orelse ieq(cp, 13)
         orelse ieq(cp, 11)
@@ -94,12 +94,12 @@ fun hard_end(cp: int): bool =
 
 (* The symbol face (Greek, math letters), then the emoji face, are the last resorts before a
    visibly missing glyph. *)
-fun symbol_or_missing(
+fn symbol_or_missing(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
     item: NativeTextItem
-): FontSpanCandidate =
+):<1> FontSpanCandidate =
     if font_native_item_covered(f, assets, a, item, GlyphSymbolFace()) then
         SpanSymbolCandidate()
     else if font_native_item_covered(f, assets, a, item, GlyphEmojiFace()) then
@@ -107,12 +107,12 @@ fun symbol_or_missing(
     else
         SpanMissingCandidate()
 
-fun arabic(
+fn arabic(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
     item: NativeTextItem
-): FontSpanCandidate =
+):<1> FontSpanCandidate =
     if font_native_item_covered(f, assets, a, item, GlyphFallbackFace()) then
         SpanFallbackCandidate()
     else if font_native_item_covered(f, assets, a, item, GlyphPrimaryFace()) then
@@ -120,12 +120,12 @@ fun arabic(
     else
         symbol_or_missing(f, assets, a, item)
 
-fun common(
+fn common(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
     item: NativeTextItem
-): FontSpanCandidate =
+):<1> FontSpanCandidate =
     if font_native_item_covered(f, assets, a, item, GlyphPrimaryFace()) then
         SpanPrimaryCandidate()
     else if font_native_item_covered(f, assets, a, item, GlyphFallbackFace()) then
@@ -135,14 +135,14 @@ fun common(
 
 implement font_span_level_odd(level) = g0uint_land(g0int2uint_int_uint(level), 1u) <> 0u
 
-fun is_rtl(level: int): bool = font_span_level_odd(level)
+fn is_rtl(level: int):<> bool = font_span_level_odd(level)
 
-fun symbol_policy(
+fn symbol_policy(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
     item: NativeTextItem
-): FontSpanCandidate =
+):<1> FontSpanCandidate =
     if is_rtl(item.level) then
         arabic(f, assets, a, item)
     else

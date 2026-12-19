@@ -2,12 +2,12 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/native/text/native_text_items_work.sats"
 
-fun contextual(
+fn contextual(
     f: !Font,
     assets: !NativeTextAssets,
     a: NativeTextAnalysis,
     options: FontSpanOptions
-): FontNativeRead = let
+):<1> FontNativeRead = let
     val contexts = native_text_context_make(assets, a)
     val @(read, item) = native_text_item_read(a, 0, 1)
 in

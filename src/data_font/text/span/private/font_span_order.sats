@@ -14,7 +14,7 @@ typedef FontSpanOrderStateOf(n:int) = [b:bool][k:nat | k <= n] @{
 }
 
 (* The same state with ok turned false: the only place that writes it. *)
-fun font_span_order_broken{n:nat}(state: FontSpanOrderStateOf(n)): FontSpanOrderStateOf(n)
+fun font_span_order_broken{n:nat}(state: FontSpanOrderStateOf(n)):<> FontSpanOrderStateOf(n)
 
 (* map holds one row word per scalar (4*s <= c bytes), seen one flag per part (n <= d). *)
 fun font_span_order_map{n,s,c,d:nat | 4 * s <= c; c <= SZ_MAX; n <= d}(
@@ -22,16 +22,16 @@ fun font_span_order_map{n,s,c,d:nat | 4 * s <= c; c <= SZ_MAX; n <= d}(
     map: !BufN(c),
     seen: !BufN(d),
     scalars: int(s)
-): bool
+):<!wrt> bool
 fun font_span_order_walk{n,s,c,d,t:nat | 4 * s <= c; n <= d}(
     layout: !FontSpanLayoutOf(n),
     visual: !BidiOrderOf(t),
     map: !BufN(c),
     seen: !BufN(d),
     scalars: int(s)
-): FontSpanOrderStateOf(n)
+):<1> FontSpanOrderStateOf(n)
 fun font_span_order_tail{n,d:nat | n <= d}(
     layout: !FontSpanLayoutOf(n),
     seen: !BufN(d),
     state: FontSpanOrderStateOf(n)
-): FontSpanOrderStateOf(n)
+):<1> FontSpanOrderStateOf(n)

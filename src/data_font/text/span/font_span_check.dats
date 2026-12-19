@@ -1,7 +1,7 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun skip(kind: FontSpanPartKind): bool =
+fn skip(kind: FontSpanPartKind):<> bool =
     case+ kind of
     | SpanTextPart() => false
     | SpanTabPart() => false
@@ -14,7 +14,7 @@ fun check{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     runs: !FontSpanRunsOf(n),
     layout: !FontSpanLayoutOf(n),
     index: int(i)
-): FontRunStatus =
+):<1> FontRunStatus =
     if left = 0 then
         FontRunReady()
     else let

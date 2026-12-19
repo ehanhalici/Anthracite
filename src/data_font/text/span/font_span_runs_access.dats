@@ -6,7 +6,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
 (* Each run slot is installed once; a second install replaces (and disposes) the old run and reports false. *)
-fun install(slot: &FontSpanSlot >> _, run: FontNativeRun): bool =
+fn install(slot: &FontSpanSlot >> _, run: FontNativeRun):<1> bool =
     case+ slot of
     | ~None_vt() => let
             val () = slot := Some_vt(run)
@@ -30,7 +30,7 @@ in
     fresh
 end
 
-fun measure(slot: !FontSpanSlot): FontRunExtent =
+fn measure(slot: !FontSpanSlot):<1> FontRunExtent =
     case+ slot of
     | None_vt() => @{status = FontRunGraph(), xAdvance = 0, yAdvance = 0}
     | Some_vt(run) => let
@@ -49,7 +49,7 @@ in
     result
 end
 
-fun check(slot: !FontSpanSlot, f: !Font): FontRunStatus =
+fn check(slot: !FontSpanSlot, f: !Font):<1> FontRunStatus =
     case+ slot of
     | None_vt() => FontRunGraph()
     | Some_vt(run) => font_native_run_check(f, run)
@@ -68,7 +68,7 @@ fun cluster_interior{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     flags: !BufN(c),
     i: int(i)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -79,14 +79,14 @@ fun cluster_interior{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
 
 (* The cluster [a,b] is inside the source (a < b <= L): the advance word at b and the interior flags a+1..b-1 are
    proven inside the L+1 offsets. *)
-fun cluster_add{c,d,L,a,b:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d; a < b; b <= L}(
+fn cluster_add{c,d,L,a,b:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d; a < b; b <= L}(
     v: GlyphView,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L),
     a: int(a),
     b: int(b)
-): void = let
+):<1> void = let
     val old = bufn_get32(advances, b)
     (* clamp: a negative glyph advance adds no width to the cluster sum *)
     val sum = g0int2int_int_llint(old) + g0int2int_int_llint(max(0, v.position.xAdvance))
@@ -95,17 +95,17 @@ in
     cluster_interior(b - a - 1, flags, a + 1)
 end
 
-fun least{L,e:int}(length: int(L), e: int(e)): [m:int | m <= L; m <= e] int(m) =
+fn least{L,e:int}(length: int(L), e: int(e)):<> [m:int | m <= L; m <= e] int(m) =
     if length < e then length else e
 
 (* The cluster start and end of a glyph are natural by the type of the glyph record; the end is cut at the source
    length, and an empty or inverted cluster adds nothing. *)
-fun cluster_advance{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
+fn cluster_advance{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
     v: GlyphView,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
-): void = let
+):<1> void = let
     val a = v.core.sourceStart
     val b = least(length, v.core.sourceEnd)
 in
@@ -122,7 +122,7 @@ fun advances_walk{c,d,L,n:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d} .<n>. (
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -132,12 +132,12 @@ fun advances_walk{c,d,L,n:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d} .<n>. (
         advances_walk(left - 1, p, v.links.next, flags, advances, length)
     end
 
-fun advances_slot{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
+fn advances_slot{c,d,L:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d}(
     slot: !FontSpanSlot,
     flags: !BufN(c),
     advances: !BufN(d),
     length: int(L)
-): void =
+):<1> void =
     case+ slot of
     | None_vt() => ()
     | Some_vt(run) => let

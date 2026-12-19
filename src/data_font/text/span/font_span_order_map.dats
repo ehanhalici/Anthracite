@@ -7,7 +7,7 @@ fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
     map: !BufN(c),
     index: int(i),
     row: int
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -18,12 +18,12 @@ fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
 
 (* A part's scalar range comes from the items: parsed once per part against the scalar count; a range
    past it is a broken partition (false), never written. *)
-fun part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
+fn part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
     part: FontSpanPart,
     map: !BufN(c),
     scalars: int(s),
     row: int
-): bool = let
+):<!wrt> bool = let
     val a = airlock_int(part.start)
     val b = airlock_int(part.finish)
 in
@@ -45,7 +45,7 @@ fun rows{n,i,s,c:nat | i <= n; n <= SZ_MAX; 4 * s <= c; c <= SZ_MAX} .<n-i>. (
     scalars: int(s),
     index: int(i),
     total: int(n)
-): bool =
+):<!wrt> bool =
     if index >= total then
         true
     else let

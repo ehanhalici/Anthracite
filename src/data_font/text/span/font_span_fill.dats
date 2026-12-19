@@ -3,7 +3,7 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/text/span/private/font_span_partition.sats"
 
-fun shape_failure_code(result: !FontNativeRead): int =
+fn shape_failure_code(result: !FontNativeRead):<> int =
     case+ result of
     | FontNativeShaped(run) => 0
     | FontNativeNoFace() => 1
@@ -13,7 +13,7 @@ fun shape_failure_code(result: !FontNativeRead): int =
     | FontNativeTextError(error) => 5
     | FontNativeRunError(error) => 6
 
-fun ot_reason_code(reason: OtErrorReason): int =
+fn ot_reason_code(reason: OtErrorReason):<> int =
     case+ reason of
     | OtBounds() => 1
     | OtFormat() => 2
@@ -25,7 +25,7 @@ fun ot_reason_code(reason: OtErrorReason): int =
     | OtUnsupported() => 8
     | OtCapacity() => 9
 
-fun ot_reason(result: !FontNativeRead): int =
+fn ot_reason(result: !FontNativeRead):<> int =
     case+ result of
     | FontNativePlanError(error) => ot_reason_code(error.reason)
     | FontNativeCacheError(error) => ot_reason_code(error.reason)
@@ -44,7 +44,7 @@ implement font_run_ready(status) =
     | FontRunRaster() => false
     | FontRunGraph() => false
 
-fun skip_part(item: NativeTextItem): FontSpanPart =
+fn skip_part(item: NativeTextItem):<> FontSpanPart =
     @{
         kind = SpanSkipPart(),
         start = item.start,
@@ -56,12 +56,12 @@ fun skip_part(item: NativeTextItem): FontSpanPart =
         x = 0
     }
 
-fun installed{n,i:nat | i < n}(
+fn installed{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     run: FontNativeRun
-): Option_vt(FontSpanFailure) = let
+):<1> Option_vt(FontSpanFailure) = let
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
     val fresh = font_span_runs_put(runs, index, run)
     val extent = font_span_runs_measure(runs, index)
@@ -94,23 +94,23 @@ in
     end
 end
 
-fun skipped{n,i:nat | i < n}(
+fn skipped{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     reason: FontSpanFailure
-): Option_vt(FontSpanFailure) = let
+):<!wrt> Option_vt(FontSpanFailure) = let
     val () = font_span_set_part_at(layout, index, skip_part(item))
 in
     Some_vt(reason)
 end
 
-fun logged{n,i:nat | i < n}(
+fn logged{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: !FontNativeRead
-): void = let
+):<1> void = let
     val code = shape_failure_code(result)
 in
     if ine(code, 0) then
@@ -130,12 +130,12 @@ in
         ()
 end
 
-fun stored{n,i:nat | i < n}(
+fn stored{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
-): Option_vt(FontSpanFailure) = let
+):<1> Option_vt(FontSpanFailure) = let
     val () = logged(layout, index, item, result)
 in
     case+ result of
@@ -148,12 +148,12 @@ in
     | ~FontNativeUnsupported(s) => skipped(layout, index, item, SpanUnsupported())
 end
 
-fun notdef_stored{n,i:nat | i < n}(
+fn notdef_stored{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
-): Option_vt(FontSpanFailure) = let
+):<1> Option_vt(FontSpanFailure) = let
     val () = logged(layout, index, item, result)
 in
     case+ result of
@@ -166,23 +166,23 @@ in
     | ~FontNativeUnsupported(s) => skipped(layout, index, item, SpanUnsupported())
 end
 
-fun tab{n,i:nat | i < n}(
+fn tab{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead,
     pen: FontSpanAdvance
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     case+ stored(layout, index, item, result) of
     | ~Some_vt(error) => Some_vt(error)
     | ~None_vt() => font_span_tab_place(layout, index, pen)
 
-fun line_end{n,i:nat | i < n}(
+fn line_end{n,i:nat | i < n}(
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     item: NativeTextItem,
     result: FontNativeRead
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     case+ stored(layout, index, item, result) of
     | ~Some_vt(error) => Some_vt(error)
     | ~None_vt() => let
@@ -191,19 +191,19 @@ fun line_end{n,i:nat | i < n}(
             None_vt()
         end
 
-fun notdef_face(level: int): FontGlyphFace =
+fn notdef_face(level: int):<> FontGlyphFace =
     if font_span_level_odd(level) then
         GlyphFallbackFace()
     else
         GlyphPrimaryFace()
 
-fun notdef_font(level: int, options: FontSpanOptions): int =
+fn notdef_font(level: int, options: FontSpanOptions):<> int =
     if font_span_level_odd(level) then
         options.fallback
     else
         options.primary
 
-fun notdef{n,i:nat | i < n}(
+fn notdef{n,i:nat | i < n}(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
@@ -212,7 +212,7 @@ fun notdef{n,i:nat | i < n}(
     options: FontSpanOptions,
     index: int(i),
     item: NativeTextItem
-): Option_vt(FontSpanFailure) = let
+):<1> Option_vt(FontSpanFailure) = let
     val masks: OtShapeMasks = @{initial = 1u, medial = 2u, final = 4u, isolated = 8u, mirror = 16u}
     val face = notdef_face(item.level)
     val id = notdef_font(item.level, options)
@@ -232,7 +232,7 @@ in
     notdef_stored(layout, index, item, read)
 end
 
-fun placed{n,i:nat | i < n}(
+fn placed{n,i:nat | i < n}(
     f: !Font,
     assets: !NativeTextAssets,
     a: !NativeTextAnalysis,
@@ -243,7 +243,7 @@ fun placed{n,i:nat | i < n}(
     item: NativeTextItem,
     face: FontSpanCandidate,
     pen: FontSpanAdvance
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     case+ face of
     | SpanTabCandidate() => tab(layout, index, item, font_span_space_shape(f, assets, options), pen)
     | SpanLineEndCandidate() =>
@@ -284,7 +284,7 @@ fun placed{n,i:nat | i < n}(
             notdef(f, assets, a, c, layout, options, index, item)
         end
 
-fun pending(error: FontSpanFailure): bool =
+fn pending(error: FontSpanFailure):<> bool =
     case+ error of
     | SpanAnalysis() => false
     | SpanItems() => false
@@ -307,7 +307,7 @@ fun walk{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     options: FontSpanOptions,
     index: int(i),
     pen: FontSpanAdvance
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     if left = 0 then
         None_vt()
     else let

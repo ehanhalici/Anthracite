@@ -12,7 +12,7 @@ fun measure{n,i,c,t:nat | i + n <= c; c <= SZ_MAX; t + n <= SZ_MAX} .<n>. (
     cuts: !BufN(c),
     index: int(i),
     total: int(t)
-): [r:nat | r <= t + n] int(r) =
+):<1> [r:nat | r <= t + n] int(r) =
     if left = 0 then
         total
     else if ine(bufn_get(cuts, index), 0) then
@@ -24,7 +24,7 @@ fun finish{n,i,c:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     left: int(n),
     cuts: !BufN(c),
     index: int(i)
-): [j:nat | i <= j; j <= i + n] int(j) =
+):<1> [j:nat | i <= j; j <= i + n] int(j) =
     if left = 0 then
         index
     else if ine(bufn_get(cuts, index), 0) then
@@ -43,7 +43,7 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
     start: int(s),
     limit: int(L),
     row: int(r)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if row >= native_text_items_count(items) then
@@ -65,12 +65,12 @@ fun fill{k,n,r,s,L,c:nat | s <= L; L <= c; c <= SZ_MAX; n <= SZ_MAX} .<k>. (
         end
     end
 
-fun allocated{L,c,n:nat | L <= c; c <= SZ_MAX; 4 * L <= SZ_MAX; n <= L}(
+fn allocated{L,c,n:nat | L <= c; c <= SZ_MAX; 4 * L <= SZ_MAX; n <= L}(
     a: !NativeTextAnalysisOf(L),
     cuts: !BufN(c),
     limit: int(L),
     n: int(n)
-): FontSpanItemsRead = let
+):<1> FontSpanItemsRead = let
     val empty: NativeTextItem = @{
         start = 0,
         finish = 0,
@@ -93,10 +93,10 @@ in
 end
 
 (* A table of at least n bytes (one spare byte for an empty analysis), zeroed by the allocator; its capacity is a size. *)
-fun zeroed{n:nat}(n: int(n)): [c:nat | n <= c] BufN(c) =
+fn zeroed{n:nat}(n: int(n)):<1> [c:nat | n <= c] BufN(c) =
     if n = 0 then bufn_make(1) else bufn_make(n)
 
-fun cut_table{n:nat | n <= SZ_MAX}(n: int(n)): [c:nat | n <= c; c <= SZ_MAX] BufN(c) = let
+fn cut_table{n:nat | n <= SZ_MAX}(n: int(n)):<1> [c:nat | n <= c; c <= SZ_MAX] BufN(c) = let
     val table = zeroed(n)
     val capacity = bufn_capacity(table)
 in

@@ -44,7 +44,7 @@ fun total{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     layout: !FontSpanLayoutOf(n),
     index: int(i),
     sum: llint
-): bool =
+):<> bool =
     if sum > 1073741760LL then
         false
     else if left = 0 then

@@ -22,35 +22,35 @@ fun font_span_make(
     source: !Buf,
     length: int,
     options: FontSpanOptions
-): FontSpanRead
+):<1> FontSpanRead
 fun font_span_from_analysis(
     f: !Font,
     assets: !NativeTextAssets,
     analysis: NativeTextAnalysis,
     length: int,
     options: FontSpanOptions
-): FontSpanRead
+):<1> FontSpanRead
 (* Total advance in 26.6 units, a width (a layout wider than SPAN_WIDTH_MAX is rejected when built). *)
-fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)): FontSpanWidth
+fun font_span_width{n:nat}(layout: !FontSpanLayoutOf(n)):<> FontSpanWidth
 (* The whole pixels covering a width in 26.6 units: 0 for 0, else ceil(units / 64). *)
-fun font_span_pixels_of{w:nat}(units: int(w)): [p:nat | p <= w; 64 * p <= w + 63] int(p)
+fun font_span_pixels_of{w:nat}(units: int(w)):<> [p:nat | p <= w; 64 * p <= w + 63] int(p)
 (* Paragraph base direction: 0 = left-to-right, 1 = right-to-left. *)
-fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)): [d:int | d >= 0; d <= 1] int(d)
-fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)): void
-fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)): FontRunStatus
+fun font_span_direction{n:nat}(layout: !FontSpanLayoutOf(n)):<> [d:int | d >= 0; d <= 1] int(d)
+fun font_span_dispose{n:nat}(layout: FontSpanLayoutOf(n)):<1> void
+fun font_span_check{n:nat}(f: !Font, layout: !FontSpanLayoutOf(n)):<1> FontRunStatus
 (* Only FontRunReady is ready; every other status is a failure. *)
-fun font_run_ready(status: FontRunStatus): bool
+fun font_run_ready(status: FontRunStatus):<> bool
 (* Byte-indexed EGC/break flags and logical prefix advances in 26.6 units.
    Interior ligature boundaries are excluded; actual rows are shaped separately. *)
 fun font_span_wrap_tables{n,L:nat | L <= 536870910}(
     layout: !FontSpanLayoutOf(n),
     length: int(L)
-): WrapTablesOf(L)
+):<1> WrapTablesOf(L)
 (* Refused when length is negative or above WRAP_PREFIX_MAX_SOURCE_BYTES. *)
 fun font_span_wrap_metrics{n:nat}{k:int}(
     layout: !FontSpanLayoutOf(n),
     length: int(k)
-): WrapMetrics(k)
+):<1> WrapMetrics(k)
 (* Owned payload capacities plus a conservative allowance for allocation /
    constructor headers. Shared font/Unicode assets are not charged per view. *)
-fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)): MemBytes
+fun font_span_memory_bytes{n:nat}(layout: !FontSpanLayoutOf(n)):<1> MemBytes

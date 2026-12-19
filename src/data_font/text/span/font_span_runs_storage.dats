@@ -12,7 +12,7 @@ fun initialize{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     ) | p: ptr(l + i * sizeof(FontSpanSlot)),
     i: int(i),
     n: int(n)
-): (array_v(FontSpanSlot, l, n) | void) =
+):<!wrt>(array_v(FontSpanSlot, l, n) | void) =
     if i >= n then let
         prval () = array_v_unnil(rest)
     in
@@ -32,7 +32,7 @@ in
     FontSpanRuns(initialized, gc | p, n)
 end
 
-fun released(slot: FontSpanSlot): void =
+fn released(slot: FontSpanSlot):<1> void =
     case+ slot of
     | ~None_vt() => ()
     | ~Some_vt(run) => font_native_run_dispose(run)
@@ -45,7 +45,7 @@ fun dispose{l:addr}{i,n:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     ) | p: ptr(l + i * sizeof(FontSpanSlot)),
     i: int(i),
     n: int(n)
-): (array_v(FontSpanSlot?, l, n) | void) =
+):<1>(array_v(FontSpanSlot?, l, n) | void) =
     if i >= n then let
         prval () = array_v_unnil(rest)
     in

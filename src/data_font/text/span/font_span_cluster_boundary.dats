@@ -6,7 +6,7 @@ fun boundary{c,k,i:nat | i + k <= c; c <= SZ_MAX} .<k>. (
     left: int(k),
     a: !NativeTextAnalysisOf(c),
     index: int(i)
-): [f:int | i <= f; f <= i + k] int(f) =
+):<1> [f:int | i <= f; f <= i + k] int(f) =
     if left = 0 then
         index
     else if native_text_analysis_grapheme_at(a, index) then

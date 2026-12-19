@@ -9,7 +9,7 @@ typedef PartitionPrevious = @{
     candidate = FontSpanCandidate
 }
 
-fun cut(previous: PartitionPrevious, next: FontSpanCandidate): int =
+fn cut(previous: PartitionPrevious, next: FontSpanCandidate):<> int =
     if previous.started andalso font_span_candidate_same(previous.candidate, next) then
         0
     else
@@ -26,7 +26,7 @@ fun clusters{n,s,L,c:nat | s <= L; L <= n; n <= c; n <= SZ_MAX} .<L-s>. (
     start: int(s),
     limit: int(L),
     previous: PartitionPrevious
-): void =
+):<1> void =
     if start >= limit then
         ()
     else let
@@ -47,7 +47,7 @@ fun items{n,s,c:nat | s <= n; n <= c; n <= SZ_MAX} .<n-s>. (
     cuts: !BufN(c),
     start: int(s),
     total: int(n)
-): void =
+):<1> void =
     if start >= total then
         ()
     else let
