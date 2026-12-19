@@ -6,6 +6,4 @@
 # Print the current counts: c_arith.py --build-dir build --freeze
 
 [checked_calls]
-"src/data_ast/document" = 2
-"src/data_ast/layout" = 2
 "src/ingress" = 2
