@@ -1,9 +1,9 @@
-fun node_covering_impl{nD1,tD1:nat}(
+fn node_covering_impl{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     y: int,
     oy: WindowY,
     scroll: DocYD
-): Option_vt(int) = let
+):<1> Option_vt(int) = let
     val sn = doc_node_count(d)
     val best = node_covering_m(d, y, oy, scroll, 0, sn, ~1)
 in
@@ -14,7 +14,7 @@ end
 
 implement node_covering(d, y, oy, scroll) = node_covering_impl(d, y, oy, scroll)
 
-fun click_doc{nD1,tD1:nat}(
+fn click_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -28,7 +28,7 @@ fun click_doc{nD1,tD1:nat}(
     scratch: &Buf >> _,
     keep: Toggle,
     hiti: &int >> _
-): void = let
+):<1> void = let
     val docy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val line = line_at_y_fast(d, docy, lh)
     val colx = doc_text_colx(f, r, d, ox, pw)
@@ -83,7 +83,7 @@ fun tabs_click_impl_walk{n,k:nat} .<n>. (
     scratch: &Buf >> _,
     keep: Toggle,
     hiti: &int >> _
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
@@ -115,14 +115,14 @@ end
 
 (* Whether the line at y shows its source: the line being edited, in edit mode. Its images and
    embeds are not drawn. *)
-fun point_is_raw{n,t:nat}(
+fn point_is_raw{n,t:nat}(
     d: !DocOf(n, t),
     y: int,
     oy: WindowY,
     scroll: DocYD,
     lh: PxSumNat,
     viewmode: ViewMode
-): bool =
+):<1> bool =
     if is_view_read(viewmode) orelse not(doc_cursor_active(d)) then
         false
     else let
@@ -138,7 +138,7 @@ fun point_was_raw_m{i:nat} .<i>. (
     oy: WindowY,
     lh: PxSumNat,
     viewmode: ViewMode
-): bool =
+):<1> bool =
     case+ ts of
     | TNil() => false
     | TCons(doc, _, _, sc, rest) =>

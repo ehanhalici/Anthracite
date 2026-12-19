@@ -1,5 +1,8 @@
 (* Destination passing: each copied cell is linked before its tail is filled. *)
-fun clone_pins_into{n:nat} .<n>. (pins: !EmbedPins(n), dst: &EmbedPins(n)? >> EmbedPins(n)): void =
+fun clone_pins_into{n:nat} .<n>. (
+    pins: !EmbedPins(n),
+    dst: &EmbedPins(n)? >> EmbedPins(n)
+):<1> void =
     case+ pins of
     | EmbedPinsNil() => dst := EmbedPinsNil()
     | EmbedPinsCons(path, stamp, key, rest) => let
@@ -11,28 +14,28 @@ fun clone_pins_into{n:nat} .<n>. (pins: !EmbedPins(n), dst: &EmbedPins(n)? >> Em
             ()
         end
 
-fun clone_work_pins{n:nat}(pins: !EmbedPins(n)): EmbedPins(n) = let
+fn clone_work_pins{n:nat}(pins: !EmbedPins(n)):<1> EmbedPins(n) = let
     var copy: EmbedPins(n)?
     val () = clone_pins_into(pins, copy)
 in
     copy
 end
 
-fun find_work_pins{n:nat}(list: !WorkList(n)): EmbedPinsAll =
+fn find_work_pins{n:nat}(list: !WorkList(n)):<1> EmbedPinsAll =
     case+ list of
     | WorkNil() => EmbedPinsNil()
     | WorkCons(state, pins, rest) => clone_work_pins(pins)
 
 implement work_clone_pins(cache) = find_work_pins(cache.work)
 
-fun promote_visible_view(
+fn promote_visible_view(
     cache: &Cache >> _,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void = views_promote(cache.views, path, stamp, key)
+):<1> void = views_promote(cache.views, path, stamp, key)
 
-fun promote_visible_document(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp): void = let
+fn promote_visible_document(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp):<1> void = let
     val doc = cache_take_embed(cache, path, stamp)
 in
     case+ doc of
@@ -46,13 +49,13 @@ datatype PinPromotion =
       PromoteView
     | PromoteDocument
 
-fun promote_pin(
+fn promote_pin(
     cache: &Cache >> _,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey,
     what: PinPromotion
-): void =
+):<1> void =
     if not(embedded_source_equal(stamp, memo_stamp(cache, path))) then
         ()
     else
@@ -60,7 +63,11 @@ fun promote_pin(
         | PromoteView() => promote_visible_view(cache, path, stamp, key)
         | PromoteDocument() => promote_visible_document(cache, path, stamp)
 
-fun promote_pins{n:nat} .<n>. (cache: &Cache >> _, pins: EmbedPins(n), what: PinPromotion): void =
+fun promote_pins{n:nat} .<n>. (
+    cache: &Cache >> _,
+    pins: EmbedPins(n),
+    what: PinPromotion
+):<1> void =
     case+ pins of
     | ~EmbedPinsNil() => ()
     | ~EmbedPinsCons(path, stamp, key, rest) => let

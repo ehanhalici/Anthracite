@@ -156,13 +156,13 @@ datavtype MemoList(n:int) =
 
 vtypedef Memo = [n:nat] MemoList(n)
 
-fun memo_free{n:nat}(m: MemoList(n)): void
-fun memo_bounded{n:nat}(m: !MemoList(n)): [n <= MEMO_MAX] void
-fun memo_count{n:nat}(m: !MemoList(n)): [n <= MEMO_MAX] int(n)
-fun memo_key_free(key: MemoKey): void
-fun memo_slot_free(slot: MemoSlot): void
+fun memo_free{n:nat}(m: MemoList(n)):<1> void
+fun memo_bounded{n:nat}(m: !MemoList(n)):<> [n <= MEMO_MAX] void
+fun memo_count{n:nat}(m: !MemoList(n)):<> [n <= MEMO_MAX] int(n)
+fun memo_key_free(key: MemoKey):<1> void
+fun memo_slot_free(slot: MemoSlot):<1> void
 (* The folders searched for a media file, in order (index 0..2). *)
-fun memo_media_sub(index: int): string
+fun memo_media_sub(index: int):<1> string
 
 (* A side of a loaded image in pixels: 0 of a failed load, ~1 while its file is not read yet. *)
 typedef ImagePx = [v:int | ~1 <= v; v <= IMAGE_SIDE_MAX] int(v)
@@ -225,49 +225,49 @@ vtypedef Cache = @{
     reports = RenderReports
 }
 
-fun cache_empty(): Cache
+fun cache_empty():<> Cache
 (* Frees every entry and leaves the cache as cache_empty makes it, in place. *)
-fun cache_reset(c: &Cache >> _): void
+fun cache_reset(c: &Cache >> _):<1> void
 (* The reports of the draws since the last take, in the order they were made; the cache keeps
    none. *)
-fun cache_reports_take(c: &Cache >> _): RenderReports
-fun render_reports_free{n:nat}(xs: RenderReportList(n)): void
+fun cache_reports_take(c: &Cache >> _):<!wrt> RenderReports
+fun render_reports_free{n:nat}(xs: RenderReportList(n)):<1> void
 
 (* A draw pass begins: now is its frame's time (read by the shell through ingress), quota its
    share of the background work (one step of the frame's embed and shaping work). *)
-fun cache_work_begin(cache: &Cache >> _, now: Instant, quota: WorkQuota): void
+fun cache_work_begin(cache: &Cache >> _, now: Instant, quota: WorkQuota):<1> void
 (* What the pass begun last has left of its quota (nothing before any pass). *)
-fun cache_work_left(cache: !Cache): WorkQuota
+fun cache_work_left(cache: !Cache):<> WorkQuota
 (* The share of a pass before anything was measured: 8 grants and 64 lines. *)
-fun cache_work_quota_default(): WorkQuota
+fun cache_work_quota_default():<> WorkQuota
 (* The time of the frame begun last (0 before any frame). *)
-fun cache_frame_now(cache: !Cache): Instant
-fun cache_work_pending(cache: !Cache): bool
+fun cache_frame_now(cache: !Cache):<> Instant
+fun cache_work_pending(cache: !Cache):<> bool
 (* The frame has more to do than it did (answers still to come): a frame follows at once. *)
-fun cache_work_mark_pending(cache: !Cache): void
+fun cache_work_mark_pending(cache: !Cache):<!wrt> void
 (* The shell takes the memo out of the cache to answer it, and puts it back. *)
-fun cache_memo_take(cache: &Cache >> _): Memo
-fun cache_memo_put(cache: &Cache >> _, m: Memo): void
+fun cache_memo_take(cache: &Cache >> _):<!wrt> Memo
+fun cache_memo_put(cache: &Cache >> _, m: Memo):<1> void
 (* Some request of the memo has no answer yet. *)
-fun cache_memo_unanswered(cache: &Cache >> _): bool
+fun cache_memo_unanswered(cache: &Cache >> _):<> bool
 (* Limited Unicode math preview, not a full TeX/MathJax layout engine. Appends. *)
 fun math_append_preview{nD1,tD1:nat}{s,f:int}(
     d: !DocOf(nD1, tD1),
     start: int(s),
     finish: int(f),
     destination: &Buf >> _
-): void
+):<1> void
 
-fun cache_clear_embed_selection(cache: &Cache >> _): void
-fun cache_copy_embed_selection(cache: &Cache >> _, destination: &Buf >> _): bool
-fun cache_embed_selection_active(cache: !Cache): bool
-fun cache_embed_selection_dragged(cache: !Cache): bool
+fun cache_clear_embed_selection(cache: &Cache >> _):<1> void
+fun cache_copy_embed_selection(cache: &Cache >> _, destination: &Buf >> _):<1> bool
+fun cache_embed_selection_active(cache: !Cache):<> bool
+fun cache_embed_selection_dragged(cache: !Cache):<> bool
 fun cache_embed_navigation(
     cache: &Cache >> _,
     vault: !Buf,
     path: &Buf >> _,
     anchor: &Buf >> _
-): EmbedNavigationKind
+):<1> EmbedNavigationKind
 
 typedef EmbedCacheStats = @{
     documents = int,
@@ -276,9 +276,9 @@ typedef EmbedCacheStats = @{
     viewBytes = llint
 }
 
-fun cache_embed_stats(cache: !Cache): EmbedCacheStats
+fun cache_embed_stats(cache: !Cache):<1> EmbedCacheStats
 (* The number of embed views the cache holds, pending ones included. *)
-fun cache_embed_view_count(cache: !Cache): [n:nat | n <= VIEWS_MAX] int(n)
+fun cache_embed_view_count(cache: !Cache):<> [n:nat | n <= VIEWS_MAX] int(n)
 fun tabs_embed_select(
     f: !Font,
     r: !Rend,
@@ -293,9 +293,9 @@ fun tabs_embed_select(
     cache: &Cache >> _,
     scratch: &Buf >> _,
     extend: Toggle
-): bool
+):<1> bool
 
-fun cache_free(c: Cache): void
+fun cache_free(c: Cache):<1> void
 fun draw_doc{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -310,7 +310,7 @@ fun draw_doc{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode
-): void
+):<1> void
 (* The tabs of one pane's strip in view, from its run (tab_strip_run): active is the shown tab,
    filter the pane (~1: every tab), hx, hy the pointer. Tabs left of the view are skipped, the walk
    ends at the view's right edge. *)
@@ -324,7 +324,7 @@ fun draw_tabrow_run(
     tab_pane: !Buf,
     hx: Px,
     hy: int
-): Tabs
+):<1> Tabs
 (* The tab under x and whether x is on its close button; both are left as they are when no tab
    is there (x outside the view or past the last tab). *)
 fun tab_hit_run(
@@ -335,7 +335,7 @@ fun tab_hit_run(
     tab_pane: !Buf,
     out_ti: &int >> _,
     out_close: &bool >> _
-): void
+):<1> void
 (* The tab index under x, or the one value below zero when no tab is there. *)
 fun tab_find_at_run(
     ts: !Tabs,
@@ -343,7 +343,7 @@ fun tab_find_at_run(
     x: Px,
     filter: int,
     tab_pane: !Buf
-): [r:int | r >= ~1] int(r)
+):<1> [r:int | r >= ~1] int(r)
 (* The tab under x, its left edge and whether its title is wider than the room beside the close
    button; left as they are when no tab is there. *)
 fun tab_hover_run(
@@ -357,7 +357,7 @@ fun tab_hover_run(
     out_ti: &int >> _,
     out_bx: &PxSum >> _,
     out_over: &bool >> _
-): void
+):<1> void
 fun draw_focus(
     f: !Font,
     r: !Rend,
@@ -372,7 +372,7 @@ fun draw_focus(
     c: &Cache >> _,
     scratch: &Buf >> _,
     viewmode: ViewMode
-): Tabs
+):<1> Tabs
 fun draw_focus_pane(
     f: !Font,
     r: !Rend,
@@ -392,7 +392,7 @@ fun draw_focus_pane(
     hovy: int,
     look: EditorLook,
     out_h: &DocY >> _
-): Tabs
+):<1> Tabs
 fun tabs_click_oy(
     f: !Font,
     r: !Rend,
@@ -407,7 +407,7 @@ fun tabs_click_oy(
     scratch: &Buf >> _,
     keep: Toggle,
     hiti: &int >> _
-): Tabs
+):<1> Tabs
 fun tabs_point_was_raw(
     ts: !Tabs,
     idx: int,
@@ -415,7 +415,7 @@ fun tabs_point_was_raw(
     oy: WindowY,
     lh: PxSumNat,
     viewmode: ViewMode
-): bool
+):<1> bool
 fun caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -427,14 +427,14 @@ fun caret_xy{nD1,tD1:nat}(
     scratch: &Buf >> _,
     cx: &int >> _,
     cy: &int >> _
-): void
+):<!wrt> void
 fun line_quote_prefix{nD1,tD1:nat}{s,e:int}(
     d: !DocOf(nD1, tD1),
     ls: int(s),
     le: int(e)
-): [w:nat] int(w)
+):<1> [w:nat] int(w)
 (* The advance of the fold arrow's glyph, 8 when the face has none: a glyph advance, a screen coordinate. *)
-fun font_arrow_w(f: !Font, r: !Rend): PxPos
+fun font_arrow_w(f: !Font, r: !Rend):<1> PxPos
 
 (* Screen x coordinates: ScreenX, signed (a column near the left edge puts them left of the pane). *)
 (* The left edge of a pane's text column: right of the pane's own left edge, a natural. *)
@@ -458,27 +458,27 @@ typedef BoxX = BoxXAt(EMBED_LEVEL_MAX)
 (* Left of a text column by a few metrics of the font (the fold arrow, the line numbers). *)
 typedef GutterX = [x:int | ~3 * PX_SUM_MAX <= x; x <= TEXT_X_MAX(EMBED_LEVEL_MAX)] int(x)
 
-fun arrow_pos_x(f: !Font, r: !Rend, colx: TextX): GutterX
-fun gutter_num_end_x(f: !Font, r: !Rend, colx: TextX): GutterX
+fun arrow_pos_x(f: !Font, r: !Rend, colx: TextX):<1> GutterX
+fun gutter_num_end_x(f: !Font, r: !Rend, colx: TextX):<1> GutterX
 
 (* The left edge of a text column of cols characters in the pane at ox, pw wide. *)
-fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): ColumnX
+fun editor_colx(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns):<1> ColumnX
 (* An embed's box (its left bar) starts this far right of the column of document d: the width of
    the spaces before it on its line, cut at PX_MAX (farther right than any window reaches). *)
-fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int): PxNat
+fun embed_box_indent{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1), i: int):<1> PxNat
 (* The box of a quote or callout starts this far right of the text column: one step for each quote
    or callout around node i, cut at PX_MAX (farther right than any window reaches). *)
 fun container_indent{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     step: PxNat
-): PxNat
+):<1> PxNat
 fun embed_text_x{x:int | x <= TEXT_X_MAX(EMBED_LEVEL_MAX) + PX_MAX}(
     f: !Font,
     box_x: int(x)
-): [t:int | x <= t; t <= x + PX_MAX] int(t)
+):<1> [t:int | x <= t; t <= x + PX_MAX] int(t)
 (* The width the text of an embed is laid out at, for a box this wide. *)
-fun embed_text_width{p:int | p <= PX_MAX}(f: !Font, r: !Rend, parent: int(p)): PxPos
+fun embed_text_width{p:int | p <= PX_MAX}(f: !Font, r: !Rend, parent: int(p)):<1> PxPos
 (* The width the text of embed node i of d is laid out at, in drawing and in clicks alike, when
    its parent's text column starts at colx in the pane at ox, pw wide. *)
 fun embed_box_text_width{nD1,tD1:nat}(
@@ -489,9 +489,9 @@ fun embed_box_text_width{nD1,tD1:nat}(
     ox: PxSumNat,
     pw: Px,
     colx: TextX
-): PxPos
+):<1> PxPos
 (* The width of a text column of cols zero advances, narrowed to the pane at ox, pw wide. *)
-fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns): PxPos
+fun editor_colw(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, cols: TextColumns):<1> PxPos
 
 (* The text column of tab idx in the pane at ox, pw wide, as its document was last laid out
    (the default column before that): x its left edge, w its width. *)
@@ -502,7 +502,7 @@ typedef TextColumnAt(l:int) = @{
 
 typedef TextColumn = TextColumnAt(0)
 
-fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px): TextColumn
+fun tab_text_column(f: !Font, r: !Rend, ts: !Tabs, idx: int, ox: PxSumNat, pw: Px):<1> TextColumn
 
 (* ---- The reading view -----------------------------------------------------------------
    One renderer draws a document as it is read: a tab's page, the note a link preview shows and
@@ -531,9 +531,9 @@ typedef ReadViewAt(l:int) = @{
 
 typedef ReadView = [l:nat | l <= EMBED_LEVEL_MAX] ReadViewAt(l)
 
-fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
-fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _): void
-fun with_md(path: !Buf, dst: &Buf >> _): void
+fun take_path{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _):<1> void
+fun take_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, dst: &Buf >> _):<1> void
+fun with_md(path: !Buf, dst: &Buf >> _):<1> void
 (* The laid-out document height in pixels. *)
 fun prepare_document_layout{nD1,tD1:nat}(
     f: !Font,
@@ -544,14 +544,14 @@ fun prepare_document_layout{nD1,tD1:nat}(
     lh: PxSumNat,
     colw: PxNat,
     viewmode: ViewMode
-): DocPx
+):<1> DocPx
 (* The node covering y, scanning from the first node: None when no node covers it. *)
 fun node_covering{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     y: int,
     oy: WindowY,
     scroll: DocYD
-): Option_vt(int)
+):<1> Option_vt(int)
 fun draw_nodes{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
@@ -570,7 +570,7 @@ fun draw_nodes{nD1,tD1:nat}{i:int}(
     pa: &int >> _,
     viewmode: ViewMode,
     cols: TextColumns
-): void
+):<1> void
 fun draw_image_viewer(
     f: !Font,
     r: !Rend,
@@ -581,7 +581,7 @@ fun draw_image_viewer(
     ph: PxPos,
     c: &Cache >> _,
     scratch: &Buf >> _
-): void
+):<1> void
 
 (* ---- The note a link names, under the pointer (application link_peek.hats) ----
    tabs_link_spot: the link of tab idx's document under (x, y), the document drawn at ox, oy in
@@ -603,7 +603,7 @@ typedef LinkSpot = @{
 }
 
 (* No link under the point. *)
-fun link_spot_none(): LinkSpot
+fun link_spot_none():<> LinkSpot
 
 datatype PeekDrawn =
       PeekNothing
@@ -701,7 +701,7 @@ fun tabs_link_spot(
     scratch: &Buf >> _,
     rel: &Buf >> _,
     anchor: &Buf >> _
-): LinkSpot
+):<1> LinkSpot
 
 (* What a press finds drawn under its point (render point_hit.hats): a link, the frame of an embed,
    an image, a task's box, or none of these (text, the blank space beside any of them, and
@@ -720,8 +720,8 @@ typedef PointOn = @{
     at = int
 }
 
-fun point_on_none(): PointOn
-fun point_is_image(on: PointOn): bool
+fun point_on_none():<> PointOn
+fun point_is_image(on: PointOn):<> bool
 
 (* What is drawn under (x, y) in tab idx's document, drawn at ox, oy in a pane pw wide; no caret
    moves. *)
@@ -740,7 +740,7 @@ fun tabs_point_on(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): PointOn
+):<1> PointOn
 
 (* The box of the note the link (rel, anchor, as written) names: a note not looked for yet is
    resolved and read through the frame's memo first. It is laid out and drawn by the reading
@@ -760,18 +760,18 @@ fun draw_link_peek(
     vault: !Buf,
     c: &Cache >> _,
     scratch: &Buf >> _
-): PeekFrame
+):<1> PeekFrame
 
 (* The preview closed: a held note goes back to the embed cache. *)
-fun link_peek_release(c: &Cache >> _, note: PeekNote): void
+fun link_peek_release(c: &Cache >> _, note: PeekNote):<1> void
 (* The program ends: a held note is freed. *)
-fun link_peek_note_free(note: PeekNote): void
+fun link_peek_note_free(note: PeekNote):<1> void
 (* A wheel notch over the box: the held note's text moves step pixels, inside its range. *)
-fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat): void
+fun link_peek_scroll(note: &PeekNote >> _, way: PeekWay, step: PxNat):<!wrt> void
 (* How far the held note's text is scrolled up (0 when none is held). *)
-fun link_peek_scrolled(note: !PeekNote): DocPx
+fun link_peek_scrolled(note: !PeekNote):<> DocPx
 (* The width the held note's rows were laid out at (0 when none is held). *)
-fun link_peek_laid_width(note: !PeekNote): Nat
+fun link_peek_laid_width(note: !PeekNote):<1> Nat
 
 (* The box is a read-only view of the held note with a caret and a selection of its own (the
    note's document's, emptied when the note is taken and given back). A press puts the caret at
@@ -792,12 +792,12 @@ fun link_peek_select(
     y: int,
     how: PeekSelect,
     scratch: &Buf >> _
-): Nat
+):<1> Nat
 (* Something is selected in the box. *)
-fun link_peek_selected(note: !PeekNote): bool
+fun link_peek_selected(note: !PeekNote):<1> bool
 (* dst becomes the selected bytes of the held note (as the editor copies); false, dst
    untouched, when nothing is selected. *)
-fun link_peek_copy(note: !PeekNote, dst: &Buf >> _): bool
+fun link_peek_copy(note: !PeekNote, dst: &Buf >> _):<1> bool
 (* Where the link drawn under (x, y) in the box goes (found as a reading-mode click finds a
    link, resolved through the frame's memo against the held note's path): path and anchor as
    cache_embed_navigation gives them; None off every link, or while the resolution is a
@@ -813,4 +813,4 @@ fun link_peek_link(
     scratch: &Buf >> _,
     path: &Buf >> _,
     anchor: &Buf >> _
-): EmbedNavigationKind
+):<1> EmbedNavigationKind

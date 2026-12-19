@@ -19,7 +19,7 @@ fun draw_tab_run_walk{n,i:nat | i + n <= TABS_MAX}{rt:int | rt <= TAB_RIGHT_MAX}
     hx: int,
     hy: int,
     edge: TabEdge
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(_, _, title, _, rest) =>
@@ -94,7 +94,7 @@ fun draw_tab_run_walk{n,i:nat | i + n <= TABS_MAX}{rt:int | rt <= TAB_RIGHT_MAX}
 
 (* A pointer outside the view is over no tab (a tab partly left of the view lies under the
    back arrow there). *)
-fun run_hover_x(run: TabRun, hx: Px): Px =
+fn run_hover_x(run: TabRun, hx: Px):<> Px =
     if hx < run.left then
         ~1
     else if hx >= run.right then
@@ -135,7 +135,7 @@ fun tab_run_index_walk{n,i:nat | i + n <= TABS_MAX} .<n>. (
     at: intGte(0),
     filter: int,
     tab_pane: !Buf
-): [r:int | r >= ~1] int(r) =
+):<1> [r:int | r >= ~1] int(r) =
     case+ ts of
     | TNil() => ~1
     | TCons(_, _, _, _, rest) =>
@@ -149,13 +149,13 @@ fun tab_run_index_walk{n,i:nat | i + n <= TABS_MAX} .<n>. (
             i
 
 (* The tab under x: its index, ~1 when x is outside the view or past the last tab. *)
-fun tab_run_index(
+fn tab_run_index(
     ts: !Tabs,
     run: TabRun,
     hit: TabHit,
     filter: int,
     tab_pane: !Buf
-): [r:int | r >= ~1] int(r) = let
+):<1> [r:int | r >= ~1] int(r) = let
     val at = hit.at
 in
     if at >= 0 then let
@@ -180,7 +180,7 @@ implement tab_find_at_run(ts, run, x, filter, tab_pane) =
     tab_run_index(ts, run, tab_run_hit(run, x), filter, tab_pane)
 
 (* The title of tab k (an index into the list) measured; 0 past the list (no title). *)
-fun tab_title_width_walk{n:nat} .<n>. (f: !Font, r: !Rend, ts: !TabList(n), k: intGte(0)): int =
+fun tab_title_width_walk{n:nat} .<n>. (f: !Font, r: !Rend, ts: !TabList(n), k: intGte(0)):<1> int =
     case+ ts of
     | TNil() => 0
     | TCons(_, _, title, _, rest) =>
@@ -211,12 +211,12 @@ end
 
 (* A loaded image iw by ih in a room mw by mh: as it is when it fits, else the room's width or
    height with the other side keeping its aspect. *)
-fun img_fit_dims{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
+fn img_fit_dims{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
     iw: int(iw),
     ih: int(ih),
     mw: PxPos,
     mh: PxPos
-): ImageBoxSize =
+):<> ImageBoxSize =
     if iw <= mw andalso ih <= mh then
         @{w = iw, h = ih}
     else let
@@ -228,7 +228,7 @@ fun img_fit_dims{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
             @{w = max(1, image_scaled(iw, mh, ih)), h = mh}
     end
 
-fun draw_image_viewer_info(
+fn draw_image_viewer_info(
     f: !Font,
     r: !Rend,
     path: !Buf,
@@ -239,7 +239,7 @@ fun draw_image_viewer_info(
     iw: int,
     ih: int,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val () = buffer_clear(scratch)
     val () = base_name(path, scratch)
     val () = buffer_append_string(scratch, " (")
@@ -256,7 +256,7 @@ in
     seen_int(font_draw_buf(f, r, tx, ty, scratch, slen, col_muted()))
 end
 
-fun draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
+fn draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX}(
     f: !Font,
     r: !Rend,
     path: !Buf,
@@ -268,7 +268,7 @@ fun draw_image_viewer_tex{iw,ih:pos | iw <= IMAGE_SIDE_MAX; ih <= IMAGE_SIDE_MAX
     iw: int(iw),
     ih: int(ih),
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val fitted = img_fit_dims(iw, ih, max(32, pw - 64), max(32, ph - 80))
     val @(dw, dh) = @(fitted.w, fitted.h)
     val qx = ox + px_half(pw - dw)
@@ -279,7 +279,7 @@ in
     draw_image_viewer_info(f, r, path, ox, oy, pw, ph, iw, ih, scratch)
 end
 
-fun draw_image_viewer_failed(
+fn draw_image_viewer_failed(
     f: !Font,
     r: !Rend,
     path: !Buf,
@@ -289,7 +289,7 @@ fun draw_image_viewer_failed(
     ph: PxPos,
     c: &Cache >> _,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val () = cache_report(c, ReportViewerFailed(buffer_clone(path)))
     val () = buffer_clear(scratch)
     val () = buffer_append_string(scratch, "Gorsel yuklenemedi: ")
@@ -324,7 +324,7 @@ end
 
 (* The image sniff of a tab whose name does not tell: the first bytes the shell read
    (NeedHead); not an image until they are answered. *)
-fun render_image_sniff(c: &Cache >> _, path: !Buf): bool =
+fn render_image_sniff(c: &Cache >> _, path: !Buf):<1> bool =
     case+ image_by_name(path) of
     | ~Some_vt(known) => known
     | ~None_vt() =>
@@ -333,7 +333,7 @@ fun render_image_sniff(c: &Cache >> _, path: !Buf): bool =
         | MemoNo() => false
         | MemoUnknown() => false
 
-fun draw_tab_content_ex{nD1,tD1:nat}(
+fn draw_tab_content_ex{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     doc: !DocOf(nD1, tD1),
@@ -353,7 +353,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
     hovy: int,
     look: EditorLook,
     out_h: &DocY >> _
-): DocY =
+):<1> DocY =
     if is_image_path(path) orelse (ieq(doc_text_len(doc), 0) andalso render_image_sniff(c, path))
     then (
         out_h := 0LL;
@@ -381,7 +381,7 @@ fun draw_tab_content_ex{nD1,tD1:nat}(
             out_h
         )
 
-fun pending_anchor_scroll{nD1,tD1:nat}(
+fn pending_anchor_scroll{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     doc: !DocOf(nD1, tD1),
@@ -394,7 +394,7 @@ fun pending_anchor_scroll{nD1,tD1:nat}(
     scroll: DocY,
     mode: ViewMode,
     cols: TextColumns
-): DocY = let
+):<1> DocY = let
     val line = doc_take_jump(doc)
 in
     if ilt(line, 0) then
@@ -461,7 +461,7 @@ fun draw_focus_impl_walk{n,k:nat} .<n>. (
     hovy: int,
     look: EditorLook,
     out_h: &DocY >> _
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
@@ -614,7 +614,7 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     i: int(i),
     nn: int(nD1),
     line: int
-): WindowH =
+):<1> WindowH =
     if i >= nn then
         docpx_height(doc_line_extent(d, line))
     else if ine(doc_line_of(d, doc_node_start_at(d, i)), line) then
@@ -631,7 +631,10 @@ fun line_text_height{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
             line_text_height(d, i + 1, nn, line)
     end
 
-fun task_hit_height{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): WindowH = let
+fn task_hit_height{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+):<1> WindowH = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val height = line_text_height(d, i, doc_node_count(d), line)
 in
@@ -646,7 +649,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     i: int(i),
     nn: int(nD1),
     best: int
-): int =
+):<1> int =
     if i < nn then let
         prval () = doc_bounds(d)
         val k = doc_node_kind_at(d, i)
@@ -681,7 +684,7 @@ fun node_covering_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         best
 
 (* The default text column, for a tab that is not there. *)
-fun default_text_column(f: !Font, r: !Rend, ox: PxSumNat, pw: Px): TextColumn = let
+fn default_text_column(f: !Font, r: !Rend, ox: PxSumNat, pw: Px):<1> TextColumn = let
     val w = editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
 in
     @{x = editor_colx_of(f, r, ox, pw, w), w = w}
@@ -694,7 +697,7 @@ fun tab_text_column_walk{n:nat}{k:nat} .<n>. (
     k: int(k),
     ox: PxSumNat,
     pw: Px
-): TextColumn =
+):<1> TextColumn =
     case+ ts of
     | TNil() => default_text_column(f, r, ox, pw)
     | TCons(doc, _, _, _, rest) =>

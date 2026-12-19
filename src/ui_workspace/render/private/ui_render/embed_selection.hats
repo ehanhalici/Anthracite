@@ -1,9 +1,9 @@
-fun selection_info_at{n:nat}(list: !SelectList(n)): Option_vt(EmbeddedSelection) =
+fn selection_info_at{n:nat}(list: !SelectList(n)):<> Option_vt(EmbeddedSelection) =
     case+ list of
     | SelectNil() => None_vt()
     | SelectCons(info, path, rest) => Some_vt(info)
 
-fun selection_info(cache: !Cache): Option_vt(EmbeddedSelection) =
+fn selection_info(cache: !Cache):<> Option_vt(EmbeddedSelection) =
     selection_info_at(cache.selections)
 
 implement cache_embed_selection_active(cache) =
@@ -22,7 +22,7 @@ implement selection_info_dispose(info) =
     | ~Some_vt(value) => ()
 
 (* Unlinks every selection entry in place. *)
-fun selection_remove_at{n:nat} .<n>. (list: &SelectList(n) >> [m:nat] SelectList(m)): void =
+fun selection_remove_at{n:nat} .<n>. (list: &SelectList(n) >> [m:nat] SelectList(m)):<1> void =
     case+ list of
     | SelectNil() => ()
     | @SelectCons{k}(_, path, rest) => let
@@ -36,7 +36,7 @@ fun selection_remove_at{n:nat} .<n>. (list: &SelectList(n) >> [m:nat] SelectList
 
 implement cache_clear_embed_selection(cache) = selection_remove_at(cache.selections)
 
-fun selection_same(a: EmbeddedSelection, b: EmbeddedSelection): bool =
+fn selection_same(a: EmbeddedSelection, b: EmbeddedSelection):<1> bool =
     a.parent = b.parent
         andalso ieq(a.parentVersion, b.parentVersion)
         andalso ieq(a.node, b.node)
@@ -44,12 +44,12 @@ fun selection_same(a: EmbeddedSelection, b: EmbeddedSelection): bool =
         andalso ieq(a.childVersion, b.childVersion)
         andalso embedded_source_equal(a.source, b.source)
 
-fun selection_install(
+fn selection_install(
     cache: &Cache >> _,
     info: EmbeddedSelection,
     path: !Buf,
     extend: Toggle
-): bool = let
+):<1> bool = let
     val old = selection_info(cache)
     val allowed: bool =
         case+ old of
@@ -84,12 +84,12 @@ end
 
 (* The node a click picks: the one under it, or with extend on the node the selection
    already holds, when that is a node of this parent. *)
-fun selection_node{nD1,tD1:nat}(
+fn selection_node{nD1,tD1:nat}(
     cache: !Cache,
     parent: !DocOf(nD1, tD1),
     fallback: int,
     extend: Toggle
-): NodeIxRead(nD1) = let
+):<1> NodeIxRead(nD1) = let
     val nn = doc_node_count(parent)
 in
     if is_off(extend) then
@@ -121,12 +121,12 @@ typedef EmbedHitBoxAt(l:int) = @{
 typedef EmbedHitBox = [l:pos | l <= EMBED_LEVEL_MAX] EmbedHitBoxAt(l)
 
 (* level: that of the document shown in the box, one more than that of the document it is in. *)
-fun embed_hit_box_of{l:pos}(
+fn embed_hit_box_of{l:pos}(
     level: int(l),
     box: EmbedBoxAt(l - 1),
     scroll: DocYD,
     lh: PxSumNat
-): EmbedHitBoxAt(l) =
+):<> EmbedHitBoxAt(l) =
     @{
         level = level,
         x = box.x,
@@ -139,7 +139,7 @@ fun embed_hit_box_of{l:pos}(
 
 #include "ui_workspace/render/private/ui_render/embed_navigation.hats"
 
-fun select_child{nD1,tD1,nD2,tD2:nat}(
+fn select_child{nD1,tD1,nD2,tD2:nat}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -154,7 +154,7 @@ fun select_child{nD1,tD1,nD2,tD2:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _,
     extend: Toggle
-): bool = let
+):<1> bool = let
     val height = prepare_embed_hit_view(
         f,
         r,
@@ -211,7 +211,7 @@ in
         false
 end
 
-fun select_path{nD1,tD1:nat}(
+fn select_path{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -225,7 +225,7 @@ fun select_path{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _,
     extend: Toggle
-): bool = let
+):<1> bool = let
     val outer = doc_embed_level(parent)
 in
     case+ embed_open(f, cache, path, outer) of
@@ -255,7 +255,7 @@ end
 
 (* The box the text of embed node nx is hit in: its parent, a tab's page, drawn from top
    (scrolled by scroll) in a pane at ox, width wide. *)
-fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
+fn embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -265,7 +265,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     top: WindowY,
     scroll: DocYD,
     lh: PxSumNat
-): EmbedHitBoxAt(1) =
+):<1> EmbedHitBoxAt(1) =
     embed_hit_box_of(
         1,
         embed_box{..}{0}(
@@ -285,7 +285,7 @@ fun embed_hit_box{nD1,tD1:nat}{nx:nat | nx < nD1}(
     )
 
 (* The link under (x, y) inside the embedded document child (its own embeds searched too). *)
-fun embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
+fn embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -299,7 +299,7 @@ fun embed_child_link{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val scope = embed_scope(parent, node)
     val height = prepare_embed_hit_view(f, r, child, path, anchor, scope, box, vault, cache)
     val target = embedded_target(child, scope, anchor)
@@ -309,7 +309,7 @@ end
 
 (* The link under (x, y) in the note at path the embed node shows, taken from the embed cache
    and given back; none when the note is not there or nested too deep. *)
-fun embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
+fn embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -322,7 +322,7 @@ fun embed_path_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val outer = doc_embed_level(parent)
 in
     case+ embed_open(f, cache, path, outer) of
@@ -352,7 +352,7 @@ end
 (* The link drawn under (x, y) inside the embed node nx of parent, parent drawn from top
    (scrolled by scroll) in a pane at ox, width wide: the hover finds a link in an embed the way
    a click does (embed_link_hit). *)
-fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
+fn embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -367,7 +367,7 @@ fun embed_point_link{nD1,tD1:nat}{nx:nat | nx < nD1}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val box =
         embed_hit_box(f, r, parent, nx, ox, width, top, scroll, font_pane_document_line_px(f, lh))
     val (shown, relative, full, anchor) = resolve_embed_paths(parent, nx, vault, cache)
@@ -383,7 +383,7 @@ in
     hit
 end
 
-fun select_document{nD1,tD1:nat}(
+fn select_document{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -397,7 +397,7 @@ fun select_document{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _,
     extend: Toggle
-): bool = let
+):<1> bool = let
     val hit = (
         case+ node_covering(parent, y, UI_TOPBAR_HEIGHT, scroll) of
           ~Some_vt(x) => x
@@ -452,7 +452,7 @@ fun select_tab{n,i:nat} .<n>. (
     cache: &Cache >> _,
     scratch: &Buf >> _,
     extend: Toggle
-): bool =
+):<1> bool =
     case+ tabs of
     | TNil() => false
     | TCons(doc, path, title, scroll, rest) =>
@@ -537,11 +537,11 @@ implement draw_embed_selection(
                 scratch
             )
 
-fun copy_projected{nD1,tD1:nat}(
+fn copy_projected{nD1,tD1:nat}(
     child: !DocOf(nD1, tD1),
     info: EmbeddedSelection,
     destination: &Buf >> _
-): bool =
+):<1> bool =
     if info.child <> doc_identity(child) orelse ine(info.childVersion, doc_parse_generation(child))
     then
         false
@@ -569,7 +569,7 @@ fun copy_document{n:nat} .<n>. (
     info: EmbeddedSelection,
     current: EmbedSourceStamp,
     destination: &Buf >> _
-): bool =
+):<1> bool =
     case+ list of
     | EmbedNil() => false
     | EmbedCons(saved, stamp, doc, w, h, rest) =>
@@ -583,10 +583,10 @@ fun copy_document{n:nat} .<n>. (
         else
             copy_document(rest, path, info, current, destination)
 
-fun selection_path_at{n:nat}(
+fn selection_path_at{n:nat}(
     list: !SelectList(n),
     destination: &Buf >> _
-): Option_vt(EmbeddedSelection) =
+):<1> Option_vt(EmbeddedSelection) =
     case+ list of
     | SelectNil() => None_vt()
     | SelectCons(info, path, rest) => let
@@ -595,10 +595,10 @@ fun selection_path_at{n:nat}(
             Some_vt(info)
         end
 
-fun selection_path(cache: !Cache, destination: &Buf >> _): Option_vt(EmbeddedSelection) =
+fn selection_path(cache: !Cache, destination: &Buf >> _):<1> Option_vt(EmbeddedSelection) =
     selection_path_at(cache.selections, destination)
 
-fun copy_selected(cache: &Cache >> _, destination: &Buf >> _): bool = let
+fn copy_selected(cache: &Cache >> _, destination: &Buf >> _):<1> bool = let
     var path: Buf = buf_make(0)
     val selection = selection_path(cache, path)
     val copied: bool =

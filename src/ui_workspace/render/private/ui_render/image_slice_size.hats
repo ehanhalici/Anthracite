@@ -1,8 +1,8 @@
-fun image_slice_size{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+fn image_slice_size{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): ImageRequest = let
+):<1> ImageRequest = let
     prval () = doc_bounds(d)
     val [r:int] pipe = find_last_pipe(d, st, en)
     val parse_st = (if pipe >= 0 then pipe + 1 else st): [q:int | s <= q; q <= e] int(q)
@@ -12,10 +12,10 @@ end
 
 (* The size the text of node i names; a node span that is not one of the text (span_in) names
    none. *)
-fun image_node_text_size{nD1,tD1:nat}{k:nat | k < nD1}(
+fn image_node_text_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): ImageRequest = let
+):<1> ImageRequest = let
     val @{start = a, finish = b} =
         span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
@@ -26,11 +26,11 @@ in
 end
 
 (* The end of [st, en) of the text before a closing "]" or ")". *)
-fun trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+fn trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): [t:int | s <= t; t <= e] int(t) =
+):<1> [t:int | s <= t; t <= e] int(t) =
     if en <= st then
         en
     else let
@@ -43,11 +43,11 @@ fun trim_one_bracket{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     end
 
 (* The end of [st, en) of the text before its closing "]]", "]" or ")". *)
-fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+fn trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): [t:int | s <= t; t <= e] int(t) =
+):<1> [t:int | s <= t; t <= e] int(t) =
     if en - st < 2 then
         trim_one_bracket(d, st, en)
     else if doc_byte_at(d, en - 1) = CHAR_RBRACKET andalso doc_byte_at(d, en - 2) = CHAR_RBRACKET
@@ -57,10 +57,10 @@ fun trim_brackets{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
         trim_one_bracket(d, st, en)
 
 (* A node span that is not one of the text (span_in) has no size. *)
-fun image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
+fn image_node_size_fallback{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): ImageRequest = let
+):<1> ImageRequest = let
     val @{start = nst, finish = en} =
         span_in(doc_text_len(d), doc_node_start_at(d, i), doc_node_end_at(d, i))
 in
@@ -77,10 +77,10 @@ in
     end
 end
 
-fun image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
+fn image_requested_size{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k)
-): ImageRequest = let
+):<1> ImageRequest = let
     val nn = doc_node_count(d)
     val ka = doc_find_child(d, i, KWikiAlias)
 in
@@ -97,11 +97,11 @@ end
 
 (* A side of an image scaled as the other side is, by part / whole.
    clamp: a side past PX_MAX is cut there (docs/saf_cekirdek.md, section 9) *)
-fun image_scaled{a,b:nat | a <= PX_MAX; b <= PX_MAX}{c:pos}(
+fn image_scaled{a,b:nat | a <= PX_MAX; b <= PX_MAX}{c:pos}(
     side: int(a),
     part: int(b),
     whole: int(c)
-): PxNat = let
+):<> PxNat = let
     prval pf = mul_make{a,b}()
     prval () = arith_mul_nat_bound{PX_MAX,PX_MAX}(pf)
     prval () = quotient_le{a * b,c}()
@@ -114,7 +114,7 @@ in
 end
 
 (* An image's width in a column max_w wide: the width asked for, else its own. *)
-fun calc_image_dw(iw: ImagePx, req_w: ImageSide, max_w: PxNat): PxNat = let
+fn calc_image_dw(iw: ImagePx, req_w: ImageSide, max_w: PxNat):<> PxNat = let
     val base_w = (
         if req_w > 0 then
             req_w
@@ -128,7 +128,7 @@ in
 end
 
 (* Its height dw wide: the height asked for, else the one that keeps its aspect. *)
-fun calc_image_dh(ih: ImagePx, iw: ImagePx, req_h: ImageSide, dw: PxNat): PxNat =
+fn calc_image_dh(ih: ImagePx, iw: ImagePx, req_h: ImageSide, dw: PxNat):<> PxNat =
     if req_h > 0 then
         req_h
     else if iw <= 0 then
@@ -145,7 +145,7 @@ typedef ImageBoxSize = @{
 (* An image dw wide and dh high as fit sizes it: as it is, unless the fit is the box's and the
    image is higher than the box may be; then most high and narrower by the same factor,
    most / dh. *)
-fun image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit): ImageBoxSize =
+fn image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit):<> ImageBoxSize =
     case+ fit.to of
     | ImageFitToColumn() => @{w = dw, h = dh}
     | ImageFitToBox() => let
@@ -159,14 +159,14 @@ fun image_box_size{h:nat | h <= PX_MAX}(dw: PxNat, dh: int(h), fit: ImageFit): I
 
 (* An image's size in a column colw wide: box as it is drawn, column_h its height before the box's
    fit. The layout, the drawing and the point's hit test all take it from here. *)
-fun image_fitted_size(
+fn image_fitted_size(
     iw: ImagePx,
     ih: ImagePx,
     req_w: ImageSide,
     req_h: ImageSide,
     colw: PxNat,
     fit: ImageFit
-): @{column_h = PxNat, box = ImageBoxSize} = let
+):<> @{column_h = PxNat, box = ImageBoxSize} = let
     val dw = calc_image_dw(iw, req_w, colw)
     val column_h = calc_image_dh(ih, iw, req_h, dw)
 in
@@ -175,17 +175,17 @@ end
 
 (* The height of an image, an embed or a formula: the layout's, and the copy in NF_AUX that the
    geometry snapshot keeps. *)
-fun media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
+fn media_height_put{nD1,tD1:nat}{k:nat | k < nD1}{h:nat | h <= I32_MAX}(
     d: !DocOf(nD1, tD1),
     i: int(k),
     h: int(h)
-): void = let
+):<1> void = let
     val () = doc_layout_store_node_extent(d, i, llint_of_int(h))
 in
     doc_set_at(d, i, NF_AUX, h)
 end
 
-fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
+fn bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     c: &Cache >> _,
     d: !DocOf(nD1, tD1),
     i: int(k),
@@ -193,7 +193,7 @@ fun bind_image_size{nD1,tD1:nat}{k:nat | k < nD1}(
     fit: ImageFit,
     iw: ImagePx,
     ih: ImagePx
-): PxNat = let
+):<1> PxNat = let
     val req = image_requested_size(d, i)
     val size = image_fitted_size(iw, ih, req.w, req.h, colw, fit)
     val column_h = size.column_h
@@ -212,14 +212,14 @@ in
     column_h
 end
 
-fun bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
+fn bind_image_height{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(k),
     c: &Cache >> _,
     r: !Rend,
     shown: !Buf,
     colw: PxNat
-): void = let
+):<1> void = let
     var iw: ImagePx = 0
     var ih: ImagePx = 0
     val () = (* only the size is read here: a failed load is logged by load_tex and the draw site shows the placeholder *)
@@ -240,50 +240,50 @@ datatype EmbedScope =
       EmbedWhole
     | EmbedAnchored
 
-fun embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): EmbedScope =
+fn embed_scope{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> EmbedScope =
     if ige(doc_find_child(d, i, KWikiBlock), 0) orelse ige(doc_find_child(d, i, KWikiHeading), 0)
     then
         EmbedAnchored
     else
         EmbedWhole
 
-fun embedded_target{nD1,tD1:nat}(
+fn embedded_target{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
     anchor: !Buf
-): AnchorTarget =
+):<1> AnchorTarget =
     case+ scope of
     | EmbedWhole() => @{found = true, start = 0, finish = doc_text_len(d), marker = 0}
     | EmbedAnchored() => doc_resolve_anchor(d, anchor)
 
 (* The line of the last byte of [start, finish), or of start when that is empty. *)
-fun target_last_line{nD1,tD1:nat}{s,f:nat}(
+fn target_last_line{nD1,tD1:nat}{s,f:nat}(
     d: !DocOf(nD1, tD1),
     start: int(s),
     finish: int(f)
-): [l:nat | l < DOC_LINE_MAX] int(l) =
+):<1> [l:nat | l < DOC_LINE_MAX] int(l) =
     if finish > start then
         doc_line_of(d, finish - 1)
     else
         doc_line_of(d, start)
 
-fun target_height{nD1,tD1:nat}{s,f:nat}(
+fn target_height{nD1,tD1:nat}{s,f:nat}(
     d: !DocOf(nD1, tD1),
     start: int(s),
     finish: int(f),
     lh: PxSumNat
-): WindowH = let
+):<1> WindowH = let
     val first = doc_line_of(d, start)
     val last = target_last_line(d, start, finish)
 in
     max(lh, docpx_offset(doc_line_top(d, last) + doc_line_extent(d, last), doc_line_top(d, first)))
 end
 
-fun embedded_target_height{nD1,tD1:nat}(
+fn embedded_target_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     target: AnchorTarget,
     lh: PxSumNat
-): WindowH =
+):<1> WindowH =
     if not(target.found) then
         lh
     else let
@@ -299,12 +299,12 @@ fun embedded_target_height{nD1,tD1:nat}(
             | @{found = true, at = b} => target_height(d, a, b, lh)
     end
 
-fun embedded_content_height{nD1,tD1:nat}(
+fn embedded_content_height{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedScope,
     anchor: !Buf,
     lh: PxSumNat
-): WindowH = let
+):<1> WindowH = let
     val target = embedded_target(d, scope, anchor)
 in
     embedded_target_height(d, target, lh)
@@ -316,7 +316,7 @@ typedef EmbedHeight = [h:int | ~1 <= h; h <= WINDOW_Y_MAX + PX_MAX] int(h)
 (* The laid-out height of an embedded document, ~1 when it may not be laid out yet. *)
 typedef EmbedViewHeight = [h:int | ~1 <= h; h <= DOC_PX_MAX] llint(h)
 
-fun prepare_embedded_view{nD1,tD1:nat}(
+fn prepare_embedded_view{nD1,tD1:nat}(
     f: !Font,
     doc: !DocOf(nD1, tD1),
     cache: &Cache >> _,
@@ -327,7 +327,7 @@ fun prepare_embedded_view{nD1,tD1:nat}(
     width: PxNat,
     scope: EmbedScope,
     anchor: !Buf
-): EmbedViewHeight = let
+):<1> EmbedViewHeight = let
     val target = embedded_target(doc, scope, anchor)
     val () = doc_set_view_range(doc, target.start, target.finish)
     val restored: bool =
@@ -353,7 +353,7 @@ in
         llint_of_int(~1)
 end
 
-fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
+fn measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     f: !Font,
     c: &Cache >> _,
     r: !Rend,
@@ -365,7 +365,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     lh: PxSumNat,
     colw: PxNat,
     stamp: EmbedSourceStamp
-): EmbedHeight =
+):<1> EmbedHeight =
     case+ embed_take(f, c, shown, stamp, outer + 1) of
     | ~EmbedTaken(child) => let
             val height = prepare_embedded_view(
@@ -395,7 +395,7 @@ fun measure_loaded_embed{l:nat | l < MAX_EMBED_DEPTH}(
     | ~EmbedAsked() => ~1
     | ~EmbedUnread() => lh + EMBED_FRAME_PADDING_PIXELS
 
-fun measure_embedded_height{l:nat}(
+fn measure_embedded_height{l:nat}(
     f: !Font,
     c: &Cache >> _,
     r: !Rend,
@@ -406,7 +406,7 @@ fun measure_embedded_height{l:nat}(
     outer: int(l),
     lh: PxSumNat,
     colw: PxNat
-): EmbedHeight =
+):<1> EmbedHeight =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => lh + EMBED_FRAME_PADDING_PIXELS
     (* an unanswered source keeps the height it had (not measured: ~1) *)
@@ -418,7 +418,7 @@ fun measure_embedded_height{l:nat}(
         else
             measure_loaded_embed(f, c, r, vault, shown, anchor, scope, outer, lh, colw, mtime)
 
-fun embedded_height{nD1,tD1:nat}(
+fn embedded_height{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     i: int,
@@ -428,7 +428,7 @@ fun embedded_height{nD1,tD1:nat}(
     shown: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): EmbedHeight = let
+):<1> EmbedHeight = let
     var anchor = buf_make(EMBEDDED_HEIGHT_ANCHOR_INITIAL_BYTES)
     val () = take_anchor(d, i, anchor)
     val scope = embed_scope(d, i)
@@ -439,7 +439,7 @@ in
     height
 end
 
-fun resolve_embed_height{nD1,tD1:nat}(
+fn resolve_embed_height{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     i: int,
@@ -449,13 +449,13 @@ fun resolve_embed_height{nD1,tD1:nat}(
     shown: !Buf,
     lh: PxSumNat,
     width: PxNat
-): EmbedHeight = let
+):<1> EmbedHeight = let
 
 in
     embedded_height(f, d, i, c, r, vault, shown, lh, width)
 end
 
-fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
+fn bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     i: int(k),
@@ -465,7 +465,7 @@ fun bind_embed_height{nD1,tD1:nat}{k:nat | k < nD1}(
     shown: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): void = let
+):<1> void = let
     val width = embed_frame_width(colw, embed_box_indent(f, r, d, i))
     val dh = resolve_embed_height(f, d, i, c, r, vault, shown, lh, width)
 in
@@ -492,7 +492,7 @@ fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
     vault: !Buf,
     rel: !Buf,
     shown: &Buf >> Buf
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -522,7 +522,7 @@ fun try_media_folders{n:nat | n <= MEDIA_FOLDER_COUNT} .<n>. (
 (* The file a media link names, by the answers the shell gave (resolution, whether the
    file is there, the media folders); false while one of them is still a request, and
    then shown is not the file. *)
-fun resolve_media_path{nD1,tD1:nat}(
+fn resolve_media_path{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     i: int,
     vault: !Buf,
@@ -530,7 +530,7 @@ fun resolve_media_path{nD1,tD1:nat}(
     rel: &Buf >> Buf,
     full: &Buf >> Buf,
     shown: &Buf >> Buf
-): bool = let
+):<1> bool = let
     val () = take_path(d, i, rel)
 in
     if not(memo_resolve(c, vault, rel, full)) then

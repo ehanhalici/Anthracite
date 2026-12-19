@@ -10,10 +10,10 @@ macdef EMBED_FRAME_PADDING_PIXELS = 8
 macdef EMBED_FRAME_INSET_PIXELS = 4
 
 (* Images sized to their column: the fit of every document unless a pass names a box. *)
-fun image_fit_column(): ImageFit =
+fn image_fit_column():<> ImageFit =
     @{to = ImageFitToColumn(), doc = the_null_ptr, most = 1, tallest = 0}
 
-fun work_scope_empty(): EmbedWorkScope =
+fn work_scope_empty():<> EmbedWorkScope =
     @{
         active = false,
         document = the_null_ptr,
@@ -25,7 +25,7 @@ fun work_scope_empty(): EmbedWorkScope =
         band = EmbedWorkVisible()
     }
 
-fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)): void =
+fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)):<1> void =
     case+ pins of
     | ~EmbedPinsNil() => ()
     | ~EmbedPinsCons(path, stamp, key, rest) => let
@@ -35,7 +35,7 @@ fun work_pins_free{n:nat} .<n>. (pins: EmbedPins(n)): void =
         end
 
 (* Unlinks every work entry in place. *)
-fun work_remove_at{n:nat} .<n>. (list: &WorkList(n) >> [m:nat] WorkList(m)): void =
+fun work_remove_at{n:nat} .<n>. (list: &WorkList(n) >> [m:nat] WorkList(m)):<1> void =
     case+ list of
     | WorkNil() => ()
     | @WorkCons{k}(_, pins, rest) => let
@@ -51,9 +51,9 @@ fun work_remove_at{n:nat} .<n>. (list: &WorkList(n) >> [m:nat] WorkList(m)): voi
 implement cache_work_quota_default() =
     @{embeds = EMBED_BACKGROUND_QUOTA, lines = VISUAL_WRAP_BACKGROUND_QUOTA}
 
-fun work_quota_none(): WorkQuota = @{embeds = 0, lines = 0}
+fn work_quota_none():<> WorkQuota = @{embeds = 0, lines = 0}
 
-fun work_begin_at{n:nat}(list: &WorkList(n) >> [m:nat] WorkList(m), state: EmbedWorkState): void =
+fn work_begin_at{n:nat}(list: &WorkList(n) >> [m:nat] WorkList(m), state: EmbedWorkState):<1> void =
     case+ list of
     | @WorkCons(old, pins, rest) => let
             val () = old := state
@@ -79,7 +79,7 @@ in
     work_begin_at(cache.work, state)
 end
 
-fun work_state_at{n:nat}(list: !WorkList(n)): EmbedWorkState =
+fn work_state_at{n:nat}(list: !WorkList(n)):<> EmbedWorkState =
     case+ list of
     (* without a begun pass no background work is scheduled (the scope is inactive) *)
     | WorkNil() => @{
@@ -92,36 +92,36 @@ fun work_state_at{n:nat}(list: !WorkList(n)): EmbedWorkState =
         }
     | WorkCons(state, pins, rest) => state
 
-fun work_state(cache: !Cache): EmbedWorkState = work_state_at(cache.work)
+fn work_state(cache: !Cache):<> EmbedWorkState = work_state_at(cache.work)
 
-fun work_update_at{n:nat}(list: !WorkList(n), state: EmbedWorkState): void =
+fn work_update_at{n:nat}(list: !WorkList(n), state: EmbedWorkState):<!wrt> void =
     case+ list of
     | WorkNil() => ()
     | @WorkCons(old, pins, rest) => (old := state; fold@(list))
 
-fun work_update(cache: !Cache, state: EmbedWorkState): void = work_update_at(cache.work, state)
+fn work_update(cache: !Cache, state: EmbedWorkState):<!wrt> void = work_update_at(cache.work, state)
 
-fun work_scope(cache: !Cache): EmbedWorkScope = let
+fn work_scope(cache: !Cache):<> EmbedWorkScope = let
     val state = work_state(cache)
 in
     state.scope
 end
 
-fun work_set_scope(cache: !Cache, scope: EmbedWorkScope): void = let
+fn work_set_scope(cache: !Cache, scope: EmbedWorkScope):<!wrt> void = let
     var state: EmbedWorkState = work_state(cache)
     val () = state.scope := scope
 in
     work_update(cache, state)
 end
 
-fun work_image_fit(cache: !Cache): ImageFit = let
+fn work_image_fit(cache: !Cache):<> ImageFit = let
     val state = work_state(cache)
 in
     state.fit
 end
 
 (* Without a begun pass (no work node) the images keep their column: nothing is stored. *)
-fun work_set_image_fit(cache: !Cache, fit: ImageFit): void = let
+fn work_set_image_fit(cache: !Cache, fit: ImageFit):<!wrt> void = let
     var state: EmbedWorkState = work_state(cache)
     val () = state.fit := fit
 in
@@ -130,7 +130,7 @@ end
 
 (* How the images of d are sized this pass: the box's height when the pass names d, else the
    column. *)
-fun image_fit_for{nD1,tD1:nat}(cache: !Cache, d: !DocOf(nD1, tD1)): ImageFit = let
+fn image_fit_for{nD1,tD1:nat}(cache: !Cache, d: !DocOf(nD1, tD1)):<1> ImageFit = let
     val fit = work_image_fit(cache)
 in
     case+ fit.to of
@@ -143,7 +143,7 @@ in
 end
 
 (* An image of the boxed document is high high at its column: the tallest of this pass. *)
-fun work_image_fit_saw(cache: !Cache, high: int): void = let
+fn work_image_fit_saw(cache: !Cache, high: int):<1> void = let
     var fit: ImageFit = work_image_fit(cache)
 in
     case+ fit.to of
@@ -157,7 +157,7 @@ in
             ()
 end
 
-fun work_mark_pending(cache: !Cache): void = let
+fn work_mark_pending(cache: !Cache):<!wrt> void = let
     var state: EmbedWorkState = work_state(cache)
     val () = state.pending := true
 in
@@ -185,23 +185,23 @@ in
 end
 
 (* The lines of the pass's quota a background wrap may shape. *)
-fun work_lines_left(cache: !Cache): WorkUnits = let
+fn work_lines_left(cache: !Cache):<> WorkUnits = let
     val state = work_state(cache)
 in
     state.quota.lines
 end
 
-fun lines_after{l,s:nat | l <= WORK_QUOTA_MAX}(left: int(l), shaped: int(s)): WorkUnits =
+fn lines_after{l,s:nat | l <= WORK_QUOTA_MAX}(left: int(l), shaped: int(s)):<> WorkUnits =
     if shaped < left then
         arith_sub(left, shaped)
     else
         0
 
-fun embeds_after{l:nat | l <= WORK_QUOTA_MAX}(left: int(l)): WorkUnits =
+fn embeds_after{l:nat | l <= WORK_QUOTA_MAX}(left: int(l)):<> WorkUnits =
     if left > 0 then arith_sub(left, 1) else 0
 
 (* A background wrap shaped `shaped` lines (the first one even on an empty quota). *)
-fun work_spend_lines(cache: !Cache, shaped: Nat): void = let
+fn work_spend_lines(cache: !Cache, shaped: Nat):<!wrt> void = let
     var state: EmbedWorkState = work_state(cache)
     val () = state.quota.lines := lines_after(state.quota.lines, shaped)
 in
@@ -210,7 +210,7 @@ end
 
 (* A background embed spends one unit of the pass's quota; with none left it waits for the
    next frame (pending). *)
-fun work_allow(cache: !Cache): bool = let
+fn work_allow(cache: !Cache):<!wrt> bool = let
     var state: EmbedWorkState = work_state(cache)
 in
     if not(state.scope.active) orelse state.scope.foreground then
@@ -229,28 +229,28 @@ in
     end
 end
 
-fun work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope): DocViewY =
+fn work_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), scope: EmbedWorkScope):<1> DocViewY =
     if ilt(scope.anchorLine, 0) then
         scope.scroll
     else
         doc_line_top(d, scope.anchorLine) + scope.scroll
 
-fun work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
+fn work_visible{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     node: int(k),
     scope: EmbedWorkScope
-): bool = let
+):<1> bool = let
     val top = work_top(d, scope)
     val y = doc_node_top_at(d, node)
 in
     y < top + llint_of_int(scope.height) andalso y + doc_node_extent_at(d, node) > top
 end
 
-fun work_in_band{nD1,tD1:nat}{k:nat | k < nD1}(
+fn work_in_band{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     node: int(k),
     cache: !Cache
-): bool = let
+):<1> bool = let
     val scope = work_scope(cache)
 in
     if not(scope.active) orelse scope.document <> doc_identity(d) then
@@ -270,11 +270,11 @@ in
     end
 end
 
-fun work_focus{nD1,tD1:nat}{k:nat | k < nD1}(
+fn work_focus{nD1,tD1:nat}{k:nat | k < nD1}(
     d: !DocOf(nD1, tD1),
     node: int(k),
     cache: !Cache
-): void = let
+):<1> void = let
     var scope: EmbedWorkScope = work_scope(cache)
     val foreground = scope.foreground andalso work_visible(d, node, scope)
     val delta = docpx_offset(work_top(d, scope), doc_node_top_at(d, node))
@@ -288,7 +288,7 @@ fun work_has_document{n:nat} .<n>. (
     list: !EmbedList(n),
     path: !Buf,
     stamp: EmbedSourceStamp
-): bool =
+):<1> bool =
     case+ list of
     | EmbedNil() => false
     | EmbedCons(p, s, d, w, h, rest) =>
@@ -300,7 +300,7 @@ fun work_pin_exists{n:nat} .<n>. (
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): bool =
+):<1> bool =
     case+ pins of
     | EmbedPinsNil() => false
     | EmbedPinsCons(p, s, k, rest) =>
@@ -309,26 +309,26 @@ fun work_pin_exists{n:nat} .<n>. (
             andalso visual_key_context_matches(k, key))
             orelse work_pin_exists(rest, path, stamp, key)
 
-fun work_pins_known(
+fn work_pins_known(
     pins: !EmbedPinsAll,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): bool = work_pin_exists(pins, path, stamp, key)
+):<1> bool = work_pin_exists(pins, path, stamp, key)
 
-fun work_pins_push(
+fn work_pins_push(
     pins: &EmbedPinsAll >> EmbedPinsAll,
     path: Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void = pins := EmbedPinsCons(path, stamp, key, pins)
+):<!wrt> void = pins := EmbedPinsCons(path, stamp, key, pins)
 
-fun work_pins_add(
+fn work_pins_add(
     pins: &EmbedPinsAll >> EmbedPinsAll,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void =
+):<1> void =
     if work_pins_known(pins, path, stamp, key) then
         ()
     else let
@@ -338,12 +338,12 @@ fun work_pins_add(
         work_pins_push(pins, copy, stamp, key)
     end
 
-fun work_pin_add{n:nat}(
+fn work_pin_add{n:nat}(
     list: !WorkList(n),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void =
+):<1> void =
     case+ list of
     | WorkNil() => ()
     | @WorkCons(state, pins, rest) =>
@@ -355,10 +355,10 @@ fun work_pin_add{n:nat}(
         end else
             fold@(list)
 
-extern fun work_clone_pins(cache: !Cache): EmbedPinsAll
-extern fun work_promote_documents(cache: &Cache >> _): void
+extern fun work_clone_pins(cache: !Cache):<1> EmbedPinsAll
+extern fun work_promote_documents(cache: &Cache >> _):<1> void
 
-fun work_paint_scope(cache: !Cache, delta: WindowY, height: WindowH): EmbedWorkScope = let
+fn work_paint_scope(cache: !Cache, delta: WindowY, height: WindowH):<!wrt> EmbedWorkScope = let
     val previous = work_scope(cache)
     var scope: EmbedWorkScope = previous
     val () = scope.childDelta := delta

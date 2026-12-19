@@ -6,19 +6,19 @@ typedef ViewCount = natLte(128)
 macdef MAX_EMBED_VIEW_BYTES = 67108864LL
 macdef EMBED_VIEW_OBJECT_ALLOWANCE_BYTES = 2048LL
 
-fun view_path_copy(path: !Buf): Buf = let
+fn view_path_copy(path: !Buf):<1> Buf = let
     var copy = buf_make(buf_len(path))
     val () = buffer_append_all(copy, path)
 in
     copy
 end
 
-fun view_pending(state: !EmbedViewState): bool =
+fn view_pending(state: !EmbedViewState):<> bool =
     case+ state of
     | EmbedViewPending() => true
     | EmbedViewReady(key, g) => false
 
-fun cache_view_busy{n:nat} .<n>. (list: !ViewList(n), path: !Buf): bool =
+fun cache_view_busy{n:nat} .<n>. (list: !ViewList(n), path: !Buf):<1> bool =
     case+ list of
     | ViewNil() => false
     | ViewCons(p, stamp, state, rest) => let
@@ -30,7 +30,7 @@ fun cache_view_busy{n:nat} .<n>. (list: !ViewList(n), path: !Buf): bool =
             (pending andalso buffer_equal_from(p, path, 0)) orelse cache_view_busy(rest, path)
         end
 
-fun cache_view_source_active{n:nat} .<n>. (list: !ViewList(n), source: EmbedSourceStamp): bool =
+fun cache_view_source_active{n:nat} .<n>. (list: !ViewList(n), source: EmbedSourceStamp):<1> bool =
     case+ list of
     | ViewNil() => false
     | ViewCons(p, stamp, state, rest) => let
@@ -43,13 +43,13 @@ fun cache_view_source_active{n:nat} .<n>. (list: !ViewList(n), source: EmbedSour
                 orelse cache_view_source_active(rest, source)
         end
 
-fun cache_source_active(cache: !Cache, source: EmbedSourceStamp): bool =
+fn cache_source_active(cache: !Cache, source: EmbedSourceStamp):<1> bool =
     cache_view_source_active(cache.views, source)
 
 fun views_count_walk{n,a:nat | n + a <= VIEWS_MAX} .<n>. (
     list: !ViewList(n),
     a: int(a)
-): int(n + a) =
+):<> int(n + a) =
     case+ list of
     | ViewNil() => a
     | ViewCons(_, _, _, rest) => views_count_walk(rest, a + 1)
@@ -57,28 +57,28 @@ fun views_count_walk{n,a:nat | n + a <= VIEWS_MAX} .<n>. (
 implement cache_embed_view_count(cache) = views_count_walk(cache.views, 0)
 
 (* Whether the list takes one more view. *)
-fun views_room{n:nat | n <= VIEWS_MAX}(list: !ViewList(n)): bool(n < VIEWS_MAX) =
+fn views_room{n:nat | n <= VIEWS_MAX}(list: !ViewList(n)):<> bool(n < VIEWS_MAX) =
     views_count_walk(list, 0) < VIEWS_MAX
 
-fun views_begin{n:nat | n <= VIEWS_MAX}(
+fn views_begin{n:nat | n <= VIEWS_MAX}(
     list: &ViewList(n) >> [m:nat | m <= VIEWS_MAX] ViewList(m),
     path: !Buf,
     stamp: EmbedSourceStamp
-): void =
+):<1> void =
     if views_room(list) then
         list := ViewCons(view_path_copy(path), stamp, EmbedViewPending(), list)
     else
         ()
 
 (* A full list marks no pending view (VIEWS_MAX). *)
-fun cache_view_begin(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp): void =
+fn cache_view_begin(cache: &Cache >> _, path: !Buf, stamp: EmbedSourceStamp):<1> void =
     views_begin(cache.views, path, stamp)
 
 (* Removes the pending view of path, in place (other cells are kept as they are). *)
 fun views_end_at{n:nat} .<n>. (
     list: &ViewList(n) >> [m:nat | m <= n] ViewList(m),
     path: !Buf
-): void =
+):<1> void =
     case+ list of
     | ViewNil() => ()
     | @ViewCons{k}(p, _, state, rest) =>
@@ -97,17 +97,17 @@ fun views_end_at{n:nat} .<n>. (
             ()
         end
 
-fun cache_view_end_at(cache: &Cache >> _, path: !Buf): void = views_end_at(cache.views, path)
+fn cache_view_end_at(cache: &Cache >> _, path: !Buf):<1> void = views_end_at(cache.views, path)
 
 (* Unlinks the ready view of (path, stamp, key) in place and returns its geometry. *)
-fun view_matches(
+fn view_matches(
     saved: !Buf,
     old_stamp: EmbedSourceStamp,
     state: !EmbedViewState,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): bool =
+):<1> bool =
     case+ state of
     | EmbedViewPending() => false
     | EmbedViewReady(old_key, g) =>
@@ -127,7 +127,7 @@ fun views_detach{n:nat} .<n>. (
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): #[j:nat | j <= 1; j <= n] ViewDetached(j) =
+):<1> #[j:nat | j <= 1; j <= n] ViewDetached(j) =
     case+ list of
     | ViewNil() => ViewKept()
     | @ViewCons{k}(saved, old_stamp, state, rest) =>
@@ -149,45 +149,45 @@ fun views_detach{n:nat} .<n>. (
         end
 
 (* Unlinks the ready view of (path, stamp, key) in place and returns its geometry. *)
-fun views_take_at{n:nat}(
+fn views_take_at{n:nat}(
     list: &ViewList(n) >> [m:nat | m <= n] ViewList(m),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): Option_vt(DocGeometry) =
+):<1> Option_vt(DocGeometry) =
     case+ views_detach(list, path, stamp, key) of
     | ~ViewKept() => None_vt()
     | ~ViewTaken(geometry) => Some_vt(geometry)
     | ~ViewDropped() => None_vt()
 
-fun cache_view_take_at(
+fn cache_view_take_at(
     cache: &Cache >> _,
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): Option_vt(DocGeometry) = views_take_at(cache.views, path, stamp, key)
+):<1> Option_vt(DocGeometry) = views_take_at(cache.views, path, stamp, key)
 
 (* The ready view of (path, stamp, key) moves to the front of the list under key: the cell taken
    out is put back, so the list keeps its length. *)
-fun views_promote{n:nat | n <= VIEWS_MAX}(
+fn views_promote{n:nat | n <= VIEWS_MAX}(
     list: &ViewList(n) >> [m:nat | m <= VIEWS_MAX] ViewList(m),
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey
-): void =
+):<1> void =
     case+ views_detach(list, path, stamp, key) of
     | ~ViewKept() => ()
     | ~ViewTaken(snapshot) =>
         list := ViewCons(view_path_copy(path), stamp, EmbedViewReady(key, snapshot), list)
     | ~ViewDropped() => ()
 
-fun cache_view_restore{nD1,tD1:nat}(
+fn cache_view_restore{nD1,tD1:nat}(
     f: !Font,
     doc: !DocOf(nD1, tD1),
     cache: &Cache >> _,
     path: !Buf,
     width: PxNat
-): bool = let
+):<1> bool = let
     val stamp = memo_stamp(cache, path)
     val key = visual_layout_key(f, doc, width, ViewRead)
     val geometry = cache_view_take_at(cache, path, stamp, key)
@@ -197,19 +197,19 @@ in
     | ~Some_vt(snapshot) => doc_geometry_put(doc, snapshot)
 end
 
-fun view_charge(path: !Buf, geometry: !DocGeometry): MemBytes =
+fn view_charge(path: !Buf, geometry: !DocGeometry):<1> MemBytes =
     mem_bytes_add(
         mem_bytes_add(doc_geometry_bytes(geometry), mem_bytes_of_size(buf_cap(path))),
         EMBED_VIEW_OBJECT_ALLOWANCE_BYTES
     )
 
-fun view_pin_matches{b:bool}(
+fn view_pin_matches{b:bool}(
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey,
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b)
-): bool =
+):<1> bool =
     case+ selection of
     | None_vt() => false
     | Some_vt(info) =>
@@ -221,7 +221,7 @@ fun view_pin_charge{n:nat}{b:bool} .<n>. (
     list: !ViewList(n),
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b)
-): MemBytes =
+):<1> MemBytes =
     case+ list of
     | ViewNil() => 0LL
     | ViewCons(p, s, state, rest) => let
@@ -243,7 +243,7 @@ fun view_pin_charge{n:nat}{b:bool} .<n>. (
 
 (* Keeps ready views while the count and byte limits hold (the pinned selection
    view is reserved first); frees the others in place. *)
-fun view_retained{b:bool}(
+fn view_retained{b:bool}(
     path: !Buf,
     stamp: EmbedSourceStamp,
     key: VisualKey,
@@ -253,7 +253,7 @@ fun view_retained{b:bool}(
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
-): bool = let
+):<1> bool = let
     val charge = view_charge(path, geometry)
 in
     if reserved andalso view_pin_matches(path, stamp, key, pinned, selection) then let
@@ -272,7 +272,7 @@ in
 end
 
 (* A pending view holds no geometry: it is kept and not counted. *)
-fun view_kept{b:bool}(
+fn view_kept{b:bool}(
     path: !Buf,
     stamp: EmbedSourceStamp,
     state: !EmbedViewState,
@@ -281,7 +281,7 @@ fun view_kept{b:bool}(
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
-): bool =
+):<1> bool =
     case+ state of
     | EmbedViewPending() => true
     | EmbedViewReady(key, geometry) =>
@@ -294,7 +294,7 @@ fun views_trim_at{n:nat}{b:bool} .<n>. (
     pinned: !Buf,
     selection: !option_vt(EmbeddedSelection, b),
     reserved: &bool >> _
-): void =
+):<1> void =
     case+ list of
     | ViewNil() => ()
     | @ViewCons{k}(p, s, state, rest) => let
@@ -317,13 +317,13 @@ fun views_trim_at{n:nat}{b:bool} .<n>. (
             end
         end
 
-extern fun work_promote_views(cache: &Cache >> _): void
+extern fun work_promote_views(cache: &Cache >> _):<1> void
 
-fun trim_selected_views{b:bool}(
+fn trim_selected_views{b:bool}(
     cache: &Cache >> _,
     pinned: Buf,
     selection: option_vt(EmbeddedSelection, b)
-): void = let
+):<1> void = let
     val reserve: MemBytes =
         if igt(buf_len(pinned), 0) then
             view_pin_charge(cache.views, pinned, selection)
@@ -338,7 +338,7 @@ in
     buf_free(pinned)
 end
 
-fun cache_trim_views_overflow(cache: &Cache >> _): void = let
+fn cache_trim_views_overflow(cache: &Cache >> _):<1> void = let
     val () = work_promote_views(cache)
     var pinned: Buf = buf_make(0)
     val () = cache_pin_path(cache, pinned)
@@ -347,7 +347,7 @@ in
     trim_selected_views(cache, pinned, selection)
 end
 
-fun cache_trim_views(cache: &Cache >> _): void = let
+fn cache_trim_views(cache: &Cache >> _):<1> void = let
     val stats = cache_embed_stats(cache)
 in
     if igt(stats.views, MAX_EMBED_VIEW_ENTRIES) orelse stats.viewBytes > MAX_EMBED_VIEW_BYTES then
@@ -357,13 +357,13 @@ in
 end
 
 (* A ready view at the front of the list; a full list keeps none and gives the geometry back. *)
-fun views_store{n:nat | n <= VIEWS_MAX}(
+fn views_store{n:nat | n <= VIEWS_MAX}(
     list: &ViewList(n) >> [m:nat | m <= VIEWS_MAX] ViewList(m),
     path: !Buf,
     stamp: EmbedSourceStamp,
     context: VisualKey,
     geometry: DocGeometry
-): Option_vt(DocGeometry) =
+):<1> Option_vt(DocGeometry) =
     if views_room(list) then let
         val () =
             list := ViewCons(view_path_copy(path), stamp, EmbedViewReady(context, geometry), list)
@@ -372,12 +372,12 @@ fun views_store{n:nat | n <= VIEWS_MAX}(
     end else
         Some_vt(geometry)
 
-fun cache_view_store{nD1,tD1:nat}(
+fn cache_view_store{nD1,tD1:nat}(
     cache: &Cache >> _,
     path: !Buf,
     stamp: EmbedSourceStamp,
     doc: !DocOf(nD1, tD1)
-): void = let
+):<1> void = let
     val geometry = doc_geometry_take(doc)
     val key = doc_geometry_key(geometry)
 in
@@ -414,7 +414,7 @@ fun view_cache_stats{n,a,b:nat | n + a + b <= VIEWS_MAX} .<n>. (
     views: int(a),
     pending: int(b),
     bytes: MemBytes
-): EmbedCacheStats =
+):<1> EmbedCacheStats =
     case+ list of
     | ViewNil() => @{documents = 0, views = views, pending = pending, viewBytes = bytes}
     | ViewCons(p, s, state, rest) =>

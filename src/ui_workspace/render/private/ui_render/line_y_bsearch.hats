@@ -2,11 +2,11 @@ staload "data_font/text/font_text_draw.sats"
 staload "data_font/atlas/font_glyph.sats"
 
 (* A line of the document (0 when it has at most one): below DOC_LINE_MAX. *)
-fun line_at_y_fast{nD1,tD1:nat}{v:int}(
+fn line_at_y_fast{nD1,tD1:nat}{v:int}(
     d: !DocOf(nD1, tD1),
     docy: llint(v),
     lh: PxSumNat
-): [r:nat | r < DOC_LINE_MAX] int(r) = let
+):<1> [r:nat | r < DOC_LINE_MAX] int(r) = let
     val n = doc_nlines(d)
     val () = (* unused parameter: rows carry their own heights *) seen_int(lh)
 in
@@ -25,11 +25,11 @@ in
 end
 
 (* The larger of a floor and a natural: at least both, at most their sum. *)
-fun at_least{a,b:nat}(lo: int(a), v: int(b)): [m:int | a <= m; b <= m; m <= a + b] int(m) =
+fn at_least{a,b:nat}(lo: int(a), v: int(b)):<> [m:int | a <= m; b <= m; m <= a + b] int(m) =
     if lo > v then lo else v
 
 (* The arrow's width and its pad left of the column: a sum of two metrics of the font. *)
-fun arrow_reach(f: !Font, r: !Rend): PxSumPos =
+fn arrow_reach(f: !Font, r: !Rend):<1> PxSumPos =
     font_arrow_w(f, r) + at_least(4, quotient(font_line_h(f), 4))
 
 implement arrow_pos_x(f, r, colx) = colx - arrow_reach(f, r)

@@ -9,7 +9,7 @@ typedef SpanIn(n:int) = [s,f:int | ~1 <= s; s <= f; f <= n] @{
     finish = int(f)
 }
 
-fun span_in{n:nat}{s,f:int}(n: int(n), s: int(s), f: int(f)): SpanIn(n) =
+fn span_in{n:nat}{s,f:int}(n: int(n), s: int(s), f: int(f)):<> SpanIn(n) =
     if s < 0 then
         @{start = ~1, finish = ~1}
     else if s > f then
@@ -26,7 +26,7 @@ fun slice_copy{nD1,tD1,m:nat}{p,k,i:nat | i <= k; k <= m; p + k <= tD1} .<k-i>. 
     k: int(k),
     i: int(i),
     tb: !BufN(m)
-): void =
+):<1> void =
     if i < k then let
         prval () = doc_bounds(d)
         val () = bufn_set(tb, i, doc_byte_at(d, p + i))
@@ -37,13 +37,13 @@ fun slice_copy{nD1,tD1,m:nat}{p,k,i:nat | i <= k; k <= m; p + k <= tD1} .<k-i>. 
 
 (* The first cap bytes of [p, e) of the text, or all of them when fewer, as the whole content of the
    buffer. The buffer grows to hold them. *)
-fun doc_slice_head{nD1,tD1,c:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn doc_slice_head{nD1,tD1,c:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e),
     cap: int(c),
     tb: &Buf >> _
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val k = (if e - p > cap then cap else e - p): [k:nat | k <= c; k <= e - p] int(k)
     val () = buf_index_var(tb)

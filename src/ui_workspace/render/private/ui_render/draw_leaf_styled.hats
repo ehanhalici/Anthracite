@@ -2,7 +2,7 @@ staload "data_font/text/font_text_draw.sats"
 
 (* The text of an escape starts after its backslash; a node that starts outside the text keeps
    its start. *)
-fun escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32): I32 =
+fn escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32):<1> I32 =
     case+ text_ix(doc_text_len(d), st) of
     | @{found = false, at = _} => st
     | @{found = true, at = q} => let
@@ -11,7 +11,7 @@ fun escape_text_start{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: I32): I32 =
             q + 1
         end
 
-fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -22,7 +22,7 @@ fun draw_leaf_styled{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode
-): void = let
+):<1> void = let
     val flags = doc_node_flags_at(d, i)
     val st0 = doc_node_start_at(d, i)
     val is_read =
@@ -86,7 +86,7 @@ in
 end
 
 (* The width of two spaces: the indent a nested quote or callout is drawn at. *)
-fun indent_width(f: !Font, r: !Rend, scratch: &Buf >> _): PxNat = let
+fn indent_width(f: !Font, r: !Rend, scratch: &Buf >> _):<1> PxNat = let
     val () = buffer_clear(scratch)
     val () = buffer_append_string(scratch, "  ")
     val slen = buf_len(scratch)
@@ -94,7 +94,7 @@ in
     font_width_buf(f, r, scratch, slen)
 end
 
-fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(ix),
@@ -105,7 +105,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
     lh: PxSumNat,
     colw: PxNat,
     iw: PxNat
-): void =
+):<1> void =
     if is_kind(k, KQuote) then let
         val x0 = colx - 8 + container_indent(d, i, iw)
     in
@@ -131,7 +131,7 @@ fun draw_container_box{nD1,tD1:nat}{ix:nat | ix < nD1}(
             ()
     end
 
-fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -139,7 +139,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
     k: NodeKind,
     view: ReadView,
     scratch: &Buf >> _
-): void =
+):<1> void =
     if is_kind(k, KQuote) then let
         val st = doc_node_start_at(d, i)
         val cs = doc_node_cstart_at(d, i)
@@ -166,7 +166,7 @@ fun draw_raw_block_prefix{nD1,tD1:nat}{ix:nat | ix < nD1}(
         end
     end
 
-fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -183,7 +183,7 @@ fun draw_node_content{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     viewmode: ViewMode
-): void = let
+):<1> void = let
     val line = doc_line_of(d, doc_node_start_at(d, i))
     val prev_line = doc_line_is_preview(d, if is_view_read(viewmode) then 1 else 0, line)
     val () =
@@ -234,7 +234,7 @@ in
     end
 end
 
-fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -249,7 +249,7 @@ fun draw_node{nD1,tD1:nat}{ix:nat | ix < nD1}(
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int
-): void = let
+):<1> void = let
     val k = doc_node_kind_at(d, i)
     val y = docpx_window(view.y, doc_node_top_at(d, i), view.scroll)
     val h = docpx_height(doc_node_extent_at(d, i))
@@ -309,7 +309,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int
-): void =
+):<1> void =
     if i < nn then let
         prval () = doc_bounds(d)
         val bottom = view.scroll + llint_of_any_int(view.h) + 64LL
@@ -355,7 +355,7 @@ fun draw_nodes_m{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     end else
         ()
 
-fun draw_nodes_impl{nD1,tD1:nat}{i:int}(
+fn draw_nodes_impl{nD1,tD1:nat}{i:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -370,7 +370,7 @@ fun draw_nodes_impl{nD1,tD1:nat}{i:int}(
     pen_line: &int >> _,
     viewmode: ViewMode,
     hovy: int
-): void = let
+):<1> void = let
     val sn = doc_node_count(d)
     (* the first node drawn is parsed once against the node table (span_in) *)
     val from = span_in(sn, i, sn)
@@ -399,11 +399,11 @@ end
 
 (* The width of the "> " prefix of the line [s, e) of the text: past the leading spaces, a ">"
    and the one space after it. *)
-fun quote_prefix_in{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+fn quote_prefix_in{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     s: int(s),
     e: int(e)
-): [w:nat] int(w) = let
+):<1> [w:nat] int(w) = let
     prval () = doc_bounds(d)
     val [p:int] p = skip_spaces_m(d, s, e)
 in
@@ -431,7 +431,7 @@ end
 
 (* Before any layout there is no row to stand on: the caret sits at the
    column origin of its line. *)
-fun caret_xy{nD1,tD1:nat}(
+fn caret_xy{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -442,7 +442,7 @@ fun caret_xy{nD1,tD1:nat}(
     scratch: &Buf >> _,
     x: &int >> _,
     y: &int >> _
-): void =
+):<1> void =
     if visual_layout_refresh(f, r, d) then let
         val point = visual_caret_point(f, d, colx, oy, scroll, lh, scratch)
         val () = x := point.x

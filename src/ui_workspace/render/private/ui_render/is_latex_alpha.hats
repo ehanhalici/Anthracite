@@ -1,4 +1,4 @@
-fun math_sym_greek_lo1(cmd: string): string =
+fn math_sym_greek_lo1(cmd: string):<1> string =
     if ieq(c_strcmp(cmd, "alpha"), 0) then
         "α"
     else if ieq(c_strcmp(cmd, "beta"), 0) then
@@ -26,7 +26,7 @@ fun math_sym_greek_lo1(cmd: string): string =
     else
         ""
 
-fun math_sym_greek_lo2(cmd: string): string =
+fn math_sym_greek_lo2(cmd: string):<1> string =
     if ieq(c_strcmp(cmd, "nu"), 0) then
         "ν"
     else if ieq(c_strcmp(cmd, "xi"), 0) then
@@ -52,7 +52,7 @@ fun math_sym_greek_lo2(cmd: string): string =
     else
         ""
 
-fun math_sym_greek_up(cmd: string): string =
+fn math_sym_greek_up(cmd: string):<1> string =
     if ieq(c_strcmp(cmd, "Gamma"), 0) then
         "Γ"
     else if ieq(c_strcmp(cmd, "Delta"), 0) then
@@ -76,7 +76,7 @@ fun math_sym_greek_up(cmd: string): string =
     else
         ""
 
-fun math_sym_ops(cmd: string): string =
+fn math_sym_ops(cmd: string):<1> string =
     if ieq(c_strcmp(cmd, "sum"), 0) then
         "∑"
     else if ieq(c_strcmp(cmd, "prod"), 0) then
@@ -112,7 +112,7 @@ fun math_sym_ops(cmd: string): string =
     else
         ""
 
-fun math_sym_rel(cmd: string): string =
+fn math_sym_rel(cmd: string):<1> string =
     if ieq(c_strcmp(cmd, "to"), 0) orelse ieq(c_strcmp(cmd, "rightarrow"), 0) then
         "→"
     else if ieq(c_strcmp(cmd, "leftarrow"), 0) then
@@ -142,7 +142,7 @@ fun math_sym_rel(cmd: string): string =
     else
         ""
 
-fun math_cmd_lookup(cmd: string): string = let
+fn math_cmd_lookup(cmd: string):<1> string = let
     val s1 = math_sym_greek_lo1(cmd)
 in
     if igt(c_strlen(s1), 0) then
@@ -169,7 +169,7 @@ in
     end
 end
 
-fun math_char_to_sup(c: int): string =
+fn math_char_to_sup(c: int):<> string =
     case+ c of
     | 48 => "⁰"
     | 49 => "¹"
@@ -191,7 +191,7 @@ fun math_char_to_sup(c: int): string =
     | 120 => "ˣ"
     | _ => ""
 
-fun math_char_to_sub(c: int): string =
+fn math_char_to_sub(c: int):<> string =
     case+ c of
     | 48 => "₀"
     | 49 => "₁"
@@ -218,7 +218,7 @@ fun scan_alpha_end_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): [q:int | p <= q; q <= e] int(q) = let
+):<1> [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
     if p >= e then
@@ -233,7 +233,7 @@ fun math_skip_sp_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): [q:int | p <= q; q <= e] int(q) = let
+):<1> [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
     if p >= e then
@@ -252,7 +252,7 @@ fun find_brace_close_m
     {e:int | p <= e; e <= tD1}
     {k:int | 1 <= k; k <= p + 1}
     .<e-p>.
-(d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int(k)): [r:int | p <= r; r <= e] int(r) =
+(d: !DocOf(nD1, tD1), p: int(p), e: int(e), depth: int(k)):<1> [r:int | p <= r; r <= e] int(r) =
     if p < e then let
         prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
@@ -271,23 +271,23 @@ fun find_brace_close_m
 
 (* The group {...} opened at p - 1: its contents run from p to the close c, and the text after
    it starts at c + 1 (or at e when the group is not closed). *)
-fun brace_after{e,c:int | c <= e; e <= SZ_MAX}(
+fn brace_after{e,c:int | c <= e; e <= SZ_MAX}(
     e: int(e),
     c: int(c)
-): [n:int | c <= n; n <= e] int(n) = if c < e then c + 1 else c
+):<> [n:int | c <= n; n <= e] int(n) = if c < e then c + 1 else c
 
 (* Which script a converted scalar is written in. *)
 datatype MathScript =
       ScriptSuper
     | ScriptSub
 
-fun math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
+fn math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _,
     script: MathScript
-): [q:int | p < q; q <= e] int(q) = let
+):<1> [q:int | p < q; q <= e] int(q) = let
     val finish = doc_cp_end(d, p, en)
     prval () = doc_bounds(d)
     val byte = doc_byte_at(d, p)
@@ -318,7 +318,7 @@ fun convert_sup_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     p: int(p),
     e: int(e),
     out: &Buf >> _
-): void =
+):<1> void =
     if p < e then let
         prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSuper())
@@ -327,12 +327,12 @@ fun convert_sup_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     end else
         ()
 
-fun convert_sup{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_sup{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) =
+):<1> [q:int | p <= q; q <= e] int(q) =
     if p >= en then
         p
     else if doc_byte_at(d, p) = CHAR_LBRACE then let
@@ -349,7 +349,7 @@ fun convert_sub_run_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     p: int(p),
     e: int(e),
     out: &Buf >> _
-): void =
+):<1> void =
     if p < e then let
         prval () = doc_bounds(d)
         val next = math_script_scalar(d, p, e, out, ScriptSub())

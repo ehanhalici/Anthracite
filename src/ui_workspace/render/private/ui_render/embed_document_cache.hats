@@ -10,7 +10,7 @@ datavtype EmbedSource(int) =
     | {l:int | l >= MAX_EMBED_DEPTH} EmbedTooDeep(l)
     | {l:int | l < MAX_EMBED_DEPTH} EmbedReady(l) of (EmbedSourceStamp)
 
-fun embed_source{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedSource(l) =
+fn embed_source{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedSource(l) =
     if outer >= MAX_EMBED_DEPTH then
         EmbedTooDeep()
     else if ieq(buf_len(shown), 0) then
@@ -26,14 +26,14 @@ fun embed_source{l:int}(c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedSource
             EmbedReady(stamp)
     end
 
-fun obtain_embed_doc(
+fn obtain_embed_doc(
     f: !Font,
     c: &Cache >> _,
     shown: !Buf,
     path: string,
     mtime: EmbedSourceStamp,
     level: int
-): @(Doc, bool) = let
+):<1> @(Doc, bool) = let
 
 in
     if cache_view_busy(c.views, shown) then
@@ -68,14 +68,14 @@ in
     end
 end
 
-fun save_embed_cache(
+fn save_embed_cache(
     c: &Cache >> _,
     shown: !Buf,
     mtime: EmbedSourceStamp,
     child: Doc,
     width: int,
     height: PxSumNat
-): void = let
+):<1> void = let
     val () = cache_view_store(c, shown, mtime, child)
     val () = cache_view_end_at(c, shown)
     var path = buf_make(buf_len(shown))
@@ -92,13 +92,13 @@ datavtype EmbedTake =
     | EmbedAsked of ()
     | EmbedUnread of ()
 
-fun embed_take(
+fn embed_take(
     f: !Font,
     c: &Cache >> _,
     shown: !Buf,
     stamp: EmbedSourceStamp,
     level: int
-): EmbedTake = let
+):<1> EmbedTake = let
     val @(child, loaded) = obtain_embed_doc(f, c, shown, buf_cstr(shown), stamp, level)
 in
     if loaded then
@@ -117,7 +117,7 @@ datavtype EmbedOpen(int) =
     | {l:int | l < MAX_EMBED_DEPTH} EmbedOpened(l) of (Doc, EmbedSourceStamp)
     | {l:int} EmbedShut(l)
 
-fun embed_open{l:int}(f: !Font, c: &Cache >> _, shown: !Buf, outer: int(l)): EmbedOpen(l) =
+fn embed_open{l:int}(f: !Font, c: &Cache >> _, shown: !Buf, outer: int(l)):<1> EmbedOpen(l) =
     case+ embed_source(c, shown, outer) of
     | ~EmbedTooDeep() => EmbedShut()
     | ~EmbedPending() => EmbedShut()

@@ -3,7 +3,7 @@ fun doc_buf_push_range_m{nD1,tD1:nat}{i:nat}{e:int | i <= e; e <= tD1} .<e-i>. (
     i: int(i),
     e: int(e),
     dst: &Buf >> _
-): void =
+):<1> void =
     if i < e then let
         prval () = doc_bounds(d)
         val () = buf_push(dst, doc_byte_at(d, i))
@@ -12,12 +12,12 @@ fun doc_buf_push_range_m{nD1,tD1:nat}{i:nat}{e:int | i <= e; e <= tD1} .<e-i>. (
     end else
         ()
 
-fun doc_buf_push_range{nD1,tD1:nat}{i,e:int}(
+fn doc_buf_push_range{nD1,tD1:nat}{i,e:int}(
     d: !DocOf(nD1, tD1),
     i: int(i),
     en: int(e),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     val tl = doc_text_len(d)
     val span = span_in(tl, i, en)
 in
@@ -37,11 +37,11 @@ in
 end
 
 (* An index outside the nodes names no node: the destination stays empty. *)
-fun take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn take_path_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     val kd = doc_find_child(d, i, KLinkDest)
     val kw = (
         if ilt(kd, 0) then
@@ -66,11 +66,11 @@ in
     | @{found = false, at = _} => ()
 end
 
-fun take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn take_anchor_at{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     val kb = doc_find_child(d, i, KWikiBlock)
     val kh = (
         if ilt(kb, 0) then
@@ -114,7 +114,7 @@ end
 
 (* What stands for a link that may not be used (vault_resolve gave no path): a file that
    is never there, so the link shows as one to a missing file. *)
-fun rejected_link_path(vault: !Buf, shown: &Buf >> Buf): void = let
+fn rejected_link_path(vault: !Buf, shown: &Buf >> Buf):<1> void = let
     val () = buffer_clear(shown)
     val length = buf_len(vault)
     val () = buffer_append_range_of(shown, vault, 0, length)
@@ -135,20 +135,20 @@ end
 
 (* The image from the bytes the shell read (NeedFile): a file that is not there or not read is
    a failed load (logged by img_load), as a failed read was. *)
-fun image_input(file: FileRead): TextFileResult =
+fn image_input(file: FileRead):<> TextFileResult =
     case+ file of
     | ~FileBytes(b) => TextFile(b)
     | ~FileMissing() => TextFileError(~1)
     | ~FileRejected(e) => TextFileError(~1)
 
-fun load_tex(
+fn load_tex(
     c: &Cache >> _,
     file: FileRead,
     path: !Buf,
     r: !Rend,
     w: &ImagePx >> _,
     h: &ImagePx >> _
-): uint = let
+):<1> uint = let
     val im = img_open()
     val p = buffer_c_string(path)
     val ok = img_load(im, p, image_input(file))
@@ -170,13 +170,13 @@ end
 
 (* The image is read by the shell (a request until then): a texture that is not loaded yet is
    not cached, and reads as none with a negative size (the size of a failed load is 0). *)
-fun ensure_tex_miss(
+fn ensure_tex_miss(
     c: &Cache >> _,
     path: !Buf,
     r: !Rend,
     w: &ImagePx >> _,
     h: &ImagePx >> _
-): uint =
+):<1> uint =
     case+ memo_take_file(c, path, IMAGE_MAX_FILE_BYTES) of
     | ~None_vt() => let
             val () = w := ~1
@@ -192,7 +192,13 @@ fun ensure_tex_miss(
             t
         end
 
-fun ensure_tex(c: &Cache >> _, path: !Buf, r: !Rend, w: &ImagePx >> _, h: &ImagePx >> _): uint = let
+fn ensure_tex(
+    c: &Cache >> _,
+    path: !Buf,
+    r: !Rend,
+    w: &ImagePx >> _,
+    h: &ImagePx >> _
+):<1> uint = let
     var tex: uint = 0u
     var iw: ImagePx = 0
     var ih: ImagePx = 0
@@ -212,7 +218,7 @@ fun skip_spaces_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): [q:int | p <= q; q <= e] int(q) =
+):<1> [q:int | p <= q; q <= e] int(q) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -236,19 +242,19 @@ typedef ImageRequest = @{
     over = ImageOver
 }
 
-fun image_request(w: ImageSide, h: ImageSide, over: ImageOver): ImageRequest =
+fn image_request(w: ImageSide, h: ImageSide, over: ImageOver):<> ImageRequest =
     @{w = w, h = h, over = over}
 
-fun image_request_none(): ImageRequest = image_request(0, 0, 0)
+fn image_request_none():<> ImageRequest = image_request(0, 0, 0)
 
-fun image_over_any(a: ImageOver, b: ImageOver): ImageOver = if a > 0 then a else b
+fn image_over_any(a: ImageOver, b: ImageOver):<> ImageOver = if a > 0 then a else b
 
 (* The end of the digit run from p, after a value past PX_MAX was met in it. *)
 fun skip_digits_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     d: !DocOf(nD1, tD1),
     p: int(p),
     e: int(e)
-): [q:int | p <= q; q <= e] int(q) =
+):<1> [q:int | p <= q; q <= e] int(q) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -269,7 +275,7 @@ fun parse_digits{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX_M
     p: int(p),
     e: int(e),
     acc: int(a)
-): [q:int | p <= q; q <= e] @(int(q), ImageSide, ImageOver) =
+):<1> [q:int | p <= q; q <= e] @(int(q), ImageSide, ImageOver) =
     if p < e then let
         prval () = doc_bounds(d)
         val c = doc_byte_at(d, p)
@@ -291,13 +297,13 @@ fun parse_digits{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}{a:nat | a <= PX_M
     end else
         @(e, acc, 0)
 
-fun parse_image_dim{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn parse_image_dim{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p1: int(p),
     en: int(e),
     w: ImageSide,
     wo: ImageOver
-): ImageRequest = let
+):<1> ImageRequest = let
     prval () = doc_bounds(d)
     val q = skip_spaces_m(d, p1, en)
 in
@@ -323,11 +329,11 @@ end
 
 (* A side past PX_MAX is rejected and read as absent: of "WxH" with W rejected only the height
    is kept, as for "xH". *)
-fun parse_image_size_str{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
+fn parse_image_size_str{nD1,tD1:nat}{s:nat}{e:int | s <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     st: int(s),
     en: int(e)
-): ImageRequest = let
+):<1> ImageRequest = let
     prval () = doc_bounds(d)
     val q = skip_spaces_m(d, st, en)
 in
@@ -363,7 +369,7 @@ fun find_last_pipe{nD1,tD1:nat}{s:nat}{q:int | s <= q; q <= tD1} .<q-s>. (
     d: !DocOf(nD1, tD1),
     st: int(s),
     q: int(q)
-): [r:int | r == ~1 || (s <= r && r < q)] int(r) =
+):<1> [r:int | r == ~1 || (s <= r && r < q)] int(r) =
     if q > st then let
         val p = q - 1
     in

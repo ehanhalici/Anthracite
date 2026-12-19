@@ -2,7 +2,7 @@
    type name (the first three letters, lowercased), the indent of a nested
    container from how many quotes and callouts hold it. *)
 
-fun lower_byte{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
+fn lower_byte{b:nat | b < 256}(b: int(b)):<> [r:nat | r < 256] int(r) =
     if b < CHAR_UPPER_A then
         b
     else if b <= CHAR_UPPER_Z then
@@ -11,18 +11,18 @@ fun lower_byte{b:nat | b < 256}(b: int(b)): [r:nat | r < 256] int(r) =
         b
 
 (* Three bytes packed as a * 65536 + b * 256 + c (below 2^24). *)
-fun k3{a,b,c:nat | a < 256; b < 256; c < 256}(a: int(a), b: int(b), c: int(c)): int =
+fn k3{a,b,c:nat | a < 256; b < 256; c < 256}(a: int(a), b: int(b), c: int(c)):<> int =
     a * 65536 + (b * 256 + c)
 
 (* The byte at p of [p, e), lowercased; 0 outside it. *)
-fun type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int): [r:nat | r < 256] int(r) = (
+fn type_byte{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, e: int):<1> [r:nat | r < 256] int(r) = (
     case+ doc_byte_in(d, p, e) of
     | @{found = true, at = b} => lower_byte(b)
     | @{found = false, at = _} => 0
 )
 
 (* The type name of the callout node i, as the key of its first three letters; 0 without one. *)
-fun callout_key{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): int = let
+fn callout_key{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> int = let
     val nn = doc_node_count(d)
 in
     case+ node_ix(nn, callout) of
@@ -58,7 +58,7 @@ in
 end
 
 (* Obsidian's palette, packed as red * 65536 + green * 256 + blue. *)
-fun callout_rgb(key: int): [v:nat | v < 16777216] int(v) =
+fn callout_rgb(key: int):<1> [v:nat | v < 16777216] int(v) =
     if ieq(key, k3(CHAR_LOWER_N, CHAR_LOWER_O, CHAR_LOWER_T))
         orelse ieq(key, k3(CHAR_LOWER_I, CHAR_LOWER_N, CHAR_LOWER_F))
         orelse ieq(key, k3(CHAR_LOWER_T, CHAR_LOWER_O, CHAR_LOWER_D))
@@ -103,13 +103,13 @@ fun callout_rgb(key: int): [v:nat | v < 16777216] int(v) =
     else
         0x086DDD
 
-fun rgb_alpha{v:nat}(rgb: int(v), a: int): uint =
+fn rgb_alpha{v:nat}(rgb: int(v), a: int):<1> uint =
     col_rgba(rgb / 65536, (rgb / 256) % 256, rgb % 256, a)
 
-fun callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint =
+fn callout_color{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 255)
 
-fun callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int): uint =
+fn callout_tint{nD1,tD1:nat}(d: !DocOf(nD1, tD1), callout: int):<1> uint =
     rgb_alpha(callout_rgb(callout_key(d, callout)), 28)
 
 (* How many quotes and callouts hold node i: node c and its ancestors are counted into acc. A
@@ -119,7 +119,7 @@ fun container_depth_at{nD1,tD1:nat}{c,a:nat | a + c < nD1} .<c>. (
     d: !DocOf(nD1, tD1),
     c: int(c),
     acc: int(a)
-): [r:nat | r <= nD1] int(r) = let
+):<1> [r:nat | r <= nD1] int(r) = let
     prval () = doc_bounds(d)
     val k = doc_node_kind_at(d, c)
     val up = (
@@ -138,10 +138,10 @@ in
         up
 end
 
-fun container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn container_depth{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix)
-): [r:nat | r <= nD1] int(r) = let
+):<1> [r:nat | r <= nD1] int(r) = let
     val p = doc_node_parent_at(d, i)
 in
     if p < 0 then
@@ -165,11 +165,11 @@ typedef TitleColor = [b:bool] @{
     color = uint
 }
 
-fun title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn title_color{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind
-): TitleColor =
+):<1> TitleColor =
     if not(is_kind(k, KInfo) orelse is_kind(k, KText)) then
         @{found = false, color = 0u}
     else if is_kind(parent_kind(d, i), KCalloutHead) then let

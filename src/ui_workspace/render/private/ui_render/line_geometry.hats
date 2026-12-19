@@ -1,25 +1,25 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun iand(a: int, n: int): int = anth_iand(a, n)
+fn iand(a: int, n: int):<1> int = anth_iand(a, n)
 
-fun cache_view_release(state: EmbedViewState): void =
+fn cache_view_release(state: EmbedViewState):<1> void =
     case+ state of
     | ~EmbedViewPending() => ()
     | ~EmbedViewReady(key, geometry) => doc_geometry_dispose(geometry)
 
-fun free_cached_texture(path: Buf, texture: uint): void = let
+fn free_cached_texture(path: Buf, texture: uint):<1> void = let
     val () = buf_free(path)
 in
     rend_tex_free(texture)
 end
 
-fun free_cached_document(path: Buf, doc: Doc): void = let
+fn free_cached_document(path: Buf, doc: Doc):<1> void = let
     val () = buf_free(path)
 in
     doc_free(doc)
 end
 
-fun texts_free{n:nat} .<n>. (list: TextList(n)): void =
+fun texts_free{n:nat} .<n>. (list: TextList(n)):<1> void =
     case+ list of
     | ~TextNil() => ()
     | ~TextCons(p, t, _, _, rest) => let
@@ -28,7 +28,7 @@ fun texts_free{n:nat} .<n>. (list: TextList(n)): void =
             texts_free(rest)
         end
 
-fun embeds_free{n:nat} .<n>. (list: EmbedList(n)): void =
+fun embeds_free{n:nat} .<n>. (list: EmbedList(n)):<1> void =
     case+ list of
     | ~EmbedNil() => ()
     | ~EmbedCons(p, _, doc, _, _, rest) => let
@@ -37,7 +37,7 @@ fun embeds_free{n:nat} .<n>. (list: EmbedList(n)): void =
             embeds_free(rest)
         end
 
-fun selections_free{n:nat} .<n>. (list: SelectList(n)): void =
+fun selections_free{n:nat} .<n>. (list: SelectList(n)):<1> void =
     case+ list of
     | ~SelectNil() => ()
     | ~SelectCons(_, path, rest) => let
@@ -46,7 +46,7 @@ fun selections_free{n:nat} .<n>. (list: SelectList(n)): void =
             selections_free(rest)
         end
 
-fun views_free{n:nat} .<n>. (list: ViewList(n)): void =
+fun views_free{n:nat} .<n>. (list: ViewList(n)):<1> void =
     case+ list of
     | ~ViewNil() => ()
     | ~ViewCons(path, stamp, state, rest) => let
@@ -56,7 +56,7 @@ fun views_free{n:nat} .<n>. (list: ViewList(n)): void =
             views_free(rest)
         end
 
-fun work_free{n:nat} .<n>. (list: WorkList(n)): void =
+fun work_free{n:nat} .<n>. (list: WorkList(n)):<1> void =
     case+ list of
     | ~WorkNil() => ()
     | ~WorkCons(state, pins, rest) => let
@@ -65,14 +65,14 @@ fun work_free{n:nat} .<n>. (list: WorkList(n)): void =
             work_free(rest)
         end
 
-fun report_free(x: RenderReport): void =
+fn report_free(x: RenderReport):<1> void =
     case+ x of
     | ~ReportImageNoTexture() => ()
     | ~ReportImageSizeOver(node, height) => ()
     | ~ReportViewNodeCount() => ()
     | ~ReportViewerFailed(path) => buf_free(path)
 
-fun reports_free_walk{n:nat} .<n>. (xs: RenderReportList(n)): void =
+fun reports_free_walk{n:nat} .<n>. (xs: RenderReportList(n)):<1> void =
     case+ xs of
     | ~ReportsNil() => ()
     | ~ReportsCons(x, rest) => let
@@ -87,12 +87,12 @@ implement render_reports_free{n}(xs) = reports_free_walk(xs)
 fun reports_reverse{n,m:nat} .<n>. (
     rest: RenderReportList(n),
     done: RenderReportList(m)
-): RenderReportList(n + m) =
+):<> RenderReportList(n + m) =
     case+ rest of
     | ~ReportsNil() => done
     | ~ReportsCons(x, more) => reports_reverse(more, ReportsCons(x, done))
 
-fun cache_report(c: &Cache >> _, x: RenderReport): void = let
+fn cache_report(c: &Cache >> _, x: RenderReport):<!wrt> void = let
     val held = c.reports
 in
     c.reports := ReportsCons(x, held)
@@ -165,7 +165,7 @@ fun texts_lookup{n:nat} .<n>. (
     w: &ImagePx >> _,
     h: &ImagePx >> _,
     hit: &Toggle >> _
-): void =
+):<1> void =
     case+ list of
     | TextNil() => hit := Off
     | TextCons(p, t, iw, ih, rest) =>
@@ -174,16 +174,16 @@ fun texts_lookup{n:nat} .<n>. (
         else
             texts_lookup(rest, path, tex, w, h, hit)
 
-fun cache_lookup(
+fn cache_lookup(
     c: !Cache,
     path: !Buf,
     tex: &uint >> _,
     w: &ImagePx >> _,
     h: &ImagePx >> _,
     hit: &Toggle >> _
-): void = texts_lookup(c.texts, path, tex, w, h, hit)
+):<1> void = texts_lookup(c.texts, path, tex, w, h, hit)
 
-fun cache_put(c: &Cache >> _, path: Buf, tex: uint, w: ImagePx, h: ImagePx): void =
+fn cache_put(c: &Cache >> _, path: Buf, tex: uint, w: ImagePx, h: ImagePx):<!wrt> void =
     c.texts := TextCons(path, tex, w, h, c.texts)
 
 #define MAX_EMBED_CACHE_ENTRIES 48
@@ -193,7 +193,7 @@ fun embeds_take_at{n:nat} .<n>. (
     list: &EmbedList(n) >> [m:nat] EmbedList(m),
     path: !Buf,
     cur_mt: EmbedSourceStamp
-): Option_vt(Doc) =
+):<1> Option_vt(Doc) =
     case+ list of
     | EmbedNil() => None_vt()
     | @EmbedCons{k}(p, mt, doc, _, _, rest) =>
@@ -219,14 +219,14 @@ fun embeds_take_at{n:nat} .<n>. (
             r
         end
 
-fun cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp): Option_vt(Doc) =
+fn cache_take_embed(c: &Cache >> _, path: !Buf, cur_mt: EmbedSourceStamp):<1> Option_vt(Doc) =
     embeds_take_at(c.embeds, path, cur_mt)
 
 (* clamp: a list of SZ_MAX documents cannot be held in memory; the count stops there *)
 fun count_embeds{n:nat}{a:nat | a <= SZ_MAX} .<n>. (
     list: !EmbedList(n),
     acc: int(a)
-): [r:nat | r <= SZ_MAX] int(r) =
+):<> [r:nat | r <= SZ_MAX] int(r) =
     case+ list of
     | EmbedNil() => acc
     | EmbedCons(_, _, _, _, _, rest) =>
@@ -236,12 +236,12 @@ fun count_embeds{n:nat}{a:nat | a <= SZ_MAX} .<n>. (
             acc
 
 (* position: the embeds kept so far, at most keep. *)
-fun retain_embed_position{k:nat | k <= 47}(
+fn retain_embed_position{k:nat | k <= 47}(
     path: !Buf,
     pinned: !Buf,
     keep: int(k),
     position: &natLte(k) >> _
-): bool =
+):<1> bool =
     if igt(buf_len(pinned), 0) andalso buffer_equal_from(path, pinned, 0) then
         true
     else if position < keep then let
@@ -257,7 +257,7 @@ fun trim_embeds_at{n,k:nat | k <= 47} .<n>. (
     keep: int(k),
     pinned: !Buf,
     cur: &natLte(k) >> _
-): void =
+):<1> void =
     case+ list of
     | EmbedNil() => ()
     | @EmbedCons{k}(p, _, doc, _, _, rest) =>
@@ -276,25 +276,25 @@ fun trim_embeds_at{n,k:nat | k <= 47} .<n>. (
             trim_embeds_at(list, keep, pinned, cur)
         end
 
-extern fun cache_pin_path(cache: !Cache, path: &Buf >> _): void
-extern fun cache_pin_info(cache: !Cache): Option_vt(EmbeddedSelection)
-extern fun selection_info_dispose(info: Option_vt(EmbeddedSelection)): void
+extern fun cache_pin_path(cache: !Cache, path: &Buf >> _):<1> void
+extern fun cache_pin_info(cache: !Cache):<> Option_vt(EmbeddedSelection)
+extern fun selection_info_dispose(info: Option_vt(EmbeddedSelection)):<> void
 
 (* The embeds a trim keeps besides the pinned one, with room left for the embed being stored. *)
-fun embeds_kept(pinned: !Buf): natLte(47) =
+fn embeds_kept(pinned: !Buf):<> natLte(47) =
     if buf_len(pinned) > 0 then
         MAX_EMBED_CACHE_ENTRIES - 2
     else
         MAX_EMBED_CACHE_ENTRIES - 1
 
-fun cache_put_embed_trimmed(
+fn cache_put_embed_trimmed(
     c: &Cache >> _,
     path: Buf,
     mt: EmbedSourceStamp,
     doc: Doc,
     cw: int,
     lh: PxSumNat
-): void = let
+):<1> void = let
     val n = count_embeds(c.embeds, 0)
     val () =
         if ige(n, MAX_EMBED_CACHE_ENTRIES) then let
@@ -311,14 +311,14 @@ in
     c.embeds := EmbedCons(path, mt, doc, cw, lh, c.embeds)
 end
 
-fun cache_put_embed(
+fn cache_put_embed(
     cache: &Cache >> _,
     path: Buf,
     stamp: EmbedSourceStamp,
     doc: Doc,
     width: int,
     height: PxSumNat
-): void = let
+):<1> void = let
     val () =
         if ige(count_embeds(cache.embeds, 0), MAX_EMBED_CACHE_ENTRIES) then
             work_promote_documents(cache)
@@ -335,13 +335,13 @@ datatype PathScan =
 
 (* One step of the path scan at i0 < b0: the next position lies in (i0, b0]. Seeking, "[[" or
    "(" opens the path; copying, a pipe, hash or closing bracket ends it. *)
-fun take_advance{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
+fn take_advance{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     mode: PathScan,
     i0: int(p),
     b0: int(e),
     dst: &Buf >> _
-): @(PathScan, [q:int | p < q; q <= e] int(q)) = let
+):<1> @(PathScan, [q:int | p < q; q <= e] int(q)) = let
     prval () = doc_bounds(d)
     val c = doc_byte_at(d, i0)
 in
@@ -373,7 +373,7 @@ fun take_path_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     i0: int(p),
     b0: int(e),
     dst: &Buf >> _
-): void =
+):<1> void =
     if i0 < b0 then let
         prval () = doc_bounds(d)
         val nxt = take_advance(d, mode, i0, b0, dst)
@@ -382,13 +382,13 @@ fun take_path_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. (
     end else
         ()
 
-fun take_path_run{nD1,tD1:nat}{i,b:int}(
+fn take_path_run{nD1,tD1:nat}{i,b:int}(
     d: !DocOf(nD1, tD1),
     mode: PathScan,
     i0: int(i),
     b0: int(b),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     val span = span_in(doc_text_len(d), i0, b0)
 in
     if span.start >= 0 then

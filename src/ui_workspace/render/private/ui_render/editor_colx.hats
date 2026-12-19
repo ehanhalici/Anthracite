@@ -12,7 +12,7 @@ end
    the fixed gutter and room for five arrow widths, the gap (half an arrow, at least 6), the arrow
    and its pad, plus 16. A sum of screen coordinates from the font's metrics (an arrow advance and a
    line height, each at most PX_MAX). *)
-fun editor_gutter_w(f: !Font, r: !Rend): PxSumPos = let
+fn editor_gutter_w(f: !Font, r: !Rend):<1> PxSumPos = let
     val [a:int] aw = font_arrow_w(f, r)
     val pad = at_least(4, quotient(font_line_h(f), 4))
     prval () = half_le{a}()
@@ -23,15 +23,15 @@ in
     gw + 16
 end
 
-fun editor_min_left{o:nat | o <= PX_SUM_MAX}(
+fn editor_min_left{o:nat | o <= PX_SUM_MAX}(
     f: !Font,
     r: !Rend,
     ox: int(o)
-): [m:int | o < m; m <= o + PX_SUM_MAX] int(m) = ox + editor_gutter_w(f, r)
+):<1> [m:int | o < m; m <= o + PX_SUM_MAX] int(m) = ox + editor_gutter_w(f, r)
 
 (* The width of a zero: its glyph advance (below 2^24), or half the line height, at least 7, when
    the face has none. *)
-fun zero_w(f: !Font, advance: GlyphAdvance): PxPos =
+fn zero_w(f: !Font, advance: GlyphAdvance):<1> PxPos =
     if advance > 0 then
         advance
     else let
@@ -42,7 +42,7 @@ fun zero_w(f: !Font, advance: GlyphAdvance): PxPos =
     end
 
 (* The advance of a zero in the editor's face (zero_w). *)
-fun zero_advance(f: !Font, r: !Rend): PxPos = let
+fn zero_advance(f: !Font, r: !Rend):<1> PxPos = let
     var gm: gmet = @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off}
     val () = font_glyph(f, r, 48, gm)
 in
@@ -51,11 +51,11 @@ end
 
 (* cols zero widths, at least 320: a product of an advance (at most PX_MAX) and at most
    TEXT_COLUMNS_MAX columns, which the bound of TextColumns keeps inside an int. *)
-fun measure_cols_w(
+fn measure_cols_w(
     f: !Font,
     r: !Rend,
     cols: TextColumns
-): [w:int | 320 <= w; w <= TEXT_COLUMNS_MAX * PX_MAX + 320] int(w) = let
+):<1> [w:int | 320 <= w; w <= TEXT_COLUMNS_MAX * PX_MAX + 320] int(w) = let
     val (pf | span) = arith_mul_bounded{PX_MAX,TEXT_COLUMNS_MAX}(zero_advance(f, r), cols)
     prval () = arith_mul_nat_bound{PX_MAX,TEXT_COLUMNS_MAX}(pf)
 in
@@ -76,7 +76,7 @@ end
 
 (* The column's left edge for a text column colw wide: centred in the pane, kept right of the
    gutter and left of the pane's right edge; at the gutter when the pane has no room for it. *)
-fun editor_colx_of(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, colw: Nat): ColumnX = let
+fn editor_colx_of(f: !Font, r: !Rend, ox: PxSumNat, pw: Px, colw: Nat):<1> ColumnX = let
     val min_left = editor_min_left(f, r, ox)
     val last = ox + pw - 16
 in
@@ -97,13 +97,13 @@ implement editor_colx(f, r, ox, pw, cols) =
 
 (* The text column a document was last laid out in (its rows' width), or the default column
    before its first layout. Clicks and the title read it, so they match what is drawn. *)
-fun doc_text_colw{nD1,tD1:nat}(
+fn doc_text_colw{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
     pw: Px
-): PxNat = let
+):<1> PxNat = let
     val laid = doc_visual_width(d)
 in
     if laid > 0 then
@@ -112,22 +112,22 @@ in
         editor_colw(f, r, ox, pw, TEXT_COLUMNS_DEFAULT)
 end
 
-fun doc_text_colx{nD1,tD1:nat}(
+fn doc_text_colx{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     ox: PxSumNat,
     pw: Px
-): ColumnX = editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
+):<1> ColumnX = editor_colx_of(f, r, ox, pw, doc_text_colw(f, r, d, ox, pw))
 
-fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     y: WindowY,
     lh: WindowH,
     hovy: int,
     viewmode: ViewMode
-): bool =
+):<1> bool =
     if not(is_view_read(viewmode)) then
         true
     else if hovy >= y andalso hovy <= y + (lh - 1) then
@@ -135,7 +135,7 @@ fun arrow_revealed{nD1,tD1:nat}{ix:nat | ix < nD1}(
     else
         ieq(doc_line_of(d, doc_caret(d)), doc_line_of(d, doc_node_start_at(d, i)))
 
-fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -145,7 +145,7 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
     lh: WindowH,
     hovy: int,
     viewmode: ViewMode
-): void =
+):<1> void =
     if doc_is_foldable(d, i) andalso arrow_revealed(d, i, y, lh, hovy, viewmode) then let
         val folded = doc_node_collapsed_at(d, i)
         val arr = if is_on(folded) then ">" else "v"
@@ -161,10 +161,10 @@ fun draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
         ()
 
 (* Where the view's document is painted. *)
-fun read_place(view: ReadView): PaintPlace =
+fn read_place(view: ReadView):<> PaintPlace =
     @{x = view.column.x, y = view.y, scroll = view.scroll, h = view.h}
 
-fun draw_view_styled{nD1,tD1:nat}(
+fn draw_view_styled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -174,13 +174,13 @@ fun draw_view_styled{nD1,tD1:nat}(
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
-): int =
+):<1> int =
     if visual_layout_refresh(f, r, d) then
         visual_draw_styled(f, r, d, a, b, read_place(view), style, c, scratch)
     else
         0
 
-fun draw_view_slice{nD1,tD1:nat}(
+fn draw_view_slice{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -189,7 +189,7 @@ fun draw_view_slice{nD1,tD1:nat}(
     view: ReadView,
     c: uint,
     scratch: &Buf >> _
-): int =
+):<1> int =
     if visual_layout_refresh(f, r, d) then
         visual_draw_slice(f, r, d, a, b, read_place(view), c, scratch)
     else

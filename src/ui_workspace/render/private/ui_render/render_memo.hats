@@ -18,7 +18,7 @@ implement memo_key_free(key) =
             buf_free(b)
         end
 
-fun memo_path_free(found: Option_vt(Buf)): void =
+fn memo_path_free(found: Option_vt(Buf)):<1> void =
     case+ found of
     | ~Some_vt(b) => buf_free(b)
     | ~None_vt() => ()
@@ -31,7 +31,7 @@ implement memo_slot_free(slot) =
     | ~SlotNote(note) => note_read_free(note)
     | ~SlotFile(file) => file_read_free(file)
 
-fun memo_free_walk{n:nat} .<n>. (m: MemoList(n)): void =
+fun memo_free_walk{n:nat} .<n>. (m: MemoList(n)):<1> void =
     case+ m of
     | ~MemoNil() => ()
     | ~MemoCons(key, slot, used, rest) => let
@@ -50,7 +50,10 @@ implement memo_bounded(m) =
 
 (* The count is at most MEMO_MAX (the bound of MemoCons), so it is counted up in strict
    arithmetic: acc + n stays the count of the whole memo. *)
-fun memo_count_walk{n,a:nat | n + a <= MEMO_MAX} .<n>. (m: !MemoList(n), acc: int(a)): int(n + a) =
+fun memo_count_walk{n,a:nat | n + a <= MEMO_MAX} .<n>. (
+    m: !MemoList(n),
+    acc: int(a)
+):<> int(n + a) =
     case+ m of
     | MemoNil() => acc
     | MemoCons(_, _, _, rest) => memo_count_walk(rest, acc + 1)
@@ -70,7 +73,7 @@ in
     taken
 end
 
-fun memo_is_empty{n:nat}(m: !MemoList(n)): bool =
+fn memo_is_empty{n:nat}(m: !MemoList(n)):<> bool =
     case+ m of
     | MemoNil() => true
     | MemoCons(key, slot, used, rest) => false
@@ -92,11 +95,11 @@ typedef MemoHit = @{
     stamp = SourceStamp
 }
 
-fun memo_hit(present: bool, known: bool, stamp: SourceStamp): MemoHit =
+fn memo_hit(present: bool, known: bool, stamp: SourceStamp):<> MemoHit =
     @{present = present, known = known, stamp = stamp}
 
 (* The stamp a found path slot carries: exists says the path is some. *)
-fun memo_some_stamp(some: bool): SourceStamp =
+fn memo_some_stamp(some: bool):<> SourceStamp =
     @{
         exists = some,
         seconds = 0L,
@@ -107,7 +110,7 @@ fun memo_some_stamp(some: bool): SourceStamp =
         shadow = false
     }
 
-fun memo_key_is(key: !MemoKey, kind: int, a: !Buf, b: !Buf, arg: int): bool =
+fn memo_key_is(key: !MemoKey, kind: int, a: !Buf, b: !Buf, arg: int):<1> bool =
     case+ key of
     | MemoKey(k, ka, kb, karg) =>
         ieq(k, kind)
@@ -115,13 +118,13 @@ fun memo_key_is(key: !MemoKey, kind: int, a: !Buf, b: !Buf, arg: int): bool =
             andalso buffer_equal_from(ka, a, 0)
             andalso buffer_equal_from(kb, b, 0)
 
-fun memo_key_is_path(key: !MemoKey, kind: int, a: !Buf, arg: int): bool =
+fn memo_key_is_path(key: !MemoKey, kind: int, a: !Buf, arg: int):<1> bool =
     case+ key of
     | MemoKey(k, ka, kb, karg) =>
         ieq(k, kind) andalso ieq(karg, arg) andalso buffer_equal_from(ka, a, 0)
 
 (* What a slot answers: a known stamp (flat), a known path (appended to dst) or nothing yet. *)
-fun memo_slot_hit(slot: !MemoSlot, dst: &Buf >> Buf): MemoHit =
+fn memo_slot_hit(slot: !MemoSlot, dst: &Buf >> Buf):<1> MemoHit =
     case+ slot of
     | SlotAsked() => memo_hit(true, false, embedded_source_absent())
     | SlotFlat(stamp) => memo_hit(true, true, stamp)
@@ -138,7 +141,7 @@ fun memo_slot_hit(slot: !MemoSlot, dst: &Buf >> Buf): MemoHit =
     | SlotFile(file) => memo_hit(true, false, embedded_source_absent())
 
 (* The same for a lookup that wants no path: a known path reads as exists. *)
-fun memo_slot_flat(slot: !MemoSlot): MemoHit =
+fn memo_slot_flat(slot: !MemoSlot):<> MemoHit =
     case+ slot of
     | SlotAsked() => memo_hit(true, false, embedded_source_absent())
     | SlotFlat(stamp) => memo_hit(true, true, stamp)
@@ -150,7 +153,7 @@ fun memo_slot_flat(slot: !MemoSlot): MemoHit =
     | SlotNote(note) => memo_hit(true, false, embedded_source_absent())
     | SlotFile(file) => memo_hit(true, false, embedded_source_absent())
 
-fun memo_slot_taken(slot: !MemoSlot): bool =
+fn memo_slot_taken(slot: !MemoSlot):<> bool =
     case+ slot of
     | SlotNote(note) => true
     | SlotFile(file) => true
@@ -166,7 +169,7 @@ fun memo_find{n:nat} .<n>. (
     b: !Buf,
     arg: int,
     dst: &Buf >> Buf
-): MemoHit =
+):<1> MemoHit =
     case+ m of
     | MemoNil() => memo_hit(false, false, embedded_source_absent())
     | @MemoCons(key, slot, used, rest) =>
@@ -183,7 +186,7 @@ fun memo_find{n:nat} .<n>. (
             hit
         end
 
-fun memo_find_path{n:nat} .<n>. (m: !MemoList(n), kind: int, a: !Buf, arg: int): MemoHit =
+fun memo_find_path{n:nat} .<n>. (m: !MemoList(n), kind: int, a: !Buf, arg: int):<1> MemoHit =
     case+ m of
     | MemoNil() => memo_hit(false, false, embedded_source_absent())
     | @MemoCons(key, slot, used, rest) =>
@@ -201,13 +204,13 @@ fun memo_find_path{n:nat} .<n>. (m: !MemoList(n), kind: int, a: !Buf, arg: int):
         end
 
 (* A full memo makes no request: the lookup reads as absent. *)
-fun memo_ask{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, b: !Buf, arg: int): void =
+fn memo_ask{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, b: !Buf, arg: int):<1> void =
     if memo_count(m) < MEMO_MAX then
         m := MemoCons(MemoKey(kind, buffer_clone(a), buffer_clone(b), arg), SlotAsked(), true, m)
     else
         ()
 
-fun memo_ask_path{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, arg: int): void =
+fn memo_ask_path{n:nat}(m: &MemoList(n) >> Memo, kind: int, a: !Buf, arg: int):<1> void =
     if memo_count(m) < MEMO_MAX then
         m := MemoCons(MemoKey(kind, buffer_clone(a), buf_make(0), arg), SlotAsked(), true, m)
     else
@@ -219,7 +222,7 @@ fun memo_take_at{n:nat} .<n>. (
     kind: int,
     a: !Buf,
     arg: int
-): Option_vt(MemoSlot) =
+):<1> Option_vt(MemoSlot) =
     case+ m of
     | MemoNil() => None_vt()
     | @MemoCons{k}(key, slot, used, rest) =>
@@ -239,7 +242,7 @@ fun memo_take_at{n:nat} .<n>. (
             r
         end
 
-fun memo_asked_any{n:nat} .<n>. (m: !MemoList(n)): bool =
+fun memo_asked_any{n:nat} .<n>. (m: !MemoList(n)):<> bool =
     case+ m of
     | MemoNil() => false
     | MemoCons(key, slot, used, rest) =>
@@ -255,7 +258,7 @@ implement cache_memo_unanswered(cache) = memo_asked_any(cache.memo)
 (* ---- The lookups ---- *)
 (* The stamp of the note source at path (as the shell answered it); a request not yet
    answered reads as absent. *)
-fun memo_stamp_state(c: &Cache >> _, path: !Buf): @(bool, EmbedSourceStamp) = let
+fn memo_stamp_state(c: &Cache >> _, path: !Buf):<1> @(bool, EmbedSourceStamp) = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find_path(m, MEMO_STAMP, path, 0)
     val () =
@@ -274,7 +277,7 @@ in
     )
 end
 
-fun memo_stamp(c: &Cache >> _, path: !Buf): EmbedSourceStamp = let
+fn memo_stamp(c: &Cache >> _, path: !Buf):<1> EmbedSourceStamp = let
     val @(known, stamp) = memo_stamp_state(c, path)
 in
     stamp
@@ -285,7 +288,7 @@ datatype MemoBool =
     | MemoYes
     | MemoNo
 
-fun memo_flag(c: &Cache >> _, kind: int, path: !Buf, arg: int): MemoBool = let
+fn memo_flag(c: &Cache >> _, kind: int, path: !Buf, arg: int):<1> MemoBool = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find_path(m, kind, path, arg)
     val () =
@@ -304,13 +307,13 @@ in
 end
 
 (* Whether something is at path. *)
-fun memo_stat(c: &Cache >> _, path: !Buf): MemoBool = memo_flag(c, MEMO_STAT, path, 0)
+fn memo_stat(c: &Cache >> _, path: !Buf):<1> MemoBool = memo_flag(c, MEMO_STAT, path, 0)
 
 (* Whether the first bytes of the file at path are those of an image. *)
-fun memo_sniff(c: &Cache >> _, path: !Buf): MemoBool = memo_flag(c, MEMO_HEAD, path, 4)
+fn memo_sniff(c: &Cache >> _, path: !Buf):<1> MemoBool = memo_flag(c, MEMO_HEAD, path, 4)
 
 (* The vault link rel resolved (os vault_resolve, by the shell), appended to dst; false until answered. *)
-fun memo_resolve(c: &Cache >> _, vault: !Buf, rel: !Buf, dst: &Buf >> Buf): bool = let
+fn memo_resolve(c: &Cache >> _, vault: !Buf, rel: !Buf, dst: &Buf >> Buf):<1> bool = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find(m, MEMO_RESOLVE, vault, rel, 0, dst)
     val () =
@@ -324,7 +327,13 @@ in
 end
 
 (* vault/<folder index> + rel when that file exists: Yes with the path appended to dst, No, or Unknown. *)
-fun memo_media(c: &Cache >> _, vault: !Buf, index: int, rel: !Buf, dst: &Buf >> Buf): MemoBool = let
+fn memo_media(
+    c: &Cache >> _,
+    vault: !Buf,
+    index: int,
+    rel: !Buf,
+    dst: &Buf >> Buf
+):<1> MemoBool = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find(m, MEMO_MEDIA, vault, rel, index, dst)
     val () =
@@ -342,7 +351,7 @@ in
         MemoNo()
 end
 
-fun memo_ask_if_absent(m: &Memo >> _, kind: int, path: !Buf, arg: int): void = let
+fn memo_ask_if_absent(m: &Memo >> _, kind: int, path: !Buf, arg: int):<1> void = let
     val hit = memo_find_path(m, kind, path, arg)
 in
     if hit.present then
@@ -351,7 +360,7 @@ in
         memo_ask_path(m, kind, path, arg)
 end
 
-fun memo_slot_note(s: MemoSlot): Option_vt(NoteRead) =
+fn memo_slot_note(s: MemoSlot):<1> Option_vt(NoteRead) =
     case+ s of
     | ~SlotNote(n) => Some_vt(n)
     | ~SlotAsked() => None_vt()
@@ -367,7 +376,7 @@ fun memo_slot_note(s: MemoSlot): Option_vt(NoteRead) =
             None_vt()
         end
 
-fun memo_slot_file(s: MemoSlot): Option_vt(FileRead) =
+fn memo_slot_file(s: MemoSlot):<1> Option_vt(FileRead) =
     case+ s of
     | ~SlotFile(f) => Some_vt(f)
     | ~SlotAsked() => None_vt()
@@ -384,7 +393,7 @@ fun memo_slot_file(s: MemoSlot): Option_vt(FileRead) =
         end
 
 (* The answered embedded note (taken: the entry is gone); its request is made when there is none. *)
-fun memo_take_note(c: &Cache >> _, path: !Buf): Option_vt(NoteRead) = let
+fn memo_take_note(c: &Cache >> _, path: !Buf):<1> Option_vt(NoteRead) = let
     var m: Memo = cache_memo_take(c)
     val note = (
         case+ memo_take_at(m, MEMO_NOTE, path, 0) of
@@ -401,7 +410,7 @@ in
 end
 
 (* The note of path is a request nothing has answered yet. *)
-fun memo_note_pending(c: &Cache >> _, path: !Buf): bool = let
+fn memo_note_pending(c: &Cache >> _, path: !Buf):<1> bool = let
     var m: Memo = cache_memo_take(c)
     val hit = memo_find_path(m, MEMO_NOTE, path, 0)
     val () = cache_memo_put(c, m)
@@ -410,7 +419,7 @@ in
 end
 
 (* The answered file at path of at most limit bytes (taken). *)
-fun memo_take_file(c: &Cache >> _, path: !Buf, limit: int): Option_vt(FileRead) = let
+fn memo_take_file(c: &Cache >> _, path: !Buf, limit: int):<1> Option_vt(FileRead) = let
     var m: Memo = cache_memo_take(c)
     val file = (
         case+ memo_take_at(m, MEMO_FILE, path, limit) of

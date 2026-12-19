@@ -7,11 +7,11 @@
 
 implement point_on_none() = @{what = PointNothing, node = ~1, at = 0}
 
-fun point_on_node{n,t:nat}{k:nat | k < n}(d: !DocOf(n, t), what: PointKind, k: int(k)): PointOn =
+fn point_on_node{n,t:nat}{k:nat | k < n}(d: !DocOf(n, t), what: PointKind, k: int(k)):<1> PointOn =
     @{what = what, node = k, at = doc_node_start_at(d, k)}
 
 (* The width image node k is drawn in (draw_image_quad): 0 while its file is still asked for. *)
-fun image_drawn_width{n,t:nat}{k:nat | k < n}(
+fn image_drawn_width{n,t:nat}{k:nat | k < n}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
@@ -19,7 +19,7 @@ fun image_drawn_width{n,t:nat}{k:nat | k < n}(
     colw: PxNat,
     vault: !Buf,
     cache: &Cache >> _
-): PxSumNat = let
+):<1> PxSumNat = let
     var rel = buf_make(DRAW_NODE_IMAGE_REL_INITIAL_BYTES)
     var full = buf_make(DRAW_NODE_IMAGE_FULL_INITIAL_BYTES)
     var shown: Buf = buf_make(DRAW_NODE_IMAGE_SHOWN_INITIAL_BYTES)
@@ -57,7 +57,7 @@ end
 
 (* The block node k the point is level with, when the point is on what is drawn of it; raw: its
    line shows its source, so an image or an embed is not drawn. *)
-fun point_on_block{n,t:nat}{k:nat | k < n}(
+fn point_on_block{n,t:nat}{k:nat | k < n}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
@@ -71,7 +71,7 @@ fun point_on_block{n,t:nat}{k:nat | k < n}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): PointOn = let
+):<1> PointOn = let
     val kind = doc_node_kind_at(d, k)
     val colx = doc_text_colx(f, r, d, ox, pw)
 in
@@ -109,7 +109,7 @@ implement point_is_image(on) =
     | PointTask() => false
 
 (* An image drawn over a link's row is on top; a link in a task's row is beside the box. *)
-fun point_on_doc{n,t:nat}(
+fn point_on_doc{n,t:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(n, t),
@@ -124,7 +124,7 @@ fun point_on_doc{n,t:nat}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): PointOn =
+):<1> PointOn =
     if not(visual_layout_refresh(f, r, d)) then
         point_on_none()
     else let
@@ -169,7 +169,7 @@ fun point_on_m{i:nat} .<i>. (
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): PointOn =
+):<1> PointOn =
     case+ ts of
     | TNil() => point_on_none()
     | TCons(doc, _, _, scroll, rest) =>

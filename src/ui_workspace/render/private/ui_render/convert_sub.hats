@@ -1,11 +1,11 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun convert_sub{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_sub{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) =
+):<1> [q:int | p <= q; q <= e] int(q) =
     if p >= en then
         p
     else if doc_byte_at(d, p) = CHAR_LBRACE then let
@@ -17,12 +17,12 @@ fun convert_sub{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     end else
         math_script_scalar(d, p, en, out, ScriptSub())
 
-fun convert_frac{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_frac{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) = let
+):<1> [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
     val p0 = math_skip_sp_m(d, p, en)
 in
@@ -50,12 +50,12 @@ in
     end
 end
 
-fun convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_sqrt{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) = let
+):<1> [q:int | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
     val () = buffer_append_string(out, "√")
     val p0 = math_skip_sp_m(d, p, en)
@@ -73,13 +73,13 @@ in
         p0
 end
 
-fun convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     cmd_end: int(p),
     cbuf: !Buf,
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) =
+):<1> [q:int | p <= q; q <= e] int(q) =
     if ieq(c_strcmp(buffer_c_string(cbuf), "frac"), 0) then
         convert_frac(d, cmd_end, en, out)
     else if ieq(c_strcmp(buffer_c_string(cbuf), "sqrt"), 0) then
@@ -95,12 +95,12 @@ fun convert_named_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
         cmd_end
     end
 
-fun convert_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
+fn convert_cmd{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1}(
     d: !DocOf(nD1, tD1),
     p: int(p),
     en: int(e),
     out: &Buf >> _
-): [q:int | p <= q; q <= e] int(q) = let
+):<1> [q:int | p <= q; q <= e] int(q) = let
     val cmd_end = scan_alpha_end_m(d, p, en)
 in
     if cmd_end > p then let
@@ -129,7 +129,7 @@ fun math_append_preview_m{nD1,tD1:nat}{p:nat}{e:int | p <= e; e <= tD1} .<e-p>. 
     p: int(p),
     e: int(e),
     out: &Buf >> _
-): void =
+):<1> void =
     if p < e then let
         prval () = doc_bounds(d)
         val b = doc_byte_at(d, p)
@@ -158,7 +158,7 @@ in
         ()
 end
 
-fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -167,7 +167,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
     y: WindowY,
     lh: PxSumNat,
     colw: PxNat
-): void = let
+):<1> void = let
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val tw = mb.w
@@ -198,7 +198,7 @@ fun draw_node_mathb{nD1,tD1:nat}{ix:nat | ix < nD1}(
 in
 end
 
-fun draw_leaf_effects(r: !Rend, x0: int, yy: WindowY, tw: int, lh: PxSumNat, style: int): void =
+fn draw_leaf_effects(r: !Rend, x0: int, yy: WindowY, tw: int, lh: PxSumNat, style: int):<1> void =
     if igt(tw, 0) then let
         val () =
             if iand(style, STYLE_HIGH) != 0 then
@@ -229,7 +229,7 @@ fun draw_leaf_effects(r: !Rend, x0: int, yy: WindowY, tw: int, lh: PxSumNat, sty
     end else
         ()
 
-fun draw_math_text{nD1,tD1:nat}(
+fn draw_math_text{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -239,7 +239,7 @@ fun draw_math_text{nD1,tD1:nat}(
     oy: WindowY,
     ph: WindowH,
     lh: PxSumNat
-): void =
+):<1> void =
     if yy + lh < oy then
         ()
     else if llint_of_int(yy) > llint_of_int(oy) + llint_of_int(ph) then
@@ -247,7 +247,7 @@ fun draw_math_text{nD1,tD1:nat}(
     else
         math_layout_paint(f, r, d, span, 0, x0, yy + font_asc(f))
 
-fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
+fn draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -258,7 +258,7 @@ fun draw_leaf_math_inline{nD1,tD1:nat}{s,e:int}(
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _
-): void = let
+):<1> void = let
     val span = span_in(doc_text_len(d), st, en)
     val mb = math_layout_measure(f, r, d, span, 0)
     val line = doc_line_of(d, st)
@@ -287,7 +287,7 @@ in
 end
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): NodeRef = let
+fn list_mark_item{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> NodeRef = let
     val p_idx = doc_node_parent_at(d, i)
 in
     if is_kind(doc_node_kind_at(d, i), KMark)
@@ -299,26 +299,29 @@ in
         ~1
 end
 
-fun in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int): bool =
+fn in_ordered_list{nD1,tD1:nat}(d: !DocOf(nD1, tD1), li: int):<1> bool =
     case+ node_ix(doc_node_count(d), li) of
     | @{found = true, at = x} => is_kind(parent_kind(d, x), KOl)
     | @{found = false, at = _} => false
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
-fun is_bullet_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
+fn is_bullet_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> bool = let
     val li = list_mark_item(d, i)
 in
     ige(li, 0) andalso not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 end
 
 (* "12. " of an ordered item: read mode keeps the number as written. *)
-fun is_ordered_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
+fn is_ordered_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)):<1> bool = let
     val li = list_mark_item(d, i)
 in
     ige(li, 0) andalso in_ordered_list(d, li)
 end
 
-fun is_table_pipe_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(d: !DocOf(nD1, tD1), i: int(ix)): bool = let
+fn is_table_pipe_mark{nD1,tD1:nat}{ix:nat | ix < nD1}(
+    d: !DocOf(nD1, tD1),
+    i: int(ix)
+):<1> bool = let
     val k = doc_node_kind_at(d, i)
     val p_k = parent_kind(d, i)
 in
@@ -326,7 +329,7 @@ in
 end
 
 (* The status byte of a task box "[x]" (the x), a space when there is none. *)
-fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
+fn task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int):<1> int =
     case+ node_ix(doc_node_count(d), task) of
     | @{found = false, at = _} => CHAR_SPACE
     | @{found = true, at = x} => let
@@ -350,7 +353,7 @@ fun task_status{nD1,tD1:nat}(d: !DocOf(nD1, tD1), task: int): int =
 fun enclosing_item{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (
     d: !DocOf(nD1, tD1),
     x: int(x)
-): [r:int | ~1 <= r; r < nD1] int(r) =
+):<1> [r:int | ~1 <= r; r < nD1] int(r) =
     if is_kind(doc_node_kind_at(d, x), KLi) then
         x
     else let
@@ -365,7 +368,7 @@ fun enclosing_item{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (
     end
 
 (* The item text of a completed task ("- [x] ..."): read view draws it struck through and muted. *)
-fun in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): bool = let
+fn in_done_task{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool = let
     val li = (
         case+ node_ix(doc_node_count(d), i) of
         | @{found = false, at = _} => ~1
@@ -384,7 +387,7 @@ end
 (* Node x or one of its ancestors is bold emphasis (a table header row also carries the bold
    style, but no KBold). A parent precedes its child in the node table, so the index falls
    each step. *)
-fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x)): bool =
+fun in_strong{nD1,tD1:nat}{x:nat | x < nD1} .<x>. (d: !DocOf(nD1, tD1), x: int(x)):<1> bool =
     if is_kind(doc_node_kind_at(d, x), KBold) then
         true
     else let
@@ -417,7 +420,7 @@ typedef LeafLook = @{
 }
 
 (* The face of a leaf that is not strong: marks and struck text light, emphasis italic. *)
-fun leaf_face(k: NodeKind, style: int): FaceStyle =
+fn leaf_face(k: NodeKind, style: int):<1> FaceStyle =
     if is_kind(k, KMark) then
         FaceLight()
     else if iand(style, STYLE_ITALIC) != 0 then
@@ -428,12 +431,12 @@ fun leaf_face(k: NodeKind, style: int): FaceStyle =
         FaceRegular()
 
 (* The colour and face of a leaf by its kind and inline style, the same in both views. *)
-fun leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn leaf_look_plain{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): LeafLook = let
+):<1> LeafLook = let
     val strong = iand(style, STYLE_BOLD) != 0 andalso in_strong(d, i)
     (* Strong wins over the other faces: strong emphasis, or a strong struck run, is drawn strong. *)
     val face = (
@@ -474,12 +477,12 @@ end
 
 (* The look of a leaf on a read line: titles, list marks and completed tasks first; titles and
    completed tasks keep their own colour and are never strong. *)
-fun leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn leaf_look_read{nD1,tD1:nat}{ix:nat | ix < nD1}(
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): LeafLook = let
+):<1> LeafLook = let
     val title = title_color(d, i, k)
     val struck = not(is_kind(k, KMark)) andalso in_done_task(d, i)
 in
@@ -496,19 +499,19 @@ in
     end
 end
 
-fun leaf_look{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn leaf_look{nD1,tD1:nat}{ix:nat | ix < nD1}(
     mode: LeafMode,
     d: !DocOf(nD1, tD1),
     i: int(ix),
     k: NodeKind,
     style: int
-): LeafLook =
+):<1> LeafLook =
     case+ mode of
     | LeafPlain() => leaf_look_plain(d, i, k, style)
     | LeafRead() => leaf_look_read(d, i, k, style)
 
 (* The leaf's background and its text in col; gives where the text began, its row y and width. *)
-fun draw_leaf_text{nD1,tD1:nat}(
+fn draw_leaf_text{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -521,7 +524,7 @@ fun draw_leaf_text{nD1,tD1:nat}(
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _
-): @(int, WindowY, int) = let
+):<1> @(int, WindowY, int) = let
     val line = doc_line_of(d, st)
     val yy = docpx_window(view.y, doc_line_top(d, line), view.scroll)
     val x0 = (
@@ -542,7 +545,7 @@ in
 end
 
 (* The leaf's rules and inline effects, drawn over its text. *)
-fun draw_leaf_rules{nD1,tD1:nat}(
+fn draw_leaf_rules{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -552,7 +555,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
     style: int,
     scratch: &Buf >> _,
     at: @(int, WindowY, int)
-): void =
+):<1> void =
     if visual_layout_refresh(f, r, d) then
         visual_leaf_rules(f, r, d, st, en, read_place(view), style, scratch)
     else
@@ -560,7 +563,7 @@ fun draw_leaf_rules{nD1,tD1:nat}(
 
 (* A leaf: its text and effects in its look's colour and face; on a read line the strike band
    of a completed task goes between them. *)
-fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     mode: LeafMode,
     f: !Font,
     r: !Rend,
@@ -573,7 +576,7 @@ fun draw_leaf{nD1,tD1:nat}{ix:nat | ix < nD1}(
     scratch: &Buf >> _,
     pen_x: &PenPos >> _,
     pen_line: &int >> _
-): void = let
+):<1> void = let
     val style = ast_style(d, i)
     val look = leaf_look(mode, d, i, k, style)
     val at = draw_leaf_text(
@@ -630,7 +633,7 @@ typedef TaskBoxPart = [v:int | ~28 <= v; v <= 56] int(v)
 typedef TaskBoxX = [v:int | COLX_MIN <= v; v <= BASE_X_MAX + SZ_MAX + 2] int(v)
 
 (* A rectangle dx right of and dy below the box's corner (x, y). *)
-fun task_rect(
+fn task_rect(
     r: !Rend,
     x: TaskBoxX,
     y: TaskBoxY,
@@ -639,7 +642,7 @@ fun task_rect(
     w: TaskBoxPart,
     h: TaskBoxPart,
     c: uint
-): void = rend_rect(r, x + dx, y + dy, w, h, c)
+):<1> void = rend_rect(r, x + dx, y + dy, w, h, c)
 
 (* A stair of k squares t wide, one column and step rows apart: the stroke of a check mark. *)
 fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k <= 56} .<k>. (
@@ -652,7 +655,7 @@ fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k 
     step: int(e),
     t: TaskBoxPart,
     c: uint
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -663,7 +666,7 @@ fun check_stroke{k,a,b:nat}{e:int | ~1 <= e; e <= 1; a + k <= 56; k <= b; b + k 
 
 (* The rounded corners are stairs of rects, not rend_rrect: the rects join the frame's batch,
    while a rounded rectangle flushes it, once per task on screen. *)
-fun draw_open_box_edges(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
+fn draw_open_box_edges(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint):<1> void = let
     val k = TASK_BOX_CORNER_PIXELS
     val span = s - k * 2
     val far = s - 1
@@ -675,7 +678,7 @@ in
 end
 
 (* One pixel of a corner, mirrored into all four corners of the box. *)
-fun draw_corner_pixels(
+fn draw_corner_pixels(
     r: !Rend,
     x: TaskBoxX,
     y: TaskBoxY,
@@ -683,7 +686,7 @@ fun draw_corner_pixels(
     dx: natLte(3),
     dy: natLte(3),
     c: uint
-): void = let
+):<1> void = let
     val right = s - 1 - dx
     val bottom = s - 1 - dy
     val () = task_rect(r, x, y, dx, dy, 1, 1, c)
@@ -693,7 +696,7 @@ in
     task_rect(r, x, y, right, bottom, 1, 1, c)
 end
 
-fun draw_open_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide): void = let
+fn draw_open_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide):<1> void = let
     val c = col_fm()
     val () = draw_open_box_edges(r, x, y, s, c)
     val () = draw_corner_pixels(r, x, y, s, 0, 3, c)
@@ -705,7 +708,7 @@ in
 end
 
 (* A filled box with the outline's corners: three inset rows at the top and at the bottom. *)
-fun draw_filled_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint): void = let
+fn draw_filled_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide, c: uint):<1> void = let
     val inset = TASK_BOX_CORNER_PIXELS - 1
     val () = task_rect(r, x, y, 0, 3, s, s - 6, c)
     val () = task_rect(r, x, y, inset, 0, s - inset * 2, 1, c)
@@ -716,7 +719,7 @@ in
 end
 
 (* The check mark: a short stair down to the right, then a longer one up to the right. *)
-fun draw_done_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide): void = let
+fn draw_done_task_box(r: !Rend, x: TaskBoxX, y: TaskBoxY, s: TaskBoxSide):<1> void = let
     val () = draw_filled_box(r, x, y, s, col_task())
     val u = max(TASK_TICK_MIN_PIXELS, s / 12)
     val a = s * 17 / 100
@@ -730,7 +733,7 @@ end
 (* Read view draws the "[ ]" of a task as a small rounded box: a thin outline when the status is a
    space, filled with a check mark for any other status. The box sits in the two cells
    the projection leaves for the three bytes; the box and its gap stay inside the hit area. *)
-fun draw_task_box{nD1,tD1:nat}(
+fn draw_task_box{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -742,7 +745,7 @@ fun draw_task_box{nD1,tD1:nat}(
     lh: PxSumNat,
     colx: ColX,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val p0 = visual_offset_point(f, d, st, colx, oy, scroll, scratch)
     val p1 = visual_offset_point(f, d, en, colx, oy, scroll, scratch)
     val room = p1.x - p0.x - TASK_BOX_MARGIN_PIXELS

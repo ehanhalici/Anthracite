@@ -16,7 +16,7 @@ datatype FollowEdge =
     | EdgeTop
     | EdgeBottom
 
-fun follow_edge(top: DocViewY, ph: PxNat, row: VisualRowSpan): FollowEdge =
+fn follow_edge(top: DocViewY, ph: PxNat, row: VisualRowSpan):<> FollowEdge =
     if row.y < top then
         EdgeTop
     else if row.y + llint_of_int(row.height) > top + llint_of_int(ph) then
@@ -26,7 +26,7 @@ fun follow_edge(top: DocViewY, ph: PxNat, row: VisualRowSpan): FollowEdge =
 
 (* The least move that shows the row: on the edge it was past (a row taller than the pane
    shows its top). *)
-fun edge_top(edge: FollowEdge, top: DocViewY, ph: PxNat, row: VisualRowSpan): DocViewY =
+fn edge_top(edge: FollowEdge, top: DocViewY, ph: PxNat, row: VisualRowSpan):<> DocViewY =
     case+ edge of
     | EdgeInside() => top
     | EdgeTop() => row.y
@@ -37,7 +37,7 @@ fun edge_top(edge: FollowEdge, top: DocViewY, ph: PxNat, row: VisualRowSpan): Do
         end
 
 (* top inside the scroll range of a document height high. *)
-fun follow_clamp(top: DocViewY, height: DocPx, lh: PxSumNat): DocPx = let
+fn follow_clamp(top: DocViewY, height: DocPx, lh: PxSumNat):<> DocPx = let
     val most = height - llint_of_int(lh)
 in
     (* clamp: a view above the document top shows the top; a document shorter than one line has no
@@ -47,12 +47,12 @@ end
 
 (* The work scope of a view whose top is `top`, anchored on `line` (embed_work.hats): the
    band is laid out around it, and shaped heights move the line and the view together. *)
-fun follow_scope{nD1,tD1:nat}(
+fn follow_scope{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     scope: EmbedWorkScope,
     line: int,
     top: DocPx
-): EmbedWorkScope = let
+):<1> EmbedWorkScope = let
     var near: EmbedWorkScope = scope
     val () = near.anchorLine := line
     val () = near.scroll := top - doc_line_top(d, line)
@@ -64,7 +64,7 @@ end
    not shaped yet are shaped now, embeds and images there are bound), then put the settled row
    on that edge, so the frame shows the caret where it stays: no second jump on the next frame.
    (A placeholder caret line is one row at the line's y; shaped, the caret may sit rows lower.) *)
-fun follow_settled{nD1,tD1:nat}(
+fn follow_settled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -78,7 +78,7 @@ fun follow_settled{nD1,tD1:nat}(
     edge: FollowEdge,
     row: VisualRowSpan,
     top: DocPx
-): FollowView = let
+):<1> FollowView = let
     val near = follow_scope(d, scope, row.line, top)
     val () = work_set_scope(c, near)
     val height = prepare_document_layout(f, d, c, r, vault, lh, width, mode)
@@ -95,7 +95,7 @@ in
     @{top = final, height = height}
 end
 
-fun follow_row{nD1,tD1:nat}(
+fn follow_row{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -108,7 +108,7 @@ fun follow_row{nD1,tD1:nat}(
     scope: EmbedWorkScope,
     view: FollowView,
     row: VisualRowSpan
-): FollowView = let
+):<1> FollowView = let
     val edge = follow_edge(view.top, ph, row)
     val top = follow_clamp(edge_top(edge, view.top, ph, row), view.height, lh)
 in
@@ -120,7 +120,7 @@ end
 
 (* An image or embed in view whose size the shell has not answered yet lays out at an
    estimate: the follow is asked again for the frame drawn with the answer. *)
-fun follow_answered{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: &Cache >> _): void =
+fn follow_answered{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: &Cache >> _):<1> void =
     if cache_memo_unanswered(c) then
         doc_request_follow(d)
     else
@@ -128,7 +128,7 @@ fun follow_answered{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: &Cache >> _): void =
 
 (* The view after the pending follow of d (none: `view` unchanged). Only the edit view shows
    a caret; the read view drops the request. *)
-fun follow_view{nD1,tD1:nat}(
+fn follow_view{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -140,7 +140,7 @@ fun follow_view{nD1,tD1:nat}(
     ph: PxNat,
     scope: EmbedWorkScope,
     view: FollowView
-): FollowView =
+):<1> FollowView =
     if not(doc_take_follow(d)) orelse not(is_view_edit(mode)) then
         view
     else let

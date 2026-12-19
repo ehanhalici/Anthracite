@@ -435,5 +435,4 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/search/literal" = 33
 "src/search/parallel" = 79
 "src/search/results" = 68
-"src/ui_workspace/render" = 629
 "src/ui_workspace/visual" = 323

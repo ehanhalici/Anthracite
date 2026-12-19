@@ -1,12 +1,12 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
+fn bind_mathb_height{nD1,tD1:nat}{k:nat | k < nD1}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     i: int(k),
     lh: PxSumNat
-): void = let
+):<1> void = let
     val span = mathb_slice_bounds(d, i)
     val mb = math_layout_measure(f, r, d, span, 1)
     val dh = max(doc_math_block_height(lh), mb.a + mb.d + MATH_BLOCK_VERTICAL_PADDING_PIXELS * 2)
@@ -19,7 +19,7 @@ in
     media_height_put(d, i, dh)
 end
 
-fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     i: int(ix),
@@ -30,7 +30,7 @@ fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
     lh: PxSumNat,
     colw: PxNat,
     shown: !Buf
-): void =
+):<1> void =
     if is_kind(k, KImage) then
         bind_image_height(d, i, c, r, shown, colw)
     else if is_kind(k, KEmbed) then
@@ -41,13 +41,13 @@ fun bind_one_kind{nD1,tD1:nat}{ix:nat | ix < nD1}(
         ()
 
 (* The media is bound once the link's answers are all known (resolve_media_path). *)
-fun media_in_view{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)): bool = let
+fn media_in_view{nD1,tD1:nat}{k:nat | k < nD1}(d: !DocOf(nD1, tD1), i: int(k)):<1> bool = let
     val range = doc_view_range(d)
 in
     ilt(doc_node_start_at(d, i), range.finish) andalso igt(doc_node_end_at(d, i), range.start)
 end
 
-fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
+fn bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     i: int(ix),
@@ -56,7 +56,7 @@ fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
     vault: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): void =
+):<1> void =
     if not(media_in_view(d, i)) then
         ()
     else let
@@ -88,7 +88,7 @@ fun bind_one{nD1,tD1:nat}{ix:nat | ix < nD1}(
 (* The media index is word 0 (the parse generation it was built for) followed by
    one node word per image/embed/math block. bufn_len is a static index bounded
    by the capacity, so the word loops below are proven. *)
-fun media_index_append(index: &Buf >> _, node: int): void = let
+fn media_index_append(index: &Buf >> _, node: int):<1> void = let
     val () = buf_index_var(index)
     val k = bufn_len(index) / WORD32_BYTES
     val () = bufn_reserve(index, 4 * k + 4)
@@ -98,7 +98,7 @@ in
     buf_unindex_var(index)
 end
 
-fun media_index_stamp(index: &Buf >> _, generation: int): void = let
+fn media_index_stamp(index: &Buf >> _, generation: int):<1> void = let
     val () = buf_index_var(index)
     val () = bufn_reserve(index, 4)
     val () = bufn_set32(index, 0, generation)
@@ -106,7 +106,7 @@ in
     buf_unindex_var(index)
 end
 
-fun media_index_current_in{c:nat}(index: !BufN(c), generation: int): bool = let
+fn media_index_current_in{c:nat}(index: !BufN(c), generation: int):<1> bool = let
     val [l:int] l = bufn_len(index)
 in
     if l >= 4 then
@@ -115,7 +115,7 @@ in
         false
 end
 
-fun media_index_current(index: &Buf >> _, generation: int): bool = let
+fn media_index_current(index: &Buf >> _, generation: int):<1> bool = let
     val () = buf_index_var(index)
     val r = media_index_current_in(index, generation)
     val () = buf_unindex_var(index)
@@ -128,7 +128,7 @@ fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
     d: !DocOf(nD1, tD1),
     index: &Buf >> _,
     i: int(i)
-): void =
+):<1> void =
     if i >= nn then
         ()
     else let
@@ -143,7 +143,7 @@ fun media_index_fill{nD1,tD1:nat}{i:nat | i <= nD1} .<nD1-i>. (
         media_index_fill(nn, d, index, i + 1)
     end
 
-fun media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), index: &Buf >> _): void =
+fn media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), index: &Buf >> _):<1> void =
     if media_index_current(index, doc_parse_generation(d)) then
         ()
     else let
@@ -154,7 +154,7 @@ fun media_index_prepare{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), index: &Buf 
         media_index_stamp(index, doc_parse_generation(d))
     end
 
-fun bind_media_node{nD1,tD1:nat}(
+fn bind_media_node{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     cc: &Cache >> _,
@@ -163,7 +163,7 @@ fun bind_media_node{nD1,tD1:nat}(
     lh: PxSumNat,
     colw: PxNat,
     node: int
-): void = let
+):<1> void = let
     val previous = work_scope(cc)
     val () = (
         case+ node_ix(doc_node_count(d), node) of
@@ -191,7 +191,7 @@ fun bind_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     index: !BufN(c),
     i: int(i),
     w: int(w)
-): void =
+):<1> void =
     if i >= w then
         ()
     else let
@@ -212,7 +212,7 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     colw: PxNat,
     left: int(l),
     w: int(w)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -226,13 +226,13 @@ fun bind_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
         bind_media_read(f, d, cc, r, vault, lh, colw, left - 1, w)
     end
 
-fun media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool = let
+fn media_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool = let
     val head = doc_media_word(d, 0)
 in
     head.found andalso ieq(head.value, doc_parse_generation(d))
 end
 
-fun bind_media_all{nD1,tD1:nat}{c:nat}(
+fn bind_media_all{nD1,tD1:nat}{c:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     cc: &Cache >> _,
@@ -241,7 +241,7 @@ fun bind_media_all{nD1,tD1:nat}{c:nat}(
     lh: PxSumNat,
     colw: PxNat,
     index: !BufN(c)
-): void = let
+):<1> void = let
     val w = bufn_len(index) / 4
 in
     if w >= 1 then
@@ -250,7 +250,7 @@ in
         ()
 end
 
-fun bind_media_rebuilt{nD1,tD1:nat}(
+fn bind_media_rebuilt{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     c: &Cache >> _,
@@ -258,7 +258,7 @@ fun bind_media_rebuilt{nD1,tD1:nat}(
     vault: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): void = let
+):<1> void = let
     var index = doc_media_take(d)
     val () = media_index_prepare(f, d, index)
     val () = buf_index_var(index)
@@ -269,7 +269,7 @@ in
     doc_media_put(d, index)
 end
 
-fun bind_media{nD1,tD1:nat}(
+fn bind_media{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     c: &Cache >> _,
@@ -277,7 +277,7 @@ fun bind_media{nD1,tD1:nat}(
     vault: !Buf,
     lh: PxSumNat,
     colw: PxNat
-): void =
+):<1> void =
     if media_current(d) then let
         val w = doc_media_words(d)
     in
@@ -291,7 +291,7 @@ fun bind_media{nD1,tD1:nat}(
 (* Top-level documents drawn in a viewport shape only the visible band now and
    the rest in background frames. Embedded documents stay exact: their height
    feeds the parent layout and their cached views. *)
-fun deferred_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: !Cache): bool = let
+fn deferred_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1), c: !Cache):<1> bool = let
     val scope = work_scope(c)
 in
     scope.active
@@ -300,13 +300,13 @@ in
         andalso igt(doc_text_len(d), VISUAL_DEFER_MIN_BYTES)
 end
 
-fun scope_viewport(c: !Cache): VisualViewport = let
+fn scope_viewport(c: !Cache):<> VisualViewport = let
     val scope = work_scope(c)
 in
     @{anchorLine = scope.anchorLine, offset = scope.scroll, height = scope.height}
 end
 
-fun prepare_layout_geometry{nD1,tD1:nat}(
+fn prepare_layout_geometry{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -314,7 +314,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
     lh: PxSumNat,
     colw: PxNat,
     viewmode: ViewMode
-): DocPx =
+):<1> DocPx =
     if deferred_wrap(d, c) then
         visual_layout_prepare_band(f, r, d, colw, viewmode, lh, scope_viewport(c))
     else let
@@ -324,7 +324,7 @@ fun prepare_layout_geometry{nD1,tD1:nat}(
         doc_layout_clocked(d, lh, is_read, colw)
     end
 
-fun seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat): void =
+fn seed_media_node{nD1,tD1:nat}(d: !DocOf(nD1, tD1), node: int, lh: PxSumNat):<1> void =
     case+ node_ix(doc_node_count(d), node) of
     | @{found = false, at = _} => ()
     | @{found = true, at = nx} => let
@@ -354,7 +354,7 @@ fun seed_media_index{nD1,tD1:nat}{c,w:nat | 4 * w <= c; w <= SZ_MAX}{i:nat | i <
     i: int(i),
     w: int(w),
     lh: PxSumNat
-): void =
+):<1> void =
     if i >= w then
         ()
     else let
@@ -369,7 +369,7 @@ fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
     left: int(l),
     w: int(w),
     lh: PxSumNat
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -383,11 +383,11 @@ fun seed_media_read{nD1,tD1:nat}{l,w:nat | l <= w} .<l>. (
         seed_media_read(d, left - 1, w, lh)
     end
 
-fun seed_media_all{nD1,tD1:nat}{c:nat}(
+fn seed_media_all{nD1,tD1:nat}{c:nat}(
     d: !DocOf(nD1, tD1),
     index: !BufN(c),
     lh: PxSumNat
-): void = let
+):<1> void = let
     val w = bufn_len(index) / 4
 in
     if w >= 1 then
@@ -396,7 +396,7 @@ in
         ()
 end
 
-fun seed_media_rebuilt{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): void = let
+fn seed_media_rebuilt{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat):<1> void = let
     var index = doc_media_take(d)
     val () = media_index_prepare(f, d, index)
     val () = buf_index_var(index)
@@ -406,7 +406,7 @@ in
     doc_media_put(d, index)
 end
 
-fun seed_media{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat): void =
+fn seed_media{nD1,tD1:nat}(f: !Font, d: !DocOf(nD1, tD1), lh: PxSumNat):<1> void =
     if media_current(d) then let
         val w = doc_media_words(d)
     in
@@ -435,7 +435,7 @@ fun prepare_visible{nD1,tD1:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): @(DocPx, bool) =
+):<1> @(DocPx, bool) =
     if budget_left(passes) = 0 then
         @(prepare_layout_geometry(f, r, d, cache, lh, width, mode), false)
     else let
@@ -459,7 +459,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): @(DocPx, bool) =
+):<1> @(DocPx, bool) =
     if budget_left(passes) = 0 then
         @(prepare_layout_geometry(f, r, d, cache, lh, width, mode), false)
     else let
@@ -500,7 +500,7 @@ fun prepare_nearby{nD2,tD2:nat}{n:nat} .<n>. (
             prepare_nearby(budget_spend(passes), f, d, cache, r, vault, lh, width, mode)
     end
 
-fun prepare_scheduled{nD3,tD3:nat}(
+fn prepare_scheduled{nD3,tD3:nat}(
     f: !Font,
     d: !DocOf(nD3, tD3),
     cache: &Cache >> _,
@@ -509,7 +509,7 @@ fun prepare_scheduled{nD3,tD3:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): DocPx = let
+):<1> DocPx = let
     val () = seed_media(f, d, lh)
     val initial = prepare_layout_geometry(f, r, d, cache, lh, width, mode)
     val @(height, converged) = prepare_nearby(
@@ -528,7 +528,7 @@ in
     height
 end
 
-fun prepare_document_layout_now{nD4,tD4:nat}(
+fn prepare_document_layout_now{nD4,tD4:nat}(
     f: !Font,
     d: !DocOf(nD4, tD4),
     cache: &Cache >> _,
@@ -537,7 +537,7 @@ fun prepare_document_layout_now{nD4,tD4:nat}(
     lh: PxSumNat,
     width: PxNat,
     mode: ViewMode
-): DocPx = let
+):<1> DocPx = let
     val scope = work_scope(cache)
 in
     if scope.active andalso scope.document = doc_identity(d) then
@@ -580,7 +580,7 @@ macdef COL_BOLD = col_rgba(0x33, 0x70, 0xF0, 0xFF)
 (* Bold link text: the darkest, strongest blue (0x2A5CE6); its underline keeps the link blue. *)
 macdef COL_BOLD_LINK = col_rgba(0x2A, 0x5C, 0xE6, 0xFF)
 
-fun kind_col(k: NodeKind): uint =
+fn kind_col(k: NodeKind):<1> uint =
     if is_heading(k) then
         col_heading()
     else if is_kind(k, KWiki) orelse is_kind(k, KEmbed) orelse is_kind(k, KLink) then
@@ -611,15 +611,15 @@ fun kind_col(k: NodeKind): uint =
         col_text()
 
 (* The middle of [l, h]: l + (h - l) / 2 lies in it (and below h when l < h). *)
-fun bsearch_mid{l:nat}{h:int | l <= h; h <= SZ_MAX}(
+fn bsearch_mid{l:nat}{h:int | l <= h; h <= SZ_MAX}(
     l: int(l),
     h: int(h)
-): [m:int | l <= m; m <= h] int(m) = l + half(h - l)
+):<> [m:int | l <= m; m <= h] int(m) = l + half(h - l)
 
-fun bsearch_mid_lt{l:nat}{h:int | l < h; h <= SZ_MAX}(
+fn bsearch_mid_lt{l:nat}{h:int | l < h; h <= SZ_MAX}(
     l: int(l),
     h: int(h)
-): [m:int | l <= m; m < h] int(m) = l + half(h - l)
+):<> [m:int | l <= m; m < h] int(m) = l + half(h - l)
 
 (* The last line at or above docy among [lo, hi], or best: at most hi, or best itself. *)
 fun line_y_bsearch_m
@@ -633,7 +633,7 @@ fun line_y_bsearch_m
     lo: int(l),
     hi: int(h),
     best: int(b)
-): [r:nat | r <= h || r == b] int(r) =
+):<1> [r:nat | r <= h || r == b] int(r) =
     if lo > hi then
         best
     else let

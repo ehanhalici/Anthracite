@@ -1,6 +1,6 @@
 staload "data_font/text/font_text_draw.sats"
 
-fun draw_selection{nD1,tD1:nat}(
+fn draw_selection{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -8,7 +8,7 @@ fun draw_selection{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): void =
+):<1> void =
     if visual_layout_refresh(f, r, d) then
         visual_draw_selection(f, r, d, colx, oy, scroll, scratch)
     else
@@ -19,12 +19,12 @@ macdef COL_CARET_BLOCK = col_rgba(0x5C, 0x93, 0xED, 0x70)
 
 (* The width of the character at the caret as the editor's face draws it; a zero's advance at a
    line end, at the text end, or for a character the face gives no width. *)
-fun caret_cell_w{nD1,tD1:nat}(
+fn caret_cell_w{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     scratch: &Buf >> _
-): PxPos = let
+):<1> PxPos = let
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl, doc_caret(d)) of
@@ -46,7 +46,7 @@ in
         end
 end
 
-fun draw_caret{nD1,tD1:nat}(
+fn draw_caret{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -56,7 +56,7 @@ fun draw_caret{nD1,tD1:nat}(
     lh: PxSumNat,
     shape: CaretShape,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     var cx: int = 0
     var cy: int = 0
     val () = caret_xy(f, r, d, colx, oy, scroll, lh, scratch, cx, cy)
@@ -72,7 +72,7 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
     lo: int(l),
     hi: int(h),
     target_y: DocYD
-): [r:int | l <= r; r <= h] int(r) =
+):<1> [r:int | l <= r; r <= h] int(r) =
     if lo < hi then let
         prval () = doc_bounds(d)
         val mid = bsearch_mid_lt(lo, hi)
@@ -92,11 +92,11 @@ fun find_first_vis_m{nD1,tD1:nat}{l:nat}{h:int | l <= h; h <= nD1} .<h-l>. (
         lo
 
 (* The first node of [0, hi) whose bottom reaches target_y; 0 when hi is past the node table. *)
-fun find_first_vis{nD1,tD1:nat}{h:nat}(
+fn find_first_vis{nD1,tD1:nat}{h:nat}(
     d: !DocOf(nD1, tD1),
     hi: int(h),
     target_y: DocYD
-): [r:nat | r <= h] int(r) =
+):<1> [r:nat | r <= h] int(r) =
     if hi <= doc_node_count(d) then
         find_first_vis_m(d, 0, hi, target_y)
     else
@@ -106,7 +106,7 @@ fun rewind_line_start_m{nD1,tD1:nat}{i:nat | i <= nD1} .<i>. (
     d: !DocOf(nD1, tD1),
     idx: int(i),
     target_line: int
-): [r:nat | r <= i] int(r) =
+):<1> [r:nat | r <= i] int(r) =
     if idx <= 0 then
         0
     else let
@@ -139,14 +139,14 @@ in
     end
 end
 
-fun draw_flash_line{nD1,tD1:nat}(
+fn draw_flash_line{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     view: ReadView,
     scratch: &Buf >> _,
     now: Instant
-): void = let
+):<1> void = let
     var f_st: int = 0
     var f_en: int = 0
     val fl = doc_get_flash_span(d, now, f_st, f_en)
@@ -168,7 +168,7 @@ in
     end
 end
 
-fun draw_doc_content{nD1,tD1:nat}(
+fn draw_doc_content{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -182,7 +182,7 @@ fun draw_doc_content{nD1,tD1:nat}(
     pen_x: &PenPos >> _,
     pen_line: &int >> _,
     hovy: int
-): void = let
+):<1> void = let
     val now = cache_frame_now(c)
     val () = draw_flash_line(f, r, d, view, scratch, now)
 in
@@ -248,7 +248,7 @@ macdef COL_GUTTER_CARET = col_rgba(0x5B, 0x92, 0xEC, 0xFF)
 (* The caret's line, or ~1 when no line number is marked (read view, inactive cursor). *)
 typedef GutterCaret = [c:int | c >= ~1] int(c)
 
-fun gutter_color{l:nat}(line: int(l), caret: GutterCaret): uint =
+fn gutter_color{l:nat}(line: int(l), caret: GutterCaret):<1> uint =
     if line = caret then
         COL_GUTTER_CARET
     else
@@ -260,7 +260,7 @@ datatype GuideMode =
     | GuidesOn
 
 (* One indent guide: a 1 px line down the whole line, at the x of the text offset p. *)
-fun draw_guide_at{nD1,tD1:nat}(
+fn draw_guide_at{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -271,7 +271,7 @@ fun draw_guide_at{nD1,tD1:nat}(
     yy: int,
     step: int,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val pt = visual_offset_point(f, d, p, colx, oy, scroll, scratch)
 in
     rend_rect(r, pt.x, yy, 1, step, col_tree_guide())
@@ -300,7 +300,7 @@ fun draw_guides_m
     yy: int,
     step: int,
     scratch: &Buf >> _
-): void =
+):<1> void =
     if p >= t then
         ()
     else let
@@ -329,7 +329,7 @@ fun draw_guides_m
 
 (* The indent guides of a line with leading whitespace; a line without (a blank one too) has
    none. *)
-fun draw_line_guides{nD1,tD1:nat}(
+fn draw_line_guides{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -341,7 +341,7 @@ fun draw_line_guides{nD1,tD1:nat}(
     yy: int,
     step: int,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val t = doc_text_len(d)
     val s = doc_line_start(d, line)
 in
@@ -351,7 +351,7 @@ in
         ()
 end
 
-fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
+fn draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     line: int(l),
@@ -359,7 +359,7 @@ fun draw_gutter_num{l:nat | l < DOC_LINE_MAX}(
     yy: int,
     color: uint,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val () = buffer_clear(scratch)
     val () = buffer_append_integer(scratch, line + 1)
     val slen = buf_len(scratch)
@@ -371,7 +371,7 @@ in
     seen_int(font_draw_buf(f, r, tx, yy, scratch, slen, color))
 end
 
-fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
+fn draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -384,7 +384,7 @@ fun draw_gutter_line{nD1,tD1:nat}{l:nat | l < DOC_LINE_MAX}(
     guides: GuideMode,
     indent: IndentSpaces,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val step = docpx_height(doc_line_extent(d, line))
 in
     if step > 0 then let
@@ -423,7 +423,7 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     guides: GuideMode,
     indent: IndentSpaces,
     scratch: &Buf >> _
-): void =
+):<1> void =
     if li < en then let
         val () = draw_gutter_line(f, r, d, li, colx, oy, scroll, ph, caret, guides, indent, scratch)
     in
@@ -445,7 +445,7 @@ fun draw_gutter_range_m{nD1,tD1:nat}{i:nat}{n:int | i <= n; n <= DOC_LINE_MAX} .
     end else
         ()
 
-fun draw_line_gutter{nD1,tD1:nat}(
+fn draw_line_gutter{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -458,7 +458,7 @@ fun draw_line_gutter{nD1,tD1:nat}(
     guides: GuideMode,
     indent: IndentSpaces,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val n = doc_nlines(d)
     (* clamp: the line before the first visible one does not exist when the view is within one line of the document top *)
     val first = line_at_y_fast(d, scroll, lh)
@@ -486,7 +486,7 @@ in
         ()
 end
 
-fun draw_document_prepared_ex{nD1,tD1:nat}(
+fn draw_document_prepared_ex{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -506,7 +506,7 @@ fun draw_document_prepared_ex{nD1,tD1:nat}(
     sdrag: Toggle,
     hovy: int,
     look: EditorLook
-): void = let
+):<1> void = let
     val colx = column.x
     val () = rend_clip_push(r, ox, oy, pw, ph)
     val show_active = is_view_edit(viewmode) andalso doc_cursor_active(d)
@@ -560,13 +560,13 @@ end
 (* The work scope of a reading view of d whose top is at scroll, ph high: the document's own,
    anchored on the line at its top (none before its first layout), so the band around the view is
    laid out first and shaped heights move the line and the view together. *)
-fun read_view_scope{nD1,tD1:nat}(
+fn read_view_scope{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     enabled: bool,
     scroll: DocY,
     ph: PxNat,
     lh: PxSumNat
-): EmbedWorkScope = let
+):<1> EmbedWorkScope = let
     val line =
         if doc_layout_cache_extent(d) > 0LL then
             line_at_y_fast(d, scroll, lh)
@@ -590,7 +590,7 @@ in
     }
 end
 
-fun draw_document_scrolled_ex{nD1,tD1:nat}(
+fn draw_document_scrolled_ex{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -609,7 +609,7 @@ fun draw_document_scrolled_ex{nD1,tD1:nat}(
     hovy: int,
     look: EditorLook,
     out_h: &DocY >> _
-): DocPx = let
+):<1> DocPx = let
     val lh: PxSumNat = font_pane_document_line_px(f, lh0)
     val colx = editor_colx(f, r, ox, pw, look.columns)
     val width = editor_colw(f, r, ox, pw, look.columns)
@@ -665,7 +665,7 @@ in
     adjusted
 end
 
-fun draw_document_scrolled{nD1,tD1:nat}(
+fn draw_document_scrolled{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -679,7 +679,7 @@ fun draw_document_scrolled{nD1,tD1:nat}(
     c: &Cache >> _,
     scratch: &Buf >> _,
     mode: ViewMode
-): DocPx = let
+):<1> DocPx = let
     var dummy_h: DocY = 0LL
 in
     draw_document_scrolled_ex(
@@ -721,20 +721,20 @@ datatype TabEdge =
       TabEdgeSeparated
     | TabEdgeBare
 
-fun tab_edge_after(look: TabLook): TabEdge =
+fn tab_edge_after(look: TabLook):<> TabEdge =
     case+ look of
     | TabLookPlain() => TabEdgeSeparated()
     | TabLookActive() => TabEdgeBare()
     | TabLookHovered() => TabEdgeBare()
 
-fun draw_tab_bg_and_sep(
+fn draw_tab_bg_and_sep(
     r: !Rend,
     bx: PxSum,
     tab_w: TabBoxW,
     tb_h: ChromeTopH,
     look: TabLook,
     edge: TabEdge
-): void =
+):<1> void =
     case+ look of
     | TabLookActive() => let
             val () = rend_rrect_ex(
@@ -771,7 +771,7 @@ fun draw_tab_bg_and_sep(
             rend_rect(r, bx, arith_ndiv(arith_sub(tb_h, 16), 2), 1, 16, col_line())
         | TabEdgeBare() => ()
 
-fun draw_tab_close_btn(
+fn draw_tab_close_btn(
     f: !Font,
     r: !Rend,
     bx: PxSum,
@@ -779,7 +779,7 @@ fun draw_tab_close_btn(
     tb_h: ChromeTopH,
     hx: int,
     hy: int
-): void = let
+):<1> void = let
     val pill_x = arith_sub(arith_add(bx, tab_w), 22)
     val pill_y = arith_ndiv(arith_sub(tb_h, 18), 2)
     val over_x =
@@ -805,10 +805,10 @@ in
     )
 end
 
-fun tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: int, hy: int): bool =
+fn tab_is_hovered(bx: PxSum, tab_w: TabBoxW, tb_h: ChromeTopH, hx: int, hy: int):<1> bool =
     ige(hx, bx) andalso ilt(hx, arith_add(bx, tab_w)) andalso ige(hy, 0) andalso ilt(hy, tb_h)
 
-fun tab_look(
+fn tab_look(
     i: int,
     active: int,
     bx: PxSum,
@@ -816,7 +816,7 @@ fun tab_look(
     tb_h: ChromeTopH,
     hx: int,
     hy: int
-): TabLook =
+):<1> TabLook =
     if ieq(i, active) then
         TabLookActive()
     else if tab_is_hovered(bx, tab_w, tb_h, hx, hy) then
@@ -824,7 +824,7 @@ fun tab_look(
     else
         TabLookPlain()
 
-fun draw_tab_frame_hover(
+fn draw_tab_frame_hover(
     f: !Font,
     r: !Rend,
     title: !Buf,
@@ -835,7 +835,7 @@ fun draw_tab_frame_hover(
     hy: int,
     look: TabLook,
     edge: TabEdge
-): void = let
+):<1> void = let
     val () = draw_tab_bg_and_sep(r, bx, tab_w, tb_h, look, edge)
     val title_h = arith_sub(tb_h, 8)
 in
@@ -862,7 +862,7 @@ in
         ui_draw_fitted_buf(f, r, bx, 4, tab_w, title_h, 8, 8, Off, title, col_muted())
 end
 
-fun tab_pane_match{i:int}(filter: int, tab_pane: !Buf, i: int(i)): bool =
+fn tab_pane_match{i:int}(filter: int, tab_pane: !Buf, i: int(i)):<1> bool =
     if filter < 0 then
         true
     else if i < buf_len(tab_pane) then

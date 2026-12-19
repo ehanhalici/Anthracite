@@ -1,4 +1,4 @@
-fun prepare_embed_hit_view{nD1,tD1:nat}(
+fn prepare_embed_hit_view{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     child: !DocOf(nD1, tD1),
@@ -8,7 +8,7 @@ fun prepare_embed_hit_view{nD1,tD1:nat}(
     box: EmbedHitBox,
     vault: !Buf,
     cache: &Cache >> _
-): EmbedViewHeight = let
+):<1> EmbedViewHeight = let
     val target = embedded_target(child, scope, anchor)
     val () = doc_set_view_range(child, target.start, target.finish)
     val restored: bool =
@@ -23,7 +23,7 @@ in
         prepare_embedded_view(f, child, cache, r, vault, path, box.lh, box.textw, scope, anchor)
 end
 
-fun link_hit_none(): EmbedLinkHit =
+fn link_hit_none():<> EmbedLinkHit =
     @{
         child = the_null_ptr,
         version = 0,
@@ -34,12 +34,12 @@ fun link_hit_none(): EmbedLinkHit =
         top = 0
     }
 
-fun link_hit_record{nD1,tD1:nat}(
+fn link_hit_record{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     node: int,
     cache: &Cache >> _
-): EmbedLinkHit =
+):<1> EmbedLinkHit =
     if ilt(node, 0) then
         link_hit_none()
     else
@@ -54,12 +54,12 @@ fun link_hit_record{nD1,tD1:nat}(
         }
 
 (* The link drawn under the point in doc, with its span on the point's row. *)
-fun link_hit_drawn{nD1,tD1:nat}(
+fn link_hit_drawn{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     under: LinkUnder(nD1),
     cache: &Cache >> _
-): EmbedLinkHit =
+):<1> EmbedLinkHit =
     if under.node < 0 then
         link_hit_none()
     else
@@ -73,13 +73,13 @@ fun link_hit_drawn{nD1,tD1:nat}(
             top = under.top
         }
 
-fun prefer_nested_link{nD1,tD1:nat}(
+fn prefer_nested_link{nD1,tD1:nat}(
     hit: EmbedLinkHit,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     node: int,
     cache: &Cache >> _
-): EmbedLinkHit =
+):<1> EmbedLinkHit =
     if ige(hit.node, 0) then
         hit
     else
@@ -93,12 +93,13 @@ typedef EmbedProbe(n:int) = [k:int | ~1 <= k; k < n] @{
     scroll = DocYD
 }
 
-fun embed_probe_hit(
+fn embed_probe_hit(
     hit: EmbedLinkHit,
     scroll: DocYD
-): @{node = int(~1), hit = EmbedLinkHit, scroll = DocYD} = @{node = ~1, hit = hit, scroll = scroll}
+):<> @{node = int(~1), hit = EmbedLinkHit, scroll = DocYD} =
+    @{node = ~1, hit = hit, scroll = scroll}
 
-fun embed_link_inline{nD1,tD1:nat}(
+fn embed_link_inline{nD1,tD1:nat}(
     f: !Font,
     doc: !DocOf(nD1, tD1),
     path: !Buf,
@@ -108,13 +109,13 @@ fun embed_link_inline{nD1,tD1:nat}(
     scroll: DocYD,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val under = link_under(f, doc, x, y, embed_text_x(f, box.x), box.y, scroll, box.lh, scratch)
 in
     link_hit_drawn(doc, path, under, cache)
 end
 
-fun embed_link_probe{nD1,tD1:nat}(
+fn embed_link_probe{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     doc: !DocOf(nD1, tD1),
@@ -125,7 +126,7 @@ fun embed_link_probe{nD1,tD1:nat}(
     y: int,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedProbe(nD1) =
+):<1> EmbedProbe(nD1) =
     if not(target.found) then
         embed_probe_hit(link_hit_none(), 0LL)
     else let
@@ -174,14 +175,14 @@ fun embed_link_probe{nD1,tD1:nat}(
     end
 
 (* The box an embed's own text is hit in, inside its parent's box. *)
-fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}{l:pos | l < EMBED_LEVEL_MAX}(
+fn embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}{l:pos | l < EMBED_LEVEL_MAX}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
     node: int(nx),
     box: EmbedHitBoxAt(l),
     scroll: DocYD
-): EmbedHitBoxAt(l + 1) =
+):<1> EmbedHitBoxAt(l + 1) =
     embed_hit_box_of(
         box.level + 1,
         embed_box{..}{l}(
@@ -201,7 +202,7 @@ fun embed_child_box{nD1,tD1:nat}{nx:nat | nx < nD1}{l:pos | l < EMBED_LEVEL_MAX}
     )
 
 (* The embedded document laid out for the hit; the part of it the embed shows. *)
-fun embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
+fn embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     f: !Font,
     r: !Rend,
     parent: !DocOf(nD1, tD1),
@@ -212,7 +213,7 @@ fun embed_child_target{nD1,tD1,nD2,tD2:nat}{nx:nat | nx < nD1}(
     nested: EmbedHitBox,
     vault: !Buf,
     cache: &Cache >> _
-): AnchorTarget = let
+):<1> AnchorTarget = let
     val height = prepare_embed_hit_view(
         f,
         r,
@@ -248,14 +249,14 @@ datavtype EmbedHeld(int) =
       )
 
 (* The hit a level gives when the levels inside it gave none: the embed node it holds. *)
-fun embed_held_prefer{k:nat}{nT,tT:nat}(
+fn embed_held_prefer{k:nat}{nT,tT:nat}(
     held: !EmbedHeld(k),
     top: !DocOf(nT, tT),
     top_path: !Buf,
     hit: EmbedLinkHit,
     node: int,
     cache: &Cache >> _
-): EmbedLinkHit =
+):<1> EmbedLinkHit =
     case+ held of
     | EmbedHeldNone() => prefer_nested_link(hit, top, top_path, node, cache)
     | @EmbedHeldLevel(d, s, w, h, p, rel, full, a, n, rest) => let
@@ -273,7 +274,7 @@ fun embed_held_unwind{k:nat}{nT,tT:nat} .<k>. (
     top_path: !Buf,
     hit: EmbedLinkHit,
     cache: &Cache >> _
-): EmbedLinkHit =
+):<1> EmbedLinkHit =
     case+ held of
     | ~EmbedHeldNone() => hit
     | ~EmbedHeldLevel(d, stamp, width, lh, path, relative, full, anchor, node, rest) => let
@@ -310,7 +311,7 @@ fun embed_link_walk{k:nat}{nT,tT:nat}{l:pos | l <= MAX_EMBED_DEPTH} .<MAX_EMBED_
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val probe = embed_link_probe(f, r, cur, path, target, box, x, y, cache, scratch)
 in
     if probe.node < 0 then
@@ -398,7 +399,7 @@ end
 (* The link under a click in doc, the embedded document the click selects in: the innermost
    embed the click falls in is searched; a link in its text is the hit, else the embed node
    holding it. Levels past MAX_EMBED_DEPTH are not opened. *)
-fun embed_link_hit{nD1,tD1:nat}(
+fn embed_link_hit{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     doc: !DocOf(nD1, tD1),
@@ -410,7 +411,7 @@ fun embed_link_hit{nD1,tD1:nat}(
     vault: !Buf,
     cache: &Cache >> _,
     scratch: &Buf >> _
-): EmbedLinkHit = let
+):<1> EmbedLinkHit = let
     val probe = embed_link_probe(f, r, doc, path, target, box, x, y, cache, scratch)
 in
     if probe.node < 0 then
@@ -460,13 +461,13 @@ in
     end
 end
 
-fun link_path_prefix(path: !Buf, token: string): bool = let
+fn link_path_prefix(path: !Buf, token: string):<1> bool = let
     val length = c_strlen(token)
 in
     ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
 end
 
-fun embed_external_path(path: !Buf): bool =
+fn embed_external_path(path: !Buf):<1> bool =
     link_path_prefix(path, "http://")
         orelse link_path_prefix(path, "https://")
         orelse link_path_prefix(path, "mailto:")
@@ -480,7 +481,7 @@ datavtype EmbedLinkFound =
 fun embed_link_find{n:nat} .<n>. (
     list: !EmbedList(n),
     hit: EmbedLinkHit
-): Option_vt(EmbedLinkFound) =
+):<1> Option_vt(EmbedLinkFound) =
     case+ list of
     | EmbedNil() => None_vt()
     | EmbedCons(p, s, d, w, h, rest) =>
@@ -501,13 +502,13 @@ fun embed_link_find{n:nat} .<n>. (
 
 (* Where the link goes: path (and anchor) become the note it names, resolved by the shell's
    answer; None while that answer is a request. *)
-fun embed_link_finish(
+fn embed_link_finish(
     cache: &Cache >> _,
     current: !Buf,
     relative: !Buf,
     vault: !Buf,
     path: &Buf >> Buf
-): EmbedNavigationKind = let
+):<1> EmbedNavigationKind = let
     val () = buffer_clear(path)
     val external = embed_external_path(relative)
     val length = buf_len(relative)
@@ -537,7 +538,7 @@ in
 end
 
 (* The cell's source is the one the click recorded: the link goes where its target says. *)
-fun embed_link_leave(
+fn embed_link_leave(
     cache: &Cache >> _,
     cell: !Buf,
     relative: !Buf,
@@ -545,20 +546,20 @@ fun embed_link_leave(
     vault: !Buf,
     path: &Buf >> Buf,
     anchor: &Buf >> Buf
-): EmbedNavigationKind = let
+):<1> EmbedNavigationKind = let
     val () = buffer_clear(anchor)
     val () = buffer_append_all(anchor, target_anchor)
 in
     embed_link_finish(cache, cell, relative, vault, path)
 end
 
-fun embed_link_complete(
+fn embed_link_complete(
     cache: &Cache >> _,
     found: EmbedLinkFound,
     vault: !Buf,
     path: &Buf >> Buf,
     anchor: &Buf >> Buf
-): EmbedNavigationKind =
+):<1> EmbedNavigationKind =
     case+ found of
     | ~EmbedLinkFound(cell, stamp, relative, target_anchor) => let
             val current = memo_stamp(cache, cell)
@@ -574,13 +575,13 @@ fun embed_link_complete(
             kind
         end
 
-fun embed_link_resolve(
+fn embed_link_resolve(
     cache: &Cache >> _,
     hit: EmbedLinkHit,
     vault: !Buf,
     path: &Buf >> Buf,
     anchor: &Buf >> Buf
-): EmbedNavigationKind = let
+):<1> EmbedNavigationKind = let
     val found = embed_link_find(cache.embeds, hit)
 in
     case+ found of
