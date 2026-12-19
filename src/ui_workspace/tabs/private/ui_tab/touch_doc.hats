@@ -181,7 +181,7 @@ fn delete_selection(d: &Doc >> Doc):<1> void =
         ()
 
 fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> void =
-    doc_wrap(d, open_mark, c_strlen(open_mark), close_mark, c_strlen(close_mark))
+    doc_wrap(d, open_mark, strlen_sz(open_mark), close_mark, strlen_sz(close_mark))
 
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
 fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int):<1> bool =
@@ -285,7 +285,7 @@ fn run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void =
     else if is_cmd(cmd, CMD_WRAP_WIKILINK) then
         wrap_selection(d, WIKILINK_OPEN, WIKILINK_CLOSE)
     else if is_cmd(cmd, CMD_INDENT) then
-        doc_insert(d, c_str_ptr(INDENT_TEXT), c_strlen(INDENT_TEXT))
+        doc_insert(d, c_str_ptr(INDENT_TEXT), strlen_sz(INDENT_TEXT))
     else
         ()
 
