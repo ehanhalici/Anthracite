@@ -12,7 +12,7 @@ fun glyph_context_arena_capture(
     arena: &GlyphContextArena >> GlyphContextArena,
     w: !GlyphContextWindow,
     span: GlyphWindowSpan,
-    count: int,
+    count: Nat,
     remaining: &WorkLeft >> WorkLeft
 ):<1> GlyphContextChainRead
 fun glyph_context_arena_node(

@@ -33,7 +33,7 @@ fun capture{c,l:nat | l <= c; c <= SZ_MAX} .<l>. (
     end
 
 implement glyph_context_arena_capture(arena, w, span, count, remaining) = let
-    val c = airlock_int(count)
+    val c = count
 in
     if c < 1 then let
         val () = println!("event=glyph_context_capture status=rejected reason=count_below_one")
