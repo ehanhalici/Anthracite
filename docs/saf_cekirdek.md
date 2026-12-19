@@ -855,6 +855,10 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   altında kanıtlı, `round_fixed16`'nın airlock'u ve her zaman yanlış iki sınaması kalktı. Ulaşılabilir
   her girdide değerler ve günlük satırları aynı.
 
+- A9 M003 (`tools/lint/ats_modules.py`): `src/foundation/` altında bildirilen `$` adlı şablon
+  kancaları (ör. `bsearch_rows$order`) başka modülde gerçeklenebilir; kapanışsız ortak şablon
+  parametresini böyle alır, yüz atlatma değildir. İstisna yalnız bu; tablo satırı eklenmedi.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

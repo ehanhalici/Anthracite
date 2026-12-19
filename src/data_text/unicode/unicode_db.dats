@@ -7,6 +7,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/sorted_search.hats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_db.sats"
 
@@ -209,26 +210,37 @@ implement unicode_load(input) =
 
 (* ---- lookup ---- *)
 
-fun lookup{n:nat}{lo,hi:nat | lo <= hi; hi <= n; n <= SZ_MAX}{ls,lf,lp:addr} .<hi-lo>. (
+(* The properties of the range holding cp, 0 when none does: the ranges are sorted by scalar. *)
+fn lookup{n:nat | n <= SZ_MAX}{ls,lf,lp:addr}(
     starts: !Bounds(ls, n),
     finishes: !Bounds(lf, n),
     packs: !Packs(lp, n),
     cp: int,
-    lo: int(lo),
-    hi: int(hi)
-):<> UnicodePacked =
-    if lo >= hi then
-        0
-    else let
-        val mid = lo + (hi - lo) / 2
+    count: int(n)
+):<> UnicodePacked = let
+    stadef fit = lam (k: int) => ROWS_HELD(k, n)
+
+    implement bsearch_rows$order<Bounds(ls,n),Bounds(lf,n)><fit> {m,i}(
+        pf | starts,
+        finishes,
+        i,
+        x
+    ) = let
+        prval ROWS_HELD() = pf
     in
-        if cp < bound_at(starts, mid) then
-            lookup(starts, finishes, packs, cp, lo, mid)
-        else if cp > bound_at(finishes, mid) then
-            lookup(starts, finishes, packs, cp, mid + 1, hi)
-        else
-            pack_at(packs, mid)
+        sorted_order_span(x, bound_at(starts, i), bound_at(finishes, i))
     end
+
+    val row = bsearch_rows<Bounds(ls,n),Bounds(lf,n)><fit> {n}(
+        ROWS_HELD() | starts,
+        finishes,
+        cp,
+        0,
+        count
+    )
+in
+    if row >= 0 then pack_at(packs, row) else 0
+end
 
 (* The one lift of a scalar from outside the module (the callers hold plain ints): it only
    selects the dense slot, every bound below is the comparison that follows it. *)
@@ -237,11 +249,11 @@ fn properties(db: !UnicodeDb, cp: int):<> UnicodePacked = let
     val s = airlock_int(cp)
 in
     if s < 0 then
-        lookup(starts, finishes, packs, cp, 0, count)
+        lookup(starts, finishes, packs, cp, count)
     else if s < UNICODE_DENSE_SCALARS then
         pack_at(dense, s)
     else
-        lookup(starts, finishes, packs, cp, 0, count)
+        lookup(starts, finishes, packs, cp, count)
 end
 
 fun dense_match{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
@@ -251,7 +263,7 @@ fun dense_match{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. 
     if scalar < UNICODE_DENSE_SCALARS then let
         val+ UnicodeDb(starts, finishes, packs, dense, count) = db
     in
-        pack_at(dense, scalar) = lookup(starts, finishes, packs, scalar, 0, count)
+        pack_at(dense, scalar) = lookup(starts, finishes, packs, scalar, count)
             andalso dense_match(db, scalar + 1)
     end else
         true

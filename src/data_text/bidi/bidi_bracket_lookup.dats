@@ -7,6 +7,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "data_text/private/text_nat.hats"
+#include "foundation/sorted_search.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
@@ -42,30 +43,22 @@ fun row_word{c,n:nat | 12 * n <= c; c <= SZ_MAX}{r:nat | r < n}{f:nat | f < 3}(
     field: int(f)
 ): int = bufn_get32(rows, 3 * r + field)
 
-(* Row of cp by binary search, ~1 when absent. *)
-fun find{c,n:nat | 12 * n <= c; c <= SZ_MAX}{low,high:nat | low <= high; high <= n} .<high-low>. (
+(* Row of cp by binary search, ~1 when absent: the rows are sorted by their first word. *)
+fun find{c,n:nat | 12 * n <= c; c <= SZ_MAX}(
     rows: !BufN(c),
     count: int(n),
-    cp: int,
-    low: int(low),
-    high: int(high)
-): [i:int | ~1 <= i; i < n] int(i) =
-    if low >= high then
-        ~1
-    else let
-        val mid = low + (high - low) / 2
+    cp: int
+): [i:int | ~1 <= i; i < n] int(i) = let
+    stadef fit = lam (k: int) => ROWS_HELD(12 * k, c)
+
+    implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
+        prval ROWS_HELD() = pf
     in
-        let
-            val value = row_word(rows, count, mid, 0)
-        in
-            if ilt(cp, value) then
-                find(rows, count, cp, low, mid)
-            else if igt(cp, value) then
-                find(rows, count, cp, mid + 1, high)
-            else
-                mid
-        end
+        sorted_order_key(x, bufn_get32(rows, 3 * i))
     end
+in
+    bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, count, cp, 0, count)
+end
 
 fun row_info{c,n:nat | 12 * n <= c; c <= SZ_MAX}{i:nat | i < n}(
     rows: !BufN(c),
@@ -81,7 +74,7 @@ fun row_info{c,n:nat | 12 * n <= c; c <= SZ_MAX}{i:nat | i < n}(
 implement bidi_bracket_slot(rows, count, cp) = let
     val capacity = bufn_capacity(rows) (* its type states the capacity is a size *)
 in
-    find(rows, count, cp, 0, count)
+    find(rows, count, cp)
 end
 
 implement bidi_bracket_row(rows, count, slot) = let
@@ -92,7 +85,7 @@ end
 
 implement bidi_bracket_info(data, cp) = let
     val+ BidiBrackets(rows, count) = data
-    val slot = find(rows, count, cp, 0, count)
+    val slot = find(rows, count, cp)
 in
     if slot < 0 then
         @{kind = NoBracket(), paired = cp}

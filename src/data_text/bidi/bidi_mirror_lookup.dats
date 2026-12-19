@@ -7,32 +7,27 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "data_text/private/text_nat.hats"
+#include "foundation/sorted_search.hats"
 staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 
-fun search{c,n:nat | 8 * n <= c; c <= SZ_MAX}{low,high:nat | low <= high; high <= n} .<high-low>. (
-    rows: !BufN(c),
-    count: int(n),
-    cp: int,
-    low: int(low),
-    high: int(high)
-): int =
-    if low >= high then
-        cp
-    else let
-        val mid = low + (high - low) / 2
+(* The mirror of cp, cp itself when it has none: the rows (cp, mirror) are sorted by cp. *)
+fun search{c,n:nat | 8 * n <= c; c <= SZ_MAX}(rows: !BufN(c), count: int(n), cp: int): int = let
+    stadef fit = lam (k: int) => ROWS_HELD(8 * k, c)
+
+    implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
+        prval ROWS_HELD() = pf
     in
-        let
-            val value = bufn_get32(rows, 2 * mid)
-        in
-            if ilt(cp, value) then
-                search(rows, count, cp, low, mid)
-            else if igt(cp, value) then
-                search(rows, count, cp, mid + 1, high)
-            else
-                bufn_get32(rows, 2 * mid + 1)
-        end
+        sorted_order_key(x, bufn_get32(rows, 2 * i))
     end
+
+    val row = bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, count, cp, 0, count)
+in
+    if row >= 0 then
+        bufn_get32(rows, 2 * row + 1)
+    else
+        cp
+end
 
 (* cp is a plain int on the face (its callers read it untyped), so the result is read once. *)
 fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel): int =
@@ -41,7 +36,7 @@ fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel): int =
     else let
         val+ BidiMirrors(rows, count) = data
     in
-        search(rows, count, cp, 0, count)
+        search(rows, count, cp)
     end
 
 implement bidi_mirror_codepoint(data, cp, level) =

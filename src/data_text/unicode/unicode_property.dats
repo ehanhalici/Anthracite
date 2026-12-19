@@ -7,6 +7,7 @@
 staload "mem.sats"
 #include "mem_array.hats"
 staload "airlock.sats"
+#include "foundation/sorted_search.hats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/unicode_property.sats"
 
@@ -250,26 +251,37 @@ implement property_load(input, domain) =
 
 (* ---- lookup ---- *)
 
-fun search{n:nat}{low,high:nat | low <= high; high <= n; n <= SZ_MAX}{lf,ll,lv:addr} .<high-low>. (
+(* The value of the range holding cp, 0 when none does: the ranges are sorted by scalar. *)
+fn search{n:nat | n <= SZ_MAX}{lf,ll,lv:addr}(
     firsts: !Scalars(lf, n),
     lasts: !Scalars(ll, n),
     values: !Values(lv, n),
     cp: int,
-    low: int(low),
-    high: int(high)
-):<> PropertyStored =
-    if low >= high then
-        0
-    else let
-        val mid = low + (high - low) / 2
+    count: int(n)
+):<> PropertyStored = let
+    stadef fit = lam (k: int) => ROWS_HELD(k, n)
+
+    implement bsearch_rows$order<Scalars(lf,n),Scalars(ll,n)><fit> {m,i}(
+        pf | firsts,
+        lasts,
+        i,
+        x
+    ) = let
+        prval ROWS_HELD() = pf
     in
-        if cp < scalar_at(firsts, mid) then
-            search(firsts, lasts, values, cp, low, mid)
-        else if cp > scalar_at(lasts, mid) then
-            search(firsts, lasts, values, cp, mid + 1, high)
-        else
-            value_at(values, mid)
+        sorted_order_span(x, scalar_at(firsts, i), scalar_at(lasts, i))
     end
+
+    val row = bsearch_rows<Scalars(lf,n),Scalars(ll,n)><fit> {n}(
+        ROWS_HELD() | firsts,
+        lasts,
+        cp,
+        0,
+        count
+    )
+in
+    if row >= 0 then value_at(values, row) else 0
+end
 
 (* The one lift of a scalar from outside the module (the callers hold plain ints): it only
    selects the dense slot, every bound below is the comparison that follows it. *)
@@ -278,11 +290,11 @@ implement property_value(map, cp) = let
     val s = airlock_int(cp)
 in
     if s < 0 then
-        search(firsts, lasts, values, cp, 0, count)
+        search(firsts, lasts, values, cp, count)
     else if s < UNICODE_DENSE_SCALARS then
         value_at(dense, s)
     else
-        search(firsts, lasts, values, cp, 0, count)
+        search(firsts, lasts, values, cp, count)
 end
 
 fun dense_match{kind:int}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
@@ -292,7 +304,7 @@ fun dense_match{kind:int}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SC
     if scalar < UNICODE_DENSE_SCALARS then let
         val+ PropertyMap(firsts, lasts, values, dense, count) = map
     in
-        value_at(dense, scalar) = search(firsts, lasts, values, scalar, 0, count)
+        value_at(dense, scalar) = search(firsts, lasts, values, scalar, count)
             andalso dense_match(map, scalar + 1)
     end else
         true

@@ -6,6 +6,7 @@
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
 staload "airlock.sats"
+#include "foundation/sorted_search.hats"
 staload "search/literal/literal_search.sats"
 staload "search/literal/literal_work.sats"
 
@@ -38,33 +39,24 @@ in
     end
 end
 
-(* Binary search over the entries [low, high): the width high - low is the measure; the
-   middle lies inside it, so the entry read is proven and the width shrinks on both sides. *)
-fun search
-    {t,e,c,lo,hi:nat | c <= I32_MAX; 4 * (3 + 2 * e) <= t; t <= SZ_MAX; lo <= hi; hi <= e}
-    .<hi-lo>.
-(
-    table: !BufN(t),
-    count: int(e),
-    cp: int(c),
-    low: int(lo),
-    high: int(hi)
-): [r:nat | r <= I32_MAX] int(r) =
-    if low >= high then
-        cp
-    else let
-        val middle = low + (high - low) / 2
-        val value = bufn_get32(table, 3 + 2 * middle)
+(* The entries are sorted by scalar (word 3 + 2i of entry i): the folded scalar of cp's entry, cp
+   itself when it has none. *)
+implement literal_case_lookup{t,e,c}(table, count, cp) = let
+    stadef fit = lam (k: int) => ROWS_HELD(4 * (3 + 2 * k), t)
+
+    implement bsearch_rows$order<BufN(t),int(e)><fit> {m,i}(pf | table, held, i, x) = let
+        prval ROWS_HELD() = pf
     in
-        if value = cp then
-            folded_word(table, count, middle, cp)
-        else if cp < value then
-            search(table, count, cp, low, middle)
-        else
-            search(table, count, cp, middle + 1, high)
+        sorted_order_key(x, bufn_get32(table, 3 + 2 * i))
     end
 
-implement literal_case_lookup(table, count, cp) = search(table, count, cp, 0, count)
+    val entry = bsearch_rows<BufN(t),int(e)><fit> {e}(ROWS_HELD() | table, count, cp, 0, count)
+in
+    if entry >= 0 then
+        folded_word(table, count, entry, cp)
+    else
+        cp
+end
 
 fun entries{t,e,i:nat | 4 * (3 + 2 * e) <= t; t <= SZ_MAX; i <= e} .<e-i>. (
     table: !BufN(t),

@@ -5,6 +5,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
+#include "foundation/sorted_search.hats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_bounds.sats"
 staload "data_text/normalization/normalization_row.sats"
@@ -166,25 +167,15 @@ in
     bufn_set32(rows, w + 8, if row.excluded then 1 else 0)
 end
 
-fun search{c,n,low,high:nat | 36 * n <= c; c <= SZ_MAX; low <= high; high <= n} .<high-low>. (
-    rows: !BufN(c),
-    n: int(n),
-    cp: int,
-    low: int(low),
-    high: int(high)
-): [k:int | k >= ~1; k < n] int(k) =
-    if low >= high then
-        ~1
-    else let
-        val mid = low + half(high - low)
-        val value = bufn_get32(rows, 9 * mid)
-    in
-        if ilt(cp, value) then
-            search(rows, n, cp, low, mid)
-        else if igt(cp, value) then
-            search(rows, n, cp, mid + 1, high)
-        else
-            mid
-    end
+(* The rows are sorted by scalar, word 0 of the nine words of a row. *)
+implement normalization_row_search{c,n}(rows, n, cp) = let
+    stadef fit = lam (k: int) => ROWS_HELD(36 * k, c)
 
-implement normalization_row_search(rows, n, cp) = search(rows, n, cp, 0, n)
+    implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
+        prval ROWS_HELD() = pf
+    in
+        sorted_order_key(x, bufn_get32(rows, 9 * i))
+    end
+in
+    bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, n, cp, 0, n)
+end

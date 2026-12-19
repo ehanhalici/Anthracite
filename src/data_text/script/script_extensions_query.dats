@@ -1,29 +1,34 @@
 #include "data_text/script/script_internal.hats"
+#include "foundation/sorted_search.hats"
 
-fun search
-    {n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}
-    {lo,hi:nat | lo <= hi; hi <= n}
-    {l:addr}
-    .<hi-lo>.
-(
+(* The row whose range holds cp, ~1 when none does: the rows are sorted by their ranges. *)
+fn search{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}{l:addr}(
     rows: !ScriptExtensionRows(l, n, m),
-    cp: int,
-    low: int(lo),
-    high: int(hi)
-):<> [i:int | ~1 <= i; i < n] int(i) =
-    if low >= high then
-        ~1
-    else let
-        val middle = low + (high - low) / 2
-        val row = ext_row{n,m}(rows, middle)
+    count: int(n),
+    cp: int
+):<> [i:int | ~1 <= i; i < n] int(i) = let
+    stadef fit = lam (k: int) => ROWS_HELD(k, n)
+
+    implement bsearch_rows$order<ScriptExtensionRows(l,n,m),int(n)><fit> {j,i}(
+        pf | rows,
+        held,
+        i,
+        x
+    ) = let
+        prval ROWS_HELD() = pf
+        val row = ext_row{n,m}(rows, i)
     in
-        if cp < row.first then
-            search{n,m}(rows, cp, low, middle)
-        else if cp > row.last then
-            search{n,m}(rows, cp, middle + 1, high)
-        else
-            middle
+        sorted_order_span(x, row.first, row.last)
     end
+in
+    bsearch_rows<ScriptExtensionRows(l,n,m),int(n)><fit> {n}(
+        ROWS_HELD() | rows,
+        count,
+        cp,
+        0,
+        count
+    )
+end
 
 (* The set of cp: its row's tag span, or the singleton of its script. *)
 fn set_of{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX; m <= SCRIPT_EXTENSIONS_TAGS_MAX}{l:addr}(
@@ -43,7 +48,7 @@ in
     end
 end
 
-implement script_extensions_index{n,m}(rows, count, cp) = search{n,m}(rows, cp, 0, count)
+implement script_extensions_index{n,m}(rows, count, cp) = search{n,m}(rows, count, cp)
 
 implement script_set(extensions, scripts, cp) = let
     val+ ScriptExtensions{n,m}(rows, tags, count, total) = extensions

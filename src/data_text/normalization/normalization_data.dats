@@ -13,6 +13,7 @@ staload "data_text/normalization/normalization_hangul.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 #include "data_text/normalization/normalization_table_words.hats"
+#include "foundation/sorted_search.hats"
 
 (* The module's one gate for a scalar handed in plain (normalization_info and
    normalization_compose_pair: native_shape_text_compose passes plain ints): lifted here, once.
@@ -26,34 +27,24 @@ fn dense_word
 (a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<> I32 =
     table_word(a, 8 + 9 * r + m + 3 * p + s)
 
-(* Rows are sorted by scalar: binary search over [low, high). *)
-fun row_search
-    {l:addr}
-    {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
-    {low,high:nat | low <= high; high <= r}
-    .<high-low>.
-(
+(* Rows are sorted by scalar (word 0 of row i is word 8 + 9 * i of the table): binary search. *)
+fn row_search{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}(
     a: !NormWords(l, w),
     r: int(r),
     m: int(m),
     p: int(p),
-    cp: int,
-    low: int(low),
-    high: int(high)
-):<> [k:int | k >= ~1; k < r] int(k) =
-    if low >= high then
-        ~1
-    else let
-        val mid = low + half(high - low)
-        val value = row_field(a, r, m, p, mid, 0)
+    cp: int
+):<> [k:int | k >= ~1; k < r] int(k) = let
+    stadef fit = lam (k: int) => ROWS_HELD(8 + 9 * k, w)
+
+    implement bsearch_rows$order<NormWords(l,w),int(r)><fit> {n,i}(pf | a, held, i, x) = let
+        prval ROWS_HELD() = pf
     in
-        if cp < value then
-            row_search(a, r, m, p, cp, low, mid)
-        else if cp > value then
-            row_search(a, r, m, p, cp, mid + 1, high)
-        else
-            mid
+        sorted_order_key(x, table_word(a, 8 + 9 * i))
     end
+in
+    bsearch_rows<NormWords(l,w),int(r)><fit> {r}(ROWS_HELD() | a, r, cp, 0, r)
+end
 
 (* The dense row index is a cache of the binary search: an entry outside [0, r)
    other than the cleared ~1 is not trusted and the search answers instead. *)
@@ -75,7 +66,7 @@ in
     else if k < r then
         k
     else
-        row_search(a, r, m, p, s, 0, r)
+        row_search(a, r, m, p, s)
 end
 
 fn row_of{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{v:int}(
@@ -86,11 +77,11 @@ fn row_of{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{v:int}(
     cp: int(v)
 ):<> [k:int | k >= ~1; k < r] int(k) =
     if cp < 0 then
-        row_search(a, r, m, p, cp, 0, r)
+        row_search(a, r, m, p, cp)
     else if cp < UNICODE_DENSE_SCALARS then
         dense_row(a, r, m, p, cp)
     else
-        row_search(a, r, m, p, cp, 0, r)
+        row_search(a, r, m, p, cp)
 
 (* Pairs are sorted by (left, right). *)
 fun pair_search
@@ -302,8 +293,7 @@ fun dense_match
     .<UNICODE_DENSE_SCALARS-s>.
 (a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)): bool =
     if s < UNICODE_DENSE_SCALARS then
-        dense_word(a, r, m, p, s) = row_search(a, r, m, p, s, 0, r)
-            andalso dense_match(a, r, m, p, s + 1)
+        dense_word(a, r, m, p, s) = row_search(a, r, m, p, s) andalso dense_match(a, r, m, p, s + 1)
     else
         true
 

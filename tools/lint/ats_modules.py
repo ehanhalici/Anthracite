@@ -19,7 +19,10 @@ Rules:
         module that contains it (a module does not implement a sibling's or
         an outside module's interface).
   M003  a file may not `extern fun` a function implemented by a module that
-        does not contain it (that bypasses the public face).
+        does not contain it (that bypasses the public face). Exempt: a template
+        hook (`name$hook`) declared in src/foundation/, which every user implements
+        locally for its own instance (e.g. bsearch_rows$order); that is how a
+        closure-free shared template takes its parameter, not a bypassed face.
   M004  a test under tests/<area>/ may import private files only of the module
         that area tests (TEST_OWNERS); other test areas see public faces only.
   M005  raw outside-world faces (RAW_FACES: file system, X11 events, environment,
@@ -99,6 +102,11 @@ ATS_TEST = (".sats", ".dats", ".hats")
 KNOWN = (".sats", ".hats", ".dats", ".cats", ".dats.in")
 INGRESS_TOML = "tools/lint/ingress.toml"
 
+
+
+def template_hook(path: str, name: str) -> bool:
+    """A `$` hook of a shared template declared in foundation (see M003)."""
+    return "$" in name and path.startswith("src/foundation/")
 
 def module_of(rel):
     """The module directory of a repository-relative path, cut at a private/ segment."""
@@ -308,6 +316,8 @@ def check(tree, graph=False):
     for r, name in externs:
         owners = implemented.get(name)
         mod = module_of(r)
+        if template_hook(r, name):
+            continue
         if owners and not any(within(mod, o) for o in owners):
             errors.append(f"{r}: M003 extern {name} implemented by {', '.join(sorted(owners))}")
     for r in tree.test_files():
