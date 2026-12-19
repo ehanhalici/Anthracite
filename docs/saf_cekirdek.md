@@ -320,6 +320,7 @@ yüzler, CPU aralığı.
 | `lock_free_memory_order` | |
 | `liveness` | |
 | `memory_exhaustion` | |
+| `c_cells_hold_their_writes` | Çekirdeğin C hücreleri (kök, iş parçacığı yerel, tablo sözcüğü) yalnız tek tipli bağlamayla yazılır; okuma aynı tipi döndürür (kullanıcı onayı, 2026-12-19). Arena belleği (segment başlığı, blok bağı) bu değildir, okunduğu yerde denetlenir. |
 
 Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 
@@ -802,6 +803,13 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
 - A9 CFF kalır (kullanıcı kararı, 2026-12-19): fontconfig yedekleri (Arapça `:lang=ar` ve gömülü
   yüz düşerse sistem monospace) OTTO/CFF yüz getirebilir; bugün kabul edilip çizilir. CFF ayrıştırıcısı
   ve rasterleştiricisi silinmez, ret yoluna çevrilmez.
+- A9 `core_runtime/kernel` (thread_stats): 64 bit sayaç aritmetiği kanıtlı
+  (`foundation/arith64_strict.hats`: llint üzerinde `+ - * / %` airlock.sats'ın `llint_*` işlemleri,
+  tipsiz llint üzerinde derleme hatası). İstatistik sözcükleri ±2^54'te okunur (`COUNT64_MAX`,
+  `(* clamp: *)`; 128 satırın toplamı ve iki toplamın farkı 64 bite sığar, ulaşılabilir sayaçta değer
+  aynı); evre çağrı sayısı 2^54'te durur. `thread_stats_live` int aralığı dışındaki canlı baytı eskiden
+  32 bite kesiyordu, şimdi uca iner (`i32_clamped`); `performance_here` 2^31'in üstünü `I32_MAX` okur
+  (eskiden kesiliyordu). Kalan iki denetimli işlem evre süresi ve toplamıdır (`PerfMark` düz `lint`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

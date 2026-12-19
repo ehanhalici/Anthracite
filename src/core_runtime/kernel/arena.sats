@@ -28,6 +28,8 @@
 #include "core_runtime/kernel/kernel.cats"
 %}
 
+staload "core_runtime/kernel/thread_stats.sats"
+
 (* The smallest reservation the arena opens with (its first commit, 100 MiB), the largest
    (64 GiB), and the cap that asks for the automatic size, min(RAM/4, ARENA_RESERVE_LIMIT). *)
 macdef ARENA_RESERVE_MIN = 104857600L
@@ -62,8 +64,9 @@ fun arena_usable(p: ptr): size_t = "ext#anth_arena_usable"
    or a block outside the arena). Read right after the free, on the same
    thread; the free path already holds the segment header, so this costs no
    extra lookup. *)
-fun arena_freed_slot(): int = "ext#anth_arena_freed_slot"
-fun arena_set_owner_slot(slot: int): void = "ext#anth_arena_set_owner_slot"
+fun arena_freed_slot(): natLte(STATS_SLOTS) = "ext#anth_arena_freed_slot"
+(* The calling thread's statistics slot + 1 (thread_stats.dats, when it claims its row). *)
+fun arena_set_owner_slot(slot: natLte(STATS_SLOTS)): void = "ext#anth_arena_set_owner_slot"
 (* 0 reserved, 1 committed, 2 segments, 3 heaps, 4 remote frees, 5 libc fallbacks, 6 enabled. *)
 fun arena_stat(field: int): lint = "ext#anth_arena_stat"
 fun arena_heap_address(heap: int): ptr = "ext#anth_arena_heap_address"

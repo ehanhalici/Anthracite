@@ -15,6 +15,7 @@
 #include "foundation/arith_strict.hats"
 staload "airlock.sats"
 staload "core_runtime/kernel/arena.sats"
+staload "core_runtime/kernel/thread_stats.sats"
 staload "core_runtime/performance.sats"
 
 %{^
@@ -112,8 +113,13 @@ extern fun k_heap_set_segments(h: hid, v: lint): void = "mac#anth_k_heap_set_seg
 extern fun k_heap_remote_take(h: hid): ptr = "mac#anth_k_heap_remote_take"
 extern fun k_heap_remote_load(h: hid): ptr = "mac#anth_k_heap_remote_load"
 extern fun k_heap_remote_cas(h: hid, seen: ptr, p: ptr): bool = "mac#anth_k_heap_remote_cas"
-extern fun k_heap_owner_slot(h: hid): int = "mac#anth_k_heap_owner_slot"
-extern fun k_heap_set_owner_slot(h: hid, v: int): void = "mac#anth_k_heap_set_owner_slot"
+(* A heap's owner tag (statistics slot + 1, 0: none) and the calling thread's tag of its last free:
+   cells written only with such a tag (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
+extern fun k_heap_owner_slot(h: hid): natLte(STATS_SLOTS) = "mac#anth_k_heap_owner_slot"
+extern fun k_heap_set_owner_slot(
+    h: hid,
+    v: natLte(STATS_SLOTS)
+): void = "mac#anth_k_heap_set_owner_slot"
 extern fun k_heap_address(h: hid): ptr = "mac#anth_k_heap_address"
 extern fun k_heap_bytes(): lint = "mac#anth_k_heap_bytes"
 extern fun k_block_next(p: ptr): ptr = "mac#anth_k_block_next"
@@ -152,8 +158,8 @@ extern fun k_lock(i: natLt(3)): void = "mac#anth_k_lock"
 extern fun k_unlock(i: natLt(3)): void = "mac#anth_k_unlock"
 extern fun k_tls_heap(): int = "mac#anth_k_tls_heap"
 extern fun k_tls_set_heap(v: int): void = "mac#anth_k_tls_set_heap"
-extern fun k_tls_freed_slot(): int = "mac#anth_k_tls_freed_slot"
-extern fun k_tls_set_freed_slot(v: int): void = "mac#anth_k_tls_set_freed_slot"
+extern fun k_tls_freed_slot(): natLte(STATS_SLOTS) = "mac#anth_k_tls_freed_slot"
+extern fun k_tls_set_freed_slot(v: natLte(STATS_SLOTS)): void = "mac#anth_k_tls_set_freed_slot"
 extern fun k_key_create(): void = "mac#anth_k_heap_key_create"
 extern fun k_key_set(v: int): void = "mac#anth_k_heap_key_set"
 extern fun k_key_value(p: ptr): int = "mac#anth_k_key_value"
@@ -971,7 +977,7 @@ fun remote_push(owner: hid, p: ptr): void = remote_push_with_limit(CAS_RETRY_LIM
 
 (* Statistics tag of a freed block for arena_freed_slot: the owner thread's
    slot + 1 when another thread owns the heap, else 0. *)
-fun foreign_slot(owner: maybe_hid, self: maybe_hid): int =
+fun foreign_slot(owner: maybe_hid, self: maybe_hid): natLte(STATS_SLOTS) =
     if owner < 0 then
         0
     else if owner = self then

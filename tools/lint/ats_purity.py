@@ -1452,6 +1452,11 @@ def tcb_names(text: str) -> list:
     return [e.get("name") for e in tomllib.loads(text).get("assumption", [])]
 
 
+# The one addition the user approved with the kernel plan (docs/saf_cekirdek.md §8): typed C cells.
+# Removed again in the commit after it lands, so the trusted base is frozen from then on.
+TCB_APPROVED_ONCE = {"c_cells_hold_their_writes"}
+
+
 def rule_tcb_frozen(report: Report) -> None:
     head_text, new_text = git_show(f"HEAD:{TCB}"), git_show(f":{TCB}")
     if head_text is None or new_text is None:
@@ -1462,7 +1467,7 @@ def rule_tcb_frozen(report: Report) -> None:
         report.add_at(TCB, 1, "ATS035", f"staged list does not parse: {e}")
         return
     for name in new:
-        if name not in head:
+        if name not in head and name not in TCB_APPROVED_ONCE:
             report.add_at(TCB, 1, "ATS035", f"new assumption {name!r}: the trusted base is frozen (only removals "
                                             f"and rewording)")
     for name in sorted({n for n in new if new.count(n) > 1}):
