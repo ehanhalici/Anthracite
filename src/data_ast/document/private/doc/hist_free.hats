@@ -1,19 +1,3 @@
-(* Store word i of an owned table: the table is grown to hold it first (the
-   capacity is then a static index), so the store is proven. A negative index
-   stores nothing and is reported. *)
-fun word_store(b: &Buf >> _, i: int, v: int):<1> void = let
-    val k = airlock_int(i)
-in
-    if k >= 0 then let
-        val () = buf_index_var(b)
-        val () = bufn_reserve(b, 4 * k + 4)
-        val () = bufn_set32(b, k, v)
-    in
-        buf_unindex_var(b)
-    end else
-        println!("event=word_store status=rejected reason=negative_index index=", i)
-end
-
 (* clamp: 2^30 - 1 steps are never reached by a session (every edit allocates), so the count stops
    there. *)
 fn counter_next(c: DocCounter):<> DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
@@ -361,7 +345,7 @@ implement fold_count(d) =
    length m is at most the capacity (an index fact of bufn_len), a word i is
    read or written only under 4*i + 4 <= m, and the metric is the bytes left
    (m - 4*i), so no index is checked and nothing can fail. *)
-fun folds_has_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
+fun folds_has_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
@@ -376,7 +360,7 @@ fun folds_has_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
         false
 
 (* The index of the first word equal to off, or ~1. *)
-fun folds_find_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
+fun folds_find_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
@@ -391,7 +375,7 @@ fun folds_find_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
         ~1
 
 (* Close the gap left by word j: every later word moves down by one. *)
-fun folds_shift_down{c,m,j:nat | m <= c; 4 * j + 4 <= m} .<m-4*j>. (
+fun folds_shift_down{c,m,j:nat | m <= c; m <= SZ_MAX; 4 * j + 4 <= m} .<m-4*j>. (
     b: !BufN(c),
     m: int(m),
     j: int(j)
@@ -416,7 +400,7 @@ in
 end
 
 (* Every word at or after `at` moves by delta. *)
-fun folds_shift_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
+fun folds_shift_at{c,m,i:nat | m <= c; m <= SZ_MAX; 4 * i <= m} .<m-4*i>. (
     b: !BufN(c),
     m: int(m),
     i: int(i),
@@ -453,7 +437,7 @@ fun fold_offset_of(raw: I32):<1> Sz =
 (* One pass over the words with a read cursor r and a write cursor w <= r: words
    before the edit stay, words inside the deleted span [at, at + del) are
    dropped, later words move by ins - del. The result is the number of words kept. *)
-fun folds_edit_at{c,m,r,w:nat | m <= c; 4 * r <= m; w <= r} .<m-4*r>. (
+fun folds_edit_at{c,m,r,w:nat | m <= c; m <= SZ_MAX; 4 * r <= m; w <= r} .<m-4*r>. (
     b: !BufN(c),
     m: int(m),
     r: int(r),

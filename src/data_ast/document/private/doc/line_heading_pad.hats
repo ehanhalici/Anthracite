@@ -15,7 +15,11 @@ in
 end
 
 (* Insert the n bytes of src at the gap: the text grows by n. *)
-fun gap_put{nn,tt,k:nat}(d: &DocOf(nn, tt) >> DocOf(nn, tt + k), src: !Buf, n: int(k)):<1> void =
+fun gap_put{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+    d: &DocOf(nn, tt) >> DocOf(nn, tt + k),
+    src: !Buf,
+    n: int(k)
+):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = gap_insert(s.gap, src, n)

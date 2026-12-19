@@ -1,3 +1,24 @@
+(* Store word i of an owned table: the table is grown to hold it first (the
+   capacity is then a static index), so the store is proven. A negative index
+   stores nothing and is reported. *)
+fun word_store(b: &Buf >> _, i: int, v: int):<1> void = let
+    val k = airlock_int(i)
+in
+    if k >= 0 then let
+        val () = buf_index_var(b)
+        val () = bufn_reserve(b, 4 * k + 4)
+        val () = bufn_set32(b, k, v)
+    in
+        buf_unindex_var(b)
+    end else
+        println!("event=word_store status=rejected reason=negative_index index=", i)
+end
+
+(* Everything below, and every later group of doc.dats, uses the proven + - * / % and ~
+   (foundation/arith_strict.hats). word_store above stays outside: its index is an unbounded line
+   number, and the room 4 * i + 4 is left to the checked int product. *)
+#include "foundation/arith_strict.hats"
+
 (* The two indexed tables of the document owner.
 
    GapOf(t, lo): the text gap buffer. t is the text length, lo the physical
@@ -245,9 +266,14 @@ in
     buf_unindex_borrow(src)
 end
 
+(* The bytes a grown gap asks for: the text after the insertion plus 64 spare. clamp: a sum within
+   64 of I32_MAX is far past SZ_MAX, so bufn_make stops the process for it with or without the
+   spare (the int addition used to stop it there); it is asked for as it is. *)
+fn grow_want{s:nat}(s: int(s)):<> [w:pos | w >= s] int(w) = if s <= 2147483583 then s + 64 else s
+
 (* The gap, widened so that at least n + 64 bytes are free, with src (n bytes)
    put at lo. *)
-fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
+fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= SZ_MAX}(
     b: BufN(m),
     lo: int(lo),
     hi: int(hi),
@@ -256,7 +282,7 @@ fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
     n: int(n)
 ):<1> GapAt(t + n) = let
     val cap = bufn_capacity(b)
-    val w = max_ge(cap + cap, len + n + 64)
+    val w = max_ge(cap + cap, grow_want(len + n))
     val nb = bufn_make(w)
     val cap_nb = bufn_capacity(nb)
     val () = bufn_set_len(nb, w)
@@ -269,7 +295,7 @@ in
     GAP(nb, lo + n, w - tail, len + n)
 end
 
-fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; n <= hi - lo}(
+fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; m <= SZ_MAX; n <= hi - lo}(
     b: BufN(m),
     lo: int(lo),
     hi: int(hi),
@@ -285,7 +311,11 @@ end
 
 (* Insert the n bytes of src at the gap (the caller moved the gap to the
    insertion point). *)
-fun gap_insert{t,n:nat}(g: &GapAt(t) >> GapAt(t + n), src: !Buf, n: int(n)):<1> void = let
+fun gap_insert{t:nat}{n:nat | n <= SZ_MAX}(
+    g: &GapAt(t) >> GapAt(t + n),
+    src: !Buf,
+    n: int(n)
+):<1> void = let
     val g0 = g
     val+ ~GAP(b, lo, hi, len) = g0
 in

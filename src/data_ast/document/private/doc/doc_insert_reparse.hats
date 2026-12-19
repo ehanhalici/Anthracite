@@ -11,7 +11,11 @@ in
 end
 
 (* Insert the n bytes of src at the caret; the caret and the anchor go after them. *)
-fun doc_insert_here{nn,tt,k:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n: int(k)):<1> void = let
+fun doc_insert_here{nn,tt:nat}{k:nat | k <= SZ_MAX}(
+    d: &DocOf(nn, tt) >> Doc,
+    src: !Buf,
+    n: int(k)
+):<1> void = let
     val at = d_caret(d)
     val () = gap_move(d, at)
     val () = gap_put(d, src, n)
@@ -26,7 +30,7 @@ in
 end
 
 (* The bytes replace the selection. *)
-fun doc_insert_at{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
+fun doc_insert_at{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val sel = doc_selection(d)
     val () =
         if sel.start < sel.finish then

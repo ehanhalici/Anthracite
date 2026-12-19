@@ -15,7 +15,7 @@ fn visual_index_capacity(rows: VisualRows):<> VisualRows = rows
    proven. A bottom is a document coordinate and a word holds an int: from the first node whose
    bottom passes 2^31 - 1 on (the bottoms only grow) no node is indexed, visibly, and
    doc_visual_node_bottom reports found=false for them. Returns the count of indexed nodes. *)
-fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; i <= n} .<n-i>. (
+fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; c <= SZ_MAX; i <= n} .<n-i>. (
     d: !DocOf(n, t),
     data: !BufN(c),
     nn: int(n),
@@ -39,34 +39,29 @@ fun visual_prefix{n,t:nat}{c,b,i:nat | 4 * (b + n) <= c; i <= n} .<n-i>. (
     end else
         i
 
-fun visual_prefix_open{nD1,tD1:nat}(
-    d: !DocOf(nD1, tD1),
+(* The rows' words and one word per node fit the 2^28 words the caller checked. *)
+fun visual_prefix_open{n,t:nat}{r:nat | 10 * r + n <= 268435455}(
+    d: !DocOf(n, t),
     data: &Buf >> Buf,
-    rows: int
+    rows: int(r)
 ):<1> void = let
     val nn = doc_node_count(d)
-    val [r:int] r = airlock_int(rows)
+    val b = rows * VISUAL_ROW_WORDS
+    val () = buf_index_var(data)
+    val () = bufn_reserve(data, 4 * (b + nn))
+    val j = visual_prefix(d, data, nn, b, 0, 0)
+    val () = bufn_set_len(data, 4 * (b + j))
 in
-    if r >= 0 then let
-        val b = r * VISUAL_ROW_WORDS
-        val () = buf_index_var(data)
-        val () = bufn_reserve(data, 4 * (b + nn))
-        val j = visual_prefix(d, data, nn, b, 0, 0)
-        val () = bufn_set_len(data, 4 * (b + j))
-    in
-        buf_unindex_var(data)
-    end else
-        visual_index_rejected("negative_rows", "rows", rows)
+    buf_unindex_var(data)
 end
 
 fun visual_index{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: VisualRows):<1> VisualRows = let
-    val+ VisualRows(t, m, l, data, n, k, plans) = rows
-    val words = arith_add(arith_mul(n, VISUAL_ROW_WORDS), doc_nnodes(d))
+    val+ ~VisualRows(t, m, l, old, n, k, plans) = rows
+    val words = arith_add(arith_mul(n, VISUAL_ROW_WORDS), doc_node_count(d))
 in
-    if igt(words, 268435455) then
-        visual_index_capacity(rows)
+    if words > 268435455 then
+        visual_index_capacity(VisualRows(t, m, l, old, n, k, plans))
     else let
-        val+ ~VisualRows(t, m, l, old, n, k, plans) = rows
         var data: Buf = buf_index_close(old)
         val () = visual_prefix_open(d, data, n)
         var held = buf_index_open(data)
@@ -104,7 +99,7 @@ fn bottom_at{c:nat}(data: !BufN(c), base: int, index: int):<> @{found = bool, va
             case+ text_ix(268435456, base) of
             | @{found = false, at = _} => ~1
             | @{found = true, at = bs} => arith_add(bs, i)
-    ): [w:int | ~1 <= w; w <= 536870911] int(w)
+    ): [w:int | ~1 <= w; w <= 536870910] int(w)
 in
     if word >= 0 then
         if 4 * word + 4 <= len then

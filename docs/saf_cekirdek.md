@@ -1068,6 +1068,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   bir tampon ayrılmıyor. `doc_insert` aralığı bir kez sahipli tampona kopyalar ve tamponun `buf_len`'ini
   (bir `Sz`) `doc_insert_buf`'a verir; SZ_MAX ötesi uzunluk eskisi gibi `buf_make`'te süreci durdurur.
 
+- **Belge aritmetiği kanıtlı (A9, 2026-12-19, C-ARITH `data_ast/document` 161 → 2):** `doc.dats` birimi
+  `gap_nodes.hats`'ın başından sonuna `foundation/arith_strict.hats` ile derleniyor; düğüm ve metin
+  yürüyüşleri sınırı imzada (`n <= DOC_NODE_MAX`, `t <= DOC_TEXT_MAX`, `m <= SZ_MAX`) ya da
+  `doc_bounds` ile alıyor, `~1` sabitleri kanıtlı. Ekleme zinciri (`doc_insert_at`, `gap_put`,
+  `gap_insert`) uzunluğu `<= SZ_MAX` taşıyor. Onaylı tavanlar (ulaşılamaz): düğüm derinliği `MAX_NODES`'ta
+  durur (derinlik düğüm sayısının altında kalır); büyüyen boşluk tamponu isteği `t + n` I32_MAX'ın 64
+  altını geçerse 64 yedek bayt eklenmeden istenir (eskiden int toplamı süreci durdururdu; şimdi
+  `bufn_make` aynı isteği SZ_MAX ötesi diye durdurur). Satır sözcüğü okuması `4k + 4 <= m` yerine
+  `k < m / 4` (aynı koşul). `visual_prefix_open` satır sayısını tipli alıyor (çağıran 2^28 sözcük
+  sınırını zaten denetliyordu); `event=visual_index status=rejected reason=negative_rows` satırı tipte
+  ulaşılamaz olduğu için silindi. Kalan 2 çağrı `word_store`'da (`gap_nodes.hats` başı, strict
+  bölgenin dışında): satır indisi tipte yalnız `LINE_SCAN_MAX`/`LINE_COPY_MAX` ile sınırlı, `4k + 4`
+  oda hesabı kanıtlanamıyor. Ulaşılabilir her girdide davranış ve günlük aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
