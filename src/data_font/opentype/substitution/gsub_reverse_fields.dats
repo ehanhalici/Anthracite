@@ -19,7 +19,7 @@ fun fields{c,n,s,a:nat | 4 * (s + n) <= c; s + n <= SZ_MAX; a + 2 * n <= SZ_MAX}
     output: !BufN(c),
     slot: int(s),
     at: int(a)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let

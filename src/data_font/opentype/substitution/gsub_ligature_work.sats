@@ -6,7 +6,7 @@ fun gsub_ligatures_validate(
     b: !Buf,
     info: GsubLigatureInfo,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError)
+):<1> Option_vt(OtError)
 (* Largest ligature component count over all rules; always a natural number. *)
 (* The same over the indexed image: a stored descriptor is bound to it once per call; a child outside
    it (never a validated table) is logged and read as an invalid child / the count 0. *)
@@ -15,16 +15,16 @@ fun gsub_ligature_set_at{n,m,c,i:nat | m <= n; i < c}(
     b: !BufN(n),
     info: GsubLigatureInfoAt(m, c),
     index: int(i)
-): OtChild
-fun gsub_ligature_rule_in{n:nat}{i:nat}(b: !BufN(n), set: OtSpan, index: int(i)): OtChild
-fun gsub_ligature_set_count_in{n:nat}(b: !BufN(n), set: OtChild): [r:nat | r <= 65535] int(r)
-fun gsub_ligature_rule_size_in{n:nat}(b: !BufN(n), rule: OtChild): [r:nat | r <= 65535] int(r)
+):<1> OtChild
+fun gsub_ligature_rule_in{n:nat}{i:nat}(b: !BufN(n), set: OtSpan, index: int(i)):<1> OtChild
+fun gsub_ligature_set_count_in{n:nat}(b: !BufN(n), set: OtChild):<1> [r:nat | r <= 65535] int(r)
+fun gsub_ligature_rule_size_in{n:nat}(b: !BufN(n), rule: OtChild):<1> [r:nat | r <= 65535] int(r)
 fun gsub_ligatures_validate_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError)
+):<1> Option_vt(OtError)
 fun gsub_ligature_maximum_in{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubLigatureInfoOf(m)
-): [r:nat | r <= 65535] int(r)
+):<1> [r:nat | r <= 65535] int(r)

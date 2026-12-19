@@ -15,17 +15,17 @@ staload "data_font/opentype/substitution/gsub_sequence_types.sats"
 staload "data_font/opentype/substitution/gsub_sequences.sats"
 staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 
-fun view_unbound(): GsubSequenceView = let
+fn view_unbound():<1> GsubSequenceView = let
     val () = println!("event=sequence_query status=rejected reason=sequence_outside_image")
 in
     @{matched = false, span = @{offset = 0, length = 0}, count = 0}
 end
 
-fun view_at{n,o,l:nat | o + l <= n}(
+fn view_at{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     span: OtSpan,
     s: OtSpanAt(o, l)
-): GsubSequenceView =
+):<1> GsubSequenceView =
     if s.length < 2 then
         view_unbound()
     else let
@@ -51,7 +51,7 @@ in
     end
 end
 
-fun glyph_unbound(): [r:nat | r <= 65535] int(r) = let
+fn glyph_unbound():<1> [r:nat | r <= 65535] int(r) = let
     val () = println!("event=sequence_glyph status=rejected reason=glyph_outside_image")
 in
     0
@@ -75,7 +75,7 @@ fun picked{nb:nat}{n,c:int}(
     view: GsubSequenceViewOf(n),
     glyph: natLte(65535),
     choice: int(c)
-): GsubSingleResult =
+):<1> GsubSingleResult =
     if not(view.matched) then
         @{matched = false, glyph = glyph}
     else if choice < 1 then

@@ -16,12 +16,12 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/substitution/gsub_reverse.sats"
 
-fun member{nb,m:nat}{n,s:nat | s < n; m <= nb}(
+fn member{nb,m:nat}{n,s:nat | s < n; m <= nb}(
     b: !BufN(nb),
     cache: !OtCoverageCache(m, n, n),
     slot: int(s),
     glyph: int
-): bool = let
+):<1> bool = let
     val c = ot_cov_cache_get(cache, slot)
     val result = ot_coverage_index_bound{nb,m}(b, c, glyph)
 in
@@ -42,7 +42,7 @@ fun backtrack
     input: !BufN(c),
     start: int(s),
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if not(member(b, cache, i + 1, bufn_get32(input, start - 1 - i))) then
@@ -64,7 +64,7 @@ fun lookahead
     start: int(s),
     slot: int(sl),
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if not(member(b, cache, slot + i, bufn_get32(input, start + 1 + i))) then
@@ -75,15 +75,15 @@ fun lookahead
 (* The replacement glyph of the covered index: the output array lies inside the table's span (validated
    at the parse and typed in the bound subtable); a slot outside it is logged and a miss. The main
    coverage total and the output count are equal by the parse, which the type does not state. *)
-fun output_of{nb,m,bb,ll,i:nat | m <= nb}{g:int}(
+fn output_of{nb,m,bb,ll,i:nat | m <= nb}{g:int}(
     b: !BufN(nb),
     info: GsubReverseInfoOf(m, bb, ll),
     index: int(i),
     glyph: int(g)
-): GsubSingleResult = let
+):<1> GsubSingleResult = let
     val miss: GsubSingleResult = @{matched = false, glyph = glyph}
 
-    fun unbound(): GsubSingleResult = let
+    fn unbound():<1> GsubSingleResult = let
         val () = println!("event=reverse_match status=rejected reason=output_outside_table")
     in
         miss
@@ -98,7 +98,7 @@ in
     end
 end
 
-fun fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{g:int}(
+fn fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{g:int}(
     bt: !BufN(nb),
     info: GsubReverseInfoOf(m, bb, l),
     cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
@@ -107,7 +107,7 @@ fun fitted{nb,m,c,k,s,bb,l,i:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}{g:in
     start: int(s),
     index: int(i),
     glyph: int(g)
-): GsubSingleResult = let
+):<1> GsubSingleResult = let
     val miss: GsubSingleResult = @{matched = false, glyph = glyph}
 in
     if info.back > start then
@@ -131,7 +131,7 @@ fun matched{nb,m,c,bb,l:nat | m <= nb}{k,s:int}(
     input: !BufN(c),
     count: int(k),
     start: int(s)
-): GsubSingleResult = let
+):<1> GsubSingleResult = let
     val miss: GsubSingleResult = @{matched = false, glyph = 0}
 in
     if count < 0 then

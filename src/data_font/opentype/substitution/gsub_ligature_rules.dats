@@ -14,12 +14,12 @@ staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
-fun rule_in{nb,o,l:nat | o + l <= nb}(
+fn rule_in{nb,o,l:nat | o + l <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -39,12 +39,12 @@ fun rule_in{nb,o,l:nat | o + l <= nb}(
             None_vt()
     end
 
-fun rule{nb:nat}(
+fn rule{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val s = ot_span_lift(child)
 in
     if ot_span_in(bufn_len(b), s) then
@@ -60,7 +60,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft,
     i: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if n = 0 then
         None_vt()
     else let
@@ -75,12 +75,12 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
             | ~None_vt() => rules(n - 1, b, s, glyphs, remaining, i + 1)
     end
 
-fun set_in{nb,o,l:nat | o + l <= nb}(
+fn set_in{nb,o,l:nat | o + l <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -94,12 +94,12 @@ fun set_in{nb,o,l:nat | o + l <= nb}(
             rules(count, b, s, glyphs, remaining, 0)
     end
 
-fun set{nb:nat}(
+fn set{nb:nat}(
     b: !BufN(nb),
     child: OtSpan,
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val s = ot_span_lift(child)
 in
     if ot_span_in(bufn_len(b), s) then
@@ -114,7 +114,7 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     info: GsubLigatureInfoAt(m, c),
     remaining: &WorkLeft >> WorkLeft,
     i: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if n = 0 then
         None_vt()
     else let
@@ -140,11 +140,11 @@ in
 end
 
 (* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
-fun validated{n,m:nat}(
+fn validated{n,m:nat}(
     b: !BufN(n),
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if info.image <= bufn_capacity(b) then
         gsub_ligatures_validate_in{n,m}(b, info, remaining)
     else

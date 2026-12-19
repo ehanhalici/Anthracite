@@ -22,19 +22,19 @@ implement gsub_sequence_child_in{n,m,c,i}(b, info, index) =
         info.head + info.count * 2
     )
 
-fun count_valid{kind:int}{c:nat}(domain: GsubSequenceDomain(kind), count: int(c)): bool =
+fn count_valid{kind:int}{c:nat}(domain: GsubSequenceDomain(kind), count: int(c)):<> bool =
     case+ domain of
     | GsubMultiple() => count > 0
     | GsubAlternate() => true
     | GsubDeletion() => true
 
-fun sequence{kind:int}{n,o,l:nat | o + l <= n}(
+fn sequence{kind:int}{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
@@ -52,13 +52,13 @@ fun sequence{kind:int}{n,o,l:nat | o + l <= n}(
             None_vt()
     end
 
-fun sequence_child{nb,m:nat | m <= nb}{kind:int}(
+fn sequence_child{nb,m:nat | m <= nb}{kind:int}(
     b: !BufN(nb),
     child: OtChild,
     info: GsubSequenceInfoOf(m),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) = let
+):<1> Option_vt(OtError) = let
     val s = ot_span_lift(child.span)
 in
     if ot_span_in(bufn_len(b), s) then
@@ -74,7 +74,7 @@ fun sequences{nb,n,m,c,i:nat | m <= nb; i + n == c}{kind:int} .<n>. (
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft,
     index: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if n = 0 then
         None_vt()
     else let
@@ -96,12 +96,12 @@ implement gsub_sequences_validate_in{n,m}{kind}(b, info, domain, remaining) =
         sequences(info.count, b, info, domain, remaining, 0)
 
 (* A subtable bound to more bytes than the image holds is rejected as out of bounds, never read. *)
-fun validated{n,m:nat}{kind:int}(
+fn validated{n,m:nat}{kind:int}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(m),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if info.image <= bufn_capacity(b) then
         gsub_sequences_validate_in{n,m}(b, info, domain, remaining)
     else

@@ -7,11 +7,11 @@ fun gsub_single_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): GsubSingleBoundRead(nb)
+):<1> GsubSingleBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of n >= m bytes. No match leaves
    the input glyph unchanged, including out-of-domain queries. *)
 fun gsub_single_query_bound{n,m:nat | m <= n}(
     b: !BufN(n),
     info: GsubSingleInfoOf(m),
     glyph: natLte(65535)
-): GsubSingleResult
+):<1> GsubSingleResult

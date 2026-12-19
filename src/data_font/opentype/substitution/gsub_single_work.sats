@@ -15,10 +15,10 @@ fun gsub_delta_valid{n,m:nat | m <= n}{d:int | ~32768 <= d; d <= 32767}(
     coverage: OtCoverageBound(m),
     delta: int(d),
     glyphs: int
-): bool
+):<1> bool
 fun gsub_array_valid{n,o,l,c:nat | o + l <= n; 6 + 2 * c <= l}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     count: int(c),
     glyphs: int
-): bool
+):<1> bool

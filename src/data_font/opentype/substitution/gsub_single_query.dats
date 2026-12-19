@@ -14,10 +14,10 @@ staload "data_font/opentype/substitution/gsub_single.sats"
 staload "data_font/opentype/substitution/gsub_single_work.sats"
 
 (* The glyph is a glyph ID (0..65535) by its type, so the delta sum is a proven int. *)
-fun delta_out{m:nat}{g:nat | g <= 65535}(
+fn delta_out{m:nat}{g:nat | g <= 65535}(
     info: GsubSingleInfoOf(m),
     glyph: int(g)
-): GsubSingleResult = let
+):<> GsubSingleResult = let
     val sum = gsub_delta_add(glyph, info.delta)
 in
     @{matched = true, glyph = sum}
@@ -27,11 +27,11 @@ end
    The glyph array lies inside the table's span after the head (validated at the parse and typed in the
    bound subtable), and a covered slot is below the coverage total, which the parse made the array
    count: the replacement glyph is a proven read. *)
-fun query_at{n,m:nat | m <= n}{g:nat | g <= 65535}(
+fn query_at{n,m:nat | m <= n}{g:nat | g <= 65535}(
     b: !BufN(n),
     info: GsubSingleInfoOf(m),
     glyph: int(g)
-): GsubSingleResult =
+):<1> GsubSingleResult =
     case+ info.encoding of
     | GsubDelta() => let
             val found = ot_coverage_index_bound_at{n,m}(b, info.coverage, glyph)

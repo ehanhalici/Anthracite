@@ -9,11 +9,11 @@ fun gsub_sequences_parse_bound{kind:int}{nb:nat}(
     span: OtSpan,
     glyphs: int,
     domain: GsubSequenceDomain(kind)
-): GsubSequenceBoundRead(kind, nb)
+):<1> GsubSequenceBoundRead(kind, nb)
 (* A glyph ID is 0..65535. The view is bound to the image once per read; a view outside it
    (never one a validated table produced) is logged and reads glyph 0. *)
 fun gsub_sequence_glyph_n{nb,n,i:nat | i < n}(
     b: !BufN(nb),
     view: GsubSequenceViewOf(n),
     index: int(i)
-): [r:nat | r <= 65535] int(r)
+):<1> [r:nat | r <= 65535] int(r)

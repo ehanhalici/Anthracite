@@ -12,7 +12,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
-fun bad_child(): OtChild = let
+fn bad_child():<1> OtChild = let
     val () = println!("event=gsub_ligature status=rejected reason=offset_outside_image")
 in
     @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
@@ -41,7 +41,7 @@ in
         ot_optional_child(set, ot_u16n(b, s, 2 + 2 * index), 2 + ot_u16n(b, s, 0) * 2)
 end
 
-fun count_unbound(): [r:nat | r <= 65535] int(r) = let
+fn count_unbound():<1> [r:nat | r <= 65535] int(r) = let
     val () = println!("event=gsub_ligature status=rejected reason=table_outside_image")
 in
     0

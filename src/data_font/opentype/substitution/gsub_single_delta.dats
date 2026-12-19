@@ -30,7 +30,7 @@ fun list
     delta: int(d),
     glyphs: int,
     i: int(i)
-): bool =
+):<1> bool =
     if r = 0 then
         true
     else let
@@ -55,7 +55,7 @@ fun ranges
     delta: int(d),
     glyphs: int,
     i: int(i)
-): bool =
+):<1> bool =
     if r = 0 then
         true
     else let

@@ -13,10 +13,10 @@ staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
 (* A running maximum of component counts, a uint16 each: a rule's count replaces it only when
    strictly larger. *)
-fun grown{m,v:nat | m <= 65535; v <= 65535}(
+fn grown{m,v:nat | m <= 65535; v <= 65535}(
     maximum: int(m),
     value: int(v)
-): [r:nat | r <= 65535] int(r) = if value > maximum then value else maximum
+):<> [r:nat | r <= 65535] int(r) = if value > maximum then value else maximum
 
 fun rules{nb,n,i,m:nat | i + n <= 65535; m <= 65535} .<n>. (
     left: int(n),
@@ -24,7 +24,7 @@ fun rules{nb,n,i,m:nat | i + n <= 65535; m <= 65535} .<n>. (
     s: OtSpan,
     i: int(i),
     maximum: int(m)
-): [r:nat | r <= 65535] int(r) =
+):<1> [r:nat | r <= 65535] int(r) =
     if left = 0 then
         maximum
     else let
@@ -39,7 +39,7 @@ fun sets{nb,n,i,im,c,m:nat | im <= nb; i + n == c; m <= 65535} .<n>. (
     info: GsubLigatureInfoAt(im, c),
     i: int(i),
     maximum: int(m)
-): [r:nat | r <= 65535] int(r) =
+):<1> [r:nat | r <= 65535] int(r) =
     if left = 0 then
         maximum
     else let

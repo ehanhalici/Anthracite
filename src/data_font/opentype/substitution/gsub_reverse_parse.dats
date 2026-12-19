@@ -28,7 +28,7 @@ fun outputs
         look <= 65535;
         10 + 2 * (back + look) <= l
     }
-(b: !BufN(n), s: OtSpanAt(o, l), glyphs: int, back: int(back), look: int(look)): Header(n) = let
+(b: !BufN(n), s: OtSpanAt(o, l), glyphs: int, back: int(back), look: int(look)):<1> Header(n) = let
     val at = 10 + 2 * (back + look)
     val count = ot_u16n(b, s, at - 2)
 in
@@ -40,12 +40,12 @@ in
         HeaderOk(@{span = s, back = back, look = look, output = at, count = count, glyphs = glyphs})
 end
 
-fun lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; back <= 65535; 10 + 2 * back <= l}(
+fn lookahead{n,o,l,back:nat | o + l <= n; o + l <= SZ_MAX; back <= 65535; 10 + 2 * back <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     back: int(back)
-): Header(n) = let
+):<1> Header(n) = let
     val look = ot_u16n(b, s, 6 + 2 * back)
 in
     if 10 + 2 * back + 2 * look > s.length then
@@ -54,11 +54,11 @@ in
         outputs(b, s, glyphs, back, look)
 end
 
-fun header_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn header_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int
-): Header(n) =
+):<1> Header(n) =
     if s.length < 6 then
         HeaderBad(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
@@ -76,7 +76,7 @@ fun header_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
             lookahead(b, s, glyphs, back)
     end
 
-fun header_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): Header(n) = let
+fn header_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> Header(n) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

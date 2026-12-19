@@ -23,7 +23,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     i: int(i),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureInputBound =
+):<1> GsubLigatureInputBound =
     if left = 0 then
         @{maximum = maximum, status = LigationInputReady()}
     else if not(ot_layout_charge(remaining, 1)) then

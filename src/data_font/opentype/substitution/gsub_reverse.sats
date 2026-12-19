@@ -8,7 +8,7 @@ fun gsub_reverse_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): GsubReverseBoundRead(nb)
+):<1> GsubReverseBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of n >= m bytes. *)
 fun gsub_reverse_match_bound{nb,m,c:nat | m <= nb}(
     b: !BufN(nb),
@@ -16,5 +16,5 @@ fun gsub_reverse_match_bound{nb,m,c:nat | m <= nb}(
     input: !BufN(c),
     count: int,
     start: int
-): GsubSingleResult
-fun gsub_reverse_dispose_of{m:nat}(table: GsubReverseOf(m)): void
+):<1> GsubSingleResult
+fun gsub_reverse_dispose_of{m:nat}(table: GsubReverseOf(m)):<1> void

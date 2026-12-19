@@ -14,7 +14,7 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
 (* The set count and the coverage total are the one number, checked once before the table is bound. *)
-fun accepted{n:nat}(b: !BufN(n), info: GsubLigatureInfoOf(n)): GsubLigatureBoundRead(n) = let
+fn accepted{n:nat}(b: !BufN(n), info: GsubLigatureInfoOf(n)):<1> GsubLigatureBoundRead(n) = let
     var remaining: WorkLeft = OT_WORK_BUDGET
 in
     case+ gsub_ligatures_validate_in{n,n}(b, info, remaining) of
@@ -35,13 +35,13 @@ in
 end
 
 (* The coverage is bound to the image once, here; every later read of it is a proven one. *)
-fun bind{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
+fn bind{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageInfoOf(t),
     glyphs: int,
     count: int(c)
-): GsubLigatureBoundRead(n) =
+):<1> GsubLigatureBoundRead(n) =
     case+ ot_coverage_bind(bufn_capacity(b), c) of
     | ~None_vt() => LigaturesBoundRejected(ot_error(OtBounds(), s))
     | ~Some_vt(cb) =>
@@ -61,12 +61,12 @@ fun bind{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
                 }
             )
 
-fun covered{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
+fn covered{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     count: int(c)
-): GsubLigatureBoundRead(n) = let
+):<1> GsubLigatureBoundRead(n) = let
     val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), 6 + 2 * count)
 in
     case+ child.kind of
@@ -78,11 +78,11 @@ in
         | ~CoverageAccepted(c) => bind(b, s, c, glyphs, count)
 end
 
-fun parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int
-): GsubLigatureBoundRead(n) =
+):<1> GsubLigatureBoundRead(n) =
     if s.length < 6 then
         LigaturesBoundRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
@@ -98,7 +98,7 @@ fun parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
             covered(b, s, glyphs, count)
     end
 
-fun parse_in{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GsubLigatureBoundRead(n) = let
+fn parse_in{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> GsubLigatureBoundRead(n) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

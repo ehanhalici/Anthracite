@@ -14,19 +14,19 @@ staload "data_font/opentype/substitution/gsub_sequences.sats"
 staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 
-fun accepted{kind:int}{n:nat}(
+fn accepted{kind:int}{n:nat}(
     b: !BufN(n),
     info: GsubSequenceInfoOf(n),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, n) =
+):<1> GsubSequenceBoundRead(kind, n) =
     case+ gsub_sequences_validate_in{n,n}(b, info, domain, remaining) of
     | ~Some_vt(e) => SequencesBoundRejected(e)
     | ~None_vt() => SequencesBoundAccepted(info)
 
 (* The coverage is bound to the image once, here; every later read of it is a proven one. The set
    count and the coverage total are the one number, checked once before the table is bound. *)
-fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
+fn bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageInfoOf(t),
@@ -34,7 +34,7 @@ fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     count: int(c),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, n) =
+):<1> GsubSequenceBoundRead(kind, n) =
     case+ ot_coverage_bind(bufn_capacity(b), c) of
     | ~None_vt() => SequencesBoundRejected(ot_error(OtBounds(), s))
     | ~Some_vt(cb) =>
@@ -55,14 +55,14 @@ fun bind{kind:int}{n,o,l,c,t:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
                 remaining
             )
 
-fun covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
+fn covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     count: int(c),
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, n) = let
+):<1> GsubSequenceBoundRead(kind, n) = let
     val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), 6 + 2 * count)
 in
     case+ child.kind of
@@ -74,13 +74,13 @@ in
         | ~CoverageAccepted(c) => bind(b, s, c, glyphs, count, domain, remaining)
 end
 
-fun parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, n) =
+):<1> GsubSequenceBoundRead(kind, n) =
     if s.length < 6 then
         SequencesBoundRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
@@ -98,13 +98,13 @@ fun parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
             covered(b, s, glyphs, count, domain, remaining)
     end
 
-fun parse_in{kind:int}{n:nat}(
+fn parse_in{kind:int}{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
     glyphs: int,
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
-): GsubSequenceBoundRead(kind, n) = let
+):<1> GsubSequenceBoundRead(kind, n) = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

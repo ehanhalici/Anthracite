@@ -16,9 +16,9 @@ staload "data_font/opentype/substitution/gsub_ligatures.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_info.sats"
 
-fun missing(): GsubLigatureResult = @{matched = false, glyph = 0, components = 0, rule = 0}
+fn missing():<> GsubLigatureResult = @{matched = false, glyph = 0, components = 0, rule = 0}
 
-fun rule_bad(): GsubLigatureMatchStatus = let
+fn rule_bad():<1> GsubLigatureMatchStatus = let
     val () = println!("event=ligature_match status=rejected reason=rule_outside_set")
 in
     LigatureMiss()
@@ -43,7 +43,7 @@ fun components
     start: int(s),
     i: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatchStatus =
+):<1> GsubLigatureMatchStatus =
     if n = 0 then
         LigatureHit()
     else if not(ot_layout_charge(remaining, 1)) then
@@ -54,7 +54,7 @@ fun components
         components(n - 1, b, sp, input, start, i + 1, remaining)
 
 (* The rule's size is a uint16 read: it is checked against the column (s + size <= k, size >= 1) and the rule. *)
-fun checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
+fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
     sp: OtSpanAt(o, l),
     input: !BufN(c),
@@ -62,7 +62,7 @@ fun checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c
     start: int(s),
     size: int(z),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatchStatus =
+):<1> GsubLigatureMatchStatus =
     if size < 1 then
         LigatureMiss()
     else if size > count - start then
@@ -73,18 +73,18 @@ fun checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c
         components(size - 1, b, sp, input, start + 1, 0, remaining)
 
 (* The result of one rule: Hit with the glyph read at 0 once the rule holds its header. *)
-fun rule_hit{nb,o,l,i:nat | o + l <= nb}(
+fn rule_hit{nb,o,l,i:nat | o + l <= nb}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
     size: int,
     index: int(i)
-): GsubLigatureResult =
+):<1> GsubLigatureResult =
     if rule.length < 4 then
         missing()
     else
         @{matched = true, glyph = ot_u16n(b, rule, 0), components = size, rule = index}
 
-fun rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
+fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
     input: !BufN(c),
@@ -92,7 +92,7 @@ fun rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= 
     start: int(s),
     index: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch =
+):<1> GsubLigatureMatch =
     if rule.length < 4 then
         @{status = rule_bad(), result = missing()}
     else let
@@ -104,7 +104,7 @@ fun rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= 
         | LigatureMiss() => @{status = LigatureMiss(), result = missing()}
     end
 
-fun rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
+fn rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
     child: OtChild,
     input: !BufN(c),
@@ -112,7 +112,7 @@ fun rule_in{nb,c,k,s,i:nat | s < k; 4 * k <= c; c <= SZ_MAX}(
     start: int(s),
     index: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch = let
+):<1> GsubLigatureMatch = let
     val rs = ot_span_lift(child.span)
 in
     if ot_span_in(bufn_len(b), rs) then
@@ -130,7 +130,7 @@ fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX; i + n <= 65535
     start: int(s),
     index: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch =
+):<1> GsubLigatureMatch =
     if n = 0 then
         @{status = LigatureMiss(), result = missing()}
     else if not(ot_layout_charge(remaining, 1)) then
@@ -151,14 +151,14 @@ fun rules{nb,n,i:nat}{c,k,s:nat | s < k; 4 * k <= c; c <= SZ_MAX; i + n <= 65535
     end
 
 (* The slot of the first glyph is a set: the coverage total is the set count. *)
-fun looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
+fn looked{nb,c,k,s,m:nat | s < k; 4 * k <= c; c <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch = let
+):<1> GsubLigatureMatch = let
     val slot = ot_coverage_slot_bound{nb,m}(b, info.coverage, bufn_get32(input, start))
 in
     if not(slot.found) then
@@ -172,14 +172,14 @@ in
 end
 
 (* A column of k words fits the 4 * k bytes it is read from: k is at most the quarter of a size. *)
-fun gated{nb,c,m:nat | m <= nb}{k,s:int}(
+fn gated{nb,c,m:nat | m <= nb}{k,s:int}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     input: !BufN(c),
     count: int(k),
     start: int(s),
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch =
+):<1> GsubLigatureMatch =
     if count < 0 then
         @{status = LigatureMiss(), result = missing()}
     else if start < 0 then

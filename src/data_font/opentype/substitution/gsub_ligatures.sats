@@ -7,4 +7,4 @@ fun gsub_ligatures_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): GsubLigatureBoundRead(nb)
+):<1> GsubLigatureBoundRead(nb)
