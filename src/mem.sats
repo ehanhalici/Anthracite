@@ -244,7 +244,7 @@ fun buf_rskip_either{f,t:int}(
 ): [r:int | r >= ~1; r < 0 || (f <= r && r < t)] int(r)
 (* The byte at i, or ~1 when i is outside [0, len): the absent case is a value
    the caller must handle, never a silent 0. *)
-fun buf_peek{i:int}(b: !Buf, i: int(i)): [v:int | v >= ~1; v < 256] int(v)
+fun buf_peek{i:int}(b: !Buf, i: int(i)):<> [v:int | v >= ~1; v < 256] int(v)
 (* True iff 0 <= i < len and the byte at i is c (false outside the length: the
    byte does not exist, so it is not c). *)
 fun buf_byte_is{i:int}(b: !Buf, i: int(i), c: int): bool

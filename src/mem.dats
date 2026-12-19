@@ -832,12 +832,12 @@ implement buf_rskip_either(b, from, to, c1, c2) =
             r
         end
 
-fun peek_in{l:addr}{n:nat}{m:nat | m <= n}{i:int}(
+fn peek_in{l:addr}{n:nat}{m:nat | m <= n}{i:int}(
     A: !arrayptr(byte, l, n + 1),
     cap: int(n),
     len: int(m),
     i: int(i)
-): [v:int | v >= ~1; v < 256] int(v) = let
+):<> [v:int | v >= ~1; v < 256] int(v) = let
     val k = i
 in
     if k < 0 then
