@@ -48,7 +48,7 @@ fun editor_state(
     split: int,
     prompt: PromptKind,
     menu: MenuKind
-): EditorState
+):<> EditorState
 fun editor_action(
     kind: EditorActionKind,
     anchor: int,
@@ -56,7 +56,7 @@ fun editor_action(
     split: int,
     prompt: PromptKind,
     menu: MenuKind
-): EditorAction
+):<> EditorAction
 
 macdef StateIdle() = editor_state(EditorIdle(), 0, 0, 0, PromptNone(), MenuNone())
 macdef StateTyping() = editor_state(EditorTyping(), 0, 0, 0, PromptNone(), MenuNone())
@@ -80,9 +80,9 @@ macdef ActStartSplitDrag(x) =
 macdef ActEndSplitDrag() = editor_action(EditorEndSplitDrag(), 0, 0, 0, PromptNone(), MenuNone())
 macdef ActEscape() = editor_action(EditorEscape(), 0, 0, 0, PromptNone(), MenuNone())
 
-fun editor_fsm_name(st: EditorState): string
-fun editor_fsm_step(st: EditorState, act: EditorAction): EditorState
-fun editor_fsm_is_editing(st: EditorState): bool
-fun editor_fsm_is_modal(st: EditorState): bool
+fun editor_fsm_name(st: EditorState):<> string
+fun editor_fsm_step(st: EditorState, act: EditorAction):<> EditorState
+fun editor_fsm_is_editing(st: EditorState):<> bool
+fun editor_fsm_is_modal(st: EditorState):<> bool
 (* True when the scripted transitions reach the expected editing / modal states. *)
-fun editor_fsm_selftest(): bool
+fun editor_fsm_selftest():<> bool

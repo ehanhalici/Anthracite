@@ -54,7 +54,7 @@ implement editor_fsm_is_modal(st) =
     | EditorMenu() => true
     | EditorSplitDrag() => false
 
-fun step_idle(act: EditorAction): EditorState =
+fn step_idle(act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StateIdle()
     | EditorTypeKey() => StateTyping()
@@ -68,7 +68,7 @@ fun step_idle(act: EditorAction): EditorState =
     | EditorEndSplitDrag() => StateIdle()
     | EditorEscape() => StateIdle()
 
-fun step_typing(act: EditorAction): EditorState =
+fn step_typing(act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StateTyping()
     | EditorTypeKey() => StateTyping()
@@ -82,7 +82,7 @@ fun step_typing(act: EditorAction): EditorState =
     | EditorEndSplitDrag() => StateTyping()
     | EditorEscape() => StateIdle()
 
-fun step_selecting(a: int, f: int, act: EditorAction): EditorState =
+fn step_selecting(a: int, f: int, act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StateSelecting(a, f)
     | EditorTypeKey() => StateTyping()
@@ -96,7 +96,7 @@ fun step_selecting(a: int, f: int, act: EditorAction): EditorState =
     | EditorEndSplitDrag() => StateSelecting(a, f)
     | EditorEscape() => StateIdle()
 
-fun step_prompt(p: PromptKind, act: EditorAction): EditorState =
+fn step_prompt(p: PromptKind, act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StatePrompt(p)
     | EditorTypeKey() => StatePrompt(p)
@@ -110,7 +110,7 @@ fun step_prompt(p: PromptKind, act: EditorAction): EditorState =
     | EditorEndSplitDrag() => StatePrompt(p)
     | EditorEscape() => StateIdle()
 
-fun step_menu(m: MenuKind, act: EditorAction): EditorState =
+fn step_menu(m: MenuKind, act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StateMenu(m)
     | EditorTypeKey() => StateMenu(m)
@@ -124,7 +124,7 @@ fun step_menu(m: MenuKind, act: EditorAction): EditorState =
     | EditorEndSplitDrag() => StateMenu(m)
     | EditorEscape() => StateIdle()
 
-fun step_drag(x: int, act: EditorAction): EditorState =
+fn step_drag(x: int, act: EditorAction):<> EditorState =
     case+ act.kind of
     | EditorNoAction() => StateSplitDrag(x)
     | EditorTypeKey() => StateSplitDrag(x)
