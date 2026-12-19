@@ -188,18 +188,16 @@ implement doc_media_take(d) =
             index
         end
 
-fn media_word_in{c,w:nat | 4 * w <= c}(
-    index: !BufN(c),
-    w: int(w),
-    i: int
-):<> @{found = bool, value = int} = let
+fn media_word_in{c,w:nat | 4 * w <= c}(index: !BufN(c), w: int(w), i: int):<> WordRead = let
     val k = airlock_int(i)
 in
     if k < 0 then
         @{found = false, value = 0}
-    else if k < w then
-        @{found = true, value = bufn_get32(index, k)}
-    else
+    else if k < w then let
+        val [v:int] v = bufn_get32(index, k)
+    in
+        @{found = true, value = v}
+    end else
         @{found = false, value = 0}
 end
 

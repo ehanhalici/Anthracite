@@ -311,7 +311,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS028: found/ok bool record beside an unindexed value (and its @{found=false} / @(false, 0) value).
 [found_records]
-"src/data_ast/document" = 10
 "src/data_ast/layout" = 5
 "src/data_font/opentype/tables" = 2
 

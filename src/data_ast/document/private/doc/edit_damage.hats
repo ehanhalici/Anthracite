@@ -81,17 +81,18 @@ end
 implement doc_layout_edited(d) =
     case+ d of
     | @DOC(s) => let
-            val found =
-                ige(s.edit_base, 0)
-                    andalso ieq(s.edit_ver, s.ver)
-                    andalso not(s.edit_whole)
-                    andalso s.edit_visual
-            val edited = @{
-                found = found,
-                base = s.edit_base,
-                first = s.edit_first,
-                last = s.edit_last
-            }
+            val base = s.edit_base
+            val first = s.edit_first
+            val last = s.edit_last
+            val edited = (
+                if base >= 0 then
+                    if ieq(s.edit_ver, s.ver) andalso not(s.edit_whole) andalso s.edit_visual then
+                        @{found = true, base = base, first = first, last = last}
+                    else
+                        @{found = false, base = base, first = first, last = last}
+                else
+                    @{found = false, base = base, first = first, last = last}
+            ): DocLayoutEdited
         in
             fold@(d);
             edited

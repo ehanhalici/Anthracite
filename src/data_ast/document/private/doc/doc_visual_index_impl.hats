@@ -90,7 +90,7 @@ end
 
 (* The index words of the rows start at word base: the word of node index is base + index, a word
    of the table when 4 * (base + index) + 4 <= len; a node index past 2^28 words is no word. *)
-fn bottom_at{c:nat}(data: !BufN(c), base: int, index: int):<> @{found = bool, value = int} = let
+fn bottom_at{c:nat}(data: !BufN(c), base: int, index: int):<> WordRead = let
     val len = bufn_len(data)
     val word = (
         case+ text_ix(268435456, index) of
@@ -102,18 +102,17 @@ fn bottom_at{c:nat}(data: !BufN(c), base: int, index: int):<> @{found = bool, va
     ): [w:int | ~1 <= w; w <= 536870910] int(w)
 in
     if word >= 0 then
-        if 4 * word + 4 <= len then
-            @{found = true, value = bufn_get32(data, word)}
-        else
+        if 4 * word + 4 <= len then let
+            val [v:int] v = bufn_get32(data, word)
+        in
+            @{found = true, value = v}
+        end else
             @{found = false, value = 0}
     else
         @{found = false, value = 0}
 end
 
-fn visual_bottom{b:bool}(
-    state: !option_vt(VisualRows, b),
-    index: int
-):<> @{found = bool, value = int} =
+fn visual_bottom{b:bool}(state: !option_vt(VisualRows, b), index: int):<> WordRead =
     case+ state of
     | None_vt() => @{found = false, value = 0}
     | Some_vt(rows) => let

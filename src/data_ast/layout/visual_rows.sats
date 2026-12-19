@@ -27,6 +27,12 @@ typedef RowCount = [n:nat | n <= VISUAL_ROW_MAX_S] int(n)
 (* The rows between two line words of the table. *)
 typedef RowGap = [v:int | ~VISUAL_ROW_MAX_S <= v; v <= VISUAL_ROW_MAX_S] int(v)
 
+(* A stored word read flat (no box): found => the word; not found => 0. *)
+typedef WordRead = [b:bool][v:int | b || v == 0] @{
+    found = bool(b),
+    value = int(v)
+}
+
 (* A line table holds at most this many lines: the line bound of a document (DOC_LINE_MAX = 2^28 - 1). *)
 macdef VISUAL_LINE_COUNT_BOUND = 268435456
 (* Row plans kept per document (row index mod entries, tagged by row): large,

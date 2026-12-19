@@ -27,9 +27,9 @@ fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:nat] int(w)
    it does not reach the current version, or when one of its edits changed the line count, the
    node count or the folded lines): every line outside [first, last] keeps its text, its nodes
    (with their indices) and its visibility. *)
-typedef DocLayoutEdited = @{
-    found = bool,
-    base = int,
+typedef DocLayoutEdited = [b:bool][e:int | ~b || e >= 0] @{
+    found = bool(b),
+    base = int(e),
     first = DocLine,
     last = DocLine
 }

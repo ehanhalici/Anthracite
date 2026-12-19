@@ -22,11 +22,18 @@ macdef ANCHOR_MARKER = 5
 macdef ANCHOR_BLOCK = 0
 macdef ANCHOR_HEADING = 1
 
+(* The span and marker an entry stores (a found target). *)
+typedef AnchorSpan = @{
+    start = int,
+    finish = int,
+    marker = int
+}
+
 typedef AnchorEntry = @{
     kind = int,
     labelStart = int,
     labelFinish = int,
-    target = AnchorTarget
+    target = AnchorSpan
 }
 
 (* The line of the last paragraph seen, or ~2 before the first. *)
@@ -320,64 +327,6 @@ in
     node
 end
 
-fn block_target{n,t:nat}(
-    d: !DocOf(n, t),
-    stack: &Buf >> _,
-    cursor: &int >> _,
-    start: int,
-    marker: int,
-    finish: int,
-    run: &ParagraphRun >> _
-):<1> AnchorTarget = let
-    val nn = doc_node_count(d)
-    val tl = doc_text_len(d)
-    val reject: AnchorTarget = @{found = false, start = start, finish = finish, marker = marker}
-in
-    case+ text_ix(tl + 1, marker) of
-    | @{found = false, at = _} => reject
-    | @{found = true, at = m} =>
-        case+ text_ix(tl + 1, start) of
-        | @{found = false, at = _} => reject
-        | @{found = true, at = s} => let
-                val content = trim_end(d, start, m)
-                val point =
-                    if igt(content, start) then
-                        marker
-                    else
-                        arith_sub(trim_end(d, 0, s), 1)
-                val () = owner_advance_from(d, nn, stack, cursor, point, run)
-                val length = stack_len(stack)
-                val () = stack_trim(d, nn, stack, point, length)
-                val node = owner_choose_open(d, nn, stack, marker)
-                val fallback =
-                    if ige(point, 0) then
-                        doc_line_start(d, doc_line_of(d, point))
-                    else
-                        start
-            in
-                if ilt(node, 0) then
-                    @{found = ine(node, ~2), start = fallback, finish = finish, marker = marker}
-                else
-                    case+ node_ix(nn, node) of
-                    | @{found = false, at = _} => @{
-                            found = false,
-                            start = fallback,
-                            finish = finish,
-                            marker = marker
-                        }
-                    | @{found = true, at = ni} => @{
-                            found = true,
-                            start =
-                                if is_kind(doc_node_kind_at(d, ni), KPara) then
-                                    run.start
-                                else
-                                    doc_node_start_at(d, ni),
-                            finish = doc_node_end_at(d, ni),
-                            marker = marker
-                        }
-            end
-end
-
 (* Entry words at..at+5 (6 words = 24 bytes); capacity c holds them. *)
 fn put_entry{c,a:nat | 4 * a + 24 <= c; c <= SZ_MAX}(
     index: !BufN(c),
@@ -402,6 +351,80 @@ fn append_entry(index: &Buf >> _, entry: AnchorEntry):<1> void = let
     val () = bufn_set_len(index, 4 * at + 24)
 in
     buf_unindex_var(index)
+end
+
+fn block_append(index: &Buf >> _, labelStart: int, labelFinish: int, span: AnchorSpan):<1> void =
+    append_entry(
+        index,
+        @{kind = ANCHOR_BLOCK, labelStart = labelStart, labelFinish = labelFinish, target = span}
+    )
+
+(* The block ID entry of the marker line [start, finish): appended when the line has an owner. *)
+fn block_entry_append{n,t:nat}(
+    d: !DocOf(n, t),
+    index: &Buf >> _,
+    stack: &Buf >> _,
+    cursor: &int >> _,
+    start: int,
+    marker: int,
+    finish: int,
+    labelStart: int,
+    labelFinish: int,
+    run: &ParagraphRun >> _
+):<1> void = let
+    val nn = doc_node_count(d)
+    val tl = doc_text_len(d)
+in
+    case+ text_ix(tl + 1, marker) of
+    | @{found = false, at = _} => ()
+    | @{found = true, at = m} =>
+        case+ text_ix(tl + 1, start) of
+        | @{found = false, at = _} => ()
+        | @{found = true, at = s} => let
+                val content = trim_end(d, start, m)
+                val point =
+                    if igt(content, start) then
+                        marker
+                    else
+                        arith_sub(trim_end(d, 0, s), 1)
+                val () = owner_advance_from(d, nn, stack, cursor, point, run)
+                val length = stack_len(stack)
+                val () = stack_trim(d, nn, stack, point, length)
+                val node = owner_choose_open(d, nn, stack, marker)
+                val fallback =
+                    if ige(point, 0) then
+                        doc_line_start(d, doc_line_of(d, point))
+                    else
+                        start
+            in
+                if ilt(node, 0) then
+                    if ine(node, ~2) then
+                        block_append(
+                            index,
+                            labelStart,
+                            labelFinish,
+                            @{start = fallback, finish = finish, marker = marker}
+                        )
+                    else
+                        ()
+                else
+                    case+ node_ix(nn, node) of
+                    | @{found = false, at = _} => ()
+                    | @{found = true, at = ni} => block_append(
+                            index,
+                            labelStart,
+                            labelFinish,
+                            @{
+                                start =
+                                    if is_kind(doc_node_kind_at(d, ni), KPara) then
+                                        run.start
+                                    else
+                                        doc_node_start_at(d, ni),
+                                finish = doc_node_end_at(d, ni),
+                                marker = marker
+                            }
+                        )
+            end
 end
 
 (* The lines [line, n) of n <= DOC_LINE_MAX: the lines left are the measure. *)
@@ -429,22 +452,19 @@ fun block_entries{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>. 
         val () =
             if ilt(marker, 0) then
                 ()
-            else let
-                val target = block_target(d, stack, cursor, start, marker, finish, run)
-            in
-                if target.found then
-                    append_entry(
-                        index,
-                        @{
-                            kind = ANCHOR_BLOCK,
-                            labelStart = arith_add(marker, 1),
-                            labelFinish = labelFinish,
-                            target = target
-                        }
-                    )
-                else
-                    ()
-            end
+            else
+                block_entry_append(
+                    d,
+                    index,
+                    stack,
+                    cursor,
+                    start,
+                    marker,
+                    finish,
+                    arith_add(marker, 1),
+                    labelFinish,
+                    run
+                )
     in
         block_entries(d, index, stack, cursor, next, n, run)
     end
@@ -467,8 +487,7 @@ fun heading_entries{n,t:nat}{i:nat | i <= n} .<n-i>. (
                 case+ text_ix(tl + 1, doc_node_cend_at(d, i)) of
                 | @{found = false, at = _} => ()
                 | @{found = true, at = finish} => let
-                        val target: AnchorTarget = @{
-                            found = true,
+                        val target: AnchorSpan = @{
                             start = doc_node_start_at(d, i),
                             finish = max(doc_node_end_at(d, i), doc_node_fold_end_at(d, i)),
                             marker = doc_node_start_at(d, i)
@@ -529,7 +548,7 @@ fn entry_word{c,n:nat | 4 * (1 + 6 * n) <= c; c <= SZ_MAX}{e:nat | e < n}{f:nat 
     count: int(n),
     e: int(e),
     field: int(f)
-):<> int = bufn_get32(index, 1 + 6 * e + field)
+):<> I32 = bufn_get32(index, 1 + 6 * e + field)
 
 fn label_matches{n,t:nat}{a,m,o:nat | m <= a; o <= m; a <= SZ_MAX}(
     d: !DocOf(n, t),
@@ -583,14 +602,13 @@ fun index_find
             ieq(entry_word(index, count, e, ANCHOR_KIND), kind)
                 andalso label_matches(d, anchor, m, offset, start, finish)
     in
-        if matches then
-            @{
-                found = true,
-                start = entry_word(index, count, e, ANCHOR_TARGET_START),
-                finish = entry_word(index, count, e, ANCHOR_TARGET_FINISH),
-                marker = entry_word(index, count, e, ANCHOR_MARKER)
-            }
-        else
+        if matches then let
+            val [s:int] start = entry_word(index, count, e, ANCHOR_TARGET_START)
+            val [f:int] finish = entry_word(index, count, e, ANCHOR_TARGET_FINISH)
+            val [k:int] marker = entry_word(index, count, e, ANCHOR_MARKER)
+        in
+            @{found = true, start = start, finish = finish, marker = marker}
+        end else
             index_find(d, index, count, anchor, m, offset, kind, e + 1)
     end
 

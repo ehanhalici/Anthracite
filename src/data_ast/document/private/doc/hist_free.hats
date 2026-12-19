@@ -95,7 +95,7 @@ datavtype Doc_(int,int) =
         (* Text edits since the layout of version edit_base, the last at edit_ver (~1: none):
            they changed lines [edit_first, edit_last]; edit_whole when one of them changed the
            line count, the node count or the folded lines (edit_damage.hats). *)
-        edit_base = int,
+        edit_base = [e:int | e >= ~1; e < SZ_MAX] int(e),
         edit_ver = int,
         edit_first = DocLine,
         edit_last = DocLine,

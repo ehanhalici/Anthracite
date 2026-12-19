@@ -1,11 +1,12 @@
 staload "mem.sats"
 staload "data_ast/document/doc.sats"
 
-typedef AnchorTarget = @{
-    found = bool,
-    start = int,
-    finish = int,
-    marker = int
+(* found => the target's span and marker; not found => all three are 0. *)
+typedef AnchorTarget = [b:bool][s,f,m:int | b || (s == 0 && f == 0 && m == 0)] @{
+    found = bool(b),
+    start = int(s),
+    finish = int(f),
+    marker = int(m)
 }
 
 (* Empty anchor selects the whole file. ^id selects an exact block ID;
