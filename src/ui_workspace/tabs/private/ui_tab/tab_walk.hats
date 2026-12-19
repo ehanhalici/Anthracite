@@ -14,7 +14,7 @@ extern fun{a:vt@ype} tab_get$work(
 
 extern fun{a:vt@ype} tab_get$none(): a
 
-fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): a =
+fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)):<1> a =
     case+ ts of
     | TNil() => tab_get$none<a>()
     | @TCons(doc, path, title, scroll, rest) =>
@@ -30,7 +30,7 @@ fun{a:vt@ype} tabs_get_walk{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i)): a =
             r
         end
 
-fun{a:vt@ype} tabs_get(ts: !Tabs, idx: int): a = let
+fn{a:vt@ype} tabs_get(ts: !Tabs, idx: int):<1> a = let
     val i = tab_ix(idx)
 in
     if i >= 0 then
@@ -46,7 +46,7 @@ extern fun{} tab_at$work(
     scroll: &DocY >> _
 ): void
 
-fun{} tabs_at(ts: Tabs, idx: int): Tabs = let
+fn{} tabs_at(ts: Tabs, idx: int):<1> Tabs = let
     implement tab_get$work<void> (doc, path, title, scroll) =
         tab_at$work<>(doc, path, title, scroll)
 
@@ -59,7 +59,7 @@ end
 
 (* A tab past TABS_MAX is not opened: the cells it would have held are freed and the refusal is
    handed to the caller. *)
-fun tabs_full_drop(ts: Tabs, doc: Doc, path: Buf, title: Buf): TabsPut = let
+fn tabs_full_drop(ts: Tabs, doc: Doc, path: Buf, title: Buf):<1> TabsPut = let
     val () = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)

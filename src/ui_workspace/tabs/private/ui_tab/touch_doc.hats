@@ -1,4 +1,4 @@
-fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)): void =
+fun tabs_free_walk{n:nat} .<n>. (ts: TabList(n)):<1> void =
     case+ ts of
     | ~TNil() => ()
     | ~TCons(doc, path, title, _, rest) => let
@@ -13,10 +13,10 @@ implement tabs_free(ts) = tabs_free_walk(ts)
 
 (* The save of one tab: nothing for an untitled tab or an image (an image tab holds no
    text: writing it would destroy the image), else the physical write of its text. *)
-fun save_write{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
+fn save_write{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf):<1> TabSave =
     TabSaveWrite(doc_save_need(doc, buffer_c_string(path), WriteNotePhysical()))
 
-fun save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf): TabSave =
+fn save_plan_cell{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), path: !Buf):<1> TabSave =
     case+ image_by_name(path) of
     | ~Some_vt(image) =>
         if image then
@@ -49,7 +49,7 @@ in
     tabs_get<TabSave>(ts, idx)
 end
 
-fun drop_head{n:nat}(doc: Doc, path: Buf, title: Buf, rest: TabList(n)): TabList(n) = let
+fn drop_head{n:nat}(doc: Doc, path: Buf, title: Buf, rest: TabList(n)):<1> TabList(n) = let
     val () = doc_free(doc)
     val () = buf_free(path)
     val () = buf_free(title)
@@ -58,7 +58,10 @@ in
 end
 
 (* In place: the cell at i is replaced by the rest. *)
-fun tabs_drop_at{n,i:nat} .<n>. (ts: &TabList(n) >> [m:nat | m <= n] TabList(m), i: int(i)): void =
+fun tabs_drop_at{n,i:nat} .<n>. (
+    ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
+    i: int(i)
+):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(_, _, _, _, rest) =>
@@ -92,7 +95,7 @@ fun tabs_append_at{n:nat | n < TABS_MAX} .<n>. (
     path: Buf,
     title: Buf,
     sc: DocY
-): void =
+):<!wrt> void =
     case+ ts of
     | ~TNil() => ts := TCons(doc, path, title, sc, TNil())
     | @TCons(_, _, _, _, rest) => let
@@ -102,7 +105,7 @@ fun tabs_append_at{n:nat | n < TABS_MAX} .<n>. (
             ()
         end
 
-fun tabs_append_impl{n:nat}(ts: TabList(n), doc: Doc, path: Buf, title: Buf, sc: DocY): TabsPut =
+fn tabs_append_impl{n:nat}(ts: TabList(n), doc: Doc, path: Buf, title: Buf, sc: DocY):<1> TabsPut =
     if tabs_len(ts) < TABS_MAX then let
         var cells = ts
         val () = tabs_append_at(cells, doc, path, title, sc)
@@ -122,7 +125,7 @@ fun tabs_replace_at{n,i:nat | i < n} .<n>. (
     doc: Doc,
     path: Buf,
     title: Buf
-): void =
+):<1> void =
     case+ ts of
     | @TCons(d, p, t, sc, rest) =>
         if idx = 0 then let
@@ -165,29 +168,29 @@ macdef ITALIC_MARK = "*"
 macdef WIKILINK_OPEN = "[["
 macdef WIKILINK_CLOSE = "]]"
 
-fun select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = let
+fn select_all{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = let
     val () = doc_set_caret_move(d, 0)
 in
     doc_set_caret_extend(d, doc_text_len(d))
 end
 
-fun delete_selection(d: &Doc >> Doc): void =
+fn delete_selection(d: &Doc >> Doc):<1> void =
     if ine(doc_caret(d), doc_anchor(d)) then
         doc_delete(d)
     else
         ()
 
-fun wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string): void =
+fn wrap_selection(d: &Doc >> Doc, open_mark: string, close_mark: string):<1> void =
     doc_wrap(d, open_mark, c_strlen(open_mark), close_mark, c_strlen(close_mark))
 
 (* Whether the text holds the byte v at p (false when p is not in the text). *)
-fun byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int): bool =
+fn byte_is{nD1,tD1:nat}(d: !DocOf(nD1, tD1), p: int, v: int):<1> bool =
     case+ text_ix(doc_text_len(d), p) of
     | @{found = false, at = _} => false
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), v)
 
 (* The motions over the note's lines. *)
-fun run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+fn run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd):<1> void =
     if is_cmd(cmd, CMD_CARET_UP) then
         doc_up_move(d)
     else if is_cmd(cmd, CMD_CARET_DOWN) then
@@ -207,7 +210,7 @@ fun run_line_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     else
         ()
 
-fun run_line_select_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+fn run_line_select_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd):<1> void =
     if is_cmd(cmd, CMD_SELECT_ALL) then
         select_all(d)
     else if is_cmd(cmd, CMD_COLLAPSE_SELECTION) then
@@ -231,7 +234,7 @@ fun run_line_select_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
     else
         ()
 
-fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
+fn run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd):<1> void =
     case+ cmd_caret_motion(cmd) of
     | ~Some_vt(motion) =>
         doc_caret_step(d, @{step = doc_step_on_screen(d, motion.step), reach = motion.reach})
@@ -241,7 +244,7 @@ fun run_motion_cmd{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd): void =
             run_line_select_cmd(d, cmd)
         end
 
-fun doc_kill_line(d: &Doc >> Doc): void = let
+fn doc_kill_line(d: &Doc >> Doc):<1> void = let
     val c = doc_caret(d)
     val line = doc_line_of(d, c)
     val n = doc_nlines(d)
@@ -266,7 +269,7 @@ end
 
 (* Cut deletes the selection like delete selection; its caller has copied it first (the
    context menu's exec_cut, BUG-048). *)
-fun run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
+fn run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void =
     if is_cmd(cmd, CMD_DELETE_SELECTION) orelse is_cmd(cmd, CMD_CUT) then
         delete_selection(d)
     else if is_cmd(cmd, CMD_KILL_LINE) then
@@ -286,7 +289,7 @@ fun run_note_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
     else
         ()
 
-fun run_edit_cmd(d: &Doc >> Doc, cmd: Cmd): void =
+fn run_edit_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void =
     case+ cmd_caret_cut(cmd) of
     | ~Some_vt(step) => doc_cut_step(d, step)
     | ~None_vt() => run_note_edit_cmd(d, cmd)

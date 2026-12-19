@@ -1,4 +1,4 @@
-fun replace_loaded(ts: Tabs, idx: int, doc: Doc, path: Buf): TabsPut = let
+fn replace_loaded(ts: Tabs, idx: int, doc: Doc, path: Buf):<1> TabsPut = let
     var title = buf_make(REPLACE_LOADED_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
 in
@@ -6,13 +6,13 @@ in
 end
 
 (* A tab opened at idx replaces tab idx when there is one, else it is appended. *)
-fun open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf): TabsPut =
+fn open_doc_at(ts: Tabs, idx: int, doc: Doc, path: Buf):<1> TabsPut =
     if ige(idx, 0) andalso ilt(idx, tabs_len(ts)) then
         replace_loaded(ts, idx, doc, path)
     else
         open_loaded(ts, doc, path)
 
-fun note_plan(path: !Buf, use_kept: Toggle): [s:nat | s <= 1] TabOpen(s) =
+fn note_plan(path: !Buf, use_kept: Toggle):<1> [s:nat | s <= 1] TabOpen(s) =
     case+ use_kept of
     | On() => TabOpenKept(NeedStamp(need_path_of(path)))
     | Off() => TabOpenNote(NeedNote(need_path_of(path)))
@@ -64,7 +64,7 @@ end
 fun tabs_detach_at{n,i:nat | i < n} .<n>. (
     ts: &TabList(n) >> TabList(n - 1),
     i: int(i)
-): TabList(1) =
+):<!wrt> TabList(1) =
     case+ ts of
     | @TCons(_, _, _, _, rest) =>
         if i = 0 then let
@@ -87,7 +87,7 @@ fun tabs_insert_at{n,i:nat | i <= n; n < TABS_MAX} .<n>. (
     ts: &TabList(n) >> TabList(n + 1),
     i: int(i),
     one: TabList(1)
-): void =
+):<!wrt> void =
     if i = 0 then let
         val+ ~TCons(doc, path, title, sc, none) = one
         val+ ~TNil() = none
@@ -128,7 +128,7 @@ implement tabs_move(ts, from_i, to_i) =
         end
     end
 
-fun clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Doc = let
+fn clone_doc{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Doc = let
     var d2: Doc = doc_open()
     var text = buf_make(doc_text_len(d) + 16)
     val () = doc_text(d, text)
@@ -140,7 +140,7 @@ in
     d2
 end
 
-fun clone_buf(src: !Buf): Buf = let
+fn clone_buf(src: !Buf):<1> Buf = let
     val len = buf_len(src)
     var dst = buf_make(len + 16)
     val () = buffer_append_range_of(dst, src, 0, len)
@@ -153,7 +153,7 @@ end
 fun tabs_clone_at{n,i:nat | i < n; n < TABS_MAX} .<n>. (
     ts: &TabList(n) >> TabList(n + 1),
     idx: int(i)
-): void =
+):<1> void =
     case+ ts of
     | @TCons(doc, path, title, sc, rest) =>
         if idx = 0 then let
@@ -215,14 +215,14 @@ end
 
 (* The jump to line target (of nl lines), col bytes into it, with a match of mlen bytes after
    it. *)
-fun doc_jump_at{nD1,tD1:nat}{t,n:nat | t < n; n <= DOC_LINE_MAX}(
+fn doc_jump_at{nD1,tD1:nat}{t,n:nat | t < n; n <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     target: int(t),
     nl: int(n),
     col: intGte(0),
     mlen: intGte(0),
     now: Instant
-): TabJump = let
+):<1> TabJump = let
     val ls = doc_line_start(d, target)
     val finish = (
         if target + 1 < nl then
@@ -248,13 +248,13 @@ in
     end
 end
 
-fun doc_jump_loc{nD1,tD1:nat}(
+fn doc_jump_loc{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     line: int,
     col: int,
     mlen: int,
     now: Instant
-): TabJump = let
+):<1> TabJump = let
     val nl = doc_nlines(d)
     val l = tab_ix(line)
     val at = tab_ix(col)

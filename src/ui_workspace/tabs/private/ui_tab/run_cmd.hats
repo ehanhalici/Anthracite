@@ -1,10 +1,10 @@
 (* A caret motion or an edit asks the next frame to bring the caret row into view. *)
-fun follow_effect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), effect: CaretEffect): void =
+fn follow_effect{nD1,tD1:nat}(d: !DocOf(nD1, tD1), effect: CaretEffect):<1> void =
     case+ effect of
     | CaretFollows() => doc_request_follow(d)
     | CaretStays() => ()
 
-fun run_cmd(d: &Doc >> Doc, cmd: Cmd): void = let
+fn run_cmd(d: &Doc >> Doc, cmd: Cmd):<1> void = let
     val () = run_motion_cmd(d, cmd)
     val () = run_edit_cmd(d, cmd)
 in
@@ -17,7 +17,7 @@ in
     tabs_at<>(ts, idx)
 end
 
-fun run_page{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int): void =
+fn run_page{nD1,tD1:nat}(d: !DocOf(nD1, tD1), cmd: Cmd, lines: int):<1> void =
     if is_cmd(cmd, CMD_PAGE_UP) then
         doc_page_up_move(d, lines)
     else if is_cmd(cmd, CMD_PAGE_DOWN) then
@@ -51,7 +51,7 @@ implement tabs_ins_buf(ts, idx, b, n) = tabs_ins(ts, idx, buf_ptr(b), n)
 implement tabs_ins_bytes(ts, idx, b) = tabs_ins(ts, idx, bufn_ptr(b), bufn_len(b))
 
 (* clamp: scrolling above the top stops at 0, past the limit at the limit *)
-fun tab_scroll_within{v:int}(v: llint(v), lim: DocY): DocY =
+fn tab_scroll_within{v:int}(v: llint(v), lim: DocY):<> DocY =
     if v <= 0LL then
         0LL
     else if v < lim then
@@ -99,7 +99,7 @@ fun tabs_sync_cursor_focus_m{n:nat}{u:int | ~1 <= u} .<n>. (
     ts: !TabList(n),
     focused: bool,
     until: int(u)
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) => let
@@ -123,7 +123,7 @@ fun tabs_get_buf_m{n,i:nat} .<n>. (
     idx: int(i),
     field: TabTextField,
     dst: &Buf >> _
-): void =
+):<1> void =
     case+ ts of
     | TNil() => buffer_clear(dst)
     | TCons(_, path, title, _, rest) =>
@@ -136,7 +136,7 @@ fun tabs_get_buf_m{n,i:nat} .<n>. (
             tabs_get_buf_m(rest, idx - 1, field, dst)
 
 (* A negative idx names no tab: dst is cleared. *)
-fun tabs_get_buf(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _): void = let
+fn tabs_get_buf(ts: !Tabs, idx: int, field: TabTextField, dst: &Buf >> _):<1> void = let
     val i = tab_ix(idx)
 in
     if i >= 0 then
@@ -179,7 +179,7 @@ in
     moved
 end
 
-fun rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf): void = let
+fn rewrite_tab_path(path: &Buf >> _, title: &Buf >> _, old_p: !Buf, new_p: !Buf):<1> void = let
     val tail = tab_path_tail(path, old_p)
 in
     if tail >= 0 then let
@@ -194,7 +194,7 @@ in
         ()
 end
 
-fun tabs_rename_at{n:nat} .<n>. (ts: !TabList(n), old_p: !Buf, new_p: !Buf): void =
+fun tabs_rename_at{n:nat} .<n>. (ts: !TabList(n), old_p: !Buf, new_p: !Buf):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(_, path, title, _, rest) => let
@@ -211,7 +211,7 @@ in
     ts
 end
 
-fun resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int): Buf =
+fn resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int):<1> Buf =
     if ieq(idx, 0) andalso ieq(buf_len(path), 0) andalso igt(buf_len(vault), 0) then let
         var nb = buffer_make_for(buf_len(vault), buf_len(title), 8)
         val () = child_path(vault, title, nb)
@@ -223,19 +223,19 @@ fun resolve_save_path(path: Buf, title: !Buf, vault: !Buf, idx: int): Buf =
     end else
         path
 
-fun resolve_one_path(path: Buf, title: !Buf, vault: !Buf): Buf =
+fn resolve_one_path(path: Buf, title: !Buf, vault: !Buf):<1> Buf =
     resolve_save_path(path, title, vault, 0)
 
 (* The flush of one tab (see tabs_flush_plan): an untitled tab without text has nothing to
    keep, so no flush creates a file for it (Ctrl+S names the active one first). *)
-fun untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1)): bool =
+fn untitled_blank{nD1,tD1:nat}(path: !Buf, doc: !DocOf(nD1, tD1)):<1> bool =
     ieq(buf_len(path), 0) andalso ieq(doc_text_len(doc), 0)
 
 datatype FlushScope =
     | FlushAll
     | FlushDirty
 
-fun flush_dirty_plan(path: !Buf): TabSave =
+fn flush_dirty_plan(path: !Buf):<1> TabSave =
     if ile(buf_len(path), 0) then
         TabSaveNothing(false)
     else
@@ -247,13 +247,13 @@ fun flush_dirty_plan(path: !Buf): TabSave =
                 TabSaveCheck(NeedNoteState(need_path_of(path), false))
         | ~None_vt() => TabSaveCheck(NeedNoteState(need_path_of(path), true))
 
-fun flush_cell{nD1,tD1:nat}(
+fn flush_cell{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: &Buf >> _,
     title: !Buf,
     vault: !Buf,
     scope: FlushScope
-): TabSave =
+):<1> TabSave =
     if untitled_blank(path, doc) then
         TabSaveNothing(false)
     else let
@@ -269,7 +269,7 @@ fun flush_plan_at{n,i:nat} .<n>. (
     idx: int(i),
     vault: !Buf,
     scope: FlushScope
-): TabSave =
+):<1> TabSave =
     case+ ts of
     | TNil() => TabSaveNothing(false)
     | @TCons(doc, path, title, _, rest) =>
@@ -285,7 +285,7 @@ fun flush_plan_at{n,i:nat} .<n>. (
             r
         end
 
-fun flush_scope_plan(ts: !Tabs, idx: int, vault: !Buf, scope: FlushScope): TabSave = let
+fn flush_scope_plan(ts: !Tabs, idx: int, vault: !Buf, scope: FlushScope):<1> TabSave = let
     val i = tab_ix(idx)
 in
     if i >= 0 then
@@ -300,12 +300,12 @@ implement tabs_flush_plan(ts, idx, vault, all) =
     | Off() => flush_scope_plan(ts, idx, vault, FlushDirty())
 
 (* A note is flushed on exit when its file is missing or it has an unsaved copy. *)
-fun flush_scoped_cell{nD1,tD1:nat}(
+fn flush_scoped_cell{nD1,tD1:nat}(
     doc: !DocOf(nD1, tD1),
     path: !Buf,
     scope: FlushScope,
     s: NoteState
-): TabSave =
+):<1> TabSave =
     if image_by_state(path, s) then
         TabSaveNothing(true)
     else
@@ -317,7 +317,7 @@ fun flush_scoped_cell{nD1,tD1:nat}(
             else
                 TabSaveNothing(false)
 
-fun flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState): TabSave = let
+fn flush_scope_checked(ts: !Tabs, idx: int, scope: FlushScope, s: NoteState):<1> TabSave = let
     implement tab_get$work<TabSave> (doc, path, title, scroll) =
         flush_scoped_cell(doc, path, scope, s)
 
@@ -331,7 +331,7 @@ implement tabs_flush_checked(ts, idx, all, a) =
     | On() => flush_scope_checked(ts, idx, FlushAll(), answer_note_state(a))
     | Off() => flush_scope_checked(ts, idx, FlushDirty(), answer_note_state(a))
 
-fun copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _): void = let
+fn copy_here{nD1,tD1:nat}(doc: !DocOf(nD1, tD1), dst: &Buf >> _):<1> void = let
     prval () = doc_bounds(doc)
     val sel = doc_selection(doc)
     val () = buf_ensure(dst, sel.finish - sel.start + 2)
@@ -340,7 +340,7 @@ in
 end
 
 (* Copies the selection of tab idx (nothing past the end). *)
-fun tabs_copy_impl{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), dst: &Buf >> _): void =
+fun tabs_copy_impl{n,i:nat} .<n>. (ts: !TabList(n), idx: int(i), dst: &Buf >> _):<1> void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, _, _, _, rest) =>
@@ -356,7 +356,7 @@ in
 end
 
 (* Var olan ama okunamayan dosya acilmaz: bos belge kaydedilip dosya ezilmesin. *)
-fun open_loaded(ts: Tabs, doc: Doc, path: Buf): TabsPut = let
+fn open_loaded(ts: Tabs, doc: Doc, path: Buf):<1> TabsPut = let
     var title = buf_make(OPEN_LOADED_TITLE_INITIAL_BYTES)
     val () = base_name_no_md(path, title)
 in
@@ -381,7 +381,7 @@ fun md_digit_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<
     n: int(n),
     cnt: int(c),
     rem: int(rem)
-): MdPrefix(i - c, n) =
+):<1> MdPrefix(i - c, n) =
     if rem = 0 then
         0
     else if i >= n then
@@ -411,7 +411,7 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
     n: int(n),
     cnt: int(c),
     rem: int(rem)
-): MdPrefix(i - c, n) =
+):<1> MdPrefix(i - c, n) =
     if rem = 0 then
         0
     else if i >= n then
@@ -433,11 +433,11 @@ fun md_hash_prefix_m{nD1,tD1:nat}{i,n,c,rem:nat | n <= SZ_MAX; c + rem == 8} .<r
             end
 
 (* The prefix "- [x] " of a task whose dash is at ls (any status byte), 0 when it is not one. *)
-fun md_task_prefix{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
+fn md_task_prefix{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     ls: int(ls),
     n: int(n)
-): MdPrefix(ls, n) =
+):<1> MdPrefix(ls, n) =
     if ls >= n then
         0
     else if ls + 5 >= n then
@@ -453,11 +453,11 @@ fun md_task_prefix{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
 
 (* The prefix of a bullet or quote whose mark is at ls (mark and blank), 0 when no blank
    follows. *)
-fun md_mark_prefix{nD1,tD1:nat}{ls,n:nat | ls < n; n <= SZ_MAX}(
+fn md_mark_prefix{nD1,tD1:nat}{ls,n:nat | ls < n; n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     ls: int(ls),
     n: int(n)
-): MdPrefix(ls, n) =
+):<1> MdPrefix(ls, n) =
     if ls + 1 >= n then
         0
     else if byte_is(d, ls + 1, 32) then
@@ -465,11 +465,11 @@ fun md_mark_prefix{nD1,tD1:nat}{ls,n:nat | ls < n; n <= SZ_MAX}(
     else
         0
 
-fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
+fn md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     ls: int(ls),
     n: int(n)
-): MdPrefix(ls, n) =
+):<1> MdPrefix(ls, n) =
     if ls >= n then
         0
     else
@@ -497,13 +497,13 @@ fun md_line_prefix_len{nD1,tD1:nat}{ls,n:nat | n <= SZ_MAX}(
 
 (* The caret after a prefix of plen bytes replaced the old one, ls..body, of its line: it keeps its
    place in the body (or sits after the new prefix), never past the text end dl. *)
-fun caret_after_prefix{s,p,c,b:nat | p <= LINE_PREFIX_MAX; c <= SZ_MAX}{l:nat | l <= SZ_MAX}(
+fn caret_after_prefix{s,p,c,b:nat | p <= LINE_PREFIX_MAX; c <= SZ_MAX}{l:nat | l <= SZ_MAX}(
     ls: int(s),
     plen: int(p),
     c: int(c),
     body: int(b),
     dl: int(l)
-): [r:nat | r <= l] int(r) =
+):<> [r:nat | r <= l] int(r) =
     if ls >= dl then
         dl
     else if ls + plen >= dl then
@@ -513,11 +513,11 @@ fun caret_after_prefix{s,p,c,b:nat | p <= LINE_PREFIX_MAX; c <= SZ_MAX}{l:nat | 
     else
         ls + plen
 
-fun doc_apply_line_prefix{p:nat | p <= LINE_PREFIX_MAX}(
+fn doc_apply_line_prefix{p:nat | p <= LINE_PREFIX_MAX}(
     d: &Doc >> Doc,
     pre: string(p),
     plen: int(p)
-): void = let
+):<1> void = let
     val c = doc_caret(d)
     val line = doc_line_of(d, c)
     val ls = doc_line_start(d, line)
@@ -555,7 +555,7 @@ datatype DiscardTarget =
     | DiscardFile
     | DiscardTree
 
-fun tab_path_matches_target(path: !Buf, target: !Buf, kind: DiscardTarget): bool = let
+fn tab_path_matches_target(path: !Buf, target: !Buf, kind: DiscardTarget):<1> bool = let
     val plen = buf_len(path)
     val tlen = buf_len(target)
 in
@@ -575,7 +575,7 @@ fun tabs_discard_at{n:nat} .<n>. (
     ts: &TabList(n) >> [m:nat | m <= n] TabList(m),
     target: !Buf,
     kind: DiscardTarget
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | @TCons(doc, path, title, sc, rest) =>
@@ -599,7 +599,7 @@ fun tabs_discard_at{n:nat} .<n>. (
             ()
         end
 
-fun discard_matching(ts: Tabs, target: !Buf, kind: DiscardTarget): Tabs = let
+fn discard_matching(ts: Tabs, target: !Buf, kind: DiscardTarget):<1> Tabs = let
     var cells = ts
     val () = tabs_discard_at(cells, target, kind)
 in

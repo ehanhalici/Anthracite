@@ -36,7 +36,7 @@ end
 
 (* The count is at most TABS_MAX (the bound of TCons), so it is counted up in strict
    arithmetic: acc + n stays the count of the whole list. *)
-fun tabs_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (ts: !TabList(n), acc: int(a)): int(n + a) =
+fun tabs_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (ts: !TabList(n), acc: int(a)):<1> int(n + a) =
     case+ ts of
     | TNil() => acc
     | TCons(doc, _p, _t, _s, rest) => let
@@ -61,7 +61,7 @@ fun tabs_find_path_walk{n,c:nat | n + c <= TABS_MAX} .<n>. (
     ts: !TabList(n),
     p: !Buf,
     cur: int(c)
-): [r:int | r >= ~1] int(r) =
+):<1> [r:int | r >= ~1] int(r) =
     case+ ts of
     | TNil() => ~1
     | TCons(doc, path, title, sc, rest) => let

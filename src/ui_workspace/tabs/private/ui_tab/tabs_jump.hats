@@ -41,7 +41,7 @@ fun tabs_copy_doc_text_walk{n:nat} .<n>. (
     ts: !TabList(n),
     p: !Buf,
     dst: &Buf >> _
-): [r:nat | r <= 1] int(r) =
+):<1> [r:nat | r <= 1] int(r) =
     case+ ts of
     | TNil() => 0
     | TCons(doc, path, title, sc, rest) =>

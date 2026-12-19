@@ -8,7 +8,7 @@ macdef CLOSED_DOCS_WALK_FUEL = 33
 macdef CLOSED_DOC_BYTES_PER_TEXT_BYTE = 16
 macdef CLOSED_DOC_TEXT_LIMIT_BYTES = 16777216
 
-fun same_stamp(a: FileStamp, b: FileStamp): bool = file_stamp_same(a, b)
+fn same_stamp(a: FileStamp, b: FileStamp):<1> bool = file_stamp_same(a, b)
 
 (* A store made with closed_docs_make(false) keeps nothing (the shell read
    ANTHRACITE_TAB_CACHE=0 once, when the application opened). *)
@@ -17,7 +17,7 @@ implement closed_docs_make(keep) =
     | On() => ClosedNone()
     | Off() => ClosedOff()
 
-fun closed_off(kept: !ClosedDocs): bool =
+fn closed_off(kept: !ClosedDocs):<> bool =
     case+ kept of
     | ClosedOff() => true
     | ClosedNone() => false
@@ -25,7 +25,7 @@ fun closed_off(kept: !ClosedDocs): bool =
 
 implement closed_docs_on(kept) = not(closed_off(kept))
 
-fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)): void =
+fun closed_docs_free_walk{n:nat} .<n>. (kept: ClosedDocList(n)):<1> void =
     case+ kept of
     | ~ClosedNone() => ()
     | ~ClosedOff() => ()
@@ -42,7 +42,7 @@ fun closed_count{n,a:nat | n + a <= 33} .<n>. (
     left: int(n),
     kept: !ClosedDocs,
     acc: int(a)
-): [c:nat] int(c) =
+):<> [c:nat] int(c) =
     if left = 0 then
         acc
     else
@@ -53,7 +53,7 @@ fun closed_count{n,a:nat | n + a <= 33} .<n>. (
 
 implement closed_docs_count(kept) = closed_count(CLOSED_DOCS_WALK_FUEL, kept, 0)
 
-fun closed_drop_all(kept: ClosedDocs): ClosedDocs = let
+fn closed_drop_all(kept: ClosedDocs):<1> ClosedDocs = let
     val () = closed_docs_free(kept)
 in
     ClosedNone()
@@ -67,7 +67,7 @@ fun closed_trim_at{n,c:nat | n + c <= 33} .<n>. (
     count: int(c),
     max_count: int,
     room: intGte(0)
-): void =
+):<1> void =
     if left = 0 then
         kept := closed_drop_all(kept)
     else
@@ -96,7 +96,7 @@ fun closed_take{n:nat} .<n>. (
     kept: &ClosedDocs >> _,
     path: !Buf,
     now: FileStamp
-): Option_vt(Doc) =
+):<1> Option_vt(Doc) =
     if left = 0 then
         None_vt()
     else
@@ -138,7 +138,7 @@ fun closed_take{n:nat} .<n>. (
                 result
             end
 
-fun closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(FileStamp)): void =
+fn closed_keep(doc: Doc, path: !Buf, kept: &ClosedDocs >> _, stamp: Option_vt(FileStamp)):<1> void =
     case+ stamp of
     | ~None_vt() => doc_free(doc)
     | ~Some_vt(stamp) => let
@@ -176,26 +176,26 @@ in
         closed_trim_at(CLOSED_DOCS_WALK_FUEL, kept, 0, 0, 0)
 end
 
-fun stamp_of(a: Option_vt(Answer(nk_stamp))): Option_vt(FileStamp) =
+fn stamp_of(a: Option_vt(Answer(nk_stamp))):<1> Option_vt(FileStamp) =
     case+ a of
     | ~None_vt() => None_vt()
     | ~Some_vt(x) => answer_stamp(x)
 
-fun stamp_drop(s: Option_vt(FileStamp)): void =
+fn stamp_drop(s: Option_vt(FileStamp)):<> void =
     case+ s of
       ~None_vt() => ()
     | ~Some_vt(_) => ()
 
 (* Tab closing as in tabs_drop_saved: a failed save keeps the tab. The stamp of the saved
    file (asked by tabs_keep_plan) names the kept document; its scroll offset is not kept. *)
-fun drop_head_kept{n:nat}(
+fn drop_head_kept{n:nat}(
     doc: Doc,
     path: Buf,
     title: Buf,
     rest: TabList(n),
     kept: &ClosedDocs >> _,
     stamp: Option_vt(FileStamp)
-): TabList(n) = let
+):<1> TabList(n) = let
     val () = closed_keep(doc, path, kept, stamp)
     val () = buf_free(path)
     val () = buf_free(title)
@@ -208,7 +208,7 @@ fun drop_kept_at{n,i:nat} .<n>. (
     i: int(i),
     kept: &ClosedDocs >> _,
     stamp: Option_vt(FileStamp)
-): void =
+):<1> void =
     case+ ts of
     | TNil() => stamp_drop(stamp)
     | @TCons(_, _, _, _, rest) =>

@@ -38,15 +38,15 @@ datavtype ClosedDocList(n:int) =
 
 vtypedef ClosedDocs = [n:nat] ClosedDocList(n)
 
-fun closed_docs_make(keep: Toggle): ClosedDocs
-fun closed_docs_free(kept: ClosedDocs): void
+fun closed_docs_make(keep: Toggle):<> ClosedDocs
+fun closed_docs_free(kept: ClosedDocs):<1> void
 (* Drops the oldest entries past count documents or bytes (estimated) of them. *)
-fun closed_docs_trim(kept: &ClosedDocs >> _, count: int, bytes: int): void
+fun closed_docs_trim(kept: &ClosedDocs >> _, count: int, bytes: int):<1> void
 (* The number of kept documents (at most CLOSED_DOCS_MAX_ENTRIES). *)
-fun closed_docs_count(kept: !ClosedDocs): [c:nat] int(c)
+fun closed_docs_count(kept: !ClosedDocs):<> [c:nat] int(c)
 (* Whether the store keeps documents (a store made with closed_docs_make(false), the
    shell read ANTHRACITE_TAB_CACHE=0, keeps nothing). *)
-fun closed_docs_on(kept: !ClosedDocs): bool
+fun closed_docs_on(kept: !ClosedDocs):<> bool
 
 (* ---- Effects of the tab list (Ingress phase 6) --------------------------------------
 
@@ -77,7 +77,7 @@ datavtype TabOpened(int) =
 
 (* use_kept: look for a kept document first (closed_docs_on of the store, false for an
    open that never reuses one). *)
-fun tab_open_plan(path: !Buf, use_kept: Toggle): [s:nat | s <= 2] TabOpen(s)
+fun tab_open_plan(path: !Buf, use_kept: Toggle):<1> [s:nat | s <= 2] TabOpen(s)
 (* An image opens as a tab without text when its file is there (else nothing opens); a note
    goes on to its next request. *)
 fun tabs_open_checked(
@@ -86,17 +86,17 @@ fun tabs_open_checked(
     path: Buf,
     use_kept: Toggle,
     a: Answer(nk_state)
-): TabOpened(2)
+):<1> TabOpened(2)
 (* The kept document when its file is unchanged (appended), else the note is asked for. *)
 fun tabs_open_kept_stamped(
     ts: Tabs,
     path: Buf,
     kept: &ClosedDocs >> _,
     a: Answer(nk_stamp)
-): TabOpened(1)
+):<1> TabOpened(1)
 (* A note that is there but cannot be loaded opens nothing (reported); a missing note opens
    an empty document for the new file. *)
-fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)): TabsPut
+fun tabs_open_note(ts: Tabs, idx: int, path: Buf, a: Answer(nk_note)):<1> TabsPut
 
 (* Saving tab idx: nothing to write (no such tab, no path, an image), a check of whether the
    path is an image (or, for a flush, whether it changed), or the write of its text. *)
@@ -106,17 +106,17 @@ datavtype TabSave =
     | TabSaveCheck of (Need(nk_state))
     | TabSaveWrite of (Need(nk_write))
 
-fun tabs_save_plan(ts: !Tabs, idx: int): TabSave
-fun tabs_save_checked(ts: !Tabs, idx: int, a: Answer(nk_state)): TabSave
+fun tabs_save_plan(ts: !Tabs, idx: int):<1> TabSave
+fun tabs_save_checked(ts: !Tabs, idx: int, a: Answer(nk_state)):<1> TabSave
 (* The flush of tab idx before it is written: its path is first resolved under the vault
    (an untitled tab becomes vault/title.md); all: every tab is written (an explicit save),
    else only one whose file is missing or has an unsaved copy (on exit), and an untitled
    tab without text is never written. *)
-fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: Toggle): TabSave
-fun tabs_flush_checked(ts: !Tabs, idx: int, all: Toggle, a: Answer(nk_state)): TabSave
+fun tabs_flush_plan(ts: !Tabs, idx: int, vault: !Buf, all: Toggle):<1> TabSave
+fun tabs_flush_checked(ts: !Tabs, idx: int, all: Toggle, a: Answer(nk_state)):<1> TabSave
 
 (* Closing tab i after its save: a tab whose save failed stays open (no data is lost). *)
-fun tabs_drop_saved(ts: Tabs, i: Nat, saved: Toggle): Tabs
+fun tabs_drop_saved(ts: Tabs, i: Nat, saved: Toggle):<1> Tabs
 (* Closing tab i into the store: the stamp of its saved file is asked first (none for an
    image, a failed save or a store that keeps nothing); the document is kept under it. *)
 fun tabs_keep_plan(
@@ -125,55 +125,55 @@ fun tabs_keep_plan(
     saved: bool,
     image: bool,
     kept: !ClosedDocs
-): Option_vt(Need(nk_stamp))
+):<1> Option_vt(Need(nk_stamp))
 fun tabs_drop_kept_saved(
     ts: Tabs,
     i: int,
     saved: Toggle,
     kept: &ClosedDocs >> _,
     stamp: Option_vt(Answer(nk_stamp))
-): Tabs
+):<1> Tabs
 
 (* A tab number, position or byte offset a caller holds, parsed once: itself when it is not
    negative, ~1 (it names nothing) otherwise. Every walk below counts a parsed number down. *)
-fun tab_ix(x: int): [k:int | ~1 <= k] int(k)
+fun tab_ix(x: int):<> [k:int | ~1 <= k] int(k)
 
 (* The bytes of p after the prefix pfx (a whole path segment: the prefix is p itself or is followed
    by a slash), ~1 when pfx is not a prefix of p. *)
-fun tab_path_tail(p: !Buf, pfx: !Buf): [k:int | ~1 <= k; k <= SZ_MAX] int(k)
+fun tab_path_tail(p: !Buf, pfx: !Buf):<1> [k:int | ~1 <= k; k <= SZ_MAX] int(k)
 
 (* The path p under the prefix old_p (tab_path_tail gave the tail) moved under new_p. *)
-fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf): Buf
+fun tab_path_moved{k:nat | k <= SZ_MAX}(p: !Buf, tail: int(k), old_p: !Buf, new_p: !Buf):<1> Buf
 
-fun tabs_free(ts: Tabs): void
-fun tabs_len{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] int(n)
+fun tabs_free(ts: Tabs):<1> void
+fun tabs_len{n:nat}(ts: !TabList(n)):<1> [n <= TABS_MAX] int(n)
 (* The bound of a list, read off its first cell (no walk). *)
-fun tabs_bounded{n:nat}(ts: !TabList(n)): [n <= TABS_MAX] void
-fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf): TabsPut
-fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf): TabsPut
-fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY): TabsPut
-fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd): Tabs
+fun tabs_bounded{n:nat}(ts: !TabList(n)):<> [n <= TABS_MAX] void
+fun tabs_add(ts: Tabs, doc: Doc, path: Buf, title: Buf):<1> TabsPut
+fun tabs_replace(ts: Tabs, idx: int, doc: Doc, path: Buf, title: Buf):<1> TabsPut
+fun tabs_append(ts: Tabs, doc: Doc, path: Buf, title: Buf, sc: DocY):<1> TabsPut
+fun tabs_cmd(ts: Tabs, idx: int, cmd: Cmd):<1> Tabs
 (* A page command (move or select, up or down) by lines lines; any other cmd does nothing. *)
-fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int): Tabs
-fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int): Tabs
-fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int): Tabs
+fun tabs_page(ts: Tabs, idx: int, cmd: Cmd, lines: int):<1> Tabs
+fun tabs_ins(ts: Tabs, idx: int, p: ptr, n: int):<1> Tabs
+fun tabs_ins_buf(ts: Tabs, idx: int, b: !Buf, n: int):<1> Tabs
 (* Inserts the bytes of b (its length, proven within its capacity) at the caret of tab idx. *)
-fun tabs_ins_bytes{n:nat}(ts: Tabs, idx: int, b: !BufN(n)): Tabs
+fun tabs_ins_bytes{n:nat}(ts: Tabs, idx: int, b: !BufN(n)):<1> Tabs
 (* Tab idx scrolled by dv pixels (negative upward), inside 0..lim. *)
-fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: DocY): Tabs
+fun tabs_scroll(ts: Tabs, idx: int, dv: int, lim: DocY):<1> Tabs
 (* The scroll offset of tab idx in pixels; 0 when there is no such tab. *)
-fun tabs_get_scroll(ts: !Tabs, idx: int): DocY
-fun tabs_set_scroll(ts: Tabs, idx: int, sc: DocYD): Tabs
-fun tabs_set_caret(ts: Tabs, idx: int, c: int): Tabs
-fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _): void
-fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _): void
-fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf): Tabs
-fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _): void
-fun tabs_move(ts: Tabs, from_i: int, to_i: int): Tabs
-fun tabs_clone_tab(ts: Tabs, idx: int): TabsPut
-fun tabs_toggle(ts: Tabs, idx: int, ni: int): Tabs
-fun tabs_toggle_deep(ts: Tabs, idx: int, ni: int): Tabs
-fun tabs_toggle_task(ts: Tabs, idx: int, ni: int): Tabs
+fun tabs_get_scroll(ts: !Tabs, idx: int):<1> DocY
+fun tabs_set_scroll(ts: Tabs, idx: int, sc: DocYD):<1> Tabs
+fun tabs_set_caret(ts: Tabs, idx: int, c: int):<1> Tabs
+fun tabs_get_path(ts: !Tabs, idx: int, dst: &Buf >> _):<1> void
+fun tabs_get_title(ts: !Tabs, idx: int, dst: &Buf >> _):<1> void
+fun tabs_rename_prefix(ts: Tabs, old_p: !Buf, new_p: !Buf):<1> Tabs
+fun tabs_copy(ts: !Tabs, idx: int, dst: &Buf >> _):<1> void
+fun tabs_move(ts: Tabs, from_i: int, to_i: int):<1> Tabs
+fun tabs_clone_tab(ts: Tabs, idx: int):<1> TabsPut
+fun tabs_toggle(ts: Tabs, idx: int, ni: int):<1> Tabs
+fun tabs_toggle_deep(ts: Tabs, idx: int, ni: int):<1> Tabs
+fun tabs_toggle_task(ts: Tabs, idx: int, ni: int):<1> Tabs
 
 (* What a jump to a search result did: done (also when there is no tab idx or the line is
    negative), or why it was refused; the shell reports a refusal. *)
@@ -183,21 +183,21 @@ datavtype TabJump =
     | TabJumpNoLines of ()
     | TabJumpLineEndBeforeStart of (int) (* line *)
 
-fun tabs_jump_span(ts: !Tabs, idx: int, line: int, col: int, mlen: int, now: Instant): TabJump
-fun tabs_select_word_at(ts: Tabs, idx: int, pos: int): Tabs
+fun tabs_jump_span(ts: !Tabs, idx: int, line: int, col: int, mlen: int, now: Instant):<1> TabJump
+fun tabs_select_word_at(ts: Tabs, idx: int, pos: int):<1> Tabs
 (* The index of the tab whose path is p, or ~1 when no tab has it. *)
-fun tabs_find_path(ts: !Tabs, p: !Buf): [r:int | r >= ~1] int(r)
+fun tabs_find_path(ts: !Tabs, p: !Buf):<1> [r:int | r >= ~1] int(r)
 (* The caret byte offset of tab idx; 0 when there is no such tab. *)
-fun tabs_caret(ts: !Tabs, idx: int): [p:nat] int(p)
+fun tabs_caret(ts: !Tabs, idx: int):<1> [p:nat] int(p)
 (* The selection anchor byte offset of tab idx; 0 when there is no such tab. *)
-fun tabs_anchor(ts: !Tabs, idx: int): [p:nat] int(p)
+fun tabs_anchor(ts: !Tabs, idx: int):<1> [p:nat] int(p)
 (* 1 when a tab with path p is open and its text was copied into dst, else 0. *)
-fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _): [r:nat | r <= 1] int(r)
-fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int): void
-fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int): Tabs
+fun tabs_copy_doc_text{n:nat}(ts: !TabList(n), p: !Buf, dst: &Buf >> _):<1> [r:nat | r <= 1] int(r)
+fun tabs_sync_cursor_focus(ts: !Tabs, focused: bool, active_idx: int):<1> void
+fun tabs_wrap(ts: Tabs, idx: int, pre: string, plen: int, suf: string, suflen: int):<1> Tabs
 
 (* A line prefix is a short literal ("- ", "### "…): its length is the string's static length. *)
 stadef LINE_PREFIX_MAX = 8
 
-fun tabs_set_line_prefix{n:nat | n <= LINE_PREFIX_MAX}(ts: Tabs, idx: int, pre: string(n)): Tabs
-fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: Toggle): Tabs
+fun tabs_set_line_prefix{n:nat | n <= LINE_PREFIX_MAX}(ts: Tabs, idx: int, pre: string(n)):<1> Tabs
+fun tabs_discard_matching(ts: Tabs, target: !Buf, is_dir: Toggle):<1> Tabs

@@ -18,7 +18,7 @@ staload "ui_workspace/tabs/ui_tab_history.sats"
    entry by the type of the history (TabHists). *)
 #include "foundation/arith_strict.hats"
 
-fun th_clone_buf(src: !Buf): Buf = let
+fn th_clone_buf(src: !Buf):<1> Buf = let
     val n = buf_len(src)
     var dst = buf_make(max(4, n + 4))
     val () = buffer_append_range_of(dst, src, 0, n)
@@ -26,12 +26,12 @@ in
     dst
 end
 
-fun he_free{n:nat} .<n>. (es: HistEntries(n)): void =
+fun he_free{n:nat} .<n>. (es: HistEntries(n)):<1> void =
     case+ es of
     | ~HENil() => ()
     | ~HECons(p, _, _, rest) => (buf_free(p); he_free(rest))
 
-fun th_free_m{n:nat} .<n>. (hl: TabHists(n)): void =
+fun th_free_m{n:nat} .<n>. (hl: TabHists(n)):<1> void =
     case+ hl of
     | ~THNil() => ()
     | ~THCons(es, _, rest) => (he_free(es); th_free_m(rest))
@@ -39,7 +39,7 @@ fun th_free_m{n:nat} .<n>. (hl: TabHists(n)): void =
 implement tab_hist_free(hl) = th_free_m(hl)
 
 (* Whether there are more than k entries. *)
-fun he_longer{n,k:nat} .<n>. (es: !HistEntries(n), k: int(k)): bool(n > k) =
+fun he_longer{n,k:nat} .<n>. (es: !HistEntries(n), k: int(k)):<> bool(n > k) =
     case+ es of
     | HENil() => false
     | HECons(_, _, _, rest) => if k = 0 then true else he_longer(rest, k - 1)
@@ -48,7 +48,7 @@ fun he_longer{n,k:nat} .<n>. (es: !HistEntries(n), k: int(k)): bool(n > k) =
    existing cells (@HECons + fold@), so stack use is constant. ---- *)
 
 (* Reverses in place by relinking cells (no allocation). *)
-fun he_reverse{n,m:nat} .<n>. (es: HistEntries(n), acc: HistEntries(m)): HistEntries(n + m) =
+fun he_reverse{n,m:nat} .<n>. (es: HistEntries(n), acc: HistEntries(m)):<!wrt> HistEntries(n + m) =
     case+ es of
     | ~HENil() => acc
     | @HECons(p, sc, c, rest) => let
@@ -59,12 +59,12 @@ fun he_reverse{n,m:nat} .<n>. (es: HistEntries(n), acc: HistEntries(m)): HistEnt
             he_reverse(tail, es)
         end
 
-fun he_clone_rev{n,m:nat} .<n>. (es: !HistEntries(n), acc: HistEntries(m)): HistEntries(n + m) =
+fun he_clone_rev{n,m:nat} .<n>. (es: !HistEntries(n), acc: HistEntries(m)):<1> HistEntries(n + m) =
     case+ es of
     | HENil() => acc
     | HECons(p, sc, c, rest) => he_clone_rev(rest, HECons(th_clone_buf(p), sc, c, acc))
 
-fun he_clone{n:nat}(es: !HistEntries(n)): HistEntries(n) =
+fn he_clone{n:nat}(es: !HistEntries(n)):<1> HistEntries(n) =
     he_reverse(he_clone_rev(es, HENil()), HENil())
 
 fun he_append_at{n:nat} .<n>. (
@@ -72,7 +72,7 @@ fun he_append_at{n:nat} .<n>. (
     p: Buf,
     sc: DocY,
     c: int
-): void =
+):<!wrt> void =
     case+ es of
     | ~HENil() => es := HECons(p, sc, c, HENil())
     | @HECons(_, _, _, rest) => let
@@ -86,7 +86,7 @@ fun he_append_at{n:nat} .<n>. (
 fun he_trunc_after_at{n,k:nat | k < n} .<n>. (
     es: &HistEntries(n) >> HistEntries(k + 1),
     keep_idx: int(k)
-): void = let
+):<1> void = let
     val+ @HECons(_, _, _, rest) = es
 in
     if keep_idx = 0 then let
@@ -110,7 +110,7 @@ fun he_update_at{n,i:nat | i < n} .<n>. (
     path: !Buf,
     sc: DocY,
     c: int
-): void = let
+):<1> void = let
     val+ @HECons(ep, esc, ec, rest) = es
 in
     if i = 0 then let
@@ -138,7 +138,7 @@ fun he_get_at_m{n,i:nat | i < n} .<n>. (
     out_p: &Buf >> _,
     out_sc: &DocY >> _,
     out_c: &int >> _
-): void = let
+):<1> void = let
     val+ HECons(ep, esc, ec, rest) = es
 in
     if i = 0 then (
@@ -152,14 +152,14 @@ end
 
 (* ---- tab lists, in place ---- *)
 
-fun th_bounded{n:nat}(hl: !TabHists(n)): [n <= TABS_MAX] void =
+fn th_bounded{n:nat}(hl: !TabHists(n)):<> [n <= TABS_MAX] void =
     case+ hl of
     | THNil() => ()
     | THCons(_, _, _) => ()
 
 (* The count is at most TABS_MAX (the bound of THCons), so it is counted up in strict
    arithmetic: acc + n stays the count of the whole list. *)
-fun th_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (hl: !TabHists(n), acc: int(a)): int(n + a) =
+fun th_len_walk{n,a:nat | n + a <= TABS_MAX} .<n>. (hl: !TabHists(n), acc: int(a)):<> int(n + a) =
     case+ hl of
     | THNil() => acc
     | THCons(_, _, rest) => th_len_walk(rest, acc + 1)
@@ -174,7 +174,7 @@ fun th_append_at{n,m,c:nat | c < m; m <= TAB_HISTORY_MAX; n < TABS_MAX} .<n>. (
     hl: &TabHists(n) >> TabHists(n + 1),
     es: HistEntries(m),
     cur: int(c)
-): void =
+):<!wrt> void =
     case+ hl of
     | ~THNil() => hl := THCons(es, cur, THNil())
     | @THCons(_, _, rest) => let
@@ -184,7 +184,7 @@ fun th_append_at{n,m,c:nat | c < m; m <= TAB_HISTORY_MAX; n < TABS_MAX} .<n>. (
             ()
         end
 
-fun th_add_last{n:nat}(hl: TabHists(n), path: !Buf, sc: DocY, caret: int): TabHistList =
+fn th_add_last{n:nat}(hl: TabHists(n), path: !Buf, sc: DocY, caret: int):<1> TabHistList =
     if tab_hist_len(hl) < TABS_MAX then let
         var l = hl
         val () = th_append_at(l, HECons(th_clone_buf(path), sc, caret, HENil()), 0)
@@ -198,7 +198,7 @@ implement tab_hist_add(hl, path, sc, caret) = th_add_last(hl, path, sc, caret)
 fun th_drop_at{n,i:nat} .<n>. (
     hl: &TabHists(n) >> [m:nat | m <= n] TabHists(m),
     idx: int(i)
-): void =
+):<1> void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, c, rest) =>
@@ -231,7 +231,7 @@ end
 fun th_detach_at{n,i:nat} .<n>. (
     hl: &TabHists(n) >> TabHists(n - j),
     i: int(i)
-): #[j:nat | j <= 1; j <= n] TabHists(j) =
+):<!wrt> #[j:nat | j <= 1; j <= n] TabHists(j) =
     case+ hl of
     | THNil() => THNil()
     | @THCons(es, c, rest) =>
@@ -255,7 +255,7 @@ fun th_insert_at{n,k,i:nat | k <= 1; n + k <= TABS_MAX} .<n>. (
     hl: &TabHists(n) >> TabHists(n + k),
     i: int(i),
     one: TabHists(k)
-): void =
+):<1> void =
     if i = 0 then (
         case+ one of
         | ~THNil() => ()
@@ -277,7 +277,7 @@ fun th_insert_at{n,k,i:nat | k <= 1; n + k <= TABS_MAX} .<n>. (
             end
 
 (* A tab number parsed against the n histories there are: ~1 outside them. *)
-fn ix_below{n:nat}(n: int(n), x: int): [k:int | ~1 <= k; k < n] int(k) = let
+fn ix_below{n:nat}(n: int(n), x: int):<> [k:int | ~1 <= k; k < n] int(k) = let
     val k = tab_ix(x)
 in
     if k < 0 then ~1 else if k < n then k else ~1
@@ -307,7 +307,7 @@ implement tab_hist_move(hl, from_i, to_i) =
 fun th_clone_at{n,i:nat | n < TABS_MAX} .<n>. (
     hl: &TabHists(n) >> [m:nat | m <= n + 1] TabHists(m),
     idx: int(i)
-): void =
+):<1> void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, c, rest) =>
@@ -323,7 +323,7 @@ fun th_clone_at{n,i:nat | n < TABS_MAX} .<n>. (
             ()
         end
 
-fun th_clone_last{n:nat}(hl: TabHists(n), idx: int): TabHistList = let
+fn th_clone_last{n:nat}(hl: TabHists(n), idx: int):<1> TabHistList = let
     val i = tab_ix(idx)
 in
     if i < 0 then
@@ -344,7 +344,7 @@ implement tab_hist_clone(hl, idx) = th_clone_last(hl, idx)
 fun th_sync_at{n,m:nat} .<n>. (
     hl: &TabHists(m) >> [k:nat | k <= n] TabHists(k),
     ts: !TabList(n)
-): void =
+):<1> void =
     case+ ts of
     | TNil() => let
             val () = tab_hist_free(hl)
@@ -380,7 +380,7 @@ in
     l
 end
 
-fun th_can_back_m{n,i:nat} .<n>. (hl: !TabHists(n), idx: int(i)): bool =
+fun th_can_back_m{n,i:nat} .<n>. (hl: !TabHists(n), idx: int(i)):<> bool =
     case+ hl of
     | THNil() => false
     | THCons(_, c, rest) =>
@@ -396,7 +396,7 @@ in
 end
 
 (* The cursor is on an entry with another after it. *)
-fun th_can_fwd_m{n,i:nat} .<n>. (hl: !TabHists(n), idx: int(i)): bool =
+fun th_can_fwd_m{n,i:nat} .<n>. (hl: !TabHists(n), idx: int(i)):<> bool =
     case+ hl of
     | THNil() => false
     | THCons(es, c, rest) =>
@@ -414,7 +414,7 @@ end
 (* The entry at the cursor takes the position being left, the entries after it go, and the next
    place is put after it with the cursor on it; the oldest entry goes when there would be
    more than MAX_TAB_HISTORY_ENTRIES. A tab that was empty only becomes the next place. *)
-fun he_push_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}(
+fn he_push_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}(
     es: &HistEntries(m) >> HistEntries(m2),
     cur: &int(c) >> int(c2),
     cur_p: !Buf,
@@ -423,7 +423,7 @@ fun he_push_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}(
     next_p: !Buf,
     next_sc: DocY,
     next_c: int
-): #[m2,c2:nat | c2 < m2; m2 <= TAB_HISTORY_MAX] void =
+):<1> #[m2,c2:nat | c2 < m2; m2 <= TAB_HISTORY_MAX] void =
     if cur = 0 andalso ieq(buf_len(cur_p), 0) then let
         val () = he_free(es)
         val () = es := HECons(th_clone_buf(next_p), next_sc, next_c, HENil())
@@ -454,7 +454,7 @@ fun th_push_at{n,i:nat} .<n>. (
     np: !Buf,
     nsc: DocY,
     nc: int
-): void =
+):<1> void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, c, rest) =>
@@ -484,7 +484,7 @@ end
 
 (* The cursor moved by dir when there is an entry there (ok): the entry left takes the position
    (cp, csc, cc), the one reached is read out. The cursor as it was otherwise. *)
-fun he_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}{d:int | d == ~1 || d == 1}(
+fn he_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}{d:int | d == ~1 || d == 1}(
     es: &HistEntries(m) >> _,
     cur: int(c),
     dir: int(d),
@@ -495,7 +495,7 @@ fun he_step{m,c:nat | c < m; m <= TAB_HISTORY_MAX}{d:int | d == ~1 || d == 1}(
     out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
-): [k:nat | k < m] int(k) = let
+):<1> [k:nat | k < m] int(k) = let
     val target = cur + dir
 in
     if target < 0 then
@@ -522,7 +522,7 @@ fun th_step_at{n,i:nat}{d:int | d == ~1 || d == 1} .<n>. (
     out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
-): void =
+):<1> void =
     case+ hl of
     | THNil() => ok := false
     | @THCons(es, c, rest) =>
@@ -538,7 +538,7 @@ fun th_step_at{n,i:nat}{d:int | d == ~1 || d == 1} .<n>. (
             ()
         end
 
-fun th_step{d:int | d == ~1 || d == 1}(
+fn th_step{d:int | d == ~1 || d == 1}(
     hl: TabHistList,
     idx: int,
     dir: int(d),
@@ -549,7 +549,7 @@ fun th_step{d:int | d == ~1 || d == 1}(
     out_sc: &DocY >> _,
     out_c: &int >> _,
     ok: &bool >> _
-): TabHistList = let
+):<1> TabHistList = let
     val i = tab_ix(idx)
 in
     if i >= 0 then let
@@ -575,7 +575,7 @@ in
     @(hl2, ok)
 end
 
-fun he_rename_one(p: Buf, old_p: !Buf, new_p: !Buf): Buf = let
+fn he_rename_one(p: Buf, old_p: !Buf, new_p: !Buf):<1> Buf = let
     val tail = tab_path_tail(p, old_p)
 in
     if tail < 0 then
@@ -588,7 +588,7 @@ in
     end
 end
 
-fun he_rename_at{n:nat} .<n>. (es: &HistEntries(n) >> _, old_p: !Buf, new_p: !Buf): void =
+fun he_rename_at{n:nat} .<n>. (es: &HistEntries(n) >> _, old_p: !Buf, new_p: !Buf):<1> void =
     case+ es of
     | HENil() => ()
     | @HECons(p, _, _, rest) => let
@@ -599,7 +599,7 @@ fun he_rename_at{n:nat} .<n>. (es: &HistEntries(n) >> _, old_p: !Buf, new_p: !Bu
             ()
         end
 
-fun th_rename_at{n:nat} .<n>. (hl: &TabHists(n) >> _, old_p: !Buf, new_p: !Buf): void =
+fun th_rename_at{n:nat} .<n>. (hl: &TabHists(n) >> _, old_p: !Buf, new_p: !Buf):<1> void =
     case+ hl of
     | THNil() => ()
     | @THCons(es, _, rest) => let
