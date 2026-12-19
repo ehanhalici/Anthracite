@@ -6,4 +6,3 @@
 # Print the current counts: c_arith.py --build-dir build --freeze
 
 [checked_calls]
-"src/ingress" = 2
