@@ -6,7 +6,7 @@ fun capture_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     snapshot: !BufN(c),
     nn: int(n),
     i: int(i)
-): void =
+):<!ntm,!wrt> void =
     if i < nn then let
         val () = bufn_set32(snapshot, i, doc_node_aux_at(d, i))
     in
@@ -19,7 +19,7 @@ fun restore_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     snapshot: !BufN(c),
     nn: int(n),
     i: int(i)
-): void =
+):<!ntm,!wrt> void =
     if i < nn then let
         val () = node_put_at(d, i, 10, bufn_get32(snapshot, i))
     in
@@ -27,7 +27,7 @@ fun restore_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     end else
         ()
 
-fun geometry_snapshot{n,t:nat}(d: !DocOf(n, t), nn: int(n)): BufN(4 * n + 4) = let
+fun geometry_snapshot{n,t:nat}(d: !DocOf(n, t), nn: int(n)):<1> BufN(4 * n + 4) = let
     val snapshot = bufn_make{4 * n + 4}(4 * nn + 4)
     val () = capture_geometry_nodes(d, snapshot, nn, 0)
 in
@@ -56,7 +56,7 @@ fun geometry_install{nD1,tD1:nat}(
     layout: Buf,
     visual: Option_vt(VisualRows),
     version: DocCounter
-): void = let
+):<1> void = let
     val+ @DOC(s) = d
     val old_layout = s.lay
     val old_visual = s.visual
@@ -110,7 +110,7 @@ in
         end
 end
 
-fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)): MemBytes =
+fun visual_geometry_bytes{b:bool}(visual: !option_vt(VisualRows, b)):<1> MemBytes =
     case+ visual of
     | None_vt() => 0LL
     | Some_vt(rows) => let

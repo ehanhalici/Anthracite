@@ -12,12 +12,12 @@ staload "flag.sats"
 
 (* The walks below stay inside [0, l) with l <= t (the text length): a limit past
    the end of the text is the end of the text. *)
-fun byte_at{n,t:nat}{o,l,r:nat | o < l; l <= t}(
+fn byte_at{n,t:nat}{o,l,r:nat | o < l; l <= t}(
     d: !DocOf(n, t),
     l: int(l),
     offset: int(o),
     relative: int(r)
-): [v:nat | v < 256] int(v) = let
+):<!ntm> [v:nat | v < 256] int(v) = let
     prval () = doc_bounds(d)
 in
     if relative < l - offset then
@@ -30,7 +30,7 @@ fun next{n,t:nat}{o,l:nat | o < l; l <= t}(
     d: !DocOf(n, t),
     offset: int(o),
     l: int(l)
-): [k:int | o < k; k <= l] int(k) = let
+):<!ntm> [k:int | o < k; k <= l] int(k) = let
     val [a:int] size = utf8_window_size(l, offset)
     val window: Utf8WindowOf(a) = @{
         available = size,
@@ -58,7 +58,7 @@ fn tail_byte{n,t:nat}{o,a,k:nat | o <= t; a <= o}(
     offset: int(o),
     size: int(a),
     k: int(k)
-): [v:nat | v < 256] int(v) =
+):<!ntm> [v:nat | v < 256] int(v) =
     if k > size then
         0
     else if k >= 1 then
@@ -91,7 +91,7 @@ fun advance{n,t:nat}{l,p,k:nat | p <= l; l <= t; k <= p} .<l-p>. (
     p: int(p),
     k: int(k),
     count: int
-): [r:nat | p <= r; r <= l] int(r) = let
+):<1> [r:nat | p <= r; r <= l] int(r) = let
     prval () = doc_bounds(d)
 in
     if ige(k, count) then
@@ -110,7 +110,7 @@ fun count{n,t:nat}{s,l,p,c:nat | s <= p; p <= l; l <= t; c <= p - s} .<l-p>. (
     l: int(l),
     p: int(p),
     total: int(c)
-): [r:nat | r <= l - s] int(r) = let
+):<!ntm> [r:nat | r <= l - s] int(r) = let
     prval () = doc_bounds(d)
 in
     if p < l then
@@ -141,7 +141,7 @@ fun reveal_loop{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     off: int
-): void =
+):<1> void =
     if i >= n then
         ()
     else let

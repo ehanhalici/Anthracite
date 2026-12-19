@@ -1,5 +1,5 @@
 (* A buffer of at least want bytes that begins with the bytes of the layout table. *)
-fun layout_grown{k:pos}(lay: &Buf >> Buf, want: int(k)): Buf = let
+fun layout_grown{k:pos}(lay: &Buf >> Buf, want: int(k)):<1> Buf = let
     var fresh = buf_make(want)
     val () = buf_index_var(lay)
     val () = buf_index_var(fresh)
@@ -12,7 +12,7 @@ in
     fresh
 end
 
-fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)): void =
+fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)):<1> void =
     case+ d of
     | @DOC(s) => let
             val cap = buf_cap(s.lay)
@@ -34,7 +34,7 @@ fun ensure_layout_capacity{nD1,tD1:nat}{k:nat}(d: !DocOf(nD1, tD1), need: int(k)
    count, which is the table's logical length / 4) has no start: 0, as the
    interface documents. The word is read under 4*i + 4 <= the logical length,
    which the owner type bounds by the capacity. *)
-fun line_word_in{c:nat}(lines: !BufN(c), i: int): Sz = let
+fun line_word_in{c:nat}(lines: !BufN(c), i: int):<1> Sz = let
     val m = bufn_len(lines)
     val [k:int] k = airlock_int(i)
 in
@@ -89,9 +89,9 @@ implement doc_line_extent(d, i) =
 
 (* Line start words: word_store grows the table to hold word ln (a no-op when it
    already does) and rejects a negative ln visibly. *)
-fun lines_put(lines: &Buf >> Buf, ln: int, off: int): void = word_store(lines, ln, off)
+fun lines_put(lines: &Buf >> Buf, ln: int, off: int):<1> void = word_store(lines, ln, off)
 
-fun room_for_line{l:nat}(lines: &Buf >> Buf, ln: int(l)): void =
+fun room_for_line{l:nat}(lines: &Buf >> Buf, ln: int(l)):<1> void =
     if ln < DOC_LINE_LIMIT then let
         val need = arith_mul(arith_add(ln, 1), 4)
     in
@@ -103,7 +103,7 @@ fun room_for_line{l:nat}(lines: &Buf >> Buf, ln: int(l)): void =
         (* The table of that many lines is past SZ_MAX bytes: mem refuses the request. *)
         buf_resize(lines, 1073741824)
 
-fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int): void = let
+fun store_line_start{l:nat}(lines: &Buf >> Buf, ln: int(l), off: int):<1> void = let
     val () = room_for_line(lines, ln)
     val () = lines_put(lines, ln, off)
 in
@@ -134,7 +134,7 @@ fun rebuild_phys_left
     to: int(e),
     base: int(b),
     ln: int(ln)
-): [r:nat | r <= ln + e - f] int(r) = let
+):<1> [r:nat | r <= ln + e - f] int(r) = let
     val r = buf_find_byte(gap, from, to, 10)
 in
     if r < 0 then
@@ -154,7 +154,7 @@ fun rebuild_scan{lo,hi,t:nat | lo <= hi; lo <= t; t + hi - lo <= SZ_MAX}(
     lo: int(lo),
     hi: int(hi),
     n: int(t)
-): [r:nat | r <= SZ_MAX + 1] int(r) = let
+):<1> [r:nat | r <= SZ_MAX + 1] int(r) = let
     val ln1 = rebuild_phys_left(lines, gap, 0, lo, 0, 1)
     val after = arith_add(hi, arith_sub(n, lo))
 in
@@ -164,7 +164,7 @@ end
 fun gap_rebuild_scan{t,lo:nat}(
     lines: &Buf >> _,
     g: !GapOf(t, lo)
-): [r:nat | r <= SZ_MAX + 1] int(r) =
+):<1> [r:nat | r <= SZ_MAX + 1] int(r) =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () = buf_unindex_var(b)
@@ -175,7 +175,7 @@ fun gap_rebuild_scan{t,lo:nat}(
             ln
         end
 
-fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
+fun rebuild_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
     case+ d of
     | @DOC(s) => let
             val () =
@@ -204,7 +204,7 @@ fun line_bsearch_left
     lo: int(lo),
     hi: int(hi),
     best: int(b)
-): [r:nat | r == 0 || r <= hi] int(r) =
+):<1> [r:nat | r == 0 || r <= hi] int(r) =
     if lo > hi then
         best
     else let
@@ -223,7 +223,7 @@ fun line_of_n{nD1,tD1:nat}{nl:nat | nl <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     n: int(nl),
     off: int
-): [l:nat | l == 0 || l < nl] int(l) =
+):<1> [l:nat | l == 0 || l < nl] int(l) =
     if n <= 1 then
         0
     else if ile(off, 0) then
@@ -239,7 +239,7 @@ fun line_forward{nD1,tD1:nat}{l,nl:nat | l < nl; nl <= DOC_LINE_MAX} .<nl-l>. (
     n: int(nl),
     line: int(l),
     off: int
-): [r:nat | r < nl] int(r) = let
+):<1> [r:nat | r < nl] int(r) = let
     val next = arith_add(line, 1)
 in
     if next >= n then
@@ -268,7 +268,7 @@ in
         line_forward(d, n, l, off)
 end
 
-fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =
+fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = word_store(s.lines, i, off)
@@ -276,7 +276,7 @@ fun d_line_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int, off: int): void =
             fold@(d)
         end
 
-fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
+fun d_lines_replace{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = buf_free(s.lines)
@@ -291,7 +291,7 @@ fun find_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
     at: int,
     cur: int(c),
     n: int(nl)
-): [r:nat | r <= nl] int(r) =
+):<1> [r:nat | r <= nl] int(r) =
     if cur >= n then
         n
     else if ile(doc_line_start(d, cur), at) then
@@ -305,7 +305,7 @@ fun find_tail_line{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>.
     max_del: int,
     cur: int(c),
     n: int(nl)
-): [r:nat | c <= r; r <= nl] int(r) =
+):<1> [r:nat | c <= r; r <= nl] int(r) =
     if cur >= n then
         n
     else if ile(doc_line_start(d, cur), max_del) then

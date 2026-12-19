@@ -1,10 +1,10 @@
-fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+fun span_covered{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
     prval () = doc_bounds(d)
 in
     span_covered_from(d, 0, doc_text_len(d))
 end
 
-fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
     (
         if ieq(doc_text_len(d), 5)
             andalso ieq(eqb(d, 0, 97), 1)
@@ -19,7 +19,7 @@ fun mid_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             0
     )
 
-fun selftest_delete_mid(): int = let
+fun selftest_delete_mid():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
@@ -37,7 +37,7 @@ in
     ok
 end
 
-fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
     (
         if ieq(doc_text_len(d), 5)
             andalso ieq(eqb(d, 0, 97), 1)
@@ -52,7 +52,7 @@ fun tail_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             0
     )
 
-fun selftest_delete_tail(): int = let
+fun selftest_delete_tail():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_caret_step(d, move_by(StepLeft))
@@ -68,7 +68,7 @@ in
     ok
 end
 
-fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
     (
         if ieq(doc_text_len(d), 4)
             andalso ieq(eqb(d, 0, 97), 1)
@@ -82,7 +82,7 @@ fun utf_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             0
     )
 
-fun selftest_delete_utf(): int = let
+fun selftest_delete_utf():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abğde")
     val () = doc_set_caret_move(d, 2)
@@ -98,7 +98,7 @@ in
     ok
 end
 
-fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int =
     (
         if ieq(doc_text_len(d), 4)
             andalso ieq(eqb(d, 0, 97), 1)
@@ -112,7 +112,7 @@ fun twice_bytes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             0
     )
 
-fun selftest_delete_twice(): int = let
+fun selftest_delete_twice():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "abcdef")
     val () = doc_set_caret_move(d, 3)
@@ -129,7 +129,7 @@ in
     ok
 end
 
-fun selftest_delete_part(): int = let
+fun selftest_delete_part():<1> int = let
     val mid = selftest_delete_mid()
     val tail = selftest_delete_tail()
     val utf = selftest_delete_utf()
@@ -149,7 +149,7 @@ fun find_kind_node_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     k: NodeKind,
     i: int(i),
     nn: int(n)
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_kind(doc_node_kind_at(d, i), k) then
@@ -161,7 +161,7 @@ fun find_kind_node{n,t:nat}(
     d: !DocOf(n, t),
     k: NodeKind,
     i0: int
-): [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
+):<1> [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
     prval () = doc_bounds(d)
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
@@ -179,7 +179,7 @@ fun find_heading_by_hashes_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     hcount: int,
     i: int(i),
     nn: int(n)
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_heading(doc_node_kind_at(d, i)) andalso ieq(doc_node_aux_at(d, i), hcount) then
@@ -191,7 +191,7 @@ fun find_heading_by_hashes{n,t:nat}(
     d: !DocOf(n, t),
     hcount: int,
     i0: int
-): [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
+):<1> [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) = let
     prval () = doc_bounds(d)
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
@@ -205,17 +205,17 @@ in
 end
 
 (* Is node i in the table and in fold state want? A node outside the table is in no state. *)
-fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle): bool =
+fun node_collapsed_is{n,t:nat}(d: !DocOf(n, t), i: int, want: Toggle):<1> bool =
     case+ node_ix(doc_node_count(d), i) of
     | @{found = true, at = k} => ieq(toggle_int(doc_node_collapsed_at(d, k)), toggle_int(want))
     | @{found = false, at = _} => false
 
-fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int): Option_vt(Sz) =
+fun node_start_of{n,t:nat}(d: !DocOf(n, t), i: int):<1> Option_vt(Sz) =
     case+ node_ix(doc_node_count(d), i) of
     | @{found = true, at = k} => Some_vt(doc_stored_size("node_start", doc_node_start_at(d, k)))
     | @{found = false, at = _} => None_vt()
 
-fun selftest_check_head_preserve(): int = let
+fun selftest_check_head_preserve():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n### H3\nText 3\n# Next\nEnd\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -240,7 +240,7 @@ in
     if ok then 1 else 0
 end
 
-fun selftest_check_list_leaf(): int = let
+fun selftest_check_list_leaf():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "- Parent\n  - Child\n- Sibling Leaf\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -287,7 +287,7 @@ in
     ok
 end
 
-fun selftest_check_delimited(): int = let
+fun selftest_check_delimited():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "```rust\nfn main() {}\n```\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -324,7 +324,7 @@ in
     ok
 end
 
-fun selftest_check_deep_toggle(): int = let
+fun selftest_check_deep_toggle():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nText 1\n## H2\nText 2\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -352,7 +352,7 @@ in
     ok
 end
 
-fun selftest_check_edit_shift(): int = let
+fun selftest_check_edit_shift():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# Top\nTop Content\n## Target\nTarget Body\n")
     (* Stamps the fold state the check reads; the height is unused. *)
@@ -384,7 +384,7 @@ in
     ok
 end
 
-fun selftest_folding_model(): int = let
+fun selftest_folding_model():<1> int = let
     val p_ok = selftest_check_head_preserve()
     val l_ok = selftest_check_list_leaf()
     val d_ok = selftest_check_delimited()

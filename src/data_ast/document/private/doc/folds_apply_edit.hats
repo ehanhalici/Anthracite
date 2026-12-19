@@ -10,9 +10,9 @@ implement folds_apply_edit(d, at, del_bytes, ins_bytes) =
             fold@(d)
         end
 
-fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = d_folds_clear(d)
+fun fold_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = d_folds_clear(d)
 
-fun d_lo{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fn d_lo{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int =
     case+ d of
     | @DOC(s) => let
             val n = gap_lo(s.gap)
@@ -21,7 +21,7 @@ fun d_lo{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             n
         end
 
-fun d_hi{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
+fn d_hi{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int =
     case+ d of
     | @DOC(s) => let
             val n = gap_hi(s.gap)
@@ -30,7 +30,7 @@ fun d_hi{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int =
             n
         end
 
-fun d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int(tD1) =
+fn d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> int(tD1) =
     case+ d of
     | @DOC(s) => let
             val n = gap_len(s.gap)
@@ -39,7 +39,7 @@ fun d_len{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int(tD1) =
             n
         end
 
-fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [c:nat | c <= tD1] int(c) =
+fn d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [c:nat | c <= tD1] int(c) =
     case+ d of
     | @DOC(s) => let
             val c = s.caret
@@ -48,7 +48,7 @@ fun d_caret{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [c:nat | c <= tD1] int(c) =
             c
         end
 
-fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [a:nat | a <= tD1] int(a) =
+fn d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [a:nat | a <= tD1] int(a) =
     case+ d of
     | @DOC(s) => let
             val a = s.anchor
@@ -58,7 +58,7 @@ fun d_anchor{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [a:nat | a <= tD1] int(a) =
         end
 
 (* The counts are the logical lengths of their tables (see lines_buf_make). *)
-fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(n) =
+fn d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [n:nat | n <= DOC_LINE_MAX] int(n) =
     case+ d of
     | @DOC(s) => let
             val () = buf_index_var(s.lines)
@@ -69,7 +69,7 @@ fun d_nlines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_LINE_MAX] int(
             l / 4
         end
 
-fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(n) =
+fn d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [n:nat | n <= DOC_NODE_MAX] int(n) =
     case+ d of
     | @DOC(s) => let
             prval () = nodes_bounds(s.nodes)
@@ -79,7 +79,7 @@ fun d_nnodes{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [n:nat | n <= DOC_NODE_MAX] int(
             n
         end
 
-fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Sz =
+fn d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> Sz =
     case+ d of
     | @DOC(s) => let
             val v = s.span
@@ -88,7 +88,7 @@ fun d_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Sz =
             v
         end
 
-fun d_set_caret{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)): void =
+fun d_set_caret{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.caret := c
@@ -96,7 +96,7 @@ fun d_set_caret{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)): 
             fold@(d)
         end
 
-fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)): void =
+fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.anchor := a
@@ -108,10 +108,10 @@ fun d_set_anchor{nD1,tD1:nat}{a:nat | a <= tD1}(d: !DocOf(nD1, tD1), a: int(a)):
    were stored before; the length stays within the capacity). *)
 (* A line count is the table's length / 4: a length outside the capacity is
    reported, never stored. *)
-fun lines_outside_capacity(): void =
+fun lines_outside_capacity():<1> void =
     println!("event=lines_length status=failed reason=outside_capacity")
 
-fun lines_len_set{v:nat}(lines: !Buf, v: int(v)): void =
+fun lines_len_set{v:nat}(lines: !Buf, v: int(v)):<1> void =
     if v <= DOC_LINE_LIMIT then let
         val fitted = buf_set_len_checked(lines, arith_mul(v, 4))
     in
@@ -119,7 +119,7 @@ fun lines_len_set{v:nat}(lines: !Buf, v: int(v)): void =
     end else
         lines_outside_capacity()
 
-fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)): void =
+fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = lines_len_set(s.lines, v)
@@ -127,7 +127,7 @@ fun d_set_nlines{nD1,tD1:nat}{v:nat}(d: !DocOf(nD1, tD1), v: int(v)): void =
             fold@(d)
         end
 
-fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz): void =
+fun d_set_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), v: Sz):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.span := v
@@ -167,7 +167,7 @@ implement doc_set_span_from(d, v) =
             fold@(d)
         end
 
-fun take_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Hist =
+fun take_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> Hist =
     case+ d of
     | @DOC(s) => let
             val h = s.uhist
@@ -177,7 +177,7 @@ fun take_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Hist =
             h
         end
 
-fun put_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
+fun put_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist):<1> void =
     case+ d of
     | @DOC(s) => let
             val old = s.uhist
@@ -187,7 +187,7 @@ fun put_uhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
             hist_free(old)
         end
 
-fun take_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Hist =
+fun take_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> Hist =
     case+ d of
     | @DOC(s) => let
             val h = s.rhist
@@ -197,7 +197,7 @@ fun take_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Hist =
             h
         end
 
-fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist): void =
+fun put_rhist{nD1,tD1:nat}(d: !DocOf(nD1, tD1), h: Hist):<1> void =
     case+ d of
     | @DOC(s) => let
             val old = s.rhist
@@ -234,7 +234,7 @@ implement doc_byte_at(d, p) =
 
 (* Move the gap to a position of the text. The text length is kept, so the owner keeps its
    type. *)
-fun gap_move{nD1,tD1:nat}{p:nat | p <= tD1}(d: !DocOf(nD1, tD1), at: int(p)): void =
+fun gap_move{nD1,tD1:nat}{p:nat | p <= tD1}(d: !DocOf(nD1, tD1), at: int(p)):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = gap_move_to(s.gap, at)

@@ -6,7 +6,7 @@
    version records nothing, which breaks the run and forces a full layout. *)
 
 (* The folded lines before an edit: a copy of the hidden-line table. *)
-fun edit_hidden_copy{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
+fun edit_hidden_copy{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Buf =
     case+ d of
     | @DOC(s) => let
             val copy = buf_clone(s.hidden, 0)
@@ -15,7 +15,7 @@ fun edit_hidden_copy{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
             copy
         end
 
-fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf): bool =
+fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf):<1> bool =
     case+ d of
     | @DOC(s) => let
             val n = buf_len(s.hidden)
@@ -28,14 +28,19 @@ fun edit_hidden_kept{nD1,tD1:nat}(d: !DocOf(nD1, tD1), before: !Buf): bool =
 (* The lines of the span the last parse covered. Every node outside it was copied unchanged: the
    reparse starts one top-level block before the edit (step_back_top, for setext underlines) and
    stops at a top-level block boundary, so no node reaches across either end of the span. *)
-fun edit_parsed_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): @(DocLine, DocLine) = let
+fun edit_parsed_lines{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> @(DocLine, DocLine) = let
     val from = doc_span_from(d)
 in
     @(doc_line_of(d, from), doc_line_of(d, arith_add(from, doc_span(d))))
 end
 
 (* The edit made version ver of ver - 1: it extends the run that ended at ver - 1, or starts one. *)
-fun edit_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: DocLine, last: DocLine, kept: bool): void =
+fun edit_record{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    first: DocLine,
+    last: DocLine,
+    kept: bool
+):<1> void =
     case+ d of
     | @DOC(s) => let
             val previous = arith_sub(s.ver, 1)
@@ -57,7 +62,12 @@ fun edit_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: DocLine, last: DocLine,
 
 (* After the reparse and the foldability of an edit: lines0 / nodes0 / hidden0 are the line
    count, node count and folded lines from before it. *)
-fun edit_note{nD1,tD1:nat}(d: !DocOf(nD1, tD1), lines0: int, nodes0: int, hidden0: Buf): void = let
+fun edit_note{nD1,tD1:nat}(
+    d: !DocOf(nD1, tD1),
+    lines0: int,
+    nodes0: int,
+    hidden0: Buf
+):<1> void = let
     val kept =
         ieq(lines0, d_nlines(d))
             andalso ieq(nodes0, doc_node_count(d))

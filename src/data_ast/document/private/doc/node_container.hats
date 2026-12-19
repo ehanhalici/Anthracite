@@ -5,7 +5,7 @@ fun ancestor_list_line{n,t:nat}{i:nat | i < n} .<i>. (
     d: !DocOf(n, t),
     i: int(i),
     line: int
-): bool = let
+):<1> bool = let
     val p = doc_node_parent_at(d, i)
 in
     if p < 0 then
@@ -18,7 +18,7 @@ in
         false
 end
 
-fun ancestor_quoted{n,t:nat}{i:nat | i < n} .<i>. (d: !DocOf(n, t), i: int(i)): bool = let
+fun ancestor_quoted{n,t:nat}{i:nat | i < n} .<i>. (d: !DocOf(n, t), i: int(i)):<1> bool = let
     val p = doc_node_parent_at(d, i)
 in
     if p < 0 then

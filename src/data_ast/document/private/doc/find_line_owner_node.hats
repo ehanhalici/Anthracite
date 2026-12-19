@@ -10,7 +10,7 @@ fun find_line_owner_node_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
     nn: int(n),
     best_i: int,
     best_r: int
-): int =
+):<1> int =
     if i >= nn then let
         val () = cursor := i
     in
@@ -54,7 +54,7 @@ fun find_line_owner_node{n,t:nat}(
     nn: int(n),
     best_i: int,
     best_r: int
-): int = let
+):<1> int = let
     val [i:int] i = airlock_int(cursor)
 in
     if i < 0 then
@@ -65,7 +65,7 @@ in
         best_i
 end
 
-fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n)): void =
+fun stamp_one_region_node{n,t:nat}(d: !DocOf(n, t), off: int, ni: int, nn: int(n)):<1> void =
     case+ node_ix(nn, ni) of
     | @{found = false, at = _} => ()
     | @{found = true, at = k} => let
@@ -93,7 +93,7 @@ fun stamp_regions{n,t:nat}{k,nr:nat | k <= nr} .<k>. (
     lcur: &int >> _,
     last_line: int,
     last_node: int
-): void =
+):<1> void =
     if k > 0 then (
         case+ doc_region_row(d, arith_sub(nreg, k)) of
         | ~Some_vt(row) => let
@@ -111,7 +111,11 @@ fun stamp_regions{n,t:nat}{k,nr:nat | k <= nr} .<k>. (
     ) else
         ()
 
-fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), line: int): void = let
+fun sync_one_node_hidden{n,t:nat}{i:nat | i < n}(
+    d: !DocOf(n, t),
+    i: int(i),
+    line: int
+):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
     if ieq(hid, 1) then let
@@ -128,7 +132,7 @@ fun sync_nodes_hidden_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     i: int(i),
     nn: int(n),
     line: int
-): void =
+):<1> void =
     if i >= nn then
         ()
     else let
@@ -156,11 +160,11 @@ in
     d_fold_stamp(d)
 end
 
-fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void = doc_compute_foldability(d)
+fun fold_apply{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void = doc_compute_foldability(d)
 
 (* A block keeps its stored height (math at least its minimum); a text node is its lines times
    the line height, a document coordinate (at most t + 1 lines, docpx_rows). *)
-fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: PxSumNat): DocPx = let
+fun node_height{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), lh: PxSumNat):<1> DocPx = let
     val k = doc_node_kind_at(d, i)
     prval () = doc_bounds(d)
     val lines = count_nl(d, doc_node_start_at(d, i), doc_node_end_at(d, i))
@@ -196,7 +200,7 @@ fun apply_one_node_vis{n,t:nat}{i:nat | i < n}(
     i: int(i),
     lh: PxSumNat,
     line: int
-): void = let
+):<1> void = let
     val hid = doc_is_line_hidden(d, line)
 in
     if ieq(hid, 1) then let
@@ -218,7 +222,7 @@ fun apply_nodes_vis_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     nn: int(n),
     lh: PxSumNat,
     line: int
-): void =
+):<1> void =
     if i >= nn then
         ()
     else let
@@ -248,7 +252,7 @@ fun apply_nodes_vis_in{n,t:nat}{i:nat | i <= n} .<n-i>. (
     from: int,
     upto: int,
     line: int
-): void =
+):<1> void =
     if i >= nn then
         ()
     else let

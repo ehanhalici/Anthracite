@@ -1,5 +1,5 @@
 (* nlines caret motions: the motions left are the measure. *)
-fun page_down_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+fun page_down_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
     if k > 0 then let
         val () = doc_down_select(d)
     in
@@ -30,7 +30,7 @@ implement doc_saved(a) =
 
 (* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
    64 spare, and at least 256. *)
-fun gap_want(want: Sz): [w:nat] int(w) = let
+fn gap_want(want: Sz):<> [w:nat] int(w) = let
     val room = arith_add(want, 64)
 in
     if room > 256 then room else 256
@@ -38,7 +38,7 @@ end
 
 (* An empty text with room for n bytes (and the gap that follows it); the caret and the anchor
    are at its start. *)
-fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz): void =
+fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz):<1> void =
     case+ d of
     | @DOC(s) => let
             val w = gap_want(want)
@@ -51,7 +51,7 @@ fun doc_gap_reset{nn,tt:nat}(d: &DocOf(nn, tt) >> DocOf(nn, 0), want: Sz): void 
             fold@(d)
         end
 
-fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+fun replace_all_raw{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val () = doc_gap_reset(d, n)
     val () = d_set_nlines(d, 1)
     val () = d_line_set(d, 0, 0)
@@ -71,7 +71,7 @@ fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i)
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -84,10 +84,10 @@ fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
         fold_closed_callouts(d, n, i + 1)
     end
 
-fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)): void =
+fun fold_closed_callouts_all{n,t:nat}(d: !DocOf(n, t)):<1> void =
     fold_closed_callouts(d, doc_node_count(d), 0)
 
-fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+fun replace_all{k:nat | k <= SZ_MAX}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val () = put_uhist(d, HNil())
     val () = put_rhist(d, HNil())
     val () = fold_clear(d)
@@ -97,7 +97,7 @@ in
     fold_apply(d)
 end
 
-fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: int): void = let
+fun restore_snapshot(d: &Doc >> Doc, snap_b: Buf, snap_c: int):<1> void = let
     val sn = buf_len(snap_b)
     val () = replace_all_raw(d, snap_b, sn)
     val () = doc_set_caret_move(d, snap_c)
@@ -141,7 +141,7 @@ fun wrap_selection{nn,tt:nat}{a,b:nat | a < b; b <= tt}(
     plen: Sz,
     suf: string,
     suflen: Sz
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val slen = arith_sub(b, a)
     var sel_buf = buf_make(slen + 1)
@@ -170,7 +170,14 @@ in
     end
 end
 
-fun wrap_at_caret(d: &Doc >> Doc, a: Sz, pre: string, plen: Sz, suf: string, suflen: Sz): void = let
+fun wrap_at_caret(
+    d: &Doc >> Doc,
+    a: Sz,
+    pre: string,
+    plen: Sz,
+    suf: string,
+    suflen: Sz
+):<1> void = let
     val () = doc_insert_core_str(d, pre, plen)
     val () = doc_insert_core_str(d, suf, suflen)
     val mid = arith_add(a, plen)
@@ -178,7 +185,7 @@ in
     doc_set_caret_move(d, mid)
 end
 
-fun wrap_sized(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz): void = let
+fun wrap_sized(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz):<1> void = let
     prval () = doc_bounds(d)
     val sel = doc_selection(d)
 in
@@ -199,7 +206,7 @@ in
         | @{found = true, at = sl} => wrap_sized(d, pre, pl, suf, sl)
 end
 
-fun is_markdown_sized(path: string, plen: Sz): bool =
+fun is_markdown_sized(path: string, plen: Sz):<1> bool =
     if plen >= 3
         andalso c_str_byte(path, arith_sub(plen, 3)) = 46
         andalso (c_str_byte(path, arith_sub(plen, 2)) = 109
@@ -213,7 +220,7 @@ fun is_markdown_sized(path: string, plen: Sz): bool =
     else
         false
 
-fun is_markdown_path(path: string): bool =
+fun is_markdown_path(path: string):<1> bool =
     case+ text_ix(SZ_BOUND, c_strlen(path)) of
     | @{found = false, at = _} => false
     | @{found = true, at = plen} => is_markdown_sized(path, plen)
@@ -244,7 +251,7 @@ in
     buf_free(b)
 end
 
-fun install_note(d: &Doc >> Doc, path: string, note: NoteText): void = let
+fun install_note(d: &Doc >> Doc, path: string, note: NoteText):<1> void = let
     val+ ~NoteText(b) = note
     val () = doc_set_md(d, toggle_of(is_markdown_path(path)))
     val () = replace_all(d, b, buf_len(b))
@@ -262,7 +269,7 @@ end
 
 (* A missing, unreadable or invalid note leaves the document unchanged (false): an empty
    document saved over an existing file would destroy it. *)
-fun load_note_read(d: &Doc >> Doc, path: string, r: NoteRead): bool =
+fun load_note_read(d: &Doc >> Doc, path: string, r: NoteRead):<1> bool =
     case+ r of
     | ~NoteRead(note) => let
             val () = install_note(d, path, note)

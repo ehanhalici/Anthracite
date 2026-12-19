@@ -87,7 +87,7 @@ fun text_equals_from{n,t:nat}{i:nat | i <= t} .<t-i>. (
     t: int(t),
     b: !Buf,
     i: int(i)
-): bool =
+):<1> bool =
     if i >= t then
         true
     else if ine(doc_byte_at(d, i), buf_peek(b, i)) then
@@ -105,7 +105,7 @@ in
 end
 
 (* A fresh load: the shell has not yet looked at the note's unsaved copy. *)
-fun doc_disk_forget{n,t:nat}(d: !DocOf(n, t)): void = let
+fun doc_disk_forget{n,t:nat}(d: !DocOf(n, t)):<1> void = let
     val () = doc_set_base(d, buf_make(0))
     val () = doc_set_unsaved(d, 0LL)
     val () = doc_set_conflict(d, DocInSync)

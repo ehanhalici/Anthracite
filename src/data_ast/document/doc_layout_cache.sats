@@ -1,16 +1,16 @@
 staload "foundation/doc_pixel.sats"
 staload "data_ast/document/doc.sats"
 
-fun doc_layout_version{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v)
+fun doc_layout_version{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm> [v:nat] int(v)
 fun doc_layout_cache_match{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     version: int,
     key: int,
     mode: int
-): bool
+):<1> bool
 (* The cached pixel height and wrap width, as doc_layout_cache_keep wrote them (0 before the first
    store). *)
-fun doc_layout_cache_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): DocPx
+fun doc_layout_cache_extent{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocPx
 fun doc_layout_cache_keep{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     version: int,
@@ -18,8 +18,8 @@ fun doc_layout_cache_keep{nD1,tD1:nat}(
     height: DocPx,
     mode: int,
     wrap: int
-): void
-fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [w:nat] int(w)
+):<1> void
+fun doc_layout_cached_wrap{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [w:nat] int(w)
 
 (* Visual rows of lines [first,last] changed without a document edit: the next
    doc_layout_mode with a matching key re-lays out from there instead of fully. *)
@@ -34,6 +34,6 @@ typedef DocLayoutEdited = @{
     last = DocLine
 }
 
-fun doc_layout_edited{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): DocLayoutEdited
-fun doc_layout_mark_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: int, last: int): void
-fun doc_layout_dirty_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): @(int, int)
+fun doc_layout_edited{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocLayoutEdited
+fun doc_layout_mark_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1), first: int, last: int):<1> void
+fun doc_layout_dirty_rows{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> @(int, int)

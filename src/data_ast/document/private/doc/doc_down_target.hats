@@ -1,4 +1,4 @@
-fun doc_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+fun doc_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     prval () = doc_bounds(d)
     val c = d_caret(d)
     val line = doc_line_of(d, c)
@@ -27,7 +27,7 @@ implement doc_down_move(d) = caret_move_to(d, doc_down_target(d))
 implement doc_down_select(d) = d_set_caret(d, doc_down_target(d))
 
 (* The class of the byte at p < t. *)
-fun class_of_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): CharClass =
+fun class_of_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<1> CharClass =
     byte_class(doc_byte_at(d, p))
 
 (* The character the word selection at p starts from, in the line [ls, le): the one at p when it
@@ -38,7 +38,7 @@ fun resolve_word_pos{n,t:nat}{ls,le,p:nat | ls <= t; le <= t; p <= t}(
     ls: int(ls),
     le: int(le),
     p: int(p)
-): [r:int | ~1 <= r; r <= t] int(r) = let
+):<1> [r:int | ~1 <= r; r <= t] int(r) = let
     val at = (
         if p < le then
             class_of_byte(d, p)
@@ -70,7 +70,7 @@ fun word_span_start{n,t:nat}{ls,i:nat | ls <= i; i <= t} .<i-ls>. (
     ls: int(ls),
     i: int(i),
     cls: CharClass
-): [r:nat | r <= i] int(r) =
+):<1> [r:nat | r <= i] int(r) =
     if i <= ls then
         i
     else if is_class(byte_class(doc_byte_at(d, i - 1)), cls) then let
@@ -90,7 +90,7 @@ fun word_span_end{n,t:nat}{le,i:nat | i <= le; le <= t} .<le-i>. (
     le: int(le),
     i: int(i),
     cls: CharClass
-): [r:nat | r <= t] int(r) =
+):<1> [r:nat | r <= t] int(r) =
     if i >= le then
         i
     else if is_class(byte_class(doc_byte_at(d, i)), cls) then let
@@ -135,7 +135,7 @@ in
 end
 
 (* nlines caret motions: the motions left are the measure. *)
-fun page_up_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+fun page_up_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
     if k > 0 then let
         val () = doc_up_move(d)
     in
@@ -153,7 +153,7 @@ in
 end
 
 (* nlines caret motions: the motions left are the measure. *)
-fun page_up_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+fun page_up_select_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
     if k > 0 then let
         val () = doc_up_select(d)
     in
@@ -171,7 +171,7 @@ in
 end
 
 (* nlines caret motions: the motions left are the measure. *)
-fun page_down_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)): void =
+fun page_down_move_n{nD1,tD1:nat}{k:nat} .<k>. (d: !DocOf(nD1, tD1), k: int(k)):<1> void =
     if k > 0 then let
         val () = doc_down_move(d)
     in
@@ -196,7 +196,7 @@ fun para_span_blank{n,t:nat}{i:nat | i <= t} .<t-i>. (
     i: int(i),
     t: int(t),
     le: int
-): bool =
+):<!ntm> bool =
     if i >= t then
         true
     else if i < le then (
@@ -212,7 +212,7 @@ fun para_line_blank{nD1,tD1,n,l:nat | n <= DOC_LINE_MAX; l <= n}(
     d: !DocOf(nD1, tD1),
     line: int(l),
     n: int(n)
-): bool = let
+):<1> bool = let
     val from = line_pos(d, line)
     val le = line_finish(d, n, line)
 in
@@ -225,7 +225,7 @@ fun para_skip_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
     d: !DocOf(nD1, tD1),
     n: int(n),
     j: int(j)
-): [r:nat | j <= r; r <= n] int(r) =
+):<1> [r:nat | j <= r; r <= n] int(r) =
     if j >= n then
         j
     else if para_line_blank(d, j, n) then
@@ -237,7 +237,7 @@ fun para_find_down{nD1,tD1:nat}{n,j:nat | j <= n; n <= DOC_LINE_MAX} .<n-j>. (
     d: !DocOf(nD1, tD1),
     n: int(n),
     j: int(j)
-): [r:nat | j <= r; r <= n] int(r) =
+):<1> [r:nat | j <= r; r <= n] int(r) =
     if j < n then (
         if para_line_blank(d, j, n) then
             j
@@ -252,7 +252,7 @@ fun para_skip_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
     d: !DocOf(nD1, tD1),
     n: int(n),
     i: int(i)
-): [r:nat | r <= i] int(r) =
+):<1> [r:nat | r <= i] int(r) =
     if i <= 0 then
         i
     else if para_line_blank(d, arith_sub(i, 1), n) then
@@ -264,7 +264,7 @@ fun para_find_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
     d: !DocOf(nD1, tD1),
     n: int(n),
     i: int(i)
-): [r:nat | r <= i] int(r) =
+):<1> [r:nat | r <= i] int(r) =
     if i > 0 then (
         if para_line_blank(d, arith_sub(i, 1), n) then
             i
@@ -275,7 +275,7 @@ fun para_find_up{nD1,tD1,n:nat | n <= DOC_LINE_MAX}{i:nat | i <= n} .<i>. (
 
 (* From the caret line: past the blank run it stands in, to the next blank line; the end of the
    text when the lines run out. *)
-fun para_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+fun para_down_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
     val line = doc_line_of(d, d_caret(d))
 in
@@ -289,7 +289,7 @@ in
 end
 
 (* The same upward; the start of the text when the lines run out. *)
-fun para_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+fun para_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
     val line = doc_line_of(d, d_caret(d))
 in

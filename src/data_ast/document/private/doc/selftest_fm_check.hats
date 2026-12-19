@@ -1,4 +1,4 @@
-fun selftest_fm_check(): int = let
+fun selftest_fm_check():<1> int = let
     var d2: Doc = doc_open()
     val () = put_str(d2, "---\ntitle: x\n---\n")
     val fm = has_kind(d2, KFm, 0)
@@ -7,7 +7,7 @@ in
     fm
 end
 
-fun selftest_print_kinds_1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), gap_ok: Toggle): int = let
+fun selftest_print_kinds_1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), gap_ok: Toggle):<1> int = let
     val h = has_kind(d, KH1, 0)
     val li = has_kind(d, KLi, 0)
     val task = has_kind(d, KTask, 0)
@@ -28,7 +28,7 @@ in
     )
 end
 
-fun selftest_print_kinds_2{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+fun selftest_print_kinds_2{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
     val table = has_kind(d, KTable, 0)
     val quote = has_kind(d, KQuote, 0)
     val wiki = has_kind(d, KWiki, 0)
@@ -49,7 +49,7 @@ in
     )
 end
 
-fun selftest_print_kinds_3{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int): int = let
+fun selftest_print_kinds_3{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int):<1> int = let
     val high = has_kind(d, KHigh, 0)
     val math = has_kind(d, KMath, 0)
     val mathb = has_kind(d, KMathb, 0)
@@ -69,7 +69,7 @@ in
     )
 end
 
-fun selftest_markdown_part(d: &Doc >> Doc): int = let
+fun selftest_markdown_part(d: &Doc >> Doc):<1> int = let
     val gap_ok = selftest_gap_check(d)
     val () = selftest_fill_markdown(d)
     val fm = selftest_fm_check()
@@ -85,7 +85,7 @@ in
     )
 end
 
-fun selftest_fill_d3(d3: &Doc >> Doc): void = let
+fun selftest_fill_d3(d3: &Doc >> Doc):<1> void = let
     val () = fill_paras(d3, 100)
     val mid = arith_ndiv(doc_text_len(d3), 2)
     val () = doc_set_caret_move(d3, mid)
@@ -93,7 +93,7 @@ fun selftest_fill_d3(d3: &Doc >> Doc): void = let
 in
 end
 
-fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int): int = let
+fun selftest_fold_flag{n,t:nat}(d: !DocOf(n, t), hi: int):<1> int = let
     prval () = doc_bounds(d)
     val nn = doc_node_count(d)
 in
@@ -110,7 +110,7 @@ in
                 0
 end
 
-fun selftest_tagline_check(): int = let
+fun selftest_tagline_check():<1> int = let
     var d4: Doc = doc_open()
     val () = put_str(d4, "#etiket/alt\n")
     val tl = (
@@ -124,7 +124,7 @@ in
     tl
 end
 
-fun selftest_column_check(): int =
+fun selftest_column_check():<1> int =
     (
         if ieq(column_w(1000), 850)
             andalso ieq(column_w(800), 800)
@@ -136,7 +136,7 @@ fun selftest_column_check(): int =
             0
     )
 
-fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): int = let
+fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
     var d3: Doc = doc_open()
     val () = selftest_fill_d3(d3)
     val sp = doc_span(d3)
@@ -179,7 +179,7 @@ in
     )
 end
 
-fun selftest_nav_check(): int = let
+fun selftest_nav_check():<1> int = let
     var d_nav: Doc = doc_open()
     val () = put_str(d_nav, "hello world anthracite\n")
     val () = doc_caret_step(d_nav, move_by(StepTextEnd))
@@ -210,7 +210,7 @@ in
     )
 end
 
-fun selftest_undo_push_n{n:nat} .<n>. (rem: int(n), d: &Doc >> Doc): void =
+fun selftest_undo_push_n{n:nat} .<n>. (rem: int(n), d: &Doc >> Doc):<1> void =
     if rem = 0 then
         ()
     else let
@@ -219,7 +219,7 @@ fun selftest_undo_push_n{n:nat} .<n>. (rem: int(n), d: &Doc >> Doc): void =
         selftest_undo_push_n(rem - 1, d)
     end
 
-fun selftest_multiline_undo_check(): int = let
+fun selftest_multiline_undo_check():<1> int = let
     var d: Doc = doc_open()
     val () = put_str(d, "# H1\nline2\n")
     val () = put_str(d, "line3\n")
@@ -243,7 +243,7 @@ in
         0
 end
 
-fun selftest_history_part(): int = let
+fun selftest_history_part():<1> int = let
     var d5: Doc = doc_open()
     val () = put_str(d5, "deneme")
     val () = put_str(d5, " bir")
@@ -289,14 +289,14 @@ in
     )
 end
 
-fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int): int = (if byte_is(d, i, b) then 1 else 0)
+fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int):<1> int = (if byte_is(d, i, b) then 1 else 0)
 
 fun text_covers_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
     p: int
-): int =
+):<1> int =
     if i >= nn then
         0
     else if is_kind(doc_node_kind_at(d, i), KText)
@@ -307,7 +307,7 @@ fun text_covers_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     else
         text_covers_left(d, i + 1, nn, p)
 
-fun text_covers{n,t:nat}(d: !DocOf(n, t), p: int): int =
+fun text_covers{n,t:nat}(d: !DocOf(n, t), p: int):<1> int =
     text_covers_left(d, 0, doc_node_count(d), p)
 
 (* Every byte position p in [p, t) is inside a text node: the bytes left (t - p) are the measure. *)
@@ -315,7 +315,7 @@ fun span_covered_from{n,t:nat}{p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     d: !DocOf(n, t),
     p: int(p),
     tl: int(t)
-): int =
+):<1> int =
     if p >= tl then
         1
     else if ieq(text_covers(d, p), 0) then

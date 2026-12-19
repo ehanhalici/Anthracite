@@ -35,7 +35,7 @@ implement task_mark_byte(m) =
 
 implement is_kind(k, expect) = ieq(kind_code(k), kind_code(expect))
 
-fun style_bit(k: NodeKind): int =
+fun style_bit(k: NodeKind):<1> int =
     if is_kind(k, KBold) then
         STYLE_BOLD
     else if is_kind(k, KItalic) then
@@ -57,20 +57,20 @@ fun style_bit(k: NodeKind): int =
     else
         0
 
-fun lor_int(a: int, b: int): int =
+fn lor_int(a: int, b: int):<> int =
     g0uint2int_uint_int(g0uint_lor(g0int2uint_int_uint(a), g0int2uint_int_uint(b)))
 
 (* The bits of a that are not set in b. *)
-fun land_not_int(a: int, b: int): int =
+fn land_not_int(a: int, b: int):<> int =
     g0uint2int_uint_int(g0uint_land(g0int2uint_int_uint(a), g0uint_lnot(g0int2uint_int_uint(b))))
 
-fun iand(a: int, n: int): int = anth_iand(a, n)
+fun iand(a: int, n: int):<1> int = anth_iand(a, n)
 
 (* The style bits a node's flags carry: the HTML tags u, kbd, sub, sup and the
    footnote marker (a superscript). *)
-fun flag_style_bit(fl: int, flag: int, bit: int): int = if iand(fl, flag) != 0 then bit else 0
+fun flag_style_bit(fl: int, flag: int, bit: int):<1> int = if iand(fl, flag) != 0 then bit else 0
 
-fun flag_style(fl: int): int =
+fun flag_style(fl: int):<1> int =
     lor_int(
         lor_int(
             flag_style_bit(fl, FL_UNDERLINE, STYLE_UNDER),
@@ -82,7 +82,7 @@ fun flag_style(fl: int): int =
 (* The style bits of node c and its ancestors, or'ed into acc: doc_node_add links a node only to an
    earlier parent, so the parent index falls each step and c is the measure; a link that does not
    move back ends the climb. *)
-fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (d: !DocOf(n, t), c: int(c), acc: int): int = let
+fun ast_style_up{n,t:nat}{c:nat | c < n} .<c>. (d: !DocOf(n, t), c: int(c), acc: int):<1> int = let
     val k = doc_node_kind_at(d, c)
     val fl = doc_node_flags_at(d, c)
     val bit = lor_int(style_bit(k), flag_style(fl))
@@ -206,7 +206,7 @@ fun find_line_heading_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
     nn: int(n),
     st: int,
     en: int
-): NodeKind =
+):<1> NodeKind =
     if i >= nn then
         KNone
     else let
@@ -229,7 +229,7 @@ fun find_line_first_node{n,t:nat}{lo,hi:nat | lo <= hi; hi <= n} .<hi-lo>. (
     lo: int(lo),
     hi: int(hi),
     st: int
-): [r:int | lo <= r; r <= hi] int(r) =
+):<1> [r:int | lo <= r; r <= hi] int(r) =
     if lo >= hi then
         lo
     else let
@@ -359,7 +359,7 @@ implement doc_node_top_at(d, i) =
             y
         end
 
-fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), v: Toggle): void =
+fun doc_node_set_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), v: Toggle):<1> void =
     node_put_at(d, i, 9, toggle_int(v))
 
 implement doc_set_at(d, i, f, v) = node_put_at(d, i, f, v)

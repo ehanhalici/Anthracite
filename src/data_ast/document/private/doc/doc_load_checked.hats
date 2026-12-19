@@ -24,7 +24,7 @@ end
 fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (
     d: !DocOf(n, t),
     i: int(i)
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if is_kind(doc_node_kind_at(d, i), KTask) then
         i
     else let
@@ -38,7 +38,7 @@ fun find_task_node_up{n,t:nat}{i:nat | i < n} .<i>. (
             ~1
     end
 
-fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int): void = let
+fun toggle_fold_at{nD1,tD1:nat}(d: !DocOf(nD1, tD1), off: int):<1> void = let
     val () =
         if fold_has(d, off) then
             fold_del(d, off)
@@ -75,7 +75,7 @@ fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg} .<nreg-r>. (
     owner_l: int,
     fend_l: int,
     target_coll: int
-): void =
+):<1> void =
     if r >= nreg then
         ()
     else
@@ -95,7 +95,7 @@ fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg} .<nreg-r>. (
             end
         | ~None_vt() => ()
 
-fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int): void =
+fun toggle_region_subtree{nD1,tD1:nat}(d: !DocOf(nD1, tD1), reg: int):<1> void =
     if reg < 0 then
         ()
     else
@@ -126,7 +126,7 @@ fun task_box_find_in{n,t:nat}{p:nat | p + 2 < t} .<t-p>. (
     tl: int(t),
     en: int,
     p: int(p)
-): [r:int | r >= ~1] int(r) = let
+):<1> [r:int | r >= ~1] int(r) = let
     prval () = doc_bounds(d)
 in
     if ige(p, en) then
@@ -145,7 +145,7 @@ end
 typedef BoxPos = [p:nat | p < DOC_TEXT_MAX] int(p)
 
 (* A start outside the text has no box. *)
-fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int): [r:int | r >= ~1] int(r) = let
+fun task_box_find{n,t:nat}(d: !DocOf(n, t), en: int, st: int):<1> [r:int | r >= ~1] int(r) = let
     prval () = doc_bounds(d)
     val tl = doc_text_len(d)
 in
@@ -158,9 +158,9 @@ in
             task_box_find_in(d, tl, en, p)
 end
 
-fun task_next_state(cur: int): int = task_mark_byte(task_next_mark(task_mark_of(cur)))
+fun task_next_state(cur: int):<1> int = task_mark_byte(task_next_mark(task_mark_of(cur)))
 
-fun replace_task_mark(d: &Doc >> Doc, pos: BoxPos, nxt: int): void = let
+fun replace_task_mark(d: &Doc >> Doc, pos: BoxPos, nxt: int):<1> void = let
     var nb = buf_make(REPLACE_TASK_MARK_BUFFER_INITIAL_BYTES)
     val () = buf_push(nb, nxt)
     val () = doc_set_caret_move(d, pos)
@@ -172,7 +172,7 @@ in
 end
 
 (* The task box position and the byte in it; none when the node is not a task or has no box. *)
-fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int): Option_vt(@(BoxPos, int)) = let
+fun task_box_target{n,t:nat}(d: !DocOf(n, t), i0: int):<1> Option_vt(@(BoxPos, int)) = let
     prval () = doc_bounds(d)
     val n = doc_node_count(d)
 in
@@ -233,7 +233,7 @@ fun has_kind_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     nn: int(n),
     k: NodeKind,
     i: int(i)
-): int =
+):<1> int =
     if i >= nn then
         0
     else let
@@ -252,7 +252,7 @@ fun has_kind_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
         if hit then 1 else has_kind_left(d, nn, k, i + 1)
     end
 
-fun has_kind{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int): int = let
+fun has_kind{n,t:nat}(d: !DocOf(n, t), k: NodeKind, i0: int):<1> int = let
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
@@ -264,10 +264,10 @@ in
         0
 end
 
-fun put_str(d: &Doc >> Doc, s: string): void = doc_insert(d, c_str_ptr(s), c_strlen(s))
+fun put_str(d: &Doc >> Doc, s: string):<1> void = doc_insert(d, c_str_ptr(s), c_strlen(s))
 
 (* k paragraphs: the paragraphs left are the measure. *)
-fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)): void =
+fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)):<1> void =
     if k > 0 then let
         val () = put_str(d, "paragraf\n\n")
     in
@@ -279,7 +279,7 @@ fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else if is_kind(doc_node_kind_at(d, i), KH1) then
@@ -287,7 +287,7 @@ fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     else
         first_heading_left(d, nn, i + 1)
 
-fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int): [r:int | r >= ~1; r < n] int(r) = let
+fun first_heading{n,t:nat}(d: !DocOf(n, t), i0: int):<1> [r:int | r >= ~1; r < n] int(r) = let
     val nn = doc_node_count(d)
     val [i:int] i = airlock_int(i0)
 in
@@ -299,7 +299,7 @@ in
         ~1
 end
 
-fun selftest_gap_check(d: &Doc >> Doc): int = let
+fun selftest_gap_check(d: &Doc >> Doc):<1> int = let
     val () = put_str(d, "ab")
     val () = doc_caret_step(d, move_by(StepLeft))
     val () = doc_backspace(d)
@@ -312,7 +312,7 @@ in
     )
 end
 
-fun selftest_fill_markdown(d: &Doc >> Doc): void = let
+fun selftest_fill_markdown(d: &Doc >> Doc):<1> void = let
     val () = doc_caret_step(d, move_by(StepRight))
     val () = put_str(
         d,

@@ -43,7 +43,7 @@ prfn nodes_bounds{n:nat}(g: !NodesOf(n)): [n <= DOC_NODE_MAX] void =
 (* An owned Buf is reopened with its capacity bounded below by k (the capacity
    itself is not preserved by the C-side copies, only this lower bound is
    needed). *)
-fun bn_reopen{k:nat}(b: Buf, k: int(k)): [m:nat | k <= m; m <= SZ_MAX] BufN(m) = let
+fun bn_reopen{k:nat}(b: Buf, k: int(k)):<1> [m:nat | k <= m; m <= SZ_MAX] BufN(m) = let
     val bi = buf_index_open(b)
     var bn = bi
     val () = bufn_reserve(bn, k)
@@ -51,24 +51,24 @@ in
     bn
 end
 
-fun bn_back{k:nat}(b: &Buf >> BufN(m), k: int(k)): #[m:nat | k <= m; m <= SZ_MAX] void = let
+fun bn_back{k:nat}(b: &Buf >> BufN(m), k: int(k)):<1> #[m:nat | k <= m; m <= SZ_MAX] void = let
     val () = buf_index_var(b)
 in
     bufn_reserve(b, k)
 end
 
-fun max_ge{a,b:nat}(x: int(a), y: int(b)): [r:nat | r >= a; r >= b] int(r) = if x > y then x else y
+fn max_ge{a,b:nat}(x: int(a), y: int(b)):<> [r:nat | r >= a; r >= b] int(r) = if x > y then x else y
 
-fun clamp_le{t,a:nat}(top: int(t), a: int(a)): [r:nat | r <= t; r <= a; r == a || r == t] int(r) =
+fn clamp_le{t,a:nat}(top: int(t), a: int(a)):<> [r:nat | r <= t; r <= a; r == a || r == t] int(r) =
     if a > top then top else a
 
 (* A stored word read back as a natural number / as a node index or ~1 (none). The
    code that writes these words never stores anything below the range; if one ever
    does, it is reported and read as 0 / as none, never passed on as a valid value. *)
-fun stored_rejected(reason: string, what: string, v: int): void =
+fun stored_rejected(reason: string, what: string, v: int):<1> void =
     println!("event=stored_value status=rejected reason=", reason, " field=", what, " value=", v)
 
-fun stored_nat(what: string, v: int): [n:nat] int(n) = let
+fun stored_nat(what: string, v: int):<1> [n:nat] int(n) = let
     val k = airlock_int(v)
 in
     if k >= 0 then
@@ -81,7 +81,7 @@ in
 end
 
 (* A stored word read back as a size: a word outside 0 .. SZ_MAX is reported and read as 0. *)
-fun stored_size(what: string, v: I32): Sz =
+fun stored_size(what: string, v: I32):<1> Sz =
     if v < 0 then let
         val () = stored_rejected("negative", what, v)
     in
@@ -95,7 +95,7 @@ fun stored_size(what: string, v: I32): Sz =
 
 implement doc_stored_size(what, v) = stored_size(what, v)
 
-fun stored_ref(what: string, v: int): [r:int | r >= ~1] int(r) = let
+fun stored_ref(what: string, v: int):<1> [r:int | r >= ~1] int(r) = let
     val k = airlock_int(v)
 in
     if k >= ~1 then
@@ -108,7 +108,7 @@ in
 end
 
 (* ---- the gap ---- *)
-fun gap_make{w:nat}(want: int(w)): GapOf(0, 0) = let
+fun gap_make{w:nat}(want: int(w)):<1> GapOf(0, 0) = let
     val b = bufn_make(want + 1)
     val w = bufn_capacity(b)
     val () = bufn_set_len(b, w)
@@ -116,13 +116,13 @@ in
     GAP(b, 0, w, 0)
 end
 
-fun gap_free{t:nat}(g: GapAt(t)): void = let
+fun gap_free{t:nat}(g: GapAt(t)):<1> void = let
     val+ ~GAP(b, _, _, _) = g
 in
     bufn_free(b)
 end
 
-fun gap_len{t,lo:nat}(g: !GapOf(t, lo)): int(t) =
+fn gap_len{t,lo:nat}(g: !GapOf(t, lo)):<> int(t) =
     case+ g of
     | @GAP(_, _, _, len) => let
             val v = len
@@ -131,7 +131,7 @@ fun gap_len{t,lo:nat}(g: !GapOf(t, lo)): int(t) =
             v
         end
 
-fun gap_lo{t,lo:nat}(g: !GapOf(t, lo)): int(lo) =
+fn gap_lo{t,lo:nat}(g: !GapOf(t, lo)):<> int(lo) =
     case+ g of
     | @GAP(_, lo, _, _) => let
             val v = lo
@@ -140,7 +140,7 @@ fun gap_lo{t,lo:nat}(g: !GapOf(t, lo)): int(lo) =
             v
         end
 
-fun gap_hi{t,lo:nat}(g: !GapOf(t, lo)): int =
+fn gap_hi{t,lo:nat}(g: !GapOf(t, lo)):<> int =
     case+ g of
     | @GAP(_, _, hi, _) => let
             val v = hi
@@ -149,7 +149,7 @@ fun gap_hi{t,lo:nat}(g: !GapOf(t, lo)): int =
             v
         end
 
-fun gap_ptr{t,lo:nat}(g: !GapOf(t, lo)): ptr =
+fn gap_ptr{t,lo:nat}(g: !GapOf(t, lo)):<> ptr =
     case+ g of
     | @GAP(b, _, _, _) => let
             val p = bufn_ptr(b)
@@ -158,7 +158,7 @@ fun gap_ptr{t,lo:nat}(g: !GapOf(t, lo)): ptr =
             p
         end
 
-fun gap_byte{t,lo,p:nat | p < t}(g: !GapOf(t, lo), p: int(p)): [v:nat | v < 256] int(v) =
+fn gap_byte{t,lo,p:nat | p < t}(g: !GapOf(t, lo), p: int(p)):<> [v:nat | v < 256] int(v) =
     case+ g of
     | @GAP(b, lo, hi, _) =>
         if p < lo then let
@@ -176,7 +176,7 @@ fun gap_byte{t,lo,p:nat | p < t}(g: !GapOf(t, lo), p: int(p)): [v:nat | v < 256]
 (* Slide the gap to logical position at <= t: bytes cross the gap, t is kept. *)
 fun gap_slide_back
     {t,m,lo,hi,a:nat | a < lo; lo <= hi; lo <= t; t + hi - lo <= m; a <= t; m <= SZ_MAX}
-(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)): GapOf(t, a) = let
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)):<1> GapOf(t, a) = let
     val k = arith_sub(lo, at)
     val hi2 = arith_sub(hi, k)
     val () = bufn_move(b, hi2, at, k)
@@ -186,14 +186,14 @@ end
 
 fun gap_slide_fwd
     {t,m,lo,hi,a:nat | lo < a; lo <= hi; lo <= t; t + hi - lo <= m; a <= t; m <= SZ_MAX}
-(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)): GapOf(t, a) = let
+(b: BufN(m), lo: int(lo), hi: int(hi), len: int(t), at: int(a)):<1> GapOf(t, a) = let
     val k = arith_sub(at, lo)
     val () = bufn_move(b, lo, hi, k)
 in
     GAP(b, at, arith_add(hi, k), len)
 end
 
-fun gap_move_to{t,a:nat | a <= t}(g: &GapAt(t) >> GapOf(t, a), at: int(a)): void = let
+fun gap_move_to{t,a:nat | a <= t}(g: &GapAt(t) >> GapOf(t, a), at: int(a)):<1> void = let
     val g0 = g
     val+ ~GAP(b, lo, hi, len) = g0
 in
@@ -213,7 +213,7 @@ fun gap_copy_from{m,k,lo,n:nat | lo + n <= m}(
     lo: int(lo),
     src: !BufN(k),
     n: int(n)
-): void = let
+):<1> void = let
     val room = bufn_capacity(src)
 in
     if n <= room then
@@ -227,7 +227,7 @@ fun gap_copy_in{m,lo,n:nat | lo + n <= m}(
     lo: int(lo),
     src: !Buf,
     n: int(n)
-): void = let
+):<1> void = let
     val () = buf_index_borrow(src)
     val () = gap_copy_from(b, lo, src, n)
 in
@@ -243,7 +243,7 @@ fun gap_put_grow{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m}(
     len: int(t),
     src: !Buf,
     n: int(n)
-): GapAt(t + n) = let
+):<1> GapAt(t + n) = let
     val cap = bufn_capacity(b)
     val w = max_ge(cap + cap, len + n + 64)
     val nb = bufn_make(w)
@@ -265,7 +265,7 @@ fun gap_put_fit{t,m,lo,hi,n:nat | lo <= hi; lo <= t; t + hi - lo <= m; n <= hi -
     len: int(t),
     src: !Buf,
     n: int(n)
-): GapAt(t + n) = let
+):<1> GapAt(t + n) = let
     val cap_b = bufn_capacity(b)
     val () = gap_copy_in(b, lo, src, n)
 in
@@ -274,7 +274,7 @@ end
 
 (* Insert the n bytes of src at the gap (the caller moved the gap to the
    insertion point). *)
-fun gap_insert{t,n:nat}(g: &GapAt(t) >> GapAt(t + n), src: !Buf, n: int(n)): void = let
+fun gap_insert{t,n:nat}(g: &GapAt(t) >> GapAt(t + n), src: !Buf, n: int(n)):<1> void = let
     val g0 = g
     val+ ~GAP(b, lo, hi, len) = g0
 in
@@ -289,7 +289,7 @@ fun gap_remove{t,a,e:nat | a <= e; e <= t}(
     g: &GapAt(t) >> GapAt(t - (e - a)),
     a: int(a),
     e: int(e)
-): void = let
+):<1> void = let
     val () = gap_move_to(g, a)
     val g0 = g
     val+ ~GAP(b, lo, hi, tl) = g0
@@ -299,7 +299,7 @@ end
 
 (* The t bytes of the text in order at dst[0, t): the bytes before the gap, [0, lo), then those
    after it, [hi, hi + t - lo); both lie inside the gap's capacity and dst holds t bytes. *)
-fun gap_text_out{t,lo:nat}{m:nat | t <= m}(g: !GapOf(t, lo), dst: !BufN(m)): void =
+fun gap_text_out{t,lo:nat}{m:nat | t <= m}(g: !GapOf(t, lo), dst: !BufN(m)):<1> void =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () = bufn_copy(dst, 0, b, 0, lo)
@@ -315,7 +315,7 @@ fun gap_range_out{t,lo:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
     a: int(a),
     e: int(e),
     dst: !BufN(m)
-): void =
+):<1> void =
     case+ g of
     | @GAP(b, lo, hi, len) => let
             val () =
@@ -333,19 +333,19 @@ fun gap_range_out{t,lo:nat}{a,e:nat | a <= e; e <= t}{m:nat | e - a <= m}(
         end
 
 (* ---- the node table ---- *)
-fun nodes_make(): NodesOf(0) = let
+fun nodes_make():<1> NodesOf(0) = let
     val b = bufn_make(64 * 64)
 in
     NODES(b, 0)
 end
 
-fun nodes_free{n:nat}(g: NodesOf(n)): void = let
+fun nodes_free{n:nat}(g: NodesOf(n)):<1> void = let
     val+ ~NODES(b, _) = g
 in
     bufn_free(b)
 end
 
-fun nodes_count{n:nat}(g: !NodesOf(n)): int(n) =
+fn nodes_count{n:nat}(g: !NodesOf(n)):<> int(n) =
     case+ g of
     | @NODES(_, n) => let
             val v = n
@@ -355,7 +355,7 @@ fun nodes_count{n:nat}(g: !NodesOf(n)): int(n) =
         end
 
 (* One more node at index n (its words are not yet written). *)
-fun nodes_push{n:nat}(g: &NodesOf(n) >> NodesOf(n + 1)): void = let
+fun nodes_push{n:nat}(g: &NodesOf(n) >> NodesOf(n + 1)):<1> void = let
     val g0 = g
     val+ ~NODES(b0, cnt) = g0
     var b = b0
@@ -365,7 +365,7 @@ in
     g := NODES(b, cnt + 1)
 end
 
-fun nodes_clear{n:nat}(g: &NodesOf(n) >> NodesOf(0)): void = let
+fun nodes_clear{n:nat}(g: &NodesOf(n) >> NodesOf(0)):<!ntm,!wrt> void = let
     val g0 = g
     val+ ~NODES(b, _) = g0
     val () = bufn_set_len(b, 0)
@@ -373,7 +373,7 @@ in
     g := NODES(b, 0)
 end
 
-fun nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)): I32 =
+fn nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)):<> I32 =
     case+ g of
     | @NODES(b, _) => let
             val v = bufn_get32(b, 16 * i + f)
@@ -382,7 +382,12 @@ fun nodes_word{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f)):
             v
         end
 
-fun nodes_put{n,i,f:nat | i < n; f < 16}(g: !NodesOf(n), i: int(i), f: int(f), v: int): void =
+fun nodes_put{n,i,f:nat | i < n; f < 16}(
+    g: !NodesOf(n),
+    i: int(i),
+    f: int(f),
+    v: int
+):<!ntm,!wrt> void =
     case+ g of
     | @NODES(b, _) => let
             val () = bufn_set32(b, 16 * i + f, v)

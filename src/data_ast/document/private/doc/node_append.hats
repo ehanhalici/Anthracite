@@ -1,5 +1,5 @@
 (* One more node, at index n; its words are written by node_init. *)
-fun node_push{n,t:nat}(d: &DocOf(n, t) >> DocOf(n + 1, t)): void =
+fun node_push{n,t:nat}(d: &DocOf(n, t) >> DocOf(n + 1, t)):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = nodes_push(s.nodes)
@@ -11,7 +11,7 @@ fun node_zero_at{n,t:nat}{i:nat | i < n}{f:nat | f <= 16} .<16-f>. (
     d: !DocOf(n, t),
     i: int(i),
     f: int(f)
-): void =
+):<!ntm,!wrt> void =
     if f < 16 then let
         val () = node_put_at(d, i, f, 0)
     in
@@ -27,7 +27,7 @@ fun node_init{n,t:nat}{i:nat | i < n}(
     en: int,
     depth: int,
     aux: int
-): void = let
+):<!ntm,!wrt> void = let
     val () = node_zero_at(d, i, 0)
     val () = node_put_at(d, i, 0, kind_code(kind))
     val () = node_put_at(d, i, 1, st)
@@ -47,7 +47,7 @@ fun node_link{n,t:nat}{i:nat | i < n}(
     en: int,
     parent: int,
     flags: int
-): void = let
+):<!ntm,!wrt> void = let
     val () = node_put_at(d, i, 11, st)
     val () = node_put_at(d, i, 12, en)
     val () = node_put_at(d, i, 6, parent)
@@ -63,7 +63,7 @@ fun node_link_back{n,t,k:nat}{pa,ps:int | pa < k; ps < k; k < n}(
     k: int(k),
     pa: int(pa),
     ps: int(ps)
-): void =
+):<!ntm,!wrt> void =
     if ps >= 0 then
         node_put_at(d, ps, 7, k)
     else if pa >= 0 then
@@ -83,7 +83,7 @@ fun node_add_accept{n,t:nat}{pa,ps:int | pa < n; ps < n}(
     ps: int(ps),
     aux: int,
     flags: int
-): [r:int | r >= ~1; r <= n] int(r) = let
+):<1> [r:int | r >= ~1; r <= n] int(r) = let
     val dp = (
         if pa >= 0 then
             doc_node_depth_at(d, pa) + 1
@@ -142,7 +142,7 @@ implement doc_node_close(d, i, en, cs, ce) =
 
 (* A parse status is PARSE_OK or one of the three reasons; any other value is
    reported and read as PARSE_NODE_INDEX (the table is not trustworthy). *)
-fun parse_status_of(v: int): [s:nat | s <= 3] int(s) = let
+fun parse_status_of(v: int):<1> [s:nat | s <= 3] int(s) = let
     val k = airlock_int(v)
 in
     if k >= 0 then (
@@ -191,7 +191,7 @@ fun doc_find_child_at{n,t:nat}{c:nat | c < n} .<n-c>. (
     n: int(n),
     c: int(c),
     kind: NodeKind
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if is_kind(doc_node_kind_at(d, c), kind) then
         c
     else let
@@ -244,7 +244,7 @@ implement doc_layout_cache_extent(d) =
         end
 
 (* A layout of the current version consumed the edits recorded so far. *)
-fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool): void =
+fun edits_consumed{nD1,tD1:nat}(d: !DocOf(nD1, tD1), version: int, visual: bool):<1> void =
     case+ d of
     | @DOC(s) => let
             val () =
@@ -333,7 +333,7 @@ fun count_nl_in{n,t:nat}{e:nat | e <= t}{p,c:nat | p < e; c <= p} .<e-p>. (
     p: int(p),
     en: int(e),
     lines: int(c)
-): [r:nat | r <= e] int(r) = let
+):<!ntm> [r:nat | r <= e] int(r) = let
     prval () = doc_bounds(d)
     val p1 = arith_add(p, 1)
 in
@@ -350,7 +350,7 @@ end
 
 (* The lines of the range [p, en): one plus its newlines. A range outside the text counts
    nothing (both ends are parsed once into positions <= t). *)
-fun count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int): [r:pos | r <= t + 1] int(r) = let
+fn count_nl{n,t:nat}(d: !DocOf(n, t), p: int, en: int):<!ntm> [r:pos | r <= t + 1] int(r) = let
     val tl = doc_text_len(d)
     prval () = doc_bounds(d)
     val t1 = arith_add(tl, 1)
@@ -379,7 +379,7 @@ fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)
-): void =
+):<1> void =
     if i >= nn then
         ()
     else let
@@ -396,7 +396,7 @@ fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
         clear_flags_left(d, nn, i + 1)
     end
 
-fun node_block_rank(k: NodeKind): int =
+fun node_block_rank(k: NodeKind):<1> int =
     if is_heading(k) then
         4
     else if is_delimited_block(k) then

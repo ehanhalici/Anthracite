@@ -1,4 +1,4 @@
-fun visual_release(slot: Option_vt(VisualRows)): void =
+fun visual_release(slot: Option_vt(VisualRows)):<1> void =
     case+ slot of
     | ~None_vt() => ()
     | ~Some_vt(rows) => visual_rows_dispose(rows)
@@ -30,7 +30,7 @@ implement doc_take_jump(d) =
             line
         end
 
-fun follow_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pending: bool): void =
+fun follow_set{nD1,tD1:nat}(d: !DocOf(nD1, tD1), pending: bool):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.follow_caret := pending
@@ -94,7 +94,7 @@ implement doc_anchor_index_put(d, index) =
             ()
         end
 
-fun visual_current{b:bool}(slot: !option_vt(VisualRows, b), version: int): bool =
+fun visual_current{b:bool}(slot: !option_vt(VisualRows, b), version: int):<1> bool =
     case+ slot of
     | None_vt() => false
     | Some_vt(rows) => let
@@ -112,7 +112,7 @@ implement doc_visual_active(d) =
             active
         end
 
-fun visual_width{b:bool}(slot: !option_vt(VisualRows, b)): PxNat =
+fn visual_width{b:bool}(slot: !option_vt(VisualRows, b)):<> PxNat =
     case+ slot of
     | None_vt() => 0
     | Some_vt(rows) => let
@@ -130,7 +130,11 @@ implement doc_visual_width(d) =
             width
         end
 
-fun visual_count{b:bool}(slot: !option_vt(VisualRows, b), version: int, line: int): [c:nat] int(c) =
+fun visual_count{b:bool}(
+    slot: !option_vt(VisualRows, b),
+    version: int,
+    line: int
+):<1> [c:nat] int(c) =
     case+ slot of
     | None_vt() => 0
     | Some_vt(rows) => let
@@ -184,11 +188,11 @@ implement doc_media_take(d) =
             index
         end
 
-fun media_word_in{c,w:nat | 4 * w <= c}(
+fn media_word_in{c,w:nat | 4 * w <= c}(
     index: !BufN(c),
     w: int(w),
     i: int
-): @{found = bool, value = int} = let
+):<> @{found = bool, value = int} = let
     val k = airlock_int(i)
 in
     if k < 0 then

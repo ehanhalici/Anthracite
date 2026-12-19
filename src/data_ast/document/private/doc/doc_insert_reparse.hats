@@ -1,4 +1,4 @@
-fun doc_insert_reparse(d: &Doc >> Doc, at: Sz, n: Sz): void = let
+fun doc_insert_reparse(d: &Doc >> Doc, at: Sz, n: Sz):<1> void = let
     val lines0 = d_nlines(d)
     val nodes0 = doc_node_count(d)
     val hidden0 = edit_hidden_copy(d)
@@ -11,7 +11,7 @@ in
 end
 
 (* Insert the n bytes of src at the caret; the caret and the anchor go after them. *)
-fun doc_insert_here{nn,tt,k:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n: int(k)): void = let
+fun doc_insert_here{nn,tt,k:nat}(d: &DocOf(nn, tt) >> Doc, src: !Buf, n: int(k)):<1> void = let
     val at = d_caret(d)
     val () = gap_move(d, at)
     val () = gap_put(d, src, n)
@@ -26,7 +26,7 @@ in
 end
 
 (* The bytes replace the selection. *)
-fun doc_insert_at{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)): void = let
+fun doc_insert_at{k:nat}(d: &Doc >> Doc, src: !Buf, n: int(k)):<1> void = let
     val sel = doc_selection(d)
     val () =
         if sel.start < sel.finish then
@@ -38,7 +38,7 @@ in
 end
 
 (* A negative length inserts nothing and is reported. *)
-fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int): void = let
+fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int):<1> void = let
     val k = airlock_int(n)
 in
     if k >= 0 then
@@ -49,7 +49,7 @@ end
 
 (* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
    past its length, so byte 0 exists). *)
-fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: int): void =
+fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: int):<1> void =
     if ieq(n, 1) then let
         val b = c_str_byte(buf_cstr(src), 0)
     in
@@ -68,7 +68,7 @@ end
 
 (* Room for the n bytes and a terminator (a negative n holds none). n = I32_MAX is past SZ_MAX,
    so buf_make refuses that capacity whether or not the terminator is counted. *)
-fun ptr_buf_room{k:int}(k: int(k)): [c:int] int(c) =
+fn ptr_buf_room{k:int}(k: int(k)):<> [c:int] int(c) =
     if k < 0 then
         1
     else if k < 2147483647 then
@@ -76,11 +76,11 @@ fun ptr_buf_room{k:int}(k: int(k)): [c:int] int(c) =
     else
         k
 
-fun doc_fill_ptr_buf{k:int}(tmp: &Buf >> _, p: ptr, k: int(k)): void =
+fun doc_fill_ptr_buf{k:int}(tmp: &Buf >> _, p: ptr, k: int(k)):<1> void =
     if k > 0 then buf_append(tmp, p, k) else ()
 
 (* Copy a C address range into an owned Buf once at the boundary. *)
-fun doc_ptr_buf(p: ptr, n: int): Buf = let
+fun doc_ptr_buf(p: ptr, n: int):<1> Buf = let
     val k = airlock_int(n)
     var tmp = buf_make(ptr_buf_room(k))
     val () = doc_fill_ptr_buf(tmp, p, k)
@@ -95,7 +95,7 @@ in
     buf_free(tmp)
 end
 
-fun doc_insert_core_str(d: &Doc >> Doc, s: string, n: int): void = let
+fun doc_insert_core_str(d: &Doc >> Doc, s: string, n: int):<1> void = let
     var tmp = doc_ptr_buf(c_str_ptr(s), n)
     val () = doc_insert_core(d, tmp, n)
 in
@@ -104,7 +104,7 @@ end
 
 (* A position outside the text holds no byte: these answer that visibly (false
    / None); a position inside is read through its proof p < t. *)
-fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int): bool =
+fun byte_is{n,t:nat}(d: !DocOf(n, t), p: int, b: int):<1> bool =
     case+ text_ix(doc_text_len(d), p) of
     | @{found = true, at = q} => ieq(doc_byte_at(d, q), b)
     | @{found = false, at = _} => false
@@ -123,7 +123,7 @@ in
 end
 
 (* The position of the text nearest to i. *)
-fun text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int): [c:nat | c <= t] int(c) =
+fn text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int):<> [c:nat | c <= t] int(c) =
     if i < 0 then
         0
     else
@@ -133,7 +133,7 @@ fun text_pos{t:nat | t <= DOC_TEXT_MAX}(len: int(t), i: int): [c:nat | c <= t] i
 
 (* The start of line i, a word of the line table, as a position of the text: a word past the text
    is reported and read as its end. *)
-fun line_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int): [p:nat | p <= tD1] int(p) = let
+fun line_pos{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> [p:nat | p <= tD1] int(p) = let
     val t = doc_text_len(d)
     val s = doc_line_start(d, i)
 in
@@ -152,7 +152,7 @@ fun line_finish{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
     d: !DocOf(nD1, tD1),
     n: int(n),
     i: int(i)
-): [p:nat | p <= tD1] int(p) = let
+):<1> [p:nat | p <= tD1] int(p) = let
     val next = arith_add(i, 1)
 in
     if next < n then
@@ -167,7 +167,7 @@ fun drop_last{nD1,tD1:nat}{s,e:nat | e <= tD1}(
     from: int(s),
     e: int(e),
     b: int
-): [r:nat | r <= e] int(r) =
+):<1> [r:nat | r <= e] int(r) =
     if from < e then (
         if ieq(doc_byte_at(d, arith_sub(e, 1)), b) then
             arith_sub(e, 1)
@@ -176,7 +176,10 @@ fun drop_last{nD1,tD1:nat}{s,e:nat | e <= tD1}(
     ) else
         e
 
-fun caret_move_to{nD1,tD1:nat}{c:nat | c <= tD1}(d: !DocOf(nD1, tD1), c: int(c)): void = let
+fun caret_move_to{nD1,tD1:nat}{c:nat | c <= tD1}(
+    d: !DocOf(nD1, tD1),
+    c: int(c)
+):<!ntm,!wrt> void = let
     val () = d_set_caret(d, c)
 in
     d_set_anchor(d, c)
@@ -187,20 +190,20 @@ implement doc_set_caret_move(d, i) = caret_move_to(d, text_pos(doc_text_len(d), 
 implement doc_set_caret_extend(d, i) = d_set_caret(d, text_pos(doc_text_len(d), i))
 
 (* How the caret rules read a note. *)
-fun note_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)): int = doc_byte_at(d, p)
+fn note_byte{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), p: int(p)):<!ntm> int = doc_byte_at(d, p)
 
-fun note_back{n,t:nat}{p:nat | p <= t}(
+fn note_back{n,t:nat}{p:nat | p <= t}(
     d: !DocOf(n, t),
     p: int(p)
-): [r:nat | r <= p; r == 0 || r < p] int(r) = doc_cp_prev(d, p)
+):<!ntm> [r:nat | r <= p; r == 0 || r < p] int(r) = doc_cp_prev(d, p)
 
-fun note_next{n,t:nat}{p:nat | p <= t}(
+fn note_next{n,t:nat}{p:nat | p <= t}(
     d: !DocOf(n, t),
     length: int(t),
     p: int(p)
-): [r:nat | p <= r; r <= t; p == t || p < r] int(r) = doc_cp_next(d, p)
+):<!ntm> [r:nat | p <= r; r <= t; p == t || p < r] int(r) = doc_cp_next(d, p)
 
-fun note_reader{n,t:nat}(d: !DocOf(n, t)): TextReader(DocOf(n, t), t) =
+fn note_reader{n,t:nat}(d: !DocOf(n, t)):<> TextReader(DocOf(n, t), t) =
     @{length = d_len(d), byte = note_byte{n,t}, back = note_back{n,t}, next = note_next{n,t}}
 
 implement doc_step_on_screen(d, step) = let
@@ -241,10 +244,10 @@ implement doc_backspace(d) = doc_cut_step(d, StepLeft)
 
 implement doc_delete(d) = doc_cut_step(d, StepRight)
 
-fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) =
+fun doc_home_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) =
     line_pos(d, doc_line_of(d, d_caret(d)))
 
-fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+fun doc_end_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     val n = d_nlines(d)
     val line = doc_line_of(d, d_caret(d))
 in
@@ -266,7 +269,7 @@ fun prev_line_target{nD1,tD1:nat}{l,c:nat | l <= tD1; c <= DOC_TEXT_MAX}{w:pos}(
     ls: int(l),
     col: int(c),
     wc: int(w)
-): [p:nat | p <= tD1] int(p) = let
+):<1> [p:nat | p <= tD1] int(p) = let
     prval () = doc_bounds(d)
     val st = line_pos(d, prev)
     val stop = drop_last(d, st, ls, CHAR_LF)
@@ -283,7 +286,7 @@ in
     doc_advance_cps(d, st, stop, min(cps, arith_add(row_start, col)))
 end
 
-fun doc_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [p:nat | p <= tD1] int(p) = let
+fun doc_up_target{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [p:nat | p <= tD1] int(p) = let
     prval () = doc_bounds(d)
     val c = d_caret(d)
     val line = doc_line_of(d, c)
@@ -305,7 +308,7 @@ fun next_line_target{nD1,tD1:nat}{n,i:nat | i <= DOC_LINE_MAX}(
     n: int(n),
     i: int(i),
     col: int
-): [p:nat | p <= tD1] int(p) = let
+):<1> [p:nat | p <= tD1] int(p) = let
     val st = line_pos(d, i)
     val stop = drop_last(d, st, line_finish(d, n, i), CHAR_LF)
     val cps = doc_codepoints(d, st, stop)

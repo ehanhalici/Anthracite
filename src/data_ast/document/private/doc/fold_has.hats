@@ -13,7 +13,7 @@ implement fold_has(d, off) =
 (* Append one fold offset. Entry k lives at word k (byte 4k), so the word index
    is len/4; the table is grown to hold it (no-op when it already does) and the
    store is proven. *)
-fun fold_put{c,k:nat}(folds: &BufN(c) >> BufN(c2), k: int(k), off: int): #[c2:nat] void = let
+fun fold_put{c,k:nat}(folds: &BufN(c) >> BufN(c2), k: int(k), off: int):<1> #[c2:nat] void = let
     val () = bufn_reserve(folds, 4 * k + 4)
 in
     bufn_set32(folds, k, off)
@@ -35,7 +35,7 @@ implement fold_add(d, off) =
                 fold@(d)
             end
 
-fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
+fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Buf =
     case+ d of
     | @DOC(s) => let
             val b = s.regions
@@ -45,7 +45,7 @@ fun doc_take_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
             b
         end
 
-fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
+fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = buf_free(s.regions)
@@ -54,7 +54,7 @@ fun doc_put_regions{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
             fold@(d)
         end
 
-fun doc_take_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
+fun doc_take_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> Buf =
     case+ d of
     | @DOC(s) => let
             val b = s.hidden
@@ -64,7 +64,7 @@ fun doc_take_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): Buf =
             b
         end
 
-fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
+fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = buf_free(s.hidden)
@@ -75,7 +75,7 @@ fun doc_put_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), b: Buf): void =
 
 (* The hidden flag of a line is 0 or 1; any other byte value is reported and read as 0
    (not hidden). *)
-fun hidden_flag{v:nat | v < 256}(k: int(v)): [h:nat | h <= 1] int(h) =
+fun hidden_flag{v:nat | v < 256}(k: int(v)):<1> [h:nat | h <= 1] int(h) =
     if k = 1 then
         1
     else if k = 0 then
@@ -123,7 +123,7 @@ implement doc_region_row(d, idx) =
             r
         end
 
-fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
+fun d_folds_clear{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = buf_clear(s.folds)
@@ -141,7 +141,7 @@ implement fold_del(d, off) =
             fold@(d)
         end
 
-fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, delta: DocDelta): void =
+fun fold_shift{nD1,tD1:nat}(d: !DocOf(nD1, tD1), at: Sz, delta: DocDelta):<1> void =
     case+ d of
     | @DOC(s) => let
             val () = buf_index_var(s.folds)

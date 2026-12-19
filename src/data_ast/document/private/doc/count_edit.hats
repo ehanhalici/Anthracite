@@ -6,7 +6,7 @@ fun count_edit_nls_in{n,t:nat}{e:nat | e <= t}{j,c:nat | c <= j; j < e} .<e-j>. 
     j: int(j),
     en: int(e),
     cnt: int(c)
-): [r:nat | r <= c + e - j] int(r) = let
+):<!ntm> [r:nat | r <= c + e - j] int(r) = let
     prval () = doc_bounds(d)
     val b = doc_byte_at(d, j)
     val j1 = arith_add(j, 1)
@@ -22,11 +22,11 @@ in
         cnt
 end
 
-fun count_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
+fn count_edit_nls{n,t:nat}{e:nat | e <= t}{j:nat}(
     d: !DocOf(n, t),
     j: int(j),
     en: int(e)
-): [r:nat | r <= e] int(r) =
+):<!ntm> [r:nat | r <= e] int(r) =
     if j < en then
         count_edit_nls_in(d, j, en, 0)
     else
@@ -39,7 +39,7 @@ fun shift_lines_inplace{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<n
     cur: int(c),
     n: int(nl),
     delta: DocDelta
-): void =
+):<1> void =
     if cur >= n then
         ()
     else let
@@ -54,7 +54,7 @@ fun copy_keep_lines{nD1,tD1:nat}{c,nl:nat | c <= nl; nl <= DOC_LINE_MAX} .<nl-c>
     dst: &Buf >> _,
     cur: int(c),
     n: int(nl)
-): void =
+):<1> void =
     if cur >= n then
         ()
     else let
@@ -81,7 +81,7 @@ fun scan_add_edit_nls_in
     en: int(e),
     dst: &Buf >> _,
     cur_idx: int(c)
-): [r:nat | r <= c + e - j] int(r) = let
+):<1> [r:nat | r <= c + e - j] int(r) = let
     prval () = doc_bounds(d)
     val b = doc_byte_at(d, j)
     val j1 = arith_add(j, 1)
@@ -105,7 +105,7 @@ fun scan_add_edit_nls{n,t:nat}{e:nat | e <= t}{j,c:nat | c + e <= LINE_SCAN_MAX}
     en: int(e),
     dst: &Buf >> _,
     cur_idx: int(c)
-): [r:nat | r <= c + e] int(r) =
+):<1> [r:nat | r <= c + e] int(r) =
     if j < en then
         scan_add_edit_nls_in(d, j, en, dst, cur_idx)
     else
@@ -122,7 +122,7 @@ fun copy_tail_shifted
     dst: &Buf >> _,
     cur_idx: int(ci),
     delta: DocDelta
-): void =
+):<1> void =
     if cur >= n then
         ()
     else let
@@ -148,7 +148,7 @@ fun lines_apply_splice
     delta: DocDelta,
     at: int(a),
     en: int(e)
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val deleted = arith_sub(tail, keep)
     val new_n = arith_sub(arith_add(old_n, added), deleted)
@@ -172,7 +172,7 @@ fun lines_apply_range{n,t:nat}{e:nat | e <= t}{a:nat | a <= t}{nl:pos | nl <= DO
     oldlen: Sz,
     newlen: Sz,
     en: int(e)
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val delta = arith_sub(newlen, oldlen)
     val l0 = line_of_n(d, old_n, at)
@@ -215,7 +215,7 @@ fun node_put_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
     i: int(i),
     f: int(f),
     v: int
-): void =
+):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = nodes_put(s.nodes, i, f, v)
@@ -223,11 +223,11 @@ fun node_put_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
             fold@(d)
         end
 
-fun node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
+fn node_get_at{n,t:nat}{i:nat | i < n}{f:nat | f < 16}(
     d: !DocOf(n, t),
     i: int(i),
     f: int(f)
-): I32 =
+):<> I32 =
     case+ d of
     | @DOC(s) => let
             val v = nodes_word(s.nodes, i, f)

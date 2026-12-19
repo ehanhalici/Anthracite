@@ -1,4 +1,4 @@
-fun selftest_word_select_at(): int = let
+fun selftest_word_select_at():<1> int = let
     var dw: Doc = doc_open()
     val txt = "hello   world\n\nİLK iğne\n"
     val () = doc_insert(dw, c_str_ptr(txt), c_strlen(txt))
@@ -54,7 +54,7 @@ fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
     line: int,
     i: int(i),
     nn: int(n)
-): [r:int | r >= ~1; r < n] int(r) =
+):<1> [r:int | r >= ~1; r < n] int(r) =
     if i >= nn then
         ~1
     else let
@@ -67,12 +67,12 @@ fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
             line_node_foldable_left(d, line, i + 1, nn)
     end
 
-fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int): [r:int | r >= ~1; r < n] int(r) =
+fun line_node_foldable{n,t:nat}(d: !DocOf(n, t), line: int):<1> [r:int | r >= ~1; r < n] int(r) =
     line_node_foldable_left(d, line, 0, doc_node_count(d))
 
 implement doc_line_node_foldable(d, line) = line_node_foldable(d, line)
 
-fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int): void = let
+fun dump_one_line{n,t:nat}(d: !DocOf(n, t), line: int):<1> void = let
     val st = doc_line_start(d, line)
     val step = doc_line_extent(d, line)
     val ni = line_node_foldable(d, line)
@@ -91,7 +91,7 @@ fun dump_lines_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>
     d: !DocOf(nD1, tD1),
     line: int(l),
     n: int(nl)
-): void =
+):<1> void =
     if line < n then let
         val () = dump_one_line(d, line)
     in
@@ -99,7 +99,7 @@ fun dump_lines_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-l>
     end else
         ()
 
-fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: [l:nat | l <= DOC_LINE_MAX] int(l)): void =
+fun test_toggle_one{n,t:nat}(d: !DocOf(n, t), line: [l:nat | l <= DOC_LINE_MAX] int(l)):<1> void =
     case+ node_ix(doc_node_count(d), line_node_foldable(d, line)) of
     | @{found = false, at = _} => ()
     | @{found = true, at = ni} => let
@@ -129,7 +129,7 @@ fun test_toggles_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-
     d: !DocOf(nD1, tD1),
     line: int(l),
     n: int(nl)
-): void =
+):<1> void =
     if line < n then let
         val () = test_toggle_one(d, line)
     in
@@ -137,7 +137,7 @@ fun test_toggles_from{nD1,tD1:nat}{l,nl:nat | l <= nl; nl <= DOC_LINE_MAX} .<nl-
     end else
         ()
 
-fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)): void = let
+fun test_hierarchy{n,t:nat}(d: !DocOf(n, t)):<1> void = let
     val nn = doc_node_count(d)
 in
     case+ node_ix(nn, line_node_foldable(d, 8)) of
@@ -193,7 +193,7 @@ in
             end
 end
 
-fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string): void = let
+fun fold_dump_body{nD1,tD1:nat}(d: !DocOf(nD1, tD1), path: string):<1> void = let
     (* Stamps the line steps and folds the dump prints; the height is unused. *)
     val _ = doc_layout(d, 18)
     val nlines = doc_nlines(d)

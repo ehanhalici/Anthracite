@@ -1,7 +1,7 @@
 (* Store word i of an owned table: the table is grown to hold it first (the
    capacity is then a static index), so the store is proven. A negative index
    stores nothing and is reported. *)
-fun word_store(b: &Buf >> _, i: int, v: int): void = let
+fun word_store(b: &Buf >> _, i: int, v: int):<1> void = let
     val k = airlock_int(i)
 in
     if k >= 0 then let
@@ -16,9 +16,9 @@ end
 
 (* clamp: 2^30 - 1 steps are never reached by a session (every edit allocates), so the count stops
    there. *)
-fun counter_next(c: DocCounter): DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
+fn counter_next(c: DocCounter):<> DocCounter = if c < SZ_MAX_VALUE then arith_add(c, 1) else c
 
-fun hist_free_n{n:nat} .<n>. (h: HistN(n)): void =
+fun hist_free_n{n:nat} .<n>. (h: HistN(n)):<1> void =
     case+ h of
     | ~HNil() => ()
     | ~HCons(b, _, rest) => let
@@ -27,10 +27,10 @@ fun hist_free_n{n:nat} .<n>. (h: HistN(n)): void =
             hist_free_n(rest)
         end
 
-fun hist_free(h: Hist): void = hist_free_n(h)
+fun hist_free(h: Hist):<1> void = hist_free_n(h)
 
 (* In place: frees the last (oldest) entry; the chain never grows. *)
-fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)): #[m:nat | m <= n] void =
+fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)):<1> #[m:nat | m <= n] void =
     case+ h of
     | HNil() => ()
     | @HCons(_, _, rest) =>
@@ -49,21 +49,21 @@ fun hist_drop_oldest_n{n:nat} .<n>. (h: &HistN(n) >> HistN(m)): #[m:nat | m <= n
                 ()
             end
 
-fun hist_drop_oldest(h: Hist): Hist = let
+fun hist_drop_oldest(h: Hist):<1> Hist = let
     var cells = h
     val () = hist_drop_oldest_n(cells)
 in
     cells
 end
 
-fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: DocCounter): DocCounter =
+fun hist_len_n{n:nat} .<n>. (h: !HistN(n), acc: DocCounter):<!ntm> DocCounter =
     case+ h of
     | HNil() => acc
     | HCons(_, _, rest) => hist_len_n(rest, counter_next(acc))
 
-fun hist_len(h: !Hist): DocCounter = hist_len_n(h, 0)
+fn hist_len(h: !Hist):<!ntm> DocCounter = hist_len_n(h, 0)
 
-fun hist_trim(h: Hist): Hist =
+fun hist_trim(h: Hist):<1> Hist =
     case+ ige(hist_len(h), 35) of
     | true => hist_drop_oldest(h)
     | false => h
@@ -73,13 +73,13 @@ datatype EditOp =
     | OpChar
     | OpBreak
 
-fun op_code(k: EditOp): int =
+fn op_code(k: EditOp):<> int =
     case+ k of
     | OpNone() => 0
     | OpChar() => 1
     | OpBreak() => 2
 
-fun is_op(a: EditOp, b: EditOp): bool = ieq(op_code(a), op_code(b))
+fun is_op(a: EditOp, b: EditOp):<1> bool = ieq(op_code(a), op_code(b))
 
 (* The characters typed into one undo step, at most 8. *)
 typedef TypingCount = [c:nat | c <= 8] int(c)
@@ -148,7 +148,7 @@ datavtype Doc_(int,int) =
    table's logical length is four bytes per line start and the node table's is
    NODE_BYTES per node, so the counts nlines and nnodes are those lengths and no
    second field can disagree with the table. *)
-fun lines_buf_make(): Buf = let
+fun lines_buf_make():<1> Buf = let
     var b = buf_make(64 * 4)
     val () = buf_extend(b, 4)
 in
@@ -307,7 +307,7 @@ in
     hist_free(s.rhist)
 end
 
-fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v) =
+fn d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [v:nat] int(v) =
     case+ d of
     | @DOC(s) => let
             val v = s.ver
@@ -316,7 +316,7 @@ fun d_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): [v:nat] int(v) =
             v
         end
 
-fun d_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
+fun d_bump_ver{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.ver := counter_next(s.ver)
@@ -328,7 +328,7 @@ implement doc_bump_ver(d) = d_bump_ver(d)
 
 (* Foldability is stamped with the version it was computed at: every edit, fold toggle and
    load recomputes it right after its version bump, so a layout of the same version reuses it. *)
-fun d_fold_stamp{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
+fun d_fold_stamp{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<!ntm,!wrt> void =
     case+ d of
     | @DOC(s) => let
             val () = s.fold_ver := s.ver
@@ -336,7 +336,7 @@ fun d_fold_stamp{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): void =
             fold@(d)
         end
 
-fun d_fold_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool =
+fun d_fold_current{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> bool =
     case+ d of
     | @DOC(s) => let
             val current = ieq(s.fold_ver, s.ver)
@@ -366,7 +366,7 @@ fun folds_has_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
     m: int(m),
     i: int(i),
     off: int
-): bool =
+):<1> bool =
     if 4 * i + 4 <= m then (
         if ieq(bufn_get32(b, i), off) then
             true
@@ -381,7 +381,7 @@ fun folds_find_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
     m: int(m),
     i: int(i),
     off: int
-): [r:int | r >= ~1; r < 0 || 4 * r + 4 <= m] int(r) =
+):<1> [r:int | r >= ~1; r < 0 || 4 * r + 4 <= m] int(r) =
     if 4 * i + 4 <= m then (
         if ieq(bufn_get32(b, i), off) then
             i
@@ -395,7 +395,7 @@ fun folds_shift_down{c,m,j:nat | m <= c; 4 * j + 4 <= m} .<m-4*j>. (
     b: !BufN(c),
     m: int(m),
     j: int(j)
-): void =
+):<!wrt> void =
     if 4 * j + 8 <= m then let
         val () = bufn_set32(b, j, bufn_get32(b, j + 1))
     in
@@ -403,7 +403,7 @@ fun folds_shift_down{c,m,j:nat | m <= c; 4 * j + 4 <= m} .<m-4*j>. (
     end else
         ()
 
-fun folds_del_open{c:nat}(b: !BufN(c), off: int): void = let
+fun folds_del_open{c:nat}(b: !BufN(c), off: int):<1> void = let
     val m = bufn_len(b)
     val r = folds_find_at(b, m, 0, off)
 in
@@ -422,7 +422,7 @@ fun folds_shift_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
     i: int(i),
     at: Sz,
     delta: DocDelta
-): void =
+):<1> void =
     if 4 * i + 4 <= m then let
         val () = let
             (* A word below 0 lies before every edit (at is never below 0): it stays. *)
@@ -444,7 +444,7 @@ fun folds_shift_at{c,m,i:nat | m <= c; 4 * i <= m} .<m-4*i>. (
         ()
 
 (* The size a stored fold word holds; a word below 0 holds none (it is kept as it is). *)
-fun fold_offset_of(raw: I32): Sz =
+fun fold_offset_of(raw: I32):<1> Sz =
     if raw >= 0 then
         stored_size("fold_offset", raw)
     else
@@ -461,7 +461,7 @@ fun folds_edit_at{c,m,r,w:nat | m <= c; 4 * r <= m; w <= r} .<m-4*r>. (
     at: Sz,
     del: Sz,
     ins: Sz
-): [k:nat | 4 * k <= m] int(k) =
+):<1> [k:nat | 4 * k <= m] int(k) =
     if 4 * r + 4 <= m then let
         (* A word below 0 lies before every edit (at is never below 0): it is kept as it is. *)
         val raw = bufn_get32(b, r)
