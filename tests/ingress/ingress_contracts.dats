@@ -120,7 +120,7 @@ in
 end
 
 fun same_text(b: !Buf, s: string): bool =
-    ieq(buf_len(b), c_strlen(s)) andalso buf_has_str_at(b, 0, s)
+    ieq(buf_len(b), strlen_sz(s)) andalso buf_has_str_at(b, 0, s)
 
 fun valid_cases(pf: !Ingress | dir: string): Nat = let
     val text = "# Başlık\nçalışma notu\n"
@@ -139,7 +139,7 @@ fun valid_cases(pf: !Ingress | dir: string): Nat = let
     ): Nat
     val stat = (
         case+ ingress_stat(pf | buf_cstr(path)) of
-        | ~Stat(kind, size) => test_miss(ieq(size, c_strlen(text))
+        | ~Stat(kind, size) => test_miss(ieq(size, strlen_sz(text))
                 andalso (
                     case+ kind of
                       KindFile() => true
@@ -154,7 +154,7 @@ fun valid_cases(pf: !Ingress | dir: string): Nat = let
         | ~NoteRead(t) => let
                 val () = doc_load_note(d, buf_cstr(path), t)
             in
-                test_miss(ieq(doc_text_len(d), c_strlen(text)))
+                test_miss(ieq(doc_text_len(d), strlen_sz(text)))
             end
         | ~NoteMissing() => 1
         | ~NoteRejected(e) => 1
@@ -887,7 +887,7 @@ fun command_name_misses{n:nat} .<n>. (n: int(n), misses: Nat): Nat =
     else let
         val cmd = cmd_of_code(n)
         val name = keymap_cmd_name(cmd)
-        val want = if c_strlen(name) = 0 then CMD_NONE else cmd
+        val want = if strlen_sz(name) = 0 then CMD_NONE else cmd
     in
         command_name_misses(n - 1, misses + test_miss(is_cmd(named_cmd(name), want)))
     end
@@ -1069,11 +1069,11 @@ fun env_cases(pf: !Ingress | ): Nat = let
         = 0)
     (* rejected (logged): an empty path reads as unset *)
     val path_empty = test_miss(ieq(
-        c_strlen(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_EMPTY", "test_path_default")),
+        strlen_sz(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_EMPTY", "test_path_default")),
         0
     ))
     val path_unset = test_miss(ieq(
-        c_strlen(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_UNSET", "test_path_default")),
+        strlen_sz(ingress_env_path(pf | "ANTHRACITE_INGRESS_TEST_UNSET", "test_path_default")),
         0
     ))
 in
