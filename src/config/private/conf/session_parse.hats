@@ -35,7 +35,50 @@ in
     fb
 end
 
-(* A font size between FONT_MIN and FONT_MAX. *)
+(* No key is no refusal: only a value that is there and unusable is recorded. *)
+fun reason_absent(why: ConfReason): bool =
+    case+ why of
+    | ConfAbsent() => true
+    | ConfNotNumber() => false
+    | ConfOutOfRange() => false
+    | ConfMalformed() => false
+
+fun reject_present(
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    why: ConfReason,
+    fallback: string
+): void =
+    if reason_absent(why) then
+        ()
+    else
+        reject_push(rj, kind, why, fallback)
+
+fun px_refused(
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    fallback: string
+): Option_vt(FontPx) = let
+    val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
+in
+    None_vt()
+end
+
+(* A font size between FONT_MIN and FONT_MAX; any other is recorded and answers None. *)
+fun px_checked{v:int}(
+    v: int(v),
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    fallback: string
+): Option_vt(FontPx) =
+    if v >= FONT_MIN then (
+        if v <= FONT_MAX then
+            Some_vt(v)
+        else
+            px_refused(rj, kind, fallback)
+    ) else
+        px_refused(rj, kind, fallback)
+
 fun px_value{v:int}(
     v: int(v),
     rj: &ConfRejectList >> ConfRejectList,
@@ -43,13 +86,9 @@ fun px_value{v:int}(
     fallback: string,
     fb: FontPx
 ): FontPx =
-    if v >= FONT_MIN then (
-        if v <= FONT_MAX then
-            v
-        else
-            rejected_px(rj, kind, ConfOutOfRange(), fallback, fb)
-    ) else
-        rejected_px(rj, kind, ConfOutOfRange(), fallback, fb)
+    case+ px_checked(v, rj, kind, fallback) of
+    | ~Some_vt(px) => px
+    | ~None_vt() => fb
 
 fun px_field{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
@@ -110,6 +149,31 @@ in
     if read then ViewRead() else ViewEdit()
 end
 
+fun sidew_refused(
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    fallback: string
+): Option_vt(SideW) = let
+    val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
+in
+    None_vt()
+end
+
+(* A sidebar width between SIDE_MIN and PX_MAX_VALUE; any other is recorded and answers None. *)
+fun sidew_checked{v:int}(
+    v: int(v),
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    fallback: string
+): Option_vt(SideW) =
+    if v >= SIDE_MIN then (
+        if v <= PX_MAX_VALUE then
+            Some_vt(v)
+        else
+            sidew_refused(rj, kind, fallback)
+    ) else
+        sidew_refused(rj, kind, fallback)
+
 fun rejected_sidew(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
@@ -122,13 +186,9 @@ in
 end
 
 fun sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string): SideW =
-    if v >= SIDE_MIN then (
-        if v <= PX_MAX_VALUE then
-            v
-        else
-            rejected_sidew(rj, kind, ConfOutOfRange(), "session_fallback_sidew")
-    ) else
-        rejected_sidew(rj, kind, ConfOutOfRange(), "session_fallback_sidew")
+    case+ sidew_checked(v, rj, kind, "session_fallback_sidew") of
+    | ~Some_vt(w) => w
+    | ~None_vt() => session_fallback_sidew()
 
 fun sidew_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): SideW =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of

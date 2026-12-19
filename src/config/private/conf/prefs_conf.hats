@@ -70,24 +70,11 @@ fun prefs_choice{n,k:nat | k <= SZ_MAX}(
         in
             run
         end
-    | ~IntBad(why) =>
-        case+ why of
-        | ConfAbsent() => run
-        | ConfNotNumber() => let
-                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-            in
-                run
-            end
-        | ConfOutOfRange() => let
-                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-            in
-                run
-            end
-        | ConfMalformed() => let
-                val () = reject_push(rj, opt_kind(o), why, "prefs_run_default")
-            in
-                run
-            end
+    | ~IntBad(why) => let
+            val () = reject_present(rj, opt_kind(o), why, "prefs_run_default")
+        in
+            run
+        end
 
 fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     b: !BufN(n),
@@ -120,12 +107,11 @@ implement prefs_tree_sort(b, rj) =
             tree_sort_of_code(v)
         else
             rejected_tree_sort(rj, ConfOutOfRange())
-    | ~IntBad(why) =>
-        case+ why of
-        | ConfAbsent() => SortNameAsc
-        | ConfNotNumber() => rejected_tree_sort(rj, why)
-        | ConfOutOfRange() => rejected_tree_sort(rj, why)
-        | ConfMalformed() => rejected_tree_sort(rj, why)
+    | ~IntBad(why) => let
+            val () = reject_present(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name")
+        in
+            SortNameAsc
+        end
 
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
 fun prefs_px{n,k:nat | k <= SZ_MAX}(
@@ -139,66 +125,31 @@ fun prefs_px{n,k:nat | k <= SZ_MAX}(
     case+ int_field(b, key, klen) of
     | ~IntAt(v) => Some_vt(px_value(v, rj, kind, fallback, session_fallback_font_px()))
     | ~IntBad(why) =>
-        case+ why of
-        | ConfAbsent() => None_vt()
-        | ConfNotNumber() =>
+        if reason_absent(why) then
+            None_vt()
+        else
             Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-        | ConfOutOfRange() =>
-            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-        | ConfMalformed() =>
-            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
-
-fun prefs_doc_rejected(
-    rj: &ConfRejectList >> ConfRejectList,
-    why: ConfReason
-): Option_vt(FontPx) = let
-    val () = reject_push(rj, "config.prefs.doc_font_px", why, "session_fallback_doc_font_px")
-in
-    None_vt()
-end
 
 (* An absent or invalid document size follows the editor size (session_with_prefs). *)
 fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(FontPx) =
     case+ int_field(b, KEY_DOC_FONT_PX, KEY_DOC_FONT_PX_LEN) of
-    | ~IntAt(v) =>
-        if v < FONT_MIN then
-            prefs_doc_rejected(rj, ConfOutOfRange())
-        else if v <= FONT_MAX then
-            Some_vt(v)
-        else
-            prefs_doc_rejected(rj, ConfOutOfRange())
-    | ~IntBad(why) =>
-        case+ why of
-        | ConfAbsent() => None_vt()
-        | ConfNotNumber() => prefs_doc_rejected(rj, why)
-        | ConfOutOfRange() => prefs_doc_rejected(rj, why)
-        | ConfMalformed() => prefs_doc_rejected(rj, why)
-
-fun prefs_sidew_rejected(
-    rj: &ConfRejectList >> ConfRejectList,
-    why: ConfReason
-): Option_vt(SideW) = let
-    val () = reject_push(rj, "config.prefs.sidew", why, "prefs_keep_sidew")
-in
-    None_vt()
-end
+    | ~IntAt(v) => px_checked(v, rj, "config.prefs.doc_font_px", "session_fallback_doc_font_px")
+    | ~IntBad(why) => let
+            val () =
+                reject_present(rj, "config.prefs.doc_font_px", why, "session_fallback_doc_font_px")
+        in
+            None_vt()
+        end
 
 (* An invalid width leaves the session's width (prefs_keep_sidew). *)
 fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(SideW) =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
-    | ~IntAt(v) =>
-        if v < SIDE_MIN then
-            prefs_sidew_rejected(rj, ConfOutOfRange())
-        else if v <= PX_MAX_VALUE then
-            Some_vt(v)
-        else
-            prefs_sidew_rejected(rj, ConfOutOfRange())
-    | ~IntBad(why) =>
-        case+ why of
-        | ConfAbsent() => None_vt()
-        | ConfNotNumber() => prefs_sidew_rejected(rj, why)
-        | ConfOutOfRange() => prefs_sidew_rejected(rj, why)
-        | ConfMalformed() => prefs_sidew_rejected(rj, why)
+    | ~IntAt(v) => sidew_checked(v, rj, "config.prefs.sidew", "prefs_keep_sidew")
+    | ~IntBad(why) => let
+            val () = reject_present(rj, "config.prefs.sidew", why, "prefs_keep_sidew")
+        in
+            None_vt()
+        end
 
 implement prefs_parse(b, rj) = let
     val px = prefs_px(
