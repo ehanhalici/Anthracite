@@ -146,7 +146,7 @@ fun settings_widest_tab{k:nat | k <= SETTINGS_TABS} .<SETTINGS_TABS-k>. (
         widest
     else let
         val label = settings_tab_label(i)
-        val w = font_width(f, r, c_str_ptr(label), c_strlen(label))
+        val w = font_width(f, r, c_str_ptr(label), strlen_sz(label))
     in
         settings_widest_tab(f, r, i + 1, max(widest, w))
     end

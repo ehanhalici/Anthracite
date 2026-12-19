@@ -41,7 +41,7 @@ fun fit_font(i: int): FontPx =
         UI_FONT_PX_MAX
 
 fun fit_text(f: !Font, r: !Rend, text: string): int =
-    font_width(f, r, c_str_ptr(text), c_strlen(text))
+    font_width(f, r, c_str_ptr(text), strlen_sz(text))
 
 fun fit_check(ok: Toggle, what: string, w: PxPos, h: PxPos, px: int): bool = let
     val () =

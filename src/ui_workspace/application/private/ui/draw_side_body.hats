@@ -65,7 +65,7 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
         end
 
 fun label_px(f: !Font, r: !Rend, text: string): PxNat =
-    font_width(f, r, c_str_ptr(text), c_strlen(text))
+    font_width(f, r, c_str_ptr(text), strlen_sz(text))
 
 fun side_btn_width(): PxNat = UI_TOPBAR_ICON_SZ
 

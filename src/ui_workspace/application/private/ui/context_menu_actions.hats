@@ -59,7 +59,7 @@ in
 end
 
 fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs =
-    md_synced(pf | tabs_wrap(ts, idx, left, c_strlen(left), right, c_strlen(right)), idx)
+    md_synced(pf | tabs_wrap(ts, idx, left, strlen_sz(left), right, strlen_sz(right)), idx)
 
 fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     pf: !Ingress | ts: Tabs,
@@ -67,7 +67,8 @@ fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     marker: string(n)
 ): Tabs = md_synced(pf | tabs_set_line_prefix(ts, idx, marker), idx)
 
-fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs = tabs_ins(ts, idx, c_str_ptr(s), c_strlen(s))
+fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
+    tabs_ins(ts, idx, c_str_ptr(s), strlen_sz(s))
 
 fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs =
     md_synced(pf | tabs_ins_lit(ts, idx, text), idx)

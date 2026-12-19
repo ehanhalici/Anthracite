@@ -937,7 +937,7 @@ fun draw_sidebar_search(f: !Font, r: !Rend, s: &App_record, sidew: PxPos, h: PxP
     val () = visual_rows_dispose(qrows)
     val st = search_status_text(s.search_state, s.hn, qn, s.scope)
     val () =
-        if igt(c_strlen(st), 0) then
+        if igt(strlen_sz(st), 0) then
             draw_s(f, r, SEARCH_LEFT_PIXELS, g.statusTop, st, col_muted())
         else
             ()
