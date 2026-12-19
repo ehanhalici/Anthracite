@@ -810,6 +810,19 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   aynı); evre çağrı sayısı 2^54'te durur. `thread_stats_live` int aralığı dışındaki canlı baytı eskiden
   32 bite kesiyordu, şimdi uca iner (`i32_clamped`); `performance_here` 2^31'in üstünü `I32_MAX` okur
   (eskiden kesiliyordu). Kalan iki denetimli işlem evre süresi ve toplamıdır (`PerfMark` düz `lint`).
+- A9 `core_runtime/kernel` (workers): çekirdeğin bildirdikleri (sysfs/procfs metni, sysconf, ilgi
+  maskesi, `getcpu`) yalnız doğrusal `KernelIo` kanıtıyla okunur; kanıtı yalnız `pool_start` ve
+  `refresh_load` açar ve kapatır, her değer okunduğu tek kapıda tiplenir (`kernel_byte`, `kernel_read`,
+  `kernel_cpu`, `cgroup_cpus`). Yazmaçlar sınıflarına göre tipli bağlarla yazılır ve okunur (bayrak
+  0..1, havuz 0..32, zorlanmış boyut 0..33, parça 0..4096, tık ns 0..10^9, yükleme anı `Instant`, int);
+  okuma aralık denetimi istemez (`c_cells_hold_their_writes`). Sayaçlar, saat ve tık toplamları kanıtlı
+  64 bit aritmetikle (`arith64_strict`). Sınırlar (`(* clamp: *)`): ondalık sayı en çok 18 hane (eskiden
+  de 18); L2 boyutu 2^50'de durur (pay değişmez); cgroup kotası `MAX_CPUS`'ta durur (havuz değişmez);
+  tık farkı toplamı ±2^32 tık; işçi sayaçları ve CPU süresi 2^54'te durur; sayan yazmaçlar (iş, arama
+  kuşağı) int uçlarında durur (eskiden 32 bite kesilirdi); saat `Instant`'a iner. Yeni görünür ret
+  satırı: `event=cgroup_quota status=rejected reason=malformed fallback=no_limit` (cpu.max ne "max" ne
+  pozitif kota/dönem: eskiden sessizce sınırsız). `sched_getaffinity` hatası artık atılmıyor, küme
+  açıkça boşaltılıyor (davranış aynı).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
