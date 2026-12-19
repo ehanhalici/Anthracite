@@ -70,11 +70,7 @@ fn prefs_choice{n,k:nat | k <= SZ_MAX}(
         in
             run
         end
-    | ~IntBad(why) => let
-            val () = reject_present(rj, opt_kind(o), why, "prefs_run_default")
-        in
-            run
-        end
+    | ~IntBad(why) => absent_or(rj, opt_kind(o), why, "prefs_run_default", run)
 
 fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     b: !BufN(n),
@@ -94,24 +90,21 @@ fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
 
 implement prefs_run(b, rj) = prefs_choices(b, 0, run_prefs_default(), rj)
 
-fn rejected_tree_sort(rj: &ConfRejectList >> ConfRejectList, why: ConfReason):<!wrt> TreeSort = let
-    val () = reject_push(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name")
-in
-    SortNameAsc
-end
-
 implement prefs_tree_sort(b, rj) =
     case+ int_field(b, KEY_TREE_SORT, KEY_TREE_SORT_LEN) of
     | ~IntAt(v) =>
         if ige(v, 0) andalso ile(v, 5) then
             tree_sort_of_code(v)
         else
-            rejected_tree_sort(rj, ConfOutOfRange())
-    | ~IntBad(why) => let
-            val () = reject_present(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name")
-        in
-            SortNameAsc
-        end
+            rejected_or(
+                rj,
+                "config.prefs.tree_sort",
+                ConfOutOfRange(),
+                "prefs_tree_sort_name",
+                SortNameAsc
+            )
+    | ~IntBad(why) =>
+        absent_or(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name", SortNameAsc)
 
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
 fn prefs_px{n,k:nat | k <= SZ_MAX}(
@@ -128,28 +121,20 @@ fn prefs_px{n,k:nat | k <= SZ_MAX}(
         if reason_absent(why) then
             None_vt()
         else
-            Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
+            Some_vt(rejected_or(rj, kind, why, fallback, session_fallback_font_px()))
 
 (* An absent or invalid document size follows the editor size (session_with_prefs). *)
 fn prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Option_vt(FontPx) =
     case+ int_field(b, KEY_DOC_FONT_PX, KEY_DOC_FONT_PX_LEN) of
     | ~IntAt(v) => px_checked(v, rj, "config.prefs.doc_font_px", "session_fallback_doc_font_px")
-    | ~IntBad(why) => let
-            val () =
-                reject_present(rj, "config.prefs.doc_font_px", why, "session_fallback_doc_font_px")
-        in
-            None_vt()
-        end
+    | ~IntBad(why) =>
+        absent_or(rj, "config.prefs.doc_font_px", why, "session_fallback_doc_font_px", None_vt())
 
 (* An invalid width leaves the session's width (prefs_keep_sidew). *)
 fn prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Option_vt(SideW) =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
     | ~IntAt(v) => sidew_checked(v, rj, "config.prefs.sidew", "prefs_keep_sidew")
-    | ~IntBad(why) => let
-            val () = reject_present(rj, "config.prefs.sidew", why, "prefs_keep_sidew")
-        in
-            None_vt()
-        end
+    | ~IntBad(why) => absent_or(rj, "config.prefs.sidew", why, "prefs_keep_sidew", None_vt())
 
 implement prefs_parse(b, rj) = let
     val px = prefs_px(

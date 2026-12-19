@@ -23,18 +23,6 @@ implement session_fallback_scroll() = 0LL
 
 implement session_fallback_pane() = PaneLeft()
 
-fn rejected_px(
-    rj: &ConfRejectList >> ConfRejectList,
-    kind: string,
-    why: ConfReason,
-    fallback: string,
-    fb: FontPx
-):<!wrt> FontPx = let
-    val () = reject_push(rj, kind, why, fallback)
-in
-    fb
-end
-
 (* No key is no refusal: only a value that is there and unusable is recorded. *)
 fn reason_absent(why: ConfReason):<> bool =
     case+ why of
@@ -53,6 +41,32 @@ fn reject_present(
         ()
     else
         reject_push(rj, kind, why, fallback)
+
+(* Records an unreadable field and answers the value that stands in for it. *)
+fn{a:vt@ype} rejected_or(
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    why: ConfReason,
+    fallback: string,
+    fb: a
+):<!wrt> a = let
+    val () = reject_push(rj, kind, why, fallback)
+in
+    fb
+end
+
+(* The same, but a field that is absent is no refusal. *)
+fn{a:vt@ype} absent_or(
+    rj: &ConfRejectList >> ConfRejectList,
+    kind: string,
+    why: ConfReason,
+    fallback: string,
+    fb: a
+):<!wrt> a = let
+    val () = reject_present(rj, kind, why, fallback)
+in
+    fb
+end
 
 fn px_refused(
     rj: &ConfRejectList >> ConfRejectList,
@@ -101,19 +115,7 @@ fn px_field{n,k:nat | k <= SZ_MAX}(
 ):<1> FontPx =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) => px_value(v, rj, kind, fallback, fb)
-    | ~IntBad(why) => rejected_px(rj, kind, why, fallback, fb)
-
-fn rejected_flag(
-    rj: &ConfRejectList >> ConfRejectList,
-    kind: string,
-    why: ConfReason,
-    fallback: string,
-    fb: bool
-):<!wrt> bool = let
-    val () = reject_push(rj, kind, why, fallback)
-in
-    fb
-end
+    | ~IntBad(why) => rejected_or(rj, kind, why, fallback, fb)
 
 (* A switch saved as 0 or 1. *)
 fn flag_field{n,k:nat | k <= SZ_MAX}(
@@ -132,8 +134,8 @@ fn flag_field{n,k:nat | k <= SZ_MAX}(
         else if ieq(v, 1) then
             true
         else
-            rejected_flag(rj, kind, ConfOutOfRange(), fallback, fb)
-    | ~IntBad(why) => rejected_flag(rj, kind, why, fallback, fb)
+            rejected_or(rj, kind, ConfOutOfRange(), fallback, fb)
+    | ~IntBad(why) => rejected_or(rj, kind, why, fallback, fb)
 
 fn viewmode_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> ViewMode = let
     val read = flag_field(
@@ -174,17 +176,6 @@ fn sidew_checked{v:int}(
     ) else
         sidew_refused(rj, kind, fallback)
 
-fn rejected_sidew(
-    rj: &ConfRejectList >> ConfRejectList,
-    kind: string,
-    why: ConfReason,
-    fallback: string
-):<!wrt> SideW = let
-    val () = reject_push(rj, kind, why, fallback)
-in
-    session_fallback_sidew()
-end
-
 fn sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string):<!wrt> SideW =
     case+ sidew_checked(v, rj, kind, "session_fallback_sidew") of
     | ~Some_vt(w) => w
@@ -193,7 +184,8 @@ fn sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: st
 fn sidew_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> SideW =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
     | ~IntAt(v) => sidew_value(v, rj, "config.sidew")
-    | ~IntBad(why) => rejected_sidew(rj, "config.sidew", why, "session_fallback_sidew")
+    | ~IntBad(why) =>
+        rejected_or(rj, "config.sidew", why, "session_fallback_sidew", session_fallback_sidew())
 
 (* A tab index outside the c saved tabs takes the nearest one (session_fallback_active). *)
 fn tab_index_nearest{c:pos}(
@@ -228,11 +220,8 @@ fn tab_index_field{n,k,c:nat | k <= SZ_MAX}(
                     tab_index_nearest(kind, fallback, c, v, rj)
             ) else
                 tab_index_nearest(kind, fallback, c, v, rj)
-        | ~IntBad(why) => let
-                val () = reject_push(rj, kind, why, fallback)
-            in
-                Some_vt(session_fallback_active(c, 0))
-            end
+        | ~IntBad(why) =>
+            rejected_or(rj, kind, why, fallback, Some_vt(session_fallback_active(c, 0)))
     ) else
         None_vt()
 
@@ -257,11 +246,8 @@ fn tab_scroll_in{n,f,w:nat}(
                 session_fallback_scroll()
             end
         end
-    | ~IntBad(why) => let
-            val () = reject_push(rj, "config.scroll", why, "session_fallback_scroll")
-        in
-            session_fallback_scroll()
-        end
+    | ~IntBad(why) =>
+        rejected_or(rj, "config.scroll", why, "session_fallback_scroll", session_fallback_scroll())
 
 fn tab_pane_in{n,f,w:nat}(
     b: !BufN(n),
@@ -280,11 +266,8 @@ fn tab_pane_in{n,f,w:nat}(
         in
             session_fallback_pane()
         end
-    | ~IntBad(why) => let
-            val () = reject_push(rj, "config.pane", why, "session_fallback_pane")
-        in
-            session_fallback_pane()
-        end
+    | ~IntBad(why) =>
+        rejected_or(rj, "config.pane", why, "session_fallback_pane", session_fallback_pane())
 
 fun stabs_rev{a,c:nat} .<a>. (xs: SessionTabs(a), acc: SessionTabs(c)):<> SessionTabs(a + c) =
     case+ xs of
