@@ -6,7 +6,6 @@
 #include "foundation/arith_strict.hats"
 
 staload "mem.sats"
-staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "search/ix_store.sats"
 #include "mem_array.hats"
@@ -46,12 +45,11 @@ implement ix_file_total(ixf) = ix_file_count(ixf)
 
 implement ix_file_ix(ixf, fid) = let
     val n = ix_file_count(ixf)
-    val [i:int] i = airlock_int(fid)
 in
-    if i < 0 then
+    if fid < 0 then
         None_vt()
-    else if i < n then
-        Some_vt(i)
+    else if fid < n then
+        Some_vt(fid)
     else
         None_vt()
 end

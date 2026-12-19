@@ -123,14 +123,14 @@ fun append_search_document{n,i:nat} .<n>. (
             result
         end
 
-(* The cursor is a record id: parsed once, a record the catalog does not hold is a
-   file that was not searched (truncated, so the run ends as partial). *)
+(* The cursor is a record id: a record the catalog does not hold is a file that was not
+   searched (truncated, so the run ends as partial). *)
 fun append_search_file{n:nat}(
     pf: !Ingress | files: !IxFilesOf(n),
     paths: !Buf,
     tabs: !Tabs,
     pattern: !LiteralPattern,
-    file: int,
+    file: I32,
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
@@ -153,7 +153,7 @@ fun search_with_pattern{b:bool}(
     pf: !Ingress | slot: !option_vt(LiteralPattern, b),
     scope: int,
     document: int,
-    file: int,
+    file: I32,
     files: !IxFiles,
     paths: !Buf,
     tabs: !Tabs,

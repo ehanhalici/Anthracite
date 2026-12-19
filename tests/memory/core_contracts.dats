@@ -131,7 +131,7 @@ in
 end
 
 (* A record id of the test is parsed like any stored id; a miss reads as ~1 (never a stored value here). *)
-fun file_word{n:nat}(files: !IxFilesOf(n), fid: int, field: natLt(8)): int =
+fun file_word{n:nat}{f:int}(files: !IxFilesOf(n), fid: int(f), field: natLt(8)): int =
     case+ ix_file_ix(files, fid) of
     | ~Some_vt(i) => ix_file_get(files, i, field)
     | ~None_vt() => ~1

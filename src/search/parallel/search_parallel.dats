@@ -958,7 +958,7 @@ fn take_rows{cm,cj,r:nat | 16 * r <= cm; 12 * r <= cj; cm <= SZ_MAX; cj <= SZ_MA
     end
 
 (* The path of catalog record file, or None when the catalog holds no such record. *)
-fn catalog_path{n:nat}(files: !IxFilesOf(n), paths: !Buf, file: int):<1> Option_vt(Buf) =
+fn catalog_path{n:nat}{f:int}(files: !IxFilesOf(n), paths: !Buf, file: int(f)):<1> Option_vt(Buf) =
     case+ ix_file_ix(files, file) of
     | ~Some_vt(i) => let
             val offset = ix_file_get(files, i, IX_F_PATHOFF)
@@ -978,7 +978,7 @@ in
     (found, text)
 end
 
-fn record_file{n,r,i:nat | i < n}(result: !SearchResultOf(n, r), i: int(i)):<1> int = let
+fn record_file{n,r,i:nat | i < n}(result: !SearchResultOf(n, r), i: int(i)):<1> I32 = let
     val+ SearchResult(stamp, text, rmeta, rjumps, done, count, rcount) = result
 in
     done_get(done, i, SEARCH_DONE_FILE)

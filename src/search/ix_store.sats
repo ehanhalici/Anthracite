@@ -43,9 +43,9 @@ fun ix_files_clear(files: &IxFiles >> _):<!wrt> void
 fn ix_file_count{n:nat}(ixf: !IxFilesOf(n)):<!wrt> [32 * n <= SZ_MAX] int(n)
 (* The record count as a plain int, for callers that hold the catalog in a record field. *)
 fun ix_file_total(ixf: &IxFiles >> _):<1> [n:nat] int(n)
-(* A record id read from stored data, parsed once: None when the catalog holds
-   no such record, so the caller owns the miss. *)
-fun ix_file_ix{n:nat}(ixf: !IxFilesOf(n), fid: int):<1> Option_vt(Ix(n))
+(* A record id read from stored data (any int, negative included): None when the catalog
+   holds no such record, so the caller owns the miss. *)
+fun ix_file_ix{n:nat}{f:int}(ixf: !IxFilesOf(n), fid: int(f)):<1> Option_vt(Ix(n))
 (* A stored word as it was written (a size, a time, an offset, a state): no range is claimed
    beyond the 32-bit word itself. *)
 fun ix_file_get{n:nat}{i,f:nat | i < n; f < 8}(
