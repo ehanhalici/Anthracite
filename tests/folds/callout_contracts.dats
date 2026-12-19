@@ -18,7 +18,7 @@ fun node0_is_callout{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): bool =
 fun verify(text: string, body_lines: int, end_line: int): int = let
     val before = mem_live()
     var d: Doc = doc_open()
-    val () = doc_insert(d, c_str_ptr(text), c_strlen(text))
+    val () = doc_insert(d, c_str_ptr(text), strlen_sz(text))
     val () = ast_parse_all(d)
     var regions: Buf = buf_make(1)
     val @{count = count, rejected = rejected} = fold_region_build(d, regions)
