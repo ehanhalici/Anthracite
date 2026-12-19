@@ -177,7 +177,7 @@ implement doc_parse_generation(d) =
         end
 
 implement doc_get_wrap(d) = let
-    val wrap = airlock_int(doc_layout_cached_wrap(d))
+    val wrap = doc_layout_cached_wrap(d)
 in
     if wrap > 0 then wrap else 80
 end
