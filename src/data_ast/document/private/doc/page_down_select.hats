@@ -30,7 +30,7 @@ implement doc_saved(a) =
 
 (* The gap capacity of an empty text that will receive `want` bytes: the bytes plus
    64 spare, and at least 256. *)
-fn gap_want(want: Sz):<> [w:nat] int(w) = let
+fn gap_want(want: Sz):<> [w:nat | w <= SZ_MAX + 64] int(w) = let
     val room = arith_add(want, 64)
 in
     if room > 256 then room else 256

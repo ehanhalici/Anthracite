@@ -326,7 +326,7 @@ fun doc_node_in_quote{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<1> bool
 fun doc_set_caret_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<!ntm,!wrt> void
 fun doc_set_caret_extend{nD1,tD1:nat}(d: !DocOf(nD1, tD1), i: int):<!ntm,!wrt> void
 fun doc_insert(d: &Doc >> Doc, p: ptr, n: int):<1> void
-fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: int):<1> void
+fun doc_insert_buf(d: &Doc >> Doc, src: !Buf, n: Sz):<1> void
 (* The caret motions and the delete keys a note shares with the one-line boxes: the rules are
    caret_step.sats's. A cut records an undo step. *)
 fun doc_caret_step{nD1,tD1:nat}(d: !DocOf(nD1, tD1), motion: CaretMotion):<1> void

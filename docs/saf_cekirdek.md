@@ -1060,6 +1060,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kaldı: `size_limit_abort` testi `doc_insert`'e 2^30 ve I32_MAX verip sürecin `buf_make`'te
   durduğunu sınıyor; `n: Sz` bu testi derlenmez kılar (test değişikliği kullanıcı kararı).
 
+- A9 `data_ast/document` `doc_insert_buf` uzunluğu `Sz` (bütün çağıranlar zaten `buf_len` ya da sabit
+  veriyordu; `incremental_parser_contracts` dilimin `buf_len`'ini veriyor, aynı sayı).
+  `doc_insert_core` ve içindeki eksi uzunluk dalı kalktı: `event=doc_insert status=rejected
+  reason=negative_length` satırı artık yalnız `int` uzunluk alan `doc_insert`'te (C adres aralığı
+  kapısı), aynı metin ve aynı sırayla (önce `OpBreak` kaydı, sonra satır); eksi uzunlukta artık boş
+  bir tampon ayrılmıyor. `doc_insert` aralığı bir kez sahipli tampona kopyalar ve tamponun `buf_len`'ini
+  (bir `Sz`) `doc_insert_buf`'a verir; SZ_MAX ötesi uzunluk eskisi gibi `buf_make`'te süreci durdurur.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

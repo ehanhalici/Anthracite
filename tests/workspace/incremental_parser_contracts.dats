@@ -160,7 +160,8 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
             i32_clamped(llint_of_any_int(start)),
             i32_clamped(llint_of_any_int(length))
         )
-        val () = doc_insert_buf(d, slice, length)
+        val copied = buf_len(slice)
+        val () = doc_insert_buf(d, slice, copied)
         val () = buf_free(slice)
         val () = buf_free(whole)
     in

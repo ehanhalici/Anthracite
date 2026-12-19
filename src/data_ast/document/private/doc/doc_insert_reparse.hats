@@ -37,20 +37,10 @@ in
     doc_insert_here(d, src, n)
 end
 
-(* A negative length inserts nothing and is reported. *)
-fun doc_insert_core(d: &Doc >> Doc, src: !Buf, n: int):<1> void = let
-    val k = airlock_int(n)
-in
-    if k >= 0 then
-        doc_insert_at(d, src, k)
-    else
-        println!("event=doc_insert status=rejected reason=negative_length length=", n)
-end
-
 (* Record the edit kind from the first byte of a one-byte insertion (the Buf is NUL-terminated
    past its length, so byte 0 exists). *)
-fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: int):<1> void =
-    if ieq(n, 1) then let
+fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: Sz):<1> void =
+    if n = 1 then let
         val b = c_str_byte(buf_cstr(src), 0)
     in
         if ieq(b, 32) orelse ieq(b, 10) then
@@ -63,36 +53,34 @@ fun doc_insert_record{nD1,tD1:nat}(d: !DocOf(nD1, tD1), src: !Buf, n: int):<1> v
 implement doc_insert_buf(d, src, n) = let
     val () = doc_insert_record(d, src, n)
 in
-    doc_insert_core(d, src, n)
+    doc_insert_at(d, src, n)
 end
 
-(* Room for the n bytes and a terminator (a negative n holds none). n = I32_MAX is past SZ_MAX,
-   so buf_make refuses that capacity whether or not the terminator is counted. *)
-fn ptr_buf_room{k:int}(k: int(k)):<> [c:int] int(c) =
-    if k < 0 then
-        1
-    else if k < 2147483647 then
-        arith_add(k, 1)
-    else
-        k
+(* Room for the k bytes and a terminator. k = I32_MAX is past SZ_MAX, so buf_make refuses that
+   capacity whether or not the terminator is counted. *)
+fn ptr_buf_room{k:nat}(k: int(k)):<> [c:int] int(c) = if k < 2147483647 then arith_add(k, 1) else k
 
 fun doc_fill_ptr_buf{k:int}(tmp: &Buf >> _, p: ptr, k: int(k)):<1> void =
     if k > 0 then buf_append(tmp, p, k) else ()
 
-(* Copy a C address range into an owned Buf once at the boundary. *)
-fun doc_ptr_buf(p: ptr, n: int):<1> Buf = let
-    val k = airlock_int(n)
-    var tmp = buf_make(ptr_buf_room(k))
-    val () = doc_fill_ptr_buf(tmp, p, k)
-in
-    tmp
-end
-
+(* A C address range is copied into an owned Buf once at the boundary: its length is then the
+   Buf's, a size (buf_make stops the process for a range past SZ_MAX). A negative length inserts
+   nothing and is reported. *)
 implement doc_insert(d, p, n) = let
-    var tmp = doc_ptr_buf(p, n)
-    val () = doc_insert_buf(d, tmp, n)
+    val k = airlock_int(n)
 in
-    buf_free(tmp)
+    if k >= 0 then let
+        var tmp = buf_make(ptr_buf_room(k))
+        val () = doc_fill_ptr_buf(tmp, p, k)
+        val l = buf_len(tmp)
+        val () = doc_insert_buf(d, tmp, l)
+    in
+        buf_free(tmp)
+    end else let
+        val () = doc_record(d, OpBreak)
+    in
+        println!("event=doc_insert status=rejected reason=negative_length length=", n)
+    end
 end
 
 (* The first n bytes of s replace the selection. *)

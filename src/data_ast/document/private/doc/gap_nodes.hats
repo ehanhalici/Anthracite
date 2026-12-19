@@ -119,7 +119,7 @@ in
 end
 
 (* ---- the gap ---- *)
-fun gap_make{w:nat}(want: int(w)):<1> GapOf(0, 0) = let
+fun gap_make{w:nat | w <= SZ_MAX + 64}(want: int(w)):<1> GapOf(0, 0) = let
     val b = bufn_make(want + 1)
     val w = bufn_capacity(b)
     val () = bufn_set_len(b, w)
