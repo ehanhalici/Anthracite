@@ -65,9 +65,13 @@ in
     end
 end
 
-(* The proven readers for a caller that carries no bound on the image: the one offset sum of each
-   (o + 1, o + 2) is the checked add, as before; the values are proven. *)
-implement sfnt_u16(b, o) = arith_add(arith_mul(bufn_get(b, o), BYTE_RADIX), bufn_get(b, o + 1))
+(* The proven readers for a caller that carries no bound on the image: the capacity read states
+   n <= SZ_MAX, so the offsets o + 1 and o + 2 are proven sums; the values are proven. *)
+implement sfnt_u16(b, o) = let
+    val cap = bufn_capacity(b)
+in
+    arith_add(arith_mul(bufn_get(b, o), BYTE_RADIX), bufn_get(b, arith_add(o, 1)))
+end
 
 implement sfnt_s16(b, o) = let
     val v = sfnt_u16(b, o)
@@ -79,12 +83,13 @@ in
 end
 
 implement sfnt_u32(b, o) = let
+    val cap = bufn_capacity(b)
     val hi = sfnt_u16(b, o)
 in
     if hi >= WORD16_SIGN_BIT then
         NO_WORD
     else
-        arith_add(arith_mul(hi, WORD16_MODULUS), sfnt_u16(b, o + 2))
+        arith_add(arith_mul(hi, WORD16_MODULUS), sfnt_u16(b, arith_add(o, 2)))
 end
 
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). The readers
