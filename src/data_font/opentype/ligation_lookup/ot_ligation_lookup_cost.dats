@@ -24,7 +24,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
     s: OtSpan,
     i: int(i),
     budget: &WorkLeft >> WorkLeft
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -43,7 +43,7 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
     info: GsubLigatureInfoAt(m, c),
     i: int(i),
     budget: &WorkLeft >> WorkLeft
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -60,11 +60,11 @@ fun sets{nb,n,i,m,c:nat | m <= nb; i + n == c} .<n>. (
 
 (* The subtable's own bytes: its set offsets and its coverage rows, plus a fixed overhead. Every one
    of them lies inside the image, which is at most SZ_MAX bytes, so their sum fits an int. *)
-fun cost_in{nb,m:nat | m <= nb; nb <= SZ_MAX}(
+fn cost_in{nb,m:nat | m <= nb; nb <= SZ_MAX}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     budget: &WorkLeft >> WorkLeft
-): bool = let
+):<1> bool = let
     val coverage = info.coverage
     val floor = info.count + (coverage.list + coverage.ranges) + 1024
 in

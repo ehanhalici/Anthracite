@@ -21,7 +21,7 @@ fun walk{m,n,i:nat | i <= n}{nb:nat | m <= nb} .<n-i>. (
     glyph: int,
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureInputBound = let
+):<1> GsubLigatureInputBound = let
     val+ OtLigationTables(rows, count, filled) = t
 in
     if index = count then

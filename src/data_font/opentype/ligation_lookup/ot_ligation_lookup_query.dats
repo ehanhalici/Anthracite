@@ -26,7 +26,7 @@ fun query{m,n,i,c,nb:nat | i <= n; m <= nb} .<n-i>. (
     count: int,
     start: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch = let
+):<1> GsubLigatureMatch = let
     val+ OtLigationTables(rows, n, filled) = t
 in
     if index = n then

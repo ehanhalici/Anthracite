@@ -16,12 +16,12 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 
-fun payload{nb:nat}(
+fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     i: int
-): GsubLigatureBoundRead(nb) = let
+):<1> GsubLigatureBoundRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
     case+ child.kind of
@@ -30,11 +30,11 @@ in
     | ChildPresent() => ot_ligation_payload(b, child.span, glyphs, h.action)
 end
 
-fun append{m,n,i:nat | i < n}(
+fn append{m,n,i:nat | i < n}(
     info: GsubLigatureInfoOf(m),
     t: OtLigationTables(m, n, i),
     maximum: &natLte(65535) >> natLte(65535)
-): OtLigationTables(m, n, i + 1) = let
+):<!wrt> OtLigationTables(m, n, i + 1) = let
     val larger: Sz =
         if info.maximum > maximum then
             info.maximum
@@ -52,7 +52,7 @@ fun read{nb:nat | nb <= SZ_MAX}{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     t: OtLigationTables(nb, n, i),
     remaining: &WorkLeft >> WorkLeft,
     maximum: &natLte(65535) >> natLte(65535)
-): OtLigationTablesRead(nb) = let
+):<1> OtLigationTablesRead(nb) = let
     val+ OtLigationTables(rows, count, filled) = t
 in
     if filled = count then

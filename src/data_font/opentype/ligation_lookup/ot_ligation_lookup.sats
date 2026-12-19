@@ -10,7 +10,7 @@ fun ot_ligation_lookup_parse_bound{nb:nat}{g:pos | g <= 65535}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int(g)
-): OtLigationLookupBoundRead(nb)
+):<1> OtLigationLookupBoundRead(nb)
 fun ot_ligation_lookup_query_bound{nb,c,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationLookupOf(m),
@@ -18,10 +18,10 @@ fun ot_ligation_lookup_query_bound{nb,c,m:nat | m <= nb}(
     count: int,
     start: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch
-fun ot_ligation_lookup_info_of{m:nat}(t: !OtLigationLookupOf(m)): OtLookupInfo(1)
+):<1> GsubLigatureMatch
+fun ot_ligation_lookup_info_of{m:nat}(t: !OtLigationLookupOf(m)):<> OtLookupInfo(1)
 (* Glyph-domain size the lookup was validated against; always a natural number. *)
-fun ot_ligation_lookup_glyphs_of{m:nat}(t: !OtLigationLookupOf(m)): [n:nat] int(n)
+fun ot_ligation_lookup_glyphs_of{m:nat}(t: !OtLigationLookupOf(m)):<> [n:nat] int(n)
 (* Largest ligature component count over all subtables; always a natural number. *)
-fun ot_ligation_lookup_maximum_of{m:nat}(t: !OtLigationLookupOf(m)): [n:nat | n <= 65535] int(n)
-fun ot_ligation_lookup_dispose_of{m:nat}(t: OtLigationLookupOf(m)): void
+fun ot_ligation_lookup_maximum_of{m:nat}(t: !OtLigationLookupOf(m)):<> [n:nat | n <= 65535] int(n)
+fun ot_ligation_lookup_dispose_of{m:nat}(t: OtLigationLookupOf(m)):<1> void

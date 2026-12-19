@@ -8,33 +8,33 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 fun ot_ligation_tables_make{m:nat}{n:nat | n <= SZ_MAX}(
     image: int(m),
     n: int(n)
-): OtLigationTables(m, n, 0)
+):<1> OtLigationTables(m, n, 0)
 fun ot_ligation_tables_append{m,n,i:nat | i < n}(
     t: OtLigationTables(m, n, i),
     info: GsubLigatureInfoOf(m)
-): OtLigationTables(m, n, i + 1)
+):<!wrt> OtLigationTables(m, n, i + 1)
 fun ot_ligation_tables_get{m,n,i,k:nat | k < i; i <= n}(
     t: !OtLigationTables(m, n, i),
     index: int(k)
-): GsubLigatureInfoOf(m)
-fun ot_ligation_tables_dispose{m,n,i:nat | i <= n}(t: OtLigationTables(m, n, i)): void
+):<> GsubLigatureInfoOf(m)
+fun ot_ligation_tables_dispose{m,n,i:nat | i <= n}(t: OtLigationTables(m, n, i)):<1> void
 fun ot_ligation_tables_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     maximum: &natLte(65535) >> natLte(65535)
-): OtLigationTablesRead(nb)
+):<1> OtLigationTablesRead(nb)
 fun ot_ligation_payload{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     action: OtLookupKind(1)
-): GsubLigatureBoundRead(nb)
+):<1> GsubLigatureBoundRead(nb)
 fun ot_ligation_charge{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GsubLigatureInfoOf(m),
     remaining: &WorkLeft >> WorkLeft
-): bool
+):<1> bool
 fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
@@ -42,10 +42,10 @@ fun ot_ligation_tables_query_n{m,n,c,nb:nat | m <= nb}(
     count: int,
     start: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureMatch
+):<1> GsubLigatureMatch
 fun ot_ligation_tables_input_n{m,n,nb:nat | m <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(m, n, n),
     glyph: int,
     remaining: &WorkLeft >> WorkLeft
-): GsubLigatureInputBound
+):<1> GsubLigatureInputBound

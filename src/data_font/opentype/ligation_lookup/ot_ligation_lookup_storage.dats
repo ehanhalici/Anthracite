@@ -17,7 +17,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun empty{m:nat}(image: int(m)): GsubLigatureInfoOf(m) =
+fn empty{m:nat}(image: int(m)):<> GsubLigatureInfoOf(m) =
     @{
         image = image,
         span = @{offset = 0, length = 0},

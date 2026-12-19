@@ -16,7 +16,7 @@ staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_types.sats"
 staload "data_font/opentype/ligation_lookup/ot_ligation_lookup_work.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fun extended{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): GsubLigatureBoundRead(nb) =
+fn extended{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int):<1> GsubLigatureBoundRead(nb) =
     case+ ot_extension_parse(b, s, OtSubstitution()) of
     | ~ExtensionRejected(e) => LigaturesBoundRejected(e)
     | ~ExtensionAccepted(t) =>
