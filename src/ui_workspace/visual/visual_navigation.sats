@@ -12,7 +12,7 @@ datatype VerticalEdit =
     | SelectUp
     | SelectDown
 
-fun visual_vertical_of(cmd: Cmd): Option_vt(VerticalEdit)
+fun visual_vertical_of(cmd: Cmd):<1> Option_vt(VerticalEdit)
 
 fun tabs_visual_vertical(
     f: !Font,
@@ -21,7 +21,7 @@ fun tabs_visual_vertical(
     idx: int,
     cmd: Cmd,
     scratch: &Buf >> _
-): @(Tabs, Cmd)
+):<1> @(Tabs, Cmd)
 (* Whether tabs_visual_vertical acts on cmd: a caret or selection move up / down. It passes
    every other command through unchanged, and leaves the tabs as they were. *)
-fun visual_vertical_cmd(cmd: Cmd): bool
+fun visual_vertical_cmd(cmd: Cmd):<1> bool

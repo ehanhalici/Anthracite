@@ -26,7 +26,7 @@ fun visual_draw_slice{nD1,tD1:nat}(
     place: PaintPlace,
     c: uint,
     scratch: &Buf >> _
-): [w:nat] int(w)
+):<1> [w:nat] int(w)
 (* The same in a face style: each glyph is drawn once, in that style (font_glyph_id), at the
    regular layout's positions. *)
 fun visual_draw_styled{nD1,tD1:nat}(
@@ -39,7 +39,7 @@ fun visual_draw_styled{nD1,tD1:nat}(
     style: FaceStyle,
     c: uint,
     scratch: &Buf >> _
-): [w:nat] int(w)
+):<1> [w:nat] int(w)
 fun visual_draw_selection{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -48,7 +48,7 @@ fun visual_draw_selection{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): void
+):<1> void
 fun visual_draw_band{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -60,4 +60,4 @@ fun visual_draw_band{nD1,tD1:nat}(
     height: PaintHeight,
     c: uint,
     scratch: &Buf >> _
-): void
+):<1> void

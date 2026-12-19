@@ -414,4 +414,3 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_font/resources" = 194
 "src/data_font/text" = 133
 "src/data_font/text/span" = 141
-"src/ui_workspace/visual" = 323

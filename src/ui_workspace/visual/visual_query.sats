@@ -32,9 +32,9 @@ typedef VisualRowSpan = [b:bool][y,h:nat |
 
 (* The top of a visual row in document pixels: its line's y, the row's top pad and the rows
    above it in the line. *)
-fun visual_row_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow): DocY
+fun visual_row_top{nD1,tD1:nat}(d: !DocOf(nD1, tD1), row: VisualRow):<1> DocY
 
-fun visual_caret_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1)): VisualRowSpan
+fun visual_caret_row{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> VisualRowSpan
 fun visual_caret_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
@@ -43,7 +43,7 @@ fun visual_caret_point{nD1,tD1:nat}(
     scroll: DocYD,
     lh: int,
     scratch: &Buf >> _
-): VisualPoint
+):<1> VisualPoint
 fun visual_offset_point{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
@@ -52,7 +52,7 @@ fun visual_offset_point{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): VisualPoint
+):<1> VisualPoint
 (* The source offset under (x, y); 0 when there are no rows. *)
 fun visual_click_source{nD1,tD1:nat}(
     f: !Font,
@@ -64,4 +64,4 @@ fun visual_click_source{nD1,tD1:nat}(
     scroll: DocYD,
     lh: int,
     scratch: &Buf >> _
-): [r:nat] int(r)
+):<1> [r:nat] int(r)

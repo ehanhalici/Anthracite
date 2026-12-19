@@ -28,7 +28,7 @@ macdef SHAPE_UNITS_PER_PIXEL = 64
 macdef MAX_QUERY_PIXELS = 33554431
 
 (* A row the font could not shape is drawn as nothing and named once in the work report. *)
-fun unshaped_reason(error: FontSpanFailure): string =
+fn unshaped_reason(error: FontSpanFailure):<> string =
     case+ error of
     | SpanAnalysis() => "plan_analysis"
     | SpanItems() => "plan_items"
@@ -40,10 +40,10 @@ fun unshaped_reason(error: FontSpanFailure): string =
     | SpanMissing() => "plan_missing"
     | SpanUnsupported() => "plan_unsupported"
 
-fun unshaped(f: !Font, error: FontSpanFailure, row: VisualRow): void =
+fn unshaped(f: !Font, error: FontSpanFailure, row: VisualRow):<1> void =
     font_report(f, ReportShapedRefused(unshaped_reason(error), row.line))
 
-fun fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _): FontSpanRead = let
+fn fallback(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _):<1> FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val () = buf_clear(scratch)
     val () = buffer_append_range_of(scratch, text, row.start, row.finish)
@@ -51,12 +51,12 @@ in
     font_text_row_plan(f, scratch, row.finish - row.start)
 end
 
-fun from_paragraph(
+fn from_paragraph(
     f: !Font,
     rows: !VisualRows,
     row: VisualRow,
     paragraph: VisualParagraph
-): FontSpanRead = let
+):<1> FontSpanRead = let
     val+ VisualParagraph(analysis, base, length, bytes) = paragraph
     val result = font_text_line_plan(f, analysis, row.start - base, row.finish - base)
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
@@ -65,7 +65,7 @@ in
     result
 end
 
-fun fresh(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _): FontSpanRead = let
+fn fresh(f: !Font, rows: !VisualRows, row: VisualRow, scratch: &Buf >> _):<1> FontSpanRead = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val paragraph = visual_paragraph_take(plans, row.line)
 in
@@ -75,7 +75,7 @@ in
 end
 
 (* A cached plan is used in place when it still fits the font; otherwise it is disposed. *)
-fun borrowed(f: !Font, plans: !VisualPlans, index: int): VisualPlanSlot = let
+fn borrowed(f: !Font, plans: !VisualPlans, index: int):<1> VisualPlanSlot = let
     val slot = visual_plans_lend(plans, index)
     val fits = (
         case+ slot of
@@ -99,18 +99,18 @@ end
 
 (* A row starts row.indent after the column's leading edge (its hanging indent): the left edge,
    or for a right-to-left row the right edge, whose rows end row.indent before it. *)
-fun row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat): RowPixels =
+fn row_inset(layout: !FontSpanLayout, row: VisualRow, width: PxNat):<1> RowPixels =
     if font_span_direction(layout) = 1 then
         (* clamp: a row wider than the view (an unbreakable run) leaves no right-align slack and starts at the column *)
         max(0, width - (row.width + row.indent))
     else
         row.indent
 
-fun base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: ColX): BaseX =
+fn base_x(layout: !FontSpanLayout, row: VisualRow, width: PxNat, colx: ColX):<1> BaseX =
     colx + row_inset(layout, row, width)
 
 (* A click at x in the units of a row whose text starts at base. *)
-fun click_units(x: int, base: int): int = let
+fn click_units(x: int, base: int):<> int = let
     val off = llint_of_any_int(x) - llint_of_any_int(base)
 in
     if off <= 0LL then
@@ -122,7 +122,7 @@ in
         MAX_QUERY_PIXELS * SHAPE_UNITS_PER_PIXEL
 end
 
-fun painted(
+fn painted(
     f: !Font,
     r: !Rend,
     rows: !VisualRows,
@@ -132,7 +132,7 @@ fun painted(
     colx: ColX,
     y: PaintY,
     color: uint
-): [w:nat] int(w) = let
+):<1> [w:nat] int(w) = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val x = base_x(layout, row, key.width, colx)
     val baseline = if paint.selection then y else y + row.ascent
@@ -179,13 +179,13 @@ in
     end
 end
 
-fun queried(
+fn queried(
     rows: !VisualRows,
     row: VisualRow,
     layout: !FontSpanLayout,
     colx: ColX,
     query: TextQuery
-): VisualHit = let
+):<1> VisualHit = let
     val+ VisualRows(text, map, lines, data, count, key, plans) = rows
     val base = base_x(layout, row, key.width, colx)
     val local_query: TextQuery =

@@ -12,7 +12,7 @@ staload "ui_workspace/tabs/ui_tab.sats"
 staload "ui_workspace/commands/ui_cmd.sats"
 staload "ui_workspace/visual/source_navigation.sats"
 
-fun edit_of(cmd: Cmd): Option_vt(SourceEdit) =
+fn edit_of(cmd: Cmd):<1> Option_vt(SourceEdit) =
     if is_cmd(cmd, CMD_CARET_LEFT) then
         Some_vt(SourceLeft())
     else if is_cmd(cmd, CMD_CARET_RIGHT) then
@@ -28,7 +28,7 @@ fun edit_of(cmd: Cmd): Option_vt(SourceEdit) =
     else
         None_vt()
 
-fun command(f: !Font, d: &Doc >> Doc, cmd: Cmd, scratch: &Buf >> _): Cmd =
+fn command(f: !Font, d: &Doc >> Doc, cmd: Cmd, scratch: &Buf >> _):<1> Cmd =
     case+ edit_of(cmd) of
     | ~None_vt() => cmd
     | ~Some_vt(edit) =>
@@ -46,7 +46,7 @@ fun walk{n,k:nat} .<n>. (
     k: int(k),
     cmd: Cmd,
     scratch: &Buf >> _
-): Cmd =
+):<1> Cmd =
     case+ ts of
     | TNil() => cmd
     | @TCons(d, path, title, scroll, rest) =>

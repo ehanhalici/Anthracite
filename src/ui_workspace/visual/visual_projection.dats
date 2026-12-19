@@ -19,7 +19,7 @@ staload "data_ast/layout/visual_rows.sats"
 staload "ui_workspace/visual/visual_layout.sats"
 
 (* A position outside the natural numbers is rejected visibly: the caller skips its work. *)
-fun reject_position(what: string, x: int): void =
+fn reject_position(what: string, x: int):<1> void =
     println!(
         "event=visual_projection status=rejected reason=negative_position what=",
         what,
@@ -32,14 +32,14 @@ fun reject_position(what: string, x: int): void =
    run on parsed positions only and read the text with no further test. A range that ends past
    the text reads no byte of it: every scan over such a range finds nothing (the byte reads all
    failed before), so the callers give the empty answer for it directly. *)
-fun text_pos{n,t:nat}(d: !DocOf(n, t), x: int): TextIxRead(t + 1) = let
+fn text_pos{n,t:nat}(d: !DocOf(n, t), x: int):<!ntm> TextIxRead(t + 1) = let
     prval () = doc_bounds(d)
 in
     text_ix(doc_text_len(d) + 1, x)
 end
 
 (* A start parsed once against an end e already parsed in the text: found => 0 <= at <= e. *)
-fun start_pos{n,t:nat}{e:nat | e <= t}(d: !DocOf(n, t), e: int(e), x: int): TextIxRead(e + 1) = let
+fn start_pos{n,t:nat}{e:nat | e <= t}(d: !DocOf(n, t), e: int(e), x: int):<> TextIxRead(e + 1) = let
     prval () = doc_bounds(d)
 in
     text_ix(e + 1, x)
@@ -52,7 +52,7 @@ fun span_fill{c,n,i:nat | i + n <= c; c <= SZ_MAX} .<n>. (
     mask: !BufN(c),
     i: int(i),
     v: int
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -61,25 +61,25 @@ fun span_fill{c,n,i:nat | i + n <= c; c <= SZ_MAX} .<n>. (
         span_fill(left - 1, mask, i + 1, v)
     end
 
-fun span_fill_in{c,a,b:nat}(
+fn span_fill_in{c,a,b:nat}(
     mask: &BufN(c) >> BufN(c2),
     a: int(a),
     b: int(b),
     v: int
-): #[c2:nat] void = let
+):<1> #[c2:nat] void = let
     val () = bufn_reserve(mask, b)
 in
     if a > b then () else span_fill(b - a, mask, a, v)
 end
 
-fun mask_fill_at{a,b:nat}(mask: &Buf >> _, a: int(a), b: int(b), v: int): void = let
+fn mask_fill_at{a,b:nat}(mask: &Buf >> _, a: int(a), b: int(b), v: int):<1> void = let
     val () = buf_index_var(mask)
     val () = span_fill_in(mask, a, b, v)
 in
     buf_unindex_var(mask)
 end
 
-fun mask_fill{a,b:int}(mask: &Buf >> _, a: int(a), b: int(b), v: int): void =
+fn mask_fill{a,b:int}(mask: &Buf >> _, a: int(a), b: int(b), v: int):<1> void =
     if a >= 0 then (
         if b >= 0 then
             mask_fill_at(mask, a, b, v)
@@ -108,7 +108,7 @@ macdef PAD_DASH = 128
 macdef TABLE_COLUMNS = 64
 
 (* A parsed position (at most the text length, a size). *)
-fun mask_at_k{k:nat | k <= SZ_MAX}(mask: &Buf >> _, k: int(k)): int = let
+fn mask_at_k{k:nat | k <= SZ_MAX}(mask: &Buf >> _, k: int(k)):<1> int = let
     val () = buf_index_var(mask)
     val () = bufn_reserve(mask, k + 1)
     val v = bufn_get(mask, k)
@@ -117,7 +117,7 @@ in
     v
 end
 
-fun pad_set_k{k:nat | k <= SZ_MAX}(pad: &Buf >> _, k: int(k), v: int): void = let
+fn pad_set_k{k:nat | k <= SZ_MAX}(pad: &Buf >> _, k: int(k), v: int):<1> void = let
     val () = buf_index_var(pad)
     val () = bufn_reserve(pad, k + 1)
     val () = bufn_set(pad, k, v)
@@ -127,7 +127,7 @@ end
 
 (* A position of a rejected cell range (any natural I32). Past SZ_MAX the reserve ends the process,
    as the reserve of k + 1 did before; below it the pad is set at k. *)
-fun pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int): void =
+fn pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int):<1> void =
     if k < SZ_MAX_VALUE then
         pad_set_k(pad, k, v)
     else let
@@ -138,7 +138,7 @@ fun pad_set_any{k:nat}(pad: &Buf >> _, k: int(k), v: int): void =
     in
     end
 
-fun pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int): void =
+fn pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int):<1> void =
     if k >= 0 then
         pad_set_any(pad, k, v)
     else
@@ -147,18 +147,18 @@ fun pad_set{k:int}(pad: &Buf >> _, k: int(k), v: int): void =
 (* A column's width: the shown codepoints of a cell, at most the text length. *)
 typedef CellWidth = [w:nat | w <= SZ_MAX] int(w)
 
-fun widths_get{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int): CellWidth =
+fn widths_get{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int):<> CellWidth =
     case+ node_ix(TABLE_COLUMNS, col) of
     | @{found = true, at = k} => arrayptr_get_at<CellWidth>(widths, i2sz(k))
     | @{found = false, at = _} => 0
 
-fun widths_set{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int, v: CellWidth): void =
+fn widths_set{l:addr}(widths: !arrayptr(CellWidth, l, 64), col: int, v: CellWidth):<!wrt> void =
     case+ node_ix(TABLE_COLUMNS, col) of
     | @{found = true, at = k} => arrayptr_set_at<CellWidth>(widths, i2sz(k), v)
     | @{found = false, at = _} => ()
 
 (* A byte the cell draws: kept by the mask and not a blank. *)
-fun cell_shows{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), mask: &Buf >> _, p: int(p)): bool = let
+fn cell_shows{n,t:nat}{p:nat | p < t}(d: !DocOf(n, t), mask: &Buf >> _, p: int(p)):<1> bool = let
     prval () = doc_bounds(d)
 in
     if ieq(mask_at_k(mask, p), 0) then
@@ -172,7 +172,7 @@ fun cell_first{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     mask: &Buf >> _,
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) = let
+):<1> [q:nat | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
     if p < e then (
@@ -189,7 +189,7 @@ fun cell_last{n,t:nat}{a,e:nat | a <= e; e <= t} .<e-a>. (
     mask: &Buf >> _,
     a: int(a),
     e: int(e)
-): [q:nat | a <= q; q <= e] int(q) =
+):<1> [q:nat | a <= q; q <= e] int(q) =
     if e > a then (
         if cell_shows(d, mask, e - 1) then
             e
@@ -206,7 +206,7 @@ fun shown_cps{n,t:nat}{p,e,c:nat | p <= e; e <= t; c <= p} .<e-p>. (
     p: int(p),
     e: int(e),
     acc: int(c)
-): [r:nat | r <= e] int(r) = let
+):<1> [r:nat | r <= e] int(r) = let
     prval () = doc_bounds(d)
 in
     if p < e then let
@@ -226,12 +226,12 @@ end
 
 (* The trimmed content [a, b) of the cell [s, e): blanks and hidden markup at either end are
    outside it; its shown codepoints are the cell's width. *)
-fun cell_width_at{n,t:nat}{s,e:nat | s <= e; e <= t}(
+fn cell_width_at{n,t:nat}{s,e:nat | s <= e; e <= t}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     s: int(s),
     e: int(e)
-): CellWidth = let
+):<1> CellWidth = let
     prval () = doc_bounds(d)
     val a = cell_first(d, mask, s, e)
     val b = cell_last(d, mask, a, e)
@@ -241,7 +241,7 @@ end
 
 (* A cell range [cs, ce) that is not 0 <= cs <= ce <= t has no content (both ends of its content
    are ce): a negative start is reported, then a negative end as the width read of [ce, ce). *)
-fun cell_rejected(cs: int, ce: int): void = let
+fn cell_rejected(cs: int, ce: int):<1> void = let
     val () =
         if cs < 0 then
             reject_position("cell_start", cs)
@@ -254,7 +254,7 @@ in
         ()
 end
 
-fun cell_width{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, cs: int, ce: int): CellWidth =
+fn cell_width{n,t:nat}(d: !DocOf(n, t), mask: &Buf >> _, cs: int, ce: int):<1> CellWidth =
     case+ text_pos(d, ce) of
     | @{found = true, at = e} => (
             case+ start_pos(d, e, cs) of
@@ -276,7 +276,7 @@ fun seg_end{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) = let
+):<1> [q:nat | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
     if p < e then (
@@ -292,7 +292,7 @@ fun plain_first{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) = let
+):<1> [q:nat | p <= q; q <= e] int(q) = let
     prval () = doc_bounds(d)
 in
     if p >= e then
@@ -307,7 +307,7 @@ fun plain_last{n,t:nat}{a,e:nat | a <= e; e <= t} .<e-a>. (
     d: !DocOf(n, t),
     a: int(a),
     e: int(e)
-): [q:nat | a <= q; q <= e] int(q) =
+):<1> [q:nat | a <= q; q <= e] int(q) =
     if e <= a then
         e
     else if is_space_tab(doc_byte_at(d, e - 1)) then
@@ -323,7 +323,7 @@ fun delim_align_at{n,t:nat}{p,e:nat | p <= e; e <= t}{g:nat | g <= p} .<e-p>. (
     e: int(e),
     seg: int(g),
     col: int
-): int = let
+):<1> int = let
     prval () = doc_bounds(d)
     val q = seg_end(d, p, e)
 in
@@ -346,11 +346,11 @@ end
 
 (* The delimiter row [a, e) from its first non-blank a starts after its leading pipe, if it
    has one. *)
-fun delim_body{n,t:nat}{a,e:nat | a <= e; e <= t}(
+fn delim_body{n,t:nat}{a,e:nat | a <= e; e <= t}(
     d: !DocOf(n, t),
     a: int(a),
     e: int(e)
-): [b:nat | a <= b; b <= e] int(b) = let
+):<1> [b:nat | a <= b; b <= e] int(b) = let
     prval () = doc_bounds(d)
 in
     if a >= e then
@@ -363,7 +363,7 @@ end
 
 (* A delimiter row [s, e) that is not 0 <= s <= e <= t reads no segment: a negative start is
    reported as the reads of its first non-blank and of its body were. *)
-fun delim_rejected(s: int): void =
+fn delim_rejected(s: int):<1> void =
     if s < 0 then let
         val () = reject_position("plain_first", s)
     in
@@ -371,7 +371,7 @@ fun delim_rejected(s: int): void =
     end else
         ()
 
-fun delim_align{n,t:nat}(d: !DocOf(n, t), s: int, e: int, col: int): int =
+fn delim_align{n,t:nat}(d: !DocOf(n, t), s: int, e: int, col: int):<1> int =
     case+ text_pos(d, e) of
     | @{found = true, at = q} => (
             case+ start_pos(d, q, s) of
@@ -389,25 +389,25 @@ fun delim_align{n,t:nat}(d: !DocOf(n, t), s: int, e: int, col: int): int =
             0
         end
 
-fun cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: int): bool = let
+fn cell_in_raw{n,t:nat}(d: !DocOf(n, t), key: &VisualKey, st: int):<1> bool = let
     val line = doc_line_of(d, st)
 in
     ige(line, key.rawStart) andalso ile(line, key.rawFinish)
 end
 
 (* A node link inside the table of n nodes: the link, or ~1 for no node or a link past the table. *)
-fun node_in{n:nat}(n: int(n), link: NodeRef): [r:int | ~1 <= r; r < n] int(r) =
+fn node_in{n:nat}(n: int(n), link: NodeRef):<1> [r:int | ~1 <= r; r < n] int(r) =
     if link < n then link else ~1
 
 (* The next sibling of node c, ~1 at the end of the chain. doc_node_add links a node only after
    its previous sibling, so a next sibling lies after its node: the nodes left (n - c) measure
    every walk along a chain, and a link that does not move forward ends the chain, as a link
    past the table does. *)
-fun sibling_after{n,t:nat}{c:nat | c < n}(
+fn sibling_after{n,t:nat}{c:nat | c < n}(
     d: !DocOf(n, t),
     n: int(n),
     c: int(c)
-): [r:int | r == ~1 || (c < r && r < n)] int(r) = let
+):<1> [r:int | r == ~1 || (c < r && r < n)] int(r) = let
     val s = doc_node_next_sib_at(d, c)
 in
     if s <= c then ~1 else if s < n then s else ~1
@@ -420,7 +420,7 @@ fun cell_width_row{n,t:nat}{c:nat | c < n}{l:addr} .<n-c>. (
     mask: &Buf >> _,
     widths: !arrayptr(CellWidth, l, 64),
     ci: int(c)
-): void = let
+):<1> void = let
     val () = (
         if not(is_kind(doc_node_kind_at(d, ci), KTableCell)) then
             ()
@@ -449,7 +449,7 @@ fun table_widths{n,t:nat}{r:nat | r < n}{l:addr} .<n-r>. (
     mask: &Buf >> _,
     widths: !arrayptr(CellWidth, l, 64),
     ri: int(r)
-): void = let
+):<1> void = let
     val () = (
         if not(is_kind(doc_node_kind_at(d, ri), KTableRow)
             andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))))
@@ -474,9 +474,9 @@ end
 
 (* Half of a gap, truncated toward zero as the C division: a natural gap halves to a natural at
    most itself, a negative one (a cell wider than its column) is the negation of that. *)
-fun half_gap{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
+fn half_gap{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     gap: int(g)
-): [h:int | ~SZ_MAX <= h; h <= SZ_MAX] int(h) =
+):<> [h:int | ~SZ_MAX <= h; h <= SZ_MAX] int(h) =
     if gap >= 0 then
         quotient(gap, 2)
     else
@@ -484,12 +484,12 @@ fun half_gap{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
 
 (* The space before the content and the space after it: one blank gap each side
    plus the alignment share of the column's slack. *)
-fun cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
+fn cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     gap: int(g),
     align: int,
     left: &int >> _,
     right: &int >> _
-): void =
+):<1> void =
     if ieq(align, 2) then
         (left := 1 + gap; right := 1)
     else if ieq(align, 1) then let
@@ -500,16 +500,16 @@ fun cell_gaps{g:int | ~SZ_MAX <= g; g <= SZ_MAX}(
     end else
         (left := 1; right := 1 + gap)
 
-fun cap_pad(n: int): int = min(n, PAD_MAX)
+fn cap_pad(n: int):<> int = min(n, PAD_MAX)
 
-fun cap_pad_k{x:int}(
+fn cap_pad_k{x:int}(
     x: int(x)
-): [r:int | (r == x && x < PAD_MAX_S) || (r == PAD_MAX_S && x >= PAD_MAX_S)] int(r) =
+):<> [r:int | (r == x && x < PAD_MAX_S) || (r == PAD_MAX_S && x >= PAD_MAX_S)] int(r) =
     if x < PAD_MAX then x else PAD_MAX
 
 (* The alignment of column col from the delimiter row node, or for a table without one (~1)
    what reading the row [~1, ~1) gave: both of its ends rejected visibly, left alignment. *)
-fun column_align{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r), col: int): int =
+fn column_align{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r), col: int):<1> int =
     if delim >= 0 then
         delim_align(d, doc_node_start_at(d, delim), doc_node_end_at(d, delim), col)
     else let
@@ -519,7 +519,7 @@ fun column_align{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r)
     end
 
 (* What column_align reports for the delimiter row, without the alignment. *)
-fun column_reports{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r)): void =
+fn column_reports{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(r)):<1> void =
     if delim >= 0 then
         delim_rejected(doc_node_start_at(d, delim))
     else
@@ -528,7 +528,7 @@ fun column_reports{n,t:nat}{r:int | ~1 <= r; r < n}(d: !DocOf(n, t), delim: int(
 (* A cell [s, e) of the text in a column of width cw: its content gets its gap and alignment pad,
    the blanks and hidden markup around it are hidden. The pad of an empty content is the whole
    column, cw + 2 (left + right + w with w = 0: cell_gaps gives left + right = cw - w + 2). *)
-fun pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
+fn pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
@@ -537,7 +537,7 @@ fun pad_cell_at{n,t:nat}{s,e:nat | s <= e; e <= t}{r:int | ~1 <= r; r < n}(
     cw: CellWidth,
     s: int(s),
     e: int(e)
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val a = cell_first(d, mask, s, e)
     val b = cell_last(d, mask, a, e)
@@ -558,7 +558,7 @@ end
 
 (* A cell range [cs, ce) outside the text: its content is empty at ce (cell_rejected), the
    markup before it is hidden, and the whole column pads at ce. *)
-fun pad_cell_rejected{n,t:nat}{r:int | ~1 <= r; r < n}(
+fn pad_cell_rejected{n,t:nat}{r:int | ~1 <= r; r < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
@@ -566,7 +566,7 @@ fun pad_cell_rejected{n,t:nat}{r:int | ~1 <= r; r < n}(
     cw: CellWidth,
     cs: I32,
     ce: I32
-): void = let
+):<1> void = let
     val () = cell_rejected(cs, ce)
     val () = column_reports(d, delim)
     val () =
@@ -578,7 +578,7 @@ in
     pad_set(pad, ce, cap_pad_k(cw + 2))
 end
 
-fun pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
+fn pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     pad: &Buf >> _,
@@ -587,7 +587,7 @@ fun pad_cell{n,t:nat}{r:int | ~1 <= r; r < n}(
     cw: CellWidth,
     cs: I32,
     ce: I32
-): void =
+):<1> void =
     case+ text_pos(d, ce) of
     | @{found = true, at = e} => (
             case+ start_pos(d, e, cs) of
@@ -604,7 +604,7 @@ fun pad_cells{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     widths: !arrayptr(CellWidth, l, 64),
     delim: int(r),
     ci: int(c)
-): void = let
+):<1> void = let
     val () = (
         if not(is_kind(doc_node_kind_at(d, ci), KTableCell)) then
             ()
@@ -645,7 +645,7 @@ fun pad_rows{n,t:nat}{c:nat | c < n}{r:int | ~1 <= r; r < n}{l:addr} .<n-c>. (
     widths: !arrayptr(CellWidth, l, 64),
     delim: int(r),
     ri: int(c)
-): void = let
+):<1> void = let
     val () = (
         if not(is_kind(doc_node_kind_at(d, ri), KTableRow)
             andalso not(cell_in_raw(d, key, doc_node_start_at(d, ri))))
@@ -678,7 +678,7 @@ fun delim_segments{n,t:nat}{p,e:nat | p <= e; e <= t}{g:nat | g <= p}{l:addr} .<
     p: int(p),
     e: int(e),
     seg: int(g)
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
     val q = seg_end(d, p, e)
     val cw = widths_get(widths, seg)
@@ -698,7 +698,7 @@ end
 
 (* A delimiter row [s, e) outside the text: a negative start is reported as its two reads of the
    first non-blank and its body start were. *)
-fun pad_delim_rejected(s: int): void =
+fn pad_delim_rejected(s: int):<1> void =
     if s < 0 then let
         val () = reject_position("plain_first", s)
         val () = reject_position("plain_first", s)
@@ -709,7 +709,7 @@ fun pad_delim_rejected(s: int): void =
 
 (* A delimiter row [s, e) outside the text draws nothing: a negative start is reported as its
    two reads of the first non-blank and its body start were. *)
-fun pad_delim{n,t:nat}{l:addr}(
+fn pad_delim{n,t:nat}{l:addr}(
     d: !DocOf(n, t),
     key: &VisualKey,
     mask: &Buf >> _,
@@ -717,7 +717,7 @@ fun pad_delim{n,t:nat}{l:addr}(
     widths: !arrayptr(CellWidth, l, 64),
     s: int,
     e: int
-): void =
+):<1> void =
     if cell_in_raw(d, key, s) then
         ()
     else
@@ -744,7 +744,7 @@ fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
     d: !DocOf(n, t),
     n: int(n),
     ci: int(c)
-): [r:int | ~1 <= r; r < n] int(r) =
+):<1> [r:int | ~1 <= r; r < n] int(r) =
     if is_kind(doc_node_kind_at(d, ci), KTableDelim) then
         ci
     else let
@@ -753,14 +753,14 @@ fun find_delim{n,t:nat}{c:nat | c < n} .<n-c>. (
         if next >= 0 then find_delim(d, n, next) else ~1
     end
 
-fun pad_table{n,t:nat}{i:nat | i < n}(
+fn pad_table{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     n: int(n),
     key: &VisualKey,
     mask: &Buf >> _,
     pad: &Buf >> _,
     i: int(i)
-): void = let
+):<1> void = let
     val [lw:addr] widths = mem_array_make_elt<CellWidth>(i2sz(TABLE_COLUMNS), 0)
     val first = node_in(n, doc_node_first_child_at(d, i))
     val () =
@@ -795,7 +795,7 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
     mask: &Buf >> _,
     pad: &Buf >> _,
     i: int(i)
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -811,17 +811,17 @@ fun table_pads{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 (* The node under a parent link read from node i: None when there is no parent
    (~1) or the link leaves the table. *)
-fun parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeIxRead(n) =
+fn parent_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeIxRead(n) =
     node_ix(doc_node_count(d), doc_node_parent_at(d, i))
 
-fun parent_kind_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeKind = (
+fn parent_kind_of{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeKind = (
     case+ parent_of(d, i) of
     | @{found = false, at = _} => KNone
     | @{found = true, at = p} => doc_node_kind_at(d, p)
 )
 
 (* The list marker of an item: KMark directly under KLi. *)
-fun list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeIxRead(n) =
+fn list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeIxRead(n) =
     if is_kind(doc_node_kind_at(d, i), KMark) then (
         case+ parent_of(d, i) of
         | @{found = false, at = _} => @{found = false, at = 0}
@@ -833,34 +833,34 @@ fun list_mark_item{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): NodeIxRe
     ) else
         @{found = false, at = 0}
 
-fun in_ordered_list{n,t:nat}{li:nat | li < n}(d: !DocOf(n, t), li: int(li)): bool =
+fn in_ordered_list{n,t:nat}{li:nat | li < n}(d: !DocOf(n, t), li: int(li)):<1> bool =
     case+ parent_of(d, li) of
     | @{found = false, at = _} => false
     | @{found = true, at = list} => is_kind(doc_node_kind_at(d, list), KOl)
 
 (* "- " of a bullet item without a task box: read mode draws it as "• ". *)
-fun is_bullet_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool =
+fn is_bullet_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool =
     case+ list_mark_item(d, i) of
     | @{found = false, at = _} => false
     | @{found = true, at = li} =>
         not(in_ordered_list(d, li)) andalso ilt(doc_find_child(d, li, KTask), 0)
 
 (* "12. " of an ordered item: read mode keeps the number as written. *)
-fun is_ordered_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)): bool =
+fn is_ordered_mark{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> bool =
     case+ list_mark_item(d, i) of
     | @{found = false, at = _} => false
     | @{found = true, at = li} => in_ordered_list(d, li)
 
 (* k / p_k: the kind of the node and of its parent (parent_kind_of), read once per node. *)
-fun is_table_pipe_mark(k: NodeKind, p_k: NodeKind): bool =
+fn is_table_pipe_mark(k: NodeKind, p_k: NodeKind):<1> bool =
     is_kind(k, KMark) andalso is_kind(p_k, KTableRow)
 
-fun hidden_markup{n,t:nat}{i:nat | i < n}(
+fn hidden_markup{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     i: int(i),
     k: NodeKind,
     p_k: NodeKind
-): bool = let
+):<1> bool = let
     val h_mark =
         is_kind(k, KMark)
             andalso not(is_bullet_mark(d, i))
@@ -883,7 +883,7 @@ fun indent_markers{n,t:nat}{p,e:nat | p <= e; e <= t}{k:nat | k <= p} .<e-p>. (
     p: int(p),
     e: int(e),
     seen: int(k)
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     if p < e then (
@@ -902,13 +902,13 @@ in
 end
 
 (* p_k: the parent's kind; line: the line of the start s. *)
-fun callout_prefix_at{n,t:nat}{s:nat | s <= t}(
+fn callout_prefix_at{n,t:nat}{s:nat | s <= t}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     p_k: NodeKind,
     s: int(s),
     line: int
-): void =
+):<1> void =
     if is_kind(p_k, KCallout) then let
         val ls = doc_line_start(d, line)
     in (* a line start is a natural number (doc_line_start) *)
@@ -923,13 +923,13 @@ fun callout_prefix_at{n,t:nat}{s:nat | s <= t}(
 
 (* A start outside the text: a negative one has no prefix; past the text the line's prefix up
    to it is hidden, and its markers, past the text too, are no byte of it. *)
-fun callout_prefix_past{n,t:nat}(
+fn callout_prefix_past{n,t:nat}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     p_k: NodeKind,
     st: I32,
     line: int
-): void =
+):<1> void =
     if not(is_kind(p_k, KCallout) andalso ige(st, 0)) then
         ()
     else let
@@ -943,13 +943,13 @@ fun callout_prefix_past{n,t:nat}(
 
 (* Digits inside sub / sup text (and a footnote marker) are drawn as the subscript /
    superscript digit glyphs: MASK_SUP / MASK_SUB. *)
-fun mask_fill_script{n,t:nat}{i:nat | i < n}(
+fn mask_fill_script{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
     st: I32,
     en: I32
-): void = let
+):<1> void = let
     val sty = ast_style(d, i)
 in
     if ine(anth_iand(sty, STYLE_SUP), 0) then
@@ -968,7 +968,7 @@ fun hide_yaml_dashes{n,t:nat}{p,e:nat | p <= e; e <= t} .<e-p>. (
     p: int(p),
     e: int(e),
     at_start: bool
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     if p < e then let
@@ -997,12 +997,12 @@ in
 end
 
 (* The front matter [s, en): an end past the text reads no byte. *)
-fun hide_yaml_from{n,t:nat}{s:nat | s <= t}(
+fn hide_yaml_from{n,t:nat}{s:nat | s <= t}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     s: int(s),
     en: I32
-): void =
+):<1> void =
     case+ text_pos(d, en) of
     | @{found = true, at = q} =>
         if s <= q then
@@ -1012,7 +1012,7 @@ fun hide_yaml_from{n,t:nat}{s:nat | s <= t}(
     | @{found = false, at = _} => ()
 
 (* "[^1]:" at [s, en) reads as "1.": a mark of at most three bytes stays. *)
-fun footnote_mark{s:nat | s <= SZ_MAX}(mask: &Buf >> _, s: int(s), en: I32): void =
+fn footnote_mark{s:nat | s <= SZ_MAX}(mask: &Buf >> _, s: int(s), en: I32):<1> void =
     if s + 3 < en then let
         val () = mask_fill_at(mask, s, s + 2, 0)
         val () = mask_fill_at(mask, en - 2, en - 1, 0)
@@ -1022,7 +1022,7 @@ fun footnote_mark{s:nat | s <= SZ_MAX}(mask: &Buf >> _, s: int(s), en: I32): voi
         ()
 
 (* The node's markup from its start s in the text (en is its end). *)
-fun preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
+fn preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
@@ -1030,7 +1030,7 @@ fun preview_node_at{n,t:nat}{i:nat | i < n}{s:nat | s <= t}(
     p_k: NodeKind,
     s: int(s),
     en: I32
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     if hidden_markup(d, i, k, p_k) andalso ilt(s, en) then
@@ -1075,14 +1075,14 @@ end
 (* The start st is parsed once: every mark needs it in the text. A negative start marks
    nothing; one past the text marks only bytes past it, which no projection reads, but for the
    callout prefix before it. *)
-fun apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
+fn apply_preview_node_mask{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     mask: &Buf >> _,
     i: int(i),
     st: I32,
     en: I32,
     line: int
-): void = let
+):<1> void = let
     val k = doc_node_kind_at(d, i)
     val p_k = parent_kind_of(d, i)
 in
@@ -1096,13 +1096,13 @@ in
 end
 
 (* line: the line of the node start (the cursor of `nodes`). *)
-fun apply_node_mask{n,t:nat}{i:nat | i < n}(
+fn apply_node_mask{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     key: &VisualKey,
     mask: &Buf >> _,
     i: int(i),
     line: int
-): void = let
+):<1> void = let
     val st = doc_node_start_at(d, i)
     val en = doc_node_end_at(d, i)
     val l_hid = doc_is_line_hidden(d, line)
@@ -1128,7 +1128,7 @@ fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
     mask: &Buf >> _,
     i: int(i),
     line: int
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -1141,7 +1141,10 @@ fun nodes{n,t:nat}{i:nat | i <= n} .<n-i>. (
 
 (* The text being written is an indexed Buf: its capacity c is a size. *)
 (* U+2022 as UTF-8 at text[a, a + 3). *)
-fun emit_bullet{c,a:nat | a + 3 <= c; c <= SZ_MAX}(text: !BufN(c), at: int(a)): int(a + 3) = let
+fn emit_bullet{c,a:nat | a + 3 <= c; c <= SZ_MAX}(
+    text: !BufN(c),
+    at: int(a)
+):<!wrt> int(a + 3) = let
     val () = bufn_set(text, at, 226)
     val () = bufn_set(text, at + 1, 128)
     val () = bufn_set(text, at + 2, 162)
@@ -1151,11 +1154,11 @@ end
 
 (* A digit as its subscript glyph at text[a, a + 3); any other byte is copied. The result is
    the end of what was written. *)
-fun emit_sub{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
+fn emit_sub{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
     text: !BufN(c),
     at: int(a),
     b: int(v)
-): [r:nat | a < r; r <= a + 3] int(r) =
+):<!wrt> [r:nat | a < r; r <= a + 3] int(r) =
     if b >= 48 andalso b <= 57 then let
         val () = bufn_set(text, at, 226)
         val () = bufn_set(text, at + 1, 130)
@@ -1170,11 +1173,11 @@ fun emit_sub{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
 
 (* A digit as its superscript glyph at text[a, a + 3) (one, two and three are two bytes); any other byte is
    copied. The result is the end of what was written. *)
-fun emit_sup{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
+fn emit_sup{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
     text: !BufN(c),
     at: int(a),
     b: int(v)
-): [r:nat | a < r; r <= a + 3] int(r) =
+):<!wrt> [r:nat | a < r; r <= a + 3] int(r) =
     if b >= 48 andalso b <= 57 then (
         if b >= 52 orelse b = 48 then let
             val () = bufn_set(text, at, 226)
@@ -1208,7 +1211,7 @@ fun emit_sup{c,a:nat | a + 3 <= c; c <= SZ_MAX}{v:nat | v < 256}(
     end
 
 (* U+2502 (a table's vertical rule) as UTF-8 at text[a, a + 3). *)
-fun emit_rule{c,a:nat | a + 3 <= c; c <= SZ_MAX}(text: !BufN(c), at: int(a)): int(a + 3) = let
+fn emit_rule{c,a:nat | a + 3 <= c; c <= SZ_MAX}(text: !BufN(c), at: int(a)):<!wrt> int(a + 3) = let
     val () = bufn_set(text, at, 226)
     val () = bufn_set(text, at + 1, 148)
     val () = bufn_set(text, at + 2, 130)
@@ -1221,7 +1224,7 @@ fun emit_spaces{c,a,k:nat | a + k <= c; c <= SZ_MAX} .<k>. (
     text: !BufN(c),
     at: int(a),
     left: int(k)
-): int(a + k) =
+):<!wrt> int(a + k) =
     if left = 0 then
         at
     else let
@@ -1235,7 +1238,7 @@ fun emit_dashes{c,a,k:nat | a + 3 * k <= c; c <= SZ_MAX} .<k>. (
     text: !BufN(c),
     at: int(a),
     left: int(k)
-): int(a + 3 * k) =
+):<!wrt> int(a + 3 * k) =
     if left = 0 then
         at
     else let
@@ -1249,11 +1252,11 @@ fun emit_dashes{c,a,k:nat | a + 3 * k <= c; c <= SZ_MAX} .<k>. (
 (* The pad entry (a byte) of the byte about to be emitted: spaces, or dashes with PAD_DASH. The
    write position is at most the text's capacity, a size, and so is the end of what was written
    (each write reserves its room first). *)
-fun emit_pad{c,a,e:nat | a <= SZ_MAX; e < 256}(
+fn emit_pad{c,a,e:nat | a <= SZ_MAX; e < 256}(
     text: &BufN(c) >> BufN(c2),
     at: int(a),
     entry: int(e)
-): #[c2:nat] [r:nat | r <= SZ_MAX] int(r) =
+):<1> #[c2:nat] [r:nat | r <= SZ_MAX] int(r) =
     if entry = 0 then
         at
     else if entry >= PAD_DASH then let
@@ -1268,12 +1271,12 @@ fun emit_pad{c,a,e:nat | a <= SZ_MAX; e < 256}(
 
 (* One source byte as the mask says: hidden (0, but a line feed stays), kept,
    a bullet, a capital, the nesting indent, a table rule or a full stop. *)
-fun emit_byte{c,a:nat | a <= SZ_MAX}{v:nat | v < 256}(
+fn emit_byte{c,a:nat | a <= SZ_MAX}{v:nat | v < 256}(
     text: &BufN(c) >> BufN(c2),
     at: int(a),
     m: int,
     byte: int(v)
-): #[c2:nat] [r:nat | r <= SZ_MAX] int(r) = let
+):<1> #[c2:nat] [r:nat | r <= SZ_MAX] int(r) = let
     val () = bufn_reserve(text, at + 3)
 in
     if ieq(m, MASK_BULLET) then
@@ -1332,7 +1335,7 @@ fun project
     map: !BufN(cp),
     i: int(i),
     at: [a:nat | a <= SZ_MAX] int(a)
-): #[ct2:nat] [r:nat | r <= SZ_MAX] int(r) =
+):<1> #[ct2:nat] [r:nat | r <= SZ_MAX] int(r) =
     if left = 0 then let
         val () = bufn_set32(map, i, at)
     in
@@ -1355,14 +1358,14 @@ stadef PROJECTION_MAX = 268435454
 
 (* Mask, pad, text and map are sized for n bytes where they are made; bufn_reserve
    restates the capacities as static indices (no-ops then, but for the text). *)
-fun project_run{nD1,tD1:nat}{cm,cq,ct,cp,m:nat | m <= tD1; m <= PROJECTION_MAX}(
+fn project_run{nD1,tD1:nat}{cm,cq,ct,cp,m:nat | m <= tD1; m <= PROJECTION_MAX}(
     d: !DocOf(nD1, tD1),
     mask: &BufN(cm) >> BufN(cm2),
     pad: &BufN(cq) >> BufN(cq2),
     text: &BufN(ct) >> BufN(ct2),
     map: &BufN(cp) >> BufN(cp2),
     m: int(m)
-): #[cm2,cq2,ct2,cp2:nat] void = let
+):<1> #[cm2,cq2,ct2,cp2:nat] void = let
     val () = bufn_reserve(mask, m)
     val () = bufn_reserve(pad, m)
     val () = bufn_reserve(text, 3 * m)
@@ -1376,14 +1379,14 @@ in
 end
 
 (* The n bytes of the text: n past the end of the text is the end of the text. *)
-fun project_all{nD1,tD1:nat}{cm,cq,ct,cp:nat}(
+fn project_all{nD1,tD1:nat}{cm,cq,ct,cp:nat}(
     d: !DocOf(nD1, tD1),
     mask: &BufN(cm) >> BufN(cm2),
     pad: &BufN(cq) >> BufN(cq2),
     text: &BufN(ct) >> BufN(ct2),
     map: &BufN(cp) >> BufN(cp2),
     n: [nn:nat | nn <= PROJECTION_MAX] int(nn)
-): #[cm2,cq2,ct2,cp2:nat] void = let
+):<1> #[cm2,cq2,ct2,cp2:nat] void = let
     val t = doc_text_len(d)
 in
     if n > t then
@@ -1392,14 +1395,14 @@ in
         project_run(d, mask, pad, text, map, n)
 end
 
-fun project_buffers{nD1,tD1:nat}(
+fn project_buffers{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     mask: &Buf >> _,
     pad: &Buf >> _,
     text: &Buf >> _,
     map: &Buf >> _,
     n: [nn:nat | nn <= PROJECTION_MAX] int(nn)
-): void = let
+):<1> void = let
     val () = buf_index_var(mask)
     val () = buf_index_var(pad)
     val () = buf_index_var(text)
@@ -1413,7 +1416,7 @@ in
     ()
 end
 
-fun projected_bytes{t:nat}(t: int(t)): [k:nat | k <= PROJECTION_MAX] int(k) =
+fn projected_bytes{t:nat}(t: int(t)):<> [k:nat | k <= PROJECTION_MAX] int(k) =
     if t > VISUAL_PROJECTION_MAX_BYTES then 0 else t
 
 implement visual_projection_make(d, key) = let

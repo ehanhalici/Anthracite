@@ -54,11 +54,11 @@ datavtype WrapResult =
 
 (* Worker side (see ui_workspace/workers/worker_context.dats): a worker keeps
    its Font while jobs carry the same source id, and reopens it otherwise. *)
-fun wrap_job_source(job: !WrapJob): [s:nat] int(s)
+fun wrap_job_source(job: !WrapJob):<> [s:nat] int(s)
 (* The face files of the main Font the job was shaped for (the worker shell opens the
    worker's Font from them when the job's source changed). *)
-fun wrap_job_faces(job: !WrapJob, primary: &Buf >> _, fallback: &Buf >> _): void
-fun wrap_job_run{b:bool}(slot: !option_vt(Font, b), job: WrapJob): WrapResult
+fun wrap_job_faces(job: !WrapJob, primary: &Buf >> _, fallback: &Buf >> _):<1> void
+fun wrap_job_run{b:bool}(slot: !option_vt(Font, b), job: WrapJob):<1> WrapResult
 
 (* One frame of background work for `d`: splice finished results, then queue
    more lines, first those from `below` (the line after the viewport band) on. Returns the lines
@@ -68,5 +68,5 @@ fun visual_wrap_parallel_step{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     below: [l:nat | l <= DOC_LINE_MAX] int(l)
-): VisualWrapped
-fun visual_wrap_parallel_available(): bool
+):<1> VisualWrapped
+fun visual_wrap_parallel_available():<1> bool

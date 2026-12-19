@@ -35,7 +35,7 @@ datatype VisualRule =
 (* The sum of two extents, less two. *)
 typedef PxSum2 = [v:int | ~PX_SUM_MAX <= v; v <= PX_SUM_MAX + PX_SUM_MAX] int(v)
 
-fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): PxSum2 =
+fn rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey):<> PxSum2 =
     case+ rule of
     | RuleNone() => 0
     | RuleUnder() => row.ascent + body.height - 2 - body.ascent
@@ -43,7 +43,7 @@ fun rule_offset(rule: VisualRule, row: VisualRow, body: VisualKey): PxSum2 =
 
 (* A rule on a row at least half again the body size (a large heading) is one pixel thicker. *)
 (* At PAINT_HEIGHT_MAX the rule is not made thicker: a height there is no row's. *)
-fun thicker(height: PaintHeight, row: VisualRow, body: VisualKey): PaintHeight =
+fn thicker(height: PaintHeight, row: VisualRow, body: VisualKey):<> PaintHeight =
     if row.px < body.px + half(body.px) then
         height
     else if height < 1073741824 then
@@ -51,12 +51,12 @@ fun thicker(height: PaintHeight, row: VisualRow, body: VisualKey): PaintHeight =
     else
         height
 
-fun rule_height(
+fn rule_height(
     rule: VisualRule,
     height: PaintHeight,
     row: VisualRow,
     body: VisualKey
-): PaintHeight =
+):<> PaintHeight =
     case+ rule of
     | RuleNone() => height
     | RuleUnder() => thicker(height, row, body)
@@ -71,15 +71,15 @@ typedef RowPlace = @{
     down = PxSumNat
 }
 
-fun rows_place(place: PaintPlace, down: PxSumNat): RowPlace =
+fn rows_place(place: PaintPlace, down: PxSumNat):<> RowPlace =
     @{x = place.x, y = place.y, scroll = place.scroll, h = place.h, down = down}
 
 (* The top of a visual row's paint in the window. *)
-fun row_y{nD1,tD1:nat}(
+fn row_y{nD1,tD1:nat}(
     d: !DocOf(nD1, tD1),
     row: VisualRow,
     place: RowPlace
-): [v:int | ~WINDOW_Y_MAX <= v; v <= WINDOW_Y_MAX + PX_SUM_MAX] int(v) =
+):<1> [v:int | ~WINDOW_Y_MAX <= v; v <= WINDOW_Y_MAX + PX_SUM_MAX] int(v) =
     docpx_window(place.y, visual_row_top(d, row), place.scroll) + place.down
 
 (* The projected bytes a paint covers. *)
@@ -88,7 +88,7 @@ typedef RowRange = @{
     finish = Sz
 }
 
-fun fixed_row{nD1,tD1:nat}(
+fn fixed_row{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -100,7 +100,7 @@ fun fixed_row{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-): [w:nat] int(w) = let
+):<1> [w:nat] int(w) = let
     val () = font_count(f, CountPaintRows)
     val @(ok, row) = visual_rows_at(rows, i)
 in
@@ -132,7 +132,7 @@ in
     end
 end
 
-fun row_paint{nD1,tD1:nat}(
+fn row_paint{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -144,7 +144,7 @@ fun row_paint{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-): [w:nat] int(w) = let
+):<1> [w:nat] int(w) = let
     val @(ok, row) = visual_rows_at(rows, i)
 in
     if not(ok) then
@@ -159,7 +159,7 @@ in
     end
 end
 
-fun wider{a,b:nat}(a: int(a), b: int(b)): [r:nat] int(r) = if ige(a, b) then a else b
+fn wider{a,b:nat}(a: int(a), b: int(b)):<1> [r:nat] int(r) = if ige(a, b) then a else b
 
 (* widest: the widest row painted so far (rows paint left to right from 0). left = rows still to visit. *)
 fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
@@ -176,7 +176,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
     c: uint,
     scratch: &Buf >> _,
     widest: [w:nat] int(w)
-): [r:nat] int(r) =
+):<1> [r:nat] int(r) =
     if left = 0 then
         widest
     else let
@@ -221,7 +221,7 @@ fun walk{nD1,tD1:nat}{n,k:nat | k + n <= VISUAL_ROW_MAX_S} .<n>. (
         end
     end
 
-fun paint_rule{nD1,tD1:nat}(
+fn paint_rule{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -233,7 +233,7 @@ fun paint_rule{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-): [r:nat] int(r) = let
+):<1> [r:nat] int(r) = let
     val @(ok_a, off_a) = visual_rows_offset(rows, a)
     val @(ok_b, off_b) = visual_rows_offset(rows, b)
     val range: RowRange = @{start = off_a, finish = off_b}
@@ -249,7 +249,7 @@ in
         0
 end
 
-fun paint{nD1,tD1:nat}(
+fn paint{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -260,7 +260,7 @@ fun paint{nD1,tD1:nat}(
     place: RowPlace,
     c: uint,
     scratch: &Buf >> _
-): [r:nat] int(r) = paint_rule(f, r, d, rows, a, b, operation, RuleNone(), place, c, scratch)
+):<1> [r:nat] int(r) = paint_rule(f, r, d, rows, a, b, operation, RuleNone(), place, c, scratch)
 
 implement visual_draw_styled(f, r, d, a, b, place, face, c, scratch) = let
     val t0 = performance_mark()
@@ -343,7 +343,7 @@ in
 end
 
 (* A rule of the given thickness across [a, b), placed in every row it crosses. *)
-fun leaf_rule{nD1,tD1:nat}(
+fn leaf_rule{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
@@ -354,7 +354,7 @@ fun leaf_rule{nD1,tD1:nat}(
     thickness: PaintHeight,
     c: uint,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val t0 = performance_mark()
     val state = doc_visual_take(d)
     val () =

@@ -24,7 +24,7 @@ macdef NAVIGATION_WRAP_LINES = 8
 
 (* The first line of the window around the caret line: clamp, a caret within 8 lines of the
    document start has a window clipped to line 0. *)
-fun window_first{l:nat}(line: int(l)): [f:nat | f <= l] int(f) =
+fn window_first{l:nat}(line: int(l)):<> [f:nat | f <= l] int(f) =
     if line >= NAVIGATION_WRAP_LINES then
         line - NAVIGATION_WRAP_LINES
     else
@@ -48,7 +48,7 @@ implement visual_vertical_cmd(cmd) =
         orelse is_cmd(cmd, CMD_SELECT_UP)
         orelse is_cmd(cmd, CMD_SELECT_DOWN)
 
-fun snapshot{b:bool}(state: !option_vt(VisualRows, b)): Option_vt(VisualKey) =
+fn snapshot{b:bool}(state: !option_vt(VisualRows, b)):<> Option_vt(VisualKey) =
     case+ state of
     | None_vt() => None_vt()
     | Some_vt(rows) => let
@@ -57,7 +57,7 @@ fun snapshot{b:bool}(state: !option_vt(VisualRows, b)): Option_vt(VisualKey) =
             Some_vt(key)
         end
 
-fun refresh{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1)): bool = let
+fn refresh{nD1,tD1:nat}(f: !Font, r: !Rend, d: !DocOf(nD1, tD1)):<1> bool = let
     val state = doc_visual_take(d)
     val key = snapshot(state)
     val () = doc_visual_put(d, state)
@@ -87,12 +87,12 @@ in
         end
 end
 
-fun move{nD1,tD1:nat}(
+fn move{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     m: VerticalEdit,
     scratch: &Buf >> _
-): void = let
+):<1> void = let
     val lh = font_pane_document_line_px(f, font_line_h(f))
     val p = visual_caret_point(f, d, 0, 0, 0LL, lh, scratch)
     (* the view starts at the caret's row: the row is at y = 0, its neighbours one line away *)
@@ -112,13 +112,13 @@ in
     | SelectDown() => doc_set_caret_extend(d, target)
 end
 
-fun command{nD1,tD1:nat}(
+fn command{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
     d: !DocOf(nD1, tD1),
     cmd: Cmd,
     scratch: &Buf >> _
-): Cmd =
+):<1> Cmd =
     if not(font_text_active(f)) then
         cmd
     else
@@ -142,7 +142,7 @@ fun walk{n,k:nat} .<n>. (
     k: int(k),
     cmd: Cmd,
     scratch: &Buf >> _
-): Cmd =
+):<1> Cmd =
     case+ ts of
     | TNil() => cmd
     | @TCons(d, path, title, scroll, rest) =>

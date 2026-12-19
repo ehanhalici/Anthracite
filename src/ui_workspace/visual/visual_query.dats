@@ -18,7 +18,7 @@ staload "ui_workspace/visual/visual_query.sats"
 staload "ui_workspace/visual/visual_plan.sats"
 
 (* The bound before lo: lo - 1, and 0 when lo is the first position (an empty prefix has no position before it). *)
-fun bound_before{l:nat}(lo: int(l)): [r:nat] int(r) = if lo >= 1 then lo - 1 else 0
+fn bound_before{l:nat}(lo: int(l)):<> [r:nat] int(r) = if lo >= 1 then lo - 1 else 0
 
 (* The binary searches below halve [lo, hi) each step: hi - lo is the measure. Their upper ends
    are a text length + 1 or a line count, so every bound stays below SZ_MAX + 1. *)
@@ -27,7 +27,7 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     value: int,
     lo: int(lo),
     hi: int(hi)
-): [r:nat] int(r) =
+):<1> [r:nat] int(r) =
     if lo >= hi then
         bound_before(lo)
     else let
@@ -45,7 +45,7 @@ fun source{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
 implement visual_row_top(d, row) =
     doc_line_top(d, row.line) + (llint_of_int(row.top) + docpx_rows(row.ordinal, row.height))
 
-fun caret{nD1,tD1:nat}(
+fn caret{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
@@ -54,7 +54,7 @@ fun caret{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): VisualPoint = let
+):<1> VisualPoint = let
     val @(ok_at, at) = visual_rows_offset(rows, offset)
     val @(ok_i, i) = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
@@ -69,7 +69,7 @@ in
     end
 end
 
-fun fixed_caret{nD1,tD1:nat}(
+fn fixed_caret{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
@@ -78,7 +78,7 @@ fun fixed_caret{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): VisualPoint = let
+):<1> VisualPoint = let
     val old = font_get_px(f)
     val point = caret(f, d, rows, offset, colx, oy, scroll, scratch)
     val () = font_set_px_val(f, old)
@@ -97,7 +97,7 @@ in
     result
 end
 
-fun caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows): VisualRowSpan = let
+fn caret_row_span{nD1,tD1:nat}(d: !DocOf(nD1, tD1), rows: !VisualRows):<1> VisualRowSpan = let
     val @(ok_at, at) = visual_rows_offset(rows, doc_caret(d))
     val @(ok_i, i) = visual_rows_find(rows, at)
     val @(ok_row, row) = visual_rows_at(rows, i)
@@ -139,7 +139,7 @@ fun line{nD1,tD1:nat}{v:int}{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     y: llint(v),
     lo: int(lo),
     hi: int(hi)
-): [r:nat] int(r) =
+):<1> [r:nat] int(r) =
     if lo >= hi then
         bound_before(lo)
     else let
@@ -152,11 +152,11 @@ fun line{nD1,tD1:nat}{v:int}{lo,hi:nat | lo <= hi; hi <= SZ_MAX + 1} .<hi-lo>. (
     end
 
 (* Which of a line's rows, each step high, lies rel pixels below the top of the first one. *)
-fun row_under{v:int}{h:pos}{n:int | ~SZ_MAX <= n; n <= SZ_MAX}(
+fn row_under{v:int}{h:pos}{n:int | ~SZ_MAX <= n; n <= SZ_MAX}(
     rel: llint(v),
     step: int(h),
     rows: int(n)
-): [o:int | o < n; n - 1 <= o || 0 <= o] int(o) = let
+):<> [o:int | o < n; n - 1 <= o || 0 <= o] int(o) = let
     val last = rows - 1
 in
     (* clamp: a click above the first row of its line (y above the document top) lands on the first row *)
@@ -173,7 +173,7 @@ in
     end
 end
 
-fun click{nD1,tD1:nat}(
+fn click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
@@ -183,7 +183,7 @@ fun click{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): [r:nat] int(r) = let
+):<1> [r:nat] int(r) = let
     val yy = llint_of_any_int(y) - llint_of_any_int(oy) + scroll
     val li = line(d, yy, 0, doc_nlines(d))
     val @(ok_first, base_i) = visual_rows_first(rows, li)
@@ -203,7 +203,7 @@ in
     end
 end
 
-fun fixed_click{nD1,tD1:nat}(
+fn fixed_click{nD1,tD1:nat}(
     f: !Font,
     d: !DocOf(nD1, tD1),
     rows: !VisualRows,
@@ -213,7 +213,7 @@ fun fixed_click{nD1,tD1:nat}(
     oy: WindowY,
     scroll: DocYD,
     scratch: &Buf >> _
-): [r:nat] int(r) = let
+):<1> [r:nat] int(r) = let
     val old = font_get_px(f)
     val result = click(f, d, rows, x, y, colx, oy, scroll, scratch)
     val () = font_set_px_val(f, old)

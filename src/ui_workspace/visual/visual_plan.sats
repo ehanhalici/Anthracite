@@ -32,7 +32,7 @@ fun visual_plan_paint(
     y: PaintY,
     color: uint,
     scratch: &Buf >> _
-): [w:nat] int(w)
+):<1> [w:nat] int(w)
 
 (* The start of the row's text and, from it, the caret's pixels or, for a click, the byte offset
    in the row. *)
@@ -48,4 +48,4 @@ fun visual_plan_query(
     colx: ColX,
     query: TextQuery,
     scratch: &Buf >> _
-): VisualHit
+):<1> VisualHit

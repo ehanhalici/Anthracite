@@ -15,7 +15,7 @@ fun visual_leaf_background{nD1,tD1:nat}(
     lh: PaintHeight,
     style: int,
     scratch: &Buf >> _
-): void
+):<1> void
 fun visual_leaf_rules{nD1,tD1:nat}(
     f: !Font,
     r: !Rend,
@@ -25,4 +25,4 @@ fun visual_leaf_rules{nD1,tD1:nat}(
     place: PaintPlace,
     style: int,
     scratch: &Buf >> _
-): void
+):<1> void
