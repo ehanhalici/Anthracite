@@ -14,6 +14,7 @@ staload "data_text/source/text_source.sats"
 staload "data_ast/document/doc.sats"
 staload "foundation/instant.sats"
 #include "foundation/doc_pixel_ops.hats"
+#include "foundation/quotient.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 #include "ingress/ingress_door.hats"
@@ -263,7 +264,7 @@ in
         switch_value(pf | name, stropt_unsome(v), unset_value, fallback)
 end
 
-typedef ByteCount = [b:nat] lint(b)
+typedef ByteCount = [b:nat | b <= INGRESS_ENV_BYTES_MAX] llint(b)
 
 (* How reading a count ended: with its digits, or why it is no count. *)
 datatype ScanEnd =
@@ -277,7 +278,18 @@ typedef BytesScan = @{
     bytes = ByteCount
 }
 
-fun no_count(how: ScanEnd): BytesScan = @{how = how, bytes = g1int2int_int_lint(0)}
+fun no_count(how: ScanEnd): BytesScan = @{how = how, bytes = 0LL}
+
+(* The largest count that may still take the digit d: (INGRESS_ENV_BYTES_MAX - d) / 10, so
+   that count * 10 + d stays within INGRESS_ENV_BYTES_MAX. *)
+fn digit_room{d:nat | d <= 9}(
+    d: llint(d)
+):<> [m:nat | 10 * m + d <= INGRESS_ENV_BYTES_MAX] llint(m) = let
+    prval () = quotient_mul_le{INGRESS_ENV_BYTES_MAX - d}{10}()
+    prval () = quotient_le{INGRESS_ENV_BYTES_MAX - d,10}()
+in
+    (INGRESS_ENV_BYTES_MAX - d) / 10LL
+end
 
 (* acc followed by the digits of s[i..n): one character per step, so the walk ends at the
    string end. A character that is not a digit is malformed; a count that would pass
@@ -296,24 +308,24 @@ fun bytes_scan{n:nat}{i:nat | i <= n} .<n-i>. (
         else if c > 57 then
             no_count(ScanNotDigits())
         else let
-            val d = c - 48
+            val d = llint_of_int(c - 48)
         in
-            if acc > (INGRESS_ENV_BYTES_MAX - g0int2int_int_lint(d)) / 10L then
+            if acc > digit_room(d) then
                 no_count(ScanTooBig())
             else
-                bytes_scan(s, n, succ(i), acc * g1int2int_int_lint(10) + g1int2int_int_lint(d))
+                bytes_scan(s, n, succ(i), acc * 10LL + d)
         end
     end else
         @{how = ScanDigits(), bytes = acc}
 
-fun bytes_not_given(): EnvBytes = @{given = false, bytes = g1int2int_int_lint(0)}
+fun bytes_not_given(): EnvBytes = @{given = false, bytes = 0LL}
 
 fun bytes_value{n:nat}(pf: !Ingress | name: string, v: string(n), fallback: string): EnvBytes = let
     val scan = (
         if string_is_empty(v) then
             no_count(ScanNotDigits())
         else
-            bytes_scan(v, string1_length(v), i2sz(0), g1int2int_int_lint(0))
+            bytes_scan(v, string1_length(v), i2sz(0), 0LL)
     ): BytesScan
 in
     case+ scan.how of

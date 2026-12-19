@@ -13,6 +13,15 @@ prfn quotient_le{x,y:int | x >= 0; y >= 1}(): [0 <= ndiv(x,y); ndiv(x,y) <= x] v
 in
 end
 
+(* The divisor times the quotient of a natural is at most the natural (prelude DIVMOD lemmas). *)
+prfn quotient_mul_le{x:nat}{y:pos}(): [y * ndiv(x,y) <= x] void = let
+    prval [q:int,r:int] pdm = divmod_istot{x,y}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval () = mul_elim(pq)
+in
+end
+
 fn quotient{x:nat}{y:pos}(x: int(x), y: int(y)):<> [q:nat | q <= x] int(q) = let
     prval () = quotient_le{x,y}()
 in

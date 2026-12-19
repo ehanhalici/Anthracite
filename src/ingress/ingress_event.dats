@@ -113,7 +113,7 @@ stadef PX_REJECTED = ~16777217
 fun px_gate(v0: int): [v:int | PX_REJECTED <= v; v <= PX_MAX] int(v) = let
     val v = ingress_int(v0)
 in
-    if v < PX_MIN_VALUE then
+    if v < ~PX_MAX_VALUE then
         ~16777217
     else if v <= PX_MAX_VALUE then
         v
@@ -164,9 +164,9 @@ fun placed(kind: PointerKind, button: int, x0: int, y0: int, mods: Mods): Event 
     val x = px_gate(x0)
     val y = px_gate(y0)
 in
-    if x < PX_MIN_VALUE then
+    if x < ~PX_MAX_VALUE then
         dropped("x11.pointer", IngressOutOfRange())
-    else if y >= PX_MIN_VALUE then (
+    else if y >= ~PX_MAX_VALUE then (
         case+ kind of
         | PointerDown() => press_button(Pressed(), button, x, y, mods)
         | PointerUp() => press_button(Released(), button, x, y, mods)

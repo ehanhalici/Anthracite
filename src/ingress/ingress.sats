@@ -183,15 +183,17 @@ fun ingress_env(pf: !Ingress | name: string): EnvRead
 fun ingress_env_switch(pf: !Ingress | name: string, unset_value: bool, fallback: string): bool
 
 (* The largest byte count a variable may name: beyond any address space, and small enough
-   that reading one more digit (count * 10 + 9) stays inside a 64-bit lint. *)
-macdef INGRESS_ENV_BYTES_MAX = 4611686018427387904L
+   that reading one more digit (count * 10 + 9) stays inside a 64-bit llint. *)
+stadef INGRESS_ENV_BYTES_MAX = 4611686018427387904
+
+macdef INGRESS_ENV_BYTES_MAX = 4611686018427387904LL
 
 (* A byte count read from the environment: given is true when the variable holds a count
    (bytes, 0..INGRESS_ENV_BYTES_MAX); false when it is not set (bytes 0, the caller's
    default, no log) or set to a value that is not a count (bytes 0, rejected and logged). *)
 typedef EnvBytes = @{
     given = bool,
-    bytes = [b:nat] lint(b)
+    bytes = [b:nat | b <= INGRESS_ENV_BYTES_MAX] llint(b)
 }
 
 (* A byte count variable: decimal digits only. An empty value or one with any other

@@ -26,7 +26,7 @@ fn read_reserve_cap(pf: !Ingress | (*none*) ):<1> [v:nat | v <= 68719476736] lli
     val asked = ingress_env_bytes(pf | "ANTHRACITE_ARENA_MAX", "arena_reserve_auto")
 in
     if asked.given then
-        reserve_cap_of(g1int2int_lint_llint(asked.bytes))
+        reserve_cap_of(asked.bytes)
     else
         ARENA_RESERVE_AUTO
 end

@@ -1082,9 +1082,9 @@ in
         + (path + path_empty + path_unset)
 end
 
-fun bytes_given(r: EnvBytes, want: lint): bool = r.given andalso g0int_eq(r.bytes, want)
+fun bytes_given(r: EnvBytes, want: llint): bool = r.given andalso g0int_eq(r.bytes, want)
 
-fun bytes_absent(r: EnvBytes): bool = not(r.given) andalso g0int_eq(r.bytes, 0L)
+fun bytes_absent(r: EnvBytes): bool = not(r.given) andalso g0int_eq(r.bytes, 0LL)
 
 (* A byte count variable: digits only, up to INGRESS_ENV_BYTES_MAX. Unset is not given and
    not logged; empty, a sign, a unit or any other character is rejected as malformed, a
@@ -1100,11 +1100,11 @@ fun env_bytes_cases(pf: !Ingress | ): Nat = let
     val fallback = "test_bytes_default"
     val valid = test_miss(bytes_given(
         ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES", fallback),
-        209715200L
+        209715200LL
     ))
     val zero = test_miss(bytes_given(
         ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES_ZERO", fallback),
-        0L
+        0LL
     ))
     val most = test_miss(bytes_given(
         ingress_env_bytes(pf | "ANTHRACITE_INGRESS_TEST_BYTES_MAX", fallback),
