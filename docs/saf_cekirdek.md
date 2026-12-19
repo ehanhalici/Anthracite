@@ -953,6 +953,12 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   sınamayı geçebilir ve `k_path_put` taşabilirdi). Atanan dizinlerde (`core_runtime`,
   `core_platform`, `os`, `main.dats`, `effect`, `core_render`) başka (c) yok (`main.dats` kilit
   soneki dize sabiti: `string(14)`, (a)).
+- A9 `search` katalog zamanı (2026-12-19): not kataloğunun değişiklik zamanı artık 32 bitlik kayıt
+  sözcüğü değil, kaydın yanındaki `llint` dizisi (`ix_file_mtime`, stat saniyesi bütün). Eskiden
+  `g0int2int_lint_int` 32 bite sessizce kesiyordu; bugün yeniden taranan her not yine yeniden
+  taranıyor (eşitlik bütün değerde), 2038 sonrası zamanlar da doğru karşılaştırılıyor. Katalog
+  yalnız bellekte (diske yazılmıyor); kayıt 32 bayt kaldı, 3. sözcük boş. Boyut sözcüğü değişmedi
+  (2 GiB üstü yine `-1`).
 
 - **`c_strlen` tipli uzunluk yüzü (kullanıcı kararı 2026-12-19):** `c_strlen`'in düz `int` dönüşü yerine
   uzunluk `size_t` olarak okunur ve `SZ_MAX` ile karşılaştırılır; sınırı aşan dize görünür biçimde reddedilir

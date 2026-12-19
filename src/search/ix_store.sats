@@ -10,7 +10,7 @@ macdef IX_FILE_BYTES = 32
 macdef IX_F_PATHOFF = 0
 macdef IX_F_PATHLEN = 1
 macdef IX_F_SIZE = 2
-macdef IX_F_MTIME = 3
+(* Word 3 is unused: the modification time is the 64-bit column beside the words. *)
 macdef IX_F_STATE = 4
 macdef IX_F_DOCVER = 5
 macdef IX_F_SYMFIRST = 6
@@ -23,9 +23,16 @@ macdef MAX_INDEX_DEPTH = 12
    capacity c, checked once where the table grows. A record id below n makes
    every field read and write a proven access. The capacity is a size (c <= SZ_MAX, the
    bound bufn_reserve states where the table grows), so the record count n is below
-   SZ_MAX / 32 and the word number 8 * i + f of a field fits an int. *)
+   SZ_MAX / 32 and the word number 8 * i + f of a field fits an int. Beside the words, the
+   modification time of every record is an llint (the stat seconds as the system reports
+   them, so a time past 2038 is kept whole), in an array of m >= n slots. *)
 datavtype IxFilesOf(n:int) =
-    {c:nat | 32 * n <= c; c <= SZ_MAX} IxFiles(n) of (BufN(c), int(n))
+    {c,m:nat | 32 * n <= c; c <= SZ_MAX; n <= m}{l:addr} IxFiles(n) of (
+        BufN(c),
+        int(n),
+        arrayptr(llint, l, m),
+        int(m)
+    )
 
 vtypedef IxFiles = [n:nat] IxFilesOf(n)
 
@@ -52,13 +59,16 @@ fun ix_file_set{n:nat}{i,f:nat | i < n; f < 8}(
     field: int(f),
     v: int
 ):<!wrt> void
+(* The modification time of record fid as it was written. *)
+fun ix_file_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i)):<> llint
+fun ix_file_set_mtime{n:nat}{i:nat | i < n}(ixf: !IxFilesOf(n), fid: int(i), mt: llint):<!wrt> void
 (* Appends a record and returns its id (the previous count). *)
 fn ix_file_add(
     ixf: &IxFiles >> _,
     poff: int,
     plen: int,
     sz: int,
-    mt: int,
+    mt: llint,
     st: int,
     dver: int,
     sfirst: int,

@@ -275,11 +275,11 @@ fn refresh_known{n:nat}{i:nat | i < n}(
     ixf: !IxFilesOf(n),
     i: int(i),
     sz: int,
-    mt: int
+    mt: llint
 ):<1> void = let
     val prev_sz = ix_file_get(ixf, i, IX_F_SIZE)
-    val prev_mt = ix_file_get(ixf, i, IX_F_MTIME)
-    val changed = ine(prev_sz, sz) orelse ine(prev_mt, mt)
+    val prev_mt = ix_file_mtime(ixf, i)
+    val changed = ine(prev_sz, sz) orelse prev_mt != mt
     val () =
         if changed then
             ix_file_set(ixf, i, IX_F_STATE, 1)
@@ -287,7 +287,7 @@ fn refresh_known{n:nat}{i:nat | i < n}(
             ()
     val () = ix_file_set(ixf, i, IX_F_SIZE, sz)
 in
-    ix_file_set(ixf, i, IX_F_MTIME, mt)
+    ix_file_set_mtime(ixf, i, mt)
 end
 
 (* true when the table names a record of the catalog with this path (then refreshed). *)
@@ -297,7 +297,7 @@ fn refresh_if_known{n:nat}(
     table: &Buf >> _,
     path: &Buf >> _,
     sz: int,
-    mt: int
+    mt: llint
 ):<1> bool = let
     val existing = table_find_open(table, ixf, ixp, path)
 in
@@ -313,7 +313,7 @@ fn register_file(
     table: &Buf >> _,
     path: &Buf >> _,
     sz: int,
-    mt: int
+    mt: llint
 ):<1> void =
     if refresh_if_known(ixf, ixp, table, path, sz, mt) then
         ()
@@ -328,7 +328,7 @@ fn register_file(
     end
 
 (* A note's size and mtime as the walk registers them: -1 and -1 for a
-   file that is gone, size -1 above 2 GiB. *)
+   file that is gone, size -1 above 2 GiB. The mtime is the stat seconds whole (64 bits). *)
 fn stamp_size(st: !Option_vt(FileStamp)):<> int =
     case+ st of
     | Some_vt(x) =>
@@ -338,10 +338,10 @@ fn stamp_size(st: !Option_vt(FileStamp)):<> int =
             g0int2int_lint_int(x.length)
     | None_vt() => ~1
 
-fn stamp_mtime(st: !Option_vt(FileStamp)):<> int =
+fn stamp_mtime(st: !Option_vt(FileStamp)):<> llint =
     case+ st of
-    | Some_vt(x) => g0int2int_lint_int(x.seconds)
-    | None_vt() => ~1
+    | Some_vt(x) => g0int2int_lint_llint(x.seconds)
+    | None_vt() => g0int2int_int_llint(~1)
 
 (* An empty name, or one whose first byte (inside its length) is a dot. *)
 fn empty_or_dot{c:nat}(name: !BufN(c)):<1> bool =

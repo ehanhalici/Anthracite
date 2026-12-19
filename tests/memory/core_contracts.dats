@@ -138,8 +138,8 @@ fun file_word{n:nat}(files: !IxFilesOf(n), fid: int, field: natLt(8)): int =
 
 fun test_index_records(): int = let
     var files: IxFiles = ix_files_make()
-    val first = ix_file_add(files, 3, 5, 7, 11, 13, 17, 19, 23)
-    val second = ix_file_add(files, 29, 31, 37, 41, 43, 47, 53, 59)
+    val first = ix_file_add(files, 3, 5, 7, 11LL, 13, 17, 19, 23)
+    val second = ix_file_add(files, 29, 31, 37, 41LL, 43, 47, 53, 59)
     val ok =
         ieq(first, 0)
             andalso ieq(second, 1)
