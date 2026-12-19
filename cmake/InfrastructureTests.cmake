@@ -58,6 +58,18 @@ anthracite_contract_test(math_preview_contracts tests/workspace/math_preview_con
 target_link_libraries(math_preview_contracts PRIVATE anthracite_host native_text_engine
   ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
 add_test(NAME math_preview_contracts COMMAND math_preview_contracts)
+# The size limits at the size where each starts: a table past 64 columns (no width kept for the
+# rest), an insertion past the text limit SZ_MAX (the process ends before a byte is copied).
+anthracite_contract_test(size_limit_contracts tests/workspace/size_limit_contracts.dats)
+target_link_libraries(size_limit_contracts PRIVATE anthracite_host native_text_engine
+  ${X11_LIBRARIES} ${OPENGL_LIBRARIES})
+add_test(NAME size_limit_contracts COMMAND size_limit_contracts)
+set_tests_properties(size_limit_contracts PROPERTIES PASS_REGULAR_EXPRESSION
+  "event=size_limit_contracts errors=0")
+add_test(NAME size_limit_abort COMMAND "${CMAKE_COMMAND}"
+  "-DEXECUTABLE=$<TARGET_FILE:size_limit_contracts>"
+  -P "${CMAKE_SOURCE_DIR}/tests/contracts/expect_size_limit_abort.cmake")
+set_tests_properties(size_limit_abort PROPERTIES LABELS negative)
 # The one-line editor (rename, new file / folder, vault path, search query): Ctrl+A/C/X/V,
 # selection replaced by typing, Backspace and Delete, one-line paste. Pure: no display.
 anthracite_contract_test(line_edit_contracts tests/workspace/line_edit_contracts.dats)

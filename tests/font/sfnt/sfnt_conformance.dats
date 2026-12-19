@@ -142,6 +142,52 @@ in
     result
 end
 
+(* The face's bytes and the bytes it is installed with (sfnt_direct_fill_bound, the SfntBind of
+   7dd367f2): the same image binds (A maps to glyph 1); an image one byte longer is
+   SfntBindImageLengthMismatch and fills the map of the empty face (A maps to 0). The shell's log
+   line of the mismatch (core_runtime/font_files note_bind) is printed here as the case sees it. *)
+fun bind_name(bind: SfntBind): string =
+    case+ bind of
+    | SfntBindAccepted() => "accepted"
+    | SfntBindImageLengthMismatch() => "image_length_mismatch"
+
+fun bind_case(info: SfntInfo, b: !Buf, accepted: bool, glyph: int): Nat = let
+    val map = sfnt_charmap_make()
+    val bind = sfnt_direct_fill_bound(map, b, info)
+    val got = sfnt_map_n(map, 65)
+    val () = sfnt_charmap_free(map)
+    val () = println!("event=sfnt_conformance bind=", bind_name(bind), " glyph_A=", got)
+    val kind_ok = (
+        case+ bind of
+        | SfntBindAccepted() => accepted
+        | SfntBindImageLengthMismatch() => not(accepted)
+    ): bool
+in
+    if kind_ok andalso ieq(got, glyph) then 0 else 1
+end
+
+fun bind_cases(): Nat = let
+    var b = fixture_font(Fixture4())
+in
+    case+ sfnt_parse(b) of
+    | ~InvalidSfnt(error) => let
+            val () = buf_free(b)
+        in
+            1
+        end
+    | ~ValidSfnt(info, loca) => let
+            val () = sfnt_loca_free(loca)
+            val same = bind_case(info, b, true, 1)
+            var longer = fixture_font(Fixture4())
+            val () = buf_push(longer, 0)
+            val other = bind_case(info, longer, false, 0)
+            val () = buf_free(longer)
+            val () = buf_free(b)
+        in
+            same + other
+        end
+end
+
 fun missing_source(): Nat =
     case+ sfnt_open_read(text_file_read("")) of
     | ~LoadedSfnt(face) => let
@@ -504,7 +550,16 @@ fun run(): Nat = let
         entry
     )
 in
-    good + malformed + short + range + ttc + cff + entry + missing_source() + bad_glyph_ids()
+    good
+        + malformed
+        + short
+        + range
+        + ttc
+        + cff
+        + entry
+        + missing_source()
+        + bad_glyph_ids()
+        + bind_cases()
 end
 
 implement main0() = if igt(run(), 0) then exit(1) else ()
