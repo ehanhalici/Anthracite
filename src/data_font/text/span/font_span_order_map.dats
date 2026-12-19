@@ -16,22 +16,18 @@ fun scalar_rows{n,i,c:nat | 4 * (i + n) <= c; c <= SZ_MAX} .<n>. (
         scalar_rows(left - 1, map, index + 1, row)
     end
 
-(* A part's scalar range comes from the items: parsed once per part against the scalar count; a range
-   past it is a broken partition (false), never written. *)
+(* A part's scalar range comes from the items (naturals, start <= finish, by its type): compared once per part
+   against the scalar count; a range past it is a broken partition (false), never written. *)
 fn part_rows{s,c:nat | 4 * s <= c; c <= SZ_MAX}(
     part: FontSpanPart,
     map: !BufN(c),
     scalars: int(s),
     row: int
 ):<!wrt> bool = let
-    val a = airlock_int(part.start)
-    val b = airlock_int(part.finish)
+    val a = part.start
+    val b = part.finish
 in
-    if a < 0 then
-        false
-    else if a > b then
-        false
-    else if b <= scalars then let
+    if b <= scalars then let
         val () = scalar_rows(b - a, map, a, row)
     in
         true

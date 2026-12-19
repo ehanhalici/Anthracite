@@ -1,5 +1,6 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/saturating.hats"
 staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
@@ -89,8 +90,8 @@ fn cluster_add{c,d,L,a,b:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d; a < b; b
 ):<1> void = let
     val old = bufn_get32(advances, b)
     (* clamp: a negative glyph advance adds no width to the cluster sum *)
-    val sum = llint_add(llint_of_any_int(old), llint_of_any_int(max(0, v.position.xAdvance)))
-    val () = bufn_set32(advances, b, airlock_i32(sum))
+    (* clamp: a cluster sum past the int range stops at its end (saturating.hats) *)
+    val () = bufn_set32(advances, b, saturating_sum(old, max(0, v.position.xAdvance)))
 in
     cluster_interior(b - a - 1, flags, a + 1)
 end

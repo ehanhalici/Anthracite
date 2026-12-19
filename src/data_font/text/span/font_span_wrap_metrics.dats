@@ -1,5 +1,6 @@
 #include "data_font/text/span/font_span_internal.hats"
 #include "foundation/arith_strict.hats"
+#include "foundation/saturating.hats"
 
 fn break_code(b: LineBreak):<> int =
     case+ b of
@@ -22,15 +23,15 @@ fn flag_put{c,L:nat | L + 1 <= c}(
     end else
         false
 
-(* A tab end comes from a part (a plain int): parsed once, then it names an advance word of the table (length + 1
-   words) or is reported as false. *)
+(* A tab end comes from a part (a plain int): parsed once as a 32-bit int, then it names an advance word of the
+   table (length + 1 words) or is reported as false. *)
 fn advance_put{d,L:nat | 4 * L + 4 <= d; L <= 536870910}(
     advances: !BufN(d),
     length: int(L),
     at: int,
     value: int
 ):<!wrt> bool = let
-    val s = airlock_int(at)
+    val s = int_of_llint(llint_of_any_int(at))
 in
     if s < 0 then
         false
@@ -125,7 +126,8 @@ fun prefix_fill
         ()
     else let
         val next = llint_add(total, g1int2int_int_llint(bufn_get32(advances, i)))
-        val () = bufn_set32(advances, i, airlock_i32(next))
+        (* clamp: a prefix sum past the int range stops at its end (saturating.hats) *)
+        val () = bufn_set32(advances, i, i32_clamped(next))
     in
         prefix_fill(left - 1, advances, i + 1, length, next)
     end

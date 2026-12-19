@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
@@ -11,10 +12,12 @@ datatype FontRunStatus =
     | FontRunRaster
     | FontRunGraph
 
+(* The advance of a run is an int: the measure refuses a run whose pen leaves the int range
+   (FontRunOverflow). *)
 typedef FontRunExtent = @{
     status = FontRunStatus,
-    xAdvance = int,
-    yAdvance = int
+    xAdvance = I32,
+    yAdvance = I32
 }
 
 typedef FontRunBinding = @{

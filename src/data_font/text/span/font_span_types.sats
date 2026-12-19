@@ -35,10 +35,11 @@ typedef FontSpanAdvance = [w:nat | w <= SPAN_WIDTH_MAX] int(w)
 
 macdef SPAN_WIDTH_MAX_VALUE = 1073741760
 
-typedef FontSpanPart = @{
+(* A part's scalar range comes from an item (NativeTextItem: naturals, start <= finish) or is empty. *)
+typedef FontSpanPart = [s,f:nat | s <= f] @{
     kind = FontSpanPartKind,
-    start = int,
-    finish = int,
+    start = int(s),
+    finish = int(f),
     sourceStart = int,
     sourceEnd = int,
     level = int,

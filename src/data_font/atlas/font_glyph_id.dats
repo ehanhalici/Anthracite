@@ -168,10 +168,10 @@ fn emoji{i:int}(
     else
         cached(f, r, CacheEmojiGlyph(), synthetic(SwapEmoji(), style), glyph, g)
 
-(* The one place the caller's plain glyph id is read as an indexed int. *)
+(* The one place the caller's plain glyph id is read as an indexed int, once as a 32-bit int. *)
 implement font_glyph_id(f, r, face, style, glyph, g) = let
     val () = reset(g)
-    val id = airlock_int(glyph)
+    val id = int_of_llint(llint_of_any_int(glyph))
 in
     case+ face of
     | GlyphPrimaryFace() =>

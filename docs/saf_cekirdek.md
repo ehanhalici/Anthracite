@@ -1152,6 +1152,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   yazı tipi kaynak yolu boş, boşluk sorusunda sığmayan dize artık boş değil sayılır (eskiden boş).
   Testlerde sığmayan fikstür boş girdi olur ve beklentisi düşer, denetimler `false`/`test_miss` verir.
   Ulaşılabilir her girdide davranış ve günlük bit bit aynı; yeni günlük yok, kabuğa taşıma yok.
+- **Satır kesme ilerleme toplamları doyurmalı (A10, 2026-12-20, onaylı taşma politikası):**
+  `data_font/text` ve `text/span`'da ilerleme tablolarına yazılan üç toplam (`font_text_boundaries`
+  kesim birleştirmesi, `font_span_runs_access` küme toplamı, `font_span_wrap_metrics` önek toplamı)
+  `airlock_i32` ile int dışına çıkınca süreci durduruyordu; artık `saturating.hats` ile int ucunda
+  durur (`(* clamp: *)`). Gerçek bir yazı tipi ve 2^30 baytlık metin bu uca ulaşmaz; aralık içinde
+  sonuç aynı. Koşu ölçüsünün ilerlemesi (`font_run_measure`) ise kırpılmaz: kalemin en küçük ve en
+  büyük değerleri 0'ı ve kalemi kapsadığı tipte taşınır, var olan sınır denetimi kalemin int olduğunu
+  kanıtlar (`FontRunExtent` ilerlemeleri `I32`).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

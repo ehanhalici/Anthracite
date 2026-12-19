@@ -45,9 +45,9 @@ fn installed{n,i:nat | i < n}(
     val+ FontSpanLayout(a, items, runs, rows, order, n, width, direction) = layout
     val fresh = font_span_runs_put(runs, index, run)
     val extent = font_span_runs_measure(runs, index)
-    (* The run's advance is parsed here, once, into a part width: negative or wider than a line may be is an
-       overflow. *)
-    val advance = airlock_int(extent.xAdvance)
+    (* The run's advance (an int) becomes a part width here, once: negative or wider than a line may be is
+       an overflow. *)
+    val advance = extent.xAdvance
 in
     if not(fresh) then
         Some_vt(SpanItems())
