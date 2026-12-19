@@ -915,6 +915,44 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   sırayla ve aynı dokuyla sonra çizilir: pikseller bit bit aynı. Bütçe: ilk karede `gl_flush_calls`
   sınırı 120 → 6 (bugün 2; 119 idi), `warm_scroll_wheel` `heap_allocs` p95 sınırı 800 → 750 (bugün 290).
 
+- A9 örtük değişmez denetimi (2026-12-19): "her `int(i)` değerinin indeksi int32 aralığındadır"
+  (`ADD_FITS`/`SUB_FITS` işaret durumları, `llint_of_any_int`). g0 daraltma (`g0uint2int_*`,
+  `g0int2int_lint_int`, C dönüşü `int`) indeks taşımaz: değişmezi bozmaz, yalnız değeri sessizce
+  32 bite kesebilir. Değişmezi bozan tek biçim, indeksi geniş tipten olduğu gibi alan g1 dönüşümüdür
+  (`sz2i`/`g1uint2int_size_int` ile `size_t(n)` → `int(n)`, `n` sınırsız). Sınıflar: (a) tipte
+  kanıtlı; (a*) tipte değil ama yapıca sığar (sabit, bayt, maske, `sizeof`); (b) çalışma anında
+  denetimli ya da görünür ret; (c) denetimsiz. `--list-narrowing` 192 yer:
+
+  | Tür | Yer | Sınıf |
+  |---|---|---|
+  | `int_of_llint` | 95 | (a) |
+  | lint/llint→int | 18 | (b) 15 (`airlock_i32` abort 14, `stamp_size`); (c) 3 |
+  | size_t→int | 26 | (a) 5 (dize sabiti ya da tipte sınırlı uzunluk; `path_add` bu dilimde); (a*) 13 `sizeof`; (b) 2 (`mem_array_bytes`, `mem_bytes_array`); (c) 6 |
+  | uint→int | 11 | (a*) 10 (maske, bit işlemi); (c) 1 |
+  | double→int | 2 | (b) `anth_d2i` uçlara kırpar (NaN C'de tanımsız) |
+  | C `(int)` | 40 | (a*) bayt/uint8/uint16 hücre, `read`/`write` ≤ n, int'ten gelen intptr, `sig_atomic_t`, keysym aralıkları, gömülü yazı tipi boyu; (b) `anth_size` (> INT_MAX → −1), `tv_nsec`, kıvrım kaydı, `airlock_i32` |
+
+  Listenin kaçırdıkları: `c_strlen` (`mac#strlen`, C'de örtük size_t→int; ~65 çağrı, çoğu
+  `ui_workspace` ve öz testler) (c, değer düzeyi; C sınırı güveni reddedildiği için çağıranlar
+  sınar); indisli C dönüşleri (`k_*` hücreleri `c_cells_hold_their_writes`, `birth_attr_get` −1..1
+  `boundary_c`, `byte_nat`); `airlock_string` ve `embedded_*_at_c`'nin `[n:nat] string(n)` dönüşü
+  (sınırsız `n`, aşağıdaki (c)'lerin kaynağı); `$extval(int, …)` yalnız C int sabitleri (a*).
+
+  (c) listesi: (1) `[n:nat] string(n)` üzerinde g1 `sz2i`, değişmezi tipte bozar (gerçekte uzunluk
+  < 2^30: `Buf` ≤ `SZ_MAX`, sabit tablolar): `data_ast/syntax/ast_dump.dats` `dump_str`,
+  `data_font/resources/font_catalog.dats` (3), `ui_workspace` `buffer_preserve.hats` `ends`/`ends_ci`;
+  çözüm `size_t` olarak `SZ_MAX` ile karşılaştırıp sonra daraltmak ya da yüze `n <= SZ_MAX` koymak.
+  (2) `ingress.dats` `tick_of`: `g0int2int_lint_int` `ingress_int`'ten önce keser, 2^32 s üstü okuma
+  reddedilmez (136 yıl çalışma; ulaşılamaz). (3) `search/ix_build.dats` `stamp_mtime`: mtime 2038
+  sonrası kesilir (yalnız eşitlik damgası). (4) `workers_queued`: `tail - head` uint farkı; yalnız
+  üretici (ana iş parçacığı) çağırdığı için halka protokolüyle 0..256, tipte değil; düzeltmek yeni
+  durma ya da kırpma ister, çekirdek davranışı değişmesin diye kaldı. (5) `c_strlen` (yukarıda).
+  Bu dilimde düzeltilen: `core_runtime/kernel/workers.dats` `path_add` (uzunluk `size_t` olarak
+  `PATH_BYTES` ile karşılaştırılıp sonra daraltılıyor; eskiden 2^31 üstü uzunluk negatif int olup
+  sınamayı geçebilir ve `k_path_put` taşabilirdi). Atanan dizinlerde (`core_runtime`,
+  `core_platform`, `os`, `main.dats`, `effect`, `core_render`) başka (c) yok (`main.dats` kilit
+  soneki dize sabiti: `string(14)`, (a)).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
