@@ -22,13 +22,17 @@ typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)]
     at = int(i)
 }
 
-(* The one gate of a plain depth into the rows: negative or past the last frame is absent. *)
-fn slot{n:nat}(n: int(n), index: int):<> Slot(n) = let
+implement glyph_position_index_below(n, index) = let
     val k = airlock_int(index)
 in
-    if k < 0 then
-        @{present = false, at = 0}
-    else if k < n then
+    if k < 0 then ~1 else if k < n then k else ~1
+end
+
+(* A plain depth into the rows: negative or past the last frame is absent. *)
+fn slot{n:nat}(n: int(n), index: int):<> Slot(n) = let
+    val k = glyph_position_index_below(n, index)
+in
+    if k >= 0 then
         @{present = true, at = k}
     else
         @{present = false, at = 0}

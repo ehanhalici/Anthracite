@@ -96,11 +96,9 @@ fn sequenced{c,w,o,r,n:nat | o + w <= c; c <= I32_MAX; r < n; n <= w}{la:addr}(
     n: int(n),
     sequence: int
 ):<> GlyphLinkId = let
-    val s = airlock_int(sequence)
+    val s = glyph_position_index_below(n - r, sequence)
 in
     if s < 0 then
-        ~1
-    else if s >= n - r then
         ~1
     else
         arrayptr_get_at<GlyphLinkId>(nodes, g1int2uint_int_size(o + r + s))
@@ -112,13 +110,11 @@ typedef Row(l:int) = [b:bool][k:int | (b && k >= 0 && k < l) || (~b && k == 0)] 
     at = int(k)
 }
 
-(* The one gate of a plain lookup id into the rows: negative or past the last row is absent. *)
+(* A plain lookup id into the rows: negative or past the last row is absent. *)
 fn row{l:nat}(l: int(l), lookup: int):<> Row(l) = let
-    val k = airlock_int(lookup)
+    val k = glyph_position_index_below(l, lookup)
 in
-    if k < 0 then
-        @{present = false, at = 0}
-    else if k < l then
+    if k >= 0 then
         @{present = true, at = k}
     else
         @{present = false, at = 0}

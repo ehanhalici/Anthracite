@@ -53,11 +53,9 @@ fn applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
 ):<1> GlyphPositionLookupGraphStep = let
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = entries
-    val k = airlock_int(l)
+    val k = glyph_position_index_below(count, l)
 in
     if k < 0 then
-        glyph_position_lookup_graph_failed(PositionReference(), ~1)
-    else if k >= count then
         glyph_position_lookup_graph_failed(PositionReference(), ~1)
     else let
         val steps = remaining
