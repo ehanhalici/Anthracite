@@ -39,7 +39,7 @@ macdef SELFTEST_TITLE = "Anthracite"
 (* The note save checks of the document self test, through the door: a large file loads
    (when the build left its configure log), a save to the unsaved copy lands there and not
    in the note, and the physical save writes the note and removes the copy. *)
-fun selftest_big_load(pf: !Ingress | ): void = let
+fun selftest_big_load(pf: !Ingress | ):<1> void = let
     var d_big: Doc = doc_open()
     val path = "build/CMakeFiles/CMakeConfigureLog.yaml"
     val big_ok =
@@ -61,10 +61,10 @@ in
     println!("big_load=", big_digit, " lines=", big_lines, " h=", big_h, " last_line=", big_c_line)
 end
 
-fun note_state(pf: !Ingress | path: string): NoteState =
+fun note_state(pf: !Ingress | path: string):<1> NoteState =
     answer_note_state(ingress_answer(pf | NeedNoteState(need_path(path), false)))
 
-fun selftest_note_saves(pf: !Ingress | root: string): int = let
+fun selftest_note_saves(pf: !Ingress | root: string):<1> int = let
     var dvfs: Doc = doc_open()
     val text = "vfs test content\n"
     val () = doc_insert(dvfs, c_str_ptr(text), strlen_sz(text))
@@ -105,7 +105,7 @@ in
 end
 
 (* A failed check of the AST self test as one line (the golden dump got is freed after it). *)
-fun ast_finding_print(f: AstFinding): void =
+fun ast_finding_print(f: AstFinding):<1> void =
     case+ f of
     | ~AstGoldenMissed(got, want, v) => let
             val () =
@@ -116,7 +116,7 @@ fun ast_finding_print(f: AstFinding): void =
     | ~AstFuzzMissed(seed, step) => println!("ast_fail=fuzz seed=", seed, " step=", step)
 
 (* The findings in the order given, one line each. *)
-fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)): void =
+fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)):<1> void =
     case+ f of
     | ~AstFindingsNone() => ()
     | ~AstFindingsMore(finding, rest) => let
@@ -127,14 +127,14 @@ fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)): void =
 
 (* The AST self test, right after the document's: its failed checks are printed where the
    document self test printed them. 1 when every check passed. *)
-fun ast_selftest_run(): int = let
+fun ast_selftest_run():<1> int = let
     val @{passed = passed, findings = findings} = ast_selftest()
     val () = ast_findings_print(findings)
 in
     passed
 end
 
-fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
+fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> int = let
     val font_result = font_selftest(r)
     val core_doc = doc_selftest()
     val core_ast = ast_selftest_run()
@@ -183,7 +183,7 @@ in
     ok
 end
 
-fun run_core_selftests(pf: !Ingress | r: !Rend): int = let
+fun run_core_selftests(pf: !Ingress | r: !Rend):<1> int = let
     var root: Buf = buf_make(1)
     val opened = selftest_fixture_open(root)
     val ok =
@@ -196,37 +196,37 @@ in
     ok
 end
 
-fun print_start(start: int): void = let
+fun print_start(start: int):<1> void = let
     val () = print("budget start_ms=")
 in
     print_int(start)
 end
 
-fun print_rss(rss: int): void = let
+fun print_rss(rss: int):<1> void = let
     val () = print(" rss_kb=")
 in
     print_int(rss)
 end
 
-fun print_live(live: int): void = let
+fun print_live(live: int):<1> void = let
     val () = print(" live=")
 in
     print_int(live)
 end
 
-fun print_poll(waited: int): void = let
+fun print_poll(waited: int):<1> void = let
     val () = print(" poll_ms=")
 in
     print_int(waited)
 end
 
-fun print_clip(clip_ok: int): void = let
+fun print_clip(clip_ok: int):<1> void = let
     val () = print(" clip=")
 in
     print_int(clip_ok)
 end
 
-fun print_health(poll_ok: int, rss_ok: int): void = let
+fun print_health(poll_ok: int, rss_ok: int):<1> void = let
     val () = print(" poll_ok=")
     val () = print_int(poll_ok)
     val () = print(" rss_ok=")
@@ -242,7 +242,7 @@ fun print_budget_metrics(
     clip_ok: int,
     poll_ok: int,
     rss_ok: int
-): void = let
+):<1> void = let
     val () = print_start(start)
     val () = print_rss(rss)
     val () = print_live(live)
@@ -253,7 +253,7 @@ in
     print_newline()
 end
 
-fun draw_self_frame(p: !Plat, r: !Rend, f: !Font): void = let
+fun draw_self_frame(p: !Plat, r: !Rend, f: !Font):<1> void = let
     var w: int = 0
     var h: int = 0
     val () = platform_dimensions(p, w, h)
@@ -275,7 +275,7 @@ in
 end
 
 (* Milliseconds from a to b: 0 when b is before a, saturating at the largest int. *)
-fun elapsed_ms(a: Instant, b: Instant): [r:nat] int(r) =
+fn elapsed_ms(a: Instant, b: Instant):<> [r:nat] int(r) =
     if b > a then let
         val ms = (b - a) / 1000000LL
     in
@@ -286,7 +286,11 @@ fun elapsed_ms(a: Instant, b: Instant): [r:nat] int(r) =
     end else
         0
 
-fun wait_self_poll{n:nat} .<n>. (pf: !Ingress | left: int(n), p: !Plat, started: Instant): int = let
+fun wait_self_poll{n:nat} .<n>. (
+    pf: !Ingress | left: int(n),
+    p: !Plat,
+    started: Instant
+):<1> int = let
     val elapsed = elapsed_ms(started, ingress_now(pf | ))
 in
     if left = 0 then
@@ -303,7 +307,7 @@ in
     end
 end
 
-fun self_poll_ms(pf: !Ingress | p: !Plat): int = wait_self_poll(pf | 16, p, ingress_now(pf | ))
+fun self_poll_ms(pf: !Ingress | p: !Plat):<1> int = wait_self_poll(pf | 16, p, ingress_now(pf | ))
 
 implement runtime_selftest_memory_check(before) = let
     val after = mem_live()
