@@ -29,10 +29,11 @@ datavtype GsubLigatureBoundRead(m:int) =
       LigaturesBoundAccepted(m) of GsubLigatureInfoOf(m)
     | LigaturesBoundRejected(m) of OtError
 
+(* components is the rule's component count, a uint16 (0 when nothing matched). *)
 typedef GsubLigatureResult = @{
     matched = bool,
     glyph = natLte(65535),
-    components = int,
+    components = natLte(65535),
     rule = int
 }
 

@@ -76,7 +76,7 @@ fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c;
 fn rule_hit{nb,o,l,i:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
-    size: int,
+    size: natLte(65535),
     index: int(i)
 ):<1> GsubLigatureResult =
     if rule.length < 4 then

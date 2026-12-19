@@ -101,8 +101,8 @@ fn merged{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     | GlyphOrder() => rejected{n}(next, GlyphPassReference())
     | GlyphAssociationError() => rejected{n}(next, GlyphPassReference())
 
-(* The matched component count comes from the font: it is parsed once against the q slots of both
-   tables (1 <= count <= q); a count outside them is a rejected node set, as before. *)
+(* The matched component count is a uint16 of the font: it is checked once against the q slots of
+   both tables (1 <= count <= q); a count outside them is a rejected node set, as before. *)
 fn merge{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -110,19 +110,18 @@ fn merge{n,c,d:nat}{q:pos | q <= 65535; 4 * q <= c; 4 * q <= d}{gm:nat}(
     nodes: !BufN(c),
     weights: !BufN(d),
     slots: int(q),
-    count: int,
+    count: natLte(65535),
     glyph: natLte(65535),
     next: GlyphLink(n)
 ):<1> GlyphLigatureStep(n) = let
-    val k = airlock_int(count)
     val failed: GlyphLigatureStep(n) = rejected{n}(next, GlyphPassReference())
 in
-    if k < 1 then
+    if count < 1 then
         failed
-    else if k > slots then
+    else if count > slots then
         failed
     else
-        merged(m, s, meta, nodes, weights, k, glyph, next)
+        merged(m, s, meta, nodes, weights, count, glyph, next)
 end
 
 fn queried

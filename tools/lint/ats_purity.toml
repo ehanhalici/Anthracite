@@ -276,7 +276,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/layout" = 1
 "src/data_font/atlas" = 1
 "src/data_font/glyph/context" = 2
-"src/data_font/glyph/pass" = 1
 "src/data_font/glyph/position" = 8
 "src/data_font/glyph/run" = 5
 "src/data_font/glyph/substitution" = 11
