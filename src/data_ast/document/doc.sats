@@ -179,10 +179,9 @@ fun task_mark_byte(m: TaskMark):<> [b:nat | b < 256] int(b)
 (* Node field readers by a node index i < n (proven by the type). The start and end are
    positions (DocPos): only doc_node_add and doc_node_close write them, both from a DocPos
    (doc_set_at cannot), so the stored word is a position. The other positions (cstart, cend, subend, fold ends), aux and
-   flags stay plain int: they are stored words that callers write through doc_set_at
-   unconstrained, so no range is provable at the read: the positions are ByteOffset and
-   aux / flags StoredWord. The height and y come from the layout table as document
-   coordinates.
+   flags are stored words (I32) that callers write through doc_set_at unconstrained, so no
+   narrower range is provable at the read. The height and y come from the layout table as
+   document coordinates.
    The depth is a count, and parent / first child / next sibling are a node index or
    ~1 (none); a stored word outside that range is reported and read as 0 / none. *)
 fun doc_node_kind_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> NodeKind
@@ -194,14 +193,14 @@ fun doc_node_parent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> N
 fun doc_node_first_child_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
 fun doc_node_next_sib_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> NodeRef
 fun doc_node_hidden_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> Toggle
-fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> StoredWord
+fun doc_node_aux_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
 fun doc_node_cstart_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
 fun doc_node_cend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
 (* The node's y and height as document coordinates (foundation/doc_pixel.sats). *)
 fun doc_node_top_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPx
 fun doc_node_extent_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<1> DocPx
-fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> ByteOffset
-fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> StoredWord
+fun doc_node_subend_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
+fun doc_node_flags_at{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i)):<!ntm> I32
 
 (* No-op that forgets the indices: a branch that did not mutate calls it so both
    branches of an if end with the same (existential) owner type. *)
@@ -560,12 +559,12 @@ fun doc_cp_prev{nD1,tD1,i:nat | i <= tD1}(
     i: int(i)
 ):<!ntm> [r:nat | r <= i; r == 0 || r < i] int(r)
 (* Pixel geometry of the text column, arithmetic on screen coordinates. The width is at most 850
-   (the avail itself below 720); the x is ScreenX (the pane x plus half the slack, negative when the
+   (the avail itself below 720); the x is a PxSum (the pane x plus half the slack, negative when the
    pane is left of the screen) and readable_col_w a width that follows a possibly negative avail. *)
 fun column_w(avail: Px):<> [w:int | ~PX_MAX <= w; w <= 850] int(w)
-fun column_x(pane: Px, avail: Px):<1> ScreenX
+fun column_x(pane: Px, avail: Px):<1> PxSum
 fun readable_col_w(avail: Px, lh: PxNat):<> Px
-fun readable_col_x(pane: Px, avail: Px, lh: PxNat):<1> ScreenX
+fun readable_col_x(pane: Px, avail: Px, lh: PxNat):<1> PxSum
 (* 1 when every self-test check passed, else 0. *)
 (* The pure part: the shell adds the note save checks (core_runtime/selftest.dats). *)
 fun doc_selftest():<1> [r:nat | r <= 1] int(r)
