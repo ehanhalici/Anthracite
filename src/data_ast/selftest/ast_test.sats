@@ -1,10 +1,39 @@
 #define ATS_DYNLOADFLAG 0
 
+staload "mem.sats"
 staload "foundation/arith.sats"
 
-fun ast_expect(src: string, want: string):<1> bool
+(* A failed check of the AST self test, kept for the shell to print: a golden dump that differed
+   (the dump got, the dump wanted, the verifier's count) or a fuzz run whose reparse differed (the
+   generator state and the step). *)
+datavtype AstFinding =
+    | AstGoldenMissed of (Buf, string, int)
+    | AstFuzzMissed of (int, int)
+
+(* A list of findings: a run collects them latest first and ast_selftest returns them earliest
+   first. *)
+datavtype AstFindingsOf(int) =
+    | AstFindingsNone(0)
+    | {n:nat} AstFindingsMore(n + 1) of (AstFinding, AstFindingsOf(n))
+
+vtypedef AstFindings = [n:nat] AstFindingsOf(n)
+
+(* The findings in the order they were found, the earliest first. *)
+fun ast_findings_in_order{n:nat}(f: AstFindingsOf(n)):<> AstFindingsOf(n)
+
+fun ast_expect(src: string, want: string, findings: &AstFindings >> _):<1> bool
 (* The seed is a number below 2^31 (0 runs as 12345); a negative step count is rejected visibly and
    the run reports false. *)
-fun ast_fuzz{s:int}(seed: [n:nat | n <= I32_MAX] int(n), steps: int(s)):<1> bool
-(* 1 when every check passed, else 0. *)
-fun ast_selftest():<1> [r:int | 0 <= r; r <= 1] int(r)
+fun ast_fuzz{s:int}(
+    seed: [n:nat | n <= I32_MAX] int(n),
+    steps: int(s),
+    findings: &AstFindings >> _
+):<1> bool
+
+(* passed: 1 when every check passed, else 0; findings: the failed checks, the earliest first. *)
+vtypedef AstSelftest = @{
+    passed = [r:int | 0 <= r; r <= 1] int(r),
+    findings = AstFindings
+}
+
+fun ast_selftest():<1> AstSelftest

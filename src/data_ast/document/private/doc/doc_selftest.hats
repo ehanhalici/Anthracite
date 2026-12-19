@@ -31,7 +31,6 @@ implement doc_selftest() = let
     val d_ok = selftest_delete_part()
     val f_ok = selftest_folding_model()
     val w_ok = selftest_word_select_at()
-    val t_ok = ast_selftest()
     val () = doc_free(d)
 in
     (
@@ -41,7 +40,6 @@ in
             andalso ieq(d_ok, 1)
             andalso ieq(f_ok, 1)
             andalso ieq(w_ok, 1)
-            andalso ieq(t_ok, 1)
         then
             1
         else

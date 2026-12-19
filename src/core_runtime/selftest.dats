@@ -20,6 +20,7 @@ staload "data_font/resources/font.sats"
 staload "data_font/text/font_text_draw.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/layout/layout_engine.sats"
+staload "data_ast/selftest/ast_test.sats"
 staload "data_image/image.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/application/ui.sats"
@@ -103,13 +104,44 @@ in
     vfs_ok
 end
 
+(* A failed check of the AST self test as one line (the golden dump got is freed after it). *)
+fun ast_finding_print(f: AstFinding): void =
+    case+ f of
+    | ~AstGoldenMissed(got, want, v) => let
+            val () =
+                println!("ast_fail=golden got=[", buf_cstr(got), "] want=[", want, "] verify=", v)
+        in
+            buf_free(got)
+        end
+    | ~AstFuzzMissed(seed, step) => println!("ast_fail=fuzz seed=", seed, " step=", step)
+
+(* The findings in the order given, one line each. *)
+fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)): void =
+    case+ f of
+    | ~AstFindingsNone() => ()
+    | ~AstFindingsMore(finding, rest) => let
+            val () = ast_finding_print(finding)
+        in
+            ast_findings_print(rest)
+        end
+
+(* The AST self test, right after the document's: its failed checks are printed where the
+   document self test printed them. 1 when every check passed. *)
+fun ast_selftest_run(): int = let
+    val @{passed = passed, findings = findings} = ast_selftest()
+    val () = ast_findings_print(findings)
+in
+    passed
+end
+
 fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
     val font_result = font_selftest(r)
     val core_doc = doc_selftest()
+    val core_ast = ast_selftest_run()
     val () = selftest_big_load(pf | )
     val saves = selftest_note_saves(pf | root)
     val doc_result = (
-        if ieq(core_doc, 1) andalso ieq(saves, 1) then
+        if ieq(core_doc, 1) andalso ieq(core_ast, 1) andalso ieq(saves, 1) then
             1
         else
             0

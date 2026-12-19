@@ -1004,6 +1004,11 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `fold_region_build` ret nedenlerini (`FoldRejections`, oluş sırasıyla) veri olarak döner; satırları
   belge zinciri (`doc_compute_foldability`, yapımdan hemen sonra) aynı metin ve sırayla basar.
 
+- A9 `data_ast/selftest`: `ast_selftest` artık `doc_selftest` içinden değil kabuktan
+  (`core_runtime/selftest.dats`, `doc_selftest`'ten hemen sonra) çağrılıyor; başarısız denetimler
+  (`AstGoldenMissed`, `AstFuzzMissed`) kayıt olarak dönüyor, `ast_fail=...` satırlarını kabuk aynı
+  metin ve sırayla basıyor. `ast_fuzz` eksi adım sınaması değişmedi.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

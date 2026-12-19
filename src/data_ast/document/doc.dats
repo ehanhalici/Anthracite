@@ -40,7 +40,6 @@ staload "data_ast/document/doc_geometry.sats"
 staload "foundation/mem_bytes.sats"
 staload _ = "foundation/mem_bytes.dats"
 staload "data_ast/syntax/ast.sats"
-staload "data_ast/selftest/ast_test.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/folding/fold_region.sats"
 
