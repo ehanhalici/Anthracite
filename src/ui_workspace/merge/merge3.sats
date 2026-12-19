@@ -92,21 +92,21 @@ datavtype Merge =
       )
 
 (* Takes the three texts. *)
-fun merge_open(base: Buf, ours: Buf, theirs: Buf): Merge
-fun merge_free(m: Merge): void
-fun merge_chunks(m: !Merge): [n:nat | n <= MERGE_CHUNKS] int(n)
+fun merge_open(base: Buf, ours: Buf, theirs: Buf):<1> Merge
+fun merge_free(m: Merge):<1> void
+fun merge_chunks(m: !Merge):<> [n:nat | n <= MERGE_CHUNKS] int(n)
 (* A chunk number past the table names none: an empty unchanged chunk, a pending choice. *)
-fun merge_chunk(m: !Merge >> _, c: Nat): MergeChunk
-fun merge_choice(m: !Merge >> _, c: Nat, side: MergeSide): MergeChoice
+fun merge_chunk(m: !Merge >> _, c: Nat):<> MergeChunk
+fun merge_choice(m: !Merge >> _, c: Nat, side: MergeSide):<> MergeChoice
 (* Takes (On) or rejects (Off) a side of chunk c; a change both sides made alike is decided for
    both at once. A side the chunk did not change is left alone. *)
-fun merge_choose(m: !Merge >> _, c: Nat, side: MergeSide, take: Toggle): void
+fun merge_choose(m: !Merge >> _, c: Nat, side: MergeSide, take: Toggle):<1> void
 (* The sides still to decide. *)
-fun merge_pending(m: !Merge >> _): [n:nat] int(n)
+fun merge_pending(m: !Merge >> _):<> [n:nat] int(n)
 (* Takes every pending change that is not a conflict. *)
-fun merge_take_clean(m: !Merge >> _): void
+fun merge_take_clean(m: !Merge >> _):<!wrt> void
 (* Line `line` of a text, without its newline, appended to dst; nothing when the text has no such
    line. *)
-fun merge_line(m: !Merge >> _, side: MergeSide, line: Int, dst: &Buf >> _): void
+fun merge_line(m: !Merge >> _, side: MergeSide, line: Int, dst: &Buf >> _):<1> void
 (* The merged text of the choices so far. *)
-fun merge_result(m: !Merge >> _, dst: &Buf >> _): void
+fun merge_result(m: !Merge >> _, dst: &Buf >> _):<1> void

@@ -32,7 +32,7 @@ fun find_newline{n,len,i:nat | len <= n; n <= SZ_MAX; i <= len} .<len-i>. (
     text: !BufN(n),
     len: int(len),
     i: int(i)
-): [r:int | r >= ~1; r < len; r < 0 || i <= r] int(r) =
+):<> [r:int | r >= ~1; r < len; r < 0 || i <= r] int(r) =
     if i >= len then
         ~1
     else if bufn_get(text, i) = 10 then
@@ -41,11 +41,11 @@ fun find_newline{n,len,i:nat | len <= n; n <= SZ_MAX; i <= len} .<len-i>. (
         find_newline(text, len, i + 1)
 
 (* The end of the line that starts at i: just after its newline, or the end of the text. *)
-fun line_end{n,len,i:nat | len <= n; n <= SZ_MAX; i < len}(
+fn line_end{n,len,i:nat | len <= n; n <= SZ_MAX; i < len}(
     text: !BufN(n),
     len: int(len),
     i: int(i)
-): [e:nat | i < e; e <= len] int(e) = let
+):<> [e:nat | i < e; e <= len] int(e) = let
     val nl = find_newline(text, len, i)
 in
     if nl >= 0 then nl + 1 else len
@@ -58,7 +58,7 @@ fun count_lines{n,len,i,c:nat | len <= n; n <= SZ_MAX; i <= len; c < MERGE_LINES
     len: int(len),
     i: int(i),
     c: int(c)
-): [r:nat | r <= MERGE_LINES] int(r) =
+):<> [r:nat | r <= MERGE_LINES] int(r) =
     if i >= len then
         c
     else if c + 1 >= LINES_MAX then
@@ -77,7 +77,7 @@ fun fill_spans
     L: int(L),
     i: int(i),
     p: int(p)
-): void =
+):<!wrt> void =
     if i >= L then
         ()
     else let
@@ -94,7 +94,7 @@ fun fill_spans
         fill_spans(text, len, spans, L, i + 1, e)
     end
 
-fun text_open(b: Buf): [n,L:nat | TEXT_OK(n,L)] TextOf(n, L) = let
+fn text_open(b: Buf):<1> [n,L:nat | TEXT_OK(n,L)] TextOf(n, L) = let
     val [n:int] bn = buf_index_open(b)
     val len = bufn_len(bn)
     val count = count_lines(bn, len, 0, 0)
@@ -104,7 +104,7 @@ in
     TextOf(bn, spans, count)
 end
 
-fun text_free{n,L:nat}(t: TextOf(n, L)): void = let
+fn text_free{n,L:nat}(t: TextOf(n, L)):<1> void = let
     val+ ~TextOf(b, spans, count) = t
     val () = bufn_free(b)
 in
@@ -117,7 +117,7 @@ fun bytes_equal{na,nb,s,t,k:nat | s + k <= na; t + k <= nb; na <= SZ_MAX; nb <= 
     b: !BufN(nb),
     t: int(t),
     k: int(k)
-): bool =
+):<> bool =
     if k = 0 then
         true
     else if bufn_get(a, s) = bufn_get(b, t) then
@@ -125,12 +125,12 @@ fun bytes_equal{na,nb,s,t,k:nat | s + k <= na; t + k <= nb; na <= SZ_MAX; nb <= 
     else
         false
 
-fun line_eq{na,La,nb,Lb,i,j:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); i < La; j < Lb}(
+fn line_eq{na,La,nb,Lb,i,j:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); i < La; j < Lb}(
     a: !TextOf(na, La),
     i: int(i),
     b: !TextOf(nb, Lb),
     j: int(j)
-): bool = let
+):<> bool = let
     val+ TextOf(ba, sa, _) = a
     val+ TextOf(bb, sb, _) = b
     val x = arrayptr_get_at<Span(na)>(sa, i2sz(i))
@@ -157,7 +157,7 @@ fun common_prefix
     Lb: int(Lb),
     map: !arrayptr(Link(Lb), lm, La),
     p: int(p)
-): [q:nat | p <= q; q <= La; q <= Lb] int(q) =
+):<!wrt> [q:nat | p <= q; q <= La; q <= Lb] int(q) =
     if p >= La then
         p
     else if p >= Lb then
@@ -182,7 +182,7 @@ fun common_suffix
     map: !arrayptr(Link(Lb), lm, La),
     pre: int(pre),
     s: int(s)
-): [r:nat | s <= r; pre + r <= La; pre + r <= Lb] int(r) =
+):<!wrt> [r:nat | s <= r; pre + r <= La; pre + r <= Lb] int(r) =
     if pre + s >= La then
         s
     else if pre + s >= Lb then
@@ -231,7 +231,7 @@ datatype Step =
     | StepDown
     | StepRight
 
-fun trace_free{d:nat | d <= EDITS} .<d>. (tr: Trace(d), d: int(d)): void =
+fun trace_free{d:nat | d <= EDITS} .<d>. (tr: Trace(d), d: int(d)):<1> void =
     case+ tr of
     | ~TraceFirst(row) => mem_array_free<Pt(MERGE_LINES)>(row, i2sz(1))
     | ~TraceNext(row, rest) => let
@@ -241,7 +241,7 @@ fun trace_free{d:nat | d <= EDITS} .<d>. (tr: Trace(d), d: int(d)): void =
         end
 
 (* Point i of the newest row. *)
-fun newest_point{d,i:nat | d <= EDITS; i <= d}(tr: !Trace(d), i: int(i)): Pt(MERGE_LINES + d) =
+fn newest_point{d,i:nat | d <= EDITS; i <= d}(tr: !Trace(d), i: int(i)):<> Pt(MERGE_LINES + d) =
     case+ tr of
     | TraceFirst(row) => arrayptr_get_at<Pt(MERGE_LINES)>(row, i2sz(i))
     | TraceNext(row, _) => arrayptr_get_at<Pt(MERGE_LINES+d)>(row, i2sz(i))
@@ -249,11 +249,11 @@ fun newest_point{d,i:nat | d <= EDITS; i <= d}(tr: !Trace(d), i: int(i)): Pt(MER
 (* Where point t of row d came from, in the row below: down from the same index at the
    first diagonal, right from the one before at the last, and in between from the diagonal
    whose point is further. *)
-fun came_from{d,t:nat | d <= EDITS; 1 <= d; t <= d}(
+fn came_from{d,t:nat | d <= EDITS; 1 <= d; t <= d}(
     below: !Trace(d - 1),
     d: int(d),
     t: int(t)
-): [u:nat | u <= d - 1] @(Step, int(u)) =
+):<> [u:nat | u <= d - 1] @(Step, int(u)) =
     if t = 0 then
         @(StepDown, 0)
     else if t = d then
@@ -268,7 +268,7 @@ fun came_from{d,t:nat | d <= EDITS; 1 <= d; t <= d}(
             @(StepRight, t - 1)
     end
 
-fun origin{d:nat | d <= EDITS}(step: Step, p: Pt(MERGE_LINES + d)): Pt(MERGE_LINES + d + 1) =
+fn origin{d:nat | d <= EDITS}(step: Step, p: Pt(MERGE_LINES + d)):<> Pt(MERGE_LINES + d + 1) =
     case+ step of
     | StepDown() => @{x = p.x, y = p.y + 1}
     | StepRight() => @{x = p.x + 1, y = p.y}
@@ -292,7 +292,7 @@ fun snake
     m: int(m),
     x: int(x),
     y: int(y)
-): [x2,y2:nat | x2 - x == y2 - y; x <= x2; x2 == x || (x2 <= n && y2 <= m)] @(int(x2), int(y2)) =
+):<> [x2,y2:nat | x2 - x == y2 - y; x <= x2; x2 == x || (x2 <= n && y2 <= m)] @(int(x2), int(y2)) =
     if x >= n then
         @(x, y)
     else if y >= m then
@@ -302,7 +302,7 @@ fun snake
     else
         snake(a, b, pre, n, m, x + 1, y + 1)
 
-fun snake_from
+fn snake_from
     {na,La,nb,Lb,pre,n,m,x,y:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); pre + n <= La; pre + m <= Lb}
 (
     a: !TextOf(na, La),
@@ -312,15 +312,15 @@ fun snake_from
     m: int(m),
     x: int(x),
     y: int(y)
-): [x2,y2:nat | x2 == x || (x2 <= n && y2 <= m); x2 != x || y2 == y] @(int(x2), int(y2)) =
+):<> [x2,y2:nat | x2 == x || (x2 <= n && y2 <= m); x2 != x || y2 == y] @(int(x2), int(y2)) =
     if x >= n then
         @(x, y)
     else
         snake(a, b, pre, n, m, x, y)
 
-fun first_row
+fn first_row
     {na,La,nb,Lb,pre,n,m:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); pre + n <= La; pre + m <= Lb}
-(a: !TextOf(na, La), b: !TextOf(nb, Lb), pre: int(pre), n: int(n), m: int(m)): Extended(0) = let
+(a: !TextOf(na, La), b: !TextOf(nb, Lb), pre: int(pre), n: int(n), m: int(m)):<1> Extended(0) = let
     val @(x, y) = snake_from(a, b, pre, n, m, 0, 0)
     val row = mem_array_make_elt<Pt(MERGE_LINES)>(i2sz(1), @{x = x, y = y})
 in
@@ -355,7 +355,7 @@ fun fill_row
     row: !arrayptr(Pt(MERGE_LINES + d + 1), lr, d + 2),
     d: int(d),
     t: int(t)
-): [h:int | ~1 <= h; h <= d + 1] int(h) = let
+):<!wrt> [h:int | ~1 <= h; h <= d + 1] int(h) = let
     val @(step, u) = came_from(below, d + 1, t)
     val p = newest_point(below, u)
     val o = origin{d}(step, p)
@@ -380,7 +380,7 @@ in
         fill_row(a, b, pre, n, m, below, row, d, t + 1)
 end
 
-fun extend
+fn extend
     {na,La,nb,Lb,pre,n,m,d:nat |
         TEXT_OK(na,La);
         TEXT_OK(nb,Lb);
@@ -396,7 +396,7 @@ fun extend
     m: int(m),
     tr: Trace(d),
     d: int(d)
-): Extended(d + 1) = let
+):<1> Extended(d + 1) = let
     val row = mem_array_make_elt<Pt(MERGE_LINES+d+1)>(i2sz(d + 2), @{x = 0, y = 0})
     val h = fill_row(a, b, pre, n, m, tr, row, d, 0)
 in
@@ -425,7 +425,7 @@ fun search
     h: int(h),
     d: int(d),
     lim: int(lim)
-): [d2:nat] Reach(d2) =
+):<1> [d2:nat] Reach(d2) =
     if h >= 0 then
         Reached(tr, d, h)
     else if d >= lim then
@@ -459,7 +459,7 @@ fun match_back
     y: int(y),
     sx: int(sx),
     sy: int(sy)
-): void =
+):<!wrt> void =
     if x <= sx then
         ()
     else if y <= sy then
@@ -502,7 +502,7 @@ fun backtrack
     t: int(t),
     x: int(x),
     y: int(y)
-): void =
+):<!wrt> void =
     case+ tr of
     | TraceFirst(_) => match_back(map, La, Lb, pre, x, y, 0, 0)
     | TraceNext(_, rest) => let
@@ -516,7 +516,7 @@ fun backtrack
             backtrack(map, La, Lb, pre, rest, d - 1, u, p.x, p.y)
         end
 
-fun myers
+fn myers
     {na,La,nb,Lb,n,m,pre:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); pre + n <= La; pre + m <= Lb}
     {lm:addr}
 (
@@ -528,7 +528,7 @@ fun myers
     pre: int(pre),
     n: int(n),
     m: int(m)
-): void = let
+):<1> void = let
     val limit = (if n + m < MAX_EDITS then n + m else MAX_EDITS): [k:nat | k <= EDITS] int(k)
     val+ ~ExtendedOf(first, h) = first_row(a, b, pre, n, m)
 in
@@ -541,13 +541,13 @@ in
     | ~Missed(tr, d) => trace_free(tr, d)
 end
 
-fun diff{na,La,nb,Lb:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb)}{lm:addr}(
+fn diff{na,La,nb,Lb:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb)}{lm:addr}(
     a: !TextOf(na, La),
     La: int(La),
     b: !TextOf(nb, Lb),
     Lb: int(Lb),
     map: !arrayptr(Link(Lb), lm, La)
-): void = let
+):<1> void = let
     val pre = common_prefix(a, La, b, Lb, map, 0)
     val suf = common_suffix(a, La, b, Lb, map, pre, 0)
     val n = (La - pre) - suf
@@ -586,7 +586,7 @@ fun skip_unmatched{La,Lb,i:nat | La <= MERGE_LINES; i <= La}{lm:addr} .<La-i>. (
     La: int(La),
     Lb: int(Lb),
     i: int(i)
-): [i1,j1:nat | i <= i1; i1 <= La; j1 <= Lb] @(int(i1), int(j1)) =
+):<> [i1,j1:nat | i <= i1; i1 <= La; j1 <= Lb] @(int(i1), int(j1)) =
     if i >= La then
         @(i, Lb)
     else let
@@ -618,7 +618,7 @@ fun hunks
     c: int(c),
     i: int(i),
     j: int(j)
-): [c2:nat | c2 <= cap] int(c2) =
+):<!wrt> [c2:nat | c2 <= cap] int(c2) =
     if left = 0 then
         c
     else if i >= La then (
@@ -657,7 +657,7 @@ and open_hunk
     c: int(c),
     i: int(i),
     j: int(j)
-): [c2:nat | c2 <= cap] int(c2) = let
+):<!wrt> [c2:nat | c2 <= cap] int(c2) = let
     val @(i1, j1) = skip_unmatched(map, La, Lb, i)
     val () = arrayptr_set_at<Hunk(La,Lb)>(out, i2sz(c), @{alo = i, ahi = i1, blo = j, bhi = j1})
 in
@@ -665,12 +665,12 @@ in
 end
 
 (* The hunks that turn the base a into the side b. *)
-fun side_hunks{na,La,nb,Lb:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb)}(
+fn side_hunks{na,La,nb,Lb:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb)}(
     a: !TextOf(na, La),
     La: int(La),
     b: !TextOf(nb, Lb),
     Lb: int(Lb)
-): [cnt:nat] HunksOf(La, Lb, cnt) = let
+):<1> [cnt:nat] HunksOf(La, Lb, cnt) = let
     val map = mem_array_make_elt<Link(Lb)>(i2sz(La), ~1)
     val () = diff(a, La, b, Lb, map)
     val cap = (La + Lb) + 1
@@ -681,27 +681,27 @@ in
     HunksOf(out, cap, count)
 end
 
-fun text_lines{n,L:nat}(t: !TextOf(n, L)): int(L) = let
+fn text_lines{n,L:nat}(t: !TextOf(n, L)):<> int(L) = let
     val+ TextOf(_, _, count) = t
 in
     count
 end
 
-fun hunk_count{La,Lb,cnt:nat}(
+fn hunk_count{La,Lb,cnt:nat}(
     h: !HunksOf(La, Lb, cnt)
-): [c:nat | c == cnt; c <= La + Lb + 1] int(c) = let
+):<> [c:nat | c == cnt; c <= La + Lb + 1] int(c) = let
     val+ HunksOf(_, _, count) = h
 in
     count
 end
 
-fun hunks_free{La,Lb,cnt:nat}(h: HunksOf(La, Lb, cnt)): void = let
+fn hunks_free{La,Lb,cnt:nat}(h: HunksOf(La, Lb, cnt)):<1> void = let
     val+ ~HunksOf(out, cap, _) = h
 in
     mem_array_free<Hunk(La,Lb)>(out, i2sz(cap))
 end
 
-fun hunk_at{La,Lb,cnt,k:nat | k < cnt}(h: !HunksOf(La, Lb, cnt), k: int(k)): Hunk(La, Lb) = let
+fn hunk_at{La,Lb,cnt,k:nat | k < cnt}(h: !HunksOf(La, Lb, cnt), k: int(k)):<> Hunk(La, Lb) = let
     val+ HunksOf(out, _, _) = h
 in
     arrayptr_get_at<Hunk(La,Lb)>(out, i2sz(k))
@@ -712,27 +712,27 @@ end
 (* A coordinate that no line of the text has is ~1. The coordinates of a chunk follow from
    the hunks (the lines between two hunks are the same on both sides), which the types do not
    carry: each is parsed against its text's line count when the chunk is made. *)
-fun edge{L:nat}{v:int}(L: int(L), v: int(v)): Edge(L) =
+fn edge{L:nat}{v:int}(L: int(L), v: int(v)):<> Edge(L) =
     if v < 0 then ~1 else if v > L then ~1 else v
 
 (* The coordinate in the other text of base line p, past a hunk that ended at base line bp
    and the other text's line op. *)
-fun at_side{LX,bp,ox,p:nat | LX <= MERGE_LINES; bp <= MERGE_LINES; ox <= LX; p <= MERGE_LINES}(
+fn at_side{LX,bp,ox,p:nat | LX <= MERGE_LINES; bp <= MERGE_LINES; ox <= LX; p <= MERGE_LINES}(
     LX: int(LX),
     bp: int(bp),
     ox: int(ox),
     p: int(p)
-): Edge(LX) = edge(LX, ox + (p - bp))
+):<> Edge(LX) = edge(LX, ox + (p - bp))
 
-fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | a <= c; b <= c; c == a || c == b] int(c) =
+fn nat_max{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | a <= c; b <= c; c == a || c == b] int(c) =
     if a >= b then a else b
 
-fun next_start{LB,LX,cnt,a:nat | LB <= MERGE_LINES; a <= cnt}(
+fn next_start{LB,LX,cnt,a:nat | LB <= MERGE_LINES; a <= cnt}(
     h: !HunksOf(LB, LX, cnt),
     LB: int(LB),
     cnt: int(cnt),
     a: int(a)
-): [s:nat | s <= LB + 1] int(s) =
+):<> [s:nat | s <= LB + 1] int(s) =
     if a < cnt then let
         val hk = hunk_at(h, a)
         val alo = hk.alo
@@ -761,7 +761,7 @@ fun absorb
     bp: int(bp),
     ox: int(ox),
     hi: int(hi)
-): [a2,bp2,op2,hi2:nat | a <= a2; a2 <= cnt; bp2 <= LB; op2 <= LX; hi <= hi2; hi2 <= LB] @(
+):<> [a2,bp2,op2,hi2:nat | a <= a2; a2 <= cnt; bp2 <= LB; op2 <= LX; hi <= hi2; hi2 <= LB] @(
     int(a2),
     int(bp2),
     int(op2),
@@ -810,7 +810,7 @@ fun grow
     bt: int(bt),
     pt: int(pt),
     hi: int(hi)
-): [ao2,bo2,po2,at2,bt2,pt2,hi2:nat |
+):<> [ao2,bo2,po2,at2,bt2,pt2,hi2:nat |
     ao2 <= cno;
     bo2 <= LB;
     po2 <= LO;
@@ -839,7 +839,7 @@ datatype GroupSides =
 fun same_run
     {na,La,nb,Lb,i,j,k:nat | TEXT_OK(na,La); TEXT_OK(nb,Lb); i + k <= La; j + k <= Lb}
     .<k>.
-(a: !TextOf(na, La), i: int(i), b: !TextOf(nb, Lb), j: int(j), k: int(k)): bool =
+(a: !TextOf(na, La), i: int(i), b: !TextOf(nb, Lb), j: int(j), k: int(k)):<> bool =
     if k = 0 then
         true
     else if not(line_eq(a, i, b, j)) then
@@ -849,7 +849,7 @@ fun same_run
 
 (* A change one side made is that side's; a change both made is agreed when the two ranges
    hold the same lines, a conflict when they do not. *)
-fun group_kind{co,LO,ct,LT:nat | TEXT_OK(co,LO); TEXT_OK(ct,LT)}(
+fn group_kind{co,LO,ct,LT:nat | TEXT_OK(co,LO); TEXT_OK(ct,LT)}(
     ours: !TextOf(co, LO),
     theirs: !TextOf(ct, LT),
     who: GroupSides,
@@ -857,7 +857,7 @@ fun group_kind{co,LO,ct,LT:nat | TEXT_OK(co,LO); TEXT_OK(ct,LT)}(
     ohi: Edge(LO),
     tlo: Edge(LT),
     thi: Edge(LT)
-): ChunkKind =
+):<> ChunkKind =
     case+ who of
     | GroupOurs() => ChunkOurs()
     | GroupTheirs() => ChunkTheirs()
@@ -875,19 +875,19 @@ fun group_kind{co,LO,ct,LT:nat | TEXT_OK(co,LO); TEXT_OK(ct,LT)}(
         else
             ChunkConflict()
 
-fun chunk_put{lb,lo,lt:nat}{cc,k:nat | k < cc}{l:addr}(
+fn chunk_put{lb,lo,lt:nat}{cc,k:nat | k < cc}{l:addr}(
     chunks: !arrayptr(Chunk(lb, lo, lt), l, cc),
     k: int(k),
     ch: Chunk(lb, lo, lt)
-): void = arrayptr_set_at<Chunk(lb,lo,lt)>(chunks, i2sz(k), ch)
+):<!wrt> void = arrayptr_set_at<Chunk(lb,lo,lt)>(chunks, i2sz(k), ch)
 
-fun chunk_at{lb,lo,lt:nat}{cc,k:nat | k < cc}{l:addr}(
+fn chunk_at{lb,lo,lt:nat}{cc,k:nat | k < cc}{l:addr}(
     chunks: !arrayptr(Chunk(lb, lo, lt), l, cc),
     k: int(k)
-): Chunk(lb, lo, lt) = arrayptr_get_at<Chunk(lb,lo,lt)>(chunks, i2sz(k))
+):<> Chunk(lb, lo, lt) = arrayptr_get_at<Chunk(lb,lo,lt)>(chunks, i2sz(k))
 
 (* A chunk of the base lines [blo, bhi) with nothing decided. *)
-fun new_chunk{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}(
+fn new_chunk{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}(
     LO: int(lo),
     LT: int(lt),
     kind: ChunkKind,
@@ -897,7 +897,7 @@ fun new_chunk{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_L
     ohi: Edge(lo),
     tlo: Edge(lt),
     thi: Edge(lt)
-): Chunk(lb, lo, lt) =
+):<> Chunk(lb, lo, lt) =
     @{
         kind = kind,
         blo = blo,
@@ -912,7 +912,7 @@ fun new_chunk{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_L
 
 (* The unchanged base lines [lo, hi), when there are any, with the lines of the two texts
    that match them (the sides' hunks so far end at bo/po and bt/pt). *)
-fun same_chunk
+fn same_chunk
     {lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}
     {cc,c,l,h,bo,po,bt,pt:nat | c < cc; bo <= lb; po <= lo; bt <= lb; pt <= lt; l <= lb; h <= lb}
     {ll:addr}
@@ -927,7 +927,7 @@ fun same_chunk
     po: int(po),
     bt: int(bt),
     pt: int(pt)
-): void = let
+):<!wrt> void = let
     val ch = new_chunk{lb,lo,lt}(
         LO,
         LT,
@@ -943,12 +943,12 @@ in
     chunk_put{lb,lo,lt}(chunks, c, ch)
 end
 
-fun nat_min{a,b:nat}(a: int(a), b: int(b)): [c:nat | c <= a; c <= b; c == a || c == b] int(c) =
+fn nat_min{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c <= a; c <= b; c == a || c == b] int(c) =
     if a <= b then a else b
 
 (* The base lines [lo1, hi) are unchanged on both sides when lo1 is past the end of the last
    group. *)
-fun gap_chunk
+fn gap_chunk
     {lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}
     {cc,c,bpos,lo1,bo,po,bt,pt:nat |
         cc <= MERGE_CHUNKS;
@@ -972,7 +972,7 @@ fun gap_chunk
     po: int(po),
     bt: int(bt),
     pt: int(pt)
-): [c2:nat | c <= c2; c2 <= c + 1; c2 <= cc] int(c2) =
+):<!wrt> [c2:nat | c <= c2; c2 <= c + 1; c2 <= cc] int(c2) =
     if lo1 > bpos then let
         val () = same_chunk{lb,lo,lt}(chunks, LO, LT, c, bpos, lo1, bo, po, bt, pt)
     in
@@ -981,7 +981,7 @@ fun gap_chunk
         c
 
 (* The unchanged lines after the last change. *)
-fun tail_chunk
+fn tail_chunk
     {lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}
     {cc,c,bpos,bo,po,bt,pt:nat |
         cc <= MERGE_CHUNKS;
@@ -1004,7 +1004,7 @@ fun tail_chunk
     po: int(po),
     bt: int(bt),
     pt: int(pt)
-): [c2:nat | c <= c2; c2 <= c + 1; c2 <= cc] int(c2) =
+):<!wrt> [c2:nat | c <= c2; c2 <= c + 1; c2 <= cc] int(c2) =
     if bpos < LB then let
         val () = same_chunk{lb,lo,lt}(chunks, LO, LT, c, bpos, LB, bo, po, bt, pt)
     in
@@ -1012,7 +1012,7 @@ fun tail_chunk
     end else
         c
 
-fun group_sides{a,a2,b,b2:nat}(ao: int(a), ao2: int(a2), at: int(b), at2: int(b2)): GroupSides =
+fn group_sides{a,a2,b,b2:nat}(ao: int(a), ao2: int(a2), at: int(b), at2: int(b2)):<> GroupSides =
     if ao2 > ao then
         (if at2 > at then GroupBoth() else GroupOurs())
     else if at2 > at then
@@ -1062,7 +1062,7 @@ fun chunks_from
     at: int(at),
     bt: int(bt),
     pt: int(pt)
-): [c2:nat | c2 <= cc] int(c2) =
+):<!wrt> [c2:nat | c2 <= cc] int(c2) =
     if left = 0 then
         tail_chunk{lb,lo,lt}(chunks, LB, LO, LT, c, bpos, bo, po, bt, pt)
     else let
@@ -1114,11 +1114,11 @@ datavtype Built(int,int,int) =
           int(cn)
       )
 
-fun build_chunks{cb,co,ct,lb,lo,lt:nat | TEXT_OK(cb,lb); TEXT_OK(co,lo); TEXT_OK(ct,lt)}(
+fn build_chunks{cb,co,ct,lb,lo,lt:nat | TEXT_OK(cb,lb); TEXT_OK(co,lo); TEXT_OK(ct,lt)}(
     base: !TextOf(cb, lb),
     ours: !TextOf(co, lo),
     theirs: !TextOf(ct, lt)
-): Built(lb, lo, lt) = let
+):<1> Built(lb, lo, lt) = let
     val LB = text_lines(base)
     val LO = text_lines(ours)
     val LT = text_lines(theirs)
@@ -1149,10 +1149,10 @@ in
     MergeOf(tb, to, tt, chunks, cc, cn)
 end
 
-fun chunks_free{lb,lo,lt:nat}{cc:nat}{l:addr}(
+fn chunks_free{lb,lo,lt:nat}{cc:nat}{l:addr}(
     chunks: arrayptr(Chunk(lb, lo, lt), l, cc),
     cc: int(cc)
-): void = mem_array_free<Chunk(lb,lo,lt)>(chunks, i2sz(cc))
+):<1> void = mem_array_free<Chunk(lb,lo,lt)>(chunks, i2sz(cc))
 
 implement merge_free(m) = let
     val+ ~MergeOf{cb,co,ct,lb,lo,lt}{cc,cn}{l}(tb, to, tt, chunks, cc, _) = m
@@ -1171,12 +1171,12 @@ end
 
 (* A chunk or line number against the count of them (a negative or too large number names none,
    ~1). *)
-fun below{n:nat}{v:int}(n: int(n), v: int(v)): [k:int | ~1 <= k; k < n] int(k) =
+fn below{n:nat}{v:int}(n: int(n), v: int(v)):<> [k:int | ~1 <= k; k < n] int(k) =
     if v < 0 then ~1 else if v < n then v else ~1
 
-fun chunk_face{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}(
+fn chunk_face{lb,lo,lt:nat | lb <= MERGE_LINES; lo <= MERGE_LINES; lt <= MERGE_LINES}(
     ch: Chunk(lb, lo, lt)
-): MergeChunk =
+):<> MergeChunk =
     @{
         kind = ch.kind,
         blo = ch.blo,
@@ -1203,7 +1203,7 @@ in
     end
 end
 
-fun choice_of{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), side: MergeSide): MergeChoice =
+fn choice_of{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), side: MergeSide):<> MergeChoice =
     case+ side of
     | MergeBase() => ChoicePending()
     | MergeOurs() => ch.oc
@@ -1226,11 +1226,11 @@ in
 end
 
 (* The chunk with its sides' choices replaced. *)
-fun with_choices{lb,lo,lt:nat}(
+fn with_choices{lb,lo,lt:nat}(
     ch: Chunk(lb, lo, lt),
     oc: MergeChoice,
     tc: MergeChoice
-): Chunk(lb, lo, lt) =
+):<> Chunk(lb, lo, lt) =
     @{
         kind = ch.kind,
         blo = ch.blo,
@@ -1243,22 +1243,22 @@ fun with_choices{lb,lo,lt:nat}(
         tc = tc
     }
 
-fun with_ours{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice): Chunk(lb, lo, lt) =
+fn with_ours{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice):<> Chunk(lb, lo, lt) =
     with_choices{lb,lo,lt}(ch, v, ch.tc)
 
-fun with_theirs{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice): Chunk(lb, lo, lt) =
+fn with_theirs{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice):<> Chunk(lb, lo, lt) =
     with_choices{lb,lo,lt}(ch, ch.oc, v)
 
-fun with_both{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice): Chunk(lb, lo, lt) =
+fn with_both{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt), v: MergeChoice):<> Chunk(lb, lo, lt) =
     with_choices{lb,lo,lt}(ch, v, v)
 
 (* The chunk after side's choice is made: a side the chunk did not change is left alone, a
    change both sides made alike is decided for both at once. *)
-fun decided{lb,lo,lt:nat}(
+fn decided{lb,lo,lt:nat}(
     ch: Chunk(lb, lo, lt),
     side: MergeSide,
     v: MergeChoice
-): Chunk(lb, lo, lt) =
+):<> Chunk(lb, lo, lt) =
     case+ ch.kind of
     | ChunkSame() => ch
     | ChunkAgreed() => (
@@ -1307,19 +1307,19 @@ in
 end
 
 (* The sides of a chunk still to decide. *)
-fun pending_choice{a:nat | a <= 2 * MERGE_CHUNKS + 1}(
+fn pending_choice{a:nat | a <= 2 * MERGE_CHUNKS + 1}(
     c: MergeChoice,
     acc: int(a)
-): [b:nat | a <= b; b <= a + 1] int(b) =
+):<> [b:nat | a <= b; b <= a + 1] int(b) =
     case+ c of
     | ChoicePending() => acc + 1
     | ChoiceTaken() => acc
     | ChoiceDeclined() => acc
 
-fun pending_of{lb,lo,lt:nat}{a:nat | a <= 2 * MERGE_CHUNKS}(
+fn pending_of{lb,lo,lt:nat}{a:nat | a <= 2 * MERGE_CHUNKS}(
     ch: Chunk(lb, lo, lt),
     acc: int(a)
-): [b:nat | a <= b; b <= a + 2] int(b) =
+):<> [b:nat | a <= b; b <= a + 2] int(b) =
     case+ ch.kind of
     | ChunkSame() => acc
     | ChunkOurs() => pending_choice(ch.oc, acc)
@@ -1332,7 +1332,12 @@ fun pending_from
     {cc,cn,i,a:nat | cn <= cc; cc <= MERGE_CHUNKS; i <= cn; a <= 2 * i}
     {l:addr}
     .<cn-i>.
-(chunks: !arrayptr(Chunk(lb, lo, lt), l, cc), cn: int(cn), i: int(i), acc: int(a)): [s:nat] int(s) =
+(
+    chunks: !arrayptr(Chunk(lb, lo, lt), l, cc),
+    cn: int(cn),
+    i: int(i),
+    acc: int(a)
+):<> [s:nat] int(s) =
     if i >= cn then
         acc
     else
@@ -1352,7 +1357,7 @@ in
 end
 
 (* The change a pending side makes is taken. *)
-fun clean_taken{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)): Chunk(lb, lo, lt) =
+fn clean_taken{lb,lo,lt:nat}(ch: Chunk(lb, lo, lt)):<> Chunk(lb, lo, lt) =
     case+ ch.kind of
     | ChunkSame() => ch
     | ChunkConflict() => ch
@@ -1379,7 +1384,7 @@ fun take_clean_from
     {cc,cn,i:nat | cn <= cc; cc <= MERGE_CHUNKS; i <= cn}
     {l:addr}
     .<cn-i>.
-(chunks: !arrayptr(Chunk(lb, lo, lt), l, cc), cn: int(cn), i: int(i)): void =
+(chunks: !arrayptr(Chunk(lb, lo, lt), l, cc), cn: int(cn), i: int(i)):<!wrt> void =
     if i >= cn then
         ()
     else let
@@ -1399,11 +1404,11 @@ end
 (* ---- Text out ---------------------------------------------------------------------- *)
 
 (* The line without its newline: the span's bytes before a final newline. *)
-fun bare_len{n,s,k:nat | n <= SZ_MAX; s + k <= n}(
+fn bare_len{n,s,k:nat | n <= SZ_MAX; s + k <= n}(
     text: !BufN(n),
     s: int(s),
     k: int(k)
-): [r:nat | r <= k] int(r) =
+):<> [r:nat | r <= k] int(r) =
     if k > 0 then (
         if bufn_get(text, s + (k - 1)) = 10 then
             k - 1
@@ -1412,7 +1417,7 @@ fun bare_len{n,s,k:nat | n <= SZ_MAX; s + k <= n}(
     ) else
         0
 
-fun line_bare{n,L:nat}(t: !TextOf(n, L), line: Int, dst: &Buf >> _): void = let
+fn line_bare{n,L:nat}(t: !TextOf(n, L), line: Int, dst: &Buf >> _):<1> void = let
     val+ TextOf(b, spans, count) = t
     val k = below(count, line)
 in
@@ -1434,7 +1439,7 @@ in
     | MergeTheirs() => line_bare(tt, line, dst)
 end
 
-fun end_line(dst: &Buf >> _): void = let
+fn end_line(dst: &Buf >> _):<1> void = let
     val n = buf_len(dst)
 in
     if n > 0 then (
@@ -1452,7 +1457,7 @@ fun append_run{n,L,i,k:nat | i + k <= L} .<k>. (
     i: int(i),
     k: int(k),
     dst: &Buf >> _
-): void =
+):<1> void =
     if k = 0 then
         ()
     else let
@@ -1465,7 +1470,7 @@ fun append_run{n,L,i,k:nat | i + k <= L} .<k>. (
     end
 
 (* The lines [lo, hi) of a text; a range that names no line of it appends nothing. *)
-fun append_lines{n,L:nat}(t: !TextOf(n, L), lo: Edge(L), hi: Edge(L), dst: &Buf >> _): void =
+fn append_lines{n,L:nat}(t: !TextOf(n, L), lo: Edge(L), hi: Edge(L), dst: &Buf >> _):<1> void =
     if lo < 0 then
         ()
     else if hi > lo then
@@ -1473,19 +1478,19 @@ fun append_lines{n,L:nat}(t: !TextOf(n, L), lo: Edge(L), hi: Edge(L), dst: &Buf 
     else
         ()
 
-fun is_taken(c: MergeChoice): Toggle =
+fn is_taken(c: MergeChoice):<> Toggle =
     case+ c of
     | ChoiceTaken() => On()
     | ChoicePending() => Off()
     | ChoiceDeclined() => Off()
 
-fun chunk_result{cb,co,ct,lb,lo,lt:nat}(
+fn chunk_result{cb,co,ct,lb,lo,lt:nat}(
     tb: !TextOf(cb, lb),
     to: !TextOf(co, lo),
     tt: !TextOf(ct, lt),
     ch: Chunk(lb, lo, lt),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     val blo = ch.blo
     val bhi = ch.bhi
     val olo = ch.olo
@@ -1538,7 +1543,7 @@ fun result_from
     cn: int(cn),
     i: int(i),
     dst: &Buf >> _
-): void =
+):<1> void =
     if i >= cn then
         ()
     else let
