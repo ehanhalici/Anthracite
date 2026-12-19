@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/substitution/gsub_single_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse_types.sats"
@@ -20,6 +21,33 @@ in
     @{matched = false, glyph = 0}
 end
 
+(* The test passes count and start as plain ints: a window that does not fit the column (start inside
+   count, 4 * count bytes) is a no-match, as the library answered before its query was typed. *)
+fun gsub_reverse_match_window{nb,m,c:nat | m <= nb}(
+    b: !BufN(nb),
+    table: !GsubReverseOf(m),
+    input: !BufN(c),
+    count: int,
+    start: int
+): GsubSingleResult = let
+    val miss: GsubSingleResult = @{matched = false, glyph = 0}
+    val k = airlock_int(count)
+    and s = airlock_int(start)
+in
+    if k < 0 then
+        miss
+    else if s < 0 then
+        miss
+    else if s >= k then
+        miss
+    else if k > 268435455 then
+        miss
+    else if 4 * k <= bufn_capacity(input) then
+        gsub_reverse_match_bound(b, table, input, k, s)
+    else
+        miss
+end
+
 fun gsub_reverse_match_held{nb,m,c:nat}(
     b: !BufN(nb),
     m: int(m),
@@ -29,7 +57,7 @@ fun gsub_reverse_match_held{nb,m,c:nat}(
     start: int
 ): GsubSingleResult =
     if gsub_reverse_image_fits(b, m) then
-        gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start)
+        gsub_reverse_match_window{nb,m,c}(b, table, input, count, start)
     else
         gsub_reverse_image_log()
 

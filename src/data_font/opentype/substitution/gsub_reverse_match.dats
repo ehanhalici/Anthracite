@@ -5,7 +5,6 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 staload "mem.sats"
-staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -122,27 +121,19 @@ in
         miss
 end
 
-(* count and start are parsed once against the column: a window that does not fit it is a no-match.
-   A column of k words fits the 4 * k bytes it is read from: k is at most the quarter of a size. *)
-fun matched{nb,m,c,bb,l:nat | m <= nb}{k,s:int}(
+(* The window of k words fits the 4 * k bytes it is read from and start is one of its slots or its end
+   (s <= k): a start at the end is a no-match. *)
+fun matched{nb,m,c,bb,l:nat | m <= nb; c <= SZ_MAX}{k,s:nat | s <= k; 4 * k <= c}(
     b: !BufN(nb),
     info: GsubReverseInfoOf(m, bb, l),
     cache: !OtCoverageCache(m, bb + l + 1, bb + l + 1),
     input: !BufN(c),
     count: int(k),
     start: int(s)
-):<1> GsubSingleResult = let
-    val miss: GsubSingleResult = @{matched = false, glyph = 0}
-in
-    if count < 0 then
-        miss
-    else if start < 0 then
-        miss
-    else if start >= count then
-        miss
-    else if count > 268435455 then
-        miss
-    else if 4 * count <= bufn_capacity(input) then let
+):<1> GsubSingleResult =
+    if start >= count then
+        @{matched = false, glyph = 0}
+    else let
         val glyph = bufn_get32(input, start)
         val first = ot_coverage_index_bound_at{nb,m}(b, ot_cov_cache_get(cache, 0), glyph)
     in
@@ -150,14 +141,12 @@ in
             fitted(b, info, cache, input, count, start, first.index, glyph)
         else
             @{matched = false, glyph = glyph}
-    end else
-        miss
-end
+    end
 
-implement gsub_reverse_match_bound{nb,m,c}(b, table, input, count, start) = let
+implement gsub_reverse_match_bound{nb,m,c}{k,s}(b, table, input, count, start) = let
     val+ GsubReverseAt(info, cache) = table
 in
-    matched(b, info, cache, input, airlock_int(count), airlock_int(start))
+    matched(b, info, cache, input, count, start)
 end
 
 implement gsub_reverse_dispose_of(table) = let
