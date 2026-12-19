@@ -36,41 +36,41 @@ in
 end
 
 (* No key is no refusal: only a value that is there and unusable is recorded. *)
-fun reason_absent(why: ConfReason): bool =
+fn reason_absent(why: ConfReason):<> bool =
     case+ why of
     | ConfAbsent() => true
     | ConfNotNumber() => false
     | ConfOutOfRange() => false
     | ConfMalformed() => false
 
-fun reject_present(
+fn reject_present(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     why: ConfReason,
     fallback: string
-): void =
+):<1> void =
     if reason_absent(why) then
         ()
     else
         reject_push(rj, kind, why, fallback)
 
-fun px_refused(
+fn px_refused(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-): Option_vt(FontPx) = let
+):<1> Option_vt(FontPx) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
     None_vt()
 end
 
 (* A font size between FONT_MIN and FONT_MAX; any other is recorded and answers None. *)
-fun px_checked{v:int}(
+fn px_checked{v:int}(
     v: int(v),
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-): Option_vt(FontPx) =
+):<1> Option_vt(FontPx) =
     if v >= FONT_MIN then (
         if v <= FONT_MAX then
             Some_vt(v)
@@ -79,13 +79,13 @@ fun px_checked{v:int}(
     ) else
         px_refused(rj, kind, fallback)
 
-fun px_value{v:int}(
+fn px_value{v:int}(
     v: int(v),
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string,
     fb: FontPx
-): FontPx =
+):<1> FontPx =
     case+ px_checked(v, rj, kind, fallback) of
     | ~Some_vt(px) => px
     | ~None_vt() => fb
@@ -149,23 +149,23 @@ in
     if read then ViewRead() else ViewEdit()
 end
 
-fun sidew_refused(
+fn sidew_refused(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-): Option_vt(SideW) = let
+):<1> Option_vt(SideW) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
     None_vt()
 end
 
 (* A sidebar width between SIDE_MIN and PX_MAX_VALUE; any other is recorded and answers None. *)
-fun sidew_checked{v:int}(
+fn sidew_checked{v:int}(
     v: int(v),
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     fallback: string
-): Option_vt(SideW) =
+):<1> Option_vt(SideW) =
     if v >= SIDE_MIN then (
         if v <= PX_MAX_VALUE then
             Some_vt(v)
