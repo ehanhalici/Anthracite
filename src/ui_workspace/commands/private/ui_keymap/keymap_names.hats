@@ -13,7 +13,7 @@ fn km_slice_eq{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     st: int(lo),
     en: int(hi),
     s: string
-):<1> bool = (en - st) = c_strlen(s) andalso buf_has_str_at_ci(b, st, s)
+):<1> bool = (en - st) = strlen_sz(s) andalso buf_has_str_at_ci(b, st, s)
 
 implement keymap_cmd_name(cmd) =
     case+ cmd of
