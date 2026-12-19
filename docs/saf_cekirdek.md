@@ -1040,9 +1040,8 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (sığmayan yol hiçbir şey eklemez), `search_file_cache` `reason=negative_path_length` ve `Option_vt`
   kutusu (sığmayan yol önbelleği atlar), `tools/script/text_scan` `reason=negative_token_length` +
   durma (sığmayan belirteç bulunmaz), `page_down_select` `text_ix(SZ_BOUND, ..)` kapısı, öz testlerde
-  `tab_ix`, testlerde negatif uzunluk durmaları ve `airlock_int/airlock_pos` sarmaları. Eski düz
-  `c_strlen` yalnız `src/data_font/opentype/layout/ot_layout_tags.dats:37` için kaldı (başka ajanın
-  alanı); o satır `strlen_sz(text) != 4` olunca silinir. Ulaşılabilir girdide davranış aynı.
+  `tab_ix`, testlerde negatif uzunluk durmaları ve `airlock_int/airlock_pos` sarmaları. Son düz
+  çağıran `ot_layout_tags.dats` `strlen_sz(text) != 4` oldu ve eski düz `c_strlen` silindi. Ulaşılabilir girdide davranış aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

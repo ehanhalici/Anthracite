@@ -7,8 +7,6 @@ staload "foundation/arith.sats"
 (* Pure C helpers on strings and numbers: no file system, no process state, no
    outside input. Split from os/fs.sats so the M005 wall (tools/lint/ats_modules.py)
    counts only real outside-world faces. *)
-(* The untyped length, left only for data_font/opentype/layout/ot_layout_tags.dats; goes with it. *)
-fun c_strlen(s: string):<> int = "mac#strlen"
 (* strlen as the size_t C gives (unsigned, so never below 0); no bound on it is trusted. *)
 fun c_strlen_size(s: string):<> [n:nat] size_t(n) = "mac#strlen"
 

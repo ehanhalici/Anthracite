@@ -34,7 +34,7 @@ end
 
 (* The word of four printable bytes: at most 126 * 2^24 + ... < 2^31, a proven sum. *)
 implement ot_tag_of_string(text) =
-    if c_strlen(text) != 4 then
+    if strlen_sz(text) != 4 then
         None_vt()
     else let
         val a = printable(c_str_byte(text, 0))
