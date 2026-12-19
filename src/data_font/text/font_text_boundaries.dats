@@ -154,16 +154,19 @@ typedef SegmentEnd(b:int) = [e:bool][j:int | ~e || b + 1 <= j] @{
     at = int(j)
 }
 
-(* room is the number of source bytes past base; the scan covers at most that many flags, and at most what the table still holds. *)
-fn segment_end{c,b,r:nat | c <= 536870911; b + r <= SZ_MAX}(
-    flags: !BufN(c),
+(* room is the number of source bytes past base; the scan covers at most that many flags, and at most what the table
+   still holds (its L + 1 flags, by its type). *)
+fn segment_end{L,b,r:nat | L <= 536870910; b + r <= SZ_MAX}(
+    flags: !BufN(L + 1),
+    length: int(L),
     room: int(r),
     base: int(b)
 ):<1> SegmentEnd(b) = let
     val i = arith_add(base, 1)
+    val flagged = arith_add(length, 1)
 in
-    if i <= bufn_capacity(flags) then let
-        val avail = arith_sub(bufn_capacity(flags), i)
+    if i <= flagged then let
+        val avail = arith_sub(flagged, i)
     in
         if room <= avail then let
             val j = mandatory(room, flags, i)
@@ -219,20 +222,19 @@ fun merge
         )
     end
 
-(* The segment [base, finish) must lie inside the whole tables: the flags (finish < their count) and the advances
-   (4 * finish + 4 <= their bytes); a range that does not fit is a broken segmentation (false). The local tables
-   are the segment's own, of its length (their type). *)
-fn merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911; j - b + 1 <= e; 4 * (j - b) + 4 <= g}(
-    flags: !BufN(c),
-    advances: !BufN(d),
+(* The segment [base, finish) must lie inside the whole tables of a source of L bytes: L + 1 flags and
+   4 * L + 4 advance bytes (their type), so both hold it exactly when finish <= L; a range that does not fit is a
+   broken segmentation (false). The local tables are the segment's own, of its length (their type). *)
+fn merge_segment{L,e,g,b,j:nat | b < j; L <= 536870910; j - b + 1 <= e; 4 * (j - b) + 4 <= g}(
+    flags: !BufN(L + 1),
+    advances: !BufN(4 * L + 4),
     local_flags: !BufN(e),
     local_advances: !BufN(g),
     base: int(b),
-    finish: int(j)
+    finish: int(j),
+    length: int(L)
 ):<1> bool =
-    if finish >= bufn_capacity(flags) then
-        false
-    else if arith_add(arith_mul(4, finish), 4) > bufn_capacity(advances) then
+    if finish > length then
         false
     else let
         val span = arith_sub(finish, base)
@@ -281,15 +283,16 @@ in
     result
 end
 
-fn merged_segment{c,d,b,j:nat | b < j; c <= 536870911}{L:nat | L == j - b}(
-    flags: !BufN(c),
-    advances: !BufN(d),
+fn merged_segment{T,b,j:nat | b < j; T <= 536870910}{L:nat | L == j - b}(
+    flags: !BufN(T + 1),
+    advances: !BufN(4 * T + 4),
     part: WrapTablesOf(L),
     base: int(b),
-    finish: int(j)
+    finish: int(j),
+    length: int(T)
 ):<1> bool = let
     val+ ~WrapTables(lf, la) = part
-    val merged = merge_segment(flags, advances, lf, la, base, finish)
+    val merged = merge_segment(flags, advances, lf, la, base, finish, length)
     val () = bufn_free(lf)
     val () = bufn_free(la)
 in
@@ -298,13 +301,14 @@ end
 
 (* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false).
    The segment ends past its start (the scan starts at base + 1), so its length is positive. *)
-fn segment_step{c,d,b,j:nat | b < j; c <= 536870911; b <= SZ_MAX}(
+fn segment_step{T,b,j:nat | b < j; T <= 536870910; b <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
-    flags: !BufN(c),
-    advances: !BufN(d),
+    flags: !BufN(T + 1),
+    advances: !BufN(4 * T + 4),
+    length: int(T),
     base: int(b),
     finish: int(j),
     options: FontSpanOptions
@@ -317,7 +321,8 @@ in
             advances,
             segment_tables(f, assets, cache, source, base, seg_len, options),
             base,
-            finish
+            finish,
+            length
         )
     else
         false
@@ -325,15 +330,16 @@ end
 
 (* left is the number of source bytes past the cursor, which stands at total - left; a segment ends at a mandatory
    break past the cursor, so the cursor advances by a proven positive step. False when a segment does not fit the tables. *)
-fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
+fun segments{T,n,L:nat | n <= T; T <= SZ_MAX; L <= 536870910} .<n>. (
     total: int(T),
     left: int(n),
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
-    flags: !BufN(c),
-    advances: !BufN(d),
+    flags: !BufN(L + 1),
+    advances: !BufN(4 * L + 4),
+    length: int(L),
     options: FontSpanOptions
 ):<1> bool =
     if left = 0 then
@@ -341,7 +347,7 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
     else let
         val base = arith_sub(total, left)
     in
-        case+ segment_end(flags, left, base) of
+        case+ segment_end(flags, length, left, base) of
         | @{ended = false, at = _} => let
                 val () = println!(
                     "event=font_text_wrap_metrics status=rejected reason=segment_out_of_range"
@@ -350,8 +356,18 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
                 false
             end
         | @{ended = true, at = finish} => let
-                val merged =
-                    segment_step(f, assets, cache, source, flags, advances, base, finish, options)
+                val merged = segment_step(
+                    f,
+                    assets,
+                    cache,
+                    source,
+                    flags,
+                    advances,
+                    length,
+                    base,
+                    finish,
+                    options
+                )
                 val step = arith_sub(finish, base)
             in
                 if not(merged) then
@@ -366,6 +382,7 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
                         source,
                         flags,
                         advances,
+                        length,
                         options
                     )
                 else
@@ -373,18 +390,19 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
             end
     end
 
-fn split_walk{c,d:nat | c <= 536870911}(
+fn split_walk{L:nat | L <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
-    flags: !BufN(c),
-    advances: !BufN(d),
+    flags: !BufN(L + 1),
+    advances: !BufN(4 * L + 4),
+    length: int(L),
     options: FontSpanOptions
 ):<1> bool = let
     val total = buf_len(source)
 in
-    segments(total, total, f, assets, cache, source, flags, advances, options)
+    segments(total, total, f, assets, cache, source, flags, advances, length, options)
 end
 
 (* The walk's outcome as a nullary datatype: the result is built from it, not from a flag parameter. *)
@@ -407,18 +425,18 @@ fn split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910}(
             metrics_fallback(length)
         end
 
-fn split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910; c <= 536870911}(
+fn split_tables{L:nat | L <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
-    flags: BufN(c),
-    advances: BufN(d),
+    flags: BufN(L + 1),
+    advances: BufN(4 * L + 4),
     length: int(L),
     options: FontSpanOptions
 ):<1> WrapTablesOf(L) = let
     val walk = (
-        if split_walk(f, assets, cache, source, flags, advances, options) then
+        if split_walk(f, assets, cache, source, flags, advances, length, options) then
             SplitWhole()
         else
             SplitBroken()
