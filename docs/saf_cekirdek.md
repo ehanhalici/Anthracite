@@ -1161,6 +1161,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   büyük değerleri 0'ı ve kalemi kapsadığı tipte taşınır, var olan sınır denetimi kalemin int olduğunu
   kanıtlar (`FontRunExtent` ilerlemeleri `I32`).
 
+- A10 `data_ast` etkileri: `doc_selftest` yedi satırını (`gap=…`'den `fold_preserve=…`'ye) `DocSelftest`
+  kaydı olarak döner, kabuk (`core_runtime/selftest.dats`, `doc_selftest_run`) aynı metin ve sırayla
+  basar; `ast_fuzz` eksi adım reddi `AstFuzzStepsRejected` bulgusu, satırı kabuk basar (bulgu listesinde
+  ilk sırada, eskiden basıldığı yerde). Tipte ulaşılamaz olduğu için silinen satırlar:
+  `event=parse_status status=rejected reason=unknown|negative` (alan `ParseStatus`, `doc_parse_reject`'i
+  yalnız `PARSE_` sabitleri çağırır) ve `event=wrap status=rejected reason=short_slice` (seçim
+  `doc_text_range` ile, tipli aralık). Öz test çıktısı süre satırı dışında bit bit aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
