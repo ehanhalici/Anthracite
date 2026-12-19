@@ -53,7 +53,7 @@ fun array{nb,o,l,c0:nat | o + l <= nb; o + l <= SZ_MAX; 6 + 2 * c0 <= l}(
     glyphs: int,
     count: int(c0)
 ): GsubSingleBoundRead(nb) =
-    if ine(c.total, count) then
+    if c.total != count then
         SingleBoundRejected(ot_error(OtCoverageIndex(), s))
     else if not(gsub_array_valid(b, s, count, glyphs)) then
         SingleBoundRejected(ot_error(OtGlyphDomain(), s))

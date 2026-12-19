@@ -8,6 +8,7 @@ staload "foundation/arith.sats"
 (* Every + - * / % and unary ~ on an int below proves that its result fits (arith_strict); the llint
    operations are the prelude's. *)
 #include "foundation/arith_strict.hats"
+#include "foundation/quotient.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -21,27 +22,30 @@ in
     0
 end
 
-(* A sum of at most 65535 columns, each a 16-bit delta weighted by a scalar of 0..65536, divided
-   by 65536 and rounded away from zero, has at most 65535 * 32768 + 1 units: inside 32 bits. The
-   llint sum carries no static bound (llint has no indexed form here), so it is narrowed with
-   airlock_i32 and lifted; the two range tests below are always false at run time and only give
-   the solver the I32 bound. *)
-fun rounded_away(acc: llint): llint =
-    if acc >= 0LL then
-        (acc + 32768LL) / 65536LL
-    else
-        (acc - 32768LL) / 65536LL
+(* A sum of at most 65535 columns, each a 16-bit delta weighted by a scalar of 0..65536 (at most 2^31
+   units each), divided by 65536 and rounded away from zero: the quotient of at most
+   65535 * 2^31 + 32768 by 65536 is below 2^31 (quotient_lt), so it narrows to an int with no test. *)
+stadef COLUMN_MAX = 2147483648
+stadef SUM_MAX = 65535 * COLUMN_MAX
+stadef ROUNDED_CAP = COLUMN_MAX * 65536
 
-fun round_fixed16(acc: llint): I32 = let
-    val i = airlock_int(airlock_i32(rounded_away(acc)))
-in
-    if i > 2147483647 then
-        row_missing()
-    else if i < ~2147483647 then
-        row_missing()
-    else
-        i
-end
+fun round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)): I32 =
+    if acc >= g1int2int_int_llint(0) then let
+        val up = llint_add(acc, g1int2int_int_llint(32768))
+        prval () = quotient_le{t + 32768,65536}()
+        prval () =
+            quotient_lt{t + 32768}{65536}{COLUMN_MAX,ROUNDED_CAP}(mul_make{COLUMN_MAX,65536}())
+    in
+        int_of_llint(llint_ndiv(up, g1int2int_int_llint(65536)))
+    end else let
+        val down = llint_sub(g1int2int_int_llint(32768), acc)
+        prval () = quotient_le{32768 - t,65536}()
+        prval () =
+            quotient_lt{32768 - t}{65536}{COLUMN_MAX,ROUNDED_CAP}(mul_make{COLUMN_MAX,65536}())
+        val q = llint_ndiv(down, g1int2int_int_llint(65536))
+    in
+        int_of_llint(llint_sub(g1int2int_int_llint(0), q))
+    end
 
 (* The row of an item: the product of the item index and the row stride is a 64-bit value of
    two 16-bit quantities, compared with the data's length before it becomes a 32-bit offset. The
@@ -68,8 +72,18 @@ fun column_delta{n,o,l,w,c,a,k:nat | o + l <= n; o + l <= SZ_MAX; a + w + c <= l
         if raw >= 128 then raw - 256 else raw
     end
 
+(* The k columns summed so far are at most k * 2^31 units either way: each is a 16-bit delta times
+   a scalar of 0..65536. *)
 fun sum_delta_columns
-    {n,o,l,w,c,a,k,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; a + w + c <= l; k <= c}
+    {n,o,l,w,c,a,k,z:nat |
+        o + l <= n;
+        o + l <= SZ_MAX;
+        6 + 2 * c <= l;
+        a + w + c <= l;
+        k <= c;
+        c <= 65535
+    }
+    {t:int | ~(k * COLUMN_MAX) <= t; t <= k * COLUMN_MAX}
     .<c-k>.
 (
     b: !BufN(n),
@@ -81,17 +95,30 @@ fun sum_delta_columns
     axisCount: int,
     rowAt: int(a),
     k: int(k),
-    acc: llint
-): llint =
+    acc: llint(t)
+): [r:int | ~SUM_MAX <= r; r <= SUM_MAX] llint(r) =
     if k >= count then
         acc
     else let
-        val delta = column_delta(b, s, rowAt, words, count, k)
+        val [d:int] delta = column_delta(b, s, rowAt, words, count, k)
         val rindex = ot_u16_at(b, s, 6 + 2 * k)
-        val sc = ot_item_var_region_scalar_n(b, regions, rindex, coords, axisCount)
-        val term = g0int2int_int_llint(delta) * g0int2int_int_llint(sc)
+        val [x:int] sc = ot_item_var_region_scalar_n(b, regions, rindex, coords, axisCount)
+        prval pf = mul_make{d,x}()
+        prval () = arith_mul_bound_lemma{32768,65536}(pf)
+        val term = llint_mul(g1int2int_int_llint(delta), g1int2int_int_llint(sc))
     in
-        sum_delta_columns(b, s, regions, words, count, coords, axisCount, rowAt, k + 1, acc + term)
+        sum_delta_columns(
+            b,
+            s,
+            regions,
+            words,
+            count,
+            coords,
+            axisCount,
+            rowAt,
+            k + 1,
+            llint_add(acc, term)
+        )
     end
 
 (* The 15 low bits of the field count the 16-bit columns. *)
@@ -128,7 +155,7 @@ fun row_sum
             axisCount,
             rowAt,
             0,
-            0LL
+            g1int2int_int_llint(0)
         ))
 
 fun rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 65535; w <= 32767}(

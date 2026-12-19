@@ -5,6 +5,8 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
+staload "foundation/arith.sats"
+#include "foundation/quotient.hats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -21,34 +23,32 @@ in
     0
 end
 
-(* The scalars below are quotients of 64-bit products of 16-bit quantities (the quotient of a
-   row of the axis, the product of two weights), 0..65536 by their arithmetic. llint has no indexed
-   form here, so that fact is not in the type: the quotient is narrowed with airlock_i32 and lifted,
-   the one narrowing of a scalar in this file, and the range tests give the solver the bound (a value
-   outside it cannot occur; it would be logged). *)
-fun fixed16_of(v: llint): [s:nat | s <= 65536] int(s) = let
-    val i = airlock_int(airlock_i32(v))
+(* The scalars below are quotients of 64-bit products of 16-bit quantities (a row of the axis over
+   its tent, the product of two weights), proven 0..65536: the quotient of x * 65536 by d > x is
+   below 65537 (quotient_lt) and natural (quotient_le), so it narrows to an int with no test. *)
+fun fixed16_ratio{x,d:int | 0 <= x; x < d; d <= 65535}(
+    x: int(x),
+    d: int(d)
+): [s:nat | s <= 65536] int(s) = let
+    prval () = quotient_le{x * 65536,d}()
+    prval () = quotient_lt{x * 65536}{d}{65537,65537 * d}(mul_make{65537,d}())
+    val wide = llint_mul(g1int2int_int_llint(x), g1int2int_int_llint(65536))
 in
-    if i < 0 then
-        region_missing()
-    else if i > 65536 then
-        region_missing()
-    else
-        i
+    int_of_llint(llint_ndiv(wide, g1int2int_int_llint(d)))
 end
 
-(* The axis scalar of a coordinate: start <= peak <= finish bound the tent, outside them 0. *)
-fun tent_rising(start: S16, peak: S16, c: S16): [s:nat | s <= 65536] int(s) =
-    if peak = start then
-        0
-    else
-        fixed16_of(g0int2int_int_llint(c - start) * 65536LL / g0int2int_int_llint(peak - start))
+(* The axis scalar of a coordinate: start <= c < peak rises, peak < c <= finish falls. *)
+fun tent_rising{s,p,x:int | ~32768 <= s; s <= x; x < p; p <= 32767}(
+    start: int(s),
+    peak: int(p),
+    c: int(x)
+): [r:nat | r <= 65536] int(r) = fixed16_ratio(c - start, peak - start)
 
-fun tent_falling(peak: S16, finish: S16, c: S16): [s:nat | s <= 65536] int(s) =
-    if finish = peak then
-        0
-    else
-        fixed16_of(g0int2int_int_llint(finish - c) * 65536LL / g0int2int_int_llint(finish - peak))
+fun tent_falling{p,f,x:int | ~32768 <= p; p < x; x <= f; f <= 32767}(
+    peak: int(p),
+    finish: int(f),
+    c: int(x)
+): [r:nat | r <= 65536] int(r) = fixed16_ratio(finish - c, finish - peak)
 
 fun axis_scalar(start: S16, peak: S16, finish: S16, c: S16): [s:nat | s <= 65536] int(s) =
     if start > peak then
@@ -92,9 +92,20 @@ fun axis_coord{k,a:nat | a <= 65535}{c:int}(coords: !BufN(k), axis: int(a), coun
     end else
         0
 
-(* The product of two 16.16 weights, rescaled: acc * sc / 65536 of weights in 0..65536. *)
-fun weigh(acc: int, sc: int): [s:nat | s <= 65536] int(s) =
-    fixed16_of(g0int2int_int_llint(acc) * g0int2int_int_llint(sc) / 65536LL)
+(* The product of two 16.16 weights, rescaled: acc * sc / 65536 of weights in 0..65536, at most
+   65536 by the product's bound (the quotient of at most 65536 * 65536 by 65536). *)
+fun weigh{a,w:nat | a <= 65536; w <= 65536}(
+    acc: int(a),
+    sc: int(w)
+): [s:nat | s <= 65536] int(s) = let
+    prval pf = mul_make{a,w}()
+    prval () = arith_mul_nat_bound{65536,65536}(pf)
+    prval () = quotient_le{a * w,65536}()
+    prval () = quotient_lt{a * w}{65536}{65537,65537 * 65536}(mul_make{65537,65536}())
+    val wide = llint_mul(g1int2int_int_llint(acc), g1int2int_int_llint(sc))
+in
+    int_of_llint(llint_ndiv(wide, g1int2int_int_llint(65536)))
+end
 
 (* The axes of the region lie inside the span (at + 6*axes <= length): each coordinate is a proven read. *)
 fun region_scalar_axes

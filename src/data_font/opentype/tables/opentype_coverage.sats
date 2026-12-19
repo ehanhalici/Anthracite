@@ -22,6 +22,12 @@ fun ot_coverage_slot_bound{n,m:nat | m <= n}{t:nat}(
     coverage: OtCoverageBoundOf(m, t),
     glyph: int
 ): OtSlotOf(t)
+(* The same for a glyph that carries its index (the face for typed callers). *)
+fun ot_coverage_slot_bound_at{n,m:nat | m <= n}{t:nat}{g:int}(
+    b: !BufN(n),
+    coverage: OtCoverageBoundOf(m, t),
+    glyph: int(g)
+): OtSlotOf(t)
 (* The lookup of a bound coverage: every probe is a proven read of an image of n >= m bytes. The
    glyph carries its index (the face for typed callers). *)
 fun ot_coverage_index_bound_at{n,m:nat | m <= n}{g:int}(

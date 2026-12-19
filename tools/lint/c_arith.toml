@@ -18,7 +18,7 @@
 "src/data_font/opentype/position_lookup" = 16
 "src/data_font/opentype/reverse_lookup" = 2
 "src/data_font/opentype/substitution_graph" = 7
-"src/data_font/opentype/tables" = 28
+"src/data_font/opentype/tables" = 16
 "src/data_font/raster" = 3
 "src/data_font/resources" = 14
 "src/data_font/sfnt" = 2

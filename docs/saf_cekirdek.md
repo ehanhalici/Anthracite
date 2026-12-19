@@ -837,6 +837,23 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   `(* clamp: *)` ile ilk sınıf okunur (eskiden de). Rezervasyon boyutu ve işleme düzeyi `lint` kalır
   (`ArenaConfig.reserve_cap` düz `lint`): kalan denetimli işlemler `reserve_bytes`, `arena_init`,
   `commit_steps` ve `arena_stat` toplamı (8).
+- A9 `data_font/opentype` (S4, üçüncü dalga): kodun kendi değişmezinden gelen dört ulaşılamaz yol tipte
+  kanıtlandı. (1) `gsub_single`: dizi kodlamasında kapsam toplamı ile dizi sayısının eşitliği ayrıştırmada
+  sınanıyordu ama tipte yoktu; `GsubSingleEncoding(bool)` ve `~e || c == t` ile tipe girdi, yuva
+  `ot_coverage_slot_bound_at` ile alınır (sorgu başına yine tek kapsam araması), `event=gsub_single
+  reason=glyph_outside_table` satırı kalktı. Ulaşılamaz: liste kapsamında dizin sayının altında, aralık
+  kapsamında her satırın başlangıç dizini ayrıştırmada akan toplama eşit sınanır; yalnız bu ulaşılamaz
+  durumda sonuç "eşleşti, glif aynı" yerine "eşleşmedi" olurdu. (2) `gpos_mark_ligature`: bileşen
+  çapa toplamı 0'dan başlayıp doğal sayılar ekler ve her gruptan sonra kapasite sınamasından geçer;
+  `ot_anchor_cache_capacity` artık kabulde sayının doğal olduğunu tipte söyler, toplam `AnchorTotal`
+  (0..I32_MAX), `event=gpos_mark_ligature reason=negative_anchor_count` satırı kalktı. (3)
+  `ot_item_variation_region`: çadır ve ağırlık ölçekleri (`x * 65536 / d`, `x < d`; `a * w / 65536`,
+  `a, w <= 65536`) 64 bitte tipli bölümle 0..65536 kanıtlı (`quotient_le/lt`), `fixed16_of`'un
+  airlock'u ve ulaşılamaz iki dalı kalktı; `peak = start` ve `finish = peak` dalları da tipten
+  imkânsız (çağıran `start <= c < peak`, `peak < c <= finish` sınar). (4) `ot_item_variation_data`:
+  delta toplamı sütun başına en çok 2^31 birim, 65535 sütunda 65535 * 2^31; yuvarlanmış bölüm 2^31'in
+  altında kanıtlı, `round_fixed16`'nın airlock'u ve her zaman yanlış iki sınaması kalktı. Ulaşılabilir
+  her girdide değerler ve günlük satırları aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

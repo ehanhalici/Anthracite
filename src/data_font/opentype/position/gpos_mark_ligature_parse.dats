@@ -22,7 +22,7 @@ fun marks{bn,m,a,g:nat | m <= bn}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g),
     groups: GposLigatureGroups(g, g),
-    count: I32
+    count: AnchorTotal
 ): GposMarkLigatureBoundRead(m) = let
     val array = info.markArray
 in
@@ -34,19 +34,9 @@ in
         end
     | ~AnchorCacheAccepted(cache) =>
         (* One check at parse: the mark rows are exactly the mark coverage's glyphs. *)
-        if ot_anchor_cache_count(cache) = info.marks.total then (
-            if count >= 0 then
-                gpos_ligature_anchors(b, info, cache, groups, count)
-            else let
-                val () = println!(
-                    "event=gpos_mark_ligature status=rejected reason=negative_anchor_count"
-                )
-                val () = ot_anchor_cache_dispose(cache)
-                and () = gpos_ligature_groups_dispose(groups)
-            in
-                MarkLigatureBoundRejected(ot_error(OtBounds(), info.targetArray))
-            end
-        ) else let
+        if ot_anchor_cache_count(cache) = info.marks.total then
+            gpos_ligature_anchors(b, info, cache, groups, count)
+        else let
             val () = ot_anchor_cache_dispose(cache)
             and () = gpos_ligature_groups_dispose(groups)
         in

@@ -95,6 +95,9 @@ fun slot_of_bound{m,t:nat}(r: OtIndexOf, c: OtCoverageBoundOf(m, t)): OtSlotOf(t
 implement ot_coverage_slot_bound{n,m}{t}(b, c, gid) =
     slot_of_bound{m,t}(ot_coverage_index_bound{n,m}(b, c, gid), c)
 
+implement ot_coverage_slot_bound_at{n,m}{t}{g}(b, c, gid) =
+    slot_of_bound{m,t}(ot_coverage_index_bound_at{n,m}(b, c, gid), c)
+
 implement ot_coverage_vacant{m}() =
     @{
         span = @{offset = 0, length = 0},

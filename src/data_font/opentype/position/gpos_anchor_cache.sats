@@ -4,7 +4,8 @@ staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 
 fun ot_anchor_missing(): OtAnchorSlot
-fun ot_anchor_cache_capacity(count: int): bool
+(* A count the work budget holds is never negative: an accepted count is a natural by the type. *)
+fun ot_anchor_cache_capacity{c:int}(count: int(c)): [r:bool | ~r || c >= 0] bool(r)
 (* A floor the caller does not bound: one inside the parent is accepted, any other is the bounds
    error. Only the conformance tests call it (they hold the floor as a plain int). *)
 fun ot_anchor_slot_parse{r:int}(
