@@ -62,10 +62,13 @@ in
         visual_index_capacity(rows)
     else let
         val+ ~VisualRows(t, m, l, old, n, k, plans) = rows
-        var data: Buf = old
+        var data: Buf = buf_index_close(old)
         val () = visual_prefix_open(d, data, n)
+        var held = buf_index_open(data)
+        (* the index words only grow the table: it still holds the 40 * n bytes of its n rows *)
+        val () = bufn_reserve(held, arith_mul(n, 40))
     in
-        VisualRows(t, m, l, data, n, k, plans)
+        VisualRows(t, m, l, held, n, k, plans)
     end
 end
 
@@ -116,9 +119,7 @@ fn visual_bottom{b:bool}(
     | Some_vt(rows) => let
             val+ @VisualRows(t, m, l, data, n, k, plans) = rows
             val base = arith_mul(n, VISUAL_ROW_WORDS)
-            val () = buf_index_var(data)
             val r = bottom_at(data, base, index)
-            val () = buf_unindex_var(data)
             prval () = fold@(rows)
         in
             r

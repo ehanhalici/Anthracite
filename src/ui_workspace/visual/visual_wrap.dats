@@ -1364,9 +1364,9 @@ typedef RowRange = [f:nat][c:int | ~1 <= c; f + c <= VISUAL_ROW_MAX_S] @{
     count = int(c)
 }
 
-fun no_range(): RowRange = @{first = 0, count = ~1}
+fn no_range():<> RowRange = @{first = 0, count = ~1}
 
-fun row_range{f,c:int}(first: int(f), count: int(c)): RowRange =
+fn row_range{f,c:int}(first: int(f), count: int(c)):<> RowRange =
     if first < 0 then
         no_range()
     else if count < 0 then
@@ -1379,7 +1379,7 @@ fun row_range{f,c:int}(first: int(f), count: int(c)): RowRange =
         @{first = first, count = count}
 
 (* The same from the first row and the row after the last. *)
-fun row_range_to(first: I32, next: I32): RowRange =
+fn row_range_to(first: I32, next: I32):<> RowRange =
     if first < 0 then
         no_range()
     else if next < first then
@@ -1387,24 +1387,31 @@ fun row_range_to(first: I32, next: I32): RowRange =
     else
         row_range(first, next - first)
 
-(* The records first .. first + count - 1 of source, copied behind the n records of data. *)
-fun records_append{n,f,c:nat | n + c <= VISUAL_ROW_MAX_S; f + c <= VISUAL_ROW_MAX_S}(
-    data: &Buf >> _,
+(* The records first .. first + count - 1 of source (inside its capacity), copied behind the n
+   records of data, which is grown to hold them. *)
+fun records_append
+    {c,n,k:nat | 40 * n <= c; c <= SZ_MAX; n + k <= VISUAL_ROW_MAX_S}
+    {s,f:nat | 40 * (f + k) <= s; s <= SZ_MAX}
+(
+    data: &BufN(c) >> BufN(c2),
     n: int(n),
-    source: !Buf,
+    source: !BufN(s),
     first: int(f),
-    count: int(c)
-): void = let
-    val () = buf_ensure(data, 40 * (n + count))
+    count: int(k)
+): #[c2:nat | 40 * (n + k) <= c2; c2 <= SZ_MAX] void = let
+    val () = bufn_reserve(data, 40 * (n + count))
 in
-    buf_copy_range(data, 40 * n, source, 40 * first, 40 * count)
+    bufn_copy(data, 40 * n, source, 40 * first, 40 * count)
 end
 
-(* Line `line` takes its old rows and their plans. False: they do not fit the table. *)
-fun copy_line{k:nat | k < DOC_LINE_MAX}(
+(* Line `line` takes its old rows and their plans. False: they do not fit the table, or the
+   stored words name rows past the old table's n rows (no writer stores them so: a line word is
+   the row count when the line was closed). *)
+fun copy_line{k:nat | k < DOC_LINE_MAX}{s,o:nat | 40 * o <= s; s <= SZ_MAX}(
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
-    old_data: !Buf,
+    old_data: !BufN(s),
+    old_n: int(o),
     old_slots: !VisualPlans,
     line: int(k)
 ): bool = let
@@ -1415,6 +1422,10 @@ fun copy_line{k:nat | k < DOC_LINE_MAX}(
     val at = n
 in
     if span.count < 0 then let
+        prval () = fold@(rows)
+    in
+        false
+    end else if span.first + span.count > old_n then let
         prval () = fold@(rows)
     in
         false
@@ -1438,7 +1449,12 @@ fun within_budget(budget: WrapBudget, wrapped: int): bool =
 
 (* Whether the old rows hold a placeholder for the line; a line outside the old tables is
    reported and not chosen (it is copied, never shaped). *)
-fun old_line_pending(old_lines: &Buf >> _, old_data: &Buf >> _, old_n: RowCount, line: int): bool =
+fun old_line_pending{s,o:nat | 40 * o <= s; s <= SZ_MAX}(
+    old_lines: &Buf >> _,
+    old_data: !BufN(s),
+    old_n: int(o),
+    line: int
+): bool =
     case+ visual_lines_pending(old_lines, old_data, old_n, line) of
     | LinePending() => true
     | LineSettled() => false
@@ -1468,7 +1484,12 @@ end
 (* The lines nlines - left .. nlines - 1 are left; `count` lines were shaped so far (at most the
    lines visited), the first and the last of them `first` and `last`. full: the row table filled
    up; the lines left are copied, never shaped. *)
-fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
+fun splice
+    {nD1,tD1:nat}
+    {N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX}
+    {s,o:nat | 40 * o <= s; s <= SZ_MAX}
+    .<l>.
+(
     left: int(l),
     nlines: int(N),
     f: !Font,
@@ -1476,9 +1497,9 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
     d: !DocOf(nD1, tD1),
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
-    old_data: &Buf >> _,
+    old_data: !BufN(s),
     old_slots: !VisualPlans,
-    old_n: RowCount,
+    old_n: int(o),
     range: VisualLineRange,
     budget: WrapBudget,
     cur: &int >> _,
@@ -1504,7 +1525,7 @@ fun splice{nD1,tD1:nat}{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>.
             if chosen then
                 shape_line(f, d, rows, line, cur, scratch)
             else
-                copy_line(rows, old_lines, old_data, old_slots, line)
+                copy_line(rows, old_lines, old_data, old_n, old_slots, line)
         val () = if stored then () else rows_full(f)
         val full_next = if stored then full else true
     in
@@ -1595,9 +1616,8 @@ in
         nothing
     else let
         val before = visual_rows_pending(rows)
-        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans0) = rows
+        val+ ~VisualRows(t, m, old_lines0, old_data, n, k, plans0) = rows
         var old_lines: Buf = old_lines0
-        var old_data: Buf = old_data0
         var plans: VisualPlans = plans0
         val old_slots = visual_plans_detach(plans)
         var fresh_lines = line_table_copy(old_lines)
@@ -1605,7 +1625,10 @@ in
             t,
             m,
             fresh_lines,
-            buf_make(max(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
+            buf_index_open(buf_make(max(
+                VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,
+                bufn_capacity(old_data)
+            ))),
             0,
             k,
             plans
@@ -1637,7 +1660,7 @@ in
         val () = visual_plans_dispose(old_slots)
         val () = buf_free(scratch)
         val () = buf_free(old_lines)
-        val () = buf_free(old_data)
+        val () = bufn_free(old_data)
         val () = rows := target
     in
         wrapped
@@ -1668,18 +1691,11 @@ fun segment_key(width: PxNat): VisualKey =
         build = 0
     }
 
-(* The row records of the table, appended to out: the data table holds them (the reserve states it
-   and never grows). *)
-fun records_out(out: &Buf >> _, rows: &VisualRows >> VisualRows): void = let
-    val+ @VisualRows(t, m, l, data, count, key, plans) = rows
-    val bytes = 40 * count
-    val () = buf_index_var(data)
-    val () = bufn_reserve(data, bytes)
-    val () = buf_append_range(out, data, 0, bytes)
-    val () = buf_unindex_var(data)
-    prval () = fold@(rows)
+(* The row records of the table, appended to out: the data table holds them by its type. *)
+fun records_out(out: &Buf >> _, rows: !VisualRows): void = let
+    val+ VisualRows(t, m, l, data, count, key, plans) = rows
 in
-    ()
+    buf_append_range(out, data, 0, 40 * count)
 end
 
 (* A row table of one line, holding a copy of the text and no rows yet; width is the column the
@@ -1699,7 +1715,7 @@ in
         copy,
         buf_make(WORD32_BYTES),
         lines,
-        buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES),
+        buf_index_open(buf_make(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES)),
         0,
         segment_key(width),
         visual_plans_make(slots, 1)
@@ -2042,19 +2058,25 @@ fun shaped_has{l:nat | l < DOC_LINE_MAX}(shaped: !VisualShaped, line: int(l)): b
     end else
         false
 
-fun take_shaped{l:nat | l < DOC_LINE_MAX}(
+(* Line `line` takes the shaped rows of span from source and its paragraph. False: they do not fit
+   the table, or source does not hold them (no writer records such a span: shaped_add_rows appends
+   a span's rows before it records the span). *)
+fun take_rows{l:nat | l < DOC_LINE_MAX}{s:nat | s <= SZ_MAX}(
     rows: &VisualRows >> VisualRows,
-    shaped: !VisualShaped,
+    source: !BufN(s),
+    paragraphs: !VisualParagraphs,
+    span: RowRange,
     line: int(l)
 ): bool = let
-    val line_rec = shaped_line(shaped, line)
-    val span = row_range(line_rec.0, line_rec.1)
-    val () = visual_rows_close_line(rows, line)
-    val+ VisualShaped(source, index, paragraphs, count, order) = shaped
+    val held = bufn_len(source)
     val+ @VisualRows(t, m, l, data, n, k, plans) = rows
     val at = n
 in
     if span.count < 0 then let
+        prval () = fold@(rows)
+    in
+        false
+    end else if 40 * (span.first + span.count) > held then let
         prval () = fold@(rows)
     in
         false
@@ -2075,17 +2097,38 @@ in
     end
 end
 
+fun take_shaped{l:nat | l < DOC_LINE_MAX}(
+    rows: &VisualRows >> VisualRows,
+    shaped: !VisualShaped,
+    line: int(l)
+): bool = let
+    val line_rec = shaped_line(shaped, line)
+    val span = row_range(line_rec.0, line_rec.1)
+    val () = visual_rows_close_line(rows, line)
+    val+ @VisualShaped(source, index, paragraphs, count, order) = shaped
+    val () = buf_index_var(source)
+    val taken = take_rows(rows, source, paragraphs, span, line)
+    val () = buf_unindex_var(source)
+    prval () = fold@(shaped)
+in
+    taken
+end
+
 (* The lines nlines - left .. nlines - 1 are left; `count` lines were taken so far (at most the
    lines visited), the first and the last of them `first` and `last`. *)
-fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
+fun apply_lines
+    {N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX}
+    {s,o:nat | 40 * o <= s; s <= SZ_MAX}
+    .<l>.
+(
     left: int(l),
     nlines: int(N),
     f: !Font,
     rows: &VisualRows >> VisualRows,
     old_lines: &Buf >> _,
-    old_data: &Buf >> _,
+    old_data: !BufN(s),
     old_slots: !VisualPlans,
-    old_n: RowCount,
+    old_n: int(o),
     shaped: !VisualShaped,
     count: int(c),
     first: int,
@@ -2119,7 +2162,7 @@ fun apply_lines{N,l,c:nat | l <= N; c + l <= N; N <= DOC_LINE_MAX} .<l>. (
                 line
             )
         end else let
-            val stored = copy_line(rows, old_lines, old_data, old_slots, line)
+            val stored = copy_line(rows, old_lines, old_data, old_n, old_slots, line)
             val () = if stored then () else rows_full(f)
         in
             apply_lines(
@@ -2207,9 +2250,8 @@ in
         nothing
     else let
         val before = visual_rows_pending(rows)
-        val+ ~VisualRows(t, m, old_lines0, old_data0, n, k, plans0) = rows
+        val+ ~VisualRows(t, m, old_lines0, old_data, n, k, plans0) = rows
         var old_lines: Buf = old_lines0
-        var old_data: Buf = old_data0
         var plans: VisualPlans = plans0
         val old_slots = visual_plans_detach(plans)
         var fresh_lines = line_table_copy(old_lines)
@@ -2217,7 +2259,10 @@ in
             t,
             m,
             fresh_lines,
-            buf_make(max(VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES, buf_cap(old_data))),
+            buf_index_open(buf_make(max(
+                VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES,
+                bufn_capacity(old_data)
+            ))),
             0,
             k,
             plans
@@ -2240,7 +2285,7 @@ in
         val () = visual_rows_set_pending(target, before - wrapped.count)
         val () = visual_plans_dispose(old_slots)
         val () = buf_free(old_lines)
-        val () = buf_free(old_data)
+        val () = bufn_free(old_data)
         val () = rows := target
     in
         wrapped

@@ -1450,7 +1450,7 @@ in
         text,
         map,
         lines,
-        buf_make(VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES),
+        buf_index_open(buf_make(VISUAL_PROJECTION_MAKE_BUFFER_INITIAL_BYTES)),
         0,
         key,
         visual_plans_make(VISUAL_ROW_PLAN_CACHE_ENTRIES, doc_nlines(d))

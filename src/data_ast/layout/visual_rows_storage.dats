@@ -26,7 +26,7 @@ implement visual_rows_dispose(rows) = let
     val () = buf_free(map)
     val () = buf_free(lines)
 in
-    buf_free(data)
+    bufn_free(data)
 end
 
 fun projection(a: VisualProjection, b: VisualProjection): bool =
@@ -81,10 +81,11 @@ in
     ieq(a.version, k.version) andalso visual_key_context_matches(a, k)
 end
 
-(* The four Bufs of VisualRows are plain owners shared with the wrap/paint
+(* The text, map and line tables of VisualRows are plain owners shared with the wrap/paint
    modules, so each accessor opens a local BufN view of the ones it touches
    (val+ @VisualRows unfolds the fields as variables; buf_index_var /
-   buf_unindex_var switch them in place). Row records (VISUAL_ROW_WORDS words)
+   buf_unindex_var switch them in place); the row data is indexed by its capacity, which holds
+   the n records (40 * n <= c). Row records (VISUAL_ROW_WORDS words)
    are parsed once per record: the row index against the row count, the word
    indices inside a record are then proven from that single parse. *)
 fun row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
@@ -93,8 +94,7 @@ fun row_word{c,b:nat | c <= SZ_MAX; 4 * b + 40 <= c}{f:nat | f < 10}(
     f: int(f)
 ): int = bufn_get32(d, b + f)
 
-(* Row i of n: the data table is first given the capacity of its n records as a
-   static index (bufn_reserve is a no-op while the owner invariant holds). The
+(* Row i of n: the data table holds its n records by its type. The
    caller's row index is parsed once against n by a static branch; false = i is
    not a row of the table (no row was read). *)
 fun no_row(): VisualRow =
@@ -200,7 +200,7 @@ fun row_put{c,k:nat | k < VISUAL_ROW_MAX_S}(
     d: &BufN(c) >> BufN(c2),
     k: int(k),
     row: VisualRow
-): #[c2:nat | c2 <= SZ_MAX] void = let
+): #[c2:nat | 40 * k + 40 <= c2; c2 <= SZ_MAX] void = let
     val () = bufn_reserve(d, 40 * k + 40)
 in
     row_put_at(d, 10 * k, row)
@@ -381,15 +381,9 @@ in
 end
 
 implement visual_rows_at(rows, i) = let
-    val+ @VisualRows(t, m, l, d, n, k, plans) = rows
-    val count = n
-    val () = buf_index_var(d)
-    val () = bufn_reserve(d, 40 * count)
-    val row = row_read(d, count, i)
-    val () = buf_unindex_var(d)
-    prval () = fold@(rows)
+    val+ VisualRows(t, m, l, d, n, k, plans) = rows
 in
-    row
+    row_read(d, n, i)
 end
 
 implement visual_rows_first(rows, line) = let
@@ -455,9 +449,7 @@ in
     in
         false
     end else let
-        val () = buf_index_var(d)
         val () = row_put(d, count, row)
-        val () = buf_unindex_var(d)
         val () = n := count + 1
         prval () = fold@(rows)
     in
@@ -541,9 +533,7 @@ end
 implement visual_rows_line_pending(rows, line) = let
     val+ @VisualRows(t, m, l, d, n, k, plans) = rows
     val () = buf_index_var(l)
-    val () = buf_index_var(d)
     val v = line_is_pending(l, d, n, line)
-    val () = buf_unindex_var(d)
     val () = buf_unindex_var(l)
     prval () = fold@(rows)
 in
@@ -552,9 +542,7 @@ end
 
 implement visual_lines_pending(lines, data, n, line) = let
     val () = buf_index_var(lines)
-    val () = buf_index_var(data)
     val v = line_is_pending(lines, data, n, line)
-    val () = buf_unindex_var(data)
     val () = buf_unindex_var(lines)
 in
     v

@@ -131,8 +131,19 @@ datavtype VisualPlans =
         MemBytes
     )
 
+(* text, map, line table, row data, row count, key, plans: the row data holds the n records of
+   VISUAL_ROW_WORDS words (40 * n bytes) inside its capacity c, so a record read or a copy of a
+   range of records is proven (no capacity is tested at run time). *)
 datavtype VisualRows =
-    VisualRows of (Buf, Buf, Buf, Buf, RowCount, VisualKey, VisualPlans)
+    {c,n:nat | 40 * n <= c; c <= SZ_MAX} VisualRows of (
+        Buf,
+        Buf,
+        Buf,
+        BufN(c),
+        int(n),
+        VisualKey,
+        VisualPlans
+    )
 
 (* A negative count is rejected visibly and makes the table with no slots. *)
 fun visual_plans_make(count: int, lines: int): VisualPlans
@@ -187,7 +198,12 @@ datatype LinePending =
 
 fun visual_rows_line_pending(rows: !VisualRows, line: int): LinePending
 (* The same test on the detached line table and row data of n rows (a splice source). *)
-fun visual_lines_pending(lines: &Buf >> _, data: &Buf >> _, n: RowCount, line: int): LinePending
+fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
+    lines: &Buf >> _,
+    data: !BufN(c),
+    n: int(n),
+    line: int
+): LinePending
 
 (* Line table (visual_projection_make): word l (l <= lines) is the first row of line l, word
    lines + 1 + l is the wrap target line l was shaped for (VISUAL_LINE_TARGET_NONE: the line
