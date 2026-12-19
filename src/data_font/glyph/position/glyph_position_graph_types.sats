@@ -11,9 +11,10 @@ typedef GlyphPositionGraphMode = @{
     direction = GlyphPositionDirection
 }
 
+(* A pen position: the sum of the advances of the nodes before it (GlyphWalkSum at the walk's end). *)
 typedef GlyphPositionOrigin = @{
-    x = llint,
-    y = llint
+    x = GlyphWalkSum(0),
+    y = GlyphWalkSum(0)
 }
 
 (* depth counts the path slots a descent claimed: never negative and never above the node count n. *)

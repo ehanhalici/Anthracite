@@ -16,13 +16,13 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 
-fun walk{n,k:nat} .<k>. (
+fun walk{n,k:nat | k <= SZ_MAX} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     c: !GlyphPositionCache(n),
     node: int,
-    sum: llint
+    sum: GlyphWalkSum(k)
 ):<1> GlyphCoordinate =
     if left = 0 then
         @{status = PositionReference(), value = 0}
@@ -31,7 +31,7 @@ fun walk{n,k:nat} .<k>. (
         | @{found = false, at = _} => @{status = PositionReference(), value = 0}
         | @{found = true, at = at} => let
                 val p = glyph_position_cache_get(c, at)
-                val next = sum + g0int2int_int_llint(p.yOffset)
+                val next = llint_add(sum, llint_of_any_int(p.yOffset))
             in
                 case+ p.attachment of
                 | AttachmentNone() => glyph_position_checked(next)

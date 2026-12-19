@@ -15,6 +15,12 @@ typedef GlyphScale = @{
     yPpem = int
 }
 
+(* The sum of one 32-bit value per node a walk has passed (advances, offsets): a walk visits at most
+   the SZ_MAX live nodes, k of them still left, so the sum stays within (SZ_MAX - k) * 2^31 either
+   way, below 2^61 even at its end. *)
+stadef GLYPH_WALK_SUM(k:int) = (SZ_MAX - k) * 2147483648
+typedef GlyphWalkSum(k:int) = [t:int | ~GLYPH_WALK_SUM(k) <= t; t <= GLYPH_WALK_SUM(k)] llint(t)
+
 typedef GlyphCoordinate = @{
     status = GlyphPositionStatus,
     value = int

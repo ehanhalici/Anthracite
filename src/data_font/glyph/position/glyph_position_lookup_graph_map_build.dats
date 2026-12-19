@@ -1,11 +1,13 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 typedef GraphRank(w:int) = GlyphPositionLookupGraphRank(w)
 typedef GraphCount(w:int) = GlyphPositionLookupGraphCount(w)
 
 (* The kept node goes to slot rank of its row (rank is the count of kept nodes so far); a row that is full is
    reported (false), never written. *)
-fn ranking{c,w,o,i:nat | o + w <= c; i < w}{la,lb:addr}(
+fn ranking{c,w,o,i:nat | o + w <= c; c <= I32_MAX; i < w}{la,lb:addr}(
     nodes: !arrayptr(GlyphLinkId, la, c),
     ranks: !arrayptr(GraphRank(w), lb, c),
     o: int(o),
@@ -26,7 +28,7 @@ in
     end
 end
 
-fn marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <= nb}(
+fn marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; c <= I32_MAX; i < n}{la,lb:addr}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -53,7 +55,7 @@ fn marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <= 
         end
     end
 
-fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>. (
+fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c; c <= I32_MAX}{la,lb:addr}{gm:nat | gm <= nb} .<k>. (
     left: int(k),
     b: !BufN(nb),
     md: !GlyphMetadataOf(gm),
@@ -83,7 +85,7 @@ fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>
                     PositionReference()
             end
 
-fn walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(
+fn walked{nb:nat}{n,w,o,c:nat | o + w <= c; c <= I32_MAX}{la,lb:addr}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -109,7 +111,7 @@ end
 fun tables
     {nb:nat}
     {gp:nat | gp <= nb}
-    {n,k,i,l,w,c:nat | i <= k; k <= l}
+    {n,k,i,l,w,c:nat | i <= k; k <= l; c <= I32_MAX}
     {la,lb,ld:addr}
     {gm:nat | gm <= nb}
     .<k-i>.
@@ -152,7 +154,7 @@ in
     end
 end
 
-fn built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
+fn built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat | c <= I32_MAX}{la,lb,ld:addr}{gm:nat | gm <= nb}(
     pf: MUL(l, w, c) | k: int(k),
     b: !BufN(nb),
     t: !OtPositionGraphEntries(gp, k, k),

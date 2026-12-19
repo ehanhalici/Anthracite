@@ -55,7 +55,7 @@ fun glyph_position_lookup_graph_capacity(
     meta: &GlyphRunMeta,
     limits: OtContextLimits
 ):<1> GlyphPositionLookupGraphCapacity
-fun glyph_position_lookup_graph_map_make{l,w:nat}(
+fun glyph_position_lookup_graph_map_make{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
     lookups: int(l),
     used: int(w),
     cells: int

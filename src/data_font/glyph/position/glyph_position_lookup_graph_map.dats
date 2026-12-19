@@ -1,6 +1,8 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 staload "mem.sats"
 #include "mem_array.hats"
+(* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
+#include "foundation/arith_strict.hats"
 
 primplement glyph_position_lookup_graph_row_fits{r,l,w,o,c}(a, b) = let
     prval a1 = mul_add_const{1}(a)
@@ -33,13 +35,20 @@ in
     )
 end
 
-(* The cell count must be the product, so a capacity the caller computed differently is rejected as an empty map. *)
-fn sized{l,w:nat}(lookups: int(l), used: int(w), cells: int):<1> GlyphPositionLookupGraphMap = let
+(* The cell count must be the product, so a capacity the caller computed differently is rejected as an empty map.
+   The product of two sizes is taken in 64 bits; one equal to the int cell count is an int. *)
+fn sized{l,w:nat | l <= SZ_MAX; w <= SZ_MAX}(
+    lookups: int(l),
+    used: int(w),
+    cells: int
+):<1> GlyphPositionLookupGraphMap = let
     prval pf = mul_make{l,w}()
-    prval () = mul_nat_nat_nat(pf)
-    val product = lookups * used
+    prval () = arith_mul_nat_bound{SZ_MAX,SZ_MAX}(pf)
+    val wide = llint_mul(g1int2int_int_llint(lookups), g1int2int_int_llint(used))
 in
-    if ieq(cells, airlock_int0(product)) then
+    if wide = llint_of_any_int(cells) then let
+        val product = int_of_llint(wide)
+    in
         GraphMapOf(
             pf | mem_array_make_elt<GlyphLinkId>(g1int2uint_int_size(product), 0),
             mem_array_make_elt<GraphRank(w)>(g1int2uint_int_size(product), rank_fill(used)),
@@ -48,7 +57,7 @@ in
             lookups,
             used
         )
-    else
+    end else
         empty()
 end
 
@@ -72,13 +81,14 @@ implement glyph_position_lookup_graph_row_start{k,l,w,c}(pf | k, w) = let
     prval pk = mul_make{k,w}()
     prval () = mul_nat_nat_nat(pk)
     prval () = glyph_position_lookup_graph_row_fits(pk, pf)
+    prval () = mul_elim(pk)
 in
     k * w
 end
 
 (* The kept node at sequence s of rank r in the row at o: the row holds count kept nodes of its w, so every
    index below is inside the cells and every word read has its stored range. *)
-fn sequenced{c,w,o,r,n:nat | o + w <= c; r < n; n <= w}{la:addr}(
+fn sequenced{c,w,o,r,n:nat | o + w <= c; c <= I32_MAX; r < n; n <= w}{la:addr}(
     nodes: !arrayptr(GlyphLinkId, la, c),
     o: int(o),
     wd: int(w),
@@ -114,7 +124,7 @@ in
         @{present = false, at = 0}
 end
 
-fn looked{l,w,c:nat}{la,lb,ld:addr}(
+fn looked{l,w,c:nat | c <= I32_MAX}{la,lb,ld:addr}(
     pf: MUL(l, w, c) | nodes: !arrayptr(GlyphLinkId, la, c),
     ranks: !arrayptr(GraphRank(w), lb, c),
     counts: !arrayptr(GraphCount(w), ld, l),
@@ -157,7 +167,7 @@ in
 end
 
 (* The cell of (lookup,node), or ~1 when either is outside the map. *)
-fn celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
+fn celled{l,w,c:nat | c <= I32_MAX}{k,n:int | 0 <= k; k < l}(
     pf: MUL(l, w, c) | w: int(w),
     k: int(k),
     n: int(n)
@@ -169,7 +179,7 @@ fn celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
     else
         glyph_position_lookup_graph_row_start(pf | k, w) + n
 
-fn cell{l,w,c:nat}(
+fn cell{l,w,c:nat | c <= I32_MAX}(
     pf: MUL(l, w, c) | l: int(l),
     w: int(w),
     lookup: int,

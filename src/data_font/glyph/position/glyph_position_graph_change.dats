@@ -16,14 +16,18 @@ implement glyph_position_graph_parent(mode, p) =
     | AttachmentCursive() => p.parent
     | AttachmentMark() => if mode.final then p.parent else ~1
 
+(* The distance of two pen positions: at most twice a pen's bound either way, below 2^62. *)
+typedef OriginDistance =
+    [t:int | ~(2 * GLYPH_WALK_SUM(0)) <= t; t <= 2 * GLYPH_WALK_SUM(0)] llint(t)
+
 fn origin_delta(
     d: GlyphPositionDirection,
     own: GlyphPositionOrigin,
     base: GlyphPositionOrigin
-):<> GlyphPositionOrigin =
+):<> @{x = OriginDistance, y = OriginDistance} =
     case+ d of
-    | PositionLTR() => @{x = base.x - own.x, y = base.y - own.y}
-    | PositionRTL() => @{x = own.x - base.x, y = own.y - base.y}
+    | PositionLTR() => @{x = llint_sub(base.x, own.x), y = llint_sub(base.y, own.y)}
+    | PositionRTL() => @{x = llint_sub(own.x, base.x), y = llint_sub(own.y, base.y)}
 
 fn marked{n:nat}(
     g: !GlyphPositionGraph(n),
@@ -38,10 +42,11 @@ fn marked{n:nat}(
     val delta = origin_delta(d, own, at)
     val xa: GlyphCoordinate = @{status = PositionReady(), value = p.xAdvance}
     val ya: GlyphCoordinate = @{status = PositionReady(), value = p.yAdvance}
-    val x = glyph_position_checked(g0int2int_int_llint(p.xOffset)
-        + g0int2int_int_llint(parent.xOffset)
-        + delta.x)
-    val y = glyph_position_checked(g0int2int_int_llint(p.yOffset) + delta.y)
+    val x = glyph_position_checked(llint_add(
+        llint_add(llint_of_any_int(p.xOffset), llint_of_any_int(parent.xOffset)),
+        delta.x
+    ))
+    val y = glyph_position_checked(llint_add(llint_of_any_int(p.yOffset), delta.y))
 in
     glyph_position_change(xa, ya, x, y, p)
 end

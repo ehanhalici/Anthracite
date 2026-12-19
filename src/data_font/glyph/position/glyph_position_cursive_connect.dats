@@ -16,9 +16,9 @@ staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 
 fn cross(flags: OtLookupFlags, delta: int):<1> GlyphCoordinate =
     if flags.rtl then
-        glyph_position_checked(g0int2int_int_llint(delta))
+        glyph_position_checked(llint_of_any_int(delta))
     else
-        glyph_position_checked(~g0int2int_int_llint(delta))
+        glyph_position_negated(delta)
 
 implement glyph_position_cursive_connect(s, meta, c, f, first, second, delta) = let
     val child = if f.rtl then first else second

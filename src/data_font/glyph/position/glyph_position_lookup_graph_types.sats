@@ -51,8 +51,9 @@ datavtype GlyphPositionLookupGraphStack =
 typedef GlyphPositionLookupGraphRank(w:int) = [r:int | r >= ~1; r < w] int(r)
 typedef GlyphPositionLookupGraphCount(w:int) = [k:nat | k <= w] int(k)
 
+(* The l rows of w cells are an int count of cells: every index below them adds without a check. *)
 datavtype GlyphPositionLookupGraphMapOf(int,int,int) =
-    {l,w,c:nat}{a,b,d,e:addr} GraphMapOf(l, w, c) of (
+    {l,w,c:nat | c <= I32_MAX}{a,b,d,e:addr} GraphMapOf(l, w, c) of (
         MUL(l, w, c) | arrayptr(GlyphLinkId, a, c),
         arrayptr(GlyphPositionLookupGraphRank(w), b, c),
         arrayptr(GlyphPositionLookupGraphCount(w), d, l),
@@ -87,7 +88,7 @@ typedef GlyphPositionLookupGraphEvent = @{
 }
 
 (* The start of row k, whose end o + w stays inside the cells. *)
-fun glyph_position_lookup_graph_row_start{k,l,w,c:nat | k < l}(
+fun glyph_position_lookup_graph_row_start{k,l,w,c:nat | k < l; c <= I32_MAX}(
     pf: MUL(l, w, c) | k: int(k),
     w: int(w)
 ):<> [o:nat | o + w <= c] int(o)

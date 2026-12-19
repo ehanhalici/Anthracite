@@ -1008,6 +1008,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (`core_runtime/selftest.dats`, `doc_selftest`'ten hemen sonra) çağrılıyor; başarısız denetimler
   (`AstGoldenMissed`, `AstFuzzMissed`) kayıt olarak dönüyor, `ast_fail=...` satırlarını kabuk aynı
   metin ve sırayla basıyor. `ast_fuzz` eksi adım sınaması değişmedi.
+- **Yazı tipi bayt ve konum aritmetiği kanıtlı (A9, 2026-12-19, C-ARITH):** GPOS/GSUB grafik ve
+  arama tablolarının iş bütçesi bayt hesabı (`*_bytes`, `*_charge`, kalan bütçe) `MemBytes`
+  (`foundation/mem_bytes.sats`) oldu: sayaç çarpı tip boyu `mem_bytes_array`, toplam `mem_bytes_add`,
+  bütçeden düşüm kanıtlı fark. Toplam `MEM_BYTES_MAX`'ta (2^62) durur (onaylı tavan; hiçbir sayaç
+  oraya yaklaşmaz, eskiden 2^63'te süreç dururdu). Glif konum kalemi (`GlyphPositionOrigin`) ve
+  işaret yürüyüşü toplamı `GlyphWalkSum` ile tiplendi (en çok SZ_MAX düğüm × 2^31, 2^61'in altı);
+  `glyph_position_checked` int aralığı denetimini tipli 64 bit değerde yapar. Arama grafiği hücre
+  haritasında hücre sayısı `l * w` 64 bitte alınır; int hücre sayısına eşit değilse harita boş
+  kurulur (eskiden çarpım int'i taşarsa süreç dururdu; sığa denetimi `l * w * 12 <= 2^28` olmadan
+  haritayı hiç kurmadığı için ulaşılamaz). Ulaşılabilir her girdide değerler ve günlük aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

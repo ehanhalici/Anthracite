@@ -34,7 +34,7 @@ fun walk{n,k:nat} .<k>. (
         | @{found = false, at = _} => PositionReference()
         | @{found = true, at = at} => let
                 val p = glyph_position_cache_get(c, at)
-                val reverse = glyph_position_checked(~g0int2int_int_llint(y))
+                val reverse = glyph_position_negated(y)
             in
                 if not(glyph_position_ready(reverse.status)) then
                     reverse.status
