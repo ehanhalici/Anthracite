@@ -395,4 +395,3 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 # ATS038: fun/fn declarations of the pure core without an effect annotation (:<> when pure, else the
 # effects named, :<!wrt> ...). ATS2 checks a declared effect set, so the annotation is the proof.
 [unannotated_effects]
-"src/data_font" = 133

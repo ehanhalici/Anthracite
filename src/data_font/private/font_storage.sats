@@ -8,20 +8,20 @@ staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/core/glyph_component.sats"
 staload "foundation/arith.sats"
 
-fun f_registry(f: !Font): [n:pos] int(n)
+fun f_registry(f: !Font):<> [n:pos] int(n)
 (* The metrics of the installed face are the facts of its SfntInfo: units per em 0 .. 16384 (0 for none),
    the hhea words ascender, descender and line gap as int16. *)
-fun font_get_units(f: !Font): SfntUnits
-fun font_get_ascender(f: !Font): SfntMetric
-fun font_get_descender(f: !Font): SfntMetric
-fun font_get_line_gap(f: !Font): SfntMetric
-fun font_get_glyph_count(f: !Font): int
-fun font_get_fallback_glyph_count(f: !Font): int
-fun font_get_fallback_units(f: !Font): int
-fun font_get_symbol_glyph_count(f: !Font): int
-fun font_get_symbol_units(f: !Font): int
-fun font_get_emoji_glyph_count(f: !Font): int
-fun font_get_emoji_units(f: !Font): int
+fun font_get_units(f: !Font):<!ntm> SfntUnits
+fun font_get_ascender(f: !Font):<> SfntMetric
+fun font_get_descender(f: !Font):<> SfntMetric
+fun font_get_line_gap(f: !Font):<> SfntMetric
+fun font_get_glyph_count(f: !Font):<> int
+fun font_get_fallback_glyph_count(f: !Font):<> int
+fun font_get_fallback_units(f: !Font):<!ntm> int
+fun font_get_symbol_glyph_count(f: !Font):<> int
+fun font_get_symbol_units(f: !Font):<!ntm> int
+fun font_get_emoji_glyph_count(f: !Font):<> int
+fun font_get_emoji_units(f: !Font):<!ntm> int
 
 (* Work-table capacities of the Font owner (words unless noted). The point, contour
    and edge counts carry their capacity as a static bound: a producer checks once
@@ -39,9 +39,9 @@ typedef ContourCount = [n:nat | n <= CONTOUR_CAP] int(n)
 typedef EdgeCount = [n:nat | n <= EDGE_CAP] int(n)
 typedef CacheSlot = [s:nat | s < CACHE_SLOTS] int(s)
 
-fun font_get_point_count(f: !Font): PointCount
-fun font_get_contour_count(f: !Font): ContourCount
-fun font_get_edge_count(f: !Font): EdgeCount
+fun font_get_point_count(f: !Font):<> PointCount
+fun font_get_contour_count(f: !Font):<> ContourCount
+fun font_get_edge_count(f: !Font):<> EdgeCount
 
 (* The atlas pen: the cell the next glyph box goes to and the height of the row it is in. The pen
    never leaves the atlas (font_atlas_plan proves every box and its 2-pixel margin inside it), and a
@@ -49,36 +49,40 @@ fun font_get_edge_count(f: !Font): EdgeCount
 typedef AtlasPen = [n:nat | n <= 1023] int(n)
 typedef AtlasRow = [n:nat | n <= 254] int(n)
 
-fun font_get_pen_x(f: !Font): AtlasPen
-fun font_get_pen_y(f: !Font): AtlasPen
-fun font_get_row_h(f: !Font): AtlasRow
-fun font_set_ascender(f: !Font, v: SfntMetric): void
-fun font_set_descender(f: !Font, v: SfntMetric): void
-fun font_set_line_gap(f: !Font, v: SfntMetric): void
-fun font_set_point_count{n:nat | n <= POINT_LIMIT}(f: !Font, v: int(n)): void
-fun font_set_contour_count{n:nat | n <= CONTOUR_CAP}(f: !Font, v: int(n)): void
-fun font_set_edge_count{n:nat | n <= EDGE_CAP}(f: !Font, v: int(n)): void
-fun font_set_pen_x(f: !Font, v: AtlasPen): void
-fun font_set_pen_y(f: !Font, v: AtlasPen): void
-fun font_set_row_h(f: !Font, v: AtlasRow): void
-fun font_set_has_ttf(f: !Font, v: Toggle): void
-fun font_set_line_h(f: !Font, v: PxNat): void
-fun font_set_ascender_px(f: !Font, v: PxNat): void
-fun put_file(f: !Font, b: Buf): void
+fun font_get_pen_x(f: !Font):<> AtlasPen
+fun font_get_pen_y(f: !Font):<> AtlasPen
+fun font_get_row_h(f: !Font):<> AtlasRow
+fun font_set_ascender(f: !Font, v: SfntMetric):<!wrt> void
+fun font_set_descender(f: !Font, v: SfntMetric):<!wrt> void
+fun font_set_line_gap(f: !Font, v: SfntMetric):<!wrt> void
+fun font_set_point_count{n:nat | n <= POINT_LIMIT}(f: !Font, v: int(n)):<!wrt> void
+fun font_set_contour_count{n:nat | n <= CONTOUR_CAP}(f: !Font, v: int(n)):<!wrt> void
+fun font_set_edge_count{n:nat | n <= EDGE_CAP}(f: !Font, v: int(n)):<!wrt> void
+fun font_set_pen_x(f: !Font, v: AtlasPen):<!wrt> void
+fun font_set_pen_y(f: !Font, v: AtlasPen):<!wrt> void
+fun font_set_row_h(f: !Font, v: AtlasRow):<!wrt> void
+fun font_set_has_ttf(f: !Font, v: Toggle):<!wrt> void
+fun font_set_line_h(f: !Font, v: PxNat):<!wrt> void
+fun font_set_ascender_px(f: !Font, v: PxNat):<!wrt> void
+fun put_file(f: !Font, b: Buf):<1> void
 (* Reads of the installed face's bytes at offsets proven below n, the length of the image
    they were proven in (a glyph window or a CFF span of the face); the bytes are compared with
    n once per read and a face of another length is reported and read as 0. *)
-fun file_u8_at{n,p:nat | p < n}(f: !Font, n: int(n), p: int(p)): [v:nat | v < 256] int(v)
-fun file_u16_at{n,p:nat | p + 2 <= n}(f: !Font, n: int(n), p: int(p)): [v:nat | v <= 65535] int(v)
+fun file_u8_at{n,p:nat | p < n}(f: !Font, n: int(n), p: int(p)):<1> [v:nat | v < 256] int(v)
+fun file_u16_at{n,p:nat | p + 2 <= n}(
+    f: !Font,
+    n: int(n),
+    p: int(p)
+):<1> [v:nat | v <= 65535] int(v)
 fun file_i16_at{n,p:nat | p + 2 <= n}(
     f: !Font,
     n: int(n),
     p: int(p)
-): [v:int | v >= ~32768; v <= 32767] int(v)
-fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)): [v:int] int(v)
-fun clear_atlas(f: !Font): void
+):<1> [v:int | v >= ~32768; v <= 32767] int(v)
+fun font_cff_i32_at{n,p:nat | p + 4 <= n}(f: !Font, n: int(n), p: int(p)):<1> [v:int] int(v)
+fun clear_atlas(f: !Font):<!ntm,!wrt> void
 (* Each install answers how the face was bound to its bytes (SfntBind). *)
-fun install_face_tables(f: !Font, info: SfntInfo, loca: SfntLoca): SfntBind
+fun install_face_tables(f: !Font, info: SfntInfo, loca: SfntLoca):<1> SfntBind
 
 (* The faces held beside the primary, tried in this order for a code point the primary does not map. *)
 datatype SideFace =
@@ -86,39 +90,39 @@ datatype SideFace =
     | SideSymbol
     | SideEmoji
 
-fun swap_fb(f: !Font): void
-fun install_fallback(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
-fun font_has_fb(f: !Font): bool
-fun swap_sy(f: !Font): void
-fun install_symbol(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
-fun font_has_sy(f: !Font): bool
-fun swap_em(f: !Font): void
-fun install_emoji(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca): SfntBind
-fun font_has_em(f: !Font): bool
+fun swap_fb(f: !Font):<!ntm,!wrt> void
+fun install_fallback(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca):<1> SfntBind
+fun font_has_fb(f: !Font):<1> bool
+fun swap_sy(f: !Font):<!ntm,!wrt> void
+fun install_symbol(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca):<1> SfntBind
+fun font_has_sy(f: !Font):<1> bool
+fun swap_em(f: !Font):<!ntm,!wrt> void
+fun install_emoji(f: !Font, b: Buf, info: SfntInfo, loca: SfntLoca):<1> SfntBind
+fun font_has_em(f: !Font):<1> bool
 (* A style face of the primary: installed (true) only when its glyph count and units per em are
    the installed primary's and its tables were read from its bytes; refused (false, the face
    released) otherwise. A swap trades its bytes and tables with the primary's (its character
    map is not used: the glyph id is the primary's); two swaps restore the primary, and a swap
    of a face not loaded changes nothing. Dropping them is part of installing another primary. *)
-fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntLoca): bool
-fun swap_style(f: !Font, face: StyleFace): void
-fun drop_style_faces(f: !Font): void
-fun drop_tex(f: !Font): void
-fun cmap_gid(f: !Font, cp: int): Nat
+fun install_style(f: !Font, face: StyleFace, b: Buf, info: SfntInfo, loca: SfntLoca):<1> bool
+fun swap_style(f: !Font, face: StyleFace):<!ntm,!wrt> void
+fun drop_style_faces(f: !Font):<1> void
+fun drop_tex(f: !Font):<1> void
+fun cmap_gid(f: !Font, cp: int):<1> Nat
 (* The glyf bytes of glyph gid of the installed face, proven inside its image (the empty window for an id outside it). *)
-fun glyph_location{g:nat}(f: !Font, gid: int(g)): SfntWindow
-fun hmtx_adv{g:nat}(f: !Font, gid: int(g)): SfntAdvance
-fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int): void
-fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
-fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): I32
-fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)): [v:nat | v < 256] int(v)
-fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: int): void
-fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)): I32
+fun glyph_location{g:nat}(f: !Font, gid: int(g)):<1> SfntWindow
+fun hmtx_adv{g:nat}(f: !Font, gid: int(g)):<1> SfntAdvance
+fun pt_set{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int, y: int, on: int):<!wrt> void
+fun pt_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
+fun pt_y{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> I32
+fun pt_on{i:nat | i < POINT_CAP}(f: !Font, i: int(i)):<> [v:nat | v < 256] int(v)
+fun end_set{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
+fun end_get{i:nat | i < CONTOUR_CAP}(f: !Font, i: int(i)):<> I32
 (* A full edge table drops the edge, as before; the count never exceeds EDGE_CAP. *)
-fun edge_push(f: !Font, x0: int, y0: int, x1: int, y1: int): void
-fun edge_get{e,k:nat | e < EDGE_CAP; k < 4}(f: !Font, e: int(e), k: int(k)): I32
-fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int): void
-fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: int): void
+fun edge_push(f: !Font, x0: int, y0: int, x1: int, y1: int):<!ntm,!wrt> void
+fun edge_get{e,k:nat | e < EDGE_CAP; k < 4}(f: !Font, e: int(e), k: int(k)):<> I32
+fun set_x{i:nat | i < POINT_CAP}(f: !Font, i: int(i), x: int):<!wrt> void
+fun set_fl{i:nat | i < POINT_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
 (* The component record at p of the glyph bytes o .. o+l proven inside an image of n bytes (a window of
    glyph_location); bytes of another length are reported and read as an invalid component. *)
 fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
@@ -127,30 +131,30 @@ fun component_at{n,o,l,p:nat | o + l <= n; p <= l}(
     o: int(o),
     l: int(l),
     p: int(p)
-): ComponentReadOf(p, l)
-fun cov_set{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i), v: int): void
-fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)): [v:nat | v < 256] int(v)
+):<1> ComponentReadOf(p, l)
+fun cov_set{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i), v: int):<!wrt> void
+fun cov_get{i:nat | i < COVERAGE_CAP}(f: !Font, i: int(i)):<> [v:nat | v < 256] int(v)
 (* The atlas is always 1024 x 1024 bytes: row-major y*1024 + x. *)
-fun atlas_set{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y), v: int): void
+fun atlas_set{x,y:nat | x < 1024; y < 1024}(f: !Font, x: int(x), y: int(y), v: int):<!wrt> void
 fun atlas_get{x,y:nat | x < 1024; y < 1024}(
     f: !Font,
     x: int(x),
     y: int(y)
-): [v:nat | v < 256] int(v)
-fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)): I32
+):<> [v:nat | v < 256] int(v)
+fun cache_i{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(f: !Font, slot: int(s), k: int(k)):<> I32
 (* The advance of a cached glyph (field 2 of its slot): cache_set_advance writes it as a word below 2^24, so on
    the little-endian host (src/airlock.cats asserts it) its three low bytes hold it whole and the high byte is 0.
    cache_advance reads those three bytes: the value is below 2^24 by the type of a byte, with no run-time test.
    No other field shares the word (field k is word 12 * slot + k). *)
-fun cache_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s)): GlyphAdvance
-fun cache_set_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s), v: GlyphAdvance): void
+fun cache_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s)):<> GlyphAdvance
+fun cache_set_advance{s:nat | s < CACHE_SLOTS}(f: !Font, slot: int(s), v: GlyphAdvance):<!wrt> void
 fun cache_s{s,k:nat | s < CACHE_SLOTS; k < CACHE_FIELDS}(
     f: !Font,
     slot: int(s),
     k: int(k),
     v: int
-): void
-fun ensure_tex(f: !Font, r: !Rend): void
+):<!wrt> void
+fun ensure_tex(f: !Font, r: !Rend):<1> void
 (* The rectangle lies inside the atlas: its origin, size and extent are facts of the call. *)
 fun upload_atlas{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     f: !Font,
@@ -160,16 +164,16 @@ fun upload_atlas{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     y: int(y),
     w: int(w),
     h: int(h)
-): void
-fun font_note_primary_path(f: !Font, path: string): void
-fun font_note_fallback_path(f: !Font, path: string): void
-fun font_outline_is_cff(f: !Font): bool
-fun font_cff_glyph_window{g:nat}(f: !Font, gid: int(g)): SfntWindowSlot
+):<1> void
+fun font_note_primary_path(f: !Font, path: string):<1> void
+fun font_note_fallback_path(f: !Font, path: string):<1> void
+fun font_outline_is_cff(f: !Font):<> bool
+fun font_cff_glyph_window{g:nat}(f: !Font, gid: int(g)):<1> SfntWindowSlot
 (* The subroutines of a glyph are found once (font_cff_glyph_subrs); a call names one by its
    unbiased operand (sfnt_cff_gsubr / sfnt_cff_lsubr). *)
-fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)): SfntCffSubrs
-fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
-fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)): SfntWindowSlot
+fun font_cff_glyph_subrs{g:nat}(f: !Font, gid: int(g)):<1> SfntCffSubrs
+fun font_cff_gsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
+fun font_cff_lsubr{i:int}(f: !Font, subrs: SfntCffSubrs, operand: int(i)):<1> SfntWindowSlot
 (* The CFF operand stack has 64 words (the VM keeps at most 48 values). *)
-fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)): I32
-fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: int): void
+fun font_cff_stk_get{i:nat | i < 64}(f: !Font, i: int(i)):<> I32
+fun font_cff_stk_set{i:nat | i < 64}(f: !Font, i: int(i), v: int):<!wrt> void

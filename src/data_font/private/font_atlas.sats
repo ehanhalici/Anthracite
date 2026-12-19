@@ -25,7 +25,7 @@ fun font_atlas_plan{w,h:nat | w >= 2; w <= 254; h >= 2; h <= 254}(
     f: !Font,
     bw: int(w),
     bh: int(h)
-): FontAtlasSlotOf(w, h)
+):<1> FontAtlasSlotOf(w, h)
 (* Packs a box of bw x bh pixels, flushing and clearing the atlas first when it is full; the slot is
    where the box goes. *)
 fun reserve{w,h:nat | w >= 2; w <= 254; h >= 2; h <= 254}(
@@ -33,7 +33,7 @@ fun reserve{w,h:nat | w >= 2; w <= 254; h >= 2; h <= 254}(
     r: !Rend,
     bw: int(w),
     bh: int(h)
-): FontAtlasSlotOf(w, h)
+):<1> FontAtlasSlotOf(w, h)
 fun upload{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     f: !Font,
     r: !Rend,
@@ -41,4 +41,4 @@ fun upload{x,y,w,h:nat | w > 0; h > 0; x + w <= 1024; y + h <= 1024}(
     y: int(y),
     w: int(w),
     h: int(h)
-): void
+):<1> void

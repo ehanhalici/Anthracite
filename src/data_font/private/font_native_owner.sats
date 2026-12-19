@@ -10,9 +10,9 @@ staload "data_font/native/text/native_text_context_types.sats"
 staload "data_font/native/text/native_text_items_types.sats"
 staload "data_font/opentype/shape/ot_shape_types.sats"
 
-fun font_native_cache_release(slot: Option_vt(NativeShapeCache)): void
-fun font_native_cache_reset(slot: &Option_vt(NativeShapeCache) >> _): void
-fun font_native_generation_next(value: int): int
+fun font_native_cache_release(slot: Option_vt(NativeShapeCache)):<1> void
+fun font_native_cache_reset(slot: &Option_vt(NativeShapeCache) >> _):<1> void
+fun font_native_generation_next(value: int):<1> int
 fun font_shape_native_item(
     f: !Font,
     assets: !NativeTextAssets,
@@ -24,7 +24,7 @@ fun font_shape_native_item(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead
+):<1> FontNativeRead
 (* Conservative whole-item candidate check. Does not split an EGC or borrow
    Font's bytes beyond the call; shaping success is a separate condition. *)
 fun font_native_item_covered(
@@ -33,7 +33,7 @@ fun font_native_item_covered(
     a: !NativeTextAnalysis,
     item: NativeTextItem,
     face: FontGlyphFace
-): bool
+):<1> bool
 fun font_native_slot_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
@@ -47,7 +47,7 @@ fun font_native_slot_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead
+):<1> FontNativeRead
 fun font_native_primary_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
@@ -61,7 +61,7 @@ fun font_native_primary_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead
+):<1> FontNativeRead
 fun font_native_fallback_shape(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
@@ -75,4 +75,4 @@ fun font_native_fallback_shape(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead
+):<1> FontNativeRead
