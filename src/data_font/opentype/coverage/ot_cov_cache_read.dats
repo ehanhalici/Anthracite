@@ -14,13 +14,13 @@ staload "data_font/opentype/coverage/ot_cov_cache.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
 
 (* The offset word of the target lies inside the span (field + 2 <= length): a proven read. *)
-fun child{n,c,i:nat | 4 * i + 4 <= c}(
+fn child{n,c,i:nat | 4 * i + 4 <= c}(
     b: !BufN(n),
     s0: OtSpan,
     fields: !BufN(c),
     index: int(i),
     floor: int
-): OtChild = let
+):<1> OtChild = let
     val s = ot_span_lift(s0)
     val field = bufn_get32(fields, index)
 in
@@ -34,13 +34,13 @@ in
         ot_optional_child(s0, ot_u16n(b, s, field), floor)
 end
 
-fun parse_target{n:nat}(
+fn parse_target{n:nat}(
     b: !BufN(n),
     s: OtSpan,
     target: OtChild,
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): OtCoverageRead =
+):<1> OtCoverageRead =
     case+ target.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
     | ChildInvalid() => CoverageRejected(ot_error(OtBounds(), s))
@@ -54,7 +54,7 @@ fun fill{n,i,k,c:nat | i <= k; k <= SZ_MAX; 4 * k <= c} .<k-i>. (
     glyphs: int,
     cache: OtCoverageCache(n, k, i),
     remaining: &WorkLeft >> WorkLeft
-): OtCoverageCacheReadOf(n) = let
+):<1> OtCoverageCacheReadOf(n) = let
     val count = ot_cov_cache_count(cache)
     val index = ot_cov_cache_filled(cache)
 in
@@ -83,13 +83,13 @@ end
 
 (* The fields the font lists are 4 bytes each (a whole number of them), the span and the floor lie
    inside the image: otherwise the table is rejected before any coverage is parsed. *)
-fun read_in{n,c:nat}(
+fn read_in{n,c:nat}(
     b: !BufN(n),
     s: OtSpan,
     fields: !BufN(c),
     floor: int,
     glyphs: int
-): OtCoverageCacheReadOf(n) = let
+):<1> OtCoverageCacheReadOf(n) = let
     val len = bufn_len(fields)
 in
     if not(ot_span_in(bufn_len(b), ot_span_lift(s)))

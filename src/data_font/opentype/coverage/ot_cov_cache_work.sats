@@ -7,4 +7,4 @@ fun ot_cov_cache_parse_child_in{n:nat}(
     child: OtChild,
     glyphs: int,
     remaining: &WorkLeft >> WorkLeft
-): OtCoverageRead
+):<1> OtCoverageRead
