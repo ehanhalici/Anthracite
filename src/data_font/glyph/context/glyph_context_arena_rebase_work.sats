@@ -17,8 +17,8 @@ typedef GlyphContextChainCount = [b:bool][k:int | (b && k >= 0) || (~b && k == 0
     count = int(k)
 }
 
-(* The added count of an insertion, parsed once from the plain record: a natural, 0 when the
-   record's own count is negative (which the status reports). *)
+(* The added count of an insertion (a natural by the record's type) with the status of its range
+   check. *)
 typedef GlyphContextInsertionRead = [a:nat] @{
     status = GlyphPassStatus,
     added = int(a)

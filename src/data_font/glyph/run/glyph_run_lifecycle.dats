@@ -3,7 +3,6 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
@@ -14,32 +13,24 @@ implement glyph_run_make(font, glyphs, sourceLength, capacity) =
         GlyphRunRejected(GlyphDomain())
     else if ilt(sourceLength, 0) then
         GlyphRunRejected(GlyphSource())
-    else let
-        val c = airlock_int(capacity)
-    in
-        if c < 0 then let
-            val () = println!("event=glyph_run_make status=rejected reason=negative_capacity")
-        in
-            GlyphRunRejected(GlyphCapacity())
-        end else if not(glyph_storage_capacity(c)) then
-            GlyphRunRejected(GlyphCapacity())
-        else
-            GlyphRunCreated(GlyphRun(
-                RunNominal(),
-                @{
-                    used = 0,
-                    live = 0,
-                    head = ~1,
-                    tail = ~1,
-                    font = font,
-                    glyphs = glyphs,
-                    sourceLength = sourceLength,
-                    nextLigature = 1,
-                    properties = GlyphSourceRaw()
-                },
-                glyph_storage_make(c)
-            ))
-    end
+    else if not(glyph_storage_capacity(capacity)) then
+        GlyphRunRejected(GlyphCapacity())
+    else
+        GlyphRunCreated(GlyphRun(
+            RunNominal(),
+            @{
+                used = 0,
+                live = 0,
+                head = ~1,
+                tail = ~1,
+                font = font,
+                glyphs = glyphs,
+                sourceLength = sourceLength,
+                nextLigature = 1,
+                properties = GlyphSourceRaw()
+            },
+            glyph_storage_make(capacity)
+        ))
 
 implement glyph_run_substitute(run) = let
     val+ ~GlyphRun(phase, meta, s) = run

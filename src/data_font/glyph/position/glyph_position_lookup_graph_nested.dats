@@ -94,14 +94,10 @@ implement glyph_position_lookup_graph_nested(
         0,
         glyph_position_lookup_graph_enter(lookup, node)
     )
-    val budget = airlock_int(remaining)
+    val budget = remaining
 in
     if not(ok) then
         @{status = PositionReference(), next = ~1, matched = false}
-    else if budget < 0 then let
-        val () = glyph_position_live_log("glyph_position_lookup_graph_nested_budget")
-    in
-        @{status = PositionCapacity(), next = ~1, matched = false}
-    end else
+    else
         walk(budget, b, g, m, s, meta, scale, c, selection, d, parents, w, stack, map, 0, remaining)
 end

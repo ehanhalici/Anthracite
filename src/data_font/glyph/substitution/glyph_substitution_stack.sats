@@ -1,3 +1,4 @@
+staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_lookup_types.sats"
@@ -46,10 +47,11 @@ fun glyph_substitution_stack_reserve(
     needed: int
 ):<1> GlyphPassStatus
 (* A repeated active key is a no-progress recursive cycle. A real GSUB edit
-   changes generation, allowing a recursive lookup to examine its new text. *)
+   changes generation, allowing a recursive lookup to examine its new text. The depth is the
+   engine's own frame index, a natural by its type. *)
 fun glyph_substitution_stack_cycle(
     stack: !GlyphSubstitutionStack,
-    depth: int,
+    depth: Sz,
     lookup: int,
     node: int,
     generation: int,
@@ -57,7 +59,7 @@ fun glyph_substitution_stack_cycle(
 ):<1> GlyphPassStatus
 fun glyph_substitution_stack_rebase(
     stack: !GlyphSubstitutionStack,
-    depth: int,
+    depth: Sz,
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,

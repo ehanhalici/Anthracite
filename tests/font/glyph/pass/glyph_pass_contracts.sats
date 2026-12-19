@@ -8,7 +8,7 @@ staload "data_font/opentype/single_lookup/ot_single_lookup_types.sats"
 staload "font/opentype/lookup_holder/ot_single_lookup_holder.sats"
 staload "font/opentype/substitution/gsub_single_contracts.sats"
 
-fun pass_test_run(count: int): GlyphRun(1)
+fun pass_test_run{c:nat}(count: int(c)): GlyphRun(1)
 fun pass_test_take(
     result: GlyphPassResult(1),
     visited: int,

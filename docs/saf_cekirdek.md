@@ -892,6 +892,21 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   İşçi ve parça numarası parametreleri tiplenmedi: çağıranları (src/search, src/ui_workspace) düz
   `int` taşıyor ve havuz 32'den küçük olabildiğinden `submit target`/`take target`/park durmaları
   tipli olsa da kalırdı.
+- A9 `data_font/glyph` (S4, üçüncü dalga): kodun kendi değişmezinden gelen altı ulaşılamaz ret yolu
+  tipte kanıtlandı. (1) `glyph_substitution_stack_cycle` ve `_rebase`: derinlik tek çağıranda
+  (`glyph_substitution_engine_enter`) motorun `Sz` çerçeve dizini; yüz `depth: Sz` aldı, iki
+  `reason=negative_depth` satırı kalktı. (2) `glyph_context_arena_insertion_valid`:
+  `GlyphContextInsertion.added` her yerde 0 ya da `k - 1` (`k >= 1`, Multiple dizisinin boyu); alan
+  `[a:nat] int(a)` oldu, `event=glyph_context_insertion reason=negative_added` kalktı. (3)
+  `glyph_run_make`: kapasite her çağıranda doğal (üretimde `scalar_count`, testlerde sabit ya da
+  `n >= 0` sınanmış boy); yüz `{c:nat} int(c)` aldı, `event=glyph_run_make reason=negative_capacity`
+  kalktı (test çağrı satırları ve iki test yardımcısının tipi buna göre). (4)
+  `glyph_position_lookup_graph_nested`: bütçe `WorkLeft` (doğal), `negative_live_count` günlüğü ve
+  tek kullanıcısı `glyph_position_live_log` kalktı. (5) `glyph_position_mark_component`: bileşen
+  `GlyphComponents` (doğal), `reason=negative_component` dalı kalktı. Ulaşılabilir kalanlar:
+  `glyph_run_reserve` negatif kapasite (test `~1` ile sınar) ve `glyph_context_arena_node` negatif
+  dizin (çağıranın değeri `OtContextAction.position`, opentype yüzünde düz `int`; testler de düz `int`
+  verir). Ulaşılabilir her girdide değerler, günlük satırları ve sıraları aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

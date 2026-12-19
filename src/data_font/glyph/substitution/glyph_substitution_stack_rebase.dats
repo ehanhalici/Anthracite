@@ -59,13 +59,5 @@ fun frames{n:nat} .<n>. (
         | GlyphPassCapacity() => status
     end
 
-implement glyph_substitution_stack_rebase(stack, depth, arena, run, insertion, remaining) = let
-    val d = airlock_int(depth)
-in
-    if d < 0 then let
-        val () = println!("event=glyph_substitution_rebase status=rejected reason=negative_depth")
-    in
-        GlyphPassReference()
-    end else
-        frames(d, stack, arena, run, insertion, remaining)
-end
+implement glyph_substitution_stack_rebase(stack, depth, arena, run, insertion, remaining) =
+    frames(depth, stack, arena, run, insertion, remaining)

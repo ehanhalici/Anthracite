@@ -82,12 +82,7 @@ in
 end
 
 implement glyph_context_arena_insertion_valid(s, meta, insertion, remaining) = let
-    val added = airlock_int(insertion.added)
+    val added = insertion.added
 in
-    if added < 0 then let
-        val () = println!("event=glyph_context_insertion status=rejected reason=negative_added")
-    in
-        @{status = GlyphPassReference(), added = 0}
-    end else
-        @{status = insertion_range(s, meta, insertion, added, remaining), added = added}
+    @{status = insertion_range(s, meta, insertion, added, remaining), added = added}
 end

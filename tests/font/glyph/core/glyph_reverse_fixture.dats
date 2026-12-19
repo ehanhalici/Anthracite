@@ -50,7 +50,7 @@ implement reverse_pass_run(count, errors) = let
     val n = airlock_int(count)
 in
     if n >= 0 then (
-        case+ glyph_run_make(3, 128, count, count) of
+        case+ glyph_run_make(3, 128, count, n) of
         | ~GlyphRunRejected(e) => reverse_run_failed()
         | ~GlyphRunCreated(r) => glyph_run_substitute(append(n, r, 0, errors))
     ) else let

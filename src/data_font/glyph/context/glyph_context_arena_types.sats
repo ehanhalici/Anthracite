@@ -44,8 +44,10 @@ typedef GlyphContextNode = @{
     node = int
 }
 
+(* added counts the nodes a Multiple substitution inserted after its first: a sequence of k >= 1
+   glyphs adds k - 1, every other step 0, so a natural by the type. *)
 typedef GlyphContextInsertion = @{
     node = int,
     first = I32,
-    added = int
+    added = [a:nat] int(a)
 }

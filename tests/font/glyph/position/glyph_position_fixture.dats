@@ -137,7 +137,7 @@ in
     in
         position_fixture_failed()
     end else
-        case+ glyph_run_make(3, 128, size * 2, size) of
+        case+ glyph_run_make(3, 128, size * 2, n) of
         | ~GlyphRunRejected(status) => position_fixture_failed()
         | ~GlyphRunCreated(run) => PositionAccumulating(
                 glyph_run_position(glyph_run_substitute(append(n, run, b, 0, errors))),

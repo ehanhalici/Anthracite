@@ -52,6 +52,3 @@ implement glyph_position_coordinate(units, ppem, design, pixels) =
     in
         glyph_position_checked(rounded(numerator, units) + device)
     end
-
-implement glyph_position_live_log(event) =
-    println!("event=", event, " status=rejected reason=negative_live_count")

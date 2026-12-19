@@ -2,11 +2,12 @@ staload "foundation/arith.sats"
 staload "mem.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
-fun glyph_run_make(
+(* The capacity is a count of nodes the caller holds as a natural (a scalar count, a fixture size). *)
+fun glyph_run_make{c:nat}(
     font: int,
     glyphs: natLte(65535),
     sourceLength: int,
-    capacity: int
+    capacity: int(c)
 ):<1> GlyphRunCreated
 fun glyph_run_reserve{phase:int}(run: GlyphRun(phase), capacity: int):<1> GlyphRunEdit(phase)
 fun glyph_run_append(run: GlyphRun(0), seed: GlyphSeed):<1> GlyphRunEdit(0)
