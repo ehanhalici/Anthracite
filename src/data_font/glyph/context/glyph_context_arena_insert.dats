@@ -7,7 +7,7 @@ fun insert{n:nat} .<n>. (
     node: I32,
     chain: GlyphContextChain,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextChainRead =
+):<1> GlyphContextChainRead =
     if left = 0 then
         @{status = GlyphPassApplied(), chain = chain}
     else let

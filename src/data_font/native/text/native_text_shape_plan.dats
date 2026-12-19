@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun requested{nb:nat}(
+fn requested{nb:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -14,7 +14,7 @@ fun requested{nb:nat}(
     request: OtShapeRequest,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): NativeItemShapeRead =
+):<1> NativeItemShapeRead =
     case+ native_shape_plan_take(b, cache, request, masks) of
     | ~NativePlanRejected(e) => NativeItemPlanError(e)
     | ~NativePlanAccepted(plan) => let

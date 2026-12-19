@@ -32,7 +32,7 @@ fun walk{nb:nat}{n,k,c,i:nat | c <= SZ_MAX; 4 * i <= c}{gm:nat | gm <= nb} .<k>.
     nodes: !BufN(c),
     count: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowRows(c) =
+):<1> GlyphWindowRows(c) =
     if node < 0 then
         @{status = WindowReady(), count = count, input = 0}
     else if ige(count, maximum) then

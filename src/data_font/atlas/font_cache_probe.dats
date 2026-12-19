@@ -12,7 +12,7 @@ staload "data_font/private/font_cache.sats"
 staload "data_font/atlas/private/font_cache_work.sats"
 staload "data_font/private/font_math.sats"
 
-fun next_slot(slot: CacheSlot): CacheSlot = if slot + 1 >= 1024 then 0 else slot + 1
+fn next_slot(slot: CacheSlot):<> CacheSlot = if slot + 1 >= 1024 then 0 else slot + 1
 
 fun query{n:nat} .<n>. (
     left: int(n),
@@ -20,7 +20,7 @@ fun query{n:nat} .<n>. (
     key: FontCacheKey,
     g: &gmet >> _,
     slot: CacheSlot
-): int =
+):<1> int =
     if left = 0 then let
         val () = fill_g(g, 0, 0, 0, 0, 0, 0, 0)
     in
@@ -38,7 +38,7 @@ fun find{n:nat} .<n>. (
     key: FontCacheKey,
     slot: CacheSlot,
     home: CacheSlot
-): CacheSlot =
+):<1> CacheSlot =
     if left = 0 then
         home
     else if cache_i(f, slot, 0) = 0 orelse font_cache_matches(f, slot, key) then

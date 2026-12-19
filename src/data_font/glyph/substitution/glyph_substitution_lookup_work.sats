@@ -14,10 +14,10 @@ fun glyph_substitution_done(
     next: int,
     matched: bool,
     insertion: GlyphContextInsertion
-): GlyphSubstitutionStep
-fun glyph_substitution_unchanged(next: int): GlyphSubstitutionStep
-fun glyph_substitution_fault(status: GlyphPassStatus): GlyphSubstitutionStep
-fun glyph_substitution_edit_status(status: GlyphEditStatus): GlyphPassStatus
+):<> GlyphSubstitutionStep
+fun glyph_substitution_unchanged(next: int):<> GlyphSubstitutionStep
+fun glyph_substitution_fault(status: GlyphPassStatus):<> GlyphSubstitutionStep
+fun glyph_substitution_edit_status(status: GlyphEditStatus):<> GlyphPassStatus
 
 typedef GlyphSubstitutionEntryInfo = @{
     vacant = bool,
@@ -26,14 +26,14 @@ typedef GlyphSubstitutionEntryInfo = @{
 
 fun glyph_substitution_entry_info{m:nat}(
     entry: !OtSubstitutionGraphEntryOf(m)
-): GlyphSubstitutionEntryInfo
+):<> GlyphSubstitutionEntryInfo
 fun glyph_substitution_scalar{nb,im:nat | im <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
     run: !GlyphRun(1),
     options: GlyphSubstitutionOptions,
     node: int
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep
 fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
@@ -42,7 +42,7 @@ fun glyph_substitution_multiple{nb,im:nat | im <= nb}(
     output: &Buf >> Buf,
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep
 fun glyph_substitution_ligature{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
@@ -54,7 +54,7 @@ fun glyph_substitution_ligature{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb
     nodes: !BufN(c),
     weights: !BufN(d),
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep
 fun glyph_substitution_reverse{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
@@ -64,7 +64,7 @@ fun glyph_substitution_reverse{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     node: int,
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep
 fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entry: !OtSubstitutionGraphEntryOf(im),
@@ -75,7 +75,7 @@ fun glyph_substitution_context{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep
 (* True when lookup is a chain-context lookup none of whose subtables can open at the present glyph
    of current (ot_context_may_start_at): glyph_substitution_step there answers "unchanged", whatever the
    lookup flags, so a walk may pass the glyph without entering a frame. False in every other case. *)
@@ -84,7 +84,7 @@ fun glyph_substitution_context_closed{nb,im,n:nat | im <= nb}(
     entries: !OtSubstitutionGraphEntries(im, n, n),
     lookup: int,
     current: GlyphView
-): bool
+):<1> bool
 fun glyph_substitution_step{nb,im,n:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
@@ -101,4 +101,4 @@ fun glyph_substitution_step{nb,im,n:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     weights: !BufN(d),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep
+):<1> GlyphSubstitutionStep

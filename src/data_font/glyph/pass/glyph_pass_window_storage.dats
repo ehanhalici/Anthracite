@@ -20,12 +20,12 @@ staload "data_font/glyph/pass/glyph_pass_window.sats"
 
 (* The slots of the three runs together may take GLYPH_ALLOCATION_BYTES_LIMIT / 8 of them: each run is compared with
    what the earlier ones left, so the sum is never formed before it is known to fit. *)
-fun sized{b,i,l:nat | 1 <= i}(
+fn sized{b,i,l:nat | 1 <= i}(
     limits: OtContextLimits,
     back: int(b),
     input: int(i),
     look: int(l)
-): GlyphWindowRead = let
+):<1> GlyphWindowRead = let
     val limit = GLYPH_ALLOCATION_BYTES_LIMIT / 8
 in
     if back > limit then
@@ -80,7 +80,11 @@ in
     bufn_set32(nodes, index, node)
 end
 
-fun swap{c,i,j:nat | 4 * i + 4 <= c; 4 * j + 4 <= c}(b: !BufN(c), a: int(i), c: int(j)): void = let
+fn swap{c,i,j:nat | 4 * i + 4 <= c; 4 * j + 4 <= c}(
+    b: !BufN(c),
+    a: int(i),
+    c: int(j)
+):<!wrt> void = let
     val first = bufn_get32(b, a)
     and second = bufn_get32(b, c)
 in
@@ -94,7 +98,7 @@ fun reverse{c:nat | c <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .
     nodes: !BufN(c),
     index: int(i),
     last: int(j)
-): void =
+):<!wrt> void =
     if index < last then let
         val () = swap(glyphs, index, last)
         and () = swap(nodes, index, last)
@@ -103,11 +107,11 @@ fun reverse{c:nat | c <= SZ_MAX}{i,j:int | 0 <= i; i <= j + 1; 4 * j + 4 <= c} .
     end else
         ()
 
-fun flip{c,k:nat | c <= SZ_MAX; 4 * k <= c}(
+fn flip{c,k:nat | c <= SZ_MAX; 4 * k <= c}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     count: int(k)
-): void =
+):<!wrt> void =
     if count = 0 then
         ()
     else

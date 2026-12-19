@@ -28,7 +28,7 @@ fun translate_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
     i: int(i),
     dx: int,
     dy: int
-): void =
+):<1> void =
     if n = 0 then
         ()
     else let
@@ -45,14 +45,14 @@ fun translate_points{n,i:nat | i + n <= POINT_LIMIT} .<n>. (
 
 (* The matching points pa and pb come from the component record: one check that pa lies in
    the parent's points and pb in the child's (below the current count), else no alignment. *)
-fun align_points{pa,pb,c,fin,par:nat | c <= fin; fin <= POINT_LIMIT}(
+fn align_points{pa,pb,c,fin,par:nat | c <= fin; fin <= POINT_LIMIT}(
     f: !Font,
     parent: int(par),
     child: int(c),
     finish: int(fin),
     pa: int(pa),
     pb: int(pb)
-): void =
+):<1> void =
     if pa < parent then
         ()
     else if pa >= child then
@@ -72,12 +72,12 @@ fun align_points{pa,pb,c,fin,par:nat | c <= fin; fin <= POINT_LIMIT}(
 
 (* The placement arguments are 16-bit values: the matching points parent + first and child + second
    are compared with the point counts once, a negative one is no alignment. *)
-fun align_component{par,c:nat | par <= POINT_LIMIT; c <= POINT_LIMIT}(
+fn align_component{par,c:nat | par <= POINT_LIMIT; c <= POINT_LIMIT}(
     f: !Font,
     placement: ComponentPlacement,
     parent: int(par),
     child: int(c)
-): void =
+):<1> void =
     if not(placement.points) then
         ()
     else let
@@ -103,7 +103,7 @@ fun load_glyph{d,g:nat | d <= 9} .<9-d,2,0,0>. (
     gid: int(g),
     xf: GlyphTransform,
     depth: int(d)
-): void =
+):<1> void =
     if depth > 8 then
         println!(
             "event=font_outline_compound status=rejected reason=component_depth fallback=empty_glyph"
@@ -159,7 +159,7 @@ and comp_loop{d,n,o,l,p:nat | d <= 8; o + l <= n; p <= l} .<9-d,1,l-p,1>. (
     xf: GlyphTransform,
     depth: int(d),
     parent: PointCount
-): void =
+):<1> void =
     case+ component_at(f, n, o, l, p) of
     | ~InvalidComponent() => println!(
             "event=font_outline_compound status=rejected reason=invalid_component fallback=remaining_components_dropped"
@@ -179,7 +179,7 @@ and comp_place{d:nat | d <= 8} .<9-d,0,0,0>. (
     parent_xf: GlyphTransform,
     depth: int(d),
     parent: PointCount
-): void = let
+):<1> void = let
     val base = font_get_point_count(f)
     val xf = glyph_component_transform(parent_xf, child)
     val () = load_glyph(f, child.glyph, xf, depth + 1)

@@ -13,7 +13,7 @@ fun walk{nb,im,en:nat | im <= nb}{n:nat}{gm:nat | gm <= nb} .<n>. (
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent =
+):<1> GlyphSubstitutionEvent =
     if left = 0 then
         glyph_substitution_event_fault(GlyphPassCapacity())
     else let
@@ -43,12 +43,12 @@ fun walk{nb,im,en:nat | im <= nb}{n:nat}{gm:nat | gm <= nb} .<n>. (
         end
     end
 
-fun prepare(
+fn prepare(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     lookup: int,
     node: int,
     generation: int
-): bool = let
+):<!wrt> bool = let
     val+ @GlyphSubstitutionWorkspace(
         window,
         stack,

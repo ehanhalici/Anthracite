@@ -52,7 +52,11 @@ typedef Grow = @{
 }
 
 (* ---- the original places ---- *)
-fun scratch_copy{k,i:nat | i + k <= POINT_LIMIT} .<k>. (left: int(k), f: !Font, i: int(i)): void =
+fun scratch_copy{k,i:nat | i + k <= POINT_LIMIT} .<k>. (
+    left: int(k),
+    f: !Font,
+    i: int(i)
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -61,11 +65,13 @@ fun scratch_copy{k,i:nat | i + k <= POINT_LIMIT} .<k>. (left: int(k), f: !Font, 
         scratch_copy(left - 1, f, i + 1)
     end
 
-fun ox{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)): double = n_i2d(pt_x(f, EMBOLDEN_SCRATCH + i))
+fn ox{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)):<1> double =
+    n_i2d(pt_x(f, EMBOLDEN_SCRATCH + i))
 
-fun oy{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)): double = n_i2d(pt_y(f, EMBOLDEN_SCRATCH + i))
+fn oy{i:nat | i < POINT_LIMIT}(f: !Font, i: int(i)):<1> double =
+    n_i2d(pt_y(f, EMBOLDEN_SCRATCH + i))
 
-fun same_place{i,j:nat | i < POINT_LIMIT; j < POINT_LIMIT}(f: !Font, i: int(i), j: int(j)): bool =
+fn same_place{i,j:nat | i < POINT_LIMIT; j < POINT_LIMIT}(f: !Font, i: int(i), j: int(j)):<1> bool =
     pt_x(f, EMBOLDEN_SCRATCH + i) = pt_x(f, EMBOLDEN_SCRATCH + j)
         andalso pt_y(f, EMBOLDEN_SCRATCH + i) = pt_y(f, EMBOLDEN_SCRATCH + j)
 
@@ -78,16 +84,16 @@ typedef ContourSpan = [a,c:nat | a + c <= POINT_LIMIT] @{
 }
 
 (* The end of the contour before contour ci: ~1 before the first. *)
-fun end_before{ci:nat | ci < CONTOUR_CAP}(f: !Font, ci: int(ci)): I32 =
+fn end_before{ci:nat | ci < CONTOUR_CAP}(f: !Font, ci: int(ci)):<1> I32 =
     if ci = 0 then ~1 else end_get(f, ci - 1)
 
 (* The contour ends were read back from the word table: the same check as the scan's, that the
    contour is a non-empty run prev+1 .. b inside the np decoded points; one that is not is left out. *)
-fun contour_span{ci:nat | ci < CONTOUR_CAP}(
+fn contour_span{ci:nat | ci < CONTOUR_CAP}(
     f: !Font,
     ci: int(ci),
     np: PointCount
-): ContourSpan = let
+):<1> ContourSpan = let
     val prev = end_before(f, ci)
     val b = end_get(f, ci)
 in
@@ -111,7 +117,7 @@ fun contour_area{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 1} .<l>. (
     c: int(c),
     k: int(k),
     acc: double
-): double =
+):<1> double =
     if left = 0 then
         acc
     else let
@@ -122,7 +128,7 @@ fun contour_area{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 1} .<l>. (
         contour_area(left - 1, f, a, c, k + 1, acc + cross)
     end
 
-fun span_area(f: !Font, s: ContourSpan): double =
+fn span_area(f: !Font, s: ContourSpan):<1> double =
     if s.c > 0 then
         contour_area(s.c, f, s.a, s.c, 0, 0.0)
     else
@@ -134,7 +140,7 @@ fun outline_area{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
     ci: int(ci),
     np: PointCount,
     acc: double
-): double =
+):<1> double =
     if left = 0 then
         acc
     else
@@ -241,7 +247,7 @@ fun step_from{k,s,c:nat | k < c; s < c; c > 0; c <= POINT_LIMIT}(
     k: int(k),
     s: int(s),
     c: int(c)
-): [j:nat | j < c] int(j) =
+):<1> [j:nat | j < c] int(j) =
     case+ way of
     | WayBack() => font_mod(k + c - s, c)
     | WayOn() => font_mod(k + s, c)
@@ -257,7 +263,7 @@ fun apart{l,s,k,c,a:nat | s + l == c; s >= 1; k < c; a + c <= POINT_LIMIT} .<l>.
     c: int(c),
     k: int(k),
     s: int(s)
-): [j:nat | j < c] int(j) =
+):<1> [j:nat | j < c] int(j) =
     if left = 0 then
         k
     else let
@@ -272,13 +278,13 @@ fun apart{l,s,k,c,a:nat | s + l == c; s >= 1; k < c; a + c <= POINT_LIMIT} .<l>.
 (* ---- growing ---- *)
 
 (* Point k of the contour a .. a+c-1 is written at its grown place, its flag kept. *)
-fun grow_point{k,c,a:nat | k < c; a + c <= POINT_LIMIT; c >= 2}(
+fn grow_point{k,c,a:nat | k < c; a + c <= POINT_LIMIT; c >= 2}(
     f: !Font,
     g: Grow,
     a: int(a),
     c: int(c),
     k: int(k)
-): void = let
+):<1> void = let
     val i = a + k
     val before = a + apart(c - 1, f, WayBack(), a, c, k, 1)
     and after = a + apart(c - 1, f, WayOn(), a, c, k, 1)
@@ -296,7 +302,7 @@ fun grow_contour{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 2} .<l>. (
     a: int(a),
     c: int(c),
     k: int(k)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -306,7 +312,7 @@ fun grow_contour{l,k,c,a:nat | k + l == c; a + c <= POINT_LIMIT; c >= 2} .<l>. (
     end
 
 (* A contour of one point has no edge to grow from: it stays. *)
-fun grow_span(f: !Font, g: Grow, s: ContourSpan): void =
+fn grow_span(f: !Font, g: Grow, s: ContourSpan):<1> void =
     if s.c >= 2 then
         grow_contour(s.c, f, g, s.a, s.c, 0)
     else
@@ -318,7 +324,7 @@ fun grow_outline{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
     g: Grow,
     ci: int(ci),
     np: PointCount
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -330,7 +336,7 @@ fun grow_outline{k,ci:nat | ci + k <= CONTOUR_CAP} .<k>. (
 (* ---- orchestration ---- *)
 
 (* Half the stroke of the current size in font units (pixels over the scale); 0 without a scale. *)
-fun half_stroke_units(f: !Font): double = let
+fn half_stroke_units(f: !Font):<1> double = let
     val sc = scale_of(f)
 in
     if sc > 0.0 then
@@ -339,7 +345,7 @@ in
         0.0
 end
 
-fun grow_sided(f: !Font, half: double, side: InkSide, np: PointCount): void =
+fn grow_sided(f: !Font, half: double, side: InkSide, np: PointCount):<1> void =
     grow_outline(font_get_contour_count(f), f, @{hx = half, hy = half, side = side}, 0, np)
 
 implement outline_embolden(f) = let

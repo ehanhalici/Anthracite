@@ -30,7 +30,7 @@ implement glyph_position_checked(value) =
 implement glyph_position_sum(a, b) =
     glyph_position_checked(g0int2int_int_llint(a) + g0int2int_int_llint(b))
 
-fun rounded(value: llint, units: int): llint = let
+fn rounded(value: llint, units: int):<> llint = let
     val denominator = g0int2int_int_llint(units)
 in
     if value >= 0LL then

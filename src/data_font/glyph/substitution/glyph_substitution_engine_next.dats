@@ -6,7 +6,7 @@ fun walk{n,f:nat} .<f>. (
     meta: &GlyphRunMeta,
     node: GlyphLink(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextNode =
+):<1> GlyphContextNode =
     if node < 0 then
         @{status = GlyphPassApplied(), node = ~1}
     else if left = 0 then

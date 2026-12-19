@@ -17,7 +17,7 @@ staload "data_font/private/font_run_work.sats"
 staload "core_render/render.sats"
 #include "data_font/raster/font_run_fold.hats"
 
-fun box(
+fn box(
     r: !Rend,
     v: GlyphView,
     range: TextRange,
@@ -26,7 +26,7 @@ fun box(
     y: double,
     h: int,
     c: uint
-): void =
+):<1> void =
     if igt(v.core.sourceEnd, range.start)
         andalso ilt(v.core.sourceStart, range.finish)
         andalso igt(v.position.xAdvance, 0)

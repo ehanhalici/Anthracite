@@ -11,23 +11,23 @@ fun glyph_position_initialize(
     run: GlyphRun(2),
     xPpem: int,
     yPpem: int
-): GlyphPositionRead
+):<1> GlyphPositionRead
 fun glyph_position_initialize_bytes{nb:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     run: GlyphRun(2),
     xPpem: int,
     yPpem: int
-): GlyphPositionRead
-fun glyph_position_scale{phase:int}(positioned: !GlyphPositioned(phase)): GlyphScale
-fun glyph_position_direction(positioned: !GlyphPositioned(1)): GlyphPositionDirection
-fun glyph_position_meta{phase:int}(positioned: !GlyphPositioned(phase)): GlyphRunMeta
-fun glyph_position_query{phase:int}(positioned: !GlyphPositioned(phase), node: int): GlyphView
-fun glyph_position_dispose{phase:int}(positioned: GlyphPositioned(phase)): void
-fun glyph_position_coordinate(units: int, ppem: int, design: int, pixels: int): GlyphCoordinate
+):<1> GlyphPositionRead
+fun glyph_position_scale{phase:int}(positioned: !GlyphPositioned(phase)):<> GlyphScale
+fun glyph_position_direction(positioned: !GlyphPositioned(1)):<> GlyphPositionDirection
+fun glyph_position_meta{phase:int}(positioned: !GlyphPositioned(phase)):<> GlyphRunMeta
+fun glyph_position_query{phase:int}(positioned: !GlyphPositioned(phase), node: int):<1> GlyphView
+fun glyph_position_dispose{phase:int}(positioned: GlyphPositioned(phase)):<1> void
+fun glyph_position_coordinate(units: int, ppem: int, design: int, pixels: int):<1> GlyphCoordinate
 (* Horizontal logical order; direction controls advance reconciliation, not
    lookup flags. An invalid attachment graph/overflow returns the exact owner. *)
 fun glyph_position_finish(
     positioned: GlyphPositioned(0),
     direction: GlyphPositionDirection
-): GlyphPositionFinished
+):<1> GlyphPositionFinished

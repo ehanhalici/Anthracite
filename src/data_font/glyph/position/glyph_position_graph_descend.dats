@@ -24,7 +24,7 @@ fun descend{n,start,r:nat | r <= start; start <= n} .<r>. (
     g: !GlyphPositionGraph(n),
     mode: GlyphPositionGraphMode,
     node: GlyphLinkId
-): GlyphPositionPathStep(n) =
+):<1> GlyphPositionPathStep(n) =
     if node < 0 then
         @{status = PositionReady(), depth = start - left}
     else
@@ -54,12 +54,12 @@ fun descend{n,start,r:nat | r <= start; start <= n} .<r>. (
                     )
                 end
 
-fun finish{n:nat}(
+fn finish{n:nat}(
     g: !GlyphPositionGraph(n),
     c: !GlyphPositionCache(n),
     node: GlyphNode(n),
     change: GlyphPositionChange
-): GlyphPositionStatus =
+):<!wrt> GlyphPositionStatus =
     if not(glyph_position_ready(change.status)) then
         change.status
     else let
@@ -69,12 +69,12 @@ fun finish{n:nat}(
         PositionReady()
     end
 
-fun settle{n:nat}(
+fn settle{n:nat}(
     g: !GlyphPositionGraph(n),
     c: !GlyphPositionCache(n),
     mode: GlyphPositionGraphMode,
     node: GlyphNode(n)
-): GlyphPositionStatus = let
+):<1> GlyphPositionStatus = let
     val p = glyph_position_cache_get(c, node)
     val parent = glyph_position_graph_parent(mode, p)
 in
@@ -96,7 +96,7 @@ fun unwind{n,k:nat | k <= n} .<k>. (
     g: !GlyphPositionGraph(n),
     c: !GlyphPositionCache(n),
     mode: GlyphPositionGraphMode
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if depth = 0 then
         PositionReady()
     else let

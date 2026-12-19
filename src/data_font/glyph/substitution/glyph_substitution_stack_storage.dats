@@ -5,7 +5,7 @@ staload "mem.sats"
 
 (* A nesting maximum outside 1..limit leaves a one-frame stack that admits no nesting: glyph_substitution_stack_reserve
    then answers GlyphPassCapacity for every deeper frame. *)
-fun sized{n:pos}(size: int(n), maximum: int): GlyphSubstitutionStack =
+fn sized{n:pos}(size: int(n), maximum: int):<1> GlyphSubstitutionStack =
     GlyphSubstitutionStack(
         mem_array_make_elt<GlyphSubstitutionFrame>(i2sz(size), glyph_substitution_frame_empty()),
         size,
@@ -13,7 +13,7 @@ fun sized{n:pos}(size: int(n), maximum: int): GlyphSubstitutionStack =
     )
 
 (* clamp: a frame has a size; a zero one admits no stack, as an exhausted limit does *)
-fun admitted(maximum: int): bool = let
+fn admitted(maximum: int):<> bool = let
     val per = sizeof<GlyphSubstitutionFrame> +sizeof<GlyphSubstitutionFrame>
 in
     if per > 0 then
@@ -37,7 +37,7 @@ typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)]
 }
 
 (* The one gate of a plain depth into the rows: negative or past the last frame is absent. *)
-fun slot{n:nat}(n: int(n), index: int): Slot(n) = let
+fn slot{n:nat}(n: int(n), index: int):<> Slot(n) = let
     val k = airlock_int(index)
 in
     if k < 0 then

@@ -4,23 +4,23 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 
-fun glyph_context_arena_make(maximum: int): GlyphContextArena
-fun glyph_context_arena_dispose(arena: GlyphContextArena): void
-fun glyph_context_arena_reset(arena: &GlyphContextArena >> GlyphContextArena): void
-fun glyph_context_chain_empty(): GlyphContextChain
+fun glyph_context_arena_make(maximum: int):<1> GlyphContextArena
+fun glyph_context_arena_dispose(arena: GlyphContextArena):<1> void
+fun glyph_context_arena_reset(arena: &GlyphContextArena >> GlyphContextArena):<!wrt> void
+fun glyph_context_chain_empty():<> GlyphContextChain
 fun glyph_context_arena_capture(
     arena: &GlyphContextArena >> GlyphContextArena,
     w: !GlyphContextWindow,
     span: GlyphWindowSpan,
     count: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextChainRead
+):<1> GlyphContextChainRead
 fun glyph_context_arena_node(
     arena: !GlyphContextArena,
     chain: GlyphContextChain,
     index: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextNode
+):<1> GlyphContextNode
 (* Reconcile a completed child edit with each active parent's matched sequence.
    Surviving nodes retain their slot, removed nodes disappear, and Multiple's
    new nodes enter immediately after its preserved first node. Never re-filter
@@ -32,4 +32,4 @@ fun glyph_context_arena_rebase{n:nat}(
     meta: GlyphRunMeta,
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextChainRead
+):<1> GlyphContextChainRead

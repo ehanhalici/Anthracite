@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun owned(result: NativeItemShapeRead, token: FontNativeToken): FontNativeRead =
+fn owned(result: NativeItemShapeRead, token: FontNativeToken):<> FontNativeRead =
     case+ result of
     | ~NativeItemShaped(run) => FontNativeShaped(FontNativeRun(run, token))
     | ~NativeItemUnsupported(s) => FontNativeUnsupported(s)
@@ -10,7 +10,7 @@ fun owned(result: NativeItemShapeRead, token: FontNativeToken): FontNativeRead =
     | ~NativeItemTextError(e) => FontNativeTextError(e)
     | ~NativeItemRunError(e) => FontNativeRunError(e)
 
-fun cached{nb:nat}(
+fn cached{nb:nat}(
     cache: !NativeShapeCache,
     dir: !SfntCharMap,
     b: !BufN(nb),
@@ -23,7 +23,7 @@ fun cached{nb:nat}(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead = let
+):<1> FontNativeRead = let
     val+ NativeShapeCache(m, sub, pos, key, plans) = cache
 in
     if ine(key.font, token.font) then
@@ -47,7 +47,7 @@ in
         )
 end
 
-fun borrowed{nb:nat}(
+fn borrowed{nb:nat}(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
     b: !BufN(nb),
@@ -60,7 +60,7 @@ fun borrowed{nb:nat}(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead =
+):<1> FontNativeRead =
     case+ slot of
     | @Some_vt(cache) => let
             val result = cached(
@@ -87,7 +87,7 @@ fun borrowed{nb:nat}(
             FontNativeNoFace()
         end
 
-fun slotted{nb:nat}(
+fn slotted{nb:nat}(
     slot: &Option_vt(NativeShapeCache) >> _,
     dir: !SfntCharMap,
     b: !BufN(nb),
@@ -100,7 +100,7 @@ fun slotted{nb:nat}(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): FontNativeRead =
+):<1> FontNativeRead =
     if ilt(token.font, 0) then
         FontNativeCacheError(@{reason = OtReference(), offset = 0})
     else

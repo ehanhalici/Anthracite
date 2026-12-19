@@ -26,7 +26,7 @@ typedef GlyphPrefix(k:int) = [p:nat | p <= k + 1] @{
 }
 
 (* count slots are filled, the first input of them take part in the input run. *)
-fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
+fn selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -37,7 +37,7 @@ fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_
     count: int(k),
     input: int(p),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPrefix(k) =
+):<1> GlyphPrefix(k) =
     if input < count then
         @{status = WindowReady(), input = input}
     else let
@@ -52,7 +52,7 @@ fun selected_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_
             | LigatureAffinityCapacity() => @{status = WindowCapacity(), input = 0}
     end
 
-fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
+fn input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -64,7 +64,7 @@ fun input_prefix{nb:nat}{n:nat}{gm:nat | gm <= nb}{k,p:nat | p <= k; k <= SZ_MAX
     count: int(k),
     input: int(p),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPrefix(k) =
+):<1> GlyphPrefix(k) =
     if ige(count, maximum) then
         @{status = WindowReady(), input = input}
     else
@@ -95,7 +95,7 @@ fun walk
     at: int(a),
     input: int(p),
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowRows(c) =
+):<1> GlyphWindowRows(c) =
     if node < 0 then
         @{status = WindowReady(), count = at - start, input = input}
     else if ige(at - start, maximum) then

@@ -24,7 +24,7 @@ fun walk{n,k:nat} .<k>. (
     previous: GlyphLinkId,
     parent: GlyphLinkId,
     y: int
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if ieq(cursor, parent) then
         PositionReady()
     else if left = 0 then

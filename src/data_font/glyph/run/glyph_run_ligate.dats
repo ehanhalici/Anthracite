@@ -10,14 +10,14 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
+fn accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
     glyph: natLte(65535)
-): GlyphRunEdit(1) =
+):<1> GlyphRunEdit(1) =
     if count = 1 then
         glyph_run_single(GlyphRun(phase, meta, s), bufn_get32(nodes, 0), glyph)
     else let
@@ -31,14 +31,14 @@ fun accepted{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
             | ~MetaRejected() => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
     end
 
-fun edited{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
+fn edited{n,c:nat | c <= SZ_MAX}{k:pos | 4 * k <= c}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
     glyph: natLte(65535)
-): GlyphRunEdit(1) = let
+):<1> GlyphRunEdit(1) = let
     var mm: GlyphRunMeta = meta
 in
     case+ glyph_run_selection(s, mm, nodes, count) of
@@ -54,14 +54,14 @@ in
 end
 
 (* The count is parsed once against the node table: 1 <= count and 4*count <= capacity, else GlyphNode. *)
-fun parsed{n,c:nat}(
+fn parsed{n,c:nat}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     nodes: !BufN(c),
     count: int,
     glyph: natLte(65535)
-): GlyphRunEdit(1) = let
+):<1> GlyphRunEdit(1) = let
     val k = airlock_int(count)
 in
     if k >= 1 then (

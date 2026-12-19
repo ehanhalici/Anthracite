@@ -90,4 +90,4 @@ typedef GlyphPositionLookupGraphEvent = @{
 fun glyph_position_lookup_graph_row_start{k,l,w,c:nat | k < l}(
     pf: MUL(l, w, c) | k: int(k),
     w: int(w)
-): [o:nat | o + w <= c] int(o)
+):<> [o:nat | o + w <= c] int(o)

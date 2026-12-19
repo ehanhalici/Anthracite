@@ -18,20 +18,20 @@ typedef GlyphMarkParent = @{
     node = GlyphLinkId
 }
 
-fun glyph_position_is_mark{gm:nat}(metadata: !GlyphMetadataOf(gm), core: &GlyphCore): bool
-fun glyph_position_mark_flags(flags: OtLookupFlags): OtLookupFlags
+fun glyph_position_is_mark{gm:nat}(metadata: !GlyphMetadataOf(gm), core: &GlyphCore):<> bool
+fun glyph_position_mark_flags(flags: OtLookupFlags):<> OtLookupFlags
 fun glyph_position_mark_cross{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n)
-): GlyphCoordinate
+):<1> GlyphCoordinate
 fun glyph_position_mark_affinity{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: GlyphNode(n),
     parent: GlyphNode(n)
-): bool
+):<1> bool
 (* The component index of the mark within the ligature base of count components: the last one by default, -1 when the
    base has no components or the stored component is negative (rejected with a log line). *)
 fun glyph_position_mark_component{n,c:nat}(
@@ -40,13 +40,13 @@ fun glyph_position_mark_component{n,c:nat}(
     node: GlyphNode(n),
     parent: GlyphNode(n),
     count: int(c)
-): [r:int | r >= ~1; r < c] int(r)
+):<1> [r:int | r >= ~1; r < c] int(r)
 fun glyph_position_mark_base_accept{n:nat}{gm:nat}(
     metadata: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     core: &GlyphCore,
     previous: GlyphLink(n)
-): bool
+):<1> bool
 fun glyph_position_mark_matrix_step{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !GposMarkMatrixOf(kind, m),
@@ -57,7 +57,7 @@ fun glyph_position_mark_matrix_step{nb:nat}{m:nat | m <= nb}{n:nat}{kind:int}{gm
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n),
     parent: GlyphLinkId
-): GlyphMarkStep
+):<1> GlyphMarkStep
 fun glyph_position_mark_ligature_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposMarkLigatureOf(m),
@@ -67,4 +67,4 @@ fun glyph_position_mark_ligature_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     cache: !GlyphPositionCache(n),
     node: GlyphNode(n),
     parent: GlyphLinkId
-): GlyphMarkStep
+):<1> GlyphMarkStep

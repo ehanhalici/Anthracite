@@ -42,7 +42,7 @@ implement glyph_position_empty() =
     }
 
 (* clamp: a row has a size; a zero one holds no rows, as an exhausted limit does *)
-fun rows_fit(count: int): bool = let
+fn rows_fit(count: int):<> bool = let
     val bytes = sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>
 in
     if bytes > 0 then

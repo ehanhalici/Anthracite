@@ -33,7 +33,7 @@ fun check{gp:nat}{n,f:nat | f <= n}{gm:nat} .<f>. (
     t: !OtPositionGraphEntries(gp, n, n),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
-): GlyphPositionStatus = let
+):<1> GlyphPositionStatus = let
     val+ OtPositionGraphEntries(pf, gc | rows, n, filled) = t
 in
     if left = 0 then

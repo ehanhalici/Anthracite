@@ -69,7 +69,7 @@ fun glyph_component_read{c,o,l,p,g:nat | o + l <= c; o + l <= SZ_MAX; p <= l}(
     l: int(l),
     p: int(p),
     glyphs: int(g)
-): ComponentReadOf(p, l)
-fun glyph_identity(): GlyphTransform
-fun glyph_matrix_point(matrix: GlyphMatrix, x: double, y: double): @(double, double)
-fun glyph_component_transform(parent: GlyphTransform, child: GlyphComponent): GlyphTransform
+):<1> ComponentReadOf(p, l)
+fun glyph_identity():<> GlyphTransform
+fun glyph_matrix_point(matrix: GlyphMatrix, x: double, y: double):<> @(double, double)
+fun glyph_component_transform(parent: GlyphTransform, child: GlyphComponent):<> GlyphTransform

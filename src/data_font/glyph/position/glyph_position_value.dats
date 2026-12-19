@@ -13,14 +13,14 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 
-fun field{nb:nat}(
+fn field{nb:nat}(
     b: !BufN(nb),
     units: int,
     ppem: int,
     design: int,
     device: OtAdjustment,
     old: int
-): GlyphCoordinate = let
+):<1> GlyphCoordinate = let
     val sample = ot_adjustment_sample_n(b, device, ppem)
 in
     case+ sample.kind of

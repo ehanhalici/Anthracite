@@ -23,14 +23,14 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun adopted{n:nat}{gm:nat}(
+fn adopted{n:nat}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     selection: GlyphSelection,
     node: GlyphNode(n),
     v: GlyphNeighbor
-): GlyphMarkParent = let
+):<1> GlyphMarkParent = let
     var vcore: GlyphCore = v.core
 in
     case+ glyph_storage_node(s, v.node) of

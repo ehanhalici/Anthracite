@@ -2,11 +2,11 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun after{k,i:nat | i < k; i < SZ_MAX}(
+fn after{k,i:nat | i < k; i < SZ_MAX}(
     bidi: !BidiDocumentOf(k),
     index: int(i),
     current: ArabicBoundary
-): ArabicBoundary =
+):<1> ArabicBoundary =
     if ige(index + 1, bidi_document_paragraph_end_at(bidi, index)) then
         BoundaryNone()
     else
@@ -20,7 +20,7 @@ fun walk{k,m,n:nat | m < n; m <= k; n <= SZ_MAX} .<m>. (
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n),
     current: ArabicBoundary
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

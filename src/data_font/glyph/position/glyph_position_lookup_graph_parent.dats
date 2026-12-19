@@ -3,14 +3,14 @@
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "data_font/opentype/position/gpos_mark_ligature.sats"
 
-fun accepted{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn accepted{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     core: &GlyphCore,
     previous: GlyphLink(n)
-): bool =
+):<1> bool =
     case+ p of
     | PositionPayloadBase(t) =>
         glyph_position_mark_base_accept(m, s, core, previous)
@@ -35,7 +35,7 @@ fun walk{nb:nat}{m:nat | m <= nb}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
     node: GlyphLink(n),
     parents: !GlyphPositionParents(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphMarkParent =
+):<1> GlyphMarkParent =
     if node < 0 then
         @{status = PositionReady(), node = ~1}
     else if left = 0 then
@@ -70,7 +70,7 @@ fun walk{nb:nat}{m:nat | m <= nb}{n,r:nat}{gm:nat | gm <= nb} .<r>. (
                 end
             end
 
-fun required{m:nat}(p: !OtPositionPayloadOf(m)): bool =
+fn required{m:nat}(p: !OtPositionPayloadOf(m)):<> bool =
     case+ p of
     | PositionPayloadBase(t) => true
     | PositionPayloadLigature(t) => true

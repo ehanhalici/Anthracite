@@ -24,16 +24,16 @@ fun glyph_position_cursive_main(
     c: GlyphPosition,
     exit: GlyphAnchorOffset,
     entry: GlyphAnchorOffset
-): GlyphCursiveChange
-fun glyph_position_cursive_detached(p: GlyphPosition): GlyphPosition
-fun glyph_position_cursive_attached(p: GlyphPosition, parent: GlyphLinkId, y: int): GlyphPosition
+):<1> GlyphCursiveChange
+fun glyph_position_cursive_detached(p: GlyphPosition):<> GlyphPosition
+fun glyph_position_cursive_attached(p: GlyphPosition, parent: GlyphLinkId, y: int):<> GlyphPosition
 fun glyph_position_cursive_reverse{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     c: !GlyphPositionCache(n),
     child: GlyphNode(n),
     parent: GlyphNode(n)
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_cursive_connect{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -42,7 +42,7 @@ fun glyph_position_cursive_connect{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n),
     delta: GlyphAnchorOffset
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_cursive_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposCursiveOf(m),
@@ -54,4 +54,4 @@ fun glyph_position_cursive_step{nb:nat}{m:nat | m <= nb}{n:nat}(
     d: GlyphPositionDirection,
     first: GlyphNode(n),
     second: GlyphNode(n)
-): GlyphCursiveStep
+):<1> GlyphCursiveStep

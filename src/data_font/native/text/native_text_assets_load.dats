@@ -2,13 +2,13 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun load(files: &AssetFiles >> _): NativeTextAssetsRead =
+fn load(files: &AssetFiles >> _):<1> NativeTextAssetsRead =
     case+ native_text_shape_assets(files) of
     | ~NativeShapeAssetsRejected(e) => NativeAssetsRejected(e)
     | ~NativeShapeAssetsAccepted(data) => native_text_asset_base(files, data)
 
 (* The kinds in the order of the requests (and of the answers). *)
-fun kind_at(i: int): NativeAssetKind =
+fn kind_at(i: int):<> NativeAssetKind =
     case+ i of
     | 0 => AssetGrapheme()
     | 1 => AssetCategory()
@@ -29,7 +29,7 @@ fun needs_from{k:nat | k <= NATIVE_ASSET_FILES} .<NATIVE_ASSET_FILES-k>. (
     location: NativeAssetLocation,
     k: int(k),
     acc: Needs(nk_file, k)
-): Needs(nk_file, NATIVE_ASSET_FILES) =
+):<1> Needs(nk_file, NATIVE_ASSET_FILES) =
     if k >= NATIVE_ASSET_FILES then
         needs_reverse(acc)
     else let
@@ -44,7 +44,7 @@ implement native_text_assets_needs(location) = needs_from(location, 0, NeedsNil(
 
 (* A file the door could not give: missing (~1, as the reader reported it), too large (~2),
    otherwise a failed read (0; the reader reported the short count). *)
-fun text_result(r: FileRead): TextFileResult =
+fn text_result(r: FileRead):<> TextFileResult =
     case+ r of
     | ~FileBytes(b) => TextFile(b)
     | ~FileMissing() => TextFileError(~1)
@@ -63,13 +63,13 @@ fun files_from{n,a,i:nat | i + n == NATIVE_ASSET_FILES} .<n>. (
     xs: Answers(nk_file, n),
     i: int(i),
     acc: AssetFilesOf(a)
-): AssetFiles =
+):<1> AssetFiles =
     case+ xs of
     | ~AnswersNil() => acc
     | ~AnswersCons(a, rest) =>
         files_from(rest, i + 1, AssetFilesCons(kind_at(i), text_result(answer_file(a)), acc))
 
-fun files_free{n:nat} .<n>. (xs: AssetFilesOf(n)): void =
+fun files_free{n:nat} .<n>. (xs: AssetFilesOf(n)):<1> void =
     case+ xs of
     | ~AssetFilesNil() => ()
     | ~AssetFilesCons(k, r, rest) => let

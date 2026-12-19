@@ -14,7 +14,7 @@ fun glyph_nominal_read(
     text: !ScalarText,
     font: int,
     mask: uint
-): GlyphRunCreated
+):<1> GlyphRunCreated
 (* Owner bridge: info was validated against these immutable face bytes. *)
 fun glyph_nominal_read_bytes{nb:nat}(
     dir: !SfntCharMap,
@@ -24,4 +24,4 @@ fun glyph_nominal_read_bytes{nb:nat}(
     text: !ScalarText,
     font: int,
     mask: uint
-): GlyphRunCreated
+):<1> GlyphRunCreated

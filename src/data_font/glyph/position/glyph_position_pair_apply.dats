@@ -12,7 +12,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_pair_work.sats"
 
-fun change{nb:nat}{n:nat}(
+fn change{nb:nat}{n:nat}(
     b: !BufN(nb),
     scale: GlyphScale,
     cache: !GlyphPositionCache(n),
@@ -20,7 +20,7 @@ fun change{nb:nat}{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n),
     next: GlyphLinkId
-): GlyphPairStep = let
+):<1> GlyphPairStep = let
     val a = glyph_position_value(b, scale, query.first, glyph_position_cache_get(cache, first))
     val c = glyph_position_value(b, scale, query.second, glyph_position_cache_get(cache, second))
     val status =

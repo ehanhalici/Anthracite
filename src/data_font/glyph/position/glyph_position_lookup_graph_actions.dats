@@ -2,16 +2,16 @@
 #include "foundation/arith_strict.hats"
 
 (* clamp: a stack of SZ_MAX frames cannot be held in memory; the depth stops there *)
-fun deeper(depth: Sz): Sz = if depth < SZ_MAX_VALUE then depth + 1 else depth
+fn deeper(depth: Sz):<> Sz = if depth < SZ_MAX_VALUE then depth + 1 else depth
 
-fun pushed{i:nat | i < 65535}(
+fn pushed{i:nat | i < 65535}(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     index: int(i),
     lookup: int,
     node: GlyphLinkId
-): GlyphPositionLookupGraphEvent =
+):<!wrt> GlyphPositionLookupGraphEvent =
     if not(glyph_position_lookup_graph_stack_set(
         stack,
         depth,
@@ -33,14 +33,14 @@ fun pushed{i:nat | i < 65535}(
             glyph_position_lookup_graph_event_fault(PositionReference())
     end
 
-fun push{i:nat | i < 65535}(
+fn push{i:nat | i < 65535}(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     index: int(i),
     lookup: int,
     node: GlyphLinkId
-): GlyphPositionLookupGraphEvent =
+):<1> GlyphPositionLookupGraphEvent =
     if node < 0 then
         glyph_position_lookup_graph_event_fault(PositionReference())
     else let
@@ -52,12 +52,12 @@ fun push{i:nat | i < 65535}(
             pushed(stack, depth, frame, index, lookup, node)
     end
 
-fun spent(
+fn spent(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame
-): GlyphPositionLookupGraphEvent =
+):<!wrt> GlyphPositionLookupGraphEvent =
     glyph_position_lookup_graph_event_done(
         stack,
         map,
@@ -65,7 +65,7 @@ fun spent(
         @{status = PositionReady(), next = frame.next, matched = frame.matched}
     )
 
-fun acted{nb:nat}{n,i:nat | i < n}(
+fn acted{nb:nat}{n,i:nat | i < n}(
     b: !BufN(nb),
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
@@ -73,7 +73,7 @@ fun acted{nb:nat}{n,i:nat | i < n}(
     frame: GlyphPositionLookupGraphFrame,
     context: OtContextMatchOf(2, n),
     index: int(i)
-): GlyphPositionLookupGraphEvent =
+):<1> GlyphPositionLookupGraphEvent =
     case+ ot_context_action_n(b, context, index) of
     | ~ContextActionOutside() => glyph_position_lookup_graph_event_fault(PositionReference())
     | ~ContextActionFound(action) => let
@@ -84,13 +84,13 @@ fun acted{nb:nat}{n,i:nat | i < n}(
         end
 
 (* The frame's action cursor against the opened match's action count: a spent cursor advances. *)
-fun stepped{nb:nat}(
+fn stepped{nb:nat}(
     b: !BufN(nb),
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame
-): GlyphPositionLookupGraphEvent = let
+):<1> GlyphPositionLookupGraphEvent = let
     val context = frame.context
     and index = frame.action
 in

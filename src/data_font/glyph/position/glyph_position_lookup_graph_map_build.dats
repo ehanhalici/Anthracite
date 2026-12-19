@@ -5,14 +5,14 @@ typedef GraphCount(w:int) = GlyphPositionLookupGraphCount(w)
 
 (* The kept node goes to slot rank of its row (rank is the count of kept nodes so far); a row that is full is
    reported (false), never written. *)
-fun ranking{c,w,o,i:nat | o + w <= c; i < w}{la,lb:addr}(
+fn ranking{c,w,o,i:nat | o + w <= c; i < w}{la,lb:addr}(
     nodes: !arrayptr(GlyphLinkId, la, c),
     ranks: !arrayptr(GraphRank(w), lb, c),
     o: int(o),
     wd: int(w),
     at: int(i),
     rank: &GraphCount(w) >> _
-): bool = let
+):<!wrt> bool = let
     val current = rank
 in
     if current >= wd then
@@ -26,7 +26,7 @@ in
     end
 end
 
-fun marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <= nb}(
+fn marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -37,7 +37,7 @@ fun marked{nb:nat}{n,w,o,c,i:nat | o + w <= c; i < n}{la,lb:addr}{gm:nat | gm <=
     wd: int(w),
     at: int(i),
     rank: &GraphCount(w) >> _
-): bool =
+):<1> bool =
     if at >= wd then
         false
     else let
@@ -66,7 +66,7 @@ fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>
     wd: int(w),
     node: GlyphLink(n),
     rank: &GraphCount(w) >> _
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if node < 0 then
         PositionReady()
     else if left = 0 then
@@ -83,7 +83,7 @@ fun walk{nb:nat}{n,k,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb} .<k>
                     PositionReference()
             end
 
-fun walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(
+fn walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -94,7 +94,7 @@ fun walked{nb:nat}{n,w,o,c:nat | o + w <= c}{la,lb:addr}{gm:nat | gm <= nb}(
     o: int(o),
     wd: int(w),
     rank: &GraphCount(w) >> _
-): GlyphPositionStatus = let
+):<1> GlyphPositionStatus = let
     val live = meta.live
 in
     case+ glyph_storage_link(s, meta.head) of
@@ -124,7 +124,7 @@ fun tables
     ranks: !arrayptr(GraphRank(w), lb, c),
     counts: !arrayptr(GraphCount(w), ld, l),
     wd: int(w)
-): GlyphPositionStatus = let
+):<1> GlyphPositionStatus = let
     val+ OtPositionGraphEntries(pfe, gc | rows, k, filled) = t
 in
     if index = k then
@@ -152,7 +152,7 @@ in
     end
 end
 
-fun built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
+fn built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <= nb}(
     pf: MUL(l, w, c) | k: int(k),
     b: !BufN(nb),
     t: !OtPositionGraphEntries(gp, k, k),
@@ -164,7 +164,7 @@ fun built{nb:nat}{gp:nat | gp <= nb}{n,k,l,w,c:nat}{la,lb,ld:addr}{gm:nat | gm <
     counts: !arrayptr(GraphCount(w), ld, l),
     l: int(l),
     wd: int(w)
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if k <= l then
         tables(pf | 0, b, t, md, s, meta, nodes, ranks, counts, wd)
     else

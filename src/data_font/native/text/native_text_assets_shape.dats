@@ -2,12 +2,12 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun joining(
+fn joining(
     files: &AssetFiles >> _,
     db: UnicodeDb,
     c: PropertyMap(6),
     i: PropertyMap(8)
-): NativeShapeAssetsRead = let
+):<1> NativeShapeAssetsRead = let
     val path = AssetJoining()
     val result = property_load(asset_take(files, path), JoiningProperty())
 in
@@ -22,7 +22,11 @@ in
         end
 end
 
-fun ignored(files: &AssetFiles >> _, db: UnicodeDb, c: PropertyMap(6)): NativeShapeAssetsRead = let
+fn ignored(
+    files: &AssetFiles >> _,
+    db: UnicodeDb,
+    c: PropertyMap(6)
+):<1> NativeShapeAssetsRead = let
     val path = AssetIgnorable()
     val result = property_load(asset_take(files, path), IgnorableProperty())
 in
@@ -36,7 +40,7 @@ in
         end
 end
 
-fun category(files: &AssetFiles >> _, db: UnicodeDb): NativeShapeAssetsRead = let
+fn category(files: &AssetFiles >> _, db: UnicodeDb):<1> NativeShapeAssetsRead = let
     val path = AssetCategory()
     val result = property_load(asset_take(files, path), CategoryProperty())
 in

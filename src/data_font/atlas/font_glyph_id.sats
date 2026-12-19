@@ -25,4 +25,4 @@ fun font_glyph_id(
     style: FaceStyle,
     glyph: int,
     g: &gmet >> _
-): FontGlyphStatus
+):<1> FontGlyphStatus

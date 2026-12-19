@@ -16,4 +16,4 @@ fun glyph_position_schedule_apply_bound{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:na
     m: !GlyphMetadataOf(gm),
     p: GlyphPositioned(0),
     direction: GlyphPositionDirection
-): GlyphPositionStageResult
+):<1> GlyphPositionStageResult

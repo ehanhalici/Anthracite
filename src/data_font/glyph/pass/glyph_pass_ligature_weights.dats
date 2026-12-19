@@ -14,14 +14,14 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun components(core: &GlyphCore): int =
+fun components(core: &GlyphCore):<!ntm> int =
     case+ core.association of
     | LigatureOwner() => core.components
     | Unassociated() => 1
     | LigatureMark() => 1
     | LigatureForward() => 1
 
-fun weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: int): int =
+fn weight{gm:nat}(m: !GlyphMetadataOf(gm), core: &GlyphCore, i: int):<1> int =
     if ieq(i, 0) then
         components(core)
     else let
@@ -43,7 +43,7 @@ fun walk{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k}{gm:nat} .<l>. (
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let

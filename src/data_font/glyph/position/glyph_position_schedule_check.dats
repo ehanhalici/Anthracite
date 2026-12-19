@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_schedule_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun global(selection: GlyphSelection): bool =
+fn global(selection: GlyphSelection):<> bool =
     case+ selection.kind of
     | GlyphAll() => true
     | GlyphMasked() => false
@@ -12,7 +12,7 @@ fun rows{q,n:nat | n <= q} .<n>. (
     count: int(q),
     s: !OtShapeSchedule(2, q),
     total: int
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let

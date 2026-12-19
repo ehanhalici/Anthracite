@@ -14,7 +14,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun owner_id(core: &GlyphCore, node: Nat): GlyphLinkId =
+fn owner_id(core: &GlyphCore, node: Nat):<> GlyphLinkId =
     case+ core.association of
     | LigatureOwner() => node
     | Unassociated() => ~1
@@ -32,7 +32,7 @@ fun skipped{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     node: GlyphLink(n),
     owner: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureAffinity =
+):<1> GlyphLigatureAffinity =
     if node < 0 then
         LigatureIncompatible()
     else let

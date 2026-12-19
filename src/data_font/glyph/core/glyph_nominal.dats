@@ -13,7 +13,7 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_font/glyph/core/glyph_nominal.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
 
-fun populate{nb:nat}{k:nat | k <= SZ_MAX}(
+fn populate{nb:nat}{k:nat | k <= SZ_MAX}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -22,7 +22,7 @@ fun populate{nb:nat}{k:nat | k <= SZ_MAX}(
     run: GlyphRun(0),
     mask: uint,
     count: int(k)
-): GlyphRunCreated = let
+):<1> GlyphRunCreated = let
     val+ ~GlyphRun(phase, meta, s) = run
     var m: GlyphRunMeta = meta
 in

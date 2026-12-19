@@ -15,8 +15,10 @@ fun glyph_position_lookup_workspace_make{n,w,l:nat}(
     used: int(w),
     lookups: int(l),
     capacity: GlyphPositionLookupGraphCapacity
-): GlyphPositionLookupWorkspace(n)
-fun glyph_position_lookup_workspace_dispose{n:nat}(workspace: GlyphPositionLookupWorkspace(n)): void
+):<1> GlyphPositionLookupWorkspace(n)
+fun glyph_position_lookup_workspace_dispose{n:nat}(
+    workspace: GlyphPositionLookupWorkspace(n)
+):<1> void
 fun glyph_position_lookup_workspace_prepare{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
@@ -25,7 +27,7 @@ fun glyph_position_lookup_workspace_prepare{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm
     meta: &GlyphRunMeta,
     selection: GlyphSelection,
     workspace: !GlyphPositionLookupWorkspace(n)
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_lookup_workspace_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
@@ -40,8 +42,8 @@ fun glyph_position_lookup_workspace_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:na
     workspace: !GlyphPositionLookupWorkspace(n),
     remaining: &WorkLeft >> WorkLeft,
     matches: &Sz >> Sz
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_lookup_workspace_commit{n:nat}(
     workspace: !GlyphPositionLookupWorkspace(n),
     s: !GlyphStorage(n)
-): void
+):<!wrt> void

@@ -7,4 +7,4 @@ fun font_source_grapheme_query(
     b: !Buf,
     length: int,
     offset: int
-): Option_vt(SourceBoundaries)
+):<1> Option_vt(SourceBoundaries)

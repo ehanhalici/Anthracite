@@ -17,15 +17,15 @@ fun native_shape_sub_cache{nb,k:nat}(
     info: SfntInfo,
     m: !GlyphMetadataOf(k),
     font: int
-): NativeSubRead(nb)
+):<1> NativeSubRead(nb)
 fun native_shape_pos_cache{nb,k:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     m: !GlyphMetadataOf(k),
     font: int
-): NativePosRead(nb)
-fun native_shape_sub_dispose{m:nat}(t: NativeSubstitutionOf(m)): void
-fun native_shape_pos_dispose{m:nat}(t: NativePositioningOf(m)): void
+):<1> NativePosRead(nb)
+fun native_shape_sub_dispose{m:nat}(t: NativeSubstitutionOf(m)):<1> void
+fun native_shape_pos_dispose{m:nat}(t: NativePositioningOf(m)):<1> void
 (* The cache was parsed from the first m bytes of its image: a plan is parsed with an image of nb >= m bytes
    only, the one comparison of a plan parse (native_shape_plan_parse), after which every span of the layout
    tables is a proven read. *)
@@ -33,25 +33,25 @@ fun native_shape_sub_plan{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativeSubstitutionOf(m),
     info: NativePlanInfo
-): NativeSubPlanRead
+):<1> NativeSubPlanRead
 fun native_shape_pos_plan{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativePositioningOf(m),
     info: NativePlanInfo
-): NativePosPlanRead
+):<1> NativePosPlanRead
 (* The log of a cache read with an image shorter than the one it was parsed from (shaping call and plan parse
    share it). *)
-fun native_shape_image_refused(): void
-fun native_shape_sub_plan_dispose(t: NativeSubPlan): void
-fun native_shape_pos_plan_dispose(t: NativePosPlan): void
-fun native_shape_direction(r: OtShapeRequest): GlyphPositionDirection
-fun native_shape_error(reason: NativeShapeFailure): NativeShapeError
+fun native_shape_image_refused():<1> void
+fun native_shape_sub_plan_dispose(t: NativeSubPlan):<1> void
+fun native_shape_pos_plan_dispose(t: NativePosPlan):<1> void
+fun native_shape_direction(r: OtShapeRequest):<> GlyphPositionDirection
+fun native_shape_error(reason: NativeShapeFailure):<> NativeShapeError
 fun native_shape_prepare(
     data: !NativeShapeData,
     plan: !NativeShapePlan,
     context: ArabicContext,
     run: GlyphRun(0)
-): GlyphRun(1)
+):<1> GlyphRun(1)
 (* The cache was parsed from the first m bytes of its image (its metadata from the first k <= m): the
    caller proved m <= nb, so the stages below make no comparison. *)
 fun native_shape_substitute{nb,m,k:nat | k <= m; m <= nb}(
@@ -60,14 +60,14 @@ fun native_shape_substitute{nb,m,k:nat | k <= m; m <= nb}(
     sub: &NativeSubstitutionOf(m) >> NativeSubstitutionOf(m),
     plan: !NativeShapePlan,
     run: GlyphRun(1)
-): GlyphSubstitutionStageResult
+):<1> GlyphSubstitutionStageResult
 fun native_shape_position{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(k),
     pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
-): GlyphPositionStageResult
+):<1> GlyphPositionStageResult
 fun native_shape_positioned{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
@@ -76,7 +76,7 @@ fun native_shape_positioned{nb,m,k:nat | k <= m; m <= nb}(
     plan: !NativeShapePlan,
     run: GlyphRun(1),
     scale: NativeShapeScale
-): NativeShapeRead
+):<1> NativeShapeRead
 
 datavtype NativeShapeCleared =
       NativeShapeClearDone of GlyphPositioned(0)
@@ -85,5 +85,5 @@ datavtype NativeShapeCleared =
 fun native_shape_clear_advances{k:nat}(
     md: !GlyphMetadataOf(k),
     p: GlyphPositioned(0)
-): NativeShapeCleared
-fun native_shape_profile_equal(a: OtShapeProfile, b: OtShapeProfile): bool
+):<1> NativeShapeCleared
+fun native_shape_profile_equal(a: OtShapeProfile, b: OtShapeProfile):<> bool

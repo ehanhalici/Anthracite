@@ -17,7 +17,7 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 
-fun apply{nb:nat}{n:nat}(
+fn apply{nb:nat}{n:nat}(
     b: !BufN(nb),
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -28,7 +28,7 @@ fun apply{nb:nat}{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n),
     query: GposCursivePair
-): GlyphCursiveStep = let
+):<1> GlyphCursiveStep = let
     val exit = glyph_position_anchor_sample(b, scale, query.exit.anchor)
     and entry = glyph_position_anchor_sample(b, scale, query.entry.anchor)
     val delta = glyph_position_anchor_delta(b, scale, query.exit.anchor, query.entry.anchor)

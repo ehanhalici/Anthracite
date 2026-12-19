@@ -102,7 +102,7 @@ fun clone_rows{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     count: int(n),
     copy: GlyphPropertyRows(n, i),
     at: int(i)
-): GlyphPropertyRows(n, n) =
+):<!wrt> GlyphPropertyRows(n, n) =
     if at >= count then
         copy
     else

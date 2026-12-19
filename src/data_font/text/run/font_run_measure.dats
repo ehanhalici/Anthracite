@@ -19,15 +19,15 @@ typedef RunBounds = @{
     maxY = llint
 }
 
-fun bounded(low: llint, high: llint): bool = low >= ~2147483648LL andalso high <= 2147483647LL
+fn bounded(low: llint, high: llint):<> bool = low >= ~2147483648LL andalso high <= 2147483647LL
 
-fun limits(d: GlyphPositionDirection, b: RunBounds): bool =
+fn limits(d: GlyphPositionDirection, b: RunBounds):<> bool =
     case+ d of
     | PositionLTR() => bounded(b.minX, b.maxX) andalso bounded(b.minY, b.maxY)
     | PositionRTL() =>
         bounded(b.x - b.maxX, b.x - b.minX) andalso bounded(b.y - b.maxY, b.y - b.minY)
 
-fun advance(b: RunBounds, p: GlyphPosition): RunBounds = let
+fn advance(b: RunBounds, p: GlyphPosition):<> RunBounds = let
     val x = b.x + g0int2int_int_llint(p.xAdvance)
     and y = b.y + g0int2int_int_llint(p.yAdvance)
 in
@@ -41,7 +41,7 @@ in
     }
 end
 
-fun finish(d: GlyphPositionDirection, b: RunBounds): FontRunExtent =
+fn finish(d: GlyphPositionDirection, b: RunBounds):<1> FontRunExtent =
     if not(limits(d, b)) then
         @{status = FontRunOverflow(), xAdvance = 0, yAdvance = 0}
     else
@@ -52,7 +52,7 @@ fun sum{n:nat} .<n>. (
     p: !GlyphPositioned(1),
     node: int,
     b: RunBounds
-): FontRunExtent =
+):<1> FontRunExtent =
     if left = 0 then (
         if ieq(node, ~1) then
             finish(glyph_position_direction(p), b)

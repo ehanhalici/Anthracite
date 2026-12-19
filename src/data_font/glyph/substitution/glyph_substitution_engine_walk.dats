@@ -1,10 +1,10 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-fun invariant(): GlyphSubstitutionCounts =
+fn invariant():<> GlyphSubstitutionCounts =
     @{status = GlyphPassReference(), visited = 0, matches = 0}
 
 (* A chain-context lookup no subtable of which opens at the glyph leaves it unchanged: no frame. *)
-fun visit{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
+fn visit{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
@@ -16,7 +16,7 @@ fun visit{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     before: GlyphView,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent =
+):<1> GlyphSubstitutionEvent =
     if glyph_substitution_context_closed(b, entries, lookup, before) then
         glyph_substitution_event_done(0, before.links.next, false)
     else
@@ -38,7 +38,7 @@ fun walk{nb,im,en:nat | im <= nb}{n,live:nat | n <= live}{gm:nat | gm <= nb} .<n
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft,
     matches: Sz
-): GlyphSubstitutionCounts =
+):<1> GlyphSubstitutionCounts =
     if ieq(node, ~1) then
         @{status = GlyphPassApplied(), visited = live - left, matches = matches}
     else if left = 0 then

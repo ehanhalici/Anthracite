@@ -6,7 +6,7 @@ staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
 (* A run list that does not end at -1 within meta.live hops, or names a node outside the run, is reported as false. *)
-fun mark(kind: GdefGlyphKind): bool =
+fn mark(kind: GdefGlyphKind):<> bool =
     case+ kind of
     | GlyphMark() => true
     | GlyphBase() => false
@@ -14,7 +14,7 @@ fun mark(kind: GdefGlyphKind): bool =
     | GlyphComponent() => false
     | GlyphUnclassified() => false
 
-fun cleared{k:nat}(m: !GlyphMetadataOf(k), core: &GlyphCore, p: GlyphPosition): GlyphPosition = let
+fn cleared{k:nat}(m: !GlyphMetadataOf(k), core: &GlyphCore, p: GlyphPosition):<> GlyphPosition = let
     val property = glyph_metadata_core_property_of(m, core)
 in
     if core.ignorable then
@@ -49,7 +49,7 @@ fun walk{n,k,g:nat} .<k>. (
     meta: &GlyphRunMeta,
     m: !GlyphMetadataOf(g),
     node: GlyphLink(n)
-): bool =
+):<1> bool =
     if left = 0 then
         node < 0
     else
@@ -64,18 +64,18 @@ fun walk{n,k,g:nat} .<k>. (
                 walk(left - 1, s, meta, m, links.next)
             end
 
-fun walk_live{n,g:nat}(
+fn walk_live{n,g:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     m: !GlyphMetadataOf(g),
     node: GlyphLink(n)
-): bool = let
+):<1> bool = let
     val live = meta.live
 in
     walk(live, s, meta, m, node)
 end
 
-fun started{n,g:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, m: !GlyphMetadataOf(g)): bool =
+fn started{n,g:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, m: !GlyphMetadataOf(g)):<1> bool =
     case+ glyph_storage_link(s, meta.head) of
     | @{at = false, done = true, node = _} => walk_live(s, meta, m, ~1)
     | @{at = true, done = _, node = first} => walk_live(s, meta, m, first)

@@ -22,4 +22,4 @@ fun decode_simple{n,o,l,c:nat | 10 <= l; o + l <= n; 1 <= c; c <= 32767}(
     yy: double,
     xy: double,
     yx: double
-): void
+):<1> void

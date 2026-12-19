@@ -17,10 +17,10 @@ typedef GraphCount(w:int) = GlyphPositionLookupGraphCount(w)
 
 (* The fill of a new rank cell: 0 (rank 0, the value every cell held before ranks were bounded by w) whenever a cell
    exists; with no nodes (w = 0) there are no cells and the fill is only the "not kept" value -1 the type admits. *)
-fun rank_fill{w:nat}(w: int(w)): GraphRank(w) = if w > 0 then 0 else ~1
+fn rank_fill{w:nat}(w: int(w)):<> GraphRank(w) = if w > 0 then 0 else ~1
 
 (* No lookups and no nodes: every access is reported as outside the map. *)
-fun empty(): GlyphPositionLookupGraphMap = let
+fn empty():<1> GlyphPositionLookupGraphMap = let
     prval pf = mul_make{0,0}()
 in
     GraphMapOf(
@@ -34,7 +34,7 @@ in
 end
 
 (* The cell count must be the product, so a capacity the caller computed differently is rejected as an empty map. *)
-fun sized{l,w:nat}(lookups: int(l), used: int(w), cells: int): GlyphPositionLookupGraphMap = let
+fn sized{l,w:nat}(lookups: int(l), used: int(w), cells: int):<1> GlyphPositionLookupGraphMap = let
     prval pf = mul_make{l,w}()
     prval () = mul_nat_nat_nat(pf)
     val product = lookups * used
@@ -78,14 +78,14 @@ end
 
 (* The kept node at sequence s of rank r in the row at o: the row holds count kept nodes of its w, so every
    index below is inside the cells and every word read has its stored range. *)
-fun sequenced{c,w,o,r,n:nat | o + w <= c; r < n; n <= w}{la:addr}(
+fn sequenced{c,w,o,r,n:nat | o + w <= c; r < n; n <= w}{la:addr}(
     nodes: !arrayptr(GlyphLinkId, la, c),
     o: int(o),
     wd: int(w),
     r: int(r),
     n: int(n),
     sequence: int
-): GlyphLinkId = let
+):<> GlyphLinkId = let
     val s = airlock_int(sequence)
 in
     if s < 0 then
@@ -103,7 +103,7 @@ typedef Row(l:int) = [b:bool][k:int | (b && k >= 0 && k < l) || (~b && k == 0)] 
 }
 
 (* The one gate of a plain lookup id into the rows: negative or past the last row is absent. *)
-fun row{l:nat}(l: int(l), lookup: int): Row(l) = let
+fn row{l:nat}(l: int(l), lookup: int):<> Row(l) = let
     val k = airlock_int(lookup)
 in
     if k < 0 then
@@ -114,7 +114,7 @@ in
         @{present = false, at = 0}
 end
 
-fun looked{l,w,c:nat}{la,lb,ld:addr}(
+fn looked{l,w,c:nat}{la,lb,ld:addr}(
     pf: MUL(l, w, c) | nodes: !arrayptr(GlyphLinkId, la, c),
     ranks: !arrayptr(GraphRank(w), lb, c),
     counts: !arrayptr(GraphCount(w), ld, l),
@@ -123,7 +123,7 @@ fun looked{l,w,c:nat}{la,lb,ld:addr}(
     w: int(w),
     n: GlyphLinkId,
     sequence: int
-): GlyphLinkId = let
+):<> GlyphLinkId = let
     val r = row(l, lookup)
 in
     if not(r.present) then
@@ -157,11 +157,11 @@ in
 end
 
 (* The cell of (lookup,node), or ~1 when either is outside the map. *)
-fun celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
+fn celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
     pf: MUL(l, w, c) | w: int(w),
     k: int(k),
     n: int(n)
-): [i:int | i >= ~1; i < c] int(i) =
+):<> [i:int | i >= ~1; i < c] int(i) =
     if n < 0 then
         ~1
     else if n >= w then
@@ -169,12 +169,12 @@ fun celled{l,w,c:nat}{k,n:int | 0 <= k; k < l}(
     else
         glyph_position_lookup_graph_row_start(pf | k, w) + n
 
-fun cell{l,w,c:nat}(
+fn cell{l,w,c:nat}(
     pf: MUL(l, w, c) | l: int(l),
     w: int(w),
     lookup: int,
     node: GlyphLinkId
-): [i:int | i >= ~1; i < c] int(i) = let
+):<> [i:int | i >= ~1; i < c] int(i) = let
     val r = row(l, lookup)
 in
     if not(r.present) then

@@ -15,19 +15,19 @@ staload "data_font/glyph/core/glyph_arabic_work.sats"
 
 (* A nominal run (phase 0) only grows by appends, so its logical order is the storage order: the walk visits the
    storage slots 0..n-1 (n is the storage's static node count) and skips the ones that hold no live node. *)
-fun previous{n:nat}(advance: ArabicAdvance, old: GlyphLink(n), node: GlyphNode(n)): GlyphLink(n) =
+fn previous{n:nat}(advance: ArabicAdvance, old: GlyphLink(n), node: GlyphNode(n)):<> GlyphLink(n) =
     case+ advance of
     | RetainPrevious() => old
     | ReplacePrevious() => node
 
-fun joined{n:nat}(
+fn joined{n:nat}(
     map: !PropertyMap(3),
     plan: !ArabicMaskPlan,
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     prior: GlyphLink(n),
     state: ArabicJoinState
-): @(GlyphLink(n), ArabicJoinState) = let
+):<1> @(GlyphLink(n), ArabicJoinState) = let
     val core = glyph_storage_core(s, node)
     val step = arabic_join_step(state, arabic_joining(map, core.scalar))
     val () = glyph_arabic_form(s, node, step.current, plan)
@@ -47,7 +47,7 @@ fun walk{n,m:nat | m <= n} .<m>. (
     context: ArabicContext,
     prior: GlyphLink(n),
     state: ArabicJoinState
-): void =
+):<1> void =
     if left = 0 then
         glyph_arabic_promote(s, prior, arabic_join_end(state, context.after), plan)
     else let

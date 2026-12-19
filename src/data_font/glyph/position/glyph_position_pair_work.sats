@@ -21,4 +21,4 @@ fun glyph_position_pair_apply{nb:nat}{m:nat | m <= nb}{n:nat}(
     first: GlyphNode(n),
     second: GlyphNode(n),
     core: &GlyphCore
-): GlyphPairStep
+):<1> GlyphPairStep

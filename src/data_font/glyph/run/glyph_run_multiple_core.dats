@@ -8,7 +8,7 @@ staload "data_font/glyph/run/glyph_run_types.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
-fun expanded_kind(kind: GdefGlyphKind): GdefGlyphKind =
+fn expanded_kind(kind: GdefGlyphKind):<> GdefGlyphKind =
     case+ kind of
     | GlyphLigature() => GlyphBase()
     | GlyphBase() => kind
@@ -16,7 +16,7 @@ fun expanded_kind(kind: GdefGlyphKind): GdefGlyphKind =
     | GlyphComponent() => kind
     | GlyphUnclassified() => kind
 
-fun component(core: GlyphCore, index: GlyphComponents): GlyphComponents =
+fun component(core: GlyphCore, index: GlyphComponents):<!ntm> GlyphComponents =
     case+ core.association of
     | Unassociated() => index
     | LigatureMark() => core.component

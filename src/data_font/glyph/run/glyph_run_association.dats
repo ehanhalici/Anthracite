@@ -9,13 +9,13 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun missing(): GlyphAssociationView = @{found = false, owner = ~1, component = 0, components = 0}
+fn missing():<> GlyphAssociationView = @{found = false, owner = ~1, component = 0, components = 0}
 
 fun found{n:nat}(
     core: &GlyphCore,
     node: GlyphNode(n),
     component: GlyphComponents
-): GlyphAssociationView = let
+):<!ntm> GlyphAssociationView = let
     val components = core.components
 in
     if component >= components then
@@ -32,7 +32,7 @@ fun owner{n:nat}{r:int | r >= ~1} .<r+1>. (
     meta: &GlyphRunMeta,
     node: int,
     component: GlyphComponents
-): GlyphAssociationView =
+):<1> GlyphAssociationView =
     if remaining < 0 then
         missing()
     else if ilt(node, 0) orelse ige(node, meta.used) then

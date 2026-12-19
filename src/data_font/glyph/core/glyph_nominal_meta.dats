@@ -26,7 +26,7 @@ fun extent{c,n,i:nat | i + n <= c; 4 * c <= SZ_MAX} .<n>. (
     text: !ScalarTextOf(c),
     i: int(i),
     limit: [r:nat] int(r)
-): [r:nat] int(r) =
+):<1> [r:nat] int(r) =
     if left = 0 then
         limit
     else let

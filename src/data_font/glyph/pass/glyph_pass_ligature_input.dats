@@ -14,7 +14,7 @@ staload "data_font/glyph/pass/glyph_pass_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun eligible{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fn eligible{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -25,7 +25,7 @@ fun eligible{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     first: GlyphNode(n),
     node: GlyphNode(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureAffinity = let
+):<1> GlyphLigatureAffinity = let
     val core = glyph_storage_core(s, node)
 in
     if glyph_pass_selected(selection, core.mask) then
@@ -50,7 +50,7 @@ fun walk{nb:nat}{n,k,c,q:nat}{gm:nat | gm <= nb} .<k>. (
     nodes: !BufN(c),
     count: int(q),
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureInput =
+):<1> GlyphLigatureInput =
     if node < 0 then
         @{count = count, status = GlyphPassApplied()}
     else if ige(count, maximum) then

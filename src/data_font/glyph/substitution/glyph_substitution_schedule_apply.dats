@@ -1,10 +1,10 @@
 #include "data_font/glyph/substitution/glyph_substitution_schedule_internal.hats"
 
-fun finish(
+fn finish(
     source: GlyphRun(1),
     run: GlyphRun(1),
     result: GlyphSubstitutionCounts
-): GlyphSubstitutionStageResult =
+):<1> GlyphSubstitutionStageResult =
     if glyph_substitution_ready(result.status) then let
         val () = glyph_run_dispose(source)
     in
@@ -15,7 +15,7 @@ fun finish(
         SubStageResult(source, result.status, 0, 0)
     end
 
-fun transaction{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
+fn transaction{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
@@ -23,18 +23,18 @@ fun transaction{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     source: GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStageResult = let
+):<1> GlyphSubstitutionStageResult = let
     var run: GlyphRun(1) = glyph_run_clone(source)
     val result = glyph_substitution_schedule_walk(b, entries, s, m, run, w, remaining)
 in
     finish(source, run, result)
 end
 
-fun ensure(
+fn ensure(
     limits: OtContextLimits,
     capacity: GlyphSubstitutionCapacity,
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot
-): GlyphPassStatus =
+):<1> GlyphPassStatus =
     case+ slot of
     | @SubSlotReady(w) => let
             prval () = fold@(slot)
@@ -54,7 +54,7 @@ fun ensure(
                 GlyphPassApplied()
             end
 
-fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
+fn reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     s: !OtShapeSchedule(1, sq),
@@ -62,7 +62,7 @@ fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStageResult =
+):<1> GlyphSubstitutionStageResult =
     case+ slot of
     | @SubSlotReady(w) => let
             val () = glyph_substitution_workspace_reset(w)
@@ -77,7 +77,7 @@ fun reused{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
             SubStageResult(run, GlyphPassReference(), 0, 0)
         end
 
-fun slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
+fn slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     limits: OtContextLimits,
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -86,7 +86,7 @@ fun slotted{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStageResult = let
+):<1> GlyphSubstitutionStageResult = let
     val capacity = glyph_substitution_capacity(run, limits)
 in
     if not(glyph_substitution_ready(capacity.status)) then
@@ -101,7 +101,7 @@ in
     end
 end
 
-fun slot_made(limits: OtContextLimits): GlyphSubstitutionSlot = let
+fn slot_made(limits: OtContextLimits):<1> GlyphSubstitutionSlot = let
     val capacity = glyph_substitution_capacity_for(limits)
 in
     if not(glyph_substitution_ready(capacity.status)) then

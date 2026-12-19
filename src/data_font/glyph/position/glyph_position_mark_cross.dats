@@ -23,7 +23,7 @@ fun walk{n,k:nat} .<k>. (
     c: !GlyphPositionCache(n),
     node: int,
     sum: llint
-): GlyphCoordinate =
+):<1> GlyphCoordinate =
     if left = 0 then
         @{status = PositionReference(), value = 0}
     else

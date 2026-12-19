@@ -7,7 +7,7 @@ typedef LimitsRead = [b:bool][k:pos | k <= 65535] @{
     input = int(k)
 }
 
-fun limits_read(limits: OtContextLimits): LimitsRead = let
+fn limits_read(limits: OtContextLimits):<1> LimitsRead = let
     val input = airlock_int(limits.input)
 in
     if input < 1 then
@@ -24,11 +24,11 @@ in
         @{valid = false, input = 1}
 end
 
-fun budget(
+fn budget(
     needed: int,
     limits: OtContextLimits,
     input: [k:pos | k <= 65535] int(k)
-): GlyphSubstitutionCapacity = let
+):<1> GlyphSubstitutionCapacity = let
     val columns =
         g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphCore>))
             + g0int2int_int_llint(g0uint2int_size_int(sizeof<GlyphLinks>))

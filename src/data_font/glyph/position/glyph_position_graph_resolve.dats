@@ -20,7 +20,7 @@ fun walk{n,r:nat} .<r>. (
     g: !GlyphPositionGraph(n),
     mode: GlyphPositionGraphMode,
     node: GlyphLink(n)
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if left = 0 then
         PositionReady()
     else if node < 0 then

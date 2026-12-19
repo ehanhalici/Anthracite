@@ -18,4 +18,4 @@ fun native_item_shape_planned{nb:nat}(
     item: NativeTextItem,
     plan: !NativeShapePlan,
     scale: NativeShapeScale
-): NativeItemShapeRead
+):<1> NativeItemShapeRead

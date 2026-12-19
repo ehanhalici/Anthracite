@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_stack_internal.hats"
 
-fun chained(
+fn chained(
     stack: !GlyphSubstitutionStack,
     index: int,
     frame: GlyphSubstitutionFrame,
@@ -8,7 +8,7 @@ fun chained(
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus = let
+):<1> GlyphPassStatus = let
     val+ GlyphRun(phase, meta, s) = run
     val result = glyph_context_arena_rebase(arena, frame.chain, s, meta, insertion, remaining)
 in
@@ -23,14 +23,14 @@ in
         GlyphPassReference()
 end
 
-fun rebase(
+fn rebase(
     stack: !GlyphSubstitutionStack,
     index: int,
     arena: &GlyphContextArena >> GlyphContextArena,
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus = let
+):<1> GlyphPassStatus = let
     val frame = glyph_substitution_stack_get(stack, index)
 in
     if glyph_substitution_frame_present(frame.state) then
@@ -46,7 +46,7 @@ fun frames{n:nat} .<n>. (
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus =
+):<1> GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()
     else let

@@ -10,7 +10,7 @@ staload "data_font/text/run/font_run.sats"
 staload "data_font/private/font_run_work.sats"
 
 (* Same bound as font_finite (font_math); kept local so this module links on its own. *)
-fun quad_finite(d: double): double =
+fn quad_finite(d: double):<> double =
     if d >= 0.0 then
         (if d >= 536870911.0 then 536870911.0 else d)
     else if d < 0.0 then
@@ -18,7 +18,7 @@ fun quad_finite(d: double): double =
     else
         0.0
 
-fun quad_ratio(num: int, den: int): double =
+fn quad_ratio(num: int, den: int):<1> double =
     if den <= 0 then
         0.0
     else

@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun expand{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
+fn expand{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -19,7 +19,7 @@ fun expand{n,c,u:nat}{k:pos | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <
     used: int(u),
     output: !BufN(c),
     count: int(k)
-): GlyphRunEdit(1) = let
+):<1> GlyphRunEdit(1) = let
     var core: GlyphCore = glyph_storage_core(s, at)
     val links = glyph_storage_links(s, at)
     val done = glyph_run_insert(s, meta, core, used, at, links.next, output, count)
@@ -34,7 +34,7 @@ in
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
 end
 
-fun table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
+fn table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -43,13 +43,13 @@ fun table{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     output: !BufN(c),
     count: int(k),
     used: int(u)
-): GlyphRunEdit(1) =
+):<1> GlyphRunEdit(1) =
     if 4 * count > bufn_capacity(output) then
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphDomain())
     else
         expand(phase, meta, s, at, node, used, output, count)
 
-fun fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
+fn fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
     phase: GlyphRunPhase(1),
     meta: &GlyphRunMeta,
     s: GlyphStorage(n),
@@ -58,7 +58,7 @@ fun fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
     output: !BufN(c),
     count: int(k),
     used: int(u)
-): GlyphRunEdit(1) =
+):<1> GlyphRunEdit(1) =
     if count - 1 > glyph_storage_count(s) - used then
         GlyphRunEdited(GlyphRun(phase, meta, s), GlyphCapacity())
     else

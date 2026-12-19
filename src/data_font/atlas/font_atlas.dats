@@ -19,7 +19,7 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_atlas.sats"
 
-fun reset_atlas(f: !Font, r: !Rend): void = let
+fn reset_atlas(f: !Font, r: !Rend):<1> void = let
     val () = rend_flush(r)
     val () = clear_atlas(f)
     val () = clear_cache(f)

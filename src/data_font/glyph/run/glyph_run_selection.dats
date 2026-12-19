@@ -21,7 +21,7 @@ fun walk{n,c,k,l:nat}{r:int | 4 * k <= c; l <= k; r >= ~1} .<r+1>. (
     cursor: GlyphLink(n),
     left: int(l),
     components: GlyphComponents
-): GlyphEditStatus =
+):<1> GlyphEditStatus =
     if left = 0 then
         GlyphUpdated()
     else if cursor < 0 then

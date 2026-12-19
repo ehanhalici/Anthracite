@@ -13,12 +13,12 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/sfnt/sfnt.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun nominal{nb:nat}{im:nat | im <= nb}(
+fn nominal{nb:nat}{im:nat | im <= nb}(
     b: !BufN(nb),
     info: SfntInfoOf(im),
     scale: GlyphScale,
     core: &GlyphCore
-): GlyphPositionChange = let
+):<1> GlyphPositionChange = let
     val metrics = sfnt_metrics_n(b, info, core.glyph)
 in
     glyph_position_change(
@@ -39,7 +39,7 @@ fun walk{nb:nat}{im:nat | im <= nb}{n,k:nat} .<k>. (
     meta: &GlyphRunMeta,
     cache: !GlyphPositionCache(n),
     node: GlyphLink(n)
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if left = 0 then (
         if node < 0 then
             PositionReady()

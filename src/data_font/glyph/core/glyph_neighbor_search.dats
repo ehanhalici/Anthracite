@@ -14,14 +14,14 @@ staload "data_font/glyph/core/glyph_metadata.sats"
 staload "data_font/glyph/core/glyph_neighbor_types.sats"
 staload "data_font/glyph/core/glyph_neighbor_work.sats"
 
-fun neighbor_invariant(): GlyphNeighbor =
+fn neighbor_invariant():<> GlyphNeighbor =
     @{status = NeighborNode(), node = ~1, core = glyph_core_empty()}
 
-fun adjacent{n:nat}(
+fn adjacent{n:nat}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     travel: GlyphTravel
-): GlyphLink(n) = let
+):<> GlyphLink(n) = let
     val links = glyph_storage_links(s, node)
 in
     case+ travel of
@@ -39,7 +39,7 @@ fun search{nb:nat}{n,k:nat}{gm:nat | gm <= nb} .<k>. (
     set: int,
     node: GlyphLink(n),
     travel: GlyphTravel
-): GlyphNeighbor =
+):<1> GlyphNeighbor =
     if node < 0 then
         glyph_neighbor_empty(NeighborEnd())
     else if left = 0 then

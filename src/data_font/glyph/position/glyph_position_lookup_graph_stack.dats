@@ -23,7 +23,7 @@ typedef Slot(n:int) = [b:bool][i:int | (b && i >= 0 && i < n) || (~b && i == 0)]
 }
 
 (* The one gate of a plain depth into the rows: negative or past the last frame is absent. *)
-fun slot{n:nat}(n: int(n), index: int): Slot(n) = let
+fn slot{n:nat}(n: int(n), index: int):<> Slot(n) = let
     val k = airlock_int(index)
 in
     if k < 0 then

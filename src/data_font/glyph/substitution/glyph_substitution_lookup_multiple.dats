@@ -6,7 +6,7 @@ fun outputs{nb:nat}{n,c,i,k:nat | 4 * (i + n) <= c; i + n <= k} .<n>. (
     view: GsubSequenceViewOf(k),
     output: !BufN(c),
     index: int(i)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -15,21 +15,21 @@ fun outputs{nb:nat}{n,c,i,k:nat | 4 * (i + n) <= c; i + n <= k} .<n>. (
         outputs(left - 1, b, view, output, index + 1)
     end
 
-fun reserve(run: &GlyphRun(1) >> GlyphRun(1), capacity: int): GlyphPassStatus = let
+fn reserve(run: &GlyphRun(1) >> GlyphRun(1), capacity: int):<1> GlyphPassStatus = let
     val+ ~GlyphRunEdited(result, status) = glyph_run_reserve(run, capacity)
     val () = run := result
 in
     glyph_substitution_edit_status(status)
 end
 
-fun expand{c,k:pos}(
+fn expand{c,k:pos}(
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
     output: !BufN(c),
     count: int(k),
     next: int,
     used: Sz
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val+ ~GlyphRunEdited(result, status) = glyph_run_multiple(run, node, output, count)
     val () = run := result
 in
@@ -42,7 +42,7 @@ in
 end
 
 (* The output table holds the k words of the sequence: 4*k <= c, ensured by reserved; the glyph IDs are written proven. *)
-fun staged{nb:nat}{c,k:pos | 4 * k <= c}(
+fn staged{nb:nat}{c,k:pos | 4 * k <= c}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
@@ -51,7 +51,7 @@ fun staged{nb:nat}{c,k:pos | 4 * k <= c}(
     next: int,
     used: Sz,
     added: SzLte(65535)
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val () = outputs(view.count, b, view, output, 0)
     val status = reserve(run, used + added)
 in
@@ -63,7 +63,7 @@ in
 end
 
 (* The output buffer is grown once to the 4*k bytes of the sequence, so staged reads and writes it as an indexed table. *)
-fun reserved{nb:nat}{k:pos}(
+fn reserved{nb:nat}{k:pos}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
@@ -72,7 +72,7 @@ fun reserved{nb:nat}{k:pos}(
     next: int,
     used: Sz,
     added: SzLte(65535)
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 4 * view.count)
     val result = staged(b, run, node, view, output, next, used, added)
@@ -81,7 +81,7 @@ in
     result
 end
 
-fun execute{nb:nat}(
+fn execute{nb:nat}(
     b: !BufN(nb),
     run: &GlyphRun(1) >> GlyphRun(1),
     node: int,
@@ -89,7 +89,7 @@ fun execute{nb:nat}(
     output: &Buf >> Buf,
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val current = glyph_run_query(run, node)
     and meta = glyph_run_meta(run)
     val v = view

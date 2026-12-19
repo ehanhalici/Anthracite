@@ -4,7 +4,7 @@ staload "airlock.sats"
 
 (* The work the budget keeps once every live node has walked every row of the lookup graph (and once
    more for the graph itself): a cost past the budget leaves none. *)
-fn work_after{l,t:nat | l <= SZ_MAX; t <= SZ_MAX}(live: int(l), rows: int(t)): WorkLeft = let
+fn work_after{l,t:nat | l <= SZ_MAX; t <= SZ_MAX}(live: int(l), rows: int(t)):<> WorkLeft = let
     val a = g1int2int_int_llint(live)
     val b = llint_add(g1int2int_int_llint(rows), 1LL)
     prval pf = mul_make{l,t + 1}()

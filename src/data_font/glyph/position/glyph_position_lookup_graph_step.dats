@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun entry{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn entry{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     e: !OtPositionGraphEntry(gp),
     m: !GlyphMetadataOf(gm),
@@ -15,7 +15,7 @@ fun entry{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPositionLookupGraphStep =
+):<1> GlyphPositionLookupGraphStep =
     case+ e of
     | PositionGraphVacant() => glyph_position_lookup_graph_failed(PositionReference(), ~1)
     | PositionGraphDirect(t) => glyph_position_lookup_graph_completed(glyph_position_lookup_graph_direct(
@@ -35,7 +35,7 @@ fun entry{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     | PositionGraphContext(h, t) =>
         glyph_position_lookup_graph_context(b, e, m, s, meta, selection, node, w, remaining)
 
-fun applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
@@ -50,7 +50,7 @@ fun applied{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     parents: !GlyphPositionParents(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPositionLookupGraphStep = let
+):<1> GlyphPositionLookupGraphStep = let
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = entries
     val k = airlock_int(l)

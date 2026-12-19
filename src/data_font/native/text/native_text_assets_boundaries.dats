@@ -7,7 +7,7 @@ fun east(
     aux: NativeTextAux,
     words: PropertyMap(1),
     lines: PropertyMap(4)
-): NativeTextAssetsRead = let
+):<1> NativeTextAssetsRead = let
     val path = AssetEastAsian()
     val result = property_load(asset_take(files, path), EastAsianProperty())
 in
@@ -26,7 +26,7 @@ fun lines(
     files: &AssetFiles >> _,
     aux: NativeTextAux,
     words: PropertyMap(1)
-): NativeTextAssetsRead = let
+):<1> NativeTextAssetsRead = let
     val path = AssetLines()
     val result = property_load(asset_take(files, path), LineProperty())
 in

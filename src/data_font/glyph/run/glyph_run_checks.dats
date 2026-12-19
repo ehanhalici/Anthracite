@@ -10,7 +10,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun alive{n:nat}(s: !GlyphStorage(n), at: GlyphNode(n)): GlyphNodeRef(n) = let
+fn alive{n:nat}(s: !GlyphStorage(n), at: GlyphNode(n)):<> GlyphNodeRef(n) = let
     val links = glyph_storage_links(s, at)
 in
     case+ links.life of

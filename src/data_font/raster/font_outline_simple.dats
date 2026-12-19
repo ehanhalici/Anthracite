@@ -29,7 +29,7 @@ staload "data_font/raster/private/font_outline_simple.sats"
    and the glyph is rejected, never read. A scan that stops answers ~1 in place of r. *)
 typedef LeftOf(e:int) = [q:int | ~1 <= q; q <= e] int(q)
 
-fun reject_glyph(reason: string): void =
+fn reject_glyph(reason: string):<1> void =
     println!("event=font_outline_simple status=rejected reason=", reason, " fallback=empty_glyph")
 
 (* Counted scans: left is the number of iterations still to run, the plain
@@ -63,7 +63,7 @@ fun read_ends_walk
     base: PointCount,
     eb: int(eb),
     last: int(l)
-): EndsOf(e) =
+):<1> EndsOf(e) =
     if left = 0 then
         @{left = r, last = last}
     else let
@@ -81,7 +81,7 @@ fun flag_put{l,k,i,np,base:nat | i + k + l <= np; base + np <= POINT_LIMIT} .<l>
     np: int(np),
     base: int(base),
     flg: int
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -92,11 +92,11 @@ fun flag_put{l,k,i,np,base:nat | i + k + l <= np; base + np <= POINT_LIMIT} .<l>
 
 (* One flag byte repeats rep >= 1 times; the step is a proven positive amount
    that stays within the np points, so n - i decreases. *)
-fun step_of{i,n,r:nat | i < n; n <= POINT_LIMIT; 1 <= r; r <= 256}(
+fn step_of{i,n,r:nat | i < n; n <= POINT_LIMIT; 1 <= r; r <= 256}(
     i: int(i),
     np: int(n),
     rep: int(r)
-): [s:int | s >= 1; s <= n - i] int(s) = if i + rep > np then np - i else rep
+):<> [s:int | s >= 1; s <= n - i] int(s) = if i + rep > np then np - i else rep
 
 (* The flag run of the points i .. np: a flag byte, and a repeat count when its repeat bit is set. *)
 fun flag_run{i,n,base,sz,r,e:nat | i <= n; base + n <= POINT_LIMIT; r <= e; e <= sz} .<n-i>. (
@@ -107,7 +107,7 @@ fun flag_run{i,n,base,sz,r,e:nat | i <= n; base + n <= POINT_LIMIT; r <= e; e <=
     np: int(n),
     r: int(r),
     base: int(base)
-): LeftOf(e) =
+):<1> LeftOf(e) =
     if i >= np then
         r
     else if r = 0 then
@@ -140,25 +140,25 @@ typedef DeltaOf(e:int) = [d:int | ~32768 <= d; d <= 32767] [q:int | ~1 <= q; q <
 }
 
 (* A byte delta: the byte itself when the same bit is set, else its negation. *)
-fun byte_delta{b:nat | b < 256}(byte: int(b), same: int): [d:int | ~255 <= d; d <= 255] int(d) =
+fn byte_delta{b:nat | b < 256}(byte: int(b), same: int):<> [d:int | ~255 <= d; d <= 255] int(d) =
     if same = 1 then byte else 0 - byte
 
-fun delta_stop{e:nat}(e: int(e)): DeltaOf(e) = @{delta = 0, left = ~1}
+fn delta_stop{e:nat}(e: int(e)):<> DeltaOf(e) = @{delta = 0, left = ~1}
 
-fun delta_at{e,q:nat | q <= e}(
+fn delta_at{e,q:nat | q <= e}(
     e: int(e),
     delta: [d:int | ~32768 <= d; d <= 32767] int(d),
     q: int(q)
-): DeltaOf(e) = @{delta = delta, left = q}
+):<> DeltaOf(e) = @{delta = delta, left = q}
 
-fun coord_delta{sz,r,e:nat | r <= e; e <= sz}(
+fn coord_delta{sz,r,e:nat | r <= e; e <= sz}(
     f: !Font,
     sz: int(sz),
     e: int(e),
     r: int(r),
     short: int,
     same: int
-): DeltaOf(e) =
+):<1> DeltaOf(e) =
     if short = 1 then (
         if r = 0 then
             delta_stop(e)
@@ -198,7 +198,7 @@ fun xs_loop_walk
     r: int(r),
     x: int(x),
     base: int(base)
-): LeftOf(e) =
+):<1> LeftOf(e) =
     if left = 0 then
         r
     else let
@@ -245,7 +245,7 @@ fun ys_loop_walk
     yy: double,
     xy: double,
     yx: double
-): LeftOf(e) =
+):<1> LeftOf(e) =
     if left = 0 then
         r
     else let
@@ -265,7 +265,7 @@ fun ys_loop_walk
     end
 
 (* The points of the glyph: its flags, then the x and the y coordinates, each in the bytes left. *)
-fun decode_points{np,base,sz,r,e:nat | base + np <= POINT_LIMIT; r <= e; e <= sz}(
+fn decode_points{np,base,sz,r,e:nat | base + np <= POINT_LIMIT; r <= e; e <= sz}(
     f: !Font,
     sz: int(sz),
     e: int(e),
@@ -278,7 +278,7 @@ fun decode_points{np,base,sz,r,e:nat | base + np <= POINT_LIMIT; r <= e; e <= sz
     yy: double,
     xy: double,
     yx: double
-): bool = let
+):<1> bool = let
     val c1 = flag_run(f, sz, e, 0, np, r, base)
 in
     if c1 < 0 then
@@ -299,7 +299,7 @@ end
 (* The last contour end fixes the glyph's point count (it is a 16-bit word, so the count is
    at least one): one check that it is at most 3000 points below the 3200-point limit, otherwise
    the glyph is rejected untouched. r1 bytes of the glyph are unread after the end points. *)
-fun decode_run
+fn decode_run
     {eb,nc,base,sz,r,e,last:nat |
         eb + nc <= CONTOUR_CAP;
         nc >= 1;
@@ -323,7 +323,7 @@ fun decode_run
     yy: double,
     xy: double,
     yx: double
-): void =
+):<1> void =
     if r1 < 2 then
         reject_glyph("truncated_instruction_length")
     else let

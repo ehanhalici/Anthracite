@@ -11,4 +11,4 @@ fun glyph_arabic_prepare(
     plan: !ArabicMaskPlan,
     context: ArabicContext,
     run: GlyphRun(0)
-): GlyphRun(1)
+):<1> GlyphRun(1)

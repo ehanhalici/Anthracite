@@ -2,13 +2,13 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun mirrors(
+fn mirrors(
     files: &AssetFiles >> _,
     base: NativeTextBase,
     s: ScriptData,
     b: PropertyMap(2),
     brackets: BidiBrackets
-): NativeTextAssetsRead = let
+):<1> NativeTextAssetsRead = let
     val path = AssetMirrors()
     val result = bidi_mirrors_load(asset_take(files, path))
 in
@@ -30,7 +30,7 @@ fun brackets(
     base: NativeTextBase,
     s: ScriptData,
     b: PropertyMap(2)
-): NativeTextAssetsRead = let
+):<1> NativeTextAssetsRead = let
     val path = AssetBrackets()
     val result = bidi_brackets_load(asset_take(files, path))
 in
@@ -45,7 +45,7 @@ in
         end
 end
 
-fun bidi(files: &AssetFiles >> _, base: NativeTextBase, s: ScriptData): NativeTextAssetsRead = let
+fn bidi(files: &AssetFiles >> _, base: NativeTextBase, s: ScriptData):<1> NativeTextAssetsRead = let
     val path = AssetBidi()
     val result = property_load(asset_take(files, path), BidiProperty())
 in

@@ -7,7 +7,7 @@ fun check{n:nat} .<n>. (
     node: int,
     generation: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus =
+):<1> GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()
     else let

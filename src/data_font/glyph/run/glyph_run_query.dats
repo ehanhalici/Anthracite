@@ -9,7 +9,7 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun view{n:nat}(s: !GlyphStorage(n), at: GlyphNode(n)): GlyphView = let
+fn view{n:nat}(s: !GlyphStorage(n), at: GlyphNode(n)):<> GlyphView = let
     val l = glyph_storage_links(s, at)
 in
     @{

@@ -4,7 +4,7 @@
 
 (* GDEF is the bound face's directory slot, proven inside the image at ingestion: the glyph
    metadata is parsed over the indexed bytes with no span check. *)
-fun metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: int): GlyphMetadataBoundRead(n) = let
+fn metadata{n:nat}(b: !BufN(n), info: SfntInfo, font: int):<1> GlyphMetadataBoundRead(n) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGdef())
     val gdef: OtChildOf(n) = @{
@@ -20,13 +20,13 @@ in
     glyph_metadata_parse_of(b, gdef, font, info.glyphs)
 end
 
-fun positions{nb,k:nat | k <= nb}(
+fn positions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: int,
     m: GlyphMetadataOf(k),
     sub: NativeSubstitutionOf(nb)
-): NativeShapeCacheRead =
+):<1> NativeShapeCacheRead =
     case+ native_shape_pos_cache(b, info, m, font) of
     | ~NativePosRejected(e) => let
             val () = native_shape_sub_dispose(sub)
@@ -42,12 +42,12 @@ fun positions{nb,k:nat | k <= nb}(
             NativePlansEmpty()
         ))
 
-fun substitutions{nb,k:nat | k <= nb}(
+fn substitutions{nb,k:nat | k <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     font: int,
     m: GlyphMetadataOf(k)
-): NativeShapeCacheRead =
+):<1> NativeShapeCacheRead =
     case+ native_shape_sub_cache(b, info, m, font) of
     | ~NativeSubRejected(e) => let
             val () = glyph_metadata_dispose_of(m)

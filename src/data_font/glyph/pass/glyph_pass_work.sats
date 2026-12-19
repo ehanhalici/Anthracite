@@ -11,5 +11,5 @@ fun glyph_pass_domain_check{gm:nat}(
     flags: OtLookupFlags,
     markSet: int,
     count: natLte(65535)
-): GlyphPassStatus
-fun glyph_pass_selected(selection: GlyphSelection, mask: uint): bool
+):<1> GlyphPassStatus
+fun glyph_pass_selected(selection: GlyphSelection, mask: uint):<> bool

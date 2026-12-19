@@ -10,7 +10,7 @@ staload "data_font/glyph/position/glyph_position_types.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 
-fun attached(old: GlyphPosition, parent: GlyphLinkId, x: int, y: int): GlyphPosition =
+fn attached(old: GlyphPosition, parent: GlyphLinkId, x: int, y: int):<> GlyphPosition =
     @{
         xAdvance = old.xAdvance,
         yAdvance = old.yAdvance,

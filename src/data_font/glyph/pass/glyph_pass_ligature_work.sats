@@ -48,13 +48,13 @@ fun glyph_ligature_input{nb:nat}{n,c:nat}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureInput
+):<1> GlyphLigatureInput
 fun glyph_ligature_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k)
-): GlyphLigatureKind
+):<> GlyphLigatureKind
 fun glyph_ligature_affinity{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -65,21 +65,21 @@ fun glyph_ligature_affinity{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     first: GlyphNode(n),
     candidate: GlyphNode(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureAffinity
+):<1> GlyphLigatureAffinity
 fun glyph_ligature_weights{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k),
     weights: !BufN(d)
-): bool
+):<1> bool
 fun glyph_ligature_bind{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
     weights: !BufN(d),
     count: int(k)
-): bool
+):<1> bool
 fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
@@ -88,7 +88,7 @@ fun glyph_ligature_merge{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     count: int(k),
     glyph: natLte(65535),
     kind: GlyphLigatureKind
-): GlyphLigatureMerge
+):<1> GlyphLigatureMerge
 fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     b: !BufN(nb),
     t: !OtLigationTables(tm, k, k),
@@ -103,4 +103,4 @@ fun glyph_ligature_step{nb:nat}{n,k,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     remaining: &WorkLeft >> WorkLeft
-): GlyphLigatureStep(n)
+):<1> GlyphLigatureStep(n)

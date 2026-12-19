@@ -1,7 +1,7 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun stepped{nb:nat}{n,c,d,j:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
+fn stepped{nb:nat}{n,c,d,j:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     t: !OtLigationTables(tm, j, j),
@@ -14,7 +14,7 @@ fun stepped{nb:nat}{n,c,d,j:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep =
+):<1> GlyphSubstitutionStep =
     case+ glyph_storage_node(s, node) of
     | @{found = false, at = _} => glyph_substitution_fault(GlyphPassReference())
     | @{found = true, at = at} => let
@@ -37,7 +37,7 @@ fun stepped{nb:nat}{n,c,d,j:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
             glyph_substitution_done(r.status, r.next, r.matched, @{node = ~1, first = 0, added = 0})
         end
 
-fun apply{nb:nat}{n,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
+fn apply{nb:nat}{n,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     t: !OtLigationTables(tm, n, n),
@@ -49,7 +49,7 @@ fun apply{nb:nat}{n,c,d:nat}{gm,tm:nat | gm <= nb; tm <= nb}(
     nodes: !BufN(c),
     weights: !BufN(d),
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val+ @GlyphRun(phase, meta, s) = run
     val r = stepped(b, h, t, m, s, meta, o, node, glyphs, nodes, weights, remaining)
     prval () = fold@(run)

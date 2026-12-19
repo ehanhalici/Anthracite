@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 
-fun context(): OtContextMatch(1) =
+fn context():<> OtContextMatch(1) =
     @{
         domain = OtSubstitution(),
         matched = false,
@@ -40,7 +40,7 @@ implement glyph_substitution_edit_status(status) =
     | GlyphOverflow() => GlyphPassCapacity()
 
 (* Vacant is only the transient placeholder of an array_exch loan; it has no header and is reported as vacant. *)
-fun present(h: OtLookupInfo(1)): GlyphSubstitutionEntryInfo = @{vacant = false, header = h}
+fn present(h: OtLookupInfo(1)):<> GlyphSubstitutionEntryInfo = @{vacant = false, header = h}
 
 implement glyph_substitution_entry_info(e) =
     case+ e of

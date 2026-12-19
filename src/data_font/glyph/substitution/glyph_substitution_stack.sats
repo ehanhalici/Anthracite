@@ -5,39 +5,46 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
 
-fun glyph_substitution_frame_enter(lookup: int, node: int, generation: int): GlyphSubstitutionFrame
-fun glyph_substitution_frame_empty(): GlyphSubstitutionFrame
-fun glyph_substitution_frame_missing(): GlyphSubstitutionFrame
+fun glyph_substitution_frame_enter(
+    lookup: int,
+    node: int,
+    generation: int
+):<> GlyphSubstitutionFrame
+fun glyph_substitution_frame_empty():<> GlyphSubstitutionFrame
+fun glyph_substitution_frame_missing():<> GlyphSubstitutionFrame
 (* False for the state of the frame answered for a depth outside the stack. *)
-fun glyph_substitution_frame_present(state: GlyphSubstitutionFrameState): bool
+fun glyph_substitution_frame_present(state: GlyphSubstitutionFrameState):<> bool
 fun glyph_substitution_frame_nested(
     old: GlyphSubstitutionFrame,
     step: GlyphSubstitutionStep
-): GlyphSubstitutionFrame
+):<> GlyphSubstitutionFrame
 (* The frame after its action at index, the cursor's own value: the cursor moves to index + 1. *)
 fun glyph_substitution_frame_action{i:nat | i < 65535}(
     old: GlyphSubstitutionFrame,
     index: int(i)
-): GlyphSubstitutionFrame
+):<> GlyphSubstitutionFrame
 fun glyph_substitution_frame_chain(
     old: GlyphSubstitutionFrame,
     chain: GlyphContextChain
-): GlyphSubstitutionFrame
-fun glyph_substitution_stack_make(maximum: int): GlyphSubstitutionStack
-fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack): void
+):<> GlyphSubstitutionFrame
+fun glyph_substitution_stack_make(maximum: int):<1> GlyphSubstitutionStack
+fun glyph_substitution_stack_dispose(stack: GlyphSubstitutionStack):<1> void
 
 (* A depth outside the stack is reported: get answers the SubstitutionMissing frame and set false; nothing is
    read or written then. *)
-fun glyph_substitution_stack_get(stack: !GlyphSubstitutionStack, index: int): GlyphSubstitutionFrame
+fun glyph_substitution_stack_get(
+    stack: !GlyphSubstitutionStack,
+    index: int
+):<> GlyphSubstitutionFrame
 fun glyph_substitution_stack_set(
     stack: !GlyphSubstitutionStack,
     index: int,
     frame: GlyphSubstitutionFrame
-): bool
+):<!wrt> bool
 fun glyph_substitution_stack_reserve(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     needed: int
-): GlyphPassStatus
+):<1> GlyphPassStatus
 (* A repeated active key is a no-progress recursive cycle. A real GSUB edit
    changes generation, allowing a recursive lookup to examine its new text. *)
 fun glyph_substitution_stack_cycle(
@@ -47,7 +54,7 @@ fun glyph_substitution_stack_cycle(
     node: int,
     generation: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus
+):<1> GlyphPassStatus
 fun glyph_substitution_stack_rebase(
     stack: !GlyphSubstitutionStack,
     depth: int,
@@ -55,4 +62,4 @@ fun glyph_substitution_stack_rebase(
     run: !GlyphRun(1),
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus
+):<1> GlyphPassStatus

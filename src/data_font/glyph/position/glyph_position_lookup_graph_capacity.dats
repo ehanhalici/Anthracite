@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun domain(lookups: int, used: int, limits: OtContextLimits): bool =
+fn domain(lookups: int, used: int, limits: OtContextLimits):<1> bool =
     ige(lookups, 0)
         andalso ile(lookups, WORD16_MAX_VALUE)
         andalso ige(used, 0)
@@ -13,11 +13,11 @@ fun domain(lookups: int, used: int, limits: OtContextLimits): bool =
         andalso ige(limits.look, 0)
         andalso ile(limits.look, WORD16_MAX_VALUE)
 
-fun budget(
+fn budget(
     lookups: int,
     meta: &GlyphRunMeta,
     limits: OtContextLimits
-): GlyphPositionLookupGraphCapacity = let
+):<1> GlyphPositionLookupGraphCapacity = let
     val cells = g0int2int_int_llint(lookups) * g0int2int_int_llint(meta.used)
     val window =
         g0int2int_int_llint(limits.back)

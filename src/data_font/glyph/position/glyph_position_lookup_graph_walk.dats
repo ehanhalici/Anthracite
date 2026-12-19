@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 
 (* One node's contribution to the match count: 1 when its lookup applied, else 0. *)
-fun contribution(step: GlyphPairStep): GlyphBit = if step.matched then 1 else 0
+fn contribution(step: GlyphPairStep):<> GlyphBit = if step.matched then 1 else 0
 
 (* Every node visited takes at most one from the unmatched count, which starts at live and is never below the
    hops left; the match count is live - unmatched, so no counter is ever incremented. A walk that fails reports
@@ -33,7 +33,7 @@ fun walk
     map: !GlyphPositionLookupGraphMap,
     remaining: &WorkLeft >> WorkLeft,
     unmatched: int(u)
-): GlyphPositionWalk =
+):<1> GlyphPositionWalk =
     if node = ~1 then
         @{status = PositionReady(), matches = live - unmatched}
     else if left = 0 then

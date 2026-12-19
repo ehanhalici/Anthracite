@@ -13,10 +13,10 @@ staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 staload "data_font/glyph/position/glyph_position_cursive_work.sats"
 
-fun difference(a: int, b: int): GlyphCoordinate =
+fn difference(a: int, b: int):<1> GlyphCoordinate =
     glyph_position_checked(g0int2int_int_llint(a) - g0int2int_int_llint(b))
 
-fun changed(p: GlyphPosition, xa: GlyphCoordinate, xo: GlyphCoordinate): GlyphPositionChange =
+fn changed(p: GlyphPosition, xa: GlyphCoordinate, xo: GlyphCoordinate):<> GlyphPositionChange =
     glyph_position_change(
         xa,
         @{status = PositionReady(), value = p.yAdvance},
@@ -25,7 +25,7 @@ fun changed(p: GlyphPosition, xa: GlyphCoordinate, xo: GlyphCoordinate): GlyphPo
         p
     )
 
-fun joined(a: GlyphPositionChange, c: GlyphPositionChange): GlyphCursiveChange =
+fn joined(a: GlyphPositionChange, c: GlyphPositionChange):<> GlyphCursiveChange =
     @{
         status =
             if glyph_position_ready(a.status) then
@@ -36,12 +36,12 @@ fun joined(a: GlyphPositionChange, c: GlyphPositionChange): GlyphCursiveChange =
         second = c.value
     }
 
-fun forward(
+fn forward(
     a: GlyphPosition,
     c: GlyphPosition,
     exit: GlyphAnchorOffset,
     entry: GlyphAnchorOffset
-): GlyphCursiveChange = let
+):<1> GlyphCursiveChange = let
     val xa = glyph_position_sum(exit.x, a.xOffset)
     and distance = glyph_position_sum(entry.x, c.xOffset)
     val first = changed(a, xa, @{status = PositionReady(), value = a.xOffset})
@@ -54,12 +54,12 @@ in
         joined(first, second)
 end
 
-fun backward(
+fn backward(
     a: GlyphPosition,
     c: GlyphPosition,
     exit: GlyphAnchorOffset,
     entry: GlyphAnchorOffset
-): GlyphCursiveChange = let
+):<1> GlyphCursiveChange = let
     val distance = glyph_position_sum(exit.x, a.xOffset)
     val first =
         changed(a, difference(a.xAdvance, distance.value), difference(a.xOffset, distance.value))

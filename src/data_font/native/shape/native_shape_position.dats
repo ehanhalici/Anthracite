@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun rejected(p: GlyphPositioned(0), status: GlyphPositionStatus): NativeShapeRead = let
+fn rejected(p: GlyphPositioned(0), status: GlyphPositionStatus):<1> NativeShapeRead = let
     val () = glyph_position_dispose(p)
     var e: NativeShapeError = native_shape_error(NativeShapePositioning())
     val () = e.position := status
@@ -10,7 +10,7 @@ in
     NativeShapeRejected(e)
 end
 
-fun finished(plan: !NativeShapePlan, p: GlyphPositioned(0)): NativeShapeRead = let
+fn finished(plan: !NativeShapePlan, p: GlyphPositioned(0)):<1> NativeShapeRead = let
     val+ NativeShapePlan(sub, pos, info) = plan
 in
     case+ glyph_position_finish(p, native_shape_direction(info.request)) of
@@ -18,22 +18,22 @@ in
     | ~PositionUnfinished(p, status) => rejected(p, status)
 end
 
-fun frozen{k:nat}(
+fn frozen{k:nat}(
     md: !GlyphMetadataOf(k),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
-): NativeShapeRead =
+):<1> NativeShapeRead =
     case+ native_shape_clear_advances(md, p) of
     | ~NativeShapeClearDone(cleared) => finished(plan, cleared)
     | ~NativeShapeClearBroken(broken) => rejected(broken, PositionReference())
 
-fun positioned{nb,m,k:nat | k <= m; m <= nb}(
+fn positioned{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     md: !GlyphMetadataOf(k),
     pos: !NativePositioningOf(m),
     plan: !NativeShapePlan,
     p: GlyphPositioned(0)
-): NativeShapeRead = let
+):<1> NativeShapeRead = let
     val+ ~PositionStageResult(p, status, applied, matches) =
         native_shape_position(b, md, pos, plan, p)
 in

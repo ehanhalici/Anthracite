@@ -15,7 +15,7 @@ fun read{m:nat}{n,i:nat | i <= n} .<n-i>. (
     b: !BufN(m),
     c: &GdefClassMetadata,
     rows: GlyphPropertyRows(n, i)
-): GlyphPropertyRows(n, n) = let
+):<1> GlyphPropertyRows(n, n) = let
     val+ OtFilledTable(data, count, filled) = rows
 in
     if filled = count then

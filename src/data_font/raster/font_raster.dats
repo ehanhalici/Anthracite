@@ -35,7 +35,7 @@ typedef OutlineBox = @{
     maxy = int
 }
 
-fun outline_box(f: !Font, npts: PointCount): OutlineBox = let
+fn outline_box(f: !Font, npts: PointCount):<1> OutlineBox = let
     var minx: int = pt_x(f, 0)
     var miny: int = pt_y(f, 0)
     var maxx: int = minx
@@ -47,7 +47,7 @@ end
 
 (* The whole pixels by which ink d font units past an edge of the regular box reaches beyond it
    (none for ink inside it). *)
-fun pixels_past(d: double, sc1: double): double = if d > 0.0 then ~n_floor(~(d * sc1)) else 0.0
+fn pixels_past(d: double, sc1: double):<1> double = if d > 0.0 then ~n_floor(~(d * sc1)) else 0.0
 
 (* Where the glyph's box starts: the origin (x, y) in font units its edges are measured from, and
    the whole pixels (left, up) it lies left of and above the regular glyph's box. *)
@@ -63,7 +63,7 @@ typedef BoxOrigin = @{
    pixels further left and up, so the strong ink is the regular ink widened on both sides, centred
    on it, never moved by a different rounding of its own box; a regular glyph's origin is its box
    corner, as before. *)
-fun box_origin(ref: OutlineBox, ink: OutlineBox, sc1: double): BoxOrigin = let
+fn box_origin(ref: OutlineBox, ink: OutlineBox, sc1: double):<1> BoxOrigin = let
     val left = pixels_past(n_i2d(ref.minx) - n_i2d(ink.minx), sc1)
     val up = pixels_past(n_i2d(ink.maxy) - n_i2d(ref.maxy), sc1)
 in
@@ -73,7 +73,7 @@ end
 (* The box of the outline as drawn: an emboldened outline grows by the stroke after the regular
    box (ref) is taken, so the glyph box (bw, bh, bx, top) holds the grown ink; the advance stays
    the face's. *)
-fun weighed_box(f: !Font, draw: OutlineDraw, npts: PointCount, ref: OutlineBox): OutlineBox =
+fn weighed_box(f: !Font, draw: OutlineDraw, npts: PointCount, ref: OutlineBox):<1> OutlineBox =
     case+ draw of
     | OutlineAsIs() => ref
     | OutlineEmboldened() => let
@@ -82,7 +82,7 @@ fun weighed_box(f: !Font, draw: OutlineDraw, npts: PointCount, ref: OutlineBox):
             outline_box(f, npts)
         end
 
-fun ttf_glyph_bitmap(
+fn ttf_glyph_bitmap(
     f: !Font,
     r: !Rend,
     sc1: double,
@@ -90,7 +90,7 @@ fun ttf_glyph_bitmap(
     npts: PointCount,
     draw: OutlineDraw,
     g: &gmet >> _
-): void = let
+):<1> void = let
     val ref = outline_box(f, npts)
     val ink = weighed_box(f, draw, npts, ref)
     val o = box_origin(ref, ink, sc1)
@@ -111,13 +111,13 @@ in
     fill_g(g, ax, bx, top, bw, bh, slot.x, slot.y)
 end
 
-fun raster_outline{g:nat}(
+fn raster_outline{g:nat}(
     f: !Font,
     r: !Rend,
     draw: OutlineDraw,
     gid: int(g),
     g: &gmet >> _
-): void = let
+):<1> void = let
     val () =
         if font_outline_is_cff(f) then
             load_cff_outline(f, gid)

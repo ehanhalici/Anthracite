@@ -9,12 +9,12 @@ staload "data_text/arabic/marks/arabic_marks_work.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
 
 (* The composite of the pair when the face maps it, ~1 when the pair does not compose. *)
-fun composition(
+fn composition(
     dir: !SfntCharMap,
     data: !NormalizationData,
     left: int,
     right: int
-): [r:int | r >= ~1] int(r) = let
+):<1> [r:int | r >= ~1] int(r) = let
     val a = normalization_info(data, left)
     and c = normalization_info(data, right)
 in
@@ -30,18 +30,18 @@ in
     end
 end
 
-fun united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int): ArabicMarkUnit =
+fn united(a: ArabicMarkUnit, b: ArabicMarkUnit, cp: int):<> ArabicMarkUnit =
     @{scalar = cp, start = min(a.start, b.start), finish = max(a.finish, b.finish)}
 
 (* Scalar i (< n) joins the composed prefix of o <= i scalars: either it merges into the
    previous one (o stays) or it is appended at o <= i (o+1). Every access is proven. *)
-fun emit{n,i,o:nat | i < n; o <= i; 4 * n <= SZ_MAX}(
+fn emit{n,i,o:nat | i < n; o <= i; 4 * n <= SZ_MAX}(
     dir: !SfntCharMap,
     data: !NormalizationData,
     text: !ScalarTextOf(n),
     index: int(i),
     output: int(o)
-): [p:nat | p <= i + 1] int(p) = let
+):<1> [p:nat | p <= i + 1] int(p) = let
     val unit = arabic_mark_unit(text, index)
 in
     if output = 0 then let
@@ -71,7 +71,7 @@ fun walk{n,i,o:nat | i <= n; o <= i; 4 * n <= SZ_MAX} .<n-i>. (
     count: int(n),
     index: int(i),
     output: int(o)
-): [p:nat | p <= n] int(p) =
+):<1> [p:nat | p <= n] int(p) =
     if index >= count then
         output
     else let

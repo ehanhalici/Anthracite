@@ -9,19 +9,19 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun bindable(core: GlyphCore): bool =
+fn bindable(core: GlyphCore):<> bool =
     case+ core.association of
     | Unassociated() => true
     | LigatureMark() => true
     | LigatureOwner() => false
     | LigatureForward() => false
 
-fun bind{n:nat}(
+fn bind{n:nat}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     owner: GlyphNode(n),
     component: I32
-): bool = let
+):<!wrt> bool = let
     val core = glyph_storage_core(s, node)
     and target = glyph_storage_core(s, owner)
 in

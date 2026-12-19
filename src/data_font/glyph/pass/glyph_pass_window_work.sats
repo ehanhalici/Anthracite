@@ -14,21 +14,21 @@ typedef GlyphWindowRows(c:int) = [k,p:nat | 4 * k <= c; p <= k] @{
     input = int(p)
 }
 
-fun glyph_window_status_valid(status: GlyphWindowStatus): bool
-fun glyph_window_span_valid(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int): bool
+fun glyph_window_status_valid(status: GlyphWindowStatus):<> bool
+fun glyph_window_span_valid(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int):<1> bool
 (* Turns the k filled slots around; they fit the columns (4*k <= c). *)
 fun glyph_window_reverse{c:nat | c <= SZ_MAX}{k:nat | 4 * k <= c}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     count: int(k)
-): void
+):<!wrt> void
 fun glyph_window_write{n,c,i:nat | 4 * i + 4 <= c}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     glyphs: !BufN(c),
     nodes: !BufN(c),
     index: int(i)
-): void
+):<!wrt> void
 fun glyph_window_back{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -40,7 +40,7 @@ fun glyph_window_back{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     glyphs: !BufN(c),
     nodes: !BufN(c),
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowRows(c)
+):<1> GlyphWindowRows(c)
 (* The window slot the node is written to is the first free one: start, the back rows already filled. *)
 fun glyph_window_forward{nb:nat}{n,c:nat | c <= SZ_MAX}{s:nat | 4 * s <= c}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -55,7 +55,7 @@ fun glyph_window_forward{nb:nat}{n,c:nat | c <= SZ_MAX}{s:nat | 4 * s <= c}{gm:n
     glyphs: !BufN(c),
     nodes: !BufN(c),
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowRows(c)
+):<1> GlyphWindowRows(c)
 fun glyph_window_check{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
@@ -63,4 +63,4 @@ fun glyph_window_check{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     meta: &GlyphRunMeta,
     o: GlyphWindowSelection,
     node: GlyphNode(n)
-): GlyphWindowStatus
+):<1> GlyphWindowStatus

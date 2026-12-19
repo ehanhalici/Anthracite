@@ -21,9 +21,9 @@ typedef Affinity = @{
 }
 
 (* clamp: a node id is a row of the storage, far below SZ_MAX; the id after it stops there *)
-fun after{i:nat}(id: int(i)): Sz = if id < SZ_MAX_VALUE then id + 1 else SZ_MAX_VALUE
+fn after{i:nat}(id: int(i)):<> Sz = if id < SZ_MAX_VALUE then id + 1 else SZ_MAX_VALUE
 
-fun affinity{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, node: GlyphNode(n)): Affinity = let
+fn affinity{n:nat}(s: !GlyphStorage(n), meta: &GlyphRunMeta, node: GlyphNode(n)):<1> Affinity = let
     val core = glyph_storage_core(s, node)
 in
     case+ core.association of

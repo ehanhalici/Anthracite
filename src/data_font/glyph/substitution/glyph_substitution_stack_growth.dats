@@ -4,10 +4,10 @@ staload "mem.sats"
 #include "mem_array.hats"
 
 (* The new table is at least as long as the old one, so every old row has a proven slot. *)
-fun atleast{n,w:nat}(wanted: int(w), old: int(n)): [m:nat | m >= n] int(m) =
+fn atleast{n,w:nat}(wanted: int(w), old: int(n)):<> [m:nat | m >= n] int(m) =
     if wanted >= old then wanted else old
 
-fun grow(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack, needed: int): void = let
+fn grow(stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack, needed: int):<1> void = let
     val+ ~GlyphSubstitutionStack(rows, n, maximum) = stack
     (* clamp: a stack of more than SZ_MAX rows cannot exist, so doubling stops there *)
     val twice: [t:nat] int(t) = if n <= SZ_MAX_VALUE then n + n else n

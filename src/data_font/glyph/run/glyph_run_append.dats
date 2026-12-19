@@ -9,14 +9,14 @@ staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/run/glyph_run.sats"
 staload "data_font/glyph/run/glyph_run_work.sats"
 
-fun attach{n:nat}(
+fn attach{n:nat}(
     phase: GlyphRunPhase(0),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     node: GlyphNode(n),
     tail: GlyphLink(n),
     seed: GlyphSeed
-): GlyphRunEdit(0) = let
+):<1> GlyphRunEdit(0) = let
     var sc: GlyphCore = glyph_run_seed_core(seed)
     val () = glyph_run_initial(s, node, sc, tail, ~1)
     val () = glyph_run_next(s, tail, node)
@@ -25,24 +25,24 @@ in
     GlyphRunEdited(GlyphRun(phase, next, s), GlyphUpdated())
 end
 
-fun linked{n:nat}(
+fn linked{n:nat}(
     phase: GlyphRunPhase(0),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     node: GlyphNode(n),
     seed: GlyphSeed
-): GlyphRunEdit(0) =
+):<1> GlyphRunEdit(0) =
     case+ glyph_storage_link(s, meta.tail) of
     | @{at = false, done = true, node = _} => attach(phase, meta, s, node, ~1, seed)
     | @{at = true, done = _, node = tail} => attach(phase, meta, s, node, tail, seed)
     | @{at = false, done = false, node = _} => GlyphRunEdited(GlyphRun(phase, meta, s), GlyphNode())
 
-fun room{n:nat}(
+fn room{n:nat}(
     phase: GlyphRunPhase(0),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     seed: GlyphSeed
-): GlyphRunEdit(0) = let
+):<1> GlyphRunEdit(0) = let
     val used = meta.used
     val count = glyph_storage_count(s)
 in

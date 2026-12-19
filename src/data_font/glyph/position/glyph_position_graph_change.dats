@@ -16,23 +16,23 @@ implement glyph_position_graph_parent(mode, p) =
     | AttachmentCursive() => p.parent
     | AttachmentMark() => if mode.final then p.parent else ~1
 
-fun origin_delta(
+fn origin_delta(
     d: GlyphPositionDirection,
     own: GlyphPositionOrigin,
     base: GlyphPositionOrigin
-): GlyphPositionOrigin =
+):<> GlyphPositionOrigin =
     case+ d of
     | PositionLTR() => @{x = base.x - own.x, y = base.y - own.y}
     | PositionRTL() => @{x = own.x - base.x, y = own.y - base.y}
 
-fun marked{n:nat}(
+fn marked{n:nat}(
     g: !GlyphPositionGraph(n),
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     base: GlyphNode(n),
     p: GlyphPosition,
     parent: GlyphPosition
-): GlyphPositionChange = let
+):<1> GlyphPositionChange = let
     val own = glyph_position_graph_origin(g, node)
     and at = glyph_position_graph_origin(g, base)
     val delta = origin_delta(d, own, at)
@@ -46,13 +46,13 @@ in
     glyph_position_change(xa, ya, x, y, p)
 end
 
-fun mark{n:nat}(
+fn mark{n:nat}(
     g: !GlyphPositionGraph(n),
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     p: GlyphPosition,
     parent: GlyphPosition
-): GlyphPositionChange =
+):<1> GlyphPositionChange =
     case+ glyph_position_graph_node(g, p.parent) of
     | @{found = false, at = _} => @{status = PositionReference(), value = p}
     | @{found = true, at = base} => marked(g, d, node, base, p, parent)

@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/position_lookup/ot_position_graph.sats"
 
-fun allocated{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
+fn allocated{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     s: !OtShapeSchedule(2, sq),
@@ -10,7 +10,7 @@ fun allocated{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
     p: GlyphPositioned(0),
     d: GlyphPositionDirection,
     capacity: GlyphPositionLookupGraphCapacity
-): GlyphPositionStageResult = let
+):<1> GlyphPositionStageResult = let
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
 in
     case+ glyph_window_make(limits) of
@@ -24,14 +24,14 @@ in
         end
 end
 
-fun checked{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
+fn checked{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     s: !OtShapeSchedule(2, sq),
     m: !GlyphMetadataOf(gm),
     p: GlyphPositioned(0),
     d: GlyphPositionDirection
-): GlyphPositionStageResult = let
+):<1> GlyphPositionStageResult = let
     val+ PositionAccumulating(run, scale) = p
     val+ OtPositionGraphAt(font, glyphs, limits, entries) = g
     val+ OtPositionGraphEntries(pf, gc | rows, total, filled) = entries

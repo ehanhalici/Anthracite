@@ -15,44 +15,44 @@ staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata_work.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 
-fun marks{n,g:nat | g <= 65535}(
+fn marks{n,g:nat | g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     c: GdefClassMetadata,
     font: int,
     glyphs: int(g)
-): GlyphMetadataBoundRead(n) =
+):<1> GlyphMetadataBoundRead(n) =
     case+ gdef_marks_parse_bound(b, h, glyphs) of
     | ~GdefMarksBoundRejected(e) => GlyphMetadataBoundRejected(e)
     | ~GdefMarksBoundAccepted(sets) =>
         GlyphMetadataBoundAccepted(glyph_metadata_build(b, c, sets, font, glyphs))
 
-fun classes{n,g:nat | g <= 65535}(
+fn classes{n,g:nat | g <= 65535}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     font: int,
     glyphs: int(g)
-): GlyphMetadataBoundRead(n) =
+):<1> GlyphMetadataBoundRead(n) =
     case+ gdef_classes_parse_n(b, h, glyphs) of
     | ~GdefClassRejected(e) => GlyphMetadataBoundRejected(e)
     | ~GdefClassAccepted(c) => marks(b, h, c, font, glyphs)
 
-fun header{n,o,l,g:nat | o + l <= n; g <= 65535}(
+fn header{n,o,l,g:nat | o + l <= n; g <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     font: int,
     glyphs: int(g)
-): GlyphMetadataBoundRead(n) =
+):<1> GlyphMetadataBoundRead(n) =
     case+ gdef_header_parse_n(b, s) of
     | ~GdefHeaderRejectedOf(e) => GlyphMetadataBoundRejected(e)
     | ~GdefHeaderAcceptedOf(h) => classes(b, h, font, glyphs)
 
-fun accepted{n,g:nat | g <= 65535}(
+fn accepted{n,g:nat | g <= 65535}(
     b: !BufN(n),
     gdef: OtChildOf(n),
     font: int,
     glyphs: int(g)
-): GlyphMetadataBoundRead(n) =
+):<1> GlyphMetadataBoundRead(n) =
     case+ gdef.kind of
     | ChildInvalid() => GlyphMetadataBoundRejected(ot_error(OtBounds(), gdef.span))
     | ChildPresent() => header(b, gdef.span, font, glyphs)
@@ -65,18 +65,18 @@ fun accepted{n,g:nat | g <= 65535}(
         ))
 
 (* A negative font is rejected; the glyph count is a uint16 and above zero by the type of this face. *)
-fun bound_at{n,g:nat | 0 < g; g <= 65535}(
+fn bound_at{n,g:nat | 0 < g; g <= 65535}(
     b: !BufN(n),
     gdef: OtChildOf(n),
     font: int,
     glyphs: int(g)
-): GlyphMetadataBoundRead(n) =
+):<1> GlyphMetadataBoundRead(n) =
     if ilt(font, 0) then
         GlyphMetadataBoundRejected(ot_error(OtGlyphDomain(), gdef.span))
     else
         accepted(b, gdef, font, glyphs)
 
-fun boxed{n:nat}(read: GlyphMetadataBoundRead(n)): GlyphMetadataRead =
+fn boxed{n:nat}(read: GlyphMetadataBoundRead(n)):<> GlyphMetadataRead =
     case+ read of
     | ~GlyphMetadataBoundRejected(e) => GlyphMetadataRejected(e)
     | ~GlyphMetadataBoundAccepted(m) => GlyphMetadataAccepted(GlyphMetadataBox(m))
@@ -92,10 +92,15 @@ implement glyph_metadata_parse_of(b, gdef, font, glyphs) =
 
 (* The public face: the child is bound to the image once; one outside it is rejected (OtBounds). The
    glyph count of a plain int enters the typed face here, once, inside the uint16 domain. *)
-fun domain_rejected(gdef: OtChild): GlyphMetadataRead =
+fn domain_rejected(gdef: OtChild):<1> GlyphMetadataRead =
     GlyphMetadataRejected(ot_error(OtGlyphDomain(), gdef.span))
 
-fun parse_bound{n:nat}(b: !BufN(n), gdef: OtChild, font: int, glyphs: int): GlyphMetadataRead = let
+fn parse_bound{n:nat}(
+    b: !BufN(n),
+    gdef: OtChild,
+    font: int,
+    glyphs: int
+):<1> GlyphMetadataRead = let
     val s = ot_span_lift(gdef.span)
     val empty: OtChildOf(n) = @{kind = gdef.kind, span = @{offset = 0, length = 0}}
     val g = ot_glyph_domain_of(glyphs)

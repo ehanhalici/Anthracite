@@ -22,7 +22,7 @@ staload "data_font/glyph/position/glyph_position_pair_work.sats"
 staload "data_font/glyph/position/glyph_position_mark_work.sats"
 staload "data_font/glyph/position/glyph_position_lookup_work.sats"
 
-fun paired{nb:nat}{m:nat | m <= nb}{n:nat}(
+fn paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposPairsOf(m),
     s: !GlyphStorage(n),
@@ -31,12 +31,12 @@ fun paired{nb:nat}{m:nat | m <= nb}{n:nat}(
     node: GlyphNode(n),
     second: int,
     core: &GlyphCore
-): GlyphPairStep =
+):<1> GlyphPairStep =
     case+ glyph_storage_node(s, second) of
     | @{found = false, at = _} => @{status = PositionReference(), next = ~1, matched = false}
     | @{found = true, at = at} => glyph_position_pair_apply(b, t, s, scale, c, node, at, core)
 
-fun linked{nb:nat}{m:nat | m <= nb}{n:nat}(
+fn linked{nb:nat}{m:nat | m <= nb}{n:nat}(
     b: !BufN(nb),
     t: !GposCursiveOf(m),
     s: !GlyphStorage(n),
@@ -48,7 +48,7 @@ fun linked{nb:nat}{m:nat | m <= nb}{n:nat}(
     first: int,
     second: GlyphNode(n),
     next: GlyphLinkId
-): GlyphPairStep =
+):<1> GlyphPairStep =
     case+ glyph_storage_node(s, first) of
     | @{found = false, at = _} => @{status = PositionReference(), next = next, matched = false}
     | @{found = true, at = at} => let

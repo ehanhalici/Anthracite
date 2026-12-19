@@ -9,15 +9,19 @@ staload "data_text/unicode/unicode_property.sats"
 
 (* Parse once per immutable face. The owning Font invalidates the cache before
    replacing its exact source bytes; caches/schedules never own duplicate faces. *)
-fun native_shape_cache_parse{nb:nat}(b: !BufN(nb), info: SfntInfo, font: int): NativeShapeCacheRead
-fun native_shape_cache_dispose(cache: NativeShapeCache): void
+fun native_shape_cache_parse{nb:nat}(
+    b: !BufN(nb),
+    info: SfntInfo,
+    font: int
+):<1> NativeShapeCacheRead
+fun native_shape_cache_dispose(cache: NativeShapeCache):<1> void
 fun native_shape_plan_parse{nb:nat}(
     b: !BufN(nb),
     cache: !NativeShapeCache,
     request: OtShapeRequest,
     masks: OtShapeMasks
-): NativeShapePlanRead
-fun native_shape_plan_dispose(plan: NativeShapePlan): void
+):<1> NativeShapePlanRead
+fun native_shape_plan_dispose(plan: NativeShapePlan):<1> void
 (* Plan cache: take a plan equal to (request, masks) from the face cache or parse
    one; give it back with native_shape_plan_keep after shaping. *)
 fun native_shape_plan_take{nb:nat}(
@@ -25,18 +29,18 @@ fun native_shape_plan_take{nb:nat}(
     cache: !NativeShapeCache,
     request: OtShapeRequest,
     masks: OtShapeMasks
-): NativeShapePlanRead
-fun native_shape_plan_keep(cache: !NativeShapeCache, plan: NativeShapePlan): void
-fun native_shape_plans_dispose(plans: NativePlanCache): void
-fun native_shape_plans_count(cache: !NativeShapeCache): [n:nat] int(n)
+):<1> NativeShapePlanRead
+fun native_shape_plan_keep(cache: !NativeShapeCache, plan: NativeShapePlan):<1> void
+fun native_shape_plans_dispose(plans: NativePlanCache):<1> void
+fun native_shape_plans_count(cache: !NativeShapeCache):<> [n:nat] int(n)
 fun native_shape_text_parse(
     dir: !SfntCharMap,
     plan: !NativeShapePlan,
     normalization: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText
-): NativeShapeTextRead
-fun native_shape_text_dispose(text: NativeShapeText): void
+):<1> NativeShapeTextRead
+fun native_shape_text_dispose(text: NativeShapeText):<1> void
 fun native_shape_text_parse_range(
     dir: !SfntCharMap,
     plan: !NativeShapePlan,
@@ -45,7 +49,7 @@ fun native_shape_text_parse_range(
     source: !ScalarText,
     start: int,
     finish: int
-): NativeShapeTextRead
+):<1> NativeShapeTextRead
 (* Input is a prepared, itemized, original-source-mapped render view.
    This facade does not invent paragraph direction, choose fonts or wrap lines.
    External Arabic context preserves joining across item/font boundaries. *)
@@ -59,5 +63,5 @@ fun native_shape_run{nb:nat}(
     text: !NativeShapeText,
     context: ArabicContext,
     scale: NativeShapeScale
-): NativeShapeRead
-fun native_shape_data_dispose(data: NativeShapeData): void
+):<1> NativeShapeRead
+fun native_shape_data_dispose(data: NativeShapeData):<1> void

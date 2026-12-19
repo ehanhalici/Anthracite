@@ -2,7 +2,7 @@
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 staload "data_font/glyph/pass/glyph_pass_reverse_work.sats"
 
-fun queried{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn queried{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !OtReverseLookupOf(lm),
     m: !GlyphMetadataOf(gm),
@@ -12,7 +12,7 @@ fun queried{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     at: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val links = glyph_storage_links(s, at)
     val r = glyph_reverse_query_bound{nb,lm}(b, t, m, s, meta, o.selection, at, w, remaining)
     val () =
@@ -26,7 +26,7 @@ in
     glyph_substitution_done(r.status, links.next, r.matched, @{node = ~1, first = 0, added = 0})
 end
 
-fun apply{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
+fn apply{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !OtReverseLookupOf(lm),
     m: !GlyphMetadataOf(gm),
@@ -35,7 +35,7 @@ fun apply{nb,lm:nat | lm <= nb}{gm:nat | gm <= nb}(
     node: int,
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
 in

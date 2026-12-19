@@ -14,10 +14,10 @@ staload "data_text/grapheme/grapheme.sats"
 staload "data_font/glyph/run/glyph_run_storage.sats"
 staload "data_font/glyph/core/glyph_nominal_work.sats"
 
-fun following{n,c,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX; 1 <= k}(
+fn following{n,c,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX; 1 <= k}(
     left: int(k),
     index: int(i)
-): GlyphLink(n) = if left = 1 then ~1 else index + 1
+):<> GlyphLink(n) = if left = 1 then ~1 else index + 1
 
 fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c <= SZ_MAX} .<k>. (
     left: int(k),
@@ -31,7 +31,7 @@ fun fill{nb:nat}{im:nat | im <= nb}{c,n,k,i:nat | i + k <= n; i + k <= c; 4 * c 
     state: GraphemeState,
     cluster: Nat,
     index: int(i)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

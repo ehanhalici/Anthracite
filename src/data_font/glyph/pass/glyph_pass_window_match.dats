@@ -30,7 +30,7 @@ implement glyph_window_span_valid(span, limits, capacity) =
         andalso span.input <= span.count - span.start
 
 (* A span that is not valid for the window has no input: the match answers a no-match. *)
-fun window_count(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int): int =
+fn window_count(span: GlyphWindowSpan, limits: OtContextLimits, capacity: int):<1> int =
     if glyph_window_span_valid(span, limits, capacity) then
         span.count
     else
@@ -43,7 +43,7 @@ in
     ot_context_match_bounded_at(b, p, glyphs, count, span.start, span.input)
 end
 
-fun glyph_window_slot{c,a:nat}(nodes: !BufN(c), at: int(a)): GlyphLinkId =
+fn glyph_window_slot{c,a:nat}(nodes: !BufN(c), at: int(a)):<1> GlyphLinkId =
     if at < bufn_capacity(nodes) / 4 then let
         val id = bufn_get32(nodes, at)
     in

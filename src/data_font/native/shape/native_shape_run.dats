@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun substitutions{nb,m,k:nat | k <= m; m <= nb}(
+fn substitutions{nb,m,k:nat | k <= m; m <= nb}(
     b: !BufN(nb),
     info: SfntInfo,
     md: !GlyphMetadataOf(k),
@@ -11,7 +11,7 @@ fun substitutions{nb,m,k:nat | k <= m; m <= nb}(
     plan: !NativeShapePlan,
     run: GlyphRun(1),
     scale: NativeShapeScale
-): NativeShapeRead = let
+):<1> NativeShapeRead = let
     val+ ~SubStageResult(run, status, applied, matches) =
         native_shape_substitute(b, md, sub, plan, run)
     val ready =
@@ -32,7 +32,7 @@ in
     end
 end
 
-fun nominal{nb,m,k:nat | k <= m; m <= nb}(
+fn nominal{nb,m,k:nat | k <= m; m <= nb}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -44,7 +44,7 @@ fun nominal{nb,m,k:nat | k <= m; m <= nb}(
     text: !ScalarText,
     context: ArabicContext,
     scale: NativeShapeScale
-): NativeShapeRead = let
+):<1> NativeShapeRead = let
     val+ NativeShapeData(db, category, ignored, joining) = data
     val+ NativeShapePlan(selected, positions, p) = plan
 in
@@ -70,18 +70,18 @@ end
 (* The cache was parsed from the first m bytes of its image: shaping reads it with an image of nb bytes only
    when m <= nb. The one comparison of a shaping call, after which every metadata, lookup and context program
    of the cache is a proven read. *)
-fun cache_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) = m <= bufn_capacity(b)
+fn cache_fits{nb,m:nat}(b: !BufN(nb), m: int(m)):<> bool(m <= nb) = m <= bufn_capacity(b)
 
 implement native_shape_image_refused() =
     println!("event=native_shape status=rejected reason=image_shorter_than_cache")
 
-fun cache_refused(): NativeShapeRead = let
+fn cache_refused():<1> NativeShapeRead = let
     val () = native_shape_image_refused()
 in
     NativeShapeRejected(native_shape_error(NativeShapeFace()))
 end
 
-fun cached{nb,m:nat}(
+fn cached{nb,m:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -93,7 +93,7 @@ fun cached{nb,m:nat}(
     text: !ScalarText,
     context: ArabicContext,
     scale: NativeShapeScale
-): NativeShapeRead = let
+):<1> NativeShapeRead = let
     val+ NativeShapeMetadata(image, md) = meta
 in
     if cache_fits(b, image) then

@@ -54,7 +54,7 @@ in
         n_d2i(0.0 - n_floor((0.0 - c) + 0.5))
 end
 
-fun mod_nat{m:pos}{a:nat}(a: int(a), m: int(m)): [r:nat | r < m] int(r) = arith_nmod(a, m)
+fn mod_nat{m:pos}{a:nat}(a: int(a), m: int(m)):<> [r:nat | r < m] int(r) = arith_nmod(a, m)
 
 implement font_mod(a, m) = let
     val a1 = airlock_int(a)

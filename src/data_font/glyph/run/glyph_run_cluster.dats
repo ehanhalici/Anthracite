@@ -16,7 +16,7 @@ fun minimum{n,k:nat} .<k>. (
     node: GlyphLink(n),
     last: int,
     value: Nat
-): @(bool, Nat) =
+):<1> @(bool, Nat) =
     if left = 0 then
         @(false, value)
     else if node < 0 then
@@ -42,7 +42,7 @@ fun assign{n,k:nat} .<k>. (
     node: GlyphLink(n),
     last: int,
     value: Nat
-): bool =
+):<1> bool =
     if left = 0 then
         false
     else if node < 0 then
@@ -58,12 +58,12 @@ fun assign{n,k:nat} .<k>. (
             assign(left - 1, s, links.next, last, value)
     end
 
-fun merge{n:nat}(
+fn merge{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     first: GlyphNode(n),
     last: int
-): bool = let
+):<1> bool = let
     val core = glyph_storage_core(s, first)
     val live = meta.live
 in

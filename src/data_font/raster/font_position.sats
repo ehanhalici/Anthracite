@@ -7,8 +7,13 @@ staload "data_font/text/run/font_run.sats"
 staload "data_font/native/ownership/font_native_types.sats"
 staload "data_font/glyph/position/glyph_position_types.sats"
 
-fun font_hit_edge(query: TextQuery, source: int, x: int, best: TextHit): TextHit
-fun font_position_hit(p: !GlyphPositioned(1), offset: int, query: TextQuery, best: TextHit): TextHit
+fun font_hit_edge(query: TextQuery, source: int, x: int, best: TextHit):<> TextHit
+fun font_position_hit(
+    p: !GlyphPositioned(1),
+    offset: int,
+    query: TextQuery,
+    best: TextHit
+):<1> TextHit
 fun font_position_paint(
     f: !Font,
     r: !Rend,
@@ -19,7 +24,7 @@ fun font_position_paint(
     x: double,
     y: double,
     color: uint
-): FontRunStatus
+):<1> FontRunStatus
 fun font_position_select(
     r: !Rend,
     p: !GlyphPositioned(1),
@@ -28,4 +33,4 @@ fun font_position_select(
     y: double,
     height: int,
     color: uint
-): void
+):<1> void

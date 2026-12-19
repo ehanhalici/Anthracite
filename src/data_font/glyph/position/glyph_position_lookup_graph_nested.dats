@@ -19,7 +19,7 @@ fun walk{nb:nat}{gp:nat | gp <= nb}{n,f:nat}{gm:nat | gm <= nb} .<f>. (
     map: !GlyphPositionLookupGraphMap,
     depth: Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPairStep =
+):<1> GlyphPairStep =
     if left = 0 then
         @{status = PositionCapacity(), next = ~1, matched = false}
     else let

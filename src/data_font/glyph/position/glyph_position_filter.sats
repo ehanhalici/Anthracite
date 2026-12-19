@@ -11,7 +11,7 @@ fun glyph_position_filter_check{gm:nat}(
     glyphs: int,
     flags: OtLookupFlags,
     set: int
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_eligible{nb:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(gm),
@@ -19,4 +19,4 @@ fun glyph_position_eligible{nb:nat}{gm:nat | gm <= nb}(
     set: int,
     selection: GlyphSelection,
     core: &GlyphCore
-): bool
+):<1> bool

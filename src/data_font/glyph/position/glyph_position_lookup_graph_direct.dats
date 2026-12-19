@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     p: !OtPositionPayloadOf(m),
     m: !GlyphMetadataOf(gm),
@@ -15,7 +15,7 @@ fun payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPairStep = let
+):<1> GlyphPairStep = let
     val parent = glyph_position_lookup_graph_parent(b, p, m, s, meta, node, parents, remaining)
     val links = glyph_storage_links(s, node)
 in
@@ -55,7 +55,7 @@ fun tables{nb:nat}{m:nat | m <= nb}{n,z,f:nat | f <= z}{gm:nat | gm <= nb} .<f>.
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPairStep = let
+):<1> GlyphPairStep = let
     val+ OtPositionTables(pf, gc | rows, z, filled) = t
     val links = glyph_storage_links(s, node)
 in
@@ -100,7 +100,7 @@ in
 end
 
 (* The lookup was bound to the first lm bytes of the image the graph was bound to: no comparison here. *)
-fun direct_at{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn direct_at{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !OtPositionLookupOf(lm),
     m: !GlyphMetadataOf(gm),
@@ -113,7 +113,7 @@ fun direct_at{nb:nat}{lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     parents: !GlyphPositionParents(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPairStep = let
+):<1> GlyphPairStep = let
     val+ OtPositionLookupAt(h, a, glyphs, tables0) = t
     var core: GlyphCore = glyph_storage_core(s, node)
     val links = glyph_storage_links(s, node)

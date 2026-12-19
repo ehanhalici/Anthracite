@@ -20,7 +20,7 @@ fun covered{nb:nat}{im:nat | im <= nb}{k,n,f:nat | n <= f; f <= k} .<n>. (
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
     last: int(f)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -32,7 +32,7 @@ fun covered{nb:nat}{im:nat | im <= nb}{k,n,f:nat | n <= f; f <= k} .<n>. (
     end
 
 (* The cmap of a face is read over an image indexed by the caller, the face bound to it by one comparison. *)
-fun covered_bound{nb:nat}{k,n,f:nat | n <= f; f <= k}(
+fn covered_bound{nb:nat}{k,n,f:nat | n <= f; f <= k}(
     left: int(n),
     dir: !SfntCharMap,
     b: !BufN(nb),
@@ -40,21 +40,21 @@ fun covered_bound{nb:nat}{k,n,f:nat | n <= f; f <= k}(
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
     last: int(f)
-): bool = let
+):<1> bool = let
     val bound = sfnt_info_bind(info, bufn_len(b))
 in
     covered(left, dir, b, bound, ignorable, source, last)
 end
 
 (* The same for a caller that holds two unindexed faces (the candidate selection): one borrow per face. *)
-fun covered_in{k,n,f:nat | n <= f; f <= k}(
+fn covered_in{k,n,f:nat | n <= f; f <= k}(
     left: int(n),
     b: !Buf,
     info: SfntInfo,
     ignorable: !PropertyMap(8),
     source: !ScalarTextOf(k),
     last: int(f)
-): bool = let
+):<1> bool = let
     val dir = sfnt_charmap_make()
     val () = sfnt_direct_fill_buf(dir, b, info)
     val () = buf_index_borrow(b)

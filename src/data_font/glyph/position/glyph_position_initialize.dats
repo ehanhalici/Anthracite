@@ -13,12 +13,12 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/sfnt/sfnt.sats"
 
-fun checked{nb:nat}(
+fn checked{nb:nat}(
     b: !BufN(nb),
     info: SfntInfo,
     run: GlyphRun(2),
     scale: GlyphScale
-): GlyphPositionRead = let
+):<1> GlyphPositionRead = let
     val+ @GlyphRun(phase, meta, s) = run
     var read: GlyphRunMeta = meta
     val cache = glyph_position_cache_make(glyph_storage_count(s))

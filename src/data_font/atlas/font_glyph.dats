@@ -20,20 +20,20 @@ staload "data_font/private/font_storage.sats"
 staload "data_font/private/font_raster.sats"
 staload "data_font/private/font_cache.sats"
 
-fun side_held(f: !Font, face: SideFace): bool =
+fn side_held(f: !Font, face: SideFace):<1> bool =
     case+ face of
     | SideFallback() => font_has_fb(f)
     | SideSymbol() => font_has_sy(f)
     | SideEmoji() => font_has_em(f)
 
-fun side_swap(f: !Font, face: SideFace): void =
+fn side_swap(f: !Font, face: SideFace):<1> void =
     case+ face of
     | SideFallback() => swap_fb(f)
     | SideSymbol() => swap_sy(f)
     | SideEmoji() => swap_em(f)
 
 (* Draws cp in a face beside the primary; false when the face is not held or does not map cp. *)
-fun raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _): bool =
+fn raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _):<1> bool =
     if not(side_held(f, face)) then
         false
     else let
@@ -48,10 +48,10 @@ fun raster_side(f: !Font, r: !Rend, face: SideFace, cp: int, g: &gmet >> _): boo
 
 (* Without an outline face there is nothing to draw: an empty half-em cell.
    A code point neither face maps draws the primary face's .notdef (glyph 0). *)
-fun raster_empty(f: !Font, g: &gmet >> _): void =
+fn raster_empty(f: !Font, g: &gmet >> _):<1> void =
     fill_g(g, font_get_px(f) / 2, 0, font_asc(f), 0, 0, 0, 0)
 
-fun raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _): void =
+fn raster(f: !Font, r: !Rend, cp: int, g: &gmet >> _):<1> void =
     if is_off(font_has_ttf(f)) then
         raster_empty(f, g)
     else let

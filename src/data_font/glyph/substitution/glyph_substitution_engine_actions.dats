@@ -3,9 +3,9 @@
 staload "data_font/opentype/context/ot_context.sats"
 
 (* clamp: a stack of SZ_MAX frames cannot be held in memory; the depth stops there *)
-fun deeper(depth: Sz): Sz = if depth < SZ_MAX_VALUE then depth + 1 else depth
+fn deeper(depth: Sz):<> Sz = if depth < SZ_MAX_VALUE then depth + 1 else depth
 
-fun pushed{i:nat | i < 65535}(
+fn pushed{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
     index: int(i),
@@ -13,7 +13,7 @@ fun pushed{i:nat | i < 65535}(
     lookup: int,
     node: int,
     generation: int
-): GlyphSubstitutionEvent =
+):<!wrt> GlyphSubstitutionEvent =
     if not(glyph_substitution_stack_set(
         stack,
         depth,
@@ -35,7 +35,7 @@ fun pushed{i:nat | i < 65535}(
             glyph_substitution_event_fault(GlyphPassReference())
     end
 
-fun push{i:nat | i < 65535}(
+fn push{i:nat | i < 65535}(
     stack: &GlyphSubstitutionStack >> GlyphSubstitutionStack,
     frame: GlyphSubstitutionFrame,
     index: int(i),
@@ -43,7 +43,7 @@ fun push{i:nat | i < 65535}(
     lookup: int,
     node: int,
     generation: int
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val status = glyph_substitution_stack_reserve(stack, depth + 2)
 in
     if not(glyph_substitution_ready(status)) then
@@ -52,7 +52,7 @@ in
         pushed(stack, frame, index, depth, lookup, node, generation)
 end
 
-fun action{nb:nat}{n,i:nat | i < n}(
+fn action{nb:nat}{n,i:nat | i < n}(
     b: !BufN(nb),
     frame: GlyphSubstitutionFrame,
     context: OtContextMatchOf(1, n),
@@ -62,7 +62,7 @@ fun action{nb:nat}{n,i:nat | i < n}(
     depth: Sz,
     generation: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
 
 in
     case+ ot_context_action_n(b, context, index) of
@@ -88,12 +88,12 @@ in
         end
 end
 
-fun advance(
+fn advance(
     run: !GlyphRun(1),
     frame: GlyphSubstitutionFrame,
     depth: Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val next = glyph_substitution_next(run, frame.next, remaining)
 in
     if glyph_substitution_ready(next.status) then
@@ -103,7 +103,7 @@ in
 end
 
 (* The frame's action cursor against the opened match's action count: a spent cursor advances. *)
-fun stepped{nb:nat}(
+fn stepped{nb:nat}(
     b: !BufN(nb),
     run: !GlyphRun(1),
     frame: GlyphSubstitutionFrame,
@@ -112,7 +112,7 @@ fun stepped{nb:nat}(
     depth: Sz,
     generation: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val context = frame.context
     and index = frame.action
 in

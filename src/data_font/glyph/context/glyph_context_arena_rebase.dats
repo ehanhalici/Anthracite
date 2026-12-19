@@ -12,7 +12,7 @@ fun walk{n,k,a:nat}{i,p:int} .<k>. (
     insertion: GlyphContextInsertion,
     added: int(a),
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextChainRead =
+):<1> GlyphContextChainRead =
     if left = 0 then @{
         status =
             if id = ~1 andalso ieq(previous, chain.tail) then

@@ -16,7 +16,7 @@ fun native_text_range_covered_in{nb,k:nat}(
     source: !ScalarTextOf(k),
     start: int,
     finish: int
-): bool
+):<1> bool
 (* Pre-shaping cmap coverage for a validated whole EGC in the source view.
    A missing mark rejects the entire face, never just the mark. Default
    ignorables remain in shaping input but do not require a nominal glyph.
@@ -31,4 +31,4 @@ fun native_text_cluster_face{k:nat}(
     source: !ScalarTextOf(k),
     start: int,
     finish: int
-): NativeClusterFace
+):<1> NativeClusterFace

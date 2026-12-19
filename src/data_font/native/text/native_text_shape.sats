@@ -24,4 +24,4 @@ fun native_text_item_shape{nb:nat}(
     language: OtShapeLanguage,
     masks: OtShapeMasks,
     scale: NativeShapeScale
-): NativeItemShapeRead
+):<1> NativeItemShapeRead

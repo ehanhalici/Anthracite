@@ -10,7 +10,7 @@ fun walk{n,r:nat}{gm:nat} .<r>. (
     parents: !GlyphPositionParents(n),
     node: GlyphLink(n),
     previous: GlyphLink(n)
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if node < 0 then
         PositionReady()
     else if left = 0 then

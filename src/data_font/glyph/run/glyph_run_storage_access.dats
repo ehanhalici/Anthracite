@@ -69,7 +69,7 @@ in
 end
 
 (* The target is at least as large, so every stored link of the source is also a valid link of the target. *)
-fun widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)): GlyphStoredLinks(m) =
+fn widen{n,m:nat | n <= m}(l: GlyphStoredLinks(n)):<> GlyphStoredLinks(m) =
     @{life = l.life, previous = l.previous, next = l.next}
 
 (* The row of the step with remaining rows still to copy is n - remaining: the rows go in order and
@@ -79,7 +79,7 @@ fun copy{n,m,r:nat | r <= n; n <= m} .<r>. (
     count: int(n),
     source: !GlyphStorage(n),
     target: !GlyphStorage(m)
-): void =
+):<!wrt> void =
     if remaining = 0 then
         ()
     else let

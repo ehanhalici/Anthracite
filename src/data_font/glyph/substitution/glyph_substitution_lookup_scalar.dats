@@ -1,10 +1,10 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 
-fun changed{n:nat}(
+fn changed{n:nat}(
     s: !GlyphStorage(n),
     at: GlyphNode(n),
     result: GsubSingleResult
-): GlyphSubstitutionStep = let
+):<!wrt> GlyphSubstitutionStep = let
     val links = glyph_storage_links(s, at)
 in
     if not(result.matched) then
@@ -22,7 +22,11 @@ in
     end
 end
 
-fun replace(run: !GlyphRun(1), node: int, result: GsubSingleResult): GlyphSubstitutionStep = let
+fn replace(
+    run: !GlyphRun(1),
+    node: int,
+    result: GsubSingleResult
+):<!wrt> GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta, s) = run
 in
     case+ glyph_storage_node(s, node) of

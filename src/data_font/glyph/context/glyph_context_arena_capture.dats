@@ -9,7 +9,7 @@ fun capture{c,l:nat | l <= c; c <= SZ_MAX} .<l>. (
     span: GlyphWindowSpan,
     chain: GlyphContextChain,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextChainRead =
+):<1> GlyphContextChainRead =
     if left = 0 then
         @{status = GlyphPassApplied(), chain = chain}
     else let
@@ -52,7 +52,7 @@ fun walk{n:nat}{i:int} .<n>. (
     arena: !GlyphContextArena,
     id: int(i),
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextNode = let
+):<!wrt> GlyphContextNode = let
     val row = glyph_context_arena_row(arena, id)
 in
     if not(row.found) then

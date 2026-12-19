@@ -15,7 +15,7 @@ fun glyph_substitution_schedule_check{im,en,sq:nat}{gm:nat}(
     s: !OtShapeSchedule(1, sq),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1)
-): GlyphPassStatus
+):<1> GlyphPassStatus
 fun glyph_substitution_schedule_walk{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -24,7 +24,7 @@ fun glyph_substitution_schedule_walk{nb,im,en:nat | im <= nb}{sq:nat}{gm:nat | g
     run: &GlyphRun(1) >> GlyphRun(1),
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionCounts
+):<1> GlyphSubstitutionCounts
 (* The body of glyph_substitution_schedule_slot_bound over the work left in remaining: a schedule that runs out
    of it is answered as a capacity fault with the source run unchanged. *)
 fun glyph_substitution_schedule_slot_budget{nb,im:nat | im <= nb}{sq:nat}{gm:nat | gm <= nb}(
@@ -35,4 +35,4 @@ fun glyph_substitution_schedule_slot_budget{nb,im:nat | im <= nb}{sq:nat}{gm:nat
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStageResult
+):<1> GlyphSubstitutionStageResult

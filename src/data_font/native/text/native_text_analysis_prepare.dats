@@ -2,12 +2,12 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun analyzed(
+fn analyzed(
     assets: !NativeTextAssets,
     text: ScalarText,
     direction: ParagraphDirection,
     source_length: int
-): NativeAnalysisRead = let
+):<1> NativeAnalysisRead = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, brackets, mirrors) = aux
     val+ NativeTextBase(shape, n, mcm) = base
@@ -50,12 +50,12 @@ in
                 end
 end
 
-fun normalized(
+fn normalized(
     assets: !NativeTextAssets,
     text: ScalarText,
     direction: ParagraphDirection,
     source_length: int
-): NativeAnalysisRead = let
+):<1> NativeAnalysisRead = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, brackets, mirrors) = aux
     val+ NativeTextBase(shape, n, mcm) = base

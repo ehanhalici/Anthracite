@@ -1,13 +1,13 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun dispatched(
+fn dispatched(
     stack: &GlyphPositionLookupGraphStack >> GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     step: GlyphPositionLookupGraphStep
-): GlyphPositionLookupGraphEvent =
+):<!wrt> GlyphPositionLookupGraphEvent =
     if not(glyph_position_ready(step.status)) then
         glyph_position_lookup_graph_event_fault(step.status)
     else
@@ -29,7 +29,7 @@ fun dispatched(
             else
                 glyph_position_lookup_graph_event_fault(PositionReference())
 
-fun guarded{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn guarded{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
@@ -47,7 +47,7 @@ fun guarded{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     frame: GlyphPositionLookupGraphFrame,
     at: GlyphNode(n),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPositionLookupGraphEvent = let
+):<1> GlyphPositionLookupGraphEvent = let
 
 in
     if not(glyph_position_lookup_graph_map_enter(map, frame.lookup, frame.node)) then
@@ -74,7 +74,7 @@ in
     end
 end
 
-fun entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
@@ -91,7 +91,7 @@ fun entered{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPositionLookupGraphEvent = let
+):<1> GlyphPositionLookupGraphEvent = let
     val+ OtPositionGraphAt(font, glyphs, limits, t) = g
     val+ OtPositionGraphEntries(pf, gc | rows, count, filled) = t
 in
@@ -121,7 +121,7 @@ in
             )
 end
 
-fun routed{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn routed{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
     m: !GlyphMetadataOf(gm),
@@ -138,7 +138,7 @@ fun routed{nb:nat}{gp:nat | gp <= nb}{n:nat}{gm:nat | gm <= nb}(
     depth: Sz,
     frame: GlyphPositionLookupGraphFrame,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPositionLookupGraphEvent =
+):<1> GlyphPositionLookupGraphEvent =
     case+ frame.state of
     | GraphEnter() => entered(
             b,

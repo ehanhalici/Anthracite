@@ -16,7 +16,7 @@ fun glyph_position_schedule_check{gp:nat}{sq:nat}{gm:nat}(
     s: !OtShapeSchedule(2, sq),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_schedule_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
@@ -30,7 +30,7 @@ fun glyph_position_schedule_walk{nb:nat}{gp:nat | gp <= nb}{n:nat}{sq:nat}{gm:na
     workspace: !GlyphPositionLookupWorkspace(n),
     remaining: &WorkLeft >> WorkLeft,
     matches: &Sz >> Sz
-): GlyphPositionStatus
+):<1> GlyphPositionStatus
 fun glyph_position_schedule_execute{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     g: !OtPositionGraphOf(gp),
@@ -40,4 +40,4 @@ fun glyph_position_schedule_execute{nb:nat}{gp:nat | gp <= nb}{sq:nat}{gm:nat | 
     d: GlyphPositionDirection,
     w: !GlyphContextWindow,
     capacity: GlyphPositionLookupGraphCapacity
-): GlyphPositionStageResult
+):<1> GlyphPositionStageResult

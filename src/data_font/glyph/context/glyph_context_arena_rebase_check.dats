@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
-fun unnamed(): GlyphContextChainCount = @{valid = false, count = 0}
+fn unnamed():<> GlyphContextChainCount = @{valid = false, count = 0}
 
 (* A chain that names slots of the arena has a natural count: the one place the plain count is
    parsed. An empty chain has no ends; a longer one at most one slot per used row, both ends
@@ -33,7 +33,7 @@ fun check{n,k:nat} .<k>. (
     meta: &GlyphRunMeta,
     node: I32,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus =
+):<1> GlyphPassStatus =
     if left = 0 then
         GlyphPassApplied()
     else let
@@ -53,13 +53,13 @@ fun check{n,k:nat} .<k>. (
     end
 
 (* The inserted nodes lie inside the run and are all live; the first one's anchor too. *)
-fun insertion_range{n,a:nat}(
+fn insertion_range{n,a:nat}(
     s: !GlyphStorage(n),
     meta0: GlyphRunMeta,
     insertion: GlyphContextInsertion,
     added: int(a),
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus = let
+):<1> GlyphPassStatus = let
     var meta: GlyphRunMeta = meta0
     val first = insertion.first
 in

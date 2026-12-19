@@ -9,7 +9,7 @@ fun measure{n,k,c:nat | k <= n; c + k <= n; 4 * n <= SZ_MAX} .<k>. (
     a: !NativeTextAnalysisOf(n),
     limit: int(n),
     count: int(c)
-): [r:nat | r <= n] int(r) =
+):<1> [r:nat | r <= n] int(r) =
     if left = 0 then
         count
     else let
@@ -26,7 +26,7 @@ fun fill{n,k,m,r:nat | k <= n; r <= m} .<k>. (
     limit: int(n),
     items: !NativeTextItemsOf(m),
     rows: int(r)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else if rows = 0 then

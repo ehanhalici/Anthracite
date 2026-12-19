@@ -22,7 +22,7 @@ fun glyph_position_lookup_single{nb:nat}{m:nat | m <= nb}{n:nat}(
     node: GlyphNode(n),
     core: &GlyphCore,
     next: GlyphLinkId
-): GlyphPairStep
+):<1> GlyphPairStep
 fun glyph_position_lookup_pair{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !GposPairsOf(m),
@@ -37,7 +37,7 @@ fun glyph_position_lookup_pair{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb
     node: GlyphNode(n),
     core: &GlyphCore,
     next: GlyphLinkId
-): GlyphPairStep
+):<1> GlyphPairStep
 fun glyph_position_lookup_cursive{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     t: !GposCursiveOf(m),
@@ -52,7 +52,7 @@ fun glyph_position_lookup_cursive{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <=
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     next: GlyphLinkId
-): GlyphPairStep
+):<1> GlyphPairStep
 fun glyph_position_lookup_mark{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(gm),
@@ -62,7 +62,7 @@ fun glyph_position_lookup_mark{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     set: int,
     selection: GlyphSelection,
     node: GlyphNode(n)
-): GlyphMarkParent
+):<1> GlyphMarkParent
 fun glyph_position_lookup_payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     p: !OtPositionPayloadOf(m),
@@ -77,20 +77,20 @@ fun glyph_position_lookup_payload{nb:nat}{m:nat | m <= nb}{n:nat}{gm:nat | gm <=
     d: GlyphPositionDirection,
     node: GlyphNode(n),
     base: GlyphLinkId
-): GlyphPairStep
+):<1> GlyphPairStep
 
 (* Per-node parent links of one storage: every stored parent is a node below n or -1, proven when written. *)
 datavtype GlyphPositionParents(int) =
     {n:nat}{l:addr} GlyphPositionParents(n) of (arrayptr(GlyphLink(n), l, n), int(n))
 
-fun glyph_position_parents_make{n:nat}(n: int(n)): GlyphPositionParents(n)
+fun glyph_position_parents_make{n:nat}(n: int(n)):<1> GlyphPositionParents(n)
 fun glyph_position_parents_get{n:nat}(
     parents: !GlyphPositionParents(n),
     node: GlyphNode(n)
-): GlyphLink(n)
+):<> GlyphLink(n)
 fun glyph_position_parents_set{n:nat}(
     parents: !GlyphPositionParents(n),
     node: GlyphNode(n),
     parent: GlyphLink(n)
-): void
-fun glyph_position_parents_dispose{n:nat}(parents: GlyphPositionParents(n)): void
+):<!wrt> void
+fun glyph_position_parents_dispose{n:nat}(parents: GlyphPositionParents(n)):<1> void

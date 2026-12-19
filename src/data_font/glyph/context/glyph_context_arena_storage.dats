@@ -1,6 +1,6 @@
 #include "data_font/glyph/context/glyph_context_arena_internal.hats"
 
-fun missing(): GlyphContextRow = @{found = false, value = ~1, next = ~1}
+fn missing():<> GlyphContextRow = @{found = false, value = ~1, next = ~1}
 
 (* A maximum outside 0..limit leaves a zero-slot arena: glyph_context_arena_append then answers
    GlyphPassCapacity for every slot, so the caller sees the refusal. *)

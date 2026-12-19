@@ -2,25 +2,25 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun changed{n,i:nat | i < n}(
+fn changed{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
     level: int,
     script: ScriptCode
-): bool = let
+):<1> bool = let
     val next = native_text_analysis_script_at(a, index)
 in
     ine(native_text_analysis_level(a, index), level) orelse ine(next.code, script.code)
 end
 
 (* A grapheme boundary at the paragraph end or where the level or script changes: index < n here. *)
-fun boundary_at{n,i:nat | i < n}(
+fn boundary_at{n,i:nat | i < n}(
     a: !NativeTextAnalysisOf(n),
     index: int(i),
     paragraph: int,
     level: int,
     script: ScriptCode
-): bool =
+):<1> bool =
     if native_text_analysis_grapheme_at(a, index) then (
         if ige(index, paragraph) then
             true
@@ -37,7 +37,7 @@ fun finish{n,k:nat | k <= n} .<k>. (
     paragraph: int,
     level: int,
     script: ScriptCode
-): [r:int | n - k <= r; r <= n] int(r) =
+):<1> [r:int | n - k <= r; r <= n] int(r) =
     if left = 0 then
         limit
     else let

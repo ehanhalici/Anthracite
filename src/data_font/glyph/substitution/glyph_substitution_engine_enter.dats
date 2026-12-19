@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-fun reconcile(
+fn reconcile(
     run: !GlyphRun(1),
     before: &GlyphRunMeta,
     step: GlyphSubstitutionStep,
@@ -9,7 +9,7 @@ fun reconcile(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphPassStatus = let
+):<1> GlyphPassStatus = let
     val after = glyph_run_meta(run)
     val structural = ine(before.used, after.used) orelse ine(before.live, after.live)
     val () = generation := glyph_count_sum(generation, 1)
@@ -20,7 +20,7 @@ in
         GlyphPassApplied()
 end
 
-fun result(
+fn result(
     run: !GlyphRun(1),
     before: &GlyphRunMeta,
     glyph: int,
@@ -31,7 +31,7 @@ fun result(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent =
+):<1> GlyphSubstitutionEvent =
     if not(glyph_substitution_ready(step.status)) then
         glyph_substitution_event_fault(step.status)
     else
@@ -64,7 +64,7 @@ fun result(
                     glyph_substitution_event_fault(status)
             end
 
-fun stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
+fn stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
@@ -75,7 +75,7 @@ fun stepped{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val+ @GlyphSubstitutionWorkspace(
         window,
         stack,
@@ -122,7 +122,7 @@ in
     event
 end
 
-fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
+fn execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
@@ -132,7 +132,7 @@ fun execute{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val frame = glyph_substitution_frame_at(w, depth)
 in
     case+ frame.state of
@@ -142,7 +142,7 @@ in
         stepped(b, entries, m, run, o, w, frame, depth, generation, remaining)
 end
 
-fun checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
+fn checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
@@ -153,7 +153,7 @@ fun checked{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent = let
+):<1> GlyphSubstitutionEvent = let
     val+ GlyphSubstitutionWorkspace(window, stack, arena, output, glyphs, nodes, weights, maximum) =
         w
     val status = glyph_substitution_stack_cycle(

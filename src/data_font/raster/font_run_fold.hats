@@ -22,7 +22,7 @@ extern fun{a:vt@ype} font_run_fold$live(acc: !a): FontRunMore
 
 implement{a} font_run_fold$live(acc) = FontRunGo()
 
-fun{} font_run_ready(status: FontRunStatus): FontRunMore =
+fn{} font_run_ready(status: FontRunStatus):<> FontRunMore =
     case+ status of
     | FontRunReady() => FontRunGo()
     | FontRunFace() => FontRunStop()
@@ -41,7 +41,7 @@ fun{a,f,r,x:vt@ype} font_run_fold_from{n:nat} .<n>. (
     node: int,
     pen: FontRunPen,
     acc: a
-): a =
+):<1> a =
     if left = 0 then
         acc
     else let
@@ -64,14 +64,14 @@ fun{a,f,r,x:vt@ype} font_run_fold_from{n:nat} .<n>. (
         | FontRunStop() => next
     end
 
-fun{a,f,r,x:vt@ype} font_run_fold(
+fn{a,f,r,x:vt@ype} font_run_fold(
     p: !GlyphPositioned(1),
     fe: !f,
     re: !r,
     xe: !x,
     extent: FontRunExtent,
     acc: a
-): a = let
+):<1> a = let
     val meta = glyph_position_meta(p)
     val d = glyph_position_direction(p)
     (* The live count comes from the run meta; a negative one is rejected visibly, never walked as 0. *)

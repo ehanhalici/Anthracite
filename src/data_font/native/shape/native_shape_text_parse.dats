@@ -7,14 +7,14 @@ staload "data_text/arabic/marks/arabic_marks_types.sats"
 staload "data_text/arabic/marks/arabic_marks.sats"
 staload "data_font/native/shape/native_shape_text_work.sats"
 
-fun arabic(
+fn arabic(
     dir: !SfntCharMap,
     n: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText,
     start: int,
     finish: int
-): NativeShapeTextRead =
+):<1> NativeShapeTextRead =
     case+ arabic_marks_apply_range(n, mcm, source, start, finish) of
     | ~ArabicMarksRejected(e) => NativeTextRejected(e)
     | ~ArabicMarksReady(text) =>
@@ -23,12 +23,12 @@ fun arabic(
         | ~ArabicMarksReady(composed) =>
             NativeTextAccepted(NativeShapeText(composed, ShapeArabicHorizontal()))
 
-fun common(
+fn common(
     n: !NormalizationData,
     source: !ScalarText,
     start: int,
     finish: int
-): NativeShapeTextRead =
+):<1> NativeShapeTextRead =
     case+ normalization_apply_range(n, source, start, finish, NFC()) of
     | ~CannotNormalize(e) => NativeTextRejected(e)
     | ~NormalizedText(text) => NativeTextAccepted(NativeShapeText(text, ShapeCommonHorizontal()))

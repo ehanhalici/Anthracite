@@ -14,7 +14,7 @@ staload "data_font/private/font_cache_types.sats"
 staload "data_font/private/font_cache.sats"
 staload "data_font/private/font_raster.sats"
 
-fun reset(g: &gmet >> _): void =
+fn reset(g: &gmet >> _):<!wrt> void =
     g := @{ax = 0, bx = 0, top = 0, bw = 0, bh = 0, x0 = 0, y0 = 0, ok = Off()}
 
 (* The face installed while a glyph is drawn: the primary itself, or a face swapped into its
@@ -28,7 +28,7 @@ datatype FaceSwap =
     | SwapItalic
     | SwapLight
 
-fun swap(f: !Font, face: FaceSwap): void =
+fun swap(f: !Font, face: FaceSwap):<1> void =
     case+ face of
     | SwapNone() => ()
     | SwapFallback() => swap_fb(f)
@@ -38,7 +38,7 @@ fun swap(f: !Font, face: FaceSwap): void =
     | SwapItalic() => swap_style(f, StyleFaceItalic())
     | SwapLight() => swap_style(f, StyleFaceLight())
 
-fun style_swap(face: StyleFace): FaceSwap =
+fn style_swap(face: StyleFace):<> FaceSwap =
     case+ face of
     | StyleFaceStrong() => SwapStrong()
     | StyleFaceItalic() => SwapItalic()
@@ -54,7 +54,7 @@ typedef Reading = @{
 
 (* A face with no face of the style: a strong glyph is emboldened, an italic or light one is the
    regular glyph (and its cache entry). *)
-fun synthetic(face: FaceSwap, style: FaceStyle): Reading =
+fn synthetic(face: FaceSwap, style: FaceStyle):<> Reading =
     case+ style of
     | FaceRegular() => @{face = face, key = FaceRegular(), draw = OutlineAsIs()}
     | FaceStrong() => @{face = face, key = FaceStrong(), draw = OutlineEmboldened()}
@@ -62,13 +62,13 @@ fun synthetic(face: FaceSwap, style: FaceStyle): Reading =
     | FaceLight() => @{face = face, key = FaceRegular(), draw = OutlineAsIs()}
 
 (* A primary glyph of a style with a loaded style face takes that face's outline of the same id. *)
-fun styled(f: !Font, face: StyleFace, style: FaceStyle): Reading =
+fn styled(f: !Font, face: StyleFace, style: FaceStyle):<1> Reading =
     if font_has_style_face(f, face) then
         @{face = style_swap(face), key = style, draw = OutlineAsIs()}
     else
         synthetic(SwapNone(), style)
 
-fun primary_reading(f: !Font, style: FaceStyle): Reading =
+fn primary_reading(f: !Font, style: FaceStyle):<1> Reading =
     case+ style of
     | FaceRegular() => synthetic(SwapNone(), style)
     | FaceStrong() => styled(f, StyleFaceStrong(), style)
@@ -76,14 +76,14 @@ fun primary_reading(f: !Font, style: FaceStyle): Reading =
     | FaceLight() => styled(f, StyleFaceLight(), style)
 
 (* The cached glyph, else the one drawn now in the reading's face and cached. *)
-fun cached(
+fn cached(
     f: !Font,
     r: !Rend,
     kind: FontCacheKind,
     reading: Reading,
     glyph: Nat,
     g: &gmet >> _
-): FontGlyphStatus = let
+):<1> FontGlyphStatus = let
     val key: FontCacheKey = @{
         kind = kind,
         value = glyph,
@@ -106,13 +106,13 @@ end
 
 (* A glyph id is a natural below the face's glyph count, or no glyph of that face. A style face
    has the primary's glyph count (font_use_style_face). *)
-fun primary{i:int}(
+fn primary{i:int}(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
     glyph: int(i),
     g: &gmet >> _
-): FontGlyphStatus =
+):<1> FontGlyphStatus =
     if glyph < 0 then
         GlyphRasterDomain()
     else if ige(glyph, font_get_glyph_count(f)) then
@@ -120,13 +120,13 @@ fun primary{i:int}(
     else
         cached(f, r, CachePrimaryGlyph(), primary_reading(f, style), glyph, g)
 
-fun fallback{i:int}(
+fn fallback{i:int}(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
     glyph: int(i),
     g: &gmet >> _
-): FontGlyphStatus =
+):<1> FontGlyphStatus =
     if not(font_has_fb(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then
@@ -136,13 +136,13 @@ fun fallback{i:int}(
     else
         cached(f, r, CacheFallbackGlyph(), synthetic(SwapFallback(), style), glyph, g)
 
-fun symbol{i:int}(
+fn symbol{i:int}(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
     glyph: int(i),
     g: &gmet >> _
-): FontGlyphStatus =
+):<1> FontGlyphStatus =
     if not(font_has_sy(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then
@@ -152,13 +152,13 @@ fun symbol{i:int}(
     else
         cached(f, r, CacheSymbolGlyph(), synthetic(SwapSymbol(), style), glyph, g)
 
-fun emoji{i:int}(
+fn emoji{i:int}(
     f: !Font,
     r: !Rend,
     style: FaceStyle,
     glyph: int(i),
     g: &gmet >> _
-): FontGlyphStatus =
+):<1> FontGlyphStatus =
     if not(font_has_em(f)) then
         GlyphRasterUnavailable()
     else if glyph < 0 then

@@ -6,7 +6,7 @@ fun ids{q,l:nat | l <= q} .<l>. (
     s: !OtShapeSchedule(1, q),
     count: int(q),
     total: int
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let

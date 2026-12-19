@@ -2,12 +2,12 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun positions{nb,m:nat | m <= nb}(
+fn positions{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     t: !NativePositioningOf(m),
     sub: NativeSubPlan,
     info: NativePlanInfo
-): NativeShapePlanRead =
+):<1> NativeShapePlanRead =
     case+ native_shape_pos_plan{nb,m}(b, t, info) of
     | ~NativePosPlanRejected(e) => let
             val () = native_shape_sub_plan_dispose(sub)
@@ -16,33 +16,33 @@ fun positions{nb,m:nat | m <= nb}(
         end
     | ~NativePosPlanAccepted(pos) => NativePlanAccepted(NativeShapePlan(sub, pos, info))
 
-fun planned{nb,m:nat | m <= nb}(
+fn planned{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     sub: !NativeSubstitutionOf(m),
     pos: !NativePositioningOf(m),
     info: NativePlanInfo
-): NativeShapePlanRead =
+):<1> NativeShapePlanRead =
     case+ native_shape_sub_plan{nb,m}(b, sub, info) of
     | ~NativeSubPlanRejected(e) => NativePlanRejected(e)
     | ~NativeSubPlanAccepted(s) => positions{nb,m}(b, pos, s, info)
 
 (* The cache was parsed from the first m bytes of its image: a plan is parsed with an image of nb >= m bytes
    only. The one comparison of a plan parse, after which every span of the layout tables is a proven read. *)
-fun plan_fits{nb,m:nat}(b: !BufN(nb), m: int(m)): bool(m <= nb) = m <= bufn_capacity(b)
+fn plan_fits{nb,m:nat}(b: !BufN(nb), m: int(m)):<> bool(m <= nb) = m <= bufn_capacity(b)
 
-fun plan_refused(): NativeShapePlanRead = let
+fn plan_refused():<1> NativeShapePlanRead = let
     val () = native_shape_image_refused()
 in
     NativePlanRejected(ot_error(OtBounds(), @{offset = 0, length = 0}))
 end
 
-fun parse_checked{nb,m:nat}(
+fn parse_checked{nb,m:nat}(
     b: !BufN(nb),
     image: int(m),
     sub: !NativeSubstitutionOf(m),
     pos: !NativePositioningOf(m),
     info: NativePlanInfo
-): NativeShapePlanRead =
+):<1> NativeShapePlanRead =
     if plan_fits(b, image) then
         planned{nb,m}(b, sub, pos, info)
     else
@@ -66,7 +66,7 @@ in
     native_shape_pos_plan_dispose(pos)
 end
 
-fun profile_eq(a: OtShapeProfile, b: OtShapeProfile): bool =
+fn profile_eq(a: OtShapeProfile, b: OtShapeProfile):<> bool =
     case+ a of
     | ShapeCommonHorizontal() => (
             case+ b of
@@ -78,7 +78,7 @@ fun profile_eq(a: OtShapeProfile, b: OtShapeProfile): bool =
         | ShapeCommonHorizontal() => false
         | ShapeArabicHorizontal() => true
 
-fun direction_eq(a: OtShapeDirection, b: OtShapeDirection): bool =
+fn direction_eq(a: OtShapeDirection, b: OtShapeDirection):<> bool =
     case+ a of
     | ShapeLTR() => (
             case+ b of
@@ -90,27 +90,27 @@ fun direction_eq(a: OtShapeDirection, b: OtShapeDirection): bool =
         | ShapeLTR() => false
         | ShapeRTL() => true
 
-fun language_eq(a: OtShapeLanguage, b: OtShapeLanguage): bool =
+fn language_eq(a: OtShapeLanguage, b: OtShapeLanguage):<> bool =
     case+ a of
     | ShapeDefaultLanguage() =>
         case+ b of
         | ShapeDefaultLanguage() => true
 
-fun masks_eq(a: OtShapeMasks, b: OtShapeMasks): bool =
+fn masks_eq(a: OtShapeMasks, b: OtShapeMasks):<> bool =
     a.initial = b.initial
         andalso a.medial = b.medial
         andalso a.final = b.final
         andalso a.isolated = b.isolated
         andalso a.mirror = b.mirror
 
-fun info_matches(info: NativePlanInfo, request: OtShapeRequest, masks: OtShapeMasks): bool =
+fn info_matches(info: NativePlanInfo, request: OtShapeRequest, masks: OtShapeMasks):<1> bool =
     profile_eq(info.request.profile, request.profile)
         andalso ieq(info.request.script.code, request.script.code)
         andalso language_eq(info.request.language, request.language)
         andalso direction_eq(info.request.direction, request.direction)
         andalso masks_eq(info.masks, masks)
 
-fun plan_matches(plan: !NativeShapePlan, request: OtShapeRequest, masks: OtShapeMasks): bool = let
+fn plan_matches(plan: !NativeShapePlan, request: OtShapeRequest, masks: OtShapeMasks):<1> bool = let
     val+ NativeShapePlan(sub, pos, info) = plan
 in
     info_matches(info, request, masks)
@@ -121,7 +121,7 @@ fun extract{n:nat} .<n>. (
     plans: &NativePlans(n) >> [m:nat | m <= n] NativePlans(m),
     request: OtShapeRequest,
     masks: OtShapeMasks
-): Option_vt(NativeShapePlan) =
+):<1> Option_vt(NativeShapePlan) =
     case+ plans of
     | NativePlansEmpty() => None_vt()
     | @NativePlansCons(plan, rest) => let
@@ -149,7 +149,7 @@ fun extract{n:nat} .<n>. (
             end
         end
 
-fun plans_dispose{n:nat} .<n>. (plans: NativePlans(n)): void =
+fun plans_dispose{n:nat} .<n>. (plans: NativePlans(n)):<1> void =
     case+ plans of
     | ~NativePlansEmpty() => ()
     | ~NativePlansCons(plan, rest) => let
@@ -163,7 +163,7 @@ implement native_shape_plans_dispose(plans) = plans_dispose(plans)
 fun plans_length{n,a:nat | a + n <= NATIVE_PLAN_CACHE_ENTRIES} .<n>. (
     plans: !NativePlans(n),
     acc: int(a)
-): int(a + n) =
+):<> int(a + n) =
     case+ plans of
     | NativePlansEmpty() => acc
     | NativePlansCons(plan, rest) => plans_length(rest, acc + 1)
@@ -171,7 +171,7 @@ fun plans_length{n,a:nat | a + n <= NATIVE_PLAN_CACHE_ENTRIES} .<n>. (
 fun truncate{n,k:nat} .<n>. (
     left: int(k),
     plans: &NativePlans(n) >> [m:nat | m <= k] NativePlans(m)
-): void =
+):<1> void =
     case+ plans of
     | NativePlansEmpty() => ()
     | @NativePlansCons(plan, rest) =>

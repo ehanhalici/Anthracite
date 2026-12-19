@@ -11,4 +11,4 @@ fun native_shape_script_request(
     script: ScriptCode,
     language: OtShapeLanguage,
     direction: OtShapeDirection
-): NativeScriptRequestRead
+):<> NativeScriptRequestRead

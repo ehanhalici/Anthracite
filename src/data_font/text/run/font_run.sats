@@ -26,4 +26,4 @@ typedef FontRunBinding = @{
    x/baseline are device pixels. The caller keeps the exact face bytes fixed
    between shaping and drawing; font is that caller's face registry ID.
    No cmap lookup, extra kerning, normalization, BiDi or shaping occurs here. *)
-fun font_run_measure(positioned: !GlyphPositioned(1)): FontRunExtent
+fun font_run_measure(positioned: !GlyphPositioned(1)):<1> FontRunExtent

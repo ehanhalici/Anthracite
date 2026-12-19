@@ -14,7 +14,7 @@ staload "data_font/glyph/pass/glyph_pass_types.sats"
 staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
-fun mark(kind: GdefGlyphKind): bool =
+fn mark(kind: GdefGlyphKind):<> bool =
     case+ kind of
     | GlyphMark() => true
     | GlyphBase() => false
@@ -34,7 +34,7 @@ fun rest{n,c,k,l:nat | 4 * k <= c; l <= k}{gm:nat} .<l>. (
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k)
-): MarkScan =
+):<> MarkScan =
     if left = 0 then
         ScanMarks()
     else
@@ -50,12 +50,12 @@ fun rest{n,c,k,l:nat | 4 * k <= c; l <= k}{gm:nat} .<l>. (
                     ScanOther()
             end
 
-fun first_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
+fn first_kind{n,c:nat}{k:pos | 4 * k <= c}{gm:nat}(
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
     nodes: !BufN(c),
     count: int(k)
-): GlyphLigatureKind =
+):<> GlyphLigatureKind =
     case+ glyph_storage_node(s, bufn_get32(nodes, 0)) of
     | @{found = false, at = _} => LigatureUnread()
     | @{found = true, at = at} => let

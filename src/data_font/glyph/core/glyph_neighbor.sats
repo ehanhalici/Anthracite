@@ -16,4 +16,4 @@ fun glyph_neighbor{nb:nat}{phase:int}{gm:nat | gm <= nb}(
     set: int,
     node: int,
     travel: GlyphTravel
-): GlyphNeighbor
+):<1> GlyphNeighbor

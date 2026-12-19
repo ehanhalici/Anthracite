@@ -13,7 +13,7 @@ fun walk{nb,im,en:nat | im <= nb}{q,l:nat | l <= q}{gm:nat | gm <= nb} .<l>. (
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     matches: Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionCounts =
+):<1> GlyphSubstitutionCounts =
     if left = 0 then
         @{status = GlyphPassApplied(), visited = count, matches = matches}
     else let

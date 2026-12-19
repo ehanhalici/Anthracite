@@ -15,7 +15,7 @@ staload "data_font/private/font_run_work.sats"
 staload "data_font/private/font_math.sats"
 #include "foundation/saturating.hats"
 
-fun quad(
+fn quad(
     f: !Font,
     r: !Rend,
     g: gmet,
@@ -25,7 +25,7 @@ fun quad(
     x: double,
     y: double,
     c: uint
-): void =
+):<1> void =
     if ieq(g.bw, 0) orelse ieq(g.bh, 0) then
         ()
     else let

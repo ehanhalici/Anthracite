@@ -17,7 +17,7 @@ fun copy{n,k:nat | k <= n} .<k>. (
     left: int(k),
     s: !GlyphStorage(n),
     cache: !GlyphPositionCache(n)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -31,7 +31,7 @@ fun commit{n,k:nat | k <= n} .<k>. (
     left: int(k),
     cache: !GlyphPositionCache(n),
     s: !GlyphStorage(n)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let

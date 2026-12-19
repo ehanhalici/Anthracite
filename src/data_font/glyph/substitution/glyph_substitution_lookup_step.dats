@@ -1,12 +1,12 @@
 #include "data_font/glyph/substitution/glyph_substitution_lookup_internal.hats"
 staload "data_font/opentype/substitution_graph/ot_substitution_graph_work.sats"
 
-fun present(kind: GlyphViewKind): bool =
+fn present(kind: GlyphViewKind):<> bool =
     case+ kind of
     | GlyphPresent() => true
     | GlyphMissing() => false
 
-fun dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fn dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -21,7 +21,7 @@ fun dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     weights: !BufN(d),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep =
+):<1> GlyphSubstitutionStep =
     case+ e of
     | SubstitutionGraphVacant() => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphSingle(h, t) => glyph_substitution_scalar(b, e, run, o, node)
@@ -35,7 +35,7 @@ fun dispatch{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     | SubstitutionGraphContext(h, t) =>
         glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
 
-fun selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
+fn selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
     m: !GlyphMetadataOf(gm),
@@ -50,7 +50,7 @@ fun selected{nb,im:nat | im <= nb}{c,d:nat}{gm:nat | gm <= nb}(
     weights: !BufN(d),
     maximum: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val info = glyph_substitution_entry_info(e)
     and current = glyph_run_query(run, node)
     val h = info.header

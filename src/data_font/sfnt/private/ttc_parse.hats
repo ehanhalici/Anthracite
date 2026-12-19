@@ -8,7 +8,7 @@ typedef TtcFace0(m:int) = [d:nat | d + 12 <= m] @{
 
 (* Face 0 of a collection of m bytes: its directory offset (room for the 12-byte header
    proven) and the end of the collection header, the floor of its table data. *)
-fun ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)): Option_vt(TtcFace0(m)) =
+fn ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)):<1> Option_vt(TtcFace0(m)) =
     if len < 16 then
         None_vt()
     else if ine(sfnt_u32_at(b, 0), table_tag('t', 't', 'c', 'f')) then
@@ -39,13 +39,13 @@ fun ttc_face0{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), len: int(m)): Option_v
         end
     end
 
-fun parse_ttc{n,m:nat | m <= n; m <= SZ_MAX; n <= SZ_MAX}(b: !BufN(n), len: int(m)): SfntParsed =
+fn parse_ttc{n,m:nat | m <= n; m <= SZ_MAX; n <= SZ_MAX}(b: !BufN(n), len: int(m)):<1> SfntParsed =
     case+ ttc_face0(b, len) of
     | ~None_vt() => InvalidSfnt(SfntDirectory())
     | ~Some_vt(face) => parse_face_at(b, len, face.dir, face.floor)
 
 (* A table length padded to the 4-byte alignment of the standalone image. *)
-fun ttc_pad4{n:nat | n <= SZ_MAX}(n: int(n)): [p:nat | n <= p; p <= n + 3] int(p) = let
+fn ttc_pad4{n:nat | n <= SZ_MAX}(n: int(n)):<> [p:nat | n <= p; p <= n + 3] int(p) = let
     val r = n % 4
 in
     if r = 0 then n else n + (4 - r)
@@ -62,7 +62,7 @@ fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
     b: !BufN(n),
     p: int(p),
     a: int(a)
-): TtcSizeFrom(a) =
+):<> TtcSizeFrom(a) =
     if r = 0 then
         a
     else let
@@ -84,7 +84,11 @@ fun ttc_sizes{n,p,r,a:nat | p + 16 * r <= n; n <= SZ_MAX; a <= SZ_MAX} .<r>. (
     end
 
 (* The four bytes of a word, most significant first (v < 2^30). *)
-fun ttc_put_be32{s,at:nat | at + 4 <= s; s <= SZ_MAX}(dst: !BufN(s), at: int(at), v: Sz): void = let
+fn ttc_put_be32{s,at:nat | at + 4 <= s; s <= SZ_MAX}(
+    dst: !BufN(s),
+    at: int(at),
+    v: Sz
+):<!wrt> void = let
     val () = bufn_set(dst, at, (v / 16777216) % 256)
     val () = bufn_set(dst, at + 1, (v / 65536) % 256)
     val () = bufn_set(dst, at + 2, (v / 256) % 256)
@@ -98,7 +102,15 @@ end
 fun ttc_copy_tables
     {n,s,p,q,cur,r:nat | p + 16 * r <= n; q + 16 * r <= s; cur <= s; n <= SZ_MAX; s <= SZ_MAX}
     .<r>.
-(r: int(r), src: !BufN(n), p: int(p), dst: !BufN(s), q: int(q), cur: int(cur), size: int(s)): bool =
+(
+    r: int(r),
+    src: !BufN(n),
+    p: int(p),
+    dst: !BufN(s),
+    q: int(q),
+    cur: int(cur),
+    size: int(s)
+):<1> bool =
     if r = 0 then
         true
     else let
@@ -150,12 +162,12 @@ datavtype TtcPlanned(n:int) =
     | TtcStandaloneOverflow(n)
     | {t:nat} TtcPlanned(n) of TtcPlanOf(n, t)
 
-fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
+fn ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
     b: !BufN(n),
     len: int(m),
     d: int(d),
     floor: int
-): TtcPlanned(n) =
+):<1> TtcPlanned(n) =
     if not(sfnt_container_valid(sfnt_u32_at(b, d))) then
         TtcNone()
     else let
@@ -182,7 +194,7 @@ fun ttc_plan_at{n,m,d:nat | m <= n; n <= SZ_MAX; d + 12 <= m}(
         end
     end
 
-fun ttc_plan{n:nat | n <= SZ_MAX}(b: !BufN(n)): TtcPlanned(n) = let
+fn ttc_plan{n:nat | n <= SZ_MAX}(b: !BufN(n)):<1> TtcPlanned(n) = let
     val len = bufn_len(b)
 in
     case+ ttc_face0(b, len) of
@@ -192,10 +204,10 @@ end
 
 (* The standalone image: the 12-byte header and the t records of face 0 copied from the
    collection with each offset word replaced by where its table now starts, then the tables. *)
-fun ttc_build_standalone{n,t:nat | n <= SZ_MAX}(
+fn ttc_build_standalone{n,t:nat | n <= SZ_MAX}(
     src: !BufN(n),
     plan: TtcPlanOf(n, t)
-): Option_vt(Buf) = let
+):<1> Option_vt(Buf) = let
     val dst = bufn_make(plan.size)
     val () = bufn_copy(dst, 0, src, plan.dir, 12)
     val () = bufn_set_len(dst, plan.size)
@@ -211,7 +223,7 @@ in
     end
 end
 
-fun ttc_unpack_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n), note: &SfntNote): Option_vt(Buf) =
+fn ttc_unpack_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n), note: &SfntNote):<1> Option_vt(Buf) =
     case+ ttc_plan(b) of
     | ~TtcNone() => None_vt()
     | ~TtcTableDataSize() => let
@@ -226,7 +238,7 @@ fun ttc_unpack_indexed{n:nat | n <= SZ_MAX}(b: !BufN(n), note: &SfntNote): Optio
         end
     | ~TtcPlanned(plan) => ttc_build_standalone(b, plan)
 
-fun ttc_unpack_face0(b: &Buf, note: &SfntNote): Option_vt(Buf) = let
+fn ttc_unpack_face0(b: &Buf, note: &SfntNote):<1> Option_vt(Buf) = let
     val () = buf_index_var(b)
     val built = ttc_unpack_indexed(b, note)
     val () = buf_unindex_var(b)

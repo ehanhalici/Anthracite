@@ -19,7 +19,7 @@ typedef MergeSummary = @{
     ignorable = bool
 }
 
-fun forward(core: GlyphCore, owner: Nat, component: GlyphComponents): GlyphCore =
+fn forward(core: GlyphCore, owner: Nat, component: GlyphComponents):<> GlyphCore =
     @{
         glyph = core.glyph,
         scalar = core.scalar,
@@ -36,12 +36,12 @@ fun forward(core: GlyphCore, owner: Nat, component: GlyphComponents): GlyphCore 
         ignorable = core.ignorable
     }
 
-fun remove{n:nat}(
+fn remove{n:nat}(
     s: !GlyphStorage(n),
     node: GlyphNode(n),
     owner: Nat,
     component: GlyphComponents
-): void = let
+):<!wrt> void = let
     val links = glyph_storage_links(s, node)
     and core = glyph_storage_core(s, node)
     val () = glyph_run_next(s, links.previous, links.next)
@@ -65,7 +65,7 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
     weights: !BufN(d),
     owner: Nat,
     summary: MergeSummary
-): @(bool, MergeSummary) =
+):<1> @(bool, MergeSummary) =
     if remaining = 0 then
         @(true, summary)
     else
@@ -114,13 +114,13 @@ fun merge{n,c,d,k,r:nat | 4 * k <= c; 4 * k <= d; r + 1 <= k} .<r>. (
                 )
             end
 
-fun owner_core(
+fn owner_core(
     old: GlyphCore,
     glyph: natLte(65535),
     owner: Nat,
     summary: MergeSummary,
     kind: GlyphMergeKind
-): GlyphCore = let
+):<> GlyphCore = let
     val core: GlyphCore = @{
         glyph = glyph,
         scalar = old.scalar,
@@ -157,12 +157,12 @@ in
 end
 
 (* The merge removes count-1 live nodes: a run that holds fewer is not the run the node ids came from. *)
-fun merged_meta{k:pos}(
+fn merged_meta{k:pos}(
     meta: GlyphRunMeta,
     summary: MergeSummary,
     count: int(k),
     kind: GlyphMergeKind
-): GlyphMetaOutcome = let
+):<> GlyphMetaOutcome = let
     val added: Sz =
         case+ kind of
         | MergeAssociation() => 0
@@ -185,7 +185,7 @@ in
         })
 end
 
-fun finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
+fn finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     nodes: !BufN(c),
@@ -194,7 +194,7 @@ fun finish{n,c,d,k:nat | 4 * k <= c; 4 * k <= d; 1 <= k}(
     glyph: natLte(65535),
     kind: GlyphMergeKind,
     owner: GlyphNode(n)
-): GlyphMetaOutcome = let
+):<1> GlyphMetaOutcome = let
     val old = glyph_storage_core(s, owner)
     val done = merge(
         count - 1,
@@ -234,7 +234,7 @@ fun weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
     nodes: !BufN(c),
     values: !BufN(d),
     count: int(k)
-): bool =
+):<!wrt> bool =
     if left = 0 then
         true
     else let
@@ -250,14 +250,14 @@ fun weights{n,c,d,k,l:nat | 4 * k <= c; 4 * k <= d; l <= k} .<l>. (
             end
     end
 
-fun weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
+fn weighed{n,c,d:nat}{k:pos | 4 * k <= c; 4 * k <= d}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     nodes: !BufN(c),
     values: !BufN(d),
     count: int(k),
     glyph: natLte(65535)
-): GlyphMetaOutcome =
+):<1> GlyphMetaOutcome =
     if weights(count, s, nodes, values, count) then
         glyph_run_merge_counted(s, meta, nodes, values, count, glyph, MergeLigature())
     else

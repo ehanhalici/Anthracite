@@ -21,7 +21,7 @@ fun glyph_substitution_enter{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent
+):<1> GlyphSubstitutionEvent
 fun glyph_substitution_actions{nb:nat}(
     b: !BufN(nb),
     run: !GlyphRun(1),
@@ -29,45 +29,45 @@ fun glyph_substitution_actions{nb:nat}(
     depth: Sz,
     generation: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent
+):<1> GlyphSubstitutionEvent
 (* The frame at depth of the workspace stack. *)
 fun glyph_substitution_frame_at(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     depth: Sz
-): GlyphSubstitutionFrame
+):<> GlyphSubstitutionFrame
 fun glyph_substitution_next(
     run: !GlyphRun(1),
     node: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextNode
-fun glyph_substitution_ready(status: GlyphPassStatus): bool
+):<1> GlyphContextNode
+fun glyph_substitution_ready(status: GlyphPassStatus):<> bool
 fun glyph_substitution_validate_graph{im,en,gm:nat}(
     font: int,
     glyphs: int,
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
     run: !GlyphRun(1)
-): GlyphPassStatus
+):<1> GlyphPassStatus
 fun glyph_substitution_traversal{im,en:nat}(
     entries: !OtSubstitutionGraphEntries(im, en, en),
     lookup: int
-): GlyphSubstitutionTraversal
+):<1> GlyphSubstitutionTraversal
 fun glyph_substitution_capacity(
     run: !GlyphRun(1),
     limits: OtContextLimits
-): GlyphSubstitutionCapacity
-fun glyph_substitution_capacity_for(limits: OtContextLimits): GlyphSubstitutionCapacity
+):<1> GlyphSubstitutionCapacity
+fun glyph_substitution_capacity_for(limits: OtContextLimits):<1> GlyphSubstitutionCapacity
 fun glyph_substitution_workspace_make(
     limits: OtContextLimits,
     capacity: GlyphSubstitutionCapacity
-): GlyphSubstitutionWorkspaceRead
-fun glyph_substitution_workspace_dispose(w: GlyphSubstitutionWorkspace): void
+):<1> GlyphSubstitutionWorkspaceRead
+fun glyph_substitution_workspace_dispose(w: GlyphSubstitutionWorkspace):<1> void
 fun glyph_substitution_workspace_reset(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace
-): void
-fun glyph_substitution_event_fault(status: GlyphPassStatus): GlyphSubstitutionEvent
-fun glyph_substitution_event_continue(depth: Sz): GlyphSubstitutionEvent
-fun glyph_substitution_event_done(depth: Sz, next: int, matched: bool): GlyphSubstitutionEvent
+):<1> void
+fun glyph_substitution_event_fault(status: GlyphPassStatus):<> GlyphSubstitutionEvent
+fun glyph_substitution_event_continue(depth: Sz):<> GlyphSubstitutionEvent
+fun glyph_substitution_event_done(depth: Sz, next: int, matched: bool):<> GlyphSubstitutionEvent
 fun glyph_substitution_transition{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -78,7 +78,7 @@ fun glyph_substitution_transition{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent
+):<1> GlyphSubstitutionEvent
 fun glyph_substitution_nested{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -90,7 +90,7 @@ fun glyph_substitution_nested{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent
+):<1> GlyphSubstitutionEvent
 fun glyph_substitution_walk{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
@@ -100,4 +100,4 @@ fun glyph_substitution_walk{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     options: GlyphSubstitutionOptions,
     w: &GlyphSubstitutionWorkspace >> GlyphSubstitutionWorkspace,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionCounts
+):<1> GlyphSubstitutionCounts

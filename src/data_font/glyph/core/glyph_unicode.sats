@@ -9,4 +9,4 @@ fun glyph_unicode_prepare(
     category: !PropertyMap(6),
     ignorables: !PropertyMap(8),
     run: GlyphRun(0)
-): GlyphRun(0)
+):<1> GlyphRun(0)

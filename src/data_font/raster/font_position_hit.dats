@@ -27,14 +27,14 @@ in
         best
 end
 
-fun edges(
+fn edges(
     v: GlyphView,
     d: GlyphPositionDirection,
     offset: int,
     origin: FontRunPen,
     query: TextQuery,
     best: TextHit
-): TextHit =
+):<1> TextHit =
     if ile(v.position.xAdvance, 0) then
         best
     else let

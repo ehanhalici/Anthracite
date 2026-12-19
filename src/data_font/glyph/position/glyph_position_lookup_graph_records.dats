@@ -1,7 +1,7 @@
 #include "data_font/glyph/position/glyph_position_lookup_graph_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun no_context(): OtContextMatch(2) =
+fn no_context():<> OtContextMatch(2) =
     @{
         domain = OtPositioning(),
         matched = false,

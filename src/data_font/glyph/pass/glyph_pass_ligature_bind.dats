@@ -14,21 +14,21 @@ staload "data_font/opentype/substitution/gsub_ligature_types.sats"
 staload "data_font/glyph/pass/glyph_pass_ligature_work.sats"
 
 (* The component of the mark inside its own ligature: the one after its old component, at most the weight. *)
-fun first_component(a: GlyphAssociationView, weight: GlyphComponents): GlyphComponents =
+fn first_component(a: GlyphAssociationView, weight: GlyphComponents):<> GlyphComponents =
     if a.found then
         min(a.component + 1, weight)
     else
         weight
 
 (* The bound nodes were collected from this list in order (glyph_run_selection); a walk that does not meet all of them is reported as false. *)
-fun bound{n:nat}(
+fn bound{n:nat}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     node: GlyphNode(n),
     owner: Nat,
     offset: GlyphComponents,
     weight: GlyphComponents
-): void = let
+):<1> void = let
     val core = glyph_storage_core(s, node)
     val a = glyph_run_association(s, meta, node)
     val component = first_component(a, weight)
@@ -64,7 +64,7 @@ fun walk{n,c,d,k,r,e:nat | 4 * k <= c; 4 * k <= d; e <= k} .<r>. (
     entries: int(e),
     offset: GlyphComponents,
     weight: GlyphComponents
-): bool =
+):<1> bool =
     if entries = 0 then
         true
     else if left = 0 then

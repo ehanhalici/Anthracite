@@ -6,12 +6,12 @@ staload "mem.sats"
 
 (* One boundary slot per scalar plus the end of text: the slot count is the scalar count + 1, so
    both passes fill only slots below it. *)
-fun filled{k:nat}{n:pos | k < n}(
+fn filled{k:nat}{n:pos | k < n}(
     assets: !NativeTextAssets,
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): void = let
+):<1> void = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, b, br, mirrors) = aux
     val+ NativeTextBase(shape, norm, mcm) = base
@@ -21,12 +21,12 @@ in
     native_context_after(j, text, bidi, contexts)
 end
 
-fun allocated{k:nat | 4 * k <= SZ_MAX}(
+fn allocated{k:nat | 4 * k <= SZ_MAX}(
     assets: !NativeTextAssets,
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     count: int(k)
-): NativeTextContexts = let
+):<1> NativeTextContexts = let
     val n = count + 1
     val contexts = NativeTextContexts(
         mem_array_make_elt<ArabicBoundary>(i2sz(n), BoundaryNone()),
@@ -57,13 +57,13 @@ in
 end
 
 (* Both slots are parsed once against the slot count; a slot outside it is None, never a default boundary. *)
-fun slots{n:pos}(
+fn slots{n:pos}(
     before: !arrayptr(ArabicBoundary, n),
     after: !arrayptr(ArabicBoundary, n),
     n: int(n),
     start: int,
     finish: int
-): Option_vt(ArabicContext) = let
+):<> Option_vt(ArabicContext) = let
     val s = airlock_int(start)
     val e = airlock_int(finish)
 in

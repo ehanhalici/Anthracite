@@ -10,7 +10,7 @@ typedef AssetPath = [n:nat | n <= 64] @{
     name = string(n)
 }
 
-fun file(kind: NativeAssetKind): AssetPath =
+fn file(kind: NativeAssetKind):<> AssetPath =
     case+ kind of
     | AssetGrapheme() => @{root = GeneratedAssetRoot(), name = "unicode18.bin"}
     | AssetCategory() => @{root = GeneratedAssetRoot(), name = "unicode18-category.bin"}
@@ -33,7 +33,7 @@ fun copy{n,o,i,c:nat | o + i + n <= c} .<n>. (
     b: !BufN(c),
     index: int(i),
     offset: int(o)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -43,7 +43,7 @@ fun copy{n,o,i,c:nat | o + i + n <= c} .<n>. (
     end
 
 (* The path is root + '/' + name: the separator sits at root_size, the name starts at offset, the table is offset+size+1 long. *)
-fun joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s)): Buf =
+fn joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s)):<1> Buf =
     if root_size > 0 then let
         val b = bufn_make(root_size + 1 + size + 1)
         val () = copy(root_size, root, b, 0, 0)
@@ -62,7 +62,7 @@ fun joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s))
 
 (* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects.
    The file names are literals, so only the root's length is read from outside. *)
-fun rejected(): Buf = let
+fn rejected():<1> Buf = let
     val () = println!("event=native_asset_path status=rejected reason=negative_length")
     val b = bufn_make(1)
     val () = bufn_set_len(b, 0)
@@ -87,7 +87,7 @@ end
 
 implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}
 
-fun kind_code(kind: NativeAssetKind): int =
+fn kind_code(kind: NativeAssetKind):<> int =
     case+ kind of
     | AssetGrapheme() => 0
     | AssetCategory() => 1
@@ -107,7 +107,7 @@ fun kind_code(kind: NativeAssetKind): int =
 fun files_rebuild{a,r:nat} .<a>. (
     acc: AssetFilesOf(a),
     rest: AssetFilesOf(r)
-): AssetFilesOf(a + r) =
+):<> AssetFilesOf(a + r) =
     case+ acc of
     | ~AssetFilesNil() => rest
     | ~AssetFilesCons(k, v, more) => files_rebuild(more, AssetFilesCons(k, v, rest))
@@ -117,7 +117,7 @@ fun files_take{n,a:nat} .<n>. (
     xs: AssetFilesOf(n),
     acc: AssetFilesOf(a),
     code: int
-): @(TextFileResult, AssetFiles) =
+):<1> @(TextFileResult, AssetFiles) =
     case+ xs of
     | ~AssetFilesNil() => @(TextFileError(~1), files_rebuild(acc, AssetFilesNil()))
     | ~AssetFilesCons(k, v, rest) =>

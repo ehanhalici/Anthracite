@@ -13,14 +13,14 @@ staload "data_font/glyph/position/glyph_position.sats"
 staload "data_font/glyph/position/glyph_position_work.sats"
 staload "data_font/glyph/position/glyph_position_anchor.sats"
 
-fun field{nb:nat}(
+fn field{nb:nat}(
     b: !BufN(nb),
     units: int,
     ppem: int,
     design: int,
     mark: OtAdjustment,
     target: OtAdjustment
-): GlyphCoordinate = let
+):<1> GlyphCoordinate = let
     val a = ot_adjustment_sample_n(b, mark, ppem)
     and c = ot_adjustment_sample_n(b, target, ppem)
 in

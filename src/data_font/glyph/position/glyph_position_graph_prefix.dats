@@ -21,7 +21,7 @@ fun walk{n,r:nat} .<r>. (
     d: GlyphPositionDirection,
     node: GlyphLink(n),
     pen: GlyphPositionOrigin
-): GlyphPositionStatus =
+):<1> GlyphPositionStatus =
     if node < 0 then
         PositionReady()
     else if left = 0 then

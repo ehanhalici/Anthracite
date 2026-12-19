@@ -13,9 +13,9 @@ fun glyph_window_reverse_match{nb,m:nat | m <= nb}(
     t: !GsubReverseOf(m),
     w: !GlyphContextWindow,
     span: GlyphWindowSpan
-): GsubSingleResult
-fun glyph_window_make(limits: OtContextLimits): GlyphWindowRead
-fun glyph_window_dispose(w: GlyphContextWindow): void
+):<1> GsubSingleResult
+fun glyph_window_make(limits: OtContextLimits):<1> GlyphWindowRead
+fun glyph_window_dispose(w: GlyphContextWindow):<1> void
 (* One reusable pair of native uint32 columns, allocated outside candidate
    traversal. Mask/association restrictions bound INPUT, never back/look text.
    Bytes, metadata and the borrowed run must belong to one immutable font. *)
@@ -28,7 +28,7 @@ fun glyph_window_gather{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowSpan
+):<1> GlyphWindowSpan
 (* A graph reuses a maximum-sized owner, but each subtable retains its own
    input/look boundary. Lookahead must not acquire another table's mask or
    ligature-affinity restrictions. *)
@@ -42,7 +42,7 @@ fun glyph_window_gather_limits{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     limits: OtContextLimits,
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowSpan
+):<1> GlyphWindowSpan
 (* The match over a program bound to the first m bytes of the image the caller reads (m <= nb): it makes
    no comparison against the image. *)
 fun glyph_window_match_at{nb,m:nat | m <= nb}{kind:int}(
@@ -50,6 +50,6 @@ fun glyph_window_match_at{nb,m:nat | m <= nb}{kind:int}(
     p: !OtContextProgramOf(kind, m),
     w: !GlyphContextWindow,
     span: GlyphWindowSpan
-): OtContextMatch(kind)
+):<1> OtContextMatch(kind)
 (* Node id of input slot `sequence` of a span, or ~1 when the slot is absent or rejected (logged). *)
-fun glyph_window_node(w: !GlyphContextWindow, span: GlyphWindowSpan, sequence: I32): GlyphLinkId
+fun glyph_window_node(w: !GlyphContextWindow, span: GlyphWindowSpan, sequence: I32):<1> GlyphLinkId

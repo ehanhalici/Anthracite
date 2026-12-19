@@ -10,21 +10,21 @@ fun native_context_before{k:nat}{n:pos | k < n}(
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): void
+):<1> void
 fun native_context_after{k:nat}{n:pos | k < n}(
     map: !PropertyMap(3),
     text: !ScalarTextOf(k),
     bidi: !BidiDocumentOf(k),
     contexts: !NativeTextContextsOf(n)
-): void
+):<1> void
 fun native_context_set_before{n,i:nat | i < n}(
     contexts: !NativeTextContextsOf(n),
     index: int(i),
     value: ArabicBoundary
-): void
+):<!wrt> void
 fun native_context_set_after{n,i:nat | i < n}(
     contexts: !NativeTextContextsOf(n),
     index: int(i),
     value: ArabicBoundary
-): void
-fun native_context_next(map: !PropertyMap(3), cp: int, current: ArabicBoundary): ArabicBoundary
+):<!wrt> void
+fun native_context_next(map: !PropertyMap(3), cp: int, current: ArabicBoundary):<1> ArabicBoundary

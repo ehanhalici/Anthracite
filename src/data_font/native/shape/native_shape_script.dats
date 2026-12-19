@@ -21,7 +21,7 @@ typedef ScriptMapping = @{
 (* Common horizontal shaping covers Latin/Greek/Cyrillic/Hebrew and the
    common/inherited/unknown pseudo-scripts. Arabic keeps its joining profile.
    Remaining complex scripts keep the explicit unsupported request. *)
-fun mapping_of(code: int): ScriptMapping =
+fn mapping_of(code: int):<> ScriptMapping =
     case+ code of
     | 1281455214 => @{shaper = ScriptCommonShaper(), tag = @{code = 1818326126}}
     | 1198679403 => @{shaper = ScriptCommonShaper(), tag = @{code = 1735550315}}

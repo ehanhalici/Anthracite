@@ -8,7 +8,7 @@ implement glyph_reverse_window_status(s) =
     | WindowReference() => GlyphPassReference()
     | WindowCapacity() => GlyphPassCapacity()
 
-fun slot_match{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
+fn slot_match{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     slot: !OtReverseSlotOf(lm),
     m: !GlyphMetadataOf(gm),
@@ -18,7 +18,7 @@ fun slot_match{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphReverseMatch =
+):<1> GlyphReverseMatch =
     case+ slot of
     | ReverseSlotVacantAt() => @{status = GlyphPassReference(), matched = false, glyph = 0}
     | ReverseSlotAt(t) => let
@@ -42,7 +42,7 @@ fun slot_match{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
             }
         end
 
-fun read{nb,lm:nat | lm <= nb}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
+fn read{nb,lm:nat | lm <= nb}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     rows: !OtReverseSlots(lm, k),
     index: int(i),
@@ -53,7 +53,7 @@ fun read{nb,lm:nat | lm <= nb}{n,k,i:nat | i < k}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphReverseMatch = let
+):<1> GlyphReverseMatch = let
     var slot: OtReverseSlotOf(lm) = ReverseSlotVacantAt()
     val () = ot_reverse_slots_exchange(rows, index, slot)
     val r = slot_match{nb,lm}(b, slot, m, s, meta, o, node, w, remaining)
@@ -76,7 +76,7 @@ fun query{nb,lm:nat | lm <= nb}{n,k,r:nat | r <= k}{gm:nat | gm <= nb} .<r>. (
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphReverseMatch =
+):<1> GlyphReverseMatch =
     if left = 0 then
         @{status = GlyphPassApplied(), matched = false, glyph = 0}
     else let

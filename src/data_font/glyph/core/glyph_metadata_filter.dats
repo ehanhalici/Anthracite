@@ -12,14 +12,14 @@ staload "data_font/opentype/tables/opentype_lookup_flags.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
 staload "data_font/glyph/core/glyph_metadata.sats"
 
-fun member{nb,m:nat | m <= nb}(
+fn member{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     marks: !GdefMarkSetsOf(m),
     f: OtLookupFlags,
     set: int,
     glyph: int,
     k: GdefGlyphKind
-): bool =
+):<1> bool =
     case+ k of
     | GlyphMark() =>
         if f.ignoreMarks orelse not(f.useMarkSet) then
@@ -31,14 +31,14 @@ fun member{nb,m:nat | m <= nb}(
     | GlyphLigature() => true
     | GlyphComponent() => true
 
-fun allows{nb,m:nat | m <= nb}(
+fn allows{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     metadata: !GlyphMetadataOf(m),
     f: OtLookupFlags,
     set: int,
     glyph: int,
     property: GlyphPropertyView
-): bool = let
+):<1> bool = let
     val+ GlyphMetadata(info, rows, marks) = metadata
 in
     property.found

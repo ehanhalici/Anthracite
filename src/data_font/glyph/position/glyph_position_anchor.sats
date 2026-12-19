@@ -17,12 +17,12 @@ fun glyph_position_anchor_delta{nb:nat}(
     scale: GlyphScale,
     mark: OtAnchorInfo,
     target: OtAnchorInfo
-): GlyphAnchorOffset
+):<1> GlyphAnchorOffset
 fun glyph_position_anchor_sample{nb:nat}(
     b: !BufN(nb),
     scale: GlyphScale,
     anchor: OtAnchorInfo
-): GlyphAnchorOffset
+):<1> GlyphAnchorOffset
 fun glyph_position_anchor_attach{nb:nat}{n:nat}(
     b: !BufN(nb),
     scale: GlyphScale,
@@ -32,4 +32,4 @@ fun glyph_position_anchor_attach{nb:nat}{n:nat}(
     parent: GlyphLinkId,
     mark: OtAnchorSlot,
     target: OtAnchorSlot
-): GlyphPositionStatus
+):<1> GlyphPositionStatus

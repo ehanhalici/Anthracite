@@ -9,4 +9,4 @@ fun native_shape_text_compose(
     dir: !SfntCharMap,
     data: !NormalizationData,
     text: ScalarText
-): ArabicMarkResult
+):<1> ArabicMarkResult

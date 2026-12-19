@@ -1,10 +1,10 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-fun make(
+fn make(
     window: GlyphContextWindow,
     limits: OtContextLimits,
     c: GlyphSubstitutionCapacity
-): GlyphSubstitutionWorkspace = let
+):<1> GlyphSubstitutionWorkspace = let
     val stack = glyph_substitution_stack_make(c.frames)
     and arena = glyph_context_arena_make(c.slots)
     val output = buf_make(64)

@@ -27,7 +27,7 @@ implement cache_put(f, cp, g) =
 implement cache_put_key(f, key, g) = font_cache_write(f, font_cache_find(f, key), key, g)
 
 (* Slot i of the 1024 cache slots is invalidated; left slots remain from i on. *)
-fun clear{n,i:nat | i + n <= CACHE_SLOTS} .<n>. (left: int(n), f: !Font, i: int(i)): void =
+fun clear{n,i:nat | i + n <= CACHE_SLOTS} .<n>. (left: int(n), f: !Font, i: int(i)):<1> void =
     if left = 0 then
         ()
     else let

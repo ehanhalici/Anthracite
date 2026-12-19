@@ -2,12 +2,12 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun graph{nb:nat}(
+fn graph{nb:nat}(
     b: !BufN(nb),
     t: OtLayoutTableOf(2, nb),
     font: int,
     glyphs: int
-): NativePosRead(nb) =
+):<1> NativePosRead(nb) =
     case+ ot_position_graph_parse_bound{nb,nb}(b, t, font, glyphs) of
     | ~PositionGraphBoundAccepted(g) => NativePosAccepted(NativePosTables(t, g))
     | ~PositionGraphBoundRejected(e) => let
@@ -19,11 +19,11 @@ fun graph{nb:nat}(
 (* The table root is the bound face's directory slot, proven inside the image at ingestion:
    the layout is parsed over the indexed bytes with no span check. A hidden directory or an
    absent table is the missing layout. *)
-fun layout{n,k:nat}(
+fn layout{n,k:nat}(
     b: !BufN(n),
     info: SfntInfo,
     m: !GlyphMetadataOf(k)
-): Option_vt(OtLayoutBoundRead(2, n)) = let
+):<1> Option_vt(OtLayoutBoundRead(2, n)) = let
     val bound = sfnt_info_bind(info, bufn_len(b))
     val slot = sfnt_info_slot(bound, TableGpos())
 in

@@ -11,12 +11,12 @@ implement glyph_position_lookup_graph_event_continue(depth) =
         result = @{status = PositionReady(), next = ~1, matched = false}
     }
 
-fun cleared(
+fn cleared(
     stack: !GlyphPositionLookupGraphStack,
     map: !GlyphPositionLookupGraphMap,
     depth: Sz,
     result: GlyphPairStep
-): GlyphPositionLookupGraphEvent = let
+):<!wrt> GlyphPositionLookupGraphEvent = let
     val frame = glyph_position_lookup_graph_stack_get(stack, depth)
 in
     if not(glyph_position_lookup_graph_frame_present(frame.state)) then

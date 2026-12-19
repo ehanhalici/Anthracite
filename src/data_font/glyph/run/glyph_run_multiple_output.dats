@@ -13,11 +13,11 @@ staload "data_font/glyph/run/glyph_run_work.sats"
    word is no glyph of the run. The proof of the glyph is the very comparison that accepts the word. *)
 typedef GlyphWord = [g:int | ~1 <= g; g <= 65535] int(g)
 
-fun word{c,i:nat | 4 * i + 4 <= c}(
+fn word{c,i:nat | 4 * i + 4 <= c}(
     meta: &GlyphRunMeta,
     output: !BufN(c),
     index: int(i)
-): GlyphWord = let
+):<> GlyphWord = let
     val w = bufn_get32(output, index)
     val limit = meta.glyphs
 in
@@ -39,7 +39,7 @@ fun rest{n,c,k,r,u:nat | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; r + 1 <= k; u + 
     next: GlyphLink(n),
     output: !BufN(c),
     count: int(k)
-): @(bool, GlyphLink(n)) =
+):<1> @(bool, GlyphLink(n)) =
     if remaining = 0 then
         @(true, previous)
     else let
@@ -58,7 +58,7 @@ fun rest{n,c,k,r,u:nat | 4 * k <= c; k <= GLYPH_RUN_OUTPUT_MAX; r + 1 <= k; u + 
     end
 
 (* The first new node is row u; it is linked after the node only once every word is accepted. *)
-fun first{n,c,k,u:nat | 4 * k <= c; 2 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
+fn first{n,c,k,u:nat | 4 * k <= c; 2 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     core: &GlyphCore,
@@ -67,7 +67,7 @@ fun first{n,c,k,u:nat | 4 * k <= c; 2 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1
     next: GlyphLink(n),
     output: !BufN(c),
     count: int(k)
-): @(bool, GlyphLink(n)) = let
+):<1> @(bool, GlyphLink(n)) = let
     val w = word(meta, output, 1)
 in
     if w >= 0 then let
@@ -79,7 +79,7 @@ in
         @(false, node)
 end
 
-fun place{n,c,k,u:nat | 4 * k <= c; 1 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
+fn place{n,c,k,u:nat | 4 * k <= c; 1 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1 <= n}(
     s: !GlyphStorage(n),
     meta: &GlyphRunMeta,
     core: &GlyphCore,
@@ -89,7 +89,7 @@ fun place{n,c,k,u:nat | 4 * k <= c; 1 <= k; k <= GLYPH_RUN_OUTPUT_MAX; u + k - 1
     output: !BufN(c),
     count: int(k),
     head: natLte(65535)
-): @(bool, GlyphLink(n)) =
+):<1> @(bool, GlyphLink(n)) =
     if count = 1 then let
         val () = glyph_storage_set_core(s, node, glyph_run_multiple_core(core, head, 0, count))
     in

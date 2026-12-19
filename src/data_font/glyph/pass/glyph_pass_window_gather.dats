@@ -18,7 +18,7 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/pass/glyph_pass_window_work.sats"
 staload "data_font/glyph/pass/glyph_pass_window.sats"
 
-fun forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
+fn forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -30,7 +30,7 @@ fun forward{nb:nat}{n,c:nat | c <= SZ_MAX}{gm:nat | gm <= nb}(
     limits: OtContextLimits,
     back: GlyphWindowRows(c),
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowSpan = let
+):<1> GlyphWindowSpan = let
     val rows = glyph_window_forward(
         b,
         m,
@@ -54,7 +54,7 @@ in
     }
 end
 
-fun gathered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
+fn gathered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     m: !GlyphMetadataOf(gm),
     s: !GlyphStorage(n),
@@ -64,7 +64,7 @@ fun gathered{nb:nat}{n:nat}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     limits: OtContextLimits,
     remaining: &WorkLeft >> WorkLeft
-): GlyphWindowSpan = let
+):<1> GlyphWindowSpan = let
     val+ GlyphContextWindow(glyphs, nodes, maximum, capacity) = w
     val back = glyph_window_back(b, m, s, meta, o, node, limits.back, glyphs, nodes, remaining)
 in
@@ -74,7 +74,7 @@ in
         forward(b, m, s, meta, o, node, glyphs, nodes, limits, back, remaining)
 end
 
-fun fits(limits: OtContextLimits, maximum: OtContextLimits): bool =
+fn fits(limits: OtContextLimits, maximum: OtContextLimits):<1> bool =
     ige(limits.back, 0)
         andalso ige(limits.input, 1)
         andalso ige(limits.look, 0)

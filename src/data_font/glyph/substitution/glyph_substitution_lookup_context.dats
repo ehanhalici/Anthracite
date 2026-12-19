@@ -12,7 +12,7 @@ fun matched(
     arena: &GlyphContextArena >> GlyphContextArena,
     next: int,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep =
+):<1> GlyphSubstitutionStep =
     if not(result.matched) then
         glyph_substitution_unchanged(next)
     else let
@@ -34,7 +34,7 @@ fun matched(
             glyph_substitution_fault(GlyphPassReference())
     end
 
-fun windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
+fn windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     program: !OtContextProgramOf(1, im),
     limits: OtContextLimits,
@@ -46,7 +46,7 @@ fun windowed{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val+ GlyphRun(phase, meta0, s) = run
     var meta: GlyphRunMeta = meta0
 in
@@ -86,7 +86,7 @@ end
 (* The window opens at the current glyph, which glyph_substitution_step already passed through the
    lookup flags and mark filter. A glyph outside the subtable's first coverage makes every window a
    no-match, so it is answered before the window is gathered; a missing node keeps the gathered path. *)
-fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
+fn query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     p: !OtContextSlotOf(1, im),
     m: !GlyphMetadataOf(gm),
@@ -98,7 +98,7 @@ fun query{nb,im:nat | im <= nb}{gm:nat | gm <= nb}(
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep =
+):<1> GlyphSubstitutionStep =
     case+ p of
     | ContextSlotVacant() => glyph_substitution_fault(GlyphPassReference())
     | ContextSlot(program, limits) =>
@@ -125,7 +125,7 @@ fun tables{nb,im:nat | im <= nb}{n,l:nat | l <= n}{gm:nat | gm <= nb} .<l>. (
     w: !GlyphContextWindow,
     arena: &GlyphContextArena >> GlyphContextArena,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionStep = let
+):<1> GlyphSubstitutionStep = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -171,7 +171,7 @@ implement glyph_substitution_context(b, e, m, run, o, node, w, arena, remaining)
     | SubstitutionGraphLigature(h, t) => glyph_substitution_fault(GlyphPassReference())
     | SubstitutionGraphReverse(h, t) => glyph_substitution_fault(GlyphPassReference())
 
-fun opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtContextSlotOf(1, im), glyph: int): bool =
+fn opens{nb,im:nat | im <= nb}(b: !BufN(nb), p: !OtContextSlotOf(1, im), glyph: int):<1> bool =
     case+ p of
     | ContextSlotVacant() => true
     | ContextSlot(program, limits) => ot_context_may_start_at(b, program, glyph)
@@ -181,7 +181,7 @@ fun closed{nb,im:nat | im <= nb}{n,l:nat | l <= n} .<l>. (
     b: !BufN(nb),
     t: !OtContextSlots(1, im, n, n),
     glyph: int
-): bool = let
+):<1> bool = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -201,11 +201,11 @@ in
     end
 end
 
-fun entry_closed{nb,im:nat | im <= nb}(
+fn entry_closed{nb,im:nat | im <= nb}(
     b: !BufN(nb),
     e: !OtSubstitutionGraphEntryOf(im),
     glyph: int
-): bool =
+):<1> bool =
     case+ e of
     | SubstitutionGraphContext(h, t) => let
             val+ OtContextSlots(pf, gc | rows, n, filled) = t
@@ -219,12 +219,12 @@ fun entry_closed{nb,im:nat | im <= nb}(
     | SubstitutionGraphLigature(h, t) => false
     | SubstitutionGraphReverse(h, t) => false
 
-fun lookup_closed{nb,im,n:nat | im <= nb}(
+fn lookup_closed{nb,im,n:nat | im <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, n, n),
     lookup: int,
     glyph: int
-): bool = let
+):<1> bool = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, count, filled) = entries
     val l = airlock_int(lookup)
 in

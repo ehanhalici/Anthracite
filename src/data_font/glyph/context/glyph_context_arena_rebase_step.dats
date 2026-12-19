@@ -3,16 +3,16 @@
 staload "data_font/glyph/context/glyph_context_arena_rebase_work.sats"
 
 (* The slot an end of the chain moves to when it is the slot id: the replacement, else itself. *)
-fun moved{i,r,e:int}(tip: int(e), id: int(i), replacement: int(r)): [m:int] int(m) =
+fn moved{i,r,e:int}(tip: int(e), id: int(i), replacement: int(r)):<1> [m:int] int(m) =
     if ieq(tip, id) then replacement else tip
 
 (* The chain without the slot id: an end that was id moves to its neighbour. *)
-fun without{i,p,j:int}(
+fn without{i,p,j:int}(
     chain: GlyphContextChain,
     id: int(i),
     previous: int(p),
     next: int(j)
-): GlyphContextChain = let
+):<1> GlyphContextChain = let
     val head = moved(chain.head, id, next)
     val tail = moved(chain.tail, id, previous)
 in
@@ -26,11 +26,11 @@ implement glyph_context_arena_remove(arena, chain, id, previous, next) =
         @{status = GlyphPassReference(), chain = chain}
 
 (* The chain with inserted spliced in after id: the tail moves when id was the tail. *)
-fun with_inserted{i:int}(
+fn with_inserted{i:int}(
     chain: GlyphContextChain,
     id: int(i),
     inserted: GlyphContextChain
-): GlyphContextChain = let
+):<1> GlyphContextChain = let
     val tail = moved(chain.tail, id, inserted.tail)
 in
     @{head = chain.head, tail = tail, count = glyph_context_sum(chain.count, inserted.count)}
@@ -45,18 +45,18 @@ implement glyph_context_arena_splice(arena, chain, id, next, inserted) =
         @{status = GlyphPassReference(), chain = chain}
 
 (* A failed link leaves the chain as it was and reports through the step status. *)
-fun settled{p:int}(
+fn settled{p:int}(
     r: GlyphContextChainRead,
     previous: int(p),
     chain: GlyphContextChain
-): GlyphContextRebaseStep =
+):<> GlyphContextRebaseStep =
     case+ r.status of
     | GlyphPassApplied() => @{status = r.status, previous = previous, chain = r.chain}
     | GlyphPassDomain() => @{status = r.status, previous = previous, chain = chain}
     | GlyphPassReference() => @{status = r.status, previous = previous, chain = chain}
     | GlyphPassCapacity() => @{status = r.status, previous = previous, chain = chain}
 
-fun insert{a:nat}{i,j:int}(
+fn insert{a:nat}{i,j:int}(
     arena: &GlyphContextArena >> GlyphContextArena,
     chain: GlyphContextChain,
     id: int(i),
@@ -64,7 +64,7 @@ fun insert{a:nat}{i,j:int}(
     insertion: GlyphContextInsertion,
     added: int(a),
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextRebaseStep = let
+):<1> GlyphContextRebaseStep = let
     val r = glyph_context_arena_insert(arena, insertion, added, remaining)
 in
     case+ r.status of

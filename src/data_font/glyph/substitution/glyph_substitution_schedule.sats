@@ -16,6 +16,6 @@ fun glyph_substitution_schedule_slot_bound{nb,im:nat | im <= nb}{sq:nat}{gm:nat 
     metadata: !GlyphMetadataOf(gm),
     run: GlyphRun(1),
     slot: &GlyphSubstitutionSlot >> GlyphSubstitutionSlot
-): GlyphSubstitutionStageResult
-fun glyph_substitution_slot_open_of{im:nat}(g: !OtSubstitutionGraphOf(im)): GlyphSubstitutionSlot
-fun glyph_substitution_slot_dispose(slot: GlyphSubstitutionSlot): void
+):<1> GlyphSubstitutionStageResult
+fun glyph_substitution_slot_open_of{im:nat}(g: !OtSubstitutionGraphOf(im)):<1> GlyphSubstitutionSlot
+fun glyph_substitution_slot_dispose(slot: GlyphSubstitutionSlot):<1> void

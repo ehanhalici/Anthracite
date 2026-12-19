@@ -13,7 +13,7 @@ fun headers{im,n,l:nat | l <= n}{gm:nat} .<l>. (
     entries: !OtSubstitutionGraphEntries(im, n, n),
     m: !GlyphMetadataOf(gm),
     meta: &GlyphRunMeta
-): GlyphPassStatus = let
+):<1> GlyphPassStatus = let
     val+ OtSubstitutionGraphEntries(pf, gc | rows, n, filled) = entries
 in
     if left = 0 then
@@ -54,7 +54,7 @@ in
         headers(n, entries, m, meta)
 end
 
-fun direction{im:nat}(entry: !OtSubstitutionGraphEntryOf(im)): GlyphSubstitutionTraversal =
+fn direction{im:nat}(entry: !OtSubstitutionGraphEntryOf(im)):<> GlyphSubstitutionTraversal =
     case+ entry of
     | SubstitutionGraphReverse(h, t) => SubReverse()
     | SubstitutionGraphVacant() => SubForward()
@@ -66,10 +66,10 @@ fun direction{im:nat}(entry: !OtSubstitutionGraphEntryOf(im)): GlyphSubstitution
 
 (* A lookup outside the graph has no direction of its own: it walks forward, and glyph_substitution_step then rejects it
    as GlyphPassReference. *)
-fun traversal_at{im,n,i:nat | i < n}(
+fn traversal_at{im,n,i:nat | i < n}(
     rows: &(@[OtSubstitutionGraphEntryOf(im)][n]),
     index: int(i)
-): GlyphSubstitutionTraversal = let
+):<1> GlyphSubstitutionTraversal = let
     var entry: OtSubstitutionGraphEntryOf(im) = SubstitutionGraphVacant()
     val () = array_exch_at<OtSubstitutionGraphEntryOf(im)>(rows, i2sz(index), entry)
     val d = direction(entry)

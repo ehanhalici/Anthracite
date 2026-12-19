@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun shaped{nb:nat}(
+fn shaped{nb:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -12,12 +12,12 @@ fun shaped{nb:nat}(
     text: !NativeShapeText,
     context: ArabicContext,
     scale: NativeShapeScale
-): NativeItemShapeRead =
+):<1> NativeItemShapeRead =
     case+ native_shape_run(dir, b, info, cache, plan, data, text, context, scale) of
     | ~NativeShapeRejected(e) => NativeItemRunError(e)
     | ~NativeShapeAccepted(run) => NativeItemShaped(run)
 
-fun planned{nb:nat}(
+fn planned{nb:nat}(
     dir: !SfntCharMap,
     b: !BufN(nb),
     info: SfntInfo,
@@ -28,7 +28,7 @@ fun planned{nb:nat}(
     item: NativeTextItem,
     plan: !NativeShapePlan,
     scale: NativeShapeScale
-): NativeItemShapeRead = let
+):<1> NativeItemShapeRead = let
     val+ NativeTextAssets(aux, words, lines, east) = assets
     val+ NativeTextAux(base, s, bidi, brackets, mirrors) = aux
     val+ NativeTextBase(data, n, mcm) = base

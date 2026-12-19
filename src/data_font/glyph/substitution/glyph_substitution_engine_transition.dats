@@ -1,6 +1,6 @@
 #include "data_font/glyph/substitution/glyph_substitution_engine_internal.hats"
 
-fun dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
+fn dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     b: !BufN(nb),
     entries: !OtSubstitutionGraphEntries(im, en, en),
     m: !GlyphMetadataOf(gm),
@@ -11,7 +11,7 @@ fun dispatch{nb,im,en:nat | im <= nb}{gm:nat | gm <= nb}(
     depth: Sz,
     generation: &Sz >> Sz,
     remaining: &WorkLeft >> WorkLeft
-): GlyphSubstitutionEvent =
+):<1> GlyphSubstitutionEvent =
     case+ frame.state of
     | SubstitutionEnter() =>
         glyph_substitution_enter(b, entries, m, run, o, w, depth, generation, remaining)

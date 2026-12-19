@@ -30,14 +30,14 @@ fun glyph_context_arena_remove{i,p,j:int}(
     id: int(i),
     previous: int(p),
     next: int(j)
-): GlyphContextChainRead
+):<1> GlyphContextChainRead
 fun glyph_context_arena_splice{i,j:int}(
     arena: !GlyphContextArena,
     chain: GlyphContextChain,
     id: int(i),
     next: int(j),
     inserted: GlyphContextChain
-): GlyphContextChainRead
+):<1> GlyphContextChainRead
 fun glyph_context_arena_rebase_step{n,a:nat}{i,p,j:int}(
     arena: &GlyphContextArena >> GlyphContextArena,
     chain: GlyphContextChain,
@@ -49,14 +49,14 @@ fun glyph_context_arena_rebase_step{n,a:nat}{i,p,j:int}(
     insertion: GlyphContextInsertion,
     added: int(a),
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextRebaseStep
+):<1> GlyphContextRebaseStep
 fun glyph_context_arena_chain_count(
     arena: !GlyphContextArena,
     chain: GlyphContextChain
-): GlyphContextChainCount
+):<> GlyphContextChainCount
 fun glyph_context_arena_insertion_valid{n:nat}(
     s: !GlyphStorage(n),
     meta: GlyphRunMeta,
     insertion: GlyphContextInsertion,
     remaining: &WorkLeft >> WorkLeft
-): GlyphContextInsertionRead
+):<1> GlyphContextInsertionRead

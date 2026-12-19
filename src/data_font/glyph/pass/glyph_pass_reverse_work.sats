@@ -12,7 +12,7 @@ typedef GlyphReverseMatch = [b:bool][g:int | ~b || (0 <= g && g <= 65535)] @{
     glyph = int(g)
 }
 
-fun glyph_reverse_window_status(status: GlyphWindowStatus): GlyphPassStatus
+fun glyph_reverse_window_status(status: GlyphWindowStatus):<> GlyphPassStatus
 (* The query of a lookup bound to the first lm bytes of the image: every subtable is read with no comparison. *)
 fun glyph_reverse_query_bound{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     b: !BufN(nb),
@@ -24,4 +24,4 @@ fun glyph_reverse_query_bound{nb,lm:nat | lm <= nb}{n:nat}{gm:nat | gm <= nb}(
     node: GlyphNode(n),
     w: !GlyphContextWindow,
     remaining: &WorkLeft >> WorkLeft
-): GlyphReverseMatch
+):<1> GlyphReverseMatch

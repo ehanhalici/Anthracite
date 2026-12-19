@@ -2,12 +2,12 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun arabic(
+fn arabic(
     joining: !PropertyMap(3),
     m: OtShapeMasks,
     context: ArabicContext,
     run: GlyphRun(0)
-): GlyphRun(1) =
+):<1> GlyphRun(1) =
     case+ arabic_mask_plan(@{
         initial = m.initial,
         medial = m.medial,

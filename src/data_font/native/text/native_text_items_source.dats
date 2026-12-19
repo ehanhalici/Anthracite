@@ -13,7 +13,7 @@ fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
     text: !ScalarTextOf(c),
     last: int(f),
     span: SourceEnvelope
-): SourceEnvelope =
+):<1> SourceEnvelope =
     if left = 0 then
         span
     else let
@@ -29,12 +29,12 @@ fun envelope{c,f,k:nat | k <= f; f <= c} .<k>. (
     end
 
 (* The range starts at a scalar and ends inside the text. *)
-fun item_of{c,s,f:nat | s < c; s <= f; f <= c}(
+fn item_of{c,s,f:nat | s < c; s <= f; f <= c}(
     a: !NativeTextAnalysisOf(c),
     text: !ScalarTextOf(c),
     start: int(s),
     finish: int(f)
-): NativeTextItem = let
+):<1> NativeTextItem = let
     val span = envelope(
         finish - start,
         text,
