@@ -177,9 +177,11 @@ değer şu komutlarla alınır:
 | ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
 | C-ARITH | `checked_calls` | Üretilmiş C'de sınamalı aritmetik çağrısı |
 
-`iadd/isub/imul/idiv/imod/imin/imax` A9'da silindi (2026-12-19); `src` kökündeki C-ARITH 3630'dan 605'e indi.
-Kalan 605 çağrı `iabs` gövdesi ve kökte kanıtsız kalan `int` işlemleri; `checked_int.cats` C-ARITH her yerde 0
-olunca silinir.
+`iadd/isub/imul/idiv/imod/imin/imax` A9'da silindi (2026-12-19); `src` kökündeki C-ARITH 3630'dan 605'e, sonra
+0'a indi: kalan 605 çağrının hepsi `common.hats`'teki `iabs` gövdesiydi (onu içeren her birimde bir kez), `iabs`
+yalnız testlerde kullanılıyordu ve kaldırıldı. `src/ingress`'te kalan 2 çağrı `tick_of`'un tiplenmemiş `lint`
+saat okumasını (`mono_ns`) bölmesi; tiplemek yeni bir C sınırı güveni ister. `checked_int.cats` C-ARITH her yerde
+0 olunca silinir.
 
 ## 6. Test hedefleri
 
