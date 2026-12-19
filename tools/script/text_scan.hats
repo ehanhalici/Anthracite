@@ -83,20 +83,20 @@ fun token_match{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
     ) else
         true
 
-(* token at p inside the text [0, e): followed by a delimiter or by the end. *)
+(* token at p inside the text [0, e): followed by a delimiter or by the end. A token too long to
+   be a size (os/cstr.sats; the tokens are literals) is found nowhere. *)
 fun scan_token{n,e,p:nat | p <= e; e <= n}(
     b: !BufN(n),
     e: int(e),
     p: int(p),
     token: string
 ): bool = let
-    val [k:int] k = airlock_int(c_strlen(token))
+    val measured = strlen_fit(token)
+    val k = measured.length
 in
-    if k < 0 then let
-        val () = println!("event=script_scan status=rejected reason=negative_token_length")
-    in
-        anth_die_bool()
-    end else if p + k > e then
+    if not(measured.fits) then
+        false
+    else if p + k > e then
         false
     else if p + k < e then (
         if token_delim(bufn_get(b, p + k)) then
