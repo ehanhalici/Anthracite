@@ -107,18 +107,24 @@ fun parts_fill
             false
     end
 
-(* The prefix sums of the advance words 1 .. L, counted down: the word read is L + 1 - left. *)
-fun prefix_fill{n,i,d,L:nat | 4 * L + 4 <= d; i + n <= L + 1; L <= 536870910} .<n>. (
-    left: int(n),
-    advances: !BufN(d),
-    i: int(i),
-    length: int(L),
-    total: llint
-):<1> void =
+(* The prefix sums of the advance words 1 .. L, counted down: the word read is L + 1 - left. The sum
+   after i - 1 words is within (i - 1) * 2^31 either way, below 2^59. *)
+fun prefix_fill
+    {n,d,L:nat;
+        i:pos;
+        t:int |
+        4 * L + 4 <= d;
+        i + n <= L + 1;
+        L <= 536870910;
+        ~((i - 1) * 2147483648) <= t;
+        t <= (i - 1) * 2147483648
+    }
+    .<n>.
+(left: int(n), advances: !BufN(d), i: int(i), length: int(L), total: llint(t)):<1> void =
     if left = 0 then
         ()
     else let
-        val next = total + g0int2int_int_llint(bufn_get32(advances, i))
+        val next = llint_add(total, g1int2int_int_llint(bufn_get32(advances, i)))
         val () = bufn_set32(advances, i, airlock_i32(next))
     in
         prefix_fill(left - 1, advances, i + 1, length, next)

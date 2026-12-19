@@ -89,7 +89,7 @@ fn cluster_add{c,d,L,a,b:nat | L + 1 <= c; c <= SZ_MAX; 4 * L + 4 <= d; a < b; b
 ):<1> void = let
     val old = bufn_get32(advances, b)
     (* clamp: a negative glyph advance adds no width to the cluster sum *)
-    val sum = g0int2int_int_llint(old) + g0int2int_int_llint(max(0, v.position.xAdvance))
+    val sum = llint_add(llint_of_any_int(old), llint_of_any_int(max(0, v.position.xAdvance)))
     val () = bufn_set32(advances, b, airlock_i32(sum))
 in
     cluster_interior(b - a - 1, flags, a + 1)

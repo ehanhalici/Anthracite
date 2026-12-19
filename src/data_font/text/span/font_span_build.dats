@@ -4,6 +4,7 @@ staload "data_font/text/span/private/font_span_partition.sats"
 staload "mem.sats"
 #include "mem_array.hats"
 staload "foundation/arith.sats"
+#include "foundation/arith_strict.hats"
 
 (* The layout of the items: its part rows are empty until the fill places them, and its order table is a zeroed word per
    part. The direction is the paragraph base level, already known to be 0 or 1. *)
@@ -151,8 +152,8 @@ in
 end
 
 (* The heap allocations of one shaping call: the calling thread's own heap_allocs before and after. *)
-fn shape_allocs_since(start: int):<1> void =
-    performance_note(PERF_SHAPE_HEAP_ALLOCS, performance_here(PERF_HEAP_ALLOCS) - start)
+fn shape_allocs_since{s:nat}(start: int(s)):<1> void =
+    performance_note(PERF_SHAPE_HEAP_ALLOCS, arith_sub(performance_here(PERF_HEAP_ALLOCS), start))
 
 implement font_span_make(f, assets, source, length, options) = let
     val () = performance_note(PERF_SHAPE_CALLS, 1)

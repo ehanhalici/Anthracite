@@ -39,11 +39,11 @@ in
     direction
 end
 
-fun total{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
+fun total{m,n,i,s:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     left: int(m),
     layout: !FontSpanLayoutOf(n),
     index: int(i),
-    sum: llint
+    sum: llint(s)
 ):<> bool =
     if sum > 1073741760LL then
         false
@@ -52,7 +52,7 @@ fun total{m,n,i:nat | i + m <= n; n <= SZ_MAX} .<m>. (
     else let
         val row = font_span_part_at(layout, index)
     in
-        total(left - 1, layout, index + 1, sum + g0int2int_int_llint(row.width))
+        total(left - 1, layout, index + 1, llint_add(sum, g1int2int_int_llint(row.width)))
     end
 
 implement font_span_total_fits(layout) = let
