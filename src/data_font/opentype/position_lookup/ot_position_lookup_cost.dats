@@ -21,15 +21,15 @@ staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 
-fun values{n:nat}(c: !OtValueCache(n, n)): llint =
+fn values{n:nat}(c: !OtValueCache(n, n)):<> llint =
     g0int2int_int_llint(ot_value_cache_count(c))
         * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtValueInfo>))
 
-fun anchors{n:nat}(c: !OtAnchorCache(n, n)): llint =
+fn anchors{n:nat}(c: !OtAnchorCache(n, n)):<> llint =
     g0int2int_int_llint(ot_anchor_cache_count(c))
         * g0int2int_int_llint(g0uint2int_size_int(sizeof<OtAnchorSlot>))
 
-fun pairs_of{m:nat}(t: !GposPairsOf(m)): llint =
+fn pairs_of{m:nat}(t: !GposPairsOf(m)):<> llint =
     case+ t of
     | PairGlyphsAt(info, sets, c) => let
             val+ GposPairTable(rows, n) = sets
@@ -41,7 +41,7 @@ fun pairs_of{m:nat}(t: !GposPairsOf(m)): llint =
     | PairClassesAt(info, c) => values(c)
     | PairNoOpClassesAt(info) => 0LL
 
-fun matrix{kind:int}{m:nat}(t: !GposMarkMatrixOf(kind, m)): llint = let
+fn matrix{kind:int}{m:nat}(t: !GposMarkMatrixOf(kind, m)):<> llint = let
     val+ GposMarkMatrixAt(d, info, a, c) = t
 in
     anchors(a) + anchors(c)

@@ -2,29 +2,29 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int): OtPositionGraphEntryRead(nb) =
+fn direct{nb:nat}(b: !BufN(nb), h: OtLookupInfo(2), glyphs: int):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_position_lookup_parse_bound(b, h.span, glyphs) of
     | ~PositionLookupBoundRejected(e) => GraphEntryRejected(e)
     | ~PositionLookupBoundAccepted(t) => GraphEntryAccepted(PositionGraphDirect(t))
 
-fun context{nb:nat}(
+fn context{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtPositionGraphEntryRead(nb) =
+):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_position_context_tables(b, h, glyphs, lookups, mode) of
     | ~ContextTablesRejected(e) => GraphEntryRejected(e)
     | ~ContextTablesAccepted(t) => GraphEntryAccepted(PositionGraphContext(h, t))
 
-fun action{nb:nat}(
+fn action{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int,
     a: OtLookupKind(2)
-): OtPositionGraphEntryRead(nb) =
+):<1> OtPositionGraphEntryRead(nb) =
     case+ a of
     | PosContext() => context(b, h, glyphs, lookups, ContextPlain())
     | PosChained() => context(b, h, glyphs, lookups, ContextChained())
@@ -36,12 +36,12 @@ fun action{nb:nat}(
     | PosMarkMark() => direct(b, h, glyphs)
     | PosExtension() => direct(b, h, glyphs)
 
-fun classify{nb:nat}(
+fn classify{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int
-): OtPositionGraphEntryRead(nb) =
+):<1> OtPositionGraphEntryRead(nb) =
     case+ h.action of
     | PosExtension() =>
         if h.count = 0 then
@@ -60,12 +60,12 @@ fun classify{nb:nat}(
     | PosContext() => action(b, h, glyphs, lookups, h.action)
     | PosChained() => action(b, h, glyphs, lookups, h.action)
 
-fun checked{nb:nat}(
+fn checked{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
     lookups: int
-): OtPositionGraphEntryRead(nb) =
+):<1> OtPositionGraphEntryRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => GraphEntryRejected(e)
     | ~None_vt() => classify(b, h, glyphs, lookups)

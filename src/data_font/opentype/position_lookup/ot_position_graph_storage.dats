@@ -19,7 +19,7 @@ implement ot_position_graph_entry_dispose(entry) =
 
 implement ot_position_graph_list_dispose{m,n}(xs) = dispose(xs) where
 {
-    fun dispose{n:nat} .<n>. (xs: list_vt(OtPositionGraphEntry(m), n)): void =
+    fun dispose{n:nat} .<n>. (xs: list_vt(OtPositionGraphEntry(m), n)):<1> void =
         case+ xs of
         | ~list_vt_nil() => ()
         | ~list_vt_cons(x, tail) => let

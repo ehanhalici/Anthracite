@@ -2,13 +2,13 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
+fn entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     glyphs: int,
     lc: int(lc),
     index: int(i)
-): OtPositionGraphEntryRead(nb) = let
+):<1> OtPositionGraphEntryRead(nb) = let
     val child = ot_lookup_span_of{nb,m}(b, ls, lc, index)
 in
     case+ child.kind of
@@ -17,11 +17,11 @@ in
     | ChildInvalid() => GraphEntryRejected(ot_error(OtBounds(), ls))
 end
 
-fun rejected{nb:nat}{n:nat}(
+fn rejected{nb:nat}{n:nat}(
     xs: list_vt(OtPositionGraphEntry(nb), n),
     e: OtPositionGraphEntry(nb),
     error: OtError
-): OtPositionGraphBoundRead(nb) = let
+):<1> OtPositionGraphBoundRead(nb) = let
     val () = ot_position_graph_entry_dispose(e)
     and () = ot_position_graph_list_dispose(xs)
 in
@@ -43,7 +43,7 @@ fun read
     total: int(total),
     limits: OtContextLimits,
     remaining: llint
-): OtPositionGraphBoundRead(nb) =
+):<1> OtPositionGraphBoundRead(nb) =
     if left = 0 then
         PositionGraphBoundAccepted(OtPositionGraphAt(
             font,
@@ -80,13 +80,13 @@ fun read
 
 (* The stored layout descriptor is bound to the first m bytes of the image by its type (spans inside it,
    the lookup count a uint16): the count is a natural number the type knows. *)
-fun bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
+fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     lc: int(lc),
     font: int,
     glyphs: int
-): OtPositionGraphBoundRead(nb) =
+):<1> OtPositionGraphBoundRead(nb) =
     read{nb,m}(
         lc,
         b,

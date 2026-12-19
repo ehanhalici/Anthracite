@@ -14,11 +14,11 @@ staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup.sats"
 
-fun cache{nb:nat}{g:nat}(
+fn cache{nb:nat}{g:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int(g)
-): OtPositionLookupBoundRead(nb) =
+):<1> OtPositionLookupBoundRead(nb) =
     case+ ot_position_tables_read(b, h, glyphs) of
     | ~PositionTablesRejected(e) => PositionLookupBoundRejected(e)
     | ~PositionTablesAccepted(t) => let
@@ -27,20 +27,20 @@ fun cache{nb:nat}{g:nat}(
             PositionLookupBoundAccepted(OtPositionLookupAt(h, action, glyphs, t))
         end
 
-fun extensions{nb:nat}{g:nat}(
+fn extensions{nb:nat}{g:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int(g)
-): OtPositionLookupBoundRead(nb) =
+):<1> OtPositionLookupBoundRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => PositionLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
 
-fun checked{nb:nat}{g:nat}(
+fn checked{nb:nat}{g:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int(g)
-): OtPositionLookupBoundRead(nb) =
+):<1> OtPositionLookupBoundRead(nb) =
     case+ h.action of
     | PosContext() => PositionLookupBoundRejected(ot_error(OtUnsupported(), h.span))
     | PosChained() => PositionLookupBoundRejected(ot_error(OtUnsupported(), h.span))

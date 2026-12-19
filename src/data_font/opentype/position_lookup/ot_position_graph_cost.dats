@@ -3,7 +3,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun context_bytes{m:int}(slot: !OtContextSlotOf(2, m)): llint =
+fn context_bytes{m:int}(slot: !OtContextSlotOf(2, m)):<> llint =
     case+ slot of
     | ContextSlotVacant() => 0LL
     | ContextSlot(p, limits) => let
@@ -21,7 +21,7 @@ fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
     t: !OtContextSlots(2, m, n, n),
     total: llint
-): llint = let
+):<1> llint = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -38,7 +38,7 @@ in
     end
 end
 
-fun contexts_all{m,n:nat}(t: !OtContextSlots(2, m, n, n), total: llint): llint = let
+fn contexts_all{m,n:nat}(t: !OtContextSlots(2, m, n, n), total: llint):<1> llint = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, total)
@@ -48,7 +48,7 @@ fun direct{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
     t: !OtPositionTables(m, n, n),
     total: llint
-): llint = let
+):<1> llint = let
     val+ OtPositionTables(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -65,7 +65,7 @@ in
     end
 end
 
-fun direct_all{m,n:nat}(t: !OtPositionTables(m, n, n), total: llint): llint = let
+fn direct_all{m,n:nat}(t: !OtPositionTables(m, n, n), total: llint):<1> llint = let
     val+ OtPositionTables(pf, gc | rows, n, filled) = t
 in
     direct(n, t, total)

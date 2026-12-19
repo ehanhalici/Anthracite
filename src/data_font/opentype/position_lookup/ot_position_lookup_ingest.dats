@@ -13,12 +13,12 @@ staload "data_font/opentype/layout/ot_layout_lookup_header.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 
-fun payload{nb:nat}(
+fn payload{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(2),
     glyphs: int,
     i: int
-): OtPositionPayloadRead(nb) = let
+):<1> OtPositionPayloadRead(nb) = let
     val child = ot_lookup_subtable_child_in(b, h.span, ot_lookup_header_floor(h), i)
 in
     case+ child.kind of
@@ -37,7 +37,7 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     xs: list_vt(OtPositionPayloadOf(nb), k),
     total: int(total),
     remaining: &llint >> _
-): OtPositionTablesRead(nb) =
+):<1> OtPositionTablesRead(nb) =
     if left = 0 then
         PositionTablesAccepted(ot_position_tables_make(xs, total))
     else

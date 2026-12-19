@@ -11,7 +11,11 @@ fun ot_position_lookup_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): OtPositionLookupBoundRead(nb)
-fun ot_position_lookup_parse{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int): OtPositionLookupRead
-fun ot_position_lookup_dispose(lookup: OtPositionLookup): void
-fun ot_position_lookup_dispose_of{m:int}(lookup: OtPositionLookupOf(m)): void
+):<1> OtPositionLookupBoundRead(nb)
+fun ot_position_lookup_parse{nb:nat}(
+    b: !BufN(nb),
+    span: OtSpan,
+    glyphs: int
+):<1> OtPositionLookupRead
+fun ot_position_lookup_dispose(lookup: OtPositionLookup):<1> void
+fun ot_position_lookup_dispose_of{m:int}(lookup: OtPositionLookupOf(m)):<1> void
