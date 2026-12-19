@@ -1040,7 +1040,7 @@ fun{} str_loop
     {o:nat | o <= m}
     {j:nat | j <= o}
     .<m-o>.
-(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)):<1> bool = let
+(A: !arrayptr(byte, l, n + 1), len: int(m), o: int(o), s: string, j: int(j)):<> bool = let
     val y = c_str_byte(s, j)
 in
     if y = 0 then
@@ -1061,7 +1061,7 @@ fn{} has_str_in{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     len: int(m),
     off: int(o),
     s: string
-):<1> bool =
+):<> bool =
     if off < 0 then
         false
     else if off > len then
@@ -1077,7 +1077,7 @@ fn has_str_exact{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     len: int(m),
     off: int(o),
     s: string
-):<1> bool = let
+):<> bool = let
     implement str$same<>(x, y) = x = y
 in
     has_str_in<> {l}{n}{m}(A, len, off, s)
@@ -1089,7 +1089,7 @@ fn has_str_fold{l:addr}{n:nat | n <= SZ_MAX}{m:nat | m <= n}{o:int}(
     len: int(m),
     off: int(o),
     s: string
-):<1> bool = let
+):<> bool = let
     implement str$same<>(x, y) = same_ascii_ci(x, y)
 in
     has_str_in<> {l}{n}{m}(A, len, off, s)
@@ -1126,7 +1126,7 @@ implement buf_terminate(b) =
 fun cstr_len_loop{j:nat | j <= SZ_MAX} .<SZ_MAX-j>. (
     s: string,
     j: int(j)
-):<1> [n:nat | n <= SZ_MAX] int(n) =
+):<> [n:nat | n <= SZ_MAX] int(n) =
     if c_str_byte(s, j) = 0 then
         j
     else if j < SZ_MAX_VALUE then

@@ -249,8 +249,8 @@ fun buf_byte_is{i:int}(b: !Buf, i: int(i), c: int):<> bool
 fun buf_range_eq{x,y,k:int}(a: !Buf, ao: int(x), b: !Buf, bo: int(y), n: int(k)):<> bool
 (* True iff the whole string s lies inside the length at offset off and equals
    the bytes there; the _ci form compares ASCII letters without case. *)
-fun buf_has_str_at{o:int}(b: !Buf, off: int(o), s: string):<1> bool
-fun buf_has_str_at_ci{o:int}(b: !Buf, off: int(o), s: string):<1> bool
+fun buf_has_str_at{o:int}(b: !Buf, off: int(o), s: string):<> bool
+fun buf_has_str_at_ci{o:int}(b: !Buf, off: int(o), s: string):<> bool
 (* Store the NUL terminator at index len (inside the allocation: the
    allocation holds capacity + 1 bytes), so buf_cstr reads the logical bytes. *)
 fun buf_terminate(b: !Buf):<!wrt> void
@@ -260,4 +260,4 @@ fun buf_push_cstr_range{f,t:int}(b: &Buf >> _, s: string, from: int(f), to: int(
 fun buf_push_cstr(b: &Buf >> _, s: string):<1> void
 (* The bytes of s before its NUL, counted by walking s (no length is taken from C); a string
    longer than SZ_MAX counts as SZ_MAX (clamp: no C string the program reads is that long). *)
-fun cstr_len(s: string):<1> [n:nat | n <= SZ_MAX] int(n)
+fun cstr_len(s: string):<> [n:nat | n <= SZ_MAX] int(n)
