@@ -322,7 +322,7 @@ fn append_new_vault_if_needed(
     vault: string,
     nvaults: int
 ):<1> void =
-    if is_off(already_in) andalso igt(c_strlen(vault), 0) then
+    if is_off(already_in) andalso igt(strlen_sz(vault), 0) then
         append_new_vault_entry(new_json, vault, nvaults)
     else let
         val () = buffer_append_string(new_json, "\n")
