@@ -2,6 +2,7 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 #include "common.hats"
+#include "foundation/arith_strict.hats"
 
 staload "mem.sats"
 staload "airlock.sats"
@@ -44,7 +45,7 @@ fn outcome_retry(o: ClipOutcome):<> bool =
 #define CLIP_ATTEMPTS 3
 
 (* The received bytes equal the text: n is at most both lengths, so both reads are proven. *)
-fun same_text_from{c,d,n,i:nat | n <= c; n <= d; i <= n} .<n-i>. (
+fun same_text_from{c,d,n,i:nat | n <= c; n <= d; i <= n; n <= SZ_MAX} .<n-i>. (
     b: !BufN(c),
     s: !BufN(d),
     n: int(n),

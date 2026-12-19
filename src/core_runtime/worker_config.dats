@@ -1,6 +1,7 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
+#include "foundation/arith_strict.hats"
 staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "mem.sats"
