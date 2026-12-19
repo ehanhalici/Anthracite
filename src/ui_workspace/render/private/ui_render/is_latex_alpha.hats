@@ -145,22 +145,22 @@ fn math_sym_rel(cmd: string):<1> string =
 fn math_cmd_lookup(cmd: string):<1> string = let
     val s1 = math_sym_greek_lo1(cmd)
 in
-    if igt(c_strlen(s1), 0) then
+    if igt(strlen_sz(s1), 0) then
         s1
     else let
         val s2 = math_sym_greek_lo2(cmd)
     in
-        if igt(c_strlen(s2), 0) then
+        if igt(strlen_sz(s2), 0) then
             s2
         else let
             val s3 = math_sym_greek_up(cmd)
         in
-            if igt(c_strlen(s3), 0) then
+            if igt(strlen_sz(s3), 0) then
                 s3
             else let
                 val s4 = math_sym_ops(cmd)
             in
-                if igt(c_strlen(s4), 0) then
+                if igt(strlen_sz(s4), 0) then
                     s4
                 else
                     math_sym_rel(cmd)
@@ -297,7 +297,7 @@ fn math_script_scalar{nD1,tD1:nat}{p:nat}{e:int | p < e; e <= tD1}(
         | ScriptSub() => math_char_to_sub(byte)
     ): string
     val () =
-        if igt(c_strlen(symbol), 0) then
+        if igt(strlen_sz(symbol), 0) then
             buffer_append_string(out, symbol)
         else let
             val () = buf_push(

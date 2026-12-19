@@ -462,7 +462,7 @@ in
 end
 
 fn link_path_prefix(path: !Buf, token: string):<1> bool = let
-    val length = c_strlen(token)
+    val length = strlen_sz(token)
 in
     ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
 end
