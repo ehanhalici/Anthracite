@@ -324,8 +324,8 @@ farkı. Aynı genişlikte işaret farkı ve makro bağlamaları not olarak liste
 C yalnızca üçüncü taraf (X11, GL), libc ve çekirdek sistem çağrıları için
 kullanılır; proje mantığı ATS2'dedir.
 `tools/lint/c_arith.py` (C-ARITH; CTest `c_arith`, birim testleri `c_arith_rules`) üretilmiş
-C'de `checked_int.cats`'ın `anth_checked_*`'e yönlendirdiği (kanıtlanmamış) int aritmetiği
-çağrılarını sayar. `--debug2` konum yorumları her çağrıyı yazan ATS dosyasına bağlar (bir
+C'de prelude'un kanıtlanmamış `int`/`lint`/`llint` aritmetiği çağrılarını (`atspre_g0int_add_int`
+vb., g0 ve g1; ad listesi lint içinde sabit, kanıtlı yolun `_int32`/`_int64` adları sayılmaz) sayar. `--debug2` konum yorumları her çağrıyı yazan ATS dosyasına bağlar (bir
 başlığın fonksiyonu onu içe alan her birimde sayılır); sayı modül başına
 `tools/lint/c_arith.toml [checked_calls]`'ta dondurulur: üstü de altı da reddedilir (tablo
 indirilene kadar), ATS035 tabloyu HEAD'e karşı korur. `check-build`'den sonra koşar;
@@ -366,8 +366,8 @@ Bu dosyayı büyütmek güvenilen tabanı (TCB) genişletmek demektir ve gerekç
   Bayt aralığı kopyaları kanıtlıdır: `bufn_copy(dst, d, src, s, k)`, `bufn_move(b, d, s, k)` ve
   `buf_append_range(dst, src, s, k)` kaynak ve hedef aralığını tipte ister (`d + k <= n`,
   `s + k <= m`); çalışma zamanı denetimi, ret yolu ve sessiz kırpma yoktur (tek `memmove`,
-  aralıklar çakışabilir). Yeni kod bunları kullanır; aralığı C'de (ya da `buf_append_at`'te
-  çalışma zamanında) denetlenen eski kopyalar tiplenmemiş çağıranlar için kalır (ATS034).
+  aralıklar çakışabilir). Aralığı çalışma zamanında denetlenen eski kopyalar `src`'den kalktı
+  (ATS034 tablosu boş); `buf_append_at` yalnız kendi sözleşme testinde (`buf_append_at_contracts`) durur.
   Testler: `bufn_copy_contracts`, `bufn_copy_range_type_error`.
 - **Metin kaynağı taramaları (`src/data_text/source`):** Satır taramaları yalnız tipli aralık alır:
   `text_line_span`, `text_find_span`, `text_skip_span`, `text_hex_span`, `text_field_span`,
@@ -559,16 +559,13 @@ Beklenen çıktı sıfır `WARNING: ThreadSanitizer`. Varsayılan derleme deği�
 - **C kütüphanesi sözleşmeleri:** `snprintf`/`fgets`'in kapasiteye uyması,
   `calloc`'un sıfırlaması, POSIX dosya/soket çağrılarının davranışı ATS2
   dışında kalır.
-- **İşaretli tamsayı aritmetiği çalışma zamanında denetlenir:** ATS2 tamsayıları
-  matematiksel kabul eder; C'de işaretli taşma tanımsızdır. Bu yüzden
-  `int`/`lint`/`llint` için `+ - * / mod`, `neg`, `abs`, `succ`, `pred` (g0 ve g1)
-  `src/checked_int.cats` ile `src/airlock.cats` içindeki `anth_checked_*`
-  işlevlerine yönlendirilir (`__builtin_*_overflow`; sıfıra bölme, `MIN / -1`,
-  `-MIN` dahil). `checked_int.cats`, CMake'in `_ATS_CCOMP_PRELUDE_USER_`
-  tanımıyla her üretilmiş C dosyasına prelude'dan sonra eklenir. Taşma
-  `event=int_overflow status=failed op=... a=... b=...` yazar ve `abort()`
-  eder; sarmalama sessizce olmaz. Kasıtlı mod-2^n aritmetiği 64 bitte
-  hesaplanıp `airlock_i32` ile daraltılmalı ya da işaretsiz türde yazılmalıdır.
+- **İşaretli tamsayı aritmetiği tipte kanıtlanır:** ATS2 tamsayıları matematiksel kabul eder;
+  C'de işaretli taşma tanımsızdır. `src`'deki her `int` işlemi kanıtlıdır (C-ARITH 0); prelude'un
+  düz `int`/`lint`/`llint` işlemleri sınamasız C'dir ve C-ARITH yenisini reddeder. Eski çalışma anı
+  yönlendirmesi (`checked_int.cats`, `anth_checked_*`) A9'da silindi. `src/airlock.cats`, CMake'in
+  `_ATS_CCOMP_PRELUDE_USER_` tanımıyla her üretilmiş C dosyasına prelude'dan sonra eklenir (platform
+  varsayımlarının `_Static_assert`'leri). Kasıtlı mod-2^n aritmetiği 64 bitte hesaplanıp `airlock_i32`
+  ile daraltılmalı ya da işaretsiz türde yazılmalıdır.
   Sözleşme testleri: `int_overflow_abort` artık bir derleme reddi testidir (kanıtlı dosyada taşan
   toplama, çarpma ve `INT_MIN / -1` patsopt'ta reddedilir: `tests/memory/int_overflow_reject_*.dats`);
   `int_overflow_contracts` aynı işlemlerin sığdığı uçta UBSan altında tam hesaplandığını sınar.

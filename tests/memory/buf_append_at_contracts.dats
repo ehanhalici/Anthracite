@@ -1,4 +1,5 @@
-(* Contracts of buf_append_at (mem.sats): the source range [st, st+n) is read only when it
+(* Contracts of buf_append_at (below; the application no longer uses it, so it lives here,
+   built on mem.sats's public faces): the source range [st, st+n) is read only when it
    lies inside the source's capacity; bytes past the length but inside the capacity are the
    allocation's zeroed bytes and are copied as they are. A range that does not fit
    (negative start, negative count, past the capacity, including the spare terminator byte)
@@ -24,6 +25,62 @@ staload "core_runtime/kernel/arena.sats"
 #define DEST_PREFIX_BYTES 2
 #define LETTER_A 65
 #define LETTER_X 120
+
+(* ---- buf_append_at: append the bytes [st, st+n) of src ----
+   The range is read only when it lies inside src's capacity (0 <= st, 0 <= n, st + n <=
+   capacity; bytes past the length are the zeroed or earlier-written bytes of the
+   allocation). Any other range copies nothing, leaves dst as it was and logs
+   event=buf_append_at status=rejected reason=negative_start|negative_count|past_capacity
+   fallback=nothing_copied; n = 0 is a no-op wherever st lies. *)
+
+fn append_reject_reason(st: int, n: int): string =
+    if st < 0 then
+        "negative_start"
+    else if n < 0 then
+        "negative_count"
+    else
+        "past_capacity"
+
+(* The range is not read: the destination keeps its bytes and its length. *)
+fn append_rejected(st: int, n: int, cap: int): void =
+    println!(
+        "event=buf_append_at status=rejected reason=",
+        append_reject_reason(st, n),
+        " start=",
+        st,
+        " count=",
+        n,
+        " capacity=",
+        cap,
+        " fallback=nothing_copied"
+    )
+
+(* The range is parsed once against the source's capacity m, so the proven copy
+   (buf_append_range, s + k <= m) never leaves the allocation. *)
+fn append_in{m:nat}{s,k:int}(dst: &Buf >> _, src: !BufN(m), st: int(s), n: int(k)): void = let
+    val c = bufn_capacity(src)
+in
+    if st < 0 then
+        append_rejected(st, n, c)
+    else if st > c then
+        append_rejected(st, n, c)
+    else if n < 0 then
+        append_rejected(st, n, c)
+    else if n > c - st then
+        append_rejected(st, n, c)
+    else
+        buf_append_range(dst, src, st, n)
+end
+
+fn buf_append_at{s,k:int}(dst: &Buf >> _, src: !Buf, st: int(s), n: int(k)): void =
+    if n = 0 then
+        ()
+    else let
+        val () = buf_index_borrow(src)
+        val () = append_in(dst, src, st, n)
+        val () = buf_unindex_borrow(src)
+    in
+    end
 
 (* src: capacity SOURCE_CAPACITY, length len, bytes 'A', 'B', ... *)
 fun push_letters{k:nat} .<k>. (b: &Buf >> _, c: int, k: int(k)): void =

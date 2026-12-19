@@ -29,7 +29,7 @@ saf ve tipte kanıtlıdır.
 |---|---|
 | Aritmetik | Her işlem tipte kanıtlanır, yalnız indeks ve boyut değil. |
 | Etki biçimi | Çekirdek veri döndürür. Kapanışlı ya da kutulu monad tipi ve yeni yetki türü (absview) yoktur. Günlük için `Ingress`/`WorkerIngress` kullanılır. |
-| Sınamasız bağlama | Kanıtlı işlemler `src/airlock.sats` üzerinden prelude'un sınamasız int32 makrolarına (`mac#atspre_g0int_*_int32`) bağlıdır. `checked_int.cats` A9'da silinir. |
+| Sınamasız bağlama | Kanıtlı işlemler `src/airlock.sats` üzerinden prelude'un sınamasız int32 makrolarına (`mac#atspre_g0int_*_int32`) bağlıdır. `checked_int.cats` A9'da silindi (2026-12-19). |
 | Ürün sınırları | Metin en çok 2^30−1 bayt (depolama sınırı; 2026-12-07 kararı, 512 MiB'ın yerine), 2^30 satır. BMP piksel ofseti en çok 1 GiB, görüntü kenarı en çok 8192. `Buf` uzunluk ve kapasitesi ≤ `SZ_MAX` = 2^30−1. Aşan girdi girişte görünür biçimde reddedilir. Kapasite aşımı süreci sonlandırır (bellek tükenmesiyle aynı). |
 | Etki açıklamaları | Saf fonksiyonlarda `:<>` zorunludur; dizin dizin aşamalı uygulanır. |
 | Tipli diziler | `arrayptr` depoları `mem_array_*` yüzünden geçer; `mem_live`, `alloc_calls` ve `alloc_bytes` sayımına girer (2026-12-09). Prelude `arrayptr_*` depolama çağrısı `src/mem_array.hats` ve `src/mem.dats` dışında yasaktır (ATS037); öğe erişimi serbesttir. |
@@ -175,13 +175,15 @@ değer şu komutlarla alınır:
 | ATS036 | `ignored_signals` | Atılan sonuç; hata kurucusunun sabite çevrilmesi |
 | ATS038 | `unannotated_effects` | Saf çekirdekte etki açıklaması olmayan `fun`/`fn` bildirimi (`:<>`, adlı etki ya da `:<1>`) |
 | ATS037 | — | `src/mem_array.hats` ve `src/mem.dats` dışında prelude `arrayptr_*` depolama çağrısı (make/free/encode/copy…) |
-| C-ARITH | `checked_calls` | Üretilmiş C'de sınamalı aritmetik çağrısı |
+| C-ARITH | `checked_calls` | Üretilmiş C'de kanıtsız (prelude'un düz `int`/`lint`/`llint`) aritmetik çağrısı |
 
 `iadd/isub/imul/idiv/imod/imin/imax` A9'da silindi (2026-12-19); `src` kökündeki C-ARITH 3630'dan 605'e, sonra
 0'a indi: kalan 605 çağrının hepsi `common.hats`'teki `iabs` gövdesiydi (onu içeren her birimde bir kez), `iabs`
 yalnız testlerde kullanılıyordu ve kaldırıldı. `src/ingress`'te kalan 2 çağrı `tick_of`'un tiplenmemiş `lint`
-saat okumasını (`mono_ns`) bölmesi; tiplemek yeni bir C sınırı güveni ister. `checked_int.cats` C-ARITH her yerde
-0 olunca silinir.
+saat okumasını (`mono_ns`) bölmesi; tiplemek yeni bir C sınırı güveni ister. C-ARITH her yerde 0 olunca
+`checked_int.cats` silindi (2026-12-19); C-ARITH artık prelude'un düz `int`/`lint`/`llint` işlem adlarını
+(`atspre_g0int_add_int` vb., g0 ve g1) lint içindeki sabit listeyle sayar, kanıtlı yolun `_int32`/`_int64`
+adlarını saymaz; tablo boş kalır.
 
 ## 6. Test hedefleri
 
@@ -319,7 +321,6 @@ yüzler, CPU aralığı.
 | `c_int_is_32_bits` | Derlemede doğrulanıyor. |
 | `c_long_long_is_64_bits` | Derlemede doğrulanıyor. |
 | `little_endian_host` | Derlemede doğrulanıyor. |
-| `checked_int_routing` | A9'a kadar. |
 | `c_compiler` | |
 | `boundary_c` | |
 | `platform_libraries` | |
@@ -1116,6 +1117,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   (bellek tablo başına O(sütun)); her sütun en geniş hücresine dolgulanıyor, ayraç hücreleri çiziliyor. Sütun
   sınırı kalmadı: kullanılmayan `MAX_TABLE_COLS` (ast.sats) ve `TABLE_COLUMNS` kalktı. `size_limit_contracts`
   beklentisi 70 sütunun hepsini hizalı bekliyor (önceden 6'sı olduğu gibi çiziliyordu). Başka davranış aynı.
+- **`checked_int.cats` silindi, `buf_append_at` teste taşındı (A9, 2026-12-19, kullanıcı onayı):**
+  `_ATS_CCOMP_PRELUDE_USER_` artık doğrudan `airlock.cats`'i önyüklüyor (derleme anı `_Static_assert`'leri
+  her birimde kalıyor); prelude'un `int`/`lint`/`llint` işlemleri artık `anth_checked_*`'e yönlenmiyor ve
+  `airlock.cats`'teki `anth_int_fail`/`anth_checked_*` gövdeleri silindi. `src`'de C-ARITH 0 olduğundan
+  uygulamada yönlenecek işlem kalmamıştı; `event=int_overflow status=failed` satırı artık hiçbir yerde
+  basılamaz (testlerdeki kanıtsız aritmetik de artık düz C işlemi). `tcb.toml`'dan `checked_int_routing`
+  kaydı silindi. C-ARITH ad listesi sabit (`c_arith.py`); `c_arith_rules` patsopt'un gerçek C'sinde düz
+  `a + b`'yi yakaladığını sınıyor. `buf_append_at` uygulamada kullanılmıyordu: `mem.sats`/`mem.dats`'tan
+  silindi, aynı günlük metniyle `tests/memory/buf_append_at_contracts.dats` içinde `buf_index_borrow` +
+  `bufn_capacity` + `buf_append_range` üzerine yazıldı. Uygulamanın davranışı aynı.
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 

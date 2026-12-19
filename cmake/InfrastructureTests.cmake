@@ -25,10 +25,11 @@ add_test(NAME ats_modules_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/
 add_test(NAME c_bindings COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_bindings.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 set_tests_properties(c_bindings PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
-# C-ARITH: checked (unproven) int arithmetic calls left in the generated C, frozen per module.
+# C-ARITH: unproven int arithmetic calls left in the generated C, frozen per module.
 add_test(NAME c_arith COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/c_arith.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")
 add_test(NAME c_arith_rules COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/test_c_arith.py")
+set_tests_properties(c_arith_rules PROPERTIES ENVIRONMENT "PATSHOME=$ENV{PATSHOME}")
 # Second opinion from the compiler: patsopt --jsonize-2 on every unit, compared with the gate policy.
 add_test(NAME ats_ast_check COMMAND python3 "${CMAKE_SOURCE_DIR}/tools/lint/ats_ast_check.py"
   --build-dir "${CMAKE_CURRENT_BINARY_DIR}")

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """C-ARITH: unproven int arithmetic left in the generated C.
 
-src/checked_int.cats routes every prelude int/lint/llint operation (+ - * / %,
-neg, abs, succ, pred; g0 and g1) to an overflow-checked anth_checked_* function
-that aborts at run time. A file whose arithmetic is proven in the type
-(foundation/arith_strict.hats) compiles to the unchecked int32 instructions
-instead, so its count here is 0.
+The prelude's int/lint/llint operations (+ - * / %, nmod, neg, abs, succ, pred; g0 and g1) are
+the unchecked C operators: an overflow is undefined behaviour that no proof rules out. Proven
+arithmetic (foundation/arith_strict.hats) lowers through src/airlock.sats to the prelude's
+fixed-width instructions instead (atspre_g0int_*_int32, atspre_g0int_*_int64), which are not
+counted here, so a file whose arithmetic is proven counts 0.
 
 Each src/ unit's generated C (<build>/<base>_dats.c, kernel units
-kernel_<base>_dats.c) is scanned for calls of the routed names. patsopt's
+kernel_<base>_dats.c) is scanned for calls of those names. patsopt's
 --debug2 location comments name the ATS source of every instruction, so a call
 is counted for the file that wrote it (a header's function is counted in every
 unit that includes it). The counts are summed per module of that file
@@ -38,19 +38,22 @@ import ats_modules as modules  # noqa: E402  (module_of)
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TABLE = "checked_calls"
-ROUTED = re.compile(r"^#define\s+(atspre_g0int_\w+)\s+anth_checked_\w+", re.M)
 LOCATION = re.compile(r"(/[^\s:]+\.(?:dats|hats|sats)): \d+\(line=")
 
+# The prelude's plain int operations (prelude/CATS/integer.cats); the fixed-width int32/int64
+# names of the proven path are other names, and a call is the name followed by "(".
+OPERATIONS = ("add", "sub", "mul", "div", "mod", "nmod", "neg", "abs", "succ", "pred")
+KINDS = ("int", "lint", "llint")
 
-def routed_names(root: pathlib.Path) -> list:
-    """The prelude names checked_int.cats reroutes, with their g1 macro aliases."""
-    g0 = ROUTED.findall((root / "src" / "checked_int.cats").read_text())
-    return sorted(set(g0) | {n.replace("atspre_g0int_", "atspre_g1int_", 1) for n in g0})
+
+def unproven_names() -> list:
+    """The prelude names of unproven int/lint/llint arithmetic, g0 and their g1 macro aliases."""
+    return sorted(f"atspre_{g}int_{op}_{kind}" for g in ("g0", "g1") for op in OPERATIONS for kind in KINDS)
 
 
 def call_pattern(names: list) -> re.Pattern:
-    """A call of a routed name or of an anth_checked_ function."""
-    return re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r"|anth_checked_\w+)\s*\(")
+    """A call of one of the names."""
+    return re.compile(r"\b(?:" + "|".join(map(re.escape, names)) + r")\s*\(")
 
 
 COMMENT = re.compile(r"/\*.*?\*/", re.S)
@@ -98,7 +101,7 @@ def module_key(origin: str, unit: str) -> str:
 
 def measure(root: pathlib.Path, build: pathlib.Path) -> tuple:
     """({module: calls}, {unit: {origin: calls}}, [missing generated C])."""
-    pattern = call_pattern(routed_names(root))
+    pattern = call_pattern(unproven_names())
     per_module: dict = {}
     per_unit: dict = {}
     missing = []
@@ -120,7 +123,7 @@ def check(per_module: dict, frozen: dict) -> list:
     for mod in sorted(set(per_module) | set(frozen)):
         n, limit = per_module.get(mod, 0), frozen.get(mod, 0)
         if n > limit:
-            errors.append(f"{mod}: {n} checked arithmetic calls > frozen {limit}: prove the new "
+            errors.append(f"{mod}: {n} unproven arithmetic calls > frozen {limit}: prove the new "
                           f"arithmetic (foundation/arith_strict.hats)")
         elif n < limit:
             errors.append(f"{mod}: {n} < frozen {limit}: {'delete' if n == 0 else 'lower'} [{TABLE}] \"{mod}\" in "

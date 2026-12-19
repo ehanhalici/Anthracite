@@ -32,8 +32,8 @@ fun airlock_string(s: string): [n:nat] string(n) = "mac#anth_airlock_int"
 
 (* Proven int arithmetic (foundation/arith.sats): the type is the no-overflow
    proof, so each operation is the compiler's unchecked int32 instruction of
-   the prelude (no checked_int.cats routing, no new C). The lowering trusts
-   that a C int is 32 bits (tools/lint/tcb.toml, c_int_is_32_bits). *)
+   the prelude (no new C). The lowering trusts that a C int is 32 bits
+   (tools/lint/tcb.toml, c_int_is_32_bits). *)
 fun arith_add{a,b:int | ADD_FITS(a,b)}(
     a: int(a),
     b: int(b)
@@ -62,11 +62,11 @@ fun arith_div{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspr
 fun arith_mod{a,b:int | DIV_FITS(a,b)}(a: int(a), b: int(b)):<> I32 = "mac#atspre_g0int_mod_int32"
 
 (* Proven 64-bit arithmetic for document coordinates (foundation/doc_pixel.sats): the type is the
-   no-overflow proof, so each operation is the prelude's unchecked int64 instruction (no
-   checked_int.cats routing, no new C). An llint is a C long long and atstype_int64 is int64_t: the
-   lowering trusts that both are the same 64-bit two's-complement range (tools/lint/tcb.toml,
-   c_long_long_is_64_bits), so an llint passes to and from these instructions unchanged. The
-   widening of an int is the prelude's own g1int2int_int_llint (doc_pixel.dats). *)
+   no-overflow proof, so each operation is the prelude's unchecked int64 instruction (no new
+   C). An llint is a C long long and atstype_int64 is int64_t: the lowering trusts that both are
+   the same 64-bit two's-complement range (tools/lint/tcb.toml, c_long_long_is_64_bits), so an
+   llint passes to and from these instructions unchanged. The widening of an int is the
+   prelude's own g1int2int_int_llint (doc_pixel.dats). *)
 (* The narrowing of an llint the caller has proven to lie within I32_MIN..I32_MAX: the same value
    as an int (airlock.cats, anth_int_of_llint). *)
 fun int_of_llint{v:int | I32_MIN <= v; v <= I32_MAX}(

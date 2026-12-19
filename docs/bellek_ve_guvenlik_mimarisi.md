@@ -26,10 +26,10 @@ ATS ve C ABI sarmalayıcıları aynı taşmasız reddetme politikasını kullan�
 Kanıtlı aralık kopyaları (`bufn_copy`, `bufn_move`, `buf_append_range`) kaynak ve hedef
 aralığını tipte ister (`o + k <= kapasite`, `BufN(n)` üzerinde): çalışma zamanı aralık
 denetimi, ret yolu ve sessiz kırpma yoktur; baytlar tek `memmove` ile taşınır, aralıklar
-çakışabilir. `buf_clone` bunu kullanır. Eski kopyalar (`buf_append_at`, `buf_copy_range`,
-`buf_copy_to_ptr`) ofsetleri henüz tiplenmemiş çağıranlar için durur
-(ATS034 modül başına sayar, yalnız iner). Onlarda ofset kapasiteye kadar doğrulandıktan sonra
-kalan kapasiteyle uzunluk karşılaştırılır; taşabilecek `offset+length` hesaplanmaz.
+çakışabilir. `buf_clone` bunu kullanır. Eski çalışma anı denetimli kopyalar (`buf_append_at`,
+`buf_copy_range`, `buf_copy_to_ptr`) `src`'den kalktı (ATS034 tablosu boş); `buf_append_at` yalnız
+sözleşme testinin içinde (`tests/memory/buf_append_at_contracts.dats`), kanıtlı `buf_append_range`
+üzerine yazılı olarak durur.
 `copy_boundary_contracts` C ABI sınırını UBSan ve aralık matrisiyle sınar.
 
 Mevcut erişim yordamları kapasite dışındaki bazı okumalar için sıfır döndürür,

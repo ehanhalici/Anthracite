@@ -1,5 +1,5 @@
-# C-ARITH (tools/lint/c_arith.py): overflow-checked int arithmetic calls (anth_checked_*,
-# routed by src/checked_int.cats) left in the generated C, summed per module of the ATS file
+# C-ARITH (tools/lint/c_arith.py): unproven int arithmetic calls (the prelude's plain
+# int/lint/llint operations, unchecked C) left in the generated C, summed per module of the ATS file
 # that wrote each call (a header's function counts once per unit that includes it). The table
 # equals the tree: above it fails, below it fails until the row is lowered; a module that
 # reaches 0 leaves the table and may not come back. ATS035 refuses any growth against HEAD.

@@ -41,9 +41,10 @@ endif()
 include_directories("${PATSHOME}" "${PATSHOME}/ccomp/runtime")
 
 add_definitions(-DGL_GLEXT_PROTOTYPES)
-# Every generated C file includes this after the prelude: signed int arithmetic
-# is overflow-checked (src/checked_int.cats). Must be set before any target.
-add_compile_definitions(_ATS_CCOMP_PRELUDE_USER_="checked_int.cats")
+# Every generated C file includes this after the prelude: the compile-time checks of the
+# platform assumptions (tools/lint/tcb.toml) and the airlock C (src/airlock.cats) are in every
+# unit. Must be set before any target.
+add_compile_definitions(_ATS_CCOMP_PRELUDE_USER_="airlock.cats")
 
 find_package(X11 REQUIRED)
 include_directories(${X11_INCLUDE_DIR})

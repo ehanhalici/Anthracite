@@ -900,49 +900,6 @@ in
         @(true, @(off, n))
 end
 
-(* ---- append a source range (see mem.sats buf_append_at) ---- *)
-
-fn append_reject_reason(st: int, n: int):<> string =
-    if st < 0 then
-        "negative_start"
-    else if n < 0 then
-        "negative_count"
-    else
-        "past_capacity"
-
-(* The range is not read: the destination keeps its bytes and its length. *)
-fn append_rejected(st: int, n: int, cap: int):<1> void =
-    println!(
-        "event=buf_append_at status=rejected reason=",
-        append_reject_reason(st, n),
-        " start=",
-        st,
-        " count=",
-        n,
-        " capacity=",
-        cap,
-        " fallback=nothing_copied"
-    )
-
-(* The range is parsed once against the source's capacity (fit: o + k <= cap), so the copy
-   never leaves the allocation; an empty count is a no-op wherever it starts. *)
-implement buf_append_at(dst, src, st, n) =
-    if n = 0 then
-        ()
-    else
-        case+ src of
-        | @BUF(A, cap, len) => let
-                val c = cap
-                val @(ok, @(o, k)) = fit(c, st, n)
-                val p = ptr_add<byte>(arrayptr2ptr(A), o)
-                prval () = fold@(src)
-            in
-                if ok then
-                    buf_append(dst, p, k)
-                else
-                    append_rejected(st, n, c)
-            end
-
 fun eq_loop
     {l1,l2:addr}
     {n1,n2:nat | n1 <= SZ_MAX; n2 <= SZ_MAX}

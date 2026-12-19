@@ -15,14 +15,14 @@ checked_by = "tests, golden fingerprints, tools/lint/ats_ast_check.py (second re
 name = "c_int_is_32_bits"
 what = "A C int is a 32-bit two's-complement int (int32_t). Proven arithmetic (foundation/arith.sats) bounds its results by I32_MIN..I32_MAX and lowers + - * / % ~ to the prelude's unchecked atspre_g0int_*_int32 instructions; ADD_FITS / SUB_FITS also use that every dynamic int value lies in that range."
 where = ["src/airlock.sats (arith_add, arith_sub, arith_mul, arith_neg, arith_ndiv, arith_nmod, arith_div, arith_mod; llint_of_any_int, the widening of any int, returns I32_MIN..I32_MAX)", "src/foundation/arith.sats", "src/mem.sats (mem_i32, the word read of bufn_get32, returns I32)"]
-compile_time_check = "src/airlock.cats: _Static_assert sizeof(int) == 4, INT_MAX == 2147483647, INT_MIN == -INT_MAX - 1, sizeof(atstype_int32) == sizeof(int) and _Generic((atstype_int32)0) selects int; airlock.cats is in every generated C unit (checked_int.cats, _ATS_CCOMP_PRELUDE_USER_), so no unit compiles on a platform where the assumption fails"
+compile_time_check = "src/airlock.cats: _Static_assert sizeof(int) == 4, INT_MAX == 2147483647, INT_MIN == -INT_MAX - 1, sizeof(atstype_int32) == sizeof(int) and _Generic((atstype_int32)0) selects int; airlock.cats is in every generated C unit (_ATS_CCOMP_PRELUDE_USER_ in CMakeLists.txt), so no unit compiles on a platform where the assumption fails"
 checked_by = "arith_contracts under -fsanitize=undefined; tools/lint/c_bindings.py resolves the bindings and their arity but leaves atstype_int32 unclassified (a note, no width check)"
 
 [[assumption]]
 name = "c_long_long_is_64_bits"
 what = "A C long long is a 64-bit two's-complement int, the same range as atstype_int64 (int64_t). Document coordinates (foundation/doc_pixel.sats: DocPx, DocPxD) are llint values bounded by DOC_PX_MAX = 2^60; their proven arithmetic bounds every result by I64_MIN..I64_MAX and lowers + - * / % to the prelude's unchecked atspre_g0int_*_int64 instructions; int_of_llint narrows an llint proven within I32_MIN..I32_MAX to an int by a plain C conversion (anth_int_of_llint)."
 where = ["src/airlock.sats (llint_add, llint_sub, llint_mul, llint_ndiv, llint_nmod, int_of_llint)", "src/airlock.cats (anth_int_of_llint)", "src/foundation/doc_pixel.sats", "src/foundation/doc_pixel.dats"]
-compile_time_check = "src/airlock.cats: _Static_assert sizeof(long long) == 8, LLONG_MAX == 9223372036854775807, LLONG_MIN == -LLONG_MAX - 1, sizeof(atstype_int64) == sizeof(long long), (atstype_int64)LLONG_MAX == LLONG_MAX and atstype_int64 is signed; airlock.cats is in every generated C unit (checked_int.cats, _ATS_CCOMP_PRELUDE_USER_), so no unit compiles on a platform where the assumption fails"
+compile_time_check = "src/airlock.cats: _Static_assert sizeof(long long) == 8, LLONG_MAX == 9223372036854775807, LLONG_MIN == -LLONG_MAX - 1, sizeof(atstype_int64) == sizeof(long long), (atstype_int64)LLONG_MAX == LLONG_MAX and atstype_int64 is signed; airlock.cats is in every generated C unit (_ATS_CCOMP_PRELUDE_USER_ in CMakeLists.txt), so no unit compiles on a platform where the assumption fails"
 checked_by = "doc_pixel_contracts under -fsanitize=undefined (the edges of DocPx and of the signed 64-bit range); tools/lint/c_bindings.py resolves the bindings and their arity but leaves atstype_int64 unclassified (a note, no width check)"
 
 [[assumption]]
@@ -31,12 +31,6 @@ what = "The host is little-endian. bufn_get32 reads a 32-bit table word with one
 where = ["src/mem.sats (bufn_get32, mem_i32)", "src/mem.cats (anth_mem_i32, anth_mem_set_i32, anth_mem_set_f32: native stores and loads)", "src/mem.dats (bufn_get32; bufn_set32 writes little-endian explicitly)", "tools/unicode and tools/script (table writers through bufn_set32)", "src/data_text/unicode, normalization, script, bidi (table readers through bufn_get32)"]
 compile_time_check = "src/airlock.cats: _Static_assert __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__; airlock.cats is in every generated C unit, so no unit compiles on a big-endian host"
 checked_by = "unicode, normalization and script table contract and golden tests (they read the generated .bin tables)"
-
-[[assumption]]
-name = "checked_int_routing"
-what = "Until stage A9 every prelude int/lint/llint operation outside proven files is routed to anth_checked_* (abort on overflow); C-ARITH counts what is left."
-where = ["src/checked_int.cats", "src/airlock.cats"]
-checked_by = "tools/lint/c_arith.py (C-ARITH); int_overflow_abort shows the proven files reject the overflowing operations at compile time"
 
 [[assumption]]
 name = "c_compiler"
