@@ -5,11 +5,11 @@ staload "data_font/native/text/native_text_analysis.sats"
 staload "data_font/native/text/native_text_analysis_types.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fun analyze{b:bool}(
+fn analyze{b:bool}(
     state: !option_vt(FontTextSession, b),
     source: !Buf,
     length: int
-): NativeAnalysisRead =
+):<1> NativeAnalysisRead =
     case+ state of
     | None_vt() => NativeAnalysisRejected(@{reason = AnalysisSpan(), detail = length})
     | Some_vt(session) => let
@@ -26,26 +26,26 @@ in
     result
 end
 
-fun shaped(
+fn shaped(
     f: !Font,
     assets: !NativeTextAssets,
     parent: !NativeTextAnalysis,
     start: int,
     finish: int,
     options: FontSpanOptions
-): FontSpanRead =
+):<1> FontSpanRead =
     case+ native_text_analysis_window(parent, start, finish) of
     | ~NativeAnalysisRejected(error) => FontSpanRejected(SpanParagraph())
     | ~NativeAnalysisAccepted(window) =>
         font_span_from_analysis(f, assets, window, saturating_diff(finish, start), options)
 
-fun line{b:bool}(
+fn line{b:bool}(
     f: !Font,
     state: !option_vt(FontTextSession, b),
     parent: !NativeTextAnalysis,
     start: int,
     finish: int
-): FontSpanRead =
+):<1> FontSpanRead =
     case+ state of
     | None_vt() => FontSpanRejected(SpanContext())
     | Some_vt(session) => let

@@ -11,4 +11,4 @@ fun font_span_text_hit{n:nat}(
     layout: !FontSpanLayoutOf(n),
     query: TextQuery,
     length: int
-): [h:nat | h <= SZ_MAX] int(h)
+):<1> [h:nat | h <= SZ_MAX] int(h)

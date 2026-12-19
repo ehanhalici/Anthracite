@@ -38,10 +38,10 @@ typedef FontTextMetricKey = @{
     bucket = natLt(8192)
 }
 
-fun font_text_metrics_make(trace: bool): FontTextMetrics
+fun font_text_metrics_make(trace: bool):<1> FontTextMetrics
 (* 1024 buckets (208 KiB) and a 256 KiB arena: the worker sessions' table. *)
-fun font_text_metrics_make_small(trace: bool): FontTextMetrics
-fun font_text_metrics_dispose(m: FontTextMetrics): void
+fun font_text_metrics_make_small(trace: bool):<1> FontTextMetrics
+fun font_text_metrics_dispose(m: FontTextMetrics):<1> void
 
 (* A lookup answers in a flat record (no box per query): @{found=true,value=v} or @{found=false,value=0}.
    The flag is the index: a miss carries the value 0. A recorded value is a pixel width: the table keeps it in
@@ -57,7 +57,7 @@ fun font_text_metrics_lookup(
     b: !Buf,
     n: int,
     px: int
-): FontTextMetricRead
+):<1> FontTextMetricRead
 (* A value from outside the text engine (a contract test): one that is not a pixel width is not recorded. *)
 fun font_text_metrics_insert(
     m: &FontTextMetrics >> FontTextMetrics,
@@ -66,7 +66,7 @@ fun font_text_metrics_insert(
     n: int,
     px: int,
     value: int
-): void
+):<1> void
 (* The measured width of the engine, a pixel width by its type. *)
 fun font_text_metrics_insert_width(
     m: &FontTextMetrics >> FontTextMetrics,
@@ -75,13 +75,13 @@ fun font_text_metrics_insert_width(
     n: int,
     px: int,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
-): void
+):<1> void
 fun font_text_metric_key{n:nat | n <= SZ_MAX}(
     f: !Font,
     b: !Buf,
     n: int(n),
     px: int
-): FontTextMetricKey
+):<1> FontTextMetricKey
 fun font_text_metric_matches{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     table: !BufN(208 * b),
     nb: int(b),
@@ -90,4 +90,4 @@ fun font_text_metric_matches{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     b: !Buf,
     key: FontTextMetricKey,
     slot: natLt(4 * b)
-): bool
+):<1> bool

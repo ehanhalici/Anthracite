@@ -20,7 +20,7 @@ implement font_width(f, r, p, n) =
     ) else
         font_text_inactive()
 
-extern fun text_active_export(f: !Font): int = "ext#anth_font_text_active"
+extern fun text_active_export(f: !Font):<1> int = "ext#anth_font_text_active"
 
 implement text_active_export(f) = if font_text_active(f) then 1 else 0
 

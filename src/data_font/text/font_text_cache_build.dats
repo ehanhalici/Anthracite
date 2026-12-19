@@ -1,14 +1,14 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
 
-fun fresh{n:nat | n <= SZ_MAX}(
+fn fresh{n:nat | n <= SZ_MAX}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     b: !Buf,
     length: int(n),
     options: FontSpanOptions
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     case+ font_span_make(f, assets, b, length, options) of
     | ~FontSpanRejected(error) => Some_vt(error)
     | ~FontSpanAccepted(layout) => let
@@ -29,7 +29,7 @@ fun fresh{n:nat | n <= SZ_MAX}(
 
 (* Most recent first without boxes: the matching link box is unlinked, its entry swapped
    with the head entry, and the box (now holding the old head) relinked in front of the chain. *)
-fun promote{n:nat}(
+fn promote{n:nat}(
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     key: &Buf >> Buf,
     layout: &FontSpanLayout >> FontSpanLayout,
@@ -38,7 +38,7 @@ fun promote{n:nat}(
     b: !Buf,
     length: int,
     px: int
-): bool = let
+):<1> bool = let
     val node = font_text_chain_unlink(chain, f, b, length, px)
 in
     case+ node of
@@ -64,14 +64,14 @@ in
         end
 end
 
-fun selected{n:nat | n <= SZ_MAX}(
+fn selected{n:nat | n <= SZ_MAX}(
     slot: &Option_vt(FontTextCache) >> Option_vt(FontTextCache),
     f: !Font,
     assets: !NativeTextAssets,
     b: !Buf,
     length: int(n),
     options: FontSpanOptions
-): Option_vt(FontSpanFailure) =
+):<1> Option_vt(FontSpanFailure) =
     case+ slot of
     | @None_vt() => let
             prval () = fold@(slot)
@@ -98,13 +98,13 @@ fun selected{n:nat | n <= SZ_MAX}(
                 fresh(slot, f, assets, b, length, options)
         end
 
-fun head{a:bool}(
+fn head{a:bool}(
     slot: !option_vt(FontTextCache, a),
     f: !Font,
     b: !Buf,
     length: int,
     px: int
-): bool =
+):<1> bool =
     case+ slot of
     | None_vt() => false
     | Some_vt(cache) => font_text_cache_matches(cache, f, b, length, px)

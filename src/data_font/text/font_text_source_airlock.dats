@@ -20,22 +20,22 @@ in
         @{usable = false, size = 0}
 end
 
-fun slice_copy{m,s,l:nat | s + l <= m}(
+fn slice_copy{m,s,l:nat | s + l <= m}(
     b: !BufN(m),
     start: int(s),
     length: int(l)
-): FontTextSource = let
+):<1> FontTextSource = let
     var source = buf_make(length)
     val () = buf_append_range(source, b, start, length)
 in
     FontTextSourceReady(source)
 end
 
-fun slice_bounded{m,s,l:int | s >= 0; s <= m}(
+fn slice_bounded{m,s,l:int | s >= 0; s <= m}(
     b: !BufN(m),
     start: int(s),
     length: int(l)
-): FontTextSource = let
+):<1> FontTextSource = let
     val remaining = arith_sub(bufn_capacity(b), start)
 in
     if length < 0 then
@@ -46,7 +46,7 @@ in
         slice_copy(b, start, length)
 end
 
-fun slice_source{m:nat}{s,l:int}(b: !BufN(m), start: int(s), length: int(l)): FontTextSource =
+fn slice_source{m:nat}{s,l:int}(b: !BufN(m), start: int(s), length: int(l)):<1> FontTextSource =
     if start < 0 then
         FontTextSourceRejected()
     else if start > bufn_capacity(b) then

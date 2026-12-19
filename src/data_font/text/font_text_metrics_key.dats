@@ -13,7 +13,12 @@ staload "data_font/atlas/font_glyph_id.sats"
    The walk counts left down to 0 and reads the byte at len - left (a subtraction of two naturals), so no
    running index is incremented. The hash is reduced modulo 8192 at every step: h stays below 8192, and
    31 * h + 256 is far below the int range. *)
-fun hash{L,n:nat | n <= L} .<n>. (len: int(L), left: int(n), b: !Buf, h: natLt(8192)): natLt(8192) =
+fun hash{L,n:nat | n <= L} .<n>. (
+    len: int(L),
+    left: int(n),
+    b: !Buf,
+    h: natLt(8192)
+):<1> natLt(8192) =
     if left = 0 then
         h
     else
@@ -41,12 +46,12 @@ in
 end
 
 (* Slot w of the table: slot < 4*b and field < 13 give word 13*slot+field < 52*b. *)
-fun word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
+fn word{b:pos | 208 * b <= SZ_MAX}{s,f:nat | s < 4 * b; f < 13}(
     t: !BufN(208 * b),
     nb: int(b),
     slot: int(s),
     field: int(f)
-): I32 = bufn_get32(t, 13 * slot + field)
+):<> I32 = bufn_get32(t, 13 * slot + field)
 
 fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     left: int(n),
@@ -54,7 +59,7 @@ fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
     b: !Buf,
     offset: int(o),
     i: int(i)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else
@@ -63,7 +68,7 @@ fun bytes{a:pos | a <= SZ_MAX}{n,o,i:nat | o + i + n <= a} .<n>. (
 
 (* The stored offset is table data: it is read once as a word and range-checked against the arena
    (0 <= offset <= a, then the key length against what is left of the arena); the arena bytes are then proven. *)
-fun arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
+fn arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     t: !BufN(208 * b),
     nb: int(b),
     arena: !BufN(a),
@@ -71,7 +76,7 @@ fun arena_match{b,a:pos | 208 * b <= SZ_MAX; a <= SZ_MAX}(
     b: !Buf,
     length: Sz,
     slot: natLt(4 * b)
-): bool = let
+):<1> bool = let
     val offset = word(t, nb, slot, 1)
 in
     if offset < 0 then

@@ -2,7 +2,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/text/private/font_text_dispatch.sats"
 
-fun failure_code(error: FontSpanFailure): int =
+fn failure_code(error: FontSpanFailure):<> int =
     case+ error of
     | SpanAnalysis() => 1
     | SpanItems() => 2
@@ -14,7 +14,7 @@ fun failure_code(error: FontSpanFailure): int =
     | SpanMissing() => 8
     | SpanUnsupported() => 9
 
-fun raster_status_code(s: FontRunStatus): int =
+fn raster_status_code(s: FontRunStatus):<> int =
     case+ s of
     | FontRunReady() => 0
     | FontRunFace() => 1

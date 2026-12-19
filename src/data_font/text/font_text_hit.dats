@@ -14,7 +14,7 @@ fun snap{n,m:nat | m <= n} .<m>. (
     source: int,
     length: int,
     total: int(n)
-): int =
+):<1> int =
     if left = 0 then
         length
     else let
@@ -28,7 +28,7 @@ fun snap{n,m:nat | m <= n} .<m>. (
             snap(left - 1, a, source, length, total)
     end
 
-fun click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: int, length: int): int = let
+fn click_offset{n:nat}(layout: !FontSpanLayoutOf(n), source: int, length: int):<1> int = let
     val+ FontSpanLayout(a, items, runs, parts, order, n, width, direction) = layout
     val count = native_text_analysis_count(a)
 in
@@ -38,7 +38,7 @@ end
 (* A caret position in pixels: the 26.6 value rounded to the nearest pixel, a half going up. The value is a natural
    (a layout row's position), so it is a whole number of 64ths plus a remainder below 64; one more than the whole
    part is written as the value minus what is left of it (a subtraction of naturals), which fits whatever the value. *)
-fun rounded{o:nat}(value: int(o)): [h:nat] int(h) = let
+fn rounded{o:nat}(value: int(o)):<> [h:nat] int(h) = let
     val whole = value / 64
     val rest = value % 64
 in
@@ -48,7 +48,7 @@ in
         whole
 end
 
-fun bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int): TextQuery =
+fn bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int):<> TextQuery =
     @{
         caret = query.caret,
         value = min(
@@ -61,14 +61,14 @@ fun bounded{n:nat}(layout: !FontSpanLayoutOf(n), query: TextQuery, length: int):
         )
     }
 
-fun hit_rejected(reason: string): [h:nat | h <= SZ_MAX] int(h) = let
+fn hit_rejected(reason: string):<1> [h:nat | h <= SZ_MAX] int(h) = let
     val () = println!("event=font_span_text_hit status=rejected reason=", reason)
 in
     0
 end
 
 (* The hit offsets and widths come from layout rows, so the logged branches are a defensive fallback only. *)
-fun hit_size(value: int): [h:nat | h <= SZ_MAX] int(h) = let
+fn hit_size(value: int):<1> [h:nat | h <= SZ_MAX] int(h) = let
     val v = airlock_int(value)
 in
     if v < 0 then

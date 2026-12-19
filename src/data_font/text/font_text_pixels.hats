@@ -10,7 +10,9 @@ end
 (* The pixel width of a text width in 26.6 units: the quotient by 64, one more when a remainder is left. A width is at
    most 64 * SPAN_PX_MAX (font_span_width), so the pixel width is at most SPAN_PX_MAX, a screen coordinate. Written
    with the named operations so a file that has not opted into arith_strict may include it. *)
-fun pixels{w:nat | w <= SPAN_WIDTH_MAX}(value: int(w)): [p:nat | p <= SPAN_PX_MAX] int(p) = let
+fun pixels{w:nat | w <= SPAN_WIDTH_MAX}(
+    value: int(w)
+):<!ntm> [p:nat | p <= SPAN_PX_MAX] int(p) = let
     prval () = units_quotient{w}()
     val whole = arith_ndiv(value, 64)
     val rest = arith_sub(value, arith_mul(whole, 64))

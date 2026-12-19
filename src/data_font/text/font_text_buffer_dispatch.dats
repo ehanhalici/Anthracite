@@ -15,7 +15,7 @@ implement font_width_buf(f, r, b, n) =
     else
         font_text_inactive()
 
-fun slice_drawn(f: !Font, r: !Rend, x: int, y: int, source: Buf, n: int, color: uint): PxNat = let
+fn slice_drawn(f: !Font, r: !Rend, x: int, y: int, source: Buf, n: int, color: uint):<1> PxNat = let
     val result = font_text_draw(f, r, source, n, x, y, color)
     val () = buf_free(source)
 in

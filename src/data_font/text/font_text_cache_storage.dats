@@ -3,7 +3,7 @@
 
 (* The chain behind the head entry is indexed by its length: release and retain recurse on the
    structure, so no fuel is needed and a linear tail is never dropped. *)
-fun release{n:nat} .<n>. (chain: FontTextChain(n)): void =
+fun release{n:nat} .<n>. (chain: FontTextChain(n)):<1> void =
     case+ chain of
     | ~FontTextEnd() => ()
     | ~FontTextLink(key, layout, px, tail) => let
@@ -47,7 +47,7 @@ fun retain{n,c:nat}{k:int} .<n>. (
     left: int(c),
     chain: &FontTextChain(n) >> [m:nat] FontTextChain(m),
     budget: int(k)
-): void =
+):<1> void =
     case+ chain of
     | FontTextEnd() => ()
     | @FontTextLink(key, layout, px, tail) => let

@@ -6,13 +6,13 @@ staload "data_text/line_break/line_types.sats"
 staload "data_text/bidi/bidi_types.sats"
 staload "foundation/arith.sats"
 
-fun break_code(b: LineBreak): int =
+fn break_code(b: LineBreak):<> int =
     case+ b of
     | BreakForbidden() => 1
     | BreakOptional() => 3
     | BreakMandatory() => 5
 
-fun fallback_flags{L:nat}(n: int(L)): BufN(L + 1) = let
+fn fallback_flags{L:nat}(n: int(L)):<1> BufN(L + 1) = let
     val flags = bufn_make(n + 1)
     val () = bufn_set(flags, n, 5)
 in
@@ -21,7 +21,7 @@ end
 
 (* A scalar start comes from the analysis (a natural); a start past the flag table is reported as false
    (the caller falls back to the no-break table). *)
-fun flag_put{c,a:nat}(flags: !BufN(c), at: int(a), code: int): bool =
+fn flag_put{c,a:nat}(flags: !BufN(c), at: int(a), code: int):<!wrt> bool =
     if at < bufn_capacity(flags) then let
         val () = bufn_set(flags, at, code)
     in
@@ -35,7 +35,7 @@ fun fill{n,m,c:nat | m <= n} .<m>. (
     a: !NativeTextAnalysisOf(n),
     flags: !BufN(c),
     total: int(n)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -57,7 +57,7 @@ fun fill{n,m,c:nat | m <= n} .<m>. (
             false
     end
 
-fun analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)): BufN(L + 1) =
+fn analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)):<1> BufN(L + 1) =
     case+ native_text_analyze(assets, b, n, AutoLtr()) of
     | ~NativeAnalysisRejected(e) => fallback_flags(n)
     | ~NativeAnalysisAccepted(a) => let
@@ -76,11 +76,11 @@ fun analyzed{L:nat}(assets: !NativeTextAssets, b: !Buf, n: int(L)): BufN(L + 1) 
             end
         end
 
-fun active_tables{b:bool}{L:nat}(
+fn active_tables{b:bool}{L:nat}(
     state: !option_vt(FontTextSession, b),
     source: !Buf,
     n: int(L)
-): BufN(L + 1) =
+):<1> BufN(L + 1) =
     case+ state of
     | None_vt() => fallback_flags(n)
     | Some_vt(session) => let
@@ -90,7 +90,7 @@ fun active_tables{b:bool}{L:nat}(
         end
 
 (* A negative length is rejected visibly and answers the no-break table of an empty text, never a clamped length. *)
-fun active{b:bool}(state: !option_vt(FontTextSession, b), source: !Buf, n: int): Buf = let
+fn active{b:bool}(state: !option_vt(FontTextSession, b), source: !Buf, n: int):<1> Buf = let
     val length = airlock_int(n)
 in
     if length >= 0 then
@@ -110,13 +110,13 @@ in
     flags
 end
 
-fun metrics_fallback{L:nat | L <= 536870910}(length: int(L)): WrapTablesOf(L) =
+fn metrics_fallback{L:nat | L <= 536870910}(length: int(L)):<1> WrapTablesOf(L) =
     WrapTables(fallback_flags(length), bufn_make(arith_add(arith_mul(4, length), 4)))
 
-fun cached_metrics{b:bool}{L:nat | L <= 536870910}(
+fn cached_metrics{b:bool}{L:nat | L <= 536870910}(
     state: !option_vt(FontTextCache, b),
     length: int(L)
-): WrapTablesOf(L) =
+):<1> WrapTablesOf(L) =
     case+ state of
     | None_vt() => metrics_fallback(length)
     | Some_vt(cache) => let
@@ -131,7 +131,7 @@ fun mandatory{m,i,c:nat | i + m <= c; c <= 536870911} .<m>. (
     left: int(m),
     flags: !BufN(c),
     i: int(i)
-): [j:nat | i <= j; j <= i + m] int(j) =
+):<1> [j:nat | i <= j; j <= i + m] int(j) =
     if left = 0 then
         i
     else if ieq(bufn_get(flags, i), 5) then
@@ -147,11 +147,11 @@ typedef SegmentEnd(b:int) = [e:bool][j:int | ~e || b + 1 <= j] @{
 }
 
 (* room is the number of source bytes past base; the scan covers at most that many flags, and at most what the table still holds. *)
-fun segment_end{c,b,r:nat | c <= 536870911; b + r <= SZ_MAX}(
+fn segment_end{c,b,r:nat | c <= 536870911; b + r <= SZ_MAX}(
     flags: !BufN(c),
     room: int(r),
     base: int(b)
-): SegmentEnd(b) = let
+):<1> SegmentEnd(b) = let
     val i = arith_add(base, 1)
 in
     if i <= bufn_capacity(flags) then let
@@ -189,7 +189,7 @@ fun merge
     base: int(b),
     total: int,
     i: int(i)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -213,14 +213,14 @@ fun merge
 (* The segment [base, finish) must lie inside the whole tables: the flags (finish < their count) and the advances
    (4 * finish + 4 <= their bytes); a range that does not fit is a broken segmentation (false). The local tables
    are the segment's own, of its length (their type). *)
-fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911; j - b + 1 <= e; 4 * (j - b) + 4 <= g}(
+fn merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911; j - b + 1 <= e; 4 * (j - b) + 4 <= g}(
     flags: !BufN(c),
     advances: !BufN(d),
     local_flags: !BufN(e),
     local_advances: !BufN(g),
     base: int(b),
     finish: int(j)
-): bool =
+):<1> bool =
     if finish >= bufn_capacity(flags) then
         false
     else if arith_add(arith_mul(4, finish), 4) > bufn_capacity(advances) then
@@ -243,7 +243,7 @@ fun merge_segment{c,d,e,g,b,j:nat | b < j; c <= 536870911; j - b + 1 <= e; 4 * (
 
 (* The segment's bytes are copied from the source only when they lie inside its capacity (the test the
    unindexed copy made); a range past it copies nothing, as that copy did. *)
-fun segment_tables{L,s:nat | L <= 536870910; s <= SZ_MAX}(
+fn segment_tables{L,s:nat | L <= 536870910; s <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -251,7 +251,7 @@ fun segment_tables{L,s:nat | L <= 536870910; s <= SZ_MAX}(
     start: int(s),
     seg_len: int(L),
     options: FontSpanOptions
-): WrapTablesOf(L) = let
+):<1> WrapTablesOf(L) = let
     var segment: Buf = buf_make(max(1, seg_len))
     val () = buf_index_borrow(source)
     val () =
@@ -272,13 +272,13 @@ in
     result
 end
 
-fun merged_segment{c,d,b,j:nat | b < j; c <= 536870911}{L:nat | L == j - b}(
+fn merged_segment{c,d,b,j:nat | b < j; c <= 536870911}{L:nat | L == j - b}(
     flags: !BufN(c),
     advances: !BufN(d),
     part: WrapTablesOf(L),
     base: int(b),
     finish: int(j)
-): bool = let
+):<1> bool = let
     val+ ~WrapTables(lf, la) = part
     val merged = merge_segment(flags, advances, lf, la, base, finish)
     val () = bufn_free(lf)
@@ -289,7 +289,7 @@ end
 
 (* A segment of a source of at most WRAP_PREFIX_MAX_SOURCE_BYTES is shorter than that: a longer one is a broken segmentation (false).
    The segment ends past its start (the scan starts at base + 1), so its length is positive. *)
-fun segment_step{c,d,b,j:nat | b < j; c <= 536870911; b <= SZ_MAX}(
+fn segment_step{c,d,b,j:nat | b < j; c <= 536870911; b <= SZ_MAX}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -299,7 +299,7 @@ fun segment_step{c,d,b,j:nat | b < j; c <= 536870911; b <= SZ_MAX}(
     base: int(b),
     finish: int(j),
     options: FontSpanOptions
-): bool = let
+):<1> bool = let
     val seg_len = arith_sub(finish, base)
 in
     if seg_len <= 536870910 then
@@ -326,7 +326,7 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
     flags: !BufN(c),
     advances: !BufN(d),
     options: FontSpanOptions
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else let
@@ -364,7 +364,7 @@ fun segments{T,n,c,d:nat | n <= T; T <= SZ_MAX; c <= 536870911} .<n>. (
             end
     end
 
-fun split_walk{c,d:nat | c <= 536870911}(
+fn split_walk{c,d:nat | c <= 536870911}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -372,7 +372,7 @@ fun split_walk{c,d:nat | c <= 536870911}(
     flags: !BufN(c),
     advances: !BufN(d),
     options: FontSpanOptions
-): bool = let
+):<1> bool = let
     val total = buf_len(source)
 in
     segments(total, total, f, assets, cache, source, flags, advances, options)
@@ -383,12 +383,12 @@ datatype SplitWalk =
       SplitWhole
     | SplitBroken
 
-fun split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910}(
+fn split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910}(
     walk: SplitWalk,
     flags: BufN(c),
     advances: BufN(d),
     length: int(L)
-): WrapTablesOf(L) =
+):<1> WrapTablesOf(L) =
     case+ walk of
     | SplitWhole() => WrapTables(flags, advances)
     | SplitBroken() => let
@@ -398,7 +398,7 @@ fun split_result{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910}(
             metrics_fallback(length)
         end
 
-fun split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910; c <= 536870911}(
+fn split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910; c <= 536870911}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -407,7 +407,7 @@ fun split_tables{L,c,d:nat | L + 1 <= c; 4 * L + 4 <= d; L <= 536870910; c <= 53
     advances: BufN(d),
     length: int(L),
     options: FontSpanOptions
-): WrapTablesOf(L) = let
+):<1> WrapTablesOf(L) = let
     val walk = (
         if split_walk(f, assets, cache, source, flags, advances, options) then
             SplitWhole()
@@ -418,14 +418,14 @@ in
     split_result(walk, flags, advances, length)
 end
 
-fun split_metrics{L:nat | L <= 536870910}(
+fn split_metrics{L:nat | L <= 536870910}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     source: !Buf,
     length: int(L),
     options: FontSpanOptions
-): WrapTablesOf(L) =
+):<1> WrapTablesOf(L) =
     split_tables(
         f,
         assets,
@@ -437,7 +437,7 @@ fun split_metrics{L:nat | L <= 536870910}(
         options
     )
 
-fun metrics_result{L:nat | L <= 536870910}(
+fn metrics_result{L:nat | L <= 536870910}(
     error: Option_vt(FontSpanFailure),
     f: !Font,
     assets: !NativeTextAssets,
@@ -445,7 +445,7 @@ fun metrics_result{L:nat | L <= 536870910}(
     b: !Buf,
     length: int(L),
     options: FontSpanOptions
-): WrapTablesOf(L) =
+):<1> WrapTablesOf(L) =
     case+ error of
     | ~Some_vt(e) => (
             case+ e of
@@ -461,12 +461,12 @@ fun metrics_result{L:nat | L <= 536870910}(
         )
     | ~None_vt() => cached_metrics(cache, length)
 
-fun session_metrics{L:nat | L <= 536870910}(
+fn session_metrics{L:nat | L <= 536870910}(
     f: !Font,
     session: &FontTextSession >> FontTextSession,
     b: !Buf,
     length: int(L)
-): WrapTablesOf(L) = let
+):<1> WrapTablesOf(L) = let
     val+ @FontTextSession(assets, held, primary, fallback, m, spare) = session
     var cache: Option_vt(FontTextCache) = held
     val px = font_get_px(f)
@@ -483,12 +483,12 @@ in
     result
 end
 
-fun active_metrics{L:nat | L <= 536870910}(
+fn active_metrics{L:nat | L <= 536870910}(
     f: !Font,
     state: &Option_vt(FontTextSession) >> _,
     b: !Buf,
     length: int(L)
-): WrapTablesOf(L) =
+):<1> WrapTablesOf(L) =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

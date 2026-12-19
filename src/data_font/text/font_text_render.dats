@@ -20,14 +20,14 @@ in
 end
 
 (* Raw text is copied into the session's spare buffer (no buffer per call). *)
-fun raw_active{n:nat}(
+fn raw_active{n:nat}(
     f: !Font,
     r: !Rend,
     session: &FontTextSession >> FontTextSession,
     p: ptr,
     length: int(n),
     at: FontTextDrawAt
-): FontTextPixels = let
+):<1> FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val () = buf_clear(spare)
     val () = buf_append(spare, p, length)
@@ -47,14 +47,14 @@ in
     result
 end
 
-fun raw_draw{n:nat}(
+fn raw_draw{n:nat}(
     f: !Font,
     r: !Rend,
     state: &Option_vt(FontTextSession) >> _,
     p: ptr,
     length: int(n),
     at: FontTextDrawAt
-): FontTextPixels =
+):<1> FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

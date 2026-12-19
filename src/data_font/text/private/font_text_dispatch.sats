@@ -11,7 +11,7 @@ staload "data_font/text/span/font_span_types.sats"
 fun font_text_raster_pixels{w:nat | w <= SPAN_PX_MAX}(
     s: FontRunStatus,
     width: int(w)
-): FontTextPixels
+):<1> FontTextPixels
 
 (* A source copy for a draw or width request: a negative length, or a slice outside the buffer, is rejected
    (reported and answered as a failed request), never a clamped or empty source. *)
@@ -25,7 +25,7 @@ typedef FontTextRawLength = [v:bool][m:int | ~v || m >= 0] @{
     size = int(m)
 }
 
-fun font_text_raw_length(n: int): FontTextRawLength
+fun font_text_raw_length(n: int):<> FontTextRawLength
 (* Raw text drawn or measured through the session's spare buffer (no copy buffer per call). *)
 fun font_text_draw_raw{n:nat}(
     f: !Font,
@@ -35,10 +35,10 @@ fun font_text_draw_raw{n:nat}(
     x: int,
     y: int,
     color: uint
-): FontTextPixels
-fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)): FontTextPixels
-fun font_text_slice_source(b: !Buf, start: int, length: int): FontTextSource
-fun font_text_source_rejected(): int(0)
+):<1> FontTextPixels
+fun font_text_width_raw{n:nat}(f: !Font, p: ptr, length: int(n)):<1> FontTextPixels
+fun font_text_slice_source(b: !Buf, start: int, length: int):<1> FontTextSource
+fun font_text_source_rejected():<1> int(0)
 fun font_text_draw_baseline(
     f: !Font,
     r: !Rend,
@@ -47,7 +47,7 @@ fun font_text_draw_baseline(
     x: double,
     baseline: double,
     color: uint
-): FontTextPixels
+):<1> FontTextPixels
 fun font_text_scaled_buffer(
     f: !Font,
     r: !Rend,
@@ -58,11 +58,11 @@ fun font_text_scaled_buffer(
     color: uint,
     num: int,
     den: int
-): PxNat
+):<1> PxNat
 fun font_text_scaled_width{k:nat}{a,d:pos}(
     f: !Font,
     b: !Buf,
     n: int(k),
     num: int(a),
     den: int(d)
-): PxNat
+):<1> PxNat

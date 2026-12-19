@@ -25,7 +25,7 @@ fun{a,r,p:vt@ype} font_text_cached{b:bool}(
     n: int,
     env: !r,
     extra: !p
-): a =
+):<1> a =
     case+ slot of
     | None_vt() => font_text_frame$failed<a>(SpanShaping())
     | Some_vt(cache) => font_text_frame$body<a,r,p>(f, cache, n, env, extra)
@@ -40,7 +40,7 @@ fun{a,r,p:vt@ype} font_text_shaped(
     n: int,
     env: !r,
     extra: !p
-): a = let
+):<1> a = let
     val px = font_get_px(f)
     var cache: Option_vt(FontTextCache) = held
     val options: FontSpanOptions = @{
@@ -65,7 +65,7 @@ fun{a,r,p:vt@ype} font_text_session{b:bool}(
     n: int,
     env: !r,
     extra: !p
-): a =
+):<1> a =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)
@@ -82,7 +82,7 @@ fun{a,r,p:vt@ype} font_text_session{b:bool}(
             result
         end
 
-fun{a,r,p:vt@ype} font_text_frame(f: !Font, b: !Buf, n: int, env: !r, extra: !p): a = let
+fun{a,r,p:vt@ype} font_text_frame(f: !Font, b: !Buf, n: int, env: !r, extra: !p):<1> a = let
     var state = font_text_take(f)
     val result = font_text_session<a,r,p>(f, state, b, n, env, extra)
     val () = font_text_put(f, state)

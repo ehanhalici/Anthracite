@@ -6,14 +6,14 @@ staload "data_font/text/private/font_text_dispatch.sats"
 
 (* The width of the prepared layout in pixels; it is recorded in the metrics table as it is answered, so only a ready
    width is ever recorded (a failed layout answers its error and records nothing). *)
-fun measured{b:bool}(
+fn measured{b:bool}(
     slot: !option_vt(FontTextCache, b),
     metrics: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     source: !Buf,
     length: int,
     px: int
-): FontTextPixels =
+):<1> FontTextPixels =
     case+ slot of
     | None_vt() => font_text_layout_error(SpanShaping())
     | Some_vt(cache) => let
@@ -24,7 +24,7 @@ fun measured{b:bool}(
             font_text_valued(width)
         end
 
-fun miss(
+fn miss(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
@@ -32,12 +32,12 @@ fun miss(
     b: !Buf,
     length: int,
     options: FontSpanOptions
-): FontTextPixels =
+):<1> FontTextPixels =
     case+ font_text_cache_prepare(cache, f, assets, b, length, options) of
     | ~Some_vt(error) => font_text_layout_error(error)
     | ~None_vt() => measured(cache, metrics, f, b, length, options.scale.yPpem)
 
-fun width_with(
+fn width_with(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
@@ -46,7 +46,7 @@ fun width_with(
     metrics: &FontTextMetrics >> FontTextMetrics,
     b: !Buf,
     length: int
-): FontTextPixels = let
+):<1> FontTextPixels = let
     val px = font_get_px(f)
     var cache: Option_vt(FontTextCache) = held
     val options: FontSpanOptions = @{
@@ -67,12 +67,12 @@ in
 end
 
 (* The session is read in place (no unbox and rebox per query). *)
-fun active(
+fn active(
     f: !Font,
     session: &FontTextSession >> FontTextSession,
     b: !Buf,
     length: int
-): FontTextPixels = let
+):<1> FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val result = width_with(f, assets, held, primary, fallback, metrics, b, length)
     prval () = fold@(session)
@@ -81,12 +81,12 @@ in
 end
 
 (* Raw text is copied into the session's spare buffer (no buffer per call). *)
-fun raw_active{n:nat}(
+fn raw_active{n:nat}(
     f: !Font,
     session: &FontTextSession >> FontTextSession,
     p: ptr,
     length: int(n)
-): FontTextPixels = let
+):<1> FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
     val () = buf_clear(spare)
     val () = buf_append(spare, p, length)
@@ -96,12 +96,12 @@ in
     result
 end
 
-fun raw_width{n:nat}(
+fn raw_width{n:nat}(
     f: !Font,
     state: &Option_vt(FontTextSession) >> _,
     p: ptr,
     length: int(n)
-): FontTextPixels =
+):<1> FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)
@@ -124,12 +124,12 @@ in
     result
 end
 
-fun session_width(
+fn session_width(
     f: !Font,
     state: &Option_vt(FontTextSession) >> _,
     b: !Buf,
     length: int
-): FontTextPixels =
+):<1> FontTextPixels =
     case+ state of
     | @None_vt() => let
             prval () = fold@(state)

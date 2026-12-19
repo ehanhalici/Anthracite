@@ -14,7 +14,7 @@ implement font_text_session_release(state) =
             native_text_assets_dispose(assets)
         end
 
-fun inactive(state: !Option_vt(FontTextSession)): bool =
+fn inactive(state: !Option_vt(FontTextSession)):<> bool =
     case+ state of
     | None_vt() => true
     | Some_vt(session) => false
@@ -26,13 +26,13 @@ datatype MetricsSize =
       FullMetrics
     | SmallMetrics
 
-fun enable_session(
+fn enable_session(
     f: !Font,
     location: NativeAssetLocation,
     files: Answers(nk_file, NATIVE_ASSET_FILES),
     trace: bool,
     size: MetricsSize
-): FontTextEnable = let
+):<1> FontTextEnable = let
     val state = font_text_take(f)
     val off = inactive(state)
     val () = font_text_put(f, state)

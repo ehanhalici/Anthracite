@@ -19,7 +19,7 @@ fun font_text_cache_retain_sized{c:nat}{k:int}(
     slot: Option_vt(FontTextCache),
     count: int(c),
     bytes: int(k)
-): FontTextChainAny
+):<1> FontTextChainAny
 
 (* The last field is the session's reusable copy buffer for raw (pointer) text: a draw or width
    request from a C string is copied there instead of into a fresh buffer per call. *)
@@ -65,8 +65,8 @@ vtypedef FontTextResult = (FontTextSeal | FontTextRead)
 (* The result of a draw or a width request: its value is a pixel width. *)
 vtypedef FontTextPixels = FontTextResultOf(SPAN_PX_MAX)
 
-fun font_text_valued{v:nat}(value: int(v)): FontTextResultOf(v)
-fun font_text_unready(): FontTextResultOf(0)
-fun font_text_layout_error(error: FontSpanFailure): FontTextResultOf(0)
-fun font_text_open(result: FontTextResult): FontTextRead
-fun font_text_open_pixels(result: FontTextPixels): FontTextReadOf(SPAN_PX_MAX)
+fun font_text_valued{v:nat}(value: int(v)):<> FontTextResultOf(v)
+fun font_text_unready():<> FontTextResultOf(0)
+fun font_text_layout_error(error: FontSpanFailure):<> FontTextResultOf(0)
+fun font_text_open(result: FontTextResult):<> FontTextRead
+fun font_text_open_pixels(result: FontTextPixels):<> FontTextReadOf(SPAN_PX_MAX)
