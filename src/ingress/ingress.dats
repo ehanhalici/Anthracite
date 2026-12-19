@@ -361,30 +361,22 @@ implement ingress_env_path(pf | name, fallback) =
             ""
         end
 
-(* A reading of the monotonic clock: its whole seconds and the nanoseconds past them pass
-   the airlock as natural numbers below their ranges (at most 2^31 - 1 seconds, about 68 years
-   of uptime), so the Instant rebuilt from them is proven to lie in 0..INSTANT_MAX. A reading
-   outside them cannot be a time: it is rejected and read as 0 (fallback clock_zero). *)
-fun tick_of(t: lint): Tick = let
-    val seconds = ingress_int(g0int2int_lint_int(t / 1000000000L))
-    val nanoseconds = ingress_int(g0int2int_lint_int(t mod 1000000000L))
-
-    fun rejected(): Tick = let
+(* A reading of the monotonic clock: a natural 64-bit count of nanoseconds (os/fs.sats, mono_ns).
+   Its whole seconds and the nanoseconds past them are proven quotient and remainder; the
+   seconds must stay at most 2^31 - 1 (about 68 years of uptime), so the Instant rebuilt from
+   them is proven to lie in 0..INSTANT_MAX. A reading past that cannot be a time: it is rejected
+   and read as 0 (fallback clock_zero). *)
+fun tick_of{v:nat | v <= I64_MAX}(t: llint(v)): Tick = let
+    val seconds = t / 1000000000LL
+    val nanoseconds = t % 1000000000LL
+    prval () = quotient_le{v,1000000000}()
+in
+    if seconds > 2147483647LL then let
         val () = ingress_reject("clock", IngressOutOfRange(), "clock_zero")
     in
         @{seconds = 0, nanos = 0}
-    end
-in
-    if seconds < 0 then
-        rejected()
-    else if seconds > 2147483647 then
-        rejected()
-    else if nanoseconds < 0 then
-        rejected()
-    else if nanoseconds < 1000000000 then
-        @{seconds = seconds, nanos = nanoseconds}
-    else
-        rejected()
+    end else
+        @{seconds = int_of_llint(seconds), nanos = int_of_llint(nanoseconds)}
 end
 
 fun instant_of(k: Tick): Instant = llint_of_int(k.seconds) * 1000000000LL + llint_of_int(k.nanos)

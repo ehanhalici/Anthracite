@@ -4,6 +4,7 @@
 
 staload "mem.sats"
 staload "data_text/source/text_source.sats"
+staload "foundation/doc_pixel.sats"
 
 (* The one whole-file reader of the program (stat, open, one read, close).
    src/ingress wraps it with the Ingress capability; a caller without the
@@ -113,7 +114,9 @@ fun dir_open_uncounted(path: string):<!wrt> ptr = "mac#opendir"
 fun dir_close(d: ptr):<!wrt> void = "mac#anth_dirclose"
 fun dir_next(d: ptr, name: ptr, namemax: int, isdir: &int >> _):<!wrt> int = "mac#anth_dirnext"
 
-fun mono_ns():<!ref> lint = "mac#anth_now_ns"
+(* The monotonic clock in nanoseconds: CLOCK_MONOTONIC never reads below 0 and a C long is 64
+   bits, so the count is a natural number at most I64_MAX (approved C boundary, 2026-12-19). *)
+fun mono_ns():<!ref> [v:nat | v <= I64_MAX] llint(v) = "mac#anth_now_ns"
 fun rss_kb():<!ref> int = "mac#anth_rss_kb"
 
 fun c_fc_arabic_font(dst: ptr, n: int):<!wrt> int = "mac#anth_fc_arabic_font"

@@ -194,7 +194,7 @@ fun paint{nD1,tD1:nat}(
     scratch: &Buf >> _,
     mode: ViewMode,
     scroll: int
-): @(lint, lint, lint) = let
+): @(llint, llint, llint) = let
     val t0 = mono_ns()
     val () = cache_work_begin(cache, test_now(), cache_work_quota_default())
     val () = rend_begin(r, VIEW_WIDTH_PIXELS, VIEW_HEIGHT_PIXELS)
@@ -287,7 +287,7 @@ fun sample{nD1,tD1:nat}(
     val () = performance_set_sample_tag(sample_tag(index))
     val started = mono_ns()
     val @(cpu, gpu, swap) = paint(f, r, p, d, vault, cache, scratch, mode, scroll)
-    val elapsed: lint = mono_ns() - started
+    val elapsed: llint = mono_ns() - started
     val () = performance_set_sample_tag(0)
     val tag = sample_tag(index)
     val phase: string =
