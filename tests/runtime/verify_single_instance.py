@@ -93,9 +93,13 @@ def main():
                                 fcntl.flock(pfd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                                 fcntl.flock(pfd, fcntl.LOCK_UN)
                             except OSError as exc:
+                                # The first instance takes the lock before it writes its pid, so
+                                # "locked" is not yet "ready": wait for the pid it publishes.
                                 if exc.errno in (errno.EWOULDBLOCK, errno.EAGAIN):
-                                    locked_by_first = True
-                                    break
+                                    published = os.pread(pfd, 32, 0)
+                                    if published == f"{proc.pid}\n".encode():
+                                        locked_by_first = True
+                                        break
                         finally:
                             os.close(pfd)
                     time.sleep(0.05)
