@@ -47,7 +47,7 @@ in
     )
 end
 
-fun line_node_foldable_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun line_node_foldable_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     line: int,
     i: int(i),

@@ -67,7 +67,7 @@ end
 
 (* A callout written "[!type]-" starts folded: its fold is the line offset the
    region table keys it by. *)
-fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun fold_closed_callouts{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     n: int(n),
     i: int(i)
@@ -75,6 +75,7 @@ fun fold_closed_callouts{n,t:nat}{i:nat | i <= n} .<n-i>. (
     if i >= n then
         ()
     else let
+        prval () = doc_bounds(d)
         val () =
             if is_kind(doc_node_kind_at(d, i), KCallout) andalso ieq(doc_node_aux_at(d, i), 2) then
                 fold_add(d, doc_line_start(d, doc_line_of(d, doc_node_start_at(d, i))))

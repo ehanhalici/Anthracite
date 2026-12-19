@@ -73,6 +73,8 @@ vtypedef Hist = [n:nat] HistN(n)
 #include "data_ast/document/private/doc/line_heading_pad.hats"
 #include "data_ast/document/private/doc/doc_insert_reparse.hats"
 #include "data_ast/document/private/doc/doc_down_target.hats"
+(* From here on + - * / % and ~ are the proven operations (foundation/arith_strict.hats). *)
+#include "foundation/arith_strict.hats"
 #include "data_ast/document/private/doc/page_down_select.hats"
 #include "data_ast/document/private/doc/doc_load_checked.hats"
 #include "data_ast/document/private/doc/selftest_fm_check.hats"

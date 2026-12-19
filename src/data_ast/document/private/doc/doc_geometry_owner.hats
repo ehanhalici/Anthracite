@@ -1,7 +1,7 @@
 macdef GEOMETRY_NODE_WORDS = 1
 macdef GEOMETRY_NODE_AUX = 0
 
-fun capture_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
+fun capture_geometry_nodes{n,t:nat | n <= DOC_NODE_MAX}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     d: !DocOf(n, t),
     snapshot: !BufN(c),
     nn: int(n),
@@ -14,7 +14,7 @@ fun capture_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     end else
         ()
 
-fun restore_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
+fun restore_geometry_nodes{n,t:nat | n <= DOC_NODE_MAX}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     d: !DocOf(n, t),
     snapshot: !BufN(c),
     nn: int(n),
@@ -27,7 +27,10 @@ fun restore_geometry_nodes{n,t:nat}{c,i:nat | 4 * n <= c; i <= n} .<n-i>. (
     end else
         ()
 
-fun geometry_snapshot{n,t:nat}(d: !DocOf(n, t), nn: int(n)):<1> BufN(4 * n + 4) = let
+fun geometry_snapshot{n,t:nat | n <= DOC_NODE_MAX}(
+    d: !DocOf(n, t),
+    nn: int(n)
+):<1> BufN(4 * n + 4) = let
     val snapshot = bufn_make{4 * n + 4}(4 * nn + 4)
     val () = capture_geometry_nodes(d, snapshot, nn, 0)
 in

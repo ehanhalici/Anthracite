@@ -373,7 +373,7 @@ in
     | @{found = true, at = k} => iand(doc_node_flags_at(d, k), FL_FOLDABLE) != 0
 end
 
-fun clear_flags_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun clear_flags_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)

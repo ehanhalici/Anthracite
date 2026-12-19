@@ -68,7 +68,7 @@ in
         end
 end
 
-fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg} .<nreg-r>. (
+fun deep_toggle_one{nD1,tD1:nat}{r,nreg:int | r <= nreg; nreg <= SZ_MAX} .<nreg-r>. (
     d: !DocOf(nD1, tD1),
     r: int(r),
     nreg: int(nreg),
@@ -228,7 +228,7 @@ implement readable_col_w(avail, lh) =
 implement readable_col_x(pane, avail, lh) =
     arith_add(pane, px_half(arith_sub(avail, readable_col_w(avail, lh))))
 
-fun has_kind_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun has_kind_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     k: NodeKind,
@@ -275,7 +275,7 @@ fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)):<1> void =
     end else
         ()
 
-fun first_heading_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun first_heading_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     nn: int(n),
     i: int(i)

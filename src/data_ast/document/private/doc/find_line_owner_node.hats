@@ -1,7 +1,7 @@
 (* Nodes are visited in order from cursor: i walks toward n, so n - i is the
    metric. The cursor ends at the first node that was not consumed. lcur is the line of the
    last visited node start (a forward line cursor, doc_line_from). *)
-fun find_line_owner_node_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun find_line_owner_node_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     line: int,
     cursor: &int >> _,
@@ -55,6 +55,7 @@ fun find_line_owner_node{n,t:nat}(
     best_i: int,
     best_r: int
 ):<1> int = let
+    prval () = doc_bounds(d)
     val [i:int] i = airlock_int(cursor)
 in
     if i < 0 then
@@ -127,7 +128,7 @@ in
 end
 
 (* line: the line of the previous node start (a forward cursor, doc_line_from). *)
-fun sync_nodes_hidden_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun sync_nodes_hidden_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
@@ -232,7 +233,7 @@ in
 end
 
 (* line: the line of the previous node start (a forward cursor, doc_line_from). *)
-fun apply_nodes_vis_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun apply_nodes_vis_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),
@@ -260,7 +261,7 @@ in
 end
 
 (* Nodes from i on that start before `upto`; those starting before `from` are skipped. *)
-fun apply_nodes_vis_in{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun apply_nodes_vis_in{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),

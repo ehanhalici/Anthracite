@@ -200,7 +200,7 @@ in
     ilt(line, l0) orelse igt(line, l1)
 end
 
-fun find_line_heading_scan{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun find_line_heading_scan{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),

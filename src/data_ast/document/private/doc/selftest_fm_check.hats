@@ -291,7 +291,7 @@ end
 
 fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int):<1> int = (if byte_is(d, i, b) then 1 else 0)
 
-fun text_covers_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun text_covers_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     i: int(i),
     nn: int(n),

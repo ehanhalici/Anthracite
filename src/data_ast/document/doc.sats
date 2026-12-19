@@ -487,7 +487,7 @@ fun fold_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<> [c:nat] int(c)
 fun doc_is_line_hidden{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> [h:nat | h <= 1] int(h)
 (* The index of the fold region owned by the line, or ~1 when it owns none. *)
 fun doc_line_region{nD1,tD1:nat}(d: !DocOf(nD1, tD1), line: int):<1> NodeRef
-fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [c:nat] int(c)
+fun doc_region_count{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> [c:nat | c <= SZ_MAX] int(c)
 
 (* A fold region record: the owner line, the end line, the byte offset of the
    owner and the kind. *)

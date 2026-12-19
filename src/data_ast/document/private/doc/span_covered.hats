@@ -144,7 +144,7 @@ in
     )
 end
 
-fun find_kind_node_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun find_kind_node_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     k: NodeKind,
     i: int(i),
@@ -174,7 +174,7 @@ in
         ~1
 end
 
-fun find_heading_by_hashes_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
+fun find_heading_by_hashes_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     hcount: int,
     i: int(i),
