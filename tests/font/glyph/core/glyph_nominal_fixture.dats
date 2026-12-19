@@ -30,20 +30,15 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), source: string, b: !BufN(c), i: int(i))
         ()
 
 implement nominal_test_bytes(source) = let
-    val length = airlock_int(c_strlen(source))
-    val bn = bufn_make(airlock_pos(max(length, 1)))
+    val length = strlen_sz(source)
+    val bn = bufn_make(max(length, 1))
 in
-    if length >= 0 then let
+    let
         val () = copy(length, source, bn, 0)
         var b = buf_index_close(bn)
         val () = buf_extend(b, length)
     in
         b
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 

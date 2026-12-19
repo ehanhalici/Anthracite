@@ -91,7 +91,7 @@ in
     if n = 0 then
         print!(" none")
     else
-        print!(" ", n - c_strlen(c_argv(1)))
+        print!(" ", n - strlen_sz(c_argv(1)))
 end
 
 fun print_paths(f: !Font): void = let

@@ -30,7 +30,7 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), s: string, b: !BufN(c), i: int(i)): void =
         ()
 
 fun filled{n:nat}(s: string, n: int(n)): Buf = let
-    val bn = bufn_make(airlock_pos(max(n, 1)))
+    val bn = bufn_make(max(n, 1))
     val () = copy(n, s, bn, 0)
     var b = buf_index_close(bn)
     val () = buf_extend(b, n)
@@ -38,15 +38,7 @@ in
     b
 end
 
-(* A negative strlen is not a fixture: the test aborts. *)
-implement layout_bytes(s) = let
-    val size = airlock_int(c_strlen(s))
-in
-    if size >= 0 then
-        filled(s, size)
-    else
-        anth_die_box()
-end
+implement layout_bytes(s) = filled(s, strlen_sz(s))
 
 implement layout_tag(s) =
     case+ ot_tag_of_string(s) of

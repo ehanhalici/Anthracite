@@ -17,8 +17,8 @@ extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_c
 extern fun native_visual_layout_cases(f: !Font, r: !Rend): Nat = "ext#native_visual_layout_cases"
 
 fun bytes(s: string): Buf = let
-    val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(max(n, 1)))
+    val n = strlen_sz(s)
+    val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
         if left = 0 then
@@ -30,17 +30,12 @@ fun bytes(s: string): Buf = let
         end else
             ()
 in
-    if n >= 0 then let
+    let
         val () = copy(n, s, bn, 0)
         var b = buf_index_close(bn)
         val () = buf_extend(b, n)
     in
         b
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 

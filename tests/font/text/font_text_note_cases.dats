@@ -67,7 +67,7 @@ fun lines{fuel:nat} .<fuel>. (
 implement native_text_note_cases(f, r) = let
     val path = c_getenv("ANTHRACITE_NATIVE_TEST_NOTE")
 in
-    if ieq(c_strlen(path), 0) then
+    if ieq(strlen_sz(path), 0) then
         0
     else
         case+ text_file_read(path) of

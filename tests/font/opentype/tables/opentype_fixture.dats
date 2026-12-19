@@ -73,11 +73,11 @@ in
 end
 
 implement ot_fixture_words(s) = let
-    val n = airlock_int(c_strlen(s))
-    val sn = bufn_make(airlock_pos(max(n, 1)))
-    var b = buf_make(airlock_int(n + 8))
+    val n = strlen_sz(s)
+    val sn = bufn_make(max(n, 1))
+    var b = buf_make(n + 8)
 in
-    if n >= 0 then let
+    let
         val () = copy(n, s, sn, 0)
         var source = buf_index_close(sn)
         val () = buf_extend(source, n)
@@ -95,12 +95,6 @@ in
         in
             anth_die_box()
         end
-    end else let
-        val () = bufn_free(sn)
-        val () = buf_free(b)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 
