@@ -2,24 +2,24 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun context{nb:nat}(
+fn context{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     lookups: int,
     mode: OtContextMode
-): OtSubstitutionGraphEntryRead(nb) =
+):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ ot_substitution_context_tables(b, h, glyphs, lookups, mode) of
     | ~ContextTablesRejected(e) => SubGraphEntryRejected(e)
     | ~ContextTablesAccepted(t) => SubGraphEntryAccepted(SubstitutionGraphContext(h, t))
 
-fun action{nb:nat}(
+fn action{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
     lookups: int,
     a: OtLookupKind(1)
-): OtSubstitutionGraphEntryRead(nb) =
+):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ a of
     | SubContext() => context(b, h, glyphs, lookups, ContextPlain())
     | SubChained() => context(b, h, glyphs, lookups, ContextChained())
@@ -30,12 +30,12 @@ fun action{nb:nat}(
     | SubReverse() => ot_substitution_direct(b, h, glyphs, a)
     | SubExtension() => ot_substitution_direct(b, h, glyphs, a)
 
-fun classify{nb:nat}(
+fn classify{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
     lookups: int
-): OtSubstitutionGraphEntryRead(nb) =
+):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ h.action of
     | SubExtension() =>
         if h.count = 0 then
@@ -53,12 +53,12 @@ fun classify{nb:nat}(
     | SubChained() => action(b, h, glyphs, lookups, h.action)
     | SubReverse() => action(b, h, glyphs, lookups, h.action)
 
-fun checked{nb:nat}(
+fn checked{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: OtGlyphCount,
     lookups: int
-): OtSubstitutionGraphEntryRead(nb) =
+):<1> OtSubstitutionGraphEntryRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => SubGraphEntryRejected(e)
     | ~None_vt() => classify(b, h, glyphs, lookups)

@@ -2,7 +2,7 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun resolved{nb:nat}(b: !BufN(nb), s: OtSpan, a: OtLookupKind(1)): OtExtensionRead(1) =
+fn resolved{nb:nat}(b: !BufN(nb), s: OtSpan, a: OtLookupKind(1)):<1> OtExtensionRead(1) =
     case+ a of
     | SubExtension() => ot_extension_parse(b, s, OtSubstitution())
     | SubSingle() => ExtensionAccepted(@{span = s, action = a})

@@ -2,14 +2,14 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun slot{nb:nat}(
+fn slot{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     lookups: int,
     mode: OtContextMode,
     index: int
-): OtContextSlotRead(1, nb) =
+):<1> OtContextSlotRead(1, nb) =
     case+ ot_substitution_graph_child(b, h, index) of
     | ~ExtensionRejected(e) => ContextSlotRejected(e)
     | ~ExtensionAccepted(child) =>
@@ -31,7 +31,7 @@ fun read{nb:nat}{total,n,k:nat | n + k == total} .<n>. (
     mode: OtContextMode,
     xs: list_vt(OtContextSlotOf(1, nb), k),
     total: int(total)
-): OtContextTablesRead(1, nb) =
+):<1> OtContextTablesRead(1, nb) =
     if left = 0 then
         ContextTablesAccepted(ot_context_slots_make(xs, total))
     else

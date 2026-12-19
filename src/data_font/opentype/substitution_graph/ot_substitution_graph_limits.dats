@@ -5,7 +5,7 @@
 implement ot_substitution_graph_limits(a, b) =
     @{back = max(a.back, b.back), input = max(a.input, b.input), look = max(a.look, b.look)}
 
-fun context_limits{m:nat}(slot: !OtContextSlotOf(1, m)): OtContextLimits =
+fn context_limits{m:nat}(slot: !OtContextSlotOf(1, m)):<> OtContextLimits =
     case+ slot of
     | ContextSlotVacant() => @{back = 0, input = 1, look = 0}
     | ContextSlot(program, limits) => limits
@@ -15,7 +15,7 @@ fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
     t: !OtContextSlots(1, m, n, n),
     limits: OtContextLimits
-): OtContextLimits = let
+):<1> OtContextLimits = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -32,10 +32,10 @@ in
     end
 end
 
-fun contexts_all{m,n:nat}(
+fn contexts_all{m,n:nat}(
     t: !OtContextSlots(1, m, n, n),
     limits: OtContextLimits
-): OtContextLimits = let
+):<1> OtContextLimits = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, limits)

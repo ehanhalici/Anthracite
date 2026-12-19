@@ -2,13 +2,13 @@
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict). *)
 #include "foundation/arith_strict.hats"
 
-fun entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
+fn entry{nb,m:nat}{lo,ll,lc,i:nat | lo + ll <= m; m <= nb; lc <= 65535; i <= 65535}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     glyphs: OtGlyphCount,
     lc: int(lc),
     index: int(i)
-): OtSubstitutionGraphEntryRead(nb) = let
+):<1> OtSubstitutionGraphEntryRead(nb) = let
     val child = ot_lookup_span_of{nb,m}(b, ls, lc, index)
 in
     case+ child.kind of
@@ -17,11 +17,11 @@ in
     | ChildInvalid() => SubGraphEntryRejected(ot_error(OtBounds(), ls))
 end
 
-fun rejected{nb,n:nat}(
+fn rejected{nb,n:nat}(
     xs: list_vt(OtSubstitutionGraphEntryOf(nb), n),
     e: OtSubstitutionGraphEntryOf(nb),
     error: OtError
-): OtSubstitutionGraphBoundRead(nb) = let
+):<1> OtSubstitutionGraphBoundRead(nb) = let
     val () = ot_substitution_graph_entry_dispose(e)
     and () = ot_substitution_graph_list_dispose(xs)
 in
@@ -44,7 +44,7 @@ fun read
     total: int(total),
     limits: OtContextLimits,
     remaining: llint
-): OtSubstitutionGraphBoundRead(nb) =
+):<1> OtSubstitutionGraphBoundRead(nb) =
     if left = 0 then
         SubstitutionGraphBoundAccepted(OtSubstitutionGraphAt(
             font,
@@ -82,13 +82,13 @@ fun read
 
 (* The stored layout descriptor is bound to the first m bytes of the image by its type (spans inside it,
    the lookup count a uint16): the count is a natural number the type knows. *)
-fun bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
+fn bound{nb,m:nat}{lo,ll,lc:nat | lo + ll <= m; m <= nb; lc <= 65535}(
     b: !BufN(nb),
     ls: OtSpanAt(lo, ll),
     lc: int(lc),
     font: int,
     glyphs: OtGlyphCount
-): OtSubstitutionGraphBoundRead(nb) =
+):<1> OtSubstitutionGraphBoundRead(nb) =
     read{nb,m}(
         lc,
         b,

@@ -3,7 +3,7 @@
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/coverage/ot_cov_cache_types.sats"
 
-fun context_bytes{m:nat}(slot: !OtContextSlotOf(1, m)): llint =
+fn context_bytes{m:nat}(slot: !OtContextSlotOf(1, m)):<> llint =
     case+ slot of
     | ContextSlotVacant() => 0LL
     | ContextSlot(p, limits) => let
@@ -21,7 +21,7 @@ fun contexts{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
     t: !OtContextSlots(1, m, n, n),
     total: llint
-): llint = let
+):<1> llint = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     if left = 0 then
@@ -38,7 +38,7 @@ in
     end
 end
 
-fun contexts_all{m,n:nat}(t: !OtContextSlots(1, m, n, n), total: llint): llint = let
+fn contexts_all{m,n:nat}(t: !OtContextSlots(1, m, n, n), total: llint):<1> llint = let
     val+ OtContextSlots(pf, gc | rows, n, filled) = t
 in
     contexts(n, t, total)
@@ -48,7 +48,7 @@ fun reverse{m,n,i:nat | i <= n} .<i>. (
     left: int(i),
     t: !OtReverseSlots(m, n),
     total: llint
-): llint =
+):<1> llint =
     if left = 0 then
         total
     else let
@@ -62,13 +62,13 @@ fun reverse{m,n,i:nat | i <= n} .<i>. (
         reverse(at, t, next)
     end
 
-fun reverse_all{m,n:nat}(t: !OtReverseSlots(m, n), total: llint): llint = let
+fn reverse_all{m,n:nat}(t: !OtReverseSlots(m, n), total: llint):<1> llint = let
     val+ OtReverseSlots(pf, gc | rows, n) = t
 in
     reverse(n, t, total)
 end
 
-fun descriptors(count: int): llint = 1024LL + g0int2int_int_llint(count) * 1024LL
+fn descriptors(count: int):<> llint = 1024LL + g0int2int_int_llint(count) * 1024LL
 
 implement ot_substitution_graph_entry_bytes(entry) =
     case+ entry of

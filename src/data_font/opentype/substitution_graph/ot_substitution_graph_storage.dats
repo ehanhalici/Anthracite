@@ -23,7 +23,7 @@ implement ot_substitution_graph_entry_dispose(entry) =
 
 implement ot_substitution_graph_list_dispose{m,n}(xs) = dispose(xs) where
 {
-    fun dispose{k:nat} .<k>. (xs: list_vt(OtSubstitutionGraphEntryOf(m), k)): void =
+    fun dispose{k:nat} .<k>. (xs: list_vt(OtSubstitutionGraphEntryOf(m), k)):<1> void =
         case+ xs of
         | ~list_vt_nil() => ()
         | ~list_vt_cons(x, tail) => let
