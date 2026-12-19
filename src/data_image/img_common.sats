@@ -5,7 +5,7 @@ staload "foundation/arith.sats"
    most this (the BMP, PNG and JPEG gates admit no more), so width * height * 4 fits a size. *)
 stadef IMAGE_SIDE_MAX = 8192
 
-(* The reason a rejection is logged with (decode_reject_log): a BMP header field or a PNG stream.
+(* The reason a rejection is logged with (decode_reject_line): a BMP header field or a PNG stream.
    A JPEG and an unknown format are rejected without a line. *)
 datatype RejectLine =
     | LineBmpHeader
@@ -22,10 +22,8 @@ datavtype Decoded =
 
 (* The text of a rejection's line. *)
 fun decode_reject_line(r: RejectLine):<> string
-(* The line written by decoded_sizes (the faces the test harnesses use). *)
-fun decode_reject_log(r: RejectLine):<1> void
 (* The size faces of a verdict: the pixels with their size, or 0 x 0 and the empty buffer for a
-   rejection (its line written). The caller frees the buffer. *)
+   rejection (its line is the shell's, from decode_reject_line). The caller frees the buffer. *)
 fun decoded_sizes(dec: Decoded, wout: &int >> _, hout: &int >> _):<1> Buf
 
 (* A file written as hex digits, two per byte, in rows of at most 32 bytes: push_hex_row gathers the

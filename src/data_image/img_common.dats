@@ -22,8 +22,6 @@ implement decode_reject_line(r) =
     | LineBmpHeader() => "event=bmp_decode status=rejected reason=invalid_header_field"
     | LinePngStream() => "event=png_decode status=rejected reason=invalid_stream"
 
-implement decode_reject_log(r) = println!(decode_reject_line(r))
-
 implement decoded_sizes(dec, wout, hout) =
     case+ dec of
     | ~DecodedPixels(w, h, px) => let
@@ -38,8 +36,7 @@ implement decoded_sizes(dec, wout, hout) =
         in
             px
         end
-    | ~DecodedRejectedFor(r, px) => let
-            val () = decode_reject_log(r)
+    | ~DecodedRejectedFor(_, px) => let
             val () = wout := 0
             val () = hout := 0
         in
