@@ -90,7 +90,7 @@ fun cases(pf: !Ingress | ): int =
         + check(pf | "ß", "ßẞ", 2, 0, 5)
 
 (* Rejected requests answer ~1 (and log): a negative limit, one above the match limit. *)
-fun rejected(pf: !Ingress | limit: int): int = let
+fun rejected{l:int}(pf: !Ingress | limit: int(l)): int = let
     val q = bytes("a")
     val text = bytes("aaa")
     val errors =
@@ -98,7 +98,7 @@ fun rejected(pf: !Ingress | limit: int): int = let
         | ~None_vt() => 1
         | ~Some_vt(pattern) => let
                 var ranges = buf_make(0)
-                val found = literal_collect(pattern, text, ranges, airlock_int(limit))
+                val found = literal_collect(pattern, text, ranges, limit)
                 val () = literal_pattern_free(pattern)
                 val () = buf_free(ranges)
             in
