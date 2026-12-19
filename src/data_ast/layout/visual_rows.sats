@@ -1,4 +1,5 @@
 staload "mem.sats"
+staload "airlock.sats"
 staload "foundation/arith.sats"
 staload "foundation/mem_bytes.sats"
 staload "foundation/pixel.sats"
@@ -44,8 +45,9 @@ stadef VISUAL_ROW_INDEX_BOUND_S = 53687092
 macdef VISUAL_ROW_PLAN_BUDGET_BYTES = 67108864LL
 (* A line that has not been shaped yet holds one placeholder row covering the
    whole line with this width. Layout estimates its height (doc_visual_line_rows
-   reports 0); visual_layout_prepare_band wraps it before it becomes visible. *)
-macdef VISUAL_ROW_PENDING_WIDTH = ~1
+   reports 0); visual_layout_prepare_band wraps it before it becomes visible. A macdef expands
+   with this file's names, so the minus is the proven arith_neg, not the checked unary ~. *)
+macdef VISUAL_ROW_PENDING_WIDTH = arith_neg(1)
 
 datatype VisualProjection =
       VisualSource

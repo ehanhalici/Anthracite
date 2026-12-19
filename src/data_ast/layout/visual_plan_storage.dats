@@ -123,11 +123,7 @@ in
 end
 
 (* The cache is direct mapped: row r lives in slot r mod n (r >= 0, n > 0). *)
-fn slot_of{r:nat}{n:pos}(row: int(r), n: int(n)):<> [k:nat | k < n] int(k) = let
-    val (_ | k) = g1int_nmod2(row, n)
-in
-    k
-end
+fn slot_of{r:nat}{n:pos}(row: int(r), n: int(n)):<> [k:nat | k < n] int(k) = arith_nmod(row, n)
 
 fn take_at{l:addr}{n:nat}(
     pf: array_v(VisualPlanSlot, l, n) | p: ptr(l),
