@@ -16,7 +16,7 @@ staload "data_font/opentype/position/gpos_anchor_cache.sats"
 fn read{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
-    field: int,
+    field: Int,
     floor: int(f),
     p: OtAnchorPresence
 ):<1> OtAnchorSlotRead = let

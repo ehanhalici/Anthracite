@@ -15,10 +15,10 @@ fn read_class{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     sp: OtSpanAt(o, l),
     info: &OtContextInfoOf(n),
-    field: int
+    field: Int
 ):<1> OtClassRead = let
     val w = ot_u16_row(b, sp, field)
-    val child = ot_child_dyn{n,o,l}(sp, w.value, info.floor)
+    val child = ot_child_at{n,o,l}(sp, w.value, info.floor)
 in
     if not(w.ok) then
         ClassRejected(ot_error(OtBounds(), sp))
@@ -117,7 +117,7 @@ fn back{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
                 look(b, sp, nb)
             end
 
-fn input_field(mode: OtContextMode):<> int =
+fn input_field(mode: OtContextMode):<> Int =
     case+ mode of
     | ContextPlain() => 4
     | ContextChained() => 6

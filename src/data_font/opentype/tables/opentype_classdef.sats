@@ -14,7 +14,7 @@ fun ot_classdef_parse_n{n,o,l:nat | o + l <= n}(
 fun ot_classdef_value_n{n:nat}(
     b: !BufN(n),
     classes: OtClassInfo,
-    glyph: int
+    glyph: Int
 ):<1> [r:int | r >= 0; r <= 65535] int(r)
 (* The descriptor bound to the first m bytes once, at ingestion: span inside the image, rows inside the
    span. None when it does not (the caller rejects with its own error). *)
@@ -27,10 +27,4 @@ fun ot_classdef_value_bound_at{n,m:nat | m <= n}{g:int}(
     b: !BufN(n),
     classes: OtClassDefBoundOf(m),
     glyph: int(g)
-):<1> [r:int | r >= 0; r <= 65535] int(r)
-(* The same for a glyph that carries no index: it is lifted at the entry. *)
-fun ot_classdef_value_bound{n,m:nat | m <= n}(
-    b: !BufN(n),
-    classes: OtClassDefBoundOf(m),
-    glyph: int
 ):<1> [r:int | r >= 0; r <= 65535] int(r)

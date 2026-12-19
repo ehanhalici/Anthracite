@@ -25,16 +25,13 @@ implement ot_lookup_flags_at(code) =
             attachment = code / 256
         })
 
-implement ot_lookup_flags_of(code0) = let
-    val code = airlock_int(code0)
-in
+implement ot_lookup_flags_of(code) =
     if code < 0 then
         FlagsRejected(OtFormat())
     else if code > WORD16_MAX_VALUE then
         FlagsRejected(OtFormat())
     else
         ot_lookup_flags_at(code)
-end
 
 fn skips_mark(f: OtLookupFlags, attachment: int, member: bool):<1> bool =
     if f.ignoreMarks then

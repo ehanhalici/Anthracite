@@ -54,7 +54,7 @@ fn round_fixed16{t:int | ~SUM_MAX <= t; t <= SUM_MAX}(acc: llint(t)):<> I32 =
 stadef ROW_SPAN = 2147483648 * 98302 + 131076
 
 fn row_start{c,w:nat | c <= 65535; w <= 32767}(
-    inner: int,
+    inner: Int,
     count: int(c),
     words: int(w)
 ):<> [r:int | ~ROW_SPAN <= r; r <= ROW_SPAN] llint(r) = let
@@ -104,7 +104,7 @@ fun sum_delta_columns
     words: int(w),
     count: int(c),
     coords: !BufN(z),
-    axisCount: int,
+    axisCount: Int,
     rowAt: int(a),
     k: int(k),
     acc: llint(t)
@@ -145,7 +145,7 @@ fun row_sum
     s: OtSpanAt(o, l),
     regions: OtVariationRegionList,
     coords: !BufN(z),
-    axisCount: int,
+    axisCount: Int,
     count: int(c),
     words: int(w),
     rowAt: int(r)
@@ -174,9 +174,9 @@ fn rows{n,o,l,c,w,z:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l; c <= 6553
     b: !BufN(n),
     s: OtSpanAt(o, l),
     regions: OtVariationRegionList,
-    inner: int,
+    inner: Int,
     coords: !BufN(z),
-    axisCount: int,
+    axisCount: Int,
     count: int(c),
     words: int(w)
 ):<1> I32 = let
@@ -186,8 +186,12 @@ in
         > g1int2int_int_llint(s.length)
     then
         row_missing()
+    else if rowAtL < g1int2int_int_llint(6 + 2 * count) then
+        row_missing()
     else
-        row_sum(b, s, regions, coords, axisCount, count, words, airlock_int(airlock_i32(rowAtL)))
+        (* 6 + 2 * count <= rowAt and rowAt + words + count <= the span's length: the narrowing
+           is proven. *)
+        row_sum(b, s, regions, coords, axisCount, count, words, int_of_llint(rowAtL))
 end
 
 implement ot_item_var_data_delta_n{n,o,l,z}(b, s, regions, inner, coords, axisCount) =

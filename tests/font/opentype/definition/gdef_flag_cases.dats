@@ -51,7 +51,7 @@ fun accepted(code: int, f: OtLookupFlags): Nat =
         + kinds(code, f, ((code / 256) + 1), false)
         + kinds(code, f, ((code / 256) + 1), true)
 
-fun check(code: int): Nat =
+fun check(code: Int): Nat =
     case+ ot_lookup_flags_of(code) of
     | ~FlagsRejected(e) =>
         if ilt(code, 0) orelse igt(code, WORD16_MAX_VALUE) orelse masked(code, 224) then
@@ -60,7 +60,7 @@ fun check(code: int): Nat =
             1
     | ~FlagsAccepted(f) => if masked(code, 224) then 1 else accepted(code, f)
 
-fun codes{n:nat} .<n>. (n: int(n), code: int, errors: Nat): Nat =
+fun codes{n:nat} .<n>. (n: int(n), code: Int, errors: Nat): Nat =
     if n = 0 then
         errors
     else

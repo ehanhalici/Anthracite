@@ -34,7 +34,7 @@ fun test_pair_query_bound{nb,m:nat}(
     second: int
 ): GposPairView =
     if m <= bufn_capacity(b) then
-        gpos_pair_query_bound(b, t, first, second)
+        gpos_pair_query_bound(b, t, airlock_int(first), airlock_int(second))
     else
         @{
             matched = false,

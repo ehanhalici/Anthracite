@@ -13,11 +13,11 @@ fun gdef_classes_parse_n{n:nat}(
 fun gdef_glyph_kind_n{n:nat}(
     b: !BufN(n),
     metadata: &GdefClassMetadata,
-    glyph: int
+    glyph: Int
 ):<1> GdefGlyphKind
 (* Mark attachment class of a glyph: 0 when none is defined; never negative (no ~1 sentinel). *)
 fun gdef_mark_attachment_n{n:nat}(
     b: !BufN(n),
     metadata: &GdefClassMetadata,
-    glyph: int
+    glyph: Int
 ):<1> [r:int | r >= 0; r <= 65535] int(r)

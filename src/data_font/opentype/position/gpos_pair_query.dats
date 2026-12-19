@@ -26,8 +26,8 @@ fn explicit_in{nb,m,n,r:nat | m <= nb; r <= SZ_MAX}(
     info: GposPairInfoOf(m, n),
     sets: !GposPairTable(m, n, r),
     cache: !OtValueCache(r, r),
-    first: int,
-    second: int
+    first: Int,
+    second: Int
 ):<1> GposPairView = let
     val found = ot_coverage_slot_bound{nb,m}{n}(b, info.coverage, first)
 in
@@ -49,11 +49,11 @@ end
 fn class_index{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfo(m),
-    first: int,
-    second: int
+    first: Int,
+    second: Int
 ):<1> I32 = let
-    val a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
-    and c = ot_classdef_value_bound{nb,m}(b, info.secondClass, second)
+    val a = ot_classdef_value_bound_at{nb,m}(b, info.firstClass, first)
+    and c = ot_classdef_value_bound_at{nb,m}(b, info.secondClass, second)
     val cells = saturating_sum(mul_wide_clamped(a, info.secondCount), c)
 in
     saturating_sum(cells, cells)
@@ -76,8 +76,8 @@ fn classes{n:nat | n <= SZ_MAX}(
 fn query{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposPairsOf(m),
-    first: int,
-    second: int
+    first: Int,
+    second: Int
 ):<1> GposPairView =
     case+ table of
     | PairGlyphsAt(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)

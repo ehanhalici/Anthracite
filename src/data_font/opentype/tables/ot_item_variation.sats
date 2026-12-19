@@ -18,25 +18,25 @@ fun ot_item_var_store_parse_n{n,o,l:nat | o + l <= n}(
 fun ot_item_var_region_scalar_n{n,k:nat}(
     b: !BufN(n),
     regions: OtVariationRegionList,
-    regionIndex: int,
+    regionIndex: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> [s:nat | s <= 65536] int(s)
 
 fun ot_item_var_store_delta_n{n,k:nat}(
     b: !BufN(n),
     store: OtItemVarStoreInfo,
-    outerIndex: int,
-    innerIndex: int,
+    outerIndex: Int,
+    innerIndex: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> I32
 
 fun ot_item_var_data_delta_n{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     regions: OtVariationRegionList,
-    inner: int,
+    inner: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> I32

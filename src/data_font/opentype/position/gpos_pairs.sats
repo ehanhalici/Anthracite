@@ -13,8 +13,8 @@ fun gpos_pair_parse_bound{nb:nat}(b: !BufN(nb), span: OtSpan, glyphs: int):<1> G
 fun gpos_pair_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposPairsOf(m),
-    first: int,
-    second: int
+    first: Int,
+    second: Int
 ):<1> GposPairView
 (* Glyph-domain size the table was validated against; always a natural number. *)
 fun gpos_pair_glyphs_of{m:nat}(table: !GposPairsOf(m)):<> [n:nat] int(n)

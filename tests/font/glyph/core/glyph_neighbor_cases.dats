@@ -80,7 +80,7 @@ fun one(
     b: !Buf,
     m: !GlyphMetadata,
     run: !GlyphRun(1),
-    raw: int,
+    raw: Int,
     node: int,
     travel: GlyphTravel,
     found: int,
@@ -94,7 +94,7 @@ fun end_at(
     b: !Buf,
     m: !GlyphMetadata,
     run: !GlyphRun(1),
-    raw: int,
+    raw: Int,
     node: int,
     travel: GlyphTravel
 ): Nat =

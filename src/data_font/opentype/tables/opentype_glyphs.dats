@@ -42,11 +42,9 @@ fn rows_in{n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= l; c <= (l - h) / 2
     glyphs: int
 ):<1> bool = valid(b, s, header, count, glyphs, 0)
 
-(* The header and count are the caller's plain numbers: lifted at this entry. *)
-implement ot_glyph_array_valid_in{n,o,l}(b, s, header0, count0, glyphs) = let
+(* The header and count are a parse's numbers with no bound: each is compared once here. *)
+implement ot_glyph_array_valid_in{n,o,l}{h,c}(b, s, h, c, glyphs) = let
     val cap = bufn_capacity(b)
-    val h = airlock_int(header0)
-    val c = airlock_int(count0)
 in
     if h < 0 then
         false
@@ -62,7 +60,13 @@ in
         rows_in(b, s, h, c, glyphs)
 end
 
-fn valid_bound{n:nat}(b: !BufN(n), s0: OtSpan, header: int, count: int, glyphs: int):<1> bool = let
+fn valid_bound{n:nat}{h,c:int}(
+    b: !BufN(n),
+    s0: OtSpan,
+    header: int(h),
+    count: int(c),
+    glyphs: int
+):<1> bool = let
     val s = ot_span_lift(s0)
     val m = bufn_len(b)
 in

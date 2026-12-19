@@ -147,14 +147,7 @@ implement ot_child_at(parent, relative, floor) =
 
 implement ot_midpoint_at(lo, hi) = lo + (hi - lo) / 2
 
-(* The child at a relative offset and floor a parse computes at run time: the comparisons are
-   ot_child_at's, the numbers of the caller are lifted here, at the face's entry. *)
-implement ot_child_dyn{n,o,l}(parent, relative, floor) =
-    ot_child_at{n,o,l}(parent, airlock_int(relative), airlock_int(floor))
-
-implement ot_u16_row(b, s, at0) = let
-    val a = airlock_int(at0)
-in
+implement ot_u16_row(b, s, a) =
     if a < 0 then
         OT_WORD_MISS
     else if a > s.length - 2 then
@@ -164,22 +157,3 @@ in
     in
         @{ok = true, value = v}
     end
-end
-
-fn word_bound{n:nat}(b: !BufN(n), s0: OtSpan, at: int):<1> OtWordRead = let
-    val s = ot_span_lift(s0)
-    val m = bufn_len(b)
-in
-    if ot_span_in(m, s) then
-        ot_u16_row(b, s, at)
-    else
-        OT_WORD_MISS
-end
-
-implement ot_word16(b, s, at) = let
-    val () = buf_index_borrow(b)
-    val r = word_bound(b, s, at)
-    val () = buf_unindex_borrow(b)
-in
-    r
-end

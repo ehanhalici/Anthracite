@@ -141,7 +141,7 @@ fun region_scalar_axes
 stadef REGION_SPAN = 2147483648 * 393210 + 4
 
 fn region_at{a:nat | a <= 65535}(
-    regionIndex: int,
+    regionIndex: Int,
     axes: int(a)
 ):<> [r:int | ~REGION_SPAN <= r; r <= REGION_SPAN] llint(r) = let
     val [i:int] index = llint_of_any_int(regionIndex)
@@ -161,35 +161,27 @@ fn region_inside{n,o,l,a,k:nat | o + l <= n; o + l <= SZ_MAX; a <= 65535}{c:int}
 ):<1> [r:nat | r <= 65536] int(r) =
     if llint_add(atL, g1int2int_int_llint(6 * axes)) > g1int2int_int_llint(s.length) then
         region_missing()
-    else let
-        val at = airlock_int(airlock_i32(atL))
-    in
-        if at < 0 then
-            region_missing()
-        else if at > s.length then
-            region_missing()
-        else if at + 6 * axes > s.length then
-            region_missing()
-        else
-            region_scalar_axes(b, s, coords, axisCount, at, axes, WORD16_MODULUS, 0)
-    end
+    else if atL < g1int2int_int_llint(0) then
+        region_missing()
+    else
+        (* 0 <= at and at + 6 * axes <= the span's length: the narrowing is proven. *)
+        region_scalar_axes(b, s, coords, axisCount, int_of_llint(atL), axes, WORD16_MODULUS, 0)
 
 fn region_scalar_in{n,k:nat}(
     b: !BufN(n),
     regions: OtVariationRegionList,
-    regionIndex: int,
+    regionIndex: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> [r:nat | r <= 65536] int(r) = let
     val s = ot_span_lift(regions.span)
     val m = bufn_len(b)
     val axes = regions.axisCount
-    val count = airlock_int(axisCount)
 in
     if not(ot_span_in(m, s)) then
         region_missing()
     else
-        region_inside(b, s, coords, count, axes, region_at(regionIndex, axes))
+        region_inside(b, s, coords, axisCount, axes, region_at(regionIndex, axes))
 end
 
 implement ot_item_var_region_scalar_n{n,k}(b, regions, regionIndex, coords, axisCount) =

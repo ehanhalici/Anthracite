@@ -420,10 +420,10 @@ end
 fun ot_item_var_store_delta_t(
     b: !Buf,
     store: OtItemVarStoreInfo,
-    outerIndex: int,
-    innerIndex: int,
+    outerIndex: Int,
+    innerIndex: Int,
     coords: !Buf,
-    axisCount: int
+    axisCount: Int
 ): FontUnitDelta = let
     val () = buf_index_borrow(b)
     val () = buf_index_borrow(coords)

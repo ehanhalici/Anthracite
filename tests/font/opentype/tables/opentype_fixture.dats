@@ -108,6 +108,27 @@ implement ot_fixture_span(b) = @{offset = 8, length = (buf_len(b) - 8)}
 
 implement ot_fixture_put16(b, p, v) = fixture_put16(b, 8 + p, v)
 
+(* A word of a span of the unindexed image (moved from opentype_reader, whose src callers all read
+   indexed spans): the span is bound to the image and the word to the span by one comparison each; a
+   word outside either is ok=false with the value 0. *)
+fn word_bound{n:nat}(b: !BufN(n), s0: OtSpan, at: int): OtWordRead = let
+    val s = ot_span_lift(s0)
+    val m = bufn_len(b)
+in
+    if ot_span_in(m, s) then
+        ot_u16_row(b, s, airlock_int(at))
+    else
+        OT_WORD_MISS
+end
+
+fn ot_word16(b: !Buf, s: OtSpan, at: int): OtWordRead = let
+    val () = buf_index_borrow(b)
+    val r = word_bound(b, s, at)
+    val () = buf_unindex_borrow(b)
+in
+    r
+end
+
 implement ot_fixture_word16(b, s, at) = let
     val w = ot_word16(b, s, at)
 in

@@ -20,25 +20,14 @@ fun ot_span_in{m:nat}{o,l:int}(
 (* A plain span (a public face's argument, a stored descriptor) as its indexed form; the
    lift carries no fact, ot_span_in establishes the bounds. *)
 fun ot_span_lift(span: OtSpan):<> [o,l:int] OtSpanAt(o, l)
-(* The same child for an offset and floor a parse computes at run time (a field of a record it walks):
-   the comparisons are ot_child_at's, the offset is a number of the font, not a static fact. *)
-fun ot_child_dyn{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
-    parent: OtSpanAt(o, l),
-    relative: int,
-    floor: int
-):<> OtChildOf(n)
 (* A word at an offset that is not a static fact of the span (a row of a stride the font fixes, a
    field of a record the caller walks): one comparison against the span, and the caller rejects
    with its OtError when ok is false (the word is then 0, never a sentinel read). *)
-fun ot_u16_row{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+fun ot_u16_row{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{a:int}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
-    at: int
+    at: int(a)
 ):<1> OtWordRead
-(* Only the test fixtures call this now (src has no call site). The same for a parse that still holds the image unindexed (plain face over ot_u16_row): the
-   span is bound to the image and the word to the span by one comparison each; a word outside
-   either is ok=false with the value 0, and the parse rejects with its OtError. *)
-fun ot_word16(b: !Buf, span: OtSpan, at: int):<1> OtWordRead
 
 (* ---- the proven readers: the span of the read lies in the first SZ_MAX bytes (an image of a
    BufN(n) with n <= SZ_MAX holds every span inside it there), so the offset sums add without a

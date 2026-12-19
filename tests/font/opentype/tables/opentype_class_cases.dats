@@ -16,7 +16,7 @@ fun ot_classdef_value_t(
     glyph: int
 ): [r:int | r >= 0; r <= 65535] int(r) = let
     val () = buf_index_borrow(b)
-    val r = ot_classdef_value_n(b, classes, glyph)
+    val r = ot_classdef_value_n(b, classes, airlock_int(glyph))
     val () = buf_unindex_borrow(b)
 in
     r
@@ -27,7 +27,7 @@ end
 fun bound_with{n,m:nat | m <= n}(b: !BufN(n), len: int(m), classes: OtClassInfo, glyph: int): int =
     case+ ot_classdef_bind(len, classes) of
     | ~None_vt() => ~1
-    | ~Some_vt(bound) => ot_classdef_value_bound{n,m}(b, bound, glyph)
+    | ~Some_vt(bound) => ot_classdef_value_bound_at{n,m}(b, bound, airlock_int(glyph))
 
 fun ot_classdef_bound_t(b: !Buf, classes: OtClassInfo, glyph: int): int = let
     val () = buf_index_borrow(b)

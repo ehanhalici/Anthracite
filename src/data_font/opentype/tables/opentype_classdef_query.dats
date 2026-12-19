@@ -69,10 +69,6 @@ implement ot_classdef_value_bound_at{n,m}(b, c, gid) =
     | OtList() => list_value(b, c.span, c.head, c.list, c.first, gid)
     | OtRanges() => range_value(b, c.span, c.head, c.ranges, gid, 0, c.ranges)
 
-(* The face for callers whose glyph carries no index: it is lifted at this entry. *)
-implement ot_classdef_value_bound{n,m}(b, c, glyph) =
-    ot_classdef_value_bound_at{n,m}(b, c, airlock_int(glyph))
-
 implement ot_classdef_vacant{m}(image) =
     @{
         image = image,
@@ -114,10 +110,9 @@ fn value_rows{n,o,l,k,f:nat | o + l <= n; o + l <= SZ_MAX; k <= 65535; f <= 6553
         else
             unbound()
 
-implement ot_classdef_value_n(b, c, glyph) = let
+implement ot_classdef_value_n(b, c, gid) = let
     val s = ot_span_lift(c.span)
     val m = bufn_len(b)
-    val gid = airlock_int(glyph)
 in
     if ot_span_in(m, s) then
         value_rows(b, s, c.encoding, c.count, c.first, gid)

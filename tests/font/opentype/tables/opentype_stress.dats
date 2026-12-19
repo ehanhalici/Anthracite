@@ -104,7 +104,7 @@ fun ot_classdef_value_t(
     glyph: int
 ): [r:int | r >= 0; r <= 65535] int(r) = let
     val () = buf_index_borrow(b)
-    val r = ot_classdef_value_n(b, classes, glyph)
+    val r = ot_classdef_value_n(b, classes, airlock_int(glyph))
     val () = buf_unindex_borrow(b)
 in
     r

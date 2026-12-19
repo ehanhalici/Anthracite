@@ -136,9 +136,9 @@ fn store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u <
     store: OtItemVarStoreInfo,
     outer: int(u),
     dataCount: int(d),
-    innerIndex: int,
+    innerIndex: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> I32 =
     if 8 + 4 * outer + 4 > s.length then
         store_missing()
@@ -156,12 +156,12 @@ fn store_delta_at{n,o,l,k,d,u:nat | o + l <= n; o + l <= SZ_MAX; d <= 65535; u <
 fn store_delta_bound{n,k:nat}(
     b: !BufN(n),
     store: OtItemVarStoreInfo,
-    outerIndex: int,
-    innerIndex: int,
+    outerIndex: Int,
+    innerIndex: Int,
     coords: !BufN(k),
-    axisCount: int
+    axisCount: Int
 ):<1> I32 = let
-    val outer = airlock_int(outerIndex)
+    val outer = outerIndex
     val dc = store.dataCount
 in
     if outer < 0 then

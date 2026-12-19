@@ -33,7 +33,7 @@ in
     run
 end
 
-fun pair(m: !GlyphMetadata, second: I32, flags: int, live: int): Nat = let
+fun pair(m: !GlyphMetadata, second: I32, flags: Int, live: int): Nat = let
     var errors: Nat = 0
     val b = ligation_test_table(12, 13, 12)
     val run = ligation_test_applied(prepared(second, errors), b, m, flags, errors)
