@@ -16,17 +16,17 @@ staload "foundation/pixel.sats"
 (* A label's width is a screen coordinate (font_width), so a row's width, the label plus its paddings,
    is a sum of screen coordinates. *)
 
-fun nat_max{a,b:nat}(a: int(a), b: int(b)): [c:nat | c >= a; c >= b; c == a || c == b] int(c) =
+fn nat_max{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c >= a; c >= b; c == a || c == b] int(c) =
     if a > b then a else b
 
-fun menu_pad_r(has_sub: Toggle): [p:nat | p <= 36] int(p) =
+fn menu_pad_r(has_sub: Toggle):<1> [p:nat | p <= 36] int(p) =
     if is_on(has_sub) then
         UI_MENU_SUB_PAD_R
     else
         UI_MENU_PAD_R
 
 (* Rows of this menu keep room on the right for a check mark. *)
-fun var_has_mark(mv: MenuVariant): Toggle =
+fn var_has_mark(mv: MenuVariant):<> Toggle =
     case+ mv of
     | MenuVarSort() => On
     | MenuVarEditText() => Off
@@ -42,7 +42,7 @@ fun measure_var_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
     mv: MenuVariant,
     i: int(i),
     best: int(b)
-): PxSumNat =
+):<1> PxSumNat =
     if rem = 0 then
         best
     else let
@@ -65,7 +65,7 @@ fun measure_sub_w_m{rem,b,i:nat | rem + i <= 10; b <= PX_SUM_MAX} .<rem>. (
     sub: SubmenuL1,
     i: int(i),
     best: int(b)
-): PxSumNat =
+):<1> PxSumNat =
     if rem = 0 then
         best
     else let

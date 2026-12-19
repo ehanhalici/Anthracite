@@ -1,16 +1,16 @@
 (* A default single-chord binding: the constants are proven in range here, at compile time. *)
-fun km_def{m,k:nat | m <= KEYMAP_MODS_MAX; k <= KEYMAP_KEY_MAX}(
+fn km_def{m,k:nat | m <= KEYMAP_MODS_MAX; k <= KEYMAP_KEY_MAX}(
     km: &Keymap >> Keymap,
     m: int(m),
     k: int(k),
     cmd: Cmd
-): void = let
+):<1> void = let
     (* the defaults are a few dozen entries bound into an empty table, far below KEYMAP_MAX *)
     val _ = keymap_bind(km, keymap_seq(m, k, 0, 0), cmd)
 in
 end
 
-fun km_defaults_edit(km: &Keymap >> Keymap): void = let
+fn km_defaults_edit(km: &Keymap >> Keymap):<1> void = let
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_Z, CMD_UNDO)
     val () = km_def(km, KEYMOD_CTRL + KEYMOD_SHIFT, CHAR_LOWER_Z, CMD_REDO)
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_Y, CMD_REDO)
@@ -25,7 +25,7 @@ fun km_defaults_edit(km: &Keymap >> Keymap): void = let
 in
 end
 
-fun km_defaults_app(km: &Keymap >> Keymap): void = let
+fn km_defaults_app(km: &Keymap >> Keymap):<1> void = let
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_F, CMD_OPEN_DOC_SEARCH)
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_P, CMD_OPEN_SEARCH)
     val () = km_def(km, KEYMOD_CTRL, CHAR_LOWER_O, CMD_OPEN_SEARCH)
@@ -44,7 +44,7 @@ fun km_defaults_app(km: &Keymap >> Keymap): void = let
 in
 end
 
-fun km_defaults_nav_plain(km: &Keymap >> Keymap): void = let
+fn km_defaults_nav_plain(km: &Keymap >> Keymap):<1> void = let
     val () = km_def(km, 0, KEYCODE_ESCAPE, CMD_ESCAPE)
     val () = km_def(km, 0, KEYCODE_LEFT, CMD_CARET_LEFT)
     val () = km_def(km, 0, KEYCODE_RIGHT, CMD_CARET_RIGHT)
@@ -63,7 +63,7 @@ fun km_defaults_nav_plain(km: &Keymap >> Keymap): void = let
 in
 end
 
-fun km_defaults_nav_mod(km: &Keymap >> Keymap): void = let
+fn km_defaults_nav_mod(km: &Keymap >> Keymap):<1> void = let
     val () = km_def(km, KEYMOD_SHIFT, KEYCODE_LEFT, CMD_SELECT_LEFT)
     val () = km_def(km, KEYMOD_SHIFT, KEYCODE_RIGHT, CMD_SELECT_RIGHT)
     val () = km_def(km, KEYMOD_SHIFT, KEYCODE_UP, CMD_SELECT_UP)
@@ -99,7 +99,7 @@ in
     km_defaults_nav_mod(km)
 end
 
-fun km_append_json_item(dst: &Buf >> _, key_s: string, cmd_s: string, comma: Toggle): void = let
+fn km_append_json_item(dst: &Buf >> _, key_s: string, cmd_s: string, comma: Toggle):<1> void = let
     val () =
         if is_on(comma) then
             buffer_append_string(dst, ",\n")

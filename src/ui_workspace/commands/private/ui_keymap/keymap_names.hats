@@ -1,5 +1,5 @@
 (* The lower-case form of a byte: an ASCII capital moves 32 up. *)
-fun km_lower_byte{c:nat | c <= 255}(c: int(c)): [r:nat | r <= 255] int(r) =
+fn km_lower_byte{c:nat | c <= 255}(c: int(c)):<> [r:nat | r <= 255] int(r) =
     if c < CHAR_UPPER_A then
         c
     else if c <= CHAR_UPPER_Z then
@@ -8,12 +8,12 @@ fun km_lower_byte{c:nat | c <= 255}(c: int(c)): [r:nat | r <= 255] int(r) =
         c
 
 (* Whether the bytes [st, en) are the text s, capitals and small letters alike. *)
-fun km_slice_eq{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+fn km_slice_eq{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     b: !Buf,
     st: int(lo),
     en: int(hi),
     s: string
-): bool = (en - st) = c_strlen(s) andalso buf_has_str_at_ci(b, st, s)
+):<1> bool = (en - st) = c_strlen(s) andalso buf_has_str_at_ci(b, st, s)
 
 implement keymap_cmd_name(cmd) =
     case+ cmd of
@@ -90,7 +90,7 @@ fun km_cmd_named{lo,hi:nat | lo < hi; hi <= SZ_MAX}{n:nat} .<n>. (
     st: int(lo),
     en: int(hi),
     n: int(n)
-): Cmd =
+):<1> Cmd =
     if n = 0 then
         CMD_NONE
     else let

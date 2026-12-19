@@ -1,30 +1,30 @@
 (* The first byte of [i, en) that is not a blank, or en. *)
-fun km_skip_ws{i,e:nat | i <= e; e <= SZ_MAX}(
+fn km_skip_ws{i,e:nat | i <= e; e <= SZ_MAX}(
     b: !Buf,
     i: int(i),
     en: int(e)
-): [r:nat | i <= r; r <= e] int(r) = let
+):<1> [r:nat | i <= r; r <= e] int(r) = let
     val r = buf_skip_either(b, i, en, CHAR_SPACE, CHAR_TAB)
 in
     if r >= 0 then r else en
 end
 
 (* The first blank of [i, en), or en. *)
-fun km_find_ws{i,e:nat | i <= e; e <= SZ_MAX}(
+fn km_find_ws{i,e:nat | i <= e; e <= SZ_MAX}(
     b: !Buf,
     i: int(i),
     en: int(e)
-): [r:nat | i <= r; r <= e] int(r) = let
+):<1> [r:nat | i <= r; r <= e] int(r) = let
     val r = buf_find_either(b, i, en, CHAR_SPACE, CHAR_TAB)
 in
     if r >= 0 then r else en
 end
 
-fun km_parse_key_name_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+fn km_parse_key_name_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     b: !Buf,
     st: int(lo),
     en: int(hi)
-): KmKey =
+):<1> KmKey =
     if km_slice_eq(b, st, en, "left") then
         KEYCODE_LEFT
     else if km_slice_eq(b, st, en, "right") then
@@ -61,11 +61,11 @@ fun km_parse_key_name_a{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
         0
 
 (* The key a chord ends with: one character, or a name; 0 when it is none. *)
-fun km_parse_key_name{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+fn km_parse_key_name{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     b: !Buf,
     st: int(lo),
     en: int(hi)
-): KmKey =
+):<1> KmKey =
     if en - st = 1 then let
         val c = buf_peek(b, st)
     in
@@ -80,7 +80,7 @@ datatype ModName =
     | ModShift
     | ModNone
 
-fun km_mod_name{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)): ModName =
+fn km_mod_name{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(b: !Buf, st: int(lo), en: int(hi)):<1> ModName =
     if km_slice_eq(b, st, en, "ctrl") orelse km_slice_eq(b, st, en, "c") then
         ModCtrl()
     else if km_slice_eq(b, st, en, "alt")
@@ -100,7 +100,7 @@ typedef ModSet = @{
     shift = Toggle
 }
 
-fun km_add_mod(set: ModSet, name: ModName): ModSet =
+fn km_add_mod(set: ModSet, name: ModName):<> ModSet =
     case+ name of
     | ModCtrl() => @{ctrl = On(), alt = set.alt, shift = set.shift}
     | ModAlt() => @{ctrl = set.ctrl, alt = On(), shift = set.shift}
@@ -108,7 +108,7 @@ fun km_add_mod(set: ModSet, name: ModName): ModSet =
     | ModNone() => set
 
 (* The KEYMOD_* bits of the set, 0 to 7. *)
-fun km_set_mods(set: ModSet): KmMods =
+fn km_set_mods(set: ModSet):<1> KmMods =
     keymap_event_mods(@{ctrl = is_on(set.ctrl), shift = is_on(set.shift), alt = is_on(set.alt)})
 
 (* A chord read: its key is 0 when the text is no chord. *)
@@ -117,7 +117,7 @@ typedef Chord = @{
     key = KmKey
 }
 
-fun km_no_chord(): Chord = @{mods = 0, key = 0}
+fn km_no_chord():<> Chord = @{mods = 0, key = 0}
 
 (* Chord text: modifiers and a key joined with + or -. i <= en are static, every step
    consumes the separator found in [i, en): the metric en - i falls. *)
@@ -126,7 +126,7 @@ fun km_parse_chord_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
     i: int(i),
     en: int(e),
     set: ModSet
-): Chord =
+):<1> Chord =
     if i >= en then
         km_no_chord()
     else let
@@ -147,13 +147,13 @@ fun km_parse_chord_m{i,e:nat | i <= e; e <= SZ_MAX} .<e-i>. (
             | ModNone() => km_no_chord()
     end
 
-fun km_parse_one_chord{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
+fn km_parse_one_chord{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     b: !Buf,
     st: int(lo),
     en: int(hi)
-): Chord = km_parse_chord_m(b, st, en, @{ctrl = Off(), alt = Off(), shift = Off()})
+):<1> Chord = km_parse_chord_m(b, st, en, @{ctrl = Off(), alt = Off(), shift = Off()})
 
-fun km_seq_of_chords(c1: Chord, c2: Chord): KmSeq = keymap_seq(c1.mods, c1.key, c2.mods, c2.key)
+fn km_seq_of_chords(c1: Chord, c2: Chord):<> KmSeq = keymap_seq(c1.mods, c1.key, c2.mods, c2.key)
 
 (* The sequence of [st0, en0): one chord, or two split by blanks; a text that is no chord, or
    whose second chord is none, names no sequence. *)
@@ -190,7 +190,16 @@ in
     end
 end
 
-fun km_append_extra_key(dst: &Buf >> _, key: KmKey): void =
+(* A printable ASCII key is its own character. *)
+fn km_append_printable(dst: &Buf >> _, key: KmKey):<1> void =
+    if key < 33 then
+        buffer_preserve(dst)
+    else if key <= 126 then
+        buffer_push_byte(dst, key)
+    else
+        buffer_preserve(dst)
+
+fn km_append_extra_key(dst: &Buf >> _, key: KmKey):<1> void =
     if key = KEYCODE_PAGE_DOWN then
         buffer_append_string(dst, "PageDown")
     else if key = KEYCODE_WHEEL_UP then
@@ -206,16 +215,7 @@ fun km_append_extra_key(dst: &Buf >> _, key: KmKey): void =
     else
         km_append_printable(dst, key)
 
-(* A printable ASCII key is its own character. *)
-and km_append_printable(dst: &Buf >> _, key: KmKey): void =
-    if key < 33 then
-        buffer_preserve(dst)
-    else if key <= 126 then
-        buffer_push_byte(dst, key)
-    else
-        buffer_preserve(dst)
-
-fun km_append_key_name(dst: &Buf >> _, key: KmKey): void =
+fn km_append_key_name(dst: &Buf >> _, key: KmKey):<1> void =
     if key = KEYCODE_LEFT then
         buffer_append_string(dst, "Left")
     else if key = KEYCODE_RIGHT then

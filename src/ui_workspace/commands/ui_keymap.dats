@@ -20,20 +20,20 @@ implement keymap_seq(m1, k1, m2, k2) = @{m1 = m1, k1 = k1, m2 = m2, k2 = k2}
 
 implement keymap_empty() = KmNil()
 
-fun km_free{n:nat} .<n>. (km: KeymapOf(n)): void =
+fun km_free{n:nat} .<n>. (km: KeymapOf(n)):<> void =
     case+ km of
     | ~KmNil() => ()
     | ~KmCons(seq, cmd, rest) => km_free(rest)
 
 implement keymap_free(km) = km_free(km)
 
-fun km_is(e: KmSeq, m1: int, k1: int, m2: int, k2: int): bool =
+fn km_is(e: KmSeq, m1: int, k1: int, m2: int, k2: int):<1> bool =
     ieq(e.m1, m1) andalso ieq(e.k1, k1) andalso ieq(e.m2, m2) andalso ieq(e.k2, k2)
 
-fun km_same(e: KmSeq, s: KmSeq): bool = km_is(e, s.m1, s.k1, s.m2, s.k2)
+fn km_same(e: KmSeq, s: KmSeq):<1> bool = km_is(e, s.m1, s.k1, s.m2, s.k2)
 
 (* The first entry holding the single chord (m1, k1) loses its command. *)
-fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int): void =
+fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int):<1> void =
     case+ km of
     | KmNil() => ()
     | @KmCons(e, cmd, rest) =>
@@ -50,7 +50,7 @@ fun km_clear_single{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: 
         end
 
 (* Every two-chord entry starting with (m1, k1) loses its command. *)
-fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int): void =
+fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: int):<1> void =
     case+ km of
     | KmNil() => ()
     | @KmCons(e, cmd, rest) => let
@@ -66,7 +66,7 @@ fun km_clear_prefix{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), m1: int, k1: 
         end
 
 (* The first entry holding seq takes cmd; false when there is none. *)
-fun km_set{n:nat} .<n>. (km: !KeymapOf(n), seq: KmSeq, code: Cmd): bool =
+fun km_set{n:nat} .<n>. (km: !KeymapOf(n), seq: KmSeq, code: Cmd):<1> bool =
     case+ km of
     | KmNil() => false
     | @KmCons(e, cmd, rest) =>
@@ -86,7 +86,7 @@ fun km_append{n:nat | n < KEYMAP_MAX} .<n>. (
     km: &KeymapOf(n) >> KeymapOf(n + 1),
     seq: KmSeq,
     code: Cmd
-): void =
+):<!wrt> void =
     case+ km of
     | ~KmNil() => km := KmCons(seq, code, KmNil())
     | @KmCons(e, cmd, rest) => let
@@ -96,7 +96,7 @@ fun km_append{n:nat | n < KEYMAP_MAX} .<n>. (
             ()
         end
 
-fun km_put{n:nat}(km: &KeymapOf(n) >> [m:nat] KeymapOf(m), seq: KmSeq, code: Cmd): bool =
+fn km_put{n:nat}(km: &KeymapOf(n) >> [m:nat] KeymapOf(m), seq: KmSeq, code: Cmd):<1> bool =
     if km_set(km, seq, code) then
         true
     else if keymap_count(km) < KEYMAP_MAX then let
@@ -118,12 +118,12 @@ end
 
 (* The count is at most KEYMAP_MAX (the bound of KmCons), so it is counted up in strict
    arithmetic: acc + n stays the count of the whole table. *)
-fun km_bounded{n:nat}(km: !KeymapOf(n)): [n <= KEYMAP_MAX] void =
+fn km_bounded{n:nat}(km: !KeymapOf(n)):<> [n <= KEYMAP_MAX] void =
     case+ km of
     | KmNil() => ()
     | KmCons(_, _, _) => ()
 
-fun km_count{n,a:nat | n + a <= KEYMAP_MAX} .<n>. (km: !KeymapOf(n), acc: int(a)): int(n + a) =
+fun km_count{n,a:nat | n + a <= KEYMAP_MAX} .<n>. (km: !KeymapOf(n), acc: int(a)):<> int(n + a) =
     case+ km of
     | KmNil() => acc
     | KmCons(seq, cmd, rest) => km_count(rest, acc + 1)
@@ -134,7 +134,7 @@ in
     km_count(km, 0)
 end
 
-fun km_unbind{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), seq: KmSeq): void =
+fun km_unbind{n:nat} .<n>. (km: &KeymapOf(n) >> KeymapOf(n), seq: KmSeq):<1> void =
     case+ km of
     | KmNil() => ()
     | @KmCons(e, cmd, rest) =>
@@ -160,7 +160,7 @@ in
     ctrl + alt + shift
 end
 
-fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2: int): Cmd =
+fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2: int):<1> Cmd =
     case+ km of
     | KmNil() => CMD_NONE
     | KmCons(e, cmd, rest) =>
@@ -169,7 +169,7 @@ fun km_lookup_cmd{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int, m2: int, k2:
         else
             km_lookup_cmd(rest, m1, k1, m2, k2)
 
-fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int): bool =
+fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int):<1> bool =
     case+ km of
     | KmNil() => false
     | KmCons(e, cmd, rest) =>
@@ -179,14 +179,14 @@ fun km_has_prefix{n:nat} .<n>. (km: !KeymapOf(n), m1: int, k1: int): bool =
         else
             km_has_prefix(rest, m1, k1)
 
-fun km_resolve_second(
+fn km_resolve_second(
     km: !Keymap,
     ca: &Toggle >> _,
     cm: &KmMods >> _,
     ck: &KmKey >> _,
     mods: KmMods,
     key: KmKey
-): Cmd = let
+):<1> Cmd = let
     val cancel =
         ieq(key, KEYCODE_ESCAPE) orelse (ine(anth_iand(mods, KEYMOD_CTRL), 0) andalso ieq(key, 103))
     val m1 = cm
@@ -199,14 +199,14 @@ in
         km_lookup_cmd(km, m1, k1, mods, key)
 end
 
-fun km_resolve_first(
+fn km_resolve_first(
     km: !Keymap,
     ca: &Toggle >> _,
     cm: &KmMods >> _,
     ck: &KmKey >> _,
     mods: KmMods,
     key: KmKey
-): Cmd =
+):<1> Cmd =
     if km_has_prefix(km, mods, key) then let
         val () = (ca := On; cm := mods; ck := key)
     in
@@ -254,7 +254,7 @@ end
 #include "ui_workspace/commands/private/ui_keymap/keymap_parse.hats"
 #include "ui_workspace/commands/private/ui_keymap/keymap_defaults.hats"
 
-fun km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _): void =
+fn km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _):<1> void =
     if not(is_cmd(cmd, CMD_NONE)) then (
         keymap_format_chord(e.m1, e.k1, dst);
         if e.k2 > 0 then (
@@ -268,7 +268,7 @@ fun km_format_seq(e: KmSeq, cmd: Cmd, dst: &Buf >> _): void =
         ()
 
 (* Entry idx counted from the first; an index outside the table formats nothing. *)
-fun km_format_nth{n:nat}{i:int} .<n>. (km: !KeymapOf(n), idx: int(i), dst: &Buf >> _): void =
+fun km_format_nth{n:nat}{i:int} .<n>. (km: !KeymapOf(n), idx: int(i), dst: &Buf >> _):<1> void =
     case+ km of
     | KmNil() => ()
     | KmCons(e, cmd, rest) =>

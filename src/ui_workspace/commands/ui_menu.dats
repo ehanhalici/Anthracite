@@ -25,7 +25,7 @@ staload "foundation/pixel.sats"
 
 staload "ui_workspace/widgets/ui_widgets.sats"
 
-fun var_sep_before(mv: MenuVariant, i: int): Toggle =
+fn var_sep_before(mv: MenuVariant, i: int):<1> Toggle =
     case+ mv of
     | MenuVarEditText() => toggle_of(ieq(i, 2) orelse ieq(i, 5))
     | MenuVarTreeItem() => toggle_of(ieq(i, 4))
@@ -34,14 +34,14 @@ fun var_sep_before(mv: MenuVariant, i: int): Toggle =
     | MenuVarTreeEmpty() => Off
     | MenuVarSort() => toggle_of(ieq(i, 2) orelse ieq(i, 4))
 
-fun sub_sep_before(sub: SubmenuL1, i: int): Toggle =
+fn sub_sep_before(sub: SubmenuL1, i: int):<1> Toggle =
     case+ sub of
     | SubParagraph() => toggle_of(ieq(i, 3))
     | SubNone() => Off
     | SubFormat() => Off
     | SubInsert() => Off
 
-fun var_sep_count_before(mv: MenuVariant, i: int): [s:nat | s <= 2] int(s) =
+fn var_sep_count_before(mv: MenuVariant, i: int):<1> [s:nat | s <= 2] int(s) =
     case+ mv of
     | MenuVarEditText() =>
         if ige(i, 5) then
@@ -62,7 +62,7 @@ fun var_sep_count_before(mv: MenuVariant, i: int): [s:nat | s <= 2] int(s) =
         else
             0
 
-fun sub_sep_count_before(sub: SubmenuL1, i: int): [s:nat | s <= 1] int(s) =
+fn sub_sep_count_before(sub: SubmenuL1, i: int):<1> [s:nat | s <= 1] int(s) =
     case+ sub of
     | SubParagraph() => if ige(i, 3) then 1 else 0
     | SubNone() => 0
@@ -70,10 +70,10 @@ fun sub_sep_count_before(sub: SubmenuL1, i: int): [s:nat | s <= 1] int(s) =
     | SubInsert() => 0
 
 (* The row offset of a row at most MENU_ROWS_MAX; a later row has the offset of the last. *)
-fun var_row_at{i:nat | i <= 10}(mv: MenuVariant, idx: int(i)): [y:nat | y <= 366] int(y) =
+fn var_row_at{i:nat | i <= 10}(mv: MenuVariant, idx: int(i)):<1> [y:nat | y <= 366] int(y) =
     UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + var_sep_count_before(mv, idx) * UI_MENU_SEP_H
 
-fun sub_row_at{i:nat | i <= 10}(sub: SubmenuL1, idx: int(i)): [y:nat | y <= 366] int(y) =
+fn sub_row_at{i:nat | i <= 10}(sub: SubmenuL1, idx: int(i)):<1> [y:nat | y <= 366] int(y) =
     UI_MENU_PAD_Y + idx * UI_MENU_ITEM_HEIGHT + sub_sep_count_before(sub, idx) * UI_MENU_SEP_H
 
 implement menu_var_row_y(mv, idx) = var_row_at(mv, min(idx, 10))
@@ -104,7 +104,7 @@ fun hit_root_m{rem,i:nat | rem + i <= 10} .<rem>. (
     my: PxSum,
     i: int(i),
     y: int
-): [r:int | r >= ~1; r < i + rem] int(r) =
+):<1> [r:int | r >= ~1; r < i + rem] int(r) =
     if rem = 0 then
         ~1
     else let
@@ -122,7 +122,7 @@ fun hit_sub_m{rem,i:nat | rem + i <= 10} .<rem>. (
     sy: PxSum,
     i: int(i),
     y: int
-): [r:int | r >= ~1; r < i + rem] int(r) =
+):<1> [r:int | r >= ~1; r < i + rem] int(r) =
     if rem = 0 then
         ~1
     else let
@@ -154,12 +154,12 @@ end
 
 (* The submenu's left edge before the screen clamp: beside the root menu when it fits, else
    on the root menu's left. *)
-fun sub_left_raw(
+fn sub_left_raw(
     mx: Px,
     mw: PxSumNat,
     sw_val: PxSumNat,
     w: PxPos
-): [x:int | ~PX_MAX - 4 <= x; x <= PX_MAX + 4] int(x) = let
+):<> [x:int | ~PX_MAX - 4 <= x; x <= PX_MAX + 4] int(x) = let
     val right_x = mx + mw - 4
 in
     if right_x + sw_val <= w - 4 then
@@ -169,10 +169,10 @@ in
 end
 
 (* How far below the root menu's top the row that opens the submenu starts. *)
-fun sub_top_offset{r:int | ~1 <= r; r <= 4}(
+fn sub_top_offset{r:int | ~1 <= r; r <= 4}(
     mv: MenuVariant,
     r_idx: int(r)
-): [y:int | ~8 <= y; y <= 358] int(y) =
+):<1> [y:int | ~8 <= y; y <= 358] int(y) =
     if r_idx >= 0 then
         var_row_at(mv, r_idx) - UI_MENU_PAD_Y
     else
@@ -206,7 +206,7 @@ implement menu_fit_width(w, measured) = min(max(40, w - 8), measured)
 (* A row's top: a menu's top (PxSum) plus a row offset of the menu tables (<= 366). *)
 typedef RowY = [y:int | ~PX_SUM_MAX <= y; y <= PX_SUM_MAX + 366] int(y)
 
-fun draw_menu_row(
+fn draw_menu_row(
     f: !Font,
     r: !Rend,
     px: Px,
@@ -217,7 +217,7 @@ fun draw_menu_row(
     is_hov: Toggle,
     has_sub: Toggle,
     is_danger: Toggle
-): void = let
+):<1> void = let
     val () =
         if is_on(has_sep) then
             ui_divider(r, px + 10, iy - 5, max(1, pw - 20), Horizontal)
@@ -273,7 +273,7 @@ in
         ()
 end
 
-fun var_is_danger(mv: MenuVariant, i: int): Toggle =
+fn var_is_danger(mv: MenuVariant, i: int):<1> Toggle =
     case+ mv of
     | MenuVarTreeItem() => toggle_of(ieq(i, 4))
     | MenuVarImage() => toggle_of(ieq(i, 2))
@@ -282,7 +282,7 @@ fun var_is_danger(mv: MenuVariant, i: int): Toggle =
     | MenuVarTreeEmpty() => Off
     | MenuVarSort() => Off
 
-fun draw_row_mark(f: !Font, r: !Rend, px: Px, iy: RowY, pw: PxSumNat, marked: Toggle): void =
+fn draw_row_mark(f: !Font, r: !Rend, px: Px, iy: RowY, pw: PxSumNat, marked: Toggle):<1> void =
     if is_on(marked) then
         ui_draw_icon(
             f,
@@ -308,7 +308,7 @@ fun draw_root_rows_m{n,i:nat | n + i <= 10} .<n>. (
     idx: int(i),
     hit_i: int,
     checked: int
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -342,7 +342,7 @@ fun draw_sub_rows_m{n,i:nat | n + i <= 10} .<n>. (
     sw: PxSumNat,
     idx: int(i),
     hit_i: int
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

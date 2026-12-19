@@ -21,7 +21,7 @@ staload "ui_workspace/commands/ui_menu.sats"
 
 (* An offset of the selection within a text of n bytes: one beyond the text (the text changed
    under it) reads as the end. *)
-fun line_pos_within{n:nat}(p: Nat, n: int(n)): [q:nat | q <= n] int(q) = if p <= n then p else n
+fn line_pos_within{n:nat}(p: Nat, n: int(n)):<> [q:nat | q <= n] int(q) = if p <= n then p else n
 
 implement line_selection_end(b) = let
     val n = buf_len(b)
@@ -34,23 +34,25 @@ implement edit_line_caret(b, sel) = line_pos_within(sel.caret, buf_len(b))
 implement edit_line_mark(b, sel) = line_pos_within(sel.mark, buf_len(b))
 
 (* The caret at c, nothing selected. *)
-fun line_caret_at(c: Nat): LineSelection = @{caret = c, mark = c}
+fn line_caret_at(c: Nat):<> LineSelection = @{caret = c, mark = c}
 
 (* The selection within a text of n bytes. *)
-fun line_sel_range{n:nat}(sel: LineSelection, n: int(n)): TextSpan(n) =
+fn line_sel_range{n:nat}(sel: LineSelection, n: int(n)):<1> TextSpan(n) =
     text_span(line_pos_within(sel.caret, n), line_pos_within(sel.mark, n))
 
 (* How the caret rules read a line. *)
-fun line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)): int = buf_peek(b, p)
+fn line_byte{n:nat}{p:nat | p < n}(b: !Buf, p: int(p)):<1> int = buf_peek(b, p)
 
-fun line_back{n:nat}{p:nat | p <= n}(b: !Buf, p: int(p)): [r:nat | r <= p; r == 0 || r < p] int(r) =
-    utf8_back(b, p)
+fn line_back{n:nat}{p:nat | p <= n}(
+    b: !Buf,
+    p: int(p)
+):<1> [r:nat | r <= p; r == 0 || r < p] int(r) = utf8_back(b, p)
 
-fun line_next{n:nat}{p:nat | p <= n}(
+fn line_next{n:nat}{p:nat | p <= n}(
     b: !Buf,
     n: int(n),
     p: int(p)
-): [r:nat | p <= r; r <= n; p == n || p < r] int(r) =
+):<1> [r:nat | p <= r; r <= n; p == n || p < r] int(r) =
     if p < n then let
         val step = utf8_advance(b, n, p)
     in
@@ -58,23 +60,23 @@ fun line_next{n:nat}{p:nat | p <= n}(
     end else
         p
 
-fun line_reader{n:nat}(n: int(n)): TextReader(Buf, n) =
+fn line_reader{n:nat}(n: int(n)):<> TextReader(Buf, n) =
     @{length = n, byte = line_byte{n}, back = line_back{n}, next = line_next{n}}
 
 (* A byte a line keeps: printable ASCII and every byte of a UTF-8 sequence; control bytes and
    DEL are dropped. *)
-fun line_byte_kept(by: int): bool = ige(by, CHAR_SPACE) andalso ine(by, CHAR_DEL)
+fn line_byte_kept(by: int):<1> bool = ige(by, CHAR_SPACE) andalso ine(by, CHAR_DEL)
 
-fun is_line_break(by: int): bool = ieq(by, CHAR_LF) orelse ieq(by, CHAR_CR)
+fn is_line_break(by: int):<1> bool = ieq(by, CHAR_LF) orelse ieq(by, CHAR_CR)
 
 (* Bytes [lo, hi) of a text of n bytes are cut out: b keeps [0, lo), the result holds [hi, n)
    until line_join puts it back after whatever is pushed at lo. *)
-fun line_split{n,lo,hi:nat | n <= SZ_MAX; lo <= hi; hi <= n}(
+fn line_split{n,lo,hi:nat | n <= SZ_MAX; lo <= hi; hi <= n}(
     b: &Buf >> Buf,
     n: int(n),
     lo: int(lo),
     hi: int(hi)
-): Buf = let
+):<1> Buf = let
     var tail = buf_make(n - hi + 1)
     val () = buffer_append_range_of(tail, b, hi, n)
     val () = buf_truncate(b, lo)
@@ -83,7 +85,7 @@ in
 end
 
 (* The held tail goes back after the text; the caret is where it starts. *)
-fun line_join(b: &Buf >> Buf, sel: &LineSelection >> _, tail: Buf): void = let
+fn line_join(b: &Buf >> Buf, sel: &LineSelection >> _, tail: Buf):<1> void = let
     val c = buf_len(b)
     val () = buffer_append_all(b, tail)
     val () = buf_free(tail)
@@ -92,24 +94,24 @@ in
 end
 
 (* Bytes [lo, hi) are removed; the caret is where they were. *)
-fun line_remove{n,lo,hi:nat | n <= SZ_MAX; lo <= hi; hi <= n}(
+fn line_remove{n,lo,hi:nat | n <= SZ_MAX; lo <= hi; hi <= n}(
     b: &Buf >> Buf,
     sel: &LineSelection >> _,
     n: int(n),
     lo: int(lo),
     hi: int(hi)
-): void = let
+):<1> void = let
     val tail = line_split(b, n, lo, hi)
 in
     line_join(b, sel, tail)
 end
 
 (* The selection ends where the caret is (Enter, Escape, Up, Down): the result passes through. *)
-fun edit_collapse(b: !Buf, sel: &LineSelection >> _, result: EditResult): EditResult =
+fn edit_collapse(b: !Buf, sel: &LineSelection >> _, result: EditResult):<!wrt> EditResult =
     (sel := line_caret_at(edit_line_caret(b, sel)); result)
 
 (* A delete key: the selection, else the bytes the step passes; nothing at the end it goes to. *)
-fun edit_cut_step(b: &Buf >> Buf, sel: &LineSelection >> _, step: CaretStep): EditResult = let
+fn edit_cut_step(b: &Buf >> Buf, sel: &LineSelection >> _, step: CaretStep):<1> EditResult = let
     val n = buf_len(b)
     val read = line_reader(n)
     val caret = line_pos_within(sel.caret, n)
@@ -124,12 +126,12 @@ in
 end
 
 (* The caret moves; the mark comes along or stays (the selection grows or shrinks). *)
-fun edit_caret_step(
+fn edit_caret_step(
     b: !Buf,
     sel: &LineSelection >> _,
     arrows: LineArrows,
     motion: CaretMotion
-): EditResult = let
+):<1> EditResult = let
     val n = buf_len(b)
     val read = line_reader(n)
     val caret = line_pos_within(sel.caret, n)
@@ -156,7 +158,7 @@ fun push_typed_run{m:nat}{n,j:nat | n <= m; n <= SZ_MAX; j <= n} .<n-j>. (
     scratch: !BufN(m),
     n: int(n),
     j: int(j)
-): void =
+):<1> void =
     if j >= n then
         ()
     else let
@@ -171,7 +173,7 @@ fun typed_has_kept{m:nat}{n,j:nat | n <= m; n <= SZ_MAX; j <= n} .<n-j>. (
     t: !BufN(m),
     n: int(n),
     j: int(j)
-): bool =
+):<1> bool =
     if j >= n then
         false
     else if line_byte_kept(bufn_get(t, j)) then
@@ -181,7 +183,7 @@ fun typed_has_kept{m:nat}{n,j:nat | n <= m; n <= SZ_MAX; j <= n} .<n-j>. (
 
 (* The typed text goes in at the caret in place of the selection; a key that typed nothing
    keeps both. *)
-fun edit_type{m:nat}(b: &Buf >> Buf, sel: &LineSelection >> _, text: !BufN(m)): EditResult = let
+fn edit_type{m:nat}(b: &Buf >> Buf, sel: &LineSelection >> _, text: !BufN(m)):<1> EditResult = let
     val t = bufn_len(text)
 in
     if typed_has_kept(text, t, 0) then let
@@ -196,7 +198,7 @@ in
         EditNone
 end
 
-fun edit_select_all(b: !Buf, sel: &LineSelection >> _): EditResult = let
+fn edit_select_all(b: !Buf, sel: &LineSelection >> _):<!wrt> EditResult = let
     val n = buf_len(b)
     val () = sel := @{caret = n, mark = 0}
 in
@@ -204,7 +206,7 @@ in
 end
 
 (* The selected text, put in clip; nothing without a selection. *)
-fun edit_copy(b: !Buf, sel: LineSelection, clip: &Buf >> Buf): EditResult = let
+fn edit_copy(b: !Buf, sel: LineSelection, clip: &Buf >> Buf):<1> EditResult = let
     val span = line_sel_range(sel, buf_len(b))
 in
     if span.start < span.finish then let
@@ -216,7 +218,7 @@ in
         EditNone
 end
 
-fun edit_cut(b: &Buf >> Buf, sel: &LineSelection >> _, clip: &Buf >> Buf): EditResult =
+fn edit_cut(b: &Buf >> Buf, sel: &LineSelection >> _, clip: &Buf >> Buf):<1> EditResult =
     if is_edit_clip_filled(edit_copy(b, sel, clip)) then let
         val n = buf_len(b)
         val span = line_sel_range(sel, n)
@@ -228,7 +230,7 @@ fun edit_cut(b: &Buf >> Buf, sel: &LineSelection >> _, clip: &Buf >> Buf): EditR
 
 (* The motion of a key on a line: the ones it shares with the note, and the line's start and end,
    which are those of the text. *)
-fun line_motion(cmd: Cmd): Option_vt(CaretMotion) =
+fn line_motion(cmd: Cmd):<1> Option_vt(CaretMotion) =
     if is_cmd(cmd, CMD_CARET_LINE_START) then
         Some_vt(move_by(StepTextStart))
     else if is_cmd(cmd, CMD_CARET_LINE_END) then
@@ -242,14 +244,14 @@ fun line_motion(cmd: Cmd): Option_vt(CaretMotion) =
 
 (* The clipboard and selection commands; anything else is what the key typed. A chord with Ctrl
    types nothing. *)
-fun edit_line_cmd{n:nat}(
+fn edit_line_cmd{n:nat}(
     b: &Buf >> Buf,
     sel: &LineSelection >> _,
     clip: &Buf >> Buf,
     cmd: Cmd,
     k: !KeyPress,
     text: !BufN(n)
-): EditResult =
+):<1> EditResult =
     if is_cmd(cmd, CMD_SELECT_ALL) then
         edit_select_all(b, sel)
     else if is_cmd(cmd, CMD_COPY) then
@@ -264,7 +266,7 @@ fun edit_line_cmd{n:nat}(
         edit_type(b, sel, text)
 
 (* The keys of the note's keymap: a delete key, a motion, else a command or typed text. *)
-fun edit_line_key{n:nat}(
+fn edit_line_key{n:nat}(
     b: &Buf >> Buf,
     sel: &LineSelection >> _,
     clip: &Buf >> Buf,
@@ -272,7 +274,7 @@ fun edit_line_key{n:nat}(
     arrows: LineArrows,
     k: !KeyPress,
     text: !BufN(n)
-): EditResult =
+):<1> EditResult =
     case+ cmd_caret_cut(cmd) of
     | ~Some_vt(step) => edit_cut_step(b, sel, step)
     | ~None_vt() =>
@@ -281,7 +283,7 @@ fun edit_line_key{n:nat}(
         | ~None_vt() => edit_line_cmd(b, sel, clip, cmd, k, text)
 
 (* A line has no line above or below: Up and Down only end the selection. *)
-fun key_leaves_line(k: !KeyPress): bool = key_press_is(k, KeyUp) orelse key_press_is(k, KeyDown)
+fn key_leaves_line(k: !KeyPress):<1> bool = key_press_is(k, KeyUp) orelse key_press_is(k, KeyDown)
 
 implement edit_line(b, sel, clip, km, arrows, k, text) = let
     val bare = not(key_press_ctrl(k))
@@ -301,7 +303,7 @@ fun paste_trim_end{m:nat}{s,e:nat | s <= e; e <= m; e <= SZ_MAX} .<e-s>. (
     p: !BufN(m),
     s: int(s),
     e: int(e)
-): [r:nat | s <= r; r <= e] int(r) =
+):<1> [r:nat | s <= r; r <= e] int(r) =
     if e <= s then
         e
     else if is_line_break(bufn_get(p, e - 1)) then
@@ -313,7 +315,7 @@ fun paste_trim_start{m:nat}{s,e:nat | s <= e; e <= m; e <= SZ_MAX} .<e-s>. (
     p: !BufN(m),
     s: int(s),
     e: int(e)
-): [r:nat | s <= r; r <= e] int(r) =
+):<1> [r:nat | s <= r; r <= e] int(r) =
     if s >= e then
         s
     else if is_line_break(bufn_get(p, s)) then
@@ -322,7 +324,11 @@ fun paste_trim_start{m:nat}{s,e:nat | s <= e; e <= m; e <= SZ_MAX} .<e-s>. (
         s
 
 (* Whether a CR at j is followed by a LF before e. *)
-fun crlf_at{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(p: !BufN(m), j: int(j), e: int(e)): bool =
+fn crlf_at{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(
+    p: !BufN(m),
+    j: int(j),
+    e: int(e)
+):<1> bool =
     if j + 1 < e then
         ieq(bufn_get(p, j), CHAR_CR) andalso ieq(bufn_get(p, j + 1), CHAR_LF)
     else
@@ -330,12 +336,12 @@ fun crlf_at{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(p: !BufN(m), j: int(j),
 
 (* One pasted byte at j < e: a line break becomes a space (CR LF one space: the CR is
    dropped), a kept byte is copied, any other control byte is dropped. *)
-fun push_pasted_byte{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(
+fn push_pasted_byte{m:nat}{j,e:nat | j < e; e <= m; e <= SZ_MAX}(
     b: &Buf >> Buf,
     p: !BufN(m),
     j: int(j),
     e: int(e)
-): void = let
+):<1> void = let
     val by = bufn_get(p, j)
     val crlf = crlf_at(p, j, e)
 in
@@ -354,7 +360,7 @@ fun push_pasted_run{m:nat}{j,e:nat | j <= e; e <= m; e <= SZ_MAX} .<e-j>. (
     p: !BufN(m),
     j: int(j),
     e: int(e)
-): void =
+):<1> void =
     if j >= e then
         ()
     else let

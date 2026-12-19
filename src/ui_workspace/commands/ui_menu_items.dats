@@ -33,7 +33,7 @@ implement is_sub_none(s) = ieq(sub_menu_code(s), 0)
 implement sub_menu_eq(a, b) = ieq(sub_menu_code(a), sub_menu_code(b))
 
 (* Codes: 0 none, 100+ wrap, 200+ prefix, 300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
-fun wrap_edit_code(e: WrapEdit): [r:nat | r <= 8] int(r) =
+fn wrap_edit_code(e: WrapEdit):<> [r:nat | r <= 8] int(r) =
     case+ e of
     | WrapWikiLink() => 0
     | WrapExtLink() => 1
@@ -45,7 +45,7 @@ fun wrap_edit_code(e: WrapEdit): [r:nat | r <= 8] int(r) =
     | WrapCodeBlock() => 7
     | WrapMathBlock() => 8
 
-fun prefix_edit_code(e: PrefixEdit): [r:nat | r <= 8] int(r) =
+fn prefix_edit_code(e: PrefixEdit):<> [r:nat | r <= 8] int(r) =
     case+ e of
     | PrefixBulletList() => 0
     | PrefixNumberList() => 1
@@ -57,13 +57,13 @@ fun prefix_edit_code(e: PrefixEdit): [r:nat | r <= 8] int(r) =
     | PrefixHeading5() => 7
     | PrefixHeading6() => 8
 
-fun insert_edit_code(e: InsertEdit): [r:nat | r <= 2] int(r) =
+fn insert_edit_code(e: InsertEdit):<> [r:nat | r <= 2] int(r) =
     case+ e of
     | InsertTable() => 0
     | InsertCallout() => 1
     | InsertHr() => 2
 
-fun clip_action_code(c: ClipAction): [r:nat | r <= 7] int(r) =
+fn clip_action_code(c: ClipAction):<> [r:nat | r <= 7] int(r) =
     case+ c of
     | ClipCut() => 0
     | ClipCopy() => 1
@@ -74,7 +74,7 @@ fun clip_action_code(c: ClipAction): [r:nat | r <= 7] int(r) =
     | ClipImgReveal() => 6
     | ClipImgRemove() => 7
 
-fun tree_action_code(t: TreeAction): [r:nat | r <= 4] int(r) =
+fn tree_action_code(t: TreeAction):<> [r:nat | r <= 4] int(r) =
     case+ t of
     | TreeActNewNote() => 0
     | TreeActNewDir() => 1
@@ -118,7 +118,7 @@ implement menu_sub_count(sub) =
     | SubParagraph() => 9
     | SubInsert() => 6
 
-fun edit_text_action(i: int): ContextAction =
+fn edit_text_action(i: int):<> ContextAction =
     case+ i of
     | 0 => CtxWrap(WrapWikiLink())
     | 1 => CtxWrap(WrapExtLink())
@@ -129,7 +129,7 @@ fun edit_text_action(i: int): ContextAction =
     | 9 => CtxClip(ClipSelectAll())
     | _ => CtxNone()
 
-fun tree_item_action(i: int): ContextAction =
+fn tree_item_action(i: int):<> ContextAction =
     case+ i of
     | 0 => CtxTree(TreeActNewNote())
     | 1 => CtxTree(TreeActNewDir())
@@ -171,7 +171,7 @@ implement menu_var_action(mv, idx) =
         else
             CtxNone()
 
-fun sub_para_action(i: int): ContextAction =
+fn sub_para_action(i: int):<> ContextAction =
     case+ i of
     | 0 => CtxPrefix(PrefixBulletList())
     | 1 => CtxPrefix(PrefixNumberList())
@@ -184,7 +184,7 @@ fun sub_para_action(i: int): ContextAction =
     | 8 => CtxPrefix(PrefixHeading6())
     | _ => CtxNone()
 
-fun sub_insert_action(i: int): ContextAction =
+fn sub_insert_action(i: int):<> ContextAction =
     case+ i of
     | 0 => CtxWrap(WrapFootnote())
     | 1 => CtxInsert(InsertTable())
@@ -228,7 +228,7 @@ implement menu_var_submenu(mv, idx) =
     | MenuVarTreeEmpty() => SubNone
     | MenuVarSort() => SubNone
 
-fun edit_text_label(i: int): string =
+fn edit_text_label(i: int):<> string =
     case+ i of
     | 0 => "Bağlantı ekle"
     | 1 => "Dış bağlantı ekle"
@@ -241,7 +241,7 @@ fun edit_text_label(i: int): string =
     | 8 => "Düz metin olarak yapıştır"
     | _ => "Tümünü seç"
 
-fun tree_item_label(i: int): string =
+fn tree_item_label(i: int):<1> string =
     if ieq(i, 0) then
         "Yeni not"
     else if ieq(i, 1) then
@@ -253,7 +253,7 @@ fun tree_item_label(i: int): string =
     else
         "Sil"
 
-fun sort_label(i: int): string =
+fn sort_label(i: int):<> string =
     case+ i of
     | 0 => "İsme göre sırala (A'dan Z'ye)"
     | 1 => "İsme göre sırala (Z'den A'ya)"
@@ -277,7 +277,7 @@ implement menu_var_label(mv, idx) =
     | MenuVarTreeEmpty() => if ieq(idx, 0) then "Yeni not" else "Yeni klasör"
     | MenuVarSort() => sort_label(idx)
 
-fun sub_para_label(i: int): string =
+fn sub_para_label(i: int):<> string =
     case+ i of
     | 0 => "Madde işaretli liste"
     | 1 => "Numaralı liste"
@@ -289,7 +289,7 @@ fun sub_para_label(i: int): string =
     | 7 => "Başlık 5"
     | _ => "Başlık 6"
 
-fun sub_insert_label(i: int): string =
+fn sub_insert_label(i: int):<> string =
     case+ i of
     | 0 => "Dipnot"
     | 1 => "Tablo"

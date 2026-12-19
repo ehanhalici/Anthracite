@@ -6,7 +6,7 @@ staload "core_render/render.sats"
 staload "data_font/resources/font.sats"
 staload "foundation/pixel.sats"
 
-fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind): void
+fun draw_prompt(f: !Font, r: !Rend, b: !Buf, sel: LineSelection, prompt: PromptKind):<1> void
 
 (* What Left and Right mean on a line: the text's order, where the caret is drawn by the width of
    the text before it, or the way they point, where it is drawn at its glyph (step_on_screen). *)
@@ -31,18 +31,22 @@ fun edit_line{n:nat}(
     arrows: LineArrows,
     k: !KeyPress,
     text: !BufN(n)
-): EditResult
+):<1> EditResult
 (* The clipboard text a paste brought, put in at the caret in place of the selection (the caret
    ends after it). A line holds one line:
    leading and trailing line breaks are dropped, each inner one (CR, LF or CR LF) becomes a
    space, other control bytes are dropped. EditNone when nothing is left to insert. *)
-fun edit_line_paste{n:nat}(b: &Buf >> Buf, sel: &LineSelection >> _, pasted: !BufN(n)): EditResult
+fun edit_line_paste{n:nat}(
+    b: &Buf >> Buf,
+    sel: &LineSelection >> _,
+    pasted: !BufN(n)
+):<1> EditResult
 (* The caret at the end of the text, nothing selected: a field that just took the keys. *)
-fun line_selection_end(b: !Buf): LineSelection
+fun line_selection_end(b: !Buf):<> LineSelection
 (* The caret and the other end of the selection within the text (ui_line_edit_draw's cursor and
    mark): an offset beyond the text reads as its end. *)
-fun edit_line_caret(b: !Buf, sel: LineSelection): [c:nat] int(c)
-fun edit_line_mark(b: !Buf, sel: LineSelection): [m:nat] int(m)
+fun edit_line_caret(b: !Buf, sel: LineSelection):<> [c:nat] int(c)
+fun edit_line_mark(b: !Buf, sel: LineSelection):<> [m:nat] int(m)
 
 datatype TextItem =
       TextCut
@@ -134,31 +138,31 @@ datavtype ContextAction =
 
 (* Total, injective numbering of ContextAction (equality and tests): 0 none, 100+ wrap, 200+ prefix,
    300+ insert, 400+ clip, 500+ tree, 600+ sort. *)
-fun context_action_code(a: !ContextAction): [r:nat | r <= 605] int(r)
-fun context_action_free(a: ContextAction): void
-fun sub_menu_code(s: SubmenuL1): [r:nat | r <= 3] int(r)
+fun context_action_code(a: !ContextAction):<> [r:nat | r <= 605] int(r)
+fun context_action_free(a: ContextAction):<> void
+fun sub_menu_code(s: SubmenuL1):<> [r:nat | r <= 3] int(r)
 
-fun tree_row(t: TreeItem): [r:nat | r <= 3] int(r)
+fun tree_row(t: TreeItem):<> [r:nat | r <= 3] int(r)
 
-fun is_sub_none(s: SubmenuL1): bool
-fun sub_menu_eq(a: SubmenuL1, b: SubmenuL1): bool
-fun menu_var_count(mv: MenuVariant): [n:nat | n <= 10] int(n)
-fun menu_sub_count(sub: SubmenuL1): [n:nat | n <= 9] int(n)
+fun is_sub_none(s: SubmenuL1):<1> bool
+fun sub_menu_eq(a: SubmenuL1, b: SubmenuL1):<1> bool
+fun menu_var_count(mv: MenuVariant):<> [n:nat | n <= 10] int(n)
+fun menu_sub_count(sub: SubmenuL1):<> [n:nat | n <= 9] int(n)
 (* Pixel offset of row idx from the menu top (separators included); a row past the tenth, which
    no menu has, reads as the tenth. *)
-fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)): [y:nat | y <= 366] int(y)
-fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)): [y:nat | y <= 366] int(y)
-fun menu_var_height(mv: MenuVariant): [h:nat | h <= 400] int(h)
-fun menu_sub_height(sub: SubmenuL1): [h:nat | h <= 400] int(h)
-fun menu_var_action(mv: MenuVariant, idx: int): ContextAction
-fun menu_sub_action(sub: SubmenuL1, idx: int): ContextAction
-fun menu_var_submenu(mv: MenuVariant, idx: int): SubmenuL1
-fun menu_var_label(mv: MenuVariant, idx: int): string
-fun menu_sub_label(sub: SubmenuL1, idx: int): string
+fun menu_var_row_y{i:nat}(mv: MenuVariant, idx: int(i)):<1> [y:nat | y <= 366] int(y)
+fun menu_sub_row_y{i:nat}(sub: SubmenuL1, idx: int(i)):<1> [y:nat | y <= 366] int(y)
+fun menu_var_height(mv: MenuVariant):<1> [h:nat | h <= 400] int(h)
+fun menu_sub_height(sub: SubmenuL1):<1> [h:nat | h <= 400] int(h)
+fun menu_var_action(mv: MenuVariant, idx: int):<1> ContextAction
+fun menu_sub_action(sub: SubmenuL1, idx: int):<1> ContextAction
+fun menu_var_submenu(mv: MenuVariant, idx: int):<1> SubmenuL1
+fun menu_var_label(mv: MenuVariant, idx: int):<1> string
+fun menu_sub_label(sub: SubmenuL1, idx: int):<1> string
 (* The root row that opens sub, or ~1 when no row of mv opens it. *)
-fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1): [r:int | r >= ~1; r <= 4] int(r)
-fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant): PxSumNat
-fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1): PxSumNat
+fun menu_var_row_for_sub(mv: MenuVariant, sub: SubmenuL1):<> [r:int | r >= ~1; r <= 4] int(r)
+fun menu_var_measure_width(f: !Font, r: !Rend, mv: MenuVariant):<1> PxSumNat
+fun menu_sub_measure_width(f: !Font, r: !Rend, sub: SubmenuL1):<1> PxSumNat
 (* The root row under (x, y), or ~1 when the point is outside the menu rows. *)
 fun menu_hit_root(
     mv: MenuVariant,
@@ -167,7 +171,7 @@ fun menu_hit_root(
     mw: PxSumNat,
     x: int,
     y: int
-): [r:int | r >= ~1; r <= 9] int(r)
+):<1> [r:int | r >= ~1; r <= 9] int(r)
 (* The submenu row under (x, y), or ~1 when the point is outside the submenu rows. *)
 fun menu_hit_sub(
     sub: SubmenuL1,
@@ -176,7 +180,7 @@ fun menu_hit_sub(
     sw: PxSumNat,
     x: int,
     y: int
-): [r:int | r >= ~1; r <= 8] int(r)
+):<1> [r:int | r >= ~1; r <= 8] int(r)
 (* The submenu beside the root menu, kept inside a window of w by h like the root menu. *)
 fun menu_sub_pos(
     mv: MenuVariant,
@@ -190,7 +194,7 @@ fun menu_sub_pos(
     sx: &Px >> Px,
     sy: &PxSum >> PxSum,
     sw: &PxSumNat >> PxSumNat
-): void
+):<1> void
 (* A root menu of width mw kept inside a window of w by h (h a page height, see last_h): x at most
    PX_MAX, y at most the height. *)
 fun menu_clamp_root(
@@ -200,10 +204,10 @@ fun menu_clamp_root(
     mw: PxSumNat,
     w: PxPos,
     h: PxSumPos
-): void
+):<1> void
 (* A root menu's width in a window of width w: the measured width, at most w - 8 (and 40). *)
-fun menu_fit_width(w: PxPos, measured: PxSumNat): PxSumNat
-fun menu_compute_width(f: !Font, r: !Rend): PxSumNat
+fun menu_fit_width(w: PxPos, measured: PxSumNat):<> PxSumNat
+fun menu_compute_width(f: !Font, r: !Rend):<1> PxSumNat
 (* checked: the root row carrying the check mark (the sort menu's current order), ~1 none. *)
 fun draw_menu_v2(
     f: !Font,
@@ -219,4 +223,4 @@ fun draw_menu_v2(
     hx: int,
     hy: int,
     checked: int
-): void
+):<1> void
