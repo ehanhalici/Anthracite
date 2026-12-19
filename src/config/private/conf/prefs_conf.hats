@@ -1,6 +1,6 @@
 (* Global cross-vault PC preferences, <config_dir>/config.json: every field is optional. *)
 
-fun append_choice(json: &Buf >> Buf, key: string, v: int): void = let
+fn append_choice(json: &Buf >> Buf, key: string, v: int):<1> void = let
     val () = buffer_append_string(json, ",\n  ")
     val () = buffer_append_string(json, key)
     val () = buffer_append_string(json, ": ")
@@ -12,7 +12,7 @@ fun append_run_prefs{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     json: &Buf >> Buf,
     run: RunPrefs,
     i: int(k)
-): void =
+):<1> void =
     if i >= OPT_COUNT then
         ()
     else let
@@ -22,14 +22,14 @@ fun append_run_prefs{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
         append_run_prefs(json, run, i + 1)
     end
 
-fun build_prefs_json(
+fn build_prefs_json(
     json: &Buf >> Buf,
     font_px: int,
     doc_font_px: int,
     sidew: int,
     sort: TreeSort,
     run: RunPrefs
-): void = let
+):<1> void = let
     val () = buffer_clear(json)
     val () = buffer_append_string(json, "{\n  \"font_px\": ")
     val () = buffer_append_integer(json, font_px)
@@ -53,14 +53,14 @@ end
 
 (* One choice of the settings window: absent keeps the default; not a number, malformed or
    outside its range is recorded and keeps it too. *)
-fun prefs_choice{n,k:nat | k <= SZ_MAX}(
+fn prefs_choice{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
     o: Opt,
     run: RunPrefs,
     rj: &ConfRejectList >> ConfRejectList
-): RunPrefs =
+):<1> RunPrefs =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) =>
         if ige(v, opt_min(o)) andalso ile(v, opt_max(o)) then
@@ -81,7 +81,7 @@ fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
     i: int(k),
     run: RunPrefs,
     rj: &ConfRejectList >> ConfRejectList
-): RunPrefs =
+):<1> RunPrefs =
     if i >= OPT_COUNT then
         run
     else let
@@ -94,7 +94,7 @@ fun prefs_choices{n:nat}{k:nat | k <= OPT_COUNT} .<OPT_COUNT-k>. (
 
 implement prefs_run(b, rj) = prefs_choices(b, 0, run_prefs_default(), rj)
 
-fun rejected_tree_sort(rj: &ConfRejectList >> ConfRejectList, why: ConfReason): TreeSort = let
+fn rejected_tree_sort(rj: &ConfRejectList >> ConfRejectList, why: ConfReason):<!wrt> TreeSort = let
     val () = reject_push(rj, "config.prefs.tree_sort", why, "prefs_tree_sort_name")
 in
     SortNameAsc
@@ -114,14 +114,14 @@ implement prefs_tree_sort(b, rj) =
         end
 
 (* An absent size leaves the session's; an invalid one takes session_fallback_font_px. *)
-fun prefs_px{n,k:nat | k <= SZ_MAX}(
+fn prefs_px{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
     kind: string,
     fallback: string,
     rj: &ConfRejectList >> ConfRejectList
-): Option_vt(FontPx) =
+):<1> Option_vt(FontPx) =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) => Some_vt(px_value(v, rj, kind, fallback, session_fallback_font_px()))
     | ~IntBad(why) =>
@@ -131,7 +131,7 @@ fun prefs_px{n,k:nat | k <= SZ_MAX}(
             Some_vt(rejected_px(rj, kind, why, fallback, session_fallback_font_px()))
 
 (* An absent or invalid document size follows the editor size (session_with_prefs). *)
-fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(FontPx) =
+fn prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Option_vt(FontPx) =
     case+ int_field(b, KEY_DOC_FONT_PX, KEY_DOC_FONT_PX_LEN) of
     | ~IntAt(v) => px_checked(v, rj, "config.prefs.doc_font_px", "session_fallback_doc_font_px")
     | ~IntBad(why) => let
@@ -142,7 +142,7 @@ fun prefs_doc_px{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Opt
         end
 
 (* An invalid width leaves the session's width (prefs_keep_sidew). *)
-fun prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Option_vt(SideW) =
+fn prefs_sidew{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Option_vt(SideW) =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
     | ~IntAt(v) => sidew_checked(v, rj, "config.prefs.sidew", "prefs_keep_sidew")
     | ~IntBad(why) => let
@@ -166,12 +166,12 @@ in
     PrefsOf(px, dpx, sw)
 end
 
-fun px_or(o: Option_vt(FontPx), d: FontPx): FontPx =
+fn px_or(o: Option_vt(FontPx), d: FontPx):<> FontPx =
     case+ o of
       ~Some_vt(v) => v
     | ~None_vt() => d
 
-fun sidew_or(o: Option_vt(SideW), d: SideW): SideW =
+fn sidew_or(o: Option_vt(SideW), d: SideW):<> SideW =
     case+ o of
       ~Some_vt(v) => v
     | ~None_vt() => d

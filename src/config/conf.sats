@@ -34,14 +34,14 @@ datatype TabPane =
       PaneLeft
     | PaneRight
 
-fun tab_pane_code(p: TabPane): [c:nat | c <= 1] int(c)
+fun tab_pane_code(p: TabPane):<> [c:nat | c <= 1] int(c)
 
 (* The saved tabs, in order: path, scroll, pane. *)
 datavtype SessionTabs(int) =
     | STabsNil(0) of ()
     | {n:nat} STabsCons(n + 1) of (Buf, TabScroll, TabPane, SessionTabs(n))
 
-fun session_tabs_free{n:nat}(ts: SessionTabs(n)): void
+fun session_tabs_free{n:nat}(ts: SessionTabs(n)):<1> void
 
 (* A session of n saved tabs. The fields, in order:
    font_px, doc_font_px, viewmode, split, side_open, sidew, active, righti (each an index
@@ -61,7 +61,7 @@ datavtype Session =
           Buf
       )
 
-fun session_free(s: Session): void
+fun session_free(s: Session):<1> void
 
 (* ---- Rejections -------------------------------------------------------------
 
@@ -81,7 +81,7 @@ datavtype ConfRejects(int) =
 
 vtypedef ConfRejectList = [n:nat] ConfRejects(n)
 
-fun conf_rejects_free(r: ConfRejectList): void
+fun conf_rejects_free(r: ConfRejectList):<> void
 
 (* The named fallbacks (session_fallback_<field>):
    font_px      18 (the default editor size)
@@ -96,26 +96,26 @@ fun conf_rejects_free(r: ConfRejectList): void
    pane         PaneLeft
    tab          the entry is skipped (its path is not a closed string)
    A "font_path" key left by an earlier version is not read: the face is not a setting. *)
-fun session_fallback_font_px(): FontPx
-fun session_fallback_doc_font_px(editor: FontPx): FontPx
-fun session_fallback_viewmode(): ViewMode
-fun session_fallback_split(): bool
-fun session_fallback_side_open(): bool
-fun session_fallback_sidew(): SideW
-fun session_fallback_active{n:pos}(n: int(n), v: int): natLt(n)
-fun session_fallback_scroll(): TabScroll
-fun session_fallback_pane(): TabPane
+fun session_fallback_font_px():<> FontPx
+fun session_fallback_doc_font_px(editor: FontPx):<> FontPx
+fun session_fallback_viewmode():<> ViewMode
+fun session_fallback_split():<> bool
+fun session_fallback_side_open():<> bool
+fun session_fallback_sidew():<> SideW
+fun session_fallback_active{n:pos}(n: int(n), v: int):<1> natLt(n)
+fun session_fallback_scroll():<> TabScroll
+fun session_fallback_pane():<> TabPane
 
 (* ---- session.json ---------------------------------------------------------- *)
 
 (* The session in b; every invalid field is recorded in rj and takes its fallback. *)
-fun config_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Session
+fun config_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Session
 (* The session of a vault without session.json (a new vault): no tab, the defaults,
    a sidebar of 240 pixels. *)
-fun session_missing(): Session
+fun session_missing():<1> Session
 (* The session before any vault is chosen (the vault picker): a sidebar of
    UI_SIDEBAR_WIDTH pixels. *)
-fun session_none(): Session
+fun session_none():<1> Session
 
 fun conf_session_json(
     font_px: int,
@@ -129,7 +129,7 @@ fun conf_session_json(
     tab_pane: !Buf,
     open_dirs: !Buf,
     ts: !Tabs
-): Buf
+):<1> Buf
 
 (* ---- config.json (preferences of every vault) --------------------------------
 
@@ -142,22 +142,28 @@ fun conf_session_json(
 datavtype Prefs =
     PrefsOf of (Option_vt(FontPx), Option_vt(FontPx), Option_vt(SideW))
 
-fun prefs_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): Prefs
+fun prefs_parse{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> Prefs
 (* The preferences over the session; without doc_font_px the document size follows the
    editor size. *)
-fun session_with_prefs(s: Session, p: Prefs): Session
-fun conf_prefs_json(font_px: int, doc_font_px: int, sidew: int, sort: TreeSort, run: RunPrefs): Buf
+fun session_with_prefs(s: Session, p: Prefs):<> Session
+fun conf_prefs_json(
+    font_px: int,
+    doc_font_px: int,
+    sidew: int,
+    sort: TreeSort,
+    run: RunPrefs
+):<1> Buf
 (* The file tree's order in config.json (tree_sort, a code 0..5): absent is SortNameAsc, an
    invalid one is recorded in rj and takes the same (prefs_tree_sort_name). *)
-fun prefs_tree_sort{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): TreeSort
+fun prefs_tree_sort{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> TreeSort
 (* The settings window's choices in config.json: an absent field takes run_prefs_default's,
    an invalid one is recorded in rj and takes the same (prefs_run_default). *)
-fun prefs_run{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): RunPrefs
+fun prefs_run{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> RunPrefs
 
 (* ---- vaults.json ------------------------------------------------------------- *)
 
 (* The active vault path into dst (false when there is none). *)
-fun conf_active_vault{n:nat}(b: !BufN(n), dst: &Buf >> Buf): bool
+fun conf_active_vault{n:nat}(b: !BufN(n), dst: &Buf >> Buf):<1> bool
 (* The vaults into paths/names, their [offset, length] records into meta, cnt of them. *)
 fun conf_vaults{n:nat}(
     b: !BufN(n),
@@ -165,12 +171,12 @@ fun conf_vaults{n:nat}(
     names: &Buf >> Buf,
     meta: &Buf >> Buf,
     cnt: &int >> int
-): void
+):<1> void
 (* The session directory name of vault (v_0 when it is not listed) appended to dst. *)
-fun conf_vault_dir_name{n:nat}(b: !BufN(n), vault: string, dst: &Buf >> Buf): void
+fun conf_vault_dir_name{n:nat}(b: !BufN(n), vault: string, dst: &Buf >> Buf):<1> void
 (* vaults.json with vault active and listed (appended when it is new); None_vt for a
    broken vault table (logged), which is then not rewritten. *)
-fun conf_vaults_json{n:nat}(b: !BufN(n), vault: string): Option_vt(Buf)
+fun conf_vaults_json{n:nat}(b: !BufN(n), vault: string):<1> Option_vt(Buf)
 
 (* ---- keybindings.json ------------------------------------------------------- *)
 
@@ -180,4 +186,4 @@ fun conf_keybindings_apply{n:nat}(
     b: !BufN(n),
     km: &Keymap >> Keymap,
     rj: &ConfRejectList >> ConfRejectList
-): void
+):<1> void

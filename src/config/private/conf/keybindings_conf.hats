@@ -4,16 +4,16 @@ macdef KEY_BIND_CMD = "\"command\""
 
 #define KEY_BIND_CMD_LEN 9
 
-fun binding_skipped(rj: &ConfRejectList >> ConfRejectList): void =
+fn binding_skipped(rj: &ConfRejectList >> ConfRejectList):<!wrt> void =
     reject_push(rj, "config.keybinding", ConfMalformed(), "keybinding_skipped")
 
 (* One binding read from the file: a proven key sequence and a known command, or "unbind". *)
-fun apply_parsed_keybinding(
+fn apply_parsed_keybinding(
     kbuf: !Buf,
     cbuf: !Buf,
     km: &Keymap >> Keymap,
     rj: &ConfRejectList >> ConfRejectList
-): void =
+):<1> void =
     case+ keymap_parse_sequence(kbuf, 0, buf_len(kbuf)) of
     | ~None_vt() => binding_skipped(rj)
     | ~Some_vt(seq) =>
@@ -30,12 +30,12 @@ fun apply_parsed_keybinding(
                 reject_push(rj, "config.keybinding", ConfOutOfRange(), "keymap_full")
         end
 
-fun extract_cmd_before{n,kp,rb:nat}(
+fn extract_cmd_before{n,kp,rb:nat}(
     content: !BufN(n),
     kpos: int(kp),
     rbrace: int(rb),
     cbuf: &Buf >> Buf
-): bool = let
+):<1> bool = let
     val cpos = find_substr(content, KEY_BIND_CMD, KEY_BIND_CMD_LEN, kpos)
 in
     if cpos < 0 then
@@ -52,13 +52,13 @@ datatype BindingRead =
     | BindingUnreadable
 
 (* The two buffers are the binding's own: they are freed here. *)
-fun finish_binding(
+fn finish_binding(
     read: BindingRead,
     kbuf: Buf,
     cbuf: Buf,
     km: &Keymap >> Keymap,
     rj: &ConfRejectList >> ConfRejectList
-): void = let
+):<1> void = let
     val () =
         case+ read of
         | BindingRead() => apply_parsed_keybinding(kbuf, cbuf, km, rj)
@@ -68,13 +68,13 @@ in
     buf_free(cbuf)
 end
 
-fun parse_one_keybinding{n,kp,rb:nat | kp + KEY_BIND_KEY_LEN <= SZ_MAX}(
+fn parse_one_keybinding{n,kp,rb:nat | kp + KEY_BIND_KEY_LEN <= SZ_MAX}(
     content: !BufN(n),
     kpos: int(kp),
     rbrace: int(rb),
     km: &Keymap >> Keymap,
     rj: &ConfRejectList >> ConfRejectList
-): void = let
+):<1> void = let
     var kbuf = buf_make(BUF_SZ_NAME)
     var cbuf = buf_make(BUF_SZ_NAME)
     val ok_k = extract_str_after(content, kpos + KEY_BIND_KEY_LEN, kbuf)
@@ -96,7 +96,7 @@ fun parse_keybindings_left{n,k,c:nat} .<k>. (
     cursor: int(c),
     km: &Keymap >> Keymap,
     rj: &ConfRejectList >> ConfRejectList
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

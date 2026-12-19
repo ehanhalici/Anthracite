@@ -8,7 +8,7 @@ fun match_n{n,m,p,i,k:nat | p + k <= m; m <= n; m <= SZ_MAX; i <= k} .<k-i>. (
     s: string,
     i: int(i),
     k: int(k)
-): bool =
+):<1> bool =
     if i < k then (
         if ieq(bufn_get(b, p + i), c_str_byte(s, i)) then
             match_n(b, m, p, s, i + 1, k)
@@ -24,7 +24,7 @@ fun search_n{n,m,p,sl:nat | p <= m; m <= n; m <= SZ_MAX; sl <= SZ_MAX} .<m-p>. (
     p: int(p),
     sl: int(sl),
     s: string
-): [r:int | ~1 <= r; r + sl <= SZ_MAX] int(r) =
+):<1> [r:int | ~1 <= r; r + sl <= SZ_MAX] int(r) =
     if p + sl < m then (
         if match_n(b, m, p, s, 0, sl) then
             p
@@ -35,12 +35,12 @@ fun search_n{n,m,p,sl:nat | p <= m; m <= n; m <= SZ_MAX; sl <= SZ_MAX} .<m-p>. (
 
 (* The position of s (klen bytes) at or after from_i, or ~1 when it is not there. A hit leaves
    at least one byte after the key, so the position past the key is a position of the text. *)
-fun find_substr{n,k,f:nat | k <= SZ_MAX}(
+fn find_substr{n,k,f:nat | k <= SZ_MAX}(
     b: !BufN(n),
     s: string,
     klen: int(k),
     from_i: int(f)
-): [r:int | ~1 <= r; r + k <= SZ_MAX] int(r) = let
+):<1> [r:int | ~1 <= r; r + k <= SZ_MAX] int(r) = let
     val m = bufn_len(b)
 in
     if from_i <= m then
@@ -54,7 +54,7 @@ fun key_len_upto{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
     s: string,
     c: int(c),
     i: int(i)
-): [k:nat | i <= k; k <= c] int(k) =
+):<1> [k:nat | i <= k; k <= c] int(k) =
     if i >= c then
         i
     else if ieq(c_str_byte(s, i), 0) then
@@ -67,7 +67,7 @@ fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     e: int(e),
     i: int(i),
     ch: int
-): [q:nat | i <= q; q <= e] int(q) =
+):<1> [q:nat | i <= q; q <= e] int(q) =
     if i < e then (
         if ieq(bufn_get(b, i), ch) then
             i
@@ -77,19 +77,19 @@ fun scan_char{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
         i
 
 (* The first ch at or after p, the end of the text when there is none; a p past the text stays. *)
-fun skip_to_char{n,p:nat}(b: !BufN(n), p: int(p), ch: int): [q:nat | p <= q] int(q) = let
+fn skip_to_char{n,p:nat}(b: !BufN(n), p: int(p), ch: int):<1> [q:nat | p <= q] int(q) = let
     val m = bufn_len(b)
 in
     if p <= m then scan_char(b, m, p, ch) else p
 end
 
-fun space_char(c: int): bool = ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
+fn space_char(c: int):<1> bool = ieq(c, CHAR_SPACE) orelse ieq(c, CHAR_TAB) orelse ieq(c, CHAR_LF)
 
 fun scan_space{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     b: !BufN(n),
     e: int(e),
     i: int(i)
-): [q:nat | i <= q; q <= e] int(q) =
+):<1> [q:nat | i <= q; q <= e] int(q) =
     if i >= e then
         i
     else if space_char(bufn_get(b, i)) then
@@ -106,7 +106,7 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
     e: int(e),
     i: int(i),
     acc: [a:nat | a <= I32_MAX] int(a)
-): [v:int | ~1 <= v; v <= I32_MAX] int(v) =
+):<> [v:int | ~1 <= v; v <= I32_MAX] int(v) =
     if i >= e then
         acc
     else let
@@ -128,7 +128,7 @@ fun scan_digits{n,e,i:nat | i <= e; e <= n; e <= SZ_MAX} .<e-i>. (
         end
     end
 
-fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): bool =
+fn digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)):<1> bool =
     if i < m then (let
         val c = bufn_get(b, i)
     in
@@ -136,7 +136,7 @@ fun digit_at{n,m,i:nat | i <= m; m <= n}(b: !BufN(n), m: int(m), i: int(i)): boo
     end) else
         false
 
-fun past_colon{m,c:nat | c <= m; m <= SZ_MAX}(m: int(m), c: int(c)): [q:nat | q <= m] int(q) =
+fn past_colon{m,c:nat | c <= m; m <= SZ_MAX}(m: int(m), c: int(c)):<> [q:nat | q <= m] int(q) =
     if c < m then c + 1 else c
 
 (* A number field: its value, absent, or why it cannot be read. *)
@@ -144,11 +144,11 @@ datavtype ConfInt =
       IntAt of (I32)
     | IntBad of (ConfReason)
 
-fun signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
+fn signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
     b: !BufN(n),
     m: int(m),
     start: int(s)
-): ConfInt =
+):<1> ConfInt =
     if start < m then (let
         val neg = ieq(bufn_get(b, start), CHAR_MINUS)
         val first = (if neg then start + 1 else start): [f:nat | f <= m] int(f)
@@ -167,7 +167,7 @@ fun signed_at{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
         IntBad(ConfAbsent())
 
 (* The number after the colon that follows pos (the end of a key). *)
-fun int_after{n,p:nat}(b: !BufN(n), p: int(p)): ConfInt = let
+fn int_after{n,p:nat}(b: !BufN(n), p: int(p)):<1> ConfInt = let
     val m = bufn_len(b)
 in
     if p <= m then
@@ -177,12 +177,12 @@ in
 end
 
 (* The number of the key from the position from on. *)
-fun int_field_from{n,k,f:nat | k <= SZ_MAX}(
+fn int_field_from{n,k,f:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
     from: int(f)
-): ConfInt = let
+):<1> ConfInt = let
     val pos = find_substr(b, key, klen, from)
 in
     if pos < 0 then
@@ -192,13 +192,13 @@ in
 end
 
 (* The number of the first key in [from, before): a key at or past before is absent. *)
-fun int_field_in{n,k,f,w:nat | k <= SZ_MAX}(
+fn int_field_in{n,k,f,w:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
     from: int(f),
     before: int(w)
-): ConfInt = let
+):<1> ConfInt = let
     val pos = find_substr(b, key, klen, from)
 in
     if pos < 0 then
@@ -209,7 +209,7 @@ in
         int_after(b, pos + klen)
 end
 
-fun int_field{n,k:nat | k <= SZ_MAX}(b: !BufN(n), key: string, klen: int(k)): ConfInt =
+fn int_field{n,k:nat | k <= SZ_MAX}(b: !BufN(n), key: string, klen: int(k)):<1> ConfInt =
     int_field_from(b, key, klen, 0)
 
 (* Appends one rejection at the end, so the log keeps the order of the file. *)
@@ -218,7 +218,7 @@ fun reject_push_in{n:nat} .<n>. (
     kind: string,
     why: ConfReason,
     fallback: string
-): void =
+):<!wrt> void =
     case+ rj of
     | ~ConfRejectsNil() => rj := ConfRejectsCons(kind, why, fallback, ConfRejectsNil())
     | @ConfRejectsCons(k, w, f, rest) => let
@@ -228,14 +228,14 @@ fun reject_push_in{n:nat} .<n>. (
             ()
         end
 
-fun reject_push(
+fn reject_push(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     why: ConfReason,
     fallback: string
-): void = reject_push_in(rj, kind, why, fallback)
+):<!wrt> void = reject_push_in(rj, kind, why, fallback)
 
-fun rejects_free{n:nat} .<n>. (r: ConfRejects(n)): void =
+fun rejects_free{n:nat} .<n>. (r: ConfRejects(n)):<> void =
     case+ r of
     | ~ConfRejectsNil() => ()
     | ~ConfRejectsCons(k, w, f, rest) => rejects_free(rest)
@@ -247,7 +247,7 @@ fun push_range{n,i,j:nat | i <= j; j <= n; j <= SZ_MAX} .<j-i>. (
     src: !BufN(n),
     i: int(i),
     j: int(j)
-): void =
+):<1> void =
     if i < j then let
         val () = buf_push(dst, bufn_get(src, i))
     in
@@ -255,12 +255,12 @@ fun push_range{n,i,j:nat | i <= j; j <= n; j <= SZ_MAX} .<j-i>. (
     end else
         ()
 
-fun string_from{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
+fn string_from{n,m,s:nat | s <= m; m <= n; m <= SZ_MAX}(
     b: !BufN(n),
     m: int(m),
     start: int(s),
     dst: &Buf >> Buf
-): bool = let
+):<1> bool = let
     val stop = scan_char(b, m, start, CHAR_QUOTE)
 in
     if stop >= m then
@@ -273,7 +273,7 @@ in
     end
 end
 
-fun extract_str_after{n,p:nat}(b: !BufN(n), pos: int(p), dst: &Buf >> Buf): bool = let
+fn extract_str_after{n,p:nat}(b: !BufN(n), pos: int(p), dst: &Buf >> Buf):<1> bool = let
     val m = bufn_len(b)
 in
     if pos <= m then let

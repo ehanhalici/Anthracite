@@ -23,13 +23,13 @@ implement session_fallback_scroll() = 0LL
 
 implement session_fallback_pane() = PaneLeft()
 
-fun rejected_px(
+fn rejected_px(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     why: ConfReason,
     fallback: string,
     fb: FontPx
-): FontPx = let
+):<!wrt> FontPx = let
     val () = reject_push(rj, kind, why, fallback)
 in
     fb
@@ -90,7 +90,7 @@ fn px_value{v:int}(
     | ~Some_vt(px) => px
     | ~None_vt() => fb
 
-fun px_field{n,k:nat | k <= SZ_MAX}(
+fn px_field{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
@@ -98,25 +98,25 @@ fun px_field{n,k:nat | k <= SZ_MAX}(
     fallback: string,
     fb: FontPx,
     rj: &ConfRejectList >> ConfRejectList
-): FontPx =
+):<1> FontPx =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) => px_value(v, rj, kind, fallback, fb)
     | ~IntBad(why) => rejected_px(rj, kind, why, fallback, fb)
 
-fun rejected_flag(
+fn rejected_flag(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     why: ConfReason,
     fallback: string,
     fb: bool
-): bool = let
+):<!wrt> bool = let
     val () = reject_push(rj, kind, why, fallback)
 in
     fb
 end
 
 (* A switch saved as 0 or 1. *)
-fun flag_field{n,k:nat | k <= SZ_MAX}(
+fn flag_field{n,k:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
@@ -124,7 +124,7 @@ fun flag_field{n,k:nat | k <= SZ_MAX}(
     fallback: string,
     fb: bool,
     rj: &ConfRejectList >> ConfRejectList
-): bool =
+):<1> bool =
     case+ int_field(b, key, klen) of
     | ~IntAt(v) =>
         if ieq(v, 0) then
@@ -135,7 +135,7 @@ fun flag_field{n,k:nat | k <= SZ_MAX}(
             rejected_flag(rj, kind, ConfOutOfRange(), fallback, fb)
     | ~IntBad(why) => rejected_flag(rj, kind, why, fallback, fb)
 
-fun viewmode_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): ViewMode = let
+fn viewmode_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> ViewMode = let
     val read = flag_field(
         b,
         KEY_VIEWMODE,
@@ -174,42 +174,42 @@ fn sidew_checked{v:int}(
     ) else
         sidew_refused(rj, kind, fallback)
 
-fun rejected_sidew(
+fn rejected_sidew(
     rj: &ConfRejectList >> ConfRejectList,
     kind: string,
     why: ConfReason,
     fallback: string
-): SideW = let
+):<!wrt> SideW = let
     val () = reject_push(rj, kind, why, fallback)
 in
     session_fallback_sidew()
 end
 
-fun sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string): SideW =
+fn sidew_value{v:int}(v: int(v), rj: &ConfRejectList >> ConfRejectList, kind: string):<1> SideW =
     case+ sidew_checked(v, rj, kind, "session_fallback_sidew") of
     | ~Some_vt(w) => w
     | ~None_vt() => session_fallback_sidew()
 
-fun sidew_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList): SideW =
+fn sidew_field{n:nat}(b: !BufN(n), rj: &ConfRejectList >> ConfRejectList):<1> SideW =
     case+ int_field(b, KEY_SIDEBAR_WIDTH, KEY_SIDEBAR_WIDTH_LEN) of
     | ~IntAt(v) => sidew_value(v, rj, "config.sidew")
     | ~IntBad(why) => rejected_sidew(rj, "config.sidew", why, "session_fallback_sidew")
 
 (* A tab index outside the c saved tabs takes the nearest one (session_fallback_active). *)
-fun tab_index_nearest{c:pos}(
+fn tab_index_nearest{c:pos}(
     kind: string,
     fallback: string,
     c: int(c),
     v: int,
     rj: &ConfRejectList >> ConfRejectList
-): Option_vt(natLt(c)) = let
+):<1> Option_vt(natLt(c)) = let
     val () = reject_push(rj, kind, ConfOutOfRange(), fallback)
 in
     Some_vt(session_fallback_active(c, v))
 end
 
 (* A saved tab index, checked against the c saved tabs (none to check without a tab). *)
-fun tab_index_field{n,k,c:nat | k <= SZ_MAX}(
+fn tab_index_field{n,k,c:nat | k <= SZ_MAX}(
     b: !BufN(n),
     key: string,
     klen: int(k),
@@ -217,7 +217,7 @@ fun tab_index_field{n,k,c:nat | k <= SZ_MAX}(
     fallback: string,
     c: int(c),
     rj: &ConfRejectList >> ConfRejectList
-): Option_vt(natLt(c)) =
+):<1> Option_vt(natLt(c)) =
     if c > 0 then (
         case+ int_field(b, key, klen) of
         | ~IntAt(v) =>
@@ -238,12 +238,12 @@ fun tab_index_field{n,k,c:nat | k <= SZ_MAX}(
 
 (* ---- The saved tabs ---- *)
 
-fun tab_scroll_in{n,f,w:nat}(
+fn tab_scroll_in{n,f,w:nat}(
     b: !BufN(n),
     from: int(f),
     before: int(w),
     rj: &ConfRejectList >> ConfRejectList
-): TabScroll =
+):<1> TabScroll =
     case+ int_field_in(b, KEY_SCROLL, KEY_SCROLL_LEN, from, before) of
     | ~IntAt(v) => let
             val s = llint_of_int(v)
@@ -263,12 +263,12 @@ fun tab_scroll_in{n,f,w:nat}(
             session_fallback_scroll()
         end
 
-fun tab_pane_in{n,f,w:nat}(
+fn tab_pane_in{n,f,w:nat}(
     b: !BufN(n),
     from: int(f),
     before: int(w),
     rj: &ConfRejectList >> ConfRejectList
-): TabPane =
+):<1> TabPane =
     case+ int_field_in(b, KEY_PANE, KEY_PANE_LEN, from, before) of
     | ~IntAt(v) =>
         if ieq(v, 0) then
@@ -286,12 +286,12 @@ fun tab_pane_in{n,f,w:nat}(
             session_fallback_pane()
         end
 
-fun stabs_rev{a,c:nat} .<a>. (xs: SessionTabs(a), acc: SessionTabs(c)): SessionTabs(a + c) =
+fun stabs_rev{a,c:nat} .<a>. (xs: SessionTabs(a), acc: SessionTabs(c)):<> SessionTabs(a + c) =
     case+ xs of
     | ~STabsNil() => acc
     | ~STabsCons(p, sc, pn, rest) => stabs_rev(rest, STabsCons(p, sc, pn, acc))
 
-fun stabs_free{n:nat} .<n>. (ts: SessionTabs(n)): void =
+fun stabs_free{n:nat} .<n>. (ts: SessionTabs(n)):<1> void =
     case+ ts of
     | ~STabsNil() => ()
     | ~STabsCons(p, sc, pn, rest) => let
@@ -303,14 +303,14 @@ fun stabs_free{n:nat} .<n>. (ts: SessionTabs(n)): void =
 implement session_tabs_free(ts) = stabs_free(ts)
 
 (* One entry at p: its scroll and pane up to its closing brace. *)
-fun tab_entry_read{n,c,p:nat | c + 1 <= SZ_MAX}(
+fn tab_entry_read{n,c,p:nat | c + 1 <= SZ_MAX}(
     b: !BufN(n),
     p: int(p),
     path: Buf,
     acc: SessionTabs(c),
     cnt: int(c),
     rj: &ConfRejectList >> ConfRejectList
-): @(SessionTabs(c + 1), int(c + 1)) = let
+):<1> @(SessionTabs(c + 1), int(c + 1)) = let
     val rbrace = skip_to_char(b, p, CHAR_RBRACE)
     val sc = tab_scroll_in(b, p, rbrace, rj)
     val pn = tab_pane_in(b, p, rbrace, rj)
@@ -319,12 +319,12 @@ in
 end
 
 (* An entry whose path is not a closed string is skipped (session_fallback_tab). *)
-fun tab_entry_skipped{c:nat}(
+fn tab_entry_skipped{c:nat}(
     path: Buf,
     acc: SessionTabs(c),
     cnt: int(c),
     rj: &ConfRejectList >> ConfRejectList
-): @(SessionTabs(c), int(c)) = let
+):<1> @(SessionTabs(c), int(c)) = let
     val () = buf_free(path)
     val () = reject_push(rj, "config.tab", ConfMalformed(), "session_fallback_tab")
 in
@@ -342,7 +342,7 @@ fun tabs_left{n,k,c,u:nat | c + k <= SZ_MAX} .<k>. (
     acc: SessionTabs(c),
     cnt: int(c),
     rj: &ConfRejectList >> ConfRejectList
-): [r:nat] @(SessionTabs(r), int(r)) =
+):<1> [r:nat] @(SessionTabs(r), int(r)) =
     if left = 0 then
         @(stabs_rev(acc, STabsNil()), cnt)
     else let
@@ -367,10 +367,10 @@ fun tabs_left{n,k,c,u:nat | c + k <= SZ_MAX} .<k>. (
         end
     end
 
-fun session_tabs_of{n:nat}(
+fn session_tabs_of{n:nat}(
     b: !BufN(n),
     rj: &ConfRejectList >> ConfRejectList
-): [r:nat] @(SessionTabs(r), int(r)) = let
+):<1> [r:nat] @(SessionTabs(r), int(r)) = let
     val m = bufn_len(b)
 in
     tabs_left(m, b, 0, STabsNil(), 0, rj)
@@ -383,7 +383,7 @@ fun parse_open_dirs_rec{n,e,c:nat | c <= e; e <= n; e <= SZ_MAX} .<e-c>. (
     c: int(c),
     open_dirs: &Buf >> Buf,
     tmp: &Buf >> Buf
-): void = let
+):<1> void = let
     val q1 = scan_char(content, e, c, CHAR_QUOTE)
 in
     if q1 >= e then
@@ -408,12 +408,12 @@ in
     end
 end
 
-fun parse_open_dirs_in{n,m,p:nat | p <= m; m <= n; m <= SZ_MAX}(
+fn parse_open_dirs_in{n,m,p:nat | p <= m; m <= n; m <= SZ_MAX}(
     content: !BufN(n),
     m: int(m),
     p: int(p),
     open_dirs: &Buf >> Buf
-): void = let
+):<1> void = let
     val lb = scan_char(content, m, p, CHAR_LBRACKET)
     val rb = scan_char(content, m, lb, CHAR_RBRACKET)
 in
@@ -428,7 +428,7 @@ in
         ()
 end
 
-fun parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf): void = let
+fn parse_open_dirs{n:nat}(content: !BufN(n), open_dirs: &Buf >> Buf):<1> void = let
     val () = buffer_clear(open_dirs)
     val od_pos = find_substr(content, KEY_OPEN_DIRS, KEY_OPEN_DIRS_LEN, 0)
     val m = bufn_len(content)
@@ -506,7 +506,7 @@ in
     SessionOf(px, dpx, vm, sp, so, sw, act, ri, tabs, od)
 end
 
-fun session_empty(sidew: SideW): Session =
+fn session_empty(sidew: SideW):<1> Session =
     SessionOf(
         session_fallback_font_px(),
         SESSION_DEFAULT_DOC_FONT_PX,

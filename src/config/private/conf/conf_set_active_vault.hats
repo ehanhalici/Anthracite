@@ -1,5 +1,5 @@
 (* An owned copy of a borrowed table, so it can be indexed without touching the borrow. *)
-fun conf_copy_of(b: !Buf): Buf = buf_clone(b, 1)
+fn conf_copy_of(b: !Buf):<1> Buf = buf_clone(b, 1)
 
 (* The directory of the vault, v_0 when it is not listed: a vault that is not found leaves cdir
    empty, so the fallback is the whole name. *)
@@ -17,7 +17,7 @@ in
 end
 
 (* The pane of tab i: the table holds one byte per tab it knows; later tabs keep pane 0. *)
-fun pane_at{c,i:nat}(tab_pane: !BufN(c), i: int(i)): int = let
+fn pane_at{c,i:nat}(tab_pane: !BufN(c), i: int(i)):<> int = let
     val m = bufn_len(tab_pane)
 in
     if i < m then bufn_get(tab_pane, i) else 0
@@ -25,7 +25,7 @@ end
 
 (* A scroll as the session file holds it, a 32-bit number: one past its range is written as the
    greatest one. *)
-fun session_scroll(sc: TabScroll): int =
+fn session_scroll(sc: TabScroll):<> int =
     if sc < 2147483647LL then
         int_of_llint(sc)
     else
@@ -36,7 +36,7 @@ fun tabs_to_json_walk{n,c,i:nat | i + n <= TABS_MAX} .<n>. (
     tab_pane: !BufN(c),
     dst: &Buf >> Buf,
     i: int(i)
-): void =
+):<1> void =
     case+ ts of
     | TNil() => ()
     | TCons(doc, path, title, sc, rest) => let
@@ -58,27 +58,27 @@ fun tabs_to_json_walk{n,c,i:nat | i + n <= TABS_MAX} .<n>. (
         end
 
 (* The tab count is bounded by TABS_MAX, so the running tab number is too. *)
-fun tabs_to_json_all{n,c:nat}(ts: !TabList(n), tab_pane: !BufN(c), dst: &Buf >> Buf): void = let
+fn tabs_to_json_all{n,c:nat}(ts: !TabList(n), tab_pane: !BufN(c), dst: &Buf >> Buf):<1> void = let
     val () = tabs_bounded(ts)
 in
     tabs_to_json_walk(ts, tab_pane, dst, 0)
 end
 
 (* The borrowed pane table is read through an owned copy that is indexed once. *)
-fun tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf): void = let
+fn tabs_to_json(ts: !Tabs, tab_pane: !Buf, dst: &Buf >> Buf):<1> void = let
     val panes = buf_index_open(conf_copy_of(tab_pane))
     val () = tabs_to_json_all(ts, panes, dst)
 in
     bufn_free(panes)
 end
 
-fun session_head_base(
+fn session_head_base(
     json: &Buf >> Buf,
     font_px: int,
     doc_font_px: int,
     viewmode: int,
     split: int
-): void = let
+):<1> void = let
     val () = buffer_append_string(json, "{\n  \"font_px\": ")
     val () = buffer_append_integer(json, font_px)
     val () = buffer_append_string(json, ",\n  \"doc_font_px\": ")
@@ -90,7 +90,7 @@ fun session_head_base(
 in
 end
 
-fun session_json_head(
+fn session_json_head(
     json: &Buf >> Buf,
     font_px: int,
     doc_font_px: int,
@@ -101,7 +101,7 @@ fun session_json_head(
     side_open: int,
     sidew: int,
     tab_cnt: int
-): void = let
+):<1> void = let
     val () = session_head_base(json, font_px, doc_font_px, viewmode, split)
     val () = buffer_append_string(json, ",\n  \"active\": ")
     val () = buffer_append_integer(json, active)
@@ -117,13 +117,13 @@ fun session_json_head(
 in
 end
 
-fun open_dirs_item{n,c,e:nat | c <= e; e <= n; e <= SZ_MAX}(
+fn open_dirs_item{n,c,e:nat | c <= e; e <= n; e <= SZ_MAX}(
     dst: &Buf >> Buf,
     open_dirs: !BufN(n),
     cur: int(c),
     e: int(e),
     idx: int
-): void = let
+):<1> void = let
     val () =
         if igt(idx, 0) then
             buffer_append_string(dst, ",\n")
@@ -142,7 +142,7 @@ fun open_dirs_walk{n,m,c,i:nat | c <= m; m <= n; m <= SZ_MAX; i <= c} .<m-c>. (
     dst: &Buf >> Buf,
     cur: int(c),
     idx: int(i)
-): void =
+):<1> void =
     if cur >= m then
         ()
     else let
@@ -161,7 +161,7 @@ fun open_dirs_walk{n,m,c,i:nat | c <= m; m <= n; m <= SZ_MAX; i <= c} .<m-c>. (
             ()
     end
 
-fun open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf): void = let
+fn open_dirs_to_json(open_dirs: !Buf, dst: &Buf >> Buf):<1> void = let
     val n = buf_len(open_dirs)
     val () = buffer_append_string(dst, ",\n  \"open_dirs\": [")
     val () =
