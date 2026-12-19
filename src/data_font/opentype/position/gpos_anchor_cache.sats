@@ -3,9 +3,9 @@ staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 
-fun ot_anchor_missing(): OtAnchorSlot
+fun ot_anchor_missing():<> OtAnchorSlot
 (* A count the work budget holds is never negative: an accepted count is a natural by the type. *)
-fun ot_anchor_cache_capacity{c:int}(count: int(c)): [r:bool | ~r || c >= 0] bool(r)
+fun ot_anchor_cache_capacity{c:int}(count: int(c)):<> [r:bool | ~r || c >= 0] bool(r)
 (* A floor the caller does not bound: one inside the parent is accepted, any other is the bounds
    error. Only the conformance tests call it (they hold the floor as a plain int). *)
 fun ot_anchor_slot_parse{r:int}(
@@ -14,7 +14,7 @@ fun ot_anchor_slot_parse{r:int}(
     offset: int(r),
     floor: int,
     presence: OtAnchorPresence
-): OtAnchorSlotRead
+):<1> OtAnchorSlotRead
 (* The same for a floor inside the parent. *)
 fun ot_anchor_slot_parse_at{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}{r:int}(
     b: !BufN(n),
@@ -22,16 +22,16 @@ fun ot_anchor_slot_parse_at{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}{r
     offset: int(r),
     floor: int(f),
     presence: OtAnchorPresence
-): OtAnchorSlotRead
-fun ot_anchor_cache_make{n:nat}(count: int(n)): OtAnchorCache(n, 0)
-fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n, i)): int(n)
-fun ot_anchor_cache_filled{n,i:nat}(cache: !OtAnchorCache(n, i)): int(i)
+):<1> OtAnchorSlotRead
+fun ot_anchor_cache_make{n:nat}(count: int(n)):<1> OtAnchorCache(n, 0)
+fun ot_anchor_cache_count{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(n)
+fun ot_anchor_cache_filled{n,i:nat}(cache: !OtAnchorCache(n, i)):<> int(i)
 fun ot_anchor_cache_append{n,i:nat | i < n}(
     cache: OtAnchorCache(n, i),
     value: OtAnchorSlot
-): OtAnchorCache(n, i + 1)
-fun ot_anchor_cache_get{n,i:nat | i < n}(cache: !OtAnchorCache(n, n), index: int(i)): OtAnchorSlot
-fun ot_anchor_cache_dispose{n,i:nat}(cache: OtAnchorCache(n, i)): void
+):<!wrt> OtAnchorCache(n, i + 1)
+fun ot_anchor_cache_get{n,i:nat | i < n}(cache: !OtAnchorCache(n, n), index: int(i)):<> OtAnchorSlot
+fun ot_anchor_cache_dispose{n,i:nat}(cache: OtAnchorCache(n, i)):<1> void
 (* fields is a uint32 list of Offset16 field locations. The parent base and
    immutable referenced bytes stay borrowed; absent slots are typed. *)
 (* The floor lies inside the parent. *)
@@ -41,4 +41,4 @@ fun ot_anchor_cache_read_at{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
     fields: &Buf >> _,
     floor: int(f),
     presence: OtAnchorPresence
-): OtAnchorCacheRead
+):<1> OtAnchorCacheRead

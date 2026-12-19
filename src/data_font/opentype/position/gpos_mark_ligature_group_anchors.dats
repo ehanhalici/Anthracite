@@ -33,7 +33,7 @@ fun fill
     group: GposLigatureGroup,
     anchors: int(p),
     cache: OtAnchorCache(n, i)
-): GposLigatureAnchorPartial(n) = let
+):<1> GposLigatureAnchorPartial(n) = let
     val filled = ot_anchor_cache_filled(cache)
     and capacity = ot_anchor_cache_count(cache)
     val field = 2 + 2 * (anchors - remaining)
@@ -72,11 +72,11 @@ in
 end
 
 (* The stored group span is bound to the image once per group. *)
-fun bound{bn,n,i:nat | i <= n}(
+fn bound{bn,n,i:nat | i <= n}(
     b: !BufN(bn),
     group: GposLigatureGroup,
     cache: OtAnchorCache(n, i)
-): GposLigatureAnchorPartial(n) = let
+):<1> GposLigatureAnchorPartial(n) = let
     val sp = ot_span_lift(group.span)
     val anchors = group.anchors
 in

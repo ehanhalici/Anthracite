@@ -11,16 +11,16 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/position/gpos_value_work.sats"
 
-fun device{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
+fn device{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
     field: OtFieldOffsetIn(z),
     floor: int(fl)
-): OtAdjustmentRead =
+):<1> OtAdjustmentRead =
     ot_adjustment_parse_n(b, s, ot_value_device_at{n,o,l,a,z}(b, s, at, field), floor)
 
-fun y_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
+fn y_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
@@ -29,7 +29,7 @@ fun y_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= 
     xp: OtAdjustment,
     yp: OtAdjustment,
     xa: OtAdjustment
-): OtValueRead =
+):<1> OtValueRead =
     case+ device{n,o,l,a,z,fl}(b, s, at, f.yad, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(ya) => ValueAccepted(@{
@@ -40,7 +40,7 @@ fun y_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= 
             yAdvance = ya
         })
 
-fun x_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
+fn x_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
@@ -48,19 +48,19 @@ fun x_advance{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= 
     floor: int(fl),
     xp: OtAdjustment,
     yp: OtAdjustment
-): OtValueRead =
+):<1> OtValueRead =
     case+ device{n,o,l,a,z,fl}(b, s, at, f.xad, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(xa) => y_advance(b, s, at, f, floor, xp, yp, xa)
 
-fun y_place{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
+fn y_place{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
     f: OtValueFormatOf(z),
     floor: int(fl),
     xp: OtAdjustment
-): OtValueRead =
+):<1> OtValueRead =
     case+ device{n,o,l,a,z,fl}(b, s, at, f.yd, floor) of
     | ~AdjustmentRejected(e) => ValueRejected(e)
     | ~AdjustmentAccepted(yp) => x_advance(b, s, at, f, floor, xp, yp)
@@ -73,13 +73,13 @@ implement ot_value_parse_at{n,o,l,a,z,fl}(b, s, at, f, floor) =
 (* The record of the format at the offset, and the floor after its end, inside the parent: the
    plain face's numbers are tested here against the parent (the offset and the floor lie in it, the
    record ends at or before the floor), and the parse that follows has no bounds test. *)
-fun parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
+fn parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
     f: OtValueFormatOf(z),
     floor: int(fl)
-): OtValueRead =
+):<1> OtValueRead =
     if f.size <= floor - at then
         ot_value_parse_at(b, s, at, f, floor)
     else
@@ -87,13 +87,13 @@ fun parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
 
 (* The caller's offset and floor are any ints (the test-only face's one gate: the lift is
    airlock_int, the comparisons are the face's own). *)
-fun parse_gated{n,o,l:nat | o + l <= n}(
+fn parse_gated{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at0: int,
     f: OtValueFormat,
     floor0: int
-): OtValueRead = let
+):<1> OtValueRead = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
     val at = airlock_int(at0)
     and floor = airlock_int(floor0)
@@ -110,13 +110,13 @@ in
         parse_in(b, s, at, f, floor)
 end
 
-fun parse_bound{n:nat}(
+fn parse_bound{n:nat}(
     b: !BufN(n),
     s0: OtSpan,
     at: int,
     f: OtValueFormat,
     floor: int
-): OtValueRead = let
+):<1> OtValueRead = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

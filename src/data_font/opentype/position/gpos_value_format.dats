@@ -24,7 +24,7 @@ typedef FormatStep(t:int) = [t2,o:int |
     at = int(o)
 }
 
-fun step{b,t:nat | b < 2; t <= 14}(bit: int(b), t: int(t)): FormatStep(t) =
+fn step{b,t:nat | b < 2; t <= 14}(bit: int(b), t: int(t)):<> FormatStep(t) =
     if bit = 0 then
         @{next = t, at = ~1}
     else

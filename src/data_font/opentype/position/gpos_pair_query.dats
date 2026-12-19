@@ -20,14 +20,14 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/tables/opentype_classdef.sats"
 
 (* The search of the set is a proven read: the set was bound to the first m bytes of the image once, at parse. *)
-fun explicit_in{nb,m,n,r:nat | m <= nb}(
+fn explicit_in{nb,m,n,r:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfoOf(m, n),
     sets: !GposPairTable(m, n, r),
     cache: !OtValueCache(r, r),
     first: int,
     second: int
-): GposPairView = let
+):<1> GposPairView = let
     val found = ot_coverage_slot_bound{nb,m}{n}(b, info.coverage, first)
 in
     if found.found then let
@@ -45,12 +45,12 @@ end
 
 (* (c1*secondCount+c2)*2 of three uint16, exact in 64 bits and held to the int range: a row past it
    is past every cache: a miss. *)
-fun class_index{nb,m:nat | m <= nb}(
+fn class_index{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     info: GposPairInfo(m),
     first: int,
     second: int
-): I32 = let
+):<1> I32 = let
     val a = ot_classdef_value_bound{nb,m}(b, info.firstClass, first)
     and c = ot_classdef_value_bound{nb,m}(b, info.secondClass, second)
     val cells = saturating_sum(mul_wide_clamped(a, info.secondCount), c)
@@ -60,11 +60,11 @@ end
 
 (* The row of a class pair is (c1*secondCount+c2)*2, a product of the font's class values; the
    class tables were validated against the counts at parse and the row is checked once per query. *)
-fun classes{n:nat}(
+fn classes{n:nat}(
     cache: !OtValueCache(n, n),
     row: [i:int] int(i),
     progress: GposPairProgress
-): GposPairView =
+):<> GposPairView =
     if row < 0 then
         gpos_pair_missing()
     else if row < arith_sub(ot_value_cache_count(cache), 1) then
@@ -72,12 +72,12 @@ fun classes{n:nat}(
     else
         gpos_pair_missing()
 
-fun query{nb,m:nat | m <= nb}(
+fn query{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposPairsOf(m),
     first: int,
     second: int
-): GposPairView =
+):<1> GposPairView =
     case+ table of
     | PairGlyphsAt(info, sets, cache) => explicit_in(b, info, sets, cache, first, second)
     | PairClassesAt(info, cache) => let

@@ -14,24 +14,24 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pairs.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun format_of{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16; y <= 16}(
+fn format_of{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16; y <= 16}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: Nat,
     f: GposPairFormatOf(x, y)
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     case+ ot_u16n(b, s, 0) of
     | 1 => gpos_pair_explicit(b, image, s, glyphs, f)
     | 2 => gpos_pair_classes(b, image, s, glyphs, f)
     | _ => PairBoundRejected(ot_error(OtFormat(), s))
 
-fun parse_at{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
+fn parse_at{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: int
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     if s.length < 10 then
         PairBoundRejected(ot_error(OtBounds(), s))
     else let

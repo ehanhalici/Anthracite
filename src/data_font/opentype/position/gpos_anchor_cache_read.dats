@@ -13,13 +13,13 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 
-fun read{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
+fn read{n,o,l,f:nat | o + l <= n; o + l <= SZ_MAX; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     field: int,
     floor: int(f),
     p: OtAnchorPresence
-): OtAnchorSlotRead = let
+):<1> OtAnchorSlotRead = let
     val w = ot_u16_row(b, s, field)
 in
     if w.ok then
@@ -35,7 +35,7 @@ fun fill{bn,o,l,n,i,c,f:nat | o + l <= bn; o + l <= SZ_MAX; i <= n; 4 * n <= c; 
     floor: int(f),
     p: OtAnchorPresence,
     cache: OtAnchorCache(n, i)
-): OtAnchorCacheRead = let
+):<1> OtAnchorCacheRead = let
     val count = ot_anchor_cache_count(cache)
     and index = ot_anchor_cache_filled(cache)
 in
@@ -51,13 +51,13 @@ in
         | ~AnchorSlotAccepted(v) => fill(b, s, fields, floor, p, ot_anchor_cache_append(cache, v))
 end
 
-fun build{bn,o,l,c,f:nat | o + l <= bn; o + l <= SZ_MAX; f <= l}(
+fn build{bn,o,l,c,f:nat | o + l <= bn; o + l <= SZ_MAX; f <= l}(
     b: !BufN(bn),
     s: OtSpanAt(o, l),
     fields: !BufN(c),
     floor: int(f),
     p: OtAnchorPresence
-): OtAnchorCacheRead = let
+):<1> OtAnchorCacheRead = let
     val len = bufn_len(fields)
     val count = len / 4
 in

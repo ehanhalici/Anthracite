@@ -22,7 +22,7 @@ fun rows{n,o,l,i,r:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * (i + r) <= l; i + 
     s: OtSpanAt(o, l),
     classes: int,
     index: int(i)
-): bool =
+):<1> bool =
     if r = 0 then
         true
     else if ot_u16_at(b, s, 2 + 4 * index) >= classes then

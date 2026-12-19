@@ -8,11 +8,11 @@ fun gpos_single_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): GposSingleBoundRead(nb)
+):<1> GposSingleBoundRead(nb)
 (* The query of a bound subtable: every probe is a proven read of an image of nb >= m bytes. *)
 fun gpos_single_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposSingleOf(m),
     glyph: int
-): GposSingleView
-fun gpos_single_dispose_of{m:int}(table: GposSingleOf(m)): void
+):<1> GposSingleView
+fun gpos_single_dispose_of{m:int}(table: GposSingleOf(m)):<1> void

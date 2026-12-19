@@ -13,12 +13,12 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 (* A format that omits the field (offset below 0) contributes no font units: the value record has no
    such member. A field it includes lies inside the record (the format's type), which lies inside the
    parent (the caller's), so its two bytes are a proven read. *)
-fun units{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
+fn units{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at: int(a),
     field: OtFieldOffsetIn(z)
-): OtS16 =
+):<1> OtS16 =
     if field < 0 then
         0
     else

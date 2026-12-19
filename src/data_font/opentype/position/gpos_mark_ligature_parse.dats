@@ -23,7 +23,7 @@ fun marks{bn,m,a,g:nat | m <= bn}(
     info: GposMarkInfoOf(m, a, g),
     groups: GposLigatureGroups(g, g),
     count: AnchorTotal
-): GposMarkLigatureBoundRead(m) = let
+):<1> GposMarkLigatureBoundRead(m) = let
     val array = info.markArray
 in
     case+ gpos_mark_anchors{bn,m,a}(b, array, info.marks.total) of
@@ -44,20 +44,20 @@ in
         end
 end
 
-fun groups{bn,m,a,g:nat | m <= bn}(
+fn groups{bn,m,a,g:nat | m <= bn}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g)
-): GposMarkLigatureBoundRead(m) =
+):<1> GposMarkLigatureBoundRead(m) =
     case+ gpos_ligature_groups_read{bn,m,a,g}(b, info) of
     | ~LigatureGroupsRejected(e) => MarkLigatureBoundRejected(e)
     | ~LigatureGroupsAccepted(cache, count) => marks(b, info, cache, count)
 
-fun parse_at{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_at{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: int
-): GposMarkLigatureBoundRead(m) =
+):<1> GposMarkLigatureBoundRead(m) =
     case+ gpos_mark_header(b, image, s, glyphs) of
     | ~MarkHeaderRejected(e) => MarkLigatureBoundRejected(e)
     | ~MarkHeaderAccepted(info) => groups(b, info)

@@ -29,7 +29,7 @@ in
         @{matched = false, entry = ot_anchor_missing(), exit = ot_anchor_missing()}
 end
 
-fun joined(a: GposCursiveView, c: GposCursiveView): GposCursivePair = let
+fn joined(a: GposCursiveView, c: GposCursiveView):<> GposCursivePair = let
     val exit =
         case+ a.exit.kind of
         | AnchorMissing() => false

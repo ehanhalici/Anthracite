@@ -22,7 +22,7 @@ fun fill{bn,o,l,n,i,a,z,fl:nat | o + l <= bn; o + l <= SZ_MAX; i <= n; a <= fl; 
     format: OtValueFormatOf(z),
     floor: int(fl),
     cache: OtValueCache(n, i)
-): OtValueCacheRead(n) = let
+):<1> OtValueCacheRead(n) = let
     val count = ot_value_cache_count(cache)
     and index = ot_value_cache_filled(cache)
 in
@@ -45,12 +45,12 @@ in
 end
 
 (* count rows of size bytes from the offset end at or before the floor. *)
-fun rows_fit{a,fl,m,z:nat | a <= fl}(
+fn rows_fit{a,fl,m,z:nat | a <= fl}(
     at: int(a),
     floor: int(fl),
     count: int(m),
     size: int(z)
-): bool =
+):<> bool =
     if size = 0 then
         true
     else

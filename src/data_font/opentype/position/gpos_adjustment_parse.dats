@@ -19,7 +19,7 @@ implement ot_adjustment_absent() =
         inner = 0
     }
 
-fun child{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)): OtAdjustmentRead =
+fn child{n,o,l:nat | o + l <= n}(b: !BufN(n), s: OtSpanAt(o, l)):<1> OtAdjustmentRead =
     case+ ot_device_parse_n(b, s) of
     | ~DeviceRejected(e) => AdjustmentRejected(e)
     | ~DeviceAccepted(d) =>

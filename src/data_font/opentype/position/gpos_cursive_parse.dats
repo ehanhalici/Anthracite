@@ -18,14 +18,14 @@ staload "data_font/opentype/position/gpos_cursive_work.sats"
 
 (* The entry and exit anchor of every covered glyph: the count rows after the head end at the floor,
    inside the subtable, and the coverage total is the count. *)
-fun anchors{n,o,l,t,c,f:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; f <= l}(
+fn anchors{n,o,l,t,c,f:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     c: OtCoverageBoundOf(n, t),
     count: int(c),
     floor: int(f),
     glyphs: Nat
-): GposCursiveBoundRead(n) =
+):<1> GposCursiveBoundRead(n) =
     if c.total = count then let
         var fields: Buf = gpos_cursive_fields(count)
         val read = ot_anchor_cache_read_at(b, s, fields, floor, AnchorOptional())
@@ -44,13 +44,13 @@ fun anchors{n,o,l,t,c,f:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; f <= l}(
     end else
         CursiveBoundRejected(ot_error(OtCoverageIndex(), s))
 
-fun coverage{n,o,l,c,f:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535; f <= l}(
+fn coverage{n,o,l,c,f:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535; f <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     floor: int(f),
     glyphs: Nat
-): GposCursiveBoundRead(n) = let
+):<1> GposCursiveBoundRead(n) = let
     val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), floor)
 in
     case+ child.kind of
@@ -66,12 +66,12 @@ in
 end
 
 (* The count rows of 4 bytes after the 6-byte head end at the floor, inside the subtable. *)
-fun rows{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535}(
+fn rows{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     glyphs: Nat
-): GposCursiveBoundRead(n) = let
+):<1> GposCursiveBoundRead(n) = let
     val floor = 6 + 4 * count
 in
     if floor <= s.length then
@@ -80,11 +80,11 @@ in
         CursiveBoundRejected(ot_error(OtBounds(), s))
 end
 
-fun parse_at{n,o,l:nat | o + l <= n}(
+fn parse_at{n,o,l:nat | o + l <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int
-): GposCursiveBoundRead(n) = let
+):<1> GposCursiveBoundRead(n) = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
 in
     if s.length < 6 then

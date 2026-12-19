@@ -13,25 +13,28 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun reject_bounds{n,i:nat | i <= n}{so,sl:int}(
+fn reject_bounds{n,i:nat | i <= n}{so,sl:int}(
     sp: OtSpanAt(so, sl),
     cache: OtValueCache(n, i)
-): GposPairPartial(n) = let
+):<1> GposPairPartial(n) = let
     val () = ot_value_cache_dispose(cache)
 in
     PairValuesRejected(ot_error(OtBounds(), sp))
 end
 
-fun reject_reference{n,i:nat | i <= n}(
+fn reject_reference{n,i:nat | i <= n}(
     set: GposPairSet,
     cache: OtValueCache(n, i)
-): GposPairPartial(n) = let
+):<1> GposPairPartial(n) = let
     val () = ot_value_cache_dispose(cache)
 in
     PairValuesRejected(ot_error(OtReference(), set.span))
 end
 
-fun reject_value{n,i:nat | i <= n}(e: OtError, cache: OtValueCache(n, i)): GposPairPartial(n) = let
+fn reject_value{n,i:nat | i <= n}(
+    e: OtError,
+    cache: OtValueCache(n, i)
+):<1> GposPairPartial(n) = let
     val () = ot_value_cache_dispose(cache)
 in
     PairValuesRejected(e)
@@ -64,7 +67,7 @@ fun records
     at: int(a),
     floor: int(fl),
     cache: OtValueCache(n, i)
-): GposPairPartial(n) =
+):<1> GposPairPartial(n) =
     if remaining = 0 then
         PairValuesPartial(cache)
     else if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then
@@ -101,13 +104,13 @@ fun records
             end
 
 (* The stored set span is bound to the image once per set. *)
-fun bound{bn,x,y,n,i:nat | i <= n; x <= 16; y <= 16}(
+fn bound{bn,x,y,n,i:nat | i <= n; x <= 16; y <= 16}(
     b: !BufN(bn),
     set: GposPairSet,
     f1: OtValueFormatOf(x),
     f2: OtValueFormatOf(y),
     cache: OtValueCache(n, i)
-): GposPairPartial(n) = let
+):<1> GposPairPartial(n) = let
     val image = bufn_capacity(b)
     val sp = ot_span_lift(set.span)
 in

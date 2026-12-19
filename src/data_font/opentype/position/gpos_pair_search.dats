@@ -24,7 +24,7 @@ fun search
     glyph: int,
     lo: int(lo),
     count: int(c)
-): [i:int | ~1 <= i; i < c] int(i) =
+):<1> [i:int | ~1 <= i; i < c] int(i) =
     if left = 0 then
         ~1
     else let

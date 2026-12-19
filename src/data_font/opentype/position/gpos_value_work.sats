@@ -11,7 +11,7 @@ fun ot_value_units_at{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
     parent: OtSpanAt(o, l),
     at: int(a),
     format: OtValueFormatOf(z)
-): OtVector
+):<1> OtVector
 (* Offset of a device/variation table: 0 when the format has no such field (the NULL offset, i.e.
    absent). *)
 fun ot_value_device_at{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
@@ -19,4 +19,4 @@ fun ot_value_device_at{n,o,l,a,z:nat | o + l <= n; o + l <= SZ_MAX; a + z <= l}(
     parent: OtSpanAt(o, l),
     at: int(a),
     field: OtFieldOffsetIn(z)
-): [v:nat | v <= 65535] int(v)
+):<1> [v:nat | v <= 65535] int(v)

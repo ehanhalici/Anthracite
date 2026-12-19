@@ -17,7 +17,7 @@ fun fill{c,n,i:nat | 4 * (i + n) <= c; i + n <= 131070} .<n>. (
     n: int(n),
     fields: !BufN(c),
     index: int(i)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let

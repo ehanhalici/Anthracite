@@ -46,13 +46,13 @@ prfn cells_le{n,m,r,p,q:nat | m <= r}(pp: MUL(n, r, p), pq: MUL(n, m, q)): [q <=
 in
 end
 
-fun class_at{n,o,l,fd,f:nat | o + l <= n; fd + 2 <= l}(
+fn class_at{n,o,l,fd,f:nat | o + l <= n; fd + 2 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     field: int(fd),
     floor: int(f),
     glyphs: int
-): OtClassRead = let
+):<1> OtClassRead = let
     val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, field), floor)
 in
     case+ child.kind of
@@ -83,7 +83,7 @@ fun second
     floor: int(fl),
     cells: int(q),
     first: OtClassInfo
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     case+ class_at(b, s, 10, floor, glyphs) of
     | ~ClassRejected(e) => PairBoundRejected(e)
     | ~ClassAccepted(next) => let
@@ -139,7 +139,7 @@ fun first
     glyphs: Nat,
     floor: int(fl),
     cells: int(q)
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     case+ class_at(b, s, 8, floor, glyphs) of
     | ~ClassRejected(e) => PairBoundRejected(e)
     | ~ClassAccepted(one) => second(b, image, s, c, f, glyphs, floor, cells, one)
@@ -164,7 +164,7 @@ fun covered
     glyphs: Nat,
     floor: int(fl),
     cells: int(q)
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     case+ gpos_pair_coverage(b, s, floor, glyphs) of
     | ~CoverageRejected(e) => PairBoundRejected(e)
     | ~CoverageAccepted(c0) =>
@@ -196,7 +196,7 @@ fun rows
     glyphs: Nat,
     class1: int(a),
     class2: int(c)
-): GposPairBoundRead(m) = let
+):<1> GposPairBoundRead(m) = let
     val [r:int] (pfr | row) = arith_mul_bounded{65535,32}(class2, f.stride)
     prval () = mul_pos_pos_pos(pfr)
 in

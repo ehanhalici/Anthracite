@@ -38,7 +38,7 @@ fun append
     s: OtSpanAt(so, sl),
     cache: GposLigatureGroups(n, i),
     total: AnchorTotal
-): GposLigatureGroupsRead(n) = let
+):<1> GposLigatureGroupsRead(n) = let
     val components = ot_u16_at(b, s, 0)
     val anchors = gpos_mark_rows(components, classes, s.length)
 in
@@ -64,7 +64,7 @@ and step{bn,n,i,o,l:nat | o + l <= bn; o + l <= SZ_MAX; 2 + 2 * n <= l; i < n} .
     array: OtSpanAt(o, l),
     cache: GposLigatureGroups(n, i),
     total: AnchorTotal
-): GposLigatureGroupsRead(n) = let
+):<1> GposLigatureGroupsRead(n) = let
     val count = gpos_ligature_groups_count(cache)
     and index = gpos_ligature_groups_filled(cache)
     val child = ot_child_at{bn,o,l}(array, ot_u16_at(b, array, 2 + 2 * index), 2 + 2 * count)
@@ -94,7 +94,7 @@ and fill{bn,n,i,o,l:nat | o + l <= bn; o + l <= SZ_MAX; 2 + 2 * n <= l; i <= n} 
     array: OtSpanAt(o, l),
     cache: GposLigatureGroups(n, i),
     total: AnchorTotal
-): GposLigatureGroupsRead(n) = let
+):<1> GposLigatureGroupsRead(n) = let
     val count = gpos_ligature_groups_count(cache)
     and index = gpos_ligature_groups_filled(cache)
 in

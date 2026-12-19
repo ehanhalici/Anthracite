@@ -42,7 +42,7 @@ fun accepted
     mark: OtSpanAt(mo, ml),
     target: OtSpanAt(to, tl),
     glyphs: Nat
-): GposMarkHeaderRead(m) = let
+):<1> GposMarkHeaderRead(m) = let
     val markCount = ot_u16_at(b, mark, 0)
     and targetCount = ot_u16_at(b, target, 0)
 in
@@ -86,7 +86,7 @@ fun target
     classes: GposClasses,
     mark: OtSpanAt(mo, ml),
     glyphs: Nat
-): GposMarkHeaderRead(m) = let
+):<1> GposMarkHeaderRead(m) = let
     val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 10), 12)
 in
     case+ child.kind of
@@ -101,7 +101,7 @@ end
 
 (* Both coverages are parsed from spans inside the image: they are bound to its first m bytes once,
    here, so that no query of them compares again. *)
-fun bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
+fn bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
@@ -109,7 +109,7 @@ fun bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
     targets: OtCoverageBoundOf(m, g),
     classes: GposClasses,
     glyphs: Nat
-): GposMarkHeaderRead(m) = let
+):<1> GposMarkHeaderRead(m) = let
     val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 8), 12)
 in
     case+ child.kind of

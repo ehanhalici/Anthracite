@@ -11,10 +11,10 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 staload "data_font/opentype/tables/opentype_device.sats"
 
-fun resolved(pixels: OtPixels): OtPixelSample =
+fn resolved(pixels: OtPixels):<> OtPixelSample =
     @{kind = PixelResolved(), pixels = pixels, outer = 0, inner = 0}
 
-fun variation(a: OtAdjustment): OtPixelSample =
+fn variation(a: OtAdjustment):<> OtPixelSample =
     @{kind = PixelVariation(), pixels = 0, outer = a.outer, inner = a.inner}
 
 implement ot_adjustment_sample_at(b, a, ppem) =

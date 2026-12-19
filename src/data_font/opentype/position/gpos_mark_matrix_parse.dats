@@ -19,13 +19,13 @@ staload "data_font/opentype/position/gpos_mark_shared.sats"
 
 (* The target rows are the classes' attachment offsets of every target glyph: the header's row
    count (tested against the array in the array's reader). *)
-fun targets{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
+fn targets{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
     b: !BufN(n),
     info: GposMarkInfoOf(m, a, g),
     rows: int(p),
     domain: GposMarkMatrixDomain(kind),
     marks: OtAnchorCache(a, a)
-): GposMarkMatrixBoundRead(kind, m) =
+):<1> GposMarkMatrixBoundRead(kind, m) =
     case+ gpos_attachment_anchors{n,m,g}(b, info.targetArray, rows) of
     | ~AnchorCacheRejected(e) => let
             val () = ot_anchor_cache_dispose(marks)
@@ -36,12 +36,12 @@ fun targets{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
         MarkMatrixBoundAccepted(GposMarkMatrixAt(domain, info, marks, cache))
 
 (* The mark rows are the mark coverage's glyphs: one check at parse links the cache to the coverage total. *)
-fun marks_of{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
+fn marks_of{kind:int}{n,m,a,g:nat | m <= n}{p:nat | 2 + 2 * p <= SZ_MAX}(
     b: !BufN(n),
     info: GposMarkInfoOf(m, a, g),
     rows: int(p),
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixBoundRead(kind, m) = let
+):<1> GposMarkMatrixBoundRead(kind, m) = let
     val array = info.markArray
 in
     case+ gpos_mark_anchors{n,m,a}(b, array, info.marks.total) of
@@ -56,13 +56,13 @@ in
         end
 end
 
-fun parse_at{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_at{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixBoundRead(kind, m) =
+):<1> GposMarkMatrixBoundRead(kind, m) =
     case+ gpos_mark_matrix_header(b, image, s, glyphs) of
     | ~MarkMatrixHeaderRejected(e) => MarkMatrixBoundRejected(e)
     | ~MarkMatrixHeaderAccepted(info, rows) => marks_of(b, info, rows, domain)

@@ -38,7 +38,7 @@ fun append
     glyphs: int,
     cache: GposPairSets(n, i),
     total: Nat
-): GposPairSetRead(n) = let
+):<1> GposPairSetRead(n) = let
     val count = ot_u16n(b, set, 0)
     val stride = f.stride + 2
     val (pf | rows) = arith_mul_bounded{65535,34}(count, stride)
@@ -82,7 +82,7 @@ and fill
     glyphs: int,
     cache: GposPairSets(n, i),
     total: Nat
-): GposPairSetRead(n) = let
+):<1> GposPairSetRead(n) = let
     val count = gpos_pair_sets_count(cache)
     and index = gpos_pair_sets_filled(cache)
 in

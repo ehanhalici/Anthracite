@@ -13,7 +13,7 @@ staload "data_font/opentype/position/gpos_value_work.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_anchor_cache.sats"
 
-fun missing(parent: OtSpan, presence: OtAnchorPresence): OtAnchorSlotRead =
+fn missing(parent: OtSpan, presence: OtAnchorPresence):<> OtAnchorSlotRead =
     case+ presence of
     | AnchorOptional() => AnchorSlotAccepted(ot_anchor_missing())
     | AnchorRequired() => AnchorSlotRejected(ot_error(OtReference(), parent))
@@ -33,13 +33,13 @@ end
 
 (* The caller's floor is any int: one inside the parent is accepted, any other is the bounds error
    (the test-only face's one gate; the lift is airlock_int, the comparisons are the face's own). *)
-fun slot_floor{n,o,l:nat | o + l <= n}{r:int}(
+fn slot_floor{n,o,l:nat | o + l <= n}{r:int}(
     b: !BufN(n),
     parent: OtSpanAt(o, l),
     offset: int(r),
     floor0: int,
     presence: OtAnchorPresence
-): OtAnchorSlotRead = let
+):<1> OtAnchorSlotRead = let
     val image = bufn_capacity(b) (* its type states n <= SZ_MAX *)
     val floor = airlock_int(floor0)
 in
@@ -51,13 +51,13 @@ in
         ot_anchor_slot_parse_at(b, parent, offset, floor, presence)
 end
 
-fun slot_bound{n:nat}{r:int}(
+fn slot_bound{n:nat}{r:int}(
     b: !BufN(n),
     p0: OtSpan,
     offset: int(r),
     floor: int,
     presence: OtAnchorPresence
-): OtAnchorSlotRead = let
+):<1> OtAnchorSlotRead = let
     val p = ot_span_lift(p0)
 in
     if ot_span_in(bufn_len(b), p) then

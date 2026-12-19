@@ -19,7 +19,7 @@ staload "data_font/opentype/position/gpos_mark_ligature.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun missing(): GposMarkLigatureView =
+fn missing():<> GposMarkLigatureView =
     @{
         matched = false,
         mark = ot_anchor_missing(),
@@ -30,14 +30,14 @@ fun missing(): GposMarkLigatureView =
 
 (* The anchor row is start+component*classes+class: component and class are read from the font at
    query time, so the one run-time check is this row against the target cache; a miss is a visible no-match. *)
-fun attached{a,t,i:nat | i < a}{r:int}(
+fn attached{a,t,i:nat | i < a}{r:int}(
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
     class: int,
     components: int,
     row: int(r)
-): GposMarkLigatureView =
+):<> GposMarkLigatureView =
     if row < 0 then
         missing()
     else if row >= ot_anchor_cache_count(targets) then

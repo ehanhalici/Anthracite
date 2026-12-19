@@ -13,10 +13,10 @@ staload "data_font/opentype/position/gpos_value_cache.sats"
 staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun reject_bounds{m,c,i:nat | i <= c}{o,l:int}(
+fn reject_bounds{m,c,i:nat | i <= c}{o,l:int}(
     sp: OtSpanAt(o, l),
     cache: OtValueCache(c, i)
-): GposPairBoundRead(m) = let
+):<1> GposPairBoundRead(m) = let
     val () = ot_value_cache_dispose(cache)
 in
     PairBoundRejected(ot_error(OtBounds(), sp))
@@ -48,7 +48,7 @@ fun cells
     at: int(a),
     floor: int(fl),
     cache: OtValueCache(2 * q, 2 * k)
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then
         PairBoundAccepted(PairClassesAt(info, cache))
     else if f1.size > floor - at then

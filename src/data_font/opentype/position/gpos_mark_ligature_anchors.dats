@@ -17,12 +17,12 @@ staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_work.sats"
 
-fun complete{m,a,g,t,i:nat | i <= t}(
+fn complete{m,a,g,t,i:nat | i <= t}(
     info: GposMarkInfoOf(m, a, g),
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     cache: OtAnchorCache(t, i)
-): GposMarkLigatureBoundRead(m) =
+):<1> GposMarkLigatureBoundRead(m) =
     if ot_anchor_cache_filled(cache) = ot_anchor_cache_count(cache) then
         MarkLigatureBoundAccepted(GposMarkLigatureAt(info, marks, groups, cache))
     else let
@@ -41,7 +41,7 @@ fun fill{bn,m,a,g,i:nat | m <= bn; g <= 65535; i <= g}{t,j:nat | j <= t} .<g-i>.
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     cache: OtAnchorCache(t, j)
-): GposMarkLigatureBoundRead(m) =
+):<1> GposMarkLigatureBoundRead(m) =
     if index = gpos_ligature_groups_count(groups) then
         complete(info, marks, groups, cache)
     else let

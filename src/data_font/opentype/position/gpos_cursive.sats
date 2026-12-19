@@ -8,17 +8,17 @@ fun gpos_cursive_parse_bound{nb:nat}(
     b: !BufN(nb),
     span: OtSpan,
     glyphs: int
-): GposCursiveBoundRead(nb)
+):<1> GposCursiveBoundRead(nb)
 (* The queries of a bound subtable: every probe is a proven read of an image of nb >= m bytes. *)
 fun gpos_cursive_query_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposCursiveOf(m),
     glyph: int
-): GposCursiveView
+):<1> GposCursiveView
 fun gpos_cursive_pair_bound{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposCursiveOf(m),
     first: int,
     second: int
-): GposCursivePair
-fun gpos_cursive_dispose_of{m:int}(table: GposCursiveOf(m)): void
+):<1> GposCursivePair
+fun gpos_cursive_dispose_of{m:int}(table: GposCursiveOf(m)):<1> void

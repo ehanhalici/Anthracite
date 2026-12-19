@@ -11,14 +11,14 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 
 (* The two coordinates sit at fixed offsets of a span of at least 6 bytes: proven reads. *)
-fun accepted{n,o,l:nat | o + l <= n; 6 <= l}(
+fn accepted{n,o,l:nat | o + l <= n; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     kind: OtAnchorKind,
     point: natLte(65535),
     dx: OtAdjustment,
     dy: OtAdjustment
-): OtAnchorRead =
+):<1> OtAnchorRead =
     AnchorAccepted(@{
         kind = kind,
         x = ot_s16n(b, s, 2),
@@ -28,19 +28,19 @@ fun accepted{n,o,l:nat | o + l <= n; 6 <= l}(
         dy = dy
     })
 
-fun y_device{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
+fn y_device{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     dx: OtAdjustment
-): OtAnchorRead =
+):<1> OtAnchorRead =
     case+ ot_adjustment_parse_n(b, s, ot_u16n(b, s, 8), 10) of
     | ~AdjustmentRejected(e) => AnchorRejected(e)
     | ~AdjustmentAccepted(dy) => accepted(b, s, AnchorDevices(), 0, dx, dy)
 
-fun devices{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
+fn devices{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtAnchorRead =
+):<1> OtAnchorRead =
     if s.length < 10 then
         AnchorRejected(ot_error(OtBounds(), s))
     else
@@ -48,10 +48,10 @@ fun devices{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
         | ~AdjustmentRejected(e) => AnchorRejected(e)
         | ~AdjustmentAccepted(dx) => y_device(b, s, dx)
 
-fun format_of{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
+fn format_of{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
-): OtAnchorRead = let
+):<1> OtAnchorRead = let
     val a = ot_adjustment_absent()
 in
     case+ ot_u16n(b, s, 0) of
@@ -71,7 +71,7 @@ implement ot_anchor_parse_n{n,o,l}(b, s) =
     else
         format_of(b, s)
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan): OtAnchorRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan):<1> OtAnchorRead = let
     val s = ot_span_lift(s0)
 in
     if ot_span_in(bufn_len(b), s) then

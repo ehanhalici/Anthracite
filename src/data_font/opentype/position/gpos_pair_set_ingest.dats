@@ -14,12 +14,12 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_pair_sets.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
-fun reject{im,n,m,j:nat | j <= m}(
+fn reject{im,n,m,j:nat | j <= m}(
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
     table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j)
-): GposPairBoundRead(im) = let
+):<1> GposPairBoundRead(im) = let
     val () = gpos_pair_sets_dispose(sets)
     and () = gpos_pair_table_dispose(table)
     and () = ot_value_cache_dispose(cache)
@@ -27,12 +27,12 @@ in
     PairBoundRejected(ot_error(OtReference(), info.span))
 end
 
-fun complete{im,n,m,j:nat | j <= m}(
+fn complete{im,n,m,j:nat | j <= m}(
     info: GposPairInfoOf(im, n),
     sets: GposPairSets(n, n),
     table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j)
-): GposPairBoundRead(im) =
+):<1> GposPairBoundRead(im) =
     if ot_value_cache_filled(cache) = ot_value_cache_count(cache) then let
         val () = gpos_pair_sets_dispose(sets)
     in
@@ -55,7 +55,7 @@ fun typed{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; j <= m; i < n} .<n-i,0>. (
     cache: OtValueCache(m, j),
     set: GposPairSet,
     capacity: int(m)
-): GposPairBoundRead(im) = let
+):<1> GposPairBoundRead(im) = let
     val s = set.start
     and c = set.count
     and sets_n = gpos_pair_sets_count(sets)
@@ -83,7 +83,7 @@ and fill{bn,im,n,m,j,i:nat | im <= bn; im <= SZ_MAX; i <= n; j <= m} .<n-i,1>. (
     table: GposPairTable(im, n, m),
     cache: OtValueCache(m, j),
     capacity: int(m)
-): GposPairBoundRead(im) =
+):<1> GposPairBoundRead(im) =
     if index = gpos_pair_sets_count(sets) then
         complete(info, sets, table, cache)
     else let

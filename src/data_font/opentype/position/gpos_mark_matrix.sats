@@ -10,7 +10,7 @@ fun gpos_mark_matrix_parse_bound{kind:int}{nb:nat}(
     span: OtSpan,
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-): GposMarkMatrixBoundRead(kind, nb)
+):<1> GposMarkMatrixBoundRead(kind, nb)
 (* The scheduler chooses the preceding base/mark and associates source clusters.
    This reader only resolves the font's corresponding attachment anchors. The queries of a bound
    table: every probe is a proven read of an image of nb >= m bytes. A mark or target that is not
@@ -20,10 +20,10 @@ fun gpos_mark_matrix_query_bound{kind:int}{nb,m:nat | m <= nb}(
     table: !GposMarkMatrixOf(kind, m),
     mark: int,
     target: int
-): GposMarkMatrixView
+):<1> GposMarkMatrixView
 fun gpos_mark_matrix_target_bound{kind:int}{nb,m:nat | m <= nb}(
     b: !BufN(nb),
     table: !GposMarkMatrixOf(kind, m),
     glyph: int
-): bool
-fun gpos_mark_matrix_dispose_of{kind:int}{m:int}(table: GposMarkMatrixOf(kind, m)): void
+):<1> bool
+fun gpos_mark_matrix_dispose_of{kind:int}{m:int}(table: GposMarkMatrixOf(kind, m)):<1> void

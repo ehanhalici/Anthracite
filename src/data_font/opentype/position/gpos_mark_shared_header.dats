@@ -25,26 +25,26 @@ in
     | ChildPresent() => ot_coverage_parse_n(b, child.span, glyphs)
 end
 
-fun targets{n,m,o,l,a:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
+fn targets{n,m,o,l,a:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: Nat,
     classes: GposClasses,
     marks: OtCoverageInfoOf(a)
-): GposMarkHeaderRead(m) =
+):<1> GposMarkHeaderRead(m) =
     case+ gpos_mark_coverage{n,m,o,l,4}(b, s, 4, glyphs) of
     | ~CoverageRejected(e) => MarkHeaderRejected(e)
     | ~CoverageAccepted(c) => gpos_mark_arrays(b, image, s, marks, c, classes, glyphs)
 
 (* The class count is the one word of the header the rest of the parse multiplies by: a zero is
    the format error. *)
-fun classes_of{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
+fn classes_of{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: Nat
-): GposMarkHeaderRead(m) = let
+):<1> GposMarkHeaderRead(m) = let
     val classes = ot_u16_at(b, s, 6)
 in
     if classes < 1 then

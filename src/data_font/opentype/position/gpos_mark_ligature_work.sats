@@ -20,16 +20,16 @@ fun gpos_ligature_group_row{c:nat | c <= 65535}{p:nat | 2 + 2 * p <= SZ_MAX}(
     components: int(c),
     anchors: int(p),
     total: I32
-): GposLigatureRow
+):<> GposLigatureRow
 fun gpos_ligature_group_anchors{bn,n,i:nat | i <= n}(
     b: !BufN(bn),
     group: GposLigatureGroup,
     cache: OtAnchorCache(n, i)
-): GposLigatureAnchorPartial(n)
+):<1> GposLigatureAnchorPartial(n)
 fun gpos_ligature_anchors{bn,m,a,g,t:nat | m <= bn}(
     b: !BufN(bn),
     info: GposMarkInfoOf(m, a, g),
     marks: OtAnchorCache(a, a),
     groups: GposLigatureGroups(g, g),
     count: int(t)
-): GposMarkLigatureBoundRead(m)
+):<1> GposMarkLigatureBoundRead(m)

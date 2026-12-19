@@ -24,7 +24,7 @@ fun rows
     glyphs: int,
     at: int(a),
     previous: int(p)
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else if at + 2 > s.length then

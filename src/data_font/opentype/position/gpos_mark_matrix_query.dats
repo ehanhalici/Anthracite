@@ -17,18 +17,18 @@ staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix.sats"
 staload "data_font/opentype/tables/opentype_coverage.sats"
 
-fun missing(): GposMarkMatrixView =
+fn missing():<> GposMarkMatrixView =
     @{matched = false, mark = ot_anchor_missing(), target = ot_anchor_missing(), markClass = 0}
 
 (* The target row is (target*classes+class): target and class are read from the font at query time,
    so the one run-time check is this row against the target cache; a miss is a visible no-match. *)
-fun attached{a,t,i:nat | i < a}{r:int}(
+fn attached{a,t,i:nat | i < a}{r:int}(
     marks: !OtAnchorCache(a, a),
     targets: !OtAnchorCache(t, t),
     mark: int(i),
     class: int,
     row: int(r)
-): GposMarkMatrixView =
+):<> GposMarkMatrixView =
     if row < 0 then
         missing()
     else if row >= ot_anchor_cache_count(targets) then

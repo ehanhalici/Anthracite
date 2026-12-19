@@ -19,7 +19,7 @@ fun record_fill{c,n,i:nat | 4 * (i + n) <= c; i + n <= 65535} .<n>. (
     n: int(n),
     b: !BufN(c),
     index: int(i)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -45,7 +45,7 @@ fun attachment_fill{c,n,i:nat | 4 * (i + n) <= c; c <= I32_MAX} .<n>. (
     n: int(n),
     b: !BufN(c),
     index: int(i)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let

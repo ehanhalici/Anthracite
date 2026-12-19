@@ -35,7 +35,7 @@ fun sets
     f: GposPairFormatOf(x, y),
     glyphs: Nat,
     count: int(c)
-): GposPairBoundRead(m) =
+):<1> GposPairBoundRead(m) =
     if cov.total = count then (
         case+ gpos_pair_sets_read(b, s, count, f, glyphs) of
         | ~PairSetsRejected(e) => PairBoundRejected(e)

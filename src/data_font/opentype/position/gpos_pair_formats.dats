@@ -17,7 +17,7 @@ fun second{n,o,l,x:nat | o + l <= n; 8 <= l; x <= 16}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     first: OtValueFormatOf(x)
-): GposPairFormatRead =
+):<1> GposPairFormatRead =
     case+ ot_value_format_word(ot_u16n(b, s, 6)) of
     | ~ValueFormatRejected() => PairFormatRejected(ot_error(OtFormat(), s))
     | ~ValueFormatAccepted(next) => PairFormatAccepted(@{
