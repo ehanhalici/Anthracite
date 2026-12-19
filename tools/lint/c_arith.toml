@@ -10,14 +10,11 @@
 "src/core_runtime" = 14
 "src/data_ast/document" = 161
 "src/data_ast/layout" = 2
-"src/data_font/glyph/position" = 70
-"src/data_font/glyph/substitution" = 21
+"src/data_font/glyph/position" = 1
+"src/data_font/glyph/substitution" = 1
 "src/data_font/native/text" = 11
 "src/data_font/opentype/position" = 5
-"src/data_font/opentype/position_lookup" = 16
-"src/data_font/opentype/reverse_lookup" = 2
-"src/data_font/opentype/substitution_graph" = 7
-"src/data_font/opentype/tables" = 16
+"src/data_font/opentype/tables" = 4
 "src/data_font/raster" = 3
 "src/data_font/resources" = 14
 "src/data_font/sfnt" = 2
