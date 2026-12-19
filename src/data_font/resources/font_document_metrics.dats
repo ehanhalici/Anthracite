@@ -9,14 +9,6 @@ staload "data_font/resources/font.sats"
 staload "data_font/resources/font_document_metrics.sats"
 staload "data_font/text/font_text.sats"
 
-implement font_document_line_height(f, minimum) = let
-    val metrics = font_document_metrics(f)
-    val height = metrics.height
-    val floor = int_of_llint(llint_of_any_int(minimum))
-in
-    if floor > height then floor else height
-end
-
 implement font_document_line_px(f, minimum) = let
     val metrics = font_document_metrics(f)
 in

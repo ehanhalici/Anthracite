@@ -212,7 +212,7 @@ in
     test_miss(ok)
 end
 
-fun document_line_height(f: !Font, e: &Env): int = font_document_line_height(f, e.lh)
+fun document_line_height(f: !Font, e: &Env): int = font_document_line_px(f, e.lh)
 
 (* The least scroll from `top` that shows [p.y, p.y + p.height) in the pane, clamped to the
    document's scroll range (draw_document_scrolled_ex). Written from the contract, not from

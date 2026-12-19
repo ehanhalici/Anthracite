@@ -236,7 +236,7 @@ fun overscan_closure_frame{nD1,tD1:nat}(
     cache: &Cache >> _,
     scratch: &Buf >> _
 ): void = let
-    val lh = font_document_line_height(f, font_line_h(f))
+    val lh = font_document_line_px(f, font_line_h(f))
     val () = rend_begin(r, 640, 480)
 in
     test_draw_doc(

@@ -13,10 +13,8 @@ typedef FontDocumentMetrics = @{
 }
 
 fun font_document_metrics(f: !Font):<1> FontDocumentMetrics
-(* The larger of minimum and the face line height; a negative minimum from the caller's plain int
-   reads as the face height. *)
-fun font_document_line_height(f: !Font, minimum: int):<1> [h:nat] int(h)
-(* The same for a minimum that is a screen coordinate (font_line_h): a sum of screen coordinates. *)
+(* The larger of minimum and the face line height, for a minimum that is a screen coordinate
+   (font_line_h): a sum of screen coordinates. *)
 fun font_document_line_px{m:nat | m <= PX_SUM_MAX}(
     f: !Font,
     minimum: int(m)
