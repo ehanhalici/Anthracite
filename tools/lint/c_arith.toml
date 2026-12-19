@@ -14,7 +14,6 @@
 "src/data_font/glyph/substitution" = 1
 "src/data_font/native/text" = 11
 "src/data_font/opentype/position" = 5
-"src/data_font/opentype/tables" = 4
 "src/data_font/raster" = 3
 "src/data_font/resources" = 14
 "src/data_font/sfnt" = 2
