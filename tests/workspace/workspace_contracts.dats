@@ -878,12 +878,11 @@ fun insert_bytes{remaining:nat} .<remaining>. (
 
 fun insert_checked(text: string, document: &Doc >> Doc): void = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(text)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
 in
     insert_bytes(n, document, text, 0)
 end
@@ -892,15 +891,11 @@ fun compare_document(text: string): Nat = let
     var incremental: Doc = doc_open()
     var reference: Doc = doc_open()
     val () = insert_checked(text, incremental)
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(reference, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(reference, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = ast_parse_all(reference)
     var actual: Buf = buf_make(TEST_BUFFER_BYTES)
     var expected: Buf = buf_make(TEST_BUFFER_BYTES)
@@ -933,15 +928,11 @@ end
 fun undo_crash_regression(): Nat = let
     var doc: Doc = doc_open()
     val text = "first line\nsecond line\nthird line\n"
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = doc_insert(doc, c_str_ptr("extra\n"), 6)
     val () = doc_undo(doc)
     val () = doc_undo(doc)
@@ -964,15 +955,11 @@ macdef CUT_SELECTED = "alpha line one"
 
 fun cut_tab(): Tabs = let
     var d: Doc = doc_open()
-    val () =
-        (let
-            val n = strlen_of(CUT_TEXT)
-        in
-            if strlen_fits(n) then
-                doc_insert(d, c_str_ptr(CUT_TEXT), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(CUT_TEXT) of
+        | ~StrlenFits(n) => doc_insert(d, c_str_ptr(CUT_TEXT), n)
+        | ~StrlenTooLong() => ()
+    )
 in
     tabs_of(tabs_append(TNil(), d, buf_make(0), buf_make(0), 0LL))
 end

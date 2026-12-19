@@ -79,11 +79,10 @@ fun files_free{n:nat} .<n>. (xs: AssetFilesOf(n)):<1> void =
         end
 
 (* A root longer than 4000 bytes, or too long to be a size (os/cstr.sats), is refused. *)
-fn over_path_limit(root: string):<> bool = let
-    val n = strlen_of(root)
-in
-    if strlen_fits(n) then n > 4000 else true
-end
+fn over_path_limit(root: string):<> bool =
+    case+ strlen_of(root) of
+    | ~StrlenFits(n) => n > 4000
+    | ~StrlenTooLong() => true
 
 implement native_text_assets_load(location, answers) = let
     var files: AssetFiles = files_from(answers, 0, AssetFilesNil())

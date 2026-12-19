@@ -33,11 +33,10 @@ in
 end
 
 (* A string too long to be a size (os/cstr.sats) is no tag. *)
-fn four_bytes(text: string):<> bool = let
-    val n = strlen_of(text)
-in
-    if strlen_fits(n) then n = 4 else false
-end
+fn four_bytes(text: string):<> bool =
+    case+ strlen_of(text) of
+    | ~StrlenFits(n) => n = 4
+    | ~StrlenTooLong() => false
 
 (* The word of four printable bytes: at most 126 * 2^24 + ... < 2^31, a proven sum. *)
 implement ot_tag_of_string(text) =

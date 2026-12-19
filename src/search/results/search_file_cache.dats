@@ -101,14 +101,10 @@ fun same_text{n,m,i:nat | m <= n; n <= SZ_MAX; i <= m} .<m-i>. (
     else
         true
 
-fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool = let
-    val n = strlen_of(path)
-in
-    if strlen_fits(n) then
-        ieq(m, n) andalso same_text(b, m, path, 0)
-    else
-        false
-end
+fn is_path{n,m:nat | m <= n; n <= SZ_MAX}(b: !BufN(n), m: int(m), path: string):<1> bool =
+    case+ strlen_of(path) of
+    | ~StrlenFits(n) => ieq(m, n) andalso same_text(b, m, path, 0)
+    | ~StrlenTooLong() => false
 
 fn copy_of(b: !Buf):<1> Buf = let
     val () = buf_index_borrow(b)
@@ -316,22 +312,17 @@ implement search_file_cache_lookup(cache, path, now, limit) =
         CacheSkip()
     else (
     (* a path too long to be a size (os/cstr.sats) is no path of any buffer *)
-    let
-        val n = strlen_of(path)
-    in
-        if strlen_fits(n) then (
-            case+ cached(cache, path, n, now) of
-            | ~Some_vt(data) => CacheHit(data)
-            | ~None_vt() => CacheMiss()
-        ) else
-            CacheSkip()
-    end)
+    (
+        case+ strlen_of(path) of
+        | ~StrlenFits(n) => (
+                case+ cached(cache, path, n, now) of
+                | ~Some_vt(data) => CacheHit(data)
+                | ~None_vt() => CacheMiss()
+            )
+        | ~StrlenTooLong() => CacheSkip()
+    ))
 
-implement search_file_cache_keep(cache, path, now, data) = let
-    val n = strlen_of(path)
-in
-    if strlen_fits(n) then
-        keep(cache, path, n, now, data)
-    else
-        ()
-end
+implement search_file_cache_keep(cache, path, now, data) =
+    case+ strlen_of(path) of
+    | ~StrlenFits(n) => keep(cache, path, n, now, data)
+    | ~StrlenTooLong() => ()

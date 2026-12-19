@@ -258,14 +258,10 @@ in
     if i <= nn then has_kind_left(d, nn, k, i) else 0
 end
 
-fun put_str(d: &Doc >> Doc, s: string):<1> void = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        doc_insert(d, c_str_ptr(s), n)
-    else
-        ()
-end
+fun put_str(d: &Doc >> Doc, s: string):<1> void =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => doc_insert(d, c_str_ptr(s), n)
+    | ~StrlenTooLong() => ()
 
 (* k paragraphs: the paragraphs left are the measure. *)
 fun fill_paras{k:nat} .<k>. (d: &Doc >> Doc, k: int(k)):<1> void =

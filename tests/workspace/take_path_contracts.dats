@@ -53,11 +53,11 @@ end
 fun same(b: !Buf, source: string, expected: string): bool = let
     val got = buf_len(b)
 in
-    if (let
-        val n = strlen_of(expected)
-    in
-        if strlen_fits(n) then ieq(got, n) else false
-    end)
+    if (
+        case+ strlen_of(expected) of
+        | ~StrlenFits(n) => ieq(got, n)
+        | ~StrlenTooLong() => false
+    )
         andalso buf_has_str_at(b, 0, expected)
     then
         true

@@ -13,12 +13,11 @@ fun script_items_test_decode_failed(): ScalarText = anth_die_box()
 
 fun script_items_test_bytes(value: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val count =
-        (let
-            val k = strlen_of(value)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val count = (
+        case+ strlen_of(value) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     var b: Buf = buf_make(count + 1)
     val () = buf_append(b, c_str_ptr(value), count)
 in

@@ -75,12 +75,11 @@ end
 
 implement ot_fixture_words(s) = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(s)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val sn = bufn_make(max(n, 1))
     var b = buf_make(n + 8)
 in

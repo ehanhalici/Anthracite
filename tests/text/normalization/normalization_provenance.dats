@@ -17,12 +17,11 @@ fun provenance_invalid_fixture(): ScalarText = anth_die_box()
 
 fun fixture(value: string): ScalarText = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val size =
-        (let
-            val k = strlen_of(value)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val size = (
+        case+ strlen_of(value) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     var bytes = buf_make(size + 1)
     val () = buf_append(bytes, c_str_ptr(value), size)
     val result = text_decode(bytes, size)

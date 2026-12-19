@@ -59,19 +59,14 @@ in
 end
 
 (* A mark too long to be a size (os/cstr.sats) leaves the tabs as they are. *)
-fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs = let
-    val l = strlen_of(left)
-in
-    if strlen_fits(l) then (let
-        val n = strlen_of(right)
-    in
-        if strlen_fits(n) then
-            md_synced(pf | tabs_wrap(ts, idx, left, l, right, n), idx)
-        else
-            ts
-    end) else
-        ts
-end
+fun md_wrap(pf: !Ingress | ts: Tabs, idx: int, left: string, right: string): Tabs =
+    case+ strlen_of(left) of
+    | ~StrlenFits(l) => (
+            case+ strlen_of(right) of
+            | ~StrlenFits(n) => md_synced(pf | tabs_wrap(ts, idx, left, l, right, n), idx)
+            | ~StrlenTooLong() => ts
+        )
+    | ~StrlenTooLong() => ts
 
 fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
     pf: !Ingress | ts: Tabs,
@@ -80,14 +75,10 @@ fun md_prefix{n:nat | n <= LINE_PREFIX_MAX}(
 ): Tabs = md_synced(pf | tabs_set_line_prefix(ts, idx, marker), idx)
 
 (* A text too long to be a size (os/cstr.sats) inserts nothing. *)
-fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        tabs_ins(ts, idx, c_str_ptr(s), n)
-    else
-        ts
-end
+fun tabs_ins_lit(ts: Tabs, idx: int, s: string): Tabs =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => tabs_ins(ts, idx, c_str_ptr(s), n)
+    | ~StrlenTooLong() => ts
 
 fun md_insert(pf: !Ingress | ts: Tabs, idx: int, text: string): Tabs =
     md_synced(pf | tabs_ins_lit(ts, idx, text), idx)

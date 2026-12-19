@@ -17,14 +17,10 @@ staload "foundation/pixel.sats"
    is a sum of screen coordinates. *)
 
 (* A label too long to be a size (os/cstr.sats) takes no width. *)
-fn label_px(f: !Font, r: !Rend, text: string):<1> PxNat = let
-    val n = strlen_of(text)
-in
-    if strlen_fits(n) then
-        font_width(f, r, c_str_ptr(text), n)
-    else
-        0
-end
+fn label_px(f: !Font, r: !Rend, text: string):<1> PxNat =
+    case+ strlen_of(text) of
+    | ~StrlenFits(n) => font_width(f, r, c_str_ptr(text), n)
+    | ~StrlenTooLong() => 0
 
 fn nat_max{a,b:nat}(a: int(a), b: int(b)):<> [c:nat | c >= a; c >= b; c == a || c == b] int(c) =
     if a > b then a else b

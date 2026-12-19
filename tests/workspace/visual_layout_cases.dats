@@ -65,12 +65,11 @@ extern fun native_visual_layout_cases(f: !Font, r: !Rend): Nat = "ext#native_vis
 
 fun bytes(s: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(s)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), i: int(j)): void =
@@ -208,14 +207,12 @@ fun projected{b:bool}(state: !option_vt(VisualRows, b)): Nat =
             val+ VisualRows(text, map, lines, data, n, key, plans) = rows
             val expected = "İŞ Başlık\n"
         in
-            test_miss(let
-                val length = strlen_of(expected)
-            in
-                if strlen_fits(length) then
+            test_miss(
+                case+ strlen_of(expected) of
+                | ~StrlenFits(length) =>
                     ieq(buf_len(text), length) andalso test_text_token_is(text, 0, length, expected)
-                else
-                    false
-            end)
+                | ~StrlenTooLong() => false
+            )
         end
 
 fun markdown(f: !Font, r: !Rend): Nat = let
@@ -1884,15 +1881,11 @@ fun live_preview_heading_selection(f: !Font, r: !Rend): Nat = let
     val () = font_set_px(f, 20)
     var d: Doc = doc_open()
     val s = "# Big Heading\nnormal **bold**\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(d, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(d, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, 15)
     val () = visual_layout_prepare(f, r, d, 720, ViewEdit)
@@ -2046,15 +2039,11 @@ fun deferred_text(d: &Doc >> Doc, lines: int): void = let
                     "\t    Girintili uzun bir paragraf satırı **kalın** sözcüklerle sarıldığında alt satırları aynı girintiden başlamalıdır ki işçi yolu da denensin.\n"
                 else
                     "Uzun bir paragraf satırı **kalın** ve *eğik* sözcüklerle [[not|bağlantı]] içerir; sarma birden çok görsel satır üretmelidir ki karşılaştırma anlamlı olsun.\n"
-            val () =
-                (let
-                    val n = strlen_of(s)
-                in
-                    if strlen_fits(n) then
-                        doc_insert(d, c_str_ptr(s), n)
-                    else
-                        ()
-                end)
+            val () = (
+                case+ strlen_of(s) of
+                | ~StrlenFits(n) => doc_insert(d, c_str_ptr(s), n)
+                | ~StrlenTooLong() => ()
+            )
         in
             go(left - 1, d, i + 1)
         end

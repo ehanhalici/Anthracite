@@ -13,12 +13,11 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
 
 implement pipeline_bytes(text) = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(text)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(n, 1))
 in
     let

@@ -510,16 +510,13 @@ fn badge_sized(
     val bh = font_line_h(f) + 2
     val rad = arith_ndiv(bh, 2)
     val () = rend_rrect_ex(r, x, y, bw, bh, rad, rad, rad, rad, bg_col, bg_col, 1, col_line(), 1)
-    val () = draw_s(f, r, arith_add(x, 7), y + 1, s, text_col)
+    (* s is already measured (n): drawn with that length, the drawn width unused. *)
+    val () = seen_int(font_draw(f, r, arith_add(x, 7), y + 1, c_str_ptr(s), n, text_col))
 in
 end
 
 (* A badge text too long to be a size (os/cstr.sats) draws no badge. *)
-implement ui_badge(f, r, x, y, s, bg_col, text_col) = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        badge_sized(f, r, x, y, s, n, bg_col, text_col)
-    else
-        ()
-end
+implement ui_badge(f, r, x, y, s, bg_col, text_col) =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => badge_sized(f, r, x, y, s, n, bg_col, text_col)
+    | ~StrlenTooLong() => ()

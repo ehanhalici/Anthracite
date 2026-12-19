@@ -461,14 +461,10 @@ in
     end
 end
 
-fn link_path_prefix(path: !Buf, token: string):<1> bool = let
-    val length = strlen_of(token)
-in
-    if strlen_fits(length) then
-        ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
-    else
-        false
-end
+fn link_path_prefix(path: !Buf, token: string):<1> bool =
+    case+ strlen_of(token) of
+    | ~StrlenFits(length) => ige(buf_len(path), length) andalso buf_has_str_at(path, 0, token)
+    | ~StrlenTooLong() => false
 
 fn embed_external_path(path: !Buf):<1> bool =
     link_path_prefix(path, "http://")

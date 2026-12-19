@@ -35,15 +35,13 @@ fun nested_link_check(
     val kind = test_embed_navigation(cache, root, path, anchor)
     val matched =
         buffer_equal_from(path, expected, 0)
-            andalso (let
-                val length = strlen_of(anchor_text)
-            in
-                if strlen_fits(length) then
+            andalso (
+                case+ strlen_of(anchor_text) of
+                | ~StrlenFits(length) =>
                     ieq(buf_len(anchor), length)
                         andalso test_text_token_is(anchor, 0, length, anchor_text)
-                else
-                    false
-            end)
+                | ~StrlenTooLong() => false
+            )
     val extended = tabs_embed_select(
         f,
         r,

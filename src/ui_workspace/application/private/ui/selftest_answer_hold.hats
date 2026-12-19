@@ -195,15 +195,11 @@ fun selftest_answer_hold(pf: !Ingress | r: !Rend, root: string): int = let
     val () = rend_begin(r, 800, 600)
     var doc: Doc = doc_open()
     val text = "![[kid]]\n\nson\n"
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     (* what making the fixture changed is read first *)
     val _ = watch_poll(pf | s)
     val first = selftest_hold_frame(pf | f, doc, s, r)

@@ -10,12 +10,11 @@ staload "data_font/text/span/private/font_span_work.sats"
 
 fun bytes(text: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(text)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(n, 1))
 
     fun copy{c,k,j:nat} .<k>. (left: int(k), s: string, b: !BufN(c), index: int(j)): void =

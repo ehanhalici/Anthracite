@@ -155,7 +155,8 @@ fn draw_arrow{nD1,tD1:nat}{ix:nat | ix < nD1}(
             else
                 col_muted()
         val ax = arrow_pos_x(f, r, colx)
-        val () = draw_s(f, r, ax, y, arr, acol)
+        (* arr is one byte: drawn with that known length; the drawn width is unused. *)
+        val () = seen_int(font_draw(f, r, ax, y, c_str_ptr(arr), 1, acol))
     in
     end else
         ()

@@ -85,15 +85,9 @@ fun token_match{n,p,i,k:nat | p + k <= n; i <= k} .<k-i>. (
 
 (* token at p inside the text [0, e): followed by a delimiter or by the end. A token too long to
    be a size (os/cstr.sats; the tokens are literals) is found nowhere. *)
-fun scan_token{n,e,p:nat | p <= e; e <= n}(
-    b: !BufN(n),
-    e: int(e),
-    p: int(p),
-    token: string
-): bool = let
-    val k = strlen_of(token)
-in
-    if strlen_fits(k) then
+fun scan_token{n,e,p:nat | p <= e; e <= n}(b: !BufN(n), e: int(e), p: int(p), token: string): bool =
+    case+ strlen_of(token) of
+    | ~StrlenFits(k) =>
         if p + k > e then
             false
         else if p + k < e then (
@@ -103,9 +97,7 @@ in
                 false
         ) else
             token_match(b, p, token, 0, k)
-    else
-        false
-end
+    | ~StrlenTooLong() => false
 
 (* Word i of an owned table: the table grows to hold it first, so the store is proven. *)
 fun word_put(b: &Buf >> Buf, i: int, v: int): void = let

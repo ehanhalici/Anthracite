@@ -32,12 +32,11 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): v
 
 implement arabic_test_bytes(source) = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val size =
-        (let
-            val k = strlen_of(source)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val size = (
+        case+ strlen_of(source) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val b = bufn_make(max(size, 1))
 in
     let

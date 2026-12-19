@@ -154,14 +154,11 @@ fn ui_draw_fitted_raw{x,w:int | UI_BOX(x,w)}(
         ()
 
 (* A text too long to be a size (os/cstr.sats) draws nothing. *)
-implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text, col) = let
-    val n = strlen_of(text)
-in
-    if strlen_fits(n) then
+implement ui_draw_fitted_text(f, r, bx, by, bw, bh, pad_l, pad_r, centered, text, col) =
+    case+ strlen_of(text) of
+    | ~StrlenFits(n) =>
         ui_draw_fitted_raw(f, r, bx, by, bw, bh, pad_l, pad_r, centered, c_str_ptr(text), n, col)
-    else
-        ()
-end
+    | ~StrlenTooLong() => ()
 
 implement ui_draw_fitted_buf(f, r, bx, by, bw, bh, pad_l, pad_r, centered, b, col) =
     ui_draw_fitted_raw(f, r, bx, by, bw, bh, pad_l, pad_r, centered, buf_ptr(b), buf_len(b), col)
@@ -301,18 +298,15 @@ implement ui_cell(
             col_text()
     (* a value too long to be a size (os/cstr.sats) takes no width *)
     val has_value = not(cstr_is_empty(value_text))
-    val vw =
-        (let
-            val vlen = strlen_of(value_text)
-        in
-            if strlen_fits(vlen) then
-                if vlen > 0 then
-                    font_width(f, r, c_str_ptr(value_text), vlen)
-                else
-                    0
+    val vw = (
+        case+ strlen_of(value_text) of
+        | ~StrlenFits(vlen) =>
+            if vlen > 0 then
+                font_width(f, r, c_str_ptr(value_text), vlen)
             else
                 0
-        end): PxNat
+        | ~StrlenTooLong() => 0
+    ): PxNat
     val () =
         ui_draw_fitted_text(f, r, x + lead, y, cell_room(w, lead, vw), h, 0, 0, Off, label, lcol)
 in

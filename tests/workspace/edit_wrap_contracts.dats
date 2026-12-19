@@ -150,14 +150,10 @@ fun line_starting{nD1,tD1:nat}{k:nat} .<k>. (
     else
         line_starting(left - 1, d, (line + 1) % max(1, doc_nlines(d)), c)
 
-fun put_text(d: &Doc >> Doc, s: string): void = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        doc_insert(d, c_str_ptr(s), n)
-    else
-        ()
-end
+fun put_text(d: &Doc >> Doc, s: string): void =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => doc_insert(d, c_str_ptr(s), n)
+    | ~StrlenTooLong() => ()
 
 fun find_line{nD1,tD1:nat}(d: !DocOf(nD1, tD1), start: int, c: int): int =
     line_starting(doc_nlines(d), d, start, c)

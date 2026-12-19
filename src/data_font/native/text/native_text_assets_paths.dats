@@ -84,14 +84,11 @@ implement native_asset_path(location, kind) = let
         | SourceAssetRoot() => location.source
     val size = sz2i(string1_length(path.name))
 in
-    let
-        val root_size = strlen_of(root)
-    in
-        if strlen_fits(root_size) then
-            joined(root, path.name, root_size, size)
-        else
-            rejected()
-    end
+    (
+        case+ strlen_of(root) of
+        | ~StrlenFits(root_size) => joined(root, path.name, root_size, size)
+        | ~StrlenTooLong() => rejected()
+    )
 end
 
 implement native_asset_error(kind) = @{asset = kind, reason = AssetData(), detail = 0}

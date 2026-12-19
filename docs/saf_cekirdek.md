@@ -1169,6 +1169,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   yalnız `PARSE_` sabitleri çağırır) ve `event=wrap status=rejected reason=short_slice` (seçim
   `doc_text_range` ile, tipli aralık). Öz test çıktısı süre satırı dışında bit bit aynı.
 
+- **`strlen_of` hata tipi (A10, 2026-12-20; kullanıcı kararı 2026-12-19 "Hata tipine çevir"):**
+  `os/cstr.sats`'ta `StrlenResult` artık `datavtype StrlenFits of Sz | StrlenTooLong of ()`;
+  `STRLEN_TOO_LONG` ve `strlen_fits` kalktı, uzunluk yalnız `StrlenFits` içinde yaşar. Her çağıran
+  (`strlen_of` src 41, tools 1, tests 52; sayı değişmedi) `case+` ile iki kurucuyu `~` ile açar,
+  `_` kolu yok, `StrlenTooLong` kolu var olan ret yoludur (davranış yukarıdaki maddedeki gibi).
+  Kutusuz biçim değerlendirildi ve seçilmedi: ATS2'de yükü olan kurucu hep kutuludur; yalnız yüksüz
+  kurucular (ayırmasız etiket) ile `@(etiket, int(n))` çifti uzunluğu kurucunun dışında, ret kolunda da
+  kapsamda bırakır, yani önceki indeksli sayının adı değişmiş hâli olurdu. Bedel: her çağrı bir yığın
+  hücresi ayırır ve `~` ile bırakır. Boşta karedeki tek çağrı (katlama oku `draw_s(">"/"v")`,
+  `heap_allocs max=1 limit=0` ile düştü) bir baytlık uzunlukla doğrudan `font_draw` ile çiziliyor;
+  rozet metni `badge_sized` içinde ölçülmüş `n` ile çiziliyor (ikinci ölçüm kalktı). Bütçe
+  değişmedi: boşta `heap_allocs` 0, kaydırma p95 290, ilk kare 7.984, yazma 3.097, arama 2.819.
+  Ulaşılabilir her girdide davranış ve günlük bit bit aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

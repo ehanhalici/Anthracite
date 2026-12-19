@@ -65,14 +65,10 @@ fun ui_draw_menu(f: !Font, r: !Rend, a: !App): void =
         end
 
 (* A label too long to be a size (os/cstr.sats) takes no width. *)
-fun label_px(f: !Font, r: !Rend, text: string): PxNat = let
-    val n = strlen_of(text)
-in
-    if strlen_fits(n) then
-        font_width(f, r, c_str_ptr(text), n)
-    else
-        0
-end
+fun label_px(f: !Font, r: !Rend, text: string): PxNat =
+    case+ strlen_of(text) of
+    | ~StrlenFits(n) => font_width(f, r, c_str_ptr(text), n)
+    | ~StrlenTooLong() => 0
 
 fun side_btn_width(): PxNat = UI_TOPBAR_ICON_SZ
 

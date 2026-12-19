@@ -237,15 +237,12 @@ implement image_by_state(b, s) =
     | ~Some_vt(known) => known
     | ~None_vt() => s.image
 
-implement draw_s(f, r, x, y, s, c) = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
+implement draw_s(f, r, x, y, s, c) =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) =>
         (* The drawn width carries no meaning for draw_s: no caller uses it. *)
         seen_int(font_draw(f, r, x, y, c_str_ptr(s), n, c))
-    else
-        ()
-end
+    | ~StrlenTooLong() => ()
 
 implement buffer_make_for(a, b, spare) = let
     val sum = a + b

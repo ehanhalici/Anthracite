@@ -29,15 +29,11 @@ end
 fun selftest_visual_wrap(pf: !Ingress | r: !Rend): int = let
     var doc: Doc = doc_open()
     val s = "Intro [[folder/nested/sub/note.md|Very Long Alias Title Here]] outro\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val f = font_open()
     val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
@@ -142,15 +138,11 @@ end
 fun selftest_ast_error_tolerance(pf: !Ingress | r: !Rend): int = let
     var doc: Doc = doc_open()
     val s = "```\ncode\n`inline [[wiki $$math [link](url\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val f = font_open()
     val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
@@ -223,15 +215,11 @@ fun selftest_math_visualizer(pf: !Ingress | r: !Rend): int = let
     var doc: Doc = doc_open()
     val s =
         "Math test\n\n$$ s = \\sqrt{ { \\Sigma (x_i - \\bar x)^2 } \\over n } $$\n\n$E = mc^2$ and $\\sqrt{a^2 + b^2}$\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val f = font_open()
     val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
@@ -311,15 +299,11 @@ fun selftest_md_and_dblclick(pf: !Ingress | r: !Rend): int = let
     var doc: Doc = doc_open()
     val s =
         "- madde\n* yildiz\n+ arti\n\\- kacis\n> alinti\n> [!NOTE] uyari\n`kod`\n| a | b |\n|---|---|\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val f = font_open()
     val native = workspace_font_start(pf | f)
     val () = font_set_px(f, 16)
@@ -371,15 +355,11 @@ fun selftest_flow(pf: !Ingress | r: !Rend, root: string): @(int, int, Doc, Cache
     val native = workspace_font_start(pf | f)
     var doc: Doc = doc_open()
     val text = "hello\n\n![](anth-t.png)\n\nworld\n"
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
     val () = buffer_append_string(vault, root)

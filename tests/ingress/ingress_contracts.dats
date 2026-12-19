@@ -119,20 +119,15 @@ in
     file + note + stat + exists
 end
 
-fun same_text(b: !Buf, s: string): bool = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        ieq(buf_len(b), n) andalso buf_has_str_at(b, 0, s)
-    else
-        false
-end
+fun same_text(b: !Buf, s: string): bool =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => ieq(buf_len(b), n) andalso buf_has_str_at(b, 0, s)
+    | ~StrlenTooLong() => false
 
-fun same_size(size: int, s: string): bool = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then ieq(size, n) else false
-end
+fun same_size(size: int, s: string): bool =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => ieq(size, n)
+    | ~StrlenTooLong() => false
 
 fun valid_cases(pf: !Ingress | dir: string): Nat = let
     val text = "# Başlık\nçalışma notu\n"

@@ -617,15 +617,11 @@ fun selftest_img_resize(pf: !Ingress | r: !Rend, root: string): int = let
     val native = workspace_font_start(pf | f)
     var doc: Doc = doc_open()
     val s = "![[anth-t.png|68x90]]\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     var cache: Cache = cache_empty()
     var vault = buf_make(8)
     val () = buffer_append_string(vault, root)
@@ -645,15 +641,11 @@ end
 fun selftest_external_link(): int = let
     var doc: Doc = doc_open()
     val s = "Check [MathJax](https://www.mathjax.org/) here\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val lnk = find_link(doc, 10, 0)
     var url = buf_make(16)
     val () = take_if(doc, lnk, url, toggle_of(ige(lnk, 0)))
@@ -668,15 +660,11 @@ end
 fun selftest_quote_prefix(): int = let
     var doc: Doc = doc_open()
     val s = "> [!NOTE] Not\n"
-    val () =
-        (let
-            val n = strlen_of(s)
-        in
-            if strlen_fits(n) then
-                doc_insert(doc, c_str_ptr(s), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(n) => doc_insert(doc, c_str_ptr(s), n)
+        | ~StrlenTooLong() => ()
+    )
     val pfx = line_quote_prefix(doc, 0, 13)
     val ok = if ieq(pfx, 2) then 1 else 0
     val () = doc_free(doc)

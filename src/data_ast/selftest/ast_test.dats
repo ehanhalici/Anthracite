@@ -22,14 +22,10 @@ staload "data_ast/syntax/ast_verify.sats"
 staload "data_ast/parser/block/blk_parse.sats"
 staload "data_ast/selftest/ast_test.sats"
 
-fn put_str(d: &Doc >> Doc, str: string):<1> void = let
-    val n = strlen_of(str)
-in
-    if strlen_fits(n) then
-        doc_insert(d, c_str_ptr(str), n)
-    else
-        ()
-end
+fn put_str(d: &Doc >> Doc, str: string):<1> void =
+    case+ strlen_of(str) of
+    | ~StrlenFits(n) => doc_insert(d, c_str_ptr(str), n)
+    | ~StrlenTooLong() => ()
 
 implement ast_expect(src, want, findings) = let
     var d: Doc = doc_open()

@@ -10,33 +10,29 @@ staload "foundation/arith.sats"
 (* strlen as the size_t C gives (unsigned, so never below 0); no bound on it is trusted. *)
 fun c_strlen_size(s: string):<> [n:nat] size_t(n) = "mac#strlen"
 
-(* The byte length of a C string as a size, or STRLEN_TOO_LONG (SZ_MAX + 1, one past every size)
-   for a string too long to be one: strlen is compared with SZ_MAX as the size_t it is before it
-   becomes an int. The result is flat (no heap cell: a boxed sum would allocate on every draw) and
-   its type keeps the two cases apart: only after strlen_fits does the value read as a size, so a
-   caller cannot take the refusal for a length and writes its own refusal in the else branch. A
-   string that long is no string the program holds (a Buf is at most SZ_MAX bytes, the rest are
-   constants and short outside values), so the else branch is not reached. A caller that only asks
-   whether the string is empty uses cstr_is_empty and measures nothing. *)
-stadef STRLEN_TOO_LONG = SZ_MAX + 1
-
-macdef STRLEN_TOO_LONG = 1073741824
-
-typedef StrlenResult = [n:nat | n <= STRLEN_TOO_LONG] int(n)
+(* The byte length of a C string as a size, or StrlenTooLong for a string too long to be one:
+   strlen is compared with SZ_MAX as the size_t it is before it becomes an int. The length lives
+   only inside StrlenFits, so a caller cannot take the refusal for a length: it matches both
+   constructors (no catch-all) and writes its own refusal in the StrlenTooLong arm. The result is
+   boxed: every call allocates one heap cell, freed by the ~ pattern, so a hot path measures once
+   and keeps the size. A string that long is no string the program holds (a Buf is at most SZ_MAX
+   bytes, the rest are constants and short outside values), so the StrlenTooLong arm is not
+   reached. A caller that only asks whether the string is empty uses cstr_is_empty and measures
+   nothing. *)
+datavtype StrlenResult =
+    | StrlenFits of Sz
+    | StrlenTooLong of ()
 
 macdef strlen_of(s) = let
     val n = c_strlen_size(,(s))
 in
     (
         if n <= i2sz(SZ_MAX_VALUE) then
-            sz2i(n)
+            StrlenFits(sz2i(n))
         else
-            STRLEN_TOO_LONG
+            StrlenTooLong()
     ): StrlenResult
 end
-
-(* Whether a strlen_of result is a size (in the then branch the solver has n <= SZ_MAX). *)
-macdef strlen_fits(n) = (,(n) <= SZ_MAX_VALUE)
 
 fun c_strcmp(a: string, b: string):<> int = "mac#strcmp"
 fun c_str_byte(s: string, i: int):<> int = "mac#anth_str_byte"

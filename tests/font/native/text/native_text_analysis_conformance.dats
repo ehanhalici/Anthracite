@@ -16,12 +16,11 @@ fun copy{c,n,i:nat} .<n>. (left: int(n), text: string, b: !BufN(c), index: int(i
 
 fun bytes(text: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val size =
-        (let
-            val k = strlen_of(text)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val size = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(size, 1))
 in
     let

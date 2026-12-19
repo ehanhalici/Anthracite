@@ -26,14 +26,11 @@ fun valid(b: !Buf): bool =
             ieq(errors, 0)
         end
 
-fun matches(b: !Buf, expected: string): bool = let
-    val length = strlen_of(expected)
-in
-    if strlen_fits(length) then
+fun matches(b: !Buf, expected: string): bool =
+    case+ strlen_of(expected) of
+    | ~StrlenFits(length) =>
         ieq(buf_len(b), length) andalso test_text_token_is(b, 0, length, expected) andalso valid(b)
-    else
-        false
-end
+    | ~StrlenTooLong() => false
 
 fun check(source: string, expected: string): int = let
     var d: Doc = doc_open()

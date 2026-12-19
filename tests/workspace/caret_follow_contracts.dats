@@ -191,14 +191,10 @@ in
         tabs_cmd(t2, 0, c2)
 end
 
-fun type_text(ts: Tabs, s: string): Tabs = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        tabs_ins(ts, 0, c_str_ptr(s), n)
-    else
-        ts
-end
+fun type_text(ts: Tabs, s: string): Tabs =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => tabs_ins(ts, 0, c_str_ptr(s), n)
+    | ~StrlenTooLong() => ts
 
 (* ---- The oracle ---- *)
 (* A named check: printed when it fails. *)

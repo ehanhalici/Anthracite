@@ -108,14 +108,10 @@ fun type_letter(pf: !Ingress | a: !App, f: !Font, c: KeyChar, typed: string, nam
 (* The paste text arrives (EvPaste). *)
 fun paste_arrives(pf: !Ingress | a: !App, s: string): void = app_paste(pf | a, bytes_of(s))
 
-fun is_text(b: !Buf, s: string): bool = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
-    else
-        false
-end
+fun is_text(b: !Buf, s: string): bool =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => ieq(buf_len(b), n) andalso (ieq(n, 0) orelse test_text_token_is(b, 0, n, s))
+    | ~StrlenTooLong() => false
 
 (* Whether b holds s; when not, the text found is printed with the case. *)
 fun text_matches(b: !Buf, s: string, name: string): bool = let

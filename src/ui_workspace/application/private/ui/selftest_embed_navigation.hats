@@ -69,15 +69,11 @@ end
 fun selftest_bound_click(pf: !Ingress | vault: !Buf): bool = let
     var document: Doc = doc_open()
     val text = "[[../outside]]\n"
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(document, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(document, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = doc_set_caret_move(document, 2)
     val tabs = TCons(document, buf_make(0), buf_make(0), 0LL, TNil())
     var target: int = 0
@@ -200,14 +196,11 @@ fun selftest_embed_navigation(pf: !Ingress | root: string): int = let
     val first =
         ieq(target, 1)
             andalso ieq(opened_len, 2)
-            andalso (let
-                val n = strlen_of("literal Word\n\n# Word\n")
-            in
-                if strlen_fits(n) then
-                    ieq(opened_caret, n)
-                else
-                    false
-            end)
+            andalso (
+                case+ strlen_of("literal Word\n\n# Word\n") of
+                | ~StrlenFits(n) => ieq(opened_caret, n)
+                | ~StrlenTooLong() => false
+            )
     val reused = app_wiki_open(pf | opened, 0, vault, target, kept)
     val () = closed_docs_free(kept)
     val reused_len = tabs_len(reused)

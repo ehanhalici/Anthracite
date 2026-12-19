@@ -11,12 +11,11 @@ staload "data_ast/document/doc_anchor.sats"
 
 fun bytes(text: string): Buf = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val length =
-        (let
-            val k = strlen_of(text)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val length = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(length, 1))
 
     fun fill{c,n,i:nat} .<n>. (left: int(n), b: !BufN(c), i: int(i)): void =

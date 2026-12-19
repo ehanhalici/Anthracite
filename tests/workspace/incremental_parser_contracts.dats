@@ -151,12 +151,11 @@ end
 fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
     if igt(length, 0) then let
         (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-        val total =
-            (let
-                val k = strlen_of(text)
-            in
-                if strlen_fits(k) then k else 0
-            end): Sz
+        val total = (
+            case+ strlen_of(text) of
+            | ~StrlenFits(k) => k
+            | ~StrlenTooLong() => 0
+        ): Sz
         var whole = buf_make(total)
         val () = buf_append(whole, c_str_ptr(text), total)
         var slice = buf_make(airlock_int(length))
@@ -177,15 +176,11 @@ fun insert_range(d: &Doc >> Doc, text: string, start: int, length: int): void =
 fun split_case(text: string, split: int): int = let
     var d: Doc = doc_open()
     val () = insert_range(d, text, 0, split)
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                insert_range(d, text, split, n - split)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => insert_range(d, text, split, n - split)
+        | ~StrlenTooLong() => ()
+    )
     val errors = compare(d, split, 0)
     val () = doc_free(d)
 in
@@ -208,15 +203,11 @@ end
 
 fun edit_case(text: string, position: int, mode: EditCase, code: int): int = let
     var d: Doc = doc_open()
-    val () =
-        (let
-            val n = strlen_of(text)
-        in
-            if strlen_fits(n) then
-                doc_insert(d, c_str_ptr(text), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(text) of
+        | ~StrlenFits(n) => doc_insert(d, c_str_ptr(text), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = apply_edit(d, position, mode)
     val errors = compare(d, position, code)
     val () = doc_free(d)
@@ -239,15 +230,11 @@ fun positions{n:nat} .<n>. (left: int(n), text: string, position: int, acc: int)
 fun fixtures{n:nat} .<n>. (left: int(n), index: int, acc: int): int =
     if left > 0 then let
         val text = fixture(index)
-        val errors =
-            (let
-                val n = strlen_of(text)
-            in
-                if strlen_fits(n) then
-                    positions(n + 1, text, 0, 0)
-                else
-                    1
-            end): int
+        val errors = (
+            case+ strlen_of(text) of
+            | ~StrlenFits(n) => positions(n + 1, text, 0, 0)
+            | ~StrlenTooLong() => 1
+        ): int
         val () = println!("event=incremental_fixture index=", index, " errors=", errors)
     in
         fixtures(left - 1, index + 1, acc + errors)

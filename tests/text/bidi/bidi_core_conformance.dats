@@ -52,12 +52,11 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
 
 fun fixture(value: string): ScalarText = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val size =
-        (let
-            val k = strlen_of(value)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val size = (
+        case+ strlen_of(value) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     var input = buf_make(size + 1)
     val () = buf_append(input, c_str_ptr(value), size)
     val cap = size + 1

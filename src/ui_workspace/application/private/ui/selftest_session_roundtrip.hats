@@ -58,15 +58,11 @@ fun selftest_live_preview_heading(pf: !Ingress | r: !Rend): int = let
     val lh = font_line_h(f)
     var d: Doc = doc_open()
     val txt = "# Big Heading\nnormal **bold** text\n"
-    val () =
-        (let
-            val n = strlen_of(txt)
-        in
-            if strlen_fits(n) then
-                doc_insert(d, c_str_ptr(txt), n)
-            else
-                ()
-        end)
+    val () = (
+        case+ strlen_of(txt) of
+        | ~StrlenFits(n) => doc_insert(d, c_str_ptr(txt), n)
+        | ~StrlenTooLong() => ()
+    )
     val () = doc_set_cursor_active(d, On)
     val () = doc_set_caret_move(d, 15)
     var cache: Cache = cache_empty();
@@ -501,14 +497,10 @@ in
 end
 
 (* A string too long to be a size (os/cstr.sats) fails the check. *)
-fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool = let
-    val slen = strlen_of(s)
-in
-    if strlen_fits(slen) then
-        chk_fit_sized(fnt, r, s, slen, max_w)
-    else
-        false
-end
+fun chk_fit_one(fnt: !Font, r: !Rend, s: string, max_w: int): bool =
+    case+ strlen_of(s) of
+    | ~StrlenFits(slen) => chk_fit_sized(fnt, r, s, slen, max_w)
+    | ~StrlenTooLong() => false
 
 fun chk_fit_str_all_w(fnt: !Font, r: !Rend, s: string): bool =
     chk_fit_one(fnt, r, s, 0)
@@ -529,10 +521,9 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
         val text_w = arith_sub(tw, arith_add(8, 26))
         val title = "Çok Uzun Türkçe Sekme Başlığı Örneği.md"
         val ell_w = font_width(fnt, r, c_str_ptr("…"), 3)
-        val fit_ok = let
-            val tlen = strlen_of(title)
-        in
-            if strlen_fits(tlen) then
+        val fit_ok =
+            case+ strlen_of(title) of
+            | ~StrlenFits(tlen) =>
                 if igt(text_w, ell_w) then let
                     val fit_n =
                         ui_fit_str_bytes(fnt, r, c_str_ptr(title), tlen, arith_sub(text_w, ell_w))
@@ -545,9 +536,7 @@ fun chk_tabs_width_m{n:nat | n <= 20} .<n>. (rem: int(n), fnt: !Font, r: !Rend):
                     sum_at_most(fw, ell_w, text_w)
                 end else
                     true
-            else
-                false
-        end
+            | ~StrlenTooLong() => false
         (* 8 + text_w <= tw - 22 *)
         val sep_ok = sum_at_most(text_w, 30, tw)
     in

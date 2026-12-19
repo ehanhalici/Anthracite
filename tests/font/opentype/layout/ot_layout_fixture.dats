@@ -39,14 +39,10 @@ in
 end
 
 (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-implement layout_bytes(s) = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        filled(s, n)
-    else
-        filled(s, 0)
-end
+implement layout_bytes(s) =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => filled(s, n)
+    | ~StrlenTooLong() => filled(s, 0)
 
 implement layout_tag(s) =
     case+ ot_tag_of_string(s) of

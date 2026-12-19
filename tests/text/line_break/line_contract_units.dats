@@ -28,12 +28,11 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), b: !BufN(c), s: string, i: int(i)): void =
 
 fun fixture(s: string): DecodeResult = let
     (* a fixture too long to be a size (os/cstr.sats) is empty: its expectation fails *)
-    val n =
-        (let
-            val k = strlen_of(s)
-        in
-            if strlen_fits(k) then k else 0
-        end): Sz
+    val n = (
+        case+ strlen_of(s) of
+        | ~StrlenFits(k) => k
+        | ~StrlenTooLong() => 0
+    ): Sz
     val bn = bufn_make(max(n, 1))
 in
     let
@@ -106,11 +105,11 @@ fun check(
                     ()
         in
             (errors
-                + (test_miss(let
-                    val k = strlen_of(want)
-                in
-                    if strlen_fits(k) then ieq(k, n + 1) else false
-                end)))
+                + (test_miss(
+                    case+ strlen_of(want) of
+                    | ~StrlenFits(k) => ieq(k, n + 1)
+                    | ~StrlenTooLong() => false
+                )))
         end
 
 implement line_contract_units(map, width, category, db) = let

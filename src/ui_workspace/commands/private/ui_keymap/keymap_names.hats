@@ -13,14 +13,10 @@ fn km_slice_eq{lo,hi:nat | lo <= hi; hi <= SZ_MAX}(
     st: int(lo),
     en: int(hi),
     s: string
-):<1> bool = let
-    val n = strlen_of(s)
-in
-    if strlen_fits(n) then
-        (en - st) = n andalso buf_has_str_at_ci(b, st, s)
-    else
-        false
-end
+):<1> bool =
+    case+ strlen_of(s) of
+    | ~StrlenFits(n) => (en - st) = n andalso buf_has_str_at_ci(b, st, s)
+    | ~StrlenTooLong() => false
 
 implement keymap_cmd_name(cmd) =
     case+ cmd of
