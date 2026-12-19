@@ -400,7 +400,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 [unannotated_effects]
 "src/config" = 117
 "src/data_ast/editing" = 10
-"src/data_ast/folding" = 60
 "src/data_ast/layout" = 200
 "src/data_ast/selftest" = 34
 "src/data_font" = 133

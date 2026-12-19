@@ -12,16 +12,16 @@
    width gap n - w (sort_pair). Equal owners keep their original order: the
    left run wins a tie. *)
 
-fun region_owner_word{c,r,n:nat | 16 * n <= c; r < n; n <= FR_RECORDS_MAX}(
+fn region_owner_word{c,r,n:nat | 16 * n <= c; r < n; n <= FR_RECORDS_MAX}(
     b: !BufN(c),
     r: int(r),
     n: int(n)
-): int = bufn_get32(b, 4 * r)
+):<> int = bufn_get32(b, 4 * r)
 
 fun copy_record
     {c1,c2,n:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX}
     {i,j:nat | i < n; j < n}
-(source: !BufN(c1), target: !BufN(c2), count: int(n), i: int(i), j: int(j)): void = let
+(source: !BufN(c1), target: !BufN(c2), count: int(n), i: int(i), j: int(j)):<!ntm,!wrt> void = let
     val () = bufn_set32(target, 4 * j, bufn_get32(source, 4 * i))
     val () = bufn_set32(target, 4 * j + 1, bufn_get32(source, 4 * i + 1))
     val () = bufn_set32(target, 4 * j + 2, bufn_get32(source, 4 * i + 2))
@@ -49,7 +49,7 @@ fun merge_run
     hi: int(hi),
     i: int(i),
     k: int(k)
-): void =
+):<!ntm,!wrt> void =
     if i < mid then (
         if k < hi then (
             if region_owner_word(source, k, count) < region_owner_word(source, i, count) then let
@@ -83,7 +83,7 @@ fun merge_block
     count: int(n),
     w: int(w),
     lo: int(lo)
-): [h:nat | lo < h; h <= n] int(h) =
+):<!ntm,!wrt> [h:nat | lo < h; h <= n] int(h) =
     if lo + w < count then (
         if lo + 2 * w < count then let
             val () = merge_run(source, target, count, lo + w, lo + 2 * w, lo, lo + w)
@@ -103,7 +103,7 @@ fun merge_block
 fun merge_pass
     {c1,c2,n,w,lo:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; w >= 1; w < n; lo <= n}
     .<n-lo>.
-(source: !BufN(c1), target: !BufN(c2), count: int(n), w: int(w), lo: int(lo)): void =
+(source: !BufN(c1), target: !BufN(c2), count: int(n), w: int(w), lo: int(lo)):<!ntm,!wrt> void =
     if lo < count then let
         val next = merge_block(source, target, count, w, lo)
     in
@@ -116,7 +116,7 @@ fun copy_all{c1,c2,n,i:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; i 
     target: !BufN(c2),
     count: int(n),
     i: int(i)
-): void =
+):<!ntm,!wrt> void =
     if i < count then let
         val () = copy_record(source, target, count, i, i)
     in
@@ -128,7 +128,7 @@ fun copy_all{c1,c2,n,i:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; i 
 fun sort_pair
     {c1,c2,n,w:nat | 16 * n <= c1; 16 * n <= c2; n <= FR_RECORDS_MAX; w >= 1; w < n}
     .<n-w>.
-(a: !BufN(c1), b: !BufN(c2), count: int(n), w: int(w)): void = let
+(a: !BufN(c1), b: !BufN(c2), count: int(n), w: int(w)):<!ntm,!wrt> void = let
     val () = merge_pass(a, b, count, w, 0)
 in
     if 2 * w < count then let
@@ -145,7 +145,7 @@ end
 fun regions_sort_open{n:nat | n >= 2; n <= FR_RECORDS_MAX}(
     regions: &Buf >> _,
     count: int(n)
-): void = let
+):<1> void = let
     val scratch = bufn_make{16 * n}(16 * count)
     val () = buf_index_var(regions)
     val () = bufn_reserve(regions, 16 * count)
@@ -156,7 +156,7 @@ in
 end
 
 (* A table length is a size (buf_len), so its record count is at most FR_RECORDS_MAX. *)
-fun regions_sort_in_place(regions: &Buf >> _): void = let
+fun regions_sort_in_place(regions: &Buf >> _):<1> void = let
     val count = buf_len(regions) / FR_RECORD_BYTES
 in
     if count < 2 then

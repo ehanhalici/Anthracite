@@ -6,7 +6,7 @@ fun fold_region_scan{nD1:nat}{tD1:nat | tD1 <= FOLD_TEXT_MAX}{L:nat | L <= SZ_MA
     d: !DocOf(nD1, tD1),
     regions: &Buf >> _,
     nlines: int(L)
-): void = let
+):<1> void = let
     val delim_buf = bufn_make(max(INITIAL_BUF_BYTES, nlines))
     val () = bufn_set_len(delim_buf, nlines)
     val nodes = doc_node_count(d)
@@ -57,7 +57,7 @@ fun sweep_mark_to{c,e:nat | e <= c; e <= SZ_MAX}(
     owner: int,
     e: int(e),
     cover: CoverEnd
-): CoverEnd =
+):<1> CoverEnd =
     if ige(owner, e) then
         max(cover, e)
     else
@@ -77,7 +77,7 @@ fun sweep_mark_to{c,e:nat | e <= c; e <= SZ_MAX}(
 
 (* The furthest end after the record (owner, fend): the end is parsed once against the table
    (a record ending past it marks nothing and leaves the cover as it was). *)
-fun sweep_mark{c:nat}(hidden: !BufN(c), owner: int, fend: int, cover: CoverEnd): CoverEnd = let
+fun sweep_mark{c:nat}(hidden: !BufN(c), owner: int, fend: int, cover: CoverEnd):<1> CoverEnd = let
     val cap = bufn_capacity(hidden)
 in
     case+ text_ix(cap + 1, fend) of
@@ -92,7 +92,7 @@ fun sweep_one_region{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r + 16 <= m; m <=
     r: int(r),
     hidden: !BufN(c),
     cover_end: &CoverEnd >> CoverEnd
-): void = let
+):<1> void = let
     val owner = region_at(regions, m, r, 0)
     val fend = region_at(regions, m, r, 1)
     val off = region_at(regions, m, r, 2)
@@ -114,7 +114,7 @@ fun sweep_regions_left{nD1,tD1:nat}{c,cr,m,r:nat | m <= cr; 16 * r <= m; m <= SZ
     r: int(r),
     hidden: !BufN(c),
     cover_end: &CoverEnd >> CoverEnd
-): void =
+):<1> void =
     if 16 * r + 16 <= m then let
         val () = sweep_one_region(d, regions, m, r, hidden, cover_end)
     in
@@ -127,7 +127,7 @@ fun sweep_table{nD1,tD1:nat}{c,cr:nat}(
     regions: !BufN(cr),
     hidden: !BufN(c),
     cover_end: &CoverEnd >> CoverEnd
-): void = let
+):<1> void = let
     val m = bufn_len(regions)
 in
     sweep_regions_left(d, regions, m, 0, hidden, cover_end)

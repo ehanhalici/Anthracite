@@ -26,7 +26,7 @@ macdef FR_RECORD_BYTES = FR_ENTRY_WORDS * BYTES_PER_WORD
 
 (* The scan keeps what it has and goes on; event names the table, key=value the
    rejected size. *)
-fun fold_rejected(event: string, reason: string, key: string, value: int): void =
+fun fold_rejected(event: string, reason: string, key: string, value: int):<1> void =
     println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
 
 #endif

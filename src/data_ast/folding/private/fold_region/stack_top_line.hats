@@ -22,26 +22,26 @@ datavtype FoldStack(int) =
         [n:nat | n <= c] int(n)
     )
 
-fun stack_make{L:pos}(seed: FoldFrame(L)): FoldStack(L) =
+fun stack_make{L:pos}(seed: FoldFrame(L)):<1> FoldStack(L) =
     FoldStackOf(
         mem_array_make_elt<FoldFrame(L)>(i2sz(INITIAL_STACK_FRAMES), seed),
         INITIAL_STACK_FRAMES,
         0
     )
 
-fun stack_free{L:int}(stk: FoldStack(L)): void = let
+fun stack_free{L:int}(stk: FoldStack(L)):<1> void = let
     val+ ~FoldStackOf(frames, c, n) = stk
 in
     mem_array_free<FoldFrame(L)>(frames, i2sz(c))
 end
 
-fun stack_count{L:int}(stk: !FoldStack(L)): [n:nat | n <= SZ_MAX] int(n) = let
+fn stack_count{L:int}(stk: !FoldStack(L)):<> [n:nat | n <= SZ_MAX] int(n) = let
     val+ FoldStackOf(frames, c, n) = stk
 in
     n
 end
 
-fun stack_grow{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)): void = let
+fun stack_grow{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)):<1> void = let
     val+ ~FoldStackOf(frames, c, n) = stk
 in
     if c <= SZ_MAX_VALUE / 2 then let
@@ -57,7 +57,7 @@ end
 
 (* Push one frame; a full stack doubles. A stack of SZ_MAX frames cannot grow:
    the frame is rejected visibly (the scan keeps the frames it holds). *)
-fun stack_push{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)): void =
+fun stack_push{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)):<1> void =
     case+ stk of
     | @FoldStackOf(frames, c, n) =>
         if n < c then let
@@ -72,7 +72,7 @@ fun stack_push{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)): void =
         end
 
 (* The rank / indent of the top frame, or 0 / ~1 when the stack is empty. *)
-fun stack_top_rank{L:int}(stk: !FoldStack(L)): FoldRank = let
+fn stack_top_rank{L:int}(stk: !FoldStack(L)):<> FoldRank = let
     val+ FoldStackOf(frames, c, n) = stk
 in
     if n > 0 then
@@ -81,7 +81,7 @@ in
         0
 end
 
-fun stack_top_ind{L:int}(stk: !FoldStack(L)): [k:int | k >= ~1] int(k) = let
+fn stack_top_ind{L:int}(stk: !FoldStack(L)):<> [k:int | k >= ~1] int(k) = let
     val+ FoldStackOf(frames, c, n) = stk
 in
     if n > 0 then
@@ -91,7 +91,7 @@ in
 end
 
 (* The top frame's furthest line becomes at least line (no frame: nothing). *)
-fun stack_extend_last{L:int}(stk: !FoldStack(L), line: FoldLine(L)): void = let
+fun stack_extend_last{L:int}(stk: !FoldStack(L), line: FoldLine(L)):<!ntm,!wrt> void = let
     val+ FoldStackOf(frames, c, n) = stk
 in
     if n > 0 then let
@@ -110,7 +110,7 @@ fun frame_region{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     regions: &Buf >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
-): void =
+):<1> void =
     if f.rank > 0 then
         fold_region_append(regions, f.line, close_line, doc_line_start(d, f.line), FR_HEADING)
     else if f.last > f.line then
@@ -125,7 +125,7 @@ fun stack_pop_one{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     regions: &Buf >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
-): void =
+):<1> void =
     case+ stk of
     | @FoldStackOf(frames, c, n) =>
         if n > 0 then let
@@ -148,7 +148,7 @@ fun stack_unwind_heading_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i
     rank: FoldRank,
     cur_line: int(i),
     d: !DocOf(nD1, tD1)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -170,7 +170,7 @@ fun stack_unwind_indent_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i 
     ind: [r:nat] int(r),
     cur_line: int(i),
     d: !DocOf(nD1, tD1)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -192,7 +192,7 @@ fun stack_drain_all_left{nD1,tD1:nat}{L:nat | L <= SZ_MAX}{k:nat} .<k>. (
     regions: &Buf >> _,
     nlines: int(L),
     d: !DocOf(nD1, tD1)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -214,7 +214,7 @@ fun process_indented_line
     finish: int(e),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _
-): void =
+):<1> void =
     if line_is_empty(d, start, finish) then
         ()
     else let
@@ -237,7 +237,7 @@ fun process_one_line
     regions: &Buf >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
-): void = let
+):<1> void = let
     val is_delim = bufn_get(delim_buf, line)
 in
     if is_delim = 1 then
@@ -277,7 +277,7 @@ fun scan_lines_left
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
     delim_buf: !BufN(c)
-): void =
+):<1> void =
     if line < nlines then let
         val () = process_one_line(d, line, stk, regions, delim_buf, nlines)
     in

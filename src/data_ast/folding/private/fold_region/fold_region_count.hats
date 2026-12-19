@@ -2,17 +2,17 @@
 implement fold_region_count(regions) = buf_len(regions) / FR_RECORD_BYTES
 
 (* Record r under 16*r + 16 <= m <= capacity: all four words are proven. *)
-fun region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= SZ_MAX}{f:nat | f < 4}(
+fn region_at{c,m,r:nat | m <= c; 16 * r + 16 <= m; m <= SZ_MAX}{f:nat | f < 4}(
     regions: !BufN(c),
     m: int(m),
     r: int(r),
     f: int(f)
-): int = bufn_get32(regions, 4 * r + f)
+):<> int = bufn_get32(regions, 4 * r + f)
 
 (* The record index comes from the caller (data): a plain branch against the
    table's logical length proves the four words; a record that is not in the
    table is None (the caller handles the miss). *)
-fun region_row_in{c:nat}(regions: !BufN(c), idx: int): Option_vt(DocRegion) = let
+fn region_row_in{c:nat}(regions: !BufN(c), idx: int):<> Option_vt(DocRegion) = let
     val m = bufn_len(regions)
 in
     case+ node_ix(m / FR_RECORD_BYTES, idx) of
@@ -41,7 +41,7 @@ fun put_region{c,n:nat | 16 * n + 16 <= c; n < FR_RECORDS_MAX}(
     fend: int,
     off: int,
     kind: int
-): void = let
+):<!ntm,!wrt> void = let
     val () = bufn_set32(regions, 4 * n + FR_OWNER, owner)
     val () = bufn_set32(regions, 4 * n + FR_END, fend)
     val () = bufn_set32(regions, 4 * n + FR_OFFSET, off)
@@ -58,7 +58,7 @@ fun region_append_open{k:nat | k < FR_RECORDS_MAX}(
     fend: int,
     off: int,
     kind: int
-): void = let
+):<1> void = let
     val () = buf_index_var(regions)
     val () = bufn_reserve(regions, 16 * k + 16)
     val () = put_region(regions, k, owner, fend, off, kind)
@@ -74,7 +74,7 @@ fun fold_region_append{o,e:nat | e <= SZ_MAX}(
     fend: int(e),
     off: int,
     kind: int
-): void =
+):<1> void =
     if fend - 1 > owner then let
         val n = fold_region_count(regions)
     in
@@ -93,7 +93,7 @@ fun region_find_at{c,m,r:nat | m <= c; 16 * r <= m; m <= SZ_MAX}{f:nat | f < 4} 
     r: int(r),
     f: int(f),
     v: int
-): [q:int | q >= ~1; q < SZ_MAX] int(q) =
+):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) =
     if 16 * r + 16 <= m then (
         if ieq(region_at(regions, m, r, f), v) then
             r
@@ -106,7 +106,7 @@ fun region_find_in{c:nat}{f:nat | f < 4}(
     regions: !BufN(c),
     f: int(f),
     v: int
-): [q:int | q >= ~1; q < SZ_MAX] int(q) = let
+):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) = let
     val m = bufn_len(regions)
 in
     region_find_at(regions, m, 0, f, v)
@@ -116,7 +116,7 @@ fun region_find{f:nat | f < 4}(
     regions: &Buf >> _,
     f: int(f),
     v: int
-): [q:int | q >= ~1; q < SZ_MAX] int(q) = let
+):<1> [q:int | q >= ~1; q < SZ_MAX] int(q) = let
     val () = buf_index_var(regions)
     val r = region_find_in(regions, f, v)
     val () = buf_unindex_var(regions)
@@ -136,7 +136,7 @@ fun line_skip_ws{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .<e-p>.
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         e
     else let
@@ -154,7 +154,7 @@ fun line_visual_indent_scan
     {p,e:nat | p <= e; e <= t}
     {col:nat | col <= 4 * p}
     .<e-p>.
-(d: !DocOf(n, t), p: int(p), e: int(e), col: int(col)): [r:nat] int(r) =
+(d: !DocOf(n, t), p: int(p), e: int(e), col: int(col)):<1> [r:nat] int(r) =
     if p >= e then
         col
     else let
@@ -172,7 +172,7 @@ fun line_visual_indent{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [r:nat] int(r) = let
+):<1> [r:nat] int(r) = let
     val t = doc_text_len(d)
 in
     if e > t then (
@@ -190,7 +190,7 @@ fun line_is_empty_scan{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t} .
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool =
+):<1> bool =
     if p >= e then
         true
     else let
@@ -207,7 +207,7 @@ fun line_is_empty{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool = let
+):<1> bool = let
     val t = doc_text_len(d)
 in
     if e > t then (
@@ -228,7 +228,7 @@ fun line_heading_rank_scan
     {p,e:nat | p <= e; e <= t}
     {h:nat | h <= HEADING_MAX}
     .<e-p>.
-(d: !DocOf(n, t), p: int(p), e: int(e), hashes: int(h)): [r:nat | r <= HEADING_MAX] int(r) =
+(d: !DocOf(n, t), p: int(p), e: int(e), hashes: int(h)):<1> [r:nat | r <= HEADING_MAX] int(r) =
     if p >= e then
         (if hashes > 0 then hashes else 0)
     else let
@@ -254,7 +254,7 @@ fun line_heading_rank_in{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat | p <= e; e <= t}
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [r:nat | r <= HEADING_MAX] int(r) = let
+):<1> [r:nat | r <= HEADING_MAX] int(r) = let
     val q = line_skip_ws(d, p, e)
 in
     line_heading_rank_scan(d, q, e, 0)
@@ -264,7 +264,7 @@ fun line_heading_rank{n,t:nat | t <= FOLD_TEXT_MAX}{p,e:nat}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [r:nat | r <= HEADING_MAX] int(r) = let
+):<1> [r:nat | r <= HEADING_MAX] int(r) = let
     val t = doc_text_len(d)
 in
     if e > t then (
@@ -286,7 +286,7 @@ end
    holds at most one byte (the line of max(st, en - 1)): byte en - 1 sits on
    the line before l exactly when en starts line l > 0. Only comparisons touch
    the plain offsets. *)
-fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int): [l:nat] int(l) =
+fun last_line_of{nD1,tD1:nat}(d: !DocOf(nD1, tD1), st: int, en: int):<1> [l:nat] int(l) =
     if en <= st then
         doc_line_of(d, st)
     else let
@@ -309,7 +309,7 @@ fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i
     regions: &Buf >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
-): void = let
+):<1> void = let
     val k = doc_node_kind_at(d, i)
 in
     if not(is_delimited_block(k)) then
@@ -340,7 +340,7 @@ fun collect_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{k:nat | k <= 
     regions: &Buf >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let

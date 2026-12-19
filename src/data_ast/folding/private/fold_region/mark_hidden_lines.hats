@@ -6,7 +6,7 @@ fun mark_up{c,i,t:nat | t <= c; i <= t; t <= SZ_MAX} .<t-i>. (
     hidden: !BufN(c),
     i: int(i),
     t: int(t)
-): void =
+):<!wrt> void =
     if i < t then let
         val () = bufn_set(hidden, i, 1)
     in
@@ -19,4 +19,4 @@ fun mark_lines{c,l,f:nat | l <= f; f <= c; f <= SZ_MAX}(
     hidden: !BufN(c),
     l: int(l),
     f: int(f)
-): void = mark_up(hidden, l, f)
+):<!ntm,!wrt> void = mark_up(hidden, l, f)
