@@ -20,7 +20,9 @@ datavtype Decoded =
     | DecodedRejected of (Buf)
     | DecodedRejectedFor of (RejectLine, Buf)
 
-(* The one place a rejection's line is written. *)
+(* The text of a rejection's line. *)
+fun decode_reject_line(r: RejectLine):<> string
+(* The line written by decoded_sizes (the faces the test harnesses use). *)
 fun decode_reject_log(r: RejectLine):<1> void
 (* The size faces of a verdict: the pixels with their size, or 0 x 0 and the empty buffer for a
    rejection (its line written). The caller frees the buffer. *)

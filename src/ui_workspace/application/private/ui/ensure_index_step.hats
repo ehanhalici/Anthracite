@@ -354,6 +354,11 @@ end
    the texts the draws logged themselves before. *)
 fun render_report_print(x: RenderReport): void =
     case+ x of
+    | ~ReportImageLoad(outcome, path) => let
+            val () = image_outcome_log(outcome, buffer_c_string(path))
+        in
+            buf_free(path)
+        end
     | ~ReportImageNoTexture() => println!("event=image_upload status=failed reason=no_texture")
     | ~ReportImageSizeOver(node, height) => println!(
             "event=",

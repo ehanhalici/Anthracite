@@ -10,10 +10,22 @@ absviewtype Image = ptr
 
 fun img_open():<> Image
 fun img_free(im: Image):<1> void
-(* 1 when the file's bytes (as the reader delivered them) were decoded and stored, 0 when the
-   read failed, the file is empty or above IMAGE_MAX_FILE_BYTES, or it does not decode (logged
-   with path, which names the file and is never opened here). *)
-fun img_load(im: !Image, path: string, input: TextFileResult):<1> [r:nat | r <= 1] int(r)
+
+(* What a load did: stored the decoded pixels, read nothing (the read failed, the file is empty or
+   above IMAGE_MAX_FILE_BYTES), or had its bytes rejected by the decoder, with the decoder's own
+   line (decode_reject_line) when it has one. Nothing is logged here: the shell logs it. *)
+datatype ImageOutcome =
+    | OutcomeStored of ()
+    | OutcomeUnread of ()
+    | OutcomeRejected of ()
+    | OutcomeRejectedBmpHeader of ()
+    | OutcomeRejectedPngStream of ()
+
+(* The file's bytes, as the reader delivered them, decoded and stored (OutcomeStored), or why
+   nothing was. *)
+fun img_load(im: !Image, input: TextFileResult):<1> ImageOutcome
+(* 1 when the loader holds an image (a load stored its pixels), else 0. *)
+fun img_present(im: !Image):<> [r:nat | r <= 1] int(r)
 fun image_width(im: !Image):<> [w:nat | w <= IMAGE_SIDE_MAX] int(w)
 fun image_height(im: !Image):<> [h:nat | h <= IMAGE_SIDE_MAX] int(h)
 fun img_upload(im: !Image, r: !Rend):<1> uint
@@ -21,7 +33,9 @@ fun img_upload(im: !Image, r: !Rend):<1> uint
 fun img_resize{w,h:int}(im: !Image, target_w: int(w), target_h: int(h)):<1> [r:nat | r <= 1] int(r)
 
 (* The image self-test's findings: each check 1 (passed) or 0, and the samples of the first JPEG
-   pixel (~1 when absent). The shell writes them on one line. *)
+   pixel (~1 when absent). The shell writes them on one line. The outcomes of its four loads, in
+   the order they were made (selftest.png, nonexistent.png, selftest.bmp, selftest.jpg), are
+   logged by the shell before that line. *)
 typedef ImageSelftest = @{
     png = int,
     bmp = int,
@@ -29,7 +43,11 @@ typedef ImageSelftest = @{
     resize = int,
     red = int,
     green = int,
-    blue = int
+    blue = int,
+    png_load = ImageOutcome,
+    missing_load = ImageOutcome,
+    bmp_load = ImageOutcome,
+    jpg_load = ImageOutcome
 }
 
 fun img_selftest():<1> ImageSelftest

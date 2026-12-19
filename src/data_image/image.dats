@@ -12,7 +12,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "flag.sats"
 staload "data_text/source/text_source.sats"
-staload "os/diag.sats"
 staload "core_render/render.sats"
 staload "data_image/image.sats"
 staload "data_image/img_common.sats"
@@ -421,13 +420,11 @@ in
     PixSome(pf | w, h, held)
 end
 
-(* What a load did: stored the pixels, read nothing, or had its bytes rejected by the decoder
-   (with the reason the decoder logs, when it has one). *)
-datavtype ImageOutcome =
-    | OutcomeStored
-    | OutcomeUnread
-    | OutcomeRejected
-    | OutcomeRejectedFor of RejectLine
+(* A rejection's outcome, with the decoder's line when it has one. *)
+fn img_rejected_for(why: RejectLine):<> ImageOutcome =
+    case+ why of
+    | LineBmpHeader() => OutcomeRejectedBmpHeader()
+    | LinePngStream() => OutcomeRejectedPngStream()
 
 fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
     case+ dec of
@@ -439,7 +436,7 @@ fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
     | ~DecodedRejectedFor(why, px) => let
             val () = buf_free(px)
         in
-            OutcomeRejectedFor(why)
+            img_rejected_for(why)
         end
     | ~DecodedPixels(w, h, px) => let
             val () = img_store(im, img_pix_of(w, h, px))
@@ -448,8 +445,7 @@ fn img_apply_decoded(im: !Image, dec: Decoded):<1> ImageOutcome =
             OutcomeStored()
         end
 
-(* The load without its log line: what was stored, or why nothing was. *)
-fn img_load_outcome(im: !Image, input: TextFileResult):<1> ImageOutcome =
+implement img_load(im, input) =
     case+ img_bytes(input) of
     | ~None_vt() => OutcomeUnread()
     | ~Some_vt(bytes) => let
@@ -461,42 +457,7 @@ fn img_load_outcome(im: !Image, input: TextFileResult):<1> ImageOutcome =
             img_apply_decoded(im, dec)
         end
 
-(* The line of a load that stored nothing. *)
-fn img_failed(f: string, l: int, why: string, path: string):<1> [r:nat | r <= 1] int(r) = let
-    val () = log_error_at(f, l, "IMAGE", why, path)
-in
-    0
-end
-
-(* The one place a load is logged: a rejection's own line (if it has one) comes first, as the
-   decoder wrote it before. *)
-fn img_report(outcome: ImageOutcome, path: string, f: string, l: int):<1> [r:nat | r <= 1] int(r) =
-    case+ outcome of
-    | ~OutcomeStored() => let
-            val () = log_info_at(f, l, "IMAGE", "loaded successfully", path)
-        in
-            1
-        end
-    | ~OutcomeUnread() => img_failed(f, l, "file open/read failed", path)
-    | ~OutcomeRejected() => img_failed(f, l, "decode failed", path)
-    | ~OutcomeRejectedFor(why) => let
-            val () = decode_reject_log(why)
-        in
-            img_failed(f, l, "decode failed", path)
-        end
-
-fn img_load_impl(
-    im: !Image,
-    path: string,
-    input: TextFileResult,
-    f: string,
-    l: int
-):<1> [r:nat | r <= 1] int(r) = img_report(img_load_outcome(im, input), path, f, l)
-
-implement img_load(im, path, input) = img_load_impl(im, path, input, SOURCE_FILE, SOURCE_LINE)
-
-(* 1 when the loader holds an image. *)
-fn img_present(im: !Image):<> [r:nat | r <= 1] int(r) =
+implement img_present(im) =
     case+ im of
     | @IMG(s) => let
             val r = pix_present(s.pix)
@@ -550,13 +511,24 @@ fun pix{i:nat}(im: !Image, i: int(i)):<!ntm> [v:int | ~1 <= v; v < 256] int(v) =
 fn near{v:int | ~1 <= v; v < 256}{t:nat | t < 256}(v: int(v), t: int(t)):<> bool =
     v - t <= 30 andalso t - v <= 30
 
-(* The decoders run on bytes built in memory: a missing file reaches img_load as the reader's error. *)
-fn selftest_png_ok(im: !Image):<1> int = let
-    val pn = img_load(im, "selftest.png", TextFile(make_png()))
+(* The decoders run on bytes built in memory: a missing file reaches img_load as the reader's error.
+   Each load is made into a loader of its own, so that a loader holding an image tells that its
+   load stored the pixels. *)
+fn selftest_png_ok(
+    png_load: &ImageOutcome? >> ImageOutcome,
+    missing_load: &ImageOutcome? >> ImageOutcome
+):<1> int = let
+    val im = img_open()
+    val () = png_load := img_load(im, TextFile(make_png()))
+    val pn = img_present(im)
     val pr = pix(im, 0)
     val pg = pix(im, 1)
     val pb2 = pix(im, 2)
-    val bad = img_load(im, "nonexistent.png", TextFileError(~1))
+    val () = img_free(im)
+    val missing = img_open()
+    val () = missing_load := img_load(missing, TextFileError(~1))
+    val bad = img_present(missing)
+    val () = img_free(missing)
 in
     (
         if ieq(pn, 1)
@@ -571,16 +543,21 @@ in
     )
 end
 
-fn selftest_bmp_ok(im: !Image):<1> int = let
-    val bn = img_load(im, "selftest.bmp", TextFile(make_bmp()))
+fn selftest_bmp_ok(bmp_load: &ImageOutcome? >> ImageOutcome):<1> int = let
+    val im = img_open()
+    val () = bmp_load := img_load(im, TextFile(make_bmp()))
+    val bn = img_present(im)
     val br = pix(im, 0)
     val bg = pix(im, 1)
     val bb2 = pix(im, 2)
+    val bw = image_width(im)
+    val bh = image_height(im)
+    val () = img_free(im)
 in
     (
         if ieq(bn, 1)
-            andalso ieq(image_width(im), 2)
-            andalso ieq(image_height(im), 1)
+            andalso ieq(bw, 2)
+            andalso ieq(bh, 1)
             andalso ieq(br, 10)
             andalso ieq(bg, 20)
             andalso ieq(bb2, 30)
@@ -592,8 +569,16 @@ in
 end
 
 (* The JPEG checks and the resize after them, with the first pixel's samples. *)
-fn selftest_jpg(im: !Image, pok: int, bok: int):<1> ImageSelftest = let
-    val jn = img_load(im, "selftest.jpg", TextFile(make_jpg()))
+fn selftest_jpg(
+    pok: int,
+    bok: int,
+    png_load: ImageOutcome,
+    missing_load: ImageOutcome,
+    bmp_load: ImageOutcome
+):<1> ImageSelftest = let
+    val im = img_open()
+    val jpg_load = img_load(im, TextFile(make_jpg()))
+    val jn = img_present(im)
     val jr = pix(im, 0)
     val jg = pix(im, 1)
     val jbl = pix(im, 2)
@@ -612,6 +597,7 @@ fn selftest_jpg(im: !Image, pok: int, bok: int):<1> ImageSelftest = let
     val rok = img_resize(im, 4, 4)
     val r_w = image_width(im)
     val r_h = image_height(im)
+    val () = img_free(im)
     val resize_ok = (
         if ieq(rok, 1) andalso ieq(r_w, 4) andalso ieq(r_h, 4) then
             1
@@ -619,17 +605,29 @@ fn selftest_jpg(im: !Image, pok: int, bok: int):<1> ImageSelftest = let
             0
     ): int
 in
-    @{png = pok, bmp = bok, jpg = jok, resize = resize_ok, red = jr, green = jg, blue = jbl}
+    @{
+        png = pok,
+        bmp = bok,
+        jpg = jok,
+        resize = resize_ok,
+        red = jr,
+        green = jg,
+        blue = jbl,
+        png_load = png_load,
+        missing_load = missing_load,
+        bmp_load = bmp_load,
+        jpg_load = jpg_load
+    }
 end
 
 implement img_selftest() = let
-    val im = img_open()
-    val pok = selftest_png_ok(im)
-    val bok = selftest_bmp_ok(im)
-    val t = selftest_jpg(im, pok, bok)
-    val () = img_free(im)
+    var png_load: ImageOutcome
+    var missing_load: ImageOutcome
+    var bmp_load: ImageOutcome
+    val pok = selftest_png_ok(png_load, missing_load)
+    val bok = selftest_bmp_ok(bmp_load)
 in
-    t
+    selftest_jpg(pok, bok, png_load, missing_load, bmp_load)
 end
 
 implement img_selftest_passed(t) =

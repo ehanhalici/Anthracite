@@ -17,7 +17,7 @@ in
 end
 
 (* The text is the decoder's as before. *)
-fn decode_reject_line(r: RejectLine):<> string =
+implement decode_reject_line(r) =
     case+ r of
     | LineBmpHeader() => "event=bmp_decode status=rejected reason=invalid_header_field"
     | LinePngStream() => "event=png_decode status=rejected reason=invalid_stream"

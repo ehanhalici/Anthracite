@@ -8,6 +8,7 @@ staload "ui_workspace/visual/visual_plan.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "core_render/render.sats"
 staload "data_image/img_common.sats"
+staload "data_image/image.sats"
 staload "data_font/resources/font.sats"
 staload "data_ast/document/doc.sats"
 staload "effect/need.sats"
@@ -201,8 +202,10 @@ datavtype WorkList(n:int) =
     | {n:nat} WorkCons(n + 1) of (EmbedWorkState, EmbedPinsAll, WorkList(n))
 
 (* What a draw found wrong, kept in the cache until the shell logs it after the frame
-   (app_draw): the texts are the ones the draw logged itself before. *)
+   (app_draw): the texts are the ones the draw logged itself before. An image load is reported
+   with the path it was loaded from (logged as img_load logged it before). *)
 datavtype RenderReport =
+    | ReportImageLoad of (ImageOutcome, Buf)
     | ReportImageNoTexture of ()
     | ReportImageSizeOver of (int, int)
     | ReportViewNodeCount of ()

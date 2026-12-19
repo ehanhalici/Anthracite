@@ -23,6 +23,7 @@ staload "data_ast/layout/layout_engine.sats"
 staload "data_image/image.sats"
 staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/application/ui.sats"
+staload "ui_workspace/application/render_effects.sats"
 staload "core_runtime/platform_wait.sats"
 staload "core_runtime/clipboard.sats"
 staload "core_runtime/selftest.sats"
@@ -114,6 +115,7 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
             0
     ): int
     val image_check = img_selftest()
+    val () = image_selftest_log(image_check)
     val () = println!(
         "png=",
         image_check.png,

@@ -20,7 +20,6 @@
 "src/data_font/resources" = 8
 "src/data_font/text" = 1
 "src/data_font/text/span" = 1
-"src/data_image" = 1
 "src/ui_workspace/commands" = 1
 "src/ui_workspace/common" = 2
 "src/ui_workspace/render" = 1

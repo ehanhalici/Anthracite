@@ -15,6 +15,9 @@ staload "ui_workspace/common/ui_common.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ui_workspace/application/render_effects.sats"
 staload "ingress/watch.sats"
+staload "os/diag.sats"
+staload "data_image/img_common.sats"
+staload "data_image/image.sats"
 
 (* A flag (a stat, an image sniff) is kept as the exists field of a stamp. *)
 fun flag_stamp(on: bool): SourceStamp =
@@ -323,8 +326,59 @@ in
         height
 end
 
+(* What the passes of a prepare reported: an image load is logged (as img_load logged it during
+   the passes before); the rest is dropped, as these callers' caches dropped it. *)
+fn prepare_report_log(x: RenderReport): void =
+    case+ x of
+    | ~ReportImageLoad(outcome, path) => let
+            val () = image_outcome_log(outcome, buffer_c_string(path))
+        in
+            buf_free(path)
+        end
+    | ~ReportImageNoTexture() => ()
+    | ~ReportImageSizeOver(node, height) => ()
+    | ~ReportViewNodeCount() => ()
+    | ~ReportViewerFailed(path) => buf_free(path)
+
+fun prepare_reports_log{n:nat} .<n>. (xs: RenderReportList(n)): void =
+    case+ xs of
+    | ~ReportsNil() => ()
+    | ~ReportsCons(x, rest) => let
+            val () = prepare_report_log(x)
+        in
+            prepare_reports_log(rest)
+        end
+
 implement render_prepare(pf | f, d, cache, r, vault, lh, width, mode) = let
     val () = render_refresh(pf | cache)
+    val height = prepare_walk(pf | RENDER_PREPARE_PASSES, f, d, cache, r, vault, lh, width, mode)
+    val () = prepare_reports_log(cache_reports_take(cache))
 in
-    prepare_walk(pf | RENDER_PREPARE_PASSES, f, d, cache, r, vault, lh, width, mode)
+    height
+end
+
+(* The line of a load that stored nothing. *)
+fn image_failed(why: string, path: string): void =
+    log_error_at(SOURCE_FILE, SOURCE_LINE, "IMAGE", why, path)
+
+fn image_rejected_for(why: RejectLine, path: string): void = let
+    val () = println!(decode_reject_line(why))
+in
+    image_failed("decode failed", path)
+end
+
+implement image_outcome_log(o, path) =
+    case+ o of
+    | OutcomeStored() => log_info_at(SOURCE_FILE, SOURCE_LINE, "IMAGE", "loaded successfully", path)
+    | OutcomeUnread() => image_failed("file open/read failed", path)
+    | OutcomeRejected() => image_failed("decode failed", path)
+    | OutcomeRejectedBmpHeader() => image_rejected_for(LineBmpHeader(), path)
+    | OutcomeRejectedPngStream() => image_rejected_for(LinePngStream(), path)
+
+implement image_selftest_log(t) = let
+    val () = image_outcome_log(t.png_load, "selftest.png")
+    val () = image_outcome_log(t.missing_load, "nonexistent.png")
+    val () = image_outcome_log(t.bmp_load, "selftest.bmp")
+in
+    image_outcome_log(t.jpg_load, "selftest.jpg")
 end

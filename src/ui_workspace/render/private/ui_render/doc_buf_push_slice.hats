@@ -134,7 +134,7 @@ in
 end
 
 (* The image from the bytes the shell read (NeedFile): a file that is not there or not read is
-   a failed load (logged by img_load), as a failed read was. *)
+   a failed load (OutcomeUnread), as a failed read was. *)
 fn image_input(file: FileRead):<> TextFileResult =
     case+ file of
     | ~FileBytes(b) => TextFile(b)
@@ -150,9 +150,10 @@ fn load_tex(
     h: &ImagePx >> _
 ):<1> uint = let
     val im = img_open()
-    val p = buffer_c_string(path)
-    val ok = img_load(im, p, image_input(file))
-    (* a failed load is logged by img_load; an upload that yields no texture is reported here *)
+    val outcome = img_load(im, image_input(file))
+    (* the load is reported (the shell logs it), then an upload that yields no texture *)
+    val () = cache_report(c, ReportImageLoad(outcome, buffer_clone(path)))
+    val ok = img_present(im)
     val uploaded = if ieq(ok, 1) then img_upload(im, r) else 0u
     val tex =
         if ieq(ok, 1) andalso not(texture_is_valid(uploaded)) then let

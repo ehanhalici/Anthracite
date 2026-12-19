@@ -67,6 +67,7 @@ fun work_free{n:nat} .<n>. (list: WorkList(n)):<1> void =
 
 fn report_free(x: RenderReport):<1> void =
     case+ x of
+    | ~ReportImageLoad(outcome, path) => buf_free(path)
     | ~ReportImageNoTexture() => ()
     | ~ReportImageSizeOver(node, height) => ()
     | ~ReportViewNodeCount() => ()

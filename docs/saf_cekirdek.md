@@ -976,6 +976,17 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kısmı kapandı). Tablo dizeleri kısa sabitler; `SZ_MAX`'ı aşan bir dize (ulaşılamaz) boş
   listelenir (eskiden negatif int'e kesilirdi). Ulaşılabilir girdide davranış aynı.
 
+- **`img_load` → `ImageOutcome` (A9 ortak yüz):** Görüntü yüklemesi artık günlük yazmıyor; yüksüz
+  `ImageOutcome` (`OutcomeStored`, `OutcomeUnread`, `OutcomeRejected`, `OutcomeRejectedBmpHeader`,
+  `OutcomeRejectedPngStream`) döndürüyor, `path` parametresi kalktı. Çizim yükü `ReportImageLoad`
+  raporuyla bildiriyor; kabuk (`render_effects.dats` `image_outcome_log`) satırları aynı metin ve
+  sırayla yazıyor: `app_draw` karenin raporlarıyla, `render_prepare` geçişlerin sonunda (öbür raporlar
+  orada eskisi gibi düşer), öz test `image_selftest_log` ile. Satırdaki `[dosya.c:satır]` artık
+  `render_effects_dats.c`; uygulamada satırlar yükleme anında değil karenin sonunda basılıyor. Yükün
+  tuttuğu görüntü `img_present` ile soruluyor; öz testte her yükleme kendi yükleyicisine yapılıyor.
+  `decoded_sizes` (yalnız test/iz araçlarının `decode_png/bmp/jpg` yüzleri) ret satırını kendisi
+  basmaya devam ediyor: `img_diff` izi bu satırı bekliyor (`pure_effect_calls` `src/data_image` 3 → 1).
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

@@ -13,6 +13,7 @@ staload "ui_workspace/common/ui_common.sats"
 staload "ingress/ingress.sats"
 staload "ui_workspace/render/ui_render.sats"
 staload "ingress/watch.sats"
+staload "data_image/image.sats"
 
 (* Before a frame: an entry used since the last refresh is asked again (as fresh as a read at
    the start of the frame); one not used since then is dropped. An answered note or file is kept
@@ -51,7 +52,8 @@ fun render_embed_navigation(
 
 (* prepare_document_layout as a frame of the shell makes it: the memo is refreshed, then the layout
    is made again while it made requests (for the callers that lay a document out without
-   drawing: the shell's selftests and the test harnesses). *)
+   drawing: the shell's selftests and the test harnesses). The image loads the passes reported
+   are logged; the other reports are dropped. *)
 fun render_prepare{nD1,tD1:nat}(
     pf: !Ingress | f: !Font,
     d: !DocOf(nD1, tD1),
@@ -62,3 +64,9 @@ fun render_prepare{nD1,tD1:nat}(
     width: PxNat,
     mode: ViewMode
 ): DocPx
+
+(* The line of an image load (img_load), with the path it was loaded from: the decoder's own
+   line of a rejection that has one (on standard output) comes first, then the load's. *)
+fun image_outcome_log(o: ImageOutcome, path: string): void
+(* The lines of the image self-test's four loads, in the order they were made. *)
+fun image_selftest_log(t: ImageSelftest): void
