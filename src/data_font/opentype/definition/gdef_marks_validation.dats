@@ -18,13 +18,13 @@ datavtype SetRead(m:int) =
     | SetRejected(m) of OtError
 
 (* The set offsets lie inside the span (4 + 4*count <= length): each is a proven read. *)
-fun coverage{n,o,l,c,i:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
+fn coverage{n,o,l,c,i:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
     count: int(c),
     glyphs: int
-): OtCoverageRead = let
+):<1> OtCoverageRead = let
     val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 4 + 4 * index), 4 + 4 * count)
 in
     case+ child.kind of
@@ -35,14 +35,14 @@ end
 
 (* Set i of the table bound to the first len bytes: the coverage is parsed, then its span and rows are
    proven inside the image once. A coverage the parse accepted always binds; one that does not is OtBounds. *)
-fun bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
+fn bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
     count: int(c),
     glyphs: int,
     len: int(m)
-): SetRead(m) =
+):<1> SetRead(m) =
     case+ coverage(b, s, index, count, glyphs) of
     | ~CoverageRejected(e) => SetRejected(e)
     | ~CoverageAccepted(c) =>
@@ -63,7 +63,7 @@ fun fill
     index: int(i),
     glyphs: int,
     len: int(m)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if index >= count then
         None_vt()
     else
@@ -76,13 +76,13 @@ fun fill
             end
 
 (* Set 0 seeds the storage (an element is needed to make the array); the rest are written in order. *)
-fun compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
+fn compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(k),
     glyphs: int,
     len: int(m)
-): GdefMarksBoundRead(n) =
+):<1> GdefMarksBoundRead(n) =
     case+ bound_set(b, s, 0, count, glyphs, len) of
     | ~SetRejected(e) => GdefMarksBoundRejected(e)
     | ~SetBound(first) => let
@@ -97,12 +97,12 @@ fun compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <=
                 end
         end
 
-fun parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
+fn parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
     len: int(m)
-): GdefMarksBoundRead(n) =
+):<1> GdefMarksBoundRead(n) =
     if s.length < 4 then
         GdefMarksBoundRejected(ot_error(OtBounds(), s))
     else if ot_u16n(b, s, 0) != 1 then
@@ -119,12 +119,12 @@ fun parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
     end
 
 (* The sets bound to the first len <= n bytes of the image; both public faces read through it. *)
-fun marks_to{n,m:nat | m <= n}(
+fn marks_to{n,m:nat | m <= n}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     glyphs: int,
     len: int(m)
-): GdefMarksBoundRead(n) =
+):<1> GdefMarksBoundRead(n) =
     if not(ot_glyph_domain_valid(glyphs)) then
         GdefMarksBoundRejected(ot_error(OtGlyphDomain(), h.span))
     else let

@@ -13,7 +13,7 @@ staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_marks.sats"
 
 (* A caller-supplied set index: out of range answers false (documented miss), logged. *)
-fun outside_table(i: int): bool =
+fn outside_table(i: int):<1> bool =
     if i < 0 then let
         val () = println!("event=gdef_marks status=rejected reason=set_index_negative")
     in

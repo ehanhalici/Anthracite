@@ -19,14 +19,14 @@ datavtype LigRead(m:int) =
     | LigRejected(m) of OtError
 
 (* The LigGlyph that is not there: no span, no carets. *)
-fun vacant{m:nat}(): GdefLigGlyphOf(m) = @{span = @{offset = 0, length = 0}, carets = 0}
+fn vacant{m:nat}():<> GdefLigGlyphOf(m) = @{span = @{offset = 0, length = 0}, carets = 0}
 
-fun covered{n,m:nat | m <= n}(
+fn covered{n,m:nat | m <= n}(
     b: !BufN(n),
     s: OtSpan,
     child: OtChildOf(m),
     glyphs: int
-): OtCoverageRead =
+):<1> OtCoverageRead =
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
     | ChildInvalid() => CoverageRejected(ot_error(OtBounds(), s))
@@ -34,11 +34,11 @@ fun covered{n,m:nat | m <= n}(
 
 (* A LigGlyph inside the image: its count word and the count caret offsets that follow it lie inside its
    span, which is what the descriptor records. *)
-fun lig_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn lig_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     p: OtSpanAt(o, l)
-): LigRead(m) =
+):<1> LigRead(m) =
     if p.length < 2 then
         LigRejected(ot_error(OtBounds(), p))
     else let
@@ -60,7 +60,7 @@ fun lig_at
     count: int(c),
     index: int(i),
     remaining: int(r)
-): LigRead(m) = let
+):<1> LigRead(m) = let
     val relative = ot_u32n(b, s, 4 + 4 * index)
     val child = ot_child_n{m,o,l}(s, relative, 4 + 4 * remaining)
 in
@@ -83,7 +83,7 @@ fun fill
     output: !arrayptr(GdefLigGlyphOf(m), a, c),
     count: int(c),
     index: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if r = 0 then
         None_vt()
     else
@@ -95,13 +95,13 @@ fun fill
                 fill(r - 1, b, len, s, output, count, index + 1)
             end
 
-fun compile{n,m,o,l,c,t:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}(
+fn compile{n,m,o,l,c,t:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l),
     count: int(c),
     coverage: OtCoverageBoundOf(m, t)
-): GdefLigCaretsRead = let
+):<1> GdefLigCaretsRead = let
     val output = mem_array_make_elt<GdefLigGlyphOf(m)>(g1int2uint_int_size(count), vacant{m}())
 in
     case+ fill(count, b, len, s, output, count, 0) of
@@ -114,13 +114,13 @@ in
 end
 
 (* A coverage that lists more glyphs than the table has descriptors cannot index them. *)
-fun bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
+fn bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l),
     count: int(c),
     read: OtCoverageRead
-): GdefLigCaretsRead =
+):<1> GdefLigCaretsRead =
     case+ read of
     | ~CoverageRejected(e) => GdefLigCaretsRejected(e)
     | ~CoverageAccepted(info) =>
@@ -131,12 +131,12 @@ fun bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= 
             | ~None_vt() => GdefLigCaretsRejected(ot_error(OtBounds(), s))
             | ~Some_vt(coverage) => compile(b, len, s, count, coverage)
 
-fun parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l),
     glyphs: int
-): GdefLigCaretsRead =
+):<1> GdefLigCaretsRead =
     if s.length < 4 then
         GdefLigCaretsRejected(ot_error(OtBounds(), s))
     else let
@@ -152,7 +152,7 @@ fun parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
         end
     end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GdefLigCaretsRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> GdefLigCaretsRead = let
     val s = ot_span_lift(s0)
     val len = bufn_len(b)
 in
@@ -195,21 +195,21 @@ implement gdef_carets_ligature_at{nb,m}(b, carets, glyph) =
         end
 
 (* A signed 16-bit design coordinate from its unsigned word. *)
-fun caret_signed16{r:nat | r <= 65535}(raw: int(r)): [v:int | v >= ~32768; v <= 32767] int(v) =
+fn caret_signed16{r:nat | r <= 65535}(raw: int(r)):<> [v:int | v >= ~32768; v <= 32767] int(v) =
     if raw >= WORD16_SIGN_BIT then
         raw - WORD16_MODULUS
     else
         raw
 
-fun empty_caret(): GdefCaretValue =
+fn empty_caret():<> GdefCaretValue =
     @{kind = CaretInvalid(), value = 0, device = @{offset = 0, length = 0}}
 
 (* A Device correction after the coordinate: its table starts inside the span, at relative. *)
-fun caret_device{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
+fn caret_device{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l)
-): GdefCaretValue =
+):<1> GdefCaretValue =
     if s.length < 6 then
         empty_caret()
     else let
@@ -225,11 +225,11 @@ fun caret_device{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
             }
     end
 
-fun caret_format{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
+fn caret_format{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
     b: !BufN(n),
     len: int(m),
     s: OtSpanAt(o, l)
-): GdefCaretValue =
+):<1> GdefCaretValue =
     if s.length < 4 then
         empty_caret()
     else let
@@ -251,13 +251,13 @@ fun caret_format{n,m,o,l:nat | m <= n; m <= SZ_MAX; o + l <= m}(
     end
 
 (* The ligature glyph's caret offsets lie inside its span (2 + 2*carets <= length) since it was bound. *)
-fun caret_in{n,m,o,l,k,i:nat | m <= n; m <= SZ_MAX; o + l <= m; 2 + 2 * k <= l; i < k}(
+fn caret_in{n,m,o,l,k,i:nat | m <= n; m <= SZ_MAX; o + l <= m; 2 + 2 * k <= l; i < k}(
     b: !BufN(n),
     len: int(m),
     lig: OtSpanAt(o, l),
     carets: int(k),
     index: int(i)
-): GdefCaretValue = let
+):<1> GdefCaretValue = let
     val relative = ot_u16n(b, lig, 2 + 2 * index)
     val child = ot_child_n{m,o,l}(lig, relative, 2 + 2 * carets)
 in

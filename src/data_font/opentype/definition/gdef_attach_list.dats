@@ -19,14 +19,14 @@ datavtype PointRead(m:int) =
     | PointRejected(m) of OtError
 
 (* The point descriptor that is not there: no span, no points. *)
-fun vacant{m:nat}(): GdefAttachPointOf(m) = @{span = @{offset = 0, length = 0}, count = 0}
+fn vacant{m:nat}():<> GdefAttachPointOf(m) = @{span = @{offset = 0, length = 0}, count = 0}
 
-fun covered{n,m:nat | m <= n}(
+fn covered{n,m:nat | m <= n}(
     b: !BufN(n),
     s: OtSpan,
     child: OtChildOf(m),
     glyphs: int
-): OtCoverageRead =
+):<1> OtCoverageRead =
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
     | ChildInvalid() => CoverageRejected(ot_error(OtBounds(), s))
@@ -34,11 +34,11 @@ fun covered{n,m:nat | m <= n}(
 
 (* An AttachPoint inside the image: its count word and the count point indices that follow it lie inside
    its span, which is what the descriptor records. *)
-fun point_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn point_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     p: OtSpanAt(o, l)
-): PointRead(m) =
+):<1> PointRead(m) =
     if p.length < 2 then
         PointRejected(ot_error(OtBounds(), p))
     else let
@@ -60,7 +60,7 @@ fun point_at
     count: int(c),
     index: int(i),
     remaining: int(r)
-): PointRead(m) = let
+):<1> PointRead(m) = let
     val relative = ot_u16n(b, s, 4 + 2 * index)
     val child = ot_child_n{m,o,l}(s, relative, 4 + 2 * remaining)
 in
@@ -83,7 +83,7 @@ fun fill
     output: !arrayptr(GdefAttachPointOf(m), a, c),
     count: int(c),
     index: int(i)
-): Option_vt(OtError) =
+):<1> Option_vt(OtError) =
     if r = 0 then
         None_vt()
     else
@@ -96,13 +96,13 @@ fun fill
                 fill(r - 1, b, len, s, output, count, index + 1)
             end
 
-fun compile{n,m,o,l,c,t:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}(
+fn compile{n,m,o,l,c,t:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     len: int(m),
     coverage: OtCoverageBoundOf(m, t)
-): GdefAttachRead = let
+):<1> GdefAttachRead = let
     val output = mem_array_make_elt<GdefAttachPointOf(m)>(g1int2uint_int_size(count), vacant{m}())
 in
     case+ fill(count, b, len, s, output, count, 0) of
@@ -115,13 +115,13 @@ in
 end
 
 (* A coverage that lists more glyphs than the table has descriptors cannot index them. *)
-fun bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
+fn bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     len: int(m),
     read: OtCoverageRead
-): GdefAttachRead =
+):<1> GdefAttachRead =
     case+ read of
     | ~CoverageRejected(e) => GdefAttachRejected(e)
     | ~CoverageAccepted(info) =>
@@ -132,12 +132,12 @@ fun bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= 
             | ~None_vt() => GdefAttachRejected(ot_error(OtBounds(), s))
             | ~Some_vt(coverage) => compile(b, s, count, len, coverage)
 
-fun parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     len: int(m),
     glyphs: int
-): GdefAttachRead =
+):<1> GdefAttachRead =
     if s.length < 4 then
         GdefAttachRejected(ot_error(OtBounds(), s))
     else let
@@ -153,7 +153,7 @@ fun parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
         end
     end
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int): GdefAttachRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan, glyphs: int):<1> GdefAttachRead = let
     val s = ot_span_lift(s0)
     val len = bufn_len(b)
 in

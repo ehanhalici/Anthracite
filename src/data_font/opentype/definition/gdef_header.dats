@@ -11,14 +11,14 @@ staload "data_font/opentype/tables/opentype_reader.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_header.sats"
 
-fun version_of(code: int): Option_vt(GdefVersion) =
+fn version_of(code: int):<> Option_vt(GdefVersion) =
     case+ code of
     | 0 => Some_vt(Gdef10())
     | 2 => Some_vt(Gdef12())
     | 3 => Some_vt(Gdef13())
     | _ => None_vt()
 
-fun offsets_valid{n:nat}(h: GdefHeaderInfoOf(n)): bool =
+fn offsets_valid{n:nat}(h: GdefHeaderInfoOf(n)):<> bool =
     ot_child_valid(h.classes)
         andalso ot_child_valid(h.attach)
         andalso ot_child_valid(h.carets)
@@ -28,14 +28,14 @@ fun offsets_valid{n:nat}(h: GdefHeaderInfoOf(n)): bool =
 
 (* The span holds the version's header (floor = 12, 14 or 18 bytes): every offset is a proven
    read; a version without mark sets / variations has offset 0 (missing). *)
-fun header{n,o,l:nat | o + l <= n; 12 <= l}{f,ms,vs:int}(
+fn header{n,o,l:nat | o + l <= n; 12 <= l}{f,ms,vs:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     v: GdefVersion,
     floor: int(f),
     marks: int(ms),
     variations: int(vs)
-): GdefHeaderReadOf(n) = let
+):<1> GdefHeaderReadOf(n) = let
     val h: GdefHeaderInfoOf(n) = @{
         span = s,
         version = v,
@@ -53,11 +53,11 @@ in
         GdefHeaderRejectedOf(ot_error(OtBounds(), s))
 end
 
-fun parse_version{n,o,l:nat | o + l <= n; 12 <= l}(
+fn parse_version{n,o,l:nat | o + l <= n; 12 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     v: GdefVersion
-): GdefHeaderReadOf(n) =
+):<1> GdefHeaderReadOf(n) =
     case+ v of
     | Gdef10() => header(b, s, v, 12, 0, 0)
     | Gdef12() =>
@@ -93,7 +93,7 @@ implement gdef_header_info_of(h) =
         variations = h.variations
     }
 
-fun parse_bound{n:nat}(b: !BufN(n), s0: OtSpan): GdefHeaderRead = let
+fn parse_bound{n:nat}(b: !BufN(n), s0: OtSpan):<1> GdefHeaderRead = let
     val s = ot_span_lift(s0)
 in
     if not(ot_span_in(bufn_len(b), s)) then
@@ -112,7 +112,7 @@ in
     r
 end
 
-fun bind{n:nat}{m:nat | m <= n}(m: int(m), h: GdefHeaderInfo): Option_vt(GdefHeaderInfoOf(n)) =
+fn bind{n:nat}{m:nat | m <= n}(m: int(m), h: GdefHeaderInfo):<> Option_vt(GdefHeaderInfoOf(n)) =
     case+ ot_child_bind{n}{m}(m, h.classes) of
     | ~None_vt() => None_vt()
     | ~Some_vt(classes) =>

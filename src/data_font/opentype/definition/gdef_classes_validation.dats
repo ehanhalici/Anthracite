@@ -14,18 +14,18 @@ staload "data_font/opentype/definition/gdef_classes.sats"
 
 staload "data_font/opentype/definition/gdef_header.sats"
 
-fun empty(): OtClassInfo =
+fn empty():<> OtClassInfo =
     @{span = @{offset = 0, length = 0}, encoding = OtList(), count = 0, first = 0, maximum = 0}
 
 (* The mark attachment child, read after the classes: the font defines it when it is present (a missing
    child is the empty table, not defined). Nothing is boxed beside the parse result itself. *)
-fun with_attachment{n:nat}(
+fn with_attachment{n:nat}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     glyphs: int,
     c: OtClassInfo,
     defined: bool
-): GdefClassRead =
+):<1> GdefClassRead =
     case+ h.markAttach.kind of
     | ChildMissing() => GdefClassAccepted(@{
             classes = c,
@@ -45,19 +45,19 @@ fun with_attachment{n:nat}(
             })
 
 (* The classes child: the largest class a glyph may have is 4. *)
-fun with_classes{n:nat}(
+fn with_classes{n:nat}(
     b: !BufN(n),
     h: GdefHeaderInfoOf(n),
     glyphs: int,
     c: OtClassInfo,
     defined: bool
-): GdefClassRead =
+):<1> GdefClassRead =
     if igt(c.maximum, 4) then
         GdefClassRejected(ot_error(OtGlyphDomain(), c.span))
     else
         with_attachment(b, h, glyphs, c, defined)
 
-fun classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int): GdefClassRead =
+fn classes_child{n:nat}(b: !BufN(n), h: GdefHeaderInfoOf(n), glyphs: int):<1> GdefClassRead =
     case+ h.classes.kind of
     | ChildMissing() => with_classes(b, h, glyphs, empty(), false)
     | ChildInvalid() => GdefClassRejected(ot_error(OtBounds(), h.classes.span))
@@ -72,7 +72,7 @@ implement gdef_classes_parse_n(b, h, glyphs) =
     else
         classes_child(b, h, glyphs)
 
-fun parse_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int): GdefClassRead =
+fn parse_bound{n:nat}(b: !BufN(n), h: GdefHeaderInfo, glyphs: int):<1> GdefClassRead =
     if not(ot_glyph_domain_valid(glyphs)) then
         GdefClassRejected(ot_error(OtGlyphDomain(), h.span))
     else
