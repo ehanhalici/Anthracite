@@ -6,7 +6,8 @@
    re-check. A value outside the range is a broken producer: it is recorded as
    event=int_range status=rejected op=<site> value=<x> and the nearest value
    inside the range (the end the producer's contract names) is returned, never
-   silently. airlock_int carries no claim; the tests here establish the bound. *)
+   silently. The read (int_of_llint of llint_of_any_int) claims only the 32-bit range of an int;
+   the tests here establish the bound. *)
 
 (* The one log line of a broken producer: the value x that site read outside its range. *)
 fn int_range_rejected(site: string, x: int):<1> void =
@@ -16,7 +17,7 @@ fn int_range_rejected(site: string, x: int):<1> void =
    arith_neg(1) (airlock.sats), so this header adds no checked arithmetic to a unit that is
    not strict (foundation/arith_strict.hats). *)
 fn checked_or_neg1(site: string, x: int):<1> [r:int | r >= ~1] int(r) = let
-    val i = airlock_int(x)
+    val i = int_of_llint(llint_of_any_int(x))
 in
     if i >= arith_neg(1) then
         i

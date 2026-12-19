@@ -7,7 +7,8 @@
 (* The one door of src/ingress for an int the type does not know: a size, a count, a descriptor
    or a character the system or a library answered. It is read here, once, where it enters typed
    code, and the caller tests the range it needs; nothing below tests it again. *)
-fn ingress_int(x: int):<> [i:int] int(i) = airlock_int(x)
+fn ingress_int(x: int):<> [i:int | I32_MIN <= i; i <= I32_MAX] int(i) =
+    int_of_llint(llint_of_any_int(x))
 
 (* Appends every byte of src. *)
 fun append_whole(dst: &Buf >> _, src: !Buf): void = let
