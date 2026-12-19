@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/private/ot_filled_table.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_value_cache_types.sats"
 
@@ -31,8 +32,7 @@ typedef GposPairSet = @{
 
 (* Raw sets: one record per Format 1 PairSet in the order of the coverage slots, while the parse
    still accumulates the value-row total. Sets are consumed once into a GposPairTable. *)
-datavtype GposPairSets(int,int) =
-    | {n,i:nat | i <= n}{l:addr} GposPairSets(n, i) of (arrayptr(GposPairSet, l, n), int(n), int(i))
+vtypedef GposPairSets(n:int,i:int) = OtFilledTable(GposPairSet, n, i)
 
 datavtype GposPairSetRead(n:int) =
     | PairSetsAccepted(n) of (GposPairSets(n, n), Nat)

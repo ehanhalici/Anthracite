@@ -1,5 +1,6 @@
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/position/gpos_value_types.sats"
+staload "data_font/private/ot_filled_table.sats"
 
 datatype OtAnchorPresence =
       AnchorOptional
@@ -18,12 +19,7 @@ datavtype OtAnchorSlotRead =
       AnchorSlotAccepted of OtAnchorSlot
     | AnchorSlotRejected of OtError
 
-datavtype OtAnchorCache(int,int) =
-    | {n,i:nat | i <= n}{l:addr} OtAnchorCache(n, i) of (
-          arrayptr(OtAnchorSlot, l, n),
-          int(n),
-          int(i)
-      )
+vtypedef OtAnchorCache(n:int,i:int) = OtFilledTable(OtAnchorSlot, n, i)
 
 datavtype OtAnchorCacheRead =
     | {n:nat} AnchorCacheAccepted of OtAnchorCache(n, n)

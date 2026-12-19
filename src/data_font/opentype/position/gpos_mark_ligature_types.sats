@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/private/ot_filled_table.sats"
 staload "data_font/opentype/position/gpos_anchor_cache_types.sats"
 staload "data_font/opentype/position/gpos_mark_shared_types.sats"
 
@@ -14,12 +15,7 @@ typedef GposLigatureGroup = [p:nat | 2 + 2 * p <= SZ_MAX] @{
     anchors = int(p)
 }
 
-datavtype GposLigatureGroups(int,int) =
-    | {n,i:nat | i <= n}{l:addr} GposLigatureGroups(n, i) of (
-          arrayptr(GposLigatureGroup, l, n),
-          int(n),
-          int(i)
-      )
+vtypedef GposLigatureGroups(n:int,i:int) = OtFilledTable(GposLigatureGroup, n, i)
 
 datavtype GposLigatureGroupsRead(n:int) =
     | LigatureGroupsAccepted(n) of (GposLigatureGroups(n, n), I32)

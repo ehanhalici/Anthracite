@@ -17,6 +17,7 @@ staload "data_font/opentype/position/gpos_pair_types.sats"
 staload "data_font/opentype/position/gpos_cursive_types.sats"
 staload "data_font/opentype/position/gpos_mark_matrix_types.sats"
 staload "data_font/opentype/position/gpos_mark_ligature_types.sats"
+staload "data_font/opentype/position/gpos_mark_ligature_groups.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_types.sats"
 staload "data_font/opentype/position_lookup/ot_position_lookup_work.sats"
 
@@ -64,7 +65,7 @@ implement ot_position_payload_bytes{m}(p) =
     | PositionPayloadMark(t) => matrix(t)
     | PositionPayloadLigature(t) => let
             val+ GposMarkLigatureAt(info, a, groups, c) = t
-            val+ GposLigatureGroups(rows, n, i) = groups
+            val n = gpos_ligature_groups_count(groups)
         in
             anchors(a)
                 + anchors(c)

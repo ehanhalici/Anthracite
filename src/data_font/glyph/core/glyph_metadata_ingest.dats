@@ -5,6 +5,7 @@ staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/private/ot_filled_table.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 staload "data_font/opentype/definition/gdef_classes.sats"
 staload "data_font/glyph/core/glyph_metadata_types.sats"
@@ -15,7 +16,7 @@ fun read{m:nat}{n,i:nat | i <= n} .<n-i>. (
     c: &GdefClassMetadata,
     rows: GlyphPropertyRows(n, i)
 ): GlyphPropertyRows(n, n) = let
-    val+ GlyphPropertyRows(data, count, filled) = rows
+    val+ OtFilledTable(data, count, filled) = rows
 in
     if filled = count then
         rows

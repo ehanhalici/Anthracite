@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-#include "mem_array.hats"
+#include "data_font/private/ot_filled_table.hats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
 staload "data_font/opentype/tables/opentype_reader.sats"
@@ -16,43 +16,19 @@ staload "data_font/opentype/position/gpos_pair_sets.sats"
 
 implement gpos_pair_sets_make(count) = let
     val zero: GposPairSet = @{span = @{offset = 0, length = 0}, count = 0, start = 0, floor = 0}
-    val rows = mem_array_make_elt<GposPairSet>(g1int2uint_int_size(count), zero)
 in
-    GposPairSets(rows, count, 0)
+    ot_filled_table_make<GposPairSet>(count, zero)
 end
 
-implement gpos_pair_sets_count(sets) = let
-    val+ GposPairSets(rows, count, filled) = sets
-in
-    count
-end
+implement gpos_pair_sets_count(sets) = ot_filled_table_count<GposPairSet>(sets)
 
-implement gpos_pair_sets_filled(sets) = let
-    val+ GposPairSets(rows, count, filled) = sets
-in
-    filled
-end
+implement gpos_pair_sets_filled(sets) = ot_filled_table_filled<GposPairSet>(sets)
 
-(* The next fill count is written as the room that is left less one, which has no upper bound to
-   prove: filled < count, both naturals. *)
-implement gpos_pair_sets_append(sets, v) = let
-    val+ ~GposPairSets(rows, count, filled) = sets
-    val () = arrayptr_set_at<GposPairSet>(rows, g1int2uint_int_size(filled), v)
-in
-    GposPairSets(rows, count, count - ((count - filled) - 1))
-end
+implement gpos_pair_sets_append(sets, v) = ot_filled_table_append<GposPairSet>(sets, v)
 
-implement gpos_pair_sets_get(sets, index) = let
-    val+ GposPairSets(rows, count, filled) = sets
-in
-    arrayptr_get_at<GposPairSet>(rows, g1int2uint_int_size(index))
-end
+implement gpos_pair_sets_get(sets, index) = ot_filled_table_get<GposPairSet>(sets, index)
 
-implement gpos_pair_sets_dispose(sets) = let
-    val+ ~GposPairSets(rows, count, filled) = sets
-in
-    mem_array_free(rows, i2sz(count))
-end
+implement gpos_pair_sets_dispose(sets) = ot_filled_table_dispose<GposPairSet>(sets)
 
 implement gpos_pair_table_make{m,n,r}(count) = let
     val zero: GposPairSetOf(m, r) = @{

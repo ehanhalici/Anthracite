@@ -1,6 +1,7 @@
 staload "mem.sats"
 staload "foundation/arith.sats"
 staload "data_font/opentype/tables/opentype_types.sats"
+staload "data_font/private/ot_filled_table.sats"
 staload "data_font/opentype/definition/gdef_types.sats"
 
 (* The attachment class is a uint16 (gdef_mark_attachment_n). *)
@@ -28,17 +29,12 @@ typedef GlyphMetadataInfo = @{
     source = GlyphClassSource
 }
 
-datavtype GlyphPropertyRows(int,int) =
-    {n:nat}{i:nat | i <= n; n <= SZ_MAX}{l:addr} GlyphPropertyRows(n, i) of (
-        arrayptr(GlyphProperty, l, n),
-        int(n),
-        int(i)
-    )
+vtypedef GlyphPropertyRows(n:int,i:int) = OtFilledTable(GlyphProperty, n, i)
 
 (* The metadata of the font whose GDEF was bound to the first m bytes of its image (the mark sets carry
    that length): a query of it over an image of at least m bytes reads with no run-time bind. *)
 datavtype GlyphMetadataOf(int) =
-    {m:nat}{n:nat} GlyphMetadata(m) of (
+    {m:nat}{n:nat | n <= SZ_MAX} GlyphMetadata(m) of (
         GlyphMetadataInfo,
         GlyphPropertyRows(n, n),
         GdefMarkSetsOf(m)

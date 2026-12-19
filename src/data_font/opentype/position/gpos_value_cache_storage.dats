@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-#include "mem_array.hats"
+#include "data_font/private/ot_filled_table.hats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -20,41 +20,14 @@ implement ot_value_cache_capacity(count) =
         andalso g0int2uint_int_size(count)
             <= g0uint_div_size(g0int2uint_int_size(OT_WORK_BUDGET), sizeof<OtValueInfo>)
 
-implement ot_value_cache_make(count) = let
-    val rows = mem_array_make_elt<OtValueInfo>(g1int2uint_int_size(count), ot_value_zero())
-in
-    OtValueCache(rows, count, 0)
-end
+implement ot_value_cache_make(count) = ot_filled_table_make<OtValueInfo>(count, ot_value_zero())
 
-implement ot_value_cache_count(cache) = let
-    val+ OtValueCache(rows, count, filled) = cache
-in
-    count
-end
+implement ot_value_cache_count(cache) = ot_filled_table_count<OtValueInfo>(cache)
 
-implement ot_value_cache_filled(cache) = let
-    val+ OtValueCache(rows, count, filled) = cache
-in
-    filled
-end
+implement ot_value_cache_filled(cache) = ot_filled_table_filled<OtValueInfo>(cache)
 
-(* The next fill count is written as the room that is left less one, which has no upper bound to
-   prove: filled < count, both naturals. *)
-implement ot_value_cache_append(cache, v) = let
-    val+ ~OtValueCache(rows, count, filled) = cache
-    val () = arrayptr_set_at<OtValueInfo>(rows, g1int2uint_int_size(filled), v)
-in
-    OtValueCache(rows, count, count - ((count - filled) - 1))
-end
+implement ot_value_cache_append(cache, v) = ot_filled_table_append<OtValueInfo>(cache, v)
 
-implement ot_value_cache_get(cache, index) = let
-    val+ OtValueCache(rows, count, filled) = cache
-in
-    arrayptr_get_at<OtValueInfo>(rows, g1int2uint_int_size(index))
-end
+implement ot_value_cache_get(cache, index) = ot_filled_table_get<OtValueInfo>(cache, index)
 
-implement ot_value_cache_dispose(cache) = let
-    val+ ~OtValueCache(rows, count, filled) = cache
-in
-    mem_array_free(rows, i2sz(count))
-end
+implement ot_value_cache_dispose(cache) = ot_filled_table_dispose<OtValueInfo>(cache)

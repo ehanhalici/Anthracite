@@ -3,7 +3,7 @@
 #include "share/atspre_staload.hats"
 #include "common.hats"
 staload "mem.sats"
-#include "mem_array.hats"
+#include "data_font/private/ot_filled_table.hats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
 staload "data_font/opentype/tables/opentype_types.sats"
@@ -29,41 +29,15 @@ in
     }
 end
 
-implement ot_anchor_cache_make(count) = let
-    val rows = mem_array_make_elt<OtAnchorSlot>(g1int2uint_int_size(count), ot_anchor_missing())
-in
-    OtAnchorCache(rows, count, 0)
-end
+implement ot_anchor_cache_make(count) =
+    ot_filled_table_make<OtAnchorSlot>(count, ot_anchor_missing())
 
-implement ot_anchor_cache_count(cache) = let
-    val+ OtAnchorCache(rows, count, filled) = cache
-in
-    count
-end
+implement ot_anchor_cache_count(cache) = ot_filled_table_count<OtAnchorSlot>(cache)
 
-implement ot_anchor_cache_filled(cache) = let
-    val+ OtAnchorCache(rows, count, filled) = cache
-in
-    filled
-end
+implement ot_anchor_cache_filled(cache) = ot_filled_table_filled<OtAnchorSlot>(cache)
 
-(* The next fill count is written as the room that is left less one, which has no upper bound to
-   prove: filled < count, both naturals. *)
-implement ot_anchor_cache_append(cache, v) = let
-    val+ ~OtAnchorCache(rows, count, filled) = cache
-    val () = arrayptr_set_at<OtAnchorSlot>(rows, g1int2uint_int_size(filled), v)
-in
-    OtAnchorCache(rows, count, count - ((count - filled) - 1))
-end
+implement ot_anchor_cache_append(cache, v) = ot_filled_table_append<OtAnchorSlot>(cache, v)
 
-implement ot_anchor_cache_get(cache, index) = let
-    val+ OtAnchorCache(rows, count, filled) = cache
-in
-    arrayptr_get_at<OtAnchorSlot>(rows, g1int2uint_int_size(index))
-end
+implement ot_anchor_cache_get(cache, index) = ot_filled_table_get<OtAnchorSlot>(cache, index)
 
-implement ot_anchor_cache_dispose(cache) = let
-    val+ ~OtAnchorCache(rows, count, filled) = cache
-in
-    mem_array_free(rows, i2sz(count))
-end
+implement ot_anchor_cache_dispose(cache) = ot_filled_table_dispose<OtAnchorSlot>(cache)

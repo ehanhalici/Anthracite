@@ -9,7 +9,7 @@ fun glyph_property_rows_append{n,i:nat | i < n}(
     rows: GlyphPropertyRows(n, i),
     property: GlyphProperty
 ): GlyphPropertyRows(n, i + 1)
-fun glyph_property_rows_count{n:nat}(rows: !GlyphPropertyRows(n, n)): [n <= SZ_MAX] int(n)
+fun glyph_property_rows_count{n:nat}(rows: !GlyphPropertyRows(n, n)): int(n)
 fun glyph_property_rows_get{n,i:nat | i < n}(
     rows: !GlyphPropertyRows(n, n),
     index: int(i)
