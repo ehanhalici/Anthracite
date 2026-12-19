@@ -90,7 +90,7 @@ in
     end
 end
 
-fun ot_coverage_index_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndex = let
+fun ot_coverage_index_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndexOf = let
     val () = buf_index_borrow(b)
     val r = ot_coverage_index_n(b, coverage, glyph)
     val () = buf_unindex_borrow(b)

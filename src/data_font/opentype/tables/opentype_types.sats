@@ -103,13 +103,6 @@ typedef OtIndexOf = [f:bool][i:int | (f && i >= 0) || (~f && i == 0)] @{
     index = int(i)
 }
 
-(* The plain form, for the records that store an index a parse reads (a field a caller builds from
-   unindexed values); every result of this module is the indexed form above, which is its subtype. *)
-typedef OtIndex = @{
-    found = bool,
-    index = int
-}
-
 (* The coverage total t links a coverage to every table indexed by its glyph index: a found
    slot is typed [i | i < t]. OtCoverageInfo is the existential form for code that does not
    index by it. *)

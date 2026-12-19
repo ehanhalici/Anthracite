@@ -17,7 +17,7 @@ datatype CoverageCase =
     | CovFull
     | CovEmpty
 
-fun ot_coverage_index_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndex = let
+fun ot_coverage_index_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndexOf = let
     val () = buf_index_borrow(b)
     val r = ot_coverage_index_n(b, coverage, glyph)
     val () = buf_unindex_borrow(b)
@@ -32,12 +32,12 @@ fun bound_with{n,m:nat | m <= n}(
     len: int(m),
     coverage: OtCoverageInfo,
     glyph: int
-): OtIndex =
+): OtIndexOf =
     case+ ot_coverage_bind(len, coverage) of
     | ~None_vt() => @{found = false, index = 0}
     | ~Some_vt(bound) => ot_coverage_index_bound{n,m}(b, bound, glyph)
 
-fun ot_coverage_bound_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndex = let
+fun ot_coverage_bound_t(b: !Buf, coverage: OtCoverageInfo, glyph: int): OtIndexOf = let
     val () = buf_index_borrow(b)
     val len = bufn_len(b)
     val r = bound_with(b, len, coverage, glyph)
