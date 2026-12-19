@@ -51,14 +51,6 @@ fn table_alloc{k:nat | k <= SZ_MAX}(bytes: int(k)):<1> [c:nat | k <= c; c <= SZ_
 
 fn word_append(b: &Buf >> _, value: int):<1> void = ix_push32(b, value)
 
-fn row_rejected(what: string, row: int):<1> void =
-    println!(
-        "event=search_parallel status=rejected reason=negative_row table=",
-        what,
-        " value=",
-        row
-    )
-
 (* A count from the worker runtime (workers, chunks) is never negative; the test
    is the proof, and the logged fallback 0 (no work) is never reached by a
    runtime that counts. *)
@@ -258,23 +250,17 @@ fn append_local(
     lt: !Buf,
     lm: &Buf >> _,
     lj: &Buf >> _,
-    rows: int
+    rows: SearchRows
 ):<1> void = let
     val base = buf_len(text)
     val () = append_whole(text, lt)
-    val r = airlock_int(rows)
+    val () = buf_index_var(lm)
+    val () = append_meta(meta_words(rows, bufn_len(lm) / WORD32_BYTES), meta, lm, 0, base)
+    val () = buf_unindex_var(lm)
+    val () = buf_index_var(lj)
+    val () = append_words(jump_words(rows, bufn_len(lj) / WORD32_BYTES), jumps, lj, 0)
 in
-    if r < 0 then
-        row_rejected("local", r)
-    else let
-        val () = buf_index_var(lm)
-        val () = append_meta(meta_words(r, bufn_len(lm) / WORD32_BYTES), meta, lm, 0, base)
-        val () = buf_unindex_var(lm)
-        val () = buf_index_var(lj)
-        val () = append_words(jump_words(r, bufn_len(lj) / WORD32_BYTES), jumps, lj, 0)
-    in
-        buf_unindex_var(lj)
-    end
+    buf_unindex_var(lj)
 end
 
 fn search_source{cd,i:nat | 20 * i + 20 <= cd; cd <= SZ_MAX}(
@@ -292,7 +278,7 @@ fn search_source{cd,i:nat | 20 * i + 20 <= cd; cd <= SZ_MAX}(
     var lt = buf_make(SEARCH_INITIAL_BYTES)
     var lm = buf_make(SEARCH_INITIAL_BYTES)
     var lj = buf_make(SEARCH_INITIAL_BYTES)
-    var own: int = 0
+    var own: SearchRows = 0
     val result = search_append_matches(source, path, pattern, file, lt, lm, lj, own)
     val () = append_local(text, meta, jumps, lt, lm, lj, own)
     val () = done_put(done, i, file, rows, own, result.matches, bool2int0(result.truncated))
@@ -893,7 +879,7 @@ fn take_checked
     hits: &Buf >> _,
     hmeta: &Buf >> _,
     hjumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult = let
     val k = min_pos(count, SEARCH_RESULT_LIMIT - used)
     val start = meta_get(meta, first, SEARCH_RESULT_TEXT)
@@ -925,20 +911,18 @@ fn take_rows{cm,cj,r:nat | 16 * r <= cm; 12 * r <= cj; cm <= SZ_MAX; cj <= SZ_MA
     hits: &Buf >> _,
     hmeta: &Buf >> _,
     hjumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult =
     if count <= 0 then
         @{matches = matches, truncated = truncated}
     else let
-        val rw = airlock_int(rows)
+        val rw = rows
     in
         if rw >= SEARCH_RESULT_LIMIT - 1 then
             @{matches = 0, truncated = true}
         else if first < 0 then
             @{matches = 0, truncated = true}
         else if first > r - count then
-            @{matches = 0, truncated = true}
-        else if rw < 0 then
             @{matches = 0, truncated = true}
         else
             take_checked(
@@ -1001,7 +985,7 @@ fn merge_path{tn,n,r,i:nat | i < n}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult = let
     val+ SearchResult(stamp, text, rmeta, rjumps, done, count, rcount) = result
     val (found, opened) = tab_text(tabs, path)
@@ -1061,7 +1045,7 @@ fun merge_files{nf,tn,n,r,k,i:nat | i + k <= n; 20 * n <= SZ_MAX} .<k>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _,
+    rows: &SearchRows >> _,
     acc: SearchMerged
 ):<1> FilesMerged =
     if left = 0 then let
@@ -1155,7 +1139,7 @@ fun merge_chunks{nf,tn,n:nat} .<n>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _,
+    rows: &SearchRows >> _,
     acc: SearchMerged
 ):<1> FilesMerged =
     if left = 0 then
@@ -1243,7 +1227,7 @@ fn step_in{n,tn:nat}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchStep = let
     val workers = runtime_count("workers", workers_count())
     val () = collect(workers, workers)

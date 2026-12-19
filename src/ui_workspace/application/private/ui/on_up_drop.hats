@@ -598,7 +598,7 @@ fun selftest_search(pf: !Ingress | d1: !Buf): int = let
     val writes_ok = selftest_write_notes(pf | buffer_c_string(d1))
     var hits = buf_make(64)
     var hmeta = buf_make(64)
-    var hn: int = 0
+    var hn: natLte(200) = 0
     val () = app_refresh_search(pf | d1, q, hits, hmeta, hn)
     val search_ok =
         if ige(hn, 2) andalso ieq(writes_ok, 1) then

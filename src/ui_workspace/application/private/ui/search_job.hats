@@ -105,7 +105,7 @@ fun append_search_document{n,i:nat} .<n>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ tabs of
     | TNil() => @{matches = 0, truncated = false}
@@ -134,7 +134,7 @@ fun append_search_file{n:nat}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ ix_file_ix(files, file) of
     | ~Some_vt(i) => let
@@ -160,7 +160,7 @@ fun search_with_pattern{b:bool}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchAppendResult =
     case+ slot of
     | None_vt() => @{matches = 0, truncated = true}
@@ -256,7 +256,7 @@ fun search_parallel_with{b:bool}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchMerged =
     case+ slot of
     | None_vt() => let

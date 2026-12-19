@@ -12,6 +12,12 @@ macdef SEARCH_RESULT_LENGTH = 2
 macdef SEARCH_RESULT_MATCH_LENGTH = 3
 macdef SEARCH_RESULT_FILE_HEADER = ~1
 macdef SEARCH_RESULT_LIMIT = 200
+
+(* SEARCH_RESULT_LIMIT as a static number: the rows shown never pass it. *)
+stadef RESULT_ROWS = 200
+(* A count of result rows shown, at most SEARCH_RESULT_LIMIT. *)
+typedef SearchRows = natLte(RESULT_ROWS)
+
 macdef SEARCH_JUMP_WORDS = 3
 macdef SEARCH_JUMP_FILE = 0
 macdef SEARCH_JUMP_LINE = 1
@@ -30,7 +36,7 @@ fun search_append_matches(
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult
 (* A file is searched in its open tab's text when a tab has it (search_tab_text), else in the
    source the shell read (its unsaved copy first, at most LITERAL_SOURCE_LIMIT_BYTES): the
@@ -50,7 +56,7 @@ fun search_append_read(
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _,
+    rows: &SearchRows >> _,
     r: FileRead
 ):<1> SearchAppendResult
 (* Rows currently shown (headers and the matches of expanded groups). *)

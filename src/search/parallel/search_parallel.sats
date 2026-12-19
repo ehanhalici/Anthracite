@@ -168,7 +168,7 @@ fun search_parallel_step(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchStep
 fun search_merge_cursor_free(cursor: SearchMergeCursor):<1> void
 fun search_parallel_resume(
@@ -182,7 +182,7 @@ fun search_parallel_resume(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchStep
 (* Drops parked results and ends the run; stale in-flight results are
    discarded when they arrive (generation mismatch). *)

@@ -124,7 +124,7 @@ fun step_run{b:nat} .<b>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchMerged =
     case+ step of
     | ~SearchStepDone(merged) => merged
@@ -202,7 +202,7 @@ fun refresh_files{n,k,i:nat | i + k <= n; n <= SZ_MAX} .<k>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): void =
     if left = 0 then
         ()
@@ -233,7 +233,7 @@ fun refresh_parallel{n:nat} .<n>. (
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): void =
     if left = 0 then
         search_parallel_cancel()
@@ -294,7 +294,7 @@ fun refresh_all{nf:nat}(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): void =
     if search_parallel_available() then let
         var map = buf_make(0)
@@ -338,7 +338,7 @@ fun refresh_pattern(
     vault: !Buf,
     hits: &Buf >> _,
     meta: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): void = let
     var files: IxFiles = ix_files_make()
     var paths = buf_make(0)

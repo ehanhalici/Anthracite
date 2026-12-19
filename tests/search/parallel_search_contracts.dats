@@ -23,7 +23,7 @@ staload "support/test_os_airlock.sats"
 fun same(a: !Buf, b: !Buf): bool = buffer_equal_from(a, b, 0)
 
 fun search(pf: !Ingress | vault: !Buf, query: !Buf, hits: &Buf >> _, meta: &Buf >> _): int = let
-    var rows: int = 0
+    var rows: natLte(200) = 0
     val () = app_refresh_search(pf | vault, query, hits, meta, rows)
 in
     rows

@@ -31,7 +31,7 @@ fun app_search_append_file{n:nat}(
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchAppendResult
 (* One step of a parallel search (search_parallel_step), its requests answered. *)
 fun app_search_parallel_step(
@@ -44,7 +44,7 @@ fun app_search_parallel_step(
     hits: &Buf >> _,
     meta: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ): SearchMerged
 (* A whole vault search, waiting for the workers (the selftest and the search contracts). *)
 fun app_refresh_search(
@@ -52,5 +52,5 @@ fun app_refresh_search(
     q: !Buf,
     hits: &Buf >> _,
     hmeta: &Buf >> _,
-    hn: &int >> _
+    hn: &natLte(200) >> _
 ): void

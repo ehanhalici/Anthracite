@@ -18,9 +18,6 @@ macdef SEARCH_SNIPPET_BEFORE_BYTES = 80
 macdef SEARCH_SNIPPET_AFTER_BYTES = 240
 macdef SEARCH_VFS_PATH_CAPACITY_BYTES = 512
 
-(* SEARCH_RESULT_LIMIT as a static number: the rows shown never pass it. *)
-stadef RESULT_ROWS = 200
-
 (* The match word of a file header row: the proven negation of the literal. *)
 macdef HEADER_MATCH = arith_neg(1)
 
@@ -31,10 +28,6 @@ typedef ResultCursorOf(m:int) = [o,ln,ls:nat | ls <= o; ln <= o; o <= m] @{
     line = int(ln),
     lineStart = int(ls)
 }
-
-(* The row index is a rejected row: it is logged and nothing is written. *)
-fn row_rejected(row: int):<1> void =
-    println!("event=search_results status=rejected reason=negative_row value=", row)
 
 (* Result words are written into buffers grown to hold them (bufn_reserve proves
    the capacity in the type): the row is data, the word offsets follow from it,
@@ -287,7 +280,7 @@ fn append_collected
     metadata: &Buf >> _,
     jumps: &Buf >> _,
     row: int(r),
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult = let
     val () = append_row(path, 0, bufn_len(path), HEADER_MATCH, 0, text, metadata, row)
     val () = append_jump(jumps, row, file, 0, 0)
@@ -299,9 +292,8 @@ in
 end
 
 (* A count of 0 is no match and a negative one a rejected search (a truncated result). The row
-   the matches start at comes from the caller's counter: it is read once here (the one gate of
-   the result rows), a negative counter is rejected and a counter near the limit is a
-   truncated result. *)
+   the matches start at is the caller's counter (a row count, never past the limit); a counter
+   near the limit is a truncated result. *)
 fn append_rows{k:int | k >= 1}(
     source: !Buf,
     path: !Buf,
@@ -311,17 +303,13 @@ fn append_rows{k:int | k >= 1}(
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult = let
-    val [r:int] row = airlock_int(rows)
+    val row = rows
 in
     if row >= SEARCH_RESULT_LIMIT - 1 then
         @{matches = 0, truncated = true}
-    else if row < 0 then let
-        val () = row_rejected(row)
-    in
-        @{matches = 0, truncated = true}
-    end else let
+    else let
         val () = buf_index_borrow(source)
         val () = buf_index_borrow(path)
         val () = buf_index_var(ranges)
@@ -355,7 +343,7 @@ fn append_counted{k:int}(
     text: &Buf >> _,
     metadata: &Buf >> _,
     jumps: &Buf >> _,
-    rows: &int >> _
+    rows: &SearchRows >> _
 ):<1> SearchAppendResult =
     if count <= 0 then
         @{matches = 0, truncated = count < 0}
