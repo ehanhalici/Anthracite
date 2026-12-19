@@ -155,9 +155,9 @@ in
     end else let
         val () = buf_extend(sel_buf, slen)
         val () = remove_cut(d, a, b)
-        val () = doc_insert_core_str(d, pre, plen)
+        val () = doc_insert_sized_str(d, pre, plen)
         val () = doc_insert_at(d, sel_buf, slen)
-        val () = doc_insert_core_str(d, suf, suflen)
+        val () = doc_insert_sized_str(d, suf, suflen)
         val () = buf_free(sel_buf)
         (* The caret goes to the end of the wrapped text; each step stops at the new text length,
            which is where the move itself would stop. *)
@@ -178,14 +178,15 @@ fun wrap_at_caret(
     suf: string,
     suflen: Sz
 ):<1> void = let
-    val () = doc_insert_core_str(d, pre, plen)
-    val () = doc_insert_core_str(d, suf, suflen)
+    val () = doc_insert_sized_str(d, pre, plen)
+    val () = doc_insert_sized_str(d, suf, suflen)
     val mid = arith_add(a, plen)
 in
     doc_set_caret_move(d, mid)
 end
 
-fun wrap_sized(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz):<1> void = let
+implement doc_wrap(d, pre, plen, suf, suflen) = let
+    val () = doc_record(d, OpBreak)
     prval () = doc_bounds(d)
     val sel = doc_selection(d)
 in
@@ -193,17 +194,6 @@ in
         wrap_selection(d, sel.start, sel.finish, pre, plen, suf, suflen)
     else
         wrap_at_caret(d, sel.start, pre, plen, suf, suflen)
-end
-
-implement doc_wrap(d, pre, plen, suf, suflen) = let
-    val () = doc_record(d, OpBreak)
-in
-    case+ text_ix(SZ_BOUND, plen) of
-    | @{found = false, at = _} => stored_rejected("beyond_size", "wrap_prefix", plen)
-    | @{found = true, at = pl} =>
-        case+ text_ix(SZ_BOUND, suflen) of
-        | @{found = false, at = _} => stored_rejected("beyond_size", "wrap_suffix", suflen)
-        | @{found = true, at = sl} => wrap_sized(d, pre, pl, suf, sl)
 end
 
 fun is_markdown_sized(path: string, plen: Sz):<1> bool =

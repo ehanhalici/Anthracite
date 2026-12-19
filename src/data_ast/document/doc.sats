@@ -43,8 +43,6 @@ typedef DocDelta = [d:int | ~SZ_MAX <= d; d <= SZ_MAX] int(d)
 (* A count that only grows by one step at a time: a version, a generation, a history length. *)
 typedef DocCounter = [c:nat | c <= SZ_MAX] int(c)
 
-(* One past the largest size: the bound of a gate that reads a plain word as a size. *)
-macdef SZ_BOUND = 1073741824
 macdef AST_NODE_WORDS = 16
 
 (* A node index below the count n / a byte position below the text length t:
@@ -340,7 +338,7 @@ fun doc_delete(d: &Doc >> Doc):<1> void
 fun doc_delete_range(d: &Doc >> Doc, start: int, finish: int):<1> void
 fun doc_undo(d: &Doc >> Doc):<1> void
 fun doc_redo(d: &Doc >> Doc):<1> void
-fun doc_wrap(d: &Doc >> Doc, pre: string, plen: int, suf: string, suflen: int):<1> void
+fun doc_wrap(d: &Doc >> Doc, pre: string, plen: Sz, suf: string, suflen: Sz):<1> void
 fun doc_up_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_up_select{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void
 fun doc_down_move{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> void

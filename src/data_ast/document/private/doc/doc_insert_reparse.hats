@@ -95,9 +95,11 @@ in
     buf_free(tmp)
 end
 
-fun doc_insert_core_str(d: &Doc >> Doc, s: string, n: int):<1> void = let
-    var tmp = doc_ptr_buf(c_str_ptr(s), n)
-    val () = doc_insert_core(d, tmp, n)
+(* The first n bytes of s replace the selection. *)
+fun doc_insert_sized_str(d: &Doc >> Doc, s: string, n: Sz):<1> void = let
+    var tmp = buf_make(arith_add(n, 1))
+    val () = doc_fill_ptr_buf(tmp, c_str_ptr(s), n)
+    val () = doc_insert_at(d, tmp, n)
 in
     buf_free(tmp)
 end

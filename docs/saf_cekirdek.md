@@ -1051,6 +1051,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   karşılaştırır, çünkü çözücü `sizeof > 0` bilmez. Kabul/ret aynı. Bağ: `OtValueInfo` ya da `OtAnchorSlot`
   düzeni değişirse tavan kendiliğinden kaymaz; `gpos_pair_stress_cases` `row_limit` ve `gpos_anchor_cases`
   `slot_limit` boyutu ve tam bölümü sınar, düzen değişince kırılır ve sabit elle güncellenir.
+- A9 `data_ast/document` uzunluk yüzleri: `doc_wrap` ve `tabs_wrap` önek/sonek uzunluklarını `Sz`
+  alıyor (çağıranlar zaten `strlen_sz` ya da sabit veriyordu). `page_down_select` içindeki
+  `text_ix(SZ_BOUND, ..)` kapısı ve `event=stored_value status=rejected reason=beyond_size
+  field=wrap_prefix|wrap_suffix` satırları tipte ulaşılamaz olduğu için silindi; kullanılmayan
+  `SZ_BOUND` makrosu kalktı. Sarmanın önek/sonek eklemesi `doc_insert_core` (eksi uzunluk dalı) yerine
+  doğrudan `doc_insert_at` ile yapılıyor (aynı tampon, aynı baytlar). `doc_insert(d, p, n)` `int`
+  kaldı: `size_limit_abort` testi `doc_insert`'e 2^30 ve I32_MAX verip sürecin `buf_make`'te
+  durduğunu sınıyor; `n: Sz` bu testi derlenmez kılar (test değişikliği kullanıcı kararı).
 
 ## 10. Ortaklaştırmada ayrı kalanlar
 
