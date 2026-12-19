@@ -1899,15 +1899,12 @@ fn metrics_of{n,m,k:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), k: int(k)):<
     else
         metrics_at(b, info.hmtx.offset, info.glyphs, info.hmetrics, k)
 
-(* The face for a glyph id that is still a plain int: its one index lift. *)
-implement sfnt_metrics_n(b, info, gid) = let
-    val k = airlock_int(gid)
-in
+(* A negative glyph id has no metrics (zero). *)
+implement sfnt_metrics_n(b, info, k) =
     if k < 0 then
         @{advance = 0, bearing = 0}
     else
         metrics_of(b, info, k)
-end
 
 implement sfnt_metrics_in(b, info, gid) = let
     val () = buf_index_var(b)
@@ -1918,8 +1915,8 @@ in
     m
 end
 
-(* The same for a glyph id that is still a plain int (sfnt_glyph_metrics). *)
-fn metrics_var(b: &Buf, info: SfntInfo, gid: int):<> GlyphMetrics = let
+(* The same over the face's own bytes (sfnt_glyph_metrics). *)
+fn metrics_var(b: &Buf, info: SfntInfo, gid: Int):<> GlyphMetrics = let
     val () = buf_index_var(b)
     val bound = sfnt_info_bind(info, bufn_len(b))
     val m = sfnt_metrics_n(b, bound, gid)

@@ -346,7 +346,7 @@ fun sfnt_direct_fill_bound(d: !SfntCharMap, b: !Buf, info: SfntInfo):<1> SfntBin
 fun sfnt_map_direct{c:nat}(d: !SfntCharMap, cp: int(c)):<> natLte(65535)
 (* The same for a code point that is still a plain int: its one index lift. *)
 fun sfnt_map_n(d: !SfntCharMap, cp: int):<> natLte(65535)
-fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: int):<> GlyphMetrics
+fun sfnt_metrics_n{n,m:nat | m <= n}(b: !BufN(n), info: SfntInfoOf(m), gid: Int):<> GlyphMetrics
 
 (* A span with the length of the image it was proven in: a reader of the glyph bytes proves
    its offsets against image, and compares that length with the bytes it reads (one comparison). *)
@@ -366,12 +366,12 @@ fun sfnt_metrics_in{g:nat}(b: &Buf, info: SfntInfo, gid: int(g)):<> GlyphMetrics
 fun sfnt_glyph_window_in{g:nat}(b: !Buf, loca: !SfntLoca, gid: int(g)):<> SfntWindow
 (* The same lookups over a borrowed image: indexed for the lookup, the face bound to it by one
    comparison (a face of other bytes finds nothing), then the proven readers. *)
-fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: int):<> GlyphMetrics
+fun sfnt_metrics(b: !Buf, info: SfntInfo, gid: Int):<> GlyphMetrics
 (* One lookup of a face that keeps no character map (tests, one-off queries): the map is decoded for
    the lookup and released (sfnt_map_n over an SfntCharMap is the lookup of a kept one). *)
 fun sfnt_map(b: !Buf, info: SfntInfo, cp: int):<1> natLte(65535)
 fun sfnt_glyph(face: !SfntFace, cp: int):<1> natLte(65535)
-fun sfnt_glyph_metrics(face: !SfntFace, gid: int):<> GlyphMetrics
+fun sfnt_glyph_metrics(face: !SfntFace, gid: Int):<> GlyphMetrics
 
 fun sfnt_cff_context_empty():<> SfntCffContext
 (* The context of the CFF table of the face over its image (the face is bound to the bytes by

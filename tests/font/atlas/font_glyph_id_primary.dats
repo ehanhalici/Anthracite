@@ -16,7 +16,7 @@ staload "core_render/render.sats"
 staload "font/atlas/font_glyph_id_contracts.sats"
 staload "data_font/sfnt/sfnt.sats"
 
-fun metrics(face: !SfntFace, g: gmet, glyph: int, ppem: int): Nat = let
+fun metrics(face: !SfntFace, g: gmet, glyph: Int, ppem: int): Nat = let
     val info = sfnt_info(face)
     and m = sfnt_glyph_metrics(face, glyph)
     val expected = ((m.advance * ppem) + (info.units / 2)) / info.units
