@@ -113,7 +113,7 @@ in
     vfs_ok
 end
 
-(* A failed check of the AST self test as one line (the golden dump got is freed after it). *)
+(* A finding of the AST self test as one line (the golden dump got is freed after it). *)
 fun ast_finding_print(f: AstFinding):<1> void =
     case+ f of
     | ~AstGoldenMissed(got, want, v) => let
@@ -123,6 +123,8 @@ fun ast_finding_print(f: AstFinding):<1> void =
             buf_free(got)
         end
     | ~AstFuzzMissed(seed, step) => println!("ast_fail=fuzz seed=", seed, " step=", step)
+    | ~AstFuzzStepsRejected(steps) =>
+        println!("event=ast_fuzz status=rejected reason=negative_steps steps=", steps)
 
 (* The findings in the order given, one line each. *)
 fun ast_findings_print{n:nat} .<n>. (f: AstFindingsOf(n)):<1> void =

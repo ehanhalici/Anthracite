@@ -164,7 +164,7 @@ fun fuzz_loop_left{total,left:nat | left <= total} .<left>. (
 (* A negative step count is rejected visibly (the fuzz run fails), not run as zero steps. *)
 implement ast_fuzz(seed, n, findings) =
     if n < 0 then let
-        val () = println!("event=ast_fuzz status=rejected reason=negative_steps steps=", n)
+        val () = findings := AstFindingsMore(AstFuzzStepsRejected(n), findings)
     in
         false
     end else let
@@ -309,7 +309,7 @@ in
     ok
 end
 
-(* A negative step count is a rejection (logged), never a run of zero steps. *)
+(* A negative step count is a rejection (a finding the shell logs), never a run of zero steps. *)
 fn test_fuzz_rejects(findings: &AstFindings >> _):<1> bool = not(ast_fuzz(7, ~1, findings))
 
 fn tests_basic(findings: &AstFindings >> _):<1> bool =
