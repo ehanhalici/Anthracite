@@ -8,13 +8,4 @@
 [checked_calls]
 "src/data_ast/document" = 2
 "src/data_ast/layout" = 2
-"src/data_font/glyph/position" = 1
-"src/data_font/glyph/substitution" = 1
-"src/data_font/native/text" = 11
-"src/data_font/raster" = 3
-"src/data_font/resources" = 14
-"src/data_font/sfnt" = 2
-"src/data_font/text" = 5
-"src/data_font/text/run" = 13
-"src/data_font/text/span" = 4
 "src/ingress" = 2
