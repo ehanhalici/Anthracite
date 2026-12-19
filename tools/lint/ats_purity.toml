@@ -306,7 +306,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.
 [untyped_local_sentinels]
-"src/data_ast/document" = 2
 "src/data_font/resources" = 1
 "src/ui_workspace/application" = 1
 

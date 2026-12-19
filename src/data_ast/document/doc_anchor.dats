@@ -138,16 +138,20 @@ fn block_rank(kind: NodeKind):<1> int =
         0
 
 (* The owner stack holds node words; bufn_len is bounded by the capacity (a
-   static index), so the words below the length are proven. *)
-fn stack_top{c:nat}(stack: !BufN(c)):<> int = let
+   static index), so the words below the length are proven. The top word is read as a node of
+   the table; an empty stack has no top node. *)
+fn stack_top{n:nat}{c:nat}(nn: int(n), stack: !BufN(c)):<> NodeIxRead(n) = let
     val [l:int] l = bufn_len(stack)
 in
-    if l < 4 then ~1 else bufn_get32(stack, l / 4 - 1)
+    if l < 4 then
+        @{found = false, at = 0}
+    else
+        node_ix(nn, bufn_get32(stack, l / 4 - 1))
 end
 
-fn stack_top_open(stack: &Buf >> _):<> int = let
+fn stack_top_open{n:nat}(nn: int(n), stack: &Buf >> _):<> NodeIxRead(n) = let
     val () = buf_index_var(stack)
-    val v = stack_top(stack)
+    val v = stack_top(nn, stack)
     val () = buf_unindex_var(stack)
 in
     v
@@ -173,10 +177,8 @@ fun stack_trim{n,t:nat}{l:nat} .<l>. (
 ):<1> void =
     if length < 4 then
         ()
-    else let
-        val node = stack_top_open(stack)
-    in
-        case+ node_ix(nn, node) of
+    else
+        case+ stack_top_open(nn, stack) of
         | @{found = false, at = _} => ()
         | @{found = true, at = i} =>
             if ile(doc_node_end_at(d, i), point) then let
@@ -186,7 +188,6 @@ fun stack_trim{n,t:nat}{l:nat} .<l>. (
                 stack_trim(d, nn, stack, point, rest)
             end else
                 ()
-    end
 
 fn stack_push(stack: &Buf >> _, node: int):<1> void = let
     val length = stack_len(stack)

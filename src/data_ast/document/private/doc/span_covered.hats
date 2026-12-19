@@ -174,6 +174,17 @@ in
         ~1
 end
 
+(* The first node of kind k after node prev, or ~1 when there is none or no prev (~1). *)
+fun find_kind_node_after{n,t:nat}{p:int | p >= ~1; p < DOC_NODE_MAX}(
+    d: !DocOf(n, t),
+    k: NodeKind,
+    prev: int(p)
+):<1> [r:int | r >= ~1; r < n; r < DOC_NODE_MAX] int(r) =
+    if prev >= 0 then
+        find_kind_node(d, k, arith_add(prev, 1))
+    else
+        ~1
+
 fun find_heading_by_hashes_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
     hcount: int,
@@ -246,18 +257,8 @@ fun selftest_check_list_leaf():<1> int = let
     (* Stamps the fold state the check reads; the height is unused. *)
     val _ = doc_layout(d, 18)
     val p_i = find_kind_node(d, KLi, 0)
-    val c_i = (
-        if p_i >= 0 then
-            find_kind_node(d, KLi, arith_add(p_i, 1))
-        else
-            ~1
-    ): [r:int | r >= ~1; r < DOC_NODE_MAX] int(r)
-    val s_i = (
-        if c_i >= 0 then
-            find_kind_node(d, KLi, arith_add(c_i, 1))
-        else
-            ~1
-    )
+    val c_i = find_kind_node_after(d, KLi, p_i)
+    val s_i = find_kind_node_after(d, KLi, c_i)
     val p_fold = (
         if ige(p_i, 0) then
             doc_is_foldable(d, p_i)
