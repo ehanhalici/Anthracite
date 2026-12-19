@@ -68,7 +68,7 @@ fn fitted{n,c,u:nat}{k:pos | k <= GLYPH_RUN_OUTPUT_MAX}(
    The count is parsed once against the glyph-ID table: 1 <= k <= the output limit, else GlyphDomain. *)
 implement glyph_run_multiple(run, node, output, count) = let
     val+ ~GlyphRun(phase, meta, s) = run
-    val k = airlock_int(count)
+    val k = count
     var mm: GlyphRunMeta = meta
 in
     case+ glyph_run_live(s, mm, node) of

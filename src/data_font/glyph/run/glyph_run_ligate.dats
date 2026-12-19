@@ -54,15 +54,15 @@ in
 end
 
 (* The count is parsed once against the node table: 1 <= count and 4*count <= capacity, else GlyphNode. *)
-fn parsed{n,c:nat}(
+fn parsed{n,c:nat}{k:int}(
     phase: GlyphRunPhase(1),
     meta: GlyphRunMeta,
     s: GlyphStorage(n),
     nodes: !BufN(c),
-    count: int,
+    count: int(k),
     glyph: natLte(65535)
 ):<1> GlyphRunEdit(1) = let
-    val k = airlock_int(count)
+    val k = count
 in
     if k >= 1 then (
         if k <= bufn_capacity(nodes) / 4 then
