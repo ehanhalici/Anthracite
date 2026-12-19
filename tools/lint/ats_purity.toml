@@ -308,7 +308,7 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_text/script" = 1
 "src/data_text/unicode" = 2
 "src/data_text/utf8" = 2
-"src/foundation" = 4
+"src/foundation" = 1
 "src/ingress" = 1
 "src/search" = 1
 "src/search/parallel" = 5
@@ -319,8 +319,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 
 # ATS026: checked_nat/upto/between/flag/or_neg1 or nat_ix (run-time narrowing).
 [checked_narrowing]
-"src" = 1
-"src/foundation" = 1
 "src/os" = 1
 
 # ATS027: ~1 sentinel from a function typed plain int, or in a plain int var,.

@@ -164,25 +164,14 @@ fun buf_resize{k:int}(b: &Buf >> _, n: int(k)):<1> void
 fun buf_append{k:nat}(b: &Buf >> _, p: ptr, n: int(k)):<1> void
 fun buf_push(b: &Buf >> _, v: int):<1> void
 fun buf_zero(b: !Buf):<!wrt> void
-(* The copies below take an untyped range and test it at run time (buf_append_at in ATS, the
-   rest in mem.cats, which copies nothing for a range that does not fit). They remain for
-   callers whose offsets are not typed yet; new code uses the proven copies above
-   (bufn_copy, bufn_move, buf_append_range). *)
+(* The copy below takes an untyped range and tests it at run time. It remains for its contract
+   test; new code uses the proven copies above (bufn_copy, bufn_move, buf_append_range). *)
 (* Append the bytes [st, st+n) of src. The range is read only when it lies inside src's
    capacity (0 <= st, 0 <= n, st + n <= capacity; bytes past the length are the zeroed or
    earlier-written bytes of the allocation). Any other range copies nothing, leaves dst as
    it was and logs event=buf_append_at status=rejected reason=negative_start|negative_count|
    past_capacity fallback=nothing_copied; n = 0 is a no-op wherever st lies. *)
 fun buf_append_at{s,k:int}(dst: &Buf >> _, src: !Buf, st: int(s), n: int(k)):<1> void
-fun buf_copy_range(dst: !Buf, dst_off: int, src: !Buf, src_off: int, n: int):<!wrt> void
-fun buf_copy_to_ptr(
-    src: !Buf,
-    src_off: int,
-    dst: ptr,
-    dst_cap: int,
-    dst_off: int,
-    n: int
-):<!wrt> void
 
 (* A stored byte read back as an int is 0..255 by the C conversion rules. *)
 fun byte_nat(b: byte):<> [v:nat | v < 256] int(v) = "mac#anth_byte_nat"

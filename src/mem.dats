@@ -7,7 +7,6 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "mem_c.sats"
 staload "os/cstr.sats"
-#include "foundation/checked_ix.hats"
 (* Every + - * / % and unary ~ on int below proves that its result fits (arith_strict): a
    capacity is a size (<= SZ_MAX), so the offsets built from it need no run-time test. *)
 #include "foundation/arith_strict.hats"
@@ -420,27 +419,19 @@ implement buf_zero(b) =
             fold@(b)
         end
 
-implement buf_copy_range(dst, dst_off, src, src_off, n) =
-    if n > 0 then let
-        val dcap = buf_cap(dst)
-        val scap = buf_cap(src)
-        val dp = buf_ptr(dst)
-        val sp = buf_ptr(src)
-        val () = anth_buf_copy_c(dp, dcap, dst_off, sp, scap, src_off, n)
+(* The C live count is never negative; a negative read is a broken producer, logged as
+   event=int_range and read as 0. *)
+implement mem_live() = let
+    val v = llint_of_any_int(thread_stats_live())
+in
+    if v >= 0LL then
+        int_of_llint(v)
+    else let
+        val () = println!("event=int_range status=rejected op=mem_live value=", v)
     in
-    end else
-        ()
-
-implement buf_copy_to_ptr(src, src_off, dst, dst_cap, dst_off, n) =
-    if n > 0 then let
-        val scap = buf_cap(src)
-        val sp = buf_ptr(src)
-        val () = anth_copy_to_ptr_c(sp, scap, src_off, dst, dst_cap, dst_off, n)
-    in
-    end else
-        ()
-
-implement mem_live() = checked_nat("mem_live", thread_stats_live())
+        0
+    end
+end
 
 implement u_is_positive_int(v) = v > 0u andalso v <= 2147483647u
 

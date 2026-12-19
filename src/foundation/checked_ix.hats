@@ -12,36 +12,6 @@
 fn int_range_rejected(site: string, x: int):<1> void =
     println!("event=int_range status=rejected op=", site, " value=", x)
 
-(* 0 <= x <= k; a value below 0 gives 0, above k gives k. *)
-fn checked_upto{k:nat}(site: string, x: int, k: int(k)):<1> [r:nat | r <= k] int(r) = let
-    val i = airlock_int(x)
-in
-    if i < 0 then let
-        val () = int_range_rejected(site, x)
-    in
-        0
-    end else if i <= k then
-        i
-    else let
-        val () = int_range_rejected(site, x)
-    in
-        k
-    end
-end
-
-(* 0 <= x. *)
-fn checked_nat(site: string, x: int):<1> [r:nat] int(r) = let
-    val i = airlock_int(x)
-in
-    if i >= 0 then
-        i
-    else let
-        val () = int_range_rejected(site, x)
-    in
-        0
-    end
-end
-
 (* ~1 <= x (the failure sentinel ~1 or a natural count). The sentinel is the proven negation
    arith_neg(1) (airlock.sats), so this header adds no checked arithmetic to a unit that is
    not strict (foundation/arith_strict.hats). *)
@@ -56,8 +26,5 @@ in
         arith_neg(1)
     end
 end
-
-(* 0 or 1. *)
-fn checked_flag(site: string, x: int):<1> [r:nat | r <= 1] int(r) = checked_upto(site, x, 1)
 
 #endif

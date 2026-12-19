@@ -4,20 +4,6 @@
 #include "foundation/units.hats"
 staload "airlock.sats"
 
-fun iadd(a: int, b: int): int = a + b
-
-fun isub(a: int, b: int): int = a - b
-
-fun imul(a: int, b: int): int = a * b
-
-fun idiv(a: int, b: int): int = if b = 0 then 0 else a / b
-
-fun imod(a: int, b: int): int = if b = 0 then 0 else a % b
-
-fun imin(a: int, b: int): int = if a < b then a else b
-
-fun imax(a: int, b: int): int = if a > b then a else b
-
 fun iabs(a: int): int = if a < 0 then 0 - a else a
 
 fun ieq(a: int, b: int): bool = a = b
