@@ -4,8 +4,6 @@
 #include "foundation/units.hats"
 staload "airlock.sats"
 
-fun iabs(a: int): int = if a < 0 then 0 - a else a
-
 fun ieq(a: int, b: int): bool = a = b
 
 fun ine(a: int, b: int): bool = a <> b

@@ -68,9 +68,9 @@ fun decode(codec: Codec, source: !Buf, width: &int >> _, height: &int >> _): Buf
 
 fun fixture_color{n:nat}(pixels: !BufN(n), red: int, green: int, blue: int, tolerance: int): bool =
     if bufn_capacity(pixels) >= 4 then
-        ile(iabs(bufn_get(pixels, 0) - red), tolerance)
-            andalso ile(iabs(bufn_get(pixels, 1) - green), tolerance)
-            andalso ile(iabs(bufn_get(pixels, 2) - blue), tolerance)
+        ile(abs(bufn_get(pixels, 0) - red), tolerance)
+            andalso ile(abs(bufn_get(pixels, 1) - green), tolerance)
+            andalso ile(abs(bufn_get(pixels, 2) - blue), tolerance)
             andalso ieq(bufn_get(pixels, 3), 255)
     else
         false

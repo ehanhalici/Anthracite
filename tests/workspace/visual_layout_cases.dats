@@ -835,7 +835,7 @@ fun hang_points{nD1,tD1:nat}(
 in
     test_miss(igt(row.indent, 0))
         + test_miss(ieq(start.x, colx + (row.indent)))
-        + test_miss(ile(iabs((after.x) - (start.x)), 1))
+        + test_miss(ile(abs((after.x) - (start.x)), 1))
         + test_miss(ieq(hit, row.start))
 end
 
