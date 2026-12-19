@@ -16,9 +16,11 @@ staload "data_font/private/font_run_work.sats"
 #include "foundation/saturating.hats"
 
 implement font_hit_edge(query, source, x, best) = let
-    val gap =
-        g0int2int_int_llint(query.value) - g0int2int_int_llint(if query.caret then source else x)
-    val distance = if gap < 0LL then ~gap else gap
+    val gap = llint_sub(
+        llint_of_any_int(query.value),
+        llint_of_any_int(if query.caret then source else x)
+    )
+    val distance = if gap < 0LL then llint_sub(0LL, gap) else gap
     val value = if query.caret then x else source
 in
     if distance < best.distance then
