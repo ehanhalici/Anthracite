@@ -72,7 +72,7 @@ implement kind_name(k) =
     | KMathBlock() => "MathBlock"
     | KDirective() => "Directive"
 
-fun dump_char(dst: &Buf >> _, c: int): void = buf_push(dst, c)
+fn dump_char(dst: &Buf >> _, c: int):<1> void = buf_push(dst, c)
 
 (* The last rem bytes of s, n its length. *)
 fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
@@ -80,7 +80,7 @@ fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
     s: string(n),
     n: int(n),
     rem: int(rem)
-): void =
+):<1> void =
     if rem > 0 then let
         val () = dump_char(dst, c_str_byte(s, n - rem))
     in
@@ -88,7 +88,7 @@ fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
     end else
         ()
 
-fun dump_str{n:nat}(dst: &Buf >> _, s: string(n)): void = let
+fn dump_str{n:nat}(dst: &Buf >> _, s: string(n)):<1> void = let
     val n = sz2i(string1_length(s))
 in
     dump_str_m(dst, s, n, n)
@@ -98,7 +98,7 @@ end
 prfn tenth_below{p:pos}(): [ndiv(p,10) < p] void = quotient_lt{p}{10}{p,10 * p}(mul_make{p,10}())
 
 (* The largest of the places p, p / 10, ..., 1 at which v has a nonzero digit (1 when none). *)
-fun dump_lead{v:nat}{p:pos} .<p>. (v: llint(v), place: llint(p)): [q:pos] llint(q) =
+fun dump_lead{v:nat}{p:pos} .<p>. (v: llint(v), place: llint(p)):<> [q:pos] llint(q) =
     if place = 1LL then
         place
     else if llint_ndiv(v, place) > 0LL then
@@ -111,7 +111,7 @@ fun dump_lead{v:nat}{p:pos} .<p>. (v: llint(v), place: llint(p)): [q:pos] llint(
     end
 
 (* The digits of v at the places p, p / 10, ..., 1, most significant first. *)
-fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: llint(v), place: llint(p)): void =
+fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: llint(v), place: llint(p)):<1> void =
     if place = 0LL then
         ()
     else let
@@ -124,10 +124,10 @@ fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: llint(v), place: llint(p)): v
     end
 
 (* Most significant digit first; v is positive and below 10^10. *)
-fun dump_digits{v:pos}(dst: &Buf >> _, v: llint(v)): void =
+fn dump_digits{v:pos}(dst: &Buf >> _, v: llint(v)):<1> void =
     dump_places(dst, v, dump_lead(v, 1000000000LL))
 
-fun dump_int(dst: &Buf >> _, v: int): void = let
+fn dump_int(dst: &Buf >> _, v: int):<1> void = let
     val m = llint_of_any_int(v)
 in
     if m > 0LL then
@@ -145,7 +145,7 @@ in
     end
 end
 
-fun dump_label{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _): void = let
+fn dump_label{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _):<1> void = let
     val () = dump_str(dst, kind_name(doc_node_kind_at(d, i)))
     val () = dump_char(dst, 91)
     val () = dump_int(dst, doc_node_start_at(d, i))
@@ -169,7 +169,7 @@ fun dump_down{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
     root: int(r),
     i: int(i),
     dst: &Buf >> _
-): void =
+):<1> void =
     if left = 0 then
         ()
     else let
@@ -192,7 +192,7 @@ and dump_up{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
     root: int(r),
     i: int(i),
     dst: &Buf >> _
-): void =
+):<1> void =
     if left = 0 then
         ()
     else if i = root then
@@ -216,12 +216,12 @@ and dump_up{n,t:nat}{k:nat}{i,r:nat | i < n; r < n} .<k>. (
             end
     end
 
-fun dump_node{n,t:nat}{i:nat | i < n}(
+fn dump_node{n,t:nat}{i:nat | i < n}(
     d: !DocOf(n, t),
     n: int(n),
     i: int(i),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     dump_down(2 * n + 2, d, n, i, i, dst)
@@ -233,7 +233,7 @@ fun dump_roots_rest{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     if i >= n then
@@ -253,7 +253,7 @@ fun dump_roots_first{n,t:nat}{i:nat | i <= n} .<n-i>. (
     n: int(n),
     i: int(i),
     dst: &Buf >> _
-): void = let
+):<1> void = let
     prval () = doc_bounds(d)
 in
     if i >= n then
