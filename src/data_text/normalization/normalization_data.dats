@@ -15,11 +15,6 @@ staload "data_text/normalization/normalization_data.sats"
 #include "data_text/normalization/normalization_table_words.hats"
 #include "foundation/sorted_search.hats"
 
-(* The module's one gate for a scalar handed in plain (normalization_info and
-   normalization_compose_pair: native_shape_text_compose passes plain ints): lifted here, once.
-   airlock_int states nothing; both faces only pass the value to a typed twin that accepts every int. *)
-fn plain_gate(x: int):<> [v:int] int(v) = airlock_int(x)
-
 fn dense_word
     {l:addr}
     {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
@@ -346,8 +341,6 @@ in
         entry_of_row(row_get(rows, k))
 end
 
-implement normalization_info(data, cp) = normalization_info_of(data, plain_gate(cp))
-
 implement normalization_row_at(data, i) = let
     val+ NormalizationData(a, _, _, r, m, p, _, rows) = data
 in
@@ -447,9 +440,6 @@ in
             pair_search(a, r, m, p, left, right, 0, p)
     end
 end
-
-implement normalization_compose_pair(data, left, right) =
-    normalization_compose_pair_of(data, plain_gate(left), plain_gate(right))
 
 implement normalization_dispose(data) = let
     val+ ~NormalizationData(a, w, _, r, _, _, _, rows) = data

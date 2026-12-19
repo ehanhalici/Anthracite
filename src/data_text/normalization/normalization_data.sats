@@ -26,8 +26,6 @@ typedef NormalizationEntry = @{
 }
 
 fun normalization_entry_of{v:int}(data: !NormalizationData, cp: int(v)):<1> NormalizationEntry
-(* normalization_info_of for a scalar handed in as a plain int (lifted once by the module's gate). *)
-fun normalization_info(data: !NormalizationData, cp: int):<1> NormalizationRow
 (* Row i of the table; @(false, _) when i is outside [0, rows): the row is then meaningless. *)
 fun normalization_row_at{k:int}(
     data: !NormalizationData,
@@ -64,12 +62,6 @@ fn normalization_compose_pair_of{l,r:int}(
     left: int(l),
     right: int(r)
 ):<1> [c:int | c >= ~1] int(c)
-(* The same for a pair handed in as plain ints (lifted once by the module's gate). *)
-fn normalization_compose_pair(
-    data: !NormalizationData,
-    left: int,
-    right: int
-):<1> [r:int | r >= ~1] int(r)
 fun normalization_dispose(data: NormalizationData):<1> void
 (* Contract check: the dense row index equals the binary search below UNICODE_DENSE_SCALARS. *)
 fun normalization_dense_match(data: !NormalizationData):<1> bool
