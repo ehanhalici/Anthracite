@@ -7,15 +7,11 @@ fun append_text{n:nat}(b: &Buf >> _, text: string, n: int(n)):<1> void =
     else
         buf_append(b, c_str_ptr(text), n)
 
-(* The path length is read once; a negative one is rejected visibly and the buffer stays empty. *)
+(* The path length is read once (a path too long to be a size appends nothing). *)
 fun replace_text(b: &Buf >> _, text: string):<1> void = let
     val () = buf_clear(b)
-    val n = airlock_int(c_strlen(text))
 in
-    if n >= 0 then
-        append_text(b, text, n)
-    else
-        println!("event=font_source_path status=rejected reason=negative_length")
+    append_text(b, text, strlen_sz(text))
 end
 
 (* The process-wide counter starts at 0 and counts up; it goes negative only after 2^31 loads. That
