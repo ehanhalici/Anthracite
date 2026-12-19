@@ -6,25 +6,25 @@ staload "data_font/opentype/context/ot_context_types.sats"
 staload "data_font/opentype/substitution/gsub_reverse_types.sats"
 staload "data_font/opentype/reverse_lookup/ot_reverse_lookup_types.sats"
 
-fun ot_reverse_slot_of_dispose{m:int}(slot: OtReverseSlotOf(m)): void
-fun ot_reverse_slot_of_list_dispose{m,n:nat}(xs: list_vt(OtReverseSlotOf(m), n)): void
+fun ot_reverse_slot_of_dispose{m:int}(slot: OtReverseSlotOf(m)):<1> void
+fun ot_reverse_slot_of_list_dispose{m,n:nat}(xs: list_vt(OtReverseSlotOf(m), n)):<1> void
 fun ot_reverse_slots_make{m,n:nat}(
     xs: list_vt(OtReverseSlotOf(m), n),
     count: int(n)
-): OtReverseSlots(m, n)
-fun ot_reverse_slots_dispose{m,n:nat}(slots: OtReverseSlots(m, n)): void
+):<1> OtReverseSlots(m, n)
+fun ot_reverse_slots_dispose{m,n:nat}(slots: OtReverseSlots(m, n)):<1> void
 fun ot_reverse_slots_exchange{m,n,i:nat | i < n}(
     t: !OtReverseSlots(m, n),
     index: int(i),
     slot: &OtReverseSlotOf(m) >> OtReverseSlotOf(m)
-): void
+):<!wrt> void
 fun ot_reverse_slot_parse_bound{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     index: int
-): OtReverseSlotBoundRead(nb)
-fun ot_reverse_slot_of_limits{m:nat}(slot: !OtReverseSlotOf(m)): OtContextLimits
+):<1> OtReverseSlotBoundRead(nb)
+fun ot_reverse_slot_of_limits{m:nat}(slot: !OtReverseSlotOf(m)):<> OtContextLimits
 
 (* What a slot's coverage cache is charged against the work budget, in bytes: one coverage row costs
    OT_COVERAGE_ROW_BYTES (the size of the flat row descriptor, a unit of the charge) and the cache a
@@ -37,12 +37,12 @@ stadef OT_SLOT_OVERHEAD = 1024
 fun ot_reverse_slot_of_charge{m:nat}{r:nat | r <= OT_WORK_MAX}(
     slot: !OtReverseSlotOf(m),
     remaining: int(r)
-): [q:int | q == ~1 || (0 <= q && q <= r)] int(q)
+):<> [q:int | q == ~1 || (0 <= q && q <= r)] int(q)
 (* The same as a llint, for the substitution graph's byte total. *)
-fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)): llint
+fun ot_reverse_slot_of_bytes{m:nat}(slot: !OtReverseSlotOf(m)):<> llint
 fun ot_reverse_slots_read{nb:nat}(
     b: !BufN(nb),
     h: OtLookupInfo(1),
     glyphs: int,
     limits: &OtContextLimits >> OtContextLimits
-): OtReverseSlotsRead(nb)
+):<1> OtReverseSlotsRead(nb)

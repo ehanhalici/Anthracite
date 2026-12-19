@@ -1,12 +1,12 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
 
-fun table_limits{m:nat}(t: !GsubReverseOf(m)): OtContextLimits = let
+fn table_limits{m:nat}(t: !GsubReverseOf(m)):<> OtContextLimits = let
     val+ GsubReverseAt(info, c) = t
 in
     @{back = info.back, input = 1, look = info.look}
 end
 
-fun table_rows{m:nat}(t: !GsubReverseOf(m)): Sz = let
+fn table_rows{m:nat}(t: !GsubReverseOf(m)):<> Sz = let
     val+ GsubReverseAt(info, c) = t
     val+ OtCoverageCache(rows, n, i) = c
 in
@@ -21,10 +21,10 @@ implement ot_reverse_slot_of_limits(slot) =
 (* The rows fit the budget that is left once the overhead is paid: the count is compared with the
    exact quotient of what remains by the row size, so the product that is subtracted is at most what
    remains and no product beyond an int is ever formed. *)
-fun charge{n:nat}{r:nat | r <= OT_WORK_MAX}(
+fn charge{n:nat}{r:nat | r <= OT_WORK_MAX}(
     n: int(n),
     remaining: int(r)
-): [q:int | q == ~1 || (0 <= q && q <= r)] int(q) = let
+):<> [q:int | q == ~1 || (0 <= q && q <= r)] int(q) = let
     val overhead: int(OT_SLOT_OVERHEAD) = 1024
     val row: int(OT_COVERAGE_ROW_BYTES) = 24
 in

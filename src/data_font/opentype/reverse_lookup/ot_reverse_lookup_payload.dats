@@ -1,16 +1,16 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
 
-fun parsed{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int): OtReverseSlotBoundRead(nb) =
+fn parsed{nb:nat}(b: !BufN(nb), s: OtSpan, glyphs: int):<1> OtReverseSlotBoundRead(nb) =
     case+ gsub_reverse_parse_bound(b, s, glyphs) of
     | ~ReverseBoundRejected(e) => ReverseSlotBoundRejected(e)
     | ~ReverseBoundAccepted(t) => ReverseSlotBoundAccepted(ReverseSlotAt(t))
 
-fun direct{nb:nat}(
+fn direct{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     a: OtLookupKind(1)
-): OtReverseSlotBoundRead(nb) =
+):<1> OtReverseSlotBoundRead(nb) =
     case+ a of
     | SubReverse() => parsed(b, s, glyphs)
     | SubSingle() => ReverseSlotBoundRejected(ot_error(OtUnsupported(), s))
@@ -21,12 +21,12 @@ fun direct{nb:nat}(
     | SubChained() => ReverseSlotBoundRejected(ot_error(OtUnsupported(), s))
     | SubExtension() => ReverseSlotBoundRejected(ot_error(OtUnsupported(), s))
 
-fun resolved{nb:nat}(
+fn resolved{nb:nat}(
     b: !BufN(nb),
     s: OtSpan,
     glyphs: int,
     a: OtLookupKind(1)
-): OtReverseSlotBoundRead(nb) =
+):<1> OtReverseSlotBoundRead(nb) =
     case+ a of
     | SubExtension() => (
             case+ ot_extension_parse(b, s, OtSubstitution()) of

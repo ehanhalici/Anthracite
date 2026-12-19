@@ -1,6 +1,10 @@
 #include "data_font/opentype/reverse_lookup/ot_reverse_lookup_internal.hats"
 
-fun cache{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtReverseLookupBoundRead(nb) = let
+fn cache{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: int
+):<1> OtReverseLookupBoundRead(nb) = let
     var limits: OtContextLimits = @{back = 0, input = 1, look = 0}
 in
     case+ ot_reverse_slots_read(b, h, glyphs, limits) of
@@ -9,12 +13,16 @@ in
         ReverseLookupBoundAccepted(OtReverseLookupAt(h, glyphs, limits, t))
 end
 
-fun checked{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtReverseLookupBoundRead(nb) =
+fn checked{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int):<1> OtReverseLookupBoundRead(nb) =
     case+ ot_lookup_extension_validate(b, h.span, h.action, h.count, ot_lookup_header_floor(h)) of
     | ~Some_vt(e) => ReverseLookupBoundRejected(e)
     | ~None_vt() => cache(b, h, glyphs)
 
-fun selected{nb:nat}(b: !BufN(nb), h: OtLookupInfo(1), glyphs: int): OtReverseLookupBoundRead(nb) =
+fn selected{nb:nat}(
+    b: !BufN(nb),
+    h: OtLookupInfo(1),
+    glyphs: int
+):<1> OtReverseLookupBoundRead(nb) =
     case+ h.action of
     | SubReverse() => checked(b, h, glyphs)
     | SubExtension() => checked(b, h, glyphs)
