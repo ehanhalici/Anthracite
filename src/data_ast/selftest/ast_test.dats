@@ -24,7 +24,7 @@ staload "data_ast/selftest/ast_test.sats"
 
 implement ast_expect(src, want, findings) = let
     var d: Doc = doc_open()
-    val () = doc_insert(d, c_str_ptr(src), c_strlen(src))
+    val () = doc_insert(d, c_str_ptr(src), strlen_sz(src))
     val () = ast_parse_all(d)
     var dst = buf_make(AST_EXPECT_DST_INITIAL_BYTES)
     val () = ast_dump(d, dst)
@@ -65,7 +65,7 @@ in
     r
 end
 
-fn put_str(d: &Doc >> Doc, str: string):<1> void = doc_insert(d, c_str_ptr(str), c_strlen(str))
+fn put_str(d: &Doc >> Doc, str: string):<1> void = doc_insert(d, c_str_ptr(str), strlen_sz(str))
 
 fn fuzz_check_eq{nD1,tD1:nat}(d1: !DocOf(nD1, tD1)):<1> bool = let
     var b1 = buf_make(FUZZ_CHECK_EQ_BUFFER_INITIAL_BYTES)
@@ -293,7 +293,7 @@ end
 
 fn test_crlf():<1> bool = let
     var d1: Doc = doc_open()
-    val () = doc_insert(d1, c_str_ptr("# Hi\r\nHello\r\n"), c_strlen("# Hi\r\nHello\r\n"))
+    val () = doc_insert(d1, c_str_ptr("# Hi\r\nHello\r\n"), strlen_sz("# Hi\r\nHello\r\n"))
     val () = ast_parse_all(d1)
     val v1 = ast_verify(d1)
     val ok = (v1 = 0)
