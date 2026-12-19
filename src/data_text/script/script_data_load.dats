@@ -1,12 +1,12 @@
 #include "data_text/script/script_data_internal.hats"
 
-fun error_of(e: PropertyError): ScriptError =
+fn error_of(e: PropertyError):<> ScriptError =
     case+ e.failure of
     | PropertyIo() => @{reason = ScriptIo(), detail = e.code}
     | PropertyHeader() => @{reason = ScriptHeader(), detail = 0}
     | PropertyRanges() => @{reason = ScriptRanges(), detail = 0}
 
-fun reject(s: PropertyMap(7), e: ScriptExtensions, reason: ScriptFailure): ScriptDataRead = let
+fn reject(s: PropertyMap(7), e: ScriptExtensions, reason: ScriptFailure):<1> ScriptDataRead = let
     val () = property_dispose(s)
     and () = script_extensions_dispose(e)
 in
@@ -19,7 +19,7 @@ implement script_data_make(s, e) =
     | ScriptDataInvalid() => reject(s, e, ScriptRanges())
     | ScriptDataCapacity() => reject(s, e, ScriptCapacity())
 
-fun extensions(s: PropertyMap(7), input: TextFileResult): ScriptDataRead =
+fn extensions(s: PropertyMap(7), input: TextFileResult):<1> ScriptDataRead =
     case+ script_extensions_load(input) of
     | ~ScriptExtensionsAccepted(e) => script_data_make(s, e)
     | ~ScriptExtensionsRejected(e) => let

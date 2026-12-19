@@ -11,14 +11,14 @@ fn raw_row{c,n:nat | c <= SZ_MAX; 16 + 16 * n <= c}{r:nat | r < n}{f:nat | f < 4
     count: int(n),
     r: int(r),
     f: int(f)
-): I32 = bufn_get32(b, 4 + 4 * r + f)
+):<> I32 = bufn_get32(b, 4 + 4 * r + f)
 
 fn raw_tag{c,n,m:nat | c <= SZ_MAX; 16 + 16 * n + 4 * m <= c}{k:nat | k < m}(
     b: !BufN(c),
     rows: int(n),
     total: int(m),
     k: int(k)
-): I32 = bufn_get32(b, 4 + 4 * rows + k)
+):<> I32 = bufn_get32(b, 4 + 4 * rows + k)
 
 (* Tags of one row: s words from tag offset o, strictly increasing valid codes, none implicit;
    each is stored at its own place. *)
@@ -36,7 +36,7 @@ fun tags_read
     at: int(o),
     previous: int(p),
     tags: !Tags(lt, m)
-): bool =
+):<!wrt> bool =
     if left = 0 then
         true
     else let
@@ -73,7 +73,7 @@ fun rows_read
     offset: int(o),
     rows: !Rows(lr, n, m),
     tags: !Tags(lt, m)
-): bool =
+):<!wrt> bool =
     if index >= count then
         offset = total
     else let
@@ -108,7 +108,7 @@ fn rejected():<> ScriptExtensionsRead =
     ScriptExtensionsRejected(@{failure = PropertyRanges(), code = 0})
 
 (* The table without tags: rows would need a tag each, so only the empty table is one. *)
-fn untagged{n:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}(count: int(n)): ScriptExtensionsRead =
+fn untagged{n:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}(count: int(n)):<1> ScriptExtensionsRead =
     if count = 0 then let
         val rows = mem_array_make_list_vt<ScriptExtensionRow(0)>(0, list_vt_nil())
         val tags = mem_array_make_list_vt<ScriptTag>(0, list_vt_nil())
@@ -125,7 +125,7 @@ fn tagged
         n <= SCRIPT_EXTENSIONS_ROWS_MAX;
         m <= SCRIPT_EXTENSIONS_TAGS_MAX
     }
-(b: !BufN(c), count: int(n), total: int(m)): ScriptExtensionsRead = let
+(b: !BufN(c), count: int(n), total: int(m)):<1> ScriptExtensionsRead = let
     val blank = @{first = 0, last = 0, start = 0, size = 1}
     val rows = mem_array_make_elt<ScriptExtensionRow(m)>(g1int2uint_int_size(count), blank)
     val tags = mem_array_make_elt<ScriptTag>(g1int2uint_int_size(total), 1)

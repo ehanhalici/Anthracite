@@ -5,17 +5,17 @@ fun member{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
     b: !BufN(c),
     index: int(i),
     code: int
-): bool =
+):<> bool =
     if left = 0 then
         false
     else
         bufn_get32(b, index) = code orelse member{c,n - 1,i + 1}(left - 1, b, index + 1, code)
 
-fun first{c,n:nat | c <= SZ_MAX; 1 <= n; 4 * n <= c}(
+fn first{c,n:nat | c <= SZ_MAX; 1 <= n; 4 * n <= c}(
     b: !BufN(c),
     count: int(n),
     preferred: ScriptCode
-): ScriptCode =
+):<> ScriptCode =
     if member(count, b, 0, preferred.code) then
         preferred
     else
@@ -40,7 +40,7 @@ fun copy{c,n,i:nat | c <= SZ_MAX; 4 * (i + n) <= c} .<n>. (
     b: !BufN(c),
     set: ScriptSet,
     index: int(i)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -57,7 +57,7 @@ fun filter{c,n,i,o:nat | c <= SZ_MAX; o <= i; 4 * (i + n) <= c} .<n>. (
     set: ScriptSet,
     index: int(i),
     out: int(o)
-): [r:nat | r <= o + n] int(r) =
+):<!wrt> [r:nat | r <= o + n] int(r) =
     if left = 0 then
         out
     else let
@@ -72,15 +72,15 @@ fun filter{c,n,i,o:nat | c <= SZ_MAX; o <= i; 4 * (i + n) <= c} .<n>. (
             filter{c,n - 1,i + 1,o}(left - 1, data, b, set, index + 1, out)
     end
 
-fun rejected{k:nat}(set: ScriptSet): ScriptCandidate(k) =
+fn rejected{k:nat}(set: ScriptSet):<> ScriptCandidate(k) =
     @{count = 0, preferred = set.script, status = ScriptCandidateOverBudget()}
 
-fun copied{m,n,k,s:nat | s <= k}(
+fn copied{m,n,k,s:nat | s <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     size: int(s)
-): ScriptCandidate(k) = let
+):<!wrt> ScriptCandidate(k) = let
     val () = (
         case+ w of
         | @ScriptItemsWorkspace(output, bounds, stack, heads, b) => let
@@ -95,13 +95,13 @@ in
 end
 
 (* The explicit set size is data: one plain check against the static capacity k. *)
-fun sized{m,n,k,s:nat}(
+fn sized{m,n,k,s:nat}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
     set: ScriptSet,
     size: int(s)
-): ScriptCandidate(k) =
+):<!wrt> ScriptCandidate(k) =
     if size > k then
         rejected{k}(set)
     else
@@ -109,13 +109,13 @@ fun sized{m,n,k,s:nat}(
 
 (* A fresh run copies the set: 2 steps per member. A negative count or one whose cost passes any
    budget is rejected before the cost is formed. *)
-fun started{m,n,k:nat}(
+fn started{m,n,k:nat}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
     set: ScriptSet,
     remaining: &Nat >> Nat
-): ScriptCandidate(k) = let
+):<!wrt> ScriptCandidate(k) = let
     val size = set.count
 in
     if size < 0 then
@@ -128,12 +128,12 @@ in
         sized(data, w, k, set, size)
 end
 
-fun kept_of{m,n,k,c:nat | c <= k}(
+fn kept_of{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     count: int(c)
-): [r:nat | r <= c] int(r) =
+):<!wrt> [r:nat | r <= c] int(r) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, b) => let
             val r = filter(count, data, b, set, 0, 0)
@@ -142,31 +142,31 @@ fun kept_of{m,n,k,c:nat | c <= k}(
             r
         end
 
-fun filtered{m,n,k,c:nat | c <= k}(
+fn filtered{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     preferred: ScriptCode,
     count: int(c)
-): ScriptCandidate(k) = let
+):<!wrt> ScriptCandidate(k) = let
     val kept = kept_of(data, w, set, count)
     val chosen = script_items_choice(w, kept, preferred)
 in
     @{count = kept, preferred = chosen, status = ScriptCandidateKept()}
 end
 
-fun over{k,c:nat | c <= k}(count: int(c), preferred: ScriptCode): ScriptCandidate(k) =
+fn over{k,c:nat | c <= k}(count: int(c), preferred: ScriptCode):<> ScriptCandidate(k) =
     @{count = count, preferred = preferred, status = ScriptCandidateOverBudget()}
 
 (* Each kept candidate is tested against the set's members: count * (set.count + 2) steps. *)
-fun narrowed{m,n,k,c:nat | c <= k}(
+fn narrowed{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     preferred: ScriptCode,
     count: int(c),
     remaining: &Nat >> Nat
-): ScriptCandidate(k) = let
+):<!wrt> ScriptCandidate(k) = let
     val size = set.count
 in
     if size < 0 then

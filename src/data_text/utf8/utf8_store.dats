@@ -16,7 +16,7 @@ fn store_scalar{a,b,c,i:nat | 4 * (i + 1) <= a; 4 * (i + 1) <= b; 4 * (i + 1) <=
     cp: int,
     next: int,
     start: int
-): void = let
+):<!wrt> void = let
     val () = bufn_set32(values, index, cp)
     val () = bufn_set32(starts, index, start)
 in
@@ -36,7 +36,7 @@ fun store
     starts: !BufN(b),
     ends: !BufN(c),
     index: int(i)
-): bool =
+):<1> bool =
     (* false: the storing pass met a different byte count than the measuring pass. *)
     if n = 0 then
         offset = length

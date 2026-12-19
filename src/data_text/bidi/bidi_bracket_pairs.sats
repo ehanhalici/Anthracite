@@ -11,11 +11,11 @@ fun bidi_bracket_pairs{w,s:nat}(
     text: !ScalarText,
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w)
-): arrayptr(PosOf(s), s)
+):<1> arrayptr(PosOf(s), s)
 (* false when a stored closing position is not after its opening. *)
 fun bidi_resolve_brackets{w,s:nat}(
     data: !BidiBrackets,
     text: !ScalarText,
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w)
-): bool
+):<1> bool

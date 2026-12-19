@@ -25,7 +25,7 @@ fun boundaries{k,n,index:nat | 4 * k <= SZ_MAX; n <= k; index <= n} .<n-index>. 
     index: int(index),
     n: int(n),
     state: LineState
-): void =
+):<1> void =
     if index >= n then
         ()
     else let
@@ -40,7 +40,7 @@ fun boundaries{k,n,index:nat | 4 * k <= SZ_MAX; n <= k; index <= n} .<n-index>. 
         boundaries(tokens, result, index + 1, n, next)
     end
 
-fun run{k:nat | 4 * k <= SZ_MAX}(tokens: !LineTokensOf(k), result: !LineBreakMapOf(k)): void = let
+fn run{k:nat | 4 * k <= SZ_MAX}(tokens: !LineTokensOf(k), result: !LineBreakMapOf(k)):<1> void = let
     val n = line_tokens_count(tokens)
     val first = line_tokens_get(tokens, 0)
     val state = line_state_advance(line_state_initial(), first, 0)

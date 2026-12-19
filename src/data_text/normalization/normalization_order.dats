@@ -19,7 +19,7 @@ fun classes_fill{n,c,i:nat | n <= c; i <= n; n <= NORMALIZATION_TEXT_BOUND} .<n-
     cols: !ScalarCols(n),
     classes: !BufN(c),
     i: int(i)
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -39,7 +39,7 @@ fun order_all{n,c,s:nat | n <= c; s <= n; n <= NORMALIZATION_TEXT_BOUND}{lp,lc:a
     permutation: !NormSlots(lp, n),
     counters: !NormSlots(lc, 256),
     s: int(s)
-): bool =
+):<1> bool =
     if s >= n then
         true
     else let
@@ -54,11 +54,11 @@ fun order_all{n,c,s:nat | n <= c; s <= n; n <= NORMALIZATION_TEXT_BOUND}{lp,lc:a
     end
 
 (* The permutation and counters are made only when some span is out of order. *)
-fun sort_needed{n,c:nat | n <= c; n <= NORMALIZATION_TEXT_BOUND}(
+fn sort_needed{n,c:nat | n <= c; n <= NORMALIZATION_TEXT_BOUND}(
     n: int(n),
     cols: !ScalarCols(n),
     classes: !BufN(c)
-): bool =
+):<1> bool =
     if not(normalization_order_needed(classes, n)) then
         true
     else let
@@ -72,7 +72,7 @@ fun sort_needed{n,c:nat | n <= c; n <= NORMALIZATION_TEXT_BOUND}(
         sorted
     end
 
-fn released{n:nat}(cols: ScalarCols(n)): void = let
+fn released{n:nat}(cols: ScalarCols(n)):<1> void = let
     val+ ~ScalarCols(values, starts, ends) = cols
     val () = bufn_free(values)
     and () = bufn_free(starts)

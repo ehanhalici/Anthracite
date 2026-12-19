@@ -24,13 +24,16 @@ typedef Divisor = [d:int | d == 1 || d == 256 || d == 65536 || d == 16777216] in
 
 (* The round's key of a row's key word: the signed quotient and remainder of the stored word,
    so a negative word gives a key the caller rejects. *)
-fn key_of{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(rows: !BufN(c), i: int(i), divisor: Divisor): I32 =
-    arith_mod(arith_div(bufn_get32(rows, i), divisor), 256)
+fn key_of{c,i:nat | c <= SZ_MAX; 4 * i + 4 <= c}(
+    rows: !BufN(c),
+    i: int(i),
+    divisor: Divisor
+):<> I32 = arith_mod(arith_div(bufn_get32(rows, i), divisor), 256)
 
 (* 256 counters of one word: 1024 bytes, so every key below 256 is a proven slot. *)
 viewtypedef Counters = BufN(1024)
 
-fun zero_counters{i:nat | i <= 256} .<256-i>. (counters: !Counters, i: int(i)): void =
+fun zero_counters{i:nat | i <= 256} .<256-i>. (counters: !Counters, i: int(i)):<!wrt> void =
     if i < 256 then let
         val () = bufn_set32(counters, i, 0)
     in
@@ -46,7 +49,7 @@ fun count_keys{n,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; c < w; o + r <= t} .<r
     w: int(w),
     column: int(c),
     divisor: Divisor
-): bool =
+):<!wrt> bool =
     if r < w then
         true
     else let
@@ -67,7 +70,7 @@ fun prefixes{n:nat}{i:nat | i + n <= 256} .<n>. (
     counters: !Counters,
     i: int(i),
     total: int
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -80,7 +83,7 @@ fun prefixes{n:nat}{i:nat | i + n <= 256} .<n>. (
 fun copy_words
     {n,s,t,o,q,k,j:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; o + k <= t; q + k <= t; j <= k}
     .<k-j>.
-(source: !BufN(n), output: !BufN(s), o: int(o), q: int(q), k: int(k), j: int(j)): void =
+(source: !BufN(n), output: !BufN(s), o: int(o), q: int(q), k: int(k), j: int(j)):<!wrt> void =
     if j < k then let
         val () = bufn_set32(output, q + j, bufn_get32(source, o + j))
     in
@@ -88,7 +91,7 @@ fun copy_words
     end else
         ()
 
-fun place{n,s,t,w,o:nat}{q:int | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; o + w <= t}(
+fn place{n,s,t,w,o:nat}{q:int | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; o + w <= t}(
     source: !BufN(n),
     output: !BufN(s),
     counters: !Counters,
@@ -97,7 +100,7 @@ fun place{n,s,t,w,o:nat}{q:int | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; o + w <= t
     w: int(w),
     key: [k:nat | k < 256] int(k),
     target: int(q)
-): bool =
+):<!wrt> bool =
     if target < 0 then
         false
     else if target <= t - w then let
@@ -118,7 +121,7 @@ fun scatter{n,s,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w; o + 
     w: int(w),
     column: int(c),
     divisor: Divisor
-): bool =
+):<!wrt> bool =
     if r < w then
         true
     else let
@@ -134,7 +137,7 @@ fun scatter{n,s,t,w,c,o,r:nat | n <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w; o + 
             false
     end
 
-fun round{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
+fn round{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
     source: !BufN(n),
     output: !BufN(s),
     counters: !Counters,
@@ -142,7 +145,7 @@ fun round{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < 
     w: int(w),
     column: int(c),
     divisor: Divisor
-): bool = let
+):<!wrt> bool = let
     val () = zero_counters(counters, 0)
 in
     if count_keys{n,t,w,c,0,t}(t, source, counters, 0, w, column, divisor) then let
@@ -154,38 +157,38 @@ in
 end
 
 (* Three rounds end in the scratch table: the result is copied back. *)
-fun back{n,s,t:nat | s <= SZ_MAX; 4 * t <= n; 4 * t <= s}(
+fn back{n,s,t:nat | s <= SZ_MAX; 4 * t <= n; 4 * t <= s}(
     scratch: !BufN(s),
     rows: !BufN(n),
     t: int(t)
-): bool = let
+):<!wrt> bool = let
     val () = copy_words{s,n,t,0,0,t,0}(scratch, rows, 0, 0, t, 0)
 in
     true
 end
 
-fun rounds3{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
+fn rounds3{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
     rows: !BufN(n),
     scratch: !BufN(s),
     counters: !Counters,
     t: int(t),
     w: int(w),
     column: int(c)
-): bool =
+):<!wrt> bool =
     round(rows, scratch, counters, t, w, column, 1)
         andalso round(scratch, rows, counters, t, w, column, 256)
         andalso round(rows, scratch, counters, t, w, column, WORD16_MODULUS)
         andalso back(scratch, rows, t)
 
 (* Four rounds end in the rows table. *)
-fun rounds4{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
+fn rounds4{n,s,t,w,c:nat | n <= SZ_MAX; s <= SZ_MAX; 4 * t <= n; 4 * t <= s; c < w}(
     rows: !BufN(n),
     scratch: !BufN(s),
     counters: !Counters,
     t: int(t),
     w: int(w),
     column: int(c)
-): bool =
+):<!wrt> bool =
     round(rows, scratch, counters, t, w, column, 1)
         andalso round(scratch, rows, counters, t, w, column, 256)
         andalso round(rows, scratch, counters, t, w, column, WORD16_MODULUS)
@@ -196,13 +199,13 @@ datatype KeyBytes =
     | ScalarKeys of ()
     | WordKeys of ()
 
-fun with_scratch{n,t,w,c:nat | n <= SZ_MAX; 4 * t <= n; c < w}(
+fn with_scratch{n,t,w,c:nat | n <= SZ_MAX; 4 * t <= n; c < w}(
     rows: !BufN(n),
     t: int(t),
     w: int(w),
     column: int(c),
     keys: KeyBytes
-): bool = let
+):<1> bool = let
     val scratch = bufn_make(4 * t + 4)
     val scratch_capacity = bufn_capacity(scratch) (* its type states 4 * t + 4 <= SZ_MAX *)
     val counters = bufn_make(1024)
@@ -225,7 +228,7 @@ fn sorted{n:nat}{c,w,k:nat | 1 <= w; w <= 4; k < w; 4 * (c * w) <= n}(
     width: int(w),
     key_column: int(k),
     keys: KeyBytes
-): bool = let
+):<1> bool = let
     val capacity = bufn_capacity(rows) (* its type states n <= SZ_MAX *)
     prval pw = mul_make{c,w - 1}()
     prval () = mul_nat_nat_nat(pw)

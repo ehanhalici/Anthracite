@@ -21,7 +21,7 @@ fun fill{a,b,t,k,s:nat | t <= a; t <= b; s + t <= k; k <= SZ_MAX}{n,i:nat | i + 
     i: int(i),
     start: int(s),
     size: int(t)
-): void =
+):<1> void =
     if n = 0 then
         ()
     else let
@@ -40,12 +40,12 @@ in
 end
 
 (* n scalars from start on: the caller guarantees start + n <= the scalar count. *)
-fun make_work{k,s,n:nat | s + n <= k}(
+fn make_work{k,s,n:nat | s + n <= k}(
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
     start: int(s),
     n: int(n)
-): BidiWorkOf(n) = let
+):<1> BidiWorkOf(n) = let
     val () = text_size(text)
     val [a:int] original = alloc(n)
     val [b:int] current = alloc(n)

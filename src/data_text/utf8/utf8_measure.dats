@@ -21,7 +21,7 @@ fun measure{l,o,c,e:nat | o <= l; l <= SZ_MAX; e <= c; c <= o} .<l-o>. (
     offset: int(o),
     count: int(c),
     errors: int(e)
-): Utf8MeasureOf(l) =
+):<1> Utf8MeasureOf(l) =
     if offset >= length then
         @{count = count, errors = errors}
     else let

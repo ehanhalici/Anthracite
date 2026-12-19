@@ -52,9 +52,9 @@ in
     bufn_set(joins, index, bool2int0(zwj))
 end
 
-fun token_at
+fn token_at
     {a,b,c,e,i:nat | 4 * i + 4 <= SZ_MAX; 4 * i + 4 <= a; 4 * i + 4 <= b; 4 * i + 4 <= c; i < e}
-(kinds: !BufN(a), points: !BufN(b), facts: !BufN(c), joins: !BufN(e), index: int(i)): LineToken =
+(kinds: !BufN(a), points: !BufN(b), facts: !BufN(c), joins: !BufN(e), index: int(i)):<> LineToken =
     @{
         kind = line_class_of(bufn_get32(kinds, index)),
         cp = bufn_get32(points, index),
@@ -101,7 +101,7 @@ in
     LineTokensOf(a, b, c, d, e, cap, count)
 end
 
-fn sources_free{cap:nat}{l:addr}(sources: arrayptr(natLte(cap), l, cap), cap: int(cap)): void =
+fn sources_free{cap:nat}{l:addr}(sources: arrayptr(natLte(cap), l, cap), cap: int(cap)):<1> void =
     mem_array_free<natLte(cap)>(sources, g1int2uint_int_size(cap))
 
 implement line_tokens_dispose(tokens) = let

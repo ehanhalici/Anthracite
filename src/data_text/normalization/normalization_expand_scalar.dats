@@ -42,7 +42,7 @@ fn emit{t,o:nat | o < t; t <= NORMALIZATION_EXPANDED_BOUND}(
     span: SourceSpan,
     cols: !ScalarCols(t),
     output: int(o)
-): [r:nat | r <= t] int(r) = let
+):<!wrt> [r:nat | r <= t] int(r) = let
     val+ ScalarCols(values, starts, ends) = cols
     val () = bufn_set32(values, output, cp)
     val () = bufn_set32(starts, output, span.start)
@@ -58,7 +58,7 @@ fn emit_step{sw:nat}{t,p,o:nat | p <= sw; o <= t; t <= NORMALIZATION_EXPANDED_BO
     t: int(t),
     p: int(p),
     output: int(o)
-): ExpandStep(sw, t) =
+):<!wrt> ExpandStep(sw, t) =
     if output < t then let
         val next = emit(cp, span, cols, output)
     in
@@ -77,7 +77,7 @@ fn push_span
     q: int(q),
     entry: NormalizationEntry,
     output: int(o)
-): ExpandStep(sw, t) = let
+):<!wrt> ExpandStep(sw, t) = let
     val n = entry.count
 in
     if n > sw - q then
@@ -91,7 +91,13 @@ end
 fn push_hangul
     {t:nat}
     {c,sw,q,o:nat | 4 * sw <= c; sw <= NORMALIZATION_WORK_BOUND + 1; q <= sw; o <= t}
-(stack: !BufN(c), sw: int(sw), q: int(q), parts: HangulParts, output: int(o)): ExpandStep(sw, t) =
+(
+    stack: !BufN(c),
+    sw: int(sw),
+    q: int(q),
+    parts: HangulParts,
+    output: int(o)
+):<!wrt> ExpandStep(sw, t) =
     if parts.count = 3 then (
         if q + 3 <= sw then let
             val () = bufn_set32(stack, q, parts.third)
@@ -130,7 +136,7 @@ fn expand_one
     sw: int(sw),
     p: int(p),
     output: int(o)
-): ExpandStep(sw, t) = let
+):<1> ExpandStep(sw, t) = let
     val cp = bufn_get32(stack, p - 1)
     val parts = normalization_hangul_parts_of(cp)
     val entry = normalization_entry_of(data, cp)
@@ -164,7 +170,7 @@ fun expand
     sw: int(sw),
     p: int(p),
     output: int(o)
-): [r:int | ~1 <= r; r <= t] int(r) =
+):<1> [r:int | ~1 <= r; r <= t] int(r) =
     if p = 0 then
         output
     (* An exhausted budget rejects the walk (~1); the caller rejects the text. *)

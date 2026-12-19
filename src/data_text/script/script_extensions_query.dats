@@ -6,7 +6,7 @@ fn search{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX}{l:addr}(
     rows: !ScriptExtensionRows(l, n, m),
     count: int(n),
     cp: int
-):<> [i:int | ~1 <= i; i < n] int(i) = let
+):<1> [i:int | ~1 <= i; i < n] int(i) = let
     stadef fit = lam (k: int) => ROWS_HELD(k, n)
 
     implement bsearch_rows$order<ScriptExtensionRows(l,n,m),int(n)><fit> {j,i}(
@@ -36,7 +36,7 @@ fn set_of{n,m:nat | n <= SCRIPT_EXTENSIONS_ROWS_MAX; m <= SCRIPT_EXTENSIONS_TAGS
     count: int(n),
     cp: int,
     code: ScriptCode
-):<> ScriptSet = let
+):<1> ScriptSet = let
     val index = script_extensions_index{n,m}(rows, count, cp)
 in
     if index < 0 then

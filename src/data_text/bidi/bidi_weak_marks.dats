@@ -30,12 +30,12 @@ fn number_type(kind: BidiClass, strong: BidiClass):<> BidiClass =
     else
         kind
 
-fun resolve_one{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
+fn resolve_one{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     state: WeakContext
-): WeakContext = let
+):<!wrt> WeakContext = let
     val marked = mark_type(bidi_sequence_class(work, seq, i), state.previous)
     val numbered = number_type(marked, state.strong)
     val strong =
@@ -59,7 +59,7 @@ fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     state: WeakContext
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

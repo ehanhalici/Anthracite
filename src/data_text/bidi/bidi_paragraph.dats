@@ -8,11 +8,11 @@ staload "mem.sats"
 staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
-fun next_index{w:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
+fn next_index{w:nat | w <= SZ_MAX}{f,i:nat | i < f; f <= w}(
     work: !BidiWorkOf(w),
     i: int(i),
     finish: int(f)
-): [j:int | i < j; j <= f] int(j) =
+):<!wrt> [j:int | i < j; j <= f] int(j) =
     if not(bidi_class_is_isolate(bidi_original_at(work, i))) then
         i + 1
     else let
@@ -32,7 +32,7 @@ fun strong_index{w:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
     finish: int(f),
     work: !BidiWorkOf(w),
     i: int(i)
-): [j:int | i <= j; j <= f] int(j) =
+):<!wrt> [j:int | i <= j; j <= f] int(j) =
     if i >= finish then
         i
     else if bidi_class_is_strong(bidi_original_at(work, i)) then
@@ -40,12 +40,12 @@ fun strong_index{w:nat | w <= SZ_MAX}{f,i:nat | i <= f; f <= w} .<f-i>. (
     else
         strong_index(finish, work, next_index(work, i, finish))
 
-fun strong_level{w,f,s:nat | f <= w; w <= SZ_MAX}(
+fn strong_level{w,f,s:nat | f <= w; w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     start: int(s),
     finish: int(f),
     fallback: BidiBase
-): BidiBase =
+):<!wrt> BidiBase =
     if start >= finish then
         fallback
     else let

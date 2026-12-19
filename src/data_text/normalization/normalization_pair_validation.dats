@@ -11,13 +11,13 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 
 (* Mapping word index holds the scalar expected; false outside the mapping table. *)
-fn mapping_is{k:int}(data: !NormalizationData, index: int(k), expected: int): bool = let
+fn mapping_is{k:int}(data: !NormalizationData, index: int(k), expected: int):<1> bool = let
     val word = normalization_mapping_read(data, index)
 in
     word >= 0 andalso ieq(word, expected)
 end
 
-fn pair_valid(data: !NormalizationData, left: I32, right: I32, cp: I32): bool = let
+fn pair_valid(data: !NormalizationData, left: I32, right: I32, cp: I32):<1> bool = let
     val row = normalization_info_of(data, cp)
     val first = normalization_info_of(data, left)
 in
@@ -38,7 +38,7 @@ fun pairs{n,i:nat | i + n <= SZ_MAX} .<n>. (
     i: int(i),
     previous_left: int,
     previous_right: int
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else let
@@ -57,7 +57,7 @@ fun pairs{n,i:nat | i + n <= SZ_MAX} .<n>. (
 
 (* A row is a composition pair when canonical, not excluded, two mapping words and the first has class 0;
    false when the first word is outside the mapping table. *)
-fn eligible(data: !NormalizationData, row: NormalizationRow): bool =
+fn eligible(data: !NormalizationData, row: NormalizationRow):<1> bool =
     if not(normalization_is_canonical(row.kind)) orelse row.excluded orelse ine(row.count, 2) then
         false
     else let
@@ -76,7 +76,7 @@ fun expected_pairs{n,i,t:nat | i + n <= SZ_MAX; t <= i} .<n>. (
     data: !NormalizationData,
     i: int(i),
     total: int(t)
-): [e:nat] int(e) =
+):<1> [e:nat] int(e) =
     if n = 0 then
         total
     else let

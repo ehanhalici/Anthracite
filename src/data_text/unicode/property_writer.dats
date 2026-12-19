@@ -9,13 +9,13 @@ staload "data_text/unicode/unicode_property.sats"
 staload "airlock.sats"
 staload "data_text/unicode/property_writer.sats"
 
-fun emit{c:nat | c <= 1114112}(
+fn emit{c:nat | c <= 1114112}(
     output: &Buf >> _,
     first: int,
     last: int,
     value: int,
     count: int(c)
-): void = let
+):<1> void = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 12 * count + 28)
     val at = 4 + 3 * count
@@ -35,7 +35,7 @@ fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
     previous: int,
     output: &Buf >> _,
     count: int(c)
-): [r:nat | r <= 1114112] int(r) =
+):<1> [r:nat | r <= 1114112] int(r) =
     if n = 0 then let
         val () = emit(output, start, cp - 1, previous, count)
     in
@@ -52,7 +52,7 @@ fun compress{n,p,c,d:nat | p + n <= 1114112; c < p; 4 * 1114112 <= d} .<n>. (
         end
     end
 
-fun header{kind:int}(output: &Buf >> _, domain: PropertyDomain(kind), count: int): void = let
+fn header{kind:int}(output: &Buf >> _, domain: PropertyDomain(kind), count: int):<1> void = let
     val () = buf_index_var(output)
     val () = bufn_reserve(output, 16)
     val () = bufn_set32(output, 0, PROPERTY_MAGIC)
@@ -63,10 +63,10 @@ in
     buf_unindex_var(output)
 end
 
-fun encode_rows{kind:int}{d:nat | 4 * 1114112 <= d}(
+fn encode_rows{kind:int}{d:nat | 4 * 1114112 <= d}(
     domain: PropertyDomain(kind),
     dense: !BufN(d)
-): Buf = let
+):<1> Buf = let
     var output = buf_make(WORD16_MODULUS)
     val [c:int] count = compress(UNICODE_MAX_SCALAR, dense, 1, 0, bufn_get32(dense, 0), output, 0)
     val () = header(output, domain, count)

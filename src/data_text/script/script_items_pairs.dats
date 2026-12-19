@@ -9,7 +9,7 @@ fun clear{h,n,i:nat | h <= SZ_MAX; 4 * (i + n) <= h} .<n>. (
     left: int(n),
     heads: !BufN(h),
     index: int(i)
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -26,18 +26,18 @@ implement script_items_pair_reset(w, total) =
             fold@(w)
         end
 
-fun kept{i,d:nat | d <= i + 1}(depth: int(d)): ScriptPair(i) =
+fn kept{i,d:nat | d <= i + 1}(depth: int(d)):<> ScriptPair(i) =
     @{opening = ~1, depth = depth, status = ScriptPairKept()}
 
-fun corrupt{i,d:nat | d <= i + 1}(depth: int(d)): ScriptPair(i) =
+fn corrupt{i,d:nat | d <= i + 1}(depth: int(d)):<> ScriptPair(i) =
     @{opening = ~1, depth = depth, status = ScriptPairCorrupt()}
 
-fun push{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
+fn push{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
     w: !ScriptItemsWorkspace(m, n, k),
     slot: int(sl),
     depth: int(d),
     index: int(i)
-): ScriptPair(i) =
+):<!wrt> ScriptPair(i) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
             val at = 3 * depth
@@ -62,7 +62,7 @@ fun pop
     total: int(n),
     m: int(m),
     index: int(idx)
-): ScriptPairStatus =
+):<!wrt> ScriptPairStatus =
     if left = 0 then
         ScriptPairKept()
     else let
@@ -80,7 +80,7 @@ fun pop
         end
     end
 
-fun unwind
+fn unwind
     {s,h,n,m,i,d:nat | s <= SZ_MAX; h <= SZ_MAX; 12 * m <= s; 4 * n <= h; i < m; d <= i}
     {x:int}
 (
@@ -91,7 +91,7 @@ fun unwind
     index: int(i),
     matched: int(x),
     depth: int(d)
-): ScriptPair(i) =
+):<!wrt> ScriptPair(i) =
     if matched < 0 then
         kept{i,d}(depth)
     else if matched >= depth then
@@ -103,14 +103,14 @@ fun unwind
         @{opening = opening, depth = matched, status = status}
     end
 
-fun close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
+fn close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
     w: !ScriptItemsWorkspace(m, n, k),
     total: int(n),
     m: int(m),
     slot: int(sl),
     depth: int(d),
     index: int(i)
-): ScriptPair(i) =
+):<!wrt> ScriptPair(i) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
             val head = bufn_get32(heads, slot)
@@ -120,14 +120,14 @@ fun close{m,n,k,i,d,sl:nat | i < m; d <= i; sl < n}(
             r
         end
 
-fun opened{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
+fn opened{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     rows: !BufN(c),
     total: int(n),
     w: !ScriptItemsWorkspace(m, n, k),
     paired: int,
     depth: int(d),
     index: int(i)
-): ScriptPair(i) = let
+):<1> ScriptPair(i) = let
     val slot = bidi_bracket_slot(rows, total, bidi_bracket_canonical(paired))
 in
     if slot < 0 then
@@ -136,7 +136,7 @@ in
         push(w, slot, depth, index)
 end
 
-fun closed{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
+fn closed{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     rows: !BufN(c),
     total: int(n),
     w: !ScriptItemsWorkspace(m, n, k),
@@ -144,7 +144,7 @@ fun closed{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     cp: int,
     depth: int(d),
     index: int(i)
-): ScriptPair(i) = let
+):<1> ScriptPair(i) = let
     val slot = bidi_bracket_slot(rows, total, bidi_bracket_canonical(cp))
 in
     if slot < 0 then
@@ -153,7 +153,7 @@ in
         close(w, total, m, slot, depth, index)
 end
 
-fun classified{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
+fn classified{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     rows: !BufN(c),
     total: int(n),
     w: !ScriptItemsWorkspace(m, n, k),
@@ -162,7 +162,7 @@ fun classified{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     cp: int,
     depth: int(d),
     index: int(i)
-): ScriptPair(i) =
+):<1> ScriptPair(i) =
     case+ info.kind of
     | NoBracket() => kept{i,d}(depth)
     | OpenBracket() => opened(rows, total, w, info.paired, depth, index)
@@ -177,12 +177,12 @@ in
         classified(rows, total, w, m, bidi_bracket_row(rows, total, found), cp, depth, index)
 end
 
-fun resolved{m,n,k,s:nat | s <= m}{x:int}(
+fn resolved{m,n,k,s:nat | s <= m}{x:int}(
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     opening: int(x),
     start: int(s)
-): ScriptSet =
+):<> ScriptSet =
     if opening < 0 then
         set
     else if opening >= start then

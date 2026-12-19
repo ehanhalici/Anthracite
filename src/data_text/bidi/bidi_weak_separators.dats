@@ -11,11 +11,11 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_predicates.sats"
 staload "data_text/bidi/bidi_weak.sats"
 
-fun adjacent{s:nat | s <= SZ_MAX}{w:nat}{i:int}(
+fn adjacent{s:nat | s <= SZ_MAX}{w:nat}{i:int}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): BidiClass =
+):<> BidiClass =
     if i < 0 then
         bidi_sequence_sos(seq)
     else if i >= bidi_sequence_count(seq) then
@@ -38,7 +38,7 @@ fun separators{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let
@@ -53,7 +53,7 @@ fun terminator_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): [j:int | i <= j; j <= s] int(j) =
+):<> [j:int | i <= j; j <= s] int(j) =
     if i >= bidi_sequence_count(seq) then
         i
     else if not(bidi_is_et(bidi_sequence_class(work, seq, i))) then
@@ -62,11 +62,11 @@ fun terminator_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
         terminator_end(work, seq, i + 1)
 
 (* start is a terminator: the group ends strictly after it. *)
-fun resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
+fn resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     start: int(i)
-): [j:int | i < j; j <= s] int(j) = let
+):<1> [j:int | i < j; j <= s] int(j) = let
     val finish = terminator_end(work, seq, start + 1)
     val joins =
         bidi_is_en(adjacent(work, seq, start - 1)) orelse bidi_is_en(adjacent(work, seq, finish))
@@ -83,7 +83,7 @@ fun terminators{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): void =
+):<1> void =
     if i >= bidi_sequence_count(seq) then
         ()
     else if bidi_is_et(bidi_sequence_class(work, seq, i)) then
@@ -96,7 +96,7 @@ fun remaining{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

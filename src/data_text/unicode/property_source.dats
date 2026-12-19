@@ -27,7 +27,7 @@ fn field_after{p,e:nat | p <= e; e <= SZ_MAX}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [f:nat | f <= e] int(f) = let
+):<1> [f:nat | f <= e] int(f) = let
     val semicolon = text_find_span(b, p, en, 59)
 in
     if semicolon + 1 <= en then
@@ -43,7 +43,7 @@ fn range_with{kind:int}{q,e:nat | q <= e; e <= SZ_MAX}(
     last: SourceValue,
     q: int(q),
     en: int(e)
-): source_range =
+):<1> source_range =
     @{first = first, last = last, value = property_symbol_of(domain, b, field_after(b, q, en), en)}
 
 (* first[..last] ; value: the range end after "..", the value after the semicolon. A ".." at the
@@ -53,7 +53,7 @@ fn source_range_of{kind:int}{p,e:nat | p <= e; e <= SZ_MAX}(
     b: !Buf,
     start: int(p),
     en: int(e)
-): source_range = let
+):<1> source_range = let
     val @(first, q) = text_hex_span(b, start, en)
 in
     if buf_peek(b, q) != CHAR_DOT then
@@ -71,7 +71,7 @@ fun assign_range{n,p,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (
     dense: !BufN(d),
     cp: int(p),
     value: int
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -80,12 +80,12 @@ fun assign_range{n,p,d:nat | p + n <= 1114112; 4 * 1114112 <= d} .<n>. (
         assign_range(n - 1, dense, cp + 1, value)
     end
 
-fun assign_checked{d:nat | 4 * 1114112 <= d}(
+fn assign_checked{d:nat | 4 * 1114112 <= d}(
     dense: !BufN(d),
     first: SourceValue,
     last: SourceValue,
     value: int
-): bool =
+):<!wrt> bool =
     if first < 0 then
         false
     else if last < first then
@@ -103,7 +103,7 @@ fn apply_row{kind:int}{d:nat | 4 * 1114112 <= d}{p,e:nat | p <= e; e <= SZ_MAX}(
     p: int(p),
     en: int(e),
     dense: !BufN(d)
-): bool = let
+):<1> bool = let
     val row = source_range_of(domain, b, p, en)
 in
     if row.value < 0 then
@@ -119,7 +119,7 @@ fn requested{kind:int}{p,e:nat | p <= e; e <= SZ_MAX}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): bool =
+):<1> bool =
     case+ domain of
     | IgnorableProperty() =>
         text_token_is(b, field_after(b, p, en), en, "Default_Ignorable_Code_Point")
@@ -141,7 +141,7 @@ fn missing_row{kind:int}{d:nat | 4 * 1114112 <= d}{p,e:nat | p + 11 <= e; e <= S
     p: int(p),
     en: int(e),
     dense: !BufN(d)
-): bool = let
+):<1> bool = let
     val start = text_skip_span(b, p + 11, en)
 in
     if requested(domain, b, start, en) then
@@ -156,7 +156,7 @@ fn source_row{kind:int}{d:nat | 4 * 1114112 <= d}{p,e:nat | p <= e; e <= SZ_MAX}
     p: int(p),
     en: int(e),
     dense: !BufN(d)
-): bool =
+):<1> bool =
     if p >= en then
         true
     else if p + 11 > en then (
@@ -189,7 +189,7 @@ fun source_lines
     p: int(p),
     dense: !BufN(d),
     errors: int(x)
-): [r:nat] int(r) =
+):<1> [r:nat] int(r) =
     if p >= len then
         errors
     else let
@@ -207,7 +207,7 @@ fn read_rows{kind:int}{d:nat | 4 * 1114112 <= d}(
     domain: PropertyDomain(kind),
     b: !Buf,
     dense: !BufN(d)
-): PropertySourceRead = let
+):<1> PropertySourceRead = let
     val n = buf_len(b)
 in
     if n <= 0 then

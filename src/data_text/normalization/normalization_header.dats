@@ -15,7 +15,7 @@ fn header_word{c,n:nat | n <= c; n <= SZ_MAX; 32 <= n}{i:nat | i < 8}(
     b: !BufN(c),
     n: int(n),
     i: int(i)
-): I32 = bufn_get32(b, i)
+):<> I32 = bufn_get32(b, i)
 
 (* A buffer shorter than the header reads as an all-zero (so invalid) header. *)
 implement normalization_header_read(bytes) = let
@@ -34,7 +34,7 @@ in
 end
 
 (* The pair words after the rows and mappings: a whole number of pairs, as many as the header says. *)
-fn pairs_valid{a,mp:nat}(after_rows: int(a), mappings: int(mp), pairs: I32): bool =
+fn pairs_valid{a,mp:nat}(after_rows: int(a), mappings: int(mp), pairs: I32):<> bool =
     if mappings > after_rows then
         false
     else let
@@ -44,7 +44,7 @@ fn pairs_valid{a,mp:nat}(after_rows: int(a), mappings: int(mp), pairs: I32): boo
     end
 
 (* The header must account for every word: rows, then mappings, then pairs. *)
-fn sizes_valid{n:nat | n <= SZ_MAX}(size: int(n), h: NormalizationHeader): bool = let
+fn sizes_valid{n:nat | n <= SZ_MAX}(size: int(n), h: NormalizationHeader):<> bool = let
     val words = size / 4
     val rows = h.rows
     val mappings = h.mappings
@@ -69,7 +69,7 @@ end
 
 (* 1 <= depth <= rows + 1 and 3 <= expansion <= NORMALIZATION_WORK_LIMIT / (depth + 1). A depth
    at or past the work limit leaves no expansion (the quotient is 0), so it is refused first. *)
-fn limits_valid(h: NormalizationHeader): bool = let
+fn limits_valid(h: NormalizationHeader):<> bool = let
     val depth = h.depth
 in
     if depth < 1 then
@@ -86,7 +86,7 @@ fn fields_valid{c,n:nat | n <= c; n <= SZ_MAX; 32 <= n}(
     b: !BufN(c),
     n: int(n),
     h: NormalizationHeader
-): bool =
+):<> bool =
     n % 4 = 0
         andalso header_word(b, n, 0) = NORMALIZATION_MAGIC
         andalso header_word(b, n, 1) = NORMALIZATION_VERSION

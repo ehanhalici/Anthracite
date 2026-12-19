@@ -9,11 +9,11 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/unicode/property_symbols.sats"
 
-fun categories_20{e,p:nat | p <= e}(
+fn categories_20{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 29] int(r) =
+):<1> [r:int | r >= ~1; r <= 29] int(r) =
     if text_token_is(b, p, en, "Sc") then
         20
     else if text_token_is(b, p, en, "Sk") then
@@ -37,11 +37,11 @@ fun categories_20{e,p:nat | p <= e}(
     else
         ~1
 
-fun categories_10{e,p:nat | p <= e}(
+fn categories_10{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 29] int(r) =
+):<1> [r:int | r >= ~1; r <= 29] int(r) =
     if text_token_is(b, p, en, "Nl") then
         10
     else if text_token_is(b, p, en, "No") then
@@ -65,11 +65,11 @@ fun categories_10{e,p:nat | p <= e}(
     else
         categories_20(b, p, en)
 
-fun categories_0{e,p:nat | p <= e}(
+fn categories_0{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 29] int(r) =
+):<1> [r:int | r >= ~1; r <= 29] int(r) =
     if text_token_is(b, p, en, "Cn") then
         0
     else if text_token_is(b, p, en, "Lu") then

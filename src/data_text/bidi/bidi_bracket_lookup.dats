@@ -36,19 +36,19 @@ implement bidi_bracket_canonical(cp) =
     else
         text_nat_of("bidi_bracket_canonical", cp)
 
-fun row_word{c,n:nat | 12 * n <= c; c <= SZ_MAX}{r:nat | r < n}{f:nat | f < 3}(
+fn row_word{c,n:nat | 12 * n <= c; c <= SZ_MAX}{r:nat | r < n}{f:nat | f < 3}(
     rows: !BufN(c),
     count: int(n),
     r: int(r),
     field: int(f)
-): int = bufn_get32(rows, 3 * r + field)
+):<> int = bufn_get32(rows, 3 * r + field)
 
 (* Row of cp by binary search, ~1 when absent: the rows are sorted by their first word. *)
-fun find{c,n:nat | 12 * n <= c; c <= SZ_MAX}(
+fn find{c,n:nat | 12 * n <= c; c <= SZ_MAX}(
     rows: !BufN(c),
     count: int(n),
     cp: int
-): [i:int | ~1 <= i; i < n] int(i) = let
+):<1> [i:int | ~1 <= i; i < n] int(i) = let
     stadef fit = lam (k: int) => ROWS_HELD(12 * k, c)
 
     implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
@@ -60,11 +60,11 @@ in
     bsearch_rows<BufN(c),int(n)><fit> {n}(ROWS_HELD() | rows, count, cp, 0, count)
 end
 
-fun row_info{c,n:nat | 12 * n <= c; c <= SZ_MAX}{i:nat | i < n}(
+fn row_info{c,n:nat | 12 * n <= c; c <= SZ_MAX}{i:nat | i < n}(
     rows: !BufN(c),
     count: int(n),
     slot: int(i)
-): BracketInfo =
+):<1> BracketInfo =
     @{
         kind = bidi_bracket_kind_of(row_word(rows, count, slot, 2)),
         paired = row_word(rows, count, slot, 1)

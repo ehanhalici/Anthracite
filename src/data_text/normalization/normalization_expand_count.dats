@@ -23,7 +23,7 @@ fun count{k,i,f:nat | i <= f; f <= k} .<f-i>. (
     i: int(i),
     finish: int(f),
     total: NormCount
-): NormCount =
+):<1> NormCount =
     if i >= finish then
         total
     else let

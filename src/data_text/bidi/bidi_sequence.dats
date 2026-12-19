@@ -57,7 +57,7 @@ fun fill{w:nat}{s:nat | s <= SZ_MAX}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     kind: BidiClass
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

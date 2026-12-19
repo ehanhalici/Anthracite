@@ -18,7 +18,7 @@ implement grapheme_initial() =
         conjunct = ConjunctNone()
     }
 
-fun is_control(k: GraphemeClass): bool =
+fn is_control(k: GraphemeClass):<> bool =
     case+ k of
     | GCR() => true
     | GLF() => true
@@ -35,7 +35,7 @@ fun is_control(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun hangul_left(k: GraphemeClass): bool =
+fn hangul_left(k: GraphemeClass):<> bool =
     case+ k of
     | GL() => true
     | GV() => true
@@ -52,7 +52,7 @@ fun hangul_left(k: GraphemeClass): bool =
     | GSpacing() => false
     | GT() => false
 
-fun hangul_v(k: GraphemeClass): bool =
+fn hangul_v(k: GraphemeClass):<> bool =
     case+ k of
     | GV() => true
     | GT() => true
@@ -69,7 +69,7 @@ fun hangul_v(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun is_tail(k: GraphemeClass): bool =
+fn is_tail(k: GraphemeClass):<> bool =
     case+ k of
     | GT() => true
     | GOther() => false
@@ -86,7 +86,7 @@ fun is_tail(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun hangul_join(a: GraphemeClass, b: GraphemeClass): bool =
+fn hangul_join(a: GraphemeClass, b: GraphemeClass):<> bool =
     case+ a of
     | GL() => hangul_left(b)
     | GV() => hangul_v(b)
@@ -103,7 +103,7 @@ fun hangul_join(a: GraphemeClass, b: GraphemeClass): bool =
     | GPrepend() => false
     | GSpacing() => false
 
-fun is_attached(k: GraphemeClass): bool =
+fn is_attached(k: GraphemeClass):<> bool =
     case+ k of
     | GExtend() => true
     | GZWJ() => true
@@ -120,7 +120,7 @@ fun is_attached(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun is_lf(k: GraphemeClass): bool =
+fn is_lf(k: GraphemeClass):<> bool =
     case+ k of
     | GLF() => true
     | GCR() => false
@@ -137,7 +137,7 @@ fun is_lf(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun crlf(a: GraphemeClass, b: GraphemeClass): bool =
+fn crlf(a: GraphemeClass, b: GraphemeClass):<> bool =
     case+ a of
     | GCR() => is_lf(b)
     | GLF() => false
@@ -154,7 +154,7 @@ fun crlf(a: GraphemeClass, b: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun is_prepend(k: GraphemeClass): bool =
+fn is_prepend(k: GraphemeClass):<> bool =
     case+ k of
     | GPrepend() => true
     | GOther() => false
@@ -171,7 +171,7 @@ fun is_prepend(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun is_regional(k: GraphemeClass): bool =
+fn is_regional(k: GraphemeClass):<> bool =
     case+ k of
     | GRegional() => true
     | GOther() => false
@@ -188,35 +188,35 @@ fun is_regional(k: GraphemeClass): bool =
     | GLV() => false
     | GLVT() => false
 
-fun regional_is_odd(parity: GraphemeRegionalParity): bool =
+fn regional_is_odd(parity: GraphemeRegionalParity):<> bool =
     case+ parity of
     | GraphemeRegionalEven() => false
     | GraphemeRegionalOdd() => true
 
-fun regional_flip(parity: GraphemeRegionalParity): GraphemeRegionalParity =
+fn regional_flip(parity: GraphemeRegionalParity):<> GraphemeRegionalParity =
     case+ parity of
     | GraphemeRegionalEven() => GraphemeRegionalOdd()
     | GraphemeRegionalOdd() => GraphemeRegionalEven()
 
-fun is_emoji_joiner(k: EmojiContext): bool =
+fn is_emoji_joiner(k: EmojiContext):<> bool =
     case+ k of
     | EmojiJoiner() => true
     | EmojiBase() => false
     | EmojiNone() => false
 
-fun is_consonant(k: ConjunctClass): bool =
+fn is_consonant(k: ConjunctClass):<> bool =
     case+ k of
     | InConsonant() => true
     | InNone() => false
     | InExtend() => false
     | InLinker() => false
 
-fun conjunct_joins(ctx: ConjunctContext, current: ConjunctClass): bool =
+fn conjunct_joins(ctx: ConjunctContext, current: ConjunctClass):<> bool =
     case+ ctx of
     | ConjunctLinked() => is_consonant(current)
     | ConjunctNone() => false
 
-fun boundary(state: GraphemeState, k: GraphemeClass, incb: ConjunctClass, emoji: bool): bool =
+fn boundary(state: GraphemeState, k: GraphemeClass, incb: ConjunctClass, emoji: bool):<> bool =
     if crlf(state.previous, k) then
         false
     else if is_control(state.previous) orelse is_control(k) then
@@ -232,7 +232,7 @@ fun boundary(state: GraphemeState, k: GraphemeClass, incb: ConjunctClass, emoji:
     else
         true
 
-fun emoji_after_base(k: GraphemeClass): EmojiContext =
+fn emoji_after_base(k: GraphemeClass):<> EmojiContext =
     case+ k of
     | GExtend() => EmojiBase()
     | GZWJ() => EmojiJoiner()
@@ -249,7 +249,7 @@ fun emoji_after_base(k: GraphemeClass): EmojiContext =
     | GLV() => EmojiNone()
     | GLVT() => EmojiNone()
 
-fun emoji_continue(previous: EmojiContext, k: GraphemeClass): EmojiContext =
+fn emoji_continue(previous: EmojiContext, k: GraphemeClass):<> EmojiContext =
     case+ previous of
     | EmojiBase() => emoji_after_base(k)
     | EmojiJoiner() => EmojiNone()
@@ -257,7 +257,7 @@ fun emoji_continue(previous: EmojiContext, k: GraphemeClass): EmojiContext =
 
 (* Unicode 18 GB9c: Linker Extend* x Consonant; no preceding consonant
    is required. This deliberately differs from the Unicode 17 rule. *)
-fun conjunct_next(previous: ConjunctContext, current: ConjunctClass): ConjunctContext =
+fn conjunct_next(previous: ConjunctContext, current: ConjunctClass):<> ConjunctContext =
     case+ current of
     | InNone() => ConjunctNone()
     | InConsonant() => ConjunctNone()
@@ -297,7 +297,7 @@ fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     n: int(n),
     state: GraphemeState,
     result: !BufN(c)
-): void =
+):<1> void =
     if i >= n then
         bufn_set(result, n, 1)
     else let

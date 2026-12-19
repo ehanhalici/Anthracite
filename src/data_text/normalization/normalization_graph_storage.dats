@@ -9,7 +9,7 @@ staload "data_text/normalization/normalization_graph.sats"
 
 (* A stored word of a graph array of k + 1 words (4k + 4 <= SZ_MAX bytes), read with its 32-bit
    range in the type. *)
-fn graph_word{k,i:nat | i <= k; 4 * k <= SZ_MAX}(b: !BufN(4 * k + 4), k: int(k), i: int(i)): I32 =
+fn graph_word{k,i:nat | i <= k; 4 * k <= SZ_MAX}(b: !BufN(4 * k + 4), k: int(k), i: int(i)):<> I32 =
     bufn_get32(b, i)
 
 (* A stored handle or count is ~1 or more; any other word is not one (~1). *)
@@ -17,9 +17,9 @@ fn handle_of{w:int}(w: int(w)):<> [h:int | h >= ~1] int(h) = if w >= ~1 then w e
 
 (* A handle outside the counts fixed at make time is never followed: it sets the
    rejected flag (meta word 3), reads as ~1, and norm_graph_valid reports it. *)
-fn reject(meta: !BufN(16)): void = bufn_set32(meta, 3, 1)
+fn reject(meta: !BufN(16)):<!wrt> void = bufn_set32(meta, 3, 1)
 
-fn graph_invalid(meta: !BufN(16)): [h:int | h >= ~1] int(h) = let
+fn graph_invalid(meta: !BufN(16)):<!wrt> [h:int | h >= ~1] int(h) = let
     val () = reject(meta)
 in
     ~1
@@ -29,7 +29,7 @@ fun init_heads{r,i:nat | i <= r; 4 * r <= SZ_MAX} .<r-i>. (
     heads: !BufN(4 * r + 4),
     r: int(r),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= r then
         ()
     else let
@@ -61,7 +61,7 @@ fn node_read{r,k:int | 4 * r <= SZ_MAX; 0 <= r}(
     meta: !BufN(16),
     r: int(r),
     k: int(k)
-): [h:int | h >= ~1] int(h) =
+):<!wrt> [h:int | h >= ~1] int(h) =
     if k < 0 then
         graph_invalid(meta)
     else if k < r then
@@ -105,7 +105,7 @@ fn link{r,e,c,p,k:nat | c < r; p < r; k < e; 4 * r <= SZ_MAX; 4 * e <= SZ_MAX}(
     child: int(c),
     parent: int(p),
     edge: int(k)
-): void = let
+):<!wrt> void = let
     val () = bufn_set32(targets, edge, parent)
     val () = bufn_set32(next, edge, graph_word(heads, r, child))
     val () = bufn_set32(heads, child, edge)

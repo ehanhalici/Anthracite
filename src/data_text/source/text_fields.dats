@@ -14,7 +14,7 @@ fun field{n,len,p:nat | p <= len} .<n>. (
     source: !Buf,
     start: int(p),
     finish: int(len)
-): [q:int | p <= q; q <= len] int(q) =
+):<1> [q:int | p <= q; q <= len] int(q) =
     if n = 0 then
         start
     else let
@@ -36,7 +36,7 @@ fun decimal{n,p,v:nat} .<n>. (
     p: int(p),
     e: int(p + n),
     value: int(v)
-): [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
+):<1> [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
     if n = 0 then
         @(value, p)
     else let

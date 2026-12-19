@@ -17,7 +17,7 @@ fn merge{n,i,s:nat | i < n; s < n}(
     i: int(i),
     s: int(s),
     combined: int
-): void = let
+):<!wrt> void = let
     val+ ScalarCols(values, starts, ends) = cols
     val () = bufn_set32(values, s, combined)
     val () = bufn_set32(starts, s, min(bufn_get32(starts, s), bufn_get32(starts, i)))
@@ -30,7 +30,7 @@ fn append{n,i,o:nat | i < n; o <= i}(
     i: int(i),
     o: int(o),
     cp: int
-): void = let
+):<!wrt> void = let
     val+ ScalarCols(values, starts, ends) = cols
     val start = bufn_get32(starts, i)
     val finish = bufn_get32(ends, i)
@@ -53,7 +53,7 @@ fun compose
     o: int(o),
     s: int(s),
     previous: int
-): [m:nat | m <= n] int(m) =
+):<1> [m:nat | m <= n] int(m) =
     if i >= n then
         o
     else let

@@ -11,13 +11,13 @@ staload "data_text/bidi/bidi_runs.sats"
 
 (* Level of the active scalar at position at, or base outside the active range (at is a run start
    minus one or a run end, so ~1 <= at <= n). *)
-fun adjacent_level{n,a:nat | a <= n}{p:int | ~1 <= p; p <= n}(
+fn adjacent_level{n,a:nat | a <= n}{p:int | ~1 <= p; p <= n}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     at: int(p),
     active: int(a),
     base: BidiBase
-): BidiLevel =
+):<1> BidiLevel =
     if at < 0 then
         base
     else if at >= active then
@@ -29,14 +29,14 @@ fn higher(a: BidiLevel, b: BidiLevel):<> BidiLevel = if a > b then a else b
 
 (* Run i spans start..finish of the active scalars; cp is its last scalar,
    the one position read from stored data here. *)
-fun save_boundaries{n,a,i:nat | a <= n; i < n}(
+fn save_boundaries{n,a,i:nat | a <= n; i < n}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     i: int(i),
     cp: Ix(n),
     active: int(a),
     base: BidiBase
-): void = let
+):<1> void = let
     val start = bidi_run_start(runs, i)
     val finish = bidi_run_end(runs, i)
     val level = bidi_run_level(runs, i)
@@ -52,12 +52,12 @@ in
 end
 
 (* The matching PDI of an isolate initiator is a scalar of some run: false when it is in none. *)
-fun link_isolate{n,i:nat | i < n}(
+fn link_isolate{n,i:nat | i < n}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     run: int(i),
     cp: Ix(n)
-): bool = let
+):<!wrt> bool = let
     val matching = bidi_match_at(work, cp)
 in
     if not(bidi_class_is_isolate(bidi_original_at(work, cp))) then
@@ -81,13 +81,13 @@ in
 end
 
 (* The last scalar of a run is read from its stored end; an empty run (end 0) breaks the build invariant. *)
-fun link_run{n,a,i:nat | a <= n; i < n}(
+fn link_run{n,a,i:nat | a <= n; i < n}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     i: int(i),
     active: int(a),
     base: BidiBase
-): bool = let
+):<1> bool = let
     val finish = bidi_run_end(runs, i)
 in
     if finish < 1 then
@@ -107,7 +107,7 @@ fun link_all{n,a:nat | a <= n; n <= SZ_MAX}{m,i:nat | i + m <= n} .<m>. (
     i: int(i),
     active: int(a),
     base: BidiBase
-): bool =
+):<1> bool =
     if m = 0 then
         true
     else if link_run(runs, work, i, active, base) then

@@ -20,20 +20,20 @@ datavtype NormalizationDraftLoad =
       DraftLoaded of NormalizationDraft
     | DraftRejected of NormalizationError
 
-fun normalization_draft_valid(draft: !NormalizationDraft): bool
-fun normalization_draft_count(draft: !NormalizationDraft): [n:nat | 36 * n <= SZ_MAX] int(n)
-fun normalization_draft_mappings(draft: !NormalizationDraft): [m:nat | 4 * m <= SZ_MAX] int(m)
+fun normalization_draft_valid(draft: !NormalizationDraft):<> bool
+fn normalization_draft_count(draft: !NormalizationDraft):<> [n:nat | 36 * n <= SZ_MAX] int(n)
+fn normalization_draft_mappings(draft: !NormalizationDraft):<> [m:nat | 4 * m <= SZ_MAX] int(m)
 (* Row i, read through the row gate; the default row, with the draft marked invalid, when i names
    no row or the stored words are no row (outside the range of a field). *)
-fun normalization_draft_row{k:int}(draft: !NormalizationDraft, i: int(k)): NormalizationRow
+fun normalization_draft_row{k:int}(draft: !NormalizationDraft, i: int(k)):<!wrt> NormalizationRow
 (* Row index of scalar cp; ~1 when the draft has no row for it. *)
-fun normalization_draft_find(draft: !NormalizationDraft, cp: int): [r:int | r >= ~1] int(r)
+fn normalization_draft_find(draft: !NormalizationDraft, cp: int):<1> [r:int | r >= ~1] int(r)
 (* The mapping word at i (a scalar value); an index outside the mappings, or a negative stored
    word, reads 0 and sets the invalid flag. *)
-fun normalization_draft_mapping{k:int}(draft: !NormalizationDraft, i: int(k)): [v:nat] int(v)
+fun normalization_draft_mapping{k:int}(draft: !NormalizationDraft, i: int(k)):<!wrt> [v:nat] int(v)
 fun normalization_draft_update{k:int}(
     draft: !NormalizationDraft,
     i: int(k),
     row: NormalizationRow
-): void
-fun normalization_draft_dispose(draft: NormalizationDraft): void
+):<!wrt> void
+fun normalization_draft_dispose(draft: NormalizationDraft):<1> void

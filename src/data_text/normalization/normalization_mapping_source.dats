@@ -10,7 +10,7 @@ staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_draft.sats"
 staload "data_text/normalization/normalization_source.sats"
 
-fn known_tag{p,e:nat | p <= e}(source: !Buf, start: int(p), finish: int(e)): bool =
+fn known_tag{p,e:nat | p <= e}(source: !Buf, start: int(p), finish: int(e)):<1> bool =
     text_token_is(source, start, finish, "font")
         orelse text_token_is(source, start, finish, "noBreak")
         orelse text_token_is(source, start, finish, "initial")
@@ -35,7 +35,7 @@ fn compatibility_header{p,e:nat | p < e}(
     source: !Buf,
     start: int(p),
     finish: int(e)
-): NormalizationMappingHeader(e) = let
+):<1> NormalizationMappingHeader(e) = let
     val tag = finish - ((finish - start) - 1)
     val closing = text_find_span(source, tag, finish, 62)
 in

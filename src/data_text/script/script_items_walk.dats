@@ -3,15 +3,15 @@
 (* Every cluster ends strictly after it starts (j > i) and at most at m, so the
    walk is a real metric m-i; a missing boundary mark, a corrupt bracket stack
    or an exhausted budget ends it with the explicit ScriptItemsCapacity status. *)
-fun failed{i,k:nat}(i: int(i)): @(bool, ScriptItemsState(i, k)) =
+fn failed{i,k:nat}(i: int(i)):<> @(bool, ScriptItemsState(i, k)) =
     @(false, script_items_initial{i,k}(i))
 
-fun updated{i,j,k:nat | i < j}(
+fn updated{i,j,k:nat | i < j}(
     state: ScriptItemsState(i, k),
     result: ScriptCandidate(k),
     pair: ScriptPair(i),
     j: int(j)
-): @(bool, ScriptItemsState(j, k)) = let
+):<> @(bool, ScriptItemsState(j, k)) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
     val @{count = rc, preferred = rp, status = rv} = result
     val @{opening = po, depth = pd, status = pv} = pair
@@ -19,7 +19,7 @@ in
     @(true, @{start = s, count = rc, preferred = rp, depth = pd})
 end
 
-fun reselected{m,n,k,i,j,s:nat | s <= i; i < j; j <= m}(
+fn reselected{m,n,k,i,j,s:nat | s <= i; i < j; j <= m}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
@@ -30,7 +30,7 @@ fun reselected{m,n,k,i,j,s:nat | s <= i; i < j; j <= m}(
     pair: ScriptPair(i),
     j: int(j),
     remaining: &Nat >> Nat
-): @(bool, ScriptItemsState(j, k)) = let
+):<!wrt> @(bool, ScriptItemsState(j, k)) = let
     val () = script_items_fill(w, start, index, chosen)
     val fresh = script_items_candidate(data, w, k, set, 0, @{code = SCRIPT_COMMON}, remaining)
     val @{count = fc, preferred = fp, status = fv} = fresh
@@ -41,7 +41,7 @@ in
     | ScriptCandidateOverBudget() => failed{j,k}(j)
 end
 
-fun step{m,n,k,i,j:nat | i < j; j <= m}(
+fn step{m,n,k,i,j:nat | i < j; j <= m}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
     k: int(k),
@@ -51,7 +51,7 @@ fun step{m,n,k,i,j:nat | i < j; j <= m}(
     index: int(i),
     j: int(j),
     remaining: &Nat >> Nat
-): @(bool, ScriptItemsState(j, k)) = let
+):<!wrt> @(bool, ScriptItemsState(j, k)) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
     val chosen = script_items_choice(w, c, p)
     val result = script_items_candidate(data, w, k, set, c, p, remaining)
@@ -68,22 +68,22 @@ in
             reselected(data, w, k, set, s, index, chosen, pair, j, remaining)
 end
 
-fun boundary{m,j:nat | 1 <= j; j <= m}(
+fn boundary{m,j:nat | 1 <= j; j <= m}(
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
     finish: int(j)
-): bool =
+):<1> bool =
     bidi_is_paragraph_separator(bidi_class_of(property_value(
         bidi,
         scalar_value_at(text, finish - 1)
     )))
 
-fun completed{m,n,k,i,f:nat | i <= f; f <= m}(
+fn completed{m,n,k,i,f:nat | i <= f; f <= m}(
     w: !ScriptItemsWorkspace(m, n, k),
     total: int(n),
     finish: int(f),
     state: ScriptItemsState(i, k)
-): ScriptItemsState(f, k) = let
+):<!wrt> ScriptItemsState(f, k) = let
     val @{start = s, count = c, preferred = p, depth = d} = state
     val chosen = script_items_choice(w, c, p)
     val () = script_items_fill(w, s, finish, chosen)
@@ -92,14 +92,14 @@ in
     script_items_initial{f,k}(finish)
 end
 
-fun closing{m,n,k,j:nat | j <= m; 1 <= j}(
+fn closing{m,n,k,j:nat | j <= m; 1 <= j}(
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
     w: !ScriptItemsWorkspace(m, n, k),
     total: int(n),
     finish: int(j),
     next: ScriptItemsState(j, k)
-): ScriptItemsState(j, k) =
+):<1> ScriptItemsState(j, k) =
     if boundary(bidi, text, finish) then
         completed{m,n,k,j,j}(w, total, finish, next)
     else
@@ -117,7 +117,7 @@ fun walk{m,n,k,c,i:nat | m <= SZ_MAX; 12 * n <= c; i <= m} .<m-i>. (
     index: int(i),
     state: ScriptItemsState(i, k),
     remaining: &Nat >> Nat
-): ScriptItemsStatus =
+):<1> ScriptItemsStatus =
     if index >= m then let
         val done = completed{m,n,k,i,i}(w, total, index, state)
     in

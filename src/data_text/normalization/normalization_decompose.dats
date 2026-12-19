@@ -37,7 +37,7 @@ fun decompose
     i: int(i),
     finish: int(f),
     output: int(o)
-): [r:int | ~1 <= r; r <= t] int(r) =
+):<1> [r:int | ~1 <= r; r <= t] int(r) =
     if i >= finish then
         output
     else let
@@ -62,10 +62,10 @@ fun decompose
             )
     end
 
-fn cols_make{n:nat | n <= NORMALIZATION_EXPANDED_BOUND}(n: int(n)): ScalarCols(n) =
+fn cols_make{n:nat | n <= NORMALIZATION_EXPANDED_BOUND}(n: int(n)):<1> ScalarCols(n) =
     ScalarCols(bufn_make(4 * n + 4), bufn_make(4 * n + 4), bufn_make(4 * n + 4))
 
-fun expand_sized
+fn expand_sized
     {k,s,f:nat | s <= f; f <= k}
     {t:nat | t <= NORMALIZATION_EXPANDED_BOUND}
     {e:nat | e <= NORMALIZATION_WORK_BOUND}
@@ -77,7 +77,7 @@ fun expand_sized
     scope: DecompositionScope,
     t: int(t),
     e: int(e)
-): NormalizationExpansion = let
+):<1> NormalizationExpansion = let
     val cols = cols_make(t)
     val stack = bufn_make(4 * e + 4)
     val actual = decompose(data, text, scope, cols, t, stack, e + 1, start, finish, 0)
@@ -104,7 +104,7 @@ fn expand_text{k,s,f:nat | s <= f; f <= k}{t:nat | t <= NORMALIZATION_EXPANDED_B
     finish: int(f),
     scope: DecompositionScope,
     t: int(t)
-): NormalizationExpansion = let
+):<1> NormalizationExpansion = let
     val header = normalization_header(data)
     val e = header.expansion
 in
@@ -122,7 +122,7 @@ fn decompose_counted{k,s,f:nat | s <= f; f <= k}(
     start: int(s),
     finish: int(f),
     scope: DecompositionScope
-): NormalizationExpansion = let
+):<1> NormalizationExpansion = let
     val total = normalization_expanded_count_of(data, text, start, finish, scope)
 in
     if total < 0 then

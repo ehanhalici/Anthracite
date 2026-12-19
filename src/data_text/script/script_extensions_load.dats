@@ -14,7 +14,7 @@ macdef SCRIPT_EXTENSIONS_MAX_TAGS = 268435451
 fn sized{c,l:nat | c <= SZ_MAX; 16 <= l; l <= c}(
     b: !BufN(c),
     bytes: int(l)
-): ScriptExtensionsRead = let
+):<1> ScriptExtensionsRead = let
     val count = bufn_get32(b, 2)
     and total = bufn_get32(b, 3)
 in

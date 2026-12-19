@@ -37,7 +37,7 @@ fn row_parsed{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat |
     m: int(m),
     p: int(p),
     i: int(i)
-):<> @(bool, NormalizationRow) =
+):<!wrt> @(bool, NormalizationRow) =
     normalization_row_words(
         row_field(a, r, m, p, i, 0),
         row_field(a, r, m, p, i, 1),

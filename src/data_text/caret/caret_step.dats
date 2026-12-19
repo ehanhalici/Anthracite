@@ -15,7 +15,7 @@ implement text_span(caret, mark) =
     else
         @{start = mark, finish = caret}
 
-fun class_code(c: CharClass): int =
+fn class_code(c: CharClass):<> int =
     case+ c of
     | ClassBlank() => 0
     | ClassWord() => 1
@@ -42,7 +42,7 @@ fun class_back{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<i>. (
     read: TextReader(src, t),
     i: int(i),
     cls: CharClass
-): [r:nat | r <= i] int(r) =
+):<1> [r:nat | r <= i] int(r) =
     if i <= 0 then
         i
     else if is_class(byte_class(read.byte(s, i - 1)), cls) then
@@ -50,11 +50,11 @@ fun class_back{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<i>. (
     else
         i
 
-fun word_left{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+fn word_left{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     c: int(c)
-): [r:nat | r <= c] int(r) = let
+):<1> [r:nat | r <= c] int(r) = let
     val i = class_back(s, read, c, ClassBlank)
 in
     if i > 0 then
@@ -68,7 +68,7 @@ fun class_on{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<t-i>. (
     read: TextReader(src, t),
     i: int(i),
     cls: CharClass
-): [r:nat | i <= r; r <= t] int(r) =
+):<1> [r:nat | i <= r; r <= t] int(r) =
     if i >= read.length then
         i
     else if is_class(byte_class(read.byte(s, i)), cls) then
@@ -81,7 +81,7 @@ fun blank_on{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<t-i>. (
     s: !src,
     read: TextReader(src, t),
     i: int(i)
-): [r:nat | i <= r; r <= t] int(r) =
+):<1> [r:nat | i <= r; r <= t] int(r) =
     if i >= read.length then
         i
     else let
@@ -93,11 +93,11 @@ fun blank_on{src:vtype}{t,i:nat | i <= t; t <= SZ_MAX} .<t-i>. (
             i
     end
 
-fun word_right{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+fn word_right{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     c: int(c)
-): [r:nat | c <= r; r <= t] int(r) =
+):<1> [r:nat | c <= r; r <= t] int(r) =
     if c >= read.length then
         c
     else let
@@ -110,12 +110,12 @@ fun word_right{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
             blank_on(s, read, after)
     end
 
-fun step_from{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+fn step_from{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     step: CaretStep,
     c: int(c)
-): [p:nat | p <= t] int(p) =
+):<1> [p:nat | p <= t] int(p) =
     case+ step of
     | StepLeft() => read.back(s, c)
     | StepRight() => read.next(s, read.length, c)
@@ -125,13 +125,13 @@ fun step_from{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     | StepTextEnd() => read.length
 
 (* A step that keeps nothing selected: Left and Right end a selection at that end of it. *)
-fun step_move{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
+fn step_move{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     step: CaretStep,
     caret: int(c),
     mark: int(m)
-): [p:nat | p <= t] int(p) = let
+):<1> [p:nat | p <= t] int(p) = let
     val span = text_span(caret, mark)
 in
     if span.start = span.finish then
@@ -146,14 +146,14 @@ in
         | StepTextEnd() => read.length
 end
 
-fun is_arabic_lead(b: int): bool = b >= 216 andalso b <= 219
+fn is_arabic_lead(b: int):<> bool = b >= 216 andalso b <= 219
 
 (* Whether the character at c, or one of the two bytes before it, is an Arabic letter. *)
-fun beside_arabic{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
+fn beside_arabic{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     c: int(c)
-): bool =
+):<1> bool =
     if (
         if c < read.length then
             is_arabic_lead(read.byte(s, c))

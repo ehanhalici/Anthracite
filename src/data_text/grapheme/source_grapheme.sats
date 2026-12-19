@@ -17,4 +17,4 @@ fun source_grapheme_query(
     source: !Buf,
     length: int,
     offset: int
-): Option_vt(SourceBoundaries)
+):<1> Option_vt(SourceBoundaries)

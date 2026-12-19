@@ -10,13 +10,13 @@ fun line_source_token(
     category: !PropertyMap(6),
     emoji: !UnicodeDb,
     cp: int
-):<> LineToken
+):<1> LineToken
 fun line_unbound_mark(token: LineToken):<> LineToken
 (* The tokens of a text of k scalars; its value column is a size, so 4 * k <= SZ_MAX. *)
-fun line_tokens_build{k:nat}(
+fn line_tokens_build{k:nat}(
     map: !PropertyMap(4),
     width: !PropertyMap(5),
     category: !PropertyMap(6),
     emoji: !UnicodeDb,
     text: !ScalarTextOf(k)
-): [4 * k <= SZ_MAX] LineTokensOf(k)
+):<1> [4 * k <= SZ_MAX] LineTokensOf(k)

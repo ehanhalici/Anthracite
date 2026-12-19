@@ -22,7 +22,7 @@ fun find_byte{n,p:nat} .<n>. (
     p: int(p),
     e: int(p + n),
     ch: int
-): [q:int | p <= q; q <= p + n] int(q) =
+):<1> [q:int | p <= q; q <= p + n] int(q) =
     if n = 0 then
         p
     else if ieq(buf_peek(b, p), ch) then
@@ -39,7 +39,7 @@ fun skip_blank{n,p:nat} .<n>. (
     b: !Buf,
     p: int(p),
     e: int(p + n)
-): [q:int | p <= q; q <= p + n] int(q) =
+):<1> [q:int | p <= q; q <= p + n] int(q) =
     if n = 0 then
         p
     else let
@@ -76,7 +76,7 @@ fun hex_run{n,p,v:nat} .<n>. (
     p: int(p),
     e: int(p + n),
     value: int(v)
-): [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
+):<1> [q:int | p <= q; q <= p + n] @([r:int | ~1 <= r] int(r), int(q)) =
     if n = 0 then
         @(value, p)
     else let
@@ -92,7 +92,7 @@ fun hex_run{n,p,v:nat} .<n>. (
 
 implement text_hex_span(b, p, endpos) = hex_run(endpos - p, b, p, endpos, 0)
 
-fn token_delimiter(c: int): bool =
+fn token_delimiter(c: int):<1> bool =
     ieq(c, 32) orelse ieq(c, 9) orelse ieq(c, 13) orelse ieq(c, 35) orelse ieq(c, 59)
 
 (* The token byte k = q - start is read only while the bytes before it were not NUL, so the scan
@@ -104,7 +104,7 @@ fun token_from{len,p,q:nat | p <= q; q <= len} .<len-q>. (
     q: int(q),
     endpos: int(len),
     token: string
-): bool = let
+):<1> bool = let
     val t = c_str_byte(token, q - start)
 in
     if ieq(t, 0) then

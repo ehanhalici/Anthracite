@@ -13,7 +13,7 @@ staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_data.sats"
 
 (* A child at depth >= the parent's: the row's lengths are marked invalid (~1). *)
-fn too_deep(accumulated: NormalizationRow, depth: NormCount): NormalizationRow =
+fn too_deep(accumulated: NormalizationRow, depth: NormCount):<> NormalizationRow =
     @{
         cp = accumulated.cp,
         ccc = accumulated.ccc,
@@ -35,7 +35,7 @@ fun children{n,i:nat | i + n <= I32_MAX} .<n>. (
     i: int(i),
     depth: NormCount,
     accumulated: NormalizationRow
-): @(bool, NormalizationRow) =
+):<1> @(bool, NormalizationRow) =
     if n = 0 then
         @(true, accumulated)
     else let
@@ -55,7 +55,7 @@ fun children{n,i:nat | i + n <= I32_MAX} .<n>. (
         end
     end
 
-fn final_matches(row: NormalizationRow, value: NormalizationRow): bool = let
+fn final_matches(row: NormalizationRow, value: NormalizationRow):<1> bool = let
     val final = normalization_graph_finish(value)
 in
     ieq(row.depth, final.depth)
@@ -63,7 +63,7 @@ in
         andalso ieq(row.compatibility, final.compatibility)
 end
 
-fn graph_row_valid(data: !NormalizationData, row: NormalizationRow): bool =
+fn graph_row_valid(data: !NormalizationData, row: NormalizationRow):<1> bool =
     if not(normalization_has_mapping(row.kind)) then
         true
     else let
@@ -73,7 +73,11 @@ fn graph_row_valid(data: !NormalizationData, row: NormalizationRow): bool =
         value.0 andalso final_matches(row, value.1)
     end
 
-fun rows{n,i:nat | i + n <= SZ_MAX} .<n>. (n: int(n), data: !NormalizationData, i: int(i)): bool =
+fun rows{n,i:nat | i + n <= SZ_MAX} .<n>. (
+    n: int(n),
+    data: !NormalizationData,
+    i: int(i)
+):<1> bool =
     if n = 0 then
         true
     else let

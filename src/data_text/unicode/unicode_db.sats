@@ -47,12 +47,12 @@ datavtype UnicodeLoad =
       UnicodeLoaded of UnicodeDb
     | UnicodeDataError of ()
 
-fun unicode_load(input: TextFileResult): UnicodeLoad
-fun unicode_dispose(db: UnicodeDb): void
-fun unicode_grapheme(db: !UnicodeDb, cp: int):<> GraphemeClass
-fun unicode_conjunct(db: !UnicodeDb, cp: int):<> ConjunctClass
-fun unicode_pictographic(db: !UnicodeDb, cp: int):<> bool
+fun unicode_load(input: TextFileResult):<1> UnicodeLoad
+fun unicode_dispose(db: UnicodeDb):<1> void
+fun unicode_grapheme(db: !UnicodeDb, cp: int):<1> GraphemeClass
+fun unicode_conjunct(db: !UnicodeDb, cp: int):<1> ConjunctClass
+fun unicode_pictographic(db: !UnicodeDb, cp: int):<1> bool
 fun grapheme_class_of(code: int):<> GraphemeClass
 fun conjunct_class_of(code: int):<> ConjunctClass
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
-fun unicode_properties_dense_match(db: !UnicodeDb):<> bool
+fun unicode_properties_dense_match(db: !UnicodeDb):<1> bool

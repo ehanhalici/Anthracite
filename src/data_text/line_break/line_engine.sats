@@ -16,4 +16,4 @@ fun line_boundaries{k:nat}(
     category: !PropertyMap(6),
     emoji: !UnicodeDb,
     text: !ScalarTextOf(k)
-): LineBoundaries(k)
+):<1> LineBoundaries(k)

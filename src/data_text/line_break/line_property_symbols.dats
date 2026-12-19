@@ -9,11 +9,11 @@ staload "airlock.sats"
 staload "data_text/source/text_source.sats"
 staload "data_text/line_break/line_property_symbols.sats"
 
-fun symbols_36{e,p:nat | p <= e}(
+fn symbols_36{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 48] int(r) =
+):<1> [r:int | r >= ~1; r <= 48] int(r) =
     if text_token_is(b, p, en, "PR") then
         36
     else if text_token_is(b, p, en, "QU") then
@@ -43,11 +43,11 @@ fun symbols_36{e,p:nat | p <= e}(
     else
         ~1
 
-fun symbols_24{e,p:nat | p <= e}(
+fn symbols_24{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 48] int(r) =
+):<1> [r:int | r >= ~1; r <= 48] int(r) =
     if text_token_is(b, p, en, "ID") then
         24
     else if text_token_is(b, p, en, "IN") then
@@ -75,11 +75,11 @@ fun symbols_24{e,p:nat | p <= e}(
     else
         symbols_36(b, p, en)
 
-fun symbols_12{e,p:nat | p <= e}(
+fn symbols_12{e,p:nat | p <= e}(
     b: !Buf,
     p: int(p),
     en: int(e)
-): [r:int | r >= ~1; r <= 48] int(r) =
+):<1> [r:int | r >= ~1; r <= 48] int(r) =
     if text_token_is(b, p, en, "CL") then
         12
     else if text_token_is(b, p, en, "CM") then
@@ -107,7 +107,11 @@ fun symbols_12{e,p:nat | p <= e}(
     else
         symbols_24(b, p, en)
 
-fun symbols_0{e,p:nat | p <= e}(b: !Buf, p: int(p), en: int(e)): [r:int | r >= ~1; r <= 48] int(r) =
+fn symbols_0{e,p:nat | p <= e}(
+    b: !Buf,
+    p: int(p),
+    en: int(e)
+):<1> [r:int | r >= ~1; r <= 48] int(r) =
     if text_token_is(b, p, en, "XX") then
         0
     else if text_token_is(b, p, en, "AI") then

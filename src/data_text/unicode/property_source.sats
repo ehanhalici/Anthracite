@@ -14,4 +14,4 @@ fun property_source_read{kind:int}{d:nat | 4 * 1114112 <= d}(
     domain: PropertyDomain(kind),
     input: TextFileResult,
     dense: !BufN(d)
-): PropertySourceRead
+):<1> PropertySourceRead

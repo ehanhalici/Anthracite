@@ -10,11 +10,11 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/utf8/utf8_work.sats"
 #include "data_text/private/buf_slot.hats"
 
-fun decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
+fn decode_owned{l:nat | l <= UTF8_DECODE_LIMIT}(
     source: !Buf,
     length: int(l),
     m: Utf8MeasureOf(l)
-): DecodeResult = let
+):<1> DecodeResult = let
     val count = m.count
     val [a:int] values = alloc(4 * count)
     val [b:int] starts = alloc(4 * count)

@@ -34,7 +34,7 @@ fn row_search{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}(
     m: int(m),
     p: int(p),
     cp: int
-):<> [k:int | k >= ~1; k < r] int(k) = let
+):<1> [k:int | k >= ~1; k < r] int(k) = let
     stadef fit = lam (k: int) => ROWS_HELD(8 + 9 * k, w)
 
     implement bsearch_rows$order<NormWords(l,w),int(r)><fit> {n,i}(pf | a, held, i, x) = let
@@ -58,7 +58,7 @@ fn dense_row
     m: int(m),
     p: int(p),
     s: int(s)
-):<> [k:int | k >= ~1; k < r] int(k) = let
+):<1> [k:int | k >= ~1; k < r] int(k) = let
     val k = dense_word(a, r, m, p, s)
 in
     if k < 0 then
@@ -75,7 +75,7 @@ fn row_of{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{v:int}(
     m: int(m),
     p: int(p),
     cp: int(v)
-):<> [k:int | k >= ~1; k < r] int(k) =
+):<1> [k:int | k >= ~1; k < r] int(k) =
     if cp < 0 then
         row_search(a, r, m, p, cp)
     else if cp < UNICODE_DENSE_SCALARS then
@@ -128,7 +128,7 @@ fun words_copy{c,b,i:nat | 4 * b <= c; c <= SZ_MAX; i <= b}{l:addr}{w:nat | b <=
     a: !NormWords(l, w),
     b: int(b),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= b then
         ()
     else let
@@ -142,7 +142,7 @@ fun dense_clear
     {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
     {s:nat | s <= UNICODE_DENSE_SCALARS}
     .<UNICODE_DENSE_SCALARS-s>.
-(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)): void =
+(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<!wrt> void =
     if s < UNICODE_DENSE_SCALARS then let
         val () = arrayptr_set_at<I32>(a, g1int2uint_int_size(8 + 9 * r + m + 3 * p + s), ~1)
     in
@@ -157,7 +157,7 @@ fun dense_rows{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{i:nat 
     m: int(m),
     p: int(p),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= r then
         ()
     else let
@@ -183,7 +183,7 @@ fun second_min{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat 
     p: int(p),
     k: int(k),
     acc: int
-): int =
+):<> int =
     if k >= p then
         acc
     else
@@ -191,14 +191,14 @@ fun second_min{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat 
 
 (* The b = norm_body(r,m,p) words of a table whose length holds them, with the dense index and an
    array of r default rows (the structure validator decodes the real ones into it). *)
-fun indexed{c,b,r,m,p:nat | 4 * b <= c; c <= SZ_MAX; b == norm_body(r,m,p)}(
+fn indexed{c,b,r,m,p:nat | 4 * b <= c; c <= SZ_MAX; b == norm_body(r,m,p)}(
     raw: BufN(c),
     header: NormalizationHeader,
     b: int(b),
     r: int(r),
     m: int(m),
     p: int(p)
-): NormalizationLoad = let
+):<1> NormalizationLoad = let
     val w = b + UNICODE_DENSE_SCALARS
     val a = mem_array_make_elt<I32>(g1int2uint_int_size(w), 0)
     val () = words_copy(raw, a, b, 0)
@@ -212,7 +212,7 @@ in
     NormalizationLoaded(NormalizationData(a, w, header, r, m, p, guard, rows))
 end
 
-fn too_short{c:nat}(raw: BufN(c)): NormalizationLoad = let
+fn too_short{c:nat}(raw: BufN(c)):<1> NormalizationLoad = let
     val () = bufn_free(raw)
 in
     NormalizationRejected(NormLength())
@@ -226,7 +226,7 @@ fn sized{c:nat | c <= SZ_MAX}{r,m,p:nat}(
     r: int(r),
     m: int(m),
     p: int(p)
-): NormalizationLoad = let
+):<1> NormalizationLoad = let
     val words = bufn_len(raw) / 4
 in
     if words < 8 then
@@ -246,7 +246,7 @@ in
 end
 
 (* A negative header count is not a table: rejected, never clamped to 0. *)
-fn header_rejected(bytes: Buf): NormalizationLoad = let
+fn header_rejected(bytes: Buf):<1> NormalizationLoad = let
     val () = buf_free(bytes)
 in
     NormalizationRejected(NormHeader())
@@ -291,7 +291,7 @@ fun dense_match
     {w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}
     {s:nat | s <= UNICODE_DENSE_SCALARS}
     .<UNICODE_DENSE_SCALARS-s>.
-(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)): bool =
+(a: !NormWords(l, w), r: int(r), m: int(m), p: int(p), s: int(s)):<1> bool =
     if s < UNICODE_DENSE_SCALARS then
         dense_word(a, r, m, p, s) = row_search(a, r, m, p, s) andalso dense_match(a, r, m, p, s + 1)
     else
@@ -409,7 +409,7 @@ fun push_words
     n: int(n),
     o: int(o),
     j: int(j)
-): void =
+):<!wrt> void =
     if j >= n then
         ()
     else let

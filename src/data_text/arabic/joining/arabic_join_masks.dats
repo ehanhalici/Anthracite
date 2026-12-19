@@ -5,13 +5,13 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/arabic/joining/arabic_join_types.sats"
 staload "data_text/arabic/joining/arabic_join.sats"
 
-fun single(mask: uint): bool =
+fn single(mask: uint):<> bool =
     if mask = 0u then
         true
     else
         (mask land (mask - 1u)) = 0u
 
-fun disjoint(f: ArabicMaskFields): bool =
+fn disjoint(f: ArabicMaskFields):<> bool =
     (f.initial land (f.medial lor f.final lor f.isolated)) = 0u
         andalso (f.medial land (f.final lor f.isolated)) = 0u
         andalso (f.final land f.isolated) = 0u

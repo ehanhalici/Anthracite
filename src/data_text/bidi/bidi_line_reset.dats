@@ -18,22 +18,22 @@ datatype LineTail =
     | AfterTail
 
 (* The level is reset at a separator, and at whitespace only inside the tail. *)
-fun reset_space{w:nat}{i:nat | i < w}(
+fn reset_space{w:nat}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i),
     base: int,
     tail: LineTail
-): void =
+):<!wrt> void =
     case+ tail of
     | InTail() => bidi_set_level_at(work, i, base)
     | AfterTail() => ()
 
-fun reset_one{w:nat}{i:nat | i < w}(
+fn reset_one{w:nat}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i),
     base: int,
     tail: LineTail
-): LineTail = let
+):<!wrt> LineTail = let
     val kind = bidi_original_at(work, i)
 in
     if bidi_class_is_removed(kind) then
@@ -57,7 +57,7 @@ fun reset{w:nat}{i:nat | i <= w} .<i>. (
     work: !BidiWorkOf(w),
     base: int,
     tail: LineTail
-): void =
+):<!wrt> void =
     if i = 0 then
         ()
     else let

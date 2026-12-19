@@ -13,12 +13,12 @@ staload "data_text/grapheme/source_grapheme.sats"
 (* An offset of the span of n <= SZ_MAX bytes. *)
 typedef Within(n:int) = [x:nat | x <= n] int(x)
 
-fun finish{n:nat | n <= SZ_MAX}{a,p,l,q:nat | a <= n; p <= n; l <= n; q <= n}(
+fn finish{n:nat | n <= SZ_MAX}{a,p,l,q:nat | a <= n; p <= n; l <= n; q <= n}(
     at: int(a),
     pos: int(p),
     lower: int(l),
     previous: int(q)
-): SourceBoundaries =
+):<> SourceBoundaries =
     if at = lower then
         @{previous = previous, lower = lower, upper = lower, next = pos}
     else
@@ -34,7 +34,7 @@ fun walk{n,pos:nat | pos <= n; n <= SZ_MAX}{a,l,q:nat | a <= n; l <= n; q <= n} 
     state: GraphemeState,
     lower: int(l),
     previous: int(q)
-): SourceBoundaries =
+):<1> SourceBoundaries =
     if pos >= n then
         finish{n}(
             at,

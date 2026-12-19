@@ -25,8 +25,8 @@ typedef CaretMotion = @{
     reach = CaretReach
 }
 
-fun move_by(step: CaretStep): CaretMotion
-fun select_by(step: CaretStep): CaretMotion
+fun move_by(step: CaretStep):<> CaretMotion
+fun select_by(step: CaretStep):<> CaretMotion
 
 (* How a text of t bytes is read: the byte at a position, and the character boundary before and
    after one (the start / the end of the text stays); next is given the length, which a Buf does
@@ -48,7 +48,7 @@ typedef TextSpan(t:int) = [a,b:nat | a <= b; b <= t] @{
     finish = int(b)
 }
 
-fun text_span{c,m:nat}(caret: int(c), mark: int(m)): [a,b:nat |
+fn text_span{c,m:nat}(caret: int(c), mark: int(m)):<> [a,b:nat |
     a <= b;
     (a == c && b == m) || (a == m && b == c)
 ] @{start = int(a), finish = int(b)}
@@ -60,17 +60,17 @@ fun step_on_screen{src:vtype}{t,c:nat | c <= t; t <= SZ_MAX}(
     read: TextReader(src, t),
     step: CaretStep,
     caret: int(c)
-): CaretStep
+):<1> CaretStep
 
 (* The caret after the step: to the left / right without Select, a selection ends at its start /
    end instead. *)
-fun caret_target{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
+fn caret_target{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
     s: !src,
     read: TextReader(src, t),
     motion: CaretMotion,
     caret: int(c),
     mark: int(m)
-): [p:nat | p <= t] int(p)
+):<1> [p:nat | p <= t] int(p)
 
 (* What a delete key removes: the selection, else the bytes between the caret and where the step
    takes it. *)
@@ -80,7 +80,7 @@ fun caret_cut{src:vtype}{t,c,m:nat | c <= t; m <= t; t <= SZ_MAX}(
     step: CaretStep,
     caret: int(c),
     mark: int(m)
-): TextSpan(t)
+):<1> TextSpan(t)
 
 (* The class of a byte, by which words are told apart: a blank is a byte up to the space; a word
    byte is an ASCII letter or digit or any byte of a multi-byte character. *)
@@ -89,5 +89,5 @@ datatype CharClass =
     | ClassWord
     | ClassOther
 
-fun byte_class(b: int): CharClass
-fun is_class(a: CharClass, b: CharClass): bool
+fun byte_class(b: int):<> CharClass
+fun is_class(a: CharClass, b: CharClass):<> bool

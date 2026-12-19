@@ -33,7 +33,7 @@ fn stored_nat{c,i:nat | 4 * i + 4 <= c}(
     site: string,
     column: !BufN(c),
     index: int(i)
-): [v:nat] int(v) = let
+):<1> [v:nat] int(v) = let
     val word = bufn_get32(column, index)
 in
     if word >= 0 then

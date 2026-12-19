@@ -9,23 +9,23 @@ staload "data_text/unicode/unicode_db.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
 (* Take cost steps from the work budget: false (nothing taken) when fewer remain. *)
-fun script_items_charge{c:nat}(remaining: &Nat >> Nat, cost: int(c)): bool
-fun script_items_wild(set: ScriptSet):<> bool
+fun script_items_charge{c:nat}(remaining: &Nat >> Nat, cost: int(c)):<!wrt> bool
+fun script_items_wild(set: ScriptSet):<!wrt> bool
 fun script_items_initial{i,k:nat}(start: int(i)):<> ScriptItemsState(i, k)
 (* The cluster starting at start ends at the first boundary mark after it; the
    flag is false when the bounds hold no mark up to the end of the text. *)
-fun script_items_cluster{m,n,k,i:nat | m <= SZ_MAX; i < m}(
+fn script_items_cluster{m,n,k,i:nat | m <= SZ_MAX; i < m}(
     data: !ScriptData,
     text: !ScalarTextOf(m),
     w: !ScriptItemsWorkspace(m, n, k),
     m: int(m),
     start: int(i)
-): [j:int | i < j; j <= m] @(bool, int(j), ScriptSet)
+):<1> [j:int | i < j; j <= m] @(bool, int(j), ScriptSet)
 fun script_items_choice{m,n,k,c:nat | c <= k}(
     w: !ScriptItemsWorkspace(m, n, k),
     count: int(c),
     preferred: ScriptCode
-): ScriptCode
+):<> ScriptCode
 fun script_items_candidate{m,n,k,c:nat | c <= k}(
     data: !ScriptData,
     w: !ScriptItemsWorkspace(m, n, k),
@@ -34,13 +34,13 @@ fun script_items_candidate{m,n,k,c:nat | c <= k}(
     count: int(c),
     preferred: ScriptCode,
     remaining: &Nat >> Nat
-): ScriptCandidate(k)
+):<!wrt> ScriptCandidate(k)
 fun script_items_fill{m,n,k,s,f:nat | s <= f; f <= m}(
     w: !ScriptItemsWorkspace(m, n, k),
     start: int(s),
     finish: int(f),
     code: ScriptCode
-): void
+):<!wrt> void
 fun script_items_pair{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     rows: !BufN(c),
     total: int(n),
@@ -49,15 +49,15 @@ fun script_items_pair{m,n,k,c,i,d:nat | 12 * n <= c; i < m; d <= i}(
     cp: int,
     index: int(i),
     depth: int(d)
-): ScriptPair(i)
+):<1> ScriptPair(i)
 fun script_items_pair_set{m,n,k,i,s:nat | s <= i; i < m}(
     w: !ScriptItemsWorkspace(m, n, k),
     set: ScriptSet,
     pair: ScriptPair(i),
     start: int(s),
     index: int(i)
-): ScriptSet
-fun script_items_pair_reset{m,n,k:nat}(w: !ScriptItemsWorkspace(m, n, k), total: int(n)): void
+):<> ScriptSet
+fun script_items_pair_reset{m,n,k:nat}(w: !ScriptItemsWorkspace(m, n, k), total: int(n)):<!wrt> void
 fun script_items_walk{m,n,k,c:nat | m <= SZ_MAX; 12 * n <= c}(
     data: !ScriptData,
     bidi: !PropertyMap(2),
@@ -68,4 +68,4 @@ fun script_items_walk{m,n,k,c:nat | m <= SZ_MAX; 12 * n <= c}(
     m: int(m),
     k: int(k),
     remaining: &Nat >> Nat
-): ScriptItemsStatus
+):<1> ScriptItemsStatus

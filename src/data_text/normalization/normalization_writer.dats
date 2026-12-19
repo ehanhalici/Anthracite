@@ -18,7 +18,7 @@ fun limits{n,i:nat | i <= n} .<n-i>. (
     i: int(i),
     max_depth: int,
     max_expansion: int
-): @(int, int) =
+):<!wrt> @(int, int) =
     if i >= n then
         @(max_depth, max_expansion)
     else let
@@ -36,13 +36,13 @@ fun limits{n,i:nat | i <= n} .<n-i>. (
 (* The output holds the header (8 words), n rows, m mapping words and p pairs
    (3 words each): its capacity c covers norm_body(n,m,p) words and is a size (the gate in
    normalization_draft_encode), fixed when it is allocated, so every write below is proven. *)
-fun header{c,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX}(
+fn header{c,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX}(
     output: !BufN(c),
     draft: !NormalizationDraft,
     count: int(n),
     mappings: int(m),
     pairs: int(p)
-): void = let
+):<!wrt> void = let
     val @(depth, expansion) = limits(count, draft, 0, 1, 3)
     val () = bufn_set32(output, 0, NORMALIZATION_MAGIC)
     val () = bufn_set32(output, 1, NORMALIZATION_VERSION)
@@ -62,7 +62,7 @@ fun rows{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; i <= n} .<n-i>.
     draft: !NormalizationDraft,
     output: !BufN(c),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= n then
         ()
     else let
@@ -78,7 +78,7 @@ fun mappings{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; i <= m} .<m
     draft: !NormalizationDraft,
     output: !BufN(c),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= m then
         ()
     else let
@@ -90,7 +90,7 @@ fun mappings{c,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; i <= m} .<m
 fun copy_pairs
     {c,pc,n,m,p,i:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; 12 * p <= pc; i <= 3 * p}
     .<3*p-i>.
-(n: int(n), m: int(m), p: int(p), pairs: !BufN(pc), output: !BufN(c), i: int(i)): void =
+(n: int(n), m: int(m), p: int(p), pairs: !BufN(pc), output: !BufN(c), i: int(i)):<!wrt> void =
     if i >= 3 * p then
         ()
     else let
@@ -99,14 +99,14 @@ fun copy_pairs
         copy_pairs(n, m, p, pairs, output, i + 1)
     end
 
-fun fill{c,pc,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; 12 * p <= pc}(
+fn fill{c,pc,n,m,p:nat | 4 * norm_body(n,m,p) <= c; c <= SZ_MAX; 12 * p <= pc}(
     n: int(n),
     m: int(m),
     p: int(p),
     draft: !NormalizationDraft,
     pairs: !BufN(pc),
     output: !BufN(c)
-): void = let
+):<!wrt> void = let
     val () = header(output, draft, n, m, p)
     val () = rows(n, m, p, draft, output, 0)
     val () = mappings(n, m, p, draft, output, 0)
@@ -122,7 +122,7 @@ fn encode_out{pc,n,m,p,b:nat | 12 * p <= pc; b == 4 * norm_body(n,m,p); b <= SZ_
     draft: !NormalizationDraft,
     pairs: !BufN(pc),
     size: int(b)
-): Buf = let
+):<1> Buf = let
     val output = bufn_make(size)
     val () = fill(n, m, p, draft, pairs, output)
     val () = bufn_set_len(output, size)
@@ -140,7 +140,7 @@ fn encode_sized{pc,n,m,p:nat | 36 * n <= SZ_MAX; 4 * m <= SZ_MAX; 12 * p <= pc; 
     p: int(p),
     draft: !NormalizationDraft,
     pairs: !BufN(pc)
-): Option_vt(Buf) = let
+):<1> Option_vt(Buf) = let
     val body = 36 * n + 4 * m
 in
     if body > SZ_MAX_VALUE - 32 then
@@ -158,7 +158,7 @@ fn encode_valid{pc,n,m,p:nat | 36 * n <= SZ_MAX; 4 * m <= SZ_MAX; 12 * p <= pc; 
     p: int(p),
     draft: !NormalizationDraft,
     pairs: BufN(pc)
-): Option_vt(Buf) = let
+):<1> Option_vt(Buf) = let
     val bytes = encode_sized(n, m, p, draft, pairs)
     val () = bufn_free(pairs)
 in

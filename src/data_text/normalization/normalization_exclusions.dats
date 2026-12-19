@@ -20,7 +20,7 @@ fun fill_range{i,e:nat | i <= e; e <= 1114112} .<e-i>. (
     mask: !BufN(1114112),
     i: int(i),
     e: int(e)
-): void =
+):<!wrt> void =
     if i >= e then
         ()
     else let
@@ -30,14 +30,14 @@ fun fill_range{i,e:nat | i <= e; e <= 1114112} .<e-i>. (
     end
 
 (* first..last is a range of scalars ending at the semicolon (blanks aside): filled in the mask. *)
-fun range_end{f,l:int}{q,e:nat | q <= e}(
+fn range_end{f,l:int}{q,e:nat | q <= e}(
     source: !Buf,
     first: int(f),
     last: int(l),
     q: int(q),
     semicolon: int(e),
     mask: !BufN(1114112)
-): bool =
+):<1> bool =
     if first < 0 then
         false
     else if last < first then
@@ -59,7 +59,7 @@ fn exclusion_range{p,e:nat | p <= e; e <= SZ_MAX}(
     start: int(p),
     semicolon: int(e),
     mask: !BufN(1114112)
-): bool = let
+):<1> bool = let
     val @(first, q) = text_hex_span(source, start, semicolon)
 in
     if first < 0 then
@@ -80,7 +80,7 @@ fn exclusion_row{p,e:nat | p <= e; e <= SZ_MAX}(
     start: int(p),
     finish: int(e),
     mask: !BufN(1114112)
-): bool = let
+):<1> bool = let
     val semicolon = text_find_span(source, start, finish, 59)
 in
     if semicolon >= finish then
@@ -103,7 +103,7 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
     source: !Buf,
     mask: !BufN(1114112),
     p: int(p)
-): bool =
+):<1> bool =
     if p >= len then
         true
     else let
@@ -120,7 +120,7 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
     end
 
 (* A value outside 0..1114111 is no scalar, so it is not in the exclusion set. *)
-fun excluded_at{v:int}(mask: !BufN(1114112), cp: int(v)): bool =
+fn excluded_at{v:int}(mask: !BufN(1114112), cp: int(v)):<1> bool =
     if cp < 0 then
         false
     else if cp < 1114112 then
@@ -133,7 +133,7 @@ fun apply{n,i:nat | i + n <= SZ_MAX} .<n>. (
     draft: !NormalizationDraft,
     mask: !BufN(1114112),
     i: int(i)
-): void =
+):<1> void =
     if n = 0 then
         ()
     else let

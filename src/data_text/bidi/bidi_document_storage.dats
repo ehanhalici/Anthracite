@@ -39,7 +39,7 @@ end
 
 (* A stored paragraph end is a word of a word buffer, so its range is not in its type: read against
    0 <= end <= n, a word outside it is logged under the reader's name and read as the near end. *)
-fn paragraph_end{n:nat}(word: I32, n: int(n)): [r:nat | r <= n] int(r) =
+fn paragraph_end{n:nat}(word: I32, n: int(n)):<1> [r:nat | r <= n] int(r) =
     if word < 0 then let
         val () = int_range_rejected("bidi_document_paragraph_end_at", word)
     in

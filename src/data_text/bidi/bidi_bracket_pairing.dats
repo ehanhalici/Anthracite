@@ -35,7 +35,7 @@ fun clear_pairs{s,m,i:nat | i + m <= s; s <= SZ_MAX} .<m>. (
     m: int(m),
     pairs: !arrayptr(PosOf(s), s),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let
@@ -50,7 +50,7 @@ fun find_close{s:nat}{m:nat | m <= BRACKET_STACK} .<m>. (
     m: int(m),
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     cp: int
-): [at:int | ~1 <= at; at < m] int(at) =
+):<> [at:int | ~1 <= at; at < m] int(at) =
     if m = 0 then
         ~1
     else if (arrayptr_get_at_gint<StackSlot(s)>(stack, m - 1)).closer = cp then
@@ -58,12 +58,12 @@ fun find_close{s:nat}{m:nat | m <= BRACKET_STACK} .<m>. (
     else
         find_close{s}(m - 1, stack, cp)
 
-fun push_open{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
+fn push_open{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     info: BracketInfo,
     i: int(i),
     depth: int(d)
-): PairStep =
+):<1> PairStep =
     if depth = 63 then
         @{depth = depth, valid = false}
     else let
@@ -73,13 +73,13 @@ fun push_open{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
         @{depth = depth + 1, valid = true}
     end
 
-fun close_pair{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
+fn close_pair{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     pairs: !arrayptr(PosOf(s), s),
     cp: int,
     i: int(i),
     depth: int(d)
-): PairStep = let
+):<1> PairStep = let
     val at = find_close{s}(depth, stack, bidi_bracket_canonical(cp))
 in
     if at < 0 then
@@ -93,20 +93,20 @@ in
     end
 end
 
-fun step{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
+fn step{s:nat}{d:nat | d <= BRACKET_STACK}{i:nat | i < s}(
     stack: !arrayptr(StackSlot(s), BRACKET_STACK),
     pairs: !arrayptr(PosOf(s), s),
     info: BracketInfo,
     cp: int,
     i: int(i),
     depth: int(d)
-): PairStep =
+):<1> PairStep =
     case+ info.kind of
     | NoBracket() => @{depth = depth, valid = true}
     | OpenBracket() => push_open{s}(stack, info, i, depth)
     | CloseBracket() => close_pair{s}(stack, pairs, cp, i, depth)
 
-fun pair_one{s:nat}{w:nat}{i:nat | i < s}{d:nat | d <= BRACKET_STACK}(
+fn pair_one{s:nat}{w:nat}{i:nat | i < s}{d:nat | d <= BRACKET_STACK}(
     data: !BidiBrackets,
     text: !ScalarText,
     work: !BidiWorkOf(w),
@@ -115,7 +115,7 @@ fun pair_one{s:nat}{w:nat}{i:nat | i < s}{d:nat | d <= BRACKET_STACK}(
     pairs: !arrayptr(PosOf(s), s),
     i: int(i),
     depth: int(d)
-): PairStep =
+):<1> PairStep =
     if not(bidi_is_other(bidi_sequence_class(work, seq, i))) then
         @{depth = depth, valid = true}
     else let
@@ -138,7 +138,7 @@ fun scan{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s}{d:nat | d <= BRACKET_
     pairs: !arrayptr(PosOf(s), s),
     i: int(i),
     depth: int(d)
-): bool =
+):<1> bool =
     if m = 0 then
         true
     else let
@@ -152,14 +152,14 @@ fun scan{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s}{d:nat | d <= BRACKET_
 
 (* The stack's slots hold positions of the sequence: their initial witness is position 0, so a
    sequence of no scalars (nothing to pair) needs no stack. *)
-fun paired{w:nat}{s:pos | s <= SZ_MAX}(
+fn paired{w:nat}{s:pos | s <= SZ_MAX}(
     data: !BidiBrackets,
     text: !ScalarText,
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     pairs: !arrayptr(PosOf(s), s),
     n: int(s)
-): bool = let
+):<1> bool = let
     val empty: StackSlot(s) = @{closer = 0, at = 0}
     val stack = mem_array_make_elt<StackSlot(s)>(i2sz(63), empty)
     val valid = scan(n, data, text, work, seq, stack, pairs, 0, 0)

@@ -11,12 +11,12 @@ staload "data_text/bidi/bidi_runs.sats"
 
 (* k runs over a active scalars at scalar i: k <= a <= i < n, so run k and
    active slot a are free slots below n. *)
-fun new_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
+fn new_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
     runs: !BidiRunsOf(n),
     count: int(k),
     at: int(a),
     level: BidiLevel
-): void = let
+):<!wrt> void = let
     val () = bidi_run_set_start(runs, count, at)
     val () = bidi_run_set_next(runs, count, ~1)
 in
@@ -24,12 +24,12 @@ in
 end
 
 (* The run count after scalar i joins the last run or opens a new one. *)
-fun open_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
+fn open_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
     runs: !BidiRunsOf(n),
     count: int(k),
     at: int(a),
     level: BidiLevel
-): [t:int | 1 <= t; k <= t; t <= k + 1] int(t) =
+):<!wrt> [t:int | 1 <= t; k <= t; t <= k + 1] int(t) =
     if count = 0 then let
         val () = new_run(runs, count, at, level)
     in
@@ -41,13 +41,13 @@ fun open_run{n,k,a:nat | k < n; a <= n; n <= SZ_MAX}(
     end else
         count
 
-fun add_active{n,i:nat | i < n; n <= SZ_MAX}{a,k:nat | k <= a; a <= i}(
+fn add_active{n,i:nat | i < n; n <= SZ_MAX}{a,k:nat | k <= a; a <= i}(
     runs: !BidiRunsOf(n),
     work: !BidiWorkOf(n),
     cp: int(i),
     active: int(a),
     count: int(k)
-): [b,t:nat | t <= b; b <= i + 1] @{active = int(b), runs = int(t)} = let
+):<!wrt> [b,t:nat | t <= b; b <= i + 1] @{active = int(b), runs = int(t)} = let
     val total = open_run(runs, count, active, bidi_level_at(work, cp))
     val () = bidi_run_set_active(runs, active, cp)
     val () = bidi_run_set_map(runs, cp, total - 1)
@@ -63,7 +63,7 @@ fun build{n:nat | n <= SZ_MAX}{m,i:nat | i + m <= n}{a,k:nat | k <= a; a <= i} .
     cp: int(i),
     active: int(a),
     count: int(k)
-): [b,t:nat | t <= b; b <= n] @{active = int(b), runs = int(t)} =
+):<!wrt> [b,t:nat | t <= b; b <= n] @{active = int(b), runs = int(t)} =
     if m = 0 then
         @{active = active, runs = count}
     else let

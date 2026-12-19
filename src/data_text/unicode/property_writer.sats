@@ -6,4 +6,4 @@ staload "data_text/unicode/unicode_property.sats"
 fun property_encode{kind:int}{d:nat | 4 * 1114112 <= d}(
     domain: PropertyDomain(kind),
     dense: !BufN(d)
-): Buf
+):<1> Buf

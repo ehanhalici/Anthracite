@@ -72,4 +72,4 @@ fun bidi_pop_embedding{i:nat | i < SZ_MAX}(
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i)
 ):<!wrt> EmbeddingCountsOf(i + 1)
-fun bidi_explicit_levels{w:nat}(work: !BidiWorkOf(w), base: BidiBase): void
+fun bidi_explicit_levels{w:nat}(work: !BidiWorkOf(w), base: BidiBase):<1> void

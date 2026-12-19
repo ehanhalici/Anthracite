@@ -1,6 +1,6 @@
 #include "data_text/script/script_data_internal.hats"
 
-fun scalar(s: !PropertyMap(7), e: !ScriptExtensions, cp: int): bool = let
+fn scalar(s: !PropertyMap(7), e: !ScriptExtensions, cp: int):<1> bool = let
     val set = script_set(e, s, cp)
 in
     if set.script.code = SCRIPT_UNKNOWN then
@@ -15,7 +15,7 @@ fun points{n,p:nat | p + n <= 1114112} .<n>. (
     s: !PropertyMap(7),
     e: !ScriptExtensions,
     cp: int(p)
-): bool =
+):<1> bool =
     if left = 0 then
         true
     else
@@ -37,7 +37,7 @@ fun rows
     count: int(n),
     index: int(i),
     remaining: int(r)
-): ScriptDataStatus =
+):<1> ScriptDataStatus =
     if index >= count then
         ScriptDataReady()
     else let

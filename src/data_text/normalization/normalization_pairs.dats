@@ -12,12 +12,12 @@ staload "data_text/unicode/unicode_sort.sats"
 staload "data_text/normalization/normalization_row.sats"
 staload "data_text/normalization/normalization_pairs.sats"
 
-fun composable(row: NormalizationRow): bool =
+fn composable(row: NormalizationRow):<1> bool =
     normalization_is_canonical(row.kind) andalso ieq(row.count, 2) andalso not(row.excluded)
 
 (* The second mapping word of the row's span (offset + 1; the offset is below SZ_MAX); a word
    outside the mappings reads 0 and sets the draft's invalid flag. *)
-fn second_word(draft: !NormalizationDraft, row: NormalizationRow): [v:nat] int(v) =
+fn second_word(draft: !NormalizationDraft, row: NormalizationRow):<1> [v:nat] int(v) =
     normalization_draft_mapping(draft, row.offset + 1)
 
 (* The output holds 12 bytes for every draft row, so the t-th composable row
@@ -28,7 +28,7 @@ fun emit{c,n,i,t:nat | 12 * n <= c; i <= n; t <= i; 36 * n <= SZ_MAX} .<n-i>. (
     output: !BufN(c),
     i: int(i),
     t: int(t)
-): [r:nat | r <= n] int(r) =
+):<1> [r:nat | r <= n] int(r) =
     if i >= n then
         t
     else let

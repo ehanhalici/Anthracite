@@ -25,7 +25,7 @@ fun fill{o,n,i:nat | o <= SZ_MAX; 4 * (i + n) <= o} .<n>. (
     output: !BufN(o),
     index: int(i),
     code: int
-): void =
+):<!wrt> void =
     if left = 0 then
         ()
     else let
@@ -51,7 +51,7 @@ end
 (* The public contract: an index outside the stored codes reads as zero. The owner (this module
    or the native analysis that builds ScriptItems) keeps no tie between n and the capacity, so
    the word is compared with the capacity once, here. *)
-fun code_in{c:nat | c <= SZ_MAX}{i:int}(b: !BufN(c), n: int, i: int(i)): ScriptCode =
+fn code_in{c:nat | c <= SZ_MAX}{i:int}(b: !BufN(c), n: int, i: int(i)):<> ScriptCode =
     if i < 0 then
         @{code = 0}
     else if i >= n then
@@ -61,7 +61,7 @@ fun code_in{c:nat | c <= SZ_MAX}{i:int}(b: !BufN(c), n: int, i: int(i)): ScriptC
     else
         @{code = bufn_get32(b, i)}
 
-fun code_at{i:int}(b: &Buf >> _, n: int, index: int(i)): ScriptCode = let
+fn code_at{i:int}(b: &Buf >> _, n: int, index: int(i)):<> ScriptCode = let
     val () = buf_index_var(b)
     val r = code_in(b, n, index)
     val () = buf_unindex_var(b)

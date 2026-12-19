@@ -1,23 +1,23 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
 
-fun mark_prefix(previous: ArabicMarkState, ccc: int): ArabicMarkPrefix =
+fn mark_prefix(previous: ArabicMarkState, ccc: int):<1> ArabicMarkPrefix =
     if ine(previous.ccc, ccc) then
         MarkPrefixOpen()
     else
         previous.gate
 
-fun modifier_of(ccc: int): ArabicMarkRole =
+fn modifier_of(ccc: int):<1> ArabicMarkRole =
     case+ ccc of
     | 220 => MarkModifierBelow()
     | 230 => MarkModifierAbove()
     | _ => MarkOther()
 
-fun open_role(ccc: int, modifier: ArabicMarkModifier): ArabicMarkRole =
+fn open_role(ccc: int, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
     case+ modifier of
     | MarkIsModifier() => modifier_of(ccc)
     | MarkNotModifier() => MarkOther()
 
-fun role(state: ArabicMarkPrefix, ccc: int, modifier: ArabicMarkModifier): ArabicMarkRole =
+fn role(state: ArabicMarkPrefix, ccc: int, modifier: ArabicMarkModifier):<1> ArabicMarkRole =
     if ieq(ccc, 33) then
         MarkShadda()
     else
@@ -25,7 +25,7 @@ fun role(state: ArabicMarkPrefix, ccc: int, modifier: ArabicMarkModifier): Arabi
         | MarkPrefixClosed() => MarkOther()
         | MarkPrefixOpen() => open_role(ccc, modifier)
 
-fun retained(role: ArabicMarkRole): ArabicMarkPrefix =
+fn retained(role: ArabicMarkRole):<1> ArabicMarkPrefix =
     case+ role of
     | MarkModifierBelow() => MarkPrefixOpen()
     | MarkModifierAbove() => MarkPrefixOpen()

@@ -34,7 +34,7 @@ implement normalization_scalar_valid(cp) =
         andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
 
 (* The answer of the gate for a value outside a field's range. *)
-fn rejected_row():<> @(bool, NormalizationRow) = @(false, normalization_default_row(0))
+fn rejected_row():<!wrt> @(bool, NormalizationRow) = @(false, normalization_default_row(0))
 
 implement normalization_default_row(cp) =
     @{

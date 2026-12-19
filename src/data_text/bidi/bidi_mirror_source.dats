@@ -18,13 +18,13 @@ fn scalar_valid(cp: int):<> bool =
 (* A row is stored at its count; the capacity covers 8 bytes for every line of
    the source (a row needs a line, so count <= position <= len): proven writes. A separator at the
    line end is a malformed row (the mirrored field after it is empty). *)
-fun row{k,c:nat | 8 * (c + 1) <= k; k <= SZ_MAX}{p,f:nat | p <= f; f <= SZ_MAX}(
+fn row{k,c:nat | 8 * (c + 1) <= k; k <= SZ_MAX}{p,f:nat | p <= f; f <= SZ_MAX}(
     source: !Buf,
     output: !BufN(k),
     start: int(p),
     finish: int(f),
     count: int(c)
-): [r:int | ~1 <= r; r <= c + 1] int(r) = let
+):<1> [r:int | ~1 <= r; r <= c + 1] int(r) = let
     val @(cp, first_end) = text_hex_span(source, start, finish)
     val separator = text_skip_span(source, first_end, finish)
 in
@@ -51,14 +51,14 @@ in
     end
 end
 
-fun line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8 * len <= k; k <= SZ_MAX}(
+fn line{k,len,p,f,c:nat | p <= f; f <= len; c <= p; 8 * len <= k; k <= SZ_MAX}(
     len: int(len),
     source: !Buf,
     output: !BufN(k),
     p: int(p),
     finish: int(f),
     count: int(c)
-): [r:int | ~1 <= r; r <= f] int(r) = let
+):<1> [r:int | ~1 <= r; r <= f] int(r) = let
     val start = text_skip_span(source, p, finish)
 in
     if start >= finish then
@@ -75,7 +75,7 @@ fun rows{k,len,p,c:nat | p <= len; c <= p; 8 * len <= k; k <= SZ_MAX} .<len-p>. 
     output: !BufN(k),
     p: int(p),
     count: int(c)
-): [r:int | ~1 <= r; r <= len] int(r) =
+):<1> [r:int | ~1 <= r; r <= len] int(r) =
     if p >= len then
         count
     else let
@@ -95,7 +95,7 @@ fun unique_rows{k,n,i:nat | 8 * (i + n) <= k; k <= SZ_MAX} .<n>. (
     output: !BufN(k),
     i: int(i),
     previous: int
-): bool =
+):<1> bool =
     if n = 0 then
         true
     else let
@@ -104,30 +104,30 @@ fun unique_rows{k,n,i:nat | 8 * (i + n) <= k; k <= SZ_MAX} .<n>. (
         igt(cp, previous) andalso unique_rows(n - 1, output, i + 1, cp)
     end
 
-fun rejected{c:nat}(output: BufN(c)): MirrorLoad = let
+fn rejected{c:nat}(output: BufN(c)):<1> MirrorLoad = let
     val () = bufn_free(output)
 in
     MirrorsRejected(@{failure = MirrorData(), code = 0})
 end
 
 (* Sorted, unique rows become the indexed table: the rows were counted against the allocation. *)
-fun table{k,n:nat | 8 * n <= k; k <= SZ_MAX}(rows: BufN(k), count: int(n)): MirrorLoad =
+fn table{k,n:nat | 8 * n <= k; k <= SZ_MAX}(rows: BufN(k), count: int(n)):<1> MirrorLoad =
     if unique_rows(count, rows, 0, ~1) then
         MirrorsLoaded(BidiMirrors(rows, count))
     else
         rejected(rows)
 
-fun sorted{k,n:nat | 8 * n <= k; k <= SZ_MAX}(output: BufN(k), count: int(n)): MirrorLoad =
+fn sorted{k,n:nat | 8 * n <= k; k <= SZ_MAX}(output: BufN(k), count: int(n)):<1> MirrorLoad =
     if unicode_rows_sort(output, count, 2, 0) then
         table(output, count)
     else
         rejected(output)
 
-fun parsed{k,len:nat | 8 * len <= k; len <= SZ_MAX}(
+fn parsed{k,len:nat | 8 * len <= k; len <= SZ_MAX}(
     len: int(len),
     source: !Buf,
     output: BufN(k)
-): MirrorLoad = let
+):<1> MirrorLoad = let
     val capacity = bufn_capacity(output) (* its type states the capacity is a size *)
     val [r:int] count = rows(len, source, output, 0, 0)
 in

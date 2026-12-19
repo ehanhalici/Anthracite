@@ -22,7 +22,7 @@ fun copy_levels{k,s,w:nat | s + w <= k; k <= SZ_MAX}{m,i:nat | i + m <= w} .<m>.
     work: !BidiWorkOf(w),
     start: int(s),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let
@@ -31,11 +31,11 @@ fun copy_levels{k,s,w:nat | s + w <= k; k <= SZ_MAX}{m,i:nat | i + m <= w} .<m>.
         copy_levels(m - 1, document, work, start, i + 1)
     end
 
-fun ordered_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
+fn ordered_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
     document: !BidiDocumentOf(k),
     work: BidiWorkOf(f - s),
     start: int(s)
-): BidiLineOrdered = let
+):<1> BidiLineOrdered = let
     val n = bidi_count(work)
     val () = copy_levels(n, document, work, start, 0)
     val base =
@@ -51,11 +51,11 @@ in
 end
 
 (* A non-empty line lies inside the paragraph that starts at its first scalar. *)
-fun in_paragraph{k,s,f:nat | s <= f; f <= k}(
+fn in_paragraph{k,s,f:nat | s <= f; f <= k}(
     document: !BidiDocumentOf(k),
     start: int(s),
     finish: int(f)
-): bool =
+):<1> bool =
     if start = finish then
         true
     else if start < finish then
@@ -63,13 +63,14 @@ fun in_paragraph{k,s,f:nat | s <= f; f <= k}(
     else
         false
 
-fun made_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
+fn made_line{k,s,f:nat | s <= f; f <= k; k <= SZ_MAX}(
     document: !BidiDocumentOf(k),
     map: !PropertyMap(2),
     text: !ScalarTextOf(k),
     start: int(s),
     finish: int(f)
-): BidiLineOrdered = ordered_line{k,s,f}(document, bidi_make_span(map, text, start, finish), start)
+):<1> BidiLineOrdered =
+    ordered_line{k,s,f}(document, bidi_make_span(map, text, start, finish), start)
 
 implement bidi_document_line(document, map, text, s, f) = let
     val count = bidi_document_count(document)

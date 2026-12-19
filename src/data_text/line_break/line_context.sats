@@ -11,4 +11,4 @@ fun line_context_make{cap:nat}{i:nat | i < SZ_MAX}(
     tokens: !LineTokensOf(cap),
     index: int(i),
     state: LineState
-): LineContext
+):<1> LineContext

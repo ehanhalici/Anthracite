@@ -14,7 +14,7 @@ staload "data_text/normalization/normalization_row.sats"
 
 (* The row's mapping span starts at offset (the end of the previous one; rows checks that it fits
    the mapping table), and its lengths and depth are inside the header's bounds. *)
-fn row_counts_valid(row: NormalizationRow, h: NormalizationHeader, offset: int): bool =
+fn row_counts_valid(row: NormalizationRow, h: NormalizationHeader, offset: int):<> bool =
     row.offset = offset
         andalso row.canonical > 0
         andalso row.canonical <= row.compatibility
@@ -27,7 +27,7 @@ fn row_valid{o:nat}(
     h: NormalizationHeader,
     previous: int,
     offset: int(o)
-): bool = let
+):<1> bool = let
     val leaf =
         row.count = 0
             andalso row.depth = 0
@@ -52,7 +52,7 @@ fn row_put{l:addr}{r:nat}{i:nat | i < r}(
     rows: !NormRows(l, r),
     i: int(i),
     row: NormalizationRow
-): void = arrayptr_set_at<NormalizationRow>(rows, g1int2uint_int_size(i), row)
+):<!wrt> void = arrayptr_set_at<NormalizationRow>(rows, g1int2uint_int_size(i), row)
 
 (* Rows ascend by scalar and their mapping spans tile [0, mappings): row i's span starts at
    offset (the end of the previous one). true when every row is valid and the last span ends at
@@ -74,7 +74,7 @@ fun rows
     i: int(i),
     previous: int,
     offset: int(o)
-): bool =
+):<1> bool =
     if i >= r then
         offset = h.mappings
     else let
@@ -101,7 +101,7 @@ fun mappings{l:addr}{w,r,m,p:nat | norm_words(r,m,p) <= w; w <= SZ_MAX}{k:nat | 
     m: int(m),
     p: int(p),
     k: int(k)
-): bool =
+):<1> bool =
     if k >= m then
         true
     else

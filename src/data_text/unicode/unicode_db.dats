@@ -71,7 +71,7 @@ fun ranges_load
     starts: !Bounds(ls, n),
     finishes: !Bounds(lf, n),
     packs: !Packs(lp, n)
-): bool =
+):<!wrt> bool =
     if r >= count then
         expected = UNICODE_MAX_SCALAR + 1
     else let
@@ -145,7 +145,7 @@ fn columns_free{n:nat}{ls,lf,lp:addr}(
     finishes: Bounds(lf, n),
     packs: Packs(lp, n),
     count: int(n)
-): void = let
+):<1> void = let
     val () = mem_array_free<UnicodeBound>(starts, g1int2uint_int_size(count))
     val () = mem_array_free<UnicodeBound>(finishes, g1int2uint_int_size(count))
 in
@@ -155,7 +155,7 @@ end
 fn database{c,n:nat | c <= SZ_MAX; 12 + 12 * n <= c; 0 < n}(
     raw: !BufN(c),
     count: int(n)
-): UnicodeLoad = let
+):<1> UnicodeLoad = let
     val size = g1int2uint_int_size(count)
     val starts = mem_array_make_elt<UnicodeBound>(size, 0)
     val finishes = mem_array_make_elt<UnicodeBound>(size, 0)
@@ -175,7 +175,7 @@ end
 
 (* The header: the magic, the version, a positive range count, and a length of exactly the
    header and the ranges. *)
-fn parsed{c,m:nat | c <= SZ_MAX; m <= c}(raw: !BufN(c), length: int(m)): UnicodeLoad =
+fn parsed{c,m:nat | c <= SZ_MAX; m <= c}(raw: !BufN(c), length: int(m)):<1> UnicodeLoad =
     if length < 12 then
         UnicodeDataError()
     else let
@@ -195,7 +195,7 @@ fn parsed{c,m:nat | c <= SZ_MAX; m <= c}(raw: !BufN(c), length: int(m)): Unicode
             database(raw, count)
     end
 
-fn accept_database(b: Buf): UnicodeLoad = let
+fn accept_database(b: Buf):<1> UnicodeLoad = let
     val raw = buf_index_open(b)
     val result = parsed(raw, bufn_len(raw))
     val () = bufn_free(raw)
@@ -217,7 +217,7 @@ fn lookup{n:nat | n <= SZ_MAX}{ls,lf,lp:addr}(
     packs: !Packs(lp, n),
     cp: int,
     count: int(n)
-):<> UnicodePacked = let
+):<1> UnicodePacked = let
     stadef fit = lam (k: int) => ROWS_HELD(k, n)
 
     implement bsearch_rows$order<Bounds(ls,n),Bounds(lf,n)><fit> {m,i}(
@@ -244,7 +244,7 @@ end
 
 (* The one lift of a scalar from outside the module (the callers hold plain ints): it only
    selects the dense slot, every bound below is the comparison that follows it. *)
-fn properties(db: !UnicodeDb, cp: int):<> UnicodePacked = let
+fn properties(db: !UnicodeDb, cp: int):<1> UnicodePacked = let
     val+ UnicodeDb(starts, finishes, packs, dense, count) = db
     val s = airlock_int(cp)
 in
@@ -259,7 +259,7 @@ end
 fun dense_match{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
     db: !UnicodeDb,
     scalar: int(s)
-):<> bool =
+):<1> bool =
     if scalar < UNICODE_DENSE_SCALARS then let
         val+ UnicodeDb(starts, finishes, packs, dense, count) = db
     in

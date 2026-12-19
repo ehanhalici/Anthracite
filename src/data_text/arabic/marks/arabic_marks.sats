@@ -17,11 +17,11 @@ fun arabic_marks_apply(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText
-): ArabicMarkResult
+):<1> ArabicMarkResult
 fun arabic_marks_apply_range(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: !ScalarText,
     start: int,
     finish: int
-): ArabicMarkResult
+):<1> ArabicMarkResult

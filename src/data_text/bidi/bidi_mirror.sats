@@ -20,8 +20,8 @@ datavtype MirrorLoad =
       MirrorsLoaded of BidiMirrors
     | MirrorsRejected of MirrorError
 
-fun bidi_mirrors_load(input: TextFileResult): MirrorLoad
-fun bidi_mirrors_parse(source: !Buf): MirrorLoad
+fun bidi_mirrors_load(input: TextFileResult):<1> MirrorLoad
+fun bidi_mirrors_parse(source: !Buf):<1> MirrorLoad
 (* The mirrored scalar of cp at an odd level, else cp itself; a negative cp is no scalar and is logged and read as 0. *)
-fun bidi_mirror_codepoint(data: !BidiMirrors, cp: int, level: BidiLevel): [r:nat] int(r)
-fun bidi_mirrors_dispose(data: BidiMirrors): void
+fun bidi_mirror_codepoint(data: !BidiMirrors, cp: int, level: BidiLevel):<1> [r:nat] int(r)
+fun bidi_mirrors_dispose(data: BidiMirrors):<1> void

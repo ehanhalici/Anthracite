@@ -20,7 +20,7 @@ fn read_scalar{n,c,k:nat | n <= c; k < n}(
     cols: !ScalarCols(n),
     classes: !BufN(c),
     k: int(k)
-): NormalizationOrderScalar = let
+):<> NormalizationOrderScalar = let
     val+ ScalarCols(values, starts, ends) = cols
 in
     @{
@@ -36,7 +36,7 @@ fn write_scalar{n,c,k:nat | n <= c; k < n}(
     classes: !BufN(c),
     k: int(k),
     scalar: NormalizationOrderScalar
-): void = let
+):<!wrt> void = let
     val+ ScalarCols(values, starts, ends) = cols
     val () = bufn_set32(values, k, scalar.cp)
     val () = bufn_set32(starts, k, scalar.start)
@@ -63,7 +63,7 @@ fun rotate
     first: int,
     cur: int(cur),
     carried: NormalizationOrderScalar
-): bool =
+):<!wrt> bool =
     if budget_left(budget) = 0 then
         false
     else let
@@ -93,7 +93,7 @@ fn permutation_step
     s: int(s),
     z: int(z),
     i: int(i)
-): bool =
+):<!wrt> bool =
     if slot_at(permutation, i) = i then
         true
     else let
@@ -113,7 +113,7 @@ fun apply
     s: int(s),
     z: int(z),
     i: int(i)
-): bool =
+):<!wrt> bool =
     if i >= z then
         true
     else if permutation_step(cols, classes, permutation, s, z, i) then

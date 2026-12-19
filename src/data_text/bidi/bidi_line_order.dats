@@ -25,7 +25,7 @@ fun collect{w,f:nat | f <= w; w <= SZ_MAX}{m,i,k:nat | k + m <= f; i + m <= f} .
     output: !arrayptr(Ix(f), f),
     i: int(i),
     count: int(k)
-): [t:int | k <= t; t <= k + m] int(t) =
+):<!wrt> [t:int | k <= t; t <= k + m] int(t) =
     if m = 0 then
         count
     else if bidi_class_is_removed(bidi_original_at(work, i)) then
@@ -47,7 +47,7 @@ fun limits{w,f:nat | f <= w; w <= SZ_MAX}{t,i:nat | t <= f; i <= t} .<t-i>. (
     output: !arrayptr(Ix(f), f),
     i: int(i),
     state: OrderLevels
-): OrderLevels =
+):<!wrt> OrderLevels =
     if i >= t then
         state
     else let
@@ -67,7 +67,7 @@ fun reverse{f,n,l,r:nat | f <= SZ_MAX; l + n <= f; r + 1 <= f; n <= r + 1} .<n>.
     output: !arrayptr(Ix(f), f),
     left: int(l),
     right: int(r)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -88,7 +88,7 @@ fun span_end{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i <= total
     i: int(i),
     total: int(total),
     level: int
-): [j:int | i <= j; j <= total] int(j) =
+):<!wrt> [j:int | i <= j; j <= total] int(j) =
     if i >= total then
         i
     else if bidi_level_at(work, arrayptr_get_at_gint<Ix(f)>(output, i)) < level then
@@ -96,13 +96,13 @@ fun span_end{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i <= total
     else
         span_end(work, output, i + 1, total, level)
 
-fun reverse_group{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i < total}(
+fn reverse_group{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i < total}(
     work: !BidiWorkOf(w),
     output: !arrayptr(Ix(f), f),
     i: int(i),
     total: int(total),
     level: int
-): [j:int | i < j; j <= total] int(j) = let
+):<!wrt> [j:int | i < j; j <= total] int(j) = let
     val finish = span_end(work, output, i + 1, total, level)
     val () = reverse((finish - i) / 2, output, i, finish - 1)
 in
@@ -115,7 +115,7 @@ fun reorder_level{w,f:nat | f <= w; w <= SZ_MAX}{total,i:nat | total <= f; i <= 
     i: int(i),
     total: int(total),
     level: int
-): void =
+):<!wrt> void =
     if i >= total then
         ()
     else if bidi_level_at(work, arrayptr_get_at_gint<Ix(f)>(output, i)) < level then
@@ -135,7 +135,7 @@ fun reorder
     output: !arrayptr(Ix(f), f),
     total: int(total),
     level: int(l)
-): void =
+):<!wrt> void =
     if n = 0 then
         ()
     else let
@@ -144,12 +144,12 @@ fun reorder
         reorder(n - 1, work, output, total, level - 1)
     end
 
-fun order_of{w,f,o:nat | f <= w; w <= SZ_MAX; o + f <= SZ_MAX}(
+fn order_of{w,f,o:nat | f <= w; w <= SZ_MAX; o + f <= SZ_MAX}(
     work: !BidiWorkOf(w),
     output: arrayptr(Ix(f), f),
     m: int(f),
     offset: int(o)
-): BidiOrder = let
+):<!wrt> BidiOrder = let
     val total = collect(m, work, output, 0, 0)
     val range = limits(total, work, output, 0, @{minimum = 127, maximum = 0})
     val maximum = range.maximum

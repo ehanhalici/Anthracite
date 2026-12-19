@@ -7,7 +7,7 @@ fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     data: !NormalizationData,
     source: !ScalarTextOf(c),
     index: int(i)
-): [j:int | i <= j; j <= c] int(j) =
+):<1> [j:int | i <= j; j <= c] int(j) =
     if index >= count then
         index
     else let
@@ -20,7 +20,9 @@ fun end_of{c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     end
 
 (* A scratch of exactly g positions; none for an empty group. *)
-fun fresh{g:nat | g <= ARABIC_MARKS_LIMIT}(size: int(g)): [k:nat | g <= k] ArabicMarkScratchOf(k) =
+fn fresh{g:nat | g <= ARABIC_MARKS_LIMIT}(
+    size: int(g)
+):<1> [k:nat | g <= k] ArabicMarkScratchOf(k) =
     if size > 0 then
         ArabicMarkScratch(size, alloc(13 * size))
     else
@@ -52,7 +54,7 @@ fun walk{m,c,i:nat | i <= c; c <= ARABIC_MARKS_LIMIT} .<c-i>. (
     scratch: ArabicMarkScratchOf(m),
     index: int(i),
     count: int(c)
-): [k:nat] ArabicMarkScratchOf(k) =
+):<1> [k:nat] ArabicMarkScratchOf(k) =
     if index >= count then
         scratch
     else let

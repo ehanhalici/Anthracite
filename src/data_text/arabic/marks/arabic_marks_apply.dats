@@ -1,22 +1,22 @@
 #include "data_text/arabic/marks/arabic_marks_internal.hats"
 staload "data_text/normalization/normalization_errors.sats"
 
-fun permuted{n:nat | n <= ARABIC_MARKS_LIMIT}(
+fn permuted{n:nat | n <= ARABIC_MARKS_LIMIT}(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: ScalarTextOf(n),
     count: int(n)
-): ArabicMarkResult = let
+):<1> ArabicMarkResult = let
     val () = arabic_mark_groups(data, mcm, source, count)
 in
     ArabicMarksReady(source)
 end
 
-fun reordered(
+fn reordered(
     data: !NormalizationData,
     mcm: !PropertyMap(9),
     source: ScalarText
-): ArabicMarkResult = let
+):<1> ArabicMarkResult = let
     val count = scalar_count(source)
 in
     if count > ARABIC_MARKS_COUNT_LIMIT then let

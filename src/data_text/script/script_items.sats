@@ -16,7 +16,7 @@ fun script_items_make(
     bidi: !PropertyMap(2),
     text: !ScalarText,
     brackets: !BidiBrackets
-): ScriptItemsRead
+):<1> ScriptItemsRead
 fun script_items_budget(
     data: !ScriptData,
     db: !UnicodeDb,
@@ -24,9 +24,9 @@ fun script_items_budget(
     text: !ScalarText,
     brackets: !BidiBrackets,
     remaining: &Nat >> Nat
-): ScriptItemsRead
+):<1> ScriptItemsRead
 (* The code of scalar index; 0 outside the stored codes. *)
-fun script_items_code_at{i:int}(items: !ScriptItems, index: int(i)): ScriptCode
-fun script_items_code(items: !ScriptItems, index: int): ScriptCode
-fun script_items_count(items: !ScriptItems): [n:nat] int(n)
-fun script_items_dispose(items: ScriptItems): void
+fun script_items_code_at{i:int}(items: !ScriptItems, index: int(i)):<> ScriptCode
+fun script_items_code(items: !ScriptItems, index: int):<> ScriptCode
+fun script_items_count(items: !ScriptItems):<> [n:nat] int(n)
+fun script_items_dispose(items: ScriptItems):<1> void

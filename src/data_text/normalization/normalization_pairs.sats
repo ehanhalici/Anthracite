@@ -9,4 +9,4 @@ datavtype DraftPairs =
       {c,p:nat | 12 * p <= c; c <= SZ_MAX} DraftPairs of (BufN(c), int(p))
     | DraftPairsRejected of ()
 
-fun normalization_draft_pairs(draft: !NormalizationDraft): DraftPairs
+fun normalization_draft_pairs(draft: !NormalizationDraft):<1> DraftPairs

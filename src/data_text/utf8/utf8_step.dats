@@ -17,7 +17,7 @@ fn byte_at{l,o,a,r:nat | o + a <= l; r < 4}(
     offset: int(o),
     size: int(a),
     relative: int(r)
-): Utf8Byte =
+):<1> Utf8Byte =
     if relative < size then
         buf_peek(source, limit - ((limit - offset) - relative))
     else

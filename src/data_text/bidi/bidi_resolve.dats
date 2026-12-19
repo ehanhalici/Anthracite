@@ -17,12 +17,12 @@ staload "data_text/bidi/bidi_weak.sats"
 staload "data_text/bidi/bidi_bracket_pairs.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
-fun resolve_sequence{s:nat}{w:nat}(
+fn resolve_sequence{s:nat}{w:nat}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     seq: !BidiSequenceOf(s, w)
-): bool = let
+):<1> bool = let
     val () = bidi_weak_marks(work, seq)
     val () = bidi_weak_numbers(work, seq)
     val () = bidi_weak_latin(work, seq)
@@ -36,13 +36,13 @@ in
         false
 end
 
-fun resolve_root{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn resolve_root{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     runs: !BidiRunsOf(w),
     i: int(i)
-): bool =
+):<1> bool =
     if bidi_run_incoming(runs, i) then
         true
     else
@@ -62,7 +62,7 @@ fun roots{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
     brackets: !BidiBrackets,
     runs: !BidiRunsOf(w),
     i: int(i)
-): bool =
+):<1> bool =
     if m = 0 then
         true
     else if resolve_root(work, text, brackets, runs, i) then
@@ -71,25 +71,25 @@ fun roots{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
         false
 
 (* The links are valid: every run is a root candidate. *)
-fun resolve_linked{w:nat | w <= SZ_MAX}(
+fn resolve_linked{w:nat | w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     runs: !BidiRunsOf(w),
     counts: RunCountsOf(w),
     base: BidiBase
-): bool =
+):<1> bool =
     if bidi_runs_link(runs, work, counts, base) then
         roots(counts.runs, work, text, brackets, runs, 0)
     else
         false
 
-fun resolve_runs{w:nat | w <= SZ_MAX}(
+fn resolve_runs{w:nat | w <= SZ_MAX}(
     work: !BidiWorkOf(w),
     text: !ScalarText,
     brackets: !BidiBrackets,
     base: BidiBase
-): bool = let
+):<1> bool = let
     val runs = bidi_runs_make(bidi_count(work))
     val counts = bidi_runs_build(runs, work)
     val ok = resolve_linked(work, text, brackets, runs, counts, base)

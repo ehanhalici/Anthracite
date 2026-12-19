@@ -207,7 +207,12 @@ implement utf8_tail_size(offset) = if offset >= 4 then 4 else offset
 implement utf8_retreat(tail, offset) = scan(tail, offset, 1)
 
 (* The byte k places before the offset, or 0 past the readable count (never decoded). *)
-fn back_byte{a,o,k:nat | a <= o}(source: !Buf, offset: int(o), size: int(a), k: int(k)): Utf8Byte =
+fn back_byte{a,o,k:nat | a <= o}(
+    source: !Buf,
+    offset: int(o),
+    size: int(a),
+    k: int(k)
+):<1> Utf8Byte =
     if k <= size then
         buf_peek(source, offset - k)
     else

@@ -17,7 +17,7 @@ fn slot_set{l:addr}{n,i:nat | i < n}(a: !NormSlots(l, n), i: int(i), v: NormSlot
 fun counters_clear{l:addr}{i:nat | i <= 256} .<256-i>. (
     counters: !NormSlots(l, 256),
     i: int(i)
-): void =
+):<!wrt> void =
     if i >= 256 then
         ()
     else let
@@ -33,7 +33,7 @@ fun frequencies
     {c,s,z,i:nat | s + z <= c; i <= z; s + z <= NORMALIZATION_TEXT_BOUND}
     {l:addr}
     .<z-i>.
-(classes: !BufN(c), counters: !NormSlots(l, 256), s: int(s), z: int(z), i: int(i)): bool =
+(classes: !BufN(c), counters: !NormSlots(l, 256), s: int(s), z: int(z), i: int(i)):<!wrt> bool =
     if i >= z then
         true
     else let
@@ -55,7 +55,7 @@ fun prefixes{z,t:nat | t <= z; z <= NORMALIZATION_TEXT_BOUND}{l:addr}{i:nat | i 
     z: int(z),
     i: int(i),
     total: int(t)
-): bool =
+):<!wrt> bool =
     if i >= 256 then
         true
     else let
@@ -81,7 +81,7 @@ fun scatter
     s: int(s),
     z: int(z),
     i: int(i)
-): bool =
+):<!wrt> bool =
     if i >= z then
         true
     else let

@@ -11,12 +11,12 @@ staload "airlock.sats"
 staload "data_text/bidi/bidi_types.sats"
 
 (* d open isolates are on the stack at scalar i, so d <= i: every push is a free slot. *)
-fun match_one{w:nat | w <= SZ_MAX}{i:nat | i < w}{d:nat | d <= i}(
+fn match_one{w:nat | w <= SZ_MAX}{i:nat | i < w}{d:nat | d <= i}(
     work: !BidiWorkOf(w),
     stack: !arrayptr(Ix(w), w),
     depth: int(d),
     i: int(i)
-): [e:nat | e <= i + 1] int(e) = let
+):<!wrt> [e:nat | e <= i + 1] int(e) = let
     val kind = bidi_original_at(work, i)
 in
     if bidi_class_is_isolate(kind) then let
@@ -41,7 +41,7 @@ fun match_all{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w}{d:nat | d <= i} .<m>. (
     stack: !arrayptr(Ix(w), w),
     depth: int(d),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

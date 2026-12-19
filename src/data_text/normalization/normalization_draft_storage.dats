@@ -18,7 +18,7 @@ fn read_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     rows: !BufN(c),
     n: int(n),
     k: int(k)
-): @(bool, NormalizationRow) =
+):<!wrt> @(bool, NormalizationRow) =
     if k < 0 then
         @(false, normalization_default_row(0))
     else if k < n then
@@ -31,7 +31,7 @@ fn write_row{c,n:nat | 36 * n <= c; c <= SZ_MAX}{k:int}(
     n: int(n),
     k: int(k),
     row: NormalizationRow
-): bool =
+):<!wrt> bool =
     if k < 0 then
         false
     else if k < n then let
@@ -47,7 +47,7 @@ fn read_word{d,m:nat | 4 * m <= d; d <= SZ_MAX}{k:int}(
     maps: !BufN(d),
     m: int(m),
     k: int(k)
-): [v:int | v >= ~1] int(v) =
+):<> [v:int | v >= ~1] int(v) =
     if k < 0 then
         ~1
     else if k >= m then

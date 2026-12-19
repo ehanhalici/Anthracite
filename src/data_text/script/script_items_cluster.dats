@@ -6,7 +6,7 @@ fun scan{m,b,i:nat | m <= SZ_MAX; m + 1 <= b; i <= m} .<m-i>. (
     bounds: !BufN(b),
     m: int(m),
     index: int(i)
-): [j:int | i <= j; j <= m] @(bool, int(j)) =
+):<> [j:int | i <= j; j <= m] @(bool, int(j)) =
     if bufn_get(bounds, index) = 1 then
         @(true, index)
     else if index < m then
@@ -20,7 +20,7 @@ fun representative{m,n,i:nat | m <= SZ_MAX; i + n <= m} .<n>. (
     text: !ScalarTextOf(m),
     index: int(i),
     saved: ScriptSet
-): ScriptSet =
+):<1> ScriptSet =
     if left = 0 then
         saved
     else let
@@ -40,12 +40,12 @@ fun representative{m,n,i:nat | m <= SZ_MAX; i + n <= m} .<n>. (
         end
     end
 
-fun grouped{m,i,j:nat | m <= SZ_MAX; i < j; j <= m}(
+fn grouped{m,i,j:nat | m <= SZ_MAX; i < j; j <= m}(
     data: !ScriptData,
     text: !ScalarTextOf(m),
     start: int(i),
     finish: int(j)
-): ScriptSet =
+):<1> ScriptSet =
     representative(
         finish - start,
         data,
@@ -54,11 +54,11 @@ fun grouped{m,i,j:nat | m <= SZ_MAX; i < j; j <= m}(
         script_data_set(data, scalar_value_at(text, start))
     )
 
-fun probe{m,n,k,i:nat | i < m}(
+fn probe{m,n,k,i:nat | i < m}(
     w: !ScriptItemsWorkspace(m, n, k),
     m: int(m),
     start: int(i)
-): [j:int | i < j; j <= m] @(bool, int(j)) =
+):<> [j:int | i < j; j <= m] @(bool, int(j)) =
     case+ w of
     | @ScriptItemsWorkspace(output, bounds, stack, heads, candidates) => let
             val r = scan(bounds, m, start + 1)

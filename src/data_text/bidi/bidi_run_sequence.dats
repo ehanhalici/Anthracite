@@ -21,7 +21,7 @@ fun sequence_size{r:nat | r <= SZ_MAX}{k:nat | k < r}{t:nat | t <= r} .<r-k>. (
     cap: int(r),
     run: int(k),
     total: int(t)
-): [u:int | ~1 <= u; u <= r] int(u) = let
+):<!wrt> [u:int | ~1 <= u; u <= r] int(u) = let
     val start = bidi_run_start(runs, run)
     val finish = bidi_run_end(runs, run)
     val next = bidi_run_next(runs, run)
@@ -49,7 +49,7 @@ fun copy_run{r:nat | r <= SZ_MAX}{c,o,m,p:nat | c <= SZ_MAX; o + m <= c; p + m <
     output: !arrayptr(Ix(r), c),
     at: int(p),
     offset: int(o)
-): void =
+):<1> void =
     if m = 0 then
         ()
     else let
@@ -77,7 +77,7 @@ fun append_runs
     run: int(k),
     filled: int(f),
     total: int(t)
-): Appended(r, t) = let
+):<1> Appended(r, t) = let
     val start = bidi_run_start(runs, run)
     val finish = bidi_run_end(runs, run)
 in
@@ -99,13 +99,13 @@ in
     end
 end
 
-fun built{r:nat | r <= SZ_MAX}{c,t:nat | t <= c; c <= r}{i:nat | i < r}(
+fn built{r:nat | r <= SZ_MAX}{c,t:nat | t <= c; c <= r}{i:nat | i < r}(
     runs: !BidiRunsOf(r),
     indices: arrayptr(Ix(r), c),
     root: int(i),
     total: int(t),
     size: int(c)
-): BidiSequenceBuilt(r) = let
+):<1> BidiSequenceBuilt(r) = let
     val done = append_runs(runs, indices, root, 0, total)
     val last = done.last
 in

@@ -9,11 +9,11 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/normalization/normalization_types.sats"
 staload "data_text/normalization/normalization_engine.sats"
 
-fun decomposed(
+fn decomposed(
     data: !NormalizationData,
     text: !ScalarText,
     scope: DecompositionScope
-): NormalizationResult =
+):<1> NormalizationResult =
     case+ normalization_decompose(data, text, scope) of
     | ~ExpansionRejected(error) => CannotNormalize(error)
     | ~ExpandedText(expanded) =>
@@ -21,11 +21,11 @@ fun decomposed(
         | ~OrderRejected(error) => CannotNormalize(error)
         | ~OrderedText(ordered) => NormalizedText(normalization_finish(ordered))
 
-fun composed(
+fn composed(
     data: !NormalizationData,
     text: !ScalarText,
     scope: DecompositionScope
-): NormalizationResult =
+):<1> NormalizationResult =
     case+ normalization_decompose(data, text, scope) of
     | ~ExpansionRejected(error) => CannotNormalize(error)
     | ~ExpandedText(expanded) =>

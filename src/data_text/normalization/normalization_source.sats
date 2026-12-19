@@ -15,7 +15,7 @@ fun normalization_mapping_header{p,e:nat | p <= e}(
     source: !Buf,
     start: int(p),
     finish: int(e)
-): NormalizationMappingHeader(e)
+):<1> NormalizationMappingHeader(e)
 
 (* The draft as the source is read: n rows (9 words each) and m mapping words written so far,
    inside the capacities of the two growing columns (each at most SZ_MAX bytes), so the next
@@ -36,5 +36,5 @@ fun normalization_source_row{p,e:nat | p <= e; e <= SZ_MAX}(
     start: int(p),
     finish: int(e),
     columns: !DraftColumns
-): bool
-fun normalization_source(source: !Buf): NormalizationDraftLoad
+):<1> bool
+fun normalization_source(source: !Buf):<1> NormalizationDraftLoad

@@ -45,7 +45,7 @@ fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

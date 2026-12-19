@@ -19,7 +19,7 @@ fun emit
     index: int(k),
     place: int(w),
     left: int(n)
-): void =
+):<1> void =
     if left = 0 then
         ()
     else if index >= size then
@@ -41,7 +41,7 @@ fun copy_back{g,s,j,r,c:nat | j <= g; 13 * g <= r; s + g <= c; c <= ARABIC_MARKS
     room: !BufN(r),
     start: int(s),
     index: int(j)
-): void =
+):<!wrt> void =
     if index >= size then
         ()
     else let
@@ -59,7 +59,7 @@ fun copy_back{g,s,j,r,c:nat | j <= g; 13 * g <= r; s + g <= c; c <= ARABIC_MARKS
 (* Places the four roles one after the other: the role counts a, b, c, d add up to the group size,
    so every role begins where the previous one ends and ends within the group. Every scan selects
    exactly the bytes the counting pass wrote, so each role fills its own count. *)
-fun place
+fn place
     {g,s,a,b,c,d,r,e:nat | a + b + c + d == g; 13 * g <= r; s + g <= e; e <= ARABIC_MARKS_LIMIT}
 (
     size: int(g),
@@ -70,7 +70,7 @@ fun place
     above: int(b),
     shadda: int(c),
     other: int(d)
-): void = let
+):<1> void = let
     val () = emit(size, source, room, 0, start, 0, 0, below)
     val () = emit(size, source, room, 1, start, 0, below, above)
     val () = emit(size, source, room, 2, start, 0, below + above, shadda)
@@ -105,7 +105,7 @@ fun count_roles
     above: int(b),
     shadda: int(c),
     other: int(d)
-): void =
+):<1> void =
     if left = 0 then
         place(size, source, room, start, below, above, shadda, other)
     else let

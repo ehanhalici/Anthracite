@@ -1,10 +1,10 @@
 #include "data_text/script/script_items_internal.hats"
 
-fun finish{m,n,k:nat}(
+fn finish{m,n,k:nat}(
     w: ScriptItemsWorkspace(m, n, k),
     status: ScriptItemsStatus,
     count: [c:nat] int(c)
-): ScriptItemsRead = let
+):<1> ScriptItemsRead = let
     val+ ~ScriptItemsWorkspace(output, bounds, stack, heads, candidates) = w
     val () = bufn_free(bounds)
     and () = bufn_free(stack)
@@ -21,7 +21,7 @@ in
 end
 
 (* A column of at least bytes bytes (never smaller than 1), a size like its request. *)
-fn column{b:nat | b <= SZ_MAX}(bytes: int(b)): [c:pos | b <= c; c <= SZ_MAX] BufN(c) =
+fn column{b:nat | b <= SZ_MAX}(bytes: int(b)):<1> [c:pos | b <= c; c <= SZ_MAX] BufN(c) =
     if bytes > 0 then
         bufn_make(bytes)
     else
@@ -29,9 +29,7 @@ fn column{b:nat | b <= SZ_MAX}(bytes: int(b)): [c:pos | b <= c; c <= SZ_MAX] Buf
 
 (* m scalars, n bracket rows, k candidate slots, all inside the allocation limit (checked once in
    script_items_budget): every column is a size. *)
-fun workspace
-    {m,n,k,c,b:nat | 17 * m + 4 * n + 4 * k <= SCRIPT_ITEMS_LIMIT; 12 * n <= c; m + 1 <= b}
-(
+fn workspace{m,n,k,c,b:nat | 17 * m + 4 * n + 4 * k <= SCRIPT_ITEMS_LIMIT; 12 * n <= c; m + 1 <= b}(
     data: !ScriptData,
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
@@ -41,7 +39,7 @@ fun workspace
     k: int(k),
     bounds: BufN(b),
     remaining: &Nat >> Nat
-): ScriptItemsRead = let
+):<1> ScriptItemsRead = let
     val output = column(4 * m)
     val stack = column(12 * m)
     val heads = column(4 * total)
@@ -53,7 +51,7 @@ in
     finish(w, status, m)
 end
 
-fun allocated{m,n,k,c:nat | 17 * m + 4 * n + 4 * k <= SCRIPT_ITEMS_LIMIT; 12 * n <= c}(
+fn allocated{m,n,k,c:nat | 17 * m + 4 * n + 4 * k <= SCRIPT_ITEMS_LIMIT; 12 * n <= c}(
     data: !ScriptData,
     db: !UnicodeDb,
     bidi: !PropertyMap(2),
@@ -63,12 +61,12 @@ fun allocated{m,n,k,c:nat | 17 * m + 4 * n + 4 * k <= SCRIPT_ITEMS_LIMIT; 12 * n
     m: int(m),
     k: int(k),
     remaining: &Nat >> Nat
-): ScriptItemsRead =
+):<1> ScriptItemsRead =
     workspace(data, bidi, text, rows, total, m, k, grapheme_boundaries(db, text), remaining)
 
 (* The fixed words (one, the bracket heads and the candidates) and 17 bytes per scalar (output
    and stack words, a boundary byte) must fit the allocation limit. *)
-fun checked{m,n,c,k:nat | 12 * n <= c; 4 * n <= SCRIPT_ITEMS_LIMIT; 4 * k <= SCRIPT_ITEMS_LIMIT}(
+fn checked{m,n,c,k:nat | 12 * n <= c; 4 * n <= SCRIPT_ITEMS_LIMIT; 4 * k <= SCRIPT_ITEMS_LIMIT}(
     data: !ScriptData,
     db: !UnicodeDb,
     bidi: !PropertyMap(2),
@@ -77,7 +75,7 @@ fun checked{m,n,c,k:nat | 12 * n <= c; 4 * n <= SCRIPT_ITEMS_LIMIT; 4 * k <= SCR
     total: int(n),
     capacity: int(k),
     remaining: &Nat >> Nat
-): ScriptItemsRead = let
+):<1> ScriptItemsRead = let
     val count = scalar_count(text)
     val fixed = 1 + 4 * total + 4 * capacity
 in
@@ -89,14 +87,14 @@ in
         allocated(data, db, bidi, text, rows, total, count, capacity, remaining)
 end
 
-fun bounded{m:nat}(
+fn bounded{m:nat}(
     data: !ScriptData,
     db: !UnicodeDb,
     bidi: !PropertyMap(2),
     text: !ScalarTextOf(m),
     brackets: !BidiBrackets,
     remaining: &Nat >> Nat
-): ScriptItemsRead = let
+):<1> ScriptItemsRead = let
     val capacity = script_data_capacity(data)
     val+ BidiBrackets(rows, total) = brackets
 in

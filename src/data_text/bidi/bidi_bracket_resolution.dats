@@ -25,7 +25,7 @@ fun enclosed{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     state: EnclosedDirections
-): EnclosedDirections =
+):<> EnclosedDirections =
     if m = 0 then
         state
     else let
@@ -42,7 +42,7 @@ fun preceding{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<i>. (
     i: int(i),
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w)
-): BidiClass =
+):<> BidiClass =
     if i = 0 then
         bidi_sequence_sos(seq)
     else let
@@ -54,12 +54,12 @@ fun preceding{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<i>. (
             preceding(i - 1, work, seq)
     end
 
-fun pair_direction{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
+fn pair_direction{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     opening: int(o),
     closing: int(c)
-): BidiClass = let
+):<> BidiClass = let
     val directions =
         enclosed(closing - opening - 1, work, seq, opening + 1, @{left = false, right = false})
     val embedding = bidi_level_direction(bidi_sequence_level(seq))
@@ -83,7 +83,7 @@ fun marks{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     direction: BidiClass
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let
@@ -98,23 +98,23 @@ fun marks{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
         end
     end
 
-fun set_bracket{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
+fn set_bracket{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     direction: BidiClass
-): void = let
+):<!wrt> void = let
     val () = bidi_sequence_set(work, seq, i, direction)
 in
     marks(bidi_sequence_count(seq) - (i + 1), work, seq, i + 1, direction)
 end
 
-fun resolve_pair{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
+fn resolve_pair{s:nat | s <= SZ_MAX}{w:nat}{o,c:nat | o < c; c < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     opening: int(o),
     closing: int(c)
-): void = let
+):<!wrt> void = let
     val direction = pair_direction(work, seq, opening, closing)
 in
     if not(bidi_class_is_strong(direction)) then
@@ -134,7 +134,7 @@ fun resolve{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     pairs: !arrayptr(PosOf(s), s),
     i: int(i)
-): bool =
+):<!wrt> bool =
     if m = 0 then
         true
     else let

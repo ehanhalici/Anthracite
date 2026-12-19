@@ -14,32 +14,32 @@ staload "data_text/utf8/utf8.sats"
 staload "data_text/unicode/unicode_property.sats"
 staload "data_text/unicode/unicode_db.sats"
 
-fun normalized_token(t: LineToken): LineToken =
+fn normalized_token(t: LineToken):<> LineToken =
     if line_is_combining(t.kind) then
         line_unbound_mark(t)
     else
         t
 
 (* count tokens are written, count <= i < cap: the slot at count is free; scalar i is its source. *)
-fun append{cap,k,i:nat | 4 * cap <= SZ_MAX; k < cap; i < cap}(
+fn append{cap,k,i:nat | 4 * cap <= SZ_MAX; k < cap; i < cap}(
     tokens: !LineTokensOf(cap),
     t: LineToken,
     count: int(k),
     i: int(i)
-): @(int(k + 1), LineClass) = let
+):<1> @(int(k + 1), LineClass) = let
     val token = normalized_token(t)
     val () = line_tokens_put(tokens, count, token, i)
 in
     @(count + 1, token.kind)
 end
 
-fun consume{cap,k,i:nat | 4 * cap <= SZ_MAX; k <= i; i < cap}(
+fn consume{cap,k,i:nat | 4 * cap <= SZ_MAX; k <= i; i < cap}(
     tokens: !LineTokensOf(cap),
     t: LineToken,
     count: int(k),
     i: int(i),
     previous: LineClass
-): [m:nat | m <= k + 1] @(int(m), LineClass) =
+):<1> [m:nat | m <= k + 1] @(int(m), LineClass) =
     if not(line_is_combining(t.kind) andalso line_accepts_marks(previous)) then
         append(tokens, t, count, i)
     else if count >= 1 then let
@@ -60,7 +60,7 @@ fun build{cap,i,k:nat | 4 * cap <= SZ_MAX; i <= cap; k <= i} .<cap-i>. (
     n: int(cap),
     count: int(k),
     previous: LineClass
-): [m:nat | m <= cap] int(m) =
+):<1> [m:nat | m <= cap] int(m) =
     if i >= n then
         count
     else let

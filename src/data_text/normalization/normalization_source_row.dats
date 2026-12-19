@@ -16,7 +16,7 @@ staload "data_text/normalization/normalization_row.sats"
 
 (* Append one mapping word: the column grows to hold word m (4 * m + 4 bytes; 4 * m is within the
    old capacity, so the request fits an int), and the store is proven. *)
-fn append_word(columns: !DraftColumns, cp: int): void =
+fn append_word(columns: !DraftColumns, cp: int):<1> void =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val () = bufn_reserve(maps, 4 * m + 4)
@@ -27,7 +27,7 @@ fn append_word(columns: !DraftColumns, cp: int): void =
         end
 
 (* The words appended so far. *)
-fn mapping_total(columns: !DraftColumns): [m:nat | m <= SZ_MAX] int(m) =
+fn mapping_total(columns: !DraftColumns):<> [m:nat | m <= SZ_MAX] int(m) =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val total = m
@@ -37,7 +37,7 @@ fn mapping_total(columns: !DraftColumns): [m:nat | m <= SZ_MAX] int(m) =
         end
 
 (* True iff cp follows the scalar of the last row (any cp follows no row). *)
-fn after_last(columns: !DraftColumns, cp: int): bool =
+fn after_last(columns: !DraftColumns, cp: int):<> bool =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val ordered = (
@@ -52,7 +52,7 @@ fn after_last(columns: !DraftColumns, cp: int): bool =
         end
 
 (* Append one row: the column grows to hold row n (36 * n + 36 bytes). *)
-fn append_row(columns: !DraftColumns, row: NormalizationRow): void =
+fn append_row(columns: !DraftColumns, row: NormalizationRow):<1> void =
     case+ columns of
     | @DraftColumns(rows, maps, n, m) => let
             val () = bufn_reserve(rows, 36 * n + 36)
@@ -69,7 +69,7 @@ fun mapping_values{len,p:nat | p <= len} .<len-p>. (
     source: !Buf,
     p: int(p),
     columns: !DraftColumns
-): bool =
+):<1> bool =
     if p >= len then
         true
     else let
@@ -88,7 +88,7 @@ fun mapping_values{len,p:nat | p <= len} .<len-p>. (
 
 (* A row with no combining class and no mapping keeps nothing; any other row must follow the
    previous one in scalar order and lie outside the Hangul syllables (computed, never stored). *)
-fn store_row(columns: !DraftColumns, row: NormalizationRow): bool =
+fn store_row(columns: !DraftColumns, row: NormalizationRow):<1> bool =
     if row.ccc = 0 andalso not(normalization_has_mapping(row.kind)) then
         true
     else if not(normalization_scalar_valid(row.cp)) then
@@ -114,7 +114,7 @@ fn emit_mapping{p,e:nat | p <= e}(
     ccc: NormCcc,
     start: int(p),
     finish: int(e)
-): bool = let
+):<1> bool = let
     val header = normalization_mapping_header(source, start, finish)
     val offset = mapping_total(columns)
 in

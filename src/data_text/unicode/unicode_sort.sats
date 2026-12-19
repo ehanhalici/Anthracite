@@ -11,7 +11,7 @@ fun unicode_rows_sort{n:nat}{c,w,k:nat | 1 <= w; w <= 4; k < w; 4 * (c * w) <= n
     count: int(c),
     width: int(w),
     key_column: int(k)
-): bool
+):<1> bool
 (* Stable full-word ordering for nonnegative signed 32-bit serialization keys;
    the same table rules and result. *)
 fun word_rows_sort{n:nat}{c,w,k:nat | 1 <= w; w <= 4; k < w; 4 * (c * w) <= n}(
@@ -19,4 +19,4 @@ fun word_rows_sort{n:nat}{c,w,k:nat | 1 <= w; w <= 4; k < w; 4 * (c * w) <= n}(
     count: int(c),
     width: int(w),
     key_column: int(k)
-): bool
+):<1> bool

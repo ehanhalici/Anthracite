@@ -44,14 +44,14 @@ typedef WordStep = @{
     state = WordState
 }
 
-fun word_kind_of(code: int): WordKind
+fun word_kind_of(code: int):<> WordKind
 fun word_kind_code(kind: WordKind):<> [c:int | c >= ~1; c <= 18] int(c)
-fun word_initial(): WordState
+fun word_initial():<> WordState
 fun word_step(
     map: !PropertyMap(1),
     emoji: !UnicodeDb,
     state: WordState,
     cp: int,
     following: WordKind
-): WordStep
-fun word_boundaries(map: !PropertyMap(1), emoji: !UnicodeDb, text: !ScalarText): Buf
+):<1> WordStep
+fun word_boundaries(map: !PropertyMap(1), emoji: !UnicodeDb, text: !ScalarText):<1> Buf

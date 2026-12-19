@@ -20,7 +20,7 @@ fun paragraph_end{c,i:nat | i < c; c <= SZ_MAX} .<c-i>. (
     map: !PropertyMap(2),
     text: !ScalarTextOf(c),
     i: int(i)
-): [j:int | i < j; j <= c] int(j) = let
+):<1> [j:int | i < j; j <= c] int(j) = let
     val cp = scalar_value_at(text, i)
     val kind = bidi_class_of(property_value(map, cp))
     val following = i + 1
@@ -48,7 +48,7 @@ fun store_paragraph{k:nat | k <= SZ_MAX}{s,w:nat | s + w <= k}{m,i:nat | i + m <
     i: int(i),
     finish: int,
     base: int
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let
@@ -60,7 +60,7 @@ fun store_paragraph{k:nat | k <= SZ_MAX}{s,w:nat | s + w <= k}{m,i:nat | i + m <
 (* The end of the paragraph that starts at i, or ~1 when the paragraph was rejected. *)
 typedef Built(i:int,c:int) = [j:int | j == ~1 || (i < j && j <= c)] int(j)
 
-fun resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
+fn resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
     document: !BidiDocumentOf(c),
     text: !ScalarTextOf(c),
     brackets: !BidiBrackets,
@@ -68,7 +68,7 @@ fun resolved_paragraph{c,i,f:nat | i < f; f <= c; c <= SZ_MAX}(
     work: BidiWorkOf(f - i),
     start: int(i),
     finish: int(f)
-): Built(i, c) = let
+):<1> Built(i, c) = let
     val resolution = bidi_resolve(work, text, brackets, direction)
     val sound = bidi_links_sound(resolution.links)
     val () =
@@ -81,7 +81,7 @@ in
     if sound then finish else ~1
 end
 
-fun build_paragraph{c,i:nat | i < c; c <= SZ_MAX}(
+fn build_paragraph{c,i:nat | i < c; c <= SZ_MAX}(
     document: !BidiDocumentOf(c),
     map: !PropertyMap(2),
     text: !ScalarTextOf(c),
@@ -89,7 +89,7 @@ fun build_paragraph{c,i:nat | i < c; c <= SZ_MAX}(
     direction: ParagraphDirection,
     c: int(c),
     start: int(i)
-): Built(i, c) = let
+):<1> Built(i, c) = let
     val finish = paragraph_end(c, map, text, start)
 in
     resolved_paragraph(
@@ -111,7 +111,7 @@ fun build_all{c,i:nat | i <= c; c <= SZ_MAX} .<c-i>. (
     direction: ParagraphDirection,
     c: int(c),
     start: int(i)
-): bool =
+):<1> bool =
     if start >= c then
         true
     else let

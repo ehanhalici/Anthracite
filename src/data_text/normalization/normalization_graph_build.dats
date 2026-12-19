@@ -17,7 +17,7 @@ fn mapping_edge{p,k:int}(
     graph: !NormalizationGraph,
     parent: int(p),
     mapped: int(k)
-): void = let
+):<1> void = let
     val cp = normalization_draft_mapping(draft, mapped)
     val child = normalization_draft_find(draft, cp)
 in
@@ -39,7 +39,7 @@ fun edges{p,k,f:nat | k <= f} .<f-k>. (
     parent: int(p),
     mapped: int(k),
     finish: int(f)
-): void =
+):<1> void =
     if mapped >= finish then
         ()
     else let
@@ -50,7 +50,11 @@ fun edges{p,k,f:nat | k <= f} .<f-k>. (
 
 (* The row's mapping words [offset, offset + count) are its edges (a word outside the mappings sets
    the draft's invalid flag); a row with no unfinished child is final and queued. *)
-fun build_row{i:nat}(draft: !NormalizationDraft, graph: !NormalizationGraph, i: int(i)): void = let
+fn build_row{i:nat}(
+    draft: !NormalizationDraft,
+    graph: !NormalizationGraph,
+    i: int(i)
+):<1> void = let
     val row = normalization_draft_row(draft, i)
     val () = normalization_draft_update(draft, i, normalization_graph_initial(row))
     val offset = row.offset
@@ -72,7 +76,7 @@ fun build{n,i:nat | i <= n; 36 * n <= SZ_MAX} .<n-i>. (
     draft: !NormalizationDraft,
     graph: !NormalizationGraph,
     i: int(i)
-): void =
+):<1> void =
     if i >= n then
         ()
     else let
@@ -86,7 +90,7 @@ fn propagate_edge{k:int}(
     graph: !NormalizationGraph,
     edge: int(k),
     value: NormalizationRow
-): void = let
+):<1> void = let
     val parent = norm_graph_target(graph, edge)
     val row = normalization_draft_row(draft, parent)
     val next = normalization_graph_accumulate(row, value)
@@ -111,7 +115,7 @@ fun propagate{n:nat}{k:int} .<n>. (
     graph: !NormalizationGraph,
     edge: int(k),
     value: NormalizationRow
-): bool =
+):<1> bool =
     if edge < 0 then
         true
     else if n = 0 then
@@ -127,7 +131,7 @@ fun queue{n:nat} .<n>. (
     n: int(n),
     draft: !NormalizationDraft,
     graph: !NormalizationGraph
-): bool = let
+):<1> bool = let
     val node = norm_graph_pop(graph)
 in
     if node < 0 then
@@ -150,7 +154,7 @@ fun lengths_valid{n,i:nat | i <= n; 36 * n <= SZ_MAX} .<n-i>. (
     n: int(n),
     draft: !NormalizationDraft,
     i: int(i)
-): bool =
+):<1> bool =
     if i >= n then
         true
     else let

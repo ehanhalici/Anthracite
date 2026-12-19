@@ -7,7 +7,7 @@
 staload "airlock.sats"
 #include "foundation/checked_ix.hats"
 
-fn text_nat_of(site: string, x: int): [r:nat] int(r) = let
+fn text_nat_of(site: string, x: int):<1> [r:nat] int(r) = let
     val i = int_of_llint(llint_of_any_int(x))
 in
     if i >= 0 then

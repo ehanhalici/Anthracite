@@ -19,28 +19,28 @@ datavtype BidiSequenceOf(n:int,w:int) =
 vtypedef BidiSequence = [n,w:nat] BidiSequenceOf(n, w)
 
 (* Only the active logical indices of one isolating run sequence. *)
-fun bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n, w)): [n <= SZ_MAX] int(n)
+fn bidi_sequence_count{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> [n <= SZ_MAX] int(n)
 (* The scalar position stored at slot i < n, already a position of the work. *)
-fun bidi_sequence_index{w,n:nat}{i:nat | i < n}(seq: !BidiSequenceOf(n, w), i: int(i)): Ix(w)
-fun bidi_sequence_sos{w,n:nat}(seq: !BidiSequenceOf(n, w)): BidiClass
-fun bidi_sequence_eos{w,n:nat}(seq: !BidiSequenceOf(n, w)): BidiClass
-fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n, w)): BidiLevel
+fun bidi_sequence_index{w,n:nat}{i:nat | i < n}(seq: !BidiSequenceOf(n, w), i: int(i)):<> Ix(w)
+fun bidi_sequence_sos{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiClass
+fun bidi_sequence_eos{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiClass
+fun bidi_sequence_level{w,n:nat}(seq: !BidiSequenceOf(n, w)):<> BidiLevel
 fun bidi_sequence_class{w,n:nat}{i:nat | i < n}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(n, w),
     i: int(i)
-): BidiClass
+):<> BidiClass
 fun bidi_sequence_set{w,n:nat}{i:nat | i < n}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(n, w),
     i: int(i),
     kind: BidiClass
-): void
-fun bidi_sequence_dispose(seq: BidiSequence): void
+):<!wrt> void
+fun bidi_sequence_dispose(seq: BidiSequence):<1> void
 fun bidi_sequence_fill{w,n:nat}{a,b:nat | a <= b; b <= n}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(n, w),
     start: int(a),
     finish: int(b),
     kind: BidiClass
-): void
+):<1> void

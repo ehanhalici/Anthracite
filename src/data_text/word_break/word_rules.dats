@@ -6,7 +6,7 @@ staload "data_text/word_break/word_types.sats"
 staload "data_text/word_break/word_predicates.sats"
 staload "data_text/word_break/word_rules.sats"
 
-fun word_regional_is_odd(parity: WordRegionalParity): bool =
+fn word_regional_is_odd(parity: WordRegionalParity):<> bool =
     case+ parity of
     | WordRegionalEven() => false
     | WordRegionalOdd() => true

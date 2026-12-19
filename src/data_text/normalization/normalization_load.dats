@@ -12,20 +12,20 @@ staload "data_text/normalization/normalization_errors.sats"
 staload "data_text/normalization/normalization_load.sats"
 staload "data_text/normalization/normalization_data.sats"
 
-fn reject{c:nat}(bytes: BufN(c), error: NormalizationError): NormalizationLoad = let
+fn reject{c:nat}(bytes: BufN(c), error: NormalizationError):<1> NormalizationLoad = let
     val () = bufn_free(bytes)
 in
     NormalizationRejected(error)
 end
 
-fn rejected(data: NormalizationData, error: NormalizationError): NormalizationLoad = let
+fn rejected(data: NormalizationData, error: NormalizationError):<1> NormalizationLoad = let
     val () = normalization_dispose(data)
 in
     NormalizationRejected(error)
 end
 
 (* The opened table: its rows and mapping words (NormRanges), then its graph and pairs (NormGraph). *)
-fn checked(data: NormalizationData): NormalizationLoad =
+fn checked(data: NormalizationData):<1> NormalizationLoad =
     if not(normalization_structure_valid(data)) then
         rejected(data, NormRanges())
     else if not(normalization_graph_valid(data)) then
@@ -35,7 +35,7 @@ fn checked(data: NormalizationData): NormalizationLoad =
     else
         NormalizationLoaded(data)
 
-fn opened(bytes: Buf, header: NormalizationHeader): NormalizationLoad =
+fn opened(bytes: Buf, header: NormalizationHeader):<1> NormalizationLoad =
     case+ normalization_data_open(bytes, header) of
     | ~NormalizationRejected(error) => NormalizationRejected(error)
     | ~NormalizationLoaded(data) => checked(data)

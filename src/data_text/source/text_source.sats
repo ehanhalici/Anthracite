@@ -7,7 +7,7 @@ datavtype TextFileResult =
       TextFile of Buf
     | TextFileError of int
 
-fun text_file_free(r: TextFileResult): void
+fun text_file_free(r: TextFileResult):<1> void
 
 (* Every scan below reads the range [p, endpos] of a caller's line: the start is a natural at most
    the end, so a scan has no rejected input, and its result lies in the same range. The static span
@@ -15,31 +15,31 @@ fun text_file_free(r: TextFileResult): void
    (buf_peek), which matches no value, blank or digit. *)
 
 (* The line end at or after p: the next LF, else endpos. *)
-fun text_line_span{len,p:nat | p <= len}(
+fn text_line_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),
     endpos: int(len)
-): [f:int | p <= f; f <= len] int(f)
+):<1> [f:int | p <= f; f <= len] int(f)
 (* The first position in [p, endpos) holding value, else endpos. *)
-fun text_find_span{len,p:nat | p <= len}(
+fn text_find_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),
     endpos: int(len),
     value: int
-): [q:int | p <= q; q <= len] int(q)
+):<1> [q:int | p <= q; q <= len] int(q)
 (* The first position at or after p that is not blank (space, tab, CR), else endpos. *)
-fun text_skip_span{len,p:nat | p <= len}(
+fn text_skip_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),
     endpos: int(len)
-): [q:int | p <= q; q <= len] int(q)
+):<1> [q:int | p <= q; q <= len] int(q)
 (* Hex scalar value and the position after it, both within [p, endpos]; no digit gives 0 at p, a
    value past 2^31 - 1 gives ~1. *)
-fun text_hex_span{len,p:nat | p <= len}(
+fn text_hex_span{len,p:nat | p <= len}(
     b: !Buf,
     p: int(p),
     endpos: int(len)
-): [q:int | p <= q; q <= len] @([r:int | r + 1 >= 0] int(r), int(q))
+):<1> [q:int | p <= q; q <= len] @([r:int | r + 1 >= 0] int(r), int(q))
 (* True iff the bytes at start are the whole token, inside [start, endpos], and the token ends
    at endpos or before a delimiter (blank, '#', ';'). *)
 fun text_token_is{len,p:nat | p <= len}(
@@ -47,4 +47,4 @@ fun text_token_is{len,p:nat | p <= len}(
     start: int(p),
     endpos: int(len),
     token: string
-): bool
+):<1> bool

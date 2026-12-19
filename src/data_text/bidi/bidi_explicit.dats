@@ -11,10 +11,10 @@ staload "data_text/bidi/bidi_status.sats"
 staload "data_text/bidi/bidi_event.sats"
 
 (* The end of the isolate opened at i: its matching PDI, or the paragraph end. *)
-fun isolate_end{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn isolate_end{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i)
-): [f:nat | f <= w] int(f) = let
+):<!wrt> [f:nat | f <= w] int(f) = let
     val matching = bidi_match_at(work, i)
 in
     if matching < 0 then
@@ -23,10 +23,10 @@ in
         matching
 end
 
-fun isolate_direction{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn isolate_direction{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     i: int(i)
-): EmbeddingDirection = let
+):<1> EmbeddingDirection = let
     val level = bidi_first_strong_level(work, i + 1, isolate_end(work, i))
 in
     if ieq(level, 0) then
@@ -35,18 +35,18 @@ in
         EmbedRight()
 end
 
-fun apply_override{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn apply_override{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     status: &BidiStatus >> _,
     i: int(i)
-): void = bidi_set_class_at(work, i, bidi_override_class(status, bidi_original_at(work, i)))
+):<1> void = bidi_set_class_at(work, i, bidi_override_class(status, bidi_original_at(work, i)))
 
-fun close_isolate{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn close_isolate{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i)
-): EmbeddingCountsOf(i + 1) = let
+):<1> EmbeddingCountsOf(i + 1) = let
     val next = bidi_pop_isolate{i}(status, counts)
     val () = bidi_set_level_at(work, i, bidi_status_level(status))
     val () = apply_override(work, status, i)
@@ -54,13 +54,13 @@ in
     next
 end
 
-fun explicit_command{w:nat | w <= SZ_MAX}{i:nat | i < w}(
+fn explicit_command{w:nat | w <= SZ_MAX}{i:nat | i < w}(
     work: !BidiWorkOf(w),
     status: &BidiStatus >> _,
     counts: EmbeddingCountsOf(i),
     i: int(i),
     base: int
-): EmbeddingCountsOf(i + 1) =
+):<1> EmbeddingCountsOf(i + 1) =
     case+ bidi_event_of(bidi_original_at(work, i)) of
     | EmbedL() => bidi_push_embedding{i}(status, counts, EmbedLeft(), OverrideNone())
     | EmbedR() => bidi_push_embedding{i}(status, counts, EmbedRight(), OverrideNone())
@@ -102,7 +102,7 @@ fun apply_all{w:nat | w <= SZ_MAX}{m,i:nat | i + m <= w} .<m>. (
     counts: EmbeddingCountsOf(i),
     i: int(i),
     base: BidiBase
-): void =
+):<1> void =
     if m = 0 then
         ()
     else let

@@ -103,7 +103,7 @@ fun ranges_load
     firsts: !Scalars(lf, n),
     lasts: !Scalars(ll, n),
     values: !Values(lv, n)
-): bool =
+):<!wrt> bool =
     if r >= count then
         expected = UNICODE_SCALAR_LIMIT
     else let
@@ -175,7 +175,7 @@ fn columns_free{n:nat}{lf,ll,lv:addr}(
     lasts: Scalars(ll, n),
     values: Values(lv, n),
     count: int(n)
-): void = let
+):<1> void = let
     val () = mem_array_free<PropertyScalar>(firsts, g1int2uint_int_size(count))
     val () = mem_array_free<PropertyScalar>(lasts, g1int2uint_int_size(count))
 in
@@ -186,7 +186,7 @@ fn table{kind:int}{c,n:nat | c <= SZ_MAX; 16 + 12 * n <= c; 0 < n}(
     raw: !BufN(c),
     domain: PropertyDomain(kind),
     count: int(n)
-): PropertyLoad(kind) = let
+):<1> PropertyLoad(kind) = let
     val size = g1int2uint_int_size(count)
     val firsts = mem_array_make_elt<PropertyScalar>(size, 0)
     val lasts = mem_array_make_elt<PropertyScalar>(size, 0)
@@ -214,7 +214,7 @@ fn parsed{kind:int}{c,m:nat | c <= SZ_MAX; m <= c}(
     raw: !BufN(c),
     length: int(m),
     domain: PropertyDomain(kind)
-): PropertyLoad(kind) =
+):<1> PropertyLoad(kind) =
     if length < 16 then
         reject_map(PropertyHeader())
     else let
@@ -258,7 +258,7 @@ fn search{n:nat | n <= SZ_MAX}{lf,ll,lv:addr}(
     values: !Values(lv, n),
     cp: int,
     count: int(n)
-):<> PropertyStored = let
+):<1> PropertyStored = let
     stadef fit = lam (k: int) => ROWS_HELD(k, n)
 
     implement bsearch_rows$order<Scalars(lf,n),Scalars(ll,n)><fit> {m,i}(
@@ -300,7 +300,7 @@ end
 fun dense_match{kind:int}{s:nat | s <= UNICODE_DENSE_SCALARS} .<UNICODE_DENSE_SCALARS-s>. (
     map: !PropertyMap(kind),
     scalar: int(s)
-):<> bool =
+):<1> bool =
     if scalar < UNICODE_DENSE_SCALARS then let
         val+ PropertyMap(firsts, lasts, values, dense, count) = map
     in

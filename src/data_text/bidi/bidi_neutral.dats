@@ -15,7 +15,7 @@ fun neutral_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     i: int(i)
-): [j:int | i <= j; j <= s] int(j) =
+):<> [j:int | i <= j; j <= s] int(j) =
     if i >= bidi_sequence_count(seq) then
         i
     else if not(bidi_is_neutral(bidi_sequence_class(work, seq, i))) then
@@ -24,12 +24,12 @@ fun neutral_end{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
         neutral_end(work, seq, i + 1)
 
 (* start is neutral: the group ends strictly after it. *)
-fun resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
+fn resolve_group{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i < s}(
     work: !BidiWorkOf(w),
     seq: !BidiSequenceOf(s, w),
     start: int(i),
     left: BidiClass
-): [j:int | i < j; j <= s] int(j) = let
+):<1> [j:int | i < j; j <= s] int(j) = let
     val finish = neutral_end(work, seq, start + 1)
     val after =
         if finish >= bidi_sequence_count(seq) then
@@ -52,7 +52,7 @@ fun resolve{s:nat | s <= SZ_MAX}{w:nat}{i:nat | i <= s} .<s-i>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     left: BidiClass
-): void =
+):<1> void =
     if i >= bidi_sequence_count(seq) then
         ()
     else if bidi_is_neutral(bidi_sequence_class(work, seq, i)) then let

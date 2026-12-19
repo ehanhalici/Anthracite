@@ -17,7 +17,7 @@ fun latin{s:nat | s <= SZ_MAX}{w:nat}{m,i:nat | i + m <= s} .<m>. (
     seq: !BidiSequenceOf(s, w),
     i: int(i),
     strong: BidiClass
-): void =
+):<!wrt> void =
     if m = 0 then
         ()
     else let

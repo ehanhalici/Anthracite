@@ -61,10 +61,13 @@ fun property_serialized_value_valid{kind:int}{v:int}(
     domain: PropertyDomain(kind),
     value: int(v)
 ):<> bool
-fun property_load{kind:int}(input: TextFileResult, domain: PropertyDomain(kind)): PropertyLoad(kind)
-fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)): PropertyLoad(kind)
+fun property_load{kind:int}(
+    input: TextFileResult,
+    domain: PropertyDomain(kind)
+):<1> PropertyLoad(kind)
+fun property_parse{kind:int}(bytes: Buf, domain: PropertyDomain(kind)):<1> PropertyLoad(kind)
 (* The stored value of cp (0 for a scalar in no range). *)
-fun property_value{kind:int}(map: !PropertyMap(kind), cp: int):<> PropertyStored
+fun property_value{kind:int}(map: !PropertyMap(kind), cp: int):<1> PropertyStored
 (* Contract check: dense entries equal the binary search for every dense scalar. *)
-fun property_dense_match{kind:int}(map: !PropertyMap(kind)):<> bool
-fun property_dispose{kind:int}(map: PropertyMap(kind)): void
+fun property_dense_match{kind:int}(map: !PropertyMap(kind)):<1> bool
+fun property_dispose{kind:int}(map: PropertyMap(kind)):<1> void

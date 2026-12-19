@@ -91,13 +91,7 @@ fun window_orders{a,b:nat}(
     first: int,
     count: int
 ): bool =
-    case+ bidi_document_line(
-        old_bidi,
-        map,
-        old,
-        airlock_int(first),
-        airlock_int(first + count)
-    ) of
+    case+ bidi_document_line(old_bidi, map, old, airlock_int(first), airlock_int(first + count)) of
     | ~LineRejected() => false
     | ~LineOrdered(whole_order) => let
             val ok = window_orders_local(whole_order, bidi, text, map, first, count)

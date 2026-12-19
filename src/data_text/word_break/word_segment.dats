@@ -17,7 +17,7 @@ fun next_index{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
     text: !ScalarTextOf(n),
     i: int(i),
     n: int(n)
-): [j:int | i <= j; j <= n] int(j) =
+):<1> [j:int | i <= j; j <= n] int(j) =
     if i >= n then
         n
     else let
@@ -29,12 +29,12 @@ fun next_index{n,i:nat | i <= n; n <= SZ_MAX} .<n-i>. (
             i
     end
 
-fun future{n,i:nat | i <= n; n <= SZ_MAX}(
+fn future{n,i:nat | i <= n; n <= SZ_MAX}(
     map: !PropertyMap(1),
     text: !ScalarTextOf(n),
     i: int(i),
     n: int(n)
-): WordKind = let
+):<1> WordKind = let
     val index = next_index(map, text, i, n)
 in
     if index >= n then
@@ -52,7 +52,7 @@ fun segment{n,i,c:nat | i <= n; n < c; n <= SZ_MAX} .<n-i>. (
     n: int(n),
     state: WordState,
     output: !BufN(c)
-): void =
+):<1> void =
     if i >= n then
         bufn_set(output, n, 1)
     else let

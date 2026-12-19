@@ -15,7 +15,7 @@ fun span_end{c,t,s,i:nat | t <= c; s < i; i <= t; t <= NORMALIZATION_TEXT_BOUND}
     i: int(i),
     previous: int,
     ordered: bool
-): [f:nat | s < f; f <= t] @(int(f), bool) =
+):<1> [f:nat | s < f; f <= t] @(int(f), bool) =
     if i >= t then
         @(i, ordered)
     else let
@@ -34,7 +34,7 @@ fun needed{c,t,s:nat | t <= c; s <= t; t <= NORMALIZATION_TEXT_BOUND} .<t-s>. (
     classes: !BufN(c),
     t: int(t),
     s: int(s)
-): bool =
+):<1> bool =
     if s >= t then
         false
     else let

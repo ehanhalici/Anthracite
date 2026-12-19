@@ -12,7 +12,7 @@ staload "data_text/bidi/bidi_types.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 
 (* The mirror of cp, cp itself when it has none: the rows (cp, mirror) are sorted by cp. *)
-fun search{c,n:nat | 8 * n <= c; c <= SZ_MAX}(rows: !BufN(c), count: int(n), cp: int): int = let
+fn search{c,n:nat | 8 * n <= c; c <= SZ_MAX}(rows: !BufN(c), count: int(n), cp: int):<1> int = let
     stadef fit = lam (k: int) => ROWS_HELD(8 * k, c)
 
     implement bsearch_rows$order<BufN(c),int(n)><fit> {m,i}(pf | rows, held, i, x) = let
@@ -30,7 +30,7 @@ in
 end
 
 (* cp is a plain int on the face (its callers read it untyped), so the result is read once. *)
-fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel): int =
+fn mirrored(data: !BidiMirrors, cp: int, level: BidiLevel):<1> int =
     if level % 2 = 0 then
         cp
     else let

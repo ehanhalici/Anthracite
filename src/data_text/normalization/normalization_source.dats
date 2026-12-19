@@ -16,7 +16,7 @@ fn source_line{p,e:nat | p <= e; e <= SZ_MAX}(
     p: int(p),
     finish: int(e),
     columns: !DraftColumns
-): bool = let
+):<1> bool = let
     val start = text_skip_span(source, p, finish)
 in
     if start >= finish then
@@ -33,7 +33,7 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
     source: !Buf,
     p: int(p),
     columns: !DraftColumns
-): bool =
+):<1> bool =
     if p >= len then
         true
     else let
@@ -47,19 +47,19 @@ fun lines{len,p:nat | p <= len; len <= SZ_MAX} .<len-p>. (
             true
     end
 
-fn rejected{c,d:nat}(rows: BufN(c), maps: BufN(d)): NormalizationDraftLoad = let
+fn rejected{c,d:nat}(rows: BufN(c), maps: BufN(d)):<1> NormalizationDraftLoad = let
     val () = bufn_free(rows)
     val () = bufn_free(maps)
 in
     DraftRejected(NormSource())
 end
 
-fn columns_rejected(columns: DraftColumns): NormalizationDraftLoad =
+fn columns_rejected(columns: DraftColumns):<1> NormalizationDraftLoad =
     case+ columns of
     | ~DraftColumns(rows, maps, n, m) => rejected(rows, maps)
 
 (* A source with no row to keep is no draft. *)
-fn draft_of(columns: DraftColumns): NormalizationDraftLoad =
+fn draft_of(columns: DraftColumns):<1> NormalizationDraftLoad =
     case+ columns of
     | ~DraftColumns(rows, maps, n, m) =>
         if n > 0 then
