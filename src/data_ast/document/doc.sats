@@ -565,8 +565,82 @@ fun column_w(avail: Px):<> [w:int | ~PX_MAX <= w; w <= 850] int(w)
 fun column_x(pane: Px, avail: Px):<1> PxSum
 fun readable_col_w(avail: Px, lh: PxNat):<> Px
 fun readable_col_x(pane: Px, avail: Px, lh: PxNat):<1> PxSum
-(* 1 when every self-test check passed, else 0. *)
-(* The pure part: the shell adds the note save checks (core_runtime/selftest.dats). *)
-fun doc_selftest():<1> [r:nat | r <= 1] int(r)
+
+(* The values the document self test reports, one record per line the shell prints
+   (core_runtime/selftest.dats), in the order of the lines: the node kinds found in the sample
+   Markdown (three lines), the layout, the history, the deletes and the folding model. Each value
+   is 1 when its check passed, else 0 (span, y0 and y are measured). *)
+typedef DocSelftestKindsA = @{
+    gap = int,
+    h = int,
+    li = int,
+    task = int,
+    code = int
+}
+
+typedef DocSelftestKindsB = @{
+    table = int,
+    quote = int,
+    wiki = int,
+    img = int,
+    tag = int
+}
+
+typedef DocSelftestKindsC = @{
+    high = int,
+    math = int,
+    mathb = int,
+    fndef = int,
+    fm = int
+}
+
+typedef DocSelftestLayout = @{
+    span = Sz,
+    inc = int,
+    folded = int,
+    y0 = int,
+    y = int,
+    col = int,
+    tl = int
+}
+
+typedef DocSelftestHistory = @{
+    undo = int,
+    redo = int,
+    wrap = int,
+    nav = int,
+    ml_undo = int
+}
+
+typedef DocSelftestDelete = @{
+    mid = int,
+    tail = int,
+    utf = int,
+    twice = int
+}
+
+typedef DocSelftestFolding = @{
+    preserve = int,
+    leaf = int,
+    delim = int,
+    deep = int,
+    shift = int
+}
+
+(* passed: 1 when every check passed, else 0. *)
+typedef DocSelftest = @{
+    passed = [r:nat | r <= 1] int(r),
+    kinds_a = DocSelftestKindsA,
+    kinds_b = DocSelftestKindsB,
+    kinds_c = DocSelftestKindsC,
+    layout = DocSelftestLayout,
+    history = DocSelftestHistory,
+    delete = DocSelftestDelete,
+    folding = DocSelftestFolding
+}
+
+(* The pure part: the shell prints its lines and adds the note save checks
+   (core_runtime/selftest.dats). *)
+fun doc_selftest():<1> DocSelftest
 (* The fold structure of a note the shell read (src/main.dats --fold-dump), printed. *)
 fun doc_fold_dump(path: string, note: NoteText):<1> void

@@ -33,26 +33,38 @@ end
 
 implement doc_selftest() = let
     var d: Doc = doc_open()
-    val a_ok = selftest_markdown_part(d)
-    val b_ok = selftest_layout_part(d)
-    val c_ok = selftest_history_part()
-    val d_ok = selftest_delete_part()
-    val f_ok = selftest_folding_model()
+    val @(kinds_a, kinds_b, kinds_c) = selftest_markdown_part(d)
+    val layout = selftest_layout_part(d)
+    val history = selftest_history_part()
+    val delete = selftest_delete_part()
+    val folding = selftest_folding_model()
     val w_ok = selftest_word_select_at()
     val () = doc_free(d)
-in
-    (
-        if ieq(a_ok, 1)
-            andalso ieq(b_ok, 1)
-            andalso ieq(c_ok, 1)
-            andalso ieq(d_ok, 1)
-            andalso ieq(f_ok, 1)
+    val passed = (
+        if kinds_a_passed(kinds_a)
+            andalso kinds_b_passed(kinds_b)
+            andalso kinds_c_passed(kinds_c)
+            andalso layout_passed(layout)
+            andalso history_passed(history)
+            andalso delete_passed(delete)
+            andalso folding_passed(folding)
             andalso ieq(w_ok, 1)
         then
             1
         else
             0
-    )
+    ): [r:nat | r <= 1] int(r)
+in
+    @{
+        passed = passed,
+        kinds_a = kinds_a,
+        kinds_b = kinds_b,
+        kinds_c = kinds_c,
+        layout = layout,
+        history = history,
+        delete = delete,
+        folding = folding
+    }
 end
 
 fun line_node_foldable_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (

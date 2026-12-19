@@ -143,9 +143,104 @@ in
     passed
 end
 
+(* The document self test's lines, in the order its checks ran. *)
+fun doc_selftest_print(t: DocSelftest):<1> void = let
+    val a = t.kinds_a
+    val b = t.kinds_b
+    val c = t.kinds_c
+    val l = t.layout
+    val h = t.history
+    val e = t.delete
+    val f = t.folding
+    val () = println!("gap=", a.gap, " h=", a.h, " li=", a.li, " task=", a.task, " code=", a.code)
+    val () = println!(
+        "table=",
+        b.table,
+        " quote=",
+        b.quote,
+        " wiki=",
+        b.wiki,
+        " img=",
+        b.img,
+        " tag=",
+        b.tag
+    )
+    val () = println!(
+        "high=",
+        c.high,
+        " math=",
+        c.math,
+        " mathb=",
+        c.mathb,
+        " fn=",
+        c.fndef,
+        " fm=",
+        c.fm
+    )
+    val () = println!(
+        "span=",
+        l.span,
+        " inc=",
+        l.inc,
+        " fold=",
+        l.folded,
+        " y0=",
+        l.y0,
+        " y=",
+        l.y,
+        " col=",
+        l.col,
+        " tl=",
+        l.tl
+    )
+    val () = println!(
+        "undo=",
+        h.undo,
+        " redo=",
+        h.redo,
+        " wrap=",
+        h.wrap,
+        " nav=",
+        h.nav,
+        " ml_undo=",
+        h.ml_undo
+    )
+    val () = println!(
+        "del_mid=",
+        e.mid,
+        " del_tail=",
+        e.tail,
+        " del_utf=",
+        e.utf,
+        " del_twice=",
+        e.twice
+    )
+in
+    println!(
+        "fold_preserve=",
+        f.preserve,
+        " fold_leaf=",
+        f.leaf,
+        " fold_delim=",
+        f.delim,
+        " fold_deep=",
+        f.deep,
+        " fold_shift=",
+        f.shift
+    )
+end
+
+(* The document self test: its lines printed, 1 when every check passed. *)
+fun doc_selftest_run():<1> int = let
+    val t = doc_selftest()
+    val () = doc_selftest_print(t)
+in
+    t.passed
+end
+
 fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string):<1> int = let
     val font_result = font_selftest(r)
-    val core_doc = doc_selftest()
+    val core_doc = doc_selftest_run()
     val core_ast = ast_selftest_run()
     val () = selftest_big_load(pf | )
     val saves = selftest_note_saves(pf | root)

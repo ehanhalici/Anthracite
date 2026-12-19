@@ -129,20 +129,16 @@ in
     ok
 end
 
-fun selftest_delete_part():<1> int = let
-    val mid = selftest_delete_mid()
-    val tail = selftest_delete_tail()
-    val utf = selftest_delete_utf()
-    val twice = selftest_delete_twice()
-    val () = println!("del_mid=", mid, " del_tail=", tail, " del_utf=", utf, " del_twice=", twice)
-in
-    (
-        if ieq(mid, 1) andalso ieq(tail, 1) andalso ieq(utf, 1) andalso ieq(twice, 1) then
-            1
-        else
-            0
-    )
-end
+fun selftest_delete_part():<1> DocSelftestDelete =
+    @{
+        mid = selftest_delete_mid(),
+        tail = selftest_delete_tail(),
+        utf = selftest_delete_utf(),
+        twice = selftest_delete_twice()
+    }
+
+fn delete_passed(r: DocSelftestDelete):<1> bool =
+    ieq(r.mid, 1) andalso ieq(r.tail, 1) andalso ieq(r.utf, 1) andalso ieq(r.twice, 1)
 
 fun find_kind_node_left{n,t:nat | n <= DOC_NODE_MAX}{i:nat | i <= n} .<n-i>. (
     d: !DocOf(n, t),
@@ -385,32 +381,18 @@ in
     ok
 end
 
-fun selftest_folding_model():<1> int = let
-    val p_ok = selftest_check_head_preserve()
-    val l_ok = selftest_check_list_leaf()
-    val d_ok = selftest_check_delimited()
-    val dt_ok = selftest_check_deep_toggle()
-    val es_ok = selftest_check_edit_shift()
-    val () = println!(
-        "fold_preserve=",
-        p_ok,
-        " fold_leaf=",
-        l_ok,
-        " fold_delim=",
-        d_ok,
-        " fold_deep=",
-        dt_ok,
-        " fold_shift=",
-        es_ok
-    )
-in
-    if ieq(p_ok, 1)
-        andalso ieq(l_ok, 1)
-        andalso ieq(d_ok, 1)
-        andalso ieq(dt_ok, 1)
-        andalso ieq(es_ok, 1)
-    then
-        1
-    else
-        0
-end
+fun selftest_folding_model():<1> DocSelftestFolding =
+    @{
+        preserve = selftest_check_head_preserve(),
+        leaf = selftest_check_list_leaf(),
+        delim = selftest_check_delimited(),
+        deep = selftest_check_deep_toggle(),
+        shift = selftest_check_edit_shift()
+    }
+
+fn folding_passed(f: DocSelftestFolding):<1> bool =
+    ieq(f.preserve, 1)
+        andalso ieq(f.leaf, 1)
+        andalso ieq(f.delim, 1)
+        andalso ieq(f.deep, 1)
+        andalso ieq(f.shift, 1)

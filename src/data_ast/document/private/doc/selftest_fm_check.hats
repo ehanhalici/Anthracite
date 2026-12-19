@@ -7,82 +7,66 @@ in
     fm
 end
 
-fun selftest_print_kinds_1{nD1,tD1:nat}(d: !DocOf(nD1, tD1), gap_ok: Toggle):<1> int = let
-    val h = has_kind(d, KH1, 0)
-    val li = has_kind(d, KLi, 0)
-    val task = has_kind(d, KTask, 0)
-    val code = has_kind(d, KCode, 0)
-    val () =
-        println!("gap=", toggle_int(gap_ok), " h=", h, " li=", li, " task=", task, " code=", code)
-in
-    (
-        if is_on(gap_ok)
-            andalso ieq(h, 1)
-            andalso ieq(li, 1)
-            andalso ieq(task, 1)
-            andalso ieq(code, 1)
-        then
-            1
-        else
-            0
-    )
-end
+fun selftest_kinds_a{nD1,tD1:nat}(d: !DocOf(nD1, tD1), gap_ok: Toggle):<1> DocSelftestKindsA =
+    @{
+        gap = toggle_int(gap_ok),
+        h = has_kind(d, KH1, 0),
+        li = has_kind(d, KLi, 0),
+        task = has_kind(d, KTask, 0),
+        code = has_kind(d, KCode, 0)
+    }
 
-fun selftest_print_kinds_2{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
-    val table = has_kind(d, KTable, 0)
-    val quote = has_kind(d, KQuote, 0)
-    val wiki = has_kind(d, KWiki, 0)
-    val img = has_kind(d, KImage, 0)
-    val tag = has_kind(d, KTag, 0)
-    val () = println!("table=", table, " quote=", quote, " wiki=", wiki, " img=", img, " tag=", tag)
-in
-    (
-        if ieq(table, 1)
-            andalso ieq(quote, 1)
-            andalso ieq(wiki, 1)
-            andalso ieq(img, 1)
-            andalso ieq(tag, 1)
-        then
-            1
-        else
-            0
-    )
-end
+fn kinds_a_passed(k: DocSelftestKindsA):<1> bool =
+    ieq(k.gap, 1)
+        andalso ieq(k.h, 1)
+        andalso ieq(k.li, 1)
+        andalso ieq(k.task, 1)
+        andalso ieq(k.code, 1)
 
-fun selftest_print_kinds_3{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int):<1> int = let
-    val high = has_kind(d, KHigh, 0)
-    val math = has_kind(d, KMath, 0)
-    val mathb = has_kind(d, KMathb, 0)
-    val fndef = has_kind(d, KFndef, 0)
-    val () = println!("high=", high, " math=", math, " mathb=", mathb, " fn=", fndef, " fm=", fm)
-in
-    (
-        if ieq(high, 1)
-            andalso ieq(math, 1)
-            andalso ieq(mathb, 1)
-            andalso ieq(fndef, 1)
-            andalso ieq(fm, 1)
-        then
-            1
-        else
-            0
-    )
-end
+fun selftest_kinds_b{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocSelftestKindsB =
+    @{
+        table = has_kind(d, KTable, 0),
+        quote = has_kind(d, KQuote, 0),
+        wiki = has_kind(d, KWiki, 0),
+        img = has_kind(d, KImage, 0),
+        tag = has_kind(d, KTag, 0)
+    }
 
-fun selftest_markdown_part(d: &Doc >> Doc):<1> int = let
+fn kinds_b_passed(k: DocSelftestKindsB):<1> bool =
+    ieq(k.table, 1)
+        andalso ieq(k.quote, 1)
+        andalso ieq(k.wiki, 1)
+        andalso ieq(k.img, 1)
+        andalso ieq(k.tag, 1)
+
+fun selftest_kinds_c{nD1,tD1:nat}(d: !DocOf(nD1, tD1), fm: int):<1> DocSelftestKindsC =
+    @{
+        high = has_kind(d, KHigh, 0),
+        math = has_kind(d, KMath, 0),
+        mathb = has_kind(d, KMathb, 0),
+        fndef = has_kind(d, KFndef, 0),
+        fm = fm
+    }
+
+fn kinds_c_passed(k: DocSelftestKindsC):<1> bool =
+    ieq(k.high, 1)
+        andalso ieq(k.math, 1)
+        andalso ieq(k.mathb, 1)
+        andalso ieq(k.fndef, 1)
+        andalso ieq(k.fm, 1)
+
+(* The three kind lines of the sample Markdown, in their order. *)
+fun selftest_markdown_part(
+    d: &Doc >> Doc
+):<1> @(DocSelftestKindsA, DocSelftestKindsB, DocSelftestKindsC) = let
     val gap_ok = selftest_gap_check(d)
     val () = selftest_fill_markdown(d)
     val fm = selftest_fm_check()
-    val k1 = selftest_print_kinds_1(d, toggle_of(ieq(gap_ok, 1)))
-    val k2 = selftest_print_kinds_2(d)
-    val k3 = selftest_print_kinds_3(d, fm)
+    val k1 = selftest_kinds_a(d, toggle_of(ieq(gap_ok, 1)))
+    val k2 = selftest_kinds_b(d)
+    val k3 = selftest_kinds_c(d, fm)
 in
-    (
-        if ieq(k1, 1) andalso ieq(k2, 1) andalso ieq(k3, 1) then
-            1
-        else
-            0
-    )
+    @(k1, k2, k3)
 end
 
 fun selftest_fill_d3(d3: &Doc >> Doc):<1> void = let
@@ -136,7 +120,7 @@ fun selftest_column_check():<1> int =
             0
     )
 
-fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
+fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> DocSelftestLayout = let
     var d3: Doc = doc_open()
     val () = selftest_fill_d3(d3)
     val sp = doc_span(d3)
@@ -154,30 +138,12 @@ fun selftest_layout_part{nD1,tD1:nat}(d: !DocOf(nD1, tD1)):<1> int = let
     val folded = selftest_fold_flag(d, hi)
     val tagline = selftest_tagline_check()
     val col = selftest_column_check()
-    val () = println!(
-        "span=",
-        sp,
-        " inc=",
-        inc,
-        " fold=",
-        folded,
-        " y0=",
-        y0,
-        " y=",
-        y1,
-        " col=",
-        col,
-        " tl=",
-        tagline
-    )
 in
-    (
-        if ieq(inc, 1) andalso ieq(folded, 1) andalso ieq(col, 1) andalso ieq(tagline, 1) then
-            1
-        else
-            0
-    )
+    @{span = sp, inc = inc, folded = folded, y0 = y0, y = y1, col = col, tl = tagline}
 end
+
+fn layout_passed(l: DocSelftestLayout):<1> bool =
+    ieq(l.inc, 1) andalso ieq(l.folded, 1) andalso ieq(l.col, 1) andalso ieq(l.tl, 1)
 
 fun selftest_nav_check():<1> int = let
     var d_nav: Doc = doc_open()
@@ -243,7 +209,7 @@ in
         0
 end
 
-fun selftest_history_part():<1> int = let
+fun selftest_history_part():<1> DocSelftestHistory = let
     var d5: Doc = doc_open()
     val () = put_str(d5, "deneme")
     val () = put_str(d5, " bir")
@@ -263,31 +229,16 @@ fun selftest_history_part():<1> int = let
     val () = doc_free(d5)
     val ml_ok = selftest_multiline_undo_check()
     val nav_ok = selftest_nav_check()
-    val () = println!(
-        "undo=",
-        undo_ok,
-        " redo=",
-        redo_ok,
-        " wrap=",
-        wrap_ok,
-        " nav=",
-        nav_ok,
-        " ml_undo=",
-        ml_ok
-    )
 in
-    (
-        if ieq(undo_ok, 1)
-            andalso ieq(redo_ok, 1)
-            andalso ieq(wrap_ok, 1)
-            andalso ieq(nav_ok, 1)
-            andalso ieq(ml_ok, 1)
-        then
-            1
-        else
-            0
-    )
+    @{undo = undo_ok, redo = redo_ok, wrap = wrap_ok, nav = nav_ok, ml_undo = ml_ok}
 end
+
+fn history_passed(h: DocSelftestHistory):<1> bool =
+    ieq(h.undo, 1)
+        andalso ieq(h.redo, 1)
+        andalso ieq(h.wrap, 1)
+        andalso ieq(h.nav, 1)
+        andalso ieq(h.ml_undo, 1)
 
 fun eqb{n,t:nat}(d: !DocOf(n, t), i: int, b: int):<1> int = (if byte_is(d, i, b) then 1 else 0)
 
