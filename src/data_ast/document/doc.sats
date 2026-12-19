@@ -447,10 +447,11 @@ macdef PARSE_NODE_LIMIT = 1
 macdef PARSE_TEXT_RANGE = 2
 macdef PARSE_NODE_INDEX = 3
 
-fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> [s:nat | s <= 3] int(s)
-(* Record a PARSE_ reason (the first one wins); a value outside 1..3 is reported and
-   recorded as PARSE_NODE_INDEX. *)
-fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: int):<1> void
+typedef ParseStatus = [s:nat | s <= 3] int(s)
+
+fun doc_parse_status{n,t:nat}(d: !DocOf(n, t)):<1> ParseStatus
+(* Record a PARSE_ reason (the first one wins). *)
+fun doc_parse_reject{n,t:nat}(d: !DocOf(n, t), reason: ParseStatus):<1> void
 (* Write field f < 16 (NF_ constants) of node i < n in the node table. NF_HEIGHT and NF_Y are the
    layout table's, written by doc_layout_store_node_extent and doc_layout_store_node_top; NF_START
    and NF_END are positions, written only by doc_node_add and doc_node_close. *)

@@ -143,30 +143,10 @@ implement doc_node_close(d, i, en, cs, ce) =
         | @{found = true, at = k} => doc_node_close_at(d, k, en, cs, ce)
     end
 
-(* A parse status is PARSE_OK or one of the three reasons; any other value is
-   reported and read as PARSE_NODE_INDEX (the table is not trustworthy). *)
-fun parse_status_of(v: int):<1> [s:nat | s <= 3] int(s) = let
-    val k = airlock_int(v)
-in
-    if k >= 0 then (
-        if k <= 3 then
-            k
-        else let
-            val () = println!("event=parse_status status=rejected reason=unknown value=", v)
-        in
-            3
-        end
-    ) else let
-        val () = println!("event=parse_status status=rejected reason=negative value=", v)
-    in
-        3
-    end
-end
-
 implement doc_parse_status(d) =
     case+ d of
     | @DOC(s) => let
-            val v = parse_status_of(s.parse_status)
+            val v = s.parse_status
         in
             fold@(d);
             v
@@ -176,10 +156,9 @@ implement doc_parse_status(d) =
 implement doc_parse_reject(d, reason) =
     case+ d of
     | @DOC(s) => let
-            val r = parse_status_of(reason)
             val () =
-                if ieq(s.parse_status, PARSE_OK) then
-                    s.parse_status := r
+                if s.parse_status = PARSE_OK then
+                    s.parse_status := reason
                 else
                     ()
         in

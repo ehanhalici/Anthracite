@@ -116,7 +116,7 @@ datavtype Doc_(int,int) =
         view_start = int,
         view_finish = int,
         parse_generation = DocCounter,
-        parse_status = int,
+        parse_status = ParseStatus,
         regions = Buf,
         hidden = Buf
         (* the note on disk (doc_disk.hats) *)
