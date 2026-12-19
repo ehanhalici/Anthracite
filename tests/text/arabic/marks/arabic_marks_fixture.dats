@@ -35,14 +35,14 @@ fun words{d,n,i:nat} .<n>. (
         index
 
 implement marks_test_words(source) = let
-    val length = airlock_int(c_strlen(source))
-    val bn = bufn_make(airlock_pos(max(length, 1)))
+    val length = strlen_sz(source)
+    val bn = bufn_make(max(length, 1))
 in
-    if length >= 0 then let
+    let
         val () = copy(length, source, bn, 0)
         var b = buf_index_close(bn)
         val () = buf_extend(b, length)
-        val output = bufn_make(airlock_pos(max(length * 4, 1)))
+        val output = bufn_make(max(length * 4, 1))
         val count = words(length + 1, b, 0, length, output, 0)
         val total = airlock_int(count * 4)
     in
@@ -59,11 +59,6 @@ in
         in
             anth_die_box()
         end
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 

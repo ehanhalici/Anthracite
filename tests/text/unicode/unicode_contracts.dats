@@ -12,22 +12,10 @@ staload "data_text/unicode/unicode_property.sats"
 staload "data_text/bidi/bidi_mirror.sats"
 staload "data_text/bidi/bidi_bracket_data.sats"
 
-fun append_checked(b: &Buf >> Buf, value: string, size: int): void = let
-    val n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(value), n)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
-end
-
 fun fixture_bytes(value: string): Buf = let
-    val size = c_strlen(value)
-    var bytes = buf_make(airlock_int(size + 1))
-    val () = append_checked(bytes, value, size)
+    val size = strlen_sz(value)
+    var bytes = buf_make(size + 1)
+    val () = buf_append(bytes, c_str_ptr(value), size)
 in
     bytes
 end

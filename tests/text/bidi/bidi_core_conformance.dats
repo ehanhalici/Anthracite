@@ -49,23 +49,11 @@ fun parse_cps{c,n,k:nat | 4 * (n + k) <= c} .<n>. (
         end
     end
 
-fun append_checked(b: &Buf >> Buf, value: string, size: int): void = let
-    val n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(value), n)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
-end
-
 fun fixture(value: string): ScalarText = let
-    val size = c_strlen(value)
-    var input = buf_make(airlock_int(size + 1))
-    val () = append_checked(input, value, size)
-    val [m:int] cap = airlock_pos(size + 1)
+    val size = strlen_sz(value)
+    var input = buf_make(size + 1)
+    val () = buf_append(input, c_str_ptr(value), size)
+    val cap = size + 1
     val cps = bufn_make(4 * cap)
     val starts = bufn_make(4 * cap)
     val ends = bufn_make(4 * cap)

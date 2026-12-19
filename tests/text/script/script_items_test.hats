@@ -10,22 +10,10 @@ staload "text/script/script_items_contracts.sats"
 
 fun script_items_test_decode_failed(): ScalarText = anth_die_box()
 
-fun script_items_test_append(b: &Buf >> Buf, value: string, size: int): void = let
-    val n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(value), n)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
-end
-
 fun script_items_test_bytes(value: string): Buf = let
-    val count = c_strlen(value)
-    var b: Buf = buf_make(airlock_int(count + 1))
-    val () = script_items_test_append(b, value, count)
+    val count = strlen_sz(value)
+    var b: Buf = buf_make(count + 1)
+    val () = buf_append(b, c_str_ptr(value), count)
 in
     b
 end

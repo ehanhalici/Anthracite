@@ -20,22 +20,10 @@ staload "data_text/bidi/bidi_sequence.sats"
 staload "data_text/bidi/bidi_status.sats"
 staload "text/bidi/bidi_fixture.sats"
 
-fun append_checked(b: &Buf >> Buf, value: string, size: int): void = let
-    val n = airlock_int(size)
-in
-    if n >= 0 then
-        buf_append(b, c_str_ptr(value), n)
-    else let
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_void()
-    end
-end
-
 fun fixture(value: string): ScalarText = let
-    val size = c_strlen(value)
-    var source = buf_make(airlock_int(size + 1))
-    val () = append_checked(source, value, size)
+    val size = strlen_sz(value)
+    var source = buf_make(size + 1)
+    val () = buf_append(source, c_str_ptr(value), size)
     val text = bidi_fixture_text(source, 0, size)
     val () = buf_free(source)
 in

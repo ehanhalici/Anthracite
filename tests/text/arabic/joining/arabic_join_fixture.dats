@@ -30,20 +30,15 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), source: string, b: !BufN(c), i: int(i)): v
         ()
 
 implement arabic_test_bytes(source) = let
-    val size = airlock_int(c_strlen(source))
-    val b = bufn_make(airlock_pos(max(size, 1)))
+    val size = strlen_sz(source)
+    val b = bufn_make(max(size, 1))
 in
-    if size >= 0 then let
+    let
         val () = copy(size, source, b, 0)
         var b = buf_index_close(b)
         val () = buf_extend(b, size)
     in
         b
-    end else let
-        val () = bufn_free(b)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 

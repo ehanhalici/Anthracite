@@ -26,10 +26,10 @@ fun copy{c,n,i:nat} .<n>. (n: int(n), b: !BufN(c), s: string, i: int(i)): void =
         ()
 
 fun fixture(s: string): DecodeResult = let
-    val n = airlock_int(c_strlen(s))
-    val bn = bufn_make(airlock_pos(max(n, 1)))
+    val n = strlen_sz(s)
+    val bn = bufn_make(max(n, 1))
 in
-    if n >= 0 then let
+    let
         val () = copy(n, bn, s, 0)
         var source = buf_index_close(bn)
         val () = buf_extend(source, n)
@@ -37,11 +37,6 @@ in
         val () = buf_free(source)
     in
         result
-    end else let
-        val () = bufn_free(bn)
-        val () = println!("event=test_fixture status=rejected reason=negative_length")
-    in
-        anth_die_box()
     end
 end
 
@@ -84,7 +79,7 @@ fun check(
                 | ~LineBoundariesMade(actual) => let
                         val errors =
                             (let
-                                val fuel = airlock_int((n + 1))
+                                val fuel = n + 1
                             in
                                 if fuel >= 0 then
                                     differences(fuel, actual, want, 0, 0)
@@ -103,7 +98,7 @@ fun check(
                 else
                     ()
         in
-            (errors + (test_miss(ieq(c_strlen(want), (n + 1)))))
+            (errors + (test_miss(ieq(strlen_sz(want), (n + 1)))))
         end
 
 implement line_contract_units(map, width, category, db) = let
