@@ -81,7 +81,8 @@ fun files_free{n:nat} .<n>. (xs: AssetFilesOf(n)):<1> void =
 implement native_text_assets_load(location, answers) = let
     var files: AssetFiles = files_from(answers, 0, AssetFilesNil())
     val result = (
-        if igt(c_strlen(location.generated), 4000) orelse igt(c_strlen(location.source), 4000) then
+        if igt(strlen_sz(location.generated), 4000) orelse igt(strlen_sz(location.source), 4000)
+        then
             NativeAssetsRejected(@{asset = AssetGrapheme(), reason = AssetInput(), detail = 4000})
         else
             load(files)

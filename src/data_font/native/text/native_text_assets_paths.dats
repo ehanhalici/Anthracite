@@ -60,10 +60,10 @@ fn joined{r,s:nat}(root: string, name: string, root_size: int(r), size: int(s)):
         buf_index_close(b)
     end
 
-(* strlen never returns a negative length; a reported one is logged and answered with an empty path, which the loader rejects.
-   The file names are literals, so only the root's length is read from outside. *)
+(* A root too long to be a size (no path is: strlen is compared with SZ_MAX, see os/cstr.sats) is
+   answered with an empty path, which the loader rejects. The file names are literals, so only
+   the root's length is read from outside. *)
 fn rejected():<1> Buf = let
-    val () = println!("event=native_asset_path status=rejected reason=negative_length")
     val b = bufn_make(1)
     val () = bufn_set_len(b, 0)
 in
@@ -76,11 +76,11 @@ implement native_asset_path(location, kind) = let
         case+ path.root of
         | GeneratedAssetRoot() => location.generated
         | SourceAssetRoot() => location.source
-    val root_size = airlock_int(c_strlen(root))
+    val root_size = strlen_fit(root)
     val size = sz2i(string1_length(path.name))
 in
-    if root_size >= 0 then
-        joined(root, path.name, root_size, size)
+    if root_size.fits then
+        joined(root, path.name, root_size.length, size)
     else
         rejected()
 end
