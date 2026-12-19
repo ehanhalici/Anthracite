@@ -1082,6 +1082,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   bölgenin dışında): satır indisi tipte yalnız `LINE_SCAN_MAX`/`LINE_COPY_MAX` ile sınırlı, `4k + 4`
   oda hesabı kanıtlanamıyor. Ulaşılabilir her girdide davranış ve günlük aynı.
 
+- **`data_font` C-ARITH 0 (A9, 2026-12-19):** dokuz satır (`resources`, `text/run`, `native/text`, `text`,
+  `text/span`, `raster`, `sfnt`, `glyph/position`, `glyph/substitution`) sıfıra indi. Ulaşılamaz yollardaki
+  farklar: `font_mod` en küçük int için eskiden duruyordu, artık `m - 1 - ((-a - 1) mod m)` ile doğru
+  sonuç veriyor; `ppem` 1'in altındaki bölen için (çağıranlar hep pozitif verir) eskiden duruyor ya da
+  negatif bölüm veriyordu, artık 1 veriyor; `font_text_boundaries` SZ_MAX'ı aşan uzunluğu (Buf en çok SZ_MAX
+  bayt) `reason=length_past_size` ile eksi uzunluk günlüğünün tek çağrısından reddediyor; ikinci derece eğri
+  orta noktaları, `pix_x/pix_y` kaydırması ve koşu kalemi taşmada durmak yerine
+  `foundation/saturating.hats` ile tutuluyor (koordinatlar 2^29 ile sınırlı, ölçümden geçmiş koşuda taşma
+  yok). Koşu ilerleme toplamı `GlyphWalkSum(k)` ile tipli. Bellek bütçesi bölümleri sabit boyuta bağlandı:
+  `GLYPH_POSITION_LOOKUP_FRAME_BYTES = 64`, `GLYPH_SUBSTITUTION_FRAME_BYTES = 80`,
+  `GLYPH_SUBSTITUTION_COLUMN_BYTES = 120` (GlyphCore 64 + GlyphLinks 16 + GlyphPosition 40); kabul/ret aynı.
+  Bağ: `glyph_position_lookup_cases` `frame_layout` ve `glyph_substitution_engine_stress` `layout` sizeof'u
+  sabitle karşılaştırır, düzen değişince kırılır ve sabit elle güncellenir.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
