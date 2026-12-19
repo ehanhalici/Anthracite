@@ -239,7 +239,7 @@ implement image_by_state(b, s) =
 
 implement draw_s(f, r, x, y, s, c) =
     (* The drawn width carries no meaning for draw_s: no caller uses it. *)
-    seen_int(font_draw(f, r, x, y, c_str_ptr(s), c_strlen(s), c))
+    seen_int(font_draw(f, r, x, y, c_str_ptr(s), strlen_sz(s), c))
 
 implement buffer_make_for(a, b, spare) = let
     val sum = a + b
