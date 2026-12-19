@@ -2,27 +2,17 @@ staload "data_font/text/font_text_draw.sats"
 
 fun ensure_index_step(pf: !Ingress | s: &App_record >> _): void = search_job_step(pf | s)
 
-fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Buf): void = let
-    val n = buf_len(tbuf)
-    val tw = (
-        if igt(n, 0) then
-            font_width_buf(f, r, tbuf, n)
-        else
-            40
-    ): PxNat
-    val gw = min(UI_TAB_FIXED_WIDTH, max(64, arith_add(tw, 20)))
-    val gx = max(4, min(arith_sub(w, arith_add(gw, 4)), arith_add(hx, 10)))
-    val gy = max(4, arith_add(hy, 8))
-    val () = ui_draw_shadow(r, gx, gy, gw, 24, 4)
-    val () = rend_rect(r, gx, gy, gw, 24, col_menu())
-    val () = ui_draw_border(r, gx, gy, gw, 24, 1, col_accent())
-in
-    if igt(n, 0) then
-        (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(f, r, arith_add(gx, 8), arith_add(gy, 3), tbuf, n, col_heading()))
-    else
-        ()
-end
+fun draw_tab_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, tbuf: !Buf): void =
+    ui_draw_chip(
+        f,
+        r,
+        w,
+        arith_add(hx, 10),
+        max(4, arith_add(hy, 8)),
+        24,
+        tbuf,
+        chip_look_tab_drag()
+    )
 
 fun draw_tab_drag_ghost(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if ige(s.dragi, 0) andalso ilt(s.dragi, tabs_len(s.tabs)) then let

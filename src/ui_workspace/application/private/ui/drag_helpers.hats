@@ -263,6 +263,155 @@ in
     tabs_free(ph)
 end
 
+(* A one-line label in a box that floats over the window: the tab tooltip and the file and tab
+   drag ghosts. The box is the label's width plus pad_w, at least min_w and (when capped) at most
+   cap_w; an empty label counts as empty_w wide. It keeps margin pixels from the window's right
+   edge and from the left, and is drawn with a shadow of the given radius; round corners take
+   the same radius. *)
+datatype ChipCorner =
+      ChipRound
+    | ChipSquare
+
+datatype ChipCap =
+      ChipCapped
+    | ChipUncapped
+
+typedef ChipLook = @{
+    radius = UiPad,
+    corner = ChipCorner,
+    fill = uint,
+    edge = uint,
+    empty_w = PxNat,
+    pad_w = PxNat,
+    min_w = PxNat,
+    cap = ChipCap,
+    cap_w = PxNat,
+    margin = PxNat,
+    text_dx = UiPad,
+    text_dy = UiPad
+}
+
+fun chip_look_tooltip(): ChipLook =
+    @{
+        radius = 6,
+        corner = ChipRound(),
+        fill = col_menu(),
+        edge = col_line(),
+        empty_w = 0,
+        pad_w = 20,
+        min_w = 80,
+        cap = ChipUncapped(),
+        cap_w = 0,
+        margin = 8,
+        text_dx = 10,
+        text_dy = 5
+    }
+
+fun chip_look_file_drag(): ChipLook =
+    @{
+        radius = 6,
+        corner = ChipRound(),
+        fill = col_menu(),
+        edge = col_accent(),
+        empty_w = 0,
+        pad_w = 16,
+        min_w = 48,
+        cap = ChipUncapped(),
+        cap_w = 0,
+        margin = 4,
+        text_dx = 8,
+        text_dy = 3
+    }
+
+fun chip_look_tab_drag(): ChipLook =
+    @{
+        radius = 4,
+        corner = ChipSquare(),
+        fill = col_menu(),
+        edge = col_accent(),
+        empty_w = 40,
+        pad_w = 20,
+        min_w = 64,
+        cap = ChipCapped(),
+        cap_w = UI_TAB_FIXED_WIDTH,
+        margin = 4,
+        text_dx = 8,
+        text_dy = 3
+    }
+
+fun chip_width(f: !Font, r: !Rend, label: !Buf, look: ChipLook): PxSumNat = let
+    val n = buf_len(label)
+    val tw = (
+        if igt(n, 0) then
+            font_width_buf(f, r, label, n)
+        else
+            look.empty_w
+    ): PxNat
+    val wide = max(look.min_w, arith_add(tw, look.pad_w))
+in
+    case+ look.cap of
+    | ChipCapped() => min(look.cap_w, wide)
+    | ChipUncapped() => wide
+end
+
+fun chip_box(r: !Rend, x: PxSumNat, y: UiIn, w: PxSumNat, h: PxSumNat, look: ChipLook): void = let
+    val () = ui_draw_shadow(r, x, y, w, h, look.radius)
+in
+    case+ look.corner of
+    | ChipRound() => rend_rrect_ex(
+            r,
+            x,
+            y,
+            w,
+            h,
+            look.radius,
+            look.radius,
+            look.radius,
+            look.radius,
+            look.fill,
+            look.fill,
+            1,
+            look.edge,
+            1
+        )
+    | ChipSquare() => let
+            val () = rend_rect(r, x, y, w, h, look.fill)
+        in
+            ui_draw_border(r, x, y, w, h, 1, look.edge)
+        end
+end
+
+(* The box is as far right as want_x, but inside the window of width win; y is its top. *)
+fun ui_draw_chip(
+    f: !Font,
+    r: !Rend,
+    win: PxPos,
+    want_x: PxSum,
+    y: UiIn,
+    h: PxSumNat,
+    label: !Buf,
+    look: ChipLook
+): void = let
+    val w = chip_width(f, r, label, look)
+    val x = max(look.margin, min(arith_sub(win, arith_add(w, look.margin)), want_x))
+    val () = chip_box(r, x, y, w, h, look)
+    val n = buf_len(label)
+in
+    if igt(n, 0) then
+        (* why: the drawn width is not needed after painting *)
+        seen_int(font_draw_buf(
+            f,
+            r,
+            arith_add(x, look.text_dx),
+            arith_add(y, look.text_dy),
+            label,
+            n,
+            col_heading()
+        ))
+    else
+        ()
+end
+
 fun draw_tab_tooltip_buf(
     f: !Font,
     r: !Rend,
@@ -270,32 +419,20 @@ fun draw_tab_tooltip_buf(
     th: ChromeTopH,
     bx: PxSum,
     tbuf: !Buf
-): void = let
-    val tlen = buf_len(tbuf)
-in
-    if igt(tlen, 0) then let
-        val tw = font_width_buf(f, r, tbuf, tlen)
-        val pw = max(80, arith_add(tw, 20))
-        val ph = arith_add(font_line_h(f), 10)
-        val px = max(8, min(arith_sub(w, arith_add(pw, 8)), bx))
-        val py = arith_add(th, 4)
-        val () = ui_draw_shadow(r, px, py, pw, ph, 6)
-        val () =
-            rend_rrect_ex(r, px, py, pw, ph, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_line(), 1)
-    in
-        (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(
+): void =
+    if igt(buf_len(tbuf), 0) then
+        ui_draw_chip(
             f,
             r,
-            arith_add(px, 10),
-            arith_add(py, 5),
+            w,
+            bx,
+            arith_add(th, 4),
+            arith_add(font_line_h(f), 10),
             tbuf,
-            tlen,
-            col_heading()
-        ))
-    end else
+            chip_look_tooltip()
+        )
+    else
         ()
-end
 
 fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
     if not(is_drag_none(s.drag)
@@ -328,27 +465,17 @@ fun draw_tab_tooltip(f: !Font, r: !Rend, s: &App_record, w: PxPos): void =
             ()
     end
 
-fun draw_file_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, nbuf: !Buf): void = let
-    val nlen = buf_len(nbuf)
-    val tw = (
-        if igt(nlen, 0) then
-            font_width_buf(f, r, nbuf, nlen)
-        else
-            0
-    ): PxNat
-    val gw = max(48, arith_add(tw, 16))
-    val gx = max(4, min(arith_sub(w, arith_add(gw, 4)), arith_add(hx, 12)))
-    val gy = max(4, arith_add(hy, 8))
-    val () = ui_draw_shadow(r, gx, gy, gw, 24, 6)
-    val () =
-        rend_rrect_ex(r, gx, gy, gw, 24, 6, 6, 6, 6, col_menu(), col_menu(), 1, col_accent(), 1)
-in
-    if igt(nlen, 0) then
-        (* why: the drawn width is not needed after painting *)
-        seen_int(font_draw_buf(f, r, arith_add(gx, 8), arith_add(gy, 3), nbuf, nlen, col_heading()))
-    else
-        ()
-end
+fun draw_file_drag_buf(f: !Font, r: !Rend, w: PxPos, hx: Px, hy: PxSum, nbuf: !Buf): void =
+    ui_draw_chip(
+        f,
+        r,
+        w,
+        arith_add(hx, 12),
+        max(4, arith_add(hy, 8)),
+        24,
+        nbuf,
+        chip_look_file_drag()
+    )
 
 fun draw_file_drag_name(s: &App_record, pbuf: !Buf, nbuf: &Buf >> Buf): void =
     if is_dir_mark(meta_dir(s.tmeta, s.dragi), DirNo) then
