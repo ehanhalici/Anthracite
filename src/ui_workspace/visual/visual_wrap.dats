@@ -8,10 +8,6 @@
 
 (* Initial allocation policy; capacities are measured in bytes. *)
 macdef VISUAL_WRAP_FILL_SCRATCH_INITIAL_BYTES = 256
-(* VISUAL_ROW_PENDING_WIDTH and VISUAL_LINE_TARGET_NONE of visual_rows.sats, spelled here: a macdef
-   of a non-strict .sats expands with that file's checked unary minus. *)
-macdef ROW_PENDING_WIDTH = ~1
-macdef LINE_TARGET_NONE = ~1
 
 staload "airlock.sats"
 staload "mem.sats"
@@ -803,7 +799,7 @@ fn line_target(input: VisualLineInput):<> int =
     if input.shaped then
         input.target
     else
-        LINE_TARGET_NONE
+        VISUAL_LINE_TARGET_NONE
 
 (* Closes the line record and stores the wrap target the line is shaped for. *)
 fn open_line(rows: !VisualRows, input: VisualLineInput):<1> void = let
@@ -833,7 +829,7 @@ fn one_input(
                     input.b,
                     input.line,
                     0,
-                    ROW_PENDING_WIDTH,
+                    VISUAL_ROW_PENDING_WIDTH,
                     input.style
                 )
             in
@@ -1010,7 +1006,7 @@ fn old_span{p,q:nat | p <= VISUAL_ROW_MAX_S; q <= VISUAL_ROW_MAX_S}(
     else let
         val @(ok_head, head) = visual_rows_at(old, first)
         val @(ok_tail, tail) = visual_rows_at(old, next - 1)
-        val settled = ine(head.width, ROW_PENDING_WIDTH)
+        val settled = ine(head.width, VISUAL_ROW_PENDING_WIDTH)
     in
         if ok_head andalso ok_tail andalso settled then
             @{
@@ -1238,7 +1234,7 @@ fn carry_shaped(
     in
         @(0, stored)
     end else let
-        val pending = ROW_PENDING_WIDTH
+        val pending = VISUAL_ROW_PENDING_WIDTH
         val stored = append_known(rows, input.a, input.b, input.line, 0, pending, input.style)
     in
         @((if stored then 1 else 0): Placeholders, stored)

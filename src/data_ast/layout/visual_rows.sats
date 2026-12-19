@@ -211,7 +211,7 @@ fun visual_lines_pending{c,n:nat | 40 * n <= c; c <= SZ_MAX}(
    lines + 1 + l is the wrap target line l was shaped for (VISUAL_LINE_TARGET_NONE: the line
    is not shaped), the last word is the pending-line count. A rebuild compares the target, the
    style and the projected bytes of a line before it carries the line's rows. *)
-macdef VISUAL_LINE_TARGET_NONE = ~1
+macdef VISUAL_LINE_TARGET_NONE = arith_neg(1)
 
 (* The lines of the table (0 for a table without target words). *)
 fun visual_rows_lines(rows: !VisualRows):<!wrt> Sz
