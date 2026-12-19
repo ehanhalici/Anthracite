@@ -55,16 +55,14 @@ fn line_query{nD1,tD1:nat}(
     val start = doc_line_start(d, line)
     val stop = line_stop(d, line)
     val n = stop - start
-    val () = buf_ensure(scratch, n)
-    val copied = doc_slice_buf(d, start, stop, scratch, n)
-    val fitted = buf_set_len_checked(scratch, copied)
+    (* The line as the whole of scratch: the bytes doc_slice_buf took for [start, stop), an end
+       past the text cut to it and a start past the end leaving it empty. *)
+    val e = min(stop, doc_text_len(d))
+    val () = doc_text_range(d, min(start, e), e, scratch)
 in
-    if fitted then (
-        case+ font_source_grapheme_query(f, scratch, n, at - start) of
-        | ~None_vt() => @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
-        | ~Some_vt(b) => @(true, absolute(b, start))
-    ) else
-        @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
+    case+ font_source_grapheme_query(f, scratch, n, at - start) of
+    | ~None_vt() => @(false, @{previous = 0, lower = 0, upper = 0, next = 0})
+    | ~Some_vt(b) => @(true, absolute(b, start))
 end
 
 fn boundaries{nD1,tD1:nat}(

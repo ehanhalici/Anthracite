@@ -996,6 +996,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   çağrıdan önce uygular. Ayrıştırıcı konumları `DocPos`/`t <= DOC_TEXT_MAX` ile tiplendi.
   `doc_slice_buf` dönüşü `[k <= max(cap, 0)]`. Ulaşılabilir her girdide düğümler, günlükler aynı.
 
+- A9 `doc.sats` sonuçları: `ast_dump` `dump_int` yalnız `DocPos` alır (yazdığı her sayı düğüm
+  konumu); eksi dal ve `event=ast_dump status=rejected reason=int_not_negatable` satırı tipte
+  ulaşılamaz olduğu için silindi, rakamlar `int` ile (`arith_ndiv/nmod`) yazılıyor. `dump_str`
+  uzunluğu önce `size_t` olarak `SZ_MAX` ile karşılaştırıyor. `editing` `line_query` satırı
+  `doc_text_range` ile alıyor (aynı baytlar; `buf_set_len_checked` kapasite dalı kalktı).
+  `fold_region_build` ret nedenlerini (`FoldRejections`, oluş sırasıyla) veri olarak döner; satırları
+  belge zinciri (`doc_compute_foldability`, yapımdan hemen sonra) aynı metin ve sırayla basar.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

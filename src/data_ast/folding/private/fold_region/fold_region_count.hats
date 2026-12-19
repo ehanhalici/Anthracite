@@ -70,6 +70,7 @@ end
 (* A record past FR_RECORDS_MAX is rejected visibly: the table keeps what it holds. *)
 fun fold_region_append{o,e:nat | e <= SZ_MAX}(
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     owner: int(o),
     fend: int(e),
     off: int,
@@ -81,7 +82,7 @@ fun fold_region_append{o,e:nat | e <= SZ_MAX}(
         if n < FR_RECORDS_MAX_VALUE then
             region_append_open(regions, n, owner, fend, off, kind)
         else
-            fold_rejected("fold_table", "too_many_regions", "owner", owner)
+            rejected := FoldReasonsMore(FoldTooManyRegions, owner, rejected)
     end else
         ()
 
@@ -307,6 +308,7 @@ fun collect_one_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{i:nat | i
     d: !DocOf(n, t),
     i: int(i),
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
 ):<1> void = let
@@ -325,7 +327,7 @@ in
             val fend = l_en + 1
             val () = mark_lines(delim_buf, l_st + 1, fend)
         in
-            fold_region_append(regions, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
+            fold_region_append(regions, rejected, l_st, fend, doc_line_start(d, l_st), FR_DELIMITED)
         end else
             ()
     end
@@ -338,13 +340,14 @@ fun collect_delimited{n,t:nat}{c:nat}{L:nat | L <= c; L <= SZ_MAX}{k:nat | k <= 
     n: int(n),
     left: int(k),
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val () = collect_one_delimited(d, n - left, regions, delim_buf, nlines)
+        val () = collect_one_delimited(d, n - left, regions, rejected, delim_buf, nlines)
     in
-        collect_delimited(d, n, left - 1, regions, delim_buf, nlines)
+        collect_delimited(d, n, left - 1, regions, rejected, delim_buf, nlines)
     end

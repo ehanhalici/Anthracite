@@ -5,17 +5,18 @@
 fun fold_region_scan{nD1:nat}{tD1:nat | tD1 <= FOLD_TEXT_MAX}{L:nat | L <= SZ_MAX}(
     d: !DocOf(nD1, tD1),
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     nlines: int(L)
 ):<1> void = let
     val delim_buf = bufn_make(max(INITIAL_BUF_BYTES, nlines))
     val () = bufn_set_len(delim_buf, nlines)
     val nodes = doc_node_count(d)
-    val () = collect_delimited(d, nodes, nodes, regions, delim_buf, nlines)
+    val () = collect_delimited(d, nodes, nodes, regions, rejected, delim_buf, nlines)
     val () =
         if nlines > 0 then let
             var stk = stack_make(@{line = 0, ind = 0, rank = 0, last = 0})
-            val () = scan_lines_left(d, 0, nlines, stk, regions, delim_buf)
-            val () = stack_drain_all_left(stack_count(stk), stk, regions, nlines, d)
+            val () = scan_lines_left(d, 0, nlines, stk, regions, rejected, delim_buf)
+            val () = stack_drain_all_left(stack_count(stk), stk, regions, rejected, nlines, d)
         in
             stack_free(stk)
         end else
@@ -31,21 +32,57 @@ implement fold_region_build(d, regions) = let
     val t = doc_text_len(d)
     val nlines = doc_nlines(d)
 in
-    if t > FOLD_TEXT_MAX_VALUE then let
-        val () = fold_rejected("fold_table", "text_too_large", "bytes", t)
-    in
-        0
-    end else if nlines > SZ_MAX_VALUE then let
-        val () = fold_rejected("fold_table", "too_many_lines", "lines", nlines)
-    in
-        0
-    end else let
-        val () = fold_region_scan(d, regions, nlines)
+    if t > FOLD_TEXT_MAX_VALUE then
+        @{count = 0, rejected = FoldReasonsMore(FoldTextTooLarge, t, FoldReasonsEnd())}
+    else if nlines > SZ_MAX_VALUE then
+        @{count = 0, rejected = FoldReasonsMore(FoldTooManyLines, nlines, FoldReasonsEnd())}
+    else let
+        var rejected: FoldRejections = FoldReasonsEnd()
+        val () = fold_region_scan(d, regions, rejected, nlines)
         val () = regions_sort_in_place(regions)
     in
-        fold_region_count(regions)
+        @{count = fold_region_count(regions), rejected = fold_rejections_in_order(rejected)}
     end
 end
+
+implement fold_reason_event(r) =
+    case+ r of
+    | FoldTextTooLarge() => "fold_table"
+    | FoldTooManyLines() => "fold_table"
+    | FoldTooManyRegions() => "fold_table"
+    | FoldTooManyFrames() => "fold_stack"
+
+implement fold_reason_name(r) =
+    case+ r of
+    | FoldTextTooLarge() => "text_too_large"
+    | FoldTooManyLines() => "too_many_lines"
+    | FoldTooManyRegions() => "too_many_regions"
+    | FoldTooManyFrames() => "too_many_frames"
+
+implement fold_reason_key(r) =
+    case+ r of
+    | FoldTextTooLarge() => "bytes"
+    | FoldTooManyLines() => "lines"
+    | FoldTooManyRegions() => "owner"
+    | FoldTooManyFrames() => "line"
+
+(* Each step moves the latest of rest in front of the ones already turned. *)
+fun rejections_turn{m,n:nat} .<m>. (
+    rest: FoldRejectionsOf(m),
+    turned: FoldRejectionsOf(n)
+):<> FoldRejectionsOf(m + n) =
+    case+ rest of
+    | ~FoldReasonsEnd() => turned
+    | ~FoldReasonsMore(r, v, earlier) => rejections_turn(earlier, FoldReasonsMore(r, v, turned))
+
+implement fold_rejections_in_order(r) = rejections_turn(r, FoldReasonsEnd())
+
+fun rejections_drop{n:nat} .<n>. (r: FoldRejectionsOf(n)):<> void =
+    case+ r of
+    | ~FoldReasonsEnd() => ()
+    | ~FoldReasonsMore(_, _, earlier) => rejections_drop(earlier)
+
+implement fold_rejections_free(r) = rejections_drop(r)
 
 (* The furthest end of the folded regions so far: a line count, or ~1 before the first. *)
 typedef CoverEnd = [c:int | c >= ~1] int(c)

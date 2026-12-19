@@ -142,11 +142,27 @@ fun sync_nodes_hidden_left{n,t:nat}{i:nat | i <= n} .<n-i>. (
         sync_nodes_hidden_left(d, i + 1, nn, here)
     end
 
+(* The sizes the fold build rejected, one line each, in the order it met them. *)
+fun fold_rejections_report{k:nat} .<k>. (r: FoldRejectionsOf(k)):<1> void =
+    case+ r of
+    | ~FoldReasonsEnd() => ()
+    | ~FoldReasonsMore(reason, value, rest) => let
+            val () = table_rejected(
+                fold_reason_event(reason),
+                fold_reason_name(reason),
+                fold_reason_key(reason),
+                value
+            )
+        in
+            fold_rejections_report(rest)
+        end
+
 implement doc_compute_foldability(d) = let
     val () = performance_note(PERF_FOLD_PREPARES, 1)
     var r = doc_take_regions(d)
     var h = doc_take_hidden(d)
-    val nreg = fold_region_build(d, r)
+    val @{count = nreg, rejected = rejected} = fold_region_build(d, r)
+    val () = fold_rejections_report(rejected)
     val () = fold_regions_compute_hidden(d, r, h)
     val () = doc_put_regions(d, r)
     val () = doc_put_hidden(d, h)

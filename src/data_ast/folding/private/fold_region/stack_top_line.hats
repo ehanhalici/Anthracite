@@ -41,7 +41,11 @@ in
     n
 end
 
-fun stack_grow{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)):<1> void = let
+fun stack_grow{L:int}(
+    stk: &FoldStack(L) >> _,
+    rejected: &FoldRejections >> _,
+    f: FoldFrame(L)
+):<1> void = let
     val+ ~FoldStackOf(frames, c, n) = stk
 in
     if c <= SZ_MAX_VALUE / 2 then let
@@ -49,7 +53,7 @@ in
     in
         stk := FoldStackOf(grown, 2 * c, n + 1)
     end else let
-        val () = fold_rejected("fold_stack", "too_many_frames", "line", f.line)
+        val () = rejected := FoldReasonsMore(FoldTooManyFrames, f.line, rejected)
     in
         stk := FoldStackOf(frames, c, n)
     end
@@ -57,7 +61,11 @@ end
 
 (* Push one frame; a full stack doubles. A stack of SZ_MAX frames cannot grow:
    the frame is rejected visibly (the scan keeps the frames it holds). *)
-fun stack_push{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)):<1> void =
+fun stack_push{L:int}(
+    stk: &FoldStack(L) >> _,
+    rejected: &FoldRejections >> _,
+    f: FoldFrame(L)
+):<1> void =
     case+ stk of
     | @FoldStackOf(frames, c, n) =>
         if n < c then let
@@ -68,7 +76,7 @@ fun stack_push{L:int}(stk: &FoldStack(L) >> _, f: FoldFrame(L)):<1> void =
         end else let
             prval () = fold@(stk)
         in
-            stack_grow(stk, f)
+            stack_grow(stk, rejected, f)
         end
 
 (* The rank / indent of the top frame, or 0 / ~1 when the stack is empty. *)
@@ -108,13 +116,28 @@ end
 fun frame_region{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     f: FoldFrame(L),
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
 ):<1> void =
     if f.rank > 0 then
-        fold_region_append(regions, f.line, close_line, doc_line_start(d, f.line), FR_HEADING)
+        fold_region_append(
+            regions,
+            rejected,
+            f.line,
+            close_line,
+            doc_line_start(d, f.line),
+            FR_HEADING
+        )
     else if f.last > f.line then
-        fold_region_append(regions, f.line, f.last + 1, doc_line_start(d, f.line), FR_PLAIN)
+        fold_region_append(
+            regions,
+            rejected,
+            f.line,
+            f.last + 1,
+            doc_line_start(d, f.line),
+            FR_PLAIN
+        )
     else
         ()
 
@@ -123,6 +146,7 @@ fun frame_region{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
 fun stack_pop_one{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     close_line: int(k),
     d: !DocOf(nD1, tD1)
 ):<1> void =
@@ -134,7 +158,7 @@ fun stack_pop_one{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat | k <= L}(
             prval () = fold@(stk)
             val () = stack_extend_last(stk, f.last)
         in
-            frame_region{nD1,tD1}{L}(f, regions, close_line, d)
+            frame_region{nD1,tD1}{L}(f, regions, rejected, close_line, d)
         end else let
             prval () = fold@(stk)
         in
@@ -145,6 +169,7 @@ fun stack_unwind_heading_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i
     left: int(k),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     rank: FoldRank,
     cur_line: int(i),
     d: !DocOf(nD1, tD1)
@@ -157,9 +182,9 @@ fun stack_unwind_heading_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i
         if top_r > 0 andalso top_r < rank then
             ()
         else let
-            val () = stack_pop_one(stk, regions, cur_line, d)
+            val () = stack_pop_one(stk, regions, rejected, cur_line, d)
         in
-            stack_unwind_heading_left(left - 1, stk, regions, rank, cur_line, d)
+            stack_unwind_heading_left(left - 1, stk, regions, rejected, rank, cur_line, d)
         end
     end
 
@@ -167,6 +192,7 @@ fun stack_unwind_indent_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i 
     left: int(k),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     ind: [r:nat] int(r),
     cur_line: int(i),
     d: !DocOf(nD1, tD1)
@@ -180,9 +206,9 @@ fun stack_unwind_indent_left{nD1,tD1:nat}{L:int | L <= SZ_MAX}{k:nat}{i:nat | i 
         if top_r > 0 orelse top_i < ind then
             stack_extend_last(stk, cur_line)
         else let
-            val () = stack_pop_one(stk, regions, cur_line, d)
+            val () = stack_pop_one(stk, regions, rejected, cur_line, d)
         in
-            stack_unwind_indent_left(left - 1, stk, regions, ind, cur_line, d)
+            stack_unwind_indent_left(left - 1, stk, regions, rejected, ind, cur_line, d)
         end
     end
 
@@ -190,15 +216,16 @@ fun stack_drain_all_left{nD1,tD1:nat}{L:nat | L <= SZ_MAX}{k:nat} .<k>. (
     left: int(k),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     nlines: int(L),
     d: !DocOf(nD1, tD1)
 ):<1> void =
     if left = 0 then
         ()
     else let
-        val () = stack_pop_one(stk, regions, nlines, d)
+        val () = stack_pop_one(stk, regions, rejected, nlines, d)
     in
-        stack_drain_all_left(left - 1, stk, regions, nlines, d)
+        stack_drain_all_left(left - 1, stk, regions, rejected, nlines, d)
     end
 
 fun process_indented_line
@@ -213,15 +240,16 @@ fun process_indented_line
     start: int(p),
     finish: int(e),
     stk: &FoldStack(L) >> _,
-    regions: &Buf >> _
+    regions: &Buf >> _,
+    rejected: &FoldRejections >> _
 ):<1> void =
     if line_is_empty(d, start, finish) then
         ()
     else let
         val indent = line_visual_indent(d, start, finish)
-        val () = stack_unwind_indent_left(stack_count(stk), stk, regions, indent, line, d)
+        val () = stack_unwind_indent_left(stack_count(stk), stk, regions, rejected, indent, line, d)
     in
-        stack_push(stk, @{line = line, ind = indent, rank = 0, last = line})
+        stack_push(stk, rejected, @{line = line, ind = indent, rank = 0, last = line})
     end
 
 fun process_one_line
@@ -235,6 +263,7 @@ fun process_one_line
     line: int(i),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     delim_buf: !BufN(c),
     nlines: int(L)
 ):<1> void = let
@@ -253,11 +282,12 @@ in
         val rank = line_heading_rank(d, st, en)
     in
         if rank > 0 then let
-            val () = stack_unwind_heading_left(stack_count(stk), stk, regions, rank, line, d)
+            val () =
+                stack_unwind_heading_left(stack_count(stk), stk, regions, rejected, rank, line, d)
         in
-            stack_push(stk, @{line = line, ind = 0, rank = rank, last = line})
+            stack_push(stk, rejected, @{line = line, ind = 0, rank = rank, last = line})
         end else
-            process_indented_line(d, line, st, en, stk, regions)
+            process_indented_line(d, line, st, en, stk, regions, rejected)
     end
 end
 
@@ -276,11 +306,12 @@ fun scan_lines_left
     nlines: int(L),
     stk: &FoldStack(L) >> _,
     regions: &Buf >> _,
+    rejected: &FoldRejections >> _,
     delim_buf: !BufN(c)
 ):<1> void =
     if line < nlines then let
-        val () = process_one_line(d, line, stk, regions, delim_buf, nlines)
+        val () = process_one_line(d, line, stk, regions, rejected, delim_buf, nlines)
     in
-        scan_lines_left(d, line + 1, nlines, stk, regions, delim_buf)
+        scan_lines_left(d, line + 1, nlines, stk, regions, rejected, delim_buf)
     end else
         ()

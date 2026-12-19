@@ -8,6 +8,7 @@
 staload "mem.sats"
 staload "airlock.sats"
 staload "os/cstr.sats"
+staload "foundation/arith.sats"
 staload "data_ast/document/doc.sats"
 staload "data_ast/syntax/ast_dump.sats"
 #include "foundation/quotient.hats"
@@ -88,62 +89,54 @@ fun dump_str_m{n:nat}{rem:nat | rem <= n} .<rem>. (
     end else
         ()
 
+(* A kind name is a short constant: its length is compared as a size before it is read as an int
+   (a length past the sizes, which no name has, writes nothing). *)
 fn dump_str{n:nat}(dst: &Buf >> _, s: string(n)):<1> void = let
-    val n = sz2i(string1_length(s))
+    val len = string1_length(s)
 in
-    dump_str_m(dst, s, n, n)
+    if len <= i2sz(SZ_MAX_VALUE) then let
+        val n = sz2i(len)
+    in
+        dump_str_m(dst, s, n, n)
+    end else
+        ()
 end
 
 (* The quotient of p >= 1 by ten is below p: ten times p exceeds it. *)
 prfn tenth_below{p:pos}(): [ndiv(p,10) < p] void = quotient_lt{p}{10}{p,10 * p}(mul_make{p,10}())
 
 (* The largest of the places p, p / 10, ..., 1 at which v has a nonzero digit (1 when none). *)
-fun dump_lead{v:nat}{p:pos} .<p>. (v: llint(v), place: llint(p)):<> [q:pos] llint(q) =
-    if place = 1LL then
+fun dump_lead{v:nat}{p:pos} .<p>. (v: int(v), place: int(p)):<> [q:pos] int(q) =
+    if place = 1 then
         place
-    else if llint_ndiv(v, place) > 0LL then
+    else if arith_ndiv(v, place) > 0 then
         place
     else let
         prval () = tenth_below{p}()
-        val next = llint_ndiv(place, 10LL)
+        val next = arith_ndiv(place, 10)
     in
-        if next > 0LL then dump_lead(v, next) else place
+        if next > 0 then dump_lead(v, next) else place
     end
 
 (* The digits of v at the places p, p / 10, ..., 1, most significant first. *)
-fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: llint(v), place: llint(p)):<1> void =
-    if place = 0LL then
+fun dump_places{v,p:nat} .<p>. (dst: &Buf >> _, v: int(v), place: int(p)):<1> void =
+    if place = 0 then
         ()
     else let
         prval () = tenth_below{p}()
         prval () = quotient_le{v,p}()
-        val digit = int_of_llint(llint_nmod(llint_ndiv(v, place), 10LL))
+        val digit = arith_nmod(arith_ndiv(v, place), 10)
         val () = dump_char(dst, 48 + digit)
     in
-        dump_places(dst, v, llint_ndiv(place, 10LL))
+        dump_places(dst, v, arith_ndiv(place, 10))
     end
 
-(* Most significant digit first; v is positive and below 10^10. *)
-fn dump_digits{v:pos}(dst: &Buf >> _, v: llint(v)):<1> void =
-    dump_places(dst, v, dump_lead(v, 1000000000LL))
-
-fn dump_int(dst: &Buf >> _, v: int):<1> void = let
-    val m = llint_of_any_int(v)
-in
-    if m > 0LL then
-        dump_digits(dst, m)
-    else if m = 0LL then
+(* A position, most significant digit first: below 2^30, so below 10^10. *)
+fn dump_int(dst: &Buf >> _, v: DocPos):<1> void =
+    if v > 0 then
+        dump_places(dst, v, dump_lead(v, 1000000000))
+    else
         dump_char(dst, 48)
-    else let
-        val () = dump_char(dst, 126) (* ~ *)
-    in
-        (* 0 - m is positive for every negative m except the most negative int. *)
-        if m > llint_sub(0LL, 2147483648LL) then
-            dump_digits(dst, llint_sub(0LL, m))
-        else
-            println!("event=ast_dump status=rejected reason=int_not_negatable")
-    end
-end
 
 fn dump_label{n,t:nat}{i:nat | i < n}(d: !DocOf(n, t), i: int(i), dst: &Buf >> _):<1> void = let
     val () = dump_str(dst, kind_name(doc_node_kind_at(d, i)))

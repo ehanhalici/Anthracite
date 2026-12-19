@@ -21,7 +21,8 @@ fun verify(text: string, body_lines: int, end_line: int): int = let
     val () = doc_insert(d, c_str_ptr(text), c_strlen(text))
     val () = ast_parse_all(d)
     var regions: Buf = buf_make(1)
-    val count = fold_region_build(d, regions)
+    val @{count = count, rejected = rejected} = fold_region_build(d, regions)
+    val () = fold_rejections_free(rejected)
     val boundary =
         if igt(body_lines, 0) then (
             case+ fold_region_row(regions, 0) of

@@ -1,8 +1,13 @@
 (* Over 2^28 words the bottom index is not built; doc_visual_node_bottom then reports found=false. *)
 macdef VISUAL_BOTTOM_MAX = 2147483647
 
+(* A size a table of the document does not hold, rejected visibly: event names the table, key=value
+   the rejected size. *)
+fun table_rejected(event: string, reason: string, key: string, value: int):<1> void =
+    println!("event=", event, " status=rejected reason=", reason, " ", key, "=", value)
+
 fun visual_index_rejected(reason: string, key: string, value: int):<1> void =
-    println!("event=visual_index status=rejected reason=", reason, " ", key, "=", value)
+    table_rejected("visual_index", reason, key, value)
 
 fn visual_index_capacity(rows: VisualRows):<> VisualRows = rows
 
