@@ -55,7 +55,7 @@ fn word_append(b: &Buf >> _, value: int):<1> void = ix_push32(b, value)
    is the proof, and the logged fallback 0 (no work) is never reached by a
    runtime that counts. *)
 fn runtime_count(what: string, value: int):<1> [n:nat] int(n) = let
-    val v = airlock_int(value)
+    val v = int_of_llint(llint_of_any_int(value))
 in
     if v >= 0 then
         v
@@ -629,8 +629,8 @@ fn chunk_job{nf:nat}(
     map: !Buf,
     chunk: int
 ):<1> Option_vt(SearchJob) = let
-    val [f:int] first = airlock_int(search_first(chunk))
-    val [l:int] last = airlock_int(search_first(saturating_sum(chunk, 1)))
+    val first = int_of_llint(llint_of_any_int(search_first(chunk)))
+    val last = int_of_llint(llint_of_any_int(search_first(saturating_sum(chunk, 1))))
     val count = ix_file_count(files)
 in
     if first < 0 then
