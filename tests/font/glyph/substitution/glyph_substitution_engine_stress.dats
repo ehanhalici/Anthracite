@@ -1,5 +1,7 @@
 #include "font/glyph/substitution/glyph_substitution_engine_test.hats"
 #include "support/test_errors.hats"
+staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
+staload "data_font/glyph/substitution/glyph_substitution_engine_types.sats"
 
 fun child(index: int, count: int): Buf =
     if ieq((index + 1), count) then
@@ -33,6 +35,18 @@ in
     b
 end
 
+(* The capacity divides its byte budgets by GLYPH_SUBSTITUTION_COLUMN_BYTES (the three columns of a
+   glyph row) and GLYPH_SUBSTITUTION_FRAME_BYTES, constants: they are the sizes, so a change of a
+   layout breaks this and the constant is updated. *)
+fun layout(): Nat =
+    if sizeof<GlyphCore> +sizeof<GlyphLinks> +sizeof<GlyphPosition>
+        = i2sz(GLYPH_SUBSTITUTION_COLUMN_BYTES)
+        andalso sizeof<GlyphSubstitutionFrame> = i2sz(GLYPH_SUBSTITUTION_FRAME_BYTES)
+    then
+        0
+    else
+        1
+
 implement substitution_engine_stress() = let
     var errors: Nat = 0
     val mb = ligation_test_metadata_bytes()
@@ -60,5 +74,5 @@ implement substitution_engine_stress() = let
     val () = glyph_metadata_dispose(m)
     and () = buf_free(mb)
 in
-    (errors + test_miss(ok))
+    (errors + test_miss(ok) + layout())
 end

@@ -22,5 +22,11 @@ typedef GlyphSubstitutionFrame = @{
     chain = GlyphContextChain
 }
 
+(* The bytes of one frame (the layout of GlyphSubstitutionFrame above, which
+   substitution_engine_stress tests against sizeof): the capacity divides a byte budget by two of
+   them, a quotient by a positive constant the solver can use. A layout change breaks that test and
+   this value is updated by hand. *)
+macdef GLYPH_SUBSTITUTION_FRAME_BYTES = 80
+
 datavtype GlyphSubstitutionStack =
     {n:nat}{l:addr} GlyphSubstitutionStack of (arrayptr(GlyphSubstitutionFrame, l, n), int(n), int)

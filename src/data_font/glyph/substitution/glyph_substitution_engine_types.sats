@@ -5,6 +5,12 @@ staload "data_font/glyph/pass/glyph_pass_window_types.sats"
 staload "data_font/glyph/context/glyph_context_arena_types.sats"
 staload "data_font/glyph/substitution/glyph_substitution_stack_types.sats"
 
+(* The bytes of the three columns of one glyph row (GlyphCore, GlyphLinks and GlyphPosition, which
+   substitution_engine_stress tests against sizeof): the capacity divides a byte budget by two rows
+   of them, a quotient by a positive constant the solver can use. A layout change breaks that test
+   and this value is updated by hand. *)
+macdef GLYPH_SUBSTITUTION_COLUMN_BYTES = 120
+
 (* glyphs and nodes share one capacity c; nodes and weights are the ligature scratch tables, BufN so the match walks over them are proven. *)
 datavtype GlyphSubstitutionWorkspace =
     {c,d:nat} GlyphSubstitutionWorkspace of (

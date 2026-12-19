@@ -26,28 +26,19 @@ in
         @{valid = false, input = 1}
 end
 
-(* A byte budget over a type's size: the plain (checked) quotient, as the size is not known
-   positive to the solver. *)
-fn per_size(budget: llint, size: llint):<> llint = budget / size
-
 (* The byte arithmetic of the budget is proven in 64 bits: the source columns are three natural
    count-times-size charges (foundation/mem_bytes.sats; a sum past MEM_BYTES_MAX, which no count
    reaches, is held there), the window and ligature terms are uint16 products, so the rest after
    them lies far inside 64 bits. A negative rest gives no frame (its quotient by the frame size is
-   at most 0), so it is the capacity fault at once. Only the two quotients by a type's size stay
-   the plain division: the solver does not know that a size is positive. *)
+   at most 0), so it is the capacity fault at once. The two quotients by a type's size are by the
+   constants GLYPH_SUBSTITUTION_COLUMN_BYTES and GLYPH_SUBSTITUTION_FRAME_BYTES (tested against the
+   layouts), which the solver knows to be positive. *)
 fn budget{n:nat}(
     needed: int(n),
     limits: OtContextLimits,
     input: [k:pos | k <= 65535] int(k)
 ):<1> GlyphSubstitutionCapacity = let
-    val columns = llint_add(
-        llint_add(
-            llint_of_any_int(g0uint2int_size_int(sizeof<GlyphCore>)),
-            llint_of_any_int(g0uint2int_size_int(sizeof<GlyphLinks>))
-        ),
-        llint_of_any_int(g0uint2int_size_int(sizeof<GlyphPosition>))
-    )
+    val columns = g1int2int_int_llint(GLYPH_SUBSTITUTION_COLUMN_BYTES)
     val source = mem_bytes_add(
         mem_bytes_add(
             mem_bytes_array(needed, sizeof<GlyphCore>),
@@ -78,10 +69,9 @@ in
     else let
         val columnBudget = llint_ndiv(remaining, 2LL)
         and contextBudget = llint_ndiv(remaining, 2LL)
-        val frameBytes =
-            llint_mul(llint_of_any_int(g0uint2int_size_int(sizeof<GlyphSubstitutionFrame>)), 2LL)
-        val rows = per_size(columnBudget, llint_mul(columns, 2LL))
-        val frames = per_size(llint_ndiv(contextBudget, 2LL), frameBytes)
+        val frameBytes = llint_mul(g1int2int_int_llint(GLYPH_SUBSTITUTION_FRAME_BYTES), 2LL)
+        val rows = llint_ndiv(columnBudget, llint_mul(columns, 2LL))
+        val frames = llint_ndiv(llint_ndiv(contextBudget, 2LL), frameBytes)
         and slots = llint_ndiv(llint_ndiv(contextBudget, 2LL), 16LL)
     in
         if rows < g1int2int_int_llint(needed) orelse frames < 1LL orelse slots < 1LL then
