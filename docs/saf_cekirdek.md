@@ -866,6 +866,16 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   toplamı kanıtlı 64 bit, ikisi de 2^54 ns'de (208 gün) durur (`(* clamp: *)`; eskiden toplam
   2^63'te denetimli işlemle dururdu). thread_stats'ta denetimli işlem kalmadı (C-ARITH 2 → 0).
 
+- A9 `core_runtime/kernel` (arena rezervasyonu): `ArenaConfig.reserve_cap` tipli
+  (`[v:nat | v <= 68719476736] llint(v)`; kabuk 64 GiB üstünü zaten sınıra indirip günlüğe yazıyordu).
+  Rezervasyon boyutu ve işleme düzeyi tipli kök hücreleri (`Reserve`, en çok tablo açıklığı;
+  `c_cells_hold_their_writes`); rezervasyon, işleme adımları ve segment yuvarlaması kanıtlı 64 bit.
+  Rezervasyon tablo açıklığını aşamadığından `arena_off`'un ayrı 64 GiB sınaması kalktı ve
+  `free outside the arena` durması tipten ulaşılamaz oldu (silindi: serbest bırakma adresin ofsetini
+  bir kez alır, dışarıdaysa libc'ye verir). `small block outside the arena` yalnız uzak serbest
+  listesinin blok belleğinden okunan bağında kalır (arena belleği, okunduğu yerde denetlenir);
+  `usable` yolunda tipten ulaşılamaz. Kalan tek denetimli işlem `arena_stat` toplamı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

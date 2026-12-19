@@ -12,9 +12,8 @@
 #define ATS_DYNLOADFLAG 0
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
-(* Every + - * / % on int (arith_strict) and on llint (arith64_strict: offsets, sizes, spans and
-   counters) proves that its result fits. The reservation size and the commit level stay lint: the
-   reservation comes from ArenaConfig.reserve_cap, a plain lint of arena.sats. *)
+(* Every + - * / % on int (arith_strict) and on llint (arith64_strict: offsets, sizes, spans,
+   counters, the reservation size and the commit level) proves that its result fits. *)
 #include "foundation/arith_strict.hats"
 #include "foundation/arith64_strict.hats"
 #include "foundation/quotient.hats"
@@ -38,14 +37,12 @@ ANTH_KERNEL_ARENA_ROOTS()
 #define SEG_SIZE 2097152LL
 #define PAGE_SIZE 65536LL
 #define SMALL_MAX 32768LL
-(* The segment size as the lint of the reservation size (see the includes). *)
-#define SEG_SIZE_L 2097152L
 #define CLASS_NONE 255
 #define SEG_SMALL 1
 #define SEG_LARGE 2
 #define SEG_MAGIC 1095652424
 macdef INITIAL_COMMIT = ARENA_RESERVE_MIN
-#define COMMIT_STEP 67108864L
+#define COMMIT_STEP 67108864LL
 macdef DEFAULT_RESERVE = ARENA_RESERVE_LIMIT
 
 #define LOCK_COMMIT 0
@@ -68,6 +65,9 @@ stadef PAGE_BYTES = 65536
 stadef SMALL_BYTES = 32768
 stadef ARENA_SPAN = 68719476736
 typedef Off = [v:nat | v < ARENA_SPAN] llint(v)
+(* The reservation size and the commit level: at most the table span (reserve_bytes; the commit
+   never passes the reservation, commit_steps). *)
+typedef Reserve = [v:nat | v <= ARENA_SPAN] llint(v)
 (* The bytes of a span: whole segments, at most the segments of the largest request a reservation
    can hold (large_alloc). *)
 stadef SPAN_MAX = ARENA_SPAN + SEG_BYTES
@@ -101,7 +101,6 @@ datatype ArenaFault =
     | FaultRemoteListEnds
     | FaultFreeLink
     | FaultPushRetryLimit
-    | FaultFreeOutside
     | FaultFreeNoHeader
     | FaultFreeKind
     | FaultNoOwner
@@ -172,13 +171,15 @@ extern fun k_abandoned_count(): natLte(HEAPS) = "mac#anth_k_abandoned_count"
 extern fun k_set_abandoned_count(n: natLte(HEAPS)): void = "mac#anth_k_set_abandoned_count"
 extern fun k_enabled(): int = "mac#anth_k_arena_enabled"
 extern fun k_set_enabled(v: int): void = "mac#anth_k_arena_set_enabled"
-extern fun k_reserve(): lint = "mac#anth_k_arena_reserve"
-extern fun k_set_reserve(v: lint): void = "mac#anth_k_arena_set_reserve"
+(* The reservation size and the commit level: root cells written only as a Reserve and read back as
+   one (tools/lint/tcb.toml, c_cells_hold_their_writes). *)
+extern fun k_reserve(): Reserve = "mac#anth_k_arena_reserve"
+extern fun k_set_reserve(v: Reserve): void = "mac#anth_k_arena_set_reserve"
 (* The reservation bump before adding n: any 64-bit value (validated by arena_off). *)
 extern fun k_next_add(n: llint): I64 = "mac#anth_k_arena_next_add"
-extern fun k_committed_acquire(): lint = "mac#anth_k_committed_acquire"
-extern fun k_committed_relaxed(): lint = "mac#anth_k_committed_relaxed"
-extern fun k_committed_release(v: lint): void = "mac#anth_k_committed_release"
+extern fun k_committed_acquire(): Reserve = "mac#anth_k_committed_acquire"
+extern fun k_committed_relaxed(): Reserve = "mac#anth_k_committed_relaxed"
+extern fun k_committed_release(v: Reserve): void = "mac#anth_k_committed_release"
 extern fun k_state(): int = "mac#anth_k_arena_state"
 extern fun k_claim(): bool = "mac#anth_k_arena_claim"
 extern fun k_ready(): void = "mac#anth_k_arena_ready"
@@ -196,16 +197,17 @@ extern fun k_tls_set_freed_slot(v: natLte(STATS_SLOTS)): void = "mac#anth_k_tls_
 extern fun k_key_create(): void = "mac#anth_k_heap_key_create"
 extern fun k_key_set(v: int): void = "mac#anth_k_heap_key_set"
 extern fun k_key_value(p: ptr): int = "mac#anth_k_key_value"
-extern fun k_phys_bytes(): lint = "mac#anth_k_phys_bytes"
-extern fun k_map_reserve(n: lint): ptr = "mac#anth_k_map_reserve"
+(* The physical memory sysconf reports: any 64-bit value. *)
+extern fun k_phys_bytes(): I64 = "mac#anth_k_phys_bytes"
+extern fun k_map_reserve(n: llint): ptr = "mac#anth_k_map_reserve"
 extern fun k_map_failed(p: ptr): bool = "mac#anth_k_map_failed"
-extern fun k_unmap(p: ptr, n: lint): void = "mac#anth_k_unmap"
+extern fun k_unmap(p: ptr, n: llint): void = "mac#anth_k_unmap"
 extern fun k_raw_off_aligned(p: ptr): lint = "mac#anth_k_raw_off_aligned"
 extern fun k_set_base(p: ptr, off: lint): void = "mac#anth_k_set_base"
-extern fun k_protect(off: lint, n: lint): int = "mac#anth_k_protect"
-extern fun k_hugepage(off: lint, n: lint): void = "mac#anth_k_hugepage"
+extern fun k_protect(off: llint, n: llint): int = "mac#anth_k_protect"
+extern fun k_hugepage(off: llint, n: llint): void = "mac#anth_k_hugepage"
 extern fun k_populate(n: lint): void = "mac#anth_k_populate"
-extern fun k_populate_start(n: lint): void = "mac#anth_k_populate_start"
+extern fun k_populate_start(n: llint): void = "mac#anth_k_populate_start"
 extern fun k_populate_bytes(p: ptr): lint = "mac#anth_k_populate_bytes"
 extern fun k_libc_malloc(n: llint): ptr = "mac#anth_k_libc_malloc"
 extern fun k_libc_realloc(p: ptr, n: llint): ptr = "mac#anth_k_libc_realloc"
@@ -235,7 +237,6 @@ fun fault_text(f: ArenaFault): string =
     | FaultRemoteListEnds() => "remote free list does not end"
     | FaultFreeLink() => "free list link outside the arena"
     | FaultPushRetryLimit() => "remote_push retry limit"
-    | FaultFreeOutside() => "free outside the arena"
     | FaultFreeNoHeader() => "free of a block without a segment header"
     | FaultFreeKind() => "free of a block in a segment of unknown kind"
     | FaultNoOwner() => "small segment without an owner heap"
@@ -244,15 +245,10 @@ fun arena_fault_die(f: ArenaFault): void = k_die(fault_text(f))
 
 fun lint_of(i: int): lint = g0int2int_int_lint(i)
 
-fun lmin(a: lint, b: lint): lint = if a < b then a else b
-
 fun llmin(a: llint, b: llint): llint = if a < b then a else b
 
 (* An indexed int as an llint, the same value. *)
 fun llint_of{v:int}(v: int(v)): llint(v) = g1int2int_int_llint(v)
-
-(* The reservation size, a lint cell (see the includes), widened for a comparison. *)
-fun reserve_ll(): llint = g0int2int_lint_llint(k_reserve())
 
 (* The heap an index names; an index outside the heap table names none (~1). A range test, not a
    clamp. *)
@@ -282,17 +278,19 @@ fun seg_in{i:int}(i: int i): maybe_seg =
 fun seg_offset(s: seg): [v:nat | v <= ARENA_SPAN - SEG_BYTES] llint(v) = llint_of(s) * SEG_SIZE
 
 (* An arena offset: off when it lies in the reservation, else ~1. The reservation never passes the
-   segment table (reserve_bytes holds it at ARENA_RESERVE_LIMIT), so the last test is the range test
-   of the segment index off / SEG_SIZE against SEGS_MAX. *)
+   segment table (Reserve), so an offset below it is below the table: its segment index
+   off / SEG_SIZE is below SEGS_MAX. *)
 fun arena_off(off: I64): [v:int | v >= ~1; v < ARENA_SPAN] llint(v) =
     if off < 0LL then
         0LL - 1LL
-    else if off >= reserve_ll() then
-        0LL - 1LL
-    else if off >= 68719476736LL then
+    else if off >= k_reserve() then
         0LL - 1LL
     else
         off
+
+(* The arena offset of an address, ~1 outside the reservation (the reservation stays 0 unless the
+   arena came up, so every address is outside while it is off). *)
+fun ptr_off(p: ptr): [v:int | v >= ~1; v < ARENA_SPAN] llint(v) = arena_off(k_ptr_off(p))
 
 (* ---- size classes: 16..128 step 16, then four per doubling up to 32 KB ---- *)
 (* A quarter of the doubling g starts at: 128 << g over 4. *)
@@ -374,19 +372,36 @@ fun class_for{v:int | v <= SMALL_BYTES}(size: llint(v)): cls =
     end
 
 (* ---- reservation ---- *)
-(* The configured cap when it can hold the first commit (above the limit: the limit),
-   else min(RAM/4, the limit); whole segments. *)
-fun reserve_bytes(cap: lint): lint = let
-    val phys = k_phys_bytes()
-    val base = lmin(if phys > 0L then phys / 4L else 2147483648L, DEFAULT_RESERVE)
-    val chosen =
-        if cap >= INITIAL_COMMIT then
-            lmin(cap, DEFAULT_RESERVE)
-        else
-            base
+(* The largest whole number of segments in x bytes, as bytes: x less its remainder. *)
+fun seg_floor{x:nat | x <= ARENA_SPAN}(x: llint(x)): [p:nat | p <= x] llint(p) = let
+    prval [q:int,r:int] pdm = divmod_istot{x,SEG_BYTES}()
+    prval () = divmod_mul_elim(pdm)
+    prval pq = divmod_elim(pdm)
+    prval () = mul_elim(pq)
 in
-    chosen - (chosen mod SEG_SIZE_L)
+    llint_mul{q,SEG_BYTES}(x / SEG_SIZE, SEG_SIZE)
 end
+
+(* At most the largest reservation. *)
+fun reserve_min{a:nat}(a: llint(a)): Reserve = if a < DEFAULT_RESERVE then a else DEFAULT_RESERVE
+
+(* min(RAM/4, the limit); 2 GiB when sysconf reports no memory. *)
+fun reserve_auto(): Reserve = let
+    val phys = k_phys_bytes()
+in
+    if phys > 0LL then
+        reserve_min(phys / 4LL)
+    else
+        reserve_min(2147483648LL)
+end
+
+(* The configured cap when it can hold the first commit (its type keeps it at most the limit),
+   else the automatic size; whole segments. *)
+fun reserve_bytes(cap: [c:nat | c <= ARENA_SPAN] llint(c)): Reserve =
+    if cap >= INITIAL_COMMIT then
+        seg_floor(cap)
+    else
+        seg_floor(reserve_auto())
 
 (* Prefault without blocking startup; MADV_POPULATE_WRITE keeps contents. *)
 fun prefault_start(c: ArenaConfig): void =
@@ -408,17 +423,17 @@ in
             ()
         else let
             (* Over-reserve one segment so the base can be 2 MB aligned. *)
-            val raw = k_map_reserve(reserve + SEG_SIZE_L)
+            val raw = k_map_reserve(reserve + SEG_SIZE)
         in
             if k_map_failed(raw) then
                 ()
             else let
                 val () = k_set_base(raw, k_raw_off_aligned(raw))
             in
-                if k_protect(0L, INITIAL_COMMIT) <> 0 then
-                    k_unmap(raw, reserve + SEG_SIZE_L)
+                if k_protect(0LL, INITIAL_COMMIT) <> 0 then
+                    k_unmap(raw, reserve + SEG_SIZE)
                 else let
-                    val () = k_hugepage(0L, INITIAL_COMMIT)
+                    val () = k_hugepage(0LL, INITIAL_COMMIT)
                     val () = k_set_reserve(reserve)
                     val () = k_committed_release(INITIAL_COMMIT)
                     val () = k_set_enabled(1)
@@ -466,12 +481,7 @@ fun ensure_init(): void = if k_state() = 2 then () else arena_start_init()
 
 fun enabled(): bool = k_enabled() <> 0
 
-(* The reservation size stays 0 unless the arena came up, so this is false while it is off. *)
-fun in_arena(p: ptr): bool = let
-    val off = k_ptr_off(p)
-in
-    off >= 0LL andalso off < reserve_ll()
-end
+fun in_arena(p: ptr): bool = ptr_off(p) >= 0LL
 
 (* The segment of an arena offset: below SEGS_MAX, as the offset lies below the segment table. *)
 fun seg_at{v:nat | v < ARENA_SPAN}(off: llint(v)): seg = let
@@ -496,15 +506,20 @@ in
 end
 
 (* ---- commit ---- *)
-fun commit_steps{k:nat} .<k>. (done: lint, target: llint, left: int k): @(lint, bool) =
-    if g0int2int_lint_llint(done) >= target then
+(* The next commit step from done: at most COMMIT_STEP and at most the room left below the
+   reservation. *)
+fun commit_step{r:int}(room: llint(r)): [s:int | s <= r; s <= 67108864] llint(s) =
+    if room < COMMIT_STEP then room else COMMIT_STEP
+
+fun commit_steps{k:nat} .<k>. (done: Reserve, target: llint, left: int k): @(Reserve, bool) =
+    if done >= target then
         @(done, true)
     else if left = 0 then
         @(done, false)
     else let
-        val step = lmin(COMMIT_STEP, k_reserve() - done)
+        val step = commit_step(k_reserve() - done)
     in
-        if step <= 0L then
+        if step <= 0LL then
             @(done, false)
         else if k_protect(done, step) <> 0 then
             @(done, false)
@@ -516,7 +531,7 @@ fun commit_steps{k:nat} .<k>. (done: lint, target: llint, left: int k): @(lint, 
     end
 
 fun commit_to(target: llint): bool =
-    if g0int2int_lint_llint(k_committed_acquire()) >= target then
+    if k_committed_acquire() >= target then
         true
     else let
         val () = k_lock(LOCK_COMMIT)
@@ -698,7 +713,7 @@ in
     in
         if offset < 0LL then
             @(~1, 0LL)
-        else if offset + want > reserve_ll() then
+        else if offset + want > k_reserve() then
             @(~1, 0LL)
         else if not(commit_to(offset + want)) then
             @(~1, 0LL)
@@ -816,23 +831,29 @@ in
         c
 end
 
+(* The class of a small block at arena offset off, after checking that its segment is a small one. *)
+fun small_class(off: Off): cls = let
+    val s = seg_at(off)
+in
+    if k_seg_kind(s) <> SEG_SMALL then let
+        val () = arena_fault_die(FaultSmallKind)
+    in
+        0
+    end else
+        page_class(s, off)
+end
+
+(* The same for a block a remote free list links to: the link lies in block memory, so it is checked
+   against the reservation first. *)
 fun validate_small(p: ptr): cls = let
-    val off = arena_off(k_ptr_off(p))
+    val off = ptr_off(p)
 in
     if off < 0LL then let
         val () = arena_fault_die(FaultSmallOutside)
     in
         0
-    end else let
-        val s = seg_at(off)
-    in
-        if k_seg_kind(s) <> SEG_SMALL then let
-            val () = arena_fault_die(FaultSmallKind)
-        in
-            0
-        end else
-            page_class(s, off)
-    end
+    end else
+        small_class(off)
 end
 
 fun push_free(h: hid, c: cls, p: ptr): void = let
@@ -1060,19 +1081,18 @@ end
 fun usable(p: ptr): I64 =
     if ptr_is_null(p) then
         0LL
-    else if not(in_arena(p)) then
-        0LL
     else let
-        val s = seg_of(k_ptr_off(p))
+        val off = ptr_off(p)
     in
-        if s < 0 then
+        if off < 0LL then
             0LL
-        else if k_seg_kind(s) = SEG_LARGE then
-            k_seg_usable(s)
         else let
-            val c = validate_small(p)
+            val s = seg_at(off)
         in
-            llint_of(class_size(c))
+            if k_seg_kind(s) = SEG_LARGE then
+                k_seg_usable(s)
+            else
+                llint_of(class_size(small_class(off)))
         end
     end
 
@@ -1138,16 +1158,14 @@ end
 fun release(p: ptr): void =
     if ptr_is_null(p) then
         k_tls_set_freed_slot(0)
-    else if not(in_arena(p)) then let
-        val () = k_tls_set_freed_slot(0)
+    else let
+        val off = ptr_off(p)
     in
-        k_libc_free(p)
-    end else let
-        val off = arena_off(k_ptr_off(p))
-    in
-        if off < 0LL then
-            arena_fault_die(FaultFreeOutside)
-        else let
+        if off < 0LL then let
+            val () = k_tls_set_freed_slot(0)
+        in
+            k_libc_free(p)
+        end else let
             val s = seg_at(off)
         in
             if k_seg_magic(s) <> SEG_MAGIC then
@@ -1296,6 +1314,9 @@ implement arena_freed_slot() = k_tls_freed_slot()
    k_heap_remote_frees, read as plain lint (a read; every write stays Count64). *)
 extern fun k_heap_segments_stat(h: hid): lint = "mac#anth_k_heap_segments"
 extern fun k_heap_remote_frees_stat(h: hid): lint = "mac#anth_k_heap_remote_frees"
+(* The reservation size and the commit level read the same way (every write stays a Reserve). *)
+extern fun k_reserve_stat(): lint = "mac#anth_k_arena_reserve"
+extern fun k_committed_stat(): lint = "mac#anth_k_committed_acquire"
 
 fun heap_tally(tally: HeapTally, i: hid): lint =
     case+ tally of
@@ -1322,9 +1343,9 @@ implement arena_stat(field) = let
     val () = ensure_init()
 in
     if field = 0 then
-        k_reserve()
+        k_reserve_stat()
     else if field = 1 then
-        k_committed_acquire()
+        k_committed_stat()
     else if field = 2 then
         heap_total(TallySegments)
     else if field = 3 then

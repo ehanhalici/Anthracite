@@ -8,7 +8,7 @@ staload "core_runtime/arena_config.sats"
 
 (* A count that can hold the first commit is the cap (above the limit: the limit, logged);
    a smaller one is rejected and the reservation stays automatic. *)
-fun reserve_cap_of(bytes: lint): lint =
+fun reserve_cap_of{b:nat}(bytes: llint(b)): [v:nat | v <= 68719476736] llint(v) =
     if bytes < ARENA_RESERVE_MIN then let
         val () =
             ingress_reject("env.ANTHRACITE_ARENA_MAX", IngressOutOfRange(), "arena_reserve_auto")
@@ -22,11 +22,11 @@ fun reserve_cap_of(bytes: lint): lint =
     end else
         bytes
 
-fun read_reserve_cap(pf: !Ingress | (*none*) ): lint = let
+fun read_reserve_cap(pf: !Ingress | (*none*) ): [v:nat | v <= 68719476736] llint(v) = let
     val asked = ingress_env_bytes(pf | "ANTHRACITE_ARENA_MAX", "arena_reserve_auto")
 in
     if asked.given then
-        reserve_cap_of(g1int2int_lint_lint(asked.bytes))
+        reserve_cap_of(g1int2int_lint_llint(asked.bytes))
     else
         ARENA_RESERVE_AUTO
 end

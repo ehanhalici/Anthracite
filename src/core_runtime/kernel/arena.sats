@@ -32,13 +32,14 @@ staload "core_runtime/kernel/thread_stats.sats"
 
 (* The smallest reservation the arena opens with (its first commit, 100 MiB), the largest
    (64 GiB), and the cap that asks for the automatic size, min(RAM/4, ARENA_RESERVE_LIMIT). *)
-macdef ARENA_RESERVE_MIN = 104857600L
-macdef ARENA_RESERVE_LIMIT = 68719476736L
-macdef ARENA_RESERVE_AUTO = 0L
+macdef ARENA_RESERVE_MIN = 104857600LL
+macdef ARENA_RESERVE_LIMIT = 68719476736LL
+macdef ARENA_RESERVE_AUTO = 0LL
 
 typedef ArenaConfig = @{
     enabled = bool, (* false: every allocation goes to libc *)
-    reserve_cap = lint, (* ARENA_RESERVE_AUTO, or bytes in ARENA_RESERVE_MIN..ARENA_RESERVE_LIMIT *)
+    (* ARENA_RESERVE_AUTO, or bytes in ARENA_RESERVE_MIN..ARENA_RESERVE_LIMIT *)
+    reserve_cap = [v:nat | v <= 68719476736] llint(v),
     prefault = bool (* fault the first commit in on a background thread *)
 }
 
@@ -49,9 +50,9 @@ fun arena_config_default(): ArenaConfig
 
 (* Opens the arena with config when this call is the one that opens it: true. False when
    the arena was already open (or is being opened by another thread): config is not used.
-   A reserve_cap outside ARENA_RESERVE_MIN..ARENA_RESERVE_LIMIT is not one the shell hands
-   over (it rejects such values); below the minimum the arena takes the automatic size,
-   above the limit the limit. It allocates nothing. *)
+   A reserve_cap below ARENA_RESERVE_MIN is not one the shell hands over (it rejects such
+   values): the arena takes the automatic size. Its type keeps it at most the limit. It
+   allocates nothing. *)
 fun arena_configure(config: ArenaConfig): bool
 
 fun arena_malloc(size: size_t): ptr = "ext#anth_arena_malloc"
