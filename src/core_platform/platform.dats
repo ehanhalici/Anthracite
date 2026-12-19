@@ -24,11 +24,11 @@ fn x_answer(x: int):<> I32 = int_of_llint(llint_of_any_int(x))
 (* The int status of an Xlib call that has no outcome to act on (XDestroyWindow, XFree, XFlush,
    XCloseDisplay and the like answer success; a failed request arrives through the error handler,
    x_err_install): consumed here, by name. *)
-fn x_done(status: int): void = (* no outcome in the status: errors arrive by the handler *)
+fn x_done(status: int):<> void = (* no outcome in the status: errors arrive by the handler *)
     seen_int(status)
 
 (* 0 <= x. *)
-fn x_count(site: string, x: int): [r:nat] int(r) = let
+fn x_count(site: string, x: int):<1> [r:nat] int(r) = let
     val i = x_answer(x)
 in
     if i >= 0 then
@@ -41,7 +41,7 @@ in
 end
 
 (* 0 <= x <= k. *)
-fn x_count_upto{k:nat}(site: string, x: int, k: int(k)): [r:nat | r <= k] int(r) = let
+fn x_count_upto{k:nat}(site: string, x: int, k: int(k)):<1> [r:nat | r <= k] int(r) = let
     val i = x_count(site, x)
 in
     if i <= k then
@@ -54,7 +54,7 @@ in
 end
 
 (* ~1 <= x: the failure sentinel ~1 or a natural count. *)
-fn x_poll_ready(x: int): [r:int | r >= ~1] int(r) = let
+fn x_poll_ready(x: int):<1> [r:int | r >= ~1] int(r) = let
     val i = x_answer(x)
 in
     if i >= ~1 then
@@ -117,9 +117,9 @@ datavtype Plat_ =
 (* skill.md 1. kural istisnasi: ATS2 soyut tip gerceklemesi (sats'taki absviewtype). Kanit disi cast veya ham C yoktur. *)
 assume Plat = Plat_
 
-fun zuli(): ulint = x_ulint0()
+fn zuli():<> ulint = x_ulint0()
 
-fun plat_dead(): Plat =
+fn plat_dead():<> Plat =
     PLAT(@{
         dpy = the_null_ptr,
         win = zuli(),
@@ -141,13 +141,13 @@ fun plat_dead(): Plat =
         png = zuli()
     })
 
-fun plat_close_dead(dpy: ptr): Plat = let
+fn plat_close_dead(dpy: ptr):<!wrt> Plat = let
     val () = x_done(x_close(dpy))
 in
     plat_dead()
 end
 
-fun plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr): Plat = let
+fn plat_abort_ctx(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr):<1> Plat = let
     val () =
         if ptr_is_null(ctx) then
             println!("event=platform_open status=rejected reason=gl_context_create_failed")
@@ -174,7 +174,7 @@ in
     plat_dead()
 end
 
-fun plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint): Plat = let
+fn plat_finish(dpy: ptr, win: ulint, ctx: ptr, vi: ptr, list: ptr, wm: ulint):<!ref,!wrt> Plat = let
     var im: ptr = the_null_ptr
     var ic: ptr = the_null_ptr
     val clip = x_intern(dpy, "CLIPBOARD", 0)
@@ -207,7 +207,7 @@ in
     })
 end
 
-fun plat_open_window(
+fn plat_open_window(
     dpy: ptr,
     root: ulint,
     fb: ptr,
@@ -215,7 +215,7 @@ fun plat_open_window(
     vi: ptr,
     list: ptr,
     depth: int
-): Plat = let
+):<1> Plat = let
     val cmap = x_create_colormap(dpy, root, visual, x_alloc_none())
     val win =
         x_create_window(dpy, root, visual, depth, 80, 60, PLAT_DEFAULT_W, PLAT_DEFAULT_H, cmap)
@@ -233,7 +233,7 @@ in
         plat_finish(dpy, win, ctx, vi, list, wm)
 end
 
-fun plat_open_display(dpy: ptr): Plat = let
+fn plat_open_display(dpy: ptr):<1> Plat = let
     val screen = x_default_screen(dpy)
     val root = x_root(dpy, screen)
     var fb: ptr = the_null_ptr
@@ -258,7 +258,7 @@ end
 fun open_display{k:nat}{a:pos | k + a == OPEN_ATTEMPTS + 1} .<k>. (
     left: int(k),
     attempt: int(a)
-): ptr = let
+):<1> ptr = let
     val dpy = x_open(the_null_ptr)
 in
     if ptr_isnot_null(dpy) then let
@@ -411,7 +411,7 @@ macdef EPOLL_CLOSE_ON_EXEC = 524288
 macdef EPOLL_ADD = 1
 macdef EPOLL_RECORD_BYTES = 16
 
-fun epoll_add(set: int, fd: int): bool = let
+fn epoll_add(set: int, fd: int):<1> bool = let
     var record: Buf = buf_make(EPOLL_RECORD_BYTES)
     val () = buf_push(record, 1)
     val () = buf_extend(record, EPOLL_RECORD_BYTES - 1)
@@ -421,7 +421,7 @@ in
     ok
 end
 
-fun epoll_of(x_fd: int, fd: int): int = let
+fn epoll_of(x_fd: int, fd: int):<1> int = let
     val set = os_epoll_create(EPOLL_CLOSE_ON_EXEC)
 in
     if set < 0 then
@@ -474,7 +474,7 @@ implement plat_swap(p) =
         end
 
 (* The atom of a selection. *)
-fun selection_atom(prim: ulint, clip: ulint, which: Selection): ulint =
+fn selection_atom(prim: ulint, clip: ulint, which: Selection):<> ulint =
     case+ which of
     | SelPrimary() => prim
     | SelClipboard() => clip

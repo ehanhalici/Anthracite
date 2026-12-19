@@ -20,7 +20,7 @@ datatype EvKind =
     | KindSelNotify
     | KindSelClear
 
-fun is_kind_ev(a: EvKind, b: EvKind): bool
+fun is_kind_ev(a: EvKind, b: EvKind):<> bool
 
 (* The held modifier keys of a key, button or motion event. *)
 typedef Mods = @{
@@ -40,13 +40,13 @@ typedef KeyChar = [c:nat | c <= 122] int(c)
 datavtype KeyPress =
     KeyPressOf of (KeyId, Option_vt(KeyChar), Mods)
 
-fun key_press_free(k: KeyPress): void
-fun key_press_key(k: !KeyPress): KeyId
-fun key_press_mods(k: !KeyPress): Mods
-fun key_press_ctrl(k: !KeyPress): bool
-fun key_press_shift(k: !KeyPress): bool
+fun key_press_free(k: KeyPress):<> void
+fun key_press_key(k: !KeyPress):<> KeyId
+fun key_press_mods(k: !KeyPress):<> Mods
+fun key_press_ctrl(k: !KeyPress):<> bool
+fun key_press_shift(k: !KeyPress):<> bool
 (* The pressed letter or digit, 0 when the key is neither. *)
-fun key_press_char(k: !KeyPress): [r:nat | r <= 122] int(r)
+fun key_press_char(k: !KeyPress):<> [r:nat | r <= 122] int(r)
 
 (* The named editing keys. *)
 datatype Key =
@@ -65,8 +65,8 @@ datatype Key =
     | KeyPageDown
 
 (* The KeyId of a named key: KEYCODE_LEFT (257) .. KEYCODE_PAGE_DOWN (269). *)
-fun key_code(k: Key): [c:int | 257 <= c; c <= 269] int(c)
-fun key_press_is(k: !KeyPress, key: Key): bool
+fun key_code(k: Key):<> [c:int | 257 <= c; c <= 269] int(c)
+fun key_press_is(k: !KeyPress, key: Key):<> bool
 
 (* Buttons 1-3 press and release (EvButton); 4 and 5 are the wheel (EvWheel). *)
 datatype Btn =
@@ -76,7 +76,7 @@ datatype Btn =
     | BtnWheelUp
     | BtnWheelDown
 
-fun is_btn(a: Btn, b: Btn): bool
+fun is_btn(a: Btn, b: Btn):<> bool
 
 datatype Press =
       Pressed

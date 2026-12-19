@@ -4,7 +4,7 @@
 
 staload "core_platform/input.sats"
 
-fun kind_code(k: EvKind): int =
+fn kind_code(k: EvKind):<> int =
     case+ k of
     | KindNone() => 0
     | KindClose() => 1
@@ -87,7 +87,7 @@ implement key_code(k) =
 
 implement key_press_is(k, key) = key_press_key(k) = key_code(key)
 
-fun btn_code(b: Btn): int =
+fn btn_code(b: Btn):<> int =
     case+ b of
     | BtnLeft() => 1
     | BtnMiddle() => 2
