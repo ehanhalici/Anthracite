@@ -8,7 +8,7 @@ typedef blk_end(cur:int,t:int) = [q:int | cur < q; q <= t] int(q)
 
 (* A stored word read as a node reference: a word below the sentinel ~1 names no node and is
    read as ~1 (as doc.sats reads a stored link outside its range). *)
-fun node_ref_of(w: I32): NodeRef = if w >= ~1 then w else ~1
+fn node_ref_of(w: I32):<> NodeRef = if w >= ~1 then w else ~1
 
 (* The end of the line starting at ls (a CR before the LF is not part of it). *)
 fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
@@ -16,7 +16,7 @@ fun line_end_at{n,t,ls,p:nat | ls <= p; p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     ls: int(ls),
     p: int(p),
     e: int(t)
-): [le:nat | ls <= le; le <= t] int(le) =
+):<1> [le:nat | ls <= le; le <= t] int(le) =
     if p >= e then
         p
     else if not(ieq(doc_byte_at(d, p), CHAR_LF)) then
@@ -35,7 +35,7 @@ fun line_next_at{n,t,p:nat | p <= t; t <= DOC_TEXT_MAX} .<t-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(t)
-): [q:nat | p <= q; q <= t] int(q) =
+):<1> [q:nat | p <= q; q <= t] int(q) =
     if p < e then (
         if ieq(doc_byte_at(d, p), CHAR_LF) then
             p + 1
@@ -49,7 +49,7 @@ fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     e: int(t)
-): [q:nat | p < q; q <= t] int(q) =
+):<1> [q:nat | p < q; q <= t] int(q) =
     if ieq(doc_byte_at(d, p), CHAR_LF) then
         p + 1
     else
@@ -61,7 +61,7 @@ fun line_next_lt{n,t,p:nat | p < t; t <= DOC_TEXT_MAX}(
 macdef INDENT_COLS_CAP = 4
 
 (* One space more: one column more, up to the cap. *)
-fun space_col{c:nat | c <= 4}(c: int(c)): [d:nat | d <= 4] int(d) =
+fn space_col{c:nat | c <= 4}(c: int(c)):<> [d:nat | d <= 4] int(d) =
     if c < INDENT_COLS_CAP then
         c + 1
     else
@@ -73,7 +73,7 @@ fun indent_cols_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}{c:nat | c <=
     e: int(e),
     c: int(c),
     cols: &int >> _
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p < e then let
         val b = doc_byte_at(d, p)
     in
@@ -92,7 +92,7 @@ fun is_blank_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool =
+):<1> bool =
     if p < e then let
         val b = doc_byte_at(d, p)
     in
@@ -110,7 +110,7 @@ implement is_blank(d, p, le) = is_blank_at(d, p, le)
    m/20 - 1: its words end at byte 20*(m/20) <= m, so field g < 5 of it is a
    proven access; an empty stack (m < 20) has no top frame, and that case is
    the explicit ~1 (no parent / no previous sibling) the callers test. *)
-fun stk_top_word_get{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g)): NodeRef = let
+fn stk_top_word_get{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g)):<> NodeRef = let
     val m = bufn_len(stk)
     val q = m / 20
 in
@@ -120,7 +120,7 @@ in
         ~1
 end
 
-fun stk_top_word_set{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g), v: int): void = let
+fun stk_top_word_set{c:nat}{g:nat | g < 5}(stk: !BufN(c), g: int(g), v: int):<!ntm,!wrt> void = let
     val m = bufn_len(stk)
     val q = m / 20
 in
@@ -130,7 +130,7 @@ in
         ()
 end
 
-fun stk_top_node(stk: &Buf >> _): NodeRef = let
+fn stk_top_node(stk: &Buf >> _):<> NodeRef = let
     val () = buf_index_var(stk)
     val v = stk_top_word_get(stk, 0)
     val () = buf_unindex_var(stk)
@@ -138,7 +138,7 @@ in
     v
 end
 
-fun stk_top_last_child(stk: &Buf >> _): NodeRef = let
+fn stk_top_last_child(stk: &Buf >> _):<> NodeRef = let
     val () = buf_index_var(stk)
     val v = stk_top_word_get(stk, 1)
     val () = buf_unindex_var(stk)
@@ -146,7 +146,7 @@ in
     v
 end
 
-fun stk_set_top_last_child(stk: &Buf >> _, c: int): void = let
+fun stk_set_top_last_child(stk: &Buf >> _, c: int):<!ntm,!wrt> void = let
     val () = buf_index_var(stk)
     val () = stk_top_word_set(stk, 1, c)
     val () = buf_unindex_var(stk)
@@ -161,7 +161,7 @@ fun add_child_node{tD1:nat}(
     en: int,
     aux: int,
     flags: int
-): NodeRef = let
+):<1> NodeRef = let
     val parent = stk_top_node(stk)
     val prev_sib = stk_top_last_child(stk)
     val idx = doc_node_add(d, kind, st, en, parent, prev_sib, aux, flags)
@@ -179,7 +179,7 @@ fun run_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     p: int(p),
     e: int(e),
     ch: int
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if ieq(doc_byte_at(d, p), ch) then
@@ -193,7 +193,7 @@ fun count_char{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e),
     ch: int
-): [c:nat | p + c <= e] int(c) = let
+):<1> [c:nat | p + c <= e] int(c) = let
     val q = run_end_at(d, p, le, ch)
 in
     q - p
@@ -206,7 +206,7 @@ fun skip_byte{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     i: int(i),
     e: int(e),
     ch: int
-): [q:nat | i <= q; q <= e] int(q) =
+):<1> [q:nat | i <= q; q <= e] int(q) =
     if i >= e then
         i
     else if ieq(doc_byte_at(d, i), ch) then
@@ -218,7 +218,7 @@ fun skip_space_tab{n,t,i,e:nat | i <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     i: int(i),
     e: int(e)
-): [q:nat | i <= q; q <= e] int(q) =
+):<1> [q:nat | i <= q; q <= e] int(q) =
     if i >= e then
         i
     else if is_space_tab(doc_byte_at(d, i)) then
@@ -233,7 +233,7 @@ fun parse_atx_heading{t,p,h,le:nat | p + h <= le; le <= t; t <= DOC_TEXT_MAX}(
     le: int(le),
     p: int(p),
     hashes: int(h)
-): void = let
+):<1> void = let
     val hk = heading_kind(hashes)
     val h_node = add_child_node(d, stk, hk, ls, le, hashes, 0)
 in
@@ -266,7 +266,7 @@ fun find_close_fence_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
     len: int(t),
     ch: int,
     flen: int
-): Option_vt(FenceAt(cur, t)) =
+):<1> Option_vt(FenceAt(cur, t)) =
     if cur < len then let
         val le = line_end_at(d, cur, cur, len)
         val nxt = line_next_lt(d, cur, len)
@@ -285,7 +285,7 @@ fun skip_spaces_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if is_space_tab(doc_byte_at(d, p)) then
@@ -297,13 +297,13 @@ fun skip_spaces{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): [q:nat | p <= q; q <= e] int(q) = skip_spaces_at(d, p, le)
+):<1> [q:nat | p <= q; q <= e] int(q) = skip_spaces_at(d, p, le)
 
 fun find_word_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p < e then (
         if is_space_tab(doc_byte_at(d, p)) then
             p
@@ -316,7 +316,7 @@ fun find_word_end{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): [q:nat | p <= q; q <= e] int(q) = find_word_end_at(d, p, le)
+):<1> [q:nat | p <= q; q <= e] int(q) = find_word_end_at(d, p, le)
 
 (* The opening fence mark, the info word and the lines up to the code node's raw text: the
    last child so far. *)
@@ -326,7 +326,7 @@ fun code_add_head{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     flen: int(fl),
     le: int(le)
-): NodeRef = let
+):<1> NodeRef = let
     val m1 = doc_node_add(d, KMark, p, p + flen, c_node, ~1, 0, FL_LINE_HIDDEN)
     val info_st = skip_spaces(d, p + flen, le)
     val info_en = find_word_end(d, info_st, le)
@@ -344,7 +344,7 @@ fun code_add_raw{t:nat}(
     last: NodeRef,
     raw_st: int,
     raw_en: int
-): NodeRef =
+):<1> NodeRef =
     if igt(raw_en, raw_st) then
         doc_node_add(d, KRaw, raw_st, raw_en, c_node, last, 0, 0)
     else
@@ -370,7 +370,7 @@ fun code_add_closed
     ln_end: int(nxt),
     cs: int(cs),
     ce: int(ce)
-): void = let
+):<1> void = let
     val m_last = code_add_head(d, c_node, p, flen, le)
     val raw_en = cs - 1
     val m_last2 = code_add_raw(d, c_node, m_last, ln_end, raw_en)
@@ -389,7 +389,7 @@ fun code_add_open{t,p,fl,le:nat | p + fl <= le; le <= t; t <= DOC_TEXT_MAX}(
     le: int(le),
     ln_end: int,
     tl: int(t)
-): void = let
+):<1> void = let
     val m_last = code_add_head(d, c_node, p, flen, le)
     (* The last child: nothing links after it; a refusal is recorded in doc_parse_status. *)
     val _ = code_add_raw(d, c_node, m_last, ln_end, tl)

@@ -11,7 +11,7 @@ typedef EditDelta = [dl:int | ~DOC_TEXT_MAX <= dl; dl <= DOC_TEXT_MAX] int(dl)
 fun line_end{n,t,ls:nat | ls <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     ls: int(ls)
-): [le:nat | ls <= le; le <= t] int(le)
+):<1> [le:nat | ls <= le; le <= t] int(le)
 (* The first byte after the indent of [p, le), p <= q <= le; cols is its width in columns, capped at
    4 (callers only ask whether it is at most 3). *)
 fun indent_cols{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
@@ -19,12 +19,12 @@ fun indent_cols{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     le: int(e),
     cols: &int >> _
-): [q:nat | p <= q; q <= e] int(q)
+):<1> [q:nat | p <= q; q <= e] int(q)
 fun is_blank{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): bool
+):<1> bool
 
 (* Parse from the line containing position from (a natural number: the caller
    parses it once) against the resync table of nres entries. Returns the
@@ -41,8 +41,8 @@ fun blk_parse_until{t,f,n:nat | n <= DOC_NODE_MAX}(
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
-): [q:nat | f <= q] int(q)
+):<1> [q:nat | f <= q] int(q)
 
-fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)): void
+fun ast_parse_all{t:nat}(d: &DocText(t) >> DocText(t)):<1> void
 
-fun ast_reparse_v2{t:nat}(d: &DocText(t) >> DocText(t), at: int, oldlen: int, newlen: int): void
+fun ast_reparse_v2{t:nat}(d: &DocText(t) >> DocText(t), at: int, oldlen: int, newlen: int):<1> void

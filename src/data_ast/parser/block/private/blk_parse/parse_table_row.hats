@@ -7,7 +7,7 @@ fun parse_row_flagged{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     ls: int(ls),
     le: int(le),
     flags: int
-): NodeRef = let
+):<1> NodeRef = let
     val r_node = doc_node_add(d, KTableRow, ls, le, parent, prev, 0, flags)
 in
     if ige(r_node, 0) then let
@@ -24,7 +24,7 @@ fun parse_header_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     parent: int,
     ls: int(ls),
     le: int(le)
-): NodeRef = parse_row_flagged(d, parent, ~1, ls, le, FL_HEADER_ROW)
+):<1> NodeRef = parse_row_flagged(d, parent, ~1, ls, le, FL_HEADER_ROW)
 
 fun parse_body_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     d: &DocText(t) >> DocText(t),
@@ -32,9 +32,9 @@ fun parse_body_row{t,ls,le:nat | ls <= le; le <= t; t <= DOC_TEXT_MAX}(
     prev: NodeRef,
     ls: int(ls),
     le: int(le)
-): NodeRef = parse_row_flagged(d, parent, prev, ls, le, 0)
+):<1> NodeRef = parse_row_flagged(d, parent, prev, ls, le, 0)
 
-fun is_delim_char(b: int): bool =
+fun is_delim_char(b: int):<1> bool =
     ieq(b, CHAR_MINUS)
         orelse ieq(b, CHAR_COLON)
         orelse ieq(b, CHAR_PIPE)
@@ -45,7 +45,7 @@ fun check_is_delim_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): bool =
+):<1> bool =
     if p < e then (
         if is_delim_char(doc_byte_at(d, p)) then
             check_is_delim_at(d, p + 1, e)
@@ -59,7 +59,7 @@ fun has_byte_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     p: int(p),
     e: int(e),
     c: int
-): bool =
+):<1> bool =
     if p < e then (
         if ieq(doc_byte_at(d, p), c) then
             true
@@ -74,7 +74,7 @@ fun is_table_delim_line{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): bool = check_is_delim_at(d, p, le) andalso has_byte_at(d, p, le, CHAR_MINUS)
+):<1> bool = check_is_delim_at(d, p, le) andalso has_byte_at(d, p, le, CHAR_MINUS)
 
 (* The table node over ls1 .. tbl_end with its header row and delimiter row: the
    table node and the delimiter node, or ~1 / ~1 when the node limit stopped it. *)
@@ -86,7 +86,7 @@ fun table_head{t,a1,b1,a2,b2:nat | a1 <= b1; b1 <= t; a2 <= b2; b2 <= t; t <= DO
     ls2: int(a2),
     le2: int(b2),
     tbl_end: int
-): @(NodeRef, NodeRef) = let
+):<1> @(NodeRef, NodeRef) = let
     val t_node = add_child_node(d, stk, KTable, ls1, tbl_end, 0, 0)
 in
     if ige(t_node, 0) then let
@@ -108,7 +108,7 @@ fun try_heading
     nxt: int(nxt),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if ine(b, CHAR_HASH) then
         None_vt()
     else let
@@ -135,7 +135,7 @@ fun try_fence
     len: int(t),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if not(ieq(b, CHAR_BACKTICK) orelse ieq(b, CHAR_TILDE)) then
         None_vt()
     else let
@@ -158,7 +158,7 @@ fun try_quote_callout
     len: int(t),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if ieq(b, CHAR_GT) then let
         val c_st = skip_byte(d, p + 1, le, CHAR_SPACE)
     in
@@ -172,7 +172,7 @@ fun try_quote_callout
     end else
         None_vt()
 
-fun is_ul_bullet_byte(b: int): bool =
+fun is_ul_bullet_byte(b: int):<1> bool =
     ieq(b, CHAR_MINUS) orelse ieq(b, CHAR_STAR) orelse ieq(b, CHAR_PLUS)
 
 (* A table: this line, a delimiter line (at nxt) and, when there is one, a body
@@ -191,7 +191,7 @@ fun table_rows{t,s:nat | s <= t; t <= DOC_TEXT_MAX} .<t-s>. (
     st: int(s),
     len: int(t),
     last_le: int
-): [q:nat | s <= q; q <= t] @(int, int(q)) =
+):<1> [q:nat | s <= q; q <= t] @(int, int(q)) =
     if st >= len then
         @(last_le, st)
     else let
@@ -229,7 +229,7 @@ fun table_block_end
     nxt: int(nxt),
     len: int(t),
     l2_le: int(l2)
-): blk_end(cur, t) = let
+):<1> blk_end(cur, t) = let
     val @(t_node, d1) = table_head(d, stk, cur, le, nxt, l2_le, l2_le)
 in
     if ige(t_node, 0) then let
@@ -253,7 +253,7 @@ fun try_list_or_table
     len: int(t),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if is_ul_bullet_byte(b) then (
         if p + 1 >= le then
             None_vt()
@@ -286,7 +286,7 @@ fun try_hr{t,cur,nxt,p,le:nat | cur < nxt; nxt <= t; cur <= p; p < le; le <= t; 
     nxt: int(nxt),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) = let
+):<1> Option_vt(blk_end(cur, t)) = let
     val run = count_char(d, p, le, b)
     val rest_blank = is_blank(d, p + run, le)
 in
@@ -306,7 +306,7 @@ fun try_frontmatter{t,cur,nxt,le:nat | cur < nxt; nxt <= t; cur <= le; le <= t; 
     le: int(le),
     nxt: int(nxt),
     len: int(t)
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if ieq(cur, 0)
         andalso ige(le, 3)
         andalso is_byte_in(d, 0, le, CHAR_MINUS)
@@ -343,7 +343,7 @@ fun find_fndef_colon_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>.
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
+):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) =
     if p + 1 < e then (
         if ieq(doc_byte_at(d, p), CHAR_RBRACKET) andalso ieq(doc_byte_at(d, p + 1), CHAR_COLON) then
             Some_vt(p)
@@ -356,7 +356,7 @@ fun find_fndef_colon{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): Option_vt([q:int | p <= q; q + 2 <= e] int(q)) = find_fndef_colon_at(d, p, le)
+):<1> Option_vt([q:int | p <= q; q + 2 <= e] int(q)) = find_fndef_colon_at(d, p, le)
 
 fun parse_footnote_body{t,s,f:nat | s <= f; f <= t}(
     d: &DocText(t) >> DocText(t),
@@ -364,7 +364,7 @@ fun parse_footnote_body{t,s,f:nat | s <= f; f <= t}(
     start: int(s),
     finish: int(f),
     previous: NodeRef
-): void = let
+):<1> void = let
     val paragraph = doc_node_add(d, KPara, start, finish, parent, previous, 0, 0)
 in
     if ige(paragraph, 0) then let
@@ -385,7 +385,7 @@ fun try_fndef_at
     le: int(le),
     nxt: int(nxt),
     p: int(p)
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     case+ find_fndef_colon(d, p + 2, le) of
     | ~Some_vt(colon) => let
             val fnd = add_child_node(d, stk, KFndef, cur, le, 0, 0)
@@ -414,7 +414,7 @@ fun try_fndef
     nxt: int(nxt),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if ine(b, CHAR_LBRACKET) then
         None_vt()
     else if p + 1 >= le then
@@ -429,7 +429,7 @@ fun trimmed_end_at{n,t,p,e:nat | p <= e; e <= t} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if e > p then (
         if is_space_tab(doc_byte_at(d, e - 1)) then
             trimmed_end_at(d, p, e - 1)
@@ -444,7 +444,7 @@ fun setext_level{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     d: !DocOf(n, t),
     p: int(p),
     le: int(e)
-): int =
+):<1> int =
     if p >= le then
         0
     else let
@@ -474,7 +474,7 @@ fun try_setext
     nxt: int(nxt),
     len: int(t),
     p: int(p)
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if nxt >= len then
         None_vt()
     else let
@@ -510,7 +510,7 @@ fun id_end_at{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX} .<e-p>. (
     d: !DocOf(n, t),
     p: int(p),
     e: int(e)
-): [q:nat | p <= q; q <= e] int(q) =
+):<1> [q:nat | p <= q; q <= e] int(q) =
     if p >= e then
         p
     else if is_block_id_byte(doc_byte_at(d, p)) then
@@ -529,7 +529,7 @@ fun try_block_id
     nxt: int(nxt),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if ine(b, CHAR_CARET) then
         None_vt()
     else let
@@ -566,7 +566,7 @@ fun ends_with_pair{n,t,p,e:nat | p <= e; e <= t; t <= DOC_TEXT_MAX}(
     p: int(p),
     e: int(e),
     ch: int
-): [b:bool | ~b || p + 2 <= e] bool(b) =
+):<1> [b:bool | ~b || p + 2 <= e] bool(b) =
     if e < p + 2 then
         false
     else if ine(doc_byte_at(d, e - 2), ch) then
@@ -587,7 +587,7 @@ fun find_pair_line_at{n,t,cur:nat | cur <= t; t <= DOC_TEXT_MAX} .<t-cur>. (
     cur: int(cur),
     len: int(t),
     ch: int
-): Option_vt(PairAt(cur, t)) =
+):<1> Option_vt(PairAt(cur, t)) =
     if cur < len then let
         val le = line_end_at(d, cur, cur, len)
         val nxt = line_next_lt(d, cur, len)
@@ -610,7 +610,7 @@ fun block_raw_lines_at{t,from,cs:nat | from <= t; cs <= t; t <= DOC_TEXT_MAX} .<
     cs: int(cs),
     len: int(t),
     flags: int
-): NodeRef =
+):<1> NodeRef =
     if from >= len then
         prev
     else if from < cs then let
@@ -638,7 +638,7 @@ typedef MarkerLook = @{
 }
 
 (* "%%" is a comment, hidden in the reading view; "$$" is a formula. *)
-fun marker_look(ch: int): MarkerLook =
+fun marker_look(ch: int):<1> MarkerLook =
     if ieq(ch, CHAR_PERCENT) then
         @{
             kind = KDirective,
@@ -663,7 +663,7 @@ fun marker_block
     len: int(t),
     p: int(p),
     ch: int
-): Option_vt(blk_end(cur, t)) = let
+):<1> Option_vt(blk_end(cur, t)) = let
     val is_comment = ieq(ch, CHAR_PERCENT)
     val open_end = trimmed_end_at(d, p + 2, le)
     val alone = ieq(open_end, p + 2)
@@ -715,7 +715,7 @@ fun try_marker_block
     len: int(t),
     p: int(p),
     b: int
-): Option_vt(blk_end(cur, t)) =
+):<1> Option_vt(blk_end(cur, t)) =
     if not(ieq(b, CHAR_PERCENT) orelse ieq(b, CHAR_DOLLAR)) then
         None_vt()
     else if p + 2 > le then
@@ -738,7 +738,7 @@ fun dispatch_plain_block
     len: int(t),
     p: int(p),
     b: int
-): blk_end(cur, t) =
+):<1> blk_end(cur, t) =
     case+ try_list_or_table(d, stk, cur, le, nxt, len, p, b) of
     | ~Some_vt(q) => q
     | ~None_vt() =>
@@ -769,7 +769,7 @@ fun dispatch_fenced_block
     len: int(t),
     p: int(p),
     b: int
-): blk_end(cur, t) =
+):<1> blk_end(cur, t) =
     case+ try_fence(d, stk, cur, le, nxt, len, p, b) of
     | ~Some_vt(q) => q
     | ~None_vt() =>
@@ -788,7 +788,7 @@ fun dispatch_heading
     len: int(t),
     p: int(p),
     b: int
-): blk_end(cur, t) =
+):<1> blk_end(cur, t) =
     case+ try_heading(d, stk, cur, le, nxt, p, b) of
     | ~Some_vt(q) => q
     | ~None_vt() => dispatch_fenced_block(d, stk, cur, le, nxt, len, p, b)
@@ -805,7 +805,7 @@ fun dispatch_line
     len: int(t),
     p: int(p),
     b: int
-): blk_end(cur, t) =
+):<1> blk_end(cur, t) =
     if ieq(cur, 0) then (
         case+ try_frontmatter(d, stk, cur, le, nxt, len) of
         | ~Some_vt(q) => q
@@ -815,12 +815,12 @@ fun dispatch_line
 
 (* Resync table: entry m of n holds (start, old index) at words 2m and 2m+1;
    8n <= c bytes, checked once where the table is opened (blk_parse_until). *)
-fun resync_word{c,n:nat | 8 * n <= c; c <= SZ_MAX}{m:nat | m < n}{f:nat | f < 2}(
+fn resync_word{c,n:nat | 8 * n <= c; c <= SZ_MAX}{m:nat | m < n}{f:nat | f < 2}(
     resync: !BufN(c),
     count: int(n),
     m: int(m),
     field: int(f)
-): I32 = bufn_get32(resync, 2 * m + field)
+):<> I32 = bufn_get32(resync, 2 * m + field)
 
 (* Binary search over entries lo..hi (static, hi < n); the candidate count
    hi+1-lo strictly shrinks, and mid stays inside the table by construction. *)
@@ -828,7 +828,7 @@ fun bsearch_resync_range
     {c,n:nat | 8 * n <= c; c <= SZ_MAX}
     {lo,hi:int | 0 <= lo; lo <= hi + 1; hi < n}
     .<hi+1-lo>.
-(resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)): NodeRef =
+(resync: !BufN(c), nres: int(n), target: int, lo: int(lo), hi: int(hi)):<1> NodeRef =
     if lo > hi then
         ~1
     else let

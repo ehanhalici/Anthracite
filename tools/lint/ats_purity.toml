@@ -403,7 +403,6 @@ reason = "airlock identity: one macro serves int, int(i) and string with differe
 "src/data_ast/folding" = 60
 "src/data_ast/layout" = 200
 "src/data_ast/parser" = 2
-"src/data_ast/parser/block" = 143
 "src/data_ast/selftest" = 34
 "src/data_font" = 133
 "src/data_font/atlas" = 32

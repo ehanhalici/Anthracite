@@ -5,7 +5,7 @@ fun find_last_top{n,t,f,e:nat}(
     from_i: int(f),
     to_i: int(e),
     default_val: NodeRef
-): NodeRef =
+):<1> NodeRef =
     if to_i > from_i then
         find_last_top_left(to_i - from_i, d, doc_node_count(d), from_i, to_i, default_val)
     else
@@ -22,7 +22,7 @@ fun find_top_left{n,t:nat | n <= DOC_NODE_MAX}{k:nat} .<k>. (
     prev: NodeRef,
     p_top: &NodeRef >> _,
     c_top: &NodeRef >> _
-): void =
+):<1> void =
     if left = 0 then
         (p_top := prev; c_top := ~1)
     else
@@ -47,7 +47,7 @@ fun find_top{n,t:nat}(
     off: int,
     p_top: &NodeRef >> _,
     c_top: &NodeRef >> _
-): void = let
+):<1> void = let
     val n = doc_node_count(d)
 in
     find_top_left(n, d, n, off, 0, ~1, p_top, c_top)
@@ -62,7 +62,7 @@ fun collect_res_left{n,t:nat | n <= DOC_NODE_MAX}{k,c:nat | c + k <= DOC_NODE_MA
     min_st: int,
     cur: int,
     count: int(c)
-): [r:nat | r <= c + k] int(r) =
+):<1> [r:nat | r <= c + k] int(r) =
     if left = 0 then
         count
     else
@@ -86,7 +86,7 @@ fun collect_res{n,t:nat}(
     d: !DocOf(n, t),
     resync: &Buf >> _,
     min_st: int
-): [r:nat | r <= n] int(r) = let
+):<1> [r:nat | r <= n] int(r) = let
     val n = doc_node_count(d)
 in
     collect_res_left(n, d, n, resync, min_st, 0, 0)
@@ -94,7 +94,7 @@ end
 
 (* Link node i (a negative or out-of-table index: no node, nothing to link) to
    its next sibling. *)
-fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: NodeRef, sib: int): void =
+fun set_next_sib{n,t:nat}(d: !DocOf(n, t), i: NodeRef, sib: int):<!ntm,!wrt> void =
     case+ node_ix(doc_node_count(d), i) of
     | @{found = false, at = _} => ()
     | @{found = true, at = k} => doc_set_at(d, k, NF_NEXT_SIB, sib)
@@ -104,7 +104,7 @@ fun splice_head_link{n,t,h:nat}(
     p_top: NodeRef,
     head_end: int(h),
     first_new_top: int
-): void =
+):<!ntm,!wrt> void =
     if head_end > 0 then
         set_next_sib(d, p_top, first_new_top)
     else
@@ -121,7 +121,7 @@ fun reparse_splice{tD1:nat | tD1 <= DOC_TEXT_MAX}{c,t,h:nat | 72 * t <= c; t <= 
     head_end: int(h),
     delta: EditDelta,
     matched_old: NodeRef
-): void = let
+):<1> void = let
     val first_new_top = head_end
     val new_end = doc_nnodes(d)
     val last_new_top = find_last_top(d, head_end, new_end, ~1)
@@ -151,7 +151,7 @@ fun parse_span_from{tD1,n:nat | tD1 <= DOC_TEXT_MAX; n <= DOC_NODE_MAX}(
     minpos: int,
     stk: &Buf >> _,
     matched_old: &NodeRef >> _
-): [s:nat | s <= DOC_TEXT_MAX] int(s) = let
+):<1> [s:nat | s <= DOC_TEXT_MAX] int(s) = let
     prval () = doc_bounds(d)
     val tl = doc_text_len(d)
 in
@@ -185,7 +185,7 @@ fun reparse_saved_body
     p_top: NodeRef,
     head_end: int(h),
     p0: I32
-): void = let
+):<1> void = let
     val () = copy_head_nodes(d, old_b, total, 0, head_end)
     var stk = buf_make(64 * 20)
     var matched_old: NodeRef = ~1
@@ -209,7 +209,7 @@ fun ast_reparse_do{tD1,n,k:nat | k < n; tD1 <= DOC_TEXT_MAX}{a,o,w:nat | a + w <
     p_top: NodeRef,
     c_top: int(k),
     c_st: I32
-): void = let
+):<1> void = let
     val at_line = doc_line_of(d, at)
     val at_ls = doc_line_start(d, at_line)
     val P0 = min(at_ls, c_st)
@@ -234,7 +234,7 @@ end
    edit in the line after a block can change that block: the parse starts one
    top-level node earlier. p_top/c_top are the node before and the node at the
    edit; they move back by one node when there is one. *)
-fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &NodeRef >> _, c_top: &NodeRef >> _): void =
+fun step_back_top{n,t:nat}(d: !DocOf(n, t), p_top: &NodeRef >> _, c_top: &NodeRef >> _):<1> void =
     case+ node_ix(doc_node_count(d), p_top) of
     | @{found = false, at = _} => ()
     | @{found = true, at = pk} => let
@@ -255,7 +255,7 @@ fun reparse_edit{t:nat | t <= DOC_TEXT_MAX}{a,o,w:nat | a + w <= t; o <= SZ_MAX}
     at: int(a),
     oldlen: int(o),
     newlen: int(w)
-): void = let
+):<1> void = let
     var p_top: NodeRef = ~1
     var c_top: NodeRef = ~1
     val () = find_top(d, at, p_top, c_top)
@@ -283,7 +283,7 @@ fun reparse_checked{t:nat | t <= DOC_TEXT_MAX}(
     at: int,
     oldlen: int,
     newlen: int
-): void = let
+):<1> void = let
     val tl = doc_text_len(d)
 in
     case+ text_ix(tl + 1, at) of
