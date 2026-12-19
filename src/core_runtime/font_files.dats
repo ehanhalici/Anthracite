@@ -8,6 +8,7 @@ staload "effect/need.sats"
 staload "ingress/ingress.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/sfnt/sfnt.sats"
+staload "flag.sats"
 staload "data_font/text/font_text.sats"
 staload "data_font/text/font_text_types.sats"
 staload "data_font/native/text/native_text_assets.sats"
@@ -103,7 +104,7 @@ implement font_text_start(pf | f, location, trace) =
             f,
             location,
             ingress_answer_all(pf | native_text_assets_needs(location)),
-            trace
+            toggle_of(trace)
         )
 
 implement font_worker_text_start(w | f, location) =

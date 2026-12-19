@@ -1,6 +1,7 @@
 #include "data_font/private/font_text_internal.hats"
 #include "foundation/arith_strict.hats"
 staload "effect/need.sats"
+staload "flag.sats"
 
 implement font_text_session_release(state) =
     case+ state of
@@ -30,7 +31,7 @@ fn enable_session(
     f: !Font,
     location: NativeAssetLocation,
     files: Answers(nk_file, NATIVE_ASSET_FILES),
-    trace: bool,
+    trace: Toggle,
     size: MetricsSize
 ):<1> FontTextEnable = let
     val state = font_text_take(f)
@@ -69,10 +70,10 @@ in
 end
 
 implement font_text_enable(f, location, files) =
-    enable_session(f, location, files, false, FullMetrics())
+    enable_session(f, location, files, Off(), FullMetrics())
 
 implement font_text_enable_worker(f, location, files) =
-    enable_session(f, location, files, false, SmallMetrics())
+    enable_session(f, location, files, Off(), SmallMetrics())
 
 implement font_text_enable_traced(f, location, files, trace) =
     enable_session(f, location, files, trace, FullMetrics())

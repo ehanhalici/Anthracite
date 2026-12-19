@@ -6,12 +6,12 @@ staload "data_font/text/private/font_text_dispatch.sats"
 
 (* The width of the prepared layout in pixels; it is recorded in the metrics table as it is answered, so only a ready
    width is ever recorded (a failed layout answers its error and records nothing). *)
-fn measured{b:bool}(
+fn measured{b:bool}{n:int}(
     slot: !option_vt(FontTextCache, b),
     metrics: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     source: !Buf,
-    length: int,
+    length: int(n),
     px: int
 ):<1> FontTextPixels =
     case+ slot of
@@ -24,20 +24,20 @@ fn measured{b:bool}(
             font_text_valued(width)
         end
 
-fn miss(
+fn miss{n:int}(
     f: !Font,
     assets: !NativeTextAssets,
     cache: &Option_vt(FontTextCache) >> _,
     metrics: &FontTextMetrics >> FontTextMetrics,
     b: !Buf,
-    length: int,
+    length: int(n),
     options: FontSpanOptions
 ):<1> FontTextPixels =
     case+ font_text_cache_prepare(cache, f, assets, b, length, options) of
     | ~Some_vt(error) => font_text_layout_error(error)
     | ~None_vt() => measured(cache, metrics, f, b, length, options.scale.yPpem)
 
-fn width_with(
+fn width_with{n:int}(
     f: !Font,
     assets: !NativeTextAssets,
     held: &Option_vt(FontTextCache) >> _,
@@ -45,7 +45,7 @@ fn width_with(
     fallback: int,
     metrics: &FontTextMetrics >> FontTextMetrics,
     b: !Buf,
-    length: int
+    length: int(n)
 ):<1> FontTextPixels = let
     val px = font_get_px(f)
     var cache: Option_vt(FontTextCache) = held
@@ -66,7 +66,8 @@ in
     result
 end
 
-(* The session is read in place (no unbox and rebox per query). *)
+(* The session is read in place (no unbox and rebox per query). The caller's plain length is read once
+   as a 32-bit int; the metrics table and the layout cache compare it with the buffer. *)
 fn active(
     f: !Font,
     session: &FontTextSession >> FontTextSession,
@@ -74,7 +75,8 @@ fn active(
     length: int
 ):<1> FontTextPixels = let
     val+ @FontTextSession(assets, held, primary, fallback, metrics, spare) = session
-    val result = width_with(f, assets, held, primary, fallback, metrics, b, length)
+    val n = int_of_llint(llint_of_any_int(length))
+    val result = width_with(f, assets, held, primary, fallback, metrics, b, n)
     prval () = fold@(session)
 in
     result

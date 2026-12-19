@@ -1,6 +1,7 @@
 #include "font/native/ownership/font_native_test.hats"
 #include "support/test_errors.hats"
 #include "support/test_font_files.hats"
+staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
 
 extern fun native_text_metrics_cases(f: !Font): Nat = "ext#native_text_metrics_cases"
@@ -9,6 +10,26 @@ fun hit(result: FontTextMetricRead, value: int): bool =
     result.found andalso ieq(result.value, value)
 
 fun absent(result: FontTextMetricRead): bool = not(result.found)
+
+(* A width the test records: the values here are pixel widths; one outside the table's range would
+   not be recorded. *)
+fun metrics_insert{n:int}(
+    m: &FontTextMetrics >> FontTextMetrics,
+    f: !Font,
+    b: !Buf,
+    n: int(n),
+    px: int,
+    value: int
+): void = let
+    val v = int_of_llint(llint_of_any_int(value))
+in
+    if v < 0 then
+        ()
+    else if v > 16777215 then
+        ()
+    else
+        font_text_metrics_insert_width(m, f, b, n, px, v)
+end
 
 fun collision(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     val an = bufn_make(2)
@@ -21,12 +42,12 @@ fun collision(m: &FontTextMetrics >> FontTextMetrics, f: !Font): Nat = let
     val b = buf_index_close(bn)
     val () = buf_fill(a)
     val () = buf_fill(b)
-    val () = font_text_metrics_insert(m, f, a, 2, 16, 123)
+    val () = metrics_insert(m, f, a, 2, 16, 123)
     val matched =
         hit(font_text_metrics_lookup(m, f, a, 2, 16), 123)
             andalso absent(font_text_metrics_lookup(m, f, b, 2, 16))
             andalso absent(font_text_metrics_lookup(m, f, a, 2, 24))
-    val () = font_text_metrics_insert(m, f, b, 2, 16, 456)
+    val () = metrics_insert(m, f, b, 2, 16, 456)
     val replaced =
         hit(font_text_metrics_lookup(m, f, a, 2, 16), 123)
             andalso hit(font_text_metrics_lookup(m, f, b, 2, 16), 456)
@@ -45,7 +66,7 @@ fun fill{n:nat} .<n>. (
     if left = 0 then
         ()
     else let
-        val () = font_text_metrics_insert(m, f, b, 1024, 16, 789)
+        val () = metrics_insert(m, f, b, 1024, 16, 789)
     in
         fill(left - 1, m, f, b)
     end
@@ -83,7 +104,7 @@ fun populate{n:nat} .<n>. (
         ()
     else let
         val () = collision_key(b, i)
-        val () = font_text_metrics_insert(m, f, b, 6, 16, 100 + i)
+        val () = metrics_insert(m, f, b, 6, 16, 100 + i)
     in
         populate(left - 1, m, f, b, i + 1)
     end
@@ -141,7 +162,7 @@ end
 
 implement native_text_metrics_cases(f) = let
     val before = mem_live()
-    var m = font_text_metrics_make(false)
+    var m = font_text_metrics_make(Off())
     val errors = collision(m, f) + ways(m, f) + arena(m, f)
     val () = font_text_metrics_dispose(m)
     (* The reload inside releases the face cache with its kept shaping workspace, so the end may sit below the start, never above. *)

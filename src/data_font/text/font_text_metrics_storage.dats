@@ -5,15 +5,15 @@
 staload "mem.sats"
 staload "airlock.sats"
 #include "foundation/arith_strict.hats"
+staload "flag.sats"
 staload "data_font/text/font_text_metrics.sats"
 staload "data_font/resources/font.sats"
 staload "data_font/text/span/font_span_types.sats"
 
-fn trace(on: bool, k: FontTextMetricKey):<1> void =
-    if on then
-        println!("event=metric_miss length=", k.length, " bucket=", k.bucket)
-    else
-        ()
+fn trace(on: Toggle, k: FontTextMetricKey):<1> void =
+    case+ on of
+    | On() => println!("event=metric_miss length=", k.length, " bucket=", k.bucket)
+    | Off() => ()
 
 #define MAIN_BUCKETS 8192
 #define MAIN_ARENA 2097152
@@ -105,11 +105,9 @@ fn base_of{b:pos | 208 * b <= SZ_MAX}(
 (* A miss: the flag is false and the value is 0, as the record type states. *)
 fn absent():<> FontTextMetricRead = @{found = false, value = 0}
 
-(* The length is parsed once against the source: 0 <= n <= buf_len(b), so it is a size and the key is built from
-   a natural. A length outside that range is a miss (and is not traced: no key exists for it). *)
-implement font_text_metrics_lookup(m, f, b, n0, px) = let
-    val n = airlock_int(n0)
-in
+(* The length is compared once against the source: 0 <= n <= buf_len(b), so it is a size and the key is built
+   from a natural. A length outside that range is a miss (and is not traced: no key exists for it). *)
+implement font_text_metrics_lookup(m, f, b, n, px) =
     if n < 0 then
         absent()
     else if n <= buf_len(b) then let
@@ -129,7 +127,6 @@ in
             end
     end else
         absent()
-end
 
 fn record{b:pos | 208 * b <= SZ_MAX}(
     t: !BufN(208 * b),
@@ -252,16 +249,15 @@ fn cursor_after{a:pos | a <= SZ_MAX}{n,s:nat | s + n <= a}(
     | Stopped() => start
 
 (* In place: the owner keeps its box; the table is zeroed when the arena wraps. *)
-fn insert_at(
+fn insert_at{n:int}(
     m: &FontTextMetrics >> FontTextMetrics,
     f: !Font,
     b: !Buf,
-    n0: int,
+    n: int(n),
     px: int,
     value: [v:nat | v <= SPAN_PX_MAX] int(v)
 ):<1> void = let
     val+ @FontTextMetrics(table, arena, nb, na, cursor, on) = m
-    val n = airlock_int(n0)
 in
     if n >= 0 then (
         if n <= na then let
@@ -294,18 +290,7 @@ in
 end
 
 implement font_text_metrics_insert_width(m, f, b, n, px, value) =
-    if ige(n, 0) andalso ile(n, buf_len(b)) then
+    if n >= 0 andalso n <= buf_len(b) then
         insert_at(m, f, b, n, px, value)
     else
         ()
-
-implement font_text_metrics_insert(m, f, b, n, px, value) = let
-    val v = airlock_int(value)
-in
-    if v < 0 then
-        ()
-    else if v > 16777215 then
-        ()
-    else
-        font_text_metrics_insert_width(m, f, b, n, px, v)
-end
