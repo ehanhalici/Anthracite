@@ -220,7 +220,6 @@ vtypedef App_record = @{
     (* the first result row shown *)
     hscroll = Sz,
     search_state = int,
-    search_nfiles = int,
     search_pattern = Option_vt(LiteralPattern),
     search_cursor = I32,
     search_document = int,

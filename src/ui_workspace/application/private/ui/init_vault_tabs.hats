@@ -47,10 +47,9 @@ fun reset_index_state(s: &App_record >> _): void = let
     val () = s.jump_col := ~1;
     val () = s.jump_fid := ~1
     val () = s.scope := 0;
-    val () = s.hscroll := 0;
-    val () = s.search_state := 0
+    val () = s.hscroll := 0
 in
-    s.search_nfiles := 0
+    s.search_state := 0
 end
 
 fun vault_switch_finish(s: &App_record >> _, r: Restored): void = let
@@ -205,7 +204,6 @@ in
         scope = 0,
         hscroll = 0,
         search_state = 0,
-        search_nfiles = 0,
         search_pattern = None_vt(),
         search_cursor = 0,
         search_document = 0,

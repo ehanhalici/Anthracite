@@ -42,9 +42,8 @@ fun search_results_clear(s: &App_record >> _): void = let
     val () = buf_zero(s.ixq)
     val () = s.hn := 0
     val () = s.hscroll := 0
-    val () = s.selected_search_row := ~1
 in
-    s.search_nfiles := 0
+    s.selected_search_row := ~1
 end
 
 fun search_catalog_prepare(pf: !Ingress | s: &App_record >> _): void =
@@ -192,11 +191,6 @@ fun search_process_one(pf: !Ingress | s: &App_record >> _): void = let
             s.search_skipped := true
         else
             ()
-    val () =
-        if igt(result.matches, 0) then
-            s.search_nfiles := saturating_sum(s.search_nfiles, 1)
-        else
-            ()
 in
     s.search_cursor := saturating_sum(s.search_cursor, 1)
 end
@@ -295,7 +289,6 @@ fun search_parallel_frame(pf: !Ingress | s: &App_record >> _): void = let
     )
     val () = buf_free(map)
     val () = s.search_cursor := saturating_sum(s.search_cursor, step.files)
-    val () = s.search_nfiles := saturating_sum(s.search_nfiles, step.matched)
     val () =
         if step.truncated then
             s.search_skipped := true
