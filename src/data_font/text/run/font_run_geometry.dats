@@ -2,6 +2,10 @@
 #include "share/atspre_define.hats"
 #include "share/atspre_staload.hats"
 staload "os/cstr.sats"
+staload "airlock.sats"
+staload "foundation/arith.sats"
+#include "foundation/saturating.hats"
+#include "foundation/arith_strict.hats"
 staload "data_font/resources/font.sats"
 staload "data_font/atlas/font_glyph_id.sats"
 staload "data_font/glyph/run/glyph_run_types.sats"
@@ -32,12 +36,21 @@ implement font_run_initial(d, e) =
 implement font_run_origin(d, pen, p) =
     case+ d of
     | PositionLTR() => pen
-    | PositionRTL() => @{x = pen.x - p.xAdvance, y = pen.y - p.yAdvance}
+    | PositionRTL() => @{
+            x = saturating_diff(pen.x, p.xAdvance),
+            y = saturating_diff(pen.y, p.yAdvance)
+        }
 
 implement font_run_next(d, pen, p) =
     case+ d of
-    | PositionLTR() => @{x = pen.x + p.xAdvance, y = pen.y + p.yAdvance}
-    | PositionRTL() => @{x = pen.x - p.xAdvance, y = pen.y - p.yAdvance}
+    | PositionLTR() => @{
+            x = saturating_sum(pen.x, p.xAdvance),
+            y = saturating_sum(pen.y, p.yAdvance)
+        }
+    | PositionRTL() => @{
+            x = saturating_diff(pen.x, p.xAdvance),
+            y = saturating_diff(pen.y, p.yAdvance)
+        }
 
 implement font_run_quad(origin, p, scale, g, x, baseline) = let
     val stretch = quad_ratio(scale.xPpem, scale.yPpem)
