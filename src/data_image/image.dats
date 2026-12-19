@@ -591,7 +591,8 @@ in
     )
 end
 
-fn selftest_jpg_ok(im: !Image, pok: int, bok: int):<1> int = let
+(* The JPEG checks and the resize after them, with the first pixel's samples. *)
+fn selftest_jpg(im: !Image, pok: int, bok: int):<1> ImageSelftest = let
     val jn = img_load(im, "selftest.jpg", TextFile(make_jpg()))
     val jr = pix(im, 0)
     val jg = pix(im, 1)
@@ -617,40 +618,22 @@ fn selftest_jpg_ok(im: !Image, pok: int, bok: int):<1> int = let
         else
             0
     ): int
-    val () = println!(
-        "png=",
-        pok,
-        " bmp=",
-        bok,
-        " jpg=",
-        jok,
-        " resize=",
-        resize_ok,
-        " r=",
-        jr,
-        " g=",
-        jg,
-        " b=",
-        jbl
-    )
 in
-    if ieq(jok, 1) andalso ieq(resize_ok, 1) then
-        1
-    else
-        0
+    @{png = pok, bmp = bok, jpg = jok, resize = resize_ok, red = jr, green = jg, blue = jbl}
 end
 
 implement img_selftest() = let
     val im = img_open()
     val pok = selftest_png_ok(im)
     val bok = selftest_bmp_ok(im)
-    val jok = selftest_jpg_ok(im, pok, bok)
+    val t = selftest_jpg(im, pok, bok)
     val () = img_free(im)
 in
-    (
-        if ieq(pok, 1) andalso ieq(bok, 1) andalso ieq(jok, 1) then
-            1
-        else
-            0
-    )
+    t
 end
+
+implement img_selftest_passed(t) =
+    if t.png = 1 andalso t.bmp = 1 andalso t.jpg = 1 andalso t.resize = 1 then
+        1
+    else
+        0

@@ -113,7 +113,24 @@ fun run_core_fixture_tests(pf: !Ingress | r: !Rend, root: string): int = let
         else
             0
     ): int
-    val image_result = img_selftest()
+    val image_check = img_selftest()
+    val () = println!(
+        "png=",
+        image_check.png,
+        " bmp=",
+        image_check.bmp,
+        " jpg=",
+        image_check.jpg,
+        " resize=",
+        image_check.resize,
+        " r=",
+        image_check.red,
+        " g=",
+        image_check.green,
+        " b=",
+        image_check.blue
+    )
+    val image_result = img_selftest_passed(image_check)
     val app_result = app_selftest(pf | r, root)
     val () = println!("font_selftest=", font_result)
     val () = println!("doc_selftest=", doc_result)
