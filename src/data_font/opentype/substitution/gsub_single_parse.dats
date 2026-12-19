@@ -27,7 +27,7 @@ fun delta{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     c: OtCoverageInfo,
     glyphs: int
 ):<1> GsubSingleBoundRead(nb) = let
-    val d = signed16_of(ot_u16n(b, s, 4))
+    val d = signed16_of(ot_u16_at(b, s, 4))
 in
     case+ bound(b, c) of
     | ~None_vt() => SingleBoundRejected(ot_error(OtBounds(), s))
@@ -104,10 +104,10 @@ fn format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
     s: OtSpanAt(o, l),
     glyphs: int
 ):<1> GsubSingleBoundRead(nb) =
-    case+ ot_u16n(b, s, 0) of
-    | 1 => covered_delta(b, s, ot_child_n{nb,o,l}(s, ot_u16n(b, s, 2), 6), glyphs)
+    case+ ot_u16_at(b, s, 0) of
+    | 1 => covered_delta(b, s, ot_child_at{nb,o,l}(s, ot_u16_at(b, s, 2), 6), glyphs)
     | 2 => let
-            val count = ot_u16n(b, s, 4)
+            val count = ot_u16_at(b, s, 4)
         in
             if 6 + 2 * count > s.length then
                 SingleBoundRejected(ot_error(OtBounds(), s))
@@ -115,7 +115,7 @@ fn format_of{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX; 6 <= l}(
                 covered_array(
                     b,
                     s,
-                    ot_child_n{nb,o,l}(s, ot_u16n(b, s, 2), 6 + 2 * count),
+                    ot_child_at{nb,o,l}(s, ot_u16_at(b, s, 2), 6 + 2 * count),
                     glyphs,
                     count
                 )

@@ -22,7 +22,7 @@ end
 implement gsub_ligature_set_at{n,m,c,i}(b, info, index) =
     ot_optional_child(
         info.span,
-        ot_u16n(b, info.span, info.head + 2 * index),
+        ot_u16_at(b, info.span, info.head + 2 * index),
         info.head + info.count * 2
     )
 
@@ -38,7 +38,7 @@ in
     else if 2 + 2 * index + 2 > s.length then
         bad_child()
     else
-        ot_optional_child(set, ot_u16n(b, s, 2 + 2 * index), 2 + ot_u16n(b, s, 0) * 2)
+        ot_optional_child(set, ot_u16_at(b, s, 2 + 2 * index), 2 + ot_u16_at(b, s, 0) * 2)
 end
 
 fn count_unbound():<1> [r:nat | r <= 65535] int(r) = let
@@ -60,7 +60,7 @@ implement gsub_ligature_set_count_in(b, set) =
             else if s.length < 2 then
                 count_unbound()
             else
-                ot_u16n(b, s, 0)
+                ot_u16_at(b, s, 0)
         end
 
 implement gsub_ligature_rule_size_in(b, rule) =
@@ -75,5 +75,5 @@ implement gsub_ligature_rule_size_in(b, rule) =
             else if s.length < 4 then
                 count_unbound()
             else
-                ot_u16n(b, s, 2)
+                ot_u16_at(b, s, 2)
         end

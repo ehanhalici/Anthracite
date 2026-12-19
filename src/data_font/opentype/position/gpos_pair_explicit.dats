@@ -46,7 +46,7 @@ fun sets
 
 (* The offsets of the PairSets (two bytes each after the ten-byte head) end at the floor. *)
 implement gpos_pair_explicit{n,m,o,l,x,y}(b, image, s, glyphs, f) = let
-    val count = ot_u16n(b, s, 8)
+    val count = ot_u16_at(b, s, 8)
     val floor = 10 + count * 2
 in
     if floor > s.length then

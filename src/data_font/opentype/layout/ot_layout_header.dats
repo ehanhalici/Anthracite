@@ -22,15 +22,15 @@ fn present(kind: OtChildKind):<> bool =
     | ChildMissing() => false
     | ChildInvalid() => false
 
-fn offsets{n,o,l:nat | o + l <= n; 10 <= l}{f:int}(
+fn offsets{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}{f:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     floor: int(f),
     variations: OtChildOf(n)
 ):<1> OtLayoutHeaderReadOf(n) = let
-    val scripts = ot_child_n{n,o,l}(s, ot_u16n(b, s, 4), floor)
-    val features = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6), floor)
-    val lookups = ot_child_n{n,o,l}(s, ot_u16n(b, s, 8), floor)
+    val scripts = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 4), floor)
+    val features = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6), floor)
+    val lookups = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 8), floor)
     val ss = scripts.span
     and fs = features.span
     and ls = lookups.span
@@ -46,7 +46,7 @@ in
     else let
         val sr: OtRecordHeadOf(n) = ot_record_head_n(b, ss, 2)
         val fr: OtRecordHeadOf(n) = ot_record_head_n(b, fs, 2)
-        val count = ot_u16n(b, ls, 0)
+        val count = ot_u16_at(b, ls, 0)
         val info: OtLayoutInfoOf(n) = @{
             span = s,
             scripts = sr,
@@ -60,14 +60,14 @@ in
     end
 end
 
-fn version_one{n,o,l:nat | o + l <= n; 10 <= l}(
+fn version_one{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtLayoutHeaderReadOf(n) =
     if s.length < 14 then
         HeaderRejectedOf(ot_error(OtBounds(), s))
     else let
-        val vchild = ot_child_n{n,o,l}(s, ot_u32n(b, s, 10), 14)
+        val vchild = ot_child_at{n,o,l}(s, ot_u32_at(b, s, 10), 14)
     in
         case+ vchild.kind of
         | ChildInvalid() => HeaderRejectedOf(ot_error(OtBounds(), s))
@@ -75,16 +75,19 @@ fn version_one{n,o,l:nat | o + l <= n; 10 <= l}(
         | ChildPresent() => offsets(b, s, 14, vchild)
     end
 
-implement ot_layout_header_parse_n{n,o,l}(b, s) =
+implement ot_layout_header_parse_n{n,o,l}(b, s) = let
+    val cap = bufn_capacity(b)
+in
     if s.length < 10 then
         HeaderRejectedOf(ot_error(OtBounds(), s))
-    else if ot_u16n(b, s, 0) != 1 then
+    else if ot_u16_at(b, s, 0) != 1 then
         HeaderRejectedOf(ot_error(OtFormat(), s))
     else
-        case+ ot_u16n(b, s, 2) of
+        case+ ot_u16_at(b, s, 2) of
         | 0 => offsets(b, s, 10, missing_child{n}())
         | 1 => version_one(b, s)
         | _ => HeaderRejectedOf(ot_error(OtFormat(), s))
+end
 
 implement ot_layout_info_of(info) =
     @{

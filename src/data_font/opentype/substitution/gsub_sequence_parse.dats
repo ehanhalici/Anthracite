@@ -63,7 +63,7 @@ fn covered{kind:int}{n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; 6 + 2 * c <= l}(
     domain: GsubSequenceDomain(kind),
     remaining: &WorkLeft >> WorkLeft
 ):<1> GsubSequenceBoundRead(kind, n) = let
-    val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), 6 + 2 * count)
+    val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), 6 + 2 * count)
 in
     case+ child.kind of
     | ChildMissing() => SequencesBoundRejected(ot_error(OtBounds(), s))
@@ -85,10 +85,10 @@ fn parse_at{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
         SequencesBoundRejected(ot_error(OtBounds(), s))
     else if not(ot_glyph_domain_valid(glyphs)) then
         SequencesBoundRejected(ot_error(OtGlyphDomain(), s))
-    else if ot_u16n(b, s, 0) != 1 then
+    else if ot_u16_at(b, s, 0) != 1 then
         SequencesBoundRejected(ot_error(OtFormat(), s))
     else let
-        val count = ot_u16n(b, s, 4)
+        val count = ot_u16_at(b, s, 4)
     in
         if 6 + 2 * count > s.length then
             SequencesBoundRejected(ot_error(OtBounds(), s))

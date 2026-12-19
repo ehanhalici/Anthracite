@@ -27,7 +27,7 @@ typedef OtSpan = @{
 }
 
 (* A span of l bytes at offset o; inside the first n bytes of the image it is OtSpanOf(n),
-   and a read inside it is an index the type checker proves (ot_u16n/ot_u32n), with no
+   and a read inside it is an index the type checker proves (ot_u16_at/ot_u32_at), with no
    run-time check and no absent result. *)
 typedef OtSpanAt(o:int,l:int) = @{
     offset = int(o),

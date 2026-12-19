@@ -28,15 +28,15 @@ fn reject(reason: OtErrorReason, s: OtSpan):<> OtFeatureParamsRead =
 (* 'size': a nonzero subfamily identifier requires a name ID in 256..32767. *)
 fn size_name_valid(name: int):<1> bool = ige(name, 256) andalso ile(name, 32767)
 
-fn size_read{n,o,l:nat | o + l <= n; n <= SZ_MAX; 10 <= l}(
+fn size_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtFeatureParamsRead = let
-    val design = ot_u16n(b, s, 0)
-    val subfamily = ot_u16n(b, s, 2)
-    val name = ot_u16n(b, s, 4)
-    val rangeStart = ot_u16n(b, s, 6)
-    val rangeEnd = ot_u16n(b, s, 8)
+    val design = ot_u16_at(b, s, 0)
+    val subfamily = ot_u16_at(b, s, 2)
+    val name = ot_u16_at(b, s, 4)
+    val rangeStart = ot_u16_at(b, s, 6)
+    val rangeEnd = ot_u16_at(b, s, 8)
 in
     if ieq(design, 0) orelse (ine(subfamily, 0) andalso not(size_name_valid(name))) then
         reject(OtFormat(), s)
@@ -52,7 +52,7 @@ in
         }))
 end
 
-fn size{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn size{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtFeatureParamsRead =
@@ -63,27 +63,27 @@ fn size{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
 
 (* ss01-ss20: the leading version is a minor version; later minor versions
    only append data, so the two defined fields are read for any value. *)
-fn stylistic{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn stylistic{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtFeatureParamsRead =
     if s.length < 4 then
         reject(OtBounds(), s)
     else
-        accept(ParamsStylistic(@{version = ot_u16n(b, s, 0), name = ot_u16n(b, s, 2)}))
+        accept(ParamsStylistic(@{version = ot_u16_at(b, s, 0), name = ot_u16_at(b, s, 2)}))
 
 (* uint24 scalar at relative offset: u16(off)*256 + low byte of u16(off+1), both reads
    proven inside the span (off + 3 <= length). *)
-fn scalar_at{n,o,l,r:nat | o + l <= n; n <= SZ_MAX; r + 3 <= l}(
+fn scalar_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 3 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     off: int(r)
-):<1> int = ot_u16n(b, s, off) * 256 + ot_u16n(b, s, off + 1) % 256
+):<1> int = ot_u16_at(b, s, off) * 256 + ot_u16_at(b, s, off + 1) % 256
 
 fn scalar_valid(cp: int):<1> bool =
     ile(cp, UNICODE_MAX_SCALAR) andalso not(ige(cp, UNICODE_SURROGATE_START) andalso ile(cp, 57343))
 
-fun chars_valid{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 14 + 3 * c <= l; i <= c} .<c-i>. (
+fun chars_valid{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 14 + 3 * c <= l; i <= c} .<c-i>. (
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -98,14 +98,14 @@ fun chars_valid{n,o,l,c,i:nat | o + l <= n; n <= SZ_MAX; 14 + 3 * c <= l; i <= c
 
 (* cv01-cv99: format 0 header of 14 bytes, then charCount uint24 scalars.
    Without named parameters the first-parameter name ID must be zero. *)
-fn variant_read{n,o,l:nat | o + l <= n; n <= SZ_MAX; 14 <= l}(
+fn variant_read{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 14 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtFeatureParamsRead = let
-    val format = ot_u16n(b, s, 0)
-    val count = ot_u16n(b, s, 12)
-    val named = ot_u16n(b, s, 8)
-    val first = ot_u16n(b, s, 10)
+    val format = ot_u16_at(b, s, 0)
+    val count = ot_u16_at(b, s, 12)
+    val named = ot_u16_at(b, s, 8)
+    val first = ot_u16_at(b, s, 10)
 in
     if ine(format, 0) then
         reject(OtFormat(), s)
@@ -117,16 +117,16 @@ in
         reject(OtFormat(), s)
     else
         accept(ParamsVariant(@{
-            label = ot_u16n(b, s, 2),
-            tooltip = ot_u16n(b, s, 4),
-            sample = ot_u16n(b, s, 6),
+            label = ot_u16_at(b, s, 2),
+            tooltip = ot_u16_at(b, s, 4),
+            sample = ot_u16_at(b, s, 6),
             named = named,
             first = first,
             charCount = count
         }))
 end
 
-fn variant{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn variant{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l)
 ):<1> OtFeatureParamsRead =
@@ -135,7 +135,7 @@ fn variant{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
     else
         variant_read(b, s)
 
-fn present{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn present{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     tag: OtTag,
     s: OtSpanAt(o, l)

@@ -68,8 +68,11 @@ end
 
 (* The lookup list is inside the image by its type and the index is a uint16 by its: the offset of the
    index inside the list is the one comparison left, the list's length being a number of the font. *)
-implement ot_lookup_span_of{nb,m}{lo,ll,lc,i}(b, lookups, count, index) =
+implement ot_lookup_span_of{nb,m}{lo,ll,lc,i}(b, lookups, count, index) = let
+    val cap = bufn_capacity(b)
+in
     if 2 + 2 * index + 2 > lookups.length then
         span_unbound{m}()
     else
-        ot_child_n{m,lo,ll}(lookups, ot_u16n(b, lookups, 2 + 2 * index), 2 + 2 * count)
+        ot_child_at{m,lo,ll}(lookups, ot_u16_at(b, lookups, 2 + 2 * index), 2 + 2 * count)
+end

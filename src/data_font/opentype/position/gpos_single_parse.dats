@@ -130,7 +130,7 @@ fn format_of{n,o,l,z:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l; z <= 16}(
             coverage(b, s, glyphs, f, 8, ot_u16_at(b, s, 6), KindIndexed())
     | _ => PositionSingleBoundRejected(ot_error(OtFormat(), s))
 
-fn parse_at{n,o,l:nat | o + l <= n}(
+fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int

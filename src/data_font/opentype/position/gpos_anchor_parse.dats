@@ -11,7 +11,7 @@ staload "data_font/opentype/position/gpos_value_types.sats"
 staload "data_font/opentype/position/gpos_values.sats"
 
 (* The two coordinates sit at fixed offsets of a span of at least 6 bytes: proven reads. *)
-fn accepted{n,o,l:nat | o + l <= n; 6 <= l}(
+fn accepted{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     kind: OtAnchorKind,
@@ -21,8 +21,8 @@ fn accepted{n,o,l:nat | o + l <= n; 6 <= l}(
 ):<1> OtAnchorRead =
     AnchorAccepted(@{
         kind = kind,
-        x = ot_s16n(b, s, 2),
-        y = ot_s16n(b, s, 4),
+        x = ot_s16_at(b, s, 2),
+        y = ot_s16_at(b, s, 4),
         point = point,
         dx = dx,
         dy = dy
@@ -33,7 +33,7 @@ fn y_device{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 10 <= l}(
     s: OtSpanAt(o, l),
     dx: OtAdjustment
 ):<1> OtAnchorRead =
-    case+ ot_adjustment_parse_n(b, s, ot_u16n(b, s, 8), 10) of
+    case+ ot_adjustment_parse_n(b, s, ot_u16_at(b, s, 8), 10) of
     | ~AdjustmentRejected(e) => AnchorRejected(e)
     | ~AdjustmentAccepted(dy) => accepted(b, s, AnchorDevices(), 0, dx, dy)
 
@@ -44,7 +44,7 @@ fn devices{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     if s.length < 10 then
         AnchorRejected(ot_error(OtBounds(), s))
     else
-        case+ ot_adjustment_parse_n(b, s, ot_u16n(b, s, 6), 10) of
+        case+ ot_adjustment_parse_n(b, s, ot_u16_at(b, s, 6), 10) of
         | ~AdjustmentRejected(e) => AnchorRejected(e)
         | ~AdjustmentAccepted(dx) => y_device(b, s, dx)
 
@@ -54,13 +54,13 @@ fn format_of{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
 ):<1> OtAnchorRead = let
     val a = ot_adjustment_absent()
 in
-    case+ ot_u16n(b, s, 0) of
+    case+ ot_u16_at(b, s, 0) of
     | 1 => accepted(b, s, AnchorCoordinates(), 0, a, a)
     | 2 =>
         if s.length < 8 then
             AnchorRejected(ot_error(OtBounds(), s))
         else
-            accepted(b, s, AnchorContour(), ot_u16n(b, s, 6), a, a)
+            accepted(b, s, AnchorContour(), ot_u16_at(b, s, 6), a, a)
     | 3 => devices(b, s)
     | _ => AnchorRejected(ot_error(OtFormat(), s))
 end

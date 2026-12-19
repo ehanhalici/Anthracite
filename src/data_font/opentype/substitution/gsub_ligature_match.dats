@@ -48,7 +48,7 @@ fun components
         LigatureHit()
     else if not(ot_layout_charge(remaining, 1)) then
         LigatureBudget()
-    else if ine(ot_u16n(b, sp, 4 + 2 * i), bufn_get32(input, start + i)) then
+    else if ine(ot_u16_at(b, sp, 4 + 2 * i), bufn_get32(input, start + i)) then
         LigatureMiss()
     else
         components(n - 1, b, sp, input, start, i + 1, remaining)
@@ -73,7 +73,7 @@ fn checked{nb,o,l,c,k,s,z:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c;
         components(size - 1, b, sp, input, start + 1, 0, remaining)
 
 (* The result of one rule: Hit with the glyph read at 0 once the rule holds its header. *)
-fn rule_hit{nb,o,l,i:nat | o + l <= nb}(
+fn rule_hit{nb,o,l,i:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     rule: OtSpanAt(o, l),
     size: int,
@@ -82,7 +82,7 @@ fn rule_hit{nb,o,l,i:nat | o + l <= nb}(
     if rule.length < 4 then
         missing()
     else
-        @{matched = true, glyph = ot_u16n(b, rule, 0), components = size, rule = index}
+        @{matched = true, glyph = ot_u16_at(b, rule, 0), components = size, rule = index}
 
 fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c; c <= SZ_MAX}(
     b: !BufN(nb),
@@ -96,7 +96,7 @@ fn rule_try{nb,o,l,c,k,s,i:nat | o + l <= nb; o + l <= SZ_MAX; s < k; 4 * k <= c
     if rule.length < 4 then
         @{status = rule_bad(), result = missing()}
     else let
-        val size = ot_u16n(b, rule, 2)
+        val size = ot_u16_at(b, rule, 2)
     in
         case+ checked(b, rule, input, count, start, size, remaining) of
         | LigatureHit() => @{status = LigatureHit(), result = rule_hit(b, rule, size, index)}

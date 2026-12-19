@@ -34,7 +34,7 @@ fun list
     if r = 0 then
         true
     else let
-        val glyph = ot_u16n(b, s, head + 2 * i)
+        val glyph = ot_u16_at(b, s, head + 2 * i)
     in
         if ige(gsub_delta_add(glyph, delta), glyphs) then
             false

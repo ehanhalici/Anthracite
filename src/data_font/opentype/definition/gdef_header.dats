@@ -28,7 +28,7 @@ fn offsets_valid{n:nat}(h: GdefHeaderInfoOf(n)):<> bool =
 
 (* The span holds the version's header (floor = 12, 14 or 18 bytes): every offset is a proven
    read; a version without mark sets / variations has offset 0 (missing). *)
-fn header{n,o,l:nat | o + l <= n; 12 <= l}{f,ms,vs:int}(
+fn header{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 12 <= l}{f,ms,vs:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     v: GdefVersion,
@@ -39,12 +39,12 @@ fn header{n,o,l:nat | o + l <= n; 12 <= l}{f,ms,vs:int}(
     val h: GdefHeaderInfoOf(n) = @{
         span = s,
         version = v,
-        classes = ot_child_n{n,o,l}(s, ot_u16n(b, s, 4), floor),
-        attach = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6), floor),
-        carets = ot_child_n{n,o,l}(s, ot_u16n(b, s, 8), floor),
-        markAttach = ot_child_n{n,o,l}(s, ot_u16n(b, s, 10), floor),
-        markSets = ot_child_n{n,o,l}(s, marks, floor),
-        variations = ot_child_n{n,o,l}(s, variations, floor)
+        classes = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 4), floor),
+        attach = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6), floor),
+        carets = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 8), floor),
+        markAttach = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 10), floor),
+        markSets = ot_child_at{n,o,l}(s, marks, floor),
+        variations = ot_child_at{n,o,l}(s, variations, floor)
     }
 in
     if offsets_valid{n}(h) then
@@ -53,7 +53,7 @@ in
         GdefHeaderRejectedOf(ot_error(OtBounds(), s))
 end
 
-fn parse_version{n,o,l:nat | o + l <= n; 12 <= l}(
+fn parse_version{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     v: GdefVersion
@@ -64,22 +64,25 @@ fn parse_version{n,o,l:nat | o + l <= n; 12 <= l}(
         if s.length < 14 then
             GdefHeaderRejectedOf(ot_error(OtBounds(), s))
         else
-            header(b, s, v, 14, ot_u16n(b, s, 12), 0)
+            header(b, s, v, 14, ot_u16_at(b, s, 12), 0)
     | Gdef13() =>
         if s.length < 18 then
             GdefHeaderRejectedOf(ot_error(OtBounds(), s))
         else
-            header(b, s, v, 18, ot_u16n(b, s, 12), ot_u32n(b, s, 14))
+            header(b, s, v, 18, ot_u16_at(b, s, 12), ot_u32_at(b, s, 14))
 
-implement gdef_header_parse_n(b, s) =
+implement gdef_header_parse_n(b, s) = let
+    val cap = bufn_capacity(b)
+in
     if s.length < 12 then
         GdefHeaderRejectedOf(ot_error(OtBounds(), s))
-    else if ot_u16n(b, s, 0) != 1 then
+    else if ot_u16_at(b, s, 0) != 1 then
         GdefHeaderRejectedOf(ot_error(OtFormat(), s))
     else
-        case+ version_of(ot_u16n(b, s, 2)) of
+        case+ version_of(ot_u16_at(b, s, 2)) of
         | ~None_vt() => GdefHeaderRejectedOf(ot_error(OtFormat(), s))
         | ~Some_vt(v) => parse_version(b, s, v)
+end
 
 implement gdef_header_info_of(h) =
     @{

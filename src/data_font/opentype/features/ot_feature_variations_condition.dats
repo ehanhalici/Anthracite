@@ -49,17 +49,20 @@ implement ot_condition_eval_n{n,o,l,k}(b, span, coords, axisCount) =
     if span.length < 8 then
         false
     else let
-        val fmt = ot_u16n(b, span, 0)
-        val axis = ot_u16n(b, span, 2)
-        val minVal = ot_s16n(b, span, 4)
-        val maxVal = ot_s16n(b, span, 6)
+        val fmt = ot_u16_at(b, span, 0)
+        val axis = ot_u16_at(b, span, 2)
+        val minVal = ot_s16_at(b, span, 4)
+        val maxVal = ot_s16_at(b, span, 6)
         val c = axis_coord(coords, axis, axisCount)
     in
         ieq(fmt, 1) andalso ile(minVal, maxVal) andalso ige(c, minVal) andalso ile(c, maxVal)
     end
 
 (* The offsets lie inside the span (2 + 4*count <= length): each is a proven read. *)
-fun all_conditions{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; i + m == c} .<m>. (
+fun all_conditions
+    {n,o,l,c,m,i,k:nat | o + l <= n; o + l <= SZ_MAX; 2 + 4 * c <= l; i + m == c}
+    .<m>.
+(
     m: int(m),
     b: !BufN(n),
     span: OtSpanAt(o, l),
@@ -67,12 +70,14 @@ fun all_conditions{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; 
     coords: !BufN(k),
     axisCount: int,
     i: int(i)
-):<1> OtConditionVerdict =
+):<1> OtConditionVerdict = let
+    val cap = bufn_capacity(b)
+in
     if m = 0 then
         ConditionHolds()
     else let
-        val off = ot_u32n(b, span, 2 + 4 * i)
-        val child = ot_child_n{n,o,l}(span, off, 2 + 4 * count)
+        val off = ot_u32_at(b, span, 2 + 4 * i)
+        val child = ot_child_at{n,o,l}(span, off, 2 + 4 * count)
     in
         case+ child.kind of
         | ChildPresent() =>
@@ -83,9 +88,10 @@ fun all_conditions{n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 2 + 4 * c <= l; 
         | ChildMissing() => ConditionFails()
         | ChildInvalid() => ConditionMalformed()
     end
+end
 
 (* The set of a record: its count and offsets are read inside the span. *)
-fn present_set{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}(
+fn present_set{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
     coords: !BufN(k),
@@ -94,7 +100,7 @@ fn present_set{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}(
     if span.length < 2 then
         ConditionMalformed()
     else let
-        val count = ot_u16n(b, span, 0)
+        val count = ot_u16_at(b, span, 0)
     in
         if span.length < 2 + 4 * count then
             ConditionMalformed()

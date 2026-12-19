@@ -16,7 +16,7 @@ fn missing_child_n{n:nat}():<> OtChildOf(n) =
     @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
 
 (* The records lie inside the span (6 + 6*count <= length): each is a proven read. *)
-fun find_subst{n,o,l,c,m,i:nat | o + l <= n; n <= SZ_MAX; 6 + 6 * c <= l; i + m == c} .<m>. (
+fun find_subst{n,o,l,c,m,i:nat | o + l <= n; o + l <= SZ_MAX; 6 + 6 * c <= l; i + m == c} .<m>. (
     m: int(m),
     b: !BufN(n),
     span: OtSpanAt(o, l),
@@ -27,27 +27,27 @@ fun find_subst{n,o,l,c,m,i:nat | o + l <= n; n <= SZ_MAX; 6 + 6 * c <= l; i + m 
     if m = 0 then
         missing_child_n{n}()
     else let
-        val fidx = ot_u16n(b, span, 6 + 6 * i)
+        val fidx = ot_u16_at(b, span, 6 + 6 * i)
     in
         if ieq(fidx, target) then let
-            val altOff = ot_u32n(b, span, 6 + 6 * i + 2)
+            val altOff = ot_u32_at(b, span, 6 + 6 * i + 2)
         in
-            ot_child_n{n,o,l}(span, altOff, 6 + 6 * count)
+            ot_child_at{n,o,l}(span, altOff, 6 + 6 * count)
         end else
             find_subst(m - 1, b, span, count, target, i + 1)
     end
 
-fn subst_in{n,o,l:nat | o + l <= n; n <= SZ_MAX}(
+fn subst_in{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     substSpan: OtSpanAt(o, l),
     featureIndex: int
 ):<1> OtChildOf(n) =
     if substSpan.length < 6 then
         missing_child_n{n}()
-    else if ot_u16n(b, substSpan, 0) != 1 then
+    else if ot_u16_at(b, substSpan, 0) != 1 then
         missing_child_n{n}()
     else let
-        val count = ot_u16n(b, substSpan, 4)
+        val count = ot_u16_at(b, substSpan, 4)
     in
         if substSpan.length < 6 + 6 * count then
             missing_child_n{n}()

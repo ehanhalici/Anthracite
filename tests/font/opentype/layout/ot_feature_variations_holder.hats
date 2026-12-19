@@ -13,7 +13,7 @@ fun fvar_missing_child(): OtChild = @{kind = ChildMissing(), span = @{offset = 0
 
 (* The records lie inside the span (8 + 8*count <= length): each is a proven read. *)
 fun fvar_find_active
-    {n,o,l,c,m,i,k:nat | o + l <= n; n <= SZ_MAX; 8 + 8 * c <= l; i + m == c}
+    {n,o,l,c,m,i,k:nat | o + l <= n; o + l <= SZ_MAX; 8 + 8 * c <= l; i + m == c}
     .<m>.
 (
     m: int(m),
@@ -27,13 +27,14 @@ fun fvar_find_active
     if m = 0 then
         fvar_missing_child()
     else let
-        val csetOff = ot_u32n(b, span, 8 + 8 * i)
-        val substOff = ot_u32n(b, span, 8 + 8 * i + 4)
-        val cset = ot_child_n{n,o,l}(span, csetOff, 8 + 8 * count)
+        val cap = bufn_capacity(b)
+        val csetOff = ot_u32_at(b, span, 8 + 8 * i)
+        val substOff = ot_u32_at(b, span, 8 + 8 * i + 4)
+        val cset = ot_child_at{n,o,l}(span, csetOff, 8 + 8 * count)
     in
         case+ ot_condition_set_eval_n(b, cset, coords, axisCount) of
         | ConditionHolds() => let
-                val c = ot_child_n{n,o,l}(span, substOff, 8 + 8 * count)
+                val c = ot_child_at{n,o,l}(span, substOff, 8 + 8 * count)
             in
                 @{kind = c.kind, span = c.span}
             end
@@ -48,7 +49,7 @@ in
 end
 
 (* The records of a bound descriptor: its count fits the span in the division form. *)
-fun fvar_active_in{n,o,l,k:nat | o + l <= n; n <= SZ_MAX}{c:nat}(
+fun fvar_active_in{n,o,l,k:nat | o + l <= n; o + l <= SZ_MAX}{c:nat}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),

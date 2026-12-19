@@ -24,6 +24,7 @@ fun select
         fh <= 4;
         fc <= 65535;
         o + l <= m;
+        o + l <= SZ_MAX;
         m <= nb;
         cnt <= 65535;
         6 + 2 * cnt <= l;
@@ -47,7 +48,7 @@ fun select
     if r = 0 then
         true
     else let
-        val raw = ot_u16n(b, ls, 6 + 2 * i)
+        val raw = ot_u16_at(b, ls, 6 + 2 * i)
         val tag = ot_record_tag_at{nb,m}(b, @{span = fs, header = fh, count = fc}, raw)
     in
         if ot_feature_set_contains(set, tag) then (
@@ -65,7 +66,7 @@ fun select
 fn flag_store{f:nat}(f: int(f)):<1> [c:nat | f <= c] BufN(c) =
     if f = 0 then bufn_make(1) else bufn_make(f)
 
-fn language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; m <= nb; f <= c}(
+fn language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; o + l <= SZ_MAX; m <= nb; f <= c}(
     b: !BufN(nb),
     fr: OtRecordHeadOf(m),
     ls: OtSpanAt(o, l),
@@ -76,7 +77,7 @@ fn language_flags{nb,m:nat}{f,c,o,l:nat | o + l <= m; m <= nb; f <= c}(
     if ls.length < 6 then
         false
     else let
-        val cnt = ot_u16n(b, ls, 4)
+        val cnt = ot_u16_at(b, ls, 4)
     in
         if 6 + 2 * cnt > ls.length then
             false
@@ -100,7 +101,9 @@ fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
     set: !OtFeatureSet,
     flags: !BufN(c),
     f: int(f)
-):<1> bool =
+):<1> bool = let
+    val cap = bufn_capacity(b)
+in
     case+ language.kind of
     | ChildMissing() => true
     | ChildInvalid() => true
@@ -110,6 +113,7 @@ fn language_selected{nb,m:nat}{f,c:nat | m <= nb; f <= c}(
         in
             language_flags{nb,m}(b, fr, ls, set, flags, f)
         end
+end
 
 fn selected_flags{nb,m:nat}{f:nat | m <= nb; f <= 65535}(
     b: !BufN(nb),

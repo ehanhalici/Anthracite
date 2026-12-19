@@ -31,7 +31,7 @@ in
     else if field > s.length - 2 then
         @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
     else
-        ot_optional_child(s0, ot_u16n(b, s, field), floor)
+        ot_optional_child(s0, ot_u16_at(b, s, field), floor)
 end
 
 fn parse_target{n:nat}(

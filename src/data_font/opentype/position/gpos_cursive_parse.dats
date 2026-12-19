@@ -80,7 +80,7 @@ in
         CursiveBoundRejected(ot_error(OtBounds(), s))
 end
 
-fn parse_at{n,o,l:nat | o + l <= n}(
+fn parse_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int

@@ -18,41 +18,44 @@ fn required_of(word: natLte(65535)):<> OtIndexOf =
     else
         OT_INDEX_MISS
 
-implement ot_language_info_in{nb,m}{o,l}(b, s) =
+implement ot_language_info_in{nb,m}{o,l}(b, s) = let
+    val cap = bufn_capacity(b)
+in
     if s.length < 6 then let
         val () = println!("event=ot_language status=rejected reason=langsys_outside_image")
     in
         @{span = s, count = 0, required = OT_INDEX_MISS}
     end else let
-        val count = ot_u16n(b, s, 4)
-        val required = required_of(ot_u16n(b, s, 2))
+        val count = ot_u16_at(b, s, 4)
+        val required = required_of(ot_u16_at(b, s, 2))
     in
         @{span = s, count = count, required = required}
     end
+end
 
 (* The feature indices lie inside the span (6 + 2*count <= length): each is a proven read. *)
-fun indices_valid{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c} .<c-i>. (
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    count: int(c),
-    i: int(i),
-    features: int
-):<1> bool =
+fun indices_valid
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i <= c}
+    .<c-i>.
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), features: int):<1> bool =
     if i >= count then
         true
-    else if ige(ot_u16n(b, s, 6 + 2 * i), features) then
+    else if ige(ot_u16_at(b, s, 6 + 2 * i), features) then
         false
     else
         indices_valid(b, s, count, i + 1, features)
 
-implement ot_language_work_n(b, s, features, remaining) =
+implement ot_language_work_n(b, s, features, remaining) = let
+    val cap = bufn_capacity(b)
+    val cap = bufn_capacity(b)
+in
     if s.length < 6 then
         Some_vt(ot_error(OtBounds(), s))
-    else if ot_u16n(b, s, 0) != 0 then
+    else if ot_u16_at(b, s, 0) != 0 then
         Some_vt(ot_error(OtFormat(), s))
     else let
-        val required = ot_u16n(b, s, 2)
-        and count = ot_u16n(b, s, 4)
+        val required = ot_u16_at(b, s, 2)
+        and count = ot_u16_at(b, s, 4)
     in
         if 6 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))
@@ -65,6 +68,7 @@ implement ot_language_work_n(b, s, features, remaining) =
         else
             None_vt()
     end
+end
 
 fn work_bound{n:nat}(
     b: !BufN(n),

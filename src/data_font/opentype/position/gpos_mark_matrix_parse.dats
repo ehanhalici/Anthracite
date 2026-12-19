@@ -56,16 +56,19 @@ in
         end
 end
 
-fn parse_at{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_at{kind:int}{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: int,
     domain: GposMarkMatrixDomain(kind)
-):<1> GposMarkMatrixBoundRead(kind, m) =
+):<1> GposMarkMatrixBoundRead(kind, m) = let
+    val cap = bufn_capacity(b)
+in
     case+ gpos_mark_matrix_header(b, image, s, glyphs) of
     | ~MarkMatrixHeaderRejected(e) => MarkMatrixBoundRejected(e)
     | ~MarkMatrixHeaderAccepted(info, rows) => marks_of(b, info, rows, domain)
+end
 
 implement gpos_mark_matrix_parse_bound{kind}{nb}(b, s0, glyphs, domain) = let
     val s = ot_span_lift(s0)

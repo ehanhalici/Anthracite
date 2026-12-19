@@ -18,7 +18,7 @@ staload "data_font/opentype/substitution/gsub_sequence_work.sats"
 implement gsub_sequence_child_in{n,m,c,i}(b, info, index) =
     ot_optional_child(
         info.span,
-        ot_u16n(b, info.span, info.head + 2 * index),
+        ot_u16_at(b, info.span, info.head + 2 * index),
         info.head + info.count * 2
     )
 
@@ -28,7 +28,7 @@ fn count_valid{kind:int}{c:nat}(domain: GsubSequenceDomain(kind), count: int(c))
     | GsubAlternate() => true
     | GsubDeletion() => true
 
-fn sequence{kind:int}{n,o,l:nat | o + l <= n}(
+fn sequence{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -38,7 +38,7 @@ fn sequence{kind:int}{n,o,l:nat | o + l <= n}(
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
         if 2 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))

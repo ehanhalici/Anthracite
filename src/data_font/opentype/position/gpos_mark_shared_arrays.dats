@@ -24,6 +24,7 @@ fun accepted
     {n,m,o,l,mo,ml,to,tl,a,g:nat |
         m <= n;
         o + l <= m;
+        o + l <= SZ_MAX;
         mo + ml <= m;
         mo + ml <= SZ_MAX;
         to + tl <= m;
@@ -71,7 +72,7 @@ fun target
     {n,m,o,l,mo,ml,a,g:nat |
         m <= n;
         o + l <= m;
-        m <= SZ_MAX;
+        o + l <= SZ_MAX;
         mo + ml <= m;
         mo + ml <= SZ_MAX;
         12 <= l;
@@ -101,7 +102,7 @@ end
 
 (* Both coverages are parsed from spans inside the image: they are bound to its first m bytes once,
    here, so that no query of them compares again. *)
-fn bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; m <= SZ_MAX; 12 <= l}(
+fn bound{n,m,o,l,a,g:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 12 <= l}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),

@@ -47,7 +47,7 @@ in
     ContextActionOutside()
 end
 
-fn found{kind:int}{bn,o,l,a:nat | o + l <= bn; a <= 262140}(
+fn found{kind:int}{bn,o,l,a:nat | o + l <= bn; o + l <= SZ_MAX; a <= 262140}(
     b: !BufN(bn),
     sp: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),

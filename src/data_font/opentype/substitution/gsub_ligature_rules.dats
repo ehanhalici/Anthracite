@@ -14,7 +14,7 @@ staload "data_font/opentype/tables/opentype_glyphs.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/substitution/gsub_ligature_work.sats"
 
-fn rule_in{nb,o,l:nat | o + l <= nb}(
+fn rule_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -23,7 +23,7 @@ fn rule_in{nb,o,l:nat | o + l <= nb}(
     if s.length < 4 then
         Some_vt(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 2)
+        val count = ot_u16_at(b, s, 2)
     in
         if count = 0 then
             Some_vt(ot_error(OtFormat(), s))
@@ -31,7 +31,7 @@ fn rule_in{nb,o,l:nat | o + l <= nb}(
             Some_vt(ot_error(OtBounds(), s))
         else if not(ot_layout_charge(remaining, count)) then
             Some_vt(ot_error(OtCapacity(), s))
-        else if ige(ot_u16n(b, s, 0), glyphs)
+        else if ige(ot_u16_at(b, s, 0), glyphs)
             orelse not(ot_glyph_array_valid_n(b, s, 4, count - 1, glyphs))
         then
             Some_vt(ot_error(OtGlyphDomain(), s))
@@ -75,7 +75,7 @@ fun rules{nb,n,i:nat | i + n <= 65535} .<n>. (
             | ~None_vt() => rules(n - 1, b, s, glyphs, remaining, i + 1)
     end
 
-fn set_in{nb,o,l:nat | o + l <= nb}(
+fn set_in{nb,o,l:nat | o + l <= nb; o + l <= SZ_MAX}(
     b: !BufN(nb),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -84,7 +84,7 @@ fn set_in{nb,o,l:nat | o + l <= nb}(
     if s.length < 2 then
         Some_vt(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
         if 2 + 2 * count > s.length then
             Some_vt(ot_error(OtBounds(), s))

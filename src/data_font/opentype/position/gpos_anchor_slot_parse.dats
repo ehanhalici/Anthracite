@@ -33,7 +33,7 @@ end
 
 (* The caller's floor is any int: one inside the parent is accepted, any other is the bounds error
    (the test-only face's one gate; the lift is airlock_int, the comparisons are the face's own). *)
-fn slot_floor{n,o,l:nat | o + l <= n}{r:int}(
+fn slot_floor{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r:int}(
     b: !BufN(n),
     parent: OtSpanAt(o, l),
     offset: int(r),

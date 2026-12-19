@@ -47,6 +47,7 @@ fn count_edge{c1,c2,lk,k,t:nat | 4 * lk <= c1; 4 * lk <= c2; k < lk; t <= OT_WOR
 fun edges
     {n,o,l,c1,c2,lk,cnt,i,r,t,fe:nat |
         o + l <= n;
+        o + l <= SZ_MAX;
         cnt <= 65535;
         4 + 2 * cnt <= l;
         i + r == cnt;
@@ -71,7 +72,7 @@ fun edges
     if r = 0 then
         total
     else let
-        val lookup = ot_u16n(b, fs, 4 + 2 * i)
+        val lookup = ot_u16_at(b, fs, 4 + 2 * i)
     in
         if lookup < lookups then let
             val stamp = feature + 1
@@ -102,12 +103,13 @@ fun feature_edges
     feature: int(fe),
     total: int(t)
 ):<1> EdgeTotal = let
+    val cap = bufn_capacity(b)
     val fs = f.span
 in
     if fs.length < 4 then
         ~1
     else let
-        val cnt = ot_u16n(b, fs, 2)
+        val cnt = ot_u16_at(b, fs, 2)
     in
         if 4 + 2 * cnt > fs.length then
             ~1

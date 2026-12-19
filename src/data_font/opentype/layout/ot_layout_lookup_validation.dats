@@ -15,17 +15,15 @@ staload "data_font/opentype/layout/ot_layout_extension.sats"
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
 (* The subtable offsets lie below floor <= length, so each is a proven read. *)
-fun subtables{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int} .<c-i>. (
-    b: !BufN(n),
-    s: OtSpanAt(o, l),
-    count: int(c),
-    i: int(i),
-    floor: int(f)
-):<1> bool =
+fun subtables
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i <= c}
+    {f:int}
+    .<c-i>.
+(b: !BufN(n), s: OtSpanAt(o, l), count: int(c), i: int(i), floor: int(f)):<1> bool =
     if i >= count then
         true
     else let
-        val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6 + 2 * i), floor)
+        val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6 + 2 * i), floor)
     in
         case+ child.kind of
         | ChildMissing() => false
@@ -35,7 +33,7 @@ fun subtables{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:
 
 fun checked
     {kind:int}
-    {n,o,l,c:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l}
+    {n,o,l,c:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l}
     {f:int | 6 + 2 * c <= f; f <= l}
 (
     b: !BufN(n),
@@ -57,7 +55,7 @@ fun checked
     else
         ot_lookup_extension_validate_n(b, s, action, count, floor)
 
-fn flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
+fn flagged{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 6 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     action: OtLookupKind(kind),
@@ -65,7 +63,7 @@ fn flagged{kind:int}{n,o,l:nat | o + l <= n; 6 <= l}(
     caps: OtGdefCapabilities,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
-    val count = ot_u16n(b, s, 4)
+    val count = ot_u16_at(b, s, 4)
 in
     if f.useMarkSet then (
         if 8 + 2 * count > s.length then
@@ -78,7 +76,7 @@ in
                 f,
                 count,
                 8 + 2 * count,
-                ot_u16n(b, s, 6 + 2 * count),
+                ot_u16_at(b, s, 6 + 2 * count),
                 caps,
                 remaining
             )
@@ -88,7 +86,7 @@ in
         checked(b, s, action, f, count, 6 + 2 * count, 0, caps, remaining)
 end
 
-fn lookup{kind:int}{n,o,l:nat | o + l <= n}(
+fn lookup{kind:int}{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
@@ -98,14 +96,18 @@ fn lookup{kind:int}{n,o,l:nat | o + l <= n}(
     if s.length < 6 then
         Some_vt(ot_error(OtBounds(), s))
     else
-        case+ ot_lookup_kind_of(domain, ot_u16n(b, s, 0)) of
+        case+ ot_lookup_kind_of(domain, ot_u16_at(b, s, 0)) of
         | ~None_vt() => Some_vt(ot_error(OtFormat(), s))
         | ~Some_vt(action) =>
-            case+ ot_lookup_flags_at(ot_u16n(b, s, 2)) of
+            case+ ot_lookup_flags_at(ot_u16_at(b, s, 2)) of
             | ~FlagsRejected(reason) => Some_vt(ot_error(reason, s))
             | ~FlagsAccepted(f) => flagged(b, s, action, f, caps, remaining)
 
-fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i <= c} .<c-i>. (
+fun lookups
+    {kind:int}
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 2 + 2 * c <= l; i <= c}
+    .<c-i>.
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -117,7 +119,7 @@ fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i 
     if i >= count then
         None_vt()
     else let
-        val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2 + 2 * i), 2 + 2 * count)
+        val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2 + 2 * i), 2 + 2 * count)
     in
         case+ child.kind of
         | ChildMissing() => Some_vt(ot_error(OtBounds(), s))
@@ -129,6 +131,7 @@ fun lookups{kind:int}{n,o,l,c,i:nat | o + l <= n; c <= 65535; 2 + 2 * c <= l; i 
     end
 
 implement ot_lookups_work_n{kind}{n}(b, info, domain, caps, remaining) = let
+    val cap = bufn_capacity(b)
     val s = info.lookups
     and count = info.lookupCount
 in

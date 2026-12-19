@@ -12,24 +12,6 @@ fun ot_encoding_of(code: int):<> Option_vt(OtEncoding)
 fun ot_error(reason: OtErrorReason, span: OtSpan):<> OtError
 fun ot_optional_child(parent: OtSpan, relative: int, floor: int):<1> OtChild
 fun ot_child_valid(child: OtChild):<> bool
-(* Proven readers of a span inside the image: the relative offset is a static fact of the
-   span, so a read has no run-time check. ot_u32n answers ~1 only for a word with its top
-   bit set, outside the supported 31-bit domain. *)
-fun ot_u16n{n,o,l,r:nat | o + l <= n; r + 2 <= l}(
-    b: !BufN(n),
-    span: OtSpanAt(o, l),
-    relative: int(r)
-):<1> [v:nat | v <= 65535] int(v)
-fun ot_u32n{n,o,l,r:nat | o + l <= n; r + 4 <= l}(
-    b: !BufN(n),
-    span: OtSpanAt(o, l),
-    relative: int(r)
-):<1> [v:int | v >= ~1; v <= 2147483647] int(v)
-fun ot_s16n{n,o,l,r:nat | o + l <= n; r + 2 <= l}(
-    b: !BufN(n),
-    span: OtSpanAt(o, l),
-    relative: int(r)
-):<1> [v:int | v >= ~32768; v <= 32767] int(v)
 (* The span lies inside the first m bytes: one comparison per bound, the facts are the result's. *)
 fun ot_span_in{m:nat}{o,l:int}(
     m: int(m),
@@ -38,17 +20,9 @@ fun ot_span_in{m:nat}{o,l:int}(
 (* A plain span (a public face's argument, a stored descriptor) as its indexed form; the
    lift carries no fact, ot_span_in establishes the bounds. *)
 fun ot_span_lift(span: OtSpan):<> [o,l:int] OtSpanAt(o, l)
-(* The child at relative offset r of a span: the rest of the span from r. A child at 0 is
-   missing, one below floor, negative (a 32-bit offset outside the domain) or at/after the end
-   invalid (both with the empty span). *)
-fun ot_child_n{n,o,l:nat | o + l <= n}{r,f:int}(
-    parent: OtSpanAt(o, l),
-    relative: int(r),
-    floor: int(f)
-):<> OtChildOf(n)
 (* The same child for an offset and floor a parse computes at run time (a field of a record it walks):
-   the comparisons are ot_child_n's, the offset is a number of the font, not a static fact. *)
-fun ot_child_dyn{n,o,l:nat | o + l <= n}(
+   the comparisons are ot_child_at's, the offset is a number of the font, not a static fact. *)
+fun ot_child_dyn{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     parent: OtSpanAt(o, l),
     relative: int,
     floor: int
@@ -56,15 +30,21 @@ fun ot_child_dyn{n,o,l:nat | o + l <= n}(
 (* A word at an offset that is not a static fact of the span (a row of a stride the font fixes, a
    field of a record the caller walks): one comparison against the span, and the caller rejects
    with its OtError when ok is false (the word is then 0, never a sentinel read). *)
-fun ot_u16_row{n,o,l:nat | o + l <= n}(b: !BufN(n), span: OtSpanAt(o, l), at: int):<1> OtWordRead
+fun ot_u16_row{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
+    b: !BufN(n),
+    span: OtSpanAt(o, l),
+    at: int
+):<1> OtWordRead
 (* Only the test fixtures call this now (src has no call site). The same for a parse that still holds the image unindexed (plain face over ot_u16_row): the
    span is bound to the image and the word to the span by one comparison each; a word outside
    either is ok=false with the value 0, and the parse rejects with its OtError. *)
 fun ot_word16(b: !Buf, span: OtSpan, at: int):<1> OtWordRead
 
-(* ---- the proven twins: the span of the read lies in the first SZ_MAX bytes, so the offset sums
-   add without a check; a stored descriptor that was bound to an image carries that fact in its
-   type. The faces above stay for the callers whose span carries no such bound. ---- *)
+(* ---- the proven readers: the span of the read lies in the first SZ_MAX bytes (an image of a
+   BufN(n) with n <= SZ_MAX holds every span inside it there), so the offset sums add without a
+   check; a read inside the span is an index the type checker proves, with no run-time check and
+   no absent result. ot_u32_at answers ~1 only for a word with its top bit set, outside the
+   supported 31-bit domain. The faces above serve the callers whose offsets are run-time numbers. ---- *)
 fun ot_u16_at{n,o,l,r:nat | o + l <= n; o + l <= SZ_MAX; r + 2 <= l}(
     b: !BufN(n),
     span: OtSpanAt(o, l),
@@ -87,7 +67,9 @@ fun ot_range_row_at{n,o,l,h,i:nat | o + l <= n; o + l <= SZ_MAX; h + 6 * i + 6 <
     head: int(h),
     index: int(i)
 ):<1> @{first = natLte(65535), last = natLte(65535), value = natLte(65535)}
-(* ot_child_n for a span that lies in the first SZ_MAX bytes: the child does too. *)
+(* The child at relative offset r of a span that lies in the first SZ_MAX bytes: the rest of the span
+   from r, so the child does too. A child at 0 is missing, one below floor, negative (a 32-bit offset
+   outside the domain) or at/after the end invalid (both with the empty span). *)
 fun ot_child_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}{r,f:int}(
     parent: OtSpanAt(o, l),
     relative: int(r),

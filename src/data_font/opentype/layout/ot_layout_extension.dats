@@ -24,12 +24,12 @@ fn action_of{kind:int}(domain: OtLayoutDomain(kind), raw: int):<> Option_vt(OtLo
         else
             ot_lookup_kind_of(domain, raw)
 
-fn target{n,o,l:nat | o + l <= n; 8 <= l}{kind:int}(
+fn target{n,o,l:nat | o + l <= n; o + l <= SZ_MAX; 8 <= l}{kind:int}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     action: OtLookupKind(kind)
 ):<1> OtExtensionRead(kind) = let
-    val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 4), 8)
+    val child = ot_child_at{n,o,l}(s, ot_u32_at(b, s, 4), 8)
 in
     case+ child.kind of
     | ChildMissing() => ExtensionRejected(ot_error(OtBounds(), s))
@@ -41,15 +41,18 @@ in
             ExtensionAccepted(@{span = child.span, action = action})
 end
 
-implement ot_extension_parse_n(b, s, domain) =
+implement ot_extension_parse_n(b, s, domain) = let
+    val cap = bufn_capacity(b)
+in
     if s.length < 8 then
         ExtensionRejected(ot_error(OtBounds(), s))
-    else if ot_u16n(b, s, 0) != 1 then
+    else if ot_u16_at(b, s, 0) != 1 then
         ExtensionRejected(ot_error(OtFormat(), s))
     else
-        case+ action_of(domain, ot_u16n(b, s, 2)) of
+        case+ action_of(domain, ot_u16_at(b, s, 2)) of
         | ~None_vt() => ExtensionRejected(ot_error(OtFormat(), s))
         | ~Some_vt(action) => target(b, s, action)
+end
 
 fn parse_bound{n:nat}{kind:int}(
     b: !BufN(n),

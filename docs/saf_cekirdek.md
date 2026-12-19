@@ -1019,6 +1019,14 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   kurulur (eskiden çarpım int'i taşarsa süreç dururdu; sığa denetimi `l * w * 12 <= 2^28` olmadan
   haritayı hiç kurmadığı için ulaşılamaz). Ulaşılabilir her girdide değerler ve günlük aynı.
 
+- A9 `data_font/opentype/tables`: `ot_u16n`, `ot_u32n`, `ot_s16n`, `ot_child_n` silindi; tüm çağıranlar kanıtlı
+  ikizlere (`ot_u16_at`, `ot_u32_at`, `ot_s16_at`, `ot_child_at`) taşındı (yaklaşık 170 çağrı yeri, hepsi
+  `src/data_font/opentype` ve `tests/font`). İkizlerin istediği `o + l <= SZ_MAX` kanıtı iç işlevlerde imza
+  koşulu olarak taşınır; ortak yüzlerde (dışarıdan çağrılanlar, `OtChildOf(n)` taşıyan kayıtlar) `BufN(n)`'in
+  tipi zaten `n <= SZ_MAX` der, bu yüzden girişte `val cap = bufn_capacity(b)` kanıtı açar (ortak `.sats`
+  imzaları değişmedi). `ot_u16_row`/`ot_child_dyn` aynı koşulu imzada ister. Ulaşılabilir her girdide davranış
+  ve günlük aynı. C-ARITH `opentype/tables` 4 → 0.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.

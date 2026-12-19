@@ -25,7 +25,7 @@ datatype OtLookupKind(int) =
     | PosExtension(2)
 
 (* Four printable ASCII bytes are serialization data, not string-valued modes. *)
-(* The word of a tag read from the font: ~1 for a word with its top bit set (ot_u32n), else >= 0. *)
+(* The word of a tag read from the font: ~1 for a word with its top bit set (ot_u32_at), else >= 0. *)
 typedef OtTagCode = [v:int | ~1 <= v] int(v)
 
 typedef OtTag = @{

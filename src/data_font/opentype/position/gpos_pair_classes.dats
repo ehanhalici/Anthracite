@@ -46,14 +46,14 @@ prfn cells_le{n,m,r,p,q:nat | m <= r}(pp: MUL(n, r, p), pq: MUL(n, m, q)): [q <=
 in
 end
 
-fn class_at{n,o,l,fd,f:nat | o + l <= n; fd + 2 <= l}(
+fn class_at{n,o,l,fd,f:nat | o + l <= n; o + l <= SZ_MAX; fd + 2 <= l}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     field: int(fd),
     floor: int(f),
     glyphs: int
 ):<1> OtClassRead = let
-    val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, field), floor)
+    val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, field), floor)
 in
     case+ child.kind of
     | ChildMissing() => ClassRejected(ot_error(OtBounds(), s))
@@ -87,8 +87,8 @@ fun second
     case+ class_at(b, s, 10, floor, glyphs) of
     | ~ClassRejected(e) => PairBoundRejected(e)
     | ~ClassAccepted(next) => let
-            val n = ot_u16n(b, s, 12)
-            and m = ot_u16n(b, s, 14)
+            val n = ot_u16_at(b, s, 12)
+            and m = ot_u16_at(b, s, 14)
         in
             if first.maximum >= n orelse next.maximum >= m then
                 PairBoundRejected(ot_error(OtReference(), s))
@@ -221,8 +221,8 @@ implement gpos_pair_classes{n,m,o,l,x,y}(b, image, s, glyphs, f) =
     if s.length < 16 then
         PairBoundRejected(ot_error(OtBounds(), s))
     else let
-        val class1 = ot_u16n(b, s, 12)
-        and class2 = ot_u16n(b, s, 14)
+        val class1 = ot_u16_at(b, s, 12)
+        and class2 = ot_u16_at(b, s, 14)
     in
         if class1 = 0 then
             PairBoundRejected(ot_error(OtFormat(), s))

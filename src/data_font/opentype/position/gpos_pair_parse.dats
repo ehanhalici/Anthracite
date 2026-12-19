@@ -21,7 +21,7 @@ fn format_of{n,m,o,l,x,y:nat | m <= n; m <= SZ_MAX; o + l <= m; 10 <= l; x <= 16
     glyphs: Nat,
     f: GposPairFormatOf(x, y)
 ):<1> GposPairBoundRead(m) =
-    case+ ot_u16n(b, s, 0) of
+    case+ ot_u16_at(b, s, 0) of
     | 1 => gpos_pair_explicit(b, image, s, glyphs, f)
     | 2 => gpos_pair_classes(b, image, s, glyphs, f)
     | _ => PairBoundRejected(ot_error(OtFormat(), s))

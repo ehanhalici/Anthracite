@@ -18,14 +18,14 @@ datavtype SetRead(m:int) =
     | SetRejected(m) of OtError
 
 (* The set offsets lie inside the span (4 + 4*count <= length): each is a proven read. *)
-fn coverage{n,o,l,c,i:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
+fn coverage{n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
     count: int(c),
     glyphs: int
 ):<1> OtCoverageRead = let
-    val child = ot_child_n{n,o,l}(s, ot_u32n(b, s, 4 + 4 * index), 4 + 4 * count)
+    val child = ot_child_at{n,o,l}(s, ot_u32_at(b, s, 4 + 4 * index), 4 + 4 * count)
 in
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))
@@ -35,7 +35,7 @@ end
 
 (* Set i of the table bound to the first len bytes: the coverage is parsed, then its span and rows are
    proven inside the image once. A coverage the parse accepted always binds; one that does not is OtBounds. *)
-fn bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
+fn bound_set{n,o,l,c,i,m:nat | o + l <= n; o + l <= SZ_MAX; 4 + 4 * c <= l; i < c; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     index: int(i),
@@ -51,7 +51,7 @@ fn bound_set{n,o,l,c,i,m:nat | o + l <= n; 4 + 4 * c <= l; i < c; c <= 65535}(
         | ~Some_vt(bound) => SetBound(bound)
 
 fun fill
-    {n,o,l,m:nat | o + l <= n}
+    {n,o,l,m:nat | o + l <= n; o + l <= SZ_MAX}
     {c,i,p:nat | 4 + 4 * c <= l; c > 0; c <= 65535; i <= c; c <= p}
     {a:addr}
     .<c-i>.
@@ -76,7 +76,9 @@ fun fill
             end
 
 (* Set 0 seeds the storage (an element is needed to make the array); the rest are written in order. *)
-fn compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <= 65535}(
+fn compile_sets
+    {n,o,l,k,m:nat | o + l <= n; o + l <= SZ_MAX; m <= n; 4 + 4 * k <= l; k > 0; k <= 65535}
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(k),
@@ -97,7 +99,7 @@ fn compile_sets{n,o,l,k,m:nat | o + l <= n; m <= n; 4 + 4 * k <= l; k > 0; k <= 
                 end
         end
 
-fn parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
+fn parse_present{n,o,l,m:nat | o + l <= n; o + l <= SZ_MAX; m <= n}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -105,10 +107,10 @@ fn parse_present{n,o,l,m:nat | o + l <= n; m <= n}(
 ):<1> GdefMarksBoundRead(n) =
     if s.length < 4 then
         GdefMarksBoundRejected(ot_error(OtBounds(), s))
-    else if ot_u16n(b, s, 0) != 1 then
+    else if ot_u16_at(b, s, 0) != 1 then
         GdefMarksBoundRejected(ot_error(OtFormat(), s))
     else let
-        val count = ot_u16n(b, s, 2)
+        val count = ot_u16_at(b, s, 2)
     in
         if 4 + 4 * count > s.length then
             GdefMarksBoundRejected(ot_error(OtBounds(), s))
@@ -124,7 +126,9 @@ fn marks_to{n,m:nat | m <= n}(
     h: GdefHeaderInfoOf(n),
     glyphs: int,
     len: int(m)
-):<1> GdefMarksBoundRead(n) =
+):<1> GdefMarksBoundRead(n) = let
+    val cap = bufn_capacity(b)
+in
     if not(ot_glyph_domain_valid(glyphs)) then
         GdefMarksBoundRejected(ot_error(OtGlyphDomain(), h.span))
     else let
@@ -135,6 +139,7 @@ fn marks_to{n,m:nat | m <= n}(
         | ChildInvalid() => GdefMarksBoundRejected(ot_error(OtBounds(), h.span))
         | ChildPresent() => parse_present(b, sets.span, glyphs, len)
     end
+end
 
 implement gdef_marks_parse_bound(b, h, glyphs) = marks_to(b, h, glyphs, bufn_capacity(b))
 

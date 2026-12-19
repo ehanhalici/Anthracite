@@ -29,27 +29,6 @@ implement ot_optional_child(parent, relative, floor) =
             }
         }
 
-implement ot_u16n(b, s, relative) = sfnt_u16(b, s.offset + relative)
-
-implement ot_u32n(b, s, relative) = sfnt_u32(b, s.offset + relative)
-
-implement ot_s16n(b, s, relative) = sfnt_s16(b, s.offset + relative)
-
-implement ot_child_n(parent, relative, floor) =
-    if relative = 0 then
-        @{kind = ChildMissing(), span = @{offset = 0, length = 0}}
-    else if relative < 0 then
-        @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-    else if relative < floor then
-        @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-    else if relative >= parent.length then
-        @{kind = ChildInvalid(), span = @{offset = 0, length = 0}}
-    else
-        @{
-            kind = ChildPresent(),
-            span = @{offset = parent.offset + relative, length = arith_sub(parent.length, relative)}
-        }
-
 (* count rows of stride bytes after header bytes fit in the span. The numbers are a caller's that
    holds no bound (a field of a record it walks): widened to 64 bits, the comparisons order the
    operations, so the difference is a natural and the quotient is by a positive stride (the same
@@ -169,9 +148,9 @@ implement ot_child_at(parent, relative, floor) =
 implement ot_midpoint_at(lo, hi) = lo + (hi - lo) / 2
 
 (* The child at a relative offset and floor a parse computes at run time: the comparisons are
-   ot_child_n's, the numbers of the caller are lifted here, at the face's entry. *)
+   ot_child_at's, the numbers of the caller are lifted here, at the face's entry. *)
 implement ot_child_dyn{n,o,l}(parent, relative, floor) =
-    ot_child_n{n,o,l}(parent, airlock_int(relative), airlock_int(floor))
+    ot_child_at{n,o,l}(parent, airlock_int(relative), airlock_int(floor))
 
 implement ot_u16_row(b, s, at0) = let
     val a = airlock_int(at0)
@@ -181,7 +160,7 @@ in
     else if a > s.length - 2 then
         OT_WORD_MISS
     else let
-        val v = ot_u16n(b, s, a)
+        val v = ot_u16_at(b, s, a)
     in
         @{ok = true, value = v}
     end

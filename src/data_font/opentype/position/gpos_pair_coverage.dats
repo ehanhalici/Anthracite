@@ -16,7 +16,8 @@ staload "data_font/opentype/tables/opentype_classdef.sats"
 staload "data_font/opentype/position/gpos_pair_work.sats"
 
 implement gpos_pair_coverage{n,o,l,f}(b, s, floor, glyphs) = let
-    val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 2), floor)
+    val cap = bufn_capacity(b)
+    val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 2), floor)
 in
     case+ child.kind of
     | ChildMissing() => CoverageRejected(ot_error(OtBounds(), s))

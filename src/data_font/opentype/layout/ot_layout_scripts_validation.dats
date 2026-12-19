@@ -15,7 +15,10 @@ staload "data_font/opentype/layout/ot_layout_work.sats"
 
 staload "data_font/opentype/layout/ot_layout_header.sats"
 
-fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i <= c} .<c-i>. (
+fun languages
+    {n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; i <= c}
+    .<c-i>.
+(
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
@@ -32,14 +35,16 @@ fun languages{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 
         | ~None_vt() => languages(b, r, i + 1, features, remaining)
     end
 
-fn default_language{n,o,l,h,c:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; 4 <= h}(
+fn default_language
+    {n,o,l,h,c:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; 4 <= h}
+(
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     tag: OtTag,
     features: int,
     remaining: &WorkLeft >> WorkLeft
 ):<1> Option_vt(OtError) = let
-    val child = ot_child_n{n,o,l}(r.span, ot_u16n(b, r.span, 0), 4 + 6 * r.count)
+    val child = ot_child_at{n,o,l}(r.span, ot_u16_at(b, r.span, 0), 4 + 6 * r.count)
     val default = ot_tag_default()
 in
     case+ child.kind of
@@ -52,7 +57,7 @@ in
     | ChildPresent() => ot_language_work_n(b, child.span, features, remaining)
 end
 
-fn script{n,o,l:nat | o + l <= n}(
+fn script{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     tag: OtTag,
@@ -76,13 +81,18 @@ fn script{n,o,l:nat | o + l <= n}(
             | ~None_vt() => languages(b, r, 0, features, remaining)
     end
 
-fun scripts{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i <= c} .<c-i>. (
+fun scripts
+    {n,o,l,h,c,i:nat | o + l <= n; o + l <= SZ_MAX; h <= 4; c <= 65535; h + 6 * c <= l; i <= c}
+    .<c-i>.
+(
     b: !BufN(n),
     r: OtRecordsAt(o, l, h, c),
     i: int(i),
     features: int,
     remaining: &WorkLeft >> WorkLeft
-):<1> Option_vt(OtError) =
+):<1> Option_vt(OtError) = let
+    val cap = bufn_capacity(b)
+in
     if i >= r.count then
         None_vt()
     else let
@@ -92,8 +102,11 @@ fun scripts{n,o,l,h,c,i:nat | o + l <= n; h <= 4; c <= 65535; h + 6 * c <= l; i 
         | ~Some_vt(e) => Some_vt(e)
         | ~None_vt() => scripts(b, r, i + 1, features, remaining)
     end
+end
 
 implement ot_scripts_work_n(b, info, remaining) = let
+    val cap = bufn_capacity(b)
+    val cap = bufn_capacity(b)
     val r = info.scripts
     val fr = info.features
 in

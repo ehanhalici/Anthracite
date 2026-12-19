@@ -52,15 +52,18 @@ fn groups{bn,m,a,g:nat | m <= bn}(
     | ~LigatureGroupsRejected(e) => MarkLigatureBoundRejected(e)
     | ~LigatureGroupsAccepted(cache, count) => marks(b, info, cache, count)
 
-fn parse_at{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_at{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     image: int(m),
     s: OtSpanAt(o, l),
     glyphs: int
-):<1> GposMarkLigatureBoundRead(m) =
+):<1> GposMarkLigatureBoundRead(m) = let
+    val cap = bufn_capacity(b)
+in
     case+ gpos_mark_header(b, image, s, glyphs) of
     | ~MarkHeaderRejected(e) => MarkLigatureBoundRejected(e)
     | ~MarkHeaderAccepted(info) => groups(b, info)
+end
 
 implement gpos_mark_ligature_parse_bound{nb}(b, s0, glyphs) = let
     val s = ot_span_lift(s0)

@@ -92,7 +92,7 @@ in
     if index >= info.count then
         unbound()
     else let
-        val output = ot_u16n(b, info.span, info.output + 2 * index)
+        val output = ot_u16_at(b, info.span, info.output + 2 * index)
     in
         @{matched = true, glyph = output}
     end

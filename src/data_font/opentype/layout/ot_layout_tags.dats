@@ -54,7 +54,11 @@ implement ot_tag_of_string(text) =
             Some_vt(@{code = ((a * 256 + b) * 256 + c) * 256 + d})
     end
 
-implement ot_tag_code_n(b, s, p) = ot_u32n(b, s, p)
+implement ot_tag_code_n(b, s, p) = let
+    val cap = bufn_capacity(b)
+in
+    ot_u32_at(b, s, p)
+end
 
 implement ot_tag_at_n(b, s, p) = @{code = ot_tag_code_n(b, s, p)}
 

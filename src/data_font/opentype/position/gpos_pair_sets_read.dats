@@ -39,7 +39,7 @@ fun append
     cache: GposPairSets(n, i),
     total: Nat
 ):<1> GposPairSetRead(n) = let
-    val count = ot_u16n(b, set, 0)
+    val count = ot_u16_at(b, set, 0)
     val stride = f.stride + 2
     val (pf | rows) = arith_mul_bounded{65535,34}(count, stride)
     prval () = mul_nat_nat_nat(pf)

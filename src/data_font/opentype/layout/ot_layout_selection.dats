@@ -34,27 +34,33 @@ in
 end
 
 (* The script table holds its default offset and language count. *)
-fn default_of{nb,m:nat}{o,l:nat | o + l <= m; m <= nb}(
+fn default_of{nb,m:nat}{o,l:nat | o + l <= m; o + l <= SZ_MAX; m <= nb}(
     b: !BufN(nb),
     s: OtSpanAt(o, l)
 ):<1> OtChildOf(m) =
     if s.length < 4 then
         default_unbound{m}()
     else let
-        val offset = ot_u16n(b, s, 0)
-        val count = ot_u16n(b, s, 2)
+        val offset = ot_u16_at(b, s, 0)
+        val count = ot_u16_at(b, s, 2)
     in
-        ot_child_n{m,o,l}(s, offset, 4 + 6 * count)
+        ot_child_at{m,o,l}(s, offset, 4 + 6 * count)
     end
 
 (* The script table lies inside the image by its type. *)
-implement ot_language_default_of{nb,m}(b, script) =
+implement ot_language_default_of{nb,m}(b, script) = let
+    val cap = bufn_capacity(b)
+in
     case+ script.kind of
     | ChildMissing() => script
     | ChildInvalid() => script
     | ChildPresent() => default_of{nb,m}(b, script.span)
+end
 
-implement ot_language_named_of{nb,m}(b, script, tag) =
+implement ot_language_named_of{nb,m}(b, script, tag) = let
+    val cap = bufn_capacity(b)
+    val cap = bufn_capacity(b)
+in
     case+ script.kind of
     | ChildMissing() => script
     | ChildInvalid() => script
@@ -67,3 +73,4 @@ implement ot_language_named_of{nb,m}(b, script, tag) =
             else
                 default_of{nb,m}(b, script.span)
         end
+end

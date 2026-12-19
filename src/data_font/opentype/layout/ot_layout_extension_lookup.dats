@@ -11,7 +11,11 @@ staload "data_font/opentype/layout/ot_layout_types.sats"
 staload "data_font/opentype/layout/ot_layout_lookups.sats"
 staload "data_font/opentype/layout/ot_layout_extension.sats"
 
-fn entry{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i < c}{f:int}{kind:int}(
+fn entry
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i < c}
+    {f:int}
+    {kind:int}
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
@@ -19,7 +23,7 @@ fn entry{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i < c}{f:int}{k
     i: int(i),
     floor: int(f)
 ):<1> OtExtensionRead(kind) = let
-    val child = ot_child_n{n,o,l}(s, ot_u16n(b, s, 6 + 2 * i), floor)
+    val child = ot_child_at{n,o,l}(s, ot_u16_at(b, s, 6 + 2 * i), floor)
 in
     case+ child.kind of
     | ChildMissing() => ExtensionRejected(ot_error(OtBounds(), s))
@@ -27,7 +31,12 @@ in
     | ChildPresent() => ot_extension_parse_n(b, child.span, domain)
 end
 
-fun rest{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int}{kind:int} .<c-i>. (
+fun rest
+    {n,o,l,c,i:nat | o + l <= n; o + l <= SZ_MAX; c <= 65535; 6 + 2 * c <= l; i <= c}
+    {f:int}
+    {kind:int}
+    .<c-i>.
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     domain: OtLayoutDomain(kind),
@@ -47,13 +56,16 @@ fun rest{n,o,l,c,i:nat | o + l <= n; c <= 65535; 6 + 2 * c <= l; i <= c}{f:int}{
             else
                 rest(b, s, domain, expected, count, i + 1, floor)
 
-implement ot_extension_lookup_validate_n(b, s, domain, count, floor) =
+implement ot_extension_lookup_validate_n(b, s, domain, count, floor) = let
+    val cap = bufn_capacity(b)
+in
     if count = 0 then
         None_vt()
     else
         case+ entry(b, s, domain, count, 0, floor) of
         | ~ExtensionRejected(e) => Some_vt(e)
         | ~ExtensionAccepted(v) => rest(b, s, domain, v.action, count, 1, floor)
+end
 
 (* The rows must lie inside the span and the floor inside [rows, length]; otherwise the lookup
    is rejected before any read. *)

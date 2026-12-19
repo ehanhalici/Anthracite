@@ -21,7 +21,7 @@ in
     @{matched = false, span = @{offset = 0, length = 0}, count = 0}
 end
 
-fn view_at{n,o,l:nat | o + l <= n}(
+fn view_at{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     span: OtSpan,
     s: OtSpanAt(o, l)
@@ -29,7 +29,7 @@ fn view_at{n,o,l:nat | o + l <= n}(
     if s.length < 2 then
         view_unbound()
     else let
-        val count = ot_u16n(b, s, 0)
+        val count = ot_u16_at(b, s, 0)
     in
         @{matched = true, span = span, count = count}
     end
@@ -66,7 +66,7 @@ in
     else if 2 + 2 * (index + 1) > s.length then
         glyph_unbound()
     else
-        ot_u16n(b, s, 2 + 2 * index)
+        ot_u16_at(b, s, 2 + 2 * index)
 end
 
 (* The 1-based choice is below or at the count of the opened view; its glyph is choice-1. *)

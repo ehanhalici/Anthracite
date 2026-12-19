@@ -12,7 +12,7 @@ staload "data_font/opentype/tables/opentype_coverage.sats"
 staload "data_font/opentype/layout/ot_layout_work.sats"
 staload "data_font/opentype/coverage/ot_cov_cache_work.sats"
 
-fn present_in{n,o,l:nat | o + l <= n}(
+fn present_in{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     glyphs: int,
@@ -20,7 +20,7 @@ fn present_in{n,o,l:nat | o + l <= n}(
 ):<1> OtCoverageRead =
     if s.length < 4 then
         CoverageRejected(ot_error(OtBounds(), s))
-    else if not(ot_layout_charge(remaining, ot_u16n(b, s, 2) + 1)) then
+    else if not(ot_layout_charge(remaining, ot_u16_at(b, s, 2) + 1)) then
         CoverageRejected(ot_error(OtCapacity(), s))
     else
         ot_coverage_parse_n(b, s, glyphs)

@@ -41,6 +41,7 @@ end
 fun edges
     {n,o,l,c1,c2,lk,m,cnt,i,r,fe:nat |
         o + l <= n;
+        o + l <= SZ_MAX;
         cnt <= 65535;
         4 + 2 * cnt <= l;
         i + r == cnt;
@@ -67,7 +68,7 @@ fun edges
     if r = 0 then
         true
     else let
-        val lookup = ot_u16n(b, fs, 4 + 2 * i)
+        val lookup = ot_u16_at(b, fs, 4 + 2 * i)
     in
         if lookup >= lookups then
             false
@@ -102,12 +103,13 @@ fun feature_edges
     capacity: int(mm),
     feature: int(fe)
 ):<1> bool = let
+    val cap = bufn_capacity(b)
     val fs = f.span
 in
     if fs.length < 4 then
         false
     else let
-        val cnt = ot_u16n(b, fs, 2)
+        val cnt = ot_u16_at(b, fs, 2)
     in
         if 4 + 2 * cnt > fs.length then
             false

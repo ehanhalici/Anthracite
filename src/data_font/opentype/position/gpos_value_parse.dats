@@ -87,7 +87,7 @@ fn parse_in{n,o,l,a,z,fl:nat | o + l <= n; o + l <= SZ_MAX; a <= l; fl <= l}(
 
 (* The caller's offset and floor are any ints (the test-only face's one gate: the lift is
    airlock_int, the comparisons are the face's own). *)
-fn parse_gated{n,o,l:nat | o + l <= n}(
+fn parse_gated{n,o,l:nat | o + l <= n; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     at0: int,

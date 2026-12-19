@@ -45,7 +45,7 @@ fn query_at{n,m:nat | m <= n}{g:nat | g <= 65535}(
             val slot = ot_coverage_slot_bound_at{n,m}(b, info.coverage, glyph)
         in
             if slot.found then let
-                val out = ot_u16n(b, info.span, info.head + 2 * slot.at)
+                val out = ot_u16_at(b, info.span, info.head + 2 * slot.at)
             in
                 @{matched = true, glyph = out}
             end else

@@ -34,7 +34,7 @@ fn covered{n,m:nat | m <= n}(
 
 (* An AttachPoint inside the image: its count word and the count point indices that follow it lie inside
    its span, which is what the descriptor records. *)
-fn point_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn point_in{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     len: int(m),
     p: OtSpanAt(o, l)
@@ -42,7 +42,7 @@ fn point_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     if p.length < 2 then
         PointRejected(ot_error(OtBounds(), p))
     else let
-        val count = ot_u16n(b, p, 0)
+        val count = ot_u16_at(b, p, 0)
     in
         if 2 + 2 * count > p.length then
             PointRejected(ot_error(OtBounds(), p))
@@ -52,7 +52,15 @@ fn point_in{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
 
 (* The offset words lie inside the span (4 + 4*count <= length), so each is a proven read. *)
 fun point_at
-    {n,m,o,l,c,i,r:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; i < c; c <= 65535; r <= c}
+    {n,m,o,l,c,i,r:nat |
+        m <= n;
+        o + l <= m;
+        o + l <= SZ_MAX;
+        4 + 4 * c <= l;
+        i < c;
+        c <= 65535;
+        r <= c
+    }
 (
     b: !BufN(n),
     len: int(m),
@@ -61,8 +69,8 @@ fun point_at
     index: int(i),
     remaining: int(r)
 ):<1> PointRead(m) = let
-    val relative = ot_u16n(b, s, 4 + 2 * index)
-    val child = ot_child_n{m,o,l}(s, relative, 4 + 2 * remaining)
+    val relative = ot_u16_at(b, s, 4 + 2 * index)
+    val child = ot_child_at{m,o,l}(s, relative, 4 + 2 * remaining)
 in
     case+ child.kind of
     | ChildMissing() => PointRejected(ot_error(OtBounds(), s))
@@ -72,7 +80,14 @@ end
 
 (* Descriptor index < count holds from the loop invariant index + r = count. *)
 fun fill
-    {n,m,o,l,c,i,r:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; i + r == c}
+    {n,m,o,l,c,i,r:nat |
+        m <= n;
+        o + l <= m;
+        o + l <= SZ_MAX;
+        4 + 4 * c <= l;
+        c <= 65535;
+        i + r == c
+    }
     {a:addr}
     .<r>.
 (
@@ -96,13 +111,16 @@ fun fill
                 fill(r - 1, b, len, s, output, count, index + 1)
             end
 
-fn compile{n,m,o,l,c,t:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}(
+fn compile
+    {n,m,o,l,c,t:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 4 + 4 * c <= l; c <= 65535; t <= c}
+(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
     len: int(m),
     coverage: OtCoverageBoundOf(m, t)
 ):<1> GdefAttachRead = let
+    val cap = bufn_capacity(b)
     val output = mem_array_make_elt<GdefAttachPointOf(m)>(g1int2uint_int_size(count), vacant{m}())
 in
     case+ fill(count, b, len, s, output, count, 0) of
@@ -115,7 +133,7 @@ in
 end
 
 (* A coverage that lists more glyphs than the table has descriptors cannot index them. *)
-fn bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
+fn bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; o + l <= SZ_MAX; 4 + 4 * c <= l; c <= 65535}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     count: int(c),
@@ -132,7 +150,7 @@ fn bind_coverage{n,m,o,l,c:nat | m <= n; o + l <= m; m <= SZ_MAX; 4 + 4 * c <= l
             | ~None_vt() => GdefAttachRejected(ot_error(OtBounds(), s))
             | ~Some_vt(coverage) => compile(b, s, count, len, coverage)
 
-fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
+fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; o + l <= SZ_MAX}(
     b: !BufN(n),
     s: OtSpanAt(o, l),
     len: int(m),
@@ -141,12 +159,12 @@ fn parse_present{n,m,o,l:nat | m <= n; o + l <= m; m <= SZ_MAX}(
     if s.length < 4 then
         GdefAttachRejected(ot_error(OtBounds(), s))
     else let
-        val count = ot_u16n(b, s, 2)
+        val count = ot_u16_at(b, s, 2)
     in
         if 4 + 4 * count > s.length then
             GdefAttachRejected(ot_error(OtBounds(), s))
         else let
-            val child = ot_child_n{m,o,l}(s, ot_u16n(b, s, 0), 4 + 4 * count)
+            val child = ot_child_at{m,o,l}(s, ot_u16_at(b, s, 0), 4 + 4 * count)
             val read = covered{n,m}(b, s, child, glyphs)
         in
             bind_coverage(b, s, count, len, read)
