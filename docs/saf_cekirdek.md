@@ -1096,6 +1096,20 @@ Yeni varsayım bu listeye yalnız adıyla ve kullanıcı onayıyla girer.
   Bağ: `glyph_position_lookup_cases` `frame_layout` ve `glyph_substitution_engine_stress` `layout` sizeof'u
   sabitle karşılaştırır, düzen değişince kırılır ve sabit elle güncellenir.
 
+- **`data_ast/document` ve `data_ast/layout` C-ARITH 0 (A9, 2026-12-19):** `word_store` strict bölgeye
+  girdi ve indisi `DocLine` (`< DOC_LINE_MAX`) aldı; `4k + 4` oda hesabı kanıtlı (en çok 2^30 - 4).
+  `lines_put`, `d_line_set`, `room_for_line` de `DocLine` alıyor. `store_line_start` `DOC_LINE_LIMIT`
+  ötesi satırda eskisi gibi `buf_resize(2^30)` ile süreci durduruyor, yalnız sözcük yazımı artık bu dalın
+  içinde değil (zaten ulaşılmıyordu). `scan_add_edit_nls` `count_edit_nls`'in aynı aralıkta saydığı yeni
+  satır sayısını (`left`) taşıyor ve sonuncuyu yerleştirince duruyor (aynı sözcükler, kalan baytları
+  taramıyor); yazılan indisler `keep + added <= new_n <= DOC_LINE_MAX` ile sınırlı, `copy_tail_shifted`
+  `ci + nl - c <= DOC_LINE_MAX` alıyor; `LINE_SCAN_MAX`/`LINE_COPY_MAX` kalktı. Tipte ulaşılamaz olan
+  `event=word_store status=rejected reason=negative_index` satırı silindi. Layout: `slot_of` prelude
+  `g1int_nmod2` yerine `arith_nmod`; `VISUAL_ROW_PENDING_WIDTH` makrosu `visual_rows.sats`'ta `~1`
+  yerine `arith_neg(1)` (makro tanım dosyasının adlarıyla açıldığı için denetimli eksi kullanıyordu;
+  `ui_workspace/visual/visual_wrap.dats`'taki yerel `ROW_PENDING_WIDTH` kopyası alan dışı, dokunulmadı).
+  Ulaşılabilir her girdide davranış aynı.
+
 ## 10. Ortaklaştırmada ayrı kalanlar
 
 Benziyor ama birleştirmek zorlama olur; mantıkları ayrıdır.
